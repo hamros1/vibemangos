@@ -1100,6 +1100,9 @@ interface WorldDatabase
     /// A new auction.
     @Queued void insertAuction(const ref AuctionRecord auction);
 
+    /// List a loose item and its auction together, including after a retry of the same listing ID.
+    @Immediate @DatabaseWrite bool postAuctionLot(const ref AuctionRecord auction, const ref ItemRecord item);
+
     /// The auctions of house `houseId` (0: of every house).
     @DatabaseRead AuctionRecord[] loadAuctions(uint houseId);
 
@@ -1108,6 +1111,10 @@ interface WorldDatabase
 
     /// A bid: true if the auction still had the bid `oldBid` of `oldBidder` (it now has the new one).
     @Immediate @DatabaseWrite bool bidOnAuction(uint id, uint oldBidder, uint oldBid, uint bidder, uint bid);
+
+    /// Place the bid and, when there was a previous bidder, post its refund in the same transaction.
+    @Immediate @DatabaseWrite bool bidOnAuctionAndRefund(const ref AuctionRecord old, uint bidder, uint bid,
+        const ref MailRecord refund);
 
     /// The auction gone (sold, cancelled, expired): true if it was still there with the bid `bid`.
     @Immediate @DatabaseWrite bool deleteAuction(uint id, uint bid);
@@ -1648,6 +1655,49 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
         });
     }
     void sendMail(const ref MailRecord mail) { statements.sendMailRecord(mail); }
+    bool postAuctionLot(const ref AuctionRecord auction, const ref ItemRecord item)
+    {
+        bool posted;
+        characterDb.transaction({
+            auto existing = statements.auctionById(auction.id);
+            if (!existing.isNull)
+            {
+                posted = existing.get.itemGuid == item.guid;
+                return;
+            }
+            statements.saveLooseItem(item, auction.owner);
+            statements.insertAuction(auction);
+            posted = true;
+        });
+        return posted;
+    }
+
+    bool bidOnAuctionAndRefund(const ref AuctionRecord old, uint bidder, uint bid, const ref MailRecord refund)
+    {
+        bool placed;
+        characterDb.transaction({
+            const retry = placed;
+            placed = statements.bidOnAuction(old.id, old.bidder, old.bid, bidder, bid);
+            if (placed)
+            {
+                if (refund.id)
+                    statements.sendMailRecord(refund);
+            }
+            else if (retry)
+            {
+                // COMMIT may have succeeded before its reply was lost.
+                if (refund.id)
+                    placed = !statements.mailById(refund.id).isNull;
+                else
+                {
+                    auto current = statements.auctionById(old.id);
+                    placed = !current.isNull && current.get.bidder == bidder && current.get.bid == bid;
+                }
+            }
+        });
+        return placed;
+    }
+
     void finishOutdoorChest(uint spawn, long respawnAt)
     {
         characterDb.transaction({
@@ -4338,6 +4388,24 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
         instanceRows.binds = instanceRows.binds.filter!(b => b.group || b.owner != guid || b.instance != instance).array;
     }
     void insertAuction(const ref AuctionRecord auction) { auctions[auction.id] = auction; }
+
+    bool postAuctionLot(const ref AuctionRecord auction, const ref ItemRecord item)
+    {
+        if (auto existing = auction.id in auctions)
+            return existing.itemGuid == item.guid;
+        saveLooseItem(item, auction.owner);
+        insertAuction(auction);
+        return true;
+    }
+
+    bool bidOnAuctionAndRefund(const ref AuctionRecord old, uint bidder, uint bid, const ref MailRecord refund)
+    {
+        if (!bidOnAuction(old.id, old.bidder, old.bid, bidder, bid))
+            return false;
+        if (refund.id)
+            sendMail(refund);
+        return true;
+    }
     AuctionRecord[] loadAuctions(uint houseId)
     {
         import std.algorithm.sorting : sort;

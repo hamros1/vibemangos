@@ -24,6 +24,58 @@ uint writeStreamOf(const ref WorldConfig config) pure nothrow @nogc @safe
     return config.realmId << 16 | (config.cluster.enabled ? config.cluster.nodeId : 0);
 }
 
+/// One item the auction bot may stock or bid on. Prices are in copper.
+struct AuctionBotStock
+{
+    uint item;
+    uint count = 1;
+    @JsonName("start_bid") uint startBid;   /// seller's opening price for the stack
+    uint buyout;                           /// seller's buyout for the stack, 0 to omit
+    @JsonName("max_bid_per_unit") uint maxBidPerUnit;
+}
+
+/// Market policy for the 1.12.1 auction bot. Its bids use a server-funded budget per scan.
+struct AuctionBotConfig
+{
+    bool enabled;
+    uint character; /// dedicated character's low GUID, for ownership and auction mail
+    uint[] houses = [1];
+    @JsonName("interval_seconds") uint interval = 300;
+    @JsonName("duration_hours") uint hours = 8;
+    @JsonName("listings_per_house") uint listingsPerHouse;
+    @JsonName("new_listings_per_house_per_scan") uint newListingsPerHouse = 10;
+    @JsonName("bids_per_scan") uint bidsPerScan = 10;
+    @JsonName("bid_budget_copper") uint bidBudget;
+    AuctionBotStock[] stock;
+
+    void validate() const
+    {
+        import dmangos.clientversion : isTbc;
+        import dmangos.world.core.money : Copper;
+
+        if (!enabled)
+            return;
+        enforce(!isTbc, "auction_bot is available on 1.12.1");
+        enforce(character && interval && houses.length && stock.length,
+            "auction_bot needs a character, a positive interval, houses and stock");
+        enforce(hours == 2 || hours == 8 || hours == 24, "auction_bot duration_hours must be 2, 8 or 24");
+        bool[uint] housesSeen, itemsSeen;
+        foreach (house; houses)
+        {
+            enforce(house >= 1 && house <= 7 && house !in housesSeen, "auction_bot needs distinct house IDs from 1 to 7");
+            housesSeen[house] = true;
+        }
+        foreach (lot; stock)
+        {
+            enforce(lot.item && lot.count && lot.item !in itemsSeen, "auction_bot needs distinct items and positive counts");
+            enforce(lot.startBid <= Copper.max.amount && lot.buyout <= Copper.max.amount
+                && lot.maxBidPerUnit <= Copper.max.amount && (!lot.buyout || lot.buyout >= lot.startBid),
+                "auction_bot stock prices are out of range");
+            itemsSeen[lot.item] = true;
+        }
+    }
+}
+
 /// Settings for the world server.
 struct WorldConfig
 {
@@ -117,6 +169,7 @@ struct WorldConfig
     @JsonName("rate_auction_cut") float rateAuctionCut = 1;   /// ditto
     @JsonName("rate_auction_time") float rateAuctionTime = 1; /// ditto
     @JsonName("auction_deposit_min") uint auctionDepositMin = 0; /// ditto
+    @JsonName("auction_bot") AuctionBotConfig auctionBot;
 
     /// The auction rates above, as `dmangos.world.social.auctionhouse` takes them.
     imported!"dmangos.world.social.auctionhouse".AuctionRates auctionRates() const pure nothrow @nogc @safe
@@ -304,6 +357,7 @@ struct WorldConfig
             "Automatic battlegroup failover requires quorum, distinct world hosts and a battlegroup name up to 128 bytes");
         enforce(realmId > 0, "realm_id must be at least 1");
         cluster.validate();
+        auctionBot.validate();
         enforce(compression >= 1 && compression <= 9, "compression must be between 1 and 9");
         enforce(allowedBuilds.length > 0, "allowed_builds must list at least one build");
         foreach (build; allowedBuilds)

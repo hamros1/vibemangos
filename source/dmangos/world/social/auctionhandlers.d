@@ -17,6 +17,8 @@ import dmangos.protocol.auction : ClientAuctionListBidderItems, ClientAuctionLis
     ClientAuctionPlaceBid, ClientAuctionRemoveItem, ClientAuctionSellItem;
 
 import dmangos.world.core.money : Copper;
+import dmangos.world.character.inventory : ItemRecord;
+import dmangos.world.social.auctionhouse : AuctionRecord;
 
 /// See the module documentation.
 final class Auctioneer
@@ -129,18 +131,8 @@ final class Auctioneer
         // Out of the bags into the house, the deposit paid.
         me.player.pay(deposit);
         auto record = item.record;
-        AuctionRecord a;
-        a.id = nextMailId();
-        a.houseId = house.houseId;
-        a.itemGuid = record.guid;
-        a.itemEntry = record.entry;
-        a.itemCount = record.count;
-        a.randomPropertyId = record.randomPropertyId;
-        a.owner = me.player.data.guid;
-        a.startBid = request.bid;
-        a.buyout = request.buyout;
-        a.expireTime = env.unixTime + auctionDuration(seconds, env.settings.auctionRates);
-        a.deposit = deposit.amount; // the row keeps the plain number
+        const a = auctionListing(nextMailId(), house.houseId, me.player.data.guid, record, request.bid, request.buyout,
+            env.unixTime + auctionDuration(seconds, env.settings.auctionRates), deposit.amount);
         me.player.inventory.destroy(item.bagSlot, item.slot);
         me.flushInventory(true);
         record.bag = 0;
@@ -207,7 +199,7 @@ final class Auctioneer
             info!"%s: '%s' bought out auction %s for %s"(me.remoteAddress, me.player.data.name, a.id, price);
         }
         else
-            directory.deliverTo(a.owner, imported!"dmangos.protocol.auction".ownerNotification(after, false));
+            announceAuctionBid(directory, after);
     }
 
     /// The seller takes an auction back; the item comes by mail.
@@ -328,6 +320,32 @@ final class Auctioneer
         }
         sendAuctionList(imported!"dmangos.protocol.auction".AuctionList.search, found, listFrom);
     }
+}
+
+/// A new listing in the ordinary auction table, from an item that is outside the seller's bags.
+package AuctionRecord auctionListing(uint id, uint house, uint owner, const ref ItemRecord item, uint startBid,
+    uint buyout, long expires, uint deposit)
+{
+    AuctionRecord auction;
+    auction.id = id;
+    auction.houseId = house;
+    auction.itemGuid = item.guid;
+    auction.itemEntry = item.entry;
+    auction.itemCount = item.count;
+    auction.randomPropertyId = item.randomPropertyId;
+    auction.owner = owner;
+    auction.startBid = startBid;
+    auction.buyout = buyout;
+    auction.expireTime = expires;
+    auction.deposit = deposit;
+    return auction;
+}
+
+/// The seller sees an ordinary bid from a player or from the auction bot.
+package void announceAuctionBid(imported!"dmangos.world.social.group".GroupDirectory directory,
+    const ref AuctionRecord auction)
+{
+    directory.deliverTo(auction.owner, imported!"dmangos.protocol.auction".ownerNotification(auction, false));
 }
 
 // ---------------------------------------------------------------------------
