@@ -68,7 +68,8 @@ packet with no handler is dropped silently.
 - Instance difficulty: four difficulties (10/25, normal/heroic) from MapDifficulty.dbc, a raid difficulty
   (`MSG_SET_RAID_DIFFICULTY`), spawn masks 1/2/4/8, binds per difficulty. (4)
 - Level 80: the cap (80), arena level, and player XP, stats and exploration XP to 80 (TrinityCore's tables): done.
-  Left: Northrend heroics' level 80, honor's level 70, the 25th combat rating (armor penetration), item stat types 38–48, the hybrid haste scaling table, and 3.3.5a's own coefficients, resets and procs files. (4)
+  Northrend's heroics open, at 80. Left: honor's level 70, the 25th combat rating (armor penetration), item stat types
+  38–48, the hybrid haste scaling table, and 3.3.5a's own coefficients, resets and procs files. (4)
 - Spell modifiers: Spell.dbc's class mask columns and all 96 bits. (2)
 - Totems (`SMSG_TOTEM_CREATED`), power regeneration fields the client predicts from. (2)
 - New client data: the 16 tables of survey 4 (MapDifficulty, Vehicle, VehicleSeat, Achievement, SpellRuneCost, ...). (4)
