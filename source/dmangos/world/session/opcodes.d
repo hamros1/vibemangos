@@ -753,10 +753,10 @@ enum CharacterResponse : ubyte
     /// In the client's order between NAME_IN_USE and PVP_TEAMS_VIOLATION (as vmangos numbers them). CMaNGOS has
     /// 0x3A, marked unsure, which the client shows as "character deletion failed".
     CHAR_CREATE_DISABLED = imported!"dmangos.clientversion".isTbc ? 0x33 : 0x32,
-    CHAR_DELETE_IN_PROGRESS = imported!"dmangos.clientversion".isTbc ? 0x3A : 0x38,
-    CHAR_DELETE_SUCCESS = imported!"dmangos.clientversion".isTbc ? 0x3B : 0x39,
-    CHAR_DELETE_FAILED = imported!"dmangos.clientversion".isTbc ? 0x3C : 0x3A,
-    CHAR_DELETE_FAILED_GUILD_LEADER = imported!"dmangos.clientversion".isTbc ? 0x3E : 0x3A, /// the same code as `CHAR_DELETE_FAILED`: the real one is not known
+    CHAR_DELETE_IN_PROGRESS = imported!"dmangos.clientversion".isWotlk ? 0x46 : imported!"dmangos.clientversion".isTbc ? 0x3A : 0x38,
+    CHAR_DELETE_SUCCESS = imported!"dmangos.clientversion".isWotlk ? 0x47 : imported!"dmangos.clientversion".isTbc ? 0x3B : 0x39,
+    CHAR_DELETE_FAILED = imported!"dmangos.clientversion".isWotlk ? 0x48 : imported!"dmangos.clientversion".isTbc ? 0x3C : 0x3A,
+    CHAR_DELETE_FAILED_GUILD_LEADER = imported!"dmangos.clientversion".isWotlk ? 0x4A : imported!"dmangos.clientversion".isTbc ? 0x3E : 0x3A, /// the same code as `CHAR_DELETE_FAILED`: the real one is not known
 }
 
 /// The kind of a chat message (`SMSG_MESSAGECHAT`, `CMSG_MESSAGECHAT`).

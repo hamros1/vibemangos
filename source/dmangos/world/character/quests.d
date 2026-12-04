@@ -121,8 +121,22 @@ enum uint maxDailyQuests = 25;
  */
 long dailyDay(long unixTime) pure nothrow @nogc @safe
 {
-    enum long resetHour = 6;
-    return (unixTime - resetHour * 3600) / 86_400;
+    return (unixTime - dailyResetHour * 3600) / 86_400;
+}
+
+private enum long dailyResetHour = 6;
+
+/// The seconds from `unixTime` until the next day of daily quests begins.
+uint secondsToDailyReset(long unixTime) pure nothrow @nogc @safe
+{
+    return cast(uint)(86_400 - (unixTime - dailyResetHour * 3600) % 86_400);
+}
+
+unittest
+{
+    enum long six = 20_000L * 86_400 + 6 * 3600;
+    assert(secondsToDailyReset(six) == 86_400 && secondsToDailyReset(six - 1) == 1);
+    assert(dailyDay(six) == dailyDay(six - 1) + 1);
 }
 
 enum uint questFlagStayAlive = 0x01, questFlagPartyAccept = 0x02, questFlagSharable = 0x08, questFlagHiddenRewards = 0x200,
