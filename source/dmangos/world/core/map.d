@@ -3683,6 +3683,18 @@ private:
             }
     }
 
+    /// The guids of the objects `who`'s client has been told of.
+    package(dmangos.world) ulong[] objectsKnownTo(Inhabitant who)
+    {
+        ulong[] guids;
+        const slot = slotFor(who.character.guid);
+        if (slot != uint.max)
+            foreach (k; at(slot).known)
+                if (at(k).object !is null)
+                    guids ~= at(k).guid;
+        return guids;
+    }
+
     /// An object moved: players it came near get it, those it left lose it.
     void updateObjectVisibility(MapObject object)
     {

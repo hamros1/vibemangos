@@ -16,16 +16,60 @@ private enum isTbc = imported!"dmangos.clientversion".isTbc;
 /// The display id of an item, for the reward and request lists (0 if unknown).
 alias DisplayOf = uint delegate(uint item);
 
+/**
+ * 3.3.5a's number of a mark (TrinityCore 3.3.5 `QuestGiverStatus`; the client's `OnQuestGiverStatus` takes 0 to 10):
+ * it put three low-level marks after `chat` (2). `status` is a 2.4.3 number; only the packet differs.
+ */
+ubyte wotlkQuestMark(uint status) pure nothrow @nogc @safe
+{
+    static immutable ubyte[9] marks = [0, 1, 2, 5, 6, 7, 8, 9, 10];
+    return status < marks.length ? marks[status] : 0;
+}
+
+unittest
+{
+    assert(wotlkQuestMark(0) == 0 && wotlkQuestMark(2) == 2, "low-level available");
+    assert(wotlkQuestMark(3) == 5 && wotlkQuestMark(6) == 8 && wotlkQuestMark(8) == 10, "incomplete, available, reward");
+    assert(wotlkQuestMark(9) == 0);
+}
+
 /// `SMSG_QUESTGIVER_STATUS`: the mark over the quest giver `giver` (a `DialogStatus`).
 Packet questgiverStatus(ulong giver, uint status)
 {
     ByteWriter w;
     w.put(giver);
-    static if (isTbc)
+    static if (imported!"dmangos.clientversion".isWotlk)
+        w.put(wotlkQuestMark(status));
+    else static if (isTbc)
         w.put(cast(ubyte) status); // 2.4.3: a byte (CMaNGOS-tbc and OregonCore `SendQuestGiverStatus`)
     else
         w.put(status);
     return Packet(Opcode.SMSG_QUESTGIVER_STATUS, w.data);
+}
+
+/// A quest giver and its mark (a `DialogStatus`).
+struct QuestMark
+{
+    ulong giver;
+    uint status;
+}
+
+/// 3.3.5a's `SMSG_QUESTGIVER_STATUS_MULTIPLE`: the marks of all those in sight.
+Packet questgiverStatusMultiple(const(QuestMark)[] marks)
+{
+    ByteWriter w;
+    w.put(cast(uint) marks.length);
+    foreach (mark; marks)
+    {
+        w.put(mark.giver);
+        w.put(wotlkQuestMark(mark.status));
+    }
+    return Packet(Opcode.SMSG_QUESTGIVER_STATUS_MULTIPLE, w.data);
+}
+
+unittest
+{
+    assert(questgiverStatusMultiple([QuestMark(7, 8)]).body_ == [1, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 10]);
 }
 
 /// `SMSG_QUESTGIVER_QUEST_LIST`: the quests `giver` has for the player, under its greeting.

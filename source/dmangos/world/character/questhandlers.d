@@ -561,19 +561,43 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_QUESTGIVER_STATUS_QUERY, WorldState.inWorld)
     void handleQuestgiverStatusQuery(const ClientGuid request)
     {
+        QuestGiver giver;
+        if (markedGiver(request.guid, giver))
+            me.deliver(questgiverStatus(request.guid, cast(uint) dialogStatus(giver)));
+    }
+
+    /// The quest giver `guid`, as a mark over it is worked out from; false if it is none or not shown.
+    private bool markedGiver(ulong guid, out QuestGiver giver)
+    {
         import dmangos.world.objects.gameobject : GameObject;
 
-        if (!me.map.questSpawnVisible(me.player, request.guid))
-            return;
-        QuestGiver giver;
-        if (auto npc = context.npcFor(me.map.findObject(request.guid)))
+        if (!me.map.questSpawnVisible(me.player, guid))
+            return false;
+        if (auto npc = context.npcFor(me.map.findObject(guid)))
             giver = giverOf(npc);
-        else if (auto go = cast(GameObject) me.map.findObject(request.guid))
+        else if (auto go = cast(GameObject) me.map.findObject(guid))
             giver = QuestGiver(go.guid, env.worldData.quests.gameObjectStarts.get(go.template_.entry, null),
                 env.worldData.quests.gameObjectEnds.get(go.template_.entry, null));
         else
-            return;
-        me.deliver(questgiverStatus(request.guid, cast(uint) dialogStatus(giver)));
+            return false;
+        return true;
+    }
+
+    static if (imported!"dmangos.clientversion".isWotlk)
+    /// 3.3.5a's client asks for every mark in sight (as it logs in, and as its quests change).
+    @Handles(Opcode.CMSG_QUESTGIVER_STATUS_MULTIPLE_QUERY, WorldState.inWorld)
+    void handleQuestgiverStatusMultipleQuery()
+    {
+        import dmangos.protocol.quest : QuestMark, questgiverStatusMultiple;
+
+        QuestMark[] marks;
+        foreach (guid; me.map.objectsKnownTo(me))
+        {
+            QuestGiver giver;
+            if (markedGiver(guid, giver) && (giver.starts.length || giver.ends.length))
+                marks ~= QuestMark(guid, cast(uint) dialogStatus(giver));
+        }
+        me.deliver(questgiverStatusMultiple(marks));
     }
 
     /// The player talks to a quest giver: as gossip hello.

@@ -42,7 +42,8 @@ packet with no handler is dropped silently.
   client. Passive area auras, which the client also wants, are not sent. (2)
 - Combat log: the layouts are 3.3.5a's (not yet seen by a real client); overkill, overhealing and a heal's absorbed part
   are sent as 0, and a periodic effect never as critical. (2)
-- Quest giver markers (3.3.5a's 0–10, mapped at send only); bulk status query; quest complete message. (3)
+- Quest giver markers and their bulk query: done, not yet seen by a real client. Left: the low-level daily and repeatable
+  marks (3, 4), the quest complete message. (3)
 - Character screen and query codes: delete (+0x0C), name errors (+0x0D), `/played`'s echo byte, the daily reset in the
   time reply. (1)
 - Loot rolls (map id, count; all-passed order; sole-looter byte), equip error positions and "none" (83), item text by
