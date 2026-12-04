@@ -459,9 +459,12 @@ package(dmangos.world):
         {
             const heroic = mapEntry.mapType == imported!"dmangos.world.data.clientdata".MapType.instance
                 && dungeons.difficultyOf(me.player.guid) != 0;
-            if (heroic && mapEntry.expansion != 1)
+            // 3.3.5a: Northrend's dungeons too, at 80 (TrinityCore 3.3.5's `access_requirement`: 70 for The Burning
+            // Crusade's heroics, 80 for Wrath's)
+            enum uint lastExpansion = imported!"dmangos.clientversion".isWotlk ? 2 : 1;
+            if (heroic && (mapEntry.expansion == 0 || mapEntry.expansion > lastExpansion))
                 return AreaLockStatus.missingDifficulty;
-            enum uint heroicLevel = 70;
+            const heroicLevel = mapEntry.expansion == 2 ? 80u : 70u;
             if (heroic && me.player.data.level < heroicLevel && !env.settings.instanceIgnoreLevel)
             {
                 requirement = heroicLevel;
