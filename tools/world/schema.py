@@ -1473,6 +1473,7 @@ TABLES = [
         dict(name='wait_ms', sql='int(10) unsigned', key=False, default='0', null=False, src=['WaitTime']),
         dict(name='script_id', sql='mediumint(8) unsigned', key=False, default='0', null=False, src=['ScriptId']),
         dict(name='comment', sql='text', key=False, default=None, null=True, src=['Comment']),
+        dict(name='gait', sql='tinyint(3) unsigned', key=False, default='0', null=False, src=[], since=4),
     ]),
     dict(name='waypoint_path_name', upstream='waypoint_path_name', columns=[
         dict(name='path_id', sql='int(10) unsigned', key=True, default='0', null=False, src=['PathId']),
