@@ -408,6 +408,22 @@ struct VirtualItem
     uint entry; /// the item itself (3.3.5a's field names it, not its display)
 }
 
+/// How item `entry` shows in a creature's hand: from the server's items (`items`), else (3.3.5a) from the client's
+/// own `Item.dbc`. No display: nothing.
+VirtualItem virtualItemOf(Items)(uint entry, const ref Items items,
+    const imported!"dmangos.world.data.clientdata".ClientData client)
+{
+    if (const item = entry in items)
+        return VirtualItem(item.displayId, cast(ubyte) item.itemClass, cast(ubyte) item.subClass,
+            cast(ubyte) item.details.material, item.inventoryType, cast(ubyte) item.details.sheath, entry);
+    static if (imported!"dmangos.clientversion".isWotlk)
+        if (client !is null)
+            if (const row = client.itemDbc.lookup(entry))
+                return VirtualItem(row.display, cast(ubyte) row.itemClass, cast(ubyte) row.subClass,
+                    cast(ubyte) row.material, cast(ubyte) row.inventoryType, cast(ubyte) row.sheath, entry);
+    return VirtualItem.init;
+}
+
 /// What building a creature needs besides its spawn and template.
 struct CreatureParts
 {

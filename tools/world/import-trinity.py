@@ -8,7 +8,7 @@ SOURCE is a TrinityCore 3.3.5 world database, only read. TARGET is ours, made fr
 already is left as it is. So far: the kinds of creatures, game objects and items TARGET lacks, what those drop, sell and
 teach, the quests it lacks, and the placements on the maps where TARGET has none, in the world's usual phase,
 the conversations and spells of the creatures it lacks, and the tables of
-player levels (replaced whole: 3.3.5a's go to 80). Not yet: the rest of their AI, paths, equipment, and the placements of other phases. What would point to one of those is 0. Loot, wares and quests that have a
+player levels (replaced whole: 3.3.5a's go to 80). Their paths and weapons too. Not yet: the rest of their AI, and the placements of other phases. What would point to one of those is 0. Loot, wares and quests that have a
 condition are left out (they would be for everyone), as are the loot modes past the first, which scripts turn on.
 
 A loot list's number is TrinityCore's plus LOOT: the two databases number different lists alike.
@@ -24,6 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import schema  # noqa: E402
 
 LOOT = 1000000
+EQUIPMENT = 3000000  # a creature kind's weapons: its id plus this (CMaNGOS's go to 2,325,701)
 FIRST = 9200000  # the placements' numbers: past CMaNGOS's (9,000,000 and some), before a game master's (10,000,000)
 
 
@@ -364,6 +365,32 @@ def levels(db, source, target):
         add(db, source, target, ours, columns, f'{source}.{theirs}', '1', f'{ours} (replaced)')
 
 
+def paths(db, source, target):
+    """The paths of the placements added: TrinityCore's points of each (`creature_addon.path_id`, `waypoint_data`),
+    the placement then walking them (movement type 2). A point with no facing (NULL) is ours with 100. Not yet: a
+    point's run or fly (`move_type`) and its script (`action`), and the 27 paths a creature kind has for every
+    placement (`creature_template_addon`)."""
+    add(db, source, target, 'creature_spawn_waypoint',
+        {'creature_spawn_id': 's.id', 'point': 'w.point', 'x': 'w.position_x', 'y': 'w.position_y', 'z': 'w.position_z',
+         'orientation': 'IFNULL(w.orientation, 100)', 'wait_ms': 'w.delay'},
+        f'{target}.added_spawn s JOIN {source}.creature_addon a ON a.guid = s.guid '
+        f'JOIN {source}.waypoint_data w ON w.id = a.path_id', 'a.path_id <> 0', 'creature paths (points)')
+    db.run(f'UPDATE {target}.creature_spawn c JOIN {target}.added_spawn s ON s.id = c.id SET c.movement_type = 2 '
+           f'WHERE c.id IN (SELECT creature_spawn_id FROM {target}.creature_spawn_waypoint)')
+
+
+def equipment(db, source, target):
+    """The weapons of the creature kinds added: TrinityCore's first set of each (`creature_equip_template`, ID 1),
+    as ours numbered EQUIPMENT plus the kind's id. Not yet: a placement's other set, or none
+    (`creature.equipment_id`)."""
+    add(db, source, target, 'creature_equipment',
+        {'id': f'{EQUIPMENT} + e.CreatureID', 'item_1': 'e.ItemID1', 'item_2': 'e.ItemID2', 'item_3': 'e.ItemID3'},
+        f'{source}.creature_equip_template e', f'e.ID = 1 AND e.CreatureID IN (SELECT id FROM {target}.added_creature)',
+        'creature equipment')
+    db.run(f'UPDATE {target}.creature_def d JOIN {target}.creature_equipment e ON e.id = {EQUIPMENT} + d.id '
+           f'SET d.equipment_template_id = e.id WHERE d.id IN (SELECT id FROM {target}.added_creature)')
+
+
 def add(db, source, target, table, columns, rows, where, label=None):
     values = ', '.join(columns.values()).replace('{source}', source)
     before = int(db.value(f'SELECT COUNT(*) FROM {target}.{table}'))
@@ -406,10 +433,16 @@ def main():
     number = f'{FIRST} + ROW_NUMBER() OVER (ORDER BY t.guid)'
     usual = 't.phaseMask & 1 AND t.map IN ({}) AND t.id IN (SELECT id FROM {}.{}_def)'
     if where['creature']:
+        # Which of ours each of TrinityCore's placements is: its paths are found by it.
+        db.run(f'DROP TABLE IF EXISTS {target}.added_spawn')
+        db.run(f'CREATE TABLE {target}.added_spawn (guid int unsigned PRIMARY KEY, id int unsigned) '
+               f'SELECT t.guid, {number} AS id FROM {source}.creature t '
+               f'WHERE {usual.format(where["creature"], target, "creature")}')
         add(db, source, target, 'creature_spawn',
-            {'id': number, **PLACED, 'wander_distance': 't.wander_distance',
+            {'id': 's.id', **PLACED, 'wander_distance': 't.wander_distance',
              'movement_type': 'IF(t.MovementType = 1 AND t.wander_distance > 0, 1, 0)'},
-            f'{source}.creature t', usual.format(where['creature'], target, 'creature'))
+            f'{source}.creature t JOIN {target}.added_spawn s ON s.guid = t.guid', '1')
+        paths(db, source, target)
     if where['gameobject']:
         add(db, source, target, 'gameobject_spawn',
             {'id': number, **PLACED, **{f'rotation_{i}': f't.rotation{i}' for i in range(4)}},
@@ -422,8 +455,10 @@ def main():
     gossip(db, source, target)
     behavior(db, source, target)
     levels(db, source, target)
+    equipment(db, source, target)
     for kind in ('creature', 'gameobject', 'item'):
         db.run(f'DROP TABLE {target}.added_{kind}')
+    db.run(f'DROP TABLE IF EXISTS {target}.added_spawn')
     for kind in ('creature', 'gameobject'):
         other = db.value(f'SELECT COUNT(*) FROM {source}.{kind} WHERE NOT phaseMask & 1 AND map IN ({where[kind] or -1})')
         print(f'{kind}: {other} placements of other phases left out')
