@@ -114,7 +114,7 @@ final class CreatureFactory
     private CreatureParts creatureParts(const ref CreatureTemplate t, uint spawnGuid, uint display, uint level,
         uint equipmentId)
     {
-        import dmangos.world.creatures.creature : classStatsKey, VirtualItem;
+        import dmangos.world.creatures.creature : classStatsKey, virtualItemOf;
 
         CreatureParts parts;
         if (const stats = classStatsKey(level, t.unitClass) in data.creatureClassStats)
@@ -146,10 +146,8 @@ final class CreatureFactory
         parts.collisionHeight = client.collisionHeight(display);
         if (const equipment = equipmentId in data.creatureEquipment)
             foreach (slot, entry; *equipment)
-                if (const item = entry in data.items)
-                    parts.equipment[slot] = VirtualItem(item.displayId, cast(ubyte) item.itemClass,
-                        cast(ubyte) item.subClass, cast(ubyte) item.details.material, item.inventoryType,
-                        cast(ubyte) item.details.sheath, entry);
+                if (entry)
+                    parts.equipment[slot] = virtualItemOf(entry, data.items, client);
         return parts;
     }
 

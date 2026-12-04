@@ -2208,10 +2208,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     /// What a creature holding item `entry` shows (nothing for 0 or an unknown item).
     VirtualItem virtualItem(uint entry)
     {
-        if (const item = entry in data.items)
-            return VirtualItem(item.displayId, cast(ubyte) item.itemClass, cast(ubyte) item.subClass,
-                cast(ubyte) item.details.material, item.inventoryType, cast(ubyte) item.details.sheath, entry);
-        return VirtualItem.init;
+        return imported!"dmangos.world.creatures.creature".virtualItemOf(entry, data.items, client);
     }
 
     /// The server's scripts, and the script of spell `id` (no handle if none serves it).

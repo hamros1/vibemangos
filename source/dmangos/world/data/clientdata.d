@@ -286,6 +286,22 @@ struct ItemRandomSuffixEntry
 enum itemRandomSuffixFormat = imported!"dmangos.clientversion".isWotlk ? "nxxxxxxxxxxxxxxxxxxiiixxiiixx" // (3.3.5a: five of each)
     : "nxxxxxxxxxxxxxxxxxxiiiiii";
 
+/// 3.3.5a's `Item.dbc`: every item's kind and look, whether the server has the item or not. A creature's weapon may
+/// be only here: the client draws it from this file.
+struct ItemDbcEntry
+{
+    uint id;
+    uint itemClass;
+    uint subClass;
+    uint material;
+    uint display;
+    uint inventoryType;
+    uint sheath;
+}
+
+/// ditto (the id, class, subclass, sound class, material, display, inventory type, sheath)
+enum itemDbcFormat = "niixiiii";
+
 /// 2.4.3's `CharTitles.dbc`: a title, and its bit in the known titles.
 struct CharTitlesEntry
 {
@@ -968,6 +984,8 @@ final class ClientData
         DbcStore!(CharTitlesEntry, charTitlesFormat) charTitles;
     @DbcFile(imported!"dmangos.clientversion".isTbc ? "TotemCategory" : "TotemCategory (2.4.3's only)", false)
         DbcStore!(TotemCategoryEntry, totemCategoryFormat) totemCategories;
+    @DbcFile(imported!"dmangos.clientversion".isWotlk ? "Item" : "Item (3.3.5a's only)", false)
+        DbcStore!(ItemDbcEntry, itemDbcFormat) itemDbc;
     /// ditto
     @DbcFile(imported!"dmangos.clientversion".isTbc ? "ItemExtendedCost" : "ItemExtendedCost (2.4.3's only)", false)
         DbcStore!(ItemExtendedCostEntry, itemExtendedCostFormat) itemExtendedCosts;
