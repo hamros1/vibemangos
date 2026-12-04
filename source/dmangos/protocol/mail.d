@@ -186,6 +186,20 @@ private void writeWotlkLetter(ref ByteWriter w, const ref MailShown m)
     w.putBytes(l.data);
 }
 
+/// 3.3.5a's `SMSG_ITEM_TEXT_QUERY_RESPONSE`: the text of `item`, or that it has none (the client's `ReceiveItemText`,
+/// baaronz/decomp).
+Packet itemTextByItem(ulong item, bool found, string text)
+{
+    ByteWriter w;
+    w.put(ubyte(found ? 0 : 1));
+    if (found)
+    {
+        w.put(item);
+        w.putCString(text);
+    }
+    return Packet(Opcode.SMSG_ITEM_TEXT_QUERY_RESPONSE, w.data);
+}
+
 /// `SMSG_ITEM_TEXT_QUERY_RESPONSE`: item text `textId` (a letter's body).
 Packet itemTextQueryResponse(uint textId, string text)
 {
@@ -227,7 +241,10 @@ struct ClientMailAction
 /// `CMSG_ITEM_TEXT_QUERY`
 struct ClientItemTextQuery
 {
-    uint textId;
+    static if (imported!"dmangos.clientversion".isWotlk)
+        ulong item; /// the letter's guid
+    else
+        uint textId;
 }
 
 /// `CMSG_SEND_MAIL`

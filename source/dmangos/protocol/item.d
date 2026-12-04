@@ -159,14 +159,24 @@ ServerInventoryChangeFailure inventoryChangeFailure(ubyte result, bool levelErro
 {
     ServerInventoryChangeFailure packet;
     packet.result = result;
+    // 3.3.5a: "none" is 83 (59 is "cannot be disenchanted"), and the level comes last (TrinityCore 3.3.5
+    // `InventoryResult`, `InventoryChangeFailure::Write`).
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        enum ubyte noneBefore = 59, noneNow = 83;
+        if (result == noneBefore)
+            packet.result = noneNow;
+    }
     if (result == 0)
         return packet;
     ByteWriter details;
-    if (levelError)
+    if (levelError && !imported!"dmangos.clientversion".isWotlk)
         details.put(requiredLevel);
     details.put(item);
     details.put(other);
     details.put(bagSlot);
+    if (levelError && imported!"dmangos.clientversion".isWotlk)
+        details.put(requiredLevel);
     packet.details = details.data.dup;
     return packet;
 }
