@@ -512,6 +512,10 @@ final class GroupService
                 });
     }
 
+    /// 2.4.3: told when a player becomes listed in the Looking For Group tool, or no longer is (the
+    /// LookingForGroup channel's rule).
+    void delegate(ulong guid, bool listed) listingChanged;
+
 private:
     // At a stone: a party's leader queues its party; a player alone queues itself.
     void meetingStoneJoin(const ref GroupCommand c)
@@ -565,6 +569,7 @@ private:
         const team = cast(uint) env.clientData.teamForRace(c.race);
         if (c.op == GroupOp.lfgList)
             return sendList(c.guid, team, LfgSlot.of(cast(LfgType) c.number, c.number2));
+        const before = listed(c.guid);
         auto e = lookingForGroup.entryOf(c.guid, team);
         final switch (c.op)
         {
@@ -601,7 +606,23 @@ private:
         lookingForGroup.forgetIfIdle(c.guid);
         checkpoint(true);
         directory.deliverTo(c.guid, status.opcode, status.body_);
+        listing(c.guid, before);
         lookingForGroupMatch();
+    }
+
+    /// ditto, if it changed
+    private void listing(ulong guid, bool before)
+    {
+        const now = listed(guid);
+        if (now != before && listingChanged !is null)
+            listingChanged(guid, now);
+    }
+
+    /// Whether `guid` is listed in the Looking For Group tool.
+    private bool listed(ulong guid)
+    {
+        const e = lookingForGroup.find(guid);
+        return e !is null && (e.lookingForGroup || e.lookingForMore);
     }
 
     /// 2.4.3: the automatic search's matches (`dmangos.world.social.lookingforgroup.matches`) carried out.
@@ -641,6 +662,7 @@ private:
         }
         if (!group.addMember(m.joiner, nameOf(m.joiner)))
             return;
+        const joinerBefore = listed(m.joiner), leaderBefore = listed(m.leader);
         if (auto joiner = lookingForGroup.find(m.joiner))
         {
             joiner.wishes = LfgSlot.init;
@@ -655,6 +677,8 @@ private:
         lookingForGroup.forgetIfIdle(m.joiner);
         lookingForGroup.forgetIfIdle(m.leader);
         checkpoint(true);
+        listing(m.joiner, joinerBefore);
+        listing(m.leader, leaderBefore);
     }
 
     /// 2.4.3: `SMSG_LFG_UPDATE` to the player of entry `e`.
@@ -901,7 +925,7 @@ private:
 unittest
 {
     import std.algorithm.searching : canFind;
-    import dmangos.cluster.protocol : PresenceEntry;
+    import dmangos.cluster.protocol : LookingForGroupListed, PresenceEntry;
     import dmangos.world.core.config : WorldConfig;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.tests.testclient : newCreationContext, newDatabase;
@@ -980,13 +1004,21 @@ unittest
         assert(list.length > 16 && list[8] == 1 && list[12] == 1 && list[16] == 0x01 && list[17] == 10,
             "one row of one: Quill (packed guid 10)");
         // Auto fill and auto join: Anduin's group looks for more for the Deadmines, Quill switches auto join on, and
-        // Quill is in Anduin's group, no longer looking for one.
+        // Quill is in Anduin's group, no longer looking for one. Their nodes hear who is listed (the LookingForGroup
+        // channel's rule): Anduin now, Quill no longer.
+        string[] listings;
+        successor.cluster.lookingForGroupListedElsewhere = (ushort node, const ref LookingForGroupListed l) {
+            import std.format : format;
+
+            listings ~= format("%s %s", l.player, l.listed);
+        };
         current.run(GroupCommand(7, "Anduin", 1, false, GroupOp.lfgMore, 0, null, null, 0, deadminesWish), 3);
         current.run(GroupCommand(7, "Anduin", 1, false, GroupOp.lfgSwitch, 0, null, null, 1, 1), 3);
         assert(successor.groups.of(10) is null, "Quill has not switched auto join on");
         current.run(GroupCommand(10, "Quill", 1, false, GroupOp.lfgSwitch, 0, null, null, 0, 1), 3);
         assert(successor.groups.of(10) is successor.groups.of(7), "matched into Anduin's group");
         assert(current.lookingForGroup.find(10) is null || !current.lookingForGroup.find(10).lookingForGroup);
+        assert(listings == ["7 true", "10 false"], "Anduin listed, then Quill no longer");
         // Logging out takes Quill out of the tool.
         current.run(GroupCommand(10, "Quill", 1, false, GroupOp.logout), 3);
         assert(current.lookingForGroup.find(10) is null);

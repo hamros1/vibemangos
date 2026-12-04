@@ -6,7 +6,7 @@
 module dmangos.world.cluster.bridge;
 
 import dmangos.cluster.protocol : AreaDamage, CreatureSwing, GameObjectSpell, GroupLootRoll, LootCoinShare, PartyHeal, PeriodicResult,
-    GroupCatalog, PartyAreaAura, PartyQuest, PartySummon, QuestLootCheck, ScriptCreatureStep, ScriptGameObject, ScriptQuestCredit, TotemWeaponEnchant;
+    GroupCatalog, PartyAreaAura, PartyQuest, PartySummon, QuestLootCheck, ScriptCreatureStep, ScriptGameObject, ScriptQuestCredit, TotemWeaponEnchant, LookingForGroupListed;
 
 import core.time : Duration, MonoTime, msecs, seconds;
 
@@ -96,6 +96,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         maps = context;
         players = context;
         cluster = context.cluster;
+        cluster.lookingForGroupListedElsewhere = &sendLookingForGroupListed;
         clock = () => context.clock(); // (read each time: a test sets the world's clock later)
         groups = context.groups;
         groupRelay = context.groupRelay;
@@ -790,6 +791,19 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     void sendScriptQuestCredit(ushort target, const ref ScriptQuestCredit credit)
     {
         node.sendTo(target, credit);
+    }
+
+    /// For the context: whether a player another node simulates is listed in the Looking For Group tool.
+    void sendLookingForGroupListed(ushort target, const ref LookingForGroupListed listed)
+    {
+        node.sendTo(target, listed);
+    }
+
+    /// The coordinator's Looking For Group tool listed a player here, or no longer does.
+    void lookingForGroupListed(ushort peer, const ref LookingForGroupListed m)
+    {
+        if (cluster.lookingForGroupListedHere !is null)
+            cluster.lookingForGroupListedHere(m.player, m.listed);
     }
 
     /// Another node's database script credits a player here.

@@ -120,6 +120,12 @@ final class ClusterHooks
     void delegate(ushort node, const ref imported!"dmangos.cluster.protocol".ScriptQuestCredit credit)
         scriptQuestCreditElsewhere;
 
+    /// 2.4.3: whether a player another node simulates is listed in the Looking For Group tool.
+    void delegate(ushort node, const ref imported!"dmangos.cluster.protocol".LookingForGroupListed listed)
+        lookingForGroupListedElsewhere;
+    /// ditto, arrived here: what this node does with it (`WorldContext.lookingForGroupListed`)
+    void delegate(ulong player, bool listed) lookingForGroupListedHere;
+
     /// The fencing token of a battleground map's current grant, or zero during revocation.
     ulong delegate(uint map) battlegroundMapEpoch;
 

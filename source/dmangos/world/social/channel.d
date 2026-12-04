@@ -64,6 +64,8 @@ enum ChatNotify : ubyte
     playerInvited = 0x1D,
     playerInviteBanned = 0x1E,
     throttled = 0x1F,
+    notInArea = 0x20,
+    notInLookingForGroup = 0x21, /// 2.4.3: "You must be queued in looking for group before joining this channel."
 }
 
 /// A channel's flags, as the client sees them.
@@ -115,6 +117,9 @@ interface ChannelMember
 
     /// The visual honor rank (-4 to 14): the defense channels need one to speak in.
     @property byte pvpRank() const;
+
+    /// 2.4.3: whether the player is listed in the Looking For Group tool (the LookingForGroup channel's rule).
+    @property bool lookingForGroup() const;
 
     void deliver(Opcode opcode, const(ubyte)[] body_);
 
@@ -180,6 +185,12 @@ final class Channel
         return entry !is null;
     }
 
+    /// Whether this is the LookingForGroup channel (`ChatChannels.dbc`'s flag).
+    @property bool isLookingForGroup() const
+    {
+        return entry !is null && (entry.flags & ChannelDbcFlags.lfg) != 0;
+    }
+
     /// The `ChatChannels.dbc` entry, or null.
     @property const(ChatChannelsEntry)* channelEntry() const
     {
@@ -224,6 +235,11 @@ final class Channel
             return notify(player, ChatNotify.banned);
         if (password.length && pass != password)
             return notify(player, ChatNotify.wrongPassword);
+        // 2.4.3: only a player listed in the Looking For Group tool, or staff (CHAT_NOT_IN_LFG_NOTICE). The client
+        // joins it at login (ChatChannels.dbc's flag 1), so one not listed is told then.
+        static if (imported!"dmangos.clientversion".isTbc && !imported!"dmangos.clientversion".isWotlk)
+            if (isLookingForGroup && !player.lookingForGroup && !player.moderatesAll)
+                return notify(player, ChatNotify.notInLookingForGroup);
 
         if (announcements)
             sendToAll(channelNotify(ChatNotify.joined, name, guid));
@@ -658,6 +674,17 @@ final class Channels
                 byName.remove(key);
     }
 
+    /// 2.4.3: no longer listed in the Looking For Group tool, the player leaves the LookingForGroup channel.
+    void leaveLookingForGroup(ChannelMember player)
+    {
+        foreach (channel; joinedBy.get(player.guid, null).dup)
+            if (channel.isLookingForGroup)
+            {
+                channel.leave(player);
+                leftChannel(channel.name);
+            }
+    }
+
     /// Logging out leaves every channel without telling the client.
     void leaveAll(ChannelMember player)
     {
@@ -764,6 +791,8 @@ version (unittest)
         @property string name() const { return name_; }
         @property ubyte race() const { return 1; }
         @property bool moderatesAll() const { return false; }
+        bool listed;
+        @property bool lookingForGroup() const { return listed; }
         byte rank;
         @property byte pvpRank() const { return rank; }
         void deliver(Opcode opcode, const(ubyte)[] body_) { received ~= opcode; bodies ~= body_.dup; }
@@ -791,19 +820,23 @@ version (unittest)
         }
     }
 
-    /// Client data with General ("General - %s", zone dependent) and WorldDefense (global).
+    /// Client data with General ("General - %s", zone dependent), WorldDefense (global) and LookingForGroup.
     ClientData channelClientData()
     {
         auto client = testClientData();
-        const ubyte[] strings = cast(const(ubyte)[]) "\0General - %s\0WorldDefense\0";
-        uint[] general = new uint[chatChannelsFormat.length], defense = new uint[chatChannelsFormat.length];
+        const ubyte[] strings = cast(const(ubyte)[]) "\0General - %s\0WorldDefense\0LookingForGroup\0";
+        uint[] general = new uint[chatChannelsFormat.length], defense = new uint[chatChannelsFormat.length],
+            lfg = new uint[chatChannelsFormat.length];
         general[0] = 1;
         general[1] = ChannelDbcFlags.initial | ChannelDbcFlags.zoneDependent;
         general[3] = 1;
         defense[0] = 23;
         defense[1] = ChannelDbcFlags.global | ChannelDbcFlags.defense;
         defense[3] = 14;
-        client.chatChannels = typeof(client.chatChannels).parse(buildDbc(chatChannelsFormat, [general, defense],
+        lfg[0] = 26;
+        lfg[1] = ChannelDbcFlags.initial | ChannelDbcFlags.lfg;
+        lfg[3] = 27;
+        client.chatChannels = typeof(client.chatChannels).parse(buildDbc(chatChannelsFormat, [general, defense, lfg],
             strings), "ChatChannels.dbc");
         return client;
     }
@@ -886,4 +919,30 @@ unittest
     anduin.take();
     defense.say(anduin, "help", Language.LANG_COMMON, 0);
     assert(anduin.bodies[0][0] == ChatNotify.muted);
+}
+
+/// 2.4.3: only a player listed in the Looking For Group tool joins LookingForGroup, and one no longer listed leaves.
+unittest
+{
+    static if (imported!"dmangos.clientversion".isTbc && !imported!"dmangos.clientversion".isWotlk)
+    {
+        auto directory = new TestDirectory;
+        auto channels = new Channels(directory, channelClientData(), ChannelSettings.init);
+        auto anduin = new TestMember(1, "Anduin");
+        directory.players[1] = anduin;
+
+        auto lfg = channels.getOrCreate("LookingForGroup");
+        assert(lfg.isLookingForGroup);
+        lfg.join(anduin, "");
+        assert(!lfg.isOn(1) && anduin.bodies[0][0] == ChatNotify.notInLookingForGroup, "not listed: refused");
+        anduin.take();
+
+        anduin.listed = true;
+        lfg.join(anduin, "");
+        assert(lfg.isOn(1), "listed: joins");
+
+        anduin.listed = false;
+        channels.leaveLookingForGroup(anduin);
+        assert(!lfg.isOn(1) && channels.channelsOf(1).length == 0, "no longer listed: leaves");
+    }
 }

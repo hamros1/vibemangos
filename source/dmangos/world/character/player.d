@@ -215,6 +215,7 @@ final class Player : InventoryOwner
     bool gmTagOn;
     uint formCreatureType;               /// the creature type its shapeshift form makes it (0: none, a humanoid)
     bool gmInvisible;                    /// `.invisible`: only game masters with their tag on (and its group) see it
+    bool lookingForGroupListed;          /// 2.4.3: listed in the Looking For Group tool (the LookingForGroup channel)
     /// Whether the player can dual wield: a spell with `SPELL_EFFECT_DUAL_WIELD` is known.
     bool dualWield;
     /// The area within `data.zone`; the zone itself where there is no map data.

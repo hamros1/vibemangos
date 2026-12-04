@@ -32,7 +32,7 @@ ChannelCommand channelCommand(const OnlinePlayer who, ChannelOp op, string chann
 
     const p = who.character;
     return ChannelCommand(p.guid, p.data.name, p.data.race, who.allowsStaff("staff.support"), p.chatTag, op, channel, arg,
-        cast(uint) language, rankInfo(p.values.getByte!PLAYER_BYTES_3(3)).visualRank);
+        cast(uint) language, rankInfo(p.values.getByte!PLAYER_BYTES_3(3)).visualRank, p.lookingForGroupListed);
 }
 
 /// A channel command for the channels service, and the node it came from.
@@ -249,6 +249,9 @@ final class ChannelService : MemberDirectory
             if (auto channel = set.find(c.channel, null))
                 channel.forcedSay(c.guid, c.arg, c.chatTag);
             return;
+        case ChannelOp.leaveLookingForGroup:
+            set.leaveLookingForGroup(who);
+            return forgetIfIdle(who);
         case ChannelOp.leaveAll:
             set.leaveAll(who);
             members.remove(c.guid);
@@ -323,6 +326,7 @@ private:
             return *known;
         }
         auto m = new Member(context, c.guid, c.name, c.race, c.moderateAll, via);
+        m.update(c, via);
         members[c.guid] = m;
         return m;
     }
@@ -344,6 +348,7 @@ private final class Member : ChannelMember
         string name_;
         ubyte race_;
         bool moderatesAll_;
+        bool lookingForGroup_;
         byte pvpRank_;
         ushort node;              // where its last command came from
     }
@@ -369,6 +374,7 @@ private final class Member : ChannelMember
         race_ = c.race;
         moderatesAll_ = c.moderateAll;
         pvpRank_ = c.pvpRank;
+        lookingForGroup_ = c.lookingForGroup;
         node = via;
     }
 
@@ -376,6 +382,7 @@ private final class Member : ChannelMember
     @property string name() const { return name_; }
     @property ubyte race() const { return race_; }
     @property bool moderatesAll() const { return moderatesAll_; }
+    @property bool lookingForGroup() const { return lookingForGroup_; }
 
     void deliver(Opcode opcode, const(ubyte)[] body_)
     {
