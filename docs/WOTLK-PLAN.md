@@ -54,12 +54,13 @@ packet with no handler is dropped silently.
   not yet seen by a real client.
 - Guild bank list and log, `/ginfo`, petition query, GM ticket text, group invite, party-leader chat: done, not yet seen
   by a real client.
-- Arena team fields (7 per team), arena charter purchase, arena scoreboard (three ratings per team). (1, 4)
-- Battleground status and list (level bracket bytes; 3.3.5a's list with random battleground and holiday rewards). (4)
+- Arena team fields, arena scoreboard (no matchmaking rating), auction lines: done, not yet seen by a real client.
+- Arena charter purchase. (1)
+- Battleground status and list: done, not yet seen by a real client (no bracket levels, rewards or random battleground).
 - Explored zones: 128 words (Northrend areas). (4)
-- Pets: `SMSG_PET_SPELLS` header and u32 cooldowns. (2)
+- Pets: `SMSG_PET_SPELLS` header and u32 cooldowns: done.
 - Login stubs: achievement data (empty), equipment set list (empty), calendar pending count (0), raid difficulty. (1, 4)
-- Multi-hop flights: `CMSG_ACTIVATETAXIEXPRESS` without total cost. (3)
+- Multi-hop flights: `CMSG_ACTIVATETAXIEXPRESS` without total cost: done.
 
 ## Phase 3: rules and level 80
 

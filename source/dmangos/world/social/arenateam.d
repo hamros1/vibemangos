@@ -100,19 +100,20 @@ enum ArenaTeamEvent : ubyte
     disbanded = 8,      /// captain, team
 }
 
-/// The six fields of a player's team slot (`PLAYER_FIELD_ARENA_TEAM_INFO_1_1` + slot * 6: `ArenaTeamInfoType`).
+/// The fields of a player's team slot (`PLAYER_FIELD_ARENA_TEAM_INFO_1_1` + slot * 6, 3.3.5a's * 7: `ArenaTeamInfoType`).
 enum ArenaTeamInfo : uint
 {
     id = 0,
-    member = 1,          /// 0: its captain; 1: a member (the client hides the captain's buttons)
-    gamesWeek = 2,
-    gamesSeason = 3,
-    winsSeason = 4,
-    personalRating = 5,
+    member = imported!"dmangos.clientversion".isWotlk ? 2 : 1, /// 0: its captain; 1: a member (the client hides the captain's buttons)
+    gamesWeek = member + 1,
+    gamesSeason = member + 2,
+    winsSeason = member + 3,
+    personalRating = member + 4,
 }
 
 /// The fields of each slot.
-enum uint arenaTeamInfoFields = 6;
+/// (3.3.5a's second is the team's size: `Ui/ArenaTeamInfo.cpp`, baaronz/decomp.)
+enum uint arenaTeamInfoFields = imported!"dmangos.clientversion".isWotlk ? 7 : 6;
 
 /**
  * The chance of a team (or a member) rated `own` beating one rated `enemy`: Elo's, on a scale of 400
@@ -226,8 +227,13 @@ final class ArenaTeam
     {
         uint[arenaTeamInfoFields] fields;
         if (auto m = member(guid))
-            fields = [record.id, guid == record.captain ? 0 : 1, m.gamesWeek, m.gamesSeason, m.winsSeason,
-                m.personalRating];
+        {
+            fields[0] = record.id;
+            static if (imported!"dmangos.clientversion".isWotlk)
+                fields[1] = record.type;
+            fields[ArenaTeamInfo.member .. $] = [guid == record.captain ? 0 : 1, m.gamesWeek, m.gamesSeason,
+                m.winsSeason, m.personalRating];
+        }
         return fields;
     }
 }
