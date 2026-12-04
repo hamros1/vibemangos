@@ -18,7 +18,7 @@ OUT = os.path.join(HERE, '..', '..', 'sql', 'world', 'schema', '0001-initial.sql
 
 
 def column(c, table):
-    sql = f"  `{c['name']}` {c['sql']}"
+    sql = f"  `{c['name']}` {c.get('first', c['sql'])}"  # (`first`: its type before a later migration)
     if not c['null']:
         sql += ' NOT NULL'
     if c['default'] is not None:
