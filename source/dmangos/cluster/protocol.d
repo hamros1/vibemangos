@@ -26,7 +26,7 @@ import dmangos.serialization : deserialize, LengthPrefix, serialize;
 @safe: // the compiler checks every function here
 
 /// Changes whenever a message changes; nodes speaking another version are turned away.
-enum ushort protocolVersion = 140; // a guild reload may be an arena team's (2.4.3)
+enum ushort protocolVersion = 141; // 2.4.3's Looking For Group commands
 
 /// Size of a frame header.
 enum frameHeaderSize = 16;
@@ -904,6 +904,13 @@ enum GroupOp : ubyte
     meetingStoneJoin,  /// at a meeting stone: `number` its area, `number2` the player's class (alone, or its party)
     meetingStoneLeave, /// out of the meeting stone's queue
     meetingStoneInfo,  /// the stone's window asks how the player stands
+    // 2.4.3's Looking For Group tool (`dmangos.world.social.lookingforgroup`)
+    lfgWish,         /// `number`: the wish's slot (0 to 2), `number2`: the wish (0: none)
+    lfgMore,         /// `number2`: the group's "more" (0: none)
+    lfgComment,      /// `text`: the comment
+    lfgClearWishes,  /// all three wishes cleared
+    lfgSwitch,       /// `number`: 0 auto join, 1 auto fill; `number2`: on (1) or off (0)
+    lfgList,         /// the list for a wish: `number` its type, `number2` its entry
 }
 
 /// What a `GmRemote` does to its target.
@@ -1470,7 +1477,7 @@ private enum ulong protocolFingerprint = () {
 }();
 
 /// The protocol version whose messages `protocolFingerprint` was recorded for, and the fingerprint.
-private enum recordedVersion = 140, recordedFingerprint = 0x46a993a9fdcf3b36UL;
+private enum recordedVersion = 141, recordedFingerprint = 0xb864fc05afd0481aUL;
 
 static assert(protocolVersion == recordedVersion && protocolFingerprint == recordedFingerprint,
     "the cluster messages (or protocolVersion) changed: if the messages changed, raise protocolVersion; then record "

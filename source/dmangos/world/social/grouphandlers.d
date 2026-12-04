@@ -261,6 +261,77 @@ package(dmangos.world):
     {
         groupCommand(GroupOp.logout, 0, null, null, loggingOut);
     }
+
+    // 2.4.3's Looking For Group tool (`dmangos.world.social.lookingforgroup`). Each request goes to the group service,
+    // which keeps the realm's list. (3.3.5a uses these numbers for its Dungeon Finder: not handled there.)
+    static if (imported!"dmangos.clientversion".isTbc && !imported!"dmangos.clientversion".isWotlk)
+    {
+        import dmangos.protocol.lfg : ClientLfgComment, ClientLfgQuery, ClientSetLookingForGroup,
+            ClientSetLookingForMore;
+
+        /// The list for a wish asked for.
+        @Handles(Opcode.MSG_LOOKING_FOR_GROUP, WorldState.inWorld)
+        void handleLookingForGroupList(const ClientLfgQuery request)
+        {
+            groupCommand(GroupOp.lfgList, 0, null, null, request.type, request.entry);
+        }
+
+        /// One of the three wishes set (0: cleared).
+        @Handles(Opcode.CMSG_SET_LOOKING_FOR_GROUP, WorldState.inWorld)
+        void handleSetLookingForGroup(const ClientSetLookingForGroup request)
+        {
+            groupCommand(GroupOp.lfgWish, 0, null, null, request.slot, request.data);
+        }
+
+        /// The group's "more" set.
+        @Handles(Opcode.CMSG_SET_LOOKING_FOR_MORE, WorldState.inWorld)
+        void handleSetLookingForMore(const ClientSetLookingForMore request)
+        {
+            groupCommand(GroupOp.lfgMore, 0, null, null, 0, request.data);
+        }
+
+        @Handles(Opcode.CMSG_SET_LFG_COMMENT, WorldState.inWorld)
+        void handleSetLfgComment(const ClientLfgComment request)
+        {
+            groupCommand(GroupOp.lfgComment, 0, request.comment);
+        }
+
+        @Handles(Opcode.CMSG_CLEAR_LOOKING_FOR_GROUP, WorldState.inWorld)
+        void handleClearLookingForGroup()
+        {
+            groupCommand(GroupOp.lfgClearWishes);
+        }
+
+        @Handles(Opcode.CMSG_CLEAR_LOOKING_FOR_MORE, WorldState.inWorld)
+        void handleClearLookingForMore()
+        {
+            groupCommand(GroupOp.lfgMore, 0, null, null, 0, 0);
+        }
+
+        @Handles(Opcode.CMSG_LFG_SET_AUTOJOIN, WorldState.inWorld)
+        void handleSetAutoJoin()
+        {
+            groupCommand(GroupOp.lfgSwitch, 0, null, null, 0, 1);
+        }
+
+        @Handles(Opcode.CMSG_LFG_CLEAR_AUTOJOIN, WorldState.inWorld)
+        void handleClearAutoJoin()
+        {
+            groupCommand(GroupOp.lfgSwitch, 0, null, null, 0, 0);
+        }
+
+        @Handles(Opcode.CMSG_LFM_SET_AUTOFILL, WorldState.inWorld)
+        void handleSetAutoFill()
+        {
+            groupCommand(GroupOp.lfgSwitch, 0, null, null, 1, 1);
+        }
+
+        @Handles(Opcode.CMSG_LFM_CLEAR_AUTOFILL, WorldState.inWorld)
+        void handleClearAutoFill()
+        {
+            groupCommand(GroupOp.lfgSwitch, 0, null, null, 1, 0);
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------

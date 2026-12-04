@@ -20,6 +20,7 @@ import dmangos.world.character : PlayerDirectory;
 import dmangos.world.social.group;
 import dmangos.world.core.map : packetBody;
 import dmangos.world.social.meetingstone;
+import dmangos.world.social.lookingforgroup;
 import core.time : Duration, MonoTime, msecs;
 import dmangos.world.core.online : OnlinePlayer;
 import dmangos.world.session.opcodes : Opcode;
@@ -134,6 +135,8 @@ final class GroupService
     private imported!"dmangos.world.cluster.servicecheckpoint".RealmServiceCheckpoint delegate(ServiceKind) checkpointOf;
     /// Who waits at the meeting stones (`dmangos.world.social.meetingstone`).
     MeetingStoneQueue meetingStones;
+    /// 2.4.3: who uses the Looking For Group tool (`dmangos.world.social.lookingforgroup`).
+    LookingForGroupList lookingForGroup;
     private long sinceMeetingStones; // milliseconds since the queue last moved
     private imported!"dmangos.world.cluster.servicecheckpoint".RealmServiceCheckpoint durable;
     private bool savesCoordinatorState, clearOldCheckpoint;
@@ -141,6 +144,14 @@ final class GroupService
     private MonoTime recoveredInvitesUntil;
 
     private static struct CoordinatorState
+    {
+        OpenGroupInvite[] invites;
+        MeetingStoneQueue stones;
+        LookingForGroupList lookingForGroup;
+    }
+
+    /// The state as saved before the Looking For Group tool, read when the new layout does not fit.
+    private static struct OlderCoordinatorState
     {
         OpenGroupInvite[] invites;
         MeetingStoneQueue stones;
@@ -179,10 +190,23 @@ final class GroupService
         {
             CoordinatorState state;
             const(ubyte)[] bytes = saved;
-            decode(bytes, state);
+            try
+            {
+                decode(bytes, state);
+                if (bytes.length)
+                    throw new Exception("bytes left over");
+            }
+            catch (Exception)
+            {
+                OlderCoordinatorState older;
+                bytes = saved;
+                decode(bytes, older);
+                state = CoordinatorState(older.invites, older.stones);
+            }
             foreach (ref invite; state.invites)
                 allGroups.restoreInvitation(invite);
             meetingStones = state.stones;
+            lookingForGroup = state.lookingForGroup;
             lastSavedState = saved.dup;
             const cluster = env.settings.cluster;
             recoveredInvitesUntil = env.now() + (long(cluster.leaseMs) + cluster.failureTimeoutMs + 2000).msecs;
@@ -202,6 +226,7 @@ final class GroupService
         recoveredInvitesUntil = MonoTime.init;
         sinceMeetingStones = 0;
         meetingStones = MeetingStoneQueue.init;
+        lookingForGroup = LookingForGroupList.init;
     }
 
     private ubyte[] saveCoordinatorState()
@@ -209,7 +234,7 @@ final class GroupService
         import dmangos.plaindata : encode;
 
         ubyte[] bytes;
-        const state = CoordinatorState(allGroups.openInvitations(), meetingStones);
+        const state = CoordinatorState(allGroups.openInvitations(), meetingStones, lookingForGroup);
         encode(bytes, state);
         return bytes;
     }
@@ -219,7 +244,7 @@ final class GroupService
         if (!savesCoordinatorState || !env.canWrite())
             return;
         const active = allGroups.invitedTo.length || meetingStones.players.length || meetingStones.parties.length
-            || meetingStones.offline.length;
+            || meetingStones.offline.length || lookingForGroup.entries.length;
         if (!active && !lastSavedState.length && !clearOldCheckpoint)
             return;
         ubyte[] state;
@@ -373,16 +398,14 @@ final class GroupService
                 group.convertToRaid();
             return;
         }
-        case GroupOp.meetingStoneJoin:
-            return meetingStoneJoin(c);
-        case GroupOp.meetingStoneLeave:
-            return meetingStoneLeave(c);
-        case GroupOp.meetingStoneInfo:
-            return meetingStoneInfo(c);
+        case GroupOp.meetingStoneJoin, GroupOp.meetingStoneLeave, GroupOp.meetingStoneInfo, GroupOp.lfgWish,
+            GroupOp.lfgMore, GroupOp.lfgComment, GroupOp.lfgClearWishes, GroupOp.lfgSwitch, GroupOp.lfgList:
+            return queueCommand(c);
         case GroupOp.logout:
             // Logging out: invitations lapse; a party (not a raid) is left
             // when logging out normally; a place in the meeting stone's queue is kept for the player's return.
             meetingStones.setOffline(c.guid);
+            lookingForGroup.remove(c.guid); // (the tool's state is the session's: gone with it)
             groups.uninvite(c.guid);
             auto group = groups.of(c.guid);
             if (group !is null && !group.isRaid && c.number)
@@ -519,6 +542,113 @@ private:
         }
         const left = meetingStones.removePlayer(c.guid) || meetingStones.forgetOffline(c.guid);
         send(c.guid, ServerMeetingStoneSetQueue(0, left ? QueueStatus.leftQueue : QueueStatus.none));
+    }
+
+    /// A command for the meeting stones or the Looking For Group tool.
+    void queueCommand(const ref GroupCommand c)
+    {
+        if (c.op == GroupOp.meetingStoneJoin)
+            meetingStoneJoin(c);
+        else if (c.op == GroupOp.meetingStoneLeave)
+            meetingStoneLeave(c);
+        else if (c.op == GroupOp.meetingStoneInfo)
+            meetingStoneInfo(c);
+        else
+            lookingForGroupCommand(c);
+    }
+
+    /// 2.4.3: a Looking For Group command: a wish, the "more", the comment, a switch set; or the list asked for.
+    void lookingForGroupCommand(const ref GroupCommand c)
+    {
+        const team = cast(uint) env.clientData.teamForRace(c.race);
+        if (c.op == GroupOp.lfgList)
+            return sendList(c.guid, team, LfgSlot.of(cast(LfgType) c.number, c.number2));
+        auto e = lookingForGroup.entryOf(c.guid, team);
+        final switch (c.op)
+        {
+        case GroupOp.lfgWish:
+            if (c.number >= e.wishes.length)
+                return;
+            e.wishes[c.number] = LfgSlot(c.number2);
+            break;
+        case GroupOp.lfgMore:
+            e.more = LfgSlot(c.number2);
+            break;
+        case GroupOp.lfgComment:
+            e.comment = c.text;
+            break;
+        case GroupOp.lfgClearWishes:
+            e.wishes = LfgSlot.init;
+            break;
+        case GroupOp.lfgSwitch:
+            if (c.number == 0)
+                e.autoJoin = c.number2 != 0;
+            else
+                e.autoFill = c.number2 != 0;
+            break;
+        case GroupOp.lfgList:
+        case GroupOp.invite: case GroupOp.accept: case GroupOp.decline: case GroupOp.uninviteGuid:
+        case GroupOp.uninvite: case GroupOp.setLeader: case GroupOp.disband: case GroupOp.lootMethod:
+        case GroupOp.targetIcon: case GroupOp.raidConvert: case GroupOp.changeSubGroup: case GroupOp.swapSubGroup:
+        case GroupOp.assistant: case GroupOp.logout: case GroupOp.battlegroundAdd: case GroupOp.meetingStoneJoin:
+        case GroupOp.meetingStoneLeave: case GroupOp.meetingStoneInfo:
+            return;
+        }
+        const status = imported!"dmangos.protocol.lfg".lfgUpdate(e.queued, e.lookingForGroup, e.lookingForMore,
+            e.more.data);
+        lookingForGroup.forgetIfIdle(c.guid);
+        checkpoint(true);
+        directory.deliverTo(c.guid, status.opcode, status.body_);
+    }
+
+    /// 2.4.3: the list for `wish`, to player `guid` of faction `team`: each listed player's level and zone, and its
+    /// group's other members, as the players' presence has them.
+    void sendList(ulong guid, uint team, LfgSlot wish)
+    {
+        import dmangos.protocol.lfg : LfgRow, lookingForGroupList;
+
+        size_t total;
+        LfgRow[] rows;
+        foreach (listed; lookingForGroup.list(wish, team, total))
+        {
+            const e = listed.entry;
+            uint level, zone;
+            whereIs(e.guid, level, zone);
+            auto row = LfgRow(e.guid, level, zone, listed.forMore);
+            if (listed.forMore)
+                row.wishes = [e.more.data, 0, 0];
+            else
+                foreach (i, w; e.wishes)
+                    row.wishes[i] = w.data;
+            row.comment = e.comment;
+            if (auto group = allGroups.of(e.guid))
+                foreach (ref m; group.members)
+                    if (m.guid != e.guid)
+                    {
+                        uint memberLevel, memberZone;
+                        whereIs(m.guid, memberLevel, memberZone);
+                        row.members ~= m.guid;
+                        row.memberLevels ~= memberLevel;
+                    }
+            rows ~= row;
+        }
+        const list = lookingForGroupList(wish.type, wish.entry, rows, cast(uint) total);
+        directory.deliverTo(guid, list.opcode, list.body_);
+    }
+
+    /// A player's level and zone, here or on another node (0 if it is not online).
+    void whereIs(ulong guid, out uint level, out uint zone)
+    {
+        if (auto local = players.onlinePlayer(guid))
+        {
+            level = local.character.data.level;
+            zone = local.character.data.zone;
+        }
+        else if (auto remote = players.remotePlayer(guid))
+        {
+            level = remote.entry.level;
+            zone = remote.entry.zone;
+        }
     }
 
     void meetingStoneInfo(const ref GroupCommand c)
@@ -737,6 +867,10 @@ unittest
         original.run(GroupCommand(10, "Quill", 1, false, GroupOp.meetingStoneJoin, 0, null, null, deadmines, 8), 3);
         original.run(GroupCommand(11, "Mira", 1, false, GroupOp.meetingStoneJoin, 0, null, null, deadmines, 5), 3);
         original.run(GroupCommand(11, "Mira", 1, false, GroupOp.logout), 3);
+        // Quill also looks for a group for the Deadmines in the Looking For Group tool, with a comment.
+        enum uint deadminesWish = 6 | 1 << 24;
+        original.run(GroupCommand(10, "Quill", 1, false, GroupOp.lfgWish, 0, null, null, 0, deadminesWish), 3);
+        original.run(GroupCommand(10, "Quill", 1, false, GroupOp.lfgComment, 0, "healer"), 3);
 
         auto successor = newCreationContext(db, (ref WorldConfig c) { c.cluster.nodeId = 2; });
         successor.nodeId = 2;
@@ -759,6 +893,21 @@ unittest
         successor.remotePlayers.presence(3, true, players, null);
         current.run(GroupCommand(11, "Mira", 1, false, GroupOp.meetingStoneInfo), 3);
         assert(current.meetingStones.player(11).area == deadmines && !current.meetingStones.offline.length);
+
+        // The tool's list came over too: Anduin, of the same faction, browses the Deadmines and finds Quill.
+        const quill = current.lookingForGroup.find(10);
+        assert(quill !is null && quill.wishes[0].data == deadminesWish && quill.comment == "healer");
+        const(ubyte)[] list;
+        successor.cluster.deliverRemote = (ushort node, ulong player, ushort opcode, const(ubyte)[] body_) {
+            if (opcode == Opcode.MSG_LOOKING_FOR_GROUP && player == 7)
+                list = body_.dup;
+        };
+        current.run(GroupCommand(7, "Anduin", 1, false, GroupOp.lfgList, 0, null, null, 1, 6), 3);
+        assert(list.length > 16 && list[8] == 1 && list[12] == 1 && list[16] == 0x01 && list[17] == 10,
+            "one row of one: Quill (packed guid 10)");
+        // Logging out takes Quill out of the tool.
+        current.run(GroupCommand(10, "Quill", 1, false, GroupOp.logout), 3);
+        assert(current.lookingForGroup.find(10) is null);
     }
 }
 
