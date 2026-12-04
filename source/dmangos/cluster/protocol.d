@@ -26,7 +26,7 @@ import dmangos.serialization : deserialize, LengthPrefix, serialize;
 @safe: // the compiler checks every function here
 
 /// Changes whenever a message changes; nodes speaking another version are turned away.
-enum ushort protocolVersion = 141; // 2.4.3's Looking For Group commands
+enum ushort protocolVersion = 142; // 2.4.3's LookingForGroup channel
 
 /// Size of a frame header.
 enum frameHeaderSize = 16;
@@ -106,6 +106,21 @@ enum MessageType : ushort
     mindVisionTarget = 67,
     groupCatalog = 68,
     scriptQuestCredit = 69,
+    lookingForGroupListed = 70,
+}
+
+/**
+ * 2.4.3: whether a player is listed in the Looking For Group tool now (`dmangos.world.social.lookingforgroup`), from
+ * the coordinator to the node that simulates the player. Only a listed player may join the LookingForGroup channel,
+ * and one no longer listed leaves it.
+ */
+@ToReplication
+struct LookingForGroupListed
+{
+    enum type = MessageType.lookingForGroupListed;
+
+    ulong player;
+    bool listed;
 }
 
 /**
@@ -881,6 +896,7 @@ enum ChannelOp : ubyte
     leaveAll,       /// logging out
     zoneChanged,    /// `arg`: the new zone's name
     forcedSay,      /// `arg`: the text, to every member of an existing channel, its sayer a member or not
+    leaveLookingForGroup, /// 2.4.3: no longer listed in the Looking For Group tool: leave the LookingForGroup channel
 }
 
 /// What a `GroupCommand` does.
@@ -949,6 +965,7 @@ struct ChannelCommand
     @LengthPrefix!uint string arg;
     uint language;
     byte pvpRank;          /// the visual honor rank (-4 to 14), for the defense channels
+    bool lookingForGroup;  /// 2.4.3: listed in the Looking For Group tool, for the LookingForGroup channel
 }
 
 /// A player's group command (invitations, kicks, the leader, loot, raids), for the coordinator.
@@ -1477,7 +1494,7 @@ private enum ulong protocolFingerprint = () {
 }();
 
 /// The protocol version whose messages `protocolFingerprint` was recorded for, and the fingerprint.
-private enum recordedVersion = 141, recordedFingerprint = 0xb864fc05afd0481aUL;
+private enum recordedVersion = 142, recordedFingerprint = 0x0b1f6f311a23780eUL;
 
 static assert(protocolVersion == recordedVersion && protocolFingerprint == recordedFingerprint,
     "the cluster messages (or protocolVersion) changed: if the messages changed, raise protocolVersion; then record "

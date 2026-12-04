@@ -655,6 +655,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     in (database !is null && data !is null && client !is null)
     {
         cluster_ = new imported!"dmangos.world.cluster.hooks".ClusterHooks;
+        cluster_.lookingForGroupListedHere = &lookingForGroupListed;
         sessions = new imported!"dmangos.world.core.sessions".Sessions(cluster_, () => writer);
         remotePlayers = new imported!"dmangos.world.core.remoteplayers".RemotePlayers;
         scriptCredits = new imported!"dmangos.world.core.scriptcredits".ScriptCredits(this, this, &settleWrites);
@@ -714,6 +715,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         this.groups_ = new Groups(database, this, next.group, config.battlegroup.length ? config.realmId : 0);
         groupService = new GroupService(this, this, this, groups,
             (ServiceKind kind) => imported!"dmangos.world.cluster.servicecheckpoint".RealmServiceCheckpoint(this, kind));
+        groupService.listingChanged = &lookingForGroupListedAnywhere;
         deadCreatures.respawnAt = database.loadCreatureRespawns();
         creaturePools = new CreaturePools(() => this.database, config.realmId, data, deadCreatures.respawnAt);
         objectRespawns.gameObjectRespawnAt = database.loadGameObjectRespawns();
@@ -2733,6 +2735,34 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         if (auto onMap = existingMap(first.character.data.map, first.instanceId))
             return onMap.seeEachOther(a, b);
         return false;
+    }
+
+    /// 2.4.3: the Looking For Group tool listed player `guid`, or no longer does: its node is told.
+    void lookingForGroupListedAnywhere(ulong guid, bool listed)
+    {
+        import dmangos.cluster.protocol : LookingForGroupListed;
+
+        if (onlinePlayer(guid) !is null)
+            return lookingForGroupListed(guid, listed);
+        if (cluster.lookingForGroupListedElsewhere is null)
+            return;
+        if (auto remote = remotePlayer(guid))
+        {
+            const message = LookingForGroupListed(guid, listed);
+            cluster.lookingForGroupListedElsewhere(remote.node, message);
+        }
+    }
+
+    /// ditto, for a player here (none: nothing): only a listed player may join the LookingForGroup channel, and one
+    /// no longer listed leaves it.
+    void lookingForGroupListed(ulong guid, bool listed)
+    {
+        auto who = onlinePlayer(guid);
+        if (who is null)
+            return;
+        who.player.lookingForGroupListed = listed;
+        if (!listed)
+            channelCommand(who, ChannelOp.leaveLookingForGroup, null);
     }
 
     /// A channel command of `who`'s, for the channels service wherever it runs (docs/SERVICES.md).

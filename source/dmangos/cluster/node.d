@@ -164,6 +164,7 @@ interface ReplicationHandler
     void gmRemote(ushort peer, const ref GmRemote message);
     void killShare(ushort peer, const ref KillShare message);
     void scriptQuestCredit(ushort peer, const ref ScriptQuestCredit message);
+    void lookingForGroupListed(ushort peer, const ref LookingForGroupListed message);
     void groupLootRoll(ushort peer, const ref GroupLootRoll message);
     void lootCoinShare(ushort peer, const ref LootCoinShare message);
     void partyQuest(ushort peer, const ref PartyQuest message);
