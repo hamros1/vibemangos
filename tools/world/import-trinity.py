@@ -346,6 +346,117 @@ class Signals:
         return self.types.setdefault((entry, field, value), self.SIGNAL + len(self.types))
 
 
+class Texts:
+    """The lines of every creature (`creature_text`, by kind and group): `get` gives its broadcast text, or (0, n) for a
+    random one of a group, numbered as it is first asked for (`db_script_random`, TEXT_GROUP plus n)."""
+
+    def __init__(self, lines):
+        self.lines, self.numbers, self.groups = lines, {}, []
+
+    def get(self, key):
+        ids = self.lines.get(key)
+        if not ids:
+            return None
+        if len(ids) == 1:
+            return (ids[0],)
+        if key not in self.numbers:
+            self.groups.append((key, ids))
+            self.numbers[key] = (0, len(self.groups))
+        return self.numbers[key]
+
+
+class Lists:
+    """SmartAI's timed action lists (source type 9) as our relay scripts (`db_script` of kind relay, numbered from
+    RELAY): a list's steps one after another, each its delay after the one before. A list comes only if every step
+    does (`step`). One is made for each kind that calls it, and for whether the call has an invoker (the relay's
+    target). Theirs: a new list stops the one running, and one may wait out a fight; ours run to the end side by
+    side."""
+    RELAY = 5000000
+
+    def __init__(self, steps, texts, signals):
+        self.steps, self.texts, self.signals = steps, texts, signals
+        self.made, self.rows = {}, []
+
+    def relay(self, entry, number, invoker):
+        key = (entry, number, invoker)
+        if key not in self.made:
+            self.made[key] = self.convert(entry, number, invoker)
+        return self.made[key]
+
+    def convert(self, entry, number, invoker):
+        rows, delay = [], 0
+        for s in self.steps.get(number, ()):
+            low, high = s['event_params'][:2]
+            if s['event'] != 0 or low != high:  # (a random wait: not yet)
+                return None
+            delay += low
+            made = list_step(s, entry, invoker, self.texts, self.signals)
+            if made is None:
+                return None
+            rows += [dict(row, delay=delay) for row in (made if isinstance(made, list) else [made])]
+        if not rows:
+            return None
+        relay = self.RELAY + len(self.rows) + 1
+        self.rows.append((relay, f'SmartAI timed list {number} of {entry}', rows))
+        return relay
+
+
+def list_buddy(s):
+    """A step's other creatures (closest of a kind, or all of a kind within a distance or range) as a buddy: kind,
+    radius, flags; None for one of no kind or a dead one."""
+    t, tp = s['target'], s['target_params']
+    if t == 19 and tp[0] and not tp[2]:
+        return tp[0], tp[1] or 100, 0
+    if t == 11 and tp[0]:
+        return tp[0], tp[1] or 100, 0x200  # all eligible buddies
+    if t == 9 and tp[0]:
+        return tp[0], tp[2] or 100, 0x200
+    return None
+
+
+def list_step(s, entry, invoker, texts, signals):
+    """A timed list's step (`s`), run by a creature of kind `entry`, as our relay steps: command, data and flags (a
+    dict, or a list of them); None if ours have no like of it. Its target: itself (1), the relay's target (7: the
+    invoker, if the call has one), or other creatures (`list_buddy`)."""
+    kind, p, t = s['action'], s['action_params'], s['target']
+    if t == 7 and not invoker or t not in (1, 7) and list_buddy(s) is None:
+        return None
+    buddy, radius, flags = list_buddy(s) or (0, 0, 0)
+    if kind == 45 and buddy:  # data set on others: our AI event, to the friendly creatures near
+        return dict(command=35, data_long_1=signals.type(buddy, p[0], p[1]), data_long_2=radius)
+    if kind == 1:  # a line: said by it (to the invoker), or by the others (each, if all)
+        line = texts.get((buddy or entry, p[0]))
+        if line is None:
+            return None
+        said = dict(command=0, buddy=buddy, radius=radius, flags=flags)
+        return dict(said, data_int_1=line[0]) if len(line) == 1 else dict(said, data_long_1=TEXT_GROUP + line[1])
+    if kind in (11, 85) and p[1] & ~3 == 0 and (kind != 85 or t == 1):  # a cast (ours is triggered): at itself,
+        if t == 1 or kind == 85:  # the invoker, or the others
+            return dict(command=15, data_long_1=p[0], flags=8)
+        return dict(command=15, data_long_1=p[0], buddy=buddy, radius=radius, flags=flags | 1 if buddy else 0)
+    if kind == 33 and t == 7:  # quest credit to the invoker, as for killing a creature of kind p[0]
+        return dict(command=8, data_long_1=p[0])
+    if kind == 66 and (t == 7 or buddy and not flags):  # turn to face the invoker or the other
+        return dict(command=36, buddy=buddy, radius=radius, flags=1 if buddy else 0)
+    if t != 1:
+        return None
+    if kind == 66:  # face the way it was placed
+        return dict(command=36, data_long_1=1, flags=4)
+    if kind == 41:  # despawn, after p[0] milliseconds
+        return dict(command=18, data_long_1=p[0], flags=4)
+    if kind == 5:
+        return dict(command=1, data_long_1=p[0])
+    if kind == 2:  # a faction (0: its own)
+        return dict(command=22, data_long_1=p[0])
+    if kind == 28 and p[0]:  # an aura of a spell taken off it
+        return dict(command=14, data_long_1=p[0])
+    if kind in (90, 91) and p[1] == 0:  # its stand state set, or taken off (it stands)
+        return dict(command=28, data_long_1=p[0] if kind == 90 else 0)
+    if kind in (82, 83):  # NPC flags added or taken away
+        return dict(command=29, data_long_1=p[0], data_long_2=1 if kind == 82 else 0)
+    return None
+
+
 def smart_event(r, signals=None):
     """Our event for a SmartAI rule's (`r`): type and four parameters, or None if ours have no like of it."""
     kind, p = r['event'], r['event_params']
@@ -370,9 +481,12 @@ def smart_event(r, signals=None):
     return None
 
 
-def smart_action(r, event, texts, signals=None):
+def smart_action(r, event, texts, signals=None, lists=None):
     """Our action for a SmartAI rule's (`r`) under `event`: type and three parameters (or a list of such), or None."""
     kind, p, t = r['action'], r['action_params'], r['target']
+    if kind == 80 and lists is not None and t == 1 and not any(r['target_params']):  # a timed list, run by itself:
+        relay = lists.relay(r['entry'], p[0], event in WITH_INVOKER)  # our relay script, at the invoker
+        return None if relay is None else (53, relay, 6 if event in WITH_INVOKER else 15, 0)
     if kind == 45 and signals is not None:  # data set on creatures of a kind near (closest, by distance, in range)
         tp = r['target_params']
         if t in (19, 11) and tp[0]:
@@ -439,20 +553,13 @@ def behavior(db, source, target, write=True):
     lines = {}
     for entry, group, text in db.run(
             f'SELECT c.CreatureID, c.GroupID, c.BroadcastTextId FROM {source}.creature_text c '
-            f'JOIN {target}.added_creature a ON a.id = c.CreatureID '
             f'JOIN {target}.broadcast_text b ON b.id = c.BroadcastTextId ORDER BY c.CreatureID, c.GroupID, c.ID'):
         group_lines = lines.setdefault((int(entry), int(group)), [])
         if int(text) not in group_lines:  # (a line may come twice, with another sound or emote)
             group_lines.append(int(text))
-    texts, groups = {}, []
-    for key, ids in lines.items():
-        if len(ids) == 1:
-            texts[key] = (ids[0],)
-        else:
-            groups.append((key, ids))
-            texts[key] = (0, len(groups))
+    texts, signals = Texts(lines), Signals()
+    lists = Lists(timed_lists(db, source), texts, signals)
     first = AI_EVENT
-    signals = Signals()
     events = []
     for key, r in sorted(rules.items()):
         # A difficulty (flags 2 to 16): TrinityCore runs it only in a dungeon of that mode (SmartScript::FillScript).
@@ -464,7 +571,7 @@ def behavior(db, source, target, write=True):
             continue
         actions, step = [], r
         while step is not None and len(actions) <= 3:
-            action = smart_action(step, r['event'], texts, signals)
+            action = smart_action(step, r['event'], texts, signals, lists)
             if action is None:
                 actions = None
                 break
@@ -483,11 +590,13 @@ def behavior(db, source, target, write=True):
         for i in range(3):
             cells += list(actions[i]) if i < len(actions) else [0, 0, 0, 0]
         events.append(cells + [len(events) + 1])
-    whole = sum(1 for r in rules.values() if r['event'] != 61)
+    whole, groups = sum(1 for r in rules.values() if r['event'] != 61), texts.groups
     print(f'creature_ai_event: {len(events)} {"added" if write else "would be added"}, of {whole} SmartAI rules of '
-          f'added creatures (and {len(rules) - whole} linked to); {len(groups)} random text groups')
+          f'added creatures (and {len(rules) - whole} linked to); {len(groups)} random text groups; '
+          f'{len(lists.rows)} of {len(lists.made)} timed lists called as relay scripts')
     if not write:
         return
+    write_relays(db, target, lists.rows)
     names = ('id, creature_def_id, event_type, event_inverse_phase_mask, event_chance, event_flags, event_param_1, '
              'event_param_2, event_param_3, event_param_4, event_param_5, event_param_6, action_1_type, action_1_param_1, '
              'action_1_param_2, action_1_param_3, action_2_type, action_2_param_1, action_2_param_2, action_2_param_3, '
@@ -499,6 +608,31 @@ def behavior(db, source, target, write=True):
               for n, ((key, ids)) in enumerate(groups, 1) for text in ids]
     for i in range(0, len(values), 2000):
         db.run(f'INSERT INTO {target}.db_script_random (id, type, target_id, comment) VALUES ' + ', '.join(values[i:i + 2000]))
+
+
+def timed_lists(db, source):
+    """TrinityCore's timed action lists: their steps by list, in order."""
+    steps = {}
+    for row in db.run(f'SELECT entryorguid, event_type, event_param1, event_param2, action_type, action_param1, '
+                      f'action_param2, action_param3, target_type, target_param1, target_param2, target_param3 '
+                      f'FROM {source}.smart_scripts WHERE source_type = 9 ORDER BY entryorguid, id'):
+        v = [int(x) for x in row]
+        steps.setdefault(v[0], []).append(dict(event=v[1], event_params=(v[2], v[3]), action=v[4],
+                                               action_params=tuple(v[5:8]), target=v[8], target_params=tuple(v[9:12])))
+    return steps
+
+
+def write_relays(db, target, relays):
+    """The timed lists made relay scripts (`Lists`)."""
+    values = []
+    for relay, comment, rows in relays:
+        for step, row in enumerate(rows):
+            values.append(f"('relay', {relay}, {step}, {row['delay']}, {row['command']}, {row.get('data_long_1', 0)}, "
+                          f"{row.get('data_long_2', 0)}, {row.get('buddy', 0)}, {row.get('radius', 0)}, "
+                          f"{row.get('flags', 0)}, {row.get('data_int_1', 0)}, '{comment}')")
+    for i in range(0, len(values), 2000):
+        db.run(f'INSERT INTO {target}.db_script (kind, id, step, delay, command, data_long_1, data_long_2, '
+               f'buddy_creature_def_id, search_radius, data_flags, data_int_1, comment) VALUES ' + ', '.join(values[i:i + 2000]))
 
 
 # The tables of levels, replaced whole by TrinityCore's (3.3.5a's go to level 80, and its experience differs from
@@ -748,7 +882,8 @@ def behavior_only(args):
            f'AND t.entry IN (SELECT id FROM {target}.creature_def)')
     if write:
         db.run(f'DELETE FROM {target}.creature_ai_event WHERE id >= {AI_EVENT}; '
-               f'DELETE FROM {target}.db_script_random WHERE id >= {TEXT_GROUP} AND type = 0')
+               f'DELETE FROM {target}.db_script_random WHERE id >= {TEXT_GROUP} AND type = 0; '
+               f"DELETE FROM {target}.db_script WHERE kind = 'relay' AND id > {Lists.RELAY}")
     behavior(db, source, target, write)
     db.run(f'DROP TABLE {target}.added_creature')
 
