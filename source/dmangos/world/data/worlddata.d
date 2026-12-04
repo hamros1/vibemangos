@@ -719,7 +719,21 @@ final class WorldData
         data.gameTables = client.tables;
         static if (imported!"dmangos.clientversion".isTbc)
             data.loadSpellGroups(world);
+        static if (imported!"dmangos.clientversion".isWotlk)
+            loadQuestXp(client);
         return data;
+    }
+
+    /// 3.3.5a: the client's quest experience (`questXpTable`).
+    static if (imported!"dmangos.clientversion".isWotlk)
+    private static void loadQuestXp(const ClientData client)
+    {
+        import dmangos.world.character.quests : questXpTable;
+
+        auto table = new uint[10][](client.questXp.idLimit);
+        foreach (ref row; client.questXp.rows)
+            table[row.level] = row.byDifficulty;
+        questXpTable = table;
     }
 
     /// Reads the tables from a world database. `client` is needed to validate create skills.

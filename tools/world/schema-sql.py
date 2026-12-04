@@ -31,7 +31,7 @@ def column(c, table):
 
 
 def table(t):
-    lines = [column(c, t['name']) for c in t['columns']]
+    lines = [column(c, t['name']) for c in t['columns'] if 'since' not in c]  # (`since`: a later migration's)
     keys = [c['name'] for c in t['columns'] if c['key']]
     if keys:
         lines.append('  PRIMARY KEY (' + ', '.join(f'`{k}`' for k in keys) + ')')

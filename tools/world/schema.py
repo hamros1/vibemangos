@@ -962,7 +962,7 @@ TABLES = [
         dict(name='required_max_reputation_faction', sql='smallint(5) unsigned', key=False, default='0', null=False, src=['RequiredMaxRepFaction']),
         dict(name='required_max_reputation_value', sql='mediumint(9)', key=False, default='0', null=False, src=['RequiredMaxRepValue']),
         dict(name='time_limit_seconds', sql='int(10) unsigned', key=False, default='0', null=False, src=['LimitTime']),
-        dict(name='quest_flags', sql='smallint(5) unsigned', key=False, default='0', null=False, src=['QuestFlags']),
+        dict(name='quest_flags', sql='int(10) unsigned', first='smallint(5) unsigned', key=False, default='0', null=False, src=['QuestFlags']),
         dict(name='special_flags', sql='tinyint(3) unsigned', key=False, default='0', null=False, src=['SpecialFlags']),
         dict(name='char_title_id', sql='tinyint(3) unsigned', key=False, default='0', null=False, src=['CharTitleId']),
         dict(name='prev_quest_id', sql='mediumint(9)', key=False, default='0', null=False, src=['PrevQuestId']),
@@ -1072,6 +1072,7 @@ TABLES = [
         dict(name='offer_reward_emote_delay_4', sql='int(10) unsigned', key=False, default='0', null=False, src=['OfferRewardEmoteDelay4']),
         dict(name='start_script', sql='mediumint(8) unsigned', key=False, default='0', null=False, src=['StartScript']),
         dict(name='complete_script', sql='mediumint(8) unsigned', key=False, default='0', null=False, src=['CompleteScript']),
+        dict(name='reward_xp_difficulty', sql='tinyint(3) unsigned', key=False, default='0', null=False, src=[], since=3),
     ]),
     dict(name='quest_area_trigger', upstream='areatrigger_involvedrelation', columns=[
         dict(name='area_trigger_id', sql='mediumint(8) unsigned', key=True, default='0', null=False, src=['id']),

@@ -6,8 +6,9 @@
 
 SOURCE is a TrinityCore 3.3.5 world database, only read. TARGET is ours, made from TBC-DB (import.py); a row it has
 already is left as it is. So far: the kinds of creatures, game objects and items TARGET lacks, what those drop, sell and
-teach, and the placements on the maps where TARGET has none, in the world's usual phase. Not yet: gossip, quests, AI,
-paths, equipment, and the placements of other phases. What would point to one of those is 0. Loot and wares that have a
+teach, the quests it lacks, and the placements on the maps where TARGET has none, in the world's usual phase. Not yet:
+gossip, AI,
+paths, equipment, and the placements of other phases. What would point to one of those is 0. Loot, wares and quests that have a
 condition are left out (they would be for everyone), as are the loot modes past the first, which scripts turn on.
 
 A loot list's number is TrinityCore's plus LOOT: the two databases number different lists alike.
@@ -143,6 +144,91 @@ def loot(db, source, target):
            f'ON r.loot_id = -l.min_count_or_reference WHERE l.min_count_or_reference < -{LOOT} AND r.loot_id IS NULL', target)
 
 
+def quest_columns():
+    """Our quest columns from TrinityCore's quest tables: q, a (addon), o (offer), r (request), d (details)."""
+    columns = {
+        'id': 'q.ID', 'method': 'q.QuestType', 'zone_or_sort': 'q.QuestSortID', 'min_level': 'q.MinLevel',
+        'max_level': 'IF(IFNULL(a.MaxLevel, 0) > 0, a.MaxLevel, 255)', 'quest_level': 'q.QuestLevel', 'type': 'q.QuestInfoID',
+        'required_classes': 'IFNULL(a.AllowableClasses, 0)', 'required_races': 'q.AllowableRaces',
+        'required_skill': 'IFNULL(a.RequiredSkillID, 0)', 'required_skill_value': 'IFNULL(a.RequiredSkillPoints, 0)',
+        'reputation_objective_faction': 'q.RequiredFactionId1', 'reputation_objective_value': 'q.RequiredFactionValue1',
+        'required_min_reputation_faction': 'IFNULL(a.RequiredMinRepFaction, 0)',
+        'required_min_reputation_value': 'IFNULL(a.RequiredMinRepValue, 0)',
+        'required_max_reputation_faction': 'IFNULL(a.RequiredMaxRepFaction, 0)',
+        'required_max_reputation_value': 'IFNULL(a.RequiredMaxRepValue, 0)', 'time_limit_seconds': 'q.TimeAllowed',
+        'quest_flags': 'q.Flags',
+        # TrinityCore's special flags (QuestDef.h): 1 repeatable, 2 explore or event, as ours; the rest are its own.
+        'special_flags': 'IFNULL(a.SpecialFlags, 0) & 3', 'prev_quest_id': 'IFNULL(a.PrevQuestID, 0)',
+        'next_quest_id': 'IFNULL(a.NextQuestID, 0)', 'exclusive_group': 'IFNULL(a.ExclusiveGroup, 0)',
+        'next_quest_in_chain': 'q.RewardNextQuest', 'source_item_id': 'q.StartItem',
+        'source_item_count': 'IF(q.StartItem > 0, GREATEST(1, IFNULL(a.ProvidedItemCount, 1)), 0)',
+        'source_spell': 'IFNULL(a.SourceSpellID, 0)', 'title': 'q.LogTitle', 'details': 'q.QuestDescription',
+        'objectives': 'q.LogDescription', 'offer_reward_text': 'o.RewardText', 'request_items_text': 'r.CompletionText',
+        'end_text': 'q.AreaDescription', 'reward_or_required_copper': 'q.RewardMoney',
+        'reward_money_max_level': 'q.RewardBonusMoney', 'reward_xp_difficulty': 'q.RewardXPDifficulty',
+        'reward_spell': 'q.RewardDisplaySpell', 'reward_spell_cast': 'GREATEST(0, q.RewardSpell)',
+        'reward_mail_template_id': 'IFNULL(a.RewardMailTemplateID, 0)',
+        'reward_mail_delay_seconds': 'IFNULL(a.RewardMailDelay, 0)', 'char_title_id': 'q.RewardTitle',
+        'point_map_id': 'q.POIContinent', 'point_x': 'q.POIx', 'point_y': 'q.POIy', 'point_option': 'q.POIPriority',
+        'incomplete_emote': 'IFNULL(r.EmoteOnIncomplete, 0)', 'incomplete_emote_delay': 'IFNULL(r.EmoteOnIncompleteDelay, 0)',
+        'complete_emote': 'IFNULL(r.EmoteOnComplete, 0)', 'complete_emote_delay': 'IFNULL(r.EmoteOnCompleteDelay, 0)',
+    }
+    for i in range(1, 5):
+        columns.update({
+            f'objective_text_{i}': f'q.ObjectiveText{i}', f'required_item_id_{i}': f'q.RequiredItemId{i}',
+            f'required_item_count_{i}': f'q.RequiredItemCount{i}', f'required_source_id_{i}': f'q.ItemDrop{i}',
+            f'required_source_count_{i}': f'q.ItemDropQuantity{i}', f'required_npc_or_gameobject_{i}': f'q.RequiredNpcOrGo{i}',
+            f'required_npc_or_gameobject_count_{i}': f'q.RequiredNpcOrGoCount{i}', f'reward_item_id_{i}': f'q.RewardItem{i}',
+            f'reward_item_count_{i}': f'q.RewardAmount{i}', f'details_emote_{i}': f'IFNULL(d.Emote{i}, 0)',
+            f'details_emote_delay_{i}': f'IFNULL(d.EmoteDelay{i}, 0)', f'offer_reward_emote_{i}': f'IFNULL(o.Emote{i}, 0)',
+            f'offer_reward_emote_delay_{i}': f'IFNULL(o.EmoteDelay{i}, 0)'})
+    for i in range(1, 6):
+        # A number of its own, in hundredths, or else QuestFactionReward.dbc's amount of that number (3.3.5a).
+        value = f'q.RewardFactionValue{i}'
+        columns[f'reward_reputation_faction_{i}'] = f'q.RewardFactionID{i}'
+        columns[f'reward_reputation_value_{i}'] = (
+            f'IF(q.RewardFactionOverride{i} <> 0, q.RewardFactionOverride{i} DIV 100, '
+            f'IFNULL(ELT(ABS({value}) + 1, 0, 10, 25, 75, 150, 250, 350, 500, 1000, 5) * SIGN({value}), 0))')
+    for i in range(1, 7):
+        columns.update({f'reward_choice_item_id_{i}': f'q.RewardChoiceItemID{i}',
+                        f'reward_choice_item_count_{i}': f'q.RewardChoiceItemQuantity{i}'})
+    return columns
+
+
+def quest_rows(source):
+    return (f'{source}.quest_template q LEFT JOIN {source}.quest_template_addon a ON a.ID = q.ID '
+            f'LEFT JOIN {source}.quest_offer_reward o ON o.ID = q.ID LEFT JOIN {source}.quest_request_items r ON r.ID = q.ID '
+            f'LEFT JOIN {source}.quest_details d ON d.ID = q.ID')
+
+
+def quest_where(source, target):
+    """The quests TARGET lacks that its rules can hold: not one with a condition, or a fifth required item."""
+    return (f'q.ID NOT IN (SELECT id FROM {target}.quest) AND q.RequiredItemId5 = 0 AND q.RequiredItemId6 = 0 '
+            f'AND q.RequiredPlayerKills = 0 AND q.ID NOT IN (SELECT SourceEntry FROM {source}.conditions '
+            'WHERE SourceTypeOrReferenceId IN (19, 20))')
+
+
+def quests(db, source, target):
+    """The quests TARGET lacks, and who gives and takes them."""
+    db.run(f'CREATE TABLE {target}.added_quest (id int unsigned PRIMARY KEY) SELECT q.ID AS id FROM {quest_rows(source)} '
+           f'WHERE {quest_where(source, target)}')
+    add(db, source, target, 'quest', quest_columns(), quest_rows(source), f'q.ID IN (SELECT id FROM {target}.added_quest)')
+    # A quest that must come first and is in neither database's share of the target would never be met.
+    db.run(f'UPDATE {target}.quest SET next_quest_in_chain = 0 WHERE id IN (SELECT id FROM {target}.added_quest) '
+           f'AND next_quest_in_chain NOT IN (SELECT id FROM (SELECT id FROM {target}.quest) x)')
+    for kind in ('creature', 'gameobject'):
+        for ours, theirs in (('starter', 'starter'), ('finisher', 'ender')):
+            add(db, source, target, f'quest_{ours}_{kind}', {f'{kind}_def_id': 't.id', 'quest_id': 't.quest'},
+                f'{source}.{kind}_quest{theirs} t', f't.quest IN (SELECT id FROM {target}.added_quest) '
+                f'AND t.id IN (SELECT id FROM {target}.{kind}_def)')
+    left = db.value(f'SELECT COUNT(*) FROM {source}.quest_template WHERE ID NOT IN (SELECT id FROM {target}.quest)')
+    print(f'quest: {left} left out (a condition, a fifth item, or player kills)')
+    blocked = db.value(f'SELECT COUNT(*) FROM {target}.quest q WHERE q.id IN (SELECT id FROM {target}.added_quest) AND '
+                       f'q.prev_quest_id <> 0 AND ABS(q.prev_quest_id) NOT IN (SELECT id FROM {target}.quest)')
+    print(f'quest: {blocked} cannot be taken yet (the quest before is left out)')
+    db.run(f'DROP TABLE {target}.added_quest')
+
+
 def trade(db, source, target):
     """What the added creatures sell and teach."""
     free = ('NOT EXISTS (SELECT 1 FROM {source}.conditions c WHERE c.SourceTypeOrReferenceId = 23 '
@@ -225,6 +311,7 @@ def main():
         f't.entry IN (SELECT id FROM {target}.added_item)')
     loot(db, source, target)
     trade(db, source, target)
+    quests(db, source, target)
     for kind in ('creature', 'gameobject', 'item'):
         db.run(f'DROP TABLE {target}.added_{kind}')
     for kind in ('creature', 'gameobject'):
