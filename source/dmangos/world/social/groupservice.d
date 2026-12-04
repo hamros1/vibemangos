@@ -443,6 +443,8 @@ final class GroupService
         if (env.canWrite())
             foreach (group; allGroups.byId)
                 group.updateOfflineLeader(env.unixTime, env.settings.offlineGroupLeaderDelay);
+        if (env.canWrite())
+            lookingForGroupMatch();
         if (meetingStones.parties.length == 0 && meetingStones.players.length == 0)
             return;
         auto groups = allGroups;
@@ -599,6 +601,78 @@ private:
         lookingForGroup.forgetIfIdle(c.guid);
         checkpoint(true);
         directory.deliverTo(c.guid, status.opcode, status.body_);
+        lookingForGroupMatch();
+    }
+
+    /// 2.4.3: the automatic search's matches (`dmangos.world.social.lookingforgroup.matches`) carried out.
+    void lookingForGroupMatch()
+    {
+        bool inGroup(ulong guid) { return allGroups.of(guid) !is null; }
+        bool mayLead(ulong guid)
+        {
+            auto group = allGroups.of(guid);
+            return group is null ? allGroups.invitationOf(guid) is null : group.isLeader(guid);
+        }
+        uint room(ulong guid)
+        {
+            auto group = allGroups.of(guid);
+            if (group is null)
+                return maxGroupSize - 1;
+            return group.isRaid ? 0 : cast(uint)(maxGroupSize - group.members.length);
+        }
+
+        foreach (m; matches(lookingForGroup, &inGroup, &mayLead, &room))
+            autoJoin(m);
+    }
+
+    /// 2.4.3: a match carried out: the joiner put in the leader's group (made if need be), without an invitation;
+    /// the joiner no longer looks for a group, and a group now full no longer looks for more. Both are told.
+    void autoJoin(const LfgMatch m)
+    {
+        if (!online(m.joiner) || !online(m.leader) || allGroups.invitationOf(m.joiner) !is null)
+            return;
+        auto group = allGroups.of(m.leader);
+        if (group is null)
+        {
+            group = allGroups.newGroup();
+            if (!group.addLeaderInvite(m.leader, nameOf(m.leader)))
+                return;
+            group.create();
+        }
+        if (!group.addMember(m.joiner, nameOf(m.joiner)))
+            return;
+        if (auto joiner = lookingForGroup.find(m.joiner))
+        {
+            joiner.wishes = LfgSlot.init;
+            tellLookingForGroup(*joiner);
+        }
+        if (auto leader = lookingForGroup.find(m.leader))
+            if (group.isFull)
+            {
+                leader.more = LfgSlot.init;
+                tellLookingForGroup(*leader);
+            }
+        lookingForGroup.forgetIfIdle(m.joiner);
+        lookingForGroup.forgetIfIdle(m.leader);
+        checkpoint(true);
+    }
+
+    /// 2.4.3: `SMSG_LFG_UPDATE` to the player of entry `e`.
+    void tellLookingForGroup(const ref LfgEntry e)
+    {
+        const status = imported!"dmangos.protocol.lfg".lfgUpdate(e.queued, e.lookingForGroup, e.lookingForMore,
+            e.more.data);
+        directory.deliverTo(e.guid, status.opcode, status.body_);
+    }
+
+    /// A player's name, here or on another node ("" if it is not online).
+    string nameOf(ulong guid)
+    {
+        if (auto local = players.onlinePlayer(guid))
+            return local.character.data.name;
+        if (auto remote = players.remotePlayer(guid))
+            return remote.entry.name;
+        return "";
     }
 
     /// 2.4.3: the list for `wish`, to player `guid` of faction `team`: each listed player's level and zone, and its
@@ -609,7 +683,7 @@ private:
 
         size_t total;
         LfgRow[] rows;
-        foreach (listed; lookingForGroup.list(wish, team, total))
+        foreach (listed; lookingForGroup.list(wish, team, (ulong player) => allGroups.of(player) !is null, total))
         {
             const e = listed.entry;
             uint level, zone;
@@ -905,6 +979,14 @@ unittest
         current.run(GroupCommand(7, "Anduin", 1, false, GroupOp.lfgList, 0, null, null, 1, 6), 3);
         assert(list.length > 16 && list[8] == 1 && list[12] == 1 && list[16] == 0x01 && list[17] == 10,
             "one row of one: Quill (packed guid 10)");
+        // Auto fill and auto join: Anduin's group looks for more for the Deadmines, Quill switches auto join on, and
+        // Quill is in Anduin's group, no longer looking for one.
+        current.run(GroupCommand(7, "Anduin", 1, false, GroupOp.lfgMore, 0, null, null, 0, deadminesWish), 3);
+        current.run(GroupCommand(7, "Anduin", 1, false, GroupOp.lfgSwitch, 0, null, null, 1, 1), 3);
+        assert(successor.groups.of(10) is null, "Quill has not switched auto join on");
+        current.run(GroupCommand(10, "Quill", 1, false, GroupOp.lfgSwitch, 0, null, null, 0, 1), 3);
+        assert(successor.groups.of(10) is successor.groups.of(7), "matched into Anduin's group");
+        assert(current.lookingForGroup.find(10) is null || !current.lookingForGroup.find(10).lookingForGroup);
         // Logging out takes Quill out of the tool.
         current.run(GroupCommand(10, "Quill", 1, false, GroupOp.logout), 3);
         assert(current.lookingForGroup.find(10) is null);
