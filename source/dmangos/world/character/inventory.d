@@ -897,6 +897,25 @@ final class Inventory
         return n;
     }
 
+    /// Whether an item for which `wanted` is true is in the backpack, worn, in bags or on the keyring.
+    bool any(scope bool delegate(const Item) wanted) const
+    {
+        bool found(const Item item) { return item !is null && wanted(item); }
+
+        foreach (ubyte i; 0 .. inventorySlotItemEnd)
+            if (found(slots[i]))
+                return true;
+        foreach (ubyte i; keyringSlotStart .. keyringSlotEnd)
+            if (found(slots[i]))
+                return true;
+        foreach (ubyte i; inventorySlotBagStart .. inventorySlotBagEnd)
+            if (slots[i] !is null)
+                foreach (content; slots[i].contents)
+                    if (found(content))
+                        return true;
+        return false;
+    }
+
     /// Whether `count` of `entry` are worn, not counting `exceptSlot`.
     bool hasEquipped(uint entry, uint count, ubyte exceptSlot = nullSlot) const
     {

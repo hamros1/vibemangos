@@ -6,7 +6,7 @@
  *
  * Its tabs' items: put in from the bags, taken out (as many a day as the rank's), moved within the bank (CMaNGOS-tbc
  * `HandleGuildBankSwapItems`); an item is kept as its `item_instance` row, owned by nobody, and a `guild_bank_item`
- * row. A move onto a different item in the bags is refused (the bank's own items swap).
+ * row. A whole stack moved onto a different item in the bags, or the other way, trades places with it.
  */
 module dmangos.world.social.guildbank;
 
@@ -534,10 +534,60 @@ final class GuildBanking
         if (!(r.bag == nullBag && r.bagSlot == nullSlot) && !isInventoryPos(r.bag, r.bagSlot))
             return deliver(imported!"dmangos.protocol.packet".packet(imported!"dmangos.protocol.item"
                 .inventoryChangeFailure(InventoryResult.none, false, 0, 0, 0, 0)));
-        if (r.toCharacter)
+        if (swapsWithBags(g, r))
+            swapWithBags(g, *m, r);
+        else if (r.toCharacter)
             withdrawItem(g, *m, r);
         else
             depositItem(g, *m, r);
+    }
+
+    /// Whether the move puts a whole bank stack and a whole bag stack of a different item in each other's places.
+    private bool swapsWithBags(const Guild g, const SwapRequest r)
+    {
+        if (r.autoStore || r.slot >= bankSlotCount || r.split)
+            return false;
+        const there = bankItemAt(g, r.tab, r.slot);
+        const item = player.inventory[r.bag, r.bagSlot];
+        return there !is null && item !is null && there.item.entry != item.entry;
+    }
+
+    /// The bank's item at tab `r.tab`, slot `r.slot` and the bags' item at `r.bag`, `r.bagSlot` trade places: a
+    /// withdrawal and a deposit at once, so the rank needs both rights, and a withdrawal is used up.
+    private void swapWithBags(Guild g, ref GuildMemberRecord m, const SwapRequest r)
+    {
+        import dmangos.world.character.inventory : InventoryResult, Item, ItemPosCount;
+
+        auto there = bankItemAt(g, r.tab, r.slot);
+        auto mine = player.inventory[r.bag, r.bagSlot];
+        if (!(rightsOn(g, m, r.tab) & bankViewTab) || !(rightsOn(g, m, r.tab) & bankPutItem)
+            || slotsLeft(g, m, r.tab, minutes) == 0)
+            return;
+        if (mine.proto is null || mine.bound || (mine.isBag && !mine.isEmpty))
+            return equipError(InventoryResult.cantTradeEquipBags);
+        const proto = there.item.entry in env.worldData.items;
+        if (proto is null)
+            return;
+        auto taken = Item.load(there.item, proto, player.guid);
+        ItemPosCount[] dest;
+        ubyte bagSlot;
+        if (const refused = player.inventory.canStore(r.bag, r.bagSlot, dest, taken, true, bagSlot))
+            return equipError(refused);
+        const takenEntry = there.item.entry, takenCount = there.item.count;
+        const putEntry = mine.entry, putCount = mine.count;
+        auto put = mine.record;
+        player.inventory.destroy(r.bag, r.bagSlot);
+        player.inventory.store(dest, taken);
+        put.bag = 0;
+        there.item = put;
+        env.worldDatabase.saveGuildBankItem(g.id, *there);
+        takeSlot(g, m, r.tab, minutes);
+        env.worldDatabase.saveGuildMemberBank(g.id, m.guid, m.bank);
+        savePurse();
+        logItem(g, r.tab, GuildBankEventType.withdrawItem, takenEntry, takenCount);
+        logItem(g, r.tab, GuildBankEventType.depositItem, putEntry, putCount);
+        guild.guildChanged(g);
+        sendTab(g, m, r.tab);
     }
 
     private void equipError(imported!"dmangos.world.character.inventory".InventoryResult result)
@@ -954,6 +1004,27 @@ unittest
     withdraw(master, 9, 0);
     assert(bankItemAt(g, 0, 9) is null && master.player.inventory.count(itemJerky) == masterHad + 7
         && db.loadGuild(1).get.bankItems.length == 0, "all of it, by the guild master");
+
+    // A whole stack and a different item in the bags trade places.
+    import dmangos.world.tests.testdata : itemArrow;
+
+    assert(master.player.inventory.canStoreNew(nullBag, nullSlot, dest, itemArrow, 20) == 0);
+    auto arrows = master.player.inventory.storeNew(dest, itemArrow);
+    deposit(master, 2, arrows.bagSlot, arrows.slot, 0);
+    assert(bankItemAt(g, 0, 2) !is null && bankItemAt(g, 0, 2).item.entry == itemArrow, "the arrows put in");
+    assert(master.player.inventory.canStoreNew(nullBag, nullSlot, dest, itemJerky, 1) == 0);
+    auto stack = master.player.inventory.storeNew(dest, itemJerky);
+    const stackCount = stack.count, jerkyHad = master.player.inventory.count(itemJerky);
+    const arrowsHad = master.player.inventory.count(itemArrow);
+    master.guildBank.handleSwapItems(ClientGuildBankSwapItems(box.guid, 0, swapBytes((ref ByteWriter w) {
+        w.put(ubyte(0)); w.put(ubyte(2)); w.put(itemArrow); w.put(ubyte(0)); w.put(stack.bagSlot); w.put(stack.slot);
+        w.put(ubyte(1)); w.put(ubyte(0)); })));
+    assert(bankItemAt(g, 0, 2).item.entry == itemJerky && bankItemAt(g, 0, 2).item.count == stackCount,
+        "the jerky in the bank's slot");
+    assert(master.player.inventory.count(itemArrow) == arrowsHad + 20
+        && master.player.inventory.count(itemJerky) == jerkyHad - stackCount, "the arrows in the bags");
+    assert(db.loadGuild(1).get.bankItems.length == 1, "saved");
+    withdraw(master, 2, 0);
 
     master.player.movement.position = Position(-8900, -132.49f, 83.53f);
     master.player.receive(Copper(0));

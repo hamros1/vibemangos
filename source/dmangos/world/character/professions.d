@@ -123,6 +123,23 @@ unittest
 }
 
 /// See the module documentation.
+
+/// 2.4.3: whether a tool of type `haveType` and mask `haveMask` does for one of type `wantType`, mask `wantMask`: the
+/// same type, and every bit of the wanted mask (the better rods hold the lesser ones' bits).
+bool toolDoes(uint haveType, uint haveMask, uint wantType, uint wantMask) pure nothrow @nogc @safe
+{
+    return haveType == wantType && (haveMask & wantMask) == wantMask;
+}
+
+///
+@safe unittest
+{
+    assert(toolDoes(3, 0x1F, 3, 0x1), "a Runed Arcanite Rod for a Runed Copper Rod");
+    assert(!toolDoes(3, 0x1, 3, 0x1F), "not the other way");
+    assert(toolDoes(2, 0xF, 2, 0x4), "the Master Totem for a Fire Totem");
+    assert(!toolDoes(21, 0x1, 23, 0x1), "a mining pick is no hammer");
+}
+
 final class Professions
 {
     import dmangos.world.character : Character;
@@ -213,7 +230,28 @@ final class Professions
         foreach (tool; spell.casting.totems)
             if (tool && me.player.inventory.count(tool) == 0)
                 return SpellCastResult.totems;
+        static if (imported!"dmangos.clientversion".isTbc)
+            foreach (kind; spell.casting.totemCategories)
+                if (kind && !hasToolOfKind(kind))
+                    return SpellCastResult.totemCategory;
         return SpellCastResult.ok;
+    }
+
+    static if (imported!"dmangos.clientversion".isTbc)
+    {
+        /// 2.4.3: whether an item in the bags is a tool of kind `kind` (`TotemCategory.dbc`) or a better one.
+        private bool hasToolOfKind(uint kind)
+        {
+            const wanted = env.clientData.totemCategories.lookup(kind);
+            if (wanted is null)
+                return true; // a kind the client data does not have: nothing to check against
+            return me.player.inventory.any((const item) {
+                if (item.proto is null || !item.proto.details.totemCategory)
+                    return false;
+                const have = env.clientData.totemCategories.lookup(item.proto.details.totemCategory);
+                return have !is null && toolDoes(have.type, have.mask, wanted.type, wanted.mask);
+            });
+        }
     }
 
     /**
