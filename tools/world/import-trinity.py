@@ -402,21 +402,31 @@ def match_creatures(db, source, target, maps):
     Each is paired once, nearest first. A pair keeps our number and what points to it, with TrinityCore's place,
     respawn and wander (but our path, if it walks one). Ours left unpaired go, with what points to them; TrinityCore's
     left unpaired are added later, as on its new maps (`matched_spawn` says which not to add). A game master's
-    placements (FIRST and past) are not touched."""
-    near = '5 + 2 * GREATEST(o.wander_distance, t.wander_distance)'
-    pairs = db.run(
-        f'SELECT o.id, t.guid, POW(t.position_x - o.x, 2) + POW(t.position_y - o.y, 2) AS d '
-        f'FROM {target}.creature_spawn o '
-        f'LEFT JOIN {target}.creature_spawn_entry e ON o.def_id = 0 AND e.creature_spawn_id = o.id '
-        f'JOIN {source}.creature t ON t.map = o.map AND t.id = IF(o.def_id = 0, e.creature_def_id, o.def_id) '
-        f'AND ABS(t.position_x - o.x) < {near} AND ABS(t.position_y - o.y) < {near} '
-        f'WHERE o.map IN ({maps}) AND o.id < {FIRST} AND t.phaseMask & 1')
+    placements (FIRST and past) are not touched. One a database script names by its number is paired with one of its
+    kind anywhere on the map, or else kept as it is, so the script still finds it."""
+    def candidates(near, only):
+        return db.run(
+            f'SELECT o.id, t.guid, POW(t.position_x - o.x, 2) + POW(t.position_y - o.y, 2) AS d '
+            f'FROM {target}.creature_spawn o '
+            f'LEFT JOIN {target}.creature_spawn_entry e ON o.def_id = 0 AND e.creature_spawn_id = o.id '
+            f'JOIN {source}.creature t ON t.map = o.map AND t.id = IF(o.def_id = 0, e.creature_def_id, o.def_id) '
+            f'AND ABS(t.position_x - o.x) < {near} AND ABS(t.position_y - o.y) < {near} '
+            f'WHERE o.map IN ({maps}) AND o.id < {FIRST} AND t.phaseMask & 1 AND {only}')
+
     ours, theirs, kept = set(), set(), []
-    for sid, guid, _ in sorted(pairs, key=lambda p: float(p[2])):  # (nearest first: each once)
-        if sid not in ours and guid not in theirs:
-            ours.add(sid)
-            theirs.add(guid)
-            kept.append((sid, guid))
+
+    def pair(found):
+        for sid, guid, _ in sorted(found, key=lambda p: float(p[2])):  # (nearest first: each once)
+            if sid not in ours and guid not in theirs:
+                ours.add(sid)
+                theirs.add(guid)
+                kept.append((sid, guid))
+
+    pair(candidates('5 + 2 * GREATEST(o.wander_distance, t.wander_distance)', '1'))
+    # One a database script names by its number (a buddy, ScriptFlag.buddyByGuid) is paired with one of its kind
+    # anywhere on the map (a caravan's start can be far from TrinityCore's); with none, it stays as it is.
+    named = f'o.id IN (SELECT search_radius FROM {target}.db_script WHERE data_flags & 16)'
+    pair(candidates('100000', named))
     db.run(f'DROP TABLE IF EXISTS {target}.matched_spawn')
     db.run(f'CREATE TABLE {target}.matched_spawn (id int unsigned PRIMARY KEY, guid int unsigned UNIQUE)')
     for i in range(0, len(kept), 5000):
@@ -426,8 +436,8 @@ def match_creatures(db, source, target, maps):
            f'x.z = t.position_z, x.orientation = t.orientation, x.respawn_min_seconds = ABS(t.spawntimesecs), '
            f'x.respawn_max_seconds = ABS(t.spawntimesecs), x.wander_distance = t.wander_distance, '
            f'x.movement_type = IF(x.movement_type = 2, 2, IF(t.MovementType = 1 AND t.wander_distance > 0, 1, 0))')
-    gone = (f'SELECT id FROM {target}.creature_spawn WHERE map IN ({maps}) AND id < {FIRST} '
-            f'AND id NOT IN (SELECT id FROM {target}.matched_spawn)')
+    gone = (f'SELECT id FROM {target}.creature_spawn o WHERE map IN ({maps}) AND id < {FIRST} '
+            f'AND id NOT IN (SELECT id FROM {target}.matched_spawn) AND NOT {named}')
     db.run(f'DROP TABLE IF EXISTS {target}.gone_spawn')
     db.run(f'CREATE TABLE {target}.gone_spawn (id int unsigned PRIMARY KEY) {gone}')
     for table, column in SPAWN_LINKS:
