@@ -643,13 +643,29 @@ final class BattlegroundQueue
       }
     }
 
-    /// A rated team's group is kept in the waiting list until its last player leaves or accepts the invitation.
+    /**
+     * Whether a rated team may not change its roster: its group is waiting (until its last player leaves or accepts
+     * the invitation), or it is in a rated match still running (until the match's copy closes, after its rating).
+     */
     bool arenaTeamQueued(uint realm, uint team) const
     {
         static if (imported!"dmangos.clientversion".isTbc)
-            return ratedTeamWaiting(waiting[BattlegroundType.allArenas], realm, team);
+            return ratedTeamWaiting(waiting[BattlegroundType.allArenas], realm, team)
+                || ratedTeamFighting(running, realm, team);
         else
             return false;
+    }
+
+    private static bool ratedTeamFighting(const Running[uint] copies, uint realm, uint team)
+    {
+        if (!team)
+            return false;
+        foreach (ref copy; copies)
+            if (copy.arena.rated)
+                foreach (side; 0 .. 2)
+                    if (copy.arena.teams[side] == team && copy.arena.realms[side] == realm)
+                        return true;
+        return false;
     }
 
     private static bool ratedTeamWaiting(const ref Waiting[][2][bracketCount] brackets, uint realm, uint team)
@@ -1839,6 +1855,25 @@ unittest
     assert(queued(brackets, 1, 7));
     brackets[0][0] = null;
     assert(!queued(brackets, 1, 7));
+}
+
+// The rated team stays locked while its match runs: its group left the waiting list as the last player went in.
+unittest
+{
+    BattlegroundQueue.Running[uint] copies;
+    BattlegroundQueue.Running match;
+    match.arena.arenaType = 2;
+    match.arena.teams = [7, 9];
+    match.arena.realms = [1, 1];
+    copies[10] = match;
+
+    alias fighting = BattlegroundQueue.ratedTeamFighting;
+    assert(!fighting(copies, 1, 7), "a skirmish does not lock the team");
+    copies[10].arena.rated = true;
+    assert(fighting(copies, 1, 7) && fighting(copies, 1, 9), "both teams of a rated match");
+    assert(!fighting(copies, 2, 7) && !fighting(copies, 1, 8), "not another realm's team 7, nor another team");
+    copies.remove(10);
+    assert(!fighting(copies, 1, 7), "free again once the match's copy closes");
 }
 
 // Brackets of ten levels from the minimum; the last open-ended.
