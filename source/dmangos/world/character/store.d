@@ -21,7 +21,7 @@ import dmangos.mysql : Column, DatabaseException, MySqlConnection;
 import dmangos.world.character.inventory : ItemChange, ItemRecord, ItemState;
 import dmangos.world.character.player : CharacterData, CharacterProgress, HomeBind, tutorialFields;
 import dmangos.world.character.playercreate : NewCharacter, NewSkill, NewSpell, maxEnchantmentSlot;
-import dmangos.world.data.database : AuraRecord, TicketRecord, BattlegroundData, PvpStatsBattleground, PvpStatsPlayer, HonorColumns, HonorPointRecord, HonorRecord, CooldownRecord, PetRecord, PetSpellRecord, GuildEventRecord, GuildMemberRecord, GuildRankRecord, GuildRecord, GuildBankTabRecord, ArenaTeamRecord, ArenaTeamMemberRecord, ArenaResultRecord, GuildMemberBank, GuildBankEventRecord, GuildBankItemRecord,
+import dmangos.world.data.database : AuraRecord, TicketRecord, BattlegroundData, PvpStatsBattleground, PvpStatsPlayer, HonorColumns, HonorPointRecord, HonorRecord, CooldownRecord, PetRecord, PetSpellRecord, GuildEventRecord, GuildMemberRecord, GuildRankRecord, GuildRecord, GuildBankTabRecord, ArenaTeamRecord, ArenaTeamMemberRecord, ArenaResultRecord, ArenaForfeitRecord, GuildMemberBank, GuildBankEventRecord, GuildBankItemRecord,
     PetitionRecord, SocialRow, CorpseRecord, InstanceBindRecord, InstanceRecord, InstanceRecords,
     InstanceRespawnRecord, MailRecord, ServiceCheckpoint, GroupLootRotation, LootCoinCredit, LootCoinRedemption,
     LootAwardKey, LootAwardResult, lootAwardClaimed, lootAwardClaimSeconds, BattlegroundCheckpoint, BattlegroundReward, BattlegroundPayment, BattlegroundEventReward,
@@ -1059,6 +1059,48 @@ final class CharacterStatements
         prepareArenaResults();
         characters.execute!"UPDATE dmangos_arena_result SET applied = 1 WHERE realm = ? AND instance = ? AND team = ?"(
             realm, match, team);
+    }
+
+    private bool arenaForfeitsReady;
+
+    private void prepareArenaForfeits()
+    {
+        if (arenaForfeitsReady)
+            return;
+        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_arena_forfeit ("
+            ~ "realm INT UNSIGNED NOT NULL, instance INT UNSIGNED NOT NULL, player INT UNSIGNED NOT NULL, "
+            ~ "team INT UNSIGNED NOT NULL, opponent_rating INT UNSIGNED NOT NULL, "
+            ~ "applied TINYINT UNSIGNED NOT NULL DEFAULT 0, PRIMARY KEY (realm, instance, player)) ENGINE=InnoDB "
+            ~ "COMMENT='dmangos: 2.4.3 rated arena invitations left, written by the queue, applied by the team''s realm'")();
+        arenaForfeitsReady = true;
+    }
+
+    /// See `WorldDatabase.publishArenaForfeit`.
+    bool publishArenaForfeit(const ref ArenaForfeitRecord f)
+    {
+        prepareArenaForfeits();
+        return characters.execute!("INSERT IGNORE INTO dmangos_arena_forfeit (realm, instance, player, team, "
+            ~ "opponent_rating) VALUES (?, ?, ?, ?, ?)")(f.realm, f.match, f.player, f.team, f.opponentRating) > 0;
+    }
+
+    /// See `WorldDatabase.pendingArenaForfeits`.
+    ArenaForfeitRecord[] pendingArenaForfeits()
+    {
+        prepareArenaForfeits();
+        ArenaForfeitRecord[] pending;
+        foreach (row; characters.query!("SELECT realm, instance, team, player, opponent_rating "
+                ~ "FROM dmangos_arena_forfeit WHERE applied = 0 ORDER BY realm, instance")())
+            pending ~= ArenaForfeitRecord(row.get!uint(0), row.get!uint(1), row.get!uint(2), row.get!uint(3),
+                row.get!uint(4));
+        return pending;
+    }
+
+    /// See `WorldDatabase.markArenaForfeitApplied`.
+    void markArenaForfeitApplied(uint realm, uint match, uint player)
+    {
+        prepareArenaForfeits();
+        characters.execute!"UPDATE dmangos_arena_forfeit SET applied = 1 WHERE realm = ? AND instance = ? AND player = ?"(
+            realm, match, player);
     }
 
     /// See `WorldDatabase.deleteArenaTeam`.

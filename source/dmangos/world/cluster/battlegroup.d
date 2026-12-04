@@ -46,6 +46,7 @@ final class Battlegroup : GroupDirectory
                 return true;
             };
             queue.deliver = &deliver;
+            queue.forfeited = (const f) => WorldContext.publishForfeit(realms.get(f.realm, null), f);
             queue.currentNode = (ulong guid) {
                 if (auto realm = homeOf(guid))
                     return realm.queuePlayerNode(guid);

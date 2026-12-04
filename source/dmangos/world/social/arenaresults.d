@@ -80,10 +80,27 @@ struct ArenaResults
             return;
         nextPoll = now + 5.seconds;
         try
+        {
             foreach (ref r; world.database.pendingArenaResults())
                 apply(world, r);
+            foreach (ref f; world.database.pendingArenaForfeits())
+                applyForfeit(world, f);
+        }
         catch (DatabaseException error)
             warning!"arena results will be applied later: %s"(error.msg);
+    }
+
+    /// One forfeit, as a guild change.
+    static void applyForfeit(WorldContext world, const ref imported!"dmangos.world.data.database".ArenaForfeitRecord f)
+    {
+        world.guildWriter.commit(world, {
+            world.database.markArenaForfeitApplied(f.realm, f.match, f.player);
+            auto team = world.guilds.arenaTeams.find(f.team);
+            if (team is null || !.applyForfeit(team, f))
+                return; // disbanded, or the player gone from it, since
+            world.database.saveArenaTeamMember(team.id, *team.member(f.player));
+            world.guildWriter.arenaTeamChanged(world, team.id);
+        });
     }
 
     /// One result, as a guild change.
@@ -113,6 +130,40 @@ struct ArenaResults
             });
         });
     }
+}
+
+/// 2.4.3: what a forfeit does to `team`'s member: its own rating lost against the other team's, a game counted. False
+/// if it is no longer a member.
+bool applyForfeit(ArenaTeam team, const ref imported!"dmangos.world.data.database".ArenaForfeitRecord f)
+{
+    auto m = team.member(f.player);
+    if (m is null)
+        return false;
+    m.personalRating = movedRating(m.personalRating, ratingLost(m.personalRating, f.opponentRating));
+    ++m.gamesWeek;
+    ++m.gamesSeason;
+    return true;
+}
+
+unittest
+{
+    import dmangos.world.data.database : ArenaForfeitRecord, ArenaTeamMemberRecord, ArenaTeamRecord;
+
+    ArenaTeamRecord t;
+    t.id = 1;
+    t.type = 2;
+    t.rating = 1500;
+    t.members = [ArenaTeamMemberRecord(7, 0, 0, 0, 0, 1500)];
+    auto all = new ArenaTeams;
+    all.load([t]);
+    auto team = all.find(1);
+    auto left = ArenaForfeitRecord(1, 77, 1, 7, 1500);
+    assert(applyForfeit(team, left));
+    assert(team.member(7).personalRating == 1484 && team.member(7).gamesWeek == 1 && team.member(7).winsWeek == 0,
+        "a loss against an equal team: 16 points");
+    assert(team.rating == 1500 && team.gamesWeek == 0, "the team's own numbers stay");
+    auto stranger = ArenaForfeitRecord(1, 77, 1, 8, 1500);
+    assert(!applyForfeit(team, stranger), "not a member");
 }
 
 /**
