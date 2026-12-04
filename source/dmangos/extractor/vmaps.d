@@ -228,9 +228,9 @@ struct RawExtractor
             progress(format!"%s buildings, %s doodads"(report.wmos, report.models));
 
         // What the maps place.
-        import dmangos.extractor.maps : mapNameFormat, parseEither, tbcMapNameFormat;
-        const maps = parseEither!(MapName, mapNameFormat, tbcMapNameFormat)(readFile("DBFilesClient\\Map.dbc"),
-            "Map.dbc");
+        import dmangos.extractor.maps : mapNameFormat, parseEither, tbcMapNameFormat, wotlkMapNameFormat;
+        const maps = parseEither!(MapName, mapNameFormat, tbcMapNameFormat, wotlkMapNameFormat)(
+            readFile("DBFilesClient\\Map.dbc"), "Map.dbc");
         foreach (ref map; maps)
         {
             const before = report.spawns;
@@ -304,8 +304,12 @@ struct RawExtractor
         }
         // The M2 header: the bounding triangles and vertices follow the magic and version, 43 words
         // (the name, the type and 20 count and offset pairs) and 14 floats (the bounding boxes and radii).
-        enum boundsAt = 8 + 43 * 4 + 14 * 4;
-        static assert(boundsAt == 236);
+        // 3.3.5a's (version 264) has 38 words: the playable animations and the skins' place are gone, and one pair less.
+        enum olderBoundsAt = 8 + 43 * 4 + 14 * 4, wotlkBoundsAt = 8 + 38 * 4 + 14 * 4;
+        static assert(olderBoundsAt == 236 && wotlkBoundsAt == 216);
+        if (data.length < 8)
+            return false;
+        const boundsAt = peek!uint(data, 4) >= 264 ? wotlkBoundsAt : olderBoundsAt;
         if (data.length < boundsAt + 16)
             return false;
         const nIndices = peek!uint(data, boundsAt), indicesAt = peek!uint(data, boundsAt + 4);
@@ -583,9 +587,10 @@ struct RawExtractor
     /// Extracts the models game objects show, and the list of them.
     void extractGameObjectModels()
     {
-        // (2.4.3's has 18 columns, the model's path still second)
+        // (2.4.3's has 18 columns and 3.3.5a's 19, the model's path still second)
         import dmangos.extractor.maps : parseEither;
-        const displays = parseEither!(MapName, "nsxxxxxxxxxx", "nsxxxxxxxxxxxxxxxx")(
+        const displays = parseEither!(MapName, "nsxxxxxxxxxx", "nsxxxxxxxxxxxxxxxx",
+            "nsxxxxxxxxxxxxxxxxx")(
             readFile("DBFilesClient\\GameObjectDisplayInfo.dbc"), "GameObjectDisplayInfo.dbc");
         ByteWriter list;
         foreach (ref display; displays)
