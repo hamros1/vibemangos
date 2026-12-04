@@ -203,7 +203,8 @@ final class Chat
             break;
         case ChatType.CHAT_MSG_PARTY:
             if (auto group = groups.of(me.player.guid))
-                group.broadcast(chatPacket(chat.type, language, me.player.guid, chat.text,
+                group.broadcast(chatPacket(imported!"dmangos.clientversion".isWotlk && group.isLeader(me.player.guid)
+                    ? ChatType.CHAT_MSG_PARTY_LEADER : chat.type, language, me.player.guid, chat.text,
                     me.player.chatTag), group.subGroupOf(me.player.guid));
             break;
         case ChatType.CHAT_MSG_RAID:

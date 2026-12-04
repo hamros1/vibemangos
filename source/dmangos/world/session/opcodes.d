@@ -765,6 +765,7 @@ enum ChatType : uint
 {
     CHAT_MSG_SAY = imported!"dmangos.clientversion".isTbc ? 0x1 : 0x00,
     CHAT_MSG_PARTY = imported!"dmangos.clientversion".isTbc ? 0x2 : 0x01,
+    CHAT_MSG_PARTY_LEADER = 0x33, /// 3.3.5a's: the party's leader says it
     CHAT_MSG_RAID = imported!"dmangos.clientversion".isTbc ? 0x3 : 0x02,
     CHAT_MSG_GUILD = imported!"dmangos.clientversion".isTbc ? 0x4 : 0x03,
     CHAT_MSG_OFFICER = imported!"dmangos.clientversion".isTbc ? 0x5 : 0x04,

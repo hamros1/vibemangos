@@ -53,6 +53,8 @@ struct ServerPartyCommandResult
     PartyOperation operation;
     @CString string member;
     PartyResult result;
+    static if (imported!"dmangos.clientversion".isWotlk)
+        uint cooldown; /// a dungeon finder's
 }
 
 /// `CMSG_GROUP_INVITE`, `CMSG_GROUP_UNINVITE`
@@ -65,7 +67,15 @@ struct ClientGroupName
 struct ServerGroupInvite
 {
     mixin ServerPacket!(Opcode.SMSG_GROUP_INVITE);
+    static if (imported!"dmangos.clientversion".isWotlk) // (the client's `Packet_SMSG_GROUP_INVITE`)
+        ubyte canAccept = 1;
     @CString string inviter;
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        uint dungeonType;
+        ubyte dungeons; /// how many follow
+        uint unused;
+    }
 }
 
 /// `SMSG_GROUP_DECLINE`: told to the leader.

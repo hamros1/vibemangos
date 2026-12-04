@@ -656,7 +656,7 @@ private:
                     return group.removeAllInvites();
             }
             checkpoint(true);
-            directory.deliverTo(recipient, imported!"dmangos.protocol.packet".packet(ServerGroupInvite(c.name)));
+            directory.deliverTo(recipient, imported!"dmangos.protocol.packet".packet(ServerGroupInvite(inviter: c.name)));
             result(c, PARTY_OP_INVITE, name, ERR_PARTY_RESULT_OK);
         }
     }

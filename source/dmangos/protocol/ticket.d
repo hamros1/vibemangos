@@ -32,10 +32,12 @@ Packet ticketResult(TicketAnswer answer, uint result)
 }
 
 /// `SMSG_GMTICKET_GETTICKET`: the player's ticket (`result`: it has text), its words and how long it has waited.
-Packet ticketText(uint result, string text, float days)
+Packet ticketText(uint result, uint id, string text, float days)
 {
     ByteWriter w;
     w.put(result);
+    static if (imported!"dmangos.clientversion".isWotlk)
+        w.put(id);
     w.putCString(text);
     w.put(ubyte(0));   // its category
     w.put(days);       // days in the queue

@@ -1341,7 +1341,7 @@ final class Loot
                     grantLootCoinShare(local, recipient.copper);
         }
         else
-            looter.receiveMoney(copper);
+            grantSoleCoins(looter, copper);
         if (lootedFor(looter.looterGuid))
             release(looter);
         else if (changed !is null)
@@ -1835,6 +1835,14 @@ void grantLootCoinShare(Looter looter, uint copper)
     if (copper)
         looter.receiveMoney(copper);
     tellLootCoinShare(looter, copper);
+}
+
+/// The coins of a looter in no group. 3.3.5a's client is told of them (TrinityCore 3.3.5 `HandleLootMoneyOpcode`).
+private void grantSoleCoins(Looter looter, uint copper)
+{
+    looter.receiveMoney(copper);
+    static if (imported!"dmangos.clientversion".isWotlk)
+        looter.deliver(lootMoneyNotify(copper, true));
 }
 
 package(dmangos.world) void tellLootCoinShare(Looter looter, uint copper)

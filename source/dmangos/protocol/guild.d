@@ -52,9 +52,14 @@ Packet guildInfo(string name, uint day, uint month, uint year, uint members, uin
 {
     ByteWriter w;
     w.putCString(name);
-    w.put(day);
-    w.put(month);
-    w.put(year);
+    static if (imported!"dmangos.clientversion".isWotlk) // one packed date (the client's `WowTime`); the weekday and time of day are not shown
+        w.put((year - 2000) << 24 | (month - 1) << 20 | (day - 1) << 14);
+    else
+    {
+        w.put(day);
+        w.put(month);
+        w.put(year);
+    }
     w.put(members);
     w.put(accounts);
     return Packet(Opcode.SMSG_GUILD_INFO, w.data);
@@ -174,6 +179,25 @@ Packet petitionQueryResponse(uint charterLow, ulong owner, string name, uint sig
     w.put(ubyte(0));
     // 2.4.3: the signatures needed twice, then 0, and at the end whether it is an arena team's (CMaNGOS-tbc and
     // OregonCore `SendPetitionQueryOpcode`)
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        // the client's `CGPetition::Unpack` (baaronz/decomp): then deadline, issue, guild, classes, races, a u16,
+        // the levels, the choices and ten empty texts, an id and the kind
+        w.put(signsNeeded);
+        w.put(signsNeeded);
+        foreach (_; 0 .. 5)
+            w.put(uint(0));
+        w.put(ushort(0));
+        foreach (_; 0 .. 3)
+            w.put(uint(0));
+        foreach (_; 0 .. 10)
+            w.put(ubyte(0));
+        w.put(uint(0));
+        w.put(uint(arenaType != 0)); // 0: a guild's, 1: an arena team's
+        return Packet(Opcode.SMSG_PETITION_QUERY_RESPONSE, w.data);
+    }
+    else
+    {
     static if (imported!"dmangos.clientversion".isTbc)
     {
         w.put(signsNeeded);
@@ -194,6 +218,7 @@ Packet petitionQueryResponse(uint charterLow, ulong owner, string name, uint sig
     static if (imported!"dmangos.clientversion".isTbc)
         w.put(uint(arenaType != 0)); // 0: a guild's, 1: an arena team's
     return Packet(Opcode.SMSG_PETITION_QUERY_RESPONSE, w.data);
+    }
 }
 
 /// `SMSG_PETITION_SIGN_RESULTS`: `signer` signing `charter` came to `result`.
@@ -504,10 +529,15 @@ Packet guildBankList(ulong money, ubyte tab, uint slotsLeft, const(string[2])[] 
         w.put(item is null ? 0u : item.entry);
         if (item is null)
             continue;
+        static if (imported!"dmangos.clientversion".isWotlk)
+            w.put(uint(0)); // its flags
         w.put(item.randomProperty);
         if (item.randomProperty)
             w.put(item.suffixFactor);
-        w.put(item.count);
+        static if (imported!"dmangos.clientversion".isWotlk)
+            w.put(uint(item.count));
+        else
+            w.put(item.count);
         w.put(item.permanentEnchantment);
         w.put(item.charges);
         ubyte gems;
@@ -553,7 +583,10 @@ Packet guildBankLog(ubyte tab, const(imported!"dmangos.world.data.database".Guil
             w.put(e.itemOrMoney);
             if (tab != moneyTab)
             {
-                w.put(e.count);
+                static if (imported!"dmangos.clientversion".isWotlk)
+                    w.put(uint(e.count));
+                else
+                    w.put(e.count);
                 if (e.type == moveItem || e.type == moveItem2)
                     w.put(e.destTab);
             }

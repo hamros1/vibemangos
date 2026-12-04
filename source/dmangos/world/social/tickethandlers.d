@@ -134,7 +134,7 @@ final class Tickets
         if (!openTicket(cast(uint) me.player.guid, t))
             return ticketResult(imported!"dmangos.protocol.ticket".TicketAnswer.got, noTicket);
         const days = (env.unixTime - t.created) / 86_400.0f;
-        me.deliver(imported!"dmangos.protocol.ticket".ticketText(hasText, t.text, days));
+        me.deliver(imported!"dmangos.protocol.ticket".ticketText(hasText, cast(uint) t.id, t.text, days));
     }
 
     /// The client asks whether tickets are taken (`.gmTicket toggle`).
