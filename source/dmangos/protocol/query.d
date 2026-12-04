@@ -99,6 +99,8 @@ struct ServerQueryTimeResponse
 {
     mixin ServerPacket!(Opcode.SMSG_QUERY_TIME_RESPONSE);
     uint unixTime;
+    static if (imported!"dmangos.clientversion".isWotlk)
+        uint secondsToDailyReset; /// (the client's `Packet_SMSG_QUERY_TIME_RESPONSE`)
 }
 
 /// `SMSG_PLAYED_TIME`
@@ -107,6 +109,14 @@ struct ServerPlayedTime
     mixin ServerPacket!(Opcode.SMSG_PLAYED_TIME);
     uint total;
     uint level;
+    static if (imported!"dmangos.clientversion".isWotlk)
+        ubyte show; /// the request's: whether the client prints it (`Packet_SMSG_PLAYED_TIME`)
+}
+
+/// 3.3.5a's `CMSG_PLAYED_TIME`
+struct ClientPlayedTime
+{
+    ubyte show;
 }
 
 /// `SMSG_PAGE_TEXT_QUERY_RESPONSE`: page `page`'s text and the page after it (0: the last).

@@ -44,8 +44,8 @@ packet with no handler is dropped silently.
   are sent as 0, and a periodic effect never as critical. (2)
 - Quest giver markers and their bulk query: done, not yet seen by a real client. Left: the low-level daily and repeatable
   marks (3, 4), the quest complete message. (3)
-- Character screen and query codes: delete (+0x0C), name errors (+0x0D), `/played`'s echo byte, the daily reset in the
-  time reply. (1)
+- Character screen and query codes (delete, name errors, `/played`'s echo byte, the daily reset in the time reply): done,
+  not yet seen by a real client. (1)
 - Loot rolls (map id, count; all-passed order; sole-looter byte), equip error positions and "none" (83), item text by
   item guid, 12 enchantment slots for items, stable list without loyalty, game object reply's quest items. (3)
 - Guild bank list and log, `/ginfo`, petition query, GM ticket text, group invite name, party-leader chat type. (1)

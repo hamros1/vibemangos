@@ -91,15 +91,27 @@ final class Queries
     @Handles(Opcode.CMSG_QUERY_TIME, WorldState.inWorld)
     void handleQueryTime()
     {
-        me.send(ServerQueryTimeResponse(cast(uint) env.unixTime));
+        static if (imported!"dmangos.clientversion".isWotlk)
+            me.send(ServerQueryTimeResponse(cast(uint) env.unixTime,
+                imported!"dmangos.world.character.quests".secondsToDailyReset(env.unixTime)));
+        else
+            me.send(ServerQueryTimeResponse(cast(uint) env.unixTime));
     }
 
-    @Handles(Opcode.CMSG_PLAYED_TIME, WorldState.inWorld)
-    void handlePlayedTime()
-    {
-        const progress = me.player.progress(me.secondsInWorld());
-        me.send(ServerPlayedTime(progress.totalTime, progress.levelTime));
-    }
+    static if (imported!"dmangos.clientversion".isWotlk)
+        @Handles(Opcode.CMSG_PLAYED_TIME, WorldState.inWorld)
+        void handlePlayedTime(const imported!"dmangos.protocol.query".ClientPlayedTime request)
+        {
+            const progress = me.player.progress(me.secondsInWorld());
+            me.send(ServerPlayedTime(progress.totalTime, progress.levelTime, request.show));
+        }
+    else
+        @Handles(Opcode.CMSG_PLAYED_TIME, WorldState.inWorld)
+        void handlePlayedTime()
+        {
+            const progress = me.player.progress(me.secondsInWorld());
+            me.send(ServerPlayedTime(progress.totalTime, progress.levelTime));
+        }
 
     /// The client asks for an item's name (and its inventory type).
     @Handles(Opcode.CMSG_ITEM_NAME_QUERY, WorldState.inWorld)
