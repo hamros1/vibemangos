@@ -167,9 +167,12 @@ struct LookingForGroupList
 
     /**
      * The rows for a player of faction `team` browsing `wish`: who looks for a group for it, then who looks for more
-     * for it, in the order they came; at most `maxListed`. `total`: how many there are in all.
+     * for it, in the order they came; at most `maxListed`. `total`: how many there are in all. A player in a group
+     * (`inGroup`) is not listed as looking for a group: the client lets nobody in a party look for one
+     * (`LFG_DISABLED_PARTY_TOOLTIP`).
      */
-    LfgListed[] list(LfgSlot wish, uint team, out size_t total) const pure nothrow @trusted // (ditto)
+    LfgListed[] list(LfgSlot wish, uint team, scope bool delegate(ulong) inGroup, out size_t total) const
+        @trusted // (ditto)
     {
         LfgListed[] rows;
         void add(const(LfgEntry)* e, bool forMore)
@@ -180,7 +183,7 @@ struct LookingForGroupList
         }
 
         foreach (ref e; entries)
-            if (e.team == team)
+            if (e.team == team && !inGroup(e.guid))
                 foreach (w; e.wishes)
                     if (w.sameAs(wish))
                     {
@@ -194,8 +197,89 @@ struct LookingForGroupList
     }
 }
 
+/// A match of the automatic search: `joiner` goes into the group of `leader`, for `wish`.
+struct LfgMatch
+{
+    ulong joiner, leader;
+    LfgSlot wish;
+}
+
+/**
+ * What the automatic search finds now. Each player with auto fill on and a dungeon "more" (`LfgSlot.automatic`),
+ * who leads its group or has none (`mayLead`), takes players of its faction with auto join on, in no group
+ * (`inGroup`), who wish for that dungeon: the ones who came first, as many as its group has room for (`room`). A
+ * player is matched once.
+ */
+LfgMatch[] matches(const ref LookingForGroupList tool, scope bool delegate(ulong) inGroup,
+    scope bool delegate(ulong) mayLead, scope uint delegate(ulong) room)
+{
+    LfgMatch[] found;
+    bool taken(ulong guid)
+    {
+        foreach (m; found)
+            if (m.joiner == guid)
+                return true;
+        return false;
+    }
+
+    foreach (ref filler; tool.entries)
+    {
+        if (!filler.autoFill || !filler.more.automatic || taken(filler.guid) || !mayLead(filler.guid))
+            continue;
+        uint left = room(filler.guid);
+        foreach (ref joiner; tool.entries)
+        {
+            if (left == 0)
+                break;
+            if (joiner.guid == filler.guid || joiner.team != filler.team || !joiner.autoJoin || taken(joiner.guid)
+                || inGroup(joiner.guid))
+                continue;
+            foreach (w; joiner.wishes)
+                if (w.sameAs(filler.more))
+                {
+                    found ~= LfgMatch(joiner.guid, filler.guid, filler.more);
+                    --left;
+                    break;
+                }
+        }
+    }
+    return found;
+}
+
 ///
-@safe unittest
+unittest
+{
+    LookingForGroupList tool;
+    const deadmines = LfgSlot.of(LfgType.dungeon, 6), zone = LfgSlot.of(LfgType.zone, 12);
+    auto leader = tool.entryOf(1, 469);
+    leader.more = deadmines;
+    leader.autoFill = true;
+    foreach (ulong guid; 2 .. 8)
+    {
+        auto e = tool.entryOf(guid, 469);
+        e.wishes[1] = deadmines;
+        e.autoJoin = guid != 3; // 3 has not switched auto join on
+    }
+    tool.entryOf(8, 67).wishes[0] = deadmines; // the Horde
+    tool.find(8).autoJoin = true;
+    ulong[] grouped = [4];
+    bool inGroup(ulong guid) { foreach (g; grouped) if (g == guid) return true; return false; }
+    bool mayLead(ulong) { return true; }
+    uint room(ulong) { return 2; }
+    auto found = matches(tool, &inGroup, &mayLead, &room);
+    assert(found == [LfgMatch(2, 1, deadmines), LfgMatch(5, 1, deadmines)],
+        "the first two who switched auto join on, in no group, of the same faction; room for two");
+
+    // A zone is not searched automatically; nor is a group whose leader is someone else.
+    tool.find(1).more = zone;
+    assert(matches(tool, &inGroup, &mayLead, &room).length == 0);
+    tool.find(1).more = deadmines;
+    bool notLeader(ulong) { return false; }
+    assert(matches(tool, &inGroup, &notLeader, &room).length == 0);
+}
+
+///
+unittest
 {
     LookingForGroupList tool;
     const deadmines = LfgSlot.of(LfgType.dungeon, 6), ragefire = LfgSlot.of(LfgType.dungeon, 4);
@@ -205,14 +289,14 @@ struct LookingForGroupList
     tool.entryOf(4, 469).more = deadmines;
     tool.entryOf(5, 469).wishes[1] = ragefire;
     size_t total;
-    auto rows = tool.list(deadmines, 469, total);
+    auto rows = tool.list(deadmines, 469, (ulong) => false, total);
     assert(total == 3 && rows.length == 3);
     assert(rows[0].entry.guid == 1 && !rows[0].forMore && rows[1].entry.guid == 2 && rows[2].entry.guid == 4
         && rows[2].forMore, "who looks for a group, then who looks for more; one faction");
 
     foreach (ulong guid; 10 .. 70)
         tool.entryOf(guid, 469).wishes[0] = ragefire;
-    rows = tool.list(ragefire, 469, total);
+    rows = tool.list(ragefire, 469, (ulong) => false, total);
     assert(rows.length == maxListed && total == 61, "50 rows, and how many in all");
 
     // The automatic search: dungeons only, and only with the switch on.
