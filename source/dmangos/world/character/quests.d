@@ -185,6 +185,7 @@ struct Quest
     uint[questRewards] rewItemCount;
     int rewOrReqMoney;
     uint rewMoneyMaxLevel;
+    uint rewXpDifficulty; /// 3.3.5a: which of `QuestXP.dbc`'s amounts for its level
     uint rewSpell;
     uint rewSpellCast;
     uint pointMapId;
@@ -280,6 +281,30 @@ struct Quest
     }
 }
 
+/// 3.3.5a's `QuestXP.dbc`: by quest level, the experience of each difficulty. Set once, as the world data loads.
+__gshared uint[10][] questXpTable;
+
+/**
+ * 3.3.5a: `base` experience at `playerLevel`: a tenth of it lost for each half level past five above the quest, down
+ * to a tenth, and rounded (TrinityCore 3.3.5 `Quest::GetXPReward`, `RoundXPValue`).
+ */
+uint scaledQuestXp(uint base, uint questLevel, uint playerLevel) pure nothrow @nogc @safe
+{
+    int tenths = 2 * (int(questLevel) - int(playerLevel)) + 20;
+    tenths = tenths < 1 ? 1 : tenths > 10 ? 10 : tenths;
+    const xp = tenths * base / 10;
+    return xp <= 100 ? 5 * ((xp + 2) / 5) : xp <= 500 ? 10 * ((xp + 5) / 10) : xp <= 1000 ? 25 * ((xp + 12) / 25)
+        : 50 * ((xp + 25) / 50);
+}
+
+unittest
+{
+    // QuestXP.dbc's level 80 difficulty 5.
+    assert(scaledQuestXp(22_050, 80, 80) == 22_050 && scaledQuestXp(22_050, 80, 70) == 22_050);
+    assert(scaledQuestXp(22_050, 70, 75) == 22_050 && scaledQuestXp(22_050, 70, 76) == 17_650, "80% six levels above");
+    assert(scaledQuestXp(22_050, 60, 80) == 2_200 && scaledQuestXp(0, 80, 80) == 0);
+}
+
 /**
  * The experience for turning the quest in at `playerLevel` (quest rate 1).
  *
@@ -292,10 +317,17 @@ struct Quest
  * Five levels above the quest the experience falls to 80%, 60%, 40%, 20%, and 10% from ten levels above, rounded to
  * fives (Wowpedia "Experience point", "Quest XP"). A quest of no level (-1 or 0) is of the player's.
  */
-uint questXp(const ref Quest quest, uint playerLevel) pure nothrow @nogc @safe
+uint questXp(const ref Quest quest, uint playerLevel) nothrow @nogc
 {
     import std.math : round;
 
+    static if (imported!"dmangos.clientversion".isWotlk)
+        if (quest.rewXpDifficulty)
+        {
+            const level = quest.levelFor(playerLevel);
+            return level < questXpTable.length && quest.rewXpDifficulty < 10
+                ? scaledQuestXp(questXpTable[level][quest.rewXpDifficulty], level, playerLevel) : 0;
+        }
     if (quest.rewMoneyMaxLevel == 0)
         return 0;
     const qLevel = quest.levelFor(playerLevel);
@@ -439,7 +471,8 @@ enum questQuery = "SELECT id, method, zone_or_sort, min_level, max_level, quest_
     ~ "offer_reward_emote_delay_4, reward_reputation_faction_1, reward_reputation_faction_2, reward_reputation_faction_3, reward_reputation_faction_4, reward_reputation_faction_5, "
     ~ "reward_reputation_value_1, reward_reputation_value_2, reward_reputation_value_3, reward_reputation_value_4, reward_reputation_value_5, required_min_reputation_faction, "
     ~ "required_min_reputation_value, required_max_reputation_faction, required_max_reputation_value, start_script, complete_script, reward_mail_template_id, reward_mail_delay_seconds"
-    ~ (imported!"dmangos.clientversion".isTbc ? ", char_title_id" : ", 0") ~ " FROM quest";
+    ~ (imported!"dmangos.clientversion".isTbc ? ", char_title_id" : ", 0")
+    ~ (imported!"dmangos.clientversion".isWotlk ? ", reward_xp_difficulty" : ", 0") ~ " FROM quest";
 
 /// One row of `questQuery`.
 struct QuestRow
@@ -474,6 +507,7 @@ struct QuestRow
     uint startScript, completeScript;
     uint rewMailTemplateId, rewMailDelaySecs;
     uint charTitleId;
+    uint rewXpDifficulty;
 
     Quest toQuest() const
     {
@@ -486,7 +520,7 @@ struct QuestRow
                 "rewMoneyMaxLevel", "rewSpell", "rewSpellCast", "pointMapId", "pointX", "pointY", "pointOpt",
                 "incompleteEmote", "incompleteEmoteDelay", "completeEmote", "completeEmoteDelay",
                 "requiredMinRepFaction", "requiredMinRepValue", "requiredMaxRepFaction", "requiredMaxRepValue",
-                "startScript", "completeScript", "rewMailTemplateId", "rewMailDelaySecs", "charTitleId"])
+                "startScript", "completeScript", "rewMailTemplateId", "rewMailDelaySecs", "charTitleId", "rewXpDifficulty"])
             __traits(getMember, q, f) = __traits(getMember, this, f);
         q.objectiveText = [ot1, ot2, ot3, ot4];
         q.reqItemId = [ri1, ri2, ri3, ri4];

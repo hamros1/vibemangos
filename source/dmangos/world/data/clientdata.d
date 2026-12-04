@@ -121,6 +121,13 @@ struct ChrRacesEntry
 enum chrRacesFormat = imported!"dmangos.clientversion".isWotlk ? "nxixiixixxxxzixssssssssxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
     : imported!"dmangos.clientversion".isTbc ? "nxixiixxixxxxzissssssssxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" : "nxixiixxixxxxxixissssssssxxxx"; ///
 
+/// A `QuestXP.dbc` record (3.3.5a): a quest level's experience, by difficulty.
+struct QuestXpEntry
+{
+    uint level;
+    uint[10] byDifficulty;
+}
+
 /// A `CreatureDisplayInfo.dbc` record.
 struct CreatureDisplayInfoEntry
 {
@@ -956,6 +963,8 @@ final class ClientData
     @DbcFile("SpellItemEnchantment") DbcStore!(SpellItemEnchantmentEntry, spellItemEnchantmentFormat) spellItemEnchantments;
     @DbcFile("SpellCastTimes") DbcStore!(SpellCastTimesEntry, spellCastTimesFormat) spellCastTimes;
     @DbcFile("SpellDuration") DbcStore!(SpellDurationEntry, spellDurationFormat) spellDurations;
+    static if (imported!"dmangos.clientversion".isWotlk)
+        @DbcFile("QuestXP") DbcStore!(QuestXpEntry, "niiiiiiiiii") questXp;
     @DbcFile("SpellRange") DbcStore!(SpellRangeEntry, spellRangeFormat) spellRanges;
     @DbcFile("SpellShapeshiftForm") DbcStore!(SpellShapeshiftFormEntry, spellShapeshiftFormFormat) spellShapeshiftForms;
     @DbcFile("SpellRadius") DbcStore!(SpellRadiusEntry, spellRadiusFormat) spellRadii;

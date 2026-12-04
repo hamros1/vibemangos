@@ -3,7 +3,7 @@
 Status: **agreed 2026-12-03**, with the owner's decisions below. Steps A (the schema), B (the CMaNGOS importer) and C
 (the loaders and tools) and D (game masters' edits) are done; E: the owner's test realms are switched, the live GM
 server is not. F was done already (2.4.3 and 3.3.5a read Spell.dbc). G has begun: `tools/world/import-trinity.py` adds
-the creatures, objects, items, loot, shops and trainers 2.4.3 lacks, without quests, gossip or behavior yet.
+the creatures, objects, items, loot, shops and trainers 2.4.3 lacks, and quests (not those with conditions), without gossip or behavior yet.
 
 ## The owner's decisions (2026-12-03)
 
