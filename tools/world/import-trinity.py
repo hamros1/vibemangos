@@ -6,9 +6,8 @@
 
 SOURCE is a TrinityCore 3.3.5 world database, only read. TARGET is ours, made from TBC-DB (import.py); a row it has
 already is left as it is. So far: the kinds of creatures, game objects and items TARGET lacks, what those drop, sell and
-teach, the quests it lacks, and the placements on the maps where TARGET has none, in the world's usual phase. Not yet:
-gossip, AI,
-paths, equipment, and the placements of other phases. What would point to one of those is 0. Loot, wares and quests that have a
+teach, the quests it lacks, and the placements on the maps where TARGET has none, in the world's usual phase,
+and the conversations of the creatures it lacks. Not yet: AI, paths, equipment, and the placements of other phases. What would point to one of those is 0. Loot, wares and quests that have a
 condition are left out (they would be for everyone), as are the loot modes past the first, which scripts turn on.
 
 A loot list's number is TrinityCore's plus LOOT: the two databases number different lists alike.
@@ -257,6 +256,65 @@ def trade(db, source, target):
            f'WHERE d.id IN (SELECT id FROM {target}.added_creature)')
 
 
+def text_columns():
+    """Our npc_text columns from TrinityCore's: t, with the words of its broadcast texts (b0 to b7) where it has none."""
+    columns = {'id': 't.ID'}
+    for i in range(8):
+        for side, theirs in ((0, 'Text'), (1, 'Text1')):
+            columns[f'text_{i}_{side}'] = f"COALESCE(NULLIF(t.text{i}_{side}, ''), b{i}.{theirs}, '')"
+        columns[f'language_{i}'] = f't.lang{i}'
+        columns[f'probability_{i}'] = f't.Probability{i}'
+        for e in range(3):
+            columns[f'emote_{i}_{2 * e}'] = f't.EmoteDelay{i}_{e}'
+            columns[f'emote_{i}_{2 * e + 1}'] = f't.Emote{i}_{e}'
+    return columns
+
+
+def gossip(db, source, target):
+    """The menus the added creatures open, and those that these lead to, where TARGET has none of that number (the two
+    sources number them alike). Texts and options with a condition are left out, and options TARGET has no meaning for."""
+    opens = {int(a): int(b) for a, b in db.run(f'SELECT entry, gossip_menu_id FROM {source}.creature_template '
+             f'WHERE gossip_menu_id BETWEEN 1 AND 65535 AND entry IN (SELECT id FROM {target}.added_creature)')}
+    leads = {}
+    for a, b in db.run(f'SELECT MenuID, ActionMenuID FROM {source}.gossip_menu_option WHERE ActionMenuID BETWEEN 1 AND 65535'):
+        leads.setdefault(int(a), set()).add(int(b))
+    menus, todo = set(opens.values()), list(opens.values())
+    while todo:
+        for menu in leads.get(todo.pop(), ()):
+            if menu not in menus:
+                menus.add(menu)
+                todo.append(menu)
+    for table in ('gossip_menu', 'gossip_menu_option'):
+        menus -= {int(r[0]) for r in db.run(f'SELECT DISTINCT menu_id FROM {target}.{table}')}
+    new = ', '.join(map(str, sorted(menus))) or '0'
+
+    def free(kind, entry):
+        return (f'NOT EXISTS (SELECT 1 FROM {source}.conditions c WHERE c.SourceTypeOrReferenceId = {kind} '
+                f'AND c.SourceGroup = t.MenuID AND c.SourceEntry = t.{entry})')
+
+    add(db, source, target, 'gossip_menu', {'menu_id': 't.MenuID', 'npc_text_id': 't.TextID'},
+        f'{source}.gossip_menu t', f'MenuID IN ({new}) AND {free(14, "TextID")}')
+    add(db, source, target, 'gossip_menu_option', {
+        'menu_id': 't.MenuID', 'id': 't.OptionID', 'option_icon': 't.OptionIcon', 'option_text': 't.OptionText',
+        'option_id': 't.OptionType', 'npc_flag': 't.OptionNpcFlag', 'action_menu_id': 't.ActionMenuID',
+        'action_point_of_interest_id': 't.ActionPoiID', 'box_coded': 't.BoxCoded', 'box_copper': 't.BoxMoney',
+        'box_text': 't.BoxText'}, f'{source}.gossip_menu_option t',
+        f'MenuID IN ({new}) AND OptionType BETWEEN 1 AND 17 AND ActionMenuID <= 65535 AND {free(15, "OptionID")}')
+    broadcast = ' '.join(f'LEFT JOIN {source}.broadcast_text b{i} ON b{i}.ID = t.BroadcastTextID{i}' for i in range(8))
+    add(db, source, target, 'npc_text', text_columns(), f'{source}.npc_text t {broadcast}',
+        f't.ID IN (SELECT npc_text_id FROM {target}.gossip_menu WHERE menu_id IN ({new})) AND t.ID NOT IN (SELECT id '
+        f'FROM {target}.npc_text) AND t.ID NOT IN (SELECT id FROM {target}.npc_text_broadcast)')
+    add(db, source, target, 'point_of_interest', {'id': 't.ID', 'x': 't.PositionX', 'y': 't.PositionY', 'icon': 't.Icon',
+        'flags': 't.Flags', 'data': 't.Importance', 'icon_name': 't.Name'}, f'{source}.points_of_interest t',
+        f't.ID IN (SELECT action_point_of_interest_id FROM {target}.gossip_menu_option WHERE menu_id IN ({new})) '
+        f'AND t.ID NOT IN (SELECT id FROM {target}.point_of_interest)')
+    db.run(f'UPDATE {target}.creature_def d JOIN {source}.creature_template t ON t.entry = d.id '
+           f'SET d.gossip_menu_id = t.gossip_menu_id WHERE d.id IN (SELECT id FROM {target}.added_creature) '
+           f'AND t.gossip_menu_id IN (SELECT menu_id FROM {target}.gossip_menu)')
+    print('gossip:', db.value(f'SELECT COUNT(*) FROM {target}.creature_def WHERE gossip_menu_id > 0 AND id IN '
+                              f'(SELECT id FROM {target}.added_creature)'), f'of {len(opens)} added creatures open their menu')
+
+
 def add(db, source, target, table, columns, rows, where, label=None):
     values = ', '.join(columns.values()).replace('{source}', source)
     before = int(db.value(f'SELECT COUNT(*) FROM {target}.{table}'))
@@ -312,6 +370,7 @@ def main():
     loot(db, source, target)
     trade(db, source, target)
     quests(db, source, target)
+    gossip(db, source, target)
     for kind in ('creature', 'gameobject', 'item'):
         db.run(f'DROP TABLE {target}.added_{kind}')
     for kind in ('creature', 'gameobject'):
