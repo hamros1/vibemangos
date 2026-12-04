@@ -301,11 +301,30 @@ struct ClientPetitionBuy
     {
         import dmangos.bytes : ByteReader;
 
-        enum offset = 10 * 4 + 2 + 1;
-        if (rest.length < offset + 4)
-            return 0;
-        auto r = ByteReader(rest[offset .. $]);
-        return r.read!uint;
+        static if (imported!"dmangos.clientversion".isWotlk)
+        {
+            // 3.3.5a: a text, seven words, a half word, three words, ten texts, then the index (the client's
+            // `CGPetition::Pack`, baaronz/decomp)
+            auto r = ByteReader(rest);
+            try
+            {
+                r.readCString();
+                r.readBytes(7 * 4 + 2 + 3 * 4);
+                foreach (_; 0 .. 10)
+                    r.readCString();
+                return r.read!uint;
+            }
+            catch (Exception)
+                return 0;
+        }
+        else
+        {
+            enum offset = 10 * 4 + 2 + 1;
+            if (rest.length < offset + 4)
+                return 0;
+            auto r = ByteReader(rest[offset .. $]);
+            return r.read!uint;
+        }
     }
 }
 

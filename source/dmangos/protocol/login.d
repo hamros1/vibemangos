@@ -103,6 +103,31 @@ Packet dungeonDifficulty(uint difficulty, bool inGroup)
     return Packet(Opcode.MSG_SET_DUNGEON_DIFFICULTY, w.data);
 }
 
+/**
+ * 3.3.5a: what its interface waits for at login, all empty: no achievements and no criteria (each list ends with -1),
+ * no equipment sets, the raid difficulty (10 players) (TrinityCore 3.3.5 `Player::SendInitialPacketsBeforeAddToMap`).
+ */
+Packet[] wotlkLoginExtras()
+{
+    ByteWriter achievements, sets, raid;
+    achievements.put(-1);
+    achievements.put(-1);
+    sets.put(0u);
+    raid.put(0u);
+    raid.put(1u);
+    raid.put(0u);
+    return [Packet(Opcode.SMSG_ALL_ACHIEVEMENT_DATA, achievements.data), Packet(Opcode.SMSG_EQUIPMENT_SET_LIST, sets.data),
+        Packet(Opcode.MSG_SET_RAID_DIFFICULTY, raid.data)];
+}
+
+/// 3.3.5a's `SMSG_CALENDAR_SEND_NUM_PENDING`: no calendar invitations wait (there is no calendar yet).
+Packet calendarPendingNone()
+{
+    ByteWriter w;
+    w.put(0u);
+    return Packet(Opcode.SMSG_CALENDAR_SEND_NUM_PENDING, w.data);
+}
+
 /// `SMSG_FEATURE_SYSTEM_STATUS` (2.2.0): complaints enabled (and ignoring the complained-of), voice chat off.
 Packet featureSystemStatus()
 {

@@ -84,7 +84,8 @@ enum InventoryType : ubyte
 }
 
 /// Number of explored-zone bit fields (`PLAYER_EXPLORED_ZONES_1` on).
-enum exploredZonesSize = 64;
+/// (3.3.5a uses all 128: its highest area bit is 3617, AreaTable.dbc.)
+enum exploredZonesSize = imported!"dmangos.clientversion".isWotlk ? 128 : 64;
 
 /// The rest state, kept in the top byte of `playerBytes2`.
 enum RestState : ubyte
