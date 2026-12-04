@@ -56,7 +56,7 @@ uint signaturesNeeded(uint type) pure nothrow @nogc @safe
 }
 
 /// The level a player must be to buy, sign or join (the level cap: CMaNGOS-tbc `CONFIG_UINT32_MAX_PLAYER_LEVEL`).
-enum uint arenaLevel = 70;
+enum uint arenaLevel = imported!"dmangos.clientversion".isWotlk ? 80 : 70;
 
 /// The command a `SMSG_ARENA_TEAM_COMMAND_RESULT` answers (`ArenaTeamCommandTypes`).
 enum ArenaTeamCommand : uint

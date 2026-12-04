@@ -7,7 +7,8 @@
 SOURCE is a TrinityCore 3.3.5 world database, only read. TARGET is ours, made from TBC-DB (import.py); a row it has
 already is left as it is. So far: the kinds of creatures, game objects and items TARGET lacks, what those drop, sell and
 teach, the quests it lacks, and the placements on the maps where TARGET has none, in the world's usual phase,
-and the conversations and spells of the creatures it lacks. Not yet: the rest of their AI, paths, equipment, and the placements of other phases. What would point to one of those is 0. Loot, wares and quests that have a
+the conversations and spells of the creatures it lacks, and the tables of
+player levels (replaced whole: 3.3.5a's go to 80). Not yet: the rest of their AI, paths, equipment, and the placements of other phases. What would point to one of those is 0. Loot, wares and quests that have a
 condition are left out (they would be for everyone), as are the loot modes past the first, which scripts turn on.
 
 A loot list's number is TrinityCore's plus LOOT: the two databases number different lists alike.
@@ -346,6 +347,23 @@ def behavior(db, source, target):
     print(f'creature_ai_event: of {whole} SmartAI rules of added creatures')
 
 
+# The tables of levels, replaced whole by TrinityCore's (3.3.5a's go to level 80, and its experience differs from
+# 2.4.3's below 70 as well): ours, theirs, our columns from theirs.
+LEVELS = (('player_xp_for_level', 'player_xp_for_level', {'level': 'Level', 'xp_for_next_level': 'Experience'}),
+          ('player_level_stats', 'player_levelstats', {'race': 'race', 'class': 'class', 'level': 'level',
+                                                       'strength': 'str', 'agility': 'agi', 'stamina': 'sta',
+                                                       'intellect': 'inte', 'spirit': 'spi'}),
+          ('player_class_level_stats', 'player_classlevelstats', {'class': 'class', 'level': 'level',
+                                                                  'base_health': 'basehp', 'base_mana': 'basemana'}),
+          ('exploration_xp', 'exploration_basexp', {'level': 'level', 'base_xp': 'basexp'}))
+
+
+def levels(db, source, target):
+    for ours, theirs, columns in LEVELS:
+        db.run(f'DELETE FROM {target}.{ours}')
+        add(db, source, target, ours, columns, f'{source}.{theirs}', '1', f'{ours} (replaced)')
+
+
 def add(db, source, target, table, columns, rows, where, label=None):
     values = ', '.join(columns.values()).replace('{source}', source)
     before = int(db.value(f'SELECT COUNT(*) FROM {target}.{table}'))
@@ -403,6 +421,7 @@ def main():
     quests(db, source, target)
     gossip(db, source, target)
     behavior(db, source, target)
+    levels(db, source, target)
     for kind in ('creature', 'gameobject', 'item'):
         db.run(f'DROP TABLE {target}.added_{kind}')
     for kind in ('creature', 'gameobject'):

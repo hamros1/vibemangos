@@ -90,7 +90,7 @@ Redirected logs are plain text. Set `NO_COLOR=1` to disable colors in a terminal
 | `rate_rest_ingame`, `rate_rest_offline_in_tavern_or_city`, `rate_rest_offline_in_wilderness` | rested experience rates | `1` |
 | `rate_xp_explore` | exploration experience rate | `1` |
 | `rate_reputation_gain`, `rate_reputation_lowlevel_kill`, `rate_reputation_lowlevel_quest` | reputation rates; the least share for grey kills and low quests | `1`, `0.2`, `0.2` |
-| `max_player_level` | the level cap | `60` |
+| `max_player_level` | the level cap | `60` (2.4.3: `70`, 3.3.5a: `80`) |
 | `movement_speed_check`, `movement_speed_tolerance`, `movement_speed_slack` | the movement check: allow this factor over running speed, plus these yards | `true`, `1.5`, `15` |
 | `rate_damage_fall` | falling damage rate | `1` |
 | `mirror_timer_fatigue_max`, `mirror_timer_breath_max`, `mirror_timer_environmental_max` | seconds in deep water, under water and in lava before they hurt | `60`, `60`, `1` |
