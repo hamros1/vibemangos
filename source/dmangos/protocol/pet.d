@@ -88,7 +88,8 @@ Packet stableListPacket(ulong npc, uint slotsBought, const(StableEntry)[] pets)
         w.put(p.entry);
         w.put(p.level);
         w.putCString(p.name);
-        w.put(p.loyalty);
+        static if (!imported!"dmangos.clientversion".isWotlk) // (3.3.5a's pets have none: `Ui/StableInfo.cpp`, baaronz/decomp)
+            w.put(p.loyalty);
         w.put(p.slot);
     }
     return Packet(Opcode.MSG_LIST_STABLED_PETS, w.data);

@@ -46,8 +46,10 @@ packet with no handler is dropped silently.
   marks (3, 4), the quest complete message. (3)
 - Character screen and query codes (delete, name errors, `/played`'s echo byte, the daily reset in the time reply): done,
   not yet seen by a real client. (1)
-- Loot rolls (map id, count; all-passed order; sole-looter byte), equip error positions and "none" (83), item text by
-  item guid, 12 enchantment slots for items, stable list without loyalty, game object reply's quest items. (3)
+- Loot rolls (map id, count, all-passed order) and the stable list: done, not yet seen by a real client (another node's
+  roll shows a count of 1).
+- Loot's sole-looter byte, equip error positions and "none" (83), item text by
+  item guid, 12 enchantment slots for items, game object reply's quest items. (3)
 - Guild bank list and log, `/ginfo`, petition query, GM ticket text, group invite name, party-leader chat type. (1)
 - Arena team fields (7 per team), arena charter purchase, arena scoreboard (three ratings per team). (1, 4)
 - Battleground status and list (level bracket bytes; 3.3.5a's list with random battleground and holiday rewards). (4)

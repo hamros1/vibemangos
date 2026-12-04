@@ -93,17 +93,23 @@ Packet lootMasterList(const(ulong)[] players)
 }
 
 /// `SMSG_LOOT_START_ROLL`: a roll on `target`'s loot's `slot` (the item `item`) begins, for `ms`.
+/// 3.3.5a's also names the viewer's map (its client drops a roll of another) and the item's count, and offers no
+/// disenchanting, which the server does not do (`LootRollStart`, baaronz/decomp).
 Packet lootStartRoll(ulong target, ubyte slot, uint item, int randomProperty, uint ms = lootRollSeconds * 1000,
-    uint suffixFactor = 0)
+    uint suffixFactor = 0, uint map = 0, uint count = 1)
 {
     ByteWriter w;
     w.put(target);
+    static if (imported!"dmangos.clientversion".isWotlk)
+        w.put(map);
     w.put(uint(slot));
     w.put(item);
     w.put(suffixFactor); // (2.4.3: a random suffix's factor)
     w.put(randomProperty);
+    static if (imported!"dmangos.clientversion".isWotlk)
+        w.put(count);
     w.put(ms);
-    w.put(ubyte(0x0F));
+    w.put(ubyte(imported!"dmangos.clientversion".isWotlk ? 0x07 : 0x0F));
     return Packet(Opcode.SMSG_LOOT_START_ROLL, w.data);
 }
 
@@ -131,8 +137,16 @@ Packet lootAllPassed(ulong target, ubyte slot, uint item, int randomProperty, ui
     w.put(target);
     w.put(uint(slot));
     w.put(item);
-    w.put(suffixFactor); // (2.4.3: a random suffix's factor)
-    w.put(randomProperty);
+    static if (imported!"dmangos.clientversion".isWotlk) // the other way round (`LootRollAllPassed`)
+    {
+        w.put(randomProperty);
+        w.put(suffixFactor);
+    }
+    else
+    {
+        w.put(suffixFactor); // (2.4.3: a random suffix's factor)
+        w.put(randomProperty);
+    }
     return Packet(Opcode.SMSG_LOOT_ALL_PASSED, w.data);
 }
 

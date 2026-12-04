@@ -933,6 +933,12 @@ final class Character : OnlinePlayer, Looter
         return player is null ? 0 : player.guid;
     }
 
+    /// ditto
+    @property uint looterMap() const
+    {
+        return player is null ? 0 : player.data.map;
+    }
+
 
 
 
