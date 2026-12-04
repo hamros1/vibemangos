@@ -413,9 +413,10 @@ class Walks:
     """SmartAI's walks along a path (action 53, wp_start: run, path, repeat; quest, despawn time) as our movement
     command along a `waypoint_path` (numbered PATH plus theirs, from `waypoint_data`). A walk that does not repeat stops
     at its last point: that point's script (`creature_movement`, from POINT_SCRIPT) makes it stand, and despawn if
-    told to. A point's script also has the rules on reaching it (event 40) and on the walk's end (58). Left out: a run
-    (our paths cannot say so yet) and an escort quest."""
-    PATH, POINT_SCRIPT = 100000000, 16000000
+    told to. A point's script also has the rules on reaching it (event 40) and on the walk's end (58). A run gets its
+    own copy of the path (RUN_PATH plus theirs), its points run (gait 2); a walk's points are walked (1), but for those
+    TrinityCore runs to (move_type 1). Left out: an escort quest."""
+    PATH, RUN_PATH, POINT_SCRIPT = 100000000, 200000000, 16000000
 
     def __init__(self):
         self.ends, self.started, self.points = {}, {}, {}
@@ -423,15 +424,19 @@ class Walks:
     def start(self, entry, s):
         run, path, repeat = s['action_params']
         quest, despawn = s['more']
-        if run or quest or not path:
+        if quest or not path:
             return None
-        self.ends.setdefault(path, set()).add((bool(repeat), despawn))
-        self.started.setdefault(entry, set()).add(path)
-        return dict(command=20, data_long_1=2, data_long_2=self.PATH + path, data_long_3=2)
+        walk = (path, bool(run))
+        self.ends.setdefault(walk, set()).add((bool(repeat), despawn))
+        self.started.setdefault(entry, set()).add(walk)
+        return dict(command=20, data_long_1=2, data_long_2=self.number(walk), data_long_3=2)
 
-    def add(self, path, point, steps):
-        """Steps for a point of a path (point None: its last)."""
-        self.points.setdefault((path, point), []).extend(steps)
+    def number(self, walk):
+        return (self.RUN_PATH if walk[1] else self.PATH) + walk[0]
+
+    def add(self, walk, point, steps):
+        """Steps for a point of a walk (path, run; point None: its last)."""
+        self.points.setdefault((walk, point), []).extend(steps)
 
 
 def list_buddy(s):
@@ -516,7 +521,7 @@ def walk_rules(rules, conditioned, texts, signals, lists):
                 steps = None
                 break
         point, path = r['event_params'][:2]
-        paths = [p for p in walks.started.get(r['entry'], ()) if path in (0, p)]
+        paths = [w for w in walks.started.get(r['entry'], ()) if path in (0, w[0])]
         if not steps or not paths:
             continue
         came += 1
@@ -528,31 +533,34 @@ def walk_rules(rules, conditioned, texts, signals, lists):
 def write_walks(db, source, target, walks):
     """The paths walked (`Walks`) into `waypoint_path`, with their points' scripts."""
     scripts, rows = [], []
-    for path, ends in sorted(walks.ends.items()):
+    for walk, ends in sorted(walks.ends.items()):
+        path = walk[0]
         points = [int(x) for (x,) in db.run(f'SELECT point FROM {source}.waypoint_data WHERE id = {path} ORDER BY point')]
         if not points:
             continue
         repeat, despawn = sorted(ends)[0]
         for point in points:
-            steps = list(walks.points.get((path, point), []))
+            steps = list(walks.points.get((walk, point), []))
             if point == points[-1]:
-                steps += walks.points.get((path, None), [])
+                steps += walks.points.get((walk, None), [])
                 if not repeat:  # the end: it stands (and despawns, if told to)
                     steps.append(dict(command=20, data_long_1=0))
                     if despawn:
                         steps.append(dict(command=18, data_long_1=despawn))
             number = walks.POINT_SCRIPT + len(scripts) + 1 if steps else 0
             if steps:
-                scripts.append((number, f'SmartAI path {path} point {point}', steps))
-            rows.append(f'({walks.PATH + path}, {point}, {number})')
+                scripts.append((number, f'SmartAI path {path} point {point}' + (' (run)' if walk[1] else ''), steps))
+            rows.append(f'({walks.number(walk)}, {point}, {number}, {int(walk[1])})')
     if not rows:
         return
     db.run(f'CREATE TEMPORARY TABLE {target}.walk_script (path_id int unsigned, point int unsigned, script_id int unsigned, '
-           f'PRIMARY KEY (path_id, point)); INSERT INTO {target}.walk_script VALUES ' + ', '.join(rows) + '; '
-           f'INSERT INTO {target}.waypoint_path (path_id, point, x, y, z, orientation, wait_ms, script_id, comment) '
+           f'run tinyint unsigned, PRIMARY KEY (path_id, point)); INSERT INTO {target}.walk_script VALUES ' + ', '.join(rows)
+           + f'; INSERT INTO {target}.waypoint_path (path_id, point, x, y, z, orientation, wait_ms, script_id, comment, gait) '
            f'SELECT w.path_id, d.point, d.position_x, d.position_y, d.position_z, IFNULL(d.orientation, 100), d.delay, '
-           f"w.script_id, 'TrinityCore waypoint_data' FROM {target}.walk_script w JOIN {source}.waypoint_data d "
-           f'ON d.id = w.path_id - {walks.PATH} AND d.point = w.point; DROP TEMPORARY TABLE {target}.walk_script')
+           f"w.script_id, 'TrinityCore waypoint_data', IF(w.run OR d.move_type = 1, 2, 1) "
+           f'FROM {target}.walk_script w JOIN {source}.waypoint_data d '
+           f'ON d.id = w.path_id - IF(w.run, {walks.RUN_PATH}, {walks.PATH}) AND d.point = w.point; '
+           f'DROP TEMPORARY TABLE {target}.walk_script')
     write_scripts(db, target, 'creature_movement', scripts)
     print(f'waypoint_path: {len(walks.ends)} paths walked by SmartAI added; {len(scripts)} point scripts')
 

@@ -1316,10 +1316,13 @@ final class WorldData
             else
                 waypoints.addEntryNode(row.get!uint(0), row.get!uint(1), n);
         }
-        foreach (row; world.query!("SELECT path_id, point, x, y, z, orientation, wait_ms, "
-            ~ "script_id FROM waypoint_path")())
+        // Walking or running to each point: 3.3.5a's world has it (migration 0004).
+        foreach (row; world.query!("SELECT path_id, point, x, y, z, orientation, wait_ms, script_id"
+            ~ (imported!"dmangos.clientversion".isWotlk ? ", gait" : ", 0") ~ " FROM waypoint_path")())
         {
-            const n = node(row, 1);
+            auto n = node(row, 1);
+            const gait = row.get!uint(8);
+            n.gait = gait <= WaypointGait.max ? cast(WaypointGait) gait : WaypointGait.default_;
             if (valid(n))
                 waypoints.addPathNode(row.get!uint(0), n);
         }
