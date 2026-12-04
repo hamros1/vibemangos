@@ -83,6 +83,9 @@ enum SpellCastResult : ubyte
     reagents = isWotlk ? 0x64 : isTbc ? 0x5F : 0x5C,
     requiresSpellFocus = isWotlk ? 0x66 : isTbc ? 0x61 : 0x5E, /// "Requires %s": the spell focus id follows
     totems = isWotlk ? 0x83 : isTbc ? 0x7D : 0x78,             /// a tool missing: the spell's tools follow
+    /// 2.4.3: a kind of tool missing; that kind follows (OregonCore, TrinityCore 3.3.5). 1.12 has no kinds of tool:
+    /// never sent there.
+    totemCategory = isWotlk ? 0x82 : isTbc ? 0x7C : 0x78,
     cantBeDisenchanted = isWotlk ? 0x0E : isTbc ? 0x0D : 0x0C,
     cantCastOnTapped = isWotlk ? 0x12 : isTbc ? 0x10 : 0x0E,
     itemGone = isWotlk ? 0x2B : isTbc ? 0x28 : 0x26,

@@ -297,6 +297,18 @@ struct CharTitlesEntry
 /// ditto (the id, a condition, the names and their flags, the female names and theirs, the bit)
 enum charTitlesFormat = "nxssssssssxxxxxxxxxxxxxxxxxxxxxxxxxxi";
 
+/// 2.4.3's `TotemCategory.dbc`: a kind of tool. An item of a kind does for a spell's kind of the same type when its
+/// mask holds all of that kind's bits: a Runed Arcanite Rod (0x1F) for a Runed Copper Rod (0x1).
+struct TotemCategoryEntry
+{
+    uint id;
+    uint type;
+    uint mask;
+}
+
+/// ditto (the id, the name and its flags, the type, the mask)
+enum totemCategoryFormat = "nxxxxxxxxxxxxxxxxxii";
+
 /// 2.4.3's `GemProperties.dbc`: a gem's enchantment and colour (1 meta, 2 red, 4 yellow, 8 blue).
 struct GemPropertiesEntry
 {
@@ -954,6 +966,8 @@ final class ClientData
     /// ditto
     @DbcFile(imported!"dmangos.clientversion".isTbc ? "CharTitles" : "CharTitles (2.4.3's only)", false)
         DbcStore!(CharTitlesEntry, charTitlesFormat) charTitles;
+    @DbcFile(imported!"dmangos.clientversion".isTbc ? "TotemCategory" : "TotemCategory (2.4.3's only)", false)
+        DbcStore!(TotemCategoryEntry, totemCategoryFormat) totemCategories;
     /// ditto
     @DbcFile(imported!"dmangos.clientversion".isTbc ? "ItemExtendedCost" : "ItemExtendedCost (2.4.3's only)", false)
         DbcStore!(ItemExtendedCostEntry, itemExtendedCostFormat) itemExtendedCosts;

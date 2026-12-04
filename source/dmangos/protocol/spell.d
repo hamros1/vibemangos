@@ -68,6 +68,14 @@ Packet castResultPacket(uint spell, SpellCastResult result, const SpellInfo* inf
             foreach (totem; info.casting.totems)
                 if (totem)
                     w.put(totem);
+        static if (isTbc)
+            if (info !is null && result == SpellCastResult.totemCategory)
+                foreach (kind; info.casting.totemCategories)
+                    if (kind)
+                    {
+                        w.put(kind);
+                        break;
+                    }
     }
     return Packet(Opcode.SMSG_CAST_RESULT, w.data.dup);
 }

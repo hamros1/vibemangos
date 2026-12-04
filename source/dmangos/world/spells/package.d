@@ -165,6 +165,7 @@ struct SpellCastInfo
     float[3] dmgMultiplier = 0;
     uint[3] effectMechanic;    /// `EffectMechanic1..3`: each effect's own mechanic (a stun on a damaging spell)
     uint[2] totems;            /// `Totem1/2`: tools that must be in the bags (a blacksmith hammer, thieves' tools)
+    uint[2] totemCategories;   /// 2.4.3's `TotemCategory`: kinds of tool (`TotemCategory.dbc`), one of each in the bags
     ulong[3] affectMask;       /// `spell_affect`: the spell family mask an effect affects, where it overrides `EffectItemType`
     uint attributesEx4;
     int[3] miscValueB;         /// 2.4.3's `EffectMiscValueB1..3` (a stat's spell power's stat); 0 in 1.12
@@ -242,6 +243,7 @@ enum spellCastQuery = "SELECT id, spell_name, " ~ schoolColumn ~ ", dispel, mech
     ~ "damage_multiplier_3, effect_mechanic_1, effect_mechanic_2, effect_mechanic_3, totem_1, totem_2, attributes_serverside, attributes_ex_4"
     // (2.4.3's Spell.dbc has a second misc value: a summon's properties, a stat's spell power's stat; 1.12's none)
     ~ (imported!"dmangos.clientversion".isTbc ? ", effect_misc_value_b_1, effect_misc_value_b_2, effect_misc_value_b_3" : ", 0, 0, 0")
+    ~ (imported!"dmangos.clientversion".isTbc ? ", totem_category_1, totem_category_2" : ", 0, 0")
     ~ " FROM spell_override";
 
 /// One row of `spellCastQuery` (flat, for `Row.as`).
@@ -274,6 +276,7 @@ struct SpellCastRow
     uint totem1, totem2;
     uint attributesServerside, attributesEx4;
     int mb1, mb2, mb3;
+    uint tc1, tc2;
 
     SpellCastInfo toInfo() const
     {
@@ -301,6 +304,7 @@ struct SpellCastRow
         c.effectMechanic = [em1, em2, em3];
         c.totems = [totem1, totem2];
         c.miscValueB = [mb1, mb2, mb3];
+        c.totemCategories = [tc1, tc2];
         return c;
     }
 }

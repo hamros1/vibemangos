@@ -92,6 +92,7 @@ shared static this()
         one("prevention_type", 214, 'u');
         one("school_mask", 225, 'm');
         one("totem_1", 50); one("totem_2", 51);
+        one("totem_category_1", 222); one("totem_category_2", 223);
         foreach (i; 0 .. 8) { one("reagent_" ~ cast(char)('1' + i), 52 + i, 's'); one("reagent_count_" ~ cast(char)('1' + i), 60 + i); }
         three("effect", 71, 'u');
         three("effect_die_sides", 74, 's');
@@ -124,6 +125,7 @@ shared static this()
         one("max_level", 31); one("base_level", 32); one("spell_level", 33); one("duration_index", 34); one("power_type", 35);
         one("mana_cost", 36); one("mana_cost_per_level", 37); one("mana_per_second", 38); one("mana_per_second_per_level", 39);
         one("range_index", 40); one("speed", 41, 'f'); one("stack_amount", 43); one("totem_1", 44); one("totem_2", 45);
+        one("totem_category_1", 212); one("totem_category_2", 213);
         foreach (i; 0 .. 8)
         {
             one("reagent_" ~ cast(char)('1' + i), 46 + i, 's');

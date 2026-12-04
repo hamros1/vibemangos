@@ -104,6 +104,22 @@ struct HonorVictim
     Position position;
 }
 
+/// 2.4.3: the bit of the title (`CharTitles.dbc`) that internal rank `highestRank` gives: Private to Grand Marshal
+/// are bits 1 to 14, Scout to High Warlord 15 to 28. 0: no title (no rank, or a negative one).
+uint rankTitleBit(ubyte highestRank, bool horde) pure nothrow @nogc @safe
+{
+    const visual = rankInfo(highestRank).visualRank;
+    return visual > 0 ? visual + (horde ? 14 : 0) : 0;
+}
+
+///
+@safe unittest
+{
+    assert(rankTitleBit(0, false) == 0 && rankTitleBit(3, true) == 0);
+    assert(rankTitleBit(5, false) == 1 && rankTitleBit(18, false) == 14);
+    assert(rankTitleBit(5, true) == 15 && rankTitleBit(18, true) == 28);
+}
+
 /// What an internal rank spans. (Rank 1's bar runs from 0 to 2000, not backwards from a minimum
 /// of 2000 to a maximum of 0.)
 HonorRank rankInfo(ubyte rank, bool positive = true) pure nothrow @nogc @safe
@@ -714,6 +730,12 @@ final class Honor
             v.set!PLAYER_FIELD_LIFETIME_HONORABLE_KILLS(t.lifetimeKills);
             v.set!PLAYER_FIELD_HONOR_CURRENCY(honorStored.honorCurrency);
             v.set!PLAYER_FIELD_ARENA_CURRENCY(honorStored.arenaCurrency);
+            // The highest rank ever reached gives its title (patch 2.0.1: "Players may display their highest
+            // lifetime rank title").
+            import dmangos.world.data.clientdata : Team;
+            const horde = env.clientData.teamForRace(me.player.data.race) == Team.horde;
+            if (const bit = rankTitleBit(cast(ubyte) honorStored.highestRank, horde))
+                honorStored.knownTitles |= 1UL << bit;
             v.set!PLAYER__FIELD_KNOWN_TITLES(honorStored.knownTitles);
             v.set!PLAYER_CHOSEN_TITLE(honorStored.chosenTitle);
             me.flushPlayerChanges();
