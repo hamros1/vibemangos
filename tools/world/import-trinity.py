@@ -324,9 +324,10 @@ def gossip(db, source, target):
 # Our event targets (`dmangos.world.creatures.eventai.EventTarget`) for TrinityCore's (SmartScriptMgr.h, SMART_TARGET_):
 # none, self, victim, a random hostile, a random hostile not the top, the action invoker.
 SMART_TARGET = {0: 15, 1: 0, 2: 1, 5: 4, 6: 5, 7: 6}
-# The events with an invoker (aggro, kill, death, spell hit), and with a victim (all but out of combat and respawn).
+# The events with an invoker (aggro, kill, death, spell hit), and with a victim (all but out of combat, respawn,
+# reset and summoned).
 WITH_INVOKER = {4, 5, 6, 8}
-WITHOUT_VICTIM = {1, 11}
+WITHOUT_VICTIM = {1, 11, 25, 54}
 TEXT_GROUP = 3000000  # a random text group's number: past CMaNGOS's (2,511,501)
 AI_EVENT = 2000000000  # the number of an event made from a SmartAI rule: past CMaNGOS's (558,005,220), so a re-run
 # (--behavior-only) can tell them apart
@@ -362,11 +363,15 @@ def smart_event(r, signals=None):
         return kind, (p[0], p[1], 0, 0)
     if kind == 11 and p[0] == 0:  # respawn, anywhere
         return kind, (0, 0, 0, 0)
+    if kind == 54:  # summoned: our spawned, at its first tick (a placed one of its kind gets it too)
+        return 11, (0, 0, 0, 0)
+    if kind == 25:  # reset: our reached home after a fight (TrinityCore's comes at spawn too; ours does not)
+        return 21, (0, 0, 0, 0)
     return None
 
 
 def smart_action(r, event, texts, signals=None):
-    """Our action for a SmartAI rule's (`r`) under `event`: type and three parameters, or None."""
+    """Our action for a SmartAI rule's (`r`) under `event`: type and three parameters (or a list of such), or None."""
     kind, p, t = r['action'], r['action_params'], r['target']
     if kind == 45 and signals is not None:  # data set on creatures of a kind near (closest, by distance, in range)
         tp = r['target_params']
@@ -380,7 +385,9 @@ def smart_action(r, event, texts, signals=None):
     if t == 7 and event not in WITH_INVOKER or t in (2, 5, 6) and event in WITHOUT_VICTIM:
         return None
     target = SMART_TARGET[t]
-    if kind == 11 and p[1] & ~0x23 == 0 and p[2] == 0 and t:  # a cast: interrupt, triggered, if the aura is missing
+    if kind == 11 and p[1] & ~0x63 == 0 and p[2] == 0 and t:  # a cast: interrupt, triggered, if the aura is missing
+        if p[1] & 0x40:  # and then no coming in to fight (SMARTCAST_COMBAT_MOVE): our ranged mode, which comes in
+            return [(11, p[0], target, p[1] & ~0x40), (57, 1, 0, 0)]  # out of mana (it is set if the cast fails too)
         return 11, p[0], target, p[1]
     if kind == 85 and p[1] & ~0x23 == 0 and t == 1:  # a cast on itself
         return 11, p[0], 0, p[1]
@@ -461,7 +468,7 @@ def behavior(db, source, target, write=True):
             if action is None:
                 actions = None
                 break
-            actions.append(action)
+            actions += action if isinstance(action, list) else [action]
             following = rules.get((r['entry'], step['link'])) if step['link'] else None
             if following is not None and (following['event'] != 61 or (r['entry'], following['id']) in conditioned):
                 actions = None
