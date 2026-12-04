@@ -316,7 +316,7 @@ final class Character : OnlinePlayer, Looter
         moveOrders = new MoveOrders(this);
         procs = new Procs(this, context);
         itemUse = new ItemUse(this, context);
-        explorer = new Explorer(this, context, context, groups);
+        explorer = new Explorer(this, context, context, groups, () => auras.updateAreaSpells(&npcs.conditionMet));
         grouping = new Grouping(this, context, groups, players, env);
         death = new Death(this, context, dungeons, env, groups, ids, maps);
         looting = new Looting(this, cluster, context, deadCreatures, env, groups, maps, players);

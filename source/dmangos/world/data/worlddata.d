@@ -34,7 +34,7 @@ import dmangos.world.character.loot : lootColumns, lootRow, LootStore, LootStore
 import dmangos.world.creatures.npcdata : BroadcastText, NpcData;
 import dmangos.scripting.api : Location, Waypoint;
 import dmangos.world.objects : HighGuid, makeGuid, temporaryCounterStart;
-import dmangos.world.character.quests : QuestData, QuestPhaseState, QuestSpawnPhase;
+import dmangos.world.character.quests : AreaSpell, QuestData, QuestPhaseState, QuestSpawnPhase;
 import dmangos.world.spells : SpellData;
 
 /// The `item_template` fields the character screen and character creation use.
@@ -528,6 +528,8 @@ final class WorldData
     NpcData npcs;                                   /// gossip, texts, trainers, vendors
     LootStores loot;                                /// `creature_loot_template`, `reference_loot_template`
     QuestData quests;                               /// `quest_template` and who gives and takes back each
+    AreaSpell[][uint] areaSpells;                     /// zone or area -> the spells it gives or allows (`area_spell`)
+    bool[uint] areaBoundSpells;                       /// the spells with `area_spell` rows: elsewhere their auras end
     QuestSpawnPhase[][ulong] questSpawnPhases;        /// spawn GUID without its template entry -> all required quest stages
     uint[ulong] spawnPhaseMasks;                      /// 3.3.5a: spawn GUID without its entry -> its phases, if not just 1
     GraveyardLink[][uint] graveyards;               /// `game_graveyard_zone`, by `graveyardLinkKey`
@@ -813,8 +815,7 @@ final class WorldData
                 row.get!uint(4));
         data.loadGmSpawnLinks(world);
         data.loadSpawns(world, client, spawnSeed);
-        data.loadQuestSpawnPhases(world);
-        data.loadSpawnPhaseMasks(world);
+        data.loadPhases(world);
         data.loadTransports(world, client); // after the game object templates
         uint[uint] combatExpressions;
         import dmangos.mysql : DatabaseException;
@@ -882,6 +883,14 @@ final class WorldData
 
     /// The optional extension table is absent on unmodified Classic-DB installations.
     /// 3.3.5a: the placements in phases other than the normal world's alone (`phase_mask`, migration 0005).
+    /// Who sees which placement (by quest, by phase), and the spells areas give (3.3.5a's phases among them).
+    private void loadPhases(MySqlConnection world)
+    {
+        loadQuestSpawnPhases(world);
+        loadSpawnPhaseMasks(world);
+        loadAreaSpells(world);
+    }
+
     private void loadSpawnPhaseMasks(MySqlConnection world)
     {
         static if (imported!"dmangos.clientversion".isWotlk)
@@ -897,6 +906,23 @@ final class WorldData
             if (spawnPhaseMasks.length)
                 info!"loaded %s placements in other phases"(spawnPhaseMasks.length);
         }
+    }
+
+    private void loadAreaSpells(MySqlConnection world)
+    {
+        if (!world.query!("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() "
+                ~ "AND table_name = 'area_spell'")()[0].get!uint(0))
+            return; // (a world database from before migration 0006)
+        foreach (row; world.query!("SELECT spell, area, quest_start, quest_start_states, quest_end, quest_end_states, "
+                ~ "condition_id, aura_spell, race_mask, gender, automatic FROM area_spell")())
+        {
+            const r = AreaSpell(row.get!uint(0), row.get!uint(1), row.get!uint(2), row.get!ubyte(3), row.get!uint(4),
+                row.get!ubyte(5), row.get!uint(6), row.get!int(7), row.get!uint(8), row.get!ubyte(9), row.get!ubyte(10) != 0);
+            areaSpells[r.area] ~= r;
+            areaBoundSpells[r.spell] = true;
+        }
+        if (areaBoundSpells.length)
+            info!"loaded %s spells of areas"(areaBoundSpells.length);
     }
 
     private void loadQuestSpawnPhases(MySqlConnection world)

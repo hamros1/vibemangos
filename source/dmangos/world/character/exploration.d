@@ -40,8 +40,9 @@ final class Explorer
     private uint lastPositionCheck; // server time
 
     ///
-    this(Character me, WorldEnvironment env, WorldContext context, Groups groups)
+    this(Character me, WorldEnvironment env, WorldContext context, Groups groups, void delegate() areaSpells = null)
     {
+        this.areaSpells = areaSpells;
         this.me = me;
         this.env = env;
         this.context = context;
@@ -95,6 +96,7 @@ package(dmangos.world):
             me.player.area = me.player.data.zone;
         zoneTimer.reset();
         lastPositionCheck = env.serverTime() - 100; // the first move is checked
+        updateAreaSpells();
     }
 
     /// The client thinks it entered `zone`; the next move tells.
@@ -168,7 +170,10 @@ package(dmangos.world):
                 context.channelCommand(me, ChannelOp.zoneChanged, null, zoneName);
         }
         zoneTimer.reset();
+        const sameArea = area == me.player.area;
         updateArea(area);
+        if (sameArea)
+            updateAreaSpells(); // (a zone's rules: updateArea runs them only for a new area)
         me.pvp.pvpZoneChanged(zone);
 
         // A capital rests; leaving it (not an inn: its trigger ends that) does not.
@@ -183,7 +188,7 @@ package(dmangos.world):
         me.flushPlayerChanges();
     }
 
-    /// The player entered an area: the group hears of the move.
+    /// The player entered an area: the group hears of the move, and the area's spells change.
     void updateArea(uint area)
     {
         const changed = area != me.player.area;
@@ -193,7 +198,19 @@ package(dmangos.world):
         if (changed)
             if (auto group = groups.of(me.player.guid))
                 group.updatePlayerOutOfRange(me, GroupUpdate.zone);
+        if (changed)
+            updateAreaSpells();
     }
+
+    /// The spells of the zone and area the player is in start and end (`PlayerAuras.updateAreaSpells`, handed at
+    /// construction): on a new area, on arrival, and when the quests change.
+    package(dmangos.world) void updateAreaSpells()
+    {
+        if (areaSpells !is null)
+            areaSpells();
+    }
+
+    private void delegate() areaSpells;
 
     /// An area entered for the first time is explored, for experience.
     void checkAreaExplore()
@@ -417,4 +434,50 @@ unittest
     me.values.set!PLAYER_XP(me.values[PLAYER_NEXT_LEVEL_XP] - 1);
     anduin.session.inWorld.explorer.giveXP(1);
     assert(me.data.level == 3 && db.loadMail(me.data.guid).length == 1);
+}
+
+/**
+ * An area's spells (`area_spell`): an automatic rule's aura starts where and while it holds (a quest under way here)
+ * and ends when it does not (another zone, the quest rewarded); a rule for another race never starts its aura.
+ */
+unittest
+{
+    import dmangos.world.character.quests : AreaSpell, QuestState, QuestStatus;
+    import dmangos.world.objects.movement : Position;
+    import dmangos.world.spells.ids : AuraType, SpellEffect;
+    import dmangos.world.spells.spellhandlers : testSpell;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata : zoneElwynn, zoneStormwind;
+
+    auto db = newDatabase();
+    auto context = newCreationContext(db);
+    enum uint phased = 91210, otherRace = 91211, quest = 91212;
+    foreach (id; [phased, otherRace])
+    {
+        context.data.spells.spells[id] = testSpell(id, SpellEffect.applyAura, 1, 0);
+        context.data.spells.spells.edit(id).casting.applyAuraName[0] = AuraType.phase;
+        context.data.spells.spells.edit(id).miscValue[0] = 2;
+        context.data.areaBoundSpells[id] = true;
+    }
+    context.data.areaSpells[zoneElwynn] = [AreaSpell(phased, zoneElwynn, quest, 2 | 4, 0, 23, 0, 0, 0, 2, true),
+        AreaSpell(otherRace, zoneElwynn, 0, 8, 0, 23, 0, 0, 1u << (2 - 1), 2, true)]; // orcs only
+    auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f)); // a human
+    auto session = anduin.session.inWorld;
+    auto me = session.player;
+    session.explorer.updateZone(zoneStormwind, zoneStormwind);
+    session.explorer.updateZone(zoneElwynn, zoneElwynn);
+    assert(me.auras.find(phased) is null && me.auras.find(otherRace) is null, "the quest not taken; not an orc");
+
+    session.player.questStatus[quest] = QuestStatus(quest, QuestState.incomplete);
+    session.explorer.updateAreaSpells();
+    assert(me.auras.find(phased) !is null && me.phaseMask == 2, "the quest under way, in its zone");
+    assert(me.auras.find(otherRace) is null);
+    session.explorer.updateZone(zoneStormwind, zoneStormwind);
+    assert(me.auras.find(phased) is null && me.phaseMask == 1, "another zone: the aura ends");
+    session.explorer.updateZone(zoneElwynn, zoneElwynn);
+    assert(me.auras.find(phased) !is null, "back in the zone");
+    session.player.questStatus[quest].status = QuestState.complete;
+    session.player.questStatus[quest].rewarded = true;
+    session.explorer.updateAreaSpells();
+    assert(me.auras.find(phased) is null && me.phaseMask == 1, "the quest rewarded: the aura ends");
 }

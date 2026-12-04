@@ -1522,6 +1522,7 @@ package(dmangos.world):
         if (!objectsStale || me.map is null || me.player is null)
             return;
         objectsStale = false;
+        me.explorer.updateAreaSpells(); // (a quest's phase, among others)
         if (me.map.questSpawnPhases.length)
             me.map.refreshVisibility(me);
         foreach (o; me.map.objectsNear(me.player.position, env.settings.visibilityDistance))
