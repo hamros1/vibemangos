@@ -270,7 +270,7 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
             dz = me.position.z - target.position.z;
         if (dx * dx + dy * dy + dz * dz > radius * radius)
             return;
-        if (!world.inLineOfSight(me.position, target.position))
+        if (!world.inLineOfSight(me.position, target.position) || !world.sharePhase(me.guid, who.combatGuid))
             return;
         // An invisible one (a Lesser Invisibility potion) only if it sees through it.
         if (target.invisible)

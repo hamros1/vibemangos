@@ -256,3 +256,35 @@ unittest
     assert(alerted, "the lookout never called out at the rogue it almost saw");
     assert(seen, "the lookout never saw the rogue in front of it");
 }
+
+/**
+ * Phases (3.3.5a's rule, set here by hand): a hostile creature of another phase does not notice a player walking up
+ * to it; once the player shares its phase, it does.
+ */
+unittest
+{
+    if (!haveRealData())
+        return;
+    import std.math : cos, sin;
+    import dmangos.world.objects : counterOf, highGuidOf, makeGuid;
+    import dmangos.world.session.packets : ClientTeleportAck;
+
+    enum uint lookout = 7307;
+    auto w = RealWorld.make();
+    auto walker = w.character(1, "Walker", 1, 23, []);
+    auto map = w.context.map(0);
+    auto it = cast(Creature) map.findObject(w.enemy(walker, lookout));
+    it.tick(map, 100);
+    map.spawnPhaseMasks = [makeGuid(highGuidOf(it.guid), counterOf(it.guid)): 2u];
+    auto me = walker.session.inWorld;
+    auto at = it.position;
+    at.x += 3 * cos(at.orientation);
+    at.y += 3 * sin(at.orientation);
+    me.travel.teleportTo(0, at, null, 0, true);
+    walker.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.player.guid, 0, 0));
+    it.ai.moveInLineOfSight(map.unit(me.player.guid), map);
+    assert(!it.ai.inCombat, "a creature of another phase noticed the player");
+    me.player.phaseMask = 1 | 2;
+    it.ai.moveInLineOfSight(map.unit(me.player.guid), map);
+    assert(it.ai.inCombat, "the player shares its phase now, three yards in front of it");
+}

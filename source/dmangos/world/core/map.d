@@ -126,6 +126,7 @@ struct PlayerView
     bool gmTag;   /// `.gm on` (`PlayerFlags.gm`)
     bool gmInvisible; /// `.invisible`
     bool stealthed;   /// under Stealth or Prowl (`MOD_STEALTH`), or invisible (`MOD_INVISIBILITY`): seen only if detected
+    uint phases = 1;  /// 3.3.5a: its phases (`Player.phaseMask`); two players see each other only if they share one
 }
 
 /// What the world knows of a viewer and a player it might see (`Map.visibilityFacts`).
@@ -144,10 +145,13 @@ enum float ghostSightOfTheLiving = 45;
  * Whether `viewer` sees the player `seen`. A game master with its tag on sees ghosts (ArcEmu's `Player::CanSee`,
  * `bGMTagOn`); the rest is CMaNGOS's `Player::IsVisibleInGridForPlayer`: group members see each other; the
  * living (and the dead not yet released) see only those not released; a ghost sees the ghosts of its side,
- * and the living near its own corpse. `facts` is only asked when a ghost is involved.
+ * and the living near its own corpse. `facts` is only asked when a ghost is involved. Before all: 3.3.5a's
+ * phases, which two players must share.
  */
 bool playerSees(PlayerView viewer, PlayerView seen, scope VisibilityFacts delegate() facts)
 {
+    if (!(viewer.phases & seen.phases) && viewer.guid != seen.guid)
+        return false; // another phase: not even its group, nor a game master (TrinityCore's `InSamePhase` first)
     if (seen.gmInvisible) // `.invisible` (ArcEmu's `m_isGmInvisible`): its group and tagged game masters; no ghost
     {
         if (viewer.ghost)
@@ -190,6 +194,15 @@ unittest
     const ghost = PlayerView(4, false, true);
     assert(!playerSees(ghost, hidden, () => VisibilityFacts(false, true, 100, true)));
     assert(playerSees(ghost, hidden, () => VisibilityFacts(false, true, 10, true)));
+    // Phases: only players sharing one see each other, a group member and a game master alike.
+    auto phased = PlayerView(5, true);
+    phased.phases = 2;
+    auto both = PlayerView(6, true, false, true);
+    both.phases = 1 | 2;
+    assert(!playerSees(enemy, phased, () => VisibilityFacts(true, true)) && !playerSees(phased, enemy, () => VisibilityFacts(true, true)));
+    assert(!playerSees(gm, phased, () => VisibilityFacts.init), "a game master's tag does not cross phases");
+    assert(playerSees(both, phased, () => VisibilityFacts.init) && playerSees(phased, both, () => VisibilityFacts.init));
+    assert(playerSees(phased, phased, () => VisibilityFacts.init), "itself");
 }
 
 /// A local player's `PlayerView`.
@@ -198,7 +211,7 @@ PlayerView viewOf(const Player p)
     import dmangos.world.character.player : PlayerFlags;
 
     return PlayerView(p.guid, p.deathState == DeathState.alive, p.deathState == DeathState.ghost,
-        p.hasFlag(PlayerFlags.gm), p.gmInvisible, hiddenByAura(p));
+        p.hasFlag(PlayerFlags.gm), p.gmInvisible, hiddenByAura(p), phasesOf(p));
 }
 
 /// Under Stealth or Prowl (`MOD_STEALTH`), or invisible (`MOD_INVISIBILITY`): seen only by those who detect it.
@@ -212,10 +225,18 @@ bool hiddenByAura(const Player p)
 /**
  * Seen one way: a ghost, an invisible game master, a player hidden by an aura (`hiddenByAura`); a far-seeing one
  * too (`farSeeing`: it sees from one place and is seen at another). Who sees such a player is not who it sees.
+ * A phased one (3.3.5a) is seen alike both ways, but not by everyone: it is asked about like these.
  */
 bool seenOneWay(const Player p, bool farSeeing)
 {
-    return p.deathState == DeathState.ghost || p.gmInvisible || hiddenByAura(p) || farSeeing;
+    return p.deathState == DeathState.ghost || p.gmInvisible || hiddenByAura(p) || farSeeing || phasesOf(p) != 1;
+}
+
+/// The phases players see each other by: 3.3.5a's (`Player.phaseMask`). Elsewhere the normal world's (2.4.3's one
+/// phase aura, the Bash'ir Phasing Device's, is not known to have hidden players).
+uint phasesOf(const Player p)
+{
+    return imported!"dmangos.clientversion".isWotlk ? p.phaseMask : 1;
 }
 
 /// A player replica's `PlayerView`, from its fields.
@@ -921,6 +942,37 @@ final class Map : MotionWorld
         spawnPhaseMasks = byPhase;
     }
 
+    /**
+     * 3.3.5a: the phases of the object `guid`: a listed spawn's own, the normal world's for any other spawn of the world
+     * database (so a player only in other phases misses it), and every phase for the rest (a summon, a pet, a player).
+     */
+    private uint spawnPhases(ulong guid) const
+    {
+        const listed = questSpawnKey(guid) in spawnPhaseMasks;
+        return listed ? *listed : worldSpawn(guid) ? 1 : uint.max;
+    }
+
+    /// 3.3.5a: whether the creature `creature` and the player `unit` share a phase (anything else always does): a
+    /// creature does not notice or fight a player in another phase.
+    bool sharePhase(ulong creature, ulong unit)
+    {
+        if (!spawnPhaseMasks.length)
+            return true;
+        const slot = slotFor(unit);
+        if (slot == uint.max || at(slot).player is null)
+            return true;
+        return (spawnPhases(creature) & at(slot).player.character.phaseMask) != 0;
+    }
+
+    /// Whether `guid` is a creature or game object of the world database (a game master's too), not a summon or a pet.
+    private static bool worldSpawn(ulong guid) pure nothrow
+    {
+        import dmangos.world.objects : HighGuid, temporaryCounterStart;
+
+        const high = highGuidOf(guid);
+        return (high == HighGuid.unit || high == HighGuid.gameObject) && counterOf(guid) < temporaryCounterStart;
+    }
+
     /// Whether `guid` is a spawn that only some players see (by quest stage or phase).
     private bool phasedSpawn(ulong guid) const
     {
@@ -934,10 +986,8 @@ final class Map : MotionWorld
      */
     bool questSpawnVisible(const Player viewer, ulong guid) const
     {
-        if (spawnPhaseMasks.length)
-            if (const phases = questSpawnKey(guid) in spawnPhaseMasks)
-                if (!(*phases & viewer.phaseMask))
-                    return false;
+        if (spawnPhaseMasks.length && !(spawnPhases(guid) & viewer.phaseMask))
+            return false;
         if (questSpawnPhases.length)
             if (const rules = questSpawnKey(guid) in questSpawnPhases)
                 foreach (ref const rule; *rules)
@@ -4308,12 +4358,34 @@ unittest
     assert(!map.seesObject(1, object.guid) && !map.questSpawnVisible(alice.player, object.guid), "not in her phase");
     assert(map.seesObject(2, object.guid) && map.questSpawnVisible(bob.player, object.guid), "in one of his");
 
+    // The normal world's spawns (none listed) and a summon (not of the world database).
+    const normalTemplate = GameObjectTemplate(entry: 9125, type: GameObjectType.goober);
+    const normalRow = GameObjectSpawn(guid: spawn + 1, entry: normalTemplate.entry, x: at.x, y: at.y);
+    const summonRow = GameObjectSpawn(guid: imported!"dmangos.world.objects".temporaryCounterStart + 1,
+        entry: normalTemplate.entry, x: at.x, y: at.y);
+    auto normal = new GameObject(normalRow, &normalTemplate);
+    auto summoned = new GameObject(summonRow, &normalTemplate);
+    map.addObject(normal);
+    map.addObject(summoned);
+    assert(map.seesObject(1, normal.guid) && map.seesObject(2, normal.guid) && map.seesObject(1, summoned.guid));
+
     alice.player.phaseMask = 2;
     map.refreshVisibility(alice);
     assert(map.seesObject(1, object.guid), "seen once she is in its phase");
+    assert(!map.seesObject(1, normal.guid), "the normal world's spawn: not in her phase now");
+    assert(map.seesObject(1, summoned.guid), "a summon is not the world database's: still seen");
+    static if (imported!"dmangos.clientversion".isWotlk)
+        assert(map.seesObject(1, bob.player.guid) && map.seesObject(2, alice.player.guid), "they share phase 2");
+    bob.player.phaseMask = 1;
+    map.refreshVisibility(bob);
+    static if (imported!"dmangos.clientversion".isWotlk)
+        assert(!map.seesObject(1, bob.player.guid) && !map.seesObject(2, alice.player.guid), "no phase shared");
     alice.player.phaseMask = 1;
     map.refreshVisibility(alice);
     assert(!map.seesObject(1, object.guid), "and gone when she leaves it");
+    assert(map.seesObject(1, normal.guid), "the normal world's again");
+    static if (imported!"dmangos.clientversion".isWotlk)
+        assert(map.seesObject(1, bob.player.guid) && map.seesObject(2, alice.player.guid), "seen again");
 }
 
 /// Quest eligibility is evaluated on the player's node, including before a carried-over spawn arrives.
