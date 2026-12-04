@@ -163,6 +163,8 @@ Packet damageShieldLog(ulong victim, ulong attacker, uint damage, uint school, u
     static if (imported!"dmangos.clientversion".isTbc)
         w.put(spell); // 2.4.3: the shield's spell (CMaNGOS-tbc and OregonCore)
     w.put(damage);
+    static if (imported!"dmangos.clientversion".isWotlk)
+        w.put(0u); // overkill, none told
     w.put(schoolOnWire(school));
     return Packet(Opcode.SMSG_SPELLDAMAGESHIELD, w.data);
 }
@@ -207,12 +209,22 @@ Packet periodicAuraLog(ulong target, const Aura aura, size_t i, uint amount, uin
     {
     case AuraType.periodicDamage, AuraType.periodicDamagePercent: // (89 read as damage: the 3.3.5a client's
         w.put(amount);                                           // `HandlePeriodicAuraLog`, baaronz/decomp)
+        static if (imported!"dmangos.clientversion".isWotlk)
+            w.put(0u); // overkill, none told
         w.put(schoolOnWire(aura.spell.casting.school));
         w.put(absorbed);
         w.put(0);
+        static if (imported!"dmangos.clientversion".isWotlk)
+            w.put(ubyte(0)); // not critical
         break;
     case AuraType.periodicHeal, AuraType.obsModHealth:
         w.put(amount);
+        static if (imported!"dmangos.clientversion".isWotlk) // overhealing, absorbed; not critical
+        {
+            w.put(0u);
+            w.put(0u);
+            w.put(ubyte(0));
+        }
         break;
     case AuraType.periodicManaLeech:
         w.put(powerOrSchool);

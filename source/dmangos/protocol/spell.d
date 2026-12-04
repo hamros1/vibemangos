@@ -188,6 +188,8 @@ Packet nonMeleeDamageLog(ulong target, ulong attacker, uint spell, uint damage, 
     w.putPackedGuid(attacker);
     w.put(spell);
     w.put(damage);
+    static if (imported!"dmangos.clientversion".isWotlk)
+        w.put(0u); // overkill, none told (`HandleSpellNonMeleeDamageLog`, baaronz/decomp)
     w.put(cast(ubyte) imported!"dmangos.protocol.combat".schoolOnWire(school));
     w.put(absorb);
     w.put(resist);
@@ -207,6 +209,11 @@ Packet healLog(ulong target, ulong caster, uint spell, uint amount, bool crit)
     w.putPackedGuid(caster);
     w.put(spell);
     w.put(amount);
+    static if (imported!"dmangos.clientversion".isWotlk) // overhealing and absorbed, none told (`HandleSpellHealLog`, baaronz/decomp)
+    {
+        w.put(0u);
+        w.put(0u);
+    }
     w.put(ubyte(crit));
     static if (imported!"dmangos.clientversion".isTbc)
         w.put(ubyte(0)); // 2.4.3 (CMaNGOS-tbc and OregonCore `SendHealSpellLog`)
@@ -634,4 +641,17 @@ Packet updateComboPoints(ulong target, ubyte points)
 unittest
 {
     assert(updateComboPoints(0x05, 3).body_ == [0x01, 0x05, 0x03]);
+}
+
+/// 3.3.5a's logs, as its client reads them: a spell's damage and a heal with a crit.
+static if (imported!"dmangos.clientversion".isWotlk)
+unittest
+{
+    const hit = nonMeleeDamageLog(5, 7, 133, 100, 2, 3, 4, false, 6, true).body_;
+    // target, caster, spell, damage, overkill, school, absorbed, resisted, 2 bytes, blocked, the crit's bit, a byte
+    assert(hit.length == 2 + 2 + 4 + 4 + 4 + 1 + 4 + 4 + 2 + 4 + 4 + 1);
+    assert(hit[8 .. 17] == [100, 0, 0, 0, 0, 0, 0, 0, 4] && hit[17] == 3 && hit[21] == 4 && hit[27] == 6 && hit[31] == 2);
+    const heal = healLog(5, 7, 2050, 50, true).body_;
+    // target, caster, spell, amount, overhealing, absorbed, crit, a byte
+    assert(heal.length == 2 + 2 + 4 + 4 + 4 + 4 + 1 + 1 && heal[8] == 50 && heal[20] == 1);
 }
