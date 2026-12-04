@@ -556,49 +556,84 @@ final class ArenaTeaming
         invited = 0;
     }
 
+    /// Ask the queue host before changing a roster. A remote reply opens a fresh guild transaction and rechecks the
+    /// roster and permissions with the current team.
+    package(dmangos.world) void changeRoster(uint id, void delegate(ArenaTeam team, bool queued) change)
+    {
+        if (teams.find(id) is null)
+            return;
+        const guid = player.guid;
+        void apply(bool queued)
+        {
+            if (players.onlinePlayer(guid) !is me)
+                return;
+            guild.commitChange({
+                if (auto t = teams.find(id))
+                    change(t, queued);
+            });
+        }
+        if (auto check = cluster.arenaTeamQueued)
+            check(id, &apply);
+        else
+            apply(false);
+    }
+
+    private void rosterLocked()
+    {
+        result(ArenaTeamCommand.quit, "", "", ArenaTeamError.teamsLocked);
+    }
+
     /// The player leaves a team: a captain only when alone (the team then disbanded).
     @Handles(Opcode.CMSG_ARENA_TEAM_LEAVE, WorldState.inWorld)
     void handleLeave(const ClientArenaTeamId request)
     {
-        auto t = teams.find(request.team);
-        if (t is null || t.member(self) is null)
-            return;
-        if (t.captain == self)
-        {
-            if (t.members.length > 1)
-                return result(ArenaTeamCommand.quit, "", "", ArenaTeamError.leaderLeaveS);
-            return disband(t, player.data.name);
-        }
-        removeMember(t, self);
-        event(t, ArenaTeamEvent.left, [player.data.name, t.name], player.guid);
+        changeRoster(request.team, (ArenaTeam t, bool queued) {
+            if (t.member(self) is null)
+                return;
+            if (queued)
+                return rosterLocked();
+            if (t.captain == self)
+            {
+                if (t.members.length > 1)
+                    return result(ArenaTeamCommand.quit, "", "", ArenaTeamError.leaderLeaveS);
+                return disband(t, player.data.name);
+            }
+            removeMember(t, self);
+            event(t, ArenaTeamEvent.left, [player.data.name, t.name], player.guid);
+        });
     }
 
     /// The captain removes a member.
     @Handles(Opcode.CMSG_ARENA_TEAM_REMOVE, WorldState.inWorld)
     void handleRemove(const ClientArenaTeamName request)
     {
-        auto t = teams.find(request.team);
-        if (t is null)
-            return;
-        if (t.captain != self)
-            return result(ArenaTeamCommand.create, "", "", ArenaTeamError.permissions);
-        auto m = t.memberNamed(request.name);
-        if (m is null)
-            return result(ArenaTeamCommand.create, "", request.name, ArenaTeamError.playerNotFoundS);
-        if (m.guid == t.captain)
-            return result(ArenaTeamCommand.quit, "", "", ArenaTeamError.leaderLeaveS);
-        const name = m.name;
-        removeMember(t, m.guid);
-        event(t, ArenaTeamEvent.removed, [name, t.name, player.data.name]);
+        changeRoster(request.team, (ArenaTeam t, bool queued) {
+            if (t.captain != self)
+                return result(ArenaTeamCommand.create, "", "", ArenaTeamError.permissions);
+            if (queued)
+                return rosterLocked();
+            auto m = t.memberNamed(request.name);
+            if (m is null)
+                return result(ArenaTeamCommand.create, "", request.name, ArenaTeamError.playerNotFoundS);
+            if (m.guid == t.captain)
+                return result(ArenaTeamCommand.quit, "", "", ArenaTeamError.leaderLeaveS);
+            const name = m.name;
+            removeMember(t, m.guid);
+            event(t, ArenaTeamEvent.removed, [name, t.name, player.data.name]);
+        });
     }
 
     /// The captain disbands its team.
     @Handles(Opcode.CMSG_ARENA_TEAM_DISBAND, WorldState.inWorld)
     void handleDisband(const ClientArenaTeamId request)
     {
-        auto t = teams.find(request.team);
-        if (t !is null && t.captain == self)
+        changeRoster(request.team, (ArenaTeam t, bool queued) {
+            if (t.captain != self)
+                return;
+            if (queued)
+                return rosterLocked();
             disband(t, player.data.name);
+        });
     }
 
     /// The captain makes another member captain.
@@ -687,6 +722,8 @@ unittest
     captain.handleLeader(ClientArenaTeamName(t.id, "Jaina"));
     assert(t.captain == 8 && db.loadArenaTeam(t.id).get.captain == 8);
 
+    checkQueuedRoster(context, t, captain, &anduin, &jaina);
+
     // The new captain removes one; another leaves; the last one, alone, leaves and the team is gone.
     jaina.session.inWorld.arenaTeams.handleRemove(ClientArenaTeamName(t.id, "Varian"));
     assert(t.member(9) is null && teams.of(9, 0) is null && got(&varian, Opcode.SMSG_ARENA_TEAM_COMMAND_RESULT));
@@ -694,4 +731,65 @@ unittest
     assert(t.member(7) is null && t.members.length == 1);
     jaina.session.inWorld.arenaTeams.handleLeave(ClientArenaTeamId(t.id));
     assert(teams.find(t.id) is null && db.loadArenaTeam(t.id).isNull);
+}
+
+version (unittest)
+private void checkQueuedRoster(imported!"dmangos.world.core.context".WorldContext world, ArenaTeam team,
+    ArenaTeaming member, imported!"dmangos.world.tests.testclient".TestClient* anduin,
+    imported!"dmangos.world.tests.testclient".TestClient* jaina)
+{
+    import dmangos.bytes : ByteReader;
+    import dmangos.protocol.arena : ClientArenaTeamId, ClientArenaTeamName;
+    import dmangos.world.gm.arena : handleArenaDisbandCommand, handleArenaRemoveMemberCommand;
+    import dmangos.world.gm.commands : Rest;
+    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.world.tests.testclient : bodyOf;
+
+    anduin.read();
+    jaina.read();
+    auto original = world.cluster.arenaTeamQueued;
+    void delegate(bool) pending;
+    world.cluster.arenaTeamQueued = (uint id, void delegate(bool) reply) {
+        assert(id == team.id && pending is null);
+        pending = reply;
+    };
+    scope (exit) world.cluster.arenaTeamQueued = original;
+
+    void completeQuery()
+    {
+        assert(pending !is null);
+        assert(team.members.length == 3, "the roster waits for the queue host's reply");
+        auto reply = pending;
+        pending = null;
+        reply(true);
+    }
+
+    void expectLocked(typeof(anduin) actor)
+    {
+        completeQuery();
+        const body = bodyOf(actor.read(), Opcode.SMSG_ARENA_TEAM_COMMAND_RESULT);
+        assert(body.length, "a queued arena team change must send a command result");
+        auto reply = ByteReader(body);
+        assert(reply.read!uint == 3);
+        reply.readCString();
+        reply.readCString();
+        assert(reply.read!uint == 0x1D, "a queued arena team change must send ERR_ARENA_TEAMS_LOCKED");
+    }
+
+    auto captain = jaina.session.inWorld.arenaTeams;
+    member.handleLeave(ClientArenaTeamId(team.id));
+    expectLocked(anduin);
+    captain.handleRemove(ClientArenaTeamName(team.id, "Varian"));
+    expectLocked(jaina);
+    captain.handleDisband(ClientArenaTeamId(team.id));
+    expectLocked(jaina);
+
+    auto gm = jaina.session.inWorld;
+    handleArenaRemoveMemberCommand(gm, team.name, Rest("Varian"));
+    completeQuery();
+    assert(bodyOf(jaina.read(), Opcode.SMSG_MESSAGECHAT).length);
+    handleArenaDisbandCommand(gm, Rest(team.name));
+    completeQuery();
+    assert(bodyOf(jaina.read(), Opcode.SMSG_MESSAGECHAT).length);
+    assert(team.members.length == 3 && world.database.loadArenaTeam(team.id).get.members.length == 3);
 }

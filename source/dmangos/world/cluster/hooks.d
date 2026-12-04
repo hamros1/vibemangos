@@ -140,6 +140,9 @@ final class ClusterHooks
     /// Guild news for the other nodes; null standalone.
     void delegate(uint guild, bool arenaTeam) guildReloadElsewhere;
 
+    /// Ask the shared battleground queue about this realm's rated arena team.
+    void delegate(uint team, void delegate(bool) reply) arenaTeamQueued;
+
     /// ditto
     void delegate(uint guild, uint right, ushort opcode, const(ubyte)[] body_) guildBroadcastElsewhere;
 

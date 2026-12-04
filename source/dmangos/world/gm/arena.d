@@ -49,6 +49,19 @@ private bool changeTeam(Character gm, string text, scope void delegate(ArenaTeam
     return true;
 }
 
+/// Roster removals must also respect the rated queue when made through a GM command.
+private bool changeRoster(Character gm, string text, void delegate(ArenaTeam) change)
+{
+    if (auto team = gm.teamOf(text))
+        gm.arenaTeams.changeRoster(team.id, (ArenaTeam current, bool queued) {
+            if (queued)
+                gm.redSystemMessage("That arena team is queued.");
+            else
+                change(current);
+        });
+    return true;
+}
+
 /// `.arena testing [on|off]`: every arena match one against one, rated teams of any rating (CMaNGOS's
 /// `.debug arena`), until turned off; the queues matched again at once.
 bool handleArenaTestingCommand(Character gm, OnOff state)
@@ -143,7 +156,7 @@ bool handleArenaAddMemberCommand(Character gm, Rest team)
 /// `.arena removemember <team> <player>`: a member out (the captain: the team disbanded).
 bool handleArenaRemoveMemberCommand(Character gm, string team, Rest player)
 {
-    return gm.changeTeam(team, (ArenaTeam t) {
+    return gm.changeRoster(team, (ArenaTeam t) {
         if (auto m = t.memberNamed(player))
         {
             gm.arenaTeams.gmRemove(t, m.guid);
@@ -183,7 +196,7 @@ bool handleArenaRenameCommand(Character gm, string team, Rest name)
 /// `.arena disband <team>`
 bool handleArenaDisbandCommand(Character gm, Rest team)
 {
-    return gm.changeTeam(team, (ArenaTeam t) {
+    return gm.changeRoster(team, (ArenaTeam t) {
         gm.gmLog(format!"disbanded arena team %s '%s'"(t.id, t.name));
         gm.greenSystemMessage(format!"%s disbanded."(t.name));
         gm.arenaTeams.gmDisband(t);
