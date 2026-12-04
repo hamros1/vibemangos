@@ -14,6 +14,7 @@ import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.instances.bgqueue : battlegroundWireId;
 
 private enum isTbc = imported!"dmangos.clientversion".isTbc;
+private enum isWotlk = imported!"dmangos.clientversion".isWotlk;
 
 /**
  * `SMSG_BATTLEFIELD_STATUS`: queue slot `slot`'s state. `time1` and `time2`: waiting, the average wait and the time
@@ -38,6 +39,8 @@ Packet battlefieldStatus(uint slot, BattlegroundType type, uint clientInstance, 
     static if (isTbc)
     {
         w.put(arena.arenaType | 0x0D00UL | ulong(battlegroundWireId(type)) << 16 | 0x1F90UL << 48);
+        static if (isWotlk) // 3.3.5a: the bracket's levels (none told), and a 64-bit word after each map (none)
+            w.put(ushort(0)); // (the client's `Packet_SMSG_BATTLEFIELD_STATUS`, baaronz/decomp)
         w.put(clientInstance);
         w.put(ubyte(arena.rated)); // (the minimap's icon: 1 an arena's)
     }
@@ -57,11 +60,15 @@ Packet battlefieldStatus(uint slot, BattlegroundType type, uint clientInstance, 
     case BattlegroundStatus.waitJoin:
         static if (isTbc)
             w.put(arena.map ? arena.map : battlegroundMaps[type]);
+        static if (isWotlk)
+            w.put(ulong(0));
         w.put(time1);
         break;
     case BattlegroundStatus.inProgress:
         static if (isTbc)
             w.put(arena.map ? arena.map : battlegroundMaps[type]);
+        static if (isWotlk)
+            w.put(ulong(0));
         w.put(time1);
         w.put(time2);
         static if (isTbc)
@@ -86,7 +93,18 @@ Packet battlefieldList(ulong battlemaster, BattlegroundType type, const(uint)[] 
 {
     ByteWriter w;
     w.put(battlemaster);
+    static if (isWotlk)
+        w.put(ubyte(0)); // 3.3.5a: not from anywhere
     w.put(battlegroundWireId(type));
+    static if (isWotlk)
+    {
+        // the bracket's levels (none told), no holiday win today and no holiday rewards, not the random battleground
+        // (the client's `Packet_SMSG_BATTLEFIELD_LIST`, baaronz/decomp)
+        w.put(ushort(0));
+        w.put(ubyte(0));
+        foreach (_; 0 .. 3)
+            w.put(0u);
+    }
     w.put(ubyte(0));
     w.put(cast(uint) copies.length);
     foreach (id; copies)
@@ -152,6 +170,8 @@ Packet pvpLogData(bool over, ubyte winner, const(ScoreRow)[] rows, const(ArenaSc
             {
                 w.put(arena.oldRatings[side]);
                 w.put(arena.newRatings[side]);
+                static if (isWotlk)
+                    w.put(0u); // 3.3.5a: the matchmaking rating (not kept)
             }
             w.putCString(arena.names[1].length ? arena.names[1] : "Unknown");
             w.putCString(arena.names[0].length ? arena.names[0] : "Unknown");

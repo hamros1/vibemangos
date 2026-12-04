@@ -60,7 +60,7 @@ private void writeAuctionLine(ref ByteWriter w, const ref AuctionRecord a, long 
     // 2.4.3: the six enchantments shown (permanent, temporary, three sockets, the sockets' bonus), each with its time
     // and charges; a flags word after the charges (CMaNGOS-tbc and OregonCore `BuildAuctionInfo`)
     static if (imported!"dmangos.clientversion".isTbc)
-        foreach (_; 0 .. 6 * 3)
+        foreach (_; 0 .. (imported!"dmangos.clientversion".isWotlk ? 7 : 6) * 3) // (3.3.5a's seventh: the prismatic socket's)
             w.put(0u);
     else
         w.put(0u); // permanent enchantment
@@ -110,7 +110,7 @@ Packet bidderNotification(const ref AuctionRecord a, bool won)
 }
 
 /// `SMSG_AUCTION_OWNER_NOTIFICATION`: sold (`sold`), a new bid on it (with its bidder), or expired (no bid).
-Packet ownerNotification(const ref AuctionRecord a, bool sold)
+Packet ownerNotification(const ref AuctionRecord a, bool sold, float mailDelay = 0)
 {
     ByteWriter w;
     w.put(a.id);
@@ -119,6 +119,8 @@ Packet ownerNotification(const ref AuctionRecord a, bool sold)
     w.put(sold ? 0UL : ulong(a.bidder));
     w.put(a.itemEntry);
     w.put(a.randomPropertyId);
+    static if (imported!"dmangos.clientversion".isWotlk)
+        w.put(mailDelay); // seconds until a sale's mail comes
     return Packet(Opcode.SMSG_AUCTION_OWNER_NOTIFICATION, w.data);
 }
 
