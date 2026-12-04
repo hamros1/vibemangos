@@ -4,8 +4,9 @@
 
     tools/world/import-trinity.py SOURCE TARGET -- MARIADB [CONNECTION OPTIONS ...]
 
-SOURCE is a TrinityCore 3.3.5 world database, only read. TARGET is ours, made from TBC-DB (import.py); a row it has
-already is left as it is. So far: the kinds of creatures, game objects and items TARGET lacks, what those drop, sell and
+SOURCE is a TrinityCore 3.3.5 world database, only read. TARGET is ours, made from TBC-DB (import.py). In a creature
+kind, item or quest it has already, TrinityCore's values win but not what points elsewhere (KEPT); other rows it has
+are left as they are. So far: the kinds of creatures, game objects and items TARGET lacks, what those drop, sell and
 teach, the quests it lacks, and the placements on the maps where TARGET has none, in the world's usual phase,
 the conversations and spells of the creatures it lacks, and the tables of
 player levels (replaced whole: 3.3.5a's go to 80). Their paths and weapons too. Not yet: the rest of their AI, and the placements of other phases. What would point to one of those is 0. Loot, wares and quests that have a
@@ -100,6 +101,7 @@ def item_columns(db, source):
     for i in range(1, 6):
         columns[f'spell_{i}'] = f'GREATEST(0, t.spellid_{i})'  # (-1: none)
     columns['disenchant_id'] = f'IF(t.DisenchantID > 0, t.DisenchantID + {LOOT}, 0)'
+    columns['random_property'] = 'GREATEST(0, t.RandomProperty)'  # (two items have -1: none)
     return columns
 
 
@@ -365,6 +367,24 @@ def levels(db, source, target):
         add(db, source, target, ours, columns, f'{source}.{theirs}', '1', f'{ours} (replaced)')
 
 
+def preferred(db, source, target):
+    """The creature kinds, items and quests both have: TrinityCore's values (`prefer`). Before anything is added."""
+    prefer(db, target, 'creature_def', {c: v.replace('{source}', source) for c, v in CREATURE.items()},
+           f'{source}.creature_template t '
+           f'JOIN {source}.creature_classlevelstats slow ON slow.level = t.minlevel AND slow.class = t.unit_class '
+           f'JOIN {source}.creature_classlevelstats shigh ON shigh.level = t.maxlevel AND shigh.class = t.unit_class '
+           f'LEFT JOIN {source}.creature_template_movement m ON m.CreatureId = t.entry',
+           f't.entry IN (SELECT id FROM {target}.creature_def)', 't.entry')
+    prefer(db, target, 'item_def', item_columns(db, source), f'{source}.item_template t',
+           f't.entry IN (SELECT id FROM {target}.item_def)', 't.entry')
+    columns = quest_columns()
+    # Ours may have special flags of its own past TrinityCore's two (repeatable, explore or event).
+    columns['special_flags'] = f"(SELECT y.special_flags & ~3 FROM {target}.quest y WHERE y.id = q.ID) | ({columns['special_flags']})"
+    prefer(db, target, 'quest', columns, quest_rows(source),
+           f'q.ID IN (SELECT id FROM {target}.quest) AND q.RequiredItemId5 = 0 AND q.RequiredItemId6 = 0 '
+           'AND q.RequiredPlayerKills = 0', 'q.ID')
+
+
 def paths(db, source, target):
     """The paths of the placements added: TrinityCore's points of each (`creature_addon.path_id`, `waypoint_data`),
     the placement then walking them (movement type 2). A point with no facing (NULL) is ours with 100. Not yet: a
@@ -389,6 +409,22 @@ def equipment(db, source, target):
         'creature equipment')
     db.run(f'UPDATE {target}.creature_def d JOIN {target}.creature_equipment e ON e.id = {EQUIPMENT} + d.id '
            f'SET d.equipment_template_id = e.id WHERE d.id IN (SELECT id FROM {target}.added_creature)')
+
+
+# The columns TrinityCore's values do not take over in a row both have: what points to other tables of ours
+# (a vendor's or trainer's list behind the NPC flags, a creature kind's path, an item's disenchant loot), and the id.
+KEPT = {'creature_def': ('id', 'npc_flags', 'movement_type'), 'item_def': ('id', 'disenchant_id'), 'quest': ('id',)}
+
+
+def prefer(db, target, table, columns, rows, where, key):
+    """TrinityCore's values over ours in the rows both have (3.3.5a's sources come before TBC-DB's: client data,
+    the decompilation, TrinityCore). Only the values: not what KEPT names. Prints how many rows changed."""
+    taken = {c: v for c, v in columns.items() if c not in KEPT[table]}
+    values = ', '.join(f'{v} AS `{c}`' for c, v in taken.items())
+    sets = ', '.join(f'x.`{c}` = n.`{c}`' for c in taken)
+    changed = db.value(f'UPDATE {target}.{table} x JOIN (SELECT {key} AS id, {values} FROM {rows} WHERE {where}) n '
+                       f'ON n.id = x.id SET {sets}; SELECT ROW_COUNT()')
+    print(f'{table}: {changed} rows both have changed to TrinityCore\'s')
 
 
 def add(db, source, target, table, columns, rows, where, label=None):
@@ -417,6 +453,7 @@ def main():
         db.run(f'DROP TABLE IF EXISTS {target}.added_{kind}')
         db.run(f'CREATE TABLE {target}.added_{kind} (id int unsigned PRIMARY KEY) SELECT t.entry AS id FROM {source}.{theirs} t '
                f'LEFT JOIN {target}.{ours} d ON d.id = t.entry WHERE d.id IS NULL')
+    preferred(db, source, target)
     lacking = int(db.value(f'SELECT COUNT(*) FROM {source}.creature_template t LEFT JOIN {target}.creature_def d '
                            'ON d.id = t.entry WHERE d.id IS NULL'))
     added = add(db, source, target, 'creature_def', CREATURE,
