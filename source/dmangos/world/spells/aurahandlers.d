@@ -977,6 +977,60 @@ package(dmangos.world):
             me.map.refreshVisibility(me);
     }
 
+    /**
+     * The spells of the zone and the area the player is in (`area_spell`; 3.3.5a's phases among them): an aura of such
+     * a spell that no rule here allows any more ends, and one an automatic rule here gives starts. On a new area, on
+     * arrival, and when the quests change (`Explorer.updateAreaSpells`). `conditionMet`: whether the player meets a
+     * condition (`conditions`).
+     */
+    package(dmangos.world) void updateAreaSpells(scope bool delegate(uint) conditionMet)
+    {
+        const rules = env.worldData.areaSpells;
+        if (!env.worldData.areaBoundSpells.length || me.player is null)
+            return;
+        const zone = me.player.data.zone, area = me.player.area;
+        const places = zone == area ? [zone] : [zone, area];
+        bool allowed(uint spell)
+        {
+            foreach (place; places)
+                foreach (ref r; rules.get(place, null))
+                    if (r.spell == spell && holds(r, conditionMet))
+                        return true;
+            return false;
+        }
+
+        Aura[] ending;
+        foreach (aura; me.player.auras.list)
+            if (aura.spell.id in env.worldData.areaBoundSpells && !allowed(aura.spell.id))
+                ending ~= aura;
+        foreach (aura; ending)
+            removeAura(aura);
+        foreach (place; places)
+            foreach (ref r; rules.get(place, null))
+                if (r.automatic && holds(r, conditionMet) && me.player.auras.find(r.spell) is null)
+                    me.spells.castTriggeredAt(r.spell, 0);
+    }
+
+    /// Whether the rule `r` holds for the player: its quests' progress, race, gender, other aura and condition.
+    private bool holds(const ref imported!"dmangos.world.character.quests".AreaSpell r,
+        scope bool delegate(uint) conditionMet)
+    {
+        import dmangos.world.character.quests : questPhaseState;
+
+        if (r.gender != 2 && r.gender != me.player.data.gender)
+            return false;
+        if (r.raceMask && !(r.raceMask & (1u << (me.player.data.race - 1))))
+            return false;
+        if (r.questStart && !(r.questStartStates & questPhaseState(r.questStart in me.player.questStatus)))
+            return false;
+        if (r.questEnd && !(r.questEndStates & questPhaseState(r.questEnd in me.player.questStatus)))
+            return false;
+        const other = r.auraSpell < 0 ? -r.auraSpell : r.auraSpell;
+        if (other && (me.player.auras.find(other) is null) == (r.auraSpell > 0))
+            return false;
+        return !r.condition || conditionMet(r.condition);
+    }
+
     package(dmangos.world) void phasesChanged()
     {
         uint phases;

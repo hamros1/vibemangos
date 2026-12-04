@@ -70,6 +70,40 @@ enum QuestPhaseState : ubyte
     all = 31,
 }
 
+/**
+ * A spell an area (a zone, or an area in one) gives (`automatic`: its aura while the rule holds) or allows: by the progress
+ * of two quests (`QuestPhaseState` bits), the player's race (a mask of `1 << (race - 1)`, 0 any) and gender (2 either),
+ * another aura (`auraSpell` held; below 0, not held) and a condition (`conditions`, 0 none).
+ */
+struct AreaSpell
+{
+    uint spell;
+    uint area;
+    uint questStart;
+    ubyte questStartStates;
+    uint questEnd;
+    ubyte questEndStates;
+    uint condition;
+    int auraSpell;
+    uint raceMask;
+    ubyte gender;
+    bool automatic;
+}
+
+/// The `QuestPhaseState` of a quest's progress (`null`: never taken); a rewarded repeatable is complete again.
+QuestPhaseState questPhaseState(const(QuestStatus)* progress, bool repeatable = false)
+{
+    if (progress is null)
+        return QuestPhaseState.inactive;
+    if (progress.status == QuestState.incomplete)
+        return QuestPhaseState.active;
+    if (progress.status == QuestState.failed)
+        return QuestPhaseState.failed;
+    if (progress.status == QuestState.complete && (!progress.rewarded || repeatable))
+        return QuestPhaseState.complete;
+    return progress.rewarded ? QuestPhaseState.rewarded : QuestPhaseState.inactive;
+}
+
 struct QuestSpawnPhase
 {
     uint quest;
@@ -78,19 +112,7 @@ struct QuestSpawnPhase
 
     bool allows(const(QuestStatus)* progress) const
     {
-        auto state = QuestPhaseState.inactive;
-        if (progress !is null)
-        {
-            if (progress.status == QuestState.incomplete)
-                state = QuestPhaseState.active;
-            else if (progress.status == QuestState.failed)
-                state = QuestPhaseState.failed;
-            else if (progress.status == QuestState.complete && (!progress.rewarded || repeatable))
-                state = QuestPhaseState.complete;
-            else if (progress.rewarded)
-                state = QuestPhaseState.rewarded;
-        }
-        return (visibleStates & state) != 0;
+        return (visibleStates & questPhaseState(progress, repeatable)) != 0;
     }
 }
 
