@@ -373,6 +373,7 @@ HonorTally tallyHonor(const(HonorPoint)[] points, uint today, uint weekBegin, ui
 
 /// Honor on the player's side: `Character` mixes it in.
 /**
+ * 3.3.5a's honor for a kill: the killer's level times 1.55 for the share, and no spread (below).
  * 2.4.3's honor for a player of `victimLevel` killed by one of `killerLevel`: the victim's level above the killer's
  * grey over the killer's own, times 200 / 6, times the killer's level / 70, shared by `groupSize`, then 80% to 120%
  * of it. CMaNGOS-tbc and OregonCore `Player::RewardHonor` agree on it (both marking it "need more info").
@@ -386,10 +387,24 @@ float tbcHonorableKillPoints(uint killerLevel, uint victimLevel, uint groupSize,
     if (victimLevel <= grey)
         return 0;
     const share = killerLevel == grey ? 1.0f : float(victimLevel - grey) / (killerLevel - grey);
-    float honor = share * 200 / 6 * killerLevel / 70.0f;
-    if (groupSize > 1)
-        honor /= groupSize;
-    return honor * uniform!"[]"(8, 12, random) / 10;
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        // 3.3.5a: the killer's level times 1.55, rounded up, with no spread (TrinityCore 3.3.5 `Player::RewardHonor`,
+        // `hk_honor_at_level_f`)
+        import std.math : ceil;
+
+        float honor = ceil(killerLevel * 1.55f * share);
+        if (groupSize > 1)
+            honor /= groupSize;
+        return honor;
+    }
+    else
+    {
+        float honor = share * 200 / 6 * killerLevel / 70.0f;
+        if (groupSize > 1)
+            honor /= groupSize;
+        return honor * uniform!"[]"(8, 12, random) / 10;
+    }
 }
 
 final class Honor
