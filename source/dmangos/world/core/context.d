@@ -3366,6 +3366,41 @@ unittest
         "the member follows three yards behind");
 }
 
+// A script's movement step (a path by id, of `waypoint_path`) starts the creature walking it at once.
+unittest
+{
+    import core.time : msecs, MonoTime;
+    import dmangos.world.creatures.dbscripts : DbScriptStep, DbScriptType, ScriptCommand;
+    import dmangos.world.creatures.motion : MotionType, WaypointMovement, WaypointNode;
+    import dmangos.world.objects.movement : Position;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
+
+    enum uint relay = 540;
+    auto db = newDatabase();
+    auto context = newCreationContext(db);
+    auto now = MonoTime.currTime;
+    context.clock = () => now;
+    context.data.waypoints.addPathNode(78, WaypointNode(1, -8951, -130, 83.5f));
+    context.data.waypoints.addPathNode(78, WaypointNode(2, -8960, -130, 83.5f));
+    context.data.waypoints.finish();
+    DbScriptStep walk = DbScriptStep(relay, 0, 0, ScriptCommand.movement, MotionType.waypoint);
+    walk.datalong2 = 78;
+    walk.datalong3 = 2; // of `waypoint_path`
+    context.data.dbScripts.add(DbScriptType.relay, walk);
+    auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
+    anduin.read();
+    now += 100.msecs;
+    context.update(now);
+    auto m = context.map(0);
+    auto keeper = cast(Creature) m.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
+    assert(keeper !is null && keeper.spline.finalized);
+    assert(context.startScript(DbScriptType.relay, relay, m, keeper.guid, 0));
+    context.updateScripts(0);
+    assert(cast(WaypointMovement) keeper.generator !is null, "it walks the path");
+    assert(!keeper.spline.finalized, "and is on its way at once");
+}
+
 // A pack member linked to come back when its master dies does: dead before it, it respawns as the master falls.
 unittest
 {

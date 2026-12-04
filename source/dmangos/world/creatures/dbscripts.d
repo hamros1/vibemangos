@@ -2691,11 +2691,11 @@ mixin template DbScriptRunner()
             {
             case MotionType.idle:
                 creature.generator = idleMovement();
-                return;
+                break;
             case MotionType.random:
                 creature.generator = new WanderMovement(Vector3(s.x, s.y, s.z),
                     step.datalong2 ? float(step.datalong2) : s.wanderDistance, false);
-                return;
+                break;
             case MotionType.waypoint, MotionType.linearWaypoint:
                 const fromTable = (step.datalong3 & 2) != 0;
                 const path = data.waypoints.pathFor(s.entry, s.guid, step.datalong2, fromTable);
@@ -2703,7 +2703,7 @@ mixin template DbScriptRunner()
                     return;
                 creature.generator = new WaypointMovement(path, step.datalong == MotionType.linearWaypoint,
                     step.datalong2, fromTable);
-                return;
+                break;
             default:
                 return;
             }
