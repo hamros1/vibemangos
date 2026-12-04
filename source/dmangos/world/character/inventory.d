@@ -396,14 +396,14 @@ final class Item
 
         values.set!ITEM_FIELD_RANDOM_PROPERTIES_ID(cast(uint) property);
         // 2.4.3: a random suffix (a negative id): its factor in `ITEM_FIELD_PROPERTY_SEED` and its enchantments in
-        // the property slots 6 to 8 (CMaNGOS-tbc `Item::SetItemRandomProperties`)
+        // the property slots from `suffix0` (CMaNGOS-tbc `Item::SetItemRandomProperties`)
         static if (imported!"dmangos.clientversion".isTbc)
             if (property < 0)
             {
                 values.set!ITEM_FIELD_PROPERTY_SEED(world.suffixFactor(*proto));
                 if (const enchantments = -property in world.suffixEnchantments)
                     foreach (i, enchantment; *enchantments)
-                        values.set!ITEM_FIELD_ENCHANTMENT((6 + i) * fieldsPerSlot, enchantment);
+                        values.set!ITEM_FIELD_ENCHANTMENT((EnchantmentSlot.suffix0 + i) * fieldsPerSlot, enchantment);
                 return;
             }
         if (const enchantments = property in world.propertyEnchantments)
@@ -473,7 +473,7 @@ final class Item
         foreach (i, n; parseNumbers(record.charges, 5))
             v.set!ITEM_FIELD_SPELL_CHARGES(i, n);
         v.set!ITEM_FIELD_FLAGS(record.flags);
-        foreach (i, n; parseNumbers(record.enchantments, imported!"dmangos.world.character.enchantments".enchantmentSlots * 3))
+        foreach (i, n; savedEnchantments(record.enchantments))
             v.set!ITEM_FIELD_ENCHANTMENT(i, n);
         v.set!ITEM_FIELD_RANDOM_PROPERTIES_ID(record.randomPropertyId);
         item.textId = record.textId;
@@ -645,6 +645,25 @@ final class Item
         r.textId = textId;
         return r;
     }
+}
+
+/**
+ * An item's saved enchantment fields. 3.3.5a: a row of 11 slots (written before its twelfth) has the random property's
+ * one slot lower than now.
+ */
+package(dmangos) int[] savedEnchantments(string text) pure @safe
+{
+    import std.array : split;
+    import dmangos.world.character.enchantments : enchantmentSlots, fieldsPerSlot;
+
+    auto numbers = parseNumbers(text, enchantmentSlots * fieldsPerSlot);
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        enum size_t prismatic = 6 * fieldsPerSlot, oldCount = 11 * fieldsPerSlot;
+        if (text.split.length == oldCount)
+            return numbers[0 .. prismatic] ~ new int[fieldsPerSlot] ~ numbers[prismatic .. oldCount];
+    }
+    return numbers;
 }
 
 /// `count` space-separated numbers from a text column; missing or malformed ones are 0.
