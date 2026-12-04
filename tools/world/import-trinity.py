@@ -3,6 +3,7 @@
 (docs/WORLD-DB-PROPOSAL.md, step G).
 
     tools/world/import-trinity.py SOURCE TARGET -- MARIADB [CONNECTION OPTIONS ...]
+    tools/world/import-trinity.py --behavior-only [--dry-run] TBCDB SOURCE TARGET -- MARIADB ...  (see behavior_only)
 
 SOURCE is a TrinityCore 3.3.5 world database, only read. TARGET is ours, made from TBC-DB (import.py). In a creature
 kind, item or quest it has already, TrinityCore's values win but not what points elsewhere (KEPT); other rows it has
@@ -320,35 +321,177 @@ def gossip(db, source, target):
                               f'(SELECT id FROM {target}.added_creature)'), f'of {len(opens)} added creatures open their menu')
 
 
-def behavior(db, source, target):
-    """The added creatures' spells: the SmartAI rules of one cast that our events say alike (SmartScriptMgr.h). Left out:
-    a rule that links to another, has a phase, a condition or a difficulty, or a cast flag or target we have no like of."""
-    mine = (f'{source}.smart_scripts s JOIN {source}.creature_template t ON t.entry = s.entryorguid '
-            f'JOIN {target}.added_creature a ON a.id = t.entry')
-    all_of = "s.source_type = 0 AND t.AIName = 'SmartAI' AND t.ScriptName = ''"
-    casts = (f'{all_of} AND s.action_type = 11 AND s.link = 0 AND s.event_phase_mask = 0 AND s.event_flags IN (0, 1) '
-             'AND s.action_param2 & ~0x23 = 0 AND s.action_param3 = 0 AND s.target_param1 = 0 AND s.target_param2 = 0 '
-             'AND s.target_param3 = 0 AND (s.event_type IN (0, 1, 2, 3, 9) AND s.target_type IN (1, 2, 5, 6) '
-             'OR s.event_type IN (4, 6) AND s.target_type IN (1, 2, 5, 6, 7) '
-             'OR s.event_type = 11 AND s.event_param1 = 0 AND s.target_type = 1) '
-             'AND NOT (s.event_type = 1 AND s.target_type <> 1) '
-             f'AND NOT EXISTS (SELECT 1 FROM {source}.conditions c WHERE c.SourceTypeOrReferenceId = 22 '
-             'AND c.SourceId = 0 AND c.SourceEntry = s.entryorguid AND c.SourceGroup = s.id + 1)')
-    percent = 's.event_type IN (2, 3)'  # (theirs is lowest, highest; ours highest, lowest)
-    timed = 's.event_type IN (0, 1, 2, 3, 9)'
-    first = int(db.value(f'SELECT IFNULL(MAX(id), 0) FROM {target}.creature_ai_event'))
-    number = 'ROW_NUMBER() OVER (ORDER BY s.entryorguid, s.id)'
-    add(db, source, target, 'creature_ai_event', {
-        'id': f'{first} + {number}', 'creature_def_id': 's.entryorguid', 'event_type': 's.event_type',
-        'event_chance': 's.event_chance', 'event_flags': f'IF({timed} AND s.event_flags & 1 = 0, 1, 0)',
-        'event_param_1': f'IF({timed}, IF({percent}, s.event_param2, s.event_param1), 0)',
-        'event_param_2': f'IF({timed}, IF({percent}, s.event_param1, s.event_param2), 0)',
-        'event_param_3': f'IF({timed}, s.event_param3, 0)', 'event_param_4': f'IF({timed}, s.event_param4, 0)',
-        'action_1_type': '11', 'action_1_param_1': 's.action_param1',
-        'action_1_param_2': 'ELT(s.target_type, 0, 1, 0, 0, 4, 5, 6)', 'action_1_param_3': 's.action_param2',
-        'comment': 'LEFT(s.comment, 255)', 'position': f'{number}'}, mine, casts)
-    whole = db.value(f'SELECT COUNT(*) FROM {mine} WHERE {all_of}')
-    print(f'creature_ai_event: of {whole} SmartAI rules of added creatures')
+# Our event targets (`dmangos.world.creatures.eventai.EventTarget`) for TrinityCore's (SmartScriptMgr.h, SMART_TARGET_):
+# none, self, victim, a random hostile, a random hostile not the top, the action invoker.
+SMART_TARGET = {0: 15, 1: 0, 2: 1, 5: 4, 6: 5, 7: 6}
+# The events with an invoker (aggro, kill, death, spell hit), and with a victim (all but out of combat and respawn).
+WITH_INVOKER = {4, 5, 6, 8}
+WITHOUT_VICTIM = {1, 11}
+TEXT_GROUP = 3000000  # a random text group's number: past CMaNGOS's (2,511,501)
+AI_EVENT = 2000000000  # the number of an event made from a SmartAI rule: past CMaNGOS's (558,005,220), so a re-run
+# (--behavior-only) can tell them apart
+
+
+class Signals:
+    """SmartAI's data a creature sets on another (action 45, set_data), as our AI events (`throwAiEvent`: to the friendly
+    creatures near, not itself): each receiving kind, field and value an event type of its own, past ours (SIGNAL), that
+    only that kind listens for (event 38, data_set, as our receiveAiEvent)."""
+    SIGNAL = 0x10000
+
+    def __init__(self):
+        self.types = {}
+
+    def type(self, entry, field, value):
+        return self.types.setdefault((entry, field, value), self.SIGNAL + len(self.types))
+
+
+def smart_event(r, signals=None):
+    """Our event for a SmartAI rule's (`r`): type and four parameters, or None if ours have no like of it."""
+    kind, p = r['event'], r['event_params']
+    if kind == 38 and signals is not None:  # data set on it: the signal of its kind, field and value, from anyone
+        return 30, (signals.type(r['entry'], p[0], p[1]), 0, 0, 0)
+    if kind in (0, 1, 3, 9):  # timers in and out of combat, mana, range: alike
+        return kind, p
+    if kind == 2:  # health: theirs is lowest, highest; ours highest, lowest
+        return kind, (p[1], p[0], p[2], p[3])
+    if kind in (4, 6, 7):  # aggro, death, evade
+        return kind, (0, 0, 0, 0)
+    if kind == 8:  # spell hit: spell, school, cooldown
+        return kind, p
+    if kind == 5 and p[2] == 0 and p[3] == 0:  # a kill (not only of players, or of one kind)
+        return kind, (p[0], p[1], 0, 0)
+    if kind == 11 and p[0] == 0:  # respawn, anywhere
+        return kind, (0, 0, 0, 0)
+    return None
+
+
+def smart_action(r, event, texts, signals=None):
+    """Our action for a SmartAI rule's (`r`) under `event`: type and three parameters, or None."""
+    kind, p, t = r['action'], r['action_params'], r['target']
+    if kind == 45 and signals is not None:  # data set on creatures of a kind near (closest, by distance, in range)
+        tp = r['target_params']
+        if t in (19, 11) and tp[0]:
+            return 45, signals.type(tp[0], p[0], p[1]), tp[1] or 100, 15
+        if t == 9 and tp[0]:
+            return 45, signals.type(tp[0], p[0], p[1]), tp[2] or 100, 15
+        return None
+    if any(r['target_params']) or t not in SMART_TARGET:
+        return None
+    if t == 7 and event not in WITH_INVOKER or t in (2, 5, 6) and event in WITHOUT_VICTIM:
+        return None
+    target = SMART_TARGET[t]
+    if kind == 11 and p[1] & ~0x23 == 0 and p[2] == 0 and t:  # a cast: interrupt, triggered, if the aura is missing
+        return 11, p[0], target, p[1]
+    if kind == 85 and p[1] & ~0x23 == 0 and t == 1:  # a cast on itself
+        return 11, p[0], 0, p[1]
+    if kind == 1:  # a line of a group of the creature's (`creature_text`): one, or a random one
+        group = texts.get((r['entry'], p[0]))
+        if not group:
+            return None
+        return (54, group[0], target, 0) if len(group) == 1 else (54, 0, target, TEXT_GROUP + group[1])
+    if kind == 25:
+        return 25, 0, 0, 0
+    if kind == 41 and t in (0, 1):
+        return 41, p[0], 0, 0
+    if kind == 22 and p[0] <= 31:
+        return 22, p[0], 0, 0
+    if kind == 23:
+        return 23, p[0] - p[1], 0, 0
+    if kind == 49 and t in (2, 5, 6, 7):
+        return 55, target, 0, 0
+    if kind == 5 and t in (0, 1):
+        return 5, p[0], 0, 0
+    if kind == 33 and t in (2, 7):
+        return 33, p[0], target, 0
+    return None
+
+
+def behavior(db, source, target, write=True):
+    """The added creatures' SmartAI rules (SmartScriptMgr.h), as our events (`creature_ai_event`).
+
+    A rule becomes one of ours if ours have a like of its event and action (`smart_event`, `smart_action`); one it
+    links to (event 61) adds its action to ours, up to three. A phase becomes ours: theirs counts from 1 and names
+    where a rule runs, ours from 0 and where it does not. A line (`creature_text`) is its broadcast text, or a random
+    one of a group (`db_script_random`, numbered TEXT_GROUP plus its own). Left out: a rule with a condition or a
+    heroic difficulty only, a link past three, and every event and action ours have no like of yet. A rule of the normal
+    difficulty comes, though TrinityCore runs it only in a dungeon: ours cannot say so yet."""
+    columns = ('s.entryorguid, s.id, s.link, s.event_type, s.event_phase_mask, s.event_chance, s.event_flags, '
+               's.event_param1, s.event_param2, s.event_param3, s.event_param4, s.action_type, s.action_param1, '
+               's.action_param2, s.action_param3, s.target_type, s.target_param1, s.target_param2, s.target_param3')
+    rows = db.run(f'SELECT {columns} FROM {source}.smart_scripts s JOIN {source}.creature_template t ON t.entry = s.entryorguid '
+                  f'JOIN {target}.added_creature a ON a.id = t.entry '
+                  "WHERE s.source_type = 0 AND t.AIName = 'SmartAI' AND t.ScriptName = ''")
+    rules = {}
+    for row in rows:
+        v = [int(x) for x in row]
+        rules[(v[0], v[1])] = dict(entry=v[0], id=v[1], link=v[2], event=v[3], phases=v[4], chance=v[5], flags=v[6],
+                                   event_params=tuple(v[7:11]), action=v[11], action_params=tuple(v[12:15]),
+                                   target=v[15], target_params=tuple(v[16:19]))
+    conditioned = {(int(e), int(g) - 1) for e, g in db.run(
+        f'SELECT SourceEntry, SourceGroup FROM {source}.conditions WHERE SourceTypeOrReferenceId = 22 AND SourceId = 0')}
+    lines = {}
+    for entry, group, text in db.run(
+            f'SELECT c.CreatureID, c.GroupID, c.BroadcastTextId FROM {source}.creature_text c '
+            f'JOIN {target}.added_creature a ON a.id = c.CreatureID '
+            f'JOIN {target}.broadcast_text b ON b.id = c.BroadcastTextId ORDER BY c.CreatureID, c.GroupID, c.ID'):
+        group_lines = lines.setdefault((int(entry), int(group)), [])
+        if int(text) not in group_lines:  # (a line may come twice, with another sound or emote)
+            group_lines.append(int(text))
+    texts, groups = {}, []
+    for key, ids in lines.items():
+        if len(ids) == 1:
+            texts[key] = (ids[0],)
+        else:
+            groups.append((key, ids))
+            texts[key] = (0, len(groups))
+    first = AI_EVENT
+    signals = Signals()
+    events = []
+    for key, r in sorted(rules.items()):
+        # A difficulty (flags 2 to 16): TrinityCore runs it only in a dungeon of that mode (SmartScript::FillScript).
+        # Ours have no heroic modes yet, so every dungeon is normal (2): a rule of it comes, a heroic one's not.
+        if r['event'] == 61 or key in conditioned or r['flags'] & ~0x1F or r['flags'] & 0x1E and not r['flags'] & 2:
+            continue
+        event = smart_event(r, signals)
+        if event is None:
+            continue
+        actions, step = [], r
+        while step is not None and len(actions) <= 3:
+            action = smart_action(step, r['event'], texts, signals)
+            if action is None:
+                actions = None
+                break
+            actions.append(action)
+            following = rules.get((r['entry'], step['link'])) if step['link'] else None
+            if following is not None and (following['event'] != 61 or (r['entry'], following['id']) in conditioned):
+                actions = None
+                break
+            step = following
+        if not actions or len(actions) > 3:
+            continue
+        inverse = ~(r['phases'] << 1) & 0xFFFFFFFF if r['phases'] else 0
+        inverse -= 1 << 32 if inverse >= 1 << 31 else 0  # (its column is signed; the server reads it as unsigned)
+        number = first + len(events) + 1
+        cells = [number, r['entry'], event[0], inverse, r['chance'], 0 if r['flags'] & 1 else 1, *event[1], 0, 0]
+        for i in range(3):
+            cells += list(actions[i]) if i < len(actions) else [0, 0, 0, 0]
+        events.append(cells + [len(events) + 1])
+    whole = sum(1 for r in rules.values() if r['event'] != 61)
+    print(f'creature_ai_event: {len(events)} {"added" if write else "would be added"}, of {whole} SmartAI rules of '
+          f'added creatures (and {len(rules) - whole} linked to); {len(groups)} random text groups')
+    if not write:
+        return
+    names = ('id, creature_def_id, event_type, event_inverse_phase_mask, event_chance, event_flags, event_param_1, '
+             'event_param_2, event_param_3, event_param_4, event_param_5, event_param_6, action_1_type, action_1_param_1, '
+             'action_1_param_2, action_1_param_3, action_2_type, action_2_param_1, action_2_param_2, action_2_param_3, '
+             'action_3_type, action_3_param_1, action_3_param_2, action_3_param_3, position')
+    for i in range(0, len(events), 2000):
+        db.run(f'INSERT INTO {target}.creature_ai_event ({names}) VALUES '
+               + ', '.join('(' + ', '.join(str(c) for c in e) + ')' for e in events[i:i + 2000]))
+    values = [f'({TEXT_GROUP + n}, 0, {text}, \'creature_text {key[0]} group {key[1]}\')'
+              for n, ((key, ids)) in enumerate(groups, 1) for text in ids]
+    for i in range(0, len(values), 2000):
+        db.run(f'INSERT INTO {target}.db_script_random (id, type, target_id, comment) VALUES ' + ', '.join(values[i:i + 2000]))
 
 
 # The tables of levels, replaced whole by TrinityCore's (3.3.5a's go to level 80, and its experience differs from
@@ -580,7 +723,32 @@ def add(db, source, target, table, columns, rows, where, label=None):
     return added
 
 
+def behavior_only(args):
+    """`--behavior-only [--dry-run] TBCDB SOURCE TARGET -- MARIADB ...`: only the SmartAI rules again, in a TARGET
+    made already: what an earlier run made of them (AI_EVENT and past, TEXT_GROUP and past) is replaced. The creatures
+    added are TrinityCore's that TBCDB (the TBC-DB TARGET was made from) lacks. With --dry-run nothing is written: the
+    counts only, in seconds."""
+    write = args[0] != '--dry-run'
+    if not write:
+        args = args[1:]
+    if len(args) < 5 or args[3] != '--':
+        sys.exit(__doc__)
+    tbc, source, target, client = args[0], args[1], args[2], args[4:]
+    db = importlib.import_module('import').Db(client)
+    db.run(f'DROP TABLE IF EXISTS {target}.added_creature')
+    db.run(f'CREATE TABLE {target}.added_creature (id int unsigned PRIMARY KEY) SELECT t.entry AS id '
+           f'FROM {source}.creature_template t WHERE t.entry NOT IN (SELECT entry FROM {tbc}.creature_template) '
+           f'AND t.entry IN (SELECT id FROM {target}.creature_def)')
+    if write:
+        db.run(f'DELETE FROM {target}.creature_ai_event WHERE id >= {AI_EVENT}; '
+               f'DELETE FROM {target}.db_script_random WHERE id >= {TEXT_GROUP} AND type = 0')
+    behavior(db, source, target, write)
+    db.run(f'DROP TABLE {target}.added_creature')
+
+
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == '--behavior-only':
+        return behavior_only(sys.argv[2:])
     if len(sys.argv) < 5 or sys.argv[3] != '--':
         sys.exit(__doc__)
     source, target, client = sys.argv[1], sys.argv[2], sys.argv[4:]
