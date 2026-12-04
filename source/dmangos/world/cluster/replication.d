@@ -210,7 +210,7 @@ final class Replica : Replicable, Moving, PerViewer
         values_ = UpdateValues(cast(TypeId) r.read!ubyte);
         block = decodeMotion(r.readBytes(r.read!uint), spline);
         foreach (s; decodeSlots(r))
-            values_.setSlot(s.slot, s.value);
+            values_.setReplicaSlot(s.slot, s.value);
         if (values_.type == TypeId.player)
             missingHealth_ = r.read!uint;
         else if (!r.empty)
@@ -223,8 +223,7 @@ final class Replica : Replicable, Moving, PerViewer
     {
         auto r = ByteReader(bytes);
         foreach (s; decodeSlots(r))
-            if (s.slot < values_.length)
-                values_.setSlot(s.slot, s.value);
+            values_.setReplicaSlot(s.slot, s.value);
         if (r.empty)
             return false;
         if (values_.type == TypeId.player)

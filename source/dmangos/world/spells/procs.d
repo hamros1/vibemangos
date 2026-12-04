@@ -367,6 +367,7 @@ final class Procs
                 procReadyAt[r.aura.spell.id] = now + r.rule.cooldown.msecs;
             if (r.aura.charges && --r.aura.charges == 0)
                 spent ~= r.aura;
+            me.player.auras.showCharges(r.aura, me.player.values);
         }
         foreach (aura; spent)
             if (me.player.auras.list.canFind!(a => a is aura)) // (unless what it did took it away already)

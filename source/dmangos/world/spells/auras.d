@@ -558,8 +558,8 @@ struct AuraSet
 
     private static void clearSlot(ref UpdateValues values, uint slot)
     {
-        static if (imported!"dmangos.clientversion".isWotlk) // 3.3.5a: no aura fields (`SMSG_AURA_UPDATE`, to come)
-            return;
+        static if (imported!"dmangos.clientversion".isWotlk) // 3.3.5a: no aura fields
+            values.showAura(slot, imported!"dmangos.world.objects.shownauras".ShownAura.init);
         else
         {
         values.set!UNIT_FIELD_AURA(slot, 0u);
@@ -615,13 +615,46 @@ struct AuraSet
             }
     }
 
+    static if (imported!"dmangos.clientversion".isWotlk)
+    /// 3.3.5a: how the client is shown the aura. A spell that stacks shows its stack, another its charges (TrinityCore
+    /// 3.3.5 `AuraApplication::BuildUpdatePacket`, `_InitFlags`).
+    private static imported!"dmangos.world.objects.shownauras".ShownAura shownAs(const Aura aura,
+        const ref UpdateValues values)
+    {
+        import dmangos.world.objects.shownauras;
+
+        uint flags = aura.positive ? auraShownPositive : auraShownNegative;
+        foreach (i; 0 .. 3)
+            if (aura.effects & (1 << i))
+                flags |= 1u << i;
+        if (!(flags & auraShownEffects)) // (the client ignores an aura of none)
+            flags |= 1;
+        if (aura.caster == values.get!OBJECT_FIELD_GUID)
+            flags |= auraShownSelfCast;
+        const timed = aura.maxDuration > 0;
+        if (timed)
+            flags |= auraShownTimed;
+        const stack = aura.spell.casting.stackAmount ? aura.stacks : aura.charges;
+        return ShownAura(aura.spell.id, cast(ubyte) flags, cast(ubyte)(aura.casterLevel > 255 ? 255 : aura.casterLevel),
+            cast(ubyte)(stack > 255 ? 255 : stack), aura.caster, timed ? aura.maxDuration : 0,
+            timed ? nowMs + aura.duration : 0);
+    }
+
+    /// One of the aura's charges went: 3.3.5a shows how many are left.
+    void showCharges(const Aura aura, ref UpdateValues values)
+    {
+        static if (imported!"dmangos.clientversion".isWotlk)
+            if (aura.charges)
+                writeSlot(aura, values);
+    }
+
     /// Writes the aura's slot: its spell, flags, level and applications.
     void writeSlot(const Aura aura, ref UpdateValues values)
     {
         if (aura.slot == noSlot)
             return;
-        static if (imported!"dmangos.clientversion".isWotlk) // 3.3.5a: no aura fields (`SMSG_AURA_UPDATE`, to come)
-            return;
+        static if (imported!"dmangos.clientversion".isWotlk) // 3.3.5a: no aura fields
+            values.showAura(aura.slot, shownAs(aura, values));
         else
         {
         values.set!UNIT_FIELD_AURA(aura.slot, aura.spell.id);

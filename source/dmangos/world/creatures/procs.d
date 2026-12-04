@@ -78,6 +78,7 @@ mixin template CreatureProcs()
                         casts ~= ProcCast(trigger, other ? other.combatGuid : me.guid);
             if (aura.charges && --aura.charges == 0)
                 spent ~= aura;
+            me.auras.showCharges(aura, me.values);
         }
         foreach (aura; spent)
             if (me.auras.list.canFind!(a => a is aura))

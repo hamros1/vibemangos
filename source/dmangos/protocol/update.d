@@ -86,6 +86,42 @@ unittest
     assert(createLowGuidWord(4, false, 7) == 0x08 && createLowGuidWord(5, false, 0xF110_0000_0000_0007) == 7);
 }
 
+static if (imported!"dmangos.clientversion".isWotlk)
+{
+    /**
+     * 3.3.5a's `SMSG_AURA_UPDATE_ALL` (every aura the unit shows; the client clears the others) or `SMSG_AURA_UPDATE`
+     * (the slots that changed; spell 0 empties one): the client's `Packet_AuraUpdate` and `AuraData::Unpack`.
+     */
+    Packet auraUpdate(ulong guid, const ref UpdateValues values, bool all)
+    {
+        import dmangos.world.objects.shownauras;
+
+        ByteWriter w;
+        w.putPackedGuid(guid);
+        foreach (i; 0 .. shownAuraSlots)
+        {
+            const aura = values.shownAuras[i];
+            if (all ? !aura.spell : !values.shownAuras.slotChanged(i))
+                continue;
+            w.put(cast(ubyte) i);
+            w.put(aura.spell);
+            if (!aura.spell)
+                continue;
+            w.put(aura.flags);
+            w.put(aura.level);
+            w.put(aura.stack);
+            if (!(aura.flags & auraShownSelfCast))
+                w.putPackedGuid(aura.caster);
+            if (aura.flags & auraShownTimed)
+            {
+                w.put(cast(uint) aura.longest);
+                w.put(cast(uint) aura.remaining);
+            }
+        }
+        return Packet(all ? Opcode.SMSG_AURA_UPDATE_ALL : Opcode.SMSG_AURA_UPDATE, w.data);
+    }
+}
+
 /// What the movement part of a create block contains.
 struct MovementBlock
 {
@@ -278,6 +314,7 @@ struct UpdateData
     // (the 3.3.5a client's `Packet_SMSG_UPDATE_OBJECT`, baaronz/decomp: elsewhere it is an unknown block and the rest
     // of the packet is dropped); CMaNGOS-classic's `UpdateData::BuildPacket` writes it first too.
     private ulong[] forgotten;
+    private Packet[] after; // 3.3.5a's auras of its units, which the client takes once it knows them
 
     /// Number of blocks added (the objects to forget one of them).
     @property uint blockCount() const pure nothrow @nogc @safe
@@ -313,6 +350,9 @@ struct UpdateData
             movement.write(blocks, guid, cast(ubyte) values.type);
         writeValues(blocks, values, values.createMask(seen), adjust);
         ++count;
+        static if (imported!"dmangos.clientversion".isWotlk)
+            if (!values.shownAuras.empty)
+                after ~= auraUpdate(guid, values, true);
         if (highGuidOf(guid) == HighGuid.moTransport)
             hasTransport = true;
     }
@@ -324,6 +364,9 @@ struct UpdateData
         blocks.putPackedGuid(guid);
         writeValues(blocks, values, values.changesSeen(seen), adjust);
         ++count;
+        static if (imported!"dmangos.clientversion".isWotlk)
+            if (values.shownAuras.hasChanges)
+                after ~= auraUpdate(guid, values, false);
     }
 
     /// A values block with the slots `which`, whether they changed or not.
@@ -349,6 +392,8 @@ struct UpdateData
         count += other.count;
         hasTransport |= other.hasTransport;
         forgotten ~= other.forgotten;
+        foreach (p; other.after)
+            after ~= Packet(p.opcode, p.body_.dup);
     }
 
     /// Whether no block has been added.
@@ -385,12 +430,12 @@ struct UpdateData
         }
         body_.putBytes(blocks.data);
         if (body_.length <= 100)
-            return UpdatePacket(false, body_.data.dup);
+            return UpdatePacket(false, body_.data.dup, after.dup);
 
         ByteWriter compressed;
         compressed.put(cast(uint) body_.length);
         compressed.putBytes(cast(const(ubyte)[]) compress(body_.data, updateCompression));
-        return UpdatePacket(true, compressed.data.dup);
+        return UpdatePacket(true, compressed.data.dup, after.dup);
     }
 }
 
@@ -412,6 +457,7 @@ struct UpdatePacket
 {
     bool compressed;
     ubyte[] body_;
+    const(Packet)[] after; /// to be sent after it (3.3.5a's auras)
 
     /// As a `Packet`: the opcode by whether it is compressed.
     Packet packet() const

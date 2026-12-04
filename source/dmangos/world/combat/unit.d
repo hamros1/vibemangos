@@ -193,11 +193,16 @@ struct UnitRef
         final switch (kind)
         {
         case UnitKind.none:
-            // Another node's unit: its fields name its auras (3.3.5a's have none: not known here yet).
+            // Another node's unit: its fields name its auras (3.3.5a: its list).
             static if (!imported!"dmangos.clientversion".isWotlk)
                 if (replica !is null)
                     foreach (slot; 0 .. maxAuras)
                         if (replica.fieldsOf.get!UNIT_FIELD_AURA(slot) == spell)
+                            return true;
+            static if (imported!"dmangos.clientversion".isWotlk)
+                if (replica !is null)
+                    foreach (slot; 0 .. maxAuras)
+                        if (replica.fieldsOf.shownAuras[slot].spell == spell)
                             return true;
             return false;
         case UnitKind.player: return session.hasAuraOf(spell);
