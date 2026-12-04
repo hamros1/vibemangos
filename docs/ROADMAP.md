@@ -290,9 +290,10 @@ cluster service, docs/SERVICES.md: phases, counters, piles, the capitals' world 
 scripts of items, quests and the world (2026-11-20): 25 more of the 167 `spell_scripts` names (32 served), with
 the cast check, cast start, aura heartbeat, aura end, tick end and target check events, players' transforms and
 creatures' mana drains on players; and 32 item and holiday spells CMaNGOS's core scripts by id (`@spellIds`:
-the Deviate Fish, the engineers' gadgets, the costumes, ...). Of the spell scripts, not yet: those needing
-creatures to cast as they die (the tribal deaths), summons and destinations a script shapes (the Lunar
-Festival's fireworks, which need players' game object summons too), effect chances (the silithid egg), and the raids'. Not yet
+the Deviate Fish, the engineers' gadgets, the costumes, ...). Tribal death responses, Lunar Festival launcher
+casts and rocket placement, and Harvest Silithid Egg's effect chances are covered. Riverpaw Death's recipient and
+response are still unknown. The fireworks' placement offsets and the egg's chances use CMaNGOS estimates.
+The remaining raid spell scripts are still open. Not yet
 (about 20 names, each module's documentation and SCRIPTING.md say why): caravans and the Eastern Kingdoms'
 world map script. The Venture Co. lookouts, Gallywix and Silixiz, on their guard against stealth, are done.
 The original Scourge Invasion, the audited raid possession and mind-control interactions, and Heigan's floor

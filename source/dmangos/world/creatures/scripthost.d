@@ -406,11 +406,13 @@ mixin template CreatureScripting()
         auto handle = lore.spellScript(spell.id);
         if (!handle)
             return;
+        auto outer = scriptSpell;
         scriptSpell = spell;
         scope (exit)
-            scriptSpell = null;
+            scriptSpell = outer;
         auto c = SpellContext(castHost);
-        lore.scriptRuntime.raise(handle, c, EffectHit(EntityRef(me.guid), EntityRef(target), cast(ubyte) i, value));
+        lore.scriptRuntime.raise(handle, c, EffectHit(EntityRef(me.guid), EntityRef(target), cast(ubyte) i, value,
+            EntityRef(me.deathKiller)));
     }
 
     /// A direct damage effect `i` of its `spell` is about to strike `target` for `value`: what its script makes of

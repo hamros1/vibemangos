@@ -1574,6 +1574,15 @@ struct SpellRule
     /// Its effect at a game object the spell names (`spell_script_target`) uses that object as its caster would,
     /// the object's scripts to decide what it does (Razorgore's Destroy Egg: an egg he breaks).
     bool usesNamedObject;
+
+    /// A summon in this spell starts at the same named game object that its other effect activates.
+    bool summonAtNamedObject;
+
+    /// The offset in world coordinates of the game object this spell summons.
+    float[3] wildObjectOffset = [0, 0, 0];
+
+    /// Each effect's chance in percent, rolled once when the cast picks its targets.
+    ubyte[3] effectChances = [100, 100, 100];
 }
 
 /**
@@ -1605,6 +1614,7 @@ struct EffectHit
     EntityRef target;
     ubyte effect;
     int value;
+    EntityRef killer; /// The unit that just killed a creature casting at its death.
 }
 
 /// A direct damage effect of a creature's spell (`effect`; `value`, its amount before the target's defences) is

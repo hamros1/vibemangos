@@ -264,6 +264,8 @@ final class RemoteSpells
         if (!(at.distanceSq(center) <= reach ^^ 2))
             return false;
         const animation = namedGameObjectAnimation(*spell, effect);
+        if (animation >= 0 && world.scripts.rule(spell.id).usesNamedObject)
+            world.objectScripts.gameObjectUsed(object, map_, casterGuid);
         if (animation >= 0 && spell.casting.speed > 0)
         {
             import core.time : msecs;

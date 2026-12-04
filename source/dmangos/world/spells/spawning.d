@@ -21,7 +21,8 @@ void summonWildObject(ref Caster caster, const(SpellInfo)* spell, size_t i, cons
     const entry = cast(uint) spell.miscValue[i];
     if (entry !in context.worldData.gameObjectTemplates)
         return;
-    context.placeWildGameObject(caster.map, entry, wildObjectDestination(caster, targets), wildObjectDuration(caster, spell));
+    context.placeWildGameObject(caster.map, entry, wildSpellObjectDestination(caster, spell, targets),
+        wildObjectDuration(caster, spell));
 }
 
 /// A creature's `SPELL_EFFECT_SUMMON_OBJECT_SLOT1` .. 4: its trap ahead of it, or at the cast's destination.
@@ -43,8 +44,18 @@ package(dmangos.world) OutdoorObjectCast commitWildObjectCast(ref Caster caster,
     const seconds = wildObjectDuration(caster, spell);
     if (!caster.lore.usesOutdoorObjectQueue(caster.map, entry, seconds))
         return OutdoorObjectCast.ordinary;
-    return caster.lore.queueOutdoorObject(caster.map, entry, wildObjectDestination(caster, targets), seconds)
+    return caster.lore.queueOutdoorObject(caster.map, entry, wildSpellObjectDestination(caster, spell, targets), seconds)
         ? OutdoorObjectCast.committed : OutdoorObjectCast.failed;
+}
+
+private Position wildSpellObjectDestination(ref Caster caster, const(SpellInfo)* spell, const ref SpellTargets targets)
+{
+    auto at = wildObjectDestination(caster, targets);
+    const offset = caster.lore.scripts.rule(spell.id).wildObjectOffset;
+    at.x += offset[0];
+    at.y += offset[1];
+    at.z += offset[2];
+    return at;
 }
 
 private Position wildObjectDestination(ref Caster caster, const ref SpellTargets targets)

@@ -18,6 +18,13 @@ import dmangos.world.spells.ids;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
 
+/// A chance below 100 consumes one roll, regardless of how many targets the effect reaches.
+package(dmangos.world) bool rollEffectChance(ref imported!"std.random".Random rng, ubyte percent)
+{
+    import std.random : uniform;
+    return percent >= 100 || uniform(0u, 100u, rng) < percent;
+}
+
 /// A cast whose effects are being done: what the effects need of it beyond the spell.
 struct SpellCast
 {
