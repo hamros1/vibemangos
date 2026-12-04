@@ -88,6 +88,14 @@ final class Queries
             request.entry in env.worldData.gameObjectTemplates)));
     }
 
+    static if (imported!"dmangos.clientversion".isWotlk)
+        /// 3.3.5a's calendar asks how many invitations wait: none (there is no calendar yet).
+        @Handles(Opcode.CMSG_CALENDAR_GET_NUM_PENDING, WorldState.inWorld)
+        void handleCalendarPending()
+        {
+            me.deliver(imported!"dmangos.protocol.login".calendarPendingNone());
+        }
+
     @Handles(Opcode.CMSG_QUERY_TIME, WorldState.inWorld)
     void handleQueryTime()
     {

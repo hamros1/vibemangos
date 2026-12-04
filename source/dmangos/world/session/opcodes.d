@@ -691,6 +691,12 @@ enum Opcode : uint
     SMSG_UPDATE_COMBO_POINTS = 0x39D, /// the combo points and their target (1.12: player fields)
     SMSG_FEATURE_SYSTEM_STATUS = imported!"dmangos.clientversion".isWotlk ? 0x3C9 : 0x3C8,
     SMSG_SEND_UNLEARN_SPELLS = imported!"dmangos.clientversion".isWotlk ? 0x41E : 0x41D,
+    // 3.3.5a's only (TrinityCore 3.3.5 `Opcodes.h`): past the other clients' numbers
+    CMSG_CALENDAR_GET_NUM_PENDING = 0x447,
+    SMSG_CALENDAR_SEND_NUM_PENDING = 0x448,
+    SMSG_ALL_ACHIEVEMENT_DATA = 0x47D,
+    SMSG_EQUIPMENT_SET_LIST = 0x4BC,
+    MSG_SET_RAID_DIFFICULTY = 0x4EB,
 }
 
 /// One past the highest opcode the build's client uses: 1.12's 0x33C, 2.4.3's 0x424 (CMaNGOS-tbc `NUM_MSG_TYPES`). A

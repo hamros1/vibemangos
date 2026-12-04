@@ -136,7 +136,7 @@ Packet arenaCharterList(ulong npc, uint displayId)
         w.put(arenaCharters[i]);
         w.put(displayId);
         w.put(arenaCharterCosts[i]);
-        w.put(uint(type));
+        w.put(uint(imported!"dmangos.clientversion".isWotlk ? 1 : type)); // (3.3.5a: 1 marks an arena charter, `OnPetitionShowList`)
         w.put(uint(type));
     }
     return Packet(Opcode.SMSG_PETITION_SHOWLIST, w.data);

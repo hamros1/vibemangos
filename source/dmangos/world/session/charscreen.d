@@ -588,7 +588,11 @@ mixin template CharacterLogin()
             send(buttons);
         }
         static if (imported!"dmangos.clientversion".isWotlk)
+        {
             talents.sendTalentsInfo(); // 3.3.5a's talent frame takes its ranks only from it
+            foreach (extra; imported!"dmangos.protocol.login".wotlkLoginExtras())
+                deliver(extra);
+        }
         deliver(reputations.initialReputations());
         send(ServerLoginSetTimeSpeed(gameTimeBits()));
     }
