@@ -203,7 +203,7 @@ final class Pets
     import dmangos.world.session.opcodes;
     import dmangos.world.character.player : PlayerFlags;
     import dmangos.world.creatures.pet;
-    import dmangos.world.creatures.petai : isAutocastable;
+    import dmangos.world.creatures.petai : isAutocastable, PetSpellOrder;
     import dmangos.world.creatures.pethandlers;
     import dmangos.world.spells.casting : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.protocol.spell : castResultPacket;
@@ -2123,11 +2123,11 @@ final class Pets
             return;
         if (!pet.ai.petSpellReady(info))
             return; // not ready: nothing said (`HandlePetCastSpellOpcode`)
-        if (pet.ai.petCastByCommand(info, target, me.map))
-        {
+        const result = pet.ai.petCastByCommand(info, target, me.map);
+        if (result == PetSpellOrder.started)
             castSpell(spell);
+        if (result != PetSpellOrder.refused)
             me.deliver(imported!"dmangos.protocol.combat".aiReaction(pet.guid, 2)); // AI_REACTION_HOSTILE
-        }
         else // why not, to the owner (`Spell::SendCastResult` of a pet's cast; 2.4.3 has its own opcode, no cast count)
         {
             me.deliver(imported!"dmangos.protocol.spell".petCastFailed(spell, pet.ai.castRefusal, info));
