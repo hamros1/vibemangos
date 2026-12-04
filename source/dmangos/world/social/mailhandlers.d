@@ -390,8 +390,18 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_ITEM_TEXT_QUERY, WorldState.inWorld)
     void handleItemTextQuery(const ClientItemTextQuery request)
     {
-        const text = env.worldDatabase.itemText(request.textId);
-        me.deliver(imported!"dmangos.protocol.mail".itemTextQueryResponse(request.textId, text));
+        static if (imported!"dmangos.clientversion".isWotlk) // asked for by the letter (one of the player's own)
+        {
+            auto letter = me.player.inventory.byGuid(request.item);
+            const textId = letter is null ? 0 : letter.textId;
+            const text = textId ? env.worldDatabase.itemText(textId) : null;
+            me.deliver(imported!"dmangos.protocol.mail".itemTextByItem(request.item, textId != 0, text));
+        }
+        else
+        {
+            const text = env.worldDatabase.itemText(request.textId);
+            me.deliver(imported!"dmangos.protocol.mail".itemTextQueryResponse(request.textId, text));
+        }
     }
 
     /// The client asks when mail comes next: 0 if there is unread mail, else a day ago.
