@@ -7,7 +7,7 @@
 SOURCE is a TrinityCore 3.3.5 world database, only read. TARGET is ours, made from TBC-DB (import.py); a row it has
 already is left as it is. So far: the kinds of creatures, game objects and items TARGET lacks, what those drop, sell and
 teach, the quests it lacks, and the placements on the maps where TARGET has none, in the world's usual phase,
-and the conversations of the creatures it lacks. Not yet: AI, paths, equipment, and the placements of other phases. What would point to one of those is 0. Loot, wares and quests that have a
+and the conversations and spells of the creatures it lacks. Not yet: the rest of their AI, paths, equipment, and the placements of other phases. What would point to one of those is 0. Loot, wares and quests that have a
 condition are left out (they would be for everyone), as are the loot modes past the first, which scripts turn on.
 
 A loot list's number is TrinityCore's plus LOOT: the two databases number different lists alike.
@@ -315,6 +315,37 @@ def gossip(db, source, target):
                               f'(SELECT id FROM {target}.added_creature)'), f'of {len(opens)} added creatures open their menu')
 
 
+def behavior(db, source, target):
+    """The added creatures' spells: the SmartAI rules of one cast that our events say alike (SmartScriptMgr.h). Left out:
+    a rule that links to another, has a phase, a condition or a difficulty, or a cast flag or target we have no like of."""
+    mine = (f'{source}.smart_scripts s JOIN {source}.creature_template t ON t.entry = s.entryorguid '
+            f'JOIN {target}.added_creature a ON a.id = t.entry')
+    all_of = "s.source_type = 0 AND t.AIName = 'SmartAI' AND t.ScriptName = ''"
+    casts = (f'{all_of} AND s.action_type = 11 AND s.link = 0 AND s.event_phase_mask = 0 AND s.event_flags IN (0, 1) '
+             'AND s.action_param2 & ~0x23 = 0 AND s.action_param3 = 0 AND s.target_param1 = 0 AND s.target_param2 = 0 '
+             'AND s.target_param3 = 0 AND (s.event_type IN (0, 1, 2, 3, 9) AND s.target_type IN (1, 2, 5, 6) '
+             'OR s.event_type IN (4, 6) AND s.target_type IN (1, 2, 5, 6, 7) '
+             'OR s.event_type = 11 AND s.event_param1 = 0 AND s.target_type = 1) '
+             'AND NOT (s.event_type = 1 AND s.target_type <> 1) '
+             f'AND NOT EXISTS (SELECT 1 FROM {source}.conditions c WHERE c.SourceTypeOrReferenceId = 22 '
+             'AND c.SourceId = 0 AND c.SourceEntry = s.entryorguid AND c.SourceGroup = s.id + 1)')
+    percent = 's.event_type IN (2, 3)'  # (theirs is lowest, highest; ours highest, lowest)
+    timed = 's.event_type IN (0, 1, 2, 3, 9)'
+    first = int(db.value(f'SELECT IFNULL(MAX(id), 0) FROM {target}.creature_ai_event'))
+    number = 'ROW_NUMBER() OVER (ORDER BY s.entryorguid, s.id)'
+    add(db, source, target, 'creature_ai_event', {
+        'id': f'{first} + {number}', 'creature_def_id': 's.entryorguid', 'event_type': 's.event_type',
+        'event_chance': 's.event_chance', 'event_flags': f'IF({timed} AND s.event_flags & 1 = 0, 1, 0)',
+        'event_param_1': f'IF({timed}, IF({percent}, s.event_param2, s.event_param1), 0)',
+        'event_param_2': f'IF({timed}, IF({percent}, s.event_param1, s.event_param2), 0)',
+        'event_param_3': f'IF({timed}, s.event_param3, 0)', 'event_param_4': f'IF({timed}, s.event_param4, 0)',
+        'action_1_type': '11', 'action_1_param_1': 's.action_param1',
+        'action_1_param_2': 'ELT(s.target_type, 0, 1, 0, 0, 4, 5, 6)', 'action_1_param_3': 's.action_param2',
+        'comment': 'LEFT(s.comment, 255)', 'position': f'{number}'}, mine, casts)
+    whole = db.value(f'SELECT COUNT(*) FROM {mine} WHERE {all_of}')
+    print(f'creature_ai_event: of {whole} SmartAI rules of added creatures')
+
+
 def add(db, source, target, table, columns, rows, where, label=None):
     values = ', '.join(columns.values()).replace('{source}', source)
     before = int(db.value(f'SELECT COUNT(*) FROM {target}.{table}'))
@@ -371,6 +402,7 @@ def main():
     trade(db, source, target)
     quests(db, source, target)
     gossip(db, source, target)
+    behavior(db, source, target)
     for kind in ('creature', 'gameobject', 'item'):
         db.run(f'DROP TABLE {target}.added_{kind}')
     for kind in ('creature', 'gameobject'):
