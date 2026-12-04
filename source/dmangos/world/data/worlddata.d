@@ -737,6 +737,17 @@ final class WorldData
     }
 
     /// Reads the tables from a world database. `client` is needed to validate create skills.
+    /// Every stack holds 1 to 255; 3.3.5a's hold more (1,000 arrows), and TrinityCore's int.max means no limit.
+    private static void checkStackable(ref ItemTemplate item)
+    {
+        enum uint most = imported!"dmangos.clientversion".isWotlk ? int.max : 255;
+        if (item.stackable != 0 && item.stackable <= most)
+            return;
+        const fixed = item.stackable == 0 ? 1 : most;
+        warning!"item %s has wrong value in stackable (%s), replaced by %s"(item.entry, item.stackable, fixed);
+        item.stackable = fixed;
+    }
+
     static WorldData load(MySqlConnection world, const ClientData client, ulong spawnSeed = 0)
     {
         auto data = withTables(world, client);
@@ -745,13 +756,7 @@ final class WorldData
         foreach (row; world.queryAs!(ItemRow, itemTemplateQuery)())
         {
             auto item = row.toTemplate();
-            // Every stack holds 1 to 255.
-            if (item.stackable == 0 || item.stackable > 255)
-            {
-                const fixed = item.stackable == 0 ? 1 : 255;
-                warning!"item %s has wrong value in stackable (%s), replaced by %s"(item.entry, item.stackable, fixed);
-                item.stackable = fixed;
-            }
+            checkStackable(item);
             data.items[row.entry] = item;
         }
         foreach (row; world.query!itemDetailQuery())
