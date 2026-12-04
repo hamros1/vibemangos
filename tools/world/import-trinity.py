@@ -457,6 +457,70 @@ def list_step(s, entry, invoker, texts, signals):
     return None
 
 
+GOSSIP = 6000000  # the number of a gossip script made from SmartAI rules: past CMaNGOS's (5,000,801); from
+GOSSIP_CLOSING = 7000000  # this one if the option was made to close the menu too, so a re-run can put it back
+
+
+def gossip_step(s, entry, texts, signals, lists):
+    """An action of a rule on a gossip option chosen (event 62) as our gossip script's steps (the creature the source,
+    the player who chose it the target): a dict, a list of them, 'close' (the menu closes), or None."""
+    kind, p, t = s['action'], s['action_params'], s['target']
+    if kind == 72:
+        return 'close'
+    if kind == 85 and t == 7 and p[1] & ~3 == 0:  # the player casts it on itself
+        return dict(command=15, data_long_1=p[0], flags=2 | 8)
+    if kind == 134 and t in (1, 7) and p[1] & ~3 == 0:  # the player casts it at the creature, or at itself
+        return dict(command=15, data_long_1=p[0], flags=2 if t == 1 else 2 | 8)
+    if kind == 80 and t == 1 and not any(s['target_params']):  # a timed list: our relay script
+        relay = lists.relay(entry, p[0], True)
+        return None if relay is None else dict(command=45, data_long_1=relay)
+    return list_step(s, entry, True, texts, signals)
+
+
+def gossip_rules(rules, conditioned, texts, signals, lists):
+    """The rules on a gossip option chosen (event 62: menu, option) as our gossip scripts: (menu, option, steps,
+    closes) each. A rule comes only if all its actions do, and it has no phase, chance or condition."""
+    made = []
+    for key, r in sorted(rules.items()):
+        if r['event'] != 62 or key in conditioned or r['phases'] or r['chance'] != 100 or r['flags'] & ~1:
+            continue
+        steps, closes, step = [], False, r
+        while step is not None:
+            action = gossip_step(step, r['entry'], texts, signals, lists)
+            if action is None:
+                break
+            if action == 'close':
+                closes = True
+            else:
+                steps += action if isinstance(action, list) else [action]
+            step = rules.get((r['entry'], step['link'])) if step['link'] else None
+            if step is not None and (step['event'] != 61 or (r['entry'], step['id']) in conditioned):
+                break
+        else:
+            if steps or closes:
+                made.append((r['event_params'][0], r['event_params'][1], steps, closes))
+    return made
+
+
+def write_gossip(db, source, target, made):
+    """The gossip scripts (`gossip_rules`), on their options where TARGET has them and they have none yet. One that
+    closes the menu, and led nowhere, gets -1 as the menu it leads to and a number from GOSSIP_CLOSING. A rule that
+    only closes the menu is left out: with no script, a re-run could not tell its option from TBC-DB's."""
+    done = 0
+    for n, (menu, option, steps, closes) in enumerate(made, 1):
+        where = f'menu_id = {menu} AND id = {option} AND action_script_id = 0'
+        found = db.run(f'SELECT action_menu_id FROM {target}.gossip_menu_option WHERE {where}')
+        if not steps or not found:
+            continue
+        done += 1
+        closing = closes and int(found[0][0]) == 0
+        number = (GOSSIP_CLOSING if closing else GOSSIP) + n
+        write_scripts(db, target, 'gossip', [(number, f'SmartAI gossip {menu} option {option}', steps)])
+        db.run(f'UPDATE {target}.gossip_menu_option SET action_script_id = {number}'
+               + (', action_menu_id = -1' if closing else '') + f' WHERE {where}')
+    print(f'gossip options with SmartAI scripts: {done} of {len(made)} rules made (their options here)')
+
+
 def smart_event(r, signals=None):
     """Our event for a SmartAI rule's (`r`): type and four parameters, or None if ours have no like of it."""
     kind, p = r['event'], r['event_params']
@@ -590,13 +654,15 @@ def behavior(db, source, target, write=True):
         for i in range(3):
             cells += list(actions[i]) if i < len(actions) else [0, 0, 0, 0]
         events.append(cells + [len(events) + 1])
+    made = gossip_rules(rules, conditioned, texts, signals, lists)
     whole, groups = sum(1 for r in rules.values() if r['event'] != 61), texts.groups
     print(f'creature_ai_event: {len(events)} {"added" if write else "would be added"}, of {whole} SmartAI rules of '
           f'added creatures (and {len(rules) - whole} linked to); {len(groups)} random text groups; '
-          f'{len(lists.rows)} of {len(lists.made)} timed lists called as relay scripts')
+          f'{len(lists.rows)} of {len(lists.made)} timed lists called as relay scripts; {len(made)} gossip option rules')
     if not write:
         return
-    write_relays(db, target, lists.rows)
+    write_scripts(db, target, 'relay', lists.rows)
+    write_gossip(db, source, target, made)
     names = ('id, creature_def_id, event_type, event_inverse_phase_mask, event_chance, event_flags, event_param_1, '
              'event_param_2, event_param_3, event_param_4, event_param_5, event_param_6, action_1_type, action_1_param_1, '
              'action_1_param_2, action_1_param_3, action_2_type, action_2_param_1, action_2_param_2, action_2_param_3, '
@@ -622,12 +688,12 @@ def timed_lists(db, source):
     return steps
 
 
-def write_relays(db, target, relays):
-    """The timed lists made relay scripts (`Lists`)."""
+def write_scripts(db, target, kind, scripts):
+    """Scripts made from SmartAI (`Lists`, `gossip_rules`): (number, comment, steps) each."""
     values = []
-    for relay, comment, rows in relays:
+    for relay, comment, rows in scripts:
         for step, row in enumerate(rows):
-            values.append(f"('relay', {relay}, {step}, {row['delay']}, {row['command']}, {row.get('data_long_1', 0)}, "
+            values.append(f"('{kind}', {relay}, {step}, {row.get('delay', 0)}, {row['command']}, {row.get('data_long_1', 0)}, "
                           f"{row.get('data_long_2', 0)}, {row.get('buddy', 0)}, {row.get('radius', 0)}, "
                           f"{row.get('flags', 0)}, {row.get('data_int_1', 0)}, '{comment}')")
     for i in range(0, len(values), 2000):
@@ -883,7 +949,10 @@ def behavior_only(args):
     if write:
         db.run(f'DELETE FROM {target}.creature_ai_event WHERE id >= {AI_EVENT}; '
                f'DELETE FROM {target}.db_script_random WHERE id >= {TEXT_GROUP} AND type = 0; '
-               f"DELETE FROM {target}.db_script WHERE kind = 'relay' AND id > {Lists.RELAY}")
+               f"DELETE FROM {target}.db_script WHERE kind = 'relay' AND id > {Lists.RELAY}; "
+               f"DELETE FROM {target}.db_script WHERE kind = 'gossip' AND id > {GOSSIP}; "
+               f'UPDATE {target}.gossip_menu_option SET action_menu_id = 0 WHERE action_script_id > {GOSSIP_CLOSING}; '
+               f'UPDATE {target}.gossip_menu_option SET action_script_id = 0 WHERE action_script_id > {GOSSIP}')
     behavior(db, source, target, write)
     db.run(f'DROP TABLE {target}.added_creature')
 
