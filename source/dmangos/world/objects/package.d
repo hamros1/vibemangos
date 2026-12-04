@@ -139,6 +139,51 @@ struct UpdateValues
     private TypeId type_;
     private uint[] slots;
     private uint[] changed; // one bit per slot
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        import dmangos.world.objects.shownauras;
+
+        private ShownAuras shown;
+
+        /// The auras it shows.
+        ref const(ShownAuras) shownAuras() const pure nothrow @nogc @safe return
+        {
+            return shown;
+        }
+
+        /// Slot `i` of those becomes `aura`.
+        void showAura(size_t i, ShownAura aura) nothrow @safe
+        {
+            shown.set(i, aura);
+            markType();
+        }
+
+        // A change of the auras alone goes the way of the fields' changes: with one that everyone sees.
+        private void markType() pure nothrow @nogc @safe
+        {
+            changed[OBJECT_FIELD_TYPE / 32] |= 1u << (OBJECT_FIELD_TYPE % 32);
+        }
+
+        private void addAuraWords(ref SlotValue[] found, bool onlyChanged) const nothrow @safe
+        {
+            foreach (i; 0 .. shownAuraSlots)
+                if (onlyChanged ? shown.slotChanged(i) : shown[i].spell != 0)
+                    foreach (k, word; shown[i].words)
+                        found ~= SlotValue(cast(ushort)(firstAuraWord + i * wordsPerAura + k), word);
+        }
+    }
+
+    /// A slot of a replica: a field's, or (3.3.5a) a word of its auras; another is ignored.
+    void setReplicaSlot(size_t slot, uint value) nothrow @safe
+    {
+        if (slot < slots.length)
+            writeSlot(slot, value);
+        else static if (imported!"dmangos.clientversion".isWotlk)
+        {
+            shown.setWord(slot, value);
+            markType();
+        }
+    }
 
     // Not copied: a copy would share both arrays, so a change through it would reach the slots but not be
     // told to the clients through the original's change bits (or the other way round).
@@ -311,6 +356,8 @@ struct UpdateValues
     void clearChanges() pure nothrow @nogc @safe
     {
         changed[] = 0;
+        static if (imported!"dmangos.clientversion".isWotlk)
+            shown.clearChanges();
     }
 
     // What a viewer is told, as a mask of slots (one bit each, 32 a word): the update packet writes those slots'
@@ -356,24 +403,28 @@ struct UpdateValues
     }
 
     /// The slots everyone may see that are not zero, as (slot, value): a replica's state.
-    SlotValue[] publicSlots() const pure nothrow @safe
+    SlotValue[] publicSlots() const nothrow @safe
     {
         const visibility = visibilityOf(type_);
         SlotValue[] found;
         foreach (i, value; slots)
             if (value && (visibility[i] & seenByEveryone))
                 found ~= SlotValue(cast(ushort) i, value);
+        static if (imported!"dmangos.clientversion".isWotlk)
+            addAuraWords(found, false);
         return found;
     }
 
     /// The slots everyone may see that changed since `clearChanges`, zeros included: a replica's update.
-    SlotValue[] changedPublicSlots() const pure nothrow @safe
+    SlotValue[] changedPublicSlots() const nothrow @safe
     {
         const visibility = visibilityOf(type_);
         SlotValue[] found;
         foreach (i, value; slots)
             if ((changed[i / 32] & (1u << (i % 32))) && (visibility[i] & seenByEveryone))
                 found ~= SlotValue(cast(ushort) i, value);
+        static if (imported!"dmangos.clientversion".isWotlk)
+            addAuraWords(found, true);
         return found;
     }
 
@@ -584,4 +635,48 @@ unittest
     data.addOutOfRange([1, makeGuid(HighGuid.player, 2)]);
     const packet = data.build();
     assert(packet.body_ == [1, 0, 0, 0, 0, 4, 2, 0, 0, 0, 1, 1, 1, 2]);
+}
+
+/// 3.3.5a's auras: shown with a create, told as they change, emptied, and carried to a replica.
+static if (imported!"dmangos.clientversion".isWotlk)
+unittest
+{
+    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.world.objects.shownauras : nowMs, ShownAura;
+
+    enum ulong hero = 5, healer = 7;
+    auto values = UpdateValues(TypeId.unit);
+    values.clearChanges();
+    values.showAura(2, ShownAura(1243, 0x31, 60, 1, healer, 60_000, nowMs + 60_000));
+    values.showAura(40, ShownAura(589, 0x89, 61, 3, hero, 0, 0));
+    assert(values.hasChangesFor(seenByEveryone), "the auras alone are a change");
+
+    UpdateData changes;
+    changes.addValues(hero, values, seenByEveryone);
+    const told = changes.build();
+    assert(told.after.length == 1 && told.after[0].opcode == Opcode.SMSG_AURA_UPDATE);
+    const body_ = told.after[0].body_;
+    // The unit; slot, spell, flags, level, stack, the caster, the longest and remaining time.
+    assert(body_[0 .. 2] == [1, 5]);
+    assert(body_[2 .. 10] == [2, 0xDB, 0x04, 0, 0, 0x31, 60, 1]);
+    assert(body_[10 .. 12] == [1, 7] && body_[12 .. 16] == [0x60, 0xEA, 0, 0]);
+    // Cast by itself: no caster; lasting: no times.
+    assert(body_[20 .. $] == [40, 0x4D, 0x02, 0, 0, 0x89, 61, 3]);
+
+    // A node that holds a replica.
+    auto copy = UpdateValues(TypeId.unit);
+    foreach (s; values.changedPublicSlots)
+        copy.setReplicaSlot(s.slot, s.value);
+    assert(copy.shownAuras[2].spell == 1243 && copy.shownAuras[2].caster == healer && copy.shownAuras[40].stack == 3);
+    assert(copy.hasChangesFor(seenByEveryone));
+
+    values.clearChanges();
+    assert(!values.hasChangesFor(seenByEveryone));
+    values.showAura(2, ShownAura.init);
+    UpdateData gone;
+    gone.addValues(hero, values, seenByEveryone);
+    assert(gone.build().after[0].body_ == [1, 5, 2, 0, 0, 0, 0], "spell 0 empties the slot");
+    foreach (s; values.changedPublicSlots)
+        copy.setReplicaSlot(s.slot, s.value);
+    assert(copy.shownAuras[2].spell == 0);
 }

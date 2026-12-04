@@ -1012,6 +1012,8 @@ private:
             send(ServerCompressedUpdateObject(cast(ubyte[]) packet.body_));
         else
             send(ServerUpdateObject(cast(ubyte[]) packet.body_));
+        foreach (after; packet.after)
+            deliver(after);
     }
 
     /// The group leader flag, set if the player leads its group.
@@ -1192,7 +1194,7 @@ private:
             const packet = built[view];
             if (packet.body_.length)
             {
-                watcher.deliver(packet.packet());
+                imported!"dmangos.world.core.map".deliverBuilt(watcher, packet);
                 if (const faction = context.groupViewerFaction(player.guid, player.values, watcher.character))
                     if (player.values.slotChanged(UNIT_FIELD_FACTIONTEMPLATE))
                         deliverUpdate(watcher, player.groupView(view, faction));

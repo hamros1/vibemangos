@@ -476,6 +476,7 @@ final class SpellEffects
                 }
                 if (aura.charges && --aura.charges == 0)
                     spent ~= aura;
+                me.player.auras.showCharges(aura, me.player.values);
             }
         }
         foreach (aura; spent)

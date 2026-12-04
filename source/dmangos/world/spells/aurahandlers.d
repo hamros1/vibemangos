@@ -656,7 +656,10 @@ package(dmangos.world):
     {
         if (aura.slot == noSlot || aura.passive)
             return;
-        me.deliver(imported!"dmangos.protocol.spell".updateAuraDuration(aura.slot, cast(uint) aura.duration));
+        static if (imported!"dmangos.clientversion".isWotlk) // with the aura itself
+            me.player.auras.writeSlot(aura, me.player.values);
+        else
+            me.deliver(imported!"dmangos.protocol.spell".updateAuraDuration(aura.slot, cast(uint) aura.duration));
     }
 
     /**

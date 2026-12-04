@@ -38,8 +38,8 @@ packet with no handler is dropped silently.
 
 ## Phase 2: what shows wrong
 
-- Auras: `SMSG_AURA_UPDATE` and `_ALL` (0x496/0x495), from the aura list (3.3.5a has no aura fields; the slot work is
-  done). The effect bits must be non-zero. (2)
+- Auras: `SMSG_AURA_UPDATE` and `_ALL` (0x496/0x495): sent (`world/objects/shownauras.d`), not yet seen by a real
+  client. Passive area auras, which the client also wants, are not sent. (2)
 - Combat log: overkill and crit fields in the spell damage, damage shield and periodic logs; overheal and absorb in heals. (2)
 - Quest giver markers (3.3.5a's 0–10, mapped at send only); bulk status query; quest complete message. (3)
 - Character screen and query codes: delete (+0x0C), name errors (+0x0D), `/played`'s echo byte, the daily reset in the

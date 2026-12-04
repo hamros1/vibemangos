@@ -337,6 +337,8 @@ void deliverUpdate()(Inhabitant to, auto ref const UpdateData update)
 void deliverBuilt(Inhabitant to, const UpdatePacket packet)
 {
     to.deliver(packet.packet());
+    foreach (after; packet.after)
+        to.deliver(after);
 }
 
 /// Not in the tick.
