@@ -266,6 +266,9 @@ interface Looter
     /// Its guid.
     @property ulong looterGuid() const;
 
+    /// The map it is on.
+    @property uint looterMap() const;
+
     /// Sends it a packet.
     void deliver(Opcode opcode, const(ubyte)[] body_);
 
@@ -1437,7 +1440,8 @@ final class Loot
                 const remaining = roll.endTime - nowSeconds();
                 if (roll.started && remaining > 0 && vote !is null && vote.vote == RollVote.notEmittedYet)
                     looter.deliver(lootStartRoll(target, roll.item.slot,
-                        roll.item.itemId, roll.item.randomPropertyId, cast(uint) remaining * 1000, roll.item.suffixFactor));
+                        roll.item.itemId, roll.item.randomPropertyId, cast(uint) remaining * 1000, roll.item.suffixFactor,
+                        looter.looterMap, roll.item.count));
             }
     }
 
@@ -1640,7 +1644,7 @@ final class LootRoll
                 continue;
             if (auto looter = loot.find(guid))
                 looter.deliver(lootStartRoll(loot.target, item.slot, item.itemId,
-                    item.randomPropertyId, lootRollSeconds * 1000, item.suffixFactor));
+                    item.randomPropertyId, lootRollSeconds * 1000, item.suffixFactor, looter.looterMap, item.count));
             else if (const node = guid in loot.remoteMembers)
             {
                 const message = remoteMessage(GroupLootRoll.Action.offer, guid);
@@ -1897,6 +1901,11 @@ version (unittest)
         @property ulong looterGuid() const
         {
             return guid;
+        }
+
+        @property uint looterMap() const
+        {
+            return 0;
         }
 
         void deliver(Opcode opcode, const(ubyte)[] body_)

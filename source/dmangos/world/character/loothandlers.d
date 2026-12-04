@@ -720,7 +720,7 @@ package(dmangos.world):
             voteOnRemoteLoot(remoteLootOffers[key], RollVote.pass);
         else
             me.deliver(lootStartRoll(message.loot, message.slot, message.item,
-                message.randomProperty));
+                message.randomProperty, map: me.player.data.map));
     }
 
     package(dmangos.world) bool acceptRemoteLootAward(ushort node, const ref GroupLootRoll message, bool localDrop)
