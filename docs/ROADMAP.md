@@ -347,8 +347,9 @@ mailbox. There is no `.auction` GM command.
 * Pets (`pet.d`, `petai.d`, `pethandlers.d`): taming, summoning, calling,
   dismissing, reviving, the bar and its commands, following and fighting, experience, renaming,
   abandoning, stables, saving. Loyalty and happiness over time and Feed Pet: done. The `.pet` GM commands and pet training (teaching spells, training points, the hunter
-  learning a beast's abilities as it uses them): done. Not yet: a pet's spells beyond its autocast and
-  ordered casts (opener spells). Creatures noticing pets on sight: done. The owner's death sends the pet
+  learning a beast's abilities as it uses them): done. In 1.12.1, an ordered attack spell can send the pet
+  into range to cast it. Hunter pets use enabled Charge, Dash or Dive while approaching an enemy. Creatures
+  noticing pets on sight: done. The owner's death sends the pet
   away until the owner lives again: done.
 * Quests: done (above).
 * The GM command reference inventories legacy entries and the features they depend on.

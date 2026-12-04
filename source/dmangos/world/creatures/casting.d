@@ -935,18 +935,24 @@ mixin template CreatureCasting()
     /// Within the spell's range of its target (and out of its minimum).
     private bool inRangeFor(const(SpellInfo)* spell, ulong target)
     {
+        return creatureRangeResult(spell, target) == imported!"dmangos.world.spells.casting".SpellCastResult.ok;
+    }
+
+    private imported!"dmangos.world.spells.casting".SpellCastResult creatureRangeResult(const(SpellInfo)* spell,
+        ulong target)
+    {
         import dmangos.world.spells.damage : spellRangeResult;
         import dmangos.world.spells.casting : SpellCastResult;
 
         if (target == me.guid)
-            return true;
+            return SpellCastResult.ok;
         const r = range(*spell, lore.clientData);
         // Its combat reach and the target's count towards the maximum and the minimum, as a player's spell's
         // (`spellRangeResult`).
         auto other = world_.unit(target);
         const reach = other ? other.fighter.combatReach : 1.5f;
         return spellRangeResult(*spell, r[0], r[1], distanceTo(target), me.fighter.combatReach, reach,
-            imported!"dmangos.world.spells.casting".rangeFlags(*spell, lore.clientData)) == SpellCastResult.ok;
+            imported!"dmangos.world.spells.casting".rangeFlags(*spell, lore.clientData));
     }
 
     /// Yards to a target; infinity if it is not here.
@@ -1842,6 +1848,9 @@ mixin template CreatureCasting()
 
         if (!victim || !victim.alive || !me.alive)
             return;
+        static if (!imported!"dmangos.clientversion".isTbc)
+            if (me.petData !is null && me.petOwner && react != ReactState.passive)
+                petAttack(victim, world_);
         const end = chargeEnd(world_, me.position, victim);
         const speed = spell.casting.speed > 0 ? spell.casting.speed : baseChargeSpeed;
         if (end.distanceSq2d(me.position) >= 0.01f)

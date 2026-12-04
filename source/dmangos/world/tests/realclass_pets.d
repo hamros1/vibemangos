@@ -113,10 +113,82 @@ private Creature foe(ref RealWorld w, ref TestClient who)
 /// `pet` casts `spell` at `target` as its owner tells it to; whether it did.
 private bool petCasts(ref RealWorld w, Creature pet, uint spell, ulong target)
 {
+    import dmangos.world.creatures.petai : PetSpellOrder;
+
     pet.ai.petCooldowns = null;
     pet.ai.petCategoryCooldowns = null;
     pet.values.set!UNIT_FIELD_POWER1(0, pet.values.get!UNIT_FIELD_MAXPOWER1(0));
-    return pet.ai.petCastByCommand(spellOf(w, spell), target, w.context.map(0));
+    return pet.ai.petCastByCommand(spellOf(w, spell), target, w.context.map(0)) == PetSpellOrder.started;
+}
+
+/// An ordered Bite starts the approach, then spends focus when the pet reaches its target.
+unittest
+{
+    if (imported!"dmangos.clientversion".isTbc || !haveRealData())
+        return;
+    import dmangos.protocol.pet : ClientPetAction;
+    import dmangos.world.creatures.pet : ActiveState, CommandState, actionButton;
+
+    enum bite = 17253u; // Bite rank 1, Spell.dbc
+    auto w = RealWorld.make();
+    auto hunter = w.character(17, "Brann", classHunter, 60, [], raceDwarf);
+    auto pet = tamed(w, hunter);
+    pet.petData.learn(bite, false, false);
+    auto target = foe(w, hunter);
+    target.movement.position = pet.position;
+    target.movement.position.x += 18;
+    const focus = pet.values.get!UNIT_FIELD_MAXPOWER1(2);
+    pet.values.set!UNIT_FIELD_POWER1(2, focus);
+    hunter.write(Opcode.CMSG_PET_ACTION, ClientPetAction(pet.guid, actionButton(bite, ActiveState.disabled), target.guid));
+    assert(pet.ai.currentVictim == target.guid, "an ordered Bite beyond melee range starts the attack");
+    assert(bite !in pet.ai.petCooldowns && pet.values.get!UNIT_FIELD_POWER1(2) == focus);
+    auto map = w.context.map(0);
+    pet.ai.petUpdate(map, 1);
+    assert(bite !in pet.ai.petCooldowns);
+    target.movement.position.x = pet.position.x + 2;
+    pet.ai.petUpdate(map, 1);
+    assert(bite in pet.ai.petCooldowns && pet.values.get!UNIT_FIELD_POWER1(2) < focus);
+
+    pet.ai.petCooldowns = null;
+    pet.ai.petCategoryCooldowns = null;
+    target.movement.position.x = pet.position.x + 18;
+    hunter.write(Opcode.CMSG_PET_ACTION, ClientPetAction(pet.guid, actionButton(bite, ActiveState.disabled), target.guid));
+    hunter.write(Opcode.CMSG_PET_ACTION, ClientPetAction(pet.guid, actionButton(CommandState.follow, ActiveState.command), 0));
+    target.movement.position.x = pet.position.x + 2;
+    pet.ai.petUpdate(map, 1);
+    assert(!pet.ai.currentVictim && bite !in pet.ai.petCooldowns, "Follow cancels the queued opener");
+}
+
+/// Dash and Dive are self-buffs used on the approach when enabled, and Charge keeps its own path.
+unittest
+{
+    if (imported!"dmangos.clientversion".isTbc || !haveRealData())
+        return;
+    enum dash = 23099u, dive = 23145u, charge = 7371u; // rank 1 casts in Spell.dbc
+    foreach (id; [dash, dive, charge])
+    {
+        auto w = RealWorld.make();
+        auto hunter = w.character(17, "Brann", classHunter, 60, [], raceDwarf);
+        auto pet = tamed(w, hunter);
+        auto map = w.context.map(0);
+        auto target = foe(w, hunter);
+        target.movement.position = pet.position;
+        target.movement.position.x += 18;
+        pet.petData.learn(id, false, true);
+        pet.values.set!UNIT_FIELD_POWER1(2, pet.values.get!UNIT_FIELD_MAXPOWER1(2));
+        pet.ai.petAttack(map.unitOf(target), map);
+        pet.ai.petUpdate(map, 1);
+        assert(id in pet.ai.petCooldowns, format!"pet used opener %s while approaching"(id));
+        if (id == charge)
+        {
+            const chargePath = pet.spline.id;
+            assert(pet.spline.showable && pet.spline.duration < 1000, "Charge launches its rush");
+            pet.ai.petUpdate(map, 1);
+            assert(pet.spline.id == chargePath, "chase does not replace the Charge path");
+        }
+        else
+            assert(pet.auras.find(id) !is null, "the speed boost targets the pet");
+    }
 }
 
 /// The spell damage logs of `spell` since the last read: the damage of each.

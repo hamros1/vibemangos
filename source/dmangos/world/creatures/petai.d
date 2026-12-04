@@ -5,8 +5,8 @@
  * passive it also attacks what attacks it or its owner, or what its owner attacks
  * (`petAssist`). When its victim is dead or gone it goes back to its owner, following at a
  * yard and a half to its left (`petFollowDistance`, `petFollowAngle`), or to where it was told to stay.
- * Spells set to cast by themselves (`ACT_ENABLED`) are cast at its victim as their cooldowns allow;
- * the imp casts from 25 yards and does not melee.
+ * The imp casts from 25 yards and does not melee. On 1.12.1, a player-ordered attack spell can open
+ * the fight once the pet reaches its target. A hunter pet can also use its enabled mobility spells on approach.
  */
 module dmangos.world.creatures.petai;
 
@@ -33,16 +33,21 @@ bool isAutocastable(const ref imported!"dmangos.world.spells".SpellInfo spell) p
     return !spell.isPassive && !(spell.attributesEx & spellAttrExNoAutocast);
 }
 
+/// Whether a command started a cast, started moving into range, or was refused.
+enum PetSpellOrder { refused, started, approaching }
+
 /// See the module documentation.
 mixin template PetBehaviour()
 {
     import std.math : cos, sin, PI;
     import dmangos.world.creatures.motion : followDestination, launchFollowPath, launchHabitatPath, stopMoving;
     import dmangos.world.objects.movement : MovementFlags, Position;
-    import dmangos.world.creatures.pet : ActiveState, CommandState, PetState;
-    import dmangos.world.creatures.petai : isAutocastable, petFollowAngle, petFollowDistance;
+    import dmangos.world.creatures.pet : ActiveState, CommandState, PetState, PetType;
+    import dmangos.world.creatures.petai : isAutocastable, petFollowAngle, petFollowDistance, PetSpellOrder;
+    import dmangos.world.combat : canReachWithMelee;
     import dmangos.world.combat.relations : canAttack;
-    import dmangos.world.spells : SpellInfo;
+    import dmangos.world.spells : ImplicitTarget, SpellEffect, SpellInfo;
+    import dmangos.world.spells.casting : SpellCastResult;
     import dmangos.world.combat.unit : combatRelations;
 
     /// Its spells' cooldowns left, in milliseconds (saved with the pet).
@@ -62,6 +67,8 @@ mixin template PetBehaviour()
         Position followedTo;        // where the owner was when it last set off after it
         int lookTimer;              // until an aggressive pet next looks around
         int missingVictim;          // a tracked target may briefly disappear during a node handoff
+        uint orderedOpener;          // the spell to use when the current victim comes within range
+        uint chargePath;             // the spline launched by a pet's Charge
     }
 
     /// The imp's way: it casts from `distance` and never melees.
@@ -86,6 +93,7 @@ mixin template PetBehaviour()
             return;
         if (victim == who.combatGuid)
             return;
+        cancelPetOpener(world);
         if (victim)
             meleeStop(world);
         victim = who.combatGuid;
@@ -111,6 +119,7 @@ mixin template PetBehaviour()
     {
         world_ = world;
         interruptCast();
+        cancelPetOpener(world);
         meleeStop(world);
         victim = 0;
         missingVictim = 0;
@@ -150,15 +159,15 @@ mixin template PetBehaviour()
             return;
         // The client's active mover is under direct possession. Only an ordered melee swing
         // and an already-started cast continue while the client drives the creature.
-        if (auto controller = world.unit(me.petOwner))
-            if (controller.session !is null && controller.session.pets.activeMover == me.guid)
-            {
-                if (victim && casting_ is null)
-                    if (auto target = combatTarget(world, victim))
-                        if (target.alive && canAttack(relating, target.combatRelations(me.client), me.client))
-                            meleeAttackIfReady(target, world);
-                return;
-            }
+        if (petDirectlyControlled(world))
+        {
+            orderedOpener = 0;
+            if (victim && casting_ is null)
+                if (auto target = combatTarget(world, victim))
+                    if (target.alive && canAttack(relating, target.combatRelations(me.client), me.client))
+                        meleeAttackIfReady(target, world);
+            return;
+        }
         if (victim)
         {
             auto target = combatTarget(world, victim);
@@ -169,21 +178,11 @@ mixin template PetBehaviour()
                 petStopAttack(world);
             else
             {
-                missingVictim = 0;
-                if (casting_ !is null)
-                {
-                    me.movement.position.orientation = angleTo(me.position, target.position);
-                    return;
-                }
-                if (target.replica is null)
-                    petAutocast(world);
-                if (casting_ !is null)
-                    return;
-                chase(target, world);
-                meleeAttackIfReady(target, world);
-                return;
+                return petFight(target, world);
             }
         }
+        if (petCharging())
+            return;
         regenerate(world, diff);
         if (react == ReactState.aggressive && pet.command != CommandState.stay && (lookTimer -= diff) <= 0)
         {
@@ -197,6 +196,52 @@ mixin template PetBehaviour()
         if (pet.command == CommandState.stay)
             return petHoldStay(world);
         petFollow(owner, world);
+    }
+
+    private bool petDirectlyControlled(Map world)
+    {
+        if (auto controller = world.unit(me.petOwner))
+            return controller.session !is null && controller.session.pets.activeMover == me.guid;
+        return false;
+    }
+
+    private void petFight(UnitRef target, Map world)
+    {
+        missingVictim = 0;
+        if (casting_ !is null)
+        {
+            me.movement.position.orientation = angleTo(me.position, target.position);
+            return;
+        }
+        if (petCharging())
+            return;
+        if (target.replica is null)
+        {
+            if (orderedOpener)
+                castOrderedOpener(target, world);
+            else if (!petMobilityOpener(target, world))
+                petAutocast(world);
+        }
+        else
+            orderedOpener = 0;
+        if (casting_ !is null || petCharging())
+            return;
+        chase(target, world);
+        if (!orderedOpener)
+            meleeAttackIfReady(target, world);
+    }
+
+    private bool petCharging() const
+    {
+        return chargePath && !me.spline.finalized && me.spline.id == chargePath;
+    }
+
+    private void cancelPetOpener(Map world)
+    {
+        orderedOpener = 0;
+        if (petCharging())
+            stopMoving(me, world);
+        chargePath = 0;
     }
 
     /**
@@ -232,13 +277,16 @@ mixin template PetBehaviour()
 
     /**
      * A spell its owner tells it to cast (`CMSG_PET_ACTION`, `CMSG_PET_CAST_SPELL`) at `target` (0: its
-     * victim, or itself); at an enemy, it attacks it too. Whether it is cast.
+     * victim, or itself). An offensive opener can send the pet into range to cast it.
      */
-    bool petCastByCommand(const(SpellInfo)* info, ulong target, Map world)
+    PetSpellOrder petCastByCommand(const(SpellInfo)* info, ulong target, Map world)
     {
         world_ = world;
         if (info is null || !petSpellReady(info) || !me.alive)
-            return false;
+            return PetSpellOrder.refused;
+        static if (!imported!"dmangos.clientversion".isTbc)
+            if (!target && isOrderedOpener(*info))
+                target = victim;
         UnitRef enemy;
         if (target && target != me.guid)
         {
@@ -250,11 +298,93 @@ mixin template PetBehaviour()
             if (cast(bool) enemy && !canAttack(relating, enemy.relating, me.client))
                 enemy = UnitRef.init;
         }
+        static if (!imported!"dmangos.clientversion".isTbc)
+        {
+            if (petMobility(*info) == PetMobility.speed)
+                target = me.guid;
+            else if (enemy && enemy.alive && enemy.replica is null && isOrderedOpener(*info)
+                && !petDirectlyControlled(world))
+                return orderOpener(info, enemy, world);
+        }
+        if (!usePetSpell(info, target, world))
+            return PetSpellOrder.refused;
+        if (enemy && target != me.guid && victim != enemy.combatGuid && react != ReactState.passive)
+            petAttack(enemy, world);
+        orderedOpener = 0;
+        return PetSpellOrder.started;
+    }
+
+    private static bool isOrderedOpener(const ref SpellInfo info)
+    {
+        import std.algorithm.searching : canFind;
+
+        return info.implicitTargetA[].canFind(ImplicitTarget.enemy)
+            || info.casting.implicitTargetB[].canFind(ImplicitTarget.enemy);
+    }
+
+    private PetSpellOrder orderOpener(const(SpellInfo)* info, UnitRef enemy, Map world)
+    {
+        orderedOpener = 0;
+        if (tryOrderedOpener(info, enemy, world))
+        {
+            if (victim != enemy.combatGuid && react != ReactState.passive)
+                petAttack(enemy, world);
+            return PetSpellOrder.started;
+        }
+        if (react == ReactState.passive || !canApproachForOpener())
+            return PetSpellOrder.refused;
+        petAttack(enemy, world);
+        orderedOpener = info.id;
+        return PetSpellOrder.approaching;
+    }
+
+    private void castOrderedOpener(UnitRef target, Map world)
+    {
+        const info = lore is null ? null : lore.spellInfo(orderedOpener);
+        if (info is null || !pet.knows(orderedOpener) || !petSpellReady(info))
+        {
+            orderedOpener = 0;
+            return;
+        }
+        const started = tryOrderedOpener(info, target, world);
+        if (!started && canApproachForOpener())
+            return;
+        orderedOpener = 0;
+        if (started)
+            teachFromPetSpell(info.id, world);
+        else if (auto owner = world.unit(me.petOwner))
+            owner.tell(imported!"dmangos.protocol.spell".petCastFailed(info.id, castRefusal, info));
+    }
+
+    private bool tryOrderedOpener(const(SpellInfo)* info, UnitRef target, Map world)
+    {
+        if (!world.inLineOfSight(me.position, target.position))
+        {
+            castRefusal = SpellCastResult.lineOfSight;
+            return false;
+        }
+        if (usePetSpell(info, target.combatGuid, world))
+            return true;
+        if (castRefusal == SpellCastResult.outOfRange
+            && creatureRangeResult(info, target.combatGuid) == SpellCastResult.tooClose)
+            castRefusal = SpellCastResult.tooClose;
+        return false;
+    }
+
+    private bool canApproachForOpener() const
+    {
+        return combatMovement_ && (castRefusal == SpellCastResult.outOfRange || castRefusal == SpellCastResult.lineOfSight);
+    }
+
+    private bool usePetSpell(const(SpellInfo)* info, ulong target, Map world)
+    {
+        const before = me.spline.id;
         if (!castSpell(info, target, 0))
             return false;
+        static if (!imported!"dmangos.clientversion".isTbc)
+            if (info.hasEffect(SpellEffect.charge) && me.spline.showable && me.spline.id != before)
+                chargePath = me.spline.id;
         startPetCooldown(info, world);
-        if (cast(bool) enemy && victim != enemy.combatGuid && react != ReactState.passive)
-            petAttack(enemy, world);
         return true;
     }
 
@@ -283,11 +413,39 @@ mixin template PetBehaviour()
             owner.tell(imported!"dmangos.protocol.pet".petSpellCooldown(me.guid, info.id, recovery > 0 ? recovery : 0));
     }
 
-    /// The spells it casts by itself, at its victim, when ready and in range.
-    private void petAutocast(Map world)
+    private enum PetMobility { none, charge, speed }
+
+    private static PetMobility petMobility(const ref SpellInfo info)
+    {
+        // Dash and Dive's castable ranks in the 1.12.1 Spell.dbc (the teaching spells have different IDs).
+        switch (info.id)
+        {
+        case 23099, 23109, 23110, 23145, 23147, 23148:
+            return PetMobility.speed;
+        default:
+            return info.hasEffect(SpellEffect.charge) ? PetMobility.charge : PetMobility.none;
+        }
+    }
+
+    private bool petMobilityOpener(UnitRef target, Map world)
+    {
+        static if (imported!"dmangos.clientversion".isTbc)
+            return false;
+        else
+        {
+            // Blizzard 1.7.0 notes: smarter Dash/Dive usage. A speed boost is useful while closing to melee.
+            if (pet.type != PetType.hunter || !combatMovement_ || me.immobilized
+                || canReachWithMelee(me.fighter, target.fighter) || !world.inLineOfSight(me.position, target.position))
+                return false;
+            return petAutocast(world, PetMobility.charge) || petAutocast(world, PetMobility.speed);
+        }
+    }
+
+    /// The spells it casts by itself, when ready.
+    private bool petAutocast(Map world, PetMobility use = PetMobility.none)
     {
         if (lore is null)
-            return;
+            return false;
         foreach (s; pet.spells)
         {
             if (s.active != ActiveState.enabled)
@@ -295,16 +453,26 @@ mixin template PetBehaviour()
             const info = lore.spellInfo(s.spell);
             if (info is null || !petSpellReady(info) || !isAutocastable(*info))
                 continue;
-            if (castSpell(info, victim, 0))
+            static if (!imported!"dmangos.clientversion".isTbc)
+                if (pet.type == PetType.hunter && petMobility(*info) != use)
+                    continue;
+            const target = use == PetMobility.speed ? me.guid : victim;
+            if (target == me.guid && me.auras.find(info.id) !is null)
+                continue;
+            if (usePetSpell(info, target, world))
             {
-                // Its owner may learn from it (a hunter's teaching spells).
-                if (auto owner = world.unit(me.petOwner))
-                    if (owner.session !is null)
-                        owner.session.pets.castSpell(s.spell);
-                startPetCooldown(info, world);
-                return;
+                teachFromPetSpell(s.spell, world);
+                return true;
             }
         }
+        return false;
+    }
+
+    private void teachFromPetSpell(uint id, Map world)
+    {
+        if (auto owner = world.unit(me.petOwner))
+            if (owner.session !is null)
+                owner.session.pets.castSpell(id);
     }
 
     /// Back to where it was told to stay.
