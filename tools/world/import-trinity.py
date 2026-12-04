@@ -25,6 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import schema  # noqa: E402
 
 LOOT = 1000000
+POOL = 300000  # a take-turns group's number: TrinityCore's plus this (ours go to 49,707, TrinityCore's to 202,482)
 EQUIPMENT = 3000000  # a creature kind's weapons: its id plus this (CMaNGOS's go to 2,325,701)
 FIRST = 9200000  # the placements' numbers: past CMaNGOS's (9,000,000 and some), before a game master's (10,000,000)
 
@@ -385,31 +386,54 @@ def preferred(db, source, target):
            'AND q.RequiredPlayerKills = 0', 'q.ID')
 
 
-# What points to a creature placement by its number: a placement that goes takes its rows here with it.
-SPAWN_LINKS = (('creature_spawn_addon', 'creature_spawn_id'), ('creature_spawn_battleground', 'creature_spawn_id'),
+# For each kind of placement: what points to one by its number (a placement that goes takes its rows here with it),
+# how near two must stand to be the same, which ones database scripts name by number, and what a pair takes from
+# TrinityCore's.
+SPAWNS = {
+    'creature': dict(
+        links=(('creature_spawn_addon', 'creature_spawn_id'), ('creature_spawn_battleground', 'creature_spawn_id'),
                ('creature_spawn_data', 'creature_spawn_id'), ('creature_spawn_entry', 'creature_spawn_id'),
                ('creature_spawn_gossip', 'creature_spawn_id'), ('creature_spawn_link', 'creature_spawn_id'),
                ('creature_spawn_link', 'master_creature_spawn_id'), ('creature_spawn_waypoint', 'creature_spawn_id'),
                ('game_event_creature', 'creature_spawn_id'), ('game_event_creature_data', 'creature_spawn_id'),
-               ('pool_creature', 'creature_spawn_id'))
+               ('pool_creature', 'creature_spawn_id')),
+        near='5 + 2 * GREATEST(o.wander_distance, t.wander_distance)',
+        # A buddy named by number (ScriptFlag.buddyByGuid).
+        named='o.id IN (SELECT search_radius FROM {target}.db_script WHERE data_flags & 16)',
+        sets='x.wander_distance = t.wander_distance, '
+             'x.movement_type = IF(x.movement_type = 2, 2, IF(t.MovementType = 1 AND t.wander_distance > 0, 1, 0))'),
+    'gameobject': dict(
+        links=(('game_event_gameobject', 'gameobject_spawn_id'), ('gameobject_spawn_addon', 'gameobject_spawn_id'),
+               ('gameobject_spawn_battleground', 'gameobject_spawn_id'), ('gameobject_spawn_entry', 'gameobject_spawn_id'),
+               ('pool_gameobject', 'gameobject_spawn_id')),
+        near='5',
+        # A buddy named by number, or the object of a respawn, open door, close door or despawn step (9, 11, 12, 40).
+        named='(o.id IN (SELECT search_radius FROM {target}.db_script WHERE data_flags & 16) '
+              'OR o.id IN (SELECT data_long_1 FROM {target}.db_script WHERE command IN (9, 11, 12, 40)))',
+        sets=', '.join(f'x.rotation_{i} = t.rotation{i}' for i in range(4))),
+}
 
 
-def match_creatures(db, source, target, maps):
-    """On the maps both have (`maps`), TrinityCore's placements over ours (3.3.5a's sources before TBC-DB's).
+def match_spawns(db, source, target, kind, maps):
+    """On the maps both have (`maps`), TrinityCore's placements of `kind` over ours (3.3.5a's sources before
+    TBC-DB's).
 
     A placement of ours and one of TrinityCore's are the same if they are of the same kind (or one of the kinds ours
-    picks from, `creature_spawn_entry`) and stand near each other: 5 yards, and twice the farther wander besides.
-    Each is paired once, nearest first. A pair keeps our number and what points to it, with TrinityCore's place,
-    respawn and wander (but our path, if it walks one). Ours left unpaired go, with what points to them; TrinityCore's
-    left unpaired are added later, as on its new maps (`matched_spawn` says which not to add). A game master's
-    placements (FIRST and past) are not touched. One a database script names by its number is paired with one of its
-    kind anywhere on the map, or else kept as it is, so the script still finds it."""
+    picks from, `..._spawn_entry`) and stand near each other (SPAWNS' `near`). Each is paired once, nearest first. A
+    pair keeps our number and what points to it, with TrinityCore's place and respawn (a creature: its wander too, but
+    our path if it walks one). Ours left unpaired go, with what points to them; TrinityCore's left unpaired are added
+    later, as on its new maps (`matched_{kind}` says which not to add). A game master's placements (FIRST and past)
+    are not touched. One a database script names by its number is paired with one of its kind anywhere on the map, or
+    else kept as it is, so the script still finds it."""
+    spec = SPAWNS[kind]
+    named = spec['named'].format(target=target)
+
     def candidates(near, only):
         return db.run(
             f'SELECT o.id, t.guid, POW(t.position_x - o.x, 2) + POW(t.position_y - o.y, 2) AS d '
-            f'FROM {target}.creature_spawn o '
-            f'LEFT JOIN {target}.creature_spawn_entry e ON o.def_id = 0 AND e.creature_spawn_id = o.id '
-            f'JOIN {source}.creature t ON t.map = o.map AND t.id = IF(o.def_id = 0, e.creature_def_id, o.def_id) '
+            f'FROM {target}.{kind}_spawn o '
+            f'LEFT JOIN {target}.{kind}_spawn_entry e ON o.def_id = 0 AND e.{kind}_spawn_id = o.id '
+            f'JOIN {source}.{kind} t ON t.map = o.map AND t.id = IF(o.def_id = 0, e.{kind}_def_id, o.def_id) '
             f'AND ABS(t.position_x - o.x) < {near} AND ABS(t.position_y - o.y) < {near} '
             f'WHERE o.map IN ({maps}) AND o.id < {FIRST} AND t.phaseMask & 1 AND {only}')
 
@@ -422,30 +446,87 @@ def match_creatures(db, source, target, maps):
                 theirs.add(guid)
                 kept.append((sid, guid))
 
-    pair(candidates('5 + 2 * GREATEST(o.wander_distance, t.wander_distance)', '1'))
-    # One a database script names by its number (a buddy, ScriptFlag.buddyByGuid) is paired with one of its kind
-    # anywhere on the map (a caravan's start can be far from TrinityCore's); with none, it stays as it is.
-    named = f'o.id IN (SELECT search_radius FROM {target}.db_script WHERE data_flags & 16)'
-    pair(candidates('100000', named))
-    db.run(f'DROP TABLE IF EXISTS {target}.matched_spawn')
-    db.run(f'CREATE TABLE {target}.matched_spawn (id int unsigned PRIMARY KEY, guid int unsigned UNIQUE)')
+    pair(candidates(spec['near'], '1'))
+    pair(candidates('100000', named))  # (a caravan's start can be far from TrinityCore's)
+    matched = f'{target}.matched_{kind}'
+    db.run(f'DROP TABLE IF EXISTS {matched}')
+    db.run(f'CREATE TABLE {matched} (id int unsigned PRIMARY KEY, guid int unsigned UNIQUE)')
     for i in range(0, len(kept), 5000):
-        db.run(f'INSERT INTO {target}.matched_spawn VALUES ' + ', '.join(f'({a}, {b})' for a, b in kept[i:i + 5000]))
-    db.run(f'UPDATE {target}.creature_spawn x JOIN {target}.matched_spawn m ON m.id = x.id '
-           f'JOIN {source}.creature t ON t.guid = m.guid SET x.x = t.position_x, x.y = t.position_y, '
+        db.run(f'INSERT INTO {matched} VALUES ' + ', '.join(f'({a}, {b})' for a, b in kept[i:i + 5000]))
+    db.run(f'UPDATE {target}.{kind}_spawn x JOIN {matched} m ON m.id = x.id '
+           f'JOIN {source}.{kind} t ON t.guid = m.guid SET x.x = t.position_x, x.y = t.position_y, '
            f'x.z = t.position_z, x.orientation = t.orientation, x.respawn_min_seconds = ABS(t.spawntimesecs), '
-           f'x.respawn_max_seconds = ABS(t.spawntimesecs), x.wander_distance = t.wander_distance, '
-           f'x.movement_type = IF(x.movement_type = 2, 2, IF(t.MovementType = 1 AND t.wander_distance > 0, 1, 0))')
-    gone = (f'SELECT id FROM {target}.creature_spawn o WHERE map IN ({maps}) AND id < {FIRST} '
-            f'AND id NOT IN (SELECT id FROM {target}.matched_spawn) AND NOT {named}')
+           f'x.respawn_max_seconds = ABS(t.spawntimesecs), {spec["sets"]}')
     db.run(f'DROP TABLE IF EXISTS {target}.gone_spawn')
-    db.run(f'CREATE TABLE {target}.gone_spawn (id int unsigned PRIMARY KEY) {gone}')
-    for table, column in SPAWN_LINKS:
+    db.run(f'CREATE TABLE {target}.gone_spawn (id int unsigned PRIMARY KEY) SELECT id FROM {target}.{kind}_spawn o '
+           f'WHERE map IN ({maps}) AND id < {FIRST} AND id NOT IN (SELECT id FROM {matched}) AND NOT {named}')
+    # The groups that lose members: one left with none goes too, and so on up (a group that picked it would show none).
+    db.run(f'DROP TABLE IF EXISTS {target}.touched_pool')
+    db.run(f'CREATE TABLE {target}.touched_pool (id int unsigned PRIMARY KEY) SELECT DISTINCT pool_id AS id '
+           f'FROM {target}.pool_{kind} WHERE {kind}_spawn_id IN (SELECT id FROM {target}.gone_spawn)')
+    for table, column in spec['links']:
         db.run(f'DELETE FROM {target}.{table} WHERE {column} IN (SELECT id FROM {target}.gone_spawn)')
-    removed = db.value(f'DELETE FROM {target}.creature_spawn WHERE id IN (SELECT id FROM {target}.gone_spawn); '
+    emptied = 0
+    while True:
+        empty = (f'SELECT id FROM {target}.touched_pool WHERE id NOT IN (SELECT pool_id FROM {target}.pool_creature) '
+                 f'AND id NOT IN (SELECT pool_id FROM {target}.pool_gameobject) '
+                 f'AND id NOT IN (SELECT parent_pool_id FROM {target}.pool_pool)')
+        db.run(f'DROP TABLE IF EXISTS {target}.empty_pool')
+        db.run(f'CREATE TABLE {target}.empty_pool (id int unsigned PRIMARY KEY) {empty}')
+        n = int(db.value(f'SELECT COUNT(*) FROM {target}.empty_pool'))
+        if not n:
+            break
+        emptied += n
+        db.run(f'DELETE FROM {target}.touched_pool WHERE id IN (SELECT id FROM {target}.empty_pool); '
+               f'INSERT IGNORE INTO {target}.touched_pool SELECT parent_pool_id FROM {target}.pool_pool '
+               f'WHERE pool_id IN (SELECT id FROM {target}.empty_pool); '
+               f'DELETE FROM {target}.pool_pool WHERE pool_id IN (SELECT id FROM {target}.empty_pool); '
+               f'DELETE FROM {target}.pool WHERE id IN (SELECT id FROM {target}.empty_pool)')
+    for table in ('touched_pool', 'empty_pool'):
+        db.run(f'DROP TABLE IF EXISTS {target}.{table}')
+    removed = db.value(f'DELETE FROM {target}.{kind}_spawn WHERE id IN (SELECT id FROM {target}.gone_spawn); '
                        'SELECT ROW_COUNT()')
     db.run(f'DROP TABLE {target}.gone_spawn')
-    print(f'creature_spawn: {len(kept)} of ours paired with TrinityCore\'s, {removed} of ours left unpaired removed')
+    print(f'{kind}_spawn: {len(kept)} of ours paired with TrinityCore\'s, {removed} of ours left unpaired removed, '
+          f'{emptied} take-turns groups left empty removed')
+
+
+def pools(db, source, target):
+    """TrinityCore's take-turns groups (`pool_template`, `pool_members`: only so many of a group show at once, as a
+    zone's herbs and ore) for the placements it gave us, numbered POOL plus its own. A member is one added, or one paired
+    with ours if ours is in no group of its own (a placement in two groups would show twice); a group comes if it has
+    such a member or a group in it that does. Without them, every one of TrinityCore's herbs would show at once."""
+    for kind in ('spawn', 'object'):
+        db.run(f'CREATE TABLE IF NOT EXISTS {target}.added_{kind} (guid int unsigned PRIMARY KEY, id int unsigned)')
+    for kind in ('creature', 'gameobject'):
+        db.run(f'CREATE TABLE IF NOT EXISTS {target}.matched_{kind} (id int unsigned PRIMARY KEY, guid int unsigned)')
+    db.run(f'DROP TABLE IF EXISTS {target}.pool_member_map')
+    db.run(f'CREATE TABLE {target}.pool_member_map (type int, guid int unsigned, id int unsigned, PRIMARY KEY (type, guid)) '
+           f'SELECT 0 AS type, guid, id FROM {target}.added_spawn UNION ALL SELECT 1, guid, id FROM {target}.added_object '
+           f'UNION ALL SELECT 0, guid, id FROM {target}.matched_creature WHERE id NOT IN '
+           f'(SELECT creature_spawn_id FROM {target}.pool_creature) '
+           f'UNION ALL SELECT 1, guid, id FROM {target}.matched_gameobject WHERE id NOT IN '
+           f'(SELECT gameobject_spawn_id FROM {target}.pool_gameobject)')
+    db.run(f'DROP TABLE IF EXISTS {target}.pool_needed')
+    db.run(f'CREATE TABLE {target}.pool_needed (entry int unsigned PRIMARY KEY) SELECT DISTINCT p.poolSpawnId AS entry '
+           f'FROM {source}.pool_members p JOIN {target}.pool_member_map m ON m.type = p.type AND m.guid = p.spawnId')
+    while db.value(f'INSERT IGNORE INTO {target}.pool_needed SELECT DISTINCT p.poolSpawnId FROM {source}.pool_members p '
+                   f'WHERE p.type = 2 AND p.spawnId IN (SELECT entry FROM {target}.pool_needed); SELECT ROW_COUNT()') != '0':
+        pass  # (the groups they are in, up to the top)
+    add(db, source, target, 'pool', {'id': f'{POOL} + t.entry', 'max_active': 't.max_limit',
+                                     'description': 't.description'},
+        f'{source}.pool_template t', f't.entry IN (SELECT entry FROM {target}.pool_needed)', 'pool (take-turns groups)')
+    for kind, number in (('creature', 0), ('gameobject', 1)):
+        add(db, source, target, f'pool_{kind}', {f'{kind}_spawn_id': 'm.id', 'pool_id': f'{POOL} + p.poolSpawnId',
+                                                 'chance_percent': 'p.chance', 'description': 'p.description'},
+            f'{source}.pool_members p JOIN {target}.pool_member_map m ON m.type = p.type AND m.guid = p.spawnId',
+            f'p.type = {number} AND p.poolSpawnId IN (SELECT entry FROM {target}.pool_needed)')
+    add(db, source, target, 'pool_pool', {'pool_id': f'{POOL} + p.spawnId', 'parent_pool_id': f'{POOL} + p.poolSpawnId',
+                                          'chance_percent': 'p.chance', 'description': 'p.description'},
+        f'{source}.pool_members p', f'p.type = 2 AND p.spawnId IN (SELECT entry FROM {target}.pool_needed) '
+        f'AND p.poolSpawnId IN (SELECT entry FROM {target}.pool_needed)')
+    for table in ('pool_member_map', 'pool_needed'):
+        db.run(f'DROP TABLE {target}.{table}')
 
 
 def paths(db, source, target):
@@ -532,29 +613,34 @@ def main():
         f'LEFT JOIN {target}.gameobject_def d ON d.id = t.entry', 'd.id IS NULL')
     number = f'{FIRST} + ROW_NUMBER() OVER (ORDER BY t.guid)'
     usual = 't.phaseMask & 1 AND t.map IN ({}) AND t.id IN (SELECT id FROM {}.{}_def)'
-    old = ', '.join(m[0] for m in db.run(f'SELECT DISTINCT map FROM {source}.creature WHERE map IN '
-                                         f'(SELECT map FROM {target}.creature_spawn)'))
-    if old:
-        match_creatures(db, source, target, old)
-        where['creature'] = ', '.join(m for m in (where['creature'], old) if m)
-        usual_creature = (usual + ' AND t.guid NOT IN (SELECT guid FROM {}.matched_spawn)').format(
-            where['creature'], target, 'creature', target)
-    else:
-        usual_creature = usual.format(where['creature'], target, 'creature')
+    only = {}
+    for kind in ('creature', 'gameobject'):
+        only[kind] = usual.format(where[kind], target, kind)
+        old = ', '.join(m[0] for m in db.run(f'SELECT DISTINCT map FROM {source}.{kind} WHERE map IN '
+                                             f'(SELECT map FROM {target}.{kind}_spawn)'))
+        if old:
+            match_spawns(db, source, target, kind, old)
+            where[kind] = ', '.join(m for m in (where[kind], old) if m)
+            only[kind] = (usual.format(where[kind], target, kind)
+                          + f' AND t.guid NOT IN (SELECT guid FROM {target}.matched_{kind})')
     if where['creature']:
         # Which of ours each of TrinityCore's placements is: its paths are found by it.
         db.run(f'DROP TABLE IF EXISTS {target}.added_spawn')
         db.run(f'CREATE TABLE {target}.added_spawn (guid int unsigned PRIMARY KEY, id int unsigned) '
-               f'SELECT t.guid, {number} AS id FROM {source}.creature t WHERE {usual_creature}')
+               f'SELECT t.guid, {number} AS id FROM {source}.creature t WHERE {only["creature"]}')
         add(db, source, target, 'creature_spawn',
             {'id': 's.id', **PLACED, 'wander_distance': 't.wander_distance',
              'movement_type': 'IF(t.MovementType = 1 AND t.wander_distance > 0, 1, 0)'},
             f'{source}.creature t JOIN {target}.added_spawn s ON s.guid = t.guid', '1')
         paths(db, source, target)
     if where['gameobject']:
+        db.run(f'DROP TABLE IF EXISTS {target}.added_object')
+        db.run(f'CREATE TABLE {target}.added_object (guid int unsigned PRIMARY KEY, id int unsigned) '
+               f'SELECT t.guid, {number} AS id FROM {source}.gameobject t WHERE {only["gameobject"]}')
         add(db, source, target, 'gameobject_spawn',
-            {'id': number, **PLACED, **{f'rotation_{i}': f't.rotation{i}' for i in range(4)}},
-            f'{source}.gameobject t', usual.format(where['gameobject'], target, 'gameobject'))
+            {'id': 's.id', **PLACED, **{f'rotation_{i}': f't.rotation{i}' for i in range(4)}},
+            f'{source}.gameobject t JOIN {target}.added_object s ON s.guid = t.guid', '1')
+    pools(db, source, target)
     add(db, source, target, 'item_def', item_columns(db, source), f'{source}.item_template t',
         f't.entry IN (SELECT id FROM {target}.added_item)')
     loot(db, source, target)
@@ -566,8 +652,8 @@ def main():
     equipment(db, source, target)
     for kind in ('creature', 'gameobject', 'item'):
         db.run(f'DROP TABLE {target}.added_{kind}')
-    db.run(f'DROP TABLE IF EXISTS {target}.added_spawn')
-    db.run(f'DROP TABLE IF EXISTS {target}.matched_spawn')
+    for table in ('added_spawn', 'added_object', 'matched_creature', 'matched_gameobject'):
+        db.run(f'DROP TABLE IF EXISTS {target}.{table}')
     for kind in ('creature', 'gameobject'):
         other = db.value(f'SELECT COUNT(*) FROM {source}.{kind} WHERE NOT phaseMask & 1 AND map IN ({where[kind] or -1})')
         print(f'{kind}: {other} placements of other phases left out')
