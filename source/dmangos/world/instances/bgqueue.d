@@ -157,6 +157,9 @@ final class BattlegroundQueue
     /// A new copy's instance id (the cluster's); false if none can be had now.
     bool delegate(out uint id) newInstanceId;
     MonoTime delegate() clock;
+    /// 2.4.3: a player left a rated match's invitation (declined, ran out, logged out): its forfeit, to be written to
+    /// the team's realm. Null: not written (tests, a queue with no database).
+    void delegate(const imported!"dmangos.world.data.database".ArenaForfeitRecord) forfeited;
     /// `battleground_template`, by type.
     BattlegroundTemplate[ubyte] templates;
     /// Testing (`.debug bg`): one player of either team makes a copy.
@@ -666,6 +669,7 @@ final class BattlegroundQueue
         {
             if (ticket.stage == Stage.inside)
                 return Entry.init; // leaving a copy is the copy's (`CMSG_LEAVE_BATTLEFIELD`)
+            forfeitIfRated(guid, slot);
             leaveQueue(guid, slot, true);
             forgetIfIdle(guid);
             return Entry.init;
@@ -744,7 +748,10 @@ final class BattlegroundQueue
             return;
         foreach (i, ref t; *mine)
             if (t.type != BattlegroundType.none && t.stage != Stage.inside)
+            {
+                forfeitIfRated(guid, cast(int) i);
                 leaveQueue(guid, cast(int) i, false);
+            }
         forgetIfIdle(guid);
     }
 
@@ -924,7 +931,10 @@ final class BattlegroundQueue
             {
                 const slot = slotOf(p, g.type, g.arenaType);
                 if (slot >= 0)
+                {
+                    forfeitIfRated(p, slot);
                     leaveQueue(p, slot, true);
+                }
                 forgetIfIdle(p);
             }
         foreach (key; lostNodes.keys)
@@ -1022,6 +1032,23 @@ private:
     }
 
     /// The player leaves a queue: slot `slot` emptied, the player told.
+    /// 2.4.3: player `guid`, invited to a rated match in `slot` and leaving it, forfeits: told to `forfeited`.
+    void forfeitIfRated(ulong guid, int slot)
+    {
+        import dmangos.world.data.database : ArenaForfeitRecord;
+
+        const ticket = tickets[guid][slot];
+        auto g = ticket.group;
+        if (forfeited is null || ticket.stage != Stage.invited || g is null || !g.rated || !g.invitedTo || g.team > 1)
+            return;
+        auto copy = g.invitedTo in running;
+        if (copy is null || !copy.arena.rated)
+            return;
+        const side = g.team;
+        forfeited(ArenaForfeitRecord(copy.arena.realms[side], copy.instance, copy.arena.teams[side], cast(uint) guid,
+            copy.arena.ratings[1 - side]));
+    }
+
     void leaveQueue(ulong guid, int slot, bool tell, bool refill = true)
     {
         auto ticket = &tickets[guid][slot];
@@ -1738,6 +1765,20 @@ unittest
         restored.templates[AA] = q.templates[AA];
         restored.restoreState(q.saveState());
         assert(restored.copies[101].arena == rated.arena && restored.ticketsOf(3)[0].arenaType == 3);
+        // Leaving a rated match's invitation forfeits it: against the other team's rating; a skirmish's does not.
+        import dmangos.world.data.database : ArenaForfeitRecord;
+
+        ArenaForfeitRecord[] forfeits;
+        q.forfeited = (const f) { forfeits ~= f; };
+        q.port(6, 1, AA, false, 2);
+        assert(forfeits.length == 0, "a skirmish");
+        q.port(12, 1, AA, false, 3);
+        assert(forfeits == [ArenaForfeitRecord(0, 101, 7, 12, 1620)], "team 7's player, against the 1620 team");
+        q.logout(32);
+        assert(forfeits.length == 2 && forfeits[1].team == 9 && forfeits[1].opponentRating == 1500, "logged out");
+        now += inviteTime;
+        q.tick();
+        assert(forfeits.length == 12, "the invitations run out: the first match's four others, the second's six");
     }
 }
 

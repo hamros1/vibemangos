@@ -330,6 +330,20 @@ struct ArenaResultRecord
     uint[] players;       /// the team's players who fought (low guids)
 }
 
+/**
+ * 2.4.3: a player who left a rated arena match's invitation (declined it, let it run out, logged out). Written by the
+ * queue to the team's realm (`dmangos_arena_forfeit`) and applied there once: the player's own rating lost against
+ * the other team's, and a game counted; the team's own rating stays (CMaNGOS-tbc and TrinityCore 3.3.5
+ * `BattleGroundQueue::RemovePlayer`, `ArenaTeam::MemberLost`).
+ */
+struct ArenaForfeitRecord
+{
+    uint realm, match;    /// the realm of the queue's match, and its copy
+    uint team;
+    uint player;          /// low guid
+    uint opponentRating;  /// the other team's
+}
+
 /// 2.4.3: an `arena_team`, its `arena_team_stats` and its members.
 struct ArenaTeamRecord
 {
@@ -942,6 +956,12 @@ interface WorldDatabase
     @DatabaseRead ArenaResultRecord[] pendingArenaResults();
     /// 2.4.3: a result applied to its team.
     @Queued void markArenaResultApplied(uint realm, uint match, uint team);
+    /// 2.4.3: a player's forfeit of a rated match, for a team of this realm (written once: false if it was already).
+    @Immediate @DatabaseWrite bool publishArenaForfeit(const ref ArenaForfeitRecord forfeit);
+    /// 2.4.3: the forfeits not applied yet.
+    @DatabaseRead ArenaForfeitRecord[] pendingArenaForfeits();
+    /// 2.4.3: a forfeit applied to its player.
+    @Queued void markArenaForfeitApplied(uint realm, uint match, uint player);
 
     /// `character_social`: the player's friends and ignored players.
     @DatabaseRead SocialRow[] loadSocial(uint player);
@@ -3343,6 +3363,28 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
     void markArenaResultApplied(uint realm, uint match, uint team)
     {
         arenaResultsApplied[[ulong(realm), match, team]] = true;
+    }
+    ArenaForfeitRecord[] arenaForfeitRows;
+    bool[ulong[3]] arenaForfeitsApplied;
+    bool publishArenaForfeit(const ref ArenaForfeitRecord forfeit)
+    {
+        foreach (ref f; arenaForfeitRows)
+            if (f.realm == forfeit.realm && f.match == forfeit.match && f.player == forfeit.player)
+                return false;
+        arenaForfeitRows ~= forfeit;
+        return true;
+    }
+    ArenaForfeitRecord[] pendingArenaForfeits()
+    {
+        ArenaForfeitRecord[] pending;
+        foreach (ref f; arenaForfeitRows)
+            if ([ulong(f.realm), f.match, f.player] !in arenaForfeitsApplied)
+                pending ~= f;
+        return pending;
+    }
+    void markArenaForfeitApplied(uint realm, uint match, uint player)
+    {
+        arenaForfeitsApplied[[ulong(realm), match, player]] = true;
     }
     ubyte[uint][uint] socialRows; /// by player, then the other character
     SocialRow[] loadSocial(uint player)

@@ -1010,7 +1010,23 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         q.newInstanceId = (out uint id) => takeId(IdKind.instance, id);
         q.deliver = &deliverQueuePacket;
         q.currentNode = &queuePlayerNode;
+        q.forfeited = (const f) => publishForfeit(this, f);
         return q;
+    }
+
+    /// 2.4.3: a rated match's forfeit written to `realm`'s database (its team's).
+    package(dmangos.world) static void publishForfeit(WorldContext realm,
+        const imported!"dmangos.world.data.database".ArenaForfeitRecord f)
+    {
+        import dmangos.log : warning;
+        import dmangos.mysql : DatabaseException;
+
+        if (realm is null)
+            return;
+        try
+            realm.database.publishArenaForfeit(f);
+        catch (DatabaseException error)
+            warning!"arena: could not write player %s's forfeit of copy %s: %s"(f.player, f.match, error.msg);
     }
 
     package(dmangos.world) ushort queuePlayerNode(ulong guid)
