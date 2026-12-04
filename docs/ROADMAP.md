@@ -330,8 +330,13 @@ classic database's TBC rows is sent).
 
 **Done** (`auctionhouse.d`, `auctionhandlers.d`): selling, searching, bidding,
 buyouts, cancelling, expiry, the mails, the houses' rates (`AuctionHouse.dbc`'s, and the server's own over them;
-docs/FORMULAS.md). Not yet: an auction bot. There is no `.auction` command (the
-GM command set has none).
+docs/FORMULAS.md). The optional 1.12.1 auction bot (`auctionbot.d`) stocks configured items and bids on player
+auctions. Enable `auction_bot` in the world server configuration with a dedicated character's low GUID and the
+house IDs to cover. With shared faction auctions, the bot uses house 1. Its stock entries specify `item`, `count`,
+`start_bid` and `buyout` (copper per stack), and `max_bid_per_unit` (copper). A zero starting bid disables selling
+that item. A zero per-unit limit disables bidding on it. The bot uses server-funded deposits and a copper budget
+that resets each scan. Ordinary auction proceeds, returned lots and refunds go to the dedicated character's
+mailbox. There is no `.auction` GM command.
 
 ### 7. Social and progression
 

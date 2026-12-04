@@ -19,6 +19,8 @@ final class PostOffice
     private WorldEnvironment env;
     private IdSource ids;
     private GroupDirectory players;
+    static if (!imported!"dmangos.clientversion".isTbc)
+        private imported!"dmangos.world.social.auctionbot".AuctionBot auctionBot;
 
     /// The post: what it runs on (`env`), where mail ids come from (`ids`), and how a player on any node is told
     /// (`players`).
@@ -27,6 +29,8 @@ final class PostOffice
         this.env = env;
         this.ids = ids;
         this.players = players;
+        static if (!imported!"dmangos.clientversion".isTbc)
+            auctionBot = new imported!"dmangos.world.social.auctionbot".AuctionBot(env, ids, players, this);
     }
 
     /**
@@ -37,13 +41,18 @@ final class PostOffice
     {
         import dmangos.world.session.opcodes : Opcode;
 
-        const now = env.unixTime;
-        mail.id = ids.nextMailId();
-        mail.deliverTime = now + delay;
-        mail.expireTime = mail.deliverTime + (mail.cod ? 3 : 30) * 24 * 60 * 60;
+        mail = addressMail(mail, delay);
         env.worldDatabase.sendMail(mail);
         if (delay == 0)
             players.deliverTo(mail.receiver, imported!"dmangos.protocol.mail".receivedMail());
+    }
+
+    private MailRecord addressMail(MailRecord mail, uint delay)
+    {
+        mail.id = ids.nextMailId();
+        mail.deliverTime = env.unixTime + delay;
+        mail.expireTime = mail.deliverTime + (mail.cod ? 3 : 30) * 24 * 60 * 60;
+        return mail;
     }
 
     /**
@@ -54,16 +63,7 @@ final class PostOffice
     void auctionMail(uint receiver, const ref AuctionRecord a, AuctionMail what, uint money, bool withItem,
         string body = null)
     {
-        enum ubyte mailAuction = 2, stationeryAuction = 62;
-        enum uint checkCopied = 0x04;
-        MailRecord m;
-        m.messageType = mailAuction;
-        m.stationery = stationeryAuction;
-        m.sender = a.houseId;
-        m.receiver = receiver;
-        m.subject = auctionMailSubject(a, what);
-        m.money = money;
-        m.checked = checkCopied;
+        auto m = auctionLetter(receiver, a, what, money);
         if (body.length)
         {
             m.itemTextId = ids.nextMailId();
@@ -78,6 +78,22 @@ final class PostOffice
                 env.worldDatabase.saveLooseItem(item.get, receiver); // now the receiver's
         }
         postMail(m, !withItem && !money ? 60 * 60 : 0);
+    }
+
+    private static MailRecord auctionLetter(uint receiver, const ref AuctionRecord auction, AuctionMail what,
+        uint money)
+    {
+        enum ubyte mailAuction = 2, stationeryAuction = 62;
+        enum uint checkCopied = 0x04;
+        MailRecord mail;
+        mail.messageType = mailAuction;
+        mail.stationery = stationeryAuction;
+        mail.sender = auction.houseId;
+        mail.receiver = receiver;
+        mail.subject = auctionMailSubject(auction, what);
+        mail.money = money;
+        mail.checked = checkCopied;
+        return mail;
     }
 
     /// The house of an auction (Stormwind's if it is not known).
@@ -118,10 +134,26 @@ final class PostOffice
     /// Outbid: the bid of `old` (the auction as it was) back to its bidder.
     void auctionOutbid(const ref AuctionRecord old)
     {
-        import dmangos.world.session.opcodes : Opcode;
-
-        players.deliverTo(old.bidder, imported!"dmangos.protocol.auction".bidderNotification(old, false));
+        announceOutbid(old);
         auctionMail(old.bidder, old, AuctionMail.outbidded, old.bid, false);
+    }
+
+    /// Prepare the same refund before committing it with an automated bid.
+    package MailRecord outbidRefund(const ref AuctionRecord old)
+    {
+        return addressMail(auctionLetter(old.bidder, old, AuctionMail.outbidded, old.bid), 0);
+    }
+
+    /// Notify the outbid bidder after an automated bid and its refund have both committed.
+    package void outbidRefundCommitted(const ref AuctionRecord old)
+    {
+        announceOutbid(old);
+        players.deliverTo(old.bidder, imported!"dmangos.protocol.mail".receivedMail());
+    }
+
+    private void announceOutbid(const ref AuctionRecord old)
+    {
+        players.deliverTo(old.bidder, imported!"dmangos.protocol.auction".bidderNotification(old, false));
     }
 
     /// The auctions over are settled (here only on the coordinator, or alone).
@@ -159,6 +191,8 @@ final class PostOffice
             lastMailCheck = now;
             settleOldMail();
         }
+        static if (!imported!"dmangos.clientversion".isTbc)
+            auctionBot.update(now);
     }
 
     /**

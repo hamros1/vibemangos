@@ -72,6 +72,18 @@
 	"char_delete_method": 0,
 	"char_delete_min_level": 0,
 	"mail_delivery_delay": 3600,
+	"auction_bot": {
+		"enabled": false,
+		"character": 0,
+		"houses": [1],
+		"interval_seconds": 300,
+		"duration_hours": 8,
+		"listings_per_house": 0,
+		"new_listings_per_house_per_scan": 10,
+		"bids_per_scan": 10,
+		"bid_budget_copper": 0,
+		"stock": []
+	},
 	"allow_player_commands": false,
 	"gm_command_log": "logs/gmcommand.log",
 	"gamemaster_list_only_active_gms": false,

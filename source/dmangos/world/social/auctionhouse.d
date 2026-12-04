@@ -87,6 +87,14 @@ struct AuctionRecord
         return outbid ? outbid : 1;
     }
 
+    /// The minimum accepted without buying out. Use a wide sum for items near the price cap.
+    ulong minimumBid() const pure nothrow @nogc @safe
+    {
+        import std.algorithm.comparison : max;
+
+        return max(startBid, ulong(bid) + outBid);
+    }
+
     /// The house's share of the bid: its `cutPercent`, times the server's cut rate (`AuctionRates.cut`).
     uint cut(const ref AuctionHouseEntry house, float rate = 1) const pure nothrow @nogc @safe
     {
