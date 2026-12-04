@@ -23,7 +23,8 @@ enum EnchantmentSlot : ubyte
 {
     permanent = 0,
     temporary = 1,
-    property0 = imported!"dmangos.clientversion".isTbc ? 8 : 3, /// the random property's first; then the next two
+    property0 = imported!"dmangos.clientversion".isWotlk ? 9 : imported!"dmangos.clientversion".isTbc ? 8 : 3, /// the random property's first; then the next two
+    suffix0 = imported!"dmangos.clientversion".isWotlk ? 7 : 6, /// 2.4.3's: the random suffix's first; then the next two
     socket0 = 2, /// 2.4.3's: the first socket's gem; then the next two
     socketBonus = 5, /// 2.4.3's: the sockets' bonus, set while every socket holds a gem of its colour
 }
@@ -32,7 +33,8 @@ enum EnchantmentSlot : ubyte
 enum uint metaSocketColor = 1;
 
 /// How many enchantment slots an item has, and the fields each takes (id, duration, charges).
-enum size_t enchantmentSlots = imported!"dmangos.clientversion".isTbc ? 11 : 7, fieldsPerSlot = 3;
+/// (3.3.5a's twelfth is the prismatic socket's, 6, before the random property's: TrinityCore 3.3.5 `EnchantmentSlot`.)
+enum size_t enchantmentSlots = imported!"dmangos.clientversion".isWotlk ? 12 : imported!"dmangos.clientversion".isTbc ? 11 : 7, fieldsPerSlot = 3;
 /// The random property's enchantments an item holds.
 enum size_t propertyEnchantmentSlots = 3;
 
