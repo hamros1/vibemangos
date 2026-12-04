@@ -50,8 +50,10 @@ packet with no handler is dropped silently.
   roll shows a count of 1).
 - Equip errors (the level's place, "none") and item text by item guid: done, not yet seen by a real client.
 - 12 enchantment slots for items (old rows are read): done, not yet seen by a real client.
-- Loot's sole-looter byte, game object reply's quest items. (3)
-- Guild bank list and log, `/ginfo`, petition query, GM ticket text, group invite name, party-leader chat type. (1)
+- Loot's sole-looter byte; the game object reply's quest items (the fields, sent empty: the data is not imported): done,
+  not yet seen by a real client.
+- Guild bank list and log, `/ginfo`, petition query, GM ticket text, group invite, party-leader chat: done, not yet seen
+  by a real client.
 - Arena team fields (7 per team), arena charter purchase, arena scoreboard (three ratings per team). (1, 4)
 - Battleground status and list (level bracket bytes; 3.3.5a's list with random battleground and holiday rewards). (4)
 - Explored zones: 128 words (Northrend areas). (4)

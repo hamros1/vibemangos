@@ -214,6 +214,9 @@ ubyte[] gameObjectQueryResponse(uint entry, const(GameObjectTemplate)* t) pure @
         w.put(value);
     static if (imported!"dmangos.clientversion".isTbc)
         w.put(t.size); // 2.4.3: its size
+    static if (imported!"dmangos.clientversion".isWotlk)
+        foreach (_; 0 .. 6)
+            w.put(uint(0)); // its quest items (`GameObjectStats::Unpack`, baaronz/decomp): not imported
     return w.data.dup;
 }
 
@@ -232,6 +235,9 @@ struct ClientChat
         ClientChat chat;
         chat.type = cast(ChatType) reader.read!uint;
         chat.language = cast(Language) reader.read!uint;
+        static if (imported!"dmangos.clientversion".isWotlk)
+            if (chat.type == ChatType.CHAT_MSG_PARTY_LEADER)
+                chat.type = ChatType.CHAT_MSG_PARTY; // (who leads is the server's to say)
         if (chat.type == ChatType.CHAT_MSG_WHISPER)
             chat.target = reader.readCString();
         else if (chat.type == ChatType.CHAT_MSG_CHANNEL)

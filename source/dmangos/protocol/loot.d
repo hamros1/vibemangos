@@ -74,11 +74,13 @@ Packet lootClearMoney()
     return Packet(Opcode.SMSG_LOOT_CLEAR_MONEY, null);
 }
 
-/// `SMSG_LOOT_MONEY_NOTIFY`: the looter's share of the coins.
-Packet lootMoneyNotify(uint copper)
+/// `SMSG_LOOT_MONEY_NOTIFY`: the looter's share of the coins. 3.3.5a's tells whether they are all its own (`sole`).
+Packet lootMoneyNotify(uint copper, bool sole = false)
 {
     ByteWriter w;
     w.put(copper);
+    static if (imported!"dmangos.clientversion".isWotlk)
+        w.put(ubyte(sole));
     return Packet(Opcode.SMSG_LOOT_MONEY_NOTIFY, w.data);
 }
 
