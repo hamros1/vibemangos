@@ -643,6 +643,27 @@ final class BattlegroundQueue
       }
     }
 
+    /// A rated team's group is kept in the waiting list until its last player leaves or accepts the invitation.
+    bool arenaTeamQueued(uint realm, uint team) const
+    {
+        static if (imported!"dmangos.clientversion".isTbc)
+            return ratedTeamWaiting(waiting[BattlegroundType.allArenas], realm, team);
+        else
+            return false;
+    }
+
+    private static bool ratedTeamWaiting(const ref Waiting[][2][bracketCount] brackets, uint realm, uint team)
+    {
+        if (!team)
+            return false;
+        foreach (ref bracket; brackets)
+            foreach (ref side; bracket)
+                foreach (g; side)
+                    if (g.rated && g.arenaTeam == team && g.players.length && g.players[0] >> 32 == realm)
+                        return true;
+        return false;
+    }
+
     /// What `port` answers: where the player goes, if it goes.
     struct Entry
     {
@@ -1401,6 +1422,13 @@ struct BattlegroundJoinResult
     ubyte error;
 }
 
+/// Arena team IDs are local to the realm encoded in the queue's player GUIDs.
+struct QueuedArenaTeam
+{
+    uint realm;
+    uint team;
+}
+
 /// ditto
 struct BattlegroundPort
 {
@@ -1588,6 +1616,12 @@ struct BattlegroundQueueHost
         return BattlegroundJoinResult(error);
     }
 
+    /// Whether this rated team is waiting for a match or still has outstanding invitations.
+    @Call bool arenaTeamQueued(const ref QueuedArenaTeam team)
+    {
+        return queue.arenaTeamQueued(team.realm, team.team);
+    }
+
     ///
     @Call void status(const ref BattlegroundPlayer r)
     {
@@ -1751,6 +1785,7 @@ unittest
         q.joinArena([11, 12, 13], [1, 1, 1], 0, 70, 3, true, 7, 1500, true);
         q.joinArena([21, 22, 23], [1, 1, 1], 1, 70, 3, true, 8, 1800, true);
         assert(q.copies.length == 1);
+        assert(q.arenaTeamQueued(0, 7));
         q.joinArena([31, 32, 33], [1, 1, 1], 0, 70, 3, true, 9, 1620, true);
         assert(q.copies.length == 2);
         const rated = q.copies[101];
@@ -1779,7 +1814,31 @@ unittest
         now += inviteTime;
         q.tick();
         assert(forfeits.length == 12, "the invitations run out: the first match's four others, the second's six");
+        assert(!q.arenaTeamQueued(0, 7));
     }
+}
+
+// The rated team stays locked during invitations, including when only one invited player remains.
+unittest
+{
+    BattlegroundQueue.Waiting[][2][bracketCount] brackets;
+    auto group = new BattlegroundQueue.Waiting;
+    group.type = BattlegroundType.allArenas;
+    group.arenaType = 2;
+    group.arenaTeam = 7;
+    group.players = [0x100000001UL, 0x100000002UL];
+    brackets[0][0] ~= group;
+
+    alias queued = BattlegroundQueue.ratedTeamWaiting;
+    assert(!queued(brackets, 1, 7), "a skirmish does not lock the team");
+    group.rated = true;
+    assert(queued(brackets, 1, 7));
+    assert(!queued(brackets, 2, 7) && !queued(brackets, 1, 8));
+    group.invitedTo = 10;
+    group.players = group.players[1 .. $];
+    assert(queued(brackets, 1, 7));
+    brackets[0][0] = null;
+    assert(!queued(brackets, 1, 7));
 }
 
 // Brackets of ten levels from the minimum; the last open-ended.

@@ -87,6 +87,7 @@ enum ArenaTeamError : uint
     ignoringYouS = 0x13,
     targetTooLowS = 0x15,
     tooManyMembersS = 0x16,
+    teamsLocked = 0x1D, /// WoW 2.4.3 build 8606 maps this command result to ERR_ARENA_TEAMS_LOCKED.
 }
 
 /// The events of `SMSG_ARENA_TEAM_EVENT` (`ArenaTeamEvents`).

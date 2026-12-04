@@ -741,9 +741,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         import dmangos.world.social.groupservice : LootTurnHost;
 
         services.provide!LootTurnHost((const(ubyte)[]) => LootTurnHost(groups, this));
-        services.provide!BattlegroundQueueHost((const(ubyte)[] state) =>
-            BattlegroundQueueHost(battlegroup is null ? newBattlegroundQueue() : battlegroup.queue, state,
-                battlegroup is null || battlegroup.host is this, this));
+        provideBattlegroundQueue();
         battlegrounds = new Battlegrounds(this);
         traps = new imported!"dmangos.world.objects.traps".Traps(this, battlegrounds, objectScripts_);
         conditions = new imported!"dmangos.world.data.worldconditions".WorldConditions(this, battlegrounds, dungeons, calendar,
@@ -1049,6 +1047,24 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             node = remote.node;
         if (node && node != nodeId)
             cluster.deliverRemote(node, guid, cast(ushort) opcode, body_);
+    }
+
+    private void provideBattlegroundQueue()
+    {
+        services.provide!BattlegroundQueueHost((const(ubyte)[] state) =>
+            BattlegroundQueueHost(battlegroup is null ? newBattlegroundQueue() : battlegroup.queue, state,
+                battlegroup is null || battlegroup.host is this, this));
+        static if (imported!"dmangos.clientversion".isTbc && !imported!"dmangos.clientversion".isWotlk)
+            cluster_.arenaTeamQueued = &queryArenaTeamQueued;
+    }
+
+    /// Ask the queue host about a team in this realm's GUID space.
+    private void queryArenaTeamQueued(uint team, void delegate(bool) reply)
+    {
+        import dmangos.world.instances.bgqueue : QueuedArenaTeam;
+
+        services.call!(BattlegroundQueueHost.arenaTeamQueued)(QueuedArenaTeam(cast(uint)(playerGuid(1) >> 32), team),
+            reply);
     }
 
     /// The battleground queue service, if it runs on this node (standalone it does).
