@@ -666,6 +666,20 @@ enum Opcode : uint
     MSG_QUERY_GUILD_BANK_TEXT = imported!"dmangos.clientversion".isWotlk ? 0x40A : 0x409,
     CMSG_SET_GUILD_BANK_TEXT = imported!"dmangos.clientversion".isWotlk ? 0x40B : 0x40A,             /// (2.4.3's) gems put in an item's sockets
     SMSG_TITLE_EARNED = 0x373,            /// (2.4.3's) a title learned (or lost)
+    // 2.4.3's Looking For Group tool (3.3.5a's numbers here are its Dungeon Finder's: handled in 2.4.3 only)
+    MSG_LOOKING_FOR_GROUP = 0x1FF,
+    CMSG_SET_LOOKING_FOR_GROUP = 0x200,
+    CMSG_LFG_SET_AUTOJOIN = 0x35C,
+    CMSG_LFG_CLEAR_AUTOJOIN = 0x35D,
+    CMSG_LFM_SET_AUTOFILL = 0x35E,
+    CMSG_LFM_CLEAR_AUTOFILL = 0x35F,
+    CMSG_CLEAR_LOOKING_FOR_GROUP = 0x363,
+    CMSG_CLEAR_LOOKING_FOR_MORE = 0x364,
+    CMSG_SET_LOOKING_FOR_MORE = 0x365,
+    CMSG_SET_LFG_COMMENT = 0x366,
+    SMSG_LFG_UPDATE = 0x36C,
+    SMSG_LFG_UPDATE_LFM = 0x36D,
+    SMSG_LFG_UPDATE_LFG = 0x36E,
     CMSG_SET_TITLE = 0x374,               /// (2.4.3's) the title shown chosen
     CMSG_CANCEL_MOUNT_AURA = 0x375,       /// (2.4.3's) the mount button pressed: off the mount
     CMSG_CANCEL_TEMP_ENCHANTMENT = 0x379, /// (2.4.3's) a worn item's temporary enchantment removed
