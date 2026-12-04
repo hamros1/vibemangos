@@ -71,7 +71,7 @@ def render():
              '  `applied` timestamp NOT NULL DEFAULT current_timestamp(),\n'
              '  PRIMARY KEY (`version`)\n'
              ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;\n']
-    parts += [table(t) for t in schema.TABLES]
+    parts += [table(t) for t in schema.TABLES if 'since' not in t]  # (a table a later migration makes)
     parts += list(schema.OWN.values())
     parts.append('-- What game masters edit is noted, so that the edits outlive an import (tools/world/edits.py).\n'
                  + schema.EDIT_TABLE + '\nDELIMITER //\n'

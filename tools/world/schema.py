@@ -1477,6 +1477,23 @@ TABLES = [
         dict(name='comment', sql='text', key=False, default=None, null=True, src=['Comment']),
         dict(name='gait', sql='tinyint(3) unsigned', key=False, default='0', null=False, src=[], since=4),
     ]),
+    # A spell an area gives (autocast) or allows, by quest progress, race, gender and another aura. Quest states are
+    # QuestPhaseState's bits: 1 not taken, 2 under way, 4 complete, 8 rewarded, 16 failed. From CMaNGOS's spell_area
+    # (quest_start_active: under way too, not only rewarded; quest_end: gone once rewarded) and TrinityCore's.
+    dict(name='area_spell', upstream='spell_area', since=6, columns=[
+        dict(name='spell', sql='int(10) unsigned', key=True, default=None, null=False, src=['spell']),
+        dict(name='area', sql='int(10) unsigned', key=True, default=None, null=False, src=['area']),
+        dict(name='quest_start', sql='int(10) unsigned', key=True, default='0', null=False, src=['quest_start']),
+        dict(name='quest_start_states', sql='tinyint(3) unsigned', key=True, default='8', null=False,
+             src=['quest_start_active'], expr='IF(`quest_start_active`, 30, 8)'),
+        dict(name='quest_end', sql='int(10) unsigned', key=False, default='0', null=False, src=['quest_end']),
+        dict(name='quest_end_states', sql='tinyint(3) unsigned', key=False, default='23', null=False, src=[]),
+        dict(name='condition_id', sql='mediumint(8) unsigned', key=False, default='0', null=False, src=['condition_id']),
+        dict(name='aura_spell', sql='int(11)', key=True, default='0', null=False, src=['aura_spell']),
+        dict(name='race_mask', sql='int(10) unsigned', key=True, default='0', null=False, src=['racemask']),
+        dict(name='gender', sql='tinyint(3) unsigned', key=True, default='2', null=False, src=['gender']),
+        dict(name='automatic', sql='tinyint(3) unsigned', key=False, default='0', null=False, src=['autocast']),
+    ]),
     dict(name='waypoint_path_name', upstream='waypoint_path_name', columns=[
         dict(name='path_id', sql='int(10) unsigned', key=True, default='0', null=False, src=['PathId']),
         dict(name='name', sql='varchar(300)', key=False, default=None, null=False, src=['Name']),
