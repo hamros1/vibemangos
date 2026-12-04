@@ -37,6 +37,16 @@ final class AuctionBot
         this.postOffice = postOffice;
     }
 
+    /**
+     * Whether `character` is the bot's. Auction mail to it is not sent: the gold and items the server gave the bot
+     * would otherwise pile up in a mailbox anyone logged in as it could empty.
+     */
+    bool owns(uint character)
+    {
+        const settings = env.settings.auctionBot;
+        return settings.enabled && character && character == settings.character;
+    }
+
     /// Runs on the realm's auction settlement node.
     void update(MonoTime now)
     {
@@ -261,7 +271,8 @@ unittest
         now += 51.seconds;
         world.postOffice.update(now);
         assert(db.loadAuctions(1).length == 2, "the normal auction settlement runs and the bot respects its listing cap");
-        assert(db.loadMail(bot).canFind!(m => m.itemGuid == offered.itemGuid));
+        assert(db.loadMail(bot).length == 0 && db.looseItem(offered.itemGuid).isNull,
+            "what the bot wins is not mailed to it: the item is gone");
         assert(db.loadMail(seller).canFind!(m => m.money == 105 + 5 - 5
             && m.subject == auctionMailSubject(offered, AuctionMail.successful)));
     }

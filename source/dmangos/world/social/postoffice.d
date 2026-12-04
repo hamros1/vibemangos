@@ -63,6 +63,14 @@ final class PostOffice
     void auctionMail(uint receiver, const ref AuctionRecord a, AuctionMail what, uint money, bool withItem,
         string body = null)
     {
+        static if (!imported!"dmangos.clientversion".isTbc)
+            if (auctionBot.owns(receiver))
+            {
+                // The bot's: server gold and stock nobody should collect. Its item goes; its gold is not made.
+                if (withItem && a.itemGuid)
+                    env.worldDatabase.deleteLooseItem(a.itemGuid);
+                return;
+            }
         auto m = auctionLetter(receiver, a, what, money);
         if (body.length)
         {
