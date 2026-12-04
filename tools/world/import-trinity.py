@@ -375,7 +375,15 @@ class Lists:
 
     def __init__(self, steps, texts, signals):
         self.steps, self.texts, self.signals = steps, texts, signals
-        self.made, self.rows = {}, []
+        self.made, self.rows, self.walks = {}, [], Walks()
+
+    def wrap(self, entry, rows, what):
+        """A relay script of steps made for a rule's action (a walk), for our events to start."""
+        key = (entry, what)
+        if key not in self.made:
+            self.rows.append((self.RELAY + len(self.rows) + 1, f'SmartAI {what} of {entry}', rows))
+            self.made[key] = self.rows[-1][0]
+        return self.made[key]
 
     def relay(self, entry, number, invoker):
         key = (entry, number, invoker)
@@ -390,7 +398,7 @@ class Lists:
             if s['event'] != 0 or low != high:  # (a random wait: not yet)
                 return None
             delay += low
-            made = list_step(s, entry, invoker, self.texts, self.signals)
+            made = list_step(s, entry, invoker, self.texts, self.signals, self.walks)
             if made is None:
                 return None
             rows += [dict(row, delay=delay) for row in (made if isinstance(made, list) else [made])]
@@ -399,6 +407,31 @@ class Lists:
         relay = self.RELAY + len(self.rows) + 1
         self.rows.append((relay, f'SmartAI timed list {number} of {entry}', rows))
         return relay
+
+
+class Walks:
+    """SmartAI's walks along a path (action 53, wp_start: run, path, repeat; quest, despawn time) as our movement
+    command along a `waypoint_path` (numbered PATH plus theirs, from `waypoint_data`). A walk that does not repeat stops
+    at its last point: that point's script (`creature_movement`, from POINT_SCRIPT) makes it stand, and despawn if
+    told to. A point's script also has the rules on reaching it (event 40) and on the walk's end (58). Left out: a run
+    (our paths cannot say so yet) and an escort quest."""
+    PATH, POINT_SCRIPT = 100000000, 16000000
+
+    def __init__(self):
+        self.ends, self.started, self.points = {}, {}, {}
+
+    def start(self, entry, s):
+        run, path, repeat = s['action_params']
+        quest, despawn = s['more']
+        if run or quest or not path:
+            return None
+        self.ends.setdefault(path, set()).add((bool(repeat), despawn))
+        self.started.setdefault(entry, set()).add(path)
+        return dict(command=20, data_long_1=2, data_long_2=self.PATH + path, data_long_3=2)
+
+    def add(self, path, point, steps):
+        """Steps for a point of a path (point None: its last)."""
+        self.points.setdefault((path, point), []).extend(steps)
 
 
 def list_buddy(s):
@@ -414,7 +447,7 @@ def list_buddy(s):
     return None
 
 
-def list_step(s, entry, invoker, texts, signals):
+def list_step(s, entry, invoker, texts, signals, walks=None):
     """A timed list's step (`s`), run by a creature of kind `entry`, as our relay steps: command, data and flags (a
     dict, or a list of them); None if ours have no like of it. Its target: itself (1), the relay's target (7: the
     invoker, if the call has one), or other creatures (`list_buddy`)."""
@@ -440,6 +473,8 @@ def list_step(s, entry, invoker, texts, signals):
         return dict(command=36, buddy=buddy, radius=radius, flags=1 if buddy else 0)
     if t != 1:
         return None
+    if kind == 53 and walks is not None:  # a walk along a path
+        return walks.start(entry, s)
     if kind == 66:  # face the way it was placed
         return dict(command=36, data_long_1=1, flags=4)
     if kind == 41:  # despawn, after p[0] milliseconds
@@ -461,6 +496,67 @@ GOSSIP = 6000000  # the number of a gossip script made from SmartAI rules: past 
 GOSSIP_CLOSING = 7000000  # this one if the option was made to close the menu too, so a re-run can put it back
 
 
+def walk_rules(rules, conditioned, texts, signals, lists):
+    """The rules on reaching a point of a walk (event 40: point, path; 0 for any) or its end (58), as steps of that
+    point's script, on every path the creature's kind starts. A rule comes only if all its actions do, and it has no
+    phase, chance or condition. The number of rules that came."""
+    walks, came = lists.walks, 0
+    for key, r in sorted(rules.items()):
+        if r['event'] not in (40, 58) or key in conditioned or r['phases'] or r['chance'] != 100 or r['flags'] & ~1:
+            continue
+        steps, step = [], r
+        while step is not None:
+            action = list_step(step, r['entry'], False, texts, signals, walks)
+            if action is None:
+                steps = None
+                break
+            steps += action if isinstance(action, list) else [action]
+            step = rules.get((r['entry'], step['link'])) if step['link'] else None
+            if step is not None and (step['event'] != 61 or (r['entry'], step['id']) in conditioned):
+                steps = None
+                break
+        point, path = r['event_params'][:2]
+        paths = [p for p in walks.started.get(r['entry'], ()) if path in (0, p)]
+        if not steps or not paths:
+            continue
+        came += 1
+        for p in paths:
+            walks.add(p, point if r['event'] == 40 and point else None, steps)
+    return came
+
+
+def write_walks(db, source, target, walks):
+    """The paths walked (`Walks`) into `waypoint_path`, with their points' scripts."""
+    scripts, rows = [], []
+    for path, ends in sorted(walks.ends.items()):
+        points = [int(x) for (x,) in db.run(f'SELECT point FROM {source}.waypoint_data WHERE id = {path} ORDER BY point')]
+        if not points:
+            continue
+        repeat, despawn = sorted(ends)[0]
+        for point in points:
+            steps = list(walks.points.get((path, point), []))
+            if point == points[-1]:
+                steps += walks.points.get((path, None), [])
+                if not repeat:  # the end: it stands (and despawns, if told to)
+                    steps.append(dict(command=20, data_long_1=0))
+                    if despawn:
+                        steps.append(dict(command=18, data_long_1=despawn))
+            number = walks.POINT_SCRIPT + len(scripts) + 1 if steps else 0
+            if steps:
+                scripts.append((number, f'SmartAI path {path} point {point}', steps))
+            rows.append(f'({walks.PATH + path}, {point}, {number})')
+    if not rows:
+        return
+    db.run(f'CREATE TEMPORARY TABLE {target}.walk_script (path_id int unsigned, point int unsigned, script_id int unsigned, '
+           f'PRIMARY KEY (path_id, point)); INSERT INTO {target}.walk_script VALUES ' + ', '.join(rows) + '; '
+           f'INSERT INTO {target}.waypoint_path (path_id, point, x, y, z, orientation, wait_ms, script_id, comment) '
+           f'SELECT w.path_id, d.point, d.position_x, d.position_y, d.position_z, IFNULL(d.orientation, 100), d.delay, '
+           f"w.script_id, 'TrinityCore waypoint_data' FROM {target}.walk_script w JOIN {source}.waypoint_data d "
+           f'ON d.id = w.path_id - {walks.PATH} AND d.point = w.point; DROP TEMPORARY TABLE {target}.walk_script')
+    write_scripts(db, target, 'creature_movement', scripts)
+    print(f'waypoint_path: {len(walks.ends)} paths walked by SmartAI added; {len(scripts)} point scripts')
+
+
 def gossip_step(s, entry, texts, signals, lists):
     """An action of a rule on a gossip option chosen (event 62) as our gossip script's steps (the creature the source,
     the player who chose it the target): a dict, a list of them, 'close' (the menu closes), or None."""
@@ -474,7 +570,7 @@ def gossip_step(s, entry, texts, signals, lists):
     if kind == 80 and t == 1 and not any(s['target_params']):  # a timed list: our relay script
         relay = lists.relay(entry, p[0], True)
         return None if relay is None else dict(command=45, data_long_1=relay)
-    return list_step(s, entry, True, texts, signals)
+    return list_step(s, entry, True, texts, signals, lists.walks)
 
 
 def gossip_rules(rules, conditioned, texts, signals, lists):
@@ -548,6 +644,9 @@ def smart_event(r, signals=None):
 def smart_action(r, event, texts, signals=None, lists=None):
     """Our action for a SmartAI rule's (`r`) under `event`: type and three parameters (or a list of such), or None."""
     kind, p, t = r['action'], r['action_params'], r['target']
+    if kind == 53 and lists is not None and t == 1 and not any(r['target_params']):  # a walk: a relay script to start it
+        walk = lists.walks.start(r['entry'], r)
+        return None if walk is None else (53, lists.wrap(r['entry'], [walk], f'walk {r["action_params"][1]}'), 15, 0)
     if kind == 80 and lists is not None and t == 1 and not any(r['target_params']):  # a timed list, run by itself:
         relay = lists.relay(r['entry'], p[0], event in WITH_INVOKER)  # our relay script, at the invoker
         return None if relay is None else (53, relay, 6 if event in WITH_INVOKER else 15, 0)
@@ -602,7 +701,8 @@ def behavior(db, source, target, write=True):
     difficulty comes, though TrinityCore runs it only in a dungeon: ours cannot say so yet."""
     columns = ('s.entryorguid, s.id, s.link, s.event_type, s.event_phase_mask, s.event_chance, s.event_flags, '
                's.event_param1, s.event_param2, s.event_param3, s.event_param4, s.action_type, s.action_param1, '
-               's.action_param2, s.action_param3, s.target_type, s.target_param1, s.target_param2, s.target_param3')
+               's.action_param2, s.action_param3, s.target_type, s.target_param1, s.target_param2, s.target_param3, '
+               's.action_param4, s.action_param5')
     rows = db.run(f'SELECT {columns} FROM {source}.smart_scripts s JOIN {source}.creature_template t ON t.entry = s.entryorguid '
                   f'JOIN {target}.added_creature a ON a.id = t.entry '
                   "WHERE s.source_type = 0 AND t.AIName = 'SmartAI' AND t.ScriptName = ''")
@@ -611,7 +711,7 @@ def behavior(db, source, target, write=True):
         v = [int(x) for x in row]
         rules[(v[0], v[1])] = dict(entry=v[0], id=v[1], link=v[2], event=v[3], phases=v[4], chance=v[5], flags=v[6],
                                    event_params=tuple(v[7:11]), action=v[11], action_params=tuple(v[12:15]),
-                                   target=v[15], target_params=tuple(v[16:19]))
+                                   target=v[15], target_params=tuple(v[16:19]), more=tuple(v[19:21]))
     conditioned = {(int(e), int(g) - 1) for e, g in db.run(
         f'SELECT SourceEntry, SourceGroup FROM {source}.conditions WHERE SourceTypeOrReferenceId = 22 AND SourceId = 0')}
     lines = {}
@@ -655,14 +755,17 @@ def behavior(db, source, target, write=True):
             cells += list(actions[i]) if i < len(actions) else [0, 0, 0, 0]
         events.append(cells + [len(events) + 1])
     made = gossip_rules(rules, conditioned, texts, signals, lists)
+    walked = walk_rules(rules, conditioned, texts, signals, lists)
     whole, groups = sum(1 for r in rules.values() if r['event'] != 61), texts.groups
     print(f'creature_ai_event: {len(events)} {"added" if write else "would be added"}, of {whole} SmartAI rules of '
           f'added creatures (and {len(rules) - whole} linked to); {len(groups)} random text groups; '
-          f'{len(lists.rows)} of {len(lists.made)} timed lists called as relay scripts; {len(made)} gossip option rules')
+          f'{len(lists.rows)} of {len(lists.made)} timed lists called as relay scripts; {len(made)} gossip option rules; '
+          f'{len(lists.walks.ends)} paths walked, {walked} rules on their points')
     if not write:
         return
     write_scripts(db, target, 'relay', lists.rows)
     write_gossip(db, source, target, made)
+    write_walks(db, source, target, lists.walks)
     names = ('id, creature_def_id, event_type, event_inverse_phase_mask, event_chance, event_flags, event_param_1, '
              'event_param_2, event_param_3, event_param_4, event_param_5, event_param_6, action_1_type, action_1_param_1, '
              'action_1_param_2, action_1_param_3, action_2_type, action_2_param_1, action_2_param_2, action_2_param_3, '
@@ -680,11 +783,13 @@ def timed_lists(db, source):
     """TrinityCore's timed action lists: their steps by list, in order."""
     steps = {}
     for row in db.run(f'SELECT entryorguid, event_type, event_param1, event_param2, action_type, action_param1, '
-                      f'action_param2, action_param3, target_type, target_param1, target_param2, target_param3 '
+                      f'action_param2, action_param3, target_type, target_param1, target_param2, target_param3, '
+                      f'action_param4, action_param5 '
                       f'FROM {source}.smart_scripts WHERE source_type = 9 ORDER BY entryorguid, id'):
         v = [int(x) for x in row]
         steps.setdefault(v[0], []).append(dict(event=v[1], event_params=(v[2], v[3]), action=v[4],
-                                               action_params=tuple(v[5:8]), target=v[8], target_params=tuple(v[9:12])))
+                                               action_params=tuple(v[5:8]), target=v[8], target_params=tuple(v[9:12]),
+                                               more=tuple(v[12:14])))
     return steps
 
 
@@ -951,6 +1056,8 @@ def behavior_only(args):
                f'DELETE FROM {target}.db_script_random WHERE id >= {TEXT_GROUP} AND type = 0; '
                f"DELETE FROM {target}.db_script WHERE kind = 'relay' AND id > {Lists.RELAY}; "
                f"DELETE FROM {target}.db_script WHERE kind = 'gossip' AND id > {GOSSIP}; "
+               f"DELETE FROM {target}.db_script WHERE kind = 'creature_movement' AND id > {Walks.POINT_SCRIPT}; "
+               f'DELETE FROM {target}.waypoint_path WHERE path_id > {Walks.PATH}; '
                f'UPDATE {target}.gossip_menu_option SET action_menu_id = 0 WHERE action_script_id > {GOSSIP_CLOSING}; '
                f'UPDATE {target}.gossip_menu_option SET action_script_id = 0 WHERE action_script_id > {GOSSIP}')
     behavior(db, source, target, write)
