@@ -211,7 +211,9 @@ void makePersistentArea(ref Caster caster, ref PersistentArea[] areas, const(Spe
     auto spot = new DynamicObject(context.nextTemporaryCounter(), caster.guid, spell.id, i, r, at);
     caster.map.addObject(spot);
     caster.map.observeGroundArea(spot, r);
-    const amplitude = spell.casting.amplitude[i] > 0 ? spell.casting.amplitude[i] : 1000;
+    int amplitude = spell.casting.amplitude[i] > 0 ? spell.casting.amplitude[i] : 1000;
+    if (auto p = caster.character) // 2.x: a hasted Blizzard ticks as often in its shorter time (`hasteOnDuration`)
+        amplitude = cast(int)(amplitude * p.spells.hasteOnDuration(spell));
     areas ~= PersistentArea(spot, spell, i, value, amplitude, amplitude, ms);
 }
 

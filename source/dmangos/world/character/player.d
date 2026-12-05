@@ -1767,6 +1767,22 @@ private:
             foreach (school; 1 .. 7)
                 values.set!PLAYER_FIELD_MOD_DAMAGE_DONE_POS(school, max(0, damagePower(stats, values, auras, 1 << school)));
             values.set!PLAYER_FIELD_MOD_HEALING_DONE_POS(max(0, healingPower(stats, values, auras)));
+            // The sheet's spell penetration (spell schools' share of `MOD_TARGET_RESISTANCE`, negative) and armor
+            // ignored (its physical share) (CMaNGOS-tbc `HandleModTargetResistance`).
+            enum int spellSchools = 0x7E, physical = 1;
+            values.set!PLAYER_FIELD_MOD_TARGET_RESISTANCE(auras.totalByMiscMask(AuraType.modTargetResistance, spellSchools));
+            values.set!PLAYER_FIELD_MOD_TARGET_PHYSICAL_RESISTANCE(
+                auras.totalByMiscMask(AuraType.modTargetResistance, physical));
+        }
+        static if (imported!"dmangos.clientversion".isTbc && !imported!"dmangos.clientversion".isWotlk)
+        {
+            // The sheet's mana a second, not casting and casting: spirit's (with its auras), and mana per five
+            // seconds; casting, of spirit's the share `MOD_MANA_REGEN_INTERRUPT` keeps (CMaNGOS-tbc `UpdateManaRegen`).
+            const perFive = (auras.totalByMisc(AuraType.modPowerRegen, Power.mana) + stats.manaPer5) / 5.0f;
+            const spirit = spiritManaPerSecond() * powerRegenFactor(Power.mana);
+            const kept = min(max(auras.total(AuraType.modManaRegenInterrupt), 0), 100);
+            values.set!PLAYER_FIELD_MOD_MANA_REGEN(perFive + spirit);
+            values.set!PLAYER_FIELD_MOD_MANA_REGEN_INTERRUPT(perFive + spirit * kept / 100.0f);
         }
     }
 

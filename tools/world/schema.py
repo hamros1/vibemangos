@@ -74,6 +74,22 @@ TABLES = [
         dict(name='flags', sql='int(10) unsigned', key=False, default='0', null=False, src=['Flags']),
     ] + [dict(name=f'{c}_{i}', sql='int(11)' if c == 'value' else 'int(10) unsigned', key=False, default='0',
               null=False, src=[f'{c.title()}_{i}']) for c in ('variable', 'op', 'value') for i in range(8)]),
+    # 2.4.3's discoveries: a recipe learned, by its chance in percent, from crafting a discovery spell (`required_spell`)
+    # or, with none, any discovery craft of the recipe's skill line.
+    dict(name='skill_discovery', upstream='skill_discovery_template', since=12, columns=[
+        dict(name='spell_id', sql='int(10) unsigned', key=True, default=None, null=False, src=['spellId']),
+        dict(name='required_spell', sql='int(10) unsigned', key=True, default='0', null=False, src=['reqSpell']),
+        dict(name='chance', sql='float', key=False, default='0', null=False, src=['chance']),
+    ]),
+    # 2.4.3's specialists' extra yields: a craft makes up to `max_count` more, by its chance in percent, for one who knows
+    # `required_specialization` (Elixir Master, Potion Master, Transmutation Master).
+    dict(name='skill_extra_item', upstream='skill_extra_item_template', since=12, columns=[
+        dict(name='spell_id', sql='int(10) unsigned', key=True, default=None, null=False, src=['spellId']),
+        dict(name='required_specialization', sql='int(10) unsigned', key=False, default='0', null=False,
+             src=['requiredSpecialization']),
+        dict(name='chance', sql='float', key=False, default='0', null=False, src=['additionalCreateChance']),
+        dict(name='max_count', sql='int(10) unsigned', key=False, default='0', null=False, src=['additionalMaxNum']),
+    ]),
     dict(name='creature_ai_event', upstream='creature_ai_scripts', columns=[
         dict(name='id', sql='int(10) unsigned', key=True, default=None, null=False, src=['id']),
         dict(name='creature_def_id', sql='int(11)', key=False, default='0', null=False, src=['creature_id']),

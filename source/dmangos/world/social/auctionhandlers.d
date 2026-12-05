@@ -75,6 +75,15 @@ final class Auctioneer
         return postOffice.auctionHouse(houseId);
     }
 
+    /// The listings of linked house `houseId`, those of its side's other cities' houses among them.
+    AuctionRecord[] linkedAuctions(uint houseId)
+    {
+        import std.algorithm : filter;
+        import std.array : array;
+
+        return env.worldDatabase.loadAuctions(0).filter!(a => linkedHouse(a.houseId) == houseId).array;
+    }
+
     /// Tells the client how an auction command went (`SMSG_AUCTION_COMMAND_RESULT`).
     void sendAuctionResult(uint id, AuctionAction action, AuctionError error, uint inventoryError = 0,
         const(AuctionRecord)* auction = null)
@@ -155,7 +164,7 @@ final class Auctioneer
         if (house is null)
             return;
         auto found = env.worldDatabase.auctionById(id);
-        if (found.isNull || found.get.houseId != house.houseId || found.get.owner == me.player.data.guid)
+        if (found.isNull || linkedHouse(found.get.houseId) != house.houseId || found.get.owner == me.player.data.guid)
             return sendAuctionResult(0, AuctionAction.bidPlaced, AuctionError.bidOwn);
         const a = found.get;
         // Not on an auction of another character of this account.
@@ -250,7 +259,7 @@ final class Auctioneer
         if (house is null)
             return;
         AuctionRecord[] mine;
-        foreach (ref a; env.worldDatabase.loadAuctions(house.houseId))
+        foreach (ref a; linkedAuctions(house.houseId))
             if (a.owner == me.player.data.guid)
                 mine ~= a;
         sendAuctionList(imported!"dmangos.protocol.auction".AuctionList.owner, mine, listFrom);
@@ -265,7 +274,7 @@ final class Auctioneer
         if (house is null)
             return;
         AuctionRecord[] wanted, mine;
-        foreach (ref a; env.worldDatabase.loadAuctions(house.houseId))
+        foreach (ref a; linkedAuctions(house.houseId))
         {
             if (outbid.canFind(a.id))
                 wanted ~= a;
@@ -297,7 +306,7 @@ final class Auctioneer
         if (house is null)
             return;
         AuctionRecord[] found;
-        foreach (ref a; env.worldDatabase.loadAuctions(house.houseId))
+        foreach (ref a; linkedAuctions(house.houseId))
         {
             const proto = a.itemEntry in env.worldData.items;
             if (proto is null)

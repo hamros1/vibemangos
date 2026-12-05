@@ -67,6 +67,29 @@ final class Tickets
     }
 
     /**
+     * 2.4.3: the player reports a spammer (`CMSG_COMPLAIN`: 0 a letter, 1 a chat message; the spammer's guid, then what
+     * of it): logged for the game masters, and acknowledged (CMaNGOS-tbc `HandleComplainOpcode`). The client itself
+     * ignores the spammer's chat, or deletes its letters.
+     */
+    @Handles(Opcode.CMSG_COMPLAIN, WorldState.inWorld)
+    void handleComplain(ref imported!"dmangos.bytes".ByteReader request)
+    {
+        if (request.remaining >= 9)
+        {
+            const kind = request.read!ubyte;
+            const spammer = request.read!ulong;
+            info!"%s reports %s spam from guid %s"(me.player.data.name, kind == 0 ? "mail" : "chat", spammer);
+        }
+        me.deliver(imported!"dmangos.protocol.ticket".complainResult());
+    }
+
+    /// 2.4.3: a game master survey's answers (`CMSG_GMSURVEY_SUBMIT`): taken, kept nowhere (as the cores).
+    @Handles(Opcode.CMSG_GMSURVEY_SUBMIT, WorldState.inWorld)
+    void handleSurveySubmit(ref imported!"dmangos.bytes".ByteReader request)
+    {
+    }
+
+    /**
      * The player asks for help: its pending ticket goes (closed), and a new one is made with its words and
      * where it stands; the GM channel hears of it ("GmTicket:1:id:level:name").
      */

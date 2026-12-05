@@ -19,6 +19,12 @@ enum TicketAnswer : ubyte
     systemStatus,
 }
 
+/// 2.4.3's `SMSG_COMPLAIN_RESULT`: the spam report received (0).
+Packet complainResult()
+{
+    return Packet(Opcode.SMSG_COMPLAIN_RESULT, [ubyte(0)]);
+}
+
 /// A ticket answer that is only its result code (`SMSG_GMTICKET_CREATE`, `_UPDATETEXT`, `_DELETETICKET`,
 /// `_GETTICKET` without a ticket, `_SYSTEMSTATUS`).
 Packet ticketResult(TicketAnswer answer, uint result)

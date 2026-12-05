@@ -96,7 +96,7 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
 
     Aura made(int lasts)
     {
-        auto aura = makeAura(spell, caster.guid, caster.level, lasts, !hostile, a.values);
+        auto aura = hastened(makeAura(spell, caster.guid, caster.level, lasts, !hostile, a.values), p, spell);
         aura.detachedChannel = detached;
         if (aura.charges) // (`SPELLMOD_CHARGES`: Improved Shield Block)
             aura.charges = caster.spellMod(SpellModOp.charges, spell, aura.charges);
@@ -391,19 +391,35 @@ package(dmangos.world) bool channelAuraActive(UnitRef victim, Aura aura, bool al
     return false;
 }
 
+/// 2.x: `aura` of player `p`'s hasted channel ticks as often in its shorter time (`hasteOnDuration`).
+private Aura hastened(P)(Aura aura, P p, const(SpellInfo)* spell)
+{
+    const haste = p is null ? 1 : p.spells.hasteOnDuration(spell);
+    if (haste != 1)
+        foreach (j; 0 .. 3)
+            if (aura.period[j] > 0)
+                aura.period[j] = aura.periodTimer[j] = cast(int)(aura.period[j] * haste);
+    return aura;
+}
+
 private uint creaturePeriodicDamage(UnitRef victim, const(SpellInfo)* spell, uint level, uint amount, int resistance)
 {
     import std.random : uniform;
     import dmangos.world.combat : armorReducedDamage, partiallyResisted;
     import dmangos.world.spells.casting : isBinarySpell;
 
-    const school = spell.casting.school;
+    import dmangos.world.combat : resilienceReduced;
+
+    const school = spell.casting.school, fighter = victim.fighter;
+    uint damage;
     if (school == 0)
-        return spell.isBleed ? amount : cast(uint) armorReducedDamage(level, victim.fighter.armor, amount);
-    if (school == 1)
-        return amount;
-    return partiallyResisted(amount, resistance, level, victim.fighter, isBinarySpell(*spell),
-        uniform!"[]"(1u, 10000u, victim.map.random)).damage;
+        damage = spell.isBleed ? amount : cast(uint) armorReducedDamage(level, fighter.armor, amount);
+    else if (school == 1)
+        damage = amount;
+    else
+        damage = partiallyResisted(amount, resistance, level, fighter, isBinarySpell(*spell),
+            uniform!"[]"(1u, 10000u, victim.map.random)).damage;
+    return resilienceReduced(damage, fighter, spell.casting.dmgClass); // (2.x's resilience)
 }
 
 /**
@@ -583,7 +599,10 @@ void manaLeechTick(ref Caster caster, UnitRef victim, Aura aura, size_t i, uint 
             || !unitPower(victim, cast(Power) kind, now))
         return;
     const power = cast(Power) kind;
-    const drained = now < amount ? now : amount;
+    // (2.x's resilience: a drain of mana less)
+    const reduced = power == Power.mana
+        ? imported!"dmangos.world.combat".resilienceReduced(amount, victim.fighter, aura.spell.casting.dmgClass) : amount;
+    const drained = now < reduced ? now : reduced;
     changeUnitPower(caster, victim, power, -cast(int) drained);
     if (auto p = caster.character)
         p.classRules.manaDrained(victim, aura, drained); // Improved Drain Mana

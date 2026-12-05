@@ -94,6 +94,9 @@ final class Contacts
         ignoreLimit, SocialFlag;
 
     private ubyte[ulong] social; // guid -> `SocialFlag`s
+    private string[ulong] notes; // 2.4.3's: guid -> its note
+    /// A note's most (the cores' column's).
+    private enum size_t noteLimit = 48;
 
     /// Loads the player's friends and ignored players.
     package(dmangos.world) void loadSocial()
@@ -101,8 +104,13 @@ final class Contacts
         import dmangos.world.objects : HighGuid, makeGuid;
 
         social = null;
+        notes = null;
         foreach (row; env.worldDatabase.loadSocial(me.player.data.guid))
+        {
             social[ids.playerGuid(row.other)] |= row.flags; // rows of older servers may split them
+            if (row.note.length)
+                notes[ids.playerGuid(row.other)] = row.note;
+        }
     }
 
     /// Whether this player ignores `guid` (see also `OnlinePlayer.ignores`).
@@ -125,7 +133,7 @@ final class Contacts
         foreach (guid, flags; social)
         {
             if (flags & SocialFlag.friend)
-                friends ~= Friend(guid, friendInfo(guid));
+                friends ~= Friend(guid, friendInfo(guid), notes.get(guid, ""));
             if (flags & SocialFlag.ignored)
                 ignored ~= guid;
         }
@@ -175,7 +183,7 @@ final class Contacts
 
     /// The player adds a friend: by name, of the player's faction (unless allowed), not itself, not twice.
     @Handles(Opcode.CMSG_ADD_FRIEND, WorldState.inWorld)
-    void handleAddFriend(const ClientPlayerName request)
+    void handleAddFriend(const imported!"dmangos.protocol.social".ClientAddFriend request)
     {
         import dmangos.world.objects : HighGuid, makeGuid;
         import dmangos.world.core.names : normalizedName;
@@ -196,9 +204,41 @@ final class Contacts
         if (countWith(SocialFlag.friend) >= friendLimit)
             return me.deliver(friendStatus(FriendsResult.listFull, guid));
         setSocial(guid, cast(ubyte)(social.get(guid, 0) | SocialFlag.friend));
+        string note;
+        static if (imported!"dmangos.clientversion".isTbc)
+            setNote(guid, note = clipped(request.note));
         const state = friendInfo(guid);
         me.deliver(friendStatus(state.status != FriendStatus.offline
-            ? FriendsResult.addedOnline : FriendsResult.addedOffline, guid, state));
+            ? FriendsResult.addedOnline : FriendsResult.addedOffline, guid, state, note));
+    }
+
+    /// 2.4.3: the player writes a friend's note (CMaNGOS-tbc `HandleSetContactNotesOpcode`).
+    @Handles(Opcode.CMSG_SET_CONTACT_NOTES, WorldState.inWorld)
+    void handleSetContactNotes(const imported!"dmangos.protocol.social".ClientSetContactNotes request)
+    {
+        static if (imported!"dmangos.clientversion".isTbc)
+            if (befriends(request.guid))
+                setNote(request.guid, clipped(request.note));
+    }
+
+    private void setNote(ulong guid, string note)
+    {
+        if (note.length)
+            notes[guid] = note;
+        else
+            notes.remove(guid);
+        env.worldDatabase.saveSocialNote(me.player.data.guid, cast(uint) guid, note);
+    }
+
+    /// A note within its most, cut at a whole character.
+    private static string clipped(string note)
+    {
+        import std.utf : stride;
+
+        size_t end;
+        while (end < note.length && end + stride(note, end) <= noteLimit)
+            end += stride(note, end);
+        return note[0 .. end].idup;
     }
 
     @Handles(Opcode.CMSG_DEL_FRIEND, WorldState.inWorld)
@@ -292,6 +332,8 @@ final class Contacts
         else
             social.remove(guid);
         env.worldDatabase.saveSocial(me.player.data.guid, cast(uint) guid, flags);
+        if (!(flags & SocialFlag.friend) && guid in notes)
+            setNote(guid, null); // a friend no more (still ignored): no note
     }
 }
 
@@ -327,6 +369,15 @@ unittest
         return w.data.dup;
     }
 
+    ubyte[] friend(string n) // 2.4.3's carries a note
+    {
+        ByteWriter w;
+        w.putCString(n);
+        static if (imported!"dmangos.clientversion".isTbc)
+            w.putCString("tank");
+        return w.data.dup;
+    }
+
     FriendsResult statusResult(TestClient* c)
     {
         foreach (p; c.read())
@@ -335,14 +386,22 @@ unittest
         return FriendsResult.dbError;
     }
 
-    anduin.write(Opcode.CMSG_ADD_FRIEND, name("jaina"));
+    anduin.write(Opcode.CMSG_ADD_FRIEND, friend("jaina"));
     assert(statusResult(&anduin) == FriendsResult.addedOnline);
     assert(db.loadSocial(7).length == 1, "saved");
-    anduin.write(Opcode.CMSG_ADD_FRIEND, name("Jaina"));
+    static if (imported!"dmangos.clientversion".isTbc) // 2.4.3's note, kept and rewritten
+    {
+        import dmangos.protocol.social : ClientSetContactNotes;
+
+        assert(db.loadSocial(7)[0].note == "tank");
+        anduin.write(Opcode.CMSG_SET_CONTACT_NOTES, ClientSetContactNotes(jainaGuid, "healer"));
+        assert(db.loadSocial(7)[0].note == "healer");
+    }
+    anduin.write(Opcode.CMSG_ADD_FRIEND, friend("Jaina"));
     assert(statusResult(&anduin) == FriendsResult.already);
-    anduin.write(Opcode.CMSG_ADD_FRIEND, name("Anduin"));
+    anduin.write(Opcode.CMSG_ADD_FRIEND, friend("Anduin"));
     assert(statusResult(&anduin) == FriendsResult.self);
-    anduin.write(Opcode.CMSG_ADD_FRIEND, name("Nobody"));
+    anduin.write(Opcode.CMSG_ADD_FRIEND, friend("Nobody"));
     assert(statusResult(&anduin) == FriendsResult.notFound);
 
     // Her logout and login are announced to him.

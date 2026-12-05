@@ -198,6 +198,10 @@ final class ChannelService : MemberDirectory
             if (auto channel = named())
                 channel.sendList(who);
             return;
+        case ChannelOp.memberCount:
+            if (auto channel = named())
+                channel.sendMemberCount(who);
+            return;
         case ChannelOp.password:
             if (auto channel = named())
                 channel.setPassword(who, c.arg);

@@ -88,6 +88,15 @@ package(dmangos.world):
         channelCommand(ChannelOp.list, request.channel);
     }
 
+    /// 2.4.3: how many are on a channel (CMaNGOS-tbc `HandleGetChannelMemberCount`).
+    @Handles(Opcode.CMSG_GET_CHANNEL_MEMBER_COUNT, WorldState.inWorld)
+    void handleGetChannelMemberCount(const ClientChannelName request)
+    {
+        static if (imported!"dmangos.clientversion".isTbc)
+            if (request.channel.length)
+                channelCommand(ChannelOp.memberCount, request.channel);
+    }
+
     @Handles(Opcode.CMSG_CHANNEL_PASSWORD, WorldState.inWorld)
     void handleChannelPassword(const ClientChannelPassword request)
     {

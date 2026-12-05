@@ -254,8 +254,11 @@ final class Professions
         }
     }
 
+    /// The enchanting and jewelcrafting skills (`SkillLine.dbc`).
+    private enum uint skillEnchanting = 333, skillJewelcrafting = 755;
+
     /**
-     * Whether a spell may work on the item aimed at (`targets.item`): disenchanting, or picking its lock.
+     * Whether a spell may work on the item aimed at (`targets.item`): disenchanting, prospecting, or picking its lock.
      * `start`: the cast is starting (the chance that the lock resists is rolled as it completes).
      */
     package(dmangos.world) SpellCastResult checkItemTarget(const(SpellInfo)* spell, const ref SpellTargets targets, uint castItem,
@@ -270,6 +273,34 @@ final class Professions
                 const item = me.trading.itemByGuid(targets.item);
                 if (item is null || !item.proto.details.disenchantId)
                     return SpellCastResult.cantBeDisenchanted;
+                // 2.4.3: its `RequiredDisenchantSkill` in enchanting (CMaNGOS-tbc `CheckItems`)
+                static if (imported!"dmangos.clientversion".isTbc)
+                    if (item.proto.details.requiredDisenchantSkill > 0
+                            && me.player.skillValue(skillEnchanting)[0] < item.proto.details.requiredDisenchantSkill)
+                        return SpellCastResult.lowCastLevel;
+                break;
+            }
+            case SpellEffect.enchantItem:
+            {
+                // 2.4.3: no lower item level than the spell's own (the ring enchants' 35: CMaNGOS-tbc `CheckItems`)
+                static if (imported!"dmangos.clientversion".isTbc)
+                    if (auto item = me.trading.itemByGuid(targets.item))
+                        if (item.proto.details.itemLevel < spell.casting.baseLevel)
+                            return SpellCastResult.lowLevel;
+                break;
+            }
+            case SpellEffect.prospecting:
+            {
+                // An ore that may be prospected, five of it, its `RequiredSkillRank` in jewelcrafting (CMaNGOS-tbc
+                // `CheckItems`)
+                enum uint itemFlagProspectable = 0x40000, oreUsed = 5;
+                const item = me.trading.itemByGuid(targets.item);
+                if (item is null || !(item.proto.flags & itemFlagProspectable))
+                    return SpellCastResult.cantBeProspected;
+                if (item.count < oreUsed)
+                    return SpellCastResult.needMoreItems;
+                if (me.player.skillValue(skillJewelcrafting)[0] < item.proto.requiredSkillRank)
+                    return SpellCastResult.lowCastLevel;
                 break;
             }
             case SpellEffect.openLock, SpellEffect.openLockItem:

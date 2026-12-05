@@ -504,6 +504,22 @@ package(dmangos.world):
             return SpellCastResult.notTrading;
         if (targets.item != tradeSlotTradedCount)
             return SpellCastResult.itemNotReady;
+        // 2.4.3: an enchant for one's own items only, a ring's (`SPELL_ATTR_EX2_ENCHANT_OWN_ITEM_ONLY`, 0x2000, or its
+        // enchantment's soulbound flag, 1: both in 2.4.3's client data; CMaNGOS-tbc `CheckItems`)
+        static if (imported!"dmangos.clientversion".isTbc)
+        {
+            import dmangos.world.spells.ids : SpellEffect;
+
+            enum uint enchantOwnItemOnly = 0x2000, enchantmentSoulbound = 1;
+            foreach (i; 0 .. 3)
+                if (spell.effect[i] == SpellEffect.enchantItem || spell.effect[i] == SpellEffect.enchantItemTemporary)
+                {
+                    const enchantment = env.clientData.spellItemEnchantments.lookup(cast(uint) spell.miscValue[i]);
+                    if ((spell.attributesEx2 & enchantOwnItemOnly)
+                            || (enchantment !is null && (enchantment.flags & enchantmentSoulbound)))
+                        return SpellCastResult.notTradeable;
+                }
+        }
         setTradeSpell(spell.id, castItemEntry ? me.itemUse.usingItemGuid : 0, castItemEntry);
         return SpellCastResult.dontReport;
     }

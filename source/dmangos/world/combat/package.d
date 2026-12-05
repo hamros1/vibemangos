@@ -728,8 +728,11 @@ float glanceChance(const Fighter attacker, const Fighter victim, AttackType type
     // `CalculateEffectiveGlanceChance`)
     enum int perPoint = imported!"dmangos.clientversion".isTbc ? 1 : 2;
     float chance;
+    // A wand class's base is its level below 30; 2.x's from 30 the others' 10 (the cores' estimate: CMaNGOS-tbc
+    // `CalculateEffectiveGlanceChance`), 1.12's 30.
+    enum int wandBaseFrom30 = imported!"dmangos.clientversion".isTbc ? 10 : 30;
     if (attacker.player && isWandUser(attacker.classId))
-        chance = (level < 30 ? level : 30) + difference * perPoint;
+        chance = (level < 30 ? level : wandBaseFrom30) + difference * perPoint;
     else
         chance = 10 + difference * perPoint;
     return clamp100(chance);
@@ -763,11 +766,35 @@ float critChance(const Fighter attacker, const Fighter victim, AttackType type) 
 }
 
 /// 2.4.3: what is left of a crit's damage against `resilience` percent of crits taken: twice that percent less, at
-/// most 25% less (CMaNGOS-tbc `Unit::CalculateCritAmount`'s TBC factor and cap). 1 in 1.12.
+/// most 30% less (patch 3.0.3: "increased from 30% to 33%", and the factor "from 2 times ... to 2.2 times"; the cores
+/// cap it at 25%). 1 in 1.12.
 float resilienceCritFactor(float resilience) pure nothrow @nogc @safe
 {
     const cut = 2 * resilience / 100;
-    return 1 - (cut > 0.25f ? 0.25f : cut);
+    return 1 - (cut > 0.30f ? 0.30f : cut);
+}
+
+/**
+ * 2.x: what is left of `amount` of a spell's damage over time (since 2.2.0) or power drained (since 2.4.0) against a
+ * victim's resilience: the percent it takes off being crit, of the spell's damage class (melee, ranged, else spell),
+ * off it. The cores' estimate (CMaNGOS-tbc `GetResilienceRatingDamageReduction`: the percent once, for both); 1.12
+ * has no resilience (every victim's 0).
+ */
+uint resilienceReduced(uint amount, const Fighter victim, uint damageClass) pure nothrow @nogc @safe
+{
+    enum uint melee = 2, ranged = 3;
+    const percent = victim.resilience[damageClass == melee ? 0 : damageClass == ranged ? 1 : 2];
+    if (percent <= 0)
+        return amount;
+    return cast(uint)(amount * (1 - (percent > 100 ? 100 : percent) / 100));
+}
+
+unittest
+{
+    Fighter victim;
+    assert(resilienceReduced(1000, victim, 1) == 1000);
+    victim.resilience = [10, 10, 12];
+    assert(resilienceReduced(1000, victim, 1) == 880 && resilienceReduced(1000, victim, 2) == 900, "the spell's class");
 }
 
 /// The classes that use wands: priests, mages and warlocks.
@@ -959,8 +986,11 @@ uint weaponDamage(const Fighter attacker, AttackType type, ref Random rng) @safe
 /// A glancing blow does 1% to 99% of the damage, less the better the defense.
 uint glanceAmount(const Fighter attacker, const Fighter victim, AttackType type, uint damage, ref Random rng) @safe
 {
-    const skill = weaponSkillValue(attacker, type, victim);
-    const difference = int(defenseSkillValue(victim, attacker)) - int(skill);
+    // 2.0.1: by the attacker's skill at most five a level, as the chance
+    static if (imported!"dmangos.clientversion".isTbc)
+        const difference = cappedSkillGap(attacker, victim, type);
+    else
+        const difference = int(defenseSkillValue(victim, attacker)) - int(weaponSkillValue(attacker, type, victim));
     if (difference < 0)
         return damage;
     const caster = isWandUser(attacker.classId) && attacker.player;

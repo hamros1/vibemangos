@@ -20,6 +20,11 @@ import dmangos.world.instances.bgqueue : BattlegroundQueue, BattlegroundStatus;
 /// `Arena Preparation`: until the doors open.
 enum uint spellArenaPreparation = 32727;
 
+/// The battleground event of the Shadow Sight orbs (the arena maps' spawns of 184663 and 184664), and when they come.
+enum ubyte eventShadowSight = 253;
+/// ditto: 90 s after the doors open (warcraft.wiki.gg, the audit's source; the event number is the cores' data)
+enum shadowSightAfter = imported!"core.time".seconds(90);
+
 /// `mangos_string`: "One minute", "Thirty seconds", "Fifteen seconds until the Arena battle begins!", "has begun!"
 enum uint arenaOneMinute = 701, arenaThirtySeconds = 702, arenaFifteenSeconds = 703, arenaBegun = 704;
 
@@ -36,10 +41,13 @@ final class ArenaRules : BattlegroundRules
     int[2] changes;
     /// Rated: players who left before the end, by side (each loses as its side would have).
     ulong[][2] deserted;
+    /// How long the doors have been open, until the Shadow Sight orbs come.
+    Duration sinceStart;
 
     override void transferState(ref BattlegroundState state)
     {
-        state.transfer(match.arenaType, match.rated, match.teams, match.ratings, match.realms, names, changes, deserted);
+        state.transfer(match.arenaType, match.rated, match.teams, match.ratings, match.realms, names, changes, deserted,
+            sinceStart);
     }
 
     /// The doors open: Arena Preparation off.
@@ -49,15 +57,24 @@ final class ArenaRules : BattlegroundRules
             copy.removeAuraOf(guid, spellArenaPreparation);
     }
 
-    /// Arriving before the doors open: Arena Preparation.
+    /// Arriving before the doors open: Arena Preparation, and every cooldown of 15 minutes or less over (warcraft.wiki
+    /// "Arena"; CMaNGOS-tbc `RemoveArenaSpellCooldowns`).
     override void playerArrived(Battleground copy, ulong guid)
     {
-        if (copy.status == BattlegroundStatus.waitJoin)
-            copy.castOn(guid, spellArenaPreparation);
+        if (copy.status != BattlegroundStatus.waitJoin)
+            return;
+        copy.castOn(guid, spellArenaPreparation);
+        copy.resetCooldownsOf(guid);
     }
 
     override void tick(Battleground copy, Duration elapsed)
     {
+        if (copy.status == BattlegroundStatus.inProgress && sinceStart < shadowSightAfter)
+        {
+            sinceStart += elapsed;
+            if (sinceStart >= shadowSightAfter)
+                copy.spawnEvent(eventShadowSight, 0, true);
+        }
         const w = winnerNow(copy);
         if (w != Winner.none || bothGone(copy))
             copy.end(w);

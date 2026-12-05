@@ -2299,7 +2299,17 @@ final class Pets
         if (totem is null)
             return;
         if (slot != uint.max)
+        {
             totems[slot] = totem.guid;
+            static if (imported!"dmangos.clientversion".isTbc) // the totem bar
+            {
+                import dmangos.world.spells.casting : duration;
+
+                const ms = me.spells.modDuration(spell, duration(*spell, env.clientData, me.player.data.level));
+                me.deliver(imported!"dmangos.protocol.pet".totemCreated(cast(ubyte) slot, totem.guid,
+                    ms > 0 ? ms : 0, spell.id));
+            }
+        }
         else
             loneTotem = totem.guid;
         checkpointSummons(true);

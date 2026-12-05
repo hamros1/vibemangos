@@ -67,6 +67,7 @@ enum Opcode : uint
     CMSG_ADD_FRIEND = 0x069,
     CMSG_DEL_FRIEND = 0x06A,
     SMSG_IGNORE_LIST = 0x06B,
+    CMSG_SET_CONTACT_NOTES = 0x06B, /// (2.4.3's, on 1.12's ignore list number) a friend's note written
     CMSG_ADD_IGNORE = 0x06C,
     CMSG_DEL_IGNORE = 0x06D,
     CMSG_GROUP_INVITE = 0x06E,
@@ -684,6 +685,16 @@ enum Opcode : uint
     CMSG_SET_TITLE = 0x374,               /// (2.4.3's) the title shown chosen
     CMSG_CANCEL_MOUNT_AURA = 0x375,       /// (2.4.3's) the mount button pressed: off the mount
     CMSG_CANCEL_TEMP_ENCHANTMENT = 0x379, /// (2.4.3's) a worn item's temporary enchantment removed
+    SMSG_TOTEM_CREATED = imported!"dmangos.clientversion".isWotlk ? 0x413 : 0x412,           /// (2.4.3's) the totem bar's slot filled
+    CMSG_OPT_OUT_OF_LOOT = imported!"dmangos.clientversion".isWotlk ? 0x409 : 0x408, /// (2.4.3's) "Pass on Loot"
+    CMSG_GET_CHANNEL_MEMBER_COUNT = imported!"dmangos.clientversion".isWotlk ? 0x3D4 : 0x3D3, /// (2.4.3's)
+    SMSG_CHANNEL_MEMBER_COUNT = imported!"dmangos.clientversion".isWotlk ? 0x3D5 : 0x3D4,     /// (2.4.3's)
+    CMSG_REPORT_PVP_AFK = imported!"dmangos.clientversion".isWotlk ? 0x3E4 : 0x3E3, /// (2.4.3's) a battleground player idle
+    CMSG_GMSURVEY_SUBMIT = 0x32A, /// (2.4.3's) a game master survey's answers
+    CMSG_COMPLAIN = imported!"dmangos.clientversion".isWotlk ? 0x3C7 : 0x3C6,       /// (2.4.3's) a spammer reported
+    SMSG_COMPLAIN_RESULT = imported!"dmangos.clientversion".isWotlk ? 0x3C8 : 0x3C7, /// (2.4.3's) ditto: received
+    SMSG_MOTD = 0x33D,            /// (2.4.3's) the message of the day
+    SMSG_INSPECT_TALENT = imported!"dmangos.clientversion".isWotlk ? 0x3F4 : 0x3F3, /// (2.4.3's) a player inspected, with its talents
     CMSG_TOTEM_DESTROYED = imported!"dmangos.clientversion".isWotlk ? 0x414 : 0x413,         /// (2.4.3's) a totem right-clicked away, by its slot
     SMSG_MOVE_SET_CAN_FLY = 0x343,     /// (2.4.3's) flying allowed, an order the client acknowledges
     SMSG_MOVE_UNSET_CAN_FLY = 0x344,
@@ -910,8 +921,10 @@ bool uniqueValues(E, aliases...)()
     return true;
 }
 
-static assert(uniqueValues!(Opcode, imported!"dmangos.clientversion".isTbc ? "" : "SMSG_INSTANCE_DIFFICULTY")(),
-    "two opcodes share a value"); // (1.12 has no instance difficulty: its number is 1.12's defense message's)
+static assert(uniqueValues!(Opcode, imported!"dmangos.clientversion".isTbc ? "" : "SMSG_INSTANCE_DIFFICULTY",
+    "CMSG_SET_CONTACT_NOTES")(), "two opcodes share a value");
+// (1.12 has no instance difficulty: its number is 1.12's defense message's; 2.4.3's contact notes take 1.12's ignore
+// list's, which 2.4.3 replaced by the contact list)
 static assert(uniqueValues!(CharacterResponse, "CHAR_DELETE_FAILED_GUILD_LEADER")(),
     "two character responses share a value");
 

@@ -1445,13 +1445,17 @@ unittest
     ByteWriter inspect;
     inspect.put(jaina.session.character.guid);
     anduin.write(Opcode.CMSG_INSPECT, inspect.data);
-    assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_INSPECT));
+    // 2.4.3's answer carries the talents
+    enum inspected = imported!"dmangos.clientversion".isTbc && !imported!"dmangos.clientversion".isWotlk
+        ? Opcode.SMSG_INSPECT_TALENT : Opcode.SMSG_INSPECT;
+    assert(opcodesOf(anduin.read()).canFind(inspected));
 
     auto thrall = loggedIn(context, db, 9, "Thrall", anduin.session.character.position, race: raceOrc);
     ByteWriter enemy;
     enemy.put(thrall.session.character.guid);
     anduin.write(Opcode.CMSG_INSPECT, enemy.data);
-    assert(!opcodesOf(anduin.read()).canFind(Opcode.SMSG_INSPECT));
+    // 1.12: never the other faction's; 2.4.3: one not hostile (neither flagged for PvP here)
+    assert(opcodesOf(anduin.read()).canFind(inspected) == imported!"dmangos.clientversion".isTbc);
 }
 
 /// An item's name asked for; a bug report kept; a whisperer told it is ignored.

@@ -621,6 +621,7 @@ final class CharacterStatements
         prepareLootCoins();
         prepareLootAwards();
         prepareCharacterNames();
+        prepareSocialNotes();
         prepareArenaResults();
     }
 
@@ -1117,17 +1118,36 @@ final class CharacterStatements
     SocialRow[] loadSocial(uint player)
     {
         SocialRow[] rows;
-        foreach (row; characters.query!"SELECT friend, flags FROM character_social WHERE guid = ?"(player))
-            rows ~= SocialRow(row.get!uint(0), cast(ubyte) row.get!uint(1));
+        foreach (row; characters.query!"SELECT friend, flags, note FROM character_social WHERE guid = ?"(player))
+            rows ~= SocialRow(row.get!uint(0), cast(ubyte) row.get!uint(1), row.get!string(2));
         return rows;
     }
 
-    /// See `WorldDatabase.saveSocial`. Its flags are part of the key: the row goes and comes back.
+    /**
+     * See `WorldDatabase.saveSocial`. Its flags are part of the key: the row with the new flags is written (its note
+     * kept) before the others go.
+     */
     void saveSocial(uint player, uint other, ubyte flags)
     {
-        characters.execute!"DELETE FROM character_social WHERE guid = ? AND friend = ?"(player, other);
         if (flags)
-            characters.execute!"INSERT INTO character_social (guid, friend, flags) VALUES (?, ?, ?)"(player, other, flags);
+            characters.execute!("INSERT IGNORE INTO character_social (guid, friend, flags, note) "
+                ~ "SELECT ?, ?, ?, COALESCE(MAX(note), '') FROM character_social WHERE guid = ? AND friend = ?")(
+                player, other, flags, player, other);
+        characters.execute!"DELETE FROM character_social WHERE guid = ? AND friend = ? AND flags <> ?"(player, other,
+            flags);
+    }
+
+    /// See `WorldDatabase.saveSocialNote`.
+    void saveSocialNote(uint player, uint other, string note)
+    {
+        characters.execute!"UPDATE character_social SET note = ? WHERE guid = ? AND friend = ?"(note, player, other);
+    }
+
+    /// 2.4.3's notes on friends (`character_social.note`, as the cores' 2.4.3 schemas have it), added at each start.
+    private void prepareSocialNotes()
+    {
+        characters.execute!("ALTER TABLE character_social ADD COLUMN IF NOT EXISTS "
+            ~ "note VARCHAR(48) NOT NULL DEFAULT ''")();
     }
 
     /// See `WorldDatabase.isIgnoring`.

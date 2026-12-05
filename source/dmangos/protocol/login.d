@@ -128,6 +128,21 @@ Packet calendarPendingNone()
     return Packet(Opcode.SMSG_CALENDAR_SEND_NUM_PENDING, w.data);
 }
 
+/// 2.4.3's `SMSG_MOTD`: the message of the day, its lines' count, then each (CMaNGOS-tbc `SendMotd`).
+Packet motd(const(string)[] lines)
+{
+    ByteWriter w;
+    w.put(cast(uint) lines.length);
+    foreach (line; lines)
+        w.putCString(line);
+    return Packet(Opcode.SMSG_MOTD, w.data);
+}
+
+unittest
+{
+    assert(motd(["Hi", "x"]).body_ == [2, 0, 0, 0, 'H', 'i', 0, 'x', 0]);
+}
+
 /// `SMSG_FEATURE_SYSTEM_STATUS` (2.2.0): complaints enabled (and ignoring the complained-of), voice chat off.
 Packet featureSystemStatus()
 {

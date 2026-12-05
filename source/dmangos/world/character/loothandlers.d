@@ -917,6 +917,17 @@ package(dmangos.world):
         me.flushInventory(true);
     }
 
+    /// 2.4.3: the player passes on every roll, for this session (the cores' `m_PassOnGroupLoot`).
+    package(dmangos.world) bool passOnLoot;
+
+    /// 2.4.3's "Pass on Loot" (`CMSG_OPT_OUT_OF_LOOT`: whether, a uint).
+    @Handles(Opcode.CMSG_OPT_OUT_OF_LOOT, WorldState.inWorld)
+    void handleOptOutOfLoot(const imported!"dmangos.protocol.client".ClientOptOutOfLoot request)
+    {
+        static if (imported!"dmangos.clientversion".isTbc)
+            passOnLoot = request.optOut != 0;
+    }
+
     /// See `Looter.canUseItem`.
     public bool canUseItem(uint entry)
     {

@@ -138,9 +138,10 @@ uint auctionDuration(uint seconds, const AuctionRates rates = AuctionRates.init)
 }
 
 /**
- * The auction house of an auctioneer of faction template `factionTemplate`:
- * the city's house (Stormwind's, Ironforge's, Darnassus', Undercity's, Thunder Bluff's,
- * Orgrimmar's) or the goblins' neutral one; by the template's faction groups for others.
+ * The auction house of an auctioneer of faction template `factionTemplate`: its side's, the Alliance's (Stormwind's,
+ * 1) or the Horde's (Orgrimmar's, 6), or the goblins' neutral one (7); by the template's faction groups for others.
+ * A side's cities share their listings since patch 1.9.0 (warcraft.wiki.gg "Auction House"; the cores' three houses);
+ * their AuctionHouse.dbc rates are the same.
  */
 uint auctionHouseFor(uint factionTemplate, uint factionGroupMask) pure nothrow @nogc @safe
 {
@@ -149,13 +150,13 @@ uint auctionHouseFor(uint factionTemplate, uint factionGroupMask) pure nothrow @
     {
     case 12: return 1;   // human
     case 29: return 6;   // orc, and generic for horde
-    case 55: return 2;   // dwarf/gnome, and generic for alliance
-    case 68: return 4;   // undead
-    case 80: return 3;   // night elf
-    case 104: return 5;  // trolls
+    case 55: return 1;   // dwarf/gnome, and generic for alliance
+    case 68: return 6;   // undead
+    case 80: return 1;   // night elf
+    case 104: return 6;  // trolls
     case 120: return 7;  // Booty Bay, neutral
     case 474: return 7;  // Gadgetzan, neutral
-    case 534: return 2;  // Alliance generic
+    case 534: return 1;  // Alliance generic
     case 855: return 7;  // Everlook, neutral
     default:
         if (factionGroupMask & groupAlliance)
@@ -164,6 +165,12 @@ uint auctionHouseFor(uint factionTemplate, uint factionGroupMask) pure nothrow @
             return 6;
         return 7;
     }
+}
+
+/// The linked house a listing of house `houseId` is shown at (`auctionHouseFor`): a city's, its side's.
+uint linkedHouse(uint houseId) pure nothrow @nogc @safe
+{
+    return houseId >= 1 && houseId <= 3 ? 1 : houseId >= 4 && houseId <= 6 ? 6 : houseId;
 }
 
 /// The subject of an auction mail: `item:randomProperty:what`.
@@ -187,6 +194,9 @@ unittest
     assert(auctionDeposit(stormwind, 24 * 60 * 60, 4, 1) == 0 && auctionDeposit(stormwind, 24 * 60 * 60, 4, 20) == 48);
     assert(auctionHouseFor(12, 0) == 1 && auctionHouseFor(29, 0) == 6 && auctionHouseFor(120, 0) == 7);
     assert(auctionHouseFor(1, 2) == 1 && auctionHouseFor(2, 4) == 6 && auctionHouseFor(3, 0) == 7);
+    // a side's cities share one house (patch 1.9.0)
+    assert(auctionHouseFor(55, 0) == 1 && auctionHouseFor(80, 0) == 1 && auctionHouseFor(68, 0) == 6);
+    assert(linkedHouse(3) == 1 && linkedHouse(4) == 6 && linkedHouse(7) == 7);
     assert(auctionMailSubject(a, AuctionMail.won) == "2589:0:1");
 
     // The server's rates: a doubled cut, a deposit at least 100 copper then halved, auctions half as long.

@@ -898,7 +898,10 @@ void powerBurn(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef vic
         spellDamage(caster, spell, victim, cast(uint)(lost / multiplier), spell.casting.school, SpellDamage(false));
         return;
     }
-    const burned = now < value ? now : cast(uint) value;
+    // (2.x's resilience: a burn of mana less)
+    const reduced = kind == Power.mana ? imported!"dmangos.world.combat".resilienceReduced(cast(uint) value,
+        victim.fighter, spell.casting.dmgClass) : cast(uint) value;
+    const burned = now < reduced ? now : reduced;
     changeUnitPower(caster, victim, cast(Power) kind, -cast(int) burned);
     const damage = cast(uint)(burned * multiplier);
     if (victim.combatGuid != caster.guid && mayHurt(caster, victim))
@@ -923,7 +926,9 @@ void powerDrain(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef vi
             || !unitPower(victim, cast(Power) kind, now))
         return;
     const power = cast(Power) kind;
-    const drained = now < value ? now : cast(uint) value;
+    const reduced = power == Power.mana ? imported!"dmangos.world.combat".resilienceReduced(cast(uint) value,
+        victim.fighter, spell.casting.dmgClass) : cast(uint) value; // (2.x's resilience)
+    const drained = now < reduced ? now : reduced;
     changeUnitPower(caster, victim, power, -cast(int) drained);
     const gainFactor = caster.powerType == power && victim.combatGuid != caster.guid ? effectMultiplier(caster, spell, i)
         : 1.0f;

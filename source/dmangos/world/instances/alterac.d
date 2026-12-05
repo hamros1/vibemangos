@@ -1,9 +1,10 @@
 /**
  * Alterac Valley's rules as patch 1.12 had them: graveyards and towers, mines, captains and generals.
  *
- * Killing the other side's general (Vanndar Stormpike, Drek'Thar) wins: the only way to. Reinforcements (600 a side,
- * lost by deaths, towers and captains) and the end's honor for towers and captains still standing came with patch
- * 2.3.0 (13 November 2007): the 1.12.1 client's WorldStateUI.dbc has no reinforcement counter for the valley either.
+ * Killing the other side's general (Vanndar Stormpike, Drek'Thar) wins: in 1.12 the only way to. Reinforcements (600
+ * a side, lost by deaths, towers and captains, gained by mines held) came with patch 2.3.0 (13 November 2007), as did
+ * four-minute captures: 2.4.3's rules, here under `isTbc`; the 1.12.1 client's WorldStateUI.dbc has no reinforcement
+ * counter for the valley.
  *
  * Fifteen nodes: seven graveyards (Snowfall in the middle starts neutral) and eight towers, four a side. A
  * player who opens an enemy (or neutral) node's banner assaults it: five minutes later (as for Snowfall's
@@ -57,11 +58,24 @@ enum ubyte ownerAlliance = 0, ownerHorde = 1, ownerNeutral = 2;
 /// A node's state (`AVStates`).
 enum ubyte stateAssaulted = 0, stateHeld = 1;
 
-/// Reinforcements: at the start, the warning, and what a captain and a tower cost.
+/// Reinforcements (patch 2.3.0): at the start, the warning below, and what a captain and a tower cost (a death costs
+/// one); a held mine's gain, one each tick. The numbers are the cores' (CMaNGOS-tbc `BattleGroundAV.h`); the counters
+/// are 2.4.3's WorldStateUI.dbc's for map 30 (3127 the Alliance's, 3128 the Horde's, shown by 3134 and 3133).
+enum int reinforcementsAtStart = 600, reinforcementsNearLoss = 120, reinforcementsCaptain = 100,
+    reinforcementsTower = 75;
+/// ditto
+enum Duration mineTick = 45.seconds;
+/// ditto
+immutable uint[2] stateReinforcements = [3127, 3128], stateShowReinforcements = [3134, 3133];
+/// ditto: "The Alliance (Horde) Team is running out of reinforcements!", and its sound (the cores' guess)
+immutable uint[2] stringNearLoss = [787, 788];
+/// ditto
+enum uint soundNearLoss = 8456;
 
 /// How long an assault takes; Snowfall's first, from neutral: five minutes each in 1.12 (patch 2.3.0: "Towers and
 /// Graveyards in Alterac Valley are now captured in 4 minutes (down from 5)"; docs/FORMULAS.md "Battlegrounds").
-enum Duration captureTime = 5.minutes, snowfallFirstCapture = 5.minutes;
+enum Duration captureTime = (imported!"dmangos.clientversion".isTbc ? 4 : 5).minutes,
+    snowfallFirstCapture = captureTime;
 /// A mine's tick, and how long a side holds it.
 enum Duration mineHeld = 20.minutes;
 
@@ -243,11 +257,14 @@ final class AlteracRules : BattlegroundRules
     }
     Procession[2] processions;
     bool[2] lordCalled;             /// once a battle
+    int[2] reinforcements = [reinforcementsAtStart, reinforcementsAtStart]; /// 2.4.3's, by side
+    bool[2] nearLossTold;
+    Duration[2] mineTickLeft;
 
     override void transferState(ref imported!"dmangos.world.instances.battlegroundstate".BattlegroundState state)
     {
         state.transfer(nodes, mineOwner, mineHeldLeft, homeTowers, captainDead, scraps, upgrades, warcryLeft,
-            offerings, processions, lordCalled);
+            offerings, processions, lordCalled, reinforcements, nearLossTold, mineTickLeft);
         transferAssaultState(state);
         transferAirState(state);
     }
@@ -282,6 +299,48 @@ final class AlteracRules : BattlegroundRules
             copy.activeEvents[e] = 0;
         foreach (ubyte i; 0 .. 8)
             copy.activeEvents[cast(ubyte)(eventMarshals + i)] = 0;
+        static if (imported!"dmangos.clientversion".isTbc)
+            foreach (side; 0 .. 2)
+            {
+                reinforcements[side] = reinforcementsAtStart;
+                copy.setWorldState(stateReinforcements[side], reinforcementsAtStart);
+                copy.setWorldState(stateShowReinforcements[side], 1);
+            }
+    }
+
+    /**
+     * 2.4.3: a side's reinforcements changed by `points` (patch 2.3.0): none left, the other side wins; under
+     * `reinforcementsNearLoss` for the first time, everyone is told.
+     */
+    void reinforce(Battleground copy, ubyte side, int points)
+    {
+        static if (imported!"dmangos.clientversion".isTbc)
+        {
+            import std.algorithm : max;
+
+            reinforcements[side] = max(reinforcements[side] + points, 0);
+            copy.setWorldState(stateReinforcements[side], reinforcements[side]);
+            if (points >= 0)
+                return;
+            if (reinforcements[side] == 0)
+                copy.end(side == ownerAlliance ? Winner.horde : Winner.alliance);
+            else if (!nearLossTold[side] && reinforcements[side] < reinforcementsNearLoss)
+            {
+                nearLossTold[side] = true;
+                copy.message(stringNearLoss[side], ChatType.CHAT_MSG_BG_SYSTEM_NEUTRAL);
+                copy.playSound(soundNearLoss);
+            }
+        }
+    }
+
+    /// 2.4.3: a death costs its side one reinforcement.
+    override void playerKilled(Battleground copy, ulong victim, ulong killer)
+    {
+        import dmangos.world.instances.bgqueue : BattlegroundStatus;
+
+        if (copy.status == BattlegroundStatus.inProgress)
+            if (auto m = victim in copy.members)
+                reinforce(copy, cast(ubyte) m.team, -1);
     }
 
     override void tick(Battleground copy, Duration elapsed)
@@ -311,6 +370,11 @@ final class AlteracRules : BattlegroundRules
             const owner = mineOwner[mine];
             if (owner == ownerNeutral)
                 continue;
+            if ((mineTickLeft[mine] -= elapsed) <= Duration.zero)
+            {
+                mineTickLeft[mine] += mineTick;
+                reinforce(copy, owner, 1);
+            }
             mineHeldLeft[mine] -= elapsed;
             if (mineHeldLeft[mine] <= Duration.zero)
                 changeMineOwner(copy, mine, ownerNeutral);
@@ -383,6 +447,7 @@ final class AlteracRules : BattlegroundRules
         case npcCaptainStonehearth, npcCaptainGalvangar:
             const loser = entry == npcCaptainStonehearth ? ownerAlliance : ownerHorde, winner = cast(ubyte)(1 - loser);
             captainDead[loser] = true;
+            reinforce(copy, loser, -reinforcementsCaptain);
             copy.rewardReputationToTeam(factions[winner], repCaptain[weekend], sideOf(winner));
             copy.rewardHonorToTeam(honorCaptain, sideOf(winner));
             copy.spawnEvent(loser == ownerAlliance ? eventCaptainDeadAlliance : eventCaptainDeadHorde, 0, true);
@@ -447,6 +512,9 @@ final class AlteracRules : BattlegroundRules
 
     override Winner prematureWinner(Battleground copy)
     {
+        static if (imported!"dmangos.clientversion".isTbc) // 2.4.3: the side with more reinforcements
+            if (reinforcements[0] != reinforcements[1])
+                return reinforcements[0] > reinforcements[1] ? Winner.alliance : Winner.horde;
         // No reinforcements to compare in 1.12: the towers each side still has.
         return homeTowers[0] > homeTowers[1] ? Winner.alliance : homeTowers[1] > homeTowers[0] ? Winner.horde : Winner.none;
     }
@@ -753,6 +821,7 @@ private:
                 [copy.serverString(stringNodes[n]), copy.serverString(stringSides[side])]);
             if (homeTowers[other])
                 --homeTowers[other];
+            reinforce(copy, other, -reinforcementsTower);
         }
         else
         {
@@ -775,6 +844,7 @@ private:
         if (owner == ownerNeutral)
             return;
         mineHeldLeft[mine] = mineHeld;
+        mineTickLeft[mine] = mineTick;
         copy.message(stringMineTaken, chatOf(owner), 0,
             [copy.serverString(stringSides[owner]), copy.serverString(stringMines[mine])]);
         copy.playSound(soundGood[owner]);
@@ -801,7 +871,11 @@ unittest
     auto copy = context.battlegrounds.open(778, BattlegroundType.alteracValley);
     auto rules = cast(AlteracRules) copy.rules;
     assert(rules !is null);
-    assert(3127 !in copy.worldStates && 3128 !in copy.worldStates, "no reinforcements in 1.12");
+    enum tbc = imported!"dmangos.clientversion".isTbc;
+    static if (tbc)
+        assert(copy.worldStates[3127] == 600 && copy.worldStates[3128] == 600, "2.4.3: 600 reinforcements a side");
+    else
+        assert(3127 !in copy.worldStates && 3128 !in copy.worldStates, "no reinforcements in 1.12");
     assert(copy.worldStates[stateSnowfallNeutral] == 1 && copy.graveyardTeams[nodeGraveyards[nodeIcebloodGrave]] == teamHordeLink);
     assert(copy.activeEvents[nodeIcebloodTower] == 3 && copy.activeEvents[eventMarshals + 4] == 0);
     copy.testing = true;
@@ -842,15 +916,24 @@ unittest
     copy = context.battlegrounds.find(instance);
     rules = cast(AlteracRules) copy.rules;
     rules.alive = (ulong) => true;
-    assert(rules.nodes[nodeIcebloodTower].left == 3.minutes, "keep the time remaining before the worker stopped");
+    assert(rules.nodes[nodeIcebloodTower].left == captureTime - 2.minutes,
+        "keep the time remaining before the worker stopped");
     assert(copy.members[7].extra[scoreTowersAssaulted] == 2 && copy.members[8].extra[scoreTowersDefended] == 1);
-    now += 179.seconds;
-    copy.tick(179.seconds);
+    const rest = captureTime - 2.minutes - 1.seconds;
+    now += rest;
+    copy.tick(rest);
     assert(rules.nodes[nodeIcebloodTower].state == stateAssaulted);
     now += 1.seconds;
     copy.tick(1.seconds);
     assert(rules.nodes[nodeIcebloodTower].totalOwner == ownerAlliance, "destroyed");
     assert(rules.homeTowers[ownerHorde] == 3);
+    static if (tbc)
+    {
+        assert(copy.worldStates[3128] == 600 - reinforcementsTower, "2.4.3: a tower costs its side 75");
+        rules.playerKilled(copy, 8, 7);
+        assert(rules.reinforcements[ownerHorde] == 600 - reinforcementsTower - 1, "and a death one");
+        assert(rules.prematureWinner(copy) == Winner.alliance, "the side with more wins early");
+    }
     assert((eventMarshals + 4) !in copy.activeEvents, "its warmaster went");
     assaulted = banner(96001, nodeIcebloodTower, AlteracRules.eventOf(ownerAlliance, stateAssaulted));
     assert(!rules.objectUsed(copy, 8, assaulted) || rules.nodes[nodeIcebloodTower].owner == ownerAlliance,
@@ -860,7 +943,7 @@ unittest
     auto grave = banner(96002, nodeIcebloodGrave, AlteracRules.eventOf(ownerHorde, stateHeld));
     assert(rules.objectUsed(copy, 7, grave));
     assert(copy.graveyardTeams[nodeGraveyards[nodeIcebloodGrave]] == teamInvalidLink);
-    copy.tick(5.minutes + 1.seconds);
+    copy.tick(captureTime + 1.seconds);
     assert(copy.graveyardTeams[nodeGraveyards[nodeIcebloodGrave]] == teamAllianceLink);
     assert(copy.activeEvents[eventGraveDefenders + nodeIcebloodGrave] == ownerAlliance * 4, "its defenders");
 }

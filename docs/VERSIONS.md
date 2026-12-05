@@ -18,6 +18,10 @@ update fields and opcodes stay compile-time constants and the 1.12 server stays 
 every version: it reads the client's build in its logon challenge and answers in that build's layout
 (`protocol/grunt.d`: `isTbcBuild`).
 
+Example configurations: `config/authserver.example.json` lets 1.12's builds, 2.4.3's 8606 and 3.3.5a's 12340 in;
+`config/worldserver.example.json` is a 1.12 realm's, `config/worldserver-tbc.example.json` a 2.4.3 realm's (build
+8606, the `tbc` databases, level 70, port 8086).
+
 ## Where 2.4.3 stands
 
 | step | state |

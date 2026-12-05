@@ -262,6 +262,49 @@ final class Battleground
     /// Its players, by guid.
     Member[ulong] members;
 
+    /// 2.4.3's reports of players idle: who reported each (until three: 'Idle'), and how many each made.
+    private bool[ulong][ulong] afkReporters;
+    private uint[ulong] afkReportsMade; /// ditto
+    /// 2.4.3's 'Idle' (its end gives 'Inactive') and 'Inactive' (no honor or marks: the cores' `RewardSpellCast`).
+    enum uint spellIdle = 43680, spellInactive = 43681;
+
+    /**
+     * 2.4.3: `reporter` says `reported`, of its own side, is idle (CMaNGOS-tbc `Player::ReportedAfkBy`): once each, up
+     * to fifteen reports a player; the third gives 'Idle', unless it is idle or inactive already.
+     */
+    package(dmangos.world) void reportAfk(ulong reporter, ulong reported)
+    {
+        import dmangos.world.character : Character;
+
+        const by = reporter in members, of = reported in members;
+        if (by is null || of is null || by.team != of.team || reporter == reported)
+            return;
+        auto c = cast(Character) memberSession(reported);
+        if (c is null || c.player.auras.find(spellIdle) !is null || inactive(reported))
+            return;
+        auto reporters = &afkReporters.require(reported, null);
+        if (reporter in *reporters || afkReportsMade.get(reporter, 0) >= 15)
+            return;
+        ++afkReportsMade.require(reporter, 0);
+        (*reporters)[reporter] = true;
+        if (reporters.length >= 3)
+        {
+            afkReporters.remove(reported);
+            c.battlegroundCast(spellIdle);
+        }
+    }
+
+    /// 2.4.3: whether member `guid` is 'Inactive' (and so earns no honor or marks).
+    private bool inactive(ulong guid)
+    {
+        import dmangos.world.character : Character;
+
+        static if (imported!"dmangos.clientversion".isTbc)
+            if (auto c = cast(Character) memberSession(guid))
+                return c.player !is null && c.player.auras.find(spellInactive) !is null;
+        return false;
+    }
+
     /// Each team's battleground raid: who leads it (by team), and who is in it (players who came alone).
     ulong[ubyte] raidLeaderOf;
     bool[ulong] inTeamRaid; /// ditto
@@ -821,7 +864,7 @@ final class Battleground
         {
             // Those offline only because of a crash fought until it: their rows are paid when they return.
             const present = member.offlineSince == MonoTime.init && memberSession(guid) !is null;
-            if (!present && guid !in offlineByCrash)
+            if ((!present && guid !in offlineByCrash) || inactive(guid))
                 continue;
             level = rewardLevel(guid);
             const won = teamWins(member.team, winner);
@@ -1044,7 +1087,7 @@ final class Battleground
                     m.bonusHonor += honor;
                 }
             }
-            else if (m.offlineSince == MonoTime.init)
+            else if (m.offlineSince == MonoTime.init && !inactive(guid))
                 if (auto c = cast(Character) memberSession(guid))
                 {
                     const honor = bonusHonor(units, *t, c.player.data.level);
@@ -1222,6 +1265,15 @@ final class Battleground
 
         if (auto c = cast(Character) onlinePlayerOf(guid))
             c.battlegroundCast(spell);
+    }
+
+    /// Member `guid`'s short cooldowns over (2.4.3's arena entry: `Character.battlegroundResetCooldowns`).
+    void resetCooldownsOf(ulong guid)
+    {
+        import dmangos.world.character : Character;
+
+        if (auto c = cast(Character) onlinePlayerOf(guid))
+            c.battlegroundResetCooldowns();
     }
 
     /// Member `guid`'s aura of `spell` taken off.
@@ -3332,6 +3384,15 @@ package(dmangos.world):
     }
 
     /// The scoreboard.
+    /// 2.4.3: the player reports another as idle (CMaNGOS-tbc `HandleReportPvPAFK`).
+    @Handles(Opcode.CMSG_REPORT_PVP_AFK, WorldState.inWorld)
+    void handleReportPvpAfk(const ClientGuid request)
+    {
+        static if (imported!"dmangos.clientversion".isTbc)
+            if (auto copy = current())
+                copy.reportAfk(me.player.guid, request.guid);
+    }
+
     @Handles(Opcode.MSG_PVP_LOG_DATA, WorldState.inWorld)
     void handlePvPLogData()
     {

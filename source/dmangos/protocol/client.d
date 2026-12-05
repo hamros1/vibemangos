@@ -41,6 +41,12 @@ struct ClientSetActionBarToggles
     ubyte toggles;
 }
 
+/// 2.4.3's `CMSG_OPT_OUT_OF_LOOT`: whether the player passes on every roll.
+struct ClientOptOutOfLoot
+{
+    uint optOut;
+}
+
 /// `CMSG_TUTORIAL_FLAG`
 struct ClientTutorialFlag
 {

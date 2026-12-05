@@ -88,6 +88,21 @@ struct ChannelListed
     ubyte flags;
 }
 
+/// 2.4.3's `SMSG_CHANNEL_MEMBER_COUNT`: the channel `name` (its `flags`) has `count` on it.
+Packet channelMemberCount(string name, ubyte flags, uint count)
+{
+    ByteWriter w;
+    w.putCString(name);
+    w.put(flags);
+    w.put(count);
+    return Packet(Opcode.SMSG_CHANNEL_MEMBER_COUNT, w.data);
+}
+
+unittest
+{
+    assert(channelMemberCount("x", 0x18, 3).body_ == ['x', 0, 0x18, 3, 0, 0, 0]);
+}
+
 /// `SMSG_CHANNEL_LIST`: the channel `name` (its `flags`) and its members.
 Packet channelList(string name, ubyte flags, const(ChannelListed)[] members)
 {

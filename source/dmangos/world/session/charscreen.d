@@ -523,12 +523,32 @@ mixin template CharacterLogin()
                     env.worldDatabase.accountDataTimes(true, cast(uint) player.guid)));
             }
             else
-                send(ServerAccountDataTimes());
+            {
+                // 1.12's and 2.4.3's: the MD5 of each type's settings stored, zero for none, which the client checks its
+                // own against, asking for ours where they differ (CMaNGOS-tbc `SendAccountDataTimes`): with zeros a new
+                // machine never gets them back.
+                import std.digest.md : md5Of;
+
+                enum uint perCharacterMask = 0xEA; // types 1, 3, 5, 6, 7 (as `ClientSettings` keeps them)
+                ServerAccountDataTimes times;
+                foreach (type; 0 .. 8u)
+                {
+                    const perCharacter = ((1u << type) & perCharacterMask) != 0;
+                    const data = env.worldDatabase.accountData(perCharacter,
+                        perCharacter ? cast(uint) player.guid : account.id, type);
+                    if (data.length)
+                        times.digests[type] = md5Of(data);
+                }
+                send(times);
+            }
             static if (imported!"dmangos.clientversion".isTbc)
                 deliver(imported!"dmangos.protocol.login".featureSystemStatus());
             send(ServerExpectedSpamRecords());
-            foreach (line; motdLines(env.settings.motd))
-                sendSystemMessage(line);
+            static if (imported!"dmangos.clientversion".isTbc) // its own message, the chat frame's "Message of the day"
+                deliver(imported!"dmangos.protocol.login".motd(motdLines(env.settings.motd)));
+            else
+                foreach (line; motdLines(env.settings.motd))
+                    sendSystemMessage(line);
         }
         // GMs, and with `send_stats_on_join` everyone, are told the population (a GM system message).
         if (env.settings.sendStatsOnJoin || allowsStaff("staff.game_master"))

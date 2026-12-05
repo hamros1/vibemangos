@@ -204,6 +204,24 @@ private enum itemDetailQuery = () {
 static assert(itemDetailColumns.length == 6 + 20 + 15 + 7 + 3 + 25 + 16
     + (imported!"dmangos.clientversion".isTbc ? 11 : 0));
 
+/// A `skill_discovery` row: recipe `spell` found, by `chance` percent, crafting `requiredSpell` (0: any discovery craft
+/// of the recipe's skill line).
+struct SkillDiscovery
+{
+    uint spell;
+    uint requiredSpell;
+    float chance;
+}
+
+/// A `skill_extra_item` row: up to `maxCount` more of a craft's item, by `chance` percent, for one who knows
+/// `specialization`.
+struct SkillExtraItem
+{
+    uint specialization;
+    float chance;
+    uint maxCount;
+}
+
 /// `creature_model_info`: a model's size.
 struct ModelInfo
 {
@@ -634,6 +652,8 @@ final class WorldData
     LootStores loot;                                /// `creature_loot_template`, `reference_loot_template`
     QuestData quests;                               /// `quest_template` and who gives and takes back each
     AreaSpell[][uint] areaSpells;                     /// zone or area -> the spells it gives or allows (`area_spell`)
+    SkillDiscovery[] skillDiscoveries;               /// 2.4.3's recipes found by crafting (`skill_discovery`)
+    SkillExtraItem[uint] skillExtraItems;            /// 2.4.3's specialists' extra yields, by craft (`skill_extra_item`)
     bool[uint] areaBoundSpells;                       /// the spells with `area_spell` rows: elsewhere their auras end
     QuestSpawnPhase[][ulong] questSpawnPhases;        /// spawn GUID without its template entry -> all required quest stages
     uint[ulong] spawnPhaseMasks;                      /// spawn GUID without its entry -> its phases, if not just 1
@@ -921,6 +941,7 @@ final class WorldData
         data.loadGmSpawnLinks(world);
         data.loadSpawns(world, client, spawnSeed);
         data.loadPhases(world);
+        data.loadSkillDiscoveries(world);
         data.loadTransports(world, client); // after the game object templates
         data.loadSpellLists(world);
         foreach (row; world.query!("SELECT id, npc_flags, unit_flags, faction, display_id, equipment_id, current_health, "
@@ -1043,6 +1064,19 @@ final class WorldData
         load!"gameobject_spawn"(HighGuid.gameObject);
         if (spawnPhaseMasks.length)
             info!"loaded %s placements in other phases"(spawnPhaseMasks.length);
+    }
+
+    private void loadSkillDiscoveries(MySqlConnection world)
+    {
+        if (!world.query!("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() "
+                ~ "AND table_name = 'skill_discovery'")()[0].get!uint(0))
+            return; // (a world database from before migration 0012)
+        foreach (row; world.query!"SELECT spell_id, required_spell, chance FROM skill_discovery"())
+            skillDiscoveries ~= SkillDiscovery(row.get!uint(0), row.get!uint(1), row.get!float(2));
+        foreach (row; world.query!"SELECT spell_id, required_specialization, chance, max_count FROM skill_extra_item"())
+            skillExtraItems[row.get!uint(0)] = SkillExtraItem(row.get!uint(1), row.get!float(2), row.get!uint(3));
+        if (skillDiscoveries.length || skillExtraItems.length)
+            info!"loaded %s discoveries and %s extra yields"(skillDiscoveries.length, skillExtraItems.length);
     }
 
     private void loadAreaSpells(MySqlConnection world)

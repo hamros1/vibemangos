@@ -627,7 +627,8 @@ unittest
     context.data.quests.quests[9600].rewChoiceItemId[0] = itemJerky;
     context.data.quests.quests[9600].rewChoiceItemCount[0] = 1;
     gm.say(".quest reward 9600");
-    const jerky = "|cff9d9d9d|Hitem:117:0:0:0|h[Tough Jerky]|h|r";
+    const jerky = "|cff9d9d9d|Hitem:117" ~ imported!"dmangos.world.social.chatstyle".itemLinkZeros
+        ~ "|h[Tough Jerky]|h|r";
     assert(systemMessages(gm.read()) == ["Reward (117): " ~ jerky ~ "[x5]", "Reward choice (117): " ~ jerky]);
 
     gm.say(".quest complete 9600");

@@ -4256,6 +4256,17 @@ package(dmangos.world):
         me.deliver(imported!"dmangos.protocol.spell".clearCooldown(spell, me.player.guid));
     }
 
+    /// The cooldowns of spells whose own cooldown and category's are both at most `longest` cleared (2.4.3's arena entry:
+    /// 15 minutes).
+    package(dmangos.world) void clearCooldownsUpTo(Duration longest)
+    {
+        const ms = longest.total!"msecs";
+        foreach (spell; spellReadyAt.keys)
+            if (const info = env.worldData.spells.spell(spell))
+                if (info.recoveryTime <= ms && info.categoryRecoveryTime <= ms)
+                    clearCooldownFor(spell);
+    }
+
     /// Clears the cooldowns of the spells known of a skill line, but `calledFrom`.
     package(dmangos.world) void clearCooldownsOnLine(uint skillLine, uint calledFrom)
     {
@@ -4275,7 +4286,23 @@ package(dmangos.world):
         if (castCombo)
             if (const entry = env.clientData.spellDurations.lookup(spell.casting.durationIndex))
                 ms = comboDuration(ms, entry.maximum, castCombo);
-        return ms > 0 ? max(0, spellMod(SpellModOp.duration, spell, ms)) : ms;
+        if (ms <= 0)
+            return ms;
+        return max(0, cast(int)(spellMod(SpellModOp.duration, spell, ms) * hasteOnDuration(spell)));
+    }
+
+    /**
+     * 2.x: what spell haste makes of the duration and tick period of `spell` (1: nothing): a spell with
+     * `SPELL_ATTR_EX5_SPELL_HASTE_AFFECTS_PERIODIC` (0x2000; every channel's in 2.4.3's Spell.dbc: Mind Flay, Arcane
+     * Missiles, Drain Life, Blizzard) lasts and ticks faster, its ticks as many (patch 2.1.0).
+     */
+    package(dmangos.world) float hasteOnDuration(const(SpellInfo)* spell)
+    {
+        enum uint hasteAffectsPeriodic = 0x2000;
+        static if (imported!"dmangos.clientversion".isTbc)
+            if (spell.casting.attributesEx5 & hasteAffectsPeriodic)
+                return me.player.castSpeedFactor();
+        return 1;
     }
 
     /// The cooldowns of a cast of `spell` (from the item `itemEntry`, 0: none) start at `now`: the item's, else the spell's.
