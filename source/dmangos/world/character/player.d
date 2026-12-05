@@ -881,6 +881,7 @@ final class Player : InventoryOwner
                 add *= sittingHealthRegen; // not standing
         }
         double perFiveSeconds = add * 5.0;
+        perFiveSeconds += stats.healthPer5; // 3.3.5a's gear's, in combat too (TrinityCore 3.3.5 `m_baseHealthRegen`)
         foreach (aura; auras.list)
         {
             // The Alterac Valley officer auras specify health per second. Troll's Blood, Demon Armor,
@@ -1662,9 +1663,16 @@ private:
                 c.canParry |= info.hasEffect(SpellEffect.parry);
                 c.canBlock |= info.hasEffect(SpellEffect.block);
             }
+        const blockPercent = auras.multiplier(AuraType.modShieldBlockvaluePct);
         if (const shield = inventory.equipped(equipmentSlotOffhand))
             if (shield.durability != 0 || shield.maxDurability == 0)
-                c.shieldBlock = cast(uint)(shield.proto.details.block * auras.multiplier(AuraType.modShieldBlockvaluePct));
+                c.shieldBlock = cast(uint)(shield.proto.details.block * blockPercent);
+        static if (imported!"dmangos.clientversion".isWotlk) // the percent over it all, gear's block value added
+        {
+            c.shieldBlockPercent = blockPercent;
+            const shield = inventory.equipped(equipmentSlotOffhand);
+            c.shieldBlock = (shield !is null && c.shieldBlock ? shield.proto.details.block : 0) + max(0, stats.blockValue);
+        }
         // What auras (talents, buffs) add to the chances; crit only those for the weapon in hand.
         int subClassOf(ubyte slot)
         {
