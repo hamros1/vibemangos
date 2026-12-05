@@ -23,3 +23,6 @@ templeofahnqiraj.d: npcVeknissHatchling: hatchlings of an egg, summoned again
 zulfarrak.d: zf.random: Zum'rah's grave zombies, summoned again as graves open
 # Blood Furnace: Broggok's Poison Cloud (17662, summoned by spell 30916) expires in 60 seconds.
 # An interrupted prison event restarts from the lever without its clouds.
+# Shattered Halls restarts unfinished fights. Temporary Shadow Fissures (17471, 18370),
+# O'mrogg's speaking heads (19523, 19524), and Kargath's guards (17621-3) and assassins
+# (17695) are discarded with that pull. The Blade Dance targets are permanent world spawns.

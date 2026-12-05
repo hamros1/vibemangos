@@ -398,6 +398,28 @@ private uint creaturePeriodicDamage(UnitRef victim, const(SpellInfo)* spell, uin
         uniform!"[]"(1u, 10000u, victim.map.random)).damage;
 }
 
+/// Execute the client record's periodic child at the ground hazard, or at a hostile player
+/// for Fire Blossom and Dark Spin's shadow bolt. Channel pulses retain their selected target.
+private void creatureAuraPulse(ref Caster caster, Aura aura, size_t i)
+{
+    import dmangos.world.creatures.eventai : EventTarget, castBesideCurrent, castTriggered;
+    import std.algorithm.comparison : among;
+
+    enum uint fireBlossom = 19636, unholyAura = 17467, drakonidSpawner = 22653, kelThuzadChannel = 29423,
+        chill = 28534, poison = 30914, heroicPoison = 38462, darkSpin = 30502, consumption = 30497;
+    const id = aura.spell.id;
+    if (!id.among(fireBlossom, unholyAura, drakonidSpawner, kelThuzadChannel, chill, poison, heroicPoison, darkSpin, consumption))
+    {
+        caster.ai.arcaneMissilesTick(aura.spell, i);
+        return;
+    }
+    const child = caster.lore.worldData.spells.spell(aura.spell.triggerSpell[i]);
+    if (child is null) return;
+    const randomTarget = id == fireBlossom || (id == darkSpin && child.id == 30505);
+    const target = randomTarget ? caster.ai.moreTargetFor(EventTarget.hostileRandomPlayer, 0, child.id, castTriggered) : caster.guid;
+    if (target) caster.ai.castSpell(child, target, castTriggered | castBesideCurrent);
+}
+
 /**
  * A periodic effect of `caster`'s aura on a creature ticked (`UnitRef.auraTick`): damage over time hurts it as a
  * spell would (armor; a partial resist, a binary spell's at a tenth; tapping, threat, the kill) and sets off what a
@@ -460,25 +482,7 @@ void periodicTick(ref Caster caster, UnitRef victim, Aura aura, size_t i)
     case AuraType.periodicTriggerSpell:
         if (caster.kind == UnitKind.creature && caster.creature is victim.creature)
         {
-            import dmangos.world.creatures.eventai : EventTarget, castBesideCurrent, castTriggered;
-
-            import std.algorithm.comparison : among;
-
-            enum uint fireBlossom = 19636, unholyAura = 17467, drakonidSpawner = 22653, kelThuzadChannel = 29423,
-                chill = 28534, poison = 30914, heroicPoison = 38462;
-            if (!aura.spell.id.among(fireBlossom, unholyAura, drakonidSpawner, kelThuzadChannel, chill, poison, heroicPoison))
-                caster.ai.arcaneMissilesTick(aura.spell, i);
-            else
-                if (const child = caster.lore.worldData.spells.spell(aura.spell.triggerSpell[i]))
-                {
-                    // Fire Blossom chooses a raider. Unholy Aura, Drakonid Spawner, Kel'Thuzad's channel (the effect
-                    // its clients see pulse) and the Blizzard's Chill (its patch of cold where it is) use their caster.
-                    const selected = aura.spell.id == fireBlossom
-                        ? caster.ai.moreTargetFor(EventTarget.hostileRandomPlayer, 0, child.id, castTriggered)
-                        : caster.guid;
-                    if (selected) // beside a cast under way, not cutting it short
-                        caster.ai.castSpell(child, selected, castTriggered | castBesideCurrent);
-                }
+            creatureAuraPulse(caster, aura, i);
         }
         break;
     default:
