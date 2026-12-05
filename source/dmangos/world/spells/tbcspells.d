@@ -24,19 +24,37 @@ struct SpellColumn
 /// The `spell_template` columns the server reads, by name: where 2.4.3's Spell.dbc has each.
 immutable SpellColumn[string] tbcSpellColumns;
 
-shared static this()
+/// A table of columns being made: by name.
+private struct ColumnTable
 {
     SpellColumn[string] c;
+
     void one(string name, uint column, char kind = 'u') { c[name] = SpellColumn(column, kind); }
+
     void three(string name, uint first, char kind = 'u')
     {
         foreach (i; 0 .. 3)
             one(name ~ '_' ~ cast(char)('1' + i), first + i, kind);
     }
-    // 3.3.5a's Spell.dbc (build 12340, 234 fields): each column where the client's `SpellRec` has it (baaronz/decomp
-    // WoW/Source/DB/Rec/SpellRec.h; a localized string 17 columns), generated from it. Two shapeshift masks, three
-    // family words, two visuals: the first ones. Neither dice field is left in 3.3.5a.
+}
+
+shared static this()
+{
+    ColumnTable t;
     static if (imported!"dmangos.clientversion".isWotlk)
+        wotlkColumns(t);
+    else
+        tbcColumns(t);
+    t.one("attributes_serverside", 0, 'z');
+    tbcSpellColumns = cast(immutable) t.c;
+}
+
+/// 3.3.5a's Spell.dbc (build 12340, 234 fields): each column where the client's `SpellRec` has it (baaronz/decomp
+/// WoW/Source/DB/Rec/SpellRec.h; a localized string 17 columns), generated from it. Two shapeshift masks, three
+/// family words, two visuals: the first ones. Neither dice field is left in 3.3.5a.
+private void wotlkColumns(ref ColumnTable t)
+{
+    with (t)
     {
         one("id", 0, 'u');
         one("category", 1, 'u');
@@ -47,6 +65,10 @@ shared static this()
         one("attributes_ex_2", 6, 'u');
         one("attributes_ex_3", 7, 'u');
         one("attributes_ex_4", 8, 'u');
+        one("attributes_ex_5", 9, 'u');
+        one("attributes_ex_6", 10, 'u');
+        one("caster_aura_state_not", 22, 'u');
+        one("target_aura_state_not", 23, 'u');
         one("stances", 12, 'u');
         one("stances_not", 14, 'u');
         one("targets", 16, 'u');
@@ -114,10 +136,16 @@ shared static this()
         three("damage_multiplier", 216, 'f');
         three("effect_base_dice", 0, 'z'); three("effect_dice_per_level", 0, 'z'); // (3.3.5a has neither)
     }
-    else
+}
+
+/// 2.4.3's Spell.dbc (build 8606, 216 fields).
+private void tbcColumns(ref ColumnTable t)
+{
+    with (t)
     {
         one("id", 0); one("category", 1); one("dispel", 3); one("mechanic", 4); one("attributes", 5);
         one("attributes_ex", 6); one("attributes_ex_2", 7); one("attributes_ex_3", 8); one("attributes_ex_4", 9);
+        one("attributes_ex_5", 10); one("attributes_ex_6", 11); one("caster_aura_state_not", 20); one("target_aura_state_not", 21);
         one("stances", 12); one("stances_not", 13); one("targets", 14); one("target_creature_type", 15);
         one("requires_spell_focus", 16); one("facing_caster_flags", 17); one("caster_aura_state", 18); one("target_aura_state", 19); one("casting_time_index", 22);
         one("recovery_time", 23); one("category_recovery_time", 24); one("interrupt_flags", 25); one("aura_interrupt_flags", 26);
@@ -143,8 +171,6 @@ shared static this()
         one("spell_family_name", 199); one("spell_family_flags", 200, 'q'); one("max_affected_targets", 202); one("damage_class", 203);
         one("prevention_type", 204); three("damage_multiplier", 206, 'f'); one("school_mask", 215, 'm');
     }
-    one("attributes_serverside", 0, 'z');
-    tbcSpellColumns = cast(immutable) c;
 }
 
 /// The fields of this build's Spell.dbc: 2.4.3's (or 3.3.5a's, 234).

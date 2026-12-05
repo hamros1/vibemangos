@@ -110,6 +110,9 @@ struct Fighter
     float auraCrit = 0;        /// the part of `crit` its auras give (talents, buffs, gear's crit), not its agility
     float hitBonus = 0;        /// percent less often missed (`MOD_HIT_CHANCE` auras; 2.4.3's hit rating)
     float expertise = 0;       /// 2.4.3: percent off its victims' dodge and parry (a quarter a point of expertise)
+    float offHandExpertise = 0; /// 2.4.3: the off hand's (its weapon's own expertise auras)
+    float meleeHitRating = 0;  /// 2.4.3: percent less often missed in melee (melee hit rating)
+    float rangedHitRating = 0; /// 2.4.3: percent less often missed at range (ranged hit rating)
     float[3] resilience = 0;   /// 2.4.3: percent less often crit, melee, ranged, spell (resilience: crits taken)
     bool queuedMeleeSpell;     /// off-hand white swings ignore the dual-wield miss penalty while queued
     bool dualWield;            /// it has an off-hand weapon to attack with
@@ -641,7 +644,8 @@ private bool isMob(const Fighter victim) pure nothrow @nogc @safe
 float missChance(const Fighter attacker, const Fighter victim, AttackType type) pure nothrow @nogc @safe
 {
     const gap = skillGap(attacker, victim, type);
-    float chance = 5, hit = attacker.hitBonus;
+    float chance = 5, hit = attacker.hitBonus
+        + (type == AttackType.ranged ? attacker.rangedHitRating : attacker.meleeHitRating);
     if (isMob(victim))
     {
         chance += gap * (gap > 10 ? 0.2f : 0.1f);
@@ -668,7 +672,13 @@ float dodgeChance(const Fighter victim, const Fighter attacker, AttackType type)
     if (victim.dodge < 0.005f)
         return 0;
     return clamp100(victim.dodge + skillGap(attacker, victim, type) * (isMob(victim) ? 0.1f : 0.04f)
-        - attacker.expertise);
+        - expertiseOf(attacker, type));
+}
+
+/// 2.4.3: the attacker's expertise for an attack of `type`: its weapon's in that hand; none at range.
+float expertiseOf(const Fighter attacker, AttackType type) pure nothrow @nogc @safe
+{
+    return type == AttackType.ranged ? 0 : type == AttackType.offHand ? attacker.offHandExpertise : attacker.expertise;
 }
 
 /**
@@ -681,9 +691,9 @@ float parryChance(const Fighter victim, const Fighter attacker, AttackType type)
     if (type == AttackType.ranged || victim.parry < 0.005f)
         return 0;
     if (!isMob(victim))
-        return clamp100(victim.parry + skillGap(attacker, victim, type) * 0.04f - attacker.expertise);
+        return clamp100(victim.parry + skillGap(attacker, victim, type) * 0.04f - expertiseOf(attacker, type));
     const gap = cappedSkillGap(attacker, victim, type);
-    return clamp100(victim.parry + gap * (gap > 10 ? 0.6f : 0.1f) - attacker.expertise);
+    return clamp100(victim.parry + gap * (gap > 10 ? 0.6f : 0.1f) - expertiseOf(attacker, type));
 }
 
 /// The chance the victim blocks: a creature's never above its own (0.1% less a point of skill over its defense), a

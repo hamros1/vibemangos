@@ -387,7 +387,11 @@ private float rangedAttackPower(ubyte classId, uint level, const float[5] s) pur
     switch (classId)
     {
     case PlayerClass.hunter:
-        return l * 2 + s[Stat.agility] * 2 - 10;
+        // Patch 2.0.1: "1 Agility will now grant 1 Ranged Attack Power" (1.12: 2)
+        static if (imported!"dmangos.clientversion".isTbc)
+            return l * 2 + s[Stat.agility] - 10;
+        else
+            return l * 2 + s[Stat.agility] * 2 - 10;
     case PlayerClass.rogue:
     case PlayerClass.warrior:
         return l + s[Stat.agility] - 10;

@@ -184,6 +184,12 @@ private enum : uint
 private enum float defaultBoundingRadius = 0.388999998569489f, defaultCombatReach = 1.5f;
 
 /// See the module documentation.
+
+/// The enchantment slots whose effects a worn item gives: 1.12's permanent, temporary and random property's (3 to 5);
+/// 2.4.3's also its sockets (2 to 4), their bonus (5) and its random property's or suffix's (6 to 10).
+package static immutable size_t[] wornEnchantSlots = imported!"dmangos.clientversion".isTbc
+    ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] : [0, 1, 3, 4, 5];
+
 final class Player : InventoryOwner
 {
     /// 2.4.3, for testing (`.debug setallratings`): added to every combat rating.
@@ -718,12 +724,14 @@ final class Player : InventoryOwner
     {
         with (CombatRating)
         {
-            f.hitBonus += ratingBonus(hitMelee);
+            f.meleeHitRating = ratingBonus(hitMelee); // (ranged hit rating its own: a scope's)
+            f.rangedHitRating = ratingBonus(hitRanged);
             f.weaponSkill[0] += cast(uint)(ratingBonus(weaponSkill) + ratingBonus(weaponSkillMainhand));
             f.weaponSkill[1] += cast(uint)(ratingBonus(weaponSkill) + ratingBonus(weaponSkillOffhand));
             f.weaponSkill[2] += cast(uint)(ratingBonus(weaponSkill) + ratingBonus(weaponSkillRanged));
             f.defenseSkill += cast(uint) ratingBonus(defenseSkill);
             f.expertise = expertisePoints(equipmentSlotMainhand) * 0.25f;
+            f.offHandExpertise = expertisePoints(equipmentSlotOffhand) * 0.25f;
             f.resilience = [ratingBonus(critTakenMelee), ratingBonus(critTakenRanged), ratingBonus(critTakenSpell)];
             static if (imported!"dmangos.clientversion".isWotlk) // its rating's, and its auras' for the weapon in hand
             {
@@ -1383,7 +1391,7 @@ private:
     // -----------------------------------------------------------------------
 
     /// 2.4.3: the gems in the sockets of what is worn (unbroken), by colour: meta, red, yellow, blue.
-    private uint[4] wornGemCounts(const WorldData world)
+    package uint[4] wornGemCounts(const WorldData world)
     {
         uint[4] counts;
         static if (imported!"dmangos.clientversion".isTbc)
@@ -1420,8 +1428,7 @@ private:
                     // and their bonus too, the property's in 6 to 10).
                     const attack = slot == equipmentSlotMainhand ? 0 : slot == equipmentSlotOffhand ? 1
                         : slot == equipmentSlotRanged ? 2 : -1;
-                    static immutable size_t[] enchantSlots = imported!"dmangos.clientversion".isTbc ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] : [0, 1, 3, 4, 5];
-                    foreach (enchantSlot; enchantSlots)
+                    foreach (enchantSlot; wornEnchantSlots)
                         if (const effects = item.enchantment(enchantSlot) in world.enchantmentEffects)
                         {
                             if (const condition = item.enchantment(enchantSlot) in world.enchantmentConditions)

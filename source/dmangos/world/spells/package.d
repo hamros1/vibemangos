@@ -169,6 +169,10 @@ struct SpellCastInfo
     uint[2] totemCategories;   /// 2.4.3's `TotemCategory`: kinds of tool (`TotemCategory.dbc`), one of each in the bags
     ulong[3] affectMask;       /// `spell_affect`: the spell family mask an effect affects, where it overrides `EffectItemType`
     uint attributesEx4;
+    uint attributesEx5;        /// 2.4.3's `AttributesEx5` (0x8: usable while stunned); 0 in 1.12
+    uint attributesEx6;        /// 2.4.3's `AttributesEx6`; 0 in 1.12
+    uint casterAuraStateNot;   /// 2.4.3's `CasterAuraStateNot`: a state its caster may not have (`AuraState`)
+    uint targetAuraStateNot;   /// 2.4.3's `TargetAuraStateNot`: a state its target may not have
     int[3] miscValueB;         /// 2.4.3's `EffectMiscValueB1..3` (a stat's spell power's stat); 0 in 1.12
     uint attributesServerside; /// `AttributesServerside`: CMaNGOS's own flags (`SPELL_ATTR_SS_*`)
     /// `spell_threat` (its rank's row, else a lower rank's: CMaNGOS's `FillHigherRanks`): threat more for each target
@@ -245,6 +249,8 @@ enum spellCastQuery = "SELECT id, spell_name, " ~ schoolColumn ~ ", dispel, mech
     // (2.4.3's Spell.dbc has a second misc value: a summon's properties, a stat's spell power's stat; 1.12's none)
     ~ (imported!"dmangos.clientversion".isTbc ? ", effect_misc_value_b_1, effect_misc_value_b_2, effect_misc_value_b_3" : ", 0, 0, 0")
     ~ (imported!"dmangos.clientversion".isTbc ? ", totem_category_1, totem_category_2" : ", 0, 0")
+    ~ (imported!"dmangos.clientversion".isTbc
+        ? ", attributes_ex_5, attributes_ex_6, caster_aura_state_not, target_aura_state_not" : ", 0, 0, 0, 0")
     ~ " FROM spell_override";
 
 /// One row of `spellCastQuery` (flat, for `Row.as`).
@@ -278,6 +284,7 @@ struct SpellCastRow
     uint attributesServerside, attributesEx4;
     int mb1, mb2, mb3;
     uint tc1, tc2;
+    uint attributesEx5, attributesEx6, casterAuraStateNot, targetAuraStateNot;
 
     SpellCastInfo toInfo() const
     {
@@ -288,7 +295,8 @@ struct SpellCastRow
                 "baseLevel", "durationIndex", "powerType", "manaCost", "manaCostPerLevel", "manaPerSecond",
                 "manaPerSecondPerLevel", "rangeIndex", "speed", "stackAmount", "spellVisual", "spellIconId", "manaCostPercentage",
                 "startRecoveryCategory", "startRecoveryTime", "maxTargetLevel", "spellFamilyName", "spellFamilyFlags",
-                "maxAffectedTargets", "dmgClass", "preventionType", "attributesServerside", "attributesEx4"])
+                "maxAffectedTargets", "dmgClass", "preventionType", "attributesServerside", "attributesEx4", "attributesEx5",
+                "attributesEx6", "casterAuraStateNot", "targetAuraStateNot"])
             __traits(getMember, c, field) = cast(typeof(__traits(getMember, c, field))) __traits(getMember, this, field);
         c.reagentCount = [rc1, rc2, rc3, rc4, rc5, rc6, rc7, rc8];
         c.dieSides = [ds1, ds2, ds3];

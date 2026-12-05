@@ -268,19 +268,48 @@ final class ClassRules
     // Aura states and the reactive timers
     // -----------------------------------------------------------------------
 
-    package int[3] reactiveLeft; // ms left of each `ReactiveKind`
+    package int[5] reactiveLeft; // ms left of each `ReactiveKind`
 
     package enum ReactiveKind
     {
         defense,
         hunterParry,
         overpower,
+        crit,       /// 2.4.3: a warrior's crit (Rampage)
+        hunterCrit, /// 2.4.3: a hunter's crit (Kill Command)
     }
 
     /// Whether this player has `state` now.
     package(dmangos.world) bool hasAuraState(AuraState state)
     {
-        return (me.player.values.get!UNIT_FIELD_AURASTATE & auraStateFlag(state)) != 0;
+        return unitHoldsAuraState(UnitRef.of(me), state);
+    }
+
+    /**
+     * Whether `unit` holds `state` for this player's spells: its field's (`UNIT_FIELD_AURASTATE`), 2.4.3's under 35%
+     * of its health, or its auras' (`holdsAuraState`: Faerie Fire, this player's Immolate, a Rejuvenation ...).
+     */
+    package(dmangos.world) bool unitHoldsAuraState(UnitRef unit, AuraState state)
+    {
+        import dmangos.world.spells.aurastate : holdsAuraState;
+
+        if (!unit)
+            return false;
+        ref const values = unit.kind == UnitKind.creature ? unit.creature.values : unit.session.player.values;
+        uint[] ids, families;
+        ulong[] flags, casters;
+        if (state >= AuraState.faerieFire)
+            if (auto set = aurasOf(unit))
+                foreach (aura; set.list)
+                {
+                    ids ~= aura.spell.id;
+                    families ~= aura.spell.casting.spellFamilyName;
+                    flags ~= aura.spell.casting.spellFamilyFlags;
+                    casters ~= aura.caster;
+                }
+        const health = healthOf(unit);
+        return holdsAuraState(state, values.get!UNIT_FIELD_AURASTATE, health[0], health[1], ids, families, flags,
+            casters, me.player.guid);
     }
 
     /**
@@ -293,7 +322,8 @@ final class ClassRules
         if (before == after)
             return;
         me.player.values.set!UNIT_FIELD_AURASTATE(after);
-        if (!on)
+        // (not Rampage's own buff, which only its cast needed the crit for)
+        if (!on && state != AuraState.crit && state != AuraState.victoryRush)
             foreach (aura; me.player.auras.list.dup)
                 if (aura.spell.casterAuraState == state)
                     me.auras.removeAura(aura);
@@ -324,8 +354,34 @@ final class ClassRules
 
     private void startReactive(ReactiveKind kind)
     {
-        modifyAuraState(kind == ReactiveKind.hunterParry ? AuraState.hunterParry : AuraState.defense, true);
+        modifyAuraState(reactiveState(kind), true);
         reactiveLeft[kind] = reactiveTime;
+    }
+
+    private static AuraState reactiveState(ReactiveKind kind)
+    {
+        final switch (kind)
+        {
+        case ReactiveKind.defense, ReactiveKind.overpower: return AuraState.defense;
+        case ReactiveKind.hunterParry: return AuraState.hunterParry;
+        case ReactiveKind.crit: return AuraState.crit;
+        case ReactiveKind.hunterCrit: return AuraState.victoryRush; // (AURA_STATE_HUNTER_CRIT_STRIKE, the same 10)
+        }
+    }
+
+    /**
+     * 2.4.3: this player struck a critical blow: a warrior may Rampage ("only after scoring a critical hit"), a hunter
+     * use Kill Command ("only after the Hunter lands a critical strike"), for the reactive time (the cores' four
+     * seconds: the tooltips give none).
+     */
+    package(dmangos.world) void landedCrit()
+    {
+        if (me.player is null)
+            return;
+        if (me.player.data.classId == PlayerClass.warrior)
+            startReactive(ReactiveKind.crit);
+        else if (me.player.data.classId == PlayerClass.hunter)
+            startReactive(ReactiveKind.hunterCrit);
     }
 
     /// Each tick: the reactive states' time (`Unit::UpdateReactives`: each ends four seconds on; all at death).
@@ -352,6 +408,9 @@ final class ClassRules
             case ReactiveKind.overpower:
                 if (me.player.data.classId == PlayerClass.warrior)
                     me.spells.clearComboPoints();
+                break;
+            case ReactiveKind.crit, ReactiveKind.hunterCrit:
+                modifyAuraState(reactiveState(cast(ReactiveKind) kind), false);
                 break;
             }
         }
@@ -850,6 +909,19 @@ final class ClassRules
         enum uint travelSpeed = 5419;
         if (const travel = env.worldData.spells.spell(travelSpeed))
             passives ~= FormPassive(travelSpeed, me.player.knowsSpell(travelSpeed), [travel.simpleValue(0), 0, 0], 1u << (3 - 1));
+        // 2.4.3: Flight Form's and Swift Flight Form's speeds and their pacify (33948 and 34764, 40121 and 40122, of no
+        // `Stances` and taught by nothing: the forms' tooltips give "$33948s2%", "$40121s2%"), in forms 29 and 27.
+        static if (isTbc)
+        {
+            static immutable uint[2][2] flightPassives = [[33948, 34764], [40121, 40122]];
+            static immutable uint[2] flightForms = [33943, 40120];
+            static immutable ubyte[2] flightFormIds = [29, 27];
+            foreach (k; 0 .. 2)
+                foreach (passive; flightPassives[k])
+                    if (const p = env.worldData.spells.spell(passive))
+                        passives ~= FormPassive(passive, me.player.knowsSpell(flightForms[k]),
+                            [p.simpleValue(0), p.simpleValue(1), p.simpleValue(2)], 1u << (flightFormIds[k] - 1));
+        }
         // Moonkin Aura (24907: the party's 3% spell crit), which a druid learns with its Balance skill, not passive.
         enum uint moonkinAura = 24907;
         if (const aura = env.worldData.spells.spell(moonkinAura))
@@ -926,7 +998,9 @@ final class ClassRules
      */
     package void afterEffects(const(SpellInfo)* spell, const(ulong)[] hit, const(ulong)[] dodgedBy)
     {
-        enum uint mechanicBandage = 16, mechanicInvulnerability = 25;
+        // (2.4.3's Divine Shield, Divine Protection and Blessing of Protection are mechanic 29, 1.12's 25)
+        enum uint mechanicBandage = 16, mechanicInvulnerability = isTbc ? 29 : 25;
+        enum uint avengingWrath = 31884, iceBlock = 45438, spellHypothermia = 41425;
         if (hit.length)
         {
             if (const aura = rankSpell(bloodthirstAura, spell.id))
@@ -934,12 +1008,35 @@ final class ClassRules
             if (const heal = rankSpell(holyNovaHeal, spell.id)) // (its caster is among them, an enemy near or not)
                 castCustom(heal, me.player.guid);
         }
+        // 2.4.3's Arcane Torrent: "you gain $s2 Mana for each Mana Tap charge currently affecting you" (28730), the
+        // rogue's "$25048s1 Energy" (25046); the charges are spent
+        static if (isTbc)
+        {
+            enum uint arcaneTorrentMana = 28730, arcaneTorrentEnergy = 25046, manaTap = 28734, torrentEnergy = 25048;
+            if (spell.id == arcaneTorrentMana || spell.id == arcaneTorrentEnergy)
+                if (auto tap = me.player.auras.find(manaTap))
+                {
+                    import dmangos.world.core.defines : Power;
+
+                    const each = spell.id == arcaneTorrentMana ? spell.simpleValue(1)
+                        : (env.worldData.spells.spell(torrentEnergy) is null ? 0
+                            : env.worldData.spells.spell(torrentEnergy).simpleValue(0));
+                    const charges = cast(int) tap.stacks;
+                    me.auras.removeAura(tap);
+                    if (each > 0)
+                        me.player.modifyPower(spell.id == arcaneTorrentMana ? Power.mana : Power.energy, each * charges);
+                }
+        }
         uint precast;
         if (ofFamily(spell, SpellFamily.priest, 0x1)) // Power Word: Shield
             precast = spellWeakenedSoul;
         else if (spell.casting.mechanic == mechanicInvulnerability && spell.id != spellForbearance
                 && (spell.casting.spellFamilyName == SpellFamily.generic || spell.casting.spellFamilyName == SpellFamily.paladin))
             precast = spellForbearance; // Divine Shield, Divine Protection, Blessing of Protection
+        else if (isTbc && spell.id == avengingWrath) // "Causes Forebearance" (its tooltip)
+            precast = spellForbearance;
+        else if (isTbc && spell.id == iceBlock) // 2.4.3: Hypothermia, which Ice Block may not be cast under (its
+            precast = spellHypothermia;          // `CasterAuraStateNot` 19)
         else if (spell.casting.mechanic == mechanicBandage && spell.casting.spellFamilyName == SpellFamily.generic)
             precast = spellRecentlyBandaged;
         if (precast)
@@ -1090,6 +1187,10 @@ final class ClassRules
         if (apply)
             foreach (other; replacedBy(me.player.auras, aura))
                 me.auras.removeAura(other);
+        // Victory Rush, while Victorious is on: "within 20 sec after you kill an enemy that yields experience or honor"
+        enum uint victorious = 32216;
+        if (aura.spell.id == victorious)
+            modifyAuraState(AuraState.victoryRush, apply);
         if (!isSeal(aura.spell) || aura.caster != me.player.guid)
             return;
         if (apply)
@@ -1508,7 +1609,8 @@ final class ClassRules
         import dmangos.world.spells.casting : castTime, duration;
 
         enum uint stun = 18093, hellfire = 1949;
-        if (!ofFamily(spell, SpellFamily.warlock, 0x20 | 0x40) || target == me.player.guid)
+        // (Rain of Fire 0x20, Hellfire 0x40; 2.4.3's Soul Fire its own 0x8000000000)
+        if (!ofFamily(spell, SpellFamily.warlock, 0x20 | 0x40 | (isTbc ? 0x80_0000_0000 : 0)) || target == me.player.guid)
             return;
         // Its ticks: of its own area (Rain of Fire), of Hellfire's channel (its Hellfire Effect is instant), none.
         int ticks = 1;

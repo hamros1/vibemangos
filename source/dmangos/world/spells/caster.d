@@ -232,6 +232,22 @@ struct Caster
         }
     }
 
+    /**
+     * The share of its spell power effect `i` of `spell` adds (`bonusCoefficient`), with its modifiers of it
+     * (`SPELLMOD_SPELL_BONUS_DAMAGE`, 2.x: Empowered Fireball's 15 is "an additional 15% of your bonus spell damage
+     * effects": points added to the coefficient taken as a percent).
+     */
+    float coefficient(const(SpellInfo)* spell, size_t i)
+    {
+        import dmangos.world.spells.casting : bonusCoefficient;
+        import dmangos.world.spells.modifiers : SpellModOp;
+
+        const c = bonusCoefficient(*spell, i, lore.clientData, level);
+        if (c <= 0)
+            return c;
+        return spellMod(SpellModOp.bonusDamage, spell, c * 100.0f) / 100.0f;
+    }
+
     /// What `spell`'s threat (its damage's, its heal's) is times: its threat modifiers (`SPELLMOD_THREAT`: Shadow
     /// Affinity) and its `spell_threat` multiplier (Mind Blast's double: CMaNGOS's `GetSpellThreatMultiplier`).
     float threatFactor(const(SpellInfo)* spell)

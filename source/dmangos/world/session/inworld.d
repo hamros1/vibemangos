@@ -873,6 +873,7 @@ private:
         pets.updateTotems();
         pets.updateTotemEnchants();
         pets.updateMood(elapsed);
+        pets.updateTimedPet(elapsed);
         taxi.update(cast(int) elapsed.total!"msecs");
         player.soberUp(cast(int) elapsed.total!"msecs");
         crowdControl.updateCrowdControl(cast(int) elapsed.total!"msecs");

@@ -66,9 +66,8 @@ private enum SpellEffect[] notDoneByAny = [SpellEffect.portalTeleport, SpellEffe
     SpellEffect.forceCriticalHit, SpellEffect.guaranteeHit, SpellEffect.proficiency, SpellEffect.healthFunnel,
     SpellEffect.powerFunnel, SpellEffect.pull, SpellEffect.healMechanical, SpellEffect.createHouse,
     SpellEffect.bindSight, SpellEffect.threatAll, SpellEffect.enchantHeldItem,
-    SpellEffect.summonPhantasm, SpellEffect.destroyAllTotems,
+    SpellEffect.summonPhantasm,
     SpellEffect.spiritHeal, SpellEffect.skill, SpellEffect.teleportGraveyard, SpellEffect.n122,
-    SpellEffect.modifyThreatPercent, SpellEffect.n126,
     SpellEffect.applyAreaAuraFriend, SpellEffect.applyAreaAuraEnemy,
     // 2.4.3's not done yet
     SpellEffect.redirectThreat, SpellEffect.playSound, SpellEffect.playMusic, SpellEffect.unlearnSpecialization,
@@ -280,6 +279,47 @@ private bool triggeredFriendlyDamage(ref Caster caster, UnitRef victim, const re
     return c.triggered && victim.kind == UnitKind.player && victim.combatGuid != caster.guid
         && (c.custom.has(i) || spell.casting.implicitTargetB[i].among(ImplicitTarget.enumUnitsRaidWithinCasterRange, ImplicitTarget.friendsAroundSource))
         && caster.lore !is null && caster.lore.scripts.rule(spell.id).harmsFriendsAround;
+}
+
+/**
+ * `SPELL_EFFECT_THREAT` (Distracting Shot, Cower, Feint), `SPELL_EFFECT_MODIFY_THREAT_PERCENT` (Soulshatter's: the
+ * caster's threat on each creature it reaches changes by its value, -50 half gone), `SPELL_EFFECT_DESTROY_ALL_TOTEMS`
+ * (Totemic Call) and 2.4.3's `SPELL_EFFECT_STEAL_BENEFICIAL_BUFF` (Spellsteal): effect `i` of `spell`.
+ */
+private void threatTotemsAndSteals(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong target, int value)
+{
+    auto map = caster.map;
+    switch (spell.effect[i])
+    {
+    case SpellEffect.threat:
+        if (auto p = caster.character)
+            p.effects.threatEffect(spell, i, target, value);
+        else if (target != caster.guid) // a creature's on a creature (a pet's Torment, Suffering)
+            if (auto other = map.creatureAt(target))
+                if (other.alive && other.ai !is null)
+                {
+                    other.ai.addThreat(caster.unit, value);
+                    map.wake(other.guid);
+                }
+        break;
+    case SpellEffect.destroyAllTotems:
+        if (auto p = caster.character)
+            p.pets.destroyAllTotems(value);
+        break;
+    case SpellEffect.n126:
+        import dmangos.world.spells.auraapplication : spellsteal;
+
+        spellsteal(caster, spell, target ? map.unit(target) : UnitRef.init, value);
+        break;
+    case SpellEffect.modifyThreatPercent:
+        if (target != caster.guid)
+            if (auto other = map.creatureAt(target))
+                if (other.alive && other.ai !is null)
+                    other.ai.modifyThreatPercent(caster.guid, value);
+        break;
+    default:
+        break;
+    }
 }
 
 /**
@@ -684,16 +724,8 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         break;
     case SpellEffect.attack: // SPELL_EFFECT_ATTACK
         break;
-    case SpellEffect.threat: // SPELL_EFFECT_THREAT: Distracting Shot, Cower, Feint
-        if (p !is null)
-            p.effects.threatEffect(spell, i, target, value);
-        else if (target != caster.guid) // a creature's on a creature (a pet's Torment, Suffering)
-            if (auto other = map.creatureAt(target))
-                if (other.alive && other.ai !is null)
-                {
-                    other.ai.addThreat(caster.unit, value);
-                    map.wake(other.guid);
-                }
+    case SpellEffect.threat, SpellEffect.modifyThreatPercent, SpellEffect.destroyAllTotems, SpellEffect.n126:
+        threatTotemsAndSteals(caster, spell, i, target, value);
         break;
     case SpellEffect.attackMe: // SPELL_EFFECT_ATTACK_ME: Growl, Taunt
     {

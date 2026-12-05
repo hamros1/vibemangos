@@ -211,6 +211,7 @@ final class Pets
     import dmangos.world.objects.updatefields;
 
     private Creature pet_;          // the pet out, alive or dead; null if none
+    private int timedLeftMs;        // 2.4.3: a timed pet's time left (Water Elemental, Shadowfiend); 0: not timed
     private uint stableSlots_;      // the stable slots bought
     private bool stableSlotsRead;
 
@@ -483,7 +484,7 @@ final class Pets
     private void write(uint slot, bool reconcileSlots = true)
     {
         auto state = petState();
-        if (state is null || (pet_ is charmed_ && state.type == PetType.guardian))
+        if (state is null || (pet_ is charmed_ && state.type == PetType.guardian) || timedLeftMs > 0)
             return;
         if (slot == PetSlot.current && !pet_.alive)
             slot = PetSlot.notInSlot;
@@ -590,6 +591,7 @@ final class Pets
         if (me.map.findObject(pet_.guid) is pet_)
             me.map.removeObject(pet_.guid);
         pet_ = null;
+        timedLeftMs = 0;
         me.petAuras.updatePetAreaAuras(); // what it gave its owner goes (dmangos.world.creatures.petauras)
         if (me.player !is null)
         {
@@ -1070,13 +1072,24 @@ final class Pets
                 load(*r);
             return;
         }
+        // 2.4.3: a pet summon with a duration (Water Elemental 45 s, Shadowfiend 15 s: SummonProperties' pets, given
+        // as SUMMON_PET) is a new pet for that long, never saved
+        static if (imported!"dmangos.clientversion".isTbc)
+        {
+            import dmangos.world.spells.casting : duration;
+
+            const timedMs = duration(*spell, env.clientData, me.player.data.level);
+        }
+        else
+            enum timedMs = 0;
         me.petAuras.demonSummoned(); // a Demonic Sacrifice's effect is cancelled (dmangos.world.creatures.petauras)
         if (pet_ !is null)
             unsummon(PetSlot.notInSlot);
-        foreach (r; savedPets())
-            if (r.entry == entry && (r.slot == PetSlot.current || r.slot > PetSlot.lastStable))
-                if (load(r, true))
-                    return;
+        if (timedMs <= 0)
+            foreach (r; savedPets())
+                if (r.entry == entry && (r.slot == PetSlot.current || r.slot > PetSlot.lastStable))
+                    if (load(r, true))
+                        return;
         const t = entry in env.worldData.creatureTemplates;
         if (t is null)
             return;
@@ -1090,7 +1103,23 @@ final class Pets
         state.name = env.worldData.pets.generateName(entry, t.name);
         state.bar = ActionBar.initial();
         learnCreateSpells(state, entry);
-        bring(state, entry, 0, me.player.data.level, 0, ReactState.defensive, 0, 0);
+        if (bring(state, entry, 0, me.player.data.level, 0, ReactState.defensive, 0, 0) !is null && timedMs > 0)
+            timedLeftMs = timedMs;
+    }
+
+    /// Each tick: a timed pet's time runs; at its end it goes, unsaved.
+    package(dmangos.world) void updateTimedPet(Duration elapsed)
+    {
+        if (timedLeftMs <= 0)
+            return;
+        if (pet_ is null)
+        {
+            timedLeftMs = 0;
+            return;
+        }
+        timedLeftMs -= cast(int) elapsed.total!"msecs";
+        if (timedLeftMs <= 0)
+            unsummon(PetSlot.notInSlot, false, false);
     }
 
     /// `SPELL_EFFECT_DISMISS_PET`: the living pet goes back, set aside.
@@ -2290,6 +2319,30 @@ final class Pets
             return;
         forgetTotem(totems[slot]);
         totems[slot] = 0;
+    }
+
+    /**
+     * 2.4.3's `SPELL_EFFECT_DESTROY_ALL_TOTEMS` (Totemic Call: "Returns your totems to the earth, giving you $s1% of the
+     * mana required to cast each totem destroyed"): each totem in a slot goes, and `percent` of its spell's cost comes
+     * back.
+     */
+    package(dmangos.world) void destroyAllTotems(int percent)
+    {
+        import dmangos.world.core.defines : Power;
+        import dmangos.world.objects.updatefields : UNIT_CREATED_BY_SPELL;
+
+        int refund;
+        foreach (slot; 0 .. totems.length)
+            if (totems[slot])
+            {
+                if (auto totem = me.map.creatureAt(totems[slot]))
+                    if (const spell = env.worldData.spells.spell(totem.values.get!UNIT_CREATED_BY_SPELL))
+                        if (spell.casting.powerType == Power.mana)
+                            refund += me.spells.costOf(*spell) * percent / 100;
+                unsummonTotem(cast(uint) slot);
+            }
+        if (refund > 0)
+            me.player.modifyPower(Power.mana, refund);
     }
 
     /// Every totem goes (the owner dies, leaves the map, logs out).

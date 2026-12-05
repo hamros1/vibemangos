@@ -996,7 +996,7 @@ package(dmangos.world):
             pushbacks = 0;
             enum uint gcdCategory = 133;
             if (spell.casting.startRecoveryCategory == gcdCategory && spell.casting.startRecoveryTime)
-                gcdReadyAt = env.now() + spell.casting.startRecoveryTime.msecs;
+                gcdReadyAt = env.now() + globalCooldownMs(spell).msecs;
             me.map.sendToWatchers(me, spellStartPacket(me.player.guid, spell.id,
                 cast(uint) c.timer, targets, castCount, c.castItemGuid), true);
         }
@@ -2532,6 +2532,33 @@ package(dmangos.world):
      * when it starts (cooldowns, a cast in progress, standing, moving).
      */
     /**
+     * What its caster needs of itself (`CasterAuraState`: Revenge, Riposte, Mongoose Bite after a block, a dodge or a
+     * parry) and of its target (`TargetAuraState`: Execute under a fifth of its health). 2.4.3 also what neither may
+     * have (`CasterAuraStateNot`: no Stealth under Faerie Fire, no Divine Shield under Forbearance, no Ice Block under
+     * Hypothermia; `TargetAuraStateNot`: no Power Word: Shield on a Weakened Soul).
+     */
+    private SpellCastResult auraStateRefusal(const(SpellInfo)* spell, const ref SpellTargets targets, bool triggered)
+    {
+        import dmangos.world.spells.aurastate : AuraState;
+
+        if (!triggered && spell.casterAuraState && !me.classRules.hasAuraState(cast(AuraState) spell.casterAuraState))
+            return SpellCastResult.casterAuraState;
+        if (spell.casting.casterAuraStateNot && me.classRules.hasAuraState(cast(AuraState) spell.casting.casterAuraStateNot))
+            return SpellCastResult.casterAuraState;
+        if (targets.unit && (spell.casting.targetAuraState || spell.casting.targetAuraStateNot))
+            if (auto other = targets.unit == me.player.guid ? me.unit : me.map.unit(targets.unit))
+            {
+                if (!triggered && spell.casting.targetAuraState && targets.unit != me.player.guid
+                        && !me.classRules.unitHoldsAuraState(other, cast(AuraState) spell.casting.targetAuraState))
+                    return SpellCastResult.targetAuraState;
+                if (spell.casting.targetAuraStateNot
+                        && me.classRules.unitHoldsAuraState(other, cast(AuraState) spell.casting.targetAuraStateNot))
+                    return SpellCastResult.targetAuraState;
+            }
+        return SpellCastResult.ok;
+    }
+
+    /**
      * Whether the player wears an item of the spell's class and subclass, not broken:
      * a weapon in the hands or the ranged slot; armour anywhere worn (a shield in the off hand).
      */
@@ -2576,22 +2603,9 @@ package(dmangos.world):
         if (!triggered && usesComboPoints(*spell)
                 && (comboPoints == 0 || (targets.unit && targets.unit != me.player.guid && targets.unit != comboTarget)))
             return me.player.data.classId == 1 ? SpellCastResult.casterAuraState : SpellCastResult.noComboPoints; // a warrior's Overpower
-        import dmangos.world.spells.aurastate : AuraState;
-
-        // What its caster needs of itself (`CasterAuraState`: Revenge, Riposte, Mongoose Bite after a block, a dodge
-        // or a parry) and of its target (`TargetAuraState`: Execute under a fifth of its health).
-        if (!triggered && spell.casterAuraState && !me.classRules.hasAuraState(cast(AuraState) spell.casterAuraState))
-            return SpellCastResult.casterAuraState;
-        if (!triggered && spell.casting.targetAuraState && targets.unit && targets.unit != me.player.guid)
-            if (auto other = me.map.unit(targets.unit))
-            {
-                import dmangos.world.spells.aurastate : auraStateFlag;
-
-                ref const values = other.kind == UnitKind.creature ? other.creature.values
-                    : other.session.player.values;
-                if (!(values.get!UNIT_FIELD_AURASTATE & auraStateFlag(cast(AuraState) spell.casting.targetAuraState)))
-                    return SpellCastResult.targetAuraState;
-            }
+        const stateRefused = auraStateRefusal(spell, targets, triggered);
+        if (stateRefused != SpellCastResult.ok)
+            return stateRefused;
         if (me.player.deathState != DeathState.alive && !(spell.attributes & spellAttrCastableWhileDead))
             return me.player.deathState == DeathState.ghost ? SpellCastResult.notWhileGhost : SpellCastResult.casterDead;
         if (!triggered)
@@ -2731,15 +2745,19 @@ package(dmangos.world):
                 return SpellCastResult.ok;
         import dmangos.world.spells.casting : preventionPacify, preventionSilence;
 
-        if (flags & UnitFlags.stunned)
+        // 2.4.3's AttributesEx5: usable while stunned (0x8: Barkskin), feared (0x20000), confused (0x40000) (the PvP
+        // trinket has all three; CMaNGOS-tbc's names)
+        enum uint usableStunned = 0x8, usableFeared = 0x20000, usableConfused = 0x40000;
+        const ex5 = spell.casting.attributesEx5;
+        if ((flags & UnitFlags.stunned) && !(ex5 & usableStunned))
             return SpellCastResult.stunned;
         if ((flags & UnitFlags.silenced) && spell.casting.preventionType == preventionSilence)
             return SpellCastResult.silenced;
         if ((flags & UnitFlags.pacified) && spell.casting.preventionType == preventionPacify)
             return SpellCastResult.pacified;
-        if (flags & UnitFlags.fleeing)
+        if ((flags & UnitFlags.fleeing) && !(ex5 & usableFeared))
             return SpellCastResult.fleeing;
-        if (flags & UnitFlags.confused)
+        if ((flags & UnitFlags.confused) && !(ex5 & usableConfused))
             return SpellCastResult.confused;
         return SpellCastResult.ok;
     }
@@ -4846,16 +4864,38 @@ package(dmangos.world):
             return SpellCastResult.incorrectArea;
         // 2.4.3: a flying mount or Flight Form (`SPELL_ATTR_EX4_ONLY_FLYING_AREAS`) only where The Burning Crusade's
         // continent is (CMaNGOS-tbc `GetSpellAllowedInLocationError`: the zone's content map, of addon 1, a continent)
-        enum uint onlyFlyingAreas = 0x04000000;
         static if (imported!"dmangos.clientversion".isTbc)
-            if (spell.casting.attributesEx4 & onlyFlyingAreas)
-            {
-                const where = env.clientData.contentMap(me.player.data.map, me.player.data.zone);
-                const entry = env.clientData.maps.lookup(where);
-                if (entry is null || entry.expansion < 1 || !imported!"dmangos.world.data.clientdata".isContinentMap(where))
-                    return SpellCastResult.requiresArea;
-            }
+            if ((spell.casting.attributesEx4 & onlyFlyingAreas) && !flyingAllowedHere())
+                return SpellCastResult.requiresArea;
         return SpellCastResult.ok;
+    }
+
+    /**
+     * The global cooldown `spell` starts. Patch 2.4.0: "Spell haste now reduces the global cooldown on spells, down to
+     * a minimum of 1 second": a spell's (of the magic damage class, not a weapon's or an ability's) by the player's
+     * casting speed.
+     */
+    private int globalCooldownMs(const(SpellInfo)* spell)
+    {
+        const base = cast(int) spell.casting.startRecoveryTime;
+        static if (imported!"dmangos.clientversion".isTbc)
+            if (spell.casting.dmgClass == DamageClass.magic)
+            {
+                const hasted = cast(int)(base * me.player.castSpeedFactor());
+                return hasted < 1000 ? (base < 1000 ? base : 1000) : hasted;
+            }
+        return base;
+    }
+
+    /// `SPELL_ATTR_EX4_ONLY_FLYING_AREAS`: a flying mount's, Flight Form's.
+    package(dmangos.world) enum uint onlyFlyingAreas = 0x04000000;
+
+    /// 2.4.3: whether the player is where one may fly: on The Burning Crusade's continent (its zone's content map).
+    package(dmangos.world) bool flyingAllowedHere()
+    {
+        const where = env.clientData.contentMap(me.player.data.map, me.player.data.zone);
+        const entry = env.clientData.maps.lookup(where);
+        return entry !is null && entry.expansion >= 1 && imported!"dmangos.world.data.clientdata".isContinentMap(where);
     }
 
     /**
@@ -5349,7 +5389,10 @@ package(dmangos.world):
         companion = 0;
     }
 
-    /// A teleport: to the home bind (the hearthstone), or where the client chose.
+    /// 2.4.3's implicit target 65, behind the target (Shadowstep).
+    private enum uint behindTarget = 65;
+
+    /// A teleport: to the home bind (the hearthstone), or where the client chose; behind the target (Shadowstep).
     package void teleportUnits(const(SpellInfo)* spell, size_t i, ref Casting c)
     {
         const b = spell.casting.implicitTargetB[i];
@@ -5365,6 +5408,19 @@ package(dmangos.world):
                 me.travel.commandTeleport(to.map, to.at);
             else
                 info!"%s: spell %s teleports to a place `spell_target_position` does not have"(me.remoteAddress, spell.id);
+        }
+        else if (cast(uint) b == behindTarget && c.targets.unit && c.targets.unit != me.player.guid)
+        {
+            // 2.4.3's TARGET_LOCATION_CASTER_TARGET_BEHIND (65: Shadowstep): just behind its target, facing it
+            import std.math : cos, sin;
+
+            auto other = me.map.unit(c.targets.unit);
+            if (!other)
+                return;
+            enum float behind = 1.5f;
+            const at = other.position;
+            me.travel.commandTeleport(me.player.data.map, Position(at.x - behind * cos(at.orientation),
+                at.y - behind * sin(at.orientation), at.z, at.orientation));
         }
         else if (c.targets.mask & TargetFlags.destLocation)
             me.travel.commandTeleport(me.player.data.map, Position(c.targets.dest[0], c.targets.dest[1], c.targets.dest[2],
