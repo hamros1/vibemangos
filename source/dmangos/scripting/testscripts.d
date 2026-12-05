@@ -76,6 +76,26 @@ struct AbilityUser
     void on(ref CreatureContext me, const ref Damaged e) { gateOpen = true; }
 }
 
+/// A creature with phases (dmangos.scripting.phases) and an ability of one of them.
+@creature("npc_phase_user")
+struct PhaseUser
+{
+    enum Phase : ubyte { ground, air }
+    static immutable Move!Phase[] moves = [
+        { from: Phase.ground, to: Phase.air, when: enemiesWithin(10) },
+        { from: Phase.air, to: Phase.ground, after: 2000 },
+    ];
+    static immutable Ability[] abilities = [
+        { label: "bite", spell: 400, phases: inPhases(Phase.ground), first: span(500), every: span(1000) },
+    ];
+    Phases!(Phase, moves) phase;
+    Abilities!abilities casts;
+    uint airEntered, airLeft, groundEntered;
+    void on(ref CreatureContext me, Entered!(Phase.air) e) { ++airEntered; }
+    void on(ref CreatureContext me, Left!(Phase.air) e) { ++airLeft; }
+    void on(ref CreatureContext me, Entered!(Phase.ground) e) { ++groundEntered; }
+}
+
 /// A schedule whose steps nobody handles.
 struct Unhandled
 {
@@ -427,4 +447,54 @@ unittest
     runtime.tick(h, me, 400);
     assert(host.casts == [101, 101, 300]);
     assert(runtime.inspect(h).canFind!(l => l.canFind("strike in")));
+}
+
+unittest
+{
+    import std.algorithm.searching : canFind;
+    import std.conv : to;
+    import dmangos.scripting.state : loadScript;
+    import dmangos.bytes : ByteReader, ByteWriter;
+
+    alias self = dmangos.scripting.testscripts;
+    auto runtime = ScriptRuntime.of!self();
+    auto host = new FakeCreature;
+    auto me = CreatureContext(host);
+    auto h = runtime.create(ScriptKind.creature, "npc_phase_user");
+    PhaseUser seen()
+    {
+        ByteWriter w;
+        runtime.save(h, w);
+        PhaseUser state;
+        auto r = ByteReader(w.data);
+        assert(loadScript(state, r));
+        return state;
+    }
+
+    host.fighting = true;
+    runtime.tick(h, me, 100);
+    runtime.tick(h, me, 500);
+    assert(host.casts == [400] && seen.phase == PhaseUser.Phase.ground);
+    host.enemiesPassing = 1; // an enemy within 10 yards: up it goes
+    runtime.tick(h, me, 100);
+    assert(seen.phase == PhaseUser.Phase.air && seen.airEntered == 1);
+    host.enemiesPassing = 0;
+    runtime.tick(h, me, 1500);
+    assert(host.casts == [400], "bite stands still in the air");
+    runtime.tick(h, me, 600); // two seconds in the air: down again
+    assert(seen.phase == PhaseUser.Phase.ground && seen.airLeft == 1 && seen.groundEntered == 1);
+    runtime.tick(h, me, 100); // bite starts again at its first
+    runtime.tick(h, me, 500);
+    assert(host.casts == [400, 400], host.casts.to!string);
+
+    // A wipe in the air goes back to the ground through Left.
+    host.enemiesPassing = 1;
+    runtime.tick(h, me, 100);
+    assert(seen.phase == PhaseUser.Phase.air && seen.airEntered == 2);
+    host.fighting = false;
+    runtime.tick(h, me, 100);
+    assert(seen.phase == PhaseUser.Phase.ground && seen.airLeft == 2);
+    runtime.tick(h, me, 100);
+    assert(!runtime.busy(h));
+    assert(runtime.inspect(h).canFind!(l => l.canFind("ground for")), runtime.inspect(h).to!string);
 }

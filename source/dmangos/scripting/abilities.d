@@ -114,6 +114,7 @@ enum Aim : ubyte
     nearest,
     farthest,
     secondThreat,    /// the second most hated
+    topThreat,       /// the most hated
 }
 
 /// One ability of a script.
@@ -129,6 +130,9 @@ struct Ability
     int say;           /// a broadcast text said with the cast (0: none)
     When when;
     bool triggered;    /// cast at once, ignoring its cast time and cost
+    ubyte[] phases;    /// the phases it is used in (`dmangos.scripting.phases.inPhases`; none: all)
+    string delays;     /// after its cast, the ability of this label waits at least `delayMs`
+    uint delayMs;      /// ditto
 }
 
 /// How long a refused or held ability waits before it is looked at again.
@@ -141,6 +145,7 @@ struct Abilities(alias table)
     alias abilityTable = table; /// (its table, for the registry)
 
     private int[table.length] due; // ms until each is due
+    private bool[table.length] away; // out of its phases: its timer stands still
     private bool running;
 
     /// Whether it is fighting (its timers running).
@@ -168,18 +173,76 @@ struct Abilities(alias table)
             return;
         }
         const heroic = me.heroic;
+        const phase = phaseOf(s);
         if (!running)
         {
             running = true;
             static foreach (i; 0 .. table.length)
+            {
                 due[i] = interval!(i, "first")(me, name, heroic);
+                away[i] = !inPhase!i(phase);
+            }
             return;
         }
         static foreach (i; 0 .. table.length)
-            due[i] -= ms;
+        {{
+            const here = inPhase!i(phase);
+            if (!here)
+                away[i] = true;
+            else if (away[i])
+            {
+                away[i] = false;
+                due[i] = interval!(i, "first")(me, name, heroic);
+            }
+            else
+                due[i] -= ms;
+        }}
         static foreach (i; 0 .. table.length)
-            if (due[i] <= 0)
+            if (!away[i] && due[i] <= 0)
                 due[i] = use!i(s, me, name, heroic);
+    }
+
+    /// The phase of script `s` (its `Phases` field's), or -1 if it has none.
+    private static int phaseOf(S)(ref S s)
+    {
+        enum at = () {
+            ptrdiff_t found = -1;
+            static foreach (i, T; typeof(S.tupleof))
+                static if (__traits(hasMember, T, "isPhases"))
+                    found = i;
+            return found;
+        }();
+        static if (at >= 0)
+            return cast(int) s.tupleof[at].now;
+        else
+            return -1;
+    }
+
+    /// Whether ability `i` is used in `phase`.
+    private static bool inPhase(size_t i)(int phase)
+    {
+        enum a = table[i];
+        static if (a.phases.length == 0)
+            return true;
+        else
+        {
+            foreach (p; a.phases)
+                if (p == phase)
+                    return true;
+            return false;
+        }
+    }
+
+    /// The index of the ability labelled `label`.
+    private static size_t indexOf(string label)()
+    {
+        enum at = () {
+            foreach (j, b; table)
+                if (b.label == label)
+                    return j;
+            assert(0, "no ability is labelled " ~ label);
+        }();
+        return at;
     }
 
     /// Ability `i` is due: used if it may be; what to wait next.
@@ -205,6 +268,12 @@ struct Abilities(alias table)
             return retryMs;
         if (a.say)
             me.sayText(a.say);
+        static if (a.delays.length)
+        {
+            enum j = indexOf!(a.delays)();
+            if (due[j] < cast(int) a.delayMs)
+                due[j] = a.delayMs;
+        }
         const next = interval!(i, "every")(me, name, heroic);
         return next ? next : int.max;
     }
@@ -257,6 +326,7 @@ EntityRef aimAt(ref CreatureContext me, Aim aim)
     case Aim.nearest: return me.selectTarget(Pick.nearest);
     case Aim.farthest: return me.selectTarget(Pick.farthest);
     case Aim.secondThreat: return me.selectTarget(Pick.topThreat, 0, 1);
+    case Aim.topThreat: return me.selectTarget(Pick.topThreat);
     }
 }
 
