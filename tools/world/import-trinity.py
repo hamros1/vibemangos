@@ -121,15 +121,16 @@ def old_items(db, source, target):
 
 def add_loot(db, source, target, ours, used, label=None):
     """TrinityCore's loot lists of kind `ours` (a key of LISTS) numbered in `used` (a query), as ours: numbered past
-    LOOT (an item's, its own number), with no row of a condition, another mode, or an item the database lacks."""
+    LOOT (an item's, its own number), a row's condition ours (`conditions`); no row of a condition ours have no like
+    of, of another mode, or of an item the database lacks."""
     theirs, condition = LISTS[ours]
-    rows = f'{source}.{theirs}_loot_template t'
-    free = (f'NOT EXISTS (SELECT 1 FROM {source}.conditions c WHERE c.SourceTypeOrReferenceId = {condition} '
-            'AND c.SourceGroup = t.Entry AND c.SourceEntry = t.Item)')
+    join, free = conditioned(condition, 'Entry', 'Item')
+    rows = f'{source}.{theirs}_loot_template t' + join.format(target=target)
     where = (f't.Entry IN ({used}) AND t.LootMode & 1 AND {free} '
              f'AND (t.Reference > 0 OR t.Item IN (SELECT id FROM {target}.item_def))')
     add(db, source, target, 'loot', {
         'source': f"'{ours}'", 'loot_id': 't.Entry' if ours == 'item' else f't.Entry + {LOOT}', 'item_id': 't.Item',
+        'condition_id': 'IFNULL(k.condition_id, 0)',
         'chance_percent': 'IF(t.QuestRequired, -t.Chance, t.Chance)', 'group_id': 't.GroupId',
         'min_count_or_reference': f'IF(t.Reference > 0, -(t.Reference + {LOOT}), t.MinCount)',
         'max_count': 't.MaxCount'}, rows, where, label or f'loot of {ours}')
@@ -292,15 +293,16 @@ def quests(db, source, target):
 
 def vendors(db, source, target, sold, label=None):
     """TrinityCore's wares of the creatures `sold` (a condition on its rows, `t`) as our vendor lists: one row an item
-    (its first slot, its greatest count and restock, its least extended cost), none with a condition, of no item here."""
-    free = ('NOT EXISTS (SELECT 1 FROM {source}.conditions c WHERE c.SourceTypeOrReferenceId = 23 '
-            'AND c.SourceGroup = t.entry AND c.SourceEntry = t.item)').format(source=source)
+    (its first slot, its greatest count and restock, its least extended cost), its condition ours (`conditions`); none
+    of a condition ours have no like of, of no item here."""
+    join, free = conditioned(23, 'entry', 'item')
     add(db, source, target, 'vendor_item', {
         'creature_def_id': 't.entry', 'item_id': 't.item', 'max_count': 't.maxcount', 'restock_seconds': 't.incrtime',
-        'slot': 'ROW_NUMBER() OVER (PARTITION BY t.entry ORDER BY t.slot, t.item) - 1', 'extended_cost': 't.ExtendedCost'},
+        'slot': 'ROW_NUMBER() OVER (PARTITION BY t.entry ORDER BY t.slot, t.item) - 1', 'extended_cost': 't.ExtendedCost',
+        'condition_id': 'IFNULL(k.condition_id, 0)'},
         f'(SELECT entry, MIN(slot) slot, item, MAX(maxcount) maxcount, MAX(incrtime) incrtime, MIN(ExtendedCost) ExtendedCost '
-        f'FROM {source}.npc_vendor GROUP BY entry, item) t', f'{sold} AND {free} AND t.item IN (SELECT id FROM {target}.item_def)',
-        label)
+        f'FROM {source}.npc_vendor GROUP BY entry, item) t' + join.format(target=target),
+        f'{sold} AND {free} AND t.item IN (SELECT id FROM {target}.item_def)', label)
 
 
 def old_vendors(db, source, target):
@@ -396,18 +398,19 @@ def gossip(db, source, target):
         menus -= {int(r[0]) for r in db.run(f'SELECT DISTINCT menu_id FROM {target}.{table}')}
     new = ', '.join(map(str, sorted(menus))) or '0'
 
-    def free(kind, entry):
-        return (f'NOT EXISTS (SELECT 1 FROM {source}.conditions c WHERE c.SourceTypeOrReferenceId = {kind} '
-                f'AND c.SourceGroup = t.MenuID AND c.SourceEntry = t.{entry})')
-
-    add(db, source, target, 'gossip_menu', {'menu_id': 't.MenuID', 'npc_text_id': 't.TextID'},
-        f'{source}.gossip_menu t', f'MenuID IN ({new}) AND {free(14, "TextID")}')
+    # A text's or an option's condition is ours (`conditions`); one ours have no like of stays out.
+    join, free = conditioned(14, 'MenuID', 'TextID')
+    add(db, source, target, 'gossip_menu', {'menu_id': 't.MenuID', 'npc_text_id': 't.TextID',
+        'condition_id': 'IFNULL(k.condition_id, 0)'},
+        f'{source}.gossip_menu t' + join.format(target=target), f'MenuID IN ({new}) AND {free}')
+    join, free = conditioned(15, 'MenuID', 'OptionID')
     add(db, source, target, 'gossip_menu_option', {
         'menu_id': 't.MenuID', 'id': 't.OptionID', 'option_icon': 't.OptionIcon', 'option_text': 't.OptionText',
         'option_id': 't.OptionType', 'npc_flag': 't.OptionNpcFlag', 'action_menu_id': 't.ActionMenuID',
         'action_point_of_interest_id': 't.ActionPoiID', 'box_coded': 't.BoxCoded', 'box_copper': 't.BoxMoney',
-        'box_text': 't.BoxText'}, f'{source}.gossip_menu_option t',
-        f'MenuID IN ({new}) AND OptionType BETWEEN 1 AND 17 AND ActionMenuID <= 65535 AND {free(15, "OptionID")}')
+        'box_text': 't.BoxText', 'condition_id': 'IFNULL(k.condition_id, 0)'},
+        f'{source}.gossip_menu_option t' + join.format(target=target),
+        f'MenuID IN ({new}) AND OptionType BETWEEN 1 AND 17 AND ActionMenuID <= 65535 AND {free}')
     broadcast = ' '.join(f'LEFT JOIN {source}.broadcast_text b{i} ON b{i}.ID = t.BroadcastTextID{i}' for i in range(8))
     add(db, source, target, 'npc_text', text_columns(), f'{source}.npc_text t {broadcast}',
         f't.ID IN (SELECT npc_text_id FROM {target}.gossip_menu WHERE menu_id IN ({new})) AND t.ID NOT IN (SELECT id '
@@ -1147,6 +1150,141 @@ def events(db, source, target):
             f'{kind}_spawn_id': 'DISTINCT s.id', 'game_event_id': f'SIGN(g.eventEntry) * (CASE ABS(g.eventEntry) {case} END)'},
             links, f'ABS(g.eventEntry) IN ({", ".join(mapped)})', f'game_event_{kind} (added placements)')
         print(f'{kind} placements of an arena season over: {len(removed)} gone')
+    return mapped
+
+
+CONDITION = 1000000  # a condition made from TrinityCore's: its number from here (ours go to 28,022)
+
+
+class Conditions:
+    """TrinityCore's conditions (`conditions`) on the player, as ours (`world_condition`): each of a source's else
+    groups (`ElseGroup`) its terms all together (our -1), the groups any one (our -2), a negative term ours reversed
+    (flags 1). Ours of a like row are made once. A source is None if one of its terms has no like here: an achievement,
+    a map, a phase, drunkenness, a target other than the player (ConditionTarget), a reference; so is a quest's failed
+    state alone. TrinityCore's ConditionMgr.h and its wiki's `conditions` page are the meanings."""
+
+    def __init__(self, events):
+        self.events, self.rows, self.made = events, [], {}
+
+    def make(self, kind, v1=0, v2=0, v3=0, v4=0, flags=0):
+        key = (kind, v1, v2, v3, v4, flags)
+        if key not in self.made:
+            self.made[key] = CONDITION + len(self.rows)
+            self.rows.append((self.made[key], *key))
+        return self.made[key]
+
+    def joined(self, kind, ids):
+        """`ids` all (-1) or any (-2) of them: ours joins up to four at once."""
+        ids = sorted(set(ids))
+        while len(ids) > 1:
+            ids = [self.make(kind, *(ids[i:i + 4] + [0, 0])[:4]) if len(ids[i:i + 4]) > 1 else ids[i]
+                   for i in range(0, len(ids), 4)]
+        return ids[0]
+
+    def quest_none(self, quest):  # (neither taken nor done)
+        return self.joined(-1, [self.make(22, quest), self.make(9, quest, 0, flags=1)])
+
+    def term(self, kind, v1, v2, v3):
+        if kind == 1:
+            return self.make(1, v1, v2)
+        if kind == 2:  # an item (in the bank too)
+            return self.make(23 if v3 else 2, v1, max(v2, 1))
+        if kind == 3:
+            return self.make(3, v1)
+        if kind in (4, 23):  # a zone, an area
+            return self.make(4, v1, 0)
+        if kind == 5:  # a reputation rank in a mask (0 hated to 7 exalted): ours a lowest and a highest
+            ranks = [r for r in range(8) if v2 & (1 << r)]
+            if not ranks or ranks != list(range(ranks[0], ranks[-1] + 1)):
+                return None
+            parts = ([self.make(5, v1, ranks[0])] if ranks[0] > 0 else []) + ([self.make(30, v1, ranks[-1])] if ranks[-1] < 7 else [])
+            return self.joined(-1, parts) if parts else self.make(0)
+        if kind == 6:  # a team, as a faction (469, 67)
+            return self.make(6, v1)
+        if kind == 7:
+            return self.make(7, v1, v2)
+        if kind == 8:
+            return self.make(8, v1)
+        if kind == 9:  # taken, not yet complete
+            return self.make(9, v1, 1)
+        if kind == 11:  # a world state of a value
+            return self.make(42, v1, 1, v2)
+        if kind == 12:
+            return self.make(12, int(self.events[str(v1)])) if str(v1) in self.events else None
+        if kind == 14:
+            return self.quest_none(v1)
+        if kind == 15:  # a class mask
+            return self.make(14, 0, v1)
+        if kind == 16:  # a race mask
+            return self.make(14, v1, 0)
+        if kind == 25:  # a spell known
+            return self.make(17, v1, 0)
+        if kind == 27:  # a level: equal, above, below, at least, at most (ours: equal, at least, at most)
+            ours = {0: (v1, 0), 1: (v1 + 1, 1), 2: (v1 - 1, 2), 3: (v1, 1), 4: (v1, 2)}.get(v2)
+            return self.make(15, *ours) if ours else None
+        if kind == 28:  # complete, not yet rewarded
+            return self.make(9, v1, 2)
+        if kind == 29 and v3 == 0:  # a living creature of kind v1 within v2 yards
+            return self.make(37, v1, v2)
+        if kind == 47:  # a quest's state in a mask: none 1, complete 2, taken 8, failed 32, rewarded 64
+            parts = (([self.quest_none(v1)] if v2 & 1 else []) + ([self.make(9, v1, 2)] if v2 & 2 else [])
+                     + ([self.make(9, v1, 1)] if v2 & 8 else []) + ([self.make(8, v1)] if v2 & 64 else []))
+            return self.joined(-2, parts) if parts else None
+        return None
+
+    def of(self, groups):
+        """Ours of a source's else groups ({group: [(kind, target, v1, v2, v3, negative)]}); None if one has no like."""
+        anyof = []
+        for _, terms in sorted(groups.items()):
+            ids = []
+            for kind, target, v1, v2, v3, negative in terms:
+                one = None if target else self.term(kind, v1, v2, v3)
+                if one is None:
+                    return None
+                ids.append(self.make(-3, one) if negative else one)
+            anyof.append(self.joined(-1, ids))
+        return self.joined(-2, anyof)
+
+
+# The sources (TrinityCore's SourceTypeOrReferenceId) whose conditions come: the loot lists (LISTS), gossip menus'
+# texts (14) and options (15), and wares (23).
+CONDITIONED = (1, 2, 4, 5, 8, 10, 11, 14, 15, 23)
+
+
+def conditions(db, source, target, events):
+    """TrinityCore's conditions of CONDITIONED sources as ours (`Conditions`), and `trinity_condition`: each source
+    (type, group, entry) with ours, or NULL where one of its terms has no like here (that row stays out). Ours are
+    numbered in TrinityCore's order, so of a gossip menu's texts the last met wins, as in TrinityCore's."""
+    sources = {}
+    for src, group, entry, other, kind, target_, v1, v2, v3, negative in db.run(
+            f'SELECT SourceTypeOrReferenceId, SourceGroup, SourceEntry, ElseGroup, ConditionTypeOrReference, '
+            f'ConditionTarget, ConditionValue1, ConditionValue2, ConditionValue3, NegativeCondition FROM {source}.conditions '
+            f'WHERE SourceTypeOrReferenceId IN ({", ".join(map(str, CONDITIONED))}) AND SourceId = 0'):
+        key = (int(src), int(group), int(entry))
+        sources.setdefault(key, {}).setdefault(int(other), []).append(
+            (int(kind), int(target_), int(v1), int(v2), int(v3), negative != '0'))
+    made = Conditions(events)
+    ours = {key: made.of(groups) for key, groups in sorted(sources.items())}
+    db.run(f'DROP TABLE IF EXISTS {target}.trinity_condition')
+    db.run(f'CREATE TABLE {target}.trinity_condition (source_type int, source_group int, source_entry int, '
+           f'condition_id int unsigned NULL, PRIMARY KEY (source_type, source_group, source_entry))')
+    rows = [f'({k[0]}, {k[1]}, {k[2]}, {"NULL" if v is None else v})' for k, v in ours.items()]
+    for i in range(0, len(rows), 5000):
+        db.run(f'INSERT INTO {target}.trinity_condition VALUES ' + ', '.join(rows[i:i + 5000]))
+    values = [f"({r[0]}, {r[1]}, {r[2]}, {r[3]}, {r[4]}, {r[5]}, {r[6]}, 'TrinityCore 3.3.5')" for r in made.rows]
+    for i in range(0, len(values), 5000):
+        db.run(f'INSERT INTO {target}.world_condition (id, type, value_1, value_2, value_3, value_4, flags, comment) '
+               'VALUES ' + ', '.join(values[i:i + 5000]))
+    kept = sum(v is not None for v in ours.values())
+    print(f'world_condition: {len(made.rows)} made; {kept} of {len(ours)} conditioned sources (loot, gossip, wares) '
+          f'have ours, {len(ours) - kept} stay out')
+
+
+def conditioned(src, group, entry):
+    """A join of TrinityCore's rows (`t`, `group` and `entry` its columns) to their conditions as ours (`k`), and the
+    rule that keeps a row: none, or one of ours."""
+    return (f' LEFT JOIN {{target}}.trinity_condition k ON k.source_type = {src} AND k.source_group = t.{group} '
+            f'AND k.source_entry = t.{entry}', '(k.source_type IS NULL OR k.condition_id IS NOT NULL)')
 
 
 def match_spawns(db, source, target, kind, maps):
@@ -1411,7 +1549,7 @@ def main():
         add(db, source, target, 'gameobject_spawn',
             {'id': 's.id', **PLACED, **{f'rotation_{i}': f't.rotation{i}' for i in range(4)}},
             f'{source}.gameobject t JOIN {target}.added_object s ON s.guid = t.guid', '1')
-    events(db, source, target)
+    conditions(db, source, target, events(db, source, target))
     pools(db, source, target)
     add(db, source, target, 'item_def', item_columns(db, source), f'{source}.item_template t',
         f't.entry IN (SELECT id FROM {target}.added_item)')
@@ -1429,7 +1567,7 @@ def main():
     equipment(db, source, target)
     for kind in ('creature', 'gameobject', 'item'):
         db.run(f'DROP TABLE {target}.added_{kind}')
-    for table in ('added_spawn', 'added_object', 'matched_creature', 'matched_gameobject'):
+    for table in ('added_spawn', 'added_object', 'matched_creature', 'matched_gameobject', 'trinity_condition'):
         db.run(f'DROP TABLE IF EXISTS {target}.{table}')
     for kind in ('creature', 'gameobject'):
         other = db.value(f'SELECT COUNT(*) FROM {target}.{kind}_spawn WHERE phase_mask <> 1')
