@@ -241,3 +241,24 @@ struct ClientUnstablePet
     ulong npc;
     uint number; /// the pet's
 }
+
+/**
+ * 2.4.3's `SMSG_TOTEM_CREATED`: totem `totem` in the totem bar's `slot`, for `ms`, of `spell` (the cores' layout:
+ * CMaNGOS-tbc `EffectSummonTotem`, TrinityCore 3.3.5 the same).
+ */
+Packet totemCreated(ubyte slot, ulong totem, uint ms, uint spell)
+{
+    import dmangos.bytes : ByteWriter;
+
+    ByteWriter w;
+    w.put(slot);
+    w.put(totem);
+    w.put(ms);
+    w.put(spell);
+    return Packet(Opcode.SMSG_TOTEM_CREATED, w.data.dup);
+}
+
+unittest
+{
+    assert(totemCreated(2, 7, 120_000, 3599).body_.length == 1 + 8 + 4 + 4);
+}

@@ -144,9 +144,57 @@ final class Queries
         const a = me.player.position, b = other.player.position;
         if (a.distanceSq(b) > 28.0f ^^ 2)
             return;
-        if (env.clientData.teamForRace(me.player.data.race) != env.clientData.teamForRace(other.player.data.race)
+        // 2.4.3: anyone not hostile, the other faction's too in a sanctuary (the cores' `CanAttack` only)
+        if ((!imported!"dmangos.clientversion".isTbc
+                && env.clientData.teamForRace(me.player.data.race) != env.clientData.teamForRace(other.player.data.race))
             || (other !is me && canAttack(me.melee.relatingNow(), other.melee.relatingNow(), env.clientData)))
             return;
-        me.deliver(imported!"dmangos.protocol.unit".inspect(request.guid));
+        static if (imported!"dmangos.clientversion".isTbc && !imported!"dmangos.clientversion".isWotlk)
+            me.deliver(imported!"dmangos.protocol.unit".inspectTalent(request.guid, inspectTalentBits(other)));
+        else
+            me.deliver(imported!"dmangos.protocol.unit".inspect(request.guid));
+    }
+
+    /**
+     * 2.4.3's inspect talents: each of the class's three tabs (in page order) has a bit for each rank of each of its
+     * talents, in row, column and id order; a talent known sets the bit of its highest rank known. The bits go seven
+     * a byte (the eighth unused), 61 bytes (both cores' `HandleInspectOpcode`).
+     */
+    private ubyte[] inspectTalentBits(Character other)
+    {
+        import std.algorithm : sort;
+
+        auto bytes = new ubyte[61];
+        const classMask = 1u << (other.player.data.classId - 1);
+        uint[3] tabs;
+        foreach (ref tab; env.clientData.talentTabs.rows)
+            if ((tab.classMask & classMask) && tab.tabPage < 3)
+                tabs[tab.tabPage] = tab.tabId;
+        uint position;
+        foreach (tab; tabs)
+        {
+            const(imported!"dmangos.world.data.clientdata".TalentEntry)*[] talents;
+            foreach (ref t; env.clientData.talents.rows)
+                if (tab && t.talentTab == tab)
+                    talents ~= &t;
+            talents.sort!((a, b) => a.row != b.row ? a.row < b.row : a.col != b.col ? a.col < b.col : a.talentId < b.talentId);
+            foreach (t; talents)
+            {
+                uint ranks;
+                foreach (k, spell; t.rankId)
+                    if (spell)
+                        ranks = cast(uint) k + 1;
+                foreach_reverse (k; 0 .. ranks)
+                    if (t.rankId[k] && other.player.hasSpell(t.rankId[k]))
+                    {
+                        const bit = position + k, at = bit / 7 * 8 + bit % 7;
+                        if (at / 8 < bytes.length)
+                            bytes[at / 8] |= cast(ubyte)(1 << (at % 8));
+                        break;
+                    }
+                position += ranks;
+            }
+        }
+        return bytes;
     }
 }

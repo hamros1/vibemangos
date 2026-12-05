@@ -655,10 +655,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         if (!spell.itemType[i])
             break;
         if (p !is null)
-        {
-            if (p.gmActions.giveItem(spell.itemType[i], value > 0 ? value : 1, true, true, creator: p.player.guid)) // "You create"
-                p.enchanting.updateCraftSkill(spell.id); // made: a chance to learn from it
-        }
+            p.enchanting.craft(spell.id, spell.itemType[i], value, p.gmActions); // "You create", and a chance to learn from it
         else if (auto other = map.unit(target))
             if (other.kind == UnitKind.player)
                 other.session.gmActions.giveItem(spell.itemType[i], value > 0 ? value : 1, true, true, creator: target);

@@ -26,7 +26,7 @@ import dmangos.serialization : deserialize, LengthPrefix, serialize;
 @safe: // the compiler checks every function here
 
 /// Changes whenever a message changes; nodes speaking another version are turned away.
-enum ushort protocolVersion = 142; // 2.4.3's LookingForGroup channel
+enum ushort protocolVersion = 143; // 2.4.3's channel member count
 
 /// Size of a frame header.
 enum frameHeaderSize = 16;
@@ -897,6 +897,7 @@ enum ChannelOp : ubyte
     zoneChanged,    /// `arg`: the new zone's name
     forcedSay,      /// `arg`: the text, to every member of an existing channel, its sayer a member or not
     leaveLookingForGroup, /// 2.4.3: no longer listed in the Looking For Group tool: leave the LookingForGroup channel
+    memberCount,    /// 2.4.3: how many are on the channel (for anyone, a member or not)
 }
 
 /// What a `GroupCommand` does.
@@ -1494,7 +1495,7 @@ private enum ulong protocolFingerprint = () {
 }();
 
 /// The protocol version whose messages `protocolFingerprint` was recorded for, and the fingerprint.
-private enum recordedVersion = 142, recordedFingerprint = 0x0b1f6f311a23780eUL;
+private enum recordedVersion = 143, recordedFingerprint = 0x3cd9a8fb7fc44ac8UL;
 
 static assert(protocolVersion == recordedVersion && protocolFingerprint == recordedFingerprint,
     "the cluster messages (or protocolVersion) changed: if the messages changed, raise protocolVersion; then record "

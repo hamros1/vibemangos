@@ -221,6 +221,12 @@ final class Character : OnlinePlayer, Looter
     }
 
     /// ditto
+    bool passesOnLoot()
+    {
+        return looting.passOnLoot;
+    }
+
+    /// ditto
     void lootWindow(ulong target, bool open)
     {
         looting.lootWindow(target, open);
@@ -732,6 +738,15 @@ final class Character : OnlinePlayer, Looter
     {
         if (player !is null)
             battlefield.removeAuraHere(spell);
+    }
+
+    /// 2.4.3's arena entry: its cooldowns of 15 minutes or less are over.
+    void battlegroundResetCooldowns()
+    {
+        import core.time : minutes;
+
+        if (player !is null)
+            spells.clearCooldownsUpTo(15.minutes);
     }
 
     /// A spell its battleground casts on it (a quest's credit).

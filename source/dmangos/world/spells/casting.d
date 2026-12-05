@@ -87,6 +87,11 @@ enum SpellCastResult : ubyte
     /// never sent there.
     totemCategory = isWotlk ? 0x82 : isTbc ? 0x7C : 0x78,
     cantBeDisenchanted = isWotlk ? 0x0E : isTbc ? 0x0D : 0x0C,
+    /// 2.4.3's (CMaNGOS-tbc `SpellDefines.h`; TrinityCore 3.3.5's for 3.3.5a); 1.12 has none: its nearest
+    cantBeProspected = isWotlk ? 0x11 : isTbc ? 0x0F : 0x0C,
+    needMoreItems = isWotlk ? 0x37 : isTbc ? 0x89 : 0x0C, /// ditto
+    /// "You can only use this on an object you own" (CMaNGOS's per version; TrinityCore 3.3.5's)
+    notTradeable = isWotlk ? 0x46 : isTbc ? 0x42 : 0x3F,
     cantCastOnTapped = isWotlk ? 0x12 : isTbc ? 0x10 : 0x0E,
     itemGone = isWotlk ? 0x2B : isTbc ? 0x28 : 0x26,
     itemNotFound = isWotlk ? 0x2C : isTbc ? 0x29 : 0x27,

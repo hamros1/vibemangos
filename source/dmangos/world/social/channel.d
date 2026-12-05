@@ -395,6 +395,15 @@ final class Channel
         player.deliver(channelList(name, flags, listed));
     }
 
+    /// 2.4.3: how many are on it, to anyone who asks (CMaNGOS-tbc `HandleGetChannelMemberCount`).
+    void sendMemberCount(ChannelMember player)
+    {
+        import std.algorithm.searching : count;
+
+        player.deliver(imported!"dmangos.protocol.channel".channelMemberCount(name, flags,
+            cast(uint) memberGuids.filter!(guid => owner_.directory.member(guid) !is null).count));
+    }
+
     /// Turns announcing joins and leaves on or off.
     void toggleAnnouncements(ChannelMember player)
     {

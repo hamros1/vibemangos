@@ -560,11 +560,13 @@ final class Honor
         honorStored.honorCurrency = cast(uint)(now < 0 ? 0 : now > honorCap ? honorCap : now);
     }
 
-    /// ditto, arena points (no cap: CMaNGOS-tbc `ModifyArenaPoints`)
+    /// ditto, arena points: at most 5,000 (Blizzard's "Honor System Updates for Burning Crusade Classic": "You can
+    /// accrue up of 5,000 Arena points"); 3.3.5a's 10,000 (season 5's, as Wrath Classic restored it).
     package(dmangos.world) void modifyArenaCurrency(int by)
     {
+        enum long arenaCap = imported!"dmangos.clientversion".isWotlk ? 10_000 : 5_000;
         const now = cast(long) honorStored.arenaCurrency + by;
-        honorStored.arenaCurrency = cast(uint)(now < 0 ? 0 : now);
+        honorStored.arenaCurrency = cast(uint)(now < 0 ? 0 : now > arenaCap ? arenaCap : now);
     }
 
     /// ditto: what the player has

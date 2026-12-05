@@ -383,6 +383,7 @@ struct SocialRow
 {
     uint other;
     ubyte flags; /// `SocialFlag` bits
+    string note; /// 2.4.3's note on a friend
 }
 
 /// A `character_pet` row with its `pet_spell` rows.
@@ -987,6 +988,8 @@ interface WorldDatabase
     @DatabaseRead SocialRow[] loadSocial(uint player);
     /// ditto: one row, written (flags 0: deleted)
     @Queued void saveSocial(uint player, uint other, ubyte flags);
+    /// ditto: 2.4.3's note on a friend (`other`'s row kept, its flags too)
+    @Queued void saveSocialNote(uint player, uint other, string note);
     /// Whether `player` ignores `other`.
     @DatabaseRead bool isIgnoring(uint player, uint other);
 
@@ -3482,19 +3485,30 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
         arenaForfeitsApplied[[ulong(realm), match, player]] = true;
     }
     ubyte[uint][uint] socialRows; /// by player, then the other character
+    string[uint][uint] socialNotes; /// ditto
     SocialRow[] loadSocial(uint player)
     {
         SocialRow[] rows;
         foreach (other, flags; socialRows.get(player, null))
-            rows ~= SocialRow(other, flags);
+            rows ~= SocialRow(other, flags, socialNotes.get(player, null).get(other, ""));
         return rows;
     }
     void saveSocial(uint player, uint other, ubyte flags)
     {
         if (flags)
             socialRows.require(player, null)[other] = flags;
-        else if (auto rows = player in socialRows)
-            (*rows).remove(other);
+        else
+        {
+            if (auto rows = player in socialRows)
+                (*rows).remove(other);
+            if (auto notes = player in socialNotes)
+                (*notes).remove(other);
+        }
+    }
+    void saveSocialNote(uint player, uint other, string note)
+    {
+        if (other in socialRows.get(player, null))
+            socialNotes.require(player, null)[other] = note;
     }
     bool isIgnoring(uint player, uint other)
     {

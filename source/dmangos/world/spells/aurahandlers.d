@@ -1327,6 +1327,16 @@ package(dmangos.world):
             }
     }
 
+    /// A creature's damage over time on the player, `amount` a tick: armor takes off physical, but for a bleed's;
+    /// 2.x's resilience its share.
+    private uint creatureTickTaken(const Aura aura, uint amount)
+    {
+        uint damage = amount;
+        if (aura.spell.casting.school == 0 && !aura.spell.isBleed)
+            damage = cast(uint) armorReducedDamage(aura.casterLevel, me.player.fighter.armor, damage);
+        return imported!"dmangos.world.combat".resilienceReduced(damage, me.player.fighter, aura.spell.casting.dmgClass);
+    }
+
     /// The auras' time passes: their ticks, then those that ended; drink's mana.
     void update(Duration elapsed)
     {
@@ -1510,9 +1520,7 @@ package(dmangos.world):
             // A creature's damage over time (armor takes off physical, but for a bleed's).
             if (aura.caster == me.player.guid || amount == 0)
                 return;
-            uint damage = amount;
-            if (aura.spell.casting.school == 0 && !aura.spell.isBleed)
-                damage = cast(uint) armorReducedDamage(aura.casterLevel, me.player.fighter.armor, damage);
+            uint damage = creatureTickTaken(aura, amount);
             auto attacker = me.map.unit(aura.caster);
             if (aura.type(i) == AuraType.periodicLeech && !attacker
                 && imported!"dmangos.world.objects".isPlayerGuid(aura.caster))

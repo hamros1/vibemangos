@@ -3,7 +3,7 @@
 	"mysql_library": "",
 	"bind_address": "0.0.0.0",
 	"port": 3724,
-	"allowed_builds": [5875, 6005, 6141],
+	"allowed_builds": [5875, 6005, 6141, 8606, 12340],
 	"realms_state_update_delay": 20,
 	"wrong_pass_max_count": 0,
 	"wrong_pass_ban_time": 600,

@@ -10,15 +10,15 @@ import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.social : FriendInfo, FriendsResult, FriendStatus;
 
 /// `SMSG_FRIEND_STATUS`: `result` about `guid` (with its state when it is online).
-Packet friendStatus(FriendsResult result, ulong guid, const FriendInfo info = FriendInfo.init)
+Packet friendStatus(FriendsResult result, ulong guid, const FriendInfo info = FriendInfo.init, string note = "")
 {
     ByteWriter w;
     w.put(cast(ubyte) result);
     w.put(guid);
-    // 2.4.3: a friend just added has its note (none kept yet) (CMaNGOS-tbc and OregonCore `SendFriendStatus`)
+    // 2.4.3: a friend just added has its note (CMaNGOS-tbc and OregonCore `SendFriendStatus`)
     static if (imported!"dmangos.clientversion".isTbc)
         if (result == FriendsResult.addedOnline || result == FriendsResult.addedOffline)
-            w.putCString("");
+            w.putCString(note);
     if (result == FriendsResult.addedOnline || result == FriendsResult.online)
     {
         w.put(cast(ubyte) info.status);
@@ -34,6 +34,7 @@ struct Friend
 {
     ulong guid;
     FriendInfo info;
+    string note; /// 2.4.3's
 }
 
 /// `SMSG_FRIEND_LIST`: the friends, each with its state (where it is, its level and class, when online).
@@ -105,9 +106,24 @@ struct ClientPlayerName
     @CString string name;
 }
 
+/// `CMSG_ADD_FRIEND`: a name; 2.4.3's, a note too.
+struct ClientAddFriend
+{
+    @CString string name;
+    static if (imported!"dmangos.clientversion".isTbc)
+        @CString string note; ///
+}
+
+/// 2.4.3's `CMSG_SET_CONTACT_NOTES`: a friend's note.
+struct ClientSetContactNotes
+{
+    ulong guid;
+    @CString string note;
+}
+
 /**
  * `SMSG_CONTACT_LIST` (2.4.3, on 1.12's `SMSG_FRIEND_LIST` number): friends and ignored players in one list, each with
- * its flags (1 friend, 2 ignored) and a note (none kept yet), a friend with its state. Its first field says which
+ * its flags (1 friend, 2 ignored) and a note (a friend's; none for the ignored), a friend with its state. Its first field says which
  * lists it is (1 friends, 2 ignored, 4 muted): 7, all of them, as OregonCore and SunstriderCore send the whole list
  * (CMaNGOS-tbc names only those it has entries in).
  */
@@ -122,7 +138,7 @@ Packet contactList(const(Friend)[] friends, const(ulong)[] ignored)
     {
         w.put(f.guid);
         w.put(friendFlag);
-        w.putCString("");
+        w.putCString(f.note);
         w.put(cast(ubyte) f.info.status);
         if (f.info.status != FriendStatus.offline)
         {

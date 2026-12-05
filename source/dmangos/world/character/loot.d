@@ -287,6 +287,9 @@ interface Looter
     /// Whether it could use the item (need before greed offers need only then).
     bool canUseItem(uint item);
 
+    /// 2.4.3: whether it passes on every roll ("Pass on Loot": `CMSG_OPT_OUT_OF_LOOT`).
+    bool passesOnLoot();
+
     /// It looks into this loot now (`UNIT_FLAG_LOOTING`), or no longer.
     void lootWindow(ulong target, bool open);
 }
@@ -1593,6 +1596,11 @@ final class LootRoll
         }
         if (players > 1)
         {
+            foreach (guid, ref v; votes) // 2.4.3: those who pass on all loot pass (CMaNGOS-tbc `Group::StartLootRoll`)
+                if (v.vote == RollVote.notEmittedYet)
+                    if (auto local = loot.find(guid))
+                        if (local.passesOnLoot())
+                            v.vote = RollVote.pass;
             // Need before greed: "'Pass' is automatically selected for party members who can't use an item"
             // (WoWWiki "Loot", 2006-10): they get no roll window, only their pass (docs/FORMULAS.md "Group loot").
             if (loot.rule == LootRule.needBeforeGreed)
@@ -1940,6 +1948,11 @@ version (unittest)
         bool canUseItem(uint item)
         {
             return !cannotUse;
+        }
+
+        bool passesOnLoot()
+        {
+            return false;
         }
 
         void lootWindow(ulong target, bool open)

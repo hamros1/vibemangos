@@ -59,13 +59,18 @@ string playerChatLink(string name)
     return hyperlink("player:" ~ name, name);
 }
 
+/// An item's link: 1.12's `item:id:enchant:suffix:unique`; 2.4.3's with four gems after the enchantment; 3.3.5a's
+/// with the linker's level after them (warcraft.wiki.gg "ItemString").
+enum string itemLinkZeros = imported!"dmangos.clientversion".isWotlk ? ":0:0:0:0:0:0:0:0"
+    : imported!"dmangos.clientversion".isTbc ? ":0:0:0:0:0:0:0" : ":0:0:0";
+
 string itemChatLink(uint entry, string name, uint quality)
 {
     // Item rarity colors are fixed by the client and are separate from message colors.
     static immutable palette = [ChatColor.poorItem, ChatColor.white, ChatColor.uncommonItem,
         ChatColor.rareItem, ChatColor.epicItem, ChatColor.legendaryItem, ChatColor.artifactItem];
     const color = quality < palette.length ? palette[quality] : ChatColor.white;
-    return colored(color, hyperlink(format!"item:%s:0:0:0"(entry), name));
+    return colored(color, hyperlink(format!"item:%s"(entry) ~ itemLinkZeros, name));
 }
 
 unittest
@@ -77,6 +82,8 @@ unittest
     const longLine = systemChatText("a".replicate(1100), ChatColor.green);
     assert(longLine.length == 1023 && longLine[$ - 2 .. $] == reset);
     assert(playerChatLink("Jaina") == "|Hplayer:Jaina|h[Jaina]|h");
-    assert(itemChatLink(117, "Tough Jerky", 0) == "|cff9d9d9d|Hitem:117:0:0:0|h[Tough Jerky]|h|r");
-    assert(itemChatLink(117, "Tough Jerky", uint.max) == "|cffffffff|Hitem:117:0:0:0|h[Tough Jerky]|h|r");
+    assert(itemChatLink(117, "Tough Jerky", 0) == "|cff9d9d9d|Hitem:117" ~ itemLinkZeros ~ "|h[Tough Jerky]|h|r");
+    assert(itemChatLink(117, "Tough Jerky", uint.max) == "|cffffffff|Hitem:117" ~ itemLinkZeros ~ "|h[Tough Jerky]|h|r");
+    static if (!imported!"dmangos.clientversion".isTbc)
+        assert(itemChatLink(117, "x", 0) == "|cff9d9d9d|Hitem:117:0:0:0|h[x]|h|r");
 }

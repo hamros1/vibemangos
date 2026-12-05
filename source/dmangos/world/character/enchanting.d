@@ -300,4 +300,77 @@ final class Enchanting
                 return;
             }
     }
+
+    /**
+     * 2.4.3: a craft of a discovery spell (`MECHANIC_DISCOVERY`, 28: an alchemist's elixirs, potions, transmutes) may
+     * teach a recipe not yet known (`skill_discovery`): one of those found from this craft, else one found by any of
+     * its skill line's, each by its chance (CMaNGOS-tbc `GetSkillDiscoverySpell`).
+     */
+    private uint discovered(uint crafted)
+    {
+        import std.random : rndGen, uniform01;
+
+        uint skillLine;
+        foreach (ability; env.clientData.abilitiesForSpell(crafted))
+            if (ability.skillId)
+            {
+                skillLine = ability.skillId;
+                break;
+            }
+
+        enum uint mechanicDiscovery = 28;
+        const spell = env.worldData.spells.spell(crafted);
+        if (!imported!"dmangos.clientversion".isTbc || spell is null || spell.casting.mechanic != mechanicDiscovery
+                || env.worldData.skillDiscoveries.length == 0)
+            return 0; // (1.12 has none: discoveries came with 2.0)
+        bool fromThisCraft;
+        foreach (ref d; env.worldData.skillDiscoveries)
+            fromThisCraft |= d.requiredSpell == crafted;
+        foreach (ref d; env.worldData.skillDiscoveries)
+        {
+            if (fromThisCraft ? d.requiredSpell != crafted : d.requiredSpell != 0 || !onSkillLine(d.spell, skillLine))
+                continue;
+            if (uniform01(rndGen) * 100 < d.chance && !me.player.knowsSpell(d.spell))
+                return d.spell;
+        }
+        return 0;
+    }
+
+    private bool onSkillLine(uint spell, uint skillLine)
+    {
+        foreach (ability; env.clientData.abilitiesForSpell(spell))
+            if (ability.skillId == skillLine)
+                return true;
+        return false;
+    }
+
+    /// A craft `spell` makes `value` of `item` ("You create"; `craftedCount`), through `actions`: made, it may
+    /// teach a discovery, and its skill may rise.
+    package(dmangos.world) void craft(uint spell, uint item, int value, imported!"dmangos.world.gm.actions".GmActions actions)
+    {
+        if (!actions.giveItem(item, craftedCount(spell, value), true, true, creator: me.player.guid))
+            return;
+        if (const recipe = discovered(spell))
+            actions.learn(recipe);
+        updateCraftSkill(spell);
+    }
+
+    /**
+     * How many of its item a craft `spell` of `value` makes: 2.4.3's specialist (Elixir, Potion, Transmutation Master:
+     * `skill_extra_item`) may make up to its most more, by its chance (CMaNGOS-tbc `DoCreateItem`).
+     */
+    private uint craftedCount(uint spell, int value)
+    {
+        import std.random : rndGen, uniform, uniform01;
+
+        uint count = value > 0 ? value : 1;
+        static if (imported!"dmangos.clientversion".isTbc) // (the specializations came with 2.0)
+        {
+            if (auto extra = spell in env.worldData.skillExtraItems)
+                if (extra.maxCount && me.player.knowsSpell(extra.specialization)
+                        && uniform01(rndGen) * 100 < extra.chance)
+                    count += uniform!"[]"(1u, extra.maxCount, rndGen);
+        }
+        return count;
+    }
 }
