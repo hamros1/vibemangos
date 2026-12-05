@@ -1280,10 +1280,14 @@ private:
     /**
      * `unit`'s value of a unit condition's variable (`UnitCondition`), tested against `tested`; false: one not known
      * here, so its test holds. Known: 12 health percent, 13 mana percent, 17, 20 and 76 an aura of the spell tested
-     * (helpful, harmful or either: any aura of it), 44 the enemies the creature itself fights (its threat list).
+     * (helpful, harmful or either: any aura of it), 33 casting, 35 channelling, 37 the creature's own melee attackers
+     * (those of its threat list in melee reach with it as their target), 39 the yards from the creature, 44 the
+     * enemies the creature itself fights (its threat list).
      */
-    private bool conditionVariable(UnitRef unit, uint variable, long tested, out long value)
+    private bool conditionVariable(Map world, UnitRef unit, uint variable, long tested, out long value)
     {
+        import dmangos.world.objects.updatefields : UNIT_CHANNEL_SPELL;
+
         if (!unit)
             return false;
         switch (variable)
@@ -1291,6 +1295,21 @@ private:
         case 12: value = unit.healthPercent; return true;
         case 13: value = unit.manaPercent; return true;
         case 17, 20, 76: value = tested > 0 && unit.hasAuraOf(cast(uint) tested) ? tested : 0; return true;
+        case 33: value = unit.castingSpell; return true;
+        case 35:
+            if (unit.fields is null)
+                return false;
+            value = unit.fields.get!UNIT_CHANNEL_SPELL != 0;
+            return true;
+        case 37:
+            if (unit.creature !is me)
+                return false;
+            value = meleeAttackers(world);
+            return true;
+        case 39:
+            const a = me.position, b = unit.position;
+            value = cast(long) sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z));
+            return true;
         case 44:
             if (unit.creature !is me)
                 return false;
@@ -1298,6 +1317,42 @@ private:
             return true;
         default: return false;
         }
+    }
+
+    /// Those of its threat list alive, in melee reach of it and with it as their target.
+    private uint meleeAttackers(Map world)
+    {
+        import dmangos.world.objects.updatefields : UNIT_FIELD_TARGET;
+
+        const mine = UnitRef.of(me, world).fighter;
+        uint n;
+        foreach (guid; threat.byKey)
+            if (auto unit = world.unit(guid))
+                if (unit.alive && unit.fields !is null && unit.fields.get!UNIT_FIELD_TARGET == me.guid
+                        && canReachWithMelee(unit.fighter, mine))
+                    ++n;
+        return n;
+    }
+
+    /// Whether its spell's enemy counts hold (`EnemyCount`): each the living enemies of its threat list meeting a test.
+    private bool enemiesHold(Map world, const ref SpellListEntry e)
+    {
+        bool all = true, any, counted;
+        foreach (ref count; e.enemies)
+        {
+            if (!count.op)
+                continue;
+            uint n;
+            foreach (guid; threat.byKey)
+                if (auto unit = world.unit(guid))
+                    if (unit.alive && count.unit.holds((v, t, out x) => conditionVariable(world, unit, v, t, x)))
+                        ++n;
+            const met = count.holds(n);
+            counted = true;
+            all &= met;
+            any |= met;
+        }
+        return !counted || (e.anyEnemyCount ? any : all);
     }
 
     package void chooseSpellList(uint id)
@@ -1352,8 +1407,9 @@ private:
         {
             return spellListTimers[i] <= 0
                 && (!e.worldStateExpression || lore.worldStateExpressionMet(world, e.worldStateExpression))
-                && e.self.holds((v, t, out x) => conditionVariable(UnitRef.of(me, world), v, t, x))
-                && e.target.holds((v, t, out x) => conditionVariable(world.unit(victim), v, t, x));
+                && e.self.holds((v, t, out x) => conditionVariable(world, UnitRef.of(me, world), v, t, x))
+                && e.target.holds((v, t, out x) => conditionVariable(world, world.unit(victim), v, t, x))
+                && enemiesHold(world, e);
         }
 
         size_t pick = size_t.max;
