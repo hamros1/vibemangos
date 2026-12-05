@@ -1223,8 +1223,7 @@ unittest
         StatClaim("Precision", [20189, 20192, 20193], 1, false, (Character m) => m.unit.fighter.hitBonus, [5815]),
         StatClaim("Toughness", [20143, 20144, 20145, 20146, 20147], 2, true, (Character m) => cast(float) m.unit.fighter.armor
             - m.player.stats.stats[Stat.agility] * 2, [15824]),
-        StatClaim("Shield Specialization", [20148, 20149, 20150], 10, true, (Character m) => cast(float) m.unit.fighter.shieldBlock
-            - (m.player.stats.stats[Stat.strength] / 20 - 1), [4129]), // the shield's own
+        StatClaim("Shield Specialization", [20148, 20149, 20150], 10, true, (Character m) => cast(float) m.unit.fighter.shieldBlock, [4129]),
         StatClaim("One-Handed Weapon Specialization", [20196, 20197, 20198, 20199, 20200], 2, true,
             (Character m) => m.player.damageMods.swing[0], [5757]),
         StatClaim("Two-Handed Weapon Specialization", [20111, 20112, 20113], 2, true,
@@ -2670,7 +2669,7 @@ unittest
         StatClaim("Shield Specialization", [16253, 16298, 16299, 16300, 16301], 1, false, (Character m) => m.unit.fighter.block,
             [1200], [107]),
         StatClaim("Shield Specialization", [16253, 16298, 16299, 16300, 16301], 5, true,
-            (Character m) => cast(float) m.unit.fighter.shieldBlock - (m.player.stats.stats[Stat.strength] / 20 - 1), [4129], [107]),
+            (Character m) => cast(float) m.unit.fighter.shieldBlock, [4129], [107]),
         StatClaim("Thundering Strikes", [16255, 16302, 16303, 16304, 16305], 1, false, (Character m) => m.unit.fighter.crit, [5757]),
         StatClaim("Toughness", [16252, 16306, 16307, 16308, 16309], 2, true, (Character m) => cast(float) m.unit.fighter.armor
             - m.player.stats.stats[Stat.agility] * 2, [15824]),
@@ -3068,4 +3067,25 @@ unittest
     shift(w, cat, 768);
     const asCat = at();
     assert(asCat != SpellCastResult.badTargets, format!"a beast in Cat Form: %s"(asCat));
+}
+
+/// Block Value 23 (158) and Shield Specialization (150) stack with shield and strength.
+unittest
+{
+    if (!haveRealData())
+        return;
+    import dmangos.world.core.defines : Stat;
+    auto w = RealWorld.make();
+    auto who = w.character(340, "Talented", 2, 60, [107]);
+    auto me = who.session.inWorld;
+    wear(who, 4129);
+    pass(w, who, 100.msecs);
+    const shield = me.player.inventory.equipped(16).proto.details.block;
+    const strength = me.player.stats.stats[Stat.strength];
+    me.spells.castTriggeredAt(22852, me.player.guid);
+    assert(me.unit.fighter.shieldBlock == cast(uint)(shield + 23 + strength / 20 - 1), "flat block aura");
+    learnPassive(w, who, 20150);
+    pass(w, who, 100.msecs);
+    assert(me.unit.fighter.shieldBlock == cast(uint)((shield + 23 + strength / 20 - 1) * 1.30f),
+        "Shield Specialization increases the entire block value");
 }

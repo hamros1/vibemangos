@@ -573,7 +573,8 @@ struct ChanceInputs
     /// 2.4.3's game tables (`GameTables.meleeCrit` and `meleeCritBase`) for this class and level: crit per agility
     /// point and the class's base crit, as fractions; 0 without them (1.12, whose fit is `agilityPerPercent`)
     float critPerAgility = 0, critBase = 0;
-    float shieldBlockPercent = 1; /// 3.3.5a: `MOD_SHIELD_BLOCKVALUE_PCT` (`shieldBlock` is then without it)
+    float shieldBlockPercent = 1; /// Multiplier from MOD_SHIELD_BLOCKVALUE_PCT.
+    int flatBlock; /// Flat bonuses to the amount blocked.
 }
 
 /// Crit and dodge from agility: agility per percent, by class and level.
@@ -637,12 +638,16 @@ MeleeChances meleeChances(const ChanceInputs input) pure nothrow @nogc @safe
         r.block = 5 + input.auraBlock;
         r.blockShown = clampPct(r.block + defense);
     }
-    // 2.4.3: a block value a 20 strength; 3.3.5a: one a 2 strength, less 10, and the percent auras over it all
-    // (TrinityCore 3.3.5 `Player::GetShieldBlockValue`)
+    // 2.4.3 PaperDollFrame.lua gives 0.05 per strength, also observed on the July 2008 Armory
+    // (docs/research/rules-second-pass.md). Borodin's Feb 2007 Shield Mastery report describes
+    // multiplying the combined shield, item and strength value. The DBC tooltip omits the order.
     static if (imported!"dmangos.clientversion".isWotlk)
-        const shield = (input.shieldBlock + input.strength * 0.5f - 10) * input.shieldBlockPercent;
+        const strengthBlock = input.strength * 0.5f - 10;
+    else static if (imported!"dmangos.clientversion".isTbc)
+        const strengthBlock = input.strength / 20;
     else
-        const shield = input.shieldBlock + input.strength / 20 - 1;
+        const strengthBlock = input.strength / 20 - 1;
+    const shield = (cast(float) input.shieldBlock + input.flatBlock + strengthBlock) * input.shieldBlockPercent;
     r.shieldBlock = shield < 0 ? 0 : cast(uint) shield;
     return r;
 }
