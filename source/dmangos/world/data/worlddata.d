@@ -422,6 +422,73 @@ struct SpellListEntry
     uint probability;    /// its weight among those ready (0: cast whenever ready, first)
     uint initialMin, initialMax, repeatMin, repeatMax;
     uint worldStateExpression;
+    UnitCondition self, target; /// its combat condition's tests of the caster and of its victim (none: no test)
+}
+
+/**
+ * Up to eight tests of a unit (`unit_condition`, the client's later UnitCondition): a variable, a comparison (1 =,
+ * 2 !=, 3 <, 4 <=, 5 >, 6 >=) and a value; all of them must hold, or any one with flag 1. No tests: it holds.
+ */
+struct UnitCondition
+{
+    uint flags;
+    uint[8] variable, op;
+    int[8] value;
+
+    /// Whether it holds, `of` giving a variable's value for the unit against the value tested (false: one not known
+    /// here, which holds). An aura's variable is the spell tested while the unit has its aura.
+    bool holds(scope bool delegate(uint variable, long tested, out long value) of) const
+    {
+        bool any, all = true, tested;
+        foreach (i; 0 .. 8)
+        {
+            if (!variable[i] || !op[i])
+                continue;
+            const long want = value[i];
+            long have;
+            if (!of(variable[i], want, have))
+                continue;
+            bool met;
+            switch (op[i])
+            {
+            case 1: met = have == want; break;
+            case 2: met = have != want; break;
+            case 3: met = have < want; break;
+            case 4: met = have <= want; break;
+            case 5: met = have > want; break;
+            case 6: met = have >= want; break;
+            default: continue;
+            }
+            tested = true;
+            any |= met;
+            all &= met;
+        }
+        return !tested || ((flags & 1) ? any : all);
+    }
+}
+
+unittest
+{
+    // Rokmar's Enrage (unit condition 728): below 20% health.
+    UnitCondition below20;
+    below20.variable[0] = 12, below20.op[0] = 3, below20.value[0] = 20;
+    uint health;
+    bool of(uint v, long, out long x) { if (v != 12) return false; x = health; return true; }
+    health = 99;
+    assert(!below20.holds(&of));
+    health = 19;
+    assert(below20.holds(&of));
+    // Either of two mechanics (flag 1); a variable not known holds.
+    UnitCondition either;
+    either.flags = 1;
+    either.variable[0 .. 2] = [12, 13], either.op[0 .. 2] = [1, 1], either.value[0 .. 2] = [50, 60];
+    health = 50;
+    assert(either.holds(&of));
+    health = 40;
+    assert(!either.holds(&of));
+    UnitCondition unknown;
+    unknown.variable[0] = 33, unknown.op[0] = 1, unknown.value[0] = 1;
+    assert(unknown.holds(&of));
 }
 
 /// A `page_text` row: a page's text, and the page after it (0: the last).
@@ -817,21 +884,7 @@ final class WorldData
         data.loadSpawns(world, client, spawnSeed);
         data.loadPhases(world);
         data.loadTransports(world, client); // after the game object templates
-        uint[uint] combatExpressions;
-        import dmangos.mysql : DatabaseException;
-        try
-            foreach (row; world.query!"SELECT id, world_state_expression_id FROM combat_condition WHERE world_state_expression_id > 0"())
-                combatExpressions[row.get!uint(0)] = row.get!uint(1);
-        catch (DatabaseException e)
-        {
-            if (e.code != 1146)
-                throw e;
-        }
-        foreach (row; world.query!("SELECT id, spell_id, flags, target_id, availability, probability, initial_min, "
-            ~ "initial_max, repeat_min, repeat_max, combat_condition FROM creature_spell_list ORDER BY id, position")())
-            data.creatureSpellLists[row.get!uint(0)] ~= SpellListEntry(row.get!uint(1), row.get!uint(2), row.get!int(3),
-                row.get!uint(4), row.get!uint(5), row.get!uint(6), row.get!uint(7), row.get!uint(8), row.get!uint(9),
-                combatExpressions.get(cast(uint) row.get!int(10), 0));
+        data.loadSpellLists(world);
         foreach (row; world.query!("SELECT id, npc_flags, unit_flags, faction, display_id, equipment_id, current_health, "
                 ~ "current_mana, spawn_flags, relay_id FROM creature_spawn_data_def")())
             data.spawnDataTemplates[row.get!uint(0)] = SpawnDataTemplate(row.get!long(1), row.get!long(2),
@@ -884,6 +937,46 @@ final class WorldData
     /// The optional extension table is absent on unmodified Classic-DB installations.
     /// 3.3.5a: the placements in phases other than the normal world's alone (`phase_mask`, migration 0005).
     /// Who sees which placement (by quest, by phase), and the spells areas give (3.3.5a's phases among them).
+    /// The creature spell lists (`creature_spell_list`), each spell with its combat condition's tests.
+    private void loadSpellLists(MySqlConnection world)
+    {
+        import dmangos.mysql : DatabaseException;
+
+        static struct Combat { uint expression; int self, target; }
+        Combat[int] combat;
+        UnitCondition[int] units;
+        try
+        {
+            foreach (row; world.query!"SELECT id, world_state_expression_id, self_condition_id, target_condition_id FROM combat_condition"())
+                combat[row.get!int(0)] = Combat(row.get!uint(1), row.get!int(2), row.get!int(3));
+            foreach (row; world.query!("SELECT id, flags, " ~ unitConditionColumns ~ " FROM unit_condition")())
+            {
+                UnitCondition u;
+                u.flags = row.get!uint(1);
+                foreach (i; 0 .. 8)
+                    u.variable[i] = row.get!uint(2 + i), u.op[i] = row.get!uint(10 + i), u.value[i] = row.get!int(18 + i);
+                units[row.get!int(0)] = u;
+            }
+        }
+        catch (DatabaseException e)
+        {
+            if (e.code != 1146 && e.code != 1054) // (a database before migration 7)
+                throw e;
+        }
+        foreach (row; world.query!("SELECT id, spell_id, flags, target_id, availability, probability, initial_min, "
+            ~ "initial_max, repeat_min, repeat_max, combat_condition FROM creature_spell_list ORDER BY id, position")())
+        {
+            const c = combat.get(row.get!int(10), Combat.init);
+            creatureSpellLists[row.get!uint(0)] ~= SpellListEntry(row.get!uint(1), row.get!uint(2), row.get!int(3),
+                row.get!uint(4), row.get!uint(5), row.get!uint(6), row.get!uint(7), row.get!uint(8), row.get!uint(9),
+                c.expression, units.get(c.self, UnitCondition.init), units.get(c.target, UnitCondition.init));
+        }
+    }
+
+    private enum unitConditionColumns = "variable_0, variable_1, variable_2, variable_3, variable_4, variable_5, "
+        ~ "variable_6, variable_7, op_0, op_1, op_2, op_3, op_4, op_5, op_6, op_7, value_0, value_1, value_2, value_3, "
+        ~ "value_4, value_5, value_6, value_7";
+
     private void loadPhases(MySqlConnection world)
     {
         loadQuestSpawnPhases(world);
