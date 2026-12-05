@@ -615,6 +615,12 @@ def list_step(s, entry, invoker, texts, signals, walks=None):
         return dict(command=28, data_long_1=p[0] if kind == 90 else 0)
     if kind in (82, 83):  # NPC flags added or taken away
         return dict(command=29, data_long_1=p[0], data_long_2=1 if kind == 82 else 0)
+    # Its AI phase set or moved (SET_EVENT_PHASE, INC_EVENT_PHASE): our steps 100 and 101, of the creature running
+    # the list; its numbers as the rules' (theirs from 1, ours a phase of the same number)
+    if kind == 22 and p[0] <= 31:
+        return dict(command=100, data_long_1=p[0])
+    if kind == 23 and p[0] >= p[1]:  # (a step back: none of TrinityCore's lists has one; our column is unsigned)
+        return dict(command=101, data_long_1=p[0] - p[1])
     return None
 
 
@@ -1070,6 +1076,79 @@ SPAWNS = {
 }
 
 
+EVENT = 2000  # an event of TrinityCore's that ours have no like of: its number plus this (ours go to 1,003)
+# 3.3.5a's last arena season, whose vendors stand all year; the earlier seasons' are gone (TrinityCore: one season's
+# event is on at a time, by its configuration).
+ARENA_SEASON = 'Arena Season 8'
+# Ours by name, where the holiday (Holidays.dbc) does not say: TrinityCore's description, ours.
+EVENT_NAMES = {
+    'Nights': 'Night Time', 'Noblegarden': 'Noblegarden', 'Arena Tournament': 'Arena Tournament',
+    'Edge of Madness, Gri\'lek': "Zul'Gurub - Edge of Madness (Gri'lek)",
+    'Edge of Madness, Hazza\'rah': "Zul'Gurub - Edge of Madness (Hazza'rah)",
+    'Edge of Madness, Renataki': "Zul'Gurub - Edge of Madness (Renataki)",
+    'Edge of Madness, Wushoolay': "Zul'Gurub - Edge of Madness (Wushoolay)",
+    'Stranglethorn Fishing Extravaganza Announce': 'Stranglethorn Fishing Extravaganza - Announce',
+    'Stranglethorn Fishing Extravaganza Turn-ins': 'Stranglethorn Fishing Extravaganza - Turn-in',
+    'Darkmoon Faire Building (Elwynn Forest)': 'Darkmoon Faire (Elwynn Forest) - Building Stage 1',
+    'Darkmoon Faire Building (Mulgore)': 'Darkmoon Faire (Mulgore) - Building Stage 1',
+    'Darkmoon Faire Building (Terokkar Forest)': 'Darkmoon Faire (Terokkar Forest) - Building Stage 1',
+    **{f'Brew of the Month {m}': f'Brew of the Month - {m}' for m in (
+        'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November',
+        'December')},
+}
+
+
+def events(db, source, target):
+    """The added placements' events (`game_event_creature`, `game_event_gameobject`: a negative event, away while it
+    is on). Each of TrinityCore's events is one of ours of its name (EVENT_NAMES), or of its holiday, or else comes as
+    a new one (EVENT plus its number) with TrinityCore's dates; one TrinityCore turns on by hand or by a world state
+    (no dates, or a world event's) never starts by itself here. Arena seasons: ARENA_SEASON's placements stand all
+    year, and those away in it too; the other seasons' go, unless they were away in them."""
+    ours = db.run(f'SELECT id, holiday, description FROM {target}.game_event')
+    by_holiday = {}
+    for i, h, _ in ours:
+        if h != '0':
+            by_holiday.setdefault(h, []).append(i)
+    by_name = {d: i for i, _, d in ours}
+    seasons, mapped, made = {}, {}, []
+    for e, h, d, start, end, occurence, length, world in db.run(
+            f'SELECT eventEntry, holiday, description, IFNULL(start_time, \'\'), IFNULL(end_time, \'\'), occurence, '
+            f'length, world_event FROM {source}.game_event'):
+        if d.startswith('Arena Season '):
+            seasons[e] = d == ARENA_SEASON
+        elif EVENT_NAMES.get(d.strip(), d.strip()) in by_name:  # (first: a Faire's building shares its holiday)
+            mapped[e] = by_name[EVENT_NAMES.get(d.strip(), d.strip())]
+        elif len(by_holiday.get(h, [])) == 1:
+            mapped[e] = by_holiday[h][0]
+        else:
+            mapped[e] = str(EVENT + int(e))
+            dated = start and end and world == '0' and occurence != '0' and length != '0'
+            made.append((mapped[e], 1 if dated else 0, occurence, length, h, d.strip(), start, end, dated))
+    for i, kind, occurence, length, h, d, start, end, dated in made:
+        name = d.replace('\\', '\\\\').replace("'", "\\'")
+        db.run(f'INSERT INTO {target}.game_event (id, schedule_type, occurrence, length, holiday, linked_to, description) '
+               f"VALUES ({i}, {kind}, {occurence}, {length}, {h}, 0, '{name}')")
+        if dated:
+            db.run(f"INSERT INTO {target}.game_event_time VALUES ({i}, '{start}', '{end}')")
+    print(f'game_event: {len(made)} of TrinityCore\'s added, {len(mapped) - len(made)} are ours already')
+    for kind, table, spawns in (('creature', 'creature', 'added_spawn'), ('gameobject', 'gameobject', 'added_object')):
+        links = f'{source}.game_event_{table} g JOIN {target}.{spawns} s ON s.guid = g.guid'
+        # The seasons: placements of an ended one, or away in the last, go; the rest of theirs stand unlinked.
+        gone = ' OR '.join(f'g.eventEntry = {e if not last else -int(e)}' for e, last in seasons.items()) or '0'
+        removed = db.run(f'SELECT s.id FROM {links} WHERE {gone}')
+        if removed:
+            ids = ', '.join(r[0] for r in removed)
+            for t, column in SPAWNS[kind]['links']:
+                db.run(f'DELETE FROM {target}.{t} WHERE {column} IN ({ids})')
+            db.run(f'DELETE FROM {target}.{kind}_spawn WHERE id IN ({ids})')
+        case = ' '.join(f'WHEN {e} THEN {i}' for e, i in mapped.items())
+        added = add(db, source, target, f'game_event_{kind}', {
+            # (DISTINCT: two of TrinityCore's events may be one of ours)
+            f'{kind}_spawn_id': 'DISTINCT s.id', 'game_event_id': f'SIGN(g.eventEntry) * (CASE ABS(g.eventEntry) {case} END)'},
+            links, f'ABS(g.eventEntry) IN ({", ".join(mapped)})', f'game_event_{kind} (added placements)')
+        print(f'{kind} placements of an arena season over: {len(removed)} gone')
+
+
 def match_spawns(db, source, target, kind, maps):
     """On the maps both have (`maps`), TrinityCore's placements of `kind` over ours (3.3.5a's sources before
     TBC-DB's).
@@ -1332,6 +1411,7 @@ def main():
         add(db, source, target, 'gameobject_spawn',
             {'id': 's.id', **PLACED, **{f'rotation_{i}': f't.rotation{i}' for i in range(4)}},
             f'{source}.gameobject t JOIN {target}.added_object s ON s.guid = t.guid', '1')
+    events(db, source, target)
     pools(db, source, target)
     add(db, source, target, 'item_def', item_columns(db, source), f'{source}.item_template t',
         f't.entry IN (SELECT id FROM {target}.added_item)')
