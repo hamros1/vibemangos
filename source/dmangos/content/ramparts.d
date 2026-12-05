@@ -10,7 +10,8 @@ import dmangos.scripting.encounter : between, retry;
 
 private enum : uint { npcGargolmar = 17306, npcHerald = 17307, npcOmor = 17308, npcWatcher = 17309,
     npcSentry = 17517, npcNazan = 17536, npcVazruden = 17537, npcHound = 17540 }
-private enum : uint { startFlight = 100, callDragon, resetFlight, heroicMode }
+enum Tag startFlight = tag!"ramparts.herald.start_flight", callDragon = tag!"ramparts.call_dragon",
+    resetFlight = tag!"ramparts.herald.reset_flight", heroicMode = tag!"ramparts.heroic";
 private enum uint immuneToPlayers = 0x100;
 
 @instance("instance_ramparts")

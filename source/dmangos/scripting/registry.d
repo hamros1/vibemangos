@@ -23,6 +23,7 @@ import dmangos.scripting.state : loadScript, saveScript;
 import dmangos.scripting.tunables : declareTunables, describeTunables, isTunables, TunableField;
 import dmangos.scripting.abilities : Abilities, abilityTunables;
 import dmangos.scripting.phases : Phases;
+import dmangos.scripting.tags : declareTags, Tag;
 
 // ---------------------------------------------------------------------------
 // Kinds of scripts: their UDA, their context and their events
@@ -671,6 +672,13 @@ final class ScriptRuntime
             foreach (g; runtime.tunables_[0 .. i])
                 assert(f.key != g.key, "two @tunables give " ~ f.key);
         declareTunables(runtime.tunables_.idup);
+        immutable(Tag)[] tags;
+        static foreach (M; Modules)
+            static foreach (member; __traits(allMembers, M))
+                static if (__traits(compiles, typeof(__traits(getMember, M, member)))
+                        && is(typeof(__traits(getMember, M, member)) == Tag))
+                    tags ~= __traits(getMember, M, member);
+        declareTags(tags);
         return runtime;
     }
 

@@ -358,6 +358,31 @@ void on(ref CreatureContext me, Left!(Phase.air) e) { ... }
 Vazruden are the example: the Herald's ground spells are abilities of his ground phase, his landing at 20% a
 declared move, and his flight (the circuit of perches, fireballs guided by the rider's mark) a `Schedule`.
 
+### Tags
+
+Scripts send each other signals (`signal`, `signalDungeon`, the `Signal` event) and ask their dungeon questions
+(`askDungeon`, the `Asked` event), each by a number. A module names them with tags instead of picking numbers
+(`dmangos.scripting.tags`):
+
+```d
+enum Tag callDragon = tag!"ramparts.call_dragon", heroicMode = tag!"ramparts.heroic";
+
+me.signalDungeon(callDragon);                                    // the rider, at 40%
+void on(ref InstanceContext copy, const ref Signal e) { if (e.id == callDragon) ... }
+case heroicMode: copy.answer(copy.heroic); break;               // in the dungeon's `Asked` switch
+```
+
+* A name is lower-case words, digits and `_`, parts joined by `.`: the dungeon first, then what it is.
+* Its id is the name's hash, made when the script is compiled, with the top bit set: it never meets a creature
+  entry (which dungeons answer questions about), a database condition's number, or a number picked before tags.
+* A `Tag` converts to its id, so everything that takes a signal's or a question's number takes it, and the wire,
+  saved state and checkpoints are unchanged.
+* The runtime collects the tags its modules declare (module-level `enum Tag`), fails to start if two names share an
+  id, and names an id: `tagName(id)` (`ramparts.call_dragon`, or the number if no module declares it).
+
+Hellfire Ramparts is the example. Questions about an encounter keep the creature's entry
+(`askDungeon(npcGargolmar)`); database conditions of type INSTANCE_SCRIPT keep their numbers.
+
 ### Looking at a script in game
 
 `.debug script` shows the selected creature's script and, in a dungeon, the dungeon's: the script's name
