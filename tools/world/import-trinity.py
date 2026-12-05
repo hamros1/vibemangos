@@ -824,9 +824,10 @@ def behavior(db, source, target, write=True):
     A rule becomes one of ours if ours have a like of its event and action (`smart_event`, `smart_action`); one it
     links to (event 61) adds its action to ours, up to three. A phase becomes ours: theirs counts from 1 and names
     where a rule runs, ours from 0 and where it does not. A line (`creature_text`) is its broadcast text, or a random
-    one of a group (`db_script_random`, numbered TEXT_GROUP plus its own). Left out: a rule with a condition or a
-    heroic difficulty only, a link past three, and every event and action ours have no like of yet. A rule of the normal
-    difficulty comes, though TrinityCore runs it only in a dungeon: ours cannot say so yet."""
+    one of a group (`db_script_random`, numbered TEXT_GROUP plus its own). A rule of a dungeon's normal or heroic mode
+    keeps it (our event flags 2 and 4; ours counts the open world as normal, where TrinityCore runs such a rule only
+    in a dungeon). Left out: a rule with a condition or of a heroic raid only, a link past three, and every event and
+    action ours have no like of yet."""
     columns = ('s.entryorguid, s.id, s.link, s.event_type, s.event_phase_mask, s.event_chance, s.event_flags, '
                's.event_param1, s.event_param2, s.event_param3, s.event_param4, s.action_type, s.action_param1, '
                's.action_param2, s.action_param3, s.target_type, s.target_param1, s.target_param2, s.target_param3, '
@@ -856,8 +857,9 @@ def behavior(db, source, target, write=True):
     events = []
     for key, r in sorted(rules.items()):
         # A difficulty (flags 2 to 16): TrinityCore runs it only in a dungeon of that mode (SmartScript::FillScript).
-        # Ours have no heroic modes yet, so every dungeon is normal (2): a rule of it comes, a heroic one's not.
-        if r['event'] == 61 or key in conditioned or r['flags'] & ~0x1F or r['flags'] & 0x1E and not r['flags'] & 2:
+        # Its 2 and 4 (a dungeon's normal and heroic, a raid's 10 and 25) are our EventAI's normal and heroic bits;
+        # a rule of its heroic raids only (8, 16) does not come.
+        if r['event'] == 61 or key in conditioned or r['flags'] & ~0x1F or r['flags'] & 0x18 and not r['flags'] & 0x06:
             continue
         event = smart_event(r, signals)
         if event is None:
@@ -879,7 +881,8 @@ def behavior(db, source, target, write=True):
         inverse = ~(r['phases'] << 1) & 0xFFFFFFFF if r['phases'] else 0
         inverse -= 1 << 32 if inverse >= 1 << 31 else 0  # (its column is signed; the server reads it as unsigned)
         number = first + len(events) + 1
-        cells = [number, r['entry'], event[0], inverse, r['chance'], 0 if r['flags'] & 1 else 1, *event[1], 0, 0]
+        flags = (0 if r['flags'] & 1 else 1) | (r['flags'] & 0x06 if r['flags'] & 0x1E else 0)
+        cells = [number, r['entry'], event[0], inverse, r['chance'], flags, *event[1], 0, 0]
         for i in range(3):
             cells += list(actions[i]) if i < len(actions) else [0, 0, 0, 0]
         events.append(cells + [len(events) + 1])
