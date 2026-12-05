@@ -47,7 +47,13 @@ struct Gnomeregan
 {
     /// Signals: Emi's event (`value`: one of `Emi.Event`), Thermaplugg's fight, a face button pressed
     /// (`value`: the face, 0 to 5), Thermaplugg's spell arming a face at random.
-    enum Signals : uint { emi = 100, thermaplugg = 101, button = 102, armFace = 103 }
+    struct Signals
+    {
+        enum Tag emi = tag!"gnomeregan.gnomeregan.emi";
+        enum Tag thermaplugg = tag!"gnomeregan.gnomeregan.thermaplugg";
+        enum Tag button = tag!"gnomeregan.gnomeregan.button";
+        enum Tag armFace = tag!"gnomeregan.gnomeregan.arm_face";
+    }
     enum Fight : int { notStarted, inProgress, done, failed }
 
     Fight grubbisFight, thermapluggFight;
@@ -299,7 +305,11 @@ struct Gnomeregan
 @creature("npc_blastmaster_emi_shortfuse")
 struct Emi
 {
-    enum Signals : uint { grubbisDone = 1, grubbisDead = 2 }
+    struct Signals
+    {
+        enum Tag grubbisDone = tag!"gnomeregan.emi.grubbis_done";
+        enum Tag grubbisDead = tag!"gnomeregan.emi.grubbis_dead";
+    }
     /// What she tells the city's script.
     enum Event : int { started, openSouth, closeSouth, openNorth, closeNorth, chargeSouth, chargeNorth, grubbis, finished }
     enum uint begin = 1;
@@ -740,7 +750,7 @@ unittest
     emi.raise(GossipHello(playerRef));
     assert(emi.host.done("gossip 1"));
     emi.raise(GossipSelect(playerRef, 0, 0, Emi.begin));
-    assert(emi.host.done("dungeon 100 0"));
+    assert(emi.host.done("dungeon gnomeregan.gnomeregan.emi 0"));
     emi.run(10_000);
     assert(emi.host.done("say -1090001") && emi.host.done("move 0"), "off she goes");
     foreach (point; 0 .. 9)
@@ -750,5 +760,5 @@ unittest
         emi.run(250);
     }
     emi.run(40_000);
-    assert(emi.host.done("say -1090006") && emi.host.times("summon 6207") == 9 && emi.host.done("dungeon 100 1"));
+    assert(emi.host.done("say -1090006") && emi.host.times("summon 6207") == 9 && emi.host.done("dungeon gnomeregan.gnomeregan.emi 1"));
 }

@@ -40,7 +40,11 @@ enum : uint
 @instance("instance_shadowfang_keep")
 struct ShadowfangKeep
 {
-    enum Signals : uint { courtyardOpened = 1, prisonersFree = 2 }
+    struct Signals
+    {
+        enum Tag courtyardOpened = tag!"shadowfang.shadowfang_keep.courtyard_opened";
+        enum Tag prisonersFree = tag!"shadowfang.shadowfang_keep.prisoners_free";
+    }
 
     bool rethilgoreDead, fenrusDead, nandosDead, courtyardOpen;
     bool introDone, packCalled;
@@ -531,7 +535,10 @@ struct ArchmageArugal
 @creature("npc_deathstalker_vincent")
 struct DeathstalkerVincent
 {
-    enum Signals : uint { fall = 1 }
+    struct Signals
+    {
+        enum Tag fall = tag!"shadowfang.deathstalker_vincent.fall";
+    }
     enum int sayDie = -1033016;
     enum uint factionFriendly = 35;
     bool fallen;
@@ -571,7 +578,11 @@ struct ArugalVoidwalker
     enum uint darkOffering = 7154;
     /// From the keep's script: lead (walk the path), or follow (the leader's guid counter, and the place behind it, by
     /// `followSignal`).
-    enum Signals : uint { lead = 1, follow = 2 }
+    struct Signals
+    {
+        enum Tag lead = tag!"shadowfang.arugal_voidwalker.lead";
+        enum Tag follow = tag!"shadowfang.arugal_voidwalker.follow";
+    }
     enum Step : ubyte { offering }
     Schedule!Step steps;
 
@@ -631,7 +642,7 @@ unittest
     keep.raise(CreatureLoaded(creatureRef(arugalIntro)));
     keep.raise(CreatureLoaded(creatureRef(vincent)));
     keep.run(50_000);
-    assert(keep.host.done("signal 4444 1 0") && keep.host.done("say 10000 -1033012") && keep.host.done("despawn 10000"));
+    assert(keep.host.done("signal 4444 shadowfang.deathstalker_vincent.fall 0") && keep.host.done("say 10000 -1033012") && keep.host.done("despawn 10000"));
     assert(keep.state!ShadowfangKeep.introDone);
 
     keep.host.places[creatureRef(bleakWorg, 1).guid] = Location(0, 0, 155);

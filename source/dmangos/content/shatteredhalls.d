@@ -13,7 +13,9 @@ import dmangos.scripting.encounter : between, retry;
 
 private enum : uint { warlock = 16807, ogre = 16809, chief = 16808, convert = 17083,
     fissure = 17471, leftHead = 19523, rightHead = 19524, marker = 20709, assassin = 17695 }
-private enum : uint { heroicMode = 100, peonHit, peonDied, executeConvert, resetConverts }
+enum Tag heroicMode = tag!"shatteredhalls.heroic_mode", peonHit = tag!"shatteredhalls.peon_hit",
+    peonDied = tag!"shatteredhalls.peon_died", executeConvert = tag!"shatteredhalls.execute_convert",
+    resetConverts = tag!"shatteredhalls.reset_converts";
 private enum platform = Location(179, 289, -8);
 
 @instance("instance_shattered_halls")

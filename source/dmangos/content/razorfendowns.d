@@ -31,7 +31,10 @@ enum uint gongEvent = 3130;
 @instance("instance_razorfen_downs")
 struct RazorfenDowns
 {
-    enum Signals : uint { ritualOver = 100 }
+    struct Signals
+    {
+        enum Tag ritualOver = tag!"razorfendowns.razorfen_downs.ritual_over";
+    }
 
     ubyte wave;      /// waves called so far
     bool tutenKashDead;
@@ -322,7 +325,7 @@ unittest
     assert(bel.host.done("say -1129006") && !bel.host.done("move 24"), "the ritual holds him at point 24");
     bel.run(250_000);
     assert(bel.host.done("cast 12774") && bel.host.done("say -1129012") && bel.host.done("quest event 3525"));
-    assert(bel.host.done("dungeon 100 0") && bel.host.done("unaura 12774") && bel.host.done("summon 7356"));
+    assert(bel.host.done("dungeon razorfendowns.razorfen_downs.ritual_over 0") && bel.host.done("unaura 12774") && bel.host.done("summon 7356"));
     bel.host.walking = false;
     bel.run(500);
     assert(bel.host.done("move 24"), "and on he goes");

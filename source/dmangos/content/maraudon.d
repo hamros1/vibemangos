@@ -20,7 +20,10 @@ enum : uint
 @instance("instance_maraudon")
 struct Maraudon
 {
-    enum Signals : uint { spewerStopped = 100 }
+    struct Signals
+    {
+        enum Tag spewerStopped = tag!"maraudon.maraudon.spewer_stopped";
+    }
     enum Location larvaPlace = Location(937.213f, -377.967f, -50.346f, 2.578f);
 
     bool noxxionDead, spewerStopped;

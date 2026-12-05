@@ -55,7 +55,11 @@ enum Fight : ubyte { notStarted, inProgress, done, failed }
 struct SunkenTemple
 {
     /// Signals: a flame put out (from the flame's script), Malfurion called (from the area trigger).
-    enum Signals : uint { flameOut = 100, callMalfurion = 101 }
+    struct Signals
+    {
+        enum Tag flameOut = tag!"sunkentemple.sunken_temple.flame_out";
+        enum Tag callMalfurion = tag!"sunkentemple.sunken_temple.call_malfurion";
+    }
     enum : int
     {
         sayJammalanIntro = -1109005, sayBrazier1 = -1109006, sayAvatarSpawn = -1109010, saySuppressor1 = -1109011,
@@ -483,7 +487,10 @@ struct MalfurionStormrage
     bool begun;
 
     /// From the temple's script, which brought him: he begins (elsewhere he only gives his quests).
-    enum Signals : uint { begin = 1 }
+    struct Signals
+    {
+        enum Tag begin = tag!"sunkentemple.malfurion_stormrage.begin";
+    }
 
     void on(ref CreatureContext me, const ref Signal e)
     {

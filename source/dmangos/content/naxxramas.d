@@ -95,24 +95,25 @@ enum : uint
 }
 
 /// What scripts of the copy say to each other, beyond the encounters' states (ids 0 .. 14).
-enum NaxxSignal : uint
+struct NaxxSignal
 {
-    webWrapped = 100,   /// Maexxna to a web wrap: it holds the player of guid `value`
-    addFell = 101,      /// Stalagg or Feugen to the other: I am down (fake death)
-    addsDone = 102,     /// the copy (or an add) to Thaddius: both are dead; awake
-    reviveAdd = 103,    /// the other's window passed: rise again
-    startKt = 104,      /// the copy to Kel'Thuzad: the fight begins
-    faerlinaIntro = 105, /// the copy to Faerlina: players came near
-    webWrapPull = 106,  /// Maexxna to an invisible man: the player of guid `value` is thrown to you; wrap them
-    clearShackles = 107, /// the copy to Kel'Thuzad: too many of his guardians are shackled
-    freezePlayer = 108, clearIceBlocks = 109, chains = 110,
-    magneticPull = 111, /// the copy to an add: its victim was pulled away (`value`: incoming player's guid)
-    gothikWave = 112,    /// a scheduled wave of living adds (`value`: their entry)
-    saveGothik = 113,    /// the boss moved to the floor or changed sides
-    saveSapphiron = 114, /// Sapphiron to the copy: a phase, a timer or a cast changed (checkpoint me)
-    saveKelthuzad = 120, /// Kel'Thuzad to the copy: a wave, a phase, a timer or his Chains changed (checkpoint me)
-    kelthuzadPlayerBack = 121, /// the copy to Kel'Thuzad: the player of guid `value` is back in his fight's copy
-    triggerBase = 1000, /// an area trigger: `triggerBase + id`
+    enum Tag webWrapped = tag!"naxxramas.web_wrapped"; /// Maexxna to a web wrap: it holds the player of guid `value`
+    enum Tag addFell = tag!"naxxramas.add_fell"; /// Stalagg or Feugen to the other: I am down (fake death)
+    enum Tag addsDone = tag!"naxxramas.adds_done"; /// the copy (or an add) to Thaddius: both are dead; awake
+    enum Tag reviveAdd = tag!"naxxramas.revive_add"; /// the other's window passed: rise again
+    enum Tag startKt = tag!"naxxramas.start_kt"; /// the copy to Kel'Thuzad: the fight begins
+    enum Tag faerlinaIntro = tag!"naxxramas.faerlina_intro"; /// the copy to Faerlina: players came near
+    enum Tag webWrapPull = tag!"naxxramas.web_wrap_pull"; /// Maexxna to an invisible man: the player of guid `value` is thrown to you; wrap them
+    enum Tag clearShackles = tag!"naxxramas.clear_shackles"; /// the copy to Kel'Thuzad: too many of his guardians are shackled
+    enum Tag freezePlayer = tag!"naxxramas.freeze_player", clearIceBlocks = tag!"naxxramas.clear_ice_blocks",
+        chains = tag!"naxxramas.chains";
+    enum Tag magneticPull = tag!"naxxramas.magnetic_pull"; /// the copy to an add: its victim was pulled away (`value`: incoming player's guid)
+    enum Tag gothikWave = tag!"naxxramas.gothik_wave"; /// a scheduled wave of living adds (`value`: their entry)
+    enum Tag saveGothik = tag!"naxxramas.save_gothik"; /// the boss moved to the floor or changed sides
+    enum Tag saveSapphiron = tag!"naxxramas.save_sapphiron"; /// Sapphiron to the copy: a phase, a timer or a cast changed (checkpoint me)
+    enum Tag saveKelthuzad = tag!"naxxramas.save_kelthuzad"; /// Kel'Thuzad to the copy: a wave, a phase, a timer or his Chains changed (checkpoint me)
+    enum Tag kelthuzadPlayerBack = tag!"naxxramas.kelthuzad_player_back"; /// the copy to Kel'Thuzad: the player of guid `value` is back in his fight's copy
+    enum uint triggerBase = 1000; /// an area trigger: `triggerBase + id`
 }
 
 /// What every boss of the copy shares: its encounter under way, failed (home again), done; its aggro, slay

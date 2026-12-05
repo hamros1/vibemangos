@@ -105,8 +105,8 @@ final class TestCreature : CreatureHost
         return creatureRef(entry, cast(uint) did.length + 100);
     }
     void hostDespawn(uint) { did ~= "despawn"; }
-    ActionResult hostSignal(EntityRef to, uint id, int value) { did ~= format("signal %s %s", id, value); return ActionResult.ok; }
-    void hostSignalDungeon(uint id, int value) { did ~= format("dungeon %s %s", id, value); }
+    ActionResult hostSignal(EntityRef to, uint id, int value) { did ~= format("signal %s %s", tagName(id), value); return ActionResult.ok; }
+    void hostSignalDungeon(uint id, int value) { did ~= format("dungeon %s %s", tagName(id), value); }
     void hostLog(string) {}
     void hostMoveTo(Location, uint point, bool) { did ~= format("move %s", point); walking = true; }
     bool hostMoving() { return walking; }
@@ -240,7 +240,7 @@ final class TestInstance : InstanceHost
     }
     ActionResult hostSignal(EntityRef to, uint id, int value)
     {
-        did ~= format("signal %s %s %s", to.entry, id, value);
+        did ~= format("signal %s %s %s", to.entry, tagName(id), value);
         return ActionResult.ok;
     }
     uint hostPlayerCount() { return players; }

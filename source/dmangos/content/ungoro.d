@@ -9,6 +9,9 @@ module dmangos.content.ungoro;
 
 import dmangos.scripting;
 
+/// Precious the Devourer to Simone the Seductress: a second player is at her dog.
+enum Tag secondPlayer = tag!"ungoro.second_player";
+
 /// A scent spot: walked into on the quest, the mate comes out there, unless it is out already.
 @areaTrigger("at_scent_larkorwi")
 struct ScentOfLarkorwi
@@ -311,7 +314,7 @@ struct SimoneSeductress
     void on(ref CreatureContext me, const ref Signal e)
     {
         // A second player at her dog (`PreciousTheDevourer`).
-        if (e.id == 1)
+        if (e.id == secondPlayer)
             leave(me, true);
     }
 
@@ -395,7 +398,7 @@ struct PreciousTheDevourer
             first = e.attacker;
         else if (e.attacker != first)
             if (const simone = me.creatureNearby(simoneSeductress, 60))
-                me.signal(simone, 1);
+                me.signal(simone, secondPlayer);
     }
 
     void on(ref CreatureContext me, const ref Evaded e)

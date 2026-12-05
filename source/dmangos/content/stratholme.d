@@ -65,7 +65,13 @@ enum Fight : ubyte { notStarted, inProgress, crystalDead, done, failed }
 struct Stratholme
 {
     /// Signals from the city's objects and creatures.
-    enum Signals : uint { gauntletGateUsed = 100, serviceGateUsed = 101, postboxUsed = 102, auriusRewarded = 103 }
+    struct Signals
+    {
+        enum Tag gauntletGateUsed = tag!"stratholme.stratholme.gauntlet_gate_used";
+        enum Tag serviceGateUsed = tag!"stratholme.stratholme.service_gate_used";
+        enum Tag postboxUsed = tag!"stratholme.stratholme.postbox_used";
+        enum Tag auriusRewarded = tag!"stratholme.stratholme.aurius_rewarded";
+    }
     enum : int
     {
         sayZiggurat1 = -1329004, sayRivendare = -1329007, sayWarnBaron = -1329008, sayRunStart = -1329009,

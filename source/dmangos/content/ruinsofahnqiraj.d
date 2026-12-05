@@ -55,15 +55,15 @@ enum : uint
 }
 
 /// What scripts of the copy say to each other, beyond the encounters' states (ids 0 .. 5).
-enum Aq20Signal : uint
+struct Aq20Signal
 {
-    rajaxxDone = 100,  /// the copy to Andorov: the army is beaten
-    weakened = 101,    /// the copy to Ossirian: a crystal weakened him (`value`: the weakness)
-    crystalUsed = 102, /// a crystal to the copy
-    eggBurst = 103,    /// an egg to Buru: it burst near him
-    startEvent = 104,  /// Andorov to the copy: the army comes (after his words)
-    spawnCrystals = 105, /// Ossirian asks for crystals
-    vendorLeaving = 106, /// Andorov's trading window has ended
+    enum Tag rajaxxDone = tag!"ruinsofahnqiraj.rajaxx_done"; /// the copy to Andorov: the army is beaten
+    enum Tag weakened = tag!"ruinsofahnqiraj.weakened"; /// the copy to Ossirian: a crystal weakened him (`value`: the weakness)
+    enum Tag crystalUsed = tag!"ruinsofahnqiraj.crystal_used"; /// a crystal to the copy
+    enum Tag eggBurst = tag!"ruinsofahnqiraj.egg_burst"; /// an egg to Buru: it burst near him
+    enum Tag startEvent = tag!"ruinsofahnqiraj.start_event"; /// Andorov to the copy: the army comes (after his words)
+    enum Tag spawnCrystals = tag!"ruinsofahnqiraj.spawn_crystals"; /// Ossirian asks for crystals
+    enum Tag vendorLeaving = tag!"ruinsofahnqiraj.vendor_leaving"; /// Andorov's trading window has ended
 }
 
 /// The waves of the army, in order: their captain and Rajaxx's yell as they come.

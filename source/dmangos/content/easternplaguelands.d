@@ -28,9 +28,10 @@ private enum : uint
     maraudingSkeleton = 10952,
     servant = 10953,
     bloodletter = 10954,
-    corruptCaptain = 1,
-    faceJoseph = 2,
 }
+
+/// Signals between the Redpath scripts.
+enum Tag corruptCaptain = tag!"easternplaguelands.corrupt_captain", faceJoseph = tag!"easternplaguelands.face_joseph";
 
 /// A spot within `radius` yards of `center`, at random.
 private Location around(ref CreatureContext me, Location center, float radius)

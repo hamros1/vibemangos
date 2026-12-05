@@ -91,7 +91,14 @@ enum : uint
 
 /// `Signal`s between the three: Taelan sends the other two off (`value`: the player's guid), Isillien
 /// kills Taelan and later calls Tirion, and Tirion tells Taelan he is there and that he has fought.
-enum TaelanSignal : uint { startEscort = 1, killTaelan, callTirion, tirionAtTower, tirionFought }
+struct TaelanSignal
+{
+    enum Tag startEscort = tag!"westernplaguelands.start_escort";
+    enum Tag killTaelan = tag!"westernplaguelands.kill_taelan";
+    enum Tag callTirion = tag!"westernplaguelands.call_tirion";
+    enum Tag tirionAtTower = tag!"westernplaguelands.tirion_at_tower";
+    enum Tag tirionFought = tag!"westernplaguelands.tirion_fought";
+}
 
 /// `FACTION_ESCORT_N_FRIEND_PASSIVE`.
 private enum uint factionEscortFriendPassive = 290;
@@ -644,15 +651,15 @@ unittest
     t.walk(55, 100);
     assert(t.host.did("say -1001081"));
     t.tick(2000);
-    assert(t.host.did("summon 1840") && t.host.did("signal 1840 1"));
+    assert(t.host.did("summon 1840") && t.host.did("signal 1840 westernplaguelands.start_escort"));
     t.tick(47_000);
     assert(t.host.did("say of 1840 -1001089") && t.host.did("summon 12128") && t.host.did("attack 1840 1"));
     t.raise(Damaged(creatureRef(1840), 100, 60, 45));
-    assert(t.host.did("say of 1840 -1001090") && t.host.did("signal 1840 2"));
+    assert(t.host.did("say of 1840 -1001090") && t.host.did("signal 1840 westernplaguelands.kill_taelan"));
     t.tick(20_000);
     assert(t.host.did("attack 1840 0"));
     t.raise(Signal(creatureRef(1840), TaelanSignal.callTirion));
-    assert(t.host.did("summon 12126") && t.host.did("signal 12126 1"));
+    assert(t.host.did("summon 12126") && t.host.did("signal 12126 westernplaguelands.start_escort"));
     t.raise(Signal(creatureRef(12126), TaelanSignal.tirionAtTower));
     assert(t.host.did("move other 12126 24"), "Tirion comes to him");
     t.raise(SummonedArrived(creatureRef(12126, t.host.summons), TaelanFordring.At.tirionArrived));

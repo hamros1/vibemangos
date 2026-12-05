@@ -44,7 +44,13 @@ struct RazorfenKraul
             keepers.add(e.creature);
     }
 
-    enum Signals : uint { gopherSniffs = 100 }
+    struct Signals
+
+    {
+
+        enum Tag gopherSniffs = tag!"razorfenkraul.razorfen_kraul.gopher_sniffs";
+
+    }
 
     /// The gopher, commanded, digs up the tubers around it (they go again after five minutes).
     void on(ref InstanceContext kraul, const ref Signal e)

@@ -421,6 +421,25 @@ private template phaseFields(S, Ctx)
     }();
 }
 
+/// The tags `S` (a module, or a struct) declares: its own `enum Tag`s and those of the structs in it, at any depth
+/// (`struct Archaedas { struct Signals { enum Tag wake = ...; } }`).
+private immutable(Tag)[] tagsIn(alias S)()
+{
+    immutable(Tag)[] found;
+    static foreach (member; __traits(allMembers, S))
+    {{
+        static if (__traits(compiles, __traits(getMember, S, member)))
+        {
+            static if (__traits(compiles, typeof(__traits(getMember, S, member)))
+                    && is(typeof(__traits(getMember, S, member)) == Tag))
+                found ~= __traits(getMember, S, member);
+            else static if (is(__traits(getMember, S, member) == struct))
+                found ~= tagsIn!(__traits(getMember, S, member))();
+        }
+    }}
+    return found;
+}
+
 /// The name a script's declared numbers' tunables begin with: the first it serves.
 private enum abilityKey(S) = () {
     string name;
@@ -726,10 +745,7 @@ final class ScriptRuntime
         declareTunables(runtime.tunables_.idup);
         immutable(Tag)[] tags;
         static foreach (M; Modules)
-            static foreach (member; __traits(allMembers, M))
-                static if (__traits(compiles, typeof(__traits(getMember, M, member)))
-                        && is(typeof(__traits(getMember, M, member)) == Tag))
-                    tags ~= __traits(getMember, M, member);
+            tags ~= tagsIn!M;
         declareTags(tags);
         return runtime;
     }

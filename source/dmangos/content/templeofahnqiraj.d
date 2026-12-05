@@ -68,23 +68,23 @@ enum : uint
 }
 
 /// What scripts of the copy say to each other, beyond the encounters' states (ids 0 .. 9).
-enum Aq40Signal : uint
+struct Aq40Signal
 {
-    royalDown = 100,     /// the copy to the Bug Trio: one of them fell (`value`: how many have)
-    image = 101,         /// Skeram to an image: you are one (`value`: its health in tenths of a percent)
-    teleport = 102,      /// Skeram to an image: blink to place `value`
-    twinHealth = 103,    /// a twin to the other: our health is now `value` percent
-    twinSwap = 104,      /// Vek'lor to Vek'nilash: to where I stand
-    twinDied = 105,      /// a twin to the other: I die; you too
-    sentinelAbility = 106, /// a sentinel to another: your ability (`value`), or (dying) one more
-    eyeDown = 107,       /// the Eye of C'Thun to C'Thun: the second phase
-    ouroGone = 109,      /// Ouro to the spawner: wake again (the fight failed)
-    cthunWhisper = 110,  /// the copy's tick: C'Thun whispers
-    saveCthun = 111,     /// the Eye or C'Thun to the copy: a phase, a timer or the stomach changed (checkpoint me)
-    resumeCthun = 112,   /// the copy to C'Thun: a player is back after a recovery
-    stomachPlayer = 113, /// the copy to C'Thun: a player came back in the stomach (`value`: their guid)
-    leftStomach = 114,   /// the stomach's way out to the copy: someone climbed out
-    saveOuro = 115,      /// Ouro to the copy: his phase or timers changed (checkpoint me)
+    enum Tag royalDown = tag!"templeofahnqiraj.royal_down"; /// the copy to the Bug Trio: one of them fell (`value`: how many have)
+    enum Tag image = tag!"templeofahnqiraj.image"; /// Skeram to an image: you are one (`value`: its health in tenths of a percent)
+    enum Tag teleport = tag!"templeofahnqiraj.teleport"; /// Skeram to an image: blink to place `value`
+    enum Tag twinHealth = tag!"templeofahnqiraj.twin_health"; /// a twin to the other: our health is now `value` percent
+    enum Tag twinSwap = tag!"templeofahnqiraj.twin_swap"; /// Vek'lor to Vek'nilash: to where I stand
+    enum Tag twinDied = tag!"templeofahnqiraj.twin_died"; /// a twin to the other: I die; you too
+    enum Tag sentinelAbility = tag!"templeofahnqiraj.sentinel_ability"; /// a sentinel to another: your ability (`value`), or (dying) one more
+    enum Tag eyeDown = tag!"templeofahnqiraj.eye_down"; /// the Eye of C'Thun to C'Thun: the second phase
+    enum Tag ouroGone = tag!"templeofahnqiraj.ouro_gone"; /// Ouro to the spawner: wake again (the fight failed)
+    enum Tag cthunWhisper = tag!"templeofahnqiraj.cthun_whisper"; /// the copy's tick: C'Thun whispers
+    enum Tag saveCthun = tag!"templeofahnqiraj.save_cthun"; /// the Eye or C'Thun to the copy: a phase, a timer or the stomach changed (checkpoint me)
+    enum Tag resumeCthun = tag!"templeofahnqiraj.resume_cthun"; /// the copy to C'Thun: a player is back after a recovery
+    enum Tag stomachPlayer = tag!"templeofahnqiraj.stomach_player"; /// the copy to C'Thun: a player came back in the stomach (`value`: their guid)
+    enum Tag leftStomach = tag!"templeofahnqiraj.left_stomach"; /// the stomach's way out to the copy: someone climbed out
+    enum Tag saveOuro = tag!"templeofahnqiraj.save_ouro"; /// Ouro to the copy: his phase or timers changed (checkpoint me)
 }
 
 private enum uint triggerTwinEmperors = 4047, triggerSartura = 4052;

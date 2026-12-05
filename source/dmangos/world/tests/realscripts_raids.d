@@ -591,10 +591,12 @@ unittest
     auto breaths = (Scene s, Creature boss) {
         import dmangos.content.blackwinglair : Chromaggus;
 
-        foreach (side; [9, 10])
+        import dmangos.content.blackwinglair : BwlQuestion;
+
+        foreach (side; [BwlQuestion.chromaLeftBreath, BwlQuestion.chromaRightBreath])
         {
             const breath = cast(uint) s.ask(side);
-            assert(breath, format!"the copy drew no breath for side %s"(side));
+            assert(breath, format!"the copy drew no breath for side %s"(side.name));
             assert(s.castBy(14020, breath), format!"Chromaggus: breath %s not breathed\n%s"(breath, s.seen()));
         }
         assert(Chromaggus.afflictions[].canFind!(spell => s.hero.auras.find(spell, boss.guid) !is null)

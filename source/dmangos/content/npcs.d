@@ -14,7 +14,11 @@ private enum uint npcFlagQuestGiver = 2;
 
 /// `Signal`s between a Triage doctor and his patients: who the doctor is and which bunk (`value`);
 /// a patient saved by the player (`value`: the bunk).
-enum TriageSignal : uint { yourDoctor = 1, saved }
+struct TriageSignal
+{
+    enum Tag yourDoctor = tag!"npcs.your_doctor";
+    enum Tag saved = tag!"npcs.saved";
+}
 
 /// The Triage quests: the Alliance's Gustaf VanHowzen and the Horde's Gregory Victor.
 enum uint questTriageAlliance = 6624, questTriageHorde = 6622, doctorAlliance = 12939, doctorHorde = 12920;
@@ -602,7 +606,7 @@ unittest
     doc.host.me = creatureRef(doctorAlliance);
     doc.raise(QuestAccepted(doc.host.player, questTriageAlliance));
     doc.tick(10_000);
-    assert(doc.host.summons == 2 && doc.host.did("signal 12938 1"));
+    assert(doc.host.summons == 2 && doc.host.did("signal 12938 npcs.your_doctor"));
     // Bunks are chosen at random among the free ones; the test host's random gives the first.
     doc.raise(Signal(creatureRef(12938, 1), TriageSignal.saved, 0));
     doc.raise(Signal(creatureRef(12938, 2), TriageSignal.saved, 1));
@@ -632,7 +636,7 @@ unittest
     patient.raise(Spawned());
     patient.raise(Signal(creatureRef(doctorAlliance), TriageSignal.yourDoctor, 3));
     patient.raise(SpellHit(patient.host.player, 20804));
-    assert(patient.host.did("signal 12939 2") && patient.host.did("stand 0") && patient.host.did("despawn"));
+    assert(patient.host.did("signal 12939 npcs.saved") && patient.host.did("stand 0") && patient.host.did("despawn"));
     patient.tick(30_000);
     assert(!patient.host.did("die"), "saved: it does not bleed out");
 

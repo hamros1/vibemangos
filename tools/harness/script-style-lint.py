@@ -92,8 +92,8 @@ def count_numbered(text):
         ident = args[i]
         if re.fullmatch(r'-?\d+', ident):
             value = int(ident)
-        elif re.fullmatch(r'[\w.]+', ident) and ident in values:
-            value = values[ident]
+        elif re.fullmatch(r'[\w.]+', ident) and '.'.join(ident.split('.')[-2:]) in values:
+            value = values['.'.join(ident.split('.')[-2:])]  # `Gnomeregan.Signals.emi`: by `Signals.emi`
         else:
             continue
         if 0 < value < 1000:

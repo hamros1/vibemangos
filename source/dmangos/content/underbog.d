@@ -10,7 +10,7 @@ import dmangos.scripting.encounter : between, retry, where;
 private enum : uint { hungarfen = 17770, ghazan = 18105, muselek = 17826, stalker = 17882,
     mushroom = 17990, sporeStrider = 22299, levitationTarget = 17992 }
 private enum bosses = [hungarfen, ghazan, muselek, stalker];
-private enum : uint { heroicMode = 100, surface }
+enum Tag heroicMode = tag!"underbog.heroic_mode", surface = tag!"underbog.surface";
 
 @instance("instance_underbog")
 struct Underbog
