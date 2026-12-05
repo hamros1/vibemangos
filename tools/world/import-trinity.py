@@ -152,17 +152,26 @@ def use_creature_loot(db, source, target, creatures):
 
 
 def old_loot(db, source, target):
-    """The creatures TARGET has already (TBC-DB's) drop, are pickpocketed and skinned as TrinityCore's are on 3.3.5a:
-    its lists for them (and the lists those refer to: `loot` brings every reference list) in place of TBC-DB's, where
-    TrinityCore has one. TBC-DB's lists stay, unused by them."""
+    """The creatures TARGET has already (TBC-DB's) drop, are pickpocketed and skinned as TrinityCore's are on 3.3.5a,
+    and its chests, herbs and veins hold what TrinityCore's do: its lists for them (and the lists those refer to:
+    `loot` brings every reference list) in place of TBC-DB's, where TrinityCore has one. TBC-DB's lists stay, unused
+    by them."""
     old = (f'SELECT id FROM {target}.creature_def WHERE id IN (SELECT entry FROM {source}.creature_template) '
            f'AND id NOT IN (SELECT id FROM {target}.added_creature)')
     for _, theirs, ours in CREATURE_LOOT:
         used = (f'SELECT {theirs} FROM {source}.creature_template WHERE entry IN ({old}) AND {theirs} + {LOOT} NOT IN '
                 f"(SELECT loot_id FROM {target}.loot WHERE source = '{ours}')")
         add_loot(db, source, target, ours, used, f'loot of {ours} (old creatures)')
+    # Chests, herbs, veins (types 3 and 25): their list (Data1) where TrinityCore's kind has one.
+    things = (f'SELECT id FROM {target}.gameobject_def WHERE type IN (3, 25) AND id IN (SELECT entry FROM '
+              f'{source}.gameobject_template WHERE type IN (3, 25) AND Data1 > 0) AND id NOT IN (SELECT id FROM {target}.added_gameobject)')
+    used = (f'SELECT Data1 FROM {source}.gameobject_template WHERE entry IN ({things}) AND Data1 + {LOOT} NOT IN '
+            f"(SELECT loot_id FROM {target}.loot WHERE source = 'gameobject')")
+    add_loot(db, source, target, 'gameobject', used, 'loot of gameobject (old ones)')
     drop_broken_references(db, target)
     use_creature_loot(db, source, target, old)
+    db.run(f'UPDATE {target}.gameobject_def d JOIN {source}.gameobject_template t ON t.entry = d.id SET d.data_1 = t.Data1 + {LOOT} '
+           f'WHERE d.id IN ({things}) AND t.Data1 + {LOOT} IN (SELECT loot_id FROM {target}.loot WHERE source = \'gameobject\')')
 
 
 def loot(db, source, target):
