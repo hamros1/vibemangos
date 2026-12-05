@@ -14,9 +14,16 @@ int main(string[] args)
     import dmangos.clientversion : isTbc;
 
     static assert(isTbc, "build it with -version=ClientTbc");
+    version (ClientTbc)
+        if (args.length == 5 && args[2] == "--ramparts")
+        {
+            import dmangos.world.tests.realrules_ramparts : checkRamparts;
+            checkRamparts(ClientData.load(args[1]), args[3], args[4]);
+            return 0;
+        }
     if (args.length != 2)
     {
-        stderr.writeln("usage: tbcdata DATA_DIR");
+        stderr.writeln("usage: tbcdata DATA_DIR [--ramparts MYSQL_LIBRARY CONNECTION]");
         return 2;
     }
     auto c = ClientData.load(args[1]);

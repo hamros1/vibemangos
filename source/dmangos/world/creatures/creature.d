@@ -603,7 +603,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
      */
     this(const ref CreatureSpawn spawn, const(CreatureTemplate)* template_, uint display, uint level,
         const ref CreatureParts parts, const ClientData client, uint petNumber = 0)
-    in (template_ !is null && template_.entry == spawn.entry)
+    in (template_ !is null) // A heroic spawn keeps its guid and uses its difficulty template.
     {
         this.spawn = spawn;
         this.template_ = template_;

@@ -296,6 +296,13 @@ final class InstanceScript : InstanceHost
         return script;
     }
 
+    private InstanceContext instanceContext()
+    {
+        auto result = InstanceContext(this);
+        result.heroic = map !is null && map.heroic;
+        return result;
+    }
+
     /// Raises `event` with the context of its kind; whether it consumed it (a world map's never does).
     private bool dispatch(E)(const E event, out bool checkpoint)
     {
@@ -308,7 +315,7 @@ final class InstanceScript : InstanceHost
             }
             return false;
         }
-        auto context = InstanceContext(this);
+        auto context = instanceContext();
         static if (is(E == Restored))
         {
             context.savedSummons = durableSummons;
@@ -424,7 +431,7 @@ final class InstanceScript : InstanceHost
         }
         else
         {
-            auto context = InstanceContext(this);
+            auto context = instanceContext();
             runtime.tick(handle, context, ms);
             checkpoint = context.checkpointRequested;
             updateCheckpointActors(context);
@@ -522,14 +529,14 @@ final class InstanceScript : InstanceHost
             runtime.raise(handle, context, Asked(from, id));
             return context.answerGiven;
         }
-        auto context = InstanceContext(this);
+        auto context = instanceContext();
         runtime.raise(handle, context, Asked(from, id));
         return context.answerGiven;
     }
 
     bool condition(uint id)
     {
-        auto context = InstanceContext(this);
+        auto context = instanceContext();
         runtime.raise(handle, context, InstanceCondition(id));
         return context.answerGiven == 1;
     }

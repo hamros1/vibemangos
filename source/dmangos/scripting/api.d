@@ -1257,6 +1257,7 @@ enum ObjectFlag : uint
 struct InstanceContext
 {
     private InstanceHost host;
+    package(dmangos) bool heroic; /// The difficulty of this copy.
     private bool checkpoint_, waitForPlayer_;
     private EntityRef[] summons_, releasedActors_;
     private const(EntityRef)[] savedSummons_;

@@ -4682,10 +4682,12 @@ package(dmangos.world):
     }
 
     /// Whether effect `i` of the spell picks its targets in an area (around a point, in a cone, the party).
-    static bool isAreaTarget(const(SpellInfo)* spell, size_t i)
+    bool isAreaTarget(const(SpellInfo)* spell, size_t i)
     {
         import std.algorithm.comparison : among;
 
+        if (spell.casting.implicitTargetB[i] == ImplicitTarget.enumUnitsRaidWithinCasterRange && scripts.rule(spell.id).harmsFriendsAround)
+            return true;
         with (ImplicitTarget)
             return spell.implicitTargetA[i].among(enemiesAroundSource, enemiesAroundDest, enemiesInCone, enumUnitsEnemyInCone54,
                 partyAroundSource, partyInRange, friendsAroundSource, friendsAroundDest, party) != 0
@@ -4723,9 +4725,11 @@ package(dmangos.world):
 
         const a = spell.implicitTargetA[i], b = spell.casting.implicitTargetB[i];
         ImplicitTarget kind = b != ImplicitTarget.none && isAreaTargetKind(b) ? b : a;
+        const raidDamage = b == ImplicitTarget.enumUnitsRaidWithinCasterRange && scripts.rule(spell.id).harmsFriendsAround;
+        if (raidDamage) kind = b;
         if (kind == ImplicitTarget.enumUnitsEnemyInCone54)
             kind = ImplicitTarget.enemiesInCone; // the other cone of enemies in front (`TARGET_ENUM_UNITS_ENEMY_IN_CONE_54`)
-        if (!isAreaTargetKind(kind))
+        if (!isAreaTargetKind(kind) && !raidDamage)
             return null;
         const r = spellMod(SpellModOp.radius, spell, radius(*spell, i, env.clientData));
         if (r <= 0)
@@ -4761,12 +4765,13 @@ package(dmangos.world):
 
         ulong[] found;
         // The friends about the player and not the player itself (`SpellRule.harmsFriendsAround`).
-        if (kind == ImplicitTarget.friendsAroundDest && scripts.rule(spell.id).harmsFriendsAround)
+        if (raidDamage || (kind == ImplicitTarget.friendsAroundDest && scripts.rule(spell.id).harmsFriendsAround))
         {
             foreach (who; me.map.near(center, r))
             {
                 const guid = who.character.guid;
-                if (guid != me.player.guid && who.character.alive && within(who.character.position) && assistable(guid))
+                if (guid != me.player.guid && who.character.alive && within(who.character.position) && assistable(guid)
+                        && (!raidDamage || groups.sameGroup(me.player.guid, guid)))
                     found ~= guid;
             }
             return found;

@@ -272,6 +272,14 @@ private void applyTbcEffect(ref Caster caster, const(SpellInfo)* spell, size_t i
     }
 }
 
+/// A scripted friendly-fire spell can burn another player selected by its trigger.
+private bool triggeredFriendlyDamage(ref Caster caster, UnitRef victim, const ref SpellInfo spell, size_t i, const ref SpellCast c)
+{
+    return c.triggered && victim.kind == UnitKind.player && victim.combatGuid != caster.guid
+        && (c.custom.has(i) || spell.casting.implicitTargetB[i] == ImplicitTarget.enumUnitsRaidWithinCasterRange)
+        && caster.lore !is null && caster.lore.scripts.rule(spell.id).harmsFriendsAround;
+}
+
 /**
  * Effect `i` of `c`'s spell, cast by `caster`, on `target` (a guid: a unit, or the caster, or a game object the
  * cast was aimed at), which it reached: what it does.
@@ -317,11 +325,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         auto victim = map.unit(target);
         if (!victim)
             break;
-        // A player's at a creature or an enemy; a creature's at whatever its targets are, itself too (Quiet Suicide).
-        // ... and one a script casts for a player at the player's friends (`SpellRule.harmsFriendsAround`).
-        const atFriends = c.triggered && c.custom.has(i) && victim.kind == UnitKind.player && target != caster.guid
-            && context !is null && context.scripts.rule(spell.id).harmsFriendsAround;
-        if (!atFriends && !mayHurt(caster, victim))
+        if (!mayHurt(caster, victim) && !triggeredFriendlyDamage(caster, victim, *spell, i, c))
             break;
         // (its modifiers, `SPELLMOD_DAMAGE`, on the damage with the spell power)
         auto damage = p !is null ? p.classRules.schoolDamage(spell, i, target, value) : value;
@@ -348,7 +352,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         else
         {
             ai.spellEffectScript(spell, i, target, value);
-            if (map.creatureAt(target) !is null && context.remoteSpells.namedCreatureRouting(spell) == i)
+            if (context.remoteSpells.hasLocalHitScript(map, spell, i, target))
                 context.startScript(DbScriptType.spell, spell.id, map, caster.guid, target);
         }
         break;
