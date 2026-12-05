@@ -79,8 +79,7 @@ final class PostOffice
         }
         if (withItem && a.itemGuid)
         {
-            m.itemGuid = a.itemGuid;
-            m.itemEntry = a.itemEntry;
+            m.items = [imported!"dmangos.world.data.database".MailItem(a.itemGuid, a.itemEntry)];
             auto item = env.worldDatabase.looseItem(a.itemGuid);
             if (!item.isNull)
                 env.worldDatabase.saveLooseItem(item.get, receiver); // now the receiver's
@@ -216,7 +215,7 @@ final class PostOffice
             env.worldDatabase.deleteMail(m.id);
             // "After the expiry period the mail is returned to the sender" with its item or money; the auction
             // house's and NPCs' is discarded (WoWWiki "Mail", 2006-11; docs/FORMULAS.md "Mail").
-            if ((m.itemGuid || m.money) && m.messageType == 0 && m.sender
+            if ((m.items.length || m.money) && m.messageType == 0 && m.sender
                 && !(m.checked & (checkReturned | checkCodPayment)))
             {
                 MailRecord back;
@@ -225,17 +224,16 @@ final class PostOffice
                 back.receiver = m.sender;
                 back.subject = m.subject;
                 back.itemTextId = m.itemTextId;
-                back.itemGuid = m.itemGuid;
-                back.itemEntry = m.itemEntry;
+                back.items = m.items.dup;
                 back.checked = checkReturned;
-                if (back.itemGuid)
-                    if (auto item = env.worldDatabase.looseItem(back.itemGuid))
+                foreach (ref carried; back.items)
+                    if (auto item = env.worldDatabase.looseItem(carried.guid))
                         env.worldDatabase.saveLooseItem(item.get, back.receiver);
                 postMail(back, 0);
                 continue;
             }
-            if (m.itemGuid)
-                env.worldDatabase.deleteLooseItem(m.itemGuid);
+            foreach (ref carried; m.items)
+                env.worldDatabase.deleteLooseItem(carried.guid);
         }
     }
 }

@@ -201,6 +201,25 @@ enum HonorType : ubyte
 }
 
 /**
+ * `kills` honorable kills' worth of honor at level `level`: a battleground's bonus (by its units), a quest's
+ * (2.4.3's `RewHonorableKills`). 2.x: no primary formula is known: the cores' curve (CMaNGOS-tbc and OregonCore
+ * `hk_honor_at_level`), some 14 a kill at 60 and 21 at 70; Wowpedia "Honor Points (pre-4.0.1)" gives 2.x's values only
+ * at 60 (a flag captured 40, 330 resources 20), about a third above it. 3.3.5a: the level times 1.55 (TrinityCore
+ * 3.3.5 `hk_honor_at_level_f`). 1.12: a rank-one kill's (`rankOneHonorAt`).
+ */
+uint killsWorthOfHonor(uint kills, uint level) pure nothrow @nogc @safe
+{
+    import std.math : ceil, exp, round;
+
+    static if (imported!"dmangos.clientversion".isWotlk)
+        return cast(uint) ceil(kills * level * 1.55f);
+    else static if (imported!"dmangos.clientversion".isTbc)
+        return cast(uint) ceil(kills * (-0.53177f + 0.59357f * exp((level + 23.54042f) / 26.07859f)));
+    else
+        return kills * cast(uint) round(rankOneHonorAt(level));
+}
+
+/**
  * The honor of an honorable kill at level 60 by the victim's rank (1 Private/Scout to 14 Grand Marshal/High Warlord):
  * Wowpedia "Honor system (pre-2.0 formulas)", "CP for Kill (1.8+)". A victim of no rank counts as rank 1 (no
  * source gives one).
@@ -624,8 +643,11 @@ final class Honor
 
     package(dmangos.world) HonorVictim describeHonorVictim()
     {
+        // Patch 2.4.0: "Players that have the resurrection sickness debuff will be worth no honor."
+        enum uint resurrectionSickness = 15007;
         const noCredit = me.player.auras.find(spellHonorlessTarget) !is null
-            || me.player.auras.has(imported!"dmangos.world.spells.ids".AuraType.noPvpCredit);
+            || me.player.auras.has(imported!"dmangos.world.spells.ids".AuraType.noPvpCredit)
+            || (imported!"dmangos.clientversion".isTbc && me.player.auras.find(resurrectionSickness) !is null);
         return HonorVictim(me.player.guid, me.player.data.level, me.player.data.race, honorRank.rank, honorRank.visualRank,
             noCredit, me.player.position);
     }

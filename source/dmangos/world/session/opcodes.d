@@ -306,8 +306,9 @@ enum Opcode : uint
     SMSG_QUEST_QUERY_RESPONSE = 0x05D,
     CMSG_QUESTGIVER_STATUS_QUERY = 0x182,
     SMSG_QUESTGIVER_STATUS = 0x183,
-    CMSG_QUESTGIVER_STATUS_MULTIPLE_QUERY = 0x417, /// 3.3.5a: every mark in sight
-    SMSG_QUESTGIVER_STATUS_MULTIPLE = 0x418, /// ditto
+    /// Every mark in sight: 2.4.3's (CMaNGOS-tbc `Opcodes.h`) one below 3.3.5a's
+    CMSG_QUESTGIVER_STATUS_MULTIPLE_QUERY = imported!"dmangos.clientversion".isWotlk ? 0x417 : 0x416,
+    SMSG_QUESTGIVER_STATUS_MULTIPLE = imported!"dmangos.clientversion".isWotlk ? 0x418 : 0x417, /// ditto
     CMSG_QUESTGIVER_HELLO = 0x184,
     SMSG_QUESTGIVER_QUEST_LIST = 0x185,
     CMSG_QUESTGIVER_QUERY_QUEST = 0x186,

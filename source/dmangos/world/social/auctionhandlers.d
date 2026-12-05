@@ -471,7 +471,7 @@ unittest
     // Then he buys it out at 500, paying the 300 more.
     varian.write(Opcode.CMSG_AUCTION_PLACE_BID, bid(500));
     assert(second.money == Copper(500) && db.auctionById(id).isNull, "bought out");
-    assert(db.loadMail(second.data.guid).canFind!(m => m.itemEntry == itemSword), "the sword by mail");
+    assert(db.loadMail(second.data.guid).canFind!(m => m.items.length && m.items[0].entry == itemSword), "the sword by mail");
     // 500 and the deposit, less the 5% cut: 479.
     assert(db.loadMail(seller.data.guid).canFind!(m => m.money == 500 + 4 - 25), "the price by mail");
 
@@ -490,6 +490,6 @@ unittest
     assert(db.loadAuctions(0).length == 1);
     now += (2 * 60 * 60 + 61).seconds;
     context.update(now);
-    assert(db.loadAuctions(0).length == 0 && db.loadMail(first.data.guid).canFind!(m => m.itemEntry == itemJerky),
+    assert(db.loadAuctions(0).length == 0 && db.loadMail(first.data.guid).canFind!(m => m.items.length && m.items[0].entry == itemJerky),
         "expired: back by mail");
 }

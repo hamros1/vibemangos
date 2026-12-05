@@ -142,19 +142,25 @@ immutable uint[2][battlegroundTypeCount] markSpells = () { // (2.4.3's arenas gi
  */
 uint bonusHonor(uint units, const ref BattlegroundTemplate t, uint level) pure nothrow @nogc @safe
 {
-    import std.math : round;
-    import dmangos.world.combat.honor : rankOneHonorAt;
+    import dmangos.world.combat.honor : killsWorthOfHonor;
 
     const top = t.minLevel + 10 * (bracketOf(t, level) + 1) - 1;
-    return units * cast(uint) round(rankOneHonorAt(top < t.maxLevel ? top : t.maxLevel));
+    return killsWorthOfHonor(units, top < t.maxLevel ? top : t.maxLevel);
 }
 
-unittest
+static if (!imported!"dmangos.clientversion".isTbc) unittest
 {
     BattlegroundTemplate warsong = {minLevel: 10, maxLevel: 60}, alterac = {minLevel: 51, maxLevel: 60};
     assert(bonusHonor(1, warsong, 10) == 24 && bonusHonor(1, warsong, 19) == 24 && bonusHonor(1, warsong, 25) == 41);
     assert(bonusHonor(2, warsong, 55) == 378 && bonusHonor(2, warsong, 60) == 396, "a capture: 2 units");
     assert(bonusHonor(4, alterac, 51) == 792, "the general: 4 units, Alterac Valley's one bracket at 198");
+}
+
+static if (imported!"dmangos.clientversion".isTbc && !imported!"dmangos.clientversion".isWotlk) unittest
+{
+    BattlegroundTemplate warsong = {minLevel: 10, maxLevel: 70};
+    assert(bonusHonor(1, warsong, 70) == 21 && bonusHonor(2, warsong, 70) == 42, "a capture at 70: 2 units");
+    assert(bonusHonor(1, warsong, 60) == 21 && bonusHonor(1, warsong, 55) == 14, "by the bracket's top (69, 59)");
 }
 
 /**
@@ -2777,7 +2783,7 @@ final class Battlefield
     {
         import std.algorithm.comparison : max;
         import dmangos.mysql : TransactionLost;
-        import dmangos.world.data.database : BattlegroundPayment, MailRecord;
+        import dmangos.world.data.database : BattlegroundPayment, MailItem, MailRecord;
         import dmangos.world.core.defines : nullBag, nullSlot, inventorySlotBag0;
         import dmangos.world.character.inventory : Inventory, Item, ItemChange, ItemPosCount, ItemState, itemDynFlagBound;
         import dmangos.world.character.reputation : Reputation;
@@ -2848,8 +2854,7 @@ final class Battlefield
                 mail.sender = mail.receiver = me.player.data.guid;
                 mail.subject = "Battleground rewards";
                 mail.checked = 0x04;
-                mail.itemGuid = payment.mailedItem.guid;
-                mail.itemEntry = entry;
+                mail.items = [MailItem(payment.mailedItem.guid, entry)];
                 mail.deliverTime = env.unixTime;
                 mail.expireTime = mail.deliverTime + 30 * 24 * 60 * 60;
             }

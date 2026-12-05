@@ -258,7 +258,7 @@ unittest
         const refund = db.loadMail(previous);
         assert(refund.length == 1 && refund[0].money == 100
             && refund[0].subject == auctionMailSubject(offered, AuctionMail.outbidded));
-        MailRecord staleRefund = refund[0];
+        MailRecord staleRefund = refund[0].dup;
         staleRefund.id = world.nextMailId();
         assert(!db.bidOnAuctionAndRefund(offered, alt, 110, staleRefund) && db.mailById(staleRefund.id).isNull);
 

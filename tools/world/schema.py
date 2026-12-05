@@ -1088,6 +1088,10 @@ TABLES = [
         dict(name='start_script', sql='mediumint(8) unsigned', key=False, default='0', null=False, src=['StartScript']),
         dict(name='complete_script', sql='mediumint(8) unsigned', key=False, default='0', null=False, src=['CompleteScript']),
         dict(name='reward_xp_difficulty', sql='tinyint(3) unsigned', key=False, default='0', null=False, src=[], since=3),
+        dict(name='reward_honorable_kills', sql='int(10) unsigned', key=False, default='0', null=False,
+             src=['RewHonorableKills'], since=11),
+        dict(name='suggested_players', sql='int(10) unsigned', key=False, default='0', null=False,
+             src=['SuggestedPlayers'], since=11),
     ]),
     dict(name='quest_area_trigger', upstream='areatrigger_involvedrelation', columns=[
         dict(name='area_trigger_id', sql='mediumint(8) unsigned', key=True, default='0', null=False, src=['id']),

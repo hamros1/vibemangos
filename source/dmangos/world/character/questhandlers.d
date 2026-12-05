@@ -583,8 +583,8 @@ package(dmangos.world):
         return true;
     }
 
-    static if (imported!"dmangos.clientversion".isWotlk)
-    /// 3.3.5a's client asks for every mark in sight (as it logs in, and as its quests change).
+    static if (imported!"dmangos.clientversion".isTbc)
+    /// 2.4.3's and 3.3.5a's client asks for every mark in sight (as it logs in, and as its quests change).
     @Handles(Opcode.CMSG_QUESTGIVER_STATUS_MULTIPLE_QUERY, WorldState.inWorld)
     void handleQuestgiverStatusMultipleQuery()
     {
@@ -687,10 +687,21 @@ package(dmangos.world):
         return proto is null ? 0u : proto.displayId;
     }
 
+    /// 2.4.3: the honor `quest` gives the player: its honorable kills' worth at the player's level.
+    private uint honorOf(const ref Quest quest)
+    {
+        import dmangos.world.combat.honor : killsWorthOfHonor;
+
+        static if (imported!"dmangos.clientversion".isTbc && !imported!"dmangos.clientversion".isWotlk)
+            return quest.rewHonorableKills ? killsWorthOfHonor(quest.rewHonorableKills, me.player.data.level) : 0;
+        else
+            return 0;
+    }
+
     /// A quest's details, with the accept button if `activateAccept`.
     void sendDetails(const ref Quest quest, ulong giver, bool activateAccept)
     {
-        me.deliver(questDetails(quest, giver, activateAccept, &itemDisplay));
+        me.deliver(questDetails(quest, giver, activateAccept, &itemDisplay, honorOf(quest)));
     }
 
     /// What the ender asks for (or, with nothing to ask for, the reward at once).
@@ -704,7 +715,7 @@ package(dmangos.world):
     /// The reward the ender offers.
     void sendOfferReward(const ref Quest quest, ulong giver, bool enableNext)
     {
-        me.deliver(questOfferReward(quest, giver, enableNext, &itemDisplay));
+        me.deliver(questOfferReward(quest, giver, enableNext, &itemDisplay, honorOf(quest)));
     }
 
     /// The client asks for a quest's details from a giver that has it.
@@ -726,7 +737,7 @@ package(dmangos.world):
         const quest = env.worldData.quests.quest(request.id);
         if (quest is null)
             return;
-        me.deliver(questQueryResponse(*quest));
+        me.deliver(questQueryResponse(*quest, honorOf(*quest)));
     }
 
     /// The player accepts a quest from a giver, an item or a group member who shared it.
@@ -1076,8 +1087,7 @@ package(dmangos.world):
                 {
                     const record = item.record;
                     env.worldDatabase.saveLooseItem(record, me.player.data.guid);
-                    m.itemGuid = record.guid;
-                    m.itemEntry = record.entry;
+                    m.items ~= imported!"dmangos.world.data.database".MailItem(record.guid, record.entry);
                     break; // a letter holds one item
                 }
         }
@@ -1136,8 +1146,12 @@ package(dmangos.world):
         if (quest.charTitleId) // (2.4.3: a title, `CharTitles.dbc`'s)
             if (const title = env.clientData.charTitles.lookup(quest.charTitleId))
                 honor.learnTitle(title.bitIndex);
+        // 2.4.3: honor, its honorable kills' worth at the player's level (CMaNGOS-tbc `RewardQuest`)
+        const honorGiven = honorOf(quest);
+        if (honorGiven)
+            honor.addPoints(honorGiven, imported!"dmangos.world.combat.honor".HonorType.honorable);
         me.deliver(questComplete(quest.id, me.player.data.level < env.settings.maxPlayerLevel ? xp : 0u,
-            cast(uint)(quest.rewOrReqMoney + maxLevelMoney), quest.rewItemId[], quest.rewItemCount[]));
+            cast(uint)(quest.rewOrReqMoney + maxLevelMoney), quest.rewItemId[], quest.rewItemCount[], honorGiven));
         // `RewSpellCast` is cast on the player; else `RewSpell`.
         const spellId = quest.rewSpellCast ? quest.rewSpellCast : quest.rewSpell;
         if (spellId)
@@ -1848,7 +1862,7 @@ unittest
     bool letter;
     foreach (ref m; db.mails)
         if (m.receiver == 7 && m.templateId == 103)
-            letter = m.messageType == 3 && m.sender == creatureTrainer && m.itemEntry == itemJerky
+            letter = m.messageType == 3 && m.sender == creatureTrainer && m.items.length && m.items[0].entry == itemJerky
                 && m.deliverTime >= context.unixTime + 86_400 - 5;
     assert(letter, "the quest's letter is on its way");
 }

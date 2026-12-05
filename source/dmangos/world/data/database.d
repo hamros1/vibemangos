@@ -172,7 +172,14 @@ struct LootAwardResult
     }
 }
 
-/// A `mail` row and its one item (`mail_items`; 1.12 sends at most one).
+/// An item a letter carries (a `mail_items` row).
+struct MailItem
+{
+    uint guid;
+    uint entry;
+}
+
+/// A `mail` row and its items (`mail_items`: 1.12's letter carries at most one, 2.4.3's twelve).
 struct MailRecord
 {
     uint id;
@@ -188,8 +195,21 @@ struct MailRecord
     uint money;
     uint cod;
     uint checked;          /// the `mail.checked` flags (read, returned, ...)
-    uint itemGuid;         /// 0: none
-    uint itemEntry;
+    MailItem[] items;
+
+    /// A copy of its own (its items not shared).
+    MailRecord dup() const
+    {
+        MailRecord copy;
+        foreach (i, ref field; this.tupleof)
+        {
+            static if (is(typeof(field) == const(MailItem[])))
+                copy.tupleof[i] = field.dup;
+            else
+                copy.tupleof[i] = field;
+        }
+        return copy;
+    }
 }
 
 /// A `character_spell_cooldown` row: when a spell (and its category) are ready again, Unix time.
@@ -3631,7 +3651,7 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
         foreach (ref q; quests)
             questRows.require(player, null)[q.quest] = q;
     }
-    void sendMail(const ref MailRecord mail) { mails[mail.id] = mail; }
+    void sendMail(const ref MailRecord mail) { mails[mail.id] = mail.dup; }
     MailRecord[] loadMail(uint receiver)
     {
         import std.algorithm.sorting : sort;
@@ -3639,17 +3659,17 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
         MailRecord[] found;
         foreach (ref m; mails)
             if (m.receiver == receiver)
-                found ~= m;
+                found ~= m.dup;
         found.sort!((a, b) => a.id < b.id);
         return found;
     }
     Nullable!MailRecord mailById(uint id)
     {
         if (auto m = id in mails)
-            return Nullable!MailRecord(*m);
+            return Nullable!MailRecord(m.dup);
         return Nullable!MailRecord.init;
     }
-    void updateMail(const ref MailRecord mail) { mails[mail.id] = mail; }
+    void updateMail(const ref MailRecord mail) { mails[mail.id] = mail.dup; }
     void deleteMail(uint id) { mails.remove(id); }
     MailRecord[] expiredMail(long now)
     {
@@ -3658,7 +3678,7 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
         MailRecord[] found;
         foreach (ref m; mails)
             if (m.expireTime < now)
-                found ~= m;
+                found ~= m.dup;
         found.sort!((a, b) => a.expireTime < b.expireTime);
         return found;
     }

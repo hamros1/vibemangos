@@ -141,8 +141,7 @@ package(dmangos.world):
             mail.receiver = me.player.data.guid;
             mail.subject = env.worldData.serverStrings.get(stringNotEquipped, "");
             mail.checked = mailCopied;
-            mail.itemGuid = record.guid;
-            mail.itemEntry = record.entry;
+            mail.items ~= imported!"dmangos.world.data.database".MailItem(record.guid, record.entry);
             context.postOffice.postMail(mail, 0);
             info!"%s: '%s' had no room for item %s (guid %s); it was mailed"(me.remoteAddress, me.player.data.name,
                 record.entry, record.guid);
@@ -584,9 +583,33 @@ package(dmangos.world):
         foreach (k; 0 .. 5)
             if (cost.items[k] && me.player.inventory.count(cost.items[k]) < cost.counts[k] * count)
                 return InventoryResult.vendorMissingTurnins;
-        if (cost.personalRating)
+        if (cost.personalRating && bestPersonalRating() < cost.personalRating)
             return InventoryResult.personalArenaRatingTooLow;
         return InventoryResult.ok;
+    }
+
+    /// 2.4.3: the player's highest personal rating in its arena teams (an extended cost's "personal rating"),
+    /// from its team fields.
+    private uint bestPersonalRating()
+    {
+        static if (imported!"dmangos.clientversion".isTbc)
+        {
+            import dmangos.world.objects.updatefields : PLAYER_FIELD_ARENA_TEAM_INFO_1_1;
+            import dmangos.world.social.arenateam : ArenaTeamInfo, arenaTeamInfoFields;
+
+            uint best;
+            foreach (slot; 0 .. 3)
+                if (me.player.values.get!PLAYER_FIELD_ARENA_TEAM_INFO_1_1(slot * arenaTeamInfoFields + ArenaTeamInfo.id))
+                {
+                    const rating = me.player.values.get!PLAYER_FIELD_ARENA_TEAM_INFO_1_1(
+                        slot * arenaTeamInfoFields + ArenaTeamInfo.personalRating);
+                    if (rating > best)
+                        best = rating;
+                }
+            return best;
+        }
+        else
+            return 0;
     }
 
     /// 2.4.3: `cost` paid for `count`: the honor, the arena points and the items taken.
