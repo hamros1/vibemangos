@@ -31,3 +31,6 @@ zulfarrak.d: zf.random: Zum'rah's grave zombies, summoned again as graves open
 # Underbog: Hungarfen's mushrooms (17990) and Black Stalker's heroic spore striders
 # (22299) belong to the current pull. A crash restarts that boss and its summon clock.
 # Musel'ek's Freezing Trap (182145) has no owner to trigger it after the hunter resets.
+# Steamvault: Steamrigger Mechanics (17951) live for one repair wave. An interrupted
+# Steamrigger fight restarts with a full-health boss and a new crew at each threshold.
+# Thespia's two guards and Kalithresh's distillers are permanent world spawns.

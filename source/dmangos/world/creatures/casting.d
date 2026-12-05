@@ -1671,9 +1671,10 @@ mixin template CreatureCasting()
             // `EffectPersistentAA` at `m_destPos`): at the target's place for an area at the destination (a creature's
             // Blizzard at a player), else at the caster (Starfall around it).
             foreach (i; 0 .. 3)
-                if (spell.effect[i] == SpellEffect.persistentAreaAura && !reached[i].length)
+                if (spell.effect[i] == SpellEffect.persistentAreaAura
+                    && (!reached[i].length || spell.implicitTargetA[i] == ImplicitTarget.enumUnitsEnemyAoeAtDynobjLoc))
                 {
-                    reached[i] = [me.guid];
+                    if (!reached[i].length) reached[i] = [me.guid];
                     const a = spell.implicitTargetA[i];
                     if (!(c.targets.mask & TargetFlags.destLocation) && target != me.guid
                         && a != ImplicitTarget.caster && a != ImplicitTarget.casterSource
@@ -1774,7 +1775,7 @@ mixin template CreatureCasting()
                     finishCreatureChannel(true);
             }
             if (me.alive && behaviour && scripts_.handles!CreatureCastFinished(behaviour))
-                raiseScript(CreatureCastFinished(spell.id));
+                raiseScript(CreatureCastFinished(spell.id, EntityRef(target)));
             world_.flushCreature(me);
         }
     }

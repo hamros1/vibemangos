@@ -216,6 +216,7 @@ struct SpellHit
 struct CreatureCastFinished
 {
     uint spell;
+    EntityRef target; /// The unit selected when this cast began.
 }
 
 /// A spell landed and restored some of this creature's health.
