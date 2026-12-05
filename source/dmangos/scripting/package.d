@@ -37,5 +37,7 @@ public import dmangos.scripting.abilities : Abilities, Ability, Aim, enemiesBeyo
     healthBelow, heroicOnly, noMeleeAttackers, normalOnly, span, targetLacks, UnitTest, When, Who;
 public import dmangos.scripting.phases : Entered, inPhases, Left, Move, Phases;
 public import dmangos.scripting.tags : Tag, tag, tagName;
+public import dmangos.scripting.areas : Area, areaAt, around, Arrived, Departed, Watched;
+public import dmangos.scripting.sequences : Beat, Sequence;
 public import dmangos.scripting.state : transient;
 public import dmangos.scripting.tunables : source, tunables, tuned;

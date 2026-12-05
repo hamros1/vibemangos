@@ -23,6 +23,8 @@ import dmangos.scripting.state : loadScript, saveScript;
 import dmangos.scripting.tunables : declareTunables, describeTunables, isTunables, TunableField;
 import dmangos.scripting.abilities : Abilities, abilityTunables;
 import dmangos.scripting.phases : Phases;
+import dmangos.scripting.areas : areaTunables, Watched;
+import dmangos.scripting.sequences : Sequence, sequenceTunables;
 import dmangos.scripting.tags : declareTags, Tag;
 
 // ---------------------------------------------------------------------------
@@ -419,8 +421,40 @@ private template phaseFields(S, Ctx)
     }();
 }
 
-/// The name a creature script's abilities' tunables begin with: the first it serves.
-private enum abilityKey(S) = getUDAs!(S, KindInfo!(ScriptKind.creature).Attribute)[0].names[0];
+/// The name a script's declared numbers' tunables begin with: the first it serves.
+private enum abilityKey(S) = () {
+    string name;
+    static foreach (k; __traits(allMembers, ScriptKind))
+        static if (hasUDA!(S, KindInfo!(__traits(getMember, ScriptKind, k)).Attribute))
+            if (!name.length)
+                name = getUDAs!(S, KindInfo!(__traits(getMember, ScriptKind, k)).Attribute)[0].names[0];
+    return name;
+}();
+
+/// The fields of `S` that are `Watched!table` (dmangos.scripting.areas): any script with a context that finds players.
+private template areaFields(S, Ctx)
+{
+    enum areaFields = () {
+        size_t[] found;
+        static foreach (i, T; typeof(S.tupleof))
+            static if (isInstanceOf!(Watched, T))
+                found ~= i;
+        return found;
+    }();
+}
+
+/// The fields of `S` that are `Sequence!beats` (dmangos.scripting.sequences): a creature script's.
+private template sequenceFields(S, Ctx)
+{
+    enum sequenceFields = () {
+        size_t[] found;
+        static if (is(Ctx == CreatureContext))
+            static foreach (i, T; typeof(S.tupleof))
+                static if (isInstanceOf!(Sequence, T))
+                    found ~= i;
+        return found;
+    }();
+}
 
 private template tickerFields(S, Ctx)
 {
@@ -460,6 +494,8 @@ string problemsOf(S, ScriptKind kind)()
                         known = true;
                 static if (phaseFields!(S, Info.Context).length && __traits(hasMember, Unqual!(P[1]), "isPhaseEvent"))
                     known = true;
+                static if (areaFields!(S, Info.Context).length && __traits(hasMember, Unqual!(P[1]), "isAreaEvent"))
+                    known = true;
             }
             if (!known)
                 problems ~= S.stringof ~ ".on" ~ P.stringof ~ ": not an event of a " ~ kind.stringof
@@ -486,7 +522,7 @@ ScriptType describe(S, ScriptKind kind)(string name)
         static if (__traits(compiles, (ref S s, ref Ctx c, const ref E e) => s.on(c, e)))
             t.handlers[i] = cast(void*) &dispatchEvent!(S, Ctx, E);
     static if (scheduleFields!S.length || tickerFields!(S, Ctx).length || abilityFields!(S, Ctx).length
-        || phaseFields!(S, Ctx).length)
+        || phaseFields!(S, Ctx).length || areaFields!(S, Ctx).length || sequenceFields!(S, Ctx).length)
     {
         t.tick = &tickSchedules!(S, Ctx);
         t.busy = (const(void)* p) {
@@ -501,6 +537,12 @@ ScriptType describe(S, ScriptKind kind)(string name)
                 if (s.tupleof[i].busy)
                     return true;
             static foreach (i; phaseFields!(S, Ctx))
+                if (s.tupleof[i].busy)
+                    return true;
+            static foreach (i; areaFields!(S, Ctx))
+                if (s.tupleof[i].busy)
+                    return true;
+            static foreach (i; sequenceFields!(S, Ctx))
                 if (s.tupleof[i].busy)
                     return true;
             return false;
@@ -541,9 +583,13 @@ private void tickSchedules(S, Ctx)(void* state, void* context, int ms)
         s.tupleof[i].advance(ms, (StepOf!(typeof(S.tupleof[i])) step) { s.on(*c, step); });
     static foreach (i; tickerFields!(S, Ctx))
         s.tupleof[i].tick(*c, ms);
+    static foreach (i; areaFields!(S, Ctx))
+        s.tupleof[i].run(*s, *c, ms, abilityKey!S);
     static foreach (i; phaseFields!(S, Ctx))
         s.tupleof[i].run(*s, *c, ms);
     static foreach (i; abilityFields!(S, Ctx))
+        s.tupleof[i].run(*s, *c, ms, abilityKey!S);
+    static foreach (i; sequenceFields!(S, Ctx))
         s.tupleof[i].run(*s, *c, ms, abilityKey!S);
 }
 
@@ -666,6 +712,12 @@ final class ScriptRuntime
                         runtime.tunables_ ~= describeTunables!(__traits(getMember, M, member))();
                     static foreach (i; abilityFields!(__traits(getMember, M, member), CreatureContext))
                         runtime.tunables_ ~= abilityTunables!(typeof(__traits(getMember, M, member).tupleof[i]).abilityTable)(
+                            abilityKey!(__traits(getMember, M, member)));
+                    static foreach (i; areaFields!(__traits(getMember, M, member), void))
+                        runtime.tunables_ ~= areaTunables!(typeof(__traits(getMember, M, member).tupleof[i]).areaTable)(
+                            abilityKey!(__traits(getMember, M, member)));
+                    static foreach (i; sequenceFields!(__traits(getMember, M, member), CreatureContext))
+                        runtime.tunables_ ~= sequenceTunables!(typeof(__traits(getMember, M, member).tupleof[i]))(
                             abilityKey!(__traits(getMember, M, member)));
                 }
         foreach (i, f; runtime.tunables_)
