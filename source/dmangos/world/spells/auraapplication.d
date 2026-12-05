@@ -465,8 +465,8 @@ void periodicTick(ref Caster caster, UnitRef victim, Aura aura, size_t i)
             import std.algorithm.comparison : among;
 
             enum uint fireBlossom = 19636, unholyAura = 17467, drakonidSpawner = 22653, kelThuzadChannel = 29423,
-                chill = 28534;
-            if (!aura.spell.id.among(fireBlossom, unholyAura, drakonidSpawner, kelThuzadChannel, chill))
+                chill = 28534, poison = 30914, heroicPoison = 38462;
+            if (!aura.spell.id.among(fireBlossom, unholyAura, drakonidSpawner, kelThuzadChannel, chill, poison, heroicPoison))
                 caster.ai.arcaneMissilesTick(aura.spell, i);
             else
                 if (const child = caster.lore.worldData.spells.spell(aura.spell.triggerSpell[i]))

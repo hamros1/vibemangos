@@ -220,6 +220,7 @@ final class TestInstance : InstanceHost
     bool hostKilled(EntityRef creature) { return (creature.guid in dead) !is null; }
     void hostStartDatabaseEvent(uint event, EntityRef, EntityRef) { did ~= format("event %s", event); }
     void hostRespawnKilled(uint) {}
+    void hostRespawnCreature(EntityRef) {}
     mixin Recording;
     bool[ulong] dead; /// creatures that are not alive
     uint players = 1;

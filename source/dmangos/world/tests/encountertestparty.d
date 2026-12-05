@@ -135,3 +135,20 @@ class Party
         }
     }
 }
+
+/// Each boss and difficulty has an independent copy. Print all failing encounter checks in a run.
+void checkBosses(WorldData data, ClientData client, void function(WorldData, ClientData, bool)[] bosses...)
+{
+    import core.exception : AssertError;
+    import std.stdio : stderr;
+    bool passed = true;
+    foreach (boss; bosses)
+        foreach (heroic; [false, true])
+            try { boss(data, client, heroic); }
+            catch (AssertError e)
+            {
+                stderr.writeln(heroic ? "Heroic " : "Normal ", e);
+                passed = false;
+            }
+    assert(passed, "2.4.3 encounter assertions failed");
+}
