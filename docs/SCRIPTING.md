@@ -281,6 +281,28 @@ declared (`dmangos.scripting.tunables`).
   world catalog journal).
 * **What is not tunable:** spell ids, texts, logic. They stay code or their own tables.
 
+### Writing a boss
+
+A new or changed script uses the framework's declared parts, and the check holds it to them
+(tools/harness/script-style-lint.py, against tools/harness/script-style-uses.txt: each module's count of the old
+forms, only ever lowered):
+
+| Instead of | Use |
+|---|---|
+| a `Schedule` whose steps cast spells ("cast X every N s") | declared abilities (`Ability[]`, `Abilities!`), below |
+| a `phase` field and `if (phase == ...)` set-up | `Phases!` and `Entered!` / `Left!` |
+| a signal or question by a number the module picks (`100`, `101`, ...) | a tag: `enum Tag x = tag!"dungeon.what"` |
+| `UnitInSight` and `distanceTo` with a "greeted" flag | a watched area (`Watched!`, `Arrived!`) |
+| a chain of steps that only speak | a sequence (`Sequence!`) |
+| asking the dungeon whether it is heroic | `me.heroic` |
+
+Its numbers come out tunable without more: abilities' intervals, areas' radii, sequences' pace. Its test (the
+2.4.3 encounter party) looks for each cast and line: `sawCast`, `heard`.
+
+A script that must keep its own form says why, inside it: `// own timers: <reason>` or `// own sight: <reason>`
+(the Herald's air fireballs follow the rider's mark: hand-timed). When a change lowers a module's count, record it
+(`--write`).
+
 ### Declared abilities
 
 Most of a boss script is timers: cast X every N seconds at target Y when Z, retry soon if the cast failed, a
