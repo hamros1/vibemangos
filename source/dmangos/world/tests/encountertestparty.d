@@ -25,11 +25,19 @@ import dmangos.world.session.opcodes : Opcode;
 private class CombatLog : BlackHole!PlayerRelay
 {
     ulong[2][][uint] damageTargets;
-    uint[uint] damageEvents;
+    uint[uint] damageEvents, casts;
     override void toHome(ushort home, uint account, ushort opcode, const(ubyte)[] bytes)
     {
-        if (account != 1 || opcode != Opcode.SMSG_SPELLNONMELEEDAMAGELOG) return;
+        if (account != 1) return;
         auto r = ByteReader(bytes);
+        if (opcode == Opcode.SMSG_SPELL_GO)
+        {
+            r.readPackedGuid();
+            r.readPackedGuid();
+            ++casts[r.read!uint];
+            return;
+        }
+        if (opcode != Opcode.SMSG_SPELLNONMELEEDAMAGELOG) return;
         const victim = r.readPackedGuid(), caster = r.readPackedGuid();
         const spell = r.read!uint;
         if (!r.read!uint) return;

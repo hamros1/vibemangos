@@ -177,10 +177,12 @@ version (ClientTbc)
         import dmangos.world.tests.realrules_steamvault : checkSteamvault;
         import dmangos.world.tests.realrules_underbog : checkUnderbog;
         import dmangos.world.tests.realrules_slavepens : checkSlavePens;
+        import dmangos.world.tests.realrules_manatombs : checkManaTombs;
 
         dungeonChecks = [
             "ramparts": &checkRamparts, "bloodfurnace": &checkBloodFurnace, "shatteredhalls": &checkShatteredHalls,
             "slavepens": &checkSlavePens, "underbog": &checkUnderbog, "steamvault": &checkSteamvault,
+            "manatombs": &checkManaTombs,
         ];
     }
 
