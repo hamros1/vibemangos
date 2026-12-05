@@ -40,6 +40,7 @@ enum DrCategory : ubyte
     kidneyShot,
     blindCyclone,
     limitOnly,      /// no levels, only the PvP cap (Hamstring)
+    unstableAffliction, /// Unstable Affliction's silence (patch 2.3.0: "now subject to diminishing returns")
 }
 
 /// Spell mechanics (`Mechanics`) the categories go by.
@@ -68,7 +69,10 @@ private enum uint seduction = 6358;
  * Specialization's (5530), Improved Starfire's (16922), Impact (12355), Seal of Justice's (20170), Blackout (15269),
  * Pyroclasm (18093), Improved Revenge's (12798), Improved Concussive Shot (19410).
  */
-private static immutable uint[] procStuns = [5530, 16922, 12355, 20170, 15269, 18093, 12798, 19410];
+private static immutable uint[] procStuns = [5530, 16922, 12355, 20170, 15269, 18093, 12798, 19410,
+    // 2.4.3's roots of procs (a triggered root, not Frost Nova's group): Frostbite, Improved Hamstring, Improved Wing
+    // Clip, Entrapment (each mechanic 7, generic, in Spell.dbc)
+    12494, 23694, 19229, 19185];
 
 /// The category of a hostile aura of `spell` (its mechanic, as the spell data has it, or its family flags).
 DrCategory drCategory(const ref SpellInfo spell) pure nothrow @nogc @safe
@@ -115,7 +119,8 @@ DrCategory tbcDrCategory(const ref SpellInfo spell) pure nothrow @nogc @safe
 {
     import std.algorithm.searching : canFind;
 
-    enum uint familyGeneric = 0, familyWarrior = 4, familyWarlock = 5, familyRogue = 8, familyHunter = 9;
+    enum uint familyGeneric = 0, familyWarrior = 4, familyWarlock = 5, familyRogue = 8, familyHunter = 9,
+        familyPaladin = 10;
     enum uint mechanicDisarm = 3, mechanicRoot = 7, mechanicSleep = 10, mechanicKnockout = 14,
         mechanicPolymorph = 17, mechanicBanish = 18, mechanicTurn = 23, mechanicHorror = 24, mechanicSapped = 30;
     const family = spell.casting.spellFamilyName, flags = spell.casting.spellFamilyFlags;
@@ -143,6 +148,14 @@ DrCategory tbcDrCategory(const ref SpellInfo spell) pure nothrow @nogc @safe
         break;
     case familyWarlock:
         if ((flags & 0x40000000) && spell.id != 7870) // Seduction, not Lesser Invisibility
+            return DrCategory.fear;
+        if (spell.id == 31117) // Unstable Affliction's silence
+            return DrCategory.unstableAffliction;
+        break;
+    case familyPaladin:
+        // Turn Evil (and Turn Undead): patch 2.4.0, "subject to diminishing returns, and lasts 10 seconds in PvP",
+        // with the fears
+        if (spell.casting.mechanic == mechanicTurn)
             return DrCategory.fear;
         break;
     case familyDruid:

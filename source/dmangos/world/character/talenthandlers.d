@@ -301,10 +301,12 @@ package(dmangos.world):
         import dmangos.world.core.defines : inventorySlotBag0, inventorySlotBagEnd;
 
         import dmangos.world.character.enchantments : EnchantmentType;
+        import dmangos.world.character.player : wornEnchantSlots;
 
         enum uint onEquip = 1, applyAura = 6;
         uint[uint] wanted; // spell -> how many worn items give it
         uint[uint] worn; // item set -> items of it worn
+        const gemCounts = me.player.wornGemCounts(env.worldData);
         foreach (ubyte slot; 0 .. inventorySlotBagEnd)
         {
             const item = me.player.inventory[inventorySlotBag0, slot];
@@ -313,12 +315,18 @@ package(dmangos.world):
             foreach (ref s; item.proto.details.spells)
                 if (s.id && s.trigger == onEquip)
                     ++wanted[s.id];
-            // Its enchantments' equip spells (most of a random property's stats are these).
-            foreach (enchantSlot; [0, 1, 3, 4, 5])
+            // Its enchantments' equip spells (most of a random property's stats are these; in 2.4.3 half of the
+            // gems' and most meta gems'), as the stats take them: a meta gem's while its condition holds.
+            foreach (enchantSlot; wornEnchantSlots)
                 if (const effects = item.enchantment(enchantSlot) in env.worldData.enchantmentEffects)
+                {
+                    if (const condition = item.enchantment(enchantSlot) in env.worldData.enchantmentConditions)
+                        if (!env.worldData.conditionMet(*condition, gemCounts))
+                            continue;
                     foreach (ref e; *effects)
                         if (e.type == EnchantmentType.equipSpell && e.arg)
                             ++wanted[e.arg];
+                }
             if (const set = item.proto.details.itemSet)
                 worn[set]++;
         }

@@ -83,6 +83,7 @@ static import dmangos.content.guards;
 static import dmangos.content.worldmaps;
 // Spell scripts of items, quests and the world:
 static import dmangos.content.worldspells;
+static import dmangos.content.tbcworld; // 2.4.3's world spells
 static import dmangos.content.itemeffects;
 static import dmangos.content.scourgeinvasion;
 static import dmangos.content.wareffort; // the war effort
@@ -90,7 +91,7 @@ static import dmangos.content.wareffort; // the war effort
 /// Every module holding scripts.
 version (ClientTbc) private alias tbcInstances = AliasSeq!(dmangos.content.ramparts, dmangos.content.bloodfurnace,
     dmangos.content.shatteredhalls, dmangos.content.slavepens, dmangos.content.underbog, dmangos.content.steamvault, dmangos.content.manatombs, dmangos.content.auchenai, dmangos.content.sethekk,
-    dmangos.content.shadowlabyrinth);
+    dmangos.content.shadowlabyrinth, dmangos.content.tbcworld);
 else private alias tbcInstances = AliasSeq!();
 
 alias scriptModules = AliasSeq!(tbcInstances, dmangos.content.scourgeinvasion, dmangos.content.deadmines, dmangos.content.westfall, dmangos.content.spells,

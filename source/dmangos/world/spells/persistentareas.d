@@ -242,7 +242,7 @@ private uint areaTick(ref Caster caster, const ref PersistentArea area)
     if (school != 0)
         if (const done = caster.spellPower(1 << school))
             if (done > 0)
-                tick += cast(int)(done * bonusCoefficient(*area.spell, area.effect, caster.lore.clientData, caster.level));
+                tick += cast(int)(done * caster.coefficient(area.spell, area.effect));
     tick = caster.spellMod(SpellModOp.dot, area.spell, tick);
     return tick > 0 ? tick : 0;
 }

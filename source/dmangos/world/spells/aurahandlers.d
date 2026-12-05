@@ -998,6 +998,18 @@ package(dmangos.world):
      */
     package(dmangos.world) void updateAreaSpells(scope bool delegate(uint) conditionMet)
     {
+        // 2.4.3: out of where one may fly (through the Dark Portal, by a portal, into a battleground), flying ends: a
+        // flying mount, Flight Form (CMaNGOS-tbc `UpdateAreaDependentAuras` drops what the place now refuses)
+        static if (imported!"dmangos.clientversion".isTbc)
+            if (me.player !is null && !me.spells.flyingAllowedHere())
+            {
+                Aura[] grounded;
+                foreach (aura; me.player.auras.list)
+                    if (aura.spell.casting.attributesEx4 & me.spells.onlyFlyingAreas)
+                        grounded ~= aura;
+                foreach (aura; grounded)
+                    removeAura(aura);
+            }
         const rules = env.worldData.areaSpells;
         if (!env.worldData.areaBoundSpells.length || me.player is null)
             return;

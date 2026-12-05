@@ -588,6 +588,12 @@ void dealDamage(UnitRef attacker, UnitRef victim, uint damage, const Blow blow)
 
         swingReactions(attacker, victim, blow.melee);
     }
+    // 2.4.3: a crit lets its striker use what needs one (Rampage, Kill Command)
+    static if (imported!"dmangos.clientversion".isTbc)
+        if (attacker.kind == UnitKind.player && attacker != victim
+                && ((blow.kind == BlowKind.melee && blow.melee.outcome == MeleeHitOutcome.crit)
+                    || (blow.kind == BlowKind.spell && blow.crit)))
+            attacker.session.classRules.landedCrit();
     if (blow.kind == BlowKind.melee && blow.melee.targetState == VictimState.parry)
         final switch (victim.kind)
         {

@@ -59,7 +59,7 @@ AuraCast auraCast(ref Caster caster, const(SpellInfo)* spell, ubyte effects)
             else if (type == AuraType.periodicHeal)
                 done = caster.healingPower();
             if (done > 0)
-                a.values[j] += cast(int)(done * bonusCoefficient(*spell, j, caster.lore.clientData, caster.level));
+                a.values[j] += cast(int)(done * caster.coefficient(spell, j));
         }
     foreach (j; 0 .. 3)
         if (isAuraEffect(spell, j, effects) && (spell.casting.applyAuraName[j] == AuraType.periodicDamage
@@ -680,8 +680,13 @@ void dispel(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef target
         if (eligible.length == 0)
             break;
         const at = uniform(0, eligible.length, caster.map.random);
-        removed ~= eligible[at];
+        auto picked = eligible[at];
         eligible = eligible.remove(at);
+        // Its caster's chance that it holds (`SPELLMOD_RESIST_DISPEL_CHANCE`: Contagion, Vile Poisons, Improved
+        // Stings, Sanctified Seals): the try is spent all the same.
+        if (resistsDispel(caster, picked))
+            continue;
+        removed ~= picked;
     }
     if (removed.length == 0)
         return;
@@ -691,6 +696,83 @@ void dispel(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef target
     caster.sendAround(dispelLog(target.combatGuid, caster.guid, spells, spell.id));
     foreach (aura; removed)
         loseAuraOf(caster.map, target, aura);
+}
+
+/**
+ * 2.4.3's `SPELL_EFFECT_STEAL_BENEFICIAL_BUFF` (Spellsteal: "Steals a beneficial magic effect from the target. This
+ * effect lasts a maximum of 2 min."): up to `count` (at least one) of an enemy's magic buffs, picked at random, go from
+ * it to the caster, each for what was left of it, at most two minutes. Not those that may not be stolen
+ * (`SPELL_ATTR_EX4_NOT_STEALABLE`), nor a passive one; each may hold as against a dispel (`resistsDispel`).
+ */
+void spellsteal(ref Caster caster, const(SpellInfo)* spell, UnitRef target, int count)
+{
+    import std.algorithm.mutation : remove;
+    import std.random : uniform;
+    import dmangos.world.spells.auras : makeAura;
+
+    enum uint dispelMagic = 1, notStealable = 0x40, mostMs = 120_000;
+    if (!target || !caster || !caster.hostileTo(target))
+        return;
+    auto auras = target.auraSet;
+    if (auras is null)
+        return;
+    Aura[] eligible;
+    foreach (aura; auras.list)
+        if (!aura.passive && aura.positive && aura.spell.casting.dispel == dispelMagic
+                && !(aura.spell.casting.attributesEx4 & notStealable))
+            eligible ~= aura;
+    Aura[] stolen;
+    foreach (_; 0 .. count > 0 ? count : 1)
+    {
+        if (eligible.length == 0)
+            break;
+        const at = uniform(0, eligible.length, caster.map.random);
+        auto picked = eligible[at];
+        eligible = eligible.remove(at);
+        if (!resistsDispel(caster, picked))
+            stolen ~= picked;
+    }
+    if (stolen.length == 0)
+        return;
+    uint[] spells;
+    foreach (aura; stolen)
+        spells ~= aura.spell.id;
+    caster.sendAround(dispelLog(target.combatGuid, caster.guid, spells, spell.id));
+    foreach (aura; stolen)
+    {
+        const left = aura.duration < 0 || aura.duration > mostMs ? mostMs : aura.duration;
+        auto copy = makeAura(aura.spell, caster.guid, caster.level, left, true, aura.amount);
+        copy.effects = aura.effects;
+        loseAuraOf(caster.map, target, aura);
+        final switch (caster.kind)
+        {
+        case UnitKind.none:
+            break;
+        case UnitKind.player:
+            caster.character.auras.add(copy);
+            break;
+        case UnitKind.creature:
+            bool added;
+            caster.creature.receiveAura(copy, caster.map, added);
+            caster.map.flushObjectChanges(caster.creature);
+            break;
+        }
+    }
+}
+
+/// Whether `aura` holds against a dispel by `caster`: its own caster's modifier of its spell is the percent chance.
+private bool resistsDispel(ref Caster caster, Aura aura)
+{
+    import std.random : uniform;
+    import dmangos.world.spells.modifiers : SpellModOp;
+
+    if (!aura.caster || caster.map is null)
+        return false;
+    auto owner = Caster(caster.map.unit(aura.caster), caster.lore);
+    if (!owner)
+        return false;
+    const chance = owner.spellMod(SpellModOp.resistDispelChance, aura.spell, 0);
+    return chance > 0 && uniform(0, 100, caster.map.random) < chance;
 }
 
 /// Whether the aura is of mechanic `mechanic` (its spell's, or one of its effects').
