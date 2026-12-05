@@ -8,6 +8,7 @@ import std.meta : AliasSeq;
 
 static import dmangos.content.deadmines;
 static import dmangos.content.ramparts;
+static import dmangos.content.bloodfurnace;
 static import dmangos.content.westfall;
 static import dmangos.content.spells;
 static import dmangos.content.stormwind;
@@ -79,10 +80,10 @@ static import dmangos.content.scourgeinvasion;
 static import dmangos.content.wareffort; // the war effort
 
 /// Every module holding scripts.
-version (ClientTbc) private alias rampartsModules = AliasSeq!(dmangos.content.ramparts);
-else private alias rampartsModules = AliasSeq!();
+version (ClientTbc) private alias tbcInstances = AliasSeq!(dmangos.content.ramparts, dmangos.content.bloodfurnace);
+else private alias tbcInstances = AliasSeq!();
 
-alias scriptModules = AliasSeq!(rampartsModules, dmangos.content.scourgeinvasion, dmangos.content.deadmines, dmangos.content.westfall, dmangos.content.spells,
+alias scriptModules = AliasSeq!(tbcInstances, dmangos.content.scourgeinvasion, dmangos.content.deadmines, dmangos.content.westfall, dmangos.content.spells,
     dmangos.content.stormwind, dmangos.content.ungoro, dmangos.content.shadowfang,
     dmangos.content.wailingcaverns,
     dmangos.content.barrens, dmangos.content.ashenvale, dmangos.content.darkshore,

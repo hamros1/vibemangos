@@ -1243,6 +1243,7 @@ interface InstanceHost
     bool hostKilled(EntityRef creature);
     void hostStartDatabaseEvent(uint event, EntityRef source, EntityRef target);
     void hostRespawnKilled(uint entry);
+    void hostRespawnCreature(EntityRef creature);
 }
 
 /// `GameObjectFlags`, as dungeon scripts set and clear them (`InstanceContext.objectFlags`).
@@ -1524,6 +1525,9 @@ struct InstanceContext
 
     /// Restores this entry's killed spawns in the current copy.
     void respawnKilled(uint entry) { host.hostRespawnKilled(entry); }
+
+    /// Revives one dead permanent placement while leaving other creatures of its template alone.
+    void respawnCreature(EntityRef creature) { host.hostRespawnCreature(creature); }
 }
 
 unittest

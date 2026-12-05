@@ -152,9 +152,11 @@ private void checkRules(ClientData client, string library, string connection)
     import dmangos.mysql : ConnectionInfo, MySqlConnection;
     import dmangos.world.data.worlddata : WorldData;
     import dmangos.world.tests.realrules_ramparts : checkRamparts;
+    import dmangos.world.tests.realrules_bloodfurnace : checkBloodFurnace;
 
     auto sql = new MySqlConnection(ConnectionInfo.parse(connection), library);
     scope (exit) sql.close();
     auto data = WorldData.load(sql, client, 23819);
+    checkBloodFurnace(data, client);
     checkRamparts(data, client);
 }

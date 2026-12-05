@@ -75,7 +75,7 @@ final class InstanceScript : InstanceHost
     /// Whether an entry is in this copy's persisted creature deaths.
     bool delegate(uint instance, uint entry) entryKilled;
     bool delegate(uint instance, ulong guid) spawnKilled;
-    void delegate(Map map, uint entry) respawnKilled;
+    void delegate(Map map, uint entry, uint spawnGuid) respawnKilled;
 
 
     /// Puts the game object of a spawn of `entry` on the copy's map in the world for `seconds` (0: for
@@ -560,7 +560,14 @@ final class InstanceScript : InstanceHost
     void hostRespawnKilled(uint entry)
     {
         if (map !is null && respawnKilled !is null)
-            respawnKilled(map, entry);
+            respawnKilled(map, entry, 0);
+    }
+
+    void hostRespawnCreature(EntityRef creature)
+    {
+        import dmangos.world.objects : counterOf;
+        if (creature.isCreature && map !is null && respawnKilled !is null)
+            respawnKilled(map, creature.entry, counterOf(creature.guid));
     }
 
     /**

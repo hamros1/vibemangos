@@ -710,14 +710,14 @@ final class Dungeons
         return false;
     }
 
-    package(dmangos.world) void respawnKilledInCopy(Map map, uint entry)
+    package(dmangos.world) void respawnKilledInCopy(Map map, uint entry, uint spawnGuid)
     {
         if (auto state = map.instanceId in instances)
             foreach (guid; state.dead.keys)
                 if (const idx = guid in world.spawnIndex)
                 {
                     const spawn = &env.worldData.creatureSpawns[*idx];
-                    if (spawn.entry == entry)
+                    if (spawn.entry == entry && (!spawnGuid || guid == spawnGuid))
                         world.respawnInCopy(map, spawn, cast(Creature) map.findObject(makeGuid(HighGuid.unit, entry, guid)));
                 }
     }

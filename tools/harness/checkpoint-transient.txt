@@ -21,3 +21,5 @@ templeofahnqiraj.d: npcSkeram: Skeram's images: gone at his next split anyway
 templeofahnqiraj.d: npcSpawnOfFankriss: Fankriss's fight is not kept across a crash: it starts over, his spawn with it
 templeofahnqiraj.d: npcVeknissHatchling: hatchlings of an egg, summoned again
 zulfarrak.d: zf.random: Zum'rah's grave zombies, summoned again as graves open
+# Blood Furnace: Broggok's Poison Cloud (17662, summoned by spell 30916) expires in 60 seconds.
+# An interrupted prison event restarts from the lever without its clouds.
