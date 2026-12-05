@@ -463,6 +463,8 @@ def list_step(s, entry, invoker, texts, signals, walks=None):
     if kind == 45 and buddy:  # data set on others: our AI event, to the friendly creatures near
         return dict(command=35, data_long_1=signals.type(buddy, p[0], p[1]), data_long_2=radius)
     if kind == 1:  # a line: said by it (to the invoker), or by the others (each, if all)
+        if p[2]:  # (useTalkTarget: it says its own line, the other only hears it: SmartScript's SMART_ACTION_TALK)
+            buddy, radius, flags = 0, 0, 0
         line = texts.get((buddy or entry, p[0]))
         if line is None:
             return None
@@ -604,6 +606,49 @@ def gossip_rules(rules, conditioned, texts, signals, lists):
             if steps or closes:
                 made.append((r['event_params'][0], r['event_params'][1], steps, closes))
     return made
+
+
+QUEST_SCRIPT = 8000000  # a quest's start or end script made from SmartAI rules: this plus the quest's number
+
+
+def quest_rules(rules, conditioned, texts, signals, lists):
+    """The rules on a quest accepted or rewarded (events 19 and 20, of one quest) as that quest's start or end script:
+    (kind, quest, giver, steps) each. The creature is the source and the player the target, as in a gossip script. A
+    rule comes only if all its actions do, and it has no phase, chance or condition."""
+    made = []
+    for key, r in sorted(rules.items()):
+        if (r['event'] not in (19, 20) or not r['event_params'][0] or key in conditioned or r['phases']
+                or r['chance'] != 100 or r['flags'] & ~1):
+            continue
+        steps, step = [], r
+        while step is not None:
+            action = gossip_step(step, r['entry'], texts, signals, lists)
+            if action is None or action == 'close':
+                break
+            steps += action if isinstance(action, list) else [action]
+            step = rules.get((r['entry'], step['link'])) if step['link'] else None
+            if step is not None and (step['event'] != 61 or (r['entry'], step['id']) in conditioned):
+                break
+        else:
+            made.append(('quest_start' if r['event'] == 19 else 'quest_end', r['event_params'][0], r['entry'], steps))
+    return made
+
+
+def write_quests(db, target, made):
+    """The quest scripts (`quest_rules`), on quests TARGET has whose giver (or ender) the creature is, and that have
+    no such script yet; the first rule of a quest only."""
+    done = set()
+    for kind, quest, giver, steps in made:
+        column, relation = (('start_script', 'quest_starter_creature') if kind == 'quest_start'
+                            else ('complete_script', 'quest_finisher_creature'))
+        if (kind, quest) in done or not db.run(
+                f'SELECT 1 FROM {target}.quest q JOIN {target}.{relation} r ON r.quest_id = q.id '
+                f'WHERE q.id = {quest} AND q.{column} = 0 AND r.creature_def_id = {giver}'):
+            continue
+        done.add((kind, quest))
+        write_scripts(db, target, kind, [(QUEST_SCRIPT + quest, f'SmartAI {kind} {quest} of {giver}', steps)])
+        db.run(f'UPDATE {target}.quest SET {column} = {QUEST_SCRIPT + quest} WHERE id = {quest}')
+    return len(done)
 
 
 def write_gossip(db, source, target, made):
@@ -763,16 +808,19 @@ def behavior(db, source, target, write=True):
             cells += list(actions[i]) if i < len(actions) else [0, 0, 0, 0]
         events.append(cells + [len(events) + 1])
     made = gossip_rules(rules, conditioned, texts, signals, lists)
+    quested = quest_rules(rules, conditioned, texts, signals, lists)
     walked = walk_rules(rules, conditioned, texts, signals, lists)
     whole, groups = sum(1 for r in rules.values() if r['event'] != 61), texts.groups
     print(f'creature_ai_event: {len(events)} {"added" if write else "would be added"}, of {whole} SmartAI rules of '
           f'added creatures (and {len(rules) - whole} linked to); {len(groups)} random text groups; '
           f'{len(lists.rows)} of {len(lists.made)} timed lists called as relay scripts; {len(made)} gossip option rules; '
+          f'{len(quested)} quest accepted or rewarded rules; '
           f'{len(lists.walks.ends)} paths walked, {walked} rules on their points')
     if not write:
         return
     write_scripts(db, target, 'relay', lists.rows)
     write_gossip(db, source, target, made)
+    print(f'quest: {write_quests(db, target, quested)} start and end scripts made of SmartAI rules')
     write_walks(db, source, target, lists.walks)
     names = ('id, creature_def_id, event_type, event_inverse_phase_mask, event_chance, event_flags, event_param_1, '
              'event_param_2, event_param_3, event_param_4, event_param_5, event_param_6, action_1_type, action_1_param_1, '
@@ -1084,6 +1132,9 @@ def behavior_only(args):
                f"DELETE FROM {target}.db_script WHERE kind = 'gossip' AND id > {GOSSIP}; "
                f"DELETE FROM {target}.db_script WHERE kind = 'creature_movement' AND id > {Walks.POINT_SCRIPT}; "
                f'DELETE FROM {target}.waypoint_path WHERE path_id > {Walks.PATH}; '
+               f"DELETE FROM {target}.db_script WHERE kind IN ('quest_start', 'quest_end') AND id > {QUEST_SCRIPT}; "
+               f'UPDATE {target}.quest SET start_script = 0 WHERE start_script > {QUEST_SCRIPT}; '
+               f'UPDATE {target}.quest SET complete_script = 0 WHERE complete_script > {QUEST_SCRIPT}; '
                f'UPDATE {target}.gossip_menu_option SET action_menu_id = 0 WHERE action_script_id > {GOSSIP_CLOSING}; '
                f'UPDATE {target}.gossip_menu_option SET action_script_id = 0 WHERE action_script_id > {GOSSIP}')
     behavior(db, source, target, write)
