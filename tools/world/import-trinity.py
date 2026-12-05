@@ -107,6 +107,18 @@ def item_columns(db, source):
     return columns
 
 
+def old_items(db, source, target):
+    """The items TARGET has already (TBC-DB's, of 2.4.3) as they are on 3.3.5a: TrinityCore's values for each (3.0's
+    spell power and attack power as stats, where 2.4.3's gave them by equip spells; new levels, prices, flags). Our
+    script and extra flags stay, and the disenchanting list: TBC-DB's lists are the ones TARGET has for them."""
+    columns = {c: e for c, e in item_columns(db, source).items() if c not in ('id', 'disenchant_id')}
+    sets = ', '.join(f'd.`{c}` = {e}' for c, e in columns.items())
+    db.run(f'UPDATE {target}.item_def d JOIN {source}.item_template t ON t.entry = d.id SET {sets} '
+           f'WHERE d.id NOT IN (SELECT id FROM {target}.added_item)')
+    print(f'item_def: {db.value(f"SELECT COUNT(*) FROM {target}.item_def d JOIN {source}.item_template t ON t.entry = d.id")} '
+          'items, those TBC-DB had too as TrinityCore has them')
+
+
 def loot(db, source, target):
     """The loot lists the added kinds use, and the lists those refer to."""
     used = {
@@ -1258,6 +1270,7 @@ def main():
     pools(db, source, target)
     add(db, source, target, 'item_def', item_columns(db, source), f'{source}.item_template t',
         f't.entry IN (SELECT id FROM {target}.added_item)')
+    old_items(db, source, target)
     loot(db, source, target)
     trade(db, source, target)
     old_trainers(db, source, target)
