@@ -34,3 +34,5 @@ zulfarrak.d: zf.random: Zum'rah's grave zombies, summoned again as graves open
 # Steamvault: Steamrigger Mechanics (17951) live for one repair wave. An interrupted
 # Steamrigger fight restarts with a full-health boss and a new crew at each threshold.
 # Thespia's two guards and Kalithresh's distillers are permanent world spawns.
+# Mana-Tombs: summoned beacons (18431) and their apprentices (18430) belong to Shaffar's current pull.
+# An interrupted encounter restarts with its three permanent beacons.

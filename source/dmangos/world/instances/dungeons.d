@@ -712,12 +712,22 @@ final class Dungeons
 
     package(dmangos.world) void respawnKilledInCopy(Map map, uint entry, uint spawnGuid)
     {
+        // A named placement can also be absent after transforming or despawning alive.
+        if (spawnGuid)
+        {
+            const spawn = world.creatureSpawnOf(spawnGuid);
+            if (spawn is null || spawn.map != map.id || spawn.entry != entry
+                || !(spawn.spawnMask & (map.heroic ? 2 : 1)) || !map.cellLoaded(cellKeyAt(spawn.x, spawn.y))) return;
+            auto current = map.creatureAt(makeGuid(HighGuid.unit, entry, spawnGuid));
+            if (current is null || !current.alive) world.respawnInCopy(map, spawn, current);
+            return;
+        }
         if (auto state = map.instanceId in instances)
             foreach (guid; state.dead.keys)
                 if (const idx = guid in world.spawnIndex)
                 {
                     const spawn = &env.worldData.creatureSpawns[*idx];
-                    if (spawn.entry == entry && (!spawnGuid || guid == spawnGuid))
+                    if (spawn.entry == entry)
                         world.respawnInCopy(map, spawn, cast(Creature) map.findObject(makeGuid(HighGuid.unit, entry, guid)));
                 }
     }
