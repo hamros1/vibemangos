@@ -212,7 +212,7 @@ ProcRule procRule(const(SpellInfo)* spell, const(SpellProcEvent)* event, const P
     if (event !is null)
     {
         rule.ppm = event.ppmRate;
-        rule.cooldown = event.cooldown * 1000;
+        rule.cooldown = event.cooldown;
     }
     if (const options = spell.id in procs)
         if (procFlagsOf(options.typeMask) == spell.casting.procFlags && options.chance == spell.casting.procChance
@@ -233,7 +233,7 @@ unittest
     shield.casting.procChance = 100;
     shield.casting.procCharges = 3;
     SpellProcEvent row;
-    row.cooldown = 3;
+    row.cooldown = 3000;
     row.procEx = ProcEx.normalHit;
     assert(procRule(&shield, &row, null).cooldown == 3000, "no Blizzard data: the row's");
     ProcOptions[uint] procs;

@@ -1383,7 +1383,9 @@ TABLES = [
         dict(name='proc_ex', sql='int(10) unsigned', key=False, default='0', null=False, src=['procEx']),
         dict(name='ppm_rate', sql='float', key=False, default='0', null=False, src=['ppmRate']),
         dict(name='custom_chance', sql='float', key=False, default='0', null=False, src=['CustomChance']),
-        dict(name='cooldown_seconds', sql='int(10) unsigned', key=False, default='0', null=False, src=['Cooldown']),
+        # Milliseconds (migration 9: seconds before). TBC-DB's Cooldown is in milliseconds, Classic-DB's in seconds.
+        dict(name='cooldown_ms', first_name='cooldown_seconds', sql='int(10) unsigned', key=False, default='0',
+             null=False, src=['Cooldown'], expr_by={'classic': '`Cooldown` * 1000'}),
     ]),
     dict(name='spell_proc_item_enchant', upstream='spell_proc_item_enchant', columns=[
         dict(name='enchantment_id', sql='mediumint(8) unsigned', key=True, default=None, null=False, src=['entry']),

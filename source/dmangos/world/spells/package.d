@@ -211,7 +211,7 @@ struct SpellProcEvent
     uint procEx;               /// `PROC_EX_*`
     float ppmRate = 0;         /// procs a minute at the weapon's speed; 0: by chance
     float customChance = 0;    /// a chance instead of the spell's; 0: the spell's
-    uint cooldown;             /// seconds between procs (this database's unit: Lightning Shield's 3, 22648's 120)
+    uint cooldown;             /// milliseconds between procs (Lightning Shield's 3000, 22648's 120000)
 }
 
 /// `spell_template`'s columns of a spell's effects, in `SpellRow` order.
@@ -512,7 +512,7 @@ final class SpellData
             if (auto spell = data.spells.edit(fix.spell))
                 spell.casting.affectMask[fix.effect] = fix.mask;
         foreach (row; world.query!("SELECT spell_id, school_mask, spell_family_name, spell_family_mask_0, spell_family_mask_1, "
-                ~ "spell_family_mask_2, proc_flags, proc_ex, ppm_rate, custom_chance, cooldown_seconds FROM spell_proc")())
+                ~ "spell_family_mask_2, proc_flags, proc_ex, ppm_rate, custom_chance, cooldown_ms FROM spell_proc")())
             data.procEvents[row.get!uint(0)] = SpellProcEvent(row.get!uint(1), row.get!uint(2),
                 [row.get!ulong(3), row.get!ulong(4), row.get!ulong(5)], row.get!uint(6), row.get!uint(7),
                 row.get!float(8), row.get!float(9), row.get!uint(10));

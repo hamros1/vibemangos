@@ -52,8 +52,10 @@ def quote(name):
     return '`' + name.replace('`', '``') + '`'
 
 
-def select_list(table, source_columns, kind=None, step=None):
-    """The target columns filled, and the SELECT expressions for them (none for a column left to its default)."""
+def select_list(table, source_columns, kind=None, step=None, flavor=None):
+    """The target columns filled, and the SELECT expressions for them (none for a column left to its default). A
+    column whose upstream unit differs by database (`expr_by`, by FLAVOR: the fixes' name, `classic` or `tbc`) needs
+    the flavor."""
     names, exprs = [], []
     for c in table['columns']:
         if c['name'] in ('source', 'kind') and kind is not None:
@@ -70,7 +72,9 @@ def select_list(table, source_columns, kind=None, step=None):
                 sys.exit(f"FAIL: {table['name']}.{c['name']} has no upstream column here, and no default")
             continue  # its default: a column this version does not have
         names.append(c['name'])
-        exprs.append(c.get('expr') or quote(have[0]))
+        if 'expr_by' in c and flavor is None:
+            sys.exit(f"FAIL: {table['name']}.{c['name']}'s unit differs by upstream: say which with --fixes")
+        exprs.append(c.get('expr_by', {}).get(flavor) or c.get('expr') or quote(have[0]))
     return names, exprs
 
 
@@ -154,7 +158,7 @@ def main():
         for up, kind, step in parts:
             if up not in upstream:
                 continue  # a table this version does not have (1.12's prospecting)
-            names, exprs = select_list(table, upstream[up], kind, step)
+            names, exprs = select_list(table, upstream[up], kind, step, fixes)
             rows = f'{quote(source)}.{quote(up)}'
             if step:  # steps of one moment run in the order upstream's table holds them: kept as their number
                 rows = f'(SELECT u.*, @position := @position + 1 AS `position_` FROM {rows} u, (SELECT @position := 0) z) s'
