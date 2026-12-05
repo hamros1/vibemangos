@@ -10,6 +10,7 @@ static import dmangos.content.deadmines;
 static import dmangos.content.ramparts;
 static import dmangos.content.bloodfurnace;
 static import dmangos.content.shatteredhalls;
+static import dmangos.content.slavepens;
 static import dmangos.content.westfall;
 static import dmangos.content.spells;
 static import dmangos.content.stormwind;
@@ -82,7 +83,7 @@ static import dmangos.content.wareffort; // the war effort
 
 /// Every module holding scripts.
 version (ClientTbc) private alias tbcInstances = AliasSeq!(dmangos.content.ramparts, dmangos.content.bloodfurnace,
-    dmangos.content.shatteredhalls);
+    dmangos.content.shatteredhalls, dmangos.content.slavepens);
 else private alias tbcInstances = AliasSeq!();
 
 alias scriptModules = AliasSeq!(tbcInstances, dmangos.content.scourgeinvasion, dmangos.content.deadmines, dmangos.content.westfall, dmangos.content.spells,

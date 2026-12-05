@@ -30,6 +30,15 @@ package(dmangos.world) bool isArcaneMissilesChannel(const ref SpellInfo spell)
         && spell.casting.applyAuraName[0] == AuraType.periodicTriggerSpell && spell.casting.amplitude[0] > 0;
 }
 
+/// The caster's periodic effect for a channel aimed at a hostile unit. Acid Spray
+/// (build 8606) marks the chosen player with effect zero and pulses its cone from effect one.
+package(dmangos.world) int hostileChannelPulse(const ref SpellInfo spell)
+{
+    if (isArcaneMissilesChannel(spell)) return 0;
+    if (spell.id == 38153 && spell.triggerSpell[1] == 38163 && spell.casting.amplitude[1]) return 1;
+    return -1;
+}
+
 /// A next-swing spell with one weapon effect, aimed at one enemy or a chain of enemies.
 package(dmangos.world) int nextWeaponSwingEffect(const ref SpellInfo spell)
 {
@@ -86,7 +95,7 @@ mixin template CreatureCasting()
     import dmangos.bytes : ByteWriter;
     import dmangos.world.spells.auras : makeAura;
     import dmangos.world.combat : AttackType, calculateMeleeDamage, hasInArc, MeleeDamage, MeleeHitOutcome;
-    import dmangos.world.creatures.casting : creatureWeaponSpellDamage, isArcaneMissilesChannel, nextWeaponSwingEffect,
+    import dmangos.world.creatures.casting : creatureWeaponSpellDamage, hostileChannelPulse, nextWeaponSwingEffect,
         weaponSpellMiss;
     import dmangos.world.creatures.eventai;
     import dmangos.world.creatures.motion : launch, stopMoving;
@@ -385,13 +394,14 @@ mixin template CreatureCasting()
             return false;
         if (!me.spline.finalized)
             stopMoving(me, world_);
+        if (spell.id == 38153) scriptFace(target.combatGuid, false);
         channelSpell = spell;
         channelTimer = ms;
         namedChannelSequence = named ? lore.nextGameplaySequence() : 0;
         namedChannelPeer = target.replica is null ? 0 : target.replica.owner;
         missingChannelTarget = 0;
         visualRenewalMs = namedVisualRenewalMs;
-        missilePulsesRemaining = named ? 0 : ms / spell.casting.amplitude[0];
+        missilePulsesRemaining = named ? 0 : ms / spell.casting.amplitude[hostileChannelPulse(*spell)];
         me.values.set!UNIT_CHANNEL_SPELL(spell.id);
         me.values.set!UNIT_FIELD_CHANNEL_OBJECT(target.combatGuid);
         world_.flushCreature(me);
@@ -550,13 +560,18 @@ mixin template CreatureCasting()
     /// A tick of the caster's Arcane Missiles aura uses the original channel target.
     package(dmangos.world) void arcaneMissilesTick(const(SpellInfo)* spell, size_t effect)
     {
-        if (spell != channelSpell || namedChannelSequence || effect != 0 || missilePulsesRemaining <= 0)
+        if (spell != channelSpell || namedChannelSequence || effect != hostileChannelPulse(*spell) || missilePulsesRemaining <= 0)
             return;
         --missilePulsesRemaining;
         if (auto target = spellTarget(me.values.get!UNIT_FIELD_CHANNEL_OBJECT))
         {
             if (!canMaintainCreatureChannel(spell, target, false))
                 return finishCreatureChannel(true);
+            if (spell.id == 38153)
+            {
+                const taunter = tauntedBy();
+                scriptFace(taunter ? taunter : target.combatGuid, false);
+            }
             if (const pulse = lore.spellInfo(spell.triggerSpell[effect]))
                 castSpell(pulse, target.combatGuid, castTriggered);
         }
@@ -694,7 +709,7 @@ mixin template CreatureCasting()
         else if (target == 0)
             target = !runningDeathEvent && victim ? victim : me.guid;
         auto other = spellTarget(target);
-        const missiles = !triggered && isArcaneMissilesChannel(*spell);
+        const missiles = !triggered && hostileChannelPulse(*spell) >= 0;
         if (missiles && !isMissileTarget(other))
             return refuse(SpellCastResult.badTargets);
         if (selectedChannelTarget && !validChannelTarget(spell, channelEffect, other, context))
@@ -1313,7 +1328,7 @@ mixin template CreatureCasting()
         s.channelEffect = (takeMana || permanentNamedCreatureVisual(spell.id)) && !me.meleeController
             && selectedWeaponTargets is null && s.context !is null
             ? s.context.remoteSpells.namedCreatureChannel(spell) : noEffect;
-        s.missiles = takeMana && selectedWeaponTargets is null && isArcaneMissilesChannel(*spell);
+        s.missiles = takeMana && selectedWeaponTargets is null && hostileChannelPulse(*spell) >= 0;
         if (selectedChannelTarget && s.channelEffect == noEffect)
             return;
         if (!aimChannel(s) || !sendRemotePrimary(s))
@@ -2016,7 +2031,6 @@ mixin template CreatureCasting()
         import dmangos.world.spells.ids : ImplicitTarget;
 
         import std.math : cos, sin, PI;
-        import dmangos.world.creatures.creature : TempSpawnType;
         import dmangos.world.spells.casting : duration;
 
         const entry = cast(uint) spell.miscValue[i];
@@ -2070,13 +2084,28 @@ mixin template CreatureCasting()
             at.y += away * sin(angle);
             if (placed && n == 0)
                 at = place;
-            auto summoned = lore.summon(world_, entry, at, demon ? TempSpawnType.timedOrDead
-                : ms > 0 ? TempSpawnType.timedOutOfCombatOrDead : TempSpawnType.dead, ms > 0 ? ms : 0, me.guid);
-            if (summoned !is null && demon)
-                summoned.values.set!UNIT_FIELD_LEVEL(me.values.get!UNIT_FIELD_LEVEL);
-            if (summoned !is null && victim && !(summoned.values.get!UNIT_FIELD_FLAGS & UnitFlags.uninteractible))
-                summoned.ai.attackStart(victim, world_);
+            summonSpellCreature(entry, at, demon, ms, victim);
         }
+    }
+
+    private void summonSpellCreature(uint entry, Position at, bool demon, int ms, UnitRef victim)
+    {
+        import dmangos.world.creatures.creature : TempSpawnType;
+
+        const proto = entry in lore.worldData.creatureTemplates;
+        const totem = imported!"dmangos.clientversion".isTbc && proto !is null && proto.creatureType == 11;
+        const lifetime = (demon || totem) && ms > 0 ? TempSpawnType.timedOrDead
+            : ms > 0 ? TempSpawnType.timedOutOfCombatOrDead : TempSpawnType.dead;
+        auto summoned = lore.summon(world_, entry, at, lifetime, ms > 0 ? ms : 0, me.guid);
+        if (summoned is null) return;
+        if (demon) summoned.values.set!UNIT_FIELD_LEVEL(me.values.get!UNIT_FIELD_LEVEL);
+        if (totem)
+        {
+            summoned.scriptRooted = true;
+            summoned.ai.hostMelee(false);
+        }
+        if (victim && !(summoned.values.get!UNIT_FIELD_FLAGS & UnitFlags.uninteractible))
+            summoned.ai.attackStart(victim, world_);
     }
 
 
