@@ -1888,3 +1888,60 @@ bool handleSetAllRatingsCommand(Character gm, int rating)
         gm.gmLog(format!"set every combat rating of %s to +%s"(target.player.data.name, rating));
     return true;
 }
+
+/// `.tune show [key-start]`: the scripts' tunable numbers (docs/SCRIPTING.md, "Tunable numbers"), those whose key
+/// begins so: the value in force, the default where changed, where the default comes from.
+bool handleTuneShowCommand(Character gm, Rest start = Rest.init)
+{
+    import dmangos.scripting.tunables : currentTunables, declaredTunables;
+    import std.algorithm.searching : startsWith;
+
+    const now = currentTunables();
+    size_t shown;
+    foreach (ref f; declaredTunables())
+        if (f.key.startsWith(start.text))
+        {
+            const changed = f.key in now;
+            gm.systemMessage(format!"%s = %s%s%s"(f.key, changed ? *changed : f.defaultValue,
+                changed ? " (default " ~ f.defaultValue ~ ")" : "", f.source.length ? "; " ~ f.source : ""));
+            ++shown;
+        }
+    if (!shown)
+        gm.redSystemMessage("No script declares a number whose key begins so.");
+    return true;
+}
+
+/// `.tune set <key> <value>`: a number changed on this server until the next reload; not saved (a lasting change is
+/// a row of `script_tunable`, in sql/world/fixes/).
+bool handleTuneSetCommand(Character gm, string key, Rest value)
+{
+    import dmangos.scripting.tunables : applyTunables, currentTunables;
+
+    auto rows = currentTunables();
+    rows[key] = value.text;
+    const problems = applyTunables(rows);
+    if (problems.length)
+    {
+        foreach (problem; problems)
+            gm.redSystemMessage(problem);
+        return true;
+    }
+    gm.systemMessage(format!"%s = %s until the next reload."(key, value.text));
+    gm.gmLog(format!"tuned %s to %s"(key, value.text));
+    return true;
+}
+
+/// `.tune reload`: the numbers read again from `script_tunable`, here and (in a cluster) on every node.
+bool handleTuneReloadCommand(Character gm)
+{
+    import dmangos.scripting.tunables : applyTunables, currentTunables;
+    import dmangos.world.data.worldcatalog : WorldCatalog, WorldCatalogKey;
+
+    foreach (problem; applyTunables(gm.env.worldDatabase.loadScriptTunables()))
+        gm.redSystemMessage(problem);
+    if (gm.env.settings.cluster.nodeId)
+        gm.env.worldDatabase.markWorldCatalogReload(WorldCatalogKey(WorldCatalog.tunables, 0));
+    gm.systemMessage(format!"%u changed numbers in force."(currentTunables().length));
+    gm.gmLog("reloaded script_tunable");
+    return true;
+}

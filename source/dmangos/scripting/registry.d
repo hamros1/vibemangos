@@ -20,6 +20,7 @@ import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.scripting.api;
 import dmangos.scripting.schedule : Schedule;
 import dmangos.scripting.state : loadScript, saveScript;
+import dmangos.scripting.tunables : declareTunables, describeTunables, isTunables, TunableField;
 
 // ---------------------------------------------------------------------------
 // Kinds of scripts: their UDA, their context and their events
@@ -495,6 +496,13 @@ final class ScriptRuntime
     private string[uint] spellsById; // `spellIds`: the names of the scripts serving spells by id
     private SpellRule[uint] rules;   // the modules' `spellRules`, by spell
     private QuestRule[] questRules_; // the modules' `questRules`
+    private TunableField[] tunables_; // the modules' `@tunables` structs' numbers
+
+    /// The numbers of the modules' `@tunables` structs, by key (`dmangos.scripting.tunables`).
+    @property const(TunableField)[] tunableFields() const
+    {
+        return tunables_;
+    }
 
     /// What the script modules say of quests (`QuestRule`).
     @property const(QuestRule)[] questRules() const
@@ -563,6 +571,15 @@ final class ScriptRuntime
                                     }
                         }
                     }}
+        static foreach (M; Modules)
+            static foreach (member; __traits(allMembers, M))
+                static if (is(__traits(getMember, M, member) == struct))
+                    static if (isTunables!(__traits(getMember, M, member)))
+                        runtime.tunables_ ~= describeTunables!(__traits(getMember, M, member))();
+        foreach (i, f; runtime.tunables_)
+            foreach (g; runtime.tunables_[0 .. i])
+                assert(f.key != g.key, "two @tunables give " ~ f.key);
+        declareTunables(runtime.tunables_.idup);
         return runtime;
     }
 

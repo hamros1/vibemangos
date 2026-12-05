@@ -1450,6 +1450,10 @@ interface WorldDatabase
     /// ditto
     @Immediate @DatabaseWrite bool deleteTeleport(string name);
 
+    /// `script_tunable`: the scripts' numbers changed from their defaults, by key (docs/SCRIPTING.md, "Tunable
+    /// numbers"); none in a database before migration 8.
+    @DatabaseRead string[string] loadScriptTunables();
+
     /// `areatrigger_teleport` and `game_tele`, read again (`.server reloadtable`).
     @DatabaseRead AreaTriggerTeleport[] loadAreaTriggerTeleports();
     /// ditto
@@ -2240,6 +2244,20 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
         return world.queryAs!(AreaTriggerTeleport, areaTriggerTeleportQuery)();
     }
 
+    string[string] loadScriptTunables()
+    {
+        import dmangos.mysql : DatabaseException;
+
+        string[string] values;
+        try
+            foreach (row; world.query!"SELECT `key`, `value` FROM script_tunable"())
+                values[row.get!string(0)] = row.get!string(1);
+        catch (DatabaseException e)
+            if (e.code != 1146) // (a database before migration 8)
+                throw e;
+        return values;
+    }
+
     GameTele[] loadTeleports()
     {
         return world.queryAs!(GameTele, gameTeleQuery)();
@@ -2917,6 +2935,13 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
     AreaTriggerTeleport[] loadAreaTriggerTeleports()
     {
         return areaTriggerRows.dup;
+    }
+
+    string[string] tunableRows; /// `script_tunable`
+
+    string[string] loadScriptTunables()
+    {
+        return tunableRows.dup;
     }
 
     GameTele[] loadTeleports()

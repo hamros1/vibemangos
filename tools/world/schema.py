@@ -1504,6 +1504,13 @@ TABLES = [
         dict(name='gender', sql='tinyint(3) unsigned', key=True, default='2', null=False, src=['gender']),
         dict(name='automatic', sql='tinyint(3) unsigned', key=False, default='0', null=False, src=['autocast']),
     ]),
+    # A script's numbers changed from their `@tunables` defaults (docs/SCRIPTING.md): no upstream has it; filled by
+    # sql/world/fixes/.
+    dict(name='script_tunable', upstream='script_tunable', since=8, columns=[
+        dict(name='key', sql='varchar(128)', key=True, default=None, null=False, src=[]),
+        dict(name='value', sql='varchar(32)', key=False, default=None, null=False, src=[]),
+        dict(name='comment', sql='text', key=False, default=None, null=True, src=[]),
+    ]),
     dict(name='waypoint_path_name', upstream='waypoint_path_name', columns=[
         dict(name='path_id', sql='int(10) unsigned', key=True, default='0', null=False, src=['PathId']),
         dict(name='name', sql='varchar(300)', key=False, default=None, null=False, src=['Name']),

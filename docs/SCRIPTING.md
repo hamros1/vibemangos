@@ -243,50 +243,43 @@ that only grows (it starts above anything an earlier run of the node sent), so a
 signal resent after a reconnect; a creature that moved on meanwhile gets it passed on, at most
 three times.
 
-### Tunable numbers (planned)
+### Tunable numbers
 
 A boss's numbers are what is most often wrong and most often changed: a first Blade Dance at 30 or 45
 seconds, a wave timeout of 90 seconds or two minutes, an enrage at 20 or 25%. Many are estimates from
-period accounts. They are to be changeable without a rebuild, while the script stays the one place they
-are declared.
+period accounts. They can be changed without a rebuild, while the script stays the one place they are
+declared (`dmangos.scripting.tunables`).
 
-* **Declared in the script, with their defaults and where they come from.** A script names a struct of
-  its numbers, each field with its default and a `@source`:
+* **Declared in the script, with their defaults and where they come from.** A struct marked
+  `@tunables("name")` holds them, each field with its default and a `@source`; `tuned!T` gives the struct
+  with the database's changes:
 
   ```d
-  @tunables struct KargathNumbers
+  @tunables("boss_warchief_kargath_bladefist")
+  struct BladefistNumbers
   {
-      @source("2008 account; ScriptDev2: 45 s") Duration firstBladeDance = 30.seconds;
-      @source("LittleWigs 2008") Duration bladeDanceEvery = 30.seconds;
+      @source("period account; ScriptDev2: 45 s") Duration firstDance = 30.seconds;
+      @source("estimate: eight points, as ScriptDev2") uint dancePoints = 8;
   }
 
-  @creature("boss_warchief_kargath_bladefist")
-  struct Kargath
-  {
-      void on(ref CreatureContext me, const ref EnteredCombat e)
-      {
-          steps.after(Step.bladeDance, me.tuned!KargathNumbers.firstBladeDance);
-      }
-  }
+  steps.after(Step.dance, tuned!BladefistNumbers.firstDance);
   ```
 
-  A number's key is the script's name and the field's: `boss_warchief_kargath_bladefist.firstBladeDance`.
-  Allowed types: `Duration`, integers, `float`, `bool`.
-* **Changed in the world database.** A table `script_tunable` (key, value, comment) holds the numbers
-  changed from their defaults, one database per version as everything else. A change meant to last goes
-  in `sql/world/fixes/<version>/`, in git, applied after every import. A row whose key no script declares,
-  or whose value does not parse as its field's type, is reported at start-up (as `ScriptName`s no script
-  serves are) and left out.
-* **Read when used, not kept.** `tuned` reads the current value; nothing of it is saved in a script's
-  state, so a change takes effect at the next use and saved states are unaffected.
-* **Seen and changed in game.** `.tune show <script>` lists a script's numbers: the value, the default,
-  the source. `.tune set <key> <value>` changes one on the running server (not saved: for trying a value),
-  `.reload tunables` reads the table again. In a cluster the reload is sent to every node with the
-  script signal.
+  A number's key is the struct's name and the field's: `boss_warchief_kargath_bladefist.firstDance`.
+  Types: `Duration` (written `1500ms`, `30s`, `2min`), `int`, `uint`, `float`, `bool`. Two structs giving one
+  key fail at start-up.
+* **Changed in the world database.** `script_tunable` (key, value, comment; migration 8) holds the numbers
+  changed from their defaults, one database per version as everything else. No upstream has the table: an
+  import leaves it empty, and a change meant to last is a row in `sql/world/fixes/<version>/`, in git,
+  applied after every import. A row whose key no script declares, or whose value does not read as its
+  field's type, is reported at start-up and left out.
+* **Read when used, not kept.** `tuned` reads the values in force (a copy per thread, rebuilt when they
+  change); nothing of it is saved in a script's state, so a change takes effect at the next use.
+* **Seen and changed in game.** `.tune show [key-start]` lists the numbers: the value, the default where
+  changed, the source. `.tune set <key> <value>` changes one on this server until the next reload (not
+  saved: for trying a value). `.tune reload` reads the table again; in a cluster every node follows (the
+  world catalog journal).
 * **What is not tunable:** spell ids, texts, logic. They stay code or their own tables.
-
-The API addition is `@tunables`, `@source` and `CreatureContext.tuned` (and the other contexts'); per
-"The API is frozen" below, an addition is only recorded.
 
 ### Performance
 

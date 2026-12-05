@@ -7,6 +7,7 @@
 module dmangos.content.shatteredhalls;
 
 import std.algorithm.searching : canFind;
+import core.time : Duration;
 import dmangos.scripting;
 import dmangos.scripting.encounter : between, retry;
 
@@ -391,6 +392,18 @@ struct Omrogg
     }
 }
 
+/// Kargath's numbers that period accounts and ScriptDev2 disagree on, or that are estimates (`.tune show
+/// boss_warchief_kargath_bladefist`).
+@tunables("boss_warchief_kargath_bladefist")
+struct BladefistNumbers
+{
+    @source("period account (warcraft.wiki.gg oldid 3848340); ScriptDev2: 45 s") Duration firstDance = 30.seconds;
+    @source("LittleWigs 2008 timer") Duration danceEvery = 30.seconds;
+    @source("estimate: eight points, as ScriptDev2") uint dancePoints = 8;
+    @source("estimate: period runs record guards coming faster") uint firstGuardSeconds = 20;
+    @source("estimate") uint lastGuardSeconds = 8;
+}
+
 @creature("boss_warchief_kargath_bladefist")
 struct Bladefist
 {
@@ -408,8 +421,8 @@ struct Bladefist
         me.sayText([17614u,17616u,17617u][me.random(3)]);
         steps.after(Step.assassins, 5.seconds);
         steps.after(Step.guards, 30.seconds);
-        steps.after(Step.dance, 30.seconds);
-        guardInterval = 20;
+        steps.after(Step.dance, tuned!BladefistNumbers.firstDance);
+        guardInterval = tuned!BladefistNumbers.firstGuardSeconds;
     }
     private void beginDance(ref CreatureContext me)
     {
@@ -440,12 +453,12 @@ struct Bladefist
     }
     private void nextPoint(ref CreatureContext me)
     {
-        if (++strikes < 8 && points.length) { steps.after(Step.charge, 500.msecs); return; }
+        if (++strikes < tuned!BladefistNumbers.dancePoints && points.length) { steps.after(Step.charge, 500.msecs); return; }
         me.combatMovement(true);
         me.melee(true);
         if (heroic)
             if (auto target = me.selectTarget(Pick.farthest, PickFilter.player)) me.castSpell(25821, target);
-        steps.after(Step.dance, 30.seconds);
+        steps.after(Step.dance, tuned!BladefistNumbers.danceEvery);
     }
     private void sendGuard(ref CreatureContext me)
     {
@@ -455,8 +468,8 @@ struct Bladefist
         if (!me.locationOf(portal, at)) at = Location(337, -84, 2);
         if (auto guard = me.summon(guards[me.random(3)], at, 24000, me.randomTarget())) adds ~= guard;
         steps.after(Step.guards, guardInterval.seconds);
-        // Period runs record increasingly frequent guards. The 20-to-8 second ramp is an estimate.
-        if (guardInterval > 8) --guardInterval;
+        // Period runs record increasingly frequent guards; the ramp's ends are estimates.
+        if (guardInterval > tuned!BladefistNumbers.lastGuardSeconds) --guardInterval;
     }
     void on(ref CreatureContext me, Step step)
     {

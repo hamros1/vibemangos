@@ -34,3 +34,4 @@ public import dmangos.scripting.registry : areaTrigger, creature, gameObject, in
     world;
 public import dmangos.scripting.schedule : Schedule;
 public import dmangos.scripting.state : transient;
+public import dmangos.scripting.tunables : source, tunables, tuned;
