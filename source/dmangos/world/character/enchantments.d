@@ -96,7 +96,7 @@ unittest
 /// What the enchantments of a player's worn items add (see `dmangos.world.character.stats.StatInputs`).
 struct EnchantmentBonus
 {
-    float[38] mods = 0;       /// by `ITEM_MOD_*` type: 0 mana, 1 health, 3 agility .. 7 stamina; 2.4.3's ratings 12 .. 37
+    float[49] mods = 0;       /// by `ITEM_MOD_*` type: 0 mana, 1 health, 3 agility .. 7 stamina; ratings 12 .. 37; 3.3.5a's to 48
     float[7] resistances = 0; /// armor, then holy .. arcane
     float[3] damage = 0;      /// weapon damage, by attack (main hand, off hand, ranged)
 

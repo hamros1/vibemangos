@@ -5057,7 +5057,7 @@ package(dmangos.world):
     {
         import dmangos.world.spells.auras : AuraType;
 
-        return me.player.auras.totalByMiscMask(AuraType.modDamageDone, cast(int) schoolMask)
+        return me.player.auras.totalByMiscMask(AuraType.modDamageDone, cast(int) schoolMask) + me.player.stats.spellPower
             + spellPowerFromSpirit(AuraType.modSpellDamageOfStatPercent, cast(int) schoolMask)
             // 2.4.3's `MOD_SPELL_DAMAGE_OF_ATTACK_POWER` (237): a share of the attack power (Spiritual Attunement's kin)
             + me.player.stats.attackPower * me.player.auras.totalByMiscMask(AuraType.modSpellDamageOfAttackPower,
@@ -5069,7 +5069,8 @@ package(dmangos.world):
     {
         import dmangos.world.spells.auras : AuraType;
 
-        return me.player.auras.total(AuraType.modHealingDone) + spellPowerFromSpirit(AuraType.modSpellHealingOfStatPercent, -1)
+        return me.player.auras.total(AuraType.modHealingDone) + me.player.stats.spellPower
+            + spellPowerFromSpirit(AuraType.modSpellHealingOfStatPercent, -1)
             // 2.4.3's `MOD_SPELL_HEALING_OF_ATTACK_POWER` (238)
             + me.player.stats.attackPower * me.player.auras.total(AuraType.modSpellHealingOfAttackPower) / 100;
     }
