@@ -702,8 +702,7 @@ package(dmangos.world):
      */
     void auraEffects(Aura aura, bool apply)
     {
-        bool speeds, movement, movementAuras, breathing;
-        bool stats = changesStats(aura);
+        bool speeds, movement, movementAuras, breathing, stats = changesStats(aura);
         me.classRules.auraChanged(aura, apply); // a seal
         me.petAuras.ownerAuraChanged(aura, apply); // a talent of its pet's (`dmangos.world.creatures.petauras`)
         foreach (i; 0 .. 3)
@@ -896,6 +895,7 @@ package(dmangos.world):
         const healthBefore = cast(int) me.player.values.get!UNIT_FIELD_HEALTH;
         if (stats)
             me.player.refreshEquipmentStats(env.worldData);
+        me.player.setSpellBonusFields(); // (2.4.3, 3.3.5a: the character sheet's bonus damage and healing)
         if (granted && me.player.alive)
         {
             const max = cast(int) me.player.values.get!UNIT_FIELD_MAXHEALTH;

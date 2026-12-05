@@ -1750,6 +1750,22 @@ private:
     }
 
     /// The fields `stats` decides; health and powers are set to `health` and `power`, within the maximums.
+    /**
+     * 2.4.3, 3.3.5a: the character sheet's bonus damage of each magic school, and its bonus healing: the flat auras'
+     * (`MOD_DAMAGE_DONE`, `MOD_HEALING_DONE`) and 3.3.5a's gear spell power (TrinityCore 3.3.5
+     * `UpdateSpellDamageAndHealingBonus`). 1.12's sheet shows none.
+     */
+    package(dmangos.world) void setSpellBonusFields()
+    {
+        static if (imported!"dmangos.clientversion".isTbc)
+        {
+            foreach (school; 1 .. 7)
+                values.set!PLAYER_FIELD_MOD_DAMAGE_DONE_POS(school,
+                    max(0, auras.totalByMiscMask(AuraType.modDamageDone, 1 << school) + stats.spellPower));
+            values.set!PLAYER_FIELD_MOD_HEALING_DONE_POS(max(0, auras.total(AuraType.modHealingDone) + stats.spellPower));
+        }
+    }
+
     void setStatFields(uint health, const uint[maxPowers] power)
     {
         alias v = values;
@@ -1783,6 +1799,7 @@ private:
             v.set!UNIT_FIELD_RESISTANCES(i, stats.resistances[i]);
             v.set!PLAYER_FIELD_MOD_DAMAGE_DONE_PCT(i, 1.0f);
         }
+        setSpellBonusFields();
         v.set!UNIT_FIELD_ATTACK_POWER(stats.attackPower);
         v.set!UNIT_FIELD_RANGED_ATTACK_POWER(stats.rangedAttackPower);
         // Attack times are sent as whole numbers, not floats.
