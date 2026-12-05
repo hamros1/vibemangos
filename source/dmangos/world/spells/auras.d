@@ -1006,10 +1006,10 @@ struct AuraSet
     }
 
     /// Whether any aura has an effect of `type`.
-    bool has(AuraType type) const
+    bool has(AuraType type, uint family = 0) const
     {
         foreach (aura; list)
-            if (aura.has(type))
+            if ((!family || aura.spell.casting.spellFamilyName == family) && aura.has(type))
                 return true;
         return false;
     }
@@ -1375,6 +1375,8 @@ unittest
     set.apply(makeAura(&corruption, 1, 60, 18_000, false, [100, 0, 0]), values, isNew);
     set.apply(makeAura(&corruption, 2, 60, 18_000, false, [100, 0, 0]), values, isNew);
     assert(isNew && set.total(AuraType.periodicDamage) == 200, "each warlock's");
+    assert(set.has(AuraType.periodicDamage) && set.has(AuraType.periodicDamage, 5));
+    assert(!set.has(AuraType.periodicDamage, 4), "the aura type and family must match the same aura");
 
     auto one = makeAura(&fortitude, 1, 60, 1_800_000, true, [54, 0, 0]);
     set.apply(one, values, isNew);

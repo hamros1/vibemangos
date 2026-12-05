@@ -155,6 +155,7 @@ final class TestCreature : CreatureHost
     void hostDie() { did ~= "die"; }
     EntityRef hostObjectNearby(uint, float) { return EntityRef.init; }
     ActionResult hostUseObject(EntityRef) { return ActionResult.ok; }
+    bool hostHasAuraType(EntityRef, uint, uint) { return false; }
     bool hostHasAura(EntityRef, uint) { return false; }
     ActionResult hostSayOther(EntityRef speaker, int entry, EntityRef) { did ~= format("say %s %s", speaker.entry, entry); return ActionResult.ok; }
     void hostMovementScript(uint) {}

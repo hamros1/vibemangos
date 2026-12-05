@@ -133,6 +133,7 @@ final class TestCreature : CreatureHost
     EntityRef hostObjectNearby(uint entry, float) { return nearby.get(entry, EntityRef.init); }
     ActionResult hostUseObject(EntityRef o) { note("use", o.entry); return ActionResult.ok; }
     ActionResult hostRemoveAura(EntityRef, uint spell) { note("unaura", spell); return ActionResult.ok; }
+    bool hostHasAuraType(EntityRef, uint, uint) { return false; }
     bool hostHasAura(EntityRef, uint) { return false; }
     ActionResult hostSayOther(EntityRef speaker, int entry, EntityRef)
     {

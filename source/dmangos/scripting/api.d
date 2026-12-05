@@ -416,6 +416,7 @@ interface CreatureHost
     ActionResult hostUseObject(EntityRef object);
     ActionResult hostRemoveAura(EntityRef who, uint spell);
     bool hostHasAura(EntityRef who, uint spell);
+    bool hostHasAuraType(EntityRef who, uint type, uint family);
     ActionResult hostSayOther(EntityRef speaker, int entry, EntityRef target);
     void hostMovementScript(uint id);
     void hostRelay(int id, EntityRef target);
@@ -755,6 +756,9 @@ struct CreatureContext
 
     /// Whether `who` (itself, another creature or a player here) has `spell`'s aura.
     bool hasAura(EntityRef who, uint spell) { return host.hostHasAura(who, spell); }
+
+    /// Whether an applied aura effect matches its client type and, optionally, spell family.
+    bool hasAuraType(EntityRef who, uint type, uint family = 0) { return host.hostHasAuraType(who, type, family); }
 
     /// Runs `dbscripts_on_creature_movement` script `id` on it (as a waypoint's script runs).
     void movementScript(uint id) { host.hostMovementScript(id); }
