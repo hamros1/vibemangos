@@ -392,13 +392,16 @@ class Lists:
         return self.made[key]
 
     def convert(self, entry, number, invoker):
-        rows, delay = [], 0
+        rows, delay, walking = [], 0, False  # (a creature runs unless told to walk: TrinityCore's Unit::IsWalking)
         for s in self.steps.get(number, ()):
             low, high = s['event_params'][:2]
             if s['event'] != 0 or low != high:  # (a random wait: not yet)
                 return None
             delay += low
-            made = list_step(s, entry, invoker, self.texts, self.signals, self.walks)
+            if s['action'] == 59 and s['target'] == 1:  # walk (0) or run (1) from now on: its moves below
+                walking = not s['action_params'][0]
+                continue
+            made = list_step(dict(s, walking=walking), entry, invoker, self.texts, self.signals, self.walks)
             if made is None:
                 return None
             rows += [dict(row, delay=delay) for row in (made if isinstance(made, list) else [made])]
@@ -457,7 +460,7 @@ def list_step(s, entry, invoker, texts, signals, walks=None):
     dict, or a list of them); None if ours have no like of it. Its target: itself (1), the relay's target (7: the
     invoker, if the call has one), or other creatures (`list_buddy`)."""
     kind, p, t = s['action'], s['action_params'], s['target']
-    if t == 7 and not invoker or t not in (1, 7) and list_buddy(s) is None:
+    if t == 7 and not invoker or t not in (1, 7, 8) and list_buddy(s) is None:
         return None
     buddy, radius, flags = list_buddy(s) or (0, 0, 0)
     if kind == 45 and buddy:  # data set on others: our AI event, to the friendly creatures near
@@ -474,6 +477,20 @@ def list_step(s, entry, invoker, texts, signals, walks=None):
         if t == 1 or kind == 85:  # the invoker, or the others
             return dict(command=15, data_long_1=p[0], flags=8)
         return dict(command=15, data_long_1=p[0], buddy=buddy, radius=radius, flags=flags | 1 if buddy else 0)
+    if t == 8 and kind == 66:  # turned to a facing: ours, a move to nowhere (it only turns)
+        return dict(command=3, o=s['at'][3])
+    if t == 8 and kind == 69 and not any(s['more']):  # walked or run to a place (`walking`: a step before said)
+        x, y, z, _ = s['at']
+        return dict(command=3, x=x, y=y, z=z, data_long_3=0 if s.get('walking') else 2)
+    # A summon at a place: ours lasts its time out of combat, or (none) until dead. TrinityCore's types 1 and 4 (timed
+    # or dead, timed out of combat) as the first, 5 and 7 (corpse, dead) as the second; not one set on its invoker.
+    if t == 8 and kind == 12 and p[1] in (1, 4, 5, 7) and not s['more'][0]:
+        x, y, z, o = s['at']
+        return dict(command=10, data_long_1=p[0], data_long_2=p[2] if p[1] in (1, 4) else 0, x=x, y=y, z=z, o=o)
+    if kind == 54 and t == 1:  # its path paused for p[0] ms, then on again (SmartAI's PausePath): ours, two steps
+        return [dict(command=32, data_long_1=1), dict(command=32, data_long_1=0, after=p[0])]
+    if kind == 65 and t == 1:  # its path on again
+        return dict(command=32, data_long_1=0)
     if kind == 33 and t == 7:  # quest credit to the invoker, as for killing a creature of kind p[0]
         return dict(command=8, data_long_1=p[0])
     if kind == 66 and (t == 7 or buddy and not flags):  # turn to face the invoker or the other
@@ -755,16 +772,17 @@ def behavior(db, source, target, write=True):
     columns = ('s.entryorguid, s.id, s.link, s.event_type, s.event_phase_mask, s.event_chance, s.event_flags, '
                's.event_param1, s.event_param2, s.event_param3, s.event_param4, s.action_type, s.action_param1, '
                's.action_param2, s.action_param3, s.target_type, s.target_param1, s.target_param2, s.target_param3, '
-               's.action_param4, s.action_param5')
+               's.action_param4, s.action_param5, s.target_x, s.target_y, s.target_z, s.target_o')
     rows = db.run(f'SELECT {columns} FROM {source}.smart_scripts s JOIN {source}.creature_template t ON t.entry = s.entryorguid '
                   f'JOIN {target}.added_creature a ON a.id = t.entry '
                   "WHERE s.source_type = 0 AND t.AIName = 'SmartAI' AND t.ScriptName = ''")
     rules = {}
     for row in rows:
-        v = [int(x) for x in row]
+        v = [int(x) for x in row[:21]]
         rules[(v[0], v[1])] = dict(entry=v[0], id=v[1], link=v[2], event=v[3], phases=v[4], chance=v[5], flags=v[6],
                                    event_params=tuple(v[7:11]), action=v[11], action_params=tuple(v[12:15]),
-                                   target=v[15], target_params=tuple(v[16:19]), more=tuple(v[19:21]))
+                                   target=v[15], target_params=tuple(v[16:19]), more=tuple(v[19:21]),
+                                   at=tuple(float(x) for x in row[21:25]))
     conditioned = {(int(e), int(g) - 1) for e, g in db.run(
         f'SELECT SourceEntry, SourceGroup FROM {source}.conditions WHERE SourceTypeOrReferenceId = 22 AND SourceId = 0')}
     lines = {}
@@ -840,12 +858,13 @@ def timed_lists(db, source):
     steps = {}
     for row in db.run(f'SELECT entryorguid, event_type, event_param1, event_param2, action_type, action_param1, '
                       f'action_param2, action_param3, target_type, target_param1, target_param2, target_param3, '
-                      f'action_param4, action_param5 '
+                      f'action_param4, action_param5, target_x, target_y, target_z, target_o '
                       f'FROM {source}.smart_scripts WHERE source_type = 9 ORDER BY entryorguid, id'):
-        v = [int(x) for x in row]
+        v = [int(x) for x in row[:14]]
         steps.setdefault(v[0], []).append(dict(event=v[1], event_params=(v[2], v[3]), action=v[4],
                                                action_params=tuple(v[5:8]), target=v[8], target_params=tuple(v[9:12]),
-                                               more=tuple(v[12:14])))
+                                               more=tuple(v[12:14]),
+                                               at=tuple(float(x) for x in row[14:18])))
     return steps
 
 
@@ -854,12 +873,15 @@ def write_scripts(db, target, kind, scripts):
     values = []
     for relay, comment, rows in scripts:
         for step, row in enumerate(rows):
-            values.append(f"('{kind}', {relay}, {step}, {row.get('delay', 0)}, {row['command']}, {row.get('data_long_1', 0)}, "
-                          f"{row.get('data_long_2', 0)}, {row.get('buddy', 0)}, {row.get('radius', 0)}, "
-                          f"{row.get('flags', 0)}, {row.get('data_int_1', 0)}, '{comment}')")
+            delay = row.get('delay', 0) + row.get('after', 0)  # ('after': a step some time after its row's moment)
+            values.append(f"('{kind}', {relay}, {step}, {delay}, {row['command']}, {row.get('data_long_1', 0)}, "
+                          f"{row.get('data_long_2', 0)}, {row.get('data_long_3', 0)}, {row.get('buddy', 0)}, "
+                          f"{row.get('radius', 0)}, {row.get('flags', 0)}, {row.get('data_int_1', 0)}, {row.get('x', 0)}, "
+                          f"{row.get('y', 0)}, {row.get('z', 0)}, {row.get('o', 0)}, '{comment}')")
     for i in range(0, len(values), 2000):
-        db.run(f'INSERT INTO {target}.db_script (kind, id, step, delay, command, data_long_1, data_long_2, '
-               f'buddy_creature_def_id, search_radius, data_flags, data_int_1, comment) VALUES ' + ', '.join(values[i:i + 2000]))
+        db.run(f'INSERT INTO {target}.db_script (kind, id, step, delay, command, data_long_1, data_long_2, data_long_3, '
+               f'buddy_creature_def_id, search_radius, data_flags, data_int_1, x, y, z, orientation, comment) VALUES '
+               + ', '.join(values[i:i + 2000]))
 
 
 def quest_states(column):
