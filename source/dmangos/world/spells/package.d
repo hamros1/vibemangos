@@ -168,6 +168,12 @@ struct SpellCastInfo
     uint[2] totems;            /// `Totem1/2`: tools that must be in the bags (a blacksmith hammer, thieves' tools)
     uint[2] totemCategories;   /// 2.4.3's `TotemCategory`: kinds of tool (`TotemCategory.dbc`), one of each in the bags
     ulong[3] affectMask;       /// `spell_affect`: the spell family mask an effect affects, where it overrides `EffectItemType`
+                               /// (3.3.5a: its own `EffectSpellClassMask`'s first two words)
+    uint[3] affectMask3;       /// 3.3.5a: the third word of an effect's class mask; 0 in 1.12 and 2.4.3
+    uint spellFamilyFlags3;    /// 3.3.5a: the third word of its family flags; 0 in 1.12 and 2.4.3
+    float[3] bonusMultiplier = 0; /// 3.3.5a's `EffectBonusMultiplier`: an effect's spell power coefficient
+    uint[4] auraSpells;        /// 3.3.5a: an aura its caster needs, its target needs, its caster may not have, its
+                               /// target may not have (`CasterAuraSpell`.., `ExcludeTargetAuraSpell`; Forbearance's)
     uint attributesEx4;
     uint attributesEx5;        /// 2.4.3's `AttributesEx5` (0x8: usable while stunned); 0 in 1.12
     uint attributesEx6;        /// 2.4.3's `AttributesEx6`; 0 in 1.12
@@ -218,6 +224,12 @@ struct SpellProcEvent
     uint cooldown;             /// milliseconds between procs (Lightning Shield's 3000, 22648's 120000)
 }
 
+/// Whether `spell`'s family flags meet `mask` or, in 3.3.5a, its third word `mask3`.
+bool familyFlagsMeet(const ref SpellCastInfo spell, ulong mask, uint mask3) pure nothrow @nogc @safe
+{
+    return (spell.spellFamilyFlags & mask) != 0 || (spell.spellFamilyFlags3 & mask3) != 0;
+}
+
 /// `spell_template`'s columns of a spell's effects, in `SpellRow` order.
 enum spellQuery = "SELECT id, attributes, attributes_ex, attributes_ex_2, stances, "
     ~ "caster_aura_state, reagent_1, reagent_2, reagent_3, reagent_4, reagent_5, reagent_6, reagent_7, reagent_8, "
@@ -251,6 +263,13 @@ enum spellCastQuery = "SELECT id, spell_name, " ~ schoolColumn ~ ", dispel, mech
     ~ (imported!"dmangos.clientversion".isTbc ? ", totem_category_1, totem_category_2" : ", 0, 0")
     ~ (imported!"dmangos.clientversion".isTbc
         ? ", attributes_ex_5, attributes_ex_6, caster_aura_state_not, target_aura_state_not" : ", 0, 0, 0, 0")
+    // (3.3.5a's Spell.dbc: the class masks, the third family word, the coefficients, the aura spells; 2.4.3's has none)
+    ~ (imported!"dmangos.clientversion".isTbc
+        ? ", spell_family_flags_3, effect_class_mask_1, effect_class_mask_2, effect_class_mask_3, effect_class_mask_3rd_1, "
+            ~ "effect_class_mask_3rd_2, effect_class_mask_3rd_3, effect_bonus_multiplier_1, effect_bonus_multiplier_2, "
+            ~ "effect_bonus_multiplier_3, caster_aura_spell, target_aura_spell, exclude_caster_aura_spell, "
+            ~ "exclude_target_aura_spell"
+        : ", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0")
     ~ " FROM spell_override";
 
 /// One row of `spellCastQuery` (flat, for `Row.as`).
@@ -285,6 +304,11 @@ struct SpellCastRow
     int mb1, mb2, mb3;
     uint tc1, tc2;
     uint attributesEx5, attributesEx6, casterAuraStateNot, targetAuraStateNot;
+    uint spellFamilyFlags3;
+    ulong cm1, cm2, cm3;
+    uint cw1, cw2, cw3;
+    float bm1, bm2, bm3;
+    uint casterAuraSpell, targetAuraSpell, excludeCasterAuraSpell, excludeTargetAuraSpell;
 
     SpellCastInfo toInfo() const
     {
@@ -296,7 +320,7 @@ struct SpellCastRow
                 "manaPerSecondPerLevel", "rangeIndex", "speed", "stackAmount", "spellVisual", "spellIconId", "manaCostPercentage",
                 "startRecoveryCategory", "startRecoveryTime", "maxTargetLevel", "spellFamilyName", "spellFamilyFlags",
                 "maxAffectedTargets", "dmgClass", "preventionType", "attributesServerside", "attributesEx4", "attributesEx5",
-                "attributesEx6", "casterAuraStateNot", "targetAuraStateNot"])
+                "attributesEx6", "casterAuraStateNot", "targetAuraStateNot", "spellFamilyFlags3"])
             __traits(getMember, c, field) = cast(typeof(__traits(getMember, c, field))) __traits(getMember, this, field);
         c.reagentCount = [rc1, rc2, rc3, rc4, rc5, rc6, rc7, rc8];
         c.dieSides = [ds1, ds2, ds3];
@@ -314,6 +338,10 @@ struct SpellCastRow
         c.totems = [totem1, totem2];
         c.miscValueB = [mb1, mb2, mb3];
         c.totemCategories = [tc1, tc2];
+        c.affectMask = [cm1, cm2, cm3];
+        c.affectMask3 = [cw1, cw2, cw3];
+        c.bonusMultiplier = [bm1, bm2, bm3];
+        c.auraSpells = [casterAuraSpell, targetAuraSpell, excludeCasterAuraSpell, excludeTargetAuraSpell];
         return c;
     }
 }
@@ -512,9 +540,11 @@ final class SpellData
                 if (auto spell = data.spells.edit(row.id))
                     spell.casting = row.toInfo();
         }
+        // (3.3.5a's spells carry their own class masks: TBC-DB's rows only where one has none)
         foreach (row; world.query!"SELECT spell_id, effect_id, spell_family_mask FROM spell_affect"())
             if (auto spell = data.spells.edit(row.get!uint(0)))
-                if (row.get!uint(1) < 3)
+                if (row.get!uint(1) < 3 && !spell.casting.affectMask3[row.get!uint(1)]
+                        && !(imported!"dmangos.clientversion".isWotlk && spell.casting.affectMask[row.get!uint(1)]))
                     spell.casting.affectMask[row.get!uint(1)] = row.get!ulong(2);
         foreach (ref fix; affectMaskFixes)
             if (auto spell = data.spells.edit(fix.spell))
@@ -579,6 +609,12 @@ final class SpellData
                 }
                 else if (s.implicitTargetA[i] == unitChannelTarget)
                     s.implicitTargetA[i] = ImplicitTarget.enemy;
+                // 3.3.5a's cones: the enemies' (`TARGET_UNIT_CONE_ENEMY_104`: Cone of Cold, Dragon's Breath, Typhoon;
+                // 2.4.3 gave the same spells 24) and a script's (110, 2.4.3's 60)
+                else if (imported!"dmangos.clientversion".isWotlk && s.implicitTargetA[i] == 104)
+                    s.implicitTargetA[i] = ImplicitTarget.enemiesInCone;
+                else if (imported!"dmangos.clientversion".isWotlk && s.implicitTargetA[i] == 110)
+                    s.implicitTargetA[i] = ImplicitTarget.enumUnitsScriptInCone60;
                 else if (s.implicitTargetA[i] == locationChannelTargetDest)
                 {
                     s.implicitTargetA[i] = s.casting.implicitTargetB[i] ? s.casting.implicitTargetB[i]

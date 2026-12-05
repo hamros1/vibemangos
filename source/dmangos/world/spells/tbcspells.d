@@ -18,7 +18,8 @@ struct SpellColumn
 {
     uint column;
     char kind; /// 'u' unsigned, 's' signed, 'f' float, 't' text, 'q' a 64-bit value over two columns, 'm' the school from
-               /// the school mask, 'z' none (0)
+               /// the school mask, 'z' none (0),
+               /// 'o' one where the column is not zero (3.3.5a's base dice: one with any die sides)
 }
 
 /// The `spell_template` columns the server reads, by name: where 2.4.3's Spell.dbc has each.
@@ -134,7 +135,20 @@ private void wotlkColumns(ref ColumnTable t)
         three("effect_trigger_spell", 116, 'u');
         three("effect_points_per_combo_point", 119, 'f');
         three("damage_multiplier", 216, 'f');
-        three("effect_base_dice", 0, 'z'); three("effect_dice_per_level", 0, 'z'); // (3.3.5a has neither)
+        // 3.3.5a has neither column: an effect with die sides rolls from one (Power Word: Fortitude's 2 and one die
+        // side, +3 Stamina; with none, its base points alone)
+        three("effect_base_dice", 74, 'o'); three("effect_dice_per_level", 0, 'z');
+        // An effect's class mask: three words each, from 122 (Improved Scorch's second: Scorch and Fireball in the
+        // first, Frostfire Bolt in the second); the family's third word; the coefficients; the aura spells
+        one("spell_family_flags_3", 211, 'u');
+        foreach (i; 0 .. 3)
+        {
+            one("effect_class_mask_" ~ cast(char)('1' + i), 122 + 3 * i, 'q');
+            one("effect_class_mask_3rd_" ~ cast(char)('1' + i), 124 + 3 * i, 'u');
+        }
+        three("effect_bonus_multiplier", 229, 'f');
+        one("caster_aura_spell", 24); one("target_aura_spell", 25);
+        one("exclude_caster_aura_spell", 26); one("exclude_target_aura_spell", 27);
     }
 }
 
@@ -170,6 +184,11 @@ private void tbcColumns(ref ColumnTable t)
         one("start_recovery_category", 196); one("start_recovery_time", 197); one("max_target_level", 198);
         one("spell_family_name", 199); one("spell_family_flags", 200, 'q'); one("max_affected_targets", 202); one("damage_class", 203);
         one("prevention_type", 204); three("damage_multiplier", 206, 'f'); one("school_mask", 215, 'm');
+        // (3.3.5a's only)
+        one("spell_family_flags_3", 0, 'z');
+        three("effect_class_mask", 0, 'z'); three("effect_class_mask_3rd", 0, 'z'); three("effect_bonus_multiplier", 0, 'z');
+        one("caster_aura_spell", 0, 'z'); one("target_aura_spell", 0, 'z');
+        one("exclude_caster_aura_spell", 0, 'z'); one("exclude_target_aura_spell", 0, 'z');
     }
 }
 
@@ -273,6 +292,9 @@ Row[] spellDbcRows(const(ubyte)[] data, string query, const(ubyte)[] summonPrope
                 if (const legacy = word(data, at + (miscValueBColumn + i - effectColumn) * 4) in summonEffects)
                     if (*legacy)
                         return *legacy;
+            static if (imported!"dmangos.clientversion".isWotlk) // (its reused numbers, before the summons')
+                if (i >= effectColumn && i < effectColumn + 3)
+                    return imported!"dmangos.world.spells.ids".wotlkEffect(value);
             return value;
         }
         auto values = new string[plan.length];
@@ -310,6 +332,9 @@ Row[] spellDbcRows(const(ubyte)[] data, string query, const(ubyte)[] summonPrope
             }
             case 'z':
                 values[i] = "0";
+                break;
+            case 'o':
+                values[i] = field(c.column) ? "1" : "0";
                 break;
             }
         rows ~= Row.of(values);

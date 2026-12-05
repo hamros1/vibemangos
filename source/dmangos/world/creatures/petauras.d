@@ -185,7 +185,7 @@ final class PetAuras
         int[3] values;
         foreach (j; 0 .. 3)
             if (spell.effect[j] == SpellEffect.applyAura || spell.effect[j] == SpellEffect.applyAreaAuraParty
-                    || spell.effect[j] == SpellEffect.applyAreaAuraPet)
+                    || spell.effect[j] == SpellEffect.applyAreaAuraPet || spell.effect[j] == SpellEffect.applyAreaAuraRaid)
                 values[j] = effectMod(spell, j, effectValue(*spell, j, level, uniform01(me.map.random)), pet);
         const ms = duration(*spell, env.clientData, level);
         bool isNew;

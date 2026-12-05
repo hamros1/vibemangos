@@ -620,7 +620,10 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         factionTemplate = client.factionTemplates.lookup(template_.faction);
         // `FACTION_TEMPLATE_FLAG_ASSIST_PLAYERS`: such creatures fight players' fights, flagged as they are.
         if (factionTemplate !is null && (factionTemplate.flags & 0x800))
+        {
             values.set!UNIT_FIELD_FLAGS(values.get!UNIT_FIELD_FLAGS | UnitFlags.pvp);
+            imported!"dmangos.world.combat.relations".mirrorPvpByte(values, 0);
+        }
         templateEquipment = parts.equipment;
         if (parts.addon !is null)
             addonAuras = parts.addon.auras;
@@ -1869,6 +1872,8 @@ private:
         values.set!UNIT_FIELD_DISPLAYID(display);
         values.set!UNIT_FIELD_NATIVEDISPLAYID(display);
         values.set!UNIT_FIELD_BOUNDINGRADIUS(parts.boundingRadius * scale);
+        static if (imported!"dmangos.clientversion".isWotlk) // (3.3.5a: how high a hovering unit floats; 1 by default)
+            values.set!(imported!"dmangos.world.objects.updatefields".UNIT_FIELD_HOVERHEIGHT)(1.0f);
         values.set!UNIT_FIELD_COMBATREACH(parts.combatReach * scale);
         values.set!UNIT_MOD_CAST_SPEED(1.0f);
 

@@ -41,8 +41,9 @@ uint maxMembers(uint type) pure nothrow @nogc @safe
     return type * 2;
 }
 
-/// A new team's rating, and a new member's (seasons 1 to 4).
-enum uint arenaStartRating = 1500;
+/// A new team's rating, and a new member's: 1500 in seasons 1 to 4; 0 from season 6 (3.3.5a's: TrinityCore 3.3.5's
+/// default, the cores' estimate)
+enum uint arenaStartRating = imported!"dmangos.clientversion".isWotlk ? 0 : 1500;
 
 /// The charters of each size (by slot): the item, its price (copper), the signatures it needs.
 enum uint[3] arenaCharters = [23560, 23561, 23562];
@@ -130,9 +131,17 @@ double chanceAgainst(uint own, uint enemy) pure nothrow @nogc @safe
 /// What a rating `own` gains by beating one rated `enemy` (`WonAgainst`): K = 32, rounded down.
 int ratingWon(uint own, uint enemy) pure nothrow @nogc @safe
 {
-    import std.math : floor;
+    import std.math : ceil, floor;
 
-    return cast(int) floor(32.0 * (1.0 - chanceAgainst(own, enemy)));
+    // 3.3.5a: K 48 below 1000, falling to 24 at 1300, 24 above; rounded up (TrinityCore 3.3.5 `GetRatingMod` with
+    // its default modifiers: the cores' estimate)
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        const k = own < 1000 ? 48.0 : own < 1300 ? 24.0 + 24.0 * (1300.0 - own) / 300.0 : 24.0;
+        return cast(int) ceil(k * (1.0 - chanceAgainst(own, enemy)));
+    }
+    else
+        return cast(int) floor(32.0 * (1.0 - chanceAgainst(own, enemy)));
 }
 
 /// What a rating `own` loses (negative) by losing to one rated `enemy` (`LostAgainst`): K = 32, rounded up.
@@ -140,7 +149,8 @@ int ratingLost(uint own, uint enemy) pure nothrow @nogc @safe
 {
     import std.math : ceil;
 
-    return cast(int) ceil(-32.0 * chanceAgainst(own, enemy));
+    enum double k = imported!"dmangos.clientversion".isWotlk ? 24.0 : 32.0; // (3.3.5a's: the cores' estimate)
+    return cast(int) ceil(-k * chanceAgainst(own, enemy));
 }
 
 /// `rating` moved by `change`, never below 0.
@@ -159,7 +169,10 @@ uint arenaPoints(uint type, uint team, uint personal) pure nothrow @nogc @safe
     import std.math : exp;
 
     const rating = personal + 150 < team ? personal : team;
-    double points = rating <= 1500 ? rating * 0.22 + 14.0 : 1511.26 / (1.0 + 1639.28 * exp(-0.00412 * rating));
+    // (3.3.5a, season 6 on: at most 1500 earns 1500's 344, TrinityCore 3.3.5 `GetPoints`)
+    enum bool floorAt1500 = imported!"dmangos.clientversion".isWotlk;
+    double points = rating <= 1500 ? (floorAt1500 ? 344.0 : rating * 0.22 + 14.0)
+        : 1511.26 / (1.0 + 1639.28 * exp(-0.00412 * rating));
     if (type == 2)
         points *= 0.76;
     else if (type == 3)

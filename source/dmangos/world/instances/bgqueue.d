@@ -109,6 +109,8 @@ struct BattlegroundTemplate
     uint[2] startLocations;    /// `world_safe_locs` ids: the Alliance's, the Horde's
     float startMaxDistance = 0;
     uint skinLoot;             /// `PlayerSkinReflootId`
+    ubyte[2][bracketCount] brackets; /// 3.3.5a: its brackets' lowest and highest levels (PvpDifficulty.dbc), or none
+    ubyte bracketsKnown;             /// how many of `brackets` there are (0: ten levels each)
 }
 
 /// Where a player (or a copy) stands, as `SMSG_BATTLEFIELD_STATUS` says it.
@@ -122,8 +124,10 @@ enum BattlegroundStatus : ubyte
 }
 
 /// Level brackets of a battleground (ten levels each), and queues a player may wait in at once.
-/// (2.4.3 has seven: level 70 is a bracket of its own, CMaNGOS-tbc `MAX_BATTLEGROUND_BRACKETS`)
-enum uint bracketCount = imported!"dmangos.clientversion".isTbc ? 7 : 6, queueSlots = 3;
+/// (2.4.3 has seven: level 70 is a bracket of its own, CMaNGOS-tbc `MAX_BATTLEGROUND_BRACKETS`; 3.3.5a's come from
+/// PvpDifficulty.dbc, up to sixteen: an arena's are five levels each)
+enum uint bracketCount = imported!"dmangos.clientversion".isWotlk ? 16 : imported!"dmangos.clientversion".isTbc ? 7 : 6,
+    queueSlots = 3;
 
 /// How long an invitation lasts, and when the invited are reminded.
 enum Duration inviteTime = 80.seconds, remindAfter = 60.seconds;
@@ -134,10 +138,22 @@ enum uint waitSamples = 10;
 /// The bracket of `level`: ten levels each from the minimum, the last holding the rest.
 ubyte bracketOf(const ref BattlegroundTemplate t, uint level) pure nothrow @nogc @safe
 {
+    foreach_reverse (i; 0 .. t.bracketsKnown)
+        if (level >= t.brackets[i][0])
+            return cast(ubyte) i;
     if (level < t.minLevel)
         return 0;
     const b = (level - t.minLevel) / 10;
     return cast(ubyte)(b >= bracketCount ? bracketCount - 1 : b);
+}
+
+/// The lowest and the highest level of bracket `b` of `t`.
+ubyte[2] bracketLevels(const ref BattlegroundTemplate t, uint b) pure nothrow @nogc @safe
+{
+    if (b < t.bracketsKnown)
+        return t.brackets[b];
+    const low = t.minLevel + 10 * b, high = low + 9;
+    return [cast(ubyte) low, cast(ubyte)(b + 1 >= bracketCount || high > t.maxLevel ? t.maxLevel : high)];
 }
 
 /// Whether a player of `level` may queue for it (asked at the battlemaster).

@@ -393,13 +393,18 @@ float bonusCoefficient(const ref SpellInfo spell, size_t i, const ClientData cli
             return c.value;
     }
     const penalty = spell.spellLevel > 0 && spell.spellLevel < 20 ? 1.0f - (20.0f - spell.spellLevel) * 0.0375f : 1.0f;
+    // 3.3.5a's Spell.dbc carries each effect's own (`EffectBonusMultiplier`, a tick's for one over time: Greater Heal
+    // 1.611, Shadow Bolt 0.857); none there, none at all
+    static if (imported!"dmangos.clientversion".isWotlk)
+        return spell.casting.bonusMultiplier[i] > 0 ? spell.casting.bonusMultiplier[i] * penalty : 0;
+    else
     switch (spell.effect[i])
     {
     case SpellEffect.schoolDamage, SpellEffect.heal, SpellEffect.healthLeech:
         int time = castTime(spell, client, level);
         time = time < 1500 ? 1500 : time > 3500 ? 3500 : time;
         return time / 3500.0f * penalty;
-    case SpellEffect.applyAura, SpellEffect.persistentAreaAura, SpellEffect.applyAreaAuraParty:
+    case SpellEffect.applyAura, SpellEffect.persistentAreaAura, SpellEffect.applyAreaAuraParty, SpellEffect.applyAreaAuraRaid:
         const type = spell.casting.applyAuraName[i];
         if (type != AuraType.periodicDamage && type != AuraType.periodicHeal && type != AuraType.periodicLeech)
             return 0;

@@ -41,7 +41,10 @@ struct ClientSplitItem
     ubyte srcSlot;
     ubyte dstBag;
     ubyte dstSlot;
-    ubyte count;
+    static if (imported!"dmangos.clientversion".isWotlk)
+        uint count; /// (3.3.5a's ammo stacks to 1,000: TrinityCore's ItemPackets.h)
+    else
+        ubyte count;
 }
 
 /// An item by its place: `CMSG_AUTOEQUIP_ITEM`, `CMSG_AUTOBANK_ITEM`, `CMSG_AUTOSTORE_BANK_ITEM`.
@@ -71,8 +74,13 @@ struct ClientDestroyItem
 {
     ubyte bag;
     ubyte slot;
-    ubyte count; /// 0: all of it
-    ubyte[3] unknown;
+    static if (imported!"dmangos.clientversion".isWotlk)
+        uint count; /// 0: all of it (3.3.5a: four bytes)
+    else
+    {
+        ubyte count; /// ditto
+        ubyte[3] unknown;
+    }
 }
 
 /// `CMSG_SET_AMMO`
@@ -86,7 +94,10 @@ struct ClientSellItem
 {
     ulong vendor;
     ulong item;
-    ubyte count; /// 0: all of it
+    static if (imported!"dmangos.clientversion".isWotlk)
+        uint count; /// 0: all of it (3.3.5a: four bytes)
+    else
+        ubyte count; /// ditto
 }
 
 /// `CMSG_BUYBACK_ITEM`
@@ -335,7 +346,8 @@ struct ClientReadItem
  * 3.3.5a's count of stats, then those (the client takes at most ten: it does not check), its scaling stats (none),
  * and two damages (the client's `ItemStats_C::Unpack`, baaronz/decomp).
  */
-void putItemStatsAndDamage(Details)(ref ByteWriter w, const ref Details d) pure @safe
+void putItemStatsAndDamage(Details)(ref ByteWriter w, const ref Details d, uint scalingDistribution = 0,
+    uint scalingValue = 0) pure @safe
 {
     static if (imported!"dmangos.clientversion".isWotlk)
     {
@@ -351,8 +363,8 @@ void putItemStatsAndDamage(Details)(ref ByteWriter w, const ref Details d) pure 
                 w.put(stat.value);
                 ++written;
             }
-        w.put(0u); // scaling stat distribution
-        w.put(0u); // scaling stat value
+        w.put(scalingDistribution); // an heirloom's (`ScalingStatDistribution.dbc`): the client works its stats out
+        w.put(scalingValue);
         foreach (damage; d.damage[0 .. 2])
         {
             w.put(damage.min);

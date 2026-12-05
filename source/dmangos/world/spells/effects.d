@@ -73,7 +73,13 @@ private enum SpellEffect[] notDoneByAny = [SpellEffect.portalTeleport, SpellEffe
     SpellEffect.redirectThreat, SpellEffect.playSound, SpellEffect.playMusic, SpellEffect.unlearnSpecialization,
     SpellEffect.callPet, SpellEffect.leapBack, SpellEffect.clearQuest, SpellEffect.applyAreaAuraOwner,
     SpellEffect.knockbackFromPosition, SpellEffect.pullTowardsDest, SpellEffect.n146, SpellEffect.n148,
-    SpellEffect.chargeDest, SpellEffect.n150, SpellEffect.summonRafFriend, SpellEffect.createPet];
+    SpellEffect.chargeDest, SpellEffect.n150, SpellEffect.summonRafFriend, SpellEffect.createPet,
+    // 3.3.5a's not done yet
+    SpellEffect.discoverTaxi, SpellEffect.titanGrip, SpellEffect.enchantItemPrismatic, SpellEffect.milling,
+    SpellEffect.allowRenamePet, SpellEffect.forceCast2, SpellEffect.talentSpecCount, SpellEffect.talentSpecSelect,
+    SpellEffect.n163, SpellEffect.removeAura, SpellEffect.jump, SpellEffect.jumpDest, SpellEffect.createRandomItem,
+    SpellEffect.untrainTalents, SpellEffect.applyGlyph, SpellEffect.gameObjectDamage, SpellEffect.gameObjectRepair,
+    SpellEffect.gameObjectSetDestructionState, SpellEffect.forceDeselect, SpellEffect.castButton];
 
 /**
  * The hit roll of `caster`'s `spell` at `target` (`rollSpellHit`): only an enemy is rolled against, a friend (a heal,
@@ -111,7 +117,9 @@ private enum SpellEffect[] creaturesDo = [SpellEffect.none, SpellEffect.schoolDa
     SpellEffect.enchantItemTemporary, SpellEffect.openLock, SpellEffect.openLockItem, SpellEffect.skillStep,
     SpellEffect.portal, SpellEffect.questComplete, SpellEffect.resurrect, SpellEffect.resurrectNew,
     SpellEffect.sanctuary, SpellEffect.summonObjectSlot1, SpellEffect.summonObjectSlot2, SpellEffect.summonObjectSlot3,
-    SpellEffect.summonObjectSlot4, SpellEffect.inebriate, SpellEffect.sendTaxi, SpellEffect.summonDemon];
+    SpellEffect.summonObjectSlot4, SpellEffect.inebriate, SpellEffect.sendTaxi, SpellEffect.summonDemon,
+    // 3.3.5a's
+    SpellEffect.killCredit, SpellEffect.applyAreaAuraRaid, SpellEffect.createItem2];
 
 /// What a player's cast does not do yet, though a creature's does (a warlock's Inferno summons by its own script; a
 /// skill step comes with the learning of a spell).
@@ -319,6 +327,21 @@ private void threatTotemsAndSteals(ref Caster caster, const(SpellInfo)* spell, s
         break;
     default:
         break;
+    }
+}
+
+/// SPELL_EFFECT_PULL_TOWARDS: a player pulled to the caster, until they touch.
+private void pullTowards(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong target)
+{
+    import std.algorithm.comparison : max;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_BOUNDINGRADIUS;
+
+    auto other = caster.map.unit(target);
+    if (target != caster.guid && other.kind == UnitKind.player)
+    {
+        const contact = max(0, caster.fields.get!UNIT_FIELD_BOUNDINGRADIUS)
+            + max(0, other.fields.get!UNIT_FIELD_BOUNDINGRADIUS);
+        other.session.pulledToward(caster.position, contact, max(1, spell.miscValue[i]) * 0.1f);
     }
 }
 
@@ -652,6 +675,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     }
     case SpellEffect.createItem: // SPELL_EFFECT_CREATE_ITEM: a player's for itself; a creature's for the player it is
         // aimed at (CMaNGOS's `DoCreateItem`: `unitTarget`'s)
+    case SpellEffect.createItem2, SpellEffect.createManaGem: // 3.3.5a's: its item as well (its gem cuts, mana gems)
         if (!spell.itemType[i])
             break;
         if (p !is null)
@@ -713,6 +737,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
             ai.auraOn(spell, i, target, c.auraEffects.get(target, 0), c.triggered);
         break;
     case SpellEffect.applyAreaAuraParty: // SPELL_EFFECT_APPLY_AREA_AURA_PARTY: on the caster, and from it on its party (`updateAreaAuras`)
+    case SpellEffect.applyAreaAuraRaid: // 3.3.5a's SPELL_EFFECT_APPLY_AREA_AURA_RAID: the same, on its whole raid
     case SpellEffect.applyAreaAuraPet: // SPELL_EFFECT_APPLY_AREA_AURA_PET: on the caster, and from it on its pet (`updatePetAreaAuras`)
         if (p !is null)
             p.auras.applyAuraEffect(spell, i, caster.guid, c.auraEffects.get(caster.guid, 0));
@@ -893,19 +918,13 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
                     other.session.knockedBack(caster.position, spell.miscValue[i] / 10.0f, value / 10.0f);
         break;
     case SpellEffect.pullTowards:
-    {
-        import std.algorithm.comparison : max;
-        import dmangos.world.objects.updatefields : UNIT_FIELD_BOUNDINGRADIUS;
-
-        auto other = map.unit(target);
-        if (target != caster.guid && other.kind == UnitKind.player)
-        {
-            const contact = max(0, caster.fields.get!UNIT_FIELD_BOUNDINGRADIUS)
-                + max(0, other.fields.get!UNIT_FIELD_BOUNDINGRADIUS);
-            other.session.pulledToward(caster.position, contact, max(1, spell.miscValue[i]) * 0.1f);
-        }
+        pullTowards(caster, spell, i, target);
         break;
-    }
+    case SpellEffect.killCredit: // 3.3.5a's SPELL_EFFECT_KILL_CREDIT: the target player's own kill credit of the misc value
+        if (spell.miscValue[i] > 0)
+            if (auto who = playerAt(target))
+                who.quests.scriptKillCredit(cast(uint) spell.miscValue[i], 0);
+        break;
     case SpellEffect.none:
         break;
     // Not done by any caster's cast: `doneBy` returned before the switch.

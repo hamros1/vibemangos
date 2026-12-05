@@ -719,6 +719,16 @@ TABLES = [
         dict(name='max_money_loot', sql='int(10) unsigned', key=False, default='0', null=False, src=['maxMoneyLoot']),
         dict(name='duration', sql='int(10) unsigned', key=False, default='0', null=False, src=['Duration']),
         dict(name='extra_flags', sql='tinyint(3) unsigned', key=False, default='0', null=False, src=['ExtraFlags']),
+        # 3.3.5a's (TrinityCore's; 0 in TBC-DB and Classic-DB): the second flags (1 Horde only, 2 Alliance only), an
+        # heirloom's scaling, its limit category and the holiday it is usable in.
+        dict(name='flags_2', sql='int(10) unsigned', key=False, default='0', null=False, src=['FlagsExtra'], since=13),
+        dict(name='scaling_stat_distribution', sql='int(10) unsigned', key=False, default='0', null=False,
+             src=['ScalingStatDistribution'], since=13),
+        dict(name='scaling_stat_value', sql='int(10) unsigned', key=False, default='0', null=False,
+             src=['ScalingStatValue'], since=13),
+        dict(name='item_limit_category', sql='int(10) unsigned', key=False, default='0', null=False,
+             src=['ItemLimitCategory'], since=13),
+        dict(name='holiday_id', sql='int(10) unsigned', key=False, default='0', null=False, src=['HolidayId'], since=13),
     ]),
     dict(name='item_random_enchantment', upstream='item_enchantment_template', columns=[
         dict(name='id', sql='mediumint(8) unsigned', key=True, default='0', null=False, src=['entry']),

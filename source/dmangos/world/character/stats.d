@@ -90,11 +90,27 @@ void addItemRating(ref int[combatRatings] ratings, uint type, int value) pure no
     case 28: ratings[hasteMelee] += value; break;
     case 29: ratings[hasteRanged] += value; break;
     case 30: ratings[hasteSpell] += value; break;
-    case 31: ratings[hitMelee] += value; ratings[hitRanged] += value; break;
-    case 32: ratings[critMelee] += value; ratings[critRanged] += value; break;
+    // 3.3.5a: hit, crit and haste rating serve spells too (patch 3.0.2: "now modify both melee attacks and spells")
+    case 31:
+        ratings[hitMelee] += value;
+        ratings[hitRanged] += value;
+        static if (imported!"dmangos.clientversion".isWotlk)
+            ratings[hitSpell] += value;
+        break;
+    case 32:
+        ratings[critMelee] += value;
+        ratings[critRanged] += value;
+        static if (imported!"dmangos.clientversion".isWotlk)
+            ratings[critSpell] += value;
+        break;
     case 33: ratings[hitTakenMelee] += value; ratings[hitTakenRanged] += value; ratings[hitTakenSpell] += value; break;
     case 34, 35: ratings[critTakenMelee] += value; ratings[critTakenRanged] += value; ratings[critTakenSpell] += value; break;
-    case 36: ratings[hasteMelee] += value; ratings[hasteRanged] += value; break;
+    case 36:
+        ratings[hasteMelee] += value;
+        ratings[hasteRanged] += value;
+        static if (imported!"dmangos.clientversion".isWotlk)
+            ratings[hasteSpell] += value;
+        break;
     case 37: ratings[expertise] += value; break;
     case 44: // 3.3.5a's armor penetration rating
         static if (imported!"dmangos.clientversion".isWotlk)
@@ -325,12 +341,39 @@ out (result; result.maxHealth >= 1, "a living character has at least one health 
     // Attack power and damage
     // (Gear's attack power counts as the auras' does: TrinityCore's `ITEM_MOD_ATTACK_POWER`, a `TOTAL_VALUE` modifier)
     result.attackPower = cast(int)((meleeAttackPower(input.classId, input.level, result.stats, input.form) + input.auras.attackPower
-        + gearAttackPower[0]) * input.auras.attackPowerTotal);
+        + gearAttackPower[0] + feralAttackPower(input)) * input.auras.attackPowerTotal);
     result.rangedAttackPower = cast(int)(rangedAttackPower(input.classId, input.level, result.stats)
         + input.auras.rangedAttackPower + gearAttackPower[1]);
     foreach (type; EnumMembers!AttackType)
         weaponDamage(input, type, result);
     return result;
+}
+
+/**
+ * 3.3.5a: a druid's attack power in Cat, Bear, Dire Bear and Moonkin Form from its main-hand weapon's damage a second
+ * (patch 3.0.2's "feral attack power" on the tooltip): 14 a point of it above 54.8, from staves, maces, polearms,
+ * daggers and fist weapons (`ItemSubClassMask` 0x02A5F3) (TrinityCore 3.3.5 `ItemTemplate::getFeralBonus`: the cores'
+ * estimate of the numbers). None before.
+ */
+float feralAttackPower(const ref StatInputs input) pure nothrow @nogc @safe
+{
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        enum ubyte cat = 1, bear = 5, direBear = 8, moonkin = 31;
+        if (input.classId != PlayerClass.druid
+                || (input.form != cat && input.form != bear && input.form != direBear && input.form != moonkin))
+            return 0;
+        const weapon = input.equipment[equipmentSlotMainhand];
+        if (weapon is null || weapon.itemClass != ItemClass.weapon || weapon.subClass >= 32
+                || !((1u << weapon.subClass) & 0x02A5F3) || weapon.details.delay == 0)
+            return 0;
+        const damage = weapon.details.damage[0];
+        const dps = (damage.min + damage.max) / 2 / (weapon.details.delay / 1000.0f);
+        const bonus = cast(int)(dps * 14.0f) - 767;
+        return bonus > 0 ? bonus : 0;
+    }
+    else
+        return 0;
 }
 
 /// Health from stamina: the first 20 points give 1 health each, the rest 10.
@@ -370,8 +413,11 @@ private float meleeAttackPower(ubyte classId, uint level, const float[5] s, ubyt
     case PlayerClass.rogue:
     case PlayerClass.hunter:
         return l * 2 + s[Stat.strength] + s[Stat.agility] - 20;
-    case PlayerClass.shaman:
-        return l * 2 + s[Stat.strength] * 2 - 20;
+    case PlayerClass.shaman: // (3.3.5a: strength and agility, as a rogue's: the cores' estimate, TrinityCore)
+        return l * 2 + s[Stat.strength] * (imported!"dmangos.clientversion".isWotlk ? 1 : 2)
+            + (imported!"dmangos.clientversion".isWotlk ? s[Stat.agility] : 0) - 20;
+    case 6: // 3.3.5a's Death Knight: a warrior's (the cores' estimate, TrinityCore)
+        return imported!"dmangos.clientversion".isWotlk ? l * 3 + s[Stat.strength] * 2 - 20 : 0;
     case PlayerClass.mage:
     case PlayerClass.priest:
     case PlayerClass.warlock:
@@ -579,6 +625,36 @@ struct ChanceInputs
     float critPerAgility = 0, critBase = 0;
     float shieldBlockPercent = 1; /// Multiplier from MOD_SHIELD_BLOCKVALUE_PCT.
     int flatBlock; /// Flat bonuses to the amount blocked.
+    /// 3.3.5a's diminished parts: the agility a character is made with at its level (the rest is diminished), and
+    /// the dodge, parry and defense its ratings give (`auraDodge`, `auraParry` and `defenseSkill` hold them as well)
+    float baseAgility = 0, dodgeFromRating = 0, parryFromRating = 0, defenseFromRating = 0;
+}
+
+/**
+ * 3.3.5a's avoidance after diminishing returns (patch 3.0.2): of what bonus agility, dodge and parry rating and
+ * defense rating give (`x`), `c·x / (x + c·k)`; the rest as it is. The cap `c` and `k` by class (TrinityCore 3.3.5
+ * `CalculateDiminishingReturns`: the cores' estimate).
+ */
+float diminished(ubyte classId, float x, bool parry) pure nothrow @nogc @safe
+{
+    static immutable float[12] k = [0, 0.956f, 0.956f, 0.988f, 0.988f, 0.983f, 0.956f, 0.988f, 0.983f, 0.983f, 0,
+        0.972f];
+    static immutable float[12] dodgeCap = [0, 88.129021f, 88.129021f, 145.560408f, 145.560408f, 150.375940f,
+        88.129021f, 145.560408f, 150.375940f, 150.375940f, 0, 116.890707f];
+    static immutable float[12] parryCap = [0, 47.003525f, 47.003525f, 145.560408f, 145.560408f, 0, 47.003525f,
+        145.560408f, 0, 0, 0, 0];
+    if (classId >= 12)
+        return x;
+    const c = parry ? parryCap[classId] : dodgeCap[classId];
+    return c > 0 && x + c * k[classId] > 0 ? c * x / (x + c * k[classId]) : 0;
+}
+
+unittest
+{
+    // A warrior with 30% dodge from rating and agility keeps 88.13·30 / (30 + 84.25): about 23.1%
+    const d = diminished(1, 30, false);
+    assert(d > 23.0f && d < 23.2f);
+    assert(diminished(5, 10, true) == 0, "a priest has no parry");
 }
 
 /// Crit and dodge from agility: agility per percent, by class and level.
@@ -623,7 +699,25 @@ MeleeChances meleeChances(const ChanceInputs input) pure nothrow @nogc @safe
     static immutable float[12] tbcBaseDodge = [0, 0.75f, 0.652f, -5.45f, -0.59f, 3.183f, 1.14f, 1.67f, 3.4575f, 2.011f,
         0, -1.87f];
     static immutable float[12] critToDodge = [0, 1.1f, 1, 1.6f, 2, 1, 1, 1, 1, 1, 0, 1.7f];
-    if (input.critPerAgility > 0 && input.classId < 12)
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        // 3.3.5a: 3.2.0's agility a percent (15% more), its own bases; bonus agility, the ratings and the defense
+        // rating diminish (TrinityCore 3.3.5 `GetDodgeFromAgility`, `UpdateDodgePercentage`: the cores' estimate)
+        static immutable float[12] wotlkBaseDodge = [0, 3.664f, 3.4943f, -4.0873f, 2.0957f, 3.4178f, 3.664f, 2.108f,
+            3.6587f, 2.4211f, 0, 5.6097f];
+        static immutable float[12] wotlkCritToDodge = [0, 0.85f / 1.15f, 1 / 1.15f, 1.11f / 1.15f, 2 / 1.15f, 1 / 1.15f,
+            0.85f / 1.15f, 1.6f / 1.15f, 1 / 1.15f, 0.97f / 1.15f, 0, 2 / 1.15f];
+        const fromRating = input.defenseFromRating * 0.04f;
+        if (input.classId < 12)
+        {
+            const perAgility = 100 * input.critPerAgility * wotlkCritToDodge[input.classId];
+            const baseAgility = input.baseAgility < input.agility ? input.baseAgility : input.agility;
+            r.dodge = wotlkBaseDodge[input.classId] + baseAgility * perAgility + input.auraDodge - input.dodgeFromRating
+                - fromRating + diminished(input.classId,
+                    (input.agility - baseAgility) * perAgility + input.dodgeFromRating + fromRating, false);
+        }
+    }
+    else if (input.critPerAgility > 0 && input.classId < 12)
         r.dodge = tbcBaseDodge[input.classId] + 100 * input.agility * input.critPerAgility * critToDodge[input.classId]
             + input.auraDodge;
     else
@@ -634,6 +728,9 @@ MeleeChances meleeChances(const ChanceInputs input) pure nothrow @nogc @safe
     if (input.canParry)
     {
         r.parry = 5 + input.auraParry;
+        static if (imported!"dmangos.clientversion".isWotlk)
+            r.parry += diminished(input.classId, input.parryFromRating + input.defenseFromRating * 0.04f, true)
+                - input.parryFromRating - input.defenseFromRating * 0.04f;
         r.parryShown = clampPct(r.parry + defense);
     }
     r.canBlock = input.canBlock;

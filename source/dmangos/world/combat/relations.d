@@ -82,6 +82,46 @@ enum PlayerFlagsPvP : uint
     sanctuary = 0x10000, /// 2.4.3's `PLAYER_FLAGS_SANCTUARY`: in a sanctuary (Shattrath), no player attacks it
 }
 
+/**
+ * 3.3.5a moved the PvP, free-for-all and sanctuary marks into `UNIT_FIELD_BYTES_2`'s second byte, and the client
+ * reads only that: it attacks a player-controlled unit carrying 0x01 when neither side carries 0x08, or both carry
+ * 0x04 (`UNIT_FLAG_PVP_ENABLING` and the player flags it ignores; the client's `CGUnit_C::CanAttack`, baaronz/decomp
+ * Unit_C.cpp). This byte, from the unit flags and the player flags the server keeps.
+ */
+ubyte pvpByte(uint unitFlags, uint playerFlags) pure nothrow @nogc @safe
+{
+    import dmangos.world.core.defines : UnitFlags;
+
+    return cast(ubyte)(((unitFlags & UnitFlags.pvp) ? 0x01 : 0) | ((playerFlags & PlayerFlagsPvP.freeForAll) ? 0x04 : 0)
+        | ((playerFlags & PlayerFlagsPvP.sanctuary) ? 0x08 : 0));
+}
+
+/// The bits of that byte `pvpByte` decides.
+enum ubyte pvpByteMask = 0x01 | 0x04 | 0x08;
+
+/// 3.3.5a: `v`'s PvP byte, from its unit flags and `playerFlags` (its own, or its controlling player's); the byte's
+/// other bits kept.
+void mirrorPvpByte(V)(ref V v, uint playerFlags)
+{
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        import dmangos.world.objects.updatefields : UNIT_FIELD_BYTES_2, UNIT_FIELD_FLAGS;
+
+        const was = v.getByte!UNIT_FIELD_BYTES_2(1);
+        const now = cast(ubyte)((was & ~pvpByteMask) | pvpByte(v.get!UNIT_FIELD_FLAGS, playerFlags));
+        if (now != was)
+            v.setByte!UNIT_FIELD_BYTES_2(1, now);
+    }
+}
+
+unittest
+{
+    import dmangos.world.core.defines : UnitFlags;
+
+    assert(pvpByte(UnitFlags.pvp, 0) == 0x01 && pvpByte(0, PlayerFlagsPvP.freeForAll | PlayerFlagsPvP.sanctuary) == 0x0C);
+    assert(pvpByte(UnitFlags.playerControlled, PlayerFlagsPvP.desired) == 0);
+}
+
 /// `FACTION_TEMPLATE_FLAG_ATTACK_PVP_ACTIVE_PLAYERS`: a contested zone's guards, who attack contested players.
 enum uint factionTemplateContestedGuard = 0x1000;
 

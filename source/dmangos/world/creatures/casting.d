@@ -1678,7 +1678,8 @@ mixin template CreatureCasting()
             c.gameObjectOrigin = objectOrigin;
             foreach (i; 0 .. 3)
             {
-                if (spell.effect[i] == SpellEffect.applyAreaAuraParty || spell.effect[i] == SpellEffect.applyAreaAuraPet)
+                if (spell.effect[i] == SpellEffect.applyAreaAuraParty || spell.effect[i] == SpellEffect.applyAreaAuraPet
+                        || spell.effect[i] == SpellEffect.applyAreaAuraRaid)
                     c.auraEffects[me.guid] |= cast(ubyte)(1 << i);
                 else if (spell.effect[i] == SpellEffect.applyAura)
                     foreach (guid; reached[i])

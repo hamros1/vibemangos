@@ -15,7 +15,7 @@ module dmangos.world.spells.procs;
 
 import dmangos.world.spells.aurahandlers : ProcFlag;
 import dmangos.world.data.clientdata : ProcOptions;
-import dmangos.world.spells : SpellInfo, SpellProcEvent;
+import dmangos.world.spells : familyFlagsMeet, SpellInfo, SpellProcEvent;
 
 /// How a hit that may set off procs landed (`ProcFlagsEx`).
 enum ProcEx : uint
@@ -141,7 +141,13 @@ bool procEventMatches(uint auraFlags, const(SpellProcEvent)* event, uint flags, 
 /// The spell family mask effect `i` of `spell` affects: `spell_affect`'s, else `EffectItemType`.
 ulong affectMaskOf(const(SpellInfo)* spell, size_t i) pure nothrow @nogc @safe
 {
-    return spell.casting.affectMask[i] ? spell.casting.affectMask[i] : spell.itemType[i];
+    return spell.casting.affectMask[i] || spell.casting.affectMask3[i] ? spell.casting.affectMask[i] : spell.itemType[i];
+}
+
+/// ditto: 3.3.5a's third word (0 in 1.12 and 2.4.3).
+uint affectMask3Of(const(SpellInfo)* spell, size_t i) pure nothrow @nogc @safe
+{
+    return spell.casting.affectMask3[i];
 }
 
 /**
@@ -157,9 +163,10 @@ bool effectProcsOn(const(SpellInfo)* auraSpell, size_t i, const(SpellProcEvent)*
     if (event !is null && event.familyMask[i])
         return (hit.spell.casting.spellFamilyFlags & event.familyMask[i]) != 0;
     const required = event is null ? ProcEx.none : event.procEx;
-    const mask = event !is null && event.schoolMask ? 0 : affectMaskOf(auraSpell, i);
-    if (mask)
-        return (hit.spell.casting.spellFamilyFlags & mask) != 0;
+    const ownMask = event is null || !event.schoolMask;
+    const mask = ownMask ? affectMaskOf(auraSpell, i) : 0, mask3 = ownMask ? affectMask3Of(auraSpell, i) : 0;
+    if (mask || mask3)
+        return familyFlagsMeet(hit.spell.casting, mask, mask3);
     if (required & ProcEx.triggerOnNoDamage)
         return true;
     if (required == ProcEx.none)

@@ -1796,11 +1796,11 @@ final class RemoteSpells
 
     private ulong[ushort] lastPartyHeal, lastPartyHealReply;
 
-    package(dmangos.world) bool sameAuraSubgroup(ulong controller, ulong recipient, uint groupId)
+    package(dmangos.world) bool sameAuraSubgroup(ulong controller, ulong recipient, uint groupId, bool wholeRaid = false)
     {
         auto group = world.groups.of(recipient);
         return group !is null && group.id == groupId && group.isMember(controller)
-            && group.subGroupOf(controller) == group.subGroupOf(recipient);
+            && (wholeRaid || group.subGroupOf(controller) == group.subGroupOf(recipient));
     }
 
     void partyAreaAuraArrived(ushort peer, const ref imported!"dmangos.cluster.protocol".PartyAreaAura renewal)
@@ -1808,7 +1808,10 @@ final class RemoteSpells
         import dmangos.world.cluster.replication : Replica;
         import dmangos.world.objects.updatefields : TypeId, UNIT_FIELD_HEALTH, UNIT_FIELD_SUMMONEDBY;
 
-        if (!peer || !env.canWrite() || !sameAuraSubgroup(renewal.controller, renewal.target, renewal.group))
+        const spell = env.worldData.spells.spell(renewal.spell);
+        if (!peer || !env.canWrite() || spell is null
+                || !sameAuraSubgroup(renewal.controller, renewal.target, renewal.group,
+                    imported!"dmangos.world.spells.aurahandlers".raidAreaAura(spell)))
             return;
         auto member = world.onlinePlayer(renewal.target);
         if (member is null || member.player is null || !member.player.alive || member.transferring)
@@ -1822,8 +1825,7 @@ final class RemoteSpells
         if (renewal.controller == renewal.source ? source.fields.type != TypeId.player
             : source.fields.type != TypeId.unit || source.fields.get!UNIT_FIELD_SUMMONEDBY != renewal.controller)
             return;
-        if (const spell = env.worldData.spells.spell(renewal.spell))
-            member.auras.renewPartyAreaAura(spell, renewal);
+        member.auras.renewPartyAreaAura(spell, renewal);
     }
 
 

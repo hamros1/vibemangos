@@ -101,6 +101,12 @@ final class ItemUse
             return EquipError(InventoryResult.itemNotFound, item);
         if (const result = me.player.inventory.canUse(item))
             return EquipError(result, item);
+        // 3.3.5a: a holiday's item only while its holiday is on (`HolidayId`: Brewfest's, Hallow's End's; TrinityCore
+        // 3.3.5's refusal "can't do that right now": the cores' estimate)
+        if (item.proto.holiday)
+            if (const active = env.worldData.npcs.conditions.holidayActive)
+                if (!active(item.proto.holiday))
+                    return EquipError(InventoryResult.cantDoRightNow, item);
         if (me.melee.inCombat)
             foreach (ref use; item.proto.details.spells)
                 if (const spell = env.worldData.spells.spell(use.id))

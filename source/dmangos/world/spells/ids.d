@@ -174,6 +174,64 @@ enum SpellEffect : uint
     triggerSpell2 = 151, // SPELL_EFFECT_TRIGGER_SPELL_2
     summonRafFriend = 152, // SPELL_EFFECT_SUMMON_RAF_FRIEND
     createPet = 153, // SPELL_EFFECT_CREATE_PET
+    // 3.3.5a's own, at its numbers (TrinityCore 3.3.5's SharedDefines.h names)
+    discoverTaxi = 154, // SPELL_EFFECT_DISCOVER_TAXI
+    titanGrip = 155, // SPELL_EFFECT_TITAN_GRIP
+    enchantItemPrismatic = 156, // SPELL_EFFECT_ENCHANT_ITEM_PRISMATIC
+    createItem2 = 157, // SPELL_EFFECT_CREATE_ITEM_2
+    milling = 158, // SPELL_EFFECT_MILLING
+    allowRenamePet = 159, // SPELL_EFFECT_ALLOW_RENAME_PET
+    forceCast2 = 160, // SPELL_EFFECT_FORCE_CAST_2
+    talentSpecCount = 161, // SPELL_EFFECT_TALENT_SPEC_COUNT
+    talentSpecSelect = 162, // SPELL_EFFECT_TALENT_SPEC_SELECT
+    n163 = 163, // SPELL_EFFECT_163
+    removeAura = 164, // SPELL_EFFECT_REMOVE_AURA
+    // 3.3.5a's that reuse a number 2.4.3 (or its summons here) gives another meaning: its loader moves them here
+    // (`wotlkEffect`), the number they have in 3.3.5a after each
+    jump = 165, // SPELL_EFFECT_JUMP (41)
+    jumpDest = 166, // SPELL_EFFECT_JUMP_DEST (42)
+    createRandomItem = 167, // SPELL_EFFECT_CREATE_RANDOM_ITEM (59)
+    applyAreaAuraRaid = 168, // SPELL_EFFECT_APPLY_AREA_AURA_RAID (65)
+    createManaGem = 169, // SPELL_EFFECT_CREATE_MANA_GEM (66)
+    untrainTalents = 170, // SPELL_EFFECT_UNTRAIN_TALENTS (73)
+    applyGlyph = 171, // SPELL_EFFECT_APPLY_GLYPH (74)
+    gameObjectDamage = 172, // SPELL_EFFECT_GAMEOBJECT_DAMAGE (87)
+    gameObjectRepair = 173, // SPELL_EFFECT_GAMEOBJECT_REPAIR (88)
+    gameObjectSetDestructionState = 174, // SPELL_EFFECT_GAMEOBJECT_SET_DESTRUCTION_STATE (89)
+    killCredit = 175, // SPELL_EFFECT_KILL_CREDIT (90)
+    forceDeselect = 176, // SPELL_EFFECT_FORCE_DESELECT (93)
+    castButton = 177, // SPELL_EFFECT_CAST_BUTTON (97)
+}
+
+/**
+ * 3.3.5a's effect `raw` as this server numbers it: those whose number 2.4.3 (or a summon's legacy number here) gives
+ * another meaning move past 164 (`SpellEffect.jump` and on); 112 is unused there. Others are as they are.
+ */
+uint wotlkEffect(uint raw) pure nothrow @nogc @safe
+{
+    switch (raw)
+    {
+    case 41: return SpellEffect.jump;
+    case 42: return SpellEffect.jumpDest;
+    case 59: return SpellEffect.createRandomItem;
+    case 65: return SpellEffect.applyAreaAuraRaid;
+    case 66: return SpellEffect.createManaGem;
+    case 73: return SpellEffect.untrainTalents;
+    case 74: return SpellEffect.applyGlyph;
+    case 87: return SpellEffect.gameObjectDamage;
+    case 88: return SpellEffect.gameObjectRepair;
+    case 89: return SpellEffect.gameObjectSetDestructionState;
+    case 90: return SpellEffect.killCredit;
+    case 93: return SpellEffect.forceDeselect;
+    case 97: return SpellEffect.castButton;
+    case 112: return SpellEffect.none;
+    default: return raw;
+    }
+}
+
+unittest
+{
+    assert(wotlkEffect(65) == SpellEffect.applyAreaAuraRaid && wotlkEffect(28) == 28 && wotlkEffect(157) == 157);
 }
 
 /**
@@ -486,6 +544,12 @@ enum AuraType : uint
     n278 = 278,
     n279 = 279,
     modArmorPenetrationPct = 280, // 3.3.5a's SPELL_AURA_MOD_ARMOR_PENETRATION_PCT
+    n281 = 281,
+    n282 = 282,
+    n283 = 283,
+    n284 = 284,
+    n285 = 285,
+    abilityPeriodicCrit = 286, /// 3.3.5a: the spells of its class mask's effects over time may crit (Shadowform, Pandemic)
 }
 
 /**

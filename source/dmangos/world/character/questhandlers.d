@@ -288,7 +288,19 @@ package(dmangos.world):
     {
         if (quest.daily)
             return questState(quest.id) == QuestState.none && !doneToday(quest.id) && dailiesToday() < maxDailyQuests;
+        if (quest.weekly)
+            return questState(quest.id) == QuestState.none && !doneThisWeek(quest.id);
         return questState(quest.id) == QuestState.none && (quest.repeatable || !questRewarded(quest.id));
+    }
+
+    /// 3.3.5a: whether weekly quest `id` was done this week (its week in its status's timer: `weeklyWeek`).
+    bool doneThisWeek(uint id)
+    {
+        import dmangos.world.character.quests : weeklyWeek;
+
+        if (auto q = id in me.player.questStatus)
+            return q.rewarded && q.timer == weeklyWeek(env.unixTime);
+        return false;
     }
 
     /// 2.4.3: whether daily quest `id` was done today (its day in its status's timer: `dailyDay`).
@@ -346,7 +358,7 @@ package(dmangos.world):
     {
         if (questState(quest.id) != QuestState.none)
             return invalidAlreadyOn;
-        if (!quest.daily && !quest.repeatable && questRewarded(quest.id))
+        if (!quest.daily && !quest.weekly && !quest.repeatable && questRewarded(quest.id))
             return invalidAlreadyDone;
         if (quest.requiredRaces && !(quest.requiredRaces & (1u << (me.player.data.race - 1))))
             return invalidWrongRace;
@@ -455,7 +467,7 @@ package(dmangos.world):
         }
         if (!quest.autoComplete && questState(quest.id) != QuestState.complete)
             return false;
-        if (questRewarded(quest.id) && !quest.repeatable && !quest.daily)
+        if (questRewarded(quest.id) && !quest.repeatable && !quest.daily && !quest.weekly)
             return false;
         foreach (i; 0 .. questObjectives)
             if (quest.reqItemCount[i] && me.player.inventory.count(quest.reqItemId[i]) < quest.reqItemCount[i])
@@ -542,7 +554,7 @@ package(dmangos.world):
                 enum uint lowLevelHideDiff = 4; // levels below the player a quest still shows as available
                 if (quest.autoComplete)
                     next = DialogStatus.rewardRep;
-                else if (quest.daily) // 2.4.3: a daily's blue "!" (CMaNGOS-tbc `DIALOG_STATUS_AVAILABLE_REP`)
+                else if (quest.daily || quest.weekly) // 2.4.3: a daily's blue "!" (CMaNGOS-tbc `DIALOG_STATUS_AVAILABLE_REP`)
                     next = DialogStatus.availableRep;
                 else if (me.player.data.level <= quest.levelFor(me.player.data.level) + lowLevelHideDiff)
                     next = DialogStatus.available;
@@ -1135,7 +1147,7 @@ package(dmangos.world):
         }
         me.reputations.rewardQuestReputation(quest);
         auto q = &statusOf(quest.id);
-        q.status = quest.repeatable || quest.daily ? QuestState.none : QuestState.complete;
+        q.status = quest.repeatable || quest.daily || quest.weekly ? QuestState.none : QuestState.complete;
         q.rewarded = true;
         q.changed = true;
         if (quest.daily) // (2.4.3: its day, `dailyDay`)
@@ -1143,6 +1155,8 @@ package(dmangos.world):
             q.timer = dailyDay(env.unixTime);
             showDailies();
         }
+        else if (quest.weekly) // (3.3.5a: its week)
+            q.timer = imported!"dmangos.world.character.quests".weeklyWeek(env.unixTime);
         if (quest.charTitleId) // (2.4.3: a title, `CharTitles.dbc`'s)
             if (const title = env.clientData.charTitles.lookup(quest.charTitleId))
                 honor.learnTitle(title.bitIndex);
@@ -1403,6 +1417,11 @@ package(dmangos.world):
             return false;
         if (quest.type == questTypeRaid)
             return true;
+        // 3.3.5a: its "Raid (10)" and "Raid (25)" types (QuestInfo.dbc 88, 89), and a quest flagged for raids
+        // (`QUEST_FLAGS_RAID` 0x40: TrinityCore's; Victory in Wintergrasp, the battleground quests)
+        static if (imported!"dmangos.clientversion".isWotlk)
+            if (quest.type == 88 || quest.type == 89 || (quest.questFlags & 0x40))
+                return true;
         auto group = groups.of(me.player.guid);
         return group is null || !group.isRaid;
     }

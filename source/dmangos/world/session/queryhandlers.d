@@ -96,6 +96,14 @@ final class Queries
             me.deliver(imported!"dmangos.protocol.login".calendarPendingNone());
         }
 
+    static if (imported!"dmangos.clientversion".isWotlk)
+        /// 3.3.5a: a timer world state asks the server's time.
+        @Handles(Opcode.CMSG_UI_TIME_REQUEST, WorldState.inWorld)
+        void handleUiTimeRequest()
+        {
+            me.deliver(imported!"dmangos.protocol.login".uiTime(cast(uint) env.unixTime));
+        }
+
     @Handles(Opcode.CMSG_QUERY_TIME, WorldState.inWorld)
     void handleQueryTime()
     {

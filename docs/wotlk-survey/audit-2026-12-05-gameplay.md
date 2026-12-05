@@ -34,6 +34,31 @@ matches the client slot for slot, and no unhandled opcode disconnects the client
   achievements, the Dungeon Finder, Wintergrasp.
 - **3.x's spell data** is half read: no class masks, no third family word, no coefficients, and every value is 1 low.
 
+## Status (2026-12-06)
+
+Fixed since the audit (the rule's source as in the tables; "the cores' estimate" in the code where only TrinityCore
+gives it):
+- **Spells:** 1.2 (base dice), 1.9 (`EffectBonusMultiplier` coefficients), 1.10 (`EffectSpellClassMask`, three words;
+  the third family word), 1.11 (targets 104, 110), 1.12 (effects 154–164 read in place, 3.3.5a's moved numbers mapped:
+  kill credit, raid area auras, create item 2, mana gems), 2.3 (aura 286: effects over time crit), 2.5 (ops 17 and 21),
+  2.6 (aura-spell columns 24–27), 3.4 (the columns above).
+- **Combat and stats:** 1.8, 1.30 and 2.11 (avoidance after diminishing returns, 3.2.0's agility), 2.2 (crit 2.2×,
+  33%), 2.10 (8% hit against a boss), 2.12 (3.1.0's diminishing-returns groups and per-spell PvP caps), 2.13, 2.14
+  (feral attack power), 2.16 (24% glancing), 2.17 (2.75× in dungeons), 2.34 (max level 80). 2.18 was wrong:
+  TrinityCore 3.3.5 reads the victim's own level, as we do.
+- **PvP:** 1.1 (the PvP byte), 1.7 and 2.29 (BattlemasterList and PvpDifficulty levels and brackets), 2.15 (season 6
+  arena rules: start at 0, K 48 to 24, 344 points up to 1500; matchmaking rating is still the team's own).
+- **World and travel:** 1.4–1.6, 1.27 (import: ships, teleports with their requirements, inns, explore triggers,
+  graveyards, instance templates; a ship with no period takes its path's round), 1.20, 2.19 (Cold Weather Flying;
+  no-fly areas refuse flying casts), 2.20 (the restricted-flight warning only for flyers, then set down).
+- **Quests:** 1.17 (quests whose take-condition converts come in, with it), 1.19, 2.27 (weeklies, reset Wednesday),
+  2.28 (honor; arena points not yet), 2.32.
+- **Items:** 1.23 (migration 13: `Flags2`, scaling, limit category, holiday; heirlooms' stats are the client's to
+  show, not yet applied), 1.28, 2.22 (limit categories "to have"; "equipped" ones not yet), 2.23, 2.24, 2.25 (arena
+  bracket; gold is still charged where the item has a price), 2.26.
+- **Pets:** 2.8 (exotic beasts), 2.9 (no loyalty).
+- **Protocol:** 2.31, 2.36 (login failure 0), 3.25 (`SMSG_UI_TIME`), 3.30 (hover height).
+
 ## 1. Blocks play, or badly wrong in ordinary play
 
 | # | finding | our code | 3.3.5a | size | source |

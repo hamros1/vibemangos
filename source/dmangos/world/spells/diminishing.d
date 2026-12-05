@@ -41,6 +41,13 @@ enum DrCategory : ubyte
     blindCyclone,
     limitOnly,      /// no levels, only the PvP cap (Hamstring)
     unstableAffliction, /// Unstable Affliction's silence (patch 2.3.0: "now subject to diminishing returns")
+    // 3.3.5a's groups beside (patch 3.1.0's)
+    openingStun,    /// Cheap Shot, Pounce
+    charge,         /// Charge's stun, its own
+    cyclone,
+    silence,
+    scatterShot,
+    entrapment,
 }
 
 /// Spell mechanics (`Mechanics`) the categories go by.
@@ -79,7 +86,9 @@ DrCategory drCategory(const ref SpellInfo spell) pure nothrow @nogc @safe
 {
     import std.algorithm.searching : canFind;
 
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (imported!"dmangos.clientversion".isWotlk)
+        return wotlkDrCategory(spell);
+    else static if (imported!"dmangos.clientversion".isTbc)
         return tbcDrCategory(spell);
     else
     {
@@ -201,6 +210,176 @@ DrCategory tbcDrCategory(const ref SpellInfo spell) pure nothrow @nogc @safe
 }
 
 /**
+ * 3.3.5a's category of `spell`, by patch 3.1.0's groups as TrinityCore 3.3.5 gives them
+ * (`SpellInfo::_LoadSpellDiminishInfo`: the cores' estimate): a few by family (Frostbite, Deep Freeze, Frost Nova,
+ * Dragon's Breath; Charge; Seduction, the curses; Pounce, Cyclone, Entangling Roots; Gouge, Blind as a fear, Cheap
+ * Shot; Scatter Shot, Entrapment, Wyvern Sting and Freezing Arrow; Turn Evil; Hungering Cold), the rest by mechanic.
+ */
+DrCategory wotlkDrCategory(const ref SpellInfo spell) pure nothrow @nogc @safe
+{
+    import std.algorithm.searching : canFind;
+
+    enum uint familyGeneric = 0, familyWarrior = 4, familyWarlock = 5, familyPriest = 6, familyRogue = 8,
+        familyHunter = 9, familyPaladin = 10, familyDeathKnight = 15;
+    enum uint mechanicDisarm = 3, mechanicRoot = 7, mechanicSilence = 9, mechanicSleep = 10, mechanicKnockout = 14,
+        mechanicPolymorph = 17, mechanicBanish = 18, mechanicShackle = 20, mechanicHorror = 24, mechanicSapped = 30;
+    const family = spell.casting.spellFamilyName, flags = spell.casting.spellFamilyFlags;
+    const uint word0 = cast(uint) flags, word1 = cast(uint)(flags >> 32), word2 = spell.casting.spellFamilyFlags3;
+    const icon = spell.casting.spellIconId, visual = spell.casting.spellVisual;
+    switch (family)
+    {
+    case familyGeneric:
+        if (visual == 2816 && icon == 15) // the demons' charges (Infernal Awakening)
+            return DrCategory.controlledStun;
+        if (spell.id == 47481) // Gnaw
+            return DrCategory.controlledStun;
+        break;
+    case familyMage:
+        if (word1 & 0x8000_0000) // Frostbite
+            return DrCategory.triggerRoot;
+        if (visual == 12297) // Shattered Barrier
+            return DrCategory.triggerRoot;
+        if (icon == 2939 && visual == 9963) // Deep Freeze
+            return DrCategory.controlledStun;
+        if (icon == 193) // Frost Nova, the Water Elemental's Freeze
+            return DrCategory.immobilize;
+        if (word0 & 0x80_0000)
+            return DrCategory.dragonsBreath;
+        break;
+    case familyWarrior:
+        if (word0 & 0x2) // Hamstring
+            return DrCategory.limitOnly;
+        if (word0 & 0x100_0000)
+            return DrCategory.charge;
+        break;
+    case familyWarlock:
+        if ((word0 & 0x8000_0000) || (word1 & 0x200)) // the curses
+            return DrCategory.limitOnly;
+        if (word1 & 0x1000_0000) // Seduction
+            return DrCategory.fear;
+        break;
+    case familyDruid:
+        if (word0 & 0x2_0000) // Pounce
+            return DrCategory.openingStun;
+        if (word1 & 0x20)
+            return DrCategory.cyclone;
+        if (word0 & 0x200) // Entangling Roots, Nature's Grasp
+            return DrCategory.immobilize;
+        if (word0 & 0x400) // Faerie Fire
+            return DrCategory.limitOnly;
+        break;
+    case familyRogue:
+        if (word0 & 0x8) // Gouge
+            return DrCategory.knockoutPolymorphSapped;
+        if (word0 & 0x100_0000) // Blind
+            return DrCategory.fear;
+        if (word0 & 0x400) // Cheap Shot
+            return DrCategory.openingStun;
+        if (icon == 163) // Crippling Poison
+            return DrCategory.limitOnly;
+        break;
+    case familyHunter:
+        if ((word0 & 0x400) && icon == 538) // Hunter's Mark
+            return DrCategory.limitOnly;
+        if ((word0 & 0x4_0000) && icon == 132)
+            return DrCategory.scatterShot;
+        if (visual == 7484 && icon == 20)
+            return DrCategory.entrapment;
+        if (((word1 & 0x1000) && icon == 1721) || (word0 & 0x8)) // Wyvern Sting, Freezing Arrow
+            return DrCategory.knockoutPolymorphSapped;
+        break;
+    case familyPaladin:
+        if (word0 & 0x10_0000) // Judgement of Justice
+            return DrCategory.limitOnly;
+        if ((word1 & 0x80_4000) && icon == 309) // Turn Evil
+            return DrCategory.fear;
+        break;
+    case familyShaman:
+        if (word2 & 0x4000) // Storm, Earth and Fire's Earthgrab
+            return DrCategory.none;
+        break;
+    case familyDeathKnight:
+        if (icon == 2797) // Hungering Cold
+            return DrCategory.knockoutPolymorphSapped;
+        if ((word0 & 0x1000_0000) && icon == 2285) // Mark of Blood
+            return DrCategory.limitOnly;
+        break;
+    default:
+        break;
+    }
+    bool has(uint mechanic)
+    {
+        return spell.casting.mechanic == mechanic || spell.casting.effectMechanic[0] == mechanic
+            || spell.casting.effectMechanic[1] == mechanic || spell.casting.effectMechanic[2] == mechanic;
+    }
+    const triggered = procStuns.canFind(spell.id);
+    if (has(mechanicCharm))
+        return DrCategory.charm;
+    if (has(mechanicSilence))
+        return DrCategory.silence;
+    if (has(mechanicSleep))
+        return DrCategory.sleep;
+    if (has(mechanicSapped) || has(mechanicPolymorph) || has(mechanicShackle) || (has(mechanicKnockout) && icon != 292))
+        return DrCategory.knockoutPolymorphSapped; // (3.1.0's "disorient"; not Blast Wave)
+    if (has(mechanicDisarm))
+        return DrCategory.disarm;
+    if (has(mechanicFear))
+        return DrCategory.fear;
+    if (has(mechanicStun))
+        return triggered ? DrCategory.triggerStun : DrCategory.controlledStun;
+    if (has(mechanicBanish))
+        return DrCategory.banish;
+    if (has(mechanicRoot))
+        return triggered ? DrCategory.triggerRoot : DrCategory.immobilize;
+    if (has(mechanicHorror))
+        return DrCategory.deathCoil;
+    return DrCategory.none;
+}
+
+/**
+ * 3.3.5a: the longest an aura of `spell` lasts on a player in PvP, by its category (`cappedInPvp`): 10 seconds, but
+ * Wyvern Sting's, Repentance's and Banish's 6, Curse of Tongues' 12, Faerie Fire's 40 (patch 3.1), Hunter's Mark's
+ * and Curse of the Elements' 120 (TrinityCore 3.3.5: the cores' estimate). Earlier versions: `pvpCapMs`.
+ */
+int pvpCapOf(const ref SpellInfo spell) pure nothrow @nogc @safe
+{
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        enum uint familyWarlock = 5, familyHunter = 9, familyPaladin = 10;
+        const flags = spell.casting.spellFamilyFlags;
+        const uint word0 = cast(uint) flags, word1 = cast(uint)(flags >> 32), word2 = spell.casting.spellFamilyFlags3;
+        switch (spell.casting.spellFamilyName)
+        {
+        case familyDruid:
+            if (word0 & 0x400)
+                return 40_000;
+            break;
+        case familyHunter:
+            if (word1 & 0x1000)
+                return 6_000;
+            if (word0 & 0x400)
+                return 120_000;
+            break;
+        case familyPaladin:
+            if (word0 & 0x4)
+                return 6_000;
+            break;
+        case familyWarlock:
+            if (word1 & 0x800_0000)
+                return 6_000;
+            if (word2 & 0x800)
+                return 12_000;
+            if (word1 & 0x200)
+                return 120_000;
+            break;
+        default:
+            break;
+        }
+    }
+    return pvpCapMs;
+}
+
+/**
  * 2.4.3: whether a category's auras last at most `pvpCap` on a player (patch 2.0.1's ten seconds; CMaNGOS-tbc
  * `IsDiminishingReturnsGroupDurationLimited`; docs/VERSIONS.md says 12 s, which wants a primary source).
  */
@@ -208,10 +387,16 @@ bool cappedInPvp(DrCategory category) pure nothrow @nogc @safe
 {
     import std.algorithm.comparison : among;
 
+    // (3.3.5a: not Dragon's Breath, Charge, Scatter Shot, the silences or the disarms; Cyclone, the opening stuns,
+    // Entrapment and the horrors: TrinityCore 3.3.5's limited groups)
     with (DrCategory)
-        return imported!"dmangos.clientversion".isTbc && category.among(controlledStun, triggerStun, kidneyShot, sleep,
-            immobilize, triggerRoot, fear, charm, knockoutPolymorphSapped, freezingTrap, blindCyclone, banish,
-            limitOnly, dragonsBreath) != 0;
+        static if (imported!"dmangos.clientversion".isWotlk)
+            return category.among(controlledStun, triggerStun, openingStun, cyclone, sleep, immobilize, triggerRoot,
+                fear, charm, knockoutPolymorphSapped, banish, entrapment, deathCoil, limitOnly) != 0;
+        else
+            return imported!"dmangos.clientversion".isTbc && category.among(controlledStun, triggerStun, kidneyShot,
+                sleep, immobilize, triggerRoot, fear, charm, knockoutPolymorphSapped, freezingTrap, blindCyclone,
+                banish, limitOnly, dragonsBreath) != 0;
 }
 
 /// ditto
@@ -236,12 +421,13 @@ struct DiminishingReturns
      * unit is immune to it; `level` says which (0 to 3). Nothing changes for an aura of no category or of no
      * duration.
      */
-    int apply(DrCategory category, int durationMs, MonoTime now, out uint level) pure nothrow @nogc @safe
+    int apply(DrCategory category, int durationMs, MonoTime now, out uint level, int capMs = pvpCapMs) pure nothrow
+        @nogc @safe
     {
         if (category == DrCategory.none || durationMs <= 0)
             return durationMs;
-        if (cappedInPvp(category) && durationMs > pvpCapMs)
-            durationMs = pvpCapMs;
+        if (cappedInPvp(category) && durationMs > capMs)
+            durationMs = capMs;
         if (category == DrCategory.limitOnly)
             return durationMs;
         auto entry = &entries[category];

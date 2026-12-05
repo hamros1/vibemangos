@@ -4,6 +4,7 @@
 
     tools/world/import-trinity.py SOURCE TARGET -- MARIADB [CONNECTION OPTIONS ...]
     tools/world/import-trinity.py --behavior-only [--dry-run] TBCDB SOURCE TARGET -- MARIADB ...  (see behavior_only)
+    tools/world/import-trinity.py --travel-only SOURCE TARGET -- MARIADB ...  (see travel)
 
 SOURCE is a TrinityCore 3.3.5 world database, only read. TARGET is ours, made from TBC-DB (import.py). In a creature
 kind, item or quest it has already, TrinityCore's values win but not what points elsewhere (KEPT); other rows it has
@@ -209,6 +210,8 @@ def drop_broken_references(db, target):
 def quest_columns():
     """Our quest columns from TrinityCore's quest tables: q, a (addon), o (offer), r (request), d (details)."""
     columns = {
+        'required_condition': 'IFNULL((SELECT k.condition_id FROM {target}.trinity_condition k WHERE k.source_type = 19 '
+                              'AND k.source_entry = q.ID), 0)',
         'id': 'q.ID', 'method': 'q.QuestType', 'zone_or_sort': 'q.QuestSortID', 'min_level': 'q.MinLevel',
         'max_level': 'IF(IFNULL(a.MaxLevel, 0) > 0, a.MaxLevel, 255)', 'quest_level': 'q.QuestLevel', 'type': 'q.QuestInfoID',
         'required_classes': 'IFNULL(a.AllowableClasses, 0)', 'required_races': 'q.AllowableRaces',
@@ -234,6 +237,9 @@ def quest_columns():
         'point_map_id': 'q.POIContinent', 'point_x': 'q.POIx', 'point_y': 'q.POIy', 'point_option': 'q.POIPriority',
         'incomplete_emote': 'IFNULL(r.EmoteOnIncomplete, 0)', 'incomplete_emote_delay': 'IFNULL(r.EmoteOnIncompleteDelay, 0)',
         'complete_emote': 'IFNULL(r.EmoteOnComplete, 0)', 'complete_emote_delay': 'IFNULL(r.EmoteOnCompleteDelay, 0)',
+        # Honor as that many honorable kills' worth at the player's level (TrinityCore's `RewardKillHonor`); its
+        # group size.
+        'reward_honorable_kills': 'ROUND(q.RewardKillHonor)', 'suggested_players': 'q.SuggestedGroupNum',
     }
     for i in range(1, 5):
         columns.update({
@@ -264,10 +270,12 @@ def quest_rows(source):
 
 
 def quest_where(source, target):
-    """The quests TARGET lacks that its rules can hold: not one with a condition, or a fifth required item."""
+    """The quests TARGET lacks that its rules can hold: not one whose condition to take it (19) has no like of ours
+    (`conditions`), or with a fifth required item. (Its condition to show its mark, 20, is the client's display
+    only: our mark follows whether it can be taken.)"""
     return (f'q.ID NOT IN (SELECT id FROM {target}.quest) AND q.RequiredItemId5 = 0 AND q.RequiredItemId6 = 0 '
-            f'AND q.RequiredPlayerKills = 0 AND q.ID NOT IN (SELECT SourceEntry FROM {source}.conditions '
-            'WHERE SourceTypeOrReferenceId IN (19, 20))')
+            f'AND q.RequiredPlayerKills = 0 AND q.ID NOT IN (SELECT source_entry FROM {target}.trinity_condition '
+            'WHERE source_type = 19 AND condition_id IS NULL)')
 
 
 def quests(db, source, target):
@@ -1044,6 +1052,7 @@ def preferred(db, source, target):
     prefer(db, target, 'item_def', item_columns(db, source), f'{source}.item_template t',
            f't.entry IN (SELECT id FROM {target}.item_def)', 't.entry')
     columns = quest_columns()
+    del columns['required_condition']  # (ours stays: TrinityCore's conditions are made later, for added quests)
     # Ours may have special flags of its own past TrinityCore's two (repeatable, explore or event).
     columns['special_flags'] = f"(SELECT y.special_flags & ~3 FROM {target}.quest y WHERE y.id = q.ID) | ({columns['special_flags']})"
     prefer(db, target, 'quest', columns, quest_rows(source),
@@ -1247,8 +1256,8 @@ class Conditions:
 
 
 # The sources (TrinityCore's SourceTypeOrReferenceId) whose conditions come: the loot lists (LISTS), gossip menus'
-# texts (14) and options (15), and wares (23).
-CONDITIONED = (1, 2, 4, 5, 8, 10, 11, 14, 15, 23)
+# texts (14) and options (15), quests to take (19), and wares (23).
+CONDITIONED = (1, 2, 4, 5, 8, 10, 11, 14, 15, 19, 23)
 
 
 def conditions(db, source, target, events):
@@ -1445,12 +1454,60 @@ def prefer(db, target, table, columns, rows, where, key):
 
 
 def add(db, source, target, table, columns, rows, where, label=None):
-    values = ', '.join(columns.values()).replace('{source}', source)
+    values = ', '.join(columns.values()).replace('{source}', source).replace('{target}', target)
     before = int(db.value(f'SELECT COUNT(*) FROM {target}.{table}'))
     db.run(f"INSERT INTO {target}.{table} ({', '.join(f'`{c}`' for c in columns)}) SELECT {values} FROM {rows} WHERE {where}")
     added = int(db.value(f'SELECT COUNT(*) FROM {target}.{table}')) - before
     print(f'{label or table}: {added} added')
     return added
+
+
+def travel(db, source, target):
+    """What takes a player to Northrend, into its dungeons, to its inns and back from death there: TrinityCore's
+    rows that TARGET lacks (its ships, area trigger teleports with their access requirements, inns, explore
+    objectives, graveyard links, instance templates). Ours are kept where both have one."""
+    # Ships: their period is left to the server (0: the path's own round, as TrinityCore computes it).
+    add(db, source, target, 'transport', {'gameobject_def_id': 't.entry', 'name': 'LEFT(t.name, 255)', 'period': '0'},
+        f'{source}.transports t', f't.entry NOT IN (SELECT gameobject_def_id FROM {target}.transport) '
+        f'AND t.entry IN (SELECT id FROM {target}.gameobject_def WHERE type = 15)')
+    # Teleports, with the normal (0) and heroic (1) difficulty's requirements of their map.
+    add(db, source, target, 'area_trigger_teleport',
+        {'area_trigger_id': 't.ID', 'name': "IFNULL(t.Name, '')", 'required_level': 'IFNULL(n.level_min, 0)',
+         'required_item': 'IFNULL(n.item, 0)', 'required_item_2': 'IFNULL(n.item2, 0)',
+         'required_item_heroic': 'IFNULL(h.item, 0)', 'required_item_heroic_2': 'IFNULL(h.item2, 0)',
+         'required_quest_id': 'IFNULL(IF(n.quest_done_A, n.quest_done_A, n.quest_done_H), 0)',
+         'required_quest_id_heroic': 'IFNULL(IF(h.quest_done_A, h.quest_done_A, h.quest_done_H), 0)',
+         'target_map': 't.target_map', 'target_x': 't.target_position_x', 'target_y': 't.target_position_y',
+         'target_z': 't.target_position_z', 'target_orientation': 't.target_orientation', 'condition_id': '0',
+         'failed_text': "IFNULL(n.quest_failed_text, '')"},
+        f'{source}.areatrigger_teleport t '
+        f'LEFT JOIN {source}.access_requirement n ON n.mapId = t.target_map AND n.difficulty = 0 '
+        f'LEFT JOIN {source}.access_requirement h ON h.mapId = t.target_map AND h.difficulty = 1',
+        f't.ID NOT IN (SELECT area_trigger_id FROM {target}.area_trigger_teleport)')
+    add(db, source, target, 'area_trigger_tavern', {'area_trigger_id': 't.id', 'name': "IFNULL(t.name, '')"},
+        f'{source}.areatrigger_tavern t', f't.id NOT IN (SELECT area_trigger_id FROM {target}.area_trigger_tavern)')
+    add(db, source, target, 'quest_area_trigger', {'area_trigger_id': 't.id', 'quest_id': 't.quest'},
+        f'{source}.areatrigger_involvedrelation t',
+        f't.id NOT IN (SELECT area_trigger_id FROM {target}.quest_area_trigger) '
+        f'AND t.quest IN (SELECT id FROM {target}.quest)')
+    # Graveyards by zone (link kind 0); TrinityCore's factions are ours (0 both, 469 Alliance, 67 Horde).
+    add(db, source, target, 'graveyard_zone',
+        {'safe_location_id': 't.ID', 'ghost_location': 't.GhostZone', 'link_kind': '0', 'faction': 't.Faction'},
+        f'{source}.graveyard_zone t', f'(t.ID, t.GhostZone) NOT IN '
+        f'(SELECT safe_location_id, ghost_location FROM {target}.graveyard_zone WHERE link_kind = 0)')
+    # Instances: the server takes their ghost entrances from Map.dbc; their caps and resets from the client too.
+    add(db, source, target, 'instance_template',
+        {'map': 't.map', 'max_players': '0', 'reset_delay': '0', 'ghost_entrance_map': '0', 'script_name': "''",
+         'ghost_entrance_x': '0', 'mount_allowed': 't.allowMount', 'ghost_entrance_y': '0'},
+        f'{source}.instance_template t', f't.map NOT IN (SELECT map FROM {target}.instance_template)')
+
+
+def travel_only(args):
+    """`--travel-only SOURCE TARGET -- MARIADB ...`: only `travel`'s rows, into a TARGET made already."""
+    if len(args) < 4 or args[2] != '--':
+        sys.exit(__doc__)
+    source, target, client = args[0], args[1], args[3:]
+    travel(importlib.import_module('import').Db(client), source, target)
 
 
 def behavior_only(args):
@@ -1488,6 +1545,8 @@ def behavior_only(args):
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == '--behavior-only':
         return behavior_only(sys.argv[2:])
+    if len(sys.argv) > 1 and sys.argv[1] == '--travel-only':
+        return travel_only(sys.argv[2:])
     if len(sys.argv) < 5 or sys.argv[3] != '--':
         sys.exit(__doc__)
     source, target, client = sys.argv[1], sys.argv[2], sys.argv[4:]
@@ -1562,6 +1621,7 @@ def main():
     quests(db, source, target)
     gossip(db, source, target)
     area_spells(db, source, target)
+    travel(db, source, target)
     behavior(db, source, target)
     levels(db, source, target)
     equipment(db, source, target)

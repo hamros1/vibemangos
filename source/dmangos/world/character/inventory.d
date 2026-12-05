@@ -867,10 +867,16 @@ final class Inventory
     /// How many of `entry` there are: in the backpack, worn, in bags and the keyring; with the bank, if asked.
     uint count(uint entry, bool inBank = false, const Item skip = null) const
     {
+        return countWhere((const Item item) => item.entry == entry, inBank, skip);
+    }
+
+    /// ditto, of every item for which `wanted` is true (3.3.5a's limit categories: all of one category)
+    uint countWhere(scope bool delegate(const Item) wanted, bool inBank = false, const Item skip = null) const
+    {
         uint n;
         void add(const Item item)
         {
-            if (item !is null && item !is skip && item.entry == entry)
+            if (item !is null && item !is skip && wanted(item))
                 n += item.count;
         }
 
@@ -1211,7 +1217,27 @@ final class Inventory
                 return InventoryResult.cantCarryMoreOfThis;
             }
         }
-        return InventoryResult.ok;
+        return limitCategoryRoom(*proto, count, skip, noSpace);
+    }
+
+    /**
+     * 3.3.5a: room in the item's limit category (`ItemLimitCategory.dbc`, one "to have": Healthstones, Mana Gems,
+     * one of each kind of conjured cake). All its kinds count together, the bank too (TrinityCore 3.3.5
+     * `CanTakeMoreSimilarItems`: the cores' estimate of the rule; its result is the plain "can't carry more").
+     */
+    private InventoryResult limitCategoryRoom(const ref ItemTemplate proto, uint count, const Item skip,
+        uint* noSpace) const
+    {
+        const limit = proto.limitCategory ? world.itemLimitHave.get(proto.limitCategory, 0) : 0;
+        if (!limit)
+            return InventoryResult.ok;
+        const category = proto.limitCategory;
+        const current = countWhere((const Item item) => item.proto.limitCategory == category, true, skip);
+        if (current + count <= limit)
+            return InventoryResult.ok;
+        if (noSpace)
+            *noSpace = current + count - limit;
+        return InventoryResult.cantCarryMoreOfThis;
     }
 
     /// Where `count` new items of `entry` would go.

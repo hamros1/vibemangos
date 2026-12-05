@@ -164,7 +164,14 @@ uint spellDamage(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uin
         const victimCrit = victimAuras is null || weapon ? 0 : spellCritTaken(*victimAuras, school); // Winter's Chill
         // (2.4.3's resilience: a spell's crit less often, and less; a weapon's has it in its melee roll)
         const resilience = weapon ? 0 : target.resilience[2];
-        crit = !how.periodic && !(spell.attributesEx2 & spellAttrEx2CantCrit)
+        // (3.3.5a: an effect over time may crit where the caster's `abilityPeriodicCrit` takes it: Shadowform's
+        // Shadow Word: Pain and Vampiric Touch, Pandemic's Corruption; a spell's crit chance, for half again)
+        static if (imported!"dmangos.clientversion".isWotlk)
+            const periodicCrits = how.periodic && caster.unit.auraSet !is null
+                && caster.unit.auraSet.affecting(imported!"dmangos.world.spells.ids".AuraType.abilityPeriodicCrit, *spell);
+        else
+            enum periodicCrits = false;
+        crit = (!how.periodic || periodicCrits) && !(spell.attributesEx2 & spellAttrEx2CantCrit)
             && uniform01(map.random) * 100 < caster.critChance(spell, victim) + victimCrit - resilience; // (a weapon's has the victim's in it)
         if (crit)
         {

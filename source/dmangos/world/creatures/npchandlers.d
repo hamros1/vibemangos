@@ -993,6 +993,9 @@ package(dmangos.world):
             return false;
         if (!(proto.allowableRace & raceMask))
             return false;
+        if (!proto.sideAllows(env.clientData.teamForRace(me.player.data.race) == imported!"dmangos.world.data.clientdata".Team.alliance)
+                && !me.player.hasFlag(imported!"dmangos.world.character.player".PlayerFlags.gm))
+            return false;
         if (!proto.requiredReputationFaction && proto.requiredReputationRank > rankNeutral)
             return false;
         return !vendorItem.conditionId || conditionMet(vendorItem.conditionId, vendor);
