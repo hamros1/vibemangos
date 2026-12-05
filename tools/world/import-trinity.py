@@ -246,16 +246,34 @@ def quests(db, source, target):
     db.run(f'DROP TABLE {target}.added_quest')
 
 
-def trade(db, source, target):
-    """What the added creatures sell and teach."""
+def vendors(db, source, target, sold, label=None):
+    """TrinityCore's wares of the creatures `sold` (a condition on its rows, `t`) as our vendor lists: one row an item
+    (its first slot, its greatest count and restock, its least extended cost), none with a condition, of no item here."""
     free = ('NOT EXISTS (SELECT 1 FROM {source}.conditions c WHERE c.SourceTypeOrReferenceId = 23 '
             'AND c.SourceGroup = t.entry AND c.SourceEntry = t.item)').format(source=source)
-    sold = f't.entry IN (SELECT id FROM {target}.added_creature)'
     add(db, source, target, 'vendor_item', {
         'creature_def_id': 't.entry', 'item_id': 't.item', 'max_count': 't.maxcount', 'restock_seconds': 't.incrtime',
         'slot': 'ROW_NUMBER() OVER (PARTITION BY t.entry ORDER BY t.slot, t.item) - 1', 'extended_cost': 't.ExtendedCost'},
         f'(SELECT entry, MIN(slot) slot, item, MAX(maxcount) maxcount, MAX(incrtime) incrtime, MIN(ExtendedCost) ExtendedCost '
-        f'FROM {source}.npc_vendor GROUP BY entry, item) t', f'{sold} AND {free} AND t.item IN (SELECT id FROM {target}.item_def)')
+        f'FROM {source}.npc_vendor GROUP BY entry, item) t', f'{sold} AND {free} AND t.item IN (SELECT id FROM {target}.item_def)',
+        label)
+
+
+def old_vendors(db, source, target):
+    """The vendors TARGET has already (TBC-DB's) sell as TrinityCore's do on 3.3.5a: its list for each, in place of theirs
+    (their own rows and their shared list; 3.3.5a's extended costs, not 2.4.3's). One TrinityCore sells nothing at keeps
+    its own."""
+    old = (f'SELECT DISTINCT entry FROM {source}.npc_vendor WHERE entry IN (SELECT id FROM {target}.creature_def) '
+           f'AND entry NOT IN (SELECT id FROM {target}.added_creature)')
+    db.run(f'DELETE FROM {target}.vendor_item WHERE creature_def_id IN ({old})')
+    db.run(f'UPDATE {target}.creature_def SET vendor_template_id = 0 WHERE id IN ({old})')
+    vendors(db, source, target, f't.entry IN ({old})', 'vendor_item (old vendors)')
+
+
+def trade(db, source, target):
+    """What the added creatures sell and teach."""
+    sold = f't.entry IN (SELECT id FROM {target}.added_creature)'
+    vendors(db, source, target, sold)
     left = db.value(f'SELECT COUNT(*) FROM {source}.npc_vendor t WHERE {sold}')
     have = db.value(f'SELECT COUNT(*) FROM {target}.vendor_item WHERE creature_def_id IN (SELECT id FROM {target}.added_creature)')
     print(f'vendor_item: {int(left) - int(have)} rows left out (a condition, a shared list, a second price, or no such item)')
@@ -1273,6 +1291,7 @@ def main():
     old_items(db, source, target)
     loot(db, source, target)
     trade(db, source, target)
+    old_vendors(db, source, target)
     old_trainers(db, source, target)
     quests(db, source, target)
     gossip(db, source, target)
