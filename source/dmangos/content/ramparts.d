@@ -331,6 +331,7 @@ struct Herald
           first: span(2000), every: span(40000, 50000) },
     ];
     // In the air: fireballs, guided by the rider's mark, and the circuit of perches.
+    // own timers: an air fireball's spell and target follow the rider's mark, which a declared ability cannot say.
     enum Step : ubyte { airFireball, circle, drop }
     enum Point : uint { drop = 501, perch, ground }
     // ScriptDev2's reconstruction of the drop-off, flight circuit and landing on the platform.

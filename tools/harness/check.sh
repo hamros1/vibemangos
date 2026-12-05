@@ -77,6 +77,8 @@ stage "no server opcode sent outside dmangos.protocol; its writers against tools
 python3 "$REPO/tools/harness/protocol-lint.py" || { echo "FAIL: the packets built outside dmangos.protocol changed (docs/PROTOCOL.md, \"The packet rule\")"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 stage "functions over 120 lines, against tools/harness/length-uses.txt"
 python3 "$REPO/tools/harness/length-lint.py" || { echo "FAIL: a function grew past its recorded length (docs/DESIGN-AUDIT.md, C5)"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
+stage "old script forms (numbered signals, hand timers, sight distances), against tools/harness/script-style-uses.txt"
+python3 "$REPO/tools/harness/script-style-lint.py" || { echo "FAIL: a script uses an old form more (docs/SCRIPTING.md, \"Writing a boss\")"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 stage "the script API, against tools/harness/script-api.txt"
 python3 "$REPO/tools/harness/api-lint.py" || { echo "FAIL: the script API changed (docs/SCRIPTING.md, \"The API is frozen\")"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 stage "the 2.4.3 world server compiles (dub configuration worldserver-tbc: version ClientTbc; docs/VERSIONS.md)"
