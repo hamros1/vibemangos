@@ -60,7 +60,17 @@ TABLES = [
     dict(name='combat_condition', upstream='combat_condition', columns=[
         dict(name='id', sql='int(11)', key=True, default=None, null=False, src=['Id']),
         dict(name='world_state_expression_id', sql='int(11)', key=False, default='0', null=False, src=['WorldStateExpressionID']),
+        dict(name='self_condition_id', sql='int(11)', key=False, default='0', null=False, src=['SelfConditionID'], since=7),
+        dict(name='target_condition_id', sql='int(11)', key=False, default='0', null=False, src=['TargetConditionID'],
+             since=7),
     ]),
+    # Up to eight tests of a unit (UnitCondition): a variable (12 its health percent, ...), a comparison (1 =, 2 !=,
+    # 3 <, 4 <=, 5 >, 6 >=) and a value; all must hold, or any one with flag 1.
+    dict(name='unit_condition', upstream='unit_condition', since=7, columns=[
+        dict(name='id', sql='int(11)', key=True, default=None, null=False, src=['Id']),
+        dict(name='flags', sql='int(10) unsigned', key=False, default='0', null=False, src=['Flags']),
+    ] + [dict(name=f'{c}_{i}', sql='int(11)' if c == 'value' else 'int(10) unsigned', key=False, default='0',
+              null=False, src=[f'{c.title()}_{i}']) for c in ('variable', 'op', 'value') for i in range(8)]),
     dict(name='creature_ai_event', upstream='creature_ai_scripts', columns=[
         dict(name='id', sql='int(10) unsigned', key=True, default=None, null=False, src=['id']),
         dict(name='creature_def_id', sql='int(11)', key=False, default='0', null=False, src=['creature_id']),

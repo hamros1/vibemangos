@@ -1277,6 +1277,29 @@ private:
     private uint spellListChosen;  /// its script's list instead of its template's (raid scripts); 0: its template's
 
     /// Its script's spell list from now (0: its template's again); the list's timers start afresh.
+    /**
+     * `unit`'s value of a unit condition's variable (`UnitCondition`), tested against `tested`; false: one not known
+     * here, so its test holds. Known: 12 health percent, 13 mana percent, 17, 20 and 76 an aura of the spell tested
+     * (helpful, harmful or either: any aura of it), 44 the enemies the creature itself fights (its threat list).
+     */
+    private bool conditionVariable(UnitRef unit, uint variable, long tested, out long value)
+    {
+        if (!unit)
+            return false;
+        switch (variable)
+        {
+        case 12: value = unit.healthPercent; return true;
+        case 13: value = unit.manaPercent; return true;
+        case 17, 20, 76: value = tested > 0 && unit.hasAuraOf(cast(uint) tested) ? tested : 0; return true;
+        case 44:
+            if (unit.creature !is me)
+                return false;
+            value = threat.length;
+            return true;
+        default: return false;
+        }
+    }
+
     package void chooseSpellList(uint id)
     {
         if (id == spellListChosen)
@@ -1328,7 +1351,9 @@ private:
         bool ready(size_t i, const ref SpellListEntry e)
         {
             return spellListTimers[i] <= 0
-                && (!e.worldStateExpression || lore.worldStateExpressionMet(world, e.worldStateExpression));
+                && (!e.worldStateExpression || lore.worldStateExpressionMet(world, e.worldStateExpression))
+                && e.self.holds((v, t, out x) => conditionVariable(UnitRef.of(me, world), v, t, x))
+                && e.target.holds((v, t, out x) => conditionVariable(world.unit(victim), v, t, x));
         }
 
         size_t pick = size_t.max;
