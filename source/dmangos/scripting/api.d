@@ -1591,6 +1591,9 @@ struct SpellRule
     /// at a database target its centre is the spell's `spell_target_position` (Sapphiron's Frost Breath).
     bool areaSeenFromCenter;
 
+    /// A self-inflicted power burn whose base points are damage and whose multiplier is power lost per damage.
+    bool burnsOwnPowerPerDamage;
+
     /// A creature's area of it reaches one of those in it, at random (Kurinnaxx's Sand Trap: one player).
     bool areaOneAtRandom;
 

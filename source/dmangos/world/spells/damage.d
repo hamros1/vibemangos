@@ -889,9 +889,18 @@ void powerBurn(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef vic
     if (kind < 0 || kind > Power.happiness || value <= 0 || !victim || !victim.alive
             || !unitPower(victim, cast(Power) kind, now))
         return;
+    const multiplier = effectMultiplier(caster, spell, i);
+    if (caster.guid == victim.combatGuid && caster.lore.scripts.rule(spell.id).burnsOwnPowerPerDamage && multiplier > 0)
+    {
+        import std.algorithm.comparison : min;
+        const lost = min(now, cast(uint)(value * multiplier));
+        changeUnitPower(caster, victim, cast(Power) kind, -cast(int)lost);
+        spellDamage(caster, spell, victim, cast(uint)(lost / multiplier), spell.casting.school, SpellDamage(false));
+        return;
+    }
     const burned = now < value ? now : cast(uint) value;
     changeUnitPower(caster, victim, cast(Power) kind, -cast(int) burned);
-    const damage = cast(uint)(burned * effectMultiplier(caster, spell, i));
+    const damage = cast(uint)(burned * multiplier);
     if (victim.combatGuid != caster.guid && mayHurt(caster, victim))
         spellDamage(caster, spell, victim, damage, spell.casting.school, SpellDamage(false));
 }

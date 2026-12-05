@@ -424,8 +424,10 @@ final class Procs
     {
         switch (aura.type(i))
         {
-        case AuraType.procTriggerSpell:
+        case AuraType.procTriggerSpell, AuraType.procTriggerSpellWithValue:
             auto c = ProcCast(aura.spell.triggerSpell[i], other ? other.combatGuid : me.player.guid);
+            if (aura.type(i) == AuraType.procTriggerSpellWithValue)
+                c.custom = CustomValues.first(aura.amount[i]);
             if (!me.classRules.procTrigger(aura, i, hit, other, c))
                 return false;
             const trigger = env.worldData.spells.spell(c.spell);

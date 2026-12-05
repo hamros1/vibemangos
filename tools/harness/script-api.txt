@@ -883,6 +883,7 @@ dmangos.scripting.api.SpellRule struct
 dmangos.scripting.api.SpellRule.areaOneAtRandom variable b
 dmangos.scripting.api.SpellRule.areaSeenFromCenter variable b
 dmangos.scripting.api.SpellRule.auraStacksAtDistance variable PFfZk
+dmangos.scripting.api.SpellRule.burnsOwnPowerPerDamage variable b
 dmangos.scripting.api.SpellRule.channelPulseEffect variable g
 dmangos.scripting.api.SpellRule.effectChances variable G3h
 dmangos.scripting.api.SpellRule.facesTaunter variable b
