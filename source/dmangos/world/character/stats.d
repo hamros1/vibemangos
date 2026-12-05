@@ -53,10 +53,11 @@ enum CombatRating : ubyte
     weaponSkill, defenseSkill, dodge, parry, block, hitMelee, hitRanged, hitSpell, critMelee, critRanged, critSpell,
     hitTakenMelee, hitTakenRanged, hitTakenSpell, critTakenMelee, critTakenRanged, critTakenSpell, hasteMelee,
     hasteRanged, hasteSpell, weaponSkillMainhand, weaponSkillOffhand, weaponSkillRanged, expertise,
+    armorPenetration, /// 3.3.5a's only (the client's `GetArmorPenetration` reads rating 24)
 }
 
-/// ditto: how many
-enum uint combatRatings = CombatRating.max + 1;
+/// ditto: how many (3.3.5a's 25; 2.4.3's 24, without armor penetration)
+enum uint combatRatings = imported!"dmangos.clientversion".isWotlk ? CombatRating.max + 1 : CombatRating.max;
 
 /**
  * An item's (or an enchantment's) stat of `type` adds `value` to the ratings it is (2.4.3's types 12 to 37:
@@ -92,6 +93,10 @@ void addItemRating(ref int[combatRatings] ratings, uint type, int value) pure no
     case 34, 35: ratings[critTakenMelee] += value; ratings[critTakenRanged] += value; ratings[critTakenSpell] += value; break;
     case 36: ratings[hasteMelee] += value; ratings[hasteRanged] += value; break;
     case 37: ratings[expertise] += value; break;
+    case 44: // 3.3.5a's armor penetration rating
+        static if (imported!"dmangos.clientversion".isWotlk)
+            ratings[armorPenetration] += value;
+        break;
     default: break;
     }
 }
