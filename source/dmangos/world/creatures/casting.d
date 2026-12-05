@@ -30,15 +30,6 @@ package(dmangos.world) bool isArcaneMissilesChannel(const ref SpellInfo spell)
         && spell.casting.applyAuraName[0] == AuraType.periodicTriggerSpell && spell.casting.amplitude[0] > 0;
 }
 
-/// The caster's periodic effect for a channel aimed at a hostile unit. Acid Spray
-/// (build 8606) marks the chosen player with effect zero and pulses its cone from effect one.
-package(dmangos.world) int hostileChannelPulse(const ref SpellInfo spell)
-{
-    if (isArcaneMissilesChannel(spell)) return 0;
-    if (spell.id == 38153 && spell.triggerSpell[1] == 38163 && spell.casting.amplitude[1]) return 1;
-    return -1;
-}
-
 /// A next-swing spell with one weapon effect, aimed at one enemy or a chain of enemies.
 package(dmangos.world) int nextWeaponSwingEffect(const ref SpellInfo spell)
 {
@@ -95,7 +86,7 @@ mixin template CreatureCasting()
     import dmangos.bytes : ByteWriter;
     import dmangos.world.spells.auras : makeAura;
     import dmangos.world.combat : AttackType, calculateMeleeDamage, hasInArc, MeleeDamage, MeleeHitOutcome;
-    import dmangos.world.creatures.casting : creatureWeaponSpellDamage, hostileChannelPulse, nextWeaponSwingEffect,
+    import dmangos.world.creatures.casting : creatureWeaponSpellDamage, isArcaneMissilesChannel, nextWeaponSwingEffect,
         weaponSpellMiss;
     import dmangos.world.creatures.eventai;
     import dmangos.world.creatures.motion : launch, stopMoving;
@@ -394,7 +385,7 @@ mixin template CreatureCasting()
             return false;
         if (!me.spline.finalized)
             stopMoving(me, world_);
-        if (spell.id == 38153) scriptFace(target.combatGuid, false);
+        if (channelRule(spell.id).facesTaunter) scriptFace(target.combatGuid, false);
         channelSpell = spell;
         channelTimer = ms;
         namedChannelSequence = named ? lore.nextGameplaySequence() : 0;
@@ -551,6 +542,24 @@ mixin template CreatureCasting()
         return at.distanceSq(from) <= reach ^^ 2;
     }
 
+    private auto channelRule(uint id)
+    {
+        import dmangos.scripting.api : SpellRule;
+        if (lore !is null)
+            if (auto runtime = lore.scriptRuntime) return runtime.rule(id);
+        return SpellRule.init;
+    }
+
+    private int hostileChannelPulse(const ref SpellInfo spell)
+    {
+        if (isArcaneMissilesChannel(spell)) return 0;
+        const i = channelRule(spell.id).channelPulseEffect;
+        if (i >= 0 && i < spell.effect.length && spell.effect[i] == SpellEffect.applyAura
+            && spell.casting.applyAuraName[i] == AuraType.periodicTriggerSpell
+            && spell.triggerSpell[i] && spell.casting.amplitude[i]) return i;
+        return -1;
+    }
+
     private bool isMissileTarget(UnitRef target)
     {
         return target && target.alive && target.combatGuid != me.guid
@@ -567,7 +576,7 @@ mixin template CreatureCasting()
         {
             if (!canMaintainCreatureChannel(spell, target, false))
                 return finishCreatureChannel(true);
-            if (spell.id == 38153)
+            if (channelRule(spell.id).facesTaunter)
             {
                 const taunter = tauntedBy();
                 scriptFace(taunter ? taunter : target.combatGuid, false);

@@ -1589,6 +1589,12 @@ struct SpellRule
 
     /// Each effect's chance in percent, rolled once when the cast picks its targets.
     ubyte[3] effectChances = [100, 100, 100];
+
+    /// The caster aura effect that pulses a creature's channel at a hostile target.
+    byte channelPulseEffect = -1;
+
+    /// Face the channel target at the start and an active taunter on each pulse.
+    bool facesTaunter;
 }
 
 /**
