@@ -1170,6 +1170,15 @@ dmangos.scripting.state.loadScript.loadScript function state:S r:ByteReader
 dmangos.scripting.state.saveScript template S:type
 dmangos.scripting.state.saveScript.saveScript function state:S w:ByteWriter
 dmangos.scripting.state.transient enum
+dmangos.scripting.tags.Tag struct
+dmangos.scripting.tags.Tag.id variable k
+dmangos.scripting.tags.Tag.name variable Aya
+dmangos.scripting.tags.declareTags function FNeAyS7dmangos9scripting4tags3TagZv tags:AyS7dmangos9scripting4tags3Tag
+dmangos.scripting.tags.tag template name:Aya
+dmangos.scripting.tags.tag.tag variable
+dmangos.scripting.tags.tagId function FNaNbNiNfAyaZk name:Aya
+dmangos.scripting.tags.tagName function FNekZAya id:k
+dmangos.scripting.tags.validTagName function FNaNbNiNfAyaZb name:Aya
 dmangos.scripting.tunables.TunableField struct
 dmangos.scripting.tunables.TunableField.defaultValue variable Aya
 dmangos.scripting.tunables.TunableField.key variable Aya
