@@ -476,6 +476,7 @@ final class GameObject : Replicable, Moving, PerViewer
     private ElevatorMotion elevator;
     GoLootState lootState = GoLootState.ready;
     Loot loot;                   /// what it holds while open (a chest)
+    int pulseInterval;            /// ms between casts of a summoned area-damage trap
     int restoreTimer;            /// ms until a door or button goes back, a goober is done or a timed trap fires
     uint instanceId;             /// the dungeon instance it is in (0: none): used up there, it stays so
     long trapReadyAt;            /// a trap's cooldown: it springs again from then (Unix time)
@@ -577,6 +578,9 @@ final class GameObject : Replicable, Moving, PerViewer
             break;
         case GameObjectType.button:
             raw = template_.button.autoClose;
+            break;
+        case GameObjectType.trap:
+            raw = template_.trap.autoClose;
             break;
         case GameObjectType.goober:
             raw = template_.goober.autoClose;
@@ -726,7 +730,7 @@ final class GameObject : Replicable, Moving, PerViewer
         case GoLootState.ready:
             if (type == GameObjectType.trap && restoreTimer > 0 && (restoreTimer -= diff) <= 0)
             {
-                restoreTimer = 0;
+                restoreTimer = pulseInterval;
                 world.triggerTimedTrap(this);
             }
             return;

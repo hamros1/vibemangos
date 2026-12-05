@@ -9,6 +9,7 @@ naxxramas.d: npcSpore: Loatheb's spores come every few seconds on his timer: a c
 naxxramas.d: npcWebWrap: a web wrap holds a player for seconds; lost, the player is free
 naxxramas.d: npcZombieChow: Gluth's zombie chow come every few seconds
 onyxia.d: npcOnyxiaWhelp: her whelps come in waves for as long as she flies
+ramparts.d: npcVazruden: the rider and the sentries restart together if the unfinished Herald event is interrupted
 ruinsofahnqiraj.d: npcHatchling: hatchlings of a broken egg, summoned again
 ruinsofahnqiraj.d: npcLarva: Ayamiss's larva, of seconds, for the one sacrificed
 ruinsofahnqiraj.d: npcManaFiend: Moam's fight is not kept across a crash: it starts over, his mana fiends with it

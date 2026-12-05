@@ -59,6 +59,14 @@ final class RemoteSpells
         return effect;
     }
 
+    /// A creature hit a local unit. A named creature or a player with target-only database steps can run them here.
+    package(dmangos.world) bool hasLocalHitScript(Map map, const(SpellInfo)* spell, size_t i, ulong target)
+    {
+        if (map.creatureAt(target) !is null) return namedCreatureRouting(spell) == i;
+        return map.find(target) !is null && spell.effect[i] == SpellEffect.scriptEffect
+            && env.worldData.dbScripts.targetsOnly(spell.id) && !scripting.spellScript(spell.id);
+    }
+
     /// The first applicable effect in a shared target group, including auras when damage is excluded.
     package(dmangos.world) size_t namedCreatureEffectFor(const(SpellInfo)* spell, size_t first, uint entry)
     {

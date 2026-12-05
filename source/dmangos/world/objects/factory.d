@@ -62,7 +62,25 @@ final class GameObjectFactory
                 go.scripts = scripts;
                 go.behaviour = scripts.create(ScriptKind.gameObject, *name);
             }
+        version (ClientTbc) armAreaTrap(go);
         return go;
+    }
+
+    /// A summoned trap with no proximity trigger can cast around itself on its template's clock.
+    /// Ramparts' three Liquid Fire templates give one second in 16.16 format (data6).
+    private void armAreaTrap(GameObject go)
+    {
+        import dmangos.world.objects : temporaryCounterStart;
+        import dmangos.world.spells.ids : ImplicitTarget, SpellEffect;
+
+        if (go.spawn.guid < temporaryCounterStart || go.type != GameObjectType.trap || go.autoCloseMs <= 0) return;
+        const trap = go.template_.trap;
+        if (trap.diameter || trap.charges || data.spells is null) return;
+        const spell = data.spells.spell(trap.spell);
+        if (spell !is null && spell.effect[0] == SpellEffect.schoolDamage
+            && spell.implicitTargetA[0] == ImplicitTarget.casterSource
+            && spell.casting.implicitTargetB[0] == ImplicitTarget.enemiesAroundSource)
+            go.restoreTimer = go.pulseInterval = go.autoCloseMs;
     }
 
     /// Whether a quest may need the object: a goober with a quest, or one an objective names; a chest with quest loot.

@@ -100,6 +100,12 @@ python3 -B "$REPO/tools/world/schema-sql.py" --check \
     || { cat "$H/world-schema.log" 2>/dev/null | tail -5; echo "FAIL: our world schema does not build as schema.py says"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 stage "every world statement the server can make, accepted by our database (tools/world/sql-check.py)"
 [ -d "$H/mariadb-data/tbcmangos" ] && { db_world tbcworld tbcmangos tbc || exit 1; }
+tbc_test_world=${TBC_TEST_WORLD:-tbcworld}
+if [ -d "$TBC_CLIENT_DATA/dbc" ] && [ -d "$H/mariadb-data/$tbc_test_world" ]; then
+    stage "Hellfire Ramparts encounters on the real 2.4.3 spells and world"
+    "$H/tbcdata" "$TBC_CLIENT_DATA" --ramparts "$MYSQL_LIB" "$(db_info "$tbc_test_world")" > "$H/ramparts.log" 2>&1 \
+        || { tail -25 "$H/ramparts.log"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
+fi
 for version in "ClientTbc tbcworld" "Client1121 $WORLD_DB_NAME"; do
     set -- $version
     "$MARIADB_ROOT/usr/bin/mariadb" -S "$SOCK" -u root -e "USE $2" 2>/dev/null || continue
