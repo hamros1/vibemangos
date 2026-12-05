@@ -725,8 +725,12 @@ final class Player : InventoryOwner
             f.defenseSkill += cast(uint) ratingBonus(defenseSkill);
             f.expertise = expertisePoints(equipmentSlotMainhand) * 0.25f;
             f.resilience = [ratingBonus(critTakenMelee), ratingBonus(critTakenRanged), ratingBonus(critTakenSpell)];
-            static if (imported!"dmangos.clientversion".isWotlk)
-                f.armorPenetration = ratingBonus(armorPenetration);
+            static if (imported!"dmangos.clientversion".isWotlk) // its rating's, and its auras' for the weapon in hand
+            {
+                const weapon = inventory.equipped(equipmentSlotMainhand);
+                f.armorPenetration = ratingBonus(armorPenetration) + auras.totalForWeapon(AuraType.modArmorPenetrationPct,
+                    weapon is null || weapon.proto.itemClass != 2 ? -1 : cast(int) weapon.proto.subClass);
+            }
         }
     }
 
@@ -1671,7 +1675,8 @@ private:
         {
             c.shieldBlockPercent = blockPercent;
             const shield = inventory.equipped(equipmentSlotOffhand);
-            c.shieldBlock = (shield !is null && c.shieldBlock ? shield.proto.details.block : 0) + max(0, stats.blockValue);
+            c.shieldBlock = (shield !is null && c.shieldBlock ? shield.proto.details.block : 0) + max(0, stats.blockValue
+                + auras.total(AuraType.modShieldBlockvalue)); // (`MOD_SHIELD_BLOCKVALUE`'s flat amounts too)
         }
         // What auras (talents, buffs) add to the chances; crit only those for the weapon in hand.
         int subClassOf(ubyte slot)

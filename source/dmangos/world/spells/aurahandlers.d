@@ -685,6 +685,7 @@ package(dmangos.world):
                     AuraType.modOffhandDamagePct, AuraType.modSkill, AuraType.modSkillTalent,
                     AuraType.modDamagePercentDone, AuraType.modDamagePercentTaken, AuraType.modDamageTaken, AuraType.modDamageDoneVersus,
                     AuraType.modCritPercentVersus, AuraType.modThreat, AuraType.modMechanicResistance, AuraType.modShieldBlockvaluePct,
+                    AuraType.modShieldBlockvalue, AuraType.modArmorPenetrationPct,
                     AuraType.modMeleeHaste, AuraType.modRangedHaste, AuraType.modAttackSpeed, AuraType.modRangedAmmoHaste,
                     AuraType.modResistanceExclusive, AuraType.modCastingSpeed, AuraType.modResistanceOfStatPercent,
                     AuraType.modCritPercent, AuraType.modDodgePercent, AuraType.modParryPercent, AuraType.modBlockPercent:
