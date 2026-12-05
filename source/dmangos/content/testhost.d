@@ -52,6 +52,11 @@ final class TestCreature : CreatureHost
     EntityRef hostVictim() { return fighting ? player : EntityRef.init; }
     uint hostHealthPercent() { return health; }
     bool hostInCombat() { return fighting; }
+    bool heroicCopy; /// `hostHeroic`
+    uint enemiesPassing; /// `hostEnemiesMeeting`'s answer
+    bool hostHeroic() { return heroicCopy; }
+    bool hostUnitTest(EntityRef who, uint variable, uint op, int value) { return true; }
+    uint hostEnemiesMeeting(uint variable, uint op, int value) { return enemiesPassing; }
     Location hostLocation() { return Location(1, 2, 3); }
     uint hostHealthPercentOf(EntityRef) { return 100; }
     uint hostHealthOf(EntityRef) { return 0; }

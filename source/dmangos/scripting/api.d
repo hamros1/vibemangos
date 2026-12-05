@@ -360,6 +360,9 @@ interface CreatureHost
     EntityRef hostVictim();
     uint hostHealthPercent();
     bool hostInCombat();
+    bool hostHeroic();
+    bool hostUnitTest(EntityRef who, uint variable, uint op, int value);
+    uint hostEnemiesMeeting(uint variable, uint op, int value);
     Location hostLocation();
     uint hostHealthPercentOf(EntityRef who);
     uint hostHealthOf(EntityRef who);
@@ -543,6 +546,16 @@ struct CreatureContext
 
     /// Whether it is fighting.
     @property bool inCombat() { return host.hostInCombat(); }
+
+    /// Whether its copy of the dungeon is heroic.
+    @property bool heroic() { return host.hostHeroic(); }
+
+    /// Whether `who` passes a test of the database spell lists' (`dmangos.scripting.abilities.UnitTest`): variable,
+    /// comparison, value. A variable the server does not know passes.
+    bool unitTest(EntityRef who, uint variable, uint op, int value) { return host.hostUnitTest(who, variable, op, value); }
+
+    /// How many living units of its threat list pass that test.
+    uint enemiesMeeting(uint variable, uint op, int value) { return host.hostEnemiesMeeting(variable, op, value); }
 
     /// Where it is.
     @property Location location() { return host.hostLocation(); }

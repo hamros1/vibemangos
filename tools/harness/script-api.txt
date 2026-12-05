@@ -1,4 +1,77 @@
 # The script API's public surface (tools/harness/api-lint.py): a line gone or changed breaks scripts.
+dmangos.scripting.abilities.Abilities template table:alias
+dmangos.scripting.abilities.Abilities.Abilities struct
+dmangos.scripting.abilities.Abilities.Abilities.abilityTable alias
+dmangos.scripting.abilities.Abilities.Abilities.busy function
+dmangos.scripting.abilities.Abilities.Abilities.due variable
+dmangos.scripting.abilities.Abilities.Abilities.interval template i:size_t which:string
+dmangos.scripting.abilities.Abilities.Abilities.interval.interval function me:CreatureContext name:string heroic:b
+dmangos.scripting.abilities.Abilities.Abilities.run template S:type
+dmangos.scripting.abilities.Abilities.Abilities.run.run function s:S me:CreatureContext ms:i name:string
+dmangos.scripting.abilities.Abilities.Abilities.running variable b
+dmangos.scripting.abilities.Abilities.Abilities.toString function
+dmangos.scripting.abilities.Abilities.Abilities.use template i:size_t S:type
+dmangos.scripting.abilities.Abilities.Abilities.use.use function s:S me:CreatureContext name:string heroic:b
+dmangos.scripting.abilities.Ability struct
+dmangos.scripting.abilities.Ability.aim variable E7dmangos9scripting9abilities3Aim
+dmangos.scripting.abilities.Ability.every variable S7dmangos9scripting9abilities4Span
+dmangos.scripting.abilities.Ability.first variable S7dmangos9scripting9abilities4Span
+dmangos.scripting.abilities.Ability.heroicEvery variable S7dmangos9scripting9abilities4Span
+dmangos.scripting.abilities.Ability.heroicSpell variable k
+dmangos.scripting.abilities.Ability.label variable Aya
+dmangos.scripting.abilities.Ability.say variable i
+dmangos.scripting.abilities.Ability.spell variable k
+dmangos.scripting.abilities.Ability.triggered variable b
+dmangos.scripting.abilities.Ability.when variable S7dmangos9scripting9abilities4When
+dmangos.scripting.abilities.Aim enum
+dmangos.scripting.abilities.Aim.farthest enum member = 6
+dmangos.scripting.abilities.Aim.nearest enum member = 5
+dmangos.scripting.abilities.Aim.random enum member = 2
+dmangos.scripting.abilities.Aim.randomNotVictim enum member = 4
+dmangos.scripting.abilities.Aim.randomPlayer enum member = 3
+dmangos.scripting.abilities.Aim.secondThreat enum member = 7
+dmangos.scripting.abilities.Aim.self enum member = 1
+dmangos.scripting.abilities.Aim.victim enum member = cast(ubyte)0u
+dmangos.scripting.abilities.Span struct
+dmangos.scripting.abilities.Span.high variable k
+dmangos.scripting.abilities.Span.low variable k
+dmangos.scripting.abilities.Span.pick function xFMDFkZkZk roll:DFkZk
+dmangos.scripting.abilities.UnitTest struct
+dmangos.scripting.abilities.UnitTest.op variable h
+dmangos.scripting.abilities.UnitTest.value variable i
+dmangos.scripting.abilities.UnitTest.variable variable h
+dmangos.scripting.abilities.When struct
+dmangos.scripting.abilities.When.check variable Aya
+dmangos.scripting.abilities.When.count variable k
+dmangos.scripting.abilities.When.countOp variable h
+dmangos.scripting.abilities.When.heroicOnly variable b
+dmangos.scripting.abilities.When.normalOnly variable b
+dmangos.scripting.abilities.When.test variable S7dmangos9scripting9abilities8UnitTest
+dmangos.scripting.abilities.When.who variable E7dmangos9scripting9abilities3Who
+dmangos.scripting.abilities.Who enum
+dmangos.scripting.abilities.Who.always enum member = cast(ubyte)0u
+dmangos.scripting.abilities.Who.enemies enum member = 3
+dmangos.scripting.abilities.Who.self enum member = 1
+dmangos.scripting.abilities.Who.target enum member = 2
+dmangos.scripting.abilities.abilityTunables template table:alias
+dmangos.scripting.abilities.abilityTunables.abilityTunables function name:string
+dmangos.scripting.abilities.aimAt function FKS7dmangos9scripting3api15CreatureContextEQBoQBj9abilities3AimZSQCkQCfQBy9EntityRef me:S7dmangos9scripting3api15CreatureContext aim:E7dmangos9scripting9abilities3Aim
+dmangos.scripting.abilities.check function FNaNbNiNfAyaZS7dmangos9scripting9abilities4When name:Aya
+dmangos.scripting.abilities.enemiesBeyond function FNaNbNiNfkkZS7dmangos9scripting9abilities4When yards:k n:k=1u
+dmangos.scripting.abilities.enemiesWithin function FNaNbNiNfkkZS7dmangos9scripting9abilities4When yards:k n:k=1u
+dmangos.scripting.abilities.healthAbove function FNaNbNiNfkZS7dmangos9scripting9abilities4When percent:k
+dmangos.scripting.abilities.healthBelow function FNaNbNiNfkZS7dmangos9scripting9abilities4When percent:k
+dmangos.scripting.abilities.heroicOnly function FNaNbNiNfZS7dmangos9scripting9abilities4When
+dmangos.scripting.abilities.holds function FKS7dmangos9scripting3api15CreatureContextSQBoQBj9abilities4WhenSQCkQCfQBy9EntityRefZb me:S7dmangos9scripting3api15CreatureContext when:S7dmangos9scripting9abilities4When target:S7dmangos9scripting3api9EntityRef
+dmangos.scripting.abilities.noMeleeAttackers function FNaNbNiNfZS7dmangos9scripting9abilities4When
+dmangos.scripting.abilities.normalOnly function FNaNbNiNfZS7dmangos9scripting9abilities4When
+dmangos.scripting.abilities.parseSpan function FNfAyaJS7dmangos9scripting9abilities4SpanZb text:Aya s:S7dmangos9scripting9abilities4Span
+dmangos.scripting.abilities.retryMs variable k
+dmangos.scripting.abilities.span function FNaNbNiNfkZS7dmangos9scripting9abilities4Span ms:k
+dmangos.scripting.abilities.span function FNaNbNiNfkkZS7dmangos9scripting9abilities4Span low:k high:k
+dmangos.scripting.abilities.targetLacks function FNaNbNiNfkZS7dmangos9scripting9abilities4When spell:k
+dmangos.scripting.abilities.tunedSpan function FAyaS7dmangos9scripting9abilities4SpanZQBj key:Aya given:S7dmangos9scripting9abilities4Span
+dmangos.scripting.abilities.writeSpan function FNfS7dmangos9scripting9abilities4SpanZAya s:S7dmangos9scripting9abilities4Span
 dmangos.scripting.api.ActionResult enum
 dmangos.scripting.api.ActionResult.failed enum member = 3
 dmangos.scripting.api.ActionResult.notAllowed enum member = 2
@@ -126,6 +199,7 @@ dmangos.scripting.api.CreatureContext.disruptEngineer function FS7dmangos9script
 dmangos.scripting.api.CreatureContext.distanceTo function FS7dmangos9scripting3api9EntityRefZf who:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext.emote function FkZv emote:k
 dmangos.scripting.api.CreatureContext.emoteState function FkZv emote:k
+dmangos.scripting.api.CreatureContext.enemiesMeeting function FkkiZk variable:k op:k value:i
 dmangos.scripting.api.CreatureContext.entryOf function FS7dmangos9scripting3api9EntityRefZk who:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext.equip function FkkkZv mainHand:k offHand:k=0u ranged:k=0u
 dmangos.scripting.api.CreatureContext.evade function FZv
@@ -140,6 +214,7 @@ dmangos.scripting.api.CreatureContext.hasAura function FS7dmangos9scripting3api9
 dmangos.scripting.api.CreatureContext.healthOf function FS7dmangos9scripting3api9EntityRefZk who:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext.healthPercent function FNdZk
 dmangos.scripting.api.CreatureContext.healthPercentOf function FS7dmangos9scripting3api9EntityRefZk who:S7dmangos9scripting3api9EntityRef
+dmangos.scripting.api.CreatureContext.heroic function FNdZb
 dmangos.scripting.api.CreatureContext.inCombat function FNdZb
 dmangos.scripting.api.CreatureContext.inMeleeReach function FS7dmangos9scripting3api9EntityRefZb who:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext.interrupt function FZv
@@ -206,6 +281,7 @@ dmangos.scripting.api.CreatureContext.threatList function FAS7dmangos9scripting3
 dmangos.scripting.api.CreatureContext.threatOf function FS7dmangos9scripting3api9EntityRefZf who:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext.unitFlags function FkbZv flags:k set:b=true
 dmangos.scripting.api.CreatureContext.unitFlagsOf function FS7dmangos9scripting3api9EntityRefkbZEQBkQBfQy12ActionResult creature:S7dmangos9scripting3api9EntityRef flags:k set:b=true
+dmangos.scripting.api.CreatureContext.unitTest function FS7dmangos9scripting3api9EntityRefkkiZb who:S7dmangos9scripting3api9EntityRef variable:k op:k value:i
 dmangos.scripting.api.CreatureContext.unlearnSpell function FS7dmangos9scripting3api9EntityRefkZv player:S7dmangos9scripting3api9EntityRef spell:k
 dmangos.scripting.api.CreatureContext.useObject function FS7dmangos9scripting3api9EntityRefZEQBiQBdQw12ActionResult object:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext.victim function FNdZS7dmangos9scripting3api9EntityRef
@@ -250,6 +326,7 @@ dmangos.scripting.api.CreatureHost.hostDisplay function FkZv model:k
 dmangos.scripting.api.CreatureHost.hostDistanceTo function FS7dmangos9scripting3api9EntityRefZf who:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureHost.hostEmote function FkZv emote:k
 dmangos.scripting.api.CreatureHost.hostEmoteState function FkZv emote:k
+dmangos.scripting.api.CreatureHost.hostEnemiesMeeting function FkkiZk variable:k op:k value:i
 dmangos.scripting.api.CreatureHost.hostEntryOf function FS7dmangos9scripting3api9EntityRefZk who:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureHost.hostEquip function FkkkZv mainHand:k offHand:k ranged:k
 dmangos.scripting.api.CreatureHost.hostEvade function FZv
@@ -265,6 +342,7 @@ dmangos.scripting.api.CreatureHost.hostHasAura function FS7dmangos9scripting3api
 dmangos.scripting.api.CreatureHost.hostHealthOf function FS7dmangos9scripting3api9EntityRefZk who:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureHost.hostHealthPercent function FZk
 dmangos.scripting.api.CreatureHost.hostHealthPercentOf function FS7dmangos9scripting3api9EntityRefZk who:S7dmangos9scripting3api9EntityRef
+dmangos.scripting.api.CreatureHost.hostHeroic function FZb
 dmangos.scripting.api.CreatureHost.hostInCombat function FZb
 dmangos.scripting.api.CreatureHost.hostInMeleeReach function FS7dmangos9scripting3api9EntityRefZb who:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureHost.hostInterrupt function FZv
@@ -325,6 +403,7 @@ dmangos.scripting.api.CreatureHost.hostThreatList function FAS7dmangos9scripting
 dmangos.scripting.api.CreatureHost.hostThreatOf function FS7dmangos9scripting3api9EntityRefZf who:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureHost.hostUnitFlags function FkbZv flags:k set:b
 dmangos.scripting.api.CreatureHost.hostUnitFlagsOf function FS7dmangos9scripting3api9EntityRefkbZEQBkQBfQy12ActionResult creature:S7dmangos9scripting3api9EntityRef flags:k set:b
+dmangos.scripting.api.CreatureHost.hostUnitTest function FS7dmangos9scripting3api9EntityRefkkiZb who:S7dmangos9scripting3api9EntityRef variable:k op:k value:i
 dmangos.scripting.api.CreatureHost.hostUnlearnSpell function FS7dmangos9scripting3api9EntityRefkZv player:S7dmangos9scripting3api9EntityRef spell:k
 dmangos.scripting.api.CreatureHost.hostUseObject function FS7dmangos9scripting3api9EntityRefZEQBiQBdQw12ActionResult object:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureHost.hostVictim function FZS7dmangos9scripting3api9EntityRef
@@ -1068,6 +1147,7 @@ dmangos.scripting.tunables.parse.parse function text:string value:F
 dmangos.scripting.tunables.setTunables function FNeHAyaQdZv values:HAyaQd
 dmangos.scripting.tunables.source struct
 dmangos.scripting.tunables.source.text variable Aya
+dmangos.scripting.tunables.tunableText function FNeAyaJQeZb key:Aya text:Aya
 dmangos.scripting.tunables.tunables struct
 dmangos.scripting.tunables.tunables.name variable Aya
 dmangos.scripting.tunables.tuned template T:type

@@ -64,6 +64,22 @@ immutable(TunableField)[] declaredTunables() @trusted
     return declared;
 }
 
+/// The value the rows give `key` now, if they give one.
+bool tunableText(string key, out string text) @trusted
+{
+    import core.atomic : atomicLoad;
+
+    auto now = atomicLoad(*cast(shared) &current);
+    if (now is null)
+        return false;
+    if (auto v = key in now.values)
+    {
+        text = *v;
+        return true;
+    }
+    return false;
+}
+
 /// The values the rows give now, by key.
 string[string] currentTunables() @trusted
 {

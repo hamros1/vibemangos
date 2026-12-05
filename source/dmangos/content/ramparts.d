@@ -198,9 +198,17 @@ struct Ramparts
 @creature("boss_watchkeeper_gargolmar")
 struct Gargolmar
 {
-    enum Step : ubyte { wound, surge, overpower, retaliation }
-    Schedule!Step steps;
-    bool warned, called, heroic;
+    static immutable Ability[] abilities = [
+        { label: "wound", spell: 30641, heroicSpell: 36814, first: span(0), every: span(6100, 14600),
+          heroicEvery: span(15800) },
+        { label: "surge", spell: 34645, aim: Aim.farthest, first: span(4800), every: span(12100, 25500),
+          heroicEvery: span(12100, 15700), say: 17499 },
+        { label: "overpower", spell: 32154, first: span(3600, 14800), every: span(18100, 33700) },
+        { label: "retaliation", spell: 22857, aim: Aim.self, when: When(Who.self, UnitTest(12, 4, 20)),
+          every: span(30000) }, // at 20% or less
+    ];
+    Abilities!abilities casts;
+    bool warned, called;
 
     void on(ref CreatureContext me, const ref UnitInSight e)
     {
@@ -210,14 +218,7 @@ struct Gargolmar
             me.sayText(13999);
         }
     }
-    void on(ref CreatureContext me, const ref EnteredCombat e)
-    {
-        heroic = me.askDungeon(heroicMode) != 0;
-        me.sayText(17502 + me.random(3));
-        steps.after(Step.wound, 0.msecs);
-        steps.after(Step.surge, 4800.msecs);
-        steps.after(Step.overpower, between(me, 3600, 14800));
-    }
+    void on(ref CreatureContext me, const ref EnteredCombat e) { me.sayText(17502 + me.random(3)); }
     void on(ref CreatureContext me, const ref Damaged e)
     {
         if (!called && e.after <= 40)
@@ -228,46 +229,12 @@ struct Gargolmar
             foreach (watcher; watchers[0 .. me.creaturesNearby(npcWatcher, 40, watchers[])])
                 me.castAs(watcher, 12039, me.self);
         }
-        if (e.crossed(20)) steps.after(Step.retaliation, 0.msecs);
-    }
-    void on(ref CreatureContext me, Step step)
-    {
-        if (!me.inCombat) return;
-        ActionResult result;
-        Duration delay;
-        final switch (step)
-        {
-        case Step.wound:
-            result = me.castSpell(heroic ? 36814 : 30641);
-            delay = heroic ? 15800.msecs : between(me, 6100, 14600);
-            break;
-        case Step.surge:
-            const target = me.selectTarget(Pick.farthest);
-            result = target ? me.castSpell(34645, target) : ActionResult.notHere;
-            if (result == ActionResult.ok) me.sayText(17499);
-            delay = between(me, 12100, heroic ? 15700 : 25500);
-            break;
-        case Step.overpower:
-            result = me.castSpell(32154);
-            delay = between(me, 18100, 33700);
-            break;
-        case Step.retaliation:
-            if (me.healthPercent > 20) return;
-            result = me.castSelf(22857);
-            delay = 30.seconds;
-            break;
-        }
-        steps.after(step, result == ActionResult.ok ? delay : retry);
     }
     void on(ref CreatureContext me, const ref KilledUnit e)
     {
         if (e.victim.isPlayer) me.sayText(17500 + me.random(2));
     }
-    void on(ref CreatureContext me, const ref Evaded e)
-    {
-        steps.clear();
-        called = false;
-    }
+    void on(ref CreatureContext me, const ref Evaded e) { called = false; }
 }
 
 @creature("boss_omor_the_unscarred")
