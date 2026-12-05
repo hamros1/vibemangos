@@ -271,7 +271,7 @@ private void tickReplicas(ref Caster caster, const ref PersistentArea area, bool
     {
         tick.threatFactor = caster.threatFactor(spell);
         tick.resistanceModifier = school == 0 ? cast(int) caster.fighter.armorIgnored
-            : caster.auras.totalByMiscMask(AuraType.modTargetResistance, 1 << school);
+            : caster.resistanceModifier(school);
     }
     else
     {

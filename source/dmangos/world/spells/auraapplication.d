@@ -106,7 +106,7 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
         if (p !is null && school < 7 && (aura.has(AuraType.periodicDamage) || aura.has(AuraType.periodicLeech)))
         {
             aura.periodicThreat = p.player.damageMods.threat[school] * caster.threatFactor(spell);
-            aura.periodicResistanceMod = caster.auras.totalByMiscMask(AuraType.modTargetResistance, 1 << school);
+            aura.periodicResistanceMod = caster.resistanceModifier(school);
             aura.periodicCasterPvP = p.pvp.isPvP;
         }
         if (hostile)

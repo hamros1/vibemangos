@@ -42,6 +42,9 @@ private enum : uint
     itemModRangedAttackPower = 39,
     itemModManaRegeneration = 43,  /// mana every 5 seconds, casting or not
     itemModSpellPower = 45,        /// spell damage and healing alike
+    itemModHealthRegeneration = 46, /// health every 5 seconds, in combat too
+    itemModSpellPenetration = 47,  /// the target's resistances its spells ignore
+    itemModBlockValue = 48,        /// to the shield's block value
 }
 
 /**
@@ -138,6 +141,9 @@ struct PlayerStats
     int[combatRatings] ratings;  /// 2.4.3's combat ratings (`CombatRating`): gear's, enchantments' and auras'
     int spellPower;              /// 3.3.5a: gear's and enchantments' spell power (`itemModSpellPower`)
     int manaPer5;                /// 3.3.5a: gear's and enchantments' mana every 5 seconds (`itemModManaRegeneration`)
+    int healthPer5;              /// 3.3.5a: ditto health, in combat too (`itemModHealthRegeneration`)
+    int spellPenetration;        /// 3.3.5a: ditto resistance its spells ignore (`itemModSpellPenetration`)
+    int blockValue;              /// 3.3.5a: ditto block value, beside the shield's (`itemModBlockValue`)
 }
 
 /// What `computeStats` needs about a character.
@@ -153,6 +159,23 @@ struct StatInputs
     AuraMods auras;      /// what auras add (`dmangos.world.spells.auras`)
     EnchantmentBonus enchantments; /// what the worn items' enchantments add (`dmangos.world.character.enchantments`)
     const(ItemTemplate)* ammo; /// the ammunition set (`PLAYER_AMMO_ID`); null if none
+}
+
+/// An item's or an enchantment's stat of `type`: 3.3.5a's attack power (`attackPower`, melee and ranged) and on,
+/// or a rating.
+private void addGearStat(ref PlayerStats result, ref float[2] attackPower, uint type, float value) pure nothrow @nogc @safe
+{
+    switch (type)
+    {
+    case itemModAttackPower: attackPower[] += value; break;
+    case itemModRangedAttackPower: attackPower[1] += value; break;
+    case itemModManaRegeneration: result.manaPer5 += cast(int) value; break;
+    case itemModSpellPower: result.spellPower += cast(int) value; break;
+    case itemModHealthRegeneration: result.healthPer5 += cast(int) value; break;
+    case itemModSpellPenetration: result.spellPenetration += cast(int) value; break;
+    case itemModBlockValue: result.blockValue += cast(int) value; break;
+    default: addItemRating(result.ratings, type, cast(int) value); break;
+    }
 }
 
 /**
@@ -204,19 +227,9 @@ out (result; result.maxHealth >= 1, "a living character has at least one health 
     foreach (i; 0 .. 5)
         result.stats[i] = input.levelStats.stats[i];
 
-    float healthMod = 0, manaMod = 0, armor = 0, gearAttackPower = 0, gearRangedAttackPower = 0;
+    float healthMod = 0, manaMod = 0, armor = 0;
+    float[2] gearAttackPower = 0; // melee, ranged
     float[6] resistance = 0;
-    void addGearStat(uint type, float value) // (3.3.5a's: `itemModAttackPower` and on)
-    {
-        switch (type)
-        {
-        case itemModAttackPower: gearAttackPower += value; gearRangedAttackPower += value; break;
-        case itemModRangedAttackPower: gearRangedAttackPower += value; break;
-        case itemModManaRegeneration: result.manaPer5 += cast(int) value; break;
-        case itemModSpellPower: result.spellPower += cast(int) value; break;
-        default: addItemRating(result.ratings, type, cast(int) value); break;
-        }
-    }
     foreach (item; input.equipment)
     {
         if (item is null)
@@ -250,7 +263,7 @@ out (result; result.maxHealth >= 1, "a living character has at least one health 
                 addStatBonus(result, Stat.stamina, value);
                 break;
             default:
-                addGearStat(stat.type, value);
+                addGearStat(result, gearAttackPower, stat.type, value);
                 break;
             }
         }
@@ -271,7 +284,7 @@ out (result; result.maxHealth >= 1, "a living character has at least one health 
         addStatBonus(result, Stat.stamina, mods[itemModStamina]);
         foreach (type; 12 .. mods.length)
             if (mods[type] != 0)
-                addGearStat(cast(uint) type, mods[type]);
+                addGearStat(result, gearAttackPower, cast(uint) type, mods[type]);
         armor += resistances[0];
         foreach (i; 1 .. 7)
             resistance[i - 1] += resistances[i];
@@ -312,9 +325,9 @@ out (result; result.maxHealth >= 1, "a living character has at least one health 
     // Attack power and damage
     // (Gear's attack power counts as the auras' does: TrinityCore's `ITEM_MOD_ATTACK_POWER`, a `TOTAL_VALUE` modifier)
     result.attackPower = cast(int)((meleeAttackPower(input.classId, input.level, result.stats, input.form) + input.auras.attackPower
-        + gearAttackPower) * input.auras.attackPowerTotal);
+        + gearAttackPower[0]) * input.auras.attackPowerTotal);
     result.rangedAttackPower = cast(int)(rangedAttackPower(input.classId, input.level, result.stats)
-        + input.auras.rangedAttackPower + gearRangedAttackPower);
+        + input.auras.rangedAttackPower + gearAttackPower[1]);
     foreach (type; EnumMembers!AttackType)
         weaponDamage(input, type, result);
     return result;
@@ -502,7 +515,7 @@ unittest
 }
 
 /// 3.3.5a's gear stats: attack power (melee and ranged, before the attack power multiplier, as an aura's), ranged
-/// attack power, spell power and mana every 5 seconds; an enchantment's alike.
+/// attack power, spell power, mana and health every 5 seconds, spell penetration, block value; an enchantment's alike.
 unittest
 {
     import dmangos.world.data.worlddata : ItemStat;
@@ -512,6 +525,9 @@ unittest
     ring.details.stats[1] = ItemStat(39, 10);
     ring.details.stats[2] = ItemStat(45, 25);
     ring.details.stats[3] = ItemStat(43, 6);
+    ring.details.stats[4] = ItemStat(46, 4);
+    ring.details.stats[5] = ItemStat(47, 12);
+    ring.details.stats[6] = ItemStat(48, 20);
     StatInputs input;
     input.classId = PlayerClass.rogue;
     input.level = 1;
@@ -526,6 +542,7 @@ unittest
     assert(s.rangedAttackPower == plain.rangedAttackPower + 50, "40 of attack power and 10 of ranged");
     assert(s.spellPower == 30 && s.manaPer5 == 6, "the ring's 25 and the enchantment's 5; its 6 mana");
     assert(plain.spellPower == 0 && plain.manaPer5 == 0);
+    assert(s.healthPer5 == 4 && s.spellPenetration == 12 && s.blockValue == 20, "health, spell penetration, block");
 }
 
 /**
@@ -556,6 +573,7 @@ struct ChanceInputs
     /// 2.4.3's game tables (`GameTables.meleeCrit` and `meleeCritBase`) for this class and level: crit per agility
     /// point and the class's base crit, as fractions; 0 without them (1.12, whose fit is `agilityPerPercent`)
     float critPerAgility = 0, critBase = 0;
+    float shieldBlockPercent = 1; /// 3.3.5a: `MOD_SHIELD_BLOCKVALUE_PCT` (`shieldBlock` is then without it)
 }
 
 /// Crit and dodge from agility: agility per percent, by class and level.
@@ -619,7 +637,12 @@ MeleeChances meleeChances(const ChanceInputs input) pure nothrow @nogc @safe
         r.block = 5 + input.auraBlock;
         r.blockShown = clampPct(r.block + defense);
     }
-    const shield = input.shieldBlock + input.strength / 20 - 1;
+    // 2.4.3: a block value a 20 strength; 3.3.5a: one a 2 strength, less 10, and the percent auras over it all
+    // (TrinityCore 3.3.5 `Player::GetShieldBlockValue`)
+    static if (imported!"dmangos.clientversion".isWotlk)
+        const shield = (input.shieldBlock + input.strength * 0.5f - 10) * input.shieldBlockPercent;
+    else
+        const shield = input.shieldBlock + input.strength / 20 - 1;
     r.shieldBlock = shield < 0 ? 0 : cast(uint) shield;
     return r;
 }

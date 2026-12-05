@@ -376,13 +376,28 @@ struct Caster
         return damage + spellMod(SpellModOp.critDamageBonus, spell, bonus);
     }
 
-    /// A target's resistance to `school` as its spells meet it: less by its `MOD_TARGET_RESISTANCE` (negative
-    /// amounts: Arcane Subtlety), never below none.
-    int targetResistance(int resistance, uint school)
+    /**
+     * What its spells of `school` change of a target's resistance (negative: less): its `MOD_TARGET_RESISTANCE`
+     * (Arcane Subtlety) and, a 3.3.5a player's magic, its gear's spell penetration (TrinityCore 3.3.5
+     * `GetSpellPenetrationItemMod`).
+     */
+    int resistanceModifier(uint school)
     {
         import dmangos.world.spells.auras : AuraType;
 
-        const reduced = resistance + (school < 7 ? auras.totalByMiscMask(AuraType.modTargetResistance, 1 << school) : 0);
+        if (school >= 7)
+            return 0;
+        int modifier = auras.totalByMiscMask(AuraType.modTargetResistance, 1 << school);
+        static if (imported!"dmangos.clientversion".isWotlk)
+            if (kind == UnitKind.player && school != 0)
+                modifier -= character.player.stats.spellPenetration;
+        return modifier;
+    }
+
+    /// A target's resistance to `school` as its spells meet it: less by `resistanceModifier`, never below none.
+    int targetResistance(int resistance, uint school)
+    {
+        const reduced = resistance + resistanceModifier(school);
         return reduced > 0 ? reduced : 0;
     }
 
