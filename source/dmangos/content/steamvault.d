@@ -11,7 +11,8 @@ private enum : uint { thespia = 17797, steamrigger = 17796, kalithresh = 17798,
     waterElemental = 17917, mechanic = 17951, distiller = 17954, mainDoor = 183049 }
 private enum bosses = [thespia, steamrigger, kalithresh];
 private enum panels = [184125u, 184126u];
-private enum : uint { usePanel = 100, heroicMode, stopRage }
+enum Tag usePanel = tag!"steamvault.use_panel", heroicMode = tag!"steamvault.heroic_mode",
+    stopRage = tag!"steamvault.stop_rage";
 
 @instance("instance_steam_vault")
 struct Steamvault

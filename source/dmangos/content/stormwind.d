@@ -322,7 +322,11 @@ unittest
 /// The "Great Masquerade" quests, and Reginald Windsor.
 enum uint questStormwindRendezvous = 6402, questGreatMasquerade = 6403, reginaldWindsor = 12580;
 /// `Signal`s from Squire Rowe to Windsor: get off the horse; welcome the player (and give the quest).
-enum WindsorSignal : uint { dismount = 1, welcome }
+struct WindsorSignal
+{
+    enum Tag dismount = tag!"stormwind.dismount";
+    enum Tag welcome = tag!"stormwind.welcome";
+}
 
 /**
  * Squire Rowe: asked by a player who handed in "Stormwind Rendezvous" (or has it done), he walks out
@@ -785,7 +789,7 @@ unittest
     assert(rowe.host.did("summon 12580") && rowe.host.did("move other 12580 1") && rowe.host.did("say -1000822"));
     rowe.raise(SummonedArrived(creatureRef(12580, 1), 1));
     rowe.tick(8000);
-    assert(rowe.host.did("signal 12580 1") && rowe.host.did("say of 12580 -1000824") && rowe.host.did("signal 12580 2"));
+    assert(rowe.host.did("signal 12580 stormwind.dismount") && rowe.host.did("say of 12580 -1000824") && rowe.host.did("signal 12580 stormwind.welcome"));
 
     auto w = Driven!zone.make("npc_reginald_windsor");
     w.raise(Spawned());

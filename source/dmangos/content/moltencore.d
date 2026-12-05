@@ -91,19 +91,19 @@ private static immutable Location[8] majordomoAddsAt = [
 ];
 
 /// What scripts of the copy say to each other, beyond the encounters' states (signal ids 0 .. 9).
-enum McSignal : uint
+struct McSignal
 {
-    unsummonAdds = 100, /// Majordomo to the copy: his guard goes
-    addsLeft = 101,     /// the copy to Majordomo: one of his guard died, `value` left
-    setUp = 102,        /// the copy to Majordomo: summoned for his fight (0) or by Ragnaros (1)
-    erupt = 103,        /// Garr to a Firesworn: erupt
-    enrage = 104,       /// a Firesworn to Garr, as it dies: enrage
-    suicide = 105,      /// Golemagg to his Core Ragers, as he dies
-    ragnarosSay = 106,  /// Majordomo to Ragnaros: say line `value` of the summoning
-    majordomoDown = 107, /// Majordomo to Ragnaros: killed by his fire; the fight is near
-    lavaBomb = 108,    /// Magmadar's landed bomb, `value`: the target's player GUID
-    lavaBombMana = 109,
-    saveRagnaros = 110, /// Ragnaros to the copy: a phase or a timer of his fight changed (checkpoint me)
+    enum Tag unsummonAdds = tag!"moltencore.unsummon_adds"; /// Majordomo to the copy: his guard goes
+    enum Tag addsLeft = tag!"moltencore.adds_left"; /// the copy to Majordomo: one of his guard died, `value` left
+    enum Tag setUp = tag!"moltencore.set_up"; /// the copy to Majordomo: summoned for his fight (0) or by Ragnaros (1)
+    enum Tag erupt = tag!"moltencore.erupt"; /// Garr to a Firesworn: erupt
+    enum Tag enrage = tag!"moltencore.enrage"; /// a Firesworn to Garr, as it dies: enrage
+    enum Tag suicide = tag!"moltencore.suicide"; /// Golemagg to his Core Ragers, as he dies
+    enum Tag ragnarosSay = tag!"moltencore.ragnaros_say"; /// Majordomo to Ragnaros: say line `value` of the summoning
+    enum Tag majordomoDown = tag!"moltencore.majordomo_down"; /// Majordomo to Ragnaros: killed by his fire; the fight is near
+    enum Tag lavaBomb = tag!"moltencore.lava_bomb"; /// Magmadar's landed bomb, `value`: the target's player GUID
+    enum Tag lavaBombMana = tag!"moltencore.lava_bomb_mana";
+    enum Tag saveRagnaros = tag!"moltencore.save_ragnaros"; /// Ragnaros to the copy: a phase or a timer of his fight changed (checkpoint me)
 }
 
 /**

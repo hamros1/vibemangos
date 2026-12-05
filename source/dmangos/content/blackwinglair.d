@@ -31,10 +31,10 @@ enum BwlEncounter : ubyte
 }
 
 /// Questions the copy answers beyond the encounters.
-enum BwlQuestion : uint
+struct BwlQuestion
 {
-    chromaLeftBreath = 9,
-    chromaRightBreath = 10,
+    enum Tag chromaLeftBreath = tag!"blackwinglair.chroma_left_breath";
+    enum Tag chromaRightBreath = tag!"blackwinglair.chroma_right_breath";
 }
 
 /// Creatures and objects of the copy.
@@ -112,18 +112,18 @@ private static immutable Location[3] nefarianLocs = [
 private static immutable nefariusAtThrone = Location(-7466.16f, -1040.80f, 412.053f, 2.14675f);
 
 /// What scripts of the copy say to each other, beyond the encounters' states (ids 0 .. 7).
-enum BwlSignal : uint
+struct BwlSignal
 {
-    eggsBroken = 100,   /// the copy to Razorgore: every egg is broken; fight
-    vaelIntro = 101,    /// the copy to Vaelastrasz: players came near
-    vaelTrigger = 102,  /// the area trigger to the copy
-    nefariusLine = 103, /// Vaelastrasz to his Nefarius: say line `value`
-    saveNefarian = 104, /// Nefarian's flight or combat changed
-    saveVael = 105,     /// Vaelastrasz's scene or speech moved to its next step
-    suppressionDisarmed = 106, /// save the device until it rearms
-    suppressionFinished = 107, /// the device rearmed or shut down
-    suppressionShutdown = 108, /// Lashlayer died
-    saveBossCombat = 109, /// a combat step advanced
+    enum Tag eggsBroken = tag!"blackwinglair.eggs_broken"; /// the copy to Razorgore: every egg is broken; fight
+    enum Tag vaelIntro = tag!"blackwinglair.vael_intro"; /// the copy to Vaelastrasz: players came near
+    enum Tag vaelTrigger = tag!"blackwinglair.vael_trigger"; /// the area trigger to the copy
+    enum Tag nefariusLine = tag!"blackwinglair.nefarius_line"; /// Vaelastrasz to his Nefarius: say line `value`
+    enum Tag saveNefarian = tag!"blackwinglair.save_nefarian"; /// Nefarian's flight or combat changed
+    enum Tag saveVael = tag!"blackwinglair.save_vael"; /// Vaelastrasz's scene or speech moved to its next step
+    enum Tag suppressionDisarmed = tag!"blackwinglair.suppression_disarmed"; /// save the device until it rearms
+    enum Tag suppressionFinished = tag!"blackwinglair.suppression_finished"; /// the device rearmed or shut down
+    enum Tag suppressionShutdown = tag!"blackwinglair.suppression_shutdown"; /// Lashlayer died
+    enum Tag saveBossCombat = tag!"blackwinglair.save_boss_combat"; /// a combat step advanced
 }
 
 /// `step` again after `delay` when it was cast (and the boss's combat saved), else soon (`retry`).

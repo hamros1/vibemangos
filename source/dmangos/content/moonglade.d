@@ -10,7 +10,12 @@ module dmangos.content.moonglade;
 import dmangos.scripting;
 
 /// Signals between Remulos and Eranikus.
-private enum Nightmare : uint { stopWaves = 1, redeemed = 2, remulosFell = 3 }
+struct Nightmare
+{
+    enum Tag stopWaves = tag!"moonglade.nightmare.stop_waves";
+    enum Tag redeemed = tag!"moonglade.nightmare.redeemed";
+    enum Tag remulosFell = tag!"moonglade.nightmare.remulos_fell";
+}
 
 /// Creatures and places of the event.
 private enum : uint
@@ -601,5 +606,5 @@ unittest
     assert(e.host.has("cast 25846") && e.host.has("move 3"));
     e.raise(MovementDone(Eranikus.pointRedeemed));
     e.run(45_000);
-    assert(e.host.has("say -1000703") && e.host.has("signal 2") && e.host.has("despawn"));
+    assert(e.host.has("say -1000703") && e.host.has("signal moonglade.nightmare.redeemed") && e.host.has("despawn"));
 }

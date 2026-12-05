@@ -59,18 +59,18 @@ enum : uint
 }
 
 /// What scripts of the copy say to each other, beyond the encounters' states (ids 0 .. 7).
-enum ZgSignal : uint
+struct ZgSignal
 {
-    powerDown = 100,    /// the copy to Hakkar: a priest fell
-    comeDown = 101,     /// the copy to Mandokir: his raptor's keepers are slain
-    toAid = 102,        /// the copy to a prowler it summoned: to Arlokk's wall
-    prowlers = 103,     /// Arlokk to the copy: her prowlers come (value 1) or stop (0)
-    vanished = 104,     /// a spell script to Arlokk or Renataki: the vanish took hold (`value`: low guid bits of no use)
-    preventRevive = 105, /// Thekal to a Zealot: all three are down at once; stay down
-    revive = 106,       /// a resurrect spell script to its caster
-    evade = 107,        /// Thekal to his Zealots: back home with me
-    gratsJindo = 108,   /// Mandokir to the copy: Jin'do congratulates him
-    ohganSlain = 109,   /// the copy to Mandokir: his raptor fell (a summon back from the checkpoint tells only it)
+    enum Tag powerDown = tag!"zulgurub.power_down"; /// the copy to Hakkar: a priest fell
+    enum Tag comeDown = tag!"zulgurub.come_down"; /// the copy to Mandokir: his raptor's keepers are slain
+    enum Tag toAid = tag!"zulgurub.to_aid"; /// the copy to a prowler it summoned: to Arlokk's wall
+    enum Tag prowlers = tag!"zulgurub.prowlers"; /// Arlokk to the copy: her prowlers come (value 1) or stop (0)
+    enum Tag vanished = tag!"zulgurub.vanished"; /// a spell script to Arlokk or Renataki: the vanish took hold (`value`: low guid bits of no use)
+    enum Tag preventRevive = tag!"zulgurub.prevent_revive"; /// Thekal to a Zealot: all three are down at once; stay down
+    enum Tag revive = tag!"zulgurub.revive"; /// a resurrect spell script to its caster
+    enum Tag evade = tag!"zulgurub.evade"; /// Thekal to his Zealots: back home with me
+    enum Tag gratsJindo = tag!"zulgurub.grats_jindo"; /// Mandokir to the copy: Jin'do congratulates him
+    enum Tag ohganSlain = tag!"zulgurub.ohgan_slain"; /// the copy to Mandokir: his raptor fell (a summon back from the checkpoint tells only it)
 }
 
 private static immutable float[3] mandokirDownstairs = [-12196.30f, -1948.37f, 130.31f];

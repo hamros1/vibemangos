@@ -31,7 +31,12 @@ struct WailingCaverns
 {
     /// Signals: to the disciple, the Fanglords slain; from him, Naralex awake. The copy's own are above the data
     /// fields its creatures' EventAI sets (`ACTION_T_SET_INST_DATA`: a Fanglord's 0 to 3, Mutanus's 5), as signals too.
-    enum Signals : uint { fanglordsSlain = 1, naralexAwake = 100, summonsLeft = 101 }
+    struct Signals
+    {
+        enum Tag fanglordsSlain = tag!"wailingcaverns.wailing_caverns.fanglords_slain";
+        enum Tag naralexAwake = tag!"wailingcaverns.wailing_caverns.naralex_awake";
+        enum Tag summonsLeft = tag!"wailingcaverns.wailing_caverns.summons_left";
+    }
 
     bool[4] fanglordDead;
     bool naralexAwake;

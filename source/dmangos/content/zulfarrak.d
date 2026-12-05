@@ -52,7 +52,11 @@ enum Fight : ubyte { notStarted, inProgress, done, failed }
 struct ZulFarrak
 {
     /// Signals: someone walked into Antu'sul's basin (`from`: the player); Zum'rah raises the dead.
-    enum Signals : uint { antusulTrigger = 100, raiseDead = 101 }
+    struct Signals
+    {
+        enum Tag antusulTrigger = tag!"zulfarrak.zul_farrak.antusul_trigger";
+        enum Tag raiseDead = tag!"zulfarrak.zul_farrak.raise_dead";
+    }
 
     Fight gahzrillaFight, antusulFight, pyramid;
     bool nekrumDead, sezzzizDead;

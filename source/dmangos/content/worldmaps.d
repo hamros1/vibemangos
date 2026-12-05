@@ -9,7 +9,11 @@ module dmangos.content.worldmaps;
 import dmangos.scripting;
 
 /// The signals Kalimdor's script hears (`signalDungeon` on the continent).
-enum KalimdorSignal : uint { murkdeepCalled = 1, rocketLaunched }
+struct KalimdorSignal
+{
+    enum Tag murkdeepCalled = tag!"worldmaps.murkdeep_called";
+    enum Tag rocketLaunched = tag!"worldmaps.rocket_launched";
+}
 
 /// Kalimdor's script (`world_map_kalimdor`).
 @world("world_map_kalimdor")

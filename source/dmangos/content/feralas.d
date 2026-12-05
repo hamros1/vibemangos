@@ -187,7 +187,13 @@ struct ShayLeafrunner
 }
 
 /// Signals of "Freedom for All Creatures".
-private enum Freedom : uint { cageOpened = 1, flee = 2, freed = 3, raider = 4 }
+struct Freedom
+{
+    enum Tag cageOpened = tag!"feralas.freedom.cage_opened";
+    enum Tag flee = tag!"feralas.freedom.flee";
+    enum Tag freed = tag!"feralas.freedom.freed";
+    enum Tag raider = tag!"feralas.freedom.raider";
+}
 
 /// A captured sprite darter: its cage opened, it flies off along its path and is free at its end.
 @creature("npc_captured_sprite_darter")
@@ -421,12 +427,12 @@ unittest
     d.host.nearby[KindalMoonweaver.kindal] = creatureRef(KindalMoonweaver.kindal);
     d.raise(Signal(EntityRef(0xF110_0000_0000_0005), Freedom.flee));
     d.walkTo(7);
-    assert(d.host.has("signal 3") && d.host.has("despawn"));
+    assert(d.host.has("signal feralas.freedom.freed") && d.host.has("despawn"));
 
     // The cage: the darters near are told, a raider comes.
     auto cage = new RecordingObject(143_979);
     cage.nearby[7997] = creatureRef(7997);
     cage.nearby[KindalMoonweaver.kindal] = creatureRef(KindalMoonweaver.kindal);
     use!self("go_cage_door", cage);
-    assert(cage.has("signal 7997 2") && cage.has("summon 7725") && cage.has("signal 7956 4"));
+    assert(cage.has("signal 7997 feralas.freedom.flee") && cage.has("summon 7725") && cage.has("signal 7956 feralas.freedom.raider"));
 }

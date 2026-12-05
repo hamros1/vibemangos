@@ -96,12 +96,23 @@ enum Fight : ubyte { notStarted, inProgress, done, failed }
 struct BlackrockDepths
 {
     /// Signals from the depths' objects, triggers and creatures.
-    enum Signals : uint
+    struct Signals
     {
-        ringTrigger = 100, tombChallenge = 101, brazier = 102, cofferOpened = 103, aleGiven = 104,
-        rocknotDone = 105, kegBroken = 106, mugStolen = 107, bridgeTrigger = 108, hurleyArrived = 109,
-        flamelash = 110, jailPrisoner = 111, jailSupplyDoor = 112, barDoorOpened = 113,
-        theldrenBanner = 114, // the Banner of Provocation planted (npc_theldren_trigger)
+        enum Tag ringTrigger = tag!"blackrockdepths.blackrock_depths.ring_trigger";
+        enum Tag tombChallenge = tag!"blackrockdepths.blackrock_depths.tomb_challenge";
+        enum Tag brazier = tag!"blackrockdepths.blackrock_depths.brazier";
+        enum Tag cofferOpened = tag!"blackrockdepths.blackrock_depths.coffer_opened";
+        enum Tag aleGiven = tag!"blackrockdepths.blackrock_depths.ale_given";
+        enum Tag rocknotDone = tag!"blackrockdepths.blackrock_depths.rocknot_done";
+        enum Tag kegBroken = tag!"blackrockdepths.blackrock_depths.keg_broken";
+        enum Tag mugStolen = tag!"blackrockdepths.blackrock_depths.mug_stolen";
+        enum Tag bridgeTrigger = tag!"blackrockdepths.blackrock_depths.bridge_trigger";
+        enum Tag hurleyArrived = tag!"blackrockdepths.blackrock_depths.hurley_arrived";
+        enum Tag flamelash = tag!"blackrockdepths.blackrock_depths.flamelash";
+        enum Tag jailPrisoner = tag!"blackrockdepths.blackrock_depths.jail_prisoner";
+        enum Tag jailSupplyDoor = tag!"blackrockdepths.blackrock_depths.jail_supply_door";
+        enum Tag barDoorOpened = tag!"blackrockdepths.blackrock_depths.bar_door_opened";
+        enum Tag theldrenBanner = tag!"blackrockdepths.blackrock_depths.theldren_banner";
     }
     enum : int
     {
@@ -1011,7 +1022,10 @@ struct Rocknot
     bool walked, inLove;
 
     /// From Mistress Nagmara: her potion of love, given; he goes with her (his path's second walk).
-    enum Signals : uint { love = 1 }
+    struct Signals
+    {
+        enum Tag love = tag!"blackrockdepths.rocknot.love";
+    }
 
     void on(ref CreatureContext me, const ref Signal e)
     {
@@ -1096,7 +1110,10 @@ struct Rocknot
 @creature("npc_mistress_nagmara")
 struct MistressNagmara
 {
-    enum Signals : uint { underTheStairs = 1 }
+    struct Signals
+    {
+        enum Tag underTheStairs = tag!"blackrockdepths.mistress_nagmara.under_the_stairs";
+    }
     enum uint quest = 4201;
     enum uint begin = 1;
     enum : uint { potionOfLove = 14928, nagmaraRocknot = 15064 }
@@ -1186,7 +1203,10 @@ struct MistressNagmara
 @creature("npc_phalanx")
 struct Phalanx
 {
-    enum Signals : uint { toTheDoor = 1 }
+    struct Signals
+    {
+        enum Tag toTheDoor = tag!"blackrockdepths.phalanx.to_the_door";
+    }
     enum int yellAggro = -1230040;
     enum : uint { thunderclap = 15588, mightyBlow = 14099, fireballVolley = 15285 }
     enum uint factionIronforge = 122, factionDarkIron = 54;
@@ -1261,7 +1281,10 @@ struct Phalanx
 @creature("boss_plugger_spazzring")
 struct Plugger
 {
-    enum Signals : uint { thief = 1 }
+    struct Signals
+    {
+        enum Tag thief = tag!"blackrockdepths.plugger.thief";
+    }
     enum : int { sayOoc1 = -1230050, yellStolen1 = -1230054, yellAggro1 = -1230057, yellAggro2 = -1230058 }
     enum : uint { banish = 8994, curseOfTongues = 13338, demonArmor = 13787, immolate = 12742, shadowBolt = 12739 }
     enum uint factionDarkIron = 54;
@@ -1417,7 +1440,10 @@ struct Hurley
 @creature("npc_ironhand_guardian")
 struct IronhandGuardian
 {
-    enum Signals : uint { wake = 1 }
+    struct Signals
+    {
+        enum Tag wake = tag!"blackrockdepths.ironhand_guardian.wake";
+    }
     enum : uint { stoned = 10255, stonedVisual = 15533, goutOfFlame = 15529 }
 
     enum Step : ubyte { gout }
@@ -1505,7 +1531,10 @@ struct EmperorThaurissan
 @creature("boss_moira_bronzebeard")
 struct Moira
 {
-    enum Signals : uint { emperorDead = 1 }
+    struct Signals
+    {
+        enum Tag emperorDead = tag!"blackrockdepths.moira.emperor_dead";
+    }
     enum : uint { heal = 15586, mindBlast = 15587, shadowWordPain = 15654, smite = 10934, openPortal = 13912 }
 
     enum Step : ubyte { heal, mindBlast, pain, smite }
@@ -1726,7 +1755,10 @@ struct Gerstahn
 @creature("npc_marshal_windsor")
 struct MarshalWindsor
 {
-    enum Signals : uint { prisonerDone = 1 }
+    struct Signals
+    {
+        enum Tag prisonerDone = tag!"blackrockdepths.marshal_windsor.prisoner_done";
+    }
     enum uint quest = 4322;
     enum uint factionEscort = 231; // FACTION_ESCORT_A_NEUTRAL_ACTIVE
     enum uint windsorsFrenzy = 15167;
@@ -1920,7 +1952,7 @@ unittest
         rock.run(250);
     }
     rock.run(8000);
-    assert(rock.host.done("cast 14872") && rock.host.done("say -1230046") && rock.host.done("dungeon 105 0"));
+    assert(rock.host.done("cast 14872") && rock.host.done("say -1230046") && rock.host.done("dungeon blackrockdepths.blackrock_depths.rocknot_done 0"));
     assert(!rock.host.done("move 9"), "home again, he stays");
 }
 
@@ -1949,7 +1981,7 @@ unittest
     windsor.run(250);
     assert(windsor.host.done("move 7"));
     walk(30);
-    assert(windsor.host.done("become 9682") && windsor.host.done("dungeon 112 0"));
+    assert(windsor.host.done("become 9682") && windsor.host.done("dungeon blackrockdepths.blackrock_depths.jail_supply_door 0"));
     windsor.raise(Signal(EntityRef.init, MarshalWindsor.Signals.prisonerDone));
     windsor.run(250);
     assert(!windsor.host.done("move 30"), "Jaz and Ograbisi both");
@@ -1978,7 +2010,7 @@ unittest
     assert(her.host.times("move 1") == 1, "the gossip starts the scene once");
     her.raise(MovementDone(1));
     her.run(10_000);
-    assert(her.host.done("cast 14928") && her.host.done("signal 1 0") && her.host.done("follow"));
+    assert(her.host.done("cast 14928") && her.host.done("signal blackrockdepths.rocknot.love 0") && her.host.done("follow"));
 
     auto him = runCreature!self("npc_rocknot", rocknot);
     foreach (i; 0 .. 34)
@@ -1996,7 +2028,7 @@ unittest
     alias self = dmangos.content.blackrockdepths;
     auto trigger = runCreature!self("npc_theldren_trigger", 16_079);
     trigger.raise(SpellHit(playerRef, TheldrenTrigger.summonThelrin));
-    assert(trigger.host.done("dungeon 114 0"));
+    assert(trigger.host.done("dungeon blackrockdepths.blackrock_depths.theldren_banner 0"));
 
     auto brd = runInstance!self("instance_blackrock_depths");
     brd.raise(Signal(creatureRef(16_079), BlackrockDepths.Signals.theldrenBanner));

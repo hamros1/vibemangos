@@ -61,10 +61,15 @@ struct BlackrockSpire
 {
     /// Signals: the area triggers (`value` 1 for UBRS: the player carries the seal), the Father Flame,
     /// Emberseer's freedom, Gyth's half health and Rend's fall from his back.
-    enum Signals : uint
+    struct Signals
     {
-        enterUpper = 100, stadiumTrigger = 101, beastIntro = 102, beastAggro = 103, fatherFlameUsed = 104,
-        emberseerFree = 105, gythHalf = 106,
+        enum Tag enterUpper = tag!"blackrockspire.blackrock_spire.enter_upper";
+        enum Tag stadiumTrigger = tag!"blackrockspire.blackrock_spire.stadium_trigger";
+        enum Tag beastIntro = tag!"blackrockspire.blackrock_spire.beast_intro";
+        enum Tag beastAggro = tag!"blackrockspire.blackrock_spire.beast_aggro";
+        enum Tag fatherFlameUsed = tag!"blackrockspire.blackrock_spire.father_flame_used";
+        enum Tag emberseerFree = tag!"blackrockspire.blackrock_spire.emberseer_free";
+        enum Tag gythHalf = tag!"blackrockspire.blackrock_spire.gyth_half";
     }
     enum uint altarEvent = 4884; /// event_spell_altar_emberseer
     enum uint sealOfAscension = 12344;
@@ -790,7 +795,11 @@ struct FatherFlame
 @creature("boss_pyroguard_emberseer")
 struct Emberseer
 {
-    enum Signals : uint { grow = 1, reset = 2 }
+    struct Signals
+    {
+        enum Tag grow = tag!"blackrockspire.emberseer.grow";
+        enum Tag reset = tag!"blackrockspire.emberseer.reset";
+    }
     enum : int { emoteNear = -1229001, emoteFull = -1229002, sayFree = -1229003, emoteBegin = -1229000 }
     enum : uint
     {

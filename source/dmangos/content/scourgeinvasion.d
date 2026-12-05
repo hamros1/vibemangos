@@ -3,6 +3,9 @@ module dmangos.content.scourgeinvasion;
 
 import dmangos.scripting;
 
+/// An intact necropolis piece to its damaged self: keep this theme (`value`).
+enum Tag keepTheme = tag!"scourgeinvasion.keep_theme";
+
 private enum uint intact = 16136, damaged = 16172, engineer = 16230, shadow = 16143, finder = 16356;
 private immutable uint[3] spawners = [16306,16336,16338], themes = [28198,28197,28199];
 
@@ -123,7 +126,7 @@ struct Shard
         if (me.self.entry == intact)
         {
             if (const next = me.summon(damaged, me.location))
-                me.signal(next, 1, theme);
+                me.signal(next, keepTheme, theme);
         }
         else
         {
@@ -137,7 +140,7 @@ struct Shard
 
     void on(ref CreatureContext me, const ref Signal e)
     {
-        if (e.from.entry == intact && e.id == 1 && e.value >= 0 && e.value < 3)
+        if (e.from.entry == intact && e.id == keepTheme && e.value >= 0 && e.value < 3)
         {
             me.removeAura(me.self, themes[theme]);
             theme = e.value;

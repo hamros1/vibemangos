@@ -31,7 +31,12 @@ struct BlackfathomDeeps
 {
     /// Signals: a fire was lit, the Fathom Stone used (from the objects' scripts); Kelris's
     /// `creature_ai_scripts` set "instance data 1" to 3 (done) as he dies.
-    enum Signals : uint { kelrisData = 1, fireLit = 100, stoneUsed = 101 }
+    struct Signals
+    {
+        enum Tag kelrisData = tag!"blackfathomdeeps.blackfathom_deeps.kelris_data";
+        enum Tag fireLit = tag!"blackfathomdeeps.blackfathom_deeps.fire_lit";
+        enum Tag stoneUsed = tag!"blackfathomdeeps.blackfathom_deeps.stone_used";
+    }
 
     bool kelrisDead;
     Fight shrine, aquanis;
@@ -162,7 +167,10 @@ struct BlackfathomDeeps
 @gameObject("go_fire_of_akumai")
 struct FireOfAkumai
 {
-    enum Signals : uint { kelrisDead = 1 }
+    struct Signals
+    {
+        enum Tag kelrisDead = tag!"blackfathomdeeps.fire_of_akumai.kelris_dead";
+    }
     bool kelrisDead, lit;
 
     void on(ref GameObjectContext fire, const ref Signal e)
@@ -206,7 +214,7 @@ unittest
     deeps.run(5000);
     assert(!deeps.host.done("summon 4825"), "not while Kelris lives");
     deeps.raise(CreatureDied(creatureRef(kelris)));
-    assert(deeps.host.times("signal 21118 1 0") == 1 && deeps.host.times("signal 21121 1 0") == 1);
+    assert(deeps.host.times("signal 21118 blackfathomdeeps.fire_of_akumai.kelris_dead 0") == 1 && deeps.host.times("signal 21121 blackfathomdeeps.fire_of_akumai.kelris_dead 0") == 1);
     foreach (i; 0 .. 4)
         deeps.raise(Signal(objectRef(shrine1 + i), BlackfathomDeeps.Signals.fireLit));
     deeps.run(5000);

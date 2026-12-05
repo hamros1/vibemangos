@@ -9,7 +9,9 @@ import dmangos.scripting;
 import dmangos.scripting.encounter : between, retry;
 
 private enum : uint { maker = 17381, broggok = 17380, kelidan = 17377, channeler = 17653, cloud = 17662 }
-private enum : uint { pullLever = 100, release, confine, startIntro, heroicMode, cellOpen }
+enum Tag pullLever = tag!"bloodfurnace.pull_lever", release = tag!"bloodfurnace.release",
+    confine = tag!"bloodfurnace.confine", startIntro = tag!"bloodfurnace.start_intro",
+    heroicMode = tag!"bloodfurnace.heroic_mode", cellOpen = tag!"bloodfurnace.cell_open";
 private enum cells = [181817u, 181818u, 181820u, 181821u];
 private enum centers = [Location(496,84,10), Location(417,84,10), Location(495,115,10), Location(418,115,10)];
 private enum locked = UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc | UnitFlag.uninteractible;

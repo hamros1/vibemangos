@@ -36,7 +36,13 @@ enum Encounter : ubyte { notStarted, inProgress, resurrected, done, failed }
 struct ScarletMonastery
 {
     /// Signals: Mograine fell (and is lying there), was raised, one of the two gave up (`failed`).
-    enum Signals : uint { mograineFell = 100, mograineRaised = 101, failed = 102, ashbringer = 103 }
+    struct Signals
+    {
+        enum Tag mograineFell = tag!"scarletmonastery.scarlet_monastery.mograine_fell";
+        enum Tag mograineRaised = tag!"scarletmonastery.scarlet_monastery.mograine_raised";
+        enum Tag failed = tag!"scarletmonastery.scarlet_monastery.failed";
+        enum Tag ashbringer = tag!"scarletmonastery.scarlet_monastery.ashbringer";
+    }
     enum int sayVorrel = -1189015, sayAshbringer = -1189036;
     enum uint factionFriendly = 35;
 
@@ -199,7 +205,10 @@ struct ScarletMonastery
 @creature("boss_scarlet_commander_mograine")
 struct Mograine
 {
-    enum Signals : uint { reset = 1 }
+    struct Signals
+    {
+        enum Tag reset = tag!"scarletmonastery.mograine.reset";
+    }
     enum : int { sayAggro = -1189005, sayKill = -1189006, sayRaised = -1189007 }
     enum : uint
     {
@@ -345,7 +354,10 @@ struct Mograine
 @creature("boss_high_inquisitor_whitemane")
 struct Whitemane
 {
-    enum Signals : uint { mograineFell = 2 }
+    struct Signals
+    {
+        enum Tag mograineFell = tag!"scarletmonastery.whitemane.mograine_fell";
+    }
     enum : int { sayIntro = -1189008, sayKill = -1189009, sayRaise = -1189010 }
     enum : uint
     {
@@ -700,9 +712,9 @@ unittest
     sm.raise(CreatureLoaded(creatureRef(mograine)));
     sm.raise(CreatureLoaded(creatureRef(whitemane)));
     sm.raise(Signal(creatureRef(mograine), ScarletMonastery.Signals.mograineFell));
-    assert(sm.host.done("door 104600 open") && sm.host.done("signal 3977 2 0"), "Whitemane comes through her door");
+    assert(sm.host.done("door 104600 open") && sm.host.done("signal 3977 scarletmonastery.whitemane.mograine_fell 0"), "Whitemane comes through her door");
     sm.raise(Signal(creatureRef(whitemane), ScarletMonastery.Signals.failed));
-    assert(sm.host.done("door 104600 closed") && sm.host.done("signal 3976 1 0"));
+    assert(sm.host.done("door 104600 closed") && sm.host.done("signal 3976 scarletmonastery.mograine.reset 0"));
     sm.raise(Signal(creatureRef(mograine), ScarletMonastery.Signals.mograineFell));
     sm.raise(CreatureDied(creatureRef(mograine)));
     sm.raise(CreatureDied(creatureRef(whitemane)));
@@ -712,7 +724,7 @@ unittest
     auto mo = runCreature!self("boss_scarlet_commander_mograine", mograine);
     mo.raise(EnteredCombat(playerRef));
     mo.raise(Damaged(playerRef, 500, 5, 0));
-    assert(mo.host.done("stand dead") && mo.host.done("dungeon 100 0") && mo.host.done("melee false"));
+    assert(mo.host.done("stand dead") && mo.host.done("dungeon scarletmonastery.scarlet_monastery.mograine_fell 0") && mo.host.done("melee false"));
     mo.raise(SpellHit(creatureRef(whitemane), Mograine.scarletResurrection));
     mo.run(5000);
     assert(mo.host.done("say -1189007") && mo.host.done("cast 9257") && mo.host.done("death prevention false"));

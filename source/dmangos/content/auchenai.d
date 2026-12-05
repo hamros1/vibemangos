@@ -6,7 +6,7 @@ import dmangos.scripting;
 import dmangos.scripting.encounter : where, retry;
 
 private enum : uint { focus = 18374, stolenSoul = 18441, avatar = 18478, dore = 19412 }
-private enum : uint { copyDisplay = 100, releaseSoul }
+enum Tag copyDisplay = tag!"auchenai.copy_display", releaseSoul = tag!"auchenai.release_soul";
 
 @tunables("boss_shirrak")
 struct ShirrakNumbers

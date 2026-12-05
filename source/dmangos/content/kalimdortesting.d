@@ -85,7 +85,7 @@ final class RecordingCreature : CreatureHost
         return summoned[$ - 1];
     }
     void hostDespawn(uint) { note("despawn"); }
-    ActionResult hostSignal(EntityRef, uint id, int) { note("signal " ~ id.to!string); return ActionResult.ok; }
+    ActionResult hostSignal(EntityRef, uint id, int) { note("signal " ~ tagName(id)); return ActionResult.ok; }
     void hostSignalDungeon(uint, int) {}
     void hostLog(string) {}
     void hostMoveTo(Location at, uint point, bool) { note("move " ~ point.to!string); walking = true; }
@@ -358,7 +358,7 @@ final class RecordingObject : GameObjectHost
     EntityRef hostCreatureNearby(uint entry, float) { return nearby.get(entry, EntityRef.init); }
     ActionResult hostObjectSignal(EntityRef to, uint id, int)
     {
-        did ~= "signal " ~ to.entry.to!string ~ " " ~ id.to!string;
+        did ~= "signal " ~ to.entry.to!string ~ " " ~ tagName(id);
         return ActionResult.ok;
     }
     EntityRef hostObjectNearby(uint, float) { return EntityRef.init; }

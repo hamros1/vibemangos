@@ -88,13 +88,13 @@ static immutable Location[5] generatorPlaces = [
 struct DireMaul
 {
     /// Alzzin's `creature_ai_scripts` set "instance data 0": 4 (special) at half health, 3 (done) as he dies.
-    enum Signals : uint
+    struct Signals
     {
-        alzzin = 0,
-        ritualStart = 100,      /// the keeper: the circle and the portals come
-        ritualWave = 101,       /// the keeper: wave `value` (1 to 9) comes; its symbol lights
-        ritualDeactivate = 102, /// the keeper: one of the three objects goes out
-        ritualEnd = 103,        /// the keeper: the waves are over; the circle is ready
+        enum Tag alzzin = tag!"diremaul.dire_maul.alzzin";
+        enum Tag ritualStart = tag!"diremaul.dire_maul.ritual_start"; /// the keeper: the circle and the portals come
+        enum Tag ritualWave = tag!"diremaul.dire_maul.ritual_wave"; /// the keeper: wave `value` (1 to 9) comes; its symbol lights
+        enum Tag ritualDeactivate = tag!"diremaul.dire_maul.ritual_deactivate"; /// the keeper: one of the three objects goes out
+        enum Tag ritualEnd = tag!"diremaul.dire_maul.ritual_end"; /// the keeper: the waves are over; the circle is ready
     }
     /// The ritual's events: J'eevee released, the Dreadsteed summoned.
     enum uint releaseJeeveeEvent = 8420, summonDreadsteedEvent = 8428;

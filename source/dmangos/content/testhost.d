@@ -74,7 +74,7 @@ final class TestCreature : CreatureHost
         return EntityRef(0xF130_0000_0000_0000 | (ulong(entry) << 24) | ++summons);
     }
     void hostDespawn(uint) { note("despawn"); }
-    ActionResult hostSignal(EntityRef to, uint id, int) { note("signal", to.entry, id); return ActionResult.ok; }
+    ActionResult hostSignal(EntityRef to, uint id, int) { note("signal", to.entry, tagName(id)); return ActionResult.ok; }
     void hostSignalDungeon(uint, int) {}
     void hostLog(string) {}
     void hostMoveTo(Location, uint point, bool run) { walking = true; lastPoint = point; }

@@ -23,8 +23,10 @@ enum OnyxiaData : uint
 {
     onyxia = 0,
     liftoff = 4, /// a value of `onyxia`: she is in the air
-    saveFight = 100,
 }
+
+/// The copy's own record of the fight: a signal.
+enum Tag saveFight = tag!"onyxia.save_fight";
 
 /// What the copy remembers of Onyxia's fight.
 @instance("instance_onyxias_lair")
@@ -75,7 +77,7 @@ struct OnyxiasLair
 
     void on(ref InstanceContext copy, const ref Signal e)
     {
-        if (e.id == OnyxiaData.saveFight)
+        if (e.id == saveFight)
         {
             if (onyxia == EncounterState.inProgress)
                 checkpointFight(copy, e.from);
@@ -300,7 +302,7 @@ struct Onyxia
             me.flying(false);
             me.removeAura(me.self, pacifySelf);
             steps.after(Step.transition, 2.seconds);
-            me.signalDungeon(OnyxiaData.saveFight);
+            me.signalDungeon(saveFight);
             return;
         case pointLiftoff:
             steps.after(Step.transition, 3500.msecs);
@@ -320,7 +322,7 @@ struct Onyxia
         }
         if (const middle = me.creatureNearby(npcOnyxiaTrigger, 200))
             me.face(middle);
-        me.signalDungeon(OnyxiaData.saveFight);
+        me.signalDungeon(saveFight);
     }
 
     void on(ref CreatureContext me, Step step)
@@ -436,11 +438,11 @@ struct Onyxia
             break;
         case Step.summonWhelps:
             summonWhelps(me);
-            me.signalDungeon(OnyxiaData.saveFight);
+            me.signalDungeon(saveFight);
             break;
         case Step.saveFight:
             // Damaged is raised before health changes. Save the new phase after the hit is applied.
-            me.signalDungeon(OnyxiaData.saveFight);
+            me.signalDungeon(saveFight);
             break;
         }
     }
@@ -448,7 +450,7 @@ struct Onyxia
     void on(ref CreatureContext me, const ref SummonedDied e)
     {
         if (e.summoned.entry == npcOnyxiaWhelp)
-            me.signalDungeon(OnyxiaData.saveFight);
+            me.signalDungeon(saveFight);
     }
 
     /// A pair of whelps from the nests; after a wave, a pause until the next.

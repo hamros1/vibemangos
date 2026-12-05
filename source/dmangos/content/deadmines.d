@@ -25,7 +25,10 @@ enum : uint
 @instance("instance_deadmines")
 struct Deadmines
 {
-    enum Signals : uint { cannonFired = 1 }
+    struct Signals
+    {
+        enum Tag cannonFired = tag!"deadmines.deadmines.cannon_fired";
+    }
     enum : int { sayAlarm1 = -1036000, sayAlarm2 = -1036001 }
     /// The guards of the Iron Clad Door (the world database's spawns): two run to it when it is blown, one walks.
     enum : uint { guardFast1 = 3600148, guardFast2 = 3600149, guardSlow = 3600150 }

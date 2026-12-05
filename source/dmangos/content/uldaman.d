@@ -38,7 +38,14 @@ enum Fight : ubyte { notStarted, inProgress, waking, done, failed }
 struct Uldaman
 {
     /// Signals from Archaedas: he fights, gave up, wakes his guardians, his warders, a dwarf.
-    enum Signals : uint { engaged = 100, evaded = 101, wakeGuardians = 102, wakeWarders = 103, wakeDwarf = 104 }
+    struct Signals
+    {
+        enum Tag engaged = tag!"uldaman.uldaman.engaged";
+        enum Tag evaded = tag!"uldaman.uldaman.evaded";
+        enum Tag wakeGuardians = tag!"uldaman.uldaman.wake_guardians";
+        enum Tag wakeWarders = tag!"uldaman.uldaman.wake_warders";
+        enum Tag wakeDwarf = tag!"uldaman.uldaman.wake_dwarf";
+    }
 
     Fight keepers, archaedasFight;
     EntityRef starter;            /// who used the altar
@@ -302,7 +309,10 @@ struct Uldaman
 @creature("boss_archaedas")
 struct Archaedas
 {
-    enum Signals : uint { wake = 1 }
+    struct Signals
+    {
+        enum Tag wake = tag!"uldaman.archaedas.wake";
+    }
     enum : uint
     {
         awakenVisual = 10347, groundTremor = 6524, awakenGuardians = 10252, awakenWarders = 10258,
@@ -441,7 +451,7 @@ unittest
     foreach (spawn; 1 .. 4)
         ulda.raise(CreatureLoaded(creatureRef(earthenGuardian, spawn)));
     ulda.raise(EventHappened(archaedasAltar, playerRef, objectRef(2)));
-    assert(ulda.host.done("signal 2748 1 0"));
+    assert(ulda.host.done("signal 2748 uldaman.archaedas.wake 0"));
     ulda.raise(Signal(creatureRef(archaedas), Uldaman.Signals.wakeGuardians));
     assert(ulda.host.times("attack 7076") == 3);
     ulda.raise(CreatureDied(creatureRef(archaedas)));
@@ -454,7 +464,7 @@ unittest
     boss.run(7000);
     assert(boss.host.done("say -1070005") && boss.host.done("attack") && boss.host.done("unaura 16245"));
     boss.raise(Damaged(playerRef, 10, 70, 60));
-    assert(boss.host.done("dungeon 102 0"));
+    assert(boss.host.done("dungeon uldaman.uldaman.wake_guardians 0"));
     boss.raise(Damaged(playerRef, 10, 40, 30));
-    assert(boss.host.done("dungeon 103 0"));
+    assert(boss.host.done("dungeon uldaman.uldaman.wake_warders 0"));
 }
