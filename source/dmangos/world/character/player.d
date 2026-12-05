@@ -1667,17 +1667,13 @@ private:
                 c.canParry |= info.hasEffect(SpellEffect.parry);
                 c.canBlock |= info.hasEffect(SpellEffect.block);
             }
-        const blockPercent = auras.multiplier(AuraType.modShieldBlockvaluePct);
+        c.shieldBlockPercent = auras.multiplier(AuraType.modShieldBlockvaluePct);
         if (const shield = inventory.equipped(equipmentSlotOffhand))
             if (shield.durability != 0 || shield.maxDurability == 0)
-                c.shieldBlock = cast(uint)(shield.proto.details.block * blockPercent);
-        static if (imported!"dmangos.clientversion".isWotlk) // the percent over it all, gear's block value added
-        {
-            c.shieldBlockPercent = blockPercent;
-            const shield = inventory.equipped(equipmentSlotOffhand);
-            c.shieldBlock = (shield !is null && c.shieldBlock ? shield.proto.details.block : 0) + max(0, stats.blockValue
-                + auras.total(AuraType.modShieldBlockvalue)); // (`MOD_SHIELD_BLOCKVALUE`'s flat amounts too)
-        }
+                c.shieldBlock = shield.proto.details.block;
+        c.flatBlock = auras.total(AuraType.modShieldBlockvalue);
+        static if (imported!"dmangos.clientversion".isWotlk)
+            c.flatBlock = max(0, c.flatBlock + stats.blockValue);
         // What auras (talents, buffs) add to the chances; crit only those for the weapon in hand.
         int subClassOf(ubyte slot)
         {

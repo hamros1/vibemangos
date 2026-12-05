@@ -78,13 +78,13 @@ stage "the 3.3.5a world server compiles (dub configuration worldserver-wotlk: ve
     > "$H/wotlk-compile.log" 2>&1 || { grep -v Deprecation "$H/wotlk-compile.log" | head -20; echo "FAIL: the 3.3.5a world server does not compile"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 if [ -d "$TBC_CLIENT_DATA/dbc" ]; then
     stage "the 2.4.3 client data loads with the 2.4.3 build's formats ($TBC_CLIENT_DATA)"
-    (cd "$REPO" && dmd -version=Have_dmangos -version=ClientTbc -Isource -i=dmangos tools/tbcdata.d -of="$H/tbcdata") \
+    (cd "$REPO" && dmd -version=Have_dmangos -version=ClientTbc -Isource -i=dmangos tools/tbcdata.d thirdparty/build/libdmnav.a -L-lstdc++ -of="$H/tbcdata") \
         > "$H/tbcdata.log" 2>&1 && "$H/tbcdata" "$TBC_CLIENT_DATA" >> "$H/tbcdata.log" 2>&1 \
         || { grep -v Deprecation "$H/tbcdata.log" | tail -20; echo "FAIL: the 2.4.3 data does not load"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 fi
 if [ -d "$WOTLK_CLIENT_DATA/dbc" ]; then
     stage "the 3.3.5a client data loads with the 3.3.5a build's formats ($WOTLK_CLIENT_DATA)"
-    (cd "$REPO" && dmd -version=Have_dmangos -version=ClientWotlk -Isource -i=dmangos tools/tbcdata.d -of="$H/wotlkdata") \
+    (cd "$REPO" && dmd -version=Have_dmangos -version=ClientWotlk -Isource -i=dmangos tools/tbcdata.d thirdparty/build/libdmnav.a -L-lstdc++ -of="$H/wotlkdata") \
         > "$H/wotlkdata.log" 2>&1 && "$H/wotlkdata" "$WOTLK_CLIENT_DATA" >> "$H/wotlkdata.log" 2>&1 \
         || { grep -v Deprecation "$H/wotlkdata.log" | tail -20; echo "FAIL: the 3.3.5a data does not load"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 fi

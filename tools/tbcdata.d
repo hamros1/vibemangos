@@ -4,7 +4,7 @@
  * check.sh builds and runs it, with `-version=ClientTbc`, when 2.4.3 data is there (`TBC_CLIENT_DATA`); and with
  * `-version=ClientWotlk` on a 3.3.5a client's (`WOTLK_CLIENT_DATA`), which has the same races, factions and Outland.
  *
- *     dmd -version=Have_dmangos -version=ClientTbc -Isource -i=dmangos tools/tbcdata.d -of=tbcdata && ./tbcdata DATA
+ *     dmd -version=Have_dmangos -version=ClientTbc -Isource -i=dmangos tools/tbcdata.d thirdparty/build/libdmnav.a -L-lstdc++ -of=tbcdata && ./tbcdata DATA
  */
 import std.stdio;
 import dmangos.world.data.clientdata : ClientData;
@@ -61,5 +61,22 @@ int main(string[] args)
     }
     writefln("%s spells; %s: school %s, speed %s; %s", spells.length, fireball.name, fireball.school, fireball.speed,
         torrent.name);
+    static if (!imported!"dmangos.clientversion".isWotlk)
+    {
+        import dmangos.world.character.stats : ChanceInputs, meleeChances;
+        import dmangos.world.spells.auras : AuraType;
+
+        // Block Value 23 and rank 3 Shield Specialization in the 2.4.3 Spell.dbc.
+        assert(casts[22852].toInfo().applyAuraName[0] == AuraType.modShieldBlockvalue);
+        assert(casts[20150].toInfo().applyAuraName[0] == AuraType.modShieldBlockvaluePct);
+        ChanceInputs input;
+        input.classId = 2;
+        input.level = 70;
+        input.strength = 400;
+        input.shieldBlock = 40;
+        input.flatBlock = spells[22852].toInfo().simpleValue(0);
+        input.shieldBlockPercent = 1 + spells[20150].toInfo().simpleValue(0) / 100.0f;
+        assert(meleeChances(input).shieldBlock == 107, "(40 shield + 23 flat + 20 from strength) at 130%");
+    }
     return 0;
 }
