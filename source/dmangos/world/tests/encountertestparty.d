@@ -45,6 +45,7 @@ class Party
     WorldSession[] players;
     MonoTime now;
     CombatLog log;
+    bool keepAtFullHealth;
 
     this(WorldData data, ClientData client, uint mapId, Position at, bool heroic = false)
     {
@@ -80,8 +81,7 @@ class Party
             map = me.map;
             assert(map.id == mapId);
             players ~= session;
-            me.player.values.set!UNIT_FIELD_MAXHEALTH(1_000_000u);
-            me.player.values.set!UNIT_FIELD_HEALTH(1_000_000u);
+            fillHealth(session);
         }
         assert(map.heroic == heroic);
         auto group = world.groups.newGroup();
@@ -115,8 +115,18 @@ class Party
         dealDamage(map.unit(players[0].inWorld.player.guid), map.unitOf(c), damage, Blow.spell());
     }
 
+    private void fillHealth(WorldSession session)
+    {
+        auto player = session.inWorld.player;
+        player.values.set!UNIT_FIELD_MAXHEALTH(1_000_000u);
+        player.values.set!UNIT_FIELD_HEALTH(1_000_000u);
+    }
+
     void tick()
     {
+        if (keepAtFullHealth)
+            foreach (p; players)
+                if (p.inWorld.player.values.get!UNIT_FIELD_HEALTH) fillHealth(p);
         now += 100.msecs;
         world.update(now);
     }

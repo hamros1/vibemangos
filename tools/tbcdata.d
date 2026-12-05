@@ -4,7 +4,7 @@
  * check.sh builds and runs it, with `-version=ClientTbc`, when 2.4.3 data is there (`TBC_CLIENT_DATA`); and with
  * `-version=ClientWotlk` on a 3.3.5a client's (`WOTLK_CLIENT_DATA`), which has the same races, factions and Outland.
  *
- *     dmd -version=Have_dmangos -version=ClientTbc -Isource -i=dmangos tools/tbcdata.d thirdparty/build/libdmnav.a -L-lstdc++ -of=tbcdata && ./tbcdata DATA
+ *     tbcdata DATA_DIR [--rules MYSQL_LIBRARY CONNECTION]
  */
 import std.stdio;
 import dmangos.world.data.clientdata : ClientData;
@@ -14,18 +14,23 @@ int main(string[] args)
     import dmangos.clientversion : isTbc;
 
     static assert(isTbc, "build it with -version=ClientTbc");
-    version (ClientTbc)
-        if (args.length == 5 && args[2] == "--rules")
-        {
-            checkRules(ClientData.load(args[1]), args[3], args[4]);
-            return 0;
-        }
-    if (args.length != 2)
+    version (ClientTbc) const rules = args.length == 5 && args[2] == "--rules";
+    else enum rules = false;
+    if (args.length != 2 && !rules)
     {
         stderr.writeln("usage: tbcdata DATA_DIR [--rules MYSQL_LIBRARY CONNECTION]");
         return 2;
     }
-    auto c = ClientData.load(args[1]);
+    auto client = ClientData.load(args[1]);
+    const result = checkClient(client);
+    if (result != 0) return result;
+    version (ClientTbc)
+        if (rules) checkRules(client, args[3], args[4]);
+    return 0;
+}
+
+private int checkClient(ClientData c)
+{
     writefln("races %s, classes %s, maps %s, areas %s, factions %s, faction templates %s", c.races.rows.length,
         c.classes.rows.length, c.maps.rows.length, c.areas.rows.length, c.factions.rows.length,
         c.factionTemplates.rows.length);
@@ -153,10 +158,12 @@ private void checkRules(ClientData client, string library, string connection)
     import dmangos.world.data.worlddata : WorldData;
     import dmangos.world.tests.realrules_ramparts : checkRamparts;
     import dmangos.world.tests.realrules_bloodfurnace : checkBloodFurnace;
+    import dmangos.world.tests.realrules_shatteredhalls : checkShatteredHalls;
 
     auto sql = new MySqlConnection(ConnectionInfo.parse(connection), library);
     scope (exit) sql.close();
     auto data = WorldData.load(sql, client, 23819);
+    checkShatteredHalls(data, client);
     checkBloodFurnace(data, client);
     checkRamparts(data, client);
 }
