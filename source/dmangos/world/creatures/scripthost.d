@@ -1043,6 +1043,13 @@ mixin template CreatureScripting()
         return ActionResult.ok;
     }
 
+    bool hostHasAuraType(EntityRef who, uint type, uint family)
+    {
+        import dmangos.world.spells.ids : AuraType;
+        auto auras = who.guid == me.guid ? &me.auras : world_ is null ? null : world_.unit(who.guid).auraSet;
+        return auras !is null && auras.has(cast(AuraType) type, family);
+    }
+
     bool hostHasAura(EntityRef who, uint spell)
     {
         if (who.guid == me.guid)
