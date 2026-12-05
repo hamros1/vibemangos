@@ -105,7 +105,7 @@ final class CreatureFactory
         if (const name = spawn.entry in data.creatureScriptNames)
             creature.ai.setBehaviour(scripts, *name);
         if (!creature.ai.scripted)
-            if (auto events = data.eventAi.eventsOf(spawn.entry, spawn.guid))
+            if (auto events = data.eventAi.eventsOf(spawn.entry, spawn.guid, heroic))
                 creature.ai.setScript(events, data.eventAi);
         return creature;
     }
