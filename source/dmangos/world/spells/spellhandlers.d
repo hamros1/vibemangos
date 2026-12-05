@@ -4837,6 +4837,8 @@ package(dmangos.world):
             return riding;
         if (spell.id == cannibalize && !edibleCorpseNear(range(*spell, env.clientData)[1]))
             return SpellCastResult.noEdibleCorpses;
+        if (!me.auras.areaAllows(spell.id, &me.npcs.conditionMet)) // a spell of other areas (`area_spell`)
+            return SpellCastResult.incorrectArea;
         // 2.4.3: a flying mount or Flight Form (`SPELL_ATTR_EX4_ONLY_FLYING_AREAS`) only where The Burning Crusade's
         // continent is (CMaNGOS-tbc `GetSpellAllowedInLocationError`: the zone's content map, of addon 1, a continent)
         enum uint onlyFlyingAreas = 0x04000000;
