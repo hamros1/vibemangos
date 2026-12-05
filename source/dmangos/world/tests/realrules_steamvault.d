@@ -102,6 +102,7 @@ private void kalithresh(WorldData d, ClientData c, bool heroic)
     auto boss = p.mobs(17798)[0];
     p.keepAtFullHealth = true;
     p.hit(boss, 1);
+    p.waitUntil(() => p.heard(17724), 2, "Kalithresh's greeting (a watched area)");
     auto distillers = p.mobs(17954);
     typeof(boss) active()
     {

@@ -264,7 +264,9 @@ struct Abilities(alias table)
         if (!holds(me, a.when, target))
             return retryMs;
         const spell = heroic && a.heroicSpell ? a.heroicSpell : a.spell;
-        if (me.castSpell(spell, target == me.self ? EntityRef.init : target, a.triggered) != ActionResult.ok)
+        // At itself: `castSelf` (`castSpell` with no target means its victim).
+        const result = a.aim == Aim.self ? me.castSelf(spell, a.triggered) : me.castSpell(spell, target, a.triggered);
+        if (result != ActionResult.ok)
             return retryMs;
         if (a.say)
             me.sayText(a.say);
