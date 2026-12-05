@@ -78,5 +78,64 @@ int main(string[] args)
         input.shieldBlockPercent = 1 + spells[20150].toInfo().simpleValue(0) / 100.0f;
         assert(meleeChances(input).shieldBlock == 107, "(40 shield + 23 flat + 20 from strength) at 130%");
     }
+    checkSpellBonusFields(c, spells, casts);
     return 0;
+}
+
+/// Recompute a player's sheet through its normal stat refresh, with this client's actual talent records.
+private void checkSpellBonusFields(const ClientData client, const imported!"dmangos.world.spells".SpellRow[uint] spells,
+    const imported!"dmangos.world.spells".SpellCastRow[uint] casts)
+{
+    import dmangos.world.character.player : CharacterData, Player;
+    import dmangos.world.character.playercreate : KnownAbilities;
+    import dmangos.world.core.defines : PlayerClass;
+    import dmangos.world.data.worlddata : LevelStats, PlayerInfo, WorldData;
+    import dmangos.world.objects.updatefields;
+    import dmangos.world.spells : SpellInfo;
+    import dmangos.world.spells.auras : makeAura;
+
+    auto world = new WorldData;
+    CharacterData character;
+    character.guid = 1;
+    character.race = 1;
+    character.classId = PlayerClass.priest;
+    character.level = 70;
+    const key = WorldData.raceClassKey(character.race, character.classId);
+    PlayerInfo info;
+    info.levelStats = [LevelStats([210, 10, 10, 100, 200])];
+    world.playerInfo[key] = info;
+    KnownAbilities abilities;
+    auto player = new Player(character, abilities, world, client, () => 1u);
+    uint[] talents = [14901, 33589, 30812, 7844]; // Spiritual Guidance, Lunar Guidance, Mental Quickness, Fire Power
+    static if (imported!"dmangos.clientversion".isWotlk)
+        talents ~= 47262; // Kindling Soul: 10% of spirit for fire and shadow
+    foreach (id; talents)
+    {
+        auto spell = new SpellInfo;
+        *spell = spells[id].toInfo();
+        spell.casting = casts[id].toInfo();
+        int[3] amounts;
+        foreach (i; 0 .. 3)
+            amounts[i] = spell.basePoints[i] + 1; // these effects have one-sided dice
+        player.auras.list ~= makeAura(spell, player.guid, character.level, -1, true, amounts);
+    }
+    const intellectPercent = spells[33589].toInfo().basePoints[0] + 1;
+    void check(int total, int spirit)
+    {
+        foreach (school; 1 .. 7)
+        {
+            int damage = total + (school == 2 ? 10 : 0); // Fire Power
+            static if (imported!"dmangos.clientversion".isWotlk)
+                if (school == 2 || school == 5)
+                    damage += spirit / 10;
+            assert(player.values.get!PLAYER_FIELD_MOD_DAMAGE_DONE_POS(school) == damage, "spell damage on the sheet");
+        }
+        assert(player.values.get!PLAYER_FIELD_MOD_HEALING_DONE_POS == total, "healing on the sheet");
+    }
+
+    player.refreshEquipmentStats(world);
+    check(10 + intellectPercent + 20, 200); // 5% of 200 spirit, 8% (Wrath 4%) of 100 intellect, 10% of 200 AP
+    world.playerInfo[key].levelStats[0] = LevelStats([110, 10, 10, 200, 100]);
+    player.refreshEquipmentStats(world);
+    check(5 + 2 * intellectPercent + 10, 100);
 }

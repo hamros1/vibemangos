@@ -885,6 +885,19 @@ package(dmangos.world):
             me.player.setStandState(1);
             me.send(ServerStandStateUpdate(1));
         }
+        refreshAuraStats(aura, apply, stats);
+        if (speeds)
+            me.moveOrders.refreshSpeeds();
+        if (movement)
+            refreshRooted();
+        if (movementAuras)
+            me.moveOrders.refreshMovementAuras();
+        if (breathing)
+            me.surroundings.refreshWaterBreathing();
+    }
+
+    private void refreshAuraStats(Aura aura, bool apply, bool stats)
+    {
         // The health Last Stand's aura grants (12976, `MOD_INCREASE_HEALTH`: "grants you 30% of your maximum hit
         // points... After the effect expires, the hit points are lost"): the health itself, not only its maximum.
         enum uint lastStandHealth = 12976;
@@ -896,7 +909,8 @@ package(dmangos.world):
         const healthBefore = cast(int) me.player.values.get!UNIT_FIELD_HEALTH;
         if (stats)
             me.player.refreshEquipmentStats(env.worldData);
-        me.player.setSpellBonusFields(); // (2.4.3, 3.3.5a: the character sheet's bonus damage and healing)
+        else
+            me.player.setSpellBonusFields();
         if (granted && me.player.alive)
         {
             const max = cast(int) me.player.values.get!UNIT_FIELD_MAXHEALTH;
@@ -904,14 +918,6 @@ package(dmangos.world):
             health = health < 1 ? 1 : health > max ? max : health;
             me.player.values.set!UNIT_FIELD_HEALTH(cast(uint) health);
         }
-        if (speeds)
-            me.moveOrders.refreshSpeeds();
-        if (movement)
-            refreshRooted();
-        if (movementAuras)
-            me.moveOrders.refreshMovementAuras();
-        if (breathing)
-            me.surroundings.refreshWaterBreathing();
     }
 
     /// Rooted while any root or stun lasts (and stunned while a stun does).

@@ -5049,64 +5049,18 @@ package(dmangos.world):
     }
 
 
-    /**
-     * The caster's spell power for spells of the schools in `schoolMask` (`SpellBaseDamageBonusDone`): its
-     * `MOD_DAMAGE_DONE` auras (each stack's: Unstable Power's twelve) and spirit's share (Spiritual Guidance).
-     */
+    /// Spell power for the schools in the mask.
     package(dmangos.world) int spellPower(uint schoolMask)
     {
-        import dmangos.world.spells.auras : AuraType;
-
-        return me.player.auras.totalByMiscMask(AuraType.modDamageDone, cast(int) schoolMask) + me.player.stats.spellPower
-            + spellPowerFromSpirit(AuraType.modSpellDamageOfStatPercent, cast(int) schoolMask)
-            // 2.4.3's `MOD_SPELL_DAMAGE_OF_ATTACK_POWER` (237): a share of the attack power (Spiritual Attunement's kin)
-            + me.player.stats.attackPower * me.player.auras.totalByMiscMask(AuraType.modSpellDamageOfAttackPower,
-                cast(int) schoolMask) / 100;
+        import dmangos.world.spells.power : damagePower;
+        return damagePower(me.player.stats, me.player.values, me.player.auras, cast(int) schoolMask);
     }
 
-    /// The caster's healing power: its `MOD_HEALING_DONE` auras (each stack's) and spirit's share.
+    /// The caster's bonus to healing.
     package(dmangos.world) int healingPower()
     {
-        import dmangos.world.spells.auras : AuraType;
-
-        return me.player.auras.total(AuraType.modHealingDone) + me.player.stats.spellPower
-            + spellPowerFromSpirit(AuraType.modSpellHealingOfStatPercent, -1)
-            // 2.4.3's `MOD_SPELL_HEALING_OF_ATTACK_POWER` (238)
-            + me.player.stats.attackPower * me.player.auras.total(AuraType.modSpellHealingOfAttackPower) / 100;
-    }
-
-    /**
-     * Spell power from a share of spirit (`MOD_SPELL_DAMAGE_OF_STAT_PERCENT` for the schools in `schoolMask`,
-     * `MOD_SPELL_HEALING_OF_STAT_PERCENT`): Spiritual Guidance. 1.12's data names no stat; it is spirit, as
-     * CMaNGOS has it.
-     */
-    int spellPowerFromSpirit(AuraType type, int schoolMask)
-    {
-        import dmangos.world.objects.updatefields : UNIT_FIELD_STAT0;
-
-        // 2.4.3's names its stat in the second misc value (Lunar Guidance's and Spell Power's intellect; CMaNGOS-tbc
-        // `SpellBaseDamageBonusDone`)
-        static if (imported!"dmangos.clientversion".isTbc)
-        {
-            float power = 0;
-            foreach (aura; me.player.auras.list)
-                foreach (k; 0 .. 3)
-                    if ((aura.effects & (1 << k)) && aura.type(k) == type
-                            && (schoolMask == -1 || (aura.misc(k) & schoolMask)))
-                    {
-                        const stat = aura.spell.casting.miscValueB[k];
-                        if (stat >= 0 && stat < 5)
-                            power += me.player.values.get!UNIT_FIELD_STAT0(stat) * aura.amount[k] / 100.0f;
-                    }
-            return cast(int) power;
-        }
-        else
-        {
-            const percent = schoolMask == -1 ? me.player.auras.total(type) : me.player.auras.totalByMiscMask(type, schoolMask);
-            if (percent <= 0)
-                return 0;
-            return cast(int)(me.player.values.get!UNIT_FIELD_STAT0(Stat.spirit) * percent / 100.0f);
-        }
+        static import dmangos.world.spells.power;
+        return dmangos.world.spells.power.healingPower(me.player.stats, me.player.values, me.player.auras);
     }
 
     /// A target's resistance to `school` as this caster's spells meet it (`Caster.targetResistance`).
