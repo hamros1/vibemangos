@@ -439,8 +439,9 @@ unittest
     assert(shielded.toSpell(4, 0, 0) && shielded.toDamage(0));
 }
 
-/// The invisibility types `Fighter.invisibility` covers (the data uses 0 to 5).
-enum size_t invisibilityTypes = 8;
+/// The invisibility types `Fighter.invisibility` covers: the client data uses 0 to 10 on 2.4.3 (the Bash'ir
+/// Phasing Device's 10) and 0 to 11 on 3.3.5a.
+enum size_t invisibilityTypes = 12;
 
 /**
  * Whether `viewer` sees `target` through its invisibility (CMaNGOS's `VisibilityData::CanDetectInvisibilityOf`):
@@ -473,6 +474,11 @@ unittest
     viewer.invisibilityDetect[0] = 0;
     viewer.invisibilityDetect[1] = 500;
     assert(!seesThrough(viewer, ghost), "another type");
+    Fighter phased; // 2.4.3's Bash'ir Phasing Device: type 10
+    phased.invisibility[10] = 1;
+    assert(phased.invisible && !seesThrough(viewer, phased));
+    viewer.invisibilityDetect[10] = 1;
+    assert(seesThrough(viewer, phased));
 }
 
 /// The spell mechanics (`Mechanics`) `Fighter.mechanicResist` covers.
