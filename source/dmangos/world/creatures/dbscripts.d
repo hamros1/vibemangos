@@ -65,25 +65,39 @@ enum ScriptCommand : uint
     questExplored = 7,
     killCredit = 8,
     respawnGameObject = 9,
+    teleportTo = 6,       /// the player to map `datalong2` at x, y, z, o
     removeAura = 14,
     castSpell = 15,
+    playSound = 16,       /// sound `datalong`; `datalong2` bit 1: to the player only, else to those near
+    createItem = 17,      /// the player gets `datalong2` (at least one) of item `datalong`
     despawnSelf = 18,
     setFaction = 22,
     morphToEntryOrModel = 23,
     mountToEntryOrModel = 24,
     movement = 20,
+    setActiveObject = 21, /// the creature keeps its cell loaded (`datalong` 1) or no longer (0): an event walks on
+    setRun = 25,          /// the creature runs (`datalong` 1) or walks
+    attackStart = 26,     /// the creature attacks the target
     standState = 28,
     modifyNpcFlags = 29,
+    sendTaxiPath = 30,    /// the player flies taxi path `datalong`, free
     tempSpawnCreature = 10,
     openDoor = 11,
     closeDoor = 12,
     terminateScript = 31,
+    terminateCondition = 34, /// stops if condition `datalong` holds (`commandAdditional`: if not), failing quest
+                             /// `datalong2` for the player (CMaNGOS's group members too)
     sendAiEvent = 35,
     pauseWaypoints = 32,
     setFacing = 36,
     despawnGameObject = 40,
     startRelayScript = 45,
+    sendMail = 38,          /// mail template `datalong` to the player, from `datalong2` (else the source creature),
+                            /// with `datalong3` copper
+    setEquipmentSlots = 42, /// `datalong` 1: the template's back first; then each of `dataint` 0..2 (-1: kept)
+    modifyUnitFlags = 48,   /// unit flags `datalong`: `datalong2` 0 removed, 1 added, 2 toggled
     setWorldState = 53,
+    setSheathe = 54,        /// the sheath state `datalong`
     setEventPhase = 100, /// dMaNGOS: the source creature's EventAI phase (datalong).
     incrementEventPhase = 101, /// ditto, signed delta in datalong.
 
@@ -144,7 +158,9 @@ struct DbScriptStep
             ScriptCommand.flagRemove, ScriptCommand.removeAura, ScriptCommand.castSpell, ScriptCommand.despawnSelf,
             ScriptCommand.setFaction, ScriptCommand.morphToEntryOrModel, ScriptCommand.mountToEntryOrModel,
             ScriptCommand.movement, ScriptCommand.standState, ScriptCommand.modifyNpcFlags, ScriptCommand.pauseWaypoints,
-            ScriptCommand.setFacing, ScriptCommand.startRelayScript, ScriptCommand.setEventPhase, ScriptCommand.incrementEventPhase:
+            ScriptCommand.setFacing, ScriptCommand.startRelayScript, ScriptCommand.setEventPhase, ScriptCommand.incrementEventPhase,
+            ScriptCommand.setRun, ScriptCommand.attackStart, ScriptCommand.fieldSet, ScriptCommand.setActiveObject, ScriptCommand.setEquipmentSlots,
+            ScriptCommand.modifyUnitFlags, ScriptCommand.setSheathe:
             return true;
         default:
             return false;
@@ -1015,7 +1031,8 @@ mixin template DbScriptRunner()
                 if (run.outdoorSaved)
                 {
                     // A termination check has no side effects. Decide it before committing the cursor.
-                    const terminator = step.command == ScriptCommand.terminateScript;
+                    const terminator = step.command == ScriptCommand.terminateScript
+                        || step.command == ScriptCommand.terminateCondition;
                     const stops = terminator && runScriptStep(run.type, *step, map, run.source, run.target);
                     import std.algorithm.comparison : among;
 
@@ -2398,6 +2415,18 @@ mixin template DbScriptRunner()
         case ScriptCommand.startRelayScript:
             startRelayScriptCommand(call);
             break;
+        case ScriptCommand.setRun, ScriptCommand.attackStart, ScriptCommand.playSound, ScriptCommand.setActiveObject:
+            unitCommand(call);
+            break;
+        case ScriptCommand.terminateCondition:
+            return terminatesOnCondition(call);
+        case ScriptCommand.fieldSet, ScriptCommand.setEquipmentSlots, ScriptCommand.modifyUnitFlags,
+            ScriptCommand.setSheathe:
+            creatureLookCommand(call);
+            break;
+        case ScriptCommand.teleportTo, ScriptCommand.createItem, ScriptCommand.sendTaxiPath, ScriptCommand.sendMail:
+            playerCommand(call);
+            break;
         default:
             trace!"database script %s: command %s not handled"(step.id, step.command);
             break;
@@ -2468,6 +2497,145 @@ mixin template DbScriptRunner()
             creature.ai.scriptEmote(emotes[uniform(0, emotes.length)]);
             return;
         }
+    }
+
+    /// `executeScriptCommand`'s `setRun`, `attackStart` and `playSound` (CMaNGOS's `SCRIPT_COMMAND_*` 25, 26, 16).
+    private void unitCommand(ScriptCall call)
+    {
+        with (call)
+            switch (step.command)
+            {
+            case ScriptCommand.setRun:
+                if (creature !is null && creature.ai !is null)
+                    creature.ai.scriptWalk(step.datalong ? 1 : 0);
+                return;
+            case ScriptCommand.setActiveObject: // (a game object's: not yet)
+                if (creature !is null)
+                    creature.keepSpawnLoaded = step.datalong != 0;
+                return;
+            case ScriptCommand.attackStart:
+                if (creature !is null && creature.ai !is null && target.exists && target.guid != creature.guid)
+                    creature.ai.scriptAttack(target.guid);
+                return;
+            default: // playSound: to the player alone, or to all near the source
+            {
+                enum uint toTargetPlayer = 1;
+                enum float hearing = 100;
+                const sound = imported!"dmangos.protocol.worldstate".playSound(step.datalong);
+                if (step.datalong2 & toTargetPlayer)
+                {
+                    if (player !is null)
+                        afterCommitOrNow(planned, () => player.deliver(sound));
+                }
+                else if (source.exists)
+                {
+                    const at = source.position;
+                    afterCommitOrNow(planned, () => map.sendInRange(at, hearing, sound));
+                }
+                return;
+            }
+            }
+    }
+
+    /// `executeScriptCommand`'s `teleportTo`, `createItem` and `sendTaxiPath`, the player's (source's or target's):
+    /// carried out once the step is committed (CMaNGOS's `SCRIPT_COMMAND_*` 6, 17, 30).
+    private void playerCommand(ScriptCall call)
+    {
+        import dmangos.world.objects.movement : Position;
+
+        auto who = call.player;
+        if (who is null || who.player is null)
+            return;
+        const step = *call.step;
+        switch (step.command)
+        {
+        case ScriptCommand.teleportTo:
+            afterCommitOrNow(call.planned, () {
+                who.travel.teleportTo(step.datalong2, Position(step.x, step.y, step.z, step.o));
+            });
+            return;
+        case ScriptCommand.sendMail: // (`dataint[0]`'s delay: at once)
+        {
+            const sender = step.datalong2 ? step.datalong2
+                : call.source.creature !is null ? call.source.creature.template_.entry : 0;
+            const receiver = who.player.data.guid;
+            if (step.datalong)
+                afterCommitOrNow(call.planned, () { templateLetter(step.datalong, sender, receiver, step.datalong3); });
+            return;
+        }
+        case ScriptCommand.createItem:
+            if (step.datalong)
+                afterCommitOrNow(call.planned, () {
+                    who.gmActions.giveItem(step.datalong, step.datalong2 ? step.datalong2 : 1, true);
+                });
+            return;
+        default: // sendTaxiPath
+            if (step.datalong)
+                afterCommitOrNow(call.planned, () { who.taxi.flyTaxiPath(step.datalong); });
+            return;
+        }
+    }
+
+    /// `executeScriptCommand`'s `fieldSet`, `setEquipmentSlots`, `modifyUnitFlags` and `setSheathe`, the source
+    /// creature's (CMaNGOS's `SCRIPT_COMMAND_*` 2, 42, 48, 54).
+    private void creatureLookCommand(ScriptCall call)
+    {
+        import dmangos.world.creatures.creature : virtualItemOf;
+        import dmangos.world.objects.updatefields;
+
+        auto creature = call.creature;
+        if (creature is null || creature.ai is null)
+            return;
+        const step = call.step;
+        switch (step.command)
+        {
+        case ScriptCommand.fieldSet:
+            if (step.datalong <= 3 || step.datalong >= UNIT_END)
+                return;
+            creature.values.setSlot(step.datalong, step.datalong2);
+            break;
+        case ScriptCommand.setEquipmentSlots:
+            if (step.datalong)
+                foreach (slot; 0 .. 3)
+                    creature.setVirtualItem(slot, creature.templateEquipment[slot]);
+            foreach (slot; 0 .. 3)
+                if (step.dataint[slot] >= 0)
+                    creature.setVirtualItem(slot, virtualItemOf(cast(uint) step.dataint[slot], data.items, client));
+            break;
+        case ScriptCommand.modifyUnitFlags:
+        {
+            enum uint remove = 0, add = 1;
+            const set = step.datalong2 == add ? true : step.datalong2 == remove ? false
+                : (creature.values.get!UNIT_FIELD_FLAGS & step.datalong) != step.datalong;
+            creature.ai.scriptUnitFlags(creature.guid, step.datalong, set);
+            return;
+        }
+        default: // setSheathe
+            creature.ai.scriptSheath(step.datalong);
+            return;
+        }
+        call.map.flushCreature(creature);
+    }
+
+    /// `executeScriptCommand`'s `terminateCondition`: whether the script stops (its quest failed for the player; not
+    /// yet for its group).
+    private bool terminatesOnCondition(ScriptCall call)
+    {
+        const met = scriptConditionMet(call.map, call.step.datalong, call.player);
+        if ((call.step.dataFlags & ScriptFlag.commandAdditional) ? met : !met)
+            return false;
+        if (call.step.datalong2 && call.player !is null)
+            call.player.questFailedBy(call.step.datalong2);
+        return true;
+    }
+
+    /// `what`, now, or once a staged step is committed.
+    private static void afterCommitOrNow(OutdoorScriptStep* planned, void delegate() what)
+    {
+        if (planned !is null)
+            planned.afterCommit ~= what;
+        else
+            what();
     }
 
     /// `executeScriptCommand`'s `flagSet` and `flagRemove`.

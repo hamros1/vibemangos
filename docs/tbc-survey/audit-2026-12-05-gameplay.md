@@ -18,6 +18,23 @@ re-checked against the code after the audits. Sizes: S under an hour, M a day or
 The audits of 2026-12-02 (audit-A, audit-B, audit-C and the six surveys) are mostly fixed. Their open items are
 folded in below.
 
+## Status
+
+Fixed:
+- 1.1, 1.2, 1.4, 1.6, 1.7, 1.9, 1.10; 1.8 but Misdirection and Pain Suppression's threat part.
+- 2.1–2.3, 2.5–2.23 (2.21: the seals were right; the Felguard and leftovers fixed; 2.7's crit cap is 30%, by
+  patch 3.0.3's "from 30% to 33%"; 2.9's PvP cap stays 10 s, unconfirmed either way). 2.12's cap is Blizzard's TBC
+  Classic figure (5,000); 2.23 is wrong in 1.12 too (patch 1.9.0 linked a side's houses) and is fixed in every version.
+- 3.4, 3.5, 3.7, 3.8, 3.9, 3.13.
+- 3.10: friend notes, report AFK, opt out of loot, channel member counts, complaints, surveys (2.4.3; 3.3.5a's 0x06B
+  is still retired, so its notes wait).
+- 3.11: item links. 3.12: `SMSG_MOTD`, the sheet's mana regeneration and spell penetration.
+- 1.5: commands 2, 6, 16, 17, 21, 25, 26, 30, 34, 38, 42, 48, 54 (34 fails the quest for the player only; 16 is heard
+  near the source, not map-, zone- or area-wide).
+
+Open: 1.3, 1.5's other commands, 1.8's rest, 1.11, 2.4, 3.1–3.3, 3.6, 3.10's main tank and assist (group state the
+cluster carries), the rest of 3.11 and 3.12.
+
 ## 1. Blocks play, or badly wrong in ordinary play
 
 | # | finding | our code | 2.4.3 | size | source |
