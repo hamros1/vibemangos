@@ -128,7 +128,7 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
         auto aura = made(a.ms);
         transformLook(caster, aura, map);
         bool isNew;
-        auto applied = creature.receiveAura(aura, map, isNew);
+        auto applied = creature.receiveAura(aura, map, isNew, stacksAtRange(caster, target, spell.id));
         if (applied is null)
             return;
         if (p !is null)
@@ -198,7 +198,7 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
                 return; // immune for now
         }
         auto given = made(lasts);
-        if (!who.auras.add(given) || possessOnLanding(p, who, spell, effects))
+        if (!who.auras.add(given, stacksAtRange(caster, target, spell.id)) || possessOnLanding(p, who, spell, effects))
             return;
         if (given.positive && !hostile && !self && p !is null && spell.effect[i] == SpellEffect.applyAura
             && spell.implicitTargetA[i] == ImplicitTarget.friend)
@@ -225,6 +225,14 @@ private bool possessOnLanding(imported!"dmangos.world.character".Character p, im
             return true;
         }
     return false;
+}
+
+private uint stacksAtRange(ref Caster caster, UnitRef target, uint spell)
+{
+    import std.math : sqrt;
+    if (caster.lore is null || caster.lore.scripts is null) return 0;
+    const byDistance = caster.lore.scripts.rule(spell).auraStacksAtDistance;
+    return byDistance is null ? 0 : byDistance(sqrt(caster.position.distanceSq(target.position)));
 }
 
 /**

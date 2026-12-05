@@ -410,10 +410,12 @@ struct AuraSet
      * Applies `aura`, or the same spell's from the same caster is
      * refreshed (and stacked) instead. Returns the aura in effect and whether it is new.
      */
-    Aura apply(Aura aura, ref UpdateValues values, out bool isNew)
+    Aura apply(Aura aura, ref UpdateValues values, out bool isNew, uint presetStacks = 0)
     {
         // The same caster's again; or another's of a spell that stacks (`StackAmount`) but not side by side: one
         // stack for them all, now the new caster's (Sunder Armor from two warriors: `SetStackAmount`).
+        import std.algorithm.comparison : min;
+        if (presetStacks) aura.stacks = min(presetStacks, aura.spell.casting.stackAmount ? aura.spell.casting.stackAmount : 1);
         const shared_ = aura.spell.casting.stackAmount && !aura.passive && !aura.spell.isChannelled
             && !stacksAcrossCasters(*aura.spell, aura.positive, playerControlled(values));
         foreach (existing; list)
@@ -427,7 +429,8 @@ struct AuraSet
                 existing.detachedChannel = aura.detachedChannel;
                 existing.channelToken = aura.channelToken;
                 existing.duration = existing.maxDuration = aura.maxDuration;
-                if (existing.stacks < (aura.spell.casting.stackAmount ? aura.spell.casting.stackAmount : 1))
+                if (presetStacks) existing.stacks = aura.stacks;
+                else if (existing.stacks < (aura.spell.casting.stackAmount ? aura.spell.casting.stackAmount : 1))
                     ++existing.stacks;
                 existing.amount = aura.amount;
                 writeSlot(existing, values);

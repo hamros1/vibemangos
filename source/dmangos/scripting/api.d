@@ -1595,6 +1595,9 @@ struct SpellRule
 
     /// Face the channel target at the start and an active taunter on each pulse.
     bool facesTaunter;
+
+    /// A spell whose stack count depends on distance sets it again on every application.
+    uint function(float yards) auraStacksAtDistance;
 }
 
 /**

@@ -36,3 +36,5 @@ zulfarrak.d: zf.random: Zum'rah's grave zombies, summoned again as graves open
 # Thespia's two guards and Kalithresh's distillers are permanent world spawns.
 # Mana-Tombs: summoned beacons (18431) and their apprentices (18430) belong to Shaffar's current pull.
 # An interrupted encounter restarts with its three permanent beacons.
+# Auchenai Crypts uses ordinary dungeon kill records. A crash ends active focus markers (18374),
+# stolen souls (18441) and the combat avatar (18478). D'ore (19412) is a timed post-kill quest visitor.

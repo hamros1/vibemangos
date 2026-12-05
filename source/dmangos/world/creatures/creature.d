@@ -1093,11 +1093,11 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
      * may not stay beside it goes, and it shows what it does to its look. Returns the aura it has now (the one it had,
      * one stack more: `isNew` false).
      */
-    Aura receiveAura(Aura aura, Map world, out bool isNew)
+    Aura receiveAura(Aura aura, Map world, out bool isNew, uint presetStacks = 0)
     {
         if (auto displaced = auras.displacedBy(aura, values)) // another's that may not stay
             loseAura(displaced, world);
-        auto applied = auras.apply(aura, values, isNew);
+        auto applied = auras.apply(aura, values, isNew, presetStacks);
         if (isNew && applied.has(AuraType.transform))
             refreshLook();
         refreshAuraStats(); // its armor, resistances and attack power at once (Sunder Armor's next blow)
