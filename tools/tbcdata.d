@@ -14,19 +14,28 @@ int main(string[] args)
     import dmangos.clientversion : isTbc;
 
     static assert(isTbc, "build it with -version=ClientTbc");
-    version (ClientTbc) const rules = args.length == 5 && args[2] == "--rules";
+    version (ClientTbc)
+        if (args.length == 3 && args[2] == "--list-rules") // the dungeons `--rules` knows, a line each
+        {
+            import std.algorithm.sorting : sort;
+
+            foreach (name; dungeonChecks.keys.sort)
+                writeln(name);
+            return 0;
+        }
+    version (ClientTbc) const rules = args.length >= 5 && args[2] == "--rules";
     else enum rules = false;
     if (args.length != 2 && !rules)
     {
-        stderr.writeln("usage: tbcdata DATA_DIR [--rules MYSQL_LIBRARY CONNECTION]");
+        stderr.writeln("usage: tbcdata DATA_DIR [--list-rules | --rules MYSQL_LIBRARY CONNECTION [DUNGEON ...]]");
+        version (ClientTbc) stderr.writeln("dungeons: ", dungeonChecks.keys);
         return 2;
     }
     auto client = ClientData.load(args[1]);
-    const result = checkClient(client);
-    if (result != 0) return result;
     version (ClientTbc)
-        if (rules) checkRules(client, args[3], args[4]);
-    return 0;
+        if (rules) // (the client data's own checks are the plain run's)
+            return checkRules(client, args[3], args[4], args[5 .. $]);
+    return checkClient(client);
 }
 
 private int checkClient(ClientData c)
@@ -152,24 +161,53 @@ private void checkSpellBonusFields(const ClientData client, const imported!"dman
 }
 
 version (ClientTbc)
-private void checkRules(ClientData client, string library, string connection)
 {
-    import dmangos.mysql : ConnectionInfo, MySqlConnection;
+    import dmangos.world.data.clientdata : ClientData;
     import dmangos.world.data.worlddata : WorldData;
-    import dmangos.world.tests.realrules_ramparts : checkRamparts;
-    import dmangos.world.tests.realrules_bloodfurnace : checkBloodFurnace;
-    import dmangos.world.tests.realrules_shatteredhalls : checkShatteredHalls;
-    import dmangos.world.tests.realrules_steamvault : checkSteamvault;
-    import dmangos.world.tests.realrules_underbog : checkUnderbog;
-    import dmangos.world.tests.realrules_slavepens : checkSlavePens;
 
-    auto sql = new MySqlConnection(ConnectionInfo.parse(connection), library);
-    scope (exit) sql.close();
-    auto data = WorldData.load(sql, client, 23819);
-    checkSlavePens(data, client);
-    checkUnderbog(data, client);
-    checkSteamvault(data, client);
-    checkShatteredHalls(data, client);
-    checkBloodFurnace(data, client);
-    checkRamparts(data, client);
+    /// The 2.4.3 dungeons' encounter checks on the real data, by the name `--rules` takes (each may run in a process
+    /// of its own: tools/harness/check.sh runs them side by side).
+    private immutable void function(WorldData, ClientData)[string] dungeonChecks;
+
+    shared static this()
+    {
+        import dmangos.world.tests.realrules_ramparts : checkRamparts;
+        import dmangos.world.tests.realrules_bloodfurnace : checkBloodFurnace;
+        import dmangos.world.tests.realrules_shatteredhalls : checkShatteredHalls;
+        import dmangos.world.tests.realrules_steamvault : checkSteamvault;
+        import dmangos.world.tests.realrules_underbog : checkUnderbog;
+        import dmangos.world.tests.realrules_slavepens : checkSlavePens;
+
+        dungeonChecks = [
+            "ramparts": &checkRamparts, "bloodfurnace": &checkBloodFurnace, "shatteredhalls": &checkShatteredHalls,
+            "slavepens": &checkSlavePens, "underbog": &checkUnderbog, "steamvault": &checkSteamvault,
+        ];
+    }
+
+    /// The encounter checks of `names` (none: every dungeon's) on the world database at `connection`; 2 for a name
+    /// none has.
+    private int checkRules(ClientData client, string library, string connection, string[] names)
+    {
+        import dmangos.mysql : ConnectionInfo, MySqlConnection;
+        import std.algorithm.sorting : sort;
+        import std.stdio : stderr, writeln;
+
+        if (!names.length)
+            names = dungeonChecks.keys.sort.release;
+        foreach (name; names)
+            if (name !in dungeonChecks)
+            {
+                stderr.writeln("no 2.4.3 encounter checks named ", name, "; there are ", dungeonChecks.keys);
+                return 2;
+            }
+        auto sql = new MySqlConnection(ConnectionInfo.parse(connection), library);
+        scope (exit) sql.close();
+        auto data = WorldData.load(sql, client, 23819);
+        foreach (name; names)
+        {
+            dungeonChecks[name](data, client);
+            writeln(name, ": passed");
+        }
+        return 0;
+    }
 }

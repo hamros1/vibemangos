@@ -102,9 +102,19 @@ stage "every world statement the server can make, accepted by our database (tool
 [ -d "$H/mariadb-data/tbcmangos" ] && { db_world tbcworld tbcmangos tbc || exit 1; }
 tbc_test_world=${TBC_TEST_WORLD:-tbcworld}
 if [ -d "$TBC_CLIENT_DATA/dbc" ] && [ -d "$H/mariadb-data/$tbc_test_world" ]; then
-    stage "2.4.3 encounters on the real spells and world"
-    "$H/tbcdata" "$TBC_CLIENT_DATA" --rules "$MYSQL_LIB" "$(db_info "$tbc_test_world")" > "$H/tbc-rules.log" 2>&1 \
-        || { tail -25 "$H/tbc-rules.log"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
+    stage "2.4.3 encounters on the real spells and world (a process a dungeon)"
+    rules_pids=
+    for dungeon in $("$H/tbcdata" "$TBC_CLIENT_DATA" --list-rules 2>/dev/null); do
+        "$H/tbcdata" "$TBC_CLIENT_DATA" --rules "$MYSQL_LIB" "$(db_info "$tbc_test_world")" $dungeon \
+            > "$H/tbc-rules-$dungeon.log" 2>&1 &
+        rules_pids="$rules_pids $!:$dungeon"
+    done
+    [ -n "$rules_pids" ] || { echo "FAIL: no 2.4.3 encounter checks listed"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
+    rules_failed=
+    for p in $rules_pids; do
+        wait "${p%%:*}" || { rules_failed=1; echo "FAIL: 2.4.3 encounters of ${p#*:}"; tail -25 "$H/tbc-rules-${p#*:}.log"; }
+    done
+    [ -z "$rules_failed" ] || { kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 fi
 for version in "ClientTbc tbcworld" "Client1121 $WORLD_DB_NAME"; do
     set -- $version
