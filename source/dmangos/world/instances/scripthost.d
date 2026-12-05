@@ -547,6 +547,25 @@ final class InstanceScript : InstanceHost
         return context.answerGiven == 1;
     }
 
+    bool hostAllPlacementsKilled(uint entry)
+    {
+        if (lore is null || map is null || spawnKilled is null)
+            return false;
+        bool found;
+        const mask = map.heroic ? 2 : 1;
+        foreach (indices; lore.worldData.creatureCells.get(map.id, null))
+            foreach (i; indices)
+            {
+                const ref spawn = lore.worldData.creatureSpawns[i];
+                if (spawn.entry != entry || !(spawn.spawnMask & mask))
+                    continue;
+                if (!spawnKilled(id, spawn.guid))
+                    return false;
+                found = true;
+            }
+        return found;
+    }
+
     bool hostEntryKilled(uint entry)
     {
         return entryKilled !is null && entryKilled(id, entry);

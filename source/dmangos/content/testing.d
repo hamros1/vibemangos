@@ -163,6 +163,7 @@ final class TestCreature : CreatureHost
     void hostFollow(EntityRef, float, float) { did ~= "follow"; }
     void hostDeathPrevention(bool on) { did ~= format("death prevention %s", on); }
     EntityRef hostPlayerNearby(float) { return victim; }
+    bool hostSpellDestination(uint, out Location) { return false; }
     bool hostLocationOf(EntityRef, out Location where) { where = at; return true; }
     ActionResult hostFactionOf(EntityRef c, uint f) { did ~= format("faction %s %s", c.entry, f); return ActionResult.ok; }
     ActionResult hostUnitFlagsOf(EntityRef c, uint flags, bool set)
@@ -197,6 +198,7 @@ final class TestCreature : CreatureHost
     void hostRooted(bool) {}
     void hostAddThreat(EntityRef, float) {}
     void hostMoveNow(Location, uint, bool) {}
+    void hostPauseSpellList(bool) {}
     void hostSpellList(uint) {}
     ubyte hostClassOf(EntityRef) { return 0; }
 
@@ -222,6 +224,7 @@ final class TestCreature : CreatureHost
 /// A dungeon copy: see the module documentation.
 final class TestInstance : InstanceHost
 {
+    bool hostAllPlacementsKilled(uint) { return false; }
     bool hostEntryKilled(uint) { return false; }
     bool hostKilled(EntityRef creature) { return (creature.guid in dead) !is null; }
     void hostStartDatabaseEvent(uint event, EntityRef, EntityRef) { did ~= format("event %s", event); }

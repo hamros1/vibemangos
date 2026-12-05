@@ -150,6 +150,7 @@ final class TestCreature : CreatureHost
     ActionResult hostObjectUsable(EntityRef, bool) { return ActionResult.ok; }
     uint hostEntryOf(EntityRef who) { return who.entry; }
     void hostGroupQuestEvent(EntityRef, uint quest) { note("group event", quest); }
+    bool hostSpellDestination(uint, out Location) { return false; }
     bool hostLocationOf(EntityRef, out Location) { return false; }
     void hostEmoteState(uint emote) { note("emote state", emote); }
     size_t hostCreaturesNearby(uint, float, EntityRef[]) { return 0; }
@@ -174,6 +175,7 @@ final class TestCreature : CreatureHost
     void hostRooted(bool) {}
     void hostAddThreat(EntityRef, float) {}
     void hostMoveNow(Location, uint, bool) {}
+    void hostPauseSpellList(bool) {}
     void hostSpellList(uint) {}
     ubyte hostClassOf(EntityRef) { return 0; }
 

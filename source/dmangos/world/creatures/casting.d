@@ -791,12 +791,20 @@ mixin template CreatureCasting()
         castAuraMustBeAbsent = (flags & castAuraNotPresent) != 0;
         castAtSelectedChannelTarget = selectedChannelTarget;
         castCustom = custom;
+        announceTimedCast(spell, target, time);
+        return true;
+    }
+
+    private void announceTimedCast(const(SpellInfo)* spell, ulong target, int time)
+    {
+        import dmangos.scripting.api : CastStarted, EntityRef;
+
         world_.wake(me.guid);
         if (!me.spline.finalized)
             stopMoving(me, world_);
         auto targets = targetsOf(target);
         world_.sendToObservers(me.guid, spellStartPacket(me.guid, spell.id, time, targets));
-        return true;
+        spellScriptEvent(spell, CastStarted(EntityRef(me.guid), EntityRef(target)), world_);
     }
 
     /// The cast under way: it goes off when its time is up, or fails if its target is gone.
@@ -2071,6 +2079,15 @@ mixin template CreatureCasting()
         {
             place = Position(targets.dest[0], targets.dest[1], targets.dest[2], me.position.orientation);
             placed = true;
+        }
+        else if (imported!"dmangos.clientversion".isTbc && spell.implicitTargetA[i] == ImplicitTarget.database)
+        {
+            if (const fixed = spell.id in lore.worldData.spellTargets)
+                if (fixed.map == world_.id)
+                {
+                    place = fixed.at;
+                    placed = true;
+                }
         }
         else if (spell.implicitTargetA[i] == ImplicitTarget.locationCasterTargetPosition && targets.unit)
             if (auto aimed = world_.unit(targets.unit))

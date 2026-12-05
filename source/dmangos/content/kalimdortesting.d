@@ -178,6 +178,7 @@ final class RecordingCreature : CreatureHost
     ActionResult hostObjectUsable(EntityRef, bool usable) { note(usable ? "usable" : "unusable"); return ActionResult.ok; }
     uint hostEntryOf(EntityRef who) { return who.entry; }
     void hostGroupQuestEvent(EntityRef, uint quest) { note("event " ~ quest.to!string); }
+    bool hostSpellDestination(uint, out Location) { return false; }
     bool hostLocationOf(EntityRef who, out Location at)
     {
         at = Location(10, 20, 30);
@@ -219,6 +220,7 @@ final class RecordingCreature : CreatureHost
     void hostRooted(bool) {}
     void hostAddThreat(EntityRef, float) {}
     void hostMoveNow(Location, uint, bool) {}
+    void hostPauseSpellList(bool) {}
     void hostSpellList(uint) {}
     ubyte hostClassOf(EntityRef) { return 0; }
 

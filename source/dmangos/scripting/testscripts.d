@@ -214,6 +214,7 @@ final class FakeCreature : CreatureHost
     uint hostEntryOf(EntityRef) { return 0; }
     void hostGroupQuestEvent(EntityRef, uint quest) { quests ~= "event"; }
     Location[ulong] where; /// players' places, for `hostPlayersNear` and `hostLocationOf`
+    bool hostSpellDestination(uint, out Location) { return false; }
     bool hostLocationOf(EntityRef who, out Location at)
     {
         if (auto p = who.guid in where) { at = *p; return true; }
@@ -247,6 +248,7 @@ final class FakeCreature : CreatureHost
     void hostRooted(bool) {}
     void hostAddThreat(EntityRef, float) {}
     void hostMoveNow(Location, uint, bool) {}
+    void hostPauseSpellList(bool) {}
     void hostSpellList(uint) {}
     ubyte hostClassOf(EntityRef) { return 0; }
 

@@ -253,6 +253,7 @@ dmangos.scripting.api.CreatureContext.objectUsable function FS7dmangos9scripting
 dmangos.scripting.api.CreatureContext.opAssign generated function FNaNbNcNiNjNeS7dmangos9scripting3api15CreatureContextZQBp p:S7dmangos9scripting3api15CreatureContext
 dmangos.scripting.api.CreatureContext.openWindow function FS7dmangos9scripting3api9EntityRefEQBhQBcQv9NpcWindowZv player:S7dmangos9scripting3api9EntityRef window:E7dmangos9scripting3api9NpcWindow
 dmangos.scripting.api.CreatureContext.owner function FNdZS7dmangos9scripting3api9EntityRef
+dmangos.scripting.api.CreatureContext.pauseSpellList function FbZv on:b
 dmangos.scripting.api.CreatureContext.playerNearby function FfZS7dmangos9scripting3api9EntityRef range:f
 dmangos.scripting.api.CreatureContext.playersNear function FfAS7dmangos9scripting3api9EntityRefZm range:f into:AS7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext.questEvent function FS7dmangos9scripting3api9EntityRefkZv player:S7dmangos9scripting3api9EntityRef quest:k
@@ -281,6 +282,7 @@ dmangos.scripting.api.CreatureContext.sheath function FE7dmangos9scripting3api6S
 dmangos.scripting.api.CreatureContext.signal function FS7dmangos9scripting3api9EntityRefkiZEQBkQBfQy12ActionResult to:S7dmangos9scripting3api9EntityRef id:k value:i=0
 dmangos.scripting.api.CreatureContext.signalDungeon function FkiZv id:k value:i=0
 dmangos.scripting.api.CreatureContext.skillOf function FS7dmangos9scripting3api9EntityRefkZk player:S7dmangos9scripting3api9EntityRef skill:k
+dmangos.scripting.api.CreatureContext.spellDestination function FkJS7dmangos9scripting3api8LocationZb spell:k at:S7dmangos9scripting3api8Location
 dmangos.scripting.api.CreatureContext.spellList function FkZv id:k
 dmangos.scripting.api.CreatureContext.standState function FE7dmangos9scripting3api10StandStateZv state:E7dmangos9scripting3api10StandState
 dmangos.scripting.api.CreatureContext.standingOf function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx8Standing player:S7dmangos9scripting3api9EntityRef faction:k
@@ -380,6 +382,7 @@ dmangos.scripting.api.CreatureHost.hostObjectNearby function FkfZS7dmangos9scrip
 dmangos.scripting.api.CreatureHost.hostObjectUsable function FS7dmangos9scripting3api9EntityRefbZEQBjQBeQx12ActionResult object:S7dmangos9scripting3api9EntityRef usable:b
 dmangos.scripting.api.CreatureHost.hostOpenWindow function FS7dmangos9scripting3api9EntityRefEQBhQBcQv9NpcWindowZv player:S7dmangos9scripting3api9EntityRef window:E7dmangos9scripting3api9NpcWindow
 dmangos.scripting.api.CreatureHost.hostOwner function FZS7dmangos9scripting3api9EntityRef
+dmangos.scripting.api.CreatureHost.hostPauseSpellList function FbZv on:b
 dmangos.scripting.api.CreatureHost.hostPlayerNearby function FfZS7dmangos9scripting3api9EntityRef range:f
 dmangos.scripting.api.CreatureHost.hostPlayersNear function FfAS7dmangos9scripting3api9EntityRefZm range:f into:AS7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureHost.hostQuestEvent function FS7dmangos9scripting3api9EntityRefkZv player:S7dmangos9scripting3api9EntityRef quest:k
@@ -405,6 +408,7 @@ dmangos.scripting.api.CreatureHost.hostSheath function FE7dmangos9scripting3api6
 dmangos.scripting.api.CreatureHost.hostSignal function FS7dmangos9scripting3api9EntityRefkiZEQBkQBfQy12ActionResult to:S7dmangos9scripting3api9EntityRef id:k value:i
 dmangos.scripting.api.CreatureHost.hostSignalDungeon function FkiZv id:k value:i
 dmangos.scripting.api.CreatureHost.hostSkillOf function FS7dmangos9scripting3api9EntityRefkZk player:S7dmangos9scripting3api9EntityRef skill:k
+dmangos.scripting.api.CreatureHost.hostSpellDestination function FkJS7dmangos9scripting3api8LocationZb spell:k at:S7dmangos9scripting3api8Location
 dmangos.scripting.api.CreatureHost.hostSpellList function FkZv id:k
 dmangos.scripting.api.CreatureHost.hostStandState function FE7dmangos9scripting3api10StandStateZv state:E7dmangos9scripting3api10StandState
 dmangos.scripting.api.CreatureHost.hostStandingOf function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx8Standing player:S7dmangos9scripting3api9EntityRef faction:k
@@ -579,6 +583,7 @@ dmangos.scripting.api.InstanceCondition struct
 dmangos.scripting.api.InstanceCondition.id variable k
 dmangos.scripting.api.InstanceContext struct
 dmangos.scripting.api.InstanceContext.alive function FS7dmangos9scripting3api9EntityRefZb creature:S7dmangos9scripting3api9EntityRef
+dmangos.scripting.api.InstanceContext.allPlacementsKilled function FkZb entry:k
 dmangos.scripting.api.InstanceContext.answer function FiZv value:i
 dmangos.scripting.api.InstanceContext.answerGiven function xFNdZi
 dmangos.scripting.api.InstanceContext.answered function xFNdZb
@@ -636,6 +641,7 @@ dmangos.scripting.api.InstanceContext.walkPath function FS7dmangos9scripting3api
 dmangos.scripting.api.InstanceContext.zoneCombat function FS7dmangos9scripting3api9EntityRefZEQBiQBdQw12ActionResult creature:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.InstanceHost interface
 dmangos.scripting.api.InstanceHost.hostAlive function FS7dmangos9scripting3api9EntityRefZb creature:S7dmangos9scripting3api9EntityRef
+dmangos.scripting.api.InstanceHost.hostAllPlacementsKilled function FkZb entry:k
 dmangos.scripting.api.InstanceHost.hostAnyPlayer function FZS7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.InstanceHost.hostAttack function FS7dmangos9scripting3api9EntityRefQBhZEQBlQBgQz12ActionResult creature:S7dmangos9scripting3api9EntityRef target:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.InstanceHost.hostCast function FS7dmangos9scripting3api9EntityRefkQBibZEQBnQBiQBb12ActionResult caster:S7dmangos9scripting3api9EntityRef spell:k target:S7dmangos9scripting3api9EntityRef triggered:b
@@ -888,6 +894,7 @@ dmangos.scripting.api.SpellRule.channelPulseEffect variable g
 dmangos.scripting.api.SpellRule.effectChances variable G3h
 dmangos.scripting.api.SpellRule.facesTaunter variable b
 dmangos.scripting.api.SpellRule.harmsFriendsAround variable b
+dmangos.scripting.api.SpellRule.npcCharmControlsPlayer variable b
 dmangos.scripting.api.SpellRule.keptThroughCrash variable b
 dmangos.scripting.api.SpellRule.pausesWithFight variable b
 dmangos.scripting.api.SpellRule.savedEachTick variable b
