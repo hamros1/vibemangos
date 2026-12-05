@@ -109,3 +109,7 @@ struct SlavePens
                 setState(copy, entry, copy.entryKilled(entry) ? EncounterState.done : EncounterState.failed);
     }
 }
+
+// Build 8606: Acid Spray marks the player with effect zero. Effect one triggers
+// the cone from Quagmirran, whose facing can change during the channel.
+immutable SpellRule[] spellRules = [SpellRule(38153, channelPulseEffect: 1, facesTaunter: true)];
