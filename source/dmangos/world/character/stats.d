@@ -647,7 +647,12 @@ MeleeChances meleeChances(const ChanceInputs input) pure nothrow @nogc @safe
         const strengthBlock = input.strength / 20;
     else
         const strengthBlock = input.strength / 20 - 1;
-    const shield = (cast(float) input.shieldBlock + input.flatBlock + strengthBlock) * input.shieldBlockPercent;
+    // 1.12: the percent auras on the shield's own block alone, as before; whether they take the rest too is not
+    // known (docs/research/rules-second-pass.md, 353)
+    static if (imported!"dmangos.clientversion".isTbc)
+        const shield = (cast(float) input.shieldBlock + input.flatBlock + strengthBlock) * input.shieldBlockPercent;
+    else
+        const shield = input.shieldBlock * input.shieldBlockPercent + input.flatBlock + strengthBlock;
     r.shieldBlock = shield < 0 ? 0 : cast(uint) shield;
     return r;
 }
