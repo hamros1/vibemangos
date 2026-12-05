@@ -143,6 +143,8 @@ enum ActionType : ubyte
 /// `event_flags`
 enum uint eventRepeatable = 0x01, eventRandomAction = 0x20, eventRangedModeOnly = 0x100, eventMeleeModeOnly = 0x200,
     eventCombatAction = 0x400;
+/// ditto: only in a normal copy (and the open world), only in a heroic one (CMaNGOS-tbc's `EFLAG_NORMAL`, `EFLAG_HEROIC`)
+enum uint eventNormalOnly = 0x02, eventHeroicOnly = 0x04;
 
 /// The cast flags of the cast action.
 enum uint castInterruptPrevious = 0x01, castTriggered = 0x02, castForceCast = 0x04, castNoMeleeIfOom = 0x08,
@@ -245,10 +247,23 @@ final class EventAiData
         return data;
     }
 
-    /// The events of a creature: its entry's, then its spawn's.
-    const(EventAiEvent)[] eventsOf(uint entry, uint spawnGuid) const
+    /**
+     * The events of a creature: its entry's, then its spawn's. One of a difficulty (`eventNormalOnly`,
+     * `eventHeroicOnly`) only in a copy of it (`heroic`; the open world is normal): CMaNGOS-tbc's EventAI keeps an
+     * event whose difficulty bits name the map's.
+     */
+    const(EventAiEvent)[] eventsOf(uint entry, uint spawnGuid, bool heroic = false) const
     {
-        return byCreature.get(entry, null) ~ bySpawn.get(spawnGuid, null);
+        import std.algorithm.iteration : filter;
+        import std.algorithm.searching : any;
+        import std.array : array;
+
+        enum uint either = eventNormalOnly | eventHeroicOnly;
+        auto all = byCreature.get(entry, null) ~ bySpawn.get(spawnGuid, null);
+        if (!all.any!(e => (e.flags & either) != 0))
+            return all;
+        const mine = heroic ? eventHeroicOnly : eventNormalOnly;
+        return all.filter!(e => !(e.flags & either) || (e.flags & mine)).array;
     }
 
     /// A text of group `id`, at random; 0 if it has none.
@@ -257,6 +272,31 @@ final class EventAiData
         const texts = textGroups.get(id, null);
         return texts.length ? texts[uniform(0, texts.length)] : 0;
     }
+}
+
+/// A creature's events of a difficulty only: a normal-only one in a normal copy, a heroic-only one in a heroic copy;
+/// the rest in both.
+unittest
+{
+    auto data = new EventAiData;
+    EventAiEvent plain, normal, heroic;
+    plain.id = 1;
+    normal.id = 2;
+    normal.flags = eventNormalOnly | eventRepeatable;
+    heroic.id = 3;
+    heroic.flags = eventHeroicOnly;
+    data.byCreature[7] = [plain, normal, heroic];
+    data.byCreature[8] = [plain];
+    uint[] ids(const(EventAiEvent)[] events)
+    {
+        uint[] found;
+        foreach (e; events)
+            found ~= e.id;
+        return found;
+    }
+
+    assert(ids(data.eventsOf(7, 0)) == [1, 2] && ids(data.eventsOf(7, 0, true)) == [1, 3]);
+    assert(ids(data.eventsOf(8, 0, true)) == [1], "none of a difficulty: all");
 }
 
 /// The `creature_ai_scripts` query, in `EventAiEvent` order.
