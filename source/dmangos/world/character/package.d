@@ -317,7 +317,7 @@ final class Character : OnlinePlayer, Looter
         procs = new Procs(this, context);
         itemUse = new ItemUse(this, context);
         explorer = new Explorer(this, context, context, groups, () => auras.updateAreaSpells(&npcs.conditionMet));
-        grouping = new Grouping(this, context, groups, players, env);
+        grouping = new Grouping(this, context, groups, players, env, dungeons);
         death = new Death(this, context, dungeons, env, groups, ids, maps);
         looting = new Looting(this, cluster, context, deadCreatures, env, groups, maps, players);
         gmSession = new GmSession(this, env);
@@ -1990,7 +1990,7 @@ unittest
     assert(inventory.byGuid(makeGuid(HighGuid.item, 501)) is null && inventory.toMail.length == 0);
     assert(db.mails.length == 1, "a letter");
     const mail = db.mails.byValue.front;
-    assert(mail.receiver == 7 && mail.sender == 7 && mail.itemGuid == 501 && mail.itemEntry == itemBuckler);
+    assert(mail.receiver == 7 && mail.sender == 7 && mail.items == [imported!"dmangos.world.data.database".MailItem(501, itemBuckler)]);
     assert(mail.subject == "This item(s) has problems with equipping/storing to inventory." && mail.stationery == 61);
     assert(mail.deliverTime <= context.unixTime, "at once");
     assert(!db.looseItem(501).isNull && db.looseItem(501).get.entry == itemBuckler, "its row the letter's");

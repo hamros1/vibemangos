@@ -54,7 +54,8 @@ struct QuestMark
     uint status;
 }
 
-/// 3.3.5a's `SMSG_QUESTGIVER_STATUS_MULTIPLE`: the marks of all those in sight.
+/// 2.4.3's and 3.3.5a's `SMSG_QUESTGIVER_STATUS_MULTIPLE`: the marks of all those in sight (2.4.3's each a byte, as
+/// its single mark: CMaNGOS-tbc `HandleQuestgiverStatusMultipleQuery`).
 Packet questgiverStatusMultiple(const(QuestMark)[] marks)
 {
     ByteWriter w;
@@ -62,14 +63,19 @@ Packet questgiverStatusMultiple(const(QuestMark)[] marks)
     foreach (mark; marks)
     {
         w.put(mark.giver);
-        w.put(wotlkQuestMark(mark.status));
+        static if (imported!"dmangos.clientversion".isWotlk)
+            w.put(wotlkQuestMark(mark.status));
+        else
+            w.put(cast(ubyte) mark.status);
     }
     return Packet(Opcode.SMSG_QUESTGIVER_STATUS_MULTIPLE, w.data);
 }
 
 unittest
 {
-    assert(questgiverStatusMultiple([QuestMark(7, 8)]).body_ == [1, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 10]);
+    // (3.3.5a's mark 10 for "a reward"; 2.4.3's its own 8)
+    enum ubyte reward = imported!"dmangos.clientversion".isWotlk ? 10 : 8;
+    assert(questgiverStatusMultiple([QuestMark(7, 8)]).body_ == [1, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, reward]);
 }
 
 /// `SMSG_QUESTGIVER_QUEST_LIST`: the quests `giver` has for the player, under its greeting.
@@ -305,7 +311,8 @@ static if (imported!"dmangos.clientversion".isWotlk)
 }
 
 /// `SMSG_QUESTGIVER_QUEST_DETAILS`: a quest's details, with the accept button if `activateAccept`.
-Packet questDetails(const ref Quest quest, ulong giver, bool activateAccept, scope DisplayOf displayOf)
+Packet questDetails(const ref Quest quest, ulong giver, bool activateAccept, scope DisplayOf displayOf,
+    uint honor = 0)
 {
     static if (imported!"dmangos.clientversion".isWotlk)
         return wotlkQuestDetails(quest, giver, activateAccept, displayOf);
@@ -319,7 +326,7 @@ Packet questDetails(const ref Quest quest, ulong giver, bool activateAccept, sco
     w.putCString(quest.objectives);
     w.put(uint(activateAccept));
     static if (isTbc)
-        w.put(0u); // 2.4.3: the players suggested (CMaNGOS-tbc `SendQuestGiverQuestDetails`; not loaded yet)
+        w.put(quest.suggestedPlayers); // 2.4.3 (CMaNGOS-tbc, OregonCore `SendQuestGiverQuestDetails`)
     if (quest.questFlags & questFlagHiddenRewards)
     {
         w.put(0u);
@@ -333,7 +340,7 @@ Packet questDetails(const ref Quest quest, ulong giver, bool activateAccept, sco
         w.put(cast(uint) quest.rewOrReqMoney);
     }
     static if (isTbc)
-        w.put(0u); // 2.4.3: the honor rewarded, times 10
+        w.put(honor * 10); // 2.4.3: the honor rewarded, times 10 (CMaNGOS-tbc, OregonCore)
     w.put(quest.rewSpell);
     static if (isTbc)
     {
@@ -369,7 +376,7 @@ Packet questRequestItems(const ref Quest quest, ulong giver, bool completable, b
     static if (imported!"dmangos.clientversion".isWotlk)
         w.put(quest.questFlags); // 3.3.5a: the quest's flags (`OnQuestGiverRequestItems`; without it a crash)
     static if (isTbc)
-        w.put(0u); // 2.4.3: the players suggested (CMaNGOS-tbc `SendQuestGiverRequestItems`)
+        w.put(quest.suggestedPlayers); // 2.4.3 (CMaNGOS-tbc `SendQuestGiverRequestItems`)
     w.put(quest.rewOrReqMoney < 0 ? cast(uint) -quest.rewOrReqMoney : 0u);
     w.put(quest.reqItemsCount);
     foreach (i; 0 .. questObjectives)
@@ -389,7 +396,8 @@ Packet questRequestItems(const ref Quest quest, ulong giver, bool completable, b
 }
 
 /// `SMSG_QUESTGIVER_OFFER_REWARD`: the reward the ender offers.
-Packet questOfferReward(const ref Quest quest, ulong giver, bool enableNext, scope DisplayOf displayOf)
+Packet questOfferReward(const ref Quest quest, ulong giver, bool enableNext, scope DisplayOf displayOf,
+    uint honor = 0)
 {
     static if (imported!"dmangos.clientversion".isWotlk)
         return wotlkOfferReward(quest, giver, enableNext, displayOf);
@@ -402,7 +410,7 @@ Packet questOfferReward(const ref Quest quest, ulong giver, bool enableNext, sco
     w.putCString(quest.offerRewardText);
     w.put(uint(enableNext));
     static if (isTbc)
-        w.put(0u); // 2.4.3: the players suggested (CMaNGOS-tbc `SendQuestGiverOfferReward`)
+        w.put(quest.suggestedPlayers); // 2.4.3 (CMaNGOS-tbc `SendQuestGiverOfferReward`)
     uint emotes;
     foreach (e; quest.offerRewardEmote)
     {
@@ -421,7 +429,7 @@ Packet questOfferReward(const ref Quest quest, ulong giver, bool enableNext, sco
     w.put(cast(uint) quest.rewOrReqMoney);
     static if (isTbc)
     {
-        w.put(0u);    // the honor rewarded, times 10
+        w.put(honor * 10); // the honor rewarded, times 10
         w.put(0x08u); // (a constant, in both cores)
     }
     w.put(quest.rewSpell);
@@ -433,7 +441,7 @@ Packet questOfferReward(const ref Quest quest, ulong giver, bool enableNext, sco
 }
 
 /// `SMSG_QUEST_QUERY_RESPONSE`: the quest as the log shows it.
-Packet questQueryResponse(const ref Quest quest)
+Packet questQueryResponse(const ref Quest quest, uint honor = 0)
 {
     static if (imported!"dmangos.clientversion".isWotlk)
         return wotlkQuestQueryResponse(quest);
@@ -446,7 +454,7 @@ Packet questQueryResponse(const ref Quest quest)
     w.put(cast(uint) quest.zoneOrSort);
     w.put(quest.type);
     static if (isTbc)
-        w.put(0u); // 2.4.3: the players suggested (CMaNGOS-tbc `HandleQuestQueryOpcode`)
+        w.put(quest.suggestedPlayers); // 2.4.3 (CMaNGOS-tbc, OregonCore `SendQuestQueryResponse`)
     w.put(quest.repObjectiveFaction);
     w.put(quest.repObjectiveValue);
     w.put(0u);
@@ -459,7 +467,7 @@ Packet questQueryResponse(const ref Quest quest)
     static if (isTbc)
     {
         w.put(quest.rewSpellCast);
-        w.put(0u); // the honor rewarded
+        w.put(honor); // the honor rewarded (not times 10 here: CMaNGOS-tbc, OregonCore)
     }
     w.put(quest.srcItemId);
     w.put(quest.questFlags);
@@ -531,7 +539,8 @@ Packet questUpdateFailed(uint quest, bool timed)
  * `SMSG_QUESTGIVER_QUEST_COMPLETE`: the quest was turned in, for `xp` and `money`, with the items `itemIds`
  * (and `itemCounts`) given, the empty ids left out.
  */
-Packet questComplete(uint quest, uint xp, uint money, const(uint)[] itemIds = null, const(uint)[] itemCounts = null)
+Packet questComplete(uint quest, uint xp, uint money, const(uint)[] itemIds = null, const(uint)[] itemCounts = null,
+    uint honor = 0)
 {
     ByteWriter w;
     w.put(quest);
@@ -551,7 +560,7 @@ Packet questComplete(uint quest, uint xp, uint money, const(uint)[] itemIds = nu
         w.put(xp);
         w.put(money);
         static if (isTbc)
-            w.put(0u); // 2.4.3 (2.3.0's): the honor rewarded (CMaNGOS-tbc `SendQuestReward`)
+            w.put(honor); // 2.4.3 (2.3.0's): the honor rewarded (CMaNGOS-tbc `SendQuestReward`)
         uint n;
         foreach (id; itemIds)
             if (id)

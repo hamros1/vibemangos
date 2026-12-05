@@ -91,8 +91,21 @@ final class Chat
     @Handles(Opcode.CMSG_MESSAGECHAT, WorldState.inWorld)
     void handleMessageChat(const ClientChat chat)
     {
+        // Addon messages (`SendAddonMessage`) go to the party, the raid, the guild, the battleground or a whisper's
+        // player as they are: in their own language, never a command, not flood-counted.
         if (chat.language == Language.LANG_ADDON)
-            return; // addon messages are ignored
+        {
+            switch (chat.type)
+            {
+            case ChatType.CHAT_MSG_PARTY, ChatType.CHAT_MSG_RAID, ChatType.CHAT_MSG_GUILD,
+                ChatType.CHAT_MSG_BATTLEGROUND, ChatType.CHAT_MSG_WHISPER:
+                if (chat.text.length)
+                    sendChat(chat, Language.LANG_ADDON);
+                return;
+            default:
+                return;
+            }
+        }
         if (flooding() || muted(chat.type))
             return;
         const language = spokenLanguage(chat);

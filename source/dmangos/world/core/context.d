@@ -955,8 +955,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
                     item.count = lootItem.count ? lootItem.count : 1;
                     const record = item.record;
                     database.saveLooseItem(record, guid);
-                    mail.itemGuid = record.guid;
-                    mail.itemEntry = record.entry;
+                    mail.items ~= imported!"dmangos.world.data.database".MailItem(record.guid, record.entry);
                     break; // a letter holds one item
                 }
         }

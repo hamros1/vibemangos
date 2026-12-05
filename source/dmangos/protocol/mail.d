@@ -36,16 +36,22 @@ struct MailShown
     string subject;
     uint itemTextId;
     uint stationery;
-    uint itemEntry;
-    uint randomPropertyId;
-    ubyte itemCount;
-    uint maxDurability, durability;
+    MailItemShown[] items; /// 1.12 lists the first only
     uint money, cod, checked;
     float daysLeft = 0;
     uint templateId;
-    uint itemGuid;     /// 2.4.3 names it (its low guid)
-    uint suffixFactor; /// 2.4.3: its random suffix's factor
     string body_;      /// 3.3.5a: the letter's text, listed with it
+}
+
+/// An item of a letter as the mailbox lists it.
+struct MailItemShown
+{
+    uint guid;         /// 2.4.3 names it (its low guid)
+    uint entry;
+    uint randomPropertyId;
+    uint suffixFactor; /// 2.4.3: its random suffix's factor
+    ubyte count;
+    uint maxDurability, durability;
 }
 
 /// `SMSG_MAIL_LIST_RESULT`: the letters in the mailbox.
@@ -75,6 +81,7 @@ private Packet classicMailList(const(MailShown)[] letters)
     else
     foreach (ref m; letters)
     {
+        const item = m.items.length ? m.items[0] : MailItemShown.init;
         w.put(m.id);
         w.put(m.messageType);
         if (m.messageType == 0)
@@ -85,14 +92,14 @@ private Packet classicMailList(const(MailShown)[] letters)
         w.put(m.itemTextId);
         w.put(0u);
         w.put(m.stationery);
-        w.put(m.itemEntry);
+        w.put(item.entry);
         w.put(0u); // permanent enchantment
-        w.put(m.randomPropertyId);
-        w.put(m.suffixFactor);
-        w.put(m.itemCount);
+        w.put(item.randomPropertyId);
+        w.put(item.suffixFactor);
+        w.put(item.count);
         w.put(0u); // charges
-        w.put(m.maxDurability);
-        w.put(m.durability);
+        w.put(item.maxDurability);
+        w.put(item.durability);
         w.put(m.money);
         w.put(m.cod);
         w.put(m.checked);
@@ -124,20 +131,20 @@ private void writeTbcLetter(ref ByteWriter w, const ref MailShown m)
     l.put(m.daysLeft);
     l.put(m.templateId);
     l.putCString(m.subject);
-    l.put(ubyte(m.itemEntry ? 1 : 0));
-    if (m.itemEntry)
+    l.put(cast(ubyte) m.items.length);
+    foreach (k, ref item; m.items)
     {
-        l.put(ubyte(0)); // its place in the letter
-        l.put(m.itemGuid);
-        l.put(m.itemEntry);
+        l.put(cast(ubyte) k); // its place in the letter
+        l.put(item.guid);
+        l.put(item.entry);
         foreach (_; 0 .. 6 * 3)
             l.put(0u);
-        l.put(m.randomPropertyId);
-        l.put(m.suffixFactor);
-        l.put(m.itemCount);
+        l.put(item.randomPropertyId);
+        l.put(item.suffixFactor);
+        l.put(item.count);
         l.put(0u); // charges
-        l.put(m.maxDurability);
-        l.put(m.durability);
+        l.put(item.maxDurability);
+        l.put(item.durability);
     }
     w.put(cast(ushort)(l.data.length + 2));
     w.putBytes(l.data);
@@ -166,20 +173,20 @@ private void writeWotlkLetter(ref ByteWriter w, const ref MailShown m)
     l.put(m.templateId);
     l.putCString(m.subject);
     l.putCString(m.body_);
-    l.put(ubyte(m.itemEntry ? 1 : 0));
-    if (m.itemEntry)
+    l.put(cast(ubyte) m.items.length);
+    foreach (k, ref item; m.items)
     {
-        l.put(ubyte(0)); // its place in the letter
-        l.put(m.itemGuid);
-        l.put(m.itemEntry);
+        l.put(cast(ubyte) k); // its place in the letter
+        l.put(item.guid);
+        l.put(item.entry);
         foreach (_; 0 .. 7 * 3)
             l.put(0u);
-        l.put(m.randomPropertyId);
-        l.put(m.suffixFactor);
-        l.put(uint(m.itemCount));
+        l.put(item.randomPropertyId);
+        l.put(item.suffixFactor);
+        l.put(uint(item.count));
         l.put(0u); // charges
-        l.put(m.maxDurability);
-        l.put(m.durability);
+        l.put(item.maxDurability);
+        l.put(item.durability);
         l.put(ubyte(1)); // it may be taken
     }
     w.put(cast(ushort)(l.data.length + 2));
@@ -236,6 +243,15 @@ struct ClientMailAction
 {
     ulong mailbox;
     uint id; /// the mail's
+}
+
+/// `CMSG_MAIL_TAKE_ITEM`: a letter's item taken; 2.4.3 names which (its low guid: CMaNGOS-tbc `HandleMailTakeItem`).
+struct ClientMailTakeItem
+{
+    ulong mailbox;
+    uint id; /// the mail's
+    static if (imported!"dmangos.clientversion".isTbc)
+        uint item;
 }
 
 /// `CMSG_ITEM_TEXT_QUERY`

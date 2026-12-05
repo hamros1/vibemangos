@@ -12,11 +12,57 @@ import dmangos.serialization;
 import dmangos.world.session.opcodes;
 import dmangos.world.session.packets; // the other groups' types
 
-/// `SMSG_RAID_INSTANCE_INFO`: the raids the player is saved to.
-struct ServerRaidInstanceInfo
+/// One lockout in the Raid Info panel: a raid's, or (2.4.3) a heroic copy's.
+struct RaidLockout
 {
-    mixin ServerPacket!(Opcode.SMSG_RAID_INSTANCE_INFO);
-    uint count; /// instance binds are not kept yet
+    uint map;
+    uint instance;
+    uint secondsLeft; /// till its reset
+    bool heroic;      /// 3.3.5a's difficulty
+}
+
+/**
+ * `SMSG_RAID_INSTANCE_INFO`: the copies the player is saved to. Each: its map, the seconds to its reset and its
+ * instance id (1.12: CMaNGOS classic `Player::SendRaidInfo`); 2.4.3 adds its place in the list (CMaNGOS-tbc). 3.3.5a:
+ * map, difficulty, a 64-bit id, locked, extended, seconds (TrinityCore 3.3.5 `Player::SendRaidInfo`).
+ */
+Packet raidInstanceInfo(const RaidLockout[] lockouts)
+{
+    ByteWriter w;
+    w.put(cast(uint) lockouts.length);
+    foreach (i, l; lockouts)
+    {
+        static if (imported!"dmangos.clientversion".isWotlk)
+        {
+            w.put(l.map);
+            w.put(uint(l.heroic ? 1 : 0));
+            w.put(ulong(l.instance));
+            w.put(ubyte(1)); // locked
+            w.put(ubyte(0)); // not extended
+            w.put(l.secondsLeft);
+        }
+        else
+        {
+            w.put(l.map);
+            w.put(l.secondsLeft);
+            w.put(l.instance);
+            static if (imported!"dmangos.clientversion".isTbc)
+                w.put(cast(uint) i);
+        }
+    }
+    return Packet(Opcode.SMSG_RAID_INSTANCE_INFO, w.data);
+}
+
+unittest
+{
+    const p = raidInstanceInfo([RaidLockout(409, 7, 3600)]);
+    static if (imported!"dmangos.clientversion".isWotlk)
+        enum size = 4 + 4 + 4 + 8 + 1 + 1 + 4;
+    else static if (imported!"dmangos.clientversion".isTbc)
+        enum size = 4 + 16;
+    else
+        enum size = 4 + 12;
+    assert(p.body_.length == size);
 }
 
 /// `SMSG_RAID_INSTANCE_MESSAGE`: a raid's reset warning (`type`: 4 welcome, 1 hours, 2 minutes, 3 leave) on `map`,

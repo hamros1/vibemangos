@@ -3398,11 +3398,11 @@ final class CharacterStatements
             characters.execute!("INSERT INTO mail (id, messageType, stationery, mailTemplateId, sender, receiver, "
                 ~ "subject, itemTextId, has_items, expire_time, deliver_time, money, cod, checked) "
                 ~ "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")(m.id, m.messageType, m.stationery, m.templateId,
-                m.sender, m.receiver, m.subject, m.itemTextId, m.itemGuid ? 1 : 0, m.expireTime, m.deliverTime, m.money,
-                m.cod, m.checked);
-            if (m.itemGuid)
+                m.sender, m.receiver, m.subject, m.itemTextId, m.items.length ? 1 : 0, m.expireTime, m.deliverTime,
+                m.money, m.cod, m.checked);
+            foreach (item; m.items)
                 characters.execute!("INSERT INTO mail_items (mail_id, item_guid, item_template, receiver) "
-                    ~ "VALUES (?, ?, ?, ?)")(m.id, m.itemGuid, m.itemEntry, m.receiver);
+                    ~ "VALUES (?, ?, ?, ?)")(m.id, item.guid, item.entry, m.receiver);
         });
     }
 
@@ -3410,27 +3410,36 @@ final class CharacterStatements
         ~ "IFNULL(m.subject, ''), m.itemTextId, m.expire_time, m.deliver_time, m.money, m.cod, m.checked, "
         ~ "IFNULL(mi.item_guid, 0), IFNULL(mi.item_template, 0) FROM mail m LEFT JOIN mail_items mi ON mi.mail_id = m.id ";
 
-    private static MailRecord mailOf(R)(R row)
+    /// The letters of `rows` (`mailColumns`, a letter's rows together: one per item, one if it has none).
+    private static MailRecord[] lettersOf(R)(R rows)
     {
-        return MailRecord(row.get!uint(0), cast(ubyte) row.get!uint(1), cast(ubyte) row.get!int(2), row.get!uint(3),
-            row.get!uint(4), row.get!uint(5), row.get!string(6), row.get!uint(7), row.get!long(8), row.get!long(9),
-            row.get!uint(10), row.get!uint(11), row.get!uint(12), row.get!uint(13), row.get!uint(14));
+        import dmangos.world.data.database : MailItem;
+
+        MailRecord[] found;
+        foreach (row; rows)
+        {
+            const id = row.get!uint(0), itemGuid = row.get!uint(13);
+            if (found.length == 0 || found[$ - 1].id != id)
+                found ~= MailRecord(id, cast(ubyte) row.get!uint(1), cast(ubyte) row.get!int(2), row.get!uint(3),
+                    row.get!uint(4), row.get!uint(5), row.get!string(6), row.get!uint(7), row.get!long(8),
+                    row.get!long(9), row.get!uint(10), row.get!uint(11), row.get!uint(12));
+            if (itemGuid)
+                found[$ - 1].items ~= MailItem(itemGuid, row.get!uint(14));
+        }
+        return found;
     }
 
     /// See `WorldDatabase.loadMail`.
     MailRecord[] loadMail(uint receiver)
     {
-        MailRecord[] found;
-        foreach (row; characters.query!(mailColumns ~ "WHERE m.receiver = ? ORDER BY m.id")(receiver))
-            found ~= mailOf(row);
-        return found;
+        return lettersOf(characters.query!(mailColumns ~ "WHERE m.receiver = ? ORDER BY m.id, mi.item_guid")(receiver));
     }
 
     /// See `WorldDatabase.mailById`.
     Nullable!MailRecord mailById(uint id)
     {
-        const rows = characters.query!(mailColumns ~ "WHERE m.id = ?")(id);
-        return rows.length ? Nullable!MailRecord(mailOf(rows[0])) : Nullable!MailRecord.init;
+        auto letters = lettersOf(characters.query!(mailColumns ~ "WHERE m.id = ? ORDER BY mi.item_guid")(id));
+        return letters.length ? Nullable!MailRecord(letters[0]) : Nullable!MailRecord.init;
     }
 
     /// See `WorldDatabase.updateMail`.
@@ -3438,9 +3447,12 @@ final class CharacterStatements
     {
         characters.transaction({
             characters.execute!("UPDATE mail SET money = ?, cod = ?, checked = ?, has_items = ?, expire_time = ? WHERE id = ?")(m.money,
-                m.cod, m.checked, m.itemGuid ? 1 : 0, m.expireTime, m.id);
-            if (!m.itemGuid)
-                characters.execute!"DELETE FROM mail_items WHERE mail_id = ?"(m.id);
+                m.cod, m.checked, m.items.length ? 1 : 0, m.expireTime, m.id);
+            // Its items as they are now (one taken of several: the rest stay).
+            characters.execute!"DELETE FROM mail_items WHERE mail_id = ?"(m.id);
+            foreach (item; m.items)
+                characters.execute!("INSERT INTO mail_items (mail_id, item_guid, item_template, receiver) "
+                    ~ "VALUES (?, ?, ?, ?)")(m.id, item.guid, item.entry, m.receiver);
         });
     }
 
@@ -3456,10 +3468,8 @@ final class CharacterStatements
     /// See `WorldDatabase.expiredMail`.
     MailRecord[] expiredMail(long now)
     {
-        MailRecord[] found;
-        foreach (row; characters.query!(mailColumns ~ "WHERE m.expire_time < ? ORDER BY m.expire_time")(now))
-            found ~= mailOf(row);
-        return found;
+        return lettersOf(characters.query!(mailColumns ~ "WHERE m.expire_time < ? ORDER BY m.expire_time, m.id, mi.item_guid")(
+            now));
     }
 
     /// See `WorldDatabase.deleteLooseItem`.

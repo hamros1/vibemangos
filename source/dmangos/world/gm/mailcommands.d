@@ -78,8 +78,7 @@ bool handleSendItemsCommand(Character gm, string name, uint entry, uint count = 
         const record = item.record;
         gm.env.worldDatabase.saveLooseItem(record, receiver);
         auto mail = gm.letter(receiver, proto.details.name, "");
-        mail.itemGuid = record.guid;
-        mail.itemEntry = record.entry;
+        mail.items ~= imported!"dmangos.world.data.database".MailItem(record.guid, record.entry);
         gm.mailbox.postMail(mail, 0);
         left -= here;
         ++letters;

@@ -246,6 +246,8 @@ struct Quest
     uint rewMailTemplateId;   /// a letter (`MailTemplate.dbc`, items from `mail_loot_template`) after it is rewarded ...
     uint rewMailDelaySecs;    /// ... this many seconds after
     uint charTitleId;         /// 2.4.3's `CharTitleId`: the title it gives (`CharTitles.dbc`)
+    uint rewHonorableKills;   /// 2.4.3: honor, this many honorable kills' worth at the player's level
+    uint suggestedPlayers;    /// 2.4.3: the group size it suggests
 
     // What loading works out (`QuestData.link`).
     int[] prevQuests;         /// quests that must be done first (negative: be on), from `PrevQuestId` and others' `NextQuestId`
@@ -508,7 +510,8 @@ enum questQuery = "SELECT id, method, zone_or_sort, min_level, max_level, quest_
     ~ "reward_reputation_value_1, reward_reputation_value_2, reward_reputation_value_3, reward_reputation_value_4, reward_reputation_value_5, required_min_reputation_faction, "
     ~ "required_min_reputation_value, required_max_reputation_faction, required_max_reputation_value, start_script, complete_script, reward_mail_template_id, reward_mail_delay_seconds"
     ~ (imported!"dmangos.clientversion".isTbc ? ", char_title_id" : ", 0")
-    ~ (imported!"dmangos.clientversion".isWotlk ? ", reward_xp_difficulty" : ", 0") ~ " FROM quest";
+    ~ (imported!"dmangos.clientversion".isWotlk ? ", reward_xp_difficulty" : ", 0")
+    ~ (imported!"dmangos.clientversion".isTbc ? ", reward_honorable_kills, suggested_players" : ", 0, 0") ~ " FROM quest";
 
 /// One row of `questQuery`.
 struct QuestRow
@@ -544,6 +547,7 @@ struct QuestRow
     uint rewMailTemplateId, rewMailDelaySecs;
     uint charTitleId;
     uint rewXpDifficulty;
+    uint rewHonorableKills, suggestedPlayers;
 
     Quest toQuest() const
     {
@@ -556,7 +560,8 @@ struct QuestRow
                 "rewMoneyMaxLevel", "rewSpell", "rewSpellCast", "pointMapId", "pointX", "pointY", "pointOpt",
                 "incompleteEmote", "incompleteEmoteDelay", "completeEmote", "completeEmoteDelay",
                 "requiredMinRepFaction", "requiredMinRepValue", "requiredMaxRepFaction", "requiredMaxRepValue",
-                "startScript", "completeScript", "rewMailTemplateId", "rewMailDelaySecs", "charTitleId", "rewXpDifficulty"])
+                "startScript", "completeScript", "rewMailTemplateId", "rewMailDelaySecs", "charTitleId", "rewXpDifficulty",
+                "rewHonorableKills", "suggestedPlayers"])
             __traits(getMember, q, f) = __traits(getMember, this, f);
         q.objectiveText = [ot1, ot2, ot3, ot4];
         q.reqItemId = [ri1, ri2, ri3, ri4];

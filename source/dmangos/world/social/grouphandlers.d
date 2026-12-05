@@ -25,11 +25,14 @@ final class Grouping
     private Groups groups;
     private PlayerDirectory players;
     private imported!"dmangos.world.core.worldenvironment".WorldEnvironment env;
+    private imported!"dmangos.world.instances.dungeons".Dungeons dungeons; /// the binds Raid Info lists
 
     ///
     this(Character me, WorldContext context, Groups groups, PlayerDirectory players,
-        imported!"dmangos.world.core.worldenvironment".WorldEnvironment env)
+        imported!"dmangos.world.core.worldenvironment".WorldEnvironment env,
+        imported!"dmangos.world.instances.dungeons".Dungeons dungeons)
     {
+        this.dungeons = dungeons;
         this.env = env;
         this.me = me;
         this.context = context;
@@ -252,7 +255,18 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_REQUEST_RAID_INFO, WorldState.inWorld)
     void handleRequestRaidInfo()
     {
-        me.send(ServerRaidInstanceInfo(0));
+        import dmangos.protocol.instance : RaidLockout, raidInstanceInfo;
+        import dmangos.world.instances.dungeons : Dungeons;
+
+        // Its binds with a lockout: a raid's, a heroic copy's once locked (their reset time set)
+        RaidLockout[] lockouts;
+        const now = env.unixTime;
+        foreach (key, id; dungeons.bindsOf(me.player.guid))
+            if (const state = id in dungeons.instances)
+                if (state.resetAt > now)
+                    lockouts ~= RaidLockout(key & ~Dungeons.heroicBind, id, cast(uint) (state.resetAt - now),
+                        (key & Dungeons.heroicBind) != 0);
+        me.deliver(raidInstanceInfo(lockouts));
     }
 
     /// Logging out: invitations lapse; a party (not a raid) is left
