@@ -15,15 +15,14 @@ int main(string[] args)
 
     static assert(isTbc, "build it with -version=ClientTbc");
     version (ClientTbc)
-        if (args.length == 5 && args[2] == "--ramparts")
+        if (args.length == 5 && args[2] == "--rules")
         {
-            import dmangos.world.tests.realrules_ramparts : checkRamparts;
-            checkRamparts(ClientData.load(args[1]), args[3], args[4]);
+            checkRules(ClientData.load(args[1]), args[3], args[4]);
             return 0;
         }
     if (args.length != 2)
     {
-        stderr.writeln("usage: tbcdata DATA_DIR [--ramparts MYSQL_LIBRARY CONNECTION]");
+        stderr.writeln("usage: tbcdata DATA_DIR [--rules MYSQL_LIBRARY CONNECTION]");
         return 2;
     }
     auto c = ClientData.load(args[1]);
@@ -145,4 +144,17 @@ private void checkSpellBonusFields(const ClientData client, const imported!"dman
     world.playerInfo[key].levelStats[0] = LevelStats([110, 10, 10, 200, 100]);
     player.refreshEquipmentStats(world);
     check(5 + 2 * intellectPercent + 10, 100);
+}
+
+version (ClientTbc)
+private void checkRules(ClientData client, string library, string connection)
+{
+    import dmangos.mysql : ConnectionInfo, MySqlConnection;
+    import dmangos.world.data.worlddata : WorldData;
+    import dmangos.world.tests.realrules_ramparts : checkRamparts;
+
+    auto sql = new MySqlConnection(ConnectionInfo.parse(connection), library);
+    scope (exit) sql.close();
+    auto data = WorldData.load(sql, client, 23819);
+    checkRamparts(data, client);
 }

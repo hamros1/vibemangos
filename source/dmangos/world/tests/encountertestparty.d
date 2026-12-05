@@ -1,0 +1,137 @@
+/// A live dungeon copy with in-memory characters for 2.4.3 encounter tests.
+module dmangos.world.tests.encountertestparty;
+
+version (ClientTbc):
+
+import core.time : MonoTime, msecs;
+import std.typecons : BlackHole;
+import dmangos.bytes : ByteReader, ByteWriter;
+import dmangos.world.character.player : CharacterData;
+import dmangos.world.combat.unit : Blow, dealDamage;
+import dmangos.world.core.config : WorldConfig;
+import dmangos.world.core.context : PlayerRelay, WorldContext;
+import dmangos.world.core.map : Map;
+import dmangos.world.creatures.creature : Creature;
+import dmangos.world.data.clientdata : ClientData;
+import dmangos.world.data.database : MemoryWorldDatabase, WorldAccount;
+import dmangos.world.data.worlddata : WorldData;
+import dmangos.scripting.api : EncounterState, EntityRef;
+import dmangos.world.objects.gameobject : GameObject;
+import dmangos.world.objects.movement : Position;
+import dmangos.world.objects.updatefields;
+import dmangos.world.session : WorldSession;
+import dmangos.world.session.opcodes : Opcode;
+
+private class CombatLog : BlackHole!PlayerRelay
+{
+    ulong[2][][uint] damageTargets;
+    uint[uint] damageEvents;
+    override void toHome(ushort home, uint account, ushort opcode, const(ubyte)[] bytes)
+    {
+        if (account != 1 || opcode != Opcode.SMSG_SPELLNONMELEEDAMAGELOG) return;
+        auto r = ByteReader(bytes);
+        const victim = r.readPackedGuid(), caster = r.readPackedGuid();
+        const spell = r.read!uint;
+        if (!r.read!uint) return;
+        ++damageEvents[spell];
+        damageTargets[spell] ~= [caster, victim];
+    }
+}
+
+class Party
+{
+    WorldContext world;
+    Map map;
+    WorldSession[] players;
+    MonoTime now;
+    CombatLog log;
+
+    this(WorldData data, ClientData client, uint mapId, Position at, bool heroic = false)
+    {
+        auto db = new MemoryWorldDatabase;
+        world = new WorldContext(WorldConfig.init, db, data, client);
+        log = new CombatLog;
+        world.playerRelay = log;
+        now = MonoTime.currTime;
+        world.clock = () => now;
+        foreach (i; 1u .. 4u)
+        {
+            WorldAccount account;
+            account.id = i;
+            CharacterData row;
+            row.guid = row.account = i;
+            row.name = ["First", "Second", "Third"][i-1];
+            row.race = row.classId = 1;
+            row.level = 70;
+            row.cinematic = 1;
+            row.position = Position(-8835, 615, 93);
+            db.loadable[i] = row;
+            db.saveDungeonDifficulty(i, heroic ? 1 : 0);
+            auto session = new WorldSession(world, account, 1);
+            ByteWriter request;
+            request.put(ulong(i));
+            session.fromHome(Opcode.CMSG_PLAYER_LOGIN, request.data);
+            auto me = session.inWorld;
+            assert(me !is null);
+            auto pos = at;
+            pos.y += i - 1;
+            assert(me.travel.teleportTo(mapId, pos, null, map is null ? uint.max : map.instanceId, true));
+            session.fromHome(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
+            map = me.map;
+            assert(map.id == mapId);
+            players ~= session;
+            me.player.values.set!UNIT_FIELD_MAXHEALTH(1_000_000u);
+            me.player.values.set!UNIT_FIELD_HEALTH(1_000_000u);
+        }
+        assert(map.heroic == heroic);
+        auto group = world.groups.newGroup();
+        group.addLeaderInvite(1, "First");
+        group.create();
+        group.addMember(2, "Second");
+        group.addMember(3, "Third");
+        map.random.seed(23819);
+        world.spawnRandom.seed(23819);
+    }
+
+    Creature[] mobs(uint entry)
+    {
+        Creature[] result;
+        foreach (c; map.creaturesNear(players[0].inWorld.player.position, 800))
+            if (c.alive && c.spawn.entry == entry)
+                result ~= c;
+        return result;
+    }
+
+    bool hasObject(uint entry)
+    {
+        foreach (object; map.objectsNear(players[0].inWorld.player.position, 800))
+            if (auto go = cast(GameObject) object)
+                if (go.spawn.entry == entry) return true;
+        return false;
+    }
+
+    void hit(Creature c, uint damage)
+    {
+        dealDamage(map.unit(players[0].inWorld.player.guid), map.unitOf(c), damage, Blow.spell());
+    }
+
+    void tick()
+    {
+        now += 100.msecs;
+        world.update(now);
+    }
+
+    void waitUntil(bool delegate() ready, int seconds, string reason)
+    {
+        foreach (_; 0 .. seconds * 10)
+        {
+            if (ready()) return;
+            tick();
+        }
+        if (!ready())
+        {
+            import std.format : format;
+            assert(false, format("%s. Damage events by spell: %s", reason, log.damageEvents));
+        }
+    }
+}
