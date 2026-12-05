@@ -398,8 +398,13 @@ private uint creaturePeriodicDamage(UnitRef victim, const(SpellInfo)* spell, uin
         uniform!"[]"(1u, 10000u, victim.map.random)).damage;
 }
 
-/// Execute the client record's periodic child at the ground hazard, or at a hostile player
-/// for Fire Blossom and Dark Spin's shadow bolt. Channel pulses retain their selected target.
+/**
+ * A creature's periodic trigger aura of its own pulsed: most are the client record's child cast at the caster's
+ * target (`arcaneMissilesTick`). Those listed cast their child beside a cast under way, not cutting it short: Fire
+ * Blossom and Dark Spin's shadow bolt at a random hostile player; Unholy Aura, Drakonid Spawner, Kel'Thuzad's channel
+ * (the effect its clients see pulse), the Blizzard's Chill (its patch of cold where it is), Broggok's poison clouds
+ * and Nethekurse's Consumption and Dark Spin's other pulse at the caster itself.
+ */
 private void creatureAuraPulse(ref Caster caster, Aura aura, size_t i)
 {
     import dmangos.world.creatures.eventai : EventTarget, castBesideCurrent, castTriggered;
