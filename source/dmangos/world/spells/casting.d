@@ -103,6 +103,9 @@ enum SpellCastResult : ubyte
     tooManySkills = isWotlk ? 0xBB : isTbc ? 0x8E : 0x89,
     unknown = isWotlk ? 0xBB : isTbc ? 0xA8 : 0x91,
     requiresArea = isWotlk ? 0x65 : isTbc ? 0x60 : 0x91, /// 2.4.3's (1.12 never sends it: there, as `unknown`)
+    /// A spell of other areas (`area_spell`): 3.3.5a's own code (TrinityCore's `SPELL_FAILED_INCORRECT_AREA`, before
+    /// `interrupted`); 2.4.3 has none and says `requiresArea` (CMaNGOS-tbc), as does 1.12 here
+    incorrectArea = isWotlk ? 0x27 : isTbc ? 0x60 : 0x91,
     ok = 0xFF,
 }
 

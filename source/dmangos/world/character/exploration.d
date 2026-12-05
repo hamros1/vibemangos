@@ -472,8 +472,11 @@ unittest
     session.explorer.updateAreaSpells();
     assert(me.auras.find(phased) !is null && me.phaseMask == 2, "the quest under way, in its zone");
     assert(me.auras.find(otherRace) is null);
+    assert(session.auras.areaAllows(phased, (uint) => true) && session.auras.areaAllows(7, (uint) => true));
     session.explorer.updateZone(zoneStormwind, zoneStormwind);
     assert(me.auras.find(phased) is null && me.phaseMask == 1, "another zone: the aura ends");
+    assert(!session.auras.areaAllows(phased, (uint) => true), "not cast here (`incorrectArea`)");
+    assert(session.auras.areaAllows(7, (uint) => true), "a spell of no area: anywhere");
     session.explorer.updateZone(zoneElwynn, zoneElwynn);
     assert(me.auras.find(phased) !is null, "back in the zone");
     session.player.questStatus[quest].status = QuestState.complete;

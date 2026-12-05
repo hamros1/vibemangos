@@ -990,18 +990,9 @@ package(dmangos.world):
             return;
         const zone = me.player.data.zone, area = me.player.area;
         const places = zone == area ? [zone] : [zone, area];
-        bool allowed(uint spell)
-        {
-            foreach (place; places)
-                foreach (ref r; rules.get(place, null))
-                    if (r.spell == spell && holds(r, conditionMet))
-                        return true;
-            return false;
-        }
-
         Aura[] ending;
         foreach (aura; me.player.auras.list)
-            if (aura.spell.id in env.worldData.areaBoundSpells && !allowed(aura.spell.id))
+            if (!areaAllows(aura.spell.id, conditionMet))
                 ending ~= aura;
         foreach (aura; ending)
             removeAura(aura);
@@ -1009,6 +1000,20 @@ package(dmangos.world):
             foreach (ref r; rules.get(place, null))
                 if (r.automatic && holds(r, conditionMet) && me.player.auras.find(r.spell) is null)
                     me.spells.castTriggeredAt(r.spell, 0);
+    }
+
+    /// Whether the zone and area the player is in allow `spell`: one with no `area_spell` rows anywhere, or one a rule
+    /// here holds for (TrinityCore's `SpellInfo::CheckLocation`, CMaNGOS's `GetSpellAllowedInLocationError`).
+    package(dmangos.world) bool areaAllows(uint spell, scope bool delegate(uint) conditionMet)
+    {
+        if (spell !in env.worldData.areaBoundSpells)
+            return true;
+        const zone = me.player.data.zone, area = me.player.area;
+        foreach (place; zone == area ? [zone] : [zone, area])
+            foreach (ref r; env.worldData.areaSpells.get(place, null))
+                if (r.spell == spell && holds(r, conditionMet))
+                    return true;
+        return false;
     }
 
     /// Whether the rule `r` holds for the player: its quests' progress, race, gender, other aura and condition.
