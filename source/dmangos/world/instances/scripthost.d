@@ -53,6 +53,12 @@ final class InstanceScript : InstanceHost
     /// The copy's map, once it is made.
     Map map;
 
+    /// Its script for a game master (`.debug script`): name, struct, fields.
+    string[] inspect()
+    {
+        return runtime is null ? null : runtime.inspect(handle);
+    }
+
     /// Objects of a cell being loaded, not on the map yet (a door opened now is open when it appears).
     MapObject[] loading;
 

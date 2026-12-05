@@ -149,6 +149,7 @@ immutable ChatCommand[] debugCommandTable = [
     action("itempushresult", permit("debug.use"), "handleSendItemPushResultCommand", "<item-id> [count] [type] [flag-1] [flag-2] [flag-3]", "Send a test item acquisition notification."),
     action("setbit", permit("debug.use"), "handleModifyBitCommand", "<field> <bit>", "Toggle a bit in an update field."),
     action("setvalue", permit("debug.use"), "handleModifyValueCommand", "<field> <value>", "Set a unit update field."),
+    action("script", permit("debug.use"), "handleDebugScriptCommand", "", "Show the selected creature's script and the dungeon's: steps due, fields, tunable numbers."),
     action("aispelltestbegin", permit("debug.use"), "handleAiTestBeginCommand", "", "Start a test of the selected creature’s combat spells.", "ai-test"),
     action("aispelltestcontinue", permit("debug.use"), "handleAiTestNextCommand", "", "Attempt the next test spell using the creature’s targeting rule.", "ai-next"),
     action("aispelltestskip", permit("debug.use"), "handleAiTestSkipCommand", "", "Skip the current test spell.", "ai-skip"),

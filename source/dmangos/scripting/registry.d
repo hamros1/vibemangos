@@ -333,6 +333,47 @@ struct ScriptType
     ulong function(const(void)* state) questActorPlayer; /// player of an active escort or follower
     void function(const(void)* state, ref ByteWriter w) save;
     bool function(void* state, ref ByteReader r) load;
+    string[] function(const(void)* state) inspect; /// its fields, a line each (`.debug script`)
+}
+
+/**
+ * `s`'s fields, a line each, for a game master (`.debug script`): a schedule's pending steps soonest first with
+ * their seconds, a `@transient` field marked so, a long value cut short.
+ */
+string[] inspectFields(S)(const ref S s)
+{
+    import std.conv : to;
+    import std.format : format;
+    import dmangos.scripting.state : transient;
+
+    string[] lines;
+    static foreach (i, field; S.tupleof)
+    {{
+        alias T = typeof(field);
+        enum name = __traits(identifier, S.tupleof[i]);
+        enum mark = hasUDA!(S.tupleof[i], transient) ? " (transient)" : "";
+        static if (isInstanceOf!(Schedule, T))
+        {
+            string steps;
+            s.tupleof[i].each((step, due, repeat) {
+                steps ~= format!"%s%s in %.1f s%s"(steps.length ? ", " : "", step, due / 1000.0,
+                    repeat ? format!" (every %.1f s)"(repeat / 1000.0) : "");
+            });
+            lines ~= name ~ ": " ~ (steps.length ? steps : "nothing pending");
+        }
+        else
+        {
+            string value;
+            static if (__traits(compiles, s.tupleof[i].to!string))
+                value = s.tupleof[i].to!string;
+            else
+                value = "(" ~ T.stringof ~ ")";
+            if (value.length > 120)
+                value = value[0 .. 117] ~ "...";
+            lines ~= name ~ mark ~ " = " ~ value;
+        }
+    }}
+    return lines;
 }
 
 /// The schedules among `S`'s fields.
@@ -426,6 +467,7 @@ ScriptType describe(S, ScriptKind kind)(string name)
     }
     t.save = (const(void)* p, ref ByteWriter w) => saveScript(*cast(const(S)*) p, w);
     t.load = (void* p, ref ByteReader r) => loadScript(*cast(S*) p, r);
+    t.inspect = (const(void)* p) => inspectFields(*cast(const(S)*) p);
     static if (kind == ScriptKind.creature)
     {
         import dmangos.scripting.escort : Escort;
@@ -690,6 +732,18 @@ final class ScriptRuntime
     }
 
     /// Whether the script has steps pending (its entity must tick).
+    /// A handle's script, for a game master: its name and struct, then its fields (`inspectFields`); null if none.
+    string[] inspect(ScriptHandle h)
+    {
+        if (!h)
+            return null;
+        const t = &types[h.script - 1];
+        auto state = pools[h.script - 1].at(h.slot, h.generation);
+        if (state is null)
+            return null;
+        return [t.name ~ " (" ~ t.typeName ~ ")"] ~ t.inspect(state);
+    }
+
     bool busy(ScriptHandle h)
     {
         if (!h)
@@ -732,4 +786,28 @@ final class ScriptRuntime
             n += p.live;
         return n;
     }
+}
+
+unittest
+{
+    import core.time : seconds;
+    import dmangos.scripting.state : transient;
+
+    static struct Boss
+    {
+        enum Step : ubyte { slam, stomp }
+        Schedule!Step steps;
+        ubyte phase = 2;
+        @transient EntityRef target;
+    }
+
+    Boss b;
+    b.steps.every(Boss.Step.stomp, 30.seconds);
+    b.steps.after(Boss.Step.slam, 9.seconds);
+    const lines = inspectFields(b);
+    assert(lines.length == 3, "a line a field");
+    assert(lines[0] == "steps: slam in 9.0 s, stomp in 30.0 s (every 30.0 s)", lines[0]);
+    import std.algorithm.searching : startsWith;
+
+    assert(lines[1] == "phase = 2" && lines[2].startsWith("target (transient) = "), lines[2]);
 }

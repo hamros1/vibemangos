@@ -368,3 +368,45 @@ bool handleTransportPeriodCommand(Character gm, uint milliseconds)
     return true;
 }
 
+
+/// `.debug script`: the selected creature's script and the dungeon's (docs/SCRIPTING.md): each one's steps due with
+/// their seconds, its fields, and the tunable numbers whose keys begin with its name.
+bool handleDebugScriptCommand(Character gm)
+{
+    import dmangos.scripting.tunables : currentTunables, declaredTunables;
+    import std.algorithm.searching : findSplitBefore, startsWith;
+
+    void show(string what, const(string)[] lines)
+    {
+        gm.greenSystemMessage(what ~ ": " ~ lines[0]);
+        foreach (line; lines[1 .. $])
+            gm.systemMessage("  " ~ line);
+        const name = lines[0].findSplitBefore(" ")[0]; // (the script's name, before its struct's)
+        const now = currentTunables();
+        foreach (ref f; declaredTunables())
+            if (f.key.startsWith(name ~ "."))
+                gm.systemMessage(format!"  tuned %s = %s"(f.key[name.length + 1 .. $], f.key in now ? now[f.key] : f.defaultValue));
+    }
+
+    bool any;
+    if (auto creature = gm.selectedCreature(false))
+    {
+        if (const lines = creature.ai.inspectScript())
+        {
+            show(creature.template_.name, lines);
+            any = true;
+        }
+        else
+            gm.systemMessage(creature.template_.name ~ " has no script.");
+    }
+    if (gm.map.instanceId)
+        if (auto dungeon = gm.scripting.instanceScript(gm.map.instanceId))
+            if (const lines = dungeon.inspect())
+            {
+                show("dungeon", lines);
+                any = true;
+            }
+    if (!any)
+        gm.redSystemMessage("Select a scripted creature, or stand in a dungeon with a script.");
+    return true;
+}
