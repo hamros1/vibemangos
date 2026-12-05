@@ -9,7 +9,7 @@ module dmangos.world.spells.modifiers;
 import dmangos.world.spells.ids;
 
 import dmangos.world.spells.auras : Aura, AuraType;
-import dmangos.world.spells : SpellInfo;
+import dmangos.world.spells : familyFlagsMeet, SpellInfo;
 
 /// `SpellModOp`
 enum SpellModOp : int
@@ -35,6 +35,7 @@ enum SpellModOp : int
     activationTime = 19,
     effectPastFirst = 20,
     castingTimeOld = 21,
+    globalCooldown = 21, /// 3.3.5a's 21: the global cooldown a spell starts
     dot = 22,
     effect3 = 23,
     bonusDamage = 24,
@@ -45,10 +46,13 @@ enum SpellModOp : int
 /// Whether effect `i` of `mod` changes `spell`.
 bool affects(const Aura mod, size_t i, const ref SpellInfo spell)
 {
-    // `spell_affect` where it has a mask (one wider than `EffectItemType`'s 32 bits: Clearcasting's, Arcane Power's).
-    const ulong mask = mod.spell.casting.affectMask[i] ? mod.spell.casting.affectMask[i] : mod.spell.itemType[i];
-    return mask && spell.casting.spellFamilyName == mod.spell.casting.spellFamilyName
-        && (spell.casting.spellFamilyFlags & mask) != 0;
+    // `spell_affect` where it has a mask (one wider than `EffectItemType`'s 32 bits: Clearcasting's, Arcane Power's);
+    // 3.3.5a's class mask, of three words
+    import dmangos.world.spells.procs : affectMask3Of, affectMaskOf;
+
+    const mask = affectMaskOf(mod.spell, i), mask3 = affectMask3Of(mod.spell, i);
+    return (mask || mask3) && spell.casting.spellFamilyName == mod.spell.casting.spellFamilyName
+        && familyFlagsMeet(spell.casting, mask, mask3);
 }
 
 /// `value` of `spell`'s property `op`, with the modifiers among `auras`.

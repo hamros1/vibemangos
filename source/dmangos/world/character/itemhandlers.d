@@ -583,14 +583,18 @@ package(dmangos.world):
         foreach (k; 0 .. 5)
             if (cost.items[k] && me.player.inventory.count(cost.items[k]) < cost.counts[k] * count)
                 return InventoryResult.vendorMissingTurnins;
-        if (cost.personalRating && bestPersonalRating() < cost.personalRating)
+        static if (imported!"dmangos.clientversion".isWotlk) // (3.3.5a: the teams of its bracket and above)
+            const fromSlot = cost.arenaSlot;
+        else
+            const fromSlot = 0;
+        if (cost.personalRating && bestPersonalRating(fromSlot) < cost.personalRating)
             return InventoryResult.personalArenaRatingTooLow;
         return InventoryResult.ok;
     }
 
     /// 2.4.3: the player's highest personal rating in its arena teams (an extended cost's "personal rating"),
     /// from its team fields.
-    private uint bestPersonalRating()
+    private uint bestPersonalRating(uint fromSlot = 0)
     {
         static if (imported!"dmangos.clientversion".isTbc)
         {
@@ -598,7 +602,7 @@ package(dmangos.world):
             import dmangos.world.social.arenateam : ArenaTeamInfo, arenaTeamInfoFields;
 
             uint best;
-            foreach (slot; 0 .. 3)
+            foreach (slot; fromSlot .. 3)
                 if (me.player.values.get!PLAYER_FIELD_ARENA_TEAM_INFO_1_1(slot * arenaTeamInfoFields + ArenaTeamInfo.id))
                 {
                     const rating = me.player.values.get!PLAYER_FIELD_ARENA_TEAM_INFO_1_1(

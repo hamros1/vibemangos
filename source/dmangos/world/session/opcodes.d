@@ -21,11 +21,12 @@ module dmangos.world.session.opcodes;
  * lock extension, the mailbox and others; `SMSG_UPDATE_AURA_DURATION` is the equipment set saved, `SMSG_SET_REST_START`
  * a quest removed: TrinityCore 3.3.5's Opcodes.h, docs/wotlk-survey/). The session neither sends nor takes them.
  */
-bool retiredOpcode(uint opcode) pure nothrow @nogc @safe
+bool retiredOpcode(uint opcode, bool fromClient = false) pure nothrow @nogc @safe
 {
+    // (0x06B is 1.12's `SMSG_IGNORE_LIST`, and the client's `CMSG_SET_CONTACT_NOTES` in 2.4.3 and 3.3.5a: taken)
     static if (imported!"dmangos.clientversion".isWotlk)
         return (opcode >= 0x292 && opcode <= 0x299) || opcode == 0x2BB || opcode == 0x137 || opcode == 0x147
-            || opcode == 0x214 || opcode == 0x21E || opcode == 0x06B;
+            || opcode == 0x214 || opcode == 0x21E || (opcode == 0x06B && !fromClient);
     else
         return false;
 }
@@ -724,6 +725,8 @@ enum Opcode : uint
     SMSG_ALL_ACHIEVEMENT_DATA = 0x47D,
     SMSG_EQUIPMENT_SET_LIST = 0x4BC,
     MSG_SET_RAID_DIFFICULTY = 0x4EB,
+    CMSG_UI_TIME_REQUEST = 0x4F6, /// 3.3.5a: a timer world state (an arena's, Wintergrasp's) asks the server's time
+    SMSG_UI_TIME = 0x4F7,         /// ditto: its Unix time
 }
 
 /// One past the highest opcode the build's client uses: 1.12's 0x33C, 2.4.3's 0x424 (CMaNGOS-tbc `NUM_MSG_TYPES`). A
@@ -768,7 +771,8 @@ enum CharacterLoginFailure : ubyte
     CHAR_LOGIN_NO_CHARACTER = 0x05,
     CHAR_LOGIN_LOCKED_FOR_TRANSFER = 0x06,
     CHAR_LOGIN_LOCKED_BY_BILLING = 0x07,
-    CHAR_LOGIN_FAILED = 0x08,
+    /// (3.3.5a's 8 is "locked by the mobile auction house": its plain failure is 0, survey 1's decomp)
+    CHAR_LOGIN_FAILED = imported!"dmangos.clientversion".isWotlk ? 0x00 : 0x08,
 }
 
 /// Result codes of `SMSG_CHAR_CREATE` and `SMSG_CHAR_DELETE` (the CHAR_* range of the response codes).

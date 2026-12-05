@@ -128,6 +128,15 @@ Packet calendarPendingNone()
     return Packet(Opcode.SMSG_CALENDAR_SEND_NUM_PENDING, w.data);
 }
 
+/// 3.3.5a's `SMSG_UI_TIME`: the server's Unix time, which timer world states count from (decomp
+/// CGWorldStateInfo.cpp, audit 3.25).
+Packet uiTime(uint unixTime)
+{
+    ByteWriter w;
+    w.put(unixTime);
+    return Packet(Opcode.SMSG_UI_TIME, w.data);
+}
+
 /// 2.4.3's `SMSG_MOTD`: the message of the day, its lines' count, then each (CMaNGOS-tbc `SendMotd`).
 Packet motd(const(string)[] lines)
 {

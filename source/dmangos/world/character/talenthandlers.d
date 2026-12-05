@@ -323,6 +323,8 @@ package(dmangos.world):
                     if (const condition = item.enchantment(enchantSlot) in env.worldData.enchantmentConditions)
                         if (!env.worldData.conditionMet(*condition, gemCounts))
                             continue;
+                    if (!me.player.enchantmentRequirementsMet(item.enchantment(enchantSlot), env.worldData))
+                        continue;
                     foreach (ref e; *effects)
                         if (e.type == EnchantmentType.equipSpell && e.arg)
                             ++wanted[e.arg];

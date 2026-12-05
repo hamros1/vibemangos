@@ -1221,6 +1221,15 @@ final class Player : InventoryOwner
         return [cast(ushort) word, cast(ushort)(word >> 16)];
     }
 
+    /// 3.3.5a: whether the player has the skill and level enchantment `id` asks for (`SpellItemEnchantment.dbc`'s:
+    /// a jewelcrafter's own gems, an enchanter's ring enchants; TrinityCore 3.3.5 `ApplyEnchantment` skips it else).
+    bool enchantmentRequirementsMet(uint id, const WorldData world) const
+    {
+        if (const needs = id in world.enchantmentRequirements)
+            return (!(*needs)[0] || skillWithBonus((*needs)[0]) >= (*needs)[1]) && data.level >= (*needs)[2];
+        return true;
+    }
+
     /**
      * A skill's value with what auras add (`MOD_SKILL` for a while, `MOD_SKILL_TALENT` for good: the skill's
      * third field): what combat uses. 0 if the player does not have it.
@@ -1434,6 +1443,8 @@ private:
                             if (const condition = item.enchantment(enchantSlot) in world.enchantmentConditions)
                                 if (!world.conditionMet(*condition, gemCounts))
                                     continue;
+                            if (!enchantmentRequirementsMet(item.enchantment(enchantSlot), world))
+                                continue;
                             input.enchantments.add(suffixScaled(item, *effects, world), attack);
                         }
                 }
@@ -1701,6 +1712,13 @@ private:
             c.auraParry += ratingBonus(parry);
             c.auraBlock += ratingBonus(block);
             c.defenseSkill += cast(uint) ratingBonus(defenseSkill);
+            static if (imported!"dmangos.clientversion".isWotlk)
+            {
+                c.dodgeFromRating = ratingBonus(dodge);
+                c.parryFromRating = ratingBonus(parry);
+                c.defenseFromRating = cast(uint) ratingBonus(defenseSkill);
+                c.baseAgility = world.levelStats(data.race, data.classId, data.level).stats[Stat.agility];
+            }
             c.mainHandSkill += cast(uint)(ratingBonus(weaponSkill) + ratingBonus(weaponSkillMainhand));
             c.rangedSkill += cast(uint)(ratingBonus(weaponSkill) + ratingBonus(weaponSkillRanged));
         }
@@ -1724,6 +1742,8 @@ private:
         v.set!UNIT_FIELD_NATIVEDISPLAYID(displayId);
         const model = displayId in world.models;
         v.set!UNIT_FIELD_BOUNDINGRADIUS(model is null ? defaultBoundingRadius : model.boundingRadius);
+        static if (imported!"dmangos.clientversion".isWotlk) // (3.3.5a: how high a hovering unit floats; 1 by default)
+            v.set!(imported!"dmangos.world.objects.updatefields".UNIT_FIELD_HOVERHEIGHT)(1.0f);
         v.set!UNIT_FIELD_COMBATREACH(model is null ? defaultCombatReach : model.combatReach);
 
         v.set!UNIT_FIELD_LEVEL(data.level);
@@ -1731,7 +1751,8 @@ private:
         v.set!UNIT_FIELD_BYTES_0(data.race | data.classId << 8 | data.gender << 16 | uint(powerType) << 24);
         if (powerType == Power.rage || powerType == Power.mana)
             v.setByte!UNIT_FIELD_BYTES_1(1, 0xEE); // UNIT_BYTES_1_OFFSET_PET_LOYALTY
-        v.setByte!UNIT_FIELD_BYTES_2(1, unitByte2FlagSupportable | unitByte2FlagUnk5);
+        // (3.3.5a reads this byte as PvP, free-for-all and sanctuary: `mirrorPvpByte`)
+        v.setByte!UNIT_FIELD_BYTES_2(1, imported!"dmangos.clientversion".isWotlk ? 0 : unitByte2FlagSupportable | unitByte2FlagUnk5);
         v.set!UNIT_FIELD_FLAGS(unitFlagPlayerControlled);
         v.set!UNIT_MOD_CAST_SPEED(1.0f);
 
@@ -1749,7 +1770,8 @@ private:
         v.set!PLAYER_XP(data.xp);
         v.set!PLAYER_NEXT_LEVEL_XP(world.xpForLevel(data.level));
         static if (imported!"dmangos.clientversion".isTbc)
-            v.set!PLAYER_FIELD_MAX_LEVEL(70u); // 2.4.3: the level the client shows as the last (the expansion's)
+            v.set!PLAYER_FIELD_MAX_LEVEL(imported!"dmangos.clientversion".isWotlk ? 80u : 70u); // the level the client
+                                                    // shows as the last (the expansion's: 70 in 2.4.3, 80 in 3.3.5a)
         v.set!PLAYER_FIELD_COINAGE(data.money);
         v.set!PLAYER_AMMO_ID(data.ammoId);
         v.set!PLAYER_FIELD_WATCHED_FACTION_INDEX(data.watchedFaction);

@@ -115,7 +115,7 @@ final class PvP
     import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.social.group : GroupUpdate;
     import dmangos.world.objects.updatefields;
-    import dmangos.world.combat.relations : PlayerFlagsPvP;
+    import dmangos.world.combat.relations : mirrorPvpByte, PlayerFlagsPvP;
     import dmangos.world.combat.pvp;
 
     private
@@ -165,6 +165,7 @@ final class PvP
     {
         const flags = me.player.values.get!PLAYER_FLAGS;
         me.player.values.set!PLAYER_FLAGS(on ? flags | flag : flags & ~flag);
+        mirrorPvpByte(me.player.values, me.player.values.get!PLAYER_FLAGS);
         pvpFlagsToCreatures();
     }
 
@@ -173,6 +174,7 @@ final class PvP
     {
         const flags = me.player.values.get!UNIT_FIELD_FLAGS;
         me.player.values.set!UNIT_FIELD_FLAGS(on ? flags | UnitFlags.pvp : flags & ~UnitFlags.pvp);
+        mirrorPvpByte(me.player.values, me.player.values.get!PLAYER_FLAGS);
         pvpFlagsToCreatures();
         if (auto group = groups.of(me.player.guid))
             group.updatePlayerOutOfRange(me, GroupUpdate.status);
@@ -186,11 +188,12 @@ final class PvP
         void carry(imported!"dmangos.world.creatures.creature".Creature creature)
         {
             const flags = creature.values.get!UNIT_FIELD_FLAGS;
+            const byte2 = creature.values.getByte!UNIT_FIELD_BYTES_2(1);
             if (((flags & UnitFlags.pvp) != 0) != on)
-            {
                 creature.values.set!UNIT_FIELD_FLAGS(on ? flags | UnitFlags.pvp : flags & ~UnitFlags.pvp);
+            mirrorPvpByte(creature.values, playerFlags);
+            if (creature.values.get!UNIT_FIELD_FLAGS != flags || creature.values.getByte!UNIT_FIELD_BYTES_2(1) != byte2)
                 me.map.flushObjectChanges(creature);
-            }
             creature.controllerPlayerFlags = playerFlags;
         }
         if (auto pet = me.pets.ownPet)
@@ -277,6 +280,7 @@ final class PvP
         const flags = me.player.values.get!UNIT_FIELD_FLAGS;
         me.player.values.set!UNIT_FIELD_FLAGS(r.read!bool ? flags | UnitFlags.pvp : flags & ~UnitFlags.pvp);
         me.player.values.set!PLAYER_FLAGS((me.player.values.get!PLAYER_FLAGS & ~handoffPvPFlags) | r.read!uint);
+        mirrorPvpByte(me.player.values, me.player.values.get!PLAYER_FLAGS);
         pvpTimer = r.read!int;
         pvpContestedTimer = r.read!int;
         pvpEnforcedArea = r.read!bool;

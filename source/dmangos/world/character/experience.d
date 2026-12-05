@@ -57,10 +57,12 @@ uint zeroDifference(uint level) pure nothrow @nogc @safe
 }
 
 /// What a creature of `mobLevel` is worth to a player of `level`, before its rank and multiplier.
-float baseGain(uint level, uint mobLevel, bool outland = false) pure nothrow @nogc @safe
+float baseGain(uint level, uint mobLevel, uint expansion = 0) pure nothrow @nogc @safe
 {
-    // 2.4.3: The Burning Crusade's content adds 235, not 45 (CMaNGOS-tbc `BaseGain`, by the map's expansion)
-    const base = level * 5 + (imported!"dmangos.clientversion".isTbc && outland ? 235 : 45);
+    // 2.4.3: The Burning Crusade's content adds 235, not 45 (CMaNGOS-tbc `BaseGain`, by the map's expansion); 3.3.5a's
+    // Northrend 580 (TrinityCore's `BaseGain`; Wowpedia "Mob experience": the cores' estimate)
+    enum isTbc = imported!"dmangos.clientversion".isTbc, isWotlk = imported!"dmangos.clientversion".isWotlk;
+    const base = level * 5 + (isWotlk && expansion >= 2 ? 580 : isTbc && expansion >= 1 ? 235 : 45);
     if (mobLevel >= level)
     {
         const diff = mobLevel - level > 4 ? 4 : mobLevel - level;
@@ -87,7 +89,7 @@ struct KillValue
     KillPlace place;
     float multiplier = 1; /// `ExperienceMultiplier`
     bool noXp;           /// a critter, `NO_XP`, a pet or a totem
-    bool outland;        /// 2.4.3: on a map of The Burning Crusade's (Map.dbc's `addon`)
+    ubyte expansion;     /// the expansion whose content its place is (Map.dbc's `addon`; 2.4.3 and 3.3.5a)
 }
 
 /**
@@ -111,7 +113,9 @@ void withPetValue(ref imported!"dmangos.cluster.protocol".KillShare share, const
  */
 float eliteFactor(KillPlace place) pure nothrow @nogc @safe
 {
-    return place == KillPlace.dungeon ? 2.5f : 2.0f;
+    // (3.3.5a: 2.75 in an instance, TrinityCore 3.3.5's `Trinity::XP::Gain`: the cores' estimate)
+    enum float inDungeon = imported!"dmangos.clientversion".isWotlk ? 2.75f : 2.5f;
+    return place == KillPlace.dungeon ? inDungeon : 2.0f;
 }
 
 /// The experience a kill gives a player of `level` (kill rate 1, no damage by others).
@@ -121,7 +125,7 @@ uint killGain(uint level, const KillValue creature) pure nothrow @nogc @safe
 
     if (creature.noXp)
         return 0;
-    float gain = baseGain(level, creature.level, creature.outland);
+    float gain = baseGain(level, creature.level, creature.expansion);
     if (gain == 0)
         return 0;
     if (creature.elite)

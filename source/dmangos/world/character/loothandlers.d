@@ -998,7 +998,7 @@ package KillValue killValueAt(imported!"dmangos.world.core.worldenvironment".Wor
         value.place = entry.isRaid ? KillPlace.raid : entry.isDungeon ? KillPlace.dungeon : KillPlace.world;
         // (by the zone: the Blood Elf and Draenei lands on map 530 are Azeroth's, CMaNGOS-tbc `GetContentLevelsForMapAndZone`)
         if (entry.expansion >= 1)
-            value.outland = env.clientData.isBurningCrusadeContent(map.id, map.zoneAt(victim.position));
+            value.expansion = cast(ubyte) env.clientData.contentExpansion(map.id, map.zoneAt(victim.position));
     }
     value.multiplier = t.experienceMultiplier;
     value.noXp = t.creatureType == critter || (t.staticFlags1 & noXp) != 0;
@@ -1174,6 +1174,14 @@ package void prepareBodyLootFor(MapWorld world, Map map, Creature victim, ulong 
 
         bool allowed(ulong guid, const LootItem item)
         {
+            // (3.3.5a: one side's own item to that side's only: the cores' estimate, TrinityCore 3.3.5's
+            // `LootItem::AllowedForPlayer`)
+            if (const proto = item.itemId in world.worldData.items)
+                if (proto.flags2)
+                    if (auto owner = world.onlinePlayer(guid))
+                        if (!proto.sideAllows(world.clientData.teamForRace(owner.player.data.race)
+                                == imported!"dmangos.world.data.clientdata".Team.alliance))
+                            return false;
             if (item.quest)
             {
                 // A quest item: only for one whose quest still asks for it.

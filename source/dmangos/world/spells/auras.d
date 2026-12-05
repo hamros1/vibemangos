@@ -1005,6 +1005,18 @@ struct AuraSet
         return best;
     }
 
+    /// Whether an aura has an effect of `type` whose class mask takes `spell` (`dmangos.world.spells.modifiers.affects`).
+    bool affecting(AuraType type, const ref SpellInfo spell) const
+    {
+        import dmangos.world.spells.modifiers : affects;
+
+        foreach (aura; list)
+            foreach (i; 0 .. 3)
+                if ((aura.effects & (1 << i)) && aura.type(i) == type && affects(aura, i, spell))
+                    return true;
+        return false;
+    }
+
     /// Whether any aura has an effect of `type`.
     bool has(AuraType type, uint family = 0) const
     {
@@ -1079,7 +1091,7 @@ Aura makeAura(const(SpellInfo)* spell, ulong caster, uint casterLevel, int durat
     foreach (i; 0 .. 3)
     {
         if (spell.effect[i] != SpellEffect.applyAura && spell.effect[i] != SpellEffect.applyAreaAuraParty
-                && spell.effect[i] != SpellEffect.applyAreaAuraPet)
+                && spell.effect[i] != SpellEffect.applyAreaAuraPet && spell.effect[i] != SpellEffect.applyAreaAuraRaid)
             continue;
         enableAuraEffect(aura, i, values[i]);
     }

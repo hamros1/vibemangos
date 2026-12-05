@@ -222,7 +222,8 @@ final class Guardians
         v.set!UNIT_CREATED_BY_SPELL(spell is null ? 0 : spell.id);
         v.set!UNIT_FIELD_SUMMONEDBY(me.player.guid);
         v.set!UNIT_FIELD_CREATEDBY(me.player.guid);
-        v.setByte!UNIT_FIELD_BYTES_2(1, guardianMiscFlags);
+        v.setByte!UNIT_FIELD_BYTES_2(1, imported!"dmangos.clientversion".isWotlk ? 0 : guardianMiscFlags);
+        imported!"dmangos.world.combat.relations".mirrorPvpByte(v, me.player.values.get!PLAYER_FLAGS);
         g.guardianOwner = me.player.guid;
         g.controllerPlayerFlags = me.player.values.get!PLAYER_FLAGS;
         g.generator = new FollowMovement(me.player.guid, guardianFollowDistance, guardianFollowAngle);

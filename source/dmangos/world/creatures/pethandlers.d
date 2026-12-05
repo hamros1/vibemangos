@@ -368,7 +368,8 @@ final class Pets
         if (state.type == PetType.hunter)
             flags |= state.renamed ? unitFlagPetAbandon : unitFlagPetRename | unitFlagPetAbandon;
         v.set!UNIT_FIELD_FLAGS(flags);
-        v.setByte!UNIT_FIELD_BYTES_2(1, petByte2Flags);
+        v.setByte!UNIT_FIELD_BYTES_2(1, imported!"dmangos.clientversion".isWotlk ? 0 : petByte2Flags);
+        imported!"dmangos.world.combat.relations".mirrorPvpByte(v, me.player.values.get!PLAYER_FLAGS);
         v.set!UNIT_FIELD_SUMMONEDBY(me.player.guid);
         // And made by it, as vmangos sets it (and as totems have it here): the 1.12 client showed an attack
         // cursor over a pet without it.
@@ -1021,6 +1022,11 @@ final class Pets
             return sendTameFailure(PetTameFailure.tooHighLevel);
         if (!isTameable(*beast.template_))
             return sendTameFailure(PetTameFailure.notTameable);
+        // 3.3.5a: an exotic beast (`CREATURE_TYPE_FLAG_TAMEABLE_EXOTIC`, the devilsaurs, the core hounds, the spirit
+        // beasts) only with the Beast Mastery talent's 53270 (patch 3.0.2)
+        static if (imported!"dmangos.clientversion".isWotlk)
+            if ((beast.template_.typeFlags & 0x1_0000) && me.player.auras.find(53_270) is null && !gm)
+                return sendTameFailure(PetTameFailure.cantControlExotic);
         if (pet_ !is null)
             return sendTameFailure(PetTameFailure.anotherSummonActive);
         if (!beast.alive)
@@ -1292,6 +1298,7 @@ final class Pets
             creature.values.set!UNIT_FIELD_FLAGS((charmedFlags & ~UnitFlags.pvp) | UnitFlags.playerControlled
                 | (me.player.values.get!UNIT_FIELD_FLAGS & UnitFlags.pvp));
             creature.controllerPlayerFlags = me.player.values.get!PLAYER_FLAGS;
+            imported!"dmangos.world.combat.relations".mirrorPvpByte(creature.values, creature.controllerPlayerFlags);
             creature.ai.react = ReactState.defensive;
             pet_ = creature;
         }
@@ -1497,7 +1504,8 @@ final class Pets
         {
             happinessTimerMs += 7500;
             const loyalty = petState().loyalty < 7 ? petState().loyalty : 6;
-            int loss = (140 >> loyalty) * 125;
+            // (3.3.5a, with no loyalty: 670 a time, the cores' estimate: TrinityCore's `Pet::LoseHappiness`)
+            int loss = imported!"dmangos.clientversion".isWotlk ? 670 : (140 >> loyalty) * 125;
             if (pet_.ai !is null && pet_.ai.inCombat)
                 loss = loss * 3 / 2;
             const now = pet_.values.get!UNIT_FIELD_POWER1(4);
@@ -1530,6 +1538,9 @@ final class Pets
      */
     package(dmangos.world) void modifyLoyalty(int change)
     {
+        // Patch 3.0.2: "Loyalty, Training Points and the hunter Beast Training button no longer exist".
+        if (imported!"dmangos.clientversion".isWotlk)
+            return;
         auto state = petState();
         if (state is null || state.type != PetType.hunter)
             return;

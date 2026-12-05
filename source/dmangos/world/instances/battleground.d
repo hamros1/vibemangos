@@ -144,8 +144,7 @@ uint bonusHonor(uint units, const ref BattlegroundTemplate t, uint level) pure n
 {
     import dmangos.world.combat.honor : killsWorthOfHonor;
 
-    const top = t.minLevel + 10 * (bracketOf(t, level) + 1) - 1;
-    return killsWorthOfHonor(units, top < t.maxLevel ? top : t.maxLevel);
+    return killsWorthOfHonor(units, bracketLevels(t, bracketOf(t, level))[1]);
 }
 
 static if (!imported!"dmangos.clientversion".isTbc) unittest
@@ -855,7 +854,7 @@ final class Battleground
 
     private void collectFinalRewards(Winner winner, scope void delegate() finalObjectiveReward)
     {
-        import dmangos.world.instances.bgqueue : bracketOf;
+        import dmangos.world.instances.bgqueue : bracketLevels, bracketOf;
         import dmangos.world.combat.honor : honorDay, honorToday;
 
         uint level;
@@ -884,7 +883,7 @@ final class Battleground
             finished.score.attr = m.extra[0 .. 5];
         }
         if (const t = template_)
-            finalBracket = cast(ubyte)((t.minLevel + 10 * (level ? bracketOf(*t, level) : 0)) / 10);
+            finalBracket = cast(ubyte)(bracketLevels(*t, level ? bracketOf(*t, level) : 0)[0] / 10);
         finalPublicationPending = true;
     }
 
@@ -955,7 +954,7 @@ final class Battleground
      */
     private void keepScores()
     {
-        import dmangos.world.instances.bgqueue : bracketOf;
+        import dmangos.world.instances.bgqueue : bracketLevels, bracketOf;
         import dmangos.world.data.database : PvpStatsBattleground, PvpStatsPlayer;
 
         const t = template_;
@@ -976,7 +975,7 @@ final class Battleground
         }
         ubyte bracket;
         if (t !is null)
-            bracket = cast(ubyte)((t.minLevel + 10 * (level ? bracketOf(*t, level) : 0)) / 10);
+            bracket = cast(ubyte)(bracketLevels(*t, level ? bracketOf(*t, level) : 0)[0] / 10);
         const result = PvpStatsBattleground(winner, bracket, cast(ubyte) type);
         if (!byHome.length && context.battlegroup is null)
             env.worldDatabase.savePvpStats(result, null);

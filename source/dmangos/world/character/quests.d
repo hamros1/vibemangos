@@ -154,6 +154,25 @@ uint secondsToDailyReset(long unixTime) pure nothrow @nogc @safe
     return cast(uint)(86_400 - (unixTime - dailyResetHour * 3600) % 86_400);
 }
 
+/// 3.3.5a's `QUEST_FLAGS_WEEKLY`: once a week.
+enum uint questFlagWeekly = 0x8000;
+
+/**
+ * 3.3.5a: the week a weekly quest done at `unixTime` counts for: weeks begin on Wednesday at the daily reset hour
+ * (TrinityCore 3.3.5's default reset day: the cores' estimate). Day 0 of `dailyDay` is a Thursday.
+ */
+long weeklyWeek(long unixTime) pure nothrow @nogc @safe
+{
+    return (dailyDay(unixTime) + 1) / 7;
+}
+
+unittest
+{
+    enum long wednesday = 20_000L * 86_400 + 6 * 3600 + 5 * 86_400; // (day 20,000 is a Friday)
+    assert(weeklyWeek(wednesday) == weeklyWeek(wednesday - 1) + 1);
+    assert(weeklyWeek(wednesday + 6 * 86_400) == weeklyWeek(wednesday));
+}
+
 unittest
 {
     enum long six = 20_000L * 86_400 + 6 * 3600;
@@ -268,6 +287,12 @@ struct Quest
     @property bool daily() const pure nothrow @nogc @safe
     {
         return isTbc && (questFlags & questFlagDaily) != 0;
+    }
+
+    /// 3.3.5a: whether it is a weekly quest (`QUEST_FLAGS_WEEKLY`): once a week (`weeklyWeek`).
+    @property bool weekly() const pure nothrow @nogc @safe
+    {
+        return imported!"dmangos.clientversion".isWotlk && (questFlags & questFlagWeekly) != 0;
     }
 
     /// It asks for items.

@@ -85,6 +85,7 @@ enum PetTameFailure : ubyte
     dead = 10,
     notDead = 11,
     unknownError = 12,
+    cantControlExotic = 12, /// 3.3.5a's 12: an exotic beast, without Beast Mastery
 }
 
 /// The outcome of a stable master's service (`SMSG_STABLE_RESULT`).

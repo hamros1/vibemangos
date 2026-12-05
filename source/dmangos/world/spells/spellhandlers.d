@@ -2555,6 +2555,33 @@ package(dmangos.world):
                         && me.classRules.unitHoldsAuraState(other, cast(AuraState) spell.casting.targetAuraStateNot))
                     return SpellCastResult.targetAuraState;
             }
+        return auraSpellRefusal(spell, targets, triggered);
+    }
+
+    /**
+     * 3.3.5a's own auras a spell asks of (`CasterAuraSpell`, `TargetAuraSpell`) or forbids to (`ExcludeCasterAuraSpell`,
+     * `ExcludeTargetAuraSpell`) its caster and its target: Rune Strike after a dodge or a parry (56817), no Avenging
+     * Wrath or Divine Shield under Forbearance (61988, 25771), no Ice Block under Hypothermia (41425). 0 in 1.12 and
+     * 2.4.3. Refused as an aura state is (TrinityCore's `Spell::CheckCast`: the cores' estimate of the result).
+     */
+    private SpellCastResult auraSpellRefusal(const(SpellInfo)* spell, const ref SpellTargets targets, bool triggered)
+    {
+        const needs = spell.casting.auraSpells;
+        if (!needs[0] && !needs[1] && !needs[2] && !needs[3])
+            return SpellCastResult.ok;
+        auto self = me.unit;
+        if (!triggered && needs[0] && !self.hasAuraOf(needs[0]))
+            return SpellCastResult.casterAuraState;
+        if (needs[2] && self.hasAuraOf(needs[2]))
+            return SpellCastResult.casterAuraState;
+        if (targets.unit && (needs[1] || needs[3]))
+            if (auto other = targets.unit == me.player.guid ? self : me.map.unit(targets.unit))
+            {
+                if (!triggered && needs[1] && !other.hasAuraOf(needs[1]))
+                    return SpellCastResult.targetAuraState;
+                if (needs[3] && other.hasAuraOf(needs[3]))
+                    return SpellCastResult.targetAuraState;
+            }
         return SpellCastResult.ok;
     }
 
@@ -3412,10 +3439,10 @@ package(dmangos.world):
             else if (a == ImplicitTarget.enemy || a == ImplicitTarget.unit || a == ImplicitTarget.friend)
             {
                 targets = [c.targets.unit ? c.targets.unit : me.player.guid];
-                if (spell.casting.chainTarget[i] > 1 && a == ImplicitTarget.enemy)
+                if (jumpsOf(spell, i) > 1 && a == ImplicitTarget.enemy)
                 {
                     const chainDamage = isHostileChainEffect(*spell, i);
-                    const chain = chainTargets(targets[0], spell.casting.chainTarget[i] - 1, chainDamage);
+                    const chain = chainTargets(targets[0], jumpsOf(spell, i) - 1, chainDamage);
                     if (chainDamage)
                         spellChain = chain;
                     foreach (j; 1 .. chain.length)
@@ -3698,7 +3725,8 @@ package(dmangos.world):
                     chargedAtStart ~= aura;
             foreach (i; 0 .. 3)
             {
-                if (spell.effect[i] == SpellEffect.applyAreaAuraParty || spell.effect[i] == SpellEffect.applyAreaAuraPet) // on the caster, whoever else it reaches
+                if (spell.effect[i] == SpellEffect.applyAreaAuraParty || spell.effect[i] == SpellEffect.applyAreaAuraPet
+                        || spell.effect[i] == SpellEffect.applyAreaAuraRaid) // on the caster, whoever else it reaches
                     c.auraEffects[me.player.guid] |= cast(ubyte)(1 << i);
                 else if (spell.effect[i] == SpellEffect.applyAura)
                     foreach (target; effectTargets[i])
@@ -4894,6 +4922,13 @@ package(dmangos.world):
         static if (imported!"dmangos.clientversion".isTbc)
             if ((spell.casting.attributesEx4 & onlyFlyingAreas) && !flyingAllowedHere())
                 return SpellCastResult.requiresArea;
+        // 3.3.5a: and not in an area flagged no-fly (0x20000000: Dalaran's city, Wintergrasp; the flag's meaning, the
+        // cores' estimate). Who flies in is warned and set down there (`Restricted Flight Area`), not grounded at once.
+        static if (imported!"dmangos.clientversion".isWotlk)
+            if (spell.casting.attributesEx4 & onlyFlyingAreas)
+                if (const area = env.clientData.areas.lookup(me.player.area))
+                    if (area.flags & 0x2000_0000)
+                        return SpellCastResult.requiresArea;
         return SpellCastResult.ok;
     }
 
@@ -4904,7 +4939,11 @@ package(dmangos.world):
      */
     private int globalCooldownMs(const(SpellInfo)* spell)
     {
-        const base = cast(int) spell.casting.startRecoveryTime;
+        // (3.3.5a's `SPELLMOD_GLOBAL_COOLDOWN`, 21: Cat Form's Feline Grace, 1.12's old casting time op)
+        static if (imported!"dmangos.clientversion".isWotlk)
+            const base = spellMod(SpellModOp.globalCooldown, spell, cast(int) spell.casting.startRecoveryTime);
+        else
+            const base = cast(int) spell.casting.startRecoveryTime;
         static if (imported!"dmangos.clientversion".isTbc)
             if (spell.casting.dmgClass == DamageClass.magic)
             {
@@ -4922,6 +4961,13 @@ package(dmangos.world):
     {
         const where = env.clientData.contentMap(me.player.data.map, me.player.data.zone);
         const entry = env.clientData.maps.lookup(where);
+        // 3.3.5a: Northrend only with Cold Weather Flying (54197) (patch 3.0.2; TrinityCore 3.3.5 `IsKnowHowFlyIn`)
+        static if (imported!"dmangos.clientversion".isWotlk)
+        {
+            enum uint northrend = 571, coldWeatherFlying = 54_197;
+            if (where == northrend && !me.player.knowsSpell(coldWeatherFlying))
+                return false;
+        }
         return entry !is null && entry.expansion >= 1 && imported!"dmangos.world.data.clientdata".isContinentMap(where);
     }
 
@@ -5043,6 +5089,13 @@ package(dmangos.world):
             taken[next.target] = true;
         }
         return chain;
+    }
+
+    /// The targets effect `i` of `spell` jumps to, its first one too: its `EffectChainTarget` with the player's
+    /// `SPELLMOD_JUMP_TARGETS` (Glyph of Chain Lightning's one more).
+    private int jumpsOf(const(SpellInfo)* spell, size_t i)
+    {
+        return spellMod(SpellModOp.jumpTargets, spell, cast(int) spell.casting.chainTarget[i]);
     }
 
     /**

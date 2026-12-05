@@ -325,6 +325,39 @@ struct TotemCategoryEntry
 /// ditto (the id, the name and its flags, the type, the mask)
 enum totemCategoryFormat = "nxxxxxxxxxxxxxxxxxii";
 
+/// 3.3.5a's `BattlemasterList.dbc`: the levels a battleground or arena takes.
+struct BattlemasterListEntry
+{
+    uint id;
+    uint minLevel;
+    uint maxLevel;
+}
+
+/// ditto (the id, the maps, the type, the name and its flags…, then the levels)
+enum battlemasterListFormat = "n" ~ "xxxxxxxxxxxxxxxxxxxxxxxxxxxxx" ~ "ii";
+
+/// 3.3.5a's `ItemLimitCategory.dbc`: how many items of one category a character may have (mode 0) or wear (1).
+struct ItemLimitCategoryEntry
+{
+    uint id;
+    uint quantity, mode;
+}
+
+enum itemLimitCategoryFormat = "n" ~ "xxxxxxxxxxxxxxxxx" ~ "ii"; ///
+
+/// 3.3.5a's `PvpDifficulty.dbc`: a battleground map's level brackets.
+struct PvpDifficultyEntry
+{
+    uint id;
+    uint map;
+    uint bracket;
+    uint minLevel;
+    uint maxLevel;
+}
+
+/// ditto
+enum pvpDifficultyFormat = "niiiix";
+
 /// 2.4.3's `GemProperties.dbc`: a gem's enchantment and colour (1 meta, 2 red, 4 yellow, 8 blue).
 struct GemPropertiesEntry
 {
@@ -341,12 +374,14 @@ struct ItemExtendedCostEntry
 {
     uint id;
     uint honor, arenaPoints;
+    static if (imported!"dmangos.clientversion".isWotlk)
+        uint arenaSlot; /// 3.3.5a: the lowest team slot whose rating counts (0 any, 1 3v3 or 5v5, 2 5v5)
     uint[5] items, counts;
     uint personalRating;
 }
 
 /// ditto
-enum itemExtendedCostFormat = imported!"dmangos.clientversion".isWotlk ? "niixiiiiiiiiiiix" // (3.3.5a: the arena bracket, the purchase group)
+enum itemExtendedCostFormat = imported!"dmangos.clientversion".isWotlk ? "niiiiiiiiiiiiiix" // (3.3.5a: the arena bracket, the purchase group)
     : "niiiiiiiiiiiii";
 
 /// 2.4.3's `RandPropPoints.dbc`: by item level, the points of its epic, rare and uncommon items, five slots each.
@@ -371,10 +406,12 @@ struct SpellItemEnchantmentEntry
     uint itemVisual;
     uint flags;
     uint condition;  /// 2.4.3's: a meta gem's condition (`SpellItemEnchantmentCondition.dbc`; 1.12: none, 0)
+    static if (imported!"dmangos.clientversion".isWotlk)
+        uint requiredSkill, requiredSkillValue, requiredLevel; /// 3.3.5a's: a jewelcrafter's own gems, ring enchants
 }
 
 /// (3.3.5a's: charges first; its effects' maximum points; then the source item, its skill and level after the condition)
-enum spellItemEnchantmentFormat = imported!"dmangos.clientversion".isWotlk ? "nxiiiiiixxxiiixxxxxxxxxxxxxxxxxiixixxx"
+enum spellItemEnchantmentFormat = imported!"dmangos.clientversion".isWotlk ? "nxiiiiiixxxiiixxxxxxxxxxxxxxxxxiixiiii"
     : imported!"dmangos.clientversion".isTbc ? "niiiiiixxxiiixxxxxxxxxxxxxxxxxiixi" : "niiiiiixxxiiixxxxxxxxxiiz"; ///
 
 /// 2.4.3's `SpellItemEnchantmentCondition.dbc`: what a meta gem asks of the gems worn, up to five rules: the count of
@@ -984,6 +1021,12 @@ final class ClientData
         DbcStore!(CharTitlesEntry, charTitlesFormat) charTitles;
     @DbcFile(imported!"dmangos.clientversion".isTbc ? "TotemCategory" : "TotemCategory (2.4.3's only)", false)
         DbcStore!(TotemCategoryEntry, totemCategoryFormat) totemCategories;
+    @DbcFile(imported!"dmangos.clientversion".isWotlk ? "BattlemasterList" : "BattlemasterList (3.3.5a's only)", false)
+        DbcStore!(BattlemasterListEntry, battlemasterListFormat) battlemasterList; /// ditto
+    @DbcFile(imported!"dmangos.clientversion".isWotlk ? "PvpDifficulty" : "PvpDifficulty (3.3.5a's only)", false)
+        DbcStore!(PvpDifficultyEntry, pvpDifficultyFormat) pvpDifficulties; /// ditto
+    @DbcFile(imported!"dmangos.clientversion".isWotlk ? "ItemLimitCategory" : "ItemLimitCategory (3.3.5a's only)", false)
+        DbcStore!(ItemLimitCategoryEntry, itemLimitCategoryFormat) itemLimitCategories; /// ditto
     @DbcFile(imported!"dmangos.clientversion".isWotlk ? "Item" : "Item (3.3.5a's only)", false)
         DbcStore!(ItemDbcEntry, itemDbcFormat) itemDbc;
     /// ditto
@@ -1030,11 +1073,12 @@ final class ClientData
         return map;
     }
 
-    /// Whether `zone` of `map` is The Burning Crusade's content (its content map's `addon`).
-    bool isBurningCrusadeContent(uint map, uint zone) const
+    /// The expansion whose content `zone` of `map` is (its content map's `addon`: 1 The Burning Crusade's, 2 Wrath of
+    /// the Lich King's).
+    uint contentExpansion(uint map, uint zone) const
     {
         const entry = maps.lookup(contentMap(map, zone));
-        return entry !is null && entry.expansion >= 1;
+        return entry is null ? 0 : entry.expansion;
     }
 
     static ClientData load(string dataDir)

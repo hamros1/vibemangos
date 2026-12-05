@@ -125,7 +125,7 @@ ExclusiveKind exclusiveKind(const(SpellInfo)* spell) pure nothrow @safe
         // (2.4.3's Blessing of Salvation has 0x100, its others 0x10000000: TBC-DB's `spell_group` 7)
         if (spell.casting.spellFamilyFlags & (0x10000000 | (isTbc ? 0x100 : 0)))
             return ExclusiveKind.blessing;
-        if (spell.hasEffect(SpellEffect.applyAreaAuraParty))
+        if (spell.hasEffect(SpellEffect.applyAreaAuraParty) || spell.hasEffect(SpellEffect.applyAreaAuraRaid))
             return ExclusiveKind.paladinAura;
         return ExclusiveKind.none;
     case SpellFamily.hunter:

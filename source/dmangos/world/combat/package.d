@@ -646,7 +646,21 @@ float missChance(const Fighter attacker, const Fighter victim, AttackType type) 
     const gap = skillGap(attacker, victim, type);
     float chance = 5, hit = attacker.hitBonus
         + (type == AttackType.ranged ? attacker.rangedHitRating : attacker.meleeHitRating);
-    if (isMob(victim))
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        // 3.3.5a: past a 10-point gap 1% and 0.4% a point, and no suppression (8% against a boss, its hit cap);
+        // a player 0.04% a point of its defense over the skill, 0.02% a point under (TrinityCore 3.3.5
+        // `Unit::MeleeSpellMissChance`: the cores' estimate)
+        if (isMob(victim))
+        {
+            chance += gap > 10 ? 1 + (gap - 10) * 0.4f : gap * 0.1f;
+            if (victim.level < 10)
+                chance *= victim.level / 10.0f;
+        }
+        else
+            chance += gap * (gap > 0 ? 0.04f : 0.02f);
+    }
+    else if (isMob(victim))
     {
         chance += gap * (gap > 10 ? 0.2f : 0.1f);
         if (gap > 10) // hit suppression: "the first 1% of +hit ... ignored" at a gap of 15
@@ -728,6 +742,10 @@ float glanceChance(const Fighter attacker, const Fighter victim, AttackType type
     // `CalculateEffectiveGlanceChance`)
     enum int perPoint = imported!"dmangos.clientversion".isTbc ? 1 : 2;
     float chance;
+    // 3.3.5a: 6% and 1.2% a point, at most 40% (24% against a boss: TrinityCore 3.3.5 `Unit::RollMeleeOutcomeAgainst`,
+    // the cores' estimate)
+    static if (imported!"dmangos.clientversion".isWotlk)
+        return clamp100(difference * 1.2f + 6 > 40 ? 40 : difference * 1.2f + 6);
     // A wand class's base is its level below 30; 2.x's from 30 the others' 10 (the cores' estimate: CMaNGOS-tbc
     // `CalculateEffectiveGlanceChance`), 1.12's 30.
     enum int wandBaseFrom30 = imported!"dmangos.clientversion".isTbc ? 10 : 30;
@@ -767,11 +785,13 @@ float critChance(const Fighter attacker, const Fighter victim, AttackType type) 
 
 /// 2.4.3: what is left of a crit's damage against `resilience` percent of crits taken: twice that percent less, at
 /// most 30% less (patch 3.0.3: "increased from 30% to 33%", and the factor "from 2 times ... to 2.2 times"; the cores
-/// cap it at 25%). 1 in 1.12.
+/// cap it at 25%). 1 in 1.12. 3.3.5a: 2.2 times, at most 33% (that patch).
 float resilienceCritFactor(float resilience) pure nothrow @nogc @safe
 {
-    const cut = 2 * resilience / 100;
-    return 1 - (cut > 0.30f ? 0.30f : cut);
+    enum isWotlk = imported!"dmangos.clientversion".isWotlk;
+    enum float factor = isWotlk ? 2.2f : 2, most = isWotlk ? 0.33f : 0.30f;
+    const cut = factor * resilience / 100;
+    return 1 - (cut > most ? most : cut);
 }
 
 /**

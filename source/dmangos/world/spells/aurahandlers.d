@@ -20,6 +20,12 @@ module dmangos.world.spells.aurahandlers;
 
 import dmangos.world.spells.ids;
 
+/// Whether `spell` has an area aura for the whole raid (3.3.5a's `SPELL_EFFECT_APPLY_AREA_AURA_RAID`).
+bool raidAreaAura(const(imported!"dmangos.world.spells".SpellInfo)* spell)
+{
+    return spell.hasEffect(SpellEffect.applyAreaAuraRaid);
+}
+
 /// See the module documentation.
 /// Events auras may proc on (`procFlags`).
 enum ProcFlag : uint
@@ -151,7 +157,7 @@ package(dmangos.world):
     {
         ubyte effects;
         foreach (i; 0 .. 3)
-            if (spell.effect[i] == SpellEffect.applyAreaAuraParty)
+            if (spell.effect[i] == SpellEffect.applyAreaAuraParty || spell.effect[i] == SpellEffect.applyAreaAuraRaid)
                 effects |= cast(ubyte)(1 << i);
         return effects;
     }
@@ -210,7 +216,8 @@ package(dmangos.world):
             auto row = receivedAreaAuras[key];
             const r = &row.renewal;
             if (cast(int)(r.deadline - now) > 0 && me.player.alive && me.map.id == r.map && me.map.instanceId == r.instance
-                && me.remoteSpells.sameAuraSubgroup(r.controller, me.player.guid, r.group) && !me.dueling.duelingWith(r.controller)
+                && me.remoteSpells.sameAuraSubgroup(r.controller, me.player.guid, r.group, raidAreaAura(row.aura.spell))
+                && !me.dueling.duelingWith(r.controller)
                 && inPartyAuraRange(me.player.position, Position(r.x, r.y, r.z), r.radius))
                 continue;
             receivedAreaAuras.remove(key);
@@ -225,7 +232,7 @@ package(dmangos.world):
         import dmangos.world.spells.casting : radius;
 
         foreach (i; 0 .. 3)
-            if (spell.effect[i] == SpellEffect.applyAreaAuraParty) // (the player's talents: Totemic Mastery)
+            if (spell.effect[i] == SpellEffect.applyAreaAuraParty || spell.effect[i] == SpellEffect.applyAreaAuraRaid) // (the player's talents: Totemic Mastery)
             {
                 import dmangos.world.spells.modifiers : SpellModOp;
 
@@ -289,21 +296,23 @@ package(dmangos.world):
                             given ~= aura;
                 sources ~= Source(pet.guid, pet.position, given, true);
             }
-        typeof(me)[] members = [me];
-        Replica[] remote;
+        // The party's (its subgroup's), and the rest of its raid's, whom 3.3.5a's raid auras reach.
+        typeof(me)[] members = [me], raidMembers;
+        Replica[] remote, raidRemote;
         auto group = groups.of(me.player.guid);
         if (group !is null)
             foreach (ref m; group.members)
-                if (m.guid != me.player.guid && m.subGroup == group.subGroupOf(me.player.guid))
+                if (m.guid != me.player.guid)
                 {
+                    const party = m.subGroup == group.subGroupOf(me.player.guid);
                     if (auto s = players.onlinePlayer(m.guid))
                     {
                         if (s.player !is null && s.map is me.map)
-                            members ~= s;
+                            (party ? members : raidMembers) ~= s;
                     }
                     else if (cluster.sendPartyAreaAura !is null && env.canWrite())
                         if (auto copy = cast(Replica) me.map.findObject(m.guid))
-                            remote ~= copy;
+                            (party ? remote : raidRemote) ~= copy;
                 }
         // Sources that lost an aura (or are gone) take it back first, so a replacing source's is given now.
         bool[AreaAuraKey] current;
@@ -326,7 +335,8 @@ package(dmangos.world):
                 if (!effects)
                     continue;
                 ulong[] given;
-                foreach (m; members)
+                const raid = raidAreaAura(aura.spell);
+                foreach (m; raid ? members ~ raidMembers : members)
                 {
                     if ((m is me && !src.toOwner) || m.player.deathState != DeathState.alive
                         || m.dueling.duelingWith(me.player.guid))
@@ -342,7 +352,7 @@ package(dmangos.world):
                         m.auras.add(granted);
                     }
                 }
-                foreach (recipient; remote)
+                foreach (recipient; raid ? remote ~ raidRemote : remote)
                     if (inPartyAuraRange(recipient.position, src.at, r))
                     {
                         const ms = aura.duration < 0 ? PartyAreaAura.lifetime
@@ -591,10 +601,10 @@ package(dmangos.world):
      */
     package int diminishedDuration(const(SpellInfo)* spell, int ms)
     {
-        import dmangos.world.spells.diminishing : drCategory;
+        import dmangos.world.spells.diminishing : drCategory, pvpCapOf;
 
         uint level;
-        return diminishing.apply(drCategory(*spell), ms, env.now(), level);
+        return diminishing.apply(drCategory(*spell), ms, env.now(), level, pvpCapOf(*spell));
     }
 
     /// The aura ends (`expired`: its time ran out): its slot empties, its effects end.
@@ -606,6 +616,14 @@ package(dmangos.world):
         auraEffects(aura, false);
         if (aura.caster == me.player.guid)
             me.spells.cooldownEvent(aura.spell); // Presence of Mind's cooldown starts now
+        static if (imported!"dmangos.clientversion".isWotlk) // (still flying when the warning ran out: set down)
+            if (expired && (aura.spell.id == restrictedFlightDalaran || aura.spell.id == restrictedFlightWintergrasp))
+                if (const down = env.worldData.spells.spell(parachute))
+                {
+                    import dmangos.world.spells.casting : SpellTargets, TargetFlags;
+
+                    me.spells.castSpell(down, SpellTargets(TargetFlags.self, me.player.guid), true, 0);
+                }
         checkpointEncounterAura(aura);
         me.flushPlayerChanges();
         {
@@ -1027,6 +1045,9 @@ package(dmangos.world):
                     me.spells.castTriggeredAt(r.spell, 0);
     }
 
+    /// 3.3.5a's warnings to a flyer in a no-fly area; when one runs out, `parachute` sets the flyer down.
+    private enum uint restrictedFlightDalaran = 58_600, restrictedFlightWintergrasp = 58_730, parachute = 58_601;
+
     /// Whether the zone and area the player is in allow `spell`: one with no `area_spell` rows anywhere, or one a rule
     /// here holds for (TrinityCore's `SpellInfo::CheckLocation`, CMaNGOS's `GetSpellAllowedInLocationError`).
     package(dmangos.world) bool areaAllows(uint spell, scope bool delegate(uint) conditionMet)
@@ -1058,6 +1079,17 @@ package(dmangos.world):
         const other = r.auraSpell < 0 ? -r.auraSpell : r.auraSpell;
         if (other && (me.player.auras.find(other) is null) == (r.auraSpell > 0))
             return false;
+        // 3.3.5a: Dalaran's and Wintergrasp's "Restricted Flight Area" only for one flying there (TrinityCore 3.3.5
+        // `SpellArea::IsFitToRequirements`: the cores' estimate)
+        static if (imported!"dmangos.clientversion".isWotlk)
+            if (r.spell == restrictedFlightDalaran || r.spell == restrictedFlightWintergrasp)
+            {
+                bool flying;
+                foreach (aura; me.player.auras.list)
+                    flying |= (aura.spell.casting.attributesEx4 & me.spells.onlyFlyingAreas) != 0;
+                if (!flying)
+                    return false;
+            }
         return !r.condition || conditionMet(r.condition);
     }
 

@@ -21,7 +21,7 @@ world/social/groupservice.d run 144
 world/spells/auraapplication.d applyAura 133
 world/spells/aurahandlers.d auraEffects 191
 world/spells/aurahandlers.d selfTick 135
-world/spells/effects.d applyEffect 587
+world/spells/effects.d applyEffect 583
 world/spells/remotespells.d applyAreaDamage 296
 world/spells/remotespells.d creatureSwingArrived 136
 world/spells/spellhandlers.d checkCast 127

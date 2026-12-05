@@ -68,6 +68,16 @@ struct ItemTemplate
     uint duration;
     uint randomSuffix;   /// 2.4.3's `RandomSuffix`: its `item_enchantment_template` list of suffixes (0: none)
     ItemDetails details; /// what only `SMSG_ITEM_QUERY_SINGLE_RESPONSE` and stats use
+    /// 3.3.5a's (0 before): `Flags2` (1 Horde only, 2 Alliance only), an heirloom's scaling (`ScalingStatDistribution`
+    /// and `ScalingStatValue`), its limit category (`ItemLimitCategory.dbc`) and the holiday it is usable in
+    uint flags2, scalingDistribution, scalingValue, limitCategory, holiday;
+
+    /// 3.3.5a: whether a character of the Alliance (`alliance`) or the Horde may have it (`Flags2` 1: the Horde's
+    /// only, 2: the Alliance's: the Horde's and the Alliance's tabards, mounts, PvP rewards). Every item before.
+    bool sideAllows(bool alliance) const pure nothrow @nogc @safe
+    {
+        return !(flags2 & (alliance ? 1 : 2));
+    }
 
     /// Shorthand for tests and the character screen: only looks.
     static ItemTemplate display(uint displayId, ubyte inventoryType) pure nothrow @safe
@@ -693,6 +703,8 @@ final class WorldData
     EnchantmentEffect[3][uint] enchantmentEffects;  /// an enchantment's effects (`SpellItemEnchantment.dbc`)
     /// 2.4.3: a meta gem's enchantment's condition (`SpellItemEnchantmentCondition.dbc`), by enchantment
     imported!"dmangos.world.data.clientdata".EnchantmentConditionEntry[uint] enchantmentConditions;
+    /// 3.3.5a's (`SpellItemEnchantment.dbc`): the skill line, its value and the level an enchantment works from
+    uint[3][uint] enchantmentRequirements;
     /// 2.4.3: a gem's colour (1 meta, 2 red, 4 yellow, 8 blue: `GemProperties.dbc`), by its enchantment
     uint[uint] gemColors;
     /// 2.4.3: the enchantments of the gems one may wear only once (`ITEM_FLAG_UNIQUE_EQUIPPED`)
@@ -709,6 +721,7 @@ final class WorldData
     bool[uint] instanceMountAllowed;                /// `instance_template.mountAllowed`: dungeons one may ride in
     int[uint] fishingBaseSkill;                     /// `skill_fishing_base_level`: area or zone -> skill to fish there
     uint[uint] instanceResetDays;                   /// `instance_template.reset_delay` (a raid's lockout), by map
+    uint[uint] itemLimitHave;                       /// 3.3.5a's `ItemLimitCategory.dbc`: how many of one to have, by id
     WaypointStore waypoints;                        /// `creature_movement` and `creature_movement_template`
     PoolChooser pools;                              /// `pool_*`: which pooled spawns are up now (null: none pooled)
     EventAiData eventAi;                            /// `creature_ai_scripts`, by creature entry
@@ -887,6 +900,9 @@ final class WorldData
             checkStackable(item);
             data.items[row.entry] = item;
         }
+        foreach (ref limit; client.itemLimitCategories.rows)
+            if (limit.mode == 0 && limit.quantity)
+                data.itemLimitHave[limit.id] = limit.quantity;
         foreach (row; world.query!itemDetailQuery())
             if (auto item = data.items.edit(row.get!uint(0)))
                 static foreach (i, column; itemDetailColumns)
@@ -940,6 +956,8 @@ final class WorldData
                 row.get!uint(4));
         data.loadGmSpawnLinks(world);
         data.loadSpawns(world, client, spawnSeed);
+        static if (imported!"dmangos.clientversion".isWotlk)
+            levelsFromClient(data.battlegroundTemplates, client);
         data.loadPhases(world);
         data.loadSkillDiscoveries(world);
         data.loadTransports(world, client); // after the game object templates
@@ -1153,6 +1171,34 @@ final class WorldData
      * and what decides which spawns are in the world: pools (one choice per start-up) and
      * game events (spawns that only exist during an event are left out; no event is running).
      */
+
+    /// 3.3.5a: the levels each battleground and arena takes, and its brackets, are the client's
+    /// (BattlemasterList.dbc, PvpDifficulty.dbc): to 80, where the world database's rows stop at 70.
+    private static void levelsFromClient(ref BattlegroundTemplate[ubyte] templates, const ClientData client)
+    {
+        import dmangos.world.instances.bgqueue : battlegroundMaps, BattlegroundType, bracketCount;
+
+        foreach (id, ref t; templates)
+        {
+            if (const e = client.battlemasterList.lookup(id))
+                if (e.maxLevel)
+                {
+                    t.minLevel = cast(ubyte) e.minLevel;
+                    t.maxLevel = cast(ubyte) e.maxLevel;
+                }
+            // "All arenas" takes Nagrand's brackets: every arena's are the same.
+            const uint nagrand = BattlegroundType.nagrandArena; // (not a constant index: 1.12 has no arenas)
+            const map = id == BattlegroundType.allArenas ? (nagrand < battlegroundMaps.length ? battlegroundMaps[nagrand] : 0)
+                : id < battlegroundMaps.length ? battlegroundMaps[id] : 0;
+            foreach (ref const d; client.pvpDifficulties.rows)
+                if (map && d.map == map && d.bracket < bracketCount && d.minLevel <= t.maxLevel)
+                {
+                    t.brackets[d.bracket] = [cast(ubyte) d.minLevel, cast(ubyte)(d.maxLevel < t.maxLevel ? d.maxLevel : t.maxLevel)];
+                    if (d.bracket >= t.bracketsKnown)
+                        t.bracketsKnown = cast(ubyte)(d.bracket + 1);
+                }
+        }
+    }
     /**
      * `spawnSeed` decides pools, spawn groups and spawns' entries; 0 for an unpredictable one. Every
      * node of a cluster must choose the same (docs/CLUSTER.md), so they pass the same seed.
@@ -1608,16 +1654,18 @@ final class WorldData
             const ship = t.moTransport;
             foreach (point; client.taxiPathPoints.get(ship.taxiPath, null))
                 path ~= PathNode(point.mapId, point.x, point.y, point.z, point.actionFlag, point.delay);
-            auto frames = generatePath(path, ship.moveSpeed, ship.accelRate, period);
-            if (frames.length == 0 || period == 0)
+            // (a period of 0: the path's own round, as TrinityCore's ships take; 3.3.5a's Northrend routes)
+            const minimum = roundTime(generatePath(path, ship.moveSpeed, ship.accelRate));
+            const round = period ? period : minimum;
+            auto frames = generatePath(path, ship.moveSpeed, ship.accelRate, round);
+            if (frames.length == 0 || round == 0)
             {
                 warning!"transport %s (%s): taxi path %s gives no schedule"(entry, name, ship.taxiPath);
                 continue;
             }
-            const minimum = roundTime(generatePath(path, ship.moveSpeed, ship.accelRate));
             info!"transport %s (%s): %s path nodes, %s key frames, round %s ms (the path alone: %s ms)"(entry, name,
-                path.length, frames.length, period, minimum);
-            ships ~= Ship(entry, name, period, frames, minimum);
+                path.length, frames.length, round, minimum);
+            ships ~= Ship(entry, name, round, frames, minimum);
         }
         info!"loaded %s ships and zeppelins"(ships.length);
     }
@@ -1683,6 +1731,9 @@ final class WorldData
             if (e.condition)
                 if (const condition = client.enchantmentConditions.lookup(e.condition))
                     enchantmentConditions[e.id] = *condition;
+            static if (imported!"dmangos.clientversion".isWotlk)
+                if (e.requiredSkill || e.requiredLevel)
+                    enchantmentRequirements[e.id] = [e.requiredSkill, e.requiredSkillValue, e.requiredLevel];
         }
         foreach (ref g; client.gemProperties.rows)
             gemColors[g.enchantment] = g.color;
@@ -2034,7 +2085,10 @@ private enum itemTemplateQuery = "SELECT id, class, subclass, display_id, flags,
     ~ "stackable, container_slots, spell_charges_1, spell_charges_2, spell_charges_3, spell_charges_4, "
     ~ "spell_charges_5, spell_category_1, spell_category_2, spell_category_3, spell_category_4, spell_category_5, "
     ~ "bonding, random_property, max_durability, bag_family, duration, "
-    ~ (imported!"dmangos.clientversion".isTbc ? "random_suffix" : "0") ~ " FROM item_def";
+    ~ (imported!"dmangos.clientversion".isTbc ? "random_suffix" : "0")
+    ~ (imported!"dmangos.clientversion".isWotlk
+        ? ", flags_2, scaling_stat_distribution, scaling_stat_value, item_limit_category, holiday_id" : ", 0, 0, 0, 0, 0")
+    ~ " FROM item_def";
 
 private struct ItemRow
 {
@@ -2047,14 +2101,21 @@ private struct ItemRow
     int c1, c2, c3, c4, c5;
     uint k1, k2, k3, k4, k5;
     uint bonding, randomProperty, maxDurability, bagFamily, duration, randomSuffix;
+    uint flags2, scalingDistribution, scalingValue, limitCategory, holiday;
 
     ItemTemplate toTemplate() const
     {
-        return ItemTemplate(entry, itemClass, subClass, displayId, flags, buyCount, cast(ubyte) inventoryType,
+        auto t = ItemTemplate(entry, itemClass, subClass, displayId, flags, buyCount, cast(ubyte) inventoryType,
             cast(uint) allowableClass, cast(uint) allowableRace, requiredLevel, requiredSkill, requiredSkillRank,
             requiredSpell, requiredHonorRank, requiredReputationFaction, requiredReputationRank, maxCount, stackable,
             containerSlots, [c1, c2, c3, c4, c5], [k1, k2, k3, k4, k5], bonding, randomProperty, maxDurability,
             bagFamily, duration, randomSuffix);
+        t.flags2 = flags2;
+        t.scalingDistribution = scalingDistribution;
+        t.scalingValue = scalingValue;
+        t.limitCategory = limitCategory;
+        t.holiday = holiday;
+        return t;
     }
 }
 
