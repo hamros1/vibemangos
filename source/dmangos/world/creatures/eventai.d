@@ -483,6 +483,15 @@ final class EventAI
     private EventHolder[] holders;
     private const EventAiData data;
     private uint phase;
+
+    /// Change this creature's rule phase, whether requested by its rule or by a relay step.
+    package void changePhase(int value, bool relative)
+    {
+        import std.algorithm.comparison : clamp;
+        const next = relative ? cast(long) phase + value : value;
+        phase = cast(uint) clamp(next, 0L, 31L);
+    }
+
     private ulong eventTarget; // the event's own target, for `TARGET_T_EVENT_SPECIFIC`
     private ulong eventSender; // the creature that sent an AI event, for `TARGET_T_EVENT_SENDER`
     private int updateIn = 500;     // the timers are looked at twice a second
@@ -1006,14 +1015,11 @@ final class EventAI
             me.scriptCombatMovement(a.params[0] != 0);
             return true;
         case ActionType.setPhase:
-            phase = a.params[0] < 0 ? 0 : a.params[0] > 31 ? 31 : a.params[0];
+            changePhase(a.params[0], false);
             return true;
         case ActionType.incPhase:
-        {
-            const next = cast(int) phase + a.params[0];
-            phase = next < 0 ? 0 : next > 31 ? 31 : next;
+            changePhase(a.params[0], true);
             return true;
-        }
         case ActionType.evade:
             me.scriptEvade();
             return true;
