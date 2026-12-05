@@ -1343,7 +1343,8 @@ package(dmangos.world):
                 expired ~= aura;
         }
         // Drink (`MOD_POWER_REGEN` of mana) adds its mana every 5 seconds' worth.
-        auto drink = float(me.player.auras.totalByMisc(AuraType.modPowerRegen, Power.mana));
+        // 3.3.5a: and gear's mana every 5 seconds (`itemModManaRegeneration`), as such an aura's
+        auto drink = float(me.player.auras.totalByMisc(AuraType.modPowerRegen, Power.mana) + me.player.stats.manaPer5);
         // 2.4.3's `MOD_MANA_REGEN_FROM_STAT` (219: Dreamstate, Unrelenting Storm): a percent of a stat, as mana in 5 s
         // (CMaNGOS-tbc `UpdateManaRegen`)
         static if (imported!"dmangos.clientversion".isTbc)

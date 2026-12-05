@@ -36,6 +36,12 @@ private enum : uint
     itemModIntellect = 5,
     itemModSpirit = 6,
     itemModStamina = 7,
+    // 3.3.5a's (the client's `s_itemModTokens`), which 2.4.3's items gave by equip spells instead. 41 and 42 (healing,
+    // spell damage done) are left out, as TrinityCore leaves them: replaced by spell power, on one item each.
+    itemModAttackPower = 38,       /// melee and ranged
+    itemModRangedAttackPower = 39,
+    itemModManaRegeneration = 43,  /// mana every 5 seconds, casting or not
+    itemModSpellPower = 45,        /// spell damage and healing alike
 }
 
 /**
@@ -125,6 +131,8 @@ struct PlayerStats
     uint[3] attackTime = baseAttackTime; /// by `AttackType`, milliseconds
     DamageRange[3] damage;       /// by `AttackType`
     int[combatRatings] ratings;  /// 2.4.3's combat ratings (`CombatRating`): gear's, enchantments' and auras'
+    int spellPower;              /// 3.3.5a: gear's and enchantments' spell power (`itemModSpellPower`)
+    int manaPer5;                /// 3.3.5a: gear's and enchantments' mana every 5 seconds (`itemModManaRegeneration`)
 }
 
 /// What `computeStats` needs about a character.
@@ -191,8 +199,19 @@ out (result; result.maxHealth >= 1, "a living character has at least one health 
     foreach (i; 0 .. 5)
         result.stats[i] = input.levelStats.stats[i];
 
-    float healthMod = 0, manaMod = 0, armor = 0;
+    float healthMod = 0, manaMod = 0, armor = 0, gearAttackPower = 0, gearRangedAttackPower = 0;
     float[6] resistance = 0;
+    void addGearStat(uint type, float value) // (3.3.5a's: `itemModAttackPower` and on)
+    {
+        switch (type)
+        {
+        case itemModAttackPower: gearAttackPower += value; gearRangedAttackPower += value; break;
+        case itemModRangedAttackPower: gearRangedAttackPower += value; break;
+        case itemModManaRegeneration: result.manaPer5 += cast(int) value; break;
+        case itemModSpellPower: result.spellPower += cast(int) value; break;
+        default: addItemRating(result.ratings, type, cast(int) value); break;
+        }
+    }
     foreach (item; input.equipment)
     {
         if (item is null)
@@ -226,7 +245,7 @@ out (result; result.maxHealth >= 1, "a living character has at least one health 
                 addStatBonus(result, Stat.stamina, value);
                 break;
             default:
-                addItemRating(result.ratings, stat.type, cast(int) value);
+                addGearStat(stat.type, value);
                 break;
             }
         }
@@ -246,7 +265,8 @@ out (result; result.maxHealth >= 1, "a living character has at least one health 
         addStatBonus(result, Stat.spirit, mods[itemModSpirit]);
         addStatBonus(result, Stat.stamina, mods[itemModStamina]);
         foreach (type; 12 .. mods.length)
-            addItemRating(result.ratings, cast(uint) type, cast(int) mods[type]);
+            if (mods[type] != 0)
+                addGearStat(cast(uint) type, mods[type]);
         armor += resistances[0];
         foreach (i; 1 .. 7)
             resistance[i - 1] += resistances[i];
@@ -285,10 +305,11 @@ out (result; result.maxHealth >= 1, "a living character has at least one health 
         result.resistances[i + 1] = cast(int)(resistance[i] * input.auras.resistanceTotal[i + 1]);
 
     // Attack power and damage
-    result.attackPower = cast(int)((meleeAttackPower(input.classId, input.level, result.stats, input.form) + input.auras.attackPower)
-        * input.auras.attackPowerTotal);
+    // (Gear's attack power counts as the auras' does: TrinityCore's `ITEM_MOD_ATTACK_POWER`, a `TOTAL_VALUE` modifier)
+    result.attackPower = cast(int)((meleeAttackPower(input.classId, input.level, result.stats, input.form) + input.auras.attackPower
+        + gearAttackPower) * input.auras.attackPowerTotal);
     result.rangedAttackPower = cast(int)(rangedAttackPower(input.classId, input.level, result.stats)
-        + input.auras.rangedAttackPower);
+        + input.auras.rangedAttackPower + gearRangedAttackPower);
     foreach (type; EnumMembers!AttackType)
         weaponDamage(input, type, result);
     return result;
@@ -473,6 +494,33 @@ unittest
     assert(s.maxHealth == cast(uint) round((100 + healthBonusFromStamina(132)) * 1.05f));
     assert(s.maxPower[Power.energy] == 110);
     assert(isClose(s.damage[AttackType.offHand].min, plain.damage[AttackType.offHand].min * 1.1f));
+}
+
+/// 3.3.5a's gear stats: attack power (melee and ranged, before the attack power multiplier, as an aura's), ranged
+/// attack power, spell power and mana every 5 seconds; an enchantment's alike.
+unittest
+{
+    import dmangos.world.data.worlddata : ItemStat;
+
+    auto ring = ItemTemplate.display(1, 11);
+    ring.details.stats[0] = ItemStat(38, 40);
+    ring.details.stats[1] = ItemStat(39, 10);
+    ring.details.stats[2] = ItemStat(45, 25);
+    ring.details.stats[3] = ItemStat(43, 6);
+    StatInputs input;
+    input.classId = PlayerClass.rogue;
+    input.level = 1;
+    input.levelStats = LevelStats([20, 20, 20, 20, 20]);
+    input.classStats = ClassLevelStats(100, 0);
+    const plain = computeStats(input);
+    input.equipment[10] = &ring;
+    input.auras.attackPowerTotal = 1.1f;
+    input.enchantments.mods[45] = 5;
+    const s = computeStats(input);
+    assert(s.attackPower == cast(int)((plain.attackPower + 40) * 1.1f), "the ring's 40, then the tenth more");
+    assert(s.rangedAttackPower == plain.rangedAttackPower + 50, "40 of attack power and 10 of ranged");
+    assert(s.spellPower == 30 && s.manaPer5 == 6, "the ring's 25 and the enchantment's 5; its 6 mana");
+    assert(plain.spellPower == 0 && plain.manaPer5 == 0);
 }
 
 /**
