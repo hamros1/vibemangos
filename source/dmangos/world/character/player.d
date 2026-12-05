@@ -725,6 +725,8 @@ final class Player : InventoryOwner
             f.defenseSkill += cast(uint) ratingBonus(defenseSkill);
             f.expertise = expertisePoints(equipmentSlotMainhand) * 0.25f;
             f.resilience = [ratingBonus(critTakenMelee), ratingBonus(critTakenRanged), ratingBonus(critTakenSpell)];
+            static if (imported!"dmangos.clientversion".isWotlk)
+                f.armorPenetration = ratingBonus(armorPenetration);
         }
     }
 

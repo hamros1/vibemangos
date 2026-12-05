@@ -93,6 +93,7 @@ struct Fighter
     Position position;         /// with its orientation
     float combatReach = 1.5f;  /// `UNIT_FIELD_COMBATREACH`
     uint armorIgnored;         /// of its victims' armor, by its physical blows (`MOD_TARGET_RESISTANCE`: Serrated Blades)
+    float armorPenetration = 0; /// 3.3.5a: the percent of its victims' armor (up to a cap) its rating ignores
     bool runningAround;        /// moving, and not walking
     bool swimming;             /// a swimmer measures reach in three dimensions
     bool alive = true;
@@ -875,10 +876,41 @@ struct MeleeDamage
     uint absorbed;             /// what the victim's shields took (`damage` is after it)
 }
 
-/// The armor of `victim` against `attacker`'s physical blows: less what its blows ignore (Serrated Blades).
+/**
+ * The armor of `victim` against `attacker`'s physical blows: less what its blows ignore (Serrated Blades); then, on
+ * 3.3.5a, its armor penetration rating's percent (up to 100) of the armor it may reach: a third of the armor plus
+ * 400 + 85 a level of the victim's (four and a half times more a level past 59), no more than the armor itself (TrinityCore 3.3.5
+ * `Unit::CalcArmorReducedDamage`).
+ */
 uint armorAgainst(const Fighter attacker, const Fighter victim) pure nothrow @nogc @safe
 {
-    return victim.armor > attacker.armorIgnored ? victim.armor - attacker.armorIgnored : 0;
+    uint armor = victim.armor > attacker.armorIgnored ? victim.armor - attacker.armorIgnored : 0;
+    if (attacker.armorPenetration > 0 && armor > 0)
+    {
+        const level = victim.level;
+        float reach = 400 + 85.0f * level + (level > 59 ? 4.5f * 85 * (level - 59) : 0);
+        reach = (armor + reach) / 3;
+        if (reach > armor)
+            reach = armor;
+        const percent = attacker.armorPenetration > 100 ? 100 : attacker.armorPenetration;
+        armor -= cast(uint)(reach * percent / 100);
+    }
+    return armor;
+}
+
+/// 3.3.5a's armor penetration: 50% of what it may reach of a level 80's 10,000 armor ((10,000 + 400 + 6,800 +
+/// 8,032.5) / 3 = 8,410.8: 4,205 ignored); all of a small armor; none without a rating.
+unittest
+{
+    Fighter attacker, victim;
+    victim.level = 80;
+    victim.armor = 10_000;
+    assert(armorAgainst(attacker, victim) == 10_000);
+    attacker.armorPenetration = 50;
+    assert(armorAgainst(attacker, victim) == 10_000 - 4_205);
+    attacker.armorPenetration = 150;
+    victim.armor = 300;
+    assert(armorAgainst(attacker, victim) == 0, "the cap: the armor itself, at 100%");
 }
 
 /// Damage after armor: armor takes up to 75%, less against higher levels.
