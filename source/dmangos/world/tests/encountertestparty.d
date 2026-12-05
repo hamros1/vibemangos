@@ -18,6 +18,7 @@ import dmangos.world.data.worlddata : WorldData;
 import dmangos.scripting.api : EncounterState, EntityRef;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.objects.movement : Position;
+import std.conv : to;
 import dmangos.world.objects.updatefields;
 import dmangos.world.session : WorldSession;
 import dmangos.world.session.opcodes : Opcode;
@@ -26,9 +27,15 @@ private class CombatLog : BlackHole!PlayerRelay
 {
     ulong[2][][uint] damageTargets;
     uint[uint] damageEvents, casts;
+    const(ubyte)[][] chat; /// the chat packets the first player received
     override void toHome(ushort home, uint account, ushort opcode, const(ubyte)[] bytes)
     {
         if (account != 1) return;
+        if (opcode == Opcode.SMSG_MESSAGECHAT)
+        {
+            chat ~= bytes.idup;
+            return;
+        }
         auto r = ByteReader(bytes);
         if (opcode == Opcode.SMSG_SPELL_GO)
         {
@@ -148,6 +155,34 @@ class Party
                 if (p.inWorld.player.values.get!UNIT_FIELD_HEALTH) fillHealth(p);
         now += 100.msecs;
         world.update(now);
+    }
+
+    /// Whether the first player saw a cast of `spell` finish (`SMSG_SPELL_GO`) since the party came.
+    bool sawCast(uint spell) const
+    {
+        return log.casts.get(spell, 0) > 0;
+    }
+
+    /// Whether the first player heard broadcast text `id` (either gender's words) said, yelled or emoted.
+    bool heard(uint id)
+    {
+        const text = world.broadcastText(id);
+        assert(text !is null, "no broadcast text " ~ id.to!string);
+        return heardWords(text.maleText) || heardWords(text.femaleText);
+    }
+
+    /// Whether the first player heard `words` in a chat message (as the packet holds them: terminated).
+    bool heardWords(string words)
+    {
+        import std.algorithm.searching : canFind;
+
+        if (!words.length)
+            return false;
+        const wanted = cast(const(ubyte)[]) (words ~ "\0");
+        foreach (bytes; log.chat)
+            if (bytes.canFind(wanted))
+                return true;
+        return false;
     }
 
     void waitUntil(bool delegate() ready, int seconds, string reason)

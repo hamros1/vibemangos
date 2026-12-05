@@ -16,7 +16,10 @@ private void gargolmar(WorldData data, ClientData client, bool heroic)
     auto boss = party.mobs(17306)[0];
     assert(boss.ai.behaviourName == "boss_watchkeeper_gargolmar", "Gargolmar has his database script");
     party.hit(boss, 1);
+    party.waitUntil(() => party.heard(17502) || party.heard(17503) || party.heard(17504), 2, "his aggro line");
     party.waitUntil(() => party.players[0].inWorld.player.auras.find(heroic ? 36814 : 30641) !is null, 20, "Mortal Wound");
+    party.waitUntil(() => party.sawCast(34645) && party.heard(17499), 30, "Bellowing Surge, and its line");
+    party.waitUntil(() => party.sawCast(32154), 40, "Overpower");
     party.hit(boss, boss.values.get!UNIT_FIELD_HEALTH * 85 / 100);
     party.waitUntil(() => boss.auras.find(22857) !is null, 10, "Retaliation below 20%");
 }
@@ -51,11 +54,13 @@ private void riderAndDragon(WorldData data, ClientData client, bool heroic)
     assert(rider.ai.behaviourName == "boss_vazruden" && dragon.template_.entry == (heroic ? 18432 : 17536));
     const airFire = heroic ? 32492 : 23972;
     party.waitUntil(() => party.log.damageEvents.get(airFire, 0) != 0, 55, "airborne Liquid Fire burns the group");
+    if (!heroic) party.waitUntil(() => party.sawCast(15655), 20, "Vazruden's Shield Slam");
     if (heroic) party.hit(dragon, dragon.values.get!UNIT_FIELD_HEALTH * 81 / 100);
     else party.hit(rider, rider.values.get!UNIT_FIELD_HEALTH * 65 / 100);
     party.waitUntil(() => !dragon.scriptFlying, 15,
         heroic ? "Nazan lands at 20% while Vazruden is healthy" : "Vazruden calls Nazan down at 40%");
     party.waitUntil(() => party.log.damageEvents.get(heroic ? 36920 : 34653, 0) != 0, 40, "ground fireball");
+    if (heroic) party.waitUntil(() => party.sawCast(39427), 5, "Bellowing Roar on the ground");
     party.waitUntil(() => party.hasObject(heroic ? 182533 : 181890), 4, "ground fireball leaves Liquid Fire");
     const chest = heroic ? 185169 : 185168;
     auto first = heroic ? dragon : rider, last = heroic ? rider : dragon;
