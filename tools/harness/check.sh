@@ -18,6 +18,15 @@
 # memory allows (CHECK_JOBS overrides), and one check at a time on the machine builds (flock on $BUILD_LOCK).
 . "$(dirname "$0")/common.sh"
 cd "$REPO" || exit 1
+# One check at a time on the machine, whole: its test runs, imports and servers take as much memory as its builds,
+# and two checks at once (two agents, or a gate beside a fast check) ran the machine out of memory (2026-12-05).
+# A second check waits here. DMANGOS_CHECK_LOCK names the lock; the gate's chaos run takes it too.
+CHECK_LOCK="${DMANGOS_CHECK_LOCK:-${XDG_RUNTIME_DIR:-/tmp}/dmangos-check.lock}"
+exec 8> "$CHECK_LOCK"
+if ! flock -n 8; then
+    echo "waiting for another check to finish (the lock $CHECK_LOCK)"
+    flock 8
+fi
 mode=full
 case "$1" in
     --quick) mode=quick; shift ;;
