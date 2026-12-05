@@ -102,17 +102,24 @@ stage "every world statement the server can make, accepted by our database (tool
 [ -d "$H/mariadb-data/tbcmangos" ] && { db_world tbcworld tbcmangos tbc || exit 1; }
 tbc_test_world=${TBC_TEST_WORLD:-tbcworld}
 if [ -d "$TBC_CLIENT_DATA/dbc" ] && [ -d "$H/mariadb-data/$tbc_test_world" ]; then
-    stage "2.4.3 encounters on the real spells and world (a process a dungeon)"
-    rules_pids=
-    for dungeon in $("$H/tbcdata" "$TBC_CLIENT_DATA" --list-rules 2>/dev/null); do
-        "$H/tbcdata" "$TBC_CLIENT_DATA" --rules "$MYSQL_LIB" "$(db_info "$tbc_test_world")" $dungeon \
-            > "$H/tbc-rules-$dungeon.log" 2>&1 &
-        rules_pids="$rules_pids $!:$dungeon"
-    done
-    [ -n "$rules_pids" ] || { echo "FAIL: no 2.4.3 encounter checks listed"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
+    # A process a dungeon, three at a time: each loads the 2.4.3 world, and beside the full check's release builds six
+    # at once took the machine to 30.4 of its 31.8 GB.
+    stage "2.4.3 encounters on the real spells and world (a process a dungeon, three at once)"
+    dungeons=$("$H/tbcdata" "$TBC_CLIENT_DATA" --list-rules 2>/dev/null)
+    [ -n "$dungeons" ] || { echo "FAIL: no 2.4.3 encounter checks listed"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
     rules_failed=
-    for p in $rules_pids; do
-        wait "${p%%:*}" || { rules_failed=1; echo "FAIL: 2.4.3 encounters of ${p#*:}"; tail -25 "$H/tbc-rules-${p#*:}.log"; }
+    set -- $dungeons
+    while [ $# -gt 0 ]; do
+        rules_pids=
+        for dungeon in $1 $2 $3; do
+            "$H/tbcdata" "$TBC_CLIENT_DATA" --rules "$MYSQL_LIB" "$(db_info "$tbc_test_world")" $dungeon \
+                > "$H/tbc-rules-$dungeon.log" 2>&1 &
+            rules_pids="$rules_pids $!:$dungeon"
+        done
+        for p in $rules_pids; do
+            wait "${p%%:*}" || { rules_failed=1; echo "FAIL: 2.4.3 encounters of ${p#*:}"; tail -25 "$H/tbc-rules-${p#*:}.log"; }
+        done
+        shift $(( $# < 3 ? $# : 3 ))
     done
     [ -z "$rules_failed" ] || { kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 fi
@@ -130,7 +137,7 @@ python3 -B "$REPO/tools/world/import.py" "$UPSTREAM_DB_NAME" dmangos_import_chec
     || { tail -10 "$H/world-import.log"; echo "FAIL: the world database does not import into our schema"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 if [ $mode != fast ]; then
     stage "a game master's edits outlive a re-import (tools/world/edits-check.py)"
-    python3 -B "$REPO/tools/world/edits-check.py" "$UPSTREAM_DB_NAME" dmangos_import_check -- "$MARIADB_ROOT/usr/bin/mariadb" \
+    python3 -B "$REPO/tools/world/edits-check.py" "$UPSTREAM_DB_NAME" dmangos_import_check "$WORLD_FIXES" -- "$MARIADB_ROOT/usr/bin/mariadb" \
         -S "$SOCK" -u root || { echo "FAIL: a re-import loses a game master's edits"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 fi
 if [ $mode != fast ]; then

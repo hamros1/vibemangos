@@ -2,9 +2,10 @@
 """Checks that a game master's edits outlive a re-import (tools/world/edits.py): edits a scratch database in each way,
 imports it again, and looks for each edit, and for nothing else changed.
 
-    tools/world/edits-check.py SOURCE SCRATCH -- MARIADB [CONNECTION OPTIONS ...]
+    tools/world/edits-check.py SOURCE SCRATCH FIXES -- MARIADB [CONNECTION OPTIONS ...]
 
-SCRATCH is one of our databases, imported from SOURCE; it is edited and replaced.
+SCRATCH is one of our databases, imported from SOURCE; it is edited and replaced. FIXES names SOURCE's kind (its
+fixes, `classic` or `tbc`: tools/world/import.py's --fixes), which the import needs for its units.
 """
 import importlib
 import os
@@ -29,13 +30,14 @@ INSERT INTO dmangos_gm_spawn_link (follower, leader) VALUES ({moved}, {path});
 
 
 def main():
-    if len(sys.argv) < 5 or sys.argv[3] != '--':
+    if len(sys.argv) < 6 or sys.argv[4] != '--':
         sys.exit(__doc__)
-    source, scratch, client = sys.argv[1], sys.argv[2], sys.argv[4:]
+    source, scratch, fixes, client = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[5:]
     db = importlib.import_module('import').Db(client)
 
     def imported(*flags):
-        subprocess.run([sys.executable, '-B', os.path.join(HERE, 'import.py'), source, scratch, '--replace', *flags, '--',
+        subprocess.run([sys.executable, '-B', os.path.join(HERE, 'import.py'), source, scratch, '--replace', '--fixes', fixes,
+                        *flags, '--',
                         *client], check=True, stdout=subprocess.DEVNULL)
 
     def contents():
@@ -76,8 +78,8 @@ def main():
     # A database edited before there were triggers: its differences from a fresh import are marked.
     db.run('DELETE FROM dmangos_edit', scratch)
     fresh = scratch + '_fresh'
-    subprocess.run([sys.executable, '-B', os.path.join(HERE, 'import.py'), source, fresh, '--replace', '--forget-edits', '--',
-                    *client], check=True, stdout=subprocess.DEVNULL)
+    subprocess.run([sys.executable, '-B', os.path.join(HERE, 'import.py'), source, fresh, '--replace', '--fixes', fixes,
+                    '--forget-edits', '--', *client], check=True, stdout=subprocess.DEVNULL)
     subprocess.run([sys.executable, '-B', os.path.join(HERE, 'edits.py'), 'mark', scratch, fresh, '--', *client], check=True,
                    stdout=subprocess.DEVNULL)
     db.run(f'DROP DATABASE `{fresh}`')
