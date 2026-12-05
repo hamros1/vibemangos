@@ -697,6 +697,12 @@ package(dmangos.world):
         return false;
     }
 
+    private void updateNpcCharm(Aura aura, size_t effect, bool apply)
+    {
+        if (aura.type(effect) == AuraType.aoeCharm || (scripts !is null && scripts.rule(aura.spell.id).npcCharmControlsPlayer))
+            me.crowdControl.npcCharmChanged(aura, apply);
+    }
+
     /**
      * What an aura's effects do as it begins (`apply`) and ends: the aura types this
      * server handles.
@@ -712,8 +718,8 @@ package(dmangos.world):
                 continue;
             switch (aura.type(i))
             {
-            case AuraType.aoeCharm:
-                me.crowdControl.npcCharmChanged(aura, apply);
+            case AuraType.aoeCharm, AuraType.modCharm:
+                updateNpcCharm(aura, i, apply);
                 break;
             // Speeds (`dmangos.world.character.moveorders`: `speedRate`), 2.4.3's flight speeds too.
             case AuraType.modIncreaseSpeed, AuraType.modDecreaseSpeed, AuraType.modIncreaseSwimSpeed,

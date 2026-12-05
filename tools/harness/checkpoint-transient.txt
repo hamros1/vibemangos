@@ -40,3 +40,5 @@ zulfarrak.d: zf.random: Zum'rah's grave zombies, summoned again as graves open
 # stolen souls (18441) and the combat avatar (18478). D'ore (19412) is a timed post-kill quest visitor.
 # Sethekk Halls resets interrupted fights. Syth summons fresh elementals (19203–19206) on each pull.
 # Anzu (23035), his spirits (23134–23136) and brood (23132) return with a fresh moonstone ritual.
+# Shadow Labyrinth: Blackheart's Inciters (19300–19304) control players for one 15-second phase.
+# Vorpil's portals (19224) and travelers (19226) are replaced on a fresh pull after a crash.

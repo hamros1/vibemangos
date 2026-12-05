@@ -131,7 +131,7 @@ final class CrowdControl
     {
         if (npcCharmer)
             foreach (aura; me.player.auras.list.dup)
-                if (aura.caster == npcCharmer && aura.has(AuraType.aoeCharm))
+                if (aura.caster == npcCharmer && (aura.has(AuraType.aoeCharm) || aura.has(AuraType.modCharm)))
                     me.auras.removeAura(aura);
     }
 

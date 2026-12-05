@@ -1273,6 +1273,7 @@ private:
     // Its spell list (`creature_spell_list`)
     // -----------------------------------------------------------------------
 
+    private bool spellListPaused;
     private int[] spellListTimers; /// each spell's time until it is ready; empty out of a fight
     private uint spellListChosen;  /// its script's list instead of its template's (raid scripts); 0: its template's
 
@@ -1403,6 +1404,8 @@ private:
         foreach (ref t; spellListTimers)
             if (t != int.max)
                 t -= diff;
+        if (spellListPaused)
+            return;
         bool ready(size_t i, const ref SpellListEntry e)
         {
             return spellListTimers[i] <= 0

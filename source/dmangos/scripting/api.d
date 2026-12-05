@@ -429,6 +429,7 @@ interface CreatureHost
     uint hostEntryOf(EntityRef who);
     void hostGroupQuestEvent(EntityRef player, uint quest);
     bool hostLocationOf(EntityRef who, out Location at);
+    bool hostSpellDestination(uint spell, out Location at);
     void hostEmoteState(uint emote);
     size_t hostCreaturesNearby(uint entry, float range, EntityRef[] found);
     EntityRef hostOwner();
@@ -453,6 +454,7 @@ interface CreatureHost
     void hostAddThreat(EntityRef who, float amount);
     void hostMoveNow(Location at, uint point, bool run);
     void hostSpellList(uint id);
+    void hostPauseSpellList(bool on);
     ubyte hostClassOf(EntityRef who);
 
     ActionResult hostTeleportPlayer(EntityRef player, Location at);
@@ -856,6 +858,9 @@ struct CreatureContext
     /// The spells it casts by itself in a fight: `creature_spell_list` `id` from now (0: its template's).
     void spellList(uint id) { host.hostSpellList(id); }
 
+    /// Holds casts from the creature's database spell list while its cooldowns keep running.
+    void pauseSpellList(bool on) { host.hostPauseSpellList(on); }
+
     /// A player's class (`Classes`: 1 warrior .. 11 druid); 0 for anyone else.
     ubyte classOf(EntityRef who) { return host.hostClassOf(who); }
 
@@ -871,6 +876,9 @@ struct CreatureContext
 
     /// Where another unit or object on its map is; false if it is not seen here.
     bool locationOf(EntityRef who, out Location at) { return host.hostLocationOf(who, at); }
+
+    /// The spell's destination from the world database, when it is on this map.
+    bool spellDestination(uint spell, out Location at) { return host.hostSpellDestination(spell, at); }
 
     /// The emote it keeps playing (`EMOTE_STATE_*`: 234 chopping wood, 173 working; 0: none).
     void emoteState(uint emote) { host.hostEmoteState(emote); }
@@ -1258,6 +1266,7 @@ interface InstanceHost
     ActionResult hostWalkPath(EntityRef creature, uint pathId);
     bool hostHasAura(EntityRef creature, uint spell);
     bool hostEntryKilled(uint entry);
+    bool hostAllPlacementsKilled(uint entry);
     bool hostKilled(EntityRef creature);
     void hostStartDatabaseEvent(uint event, EntityRef source, EntityRef target);
     void hostRespawnKilled(uint entry);
@@ -1535,6 +1544,9 @@ struct InstanceContext
     /// Whether a permanent spawn of this entry died in this copy.
     bool entryKilled(uint entry) { return host.hostEntryKilled(entry); }
 
+    /// Whether all permanent placements of an entry on this difficulty have a kill record in this copy.
+    bool allPlacementsKilled(uint entry) { return host.hostAllPlacementsKilled(entry); }
+
     /**
      * Whether this permanent spawn of the copy (not a summon) died in it. Its death can reach the database before the
      * checkpoint that counts it: `Restored` checks what the script remembers as alive against it.
@@ -1618,6 +1630,9 @@ struct SpellRule
 
     /// A spell whose stack count depends on distance sets it again on every application.
     uint function(float yards) auraStacksAtDistance;
+
+    /// An NPC's single-target charm gives it control of a player, as an area charm does.
+    bool npcCharmControlsPlayer;
 }
 
 /**

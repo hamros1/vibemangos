@@ -41,6 +41,7 @@ mixin template CreatureScripting()
         rooted = 1,
         rootedForFight = 2,
         deathPrevention = 4,
+        spellListPaused = 8,
     }
 
     /// Its script: `name` of `runtime` (no script if none serves it).
@@ -112,6 +113,8 @@ mixin template CreatureScripting()
             held |= HeldFlags.rootedForFight;
         if (deathPrevention)
             held |= HeldFlags.deathPrevention;
+        if (spellListPaused)
+            held |= HeldFlags.spellListPaused;
         if (held)
             flags |= BehaviourFlags.held;
         w.put(flags);
@@ -141,6 +144,7 @@ mixin template CreatureScripting()
             me.scriptRooted = (held & HeldFlags.rooted) != 0;
             rootedForFight = (held & HeldFlags.rootedForFight) != 0;
             deathPrevention = (held & HeldFlags.deathPrevention) != 0;
+            spellListPaused = (held & HeldFlags.spellListPaused) != 0;
         }
         auto state = ByteReader(r.readBytes(r.read!uint));
         if (scripts_ !is null && state.remaining && !scripts_.load(behaviour, state))
@@ -1241,6 +1245,17 @@ mixin template CreatureScripting()
                 other.questEventHappened(quest);
     }
 
+    bool hostSpellDestination(uint spell, out Location at)
+    {
+        if (lore is null || world_ is null)
+            return false;
+        const fixed = spell in lore.worldData.spellTargets;
+        if (fixed is null || fixed.map != world_.id)
+            return false;
+        at = Location(fixed.at.x, fixed.at.y, fixed.at.z, fixed.at.orientation);
+        return true;
+    }
+
     bool hostLocationOf(EntityRef who, out Location at)
     {
         Position p;
@@ -1541,6 +1556,8 @@ mixin template CreatureScripting()
             world_.wake(me.guid);
         }
     }
+
+    void hostPauseSpellList(bool on) { spellListPaused = on; }
 
     void hostSpellList(uint id)
     {
