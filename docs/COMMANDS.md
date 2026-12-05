@@ -139,7 +139,7 @@ Workers switch to the new catalog after it loads.
   and chat-based staff feedback. [Aion command reference](https://power.ncsoft.jp/aion/powerWiki/操作方法およびコマンド)
   [WildStar Redmoon Rising patch notes](https://store.steampowered.com/news/posts/?appids=376570&enddate=1472591462)
 
-## Working commands (301)
+## Working commands (302)
 
 Generated from the command tables by `python3 tools/commands_doc.py`.
 
@@ -235,6 +235,7 @@ Generated from the command tables by `python3 tools/commands_doc.py`.
 | `.debug position` (also `.debug dumpcoords`) | Show map, instance, coordinates and facing. | `debug.use` |
 | `.debug rangecheck` | Show distance and combat reach against the selected unit. | `debug.use` |
 | `.debug root` | Send a root movement order. | `debug.use` |
+| `.debug script` | Show the selected creature's script and the dungeon's: steps due, fields, tunable numbers. | `debug.use` |
 | `.debug setbit <field> <bit>` | Toggle a bit in an update field. | `debug.use` |
 | `.debug setbytes <index> <b0> <b1> <b2> <b3>` | Set four bytes in a unit field. | `debug.use` |
 | `.debug setvalue <field> <value>` | Set a unit update field. | `debug.use` |

@@ -73,6 +73,21 @@ struct Schedule(E, size_t capacity = 8) if (is(E == enum))
         return false;
     }
 
+    /// Each pending step, soonest first: milliseconds until it is due, and its period (0: once).
+    void each(scope void delegate(E step, int dueMs, int repeatMs) to) const
+    {
+        import std.algorithm.sorting : sort;
+
+        Entry[capacity] pending;
+        size_t n;
+        foreach (ref e; entries)
+            if (e.used)
+                pending[n++] = e;
+        sort!((a, b) => a.due < b.due)(pending[0 .. n]);
+        foreach (ref e; pending[0 .. n])
+            to(e.step, e.due > 0 ? e.due : 0, e.repeat);
+    }
+
     /// Milliseconds until `step` is due; -1 if it is not pending.
     int remaining(E step) const
     {

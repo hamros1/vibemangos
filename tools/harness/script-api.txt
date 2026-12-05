@@ -938,6 +938,7 @@ dmangos.scripting.registry.ScriptRuntime.create function FE7dmangos9scripting8re
 dmangos.scripting.registry.ScriptRuntime.destroy function FKS7dmangos9scripting8registry12ScriptHandleZv h:S7dmangos9scripting8registry12ScriptHandle
 dmangos.scripting.registry.ScriptRuntime.handles template E:type
 dmangos.scripting.registry.ScriptRuntime.handles.handles function h:ScriptHandle
+dmangos.scripting.registry.ScriptRuntime.inspect function FS7dmangos9scripting8registry12ScriptHandleZAAya h:S7dmangos9scripting8registry12ScriptHandle
 dmangos.scripting.registry.ScriptRuntime.liveScripts function xFNdZm
 dmangos.scripting.registry.ScriptRuntime.load function FS7dmangos9scripting8registry12ScriptHandleKSQBr5bytes10ByteReaderZb h:S7dmangos9scripting8registry12ScriptHandle r:S7dmangos5bytes10ByteReader
 dmangos.scripting.registry.ScriptRuntime.nameOf function xFS7dmangos9scripting8registry12ScriptHandleZAya h:S7dmangos9scripting8registry12ScriptHandle
@@ -958,6 +959,7 @@ dmangos.scripting.registry.ScriptRuntime.tunableFields function xFNdZAxS7dmangos
 dmangos.scripting.registry.ScriptType struct
 dmangos.scripting.registry.ScriptType.busy variable PFPxvZb
 dmangos.scripting.registry.ScriptType.handlers variable G22Pv
+dmangos.scripting.registry.ScriptType.inspect variable PFPxvZAAya
 dmangos.scripting.registry.ScriptType.kind variable E7dmangos9scripting8registry10ScriptKind
 dmangos.scripting.registry.ScriptType.load variable PFPvKS7dmangos5bytes10ByteReaderZb
 dmangos.scripting.registry.ScriptType.makePool variable PFZC7dmangos9scripting8registry4Pool
@@ -989,6 +991,8 @@ dmangos.scripting.registry.describe.describe function name:string
 dmangos.scripting.registry.gameObject struct
 dmangos.scripting.registry.gameObject.names variable AAya
 dmangos.scripting.registry.gameObject.this constructor FNaNbNcNfAAyaXS7dmangos9scripting8registry10gameObject names:AAya
+dmangos.scripting.registry.inspectFields template S:type
+dmangos.scripting.registry.inspectFields.inspectFields function s:S
 dmangos.scripting.registry.instance struct
 dmangos.scripting.registry.instance.names variable AAya
 dmangos.scripting.registry.instance.this constructor FNaNbNcNfAAyaXS7dmangos9scripting8registry8instance names:AAya
@@ -1022,6 +1026,7 @@ dmangos.scripting.schedule.Schedule.Schedule.after function step:E delay:Duratio
 dmangos.scripting.schedule.Schedule.Schedule.busy function
 dmangos.scripting.schedule.Schedule.Schedule.cancel function step:E
 dmangos.scripting.schedule.Schedule.Schedule.clear function
+dmangos.scripting.schedule.Schedule.Schedule.each function to:void delegate(E step, int dueMs, int repeatMs)
 dmangos.scripting.schedule.Schedule.Schedule.entries variable
 dmangos.scripting.schedule.Schedule.Schedule.every function step:E first:Duration period:Duration
 dmangos.scripting.schedule.Schedule.Schedule.every function step:E period:Duration

@@ -54,6 +54,12 @@ mixin template CreatureScripting()
         behaviour = runtime.create(ScriptKind.creature, name);
     }
 
+    /// Its script for a game master (`.debug script`): name, struct, fields; null if it has none.
+    string[] inspectScript()
+    {
+        return scripts_ is null ? null : scripts_.inspect(behaviour);
+    }
+
     /// Whether it has a script.
     @property bool scripted() const
     {

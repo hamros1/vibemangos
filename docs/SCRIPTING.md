@@ -281,6 +281,14 @@ declared (`dmangos.scripting.tunables`).
   world catalog journal).
 * **What is not tunable:** spell ids, texts, logic. They stay code or their own tables.
 
+### Looking at a script in game
+
+`.debug script` shows the selected creature's script and, in a dungeon, the dungeon's: the script's name
+and struct, each schedule's pending steps soonest first with their seconds (and period), every other field
+(`@transient` ones marked), and the tunable numbers whose keys begin with its name. The fields are read by
+reflection (`inspectFields`), so a script needs nothing to be shown. Not yet shown: the last events it
+received.
+
 ### Performance
 
 * No allocation per event: events and contexts are stack values, handlers are function pointers,
