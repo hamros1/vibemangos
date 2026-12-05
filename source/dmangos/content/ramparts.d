@@ -318,36 +318,47 @@ struct Omor
 struct Herald
 {
     enum Phase : ubyte { patrol, approach, air, landing, ground }
-    enum Step : ubyte { fireball, breath, roar, circle, drop }
+    static immutable Move!Phase[] moves = [
+        { from: Phase.air, to: Phase.landing, when: When(Who.self, UnitTest(12, 4, 20)) }, // at 20% or less
+    ];
+    static immutable Ability[] abilities = [
+        { label: "fireball", spell: 34653, heroicSpell: 36920, aim: Aim.topThreat, phases: inPhases(Phase.ground),
+          first: span(5200, 16500), every: span(7300, 13200) },
+        { label: "breath", spell: 30926, heroicSpell: 36921, phases: inPhases(Phase.ground), first: span(8100, 19700),
+          every: span(7300, 13200), delays: "fireball", delayMs: 3000 },
+        { label: "roar", spell: 39427, aim: Aim.self, phases: inPhases(Phase.ground), when: heroicOnly(),
+          first: span(2000), every: span(40000, 50000) },
+    ];
+    // In the air: fireballs, guided by the rider's mark, and the circuit of perches.
+    enum Step : ubyte { airFireball, circle, drop }
     enum Point : uint { drop = 501, perch, ground }
     // ScriptDev2's reconstruction of the drop-off, flight circuit and landing on the platform.
     enum Location platform = Location(-1429.17f, 1749.13f, 81.26f);
     enum Location approach = Location(-1410.52f, 1740.59f, 89.06f);
     static immutable Location[3] perches = [Location(-1423.49f, 1710.40f, 103.71f),
         Location(-1375.36f, 1744.60f, 99.15f), Location(-1444.99f, 1752.96f, 98.20f)];
-    Phase phase;
+    Phases!(Phase, moves, false) phase; // it flies out of combat, and resets itself (`resetFlight`)
+    Abilities!abilities casts;
     Schedule!Step steps;
     uint perch;
     EntityRef airTarget;
-    bool heroic;
+
     void on(ref CreatureContext me, const ref Spawned e)
     {
         patrol(me);
         // Both sentries can die before the Herald's cell loads.
-        if (me.askDungeon(npcHerald) == EncounterState.inProgress) beginApproach(me);
+        if (me.askDungeon(npcHerald) == EncounterState.inProgress) phase.go(this, me, Phase.approach);
     }
 
-    private void beginApproach(ref CreatureContext me)
+    void on(ref CreatureContext me, Entered!(Phase.approach) e)
     {
-        heroic = me.askDungeon(heroicMode) != 0;
-        phase = Phase.approach;
         me.sayText(13981);
         me.moveNow(approach, Point.drop);
     }
 
     private void patrol(ref CreatureContext me)
     {
-        phase = Phase.patrol;
+        phase.go(this, me, Phase.patrol);
         steps.clear();
         me.flying(true);
         me.reactState(Reaction.passive);
@@ -359,12 +370,12 @@ struct Herald
     void on(ref CreatureContext me, const ref Signal e)
     {
         if (e.id == startFlight && phase == Phase.patrol)
-            beginApproach(me);
+            phase.go(this, me, Phase.approach);
         else if (e.id == callDragon && phase == Phase.air)
-            land(me);
+            phase.go(this, me, Phase.landing);
         else if (e.id == resetFlight && phase != Phase.patrol)
         {
-            me.changeEntry(heroic ? 18435 : npcHerald);
+            me.changeEntry(me.heroic ? 18435 : npcHerald);
             patrol(me);
             if (me.inCombat) me.evade();
             me.walkPath();
@@ -382,7 +393,7 @@ struct Herald
             me.melee(true);
             // The normal rider lists Mark in creature_template_spells. His mark guides
             // the next shots while its 6-second client aura lasts. Its recast clock is unknown.
-            if (!heroic)
+            if (!me.heroic)
                 if (auto rider = me.creatureNearby(npcVazruden, 150))
                 {
                     airTarget = me.selectTarget(Pick.random, PickFilter.player);
@@ -390,19 +401,7 @@ struct Herald
                 }
         }
         else if (phase == Phase.landing && e.point == Point.ground)
-        {
-            phase = Phase.ground;
-            me.flying(false);
-            me.unitFlags(immuneToPlayers, false);
-            me.reactState(Reaction.aggressive);
-            me.combatMovement(true);
-            me.melee(true);
-            me.zoneCombat();
-            if (auto target = me.playerNearby(150)) me.attack(target);
-            steps.after(Step.fireball, between(me, 5200, 16500));
-            steps.after(Step.breath, between(me, 8100, 19700));
-            if (heroic) steps.after(Step.roar, 2.seconds);
-        }
+            phase.go(this, me, Phase.ground);
     }
 
     private void dropRider(ref CreatureContext me)
@@ -414,38 +413,41 @@ struct Herald
             steps.after(Step.drop, 1.seconds);
             return;
         }
-        me.changeEntry(heroic ? 18432 : npcNazan);
+        me.changeEntry(me.heroic ? 18432 : npcNazan);
         me.unitFlags(immuneToPlayers, false);
         me.combatMovement(false);
         me.melee(false);
-        phase = Phase.air;
+        phase.go(this, me, Phase.air);
         me.reactState(Reaction.defensive);
         me.attack(target);
         me.zoneCombat();
         perch = 0;
         me.moveNow(perches[perch], Point.perch);
         steps.after(Step.circle, between(me, 25000, 35000));
-        steps.after(Step.fireball, 1.seconds);
+        steps.after(Step.airFireball, 1.seconds);
     }
 
-    private void land(ref CreatureContext me)
+    void on(ref CreatureContext me, Entered!(Phase.landing) e)
     {
-        phase = Phase.landing;
         me.melee(false);
         steps.clear();
         me.sayText(20472);
         me.moveNow(platform, Point.ground);
     }
 
-    void on(ref CreatureContext me, const ref Damaged e)
+    void on(ref CreatureContext me, Entered!(Phase.ground) e)
     {
-        if (phase == Phase.air && e.after <= 20) land(me);
+        me.flying(false);
+        me.unitFlags(immuneToPlayers, false);
+        me.reactState(Reaction.aggressive);
+        me.combatMovement(true);
+        me.melee(true);
+        me.zoneCombat();
+        if (auto target = me.playerNearby(150)) me.attack(target);
     }
 
     void on(ref CreatureContext me, Step step)
     {
-        ActionResult result;
-        Duration delay;
         final switch (step)
         {
         case Step.drop: dropRider(me); return;
@@ -455,25 +457,14 @@ struct Herald
             me.moveNow(perches[perch], Point.perch);
             steps.after(step, between(me, 25000, 35000));
             return;
-        case Step.fireball:
-            const marked = phase == Phase.air && airTarget && me.hasAura(airTarget, 30689);
-            const target = marked ? airTarget : me.selectTarget(phase == Phase.air ? Pick.random : Pick.topThreat);
-            const spell = marked ? 30691 : phase == Phase.air ? (heroic ? 33794 : 33793) : (heroic ? 36920 : 34653);
-            result = target ? me.castSpell(spell, target) : ActionResult.notHere;
-            delay = phase == Phase.air ? (heroic ? 4.seconds : between(me, 2100, 7300)) : between(me, 7300, 13200);
-            break;
-        case Step.breath:
-            result = me.castSpell(heroic ? 36921 : 30926);
-            delay = between(me, 7300, 13200);
-            if (result == ActionResult.ok && steps.remaining(Step.fireball) < 3000)
-                steps.after(Step.fireball, 3.seconds);
-            break;
-        case Step.roar:
-            result = me.castSelf(39427);
-            delay = between(me, 40000, 50000);
-            break;
+        case Step.airFireball:
+            const marked = airTarget && me.hasAura(airTarget, 30689);
+            const target = marked ? airTarget : me.selectTarget(Pick.random);
+            const spell = marked ? 30691 : me.heroic ? 33794 : 33793;
+            const result = target ? me.castSpell(spell, target) : ActionResult.notHere;
+            steps.after(step, result != ActionResult.ok ? retry : me.heroic ? 4.seconds : between(me, 2100, 7300));
+            return;
         }
-        steps.after(step, result == ActionResult.ok ? delay : retry);
     }
     void on(ref CreatureContext me, const ref Died e) { steps.clear(); }
 }
@@ -481,24 +472,18 @@ struct Herald
 @creature("boss_vazruden")
 struct Vazruden
 {
-    enum Step : ubyte { revenge, slam }
-    Schedule!Step steps;
-    bool called, heroic;
+    // The normal template lists Shield Slam. No separate period timer is known;
+    // space it between the rider's melee specials using the same repeat window.
+    static immutable Ability[] abilities = [
+        { label: "revenge", spell: 19130, heroicSpell: 40392, first: span(5500, 8400), every: span(11400, 14300) },
+        { label: "slam", spell: 15655, when: normalOnly(), first: span(11400, 14300), every: span(11400, 14300) },
+    ];
+    Abilities!abilities casts;
+    bool called;
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        heroic = me.askDungeon(heroicMode) != 0;
         me.sayText(17492 + me.random(3));
         me.castSelf(5301, true);
-        steps.after(Step.revenge, between(me, 5500, 8400));
-        // The normal template lists Shield Slam. No separate period timer is known;
-        // space it between the rider's melee specials using the same repeat window.
-        if (!heroic) steps.after(Step.slam, between(me, 11400, 14300));
-    }
-    void on(ref CreatureContext me, Step step)
-    {
-        if (me.inCombat)
-            steps.after(step, me.castSpell(step == Step.slam ? 15655 : heroic ? 40392 : 19130) == ActionResult.ok ?
-                between(me, 11400, 14300) : retry);
     }
     void on(ref CreatureContext me, const ref Damaged e)
     {
@@ -515,7 +500,6 @@ struct Vazruden
     void on(ref CreatureContext me, const ref Evaded e)
     {
         me.sayText(17491);
-        steps.clear();
         called = false;
     }
     void on(ref CreatureContext me, const ref Died e) { me.sayText(17497); }

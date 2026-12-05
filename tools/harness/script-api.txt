@@ -2,10 +2,17 @@
 dmangos.scripting.abilities.Abilities template table:alias
 dmangos.scripting.abilities.Abilities.Abilities struct
 dmangos.scripting.abilities.Abilities.Abilities.abilityTable alias
+dmangos.scripting.abilities.Abilities.Abilities.away variable
 dmangos.scripting.abilities.Abilities.Abilities.busy function
 dmangos.scripting.abilities.Abilities.Abilities.due variable
+dmangos.scripting.abilities.Abilities.Abilities.inPhase template i:size_t
+dmangos.scripting.abilities.Abilities.Abilities.inPhase.inPhase function phase:i
+dmangos.scripting.abilities.Abilities.Abilities.indexOf template label:string
+dmangos.scripting.abilities.Abilities.Abilities.indexOf.indexOf function
 dmangos.scripting.abilities.Abilities.Abilities.interval template i:size_t which:string
 dmangos.scripting.abilities.Abilities.Abilities.interval.interval function me:CreatureContext name:string heroic:b
+dmangos.scripting.abilities.Abilities.Abilities.phaseOf template S:type
+dmangos.scripting.abilities.Abilities.Abilities.phaseOf.phaseOf function s:S
 dmangos.scripting.abilities.Abilities.Abilities.run template S:type
 dmangos.scripting.abilities.Abilities.Abilities.run.run function s:S me:CreatureContext ms:i name:string
 dmangos.scripting.abilities.Abilities.Abilities.running variable b
@@ -14,11 +21,14 @@ dmangos.scripting.abilities.Abilities.Abilities.use template i:size_t S:type
 dmangos.scripting.abilities.Abilities.Abilities.use.use function s:S me:CreatureContext name:string heroic:b
 dmangos.scripting.abilities.Ability struct
 dmangos.scripting.abilities.Ability.aim variable E7dmangos9scripting9abilities3Aim
+dmangos.scripting.abilities.Ability.delayMs variable k
+dmangos.scripting.abilities.Ability.delays variable Aya
 dmangos.scripting.abilities.Ability.every variable S7dmangos9scripting9abilities4Span
 dmangos.scripting.abilities.Ability.first variable S7dmangos9scripting9abilities4Span
 dmangos.scripting.abilities.Ability.heroicEvery variable S7dmangos9scripting9abilities4Span
 dmangos.scripting.abilities.Ability.heroicSpell variable k
 dmangos.scripting.abilities.Ability.label variable Aya
+dmangos.scripting.abilities.Ability.phases variable Ah
 dmangos.scripting.abilities.Ability.say variable i
 dmangos.scripting.abilities.Ability.spell variable k
 dmangos.scripting.abilities.Ability.triggered variable b
@@ -31,6 +41,7 @@ dmangos.scripting.abilities.Aim.randomNotVictim enum member = 4
 dmangos.scripting.abilities.Aim.randomPlayer enum member = 3
 dmangos.scripting.abilities.Aim.secondThreat enum member = 7
 dmangos.scripting.abilities.Aim.self enum member = 1
+dmangos.scripting.abilities.Aim.topThreat enum member = 8
 dmangos.scripting.abilities.Aim.victim enum member = cast(ubyte)0u
 dmangos.scripting.abilities.Span struct
 dmangos.scripting.abilities.Span.high variable k
@@ -989,6 +1000,39 @@ dmangos.scripting.pack.Pack.Pack.length function
 dmangos.scripting.pack.Pack.Pack.members variable
 dmangos.scripting.pack.Pack.Pack.opApply function each:int delegate(EntityRef)
 dmangos.scripting.pack.Pack.Pack.reviveAll function
+dmangos.scripting.phases.Entered template phase:alias
+dmangos.scripting.phases.Entered.Entered struct
+dmangos.scripting.phases.Entered.Entered.isPhaseEvent variable
+dmangos.scripting.phases.Left template phase:alias
+dmangos.scripting.phases.Left.Left struct
+dmangos.scripting.phases.Left.Left.isPhaseEvent variable
+dmangos.scripting.phases.Move template P:type
+dmangos.scripting.phases.Move.Move struct
+dmangos.scripting.phases.Move.Move.after variable k
+dmangos.scripting.phases.Move.Move.from variable
+dmangos.scripting.phases.Move.Move.to variable
+dmangos.scripting.phases.Move.Move.when variable
+dmangos.scripting.phases.Phases template P:type moves:alias wipeResets:b
+dmangos.scripting.phases.Phases.Phases struct
+dmangos.scripting.phases.Phases.Phases.busy function
+dmangos.scripting.phases.Phases.Phases.fought variable b
+dmangos.scripting.phases.Phases.Phases.go template S:type
+dmangos.scripting.phases.Phases.Phases.go.go function s:S me:CreatureContext to:P
+dmangos.scripting.phases.Phases.Phases.inPhaseMs variable k
+dmangos.scripting.phases.Phases.Phases.isPhases variable
+dmangos.scripting.phases.Phases.Phases.now function
+dmangos.scripting.phases.Phases.Phases.now_ variable
+dmangos.scripting.phases.Phases.Phases.opEquals function p:P
+dmangos.scripting.phases.Phases.Phases.raise template E:alias S:type
+dmangos.scripting.phases.Phases.Phases.raise.raise function s:S me:CreatureContext p:P
+dmangos.scripting.phases.Phases.Phases.run template S:type
+dmangos.scripting.phases.Phases.Phases.run.run function s:S me:CreatureContext ms:i
+dmangos.scripting.phases.Phases.Phases.time function
+dmangos.scripting.phases.Phases.Phases.toString function
+dmangos.scripting.phases.inPhases template P:type
+dmangos.scripting.phases.inPhases.inPhases function phases:P[]
+dmangos.scripting.phases.noMoves template P:type
+dmangos.scripting.phases.noMoves.noMoves variable
 dmangos.scripting.registry.KindInfo template kind:E7dmangos9scripting8registry10ScriptKind
 dmangos.scripting.registry.KindInfo.Attribute alias
 dmangos.scripting.registry.KindInfo.Context alias

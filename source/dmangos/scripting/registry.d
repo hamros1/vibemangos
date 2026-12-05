@@ -22,6 +22,7 @@ import dmangos.scripting.schedule : Schedule;
 import dmangos.scripting.state : loadScript, saveScript;
 import dmangos.scripting.tunables : declareTunables, describeTunables, isTunables, TunableField;
 import dmangos.scripting.abilities : Abilities, abilityTunables;
+import dmangos.scripting.phases : Phases;
 
 // ---------------------------------------------------------------------------
 // Kinds of scripts: their UDA, their context and their events
@@ -404,6 +405,19 @@ private template abilityFields(S, Ctx)
     }();
 }
 
+/// The fields of `S` that are `Phases` (dmangos.scripting.phases): run before its abilities.
+private template phaseFields(S, Ctx)
+{
+    enum phaseFields = () {
+        size_t[] found;
+        static if (is(Ctx == CreatureContext))
+            static foreach (i, T; typeof(S.tupleof))
+                static if (isInstanceOf!(Phases, T))
+                    found ~= i;
+        return found;
+    }();
+}
+
 /// The name a creature script's abilities' tunables begin with: the first it serves.
 private enum abilityKey(S) = getUDAs!(S, KindInfo!(ScriptKind.creature).Attribute)[0].names[0];
 
@@ -443,6 +457,8 @@ string problemsOf(S, ScriptKind kind)()
                 static foreach (i; scheduleFields!S)
                     static if (is(Unqual!(P[1]) == StepOf!(typeof(S.tupleof[i]))))
                         known = true;
+                static if (phaseFields!(S, Info.Context).length && __traits(hasMember, Unqual!(P[1]), "isPhaseEvent"))
+                    known = true;
             }
             if (!known)
                 problems ~= S.stringof ~ ".on" ~ P.stringof ~ ": not an event of a " ~ kind.stringof
@@ -468,7 +484,8 @@ ScriptType describe(S, ScriptKind kind)(string name)
     static foreach (i, E; Info.Events)
         static if (__traits(compiles, (ref S s, ref Ctx c, const ref E e) => s.on(c, e)))
             t.handlers[i] = cast(void*) &dispatchEvent!(S, Ctx, E);
-    static if (scheduleFields!S.length || tickerFields!(S, Ctx).length || abilityFields!(S, Ctx).length)
+    static if (scheduleFields!S.length || tickerFields!(S, Ctx).length || abilityFields!(S, Ctx).length
+        || phaseFields!(S, Ctx).length)
     {
         t.tick = &tickSchedules!(S, Ctx);
         t.busy = (const(void)* p) {
@@ -480,6 +497,9 @@ ScriptType describe(S, ScriptKind kind)(string name)
                 if (s.tupleof[i].busy)
                     return true;
             static foreach (i; abilityFields!(S, Ctx))
+                if (s.tupleof[i].busy)
+                    return true;
+            static foreach (i; phaseFields!(S, Ctx))
                 if (s.tupleof[i].busy)
                     return true;
             return false;
@@ -520,6 +540,8 @@ private void tickSchedules(S, Ctx)(void* state, void* context, int ms)
         s.tupleof[i].advance(ms, (StepOf!(typeof(S.tupleof[i])) step) { s.on(*c, step); });
     static foreach (i; tickerFields!(S, Ctx))
         s.tupleof[i].tick(*c, ms);
+    static foreach (i; phaseFields!(S, Ctx))
+        s.tupleof[i].run(*s, *c, ms);
     static foreach (i; abilityFields!(S, Ctx))
         s.tupleof[i].run(*s, *c, ms, abilityKey!S);
 }

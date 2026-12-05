@@ -328,27 +328,35 @@ else.
 What stays a handler: speech outside a cast, summons, doors, signals to the dungeon. A script may keep a `Schedule`
 beside its abilities.
 
-### Phases (proposed, not built)
+### Phases
 
-A fight with phases would declare them, and the moves between them:
+A fight with phases declares them as an enum, keeps a field `Phases!(Phase, moves)` (the phase it is in and the
+time in it: saved), and declares the moves between them (`dmangos.scripting.phases`):
 
 ```d
-enum Phase : ubyte { ground, air, landing }
+enum Phase : ubyte { patrol, approach, air, landing, ground }
 static immutable Move!Phase[] moves = [
-    { from: Phase.ground, to: Phase.air, when: healthBelow(50) },
-    { from: Phase.air, to: Phase.landing, after: 45.seconds },
-    { from: Phase.landing, to: Phase.ground, after: 3.seconds },
+    { from: Phase.air, to: Phase.landing, when: When(Who.self, UnitTest(12, 4, 20)) }, // at 20% or less
 ];
-Phases!(Phase, moves) phase;   // the phase and the time in it: saved
+Phases!(Phase, moves, false) phase;
 
-void on(ref CreatureContext me, Entered!(Phase.air) e) { me.flyTo(...); }
-void on(ref CreatureContext me, Left!(Phase.air) e) { me.land(); }
+void on(ref CreatureContext me, Entered!(Phase.landing) e) { me.sayText(20472); me.moveNow(platform, Point.ground); }
+void on(ref CreatureContext me, Left!(Phase.air) e) { ... }
 ```
 
-An ability may name the phases it is used in (`phases: [Phase.ground]`); its timer pauses outside them. A phase is
-left through its `Left` handler on every way out, a wipe and a crash restart included, so its clean-up cannot be
-skipped. `.debug script` shows the phase, its time, the moves that could happen, and each ability's next cast.
-Hellfire Ramparts' Vazruden and Nazan are to be the proof.
+* A move is made after `after` milliseconds in `from`, or when `when` holds (as an ability's), only in a fight.
+* The script makes others itself, from any handler: `phase.go(this, me, Phase.ground)`; `phase == Phase.air` tests.
+* Each move raises `Left!(from)`, then `Entered!(to)`, on the script, where it handles them (or not).
+* The enum's first member is where it starts. When a fight ends it goes back there through `Left`, so a phase's
+  clean-up is not skipped; the third argument `false` keeps the phase instead, for a script that moves through
+  phases out of combat and resets itself (the Herald). A creature back after a crash starts afresh, in the first.
+* An ability names its phases (`phases: inPhases(Phase.ground)`): outside them its timer stands still, and on
+  entering one from elsewhere it starts again at its `first`.
+* An ability's `delays: "fireball", delayMs: 3000` makes another wait at least that long after its cast.
+
+`.debug script` shows the phase and its time, and each ability's next cast. Hellfire Ramparts' Herald (Nazan) and
+Vazruden are the example: the Herald's ground spells are abilities of his ground phase, his landing at 20% a
+declared move, and his flight (the circuit of perches, fireballs guided by the rider's mark) a `Schedule`.
 
 ### Looking at a script in game
 
