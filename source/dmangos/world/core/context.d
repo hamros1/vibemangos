@@ -930,7 +930,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
      * A letter of `MailTemplate.dbc` from creature `sender` to character `guid` (a `game_event_mail`'s, a
      * `mail_level_reward`'s): its template's text and the first item its loot gives.
      */
-    package(dmangos.world) void templateLetter(uint mailTemplate, uint sender, uint guid)
+    package(dmangos.world) void templateLetter(uint mailTemplate, uint sender, uint guid, uint money = 0)
     {
         import std.random : rndGen;
         import dmangos.world.data.database : MailRecord;
@@ -944,6 +944,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         mail.sender = sender;
         mail.receiver = guid;
         mail.templateId = mailTemplate;
+        mail.money = money;
         if (const template_ = data.loot.mail[mailTemplate])
         {
             auto loot = new Loot(0, null);
@@ -951,12 +952,14 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             foreach (lootItem; loot.items)
                 if (auto proto = lootItem.itemId in data.items)
                 {
+                    enum maxItems = imported!"dmangos.clientversion".isTbc ? 12 : 1; // a letter's (2.4.3: twelve)
+                    if (mail.items.length >= maxItems)
+                        break;
                     auto item = new Item(nextItemGuid(), proto, playerGuid(guid));
                     item.count = lootItem.count ? lootItem.count : 1;
                     const record = item.record;
                     database.saveLooseItem(record, guid);
                     mail.items ~= imported!"dmangos.world.data.database".MailItem(record.guid, record.entry);
-                    break; // a letter holds one item
                 }
         }
         postOffice.postMail(mail, 0);
