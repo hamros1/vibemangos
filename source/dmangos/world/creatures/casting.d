@@ -1087,7 +1087,7 @@ mixin template CreatureCasting()
             // Around its target, unless it is at its own place: itself, its source, or the destination at itself
             // (`TARGET_LOCATION_CASTER_DEST`: a creature's cast at a unit gives no destination, so CMaNGOS sets it
             // at the caster).
-            auto center = me.position;
+            auto center = trapOrigin.isNull ? me.position : trapOrigin.get;
             if (area && !aroundItself && a != ImplicitTarget.casterSource && a != ImplicitTarget.caster
                     && a != ImplicitTarget.locationCasterDest && target != me.guid)
                 if (auto other = world_.unit(target))
@@ -1779,6 +1779,17 @@ mixin template CreatureCasting()
         }
     }
 
+    // Instant effects of a creature-owned trap originate at the trap, even if its owner moved.
+    private imported!"std.typecons".Nullable!Position trapOrigin;
+
+    package(dmangos.world) void springTrap(Map world, uint spell, ulong target, Position at)
+    {
+        auto previous = trapOrigin;
+        trapOrigin = at;
+        scope(exit) trapOrigin = previous;
+        castFor(world,spell,target,true);
+    }
+
     private bool sendCreatureAreaEffects(const(SpellInfo)* spell, ulong target, bool triggered, bool auraAbsent)
     {
         import dmangos.world.core.context : WorldContext;
@@ -1797,7 +1808,7 @@ mixin template CreatureCasting()
             const shape = creatureAreaShape(*spell, i);
             if (shape == ImplicitTarget.none)
                 continue;
-            auto at = me.position;
+            auto at = trapOrigin.isNull ? me.position : trapOrigin.get;
             if (shape == ImplicitTarget.enemiesAroundDest)
                 if (auto primary = spellTarget(target))
                     at = primary.position;
@@ -2078,7 +2089,8 @@ mixin template CreatureCasting()
         const away = reach > 0 ? reach : 3;
         foreach (n; 0 .. count)
         {
-            const angle = me.position.orientation + side + n * 2 * PI / count;
+            const offset = spell.circleSummons & (1 << i) ? uniform01(world_.random) * 2 * PI : side;
+            const angle = me.position.orientation + offset + n * 2 * PI / count;
             auto at = me.position;
             at.x += away * cos(angle);
             at.y += away * sin(angle);

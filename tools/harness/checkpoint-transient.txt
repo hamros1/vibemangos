@@ -28,3 +28,6 @@ zulfarrak.d: zf.random: Zum'rah's grave zombies, summoned again as graves open
 # (17695) are discarded with that pull. The Blade Dance targets are permanent world spawns.
 # Slave Pens: Mennu's Earthgrab (18176), Stoneskin (18177), Nova (18179) and Healing
 # Ward (20208) last one pull. A crash resets Mennu, who summons fresh wards from his spell list.
+# Underbog: Hungarfen's mushrooms (17990) and Black Stalker's heroic spore striders
+# (22299) belong to the current pull. A crash restarts that boss and its summon clock.
+# Musel'ek's Freezing Trap (182145) has no owner to trigger it after the hunter resets.

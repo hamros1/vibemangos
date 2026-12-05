@@ -275,8 +275,10 @@ private void applyTbcEffect(ref Caster caster, const(SpellInfo)* spell, size_t i
 /// A scripted friendly-fire spell can burn another player selected by its trigger.
 private bool triggeredFriendlyDamage(ref Caster caster, UnitRef victim, const ref SpellInfo spell, size_t i, const ref SpellCast c)
 {
+    import std.algorithm.comparison : among;
+
     return c.triggered && victim.kind == UnitKind.player && victim.combatGuid != caster.guid
-        && (c.custom.has(i) || spell.casting.implicitTargetB[i] == ImplicitTarget.enumUnitsRaidWithinCasterRange)
+        && (c.custom.has(i) || spell.casting.implicitTargetB[i].among(ImplicitTarget.enumUnitsRaidWithinCasterRange, ImplicitTarget.friendsAroundSource))
         && caster.lore !is null && caster.lore.scripts.rule(spell.id).harmsFriendsAround;
 }
 
@@ -391,10 +393,10 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     case SpellEffect.transDoor: // SPELL_EFFECT_TRANS_DOOR: an object the spell puts down (a fishing bobber, a ritual's portal)
         if (p is null) // a creature's: the object by it
         {
-            import dmangos.world.spells.spawning : summonWildObject;
+            import dmangos.world.spells.spawning : summonTransmittedObject;
 
             if (c.tryMarkEffectDone(i))
-                summonWildObject(caster, spell, i, c.targets);
+                summonTransmittedObject(caster, spell, i, c.targets);
         }
         else if (p.rituals.isRitualPortal(cast(uint) spell.miscValue[i] in context.worldData.gameObjectTemplates))
             p.rituals.openRitualPortal(spell, i); // `dmangos.world.objects.rituals`

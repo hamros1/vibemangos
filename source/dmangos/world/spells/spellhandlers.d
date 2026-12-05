@@ -4765,7 +4765,7 @@ package(dmangos.world):
 
         ulong[] found;
         // The friends about the player and not the player itself (`SpellRule.harmsFriendsAround`).
-        if (raidDamage || (kind == ImplicitTarget.friendsAroundDest && scripts.rule(spell.id).harmsFriendsAround))
+        if (raidDamage || ((kind == ImplicitTarget.friendsAroundDest || kind == ImplicitTarget.friendsAroundSource) && scripts.rule(spell.id).harmsFriendsAround))
         {
             foreach (who; me.map.near(center, r))
             {

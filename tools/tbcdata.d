@@ -159,12 +159,14 @@ private void checkRules(ClientData client, string library, string connection)
     import dmangos.world.tests.realrules_ramparts : checkRamparts;
     import dmangos.world.tests.realrules_bloodfurnace : checkBloodFurnace;
     import dmangos.world.tests.realrules_shatteredhalls : checkShatteredHalls;
+    import dmangos.world.tests.realrules_underbog : checkUnderbog;
     import dmangos.world.tests.realrules_slavepens : checkSlavePens;
 
     auto sql = new MySqlConnection(ConnectionInfo.parse(connection), library);
     scope (exit) sql.close();
     auto data = WorldData.load(sql, client, 23819);
     checkSlavePens(data, client);
+    checkUnderbog(data, client);
     checkShatteredHalls(data, client);
     checkBloodFurnace(data, client);
     checkRamparts(data, client);

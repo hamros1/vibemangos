@@ -25,6 +25,24 @@ void summonWildObject(ref Caster caster, const(SpellInfo)* spell, size_t i, cons
         wildObjectDuration(caster, spell));
 }
 
+/// A creature throwing a trap at its opponent retains ownership so the party the
+/// trap freezes is hostile to its caster. Other transmitted objects use their usual placement.
+void summonTransmittedObject(ref Caster caster, const(SpellInfo)* spell, size_t i, const ref SpellTargets targets)
+{
+    import dmangos.world.objects.gameobject : GameObjectType;
+    import dmangos.world.spells.ids : ImplicitTarget;
+
+    const entry = cast(uint)spell.miscValue[i];
+    const go = entry in caster.lore.worldData.gameObjectTemplates;
+    if (go !is null && go.type == GameObjectType.trap && spell.implicitTargetA[i] == ImplicitTarget.enemy)
+    {
+        if (auto victim = caster.map.unit(targets.unit))
+            caster.lore.summonCreatureTrap(caster.map, caster.creature, entry, victim.position, wildObjectDuration(caster,spell));
+        return;
+    }
+    summonWildObject(caster,spell,i,targets);
+}
+
 /// A creature's `SPELL_EFFECT_SUMMON_OBJECT_SLOT1` .. 4: its trap ahead of it, or at the cast's destination.
 void summonCreatureTrap(ref Caster caster, const(SpellInfo)* spell, size_t i, const ref SpellTargets targets)
 {
