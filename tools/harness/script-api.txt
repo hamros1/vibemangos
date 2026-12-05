@@ -97,6 +97,7 @@ dmangos.scripting.api.CastStarted.caster variable S7dmangos9scripting3api9Entity
 dmangos.scripting.api.CastStarted.target variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureCastFinished struct
 dmangos.scripting.api.CreatureCastFinished.spell variable k
+dmangos.scripting.api.CreatureCastFinished.target variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext struct
 dmangos.scripting.api.CreatureContext.addThreat function FS7dmangos9scripting3api9EntityReffZv who:S7dmangos9scripting3api9EntityRef amount:f
 dmangos.scripting.api.CreatureContext.alive function FS7dmangos9scripting3api9EntityRefZb who:S7dmangos9scripting3api9EntityRef
