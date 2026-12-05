@@ -262,6 +262,34 @@ def trade(db, source, target):
            f'WHERE d.id IN (SELECT id FROM {target}.added_creature)')
 
 
+TRAINER = 100000  # a trainer list of TrinityCore's as our template: this plus its number (TBC-DB's end near 2,100)
+
+
+def old_trainers(db, source, target):
+    """The trainers TARGET has already (TBC-DB's, of 2.4.3) teach as TrinityCore's do on 3.3.5a: its list (every class
+    rank to 80, Grand Master professions, cold weather flying) as our template, numbered TRAINER plus its own, in place
+    of theirs. A creature TrinityCore has no list for keeps its own."""
+    used = (f'SELECT DISTINCT c.TrainerId FROM {source}.creature_default_trainer c '
+            f'WHERE c.CreatureId IN (SELECT id FROM {target}.creature_def) '
+            f'AND c.CreatureId NOT IN (SELECT id FROM {target}.added_creature)')
+    db.run(f'DELETE FROM {target}.trainer_template_spell WHERE trainer_template_id > {TRAINER}')
+    add(db, source, target, 'trainer_template_spell', {
+        'trainer_template_id': f'{TRAINER} + t.TrainerId', 'spell_id': 't.SpellId', 'cost_copper': 't.MoneyCost',
+        'required_skill': 't.ReqSkillLine', 'required_skill_value': 't.ReqSkillRank', 'required_level': 't.ReqLevel',
+        'required_ability_1': 't.ReqAbility1', 'required_ability_2': 't.ReqAbility2', 'required_ability_3': 't.ReqAbility3'},
+        f'{source}.trainer_spell t', f't.TrainerId IN ({used})', label='trainer_template_spell (old trainers)')
+    old = (f'd.id NOT IN (SELECT id FROM {target}.added_creature)')
+    db.run(f'DELETE FROM {target}.trainer_spell WHERE creature_def_id IN (SELECT CreatureId FROM {source}.creature_default_trainer) '
+           f'AND creature_def_id NOT IN (SELECT id FROM {target}.added_creature)')
+    db.run(f'UPDATE {target}.creature_def d JOIN {source}.creature_default_trainer c ON c.CreatureId = d.id '
+           f'JOIN {source}.trainer t ON t.Id = c.TrainerId SET d.trainer_template_id = {TRAINER} + t.Id, '
+           'd.trainer_type = t.Type, d.trainer_class = IF(t.Type IN (0, 3), t.Requirement, 0), '
+           'd.trainer_race = IF(t.Type = 1, t.Requirement, 0), d.trainer_spell = IF(t.Type = 2, t.Requirement, 0) '
+           f'WHERE {old}')
+    print(f'creature_def: {db.value(f"SELECT COUNT(*) FROM {target}.creature_def WHERE trainer_template_id > {TRAINER}")} '
+          f'trainers TBC-DB had teach as TrinityCore\'s')
+
+
 def text_columns():
     """Our npc_text columns from TrinityCore's: t, with the words of its broadcast texts (b0 to b7) where it has none."""
     columns = {'id': 't.ID'}
@@ -1232,6 +1260,7 @@ def main():
         f't.entry IN (SELECT id FROM {target}.added_item)')
     loot(db, source, target)
     trade(db, source, target)
+    old_trainers(db, source, target)
     quests(db, source, target)
     gossip(db, source, target)
     area_spells(db, source, target)
