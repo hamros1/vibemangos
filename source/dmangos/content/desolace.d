@@ -126,8 +126,19 @@ struct MelizzaBrimbuzzle
         Location(-1306.730f, 2675.163f, 111.561f)];
     private static immutable wranglerAt = Location(-1393.194f, 2429.465f, 88.689f);
 
-    enum Step : ubyte { free, say1, say2, say3, onward, hornizz1, hornizz2 }
+    enum Step : ubyte { free }
     Schedule!Step steps;
+    // At the last point: his thanks, then on to Hornizz, who answers.
+    static immutable Beat[] ending = [
+        { at: 2000, say: say1 },
+        { at: 6000, say: say2 },
+        { at: 11000, say: say3 },
+        { at: 15000, call: "onward" },
+        { at: 21000, say: sayHornizz1, by: hornizz },
+        { at: 31000, say: sayHornizz2, by: hornizz },
+    ];
+    Sequence!(ending, "ending") scene;
+    void onward(ref CreatureContext me) { escort.paused = false; }
     Escort escort = { despawnAfterMs: 1000 };
 
     void on(ref CreatureContext me, const ref QuestAccepted e)
@@ -168,7 +179,7 @@ struct MelizzaBrimbuzzle
             break;
         case 19:
             escort.paused = true;
-            steps.after(Step.say1, 2.seconds);
+            scene.start();
             break;
         default:
             break;
@@ -186,31 +197,6 @@ struct MelizzaBrimbuzzle
             escort.run = true;
             escort.paused = false;
             break;
-        case Step.say1:
-            me.say(say1);
-            steps.after(Step.say2, 4.seconds);
-            break;
-        case Step.say2:
-            me.say(say2);
-            steps.after(Step.say3, 5.seconds);
-            break;
-        case Step.say3:
-            me.say(say3);
-            steps.after(Step.onward, 4.seconds);
-            break;
-        case Step.onward:
-            escort.paused = false;
-            steps.after(Step.hornizz1, 6.seconds);
-            break;
-        case Step.hornizz1:
-            if (const h = me.creatureNearby(hornizz, 100))
-                me.sayOther(h, sayHornizz1);
-            steps.after(Step.hornizz2, 10.seconds);
-            break;
-        case Step.hornizz2:
-            if (const h = me.creatureNearby(hornizz, 100))
-                me.sayOther(h, sayHornizz2);
-            break;
         }
     }
 
@@ -218,6 +204,7 @@ struct MelizzaBrimbuzzle
     {
         escort.fail(me);
         steps.clear();
+        scene.stop();
     }
 
     private static Location near(ref CreatureContext me, Location at, int radius)

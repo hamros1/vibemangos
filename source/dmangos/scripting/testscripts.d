@@ -96,6 +96,23 @@ struct PhaseUser
     void on(ref CreatureContext me, Entered!(Phase.ground) e) { ++groundEntered; }
 }
 
+/// A creature that watches an area and plays a sequence.
+@creature("npc_watcher")
+struct AreaUser
+{
+    static immutable Area[] areas = [around("near", 10), around("hello", 30, once: true)];
+    Watched!areas watched;
+    static immutable Beat[] scene = [
+        { at: 0, say: -1 }, { at: 1000, say: -2, by: 55 }, { at: 1000, call: "done" }, { at: 3000, say: -3 },
+    ];
+    Sequence!(scene, "scene") play;
+    uint arrived, departed, hellos, finished;
+    void on(ref CreatureContext me, Arrived!"near" e) { ++arrived; }
+    void on(ref CreatureContext me, Departed!"near" e) { ++departed; }
+    void on(ref CreatureContext me, Arrived!"hello" e) { ++hellos; play.start(); }
+    void done(ref CreatureContext me) { ++finished; }
+}
+
 /// A schedule whose steps nobody handles.
 struct Unhandled
 {
@@ -127,7 +144,8 @@ final class FakeCreature : CreatureHost
             casts ~= spell;
         return castAnswer;
     }
-    ActionResult hostSay(int, EntityRef) { return ActionResult.ok; }
+    int[] said; /// `hostSay`'s and `hostSayOther`'s lines
+    ActionResult hostSay(int line, EntityRef) { said ~= line; return ActionResult.ok; }
     void hostEquip(uint, uint, uint) {}
     void hostRestoreEquipment() {}
     void hostStandState(StandState) {}
@@ -158,7 +176,8 @@ final class FakeCreature : CreatureHost
     EntityRef hostRandomTarget() { return EntityRef.init; }
     ActionResult hostSayBroadcast(EntityRef, uint, EntityRef) { return ActionResult.ok; }
     void hostEmote(uint) {}
-    EntityRef hostCreatureNearby(uint, float) { return EntityRef.init; }
+    uint nearbyEntry; /// the one entry `hostCreatureNearby` finds
+    EntityRef hostCreatureNearby(uint entry, float) { return entry == nearbyEntry ? EntityRef(99) : EntityRef.init; }
     ActionResult hostDespawnOther(EntityRef, uint) { return ActionResult.ok; }
     QuestProgress hostQuestStatus(EntityRef, uint) { return QuestProgress.none; }
     void hostSendGossip(EntityRef, uint, const(MenuOption)[], bool) {}
@@ -180,7 +199,7 @@ final class FakeCreature : CreatureHost
     ActionResult hostUseObject(EntityRef) { return ActionResult.ok; }
     ActionResult hostRemoveAura(EntityRef, uint) { return ActionResult.ok; }
     bool hostHasAura(EntityRef, uint) { return false; }
-    ActionResult hostSayOther(EntityRef, int, EntityRef) { return ActionResult.ok; }
+    ActionResult hostSayOther(EntityRef, int line, EntityRef) { said ~= line; return ActionResult.ok; }
     void hostMovementScript(uint) {}
     void hostRelay(int, EntityRef) {}
     // Dungeon scripts:
@@ -193,7 +212,12 @@ final class FakeCreature : CreatureHost
     ActionResult hostObjectUsable(EntityRef, bool) { return ActionResult.ok; }
     uint hostEntryOf(EntityRef) { return 0; }
     void hostGroupQuestEvent(EntityRef, uint quest) { quests ~= "event"; }
-    bool hostLocationOf(EntityRef, out Location) { return false; }
+    Location[ulong] where; /// players' places, for `hostPlayersNear` and `hostLocationOf`
+    bool hostLocationOf(EntityRef who, out Location at)
+    {
+        if (auto p = who.guid in where) { at = *p; return true; }
+        return false;
+    }
     void hostEmoteState(uint) {}
     size_t hostCreaturesNearby(uint, float, EntityRef[]) { return 0; }
     EntityRef hostOwner() { return EntityRef.init; }
@@ -204,7 +228,14 @@ final class FakeCreature : CreatureHost
     EntityRef hostSelectTarget(Pick, uint, uint) { return EntityRef.init; }
     size_t hostThreatList(EntityRef[]) { return 0; }
     ActionResult hostModifyThreat(EntityRef, int) { return ActionResult.ok; }
-    size_t hostPlayersNear(float, EntityRef[]) { return 0; }
+    size_t hostPlayersNear(float range, EntityRef[] into)
+    {
+        size_t n;
+        foreach (guid, at; where)
+            if (at.distanceSq(Location.init) <= range * range && n < into.length)
+                into[n++] = EntityRef(guid);
+        return n;
+    }
     void hostTeleport(Location) {}
     void hostZoneCombat() {}
     bool hostCasting() { return false; }
@@ -497,4 +528,61 @@ unittest
     runtime.tick(h, me, 100);
     assert(!runtime.busy(h));
     assert(runtime.inspect(h).canFind!(l => l.canFind("ground for")), runtime.inspect(h).to!string);
+}
+
+unittest
+{
+    import std.conv : to;
+    import dmangos.scripting.state : loadScript;
+    import dmangos.scripting.tunables : declaredTunables, setTunables;
+    import dmangos.bytes : ByteReader, ByteWriter;
+    import std.algorithm.searching : canFind;
+
+    alias self = dmangos.scripting.testscripts;
+    auto runtime = ScriptRuntime.of!self();
+    assert(declaredTunables.canFind!(f => f.key == "npc_watcher.near.radius" && f.defaultValue == "10"));
+    assert(declaredTunables.canFind!(f => f.key == "npc_watcher.scene.pace"));
+    auto host = new FakeCreature;
+    auto me = CreatureContext(host);
+    auto h = runtime.create(ScriptKind.creature, "npc_watcher");
+    AreaUser seen()
+    {
+        ByteWriter w;
+        runtime.save(h, w);
+        AreaUser state;
+        auto r = ByteReader(w.data);
+        assert(loadScript(state, r));
+        return state;
+    }
+    assert(runtime.busy(h), "it watches out of combat");
+    host.where[5] = Location(20, 0, 0); // in hello, not near
+    runtime.tick(h, me, 500);
+    assert(seen.hellos == 1 && seen.arrived == 0 && host.said == [-1], host.said.to!string);
+    host.where[5] = Location(5, 0, 0); // near
+    runtime.tick(h, me, 500);
+    assert(seen.arrived == 1 && seen.hellos == 1, "hello is once");
+    runtime.tick(h, me, 250); // not yet looked at again
+    // The second beat's speaker is not about: skipped; the call is made.
+    assert(host.said == [-1] && seen.finished == 1, host.said.to!string);
+    host.where.remove(5); // gone (off the map, or dead)
+    runtime.tick(h, me, 250);
+    assert(seen.departed == 1);
+    // At twice the pace, the last beat (1.5 s of the scene to go) comes 750 ms on.
+    setTunables(["npc_watcher.scene.pace": "200"]);
+    scope (exit) setTunables(null);
+    runtime.tick(h, me, 700);
+    assert(host.said == [-1]);
+    runtime.tick(h, me, 100);
+    assert(host.said == [-1, -3], host.said.to!string);
+    assert(runtime.inspect(h).canFind!(l => l.canFind("near: 0 inside")), runtime.inspect(h).to!string);
+
+    // The speaker found.
+    setTunables(null);
+    host.nearbyEntry = 55;
+    host.said = null;
+    auto h2 = runtime.create(ScriptKind.creature, "npc_watcher");
+    host.where[6] = Location(1, 0, 0);
+    runtime.tick(h2, me, 500);
+    runtime.tick(h2, me, 1000);
+    assert(host.said == [-1, -2], host.said.to!string);
 }

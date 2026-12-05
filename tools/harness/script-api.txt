@@ -946,6 +946,44 @@ dmangos.scripting.api.WorldMapContext struct
 dmangos.scripting.api.WorldMapContext.inner variable S7dmangos9scripting3api15InstanceContext
 dmangos.scripting.api.WorldMapContext.opAssign generated function FNaNbNcNiNjNeS7dmangos9scripting3api15WorldMapContextZQBp p:S7dmangos9scripting3api15WorldMapContext
 dmangos.scripting.api.WorldMapContext.this constructor FNaNbNcNiNfC7dmangos9scripting3api12InstanceHostZSQBmQBhQBa15WorldMapContext host:C7dmangos9scripting3api12InstanceHost
+dmangos.scripting.areas.Area struct
+dmangos.scripting.areas.Area.aroundSelf variable b
+dmangos.scripting.areas.Area.center variable S7dmangos9scripting3api8Location
+dmangos.scripting.areas.Area.height variable f
+dmangos.scripting.areas.Area.label variable Aya
+dmangos.scripting.areas.Area.once variable b
+dmangos.scripting.areas.Area.outOfCombat variable b
+dmangos.scripting.areas.Area.radius variable f
+dmangos.scripting.areas.Arrived template label:Aya
+dmangos.scripting.areas.Arrived.Arrived struct
+dmangos.scripting.areas.Arrived.Arrived.isAreaEvent variable
+dmangos.scripting.areas.Arrived.Arrived.unit variable
+dmangos.scripting.areas.Departed template label:Aya
+dmangos.scripting.areas.Departed.Departed struct
+dmangos.scripting.areas.Departed.Departed.isAreaEvent variable
+dmangos.scripting.areas.Departed.Departed.unit variable
+dmangos.scripting.areas.Watched template table:alias
+dmangos.scripting.areas.Watched.Watched struct
+dmangos.scripting.areas.Watched.Watched.areaTable alias
+dmangos.scripting.areas.Watched.Watched.busy function
+dmangos.scripting.areas.Watched.Watched.done variable
+dmangos.scripting.areas.Watched.Watched.inside variable
+dmangos.scripting.areas.Watched.Watched.isInside function i:size_t who:EntityRef
+dmangos.scripting.areas.Watched.Watched.playersIn template Ctx:type
+dmangos.scripting.areas.Watched.Watched.playersIn.playersIn function c:Ctx a:Area radius:f into:EntityRef[]
+dmangos.scripting.areas.Watched.Watched.radiusOf function name:string a:Area
+dmangos.scripting.areas.Watched.Watched.run template S:type Ctx:type
+dmangos.scripting.areas.Watched.Watched.run.run function s:S c:Ctx ms:i name:string
+dmangos.scripting.areas.Watched.Watched.sinceMs variable i
+dmangos.scripting.areas.Watched.Watched.toString function
+dmangos.scripting.areas.areaAt function FNaNbNfAyaS7dmangos9scripting3api8LocationffbZSQBkQBf5areas4Area label:Aya center:S7dmangos9scripting3api8Location radius:f height:f=0.0F once:b=false
+dmangos.scripting.areas.areaTunables template table:alias
+dmangos.scripting.areas.areaTunables.areaTunables function name:string
+dmangos.scripting.areas.around function FNaNbNfAyafbbZS7dmangos9scripting5areas4Area label:Aya radius:f once:b=false outOfCombat:b=false
+dmangos.scripting.areas.tunedFloat function FAyafZf key:Aya given:f
+dmangos.scripting.areas.watchEveryMs variable k
+dmangos.scripting.areas.watchMost variable m
+dmangos.scripting.areas.within function FNaNbNiNfS7dmangos9scripting3api8LocationQBgffZb p:S7dmangos9scripting3api8Location center:S7dmangos9scripting3api8Location radius:f height:f
 dmangos.scripting.encounter.between function FKS7dmangos9scripting3api15CreatureContextkkZS4core4time8Duration me:S7dmangos9scripting3api15CreatureContext low:k high:k
 dmangos.scripting.encounter.retry variable S4core4time8Duration
 dmangos.scripting.encounter.where template C:type
@@ -1160,6 +1198,33 @@ dmangos.scripting.schedule.Schedule.Schedule.ms function d:Duration
 dmangos.scripting.schedule.Schedule.Schedule.pending function step:E
 dmangos.scripting.schedule.Schedule.Schedule.remaining function step:E
 dmangos.scripting.schedule.Schedule.Schedule.set function step:E due:i repeat:i
+dmangos.scripting.sequences.Beat struct
+dmangos.scripting.sequences.Beat.at variable k
+dmangos.scripting.sequences.Beat.by variable k
+dmangos.scripting.sequences.Beat.call variable Aya
+dmangos.scripting.sequences.Beat.emote variable k
+dmangos.scripting.sequences.Beat.say variable i
+dmangos.scripting.sequences.Beat.signal variable k
+dmangos.scripting.sequences.Beat.spell variable k
+dmangos.scripting.sequences.Beat.text variable k
+dmangos.scripting.sequences.Beat.value variable i
+dmangos.scripting.sequences.Sequence template beats:alias label:Aya
+dmangos.scripting.sequences.Sequence.Sequence struct
+dmangos.scripting.sequences.Sequence.Sequence.beatTable alias
+dmangos.scripting.sequences.Sequence.Sequence.busy function
+dmangos.scripting.sequences.Sequence.Sequence.elapsed variable i
+dmangos.scripting.sequences.Sequence.Sequence.next variable t
+dmangos.scripting.sequences.Sequence.Sequence.play template S:type
+dmangos.scripting.sequences.Sequence.Sequence.play.play function s:S me:CreatureContext i:size_t
+dmangos.scripting.sequences.Sequence.Sequence.playing variable b
+dmangos.scripting.sequences.Sequence.Sequence.run template S:type
+dmangos.scripting.sequences.Sequence.Sequence.run.run function s:S me:CreatureContext ms:i name:string
+dmangos.scripting.sequences.Sequence.Sequence.sequenceLabel variable
+dmangos.scripting.sequences.Sequence.Sequence.start function
+dmangos.scripting.sequences.Sequence.Sequence.stop function
+dmangos.scripting.sequences.Sequence.Sequence.toString function
+dmangos.scripting.sequences.sequenceTunables template Seq:type
+dmangos.scripting.sequences.sequenceTunables.sequenceTunables function name:string
 dmangos.scripting.state.AppendedSince struct
 dmangos.scripting.state.AppendedSince.version_ variable k
 dmangos.scripting.state.appended enum

@@ -383,6 +383,59 @@ case heroicMode: copy.answer(copy.heroic); break;               // in the dungeo
 Hellfire Ramparts is the example. Questions about an encounter keep the creature's entry
 (`askDungeon(npcGargolmar)`); database conditions of type INSTANCE_SCRIPT keep their numbers.
 
+### Watched areas
+
+A script may watch places, and hear when players come into them and leave (`dmangos.scripting.areas`): a sphere
+(or an upright cylinder, with `height`) around the creature, which moves with it, or at a fixed place. Creature
+and dungeon scripts both may.
+
+```d
+static immutable Area[] areas = [
+    around("greeting", 45, once: true),                                      // around the creature
+    areaAt("bridge", Location(-1429, 1749, 81), 12, height: 5),              // a fixed place
+];
+Watched!areas watched;
+void on(ref CreatureContext me, Arrived!"greeting" e) { me.sayText(17724); }
+void on(ref CreatureContext me, Departed!"bridge" e) { ... }               // optional
+```
+
+* Twice a second it looks at the living players in each area: `Arrived!"label"` for each who came in, and, if the
+  script handles it, `Departed!"label"` for each no longer there (gone out, dead, or off the map).
+* `once`: after its first arrival it is watched no more. `outOfCombat`: a creature watches it only out of a fight.
+* Who is inside is saved with the script. The radius is a tunable number, `<script name>.<label>.radius`.
+* `.debug script` shows how many are inside each area.
+
+Warlord Kalithresh's greeting (the Steam Vault) is the example. "In sight" (`UnitInSight`) stays for what must
+answer at once, or hear of pets.
+
+### Sequences
+
+An intro, a scene, the end of an escort: a table of beats at times from its start, which a field plays when the
+script starts it (`dmangos.scripting.sequences`):
+
+```d
+static immutable Beat[] ending = [
+    { at: 2000, say: say1 },
+    { at: 6000, say: say2 },
+    { at: 11000, say: say3 },
+    { at: 15000, call: "onward" },                       // void onward(ref CreatureContext me)
+    { at: 21000, say: sayHornizz1, by: hornizz },        // Hornizz says it, if he is within 100 yards
+    { at: 31000, say: sayHornizz2, by: hornizz },
+];
+Sequence!(ending, "ending") scene;
+... scene.start();   // and scene.stop()
+```
+
+* A beat may say a `script_texts` line (`say`) or a broadcast text (`text`), play an emote (its own), cast a spell
+  on the creature itself (`spell`, triggered), signal its dungeon (`signal`, a tag or a number, with `value`), and
+  call a member function of the script (`call`), in that order.
+* `by`: the entry of the creature within 100 yards that speaks; if none is there, its line is skipped.
+* Where it is (the time in it, the next beat) is saved with the script. Its pace is a tunable number,
+  `<script name>.<label>.pace`, a percent (100: as written; 200: twice as fast).
+* `.debug script` shows the beat it is at.
+
+Creature scripts only, for now. Melizza Brimbuzzle's escort ending (Desolace) is the example.
+
 ### Looking at a script in game
 
 `.debug script` shows the selected creature's script and, in a dungeon, the dungeon's: the script's name

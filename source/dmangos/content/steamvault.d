@@ -248,12 +248,9 @@ struct Kalithresh
     Schedule!Step steps;
     EntityRef draining;
     EntityRef[] used;
-    bool greeted;
-    void on(ref CreatureContext me, const ref UnitInSight e)
-    {
-        if (!greeted && e.unit.isPlayer && me.distanceTo(e.unit) < 45)
-        { greeted = true; me.sayText(17724); }
-    }
+    static immutable Area[] areas = [around("greeting", 45, once: true)];
+    Watched!areas watched;
+    void on(ref CreatureContext me, Arrived!"greeting" e) { me.sayText(17724); }
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
         me.sayText(17726 + me.random(3));
