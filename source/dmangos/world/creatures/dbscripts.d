@@ -84,6 +84,9 @@ enum ScriptCommand : uint
     despawnGameObject = 40,
     startRelayScript = 45,
     setWorldState = 53,
+    setEventPhase = 100, /// dMaNGOS: the source creature's EventAI phase (datalong).
+    incrementEventPhase = 101, /// ditto, signed delta in datalong.
+
 }
 
 /// A step's `data_flags`.
@@ -141,7 +144,7 @@ struct DbScriptStep
             ScriptCommand.flagRemove, ScriptCommand.removeAura, ScriptCommand.castSpell, ScriptCommand.despawnSelf,
             ScriptCommand.setFaction, ScriptCommand.morphToEntryOrModel, ScriptCommand.mountToEntryOrModel,
             ScriptCommand.movement, ScriptCommand.standState, ScriptCommand.modifyNpcFlags, ScriptCommand.pauseWaypoints,
-            ScriptCommand.setFacing, ScriptCommand.startRelayScript:
+            ScriptCommand.setFacing, ScriptCommand.startRelayScript, ScriptCommand.setEventPhase, ScriptCommand.incrementEventPhase:
             return true;
         default:
             return false;
@@ -2372,6 +2375,10 @@ mixin template DbScriptRunner()
                     map.wake(creature.guid);
                 }
             break;
+        case ScriptCommand.setEventPhase, ScriptCommand.incrementEventPhase:
+            if (creature !is null && creature.ai !is null)
+                creature.ai.changeEventPhase(cast(int) step.datalong, step.command == ScriptCommand.incrementEventPhase);
+            break;
         case ScriptCommand.sendAiEvent:
             sendAiEventCommand(call);
             break;
@@ -3006,6 +3013,23 @@ unittest
     assert(me.questStatus[credit].status == QuestState.complete);
     context.updateScripts(0);
     assert(keeper.values.getByte!UNIT_FIELD_BYTES_1(0) == 1, "sitting, by the relay script");
+
+    // A relay sets its owner's phase and increments it after a delay, with a player as invoker.
+    enum uint phaseRelay = 509;
+    context.data.dbScripts.add(DbScriptType.relay, DbScriptStep(phaseRelay, 0, 0, ScriptCommand.setEventPhase, 2));
+    context.data.dbScripts.add(DbScriptType.relay, DbScriptStep(phaseRelay, 100, 0, ScriptCommand.incrementEventPhase, 1));
+    EventAiEvent phased = {id: 21, type: EventType.receiveEmote, chance: 100,
+        inversePhaseMask: ~(1u << 3), params: [wave, 0, 0, 0, 0, 0]};
+    phased.actions[0] = EventAiAction(ActionType.setStandState, [4, 0, 0]);
+    keeper.ai.setScript([phased], context.data.eventAi);
+    assert(context.startScript(DbScriptType.relay, phaseRelay, map, keeper.guid, me.guid));
+    context.updateScripts(0);
+    keeper.ai.receivedEmote(me.guid, wave, map);
+    assert(keeper.values.getByte!UNIT_FIELD_BYTES_1(0) == 1);
+    context.updateScripts(100);
+    keeper.ai.receivedEmote(me.guid, wave, map);
+    assert(keeper.values.getByte!UNIT_FIELD_BYTES_1(0) == 4, "the phase-three rule fires after both relay steps");
+    keeper.ai.scriptStandState(1);
 
     // A model (the additional flag), then its own again.
     enum uint morph = 502;

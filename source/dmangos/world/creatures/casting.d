@@ -141,6 +141,12 @@ mixin template CreatureCasting()
         this.script = new EventAI(events, data);
     }
 
+    package(dmangos.world) void changeEventPhase(int value, bool relative)
+    {
+        if (script !is null)
+            script.changePhase(value, relative);
+    }
+
     package void saveEventAi(ref ByteWriter writer) const
     {
         const state = script is null ? null : script.saveState();
