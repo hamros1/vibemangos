@@ -531,7 +531,7 @@ final class WorldData
     AreaSpell[][uint] areaSpells;                     /// zone or area -> the spells it gives or allows (`area_spell`)
     bool[uint] areaBoundSpells;                       /// the spells with `area_spell` rows: elsewhere their auras end
     QuestSpawnPhase[][ulong] questSpawnPhases;        /// spawn GUID without its template entry -> all required quest stages
-    uint[ulong] spawnPhaseMasks;                      /// 3.3.5a: spawn GUID without its entry -> its phases, if not just 1
+    uint[ulong] spawnPhaseMasks;                      /// spawn GUID without its entry -> its phases, if not just 1
     GraveyardLink[][uint] graveyards;               /// `game_graveyard_zone`, by `graveyardLinkKey`
     BattlegroundTemplate[ubyte] battlegroundTemplates;  /// `battleground_template`, by type
     BattlegroundType[uint] battlemasters;           /// `battlemaster_entry`: a creature entry's battleground
@@ -893,19 +893,17 @@ final class WorldData
 
     private void loadSpawnPhaseMasks(MySqlConnection world)
     {
-        static if (imported!"dmangos.clientversion".isWotlk)
+        // (3.3.5a's phases; 2.4.3's one, the Bash'ir Phasing Device's mana cells)
+        void load(string table)(HighGuid high)
         {
-            void load(string table)(HighGuid high)
-            {
-                foreach (row; world.query!("SELECT id, phase_mask FROM " ~ table ~ " WHERE phase_mask NOT IN (0, 1)")())
-                    spawnPhaseMasks[makeGuid(high, row.get!uint(0))] = row.get!uint(1);
-            }
-
-            load!"creature_spawn"(HighGuid.unit);
-            load!"gameobject_spawn"(HighGuid.gameObject);
-            if (spawnPhaseMasks.length)
-                info!"loaded %s placements in other phases"(spawnPhaseMasks.length);
+            foreach (row; world.query!("SELECT id, phase_mask FROM " ~ table ~ " WHERE phase_mask NOT IN (0, 1)")())
+                spawnPhaseMasks[makeGuid(high, row.get!uint(0))] = row.get!uint(1);
         }
+
+        load!"creature_spawn"(HighGuid.unit);
+        load!"gameobject_spawn"(HighGuid.gameObject);
+        if (spawnPhaseMasks.length)
+            info!"loaded %s placements in other phases"(spawnPhaseMasks.length);
     }
 
     private void loadAreaSpells(MySqlConnection world)

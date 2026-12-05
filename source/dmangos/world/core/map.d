@@ -943,13 +943,16 @@ final class Map : MotionWorld
     }
 
     /**
-     * 3.3.5a: the phases of the object `guid`: a listed spawn's own, the normal world's for any other spawn of the world
-     * database (so a player only in other phases misses it), and every phase for the rest (a summon, a pet, a player).
+     * The phases of the object `guid`: a listed spawn's own; on 3.3.5a the normal world's for any other spawn of the
+     * world database (so a player only in other phases misses it); every phase for the rest (a summon, a pet, a
+     * player; on 2.4.3, whose one phase aura shows its spawns without hiding the world, any unlisted spawn).
      */
     private uint spawnPhases(ulong guid) const
     {
         const listed = questSpawnKey(guid) in spawnPhaseMasks;
-        return listed ? *listed : worldSpawn(guid) ? 1 : uint.max;
+        if (listed)
+            return *listed;
+        return imported!"dmangos.clientversion".isWotlk && worldSpawn(guid) ? 1 : uint.max;
     }
 
     /// 3.3.5a: whether the creature `creature` and the player `unit` share a phase (anything else always does): a
@@ -4335,8 +4338,8 @@ unittest
     assert(owner.replicaCount == 0);
 }
 
-/// 3.3.5a phasing: a spawn in another phase is seen only by a player who shares one of its phases, and comes into
-/// sight as soon as the player's phases change to include it.
+/// Phasing: a spawn in another phase is seen only by a player who shares one of its phases, and comes into sight as
+/// soon as the player's phases change to include it.
 unittest
 {
     import dmangos.world.objects.gameobject : GameObjectSpawn;
@@ -4372,7 +4375,10 @@ unittest
     alice.player.phaseMask = 2;
     map.refreshVisibility(alice);
     assert(map.seesObject(1, object.guid), "seen once she is in its phase");
-    assert(!map.seesObject(1, normal.guid), "the normal world's spawn: not in her phase now");
+    static if (imported!"dmangos.clientversion".isWotlk)
+        assert(!map.seesObject(1, normal.guid), "the normal world's spawn: not in her phase now");
+    else
+        assert(map.seesObject(1, normal.guid), "2.4.3's phase shows its spawns and hides nothing of the world");
     assert(map.seesObject(1, summoned.guid), "a summon is not the world database's: still seen");
     static if (imported!"dmangos.clientversion".isWotlk)
         assert(map.seesObject(1, bob.player.guid) && map.seesObject(2, alice.player.guid), "they share phase 2");
