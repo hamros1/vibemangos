@@ -14,6 +14,7 @@ enum WorldCatalog : ubyte
     trainer,
     creatureSpawn,  /// a `creature` row (its entry: the spawn's guid), edited by a game master
     creatureLook,   /// a `creature_template`'s faction and models
+    tunables,       /// `script_tunable`: the scripts' numbers
 }
 
 struct WorldCatalogKey
@@ -161,6 +162,9 @@ struct CatalogFollower
                     if (!saved.isNull)
                         if (const index = key.entry in world.spawnIndex)
                             world.spawnEditor.replaceCreatureSpawn(*index, saved.get);
+                    break;
+                case WorldCatalog.tunables:
+                    world.loadTunables();
                     break;
                 case WorldCatalog.creatureLook:
                     const look = world.database.loadCreatureLook(key.entry);

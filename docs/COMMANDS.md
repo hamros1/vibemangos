@@ -120,6 +120,9 @@ Workers switch to the new catalog after it loads.
   `.npc formation-remove` to clear it. Restart world workers to load saved changes.
 * Select an NPC with a spell list. Use `.debug ai-test` to inspect its spells and
   `.debug ai-next` to cast the next spell on its normal targets.
+* Use `.tune show <script-name>` to see a boss's tunable timers and thresholds and where each
+  comes from, and `.tune set <key> <value>` (`30s`, `1500ms`, `25`) to try another until the next
+  `.tune reload`. Lasting changes are rows of `script_tunable` (docs/SCRIPTING.md).
 * Use `.bg pause on` in a battleground to pause the match clock, scoring and objectives.
   Use `.bg pause off` to resume the same match.
 
@@ -136,7 +139,7 @@ Workers switch to the new catalog after it loads.
   and chat-based staff feedback. [Aion command reference](https://power.ncsoft.jp/aion/powerWiki/操作方法およびコマンド)
   [WildStar Redmoon Rising patch notes](https://store.steampowered.com/news/posts/?appids=376570&enddate=1472591462)
 
-## Working commands (298)
+## Working commands (301)
 
 Generated from the command tables by `python3 tools/commands_doc.py`.
 
@@ -415,6 +418,9 @@ Generated from the command tables by `python3 tools/commands_doc.py`.
 | `.ticket release <id>` (also `.gmTicket release`) | Clear a ticket's assignment. | `support.tickets` |
 | `.ticket show <id>` (also `.gmTicket get`) | Read a ticket by ID. | `support.tickets` |
 | `.ticket toggle` (also `.gmTicket toggle`) | Enable or disable player tickets. | `staff.admin` |
+| `.tune reload` | Read the scripts' numbers from script_tunable again. | `server.manage` |
+| `.tune set <key> <value>` | Change a script's number until the next reload (not saved). | `server.manage` |
+| `.tune show [key-start]` | List scripts' tunable numbers: value, default, source. | `server.manage` |
 | `.transport-period <period-ms>` (also `.modperiod`) | Save the current ship or zeppelin’s circuit time. | `world.objects` |
 | `.unban account <account>` | Remove a ban from an account. | `staff.admin` |
 | `.unban character <character>` | Remove a ban from a character's account. | `staff.admin` |

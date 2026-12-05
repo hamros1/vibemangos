@@ -354,6 +354,12 @@ immutable ChatCommand[] questCommandTable = [
     action("start", permit("world.quests"), "handleQuestStartCommand", "<quest-id>", "Start a quest for the selected player."),
 ];
 
+immutable ChatCommand[] tuneCommandTable = [
+    action("show", permit("server.manage"), "handleTuneShowCommand", "[key-start]", "List scripts' tunable numbers: value, default, source."),
+    action("set", permit("server.manage"), "handleTuneSetCommand", "<key> <value>", "Change a script's number until the next reload (not saved)."),
+    action("reload", permit("server.manage"), "handleTuneReloadCommand", "", "Read the scripts' numbers from script_tunable again."),
+];
+
 immutable ChatCommand[] serverCommandTable = [
     action("setmotd", permit("server.manage"), "handleSetMotdCommand", "[message]", "Set the message of the day.", "motd"),
     action("rehash", permit("staff.admin"), "handleRehashCommand", "", "Reload server configuration.", "reload-config"),
@@ -573,6 +579,7 @@ immutable ChatCommand[] commandTable = [
     section("recall", recallCommandTable),
     section("guild", guildCommandTable),
     section("server", serverCommandTable),
+    section("tune", tuneCommandTable),
     section("character", characterCommandTable),
     section("lookup", lookupCommandTable),
     section("admin", adminCommandTable),

@@ -953,6 +953,7 @@ dmangos.scripting.registry.ScriptRuntime.spellScriptById function xFkZAya id:k
 dmangos.scripting.registry.ScriptRuntime.spellsServedById function xFNdZxHkAya
 dmangos.scripting.registry.ScriptRuntime.tick template Ctx:type
 dmangos.scripting.registry.ScriptRuntime.tick.tick function h:ScriptHandle context:Ctx ms:i
+dmangos.scripting.registry.ScriptRuntime.tunableFields function xFNdZAxS7dmangos9scripting8tunables12TunableField
 dmangos.scripting.registry.ScriptType struct
 dmangos.scripting.registry.ScriptType.busy variable PFPxvZb
 dmangos.scripting.registry.ScriptType.handlers variable G22Pv
@@ -1037,6 +1038,33 @@ dmangos.scripting.state.loadScript.loadScript function state:S r:ByteReader
 dmangos.scripting.state.saveScript template S:type
 dmangos.scripting.state.saveScript.saveScript function state:S w:ByteWriter
 dmangos.scripting.state.transient enum
+dmangos.scripting.tunables.TunableField struct
+dmangos.scripting.tunables.TunableField.defaultValue variable Aya
+dmangos.scripting.tunables.TunableField.key variable Aya
+dmangos.scripting.tunables.TunableField.parses variable PFNfAyaZb
+dmangos.scripting.tunables.TunableField.source variable Aya
+dmangos.scripting.tunables.TunableField.type variable Aya
+dmangos.scripting.tunables.applyTunables function FNfHAyaQdZAQh rows:HAyaQd
+dmangos.scripting.tunables.currentTunables function FNeZHAyaQd
+dmangos.scripting.tunables.declareTunables function FNeAyS7dmangos9scripting8tunables12TunableFieldZv fields:AyS7dmangos9scripting8tunables12TunableField
+dmangos.scripting.tunables.declaredTunables function FNeZAyS7dmangos9scripting8tunables12TunableField
+dmangos.scripting.tunables.describeTunables template T:type
+dmangos.scripting.tunables.describeTunables.describeTunables function
+dmangos.scripting.tunables.isTunables template T:type
+dmangos.scripting.tunables.isTunables.isTunables variable
+dmangos.scripting.tunables.nameOf template T:type
+dmangos.scripting.tunables.nameOf.nameOf variable
+dmangos.scripting.tunables.parse template F:type
+dmangos.scripting.tunables.parse.parse function text:string value:F
+dmangos.scripting.tunables.setTunables function FNeHAyaQdZv values:HAyaQd
+dmangos.scripting.tunables.source struct
+dmangos.scripting.tunables.source.text variable Aya
+dmangos.scripting.tunables.tunables struct
+dmangos.scripting.tunables.tunables.name variable Aya
+dmangos.scripting.tunables.tuned template T:type
+dmangos.scripting.tunables.tuned.tuned function
+dmangos.scripting.tunables.write template F:type
+dmangos.scripting.tunables.write.write function value:F
 dmangos.scripting.walk.Walk struct
 dmangos.scripting.walk.Walk.active variable b
 dmangos.scripting.walk.Walk.busy function xFNdZb

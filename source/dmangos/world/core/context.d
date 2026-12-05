@@ -396,6 +396,17 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     /// The gameplay scripts (docs/SCRIPTING.md), found in `dmangos.content` at compile time.
     private ScriptRuntime scripts_;
     /// ditto: its getter (a role, `MapWorld`, names it)
+    /// The scripts' numbers the world database changes (`script_tunable`): a row no script declares, or whose value
+    /// does not read, is reported and left out.
+    package(dmangos.world) void loadTunables()
+    {
+        import dmangos.log : warning;
+        import dmangos.scripting.tunables : applyTunables;
+
+        foreach (problem; applyTunables(database.loadScriptTunables()))
+            warning!"%s"(problem);
+    }
+
     @property ScriptRuntime scripts() { return scripts_; }
     @property const(ScriptRuntime) scripts() const { return scripts_; } /// ditto
     package(dmangos.world) InstanceScript[uint] instanceScripts; // by instance id: the scripts of the copies loaded here
@@ -726,6 +737,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         guilds.load(database.loadGuilds());
         guilds.arenaTeams.load(database.loadArenaTeams());
         scripts_ = ScriptRuntime.of!scriptModules();
+        loadTunables();
         creatureFactory = new imported!"dmangos.world.creatures.factory".CreatureFactory(data, client, calendar, scripts_,
             this, &spawnRandom, &terrain);
         objectFactory = new imported!"dmangos.world.objects.factory".GameObjectFactory(data, fleet_, this, scripts_,
