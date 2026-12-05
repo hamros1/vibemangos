@@ -63,7 +63,10 @@ TABLES = [
         dict(name='self_condition_id', sql='int(11)', key=False, default='0', null=False, src=['SelfConditionID'], since=7),
         dict(name='target_condition_id', sql='int(11)', key=False, default='0', null=False, src=['TargetConditionID'],
              since=7),
-    ]),
+    ] + [dict(name=name, sql='int(11)', key=False, default='0', null=False, src=[up], since=10) for name, up in [
+        ('friend_condition_logic', 'FriendConditionLogic'), ('enemy_condition_logic', 'EnemyConditionLogic')] + [
+        (f'{who}_condition_{what}_{i}', f'{who.title()}Condition{up}_{i}') for who in ('friend', 'enemy')
+        for what, up in (('id', 'ID'), ('op', 'Op'), ('count', 'Count')) for i in range(2)]]),
     # Up to eight tests of a unit (UnitCondition): a variable (12 its health percent, ...), a comparison (1 =, 2 !=,
     # 3 <, 4 <=, 5 >, 6 >=) and a value; all must hold, or any one with flag 1.
     dict(name='unit_condition', upstream='unit_condition', since=7, columns=[

@@ -423,6 +423,31 @@ struct SpellListEntry
     uint initialMin, initialMax, repeatMin, repeatMax;
     uint worldStateExpression;
     UnitCondition self, target; /// its combat condition's tests of the caster and of its victim (none: no test)
+    EnemyCount[2] enemies;      /// its combat condition's counts of the enemies it fights that meet a test
+    bool anyEnemyCount;         /// either count, not both (`enemy_condition_logic` 1)
+}
+
+/// How many of the enemies a creature fights meet `unit`, compared with `count` by `op` (as `UnitCondition`'s; 0: no
+/// count): `combat_condition`'s enemy counts.
+struct EnemyCount
+{
+    UnitCondition unit;
+    uint op, count;
+
+    /// Whether `n` enemies meeting it satisfy it.
+    bool holds(uint n) const
+    {
+        switch (op)
+        {
+        case 1: return n == count;
+        case 2: return n != count;
+        case 3: return n < count;
+        case 4: return n <= count;
+        case 5: return n > count;
+        case 6: return n >= count;
+        default: return true;
+        }
+    }
 }
 
 /**
@@ -489,6 +514,19 @@ unittest
     UnitCondition unknown;
     unknown.variable[0] = 33, unknown.op[0] = 1, unknown.value[0] = 1;
     assert(unknown.holds(&of));
+}
+
+unittest
+{
+    // Yor's Stomp (combat condition 721): more than 0 enemies within 10 yards (unit condition 601: range < 10).
+    EnemyCount near;
+    near.unit.variable[0] = 39, near.unit.op[0] = 3, near.unit.value[0] = 10;
+    near.op = 5;
+    assert(!near.holds(0) && near.holds(1) && near.holds(3));
+    EnemyCount none;
+    assert(none.holds(0), "no count: it holds");
+    EnemyCount exactly = EnemyCount(UnitCondition.init, 1, 2);
+    assert(exactly.holds(2) && !exactly.holds(1));
 }
 
 /// A `page_text` row: a page's text, and the page after it (0: the last).
@@ -942,13 +980,16 @@ final class WorldData
     {
         import dmangos.mysql : DatabaseException;
 
-        static struct Combat { uint expression; int self, target; }
+        static struct Combat { uint expression; int self, target; uint enemyLogic; int[2] enemy; uint[2] op, count; }
         Combat[int] combat;
         UnitCondition[int] units;
         try
         {
-            foreach (row; world.query!"SELECT id, world_state_expression_id, self_condition_id, target_condition_id FROM combat_condition"())
-                combat[row.get!int(0)] = Combat(row.get!uint(1), row.get!int(2), row.get!int(3));
+            foreach (row; world.query!("SELECT id, world_state_expression_id, self_condition_id, target_condition_id, "
+                    ~ "enemy_condition_logic, enemy_condition_id_0, enemy_condition_id_1, enemy_condition_op_0, "
+                    ~ "enemy_condition_op_1, enemy_condition_count_0, enemy_condition_count_1 FROM combat_condition")())
+                combat[row.get!int(0)] = Combat(row.get!uint(1), row.get!int(2), row.get!int(3), row.get!uint(4),
+                    [row.get!int(5), row.get!int(6)], [row.get!uint(7), row.get!uint(8)], [row.get!uint(9), row.get!uint(10)]);
             foreach (row; world.query!("SELECT id, flags, " ~ unitConditionColumns ~ " FROM unit_condition")())
             {
                 UnitCondition u;
@@ -960,16 +1001,21 @@ final class WorldData
         }
         catch (DatabaseException e)
         {
-            if (e.code != 1146 && e.code != 1054) // (a database before migration 7)
+            if (e.code != 1146 && e.code != 1054) // (a database before migration 7 or 10)
                 throw e;
         }
         foreach (row; world.query!("SELECT id, spell_id, flags, target_id, availability, probability, initial_min, "
             ~ "initial_max, repeat_min, repeat_max, combat_condition FROM creature_spell_list ORDER BY id, position")())
         {
             const c = combat.get(row.get!int(10), Combat.init);
+            EnemyCount[2] enemies;
+            foreach (i; 0 .. 2)
+                if (c.enemy[i] && c.op[i])
+                    enemies[i] = EnemyCount(units.get(c.enemy[i], UnitCondition.init), c.op[i], c.count[i]);
             creatureSpellLists[row.get!uint(0)] ~= SpellListEntry(row.get!uint(1), row.get!uint(2), row.get!int(3),
                 row.get!uint(4), row.get!uint(5), row.get!uint(6), row.get!uint(7), row.get!uint(8), row.get!uint(9),
-                c.expression, units.get(c.self, UnitCondition.init), units.get(c.target, UnitCondition.init));
+                c.expression, units.get(c.self, UnitCondition.init), units.get(c.target, UnitCondition.init), enemies,
+                c.enemyLogic == 1);
         }
     }
 
