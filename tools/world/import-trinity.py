@@ -119,6 +119,52 @@ def old_items(db, source, target):
           'items, those TBC-DB had too as TrinityCore has them')
 
 
+def add_loot(db, source, target, ours, used, label=None):
+    """TrinityCore's loot lists of kind `ours` (a key of LISTS) numbered in `used` (a query), as ours: numbered past
+    LOOT (an item's, its own number), with no row of a condition, another mode, or an item the database lacks."""
+    theirs, condition = LISTS[ours]
+    rows = f'{source}.{theirs}_loot_template t'
+    free = (f'NOT EXISTS (SELECT 1 FROM {source}.conditions c WHERE c.SourceTypeOrReferenceId = {condition} '
+            'AND c.SourceGroup = t.Entry AND c.SourceEntry = t.Item)')
+    where = (f't.Entry IN ({used}) AND t.LootMode & 1 AND {free} '
+             f'AND (t.Reference > 0 OR t.Item IN (SELECT id FROM {target}.item_def))')
+    add(db, source, target, 'loot', {
+        'source': f"'{ours}'", 'loot_id': 't.Entry' if ours == 'item' else f't.Entry + {LOOT}', 'item_id': 't.Item',
+        'chance_percent': 'IF(t.QuestRequired, -t.Chance, t.Chance)', 'group_id': 't.GroupId',
+        'min_count_or_reference': f'IF(t.Reference > 0, -(t.Reference + {LOOT}), t.MinCount)',
+        'max_count': 't.MaxCount'}, rows, where, label or f'loot of {ours}')
+    left = db.value(f'SELECT COUNT(*) FROM {rows} WHERE t.Entry IN ({used}) AND NOT ({where})')
+    print(f'{label or "loot of " + ours}: {left} rows left out (a condition, another mode, or no such item)')
+
+
+# A creature's loot, pickpocketing and skinning lists: our column, TrinityCore's, the kind (LISTS)
+CREATURE_LOOT = (('loot_id', 'lootid', 'creature'), ('pickpocket_loot_id', 'pickpocketloot', 'pickpocketing'),
+                 ('skinning_loot_id', 'skinloot', 'skinning'))
+
+
+def use_creature_loot(db, source, target, creatures):
+    """The `creatures` (a query) take TrinityCore's lists where TARGET has them; a kind with no list of its own here
+    must not show another database's list of that number."""
+    for column, theirs, ours in CREATURE_LOOT:
+        db.run(f'UPDATE {target}.creature_def d JOIN {source}.creature_template t ON t.entry = d.id '
+               f'SET d.{column} = t.{theirs} + {LOOT} WHERE d.id IN ({creatures}) '
+               f"AND t.{theirs} > 0 AND t.{theirs} + {LOOT} IN (SELECT loot_id FROM {target}.loot WHERE source = '{ours}')")
+
+
+def old_loot(db, source, target):
+    """The creatures TARGET has already (TBC-DB's) drop, are pickpocketed and skinned as TrinityCore's are on 3.3.5a:
+    its lists for them (and the lists those refer to: `loot` brings every reference list) in place of TBC-DB's, where
+    TrinityCore has one. TBC-DB's lists stay, unused by them."""
+    old = (f'SELECT id FROM {target}.creature_def WHERE id IN (SELECT entry FROM {source}.creature_template) '
+           f'AND id NOT IN (SELECT id FROM {target}.added_creature)')
+    for _, theirs, ours in CREATURE_LOOT:
+        used = (f'SELECT {theirs} FROM {source}.creature_template WHERE entry IN ({old}) AND {theirs} + {LOOT} NOT IN '
+                f"(SELECT loot_id FROM {target}.loot WHERE source = '{ours}')")
+        add_loot(db, source, target, ours, used, f'loot of {ours} (old creatures)')
+    drop_broken_references(db, target)
+    use_creature_loot(db, source, target, old)
+
+
 def loot(db, source, target):
     """The loot lists the added kinds use, and the lists those refer to."""
     used = {
@@ -130,30 +176,19 @@ def loot(db, source, target):
         'disenchant': f'SELECT DisenchantID FROM {source}.item_template WHERE entry IN (SELECT id FROM {target}.added_item)',
         'reference': f'SELECT Entry FROM {source}.reference_loot_template',
     }
-    for ours, (theirs, condition) in LISTS.items():
-        rows = f'{source}.{theirs}_loot_template t'
-        free = (f'NOT EXISTS (SELECT 1 FROM {source}.conditions c WHERE c.SourceTypeOrReferenceId = {condition} '
-                'AND c.SourceGroup = t.Entry AND c.SourceEntry = t.Item)')
-        where = (f't.Entry IN ({used[ours]}) AND t.LootMode & 1 AND {free} '
-                 f'AND (t.Reference > 0 OR t.Item IN (SELECT id FROM {target}.item_def))')
-        add(db, source, target, 'loot', {
-            'source': f"'{ours}'", 'loot_id': 't.Entry' if ours == 'item' else f't.Entry + {LOOT}', 'item_id': 't.Item',
-            'chance_percent': 'IF(t.QuestRequired, -t.Chance, t.Chance)', 'group_id': 't.GroupId',
-            'min_count_or_reference': f'IF(t.Reference > 0, -(t.Reference + {LOOT}), t.MinCount)',
-            'max_count': 't.MaxCount'}, rows, where, f'loot of {ours}')
-        left = db.value(f'SELECT COUNT(*) FROM {rows} WHERE t.Entry IN ({used[ours]}) AND NOT ({where})')
-        print(f'loot of {ours}: {left} rows left out (a condition, another mode, or no such item)')
-    # A kind with no list of its own here must not show another database's list of that number.
-    for column, theirs, ours in (('loot_id', 'lootid', 'creature'), ('pickpocket_loot_id', 'pickpocketloot', 'pickpocketing'),
-                                 ('skinning_loot_id', 'skinloot', 'skinning')):
-        db.run(f'UPDATE {target}.creature_def d JOIN {source}.creature_template t ON t.entry = d.id '
-               f'SET d.{column} = t.{theirs} + {LOOT} WHERE d.id IN (SELECT id FROM {target}.added_creature) '
-               f"AND t.{theirs} > 0 AND t.{theirs} + {LOOT} IN (SELECT loot_id FROM {target}.loot WHERE source = '{ours}')")
+    for ours in LISTS:
+        add_loot(db, source, target, ours, used[ours])
+    use_creature_loot(db, source, target, f'SELECT id FROM {target}.added_creature')
     db.run(f"UPDATE {target}.gameobject_def d SET d.data_1 = IF(d.data_1 + {LOOT} IN (SELECT loot_id FROM {target}.loot "
            f"WHERE source = 'gameobject'), d.data_1 + {LOOT}, 0) WHERE d.type IN (3, 25) AND d.data_1 > 0 "
            f'AND d.id IN (SELECT id FROM {target}.added_gameobject)')
     db.run(f"UPDATE {target}.item_def SET disenchant_id = 0 WHERE id IN (SELECT id FROM {target}.added_item) AND disenchant_id "
            f"NOT IN (SELECT loot_id FROM {target}.loot WHERE source = 'disenchant')")
+    drop_broken_references(db, target)
+
+
+def drop_broken_references(db, target):
+    """Our rows of TrinityCore's lists that refer to a list left out whole go."""
     broken = db.value(f"SELECT COUNT(*) FROM {target}.loot l WHERE l.min_count_or_reference < 0 AND l.loot_id >= {LOOT} AND "
                       f"-l.min_count_or_reference NOT IN (SELECT loot_id FROM {target}.loot WHERE source = 'reference')")
     print(f'{broken} loot rows refer to a list left out whole: dropped')
@@ -1295,6 +1330,7 @@ def main():
     loot(db, source, target)
     trade(db, source, target)
     old_vendors(db, source, target)
+    old_loot(db, source, target)
     old_trainers(db, source, target)
     quests(db, source, target)
     gossip(db, source, target)
