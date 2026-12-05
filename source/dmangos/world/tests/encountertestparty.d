@@ -47,7 +47,7 @@ class Party
     CombatLog log;
     bool keepAtFullHealth;
 
-    this(WorldData data, ClientData client, uint mapId, Position at, bool heroic = false)
+    this(WorldData data, ClientData client, uint mapId, Position at, bool heroic = false, ubyte level = 70)
     {
         auto db = new MemoryWorldDatabase;
         world = new WorldContext(WorldConfig.init, db, data, client);
@@ -63,7 +63,7 @@ class Party
             row.guid = row.account = i;
             row.name = ["First", "Second", "Third"][i-1];
             row.race = row.classId = 1;
-            row.level = 70;
+            row.level = level;
             row.cinematic = 1;
             row.position = Position(-8835, 615, 93);
             db.loadable[i] = row;
@@ -120,6 +120,17 @@ class Party
         auto player = session.inWorld.player;
         player.values.set!UNIT_FIELD_MAXHEALTH(1_000_000u);
         player.values.set!UNIT_FIELD_HEALTH(1_000_000u);
+    }
+
+    void move(size_t index, Position at)
+    {
+        import dmangos.serialization : serialize;
+        import dmangos.world.session.packets : ClientTeleportAck;
+        auto session = players[index];
+        assert(session.inWorld.travel.teleportTo(map.id, at, null, map.instanceId, true));
+        ByteWriter ack;
+        serialize(ack, ClientTeleportAck(session.inWorld.player.guid, 0, 0));
+        session.fromHome(Opcode.MSG_MOVE_TELEPORT_ACK, ack.data);
     }
 
     void tick()

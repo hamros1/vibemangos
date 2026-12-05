@@ -412,10 +412,10 @@ private void creatureAuraPulse(ref Caster caster, Aura aura, size_t i)
 
     enum uint fireBlossom = 19636, unholyAura = 17467, drakonidSpawner = 22653, kelThuzadChannel = 29423,
         chill = 28534, poison = 30914, heroicPoison = 38462, darkSpin = 30502, consumption = 30497,
-        healingWard = 34978, heroicHealingWard = 38799;
+        healingWard = 34978, heroicHealingWard = 38799, foulSpores = 31673;
     const id = aura.spell.id;
     if (!id.among(fireBlossom, unholyAura, drakonidSpawner, kelThuzadChannel, chill, poison, heroicPoison, darkSpin, consumption,
-            healingWard, heroicHealingWard))
+            healingWard, heroicHealingWard, foulSpores))
     {
         caster.ai.arcaneMissilesTick(aura.spell, i);
         return;

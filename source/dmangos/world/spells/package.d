@@ -54,6 +54,7 @@ struct SpellInfo
     int equippedItemSubClassMask;
     uint spellLevel;            /// `SpellLevel`: the level a trainer teaches it from
     SpellCastInfo casting;      /// what casting it needs (`dmangos.world.spells.casting`)
+    ubyte circleSummons;        /// 2.4.3 summon effects placed on the circumference of their radius.
 
     /// Channelled (`SPELL_ATTR_EX_CHANNELED_1` 0x04 or `_2` 0x40): it lasts while the caster keeps it up.
     bool isChannelled() const pure nothrow @nogc @safe
@@ -529,7 +530,7 @@ final class SpellData
             if (shot.effect[0] == SpellEffect.dummy && shot.implicitTargetA[0] == ImplicitTarget.caster)
                 shot.implicitTargetA[0] = ImplicitTarget.unit;
         static if (imported!"dmangos.clientversion".isTbc)
-            data.mapTbcChannelTargets();
+            data.mapTbcTargets();
         const unknown = data.forgetUnknownIds();
         if (unknown)
             warning!"%s effect, aura, target or damage class ids in spell_template name nothing 1.12 has: taken as none"(
@@ -551,7 +552,7 @@ final class SpellData
      * destination (`TARGET_LOCATION_CHANNEL_TARGET_DEST`, 76: Blizzard's) takes its area (its target B, 16) as its
      * own, at the destination its caster's tick gives it (CMaNGOS-tbc `SpellTargetDefines.h`).
      */
-    private void mapTbcChannelTargets()
+    private void mapTbcTargets()
     {
         enum uint unitChannelTarget = 77, locationChannelTargetDest = 76;
         uint[] ids;
@@ -562,7 +563,13 @@ final class SpellData
             auto s = spells.edit(id);
             foreach (i; 0 .. 3)
             {
-                if (s.implicitTargetA[i] == unitChannelTarget)
+                // Build 8606 target 73, CMaNGOS-tbc TARGET_LOCATION_CASTER_RANDOM_CIRCUMFERENCE.
+                if (s.implicitTargetA[i] == 73 && s.effect[i] == SpellEffect.summonWild)
+                {
+                    s.circleSummons |= cast(ubyte)(1 << i);
+                    s.implicitTargetA[i] = ImplicitTarget.locationUnitMinionPosition;
+                }
+                else if (s.implicitTargetA[i] == unitChannelTarget)
                     s.implicitTargetA[i] = ImplicitTarget.enemy;
                 else if (s.implicitTargetA[i] == locationChannelTargetDest)
                 {
