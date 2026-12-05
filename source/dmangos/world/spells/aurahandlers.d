@@ -507,14 +507,14 @@ package(dmangos.world):
     }
 
     /// The aura on this player: its effects begin (if new), its duration shown.
-    package(dmangos.world) bool add(Aura aura)
+    package(dmangos.world) bool add(Aura aura, uint presetStacks = 0)
     {
         bool isNew;
         if (auto displaced = me.player.auras.displacedBy(aura, me.player.values)) // another's that may not stay beside it
             removeAura(displaced);
         const had = me.player.auras.find(aura.spell.id, aura.caster);
         const stacksBefore = had is null ? 0 : had.stacks;
-        auto applied = me.player.auras.apply(aura, me.player.values, isNew);
+        auto applied = me.player.auras.apply(aura, me.player.values, isNew, presetStacks);
         if (applied is null)
             return false;
         if (isNew)
