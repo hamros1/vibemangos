@@ -281,6 +281,75 @@ declared (`dmangos.scripting.tunables`).
   world catalog journal).
 * **What is not tunable:** spell ids, texts, logic. They stay code or their own tables.
 
+### Declared abilities
+
+Most of a boss script is timers: cast X every N seconds at target Y when Z, retry soon if the cast failed, a
+different spell or interval on heroic. A creature script declares them instead, as a table the framework runs
+(`dmangos.scripting.abilities`):
+
+```d
+@creature("boss_watchkeeper_gargolmar")
+struct Gargolmar
+{
+    static immutable Ability[] abilities = [
+        { label: "wound", spell: 30641, heroicSpell: 36814, first: span(0), every: span(6100, 14600),
+          heroicEvery: span(15800) },
+        { label: "surge", spell: 34645, aim: Aim.farthest, first: span(4800), every: span(12100, 25500),
+          heroicEvery: span(12100, 15700), say: 17499 },
+        { label: "overpower", spell: 32154, first: span(3600, 14800), every: span(18100, 33700) },
+        { label: "retaliation", spell: 22857, aim: Aim.self, when: When(Who.self, UnitTest(12, 4, 20)),
+          every: span(30000) },
+    ];
+    Abilities!abilities casts;   // a timer an ability: plain data, saved with the rest of the script
+
+    // What is left is what is particular to him: his lines, and the watchers he calls at 40%.
+}
+```
+
+The framework:
+
+* starts each ability's timer at `first` on its first tick in combat, and stops them all out of combat;
+* when one is due and its `when` holds, casts it at its `aim`, says its `say`, and sets it again after `every`
+  (none: once); on heroic it uses `heroicSpell` and `heroicEvery` where given;
+* when the cast is refused (out of range, silenced, no target), or `when` does not hold, looks again 400 ms later;
+* takes several due at once in the table's order;
+* keeps the timers running while the creature casts, as its database spell list's do;
+* declares every interval a tunable number, under the script's first name:
+  `boss_watchkeeper_gargolmar.surge.every` = `12s..20s` (or one value), `.first`, `.heroicEvery`.
+
+`when` speaks the database spell lists' language: a unit condition's variable, comparison and value (`UnitTest`:
+12 health percent, 13 mana percent, 33 casting, 35 channelling, 37 melee attackers, 39 yards from the creature, 76
+an aura of the spell; comparisons 1 =, 2 !=, 3 <, 4 <=, 5 >, 6 >=), of the creature (`Who.self`), of the unit
+aimed at (`Who.target`), or counted over the enemies it fights (`Who.enemies`, `countOp`, `count`). Shorthands:
+`healthBelow`, `healthAbove`, `enemiesWithin`, `enemiesBeyond`, `noMeleeAttackers`, `targetLacks`, `heroicOnly`,
+`normalOnly`, and `check("name")`: the script's member function `bool name(ref CreatureContext me)`, for anything
+else.
+
+What stays a handler: speech outside a cast, summons, doors, signals to the dungeon. A script may keep a `Schedule`
+beside its abilities.
+
+### Phases (proposed, not built)
+
+A fight with phases would declare them, and the moves between them:
+
+```d
+enum Phase : ubyte { ground, air, landing }
+static immutable Move!Phase[] moves = [
+    { from: Phase.ground, to: Phase.air, when: healthBelow(50) },
+    { from: Phase.air, to: Phase.landing, after: 45.seconds },
+    { from: Phase.landing, to: Phase.ground, after: 3.seconds },
+];
+Phases!(Phase, moves) phase;   // the phase and the time in it: saved
+
+void on(ref CreatureContext me, Entered!(Phase.air) e) { me.flyTo(...); }
+void on(ref CreatureContext me, Left!(Phase.air) e) { me.land(); }
+```
+
+An ability may name the phases it is used in (`phases: [Phase.ground]`); its timer pauses outside them. A phase is
+left through its `Left` handler on every way out, a wipe and a crash restart included, so its clean-up cannot be
+skipped. `.debug script` shows the phase, its time, the moves that could happen, and each ability's next cast.
+Hellfire Ramparts' Vazruden and Nazan are to be the proof.
+
 ### Looking at a script in game
 
 `.debug script` shows the selected creature's script and, in a dungeon, the dungeon's: the script's name

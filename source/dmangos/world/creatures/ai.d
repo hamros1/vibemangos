@@ -1284,7 +1284,7 @@ private:
      * (those of its threat list in melee reach with it as their target), 39 the yards from the creature, 44 the
      * enemies the creature itself fights (its threat list).
      */
-    private bool conditionVariable(Map world, UnitRef unit, uint variable, long tested, out long value)
+    package(dmangos.world.creatures) bool conditionVariable(Map world, UnitRef unit, uint variable, long tested, out long value)
     {
         import dmangos.world.objects.updatefields : UNIT_CHANNEL_SPELL;
 

@@ -33,5 +33,7 @@ public import dmangos.scripting.walk : Walk;
 public import dmangos.scripting.registry : areaTrigger, creature, gameObject, instance, item, scriptedEvent, spell, spellIds,
     world;
 public import dmangos.scripting.schedule : Schedule;
+public import dmangos.scripting.abilities : Abilities, Ability, Aim, enemiesBeyond, enemiesWithin, check, healthAbove,
+    healthBelow, heroicOnly, noMeleeAttackers, normalOnly, span, targetLacks, UnitTest, When, Who;
 public import dmangos.scripting.state : transient;
 public import dmangos.scripting.tunables : source, tunables, tuned;

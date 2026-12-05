@@ -61,6 +61,21 @@ struct Wrong
     }
 }
 
+/// A creature with declared abilities (dmangos.scripting.abilities).
+@creature("npc_ability_user")
+struct AbilityUser
+{
+    static immutable Ability[] abilities = [
+        { label: "strike", spell: 100, heroicSpell: 101, first: span(1000), every: span(3000), heroicEvery: span(2000) },
+        { label: "stomp", spell: 200, aim: Aim.self, first: span(500), every: span(5000), when: enemiesWithin(10) },
+        { label: "gated", spell: 300, aim: Aim.self, first: span(0), when: check("open") },
+    ];
+    Abilities!abilities casts;
+    bool gateOpen;
+    bool open(ref CreatureContext me) { return gateOpen; }
+    void on(ref CreatureContext me, const ref Damaged e) { gateOpen = true; }
+}
+
 /// A schedule whose steps nobody handles.
 struct Unhandled
 {
@@ -76,11 +91,22 @@ final class FakeCreature : CreatureHost
     uint hostHealthPercent() { return 100; }
     bool fighting;
     bool hostInCombat() { return fighting; }
+    bool heroicCopy; /// `hostHeroic`
+    uint enemiesPassing; /// `hostEnemiesMeeting`'s answer
+    bool hostHeroic() { return heroicCopy; }
+    bool hostUnitTest(EntityRef who, uint variable, uint op, int value) { return true; }
+    uint hostEnemiesMeeting(uint variable, uint op, int value) { return enemiesPassing; }
     Location hostLocation() { return Location.init; }
     uint hostHealthPercentOf(EntityRef) { return uint.max; }
     uint hostHealthOf(EntityRef) { return 0; }
     bool hostInMeleeReach(EntityRef) { return false; }
-    ActionResult hostCast(uint spell, EntityRef, bool) { casts ~= spell; return ActionResult.ok; }
+    ActionResult castAnswer = ActionResult.ok; /// what `hostCast` answers
+    ActionResult hostCast(uint spell, EntityRef, bool)
+    {
+        if (castAnswer == ActionResult.ok)
+            casts ~= spell;
+        return castAnswer;
+    }
     ActionResult hostSay(int, EntityRef) { return ActionResult.ok; }
     void hostEquip(uint, uint, uint) {}
     void hostRestoreEquipment() {}
@@ -347,4 +373,58 @@ unittest
     host.distance = 80;
     runtime.tick(h2, me, 100);
     assert(host.quests == ["event", "failed"] && !runtime.busy(h2));
+}
+
+unittest
+{
+    import dmangos.scripting.tunables : declaredTunables, setTunables;
+    import std.conv : to;
+
+    alias self = dmangos.scripting.testscripts;
+    auto runtime = ScriptRuntime.of!self();
+    import std.algorithm.searching : canFind;
+    assert(declaredTunables.canFind!(f => f.key == "npc_ability_user.strike.every" && f.defaultValue == "3s"));
+    assert(declaredTunables.canFind!(f => f.key == "npc_ability_user.strike.heroicEvery"));
+    assert(!declaredTunables.canFind!(f => f.key == "npc_ability_user.stomp.heroicEvery"), "none given, none declared");
+
+    auto host = new FakeCreature;
+    auto me = CreatureContext(host);
+    auto h = runtime.create(ScriptKind.creature, "npc_ability_user");
+    assert(!runtime.busy(h), "out of combat its timers are still");
+    host.fighting = true;
+    runtime.tick(h, me, 100); // the timers start
+    assert(runtime.busy(h));
+    runtime.tick(h, me, 600);
+    assert(host.casts == [], "stomp waits for an enemy within 10 yards; gated for its check");
+    host.enemiesPassing = 1;
+    runtime.tick(h, me, 400); // stomp's retry: 1000 ms in, strike due too
+    assert(host.casts == [100, 200], host.casts.to!string);
+    runtime.tick(h, me, 3000);
+    assert(host.casts == [100, 200, 100]);
+
+    // A refused cast is tried again soon, not after its interval.
+    host.castAnswer = ActionResult.notHere;
+    runtime.tick(h, me, 3000);
+    host.castAnswer = ActionResult.ok;
+    runtime.tick(h, me, 400);
+    assert(host.casts == [100, 200, 100, 100, 200], host.casts.to!string); // stomp was refused too
+
+    // Leaving combat stops them; heroic takes the heroic spell and interval; the database's numbers win.
+    host.fighting = false;
+    runtime.tick(h, me, 100);
+    assert(!runtime.busy(h));
+    setTunables(["npc_ability_user.strike.first": "200ms"]);
+    scope (exit) setTunables(null);
+    host.heroicCopy = true, host.fighting = true, host.casts = null, host.enemiesPassing = 0;
+    runtime.tick(h, me, 100);
+    runtime.tick(h, me, 200);
+    assert(host.casts == [101], host.casts.to!string);
+    runtime.tick(h, me, 2000);
+    assert(host.casts == [101, 101]);
+
+    // The check: the script's own function.
+    runtime.raise(h, me, Damaged(EntityRef(7), 10, 60, 45));
+    runtime.tick(h, me, 400);
+    assert(host.casts == [101, 101, 300]);
+    assert(runtime.inspect(h).canFind!(l => l.canFind("strike in")));
 }

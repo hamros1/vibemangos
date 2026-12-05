@@ -270,6 +270,41 @@ mixin template CreatureScripting()
         return inCombat_;
     }
 
+    bool hostHeroic()
+    {
+        return world_ !is null && world_.heroic;
+    }
+
+    bool hostUnitTest(EntityRef who, uint variable, uint op, int value)
+    {
+        import dmangos.world.data.worlddata : UnitCondition;
+
+        if (world_ is null)
+            return false;
+        auto unit = world_.unit(who.guid);
+        if (!unit)
+            return false;
+        UnitCondition test;
+        test.variable[0] = variable, test.op[0] = op, test.value[0] = value;
+        return test.holds((v, t, out x) => conditionVariable(world_, unit, v, t, x));
+    }
+
+    uint hostEnemiesMeeting(uint variable, uint op, int value)
+    {
+        import dmangos.world.data.worlddata : UnitCondition;
+
+        if (world_ is null)
+            return 0;
+        UnitCondition test;
+        test.variable[0] = variable, test.op[0] = op, test.value[0] = value;
+        uint n;
+        foreach (guid; threat.byKey)
+            if (auto unit = world_.unit(guid))
+                if (unit.alive && test.holds((v, t, out x) => conditionVariable(world_, unit, v, t, x)))
+                    ++n;
+        return n;
+    }
+
     Location hostLocation()
     {
         const p = me.position;

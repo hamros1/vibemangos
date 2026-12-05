@@ -21,6 +21,7 @@ import dmangos.scripting.api;
 import dmangos.scripting.schedule : Schedule;
 import dmangos.scripting.state : loadScript, saveScript;
 import dmangos.scripting.tunables : declareTunables, describeTunables, isTunables, TunableField;
+import dmangos.scripting.abilities : Abilities, abilityTunables;
 
 // ---------------------------------------------------------------------------
 // Kinds of scripts: their UDA, their context and their events
@@ -390,6 +391,22 @@ private template scheduleFields(S)
 
 /// The fields of `S` that tick with the script and are not schedules: components with
 /// `tick(ref Context, int ms)` and `busy` (an `Escort`).
+/// The fields of `S` that are `Abilities!table` (dmangos.scripting.abilities): a creature script's declared abilities.
+private template abilityFields(S, Ctx)
+{
+    enum abilityFields = () {
+        size_t[] found;
+        static if (is(Ctx == CreatureContext))
+            static foreach (i, T; typeof(S.tupleof))
+                static if (isInstanceOf!(Abilities, T))
+                    found ~= i;
+        return found;
+    }();
+}
+
+/// The name a creature script's abilities' tunables begin with: the first it serves.
+private enum abilityKey(S) = getUDAs!(S, KindInfo!(ScriptKind.creature).Attribute)[0].names[0];
+
 private template tickerFields(S, Ctx)
 {
     enum tickerFields = () {
@@ -451,7 +468,7 @@ ScriptType describe(S, ScriptKind kind)(string name)
     static foreach (i, E; Info.Events)
         static if (__traits(compiles, (ref S s, ref Ctx c, const ref E e) => s.on(c, e)))
             t.handlers[i] = cast(void*) &dispatchEvent!(S, Ctx, E);
-    static if (scheduleFields!S.length || tickerFields!(S, Ctx).length)
+    static if (scheduleFields!S.length || tickerFields!(S, Ctx).length || abilityFields!(S, Ctx).length)
     {
         t.tick = &tickSchedules!(S, Ctx);
         t.busy = (const(void)* p) {
@@ -460,6 +477,9 @@ ScriptType describe(S, ScriptKind kind)(string name)
                 if (s.tupleof[i].busy)
                     return true;
             static foreach (i; tickerFields!(S, Ctx))
+                if (s.tupleof[i].busy)
+                    return true;
+            static foreach (i; abilityFields!(S, Ctx))
                 if (s.tupleof[i].busy)
                     return true;
             return false;
@@ -500,6 +520,8 @@ private void tickSchedules(S, Ctx)(void* state, void* context, int ms)
         s.tupleof[i].advance(ms, (StepOf!(typeof(S.tupleof[i])) step) { s.on(*c, step); });
     static foreach (i; tickerFields!(S, Ctx))
         s.tupleof[i].tick(*c, ms);
+    static foreach (i; abilityFields!(S, Ctx))
+        s.tupleof[i].run(*s, *c, ms, abilityKey!S);
 }
 
 // ---------------------------------------------------------------------------
@@ -616,8 +638,13 @@ final class ScriptRuntime
         static foreach (M; Modules)
             static foreach (member; __traits(allMembers, M))
                 static if (is(__traits(getMember, M, member) == struct))
+                {
                     static if (isTunables!(__traits(getMember, M, member)))
                         runtime.tunables_ ~= describeTunables!(__traits(getMember, M, member))();
+                    static foreach (i; abilityFields!(__traits(getMember, M, member), CreatureContext))
+                        runtime.tunables_ ~= abilityTunables!(typeof(__traits(getMember, M, member).tupleof[i]).abilityTable)(
+                            abilityKey!(__traits(getMember, M, member)));
+                }
         foreach (i, f; runtime.tunables_)
             foreach (g; runtime.tunables_[0 .. i])
                 assert(f.key != g.key, "two @tunables give " ~ f.key);
