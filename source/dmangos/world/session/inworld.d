@@ -882,6 +882,8 @@ private:
         quests.refreshObjects();
         travel.updateRaidReset();
         homebind.update(cast(int) elapsed.total!"msecs");
+        static if (imported!"dmangos.clientversion".isWotlk)
+            achievements.update(cast(uint) elapsed.total!"msecs");
         dueling.update();
         pvp.update(cast(int) elapsed.total!"msecs");
         death.update(elapsed);

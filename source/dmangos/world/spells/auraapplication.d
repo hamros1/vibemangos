@@ -746,7 +746,28 @@ void dispel(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef target
         spells ~= aura.spell.id;
     caster.sendAround(dispelLog(target.combatGuid, caster.guid, spells, spell.id));
     foreach (aura; removed)
+    {
         loseAuraOf(caster.map, target, aura);
+        static if (imported!"dmangos.clientversion".isTbc)
+            unstableAfflictionBacklash(caster, aura);
+    }
+}
+
+/**
+ * 2.4.3: Unstable Affliction dispelled "will cause $*9;s1 damage to the dispeller and silence them for $31117d" (its
+ * tooltip): its warlock, a player here, casts 31117 at the dispeller (a creature's is left).
+ */
+private void unstableAfflictionBacklash(ref Caster dispeller, const Aura aura)
+{
+    import dmangos.world.spells.classspells : CustomValues;
+
+    enum uint familyWarlock = 5, backlash = 31117;
+    enum ulong unstableAffliction = 0x100_0000_0000;
+    if (aura.spell.casting.spellFamilyName != familyWarlock || !(aura.spell.casting.spellFamilyFlags & unstableAffliction))
+        return;
+    auto warlock = dispeller.map.unit(aura.caster);
+    if (warlock.kind == UnitKind.player && warlock.session.player !is null)
+        warlock.session.classRules.castCustom(backlash, dispeller.guid, CustomValues.first(aura.amount[0] * 9));
 }
 
 /**

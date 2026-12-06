@@ -68,6 +68,15 @@ struct ItemRefundRecord
     uint playedAtPurchase;
 }
 
+/// 3.3.5a: a player's achievements (`dmangos_achievement`: each and its unix time) and its criteria's progress
+/// (`dmangos_achievement_progress`: each's counter and the unix time it last moved).
+struct AchievementRecords
+{
+    uint[uint] earned;
+    ulong[uint] counters;
+    uint[uint] moved;
+}
+
 /// `CharDelete.Method` and `CharDelete.MinLevel`.
 struct DeleteOptions
 {
@@ -2297,6 +2306,41 @@ final class CharacterStatements
         characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_item_refund (item INT UNSIGNED NOT NULL PRIMARY KEY, "
             ~ "player INT UNSIGNED NOT NULL, money INT UNSIGNED NOT NULL, extended_cost INT UNSIGNED NOT NULL, "
             ~ "played INT UNSIGNED NOT NULL, KEY (player)) ENGINE=InnoDB")();
+        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_achievement (player INT UNSIGNED NOT NULL, "
+            ~ "achievement INT UNSIGNED NOT NULL, date INT UNSIGNED NOT NULL, PRIMARY KEY (player, achievement)) "
+            ~ "ENGINE=InnoDB")();
+        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_achievement_progress (player INT UNSIGNED NOT NULL, "
+            ~ "criteria INT UNSIGNED NOT NULL, counter BIGINT UNSIGNED NOT NULL, date INT UNSIGNED NOT NULL, "
+            ~ "PRIMARY KEY (player, criteria)) ENGINE=InnoDB")();
+    }
+
+    /// 3.3.5a: `player`'s achievements and criteria.
+    AchievementRecords loadAchievements(uint player)
+    {
+        AchievementRecords records;
+        foreach (row; characters.query!"SELECT achievement, date FROM dmangos_achievement WHERE player = ?"(player))
+            records.earned[row.get!uint(0)] = row.get!uint(1);
+        foreach (row; characters.query!("SELECT criteria, counter, date FROM dmangos_achievement_progress "
+            ~ "WHERE player = ?")(player))
+        {
+            records.counters[row.get!uint(0)] = row.get!ulong(1);
+            records.moved[row.get!uint(0)] = row.get!uint(2);
+        }
+        return records;
+    }
+
+    /// ditto: one earned
+    void saveAchievement(uint player, uint achievement, uint date)
+    {
+        characters.execute!"REPLACE INTO dmangos_achievement (player, achievement, date) VALUES (?, ?, ?)"(player,
+            achievement, date);
+    }
+
+    /// ditto: a criterion's progress
+    void saveCriterion(uint player, uint criteria, ulong counter, uint date)
+    {
+        characters.execute!("REPLACE INTO dmangos_achievement_progress (player, criteria, counter, date) "
+            ~ "VALUES (?, ?, ?, ?)")(player, criteria, counter, date);
     }
 
     /// 3.3.5a: what item `item` was bought for, if it is refundable (`ItemRefundRecord.init` if not).
@@ -3460,6 +3504,8 @@ final class CharacterStatements
                 "DELETE FROM dmangos_character_glyph WHERE player = ?",
                 "DELETE FROM dmangos_talent_group WHERE player = ?",
                 "DELETE FROM dmangos_item_refund WHERE player = ?",
+                "DELETE FROM dmangos_achievement WHERE player = ?",
+                "DELETE FROM dmangos_achievement_progress WHERE player = ?",
             ])
                 executeWithGuid!statement(guid);
             characters.execute!("UPDATE gm_tickets SET assignee_guid = 0, assignee_name = '', status = CASE WHEN "

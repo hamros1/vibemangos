@@ -980,6 +980,25 @@ final class ClassRules
         enum uint holyLightHeal = 19968, flashOfLightHeal = 19993, judgement = 20271;
         if (!target)
             return false;
+        // Righteous Defense: "commanding up to 3 enemies attacking the target to attack the Paladin instead" (its
+        // tooltip): 31790's taunt at up to three creatures near whose victim the friend is.
+        enum uint righteousDefense = 31789, righteousTaunt = 31790;
+        if (spell.id == righteousDefense)
+        {
+            static if (isTbc)
+            {
+                enum float near = 40;
+                uint taunted;
+                foreach (creature; me.map.creaturesNear(target.position, near))
+                    if (taunted < 3 && creature.alive && creature.ai !is null
+                            && creature.ai.currentVictim == target.combatGuid)
+                    {
+                        castCustom(righteousTaunt, creature.guid);
+                        ++taunted;
+                    }
+            }
+            return true;
+        }
         if (spell.id == judgement)
         {
             // `spell_judgement`: the seal on goes, and its judgement (its third effect's amount names it) strikes,
@@ -1203,6 +1222,13 @@ final class ClassRules
         enum uint avengingWrath = 31884, iceBlock = 45438, spellHypothermia = 41425;
         // 2.4.3's Arcane Blast: "Each time you cast Arcane Blast, the casting time is reduced while mana cost is
         // increased. Effect stacks up to $36032u times" (its tooltip): 36032 on the caster, at each cast.
+        // The Beast Within: "When your pet is under the effects of Bestial Wrath, you also go into a rage" (its tooltip)
+        static if (isTbc)
+        {
+            enum uint bestialWrath = 19574, theBeastWithin = 34692, beastWithinRage = 34471;
+            if (spell.id == bestialWrath && me.player.auras.find(theBeastWithin))
+                castCustom(beastWithinRage, me.player.guid);
+        }
         static if (isTbc && !isWotlk) // (3.3.5a's Arcane Blast triggers it itself: its effect 64)
         {
             enum uint arcaneBlast = 30451, arcaneBlastStack = 36032;
@@ -2034,7 +2060,7 @@ final class ClassRules
      */
     package bool dummyProc(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref Procs.ProcCast[] casts)
     {
-        if (tbcDummyProc(aura, other, casts))
+        if (tbcDummyProc(aura, hit, other, casts))
             return true;
         const spell = aura.spell;
         // Sweeping Strikes: the blow again at another enemy near (Whirlwind's, and Execute's at one over a fifth of its
@@ -2229,7 +2255,7 @@ final class ClassRules
 
     /// 2.4.3: Nightfall, a dummy aura there (1.12's override script `scriptProc`), gives Shadow Trance on a tick
     /// (CMaNGOS-tbc `HandleDummyAuraProc`).
-    private bool tbcDummyProc(Aura aura, UnitRef other, ref Procs.ProcCast[] casts)
+    private bool tbcDummyProc(Aura aura, const ref ProcHit hit, UnitRef other, ref Procs.ProcCast[] casts)
     {
         static if (isTbc)
         {
@@ -2237,6 +2263,20 @@ final class ClassRules
             if ((aura.spell.id == nightfall1 || aura.spell.id == nightfall2) && other && other.alive)
             {
                 casts ~= Procs.ProcCast(shadowTrance, me.player.guid);
+                return true;
+            }
+            // Thrill of the Hunt: "a $s1% chance to regain 40% of the mana cost of any shot when it critically hits"
+            // (its tooltip; the chance is its proc's): 34720 with the mana.
+            static immutable uint[] thrillOfTheHunt = [34497, 34498, 34499];
+            enum uint thrillMana = 34720;
+            if (thrillOfTheHunt.canFind(aura.spell.id))
+            {
+                if (hit.spell is null || !(hit.procEx & ProcEx.criticalHit))
+                    return false;
+                const cost = me.spells.costOf(*hit.spell);
+                if (cost <= 0)
+                    return false;
+                casts ~= Procs.ProcCast(thrillMana, me.player.guid, CustomValues.first(cost * 40 / 100));
                 return true;
             }
             // Earth Shield: a blow taken heals its holder for the shield's first amount, a charge a time (379, "Earth

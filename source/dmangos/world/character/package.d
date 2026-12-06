@@ -154,6 +154,8 @@ final class Character : OnlinePlayer, Looter
     CrowdControl crowdControl; /// fear, charm and mind control (`dmangos.world.spells.crowdcontrol`)
     Guardians guardians; /// guardians and companions summoned (`dmangos.world.creatures.guardians`)
     Homebind homebind; /// the inn the hearthstone returns to (`dmangos.world.character.homebind`)
+    /// 3.3.5a's achievements earned and their criteria (`dmangos.world.character.achievements`)
+    imported!"dmangos.world.character.achievements".Achievements achievements;
     Professions professions; /// professions' skills and recipes (`dmangos.world.character.professions`)
     Enchanting enchanting; /// enchantments put on items (`dmangos.world.character.enchanting`)
     Contacts contacts; /// friends and ignored players (`dmangos.world.social`)
@@ -328,6 +330,9 @@ final class Character : OnlinePlayer, Looter
         trading = new Trading(this, context, context);
         talents = new Talents(this, context);
         reputations = new Reputations(this, context);
+        achievements = new imported!"dmangos.world.character.achievements".Achievements(env, () => player,
+            (imported!"dmangos.protocol.packet".Packet p) => deliver(p),
+            (imported!"dmangos.protocol.packet".Packet p) { if (map !is null) map.sendToWatchers(this, p, true); });
         auctioneer = new Auctioneer(this, context, context.postOffice, context, &ids.nextMailId);
         mailbox = new Mailbox(this, context, context.postOffice, &ids.nextMailId);
         surroundings = new Surroundings(this, context, context, fleet, groups);

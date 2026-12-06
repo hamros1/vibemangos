@@ -115,17 +115,18 @@ Packet raidDifficulty(uint difficulty, bool inGroup)
 }
 
 /**
- * 3.3.5a: what its interface waits for at login: no achievements and no criteria (each list ends with -1), the raid
- * difficulty (`raidDifficulty`), the client cache's version (`WorldData.clientCacheVersion`) (TrinityCore 3.3.5 `Player::SendInitialPacketsBeforeAddToMap`).
+ * 3.3.5a: what its interface waits for at login: the achievements and criteria (`SMSG_ALL_ACHIEVEMENT_DATA`; none:
+ * each list ending with -1), the raid difficulty (`raidDifficulty`), the client cache's version
+ * (`WorldData.clientCacheVersion`) (TrinityCore 3.3.5 `Player::SendInitialPacketsBeforeAddToMap`).
  */
-Packet[] wotlkLoginExtras(uint cacheVersion, uint raidDifficulty = 0, bool inGroup = false)
+Packet[] wotlkLoginExtras(uint cacheVersion, uint raidDifficulty = 0, bool inGroup = false,
+    Packet achievements = Packet.init)
 {
-    ByteWriter achievements, cache;
+    ByteWriter cache;
     cache.put(cacheVersion);
-    achievements.put(-1);
-    achievements.put(-1);
-    return [Packet(Opcode.SMSG_ALL_ACHIEVEMENT_DATA, achievements.data), .raidDifficulty(raidDifficulty, inGroup),
-        Packet(Opcode.SMSG_CLIENTCACHE_VERSION, cache.data)];
+    if (achievements.opcode != Opcode.SMSG_ALL_ACHIEVEMENT_DATA)
+        achievements = imported!"dmangos.protocol.achievement".allAchievementData(0, null, null);
+    return [achievements, .raidDifficulty(raidDifficulty, inGroup), Packet(Opcode.SMSG_CLIENTCACHE_VERSION, cache.data)];
 }
 
 /// 3.3.5a's `SMSG_CALENDAR_SEND_NUM_PENDING`: no calendar invitations wait (there is no calendar yet).

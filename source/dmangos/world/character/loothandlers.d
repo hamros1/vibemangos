@@ -1086,6 +1086,14 @@ package(dmangos.world) void rewardCreatureKillFor(MapWorld world, Map map, Creat
     map.refreshViewers(victim);
 }
 
+/// A kill's credit to a player: its quests', and 3.3.5a's achievements'.
+private void creditKill(imported!"dmangos.world.character".Character player, uint entry, ulong victim, bool heroic)
+{
+    player.quests.killedMonster(entry, victim);
+    static if (imported!"dmangos.clientversion".isWotlk)
+        player.achievements.killed(entry, heroic);
+}
+
 package void rewardCreatureExperience(MapWorld world, Map map, Creature victim, ulong tapper)
 {
     import dmangos.cluster.protocol : KillShare;
@@ -1100,7 +1108,7 @@ package void rewardCreatureExperience(MapWorld world, Map map, Creature victim, 
         {
             local.reputations.rewardKillReputation(victim, 1);
             local.honor.rewardForCreature(victim);
-            local.quests.killedMonster(victim.template_.entry, victim.guid);
+            creditKill(local, victim.template_.entry, victim.guid, map.heroic);
             const xp = killGain(local.player.data.level, value);
             // The pet's, of its level, before its owner perhaps passes its level; only for a kill that gives its
             // owner experience: "the Hunter must still kill creatures from which he/she will gain experience"
@@ -1198,7 +1206,7 @@ package void rewardCreatureExperience(MapWorld world, Map map, Creature victim, 
     {
         if (m.here !is null)
         {
-            m.here.quests.killedMonster(entry, victim.guid);
+            creditKill(m.here, entry, victim.guid, map.heroic);
             if (m.alive)
                 m.here.honor.rewardForCreature(victim);
             if (m.reputationRate > 0)
