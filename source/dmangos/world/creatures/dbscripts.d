@@ -98,6 +98,9 @@ enum ScriptCommand : uint
     modifyUnitFlags = 48,   /// unit flags `datalong`: `datalong2` 0 removed, 1 added, 2 toggled
     setWorldState = 53,
     setSheathe = 54,        /// the sheath state `datalong`
+    activateObject = 13,    /// the game object used by the source: a door or button opened, a trap sprung; with
+                            /// `commandAdditional` its custom animation `datalong` instead
+    resetGameObject = 43,   /// a door or button back as it starts (closed, or open for a door that starts open)
     goLockState = 27,       /// the game object locked (`datalong` 0x1) or not (0x2), not interactable (0x4) or so (0x8)
     respawn = 41,           /// the creature (a dead buddy, with `buddyIsDespawned`) back now
     interruptSpell = 47,    /// the creature's cast stops
@@ -2430,7 +2433,8 @@ mixin template DbScriptRunner()
         case ScriptCommand.teleportTo, ScriptCommand.createItem, ScriptCommand.sendTaxiPath, ScriptCommand.sendMail:
             playerCommand(call);
             break;
-        case ScriptCommand.goLockState, ScriptCommand.respawn, ScriptCommand.interruptSpell:
+        case ScriptCommand.goLockState, ScriptCommand.respawn, ScriptCommand.interruptSpell, ScriptCommand.activateObject,
+            ScriptCommand.resetGameObject:
             stateCommand(call);
             break;
         default:
@@ -2736,7 +2740,7 @@ mixin template DbScriptRunner()
     }
 
     /**
-     * `executeScriptCommand`'s `goLockState` (`GAMEOBJECT_FLAGS` 0x2 locked, 0x10 not interactable), `respawn` (as a
+     * `executeScriptCommand`'s `activateObject`, `resetGameObject`, `goLockState` (`GAMEOBJECT_FLAGS` 0x2 locked, 0x10 not interactable), `respawn` (as a
      * pack's dead member comes back: `respawnLinked`) and `interruptSpell` (the command list: CMaNGOS-tbc
      * doc/script_commands.txt, whose database this is).
      */
@@ -2749,7 +2753,35 @@ mixin template DbScriptRunner()
             enum uint goFlagLocked = 0x2, goFlagNoInteract = 0x10;
             switch (step.command)
             {
+            case ScriptCommand.activateObject:
+            {
+                import dmangos.world.objects.gameobject : GameObjectType;
+
+                auto go = target.go !is null ? target.go : source.go;
+                if (go is null)
+                    return;
+                if (step.dataFlags & ScriptFlag.commandAdditional)
+                    return map.sendToObservers(go.guid,
+                        imported!"dmangos.protocol.gameobject".gameObjectAnimation(go.guid, step.datalong));
+                if (go.type == GameObjectType.door || go.type == GameObjectType.button)
+                    return scriptOpenable(map, go.guid, 0, true, planned);
+                if (go.type == GameObjectType.trap)
+                    return map.triggerTimedTrap(go);
+                trace!"database script %s: activating game object type %s not handled"(step.id, go.type);
+                return;
+            }
+            case ScriptCommand.resetGameObject:
+            {
+                import dmangos.world.objects.gameobject : GameObjectType;
+
+                auto go = target.go !is null ? target.go : source.go;
+                if (go !is null && (go.type == GameObjectType.door || go.type == GameObjectType.button))
+                    scriptOpenable(map, go.guid, 0, go.type == GameObjectType.door && go.template_.door.startOpen,
+                        planned);
+                return;
+            }
             case ScriptCommand.goLockState:
+            {
                 auto go = source.go !is null ? source.go : target.go;
                 if (go is null)
                     return;
@@ -2765,6 +2797,7 @@ mixin template DbScriptRunner()
                 go.values.set!GAMEOBJECT_FLAGS(flags);
                 map.flushGameObject(go);
                 return;
+            }
             case ScriptCommand.respawn:
                 import dmangos.world.creatures.creature : TempSpawnType;
 

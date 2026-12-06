@@ -838,6 +838,18 @@ def smart_event(r, signals=None):
         return 11, (0, 0, 0, 0)
     if kind == 25:  # reset: our reached home after a fight (TrinityCore's comes at spawn too; ours does not)
         return 21, (0, 0, 0, 0)
+    if kind in (37, 63):  # its AI started, just created: our spawned
+        return 11, (0, 0, 0, 0)
+    if kind == 10 and p[0] in (0, 1):  # out of combat, a unit in sight (hostile, or not), in range: alike
+        return kind, p
+    if kind == 23:  # it has an aura (spell, stacks, repeat): alike
+        return kind, p
+    if kind == 21:  # reached home: alike
+        return kind, (0, 0, 0, 0)
+    if kind == 13 and p[2] == 0:  # its victim casting (repeat), any spell: alike
+        return kind, (p[0], p[1], 0, 0)
+    if kind == 22:  # an emote at it (its cooldown has no like)
+        return kind, (p[0], 0, 0, 0)
     return None
 
 
@@ -862,7 +874,8 @@ def smart_action(r, event, texts, signals=None, lists=None):
     if t == 7 and event not in WITH_INVOKER or t in (2, 5, 6) and event in WITHOUT_VICTIM:
         return None
     target = SMART_TARGET[t]
-    if kind == 11 and p[1] & ~0x63 == 0 and p[2] == 0 and t:  # a cast: interrupt, triggered, if the aura is missing
+    if kind == 11 and p[1] & ~0x67 == 0 and p[2] == 0 and t:  # a cast: interrupt, triggered, if the aura is missing
+        p = (p[0], p[1] & ~0x04, p[2])  # (0x04, "force cast", is commented out in TrinityCore 3.3.5: it does nothing)
         if p[1] & 0x40:  # and then no coming in to fight (SMARTCAST_COMBAT_MOVE): our ranged mode, which comes in
             return [(11, p[0], target, p[1] & ~0x40), (57, 1, 0, 0)]  # out of mana (it is set if the cast fails too)
         return 11, p[0], target, p[1]
@@ -887,6 +900,22 @@ def smart_action(r, event, texts, signals=None, lists=None):
         return 5, p[0], 0, 0
     if kind == 33 and t in (2, 7):
         return 33, p[0], target, 0
+    if kind == 2 and t in (0, 1):  # its faction (0: its own again)
+        return 2, p[0], 0, 0
+    if kind == 3 and t in (0, 1):  # its looks: an entry's or a model (neither: its own)
+        return 3, p[0], p[1], 0
+    if kind == 4:  # a sound
+        return 4, p[0], 0, 0
+    if kind == 10 and not any(r['more']):  # one of three emotes (theirs may name six)
+        return 10, p[0], p[1], p[2]
+    if kind == 21 and t in (0, 1):  # it moves in to fight, or not
+        return 21, p[0], 0, 0
+    if kind == 28 and p[0]:  # an aura of a spell taken off the target (0, all of them, has no like)
+        return 28, target, p[0], 0
+    if kind == 39:  # it calls those near for help
+        return 39, p[0], 0, 0
+    if kind == 8 and t in (0, 1) and p[0] <= 2:  # passive, defensive, aggressive: our react state
+        return 50, p[0], 0, 0
     return None
 
 
