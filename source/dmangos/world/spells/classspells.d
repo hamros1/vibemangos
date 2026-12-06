@@ -1636,6 +1636,15 @@ final class ClassRules
     package(dmangos.world) void auraLostOn(UnitRef target, Aura aura)
     {
         me.physicalClasses.scorpidStingLost(target, aura); // Improved Scorpid Sting's stamina with it (dmangos.world.spells.physicalclasses)
+        // 3.3.5a's Living Bomb: "After 12 sec or when the spell is dispelled, the target explodes" (its tooltip): its
+        // rank's explosion (its dummy effect's amount names it) at the target, alive still (not at its death).
+        static if (isWotlk)
+        {
+            static immutable uint[3] livingBomb = [44_457, 55_359, 55_360], explosion = [44_461, 55_361, 55_362];
+            foreach (r, rank; livingBomb)
+                if (aura.spell.id == rank && target && target.alive)
+                    castCustom(explosion[r], target.combatGuid);
+        }
         enum ulong wyvernSleep = isTbc ? 0x100000000000 : 0x10000; // (2.4.3's sleeps' flag)
         if (!target || !target.alive || !ofFamily(aura.spell, SpellFamily.hunter, wyvernSleep) || !aura.has(AuraType.modStun))
             return;
@@ -2393,6 +2402,30 @@ final class ClassRules
                     CustomValues.first(cast(int)(hit.damage * aura.amount[0] / 100)));
                 return true;
             }
+            // 3.3.5a's Hot Streak: "Any time you score 2 non-periodic spell criticals in a row using Fireball, Fire
+            // Blast, Scorch, Living Bomb, or Frostfire Bolt, you have a $m1% chance" of 48108 (its tooltip; the
+            // spells are its effect's class mask): the crits in a row counted, a hit that is not one starts again.
+            static if (isWotlk)
+            {
+                static immutable uint[] hotStreak = [44_445, 44_446, 44_448];
+                if (hotStreak.canFind(aura.spell.id))
+                {
+                    if (i != 0 || hit.spell is null)
+                        return false;
+                    if (!(hit.procEx & ProcEx.criticalHit))
+                    {
+                        critsInARow = 0;
+                        return false;
+                    }
+                    if (++critsInARow < 2)
+                        return false;
+                    critsInARow = 0;
+                    if (uniform01(me.map.random) * 100 >= aura.amount[0])
+                        return false;
+                    casts ~= Procs.ProcCast(48_108, me.player.guid);
+                    return true;
+                }
+            }
             // Thrill of the Hunt: "a $s1% chance to regain 40% of the mana cost of any shot when it critically hits"
             // (its tooltip; the chance is its proc's): 34720 with the mana.
             static immutable uint[] thrillOfTheHunt = [34497, 34498, 34499];
@@ -2519,6 +2552,9 @@ final class ClassRules
         castCustom(benefit.spell, me.player.guid, benefit.spell == vampiricHeal || benefit.spell == vampiricTouchMana
             ? CustomValues.first(benefit.amount) : CustomValues.init);
     }
+
+    /// 3.3.5a's Hot Streak: its spells' crits in a row.
+    private uint critsInARow;
 
     /// 2.4.3's Vampiric Touch (its ranks' family flag), and its party's mana.
     private enum ulong vampiricTouchFamily = 0x400_0000_0000;

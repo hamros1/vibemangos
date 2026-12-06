@@ -9,7 +9,11 @@ import dmangos.scripting;
 
 /// What every guard does (`guardAI`): its death at a player's hand puts its zone under attack.
 @creature("guard_bluffwatcher", "guard_darnassus", "guard_dunmorogh", "guard_durotar", "guard_elwynnforest",
-    "guard_ironforge", "guard_mulgore", "guard_teldrassil", "guard_tirisfal", "guard_undercity")
+    "guard_ironforge", "guard_mulgore", "guard_teldrassil", "guard_tirisfal", "guard_undercity",
+    // 2.4.3's: the draenei's and the blood elves' lands and capitals, and Shattrath's (whose Aldor and Scryer guards'
+    // banishing of the other order's players is not here)
+    "guard_azuremyst", "guard_eversong", "guard_exodar", "guard_silvermoon", "guard_shattrath",
+    "guard_shattrath_aldor", "guard_shattrath_scryer")
 struct Guard
 {
     void on(ref CreatureContext me, const ref Died e)
