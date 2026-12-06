@@ -54,7 +54,22 @@ Fixed:
 
 - 3.11's locked loot slot (3 in 2.4.3).
 
-Open: 1.5's other commands, 1.11, 3.2, 3.3, 3.12's monster moves and loot list.
+- 3.12's loot list (`SMSG_LOOT_LIST`: a group's corpse names its master looter and the member whose turn it is).
+  Its monster moves: a flyer's already carry the flying spline flag; a creature riding a platform moves with it by
+  heartbeats and walks no spline there, so the transport monster move has nothing to tell yet.
+
+- 1.5's commands 37 (move dynamic: to the target, or a random point around it), 39 (hover), 44 (a new template,
+  as EventAI's) and 52 (the creature's top gossip menu; a stand-in on another node keeps its template's), the cores'
+  rules.
+
+- 1.11 in part, by their tooltips: Earth Shield's heal on each blow taken, Lifebloom's bloom as it ends, Steady Shot
+  (base weapon damage, a fifth of the ranged attack power, more at a dazed target), Envenom (the caster's Deadly
+  Poison doses, one a combo point), Ice Lance's triple damage at a frozen target, Incinerate's more under
+  Immolate, Arcane Blast's stacking aura, Second Wind at another's stun or root, Shamanistic
+  Rage's mana (30% of the attack power a blow). The heal
+  and the bloom are their holder's casts (the cores cast them as the shaman's and the druid's).
+
+Open: 1.5's 51 (formation commands on spawn groups, 14 steps); the rest of 1.11; 3.2, 3.3.
 
 ## 1. Blocks play, or badly wrong in ordinary play
 

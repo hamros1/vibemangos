@@ -17,7 +17,7 @@ import dmangos.mysql : DatabaseException, MySqlConnection;
 import dmangos.world.gm.access : GmAccess;
 import dmangos.auth.accounts : canonicalAccountName, decodeBigNumberHex;
 import dmangos.world.character.store : CharacterOwner, CharacterStatements, DeleteOptions, EquipmentSetRecord,
-    GuidCounters, NameInfo;
+    GuidCounters, ItemRefundRecord, NameInfo;
 public import dmangos.world.character.store : GroupMemberRecord, GroupRecord;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.creatures.motion : MotionType, WaypointNode;
@@ -1026,6 +1026,12 @@ interface WorldDatabase
     @DatabaseRead string loadTalentGroups(uint player);
     /// ditto
     @Queued @OwnedBy("player") @Replaces void saveTalentGroups(uint player, string state);
+    /// `dmangos_item_refund`: 3.3.5a's refundable item `item`'s purchase (`ItemRefundRecord.init`: not refundable).
+    @DatabaseRead ItemRefundRecord loadItemRefund(uint item);
+    /// ditto, bought by `player`
+    @Queued @OwnedBy("player") void saveItemRefund(uint player, uint item, uint money, uint extendedCost, uint played);
+    /// ditto, no longer refundable
+    @Queued @OwnedBy("player") void deleteItemRefund(uint player, uint item);
     @DatabaseRead string loadPlayerSummons(uint player);
     @Queued @Replaces void savePlayerSummons(uint player, string state);
     /// Update position and active effects atomically when they describe the same transition.
@@ -1185,6 +1191,12 @@ interface WorldDatabase
 
     /// ditto, chosen
     @Queued @OwnedBy("player") void saveDungeonDifficulty(uint player, ubyte difficulty);
+
+    /// 3.3.5a: the raid difficulty the player chose (`characters.raid_difficulty`: 0 ten players, 1 twenty-five).
+    @DatabaseRead ubyte loadRaidDifficulty(uint player);
+
+    /// ditto, chosen
+    @Queued @OwnedBy("player") void saveRaidDifficulty(uint player, ubyte difficulty);
 
     /// An instance reset: its row, binds and respawn rows go.
     @Queued void deleteInstance(uint id);
@@ -3803,6 +3815,9 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
     ubyte[uint] dungeonDifficulties; /// what the dungeon difficulty methods keep
     ubyte loadDungeonDifficulty(uint player) { return dungeonDifficulties.get(player, 0); }
     void saveDungeonDifficulty(uint player, ubyte difficulty) { dungeonDifficulties[player] = difficulty; }
+    ubyte[uint] raidDifficulties; /// `characters.raid_difficulty`
+    ubyte loadRaidDifficulty(uint player) { return raidDifficulties.get(player, 0); }
+    void saveRaidDifficulty(uint player, ubyte difficulty) { raidDifficulties[player] = difficulty; }
     void saveInstanceData(uint id, string data)
     {
         foreach (ref r; instanceRows.instances)
@@ -3935,6 +3950,17 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
     string[uint] talentGroups; /// `dmangos_talent_group`, by player
 
     string loadTalentGroups(uint player) { return talentGroups.get(player, null); }
+
+    ItemRefundRecord[uint] itemRefunds; /// `dmangos_item_refund`, by item
+
+    ItemRefundRecord loadItemRefund(uint item) { return itemRefunds.get(item, ItemRefundRecord.init); }
+
+    void saveItemRefund(uint player, uint item, uint money, uint extendedCost, uint played)
+    {
+        itemRefunds[item] = ItemRefundRecord(player, money, extendedCost, played);
+    }
+
+    void deleteItemRefund(uint player, uint item) { itemRefunds.remove(item); }
 
     void saveTalentGroups(uint player, string state)
     {

@@ -262,6 +262,33 @@ package(dmangos.world):
             env.worldDatabase.saveDungeonDifficulty(cast(uint) me.player.guid, cast(ubyte) mode);
     }
 
+    /**
+     * 3.3.5a: the raid difficulty chosen (0 ten players, 1 twenty-five, 2 and 3 their heroic): never inside a
+     * dungeon; a group's by its leader only, for the whole group (TrinityCore 3.3.5 `HandleSetRaidDifficultyOpcode`).
+     */
+    static if (imported!"dmangos.clientversion".isWotlk)
+    @Handles(Opcode.MSG_SET_RAID_DIFFICULTY, WorldState.inWorld)
+    void handleSetRaidDifficulty(const imported!"dmangos.protocol.packet".ClientWord request)
+    {
+        enum uint difficulties = 4;
+        const mode = request.value;
+        if (mode >= difficulties)
+            return;
+        if (const entry = env.clientData.maps.lookup(me.player.data.map))
+            if (entry.isDungeon)
+                return;
+        if (auto group = groups.of(me.player.guid))
+        {
+            if (group.leader == me.player.guid && group.raidDifficulty != mode)
+                group.setRaidDifficulty(cast(ubyte) mode);
+        }
+        else
+        {
+            env.worldDatabase.saveRaidDifficulty(cast(uint) me.player.guid, cast(ubyte) mode);
+            me.deliver(imported!"dmangos.protocol.login".raidDifficulty(mode, false));
+        }
+    }
+
     @Handles(Opcode.CMSG_REQUEST_RAID_INFO, WorldState.inWorld)
     void handleRequestRaidInfo()
     {

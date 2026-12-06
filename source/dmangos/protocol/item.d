@@ -300,6 +300,44 @@ Packet itemEnchantTimeUpdate(ulong item, uint slot, uint seconds, ulong owner)
     return Packet(Opcode.SMSG_ITEM_ENCHANT_TIME_UPDATE, w.data);
 }
 
+/// 3.3.5a: what a refundable item was bought for: money, honor, arena points, five items with their counts.
+struct RefundPrice
+{
+    uint money, honor, arenaPoints;
+    uint[10] items; /// item, count; five times
+}
+
+/**
+ * 3.3.5a's `SMSG_ITEM_REFUND_INFO_RESPONSE`: item `item`'s price, for its tooltip and the refund dialog, and the
+ * played seconds TrinityCore 3.3.5 tells with it (`Player::SendRefundInfo`: the cores' layout).
+ */
+struct ServerItemRefundInfo
+{
+    mixin ServerPacket!(Opcode.SMSG_ITEM_REFUND_INFO_RESPONSE);
+    ulong item;
+    RefundPrice price;
+    uint unknown;
+    uint played;
+}
+
+/// 3.3.5a's `SMSG_ITEM_REFUND_RESULT`: item `item` refunded, with what came back (TrinityCore 3.3.5
+/// `Player::SendItemRefundResult`: the cores' layout).
+struct ServerItemRefunded
+{
+    mixin ServerPacket!(Opcode.SMSG_ITEM_REFUND_RESULT);
+    ulong item;
+    uint error; /// 0
+    RefundPrice price;
+}
+
+/// ditto, refused (`error` 10): no more follows.
+struct ServerItemRefundRefused
+{
+    mixin ServerPacket!(Opcode.SMSG_ITEM_REFUND_RESULT);
+    ulong item;
+    uint error = 10;
+}
+
 /**
  * 3.3.5a's `SMSG_ENCHANTMENTLOG`: `caster` put enchantment `enchantment` on item `entry` of `owner` (both packed;
  * the client's `Packet_SMSG_ENCHANTMENTLOG`, baaronz/decomp UnitCombatLog_C.cpp: a combat log line, unless the

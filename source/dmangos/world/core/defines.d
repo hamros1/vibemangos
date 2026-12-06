@@ -132,7 +132,13 @@ enum ubyte bankSlotItemStart = 39, bankSlotItemEnd = isTbc ? 67 : 63;           
 enum ubyte bankBagSlotStart = bankSlotItemEnd, bankBagSlotEnd = isTbc ? 74 : 69;            ///
 enum ubyte buybackSlotStart = bankBagSlotEnd, buybackSlotEnd = buybackSlotStart + 12;       ///
 enum ubyte keyringSlotStart = buybackSlotEnd, keyringSlotEnd = isTbc ? 118 : 97;            ///
-enum playerSlots = keyringSlotEnd;                                  /// positions of bag 0 creation uses
+/// 3.3.5a: 32 currency token slots after the keyring (TrinityCore 3.3.5 `CURRENCYTOKEN_SLOT_START`; the client's
+/// `PLAYER_FIELD_CURRENCYTOKEN_SLOT_1` follows the keyring's fields). None before.
+enum ubyte currencyTokenSlotStart = keyringSlotEnd,
+    currencyTokenSlotEnd = imported!"dmangos.clientversion".isWotlk ? 150 : keyringSlotEnd;
+/// Bag 0's carried positions past the backpack: the keyring, then the currency tokens.
+enum ubyte carriedSlotEnd = currencyTokenSlotEnd;
+enum playerSlots = currencyTokenSlotEnd;                            /// positions of bag 0 creation uses
 
 /// Words of a character's flight-path mask, a bit a node (2.4.3: 16, CMaNGOS-tbc `TaxiMaskSize`).
 enum taxiMaskSize = imported!"dmangos.clientversion".isTbc ? 16 : 8;

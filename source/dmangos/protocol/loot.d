@@ -53,6 +53,19 @@ Packet lootError(ulong target, LootError error)
     return Packet(Opcode.SMSG_LOOT_RESPONSE, w.data);
 }
 
+/**
+ * 2.4.3's `SMSG_LOOT_LIST`: who loots corpse `target` (its portrait's loot marker): the master looter (0: none), the
+ * member whose turn it is (CMaNGOS-tbc `Loot::SendAllowedLooter`; TrinityCore 3.3.5's alike, at 0x3F9).
+ */
+Packet lootList(ulong target, ulong master, ulong looter)
+{
+    ByteWriter w;
+    w.put(target);
+    w.putPackedGuid(master);
+    w.putPackedGuid(looter);
+    return Packet(Opcode.SMSG_LOOT_LIST, w.data);
+}
+
 /// `SMSG_LOOT_RELEASE_RESPONSE`: the window on `target`'s loot closes.
 Packet lootReleaseResponse(ulong target)
 {

@@ -642,6 +642,9 @@ package(dmangos.world):
                     me.spells.castSpell(down, SpellTargets(TargetFlags.self, me.player.guid), true, 0);
                 }
         checkpointEncounterAura(aura);
+        static if (imported!"dmangos.clientversion".isTbc)
+            if (expired)
+                bloom(aura);
         me.flushPlayerChanges();
         {
             import dmangos.scripting.api : AuraEnded, EntityRef;
@@ -659,6 +662,23 @@ package(dmangos.world):
         if (aura.caster != me.player.guid && me.map !is null)
             if (auto caster = me.map.unit(aura.caster))
                 caster.auraEndedOn(me.unit, aura);
+    }
+
+    /**
+     * 2.4.3: Lifebloom ran its time: it blooms, healing its holder for its second effect's amount (33778, "Lifebloom";
+     * the bloom is the holder's, as Earth Shield's heal: the cores' cast it as the druid's).
+     */
+    private void bloom(const Aura aura)
+    {
+        import dmangos.world.spells.classspells : CustomValues;
+
+        enum uint lifebloomBloom = 33778;
+        enum uint familyDruid = 7;
+        enum ulong lifebloomFlag = 0x10_0000_0000;
+        const s = aura.spell;
+        if (s.casting.spellFamilyName == familyDruid && (s.casting.spellFamilyFlags & lifebloomFlag) && aura.amount[1] > 0
+            && me.player.alive)
+            me.classRules.castCustom(lifebloomBloom, me.player.guid, CustomValues.first(aura.amount[1]));
     }
 
     /**

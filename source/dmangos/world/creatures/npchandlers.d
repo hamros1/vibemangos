@@ -265,7 +265,7 @@ package(dmangos.world):
             if (scripted.ai.raiseFrom(me.map, GossipHello(EntityRef(me.player.guid))))
                 return;
         }
-        prepareGossipMenu(creature, creature.npcTemplate.gossipMenuId);
+        prepareGossipMenu(creature, creature.gossipMenu);
         if (auto copy = me.battlefield.current())
         {
             import dmangos.world.instances.alterac : AlteracRules;
@@ -334,7 +334,7 @@ package(dmangos.world):
         gossipItems = null;
         const(GossipMenuOption)[] options = npcs.options.get(menuId, null);
         // The NPC's top menu without options of its own uses the default ones (menu 0).
-        if (options.length == 0 && menuId == creature.npcTemplate.gossipMenuId)
+        if (options.length == 0 && menuId == creature.gossipMenu)
             options = npcs.options.get(0, null);
 
         const female = isFemale(creature);
@@ -445,8 +445,8 @@ package(dmangos.world):
             me.quests.prepareMenu(me.quests.giverOf(creature));
         ServerGossipMessage message;
         message.guid = creature.guid;
-        message.textId = textId ? textId : creature.npcTemplate.gossipMenuId
-            ? gossipTextId(creature.npcTemplate.gossipMenuId, creature)
+        message.textId = textId ? textId : creature.gossipMenu
+            ? gossipTextId(creature.gossipMenu, creature)
             : env.worldData.npcs.npcGossip.get(creature.spawnId, defaultGossipMessage);
         foreach (i, ref item; gossipItems)
             message.items ~= GossipMessageItem(index: cast(uint) i, icon: cast(ubyte) item.icon, coded: item.coded, message: item.message);

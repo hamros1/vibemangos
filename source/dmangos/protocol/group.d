@@ -310,6 +310,7 @@ struct GroupListView
     ubyte lootThreshold;
     ubyte difficulty; /// 2.4.3's dungeon difficulty
     ubyte ownRoles;   /// as `GroupListMember.roles`
+    ubyte raidDifficulty; /// 3.3.5a's: 0 ten players, 1 twenty-five
 }
 
 /**
@@ -369,7 +370,7 @@ private Packet wotlkGroupList(const ref GroupListView v)
         w.put(v.looter);
         w.put(v.lootThreshold);
         w.put(v.difficulty); // the dungeon difficulty
-        w.put(ubyte(0));     // the raid's: 10 players
+        w.put(v.raidDifficulty);
         w.put(ubyte(0));     // not dynamic
     }
     return Packet(Opcode.SMSG_GROUP_LIST, w.data);

@@ -89,7 +89,20 @@ gives it):
   (`SMSG_ENCHANTMENTLOG`, to the enchanter and the item's owner; `SMSG_SOCKET_GEMS_RESULT` is left: the socket
   frame's client code, ItemSocketInfo.cpp, reads no answer, and its number is unconfirmed). 3.27 (main tank and main
   assist: `MSG_PARTY_ASSIGNMENT` by the leader or an assistant, the member flags 0x02 and 0x04 in the group list,
-  kept in `groups`, carried by the cluster's group service). Left: Mirror
+  kept in `groups`, carried by the cluster's group service). 1.16's raids and 3.13 in part: the raid difficulty
+  (`MSG_SET_RAID_DIFFICULTY`, a player's or its group's by the leader, told at login and in the group list; kept in
+  `characters.raid_difficulty` and `groups.raid_difficulty`); a raid's 25-player copy is made (its spawns of mask 2,
+  `difficulty_entry_1` imported as its templates, its own bind and lockout, `MapDifficulty.dbc`'s 25 players). Heroic
+  raids are played as their normal's (their own templates are not kept); the lockout extension is left. 3.7 needs
+  nothing while every 3.3.5a template carries its own stats (each has expansion -1: the class table is not read).
+  3.32's speeds: a slowed creature's swim and flight speeds are told (the cores' estimate). 3.16 (currencies: a
+  token, bag family 0x2000, goes to the 32 token slots after the keyring, and only a token goes there; its
+  `CurrencyTypes.dbc` bit is set in `PLAYER_FIELD_KNOWN_CURRENCIES`, so the Currency tab lists it). 3.17 (refunds: one
+  item bought for an extended cost, with the purchase-record flag and no stack, is refundable to its buyer for two
+  hours of play: its price told, and given back for money, honor, arena points and items; `dmangos_item_refund`; the
+  cores' estimate). 1.21 in part, as 2.4.3's (their 3.3.5a tooltips the same): Earth Shield's heal (no internal
+  cooldown yet), Lifebloom's bloom (the druid's mana back is left), Ice Lance, Incinerate, Second Wind, Shamanistic
+  Rage's mana. Left: Mirror
   Image's looks (its images are not made: auras 226 and 279, effect 93), 3.24 (the client's power prediction).
 
 ## 1. Blocks play, or badly wrong in ordinary play

@@ -48,6 +48,7 @@ enum : uint
     itemSubclassArmorMisc = 0, itemSubclassArmorLibram = 7, itemSubclassArmorIdol = 8, itemSubclassArmorTotem = 9,
     bagFamilyArrows = 1, bagFamilyBullets = 2, bagFamilySoulShards = 3, bagFamilyHerbs = 6,
     bagFamilyEnchantingSupp = 7, bagFamilyEngineeringSupp = 8, bagFamilyKeys = 9,
+    bagFamilyCurrencyTokens = 14, /// 3.3.5a's (0x2000): kept in the currency token slots
     bindWhenPickedUp = 1, bindWhenEquipped = 2, bindQuestItem = 4,
     itemFlagNoUserDestroy = 0x00000020,
     itemFlagNoCreator = 0x00020000,
@@ -202,7 +203,7 @@ bool isInventoryPos(ubyte bag, ubyte slot) pure nothrow @nogc @safe
 {
     if (bag == inventorySlotBag0)
         return slot == nullSlot || (slot >= inventorySlotItemStart && slot < inventorySlotItemEnd)
-            || (slot >= keyringSlotStart && slot < keyringSlotEnd);
+            || (slot >= keyringSlotStart && slot < carriedSlotEnd);
     return bag >= inventorySlotBagStart && bag < inventorySlotBagEnd;
 }
 
@@ -819,7 +820,7 @@ final class Inventory
     inout(Item) opIndex(ubyte bag, ubyte slot) inout
     {
         if (bag == inventorySlotBag0)
-            return slot < bankBagSlotEnd || (slot >= keyringSlotStart && slot < keyringSlotEnd) ? slots[slot] : null;
+            return slot < bankBagSlotEnd || (slot >= keyringSlotStart && slot < carriedSlotEnd) ? slots[slot] : null;
         if ((bag >= inventorySlotBagStart && bag < inventorySlotBagEnd) || (bag >= bankBagSlotStart && bag < bankBagSlotEnd))
             if (auto container = slots[bag])
                 return slot < container.contents.length ? container.contents[slot] : null;
@@ -889,7 +890,7 @@ final class Inventory
 
         foreach (ubyte i; 0 .. inventorySlotItemEnd)
             add(slots[i]);
-        foreach (ubyte i; keyringSlotStart .. keyringSlotEnd)
+        foreach (ubyte i; keyringSlotStart .. carriedSlotEnd)
             add(slots[i]);
         foreach (ubyte i; inventorySlotBagStart .. inventorySlotBagEnd)
             addBag(slots[i]);
@@ -911,7 +912,7 @@ final class Inventory
         foreach (ubyte i; 0 .. inventorySlotItemEnd)
             if (found(slots[i]))
                 return true;
-        foreach (ubyte i; keyringSlotStart .. keyringSlotEnd)
+        foreach (ubyte i; keyringSlotStart .. carriedSlotEnd)
             if (found(slots[i]))
                 return true;
         foreach (ubyte i; inventorySlotBagStart .. inventorySlotBagEnd)
@@ -971,7 +972,7 @@ final class Inventory
                 return true;
             return slot < equipmentSlotEnd || (slot >= inventorySlotBagStart && slot < inventorySlotBagEnd)
                 || (slot >= inventorySlotItemStart && slot < inventorySlotItemEnd)
-                || (slot >= keyringSlotStart && slot < keyringSlotEnd)
+                || (slot >= keyringSlotStart && slot < carriedSlotEnd)
                 || (slot >= bankSlotItemStart && slot < bankSlotItemEnd)
                 || (slot >= bankBagSlotStart && slot < bankBagSlotEnd);
         }
@@ -1313,6 +1314,11 @@ final class Inventory
             if (finished(storeInSpecificSlot(bag, slot, dest, proto, count, swap, source, bagSlot), outcome))
                 return outcome;
 
+        static if (imported!"dmangos.clientversion".isWotlk)
+            if ((bag == nullBag || bag == inventorySlotBag0)
+                && finished(storeToken(dest, proto, count, source, bag, slot), outcome))
+                return outcome;
+
         if (bag != nullBag)
         {
             if (proto.stackable > 1)
@@ -1328,10 +1334,7 @@ final class Inventory
                 }
                 else
                 {
-                    auto result = storeInBag(bag, dest, proto, count, true, false, source, nullBag, slot, bagSlot);
-                    if (result != InventoryResult.ok)
-                        result = storeInBag(bag, dest, proto, count, true, true, source, nullBag, slot, bagSlot);
-                    if (finished(result, outcome))
+                    if (finished(storeInBagAny(bag, dest, proto, count, true, source, slot, bagSlot), outcome))
                         return outcome;
                 }
             }
@@ -1347,10 +1350,7 @@ final class Inventory
             }
             else
             {
-                auto result = storeInBag(bag, dest, proto, count, false, false, source, nullBag, slot, bagSlot);
-                if (result != InventoryResult.ok)
-                    result = storeInBag(bag, dest, proto, count, false, true, source, nullBag, slot, bagSlot);
-                if (finished(result, outcome))
+                if (finished(storeInBagAny(bag, dest, proto, count, false, source, slot, bagSlot), outcome))
                     return outcome;
             }
         }
@@ -1393,6 +1393,31 @@ final class Inventory
             if (filledBag(storeInBag(i, dest, proto, count, false, true, source, bag, slot, bagSlot), outcome))
                 return outcome;
         return fail(InventoryResult.inventoryFull, count + noSimilar);
+    }
+
+    /**
+     * 3.3.5a: a currency token goes to the token slots, in a stack there first (TrinityCore 3.3.5
+     * `Player::CanStoreItem`), else where any item goes; any other item is not placed here (`ok`, `count` left).
+     */
+    private InventoryResult storeToken(ref ItemPosCount[] dest, const(ItemTemplate)* proto, ref uint count,
+        const Item source, ubyte bag, ubyte slot) const
+    {
+        if (!inBagFamily(proto.bagFamily, bagFamilyCurrencyTokens))
+            return InventoryResult.ok;
+        const merged = storeInSlots(currencyTokenSlotStart, currencyTokenSlotEnd, dest, proto, count, true, source, bag,
+            slot);
+        if (merged != InventoryResult.ok || count == 0)
+            return merged;
+        return storeInSlots(currencyTokenSlotStart, currencyTokenSlotEnd, dest, proto, count, false, source, bag, slot);
+    }
+
+    /// Bag `bag`'s room for the item: its kind's bag first, else any.
+    private InventoryResult storeInBagAny(ubyte bag, ref ItemPosCount[] dest, const(ItemTemplate)* proto,
+        ref uint count, bool merge, const Item source, ubyte slot, ref ubyte bagSlot) const
+    {
+        const result = storeInBag(bag, dest, proto, count, merge, false, source, nullBag, slot, bagSlot);
+        return result == InventoryResult.ok ? result
+            : storeInBag(bag, dest, proto, count, merge, true, source, nullBag, slot, bagSlot);
     }
 
     /// Where the item would go in the bank.
@@ -1730,7 +1755,7 @@ final class Inventory
         foreach (ubyte i; inventorySlotItemStart .. inventorySlotItemEnd)
             if (take(slots[i]))
                 return 0;
-        foreach (ubyte i; keyringSlotStart .. keyringSlotEnd)
+        foreach (ubyte i; keyringSlotStart .. carriedSlotEnd)
             if (take(slots[i]))
                 return 0;
         foreach (ubyte i; inventorySlotBagStart .. inventorySlotBagEnd)
@@ -2293,6 +2318,15 @@ private:
     {
         slots[slot] = item;
         fields.set!PLAYER_FIELD_INV_SLOT_HEAD(slot, item.fullGuid);
+        static if (imported!"dmangos.clientversion".isWotlk) // its currency known from now on: the Currency tab's
+            if (slot >= currencyTokenSlotStart && slot < currencyTokenSlotEnd)
+                if (const bit = item.entry in world.currencyBits)
+                {
+                    import dmangos.world.objects.updatefields : PLAYER_FIELD_KNOWN_CURRENCIES;
+
+                    const known = fields.get!PLAYER_FIELD_KNOWN_CURRENCIES;
+                    fields.set!PLAYER_FIELD_KNOWN_CURRENCIES(known | 1UL << (*bit - 1));
+                }
         item.values.set!ITEM_FIELD_CONTAINED(owner.ownerGuid);
         item.values.set!ITEM_FIELD_OWNER(owner.ownerGuid);
         item.slot = slot;
@@ -2386,6 +2420,12 @@ private:
             if (bag == inventorySlotBag0)
             {
                 if (slot >= keyringSlotStart && slot < keyringSlotStart + keyringSize && !inBagFamily(proto.bagFamily, bagFamilyKeys))
+                {
+                    bagSlot = bag;
+                    return InventoryResult.itemDoesntGoIntoBag2;
+                }
+                if (slot >= currencyTokenSlotStart && slot < currencyTokenSlotEnd
+                    && !inBagFamily(proto.bagFamily, bagFamilyCurrencyTokens))
                 {
                     bagSlot = bag;
                     return InventoryResult.itemDoesntGoIntoBag2;
