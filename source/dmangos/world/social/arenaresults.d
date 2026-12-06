@@ -12,6 +12,7 @@ import core.time : MonoTime, seconds;
 
 import dmangos.world.data.database : ArenaResultRecord;
 import dmangos.world.social.arenateam;
+import dmangos.world.social.guildmutation : GuildMutation;
 
 /// What a result does to `team`: its rating, games, wins and rank; its players' (the caller saves them).
 void applyResult(ArenaTeam team, const ref ArenaResultRecord r, ArenaTeams all)
@@ -93,12 +94,12 @@ struct ArenaResults
     /// One forfeit, as a guild change.
     static void applyForfeit(WorldContext world, const ref imported!"dmangos.world.data.database".ArenaForfeitRecord f)
     {
-        world.guildWriter.commit(world, {
-            world.database.markArenaForfeitApplied(f.realm, f.match, f.player);
-            auto team = world.guilds.arenaTeams.find(f.team);
+        world.guildWriter.commit(world, (ref GuildMutation m) {
+            m.database.markArenaForfeitApplied(f.realm, f.match, f.player);
+            auto team = m.guilds.arenaTeams.find(f.team);
             if (team is null || !.applyForfeit(team, f))
                 return; // disbanded, or the player gone from it, since
-            world.database.saveArenaTeamMember(team.id, *team.member(f.player));
+            m.database.saveArenaTeamMember(team.id, *team.member(f.player));
             world.guildWriter.arenaTeamChanged(world, team.id);
         });
     }
@@ -106,22 +107,22 @@ struct ArenaResults
     /// One result, as a guild change.
     static void apply(WorldContext world, const ref ArenaResultRecord r)
     {
-        world.guildWriter.commit(world, {
-            world.database.markArenaResultApplied(r.realm, r.match, r.team);
-            auto teams = world.guilds.arenaTeams;
+        world.guildWriter.commit(world, (ref GuildMutation m) {
+            m.database.markArenaResultApplied(r.realm, r.match, r.team);
+            auto teams = m.guilds.arenaTeams;
             auto team = teams.find(r.team);
             if (team is null)
                 return; // disbanded since
             applyResult(team, r, teams);
-            world.database.saveArenaTeam(team.record);
+            m.database.saveArenaTeam(team.record);
             foreach (p; r.players)
-                if (auto m = team.member(p))
-                    world.database.saveArenaTeamMember(team.id, *m);
+                if (auto member = team.member(p))
+                    m.database.saveArenaTeamMember(team.id, *member);
             world.guildWriter.arenaTeamChanged(world, team.id);
             const stats = imported!"dmangos.protocol.arena".arenaTeamStats(team.record);
             uint[] members;
-            foreach (ref m; team.members)
-                members ~= m.guid;
+            foreach (ref member; team.members)
+                members ~= member.guid;
             world.guildWriter.after(() {
                 foreach (low; members)
                     if (auto session = world.onlinePlayer(world.playerGuid(low)))
@@ -226,20 +227,20 @@ void distributeArenaPoints(imported!"dmangos.world.core.context".WorldContext wo
     import dmangos.log : info;
 
     size_t paid;
-    world.guildWriter.commit(world, {
-        auto teams = world.guilds.arenaTeams;
+    world.guildWriter.commit(world, (ref GuildMutation m) {
+        auto teams = m.guilds.arenaTeams;
         foreach (guid, points; weekPoints(teams))
         {
-            auto honor = world.database.loadHonor(guid).columns;
+            auto honor = m.database.loadHonor(guid).columns;
             honor.arenaCurrency += points;
-            world.database.saveHonor(guid, honor, null);
+            m.database.saveHonor(guid, honor, null);
             ++paid;
         }
         foreach (team; teams.all)
         {
-            world.database.saveArenaTeam(team.record);
-            foreach (ref m; team.members)
-                world.database.saveArenaTeamMember(team.id, m);
+            m.database.saveArenaTeam(team.record);
+            foreach (ref member; team.members)
+                m.database.saveArenaTeamMember(team.id, member);
             world.guildWriter.arenaTeamChanged(world, team.id);
         }
     });
