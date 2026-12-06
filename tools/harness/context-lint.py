@@ -1,61 +1,54 @@
 #!/usr/bin/env python3
 """The WorldContext ratchet (docs/ARCHITECTURE.md, "Dependencies").
 
-Counts, in each world and script module outside its unittest blocks, the uses of the world context (`context.`,
-`me.context.`, `world.context.`): what a module reaches through the context it holds instead of taking what it needs
-in its constructor. tools/harness/context-uses.txt records the count of each module. A module that uses it more than
-recorded fails; one that uses it less is reported, to lower its line (or drop it at 0). `--write` records the counts
-as they are.
+Records, for each world and script module outside its unittest blocks, the set of the world context's members
+(its services) it reaches: through a member of type WorldContext under any name (`context`, `world`, `host`), a local
+copying one, or a `context` reached through another (`me.context.groups`) (tools/harness/deps.py). Those reached in
+a constructor are wiring, kept apart. A member reached that is not recorded fails, though as many others were given
+up; a recorded one no longer reached is reported, to lower the line. `--write` records them.
 
     tools/harness/context-lint.py [--write]
 """
-import glob, os, re, sys
+import glob, os, sys
 
-from dsource import production_lines
+import deps
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.join(HERE, '..', '..')
 RECORD = os.path.join(HERE, 'context-uses.txt')
-USE = re.compile(r'\bcontext\.\w')
+SPELLING = deps.type_spelling('WorldContext', 'dmangos.world.core.context')
 
 
 def counts():
+    members = deps.class_members('WorldContext')
     found = {}
     paths = []
     for part in ('world', 'content', 'scripting'):
-        paths += glob.glob(os.path.join(REPO, 'source', 'dmangos', part, '**', '*.d'), recursive=True)
+        paths += glob.glob(os.path.join(deps.SOURCE, part, '**', '*.d'), recursive=True)
     for path in sorted(paths):
-        name = os.path.relpath(path, os.path.join(REPO, 'source', 'dmangos'))
+        name = os.path.relpath(path, deps.SOURCE)
         base = os.path.basename(path)
         if base.startswith('real') or 'test' in base or base == 'context.d':
             continue
-        n = len(USE.findall(production_lines(open(path).read())))
-        if n:
-            found[name] = n
+        text = deps.read_source(path)
+        wiring, used = deps.uses(text, deps.holders(text, SPELLING), members, chained=('context',))
+        if wiring or used:
+            found[name] = (used, wiring)
     return found
 
 
 def main():
     now = counts()
     if '--write' in sys.argv:
-        with open(RECORD, 'w') as f:
-            f.write('# The world context uses each module may have (tools/harness/context-lint.py): only ever lowered.\n')
-            for name, n in sorted(now.items()):
-                f.write('%s %d\n' % (name, n))
-        print('%d modules, %d uses recorded' % (len(now), sum(now.values())))
+        deps.write_record(RECORD, 'The world context members each module reaches', now)
+        print('%d modules, %d members recorded' % (len(now), sum(len(u) for u, _ in now.values())))
         return 0
-    recorded = {}
-    for line in open(RECORD):
-        if line.strip() and not line.startswith('#'):
-            name, n = line.split()
-            recorded[name] = int(n)
-    worse = [(name, n, recorded.get(name, 0)) for name, n in now.items() if n > recorded.get(name, 0)]
-    better = [(name, now.get(name, 0), n) for name, n in recorded.items() if now.get(name, 0) < n]
-    for name, n, was in sorted(worse):
-        print('%s: %d uses of the world context, recorded %d: take what it needs in its constructor instead' % (name, n, was))
-    for name, n, was in sorted(better):
-        print('%s: %d uses of the world context, recorded %d: lower its line in context-uses.txt' % (name, n, was))
-    print('%d modules use the world context, %d uses (recorded %d)' % (len(now), sum(now.values()), sum(recorded.values())))
+    recorded = deps.read_record(RECORD)
+    worse, better = deps.compare(now, recorded, 'the world context\'s', 'take what it needs in its constructor instead')
+    for line in worse + better:
+        print(line)
+    print('%d modules use the world context: %d members, %d at construction (recorded %d, %d)'
+          % (len(now), sum(len(u) for u, _ in now.values()), sum(len(w) for _, w in now.values()),
+             sum(len(u) for u, _ in recorded.values()), sum(len(w) for _, w in recorded.values())))
     return 1 if worse or better else 0
 
 

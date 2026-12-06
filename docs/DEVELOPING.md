@@ -107,8 +107,8 @@ add a field for it, and name the field in `Character`'s `PacketDispatch` list, w
 `@Handles` methods (a handler of the character screen goes to `WorldSession` instead).
 
 Its constructor's parameters are its dependencies, in plain sight in review. What it still reaches through `me` is
-counted by `tools/harness/reach-lint.py`: each part's members of `Character` are recorded in
-tools/harness/reach-uses.txt, and may only go down. Do not add a `mixin template` to `Character`: a mixin sees and can
+recorded by `tools/harness/reach-lint.py`: each part's set of `Character`'s members is in
+tools/harness/reach-uses.txt (those reached in its constructor apart), and may only shrink. Do not add a `mixin template` to `Character`: a mixin sees and can
 change everything the character has, and the ones left are being made parts (docs/DESIGN-AUDIT.md, C1).
 
 ### Read another DBC file

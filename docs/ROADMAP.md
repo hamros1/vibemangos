@@ -9,11 +9,12 @@
   picks its own database or changes another part's state. `WorldContext` keeps construction and tick order,
   `Character` the player's lifetime and packet dispatch; `InventoryOwner` and spells' `Caster` are the models. Each
   step is tested on its own; the lints become ratchets that are only lowered. In order:
-  1. **Correctness (before the surveys' remaining work):** `Groups` writes through the current (fenced) writer, not
+  1. **(Done, 2026-12-06.) Correctness (before the surveys' remaining work):** `Groups` writes through the current (fenced) writer, not
      the database it was built with (cluster fencing replaces `context.database` after); proc provenance goes with
      the cast (`CustomValues.by`), not `ClassRules.procAuraSpell`, which a nested proc clears; the achievement index,
      3.3.5a's quest XP table and the transport clock belong to their world (two worlds on one thread, each order).
-  2. **Lints that track dependencies:** the set of members (and context services) each module uses, by resolved
+  2. **(Done, 2026-12-06: `tools/harness/deps.py`; the records now 682 members of Character in 61 parts, 493 of
+     the context's in 73 modules, both more than the spellings counted.) Lints that track dependencies:** the set of members (and context services) each module uses, by resolved
      type, not a count of spellings; cases for qualified types, renamed fields, an equal-count swap, mixins; wiring at
      construction counted apart.
   3. **Small examples:** channel handlers on the `OnlinePlayer` role, a bound command delegate and a live setting;

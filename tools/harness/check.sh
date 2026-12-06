@@ -69,9 +69,11 @@ if grep -nE 'import dmangos\.(scripts|content)\.' $(find "$REPO"/source/dmangos/
 fi
 stage "encounter summons kept across a crash, or listed as not"
 python3 "$REPO/tools/harness/checkpoint-lint.py" || { echo "FAIL: a summon neither checkpointed nor listed in tools/harness/checkpoint-transient.txt"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
-stage "uses of the world context, against tools/harness/context-uses.txt"
+stage "the dependency ratchets read their cases right (tools/harness/test_deps.py)"
+(cd "$REPO/tools/harness" && python3 -m unittest -q test_deps 2>/dev/null) || { echo "FAIL: tools/harness/test_deps.py"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
+stage "the world context's members each module reaches, against tools/harness/context-uses.txt"
 python3 "$REPO/tools/harness/context-lint.py" || { echo "FAIL: the world context's uses changed (docs/ARCHITECTURE.md, \"Dependencies\")"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
-stage "Character members its parts reach back to, against tools/harness/reach-uses.txt"
+stage "Character's members each part reaches, against tools/harness/reach-uses.txt"
 python3 "$REPO/tools/harness/reach-lint.py" || { echo "FAIL: the members of Character its parts reach changed (docs/DESIGN-AUDIT.md, C1)"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 stage "no server opcode sent outside dmangos.protocol; its writers against tools/harness/protocol-uses.txt"
 python3 "$REPO/tools/harness/protocol-lint.py" || { echo "FAIL: the packets built outside dmangos.protocol changed (docs/PROTOCOL.md, \"The packet rule\")"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }

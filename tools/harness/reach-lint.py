@@ -1,67 +1,52 @@
 """The Character reach-back ratchet (design audit C1, docs/DESIGN-AUDIT.md).
 
-A part of a character (a class holding `Character me`) should take what it needs at construction, not reach
-back into the whole Character. This counts, in each world module that declares such a field, outside its unittest
-blocks, the distinct members it reaches as `me.<member>`. tools/harness/reach-uses.txt records each module's count
-and names. A module that reaches more members than recorded fails; one that reaches fewer is reported, to lower
-its line. `--write` records them as they are.
+A part of a character (a class holding a `Character`, under any name and any spelling of the type) should take what
+it needs at construction, not reach back into the whole Character. This records, for each world module outside its
+unittest blocks, the set of Character's members it reaches through what it holds (tools/harness/deps.py), and apart
+from them those it reaches in its constructors (wiring). A member reached that is not recorded fails, though as many
+others were given up; a recorded one no longer reached is reported, to lower the line. `--write` records them.
 
     tools/harness/reach-lint.py [--write]
 """
-import glob, os, re, sys
+import glob, os, sys
 
-from dsource import production_lines
+import deps
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.join(HERE, '..', '..')
 RECORD = os.path.join(HERE, 'reach-uses.txt')
-FIELD = re.compile(r'^\s*(?:private\s+|package(?:\([\w.]+\))?\s+)?Character\s+me\s*;', re.M)
-REACH = re.compile(r'\bme\.([A-Za-z_]\w*)')
+SPELLING = deps.type_spelling('Character', 'dmangos.world.character')
 
 
 def reaches():
+    members = deps.class_members('Character')
     found = {}
-    for path in sorted(glob.glob(os.path.join(REPO, 'source', 'dmangos', 'world', '**', '*.d'), recursive=True)):
-        name = os.path.relpath(path, os.path.join(REPO, 'source', 'dmangos'))
-        if '/tests/' in path:
+    for path in sorted(glob.glob(os.path.join(deps.SOURCE, 'world', '**', '*.d'), recursive=True)):
+        name = os.path.relpath(path, deps.SOURCE)
+        if '/tests/' in path or name == 'world/character/package.d':
             continue
-        text = production_lines(open(path).read())
-        if not FIELD.search(text):
+        text = deps.read_source(path)
+        held = deps.holders(text, SPELLING)
+        if not held:
             continue
-        found[name] = sorted(set(REACH.findall(text)))
+        wiring, used = deps.uses(text, held, members)
+        if wiring or used:
+            found[name] = (used, wiring)
     return found
 
 
 def main():
     now = reaches()
     if '--write' in sys.argv:
-        with open(RECORD, 'w') as f:
-            f.write('# The Character members each part reaches as `me.x` (tools/harness/reach-lint.py): only ever lowered.\n')
-            for name, members in sorted(now.items()):
-                f.write('%s %d %s\n' % (name, len(members), ' '.join(members)))
-        print('%d parts, %d members reached recorded' % (len(now), sum(len(m) for m in now.values())))
+        deps.write_record(RECORD, 'The Character members each part reaches', now)
+        print('%d parts, %d members reached recorded' % (len(now), sum(len(u) for u, _ in now.values())))
         return 0
-    recorded = {}
-    for line in open(RECORD):
-        if line.strip() and not line.startswith('#'):
-            fields = line.split()
-            recorded[fields[0]] = (int(fields[1]), set(fields[2:]))
-    worse, better = [], []
-    for name, members in now.items():
-        count, names = recorded.get(name, (0, set()))
-        if len(members) > count:
-            worse.append('%s: reaches %d members of Character, recorded %d (new: %s): hand it what it needs instead'
-                         % (name, len(members), count, ', '.join(sorted(set(members) - names)) or '?'))
-        elif len(members) < count:
-            better.append('%s: reaches %d members of Character, recorded %d: lower its line in reach-uses.txt'
-                          % (name, len(members), count))
-    for name, (count, _) in recorded.items():
-        if name not in now and count:
-            better.append('%s: no longer a part reaching back (recorded %d): drop its line' % (name, count))
-    for line in sorted(worse) + sorted(better):
+    recorded = deps.read_record(RECORD)
+    worse, better = deps.compare(now, recorded, 'Character', 'hand it what it needs instead')
+    for line in worse + better:
         print(line)
-    print('%d parts reach %d members of Character (recorded %d)'
-          % (len(now), sum(len(m) for m in now.values()), sum(c for c, _ in recorded.values())))
+    print('%d parts reach %d members of Character, %d at construction (recorded %d, %d)'
+          % (len(now), sum(len(u) for u, _ in now.values()), sum(len(w) for _, w in now.values()),
+             sum(len(u) for u, _ in recorded.values()), sum(len(w) for _, w in recorded.values())))
     return 1 if worse or better else 0
 
 
