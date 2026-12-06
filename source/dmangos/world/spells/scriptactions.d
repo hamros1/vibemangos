@@ -210,6 +210,12 @@ mixin template SpellScriptActions()
         return dmangos.world.spells.scriptactions.enemiesNear(scriptWorld(), of, range, into);
     }
 
+    EntityRef hostCreatureNearby(EntityRef of, uint entry, float range)
+    {
+        auto h = dmangos.world.spells.scriptactions.creatureHost(scriptWorld(), of);
+        return h is null ? EntityRef.init : h.hostCreatureNearby(entry, range);
+    }
+
     ActionResult hostAttack(EntityRef creature, EntityRef victim)
     {
         auto h = dmangos.world.spells.scriptactions.creatureHost(scriptWorld(), creature);

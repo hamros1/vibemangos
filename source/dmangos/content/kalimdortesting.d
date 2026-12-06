@@ -145,6 +145,7 @@ final class RecordingCreature : CreatureHost
     void hostDie() { note("die"); }
     bool hostChangeEntry(uint entry) { note("entry " ~ entry.to!string); return true; }
     EntityRef hostObjectNearby(uint entry, float) { return objects.get(entry, EntityRef.init); }
+    uint hostRespawnObjectsNear(uint, float, uint) { return 0; }
     ActionResult hostUseObject(EntityRef o) { note("use " ~ o.entry.to!string); return ActionResult.ok; }
     ActionResult hostRemoveAura(EntityRef, uint spell) { note("unaura " ~ spell.to!string); auras.remove(spell); return ActionResult.ok; }
     bool hostHasAuraType(EntityRef, uint, uint) { return false; }
@@ -365,6 +366,7 @@ final class RecordingObject : GameObjectHost
         return ActionResult.ok;
     }
     EntityRef hostObjectNearby(uint, float) { return EntityRef.init; }
+    uint hostRespawnObjectsNear(uint, float, uint) { return 0; }
     ActionResult hostObjectOpen(EntityRef, bool open) { did ~= open ? "open" : "close"; return ActionResult.ok; }
     ActionResult hostObjectFlags(EntityRef, uint flags, bool set)
     {

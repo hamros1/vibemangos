@@ -414,6 +414,7 @@ interface CreatureHost
     bool hostChangeEntry(uint entry);
     EntityRef hostObjectNearby(uint entry, float range);
     ActionResult hostUseObject(EntityRef object);
+    uint hostRespawnObjectsNear(uint entry, float range, uint seconds);
     ActionResult hostRemoveAura(EntityRef who, uint spell);
     bool hostHasAura(EntityRef who, uint spell);
     bool hostHasAuraType(EntityRef who, uint type, uint family);
@@ -752,6 +753,13 @@ struct CreatureContext
 
     /// Uses a door, button or cage near it: open for the object's own time, then closed again.
     ActionResult useObject(EntityRef object) { return host.hostUseObject(object); }
+
+    /// The game objects of `entry` within `range` yards of it that are not there (used up, or not there by
+    /// default: a scene's smoke and fire) come back for `seconds` (0: until their own respawn time says); how many.
+    uint respawnObjectsNear(uint entry, float range, uint seconds = 0)
+    {
+        return host.hostRespawnObjectsNear(entry, range, seconds);
+    }
 
     /// `spell`'s aura goes from `who` (itself, another creature here, a player).
     ActionResult removeAura(EntityRef who, uint spell) { return host.hostRemoveAura(who, spell); }
@@ -1808,6 +1816,7 @@ interface SpellHost
     ActionResult hostSay(EntityRef speaker, int textEntry, EntityRef target);
     ActionResult hostPlayVisual(EntityRef who, uint kit);
     size_t hostEnemiesNear(EntityRef of, float range, EntityRef[] into);
+    EntityRef hostCreatureNearby(EntityRef of, uint entry, float range);
     ActionResult hostAttack(EntityRef creature, EntityRef victim);
     bool hostInCombat(EntityRef who);
     ActionResult hostUnitFlags(EntityRef creature, uint flags, bool set);
@@ -1938,6 +1947,10 @@ struct SpellContext
     /// The living creatures within `range` yards of `of` that are its enemies (critters not), as many as
     /// `into` holds.
     size_t enemiesNear(EntityRef of, float range, EntityRef[] into) { return host.hostEnemiesNear(of, range, into); }
+
+    /// The nearest living creature of `entry` within `range` yards of creature `of` (a whistle's target, and the
+    /// boar that hears it); none if there is none, or `of` is not a creature here.
+    EntityRef creatureNearby(EntityRef of, uint entry, float range) { return host.hostCreatureNearby(of, entry, range); }
 
     /// A creature attacks `victim` (`AttackStart`).
     ActionResult attack(EntityRef creature, EntityRef victim) { return host.hostAttack(creature, victim); }

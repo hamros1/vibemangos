@@ -154,6 +154,7 @@ final class TestCreature : CreatureHost
     void hostMount(uint) {}
     void hostDie() { did ~= "die"; }
     EntityRef hostObjectNearby(uint, float) { return EntityRef.init; }
+    uint hostRespawnObjectsNear(uint, float, uint) { return 0; }
     ActionResult hostUseObject(EntityRef) { return ActionResult.ok; }
     bool hostHasAuraType(EntityRef, uint, uint) { return false; }
     bool hostHasAura(EntityRef, uint) { return false; }

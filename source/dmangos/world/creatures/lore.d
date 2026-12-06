@@ -9,7 +9,7 @@
  */
 module dmangos.world.creatures.lore;
 
-import dmangos.scripting.api : ActionResult, EntityRef, Waypoint;
+import dmangos.scripting.api : ActionResult, EntityRef, Location, Waypoint;
 import dmangos.scripting.registry : ScriptHandle, ScriptRuntime;
 import dmangos.world.character : Character;
 import dmangos.world.cluster.hooks : ClusterHooks;
@@ -68,6 +68,8 @@ interface CreatureLore : WorldEnvironment, IdSource
     bool usesOutdoorObjectQueue(Map map, uint entry, uint duration);
     bool queueOutdoorObject(Map map, uint entry, Position at, uint duration); /// ditto
     bool changeEntry(Creature creature, uint entry); /// `creature` becomes one of `entry`
+    /// The game objects of `entry` within `range` of `near` that are not there come back (for `seconds`); how many.
+    uint respawnObjectsNear(Map map, uint entry, Location near, float range, uint seconds);
     void sendCreatureHome(Map world, Creature c); /// `c` goes home (evades)
     void zoneUnderAttack(Map world, Creature defender, ulong attacker); /// `defender`'s zone hears it attacked
     void dungeonFight(uint instance, EntityRef creature, EntityRef enemy); /// a fight in a dungeon copy

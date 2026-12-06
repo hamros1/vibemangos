@@ -196,6 +196,7 @@ final class FakeCreature : CreatureHost
     void hostDie() {}
     bool hostChangeEntry(uint) { return true; }
     EntityRef hostObjectNearby(uint, float) { return EntityRef.init; }
+    uint hostRespawnObjectsNear(uint, float, uint) { return 0; }
     ActionResult hostUseObject(EntityRef) { return ActionResult.ok; }
     ActionResult hostRemoveAura(EntityRef, uint) { return ActionResult.ok; }
     bool hostHasAuraType(EntityRef, uint, uint) { return false; }

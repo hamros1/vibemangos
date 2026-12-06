@@ -1422,3 +1422,264 @@ struct Bessy
 
     void on(ref CreatureContext me, const ref Died e) { escort.fail(me); }
 }
+
+/**
+ * The Tuber Whistle (36652) of Shadowmoon Valley: blown at a tuber node (21347), it calls the nearest domesticated
+ * felboar within 40 yards of it there. The cores' estimate (ScriptDevAI's `spell_tuber_whistle`).
+ */
+@spell("spell_tuber_whistle")
+struct TuberWhistle
+{
+    enum uint felboar = 21_195, heard = 1;
+
+    void on(ref SpellContext it, const ref EffectHit e)
+    {
+        if (!e.caster.isPlayer || !e.target)
+            return;
+        if (const boar = it.creatureNearby(e.target, felboar, 40))
+            it.signal(boar, heard);
+    }
+}
+
+/**
+ * A domesticated felboar of Shadowmoon Valley: called by a player's Tuber Whistle it sniffs the air, runs to the
+ * nearest tuber node (21347), digs there (33334, twice, two seconds apart), turns up a Shadowmoon tuber (36462)
+ * and squeals, and two seconds on goes back. Spells, texts and times are the cores' estimate (ScriptDevAI's
+ * `npc_domesticated_felboar`); ours runs to the node nearest it, theirs to the one whistled at, and the tuber
+ * mound is not used up here.
+ */
+@creature("npc_domesticated_felboar")
+struct DomesticatedFelboar
+{
+    // own timers: its digging, not abilities in a fight
+    enum Step : ubyte { dig, tuber, back }
+    enum uint node = 21_347, unarmed = 33_334, tuber = 36_462, heard = 1, atNode = 1;
+    enum int sniff = -1_000_907, startDig = -1_000_908, squeal = -1_000_909;
+
+    Schedule!Step steps;
+    bool busy;
+
+    void on(ref CreatureContext me, const ref Signal e)
+    {
+        if (e.id != heard || busy || me.inCombat)
+            return;
+        Location at;
+        const spot = me.creatureNearby(node, 45);
+        if (!spot || !me.locationOf(spot, at))
+            return;
+        busy = true;
+        me.say(sniff);
+        me.moveTo(at, atNode, true);
+    }
+
+    void on(ref CreatureContext me, const ref MovementDone e)
+    {
+        if (e.point != atNode || !busy)
+            return;
+        me.castSelf(unarmed);
+        me.say(startDig);
+        steps.after(Step.dig, 2.seconds);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        final switch (step)
+        {
+        case Step.dig:
+            me.castSelf(unarmed);
+            steps.after(Step.tuber, 2.seconds);
+            return;
+        case Step.tuber:
+            me.castSelf(tuber);
+            me.say(squeal);
+            steps.after(Step.back, 2.seconds);
+            return;
+        case Step.back:
+            busy = false;
+            me.sendHome();
+            return;
+        }
+    }
+}
+
+/**
+ * A Skyguard prisoner of Skettis ("Escape from Skettis", 11085): caged at one of three places (its path joins at
+ * point 1, 20 or 34, by how high it is held), it is let out by the player who takes its quest and leads them away;
+ * two Skettis wing guards (21644) fall on it on each part (13, 27, 38), and where its part ends (18, 32, 45) it
+ * thanks the player, to their and their group's credit, and runs off. Points, texts, places and times are the cores'
+ * estimate (ScriptDevAI's `npc_skyguard_prisoner`).
+ */
+@creature("npc_skyguard_prisoner")
+struct SkyguardPrisoner
+{
+    enum uint quest = 11_085, cage = 185_952, wingGuard = 21_644, cageSummon = 41_147;
+    enum int thanksForHelp = -1_001_006, keepMoving = -1_001_007, thanksAgain = -1_001_008;
+    static immutable uint[3] cages = [41_136, 41_138, 41_141];
+    static immutable int[4] guardCries = [-1_001_009, -1_001_010, -1_001_011, -1_001_012];
+
+    Escort escort;
+
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        me.castSelf(cages[me.random(3)], true);
+        me.castSelf(cageSummon, true);
+        me.unitFlags(UnitFlag.immuneToNpc, true);
+    }
+
+    void on(ref CreatureContext me, const ref QuestAccepted e)
+    {
+        if (e.quest != quest || escort.active)
+            return;
+        me.setFaction(EscortFaction.neutralNeutralActive);
+        me.unitFlags(UnitFlag.immuneToNpc, false);
+        const z = me.location.z;
+        const from = z < 310 ? 19 : z < 320 ? 33 : 0; // (points 20, 34, 1)
+        escort.start(me, e.player, e.quest, false, from);
+        if (const door = me.objectNearby(cage, 10))
+            me.useObject(door);
+    }
+
+    void on(ref CreatureContext me, const ref MovementDone e)
+    {
+        const point = escort.reached(me, e);
+        if (point == uint.max)
+            return;
+        switch (point + 1) // (the path's own numbers)
+        {
+        case 1, 20, 34: me.say(thanksForHelp, escort.player); break;
+        case 13: guards(me, Location(-4179.043, 3081.007, 328.28, 4.51), Location(-4181.61, 3081.289, 328.32, 4.52)); break;
+        case 27: guards(me, Location(-3653.75, 3750.8, 302.101, 2.11185), Location(-3649.91, 3754.08, 303.007, 2.3911)); break;
+        case 38: guards(me, Location(-3680.32, 3318.81, 311.501, 1.55334), Location(-3677.91, 3317.93, 311.573, 1.48353)); break;
+        case 14, 28, 39: me.say(keepMoving); break;
+        case 18, 32, 45:
+            me.say(thanksAgain, escort.player);
+            escort.run = true;
+            me.groupQuestEvent(escort.player, quest);
+            break;
+        case 19, 33, 46: me.despawn(); break;
+        default: break;
+        }
+    }
+
+    void guards(ref CreatureContext me, Location first, Location second)
+    {
+        foreach (at; [first, second])
+            me.sayOther(me.summon(wingGuard, at, 60_000, me.self), guardCries[me.random(4)]);
+    }
+
+    void on(ref CreatureContext me, const ref Died e) { escort.fail(me); }
+}
+
+/**
+ * Drijya of Netherstorm ("Sabotage the Warp-Gate!", 10310): he leads the player down to the warp gate and sets
+ * charges at its three pylons (points 8, 13, 18), a wait each while the Legion comes at him from the teleporter
+ * (six terror imps 20399, three Legion shocktroopers 20402, one Legion destroyer 20403); each pylon smokes when he is
+ * done, at 20 the teleporter blows up (30934; its fire and smoke), and at the end he thanks the player, to their and
+ * their group's credit. Points, texts, spells and times are the cores' estimate (ScriptDevAI's `npc_drijya`).
+ */
+@creature("npc_drijya")
+struct Drijya
+{
+    // own timers: the Legion's waves at each pylon, not abilities in a fight
+    enum Step : ubyte { wave, done }
+    enum uint quest = 10_310, trigger = 20_296, explosion = 30_934, fire = 183_987, smoke = 183_988, emoteWork = 233;
+    enum uint imp = 20_399, trooper = 20_402, destroyer = 20_403;
+    enum int prepare = -1_000_968, brisk = -1_000_969, firstPylon = -1_000_970, keepThemOff = -1_000_971,
+        pylonOne = -1_000_972, pylonTwo = -1_000_973, thatShouldDoIt = -1_000_974, getOut = -1_000_975,
+        thanks = -1_000_976;
+
+    Escort escort;
+    Schedule!Step steps;
+    uint waveEntry, waveLeft;
+    uint waveEveryMs;
+    bool yelled;
+
+    void on(ref CreatureContext me, const ref QuestAccepted e)
+    {
+        if (e.quest != quest || escort.active)
+            return;
+        me.setFaction(EscortFaction.neutralNeutralPassive);
+        me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, true);
+        escort.start(me, e.player, e.quest);
+    }
+
+    void on(ref CreatureContext me, const ref EnteredCombat e)
+    {
+        if (escort.paused && !yelled)
+        {
+            yelled = true;
+            me.say(keepThemOff);
+        }
+    }
+
+    void on(ref CreatureContext me, const ref MovementDone e)
+    {
+        const point = escort.reached(me, e);
+        if (point == uint.max)
+            return;
+        switch (point + 1) // (the path's own numbers)
+        {
+        case 1:
+            me.say(prepare, escort.player);
+            escort.run = true;
+            break;
+        case 2: me.say(brisk); break;
+        case 6: me.say(firstPylon); break;
+        case 8: charge(me, imp, 6, 3500); break;
+        case 13: charge(me, trooper, 3, 6000); break;
+        case 18: charge(me, destroyer, 1, 0); break;
+        case 9, 14, 19:
+            me.face(escort.player);
+            me.respawnObjectsNear(smoke, 10, 300);
+            me.say(point + 1 == 9 ? pylonOne : point + 1 == 14 ? pylonTwo : thatShouldDoIt);
+            me.emoteState(0);
+            break;
+        case 20:
+            if (const at = me.creatureNearby(trigger, 40))
+                me.castSpell(explosion, at, true);
+            me.respawnObjectsNear(fire, 25, 300);
+            me.respawnObjectsNear(smoke, 25, 300);
+            break;
+        case 21: me.say(getOut); break;
+        case 24: escort.run = false; break;
+        case 28:
+            me.say(thanks, escort.player);
+            me.groupQuestEvent(escort.player, quest);
+            break;
+        default: break;
+        }
+    }
+
+    /// He works at a pylon a minute while `count` of `entry` come at him, the first in 15 seconds.
+    void charge(ref CreatureContext me, uint entry, uint count, uint everyMs)
+    {
+        escort.paused = true;
+        yelled = false;
+        me.emoteState(emoteWork);
+        waveEntry = entry;
+        waveLeft = count;
+        waveEveryMs = everyMs;
+        steps.after(Step.wave, 15.seconds);
+        steps.after(Step.done, 60.seconds);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        final switch (step)
+        {
+        case Step.wave:
+            Location at = me.location;
+            if (const from = me.creatureNearby(trigger, 40))
+                me.locationOf(from, at);
+            me.summon(waveEntry, at, 60_000, me.self);
+            if (--waveLeft)
+                steps.after(Step.wave, waveEveryMs.msecs);
+            return;
+        case Step.done:
+            escort.paused = false;
+            return;
+        }
+    }
+
+    void on(ref CreatureContext me, const ref Died e) { escort.fail(me); }
+}

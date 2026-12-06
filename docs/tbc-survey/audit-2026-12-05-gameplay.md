@@ -87,8 +87,10 @@ Fixed:
   the marksmen's practice shots), Dawnblade blood knights (not their sparring), Razorthorn ravagers (not charmed).
   Blade's Edge's Evergrove druids and Bloodmaul dire wolves, Shadowmoon's mature and enslaved Netherwing drakes.
   Escorts: Kayra Longmane, Akuno, Magwin, the Nagrand captives, Isla Starmane, Earthmender Wilda (not the water
-  spirits following her), Bessy. Thirty-one of the 105 unwritten script names; the rest need more (the felboars'
-  tuber whistle, the Skyguard prisoner's three paths, Drijya's warp gate, events). 1.5's command 51 (14 rows) changes a CMaNGOS formation's shape or spread; ours are
+  spirits following her), Bessy, the Skyguard prisoners (its path joined partway: `Escort.start`'s `from`), Drijya
+  (the pylons' smoke: `CreatureContext.respawnObjectsNear`), the domesticated felboars and their Tuber Whistle
+  (`SpellContext.creatureNearby`). Thirty-five of the 105 unwritten script names; the rest are events (the Headless
+  Horseman's fires, the Black Temple's battle fighters, the Sun's Reach reclamation) and one-offs. 1.5's command 51 (14 rows) changes a CMaNGOS formation's shape or spread; ours are
   fixed by `spawn_group_formation`, so it stays open.
 
 - 3.2 in part, in world PvP's cluster service beside the Eastern Plaguelands' towers, each capture point by its own

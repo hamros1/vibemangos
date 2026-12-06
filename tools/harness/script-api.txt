@@ -264,6 +264,7 @@ dmangos.scripting.api.CreatureContext.reactState function FE7dmangos9scripting3a
 dmangos.scripting.api.CreatureContext.relay function FiS7dmangos9scripting3api9EntityRefZv id:i target:S7dmangos9scripting3api9EntityRef=EntityRef(0LU)
 dmangos.scripting.api.CreatureContext.removeAura function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx12ActionResult who:S7dmangos9scripting3api9EntityRef spell:k
 dmangos.scripting.api.CreatureContext.resetThreat function FZv
+dmangos.scripting.api.CreatureContext.respawnObjectsNear function FkfkZk entry:k range:f seconds:k=0u
 dmangos.scripting.api.CreatureContext.restoreEquipment function FZv
 dmangos.scripting.api.CreatureContext.restoreNpcFlags function FZv
 dmangos.scripting.api.CreatureContext.rooted function FbZv on:b
@@ -392,6 +393,7 @@ dmangos.scripting.api.CreatureHost.hostRandomTarget function FZS7dmangos9scripti
 dmangos.scripting.api.CreatureHost.hostReactState function FE7dmangos9scripting3api8ReactionZv state:E7dmangos9scripting3api8Reaction
 dmangos.scripting.api.CreatureHost.hostRelay function FiS7dmangos9scripting3api9EntityRefZv id:i target:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureHost.hostRemoveAura function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx12ActionResult who:S7dmangos9scripting3api9EntityRef spell:k
+dmangos.scripting.api.CreatureHost.hostRespawnObjectsNear function FkfkZk entry:k range:f seconds:k
 dmangos.scripting.api.CreatureHost.hostRestoreEquipment function FZv
 dmangos.scripting.api.CreatureHost.hostRestoreNpcFlags function FZv
 dmangos.scripting.api.CreatureHost.hostRooted function FbZv on:b
@@ -789,6 +791,7 @@ dmangos.scripting.api.SpellContext.castHighestRank function FS7dmangos9scripting
 dmangos.scripting.api.SpellContext.castSpell function FS7dmangos9scripting3api9EntityRefkQBibZEQBnQBiQBb12ActionResult caster:S7dmangos9scripting3api9EntityRef spell:k target:S7dmangos9scripting3api9EntityRef triggered:b=true
 dmangos.scripting.api.SpellContext.consume function FZv
 dmangos.scripting.api.SpellContext.consumed function xFNdZb
+dmangos.scripting.api.SpellContext.creatureNearby function FS7dmangos9scripting3api9EntityRefkfZQBk of:S7dmangos9scripting3api9EntityRef entry:k range:f
 dmangos.scripting.api.SpellContext.damage function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx12ActionResult target:S7dmangos9scripting3api9EntityRef amount:k
 dmangos.scripting.api.SpellContext.damageMultiplier function FhZf effect:h
 dmangos.scripting.api.SpellContext.despawn function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx12ActionResult creature:S7dmangos9scripting3api9EntityRef delayMs:k=0u
@@ -845,6 +848,7 @@ dmangos.scripting.api.SpellHost.hostAttack function FS7dmangos9scripting3api9Ent
 dmangos.scripting.api.SpellHost.hostCastCustom function FS7dmangos9scripting3api9EntityRefkQBiG3ihZEQBqQBlQBe12ActionResult caster:S7dmangos9scripting3api9EntityRef spell:k target:S7dmangos9scripting3api9EntityRef values:G3i which:h
 dmangos.scripting.api.SpellHost.hostCastFrom function FS7dmangos9scripting3api9EntityRefkQBibZEQBnQBiQBb12ActionResult caster:S7dmangos9scripting3api9EntityRef spell:k target:S7dmangos9scripting3api9EntityRef triggered:b
 dmangos.scripting.api.SpellHost.hostCastHighestRank function FS7dmangos9scripting3api9EntityRefkbZEQBkQBfQy12ActionResult who:S7dmangos9scripting3api9EntityRef firstRank:k resetCooldown:b
+dmangos.scripting.api.SpellHost.hostCreatureNearby function FS7dmangos9scripting3api9EntityRefkfZQBk of:S7dmangos9scripting3api9EntityRef entry:k range:f
 dmangos.scripting.api.SpellHost.hostDamage function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx12ActionResult target:S7dmangos9scripting3api9EntityRef amount:k
 dmangos.scripting.api.SpellHost.hostDamageMultiplier function FhZf effect:h
 dmangos.scripting.api.SpellHost.hostDespawn function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx12ActionResult creature:S7dmangos9scripting3api9EntityRef delayMs:k
@@ -894,8 +898,8 @@ dmangos.scripting.api.SpellRule.channelPulseEffect variable g
 dmangos.scripting.api.SpellRule.effectChances variable G3h
 dmangos.scripting.api.SpellRule.facesTaunter variable b
 dmangos.scripting.api.SpellRule.harmsFriendsAround variable b
-dmangos.scripting.api.SpellRule.npcCharmControlsPlayer variable b
 dmangos.scripting.api.SpellRule.keptThroughCrash variable b
+dmangos.scripting.api.SpellRule.npcCharmControlsPlayer variable b
 dmangos.scripting.api.SpellRule.pausesWithFight variable b
 dmangos.scripting.api.SpellRule.savedEachTick variable b
 dmangos.scripting.api.SpellRule.spell variable k
@@ -1013,7 +1017,7 @@ dmangos.scripting.escort.Escort.quest variable k
 dmangos.scripting.escort.Escort.reached function FKS7dmangos9scripting3api15CreatureContextKxSQBqQBlQBe12MovementDoneZk me:S7dmangos9scripting3api15CreatureContext e:xS7dmangos9scripting3api12MovementDone
 dmangos.scripting.escort.Escort.run variable b
 dmangos.scripting.escort.Escort.runScripts variable b
-dmangos.scripting.escort.Escort.start function FKS7dmangos9scripting3api15CreatureContextSQBoQBjQBc9EntityRefkbZv me:S7dmangos9scripting3api15CreatureContext player:S7dmangos9scripting3api9EntityRef quest:k run:b=false
+dmangos.scripting.escort.Escort.start function FKS7dmangos9scripting3api15CreatureContextSQBoQBjQBc9EntityRefkbkZv me:S7dmangos9scripting3api15CreatureContext player:S7dmangos9scripting3api9EntityRef quest:k run:b=false from:k=0u
 dmangos.scripting.escort.Escort.tick function FKS7dmangos9scripting3api15CreatureContextiZv me:S7dmangos9scripting3api15CreatureContext ms:i
 dmangos.scripting.escort.Escort.waitLeft variable i
 dmangos.scripting.escort.Escort.waiting variable b
