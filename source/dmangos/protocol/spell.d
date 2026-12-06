@@ -589,19 +589,44 @@ Packet talentsInfo(uint unspent, const(TalentRank)[] ranks, const ushort[6] glyp
 void putTalentGroups(ref ByteWriter w, uint unspent, const(TalentRank)[] ranks,
     const ushort[6] glyphs = [0, 0, 0, 0, 0, 0]) pure @safe
 {
+    putTalentGroups(w, unspent, [TalentGroup(ranks, glyphs)], 0);
+}
+
+/// A talent group (3.3.5a's dual specialization): its ranks and its six glyphs.
+struct TalentGroup
+{
+    const(TalentRank)[] ranks;
+    ushort[6] glyphs;
+}
+
+/// ditto: `groups` (one or two, in order), `active` the one in use
+void putTalentGroups(ref ByteWriter w, uint unspent, const(TalentGroup)[] groups, ubyte active) pure @safe
+{
     w.put(unspent);
-    w.put(ubyte(1)); // one group
-    w.put(ubyte(0)); // the first active
-    w.put(cast(ubyte) ranks.length);
-    foreach (r; ranks)
+    w.put(cast(ubyte) groups.length);
+    w.put(active);
+    foreach (ref g; groups)
     {
-        w.put(r.talentId);
-        w.put(r.rank);
+        w.put(cast(ubyte) g.ranks.length);
+        foreach (r; g.ranks)
+        {
+            w.put(r.talentId);
+            w.put(r.rank);
+        }
+        enum ubyte glyphSlots = 6;
+        w.put(glyphSlots);
+        foreach (glyph; g.glyphs)
+            w.put(glyph);
     }
-    enum ubyte glyphSlots = 6;
-    w.put(glyphSlots);
-    foreach (glyph; glyphs)
-        w.put(glyph);
+}
+
+/// `SMSG_TALENTS_INFO` (3.3.5a) of a player of two talent groups (`putTalentGroups`)
+Packet talentGroupsInfo(uint unspent, const(TalentGroup)[] groups, ubyte active)
+{
+    ByteWriter w;
+    w.put(ubyte(0)); // not a pet's
+    putTalentGroups(w, unspent, groups, active);
+    return Packet(Opcode.SMSG_TALENTS_INFO, w.data);
 }
 
 /// A worn item as 3.3.5a's inspect shows it (the client's `ReadInspectItems`, baaronz/decomp Player_C.cpp).

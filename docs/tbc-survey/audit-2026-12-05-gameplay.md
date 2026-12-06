@@ -39,6 +39,10 @@ Fixed:
 - 1.8 done: Pain Suppression has no threat effect in 2.4.3's Spell.dbc (it reduces damage taken only).
 - 1.5: commands 13 (activate: doors, buttons, traps, custom animations; goobers are left), 27 (game object lock
   state), 41 (respawn), 43 (reset a door or button) and 47 (interrupt) too.
+- 3.1: the Eye of the Storm (`instances/eyeofthestorm.d`): four towers taken by standing at them (the capture
+  points' radius, band and times from their objects; the bar's speed between them our reading), resources every two
+  seconds (1, 2, 5, 10), the flag (75, 85, 100, 500 by towers held), 2,000 to win (3.3.5a 1,600); the tick, the flag's
+  ten seconds and the honor intervals the cores' estimate.
 
 Open: 1.5's other commands, 1.11, 3.1–3.3, 3.10's main tank and assist (group state
 the cluster carries), the rest of 3.11 and 3.12.

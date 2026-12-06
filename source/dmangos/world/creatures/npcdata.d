@@ -60,6 +60,7 @@ enum GossipOption : uint
     armorer = 15,
     unlearnTalents = 16,
     unlearnPetSkills = 17,
+    learnDualSpec = 18, /// 3.3.5a
     bot = 99,
 }
 

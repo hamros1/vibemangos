@@ -1022,6 +1022,10 @@ interface WorldDatabase
     @DatabaseRead uint[6] loadGlyphs(uint player);
     /// ditto: the one in `slot` (0: none)
     @Queued @OwnedBy("player") void saveGlyph(uint player, uint slot, uint glyph);
+    /// `dmangos_talent_group`: 3.3.5a's dual specialization of `player` (`Talents.groupsState`; null: one group).
+    @DatabaseRead string loadTalentGroups(uint player);
+    /// ditto
+    @Queued @OwnedBy("player") @Replaces void saveTalentGroups(uint player, string state);
     @DatabaseRead string loadPlayerSummons(uint player);
     @Queued @Replaces void savePlayerSummons(uint player, string state);
     /// Update position and active effects atomically when they describe the same transition.
@@ -3927,6 +3931,18 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
     uint[6][uint] glyphs; /// `dmangos_character_glyph`, by player
 
     uint[6] loadGlyphs(uint player) { return glyphs.get(player, (uint[6]).init); }
+
+    string[uint] talentGroups; /// `dmangos_talent_group`, by player
+
+    string loadTalentGroups(uint player) { return talentGroups.get(player, null); }
+
+    void saveTalentGroups(uint player, string state)
+    {
+        if (state.length)
+            talentGroups[player] = state;
+        else
+            talentGroups.remove(player);
+    }
 
     void saveGlyph(uint player, uint slot, uint glyph)
     {

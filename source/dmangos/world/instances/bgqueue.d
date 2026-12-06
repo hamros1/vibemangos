@@ -37,17 +37,18 @@ enum BattlegroundType : ubyte
     nagrandArena = 4,     /// 2.4.3's arenas (`BattlemasterList.dbc`)
     bladesEdgeArena = 5,
     allArenas = 6,        /// what an arena battlemaster queues for: a match goes to one of the three
+    eyeOfTheStorm = 7,    /// 2.4.3
     ruinsOfLordaeron = 8,
 }
 
-/// The types each version knows (an array's length; 2.4.3's 7, the Eye of the Storm, is not played yet).
+/// The types each version knows (an array's length).
 enum uint battlegroundTypeCount = imported!"dmangos.clientversion".isTbc ? 9 : 4;
 
 /// Each type's map.
 immutable uint[battlegroundTypeCount] battlegroundMaps = () {
     uint[battlegroundTypeCount] maps;
     static if (imported!"dmangos.clientversion".isTbc)
-        maps = [0, 30, 489, 529, 559, 562, 0, 0, 572];
+        maps = [0, 30, 489, 529, 559, 562, 0, 566, 572];
     else
         maps = [0, 30, 489, 529];
     return maps;

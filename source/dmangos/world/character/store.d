@@ -633,6 +633,7 @@ final class CharacterStatements
         preparePartySummonOffers();
         prepareEquipmentSets();
         prepareGlyphs();
+        prepareTalentGroups();
         static foreach (kind; checkpointed)
             prepareServiceCheckpoints!kind();
         prepareBattlegroundCheckpoints();
@@ -2252,6 +2253,29 @@ final class CharacterStatements
             characters.execute!"DELETE FROM dmangos_character_glyph WHERE player = ? AND slot = ?"(player, slot);
     }
 
+    void prepareTalentGroups()
+    {
+        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_talent_group ("
+            ~ "player INT UNSIGNED NOT NULL PRIMARY KEY, state TEXT CHARACTER SET ascii NOT NULL) ENGINE=InnoDB")();
+    }
+
+    /// 3.3.5a: `player`'s dual specialization (null: one group)
+    string loadTalentGroups(uint player)
+    {
+        const rows = characters.query!"SELECT state FROM dmangos_talent_group WHERE player = ?"(player);
+        return rows.length ? rows[0].get!string(0) : null;
+    }
+
+    /// ditto
+    void saveTalentGroups(uint player, string state)
+    {
+        if (state.length)
+            characters.execute!("INSERT INTO dmangos_talent_group (player, state) VALUES (?, ?) "
+                ~ "ON DUPLICATE KEY UPDATE state = VALUES(state)")(player, state);
+        else
+            characters.execute!"DELETE FROM dmangos_talent_group WHERE player = ?"(player);
+    }
+
     void preparePartySummonOffers()
     {
         characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_party_summon_offer ("
@@ -3363,6 +3387,7 @@ final class CharacterStatements
                 "DELETE FROM gm_tickets WHERE author_guid = ?",
                 "DELETE FROM dmangos_equipment_set WHERE player = ?",
                 "DELETE FROM dmangos_character_glyph WHERE player = ?",
+                "DELETE FROM dmangos_talent_group WHERE player = ?",
             ])
                 executeWithGuid!statement(guid);
             characters.execute!("UPDATE gm_tickets SET assignee_guid = 0, assignee_name = '', status = CASE WHEN "
