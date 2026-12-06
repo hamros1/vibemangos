@@ -435,6 +435,14 @@ final class ClassRules
     package CustomValues pendingCustom; /// for the next `Casting` made (`castSpell`)
     package CustomValues effectCustom;  /// the cast whose effects are being done has these
 
+    /// `effectCustom` is `custom` now (a cast's effects begin); what it was, to be put back after.
+    package CustomValues swapCustom(CustomValues custom)
+    {
+        auto outer = effectCustom;
+        effectCustom = custom;
+        return outer;
+    }
+
     /// `spell` cast triggered at `targets`, its effects' amounts `custom`'s where it has them.
     package(dmangos.world) SpellCastResult castCustom(const(SpellInfo)* spell, SpellTargets targets, CustomValues custom)
     {
@@ -918,7 +926,7 @@ final class ClassRules
         enum uint shadowguard = 28376;
         if (spell.id == shadowguard)
         {
-            if (const by = procAuraSpell !is null ? procAuraSpell : effectCustom.by)
+            if (const by = effectCustom.by) // (the proc's aura goes with its cast)
                 if (const damage = rankSpell(shadowguardDamage, by.id))
                     castCustom(damage, targetGuid);
             return true;
@@ -975,7 +983,7 @@ final class ClassRules
             return false;
         case SpellFamily.priest:
             enum uint touchOfWeakness = 28598;
-            const by = procAuraSpell !is null ? procAuraSpell : effectCustom.by;
+            const by = effectCustom.by;
             if (spell.id == touchOfWeakness && by !is null)
             {
                 if (const curse = rankSpell(touchOfWeaknessCurse, by.id))
@@ -2090,7 +2098,6 @@ final class ClassRules
     // Procs (`HandleProcTriggerSpellAuraProc`, `HandleDummyAuraProc`, `HandleOverrideClassScriptAuraProc`)
     // -----------------------------------------------------------------------
 
-    package const(SpellInfo)* procAuraSpell; /// the aura whose proc is being cast (`m_triggeredByAuraSpell`)
 
     /**
      * A Proc Trigger Spell aura procced: what it casts by the class rules (`c` holds the spell's own: its trigger at

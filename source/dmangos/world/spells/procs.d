@@ -382,9 +382,6 @@ final class Procs
         foreach (c; casts)
             if (const spell = env.worldData.spells.spell(c.spell))
             {
-                me.classRules.procAuraSpell = c.by;
-                scope (exit)
-                    me.classRules.procAuraSpell = null;
                 auto custom = c.custom;
                 custom.by = c.by;
                 if (other.replica !is null && c.target == other.combatGuid && !me.map.unit(c.target))

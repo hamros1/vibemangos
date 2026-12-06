@@ -630,6 +630,9 @@ struct SpawnDataTemplate
 
 final class WorldData
 {
+    /// 3.3.5a's quest experience by quest level and difficulty (`QuestXP.dbc`; `dmangos.world.character.quests.questXp`).
+    uint[10][] questXpTable;
+
     /// 2.4.3's game tables, from the client data (`ClientData.tables`): what the players' stats read.
     imported!"dmangos.world.data.clientdata".GameTables gameTables;
     /// 2.4.3: TBC-DB's `spell_group_spell`, a spell's groups, and `spell_group`'s rule of each (1: one of the group
@@ -891,20 +894,18 @@ final class WorldData
         static if (imported!"dmangos.clientversion".isTbc)
             data.loadSpellGroups(world);
         static if (imported!"dmangos.clientversion".isWotlk)
-            loadQuestXp(client);
+            data.questXpTable = questXpOf(client);
         return data;
     }
 
-    /// 3.3.5a: the client's quest experience (`questXpTable`).
+    /// 3.3.5a: the client's quest experience (`QuestXP.dbc`), by quest level and difficulty.
     static if (imported!"dmangos.clientversion".isWotlk)
-    private static void loadQuestXp(const ClientData client)
+    private static uint[10][] questXpOf(const ClientData client)
     {
-        import dmangos.world.character.quests : questXpTable;
-
         auto table = new uint[10][](client.questXp.idLimit);
         foreach (ref row; client.questXp.rows)
             table[row.level] = row.byDifficulty;
-        questXpTable = table;
+        return table;
     }
 
     /// Reads the tables from a world database. `client` is needed to validate create skills.
