@@ -9,6 +9,10 @@
  */
 module dmangos.world.gm.npcediting;
 
+import dmangos.world.gm.call;
+import dmangos.world.data.worlddata : WorldData;
+import dmangos.world.data.database : WorldDatabase;
+
 import std.format : format;
 
 import dmangos.world.character : Character;
@@ -50,41 +54,41 @@ private bool editSpawn(Character gm, string what, scope void delegate(ref Creatu
 }
 
 /// `.npc move`: the selected creature's spawn where you stand, facing as you face.
-bool handleNpcMoveCommand(Character gm)
+Result handleNpcMoveCommand(GmCall gm)
 {
-    const at = gm.state.position;
-    return gm.editSpawn(format!"moved to %.2f %.2f %.2f"(at.x, at.y, at.z), (ref CreatureSpawn s) {
-        s.map = gm.state.mapId;
+    const at = gm.self.state.position;
+    return (gm.self.editSpawn(format!"moved to %.2f %.2f %.2f"(at.x, at.y, at.z), (ref CreatureSpawn s) {
+        s.map = gm.self.state.mapId;
         s.x = at.x;
         s.y = at.y;
         s.z = at.z;
         s.orientation = at.orientation;
-    });
+    })) ? Result.done : Result.syntax;
 }
 
 /// `.npc spawntime <seconds> [max]`: the selected creature's respawn time (between the two).
-bool handleNpcSpawnTimeCommand(Character gm, uint seconds, Nullable!uint most)
+Result handleNpcSpawnTimeCommand(GmCall gm, uint seconds, Nullable!uint most)
 {
     const top = most.isNull || most.get < seconds ? seconds : most.get;
-    return gm.editSpawn(format!"respawns in %s to %s s"(seconds, top), (ref CreatureSpawn s) {
+    return (gm.self.editSpawn(format!"respawns in %s to %s s"(seconds, top), (ref CreatureSpawn s) {
         s.respawnSeconds = seconds;
         s.respawnSecondsMax = top;
-    });
+    })) ? Result.done : Result.syntax;
 }
 
 /// `.npc wander <yards>`: how far the selected creature wanders (0: it stands; more: it wanders at random).
-bool handleNpcWanderCommand(Character gm, float yards)
+Result handleNpcWanderCommand(GmCall gm, float yards)
 {
     if (yards < 0 || yards > 100)
-        return false;
-    return gm.editSpawn(yards > 0 ? format!"wanders %.1f yards"(yards) : "stands", (ref CreatureSpawn s) {
+        return Result.syntax;
+    return (gm.self.editSpawn(yards > 0 ? format!"wanders %.1f yards"(yards) : "stands", (ref CreatureSpawn s) {
         s.wanderDistance = yards;
         s.movementType = yards > 0 ? 1 : 0;
-    });
+    })) ? Result.done : Result.syntax;
 }
 
 /// `.npc movetype <idle|random|waypoint>`: how the selected creature moves (waypoint: its saved path).
-bool handleNpcMoveTypeCommand(Character gm, string type)
+Result handleNpcMoveTypeCommand(GmCall gm, string type)
 {
     uint movement;
     switch (type)
@@ -99,58 +103,58 @@ bool handleNpcMoveTypeCommand(Character gm, string type)
         movement = 2;
         break;
     default:
-        return false;
+        return Result.syntax;
     }
-    return gm.editSpawn("moves " ~ type, (ref CreatureSpawn s) {
+    return (gm.self.editSpawn("moves " ~ type, (ref CreatureSpawn s) {
         s.movementType = movement;
         if (movement == 1 && s.wanderDistance == 0)
             s.wanderDistance = 5;
-    });
+    })) ? Result.done : Result.syntax;
 }
 
 /// `.npc faction <id>`: the faction of the selected creature's template (every creature of its entry, as each
 /// respawns; this one at once).
-bool handleNpcFactionCommand(Character gm, uint faction)
+Result handleNpcFactionCommand(GmCall gm, WorldData worldData, WorldDatabase database, uint faction)
 {
     import dmangos.world.objects.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
 
-    auto creature = gm.selectionAsCreature();
+    auto creature = gm.self.selectionAsCreature();
     if (creature is null)
-        return true;
-    if (gm.env.clientData.factionTemplates.lookup(faction) is null)
+        return Result.done;
+    if (gm.clientData.factionTemplates.lookup(faction) is null)
     {
-        gm.redSystemMessage(format!"No faction template %s."(faction));
-        return true;
+        gm.fail(format!"No faction template %s."(faction));
+        return Result.done;
     }
     const t = creature.template_;
-    gm.env.worldDatabase.updateCreatureLook(t.entry, faction, t.modelId1);
-    if (auto edited = gm.env.worldData.creatureTemplates.edit(t.entry))
+    database.updateCreatureLook(t.entry, faction, t.modelId1);
+    if (auto edited = worldData.creatureTemplates.edit(t.entry))
         edited.faction = faction;
     creature.values.set!UNIT_FIELD_FACTIONTEMPLATE(faction);
-    gm.greenSystemMessage(format!"%s (%s) has faction %s now."(t.name, t.entry, faction));
-    gm.gmLog(format!"set the faction of creature %s to %s"(t.entry, faction));
-    return true;
+    gm.ok(format!"%s (%s) has faction %s now."(t.name, t.entry, faction));
+    gm.log(format!"set the faction of creature %s to %s"(t.entry, faction));
+    return Result.done;
 }
 
 /// `.npc model <display-id>`: the model of the selected creature's template (its only one: every creature of its
 /// entry, as each respawns; this one at once).
-bool handleNpcModelCommand(Character gm, uint model)
+Result handleNpcModelCommand(GmCall gm, WorldData worldData, WorldDatabase database, uint model)
 {
     import dmangos.world.objects.updatefields : UNIT_FIELD_DISPLAYID, UNIT_FIELD_NATIVEDISPLAYID;
 
-    auto creature = gm.selectionAsCreature();
+    auto creature = gm.self.selectionAsCreature();
     if (creature is null || model == 0)
-        return creature is null;
+        return (creature is null) ? Result.done : Result.syntax;
     const t = creature.template_;
-    gm.env.worldDatabase.updateCreatureLook(t.entry, t.faction, model);
-    if (auto edited = gm.env.worldData.creatureTemplates.edit(t.entry))
+    database.updateCreatureLook(t.entry, t.faction, model);
+    if (auto edited = worldData.creatureTemplates.edit(t.entry))
     {
         edited.modelId1 = model;
         edited.modelId2 = edited.modelId3 = edited.modelId4 = 0;
     }
     creature.values.set!UNIT_FIELD_DISPLAYID(model);
     creature.values.set!UNIT_FIELD_NATIVEDISPLAYID(model);
-    gm.greenSystemMessage(format!"%s (%s) has model %s now."(t.name, t.entry, model));
-    gm.gmLog(format!"set the model of creature %s to %s"(t.entry, model));
-    return true;
+    gm.ok(format!"%s (%s) has model %s now."(t.name, t.entry, model));
+    gm.log(format!"set the model of creature %s to %s"(t.entry, model));
+    return Result.done;
 }

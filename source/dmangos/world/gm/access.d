@@ -34,7 +34,7 @@ import std.format : format;
 import dmangos.mysql : DatabaseException;
 
 /// `.access status`: this player's roles and capabilities.
-Result handleGmAccessInfoCommand(ref GmCall gm)
+Result handleGmAccessInfoCommand(GmCall gm)
 {
     const access = gm.self.gmAccess;
     gm.ok("Staff access");
@@ -50,19 +50,19 @@ Result handleGmAccessInfoCommand(ref GmCall gm)
 }
 
 /// `.access grant <account> <role>`.
-Result handleGmAccessGrantCommand(ref GmCall gm, WorldDatabase database, string username, string role)
+Result handleGmAccessGrantCommand(GmCall gm, WorldDatabase database, string username, string role)
 {
     return changeGmRole(gm, database, username, role, true);
 }
 
 /// `.access revoke <account> <role>`.
-Result handleGmAccessRevokeCommand(ref GmCall gm, WorldDatabase database, string username, string role)
+Result handleGmAccessRevokeCommand(GmCall gm, WorldDatabase database, string username, string role)
 {
     return changeGmRole(gm, database, username, role, false);
 }
 
 /// Grants (or revokes) `role` for the account `username` in the login database.
-private Result changeGmRole(ref GmCall gm, WorldDatabase database, string username, string role, bool grant)
+private Result changeGmRole(GmCall gm, WorldDatabase database, string username, string role, bool grant)
 {
     try
     {

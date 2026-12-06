@@ -5,7 +5,7 @@
  *
  * ---
  * @needs(Target.guildMember)
- * Result handleGuildDisbandCommand(ref GmCall gm, Guilds guilds)
+ * Result handleGuildDisbandCommand(GmCall gm, Guilds guilds)
  * {
  *     const name = gm.target.guild.current().name;
  *     gm.ok(format!"Disbanded Guild: %s"(name));
@@ -32,11 +32,12 @@ module dmangos.world.gm.call;
 import dmangos.world.character : Character;
 import dmangos.world.creatures.creature : Creature;
 
-/// How a command ended.
-enum Result
+/// How a command ended. (Not numbers 0 and 1, so that it never passes for a `bool`: a `return Result.done;` left in
+/// a delegate that returns one does not compile.)
+enum Result : string
 {
-    done,   /// it ran, or it explained why not
-    syntax, /// the words did not fit it: its help is shown
+    done = "done",     /// it ran, or it explained why not
+    syntax = "syntax", /// the words did not fit it: its help is shown
 }
 
 /// What a command acts on (`@needs`).
@@ -85,8 +86,9 @@ final class PlayerReplies : GmReplies
     void log(string text) { typedBy.gmLog(text); }
 }
 
-/// What a command is handed: see the module documentation.
-struct GmCall
+/// What a command is handed: see the module documentation. (A class: a command's callback that runs later, when a
+/// cluster answers, may keep it.)
+final class GmCall
 {
     private GmReplies replies;
     private Character typedBy;
@@ -175,6 +177,29 @@ struct GmCall
     @property bool canWrite()
     {
         return typedBy.env.canWrite();
+    }
+
+    /**
+     * Sends the command to the node that simulates the player `name`, when it is not this one (a cluster): `op`
+     * runs there on that player (`dmangos.world.gm.targets`), its answers coming back here. False if no other node
+     * has the player.
+     */
+    bool sendElsewhere(string name, imported!"dmangos.world.gm.targets".GmRemoteOp op, string text = null)
+    {
+        return typedBy.asGmTarget.gmElsewhere(name, op, text);
+    }
+
+    /// Sends `op` to every other node, for its players (`.saveall`, a mass summon): how many it went to (0 without a
+    /// cluster).
+    size_t sendEverywhere(imported!"dmangos.world.gm.targets".GmRemoteOp op, string text = null)
+    {
+        return typedBy.asGmTarget.gmEverywhere(op, text);
+    }
+
+    /// Where a player acted on (here or on another node) sends its answers for whoever typed the command.
+    @property imported!"dmangos.world.gm.targets".GmSink sink()
+    {
+        return typedBy.asGmTarget.gmSink;
     }
 
     /// Whether the command acts on the player who typed it.
@@ -296,7 +321,7 @@ enum Read
 
 /**
  * A parameter type that reads itself from the typed words (more than a number or a word, or checked against the
- * world): it has `static Read readFrom(ref GmCall call, ref string text, out T value)`, which takes the words it
+ * world): it has `static Read readFrom(GmCall call, ref string text, out T value)`, which takes the words it
  * reads off the front of `text`. Its check and its message are then in one place for every command taking it.
  */
 enum isConverter(T) = __traits(hasMember, T, "readFrom");
@@ -308,7 +333,7 @@ struct Period
     int seconds; /// 0: forever
 
     ///
-    static Read readFrom(ref GmCall call, ref string text, out Period value)
+    static Read readFrom(GmCall call, ref string text, out Period value)
     {
         import dmangos.world.gm.commands : nextWord, parseDuration;
 
@@ -329,7 +354,7 @@ struct NamedPlayer
     Character online; /// the player, if this node simulates it
 
     ///
-    static Read readFrom(ref GmCall call, ref string text, out NamedPlayer value)
+    static Read readFrom(GmCall call, ref string text, out NamedPlayer value)
     {
         import dmangos.world.gm.commands : nextWord;
 
@@ -357,7 +382,7 @@ struct NamedCharacter
     string name;  /// as typed
 
     ///
-    static Read readFrom(ref GmCall call, ref string text, out NamedCharacter value)
+    static Read readFrom(GmCall call, ref string text, out NamedCharacter value)
     {
         import std.format : format;
         import dmangos.world.core.names : normalizedName;
@@ -384,7 +409,7 @@ struct ItemEntry
     uint entry; ///
 
     ///
-    static Read readFrom(ref GmCall call, ref string text, out ItemEntry value)
+    static Read readFrom(GmCall call, ref string text, out ItemEntry value)
     {
         import std.conv : ConvException, to;
         import dmangos.world.gm.commands : nextWord, trimSpaces;
@@ -432,7 +457,7 @@ struct ItemEntry
 
 unittest
 {
-    GmCall call;
+    GmCall call; // (a period reads no world)
     Period period;
     string text = "1d2h rest";
     assert(Period.readFrom(call, text, period) == Read.ok && period.seconds == 93_600 && text == " rest");

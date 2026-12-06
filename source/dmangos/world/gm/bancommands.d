@@ -25,7 +25,7 @@ private string banLine(const ref BanRecord ban, long now, bool showTarget)
 }
 
 /// `.ban list [accounts|ips]`: the bans in force (both kinds without an argument).
-Result handleBanListCommand(ref GmCall gm, LoginDatabase logins, Nullable!string which)
+Result handleBanListCommand(GmCall gm, LoginDatabase logins, Nullable!string which)
 {
     const kind = which.isNull ? "" : which.get;
     if (kind.length && kind != "accounts" && kind != "ips")
@@ -55,7 +55,7 @@ Result handleBanListCommand(ref GmCall gm, LoginDatabase logins, Nullable!string
 }
 
 /// `.ban info <account|character>`: an account's bans, lifted or not (found by its name, or a character's).
-Result handleBanInfoCommand(ref GmCall gm, LoginDatabase logins, WorldDatabase database, string name)
+Result handleBanInfoCommand(GmCall gm, LoginDatabase logins, WorldDatabase database, string name)
 {
     import dmangos.world.core.names : normalizedName;
 

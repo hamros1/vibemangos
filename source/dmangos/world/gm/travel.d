@@ -33,7 +33,7 @@ package(dmangos.world) bool gmTeleport(Character gm, uint map, Position at)
 }
 
 /// `.go creature <spawn-id>`: to a creature's spawn.
-Result handleGoCreatureCommand(ref GmCall gm, WorldData worldData, uint spawn)
+Result handleGoCreatureCommand(GmCall gm, WorldData worldData, uint spawn)
 {
     foreach (ref s; worldData.creatureSpawns)
         if (s.guid == spawn)
@@ -47,7 +47,7 @@ Result handleGoCreatureCommand(ref GmCall gm, WorldData worldData, uint spawn)
 }
 
 /// `.go npc <entry>`: to the nearest spawn of a creature entry (on this map first).
-Result handleGoCreatureEntryCommand(ref GmCall gm, WorldData worldData, uint entry)
+Result handleGoCreatureEntryCommand(GmCall gm, WorldData worldData, uint entry)
 {
     const(imported!"dmangos.world.creatures.creature".CreatureSpawn)* best;
     float bestDistance = float.max;
@@ -72,7 +72,7 @@ Result handleGoCreatureEntryCommand(ref GmCall gm, WorldData worldData, uint ent
 }
 
 /// `.go object <spawn-id>`: to a game object's spawn.
-Result handleGoObjectCommand(ref GmCall gm, WorldData worldData, uint spawn)
+Result handleGoObjectCommand(GmCall gm, WorldData worldData, uint spawn)
 {
     foreach (ref s; worldData.gameObjectSpawns)
         if (s.guid == spawn)
@@ -86,7 +86,7 @@ Result handleGoObjectCommand(ref GmCall gm, WorldData worldData, uint spawn)
 }
 
 /// `.go gobject <entry>`: to the nearest spawn of a game object entry (on this map first).
-Result handleGoObjectEntryCommand(ref GmCall gm, WorldData worldData, uint entry)
+Result handleGoObjectEntryCommand(GmCall gm, WorldData worldData, uint entry)
 {
     const(imported!"dmangos.world.objects.gameobject".GameObjectSpawn)* best;
     float bestDistance = float.max;
@@ -111,7 +111,7 @@ Result handleGoObjectEntryCommand(ref GmCall gm, WorldData worldData, uint entry
 }
 
 /// `.go xyz <x> <y> [z]`: to coordinates on the current map (without a height: the ground's there).
-Result handleGoXyzCommand(ref GmCall gm, float x, float y, Nullable!float z)
+Result handleGoXyzCommand(GmCall gm, float x, float y, Nullable!float z)
 {
     const height = z.isNull ? gm.self.map.groundHeight(x, y, gm.self.state.position.z + 500, false) : z.get;
     gm.self.gmTeleport(gm.self.state.mapId, Position(x, y, height, gm.self.state.position.orientation));
@@ -119,7 +119,7 @@ Result handleGoXyzCommand(ref GmCall gm, float x, float y, Nullable!float z)
 }
 
 /// `.go offset <forward> [right] [up]`: by an offset from where one stands, in yards, facing as one faces.
-Result handleGoOffsetCommand(ref GmCall gm, float forward, float right = 0, float up = 0)
+Result handleGoOffsetCommand(GmCall gm, float forward, float right = 0, float up = 0)
 {
     const p = gm.self.state.position, o = p.orientation;
     const x = p.x + forward * cos(o) + right * sin(o), y = p.y + forward * sin(o) - right * cos(o);
@@ -128,7 +128,7 @@ Result handleGoOffsetCommand(ref GmCall gm, float forward, float right = 0, floa
 }
 
 /// `.go graveyard <id>`: to a graveyard (`world_safe_locs`).
-Result handleGoGraveyardCommand(ref GmCall gm, WorldData worldData, uint id)
+Result handleGoGraveyardCommand(GmCall gm, WorldData worldData, uint id)
 {
     if (const grave = id in worldData.safeLocations)
     {
@@ -141,7 +141,7 @@ Result handleGoGraveyardCommand(ref GmCall gm, WorldData worldData, uint id)
 }
 
 /// `.go taxinode <id>`: to a flight node.
-Result handleGoTaxiNodeCommand(ref GmCall gm, uint id)
+Result handleGoTaxiNodeCommand(GmCall gm, uint id)
 {
     if (const node = gm.self.env.clientData.taxiNodes.lookup(id))
     {
@@ -154,7 +154,7 @@ Result handleGoTaxiNodeCommand(ref GmCall gm, uint id)
 }
 
 /// `.go back`: to where the last `.go` teleport started.
-Result handleGoBackCommand(ref GmCall gm)
+Result handleGoBackCommand(GmCall gm)
 {
     if (!gm.self.gmSession.hasReturn)
     {
@@ -167,7 +167,7 @@ Result handleGoBackCommand(ref GmCall gm)
 
 /// `.unstuck`: the selected player sent to its hearthstone's place (alive: a ghost goes to its graveyard instead).
 @needs(Target.player)
-Result handleUnstuckCommand(ref GmCall gm)
+Result handleUnstuckCommand(GmCall gm)
 {
     import dmangos.world.character.player : DeathState;
 

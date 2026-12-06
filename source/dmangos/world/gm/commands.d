@@ -602,7 +602,7 @@ package(dmangos.world):
         enum isCall = first == 1 && is(Parameters!method[0] == GmCall);
         static if (isCall)
         {
-            auto call = GmCall(me);
+            auto call = new GmCall(me);
             final switch (call.find(neededTarget!method))
             {
             case Read.ok:

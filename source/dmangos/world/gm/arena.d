@@ -9,6 +9,8 @@
  */
 module dmangos.world.gm.arena;
 
+import dmangos.world.gm.call;
+
 import std.format : format;
 
 import dmangos.world.character : Character;
@@ -64,30 +66,30 @@ private bool changeRoster(Character gm, string text, void delegate(ArenaTeam) ch
 
 /// `.arena testing [on|off]`: every arena match one against one, rated teams of any rating (CMaNGOS's
 /// `.debug arena`), until turned off; the queues matched again at once.
-bool handleArenaTestingCommand(Character gm, OnOff state)
+Result handleArenaTestingCommand(GmCall gm, OnOff state)
 {
     import dmangos.world.instances.bgqueue : BattlegroundArenaTesting, BattlegroundQueueHost;
 
-    gm.services.call!(BattlegroundQueueHost.arenaTesting)(BattlegroundArenaTesting(state == OnOff.on));
-    gm.gmLog(format!"set arena testing %s"(state));
-    gm.greenSystemMessage(state == OnOff.on ? "Arenas are one against one." : "Arenas are of their size again.");
-    return true;
+    gm.self.services.call!(BattlegroundQueueHost.arenaTesting)(BattlegroundArenaTesting(state == OnOff.on));
+    gm.log(format!"set arena testing %s"(state));
+    gm.ok(state == OnOff.on ? "Arenas are one against one." : "Arenas are of their size again.");
+    return Result.done;
 }
 
 /// `.arena join <2|3|5> [rated]`: the player queues for an arena without a battlemaster (rated: as its team of that
 /// size, matched by its rating).
-bool handleArenaJoinCommand(Character gm, uint size, Nullable!string rated)
+Result handleArenaJoinCommand(GmCall gm, uint size, Nullable!string rated)
 {
     if (!isArenaType(size))
-        return false;
+        return Result.syntax;
     const isRated = !rated.isNull && rated.get == "rated";
-    if (!gm.battlefield.gmJoinArena(cast(ubyte) size, isRated))
-        gm.redSystemMessage(format!"You are in no %sv%s team."(size, size));
-    return true;
+    if (!gm.self.battlefield.gmJoinArena(cast(ubyte) size, isRated))
+        gm.fail(format!"You are in no %sv%s team."(size, size));
+    return Result.done;
 }
 
 /// `.arena end <gold|green|draw>`: the current arena match ends now, won by that side (a rated one's ratings move).
-bool handleArenaEndCommand(Character gm, string side)
+Result handleArenaEndCommand(GmCall gm, string side)
 {
     import dmangos.world.instances.battleground : Winner;
     import dmangos.world.instances.bgqueue : BattlegroundStatus, isArena;
@@ -105,180 +107,180 @@ bool handleArenaEndCommand(Character gm, string side)
         winner = Winner.none;
         break;
     default:
-        return false;
+        return Result.syntax;
     }
-    auto copy = gm.battlefield.current();
+    auto copy = gm.self.battlefield.current();
     if (copy is null || !isArena(copy.type) || copy.status != BattlegroundStatus.inProgress)
     {
-        gm.redSystemMessage("Join an arena match in progress first.");
-        return true;
+        gm.fail("Join an arena match in progress first.");
+        return Result.done;
     }
-    gm.gmLog(format!"ended arena copy %s: %s"(copy.instance, side));
+    gm.log(format!"ended arena copy %s: %s"(copy.instance, side));
     copy.end(winner);
-    return true;
+    return Result.done;
 }
 
 /// `.arena createteam <2|3|5> <name>`: the selected player (or oneself) founds a team, without a charter.
-bool handleArenaCreateTeamCommand(Character gm, uint size, Rest name)
+Result handleArenaCreateTeamCommand(GmCall gm, uint size, Rest name)
 {
     if (!isArenaType(size) || name.length == 0)
-        return false;
-    auto target = gm.selectedCharacter(true);
+        return Result.syntax;
+    auto target = gm.self.selectedCharacter(true);
     if (target is null)
-        return true;
+        return Result.done;
     bool made;
     target.guild.commitChange({ made = target.arenaTeams.gmFound(cast(ubyte) size, name) !is null; });
     if (made)
     {
-        gm.gmLog(format!"made %sv%s arena team '%s' for %s"(size, size, name, target.state.name));
-        gm.greenSystemMessage(format!"%s is the captain of %s."(target.state.name, name));
+        gm.log(format!"made %sv%s arena team '%s' for %s"(size, size, name, target.state.name));
+        gm.ok(format!"%s is the captain of %s."(target.state.name, name));
     }
     else
-        gm.redSystemMessage(format!"%s is in a %sv%s team already, or the name is taken."(target.state.name,
+        gm.fail(format!"%s is in a %sv%s team already, or the name is taken."(target.state.name,
             size, size));
-    return true;
+    return Result.done;
 }
 
 /// `.arena addmember <team>`: the selected player (or oneself) joins the team, without an invitation.
-bool handleArenaAddMemberCommand(Character gm, Rest team)
+Result handleArenaAddMemberCommand(GmCall gm, Rest team)
 {
-    auto target = gm.selectedCharacter(true);
+    auto target = gm.self.selectedCharacter(true);
     if (target is null)
-        return true;
-    return gm.changeTeam(team, (ArenaTeam t) {
+        return Result.done;
+    return (gm.self.changeTeam(team, (ArenaTeam t) {
         if (target.arenaTeams.gmJoin(t))
-            gm.greenSystemMessage(format!"%s joined %s."(target.state.name, t.name));
+            gm.ok(format!"%s joined %s."(target.state.name, t.name));
         else
-            gm.redSystemMessage(format!"%s is full, or %s is in a team of its size."(t.name, target.state.name));
-    });
+            gm.fail(format!"%s is full, or %s is in a team of its size."(t.name, target.state.name));
+    })) ? Result.done : Result.syntax;
 }
 
 /// `.arena removemember <team> <player>`: a member out (the captain: the team disbanded).
-bool handleArenaRemoveMemberCommand(Character gm, string team, Rest player)
+Result handleArenaRemoveMemberCommand(GmCall gm, string team, Rest player)
 {
-    return gm.changeRoster(team, (ArenaTeam t) {
+    return (gm.self.changeRoster(team, (ArenaTeam t) {
         if (auto m = t.memberNamed(player))
         {
-            gm.arenaTeams.gmRemove(t, m.guid);
-            gm.greenSystemMessage(format!"%s removed from %s."(player, t.name));
+            gm.self.arenaTeams.gmRemove(t, m.guid);
+            gm.ok(format!"%s removed from %s."(player, t.name));
         }
         else
-            gm.redSystemMessage(format!"%s is not in %s."(player, t.name));
-    });
+            gm.fail(format!"%s is not in %s."(player, t.name));
+    })) ? Result.done : Result.syntax;
 }
 
 /// `.arena setteamleader <team> <player>`: a member made captain.
-bool handleArenaSetTeamLeaderCommand(Character gm, string team, Rest player)
+Result handleArenaSetTeamLeaderCommand(GmCall gm, string team, Rest player)
 {
-    return gm.changeTeam(team, (ArenaTeam t) {
+    return (gm.self.changeTeam(team, (ArenaTeam t) {
         if (auto m = t.memberNamed(player))
         {
-            gm.arenaTeams.gmSetCaptain(t, m.guid);
-            gm.greenSystemMessage(format!"%s is the captain of %s."(m.name, t.name));
+            gm.self.arenaTeams.gmSetCaptain(t, m.guid);
+            gm.ok(format!"%s is the captain of %s."(m.name, t.name));
         }
         else
-            gm.redSystemMessage(format!"%s is not in %s."(player, t.name));
-    });
+            gm.fail(format!"%s is not in %s."(player, t.name));
+    })) ? Result.done : Result.syntax;
 }
 
 /// `.arena rename <team> <name>`
-bool handleArenaRenameCommand(Character gm, string team, Rest name)
+Result handleArenaRenameCommand(GmCall gm, string team, Rest name)
 {
     if (name.length == 0)
-        return false;
-    return gm.changeTeam(team, (ArenaTeam t) {
+        return Result.syntax;
+    return (gm.self.changeTeam(team, (ArenaTeam t) {
         const old = t.name;
-        if (gm.arenaTeams.gmRename(t, name))
-            gm.greenSystemMessage(format!"%s is called %s now."(old, name));
-    });
+        if (gm.self.arenaTeams.gmRename(t, name))
+            gm.ok(format!"%s is called %s now."(old, name));
+    })) ? Result.done : Result.syntax;
 }
 
 /// `.arena disband <team>`
-bool handleArenaDisbandCommand(Character gm, Rest team)
+Result handleArenaDisbandCommand(GmCall gm, Rest team)
 {
-    return gm.changeRoster(team, (ArenaTeam t) {
-        gm.gmLog(format!"disbanded arena team %s '%s'"(t.id, t.name));
-        gm.greenSystemMessage(format!"%s disbanded."(t.name));
-        gm.arenaTeams.gmDisband(t);
-    });
+    return (gm.self.changeRoster(team, (ArenaTeam t) {
+        gm.log(format!"disbanded arena team %s '%s'"(t.id, t.name));
+        gm.ok(format!"%s disbanded."(t.name));
+        gm.self.arenaTeams.gmDisband(t);
+    })) ? Result.done : Result.syntax;
 }
 
 /// `.arena setrating <team> <rating> [members]`: the team's rating (and with `members`, each member's).
-bool handleArenaSetRatingCommand(Character gm, string team, uint rating, Nullable!string members)
+Result handleArenaSetRatingCommand(GmCall gm, string team, uint rating, Nullable!string members)
 {
     const all = !members.isNull && members.get == "members";
-    return gm.changeTeam(team, (ArenaTeam t) {
-        gm.arenaTeams.gmSetRating(t, rating, all);
-        gm.greenSystemMessage(format!"%s is rated %s%s."(t.name, rating, all ? ", and so are its members" : ""));
-    });
+    return (gm.self.changeTeam(team, (ArenaTeam t) {
+        gm.self.arenaTeams.gmSetRating(t, rating, all);
+        gm.ok(format!"%s is rated %s%s."(t.name, rating, all ? ", and so are its members" : ""));
+    })) ? Result.done : Result.syntax;
 }
 
 /// `.arena resetallratings`: every team and member rated as new (1500), its season's and week's games forgotten.
-bool handleArenaResetAllRatingsCommand(Character gm)
+Result handleArenaResetAllRatingsCommand(GmCall gm)
 {
     size_t count;
-    gm.guild.commitChange({
-        foreach (team; gm.teams.all)
+    gm.self.guild.commitChange({
+        foreach (team; gm.self.teams.all)
         {
             team.gamesWeek = team.winsWeek = team.gamesSeason = team.winsSeason = 0;
             foreach (ref m; team.members)
                 m.gamesWeek = m.winsWeek = m.gamesSeason = m.winsSeason = 0;
-            gm.arenaTeams.gmSetRating(team, arenaStartRating, true);
+            gm.self.arenaTeams.gmSetRating(team, arenaStartRating, true);
             ++count;
         }
     });
-    gm.gmLog("reset every arena rating");
-    gm.greenSystemMessage(format!"%s team(s) rated %s again."(count, arenaStartRating));
-    return true;
+    gm.log("reset every arena rating");
+    gm.ok(format!"%s team(s) rated %s again."(count, arenaStartRating));
+    return Result.done;
 }
 
 /// `.arena info <team>`: a team's size, captain, rating, rank, games, and its members'.
-bool handleArenaInfoCommand(Character gm, Rest team)
+Result handleArenaInfoCommand(GmCall gm, Rest team)
 {
-    auto t = gm.teamOf(team);
+    auto t = gm.self.teamOf(team);
     if (t is null)
-        return true;
-    gm.greenSystemMessage(format!"%s (%sv%s, id %s): rating %s, rank %s; this week %s/%s, this season %s/%s won"(
+        return Result.done;
+    gm.ok(format!"%s (%sv%s, id %s): rating %s, rank %s; this week %s/%s, this season %s/%s won"(
         t.name, t.type, t.type, t.id, t.rating, t.rank, t.winsWeek, t.gamesWeek, t.winsSeason, t.gamesSeason));
     foreach (ref m; t.members)
-        gm.blueSystemMessage(format!"%s%s: rating %s; this week %s/%s, this season %s/%s won"(m.name,
+        gm.info(format!"%s%s: rating %s; this week %s/%s, this season %s/%s won"(m.name,
             m.guid == t.captain ? " (captain)" : "", m.personalRating, m.winsWeek, m.gamesWeek, m.winsSeason,
             m.gamesSeason));
-    return true;
+    return Result.done;
 }
 
 /// `.arena list`: every team, by size and rating.
-bool handleArenaListCommand(Character gm)
+Result handleArenaListCommand(GmCall gm)
 {
     import std.algorithm.sorting : sort;
 
-    auto all = gm.teams.all;
+    auto all = gm.self.teams.all;
     all.sort!((a, b) => a.type < b.type || (a.type == b.type && a.rating > b.rating));
     if (all.length == 0)
-        gm.systemMessage("No arena teams.");
+        gm.say("No arena teams.");
     foreach (t; all)
-        gm.systemMessage(format!"%sv%s %s (id %s): %s, %s member(s)"(t.type, t.type, t.name, t.id, t.rating,
+        gm.say(format!"%sv%s %s (id %s): %s, %s member(s)"(t.type, t.type, t.name, t.id, t.rating,
             t.members.length));
-    return true;
+    return Result.done;
 }
 
 /// `.arena points`: the week's arena points paid now (as on the weekly maintenance), the teams' weeks begun again.
-bool handleArenaPointsCommand(Character gm)
+Result handleArenaPointsCommand(GmCall gm)
 {
-    imported!"dmangos.world.social.arenaresults".distributeArenaPoints(gm.context);
-    gm.gmLog("paid the week's arena points");
-    gm.greenSystemMessage("The week's arena points are paid.");
-    return true;
+    imported!"dmangos.world.social.arenaresults".distributeArenaPoints(gm.self.context);
+    gm.log("paid the week's arena points");
+    gm.ok("The week's arena points are paid.");
+    return Result.done;
 }
 
 /// `.arena addpoints <points>`: arena points to the selected player (or oneself).
-bool handleArenaAddPointsCommand(Character gm, int points)
+Result handleArenaAddPointsCommand(GmCall gm, int points)
 {
-    auto target = gm.selectedCharacter(true);
+    auto target = gm.self.selectedCharacter(true);
     if (target is null)
-        return true;
+        return Result.done;
     target.honor.modifyArenaCurrency(points);
     target.honor.update();
-    gm.greenSystemMessage(format!"%s arena point(s) to %s."(points, target.state.name));
-    return true;
+    gm.ok(format!"%s arena point(s) to %s."(points, target.state.name));
+    return Result.done;
 }

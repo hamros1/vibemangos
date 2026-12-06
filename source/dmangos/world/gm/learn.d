@@ -164,7 +164,7 @@ import dmangos.world.spells : SpellEffect;
 
 /// `.learn <spell|all>`: the spell taught to the selected player, or its class's spells.
 @needs(Target.playerOrSelf)
-Result handleLearnCommand(ref GmCall gm, WorldData worldData, string spellOrAll)
+Result handleLearnCommand(GmCall gm, WorldData worldData, string spellOrAll)
 {
     auto target = gm.target;
     if (sicmp(spellOrAll, "all") == 0)
@@ -228,7 +228,7 @@ private enum uint skillCap = imported!"dmangos.clientversion".isTbc ? 375 : 300;
 
 /// Skill line `skill` taught to `target` at `value` (its cap too), with every spell of it its race and class may
 /// have (`SkillLineAbility.dbc`); how many spells were new.
-private size_t teachSkillLine(ref GmCall gm, Character target, uint skill, uint value)
+private size_t teachSkillLine(GmCall gm, Character target, uint skill, uint value)
 {
     import std.algorithm.comparison : min;
 
@@ -244,7 +244,7 @@ private size_t teachSkillLine(ref GmCall gm, Character target, uint skill, uint 
 
 /// `.character learnlangs`: every language, spoken fully.
 @needs(Target.playerOrSelf)
-Result handleLearnLanguagesCommand(ref GmCall gm)
+Result handleLearnLanguagesCommand(GmCall gm)
 {
     import dmangos.world.session.opcodes : languageSkills;
 
@@ -262,7 +262,7 @@ Result handleLearnLanguagesCommand(ref GmCall gm)
 
 /// `.character learncrafts`: every profession and secondary skill, at its cap (their recipes: `learnrecipes`).
 @needs(Target.playerOrSelf)
-Result handleLearnCraftsCommand(ref GmCall gm)
+Result handleLearnCraftsCommand(GmCall gm)
 {
     import dmangos.world.core.defines : SkillCategory;
 
@@ -282,7 +282,7 @@ Result handleLearnCraftsCommand(ref GmCall gm)
 
 /// `.character learnrecipes <skill>`: a profession (its id, or a part of its name) at its cap, with every recipe.
 @needs(Target.playerOrSelf)
-Result handleLearnRecipesCommand(ref GmCall gm, Rest skillText)
+Result handleLearnRecipesCommand(GmCall gm, Rest skillText)
 {
     import dmangos.world.core.defines : SkillCategory;
     import std.uni : toLower;
@@ -317,7 +317,7 @@ Result handleLearnRecipesCommand(ref GmCall gm, Rest skillText)
 
 /// `.character learntalents`: every talent of the selected player's class, at its highest rank.
 @needs(Target.playerOrSelf)
-Result handleLearnTalentsCommand(ref GmCall gm)
+Result handleLearnTalentsCommand(GmCall gm)
 {
     auto target = gm.target;
     const classBit = 1u << (target.state.classId - 1);
@@ -342,7 +342,7 @@ Result handleLearnTalentsCommand(ref GmCall gm)
 
 /// `.character resetlevel`: the selected player back to level 1, its experience none, its talents reset.
 @needs(Target.playerOrSelf)
-Result handleResetLevelCommand(ref GmCall gm)
+Result handleResetLevelCommand(GmCall gm)
 {
     import dmangos.world.objects.updatefields : PLAYER_XP;
 

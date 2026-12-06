@@ -14,7 +14,7 @@ import dmangos.world.gm.call;
 import dmangos.world.gm.commands;
 
 /// `.event list [active]`: the game events (with `active`, only those on), each with its state.
-Result handleEventListCommand(ref GmCall gm, EventCalendar calendar, Nullable!string which)
+Result handleEventListCommand(GmCall gm, EventCalendar calendar, Nullable!string which)
 {
     import std.algorithm.sorting : sort;
 
@@ -38,7 +38,7 @@ Result handleEventListCommand(ref GmCall gm, EventCalendar calendar, Nullable!st
 }
 
 /// `.event info <id>`: one event's schedule and state.
-Result handleEventInfoCommand(ref GmCall gm, EventCalendar calendar, ushort id)
+Result handleEventInfoCommand(GmCall gm, EventCalendar calendar, ushort id)
 {
     auto events = calendar.gameEvents;
     const e = id in events.events;
@@ -55,7 +55,7 @@ Result handleEventInfoCommand(ref GmCall gm, EventCalendar calendar, ushort id)
 }
 
 /// `.event start <id>`: an event on now (until `.event stop`); its spawns come within a few seconds.
-Result handleEventStartCommand(ref GmCall gm, EventCalendar calendar, ushort id)
+Result handleEventStartCommand(GmCall gm, EventCalendar calendar, ushort id)
 {
     if (id !in calendar.gameEvents.events)
     {
@@ -70,7 +70,7 @@ Result handleEventStartCommand(ref GmCall gm, EventCalendar calendar, ushort id)
 }
 
 /// `.event stop <id>`: an event started by a command taken back (one its clock has on stays on).
-Result handleEventStopCommand(ref GmCall gm, EventCalendar calendar, ushort id)
+Result handleEventStopCommand(GmCall gm, EventCalendar calendar, ushort id)
 {
     if (!calendar.gameEvents.started(id))
     {

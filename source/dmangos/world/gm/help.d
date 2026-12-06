@@ -6,6 +6,10 @@
  */
 module dmangos.world.gm.help;
 
+import dmangos.world.gm.call;
+import dmangos.world.character : PlayerDirectory;
+import dmangos.world.data.worlddata : WorldData;
+
 import dmangos.world.character : Character;
 
 import core.time : seconds;
@@ -19,15 +23,15 @@ import dmangos.world.objects.movement : Position;
 import dmangos.world.objects.updatefields : UNIT_FIELD_MOUNTDISPLAYID, UNIT_FIELD_TARGET;
 
 /// `.help [command]`: a command's syntax and description, or a group's actions.
-bool handleHelpCommand(Character gm, Rest command = Rest.init)
+Result handleHelpCommand(GmCall gm, Rest command = Rest.init)
 {
-    return gm.browseCommands(command, true);
+    return (gm.self.browseCommands(command, true)) ? Result.done : Result.syntax;
 }
 
 /// `.commands [prefix]`: the commands this player may use, or those starting with `filter`.
-bool handleCommandsCommand(Character gm, Rest filter = Rest.init)
+Result handleCommandsCommand(GmCall gm, Rest filter = Rest.init)
 {
-    return gm.browseCommands(filter, false);
+    return (gm.self.browseCommands(filter, false)) ? Result.done : Result.syntax;
 }
 
 /// `.help` (`help`) or `.commands` for `query`, with or without its leading dot.
@@ -51,20 +55,20 @@ bool browseCommands(Character gm, string query, bool help)
 }
 
 /// `.start [race]`: the selected player is sent to its race's starting area, or to `raceName`'s.
-bool handleStartCommand(Character gm, string raceName = null)
+Result handleStartCommand(GmCall gm, WorldData worldData, string raceName = null)
 {
     static immutable string[12] races = ["", "human", "orc", "dwarf", "nightelf", "undead", "tauren", "gnome",
         "troll", "", "bloodelf", "draenei"];
-    auto target = gm.selectedCharacter(false);
+    auto target = gm.self.selectedCharacter(false);
     if (target is null || raceName.length == 2)
-        return false;
+        return Result.syntax;
     uint raceId;
     string race;
     if (raceName.length < 2)
     {
         raceId = target.state.race;
         if (raceId >= races.length || races[raceId].length == 0)
-            return false;
+            return Result.syntax;
         race = races[raceId];
     }
     else
@@ -73,168 +77,168 @@ bool handleStartCommand(Character gm, string raceName = null)
         const found = races[].countUntil(race); // `race` is not empty: never one of the gaps
         if (found <= 0)
         {
-            gm.redSystemMessage("Invalid start location! Valid locations are: human, dwarf, gnome, nightelf, "
+            gm.fail("Invalid start location! Valid locations are: human, dwarf, gnome, nightelf, "
                 ~ "draenei, orc, troll, tauren, undead, bloodelf");
-            return true;
+            return Result.done;
         }
         raceId = cast(uint) found;
     }
 
     // The first class the race can be: they all start in the same place.
-    typeof(gm.env.worldData.createInfo(0, 0)) info;
+    typeof(worldData.createInfo(0, 0)) info;
     foreach (ubyte classId; 1 .. 11)
-        if ((info = gm.env.worldData.createInfo(cast(ubyte) raceId, classId)) !is null)
+        if ((info = worldData.createInfo(cast(ubyte) raceId, classId)) !is null)
             break;
     if (info is null)
     {
-        gm.redSystemMessage("Internal error: Could not find create info.");
-        return true;
+        gm.fail("Internal error: Could not find create info.");
+        return Result.done;
     }
-    gm.greenSystemMessage(format!"Sending %s to the %s starting area."(target.state.name, race));
+    gm.ok(format!"Sending %s to the %s starting area."(target.state.name, race));
     target.travel.commandTeleport(info.map, Position(info.x, info.y, info.z, 0));
-    return true;
+    return Result.done;
 }
 
 /// `.server info`: players and staff online (in a cluster, on every node), uptime and latency.
-bool handleInfoCommand(Character gm)
+Result handleInfoCommand(GmCall gm, PlayerDirectory players)
 {
     uint staff, count;
     ulong latency;
-    foreach (other; gm.players.onlinePlayers)
+    foreach (other; players.onlinePlayers)
     {
         ++count;
-        latency += gm.grouping.sessionOf(other).latencyMs;
+        latency += gm.self.grouping.sessionOf(other).latencyMs;
         if (other.isStaff)
             ++staff;
     }
-    const elsewhere = gm.context.remotePlayers.all;
+    const elsewhere = gm.self.context.remotePlayers.all;
     foreach (ref remote; elsewhere)
         if (remote.entry.flags & PresenceFlags.staff)
             ++staff;
-    const uptime = gm.env.unixTime - gm.context.startTime;
-    gm.greenSystemMessage("dmangos  ·  Server status");
-    gm.systemMessage(format!"%s players online  ·  %s staff  ·  Uptime %sd %02d:%02d:%02d"
+    const uptime = gm.unixTime - gm.self.context.startTime;
+    gm.ok("dmangos  ·  Server status");
+    gm.say(format!"%s players online  ·  %s staff  ·  Uptime %sd %02d:%02d:%02d"
         (count + elsewhere.length, staff, uptime / 86_400, uptime / 3600 % 24, uptime / 60 % 60, uptime % 60));
     if (count)
-        gm.systemMessage(format!"Local latency averages %.1f ms."(cast(double) latency / count));
-    return true;
+        gm.say(format!"Local latency averages %.1f ms."(cast(double) latency / count));
+    return Result.done;
 }
 
 /// `.server netstatus`: this node's connection counts.
-bool handleNetworkStatusCommand(Character gm)
+Result handleNetworkStatusCommand(GmCall gm)
 {
-    gm.blueSystemMessage(format!"Local connections: %s active  ·  %s peak  ·  %s accepted"
-        (gm.context.sessions.sessionCount, gm.context.sessions.peakSessions, gm.context.sessions.acceptedSessions));
-    return true;
+    gm.info(format!"Local connections: %s active  ·  %s peak  ·  %s accepted"
+        (gm.self.context.sessions.sessionCount, gm.self.context.sessions.peakSessions, gm.self.context.sessions.acceptedSessions));
+    return Result.done;
 }
 
 /// `.dismount`: the selected player or creature (oneself without a selection) dismounted.
-bool handleDismountCommand(Character gm)
+Result handleDismountCommand(GmCall gm)
 {
-    auto target = gm.selectedCharacter(false);
-    auto creature = target is null ? gm.selectedCreature(false) : null;
+    auto target = gm.self.selectedCharacter(false);
+    auto creature = target is null ? gm.self.selectedCreature(false) : null;
     if (target is null && creature is null)
     {
-        gm.redSystemMessage("No target found.");
-        return true;
+        gm.fail("No target found.");
+        return Result.done;
     }
     ref values = target !is null ? target.state.values : creature.values;
     if (values.get!UNIT_FIELD_MOUNTDISPLAYID == 0)
     {
-        gm.redSystemMessage("Target is not mounted.");
-        return true;
+        gm.fail("Target is not mounted.");
+        return Result.done;
     }
     values.set!UNIT_FIELD_MOUNTDISPLAYID(0u);
     if (target !is null)
         target.flushPlayerChanges();
     else
-        gm.map.flushObjectChanges(creature);
-    gm.greenSystemMessage("Now unmounted.");
-    return true;
+        gm.self.map.flushObjectChanges(creature);
+    gm.ok("Now unmounted.");
+    return Result.done;
 }
 
 /// `.server save`: the selected player saved, if its periodic save is less than 5 minutes away.
-bool handleSaveCommand(Character gm)
+Result handleSaveCommand(GmCall gm)
 {
-    auto target = gm.selectedCharacter(false);
+    auto target = gm.self.selectedCharacter(false);
     if (target is null)
-        return false;
+        return Result.syntax;
     if (target.saveTimer.interval - target.saveTimer.elapsed >= 300.seconds)
     {
-        gm.redSystemMessage("You can only save once every 5 minutes.");
-        return true;
+        gm.fail("You can only save once every 5 minutes.");
+        return Result.done;
     }
     target.gmActions.savePlayer();
-    gm.greenSystemMessage(format!"Saved %s."(target.state.name));
-    return true;
+    gm.ok(format!"Saved %s."(target.state.name));
+    return Result.done;
 }
 
 /// `.gm list`: the staff online (in a cluster, on every node), with their roles.
-bool handleGmListCommand(Character gm)
+Result handleGmListCommand(GmCall gm, PlayerDirectory players)
 {
     bool first = true;
-    const viewerIsStaff = gm.isStaff;
-    const onlyActive = gm.env.settings.gamemasterListOnlyActiveGMs;
+    const viewerIsStaff = gm.self.isStaff;
+    const onlyActive = gm.self.env.settings.gamemasterListOnlyActiveGMs;
     void list(string name, string roles, bool tagOn)
     {
         if (onlyActive && !tagOn && !viewerIsStaff)
             return;
         if (first)
-            gm.greenSystemMessage("Active GMs");
-        if (gm.env.settings.gamemasterHidePermissions && !viewerIsStaff)
-            gm.systemMessage(" - " ~ name);
+            gm.ok("Active GMs");
+        if (gm.self.env.settings.gamemasterHidePermissions && !viewerIsStaff)
+            gm.say(" - " ~ name);
         else if (onlyActive && !tagOn)
-            gm.colorSystemMessage(ChatColor.grey, format!" - %s [%s]"(name, roles));
+            gm.self.colorSystemMessage(ChatColor.grey, format!" - %s [%s]"(name, roles));
         else
-            gm.systemMessage(format!" - %s [%s]"(name, roles));
+            gm.say(format!" - %s [%s]"(name, roles));
         first = false;
     }
 
-    foreach (other; gm.players.onlinePlayers)
+    foreach (other; players.onlinePlayers)
         if (other.isStaff)
-            list(other.state.name, gm.grouping.sessionOf(other).staffRoles, other.state.gmTagOn);
-    foreach (ref remote; gm.context.remotePlayers.all)
+            list(other.state.name, gm.self.grouping.sessionOf(other).staffRoles, other.state.gmTagOn);
+    foreach (ref remote; gm.self.context.remotePlayers.all)
         if (remote.entry.flags & PresenceFlags.staff)
             list(remote.entry.name, remote.entry.staffRoles, (remote.entry.flags & PresenceFlags.gmTag) != 0);
     if (first)
-        gm.systemMessage("There are no GMs currently logged in on this server.");
-    return true;
+        gm.say("There are no GMs currently logged in on this server.");
+    return Result.done;
 }
 
 /// `.debug rangecheck`: the distances to the selected unit.
-bool handleRangeCheckCommand(Character gm)
+Result handleRangeCheckCommand(GmCall gm)
 {
-    const guid = gm.state.values.get!UNIT_FIELD_TARGET;
-    gm.systemMessage("=== RANGE CHECK ===");
+    const guid = gm.self.state.values.get!UNIT_FIELD_TARGET;
+    gm.say("=== RANGE CHECK ===");
     if (guid == 0)
     {
-        gm.redSystemMessage("No selection.");
-        return true;
+        gm.fail("No selection.");
+        return Result.done;
     }
     Position at;
-    if (auto other = gm.map.find(guid))
+    if (auto other = gm.self.map.find(guid))
         at = other.state.position;
-    else if (auto object = gm.map.findObject(guid))
+    else if (auto object = gm.self.map.findObject(guid))
         at = object.position;
     else
     {
-        gm.redSystemMessage("Invalid selection.");
-        return true;
+        gm.fail("Invalid selection.");
+        return Result.done;
     }
-    const own = gm.state.position;
+    const own = gm.self.state.position;
     const dx = at.x - own.x, dy = at.y - own.y, dz = at.z - own.z;
     const float distanceSq = dx * dx + dy * dy + dz * dz;
-    gm.systemMessage(format!"GetDistanceSq  :   %u"(cast(uint) distanceSq));
-    gm.systemMessage(format!"CalcDistance   :   %u"(cast(uint) sqrt(distanceSq)));
-    gm.systemMessage(format!"GetDistance2dSq:   %u"(cast(uint)(dx * dx + dy * dy)));
-    return true;
+    gm.say(format!"GetDistanceSq  :   %u"(cast(uint) distanceSq));
+    gm.say(format!"CalcDistance   :   %u"(cast(uint) sqrt(distanceSq)));
+    gm.say(format!"GetDistance2dSq:   %u"(cast(uint)(dx * dx + dy * dy)));
+    return Result.done;
 }
 
 /// `.logcomment <comment>`: a note in the GM log.
-bool handleGmLogCommentCommand(Character gm, Rest comment)
+Result handleGmLogCommentCommand(GmCall gm, Rest comment)
 {
-    gm.greenSystemMessage("GM log updated: " ~ comment);
-    gm.gmLog("Logcomment: " ~ comment);
-    return true;
+    gm.ok("GM log updated: " ~ comment);
+    gm.log("Logcomment: " ~ comment);
+    return Result.done;
 }
 

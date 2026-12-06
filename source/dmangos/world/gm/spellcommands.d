@@ -17,7 +17,7 @@ import dmangos.world.gm.commands;
 
 /// `.aura <spell-id>`: the spell's auras on the selected player, as if it cast it on itself (triggered: no cost).
 @needs(Target.playerOrSelf)
-Result handleAuraCommand(ref GmCall gm, WorldData worldData, uint spellId)
+Result handleAuraCommand(GmCall gm, WorldData worldData, uint spellId)
 {
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
@@ -37,7 +37,7 @@ Result handleAuraCommand(ref GmCall gm, WorldData worldData, uint spellId)
 
 /// `.unaura <spell-id>`: the selected player's aura of the spell taken off.
 @needs(Target.playerOrSelf)
-Result handleUnauraCommand(ref GmCall gm, uint spellId)
+Result handleUnauraCommand(GmCall gm, uint spellId)
 {
     auto target = gm.target;
     auto aura = target.state.auras.find(spellId);
@@ -55,7 +55,7 @@ Result handleUnauraCommand(ref GmCall gm, uint spellId)
 
 /// `.auras`: the selected player's auras: each spell, its stacks and the time left.
 @needs(Target.playerOrSelf)
-Result handleListAurasCommand(ref GmCall gm)
+Result handleListAurasCommand(GmCall gm)
 {
     auto target = gm.target;
     gm.ok(format!"Auras of %s"(target.state.name));
@@ -74,7 +74,7 @@ Result handleListAurasCommand(ref GmCall gm)
 
 /// `.cooldown <spell-id>`: one spell's cooldown of the selected player cleared.
 @needs(Target.playerOrSelf)
-Result handleClearCooldownCommand(ref GmCall gm, uint spellId)
+Result handleClearCooldownCommand(GmCall gm, uint spellId)
 {
     auto target = gm.target;
     target.spells.clearCooldownFor(spellId);
@@ -84,7 +84,7 @@ Result handleClearCooldownCommand(ref GmCall gm, uint spellId)
 
 /// `.combatstop`: the selected player out of combat at once.
 @needs(Target.playerOrSelf)
-Result handleCombatStopCommand(ref GmCall gm)
+Result handleCombatStopCommand(GmCall gm)
 {
     auto target = gm.target;
     target.melee.leaveCombatNow();
@@ -99,7 +99,7 @@ private enum uint spellGmFreeze = 9454;
 
 /// `.freeze`: the selected player stunned until `.unfreeze`.
 @needs(Target.otherPlayer)
-Result handleFreezeCommand(ref GmCall gm, WorldData worldData)
+Result handleFreezeCommand(GmCall gm, WorldData worldData)
 {
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
@@ -116,7 +116,7 @@ Result handleFreezeCommand(ref GmCall gm, WorldData worldData)
 
 /// `.unfreeze`: the selected player's freeze taken off.
 @needs(Target.player)
-Result handleUnfreezeCommand(ref GmCall gm)
+Result handleUnfreezeCommand(GmCall gm)
 {
     auto target = gm.target;
     auto aura = target.state.auras.find(spellGmFreeze);
@@ -133,7 +133,7 @@ Result handleUnfreezeCommand(ref GmCall gm)
 }
 
 /// `.listfreeze`: the players on this node who are frozen.
-Result handleListFreezeCommand(ref GmCall gm, PlayerDirectory players)
+Result handleListFreezeCommand(GmCall gm, PlayerDirectory players)
 {
     size_t count;
     foreach (other; players.onlinePlayers)

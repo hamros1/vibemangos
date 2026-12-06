@@ -6,6 +6,11 @@
  */
 module dmangos.world.gm.debugging;
 
+import dmangos.world.gm.call;
+import dmangos.world.character : PlayerDirectory;
+import dmangos.world.data.worlddata : WorldData;
+import dmangos.world.data.database : WorldDatabase;
+
 import dmangos.world.character : Character;
 import dmangos.world.gm.world : npcWalkTo;
 
@@ -114,133 +119,135 @@ auto joinedBattleground(Character gm)
 // -----------------------------------------------------------------------
 
 /// `.debug aimove`: the selected creature walks to a point on this map.
-bool handleAiMoveCommand(Character gm, float x, float y, float z)
+Result handleAiMoveCommand(GmCall gm, float x, float y, float z)
 {
-    if (!gm.env.clientData.isValidMapCoord(gm.map.id, x, y, z))
-        return false;
-    if (auto creature = gm.selectedCreature(true))
-        gm.npcWalkTo(creature, Position(x, y, z));
-    return true;
+    if (!gm.clientData.isValidMapCoord(gm.self.map.id, x, y, z))
+        return Result.syntax;
+    if (auto creature = gm.self.selectedCreature(true))
+        gm.self.npcWalkTo(creature, Position(x, y, z));
+    return Result.done;
 }
 
 /// `.debug moveinfo`: the selected creature's spawn, movement generator, position and combat state.
-bool handleMoveInfoCommand(Character gm)
+Result handleMoveInfoCommand(GmCall gm)
 {
-    auto creature = gm.selectedCreature(true);
+    auto creature = gm.self.selectedCreature(true);
     if (creature is null)
-        return true;
+        return Result.done;
     const at = creature.position;
-    gm.systemMessage(format!"Spawn %s, movement %s, position %.3f %.3f %.3f, orientation %.3f, combat %s."
+    gm.say(format!"Spawn %s, movement %s, position %.3f %.3f %.3f, orientation %.3f, combat %s."
         (creature.spawn.guid, creature.generator.type, at.x, at.y, at.z, at.orientation, creature.ai.inCombat));
-    return true;
+    return Result.done;
 }
 
 /// `.debug gettptime`: how far the ship the player is aboard is into its circuit.
-bool handleGetTransporterTimeCommand(Character gm)
+Result handleGetTransporterTimeCommand(GmCall gm, WorldData worldData)
 {
     import dmangos.world.objects : HighGuid, counterOf, highGuidOf;
 
-    const guid = gm.state.movement.transportGuid;
+    const guid = gm.self.state.movement.transportGuid;
     if (highGuidOf(guid) == HighGuid.moTransport)
-        foreach (const ref ship; gm.env.worldData.ships)
+        foreach (const ref ship; worldData.ships)
             if (ship.entry == counterOf(guid) && ship.period)
             {
-                gm.systemMessage(format!"%s is %s ms into its %s ms circuit."
-                    (ship.name, gm.fleet.transportNow() % ship.period, ship.period));
-                return true;
+                gm.say(format!"%s is %s ms into its %s ms circuit."
+                    (ship.name, gm.self.fleet.transportNow() % ship.period, ship.period));
+                return Result.done;
             }
-    gm.redSystemMessage("Board a scheduled ship or zeppelin first.");
-    return true;
+    gm.fail("Board a scheduled ship or zeppelin first.");
+    return Result.done;
 }
 
 /// `.debug position`: the map, copy, coordinates and facing.
-bool handleDebugDumpCoordsCommand(Character gm)
+Result handleDebugDumpCoordsCommand(GmCall gm)
 {
-    const at = gm.state.position;
-    gm.systemMessage(format!"Map %s, copy %s, x %.6f, y %.6f, z %.6f, facing %.6f."
-        (gm.map.id, gm.map.instanceId, at.x, at.y, at.z, at.orientation));
-    return true;
+    const at = gm.self.state.position;
+    gm.say(format!"Map %s, copy %s, x %.6f, y %.6f, z %.6f, facing %.6f."
+        (gm.self.map.id, gm.self.map.instanceId, at.x, at.y, at.z, at.orientation));
+    return Result.done;
 }
 
 /// `.debug fade`: the player's threat on the selected creature lowered by a percentage.
-bool handleFadeCommand(Character gm, uint percent)
+Result handleFadeCommand(GmCall gm, uint percent)
 {
-    return percent <= 100 && gm.handleThreatModCommand(-cast(int) percent);
+    if (percent > 100)
+        return Result.syntax;
+    return handleThreatModCommand(gm, -cast(int) percent);
 }
 
 /// `.debug threatMod`: the player's threat on the selected creature changed by a signed percentage.
-bool handleThreatModCommand(Character gm, int percent)
+Result handleThreatModCommand(GmCall gm, int percent)
 {
     if (percent < -100 || percent > 100)
-        return false;
-    auto creature = gm.selectedCreature(true);
+        return Result.syntax;
+    auto creature = gm.self.selectedCreature(true);
     if (creature is null)
-        return true;
-    const before = creature.ai.threatOf(gm.state.guid);
-    creature.ai.modifyThreatPercent(gm.state.guid, percent);
-    const after = creature.ai.threatOf(gm.state.guid);
-    gm.greenSystemMessage(format!"Your threat on %s was %.2f and is now %.2f."
+        return Result.done;
+    const before = creature.ai.threatOf(gm.self.state.guid);
+    creature.ai.modifyThreatPercent(gm.self.state.guid, percent);
+    const after = creature.ai.threatOf(gm.self.state.guid);
+    gm.ok(format!"Your threat on %s was %.2f and is now %.2f."
         (creature.template_.name, before, after));
-    gm.gmLog(format!"adjusted own threat on spawn %s by %s percent"(creature.spawn.guid, percent));
-    return true;
+    gm.log(format!"adjusted own threat on spawn %s by %s percent"(creature.spawn.guid, percent));
+    return Result.done;
 }
 
 /// `.debug calcThreat`: the threat a spell's damage gives with the player's modifiers.
-bool handleCalcThreatCommand(Character gm, uint damage, uint spellId)
+Result handleCalcThreatCommand(GmCall gm, WorldData worldData, uint damage, uint spellId)
 {
     import dmangos.world.spells.modifiers : SpellModOp;
 
-    const spell = gm.env.worldData.spells.spell(spellId);
-    if (spell is null || spell.casting.school >= gm.state.damageMods.threat.length)
-        return false;
-    const schoolFactor = gm.state.damageMods.threat[spell.casting.school];
-    const spellFactor = gm.spells.spellMod(SpellModOp.threat, spell, 1.0f);
-    gm.systemMessage(format!"%s damage gives %.2f threat with your current modifiers (school %.3f, spell %.3f)."
+    const spell = worldData.spells.spell(spellId);
+    if (spell is null || spell.casting.school >= gm.self.state.damageMods.threat.length)
+        return Result.syntax;
+    const schoolFactor = gm.self.state.damageMods.threat[spell.casting.school];
+    const spellFactor = gm.self.spells.spellMod(SpellModOp.threat, spell, 1.0f);
+    gm.say(format!"%s damage gives %.2f threat with your current modifiers (school %.3f, spell %.3f)."
         (damage, damage * schoolFactor * spellFactor, schoolFactor, spellFactor));
-    return true;
+    return Result.done;
 }
 
 /// `.debug threatList`: the selected creature's threat entries for units on the map.
-bool handleThreatListCommand(Character gm)
+Result handleThreatListCommand(GmCall gm)
 {
-    const guid = gm.state.values.get!UNIT_FIELD_TARGET;
-    auto target = cast(Creature) gm.map.findObject(guid);
+    const guid = gm.self.state.values.get!UNIT_FIELD_TARGET;
+    auto target = cast(Creature) gm.self.map.findObject(guid);
     if (target is null || target.ai is null)
     {
-        gm.redSystemMessage("Select a creature first.");
-        return true;
+        gm.fail("Select a creature first.");
+        return Result.done;
     }
     string text = format!"threatlist of creature: %s %s\n"(guid & 0xFFFF_FFFF, guid >> 32);
     foreach (who, amount; target.ai.threatList)
-        if (amount && gm.map.find(who) !is null)
+        if (amount && gm.self.map.find(who) !is null)
             text ~= format!"guid: %s | threat: %s| threat after mod: %s\n"(who, amount, amount);
-    gm.sendMultilineMessage(text);
-    return true;
+    gm.self.sendMultilineMessage(text);
+    return Result.done;
 }
 
 /// `.debug aggro`: the selected creature's aggro range against the player.
-bool handleAggroRangeCommand(Character gm)
+Result handleAggroRangeCommand(GmCall gm)
 {
-    const guid = gm.state.values.get!UNIT_FIELD_TARGET;
-    auto creature = guid ? cast(Creature) gm.map.findObject(guid) : null;
+    const guid = gm.self.state.values.get!UNIT_FIELD_TARGET;
+    auto creature = guid ? cast(Creature) gm.self.map.findObject(guid) : null;
     if (creature is null || creature.ai is null)
     {
-        gm.redSystemMessage("Select a player or creature first.");
-        return true;
+        gm.fail("Select a player or creature first.");
+        return Result.done;
     }
-    gm.systemMessage(format!"Aggrorange is: %s"(creature.ai.aggroRangeFor(gm.unit)));
-    return true;
+    gm.say(format!"Aggrorange is: %s"(creature.ai.aggroRangeFor(gm.self.unit)));
+    return Result.done;
 }
 
 /// `.debug infront`: 1 if the selection is within the half circle the player faces, else 0.
-bool handleDebugInFrontCommand(Character gm)
+Result handleDebugInFrontCommand(GmCall gm)
 {
     import std.math : atan2, PI;
 
     Position at;
-    if (!gm.selectedPosition(at))
-        return true;
-    const me = gm.state.position;
+    if (!gm.self.selectedPosition(at))
+        return Result.done;
+    const me = gm.self.state.position;
     double angle = atan2(at.y - me.y, at.x - me.x);
     angle = angle >= 0 ? angle : 2 * PI + angle;
     angle -= me.orientation;
@@ -248,85 +255,85 @@ bool handleDebugInFrontCommand(Character gm)
         angle -= 2 * PI;
     while (angle < -PI)
         angle += 2 * PI;
-    gm.systemMessage(format!"%d"(angle >= -PI / 2 && angle <= PI / 2 ? 1 : 0));
-    return true;
+    gm.say(format!"%d"(angle >= -PI / 2 && angle <= PI / 2 ? 1 : 0));
+    return Result.done;
 }
 
 /// `.debug los`: line of sight to the selection, from the ground, 2 and 5 yards up.
-bool handleCollisionTestLineOfSightCommand(Character gm)
+Result handleCollisionTestLineOfSightCommand(GmCall gm)
 {
-    const guid = gm.state.values.get!UNIT_FIELD_TARGET;
+    const guid = gm.self.state.values.get!UNIT_FIELD_TARGET;
     Position at;
-    if (auto creature = gm.selectedCreature(false))
+    if (auto creature = gm.self.selectedCreature(false))
         at = creature.position;
-    else if (auto who = guid ? gm.map.find(guid) : null)
+    else if (auto who = guid ? gm.self.map.find(guid) : null)
         at = who.state.position;
     else
     {
-        gm.redSystemMessage("Invalid target.");
-        return true;
+        gm.fail("Invalid target.");
+        return Result.done;
     }
-    const me = gm.state.position;
+    const me = gm.self.state.position;
     string sight(float dz)
     {
-        return gm.map.lineOfSightBetween(Position(me.x, me.y, me.z + dz), Position(at.x, at.y, at.z + dz))
+        return gm.self.map.lineOfSightBetween(Position(me.x, me.y, me.z + dz), Position(at.x, at.y, at.z + dz))
             ? "in LOS" : "not in LOS";
     }
-    gm.systemMessage(format!"Result was: %s %s %s."(sight(0), sight(2), sight(5)));
-    return true;
+    gm.say(format!"Result was: %s %s %s."(sight(0), sight(2), sight(5)));
+    return Result.done;
 }
 
 /// `.debug showreact`: an `SMSG_AI_REACTION` for the selected creature.
-bool handleShowReactionCommand(Character gm, uint reaction)
+Result handleShowReactionCommand(GmCall gm, uint reaction)
 {
-    auto creature = gm.selectedCreature(true);
+    auto creature = gm.self.selectedCreature(true);
     if (creature is null)
-        return true;
-    gm.deliver(imported!"dmangos.protocol.combat".aiReaction(creature.guid, reaction));
-    gm.systemMessage(format!"Sent Reaction of %s to %s"(reaction, cast(uint) creature.guid));
-    return true;
+        return Result.done;
+    gm.self.deliver(imported!"dmangos.protocol.combat".aiReaction(creature.guid, reaction));
+    gm.say(format!"Sent Reaction of %s to %s"(reaction, cast(uint) creature.guid));
+    return Result.done;
 }
 
 /// `.debug itempushresult`: an `SMSG_ITEM_PUSH_RESULT` laid out as in 2.4.3.
-bool handleSendItemPushResultCommand(Character gm, uint itemId, uint count = 0, uint type = 0, uint unk1 = 0, uint unk2 = 0,
+Result handleSendItemPushResultCommand(GmCall gm, uint itemId, uint count = 0, uint type = 0, uint unk1 = 0, uint unk2 = 0,
     uint unk3 = 0, uint unk4 = 0)
 {
     if (itemId == 0)
-        return false;
-    gm.deliver(imported!"dmangos.protocol.item".debugItemPushResult(gm.state.guid, type, count, unk1, itemId, unk2,
+        return Result.syntax;
+    gm.self.deliver(imported!"dmangos.protocol.item".debugItemPushResult(gm.self.state.guid, type, count, unk1, itemId, unk2,
         unk3, unk4));
-    return true;
+    return Result.done;
 }
 
 /// `.debug face`: the creature's facing, in degrees, changed here only (the clients are not told).
-bool handleFaceCommand(Character gm, uint degrees = 0)
+Result handleFaceCommand(GmCall gm, uint degrees = 0)
 {
-    if (auto creature = gm.selectedCreature(true))
+    if (auto creature = gm.self.selectedCreature(true))
         creature.movement.position.orientation = degrees / (360 / 6.28f);
-    return true;
+    return Result.done;
 }
 
 /// `.debug testindoor`: whether the player stands indoors, by the vmaps.
-bool handleCollisionTestIndoorCommand(Character gm)
+Result handleCollisionTestIndoorCommand(GmCall gm)
 {
-    auto terrain = gm.vmapTerrain();
+    auto terrain = gm.self.vmapTerrain();
     if (terrain is null)
-        return true;
-    const at = gm.state.position;
+        return Result.done;
+    const at = gm.self.state.position;
     const indoors = !terrain.isOutdoors(at.x, at.y, at.z + 2.0f);
-    gm.systemMessage(format!"Result was: %s."(indoors ? "indoors" : "outside"));
-    return true;
+    gm.say(format!"Result was: %s."(indoors ? "indoors" : "outside"));
+    return Result.done;
 }
 
 /// `.debug getheight`: the vmap heights above and at the player, the land's, and whether 5 yards ahead
 /// is blocked.
-bool handleCollisionGetHeightCommand(Character gm)
+Result handleCollisionGetHeightCommand(GmCall gm)
 {
-    auto terrain = gm.vmapTerrain();
+    auto terrain = gm.self.vmapTerrain();
     if (terrain is null)
-        return true;
+        return Result.done;
     enum float radius = 5.0f;
-    const at = gm.state.position;
+    const at = gm.self.state.position;
     const from2 = terrain.vmapHeight(at.x, at.y, at.z + 2.0f);
     const from5 = terrain.vmapHeight(at.x, at.y, at.z + 5.0f);
     const fromFeet = terrain.vmapHeight(at.x, at.y, at.z);
@@ -334,56 +341,56 @@ bool handleCollisionGetHeightCommand(Character gm)
     // Whether something stands in the way 5 yards ahead (1.5 yards short of the point).
     const blocked = !terrain.isInLineOfSight(at.x, at.y, at.z, at.x + radius * cos(at.orientation),
         at.y + radius * sin(at.orientation), at.z);
-    gm.systemMessage(format!("Results were: %f(offset2.0f) | %f(offset5.0f) | %f(org) | landheight:%f"
+    gm.say(format!("Results were: %f(offset2.0f) | %f(offset5.0f) | %f(org) | landheight:%f"
         ~ " | target radius5 FP:%d")(from2, from5, fromFeet, land, blocked ? 1 : 0));
-    return true;
+    return Result.done;
 }
 
 /// `.debug getpos`: a spell's icon; nothing for an unknown spell.
-bool handleGetPosCommand(Character gm, uint id)
+Result handleGetPosCommand(GmCall gm, WorldData worldData, uint id)
 {
-    if (const spell = gm.env.worldData.spells.spell(id))
-        gm.blueSystemMessage(format!"SpellIcon for %d is %d"(spell.id, spell.casting.spellIconId));
-    return true;
+    if (const spell = worldData.spells.spell(id))
+        gm.info(format!"SpellIcon for %d is %d"(spell.id, spell.casting.spellIconId));
+    return Result.done;
 }
 
 /// `.debug distance`: the distance to the selection.
-bool handleDistanceCommand(Character gm)
+Result handleDistanceCommand(GmCall gm)
 {
     Position at;
-    if (!gm.selectedPosition(at))
-        return true;
-    const me = gm.state.position;
-    gm.systemMessage(format!"Distance is: %g"(sqrt(at.distanceSq(me))));
-    return true;
+    if (!gm.self.selectedPosition(at))
+        return Result.done;
+    const me = gm.self.state.position;
+    gm.say(format!"Distance is: %g"(sqrt(at.distanceSq(me))));
+    return Result.done;
 }
 
 /// `.debug setbytes`: an update field of the selected unit set byte by byte.
-bool handleSetBytesCommand(Character gm, uint index, ubyte b0, ubyte b1, ubyte b2, ubyte b3)
+Result handleSetBytesCommand(GmCall gm, uint index, ubyte b0, ubyte b1, ubyte b2, ubyte b3)
 {
-    auto unit = gm.selectedUnit();
+    auto unit = gm.self.selectedUnit();
     if (!unit.found)
-        return true;
+        return Result.done;
     if (index >= unit.values.length)
-        return false; // past the object's fields: refused, not written
+        return Result.syntax; // past the object's fields: refused, not written
     unit.values.setSlot(index, b0 | b1 << 8 | b2 << 16 | uint(b3) << 24);
-    unit.flush(gm);
-    gm.greenSystemMessage(format!"Set Field %s bytes to %s %s %s %s"(index, b0, b1, b2, b3));
-    return true;
+    unit.flush(gm.self);
+    gm.ok(format!"Set Field %s bytes to %s %s %s %s"(index, b0, b1, b2, b3));
+    return Result.done;
 }
 
 /// `.debug getbytes`: an update field of the selected unit, byte by byte.
-bool handleGetBytesCommand(Character gm, uint slot)
+Result handleGetBytesCommand(GmCall gm, uint slot)
 {
-    auto unit = gm.selectedUnit();
+    auto unit = gm.self.selectedUnit();
     if (!unit.found)
-        return true;
+        return Result.done;
     if (slot >= unit.values.length)
-        return false;
+        return Result.syntax;
     const value = unit.values[slot];
-    gm.systemMessage(format!"bytes for Field %s are %s %s %s %s"(slot, value & 0xFF, value >> 8 & 0xFF,
+    gm.say(format!"bytes for Field %s are %s %s %s %s"(slot, value & 0xFF, value >> 8 & 0xFF,
         value >> 16 & 0xFF, value >> 24));
-    return true;
+    return Result.done;
 }
 
 /// The four movement tests: an order to the selected player, then "... Test Ran.".
@@ -402,99 +409,99 @@ bool movementTest(imported!"dmangos.protocol.movement".MoveOrder order, Characte
 }
 
 /// `.debug unroot`.
-bool handleDebugUnrootCommand(Character gm)
+Result handleDebugUnrootCommand(GmCall gm)
 {
-    return movementTest(imported!"dmangos.protocol.movement".MoveOrder.unroot, gm, "UnRoot", true);
+    return (movementTest(imported!"dmangos.protocol.movement".MoveOrder.unroot, gm.self, "UnRoot", true)) ? Result.done : Result.syntax;
 }
 
 /// `.debug root`.
-bool handleDebugRootCommand(Character gm)
+Result handleDebugRootCommand(GmCall gm)
 {
-    return movementTest(imported!"dmangos.protocol.movement".MoveOrder.root, gm, "Root", false);
+    return (movementTest(imported!"dmangos.protocol.movement".MoveOrder.root, gm.self, "Root", false)) ? Result.done : Result.syntax;
 }
 
 /// `.debug landwalk`.
-bool handleDebugLandWalkCommand(Character gm)
+Result handleDebugLandWalkCommand(GmCall gm)
 {
-    return movementTest(imported!"dmangos.protocol.movement".MoveOrder.landWalk, gm, "Land Walk", true);
+    return (movementTest(imported!"dmangos.protocol.movement".MoveOrder.landWalk, gm.self, "Land Walk", true)) ? Result.done : Result.syntax;
 }
 
 /// `.debug waterwalk`.
-bool handleDebugWaterWalkCommand(Character gm)
+Result handleDebugWaterWalkCommand(GmCall gm)
 {
-    return movementTest(imported!"dmangos.protocol.movement".MoveOrder.waterWalk, gm, "Water Walk", true);
+    return (movementTest(imported!"dmangos.protocol.movement".MoveOrder.waterWalk, gm.self, "Water Walk", true)) ? Result.done : Result.syntax;
 }
 
 /// `.debug knockback`: the player knocked back the way it faces (5 by default, or for 0).
-bool handleKnockBackCommand(Character gm, float speed = 5)
+Result handleKnockBackCommand(GmCall gm, float speed = 5)
 {
     const strength = speed == 0 ? 5 : speed;
-    const facing = gm.state.position.orientation;
+    const facing = gm.self.state.position.orientation;
     // The packet: cos, sin, the speed, and two thirds of it upwards.
-    gm.send(ServerKnockBack(gm.state.guid, gm.moveOrders.counter++, cos(facing), sin(facing), strength, -strength * 0.66f)); // (upwards: negative)
-    gm.movement.resetMovementCheck();
-    return true;
+    gm.self.send(ServerKnockBack(gm.self.state.guid, gm.self.moveOrders.counter++, cos(facing), sin(facing), strength, -strength * 0.66f)); // (upwards: negative)
+    gm.self.movement.resetMovementCheck();
+    return Result.done;
 }
 
 /// `.debug setbit`: one bit of an update field of the selected unit flipped.
-bool handleModifyBitCommand(Character gm, ushort field, uint bit)
+Result handleModifyBitCommand(GmCall gm, ushort field, uint bit)
 {
-    auto unit = gm.selectedUnit();
+    auto unit = gm.self.selectedUnit();
     if (!unit.found)
-        return true;
+        return Result.done;
     if (field < 1 || field >= PLAYER_END || field >= unit.values.length || bit < 1 || bit > 32)
     {
-        gm.redSystemMessage("Incorrect values.");
-        return true;
+        gm.fail("Incorrect values.");
+        return Result.done;
     }
     const mask = 1u << (bit - 1);
     const value = unit.values[field];
     unit.values.setSlot(field, value ^ mask);
-    unit.flush(gm);
-    gm.greenSystemMessage(value & mask ? format!"Removed bit %d in field %d."(bit, field)
+    unit.flush(gm.self);
+    gm.ok(value & mask ? format!"Removed bit %d in field %d."(bit, field)
         : format!"Set bit %d in field %d."(bit, field));
-    return true;
+    return Result.done;
 }
 
 /// `.debug setvalue`: an update field of the selected unit set.
-bool handleModifyValueCommand(Character gm, ushort field, uint value)
+Result handleModifyValueCommand(GmCall gm, ushort field, uint value)
 {
-    auto unit = gm.selectedUnit();
+    auto unit = gm.self.selectedUnit();
     if (!unit.found)
-        return true;
+        return Result.done;
     if (field < 1 || field >= PLAYER_END || field >= unit.values.length)
     {
-        gm.redSystemMessage("Choose a valid update field.");
-        return true;
+        gm.fail("Choose a valid update field.");
+        return Result.done;
     }
     const oldValue = unit.values[field];
     unit.values.setSlot(field, value);
-    unit.flush(gm);
-    gm.greenSystemMessage(format!"Set Field %d from %d to %d."(field, oldValue, value));
-    return true;
+    unit.flush(gm.self);
+    gm.ok(format!"Set Field %d from %d to %d."(field, oldValue, value));
+    return Result.done;
 }
 
 /// `.debug getUint32Value`: an update field of the selected player or creature (not oneself by default).
-bool handleGetUint32ValueCommand(Character gm, uint index)
+Result handleGetUint32ValueCommand(GmCall gm, uint index)
 {
-    const guid = gm.state.values.get!UNIT_FIELD_TARGET;
+    const guid = gm.self.state.values.get!UNIT_FIELD_TARGET;
     SelectedUnit unit;
-    unit.player = cast(Character) gm.map.find(guid);
+    unit.player = cast(Character) gm.self.map.find(guid);
     if (unit.player is null)
-        unit.creature = cast(Creature) gm.map.findObject(guid);
+        unit.creature = cast(Creature) gm.self.map.findObject(guid);
     if (!unit.found)
     {
-        gm.redSystemMessage("You need to select a creature or character.");
-        return true;
+        gm.fail("You need to select a creature or character.");
+        return Result.done;
     }
     const end = unit.player !is null ? PLAYER_END : UNIT_END;
     if (index >= end)
     {
-        gm.redSystemMessage(format!"index must be less than %s."(end));
-        return true;
+        gm.fail(format!"index must be less than %s."(end));
+        return Result.done;
     }
-    gm.blueSystemMessage(format!"Value at index %s: %s."(index, unit.values[index]));
-    return true;
+    gm.info(format!"Value at index %s: %s."(index, unit.values[index]));
+    return Result.done;
 }
 
 // -----------------------------------------------------------------------
@@ -518,11 +525,11 @@ bool sameStart(string text, string name, size_t length)
 }
 
 /// `.recall list`: the locations' names, five to a line.
-bool handleRecallListCommand(Character gm)
+Result handleRecallListCommand(GmCall gm)
 {
-    const places = gm.recallLocations();
+    const places = gm.self.recallLocations();
     if (places.length == 0)
-        return false;
+        return Result.syntax;
     string text = colored(ChatColor.green, "Recall locations") ~ ":\n\n";
     foreach (i, const ref place; places)
     {
@@ -530,77 +537,77 @@ bool handleRecallListCommand(Character gm)
         if (i % 5 == 4)
             text ~= "\n";
     }
-    gm.sendMultilineMessage(text);
-    return true;
+    gm.self.sendMultilineMessage(text);
+    return Result.done;
 }
 
 /// `.recall go`: to the first location (in name order) whose name starts with the one given.
-bool handleRecallGoCommand(Character gm, Rest name)
+Result handleRecallGoCommand(GmCall gm, Rest name)
 {
-    foreach (const ref place; gm.recallLocations())
+    foreach (const ref place; gm.self.recallLocations())
         if (sameStart(name, place.name, name.length))
         {
-            gm.travel.commandTeleport(place.map, Position(place.x, place.y, place.z, 0));
-            return true;
+            gm.self.travel.commandTeleport(place.map, Position(place.x, place.y, place.z, 0));
+            return Result.done;
         }
-    return false;
+    return Result.syntax;
 }
 
 /// `.recall add`: the player's position saved under a name.
-bool handleRecallAddCommand(Character gm, Rest name)
+Result handleRecallAddCommand(GmCall gm, WorldData worldData, WorldDatabase database, Rest name)
 {
-    if (gm.env.worldData.teleports.canFind!(place => name.startsWith(place.name)))
+    if (worldData.teleports.canFind!(place => name.startsWith(place.name)))
     {
-        gm.redSystemMessage("Name in use, please use another name for your location.");
-        return true;
+        gm.fail("Name in use, please use another name for your location.");
+        return Result.done;
     }
-    const at = gm.state.position;
-    const place = GameTele(at.x, at.y, at.z, 0, gm.state.mapId, name);
-    gm.env.worldDatabase.addTeleport(place);
-    gm.env.worldData.teleports ~= place;
-    gm.greenSystemMessage(format!"Added location to DB with MapID: %d, X: %f, Y: %f, Z: %f"(gm.state.mapId, at.x,
+    const at = gm.self.state.position;
+    const place = GameTele(at.x, at.y, at.z, 0, gm.self.state.mapId, name);
+    database.addTeleport(place);
+    worldData.teleports ~= place;
+    gm.ok(format!"Added location to DB with MapID: %d, X: %f, Y: %f, Z: %f"(gm.self.state.mapId, at.x,
         at.y, at.z));
-    gm.gmLog(format!"used recall add, added \"%s\" location to database."(name));
-    return true;
+    gm.log(format!"used recall add, added \"%s\" location to database."(name));
+    return Result.done;
 }
 
 /// `.recall delete`: the first location whose whole name begins the name given.
-bool handleRecallDelCommand(Character gm, Rest name)
+Result handleRecallDelCommand(GmCall gm, WorldData worldData, WorldDatabase database, Rest name)
 {
     import std.algorithm.mutation : remove;
 
-    foreach (const ref place; gm.recallLocations())
+    foreach (const ref place; gm.self.recallLocations())
         if (sameStart(name, place.name, place.name.length))
         {
             const placeName = place.name;
-            if (!gm.env.worldDatabase.deleteTeleport(placeName))
-                return false;
-            gm.env.worldData.teleports = gm.env.worldData.teleports.remove!(t => t.name == placeName);
-            gm.greenSystemMessage("Recall location removed.");
-            gm.gmLog(format!"used recall delete, removed \"%s\" location from database."(name));
-            return true;
+            if (!database.deleteTeleport(placeName))
+                return Result.syntax;
+            worldData.teleports = worldData.teleports.remove!(t => t.name == placeName);
+            gm.ok("Recall location removed.");
+            gm.log(format!"used recall delete, removed \"%s\" location from database."(name));
+            return Result.done;
         }
-    return false;
+    return Result.syntax;
 }
 
 /// `.recall portplayer`: an online player sent to a location.
-bool handleRecallPortPlayerCommand(Character gm, string name, string location)
+Result handleRecallPortPlayerCommand(GmCall gm, PlayerDirectory players, string name, string location)
 {
-    auto found = gm.players.onlinePlayer(name);
+    auto found = players.onlinePlayer(name);
     if (found is null)
-        return false;
-    auto target = gm.grouping.sessionOf(found);
+        return Result.syntax;
+    auto target = gm.self.grouping.sessionOf(found);
     // A location matches when its name starts with the name given (in any case): the name's
     // length counts, not the whole command line's, which would match only names that long.
-    foreach (const ref place; gm.recallLocations())
+    foreach (const ref place; gm.self.recallLocations())
         if (sameStart(location, place.name, location.length))
         {
-            gm.gmLog(format!"ported %s to %s ( map: %u, x: %f, y: %f, z: %f )"(target.state.name, place.name,
+            gm.log(format!"ported %s to %s ( map: %u, x: %f, y: %f, z: %f )"(target.state.name, place.name,
                 place.map, place.x, place.y, place.z));
             target.travel.commandTeleport(place.map, Position(place.x, place.y, place.z, 0));
-            return true;
+            return Result.done;
         }
-    return false;
+    return Result.syntax;
 }
 
 // -----------------------------------------------------------------------
@@ -608,134 +615,136 @@ bool handleRecallPortPlayerCommand(Character gm, string name, string location)
 // -----------------------------------------------------------------------
 
 /// Starts every queued battleground: a copy for whoever waits, however few.
-bool handleInitializeAllQueuedBattlegroundsCommand(Character gm)
+Result handleInitializeAllQueuedBattlegroundsCommand(GmCall gm)
 {
     import dmangos.world.instances.bgqueue : BattlegroundInstance, BattlegroundQueueHost;
 
-    gm.systemMessage("Starting queued battlegrounds.");
-    gm.services.call!(BattlegroundQueueHost.forceStart)(BattlegroundInstance(0));
-    gm.greenSystemMessage("...done");
-    return true;
+    gm.say("Starting queued battlegrounds.");
+    gm.self.services.call!(BattlegroundQueueHost.forceStart)(BattlegroundInstance(0));
+    gm.ok("...done");
+    return Result.done;
 }
 
 /// The player leaves their own slot in the current battleground.
-bool handleBattlegroundExitCommand(Character gm)
+Result handleBattlegroundExitCommand(GmCall gm)
 {
-    if (gm.joinedBattleground() !is null)
-        gm.battlefield.leave(true);
-    return true;
+    if (gm.self.joinedBattleground() !is null)
+        gm.self.battlefield.leave(true);
+    return Result.done;
 }
 
 /// `.bg pause`: the current match paused or resumed (toggled without an argument).
-bool handlePauseBGCommand(Character gm, Nullable!OnOff state)
+Result handlePauseBGCommand(GmCall gm, Nullable!OnOff state)
 {
-    auto copy = gm.joinedBattleground();
+    auto copy = gm.self.joinedBattleground();
     if (copy is null)
-        return true;
+        return Result.done;
     const pause = state.isNull ? !copy.paused : state.get == OnOff.on;
     if (!copy.setPaused(pause))
     {
-        gm.redSystemMessage("Only an active match or its countdown can be paused.");
-        return true;
+        gm.fail("Only an active match or its countdown can be paused.");
+        return Result.done;
     }
-    gm.battlegrounds.flushCheckpoints();
-    gm.gmLog(format!"set battleground %s paused=%s"(copy.instance, pause));
-    gm.greenSystemMessage(pause ? "Battleground paused." : "Battleground resumed.");
-    return true;
+    gm.self.battlegrounds.flushCheckpoints();
+    gm.log(format!"set battleground %s paused=%s"(copy.instance, pause));
+    gm.ok(pause ? "Battleground paused." : "Battleground resumed.");
+    return Result.done;
 }
 
 /// `.bg start`: the current battleground started now.
-bool handleStartBGCommand(Character gm)
+Result handleStartBGCommand(GmCall gm)
 {
-    if (auto copy = gm.joinedBattleground())
+    if (auto copy = gm.self.joinedBattleground())
         copy.start();
-    return true;
+    return Result.done;
 }
 
 /// `.bg status`: the current match's type, copy and status.
-bool handleBattlegroundInfoCommand(Character gm)
+Result handleBattlegroundInfoCommand(GmCall gm)
 {
     import std.conv : to;
 
-    if (auto copy = gm.joinedBattleground())
-        gm.systemMessage(format!"%s · Copy %s · %s"(copy.type, copy.instance,
+    if (auto copy = gm.self.joinedBattleground())
+        gm.say(format!"%s · Copy %s · %s"(copy.type, copy.instance,
             copy.paused ? "Paused" : copy.status.to!string));
-    return true;
+    return Result.done;
 }
 
 /// `.bg battleground`: the current match, and where to find the other commands.
-bool handleBattlegroundCommand(Character gm)
+Result handleBattlegroundCommand(GmCall gm)
 {
-    gm.handleBattlegroundInfoCommand();
-    gm.systemMessage("Use .bg to see battleground commands.");
-    return true;
+    handleBattlegroundInfoCommand(gm);
+    gm.say("Use .bg to see battleground commands.");
+    return Result.done;
 }
 
 /// `.bg queue`: the battlegroup's queued players and matches, as the queue host counts them.
-bool handleGetBattlegroundQueueCommand(Character gm)
+Result handleGetBattlegroundQueueCommand(GmCall gm)
 {
     import dmangos.world.instances.bgqueue : BattlegroundPlayer, BattlegroundQueueHost, BattlegroundQueueStats;
 
-    gm.services.call!(BattlegroundQueueHost.stats)(BattlegroundPlayer(gm.state.guid, gm.env.node),
+    gm.self.services.call!(BattlegroundQueueHost.stats)(BattlegroundPlayer(gm.self.state.guid, gm.self.env.node),
         (BattlegroundQueueStats report) {
-            if (gm.state !is null)
-                gm.systemMessage(format!"%s queued or invited across all brackets, %s active matches."
+            if (gm.self.state !is null)
+                gm.say(format!"%s queued or invited across all brackets, %s active matches."
                     (report.queuedPlayers, report.activeMatches));
         });
-    return true;
+    return Result.done;
 }
 
 /// `.bg setbfstatus start`: as `.bg start`.
-bool handleSetBattlefieldStatusCommand(Character gm, string action)
+Result handleSetBattlefieldStatusCommand(GmCall gm, string action)
 {
-    return action == "start" && gm.handleStartBGCommand();
+    if (action != "start")
+        return Result.syntax;
+    return handleStartBGCommand(gm);
 }
 
 /// `.bg score`: a team's score in Warsong Gulch or Arathi Basin, short of a win.
-bool handleSetBGScoreCommand(Character gm, string teamName, uint score)
+Result handleSetBGScoreCommand(GmCall gm, string teamName, uint score)
 {
     import dmangos.world.instances.arathi : resourceStates, maxResources;
     import dmangos.world.instances.bgqueue : BattlegroundStatus, BattlegroundType;
     import dmangos.world.instances.warsong : captureStates, maxCaptures;
 
     if (teamName != "alliance" && teamName != "horde")
-        return false;
+        return Result.syntax;
     const team = teamName == "alliance" ? 0 : 1;
-    auto copy = gm.battlefield.current();
+    auto copy = gm.self.battlefield.current();
     if (copy is null || copy.status != BattlegroundStatus.inProgress)
     {
-        gm.redSystemMessage("Join a match in progress first.");
-        return true;
+        gm.fail("Join a match in progress first.");
+        return Result.done;
     }
     if (copy.type == BattlegroundType.warsongGulch && score < maxCaptures)
         copy.setWorldState(captureStates[team], score);
     else if (copy.type == BattlegroundType.arathiBasin && score < maxResources)
         copy.setWorldState(resourceStates[team], score);
     else
-        gm.redSystemMessage("Set a below-win score in Warsong Gulch or Arathi Basin.");
-    return true;
+        gm.fail("Set a below-win score in Warsong Gulch or Arathi Basin.");
+    return Result.done;
 }
 
 /// `.bg worldstate`: a world state of the current battleground set.
-bool handleSetWorldStateCommand(Character gm, uint id, uint value)
+Result handleSetWorldStateCommand(GmCall gm, uint id, uint value)
 {
-    if (auto copy = gm.joinedBattleground())
+    if (auto copy = gm.self.joinedBattleground())
         copy.setWorldState(id, value);
-    return true;
+    return Result.done;
 }
 
 /// `.bg setworldstates`: as `.bg worldstate`.
-bool handleSetWorldStatesCommand(Character gm, uint id, uint value)
+Result handleSetWorldStatesCommand(GmCall gm, uint id, uint value)
 {
-    return gm.handleSetWorldStateCommand(id, value);
+    return handleSetWorldStateCommand(gm, id, value);
 }
 
 /// `.bg sound`: a sound played to the current battleground.
-bool handlePlaySoundCommand(Character gm, uint sound)
+Result handlePlaySoundCommand(GmCall gm, uint sound)
 {
-    if (auto copy = gm.joinedBattleground())
+    if (auto copy = gm.self.joinedBattleground())
         copy.playSound(sound);
-    return true;
+    return Result.done;
 }
 
 

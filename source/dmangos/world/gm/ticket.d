@@ -6,6 +6,10 @@
  */
 module dmangos.world.gm.ticket;
 
+import dmangos.world.gm.call;
+import dmangos.world.character : PlayerDirectory;
+import dmangos.world.data.database : WorldDatabase;
+
 import dmangos.world.character : Character;
 
 import std.array : split;
@@ -68,79 +72,79 @@ Character ticketAuthor(Character gm, const ref TicketRecord ticket)
 }
 
 /// `.gmTicket list`: every open ticket, a line each, to this GM.
-bool handleGmTicketListCommand(Character gm, Rest args = Rest.init)
+Result handleGmTicketListCommand(GmCall gm, WorldDatabase database, PlayerDirectory players, Rest args = Rest.init)
 {
-    if (gm.env.settings.gmClientChannel.length == 0)
-        return false;
-    gm.tickets.ticketChannelSay("GmTicket:2", false);
-    foreach (const ref ticket; gm.env.worldDatabase.tickets(false))
+    if (gm.self.env.settings.gmClientChannel.length == 0)
+        return Result.syntax;
+    gm.self.tickets.ticketChannelSay("GmTicket:2", false);
+    foreach (const ref ticket; database.tickets(false))
     {
-        auto author = gm.ticketAuthor(ticket);
+        auto author = gm.self.ticketAuthor(ticket);
         string assigned;
-        if (const assignee = ticket.id in gm.ticketDesk.assignedTo)
+        if (const assignee = ticket.id in gm.self.ticketDesk.assignedTo)
         {
-            if (auto online = gm.players.onlinePlayer(*assignee))
+            if (auto online = players.onlinePlayer(*assignee))
                 assigned = online.state.name;
             else
             {
-                const info = gm.env.worldDatabase.nameInfo(cast(uint) *assignee);
+                const info = database.nameInfo(cast(uint) *assignee);
                 if (!info.isNull)
                     assigned = info.get.name;
             }
         }
-        gm.tickets.ticketChannelSay(format!"GmTicket:3:%s:%s:%s:%s:%s:%s"(ticket.id,
+        gm.self.tickets.ticketChannelSay(format!"GmTicket:3:%s:%s:%s:%s:%s:%s"(ticket.id,
             author is null ? ticket.level : author.state.level, author is null ? 0 : 1, assigned,
-            author is null ? ticket.name : author.state.name, gm.ticketDesk.comments.get(ticket.id, "")),
+            author is null ? ticket.name : author.state.name, gm.self.ticketDesk.comments.get(ticket.id, "")),
             false);
     }
-    return true;
+    return Result.done;
 }
 
 /// `.gmTicket get <id>`: the ticket's words, a line each, to this GM.
-bool handleGmTicketGetByIdCommand(Character gm, Rest args = Rest.init)
+Result handleGmTicketGetByIdCommand(GmCall gm, Rest args = Rest.init)
 {
     const id = cast(uint) leadingNumber(args);
-    if (!gm.ticketIdGiven(id))
-        return true;
-    if (gm.env.settings.gmClientChannel.length == 0)
-        return false;
+    if (!gm.self.ticketIdGiven(id))
+        return Result.done;
+    if (gm.self.env.settings.gmClientChannel.length == 0)
+        return Result.syntax;
     TicketRecord ticket;
-    if (!gm.findTicket(id, ticket))
-        return true;
+    if (!gm.self.findTicket(id, ticket))
+        return Result.done;
     // A line for each piece between line ends, empty ones too; none for what follows the last line end if empty.
     const lines = ticket.text.split('\n');
     foreach (i, line; lines)
     {
         if (i + 1 == lines.length && line.length == 0)
             break;
-        gm.tickets.ticketChannelSay(format!"GmTicket:%s:%s:%s"(i == 0 ? 4 : 5, ticket.id, line), false);
+        gm.self.tickets.ticketChannelSay(format!"GmTicket:%s:%s:%s"(i == 0 ? 4 : 5, ticket.id, line), false);
     }
-    return true;
+    return Result.done;
 }
 
 /// `.gmTicket remove <id>`: the ticket is closed, the channel told, its author told.
-bool handleGmTicketRemoveByIdCommand(Character gm, Rest args = Rest.init)
+Result handleGmTicketRemoveByIdCommand(GmCall gm, WorldDatabase database, Rest args = Rest.init)
 {
     const id = cast(uint) leadingNumber(args);
-    if (!gm.ticketIdGiven(id))
-        return true;
-    if (gm.env.settings.gmClientChannel.length == 0)
-        return false;
+    if (!gm.self.ticketIdGiven(id))
+        return Result.done;
+    if (gm.self.env.settings.gmClientChannel.length == 0)
+        return Result.syntax;
     TicketRecord ticket;
-    if (!gm.findTicket(id, ticket))
-        return true;
-    const assigned = gm.ticketDesk.assignedTo.get(ticket.id, 0);
-    if (assigned != 0 && assigned != gm.state.guid && !gm.allowsStaff("staff.admin"))
+    if (!gm.self.findTicket(id, ticket))
+        return Result.done;
+    const assigned = gm.self.ticketDesk.assignedTo.get(ticket.id, 0);
+    if (assigned != 0 && assigned != gm.self.state.guid && !gm.self.allowsStaff("staff.admin"))
     {
-        gm.tickets.ticketChannelSay("GmTicket:0:Ticket is assigned to another GM.", false);
-        return true;
+        gm.self.tickets.ticketChannelSay("GmTicket:0:Ticket is assigned to another GM.", false);
+        return Result.done;
     }
-    auto author = gm.ticketAuthor(ticket);
-    gm.tickets.ticketChannelSay(format!"GmTicket:6:%s"(ticket.id), true);
-    gm.env.worldDatabase.closeTicket(ticket.id);
+    auto author = gm.self.ticketAuthor(ticket);
+    gm.self.tickets.ticketChannelSay(format!"GmTicket:6:%s"(ticket.id), true);
+    database.closeTicket(ticket.id);
     if (author !is null)
         author.ticketRemoved();
-    return true;
+    return Result.done;
 }
 
 /// The player's ticket was removed by a GM.
@@ -152,139 +156,139 @@ package void ticketRemoved(Character gm)
 }
 
 /// `.gmTicket assign <id> [name]`: the ticket to a GM online (this one by default).
-bool handleGmTicketAssignToCommand(Character gm, Rest args = Rest.init)
+Result handleGmTicketAssignToCommand(GmCall gm, PlayerDirectory players, Rest args = Rest.init)
 {
     const words = args.text.split;
     if (words.length < 1)
-        return false;
+        return Result.syntax;
     const id = cast(uint) leadingNumber(words[0]);
-    if (!gm.ticketIdGiven(id))
-        return true;
-    if (gm.env.settings.gmClientChannel.length == 0)
-        return false;
+    if (!gm.self.ticketIdGiven(id))
+        return Result.done;
+    if (gm.self.env.settings.gmClientChannel.length == 0)
+        return Result.syntax;
     TicketRecord ticket;
-    if (!gm.findTicket(id, ticket))
-        return true;
-    Character assignee = words.length == 1 ? gm : gm.players.onlinePlayer(words[1]);
+    if (!gm.self.findTicket(id, ticket))
+        return Result.done;
+    Character assignee = words.length == 1 ? gm.self : players.onlinePlayer(words[1]);
     if (assignee is null)
     {
-        gm.tickets.ticketChannelSay("GmTicket:0:Player not found.", false);
-        return true;
+        gm.self.tickets.ticketChannelSay("GmTicket:0:Player not found.", false);
+        return Result.done;
     }
     if (assignee.state is null)
     {
-        gm.tickets.ticketChannelSay("GmTicket:0:Player isn't online.", false);
-        return true;
+        gm.self.tickets.ticketChannelSay("GmTicket:0:Player isn't online.", false);
+        return Result.done;
     }
     if (!assignee.isStaff)
     {
-        gm.tickets.ticketChannelSay("GmTicket:0:Player is not a GM.", false);
-        return true;
+        gm.self.tickets.ticketChannelSay("GmTicket:0:Player is not a GM.", false);
+        return Result.done;
     }
-    const assigned = gm.ticketDesk.assignedTo.get(ticket.id, 0);
+    const assigned = gm.self.ticketDesk.assignedTo.get(ticket.id, 0);
     if (assigned == assignee.state.guid)
     {
-        gm.tickets.ticketChannelSay("GmTicket:0:Ticket already assigned to this GM.", false);
-        return true;
+        gm.self.tickets.ticketChannelSay("GmTicket:0:Ticket already assigned to this GM.", false);
+        return Result.done;
     }
-    if (assigned != 0 && assigned != gm.state.guid)
-        if (auto holder = gm.players.onlinePlayer(assigned))
-            if (holder.state !is null && !gm.allowsStaff("staff.admin"))
+    if (assigned != 0 && assigned != gm.self.state.guid)
+        if (auto holder = players.onlinePlayer(assigned))
+            if (holder.state !is null && !gm.self.allowsStaff("staff.admin"))
             {
-                gm.tickets.ticketChannelSay("GmTicket:0:Ticket already assigned to another GM.", false);
-                return true;
+                gm.self.tickets.ticketChannelSay("GmTicket:0:Ticket already assigned to another GM.", false);
+                return Result.done;
             }
-    gm.ticketDesk.assignedTo[ticket.id] = assignee.state.guid;
-    gm.tickets.ticketChannelSay(format!"GmTicket:8:%s:%s"(ticket.id, assignee.state.name), true);
-    return true;
+    gm.self.ticketDesk.assignedTo[ticket.id] = assignee.state.guid;
+    gm.self.tickets.ticketChannelSay(format!"GmTicket:8:%s:%s"(ticket.id, assignee.state.name), true);
+    return Result.done;
 }
 
 /// `.gmTicket release <id>`: the ticket no longer assigned.
-bool handleGmTicketReleaseCommand(Character gm, Rest args = Rest.init)
+Result handleGmTicketReleaseCommand(GmCall gm, PlayerDirectory players, Rest args = Rest.init)
 {
     const id = cast(uint) leadingNumber(args);
-    if (!gm.ticketIdGiven(id))
-        return true;
-    if (gm.env.settings.gmClientChannel.length == 0)
-        return false;
+    if (!gm.self.ticketIdGiven(id))
+        return Result.done;
+    if (gm.self.env.settings.gmClientChannel.length == 0)
+        return Result.syntax;
     TicketRecord ticket;
-    if (!gm.findTicket(id, ticket))
-        return true;
-    const assigned = gm.ticketDesk.assignedTo.get(ticket.id, 0);
+    if (!gm.self.findTicket(id, ticket))
+        return Result.done;
+    const assigned = gm.self.ticketDesk.assignedTo.get(ticket.id, 0);
     if (assigned == 0)
     {
-        gm.tickets.ticketChannelSay("GmTicket:0:Ticket not assigned to a GM.", false);
-        return true;
+        gm.self.tickets.ticketChannelSay("GmTicket:0:Ticket not assigned to a GM.", false);
+        return Result.done;
     }
-    auto holder = gm.players.onlinePlayer(assigned);
-    if (!gm.allowsStaff("staff.admin") && holder !is null && holder.state !is null
+    auto holder = players.onlinePlayer(assigned);
+    if (!gm.self.allowsStaff("staff.admin") && holder !is null && holder.state !is null
         && holder.allowsStaff("staff.admin"))
     {
-        gm.tickets.ticketChannelSay("GmTicket:0:You can not release tickets from admins.", false);
-        return true;
+        gm.self.tickets.ticketChannelSay("GmTicket:0:You can not release tickets from admins.", false);
+        return Result.done;
     }
-    gm.ticketDesk.assignedTo.remove(ticket.id);
-    gm.tickets.ticketChannelSay(format!"GmTicket:9:%s"(ticket.id), true);
-    return true;
+    gm.self.ticketDesk.assignedTo.remove(ticket.id);
+    gm.self.tickets.ticketChannelSay(format!"GmTicket:9:%s"(ticket.id), true);
+    return Result.done;
 }
 
 /// `.gmTicket comment <id> [comment]`: the ticket's comment set (none without one).
-bool handleGmTicketCommentCommand(Character gm, Rest args = Rest.init)
+Result handleGmTicketCommentCommand(GmCall gm, Rest args = Rest.init)
 {
     import std.string : indexOf;
 
     const space = args.text.indexOf(' ');
     const comment = space < 0 ? "" : args.text[space + 1 .. $];
     const id = cast(uint) leadingNumber(space < 0 ? args.text : args.text[0 .. space]);
-    if (!gm.ticketIdGiven(id))
-        return true;
-    if (gm.env.settings.gmClientChannel.length == 0)
-        return false;
+    if (!gm.self.ticketIdGiven(id))
+        return Result.done;
+    if (gm.self.env.settings.gmClientChannel.length == 0)
+        return Result.syntax;
     TicketRecord ticket;
-    if (!gm.findTicket(id, ticket))
-        return true;
-    const assigned = gm.ticketDesk.assignedTo.get(ticket.id, 0);
-    if (assigned != 0 && assigned != gm.state.guid && !gm.allowsStaff("staff.admin"))
+    if (!gm.self.findTicket(id, ticket))
+        return Result.done;
+    const assigned = gm.self.ticketDesk.assignedTo.get(ticket.id, 0);
+    if (assigned != 0 && assigned != gm.self.state.guid && !gm.self.allowsStaff("staff.admin"))
     {
-        gm.tickets.ticketChannelSay("GmTicket:0:Ticket is assigned to another GM.", false);
-        return true;
+        gm.self.tickets.ticketChannelSay("GmTicket:0:Ticket is assigned to another GM.", false);
+        return Result.done;
     }
-    gm.ticketDesk.comments[ticket.id] = comment;
-    gm.tickets.ticketChannelSay(format!"GmTicket:10:%s:%s:%s"(ticket.id, gm.state.name, comment), true);
-    return true;
+    gm.self.ticketDesk.comments[ticket.id] = comment;
+    gm.self.tickets.ticketChannelSay(format!"GmTicket:10:%s:%s:%s"(ticket.id, gm.self.state.name, comment), true);
+    return Result.done;
 }
 
 /// `.gmTicket deletepermanent <id>`: the ticket gone for good (closed first if it was open).
-bool handleGmTicketDeletePermanentCommand(Character gm, Rest args = Rest.init)
+Result handleGmTicketDeletePermanentCommand(GmCall gm, WorldDatabase database, Rest args = Rest.init)
 {
     const id = cast(uint) leadingNumber(args);
-    if (!gm.ticketIdGiven(id))
-        return true;
-    if (gm.env.settings.gmClientChannel.length == 0)
-        return false;
+    if (!gm.self.ticketIdGiven(id))
+        return Result.done;
+    if (gm.self.env.settings.gmClientChannel.length == 0)
+        return Result.syntax;
     TicketRecord ticket;
-    if (!gm.findTicket(id, ticket, true))
-        return true;
+    if (!gm.self.findTicket(id, ticket, true))
+        return Result.done;
     Character author;
     if (!ticket.closed)
     {
-        author = gm.ticketAuthor(ticket);
-        gm.tickets.ticketChannelSay(format!"GmTicket:6:%s"(ticket.id), true);
-        gm.env.worldDatabase.closeTicket(ticket.id);
+        author = gm.self.ticketAuthor(ticket);
+        gm.self.tickets.ticketChannelSay(format!"GmTicket:6:%s"(ticket.id), true);
+        database.closeTicket(ticket.id);
     }
-    gm.env.worldDatabase.deleteTicket(ticket.id);
-    gm.ticketDesk.assignedTo.remove(ticket.id);
-    gm.ticketDesk.comments.remove(ticket.id);
+    database.deleteTicket(ticket.id);
+    gm.self.ticketDesk.assignedTo.remove(ticket.id);
+    gm.self.ticketDesk.comments.remove(ticket.id);
     if (author !is null)
         author.ticketRemoved();
-    return true;
+    return Result.done;
 }
 
 /// `.gmTicket toggle`: the ticket system on or off.
-bool handleGmTicketToggleTicketSystemStatusCommand(Character gm, Rest args = Rest.init)
+Result handleGmTicketToggleTicketSystemStatusCommand(GmCall gm, Rest args = Rest.init)
 {
-    gm.ticketDesk.on = !gm.ticketDesk.on;
-    gm.greenSystemMessage(gm.ticketDesk.on ? "TicketSystem enabled." : "TicketSystem disabled.");
-    return true;
+    gm.self.ticketDesk.on = !gm.self.ticketDesk.on;
+    gm.ok(gm.self.ticketDesk.on ? "TicketSystem enabled." : "TicketSystem disabled.");
+    return Result.done;
 }
 

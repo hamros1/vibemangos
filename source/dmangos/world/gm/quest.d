@@ -10,6 +10,10 @@
  */
 module dmangos.world.gm.quest;
 
+import dmangos.world.gm.call;
+import dmangos.world.data.worlddata : WorldData;
+import dmangos.world.data.database : WorldDatabase;
+
 import dmangos.world.character : Character;
 import dmangos.world.gm.staff : itemLink;
 
@@ -24,26 +28,26 @@ import dmangos.world.objects.updatefields : PLAYER_QUEST_LOG_1_1, UNIT_FIELD_TAR
 
 
 /// `.quest load`: the quest catalog read again from the world database.
-bool handleQuestLoadCommand(Character gm)
+Result handleQuestLoadCommand(GmCall gm, WorldData worldData, WorldDatabase database)
 {
     import dmangos.mysql : DatabaseException;
 
     try
     {
-        auto catalog = gm.env.canWrite() ? gm.env.worldDatabase.reloadQuestCatalog() : null;
+        auto catalog = gm.canWrite ? database.reloadQuestCatalog() : null;
         if (catalog is null)
         {
-            gm.redSystemMessage("The quest catalog could not be reloaded.");
-            return true;
+            gm.fail("The quest catalog could not be reloaded.");
+            return Result.done;
         }
-        gm.env.worldData.quests = catalog;
-        gm.gmLog(format!"reloaded %s quest definitions"(catalog.quests.length));
-        gm.greenSystemMessage(format!"Reloaded %s quests. Other workers will refresh automatically."
+        worldData.quests = catalog;
+        gm.log(format!"reloaded %s quest definitions"(catalog.quests.length));
+        gm.ok(format!"Reloaded %s quests. Other workers will refresh automatically."
             (catalog.quests.length));
     }
     catch (DatabaseException)
-        gm.redSystemMessage("The world database could not reload the quest catalog.");
-    return true;
+        gm.fail("The world database could not reload the quest catalog.");
+    return Result.done;
 }
 
 /// The selected player, else the GM itself ("Targeting yourself.").
@@ -91,117 +95,117 @@ uint lowestEntryWith(const uint[][uint] relations, uint questId)
 }
 
 /// `.quest status`: whether the target has finished the quest, is on it, or neither.
-bool handleQuestStatusCommand(Character gm, uint questId = 0)
+Result handleQuestStatusCommand(GmCall gm, uint questId = 0)
 {
     if (questId == 0)
-        return false;
-    auto target = gm.questTarget();
-    if (gm.knownQuest(questId) is null)
-        return true;
+        return Result.syntax;
+    auto target = gm.self.questTarget();
+    if (gm.self.knownQuest(questId) is null)
+        return Result.done;
     if (finished(target, questId))
-        gm.systemMessage("Player has already completed that quest.");
+        gm.say("Player has already completed that quest.");
     else if (onQuest(target, questId))
-        gm.systemMessage("Player is currently on that quest.");
+        gm.say("Player is currently on that quest.");
     else
-        gm.systemMessage("Player has not finished that quest.");
-    return true;
+        gm.say("Player has not finished that quest.");
+    return Result.done;
 }
 
 /// `.quest start`: the quest put in the target's log, with its source item.
-bool handleQuestStartCommand(Character gm, uint questId = 0)
+Result handleQuestStartCommand(GmCall gm, uint questId = 0)
 {
     if (questId == 0)
-        return false;
-    auto target = gm.questTarget();
-    const quest = gm.knownQuest(questId);
+        return Result.syntax;
+    auto target = gm.self.questTarget();
+    const quest = gm.self.knownQuest(questId);
     if (quest is null)
-        return true;
+        return Result.done;
     if (finished(target, questId))
-        gm.redSystemMessage("Player has already completed that quest.");
+        gm.fail("Player has already completed that quest.");
     else if (onQuest(target, questId))
-        gm.redSystemMessage("Player is currently on that quest.");
+        gm.fail("Player is currently on that quest.");
     else if (target.quests.questSlot(0) >= maxQuestLogSize)
     {
         target.deliver(imported!"dmangos.protocol.quest".questLogFull());
-        gm.redSystemMessage("Player's quest log is full.");
+        gm.fail("Player's quest log is full.");
     }
     else
     {
-        gm.gmLog(format!"started quest %u [%s] for player %s"(quest.id, quest.title, target.state.name));
+        gm.log(format!"started quest %u [%s] for player %s"(quest.id, quest.title, target.state.name));
         target.quests.add(*quest); // its source item with it
         target.flushInventory(true);
         target.flushPlayerChanges();
-        gm.greenSystemMessage("Quest has been added to the player's quest log.");
+        gm.ok("Quest has been added to the player's quest log.");
     }
-    return true;
+    return Result.done;
 }
 
 /// `.quest complete`: the quest finished and rewarded for the target; one in the log also gives its
 /// experience, and its giver's reputation if one stands on the map.
-bool handleQuestFinishCommand(Character gm, uint questId = 0)
+Result handleQuestFinishCommand(GmCall gm, WorldData worldData, uint questId = 0)
 {
     if (questId == 0)
-        return false;
-    auto target = gm.questTarget();
-    const quest = gm.knownQuest(questId);
+        return Result.syntax;
+    auto target = gm.self.questTarget();
+    const quest = gm.self.knownQuest(questId);
     if (quest is null)
-        return true;
+        return Result.done;
     if (finished(target, questId))
     {
-        gm.redSystemMessage("Player has already completed that quest.");
-        return true;
+        gm.fail("Player has already completed that quest.");
+        return Result.done;
     }
     string feedback = "The quest has now been completed for that player.";
     if (onQuest(target, questId))
     {
         // The quest's giver: a creature (else a game object) that starts it, and one of its entry on the map.
-        uint giverId = lowestEntryWith(gm.env.worldData.quests.creatureStarts, questId);
+        uint giverId = lowestEntryWith(worldData.quests.creatureStarts, questId);
         if (!giverId)
-            giverId = lowestEntryWith(gm.env.worldData.quests.gameObjectStarts, questId);
+            giverId = lowestEntryWith(worldData.quests.gameObjectStarts, questId);
         if (giverId == 0)
-            gm.redSystemMessage("Unable to find quest giver creature or object.");
+            gm.fail("Unable to find quest giver creature or object.");
         else if (target.map.creaturesNear(target.state.position, 100_000)
             .canFind!(creature => creature.template_.entry == giverId))
         {
-            gm.greenSystemMessage("Found a quest_giver creature.");
+            gm.ok("Found a quest_giver creature.");
             target.reputations.rewardQuestReputation(*quest);
         }
         else
-            gm.redSystemMessage("Unable to find quest_giver object.");
+            gm.fail("Unable to find quest_giver object.");
         target.gmFinishQuest(*quest);
         feedback = "Player was on that quest, but has now completed it.";
     }
-    gm.gmLog(format!"completed quest %u [%s] for player %s"(questId, quest.title, target.state.name));
+    gm.log(format!"completed quest %u [%s] for player %s"(questId, quest.title, target.state.name));
     target.markQuestFinished(questId);
-    gm.greenSystemMessage(feedback);
-    return true;
+    gm.ok(feedback);
+    return Result.done;
 }
 
 /// `.quest remove`: the quest taken out of the target's log.
-bool handleQuestRemoveCommand(Character gm, uint questId = 0)
+Result handleQuestRemoveCommand(GmCall gm, WorldData worldData, uint questId = 0)
 {
     if (questId == 0)
-        return false;
-    auto target = gm.questTarget();
-    const quest = gm.env.worldData.quests.quest(questId);
+        return Result.syntax;
+    auto target = gm.self.questTarget();
+    const quest = worldData.quests.quest(questId);
     if (quest is null)
     {
-        gm.redSystemMessage("That quest could not be found.");
-        return true;
+        gm.fail("That quest could not be found.");
+        return Result.done;
     }
     if (target.state.questStatus.length == 0)
-        gm.redSystemMessage("Player has no quests to remove.");
+        gm.fail("Player has no quests to remove.");
     else if (finished(target, questId))
-        gm.redSystemMessage("Player has already completed that quest.");
+        gm.fail("Player has already completed that quest.");
     else if (onQuest(target, questId))
     {
         target.gmDropQuest(*quest);
-        gm.greenSystemMessage("Quest removed from the player’s log.");
+        gm.ok("Quest removed from the player’s log.");
     }
     else
-        gm.redSystemMessage("No quest log entry found for that player.");
-    gm.gmLog(format!"removed quest %u [%s] from player %s%%"(quest.id, quest.title, target.state.name));
-    return true;
+        gm.fail("No quest log entry found for that player.");
+    gm.log(format!"removed quest %u [%s] from player %s%%"(quest.id, quest.title, target.state.name));
+    return Result.done;
 }
 
 /// `.quest giver` and `.quest finisher`: the first creature and game object of `starts` (or ends) for the quest.
@@ -235,10 +239,10 @@ void showQuestRelation(Template, Spawns)(Character gm, string kind, string title
 }
 
 /// `.quest item`: the items the quest asks for, up to 25.
-bool handleQuestItemCommand(Character gm, uint questId)
+Result handleQuestItemCommand(GmCall gm, WorldData worldData, uint questId)
 {
     // A quest's items are in its own row (`reqItemId`, `reqItemCount`).
-    const quest = gm.env.worldData.quests.quest(questId);
+    const quest = worldData.quests.quest(questId);
     uint count;
     if (quest !is null)
         foreach (i, item; quest.reqItemId)
@@ -246,60 +250,60 @@ bool handleQuestItemCommand(Character gm, uint questId)
             if (item == 0)
                 continue;
             if (count == 0)
-                gm.greenSystemMessage("Quest items · ID, count, name");
-            const proto = item in gm.env.worldData.items;
-            gm.blueSystemMessage(format!"%s: %s -> %s"(item, quest.reqItemCount[i],
+                gm.ok("Quest items · ID, count, name");
+            const proto = item in worldData.items;
+            gm.info(format!"%s: %s -> %s"(item, quest.reqItemCount[i],
                 proto is null ? "" : proto.details.name));
             if (++count == 25)
             {
-                gm.redSystemMessage("Showing the first 25 matches.");
+                gm.fail("Showing the first 25 matches.");
                 break;
             }
         }
     if (count == 0)
-        gm.blueSystemMessage("No matches found.");
-    return true;
+        gm.info("No matches found.");
+    return Result.done;
 }
 
 /// `.quest list`: the quests a creature entry gives (the selected quest giver's without one), or those
 /// in the target's log, up to 25.
-bool handleQuestListCommand(Character gm, uint questGiver = 0)
+Result handleQuestListCommand(GmCall gm, WorldData worldData, uint questGiver = 0)
 {
     if (questGiver == 0)
     {
-        const guid = gm.state.values.get!UNIT_FIELD_TARGET;
+        const guid = gm.self.state.values.get!UNIT_FIELD_TARGET;
         if (guid == 0)
         {
-            gm.redSystemMessage("You must target an npc or specify an id.");
-            return true;
+            gm.fail("You must target an npc or specify an id.");
+            return Result.done;
         }
-        if (auto creature = cast(Creature) gm.map.findObject(guid))
+        if (auto creature = cast(Creature) gm.self.map.findObject(guid))
         {
             if (!(creature.values.get!UNIT_NPC_FLAGS & NpcFlag.questGiver))
             {
-                gm.redSystemMessage("Unit is not a valid quest giver.");
-                return true;
+                gm.fail("Unit is not a valid quest giver.");
+                return Result.done;
             }
             const entry = creature.spawn.entry;
-            if (entry !in gm.env.worldData.quests.creatureStarts && entry !in gm.env.worldData.quests.creatureEnds)
+            if (entry !in worldData.quests.creatureStarts && entry !in worldData.quests.creatureEnds)
             {
-                gm.redSystemMessage("NPC does not have any quests.");
-                return true;
+                gm.fail("NPC does not have any quests.");
+                return Result.done;
             }
             questGiver = entry;
         }
     }
-    gm.greenSystemMessage("Quests · ID, title");
+    gm.ok("Quests · ID, title");
     uint count;
     bool line(uint id)
     {
-        const quest = gm.env.worldData.quests.quest(id);
+        const quest = worldData.quests.quest(id);
         if (quest is null)
             return true;
-        gm.blueSystemMessage(format!"%s: %s"(id, quest.title));
+        gm.info(format!"%s: %s"(id, quest.title));
         if (++count == 25)
         {
-            gm.redSystemMessage("Showing the first 25 matches.");
+            gm.fail("Showing the first 25 matches.");
             return false;
         }
         return true;
@@ -307,7 +311,7 @@ bool handleQuestListCommand(Character gm, uint questGiver = 0)
 
     if (questGiver == 0)
     {
-        auto target = gm.questTarget();
+        auto target = gm.self.questTarget();
         foreach (slot; 0 .. maxQuestLogSize)
             if (const id = target.state.values[imported!"dmangos.world.character.quests".questLogField(slot, 0)])
                 if (!line(id))
@@ -315,19 +319,19 @@ bool handleQuestListCommand(Character gm, uint questGiver = 0)
     }
     else
     {
-        const starts = questGiver in gm.env.worldData.quests.creatureStarts;
+        const starts = questGiver in worldData.quests.creatureStarts;
         if (starts is null)
         {
-            gm.blueSystemMessage("No quests found for the specified NPC id.");
-            return true;
+            gm.info("No quests found for the specified NPC id.");
+            return Result.done;
         }
         foreach (id; *starts)
             if (!line(id))
                 break;
     }
     if (count == 0)
-        gm.blueSystemMessage("No matches found.");
-    return true;
+        gm.info("No matches found.");
+    return Result.done;
 }
 
 /**
@@ -393,87 +397,87 @@ bool questRelationCommand(Character gm, uint questId, bool start, bool add)
 }
 
 /// `.quest addstart`, `.quest addfinish`, `.quest delstart` and `.quest delfinish`.
-bool handleQuestAddStartCommand(Character gm, uint questId) { gm.questRelationCommand(questId, true, true); return true; }
+Result handleQuestAddStartCommand(GmCall gm, uint questId) { gm.self.questRelationCommand(questId, true, true); return Result.done; }
 /// ditto
-bool handleQuestAddFinishCommand(Character gm, uint questId) { gm.questRelationCommand(questId, false, true); return true; }
+Result handleQuestAddFinishCommand(GmCall gm, uint questId) { gm.self.questRelationCommand(questId, false, true); return Result.done; }
 /// ditto
-bool handleQuestDelStartCommand(Character gm, uint questId) { gm.questRelationCommand(questId, true, false); return true; }
+Result handleQuestDelStartCommand(GmCall gm, uint questId) { gm.self.questRelationCommand(questId, true, false); return Result.done; }
 /// ditto
-bool handleQuestDelFinishCommand(Character gm, uint questId) { gm.questRelationCommand(questId, false, false); return true; }
+Result handleQuestDelFinishCommand(GmCall gm, uint questId) { gm.self.questRelationCommand(questId, false, false); return Result.done; }
 
 /// `.quest addboth`: the quest given and taken back by the selected creature.
-bool handleQuestAddBothCommand(Character gm, uint questId)
+Result handleQuestAddBothCommand(GmCall gm, uint questId)
 {
-    if (gm.questRelationCommand(questId, true, true))
-        gm.questRelationCommand(questId, false, true);
-    return true;
+    if (gm.self.questRelationCommand(questId, true, true))
+        gm.self.questRelationCommand(questId, false, true);
+    return Result.done;
 }
 
 /// `.quest delboth`: the quest neither given nor taken back by the selected creature.
-bool handleQuestDelBothCommand(Character gm, uint questId)
+Result handleQuestDelBothCommand(GmCall gm, uint questId)
 {
-    if (gm.questRelationCommand(questId, true, false))
-        gm.questRelationCommand(questId, false, false);
-    return true;
+    if (gm.self.questRelationCommand(questId, true, false))
+        gm.self.questRelationCommand(questId, false, false);
+    return Result.done;
 }
 
 /// `.quest giver`.
-bool handleQuestGiverCommand(Character gm, uint questId = 0)
+Result handleQuestGiverCommand(GmCall gm, uint questId = 0)
 {
     if (questId == 0)
-        return false;
-    gm.questRelation(questId, true);
-    return true;
+        return Result.syntax;
+    gm.self.questRelation(questId, true);
+    return Result.done;
 }
 
 /// `.quest finisher`.
-bool handleQuestFinisherCommand(Character gm, uint questId = 0)
+Result handleQuestFinisherCommand(GmCall gm, uint questId = 0)
 {
     if (questId == 0)
-        return false;
-    gm.questRelation(questId, false);
-    return true;
+        return Result.syntax;
+    gm.self.questRelation(questId, false);
+    return Result.done;
 }
 
 /// `.quest spawn`: to the first spawn of the quest's lowest-entry starter creature.
-bool handleQuestSpawnCommand(Character gm, uint questId = 0)
+Result handleQuestSpawnCommand(GmCall gm, WorldData worldData, uint questId = 0)
 {
     import dmangos.world.objects.movement : Position;
 
     if (questId == 0)
-        return false;
-    const starterId = lowestEntryWith(gm.env.worldData.quests.creatureStarts, questId);
+        return Result.syntax;
+    const starterId = lowestEntryWith(worldData.quests.creatureStarts, questId);
     if (!starterId)
     {
-        gm.blueSystemMessage("No quest starters found.");
-        return true;
+        gm.info("No quest starters found.");
+        return Result.done;
     }
-    const starter = starterId in gm.env.worldData.creatureTemplates;
+    const starter = starterId in worldData.creatureTemplates;
     if (starter is null)
     {
-        gm.blueSystemMessage("No quest starter info found.");
-        return true;
+        gm.info("No quest starter info found.");
+        return Result.done;
     }
-    foreach (const ref spawn; gm.env.worldData.creatureSpawns)
+    foreach (const ref spawn; worldData.creatureSpawns)
         if (spawn.entry == starterId)
         {
-            gm.blueSystemMessage("Porting to Quest Starter/Giver: id, name");
-            gm.blueSystemMessage(format!"%s, %s"(starterId, starter.name));
-            gm.travel.commandTeleport(spawn.map, Position(spawn.x, spawn.y, spawn.z, 0));
-            return true;
+            gm.info("Porting to Quest Starter/Giver: id, name");
+            gm.info(format!"%s, %s"(starterId, starter.name));
+            gm.self.travel.commandTeleport(spawn.map, Position(spawn.x, spawn.y, spawn.z, 0));
+            return Result.done;
         }
-    gm.blueSystemMessage("No spawn location for quest starter was found.");
-    return true;
+    gm.info("No spawn location for quest starter was found.");
+    return Result.done;
 }
 
 /// `.quest reward`: the quest's item rewards and choices, as links.
-bool handleQuestRewardCommand(Character gm, uint questId = 0)
+Result handleQuestRewardCommand(GmCall gm, uint questId = 0)
 {
     if (questId == 0)
-        return false;
-    const quest = gm.knownQuest(questId);
+        return Result.syntax;
+    const quest = gm.self.knownQuest(questId);
     if (quest is null)
-        return true;
+        return Result.done;
     uint count;
     void showRewards(string label, scope const(uint)[] items, scope const(uint)[] quantities)
     {
@@ -482,14 +486,14 @@ bool handleQuestRewardCommand(Character gm, uint questId = 0)
             {
                 ++count;
                 const quantity = quantities[i] > 1 ? format!"[x%s]"(quantities[i]) : "";
-                gm.systemMessage(format!"%s (%s): %s%s"(label, entry, gm.itemLink(entry), quantity));
+                gm.say(format!"%s (%s): %s%s"(label, entry, gm.self.itemLink(entry), quantity));
             }
     }
     showRewards("Reward", quest.rewItemId[], quest.rewItemCount[]);
     showRewards("Reward choice", quest.rewChoiceItemId[], quest.rewChoiceItemCount[]);
     if (!count)
-        gm.systemMessage(format!"Quest %s has no item rewards."(questId));
-    return true;
+        gm.say(format!"Quest %s has no item rewards."(questId));
+    return Result.done;
 }
 
 /// `.quest complete` on a quest in the log: its experience, `SMSG_QUESTGIVER_QUEST_COMPLETE`, out of the log.

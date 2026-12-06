@@ -15,7 +15,7 @@ import dmangos.world.gm.call;
 import dmangos.world.gm.commands;
 
 /// A letter from the game master to `receiver`, with `body` (if any), sent now.
-private MailRecord letter(ref GmCall gm, IdSource ids, WorldDatabase database, uint receiver, string subject,
+private MailRecord letter(GmCall gm, IdSource ids, WorldDatabase database, uint receiver, string subject,
     string body)
 {
     MailRecord mail;
@@ -31,7 +31,7 @@ private MailRecord letter(ref GmCall gm, IdSource ids, WorldDatabase database, u
 }
 
 /// `.send mail <player> <text>`: a letter to a character.
-Result handleSendMailCommand(ref GmCall gm, IdSource ids, WorldDatabase database, NamedCharacter to, Rest text)
+Result handleSendMailCommand(GmCall gm, IdSource ids, WorldDatabase database, NamedCharacter to, Rest text)
 {
     if (text.length == 0)
         return Result.syntax;
@@ -44,7 +44,7 @@ Result handleSendMailCommand(ref GmCall gm, IdSource ids, WorldDatabase database
 
 /// `.send items <player> <item> [count]`: items mailed to a character, a stack a letter. The item is its entry or
 /// its link.
-Result handleSendItemsCommand(ref GmCall gm, IdSource ids, WorldDatabase database, NamedCharacter to,
+Result handleSendItemsCommand(GmCall gm, IdSource ids, WorldDatabase database, NamedCharacter to,
     ItemEntry item, uint count = 1)
 {
     import dmangos.world.character.inventory : Item;
@@ -73,7 +73,7 @@ Result handleSendItemsCommand(ref GmCall gm, IdSource ids, WorldDatabase databas
 }
 
 /// `.send money <player> <copper>`: money mailed to a character.
-Result handleSendMoneyCommand(ref GmCall gm, IdSource ids, WorldDatabase database, NamedCharacter to, uint copper)
+Result handleSendMoneyCommand(GmCall gm, IdSource ids, WorldDatabase database, NamedCharacter to, uint copper)
 {
     if (copper == 0)
         return Result.syntax;

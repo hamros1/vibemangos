@@ -18,7 +18,7 @@ import dmangos.world.social.guild : Guilds;
 
 /// `.guild rename <name>`: the selected player's guild is renamed in the database, for the next start.
 @needs(Target.guildMember)
-Result handleRenameGuildCommand(ref GmCall gm, Guilds guilds, WorldDatabase database, Rest name = Rest.init)
+Result handleRenameGuildCommand(GmCall gm, Guilds guilds, WorldDatabase database, Rest name = Rest.init)
 {
     if (name.length == 0)
         return Result.syntax;
@@ -35,7 +35,7 @@ Result handleRenameGuildCommand(ref GmCall gm, Guilds guilds, WorldDatabase data
 
 /// `.guild members`: the selected player's guild's members and their ranks.
 @needs(Target.guildMember)
-Result handleGuildMembersCommand(ref GmCall gm)
+Result handleGuildMembersCommand(GmCall gm)
 {
     const guild = gm.target.guild.current();
     gm.ok(format!"Now showing guild members for %s"(guild.name));
@@ -52,7 +52,7 @@ Result handleGuildMembersCommand(ref GmCall gm)
 
 /// `.guild removeplayer`: the selected player is removed from its guild (not its leader).
 @needs(Target.guildMember)
-Result handleGuildRemovePlayerCommand(ref GmCall gm)
+Result handleGuildRemovePlayerCommand(GmCall gm)
 {
     auto target = gm.target;
     if (target.guild.current().leader == target.state.lowGuid)
@@ -67,7 +67,7 @@ Result handleGuildRemovePlayerCommand(ref GmCall gm)
 
 /// `.guild disband`: the selected player's guild is disbanded.
 @needs(Target.guildMember)
-Result handleGuildDisbandCommand(ref GmCall gm)
+Result handleGuildDisbandCommand(GmCall gm)
 {
     const guildName = gm.target.guild.current().name;
     gm.ok(format!"Disbanded Guild: %s"(guildName));
@@ -78,7 +78,7 @@ Result handleGuildDisbandCommand(ref GmCall gm)
 
 /// `.guild addplayer <guild>`: the selected player joins the named guild at its lowest rank, without an invitation.
 @needs(Target.player)
-Result handleGuildAddPlayerCommand(ref GmCall gm, Guilds guilds, Rest name)
+Result handleGuildAddPlayerCommand(GmCall gm, Guilds guilds, Rest name)
 {
     if (guilds.named(name) is null)
     {
@@ -103,7 +103,7 @@ Result handleGuildAddPlayerCommand(ref GmCall gm, Guilds guilds, Rest name)
 
 /// `.guild setrank <rank>`: the selected player's rank in its guild (0 is the guild master's: `.guild` cannot give it).
 @needs(Target.guildMember)
-Result handleGuildSetRankCommand(ref GmCall gm, uint rank)
+Result handleGuildSetRankCommand(GmCall gm, uint rank)
 {
     auto target = gm.target;
     bool set;

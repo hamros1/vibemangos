@@ -11,6 +11,7 @@ module dmangos.world.gm.groupcommands;
 import std.format : format;
 
 import dmangos.world.character : Character, PlayerDirectory;
+import dmangos.world.data.database : WorldDatabase;
 import dmangos.world.gm.call;
 import dmangos.world.gm.commands;
 import dmangos.world.gm.staff : handleSummonCommand;
@@ -18,7 +19,7 @@ import dmangos.world.social.group : Group, Groups;
 import dmangos.world.social.grouphandlers : Grouping;
 
 /// The target's group; null after saying there is none.
-private Group groupOf(ref GmCall gm, Groups groups)
+private Group groupOf(GmCall gm, Groups groups)
 {
     auto group = groups.of(gm.target.state.guid);
     if (group is null)
@@ -27,7 +28,7 @@ private Group groupOf(ref GmCall gm, Groups groups)
 }
 
 /// The group's leader, if it is on this node; null after saying it is not.
-private Character leaderHere(ref GmCall gm, PlayerDirectory players, Group group)
+private Character leaderHere(GmCall gm, PlayerDirectory players, Group group)
 {
     if (auto leader = players.onlinePlayer(group.leader))
         return Grouping.sessionOf(leader);
@@ -37,7 +38,7 @@ private Character leaderHere(ref GmCall gm, PlayerDirectory players, Group group
 
 /// `.group list`: the selected player's group: its members, the leader marked, who is online.
 @needs(Target.playerOrSelf)
-Result handleGroupListCommand(ref GmCall gm, Groups groups, PlayerDirectory players)
+Result handleGroupListCommand(GmCall gm, Groups groups, PlayerDirectory players)
 {
     auto group = groupOf(gm, groups);
     if (group is null)
@@ -54,21 +55,21 @@ Result handleGroupListCommand(ref GmCall gm, Groups groups, PlayerDirectory play
 
 /// `.group summon`: every member of the selected player's group brought here.
 @needs(Target.playerOrSelf)
-Result handleGroupSummonCommand(ref GmCall gm, Groups groups)
+Result handleGroupSummonCommand(GmCall gm, Groups groups, WorldDatabase database, PlayerDirectory players)
 {
     auto group = groupOf(gm, groups);
     if (group is null)
         return Result.done;
     foreach (ref m; group.members.dup)
         if (m.guid != gm.self.state.guid)
-            gm.self.handleSummonCommand(Rest(m.name));
+            handleSummonCommand(gm, database, players, Rest(m.name));
     gm.ok(format!"Summoned the group of %s."(gm.target.state.name));
     return Result.done;
 }
 
 /// `.group revive`: every member of the selected player's group on this node alive and whole.
 @needs(Target.playerOrSelf)
-Result handleGroupReviveCommand(ref GmCall gm, Groups groups, PlayerDirectory players)
+Result handleGroupReviveCommand(GmCall gm, Groups groups, PlayerDirectory players)
 {
     import dmangos.world.character.player : DeathState;
     import dmangos.world.objects.updatefields;
@@ -99,7 +100,7 @@ Result handleGroupReviveCommand(ref GmCall gm, Groups groups, PlayerDirectory pl
 
 /// `.group remove <player>`: a member out of the selected player's group (by its leader's command).
 @needs(Target.playerOrSelf)
-Result handleGroupRemoveCommand(ref GmCall gm, Groups groups, PlayerDirectory players, Rest name)
+Result handleGroupRemoveCommand(GmCall gm, Groups groups, PlayerDirectory players, Rest name)
 {
     import dmangos.protocol.packet : ClientGuid;
     import std.uni : sicmp;
@@ -127,7 +128,7 @@ Result handleGroupRemoveCommand(ref GmCall gm, Groups groups, PlayerDirectory pl
 
 /// `.group leader <player>`: a member made the leader of the selected player's group.
 @needs(Target.playerOrSelf)
-Result handleGroupLeaderCommand(ref GmCall gm, Groups groups, PlayerDirectory players, Rest name)
+Result handleGroupLeaderCommand(GmCall gm, Groups groups, PlayerDirectory players, Rest name)
 {
     import dmangos.protocol.packet : ClientGuid;
     import std.uni : sicmp;
@@ -151,7 +152,7 @@ Result handleGroupLeaderCommand(ref GmCall gm, Groups groups, PlayerDirectory pl
 
 /// `.group disband`: the selected player's group broken up: every member removed by the leader, who then leaves.
 @needs(Target.playerOrSelf)
-Result handleGroupDisbandCommand(ref GmCall gm, Groups groups, PlayerDirectory players)
+Result handleGroupDisbandCommand(GmCall gm, Groups groups, PlayerDirectory players)
 {
     import dmangos.protocol.packet : ClientGuid;
 

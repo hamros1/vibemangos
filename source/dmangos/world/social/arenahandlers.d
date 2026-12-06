@@ -784,7 +784,7 @@ private void checkQueuedRoster(imported!"dmangos.world.core.context".WorldContex
     captain.handleDisband(ClientArenaTeamId(team.id));
     expectLocked(jaina);
 
-    auto gm = jaina.session.character;
+    auto gm = new imported!"dmangos.world.gm.call".GmCall(jaina.session.character);
     handleArenaRemoveMemberCommand(gm, team.name, Rest("Varian"));
     completeQuery();
     assert(bodyOf(jaina.read(), Opcode.SMSG_MESSAGECHAT).length);

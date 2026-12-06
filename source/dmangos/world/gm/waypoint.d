@@ -6,6 +6,10 @@
  */
 module dmangos.world.gm.waypoint;
 
+import dmangos.world.gm.call;
+import dmangos.world.data.worlddata : WorldData;
+import dmangos.world.data.database : WorldDatabase;
+
 import dmangos.world.character : Character;
 
 import std.algorithm.searching : countUntil;
@@ -65,93 +69,93 @@ void showWaypoint(Character gm, const ref WaypointNode node)
 }
 
 /// `.wp list`: the selected spawn's draft.
-bool handleWaypointShowCommand(Character gm)
+Result handleWaypointShowCommand(GmCall gm)
 {
-    if (!gm.waypointTarget())
-        return true;
-    gm.greenSystemMessage(format!"Route draft  ·  Spawn %s  ·  %s points"(gm.gmState.waypointSpawn, gm.gmState.waypointDraft.length));
-    foreach (const ref node; gm.gmState.waypointDraft)
-        gm.showWaypoint(node);
-    return true;
+    if (!gm.self.waypointTarget())
+        return Result.done;
+    gm.ok(format!"Route draft  ·  Spawn %s  ·  %s points"(gm.self.gmState.waypointSpawn, gm.self.gmState.waypointDraft.length));
+    foreach (const ref node; gm.self.gmState.waypointDraft)
+        gm.self.showWaypoint(node);
+    return Result.done;
 }
 
 /// `.wp discard`: the draft dropped unsaved.
-bool handleWaypointHideCommand(Character gm)
+Result handleWaypointHideCommand(GmCall gm)
 {
-    gm.gmState.waypointSpawn = 0;
-    gm.gmState.waypointDraft = null;
-    gm.greenSystemMessage("Unsaved route edits discarded.");
-    return true;
+    gm.self.gmState.waypointSpawn = 0;
+    gm.self.gmState.waypointDraft = null;
+    gm.ok("Unsaved route edits discarded.");
+    return Result.done;
 }
 
 /// `.wp script`: a movement script run at a point (0 clears it).
-bool handleWaypointScriptCommand(Character gm, uint point, uint script)
+Result handleWaypointScriptCommand(GmCall gm, WorldData worldData, uint point, uint script)
 {
     import dmangos.world.creatures.dbscripts : DbScriptType;
 
-    if (script && !gm.env.worldData.dbScripts.steps(DbScriptType.creatureMovement, script).length)
-        return false;
-    if (!gm.waypointTarget())
-        return true;
-    const index = gm.draftIndex(point);
+    if (script && !worldData.dbScripts.steps(DbScriptType.creatureMovement, script).length)
+        return Result.syntax;
+    if (!gm.self.waypointTarget())
+        return Result.done;
+    const index = gm.self.draftIndex(point);
     if (index < 0)
-        return false;
-    gm.gmState.waypointDraft[index].scriptId = script;
-    return true;
+        return Result.syntax;
+    gm.self.gmState.waypointDraft[index].scriptId = script;
+    return Result.done;
 }
 
 /// `.wp generate`: the navigation mesh's path from the draft's last point (or the spawn) to the GM, added.
-bool handleGenerateWaypointsCommand(Character gm)
+Result handleGenerateWaypointsCommand(GmCall gm)
 {
     import dmangos.vmap.math : Vector3;
 
-    auto creature = gm.waypointTarget();
+    auto creature = gm.self.waypointTarget();
     if (creature is null)
-        return true;
-    const at = gm.state.position;
+        return Result.done;
+    const at = gm.self.state.position;
     const home = creature.spawn;
-    const start = gm.gmState.waypointDraft.length ? gm.gmState.waypointDraft[$ - 1].point : 0;
-    const from = gm.gmState.waypointDraft.length ? Vector3(gm.gmState.waypointDraft[$ - 1].x, gm.gmState.waypointDraft[$ - 1].y,
-        gm.gmState.waypointDraft[$ - 1].z) : Vector3(home.x, home.y, home.z);
-    const route = gm.map.pathBetween(from, Vector3(at.x, at.y, at.z));
+    const start = gm.self.gmState.waypointDraft.length ? gm.self.gmState.waypointDraft[$ - 1].point : 0;
+    const from = gm.self.gmState.waypointDraft.length ? Vector3(gm.self.gmState.waypointDraft[$ - 1].x, gm.self.gmState.waypointDraft[$ - 1].y,
+        gm.self.gmState.waypointDraft[$ - 1].z) : Vector3(home.x, home.y, home.z);
+    const route = gm.self.map.pathBetween(from, Vector3(at.x, at.y, at.z));
     if (route.length < 2 || route.length - 1 > maxWaypointPoint - start
         || (route[$ - 1].x - at.x) ^^ 2 + (route[$ - 1].y - at.y) ^^ 2 + (route[$ - 1].z - at.z) ^^ 2 > 4)
     {
-        gm.redSystemMessage("No complete navigation path reaches your position.");
-        return true;
+        gm.fail("No complete navigation path reaches your position.");
+        return Result.done;
     }
     foreach (node; route[1 .. $])
-        if (!gm.env.clientData.isValidMapCoord(gm.map.id, node.x, node.y, node.z))
-            return false;
+        if (!gm.clientData.isValidMapCoord(gm.self.map.id, node.x, node.y, node.z))
+            return Result.syntax;
     foreach (i, node; route[1 .. $])
-        gm.gmState.waypointDraft ~= WaypointNode(start + cast(uint) i + 1, node.x, node.y, node.z);
-    gm.greenSystemMessage(format!"Added %s navigation points to the draft."(route.length - 1));
-    return true;
+        gm.self.gmState.waypointDraft ~= WaypointNode(start + cast(uint) i + 1, node.x, node.y, node.z);
+    gm.ok(format!"Added %s navigation points to the draft."(route.length - 1));
+    return Result.done;
 }
 
 /// `.wp info`: one point of the draft.
-bool handleWaypointInfoCommand(Character gm, uint point)
+Result handleWaypointInfoCommand(GmCall gm, uint point)
 {
-    if (!gm.waypointTarget())
-        return true;
-    const index = gm.draftIndex(point);
+    if (!gm.self.waypointTarget())
+        return Result.done;
+    const index = gm.self.draftIndex(point);
     if (index < 0)
-        gm.redSystemMessage("That point is not in the draft.");
+        gm.fail("That point is not in the draft.");
     else
-        gm.showWaypoint(gm.gmState.waypointDraft[index]);
-    return true;
+        gm.self.showWaypoint(gm.self.gmState.waypointDraft[index]);
+    return Result.done;
 }
 
 /// `.wp add`: the GM's position added as the draft's next point.
-bool handleWaypointAddCommand(Character gm, uint waitMs = 0)
+Result handleWaypointAddCommand(GmCall gm, uint waitMs = 0)
 {
-    return gm.addDraftPoint(waitMs, WaypointGait.default_);
+    return (gm.self.addDraftPoint(waitMs, WaypointGait.default_)) ? Result.done : Result.syntax;
 }
 
 /// `.wp add-air`: as `.wp add`, flown to, for a creature that can fly.
-bool handleWaypointAddFlyCommand(Character gm, uint waitMs = 0)
+Result handleWaypointAddFlyCommand(GmCall gm, uint waitMs = 0)
 {
-    return gm.addDraftPoint(waitMs, WaypointGait.fly);
+    return (gm.self.addDraftPoint(waitMs, WaypointGait.fly)) ? Result.done : Result.syntax;
 }
 
 /// The GM's position added as the draft's next point, reached with `gait`.
@@ -190,7 +194,7 @@ WaypointNode* draftPoint(Character gm, uint point)
 }
 
 /// `.wp gait`: how the creature moves to a point.
-bool handleWaypointGaitCommand(Character gm, uint point, string mode)
+Result handleWaypointGaitCommand(GmCall gm, uint point, string mode)
 {
     WaypointGait gait;
     switch (mode)
@@ -198,145 +202,145 @@ bool handleWaypointGaitCommand(Character gm, uint point, string mode)
     case "default": gait = WaypointGait.default_; break;
     case "walk": gait = WaypointGait.walk; break;
     case "run": gait = WaypointGait.run; break;
-    default: return false;
+    default: return Result.syntax;
     }
-    if (auto node = gm.draftPoint(point))
+    if (auto node = gm.self.draftPoint(point))
     {
         node.gait = gait;
-        gm.showWaypoint(*node);
+        gm.self.showWaypoint(*node);
     }
-    return true;
+    return Result.done;
 }
 
 /// `.wp emote`: an emote played at a point (0 clears it).
-bool handleWaypointEmoteCommand(Character gm, uint point, uint emote)
+Result handleWaypointEmoteCommand(GmCall gm, uint point, uint emote)
 {
-    if (emote && gm.env.clientData.emotes.lookup(emote) is null)
+    if (emote && gm.clientData.emotes.lookup(emote) is null)
     {
-        gm.redSystemMessage("Unknown emote ID.");
-        return true;
+        gm.fail("Unknown emote ID.");
+        return Result.done;
     }
-    if (auto node = gm.draftPoint(point))
+    if (auto node = gm.self.draftPoint(point))
     {
         node.emote = emote;
-        gm.showWaypoint(*node);
+        gm.self.showWaypoint(*node);
     }
-    return true;
+    return Result.done;
 }
 
 /// `.wp model`: a model the creature takes at a point (0 clears it).
-bool handleWaypointModelCommand(Character gm, uint point, uint display)
+Result handleWaypointModelCommand(GmCall gm, uint point, uint display)
 {
-    if (display && gm.env.clientData.creatureDisplays.lookup(display) is null)
+    if (display && gm.clientData.creatureDisplays.lookup(display) is null)
     {
-        gm.redSystemMessage("Unknown display ID.");
-        return true;
+        gm.fail("Unknown display ID.");
+        return Result.done;
     }
-    if (auto node = gm.draftPoint(point))
+    if (auto node = gm.self.draftPoint(point))
     {
         node.model = display;
-        gm.showWaypoint(*node);
+        gm.self.showWaypoint(*node);
     }
-    return true;
+    return Result.done;
 }
 
 /// `.wp delete`: a point taken out of the draft.
-bool handleWaypointDeleteCommand(Character gm, uint point)
+Result handleWaypointDeleteCommand(GmCall gm, uint point)
 {
     import std.algorithm.mutation : remove;
 
-    if (!gm.waypointTarget())
-        return true;
-    const index = gm.draftIndex(point);
+    if (!gm.self.waypointTarget())
+        return Result.done;
+    const index = gm.self.draftIndex(point);
     if (index < 0)
-        gm.redSystemMessage("That point is not in the draft.");
+        gm.fail("That point is not in the draft.");
     else
-        gm.gmState.waypointDraft = gm.gmState.waypointDraft.remove(index);
-    return true;
+        gm.self.gmState.waypointDraft = gm.self.gmState.waypointDraft.remove(index);
+    return Result.done;
 }
 
 /// `.wp move`: a point moved to the GM's position and facing.
-bool handleWaypointMoveHereCommand(Character gm, uint point)
+Result handleWaypointMoveHereCommand(GmCall gm, uint point)
 {
-    if (!gm.waypointTarget())
-        return true;
-    const index = gm.draftIndex(point);
-    const at = gm.state.position;
-    if (index < 0 || !gm.env.clientData.isValidMapCoord(gm.map.id, at.x, at.y, at.z))
-        return false;
-    gm.gmState.waypointDraft[index].x = at.x;
-    gm.gmState.waypointDraft[index].y = at.y;
-    gm.gmState.waypointDraft[index].z = at.z;
-    gm.gmState.waypointDraft[index].orientation = at.orientation;
-    return true;
+    if (!gm.self.waypointTarget())
+        return Result.done;
+    const index = gm.self.draftIndex(point);
+    const at = gm.self.state.position;
+    if (index < 0 || !gm.clientData.isValidMapCoord(gm.self.map.id, at.x, at.y, at.z))
+        return Result.syntax;
+    gm.self.gmState.waypointDraft[index].x = at.x;
+    gm.self.gmState.waypointDraft[index].y = at.y;
+    gm.self.gmState.waypointDraft[index].z = at.z;
+    gm.self.gmState.waypointDraft[index].orientation = at.orientation;
+    return Result.done;
 }
 
 /// `.wp wait`: how long the creature waits at a point.
-bool handleWaypointWaitCommand(Character gm, uint point, uint waitMs)
+Result handleWaypointWaitCommand(GmCall gm, uint point, uint waitMs)
 {
-    if (!gm.waypointTarget())
-        return true;
-    const index = gm.draftIndex(point);
+    if (!gm.self.waypointTarget())
+        return Result.done;
+    const index = gm.self.draftIndex(point);
     if (index < 0)
-        return false;
-    gm.gmState.waypointDraft[index].delay = waitMs;
-    return true;
+        return Result.syntax;
+    gm.self.gmState.waypointDraft[index].delay = waitMs;
+    return Result.done;
 }
 
 /// `.wp renumber`: a point given a free number, the draft kept in order.
-bool handleWaypointChangeNoCommand(Character gm, uint point, uint replacement)
+Result handleWaypointChangeNoCommand(GmCall gm, uint point, uint replacement)
 {
-    if (!gm.waypointTarget())
-        return true;
-    const index = gm.draftIndex(point);
-    if (index < 0 || !replacement || replacement > maxWaypointPoint || gm.draftIndex(replacement) >= 0)
-        return false;
-    gm.gmState.waypointDraft[index].point = replacement;
-    gm.gmState.waypointDraft.sort!((a, b) => a.point < b.point);
-    return true;
+    if (!gm.self.waypointTarget())
+        return Result.done;
+    const index = gm.self.draftIndex(point);
+    if (index < 0 || !replacement || replacement > maxWaypointPoint || gm.self.draftIndex(replacement) >= 0)
+        return Result.syntax;
+    gm.self.gmState.waypointDraft[index].point = replacement;
+    gm.self.gmState.waypointDraft.sort!((a, b) => a.point < b.point);
+    return Result.done;
 }
 
 /// `.wp mode`: the route looped or run in a line.
-bool handleWaypointMoveTypeCommand(Character gm, string mode)
+Result handleWaypointMoveTypeCommand(GmCall gm, string mode)
 {
     if (mode != "loop" && mode != "linear")
-        return false;
-    if (gm.waypointTarget())
-        gm.gmState.waypointMode = mode == "linear" ? MotionType.linearWaypoint : MotionType.waypoint;
-    return true;
+        return Result.syntax;
+    if (gm.self.waypointTarget())
+        gm.self.gmState.waypointMode = mode == "linear" ? MotionType.linearWaypoint : MotionType.waypoint;
+    return Result.done;
 }
 
 /// `.wp clear`: every point taken out of the draft.
-bool handleDeleteWaypointsCommand(Character gm)
+Result handleDeleteWaypointsCommand(GmCall gm)
 {
-    if (!gm.waypointTarget())
-        return true;
-    gm.gmState.waypointDraft = null;
-    gm.greenSystemMessage("Draft cleared. Use .wp save to apply.");
-    return true;
+    if (!gm.self.waypointTarget())
+        return Result.done;
+    gm.self.gmState.waypointDraft = null;
+    gm.ok("Draft cleared. Use .wp save to apply.");
+    return Result.done;
 }
 
 /// `.wp save`: the draft saved as the spawn's route (an empty one leaves it idle), for the workers to load
 /// on restart.
-bool handleSaveWaypointsCommand(Character gm)
+Result handleSaveWaypointsCommand(GmCall gm, WorldDatabase database)
 {
-    if (!gm.waypointTarget())
-        return true;
+    if (!gm.self.waypointTarget())
+        return Result.done;
     try
     {
-        const mode = gm.gmState.waypointDraft.length ? gm.gmState.waypointMode : MotionType.idle;
-        if (!gm.env.canWrite() || !gm.env.worldDatabase.saveSpawnWaypoints(gm.gmState.waypointSpawn, mode, gm.gmState.waypointDraft))
+        const mode = gm.self.gmState.waypointDraft.length ? gm.self.gmState.waypointMode : MotionType.idle;
+        if (!gm.canWrite || !database.saveSpawnWaypoints(gm.self.gmState.waypointSpawn, mode, gm.self.gmState.waypointDraft))
         {
-            gm.redSystemMessage("The draft could not be saved. Check that the spawn exists and the world waypoint "
+            gm.fail("The draft could not be saved. Check that the spawn exists and the world waypoint "
                 ~ "migration is installed.");
-            return true;
+            return Result.done;
         }
-        gm.gmLog(format!"saved %s waypoint(s) for spawn %s"(gm.gmState.waypointDraft.length, gm.gmState.waypointSpawn));
-        gm.greenSystemMessage("Route saved. World workers load it on restart.");
+        gm.log(format!"saved %s waypoint(s) for spawn %s"(gm.self.gmState.waypointDraft.length, gm.self.gmState.waypointSpawn));
+        gm.ok("Route saved. World workers load it on restart.");
     }
     catch (DatabaseException)
-        gm.redSystemMessage("The world database could not save the waypoint draft.");
-    return true;
+        gm.fail("The world database could not save the waypoint draft.");
+    return Result.done;
 }
 
 
