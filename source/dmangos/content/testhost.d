@@ -131,6 +131,7 @@ final class TestCreature : CreatureHost
     void hostDie() { note("die"); }
     bool hostChangeEntry(uint entry) { note("entry", entry); return true; }
     EntityRef hostObjectNearby(uint entry, float) { return nearby.get(entry, EntityRef.init); }
+    uint hostRespawnObjectsNear(uint, float, uint) { return 0; }
     ActionResult hostUseObject(EntityRef o) { note("use", o.entry); return ActionResult.ok; }
     ActionResult hostRemoveAura(EntityRef, uint spell) { note("unaura", spell); return ActionResult.ok; }
     bool hostHasAuraType(EntityRef, uint, uint) { return false; }

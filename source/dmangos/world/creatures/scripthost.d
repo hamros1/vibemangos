@@ -1023,6 +1023,14 @@ mixin template CreatureScripting()
         return world_ !is null && scriptUpdateTemplate(entry);
     }
 
+    uint hostRespawnObjectsNear(uint entry, float range, uint seconds)
+    {
+        if (world_ is null || lore is null)
+            return 0;
+        const at = me.position;
+        return lore.respawnObjectsNear(world_, entry, Location(at.x, at.y, at.z), range, seconds);
+    }
+
     EntityRef hostObjectNearby(uint entry, float range)
     {
         if (world_ is null || lore is null)

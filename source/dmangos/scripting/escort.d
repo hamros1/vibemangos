@@ -25,9 +25,9 @@ struct Escort
     bool paused;            /// it stays where it is (an ambush to fight off, a scene) until unpaused
     bool runScripts;        /// it runs each point's script (`Waypoint.scriptId`) as it arrives there
 
-    /// Sets off with `player` on `quest`, walking (running) from the first point; its NPC flags go
-    /// (nobody else can take it on its way).
-    void start(ref CreatureContext me, EntityRef player, uint quest, bool run = false)
+    /// Sets off with `player` on `quest`, walking (running) from point `from` (0: the first; a path that one of
+    /// several spawns joins partway); its NPC flags go (nobody else can take it on its way).
+    void start(ref CreatureContext me, EntityRef player, uint quest, bool run = false, uint from = 0)
     {
         const despawn = despawnAfterMs, distance = maxDistance, scripts = runScripts;
         this = Escort.init;
@@ -37,6 +37,7 @@ struct Escort
         this.player = player;
         this.quest = quest;
         this.run = run;
+        point = from;
         active = true;
         me.npcFlags(0);
         moveOn(me);
