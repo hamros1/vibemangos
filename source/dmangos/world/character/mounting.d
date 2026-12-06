@@ -182,12 +182,12 @@ unittest
     enum uint horse = 91_301, bolt = 91_302, banner = 91_303;
     with (context.data.spells)
     {
-        spells[horse] = testSpell(horse, 6, 1, 0);
-        spells.edit(horse).casting.applyAuraName[0] = AuraType.mounted;
-        spells.edit(horse).miscValue[0] = creatureInnkeeper; // its model is the mount's
-        spells[bolt] = testSpell(bolt, 3, 1, 0); // a dummy on oneself
-        spells[banner] = testSpell(banner, 3, 1, 0);
-        spells.edit(banner).attributes = spellAttrAllowWhileMounted;
+        byId[horse] = testSpell(horse, 6, 1, 0);
+        byId.edit(horse).casting.applyAuraName[0] = AuraType.mounted;
+        byId.edit(horse).miscValue[0] = creatureInnkeeper; // its model is the mount's
+        byId[bolt] = testSpell(bolt, 3, 1, 0); // a dummy on oneself
+        byId[banner] = testSpell(banner, 3, 1, 0);
+        byId.edit(banner).attributes = spellAttrAllowWhileMounted;
     }
     GameObjectTemplate chest = {entry: 9101, type: GameObjectType.chest, displayId: 1, name: "Chest"};
     GameObjectTemplate mailbox = {entry: 9102, type: GameObjectType.mailbox, displayId: 2, name: "Mailbox"};

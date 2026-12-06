@@ -989,8 +989,8 @@ version (unittest)
         {
             import dmangos.world.spells.spellhandlers : testSpell;
 
-            context.data.spells.spells[id] = testSpell(id, effect, target, value);
-            auto s = context.data.spells.spells.edit(id);
+            context.data.spells.byId[id] = testSpell(id, effect, target, value);
+            auto s = context.data.spells.edit(id);
             s.casting.dmgClass = DamageClass.none;
             s.attributesEx2 |= 0x20000000; // SPELL_ATTR_EX2_CANT_CRIT
             return s;
@@ -1198,8 +1198,8 @@ unittest
     s = a.spell(escape, SpellEffect.dispelMechanic, ImplicitTarget.caster, 10);
     s.miscValue[0] = mechanicRoot;
     auto session = a.hero.session.character;
-    session.auras.add(makeAura((net in a.context.data.spells.spells), a.keeper.guid, 60, 10_000, false, [0, 0, 0]));
-    session.auras.add(makeAura((buff in a.context.data.spells.spells), a.me.guid, 60, 10_000, true, [5, 0, 0]));
+    session.auras.add(makeAura((net in a.context.data.spells.byId), a.keeper.guid, 60, 10_000, false, [0, 0, 0]));
+    session.auras.add(makeAura((buff in a.context.data.spells.byId), a.me.guid, 60, 10_000, true, [5, 0, 0]));
     a.cast_(escape);
     assert(a.me.auras.find(net) is null && a.me.auras.find(buff) !is null);
 }
@@ -1234,7 +1234,7 @@ unittest
         b.casting.castingTimeIndex = 2;
         b.casting.interruptFlags = 0x0F;
         b.casting.preventionType = 1;
-        assert(a.keeper.ai.castSpell(bolt in a.context.data.spells.spells, a.me.guid, 0));
+        assert(a.keeper.ai.castSpell(bolt in a.context.data.spells.byId, a.me.guid, 0));
         assert(a.keeper.ai.castingAt(a.me.guid), "casting at the player");
     }
     a.cast_(vanish);
@@ -1285,12 +1285,12 @@ unittest
     auto a = new Arena;
     enum uint distract = 96017;
     a.spell(distract, SpellEffect.distract, ImplicitTarget.enemiesAroundDest, 5);
-    a.context.data.spells.spells.edit(distract).casting.radiusIndex[0] = 1;
+    a.context.data.spells.edit(distract).casting.radiusIndex[0] = 1;
     auto spot = a.keeper.position;
     spot.y += 5;
     auto targets = SpellTargets(TargetFlags.destLocation, 0);
     targets.dest = [spot.x, spot.y, spot.z];
-    a.hero.session.character.spells.castSpell((distract in a.context.data.spells.spells), targets, true, 0);
+    a.hero.session.character.spells.castSpell((distract in a.context.data.spells.byId), targets, true, 0);
     assert(cast(DistractMovement) a.keeper.generator !is null && !a.keeper.ai.inCombat);
     assert(abs(a.keeper.position.orientation - atan2(5.0f, 0.0f)) < 0.01f, "facing the spot");
     a.tick(5100);

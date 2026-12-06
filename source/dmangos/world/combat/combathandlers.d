@@ -1213,7 +1213,7 @@ unittest
         auto spell = testSpell(weaponSpell, SpellEffect.weaponDamageNoschool, ImplicitTarget.enemy, weaponBonus, 1);
         spell.attributes |= spellAttrOnNextSwing1;
         spell.casting.manaCost = manaCost;
-        node.data.spells.spells[weaponSpell] = spell;
+        node.data.spells.byId[weaponSpell] = spell;
     }
     auto weaponSpawn = CreatureSpawn(91_067, creatureInnkeeper, from.id, at.x, at.y, at.z);
     auto weaponUser = source.creatureFactory.make(&weaponSpawn);
@@ -1297,7 +1297,7 @@ unittest
     cleaveInfo.id = cleave;
     cleaveInfo.casting.chainTarget[0] = 2;
     foreach (node; [source, owner])
-        node.data.spells.spells[cleave] = cleaveInfo;
+        node.data.spells.byId[cleave] = cleaveInfo;
     auto enemyTemplate = cast(CreatureTemplate) source.data.creatureTemplates[creatureInnkeeper];
     enemyTemplate.entry = ally;
     enemyTemplate.faction = humanFaction;
@@ -1354,11 +1354,11 @@ unittest
         spell.effect[0] = SpellEffect.applyAura;
         spell.casting.applyAuraName[0] = type;
         spell.miscValue[0] = 1; // physical
-        owner.data.spells.spells[id] = spell;
+        owner.data.spells.byId[id] = spell;
     }
-    victim.auras.add(makeAura(hitChance in owner.data.spells.spells, playerGuid, 20, -1, true, [100, 0, 0]));
-    victim.auras.add(makeAura(shield in owner.data.spells.spells, playerGuid, 20, -1, true, [7, 0, 0]));
-    victim.auras.add(makeAura(thorns in owner.data.spells.spells, playerGuid, 20, -1, true, [9, 0, 0]));
+    victim.auras.add(makeAura(hitChance in owner.data.spells.byId, playerGuid, 20, -1, true, [100, 0, 0]));
+    victim.auras.add(makeAura(shield in owner.data.spells.byId, playerGuid, 20, -1, true, [7, 0, 0]));
+    victim.auras.add(makeAura(thorns in owner.data.spells.byId, playerGuid, 20, -1, true, [9, 0, 0]));
     victim.state.values.set!UNIT_FIELD_MAXHEALTH(100u);
     victim.state.values.set!UNIT_FIELD_HEALTH(100u);
     victim.state.stats.resistances[0] = 1000;
@@ -1416,7 +1416,7 @@ unittest
         spell.casting.manaCost = cost;
         spell.attributesEx2 |= spellAttrEx2CantCrit;
         spell.casting.attributesEx3 |= spellAttrEx3AlwaysHit;
-        node.data.spells.spells[smite] = spell;
+        node.data.spells.byId[smite] = spell;
         auto debuff = testSpell(curse, SpellEffect.applyAura, ImplicitTarget.enemy, 4);
         debuff.casting.applyAuraName[0] = AuraType.modStat;
         debuff.effect[1] = SpellEffect.applyAura;
@@ -1427,7 +1427,7 @@ unittest
         debuff.casting.stackAmount = 2;
         debuff.casting.school = 1;
         debuff.casting.attributesEx3 |= spellAttrEx3AlwaysHit;
-        node.data.spells.spells[curse] = debuff;
+        node.data.spells.byId[curse] = debuff;
     }
     AreaDamage[] casts, castReplies;
     source.cluster.sendAreaDamage = (ushort peer, const ref AreaDamage hit) {
@@ -1493,7 +1493,7 @@ unittest
         cone.casting.radiusIndex[0] = 1;
         cone.casting.attributesEx3 |= spellAttrEx3AlwaysHit;
         cone.attributesEx2 |= spellAttrEx2CantCrit;
-        node.data.spells.spells[breath] = cone;
+        node.data.spells.byId[breath] = cone;
         auto mixed = testSpell(bolt, SpellEffect.schoolDamage, ImplicitTarget.enemy, 7, 1);
         mixed.casting.school = 1;
         mixed.casting.speed = 2; // two yards, one second to impact
@@ -1504,7 +1504,7 @@ unittest
         mixed.casting.applyAuraName[1] = AuraType.modStat;
         mixed.basePoints[1] = 4;
         mixed.baseDice[1] = 1;
-        node.data.spells.spells[bolt] = mixed;
+        node.data.spells.byId[bolt] = mixed;
     }
     victim.state.values.set!UNIT_FIELD_HEALTH(100u);
     assert(creature.ai.castSpell(source.data.spells.spell(breath), creature.guid, castTriggered));
@@ -1551,8 +1551,8 @@ unittest
             retaliation.casting.spellIconId = 453;
             retaliation.casting.procCharges = 4;
         }
-        owner.data.spells.spells[id] = retaliation;
-        victim.auras.add(makeAura(id in owner.data.spells.spells, playerGuid, 20, -1, true, [amount, 0, 0]));
+        owner.data.spells.byId[id] = retaliation;
+        victim.auras.add(makeAura(id in owner.data.spells.byId, playerGuid, 20, -1, true, [amount, 0, 0]));
     }
     creature.values.set!UNIT_FIELD_MAXHEALTH(500u);
     creature.values.set!UNIT_FIELD_HEALTH(500u);

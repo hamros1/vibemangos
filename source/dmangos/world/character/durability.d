@@ -152,10 +152,10 @@ unittest
     context.data.items.edit(bagEntry).subClass = 0;
     with (context.data.spells)
     {
-        spells[wearAll] = testSpell(wearAll, SpellEffect.durabilityDamage, 1, 5);
-        spells.edit(wearAll).miscValue[0] = -2; // all worn and carried
-        spells[wearHand] = testSpell(wearHand, SpellEffect.durabilityDamagePct, 1, 50);
-        spells.edit(wearHand).miscValue[0] = equipmentSlotMainhand;
+        byId[wearAll] = testSpell(wearAll, SpellEffect.durabilityDamage, 1, 5);
+        byId.edit(wearAll).miscValue[0] = -2; // all worn and carried
+        byId[wearHand] = testSpell(wearHand, SpellEffect.durabilityDamagePct, 1, 50);
+        byId.edit(wearHand).miscValue[0] = equipmentSlotMainhand;
     }
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     auto me = anduin.session.character;

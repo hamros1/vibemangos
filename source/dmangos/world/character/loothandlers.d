@@ -2648,8 +2648,8 @@ unittest
             auto spell = testSpell(gather, 33, 26, 0);
             spell.miscValue[0] = 2;
             spell.casting.realPointsPerLevel[0] = 5;
-            lootNode.data.spells.spells[gather] = spell;
-            masterNode.data.spells.spells[gather] = spell;
+            lootNode.data.spells.byId[gather] = spell;
+            masterNode.data.spells.byId[gather] = spell;
         }
         void teachGathering(ref CharacterData c)
         {

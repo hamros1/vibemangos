@@ -441,7 +441,7 @@ unittest
     tap.basePoints[0] = 19;
     tap.baseDice[0] = 1;
     tap.implicitTargetA[0] = ImplicitTarget.caster; // the caster
-    context.data.spells.spells[1454] = tap;
+    context.data.spells.byId[1454] = tap;
     context.data.spellScriptNames[1454] = "spell_life_tap";
 
     const at = Position(-8949.95f, -132.49f, 83.53f);
@@ -450,12 +450,12 @@ unittest
     auto v = &(cast(Player) warlock.session.state).values;
     v.set!UNIT_FIELD_POWER1(0u);
     const health = v.get!UNIT_FIELD_HEALTH;
-    warlock.session.character.spells.castSpell((1454 in context.data.spells.spells), SpellTargets(TargetFlags.self, 0), true, 0);
+    warlock.session.character.spells.castSpell((1454 in context.data.spells.byId), SpellTargets(TargetFlags.self, 0), true, 0);
     const paid = health - v.get!UNIT_FIELD_HEALTH;
     assert(paid >= 20 && v.get!UNIT_FIELD_POWER1 == paid, "health into as much mana");
 
     v.set!UNIT_FIELD_HEALTH(5u);
-    warlock.session.character.spells.castSpell((1454 in context.data.spells.spells), SpellTargets(TargetFlags.self, 0), true, 0);
+    warlock.session.character.spells.castSpell((1454 in context.data.spells.byId), SpellTargets(TargetFlags.self, 0), true, 0);
     assert(v.get!UNIT_FIELD_HEALTH == 5, "not to death");
 }
 
@@ -601,7 +601,7 @@ unittest
     agony.casting.applyAuraName[0] = AuraType.periodicDamage;
     agony.casting.amplitude[0] = 2000;
     agony.casting.school = 1; // holy here: no resistance roll in the test
-    context.data.spells.spells[980] = agony;
+    context.data.spells.byId[980] = agony;
     context.data.spellScriptNames[980] = "spell_curse_of_agony";
 
     const at = Position(-8949.95f, -132.49f, 83.53f);
@@ -615,7 +615,7 @@ unittest
     victim.values.set!UNIT_FIELD_HEALTH(10_000u);
 
     // Rank 1's 7 a tick, as spell_template has it: the half points the first ticks lose come back at the last.
-    auto aura = makeAura((980 in context.data.spells.spells), warlock.session.state.guid, 10, 24_000, false, [7, 0, 0]);
+    auto aura = makeAura((980 in context.data.spells.byId), warlock.session.state.guid, 10, 24_000, false, [7, 0, 0]);
     uint[] dealt;
     foreach (tick; 1 .. 13)
     {
@@ -666,7 +666,7 @@ unittest
     {
         node.client.spellDurations = typeof(node.client.spellDurations).parse(buildDbc(spellDurationFormat,
             [[1u, duration, 0, duration]]), "SpellDuration.dbc");
-        node.data.spells.spells[agonyId] = agony;
+        node.data.spells.byId[agonyId] = agony;
         node.data.spellScriptNames[agonyId] = "spell_curse_of_agony";
         node.data.quests.quests[quest.id] = quest;
         node.data.quests.link();
@@ -756,14 +756,14 @@ unittest
             leech.casting.school = 1;
             leech.casting.multipleValue[0] = id == leechLife ? 0.5f : 1;
             leech.miscValue[0] = Power.mana;
-            node.data.spells.spells[id] = leech;
+            node.data.spells.byId[id] = leech;
         }
     }
     auto buff = SpellInfo(procBuff);
     buff.effect[0] = SpellEffect.applyAura;
     buff.implicitTargetA[0] = ImplicitTarget.caster;
     buff.casting.applyAuraName[0] = AuraType.modStat;
-    destination.data.spells.spells[procBuff] = buff;
+    destination.data.spells.byId[procBuff] = buff;
     auto proc = SpellInfo(procAura);
     proc.effect[0] = SpellEffect.applyAura;
     proc.casting.applyAuraName[0] = AuraType.procTriggerSpell;
@@ -771,7 +771,7 @@ unittest
     proc.casting.procChance = 100;
     proc.casting.procCharges = 2;
     proc.triggerSpell[0] = procBuff;
-    destination.data.spells.spells[procAura] = proc;
+    destination.data.spells.byId[procAura] = proc;
     auto procEffect = makeAura(destination.data.spells.spell(procAura), guid, 20, -1, true, [0, 0, 0]);
     moved.auras.add(procEffect);
     moved.state.values.set!UNIT_FIELD_MAXHEALTH(100u);
@@ -834,7 +834,7 @@ unittest
     spellRange[2] = floatBits(thirtyYards);
     foreach (node; [source, destination])
     {
-        node.data.spells.spells[channelled] = channel;
+        node.data.spells.byId[channelled] = channel;
         node.client.spellRanges = typeof(node.client.spellRanges).parse(buildDbc(spellRangeFormat, [spellRange[]]),
             "SpellRange.dbc");
         node.client.factionTemplates = typeof(node.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
@@ -847,8 +847,8 @@ unittest
         encodeState(drained, 0));
     auto defend = proc;
     defend.casting.procFlags = ProcFlag.takeHarmfulPeriodic;
-    source.data.spells.spells[procBuff] = buff;
-    source.data.spells.spells[procAura] = defend;
+    source.data.spells.byId[procBuff] = buff;
+    source.data.spells.byId[procAura] = defend;
     auto victimProc = makeAura(source.data.spells.spell(procAura), drained.guid, 20, -1, true, [0, 0, 0]);
     drained.receiveAura(victimProc, map, isNew);
     drained.ai.bind(map);
@@ -898,7 +898,7 @@ unittest
     auto context = newCreationContext(db);
     auto hate = SpellInfo(9204);
     hate.effect[0] = SpellEffect.dummy; // dummy
-    context.data.spells.spells[9204] = hate;
+    context.data.spells.byId[9204] = hate;
     context.data.spellScriptNames[9204] = "spell_hate_to_zero";
 
     const at = Position(-8949.95f, -132.49f, 83.53f);
@@ -912,7 +912,7 @@ unittest
     boss.ai.damageTaken(hero.session.character.unit, 50);
     const guid = hero.session.state.guid;
     assert(boss.ai.threatOf(guid) > 0);
-    boss.ai.spellEffectScript((9204 in context.data.spells.spells), 0, guid, 0);
+    boss.ai.spellEffectScript((9204 in context.data.spells.byId), 0, guid, 0);
     assert(boss.ai.threatOf(guid) == 0, "its hate gone");
 }
 
@@ -1501,7 +1501,7 @@ unittest
     call.effect[0] = SpellEffect.sendEvent;
     call.implicitTargetA[0] = ImplicitTarget.enemy;
     call.miscValue[0] = 7777;
-    context.data.spells.spells[99_001] = call;
+    context.data.spells.byId[99_001] = call;
     context.data.eventScriptNames[7777] = "event_test_summon";
 
     const at = Position(-8949.95f, -132.49f, 83.53f);
@@ -1537,7 +1537,7 @@ unittest
     auto context = newCreationContext(db);
     auto mark = SpellInfo(99_002);
     mark.effect[0] = SpellEffect.applyAura;
-    context.data.spells.spells[99_002] = mark;
+    context.data.spells.byId[99_002] = mark;
     context.data.creatureScriptNames[creatureInnkeeper] = "npc_test_aura_removed";
 
     const at = Position(-8949.95f, -132.49f, 83.53f);
@@ -1557,7 +1557,7 @@ unittest
     }
     const before = trainers();
     bool isNew;
-    marked.auras.apply(makeAura(99_002 in context.data.spells.spells, 7, 10, 100, false, [0, 0, 0]), marked.values, isNew);
+    marked.auras.apply(makeAura(99_002 in context.data.spells.byId, 7, 10, 100, false, [0, 0, 0]), marked.values, isNew);
     marked.updateAuras(map, 50);
     assert(trainers() == before, "still on");
     marked.updateAuras(map, 100);
@@ -1672,8 +1672,8 @@ unittest
     context.clock = () => now;
     foreach (spell; [Sapphiron.icebolt, Sapphiron.iceboltImmunity, Sapphiron.lifeDrain])
     {
-        context.data.spells.spells[spell] = testSpell(spell, SpellEffect.applyAura, 6, 0);
-        context.data.spells.spells.edit(spell).casting.applyAuraName[0] = spell == Sapphiron.icebolt
+        context.data.spells.byId[spell] = testSpell(spell, SpellEffect.applyAura, 6, 0);
+        context.data.spells.edit(spell).casting.applyAuraName[0] = spell == Sapphiron.icebolt
             ? AuraType.modStun : spell == Sapphiron.lifeDrain ? AuraType.periodicLeech : AuraType.schoolImmunity;
     }
     auto client = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
@@ -1722,8 +1722,8 @@ unittest
     context.clock = () => now;
     foreach (id; [Kelthuzad.frostBlast, Kelthuzad.manaDetonation])
     {
-        context.data.spells.spells[id] = testSpell(id, SpellEffect.applyAura, 6, 0);
-        context.data.spells.spells.edit(id).casting.applyAuraName[0] = AuraType.dummy;
+        context.data.spells.byId[id] = testSpell(id, SpellEffect.applyAura, 6, 0);
+        context.data.spells.edit(id).casting.applyAuraName[0] = AuraType.dummy;
     }
     auto client = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     auto session = client.session.character;
@@ -1767,9 +1767,9 @@ unittest
     auto context = newCreationContext(db);
     auto now = MonoTime.currTime;
     context.clock = () => now;
-    context.data.spells.spells[markOfKorthazz] = testSpell(markOfKorthazz, SpellEffect.applyAura, 6, 0);
-    context.data.spells.spells.edit(markOfKorthazz).casting.applyAuraName[0] = AuraType.dummy;
-    context.data.spells.spells.edit(markOfKorthazz).casting.stackAmount = 99;
+    context.data.spells.byId[markOfKorthazz] = testSpell(markOfKorthazz, SpellEffect.applyAura, 6, 0);
+    context.data.spells.edit(markOfKorthazz).casting.applyAuraName[0] = AuraType.dummy;
+    context.data.spells.edit(markOfKorthazz).casting.stackAmount = 99;
     auto client = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     auto session = client.session.character;
     client.session.gatewayHome = SimulationOwner(4, 1);

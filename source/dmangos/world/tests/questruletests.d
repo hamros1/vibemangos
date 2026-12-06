@@ -96,11 +96,11 @@ unittest
     auto now = MonoTime.currTime;
     context.clock = () => now;
     enum uint sprinkle = 97801, finish = 97802;
-    context.data.spells.spells[sprinkle] = testSpell(sprinkle, 3, ImplicitTarget.enemy, 0); // a dummy at the target
-    context.data.spells.spells.edit(sprinkle).casting.dmgClass = DamageClass.none;
-    context.data.spells.spells[finish] = testSpell(finish, 16, ImplicitTarget.caster, 0); // SPELL_EFFECT_QUEST_COMPLETE
-    context.data.spells.spells.edit(finish).miscValue[0] = 6102;
-    context.data.spells.spells.edit(finish).casting.dmgClass = DamageClass.none;
+    context.data.spells.byId[sprinkle] = testSpell(sprinkle, 3, ImplicitTarget.enemy, 0); // a dummy at the target
+    context.data.spells.edit(sprinkle).casting.dmgClass = DamageClass.none;
+    context.data.spells.byId[finish] = testSpell(finish, 16, ImplicitTarget.caster, 0); // SPELL_EFFECT_QUEST_COMPLETE
+    context.data.spells.edit(finish).miscValue[0] = 6102;
+    context.data.spells.edit(finish).casting.dmgClass = DamageClass.none;
     auto cast_ = plainQuest(6101);
     cast_.reqCreatureOrGoId[0] = creatureInnkeeper;
     cast_.reqCreatureOrGoCount[0] = 1;
@@ -131,13 +131,13 @@ unittest
 
     auto keeper = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
     keeper.movement.position = Position(-8947.95f, -132.49f, 83.53f, 0);
-    session.spells.castSpell(sprinkle in context.data.spells.spells, SpellTargets(TargetFlags.unit, keeper.guid), false, 0);
+    session.spells.castSpell(sprinkle in context.data.spells.byId, SpellTargets(TargetFlags.unit, keeper.guid), false, 0);
     assert(opcodesOf(client.read()).canFind(Opcode.SMSG_QUESTUPDATE_ADD_KILL) && me.questStatus[cast_.id].mobCount[0] == 1,
         "the cast counted");
     assert(me.questStatus[cast_.id].status == QuestState.complete);
 
     now += 2.seconds;
-    session.spells.castSpell(finish in context.data.spells.spells, SpellTargets(TargetFlags.self, me.guid), false, 0);
+    session.spells.castSpell(finish in context.data.spells.byId, SpellTargets(TargetFlags.self, me.guid), false, 0);
     assert(opcodesOf(client.read()).canFind(Opcode.SMSG_QUESTUPDATE_COMPLETE) && me.questStatus[event.id].explored,
         "the effect completes it");
 

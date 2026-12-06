@@ -106,8 +106,8 @@ private final class Arena
         s.baseDice[0] = 1;
         s.casting.rangeIndex = 1;
         s.casting.dmgClass = DamageClass.magic;
-        context.data.spells.spells[id] = s;
-        return context.data.spells.spells.edit(id);
+        context.data.spells.byId[id] = s;
+        return context.data.spells.edit(id);
     }
 
     /// `spell`'s effect `i` an aura of `type` (on the effect's target).
@@ -124,7 +124,7 @@ private final class Arena
     /// The player casts `id` at `target` (0: itself), as the client asks.
     SpellCastResult cast_(uint id, ulong target = 0)
     {
-        return me.spells.castSpell(id in context.data.spells.spells, target ? SpellTargets(TargetFlags.unit, target)
+        return me.spells.castSpell(id in context.data.spells.byId, target ? SpellTargets(TargetFlags.unit, target)
             : SpellTargets(TargetFlags.self, player.guid), false, 0);
     }
 

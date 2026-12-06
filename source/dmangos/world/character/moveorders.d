@@ -423,17 +423,17 @@ unittest
     enum uint sprint = 91_201, snare = 91_202, horse = 91_203, waterWalking = 91_204;
     with (context.data.spells)
     {
-        spells[sprint] = testSpell(sprint, 6, 1, 50);
-        spells.edit(sprint).casting.applyAuraName[0] = AuraType.modIncreaseSpeed;
-        spells[snare] = testSpell(snare, 6, 1, -50);
-        spells.edit(snare).casting.applyAuraName[0] = AuraType.modDecreaseSpeed;
-        spells[horse] = testSpell(horse, 6, 1, 0);
-        spells.edit(horse).casting.applyAuraName[0] = AuraType.mounted;
-        spells.edit(horse).miscValue[0] = creatureInnkeeper; // any creature: its model is the mount's
-        spells.edit(horse).effect[1] = SpellEffect.applyAura;
-        spells.edit(horse).casting.applyAuraName[1] = AuraType.modIncreaseMountedSpeed;
-        spells[waterWalking] = testSpell(waterWalking, 6, 1, 0);
-        spells.edit(waterWalking).casting.applyAuraName[0] = AuraType.waterWalk;
+        byId[sprint] = testSpell(sprint, 6, 1, 50);
+        byId.edit(sprint).casting.applyAuraName[0] = AuraType.modIncreaseSpeed;
+        byId[snare] = testSpell(snare, 6, 1, -50);
+        byId.edit(snare).casting.applyAuraName[0] = AuraType.modDecreaseSpeed;
+        byId[horse] = testSpell(horse, 6, 1, 0);
+        byId.edit(horse).casting.applyAuraName[0] = AuraType.mounted;
+        byId.edit(horse).miscValue[0] = creatureInnkeeper; // any creature: its model is the mount's
+        byId.edit(horse).effect[1] = SpellEffect.applyAura;
+        byId.edit(horse).casting.applyAuraName[1] = AuraType.modIncreaseMountedSpeed;
+        byId[waterWalking] = testSpell(waterWalking, 6, 1, 0);
+        byId.edit(waterWalking).casting.applyAuraName[0] = AuraType.waterWalk;
     }
     auto aura(uint spell, int amount, int second = 0)
     {

@@ -559,11 +559,11 @@ unittest
     enum uint ritual = 698, summons = 7720, portalEntry = 36727;
     with (context.data.spells)
     {
-        spells[ritual] = testSpell(ritual, SpellEffect.transDoor, 1, 0);
-        spells.edit(ritual).miscValue[0] = portalEntry;
-        spells.edit(ritual).attributesEx = 0x4; // channelled
-        spells.edit(ritual).casting.durationIndex = 6;
-        spells[summons] = testSpell(summons, SpellEffect.summonPlayer, 0, 0);
+        byId[ritual] = testSpell(ritual, SpellEffect.transDoor, 1, 0);
+        byId.edit(ritual).miscValue[0] = portalEntry;
+        byId.edit(ritual).attributesEx = 0x4; // channelled
+        byId.edit(ritual).casting.durationIndex = 6;
+        byId[summons] = testSpell(summons, SpellEffect.summonPlayer, 0, 0);
     }
     GameObjectTemplate portal = {entry: portalEntry, type: GameObjectType.summoningRitual, displayId: 1,
         name: "Summoning Portal"};
@@ -651,7 +651,7 @@ unittest
     auto next = newCreationContext(db);
     next.data.gameObjectTemplates[portalEntry] = portal;
     with (next.data.spells)
-        spells[ritual] = *context.spellInfo(ritual);
+        byId[ritual] = *context.spellInfo(ritual);
     auto relay = new TestPlayerRelay(context, next);
     const at = me.state.position;
     auto nearby = next.summonCreature(next.map(0), creatureInnkeeper, at, TempSpawnType.manual, 0, 0);

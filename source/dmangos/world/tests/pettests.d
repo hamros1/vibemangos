@@ -424,10 +424,10 @@ unittest
         import dmangos.world.spells.spellhandlers : testSpell;
 
         enum uint mark = 97301, bite = 97302;
-        context.data.spells.spells[mark] = testSpell(mark, 6, 1, 0);
-        context.data.spells.spells.edit(mark).casting.applyAuraName[0] = AuraType.modResistance;
+        context.data.spells.byId[mark] = testSpell(mark, 6, 1, 0);
+        context.data.spells.edit(mark).casting.applyAuraName[0] = AuraType.modResistance;
         bool isNew;
-        pet.auras.apply(makeAura(mark in context.data.spells.spells, pet.guid, 1, 300_000, true, [10, 0, 0]),
+        pet.auras.apply(makeAura(mark in context.data.spells.byId, pet.guid, 1, 300_000, true, [10, 0, 0]),
             pet.values, isNew);
         pet.ai.petCooldowns[bite] = 30_000;
     }
@@ -554,13 +554,13 @@ unittest
 
     // Taught a spell (no training points asked for it here): it knows it.
     enum uint bite = 97001, teachBite = 97002;
-    context.data.spells.spells[bite] = testSpell(bite, 2, 6, 10);
+    context.data.spells.byId[bite] = testSpell(bite, 2, 6, 10);
     assert(session.pets.canTeach(bite) == SpellCastResult.ok);
     session.pets.teach(bite);
     assert(state.knows(bite));
 
     // Noted as taught by `teachBite`: the hunter learns it as the pet bites, sooner or later.
-    context.data.spells.spells[teachBite] = testSpell(teachBite, 36, 5, 0);
+    context.data.spells.byId[teachBite] = testSpell(teachBite, 36, 5, 0);
     state.teachSpells = "97001 97002 0 0 0 0 0 0 ";
     auto me = cast(Player) rexxar.session.state;
     foreach (_; 0 .. 300)
@@ -572,8 +572,8 @@ unittest
     assert(me.knowsSpell(teachBite) && state.teachSpells == "0 0 0 0 0 0 0 0 ", "learned, and no longer noted");
 
     // The field: points to spend as their complement less one, a debt as it is.
-    context.data.spells.spells[97003] = testSpell(97003, 2, 6, 10);
-    context.data.spells.spells[97004] = testSpell(97004, 2, 6, 10);
+    context.data.spells.byId[97003] = testSpell(97003, 2, 6, 10);
+    context.data.spells.byId[97004] = testSpell(97004, 2, 6, 10);
     state.trainingPoints = 5;
     session.pets.teach(97003);
     assert(pet.values.get!UNIT_TRAINING_POINTS == cast(uint)-6);
@@ -586,7 +586,7 @@ unittest
     state.spells = null;
     state.bar = ActionBar.initial();
     foreach (uint id; 97101 .. 97108)
-        context.data.spells.spells[id] = testSpell(id, 2, 6, 10);
+        context.data.spells.byId[id] = testSpell(id, 2, 6, 10);
     foreach (uint id; 97101 .. 97105)
         session.pets.teach(id);
     const balance = state.trainingPoints;
@@ -595,7 +595,7 @@ unittest
     assert(!state.knows(97105) && state.trainingPoints == balance);
     context.data.spells.chains[97106] = SpellChainNode(97101, 97101, 2, 0);
     session.pets.teach(97106);
-    context.data.spells.spells.edit(97107).attributes |= spellAttrPassive;
+    context.data.spells.edit(97107).attributes |= spellAttrPassive;
     session.pets.teach(97107);
     assert(state.knows(97106) && state.knows(97107) && !state.knows(97101));
     assert(buttonAction(state.bar.buttons[barSpellStart]) == 97106);
@@ -618,7 +618,7 @@ unittest
     state.spells = null;
     state.bar = ActionBar.initial();
     foreach (uint id; [7371, 2649])
-        context.data.spells.spells[id] = testSpell(id, 2, 6, 10);
+        context.data.spells.byId[id] = testSpell(id, 2, 6, 10);
     assert(session.pets.canTeach(7371) == SpellCastResult.badTargets);
     session.pets.teach(7371);
     assert(!state.knows(7371));
@@ -1016,12 +1016,12 @@ unittest
     auto t = petTemplate(totemEntry, "Stoneskin Totem", false);
     context.data.creatureTemplates[totemEntry] = t;
     context.data.creatureControlSpells[totemEntry] = [totemAura, 0u, 0u, 0u];
-    context.data.spells.spells[totemAura] = testSpell(totemAura, 35, ImplicitTarget.caster, 10);
-    context.data.spells.spells.edit(totemAura).casting.applyAuraName[0] = AuraType.modResistance;
-    context.data.spells.spells.edit(totemAura).casting.radiusIndex[0] = 1;
-    context.data.spells.spells[summon] = testSpell(summon, 88, ImplicitTarget.caster, 5); // the earth slot
-    context.data.spells.spells.edit(summon).miscValue[0] = totemEntry;
-    context.data.spells.spells.edit(summon).casting.durationIndex = 1;
+    context.data.spells.byId[totemAura] = testSpell(totemAura, 35, ImplicitTarget.caster, 10);
+    context.data.spells.edit(totemAura).casting.applyAuraName[0] = AuraType.modResistance;
+    context.data.spells.edit(totemAura).casting.radiusIndex[0] = 1;
+    context.data.spells.byId[summon] = testSpell(summon, 88, ImplicitTarget.caster, 5); // the earth slot
+    context.data.spells.edit(summon).miscValue[0] = totemEntry;
+    context.data.spells.edit(summon).casting.durationIndex = 1;
 
     session.spells.castTriggeredAt(summon, 0);
     auto totem = cast(Creature) context.map(0).findObject(session.pets.totems[1]);
@@ -1063,7 +1063,7 @@ unittest
     auto state = pet.petData;
     foreach (uint id; [97501, 97502])
     {
-        context.data.spells.spells[id] = testSpell(id, 2, 6, 10);
+        context.data.spells.byId[id] = testSpell(id, 2, 6, 10);
         session.pets.teach(id);
     }
     auto me = cast(Player) rexxar.session.state;
@@ -1102,11 +1102,11 @@ unittest
     addPetData(&gul, context);
     auto session = gul.session.character;
     enum uint firebolt = 97_801, horse = 97_802;
-    context.data.spells.spells[firebolt] = testSpell(firebolt, SpellEffect.dummy, 1, 0);
-    context.data.spells.spells.edit(firebolt).recoveryTime = 1600;
-    context.data.spells.spells[horse] = testSpell(horse, 6, 1, 0);
-    context.data.spells.spells.edit(horse).casting.applyAuraName[0] = AuraType.mounted;
-    context.data.spells.spells.edit(horse).miscValue[0] = creatureInnkeeper;
+    context.data.spells.byId[firebolt] = testSpell(firebolt, SpellEffect.dummy, 1, 0);
+    context.data.spells.edit(firebolt).recoveryTime = 1600;
+    context.data.spells.byId[horse] = testSpell(horse, 6, 1, 0);
+    context.data.spells.edit(horse).casting.applyAuraName[0] = AuraType.mounted;
+    context.data.spells.edit(horse).miscValue[0] = creatureInnkeeper;
     auto summonImp = effectSpell(spellSummonImp, 56, imp);
     session.pets.summonEffect(&summonImp, 0);
     auto pet = session.pets.ownPet;
@@ -1160,8 +1160,8 @@ unittest
     enum uint growl = 2649, cower = 1742;
     foreach (id; [growl, cower])
     {
-        context.data.spells.spells[id] = testSpell(id, SpellEffect.dummy, 1, 0); // on itself, as a stand-in
-        with (*context.data.spells.spells.edit(id))
+        context.data.spells.byId[id] = testSpell(id, SpellEffect.dummy, 1, 0); // on itself, as a stand-in
+        with (*context.data.spells.edit(id))
         {
             recoveryTime = 0;
             category = 82;
@@ -1228,7 +1228,7 @@ unittest
     spell.casting.implicitTargetB[0] = ImplicitTarget.enemiesAroundSource;
     spell.casting.radiusIndex[0] = 1;
     spell.casting.attributesEx3 |= spellAttrEx3AlwaysHit; // no miss to make the test a roll
-    context.data.spells.spells[nova] = spell;
+    context.data.spells.byId[nova] = spell;
     auto caster = context.summonCreature(map, boar, Position(-8945, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     auto neighbour = context.summonCreature(map, boar, Position(-8944, -130, 83.53f, 0), TempSpawnType.dead, 0, 0);
     const petHealth = pet.values.get!UNIT_FIELD_HEALTH, neighbourHealth = neighbour.values.get!UNIT_FIELD_HEALTH;
@@ -1274,7 +1274,7 @@ unittest
     spell.casting.implicitTargetB[0] = ImplicitTarget.enemiesAroundDest;
     spell.casting.radiusIndex[0] = 1;
     spell.casting.attributesEx3 |= imported!"dmangos.world.spells.casting".spellAttrEx3AlwaysHit;
-    context.data.spells.spells[torch] = spell;
+    context.data.spells.byId[torch] = spell;
     // Beyond the pet, away from Rexxar: the pet in its area (3 yards), Rexxar out of it.
     import std.math : sqrt;
 
@@ -1331,7 +1331,7 @@ unittest
     auto spell = testSpell(torch, SpellEffect.schoolDamage, ImplicitTarget.enumUnitsEnemyWithinCasterRange, 30);
     spell.casting.radiusIndex[0] = 1;
     spell.casting.attributesEx3 |= imported!"dmangos.world.spells.casting".spellAttrEx3AlwaysHit;
-    context.data.spells.spells[torch] = spell;
+    context.data.spells.byId[torch] = spell;
     // Beyond the pet, away from Rexxar: the pet in its area (3 yards), Rexxar out of it.
     import std.math : sqrt;
 
@@ -1377,7 +1377,7 @@ unittest
     context.data.gameObjectTemplates[rocketEntry] = rocket;
     auto spell = testSpell(launch, SpellEffect.summonObjectWild, ImplicitTarget.locationScriptNearCaster, 30);
     spell.miscValue[0] = rocketEntry;
-    context.data.spells.spells[launch] = spell;
+    context.data.spells.byId[launch] = spell;
     context.data.spellScriptTargets[launch] = [boar];
     auto caster = context.summonCreature(map, wolf, Position(-8945, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     auto launcher = context.summonCreature(map, boar, Position(-8941, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
@@ -1417,7 +1417,7 @@ unittest
     enum uint call = 97906;
     auto spell = testSpell(call, SpellEffect.summonWild, ImplicitTarget.locationCasterFrontLeft, 1); // one
     spell.miscValue[0] = boar;
-    context.data.spells.spells[call] = spell;
+    context.data.spells.byId[call] = spell;
     auto caster = context.summonCreature(map, wolf, Position(-8945, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     assert(caster !is null);
     assert(caster.ai.castFor(map, call, caster.guid, true) == ActionResult.ok);
@@ -1458,10 +1458,10 @@ unittest
     auto spell = testSpell(bolt, SpellEffect.schoolDamage, ImplicitTarget.enemy, 30);
     spell.casting.school = 4; // frost
     spell.casting.attributesEx3 |= spellAttrEx3AlwaysHit;
-    context.data.spells.spells[bolt] = spell;
+    context.data.spells.byId[bolt] = spell;
     auto reflect = testSpell(ward, SpellEffect.applyAura, ImplicitTarget.caster, 100);
     reflect.casting.applyAuraName[0] = AuraType.reflectSpells;
-    context.data.spells.spells[ward] = reflect;
+    context.data.spells.byId[ward] = reflect;
     auto boar_ = context.summonCreature(map, boar, Position(-8945, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     assert(boar_ !is null);
     bool added;
@@ -1496,7 +1496,7 @@ unittest
     auto bonus = testSpell(plagueheart, SpellEffect.applyAura, ImplicitTarget.caster, -25);
     bonus.casting.applyAuraName[0] = AuraType.modCriticalThreat;
     bonus.miscValue[0] = 0x7F; // every school
-    context.data.spells.spells[plagueheart] = bonus;
+    context.data.spells.byId[plagueheart] = bonus;
     me.auras.add(makeAura(context.data.spells.spell(plagueheart), me.state.guid, 60, -1, true, [-25, 0, 0]));
     uint threatOf(bool crit)
     {
@@ -1534,11 +1534,11 @@ unittest
     auto spell = testSpell(bolt, SpellEffect.schoolDamage, ImplicitTarget.enemy, 30);
     spell.casting.school = 2; // fire
     spell.casting.attributesEx3 |= spellAttrEx3AlwaysHit;
-    context.data.spells.spells[bolt] = spell;
+    context.data.spells.byId[bolt] = spell;
     auto versus = testSpell(mightstone, SpellEffect.applyAura, ImplicitTarget.caster, 100);
     versus.casting.applyAuraName[0] = AuraType.modFlatSpellDamageVersus;
     versus.miscValue[0] = 1 << (context.data.creatureTemplates[boar].creatureType - 1); // the boar's type
-    context.data.spells.spells[mightstone] = versus;
+    context.data.spells.byId[mightstone] = versus;
     uint struck()
     {
         auto boar_ = context.summonCreature(map, boar, Position(-8945, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
@@ -1573,10 +1573,10 @@ unittest
     auto armor = testSpell(sunder, SpellEffect.applyAura, ImplicitTarget.enemy, -100);
     armor.casting.applyAuraName[0] = AuraType.modResistance;
     armor.miscValue[0] = 1; // armor
-    context.data.spells.spells[sunder] = armor;
+    context.data.spells.byId[sunder] = armor;
     auto power = testSpell(shout, SpellEffect.applyAura, ImplicitTarget.enemy, -140);
     power.casting.applyAuraName[0] = AuraType.modAttackPower;
-    context.data.spells.spells[shout] = power;
+    context.data.spells.byId[shout] = power;
     auto boarTemplate = context.data.creatureTemplates.edit(boar); // armor to lose and blows to weaken
     boarTemplate.armor = 300;
     boarTemplate.minMeleeDmg = 20;
@@ -1648,7 +1648,7 @@ unittest
     spell.casting.implicitTargetB[0] = ImplicitTarget.friendsAroundSource;
     spell.casting.radiusIndex[0] = 1;
     spell.casting.applyAuraName[0] = AuraType.modAttackPower;
-    context.data.spells.spells[command] = spell;
+    context.data.spells.byId[command] = spell;
     auto caster = context.summonCreature(map, boar, Position(-8945, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     auto friend = context.summonCreature(map, boar, Position(-8944, -130, 83.53f, 0), TempSpawnType.dead, 0, 0);
     assert(caster.ai.castFor(map, command, caster.guid, true) == ActionResult.ok);
@@ -1683,7 +1683,7 @@ unittest
     auto spell = testSpell(lightning, SpellEffect.schoolDamage, ImplicitTarget.enemy, 30);
     spell.casting.chainTarget[0] = 3;
     spell.casting.attributesEx3 |= spellAttrEx3AlwaysHit; // no miss to make the test a roll
-    context.data.spells.spells[lightning] = spell;
+    context.data.spells.byId[lightning] = spell;
     auto caster = context.summonCreature(map, boar, Position(-8945, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     const heroHealth = session.state.values.get!UNIT_FIELD_HEALTH, petHealth = pet.values.get!UNIT_FIELD_HEALTH;
     assert(caster.ai.castFor(map, lightning, session.state.guid, true) == ActionResult.ok);

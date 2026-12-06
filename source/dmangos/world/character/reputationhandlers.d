@@ -473,8 +473,8 @@ unittest
     row[1] = 3;
     context.client.factions = typeof(context.client.factions).parse(buildDbc(factionFormat, [row]), "Faction.dbc");
     enum uint favour = 90701;
-    context.data.spells.spells[favour] = testSpell(favour, SpellEffect.reputation, ImplicitTarget.caster, 500);
-    context.data.spells.spells.edit(favour).miscValue[0] = armorsmiths;
+    context.data.spells.byId[favour] = testSpell(favour, SpellEffect.reputation, ImplicitTarget.caster, 500);
+    context.data.spells.edit(favour).miscValue[0] = armorsmiths;
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     anduin.read();
     auto me = cast(Player) anduin.session.state;
@@ -499,9 +499,9 @@ unittest
     auto db = newDatabase();
     auto context = newCreationContext(db);
     enum uint disguise = 91_901, defias = 15;
-    context.data.spells.spells[disguise] = testSpell(disguise, 6, 1, 0);
-    context.data.spells.spells.edit(disguise).casting.applyAuraName[0] = AuraType.forceReaction;
-    context.data.spells.spells.edit(disguise).miscValue[0] = defias;
+    context.data.spells.byId[disguise] = testSpell(disguise, 6, 1, 0);
+    context.data.spells.edit(disguise).casting.applyAuraName[0] = AuraType.forceReaction;
+    context.data.spells.edit(disguise).miscValue[0] = defias;
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     auto me = anduin.session.character;
     anduin.read();

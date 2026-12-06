@@ -1232,7 +1232,7 @@ private const(SpellInfo)* dispellable(const WorldData data, int type, bool harmf
     if (auto found = key in cache)
         return *found;
     const(SpellInfo)* best;
-    foreach (id, ref s; data.spells.spells)
+    foreach (id, ref s; data.spells.byId)
     {
         if (s.casting.dispel != type || !s.hasEffect(SpellEffect.applyAura) || harms(s) != harmful
                 || s.attributesEx & 0x44 || s.attributes & 0x40)

@@ -567,7 +567,7 @@ unittest
         s.attributes = 0x40; // passive
         s.casting.applyAuraName[0] = AuraType.modStat;
         s.miscValue[0] = Stat.strength;
-        context.data.spells.spells[id] = s;
+        context.data.spells.byId[id] = s;
     }
     auto garrosh = loggedIn(context, db, 7, "Garrosh", Position(-8949.95f, -132.49f, 83.53f), AccountLevel.player,
         raceHuman, 0, 12);
@@ -638,9 +638,9 @@ unittest
     auto db = newDatabase();
     auto context = newCreationContext(db);
     enum uint might = 95800;
-    context.data.spells.spells[might] = testSpell(might, 6, 1, 5); // +5 strength
-    context.data.spells.spells.edit(might).casting.applyAuraName[0] = AuraType.modStat;
-    context.data.spells.spells.edit(might).miscValue[0] = Stat.strength;
+    context.data.spells.byId[might] = testSpell(might, 6, 1, 5); // +5 strength
+    context.data.spells.edit(might).casting.applyAuraName[0] = AuraType.modStat;
+    context.data.spells.edit(might).miscValue[0] = Stat.strength;
     context.data.items.edit(itemSword).details.spells[0].id = might;
     context.data.items.edit(itemSword).details.spells[0].trigger = 1; // on equip
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
@@ -666,9 +666,9 @@ unittest
     import dmangos.world.data.clientdata : itemSetFormat;
 
     enum uint setBonus = 95801, setId = 77;
-    context.data.spells.spells[setBonus] = testSpell(setBonus, 6, 1, 3);
-    context.data.spells.spells.edit(setBonus).casting.applyAuraName[0] = AuraType.modStat;
-    context.data.spells.spells.edit(setBonus).miscValue[0] = Stat.strength;
+    context.data.spells.byId[setBonus] = testSpell(setBonus, 6, 1, 3);
+    context.data.spells.edit(setBonus).casting.applyAuraName[0] = AuraType.modStat;
+    context.data.spells.edit(setBonus).miscValue[0] = Stat.strength;
     context.data.items.edit(itemSword).details.spells[0].id = 0;
     context.data.items.edit(itemSword).details.itemSet = setId;
     uint[45] row;

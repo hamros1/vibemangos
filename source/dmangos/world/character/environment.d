@@ -1117,10 +1117,10 @@ unittest
     enum uint breathing = 91_101, slowFall = 91_102;
     with (context.data.spells)
     {
-        spells[breathing] = testSpell(breathing, 6, 1, 0);
-        spells.edit(breathing).casting.applyAuraName[0] = AuraType.waterBreathing;
-        spells[slowFall] = testSpell(slowFall, 6, 1, 0);
-        spells.edit(slowFall).casting.applyAuraName[0] = AuraType.featherFall;
+        byId[breathing] = testSpell(breathing, 6, 1, 0);
+        byId.edit(breathing).casting.applyAuraName[0] = AuraType.waterBreathing;
+        byId[slowFall] = testSpell(slowFall, 6, 1, 0);
+        byId.edit(slowFall).casting.applyAuraName[0] = AuraType.featherFall;
     }
     auto waterBreathing = makeAura(context.data.spells.spell(breathing), 7, 1, -1, true, [0, 0, 0]);
     me.auras.add(waterBreathing);

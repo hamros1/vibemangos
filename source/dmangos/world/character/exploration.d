@@ -454,9 +454,9 @@ unittest
     enum uint phased = 91210, otherRace = 91211, quest = 91212;
     foreach (id; [phased, otherRace])
     {
-        context.data.spells.spells[id] = testSpell(id, SpellEffect.applyAura, 1, 0);
-        context.data.spells.spells.edit(id).casting.applyAuraName[0] = AuraType.phase;
-        context.data.spells.spells.edit(id).miscValue[0] = 2;
+        context.data.spells.byId[id] = testSpell(id, SpellEffect.applyAura, 1, 0);
+        context.data.spells.edit(id).casting.applyAuraName[0] = AuraType.phase;
+        context.data.spells.edit(id).miscValue[0] = 2;
         context.data.areaBoundSpells[id] = true;
     }
     context.data.areaSpells[zoneElwynn] = [AreaSpell(phased, zoneElwynn, quest, 2 | 4, 0, 23, 0, 0, 0, 2, true),

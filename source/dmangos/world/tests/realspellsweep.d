@@ -71,7 +71,7 @@ Sweepable[] learnableSpells(const WorldData data, const ClientData client)
                 return c;
         return 0;
     }
-    foreach (spellId; data.spells.spells.byKey)
+    foreach (spellId; data.spells.byId.byKey)
         foreach (ability; client.abilitiesForSpell(spellId))
             if (const c = exactClass(ability.classMask))
             {
@@ -234,7 +234,7 @@ private final class Choices
                 firstRankByName[s.casting.name] = sw.id;
         }
         // The forms: a player's spell of each (some are a quest's reward: Defensive Stance, Bear Form).
-        foreach (id, ref s; data.spells.spells)
+        foreach (id, ref s; data.spells.byId)
             foreach (i; 0 .. 3)
                 if (s.effect[i] == SpellEffect.applyAura && s.casting.applyAuraName[i] == AuraType.modShapeshift
                         && client.abilitiesForSpell(id).length)

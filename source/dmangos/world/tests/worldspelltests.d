@@ -33,10 +33,10 @@ private const(SpellInfo)* scripted(imported!"dmangos.world.core.context".WorldCo
     spell.casting.applyAuraName[0] = aura;
     spell.casting.amplitude[0] = amplitude;
     spell.miscValue[0] = misc;
-    context.data.spells.spells[id] = spell;
+    context.data.spells.byId[id] = spell;
     if (script.length)
         context.data.spellScriptNames[id] = script;
-    return id in context.data.spells.spells;
+    return id in context.data.spells.byId;
 }
 
 /// A creature of `entry` (the test world's innkeeper, renamed) beside the player.
@@ -333,7 +333,7 @@ unittest
     strike.effect[0] = SpellEffect.schoolDamage;
     strike.implicitTargetA[0] = ImplicitTarget.enemy;
     strike.basePoints[0] = 99;
-    context.data.spells.spells[28265] = strike;
+    context.data.spells.byId[28265] = strike;
     auto hero = loggedIn(context, db, 7, "Varian", here, AccountLevel.player, raceHuman, mapEasternKingdoms, 60);
     hero.read();
     auto map = context.map(mapEasternKingdoms);
@@ -433,10 +433,10 @@ private bool silithidEggRollsItsSummons()
         egg.implicitTargetA[i] = ImplicitTarget.locationCasterDest;
         egg.miscValue[i] = i == 1 ? common : rare;
     }
-    context.data.spells.spells[egg.id] = egg;
+    context.data.spells.byId[egg.id] = egg;
     auto session = player.session.character;
     foreach (_; 0 .. 24)
-        session.spells.castSpell(egg.id in context.data.spells.spells, SpellTargets(TargetFlags.self, 0), true, 0);
+        session.spells.castSpell(egg.id in context.data.spells.byId, SpellTargets(TargetFlags.self, 0), true, 0);
 
     uint commonCount, rareCount;
     foreach (creature; map.creaturesNear(here, 20))
@@ -469,9 +469,9 @@ private bool fireworkStartsAtItsLauncher()
     spell.implicitTargetA = [ImplicitTarget.gameobjectScriptNearCaster, ImplicitTarget.locationScriptNearCaster,
         ImplicitTarget.none];
     spell.miscValue = [1, rocket, 0];
-    context.data.spells.spells[spell.id] = spell;
+    context.data.spells.byId[spell.id] = spell;
     context.data.spellScriptObjects[spell.id] = [SpellScriptObject(launcher, 0)];
-    player.session.character.spells.castSpell(spell.id in context.data.spells.spells, SpellTargets(TargetFlags.self, 0), true, 0);
+    player.session.character.spells.castSpell(spell.id in context.data.spells.byId, SpellTargets(TargetFlags.self, 0), true, 0);
     foreach (creature; map.creaturesNear(object.position, 1))
         if (creature.spawn.entry == rocket)
             return true;

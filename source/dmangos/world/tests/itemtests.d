@@ -68,8 +68,8 @@ unittest
     auto now = MonoTime.currTime;
     context.clock = () => now;
     enum uint smith = 97501, anvilFocus = 1;
-    context.data.spells.spells[smith] = testSpell(smith, 24, 1, 1); // SPELL_EFFECT_CREATE_ITEM, on the caster
-    with (*context.data.spells.spells.edit(smith))
+    context.data.spells.byId[smith] = testSpell(smith, 24, 1, 1); // SPELL_EFFECT_CREATE_ITEM, on the caster
+    with (*context.data.spells.edit(smith))
     {
         itemType[0] = itemJerky;
         casting.dmgClass = DamageClass.none;
@@ -121,8 +121,8 @@ unittest
     auto now = MonoTime.currTime;
     context.clock = () => now;
     enum uint disenchant = 13262, dust = 50;
-    context.data.spells.spells[disenchant] = testSpell(disenchant, 99, 0, 0); // SPELL_EFFECT_DISENCHANT
-    context.data.spells.spells.edit(disenchant).casting.dmgClass = DamageClass.none;
+    context.data.spells.byId[disenchant] = testSpell(disenchant, 99, 0, 0); // SPELL_EFFECT_DISENCHANT
+    context.data.spells.edit(disenchant).casting.dmgClass = DamageClass.none;
     context.data.items.edit(itemSword).details.quality = 2;
     context.data.items.edit(itemSword).details.disenchantId = dust;
     context.data.loot.disenchant.add(dust, lootRow(itemJerky, 100, 0, 2, 2, 0)); // two "dusts"
@@ -179,8 +179,8 @@ unittest
     lockRow[9] = 1;  // lockpicking
     lockRow[17] = 50; // at 50
     context.client.locks = typeof(context.client.locks).parse(buildDbc(lockFormat, [lockRow]), "Lock.dbc");
-    context.data.spells.spells[pickLock] = testSpell(pickLock, 33, 26, 5); // SPELL_EFFECT_OPEN_LOCK, locked target
-    with (*context.data.spells.spells.edit(pickLock))
+    context.data.spells.byId[pickLock] = testSpell(pickLock, 33, 26, 5); // SPELL_EFFECT_OPEN_LOCK, locked target
+    with (*context.data.spells.edit(pickLock))
     {
         miscValue[0] = 1; // opens lockpicking locks
         basePoints[0] = 4;
@@ -254,7 +254,7 @@ unittest
     {
         auto mend = testSpell(heal, SpellEffect.heal, ImplicitTarget.friend, 25);
         mend.casting.dmgClass = DamageClass.none;
-        node.data.spells.spells[heal] = mend;
+        node.data.spells.byId[heal] = mend;
         with (*node.data.items.edit(itemJerky))
         {
             stackable = 1;
@@ -311,7 +311,7 @@ unittest
     auto now = MonoTime.currTime;
     context.clock = () => now;
     enum uint heal = 97601, gun = 97602;
-    context.data.spells.spells[heal] = testSpell(heal, 10, 1, 1); // SPELL_EFFECT_HEAL on the caster
+    context.data.spells.byId[heal] = testSpell(heal, 10, 1, 1); // SPELL_EFFECT_HEAL on the caster
     import dmangos.world.data.worlddata : ItemTemplate;
 
     ItemTemplate flareGun = context.data.items[itemJerky];
@@ -369,7 +369,7 @@ unittest
     auto now = MonoTime.currTime;
     context.clock = () => now;
     enum uint heal = 97701;
-    context.data.spells.spells[heal] = testSpell(heal, 10, 1, 1);
+    context.data.spells.byId[heal] = testSpell(heal, 10, 1, 1);
     with (*context.data.items.edit(itemShirt))
     {
         details.spells[0].id = heal;
@@ -418,8 +418,8 @@ unittest
     void potion(uint entry, uint spellId, uint spellCategory, uint spellCategoryMs, int itemMs, uint itemCategory,
         int itemCategoryMs)
     {
-        context.data.spells.spells[spellId] = testSpell(spellId, 10, 1, 1); // a heal on the caster stands in
-        with (*context.data.spells.spells.edit(spellId))
+        context.data.spells.byId[spellId] = testSpell(spellId, 10, 1, 1); // a heal on the caster stands in
+        with (*context.data.spells.edit(spellId))
         {
             category = spellCategory;
             recoveryTime = 0;

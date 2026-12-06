@@ -422,7 +422,7 @@ unittest
     enum uint trinket = 91_510;
     SpellInfo use;
     use.id = trinket;
-    context.data.spells.spells[trinket] = use;
+    context.data.spells.byId[trinket] = use;
     context.data.items.edit(itemSword).details.spells[0].id = trinket;
     auto client = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     auto me = client.session.character;

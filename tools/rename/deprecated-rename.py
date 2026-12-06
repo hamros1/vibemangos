@@ -72,6 +72,9 @@ def where(text, start, name):
     without a receiver (inside the class) at the start itself."""
     chain = CHAIN.match(text, start)
     end = chain.end() if chain else start
+    doubled = re.compile(r'\.\s*%s\s*\.\s*(%s)\b' % (re.escape(name), re.escape(name))).search(text, start, end)
+    if doubled:  # `a.spells.spells`: the inner one is a member of the outer one's type, the deprecated one
+        return doubled.start(1)
     m = re.compile(r'\.\s*(%s)\b' % re.escape(name)).search(text, start, end)
     if m:
         return m.start(1)

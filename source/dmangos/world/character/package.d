@@ -1842,8 +1842,8 @@ unittest
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
-    context.data.spells.spells[15007] = SpellInfo(15007);
-    with (context.data.spells.spells.edit(15007))
+    context.data.spells.byId[15007] = SpellInfo(15007);
+    with (context.data.spells.edit(15007))
     {
         effect[0] = SpellEffect.applyAura;
         casting.applyAuraName[0] = AuraType.dummy; // a dummy aura
@@ -1919,7 +1919,7 @@ unittest
     jaina.read();
 
     enum uint resurrection = 97100;
-    context.data.spells.spells[resurrection] = testSpell(resurrection, 18, ImplicitTarget.friend, 35);
+    context.data.spells.byId[resurrection] = testSpell(resurrection, 18, ImplicitTarget.friend, 35);
     anduin.session.character.spells.castTriggeredAt(resurrection, her.guid);
     assert(opcodesOf(jaina.read()).canFind(Opcode.SMSG_RESURRECT_REQUEST), "offered");
 
@@ -1952,10 +1952,10 @@ unittest
     anduin.read();
     auto me = cast(Player) anduin.session.state;
     enum uint soulstone = 20707, rise = 3026;
-    context.data.spells.spells[soulstone] = testSpell(soulstone, 6, ImplicitTarget.caster, 0);
-    context.data.spells.spells.edit(soulstone).casting.applyAuraName[0] = AuraType.dummy;
-    context.data.spells.spells[rise] = testSpell(rise, 94, ImplicitTarget.caster, 20);
-    anduin.session.character.auras.add(makeAura(soulstone in context.data.spells.spells, me.guid, 1, -1, true, [0, 0, 0]));
+    context.data.spells.byId[soulstone] = testSpell(soulstone, 6, ImplicitTarget.caster, 0);
+    context.data.spells.edit(soulstone).casting.applyAuraName[0] = AuraType.dummy;
+    context.data.spells.byId[rise] = testSpell(rise, 94, ImplicitTarget.caster, 20);
+    anduin.session.character.auras.add(makeAura(soulstone in context.data.spells.byId, me.guid, 1, -1, true, [0, 0, 0]));
 
     anduin.session.character.sufferDamage(UnitRef.init, 1_000_000, Blow.spell());
     assert(me.deathState != DeathState.alive && me.values.get!PLAYER_SELF_RES_SPELL == rise, "offered its way back");

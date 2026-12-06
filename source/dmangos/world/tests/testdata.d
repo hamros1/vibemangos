@@ -240,20 +240,20 @@ WorldData testWorldData(const ClientData client)
     auto spells = new SpellData;
     foreach (id; [spellOneHandedSwords, spellStaves, spellBows, spellLanguageCommon, spellFireball,
         spellPassiveTrainer, spellLearnedByPassive, spellDualWield])
-        spells.spells[id] = SpellInfo(id);
+        spells.byId[id] = SpellInfo(id);
     // A passive spell that, cast at learning, teaches another spell (saved as non-dependent).
-    spells.spells.edit(spellPassiveTrainer).attributes = spellAttrPassive;
-    spells.spells.edit(spellPassiveTrainer).effect[0] = SpellEffect.learnSpell;
-    spells.spells.edit(spellPassiveTrainer).triggerSpell[0] = spellLearnedByPassive;
-    spells.spells.edit(spellDualWield).attributes = spellAttrPassive;
-    spells.spells.edit(spellDualWield).effect[0] = SpellEffect.dualWield;
+    spells.byId.edit(spellPassiveTrainer).attributes = spellAttrPassive;
+    spells.byId.edit(spellPassiveTrainer).effect[0] = SpellEffect.learnSpell;
+    spells.byId.edit(spellPassiveTrainer).triggerSpell[0] = spellLearnedByPassive;
+    spells.byId.edit(spellDualWield).attributes = spellAttrPassive;
+    spells.byId.edit(spellDualWield).effect[0] = SpellEffect.dualWield;
     foreach (id; [spellHeroicStrike, spellHeroicStrike2, spellTeachHeroicStrike, spellTeachHeroicStrike2])
-        spells.spells[id] = SpellInfo(id);
-    spells.spells.edit(spellTeachHeroicStrike2).spellLevel = 8; // trainers read the level from their own spell
-    spells.spells.edit(spellTeachHeroicStrike).effect[0] = SpellEffect.learnSpell;
-    spells.spells.edit(spellTeachHeroicStrike).triggerSpell[0] = spellHeroicStrike;
-    spells.spells.edit(spellTeachHeroicStrike2).effect[0] = SpellEffect.learnSpell;
-    spells.spells.edit(spellTeachHeroicStrike2).triggerSpell[0] = spellHeroicStrike2;
+        spells.byId[id] = SpellInfo(id);
+    spells.byId.edit(spellTeachHeroicStrike2).spellLevel = 8; // trainers read the level from their own spell
+    spells.byId.edit(spellTeachHeroicStrike).effect[0] = SpellEffect.learnSpell;
+    spells.byId.edit(spellTeachHeroicStrike).triggerSpell[0] = spellHeroicStrike;
+    spells.byId.edit(spellTeachHeroicStrike2).effect[0] = SpellEffect.learnSpell;
+    spells.byId.edit(spellTeachHeroicStrike2).triggerSpell[0] = spellHeroicStrike2;
     spells.build(client, null, null);
     spells.chains[spellHeroicStrike2] = SpellChainNode(spellHeroicStrike, spellHeroicStrike, 2, 0);
     world.spells = spells;

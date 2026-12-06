@@ -503,13 +503,13 @@ unittest
         damage.casting.radiusIndex[0] = 1;
         damage.casting.amplitude[0] = amplitude;
         damage.casting.applyAuraName[0] = AuraType.periodicDamage;
-        node.data.spells.spells[rain] = damage;
+        node.data.spells.byId[rain] = damage;
         auto chill = damage;
         chill.id = slow;
         chill.basePoints[0] = -41;
         chill.casting.applyAuraName[0] = AuraType.modDecreaseSpeed;
         chill.casting.stackAmount = 3;
-        node.data.spells.spells[slow] = chill;
+        node.data.spells.byId[slow] = chill;
     }
     const center = Position(100, 100, 40);
     const inside = Position(105, 100, 40), outside = Position(120, 100, 40);

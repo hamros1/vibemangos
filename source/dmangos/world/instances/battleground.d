@@ -3980,7 +3980,7 @@ unittest
     makesMark.id = mark;
     makesMark.effect[0] = SpellEffect.createItem;
     makesMark.itemType[0] = itemJerky;
-    context.data.spells.spells[mark] = makesMark;
+    context.data.spells.byId[mark] = makesMark;
     auto varian = loggedIn(context, db, 7, "Varian", Position(-8949.95f, -132.49f, 83.53f));
     varian.read();
     context.idPool = new IdPool(8); // no block has come

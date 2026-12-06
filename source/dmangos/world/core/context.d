@@ -3785,8 +3785,8 @@ unittest
     foreach (context; [oldOwner, newOwner])
     {
         context.data.gameObjectTemplates[door.entry] = door;
-        context.data.spells.spells[heal] = hot;
-        context.data.spells.spells[slow] = snare;
+        context.data.spells.byId[heal] = hot;
+        context.data.spells.byId[slow] = snare;
     }
     auto oldMap = oldOwner.map(0), newMap = newOwner.map(0);
     auto creature = oldOwner.spawnEditor.spawnCreatureAt(oldMap, creatureInnkeeper, at);
@@ -3988,7 +3988,7 @@ unittest
     foreach (node; [source, destination])
     {
         node.data.gameObjectTemplates[template_.entry] = template_;
-        node.data.spells.spells[gather] = opening;
+        node.data.spells.byId[gather] = opening;
         node.client.locks = typeof(node.client.locks).parse(buildDbc(lockFormat, [lockRow]), "Lock.dbc");
     }
     source.data.loot.gameObject.add(555, lootRow(itemJerky, 100, 0, 1, 1, 0));

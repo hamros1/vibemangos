@@ -1566,10 +1566,10 @@ unittest
     }
     with (context.data.spells)
     {
-        spells[apprentice] = testSpell(apprentice, SpellEffect.dummy, 1, 0);
-        spells.edit(apprentice).effect[1] = SpellEffect.skill;
-        spells.edit(apprentice).miscValue[1] = alchemy;
-        spells[recipe] = testSpell(recipe, SpellEffect.createItem, 1, 0);
+        byId[apprentice] = testSpell(apprentice, SpellEffect.dummy, 1, 0);
+        byId.edit(apprentice).effect[1] = SpellEffect.skill;
+        byId.edit(apprentice).miscValue[1] = alchemy;
+        byId[recipe] = testSpell(recipe, SpellEffect.createItem, 1, 0);
         chains[apprentice] = SpellChainNode(0, apprentice, 1, 0);
     }
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));

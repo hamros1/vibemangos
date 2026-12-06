@@ -353,8 +353,8 @@ private void testDuel(bool crossNode)
             [[1u, 0, 0, 0]]), "SpellCastTimes.dbc");
         node.client.spellRanges = typeof(node.client.spellRanges).parse(buildDbc(spellRangeFormat,
             [[1u, bits(0), bits(30), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
-        node.data.spells.spells[duelSpell] = testSpell(duelSpell, 83, 25, 0);
-        node.data.spells.spells.edit(duelSpell).miscValue[0] = duelFlagEntry;
+        node.data.spells.byId[duelSpell] = testSpell(duelSpell, 83, 25, 0);
+        node.data.spells.edit(duelSpell).miscValue[0] = duelFlagEntry;
     }
 
     auto relay = crossNode ? new TestPlayerRelay(home, context) : null;

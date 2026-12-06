@@ -319,10 +319,10 @@ unittest
     context.data.gameObjectTemplates[blanket] = rug;
     with (context.data.spells)
     {
-        spells[summon] = testSpell(summon, SpellEffect.summonGuardian, 1, 1);
-        spells.edit(summon).miscValue[0] = dragonling;
-        spells[picnic] = testSpell(picnic, SpellEffect.summonObjectWild, 1, 1);
-        spells.edit(picnic).miscValue[0] = blanket;
+        byId[summon] = testSpell(summon, SpellEffect.summonGuardian, 1, 1);
+        byId.edit(summon).miscValue[0] = dragonling;
+        byId[picnic] = testSpell(picnic, SpellEffect.summonObjectWild, 1, 1);
+        byId.edit(picnic).miscValue[0] = blanket;
     }
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     auto me = anduin.session.character;

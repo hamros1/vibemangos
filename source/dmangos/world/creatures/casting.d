@@ -3018,19 +3018,19 @@ unittest
     enum uint bolt = 95001, mend = 95002, rot = 95003, yell = 95004;
     with (context.data.spells)
     {
-        spells[bolt] = testSpell(bolt, 2, 6, 7, 2);         // 7 fire damage, 1.5 s
-        spells.edit(bolt).casting.school = 2;
-        spells.edit(bolt).casting.interruptFlags = 15; // as Fireball's (133): one an interrupt stops
-        spells.edit(bolt).casting.preventionType = 1;
-        spells.edit(bolt).casting.dmgClass = DamageClass.none;                  // never resisted, for the test
-        spells.edit(bolt).casting.manaCost = 50;
-        spells[mend] = testSpell(mend, 10, 1, 200);         // heals itself 200
-        spells[rot] = testSpell(rot, 6, 6, 3);              // 3 shadow damage every second for 6 s
-        spells.edit(rot).casting.applyAuraName[0] = AuraType.periodicDamage;
-        spells.edit(rot).casting.amplitude[0] = 1000;
-        spells.edit(rot).casting.durationIndex = 1;
-        spells.edit(rot).casting.school = 5;
-        spells.edit(rot).casting.dmgClass = DamageClass.none;
+        byId[bolt] = testSpell(bolt, 2, 6, 7, 2);         // 7 fire damage, 1.5 s
+        byId.edit(bolt).casting.school = 2;
+        byId.edit(bolt).casting.interruptFlags = 15; // as Fireball's (133): one an interrupt stops
+        byId.edit(bolt).casting.preventionType = 1;
+        byId.edit(bolt).casting.dmgClass = DamageClass.none;                  // never resisted, for the test
+        byId.edit(bolt).casting.manaCost = 50;
+        byId[mend] = testSpell(mend, 10, 1, 200);         // heals itself 200
+        byId[rot] = testSpell(rot, 6, 6, 3);              // 3 shadow damage every second for 6 s
+        byId.edit(rot).casting.applyAuraName[0] = AuraType.periodicDamage;
+        byId.edit(rot).casting.amplitude[0] = 1000;
+        byId.edit(rot).casting.durationIndex = 1;
+        byId.edit(rot).casting.school = 5;
+        byId.edit(rot).casting.dmgClass = DamageClass.none;
     }
     context.data.npcs.broadcastTexts[yell] = BroadcastText("You will die!", "", 0, 1);
 
@@ -3119,9 +3119,9 @@ unittest
     keeper.values.set!UNIT_FIELD_POWER1(120u);
     assert(keeper.ai.castSpell(context.data.spells.spell(bolt), me.guid, 0) && keeper.ai.castingNow);
     enum uint pummel = 95011;
-    context.data.spells.spells[pummel] = testSpell(pummel, 68, 6, 0);
-    context.data.spells.spells.edit(pummel).casting.dmgClass = DamageClass.none;
-    context.data.spells.spells.edit(pummel).casting.durationIndex = 1; // locks out for 6 s
+    context.data.spells.byId[pummel] = testSpell(pummel, 68, 6, 0);
+    context.data.spells.edit(pummel).casting.dmgClass = DamageClass.none;
+    context.data.spells.edit(pummel).casting.durationIndex = 1; // locks out for 6 s
     (cast(Player) me).spells ~= pummel;
     ByteWriter w;
     w.put(pummel);
@@ -3144,8 +3144,8 @@ unittest
     trainer.values.set!UNIT_FIELD_HEALTH(100u);
     trainer.ai.attackedBy(anduin.session.character.unit, map);
     enum uint mendOther = 95012;
-    context.data.spells.spells[mendOther] = testSpell(mendOther, 10, 21, 200);
-    context.data.spells.spells.edit(mendOther).attributesEx2 = 0x20000000; // SPELL_ATTR_EX2_CANT_CRIT: exactly 200
+    context.data.spells.byId[mendOther] = testSpell(mendOther, 10, 21, 200);
+    context.data.spells.edit(mendOther).attributesEx2 = 0x20000000; // SPELL_ATTR_EX2_CANT_CRIT: exactly 200
     EventAiEvent friendly = {id: 4, type: EventType.friendlyHp, chance: 100, flags: eventRepeatable,
         params: [100, 30, 3000, 3000, 0, 0]};
     friendly.actions[0] = EventAiAction(ActionType.castSpell, [mendOther, EventTarget.eventSpecific, 0]);
@@ -3185,9 +3185,9 @@ unittest
     context.client.spellRanges = typeof(context.client.spellRanges).parse(buildDbc(spellRangeFormat,
         [[1u, bits(0), bits(30), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
     enum uint shout = 95201;
-    context.data.spells.spells[shout] = testSpell(shout, 2, 6, 4); // 4 damage, instant
-    context.data.spells.spells.edit(shout).casting.school = 2;
-    context.data.spells.spells.edit(shout).casting.dmgClass = DamageClass.none;
+    context.data.spells.byId[shout] = testSpell(shout, 2, 6, 4); // 4 damage, instant
+    context.data.spells.edit(shout).casting.school = 2;
+    context.data.spells.edit(shout).casting.dmgClass = DamageClass.none;
     context.data.creatureTemplates.edit(creatureInnkeeper).spellList = 77;
     context.data.creatureSpellLists[77] = [SpellListEntry(shout, 0, 1, 100, 0, 1000, 1000, 3000, 3000)];
 
@@ -3251,13 +3251,13 @@ unittest
     enum uint rot = 95101, ward = 95102;
     with (context.data.spells)
     {
-        spells[rot] = testSpell(rot, 6, 6, 3); // a periodic shadow aura
-        spells.edit(rot).casting.applyAuraName[0] = AuraType.periodicDamage;
-        spells.edit(rot).casting.amplitude[0] = 1000;
-        spells.edit(rot).casting.durationIndex = 1;
-        spells[ward] = testSpell(ward, 6, 6, 0);
-        spells.edit(ward).casting.applyAuraName[0] = AuraType.modResistance;
-        spells.edit(ward).casting.durationIndex = 1;
+        byId[rot] = testSpell(rot, 6, 6, 3); // a periodic shadow aura
+        byId.edit(rot).casting.applyAuraName[0] = AuraType.periodicDamage;
+        byId.edit(rot).casting.amplitude[0] = 1000;
+        byId.edit(rot).casting.durationIndex = 1;
+        byId[ward] = testSpell(ward, 6, 6, 0);
+        byId.edit(ward).casting.applyAuraName[0] = AuraType.modResistance;
+        byId.edit(ward).casting.durationIndex = 1;
     }
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     anduin.read();
@@ -3273,10 +3273,10 @@ unittest
     banker.factionTemplate = context.client.factionTemplates.lookup(playerSide); // as a pet would be
 
     keeper.ai.moveInLineOfSight(map.unit(banker.guid), map); // as the map does: the AI learns its world
-    keeper.ai.auraOn(rot in context.data.spells.spells, 0, banker.guid);
+    keeper.ai.auraOn(rot in context.data.spells.byId, 0, banker.guid);
     auto debuff = banker.auras.find(rot);
     assert(debuff !is null && !debuff.positive, "on an enemy creature: a debuff, in a negative slot");
-    keeper.ai.auraOn(ward in context.data.spells.spells, 0, keeper.guid);
+    keeper.ai.auraOn(ward in context.data.spells.byId, 0, keeper.guid);
     auto buff = keeper.auras.find(ward);
     assert(buff !is null && buff.positive, "on itself: a buff");
 }
@@ -3309,8 +3309,8 @@ unittest
     enum uint pierce = 95301;
     with (context.data.spells)
     {
-        spells[pierce] = testSpell(pierce, 6, 6, 0); // an aura, no damage
-        spells.edit(pierce).casting.dmgClass = DamageClass.melee;
+        byId[pierce] = testSpell(pierce, 6, 6, 0); // an aura, no damage
+        byId.edit(pierce).casting.dmgClass = DamageClass.melee;
     }
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     anduin.read();
@@ -3329,7 +3329,7 @@ unittest
     size_t told, went;
     foreach (i; 0 .. tries)
     {
-        keeper.ai.castSpell(pierce in context.data.spells.spells, anduin.session.state.guid, castTriggered);
+        keeper.ai.castSpell(pierce in context.data.spells.byId, anduin.session.state.guid, castTriggered);
         const got = opcodesOf(anduin.read());
         told += got.count(Opcode.SMSG_SPELLLOGMISS);
         went += got.count(Opcode.SMSG_SPELL_GO);
@@ -3364,7 +3364,7 @@ unittest
     context.client.spellCastTimes = typeof(context.client.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
         [[2u, 1500, 0, 1500]]), "SpellCastTimes.dbc"); // a second and a half
     enum uint bolt = 95302;
-    context.data.spells.spells[bolt] = testSpell(bolt, 2, 6, 10, 2); // 10 damage at an enemy, cast in 1.5 s
+    context.data.spells.byId[bolt] = testSpell(bolt, 2, 6, 10, 2); // 10 damage at an enemy, cast in 1.5 s
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     anduin.read();
     auto map = context.map(0);
@@ -3382,7 +3382,7 @@ unittest
     keeper.ai.moveInLineOfSight(map.unit(me.guid), map);
     auto custom = CustomValues.first(321);
     custom.alwaysHits = true;
-    assert(keeper.ai.castSpell(bolt in context.data.spells.spells, me.guid, 0, custom));
+    assert(keeper.ai.castSpell(bolt in context.data.spells.byId, me.guid, 0, custom));
     const before = me.values.get!UNIT_FIELD_HEALTH;
     keeper.ai.update(map, 1600);
     const taken = before - me.values.get!UNIT_FIELD_HEALTH;
@@ -3416,15 +3416,15 @@ unittest
     enum uint call = 95301, shove = 95302, drain = 95303;
     with (context.data.spells)
     {
-        spells[call] = testSpell(call, SpellEffect.summonWild, ImplicitTarget.caster, 2);
-        spells.edit(call).miscValue[0] = creatureTrainer;
-        spells.edit(call).casting.dmgClass = DamageClass.none;
-        spells[shove] = testSpell(shove, SpellEffect.knockBack, ImplicitTarget.enemy, 50);
-        spells.edit(shove).miscValue[0] = 100;
-        spells.edit(shove).casting.dmgClass = DamageClass.none;
-        spells[drain] = testSpell(drain, SpellEffect.powerDrain, ImplicitTarget.enemy, 50);
-        spells.edit(drain).miscValue[0] = 1; // rage
-        spells.edit(drain).casting.dmgClass = DamageClass.none;
+        byId[call] = testSpell(call, SpellEffect.summonWild, ImplicitTarget.caster, 2);
+        byId.edit(call).miscValue[0] = creatureTrainer;
+        byId.edit(call).casting.dmgClass = DamageClass.none;
+        byId[shove] = testSpell(shove, SpellEffect.knockBack, ImplicitTarget.enemy, 50);
+        byId.edit(shove).miscValue[0] = 100;
+        byId.edit(shove).casting.dmgClass = DamageClass.none;
+        byId[drain] = testSpell(drain, SpellEffect.powerDrain, ImplicitTarget.enemy, 50);
+        byId.edit(drain).miscValue[0] = 1; // rage
+        byId.edit(drain).casting.dmgClass = DamageClass.none;
     }
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     anduin.read();

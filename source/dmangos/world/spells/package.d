@@ -407,7 +407,7 @@ final class SpellData
 {
     enum holdsStaticData = true; // `dmangos.frozen.freezeAll` goes into it
 
-    StaticMap!(uint, SpellInfo) spells;
+    StaticMap!(uint, SpellInfo) byId;                 /// every spell, by id (`spell(id)` to read one)
     StaticMap!(uint, SpellChainNode) chains;
     private uint[][uint] chainNext;                   // prev/req -> spells that follow it
     private SpellLearnSpellNode[][uint] learnSpells;  // spell -> spells learned with it
@@ -427,7 +427,13 @@ final class SpellData
     /// The spell, or null.
     const(SpellInfo)* spell(uint id) const
     {
-        return id in spells;
+        return id in byId;
+    }
+
+    /// The spell, to change (tests, and data fixes while loading); null if none.
+    SpellInfo* edit(uint id)
+    {
+        return byId.edit(id);
     }
 
     /// The rank before `id` in its chain; 0 if none.
@@ -479,7 +485,7 @@ final class SpellData
     void applyMeasuredThreat()
     {
         foreach (ref m; measuredThreat)
-            if (auto spell = spells.edit(m.spell))
+            if (auto spell = byId.edit(m.spell))
             {
                 spell.casting.threatFlat = m.flat;
                 spell.casting.threatMultiplier = m.multiplier;
@@ -491,18 +497,18 @@ final class SpellData
     void fillThreatRanks()
     {
         uint[] ids;
-        foreach (id, ref const spell; spells)
+        foreach (id, ref const spell; byId)
             if (!spell.casting.threatRow && id in chains)
                 ids ~= id;
         foreach (id; ids)
         {
             uint lower = chains[id].prev;
-            while (lower && lower in spells && !spells[lower].casting.threatRow)
+            while (lower && lower in byId && !byId[lower].casting.threatRow)
                 lower = lower in chains ? chains[lower].prev : 0;
-            if (!lower || lower !in spells)
+            if (!lower || lower !in byId)
                 continue;
-            const from = spells[lower].casting;
-            auto spell = spells.edit(id);
+            const from = byId[lower].casting;
+            auto spell = byId.edit(id);
             spell.casting.threatFlat = from.threatFlat;
             spell.casting.threatApBonus = from.threatApBonus;
             spell.casting.threatMultiplier = from.threatMultiplier;
@@ -526,31 +532,31 @@ final class SpellData
             foreach (row; spellDbcRows(dbc, spellQuery, summons))
             {
                 const spell = row.as!SpellRow;
-                data.spells[spell.id] = spell.toInfo();
+                data.byId[spell.id] = spell.toInfo();
             }
             foreach (row; spellDbcRows(dbc, spellCastQuery))
             {
                 const cast_ = row.as!SpellCastRow;
-                if (auto spell = data.spells.edit(cast_.id))
+                if (auto spell = data.byId.edit(cast_.id))
                     spell.casting = cast_.toInfo();
             }
         }
         else
         {
             foreach (row; world.queryAs!(SpellRow, spellQuery)())
-                data.spells[row.id] = row.toInfo();
+                data.byId[row.id] = row.toInfo();
             foreach (row; world.queryAs!(SpellCastRow, spellCastQuery)())
-                if (auto spell = data.spells.edit(row.id))
+                if (auto spell = data.byId.edit(row.id))
                     spell.casting = row.toInfo();
         }
         // (3.3.5a's spells carry their own class masks: TBC-DB's rows only where one has none)
         foreach (row; world.query!"SELECT spell_id, effect_id, spell_family_mask FROM spell_affect"())
-            if (auto spell = data.spells.edit(row.get!uint(0)))
+            if (auto spell = data.byId.edit(row.get!uint(0)))
                 if (row.get!uint(1) < 3 && !spell.casting.affectMask3[row.get!uint(1)]
                         && !(imported!"dmangos.clientversion".isWotlk && spell.casting.affectMask[row.get!uint(1)]))
                     spell.casting.affectMask[row.get!uint(1)] = row.get!ulong(2);
         foreach (ref fix; affectMaskFixes)
-            if (auto spell = data.spells.edit(fix.spell))
+            if (auto spell = data.byId.edit(fix.spell))
                 spell.casting.affectMask[fix.effect] = fix.mask;
         foreach (row; world.query!("SELECT spell_id, school_mask, spell_family_name, spell_family_mask_0, spell_family_mask_1, "
                 ~ "spell_family_mask_2, proc_flags, proc_ex, ppm_rate, custom_chance, cooldown_ms FROM spell_proc")())
@@ -558,7 +564,7 @@ final class SpellData
                 [row.get!ulong(3), row.get!ulong(4), row.get!ulong(5)], row.get!uint(6), row.get!uint(7),
                 row.get!float(8), row.get!float(9), row.get!uint(10));
         foreach (row; world.query!"SELECT spell_id, threat, multiplier, attack_power_bonus FROM spell_threat"())
-            if (auto spell = data.spells.edit(row.get!uint(0)))
+            if (auto spell = data.byId.edit(row.get!uint(0)))
             {
                 spell.casting.threatFlat = row.get!int(1);
                 spell.casting.threatMultiplier = row.get!float(2);
@@ -567,7 +573,7 @@ final class SpellData
             }
         data.applyMeasuredThreat();
         // Marksman Hit is a scripted event delivered to the unit the DB relay selects.
-        if (auto shot = data.spells.edit(12198))
+        if (auto shot = data.byId.edit(12198))
             if (shot.effect[0] == SpellEffect.dummy && shot.implicitTargetA[0] == ImplicitTarget.caster)
                 shot.implicitTargetA[0] = ImplicitTarget.unit;
         static if (imported!"dmangos.clientversion".isTbc)
@@ -583,7 +589,7 @@ final class SpellData
         data.build(client, chainRows, learnRows);
         data.fillThreatRanks();
         info!"loaded %s spells, %s spell chain nodes, %s spell-learn links, %s spell-learn skills"(
-            data.spells.length, data.chains.length, data.learnSpells.length, data.learnSkills.length);
+            data.byId.length, data.chains.length, data.learnSpells.length, data.learnSkills.length);
         return data;
     }
 
@@ -597,11 +603,11 @@ final class SpellData
     {
         enum uint unitChannelTarget = 77, locationChannelTargetDest = 76;
         uint[] ids;
-        foreach (id, ref const spell; spells)
+        foreach (id, ref const spell; byId)
             ids ~= id;
         foreach (id; ids)
         {
-            auto s = spells.edit(id);
+            auto s = byId.edit(id);
             foreach (i; 0 .. 3)
             {
                 // Build 8606 target 73, CMaNGOS-tbc TARGET_LOCATION_CASTER_RANDOM_CIRCUMFERENCE.
@@ -637,12 +643,12 @@ final class SpellData
         import dmangos.world.spells.ids : knownOr;
 
         uint[] ids;
-        foreach (id, ref const spell; spells)
+        foreach (id, ref const spell; byId)
             ids ~= id;
         uint unknown;
         foreach (id; ids)
         {
-            auto s = spells.edit(id);
+            auto s = byId.edit(id);
             foreach (i; 0 .. 3)
             {
                 s.effect[i] = knownOr!SpellEffect(s.effect[i], unknown);
@@ -677,8 +683,8 @@ private:
             const first = chains[id].first;
             if (first == id)
                 continue;
-            const firstSpell = first in spells;
-            auto spell = spells.edit(id);
+            const firstSpell = first in byId;
+            auto spell = byId.edit(id);
             if (firstSpell is null || spell is null)
                 continue;
             foreach (i; 0 .. 3)
@@ -691,9 +697,9 @@ private:
     void buildLearnSkills()
     {
         learnSkills = null;
-        foreach (id; ascending(spells.keys.dup))
+        foreach (id; ascending(byId.keys.dup))
         {
-            const entry = (id in spells);
+            const entry = (id in byId);
             foreach (i; 0 .. 3)
             {
                 if (entry.effect[i] != SpellEffect.skill)
@@ -842,9 +848,9 @@ private:
             learnSpells[row.spell] ~= SpellLearnSpellNode(row.learned, row.active != 0, false);
         }
 
-        foreach (id; ascending(spells.keys.dup))
+        foreach (id; ascending(byId.keys.dup))
         {
-            const entry = (id in spells);
+            const entry = (id in byId);
             foreach (i; 0 .. 3)
             {
                 if (entry.effect[i] != SpellEffect.learnSpell)
@@ -918,13 +924,13 @@ unittest
 
     auto data = new SpellData;
     foreach (id; [100, 101, 102, 200, 300, 301])
-        data.spells[id] = SpellInfo(id);
-    data.spells.edit(300).effect[0] = SpellEffect.learnSpell;
-    data.spells.edit(300).triggerSpell[0] = 301;
-    data.spells.edit(200).effect[1] = SpellEffect.skill;
-    data.spells.edit(200).miscValue[1] = 98;
-    data.spells.edit(200).basePoints[1] = 0;
-    data.spells.edit(200).baseDice[1] = 1;
+        data.byId[id] = SpellInfo(id);
+    data.byId.edit(300).effect[0] = SpellEffect.learnSpell;
+    data.byId.edit(300).triggerSpell[0] = 301;
+    data.byId.edit(200).effect[1] = SpellEffect.skill;
+    data.byId.edit(200).miscValue[1] = 98;
+    data.byId.edit(200).basePoints[1] = 0;
+    data.byId.edit(200).baseDice[1] = 1;
 
     // Ranks 100 -> 101 -> 102 linked through SkillLineAbility.forward_spellid.
     auto client = new ClientData;
@@ -952,8 +958,8 @@ unittest
     // Fire Power as the world database has it: rank 1 (11124) with `spell_affect` (11124, 0, 0x8C20017); rank 2
     // (12378) with neither an `EffectItemType1` nor a row of its own.
     foreach (id; [11124, 12378])
-        data.spells[id] = SpellInfo(id);
-    data.spells.edit(11124).casting.affectMask[0] = 0x8C20017;
+        data.byId[id] = SpellInfo(id);
+    data.byId.edit(11124).casting.affectMask[0] = 0x8C20017;
     auto client = new ClientData;
     client.buildIndexes();
     data.build(client, [SpellChainRow(11124, 0, 11124, 1, 0), SpellChainRow(12378, 11124, 11124, 2, 0)], null);

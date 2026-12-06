@@ -1040,16 +1040,16 @@ unittest
     // Herb Gathering and Mining as spell_template has them (2366, 2575: base points -1, dice 1, 5 points a level).
     foreach (id, lockType; [gather: 2, mine: 3])
     {
-        context.data.spells.spells[id] = testSpell(id, 33, 26, 0);
-        with (*context.data.spells.spells.edit(id))
+        context.data.spells.byId[id] = testSpell(id, 33, 26, 0);
+        with (*context.data.spells.edit(id))
         {
             miscValue[0] = lockType;
             casting.realPointsPerLevel[0] = 5;
             casting.dmgClass = DamageClass.none;
         }
     }
-    context.data.spells.spells[opening] = testSpell(opening, 33, 23, 0);
-    context.data.spells.spells.edit(opening).miscValue[0] = 12;
+    context.data.spells.byId[opening] = testSpell(opening, 33, 23, 0);
+    context.data.spells.edit(opening).miscValue[0] = 12;
     context.data.loot.gameObject.add(herbLoot, lootRow(itemJerky, 100, 0, 1, 1, 0));
 
     GameObjectTemplate door = {entry: 9001, type: GameObjectType.door, displayId: 1, name: "Door"};
@@ -1290,8 +1290,8 @@ unittest
     auto db = newDatabase();
     auto context = newCreationContext(db);
     enum uint sting = 95300;
-    context.data.spells.spells[sting] = testSpell(sting, 3, 1, 0); // a dummy, at the target
-    context.data.spells.spells.edit(sting).casting.dmgClass = DamageClass.none;
+    context.data.spells.byId[sting] = testSpell(sting, 3, 1, 0); // a dummy, at the target
+    context.data.spells.edit(sting).casting.dmgClass = DamageClass.none;
     GameObjectTemplate trap = {entry: 9020, type: GameObjectType.trap, displayId: 1, name: "Trap"};
     trap.data[2] = 4;      // diameter: 2 yards around it
     trap.data[3] = sting;

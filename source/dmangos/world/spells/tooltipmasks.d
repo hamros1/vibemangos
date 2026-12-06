@@ -42,12 +42,12 @@ static immutable MaskFix[] maskFixes = [
 void fixAffectMasks(SpellData data)
 {
     foreach (ref fix; maskFixes)
-        foreach (id; data.spells.keys)
+        foreach (id; data.byId.keys)
         {
             const node = id in data.chains;
             if (id != fix.firstRank && (node is null || node.first != fix.firstRank))
                 continue;
-            auto spell = data.spells.edit(id);
+            auto spell = data.byId.edit(id);
             const had = spell.casting.affectMask[fix.effect] ? spell.casting.affectMask[fix.effect]
                 : spell.itemType[fix.effect];
             spell.casting.affectMask[fix.effect] = had | fix.add;
