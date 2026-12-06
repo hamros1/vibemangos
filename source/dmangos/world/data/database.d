@@ -16,7 +16,8 @@ import dmangos.crypto.srp6 : sessionKeyLength;
 import dmangos.mysql : DatabaseException, MySqlConnection;
 import dmangos.world.gm.access : GmAccess;
 import dmangos.auth.accounts : canonicalAccountName, decodeBigNumberHex;
-import dmangos.world.character.store : CharacterOwner, CharacterStatements, DeleteOptions, GuidCounters, NameInfo;
+import dmangos.world.character.store : CharacterOwner, CharacterStatements, DeleteOptions, EquipmentSetRecord,
+    GuidCounters, NameInfo;
 public import dmangos.world.character.store : GroupMemberRecord, GroupRecord;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.creatures.motion : MotionType, WaypointNode;
@@ -1006,6 +1007,16 @@ interface WorldDatabase
 
     /// `character_pet` and `pet_spell`: every pet of `owner`, in id order.
     @DatabaseRead PetRecord[] loadPets(uint owner);
+    /// `dmangos_equipment_set`: 3.3.5a's equipment sets of `player`, in index order.
+    @DatabaseRead EquipmentSetRecord[] loadEquipmentSets(uint player);
+    /// ditto: one saved, in place of the one at its index
+    @Queued @OwnedBy("player") void saveEquipmentSet(uint player, const ref EquipmentSetRecord set);
+    /// ditto: the one at `index` gone
+    @Queued @OwnedBy("player") void deleteEquipmentSet(uint player, uint index);
+    /// `dmangos_character_glyph`: 3.3.5a's glyphs of `player`, by slot.
+    @DatabaseRead uint[6] loadGlyphs(uint player);
+    /// ditto: the one in `slot` (0: none)
+    @Queued @OwnedBy("player") void saveGlyph(uint player, uint slot, uint glyph);
     @DatabaseRead string loadPlayerSummons(uint player);
     @Queued @Replaces void savePlayerSummons(uint player, string state);
     /// Update position and active effects atomically when they describe the same transition.
@@ -3905,6 +3916,38 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
     void deletePartySummonOffer(uint player) { partySummonOffers.remove(player); }
 
     string loadPlayerSummons(uint player) { return playerSummons.get(player, null); }
+
+    uint[6][uint] glyphs; /// `dmangos_character_glyph`, by player
+
+    uint[6] loadGlyphs(uint player) { return glyphs.get(player, (uint[6]).init); }
+
+    void saveGlyph(uint player, uint slot, uint glyph)
+    {
+        if (player !in glyphs)
+            glyphs[player] = (uint[6]).init;
+        glyphs[player][slot] = glyph;
+    }
+
+    EquipmentSetRecord[uint][uint] equipmentSets; /// `dmangos_equipment_set`, by player and index
+
+    EquipmentSetRecord[] loadEquipmentSets(uint player)
+    {
+        import std.algorithm : sort;
+
+        EquipmentSetRecord[] sets;
+        if (auto mine = player in equipmentSets)
+            sets = mine.values;
+        sets.sort!((a, b) => a.index < b.index);
+        return sets;
+    }
+
+    void saveEquipmentSet(uint player, const ref EquipmentSetRecord set) { equipmentSets[player][set.index] = set; }
+
+    void deleteEquipmentSet(uint player, uint index)
+    {
+        if (auto mine = player in equipmentSets)
+            (*mine).remove(index);
+    }
 
     string[uint] gmSessions; /// `dmangos_gm_session`
     string loadGmSession(uint player) { return gmSessions.get(player, null); }

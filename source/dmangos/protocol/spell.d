@@ -495,6 +495,22 @@ Packet updateAuraDuration(ubyte slot, uint ms)
     return Packet(Opcode.SMSG_UPDATE_AURA_DURATION, w.data);
 }
 
+/**
+ * 2.4.3's `SMSG_SET_EXTRA_AURA_INFO`: the aura of `spell` in `slot` of the unit `target`, the caster's own, lasts `maxMs`
+ * (-1: until cancelled) and has `ms` left, for the caster's target frame (both cores' `SendAuraDurationToCaster`,
+ * CMaNGOS-tbc and OregonCore, which agree on the layout).
+ */
+Packet extraAuraInfo(ulong target, ubyte slot, uint spell, int maxMs, int ms)
+{
+    ByteWriter w;
+    w.putPackedGuid(target);
+    w.put(slot);
+    w.put(spell);
+    w.put(maxMs);
+    w.put(cast(uint)(maxMs == -1 || ms < 0 ? 0 : ms));
+    return Packet(Opcode.SMSG_SET_EXTRA_AURA_INFO, w.data);
+}
+
 /// `SMSG_SET_FLAT_SPELL_MODIFIER` (`flat`), `SMSG_SET_PCT_SPELL_MODIFIER`: the talents' modifier `op` of the spells of
 /// family bit `bit` is `value` now.
 Packet spellModifier(bool flat, ubyte bit, ubyte op, int value)
@@ -543,13 +559,22 @@ struct TalentRank
 
 /**
  * `SMSG_TALENTS_INFO` (3.3.5a): a player's (not a pet's) points left and its one talent group, active, with its
- * ranks and six empty glyph slots (the client's `ReadTalentGroups`, baaronz/decomp; TrinityCore 3.3.5
+ * ranks and its six glyphs (the client's `ReadTalentGroups`, baaronz/decomp; TrinityCore 3.3.5
  * `Player::SendTalentsInfoData`).
  */
-Packet talentsInfo(uint unspent, const(TalentRank)[] ranks)
+Packet talentsInfo(uint unspent, const(TalentRank)[] ranks, const ushort[6] glyphs = [0, 0, 0, 0, 0, 0])
 {
     ByteWriter w;
     w.put(ubyte(0)); // not a pet's
+    putTalentGroups(w, unspent, ranks, glyphs);
+    return Packet(Opcode.SMSG_TALENTS_INFO, w.data);
+}
+
+/// The points left and the talent groups, as `talentsInfo` and 3.3.5a's inspect send them (the client's
+/// `ReadTalentGroups`).
+void putTalentGroups(ref ByteWriter w, uint unspent, const(TalentRank)[] ranks,
+    const ushort[6] glyphs = [0, 0, 0, 0, 0, 0]) pure @safe
+{
     w.put(unspent);
     w.put(ubyte(1)); // one group
     w.put(ubyte(0)); // the first active
@@ -561,9 +586,59 @@ Packet talentsInfo(uint unspent, const(TalentRank)[] ranks)
     }
     enum ubyte glyphSlots = 6;
     w.put(glyphSlots);
-    foreach (_; 0 .. glyphSlots)
-        w.put(ushort(0));
-    return Packet(Opcode.SMSG_TALENTS_INFO, w.data);
+    foreach (glyph; glyphs)
+        w.put(glyph);
+}
+
+/// A worn item as 3.3.5a's inspect shows it (the client's `ReadInspectItems`, baaronz/decomp Player_C.cpp).
+struct InspectItem
+{
+    uint entry;                 /// 0: nothing worn there
+    ushort[12] enchantments;    /// by enchantment slot; 0 none
+    ushort randomProperty;
+    ulong creator;
+    uint seed;
+}
+
+/**
+ * 3.3.5a's `SMSG_INSPECT_TALENT`: `guid` (packed), its talent groups (`putTalentGroups`), then each worn slot's item
+ * (a mask of the slots, then each: its entry, a mask of its enchantments and each of them, its random property, its
+ * creator packed, its seed) (`Packet_SMSG_INSPECT_TALENT`, `ReadInspectItems`, baaronz/decomp Player_C.cpp).
+ */
+Packet wotlkInspectTalent(ulong guid, uint unspent, const(TalentRank)[] ranks,
+    const ushort[6] glyphs, const ref InspectItem[19] items)
+{
+    ByteWriter w;
+    w.putPackedGuid(guid);
+    putTalentGroups(w, unspent, ranks, glyphs);
+    uint mask;
+    foreach (i, ref item; items)
+        if (item.entry)
+            mask |= 1u << i;
+    w.put(mask);
+    foreach (ref item; items)
+        if (item.entry)
+        {
+            w.put(item.entry);
+            ushort enchantMask;
+            foreach (k, e; item.enchantments)
+                if (e)
+                    enchantMask |= cast(ushort)(1 << k);
+            w.put(enchantMask);
+            foreach (e; item.enchantments)
+                if (e)
+                    w.put(e);
+            w.put(item.randomProperty);
+            w.putPackedGuid(item.creator);
+            w.put(item.seed);
+        }
+    return Packet(Opcode.SMSG_INSPECT_TALENT, w.data);
+}
+
+/// 3.3.5a's `CMSG_REMOVE_GLYPH`: the socket emptied.
+struct ClientRemoveGlyph
+{
+    uint slot;
 }
 
 /// `CMSG_CANCEL_AURA`

@@ -1091,7 +1091,8 @@ Aura makeAura(const(SpellInfo)* spell, ulong caster, uint casterLevel, int durat
     foreach (i; 0 .. 3)
     {
         if (spell.effect[i] != SpellEffect.applyAura && spell.effect[i] != SpellEffect.applyAreaAuraParty
-                && spell.effect[i] != SpellEffect.applyAreaAuraPet && spell.effect[i] != SpellEffect.applyAreaAuraRaid)
+                && spell.effect[i] != SpellEffect.applyAreaAuraPet && spell.effect[i] != SpellEffect.applyAreaAuraRaid
+                && spell.effect[i] != SpellEffect.applyAreaAuraOwner)
             continue;
         enableAuraEffect(aura, i, values[i]);
     }

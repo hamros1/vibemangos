@@ -132,17 +132,30 @@ final class Auctioneer
         const proto = item.entry in env.worldData.items;
         if (proto is null || (proto.flags & itemFlagConjured) || item.values[ITEM_FIELD_DURATION])
             return sendAuctionResult(0, AuctionAction.started, AuctionError.inventory, InventoryResult.itemNotFound);
-        const deposit = Copper(auctionDeposit(*house, seconds, proto.details.sellPrice, item.count,
+        // 3.3.5a: one auction of the counts asked of each stack listed (the client's "stack size" and "number of
+        // stacks": one message a stack sold, gathered from as many as it takes; TrinityCore 3.3.5
+        // `HandleAuctionSellItem`)
+        static if (imported!"dmangos.clientversion".isWotlk)
+        {
+            const total = stacksOffered(request, item.entry);
+            if (!total || total > (proto.stackable ? proto.stackable : 1)) // (one stack goes up: no more than it holds)
+                return sendAuctionResult(0, AuctionAction.started, AuctionError.inventory, InventoryResult.itemNotFound);
+            const whole = request.stacks.length == 1 && total == item.count; // (the one stack as it is)
+        }
+        else
+            const total = item.count, whole = true;
+        const deposit = Copper(auctionDeposit(*house, seconds, proto.details.sellPrice, total,
             env.settings.auctionRates));
         if (!me.player.canAfford(deposit))
             return sendAuctionResult(0, AuctionAction.started, AuctionError.notEnoughMoney);
 
         // Out of the bags into the house, the deposit paid.
         me.player.pay(deposit);
-        auto record = item.record;
+        auto record = whole ? item.record : takeStacks(request, item, total);
         const a = auctionListing(nextMailId(), house.houseId, me.player.data.guid, record, request.bid, request.buyout,
             env.unixTime + auctionDuration(seconds, env.settings.auctionRates), deposit.amount);
-        me.player.inventory.destroy(item.bagSlot, item.slot);
+        if (whole)
+            me.player.inventory.destroy(item.bagSlot, item.slot);
         me.flushInventory(true);
         record.bag = 0;
         env.worldDatabase.saveLooseItem(record, me.player.data.guid);
@@ -150,6 +163,46 @@ final class Auctioneer
         sendAuctionResult(a.id, AuctionAction.started, AuctionError.ok);
         info!"%s: '%s' put up %s x%s for auction %s (%s to %s, deposit %s)"(me.remoteAddress, me.player.data.name,
             a.itemEntry, a.itemCount, a.id, request.bid, request.buyout, deposit);
+    }
+
+    /// 3.3.5a: the count the stacks of `request` offer, each of `entry`, tradeable, no more than it holds, listed
+    /// once; 0 if one is not.
+    private uint stacksOffered(const ref ClientAuctionSellItem request, uint entry)
+    {
+        static if (imported!"dmangos.clientversion".isWotlk)
+        {
+            uint total;
+            foreach (k, ref stack; request.stacks)
+            {
+                auto item = me.trading.itemByGuid(stack.itemGuid);
+                if (item is null || item.entry != entry || !me.trading.canBeTraded(item) || !stack.count
+                        || stack.count > item.count)
+                    return 0;
+                foreach (ref other; request.stacks[0 .. k])
+                    if (other.itemGuid == stack.itemGuid)
+                        return 0;
+                total += stack.count;
+            }
+            return total;
+        }
+        else
+            return 0;
+    }
+
+    /// 3.3.5a: a new stack of `total` like `first`, its counts taken off the stacks of `request`: what goes up.
+    private imported!"dmangos.world.character.inventory".ItemRecord takeStacks(const ref ClientAuctionSellItem request,
+        imported!"dmangos.world.character.inventory".Item first, uint total)
+    {
+        auto copy = me.player.inventory.cloneOf(first, total);
+        static if (imported!"dmangos.clientversion".isWotlk)
+            foreach (ref stack; request.stacks)
+                if (auto item = me.trading.itemByGuid(stack.itemGuid))
+                {
+                    uint count = stack.count;
+                    me.player.inventory.destroyCount(item, count);
+                }
+        auto record = copy.record;
+        return record;
     }
 
     /// The player bids on an auction, or buys it out.

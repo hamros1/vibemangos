@@ -185,7 +185,8 @@ final class PetAuras
         int[3] values;
         foreach (j; 0 .. 3)
             if (spell.effect[j] == SpellEffect.applyAura || spell.effect[j] == SpellEffect.applyAreaAuraParty
-                    || spell.effect[j] == SpellEffect.applyAreaAuraPet || spell.effect[j] == SpellEffect.applyAreaAuraRaid)
+                    || spell.effect[j] == SpellEffect.applyAreaAuraPet || spell.effect[j] == SpellEffect.applyAreaAuraRaid
+                    || spell.effect[j] == SpellEffect.applyAreaAuraOwner)
                 values[j] = effectMod(spell, j, effectValue(*spell, j, level, uniform01(me.map.random)), pet);
         const ms = duration(*spell, env.clientData, level);
         bool isNew;
@@ -206,12 +207,43 @@ final class PetAuras
             refreshPassives(pet);
     }
 
-    /// Whether `spell` has an effect of `SPELL_EFFECT_APPLY_AREA_AURA_PET`; its mask.
+    /// 2.4.3: the pet's share of this player's stats (`dmangos.world.creatures.pet.ownerShare`), shown again if it changed.
+    private void refreshOwnerShare(Creature pet)
+    {
+        static if (imported!"dmangos.clientversion".isTbc)
+        {
+            import dmangos.world.creatures.pet : ownerShare, OwnerStats;
+            import dmangos.world.objects.updatefields : PLAYER_FIELD_MOD_DAMAGE_DONE_NEG, PLAYER_FIELD_MOD_DAMAGE_DONE_POS;
+
+            enum uint fire = 2, shadow = 5;
+            const stats = me.player.stats;
+            ref v = me.player.values;
+            OwnerStats o;
+            o.classId = me.player.data.classId;
+            o.stamina = stats.stats[2];
+            o.intellect = stats.stats[3];
+            o.rangedAttackPower = stats.rangedAttackPower;
+            o.resistances = stats.resistances;
+            o.fireDamage = cast(int) v.get!PLAYER_FIELD_MOD_DAMAGE_DONE_POS(fire)
+                - cast(int) v.get!PLAYER_FIELD_MOD_DAMAGE_DONE_NEG(fire);
+            o.shadowDamage = cast(int) v.get!PLAYER_FIELD_MOD_DAMAGE_DONE_POS(shadow)
+                - cast(int) v.get!PLAYER_FIELD_MOD_DAMAGE_DONE_NEG(shadow);
+            const share = ownerShare(pet.petData.type, o);
+            if (share != pet.petData.ownerShare)
+            {
+                pet.petData.ownerShare = share;
+                pet.petData.statsShownAt = uint.max; // (its update shows them)
+            }
+        }
+    }
+
+    /// Whether `spell` has an effect of `SPELL_EFFECT_APPLY_AREA_AURA_PET` (or 2.4.3's `..._OWNER`, a pet's for its
+    /// owner: Soul Link, Demonic Knowledge); its mask.
     private static ubyte areaEffects(const(SpellInfo)* spell)
     {
         ubyte mask;
         foreach (i; 0 .. 3)
-            if (spell.effect[i] == SpellEffect.applyAreaAuraPet)
+            if (spell.effect[i] == SpellEffect.applyAreaAuraPet || spell.effect[i] == SpellEffect.applyAreaAuraOwner)
                 mask |= 1 << i;
         return mask;
     }
@@ -222,7 +254,7 @@ final class PetAuras
         import dmangos.world.spells.casting : radius;
 
         foreach (i; 0 .. 3)
-            if (spell.effect[i] == SpellEffect.applyAreaAuraPet)
+            if (spell.effect[i] == SpellEffect.applyAreaAuraPet || spell.effect[i] == SpellEffect.applyAreaAuraOwner)
                 return radius(*spell, i, env.clientData);
         return 0;
     }
@@ -244,6 +276,8 @@ final class PetAuras
         const alive = me.player.deathState == DeathState.alive;
         if (petHere && pet.petData !is null && petOutdoors(pet) != outdoorsWas)
             return refreshPassives(pet); // (which comes back here)
+        if (petHere && pet.petData !is null)
+            refreshOwnerShare(pet);
         bool near(const(SpellInfo)* spell)
         {
             const r = areaRadius(spell);

@@ -48,6 +48,16 @@ struct NameInfo
     ubyte classId;
 }
 
+/// 3.3.5a: one of a character's equipment sets (`dmangos_equipment_set`): its place in the list (0 to 9), name, icon,
+/// and the item each of the 19 slots takes (0 empty; 1 the slot left as it is).
+struct EquipmentSetRecord
+{
+    uint index;
+    string name;
+    string icon;
+    ulong[19] items;
+}
+
 /// `CharDelete.Method` and `CharDelete.MinLevel`.
 struct DeleteOptions
 {
@@ -613,6 +623,8 @@ final class CharacterStatements
         preparePlayerSummons();
         prepareGmSessions();
         preparePartySummonOffers();
+        prepareEquipmentSets();
+        prepareGlyphs();
         static foreach (kind; checkpointed)
             prepareServiceCheckpoints!kind();
         prepareBattlegroundCheckpoints();
@@ -2151,6 +2163,80 @@ final class CharacterStatements
             characters.execute!"DELETE FROM dmangos_gm_session WHERE player = ?"(player);
     }
 
+    void prepareEquipmentSets()
+    {
+        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_equipment_set ("
+            ~ "player INT UNSIGNED NOT NULL, set_index TINYINT UNSIGNED NOT NULL, name VARCHAR(64) NOT NULL, "
+            ~ "icon VARCHAR(128) NOT NULL, items TEXT CHARACTER SET ascii NOT NULL, PRIMARY KEY (player, set_index)) "
+            ~ "ENGINE=InnoDB")();
+    }
+
+    /// 3.3.5a: `player`'s equipment sets, in index order.
+    EquipmentSetRecord[] loadEquipmentSets(uint player)
+    {
+        import std.array : split;
+        import std.conv : to;
+
+        EquipmentSetRecord[] sets;
+        foreach (row; characters.query!("SELECT set_index, name, icon, items FROM dmangos_equipment_set "
+                ~ "WHERE player = ? ORDER BY set_index")(player))
+        {
+            EquipmentSetRecord set;
+            set.index = row.get!uint(0);
+            set.name = row.get!string(1);
+            set.icon = row.get!string(2);
+            foreach (k, word; row.get!string(3).split)
+                if (k < set.items.length)
+                    set.items[k] = word.to!ulong;
+            sets ~= set;
+        }
+        return sets;
+    }
+
+    /// ditto: one saved (a new one, or in place of the one at its index)
+    void saveEquipmentSet(uint player, const ref EquipmentSetRecord set)
+    {
+        import std.algorithm : map;
+        import std.array : join;
+        import std.conv : to;
+
+        characters.execute!("INSERT INTO dmangos_equipment_set (player, set_index, name, icon, items) "
+            ~ "VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE name = VALUES(name), icon = VALUES(icon), "
+            ~ "items = VALUES(items)")(player, set.index, set.name, set.icon, set.items[].map!(g => g.to!string).join(" "));
+    }
+
+    /// ditto: the one at `index` gone
+    void deleteEquipmentSet(uint player, uint index)
+    {
+        characters.execute!"DELETE FROM dmangos_equipment_set WHERE player = ? AND set_index = ?"(player, index);
+    }
+
+    void prepareGlyphs()
+    {
+        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_character_glyph (player INT UNSIGNED NOT NULL, "
+            ~ "slot TINYINT UNSIGNED NOT NULL, glyph INT UNSIGNED NOT NULL, PRIMARY KEY (player, slot)) ENGINE=InnoDB")();
+    }
+
+    /// 3.3.5a: `player`'s glyphs, by slot (0: none).
+    uint[6] loadGlyphs(uint player)
+    {
+        uint[6] glyphs;
+        foreach (row; characters.query!"SELECT slot, glyph FROM dmangos_character_glyph WHERE player = ?"(player))
+            if (row.get!uint(0) < glyphs.length)
+                glyphs[row.get!uint(0)] = row.get!uint(1);
+        return glyphs;
+    }
+
+    /// ditto: the one in `slot` (0: none)
+    void saveGlyph(uint player, uint slot, uint glyph)
+    {
+        if (glyph)
+            characters.execute!("INSERT INTO dmangos_character_glyph (player, slot, glyph) VALUES (?, ?, ?) "
+                ~ "ON DUPLICATE KEY UPDATE glyph = VALUES(glyph)")(player, slot, glyph);
+        else
+            characters.execute!"DELETE FROM dmangos_character_glyph WHERE player = ? AND slot = ?"(player, slot);
+    }
+
     void preparePartySummonOffers()
     {
         characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_party_summon_offer ("
@@ -3260,6 +3346,8 @@ final class CharacterStatements
                 "DELETE FROM pet_aura WHERE caster_guid = ?",
                 "UPDATE item_instance SET creatorGuid = 0 WHERE creatorGuid = ?",
                 "DELETE FROM gm_tickets WHERE author_guid = ?",
+                "DELETE FROM dmangos_equipment_set WHERE player = ?",
+                "DELETE FROM dmangos_character_glyph WHERE player = ?",
             ])
                 executeWithGuid!statement(guid);
             characters.execute!("UPDATE gm_tickets SET assignee_guid = 0, assignee_name = '', status = CASE WHEN "

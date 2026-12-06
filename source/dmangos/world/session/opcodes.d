@@ -18,14 +18,14 @@ module dmangos.world.session.opcodes;
  */
 /**
  * Whether this build's client gives `opcode` to another message (3.3.5a: the meeting stone's numbers are the raid
- * lock extension, the mailbox and others; `SMSG_UPDATE_AURA_DURATION` is the equipment set saved, `SMSG_SET_REST_START`
+ * lock extension, the mailbox and others; `SMSG_SET_REST_START`
  * a quest removed: TrinityCore 3.3.5's Opcodes.h, docs/wotlk-survey/). The session neither sends nor takes them.
  */
 bool retiredOpcode(uint opcode, bool fromClient = false) pure nothrow @nogc @safe
 {
     // (0x06B is 1.12's `SMSG_IGNORE_LIST`, and the client's `CMSG_SET_CONTACT_NOTES` in 2.4.3 and 3.3.5a: taken)
     static if (imported!"dmangos.clientversion".isWotlk)
-        return (opcode >= 0x292 && opcode <= 0x299) || opcode == 0x2BB || opcode == 0x137 || opcode == 0x147
+        return (opcode >= 0x292 && opcode <= 0x299) || opcode == 0x2BB || opcode == 0x147
             || opcode == 0x214 || opcode == 0x21E || (opcode == 0x06B && !fromClient);
     else
         return false;
@@ -663,6 +663,7 @@ enum Opcode : uint
     CMSG_GUILD_BANK_DEPOSIT_MONEY = imported!"dmangos.clientversion".isWotlk ? 0x3EC : 0x3EB,
     CMSG_GUILD_BANK_WITHDRAW_MONEY = imported!"dmangos.clientversion".isWotlk ? 0x3ED : 0x3EC,
     MSG_GUILD_BANK_LOG_QUERY = imported!"dmangos.clientversion".isWotlk ? 0x3EE : 0x3ED,
+    CMSG_SPELLCLICK = imported!"dmangos.clientversion".isWotlk ? 0x3F8 : 0x3F7, /// (2.4.3's) a creature clicked
     MSG_GUILD_PERMISSIONS = imported!"dmangos.clientversion".isWotlk ? 0x3FD : 0x3FC,
     MSG_GUILD_BANK_MONEY_WITHDRAWN = imported!"dmangos.clientversion".isWotlk ? 0x3FE : 0x3FD,
     MSG_GUILD_EVENT_LOG_QUERY = imported!"dmangos.clientversion".isWotlk ? 0x3FF : 0x3FE, /// (2.4.3's) the guild's event log
@@ -716,6 +717,7 @@ enum Opcode : uint
     SMSG_FORCE_FLIGHT_BACK_SPEED_CHANGE = 0x383,
     CMSG_FORCE_FLIGHT_BACK_SPEED_CHANGE_ACK = 0x384,
     SMSG_UPDATE_COMBO_POINTS = 0x39D, /// the combo points and their target (1.12: player fields)
+    SMSG_SET_EXTRA_AURA_INFO = 0x3A4, /// 2.4.3's: an aura's time on another unit, for its caster
     SMSG_FEATURE_SYSTEM_STATUS = imported!"dmangos.clientversion".isWotlk ? 0x3C9 : 0x3C8,
     SMSG_SEND_UNLEARN_SPELLS = imported!"dmangos.clientversion".isWotlk ? 0x41E : 0x41D,
     // 3.3.5a's only (TrinityCore 3.3.5 `Opcodes.h`): past the other clients' numbers
@@ -723,7 +725,14 @@ enum Opcode : uint
     SMSG_CALENDAR_SEND_NUM_PENDING = 0x448,
     SMSG_PHASE_SHIFT_CHANGE = 0x47C, /// 3.3.5a: the player's phases (one bit each)
     SMSG_ALL_ACHIEVEMENT_DATA = 0x47D,
+    CMSG_REMOVE_GLYPH = 0x48A,
+    SMSG_EQUIPMENT_SET_SAVED = 0x137,  /// 3.3.5a: a set's index and guid (1.12's `SMSG_UPDATE_AURA_DURATION`, which 3.3.5a's
+                                       /// aura update replaces)
+    CMSG_DELETEEQUIPMENT_SET = 0x13E,
     SMSG_EQUIPMENT_SET_LIST = 0x4BC,
+    CMSG_EQUIPMENT_SET_SAVE = 0x4BD,
+    CMSG_EQUIPMENT_SET_USE = 0x4D5,
+    SMSG_EQUIPMENT_SET_USE_RESULT = 0x4D6,
     MSG_SET_RAID_DIFFICULTY = 0x4EB,
     CMSG_UI_TIME_REQUEST = 0x4F6, /// 3.3.5a: a timer world state (an arena's, Wintergrasp's) asks the server's time
     SMSG_UI_TIME = 0x4F7,         /// ditto: its Unix time
@@ -926,7 +935,7 @@ bool uniqueValues(E, aliases...)()
 }
 
 static assert(uniqueValues!(Opcode, imported!"dmangos.clientversion".isTbc ? "" : "SMSG_INSTANCE_DIFFICULTY",
-    "CMSG_SET_CONTACT_NOTES")(), "two opcodes share a value");
+    "CMSG_SET_CONTACT_NOTES", "SMSG_EQUIPMENT_SET_SAVED")(), "two opcodes share a value");
 // (1.12 has no instance difficulty: its number is 1.12's defense message's; 2.4.3's contact notes take 1.12's ignore
 // list's, which 2.4.3 replaced by the contact list)
 static assert(uniqueValues!(CharacterResponse, "CHAR_DELETE_FAILED_GUILD_LEADER")(),

@@ -128,6 +128,23 @@ package(dmangos.world):
 
         auto caster = Caster.of(me);
         applyAura(caster, spell, i, me.map.unit(target), effects);
+        static if (imported!"dmangos.clientversion".isTbc && !imported!"dmangos.clientversion".isWotlk)
+            if (me.player !is null && target != me.player.guid)
+                sendExtraAuraInfo(spell, target);
+    }
+
+    /// 2.4.3: this player's aura of `spell` on the unit `target`: its time, for this player's target frame.
+    private void sendExtraAuraInfo(const(SpellInfo)* spell, ulong target)
+    {
+        auto unit = me.map.unit(target);
+        auto set = unit ? unit.auraSet : null;
+        if (set is null)
+            return;
+        const aura = set.find(spell.id, me.player.guid);
+        if (aura is null || aura.slot == noSlot || aura.passive)
+            return;
+        me.deliver(imported!"dmangos.protocol.spell".extraAuraInfo(target, aura.slot, spell.id, aura.maxDuration,
+            aura.duration));
     }
 
     // -----------------------------------------------------------------------
@@ -1454,9 +1471,43 @@ package(dmangos.world):
                     me.scriptHooks.spellEvent(aura.spell, AuraHeartbeat(EntityRef(aura.caster), EntityRef(me.player.guid), cast(ubyte) i));
     }
 
+    /// A tick of a `SPELL_AURA_PERIODIC_TRIGGER_SPELL` on this player: its spell cast (`selfTick`).
+    private void triggerTick(Aura aura, size_t i)
+    {
+        if (me.classRules.periodicTrigger(aura, i)) // Frenzied Regeneration
+            return;
+        if (aura.caster != me.player.guid && me.scriptHooks.creatureAuraTick(aura, i)) // Kel'Thuzad's Detonate Mana
+            return;
+        if (const spell = env.worldData.spells.spell(aura.spell.triggerSpell[i]))
+        {
+            // A channel's ticks (Arcane Missiles' missiles) go at what it is channelled at.
+            const channelled = aura.caster == me.player.guid ? me.spells.channelledAt(aura.spell) : 0;
+            if (channelled && channelled != me.player.guid)
+                castAtChannelled(spell, channelled);
+            else
+                me.spells.castSpell(spell, SpellTargets(TargetFlags.self, me.player.guid), true, 0);
+        }
+    }
+
+    /// 3.3.5a: a tick of an aura on this player whose spell carries its value (Mind Flay's): its caster casts it.
+    private void triggerWithValueTick(Aura aura, size_t i, uint amount)
+    {
+        import dmangos.world.spells.caster : Caster;
+
+        if (tickedByPlayer(aura, i, amount))
+            return;
+        if (auto by = cast(Creature) me.map.findObject(aura.caster)) // a creature's
+            if (by.alive && by.ai !is null)
+            {
+                auto caster = Caster.of(by, me.map, context);
+                imported!"dmangos.world.spells.auraapplication".triggerWithValue(caster, me.unit, aura, i, amount);
+            }
+    }
+
     /**
      * A tick of a player's aura on this one, its caster's doing, as on a creature: another player's drain or mana
-     * drain (a duel, world PvP); a player's damage over time, this one's own too (Hellfire's), by
+     * drain (a duel, world PvP); a player's damage over time and 3.3.5a's ticks with a value, this one's own too
+     * (Hellfire's, Hand of Salvation's), by
      * `auraapplication.periodicTick` (its script's amount, a partial resist, its caster's procs: audit 2026-12-01,
      * R02 to R04). False if it is not one: the tick goes on as a creature's.
      */
@@ -1466,7 +1517,7 @@ package(dmangos.world):
 
         const type = aura.type(i);
         const own = aura.caster == me.player.guid;
-        if (own && type != AuraType.periodicDamage)
+        if (own && type != AuraType.periodicDamage && type != AuraType.periodicTriggerSpellWithValue)
             return false;
         auto by = own ? me : players.onlinePlayer(aura.caster);
         if (by is null || by.map !is me.map || by.player is null)
@@ -1479,6 +1530,11 @@ package(dmangos.world):
         {
             auto caster = Caster.of(by);
             imported!"dmangos.world.spells.auraapplication".periodicTick(caster, me.unit, aura, i);
+        }
+        else if (type == AuraType.periodicTriggerSpellWithValue) // 3.3.5a: Mind Flay's, Hand of Salvation's
+        {
+            auto caster = Caster.of(by);
+            imported!"dmangos.world.spells.auraapplication".triggerWithValue(caster, me.unit, aura, i, amount);
         }
         else
             return false;
@@ -1511,21 +1567,10 @@ package(dmangos.world):
             if (aura.misc(i) >= 0 && aura.misc(i) <= Power.happiness)
                 me.player.modifyPower(cast(Power) aura.misc(i), amount);
             return periodicLog(me.player.guid, aura, i, amount, cast(uint) aura.misc(i));
+        case AuraType.periodicTriggerSpellWithValue: // 3.3.5a: Mind Flay's
+            return triggerWithValueTick(aura, i, amount);
         case AuraType.periodicTriggerSpell:
-            if (me.classRules.periodicTrigger(aura, i)) // Frenzied Regeneration
-                return;
-            if (aura.caster != me.player.guid && me.scriptHooks.creatureAuraTick(aura, i)) // Kel'Thuzad's Detonate Mana
-                return;
-            if (const spell = env.worldData.spells.spell(aura.spell.triggerSpell[i]))
-            {
-                // A channel's ticks (Arcane Missiles' missiles) go at what it is channelled at.
-                const channelled = aura.caster == me.player.guid ? me.spells.channelledAt(aura.spell) : 0;
-                if (channelled && channelled != me.player.guid)
-                    castAtChannelled(spell, channelled);
-                else
-                    me.spells.castSpell(spell, SpellTargets(TargetFlags.self, me.player.guid), true, 0);
-            }
-            return;
+            return triggerTick(aura, i);
         case AuraType.periodicLeech, AuraType.periodicManaLeech:
             if (tickedByPlayer(aura, i, amount)) // another player's drain: its caster's doing, as on a creature
                 return;

@@ -157,10 +157,36 @@ final class Queries
                 && env.clientData.teamForRace(me.player.data.race) != env.clientData.teamForRace(other.player.data.race))
             || (other !is me && canAttack(me.melee.relatingNow(), other.melee.relatingNow(), env.clientData)))
             return;
-        static if (imported!"dmangos.clientversion".isTbc && !imported!"dmangos.clientversion".isWotlk)
+        static if (imported!"dmangos.clientversion".isWotlk)
+            me.deliver(wotlkInspect(request.guid, other));
+        else static if (imported!"dmangos.clientversion".isTbc)
             me.deliver(imported!"dmangos.protocol.unit".inspectTalent(request.guid, inspectTalentBits(other)));
         else
             me.deliver(imported!"dmangos.protocol.unit".inspect(request.guid));
+    }
+
+    /// 3.3.5a's inspect: `other`'s talents, and its worn items with their enchantments and gems.
+    static if (imported!"dmangos.clientversion".isWotlk)
+    private imported!"dmangos.protocol.packet".Packet wotlkInspect(ulong guid, Character other)
+    {
+        import dmangos.protocol.spell : InspectItem, wotlkInspectTalent;
+        import dmangos.world.objects.updatefields : ITEM_FIELD_CREATOR, ITEM_FIELD_PROPERTY_SEED,
+            ITEM_FIELD_RANDOM_PROPERTIES_ID, PLAYER_CHARACTER_POINTS1;
+
+        InspectItem[19] items;
+        foreach (ubyte slot; 0 .. 19)
+            if (const item = other.player.inventory.equipped(slot))
+            {
+                items[slot].entry = item.entry;
+                foreach (k; 0 .. 12)
+                    items[slot].enchantments[k] = cast(ushort) item.enchantment(k);
+                items[slot].randomProperty = cast(ushort) item.values.get!ITEM_FIELD_RANDOM_PROPERTIES_ID;
+                items[slot].creator = item.values.get!ITEM_FIELD_CREATOR;
+                items[slot].seed = cast(uint) item.values.get!ITEM_FIELD_PROPERTY_SEED;
+            }
+        return wotlkInspectTalent(guid, other.player.values.get!PLAYER_CHARACTER_POINTS1,
+            imported!"dmangos.world.character.talenthandlers".talentRanks(env.clientData, other.player),
+            imported!"dmangos.world.character.talenthandlers".glyphsOf(other.player), items);
     }
 
     /**

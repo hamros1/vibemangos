@@ -347,12 +347,47 @@ package(dmangos.world):
      * goes into the bags (lost where it does not fit) and the item is destroyed all the same (CMaNGOS
      * `Loot::Release`, `LOOT_DISENCHANTING`).
      */
-    package void showItemLoot(Item item, bool disenchanting = false, bool prospecting = false)
+    /**
+     * 3.3.5a: a spell's own loot (`spell_loot_template` by its id: a created random item, a research's discovery)
+     * straight into the bags, what does not fit lost (TrinityCore 3.3.5 `Player::AutoStoreLoot`, the cores' way).
+     * Whether the spell has one.
+     */
+    package(dmangos.world) bool storeSpellLoot(uint spellId)
+    {
+        static if (imported!"dmangos.clientversion".isWotlk)
+        {
+            const template_ = env.worldData.loot.spell[spellId];
+            if (template_ is null)
+                return false;
+            auto self = me;
+            auto loot = new Loot(me.player.guid, (ulong who) => who == self.player.guid ? cast(Looter) self : null);
+            loot.owners[me.player.guid] = true;
+            bool meets(uint condition)
+            {
+                return me.npcs.conditionMet(condition);
+            }
+
+            bool allowed(ulong, const LootItem it)
+            {
+                return it.quest ? me.quests.hasForItem(it.itemId) : it.condition == 0 || me.npcs.conditionMet(it.condition);
+            }
+
+            loot.fill(template_, env.worldData.loot, env.worldData.items, me.map.random, &meets, &allowed);
+            foreach (it; loot.items)
+                if (me.player.guid in it.allowed)
+                    storeLoot(it.itemId, it.count, it.randomPropertyId, true);
+            return true;
+        }
+        else
+            return false;
+    }
+
+    package void showItemLoot(Item item, bool disenchanting = false, bool prospecting = false, bool milling = false)
     {
         const proto = item.proto;
         const guid = item.fullGuid;
         auto loot = itemLoots.get(guid, null);
-        disenchanting |= prospecting; // (2.4.3's prospecting: as disenchanting, five of the ore used up)
+        disenchanting |= prospecting || milling; // (2.4.3's prospecting, 3.3.5a's milling: as disenchanting, five used up)
         if (loot !is null && disenchanting)
         {
             loot.lootedForAll = null; // another kind of loot: made again
@@ -368,7 +403,8 @@ package(dmangos.world):
             loot.owners[me.player.guid] = true;
             loot.currentLooter = me.player.guid;
             loot.rule = LootRule.notGroup;
-            const lootTemplate = prospecting ? env.worldData.loot.prospecting[item.entry]
+            const lootTemplate = milling ? env.worldData.loot.milling[item.entry]
+                : prospecting ? env.worldData.loot.prospecting[item.entry]
                 : disenchanting ? env.worldData.loot.disenchant[proto.details.disenchantId]
                 : env.worldData.loot.item[item.entry];
             if (const template_ = lootTemplate)
@@ -401,7 +437,7 @@ package(dmangos.world):
                 itemLoots.remove(guid);
                 if (auto still = me.trading.itemByGuid(guid))
                 {
-                    if (prospecting)
+                    if (prospecting || milling)
                     {
                         uint used = 5;
                         me.player.inventory.destroyCount(still, used);

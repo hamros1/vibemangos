@@ -90,6 +90,15 @@ TABLES = [
         dict(name='chance', sql='float', key=False, default='0', null=False, src=['additionalCreateChance']),
         dict(name='max_count', sql='int(10) unsigned', key=False, default='0', null=False, src=['additionalMaxNum']),
     ]),
+    # What clicking a creature casts (3.3.5a's spell click): who casts at whom (`cast_flags`), who may (`user_type`).
+    # Only TrinityCore's (import-trinity.py): the CMaNGOS databases' `npc_spellclick_spells` are later expansions'
+    # rows, unused in 1.12, so its upstream is a name none of them has.
+    dict(name='spell_click', upstream='trinity_npc_spellclick_spells', since=16, columns=[
+        dict(name='creature_def_id', sql='mediumint(8) unsigned', key=True, default=None, null=False, src=['npc_entry']),
+        dict(name='spell_id', sql='int(10) unsigned', key=True, default=None, null=False, src=['spell_id']),
+        dict(name='cast_flags', sql='tinyint(3) unsigned', key=False, default='0', null=False, src=['cast_flags']),
+        dict(name='user_type', sql='smallint(5) unsigned', key=False, default='0', null=False, src=['user_type']),
+    ]),
     dict(name='creature_ai_event', upstream='creature_ai_scripts', columns=[
         dict(name='id', sql='int(10) unsigned', key=True, default=None, null=False, src=['id']),
         dict(name='creature_def_id', sql='int(11)', key=False, default='0', null=False, src=['creature_id']),
@@ -218,6 +227,11 @@ TABLES = [
         dict(name='gossip_menu_id', sql='mediumint(8) unsigned', key=False, default='0', null=False, src=['GossipMenuId']),
         dict(name='spell_list', sql='int(11)', key=False, default='0', null=False, src=['SpellList']),
         dict(name='script_name', sql='char(64)', key=False, default="''", null=False, src=['ScriptName']),
+        # The kinds whose kill this one's counts as too, for quests (`KillCredit1`, `KillCredit2`).
+        dict(name='kill_credit_1', sql='mediumint(8) unsigned', key=False, default='0', null=False, src=['KillCredit1'],
+             since=14),
+        dict(name='kill_credit_2', sql='mediumint(8) unsigned', key=False, default='0', null=False, src=['KillCredit2'],
+             since=14),
     ]),
     dict(name='creature_def_addon', upstream='creature_template_addon', columns=[
         dict(name='creature_def_id', sql='mediumint(8) unsigned', key=True, default='0', null=False, src=['entry']),
@@ -741,7 +755,9 @@ TABLES = [
         dict(name='target_creature_def_id', sql='mediumint(8) unsigned', key=True, default='0', null=False, src=['targetEntry']),
     ]),
     dict(name='loot', upstream='*_loot_template', columns=[
-        dict(name='source', sql="enum('creature','gameobject','item','fishing','skinning','pickpocketing','disenchant','prospecting','mail','reference')", key=True, default=None, null=False, src=[]),
+        dict(name='source', sql="enum('creature','gameobject','item','fishing','skinning','pickpocketing','disenchant','prospecting','mail','reference','milling','spell')",
+             first="enum('creature','gameobject','item','fishing','skinning','pickpocketing','disenchant','prospecting','mail','reference')",
+             key=True, default=None, null=False, src=[]),
         dict(name='loot_id', sql='mediumint(8) unsigned', key=True, default='0', null=False, src=['entry']),
         dict(name='item_id', sql='mediumint(8) unsigned', key=True, default='0', null=False, src=['item']),
         dict(name='chance_percent', sql='float', key=False, default='100', null=False, src=['ChanceOrQuestChance']),

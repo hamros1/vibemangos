@@ -345,6 +345,39 @@ struct ItemLimitCategoryEntry
 
 enum itemLimitCategoryFormat = "n" ~ "xxxxxxxxxxxxxxxxx" ~ "ii"; ///
 
+/// 3.3.5a's `MapDifficulty.dbc`: a map's difficulties (a dungeon's 0 normal and 1 heroic; a raid's 0 to 3, 10 and
+/// 25 players, normal and heroic), each with its lockout in seconds (0: none) and its players.
+struct MapDifficultyEntry
+{
+    uint id;
+    uint mapId;
+    uint difficulty;
+    uint resetTime;
+    uint maxPlayers;
+}
+
+enum mapDifficultyFormat = "nii" ~ "xxxxxxxxxxxxxxxxx" ~ "iix"; ///
+
+/// 3.3.5a's `GlyphProperties.dbc`: a glyph's passive spell and its kind (0 major, 1 minor).
+struct GlyphPropertiesEntry
+{
+    uint id;
+    uint spellId;
+    uint typeFlags;
+}
+
+enum glyphPropertiesFormat = "niix"; ///
+
+/// 3.3.5a's `GlyphSlot.dbc`: a glyph socket's kind (as a glyph's) and its place (1 to 6) in the player's fields.
+struct GlyphSlotEntry
+{
+    uint id;
+    uint typeFlags;
+    uint order;
+}
+
+enum glyphSlotFormat = "nii"; ///
+
 /// 3.3.5a's `PvpDifficulty.dbc`: a battleground map's level brackets.
 struct PvpDifficultyEntry
 {
@@ -1027,6 +1060,12 @@ final class ClientData
         DbcStore!(PvpDifficultyEntry, pvpDifficultyFormat) pvpDifficulties; /// ditto
     @DbcFile(imported!"dmangos.clientversion".isWotlk ? "ItemLimitCategory" : "ItemLimitCategory (3.3.5a's only)", false)
         DbcStore!(ItemLimitCategoryEntry, itemLimitCategoryFormat) itemLimitCategories; /// ditto
+    @DbcFile(imported!"dmangos.clientversion".isWotlk ? "MapDifficulty" : "MapDifficulty (3.3.5a's only)", false)
+        DbcStore!(MapDifficultyEntry, mapDifficultyFormat) mapDifficulties; /// ditto
+    @DbcFile(imported!"dmangos.clientversion".isWotlk ? "GlyphProperties" : "GlyphProperties (3.3.5a's only)", false)
+        DbcStore!(GlyphPropertiesEntry, glyphPropertiesFormat) glyphProperties; /// ditto
+    @DbcFile(imported!"dmangos.clientversion".isWotlk ? "GlyphSlot" : "GlyphSlot (3.3.5a's only)", false)
+        DbcStore!(GlyphSlotEntry, glyphSlotFormat) glyphSlots; /// ditto
     @DbcFile(imported!"dmangos.clientversion".isWotlk ? "Item" : "Item (3.3.5a's only)", false)
         DbcStore!(ItemDbcEntry, itemDbcFormat) itemDbc;
     /// ditto
@@ -1100,6 +1139,8 @@ final class ClientData
                 if (file.required || exists(path))
                     data.tupleof[i] = typeof(field).load(path);
             }}
+        static if (imported!"dmangos.clientversion".isWotlk)
+            data.mapResetsFromDifficulties();
         data.buildIndexes();
         static if (imported!"dmangos.clientversion".isTbc)
             data.tables = GameTables.load(dir);
@@ -1197,6 +1238,25 @@ final class ClientData
                 instanceResets[f[0].to!uint] = f[1].to!ubyte;
         }
         info!"reset intervals of %s maps from %s"(instanceResets.length, path);
+    }
+
+    /**
+     * 3.3.5a: `Map.dbc` has no lockouts; `MapDifficulty.dbc` holds them. A dungeon with a heroic difficulty (1) gets
+     * its lockout as `resetTimeHeroic`; a raid its first difficulty's as `resetTimeRaid` (its 25-player and heroic
+     * ones are not made: a raid's copies are its 10-player normal's).
+     */
+    void mapResetsFromDifficulties()
+    {
+        foreach (ref map; maps.rows)
+            foreach (ref difficulty; mapDifficulties.rows)
+            {
+                if (difficulty.mapId != map.mapId)
+                    continue;
+                if (map.mapType == MapType.instance && difficulty.difficulty == 1)
+                    map.resetTimeHeroic = difficulty.resetTime ? difficulty.resetTime : 86_400;
+                else if (map.mapType == MapType.raid && difficulty.difficulty == 0)
+                    map.resetTimeRaid = difficulty.resetTime ? difficulty.resetTime : 604_800;
+            }
     }
 
     /**
@@ -1536,6 +1596,9 @@ struct GameTables
     const(float)[] regenHpPerSpirit; /// gtRegenHPPerSpt: health a tick a point of spirit past 50 gives
     const(float)[] regenMpPerSpirit; /// gtRegenMPPerSpt: mana a second, times the square root of intellect, a spirit point
     const(float)[] combatRatings;  /// gtCombatRatings: rating points a percent (or a skill point) is
+    /// 3.3.5a's gtOCTClassCombatRatingScalar: a class's factor on a rating's worth (32 a class; 1.3 melee haste for
+    /// hybrids, 1.1 armor penetration for warriors and others)
+    const(float)[] ratingScalars;
 
     /// Whether they were loaded (a 2.4.3 client's data).
     @property bool loaded() const pure nothrow @nogc @safe
@@ -1556,7 +1619,7 @@ struct GameTables
         import std.file : exists, read;
         import std.path : buildPath;
 
-        static const(float)[] column(string path)
+        static const(float)[] column(string path, uint field = 0)
         {
             if (!exists(path))
                 return null;
@@ -1568,7 +1631,7 @@ struct GameTables
             auto values = new float[rows];
             foreach (r; 0 .. rows)
             {
-                const bits = word(data, 20 + r * size);
+                const bits = word(data, 20 + r * size + field * 4);
                 values[r] = *cast(const(float)*) &bits;
             }
             return values;
@@ -1583,6 +1646,7 @@ struct GameTables
         t.regenHpPerSpirit = column(buildPath(dir, "gtRegenHPPerSpt.dbc"));
         t.regenMpPerSpirit = column(buildPath(dir, "gtRegenMPPerSpt.dbc"));
         t.combatRatings = column(buildPath(dir, "gtCombatRatings.dbc"));
+        t.ratingScalars = column(buildPath(dir, "gtOCTClassCombatRatingScalar.dbc"), 1); // (its first field the row's id)
         return t;
     }
 }

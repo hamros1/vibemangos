@@ -1400,6 +1400,11 @@ package(dmangos.world):
     /// A creature of `entry` killed counts for the quests that ask for it (in a raid group, raid quests only).
     package(dmangos.world) void killedMonster(uint entry, ulong guid)
     {
+        // Its kill credits first: the kinds a quest names for it and its like (TrinityCore's `KilledMonster`)
+        if (const credits = entry in env.worldData.killCredits)
+            foreach (credit; *credits)
+                if (credit)
+                    creditCreatureOrGo(cast(int) credit, 0, guid, true);
         creditCreatureOrGo(cast(int) entry, 0, guid, true);
     }
 

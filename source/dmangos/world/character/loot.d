@@ -144,6 +144,8 @@ struct LootStores
     LootStore mail;       /// `mail_loot_template`: what a templated letter holds (by its template)
     LootStore disenchant; /// `disenchant_loot_template`: what an item disenchants into (by its `DisenchantID`)
     LootStore prospecting; /// 2.4.3's `prospecting_loot_template`: what ore is prospected into (by its entry)
+    LootStore milling;    /// 3.3.5a's `milling_loot_template`: what an herb is milled into (by its entry)
+    LootStore spell;      /// 3.3.5a's `spell_loot_template`: what a spell makes (by its id)
 
     /// Every store, empty (each named after its table: `creature_loot_template`, ...).
     static LootStores create()

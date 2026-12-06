@@ -581,14 +581,14 @@ package(dmangos.world):
 
     /// An enchantment a spell puts on its item target: the caster's own, or (at the trade window) the other's.
     package(dmangos.world) void enchantTarget(const ref imported!"dmangos.world.spells.casting".SpellTargets targets, uint enchantment,
-        bool temporary, int durationSeconds)
+        bool temporary, int durationSeconds, bool prismatic = false)
     {
         import dmangos.world.spells.casting : TargetFlags;
 
         if (!(targets.mask & TargetFlags.tradeItem))
-            return me.enchanting.enchantItem(targets.item, enchantment, temporary, durationSeconds);
+            return me.enchanting.enchantItem(targets.item, enchantment, temporary, durationSeconds, prismatic);
         if (auto owner = tradePartner())
-            owner.me.enchanting.enchantItem(targets.item, enchantment, temporary, durationSeconds);
+            owner.me.enchanting.enchantItem(targets.item, enchantment, temporary, durationSeconds, prismatic);
     }
 
     /// The items leave this player's inventory for `taker`: copies of them (same guids) are returned.

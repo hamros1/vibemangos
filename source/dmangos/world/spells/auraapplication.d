@@ -22,7 +22,8 @@ bool isAuraEffect(const(SpellInfo)* spell, size_t j, ubyte effects = 0) pure not
 {
     const effect = spell.effect[j];
     return (effect == SpellEffect.applyAura || effect == SpellEffect.applyAreaAuraParty
-        || effect == SpellEffect.applyAreaAuraPet || effect == SpellEffect.applyAreaAuraRaid) && (!effects || (effects & (1 << j)));
+        || effect == SpellEffect.applyAreaAuraPet || effect == SpellEffect.applyAreaAuraRaid
+        || effect == SpellEffect.applyAreaAuraOwner) && (!effects || (effects & (1 << j)));
 }
 
 /// An aura as its caster casts it: its effects' amounts, and how long it lasts.
@@ -516,9 +517,32 @@ void periodicTick(ref Caster caster, UnitRef victim, Aura aura, size_t i)
             creatureAuraPulse(caster, aura, i);
         }
         break;
+    case AuraType.periodicTriggerSpellWithValue: // 3.3.5a's Mind Flay: its tick a spell of the aura's value
+        triggerWithValue(caster, victim, aura, i, amount);
+        break;
     default:
         break;
     }
+}
+
+/**
+ * A tick of `caster`'s `SPELL_AURA_PERIODIC_TRIGGER_SPELL_WITH_VALUE` (3.3.5a: Mind Flay's, whose triggered spell
+ * 58381 has no damage of its own) on `victim`: the caster casts the aura's trigger spell at it, its first value the
+ * aura's amount (TrinityCore 3.3.5 `HandlePeriodicTriggerSpellWithValueAuraTick`, the cores' estimate).
+ */
+void triggerWithValue(ref Caster caster, UnitRef victim, Aura aura, size_t i, uint amount)
+{
+    import dmangos.world.spells.classspells : CustomValues;
+
+    const triggered = caster.lore.spellInfo(aura.spell.triggerSpell[i]);
+    if (triggered is null)
+        return;
+    const values = CustomValues.first(cast(int) amount);
+    if (auto p = caster.character)
+        p.classRules.castCustom(triggered.id, victim.combatGuid, values);
+    else if (caster.kind == UnitKind.creature && caster.creature.ai !is null)
+        caster.creature.ai.castSpell(triggered, victim.combatGuid, imported!"dmangos.world.creatures.eventai".castTriggered,
+            values);
 }
 
 /**

@@ -111,6 +111,11 @@ enum SpellCastResult : ubyte
     /// A spell of other areas (`area_spell`): 3.3.5a's own code (TrinityCore's `SPELL_FAILED_INCORRECT_AREA`, before
     /// `interrupted`); 2.4.3 has none and says `requiresArea` (CMaNGOS-tbc), as does 1.12 here
     incorrectArea = isWotlk ? 0x27 : isTbc ? 0x60 : 0x91,
+    /// 3.3.5a's glyphs (TrinityCore 3.3.5 `SPELL_FAILED_INVALID_GLYPH`, `_UNIQUE_GLYPH`, `_GLYPH_SOCKET_LOCKED`;
+    /// the others never send them: there, as `unknown`)
+    invalidGlyph = isWotlk ? 175 : isTbc ? 0xA8 : 0x91,
+    uniqueGlyph = isWotlk ? 176 : isTbc ? 0xA8 : 0x91,
+    glyphSocketLocked = isWotlk ? 177 : isTbc ? 0xA8 : 0x91,
     ok = 0xFF,
 }
 
@@ -379,18 +384,29 @@ int castTime(const ref SpellInfo spell, const ClientData client, uint level)
 
 /**
  * The share of its caster's spell power effect `i` of `spell` adds (each tick's, for an effect over time); see
- * docs/FORMULAS.md. Blizzard's own (`ClientData.spellCoefficients`) where its data has the effect as 1.12 has it;
+ * docs/FORMULAS.md. Blizzard's own (`ClientData.spellCoefficients`: Classic Era's for 1.12, TBC Anniversary's for
+ * 2.4.3, tools/fetch-coefficients.py) where its data has the effect as ours has it;
  * otherwise the 1.12 rule: a direct damage or heal by its cast time (1.5 to 3.5 seconds) over 3.5, one over time by
  * its duration over 15 seconds (at most whole) shared among its ticks; less for a spell learned before level 20
  * (3.75% a level). Nothing for anything else.
  */
 float bonusCoefficient(const ref SpellInfo spell, size_t i, const ClientData client, uint level)
 {
+    import std.algorithm.comparison : min;
+
+    // 2.4.3: a lower rank gets less: its last level (the next rank's, less one) and 6 over the caster's, at most whole
+    // (2.x's downranking rule; the factor is the cores' estimate: CMaNGOS-tbc `CalculateLevelPenalty`.
+    // OregonCore takes the rank's first level; TrinityCore 3.3.5 has none, nor does 3.3.5a here)
+    static if (imported!"dmangos.clientversion".isTbc && !imported!"dmangos.clientversion".isWotlk)
+        const downrank = spell.spellLevel > 0 && spell.spellLevel < spell.casting.maxLevel && level > 0
+            ? min(1.0f, (spell.casting.maxLevel + 6.0f) / level) : 1.0f;
+    else
+        enum downrank = 1.0f;
     if (auto row = spell.id in client.spellCoefficients)
     {
         const c = (*row)[i];
         if (c.known && c.effect == spell.effect[i] && c.aura == spell.casting.applyAuraName[i])
-            return c.value;
+            return c.value * downrank;
     }
     const penalty = spell.spellLevel > 0 && spell.spellLevel < 20 ? 1.0f - (20.0f - spell.spellLevel) * 0.0375f : 1.0f;
     // 3.3.5a's Spell.dbc carries each effect's own (`EffectBonusMultiplier`, a tick's for one over time: Greater Heal
@@ -403,7 +419,7 @@ float bonusCoefficient(const ref SpellInfo spell, size_t i, const ClientData cli
     case SpellEffect.schoolDamage, SpellEffect.heal, SpellEffect.healthLeech:
         int time = castTime(spell, client, level);
         time = time < 1500 ? 1500 : time > 3500 ? 3500 : time;
-        return time / 3500.0f * penalty;
+        return time / 3500.0f * penalty * downrank;
     case SpellEffect.applyAura, SpellEffect.persistentAreaAura, SpellEffect.applyAreaAuraParty, SpellEffect.applyAreaAuraRaid:
         const type = spell.casting.applyAuraName[i];
         if (type != AuraType.periodicDamage && type != AuraType.periodicHeal && type != AuraType.periodicLeech)
@@ -411,7 +427,7 @@ float bonusCoefficient(const ref SpellInfo spell, size_t i, const ClientData cli
         const ms = duration(spell, client, level), amplitude = spell.casting.amplitude[i];
         if (ms <= 0 || amplitude <= 0 || ms < amplitude)
             return 0;
-        return (ms >= 15_000 ? 1.0f : ms / 15_000.0f) / (ms / amplitude) * penalty;
+        return (ms >= 15_000 ? 1.0f : ms / 15_000.0f) / (ms / amplitude) * penalty * downrank;
     default:
         return 0;
     }
