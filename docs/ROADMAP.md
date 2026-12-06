@@ -34,6 +34,12 @@
      `WorldEnvironment` split into small interfaces their users own; instance chests remembered by the instance's
      owner, not written by respawns; durability a part; inventory flushing one coordinator whose saving is a
      `SumType`; travel's far teleport owned in one place.
+     The player's three names: `OnlinePlayer` split into a few small roles (replies, access, lifecycle, perhaps
+     identity), each user taking only the ones it calls, `OnlinePlayer` kept as their sum while users move;
+     `Player`'s changes that carry a rule written in more than one place (money, reputation, quest status) made
+     operations of one owner, as `Spellbook` is for spells (plain fields stay fields); last, the rename (`Player` the
+     state, `Character` the logged-in player, `Inhabitant.character` a `Player`: e.g. `PlayerState` and
+     `PlayerSession`), when fewer modules hold the types.
   7. **A creature knows its map:** 115 functions take `Map world`, and callers must `ai.bind(map)` first. Chaos gate.
 
 ## Clustering
