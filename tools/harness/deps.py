@@ -229,7 +229,8 @@ def compare(now, recorded, what, advice):
         for kind, a, b in (('', used, was_used), (' at construction', wired, was_wired)):
             if a - b:
                 worse.append('%s: uses %s %s%s, not recorded: %s'
-                             % (name, what, ', '.join(sorted(a - b)), kind, advice))
+                             % (name, what, ', '.join(sorted(a - b)), kind,
+                                'record it (--write) if a part is handed it here' if kind else advice))
             if b - a:
                 better.append('%s: no longer uses %s %s%s: lower its line (--write)'
                               % (name, what, ', '.join(sorted(b - a)), kind))

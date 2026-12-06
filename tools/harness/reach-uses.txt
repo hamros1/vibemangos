@@ -44,7 +44,6 @@ world/session/scripthost.d 10 classRules death flushPlayerChanges gmActions inst
 world/session/settinghandlers.d 5 account deliver flushPlayerChanges player remoteAddress
 world/social/arenahandlers.d 5 arenaTeams character deliver map player
 world/social/auctionhandlers.d 9 account canUseItem deliver flushInventory flushPlayerChanges npcs player remoteAddress trading
-world/social/channelhandlers.d 2 deliver isStaff
 world/social/chathandlers.d 18 account allowsStaff auras battlefield commands deliver flushPlayerChanges gmSession grouping guild isStaff map player remoteAddress security send systemMessage travel
 world/social/grouphandlers.d 4 deliver instanceId_ player send
 world/social/guildbank.d 4 deliver flushInventory map player
