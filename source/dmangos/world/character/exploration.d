@@ -358,8 +358,8 @@ unittest
     auto context = newCreationContext(db, (ref WorldConfig c) { c.dataDir = dir; });
     auto now = MonoTime.currTime;
     context.clock = () => now;
-    context.data.xpForNextLevel = [0, 400, 900];
-    context.data.baseXp[5] = 50;
+    context.worldData.xpForNextLevel = [0, 400, 900];
+    context.worldData.baseXp[5] = 50;
 
     const elwynn = pointAt(48, 31, 10, 10), goldshire = pointAt(48, 31, 100, 10);
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(elwynn[0], elwynn[1], 60));
@@ -413,11 +413,11 @@ unittest
     auto context = newCreationContext(db);
     context.client.mailTemplates = typeof(context.client.mailTemplates).parse(buildDbc(mailTemplateFormat,
         [[100u, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "MailTemplate.dbc");
-    context.data.xpForNextLevel = [0, 400, 900, 1400];
+    context.worldData.xpForNextLevel = [0, 400, 900, 1400];
     enum uint human = 1, orc = 2;
-    context.data.levelRewardMails[2] = [LevelRewardMail(1u << (orc - 1), 100, 4752),
+    context.worldData.levelRewardMails[2] = [LevelRewardMail(1u << (orc - 1), 100, 4752),
         LevelRewardMail(1u << (human - 1), 100, 4732)];
-    context.data.levelRewardMails[3] = [LevelRewardMail(1u << (human - 1), 224, 4732)]; // TBC's: no such template
+    context.worldData.levelRewardMails[3] = [LevelRewardMail(1u << (human - 1), 224, 4732)]; // TBC's: no such template
 
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     auto me = cast(Player) anduin.session.state;
@@ -454,12 +454,12 @@ unittest
     enum uint phased = 91210, otherRace = 91211, quest = 91212;
     foreach (id; [phased, otherRace])
     {
-        context.data.spells.byId[id] = testSpell(id, SpellEffect.applyAura, 1, 0);
-        context.data.spells.edit(id).casting.applyAuraName[0] = AuraType.phase;
-        context.data.spells.edit(id).miscValue[0] = 2;
-        context.data.areaBoundSpells[id] = true;
+        context.worldData.spells.byId[id] = testSpell(id, SpellEffect.applyAura, 1, 0);
+        context.worldData.spells.edit(id).casting.applyAuraName[0] = AuraType.phase;
+        context.worldData.spells.edit(id).miscValue[0] = 2;
+        context.worldData.areaBoundSpells[id] = true;
     }
-    context.data.areaSpells[zoneElwynn] = [AreaSpell(phased, zoneElwynn, quest, 2 | 4, 0, 23, 0, 0, 0, 2, true),
+    context.worldData.areaSpells[zoneElwynn] = [AreaSpell(phased, zoneElwynn, quest, 2 | 4, 0, 23, 0, 0, 0, 2, true),
         AreaSpell(otherRace, zoneElwynn, 0, 8, 0, 23, 0, 0, 1u << (2 - 1), 2, true)]; // orcs only
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f)); // a human
     auto session = anduin.session.character;

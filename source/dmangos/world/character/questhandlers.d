@@ -1732,19 +1732,19 @@ unittest
     Quest quest;
     quest.id = questId;
     quest.method = 2;
-    context.data.quests.quests[questId] = quest;
+    context.worldData.quests.quests[questId] = quest;
     Quest earlier;
     earlier.id = prerequisite;
     earlier.questFlags = questFlagAutoRewarded;
-    context.data.quests.quests[prerequisite] = earlier;
-    context.data.quests.gameObjectEnds[prop] = [questId];
-    context.data.quests.link();
-    context.data.questSpawnPhases[makeGuid(HighGuid.unit, trainerSpawn)] =
+    context.worldData.quests.quests[prerequisite] = earlier;
+    context.worldData.quests.gameObjectEnds[prop] = [questId];
+    context.worldData.quests.link();
+    context.worldData.questSpawnPhases[makeGuid(HighGuid.unit, trainerSpawn)] =
         [QuestSpawnPhase(questId, QuestPhaseState.inactive | QuestPhaseState.failed)];
-    context.data.questSpawnPhases[makeGuid(HighGuid.gameObject, prop)] =
+    context.worldData.questSpawnPhases[makeGuid(HighGuid.gameObject, prop)] =
         [QuestSpawnPhase(questId, QuestPhaseState.active | QuestPhaseState.complete | QuestPhaseState.rewarded),
          QuestSpawnPhase(prerequisite, QuestPhaseState.rewarded)];
-    context.data.gameObjectTemplates[prop] = GameObjectTemplate(entry: prop, type: GameObjectType.questGiver);
+    context.worldData.gameObjectTemplates[prop] = GameObjectTemplate(entry: prop, type: GameObjectType.questGiver);
     auto map = context.map(0);
     const spawn = GameObjectSpawn(guid: prop, entry: prop, x: at.x, y: at.y, z: at.z);
     auto object = context.objectFactory.make(spawn);
@@ -1846,10 +1846,10 @@ unittest
     q.rewMailDelaySecs = 86_400;
     q.rewItemId[0] = itemShirt;
     q.rewItemCount[0] = 1;
-    context.data.quests.quests[q.id] = q;
-    context.data.quests.creatureStarts[creatureTrainer] = [q.id];
-    context.data.quests.creatureEnds[creatureTrainer] = [q.id];
-    context.data.quests.link();
+    context.worldData.quests.quests[q.id] = q;
+    context.worldData.quests.creatureStarts[creatureTrainer] = [q.id];
+    context.worldData.quests.creatureEnds[creatureTrainer] = [q.id];
+    context.worldData.quests.link();
 
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     anduin.read();
@@ -1910,7 +1910,7 @@ unittest
     {
         import dmangos.world.character.loot : lootRow;
 
-        context.data.loot.mail.add(103, lootRow(itemJerky, 100, 0, 1, 1, 0)); // the letter's jerky (after the kill's loot)
+        context.worldData.loot.mail.add(103, lootRow(itemJerky, 100, 0, 1, 1, 0)); // the letter's jerky (after the kill's loot)
     }
     anduin.write(Opcode.CMSG_QUESTGIVER_CHOOSE_REWARD, choose.data);
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_QUESTGIVER_QUEST_COMPLETE));
@@ -1952,7 +1952,7 @@ unittest
     q.reqCreatureOrGoId[0] = 6;
     q.reqCreatureOrGoCount[0] = 3;
     q.specialFlags = 0x20;
-    context.data.quests.quests[9300] = q;
+    context.worldData.quests.quests[9300] = q;
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     auto jaina = loggedIn(context, db, 8, "Jaina", Position(-8945, -132, 83.5f));
     anduin.write(Opcode.CMSG_GROUP_INVITE, ClientGroupName("jaina"));
@@ -1979,12 +1979,12 @@ unittest
     assert(answers == [0, 2]);
 
     // An item that begins a quest (its `startquest`): its quest's details for its guid, then taken, the item gone.
-    context.data.items.edit(itemJerky).details.startQuest = 9301;
+    context.worldData.items.edit(itemJerky).details.startQuest = 9301;
     Quest found = {id: 9301, method: 2, maxLevel: 60, title: "A note"};
     found.reqCreatureOrGoId[0] = 6;
     found.reqCreatureOrGoCount[0] = 1;
     found.specialFlags = 0x20;
-    context.data.quests.quests[9301] = found;
+    context.worldData.quests.quests[9301] = found;
     anduin.session.character.storeLoot(itemJerky, 1, 0, false);
     ulong noteGuid;
     foreach (item; me.inventory.all())
@@ -2021,16 +2021,16 @@ unittest
     auto now = MonoTime.currTime;
     context.clock = () => now;
     Quest q = {id: 9500, method: 2, maxLevel: 60, title: "Hurry", specialFlags: specialTimed | 0x02, limitTime: 60};
-    context.data.quests.quests[9500] = q;
+    context.worldData.quests.quests[9500] = q;
     Quest other = {id: 9501, method: 2, maxLevel: 60, title: "Hurry too", specialFlags: specialTimed, limitTime: 60};
-    context.data.quests.quests[9501] = other;
+    context.worldData.quests.quests[9501] = other;
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     anduin.read();
     auto me = cast(Player) anduin.session.state;
     const start = context.unixTime;
-    anduin.session.character.quests.add(context.data.quests.quests[9500]);
+    anduin.session.character.quests.add(context.worldData.quests.quests[9500]);
     assert(me.values[imported!"dmangos.world.character.quests".questLogField(0, imported!"dmangos.world.character.quests".questSlotTimer)] == start + 60, "its end in the log");
-    assert(!anduin.session.character.quests.canTake(context.data.quests.quests[9501]), "one timed quest at a time");
+    assert(!anduin.session.character.quests.canTake(context.worldData.quests.quests[9501]), "one timed quest at a time");
     now += 30.seconds;
     anduin.session.update(30_000.msecs);
     assert(me.questStatus[9500].status == QuestState.incomplete);
@@ -2061,10 +2061,10 @@ unittest
         q.reqCreatureOrGoId[0] = 6;
         q.reqCreatureOrGoCount[0] = 1;
         q.specialFlags = 0x20;
-        context.data.quests.quests[id] = q;
-        context.data.quests.creatureStarts[creatureTrainer] ~= id;
+        context.worldData.quests.quests[id] = q;
+        context.worldData.quests.creatureStarts[creatureTrainer] ~= id;
     }
-    context.data.quests.greetings[creatureTrainer] = QuestGreeting("Hail, citizen.", 2, 0);
+    context.worldData.quests.greetings[creatureTrainer] = QuestGreeting("Hail, citizen.", 2, 0);
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     anduin.read();
     const trainer = makeGuid(HighGuid.unit, creatureTrainer, trainerSpawn);
@@ -2106,7 +2106,7 @@ unittest
     Quest q = {id: 9310, method: 2, maxLevel: 60, questFlags: questFlagSharable | questFlagPartyAccept, title: "Escort"};
     q.specialFlags = 0x20 | specialTimed;
     q.limitTime = 900;
-    context.data.quests.quests[9310] = q;
+    context.worldData.quests.quests[9310] = q;
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     auto jaina = loggedIn(context, db, 8, "Jaina", Position(-8945, -132, 83.5f));
     auto varian = loggedIn(context, db, 9, "Varian", Position(-8946, -133, 83.5f));
@@ -2128,7 +2128,7 @@ unittest
     import core.time : seconds;
 
     auto destination = newCreationContext(db);
-    destination.data.quests.quests[q.id] = q;
+    destination.worldData.quests.quests[q.id] = q;
     auto groupState = Groups.stateOf(context.groups.of(me.guid));
     destination.groups.mirror(groupState);
     auto relay = new TestPlayerRelay(context, destination);

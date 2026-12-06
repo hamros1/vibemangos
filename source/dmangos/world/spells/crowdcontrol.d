@@ -374,25 +374,25 @@ unittest
     auto scream = SpellInfo(8122);
     scream.effect[0] = SpellEffect.applyAura;
     scream.casting.applyAuraName[0] = AuraType.modFear;
-    context.data.spells.byId[8122] = scream;
+    context.worldData.spells.byId[8122] = scream;
     auto bolt = SpellInfo(90001);
     bolt.effect[0] = SpellEffect.dummy;
     bolt.implicitTargetA[0] = ImplicitTarget.caster;
-    context.data.spells.byId[90001] = bolt;
+    context.worldData.spells.byId[90001] = bolt;
     auto stun = SpellInfo(90002);
     stun.effect[0] = SpellEffect.applyAura;
     stun.casting.applyAuraName[0] = AuraType.modStun;
-    context.data.spells.byId[90002] = stun;
+    context.worldData.spells.byId[90002] = stun;
 
     auto priest = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f), AccountLevel.player);
     priest.read();
     auto session = priest.session.character;
     auto me = cast(Player) priest.session.state;
     session.currentMap.testGroundHeight = (float x, float y, float z) => 83.53f;
-    auto fear = makeAura((8122 in context.data.spells.byId), 0, 10, 8000, false, [0, 0, 0]);
+    auto fear = makeAura((8122 in context.worldData.spells.byId), 0, 10, 8000, false, [0, 0, 0]);
     session.auras.add(fear);
     assert(me.values.get!UNIT_FIELD_FLAGS & UnitFlags.fleeing, "fleeing on its flags");
-    assert(session.spells.castSpell((90001 in context.data.spells.byId), SpellTargets(TargetFlags.self, 0), false, 0)
+    assert(session.spells.castSpell((90001 in context.worldData.spells.byId), SpellTargets(TargetFlags.self, 0), false, 0)
         == SpellCastResult.fleeing, "no casting while feared");
     priest.read();
     priest.session.update(100.msecs);
@@ -404,7 +404,7 @@ unittest
     priest.session.update(1000.msecs);
     assert(me.position.x != start.x || me.position.y != start.y, "the server moves it");
 
-    auto cower = makeAura((90002 in context.data.spells.byId), 0, 10, 4000, false, [0, 0, 0]);
+    auto cower = makeAura((90002 in context.worldData.spells.byId), 0, 10, 4000, false, [0, 0, 0]);
     session.auras.add(cower);
     const stoppedAt = me.position;
     priest.session.update(1000.msecs);
@@ -418,8 +418,8 @@ unittest
     auto steady = SpellInfo(90003);
     steady.effect[0] = SpellEffect.applyAura;
     steady.casting.applyAuraName[0] = AuraType.preventsFleeing;
-    context.data.spells.byId[90003] = steady;
-    auto held = makeAura((90003 in context.data.spells.byId), 0, 10, 4000, true, [0, 0, 0]);
+    context.worldData.spells.byId[90003] = steady;
+    auto held = makeAura((90003 in context.worldData.spells.byId), 0, 10, 4000, true, [0, 0, 0]);
     session.auras.add(held);
     assert(!(me.values.get!UNIT_FIELD_FLAGS & UnitFlags.fleeing), "not fleeing while it cannot");
     session.auras.removeAura(held);

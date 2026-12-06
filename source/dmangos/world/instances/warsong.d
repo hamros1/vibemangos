@@ -471,20 +471,20 @@ unittest
         t.type = i < 2 ? 24 : 26;
         t.displayId = 5912;
         t.name = "flag";
-        context.data.gameObjectTemplates[entry] = t;
+        context.worldData.gameObjectTemplates[entry] = t;
     }
     const alliance = Position(1517, 1480, 352), horde = Position(935, 1433, 345);
     foreach (i, at; [alliance, horde])
     {
-        context.data.gameObjectSpawns ~= GameObjectSpawn(90000 + cast(uint) i, baseFlags[i], mapWarsongGulch, at.x, at.y, at.z);
-        context.data.gameObjectCells[mapWarsongGulch][cellKeyAt(at.x, at.y)] ~= context.data.gameObjectSpawns.length - 1;
-        context.data.gameObjectBattleEvents[90000 + cast(uint) i] = [cast(ubyte) i, 0];
+        context.worldData.gameObjectSpawns ~= GameObjectSpawn(90000 + cast(uint) i, baseFlags[i], mapWarsongGulch, at.x, at.y, at.z);
+        context.worldData.gameObjectCells[mapWarsongGulch][cellKeyAt(at.x, at.y)] ~= context.worldData.gameObjectSpawns.length - 1;
+        context.worldData.gameObjectBattleEvents[90000 + cast(uint) i] = [cast(ubyte) i, 0];
     }
     foreach (id, text; [605: "$n captured the Horde flag!", 606: "$n captured the Alliance flag!",
             609: "The Alliance Flag was returned to its base by $n!", 611: "The Horde flag was picked up by $n!",
             612: "The Alliance Flag was picked up by $n!", 613: "The flags are now placed at their bases.",
             608: "The Alliance Flag was dropped by $n!"])
-        context.data.serverStrings[id] = text;
+        context.worldData.serverStrings[id] = text;
 
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     auto thrall = loggedIn(context, db, 8, "Thrall", Position(1629, -4373, 31), AccountLevel.player, raceOrc, 1);

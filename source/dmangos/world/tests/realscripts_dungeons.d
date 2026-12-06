@@ -623,7 +623,7 @@ unittest
     }
     const before = spawnedTubers();
     auto pet = d.summon(gopher, Position(row.x + 8, row.y, row.z));
-    const info = d.w.context.data.spells.spell(command);
+    const info = d.w.context.worldData.spells.spell(command);
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
     d.party[0].session.character.spells.castSpell(info, SpellTargets(TargetFlags.unit, pet.guid), true, 0);
@@ -2010,7 +2010,7 @@ unittest
     assert(left - d.saved!Stratholme.runLeftMs < 5000, "the run's clock does not count the outage");
 
     // The leader is on "Dead Man's Plea": her rescue is its objective, kept with the checkpoint of the Baron's death.
-    d.party[0].session.character.quests.add(*d.w.context.data.quests.quest(plea));
+    d.party[0].session.character.quests.add(*d.w.context.worldData.quests.quest(plea));
     d.kill(d.spawned(baron, 0, 20));
     d.run(1.seconds);
     assert(d.saved!Stratholme.run == Fight.done && Dungeon.isOpen(d.objectOf(cage)), "saved\n" ~ d.story);
@@ -2437,7 +2437,7 @@ unittest
         d.w.context.signalDungeon(d.instanceId, EntityRef.init, BlackrockDepths.Signals.kegBroken, 0);
     d.run(2500.msecs);
     const hurley = cast(uint)(d.find(hurleyBlackbreath).guid & 0xFF_FFFF);
-    auto restarted = new WorldContext(d.w.context.config, d.w.db, d.w.context.data, d.w.context.client);
+    auto restarted = new WorldContext(d.w.context.config, d.w.db, d.w.context.worldData, d.w.context.client);
     assert(restarted.nextTemporaryCounter() > hurley, "the next summon counts from above the saved Hurley");
 }
 

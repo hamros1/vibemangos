@@ -421,7 +421,7 @@ unittest
     jaina.read();
 
     enum uint sprint = 91_201, snare = 91_202, horse = 91_203, waterWalking = 91_204;
-    with (context.data.spells)
+    with (context.worldData.spells)
     {
         byId[sprint] = testSpell(sprint, 6, 1, 50);
         byId.edit(sprint).casting.applyAuraName[0] = AuraType.modIncreaseSpeed;
@@ -437,7 +437,7 @@ unittest
     }
     auto aura(uint spell, int amount, int second = 0)
     {
-        return makeAura(context.data.spells.spell(spell), 7, 1, -1, amount >= 0, [amount, second, 0]);
+        return makeAura(context.worldData.spells.spell(spell), 7, 1, -1, amount >= 0, [amount, second, 0]);
     }
 
     // [order counter, speed] of each speed order of `opcode`.

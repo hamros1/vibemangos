@@ -659,8 +659,8 @@ unittest
     import dmangos.world.character.inventory : Item;
     import dmangos.world.objects.updatefields : ITEM_FIELD_CREATOR;
     enum tailor = 96517;
-    context.data.spells.byId[tailor] = testSpell(tailor, SpellEffect.createItem, ImplicitTarget.caster, 1);
-    context.data.spells.edit(tailor).itemType[0] = itemShirt;
+    context.worldData.spells.byId[tailor] = testSpell(tailor, SpellEffect.createItem, ImplicitTarget.caster, 1);
+    context.worldData.spells.edit(tailor).itemType[0] = itemShirt;
     dest = null;
     assert(a.inventory.canStoreNew(nullBag, nullSlot, dest, itemShirt, 1) == InventoryResult.ok);
     anduin.session.character.spells.castTriggeredAt(tailor, a.guid);
@@ -832,12 +832,12 @@ unittest
     auto db = newDatabase();
     auto context = newCreationContext(db);
     enum uint enchantShirt = 91_601, enchantment = 902;
-    context.data.enchantmentEffects[enchantment] = [EnchantmentEffect(EnchantmentType.stat, 1, 7), EnchantmentEffect.init,
+    context.worldData.enchantmentEffects[enchantment] = [EnchantmentEffect(EnchantmentType.stat, 1, 7), EnchantmentEffect.init,
         EnchantmentEffect.init];
-    context.data.spells.byId[enchantShirt] = testSpell(enchantShirt, SpellEffect.enchantItem, 0, 0);
-    context.data.spells.edit(enchantShirt).miscValue[0] = enchantment;
-    context.data.spells.edit(enchantShirt).reagents[0] = itemJerky;
-    context.data.spells.edit(enchantShirt).casting.reagentCount[0] = 1;
+    context.worldData.spells.byId[enchantShirt] = testSpell(enchantShirt, SpellEffect.enchantItem, 0, 0);
+    context.worldData.spells.edit(enchantShirt).miscValue[0] = enchantment;
+    context.worldData.spells.edit(enchantShirt).reagents[0] = itemJerky;
+    context.worldData.spells.edit(enchantShirt).casting.reagentCount[0] = 1;
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     auto jaina = loggedIn(context, db, 8, "Jaina", Position(-8945, -132, 83.5f));
     auto a = cast(Player) anduin.session.state, j = cast(Player) jaina.session.state;

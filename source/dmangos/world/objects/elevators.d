@@ -218,9 +218,9 @@ unittest
     viewer.cluster.ownsCell = (uint map, ulong cell) => cell != home || !originalOwnsHome;
     foreach (world; [owner, viewer])
     {
-        world.data.gameObjectTemplates[entry] = GameObjectTemplate(entry: entry, type: GameObjectType.transport);
-        world.data.gameObjectCells[0][home] ~= world.data.gameObjectSpawns.length;
-        world.data.gameObjectSpawns ~= spawn;
+        world.worldData.gameObjectTemplates[entry] = GameObjectTemplate(entry: entry, type: GameObjectType.transport);
+        world.worldData.gameObjectCells[0][home] ~= world.worldData.gameObjectSpawns.length;
+        world.worldData.gameObjectSpawns ~= spawn;
         assert(!world.map(0).cellLoaded(home));
     }
     tickTo(1);

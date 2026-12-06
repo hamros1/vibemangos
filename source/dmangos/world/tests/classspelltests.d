@@ -106,8 +106,8 @@ private final class Arena
         s.baseDice[0] = 1;
         s.casting.rangeIndex = 1;
         s.casting.dmgClass = DamageClass.magic;
-        context.data.spells.byId[id] = s;
-        return context.data.spells.edit(id);
+        context.worldData.spells.byId[id] = s;
+        return context.worldData.spells.edit(id);
     }
 
     /// `spell`'s effect `i` an aura of `type` (on the effect's target).
@@ -124,7 +124,7 @@ private final class Arena
     /// The player casts `id` at `target` (0: itself), as the client asks.
     SpellCastResult cast_(uint id, ulong target = 0)
     {
-        return me.spells.castSpell(id in context.data.spells.byId, target ? SpellTargets(TargetFlags.unit, target)
+        return me.spells.castSpell(id in context.worldData.spells.byId, target ? SpellTargets(TargetFlags.unit, target)
             : SpellTargets(TargetFlags.self, player.guid), false, 0);
     }
 
@@ -244,8 +244,8 @@ unittest
     }
     with (a.spell(20647, SpellEffect.schoolDamage, ImplicitTarget.enemy, 0))
         casting.dmgClass = DamageClass.melee;
-    a.context.data.spellScriptNames[5308] = "spell_warrior_execute";
-    a.context.data.spellScriptNames[20647] = "spell_warrior_execute_damage";
+    a.context.worldData.spellScriptNames[5308] = "spell_warrior_execute";
+    a.context.worldData.spellScriptNames[20647] = "spell_warrior_execute_damage";
     a.foe.values.set!UNIT_FIELD_HEALTH(1500u);
     uint[2][] logs;
     foreach (attempt; 0 .. 30) // (until it is not dodged or missed)
@@ -326,7 +326,7 @@ unittest
     }
     with (a.spell(20187, SpellEffect.schoolDamage, ImplicitTarget.enemy, 20))
         casting.school = 1;
-    a.context.data.spellScriptNames[20271] = "spell_judgement";
+    a.context.worldData.spellScriptNames[20271] = "spell_judgement";
 
     a.cast_(20287);
     a.tick(2000);
@@ -385,7 +385,7 @@ unittest
         casting.spellFamilyName = 10;
         casting.spellFamilyFlags = 0x800000;
     }
-    a.context.data.spellScriptNames[20271] = "spell_judgement";
+    a.context.worldData.spellScriptNames[20271] = "spell_judgement";
     with (a.spell(20425, SpellEffect.dummy, ImplicitTarget.enemy, 20467)) // Judgement of Command, rank 1
     {
         casting.school = 1;
@@ -531,7 +531,7 @@ unittest
     }
     with (a.spell(14185, SpellEffect.dummy, ImplicitTarget.caster)) // Preparation: of no family
         recoveryTime = 600_000;
-    a.context.data.spellScriptNames[14185] = "spell_preparation";
+    a.context.worldData.spellScriptNames[14185] = "spell_preparation";
     a.cast_(1856);
     a.tick(1600);
     a.cast_(2094);
@@ -557,7 +557,7 @@ unittest
     }
     with (a.spell(31818, SpellEffect.energize, ImplicitTarget.caster, 0))
         miscValue[0] = Power.mana;
-    a.context.data.spellScriptNames[1454] = "spell_life_tap";
+    a.context.worldData.spellScriptNames[1454] = "spell_life_tap";
     a.player.values.set!UNIT_FIELD_MAXPOWER1(Power.mana, 1000u); // (a warrior's character, with mana)
     a.player.values.set!UNIT_FIELD_POWER1(Power.mana, 0u);
     const health = a.player.values.get!UNIT_FIELD_HEALTH;
@@ -594,7 +594,7 @@ unittest
     ignite.casting.procFlags = 0x10000;
     ignite.casting.procChance = 100;
     ignite.casting.spellFamilyName = 3;
-    a.context.data.spells.procEvents[11119] = SpellProcEvent(1 << 2, 0, [0, 0, 0], 0, 0x2);
+    a.context.worldData.spells.procEvents[11119] = SpellProcEvent(1 << 2, 0, [0, 0, 0], 0, 0x2);
     auto burn = a.spell(12654, SpellEffect.applyAura, ImplicitTarget.enemy);
     a.auraEffect(burn, 0, AuraType.periodicDamage, ImplicitTarget.enemy, 0);
     burn.casting.school = 2;
@@ -908,7 +908,7 @@ unittest
         procCharges = 4;
         durationIndex = 1;
     }
-    a.context.data.spells.procEvents[20925] = SpellProcEvent(0, 0, [0, 0, 0], 0, 0x40); // blocks only
+    a.context.worldData.spells.procEvents[20925] = SpellProcEvent(0, 0, [0, 0, 0], 0, 0x40); // blocks only
     a.cast_(20925);
     a.hero.read();
     a.swing(true, MeleeHitOutcome.normal, 10);
@@ -1031,7 +1031,7 @@ unittest
         procChance = 100; // (rank 5's)
     }
     a.spell(18350, SpellEffect.dummy, ImplicitTarget.caster);
-    a.context.data.spells.procEvents[20210] = SpellProcEvent(0, 10, [0xC0206000, 0xC0206000, 0xC0206000], 0, 0x2);
+    a.context.worldData.spells.procEvents[20210] = SpellProcEvent(0, 10, [0xC0206000, 0xC0206000, 0xC0206000], 0, 0x2);
     with (a.spell(20272, SpellEffect.energize, ImplicitTarget.caster, 0))
         miscValue[0] = Power.mana;
     auto sure = a.spell(90100, SpellEffect.applyAura, ImplicitTarget.caster);
@@ -1074,8 +1074,8 @@ unittest
         a.auraEffect(fortitude, 0, AuraType.modStat, ImplicitTarget.friend, 3, 2);
         fortitude.casting.durationIndex = 4;
     }
-    a.context.data.spells.chains[1243] = imported!"dmangos.world.spells".SpellChainNode(0, 1243, 1, 0);
-    a.context.data.spells.chains[1244] = imported!"dmangos.world.spells".SpellChainNode(1243, 1243, 2, 0);
+    a.context.worldData.spells.chains[1243] = imported!"dmangos.world.spells".SpellChainNode(0, 1243, 1, 0);
+    a.context.worldData.spells.chains[1244] = imported!"dmangos.world.spells".SpellChainNode(1243, 1243, 2, 0);
     a.cast_(1243);
     a.tick(1600);
     a.cast_(1244);
@@ -1174,11 +1174,11 @@ unittest
         stealth.casting.durationIndex = 4;
         stealth.recoveryTime = 10_000;
     }
-    a.context.data.spells.chains[1784] = imported!"dmangos.world.spells".SpellChainNode(0, 1784, 1, 0);
-    a.context.data.spells.chains[1785] = imported!"dmangos.world.spells".SpellChainNode(1784, 1784, 2, 0);
+    a.context.worldData.spells.chains[1784] = imported!"dmangos.world.spells".SpellChainNode(0, 1784, 1, 0);
+    a.context.worldData.spells.chains[1785] = imported!"dmangos.world.spells".SpellChainNode(1784, 1784, 2, 0);
     a.player.spells ~= [1784u, 1785u];
     a.spell(1856, SpellEffect.dummy, ImplicitTarget.caster);
-    a.context.data.spellScriptNames[1856] = "spell_vanish";
+    a.context.worldData.spellScriptNames[1856] = "spell_vanish";
     a.cast_(1785);
     a.me.auras.removeAura(a.player.auras.find(1785));
     assert(!a.me.spells.spellIsReady(1785));

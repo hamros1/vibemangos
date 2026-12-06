@@ -407,10 +407,10 @@ unittest
     enum uint animation = 55075, eligible = 90001, excluded = 90002;
     auto spell = testSpell(animation, SpellEffect.activateObject, ImplicitTarget.gameobjectScriptNearCaster, 0);
     spell.miscValue[0] = 3; // custom animation slot 2
-    context.data.spells.byId[animation] = spell;
-    context.data.spellScriptObjects[animation] = [SpellScriptObject(eligible, 0), SpellScriptObject(excluded, 1)];
+    context.worldData.spells.byId[animation] = spell;
+    context.worldData.spellScriptObjects[animation] = [SpellScriptObject(eligible, 0), SpellScriptObject(excluded, 1)];
     foreach (entry; [eligible, excluded])
-        context.data.gameObjectTemplates[entry] = GameObjectTemplate(entry: entry, type: GameObjectType.door);
+        context.worldData.gameObjectTemplates[entry] = GameObjectTemplate(entry: entry, type: GameObjectType.door);
     GameObject spawn(uint guid, uint entry, float x)
     {
         const row = GameObjectSpawn(guid: guid, entry: entry, x: x, y: origin.y, z: origin.z);
@@ -447,15 +447,15 @@ unittest
     auto npc = context.creatureFactory.make(&row);
     map.addObject(npc);
     assert(npc.ai.spellCaster(map));
-    assert(npc.ai.castSpell(context.data.spells.spell(animation), npc.guid, castTriggered));
+    assert(npc.ai.castSpell(context.worldData.spells.spell(animation), npc.guid, castTriggered));
     checkAnimation();
 
     auto owner = newCreationContext(db);
     context.nodeId = 1;
     owner.nodeId = 2;
-    owner.data.spells.byId[animation] = spell;
-    owner.data.spellScriptObjects[animation] = context.data.spellScriptObjects[animation];
-    owner.data.gameObjectTemplates[eligible] = context.data.gameObjectTemplates[eligible];
+    owner.worldData.spells.byId[animation] = spell;
+    owner.worldData.spellScriptObjects[animation] = context.worldData.spellScriptObjects[animation];
+    owner.worldData.gameObjectTemplates[eligible] = context.worldData.gameObjectTemplates[eligible];
     const remoteSpawn = GameObjectSpawn(guid: 10, entry: eligible, x: 101, y: origin.y, z: origin.z);
     auto remote = owner.objectFactory.make(remoteSpawn);
     auto to = owner.map(0);
@@ -484,7 +484,7 @@ unittest
     quest.reqCreatureOrGoId[0] = -cast(int) eligible;
     quest.reqCreatureOrGoCount[0] = 2;
     quest.reqSpellCast[0] = animation;
-    context.data.quests.quests[quest.id] = quest;
+    context.worldData.quests.quests[quest.id] = quest;
     player.values.set!PLAYER_QUEST_LOG_1_1(quest.id);
     player.questStatus[quest.id] = QuestStatus(quest.id, QuestState.incomplete);
     client.write(Opcode.CMSG_CAST_SPELL, packet.data);
@@ -517,7 +517,7 @@ unittest
     tooFar.x += 10;
     owner.remoteSpells.gameObjectSpellArrived(1, tooFar);
     assert(witness.read().length == 0 && replies.length == 1, "the owner checks current range");
-    assert(npc.ai.castSpell(context.data.spells.spell(animation), npc.guid, castTriggered));
+    assert(npc.ai.castSpell(context.worldData.spells.spell(animation), npc.guid, castTriggered));
     assert(requests.length == 2 && requests[1].triggered && requests[1].caster == npc.guid);
     owner.remoteSpells.gameObjectSpellArrived(1, requests[1]);
     checkRemoteAnimation();
@@ -536,8 +536,8 @@ unittest
     {
         node.client.spellRadii = typeof(node.client.spellRadii).parse(buildDbc(spellRadiusFormat,
             [[1u, floatBits(4), 0, 0]]), "SpellRadius.dbc");
-        node.data.spells.byId[eruption] = mixed;
-        node.data.spellScriptObjects[eruption] = [SpellScriptObject(eligible, 0), SpellScriptObject(excluded, 2)];
+        node.worldData.spells.byId[eruption] = mixed;
+        node.worldData.spellScriptObjects[eruption] = [SpellScriptObject(eligible, 0), SpellScriptObject(excluded, 2)];
     }
     player.spells ~= eruption;
     player.values.set!UNIT_FIELD_HEALTH(10);
@@ -578,8 +578,8 @@ unittest
         state.miscValue[0] = cast(int) action;
         foreach (node; [context, owner])
         {
-            node.data.spells.byId[id] = state;
-            node.data.spellScriptObjects[id] = [SpellScriptObject(eligible, 0)];
+            node.worldData.spells.byId[id] = state;
+            node.worldData.spellScriptObjects[id] = [SpellScriptObject(eligible, 0)];
         }
         player.spells ~= id;
         const before = requests.length;
@@ -671,26 +671,26 @@ unittest
         aura.casting.stackAmount = 3;
         aura.casting.school = 1;
         aura.casting.attributesEx3 |= spellAttrEx3AlwaysHit;
-        node.data.spells.byId[ward] = aura;
+        node.worldData.spells.byId[ward] = aura;
         auto healing = testSpell(heal, SpellEffect.heal, ImplicitTarget.unitScriptNearCaster, 20);
         healing.attributesEx2 |= spellAttrEx2CantCrit;
         healing.casting.school = 1;
-        node.data.spells.byId[heal] = healing;
-        node.data.spellScriptTargets[ward] = node.data.spellScriptTargets[heal] = [creatureInnkeeper];
+        node.worldData.spells.byId[heal] = healing;
+        node.worldData.spellScriptTargets[ward] = node.worldData.spellScriptTargets[heal] = [creatureInnkeeper];
         aura.id = groupWard;
         aura.implicitTargetA[0 .. 2] = ImplicitTarget.casterSource;
         aura.casting.implicitTargetB[0 .. 2] = ImplicitTarget.enumUnitsScriptAoeAtSrcLoc;
         aura.casting.radiusIndex[0 .. 2] = 1;
         aura.casting.maxAffectedTargets = 2;
-        node.data.spells.byId[groupWard] = aura;
-        node.data.spellScriptTargets[groupWard] = [creatureInnkeeper];
+        node.worldData.spells.byId[groupWard] = aura;
+        node.worldData.spellScriptTargets[groupWard] = [creatureInnkeeper];
         aura.id = groundWard;
         aura.implicitTargetA[0 .. 2] = ImplicitTarget.database;
         aura.casting.implicitTargetB[0 .. 2] = ImplicitTarget.enumUnitsScriptAoeAtDestLoc;
         aura.casting.speed = 10;
-        node.data.spells.byId[groundWard] = aura;
-        node.data.spellScriptTargets[groundWard] = [creatureInnkeeper];
-        node.data.spellTargets[groundWard] = SpellTarget(0, ground);
+        node.worldData.spells.byId[groundWard] = aura;
+        node.worldData.spellScriptTargets[groundWard] = [creatureInnkeeper];
+        node.worldData.spellTargets[groundWard] = SpellTarget(0, ground);
     }
 
     auto caster = loggedIn(source, db, 7, "Anduin", at);
@@ -750,20 +750,20 @@ unittest
     assert(npcCaster.ai.spellCaster(from));
     remote.values.set!UNIT_FIELD_MAXHEALTH(100u);
     remote.values.set!UNIT_FIELD_HEALTH(40u);
-    assert(npcCaster.ai.castSpell(source.data.spells.spell(heal), npcCaster.guid, castTriggered));
+    assert(npcCaster.ai.castSpell(source.worldData.spells.spell(heal), npcCaster.guid, castTriggered));
     assert(requests.length == 2 && requests[1].target == remote.guid && requests[1].caster == npcCaster.guid);
     remote.movement.position.x = at.x + 10;
     owner.remoteSpells.areaDamageArrived(1, requests[1]);
     assert(remote.values.get!UNIT_FIELD_HEALTH == 40u && results.length == 2, "owner checks current range");
     remote.movement.position.x = at.x + 3;
-    assert(npcCaster.ai.castSpell(source.data.spells.spell(heal), npcCaster.guid, castTriggered));
+    assert(npcCaster.ai.castSpell(source.worldData.spells.spell(heal), npcCaster.guid, castTriggered));
     assert(requests.length == 3);
     owner.remoteSpells.areaDamageArrived(1, requests[2]);
     owner.remoteSpells.areaDamageArrived(1, requests[2]);
     assert(remote.values.get!UNIT_FIELD_HEALTH == 60u && results.length == 3);
 
     auto overTargetLimit = npc(source, 91004, creatureInnkeeper, 5);
-    assert(npcCaster.ai.castSpell(source.data.spells.spell(groupWard), wrong.guid, 0));
+    assert(npcCaster.ai.castSpell(source.worldData.spells.spell(groupWard), wrong.guid, 0));
     assert(requests.length == 4 && requests[3].creatureCast && requests[3].target == remote.guid);
     assert(farther.auras.find(groupWard) && !overTargetLimit.auras.find(groupWard), "one cap across both nodes");
     remote.movement.position.z += 15;
@@ -805,7 +805,7 @@ unittest
     aura = atImpact.auras.find(groundWard);
     assert(aura && aura.effects == 3 && aura.stacks == 1 && !farther.auras.find(groundWard));
 
-    auto aimed = cast(SpellInfo) *source.data.spells.spell(groundWard);
+    auto aimed = cast(SpellInfo) *source.worldData.spells.spell(groundWard);
     aimed.implicitTargetA[0 .. 2] = ImplicitTarget.locationCasterDest;
     aimed.casting.rangeIndex = 2;
     auto target = SpellTargets(TargetFlags.destLocation, 0);
@@ -837,8 +837,8 @@ unittest
     damageSpell.casting.speed = 2;
     damageSpell.casting.attributesEx3 |= spellAttrEx3AlwaysHit;
     damageSpell.attributesEx2 |= spellAttrEx2CantCrit;
-    source.data.spells.byId[bolt] = damageSpell;
-    source.data.spellScriptTargets[bolt] = [creatureInnkeeper];
+    source.worldData.spells.byId[bolt] = damageSpell;
+    source.worldData.spellScriptTargets[bolt] = [creatureInnkeeper];
     player.spells ~= bolt;
     player.damageMods.threat[1] = 2;
     auto blocker = npc(owner, 91006, creatureInnkeeper, 2);
@@ -941,9 +941,9 @@ unittest
     {
         node.client.spellDurations = typeof(node.client.spellDurations).parse(buildDbc(spellDurationFormat,
             [[1u, 3000, 0, 3000]]), "SpellDuration.dbc");
-        node.data.spells.byId[mend] = spell;
-        node.data.spellScriptTargets[mend] = [creatureTrainer];
-        node.data.spellScriptTargetMasks[mend][creatureTrainer] = 0b001;
+        node.worldData.spells.byId[mend] = spell;
+        node.worldData.spellScriptTargets[mend] = [creatureTrainer];
+        node.worldData.spellScriptTargetMasks[mend][creatureTrainer] = 0b001;
     }
     auto client = loggedIn(source, db, 7, "Anduin", origin);
     auto player = cast(Player) client.session.state;
@@ -968,7 +968,7 @@ unittest
     quest.reqCreatureOrGoId[0] = creatureTrainer;
     quest.reqCreatureOrGoCount[0] = 2;
     quest.reqSpellCast[0] = mend;
-    source.data.quests.quests[quest.id] = quest;
+    source.worldData.quests.quests[quest.id] = quest;
     player.values.set!PLAYER_QUEST_LOG_1_1(quest.id);
     player.questStatus[quest.id] = QuestStatus(quest.id, QuestState.incomplete);
 
@@ -988,11 +988,11 @@ unittest
         return true;
     };
     bool added;
-    target.receiveAura(makeAura(owner.data.spells.spell(mend), 900, 1, 3000, true, [10, 0, 0]), to, added);
+    target.receiveAura(makeAura(owner.worldData.spells.spell(mend), 900, 1, 3000, true, [10, 0, 0]), to, added);
     ByteWriter castPacket;
     castPacket.put(mend);
     SpellTargets(TargetFlags.self, 0).write(castPacket);
-    assert(source.remoteSpells.namedCreatureChannel(source.data.spells.spell(mend)) == 0);
+    assert(source.remoteSpells.namedCreatureChannel(source.worldData.spells.spell(mend)) == 0);
     client.write(Opcode.CMSG_CAST_SPELL, castPacket.data);
     assert(player.values.get!UNIT_FIELD_CHANNEL_OBJECT == target.guid, "the caster starts on its selected creature");
     assert(target.auras.find(mend, player.guid), "the selected creature's owner installs the aura");
@@ -1030,7 +1030,7 @@ unittest
     target.movement.position = inRange;
     from.replicaCreated(2, cell, target.guid, encodeState(target, 0));
 
-    assert(healer.ai.castSpell(source.data.spells.spell(mend), healer.guid, 0));
+    assert(healer.ai.castSpell(source.worldData.spells.spell(mend), healer.guid, 0));
     assert(healer.values.get!UNIT_FIELD_CHANNEL_OBJECT == target.guid && target.auras.find(mend, healer.guid));
     assert(target.auras.find(mend, healer.guid).effects == 0b110);
     target.updateAuras(to, 1000);
@@ -1047,9 +1047,9 @@ unittest
     assert(target.values.get!UNIT_FIELD_HEALTH == 80);
     auto successor = newCreationContext(db);
     successor.nodeId = 3;
-    successor.data.spells.byId[mend] = spell;
-    successor.data.spellScriptTargets[mend] = [creatureTrainer];
-    successor.data.spellScriptTargetMasks[mend][creatureTrainer] = 0b001;
+    successor.worldData.spells.byId[mend] = spell;
+    successor.worldData.spellScriptTargets[mend] = [creatureTrainer];
+    successor.worldData.spellScriptTargetMasks[mend][creatureTrainer] = 0b001;
     successor.client.spellDurations = owner.client.spellDurations;
     db.insertCreatureSpawn(row);
     auto destination = successor.map(0);
@@ -1143,8 +1143,8 @@ unittest
             [[1u, 10_000, 0, 10_000]]), "SpellDuration.dbc");
         node.client.spellRadii = typeof(node.client.spellRadii).parse(buildDbc(spellRadiusFormat,
             [[1u, floatBits(6), 0, 0]]), "SpellRadius.dbc");
-        node.data.creatureTemplates.edit(creatureTrainer).faction = 14;
-        node.data.creatureTemplates.edit(creatureInnkeeper).mechanicImmuneMask = 1u << (stunMechanic - 1);
+        node.worldData.creatureTemplates.edit(creatureTrainer).faction = 14;
+        node.worldData.creatureTemplates.edit(creatureInnkeeper).mechanicImmuneMask = 1u << (stunMechanic - 1);
         auto spell = testSpell(strike, SpellEffect.schoolDamage, ImplicitTarget.unitScriptNearCaster, 20);
         spell.effect[1 .. 3] = SpellEffect.applyAura;
         spell.implicitTargetA[1 .. 3] = ImplicitTarget.unitScriptNearCaster;
@@ -1158,15 +1158,15 @@ unittest
         spell.casting.school = 1;
         spell.attributesEx2 |= spellAttrEx2CantCrit;
         spell.casting.attributesEx3 |= spellAttrEx3AlwaysHit;
-        node.data.spells.byId[strike] = spell;
-        node.data.spellScriptTargets[strike] = [creatureInnkeeper];
+        node.worldData.spells.byId[strike] = spell;
+        node.worldData.spellScriptTargets[strike] = [creatureInnkeeper];
         spell.id = cone;
         spell.implicitTargetA[] = ImplicitTarget.enumUnitsScriptInCone60;
         spell.casting.radiusIndex[] = 1;
-        node.data.spells.byId[cone] = spell;
-        node.data.spellScriptTargets[cone] = [creatureInnkeeper];
-        node.data.spells.chains[cone] = SpellChainNode(strike, strike, 2, 0);
-        node.data.spellConeDegrees[strike] = -50;
+        node.worldData.spells.byId[cone] = spell;
+        node.worldData.spellScriptTargets[cone] = [creatureInnkeeper];
+        node.worldData.spells.chains[cone] = SpellChainNode(strike, strike, 2, 0);
+        node.worldData.spellConeDegrees[strike] = -50;
     }
     Creature npc(WorldContext world, uint id, uint entry, float x)
     {
@@ -1193,7 +1193,7 @@ unittest
         return true;
     };
     assert(caster.ai.spellCaster(source.map(0)));
-    assert(caster.ai.castSpell(source.data.spells.spell(strike), caster.guid, castTriggered));
+    assert(caster.ai.castSpell(source.worldData.spells.spell(strike), caster.guid, castTriggered));
     assert(requests.length == 1 && requests[0].effect == 0 && requests[0].auraMs == 10_000);
     owner.remoteSpells.areaDamageArrived(1, requests[0]);
     owner.remoteSpells.areaDamageArrived(1, requests[0]);
@@ -1204,30 +1204,30 @@ unittest
 
     auto rear = npc(owner, 91012, creatureInnkeeper, at.x - 3);
     source.map(0).replicaCreated(2, cellKeyAt(at.x - 3, at.y), rear.guid, encodeState(rear, 0));
-    assert(caster.ai.castSpell(source.data.spells.spell(cone), caster.guid, castTriggered));
+    assert(caster.ai.castSpell(source.worldData.spells.spell(cone), caster.guid, castTriggered));
     assert(requests.length == 2 && requests[1].target == rear.guid, "the first rank sets the rear-facing cone");
     rear.movement.position.x = at.x + 3; // still within the radius, but now outside the cone
     owner.remoteSpells.areaDamageArrived(1, requests[1]);
     assert(rear.values.get!UNIT_FIELD_HEALTH == health && !rear.auras.find(cone));
     assert(replies.length == 2 && replies[1].miss == SpellMissInfo.evade);
     rear.movement.position.x = at.x - 3;
-    assert(caster.ai.castSpell(source.data.spells.spell(cone), caster.guid, castTriggered));
+    assert(caster.ai.castSpell(source.worldData.spells.spell(cone), caster.guid, castTriggered));
     assert(requests.length == 3 && requests[2].target == rear.guid);
     owner.remoteSpells.areaDamageArrived(1, requests[2]);
     assert(rear.values.get!UNIT_FIELD_HEALTH == health - 20 && rear.auras.find(cone));
 
     target.auras.remove(aura, target.values);
     foreach (node; [source, owner])
-        node.data.spellScriptTargetMasks[strike][creatureInnkeeper] = 0b110;
-    assert(caster.ai.castSpell(source.data.spells.spell(strike), caster.guid, castTriggered));
+        node.worldData.spellScriptTargetMasks[strike][creatureInnkeeper] = 0b110;
+    assert(caster.ai.castSpell(source.worldData.spells.spell(strike), caster.guid, castTriggered));
     assert(requests.length == 4 && requests[3].effect == 0);
     owner.remoteSpells.areaDamageArrived(1, requests[3]);
     assert(target.values.get!UNIT_FIELD_HEALTH == health - 40 && target.auras.find(strike) is null,
         "the database can exclude all attached auras while retaining damage");
 
     foreach (node; [source, owner])
-        node.data.spellScriptTargetMasks[strike][creatureInnkeeper] = 0b101;
-    assert(caster.ai.castSpell(source.data.spells.spell(strike), caster.guid, castTriggered));
+        node.worldData.spellScriptTargetMasks[strike][creatureInnkeeper] = 0b101;
+    assert(caster.ai.castSpell(source.worldData.spells.spell(strike), caster.guid, castTriggered));
     assert(requests.length == 5 && requests[4].effect == 1, "the allowed aura becomes the routed effect");
     owner.remoteSpells.areaDamageArrived(1, requests[4]);
     owner.remoteSpells.areaDamageArrived(1, requests[4]);
@@ -1267,16 +1267,16 @@ unittest
         mark.casting.durationIndex = 1;
         mark.casting.stackAmount = 3;
         mark.casting.applyAuraName[0] = AuraType.modStat;
-        node.data.spells.byId[buff] = mark;
+        node.worldData.spells.byId[buff] = mark;
         auto command = testSpell(scripted, SpellEffect.scriptEffect, ImplicitTarget.unitScriptNearCaster, 0);
         command.casting.attributesEx3 |= spellAttrEx3AlwaysHit;
-        node.data.spells.byId[scripted] = command;
-        node.data.spellScriptTargets[scripted] = [creatureInnkeeper];
-        node.data.dbScripts.add(DbScriptType.spell, DbScriptStep(id: scripted, command: ScriptCommand.castSpell,
+        node.worldData.spells.byId[scripted] = command;
+        node.worldData.spellScriptTargets[scripted] = [creatureInnkeeper];
+        node.worldData.dbScripts.add(DbScriptType.spell, DbScriptStep(id: scripted, command: ScriptCommand.castSpell,
             datalong: buff, dataFlags: ScriptFlag.reverseDirection | ScriptFlag.sourceTargetsSelf));
-        node.data.spells.byId[casterOnly] = testSpell(casterOnly, SpellEffect.scriptEffect, ImplicitTarget.unitScriptNearCaster, 0);
-        node.data.spellScriptTargets[casterOnly] = [creatureInnkeeper];
-        node.data.dbScripts.add(DbScriptType.spell, DbScriptStep(id: casterOnly, command: ScriptCommand.castSpell,
+        node.worldData.spells.byId[casterOnly] = testSpell(casterOnly, SpellEffect.scriptEffect, ImplicitTarget.unitScriptNearCaster, 0);
+        node.worldData.spellScriptTargets[casterOnly] = [creatureInnkeeper];
+        node.worldData.dbScripts.add(DbScriptType.spell, DbScriptStep(id: casterOnly, command: ScriptCommand.castSpell,
             datalong: buff, dataFlags: ScriptFlag.sourceTargetsSelf));
     }
 
@@ -1327,7 +1327,7 @@ unittest
     assert(player.auras.find(buff), "the caster can still run its own steps");
 
     assert(npc.ai.spellCaster(source.map(0)));
-    assert(npc.ai.castSpell(source.data.spells.spell(scripted), npc.guid, castTriggered));
+    assert(npc.ai.castSpell(source.worldData.spells.spell(scripted), npc.guid, castTriggered));
     assert(requests.length == 2 && requests[1].caster == npc.guid && requests[1].target == target.guid);
     owner.remoteSpells.areaDamageArrived(1, requests[1]);
     aura = target.auras.find(buff);

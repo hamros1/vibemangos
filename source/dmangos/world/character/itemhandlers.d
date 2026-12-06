@@ -1153,7 +1153,7 @@ unittest
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
-    context.data.npcs.vendors[creatureInnkeeper] = [VendorItem(itemJerky, 3, 600, 0, 0)]; // three lots, then sold out
+    context.worldData.npcs.vendors[creatureInnkeeper] = [VendorItem(itemJerky, 3, 600, 0, 0)]; // three lots, then sold out
     void setup(ref CharacterData c)
     {
         c.money = 60;
@@ -1217,16 +1217,16 @@ unittest
     auto context = newCreationContext(db);
     import dmangos.world.data.worlddata : ItemTemplate;
 
-    ItemTemplate paper = cast() context.data.items[itemJerky];
+    ItemTemplate paper = cast() context.worldData.items[itemJerky];
     paper.entry = 5042;
     paper.flags = 0x200;
     paper.stackable = 20;
-    context.data.items[5042] = paper;
+    context.worldData.items[5042] = paper;
     ItemTemplate gift = paper;
     gift.entry = 5043;
     gift.flags = 0;
     gift.stackable = 1;
-    context.data.items[5043] = gift;
+    context.worldData.items[5043] = gift;
     void setup(ref CharacterData c)
     {
         c.items = [ItemRecord(0, 23, 500, itemSword, 0, 0, 1, 0, "", 0, "", 0, 20),

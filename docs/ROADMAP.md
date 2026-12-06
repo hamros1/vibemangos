@@ -15,7 +15,7 @@
   deprecated alias, its uses renamed where the compiler reports them), and ratcheted so the old spelling cannot come
   back. In order: (done 2026-12-06) `WorldSession.state` and `Character.state` → `worldState`; the state's accessor
   `state` (`Inhabitant`, `Character`, `WorldSession`), then `session.inWorld` → `session.character`; (done 2026-12-06) `Character.player` → `state`; (done 2026-12-06) `SpellData.spells` → `byId`, with
-  `spell(id)`/`edit(id)`; the world's data `worldData` and the context `context` only, a map `map`; accessors for the
+  `spell(id)`/`edit(id)`; the world's data `worldData` (done 2026-12-06: `WorldContext.data` gone) and the context `context` only, a map `map`; accessors for the
   update fields game code reads, raw `values` counted; `Player` → `PlayerState` last; `imported!` only where an
   import cycle needs it.
   Then, for a reader without help (each ratcheted where it can be counted):

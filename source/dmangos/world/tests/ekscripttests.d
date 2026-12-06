@@ -29,23 +29,23 @@ unittest
     context.clock = () => now;
     enum uint miranEntry = 1379, raiderEntry = 2149, quest = 309;
     const at = Position(-8949.95f, -132.49f, 83.53f);
-    auto miran = cast() context.data.creatureTemplates[creatureInnkeeper];
+    auto miran = cast() context.worldData.creatureTemplates[creatureInnkeeper];
     miran.entry = miranEntry;
     miran.npcFlags = 2;
-    context.data.creatureTemplates[miranEntry] = miran;
-    auto raider = cast() context.data.creatureTemplates[creatureInnkeeper];
+    context.worldData.creatureTemplates[miranEntry] = miran;
+    auto raider = cast() context.worldData.creatureTemplates[creatureInnkeeper];
     raider.entry = raiderEntry;
     raider.npcFlags = 0;
-    context.data.creatureTemplates[raiderEntry] = raider;
-    context.data.creatureScriptNames[miranEntry] = "npc_miran";
+    context.worldData.creatureTemplates[raiderEntry] = raider;
+    context.worldData.creatureScriptNames[miranEntry] = "npc_miran";
     Waypoint[] path;
     foreach (i; 0 .. 24)
         path ~= Waypoint(Location(at.x + 4 + (i % 2) * 2, at.y + (i % 3) * 2, at.z));
-    context.data.escortPaths[miranEntry] = path;
+    context.worldData.escortPaths[miranEntry] = path;
     Quest q = {id: quest, method: 2, maxLevel: 60, title: "Protecting the Shipment"};
     q.specialFlags = 0x2;
-    context.data.quests.quests[quest] = q;
-    context.data.quests.creatureStarts[miranEntry] = [quest];
+    context.worldData.quests.quests[quest] = q;
+    context.worldData.quests.creatureStarts[miranEntry] = [quest];
 
     auto hero = loggedIn(context, db, 7, "Varian", at, AccountLevel.player, raceHuman, mapEasternKingdoms, 20);
     hero.read();
@@ -99,15 +99,15 @@ unittest
     context.clock = () => now;
     enum uint bartlebyEntry = 6090, quest = 1640;
     const at = Position(-8949.95f, -132.49f, 83.53f);
-    auto bartleby = cast() context.data.creatureTemplates[creatureInnkeeper];
+    auto bartleby = cast() context.worldData.creatureTemplates[creatureInnkeeper];
     bartleby.entry = bartlebyEntry;
     bartleby.npcFlags = 2;
-    context.data.creatureTemplates[bartlebyEntry] = bartleby;
-    context.data.creatureScriptNames[bartlebyEntry] = "npc_bartleby";
+    context.worldData.creatureTemplates[bartlebyEntry] = bartleby;
+    context.worldData.creatureScriptNames[bartlebyEntry] = "npc_bartleby";
     Quest q = {id: quest, method: 2, maxLevel: 60, title: "Beat Bartleby"};
     q.specialFlags = 0x2;
-    context.data.quests.quests[quest] = q;
-    context.data.quests.creatureStarts[bartlebyEntry] = [quest];
+    context.worldData.quests.quests[quest] = q;
+    context.worldData.quests.creatureStarts[bartlebyEntry] = [quest];
 
     auto hero = loggedIn(context, db, 7, "Varian", at, AccountLevel.player, raceHuman, mapEasternKingdoms, 20);
     hero.read();

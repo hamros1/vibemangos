@@ -329,7 +329,7 @@ unittest
     right.read();
 
     teammate.read();
-    a.data.serverStrings[605] = "$n captured the Horde flag!";
+    a.worldData.serverStrings[605] = "$n captured the Horde flag!";
     match.message(605, ChatType.CHAT_MSG_BG_SYSTEM_ALLIANCE, scout);
     foreach (i, user; [&left, &right, &teammate])
     {
@@ -405,7 +405,7 @@ unittest
         config.realmId = id;
         config.battlegroup = "Emberstorm";
         config.battlegroundScoreStatistics = true;
-        w.context = new WorldContext(config, w.db, fixture.context.data, fixture.context.client, null, pool);
+        w.context = new WorldContext(config, w.db, fixture.context.worldData, fixture.context.client, null, pool);
         w.now = fixture.now;
         w.context.realmDisplayName = id == 1 ? "First" : "Second";
         return w;
@@ -421,7 +421,7 @@ unittest
         auto me = user.session.character;
         const entry = i == 0 ? 14981u : 2804u;
         ulong guid;
-        foreach (ref s; fixture.context.data.creatureSpawns)
+        foreach (ref s; fixture.context.worldData.creatureSpawns)
             if (s.map == 0 && s.entry == entry)
             {
                 guid = makeGuid(HighGuid.unit,s.entry,s.guid);

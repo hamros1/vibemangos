@@ -509,8 +509,8 @@ unittest
     context.clock = () => now;
     // A guard in the Deadmines, as the open world's innkeeper.
     const guardAt = Position(-20, -383, 61);
-    context.data.creatureSpawns ~= CreatureSpawn(90900, creatureInnkeeper, mapDeadmines, guardAt.x, guardAt.y, guardAt.z);
-    context.data.creatureCells[mapDeadmines][cellKeyAt(guardAt.x, guardAt.y)] ~= context.data.creatureSpawns.length - 1;
+    context.worldData.creatureSpawns ~= CreatureSpawn(90900, creatureInnkeeper, mapDeadmines, guardAt.x, guardAt.y, guardAt.z);
+    context.worldData.creatureCells[mapDeadmines][cellKeyAt(guardAt.x, guardAt.y)] ~= context.worldData.creatureSpawns.length - 1;
     const at = Position(-8949.95f, -132.49f, 83.53f, 1.97f);
     auto anduin = loggedIn(context, db, 7, "Anduin", at, AccountLevel.administrator, raceHuman, mapEasternKingdoms, 60);
     anduin.read();

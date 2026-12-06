@@ -219,8 +219,8 @@ unittest
             character.account = id == alt ? bot : id;
             db.loadable[id] = character;
         }
-        world.data.items.edit(itemSword).details.sellPrice = 100;
-        const proto = &world.data.items[itemSword];
+        world.worldData.items.edit(itemSword).details.sellPrice = 100;
+        const proto = &world.worldData.items[itemSword];
         AuctionRecord playerAuction(uint owner, uint start, uint buyout, uint bidder = 0, uint bid = 0)
         {
             auto item = new Item(world.nextItemGuid(), proto, owner);

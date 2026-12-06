@@ -146,11 +146,11 @@ unittest
     auto db = newDatabase();
     auto context = newCreationContext(db);
     enum uint bagEntry = 91_401, wearAll = 91_402, wearHand = 91_403;
-    context.data.items[bagEntry] = context.data.items[itemQuiver];
-    context.data.items.edit(bagEntry).entry = bagEntry;
-    context.data.items.edit(bagEntry).itemClass = 1; // a container, for anything
-    context.data.items.edit(bagEntry).subClass = 0;
-    with (context.data.spells)
+    context.worldData.items[bagEntry] = context.worldData.items[itemQuiver];
+    context.worldData.items.edit(bagEntry).entry = bagEntry;
+    context.worldData.items.edit(bagEntry).itemClass = 1; // a container, for anything
+    context.worldData.items.edit(bagEntry).subClass = 0;
+    with (context.worldData.spells)
     {
         byId[wearAll] = testSpell(wearAll, SpellEffect.durabilityDamage, 1, 5);
         byId.edit(wearAll).miscValue[0] = -2; // all worn and carried
@@ -169,14 +169,14 @@ unittest
     assert(carried !is null && carried.durability == 20);
     anduin.read();
 
-    me.spells.castSpell(context.data.spells.spell(wearAll), SpellTargets(TargetFlags.self, 0), true, 0);
+    me.spells.castSpell(context.worldData.spells.spell(wearAll), SpellTargets(TargetFlags.self, 0), true, 0);
     assert(worn.durability == 15 && carried.durability == 15, "worn and in the bag");
     auto r = ByteReader(bodyOf(anduin.read(), Opcode.SMSG_SPELLLOGEXECUTE));
     assert(r.readPackedGuid == me.state.guid && r.read!uint == wearAll && r.read!uint == 1
         && r.read!uint == SpellEffect.durabilityDamage && r.read!uint == 1);
     assert(r.read!ulong == me.state.guid && r.read!int == -1 && r.read!int == 5 && r.empty);
 
-    me.spells.castSpell(context.data.spells.spell(wearHand), SpellTargets(TargetFlags.self, 0), true, 0);
+    me.spells.castSpell(context.worldData.spells.spell(wearHand), SpellTargets(TargetFlags.self, 0), true, 0);
     assert(worn.durability == 5 && carried.durability == 15, "half of its most, the main hand only");
 
     // The spirit healer's quarter: what is in the bag too (five points of twenty).

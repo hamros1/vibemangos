@@ -1262,7 +1262,7 @@ unittest
         context.update(now);
     }
 
-    context.data.xpForNextLevel = [0, 400];
+    context.worldData.xpForNextLevel = [0, 400];
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(0, 0, 0));
     auto me = cast(Player) anduin.session.state; // the test changes the player directly
     tick(Duration.zero);
@@ -1398,8 +1398,8 @@ unittest
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
-    context.data.pageTexts[1] = PageText("Dear sir,", 2);
-    context.data.pageTexts[2] = PageText("Yours.", 0);
+    context.worldData.pageTexts[1] = PageText("Dear sir,", 2);
+    context.worldData.pageTexts[2] = PageText("Yours.", 0);
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     anduin.read();
     ByteWriter w;
@@ -1564,7 +1564,7 @@ unittest
             [ability(1, apprentice, 0), ability(2, recipe, 1)]), "SkillLineAbility.dbc");
         buildIndexes();
     }
-    with (context.data.spells)
+    with (context.worldData.spells)
     {
         byId[apprentice] = testSpell(apprentice, SpellEffect.dummy, 1, 0);
         byId.edit(apprentice).effect[1] = SpellEffect.skill;

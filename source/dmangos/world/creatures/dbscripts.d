@@ -533,7 +533,7 @@ mixin template DbScriptRunner()
             return;
         lastCreatureStep[peer] = message.sequence;
         const type = cast(DbScriptType) message.table;
-        foreach (ref step; data.dbScripts.steps(type, message.script))
+        foreach (ref step; worldData.dbScripts.steps(type, message.script))
         {
             if (step.fingerprint != message.fingerprint)
                 continue;
@@ -603,7 +603,7 @@ mixin template DbScriptRunner()
     {
         if (map is null || id == 0)
             return false;
-        const steps = data.dbScripts.steps(type, id);
+        const steps = worldData.dbScripts.steps(type, id);
         if (steps.length == 0)
             return false;
         if (unique != ScriptUnique.no)
@@ -855,7 +855,7 @@ mixin template DbScriptRunner()
                 const id = reader.read!uint, fingerprint = reader.read!uint, started = reader.read!long;
                 const source = reader.read!ulong, target = reader.read!ulong, anchor = reader.read!ulong;
                 const waitForSource = reader.read!bool, waitForTarget = reader.read!bool;
-                const steps = type <= DbScriptType.max ? data.dbScripts.steps(type, id) : null;
+                const steps = type <= DbScriptType.max ? worldData.dbScripts.steps(type, id) : null;
                 if (row.cursor >= steps.length || fingerprint != outdoorScriptFingerprint(steps))
                 {
                     warning!"outdoor script %s changed while pending; discarding checkpoint"(id);
@@ -931,7 +931,7 @@ mixin template DbScriptRunner()
         const source = r.read!ulong, target = r.read!ulong, anchor = r.read!ulong;
         if (type > DbScriptType.max || (anchor != source && anchor != target))
             return;
-        const steps = data.dbScripts.steps(type, migrant.spawn);
+        const steps = worldData.dbScripts.steps(type, migrant.spawn);
         if (next >= steps.length)
             return;
         auto run = new ScriptRun(type, migrant.spawn, mapId, 0, source, target, steps);
@@ -999,7 +999,7 @@ mixin template DbScriptRunner()
             auto copy = dungeons.instanceMap(instance);
             if (copy is null || copy.id != mapId || type > DbScriptType.max)
                 continue;
-            const steps = data.dbScripts.steps(type, id);
+            const steps = worldData.dbScripts.steps(type, id);
             if (next >= steps.length)
                 continue;
             auto run = new ScriptRun(type, id, mapId, instance, source, target, steps);
@@ -1246,7 +1246,7 @@ mixin template DbScriptRunner()
             database.retireOutdoorSummon(config.realmId, request);
             return;
         }
-        const proto = payload.entry in data.gameObjectTemplates;
+        const proto = payload.entry in worldData.gameObjectTemplates;
         const at = payload.at;
         if (payload.expiresAt <= unixTime || proto is null || !recovery.durableOutdoorObject(where, proto.type)
             || cellKeyAt(at.x, at.y) != request.home || !client.isValidMapCoord(where.id, at.x, at.y, at.z, at.orientation))
@@ -1282,8 +1282,8 @@ mixin template DbScriptRunner()
         const counter = counterOf(action.guid);
         if (action.guid && scriptGameObjectGuid(counter, where.id) == action.guid)
         {
-            const spawn = &data.gameObjectSpawns[gameObjectSpawnIndex[counter]];
-            const proto = spawn.entry in data.gameObjectTemplates;
+            const spawn = &worldData.gameObjectSpawns[gameObjectSpawnIndex[counter]];
+            const proto = spawn.entry in worldData.gameObjectTemplates;
             const staticDespawn = request.kind == OutdoorSummonKind.staticDespawn;
             if (proto !is null && cellKeyAt(spawn.x, spawn.y) == request.home
                 && (staticDespawn ? recovery.durableStaticDespawn(*spawn, *proto) : recovery.durableScriptedSpawn(*spawn, *proto)))
@@ -1434,7 +1434,7 @@ mixin template DbScriptRunner()
         bool publish;
         if (door is null && state.expiresAt > unixTime)
             if (const spawn = gameObjectSpawnOf(counterOf(checkpoint.actor)))
-                if (const proto = spawn.entry in data.gameObjectTemplates)
+                if (const proto = spawn.entry in worldData.gameObjectTemplates)
                     if (proto.type == GameObjectType.button && recovery.durableScriptedSpawn(*spawn, *proto) && spawn.map == where.id
                         && cellKeyAt(spawn.x, spawn.y) == checkpoint.home
                         && scriptGameObjectGuid(spawn.guid, where.id) == checkpoint.actor)
@@ -1487,7 +1487,7 @@ mixin template DbScriptRunner()
     /// Run the immediate, target-only spell steps on the map that owns the target.
     package(dmangos.world) void applyTargetSpellScript(uint spell, Map map, ulong caster, ulong target)
     {
-        foreach (ref step; data.dbScripts.steps(DbScriptType.spell, spell))
+        foreach (ref step; worldData.dbScripts.steps(DbScriptType.spell, spell))
             runScriptStep(DbScriptType.spell, step, map, caster, target);
     }
 
@@ -1629,8 +1629,8 @@ mixin template DbScriptRunner()
         {
             indexSpawns();
             if (const index = step.searchRadius in gameObjectSpawnIndex)
-                if (data.gameObjectSpawns[*index].map == map.id)
-                    found(data.gameObjectSpawns[*index]);
+                if (worldData.gameObjectSpawns[*index].map == map.id)
+                    found(worldData.gameObjectSpawns[*index]);
             return buddies.length != 0;
         }
         if (!step.buddyEntry || (step.dataFlags & (ScriptFlag.buddyByPool | ScriptFlag.buddyBySpawnGroup)))
@@ -1638,7 +1638,7 @@ mixin template DbScriptRunner()
         const origin = source.creatureOrGo || !target.exists ? source : target;
         if (!origin.exists)
             return false;
-        const cells = map.id in data.gameObjectCells;
+        const cells = map.id in worldData.gameObjectCells;
         if (cells is null)
             return false;
         const at = origin.position, radius = cast(float) step.searchRadius;
@@ -1649,7 +1649,7 @@ mixin template DbScriptRunner()
             foreach (y; max(cellMin, cellCoordinate(at.y - radius)) .. min(cellMax, cellCoordinate(at.y + radius) + 1))
                 foreach (index; cells.get(cellKey(x, y), null))
                 {
-                    const spawn = &data.gameObjectSpawns[index];
+                    const spawn = &worldData.gameObjectSpawns[index];
                     if (spawn.entry != step.buddyEntry)
                         continue;
                     const distance = distanceSq(at, Position(spawn.x, spawn.y, spawn.z));
@@ -1658,14 +1658,14 @@ mixin template DbScriptRunner()
                     if (all)
                         found(*spawn);
                     else if (best == size_t.max || distance < nearest
-                        || (distance == nearest && spawn.guid < data.gameObjectSpawns[best].guid))
+                        || (distance == nearest && spawn.guid < worldData.gameObjectSpawns[best].guid))
                     {
                         best = index;
                         nearest = distance;
                     }
                 }
         if (best != size_t.max)
-            found(data.gameObjectSpawns[best]);
+            found(worldData.gameObjectSpawns[best]);
         return buddies.length != 0;
     }
 
@@ -2000,15 +2000,15 @@ mixin template DbScriptRunner()
         if (spawnGuid == 0)
             return;
         if (gameObjectSpawnIndex is null)
-            foreach (i, ref spawn; data.gameObjectSpawns)
+            foreach (i, ref spawn; worldData.gameObjectSpawns)
                 gameObjectSpawnIndex[spawn.guid] = i;
         const index = spawnGuid in gameObjectSpawnIndex;
         if (index is null)
             return;
-        const spawn = &data.gameObjectSpawns[*index];
+        const spawn = &worldData.gameObjectSpawns[*index];
         if (spawn.map != map.id || map.findObject(makeGuid(HighGuid.gameObject, spawn.entry, spawn.guid)) !is null)
             return;
-        const template_ = spawn.entry in data.gameObjectTemplates;
+        const template_ = spawn.entry in worldData.gameObjectTemplates;
         if (template_ is null || template_.type == GameObjectType.door || template_.type == GameObjectType.fishingNode)
             return;
         if (template_.type == GameObjectType.chest)
@@ -2044,7 +2044,7 @@ mixin template DbScriptRunner()
         indexSpawns();
         if (const index = spawnGuid in gameObjectSpawnIndex)
         {
-            const spawn = &data.gameObjectSpawns[*index];
+            const spawn = &worldData.gameObjectSpawns[*index];
             if (spawn.map == mapId)
                 return makeGuid(HighGuid.gameObject, spawn.entry, spawn.guid);
         }
@@ -2065,8 +2065,8 @@ mixin template DbScriptRunner()
         if (config.cluster.enabled && !map.instanceId && cluster.sharesCells && canWrite() && guid
             && scriptGameObjectGuid(counter, map.id) == guid)
         {
-            const spawn = &data.gameObjectSpawns[gameObjectSpawnIndex[counter]];
-            if (const proto = spawn.entry in data.gameObjectTemplates)
+            const spawn = &worldData.gameObjectSpawns[gameObjectSpawnIndex[counter]];
+            if (const proto = spawn.entry in worldData.gameObjectTemplates)
                 if (proto.type.among(GameObjectType.door, GameObjectType.button))
                 {
                     ByteWriter bytes;
@@ -2099,8 +2099,8 @@ mixin template DbScriptRunner()
         if (config.cluster.enabled && !map.instanceId && cluster.sharesCells && canWrite() && guid && (delay > 0) == respawn
             && scriptGameObjectGuid(counter, map.id) == guid)
         {
-            const spawn = &data.gameObjectSpawns[gameObjectSpawnIndex[counter]];
-            if (const proto = spawn.entry in data.gameObjectTemplates)
+            const spawn = &worldData.gameObjectSpawns[gameObjectSpawnIndex[counter]];
+            if (const proto = spawn.entry in worldData.gameObjectTemplates)
             {
                 const staticDespawn = !respawn && recovery.durableStaticDespawn(*spawn, *proto);
                 if (staticDespawn || recovery.durableScriptedSpawn(*spawn, *proto))
@@ -2139,7 +2139,7 @@ mixin template DbScriptRunner()
             ushort owner;
             if (scriptGameObjectGuid(spawnGuid, map.id) == guid)
             {
-                const spawn = &data.gameObjectSpawns[gameObjectSpawnIndex[spawnGuid]];
+                const spawn = &worldData.gameObjectSpawns[gameObjectSpawnIndex[spawnGuid]];
                 owner = cluster.regionOwnerAround(map.id, Position(spawn.x, spawn.y, spawn.z), 0);
             }
             else if (go !is null)
@@ -2188,7 +2188,7 @@ mixin template DbScriptRunner()
     void placeWildGameObject(Map map, uint entry, Position at, uint duration, ushort from = 0,
         bool forwarded = false)
     {
-        const proto = entry in data.gameObjectTemplates;
+        const proto = entry in worldData.gameObjectTemplates;
         if (proto is null || !canWrite()
             || !client.isValidMapCoord(map.id, at.x, at.y, at.z, at.orientation))
             return;
@@ -2217,7 +2217,7 @@ mixin template DbScriptRunner()
 
     bool usesOutdoorObjectQueue(Map map, uint entry, uint duration)
     {
-        const proto = entry in data.gameObjectTemplates;
+        const proto = entry in worldData.gameObjectTemplates;
         return duration && cluster.sharesCells && proto !is null && recovery.durableOutdoorObject(map, proto.type);
     }
 
@@ -2262,10 +2262,10 @@ mixin template DbScriptRunner()
         import dmangos.world.core.grid : cellKeyAt;
         import dmangos.world.instances.scripthost : toHex;
 
-        if (!canWrite() || step.datalong !in data.creatureTemplates
+        if (!canWrite() || step.datalong !in worldData.creatureTemplates
             || !client.isValidMapCoord(map.id, at.x, at.y, at.z, at.orientation))
             return;
-        const relay = step.dataint[3] > 0 ? data.dbScripts.summonRelays.get(cast(uint) step.dataint[3], 0) : 0;
+        const relay = step.dataint[3] > 0 ? worldData.dbScripts.summonRelays.get(cast(uint) step.dataint[3], 0) : 0;
         const payload = ScriptSummonPayload(step.datalong, step.datalong2, relay, at, source, target);
         if (!map.instanceId && cluster.regionOwnerAround !is null)
         {
@@ -2312,7 +2312,7 @@ mixin template DbScriptRunner()
         scope (failure) spawn.creature.ai.releaseBehaviour();
         spawn.checkpoint = recovery.outdoorCreatureCheckpoint(spawn.creature);
         if (spawn.checkpoint.actor && spawn.relay)
-            if (auto steps = data.dbScripts.steps(DbScriptType.relay, spawn.relay))
+            if (auto steps = worldData.dbScripts.steps(DbScriptType.relay, spawn.relay))
             {
                 auto run = new ScriptRun(DbScriptType.relay, spawn.relay, map.id, 0, spawn.creature.guid, spawn.target, steps);
                 run.home = spawn.checkpoint.home;
@@ -2513,7 +2513,7 @@ mixin template DbScriptRunner()
             int text = step.dataint[0];
             if (step.datalong)
             {
-                const group = data.eventAi.textGroups.get(step.datalong, null);
+                const group = worldData.eventAi.textGroups.get(step.datalong, null);
                 if (group.length == 0)
                     return;
                 text = group[uniform(0, group.length)];
@@ -2651,7 +2651,7 @@ mixin template DbScriptRunner()
                     creature.setVirtualItem(slot, creature.templateEquipment[slot]);
             foreach (slot; 0 .. 3)
                 if (step.dataint[slot] >= 0)
-                    creature.setVirtualItem(slot, virtualItemOf(cast(uint) step.dataint[slot], data.items, client));
+                    creature.setVirtualItem(slot, virtualItemOf(cast(uint) step.dataint[slot], worldData.items, client));
             break;
         case ScriptCommand.modifyUnitFlags:
         {
@@ -2974,7 +2974,7 @@ mixin template DbScriptRunner()
             uint display = step.datalong;
             if (display && !(step.dataFlags & ScriptFlag.commandAdditional))
             {
-                const t = step.datalong in data.creatureTemplates;
+                const t = step.datalong in worldData.creatureTemplates;
                 display = t is null ? 0 : chooseDisplay(*t, spawnRandom);
                 if (display == 0)
                     return;
@@ -3019,7 +3019,7 @@ mixin template DbScriptRunner()
                 break;
             case MotionType.waypoint, MotionType.linearWaypoint:
                 const fromTable = (step.datalong3 & 2) != 0;
-                const path = data.waypoints.pathFor(s.entry, s.guid, step.datalong2, fromTable);
+                const path = worldData.waypoints.pathFor(s.entry, s.guid, step.datalong2, fromTable);
                 if (path.length == 0)
                     return;
                 creature.generator = new WaypointMovement(path, step.datalong == MotionType.linearWaypoint,
@@ -3130,12 +3130,12 @@ mixin template DbScriptRunner()
                     return;
                 }
             }
-            const relay = step.datalong2 ? data.dbScripts.randomRelay(step.datalong2) : step.datalong;
+            const relay = step.datalong2 ? worldData.dbScripts.randomRelay(step.datalong2) : step.datalong;
             if (!relay)
                 return;
             if (planned is null)
                 startScript(DbScriptType.relay, relay, map, source.guid, target.guid);
-            else if (const steps = data.dbScripts.steps(DbScriptType.relay, relay))
+            else if (const steps = worldData.dbScripts.steps(DbScriptType.relay, relay))
             {
                 auto run = prepareScriptRun(DbScriptType.relay, relay, map, source.guid, target.guid, steps);
                 if (remoteHome != noCell)
@@ -3200,11 +3200,11 @@ unittest
     const at = Position(-8930, -120, 83.53f);
     foreach (owner; [source, destination])
     {
-        owner.data.dbScripts.add(DbScriptType.relay, DbScriptStep(relay, 0, 0, ScriptCommand.modifyNpcFlags, first, 1));
-        owner.data.dbScripts.add(DbScriptType.relay, DbScriptStep(relay, 1000, 0, ScriptCommand.modifyNpcFlags, second, 1));
+        owner.worldData.dbScripts.add(DbScriptType.relay, DbScriptStep(relay, 0, 0, ScriptCommand.modifyNpcFlags, first, 1));
+        owner.worldData.dbScripts.add(DbScriptType.relay, DbScriptStep(relay, 1000, 0, ScriptCommand.modifyNpcFlags, second, 1));
         DbScriptStep move = {id: walk, command: ScriptCommand.moveTo, datalong: arrive, x: at.x + 4, y: at.y, z: at.z};
-        owner.data.dbScripts.add(DbScriptType.relay, move);
-        owner.data.dbScripts.add(DbScriptType.relay, DbScriptStep(arrive, 0, 0, ScriptCommand.modifyNpcFlags, reached, 2));
+        owner.worldData.dbScripts.add(DbScriptType.relay, move);
+        owner.worldData.dbScripts.add(DbScriptType.relay, DbScriptStep(arrive, 0, 0, ScriptCommand.modifyNpcFlags, reached, 2));
     }
     auto from = source.map(0), to = destination.map(0);
     auto speaker = source.summonCreature(from, creatureInnkeeper, at, TempSpawnType.manual, 0, 0);
@@ -3273,10 +3273,10 @@ unittest
     auto db = newDatabase();
     auto context = newCreationContext(db);
     enum uint yell = 95101, relay = 500, questId = 9400;
-    context.data.npcs.broadcastTexts[yell] = BroadcastText("Behold!", "", 0, 1);
+    context.worldData.npcs.broadcastTexts[yell] = BroadcastText("Behold!", "", 0, 1);
     Quest q = {id: questId, method: 2, maxLevel: 60, title: "Witness", specialFlags: 0x02};
-    context.data.quests.quests[questId] = q;
-    with (context.data.dbScripts)
+    context.worldData.quests.quests[questId] = q;
+    with (context.worldData.dbScripts)
     {
         add(DbScriptType.relay, DbScriptStep(relay, 0, 0, ScriptCommand.emote, 5));
         add(DbScriptType.relay, DbScriptStep(relay, 1000, 0, ScriptCommand.talk, 0, 0, 0, 0, 0, 0, [yell, 0, 0, 0]));
@@ -3287,7 +3287,7 @@ unittest
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     auto map = context.map(0);
     auto keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
-    anduin.session.character.quests.add(context.data.quests.quests[questId]);
+    anduin.session.character.quests.add(context.worldData.quests.quests[questId]);
     anduin.read();
     const flags = keeper.values.get!UNIT_NPC_FLAGS;
 
@@ -3313,14 +3313,14 @@ unittest
     Quest c = {id: credit, method: 2, maxLevel: 60, title: "Greet", specialFlags: 0x20};
     c.reqCreatureOrGoId[0] = 12345;
     c.reqCreatureOrGoCount[0] = 1;
-    context.data.quests.quests[credit] = c;
-    anduin.session.character.quests.add(context.data.quests.quests[credit]);
-    context.data.dbScripts.add(DbScriptType.relay, DbScriptStep(sit, 0, 0, ScriptCommand.standState, 1));
+    context.worldData.quests.quests[credit] = c;
+    anduin.session.character.quests.add(context.worldData.quests.quests[credit]);
+    context.worldData.dbScripts.add(DbScriptType.relay, DbScriptStep(sit, 0, 0, ScriptCommand.standState, 1));
     EventAiEvent greeted = {id: 1, type: EventType.receiveEmote, chance: 100, params: [wave, 0, 0, 0, 0, 0]};
     greeted.actions[0] = EventAiAction(ActionType.killedMonster, [12345, EventTarget.actionInvoker, 0]);
     greeted.actions[1] = EventAiAction(ActionType.startRelayScript, [sit, EventTarget.actionInvoker, 0]);
     auto events = [greeted];
-    keeper.ai.setScript(events, context.data.eventAi);
+    keeper.ai.setScript(events, context.worldData.eventAi);
     anduin.read();
     keeper.ai.receivedEmote(me.guid, wave, map);
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_QUESTUPDATE_ADD_KILL), "the credit");
@@ -3330,12 +3330,12 @@ unittest
 
     // A relay sets its owner's phase and increments it after a delay, with a player as invoker.
     enum uint phaseRelay = 509;
-    context.data.dbScripts.add(DbScriptType.relay, DbScriptStep(phaseRelay, 0, 0, ScriptCommand.setEventPhase, 2));
-    context.data.dbScripts.add(DbScriptType.relay, DbScriptStep(phaseRelay, 100, 0, ScriptCommand.incrementEventPhase, 1));
+    context.worldData.dbScripts.add(DbScriptType.relay, DbScriptStep(phaseRelay, 0, 0, ScriptCommand.setEventPhase, 2));
+    context.worldData.dbScripts.add(DbScriptType.relay, DbScriptStep(phaseRelay, 100, 0, ScriptCommand.incrementEventPhase, 1));
     EventAiEvent phased = {id: 21, type: EventType.receiveEmote, chance: 100,
         inversePhaseMask: ~(1u << 3), params: [wave, 0, 0, 0, 0, 0]};
     phased.actions[0] = EventAiAction(ActionType.setStandState, [4, 0, 0]);
-    keeper.ai.setScript([phased], context.data.eventAi);
+    keeper.ai.setScript([phased], context.worldData.eventAi);
     assert(context.startScript(DbScriptType.relay, phaseRelay, map, keeper.guid, me.guid));
     context.updateScripts(0);
     keeper.ai.receivedEmote(me.guid, wave, map);
@@ -3350,8 +3350,8 @@ unittest
     DbScriptStep toModel = {id: morph, command: ScriptCommand.morphToEntryOrModel, datalong: 308,
         dataFlags: ScriptFlag.commandAdditional};
     DbScriptStep back = {id: morph, delay: 1000, command: ScriptCommand.morphToEntryOrModel};
-    context.data.dbScripts.add(DbScriptType.relay, toModel);
-    context.data.dbScripts.add(DbScriptType.relay, back);
+    context.worldData.dbScripts.add(DbScriptType.relay, toModel);
+    context.worldData.dbScripts.add(DbScriptType.relay, back);
     const own = keeper.values.get!UNIT_FIELD_DISPLAYID;
     context.startScript(DbScriptType.relay, morph, map, keeper.guid, 0);
     context.updateScripts(0);
@@ -3366,8 +3366,8 @@ unittest
     enum uint walk = 503, arrive = 504;
     const from = keeper.position;
     DbScriptStep go = {id: walk, command: ScriptCommand.moveTo, datalong: arrive, x: from.x + 4, y: from.y, z: from.z};
-    context.data.dbScripts.add(DbScriptType.relay, go);
-    context.data.dbScripts.add(DbScriptType.relay, DbScriptStep(arrive, 0, 0, ScriptCommand.emote, 3));
+    context.worldData.dbScripts.add(DbScriptType.relay, go);
+    context.worldData.dbScripts.add(DbScriptType.relay, DbScriptStep(arrive, 0, 0, ScriptCommand.emote, 3));
     const was = keeper.generator;
     context.startScript(DbScriptType.relay, walk, map, keeper.guid, 0);
     context.updateScripts(0);
@@ -3387,12 +3387,12 @@ unittest
         EventAiEvent greet = {id: 3, type: EventType.receiveEmote, chance: 100, params: [wave + 2, 0, 0, 0, 0, 0]};
         greet.actions[0] = EventAiAction(ActionType.throwAiEvent, [5, 50, EventTarget.actionInvoker]);
         auto throwing = [greet];
-        keeper.ai.setScript(throwing, context.data.eventAi);
+        keeper.ai.setScript(throwing, context.worldData.eventAi);
         EventAiEvent heard = {id: 4, type: EventType.receiveAiEvent, chance: 100,
             params: [5, creatureInnkeeper, 0, 0, 0, 0]};
         heard.actions[0] = EventAiAction(ActionType.emote, [4, 0, 0]);
         auto hearing = [heard];
-        trainer.ai.setScript(hearing, context.data.eventAi);
+        trainer.ai.setScript(hearing, context.worldData.eventAi);
         anduin.read();
         keeper.ai.receivedEmote(me.guid, wave + 2, map);
         bool answered;
@@ -3412,18 +3412,18 @@ unittest
 
         enum uint ritual = 95200, call = 95201, rite = 9402;
         Quest r = {id: rite, method: 2, maxLevel: 60, title: "Rite", specialFlags: 0x02};
-        context.data.quests.quests[rite] = r;
-        anduin.session.character.quests.add(context.data.quests.quests[rite]);
-        context.data.spells.byId[ritual] = testSpell(ritual, 3, 1, 0);
-        context.data.spells.edit(ritual).casting.dmgClass = DamageClass.none;
-        context.data.dbScripts.add(DbScriptType.spell, DbScriptStep(ritual, 0, 0, ScriptCommand.questExplored, rite));
+        context.worldData.quests.quests[rite] = r;
+        anduin.session.character.quests.add(context.worldData.quests.quests[rite]);
+        context.worldData.spells.byId[ritual] = testSpell(ritual, 3, 1, 0);
+        context.worldData.spells.edit(ritual).casting.dmgClass = DamageClass.none;
+        context.worldData.dbScripts.add(DbScriptType.spell, DbScriptStep(ritual, 0, 0, ScriptCommand.questExplored, rite));
         anduin.session.character.spells.castTriggeredAt(ritual, me.guid);
         context.updateScripts(0);
         assert(me.questStatus[rite].status == QuestState.complete, "the spell's script");
 
-        context.data.spells.byId[call] = testSpell(call, 41, 1, 0);
-        context.data.spells.edit(call).miscValue[0] = creatureTrainer;
-        context.data.spells.edit(call).casting.dmgClass = DamageClass.none;
+        context.worldData.spells.byId[call] = testSpell(call, 41, 1, 0);
+        context.worldData.spells.edit(call).miscValue[0] = creatureTrainer;
+        context.worldData.spells.edit(call).casting.dmgClass = DamageClass.none;
         anduin.session.character.spells.castTriggeredAt(call, me.guid);
         bool found;
         foreach (near; map.creaturesNear(me.position, 5))
@@ -3438,7 +3438,7 @@ unittest
     EventAiEvent called = {id: 2, type: EventType.receiveEmote, chance: 100, params: [wave + 1, 0, 0, 0, 0, 0]};
     called.actions[0] = EventAiAction(ActionType.spawn, [creatureTrainer, EventTarget.self, 3000]);
     auto summoning = [called];
-    keeper.ai.setScript(summoning, context.data.eventAi);
+    keeper.ai.setScript(summoning, context.worldData.eventAi);
     const before = map.creaturesNear(keeper.position, 10).length;
     keeper.ai.receivedEmote(me.guid, wave + 1, map);
     Creature summoned;
@@ -3459,7 +3459,7 @@ unittest
     changed.actions[1] = EventAiAction(ActionType.mount, [0, 555, 0]);
     changed.actions[2] = EventAiAction(ActionType.setSheath, [1, 0, 0]);
     auto looks = [changed];
-    keeper.ai.setScript(looks, context.data.eventAi);
+    keeper.ai.setScript(looks, context.worldData.eventAi);
     keeper.ai.receivedEmote(me.guid, wave + 2, map);
     assert(keeper.values.get!UNIT_FIELD_DISPLAYID == 1234 && keeper.values.get!UNIT_FIELD_MOUNTDISPLAYID == 555
         && keeper.values.getByte!UNIT_FIELD_BYTES_2(0) == 1, "its new look");
@@ -3469,7 +3469,7 @@ unittest
     held.actions[1] = EventAiAction(ActionType.setUnitField, [UNIT_NPC_EMOTESTATE.offset, 69, EventTarget.self]);
     held.actions[2] = EventAiAction(ActionType.threatAllPct, [-100, 0, 0]);
     auto holding = [held];
-    keeper.ai.setScript(holding, context.data.eventAi);
+    keeper.ai.setScript(holding, context.worldData.eventAi);
     keeper.ai.receivedEmote(me.guid, wave + 4, map);
     assert(keeper.immobilized && keeper.values.get!UNIT_NPC_EMOTESTATE == 69, "held, and its emote state set");
 
@@ -3478,7 +3478,7 @@ unittest
     EventAiEvent becomes = {id: 6, type: EventType.receiveEmote, chance: 100, params: [wave + 5, 0, 0, 0, 0, 0]};
     becomes.actions[0] = EventAiAction(ActionType.updateTemplate, [creatureBanker, 0, 0]);
     auto becoming = [becomes];
-    keeper.ai.setScript(becoming, context.data.eventAi);
+    keeper.ai.setScript(becoming, context.worldData.eventAi);
     keeper.ai.receivedEmote(me.guid, wave + 5, map);
     assert(keeper.template_.entry == creatureBanker && keeper.values.get!OBJECT_FIELD_ENTRY == creatureBanker
         && keeper.guid == keeperGuid && keeper.alive, "a banker now");
@@ -3486,7 +3486,7 @@ unittest
     EventAiEvent ended = {id: 4, type: EventType.receiveEmote, chance: 100, params: [wave + 3, 0, 0, 0, 0, 0]};
     ended.actions[0] = EventAiAction(ActionType.die, [0, 0, 0]);
     auto ending = [ended];
-    keeper.ai.setScript(ending, context.data.eventAi);
+    keeper.ai.setScript(ending, context.worldData.eventAi);
     keeper.ai.receivedEmote(me.guid, wave + 3, map);
     assert(!keeper.alive, "it died");
 }

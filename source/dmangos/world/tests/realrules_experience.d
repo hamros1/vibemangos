@@ -81,11 +81,11 @@ unittest
     import dmangos.world.character.quests : questXp;
 
     auto w = RealWorld.make();
-    const bounty = w.context.data.quests.quest(6);
+    const bounty = w.context.worldData.quests.quest(6);
     assert(bounty !is null && bounty.questLevel == 5);
     assert(questXp(*bounty, 5) == 340 && questXp(*bounty, 10) == 340);
     assert(questXp(*bounty, 11) == 270 && questXp(*bounty, 12) == 205 && questXp(*bounty, 15) == 35);
-    const kits = w.context.data.quests.quest(8856);
+    const kits = w.context.worldData.quests.quest(8856);
     assert(kits !is null && kits.questLevel <= 0);
     assert(questXp(*kits, 55) == 650, "of the player's level: 390 / 0.6");
 }

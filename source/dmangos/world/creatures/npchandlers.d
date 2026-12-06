@@ -1096,9 +1096,9 @@ unittest
         import dmangos.world.creatures.dbscripts : DbScriptStep, DbScriptType, ScriptCommand;
         import dmangos.world.creatures.npcdata : GossipMenuText;
 
-        context.data.npcs.menus[100][0] = GossipMenuText(100, 1001, 7001, 0);
+        context.worldData.npcs.menus[100][0] = GossipMenuText(100, 1001, 7001, 0);
         DbScriptStep emote = {id: 7001, delay: 5000, command: ScriptCommand.emote, dataint: [1, 0, 0, 0]};
-        context.data.dbScripts.add(DbScriptType.gossip, emote);
+        context.worldData.dbScripts.add(DbScriptType.gossip, emote);
         const before = context.runningScripts;
         anduin.write(Opcode.CMSG_GOSSIP_HELLO, ClientNpcGuid(trainer));
         assert(packet!ServerGossipMessage(anduin.read()).textId == 1001);
@@ -1198,11 +1198,11 @@ unittest
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
-    context.data.npcs.options[0] ~= GossipMenuOption(0, 2, 2, "GOSSIP_OPTION_TAXIVENDOR", 0, GossipOption.taxiVendor,
+    context.worldData.npcs.options[0] ~= GossipMenuOption(0, 2, 2, "GOSSIP_OPTION_TAXIVENDOR", 0, GossipOption.taxiVendor,
         NpcFlag.flightMaster);
-    context.data.npcs.options[0] ~= GossipMenuOption(0, 4, 4, "GOSSIP_OPTION_SPIRITHEALER", 0,
+    context.worldData.npcs.options[0] ~= GossipMenuOption(0, 4, 4, "GOSSIP_OPTION_SPIRITHEALER", 0,
         GossipOption.spiritHealer, NpcFlag.innkeeper);
-    context.data.creatureTemplates.edit(creatureInnkeeper).npcFlags |= NpcFlag.flightMaster;
+    context.worldData.creatureTemplates.edit(creatureInnkeeper).npcFlags |= NpcFlag.flightMaster;
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     anduin.read();
     const innkeeper = makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn);

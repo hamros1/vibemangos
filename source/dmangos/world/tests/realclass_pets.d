@@ -35,7 +35,7 @@ private enum uint stonetuskBoar = 113;
 /// The real spell `id`.
 private const(SpellInfo)* spellOf(ref RealWorld w, uint id)
 {
-    const s = w.context.data.spells.spell(id);
+    const s = w.context.worldData.spells.spell(id);
     assert(s !is null, format!"no spell %s"(id));
     return s;
 }
@@ -312,7 +312,7 @@ unittest
     foreach (_; 0 .. 3)
         beast.ai.regenerateFocus(map, 4000);
     assert(beast.values.get!UNIT_FIELD_POWER1(2) == 100, "no more than 100");
-    const claw = w.context.data.spells.spell(16827);
+    const claw = w.context.worldData.spells.spell(16827);
     assert(claw !is null && claw.casting.powerType == 2 && claw.casting.manaCost == 25, "Claw costs 25 focus");
 }
 

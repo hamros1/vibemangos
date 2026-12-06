@@ -199,7 +199,7 @@ unittest
     ZoneChances rainy;
     foreach (ref season; rainy)
         season = SeasonChances(100, 0, 0);
-    context.data.weatherChances[zone] = rainy;
+    context.worldData.weatherChances[zone] = rainy;
     assert(context.weather.packetFor(zone).body_.length == 13);
     auto weather = context.services.local!WeatherHost().weatherOf(zone);
     assert(weather !is null);

@@ -1581,9 +1581,9 @@ unittest
     const point = Position(-8949.95f, -132.49f, 83.53f, 1.97f);
     auto client = loggedIn(first, db, 7, "Anduin", point);
     auto victim = lootableInnkeeper(first);
-    first.data.loot.creature.add(99, lootRow(itemSword, 100, 0, 1, 1, 0));
+    first.worldData.loot.creature.add(99, lootRow(itemSword, 100, 0, 1, 1, 0));
     foreach (node; [first, second])
-        node.data.creatureTemplates.edit(creatureInnkeeper).skinningLootId = 123;
+        node.worldData.creatureTemplates.edit(creatureInnkeeper).skinningLootId = 123;
     killIt(client, victim, now);
     client.read();
     const corpse = ClientGuid(victim.guid);
@@ -1832,9 +1832,9 @@ unittest
                 player.deliver(cast(Opcode) opcode, body_);
         };
 
-        corpseNode.data.items.edit(itemJerky).details.quality = 2;
+        corpseNode.worldData.items.edit(itemJerky).details.quality = 2;
         if (!remoteCanUse)
-            otherNode.data.items.edit(itemJerky).requiredLevel = 10;
+            otherNode.worldData.items.edit(itemJerky).requiredLevel = 10;
         auto victim = lootableInnkeeper(corpseNode, conditioned ? 50 : 0); // fixture condition: level 10+
         killIt(anduin, victim, now);
         auto loot = victim.loot;
@@ -1929,7 +1929,7 @@ unittest
         auto jaina = loggedIn(member, db, 8, "Jaina", point);
         const playerCell = cellKeyAt(point.x, point.y);
         first.map(0).replicaCreated(member.nodeId, playerCell, 8, encodePlayerState(jaina.session.state, 0));
-        first.data.items.edit(itemJerky).details.quality = 2;
+        first.worldData.items.edit(itemJerky).details.quality = 2;
         auto victim = lootableInnkeeper(first);
         GroupLootRoll pending, awarded;
         first.cluster.sendRemoteGroupLoot = (ushort peer, const ref GroupLootRoll message) {
@@ -2062,7 +2062,7 @@ unittest
         quest.id = 9300;
         quest.reqItemId[0] = itemJerky;
         quest.reqItemCount[0] = 3; // taking one still leaves both players eligible for a different drop
-        corpseNode.data.quests.quests[quest.id] = memberNode.data.quests.quests[quest.id] = quest;
+        corpseNode.worldData.quests.quests[quest.id] = memberNode.worldData.quests.quests[quest.id] = quest;
         const start = Position(-8949.95f, -132.49f, 83.53f, 1.97f);
         auto anduin = loggedIn(corpseNode, db, 7, "Anduin", start, setup: (ref c) {
             if (localNeeds)
@@ -2092,13 +2092,13 @@ unittest
             return true;
         };
         auto victim = lootableInnkeeper(corpseNode);
-        corpseNode.data.loot = LootStores.create();
-        corpseNode.data.loot.creature.add(99, lootRow(itemJerky, -100, 0, 1, 1, 0));
+        corpseNode.worldData.loot = LootStores.create();
+        corpseNode.worldData.loot.creature.add(99, lootRow(itemJerky, -100, 0, 1, 1, 0));
         if (scenario == Scenario.personal)
-            corpseNode.data.items.edit(itemJerky).flags |= itemFlagMultiDrop;
+            corpseNode.worldData.items.edit(itemJerky).flags |= itemFlagMultiDrop;
         if (scenario != Scenario.sharedAlreadyTaken)
-            corpseNode.data.creatureTemplates.edit(creatureInnkeeper).minLootGold =
-                corpseNode.data.creatureTemplates.edit(creatureInnkeeper).maxLootGold = 0;
+            corpseNode.worldData.creatureTemplates.edit(creatureInnkeeper).minLootGold =
+                corpseNode.worldData.creatureTemplates.edit(creatureInnkeeper).maxLootGold = 0;
         const cell = cellKeyAt(victim.position.x, victim.position.y);
         source.peerInterest(1, [cell], null);
         jaina.read();
@@ -2192,7 +2192,7 @@ unittest
         results ~= message;
         return true;
     };
-    corpseNode.data.items.edit(itemJerky).details.quality = 2;
+    corpseNode.worldData.items.edit(itemJerky).details.quality = 2;
     auto victim = lootableInnkeeper(corpseNode);
     killIt(anduin, victim, now);
     auto loot = victim.loot;
@@ -2296,7 +2296,7 @@ unittest
             results ~= message;
             return true;
         };
-        corpseNode.data.items.edit(itemJerky).details.quality = 2;
+        corpseNode.worldData.items.edit(itemJerky).details.quality = 2;
         auto victim = lootableInnkeeper(corpseNode);
         killIt(anduin, victim, now);
         auto loot = victim.loot;
@@ -2397,7 +2397,7 @@ unittest
         return true;
     };
     otherNode.cluster.sendRemoteGroupLoot = (ushort node, const ref GroupLootRoll message) => true;
-    corpseNode.data.items.edit(itemJerky).details.quality = 2;
+    corpseNode.worldData.items.edit(itemJerky).details.quality = 2;
     auto victim = lootableInnkeeper(corpseNode);
     killIt(anduin, victim, now);
     auto loot = victim.loot;
@@ -2512,7 +2512,7 @@ unittest
         };
 
         if (scenario != Case.belowThreshold)
-            corpseNode.data.items.edit(itemJerky).details.quality = 2;
+            corpseNode.worldData.items.edit(itemJerky).details.quality = 2;
         auto victim = lootableInnkeeper(corpseNode, scenario == Case.conditioned ? 50 : 0);
         killIt(anduin, victim, now);
         auto loot = victim.loot;
@@ -2648,8 +2648,8 @@ unittest
             auto spell = testSpell(gather, 33, 26, 0);
             spell.miscValue[0] = 2;
             spell.casting.realPointsPerLevel[0] = 5;
-            lootNode.data.spells.byId[gather] = spell;
-            masterNode.data.spells.byId[gather] = spell;
+            lootNode.worldData.spells.byId[gather] = spell;
+            masterNode.worldData.spells.byId[gather] = spell;
         }
         void teachGathering(ref CharacterData c)
         {
@@ -2684,7 +2684,7 @@ unittest
             lootNode.groupRelay.groupLootRollArrived(1, message);
             return true;
         };
-        lootNode.data.items.edit(itemJerky).details.quality = 2;
+        lootNode.worldData.items.edit(itemJerky).details.quality = 2;
 
         Loot loot;
         ulong target;
@@ -2695,10 +2695,10 @@ unittest
             GameObjectTemplate template_ = {entry: chestEntry, type: GameObjectType.chest, displayId: 2, name: "Chest"};
             template_.data[0] = lock;
             template_.data[1] = lootId;
-            lootNode.data.gameObjectTemplates[chestEntry] = template_;
-            lootNode.data.gameObjectSpawns ~= GameObjectSpawn(spawnId, chestEntry, 0, start.x, start.y, start.z);
-            lootNode.data.loot.gameObject.add(lootId, lootRow(itemJerky, 100, 0, 1, 1, 0));
-            auto chest = lootNode.objectFactory.make(lootNode.data.gameObjectSpawns[$ - 1]);
+            lootNode.worldData.gameObjectTemplates[chestEntry] = template_;
+            lootNode.worldData.gameObjectSpawns ~= GameObjectSpawn(spawnId, chestEntry, 0, start.x, start.y, start.z);
+            lootNode.worldData.loot.gameObject.add(lootId, lootRow(itemJerky, 100, 0, 1, 1, 0));
+            auto chest = lootNode.objectFactory.make(lootNode.worldData.gameObjectSpawns[$ - 1]);
             source.addObject(chest);
             target = chest.guid;
             wire.viewer.replicaCreated(2, cellKeyAt(start.x, start.y), target, encodeState(chest, 0));
@@ -2840,7 +2840,7 @@ unittest
             return true;
         };
         auto victim = lootableInnkeeper(corpseNode);
-        with (*corpseNode.data.creatureTemplates.edit(creatureInnkeeper))
+        with (*corpseNode.worldData.creatureTemplates.edit(creatureInnkeeper))
             minLootGold = maxLootGold = 11;
         const before = anduin.session.state.money, otherBefore = jaina.session.state.money;
         const farBefore = varian.session.state.money;
@@ -2998,7 +2998,7 @@ unittest
         // The next drop is made on the coordinator itself, with Jaina still simulated by node 2.
         lootableInnkeeper(coordinator); // gives the coordinator a loot template for the trainer too
         auto trainer = cast(Creature) coordinator.map(0).findObject(makeGuid(HighGuid.unit, creatureTrainer, trainerSpawn));
-        coordinator.data.creatureTemplates.edit(creatureTrainer).lootId = 99;
+        coordinator.worldData.creatureTemplates.edit(creatureTrainer).lootId = 99;
         trainer.values.set!UNIT_FIELD_HEALTH(0u);
         anduin.session.character.looting.prepareBodyLoot(trainer);
         assert(trainer.loot.currentLooter == 8 && coordinator.groups.of(7).nextLooter == 7);

@@ -103,7 +103,7 @@ mixin template ValleyAir()
         {
             // A world database that supplies the spawn already makes it through the normal cell loader.
             bool present;
-            foreach (ref spawn; copy.context.data.gameObjectSpawns)
+            foreach (ref spawn; copy.context.worldData.gameObjectSpawns)
                 if (spawn.map == copy.mapId && spawn.entry == wing.focus)
                 {
                     present = true;
@@ -174,7 +174,7 @@ mixin template ValleyAir()
                 const side = i / 3;
                 // The commander flies from home toward the opposing defenses.
                 Position objective;
-                foreach (ref spawn; copy.context.data.creatureSpawns)
+                foreach (ref spawn; copy.context.worldData.creatureSpawns)
                     if (spawn.map == copy.mapId && spawn.entry == generals[1 - side])
                     {
                         objective = Position(spawn.x,spawn.y,spawn.z);
@@ -242,7 +242,7 @@ mixin template ValleyAir()
             {
                 auto member = who.state.guid in copy.members;
                 if (member !is null && member.team != i / 3 && rescues[i].beacon == go.guid)
-                    if (const spell = copy.context.data.spells.spell(8386))
+                    if (const spell = copy.context.worldData.spells.spell(8386))
                     {
                         SpellTargets targets;
                         targets.mask = TargetFlags.gameObject;

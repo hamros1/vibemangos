@@ -1842,7 +1842,7 @@ unittest
     context.client.spellDurations = typeof(context.client.spellDurations).parse(buildDbc(spellDurationFormat,
         [[1u, 10_000, 0, 10_000], [2u, 9000, 0, 9000], [3u, -1, 0, -1]]), "SpellDuration.dbc");
     enum uint wits = 91001, meal = 91002, gash = 91003, haste = 91004;
-    with (context.data.spells)
+    with (context.worldData.spells)
     {
         byId[wits] = testSpell(wits, 6, 1, 2);                    // +2 intellect, 10 s
         byId.edit(wits).casting.applyAuraName[0] = AuraType.modStat;
@@ -1929,12 +1929,12 @@ unittest
     // With +30 holy damage done: 30 times 9 s over 15 s, over 3 ticks: 6 more a tick.
     {
         enum uint devotion = 91005;
-        context.data.spells.byId[devotion] = testSpell(devotion, 6, 1, 30);
-        context.data.spells.edit(devotion).casting.applyAuraName[0] = AuraType.modDamageDone;
-        context.data.spells.edit(devotion).miscValue[0] = 1 << 1; // holy
+        context.worldData.spells.byId[devotion] = testSpell(devotion, 6, 1, 30);
+        context.worldData.spells.edit(devotion).casting.applyAuraName[0] = AuraType.modDamageDone;
+        context.worldData.spells.edit(devotion).miscValue[0] = 1 << 1; // holy
         import dmangos.world.spells.auras : makeAura;
 
-        auto bonus = makeAura((devotion in context.data.spells.byId), me.guid, 60, -1, true, [30, 0, 0]);
+        auto bonus = makeAura((devotion in context.worldData.spells.byId), me.guid, 60, -1, true, [30, 0, 0]);
         bonus.passive = true;
         anduin.session.character.auras.add(bonus);
         now += 2.seconds;
@@ -1975,10 +1975,10 @@ unittest
     auto db = newDatabase();
     auto context = newCreationContext(db);
     enum uint wits = 91001;
-    context.data.spells.byId[wits] = testSpell(wits, 6, 1, 2);
-    context.data.spells.edit(wits).casting.applyAuraName[0] = AuraType.modStat;
-    context.data.spells.edit(wits).miscValue[0] = 3;
-    context.data.spells.edit(wits).casting.procCharges = 3;
+    context.worldData.spells.byId[wits] = testSpell(wits, 6, 1, 2);
+    context.worldData.spells.edit(wits).casting.applyAuraName[0] = AuraType.modStat;
+    context.worldData.spells.edit(wits).miscValue[0] = 3;
+    context.worldData.spells.edit(wits).casting.procCharges = 3;
     db.auraRows[7] = [AuraRecord(7, wits, 1, [2, 0, 0], [0, 0, 0], 60_000, 42_000, 1)];
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     anduin.read();
@@ -1995,7 +1995,7 @@ unittest
     auto relog = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     assert((cast(Player) relog.session.state).auras.list[0].charges == 1);
     auto destination = newCreationContext(db);
-    destination.data.spells.byId[wits] = *context.data.spells.spell(wits);
+    destination.worldData.spells.byId[wits] = *context.worldData.spells.spell(wits);
     auto relay = new TestPlayerRelay(context, destination);
     context.cluster.regionOwnerAround = (uint, Position, float) => destination.nodeId;
     relog.session.update(5.seconds);
@@ -2019,7 +2019,7 @@ unittest
     jaina.read();
     auto session = jaina.session.character;
     enum uint shield = 91101, manaShield = 91102;
-    with (context.data.spells)
+    with (context.worldData.spells)
     {
         byId[shield] = testSpell(shield, 6, 1, 50);
         byId.edit(shield).casting.applyAuraName[0] = AuraType.schoolAbsorb;
@@ -2030,7 +2030,7 @@ unittest
         byId.edit(manaShield).casting.multipleValue[0] = 2;
     }
     auto me = cast(Player) jaina.session.state;
-    session.auras.add(makeAura(shield in context.data.spells.byId, me.guid, 1, -1, true, [50, 0, 0]));
+    session.auras.add(makeAura(shield in context.worldData.spells.byId, me.guid, 1, -1, true, [50, 0, 0]));
     uint damage = 30;
     assert(session.auras.absorbIncoming(4, damage) == 30 && damage == 0, "fire, all of it");
     damage = 30;
@@ -2038,7 +2038,7 @@ unittest
     assert(!me.auras.has(AuraType.schoolAbsorb), "used up: gone");
 
     // A mana shield: 2 mana a point; with 30 mana it takes 15.
-    session.auras.add(makeAura(manaShield in context.data.spells.byId, me.guid, 1, -1, true, [100, 0, 0]));
+    session.auras.add(makeAura(manaShield in context.worldData.spells.byId, me.guid, 1, -1, true, [100, 0, 0]));
     me.values.set!UNIT_FIELD_POWER1(0, 30u);
     damage = 40;
     assert(session.auras.absorbIncoming(0, damage) == 15 && damage == 25 && me.values.get!UNIT_FIELD_POWER1(0) == 0);
@@ -2073,9 +2073,9 @@ unittest
     jaina.write(Opcode.CMSG_GROUP_ACCEPT, null);
     assert(context.groups.of(8) !is null);
     enum uint devotion = 97300;
-    context.data.spells.byId[devotion] = testSpell(devotion, 35, ImplicitTarget.caster, 25);
-    context.data.spells.edit(devotion).casting.applyAuraName[0] = AuraType.modResistance;
-    context.data.spells.edit(devotion).casting.radiusIndex[0] = 1;
+    context.worldData.spells.byId[devotion] = testSpell(devotion, 35, ImplicitTarget.caster, 25);
+    context.worldData.spells.edit(devotion).casting.applyAuraName[0] = AuraType.modResistance;
+    context.worldData.spells.edit(devotion).casting.radiusIndex[0] = 1;
     auto session = anduin.session.character;
     auto her = cast(Player) jaina.session.state;
     auto him = cast(Player) anduin.session.state;
@@ -2109,12 +2109,12 @@ unittest
     auto db = newDatabase();
     auto context = newCreationContext(db);
     enum uint blue = 23153;
-    context.data.spells.byId[blue] = testSpell(blue, SpellEffect.applyAura, 6, 0);
-    context.data.spells.edit(blue).casting.applyAuraName[0] = AuraType.modDecreaseSpeed;
+    context.worldData.spells.byId[blue] = testSpell(blue, SpellEffect.applyAura, 6, 0);
+    context.worldData.spells.edit(blue).casting.applyAuraName[0] = AuraType.modDecreaseSpeed;
     auto client = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     auto session = client.session.character;
     client.session.gatewayHome = SimulationOwner(4, 1);
-    auto aura = makeAura(context.data.spells.spell(blue), 123, 60, 600_000, false, [10, 0, 0]);
+    auto aura = makeAura(context.worldData.spells.spell(blue), 123, 60, 600_000, false, [10, 0, 0]);
     assert(session.auras.add(aura) && db.loadPlayerSummons(7).length, "the newly applied debuff was checkpointed");
     session.auras.saveAuras();
     assert(db.loadAuras(7).length == 1);
@@ -2138,15 +2138,15 @@ unittest
     enum uint second = 91201, third = 91202;
     foreach (id, phases; [second: 2, third: 4])
     {
-        context.data.spells.byId[id] = testSpell(id, SpellEffect.applyAura, 1, 0);
-        context.data.spells.edit(id).casting.applyAuraName[0] = AuraType.phase;
-        context.data.spells.edit(id).miscValue[0] = phases;
+        context.worldData.spells.byId[id] = testSpell(id, SpellEffect.applyAura, 1, 0);
+        context.worldData.spells.edit(id).casting.applyAuraName[0] = AuraType.phase;
+        context.worldData.spells.edit(id).miscValue[0] = phases;
     }
     auto client = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     auto session = client.session.character;
     assert(session.state.phaseMask == 1, "the normal world's");
-    auto inSecond = makeAura(context.data.spells.spell(second), session.state.guid, 60, -1, true, [0, 0, 0]);
-    auto inThird = makeAura(context.data.spells.spell(third), session.state.guid, 60, -1, true, [0, 0, 0]);
+    auto inSecond = makeAura(context.worldData.spells.spell(second), session.state.guid, 60, -1, true, [0, 0, 0]);
+    auto inThird = makeAura(context.worldData.spells.spell(third), session.state.guid, 60, -1, true, [0, 0, 0]);
     assert(session.auras.add(inSecond) && session.state.phaseMask == 2, "the aura's phase only");
     assert(session.auras.add(inThird) && session.state.phaseMask == (2 | 4), "both auras' phases");
     session.auras.removeAura(inSecond);
@@ -2170,8 +2170,8 @@ unittest
     enum uint roots = 91_701;
     context.client.spellDurations = typeof(context.client.spellDurations).parse(imported!"dmangos.dbc".buildDbc(
         imported!"dmangos.world.data.clientdata".spellDurationFormat, [[6u, 8000, 0, 8000]]), "SpellDuration.dbc");
-    context.data.spells.byId[roots] = testSpell(roots, SpellEffect.applyAura, 6, 0); // at the target
-    with (context.data.spells.edit(roots))
+    context.worldData.spells.byId[roots] = testSpell(roots, SpellEffect.applyAura, 6, 0); // at the target
+    with (context.worldData.spells.edit(roots))
     {
         casting.durationIndex = 6;
         casting.applyAuraName[0] = AuraType.modRoot;
@@ -2183,7 +2183,7 @@ unittest
     auto me = anduin.session.character;
     const innkeeper = makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn);
     auto keeper = cast(Creature) context.map(0).findObject(innkeeper);
-    me.spells.castSpell(context.data.spells.spell(roots), SpellTargets(TargetFlags.unit, innkeeper), true, 0);
+    me.spells.castSpell(context.worldData.spells.spell(roots), SpellTargets(TargetFlags.unit, innkeeper), true, 0);
     auto aura = keeper.auras.find(roots);
     assert(aura !is null && aura.heartbeatChance > 0, "the chance to miss it, kept");
     aura.duration = 8000;
@@ -2210,11 +2210,11 @@ unittest
     channel.id = evocation;
     channel.attributesEx = 0x04; // channeled
     channel.effect[0] = SpellEffect.applyAura;
-    context.data.spells.byId[evocation] = channel;
+    context.worldData.spells.byId[evocation] = channel;
     SpellInfo buff;
     buff.id = blessing;
     buff.effect[0] = SpellEffect.applyAura;
-    context.data.spells.byId[blessing] = buff;
+    context.worldData.spells.byId[blessing] = buff;
     enum ulong anduin = 7;
     AuraRecord channelled, kept;
     channelled.caster = kept.caster = anduin;

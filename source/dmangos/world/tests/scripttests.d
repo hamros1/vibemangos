@@ -33,12 +33,12 @@ unittest
     auto db = newDatabase();
     auto context = newCreationContext(db);
     // The test world's innkeeper plays Mr. Smite; his two weapons are items the test world has.
-    auto smiteTemplate = cast() context.data.creatureTemplates[creatureInnkeeper];
+    auto smiteTemplate = cast() context.worldData.creatureTemplates[creatureInnkeeper];
     smiteTemplate.entry = mrSmite;
-    context.data.creatureTemplates[mrSmite] = smiteTemplate;
-    context.data.creatureScriptNames[mrSmite] = "boss_mr_smite";
-    context.data.items[MrSmite.axe] = context.data.items[itemSword];
-    context.data.items[MrSmite.hammer] = context.data.items[itemStaff];
+    context.worldData.creatureTemplates[mrSmite] = smiteTemplate;
+    context.worldData.creatureScriptNames[mrSmite] = "boss_mr_smite";
+    context.worldData.items[MrSmite.axe] = context.worldData.items[itemSword];
+    context.worldData.items[MrSmite.hammer] = context.worldData.items[itemStaff];
     const before = context.scripts.liveScripts;
 
     const at = Position(-8949.95f, -132.49f, 83.53f);
@@ -69,7 +69,7 @@ unittest
     smite.ai.update(map, 1000);
     assert(smite.values.getByte!UNIT_FIELD_BYTES_1(0) == 8, "not yet");
     smite.ai.update(map, 2100);
-    const axe = context.data.items[MrSmite.axe].displayId;
+    const axe = context.worldData.items[MrSmite.axe].displayId;
     assert(smite.values.getByte!UNIT_FIELD_BYTES_1(0) == 0, "up again");
     assert(smite.values.get!UNIT_VIRTUAL_ITEM_SLOT_DISPLAY(0) == axe && smite.values.get!UNIT_VIRTUAL_ITEM_SLOT_DISPLAY(1) == axe);
 
@@ -82,9 +82,9 @@ unittest
     smite.ai.scriptImmobilized(false, false);
     smite.ai.scriptDeathPrevention(false);
     auto elsewhere = newCreationContext(db);
-    elsewhere.data.creatureTemplates[mrSmite] = smiteTemplate;
-    elsewhere.data.creatureScriptNames[mrSmite] = "boss_mr_smite";
-    elsewhere.data.items[MrSmite.hammer] = elsewhere.data.items[itemStaff];
+    elsewhere.worldData.creatureTemplates[mrSmite] = smiteTemplate;
+    elsewhere.worldData.creatureScriptNames[mrSmite] = "boss_mr_smite";
+    elsewhere.worldData.items[MrSmite.hammer] = elsewhere.worldData.items[itemStaff];
     auto moved = elsewhere.creatureFactory.make(&spawn);
     auto r = ByteReader(w.data);
     moved.loadState(r, 0);
@@ -102,7 +102,7 @@ unittest
     moved.ai.update(there, 2600);
     assert(moved.values.getByte!UNIT_FIELD_BYTES_1(0) == 8, "the phase came along: the next change");
     moved.ai.update(there, 3100);
-    assert(moved.values.get!UNIT_VIRTUAL_ITEM_SLOT_DISPLAY(0) == elsewhere.data.items[MrSmite.hammer].displayId);
+    assert(moved.values.get!UNIT_VIRTUAL_ITEM_SLOT_DISPLAY(0) == elsewhere.worldData.items[MrSmite.hammer].displayId);
     assert(moved.values.get!UNIT_VIRTUAL_ITEM_SLOT_DISPLAY(1) == 0, "one two-handed hammer");
 
     // Gone from the map: his script's state is freed.
@@ -127,15 +127,15 @@ unittest
         door.type = 0; // a door
         door.displayId = 411;
         door.name = "Factory Door";
-        context.data.gameObjectTemplates[factoryDoor] = door;
-        context.data.gameObjectSpawns ~= GameObjectSpawn(90001, factoryDoor, mapDeadmines, doorAt.x, doorAt.y, doorAt.z);
-        context.data.gameObjectCells[mapDeadmines][cellKeyAt(doorAt.x, doorAt.y)] ~= context.data.gameObjectSpawns.length - 1;
-        auto guard = cast() context.data.creatureTemplates[creatureInnkeeper];
+        context.worldData.gameObjectTemplates[factoryDoor] = door;
+        context.worldData.gameObjectSpawns ~= GameObjectSpawn(90001, factoryDoor, mapDeadmines, doorAt.x, doorAt.y, doorAt.z);
+        context.worldData.gameObjectCells[mapDeadmines][cellKeyAt(doorAt.x, doorAt.y)] ~= context.worldData.gameObjectSpawns.length - 1;
+        auto guard = cast() context.worldData.creatureTemplates[creatureInnkeeper];
         guard.entry = rhahkZor;
-        context.data.creatureTemplates[rhahkZor] = guard;
-        context.data.creatureSpawns ~= CreatureSpawn(90002, rhahkZor, mapDeadmines, guardAt.x, guardAt.y, guardAt.z);
-        context.data.creatureCells[mapDeadmines][cellKeyAt(guardAt.x, guardAt.y)] ~= context.data.creatureSpawns.length - 1;
-        context.data.instanceScriptNames[mapDeadmines] = "instance_deadmines";
+        context.worldData.creatureTemplates[rhahkZor] = guard;
+        context.worldData.creatureSpawns ~= CreatureSpawn(90002, rhahkZor, mapDeadmines, guardAt.x, guardAt.y, guardAt.z);
+        context.worldData.creatureCells[mapDeadmines][cellKeyAt(guardAt.x, guardAt.y)] ~= context.worldData.creatureSpawns.length - 1;
+        context.worldData.instanceScriptNames[mapDeadmines] = "instance_deadmines";
     }
 
     auto context = newCreationContext(db);
@@ -249,22 +249,22 @@ unittest
         t.type = type;
         t.displayId = 411;
         t.name = entry == cannonEntry ? "Defias Cannon" : "Iron Clad Door";
-        context.data.gameObjectTemplates[entry] = t;
-        context.data.gameObjectSpawns ~= GameObjectSpawn(guid, entry, mapDeadmines, at.x, at.y, at.z);
-        context.data.gameObjectCells[mapDeadmines][cellKeyAt(at.x, at.y)] ~= context.data.gameObjectSpawns.length - 1;
+        context.worldData.gameObjectTemplates[entry] = t;
+        context.worldData.gameObjectSpawns ~= GameObjectSpawn(guid, entry, mapDeadmines, at.x, at.y, at.z);
+        context.worldData.gameObjectCells[mapDeadmines][cellKeyAt(at.x, at.y)] ~= context.worldData.gameObjectSpawns.length - 1;
     }
-    context.data.gameObjectScriptNames[cannonEntry] = "go_defias_cannon";
-    auto smite = cast() context.data.creatureTemplates[creatureInnkeeper];
+    context.worldData.gameObjectScriptNames[cannonEntry] = "go_defias_cannon";
+    auto smite = cast() context.worldData.creatureTemplates[creatureInnkeeper];
     smite.entry = mrSmite;
-    context.data.creatureTemplates[mrSmite] = smite;
-    context.data.creatureScriptNames[mrSmite] = "boss_mr_smite";
-    context.data.creatureSpawns ~= CreatureSpawn(90012, mrSmite, mapDeadmines, smiteAt.x, smiteAt.y, smiteAt.z);
-    context.data.creatureCells[mapDeadmines][cellKeyAt(smiteAt.x, smiteAt.y)] ~= context.data.creatureSpawns.length - 1;
-    context.data.instanceScriptNames[mapDeadmines] = "instance_deadmines";
+    context.worldData.creatureTemplates[mrSmite] = smite;
+    context.worldData.creatureScriptNames[mrSmite] = "boss_mr_smite";
+    context.worldData.creatureSpawns ~= CreatureSpawn(90012, mrSmite, mapDeadmines, smiteAt.x, smiteAt.y, smiteAt.z);
+    context.worldData.creatureCells[mapDeadmines][cellKeyAt(smiteAt.x, smiteAt.y)] ~= context.worldData.creatureSpawns.length - 1;
+    context.worldData.instanceScriptNames[mapDeadmines] = "instance_deadmines";
     BroadcastText alarm;
     alarm.maleText = "You there! Check out that noise.";
     alarm.chatType = 1;
-    context.data.scriptTexts[-1036000] = alarm;
+    context.worldData.scriptTexts[-1036000] = alarm;
     auto now = MonoTime.currTime;
     context.clock = () => now;
 
@@ -308,17 +308,17 @@ unittest
     context.clock = () => now;
     enum uint traitorEntry = 467, quest = 155;
     const at = Position(-8949.95f, -132.49f, 83.53f);
-    auto traitor = cast() context.data.creatureTemplates[creatureInnkeeper];
+    auto traitor = cast() context.worldData.creatureTemplates[creatureInnkeeper];
     traitor.entry = traitorEntry;
     traitor.npcFlags = 2; // a quest giver
-    context.data.creatureTemplates[traitorEntry] = traitor;
-    context.data.creatureScriptNames[traitorEntry] = "npc_defias_traitor";
-    context.data.escortPaths[traitorEntry] = [Waypoint(Location(at.x + 6, at.y, at.z)),
+    context.worldData.creatureTemplates[traitorEntry] = traitor;
+    context.worldData.creatureScriptNames[traitorEntry] = "npc_defias_traitor";
+    context.worldData.escortPaths[traitorEntry] = [Waypoint(Location(at.x + 6, at.y, at.z)),
         Waypoint(Location(at.x + 6, at.y + 6, at.z)), Waypoint(Location(at.x + 3, at.y + 6, at.z), 2000)];
     Quest q = {id: quest, method: 2, maxLevel: 60, title: "The Defias Brotherhood"};
     q.specialFlags = 0x2; // an event
-    context.data.quests.quests[quest] = q;
-    context.data.quests.creatureStarts[traitorEntry] = [quest];
+    context.worldData.quests.quests[quest] = q;
+    context.worldData.quests.creatureStarts[traitorEntry] = [quest];
 
     auto hero = loggedIn(context, db, 7, "Varian", at, AccountLevel.player, raceHuman, mapEasternKingdoms, 20);
     hero.read();
@@ -371,16 +371,16 @@ unittest
     {
         auto world = newCreationContext(db, (ref config) { config.cluster.nodeId = id; });
         world.clock = () => now;
-        auto prototype = cast() world.data.creatureTemplates[creatureInnkeeper];
+        auto prototype = cast() world.worldData.creatureTemplates[creatureInnkeeper];
         prototype.entry = entry;
         prototype.npcFlags = 2;
-        world.data.creatureTemplates[entry] = prototype;
-        world.data.creatureScriptNames[entry] = "npc_defias_traitor";
-        world.data.escortPaths[entry] = [Waypoint(Location(at.x + 6, at.y, at.z)),
+        world.worldData.creatureTemplates[entry] = prototype;
+        world.worldData.creatureScriptNames[entry] = "npc_defias_traitor";
+        world.worldData.escortPaths[entry] = [Waypoint(Location(at.x + 6, at.y, at.z)),
             Waypoint(Location(at.x + 6, at.y + 6, at.z)), Waypoint(Location(at.x + 3, at.y + 6, at.z), 2000)];
         Quest q = {id: quest, method: 2, maxLevel: 60, specialFlags: 0x2, title: "The Defias Brotherhood"};
-        world.data.quests.quests[quest] = q;
-        world.data.quests.creatureStarts[entry] = [quest];
+        world.worldData.quests.quests[quest] = q;
+        world.worldData.quests.creatureStarts[entry] = [quest];
         const region = Region(1, mapEasternKingdoms, CellRect(x, y, x + 1, y + 1), id, id, RegionState.granted);
         ubyte[][uint] unused;
         const(ubyte)[][uint] arriving;
@@ -441,8 +441,8 @@ unittest
     tap.basePoints[0] = 19;
     tap.baseDice[0] = 1;
     tap.implicitTargetA[0] = ImplicitTarget.caster; // the caster
-    context.data.spells.byId[1454] = tap;
-    context.data.spellScriptNames[1454] = "spell_life_tap";
+    context.worldData.spells.byId[1454] = tap;
+    context.worldData.spellScriptNames[1454] = "spell_life_tap";
 
     const at = Position(-8949.95f, -132.49f, 83.53f);
     auto warlock = loggedIn(context, db, 7, "Varian", at, AccountLevel.player, raceOrc, mapEasternKingdoms, 10);
@@ -450,12 +450,12 @@ unittest
     auto v = &(cast(Player) warlock.session.state).values;
     v.set!UNIT_FIELD_POWER1(0u);
     const health = v.get!UNIT_FIELD_HEALTH;
-    warlock.session.character.spells.castSpell((1454 in context.data.spells.byId), SpellTargets(TargetFlags.self, 0), true, 0);
+    warlock.session.character.spells.castSpell((1454 in context.worldData.spells.byId), SpellTargets(TargetFlags.self, 0), true, 0);
     const paid = health - v.get!UNIT_FIELD_HEALTH;
     assert(paid >= 20 && v.get!UNIT_FIELD_POWER1 == paid, "health into as much mana");
 
     v.set!UNIT_FIELD_HEALTH(5u);
-    warlock.session.character.spells.castSpell((1454 in context.data.spells.byId), SpellTargets(TargetFlags.self, 0), true, 0);
+    warlock.session.character.spells.castSpell((1454 in context.worldData.spells.byId), SpellTargets(TargetFlags.self, 0), true, 0);
     assert(v.get!UNIT_FIELD_HEALTH == 5, "not to death");
 }
 
@@ -468,12 +468,12 @@ unittest
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
-    auto mate = cast() context.data.creatureTemplates[creatureInnkeeper];
+    auto mate = cast() context.worldData.creatureTemplates[creatureInnkeeper];
     mate.entry = ScentOfLarkorwi.larkorwiMate;
-    context.data.creatureTemplates[mate.entry] = mate;
-    context.data.areaTriggerScriptNames[triggerInn] = "at_scent_larkorwi";
+    context.worldData.creatureTemplates[mate.entry] = mate;
+    context.worldData.areaTriggerScriptNames[triggerInn] = "at_scent_larkorwi";
     Quest q = {id: ScentOfLarkorwi.questScent, method: 2, maxLevel: 60, title: "The Scent of Lar'korwi"};
-    context.data.quests.quests[q.id] = q;
+    context.worldData.quests.quests[q.id] = q;
 
     const inn = Position(innPosition[0], innPosition[1], innPosition[2]);
     auto hunter = loggedIn(context, db, 7, "Varian", inn, AccountLevel.player, raceHuman, mapEasternKingdoms, 50);
@@ -489,7 +489,7 @@ unittest
 
     hunter.write(Opcode.CMSG_AREATRIGGER, ClientAreaTrigger(triggerInn));
     assert(mates == 0, "not on the quest");
-    hunter.session.character.quests.add(context.data.quests.quests[q.id]);
+    hunter.session.character.quests.add(context.worldData.quests.quests[q.id]);
     hunter.write(Opcode.CMSG_AREATRIGGER, ClientAreaTrigger(triggerInn));
     assert(mates == 1, "it comes out");
     hunter.write(Opcode.CMSG_AREATRIGGER, ClientAreaTrigger(triggerInn));
@@ -506,14 +506,14 @@ unittest
     auto db = newDatabase();
     auto context = newCreationContext(db);
     enum uint katrana = 1749;
-    auto lady = cast() context.data.creatureTemplates[creatureInnkeeper];
+    auto lady = cast() context.worldData.creatureTemplates[creatureInnkeeper];
     lady.entry = katrana;
     lady.npcFlags = 1 | 2; // gossip, quest giver
-    context.data.creatureTemplates[katrana] = lady;
-    context.data.creatureScriptNames[katrana] = "npc_lady_katrana_prestor";
+    context.worldData.creatureTemplates[katrana] = lady;
+    context.worldData.creatureScriptNames[katrana] = "npc_lady_katrana_prestor";
     Quest q = {id: LadyKatranaPrestor.questTrueMasters, method: 2, maxLevel: 60, title: "The True Masters"};
     q.specialFlags = 0x2; // an event
-    context.data.quests.quests[q.id] = q;
+    context.worldData.quests.quests[q.id] = q;
 
     const at = Position(-8949.95f, -132.49f, 83.53f);
     auto hero = loggedIn(context, db, 7, "Varian", at, AccountLevel.player, raceHuman, mapEasternKingdoms, 40);
@@ -524,7 +524,7 @@ unittest
     map.addObject(her);
     hero.read();
 
-    hero.session.character.quests.add(context.data.quests.quests[q.id]);
+    hero.session.character.quests.add(context.worldData.quests.quests[q.id]);
     hero.write(Opcode.CMSG_GOSSIP_HELLO, ClientNpcGuid(her.guid));
     auto menu = hero.read();
     assert(opcodesOf(menu) == [Opcode.SMSG_GOSSIP_MESSAGE]);
@@ -564,7 +564,7 @@ unittest
     here.nodeId = 1;
     there.nodeId = 2;
     there.scripts.add(describe!(SignalCounter, ScriptKind.creature)("npc_signal_counter"));
-    there.data.creatureScriptNames[creatureInnkeeper] = "npc_signal_counter";
+    there.worldData.creatureScriptNames[creatureInnkeeper] = "npc_signal_counter";
     ScriptSignal[] sent;
     ushort sentTo;
     here.cluster.signalElsewhere = (ushort node, const ref ScriptSignal m) { sentTo = node; sent ~= m; };
@@ -601,8 +601,8 @@ unittest
     agony.casting.applyAuraName[0] = AuraType.periodicDamage;
     agony.casting.amplitude[0] = 2000;
     agony.casting.school = 1; // holy here: no resistance roll in the test
-    context.data.spells.byId[980] = agony;
-    context.data.spellScriptNames[980] = "spell_curse_of_agony";
+    context.worldData.spells.byId[980] = agony;
+    context.worldData.spellScriptNames[980] = "spell_curse_of_agony";
 
     const at = Position(-8949.95f, -132.49f, 83.53f);
     auto warlock = loggedIn(context, db, 7, "Varian", at, AccountLevel.player, raceOrc, mapEasternKingdoms, 10);
@@ -615,7 +615,7 @@ unittest
     victim.values.set!UNIT_FIELD_HEALTH(10_000u);
 
     // Rank 1's 7 a tick, as spell_template has it: the half points the first ticks lose come back at the last.
-    auto aura = makeAura((980 in context.data.spells.byId), warlock.session.state.guid, 10, 24_000, false, [7, 0, 0]);
+    auto aura = makeAura((980 in context.worldData.spells.byId), warlock.session.state.guid, 10, 24_000, false, [7, 0, 0]);
     uint[] dealt;
     foreach (tick; 1 .. 13)
     {
@@ -666,10 +666,10 @@ unittest
     {
         node.client.spellDurations = typeof(node.client.spellDurations).parse(buildDbc(spellDurationFormat,
             [[1u, duration, 0, duration]]), "SpellDuration.dbc");
-        node.data.spells.byId[agonyId] = agony;
-        node.data.spellScriptNames[agonyId] = "spell_curse_of_agony";
-        node.data.quests.quests[quest.id] = quest;
-        node.data.quests.link();
+        node.worldData.spells.byId[agonyId] = agony;
+        node.worldData.spellScriptNames[agonyId] = "spell_curse_of_agony";
+        node.worldData.quests.quests[quest.id] = quest;
+        node.worldData.quests.link();
     }
 
     const at = Position(100, 100, 40);
@@ -678,7 +678,7 @@ unittest
     auto session = warlock.session.character;
     const guid = session.state.guid;
     auto map = source.map(mapEasternKingdoms);
-    auto innkeeper = source.data.creatureTemplates.edit(creatureInnkeeper);
+    auto innkeeper = source.worldData.creatureTemplates.edit(creatureInnkeeper);
     innkeeper.minLootGold = innkeeper.maxLootGold = 1;
     auto spawn = CreatureSpawn(91_001, creatureInnkeeper, map.id, at.x + 1, at.y, at.z);
     auto mob = source.creatureFactory.make(&spawn);
@@ -688,7 +688,7 @@ unittest
     mob.values.set!UNIT_FIELD_HEALTH(84u);
     session.state.damageMods.threat[1] = 2;
     auto caster = Caster.of(session);
-    const spell = source.data.spells.spell(agonyId);
+    const spell = source.worldData.spells.spell(agonyId);
     applyAura(caster, spell, 0, map.unitOf(mob), 1);
     mob.updateAuras(map, period);
     assert(mob.values.get!UNIT_FIELD_HEALTH == 81 && mob.lootRecipient == guid);
@@ -698,7 +698,7 @@ unittest
     auto human = humanClient.session.character;
     human.state.values.set!UNIT_FIELD_MAXHEALTH(7u);
     human.state.values.set!UNIT_FIELD_HEALTH(7u);
-    human.auras.add(makeAura(pvpOwner.data.spells.spell(agonyId), guid, 20, duration, false, [7, 0, 0]));
+    human.auras.add(makeAura(pvpOwner.worldData.spells.spell(agonyId), guid, 20, duration, false, [7, 0, 0]));
     KillShare[] shares;
     source.cluster.killShareElsewhere = (ushort node, const ref KillShare share) {
         assert(node == 2 && share.target == guid);
@@ -756,14 +756,14 @@ unittest
             leech.casting.school = 1;
             leech.casting.multipleValue[0] = id == leechLife ? 0.5f : 1;
             leech.miscValue[0] = Power.mana;
-            node.data.spells.byId[id] = leech;
+            node.worldData.spells.byId[id] = leech;
         }
     }
     auto buff = SpellInfo(procBuff);
     buff.effect[0] = SpellEffect.applyAura;
     buff.implicitTargetA[0] = ImplicitTarget.caster;
     buff.casting.applyAuraName[0] = AuraType.modStat;
-    destination.data.spells.byId[procBuff] = buff;
+    destination.worldData.spells.byId[procBuff] = buff;
     auto proc = SpellInfo(procAura);
     proc.effect[0] = SpellEffect.applyAura;
     proc.casting.applyAuraName[0] = AuraType.procTriggerSpell;
@@ -771,8 +771,8 @@ unittest
     proc.casting.procChance = 100;
     proc.casting.procCharges = 2;
     proc.triggerSpell[0] = procBuff;
-    destination.data.spells.byId[procAura] = proc;
-    auto procEffect = makeAura(destination.data.spells.spell(procAura), guid, 20, -1, true, [0, 0, 0]);
+    destination.worldData.spells.byId[procAura] = proc;
+    auto procEffect = makeAura(destination.worldData.spells.spell(procAura), guid, 20, -1, true, [0, 0, 0]);
     moved.auras.add(procEffect);
     moved.state.values.set!UNIT_FIELD_MAXHEALTH(100u);
     moved.state.values.set!UNIT_FIELD_HEALTH(50u);
@@ -788,8 +788,8 @@ unittest
     destination.map(map.id).replicaCreated(1, cellKeyAt(drained.position.x, drained.position.y), drained.guid,
         encodeState(drained, 0));
     bool isNew;
-    drained.receiveAura(makeAura(source.data.spells.spell(leechLife), guid, 20, period, false, [20, 0, 0]), map, isNew);
-    drained.receiveAura(makeAura(source.data.spells.spell(leechMana), guid, 20, period, false, [12, 0, 0]), map, isNew);
+    drained.receiveAura(makeAura(source.worldData.spells.spell(leechLife), guid, 20, period, false, [20, 0, 0]), map, isNew);
+    drained.receiveAura(makeAura(source.worldData.spells.spell(leechMana), guid, 20, period, false, [12, 0, 0]), map, isNew);
     PeriodicResult[] ticks;
     source.cluster.sendPeriodicResult = (ushort node, const ref PeriodicResult tick) {
         assert(node == 2);
@@ -818,7 +818,7 @@ unittest
 
     enum uint channelled = 91_076;
     enum uint hostile = 14;
-    auto channel = cast(SpellInfo) *source.data.spells.spell(leechLife);
+    auto channel = cast(SpellInfo) *source.worldData.spells.spell(leechLife);
     channel.id = channelled;
     channel.attributesEx |= 0x04;
     channel.casting.durationIndex = 1;
@@ -834,7 +834,7 @@ unittest
     spellRange[2] = floatBits(thirtyYards);
     foreach (node; [source, destination])
     {
-        node.data.spells.byId[channelled] = channel;
+        node.worldData.spells.byId[channelled] = channel;
         node.client.spellRanges = typeof(node.client.spellRanges).parse(buildDbc(spellRangeFormat, [spellRange[]]),
             "SpellRange.dbc");
         node.client.factionTemplates = typeof(node.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
@@ -847,9 +847,9 @@ unittest
         encodeState(drained, 0));
     auto defend = proc;
     defend.casting.procFlags = ProcFlag.takeHarmfulPeriodic;
-    source.data.spells.byId[procBuff] = buff;
-    source.data.spells.byId[procAura] = defend;
-    auto victimProc = makeAura(source.data.spells.spell(procAura), drained.guid, 20, -1, true, [0, 0, 0]);
+    source.worldData.spells.byId[procBuff] = buff;
+    source.worldData.spells.byId[procAura] = defend;
+    auto victimProc = makeAura(source.worldData.spells.spell(procAura), drained.guid, 20, -1, true, [0, 0, 0]);
     drained.receiveAura(victimProc, map, isNew);
     drained.ai.bind(map);
     const casterCell = cellKeyAt(moved.state.position.x, moved.state.position.y);
@@ -860,7 +860,7 @@ unittest
         source.remoteSpells.areaDamageArrived(2, hit);
         return true;
     };
-    assert(moved.spells.castSpell(destination.data.spells.spell(channelled), SpellTargets(TargetFlags.unit, drained.guid),
+    assert(moved.spells.castSpell(destination.worldData.spells.spell(channelled), SpellTargets(TargetFlags.unit, drained.guid),
         false, 0) == SpellCastResult.ok);
     auto drainAura = drained.auras.find(channelled);
     assert(drainAura !is null && drainAura.stacks == 1 && drainAura.amount[0] == 20);
@@ -898,8 +898,8 @@ unittest
     auto context = newCreationContext(db);
     auto hate = SpellInfo(9204);
     hate.effect[0] = SpellEffect.dummy; // dummy
-    context.data.spells.byId[9204] = hate;
-    context.data.spellScriptNames[9204] = "spell_hate_to_zero";
+    context.worldData.spells.byId[9204] = hate;
+    context.worldData.spellScriptNames[9204] = "spell_hate_to_zero";
 
     const at = Position(-8949.95f, -132.49f, 83.53f);
     auto hero = loggedIn(context, db, 7, "Varian", at, AccountLevel.player, raceHuman, mapEasternKingdoms, 10);
@@ -912,7 +912,7 @@ unittest
     boss.ai.damageTaken(hero.session.character.unit, 50);
     const guid = hero.session.state.guid;
     assert(boss.ai.threatOf(guid) > 0);
-    boss.ai.spellEffectScript((9204 in context.data.spells.byId), 0, guid, 0);
+    boss.ai.spellEffectScript((9204 in context.worldData.spells.byId), 0, guid, 0);
     assert(boss.ai.threatOf(guid) == 0, "its hate gone");
 }
 
@@ -935,23 +935,23 @@ unittest
     door.entry = courtyardDoor;
     door.displayId = 411;
     door.name = "Courtyard Door";
-    context.data.gameObjectTemplates[courtyardDoor] = door;
-    context.data.gameObjectSpawns ~= GameObjectSpawn(90070, courtyardDoor, mapDeadmines, doorAt.x, doorAt.y, doorAt.z);
-    context.data.gameObjectCells[mapDeadmines][cellKeyAt(doorAt.x, doorAt.y)] ~= context.data.gameObjectSpawns.length - 1;
+    context.worldData.gameObjectTemplates[courtyardDoor] = door;
+    context.worldData.gameObjectSpawns ~= GameObjectSpawn(90070, courtyardDoor, mapDeadmines, doorAt.x, doorAt.y, doorAt.z);
+    context.worldData.gameObjectCells[mapDeadmines][cellKeyAt(doorAt.x, doorAt.y)] ~= context.worldData.gameObjectSpawns.length - 1;
     static struct Who { uint entry; Position at; uint guid, flags; }
     foreach (w; [Who(adamant, prisonerAt, 90071, 1), Who(rethilgore, guardAt, 90072, 0)])
     {
         const entry = w.entry, at = w.at, guid = w.guid, flags = w.flags;
-        auto t = cast() context.data.creatureTemplates[creatureInnkeeper];
+        auto t = cast() context.worldData.creatureTemplates[creatureInnkeeper];
         t.entry = entry;
         t.npcFlags = flags;
-        context.data.creatureTemplates[entry] = t;
-        context.data.creatureSpawns ~= CreatureSpawn(guid, entry, mapDeadmines, at.x, at.y, at.z);
-        context.data.creatureCells[mapDeadmines][cellKeyAt(at.x, at.y)] ~= context.data.creatureSpawns.length - 1;
+        context.worldData.creatureTemplates[entry] = t;
+        context.worldData.creatureSpawns ~= CreatureSpawn(guid, entry, mapDeadmines, at.x, at.y, at.z);
+        context.worldData.creatureCells[mapDeadmines][cellKeyAt(at.x, at.y)] ~= context.worldData.creatureSpawns.length - 1;
     }
-    context.data.creatureScriptNames[adamant] = "npc_shadowfang_prisoner";
-    context.data.instanceScriptNames[mapDeadmines] = "instance_shadowfang_keep";
-    context.data.escortPaths[adamant] = [Waypoint(Location(-15, -383, 61)), Waypoint(Location(-11, -383, 61))];
+    context.worldData.creatureScriptNames[adamant] = "npc_shadowfang_prisoner";
+    context.worldData.instanceScriptNames[mapDeadmines] = "instance_shadowfang_keep";
+    context.worldData.escortPaths[adamant] = [Waypoint(Location(-15, -383, 61)), Waypoint(Location(-11, -383, 61))];
 
     const outside = Position(deadminesEntrance[0], deadminesEntrance[1], deadminesEntrance[2]);
     auto hero = loggedIn(context, db, 7, "Varian", outside, AccountLevel.administrator, raceHuman, mapEasternKingdoms, 60);
@@ -1009,27 +1009,27 @@ unittest
     foreach (w; [Who(disciple, start.x, 0, 1), Who(naralex, start.x + 36, 0, 0), Who(cobrahn, start.x - 10, 0, 0),
             Who(pythas, start.x - 11, 0, 0), Who(anacondra, start.x - 12, 0, 0), Who(serpentis, start.x - 13, 0, 0)])
     {
-        auto t = cast() context.data.creatureTemplates[creatureInnkeeper];
+        auto t = cast() context.worldData.creatureTemplates[creatureInnkeeper];
         t.entry = w.entry;
         t.npcFlags = w.flags;
         if (w.entry == disciple) // as the database has him: immune to players (no ambusher's ally in a fight with them)
             t.unitFlags |= 0x100;
-        context.data.creatureTemplates[w.entry] = t;
-        context.data.creatureSpawns ~= CreatureSpawn(nextGuid++, w.entry, mapDeadmines, w.x, start.y, start.z);
-        context.data.creatureCells[mapDeadmines][cellKeyAt(w.x, start.y)] ~= context.data.creatureSpawns.length - 1;
+        context.worldData.creatureTemplates[w.entry] = t;
+        context.worldData.creatureSpawns ~= CreatureSpawn(nextGuid++, w.entry, mapDeadmines, w.x, start.y, start.z);
+        context.worldData.creatureCells[mapDeadmines][cellKeyAt(w.x, start.y)] ~= context.worldData.creatureSpawns.length - 1;
     }
     foreach (entry; [ravager, viper, DiscipleOfNaralex.adder, moccasin, ectoplasm, mutanus])
     {
-        auto t = cast() context.data.creatureTemplates[creatureInnkeeper];
+        auto t = cast() context.worldData.creatureTemplates[creatureInnkeeper];
         t.entry = entry;
-        context.data.creatureTemplates[entry] = t;
+        context.worldData.creatureTemplates[entry] = t;
     }
-    context.data.creatureScriptNames[disciple] = "npc_disciple_of_naralex";
-    context.data.instanceScriptNames[mapDeadmines] = "instance_wailing_caverns";
+    context.worldData.creatureScriptNames[disciple] = "npc_disciple_of_naralex";
+    context.worldData.instanceScriptNames[mapDeadmines] = "instance_wailing_caverns";
     Waypoint[] path;
     foreach (i; 0 .. 72)
         path ~= Waypoint(Location(start.x + 0.5f * (i + 1), start.y, start.z));
-    context.data.escortPaths[disciple] = path;
+    context.worldData.escortPaths[disciple] = path;
 
     const outside = Position(deadminesEntrance[0], deadminesEntrance[1], deadminesEntrance[2]);
     auto hero = loggedIn(context, db, 7, "Varian", outside, AccountLevel.administrator, raceHuman, mapEasternKingdoms, 60);
@@ -1144,17 +1144,17 @@ unittest
     enum uint mist = 3568;
     foreach (entry; [TwiggyFlathead.twiggy, TwiggyFlathead.challenger, TwiggyFlathead.bigWill, mist])
     {
-        auto t = cast() context.data.creatureTemplates[creatureInnkeeper];
+        auto t = cast() context.worldData.creatureTemplates[creatureInnkeeper];
         t.entry = entry;
-        context.data.creatureTemplates[entry] = t;
+        context.worldData.creatureTemplates[entry] = t;
     }
-    context.data.creatureScriptNames[TwiggyFlathead.twiggy] = "npc_twiggy_flathead";
-    context.data.creatureScriptNames[mist] = "npc_mist";
-    (cast() context.data.creatureTemplates[mist]).npcFlags = 2; // a quest giver
+    context.worldData.creatureScriptNames[TwiggyFlathead.twiggy] = "npc_twiggy_flathead";
+    context.worldData.creatureScriptNames[mist] = "npc_mist";
+    (cast() context.worldData.creatureTemplates[mist]).npcFlags = 2; // a quest giver
     Quest q = {id: Mist.questMist, method: 2, maxLevel: 60, title: "Mist"};
     q.specialFlags = 0x2;
-    context.data.quests.quests[q.id] = q;
-    context.data.quests.creatureStarts[mist] = [q.id];
+    context.worldData.quests.quests[q.id] = q;
+    context.worldData.quests.creatureStarts[mist] = [q.id];
 
     const at = Position(-1690, -4330, 2.79f); // by the arena (on the test world's one map)
     auto hero = loggedIn(context, db, 7, "Varian", at, AccountLevel.player, raceHuman, mapEasternKingdoms, 30);
@@ -1242,13 +1242,13 @@ unittest
     t.displayId = 411;
     t.name = "Gong";
     t.data[2] = gongEvent;
-    context.data.gameObjectTemplates[gong] = t;
-    context.data.gameObjectSpawns ~= GameObjectSpawn(90200, gong, mapDeadmines, gongAt.x, gongAt.y, gongAt.z);
-    context.data.gameObjectCells[mapDeadmines][cellKeyAt(gongAt.x, gongAt.y)] ~= context.data.gameObjectSpawns.length - 1;
-    auto fiend = cast() context.data.creatureTemplates[creatureInnkeeper];
+    context.worldData.gameObjectTemplates[gong] = t;
+    context.worldData.gameObjectSpawns ~= GameObjectSpawn(90200, gong, mapDeadmines, gongAt.x, gongAt.y, gongAt.z);
+    context.worldData.gameObjectCells[mapDeadmines][cellKeyAt(gongAt.x, gongAt.y)] ~= context.worldData.gameObjectSpawns.length - 1;
+    auto fiend = cast() context.worldData.creatureTemplates[creatureInnkeeper];
     fiend.entry = tombFiend;
-    context.data.creatureTemplates[tombFiend] = fiend;
-    context.data.instanceScriptNames[mapDeadmines] = "instance_razorfen_downs";
+    context.worldData.creatureTemplates[tombFiend] = fiend;
+    context.worldData.instanceScriptNames[mapDeadmines] = "instance_razorfen_downs";
 
     const outside = Position(deadminesEntrance[0], deadminesEntrance[1], deadminesEntrance[2]);
     auto hero = loggedIn(context, db, 7, "Varian", outside, AccountLevel.administrator, raceHuman, mapEasternKingdoms, 60);
@@ -1285,13 +1285,13 @@ unittest
     auto now = MonoTime.currTime;
     context.clock = () => now;
     const at = Position(-20, -383, 61);
-    auto t = cast() context.data.creatureTemplates[creatureInnkeeper];
+    auto t = cast() context.worldData.creatureTemplates[creatureInnkeeper];
     t.entry = stoneKeeper;
     t.npcFlags = 0;
-    context.data.creatureTemplates[stoneKeeper] = t;
-    context.data.creatureSpawns ~= CreatureSpawn(90300, stoneKeeper, mapDeadmines, at.x, at.y, at.z);
-    context.data.creatureCells[mapDeadmines][cellKeyAt(at.x, at.y)] ~= context.data.creatureSpawns.length - 1;
-    context.data.instanceScriptNames[mapDeadmines] = "instance_uldaman";
+    context.worldData.creatureTemplates[stoneKeeper] = t;
+    context.worldData.creatureSpawns ~= CreatureSpawn(90300, stoneKeeper, mapDeadmines, at.x, at.y, at.z);
+    context.worldData.creatureCells[mapDeadmines][cellKeyAt(at.x, at.y)] ~= context.worldData.creatureSpawns.length - 1;
+    context.worldData.instanceScriptNames[mapDeadmines] = "instance_uldaman";
 
     const outside = Position(deadminesEntrance[0], deadminesEntrance[1], deadminesEntrance[2]);
     auto hero = loggedIn(context, db, 7, "Varian", outside, AccountLevel.administrator, raceHuman, mapEasternKingdoms, 60);
@@ -1337,20 +1337,20 @@ unittest
     fire.type = 1; // a button
     fire.displayId = 411;
     fire.name = "Fire of Aku'mai";
-    context.data.gameObjectTemplates[shrine1] = fire;
-    context.data.gameObjectSpawns ~= GameObjectSpawn(90400, shrine1, mapDeadmines, fireAt.x, fireAt.y, fireAt.z);
-    context.data.gameObjectCells[mapDeadmines][cellKeyAt(fireAt.x, fireAt.y)] ~= context.data.gameObjectSpawns.length - 1;
-    context.data.gameObjectScriptNames[shrine1] = "go_fire_of_akumai";
+    context.worldData.gameObjectTemplates[shrine1] = fire;
+    context.worldData.gameObjectSpawns ~= GameObjectSpawn(90400, shrine1, mapDeadmines, fireAt.x, fireAt.y, fireAt.z);
+    context.worldData.gameObjectCells[mapDeadmines][cellKeyAt(fireAt.x, fireAt.y)] ~= context.worldData.gameObjectSpawns.length - 1;
+    context.worldData.gameObjectScriptNames[shrine1] = "go_fire_of_akumai";
     foreach (entry; [kelris, akumaiSnapjaw])
     {
-        auto t = cast() context.data.creatureTemplates[creatureInnkeeper];
+        auto t = cast() context.worldData.creatureTemplates[creatureInnkeeper];
         t.entry = entry;
         t.npcFlags = 0;
-        context.data.creatureTemplates[entry] = t;
+        context.worldData.creatureTemplates[entry] = t;
     }
-    context.data.creatureSpawns ~= CreatureSpawn(90401, kelris, mapDeadmines, kelrisAt.x, kelrisAt.y, kelrisAt.z);
-    context.data.creatureCells[mapDeadmines][cellKeyAt(kelrisAt.x, kelrisAt.y)] ~= context.data.creatureSpawns.length - 1;
-    context.data.instanceScriptNames[mapDeadmines] = "instance_blackfathom_deeps";
+    context.worldData.creatureSpawns ~= CreatureSpawn(90401, kelris, mapDeadmines, kelrisAt.x, kelrisAt.y, kelrisAt.z);
+    context.worldData.creatureCells[mapDeadmines][cellKeyAt(kelrisAt.x, kelrisAt.y)] ~= context.worldData.creatureSpawns.length - 1;
+    context.worldData.instanceScriptNames[mapDeadmines] = "instance_blackfathom_deeps";
 
     const outside = Position(deadminesEntrance[0], deadminesEntrance[1], deadminesEntrance[2]);
     auto hero = loggedIn(context, db, 7, "Varian", outside, AccountLevel.administrator, raceHuman, mapEasternKingdoms, 60);
@@ -1404,16 +1404,16 @@ unittest
     gate.displayId = 411;
     gate.name = "Gate";
     gate.data[0] = 1; // open until a fight shuts it
-    context.data.gameObjectTemplates[gateKirtonos] = gate;
-    context.data.gameObjectSpawns ~= GameObjectSpawn(90500, gateKirtonos, mapDeadmines, gateAt.x, gateAt.y, gateAt.z);
-    context.data.gameObjectCells[mapDeadmines][cellKeyAt(gateAt.x, gateAt.y)] ~= context.data.gameObjectSpawns.length - 1;
-    auto t = cast() context.data.creatureTemplates[creatureInnkeeper];
+    context.worldData.gameObjectTemplates[gateKirtonos] = gate;
+    context.worldData.gameObjectSpawns ~= GameObjectSpawn(90500, gateKirtonos, mapDeadmines, gateAt.x, gateAt.y, gateAt.z);
+    context.worldData.gameObjectCells[mapDeadmines][cellKeyAt(gateAt.x, gateAt.y)] ~= context.worldData.gameObjectSpawns.length - 1;
+    auto t = cast() context.worldData.creatureTemplates[creatureInnkeeper];
     t.entry = kirtonos;
     t.npcFlags = 0;
-    context.data.creatureTemplates[kirtonos] = t;
-    context.data.creatureSpawns ~= CreatureSpawn(90501, kirtonos, mapDeadmines, bossAt.x, bossAt.y, bossAt.z);
-    context.data.creatureCells[mapDeadmines][cellKeyAt(bossAt.x, bossAt.y)] ~= context.data.creatureSpawns.length - 1;
-    context.data.instanceScriptNames[mapDeadmines] = "instance_scholomance";
+    context.worldData.creatureTemplates[kirtonos] = t;
+    context.worldData.creatureSpawns ~= CreatureSpawn(90501, kirtonos, mapDeadmines, bossAt.x, bossAt.y, bossAt.z);
+    context.worldData.creatureCells[mapDeadmines][cellKeyAt(bossAt.x, bossAt.y)] ~= context.worldData.creatureSpawns.length - 1;
+    context.worldData.instanceScriptNames[mapDeadmines] = "instance_scholomance";
 
     const outside = Position(deadminesEntrance[0], deadminesEntrance[1], deadminesEntrance[2]);
     auto hero = loggedIn(context, db, 7, "Varian", outside, AccountLevel.administrator, raceHuman, mapEasternKingdoms, 60);
@@ -1449,12 +1449,12 @@ unittest
     context.clock = () => now;
     foreach (entry; [npcMajordomo, npcFlamewakerHealer, npcFlamewakerElite])
     {
-        auto t = cast() context.data.creatureTemplates[creatureInnkeeper];
+        auto t = cast() context.worldData.creatureTemplates[creatureInnkeeper];
         t.entry = entry;
-        context.data.creatureTemplates[entry] = t;
+        context.worldData.creatureTemplates[entry] = t;
     }
-    context.data.creatureScriptNames[npcMajordomo] = "boss_majordomo";
-    context.data.instanceScriptNames[mapDeadmines] = "instance_molten_core";
+    context.worldData.creatureScriptNames[npcMajordomo] = "boss_majordomo";
+    context.worldData.instanceScriptNames[mapDeadmines] = "instance_molten_core";
 
     const outside = Position(deadminesEntrance[0], deadminesEntrance[1], deadminesEntrance[2]);
     auto hero = loggedIn(context, db, 7, "Varian", outside, AccountLevel.administrator, raceHuman, mapEasternKingdoms, 60);
@@ -1501,8 +1501,8 @@ unittest
     call.effect[0] = SpellEffect.sendEvent;
     call.implicitTargetA[0] = ImplicitTarget.enemy;
     call.miscValue[0] = 7777;
-    context.data.spells.byId[99_001] = call;
-    context.data.eventScriptNames[7777] = "event_test_summon";
+    context.worldData.spells.byId[99_001] = call;
+    context.worldData.eventScriptNames[7777] = "event_test_summon";
 
     const at = Position(-8949.95f, -132.49f, 83.53f);
     auto hero = loggedIn(context, db, 7, "Varian", at, AccountLevel.player, raceHuman, mapEasternKingdoms, 10);
@@ -1537,8 +1537,8 @@ unittest
     auto context = newCreationContext(db);
     auto mark = SpellInfo(99_002);
     mark.effect[0] = SpellEffect.applyAura;
-    context.data.spells.byId[99_002] = mark;
-    context.data.creatureScriptNames[creatureInnkeeper] = "npc_test_aura_removed";
+    context.worldData.spells.byId[99_002] = mark;
+    context.worldData.creatureScriptNames[creatureInnkeeper] = "npc_test_aura_removed";
 
     const at = Position(-8949.95f, -132.49f, 83.53f);
     CreatureSpawn spawn = {guid: 90091, entry: creatureInnkeeper, map: mapEasternKingdoms, x: at.x, y: at.y, z: at.z};
@@ -1557,7 +1557,7 @@ unittest
     }
     const before = trainers();
     bool isNew;
-    marked.auras.apply(makeAura(99_002 in context.data.spells.byId, 7, 10, 100, false, [0, 0, 0]), marked.values, isNew);
+    marked.auras.apply(makeAura(99_002 in context.worldData.spells.byId, 7, 10, 100, false, [0, 0, 0]), marked.values, isNew);
     marked.updateAuras(map, 50);
     assert(trainers() == before, "still on");
     marked.updateAuras(map, 100);
@@ -1613,8 +1613,8 @@ unittest
     auto context = newCreationContext(db, (ref config) { config.cluster.nodeId = 1; });
     context.clock = () => now;
     Quest q = {id: questId, method: 2, maxLevel: 60, title: "Witness", specialFlags: 0x02};
-    context.data.quests.quests[questId] = q;
-    with (context.data.dbScripts)
+    context.worldData.quests.quests[questId] = q;
+    with (context.worldData.dbScripts)
     {
         add(DbScriptType.relay, DbScriptStep(relay, 1000, 1, ScriptCommand.questExplored, questId));
         add(DbScriptType.relay, DbScriptStep(relay, 3000, 0, ScriptCommand.emote, 5));
@@ -1622,7 +1622,7 @@ unittest
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     auto map = context.map(0);
     auto keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
-    anduin.session.character.quests.add(context.data.quests.quests[questId]);
+    anduin.session.character.quests.add(context.worldData.quests.quests[questId]);
     anduin.read();
     auto flaky = new Flaky(db);
     flaky.loseNext = true;
@@ -1672,17 +1672,17 @@ unittest
     context.clock = () => now;
     foreach (spell; [Sapphiron.icebolt, Sapphiron.iceboltImmunity, Sapphiron.lifeDrain])
     {
-        context.data.spells.byId[spell] = testSpell(spell, SpellEffect.applyAura, 6, 0);
-        context.data.spells.edit(spell).casting.applyAuraName[0] = spell == Sapphiron.icebolt
+        context.worldData.spells.byId[spell] = testSpell(spell, SpellEffect.applyAura, 6, 0);
+        context.worldData.spells.edit(spell).casting.applyAuraName[0] = spell == Sapphiron.icebolt
             ? AuraType.modStun : spell == Sapphiron.lifeDrain ? AuraType.periodicLeech : AuraType.schoolImmunity;
     }
     auto client = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     auto session = client.session.character;
     client.session.gatewayHome = SimulationOwner(4, 1);
     const sapphiron = 0xF130_0000_0000_0100UL | (ulong(15_989) << 24);
-    session.auras.add(makeAura(context.data.spells.spell(Sapphiron.icebolt), sapphiron, 63, 25_000, false, [0, 0, 0]));
-    session.auras.add(makeAura(context.data.spells.spell(Sapphiron.iceboltImmunity), 7, 60, 27_000, true, [127, 0, 0]));
-    session.auras.add(makeAura(context.data.spells.spell(Sapphiron.lifeDrain), sapphiron, 63, 12_000, false, [100, 0, 0]));
+    session.auras.add(makeAura(context.worldData.spells.spell(Sapphiron.icebolt), sapphiron, 63, 25_000, false, [0, 0, 0]));
+    session.auras.add(makeAura(context.worldData.spells.spell(Sapphiron.iceboltImmunity), 7, 60, 27_000, true, [127, 0, 0]));
+    session.auras.add(makeAura(context.worldData.spells.spell(Sapphiron.lifeDrain), sapphiron, 63, 12_000, false, [100, 0, 0]));
     assert(db.loadPlayerSummons(7).length, "the freeze was not checkpointed as it came");
     const saved = session.auras.encounterAuraRecoveryState();
     foreach (spell; [Sapphiron.icebolt, Sapphiron.iceboltImmunity, Sapphiron.lifeDrain])
@@ -1722,15 +1722,15 @@ unittest
     context.clock = () => now;
     foreach (id; [Kelthuzad.frostBlast, Kelthuzad.manaDetonation])
     {
-        context.data.spells.byId[id] = testSpell(id, SpellEffect.applyAura, 6, 0);
-        context.data.spells.edit(id).casting.applyAuraName[0] = AuraType.dummy;
+        context.worldData.spells.byId[id] = testSpell(id, SpellEffect.applyAura, 6, 0);
+        context.worldData.spells.edit(id).casting.applyAuraName[0] = AuraType.dummy;
     }
     auto client = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     auto session = client.session.character;
     client.session.gatewayHome = SimulationOwner(4, 1);
     const kelthuzad = 0xF130_0000_0000_0100UL | (ulong(15_990) << 24);
-    session.auras.add(makeAura(context.data.spells.spell(Kelthuzad.frostBlast), kelthuzad, 63, 4_000, false, [0, 0, 0]));
-    session.auras.add(makeAura(context.data.spells.spell(Kelthuzad.manaDetonation), kelthuzad, 63, 5_000, false,
+    session.auras.add(makeAura(context.worldData.spells.spell(Kelthuzad.frostBlast), kelthuzad, 63, 4_000, false, [0, 0, 0]));
+    session.auras.add(makeAura(context.worldData.spells.spell(Kelthuzad.manaDetonation), kelthuzad, 63, 5_000, false,
         [0, 0, 0]));
     assert(db.loadPlayerSummons(7).length, "the blast was not checkpointed as it came");
     const saved = session.auras.encounterAuraRecoveryState();
@@ -1767,15 +1767,15 @@ unittest
     auto context = newCreationContext(db);
     auto now = MonoTime.currTime;
     context.clock = () => now;
-    context.data.spells.byId[markOfKorthazz] = testSpell(markOfKorthazz, SpellEffect.applyAura, 6, 0);
-    context.data.spells.edit(markOfKorthazz).casting.applyAuraName[0] = AuraType.dummy;
-    context.data.spells.edit(markOfKorthazz).casting.stackAmount = 99;
+    context.worldData.spells.byId[markOfKorthazz] = testSpell(markOfKorthazz, SpellEffect.applyAura, 6, 0);
+    context.worldData.spells.edit(markOfKorthazz).casting.applyAuraName[0] = AuraType.dummy;
+    context.worldData.spells.edit(markOfKorthazz).casting.stackAmount = 99;
     auto client = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     auto session = client.session.character;
     client.session.gatewayHome = SimulationOwner(4, 1);
     const thane = 0xF130_0000_0000_0100UL | (ulong(16_064) << 24);
     foreach (_; 0 .. 3)
-        session.auras.add(makeAura(context.data.spells.spell(markOfKorthazz), thane, 63, 75_000, false, [0, 0, 0]));
+        session.auras.add(makeAura(context.worldData.spells.spell(markOfKorthazz), thane, 63, 75_000, false, [0, 0, 0]));
     assert(session.state.auras.find(markOfKorthazz).stacks == 3);
     assert(db.loadPlayerSummons(7).length, "the mark was not checkpointed as it stacked");
     const saved = session.auras.encounterAuraRecoveryState();

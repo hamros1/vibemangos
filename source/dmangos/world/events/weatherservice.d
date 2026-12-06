@@ -77,7 +77,7 @@ struct WeatherHost
             const elapsed = cast(int) age.total!"msecs";
             foreach (ref entry; entries)
                 if (entry.observedFor > elapsed)
-                    if (const chances = entry.notice.zone in context.data.weatherChances)
+                    if (const chances = entry.notice.zone in context.worldData.weatherChances)
                     {
                         Weather weather;
                         weather.chances = *chances;
@@ -99,7 +99,7 @@ struct WeatherHost
             current.observedFor = keepUnobserved;
             return current.notice(zone);
         }
-        if (const chances = zone in context.data.weatherChances)
+        if (const chances = zone in context.worldData.weatherChances)
         {
             Weather weather;
             weather.chances = *chances;
@@ -193,7 +193,7 @@ struct ZoneWeather
     {
         import dmangos.world.events.weather : fineWeatherPacket;
 
-        if (zone !in world.data.weatherChances)
+        if (zone !in world.worldData.weatherChances)
             return fineWeatherPacket();
         if (auto host = world.services.local!WeatherHost())
         {
@@ -219,11 +219,11 @@ struct ZoneWeather
             nextRequest = null;
             nextPoll = MonoTime.init;
         }
-        if (now < nextPoll || !world.data.weatherChances.length)
+        if (now < nextPoll || !world.worldData.weatherChances.length)
             return;
         nextPoll = now + 5.seconds;
         foreach (player; world.online)
-            if (player.state !is null && player.state.zone in world.data.weatherChances)
+            if (player.state !is null && player.state.zone in world.worldData.weatherChances)
                 watch(player.state.zone, now);
     }
 
@@ -232,7 +232,7 @@ struct ZoneWeather
     {
         import dmangos.world.session.opcodes : Opcode;
 
-        if (current.zone !in world.data.weatherChances || heardOf.get(current.zone, WeatherNotice.init) == current)
+        if (current.zone !in world.worldData.weatherChances || heardOf.get(current.zone, WeatherNotice.init) == current)
             return;
         heardOf[current.zone] = current;
         const shown = current.packet();
@@ -282,9 +282,9 @@ unittest
     east.read();
     ZoneChances rain;
     rain[] = SeasonChances(100, 0, 0);
-    holder.data.weatherChances[zone] = rain;
-    follower.data.weatherChances[zone] = rain;
-    next.data.weatherChances[zone] = rain;
+    holder.worldData.weatherChances[zone] = rain;
+    follower.worldData.weatherChances[zone] = rain;
+    next.worldData.weatherChances[zone] = rain;
     follower.services.stop(ServiceKind.weather);
     next.services.stop(ServiceKind.weather);
 
@@ -376,7 +376,7 @@ unittest
     {
         worker.services.stop(ServiceKind.weather);
         worker.cluster.regionOwnerAround = (uint, Position, float) => ushort(1);
-        worker.data.weatherChances[zoneElwynn] = rain;
+        worker.worldData.weatherChances[zoneElwynn] = rain;
     }
     auto now = MonoTime.currTime, nextClock = now;
     old.clock = () => now;

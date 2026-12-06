@@ -38,7 +38,7 @@ private Creature spawnNear(ref RealWorld w, ref TestClient who, uint entry)
 /// The real spell `id`.
 private const(SpellInfo)* spellOf(ref RealWorld w, uint id)
 {
-    const s = w.context.data.spells.spell(id);
+    const s = w.context.worldData.spells.spell(id);
     assert(s !is null, format!"no spell %s"(id));
     return s;
 }
@@ -253,7 +253,7 @@ unittest
     const procs = w.context.client.procOptions;
     uint same, either;
     foreach (id, ref o; procs)
-        if (const s = w.context.data.spells.spell(id))
+        if (const s = w.context.worldData.spells.spell(id))
             if (s.casting.procFlags || o.typeMask)
             {
                 ++either;
@@ -296,7 +296,7 @@ unittest
     auto w = RealWorld.make();
     uint cooldown(uint id, bool blizzard = true)
     {
-        const rule = procRule(spellOf(w, id), w.context.data.spells.procEvent(id), w.context.client.procOptions);
+        const rule = procRule(spellOf(w, id), w.context.worldData.spells.procEvent(id), w.context.client.procOptions);
         assert(rule.blizzardCooldown == blizzard, format!"%s: Blizzard's %s"(id, rule.blizzardCooldown));
         return rule.cooldown;
     }

@@ -997,7 +997,7 @@ unittest
     auto context = newCreationContext(db);
     auto now = MonoTime.currTime;
     context.clock = () => now;
-    foreach (ref spawn; context.data.creatureSpawns)
+    foreach (ref spawn; context.worldData.creatureSpawns)
         if (spawn.guid == innkeeperSpawn)
             spawn.respawnSeconds = 300; // not back within the test's tick
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
@@ -1046,7 +1046,7 @@ unittest
         context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
             [[humanFaction, 1, 0, 1 | 2, 2, 8, 0, 0, 0, 0, 0, 0, 0, 0],
             [hostileFaction, 14u, 0, 8, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
-        auto template_ = context.data.creatureTemplates.edit(creatureInnkeeper);
+        auto template_ = context.worldData.creatureTemplates.edit(creatureInnkeeper);
         template_.faction = hostileFaction;
         template_.minLevel = template_.maxLevel = 20;
         auto map = context.map(0);
@@ -1180,7 +1180,7 @@ unittest
         node.client.factionTemplates = typeof(node.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
             [[humanFaction, 1, 0, 1 | 2, 2, 8, 0, 0, 0, 0, 0, 0, 0, 0],
             [hostileFaction, 14u, 0, 8, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
-        auto template_ = node.data.creatureTemplates.edit(creatureInnkeeper);
+        auto template_ = node.worldData.creatureTemplates.edit(creatureInnkeeper);
         template_.faction = hostileFaction;
         template_.minLevel = template_.maxLevel = 20;
         template_.detection = 0;
@@ -1213,7 +1213,7 @@ unittest
         auto spell = testSpell(weaponSpell, SpellEffect.weaponDamageNoschool, ImplicitTarget.enemy, weaponBonus, 1);
         spell.attributes |= spellAttrOnNextSwing1;
         spell.casting.manaCost = manaCost;
-        node.data.spells.byId[weaponSpell] = spell;
+        node.worldData.spells.byId[weaponSpell] = spell;
     }
     auto weaponSpawn = CreatureSpawn(91_067, creatureInnkeeper, from.id, at.x, at.y, at.z);
     auto weaponUser = source.creatureFactory.make(&weaponSpawn);
@@ -1224,7 +1224,7 @@ unittest
     weaponUser.values.set!UNIT_FIELD_MAXPOWER1(80u);
     weaponUser.values.set!UNIT_FIELD_POWER1(80u);
     weaponUser.ai.attackedBy(previous.unit, from);
-    assert(weaponUser.ai.castSpell(source.data.spells.spell(weaponSpell), playerGuid, 0));
+    assert(weaponUser.ai.castSpell(source.worldData.spells.spell(weaponSpell), playerGuid, 0));
     assert(weaponUser.values.get!UNIT_FIELD_POWER1 == 80 && requests.length == 0, "only queued on the old owner");
 
     auto otherSpawn = CreatureSpawn(91_061, creatureInnkeeper, to.id, near.x, near.y, near.z);
@@ -1293,15 +1293,15 @@ unittest
 
     // One Cleave hits an enemy on each node and ignores another eligible enemy past its two-target cap.
     enum cleave = 91_068, ally = 91_069;
-    auto cleaveInfo = cast(SpellInfo) *source.data.spells.spell(weaponSpell);
+    auto cleaveInfo = cast(SpellInfo) *source.worldData.spells.spell(weaponSpell);
     cleaveInfo.id = cleave;
     cleaveInfo.casting.chainTarget[0] = 2;
     foreach (node; [source, owner])
-        node.data.spells.byId[cleave] = cleaveInfo;
-    auto enemyTemplate = cast(CreatureTemplate) source.data.creatureTemplates[creatureInnkeeper];
+        node.worldData.spells.byId[cleave] = cleaveInfo;
+    auto enemyTemplate = cast(CreatureTemplate) source.worldData.creatureTemplates[creatureInnkeeper];
     enemyTemplate.entry = ally;
     enemyTemplate.faction = humanFaction;
-    source.data.creatureTemplates[ally] = enemyTemplate;
+    source.worldData.creatureTemplates[ally] = enemyTemplate;
     auto extraSpawn = CreatureSpawn(91_068, ally, from.id, near.x, near.y + 0.5f, near.z);
     auto extra = source.creatureFactory.make(&extraSpawn);
     from.addObject(extra);
@@ -1315,7 +1315,7 @@ unittest
     victim.state.values.setByte!UNIT_FIELD_BYTES_1(0, 1);
     from.random.seed(20_261_121);
     to.random.seed(20_261_121);
-    assert(weaponUser.ai.castSpell(source.data.spells.spell(cleave), playerGuid, 0));
+    assert(weaponUser.ai.castSpell(source.worldData.spells.spell(cleave), playerGuid, 0));
     weaponUser.ai.update(from, 2000);
     assert(requests.length == 3 && requests[2].spell == cleave && requests[2].target == playerGuid);
     assert(requests[2].secondary && weaponUser.values.get!UNIT_FIELD_POWER1 == 80 - 2 * manaCost);
@@ -1327,8 +1327,8 @@ unittest
     from.removeObject(outsideCap.guid);
 
     // Queue again with a remote victim, then hand the attacker off before it gets its next swing.
-    assert(weaponUser.ai.castSpell(source.data.spells.spell(weaponSpell), playerGuid, 0));
-    owner.data.creatureSpawns ~= weaponSpawn;
+    assert(weaponUser.ai.castSpell(source.worldData.spells.spell(weaponSpell), playerGuid, 0));
+    owner.worldData.creatureSpawns ~= weaponSpawn;
     const moved = from.releaseCreatureLoan(weaponUser.guid, owner.nodeId, &source.migrants.saveMigrant);
     assert(moved.length && from.isReplica(weaponUser.guid));
     to.migrateIn(moved, &owner.migrants.restoreMigrant);
@@ -1354,11 +1354,11 @@ unittest
         spell.effect[0] = SpellEffect.applyAura;
         spell.casting.applyAuraName[0] = type;
         spell.miscValue[0] = 1; // physical
-        owner.data.spells.byId[id] = spell;
+        owner.worldData.spells.byId[id] = spell;
     }
-    victim.auras.add(makeAura(hitChance in owner.data.spells.byId, playerGuid, 20, -1, true, [100, 0, 0]));
-    victim.auras.add(makeAura(shield in owner.data.spells.byId, playerGuid, 20, -1, true, [7, 0, 0]));
-    victim.auras.add(makeAura(thorns in owner.data.spells.byId, playerGuid, 20, -1, true, [9, 0, 0]));
+    victim.auras.add(makeAura(hitChance in owner.worldData.spells.byId, playerGuid, 20, -1, true, [100, 0, 0]));
+    victim.auras.add(makeAura(shield in owner.worldData.spells.byId, playerGuid, 20, -1, true, [7, 0, 0]));
+    victim.auras.add(makeAura(thorns in owner.worldData.spells.byId, playerGuid, 20, -1, true, [9, 0, 0]));
     victim.state.values.set!UNIT_FIELD_MAXHEALTH(100u);
     victim.state.values.set!UNIT_FIELD_HEALTH(100u);
     victim.state.stats.resistances[0] = 1000;
@@ -1416,7 +1416,7 @@ unittest
         spell.casting.manaCost = cost;
         spell.attributesEx2 |= spellAttrEx2CantCrit;
         spell.casting.attributesEx3 |= spellAttrEx3AlwaysHit;
-        node.data.spells.byId[smite] = spell;
+        node.worldData.spells.byId[smite] = spell;
         auto debuff = testSpell(curse, SpellEffect.applyAura, ImplicitTarget.enemy, 4);
         debuff.casting.applyAuraName[0] = AuraType.modStat;
         debuff.effect[1] = SpellEffect.applyAura;
@@ -1427,7 +1427,7 @@ unittest
         debuff.casting.stackAmount = 2;
         debuff.casting.school = 1;
         debuff.casting.attributesEx3 |= spellAttrEx3AlwaysHit;
-        node.data.spells.byId[curse] = debuff;
+        node.worldData.spells.byId[curse] = debuff;
     }
     AreaDamage[] casts, castReplies;
     source.cluster.sendAreaDamage = (ushort peer, const ref AreaDamage hit) {
@@ -1443,7 +1443,7 @@ unittest
     creature.values.set!UNIT_FIELD_MAXPOWER1(80u);
     creature.values.set!UNIT_FIELD_POWER1(80u);
     const health = victim.state.values.get!UNIT_FIELD_HEALTH;
-    const spell = source.data.spells.spell(smite);
+    const spell = source.worldData.spells.spell(smite);
 
     assert(creature.ai.castSpell(spell, playerGuid, 0) && creature.ai.castingNow);
     creature.ai.update(from, castMs - 1);
@@ -1474,7 +1474,7 @@ unittest
     assert(castReplies.length == 2 && castReplies[1].miss == SpellMissInfo.evade);
     assert(victim.state.values.get!UNIT_FIELD_HEALTH == health - damagePerCast);
 
-    assert(creature.ai.castSpell(source.data.spells.spell(curse), playerGuid, castTriggered));
+    assert(creature.ai.castSpell(source.worldData.spells.spell(curse), playerGuid, castTriggered));
     assert(casts.length == 3 && casts[2].triggered);
     owner.remoteSpells.areaDamageArrived(1, casts[2]);
     owner.remoteSpells.areaDamageArrived(1, casts[2]);
@@ -1493,7 +1493,7 @@ unittest
         cone.casting.radiusIndex[0] = 1;
         cone.casting.attributesEx3 |= spellAttrEx3AlwaysHit;
         cone.attributesEx2 |= spellAttrEx2CantCrit;
-        node.data.spells.byId[breath] = cone;
+        node.worldData.spells.byId[breath] = cone;
         auto mixed = testSpell(bolt, SpellEffect.schoolDamage, ImplicitTarget.enemy, 7, 1);
         mixed.casting.school = 1;
         mixed.casting.speed = 2; // two yards, one second to impact
@@ -1504,10 +1504,10 @@ unittest
         mixed.casting.applyAuraName[1] = AuraType.modStat;
         mixed.basePoints[1] = 4;
         mixed.baseDice[1] = 1;
-        node.data.spells.byId[bolt] = mixed;
+        node.worldData.spells.byId[bolt] = mixed;
     }
     victim.state.values.set!UNIT_FIELD_HEALTH(100u);
-    assert(creature.ai.castSpell(source.data.spells.spell(breath), creature.guid, castTriggered));
+    assert(creature.ai.castSpell(source.worldData.spells.spell(breath), creature.guid, castTriggered));
     assert(casts.length == 4 && casts[3].creatureArea && casts[3].target == playerGuid);
     owner.remoteSpells.areaDamageArrived(1, casts[3]);
     owner.remoteSpells.areaDamageArrived(1, casts[3]);
@@ -1515,7 +1515,7 @@ unittest
 
     auto now = MonoTime.currTime;
     source.clock = () => now;
-    assert(creature.ai.castSpell(source.data.spells.spell(bolt), playerGuid, castTriggered));
+    assert(creature.ai.castSpell(source.worldData.spells.spell(bolt), playerGuid, castTriggered));
     assert(casts.length == 4 && !victim.hasAuraOf(bolt));
     now += 999.msecs;
     source.update(now);
@@ -1535,7 +1535,7 @@ unittest
     auto shieldItem = ItemTemplate.display(1, InventoryType.shield);
     shieldItem.entry = offhand;
     shieldItem.details.block = 100;
-    owner.data.items[offhand] = shieldItem;
+    owner.worldData.items[offhand] = shieldItem;
     auto inventory = victim.state.inventory;
     inventory.store([ItemPosCount(itemPos(inventorySlotBag0, equipmentSlotOffhand), 1)], inventory.create(offhand, 1));
     foreach (id, amount; [holyShield: 65, sanctuary: 14])
@@ -1551,8 +1551,8 @@ unittest
             retaliation.casting.spellIconId = 453;
             retaliation.casting.procCharges = 4;
         }
-        owner.data.spells.byId[id] = retaliation;
-        victim.auras.add(makeAura(id in owner.data.spells.byId, playerGuid, 20, -1, true, [amount, 0, 0]));
+        owner.worldData.spells.byId[id] = retaliation;
+        victim.auras.add(makeAura(id in owner.worldData.spells.byId, playerGuid, 20, -1, true, [amount, 0, 0]));
     }
     creature.values.set!UNIT_FIELD_MAXHEALTH(500u);
     creature.values.set!UNIT_FIELD_HEALTH(500u);

@@ -133,7 +133,7 @@ unittest
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
-    context.data.eventScriptNames[7777] = "event_test_summon";
+    context.worldData.eventScriptNames[7777] = "event_test_summon";
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     auto map = context.map(0);
     size_t trainers()

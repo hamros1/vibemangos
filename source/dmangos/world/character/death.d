@@ -938,8 +938,8 @@ unittest
     import dmangos.bytes : bits = floatBits;
     context.client.worldSafeLocs = typeof(context.client.worldSafeLocs).parse(buildDbc(worldSafeLocsFormat,
         [[7u, 0, bits(-9010), bits(-132), bits(83.5f), 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "WorldSafeLocs.dbc");
-    context.data.graveyards[graveyardLinkKey(0, 1)] = [GraveyardLink(7, 0)];
-    foreach (ref spawn; context.data.creatureSpawns)
+    context.worldData.graveyards[graveyardLinkKey(0, 1)] = [GraveyardLink(7, 0)];
+    foreach (ref spawn; context.worldData.creatureSpawns)
         if (spawn.guid == innkeeperSpawn)
             spawn.respawnSeconds = spawn.respawnSecondsMax = 120;
 

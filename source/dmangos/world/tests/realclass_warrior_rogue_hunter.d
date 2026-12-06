@@ -61,7 +61,7 @@ private Creature creatureOf(ref RealWorld w, ulong guid)
 /// The real spell `id`.
 private const(SpellInfo)* spellOf(ref RealWorld w, uint id)
 {
-    const s = w.context.data.spells.spell(id);
+    const s = w.context.worldData.spells.spell(id);
     assert(s !is null, format!"no spell %s"(id));
     return s;
 }
@@ -542,7 +542,7 @@ unittest
     const expected = 261 * me.state.damageMods.threat[0];
     assert(isClose(added, expected, 0.01), format!"Sunder Armor's threat: %s, not %s"(added, expected));
     // A rank without a row of its own takes its lower rank's: Mind Blast's double threat (8092's) at rank 9 (10947).
-    const spells = w.context.data.spells;
+    const spells = w.context.worldData.spells;
     assert(spells.spell(8092).casting.threatMultiplier == 2 && spells.spell(10947).casting.threatMultiplier == 2);
     assert(spells.spell(11597).casting.threatFlat == 261 && spells.spell(7386).casting.threatFlat == 100);
     // Magey's measured ranks in place of the database's: Revenge 6 is 270 and 2.25 times its damage; Thunder Clap 6
@@ -833,7 +833,7 @@ unittest
         equip(who, largeRoundShield);
         const before = me.state.fighter.block;
         talent(w, who, rank);
-        me.state.refreshEquipmentStats(w.context.data);
+        me.state.refreshEquipmentStats(w.context.worldData);
         assert(me.state.fighter.block - before > r + 0.9f && me.state.fighter.block - before < r + 1.1f,
             format!"rank %s: %s%% more block"(r + 1, me.state.fighter.block - before));
         const kobold = foe(w, who);
@@ -1901,7 +1901,7 @@ unittest
     auto maceman = rogue(w, 471, [], wornMace);
     const skill = maceman.session.character.state.fighter.weaponSkill[0];
     talent(w, maceman, 13803);
-    maceman.session.character.state.refreshChances(w.context.data);
+    maceman.session.character.state.refreshChances(w.context.worldData);
     assert(maceman.session.character.state.fighter.weaponSkill[0] == skill + 5, format!"5 more mace skill: %s, %s"(skill, maceman.session.character.state.fighter.weaponSkill[0]));
     const kobold = foe(w, maceman, 448);
     auto target = creatureOf(w, kobold);

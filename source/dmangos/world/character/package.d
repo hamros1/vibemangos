@@ -1548,7 +1548,7 @@ unittest
     assert(r.read!uint == 22, "90% of 25: 22.5");
 
     // None for an Honorless Target, one of one's own side, or one grey to the killer.
-    if (const spell = context.data.spells.spell(spellHonorlessTarget))
+    if (const spell = context.worldData.spells.spell(spellHonorlessTarget))
     {
         human.spells.castSpell(spell, SpellTargets(TargetFlags.self, 0), true, 0);
         orc.honor.playerKilledByMe(human);
@@ -1635,9 +1635,9 @@ unittest
     auto context = newCreationContext(db);
     auto now = MonoTime.currTime;
     context.clock = () => now;
-    context.data.loot = LootStores.create();
-    context.data.loot.skinning.add(200, lootRow(itemJerky, 100, 0, 1, 1, 0));
-    auto t = context.data.creatureTemplates.edit(creatureInnkeeper);
+    context.worldData.loot = LootStores.create();
+    context.worldData.loot.skinning.add(200, lootRow(itemJerky, 100, 0, 1, 1, 0));
+    auto t = context.worldData.creatureTemplates.edit(creatureInnkeeper);
     t.lootId = 0;
     t.minLootGold = t.maxLootGold = 0;
     t.skinningLootId = 200;
@@ -1677,9 +1677,9 @@ unittest
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
-    context.data.loot = LootStores.create();
-    context.data.loot.pickpocketing.add(300, lootRow(itemJerky, 100, 0, 1, 1, 0));
-    context.data.creatureTemplates.edit(creatureInnkeeper).pickpocketLootId = 300;
+    context.worldData.loot = LootStores.create();
+    context.worldData.loot.pickpocketing.add(300, lootRow(itemJerky, 100, 0, 1, 1, 0));
+    context.worldData.creatureTemplates.edit(creatureInnkeeper).pickpocketLootId = 300;
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     anduin.read();
     auto victim = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
@@ -1720,9 +1720,9 @@ unittest
     {
         auto node = newCreationContext(db, (ref config) { config.cluster.nodeId = id; });
         node.next.item = id * 1000;
-        node.data.loot.pickpocketing.add(300, lootRow(itemJerky, 100, 0, 1, 1, 0));
-        node.data.loot.pickpocketing.add(300, lootRow(itemSword, 100, 0, 1, 1, 0));
-        node.data.creatureTemplates.edit(creatureInnkeeper).pickpocketLootId = 300;
+        node.worldData.loot.pickpocketing.add(300, lootRow(itemJerky, 100, 0, 1, 1, 0));
+        node.worldData.loot.pickpocketing.add(300, lootRow(itemSword, 100, 0, 1, 1, 0));
+        node.worldData.creatureTemplates.edit(creatureInnkeeper).pickpocketLootId = 300;
         return node;
     }
 
@@ -1775,10 +1775,10 @@ unittest
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
-    context.data.items.edit(itemShirt).randomProperty = 1000;
-    context.data.randomProperties[1000] = [RandomEnchantment(55, 100)];
-    context.data.propertyEnchantments[55] = [777, 0, 0];
-    context.data.enchantmentEffects[777] = [EnchantmentEffect(EnchantmentType.stat, 5, 7), EnchantmentEffect.init,
+    context.worldData.items.edit(itemShirt).randomProperty = 1000;
+    context.worldData.randomProperties[1000] = [RandomEnchantment(55, 100)];
+    context.worldData.propertyEnchantments[55] = [777, 0, 0];
+    context.worldData.enchantmentEffects[777] = [EnchantmentEffect(EnchantmentType.stat, 5, 7), EnchantmentEffect.init,
         EnchantmentEffect.init]; // +5 stamina
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     anduin.read();
@@ -1787,7 +1787,7 @@ unittest
     auto shirt = me.inventory.create(itemShirt, 1);
     assert(shirt.values[ITEM_FIELD_RANDOM_PROPERTIES_ID] == 55 && shirt.enchantment(3) == 777, "of the property");
     me.inventory.equip(4, shirt); // the shirt slot (taking the place of what was there)
-    me.refreshEquipmentStats(context.data);
+    me.refreshEquipmentStats(context.worldData);
     assert(me.stats.stats[Stat.stamina] >= before + 5 - 0.01f, "its enchantment's stamina counts");
 }
 
@@ -1805,9 +1805,9 @@ unittest
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
-    context.data.enchantmentEffects[900] = [EnchantmentEffect(EnchantmentType.stat, 3, 4), EnchantmentEffect.init,
+    context.worldData.enchantmentEffects[900] = [EnchantmentEffect(EnchantmentType.stat, 3, 4), EnchantmentEffect.init,
         EnchantmentEffect.init]; // +3 strength
-    context.data.enchantmentEffects[901] = [EnchantmentEffect(EnchantmentType.stat, 2, 7), EnchantmentEffect.init,
+    context.worldData.enchantmentEffects[901] = [EnchantmentEffect(EnchantmentType.stat, 2, 7), EnchantmentEffect.init,
         EnchantmentEffect.init]; // +2 stamina
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     anduin.read();
@@ -1842,8 +1842,8 @@ unittest
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
-    context.data.spells.byId[15007] = SpellInfo(15007);
-    with (context.data.spells.edit(15007))
+    context.worldData.spells.byId[15007] = SpellInfo(15007);
+    with (context.worldData.spells.edit(15007))
     {
         effect[0] = SpellEffect.applyAura;
         casting.applyAuraName[0] = AuraType.dummy; // a dummy aura
@@ -1875,7 +1875,7 @@ unittest
     auto context = newCreationContext(db);
     Quest q;
     q.id = 7000;
-    context.data.questGameEvents[7000] = [9];
+    context.worldData.questGameEvents[7000] = [9];
     const now = context.unixTime;
     context.calendar.gameEvents.events[9] = GameEvent(9, ScheduleType.date, now + 3600, now + 7200, 1440, 60);
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
@@ -1919,7 +1919,7 @@ unittest
     jaina.read();
 
     enum uint resurrection = 97100;
-    context.data.spells.byId[resurrection] = testSpell(resurrection, 18, ImplicitTarget.friend, 35);
+    context.worldData.spells.byId[resurrection] = testSpell(resurrection, 18, ImplicitTarget.friend, 35);
     anduin.session.character.spells.castTriggeredAt(resurrection, her.guid);
     assert(opcodesOf(jaina.read()).canFind(Opcode.SMSG_RESURRECT_REQUEST), "offered");
 
@@ -1952,10 +1952,10 @@ unittest
     anduin.read();
     auto me = cast(Player) anduin.session.state;
     enum uint soulstone = 20707, rise = 3026;
-    context.data.spells.byId[soulstone] = testSpell(soulstone, 6, ImplicitTarget.caster, 0);
-    context.data.spells.edit(soulstone).casting.applyAuraName[0] = AuraType.dummy;
-    context.data.spells.byId[rise] = testSpell(rise, 94, ImplicitTarget.caster, 20);
-    anduin.session.character.auras.add(makeAura(soulstone in context.data.spells.byId, me.guid, 1, -1, true, [0, 0, 0]));
+    context.worldData.spells.byId[soulstone] = testSpell(soulstone, 6, ImplicitTarget.caster, 0);
+    context.worldData.spells.edit(soulstone).casting.applyAuraName[0] = AuraType.dummy;
+    context.worldData.spells.byId[rise] = testSpell(rise, 94, ImplicitTarget.caster, 20);
+    anduin.session.character.auras.add(makeAura(soulstone in context.worldData.spells.byId, me.guid, 1, -1, true, [0, 0, 0]));
 
     anduin.session.character.sufferDamage(UnitRef.init, 1_000_000, Blow.spell());
     assert(me.deathState != DeathState.alive && me.values.get!PLAYER_SELF_RES_SPELL == rise, "offered its way back");
@@ -2023,7 +2023,7 @@ unittest
     auto me = angler.session.character;
     auto player = cast(Player) angler.session.state;
     enum uint fishing = 356, bobberEntry = 35591;
-    const t = bobberEntry in w.context.data.gameObjectTemplates;
+    const t = bobberEntry in w.context.worldData.gameObjectTemplates;
     assert(t !is null, "the fishing bobber");
     auto map = w.context.map(0);
     int escaped, caught;
@@ -2077,13 +2077,13 @@ unittest
     auto db = newDatabase();
     auto context = newCreationContext(db);
     enum uint itemBuckler = 2129;
-    ItemTemplate buckler = cast() context.data.items[itemShirt];
+    ItemTemplate buckler = cast() context.worldData.items[itemShirt];
     buckler.entry = itemBuckler;
     buckler.itemClass = 4;
     buckler.subClass = 6;
     buckler.inventoryType = 14; // a shield
-    context.data.items[itemBuckler] = buckler;
-    context.data.serverStrings[706] = "This item(s) has problems with equipping/storing to inventory.";
+    context.worldData.items[itemBuckler] = buckler;
+    context.worldData.serverStrings[706] = "This item(s) has problems with equipping/storing to inventory.";
     void setup(ref CharacterData c)
     {
         c.items = [ItemRecord(0, equipmentSlotOffhand, 501, itemBuckler, 0, 0, 1, 0, "", 0, "", 0, 0)];

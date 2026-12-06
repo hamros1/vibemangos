@@ -893,8 +893,8 @@ unittest
     db.saveGuildMember(record.id, 11, GuildRank.initiate, "", "");
     auto context = newCreationContext(db);
     GameObjectTemplate vault = {entry: 9103, type: GameObjectType.guildBank, displayId: 3, name: "Guild Vault"};
-    context.data.gameObjectTemplates[9103] = vault;
-    context.data.gameObjectSpawns ~= GameObjectSpawn(91003, 9103, 0, -8950, -131, 83.53f);
+    context.worldData.gameObjectTemplates[9103] = vault;
+    context.worldData.gameObjectSpawns ~= GameObjectSpawn(91003, 9103, 0, -8950, -131, 83.53f);
     const at = Position(-8949.95f, -132.49f, 83.53f);
     auto anduin = loggedIn(context, db, 7, "Anduin", at);
     auto jaina = loggedIn(context, db, 8, "Jaina", at);
@@ -902,7 +902,7 @@ unittest
     anduin.read();
     jaina.read();
     thrall.read();
-    auto box = context.objectFactory.make(context.data.gameObjectSpawns[$ - 1]);
+    auto box = context.objectFactory.make(context.worldData.gameObjectSpawns[$ - 1]);
     assert(box !is null, "the vault");
     context.map(0).addObject(box);
     assert(anduin.session.character !is null && jaina.session.character !is null && thrall.session.character !is null);

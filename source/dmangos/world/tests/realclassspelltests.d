@@ -55,7 +55,7 @@ private void giveAura(ref RealWorld w, ref TestClient who, uint id, int amount =
 {
     auto me = who.session.character;
     foreach (_; 0 .. stacks)
-        me.auras.add(makeAura(w.context.data.spells.spell(id), me.state.guid, 60, -1, true, [amount, 0, 0]));
+        me.auras.add(makeAura(w.context.worldData.spells.spell(id), me.state.guid, 60, -1, true, [amount, 0, 0]));
 }
 
 /// Ice Barrier (11426) and Frost Ward (6143) share every frost spell's flag (0x80000) with Ice Armor (7302): they are
@@ -202,7 +202,7 @@ unittest
     assert(me.state.inventory.equipped(equipmentSlotMainhand) is null, "(the test swings bare-handed)");
     me.state.movement.position.orientation = 0;
     giveAura(w, paladin, 24659, 17, 6);
-    const seal = w.context.data.spells.spell(20154);
+    const seal = w.context.worldData.spells.spell(20154);
     // Its 108 and 18 a level to level 7: 216, by the speed in hundredths (the tooltip's): 216 * 2.0 / 100 = 4.3; and
     // 102 * 0.029.
     const expected = cast(int)(216 * 2.0f / 100) + cast(int)(102 * 0.029f);
@@ -244,7 +244,7 @@ unittest
         const hogger = w.enemy(mage, 448);
         bool isNew;
         auto target = creatureOf(w, hogger);
-        target.auras.apply(makeAura(w.context.data.spells.spell(20186), 99, 60, 10_000, false, [0, 0, 0]),
+        target.auras.apply(makeAura(w.context.worldData.spells.spell(20186), 99, 60, 10_000, false, [0, 0, 0]),
             target.values, isNew);
         mage.read();
         w.castAt(mage, 2136, hogger);
@@ -271,14 +271,14 @@ unittest
     auto w = RealWorld.make();
     Creature spawned(uint entry, uint guid, float x, float y)
     {
-        foreach (ref spawn; w.context.data.creatureSpawns)
+        foreach (ref spawn; w.context.worldData.creatureSpawns)
             if (spawn.guid == guid)
                 return w.context.creatureFactory.make(&spawn);
         return null;
     }
     auto spreader = spawned(604, 5237, -11256.5f, -358.5f);
     assert(spreader !is null && spreader.values.get!UNIT_FIELD_FACTIONTEMPLATE == 43
-        && w.context.data.creatureTemplates[604].faction != 43, "the Plague Spreader's faction of its spawn");
+        && w.context.worldData.creatureTemplates[604].faction != 43, "the Plague Spreader's faction of its spawn");
     auto runner = spawned(848, 6150, -9327.6f, -2202.1f);
     assert(runner !is null && !runner.movement.has(MovementFlags.walkMode), "spawn 6150 runs");
 }
@@ -336,7 +336,7 @@ unittest
     auto shaman = w.character(18, "Thrall", PlayerClass.shaman, 60, [8004, 331, 8042, 403], raceOrc);
     auto me = shaman.session.character;
     auto caster = Caster.of(me);
-    const spells = w.context.data.spells;
+    const spells = w.context.worldData.spells;
     assert(relicBonus(caster, spells.spell(8004), true) == 0, "none without the relic");
     bool isNew;
     foreach (relic; [27855u, 27859u])
@@ -385,7 +385,7 @@ unittest
     giveAura(w, warlock, 18095);
     const hogger = w.enemy(warlock, 448);
     auto target = creatureOf(w, hogger);
-    const drain = w.context.data.spells.spell(689);
+    const drain = w.context.worldData.spells.spell(689);
     bool trance;
     foreach (attempt; 0 .. 120)
     {
@@ -556,7 +556,7 @@ unittest
     auto priest = w.character(30, "Faol", PlayerClass.priest, 60, [10894]);
     auto me = priest.session.character;
     giveAura(w, priest, 17150, 100);
-    assert(me.spells.spellDamageBonus(w.context.data.spells.spell(25304), 4) == 81, "Frostbolt: 0.814");
+    assert(me.spells.spellDamageBonus(w.context.worldData.spells.spell(25304), 4) == 81, "Frostbolt: 0.814");
     const kobold = w.enemy(priest);
     me.state.movement.position.orientation = 0;
     assert(w.castAt(priest, 10894, kobold) == SpellCastResult.ok);
@@ -569,8 +569,8 @@ unittest
     auto paladin = w.character(31, "Alonsus", PlayerClass.paladin, 60, [635, 10329]);
     auto pal = paladin.session.character;
     giveAura(w, paladin, 7675, 100);
-    assert(pal.spells.healingBonus(w.context.data.spells.spell(19968)) == 71, "Holy Light's heal: 0.714");
-    assert(pal.spells.healingBonus(w.context.data.spells.spell(19982)) == 20, "rank 1's own: 0.205");
+    assert(pal.spells.healingBonus(w.context.worldData.spells.spell(19968)) == 71, "Holy Light's heal: 0.714");
+    assert(pal.spells.healingBonus(w.context.worldData.spells.spell(19982)) == 20, "rank 1's own: 0.205");
     // Rank 1 heals by 19982 (rank 7 by 19968): what the heal log names.
     uint healedBy(uint rank)
     {

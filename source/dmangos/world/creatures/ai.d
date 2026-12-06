@@ -1991,7 +1991,7 @@ unittest
         [[humans, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, monsters, 0, players, 0, 0, 0,
         0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
     keeper.factionTemplate = context.client.factionTemplates.lookup(14);
-    context.data.creatureTemplates.edit(creatureInnkeeper).detection = 20;
+    context.worldData.creatureTemplates.edit(creatureInnkeeper).detection = 20;
     jaina.write(Opcode.MSG_MOVE_HEARTBEAT, moveTo(Position(-8949.5f, -132, 83.53f, 1.97f)));
     assert(keeper.ai.inCombat && keeper.ai.currentVictim == jaina.session.state.guid, "attacked on sight");
 }
@@ -2031,7 +2031,7 @@ unittest
         c.values.set!UNIT_FIELD_MAXHEALTH(500u);
         c.values.set!UNIT_FIELD_HEALTH(500u);
     }
-    context.data.creatureTemplates.edit(creatureTrainer).detection = 0;
+    context.worldData.creatureTemplates.edit(creatureTrainer).detection = 0;
     trainer.movement.position = Position(-8951, -127, 83.5f, 0);
 
     void tick(int ms)
@@ -2141,7 +2141,7 @@ unittest
     anduin.read();
     auto map = context.map(0);
     auto keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
-    context.data.creatureTemplates.edit(creatureInnkeeper).regenerateStats |= 8; // its mana regenerates
+    context.worldData.creatureTemplates.edit(creatureInnkeeper).regenerateStats |= 8; // its mana regenerates
     keeper.values.set!UNIT_FIELD_MAXPOWER1(1000u);
     keeper.values.set!UNIT_FIELD_POWER1(0u);
     keeper.ai.attackedBy(anduin.session.character.unit, map);

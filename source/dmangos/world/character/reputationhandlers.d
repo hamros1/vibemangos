@@ -404,7 +404,7 @@ unittest
     auto me = cast(Player) anduin.session.state;
     auto keeper = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
     keeper.values.set!UNIT_FIELD_LEVEL(1u);
-    context.data.onKillReputation[creatureInnkeeper] = OnKillReputation([guild, 0], [ReputationRank.exalted, 0],
+    context.worldData.onKillReputation[creatureInnkeeper] = OnKillReputation([guild, 0], [ReputationRank.exalted, 0],
         [true, false], [25, 0], false);
 
     anduin.session.character.reputations.rewardKillReputation(keeper, 1);
@@ -473,8 +473,8 @@ unittest
     row[1] = 3;
     context.client.factions = typeof(context.client.factions).parse(buildDbc(factionFormat, [row]), "Faction.dbc");
     enum uint favour = 90701;
-    context.data.spells.byId[favour] = testSpell(favour, SpellEffect.reputation, ImplicitTarget.caster, 500);
-    context.data.spells.edit(favour).miscValue[0] = armorsmiths;
+    context.worldData.spells.byId[favour] = testSpell(favour, SpellEffect.reputation, ImplicitTarget.caster, 500);
+    context.worldData.spells.edit(favour).miscValue[0] = armorsmiths;
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     anduin.read();
     auto me = cast(Player) anduin.session.state;
@@ -499,13 +499,13 @@ unittest
     auto db = newDatabase();
     auto context = newCreationContext(db);
     enum uint disguise = 91_901, defias = 15;
-    context.data.spells.byId[disguise] = testSpell(disguise, 6, 1, 0);
-    context.data.spells.edit(disguise).casting.applyAuraName[0] = AuraType.forceReaction;
-    context.data.spells.edit(disguise).miscValue[0] = defias;
+    context.worldData.spells.byId[disguise] = testSpell(disguise, 6, 1, 0);
+    context.worldData.spells.edit(disguise).casting.applyAuraName[0] = AuraType.forceReaction;
+    context.worldData.spells.edit(disguise).miscValue[0] = defias;
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     auto me = anduin.session.character;
     anduin.read();
-    auto aura = makeAura(context.data.spells.spell(disguise), me.state.guid, 1, -1, true,
+    auto aura = makeAura(context.worldData.spells.spell(disguise), me.state.guid, 1, -1, true,
         [int(ReputationRank.friendly), 0, 0]);
     me.auras.add(aura);
     auto r = ByteReader(bodyOf(anduin.read(), Opcode.SMSG_SET_FORCED_REACTIONS));

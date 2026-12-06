@@ -3539,20 +3539,20 @@ unittest
                 bound.onOwnership = &context.recovery.regionsChanged;
             }
             connect(node, world);
-            foreach (ref spawn; world.data.creatureSpawns)
+            foreach (ref spawn; world.worldData.creatureSpawns)
                 if (spawn.guid == trainerSpawn)
                 {
                     spawn.y = -134;
                     spawn.respawnSeconds = 300;
                 }
-            world.data.creatureCells[worldMap] = null;
-            foreach (i, ref spawn; world.data.creatureSpawns)
-                world.data.creatureCells.require(worldMap, null).require(cellKeyAt(spawn.x, spawn.y), null) ~= i;
-            world.data.creatureTemplates.edit(creatureTrainer).faction = 14;
-            world.data.creatureTemplates.edit(creatureTrainer).detection = 0;
-            world.data.creatureTemplates.edit(creatureTrainer).minLootGold = 25;
-            world.data.creatureTemplates.edit(creatureTrainer).maxLootGold = 25;
-            world.data.creatureTemplates.edit(creatureInnkeeper).faction = 14;
+            world.worldData.creatureCells[worldMap] = null;
+            foreach (i, ref spawn; world.worldData.creatureSpawns)
+                world.worldData.creatureCells.require(worldMap, null).require(cellKeyAt(spawn.x, spawn.y), null) ~= i;
+            world.worldData.creatureTemplates.edit(creatureTrainer).faction = 14;
+            world.worldData.creatureTemplates.edit(creatureTrainer).detection = 0;
+            world.worldData.creatureTemplates.edit(creatureTrainer).minLootGold = 25;
+            world.worldData.creatureTemplates.edit(creatureTrainer).maxLootGold = 25;
+            world.worldData.creatureTemplates.edit(creatureInnkeeper).faction = 14;
         }
 
         cluster.run(8000, coordinator, borrower, original);

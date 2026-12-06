@@ -68,7 +68,7 @@ private Creature creatureOf(ref RealWorld w, ulong guid)
 /// The real spell `id`.
 private const(SpellInfo)* spellOf(ref RealWorld w, uint id)
 {
-    const s = w.context.data.spells.spell(id);
+    const s = w.context.worldData.spells.spell(id);
     assert(s !is null, format!"no spell %s"(id));
     return s;
 }

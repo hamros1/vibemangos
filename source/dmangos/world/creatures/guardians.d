@@ -308,16 +308,16 @@ unittest
     auto db = newDatabase();
     auto context = newCreationContext(db);
     enum uint dragonling = 91_501, summon = 91_502, blanket = 91_503, picnic = 91_504;
-    context.data.creatureTemplates[dragonling] = context.data.creatureTemplates[creatureInnkeeper];
-    with (context.data.creatureTemplates.edit(dragonling))
+    context.worldData.creatureTemplates[dragonling] = context.worldData.creatureTemplates[creatureInnkeeper];
+    with (context.worldData.creatureTemplates.edit(dragonling))
     {
         entry = dragonling;
         minLevel = 30;
         maxLevel = 40;
     }
     GameObjectTemplate rug = {entry: blanket, type: GameObjectType.generic, displayId: 1, name: "Picnic Blanket"};
-    context.data.gameObjectTemplates[blanket] = rug;
-    with (context.data.spells)
+    context.worldData.gameObjectTemplates[blanket] = rug;
+    with (context.worldData.spells)
     {
         byId[summon] = testSpell(summon, SpellEffect.summonGuardian, 1, 1);
         byId.edit(summon).miscValue[0] = dragonling;
@@ -331,7 +331,7 @@ unittest
     anduin.read();
     Creature cast_(bool triggered = false)
     {
-        me.spells.castSpell(context.data.spells.spell(summon), SpellTargets(TargetFlags.self, 0), triggered, 0);
+        me.spells.castSpell(context.worldData.spells.spell(summon), SpellTargets(TargetFlags.self, 0), triggered, 0);
         auto out_ = me.guardians.ownGuardians();
         return out_.length ? out_[0] : null;
     }
@@ -363,7 +363,7 @@ unittest
     assert(me.guardians.ownGuardians().length == 0 && map.findObject(g.guid) is null);
 
     // A wild object: beside the caster, no one's.
-    me.spells.castSpell(context.data.spells.spell(picnic), SpellTargets(TargetFlags.self, 0), false, 0);
+    me.spells.castSpell(context.worldData.spells.spell(picnic), SpellTargets(TargetFlags.self, 0), false, 0);
     GameObject found;
     map.forEachObject((imported!"dmangos.world.core.map".MapObject o) {
         if (auto go = cast(GameObject) o)

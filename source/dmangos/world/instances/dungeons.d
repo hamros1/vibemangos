@@ -338,7 +338,7 @@ final class Dungeons
                     return seconds / 86_400 ? seconds / 86_400 : 1;
         bool known;
         const days = world.client.resetIntervalDays(mapId, known);
-        return known && days ? days : world.data.instanceResetDays.get(mapId, 7);
+        return known && days ? days : world.worldData.instanceResetDays.get(mapId, 7);
     }
 
     /**

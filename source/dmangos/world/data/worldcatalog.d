@@ -133,28 +133,28 @@ struct CatalogFollower
                 final switch (key.catalog)
                 {
                 case WorldCatalog.vendor:
-                    world.data.npcs.vendors[key.entry] = world.database.loadVendorItems(key.entry);
+                    world.worldData.npcs.vendors[key.entry] = world.database.loadVendorItems(key.entry);
                     break;
                 case WorldCatalog.questStarter:
-                    world.data.quests.creatureStarts[key.entry] = world.database.loadCreatureQuestRelations(true, key.entry);
+                    world.worldData.quests.creatureStarts[key.entry] = world.database.loadCreatureQuestRelations(true, key.entry);
                     break;
                 case WorldCatalog.questFinisher:
-                    world.data.quests.creatureEnds[key.entry] = world.database.loadCreatureQuestRelations(false, key.entry);
+                    world.worldData.quests.creatureEnds[key.entry] = world.database.loadCreatureQuestRelations(false, key.entry);
                     break;
                 case WorldCatalog.creatureScale:
                     const scale = world.database.loadCreatureScale(key.entry);
                     if (!scale.isNull)
-                        if (auto creature = world.data.creatureTemplates.edit(key.entry))
+                        if (auto creature = world.worldData.creatureTemplates.edit(key.entry))
                             creature.scale = scale.get;
                     break;
                 case WorldCatalog.teleports:
-                    world.data.setTeleports(world.database.loadAreaTriggerTeleports(), world.database.loadTeleports(), world.client);
+                    world.worldData.setTeleports(world.database.loadAreaTriggerTeleports(), world.database.loadTeleports(), world.client);
                     break;
                 case WorldCatalog.quests:
-                    world.data.quests = world.database.loadQuestCatalog();
+                    world.worldData.quests = world.database.loadQuestCatalog();
                     break;
                 case WorldCatalog.trainer:
-                    world.data.npcs.trainers[key.entry] = world.database.loadTrainerLessons(key.entry, world.data.spells);
+                    world.worldData.npcs.trainers[key.entry] = world.database.loadTrainerLessons(key.entry, world.worldData.spells);
                     break;
                 case WorldCatalog.creatureSpawn:
                     const saved = world.database.savedCreatureSpawn(key.entry);
@@ -169,7 +169,7 @@ struct CatalogFollower
                 case WorldCatalog.creatureLook:
                     const look = world.database.loadCreatureLook(key.entry);
                     if (!look.isNull)
-                        if (auto creature = world.data.creatureTemplates.edit(key.entry))
+                        if (auto creature = world.worldData.creatureTemplates.edit(key.entry))
                         {
                             creature.faction = look.get[0];
                             creature.modelId1 = look.get[1];
@@ -213,11 +213,11 @@ unittest
     foreach (worker; [first, second])
     {
         worker.update(now);
-        assert(worker.data.npcs.vendors[npc].length == 1 && worker.data.npcs.vendors[npc][0].item == itemJerky);
-        assert(worker.data.quests.creatureStarts[npc] == [788u]);
-        assert(worker.data.quests.creatureEnds[npc] == [789u]);
-        assert(worker.data.creatureTemplates[npc].scale == 1.75f);
-        assert(worker.data.teleports.length == 1 && worker.data.teleports[0] == home);
+        assert(worker.worldData.npcs.vendors[npc].length == 1 && worker.worldData.npcs.vendors[npc][0].item == itemJerky);
+        assert(worker.worldData.quests.creatureStarts[npc] == [788u]);
+        assert(worker.worldData.quests.creatureEnds[npc] == [789u]);
+        assert(worker.worldData.creatureTemplates[npc].scale == 1.75f);
+        assert(worker.worldData.teleports.length == 1 && worker.worldData.teleports[0] == home);
     }
 
     db.deleteVendorItem(npc, itemJerky);
@@ -229,10 +229,10 @@ unittest
     foreach (worker; [first, second, restarted])
     {
         worker.update(now);
-        assert(!worker.data.npcs.vendors[npc].length);
-        assert(!worker.data.quests.creatureStarts[npc].length && !worker.data.quests.creatureEnds[npc].length);
-        assert(!worker.data.teleports.length);
-        assert(worker.data.creatureTemplates[npc].scale == 1.75f);
+        assert(!worker.worldData.npcs.vendors[npc].length);
+        assert(!worker.worldData.quests.creatureStarts[npc].length && !worker.worldData.quests.creatureEnds[npc].length);
+        assert(!worker.worldData.teleports.length);
+        assert(worker.worldData.creatureTemplates[npc].scale == 1.75f);
     }
 }
 
@@ -249,7 +249,7 @@ unittest
     auto now = MonoTime.currTime;
     first.update(now);
     second.update(now);
-    auto spawn = second.data.creatureSpawns[0];
+    auto spawn = second.worldData.creatureSpawns[0];
     db.creatureSpawnRows[spawn.guid] = spawn;
     spawn.respawnSeconds = 900;
     spawn.respawnSecondsMax = 1200;
@@ -260,8 +260,8 @@ unittest
     now += 6.seconds;
     second.update(now);
     second.indexSpawns();
-    const read = second.data.creatureSpawns[second.spawnIndex[spawn.guid]];
+    const read = second.worldData.creatureSpawns[second.spawnIndex[spawn.guid]];
     assert(read.respawnSeconds == 900 && read.respawnSecondsMax == 1200 && read.wanderDistance == 7);
-    assert(second.data.creatureTemplates[spawn.entry].faction == 14
-        && second.data.creatureTemplates[spawn.entry].modelId1 == 1234);
+    assert(second.worldData.creatureTemplates[spawn.entry].faction == 14
+        && second.worldData.creatureTemplates[spawn.entry].modelId1 == 1234);
 }

@@ -562,8 +562,8 @@ unittest
     q.specialFlags = 0x20;
     q.rewItemId[0] = itemJerky;
     q.rewItemCount[0] = 5;
-    context.data.quests.quests[9600] = q;
-    context.data.quests.creatureStarts[creatureTrainer] ~= 9600;
+    context.worldData.quests.quests[9600] = q;
+    context.worldData.quests.creatureStarts[creatureTrainer] ~= 9600;
     auto gm = loggedIn(context, db, 7, "Varian", Position(-8949.95f, -132.49f, 83.53f), AccountLevel.administrator);
     auto anduin = loggedIn(context, db, 8, "Anduin", Position(-8948, -132, 83.53f));
     gm.read();
@@ -599,7 +599,7 @@ unittest
         gm.say(".quest addfinish 9600");
         assert(systemMessages(gm.read()).canFind(colored(ChatColor.green, "Added quest finisher to NPC. ")
             ~ colored(ChatColor.sky, "Orders")));
-        assert(context.data.quests.creatureEnds[creatureTrainer].canFind(9600)
+        assert(context.worldData.quests.creatureEnds[creatureTrainer].canFind(9600)
             && db.questRelationRows == [[0u, creatureTrainer, 9600]]);
         gm.say(".quest addstart 9600");
         assert(systemMessages(gm.read())
@@ -607,25 +607,25 @@ unittest
         gm.say(".quest delboth 9600");
         const gone = systemMessages(gm.read());
         assert(gone.count!(m => m.canFind("Removed quest from NPC.")) == 2);
-        assert(!context.data.quests.creatureStarts[creatureTrainer].canFind(9600) && db.questRelationRows.length == 0);
+        assert(!context.worldData.quests.creatureStarts[creatureTrainer].canFind(9600) && db.questRelationRows.length == 0);
         gm.say(".quest delstart 9600");
         assert(systemMessages(gm.read()) == [colored(ChatColor.softRed, "Quest was NOT found for the specified NPC.")],
             "its own message, not the usage too");
-        context.data.quests.creatureStarts[creatureTrainer] ~= 9600;
+        context.worldData.quests.creatureStarts[creatureTrainer] ~= 9600;
         gm.write(Opcode.CMSG_SET_SELECTION, ClientGuid(anduin.session.state.guid));
     }
-    context.data.quests.quests[9600].reqItemId[0] = itemJerky;
-    context.data.quests.quests[9600].reqItemCount[0] = 2;
+    context.worldData.quests.quests[9600].reqItemId[0] = itemJerky;
+    context.worldData.quests.quests[9600].reqItemCount[0] = 2;
     gm.say(".quest item 9600");
     assert(systemMessages(gm.read()).canFind(colored(ChatColor.sky, "117: 2 -> Tough Jerky")));
-    context.data.quests.quests[9600].reqItemId[0] = 0;
+    context.worldData.quests.quests[9600].reqItemId[0] = 0;
 
     gm.say(".quest giver 9600");
     const giver = systemMessages(gm.read());
     assert(giver.canFind!(m => m.canFind("Llane Beshere"))
         && giver.canFind(colored(ChatColor.sky, "No object quest starters found.")));
-    context.data.quests.quests[9600].rewChoiceItemId[0] = itemJerky;
-    context.data.quests.quests[9600].rewChoiceItemCount[0] = 1;
+    context.worldData.quests.quests[9600].rewChoiceItemId[0] = itemJerky;
+    context.worldData.quests.quests[9600].rewChoiceItemCount[0] = 1;
     gm.say(".quest reward 9600");
     const jerky = "|cff9d9d9d|Hitem:117" ~ imported!"dmangos.world.social.chatstyle".itemLinkZeros
         ~ "|h[Tough Jerky]|h|r";

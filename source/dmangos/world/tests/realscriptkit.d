@@ -106,7 +106,7 @@ final class Dungeon
         d.classId = classId;
         if (at == Position.init)
         {
-            const trigger = d.w.context.data.mapEntranceTrigger(mapId, d.w.context.client);
+            const trigger = d.w.context.worldData.mapEntranceTrigger(mapId, d.w.context.client);
             assert(trigger !is null, format!"map %s: no entrance"(mapId));
             at = Position(trigger.x, trigger.y, trigger.z, trigger.orientation);
         }
@@ -280,7 +280,7 @@ final class Dungeon
     /// The world database's spawn `n` of creature `entry` on this map.
     const(imported!"dmangos.world.creatures.creature".CreatureSpawn)* spawnRow(uint entry, size_t n = 0)
     {
-        foreach (ref s; w.context.data.creatureSpawns)
+        foreach (ref s; w.context.worldData.creatureSpawns)
             if (s.map == mapId && s.entry == entry && n-- == 0)
                 return &s;
         return null;
@@ -289,7 +289,7 @@ final class Dungeon
     /// The world database's spawn of game object `entry` on this map.
     const(imported!"dmangos.world.objects.gameobject".GameObjectSpawn)* objectRow(uint entry, size_t n = 0)
     {
-        foreach (ref s; w.context.data.gameObjectSpawns)
+        foreach (ref s; w.context.worldData.gameObjectSpawns)
             if (s.map == mapId && s.entry == entry && n-- == 0)
                 return &s;
         return null;
@@ -758,7 +758,7 @@ final class Dungeon
         auto old = w.context;
         if (handoff)
         {
-            w.context = new WorldContext(config, w.db, old.data, old.client);
+            w.context = new WorldContext(config, w.db, old.worldData, old.client);
             enum uint regionId = 40;
             if (old.nodeId == 0)
                 old.nodeId = 1;
@@ -788,7 +788,7 @@ final class Dungeon
             w.context.update(w.now); // the new owner can tick before the players arrive
         }
         else
-            w.context = new WorldContext(config, w.db, old.data, old.client);
+            w.context = new WorldContext(config, w.db, old.worldData, old.client);
         {
             import std.random : rndGen;
 

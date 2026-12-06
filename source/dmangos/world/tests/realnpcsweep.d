@@ -397,7 +397,7 @@ private final class NpcSweeper
 
         auto context = w.context;
         auto map = context.map(0);
-        const data = context.data;
+        const data = context.worldData;
         const s = data.spells.spell(sp.id);
         const teleportsPlayer = s.hasEffect(SpellEffect.teleportUnits) || s.hasEffect(SpellEffect.teleportUnitsFaceCaster);
         const pullsPlayer = s.hasEffect(SpellEffect.pullTowards);
@@ -1320,7 +1320,7 @@ unittest
         return;
     auto watch = StopWatch(AutoStart.yes);
     auto first = RealWorld.make();
-    const data = first.context.data;
+    const data = first.context.worldData;
     auto spells = npcSpells(data);
     const only = environment.get("DMANGOS_NPC_SWEEP_ONLY");
     if (only !is null)

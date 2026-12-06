@@ -85,7 +85,7 @@ unittest
     if (!haveRealData())
         return;
     auto w = RealWorld.make();
-    auto data = w.context.data;
+    auto data = w.context.worldData;
     size_t positions, active;
     const(CreatureSpawn)* selected;
     foreach (ref spawn; data.creatureSpawns)
@@ -150,7 +150,7 @@ unittest
     {
         auto c = w.character(guid, "Caster", classId, 60, [], race);
         auto me = c.session.character;
-        const frostbolt = w.context.data.spells.spell(116);
+        const frostbolt = w.context.worldData.spells.spell(116);
         const before = me.spells.spellCritOf(frostbolt);
         me.state.values.set!UNIT_FIELD_STAT0(Stat.intellect, me.state.values.get!UNIT_FIELD_STAT0(Stat.intellect) + 595);
         return 595 / (me.spells.spellCritOf(frostbolt) - before);
@@ -191,7 +191,7 @@ unittest
     auto w = RealWorld.make();
     const city = w.context.client.auctionHouses.lookup(1), goblins = w.context.client.auctionHouses.lookup(7);
     assert(city.depositPercent == 5 && city.cutPercent == 5 && goblins.depositPercent == 25 && goblins.cutPercent == 15);
-    const cloak = 1376 in w.context.data.items, linen = 2589 in w.context.data.items;
+    const cloak = 1376 in w.context.worldData.items, linen = 2589 in w.context.worldData.items;
     assert(cloak.details.sellPrice == 4 && linen.details.sellPrice == 13);
     enum uint day = 24 * 60 * 60, eight = 8 * 60 * 60;
     assert(auctionDeposit(*city, day, cloak.details.sellPrice, 1) == 0);

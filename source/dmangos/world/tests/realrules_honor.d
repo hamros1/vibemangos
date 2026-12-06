@@ -58,8 +58,8 @@ unittest
     import dmangos.world.instances.bgqueue : BattlegroundType;
 
     auto w = RealWorld.make();
-    const warsong = cast(ubyte) BattlegroundType.warsongGulch in w.context.data.battlegroundTemplates;
-    const alterac = cast(ubyte) BattlegroundType.alteracValley in w.context.data.battlegroundTemplates;
+    const warsong = cast(ubyte) BattlegroundType.warsongGulch in w.context.worldData.battlegroundTemplates;
+    const alterac = cast(ubyte) BattlegroundType.alteracValley in w.context.worldData.battlegroundTemplates;
     assert(warsong !is null && alterac !is null);
     assert(bonusHonor(1, *warsong, 15) == 24 && bonusHonor(1, *warsong, 55) == 189 && bonusHonor(1, *warsong, 60) == 198);
     assert(bonusHonor(2, *warsong, 25) == 82, "a capture in 20-29");

@@ -5059,8 +5059,8 @@ unittest
         [[escortFaction, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, monsters, 0, players, 0,
         0, 0, 0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
     monster.factionTemplate = context.client.factionTemplates.lookup(14);
-    context.data.creatureTemplates.edit(creatureTrainer).faction = 14; // its own: as spawned
-    context.data.creatureTemplates.edit(creatureTrainer).detection = 20; // it aggroes as a monster does
+    context.worldData.creatureTemplates.edit(creatureTrainer).faction = 14; // its own: as spawned
+    context.worldData.creatureTemplates.edit(creatureTrainer).detection = 20; // it aggroes as a monster does
     escortee.movement.position = Position(monster.position.x + 3, monster.position.y, monster.position.z);
 
     void moved()

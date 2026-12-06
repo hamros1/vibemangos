@@ -607,7 +607,7 @@ final class Battleground
     /// The template it was made from.
     @property const(BattlegroundTemplate)* template_() const
     {
-        return cast(ubyte) type in context.data.battlegroundTemplates;
+        return cast(ubyte) type in context.worldData.battlegroundTemplates;
     }
 
     /**
@@ -1445,7 +1445,7 @@ final class Battleground
 
     private ulong powerUpSlot(uint spawn) const
     {
-        const pool = context.data.pools is null ? 0 : context.data.pools.singleGameObjectPool(spawn);
+        const pool = context.worldData.pools is null ? 0 : context.worldData.pools.singleGameObjectPool(spawn);
         return pool ? cast(ulong) pool << 32 : spawn;
     }
 
@@ -1899,7 +1899,7 @@ unittest
     enum uint[3] entries = [179871, 179904, 179905], spells = [23451, 23493, 23505];
     uint locate(uint mapId, uint entry)
     {
-        foreach (ref spawn; w.context.data.gameObjectSpawns)
+        foreach (ref spawn; w.context.worldData.gameObjectSpawns)
             if (spawn.map == mapId && spawn.entry == entry)
                 return spawn.guid;
         assert(0, "battleground power-up spawn missing");
@@ -1982,13 +1982,13 @@ unittest
         basin.powerUps.remove(key); // older matches capture the object with no recorded pool slot
         const legacy = w.context.dungeons.snapshotBattleground(basin);
         basin.powerUps[key] = active;
-        auto originalPools = w.context.data.pools;
-        scope (exit) w.context.data.pools = originalPools;
+        auto originalPools = w.context.worldData.pools;
+        scope (exit) w.context.worldData.pools = originalPools;
         const pool = originalPools.singleGameObjectPool(selected);
         auto differentPools = new PoolChooser;
         differentPools.limits[pool] = 1;
         uint alternate;
-        foreach (ref option; w.context.data.gameObjectSpawns)
+        foreach (ref option; w.context.worldData.gameObjectSpawns)
             if (option.map == arathi && option.battlegroundPowerUp && originalPools.singleGameObjectPool(option.guid) == pool)
             {
                 const chosen = option.guid != selected && !alternate;
@@ -1998,7 +1998,7 @@ unittest
             }
         auto rng = Random(1);
         differentPools.choose(rng);
-        w.context.data.pools = differentPools;
+        w.context.worldData.pools = differentPools;
         foreach (snapshot; [bytes, legacy])
         {
             auto successor = RealWorld.make();
@@ -3623,13 +3623,13 @@ unittest
         t.type = 0;
         t.displayId = 411;
         t.name = entry == 179918 ? "Doodad_PortcullisActive01" : "Silverwing Flag";
-        context.data.gameObjectTemplates[entry] = t;
+        context.worldData.gameObjectTemplates[entry] = t;
         const at = Position(1515 - i * 3, 1480, 352);
-        context.data.gameObjectSpawns ~= GameObjectSpawn(90008 - cast(uint) i * 8, entry, mapWarsongGulch, at.x, at.y, at.z);
-        context.data.gameObjectCells[mapWarsongGulch][cellKeyAt(at.x, at.y)] ~= context.data.gameObjectSpawns.length - 1;
+        context.worldData.gameObjectSpawns ~= GameObjectSpawn(90008 - cast(uint) i * 8, entry, mapWarsongGulch, at.x, at.y, at.z);
+        context.worldData.gameObjectCells[mapWarsongGulch][cellKeyAt(at.x, at.y)] ~= context.worldData.gameObjectSpawns.length - 1;
     }
-    context.data.gameObjectBattleEvents[90008] = [eventDoors, 0];
-    context.data.gameObjectBattleEvents[90000] = [0, 0];
+    context.worldData.gameObjectBattleEvents[90008] = [eventDoors, 0];
+    context.worldData.gameObjectBattleEvents[90000] = [0, 0];
 
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     auto varian = loggedIn(context, db, 9, "Varian", Position(-8949.95f, -132.49f, 83.53f));
@@ -3782,13 +3782,13 @@ unittest
     auto now = MonoTime.currTime;
     context.clock = () => now;
     // An Alliance spirit guide at the Alliance's start.
-    auto guide = cast() context.data.creatureTemplates[creatureInnkeeper];
+    auto guide = cast() context.worldData.creatureTemplates[creatureInnkeeper];
     guide.entry = 13116;
     guide.npcFlags = imported!"dmangos.world.creatures.npchandlers".NpcFlag.spiritGuide;
-    context.data.creatureTemplates[13116] = guide;
+    context.worldData.creatureTemplates[13116] = guide;
     const at = Position(1517, 1481, 352);
-    context.data.creatureSpawns ~= CreatureSpawn(150000, 13116, mapWarsongGulch, at.x, at.y, at.z);
-    context.data.creatureCells[mapWarsongGulch][cellKeyAt(at.x, at.y)] ~= context.data.creatureSpawns.length - 1;
+    context.worldData.creatureSpawns ~= CreatureSpawn(150000, 13116, mapWarsongGulch, at.x, at.y, at.z);
+    context.worldData.creatureCells[mapWarsongGulch][cellKeyAt(at.x, at.y)] ~= context.worldData.creatureSpawns.length - 1;
 
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     anduin.read();
@@ -3824,11 +3824,11 @@ unittest
     context.client.worldSafeLocs = typeof(context.client.worldSafeLocs).parse(buildDbc(worldSafeLocsFormat,
         [[769u, mapWarsongGulch, bits(1400), bits(1500), bits(350), 0, 0, 0, 0, 0, 0, 0, 0, 0],
          [771u, mapWarsongGulch, bits(1000), bits(1500), bits(350), 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "WorldSafeLocs.dbc");
-    context.data.graveyards[graveyardLinkKey(3277, 0)] = [GraveyardLink(769, 0), GraveyardLink(771, allianceTeamFaction)];
+    context.worldData.graveyards[graveyardLinkKey(3277, 0)] = [GraveyardLink(769, 0), GraveyardLink(771, allianceTeamFaction)];
     const near = Position(1450, 1500, 350);
-    assert(closestGraveyard(context.data, context.client, mapWarsongGulch, near, allianceTeamFaction, 3277, 0).id == 769);
+    assert(closestGraveyard(context.worldData, context.client, mapWarsongGulch, near, allianceTeamFaction, 3277, 0).id == 769);
     const uint[uint] closed = [769: teamInvalid];
-    assert(closestGraveyard(context.data, context.client, mapWarsongGulch, near, allianceTeamFaction, 3277, 0, closed).id == 771);
+    assert(closestGraveyard(context.worldData, context.client, mapWarsongGulch, near, allianceTeamFaction, 3277, 0, closed).id == 771);
 }
 
 /// The GM can inspect and start a live match and send a world-state update to its clients.
@@ -3980,7 +3980,7 @@ unittest
     makesMark.id = mark;
     makesMark.effect[0] = SpellEffect.createItem;
     makesMark.itemType[0] = itemJerky;
-    context.data.spells.byId[mark] = makesMark;
+    context.worldData.spells.byId[mark] = makesMark;
     auto varian = loggedIn(context, db, 7, "Varian", Position(-8949.95f, -132.49f, 83.53f));
     varian.read();
     context.idPool = new IdPool(8); // no block has come

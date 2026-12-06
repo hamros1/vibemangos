@@ -245,7 +245,8 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     @property const(imported!"dmangos.world.cluster.hooks".ClusterHooks) cluster() const { return cluster_; } /// ditto
 
     // `WorldEnvironment`: what a part runs on (its accessors read the fields below as they are now).
-    WorldData worldData() { return data; }
+    WorldData worldData() { return worldData_; }
+    const(WorldData) worldData() const { return worldData_; } /// ditto
     ref const(WorldConfig) settings() { return config; }
     MonoTime now() { return clock(); }
     ushort node() const { return nodeId; }
@@ -387,7 +388,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     /// ditto: its getter (a role, `MapWorld`, names it)
     @property ServiceHost services() { return services_; }
     @property const(ServiceHost) services() const { return services_; } /// ditto
-    WorldData data;
+    private WorldData worldData_; // `worldData`: the world's static data (spells, creatures, items, quests, ...)
     ClientData client;
 
     /// The guilds, all of them, as saved (`dmangos.world.social.guild`).
@@ -690,7 +691,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         this.accounts = accounts is null ? new MemoryLoginDatabase : accounts;
         this.config = config;
         this.database = database;
-        this.data = data;
+        worldData_ = data;
         this.client = client;
         foreach (ref spawn; data.creatureSpawns)
             if (spawn.guid > initialCreatureSpawn)
@@ -864,17 +865,17 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     {
         if (state is null)
             return false;
-        const link = data.creatureLinks.linkOf(spawn.guid, spawn.entry, spawn.map);
+        const link = worldData.creatureLinks.linkOf(spawn.guid, spawn.entry, spawn.map);
         if (link is null || !(link.flags & (LinkFlag.cantSpawnIfBossDead | LinkFlag.cantSpawnIfBossAlive)))
             return false;
         uint master = link.masterGuid;
         if (!master)
         {
             float nearest = float.infinity;
-            foreach (indices; data.creatureCells.get(spawn.map, null))
+            foreach (indices; worldData.creatureCells.get(spawn.map, null))
                 foreach (index; indices)
                 {
-                    const ref candidate = data.creatureSpawns[index];
+                    const ref candidate = worldData.creatureSpawns[index];
                     if (candidate.entry != link.masterEntry || candidate.guid == spawn.guid
                         || !inLinkRange(spawn.x, spawn.y, candidate.x, candidate.y, link.range))
                         continue;
@@ -909,9 +910,9 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
      */
     package(dmangos.world) bool rerolledBack(PoolMember.Kind kind, uint guid, scope void delegate(uint member) respawnIn)
     {
-        if (data.pools is null || !data.pools.inPool(kind, guid))
+        if (worldData.pools is null || !worldData.pools.inPool(kind, guid))
             return true;
-        const next = data.pools.reroll(kind, guid, spawnRandom);
+        const next = worldData.pools.reroll(kind, guid, spawnRandom);
         if (next == guid)
             return true;
         if (next)
@@ -941,12 +942,12 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         mail.receiver = guid;
         mail.templateId = mailTemplate;
         mail.money = money;
-        if (const template_ = data.loot.mail[mailTemplate])
+        if (const template_ = worldData.loot.mail[mailTemplate])
         {
             auto loot = new Loot(0, null);
-            loot.fill(template_, data.loot, data.items, rndGen, (uint c) => true, null);
+            loot.fill(template_, worldData.loot, worldData.items, rndGen, (uint c) => true, null);
             foreach (lootItem; loot.items)
-                if (auto proto = lootItem.itemId in data.items)
+                if (auto proto = lootItem.itemId in worldData.items)
                 {
                     enum maxItems = imported!"dmangos.clientversion".isTbc ? 12 : 1; // a letter's (2.4.3: twelve)
                     if (mail.items.length >= maxItems)
@@ -1014,7 +1015,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         import dmangos.cluster.ownership : IdKind;
 
         auto q = new BattlegroundQueue;
-        foreach (type, t; data.battlegroundTemplates)
+        foreach (type, t; worldData.battlegroundTemplates)
             q.templates[type] = t;
         q.clock = () => clock();
         q.newInstanceId = (out uint id) => takeId(IdKind.instance, id);
@@ -1225,7 +1226,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     /// Spell `spell` teleports player `guid` to its `spell_target_position` (a creature's cast: a boss's room).
     void teleportBySpell(ulong guid, uint spell)
     {
-        if (const to = spell in data.spellTargets)
+        if (const to = spell in worldData.spellTargets)
             if (auto c = onlinePlayer(guid))
                 c.spellTeleport(to.map, to.at);
     }
@@ -1282,8 +1283,8 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             &serverTime, fill, mapTerrain, cluster.owns, gameObjectModels is null ? null :
                 new GameObjectCollision(gameObjectModels, client, &fleet.transportNow));
         created.instanceId = instance;
-        created.sharePhases(data.questSpawnPhases, data.spawnPhaseMasks);
-        created.gameObjectTemplate = (uint entry) => entry in data.gameObjectTemplates;
+        created.sharePhases(worldData.questSpawnPhases, worldData.spawnPhaseMasks);
+        created.gameObjectTemplate = (uint entry) => entry in worldData.gameObjectTemplates;
         created.elevatorPath = &fleet.elevatorPathOf;
         created.elevatorClock = &fleet.transportNow;
         created.elevatorHomes = fleet.elevatorHomesFor(id);
@@ -1293,7 +1294,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         created.visibilityFacts = (ulong viewer, ulong seen, Position seenAt) => visibilityFacts(created, viewer,
             seen, seenAt);
         if (instance)
-            if (const name = id in data.instanceScriptNames)
+            if (const name = id in worldData.instanceScriptNames)
             {
                 auto state = instance in dungeons.instances;
                 auto script = InstanceScript.make(scripts, *name, instance, id, state is null ? null : state.data,
@@ -1401,7 +1402,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
                 }
             }
         if (instance == 0) // the continent's script (`world_template`)
-            if (const name = id in data.worldScriptNames)
+            if (const name = id in worldData.worldScriptNames)
                 if (auto script = InstanceScript.makeWorld(scripts, *name, id))
                 {
                     script.map = created;
@@ -1560,7 +1561,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             foreach (guid; objectRespawns.outdoorChests.byKey)
                 if (const index = guid in gameObjectSpawnIndex)
                 {
-                    const spawn = &data.gameObjectSpawns[*index];
+                    const spawn = &worldData.gameObjectSpawns[*index];
                     if (spawn.map == id)
                         if (auto chest = created.gameObjectAt(makeGuid(HighGuid.gameObject, spawn.entry, guid)))
                             if (chest.loot !is null)
@@ -1666,7 +1667,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
 
         size_t served, unserved;
         bool[string] used;
-        foreach (name; data.creatureScriptNames)
+        foreach (name; worldData.creatureScriptNames)
         {
             used["creature:" ~ name] = true;
             if (scripts.serves(ScriptKind.creature, name))
@@ -1674,7 +1675,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             else
                 ++unserved;
         }
-        foreach (name; data.instanceScriptNames)
+        foreach (name; worldData.instanceScriptNames)
         {
             used["instance:" ~ name] = true;
             if (scripts.serves(ScriptKind.instance, name))
@@ -1682,9 +1683,9 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             else
                 ++unserved;
         }
-        foreach (kind, names; [ScriptKind.gameObject: data.gameObjectScriptNames, ScriptKind.spell: data.spellScriptNames,
-                ScriptKind.areaTrigger: data.areaTriggerScriptNames, ScriptKind.event: data.eventScriptNames,
-                ScriptKind.item: data.itemScriptNames, ScriptKind.world: data.worldScriptNames])
+        foreach (kind, names; [ScriptKind.gameObject: worldData.gameObjectScriptNames, ScriptKind.spell: worldData.spellScriptNames,
+                ScriptKind.areaTrigger: worldData.areaTriggerScriptNames, ScriptKind.event: worldData.eventScriptNames,
+                ScriptKind.item: worldData.itemScriptNames, ScriptKind.world: worldData.worldScriptNames])
         {
             import std.conv : to;
 
@@ -1736,7 +1737,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         auto replica = cast(Replica) object;
         if (replica is null || replica.fields.type != TypeId.unit)
             return null;
-        const template_ = replica.fields[OBJECT_FIELD_ENTRY] in data.creatureTemplates;
+        const template_ = replica.fields[OBJECT_FIELD_ENTRY] in worldData.creatureTemplates;
         if (template_ is null)
             return null;
         if (auto standIn = replica.guid in standIns)
@@ -1829,7 +1830,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     /// The event whose `game_event_creature_data` spawn `guid` should be made with now (0: none).
     package(dmangos.world) ushort eventShapeOf(uint guid)
     {
-        if (auto list = guid in data.eventCreatures)
+        if (auto list = guid in worldData.eventCreatures)
             foreach (ref e; *list)
                 if (calendar.gameEvents.isActive(e.event))
                     return e.event;
@@ -1843,7 +1844,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     /// The spell; null if there is none.
     const(SpellInfo)* spellInfo(uint id)
     {
-        return data.spells.spell(id);
+        return worldData.spells.spell(id);
     }
 
     /// The client's tables.
@@ -1855,7 +1856,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     /// A `broadcast_text`; null if there is none.
     const(BroadcastText)* broadcastText(uint id)
     {
-        return id in data.npcs.broadcastTexts;
+        return id in worldData.npcs.broadcastTexts;
     }
 
     /// `ListenRange.Say`, `.Yell`, `.TextEmote` in yards.
@@ -1915,7 +1916,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         {
             // Keep the snapshot bounds fixed. Concurrent inserts can become visible out of ID order.
             foreach (ref saved; database.savedCreatureSpawnsAfter(initialCreatureSpawn))
-                if (saved.guid < temporaryCounterStart && saved.guid !in spawnIndex && saved.entry in data.creatureTemplates
+                if (saved.guid < temporaryCounterStart && saved.guid !in spawnIndex && saved.entry in worldData.creatureTemplates
                     && gainedHome(saved.map, saved.x, saved.y, saved.z, saved.orientation))
                     spawnEditor.registerCreatureSpawn(saved);
             foreach (ref saved; database.savedGameObjectSpawnsAfter(initialGameObjectSpawn))
@@ -1923,7 +1924,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
                 if (saved.guid >= temporaryCounterStart || saved.guid in gameObjectSpawnIndex
                     || !gainedHome(saved.map, saved.x, saved.y, saved.z, saved.orientation))
                     continue;
-                const template_ = saved.entry in data.gameObjectTemplates;
+                const template_ = saved.entry in worldData.gameObjectTemplates;
                 if (template_ is null || template_.type == GameObjectType.moTransport)
                     continue;
                 spawnEditor.registerGameObjectSpawn(saved);
@@ -2164,7 +2165,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         if (session is null || replica.owner == nodeId)
             return;
         const values = &replica.fields();
-        const template_ = values.get!OBJECT_FIELD_ENTRY in data.creatureTemplates;
+        const template_ = values.get!OBJECT_FIELD_ENTRY in worldData.creatureTemplates;
         if (template_ is null || template_.detection == 0)
             return;
         const faction = client.factionTemplates.lookup(values.get!UNIT_FIELD_FACTIONTEMPLATE);
@@ -2224,19 +2225,19 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     /// A `script_texts` row; null if there is none. Its sound (0: none).
     const(BroadcastText)* scriptText(int entry)
     {
-        return entry in data.scriptTexts;
+        return entry in worldData.scriptTexts;
     }
 
     /// ditto
     uint scriptTextSound(int entry)
     {
-        return data.scriptTextSounds.get(entry, 0);
+        return worldData.scriptTextSounds.get(entry, 0);
     }
 
     /// What a creature holding item `entry` shows (nothing for 0 or an unknown item).
     VirtualItem virtualItem(uint entry)
     {
-        return imported!"dmangos.world.creatures.creature".virtualItemOf(entry, data.items, client);
+        return imported!"dmangos.world.creatures.creature".virtualItemOf(entry, worldData.items, client);
     }
 
     /// The server's scripts, and the script of spell `id` (no handle if none serves it).
@@ -2400,19 +2401,19 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     /// The escort path (`script_waypoint`) of creature `entry`; empty if it has none.
     const(Waypoint)[] escortPath(uint entry)
     {
-        return data.escortPaths.get(entry, null);
+        return worldData.escortPaths.get(entry, null);
     }
 
     /// Spell list `id`'s spells (`creature_spell_list`); empty if none.
     const(SpellListEntry)[] spellList(uint id)
     {
-        return data.creatureSpellLists.get(id, null);
+        return worldData.creatureSpellLists.get(id, null);
     }
 
     /// A model of creature `entry` (its template's first); 0 if none.
     uint displayOf(uint entry)
     {
-        if (const t = entry in data.creatureTemplates)
+        if (const t = entry in worldData.creatureTemplates)
             foreach (model; t.modelIds)
                 if (model)
                     return model;
@@ -2423,7 +2424,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     /// in the world for `seconds` (0: for good); false if the map has no spawn of it.
     private bool respawnObjectOfEntry(Map map, uint entry, uint seconds)
     {
-        foreach (ref spawn; data.gameObjectSpawns)
+        foreach (ref spawn; worldData.gameObjectSpawns)
             if (spawn.entry == entry && spawn.map == map.id)
             {
                 scriptSpawnGameObject(map, spawn.guid, null, seconds);
@@ -2461,7 +2462,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         // Back to its spawn point, walking, and then as it moves by itself (`MoveTargetedHome`).
         const home = c.spawn;
         c.generator = new PointMovement(Vector3(home.x, home.y, home.z), home.orientation, true,
-            selectMovement(c, data.waypoints));
+            selectMovement(c, worldData.waypoints));
         c.generator.initialize(c, world);
         world.wake(c.guid);
     }
@@ -2486,8 +2487,8 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     /// The creature entries `spell_script_target` gives spell `spell` (type 1); empty if none.
     const(uint)[] spellScriptTargets(uint spell, size_t effect = size_t.max)
     {
-        const entries = data.spellScriptTargets.get(spell, null);
-        if (effect >= 3 || spell !in data.spellScriptTargetMasks)
+        const entries = worldData.spellScriptTargets.get(spell, null);
+        if (effect >= 3 || spell !in worldData.spellScriptTargetMasks)
             return entries;
         uint[] allowed;
         foreach (entry; entries)
@@ -2498,7 +2499,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
 
     uint scriptTargetExclusions(uint spell, uint entry) const
     {
-        if (const mask = spell in data.spellScriptTargetMasks)
+        if (const mask = spell in worldData.spellScriptTargetMasks)
             return (*mask).get(entry, 0);
         return 0;
     }
@@ -2526,14 +2527,14 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     {
         import dmangos.world.creatures.creature : classStatsKey;
 
-        const stats = classStatsKey(level, unitClass) in data.creatureClassStats;
+        const stats = classStatsKey(level, unitClass) in worldData.creatureClassStats;
         return stats is null ? 0 : stats.baseDamage;
     }
 
     /// The waypoint path a creature of `entry` (spawn `guid`) walks by default; none if it has none.
     const(imported!"dmangos.world.creatures.motion".WaypointNode)[] creaturePath(uint entry, uint guid, uint pathId = 0)
     {
-        return data.waypoints is null ? null : data.waypoints.pathFor(entry, guid, pathId, false);
+        return worldData.waypoints is null ? null : worldData.waypoints.pathFor(entry, guid, pathId, false);
     }
 
     /// `defender`'s zone is under attack by `attacker` (a player, or a pet): the players of the other side
@@ -2633,7 +2634,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         import dmangos.world.objects : makeGuid, HighGuid;
 
         uint count;
-        foreach (ref spawn; data.gameObjectSpawns)
+        foreach (ref spawn; worldData.gameObjectSpawns)
             if (spawn.entry == entry && spawn.map == map.id
                 && (range <= 0 || (spawn.x - near.x) ^^ 2 + (spawn.y - near.y) ^^ 2 + (spawn.z - near.z) ^^ 2 <= range * range)
                 && map.findObject(makeGuid(HighGuid.gameObject, spawn.entry, spawn.guid)) is null)
@@ -2649,7 +2650,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     {
         import dmangos.world.creatures.dbscripts : DbScriptType;
 
-        const relay = id < 0 ? data.dbScripts.randomRelay(-id) : id;
+        const relay = id < 0 ? worldData.dbScripts.randomRelay(-id) : id;
         if (relay)
             startScript(DbScriptType.relay, relay, world, source, target);
     }
@@ -3242,13 +3243,13 @@ unittest
     import dmangos.world.tests.testclient : newCreationContext, newDatabase;
 
     auto context = newCreationContext(newDatabase());
-    const ref spawn = context.data.creatureSpawns[0];
+    const ref spawn = context.worldData.creatureSpawns[0];
     const home = cellKeyAt(spawn.x, spawn.y);
     const guid = makeGuid(HighGuid.unit, spawn.entry, spawn.guid);
     enum uint condition = 88, flag = 99;
-    context.data.npcs.conditions = new Conditions([Condition(condition, ConditionType.worldState, flag, 1, 1)]);
-    context.data.conditionalSpawns[spawn.map] = WorldData.ConditionalSpawns([0], null);
-    context.data.spawnConditions[0][spawn.guid] = SpawnGroupCondition(condition);
+    context.worldData.npcs.conditions = new Conditions([Condition(condition, ConditionType.worldState, flag, 1, 1)]);
+    context.worldData.conditionalSpawns[spawn.map] = WorldData.ConditionalSpawns([0], null);
+    context.worldData.spawnConditions[0][spawn.guid] = SpawnGroupCondition(condition);
     auto where = context.map(spawn.map);
     where.loadCell(home);
     assert(where.creatureAt(guid) is null);
@@ -3278,10 +3279,10 @@ unittest
     vendor.minLevel = vendor.maxLevel = 10;
     vendor.modelId1 = 1;
     vendor.npcFlags = 4 | 4096; // vendor, repairs
-    context.data.creatureTemplates[2046] = *vendor;
+    context.worldData.creatureTemplates[2046] = *vendor;
     auto spawn = CreatureSpawn(80339, 2046, 0, -9464, 88, 58, 0);
     CreatureParts parts;
-    auto actual = new Creature(spawn, (2046 in context.data.creatureTemplates), 1, 10, parts, testClientData());
+    auto actual = new Creature(spawn, (2046 in context.worldData.creatureTemplates), 1, 10, parts, testClientData());
 
     auto replica = new Replica(actual.guid, 2, encodeState(actual, 0));
     auto npc = context.npcFor(replica);
@@ -3302,7 +3303,7 @@ unittest
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
-    context.data.creatureGameEvents[innkeeperSpawn] = 5;
+    context.worldData.creatureGameEvents[innkeeperSpawn] = 5;
     const now = context.unixTime;
     context.calendar.gameEvents.events[5] = GameEvent(5, ScheduleType.date, now + 3600, now + 7200, 1440, 60, 0, "test");
     context.calendar.updateGameEvents(context.clock(), true);
@@ -3335,7 +3336,7 @@ unittest
     auto context = newCreationContext(db);
     auto now = MonoTime.currTime;
     context.clock = () => now;
-    context.data.creatureLinks.addGuid(bankerSpawn, innkeeperSpawn, LinkFlag.aggroOnAggro | LinkFlag.follow);
+    context.worldData.creatureLinks.addGuid(bankerSpawn, innkeeperSpawn, LinkFlag.aggroOnAggro | LinkFlag.follow);
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f)); // facing the innkeeper
     anduin.read();
     now += 100.msecs;
@@ -3373,12 +3374,12 @@ unittest
     auto context = newCreationContext(db);
     auto now = MonoTime.currTime;
     context.clock = () => now;
-    context.data.formations[1] = Formation(1, 3, 77, 2); // single file, 3 yards apart, path 77
-    context.data.formationSlots[innkeeperSpawn] = [1, 0];
-    context.data.formationSlots[bankerSpawn] = [1, 1];
-    context.data.waypoints.addPathNode(77, WaypointNode(1, -8951, -130, 83.5f));
-    context.data.waypoints.addPathNode(77, WaypointNode(2, -8960, -130, 83.5f));
-    context.data.waypoints.finish();
+    context.worldData.formations[1] = Formation(1, 3, 77, 2); // single file, 3 yards apart, path 77
+    context.worldData.formationSlots[innkeeperSpawn] = [1, 0];
+    context.worldData.formationSlots[bankerSpawn] = [1, 1];
+    context.worldData.waypoints.addPathNode(77, WaypointNode(1, -8951, -130, 83.5f));
+    context.worldData.waypoints.addPathNode(77, WaypointNode(2, -8960, -130, 83.5f));
+    context.worldData.waypoints.finish();
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     anduin.read();
     now += 100.msecs;
@@ -3407,13 +3408,13 @@ unittest
     auto context = newCreationContext(db);
     auto now = MonoTime.currTime;
     context.clock = () => now;
-    context.data.waypoints.addPathNode(78, WaypointNode(1, -8951, -130, 83.5f));
-    context.data.waypoints.addPathNode(78, WaypointNode(2, -8960, -130, 83.5f));
-    context.data.waypoints.finish();
+    context.worldData.waypoints.addPathNode(78, WaypointNode(1, -8951, -130, 83.5f));
+    context.worldData.waypoints.addPathNode(78, WaypointNode(2, -8960, -130, 83.5f));
+    context.worldData.waypoints.finish();
     DbScriptStep walk = DbScriptStep(relay, 0, 0, ScriptCommand.movement, MotionType.waypoint);
     walk.datalong2 = 78;
     walk.datalong3 = 2; // of `waypoint_path`
-    context.data.dbScripts.add(DbScriptType.relay, walk);
+    context.worldData.dbScripts.add(DbScriptType.relay, walk);
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     anduin.read();
     now += 100.msecs;
@@ -3441,7 +3442,7 @@ unittest
     auto context = newCreationContext(db);
     auto now = MonoTime.currTime;
     context.clock = () => now;
-    context.data.creatureLinks.addGuid(bankerSpawn, innkeeperSpawn, LinkFlag.respawnOnDeath);
+    context.worldData.creatureLinks.addGuid(bankerSpawn, innkeeperSpawn, LinkFlag.respawnOnDeath);
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     anduin.read();
     now += 100.msecs;
@@ -3477,7 +3478,7 @@ unittest
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
-    context.data.eventCreatures[bankerSpawn] = [EventCreature(6, 0, 4242, 0, 0)];
+    context.worldData.eventCreatures[bankerSpawn] = [EventCreature(6, 0, 4242, 0, 0)];
     const now = context.unixTime;
     context.calendar.gameEvents.events[6] = GameEvent(6, ScheduleType.date, now + 3600, now + 7200, 1440, 60, 0, "test");
     context.calendar.updateGameEvents(context.clock(), true);
@@ -3512,7 +3513,7 @@ unittest
     auto context = newCreationContext(db);
     auto now = MonoTime.currTime;
     context.clock = () => now;
-    context.data.creatureLinks.addGuid(bankerSpawn, innkeeperSpawn, LinkFlag.despawnOnDespawn);
+    context.worldData.creatureLinks.addGuid(bankerSpawn, innkeeperSpawn, LinkFlag.despawnOnDespawn);
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     anduin.read();
     now += 100.msecs;
@@ -3540,8 +3541,8 @@ unittest
     auto context = newCreationContext(db);
     const now = context.unixTime;
     context.calendar.gameEvents.events[5] = GameEvent(5, ScheduleType.date, now + 3600, now + 7200, 1440, 60, 0, "test");
-    context.data.gameEventMails[5] = [EventMail(0x1, 0, 0, 16285)]; // to humans
-    context.data.gameEventMails[-5] = [EventMail(0x2, 0, 0, 16285)]; // to orcs, as it ends: none here
+    context.worldData.gameEventMails[5] = [EventMail(0x1, 0, 0, 16285)]; // to humans
+    context.worldData.gameEventMails[-5] = [EventMail(0x2, 0, 0, 16285)]; // to orcs, as it ends: none here
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     anduin.read();
     context.calendar.updateGameEvents(context.clock(), true);
@@ -3557,7 +3558,7 @@ unittest
 
     auto restarted = newCreationContext(db); // the same database: the event was on
     restarted.calendar.gameEvents.events[5] = context.calendar.gameEvents.events[5];
-    restarted.data.gameEventMails = context.data.gameEventMails;
+    restarted.worldData.gameEventMails = context.worldData.gameEventMails;
     restarted.calendar.updateGameEvents(restarted.clock(), true);
     restarted.calendar.eventMails();
     assert(db.mails.length == 1, "nothing again after a restart");
@@ -3629,8 +3630,8 @@ unittest
     to.clock = () => later;
     const at = Position(1500, 1480, 353);
     const template_ = GameObjectTemplate(entry: 9009, type: GameObjectType.door);
-    from.data.gameObjectTemplates[template_.entry] = template_;
-    to.data.gameObjectTemplates[template_.entry] = template_;
+    from.worldData.gameObjectTemplates[template_.entry] = template_;
+    to.worldData.gameObjectTemplates[template_.entry] = template_;
     auto copy = from.battlegrounds.open(instance, BattlegroundType.warsongGulch);
     auto field = from.map(mapWarsongGulch, instance);
     auto ground = from.spawnEditor.spawnGameObjectAt(field, template_.entry, at, true);
@@ -3685,8 +3686,8 @@ unittest
     from.cluster.battlegroundMapEpoch = map => map == mapWarsongGulch ? 4UL : 0UL;
     to.cluster.battlegroundMapEpoch = map => map == mapWarsongGulch ? 5UL : 0UL;
     const banner = GameObjectTemplate(entry: 179786, type: GameObjectType.flagDrop);
-    from.data.gameObjectTemplates[banner.entry] = banner;
-    to.data.gameObjectTemplates[banner.entry] = banner;
+    from.worldData.gameObjectTemplates[banner.entry] = banner;
+    to.worldData.gameObjectTemplates[banner.entry] = banner;
     auto match = from.battlegrounds.open(instance, BattlegroundType.warsongGulch);
     auto map = from.map(mapWarsongGulch, instance);
     auto flag = from.spawnEditor.spawnGameObjectAt(map, banner.entry, Position(1500, 1480, 353), true);
@@ -3729,8 +3730,8 @@ unittest
     from.clock = () => now;
     to.clock = () => now;
     const template_ = GameObjectTemplate(entry: 9010, type: GameObjectType.spellFocus);
-    from.data.gameObjectTemplates[template_.entry] = template_;
-    to.data.gameObjectTemplates[template_.entry] = template_;
+    from.worldData.gameObjectTemplates[template_.entry] = template_;
+    to.worldData.gameObjectTemplates[template_.entry] = template_;
     const at = Position(-8930, -120, 83.53f);
     auto oldMap = from.map(0), newMap = to.map(0);
     auto summon = from.summonWildGameObject(oldMap, template_.entry, at, 5);
@@ -3784,9 +3785,9 @@ unittest
     snare.casting.applyAuraName[0] = AuraType.modDecreaseSpeed;
     foreach (context; [oldOwner, newOwner])
     {
-        context.data.gameObjectTemplates[door.entry] = door;
-        context.data.spells.byId[heal] = hot;
-        context.data.spells.byId[slow] = snare;
+        context.worldData.gameObjectTemplates[door.entry] = door;
+        context.worldData.spells.byId[heal] = hot;
+        context.worldData.spells.byId[slow] = snare;
     }
     auto oldMap = oldOwner.map(0), newMap = newOwner.map(0);
     auto creature = oldOwner.spawnEditor.spawnCreatureAt(oldMap, creatureInnkeeper, at);
@@ -3839,10 +3840,10 @@ unittest
     assert(restoredCreature.speeds[MoveType.run] == normalRun, "the snare expires on the destination");
     const key = cellKeyAt(at.x, at.y);
     size_t creatureCopies, objectCopies;
-    foreach (index; newOwner.data.creatureCells[0][key])
-        creatureCopies += newOwner.data.creatureSpawns[index].guid == creature.spawn.guid;
-    foreach (index; newOwner.data.gameObjectCells[0][key])
-        objectCopies += newOwner.data.gameObjectSpawns[index].guid == object.spawn.guid;
+    foreach (index; newOwner.worldData.creatureCells[0][key])
+        creatureCopies += newOwner.worldData.creatureSpawns[index].guid == creature.spawn.guid;
+    foreach (index; newOwner.worldData.gameObjectCells[0][key])
+        objectCopies += newOwner.worldData.gameObjectSpawns[index].guid == object.spawn.guid;
     assert(creatureCopies == 1 && objectCopies == 1);
     assert(!newMap.isReplica(creature.guid) && !newMap.isReplica(object.guid));
 }
@@ -3987,12 +3988,12 @@ unittest
     opening.casting.dmgClass = DamageClass.none;
     foreach (node; [source, destination])
     {
-        node.data.gameObjectTemplates[template_.entry] = template_;
-        node.data.spells.byId[gather] = opening;
+        node.worldData.gameObjectTemplates[template_.entry] = template_;
+        node.worldData.spells.byId[gather] = opening;
         node.client.locks = typeof(node.client.locks).parse(buildDbc(lockFormat, [lockRow]), "Lock.dbc");
     }
-    source.data.loot.gameObject.add(555, lootRow(itemJerky, 100, 0, 1, 1, 0));
-    source.data.loot.gameObject.add(555, lootRow(itemSword, 100, 0, 1, 1, 0));
+    source.worldData.loot.gameObject.add(555, lootRow(itemJerky, 100, 0, 1, 1, 0));
+    source.worldData.loot.gameObject.add(555, lootRow(itemSword, 100, 0, 1, 1, 0));
     auto client = loggedIn(source, db, 7, "Anduin", at, setup: (ref row) {
         row.spells = [NewSpell(gather, true)];
         row.skills = [NewSkill(182, 10, 75)];
@@ -4073,7 +4074,7 @@ unittest
     auto from = newCreationContext(db), to = newCreationContext(db);
     foreach (world; [from, to])
     {
-        world.data.gameObjectTemplates[template_.entry] = template_;
+        world.worldData.gameObjectTemplates[template_.entry] = template_;
         world.spawnEditor.registerGameObjectSpawn(original);
     }
     auto source = from.map(0);
@@ -4108,7 +4109,7 @@ unittest
     auto carried = destination.gameObjectAt(old.guid);
     assert(carried !is null && carried.spawn == changed && carried.position.x == changed.x
         && carried.goState == goStateActive);
-    assert(to.data.gameObjectCells[0][oldHome].length == 0 && to.data.gameObjectCells[0][newHome].length == 1);
+    assert(to.worldData.gameObjectCells[0][oldHome].length == 0 && to.worldData.gameObjectCells[0][newHome].length == 1);
     destination.release(cell => cell == newHome);
     destination.loadCell(oldHome);
     assert(destination.gameObjectAt(old.guid) is null, "there is no spawn at the old position after reloading the cell");
@@ -4133,7 +4134,7 @@ unittest
     auto from = newCreationContext(db), to = newCreationContext(db);
     foreach (world; [from, to])
     {
-        world.data.gameObjectTemplates[door.entry] = door;
+        world.worldData.gameObjectTemplates[door.entry] = door;
         world.spawnEditor.registerGameObjectSpawn(original);
     }
     const guid = makeGuid(HighGuid.gameObject, door.entry, original.guid);
@@ -4165,7 +4166,7 @@ unittest
     size_t copies;
     replacement.forEachObject((MapObject object) { if (object.guid == guid) ++copies; });
     assert(copies == 1 && replacement.gameObjectAt(guid) is recovered);
-    assert(to.data.gameObjectCells[0][oldHome].length == 0 && to.data.gameObjectCells[0][newHome].length == 1);
+    assert(to.worldData.gameObjectCells[0][oldHome].length == 0 && to.worldData.gameObjectCells[0][newHome].length == 1);
 }
 
 // Absent spawns resume their original timers after either a clean transfer or a lost owner.
@@ -4196,7 +4197,7 @@ unittest
             node.startUnixTime = oldOwner.startUnixTime;
             node.spawnEditor.registerCreatureSpawn(creature);
             node.spawnEditor.registerGameObjectSpawn(object);
-            node.data.gameObjectTemplates[door.entry] = door;
+            node.worldData.gameObjectTemplates[door.entry] = door;
         }
         bool moving;
         oldOwner.cluster.ownsCell = (uint map, ulong cell) => !moving && map == 0 && cell == home;
@@ -4299,7 +4300,7 @@ unittest
         foreach (seed; 0u .. 32u)
         {
             auto rng = Random(seed);
-            if (node.data.pools.rollSingleCreature(pool, original, rng) == wanted)
+            if (node.worldData.pools.rollSingleCreature(pool, original, rng) == wanted)
             {
                 node.spawnRandom = Random(seed);
                 return;
@@ -4664,7 +4665,7 @@ unittest
     const creature = CreatureSpawn(9_000_001, creatureInnkeeper, 0, at.x, at.y, at.z);
     const outside = CreatureSpawn(9_000_002, creatureInnkeeper, 0, at.x + 100, at.y, at.z);
     const door = GameObjectTemplate(entry: 9010, type: GameObjectType.door);
-    context.data.gameObjectTemplates[door.entry] = door;
+    context.worldData.gameObjectTemplates[door.entry] = door;
     const object = GameObjectSpawn(guid: 9_000_001, entry: door.entry, x: at.x, y: at.y, z: at.z);
     db.insertCreatureSpawn(creature);
     db.insertCreatureSpawn(outside);
@@ -4680,9 +4681,9 @@ unittest
     assert(cast(Creature) map_.findObject(creatureGuid) !is null);
     assert(cast(GameObject) map_.findObject(objectGuid) !is null);
     assert(outside.guid !in context.spawnIndex);
-    const creatureCount = context.data.creatureSpawns.length, objectCount = context.data.gameObjectSpawns.length;
+    const creatureCount = context.worldData.creatureSpawns.length, objectCount = context.worldData.gameObjectSpawns.length;
     context.recovery.regionsChanged([region], null, null, leaving);
-    assert(context.data.creatureSpawns.length == creatureCount && context.data.gameObjectSpawns.length == objectCount);
+    assert(context.worldData.creatureSpawns.length == creatureCount && context.worldData.gameObjectSpawns.length == objectCount);
 }
 
 // In a dungeon copy too a linked creature comes back (a boss's wipe or death brings its
@@ -4702,11 +4703,11 @@ unittest
     auto now = MonoTime.currTime;
     context.clock = () => now;
     const addAt = Position(-20, -383, 61), bossAt = Position(-25, -383, 61);
-    context.data.creatureSpawns ~= CreatureSpawn(90080, creatureBanker, mapDeadmines, addAt.x, addAt.y, addAt.z);
-    context.data.creatureCells[mapDeadmines][cellKeyAt(addAt.x, addAt.y)] ~= context.data.creatureSpawns.length - 1;
-    context.data.creatureSpawns ~= CreatureSpawn(90081, creatureInnkeeper, mapDeadmines, bossAt.x, bossAt.y, bossAt.z);
-    context.data.creatureCells[mapDeadmines][cellKeyAt(bossAt.x, bossAt.y)] ~= context.data.creatureSpawns.length - 1;
-    context.data.creatureLinks.addGuid(90080, 90081, LinkFlag.respawnOnDeath);
+    context.worldData.creatureSpawns ~= CreatureSpawn(90080, creatureBanker, mapDeadmines, addAt.x, addAt.y, addAt.z);
+    context.worldData.creatureCells[mapDeadmines][cellKeyAt(addAt.x, addAt.y)] ~= context.worldData.creatureSpawns.length - 1;
+    context.worldData.creatureSpawns ~= CreatureSpawn(90081, creatureInnkeeper, mapDeadmines, bossAt.x, bossAt.y, bossAt.z);
+    context.worldData.creatureCells[mapDeadmines][cellKeyAt(bossAt.x, bossAt.y)] ~= context.worldData.creatureSpawns.length - 1;
+    context.worldData.creatureLinks.addGuid(90080, 90081, LinkFlag.respawnOnDeath);
 
     const outside = Position(deadminesEntrance[0], deadminesEntrance[1], deadminesEntrance[2]);
     auto hero = loggedIn(context, db, 7, "Varian", outside, AccountLevel.administrator, raceHuman, mapEasternKingdoms, 60);
@@ -4837,14 +4838,14 @@ unittest
     Quest witness = {id: area, method: 2, maxLevel: 60, title: "Witness", specialFlags: 0x02};
     foreach (node; [scripted, elsewhere])
     {
-        node.data.quests.quests[questId] = q;
-        node.data.quests.quests[area] = witness;
+        node.worldData.quests.quests[questId] = q;
+        node.worldData.quests.quests[area] = witness;
     }
-    scripted.data.dbScripts.add(DbScriptType.relay, DbScriptStep(relay, 0, 0, ScriptCommand.killCredit, credited));
-    scripted.data.dbScripts.add(DbScriptType.relay, DbScriptStep(explore, 0, 0, ScriptCommand.questExplored, area));
+    scripted.worldData.dbScripts.add(DbScriptType.relay, DbScriptStep(relay, 0, 0, ScriptCommand.killCredit, credited));
+    scripted.worldData.dbScripts.add(DbScriptType.relay, DbScriptStep(explore, 0, 0, ScriptCommand.questExplored, area));
     auto anduin = loggedIn(elsewhere, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
-    anduin.session.character.quests.add(elsewhere.data.quests.quests[questId]);
-    anduin.session.character.quests.add(elsewhere.data.quests.quests[area]);
+    anduin.session.character.quests.add(elsewhere.worldData.quests.quests[questId]);
+    anduin.session.character.quests.add(elsewhere.worldData.quests.quests[area]);
     const player = anduin.session.state.guid;
 
     ScriptQuestCredit[] sent;
@@ -4878,7 +4879,7 @@ unittest
 
     // A delayed step is checkpointed outdoors. Lose the sender's notification after its final cursor commits.
     enum delayed = relay + 2;
-    scripted.data.dbScripts.add(DbScriptType.relay, DbScriptStep(delayed, 1000, 0, ScriptCommand.killCredit, credited));
+    scripted.worldData.dbScripts.add(DbScriptType.relay, DbScriptStep(delayed, 1000, 0, ScriptCommand.killCredit, credited));
     assert(scripted.startScript(DbScriptType.relay, delayed, map, keeper.guid, player));
     scripted.updateScripts(0);
     assert(db.loadOutdoorScripts(scripted.config.realmId).length == 1);

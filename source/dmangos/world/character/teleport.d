@@ -933,11 +933,11 @@ unittest
     assert(again != mine && again != groupCopy, "a fresh copy next time");
 
     // A full copy: no way in (here a limit of one, Jaina in it).
-    context.data.instanceMaxPlayers[mapDeadmines] = 1;
+    context.worldData.instanceMaxPlayers[mapDeadmines] = 1;
     varian.read();
     assert(!varian.session.character.travel.commandTeleport(mapDeadmines, Position(-16, -381, 61), groupCopy), "full");
     assert(opcodesOf(varian.read()) == [Opcode.SMSG_TRANSFER_ABORTED]);
-    context.data.instanceMaxPlayers[mapDeadmines] = 10;
+    context.worldData.instanceMaxPlayers[mapDeadmines] = 10;
 
     // Taken into another's copy (a GM's `.appear`): there, and they see each other.
     anduin.session.character.travel.commandTeleport(mapDeadmines, Position(-16, -382, 61), groupCopy);
@@ -1088,12 +1088,12 @@ unittest
     // The host is asked first: with the copy full, Jaina does not move at all, and is told why.
     nodes[1].dungeons.askDungeonEntry = (ushort host, ulong player, uint map, uint instance, bool gm, void delegate(ubyte) then)
         => then(nodes[host].dungeons.dungeonEntryProblem(player, map, instance, gm));
-    nodes[2].data.instanceMaxPlayers[mapDeadmines] = 1;
+    nodes[2].worldData.instanceMaxPlayers[mapDeadmines] = 1;
     jaina.read();
     jaina.session.character.travel.commandTeleport(mapDeadmines, Position(-16, -381, 61), copy);
     assert(mesh.log == ["migrate 1->2"] && jaina.session.worldState == WorldState.inWorld, "turned away where she is");
     assert(opcodesOf(jaina.read()).canFind(Opcode.SMSG_TRANSFER_ABORTED));
-    nodes[2].data.instanceMaxPlayers[mapDeadmines] = 10;
+    nodes[2].worldData.instanceMaxPlayers[mapDeadmines] = 10;
     now += 6.seconds;
 
     // The host changes while its yes is on its way: that yes lets no one in (audit 2026-12-01, cluster finding 13).
@@ -1202,12 +1202,12 @@ unittest
     import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
 
     CreatureSpawn defias = {guid: 79998, entry: creatureInnkeeper, map: mapDeadmines, x: -16, y: -383, z: 61};
-    a.data.creatureSpawns ~= defias;
-    b.data.creatureSpawns ~= defias;
+    a.worldData.creatureSpawns ~= defias;
+    b.worldData.creatureSpawns ~= defias;
     foreach (node; [a, b])
-        node.data.waypoints.addEntryNode(defias.entry, 1, WaypointNode(1, -10, -380, 61));
+        node.worldData.waypoints.addEntryNode(defias.entry, 1, WaypointNode(1, -10, -380, 61));
     auto inCopy = a.map(mapDeadmines, copy);
-    auto hurt = a.creatureFactory.make(&a.data.creatureSpawns[$ - 1]);
+    auto hurt = a.creatureFactory.make(&a.worldData.creatureSpawns[$ - 1]);
     hurt.instanceId = copy;
     hurt.values.set!UNIT_FIELD_HEALTH(7u);
     inCopy.addObject(hurt);
@@ -1216,8 +1216,8 @@ unittest
     auto opponentSpawn = defias;
     opponentSpawn.guid += 2;
     opponentSpawn.x += 2;
-    a.data.creatureSpawns ~= opponentSpawn;
-    b.data.creatureSpawns ~= opponentSpawn;
+    a.worldData.creatureSpawns ~= opponentSpawn;
+    b.worldData.creatureSpawns ~= opponentSpawn;
     auto opponent = a.creatureFactory.make(&opponentSpawn);
     opponent.instanceId = copy;
     inCopy.addObject(opponent);

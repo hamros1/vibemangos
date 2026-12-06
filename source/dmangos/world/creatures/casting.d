@@ -3016,7 +3016,7 @@ unittest
     context.client.spellDurations = typeof(context.client.spellDurations).parse(buildDbc(spellDurationFormat,
         [[1u, 6000, 0, 6000]]), "SpellDuration.dbc");
     enum uint bolt = 95001, mend = 95002, rot = 95003, yell = 95004;
-    with (context.data.spells)
+    with (context.worldData.spells)
     {
         byId[bolt] = testSpell(bolt, 2, 6, 7, 2);         // 7 fire damage, 1.5 s
         byId.edit(bolt).casting.school = 2;
@@ -3032,7 +3032,7 @@ unittest
         byId.edit(rot).casting.school = 5;
         byId.edit(rot).casting.dmgClass = DamageClass.none;
     }
-    context.data.npcs.broadcastTexts[yell] = BroadcastText("You will die!", "", 0, 1);
+    context.worldData.npcs.broadcastTexts[yell] = BroadcastText("You will die!", "", 0, 1);
 
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     anduin.read();
@@ -3062,7 +3062,7 @@ unittest
     EventAiEvent mending = {id: 3, type: EventType.hp, chance: 100, params: [50, 0, 0, 0, 0, 0]};
     mending.actions[0] = EventAiAction(ActionType.castSpell, [mend, EventTarget.self, 0]);
     auto events = [aggro, rotting, mending];
-    keeper.ai.setScript(events, context.data.eventAi);
+    keeper.ai.setScript(events, context.worldData.eventAi);
 
     const me = anduin.session.state;
     void tick(int ms)
@@ -3109,7 +3109,7 @@ unittest
 
     // Out of mana, no bolt: 70 left, 50 a bolt.
     keeper.values.set!UNIT_FIELD_POWER1(10u);
-    assert(!keeper.ai.castSpell(context.data.spells.spell(bolt), me.guid, 0), "out of mana");
+    assert(!keeper.ai.castSpell(context.worldData.spells.spell(bolt), me.guid, 0), "out of mana");
 
     // A bolt begun, and the player's interrupt (Pummel's effect): it stops.
     import dmangos.bytes : ByteWriter;
@@ -3117,11 +3117,11 @@ unittest
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
     keeper.values.set!UNIT_FIELD_POWER1(120u);
-    assert(keeper.ai.castSpell(context.data.spells.spell(bolt), me.guid, 0) && keeper.ai.castingNow);
+    assert(keeper.ai.castSpell(context.worldData.spells.spell(bolt), me.guid, 0) && keeper.ai.castingNow);
     enum uint pummel = 95011;
-    context.data.spells.byId[pummel] = testSpell(pummel, 68, 6, 0);
-    context.data.spells.edit(pummel).casting.dmgClass = DamageClass.none;
-    context.data.spells.edit(pummel).casting.durationIndex = 1; // locks out for 6 s
+    context.worldData.spells.byId[pummel] = testSpell(pummel, 68, 6, 0);
+    context.worldData.spells.edit(pummel).casting.dmgClass = DamageClass.none;
+    context.worldData.spells.edit(pummel).casting.durationIndex = 1; // locks out for 6 s
     (cast(Player) me).spells ~= pummel;
     ByteWriter w;
     w.put(pummel);
@@ -3130,11 +3130,11 @@ unittest
     anduin.write(Opcode.CMSG_CAST_SPELL, w.data);
     assert(!keeper.ai.castingNow && opcodesOf(anduin.read()).canFind(Opcode.SMSG_SPELL_FAILURE), "interrupted");
     // Its school locked for the interrupt's 6 seconds; another school's spell it may cast.
-    assert(!keeper.ai.castSpell(context.data.spells.spell(bolt), me.guid, 0), "fire locked out");
-    assert(keeper.ai.castSpell(context.data.spells.spell(mend), keeper.guid, 0), "not its other spells");
+    assert(!keeper.ai.castSpell(context.worldData.spells.spell(bolt), me.guid, 0), "fire locked out");
+    assert(keeper.ai.castSpell(context.worldData.spells.spell(mend), keeper.guid, 0), "not its other spells");
     foreach (_; 0 .. 13)
         tick(500);
-    assert(keeper.ai.castSpell(context.data.spells.spell(bolt), me.guid, 0), "fire again after the lockout");
+    assert(keeper.ai.castSpell(context.worldData.spells.spell(bolt), me.guid, 0), "fire again after the lockout");
     keeper.ai.interruptCast();
 
     // A friend in the fight, badly hurt: healed (`EVENT_T_FRIENDLY_HP`, cast at the event's own target).
@@ -3144,13 +3144,13 @@ unittest
     trainer.values.set!UNIT_FIELD_HEALTH(100u);
     trainer.ai.attackedBy(anduin.session.character.unit, map);
     enum uint mendOther = 95012;
-    context.data.spells.byId[mendOther] = testSpell(mendOther, 10, 21, 200);
-    context.data.spells.edit(mendOther).attributesEx2 = 0x20000000; // SPELL_ATTR_EX2_CANT_CRIT: exactly 200
+    context.worldData.spells.byId[mendOther] = testSpell(mendOther, 10, 21, 200);
+    context.worldData.spells.edit(mendOther).attributesEx2 = 0x20000000; // SPELL_ATTR_EX2_CANT_CRIT: exactly 200
     EventAiEvent friendly = {id: 4, type: EventType.friendlyHp, chance: 100, flags: eventRepeatable,
         params: [100, 30, 3000, 3000, 0, 0]};
     friendly.actions[0] = EventAiAction(ActionType.castSpell, [mendOther, EventTarget.eventSpecific, 0]);
     auto healing = [friendly];
-    keeper.ai.setScript(healing, context.data.eventAi);
+    keeper.ai.setScript(healing, context.worldData.eventAi);
     keeper.values.set!UNIT_FIELD_HEALTH(keeper.values.get!UNIT_FIELD_MAXHEALTH); // only the friend hurt
     assert(keeper.ai.inCombat && trainer.ai.inCombat);
     tick(600);
@@ -3185,11 +3185,11 @@ unittest
     context.client.spellRanges = typeof(context.client.spellRanges).parse(buildDbc(spellRangeFormat,
         [[1u, bits(0), bits(30), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
     enum uint shout = 95201;
-    context.data.spells.byId[shout] = testSpell(shout, 2, 6, 4); // 4 damage, instant
-    context.data.spells.edit(shout).casting.school = 2;
-    context.data.spells.edit(shout).casting.dmgClass = DamageClass.none;
-    context.data.creatureTemplates.edit(creatureInnkeeper).spellList = 77;
-    context.data.creatureSpellLists[77] = [SpellListEntry(shout, 0, 1, 100, 0, 1000, 1000, 3000, 3000)];
+    context.worldData.spells.byId[shout] = testSpell(shout, 2, 6, 4); // 4 damage, instant
+    context.worldData.spells.edit(shout).casting.school = 2;
+    context.worldData.spells.edit(shout).casting.dmgClass = DamageClass.none;
+    context.worldData.creatureTemplates.edit(creatureInnkeeper).spellList = 77;
+    context.worldData.creatureSpellLists[77] = [SpellListEntry(shout, 0, 1, 100, 0, 1000, 1000, 3000, 3000)];
 
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     anduin.read();
@@ -3249,7 +3249,7 @@ unittest
     context.client.spellDurations = typeof(context.client.spellDurations).parse(buildDbc(spellDurationFormat,
         [[1u, 6000, 0, 6000]]), "SpellDuration.dbc");
     enum uint rot = 95101, ward = 95102;
-    with (context.data.spells)
+    with (context.worldData.spells)
     {
         byId[rot] = testSpell(rot, 6, 6, 3); // a periodic shadow aura
         byId.edit(rot).casting.applyAuraName[0] = AuraType.periodicDamage;
@@ -3273,10 +3273,10 @@ unittest
     banker.factionTemplate = context.client.factionTemplates.lookup(playerSide); // as a pet would be
 
     keeper.ai.moveInLineOfSight(map.unit(banker.guid), map); // as the map does: the AI learns its world
-    keeper.ai.auraOn(rot in context.data.spells.byId, 0, banker.guid);
+    keeper.ai.auraOn(rot in context.worldData.spells.byId, 0, banker.guid);
     auto debuff = banker.auras.find(rot);
     assert(debuff !is null && !debuff.positive, "on an enemy creature: a debuff, in a negative slot");
-    keeper.ai.auraOn(ward in context.data.spells.byId, 0, keeper.guid);
+    keeper.ai.auraOn(ward in context.worldData.spells.byId, 0, keeper.guid);
     auto buff = keeper.auras.find(ward);
     assert(buff !is null && buff.positive, "on itself: a buff");
 }
@@ -3307,7 +3307,7 @@ unittest
     context.client.spellRanges = typeof(context.client.spellRanges).parse(buildDbc(spellRangeFormat,
         [[1u, bits(0), bits(30), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
     enum uint pierce = 95301;
-    with (context.data.spells)
+    with (context.worldData.spells)
     {
         byId[pierce] = testSpell(pierce, 6, 6, 0); // an aura, no damage
         byId.edit(pierce).casting.dmgClass = DamageClass.melee;
@@ -3329,7 +3329,7 @@ unittest
     size_t told, went;
     foreach (i; 0 .. tries)
     {
-        keeper.ai.castSpell(pierce in context.data.spells.byId, anduin.session.state.guid, castTriggered);
+        keeper.ai.castSpell(pierce in context.worldData.spells.byId, anduin.session.state.guid, castTriggered);
         const got = opcodesOf(anduin.read());
         told += got.count(Opcode.SMSG_SPELLLOGMISS);
         went += got.count(Opcode.SMSG_SPELL_GO);
@@ -3364,7 +3364,7 @@ unittest
     context.client.spellCastTimes = typeof(context.client.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
         [[2u, 1500, 0, 1500]]), "SpellCastTimes.dbc"); // a second and a half
     enum uint bolt = 95302;
-    context.data.spells.byId[bolt] = testSpell(bolt, 2, 6, 10, 2); // 10 damage at an enemy, cast in 1.5 s
+    context.worldData.spells.byId[bolt] = testSpell(bolt, 2, 6, 10, 2); // 10 damage at an enemy, cast in 1.5 s
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     anduin.read();
     auto map = context.map(0);
@@ -3382,7 +3382,7 @@ unittest
     keeper.ai.moveInLineOfSight(map.unit(me.guid), map);
     auto custom = CustomValues.first(321);
     custom.alwaysHits = true;
-    assert(keeper.ai.castSpell(bolt in context.data.spells.byId, me.guid, 0, custom));
+    assert(keeper.ai.castSpell(bolt in context.worldData.spells.byId, me.guid, 0, custom));
     const before = me.values.get!UNIT_FIELD_HEALTH;
     keeper.ai.update(map, 1600);
     const taken = before - me.values.get!UNIT_FIELD_HEALTH;
@@ -3414,7 +3414,7 @@ unittest
     context.client.spellRanges = typeof(context.client.spellRanges).parse(buildDbc(spellRangeFormat,
         [[1u, bits(0), bits(30), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
     enum uint call = 95301, shove = 95302, drain = 95303;
-    with (context.data.spells)
+    with (context.worldData.spells)
     {
         byId[call] = testSpell(call, SpellEffect.summonWild, ImplicitTarget.caster, 2);
         byId.edit(call).miscValue[0] = creatureTrainer;
@@ -3457,17 +3457,17 @@ unittest
     map.update(50.msecs);
     anduin.read();
     const before = trainers();
-    assert(keeper.ai.castSpell(context.data.spells.spell(call), keeper.guid, 0));
+    assert(keeper.ai.castSpell(context.worldData.spells.spell(call), keeper.guid, 0));
     assert(trainers() == before + 2, "two summoned beside it");
 
-    assert(keeper.ai.castSpell(context.data.spells.spell(shove), me.guid, 0));
+    assert(keeper.ai.castSpell(context.worldData.spells.spell(shove), me.guid, 0));
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_MOVE_KNOCK_BACK), "thrown");
 
     alias Power = imported!"dmangos.world.core.defines".Power;
     anduin.session.character.state.modifyPower(Power.rage, 200);
     const rage = me.values.get!UNIT_FIELD_POWER1(Power.rage);
     assert(rage >= 50);
-    assert(keeper.ai.castSpell(context.data.spells.spell(drain), me.guid, 0));
+    assert(keeper.ai.castSpell(context.worldData.spells.spell(drain), me.guid, 0));
     assert(me.values.get!UNIT_FIELD_POWER1(Power.rage) == rage - 50, "50 of its rage drained");
 }
 
@@ -3483,7 +3483,7 @@ unittest
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
-    context.data.creatureTemplates.edit(creatureInnkeeper).staticFlags1 = 0x00100000; // NO_MELEE_FLEE
+    context.worldData.creatureTemplates.edit(creatureInnkeeper).staticFlags1 = 0x00100000; // NO_MELEE_FLEE
     auto now = MonoTime.currTime;
     context.clock = () => now;
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));

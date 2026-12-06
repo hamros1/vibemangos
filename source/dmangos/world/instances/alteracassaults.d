@@ -195,7 +195,7 @@ mixin template ValleyAssaults()
         if (auto chief = map.creatureAt(fieldCommander[side]))
             if (chief.alive)
                 return true;
-        foreach (ref spawn; copy.context.data.creatureSpawns)
+        foreach (ref spawn; copy.context.worldData.creatureSpawns)
             if (spawn.map == copy.mapId && spawn.entry == groundChiefs[side])
             {
                 map.loadCell(cellKeyAt(spawn.x, spawn.y));

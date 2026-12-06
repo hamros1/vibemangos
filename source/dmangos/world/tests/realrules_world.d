@@ -68,8 +68,8 @@ unittest
     if (!haveRealData())
         return;
     auto w = RealWorld.make();
-    const boar = 1190 in w.context.data.creatureTemplates;     // Mountain Boar, 10-11
-    const ogre = 2287 in w.context.data.creatureTemplates;     // Crushridge Warmonger, 34-35 (Alterac Mountains)
+    const boar = 1190 in w.context.worldData.creatureTemplates;     // Mountain Boar, 10-11
+    const ogre = 2287 in w.context.worldData.creatureTemplates;     // Crushridge Warmonger, 34-35 (Alterac Mountains)
     assert(boar !is null && ogre !is null);
     assert(pursuitTime(boar.minLevel) == 11_000 && pursuitTime(ogre.minLevel) == 12_000);
 }
@@ -103,7 +103,7 @@ unittest
     static immutable uint[6] dungeons = [36, 43, 33, 389, 48, 34];
     bool enter(uint mapId)
     {
-        const trigger = w.context.data.mapEntranceTrigger(mapId, w.context.client);
+        const trigger = w.context.worldData.mapEntranceTrigger(mapId, w.context.client);
         assert(trigger !is null);
         c.read();
         const went = me.travel.teleportTo(mapId, imported!"dmangos.world.objects.movement".Position(trigger.x, trigger.y, trigger.z,
@@ -203,7 +203,7 @@ unittest
         import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
         auto seeker = orc.session.character;
-        seeker.spells.castSpell(w.context.data.spells.spell(detectLesser), SpellTargets(TargetFlags.self,
+        seeker.spells.castSpell(w.context.worldData.spells.spell(detectLesser), SpellTargets(TargetFlags.self,
             seeker.state.guid), true, 0); // a warlock's, given to the orc
     }
     settle();
@@ -231,7 +231,7 @@ unittest
     auto it = cast(Creature) map.findObject(w.enemy(rogue, lookout));
     it.tick(map, 100);
     auto me = rogue.session.character;
-    me.spells.castSpell(w.context.data.spells.spell(stealth), SpellTargets(TargetFlags.self, me.state.guid), true, 0);
+    me.spells.castSpell(w.context.worldData.spells.spell(stealth), SpellTargets(TargetFlags.self, me.state.guid), true, 0);
     assert(me.state.auras.find(stealth) !is null, "not stealthed");
     rogue.read();
     const facing = it.position.orientation;

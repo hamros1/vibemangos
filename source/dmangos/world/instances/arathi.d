@@ -391,10 +391,10 @@ unittest
     auto t = GameObjectTemplate.init;
     t.entry = 180087;
     t.type = 10;
-    context.data.gameObjectTemplates[180087] = t;
-    context.data.gameObjectBattleEvents[95000] = [nodeStables, statusNeutral];
+    context.worldData.gameObjectTemplates[180087] = t;
+    context.worldData.gameObjectBattleEvents[95000] = [nodeStables, statusNeutral];
     const spawn = GameObjectSpawn(95000, 180087, 529, 0, 0, 0);
-    auto banner = new GameObject(spawn, 180087 in context.data.gameObjectTemplates);
+    auto banner = new GameObject(spawn, 180087 in context.worldData.gameObjectTemplates);
 
     rules.alive = (ulong) => true;
     assert(rules.objectUsed(copy, 7, banner));

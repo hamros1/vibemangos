@@ -630,7 +630,7 @@ private:
     private void sendToEnemyBase(Battleground copy, Creature unit, ubyte side)
     {
         import dmangos.scripting.api : Location;
-        foreach (ref spawn; copy.context.data.creatureSpawns)
+        foreach (ref spawn; copy.context.worldData.creatureSpawns)
             if (spawn.map == copy.mapId && spawn.entry == generals[1 - side])
             {
                 unit.ai.hostMoveTo(Location(spawn.x, spawn.y, spawn.z, spawn.orientation), 0, true);
@@ -889,10 +889,10 @@ unittest
         auto t = GameObjectTemplate.init;
         t.entry = 178940;
         t.type = 10;
-        context.data.gameObjectTemplates[178940] = t;
-        context.data.gameObjectBattleEvents[guid] = [n, event2];
+        context.worldData.gameObjectTemplates[178940] = t;
+        context.worldData.gameObjectBattleEvents[guid] = [n, event2];
         const spawn = GameObjectSpawn(guid, 178940, 30, 0, 0, 0);
-        return new GameObject(spawn, 178940 in context.data.gameObjectTemplates);
+        return new GameObject(spawn, 178940 in context.worldData.gameObjectTemplates);
     }
 
     // The Alliance assaults Iceblood Tower (the Horde's, held); the Horde defends it; assaulted again, it falls.

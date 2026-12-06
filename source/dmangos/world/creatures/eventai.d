@@ -1295,7 +1295,7 @@ unittest
     EventAiEvent timer = {id: 2, type: EventType.timerOutOfCombat, chance: 100, params: [1000, 1000, 0, 0, 0, 0]};
     timer.actions[0] = EventAiAction(ActionType.setStandState, [2, 0, 0]);
     foreach (owner; [source, destination])
-        owner.data.eventAi.byCreature[creatureInnkeeper] = [spawned, timer];
+        owner.worldData.eventAi.byCreature[creatureInnkeeper] = [spawned, timer];
     auto from = source.map(0), to = destination.map(0);
     const at = Position(-8930, -120, 83.53f);
     auto creature = source.summonCreature(from, creatureInnkeeper, at, TempSpawnType.manual, 0, 0);

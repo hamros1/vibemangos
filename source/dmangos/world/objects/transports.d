@@ -513,7 +513,7 @@ unittest
     t.displayId = 3015;
     t.data[1] = 30;
     t.data[2] = 10;
-    context.data.gameObjectTemplates[entry] = t;
+    context.worldData.gameObjectTemplates[entry] = t;
     PathNode[] path;
     foreach (i; 0 .. 6)
         path ~= PathNode(0, -8900 + i * 100.0f, -132, 0, i == 1 ? 2 : 0, i == 1 ? 30 : 0);
@@ -523,7 +523,7 @@ unittest
     auto frames = generatePath(path, 30, 10);
     const period = roundTime(frames) + 1000;
     frames[$ - 1].departureTime = period;
-    context.data.ships = [Ship(entry, "The Test", period, frames)];
+    context.worldData.ships = [Ship(entry, "The Test", period, frames)];
     const shipGuid = makeGuid(HighGuid.moTransport, entry);
 
     // Bring the clock to the first stop on map 0 before anyone is there.

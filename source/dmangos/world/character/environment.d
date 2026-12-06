@@ -1115,14 +1115,14 @@ unittest
 
     // Water Breathing: no breath to hold.
     enum uint breathing = 91_101, slowFall = 91_102;
-    with (context.data.spells)
+    with (context.worldData.spells)
     {
         byId[breathing] = testSpell(breathing, 6, 1, 0);
         byId.edit(breathing).casting.applyAuraName[0] = AuraType.waterBreathing;
         byId[slowFall] = testSpell(slowFall, 6, 1, 0);
         byId.edit(slowFall).casting.applyAuraName[0] = AuraType.featherFall;
     }
-    auto waterBreathing = makeAura(context.data.spells.spell(breathing), 7, 1, -1, true, [0, 0, 0]);
+    auto waterBreathing = makeAura(context.worldData.spells.spell(breathing), 7, 1, -1, true, [0, 0, 0]);
     me.auras.add(waterBreathing);
     move(Opcode.MSG_MOVE_HEARTBEAT, at(50, 90));
     foreach (_; 0 .. 70)
@@ -1167,7 +1167,7 @@ unittest
 
     // Slow Fall: ordered, and no damage; when it ends the next fall starts where the player is.
     player.values.set!UNIT_FIELD_HEALTH(10_000u);
-    auto slow = makeAura(context.data.spells.spell(slowFall), 7, 1, -1, true, [0, 0, 0]);
+    auto slow = makeAura(context.worldData.spells.spell(slowFall), 7, 1, -1, true, [0, 0, 0]);
     me.auras.add(slow);
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_MOVE_FEATHER_FALL));
     move(Opcode.MSG_MOVE_JUMP, at(100, 110));

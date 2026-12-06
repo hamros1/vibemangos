@@ -129,7 +129,7 @@ const(imported!"dmangos.world.data.worlddata".WorldData) realData()
 
     static imported!"std.typecons".Rebindable!(const(imported!"dmangos.world.data.worlddata".WorldData)) cached;
     if (cached is null)
-        cached = RealWorld.make().context.data;
+        cached = RealWorld.make().context.worldData;
     return cached;
 }
 
@@ -551,7 +551,7 @@ unittest
                 import dmangos.world.core.grid : cellKeyAt;
 
                 // Jeklik's native death both weakens Hakkar and closes her Aspect's expression gate.
-                foreach (ref spawn; s.w.context.data.creatureSpawns)
+                foreach (ref spawn; s.w.context.worldData.creatureSpawns)
                     if (spawn.map == 309 && spawn.entry == 14517)
                     {
                         s.map.loadCell(cellKeyAt(spawn.x, spawn.y));

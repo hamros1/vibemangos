@@ -998,8 +998,8 @@ unittest
     auto context = newCreationContext(db);
     auto now = MonoTime.currTime;
     context.clock = () => now;
-    context.data.spells.byId[5] = testSpell(5, 1, 25, 0); // Death Touch
-    context.data.spells.edit(5).casting.dmgClass = DamageClass.none;
+    context.worldData.spells.byId[5] = testSpell(5, 1, 25, 0); // Death Touch
+    context.worldData.spells.edit(5).casting.dmgClass = DamageClass.none;
     auto gm = loggedIn(context, db, 7, "Varian", Position(-8949.95f, -132.49f, 83.53f), AccountLevel.gameMaster);
     auto anduin = loggedIn(context, db, 8, "Anduin", Position(-8948, -132, 83.53f));
     gm.read();
@@ -1029,7 +1029,7 @@ unittest
     assert(systemMessages(gm.read()) == [ChatColor.softRed ~ "You've entered invalid extended cost id.|r"]);
     gm.say(format!".npc vendoradditem %s 1"(itemShirt));
     assert(systemMessages(gm.read()).length == 1 && db.vendorRows.canFind([creatureInnkeeper, itemShirt]));
-    assert(context.data.npcs.vendors[creatureInnkeeper].canFind!(v => v.item == itemShirt));
+    assert(context.worldData.npcs.vendors[creatureInnkeeper].canFind!(v => v.item == itemShirt));
     gm.say(format!".npc vendorremoveitem %s"(itemShirt));
     assert(systemMessages(gm.read())[0].canFind("Deleted from list") && !db.vendorRows.canFind([creatureInnkeeper, itemShirt]));
     gm.say(format!".npc vendorremoveitem %s"(itemShirt));
@@ -1139,9 +1139,9 @@ unittest
     assert(systemMessages(gm.read()) == [ChatColor.softRed ~ "Select a game object first.|r"]);
 
     GameObjectTemplate door = {entry: 9001, type: GameObjectType.door, displayId: 1, name: "Door"};
-    context.data.gameObjectTemplates[9001] = door;
-    context.data.gameObjectSpawns ~= GameObjectSpawn(90001, 9001, 0, -8949, -131, 83.53f);
-    auto go = context.objectFactory.make(context.data.gameObjectSpawns[$ - 1]);
+    context.worldData.gameObjectTemplates[9001] = door;
+    context.worldData.gameObjectSpawns ~= GameObjectSpawn(90001, 9001, 0, -8949, -131, 83.53f);
+    auto go = context.objectFactory.make(context.worldData.gameObjectSpawns[$ - 1]);
     context.map(0).addObject(go);
     gm.read();
 
@@ -1197,7 +1197,7 @@ unittest
     assert(map.findObject(spawned.guid) is null && db.creatureSpawnRows.length == 0);
 
     GameObjectTemplate chair = {entry: 9010, type: GameObjectType.chair, displayId: 1, name: "Chair"};
-    context.data.gameObjectTemplates[9010] = chair;
+    context.worldData.gameObjectTemplates[9010] = chair;
     gm.say(".gobject spawn 9010 1");
     assert(systemMessages(gm.read()) == [ChatColor.green ~ "Spawning GameObject By Entry '9010'|r"]);
     assert(db.gameObjectSpawnRows.length == 1);
@@ -1242,7 +1242,7 @@ unittest
     const at = Position(-8930, -120, 83.53f);
     foreach (node; [left, right])
     {
-        node.data.gameObjectTemplates[chair.entry] = chair;
+        node.worldData.gameObjectTemplates[chair.entry] = chair;
         assert(node.spawnEditor.spawnCreatureAt(node.map(0), 6774, at) !is null);
         assert(node.spawnEditor.spawnGameObjectAt(node.map(0), chair.entry, at, true) !is null);
     }

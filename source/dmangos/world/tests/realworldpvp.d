@@ -126,7 +126,7 @@ unittest
     if (!haveRealData())
         return;
     auto w = RealWorld.make();
-    with (w.context.data)
+    with (w.context.worldData)
     {
         foreach (ref t; towers)
         {
@@ -180,7 +180,7 @@ unittest
     const tower = towers[Tower.plaguewood];
     const top = Position(tower.x, tower.y, tower.z, 0);
     auto a = player(w, 1, "Arnaud", raceHuman, towersMap, zoneEasternPlaguelands, top);
-    me(a).quests.add(w.context.data.quests.quests[9664]); // Establishing New Outposts
+    me(a).quests.add(w.context.worldData.quests.quests[9664]); // Establishing New Outposts
     auto bystander = player(w, 2, "Bystander", raceHuman, towersMap, zoneEasternPlaguelands,
         Position(tower.x + 200, tower.y, tower.z, 0));
     told(a);
@@ -273,15 +273,15 @@ unittest
     // Near Crown Guard's graveyard: the Horde's while it holds the tower, nobody's otherwise.
     const near = Position(1990, -3660, 120, 0);
     const teams = w.context.worldPvp.graveyardTeams;
-    auto horde = closestGraveyard(w.context.data, w.context.client, towersMap, near, 67, zoneEasternPlaguelands, 0, teams);
-    auto alliance = closestGraveyard(w.context.data, w.context.client, towersMap, near, 469, zoneEasternPlaguelands, 0,
+    auto horde = closestGraveyard(w.context.worldData, w.context.client, towersMap, near, 67, zoneEasternPlaguelands, 0, teams);
+    auto alliance = closestGraveyard(w.context.worldData, w.context.client, towersMap, near, 469, zoneEasternPlaguelands, 0,
         teams);
     assert(horde !is null && horde.id == crownGuardGraveyard && alliance !is null && alliance.id != crownGuardGraveyard);
     assert(me(h).zonePvp.graveyard(areaFungalVale).id == crownGuardGraveyard);
     w.served.towers[Tower.crownGuard].holder = Holder.none;
     w.context.services.local!WorldPvpHost().start();
     const closed = w.context.worldPvp.graveyardTeams;
-    horde = closestGraveyard(w.context.data, w.context.client, towersMap, near, 67, zoneEasternPlaguelands, 0, closed);
+    horde = closestGraveyard(w.context.worldData, w.context.client, towersMap, near, 67, zoneEasternPlaguelands, 0, closed);
     assert(horde.id != crownGuardGraveyard, "nobody's: closed");
     assert(me(h).zonePvp.graveyard(areaFungalVale) is null);
 }

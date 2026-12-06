@@ -180,7 +180,7 @@ unittest
     auto db = newDatabase();
     auto context = newCreationContext(db);
     enum uint horse = 91_301, bolt = 91_302, banner = 91_303;
-    with (context.data.spells)
+    with (context.worldData.spells)
     {
         byId[horse] = testSpell(horse, 6, 1, 0);
         byId.edit(horse).casting.applyAuraName[0] = AuraType.mounted;
@@ -191,21 +191,21 @@ unittest
     }
     GameObjectTemplate chest = {entry: 9101, type: GameObjectType.chest, displayId: 1, name: "Chest"};
     GameObjectTemplate mailbox = {entry: 9102, type: GameObjectType.mailbox, displayId: 2, name: "Mailbox"};
-    context.data.gameObjectTemplates[9101] = chest;
-    context.data.gameObjectTemplates[9102] = mailbox;
-    context.data.gameObjectSpawns ~= [GameObjectSpawn(91001, 9101, 0, -8950, -133, 83.53f),
+    context.worldData.gameObjectTemplates[9101] = chest;
+    context.worldData.gameObjectTemplates[9102] = mailbox;
+    context.worldData.gameObjectSpawns ~= [GameObjectSpawn(91001, 9101, 0, -8950, -133, 83.53f),
         GameObjectSpawn(91002, 9102, 0, -8950, -131, 83.53f)];
 
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     auto me = anduin.session.character;
     me.state.spells ~= [bolt, banner];
     auto map = context.map(0);
-    auto loot = context.objectFactory.make(context.data.gameObjectSpawns[$ - 2]);
-    auto box = context.objectFactory.make(context.data.gameObjectSpawns[$ - 1]);
+    auto loot = context.objectFactory.make(context.worldData.gameObjectSpawns[$ - 2]);
+    auto box = context.objectFactory.make(context.worldData.gameObjectSpawns[$ - 1]);
     map.addObject(loot);
     map.addObject(box);
     anduin.read();
-    me.auras.add(makeAura(context.data.spells.spell(horse), me.state.guid, 1, -1, true, [0, 0, 0]));
+    me.auras.add(makeAura(context.worldData.spells.spell(horse), me.state.guid, 1, -1, true, [0, 0, 0]));
     assert(me.mounting.mounted && me.state.values.get!UNIT_FIELD_MOUNTDISPLAYID != 0);
     anduin.read();
     ubyte[] castAt(uint spell)
@@ -223,7 +223,7 @@ unittest
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_SPELL_GO), "allowed while mounted");
     assert(me.mounting.mounted, "the server does not dismount for a cast");
     // A triggered one is never refused.
-    assert(me.spells.castSpell(context.data.spells.spell(bolt), SpellTargets(TargetFlags.self, 0), true, 0)
+    assert(me.spells.castSpell(context.worldData.spells.spell(bolt), SpellTargets(TargetFlags.self, 0), true, 0)
         == SpellCastResult.ok);
     anduin.read();
 

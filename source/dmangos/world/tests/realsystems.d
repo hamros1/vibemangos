@@ -81,7 +81,7 @@ unittest
     foreach (side; 0 .. 2)
         foreach (entry; officers[side])
         {
-            const t = entry in w.context.data.creatureTemplates;
+            const t = entry in w.context.worldData.creatureTemplates;
             assert(t !is null, "an officer the database has");
             bool ofSide;
             foreach (f; factionsOf[side])
@@ -201,29 +201,29 @@ unittest
     {
         foreach (q; questsScraps[side])
         {
-            const quest = w.context.data.quests.quest(q);
+            const quest = w.context.worldData.quests.quest(q);
             assert(quest.reqItemId[0] == armorScraps && quest.reqItemCount[0] == scrapsPerTurnIn);
         }
         const offering = side == ownerAlliance ? stormCrystal : soldiersBlood;
-        assert(w.context.data.quests.quest(questsOfferOne[side]).reqItemId[0] == offering
-            && w.context.data.quests.quest(questsOfferOne[side]).reqItemCount[0] == 1);
-        assert(w.context.data.quests.quest(questsOfferFive[side]).reqItemId[0] == offering
-            && w.context.data.quests.quest(questsOfferFive[side]).reqItemCount[0] == 5);
-        assert(lords[side] in w.context.data.creatureTemplates);
+        assert(w.context.worldData.quests.quest(questsOfferOne[side]).reqItemId[0] == offering
+            && w.context.worldData.quests.quest(questsOfferOne[side]).reqItemCount[0] == 1);
+        assert(w.context.worldData.quests.quest(questsOfferFive[side]).reqItemId[0] == offering
+            && w.context.worldData.quests.quest(questsOfferFive[side]).reqItemCount[0] == 5);
+        assert(lords[side] in w.context.worldData.creatureTemplates);
     }
 
     // The defenders of each kind, by the spawns' battleground events.
     uint[ubyte][ubyte] spawned; // event1 -> event2 -> spawns
     string[ubyte] kind;         // event2 -> a name
     uint[uint] entryOf;
-    foreach (ref s; w.context.data.creatureSpawns)
+    foreach (ref s; w.context.worldData.creatureSpawns)
         entryOf[s.guid] = s.entry;
-    foreach (guid, e; w.context.data.creatureBattleEvents)
+    foreach (guid, e; w.context.worldData.creatureBattleEvents)
         if (e[0] >= eventGraveDefenders && e[0] < eventGraveDefenders + 7)
         {
             ++spawned.require(e[0], null).require(e[1], 0);
             if (const entry = guid in entryOf)
-                kind[e[1]] = w.context.data.creatureTemplates[*entry].name;
+                kind[e[1]] = w.context.worldData.creatureTemplates[*entry].name;
         }
     foreach (ubyte n; 0 .. nodeCount)
         if (!isTower(n))
@@ -234,7 +234,7 @@ unittest
 
     foreach (i, spell; spellsGeneralsWarcry)
     {
-        const s = w.context.data.spells.spell(spell);
+        const s = w.context.worldData.spells.spell(spell);
         assert(s !is null && s.casting.applyAuraName[0] == AuraType.modDamagePercentDone);
         assert(s.basePoints[0] + 1 == 10 * (i + 1), "10%, 20%, 30%");
     }
@@ -300,7 +300,7 @@ unittest
         }
         arrive(0, side);
         Position camp;
-        foreach (ref row; w.context.data.creatureSpawns)
+        foreach (ref row; w.context.worldData.creatureSpawns)
             if (row.map == 30 && row.entry == summoners[side])
             {
                 camp = Position(row.x, row.y, row.z);

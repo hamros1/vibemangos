@@ -50,7 +50,7 @@ private class Valley
 
     Creature meet(uint entry)
     {
-        foreach (ref row; w.context.data.creatureSpawns)
+        foreach (ref row; w.context.worldData.creatureSpawns)
             if (row.entry == entry && row.map == 30)
             {
                 move(Position(row.x + 1, row.y, row.z));
@@ -247,7 +247,7 @@ unittest
     {
         auto v = new Valley(cast(ubyte)(i/3), true);
         auto npc = v.meet(wing.commander);
-        auto q = v.w.context.data.quests.quest(wing.quest);
+        auto q = v.w.context.worldData.quests.quest(wing.quest);
         assert(!v.me.quests.canTake(*q));
         assert(v.select(npc, "Get out of here. I will cover you!"));
         assert(!v.me.quests.canTake(*q));

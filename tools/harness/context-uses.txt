@@ -28,7 +28,7 @@ world/creatures/scripthost.d 2 invasionHere services
 world/events/gameevents.d 13 creatureFactory creatureSpawnOf deadCreatures dungeons eventShapeOf invasionHere loans maps objectFactory spawner templateLetter warEffortHere worldPvp
 world/events/scourge.d 3 calendar online services
 world/events/wareffort.d 4 calendar map online services
-world/events/weatherservice.d 5 clock data online services unixTime | wiring data
+world/events/weatherservice.d 5 clock online services unixTime worldData | wiring worldData
 world/events/worldpvp.d 6 existingMap map onlinePlayers services startScript worldPvpSpawnsChanged
 world/gm/actions.d 2 templateLetter toEveryone
 world/gm/admin.d 10 accounts config configPath creationSettings remotePlayers respawnSoon sessions settleWrites shutdown spawnEditor
@@ -38,12 +38,12 @@ world/gm/instance.d 7 clock cluster config dungeons instanceState onlinePlayers 
 world/gm/spawnediting.d 9 cluster creatureFactory deadCreatures fleet gameObjectSpawnIndex indexSpawns objectFactory objectRespawns spawnIndex
 world/gm/targets.d 2 remotePlayers renamed
 world/gm/world.d 4 guildFieldsHere guilds remotePlayers spawnEditor
-world/instances/alterac.d 4 data existingMap map summonWildGameObject
-world/instances/alteracair.d 6 client data existingMap map summonCreature summonWildGameObject
-world/instances/alteracassaults.d 3 data existingMap map
-world/instances/battleground.d 19 battlegroundQueue battlegrounds battlegroup calendar clock closeBattlegroundMap cluster creatureFactory data dungeons gameObjectSpawnOf groups nodeId objectFactory services settleWrites spawner summonCreature warEffortHere | wiring calendar
+world/instances/alterac.d 4 existingMap map summonWildGameObject worldData
+world/instances/alteracair.d 6 client existingMap map summonCreature summonWildGameObject worldData
+world/instances/alteracassaults.d 3 existingMap map worldData
+world/instances/battleground.d 19 battlegroundQueue battlegrounds battlegroup calendar clock closeBattlegroundMap cluster creatureFactory dungeons gameObjectSpawnOf groups nodeId objectFactory services settleWrites spawner summonCreature warEffortHere worldData | wiring calendar
 world/instances/bgqueue.d 2 canWrite cluster | wiring battlegroup config
-world/instances/dungeons.d 35 battlegrounds calendar cantSpawnWhileBossDead client cluster creatureFactory creatureSpawnOf data deadCreatures existingMap groups instanceScripts links loans map mapConditionMet maps migrants objectFactory objectGone objectRespawns raise recovery respawnInCopy restoreDungeonObjectDeadlines restoreDungeonScriptRuns saveDungeonObjectDeadlines saveDungeonScriptRuns scripts settleWrites spawnIndex spawner summonsMade takeId worldStateExpressionMet
+world/instances/dungeons.d 35 battlegrounds calendar cantSpawnWhileBossDead client cluster creatureFactory creatureSpawnOf deadCreatures existingMap groups instanceScripts links loans map mapConditionMet maps migrants objectFactory objectGone objectRespawns raise recovery respawnInCopy restoreDungeonObjectDeadlines restoreDungeonScriptRuns saveDungeonObjectDeadlines saveDungeonScriptRuns scripts settleWrites spawnIndex spawner summonsMade takeId worldData worldStateExpressionMet
 world/instances/scripthost.d 2 summon worldData
 world/main.d 32 battlegrounds cluster config configPath database draining dungeons groupService groups idPool incarnation invasionHere keepsHonorWeek loans next nodeId objectCount playerRelay realmDisplayName recovery replicator restartRequested sendScriptCreatureStep sendScriptGameObject services sessions takeOverIds tickingCount update warEffortHere worldPvp writer
 world/objects/gameobjecthandlers.d 9 database gameObjectTrapDisarmed objectRespawns objectScripts onlinePlayer sameGroup settleWrites trapSprung unixTime
@@ -65,7 +65,7 @@ world/social/package.d 1 cluster
 world/social/tickethandlers.d 1 channelCommand
 world/spells/auraapplication.d 6 canWrite onlinePlayer remoteKillRecipient remoteSpells scripts spellScript
 world/spells/classspells.d 1 summonCreature
-world/spells/effecthandlers.d 1 data | wiring client clock map
+world/spells/effecthandlers.d 1 worldData | wiring client clock map
 world/spells/effects.d 8 clientData onlinePlayer remoteSpells scriptedEvent startScript summonCreature teleportBySpell worldData
 world/spells/persistentareas.d 7 canWrite clientData cluster nextGameplaySequence nextTemporaryCounter node worldData
 world/spells/remotespells.d 15 applyTargetSpellScript cluster existingMap fleet groups killShareArrived objectScripts onlinePlayer remoteKillRecipient remotePlayers remoteSpells scripts spellScriptTargets summonCreature summonWildGameObject

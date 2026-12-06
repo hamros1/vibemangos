@@ -557,7 +557,7 @@ unittest
     context.client.spellDurations = typeof(context.client.spellDurations).parse(buildDbc(spellDurationFormat,
         [[6u, 120_000, 0, 120_000]]), "SpellDuration.dbc");
     enum uint ritual = 698, summons = 7720, portalEntry = 36727;
-    with (context.data.spells)
+    with (context.worldData.spells)
     {
         byId[ritual] = testSpell(ritual, SpellEffect.transDoor, 1, 0);
         byId.edit(ritual).miscValue[0] = portalEntry;
@@ -570,7 +570,7 @@ unittest
     portal.data[0] = 3;
     portal.data[1] = summons;
     portal.data[6] = 1; // the caster's group only
-    context.data.gameObjectTemplates[portalEntry] = portal;
+    context.worldData.gameObjectTemplates[portalEntry] = portal;
 
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     auto jaina = loggedIn(context, db, 8, "Jaina", Position(-8948, -132, 83.5f));
@@ -649,8 +649,8 @@ unittest
 
     // A third attempt survives a clean move with the same portal, channel and summon target.
     auto next = newCreationContext(db);
-    next.data.gameObjectTemplates[portalEntry] = portal;
-    with (next.data.spells)
+    next.worldData.gameObjectTemplates[portalEntry] = portal;
+    with (next.worldData.spells)
         byId[ritual] = *context.spellInfo(ritual);
     auto relay = new TestPlayerRelay(context, next);
     const at = me.state.position;

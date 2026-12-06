@@ -1040,17 +1040,17 @@ unittest
     // Herb Gathering and Mining as spell_template has them (2366, 2575: base points -1, dice 1, 5 points a level).
     foreach (id, lockType; [gather: 2, mine: 3])
     {
-        context.data.spells.byId[id] = testSpell(id, 33, 26, 0);
-        with (*context.data.spells.edit(id))
+        context.worldData.spells.byId[id] = testSpell(id, 33, 26, 0);
+        with (*context.worldData.spells.edit(id))
         {
             miscValue[0] = lockType;
             casting.realPointsPerLevel[0] = 5;
             casting.dmgClass = DamageClass.none;
         }
     }
-    context.data.spells.byId[opening] = testSpell(opening, 33, 23, 0);
-    context.data.spells.edit(opening).miscValue[0] = 12;
-    context.data.loot.gameObject.add(herbLoot, lootRow(itemJerky, 100, 0, 1, 1, 0));
+    context.worldData.spells.byId[opening] = testSpell(opening, 33, 23, 0);
+    context.worldData.spells.edit(opening).miscValue[0] = 12;
+    context.worldData.loot.gameObject.add(herbLoot, lootRow(itemJerky, 100, 0, 1, 1, 0));
 
     GameObjectTemplate door = {entry: 9001, type: GameObjectType.door, displayId: 1, name: "Door"};
     door.data[2] = 2 * 0x10000; // closes after 2 s
@@ -1060,10 +1060,10 @@ unittest
     herb.data[3] = 1; // consumable
     GameObjectTemplate idol = {entry: 9003, type: GameObjectType.goober, displayId: 3, name: "Idol"};
     idol.data[3] = 1 * 0x10000;
-    context.data.gameObjectTemplates[9001] = door;
-    context.data.gameObjectTemplates[9002] = herb;
-    context.data.gameObjectTemplates[9003] = idol;
-    context.data.gameObjectSpawns ~= [GameObjectSpawn(90001, 9001, 0, -8949, -131, 83.53f),
+    context.worldData.gameObjectTemplates[9001] = door;
+    context.worldData.gameObjectTemplates[9002] = herb;
+    context.worldData.gameObjectTemplates[9003] = idol;
+    context.worldData.gameObjectSpawns ~= [GameObjectSpawn(90001, 9001, 0, -8949, -131, 83.53f),
         GameObjectSpawn(90002, 9002, 0, -8950, -133, 83.53f, 0, [0, 0, 0, 0], 60),
         GameObjectSpawn(90003, 9003, 0, -8951, -131, 83.53f)];
 
@@ -1077,7 +1077,7 @@ unittest
     GameObject[3] gos;
     foreach (i; 0 .. 3)
     {
-        gos[i] = context.objectFactory.make(context.data.gameObjectSpawns[$ - 3 + i]);
+        gos[i] = context.objectFactory.make(context.worldData.gameObjectSpawns[$ - 3 + i]);
         map.addObject(gos[i]);
     }
     anduin.read();
@@ -1103,8 +1103,8 @@ unittest
 
         DbScriptStep open = {id: 600, command: ScriptCommand.openDoor, datalong: 90001, datalong2: 20};
         DbScriptStep again = {id: 600, delay: 100, command: ScriptCommand.openDoor, datalong: 90001, datalong2: 20};
-        context.data.dbScripts.add(DbScriptType.relay, open);
-        context.data.dbScripts.add(DbScriptType.relay, again);
+        context.worldData.dbScripts.add(DbScriptType.relay, open);
+        context.worldData.dbScripts.add(DbScriptType.relay, again);
         context.startScript(DbScriptType.relay, 600, map, me.guid, 0);
         context.updateScripts(0);
         assert(gos[0].goState == goStateActive);
@@ -1133,9 +1133,9 @@ unittest
     {
         GameObjectTemplate vein = {entry: 9004, type: GameObjectType.chest, displayId: 4, name: "Small Thorium Vein"};
         vein.data[0] = thoriumLock;
-        context.data.gameObjectTemplates[9004] = vein;
-        context.data.gameObjectSpawns ~= GameObjectSpawn(90004, 9004, 0, -8950, -132, 83.53f);
-        auto go = context.objectFactory.make(context.data.gameObjectSpawns[$ - 1]);
+        context.worldData.gameObjectTemplates[9004] = vein;
+        context.worldData.gameObjectSpawns ~= GameObjectSpawn(90004, 9004, 0, -8950, -132, 83.53f);
+        auto go = context.objectFactory.make(context.worldData.gameObjectSpawns[$ - 1]);
         map.addObject(go);
         anduin.read();
         me.setSkill(mining, 1, 75);
@@ -1167,8 +1167,8 @@ unittest
         GameObjectTemplate t = cast() *again.template_;
         t.data[4] = 2;
         t.data[5] = 3;
-        context.data.gameObjectTemplates[9002] = t;
-        again.template_ = 9002 in context.data.gameObjectTemplates;
+        context.worldData.gameObjectTemplates[9002] = t;
+        again.template_ = 9002 in context.worldData.gameObjectTemplates;
         uint picks;
         while (map.findObject(gos[1].guid) !is null && picks < 5)
         {
@@ -1190,9 +1190,9 @@ unittest
         GameObjectTemplate chest = {entry: nutStores, type: GameObjectType.chest, displayId: 2};
         chest.data[0] = blackwoodLock;
         chest.data[1] = foodLoot;
-        context.data.gameObjectTemplates[nutStores] = chest;
-        context.data.gameObjectScriptNames[nutStores] = "go_furbolg_food";
-        context.data.loot.gameObject.add(foodLoot, lootRow(itemJerky, -100, 0, 1, 1, 0));
+        context.worldData.gameObjectTemplates[nutStores] = chest;
+        context.worldData.gameObjectScriptNames[nutStores] = "go_furbolg_food";
+        context.worldData.loot.gameObject.add(foodLoot, lootRow(itemJerky, -100, 0, 1, 1, 0));
         const spawn = GameObjectSpawn(90006, nutStores, 0, -8950, -133, 83.53f);
         auto food = context.objectFactory.make(spawn);
         map.addObject(food);
@@ -1200,8 +1200,8 @@ unittest
 
         const before = me.inventory.count(itemJerky);
         Quest needsFood = {id: quest, method: 2, reqItemId: [itemJerky, 0, 0, 0], reqItemCount: [before + 1, 0, 0, 0]};
-        context.data.quests.quests[quest] = needsFood;
-        anduin.session.character.quests.add(context.data.quests.quests[quest]);
+        context.worldData.quests.quests[quest] = needsFood;
+        anduin.session.character.quests.add(context.worldData.quests.quests[quest]);
         anduin.read();
         anduin.write(Opcode.CMSG_CAST_SPELL, gatherAt(food.guid, opening));
         assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_LOOT_RESPONSE));
@@ -1214,7 +1214,7 @@ unittest
     Quest q = {id: 9100, method: 2, specialFlags: specialKillOrCast};
     q.reqCreatureOrGoId[0] = -9003;
     q.reqCreatureOrGoCount[0] = 1;
-    context.data.quests.quests[9100] = q;
+    context.worldData.quests.quests[9100] = q;
     me.questStatus[9100] = QuestStatus(9100, QuestState.incomplete);
     me.values.set!PLAYER_QUEST_LOG_1_1(9100u);
     assert(anduin.session.character.objects.activatesForQuest(gos[2]));
@@ -1225,13 +1225,13 @@ unittest
 
     // A wanted poster: it gives its quest, which is taken from it.
     GameObjectTemplate poster = {entry: 9004, type: GameObjectType.questGiver, displayId: 4, name: "Wanted!"};
-    context.data.gameObjectTemplates[9004] = poster;
-    context.data.gameObjectSpawns ~= GameObjectSpawn(90004, 9004, 0, -8950, -131, 83.53f);
-    auto board = context.objectFactory.make(context.data.gameObjectSpawns[$ - 1]);
+    context.worldData.gameObjectTemplates[9004] = poster;
+    context.worldData.gameObjectSpawns ~= GameObjectSpawn(90004, 9004, 0, -8950, -131, 83.53f);
+    auto board = context.objectFactory.make(context.worldData.gameObjectSpawns[$ - 1]);
     map.addObject(board);
     Quest bounty = {id: 9200, method: 2, maxLevel: 60, title: "Bounty"};
-    context.data.quests.quests[9200] = bounty;
-    context.data.quests.gameObjectStarts[9004] = [9200];
+    context.worldData.quests.quests[9200] = bounty;
+    context.worldData.quests.gameObjectStarts[9004] = [9200];
     anduin.read();
     anduin.write(Opcode.CMSG_GAMEOBJ_USE, ClientGuid(board.guid));
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_QUESTGIVER_QUEST_DETAILS), "its quest offered");
@@ -1248,14 +1248,14 @@ unittest
 
         GossipMenuOption readOn = {menuId: 9300, id: 0, text: "Read on.", optionId: GossipOption.gossip, actionMenuId: 9301};
         GossipMenuOption sell = {menuId: 9300, id: 1, text: "Sell.", optionId: GossipOption.vendor};
-        context.data.npcs.options[9300] = [readOn, sell];
-        context.data.npcs.menus[9300] = [GossipMenuText(9300, 77001, 0, 0)];
-        context.data.npcs.menus[9301] = [GossipMenuText(9301, 77002, 0, 0)];
+        context.worldData.npcs.options[9300] = [readOn, sell];
+        context.worldData.npcs.menus[9300] = [GossipMenuText(9300, 77001, 0, 0)];
+        context.worldData.npcs.menus[9301] = [GossipMenuText(9301, 77002, 0, 0)];
         GameObjectTemplate plaque = {entry: 9005, type: GameObjectType.questGiver, displayId: 4, name: "Plaque"};
         plaque.data[3] = 9300;
-        context.data.gameObjectTemplates[9005] = plaque;
-        context.data.gameObjectSpawns ~= GameObjectSpawn(90005, 9005, 0, -8949, -133, 83.53f);
-        auto stone = context.objectFactory.make(context.data.gameObjectSpawns[$ - 1]);
+        context.worldData.gameObjectTemplates[9005] = plaque;
+        context.worldData.gameObjectSpawns ~= GameObjectSpawn(90005, 9005, 0, -8949, -133, 83.53f);
+        auto stone = context.objectFactory.make(context.worldData.gameObjectSpawns[$ - 1]);
         map.addObject(stone);
         anduin.read();
         anduin.write(Opcode.CMSG_GAMEOBJ_USE, ClientGuid(stone.guid));
@@ -1290,17 +1290,17 @@ unittest
     auto db = newDatabase();
     auto context = newCreationContext(db);
     enum uint sting = 95300;
-    context.data.spells.byId[sting] = testSpell(sting, 3, 1, 0); // a dummy, at the target
-    context.data.spells.edit(sting).casting.dmgClass = DamageClass.none;
+    context.worldData.spells.byId[sting] = testSpell(sting, 3, 1, 0); // a dummy, at the target
+    context.worldData.spells.edit(sting).casting.dmgClass = DamageClass.none;
     GameObjectTemplate trap = {entry: 9020, type: GameObjectType.trap, displayId: 1, name: "Trap"};
     trap.data[2] = 4;      // diameter: 2 yards around it
     trap.data[3] = sting;
     trap.data[4] = 1;      // one charge
-    context.data.gameObjectTemplates[9020] = trap;
-    context.data.gameObjectSpawns ~= GameObjectSpawn(90020, 9020, 0, -8945, -132, 83.53f, 0, [0, 0, 0, 0], 60);
+    context.worldData.gameObjectTemplates[9020] = trap;
+    context.worldData.gameObjectSpawns ~= GameObjectSpawn(90020, 9020, 0, -8945, -132, 83.53f, 0, [0, 0, 0, 0], 60);
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     auto map = context.map(0);
-    auto go = context.objectFactory.make(context.data.gameObjectSpawns[$ - 1]);
+    auto go = context.objectFactory.make(context.worldData.gameObjectSpawns[$ - 1]);
     map.addObject(go);
     anduin.read();
 
@@ -1320,15 +1320,15 @@ unittest
     lever.data[3] = 9023;
     GameObjectTemplate urn = {entry: 9025, type: GameObjectType.goober, displayId: 1, name: "Urn"};
     urn.data[12] = 9023;
-    context.data.gameObjectTemplates[9023] = hidden;
-    context.data.gameObjectTemplates[9024] = lever;
-    context.data.gameObjectTemplates[9025] = urn;
-    context.data.gameObjectSpawns ~= [GameObjectSpawn(90023, 9023, 0, -8946, -130, 83.53f),
+    context.worldData.gameObjectTemplates[9023] = hidden;
+    context.worldData.gameObjectTemplates[9024] = lever;
+    context.worldData.gameObjectTemplates[9025] = urn;
+    context.worldData.gameObjectSpawns ~= [GameObjectSpawn(90023, 9023, 0, -8946, -130, 83.53f),
         GameObjectSpawn(90024, 9024, 0, -8946, -130, 83.53f), GameObjectSpawn(90025, 9025, 0, -8946, -134, 83.53f)];
     GameObject[3] linked;
     foreach (i; 0 .. 3)
     {
-        linked[i] = context.objectFactory.make(context.data.gameObjectSpawns[$ - 3 + i]);
+        linked[i] = context.objectFactory.make(context.worldData.gameObjectSpawns[$ - 3 + i]);
         map.addObject(linked[i]);
     }
     anduin.read();

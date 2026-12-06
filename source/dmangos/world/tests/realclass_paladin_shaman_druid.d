@@ -65,7 +65,7 @@ private Creature creatureOf(ref RealWorld w, ulong guid)
 /// The real spell `id`.
 private const(SpellInfo)* spellOf(ref RealWorld w, uint id)
 {
-    const s = w.context.data.spells.spell(id);
+    const s = w.context.worldData.spells.spell(id);
     assert(s !is null, format!"no spell %s"(id));
     return s;
 }
@@ -1189,7 +1189,7 @@ private void checkStatClaims(StatClaim[] claims)
             auto w = RealWorld.make();
             auto who = w.character(340, "Talented", c.classId, 60, c.known, c.race);
             auto me = who.session.character;
-            me.state.refreshChances(w.context.data);
+            me.state.refreshChances(w.context.worldData);
             foreach (item; c.worn)
                 wear(who, item);
             pass(w, who, 100.msecs);
@@ -1230,7 +1230,7 @@ unittest
         StatClaim("Two-Handed Weapon Specialization", [20111, 20112, 20113], 2, true,
             (Character m) => m.state.damageMods.swing[0], [5815]),
         StatClaim("Holy Power", [5923, 5924, 5925, 5926, 25829], 1, false,
-            (Character m) => m.spells.critChanceOf(m.context.data.spells.spell(10329), UnitRef.init)),
+            (Character m) => m.spells.critChanceOf(m.context.worldData.spells.spell(10329), UnitRef.init)),
         StatClaim("Unyielding Faith", [9453, 25836], 5, false, (Character m) => m.state.damageMods.mechanicResist[5]),
     ];
     foreach (ref c; claims)

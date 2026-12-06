@@ -499,7 +499,7 @@ private struct Sweeper
 
         auto context = w.context;
         auto map = context.map(0);
-        const s = context.data.spells.spell(sw.id);
+        const s = context.worldData.spells.spell(sw.id);
         string[] problems;
         void problem(string text) { problems ~= text; }
 
@@ -531,7 +531,7 @@ private struct Sweeper
 
             const form = cast(ubyte)(bsf(s.stances) + 1);
             if (const shift = form in choices.formSpell)
-                me.spells.castSpell(context.data.spells.spell(*shift), SpellTargets(TargetFlags.self, 0), true, 0);
+                me.spells.castSpell(context.worldData.spells.spell(*shift), SpellTargets(TargetFlags.self, 0), true, 0);
             if (player.values.getByte!(imported!"dmangos.world.objects.updatefields".shapeshiftFormField)(imported!"dmangos.world.objects.updatefields".shapeshiftFormByte) != form)
                 problem(format!"no form %s"(form));
         }
@@ -540,7 +540,7 @@ private struct Sweeper
         {
             const stealth = classId == 11 ? "Prowl" : "Stealth";
             if (const id = stealth in choices.firstRankByName)
-                me.spells.castSpell(context.data.spells.spell(*id), SpellTargets(TargetFlags.self, 0), true, 0);
+                me.spells.castSpell(context.worldData.spells.spell(*id), SpellTargets(TargetFlags.self, 0), true, 0);
         }
         // What it needs worn: its weapon (or shield), a weapon in the main hand, ammunition.
         enum uint requiresMainHand = 0x400;
@@ -630,7 +630,7 @@ private struct Sweeper
         // What must be on its target first (`TargetAuraState` and the class rules): a Conflagrate's Immolate.
         if (const first = s.casting.name in prerequisites)
             if (const id = *first in choices.firstRankByName)
-                me.spells.castSpell(context.data.spells.spell(*id), SpellTargets(TargetFlags.unit, enemy ? enemy : friend),
+                me.spells.castSpell(context.worldData.spells.spell(*id), SpellTargets(TargetFlags.unit, enemy ? enemy : friend),
                     true, 0);
         // Its combo points; the states it needs (the client asks them; the server keeps them).
         if (imported!"dmangos.world.spells.spellhandlers".Spells.usesComboPoints(*s))
@@ -980,7 +980,7 @@ private struct Sweeper
                         problem(format!"effect %s: %s"(i, why));
                 break;
             case triggerSpell:
-                const triggered = context.data.spells.spell(s.triggerSpell[i]);
+                const triggered = context.worldData.spells.spell(s.triggerSpell[i]);
                 if (triggered !is null && triggered.hasEffect(applyAura) && !triggeredSeen[i])
                     problem(format!"effect %s: no aura of the spell it triggers (%s)"(i, s.triggerSpell[i]));
                 break;
@@ -1127,7 +1127,7 @@ private struct Sweeper
         import dmangos.world.session.packets : ClientGuid;
 
         auto me = hero.session.character;
-        const t = cast(uint) entry in w.context.data.gameObjectTemplates;
+        const t = cast(uint) entry in w.context.worldData.gameObjectTemplates;
         if (t is null || t.type != GameObjectType.spellCaster)
             return null;
         GameObject found;
@@ -1137,7 +1137,7 @@ private struct Sweeper
                     found = go;
         if (found is null)
             return "its object gone";
-        const spell = w.context.data.spells.spell(t.data[0]);
+        const spell = w.context.worldData.spells.spell(t.data[0]);
         if (spell is null)
             return null;
         me.state.movement.position = found.position; // walked up to it
@@ -1170,12 +1170,12 @@ private struct Sweeper
         auto context = w.context;
         auto map = context.map(0);
         if (classId == 9)
-            me.spells.castSpell(context.data.spells.spell(summonImp), SpellTargets(TargetFlags.self, 0), true, 0);
+            me.spells.castSpell(context.worldData.spells.spell(summonImp), SpellTargets(TargetFlags.self, 0), true, 0);
         else if (classId == 3)
         {
             import dmangos.world.creatures.pethandlers : spellTameBeast;
 
-            const entry = choices.enemyFor(*context.data.spells.spell(spellTameBeast));
+            const entry = choices.enemyFor(*context.worldData.spells.spell(spellTameBeast));
             if (!entry)
                 return null;
             auto at = me.state.position;
@@ -1395,7 +1395,7 @@ unittest
     if (!haveRealData())
         return;
     auto first = RealWorld.make();
-    const data = first.context.data;
+    const data = first.context.worldData;
     const client = first.context.client;
     auto spells = learnableSpells(data, client);
     const only = environment.get("DMANGOS_SWEEP_ONLY");

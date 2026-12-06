@@ -68,8 +68,8 @@ unittest
     auto now = MonoTime.currTime;
     context.clock = () => now;
     enum uint smith = 97501, anvilFocus = 1;
-    context.data.spells.byId[smith] = testSpell(smith, 24, 1, 1); // SPELL_EFFECT_CREATE_ITEM, on the caster
-    with (*context.data.spells.edit(smith))
+    context.worldData.spells.byId[smith] = testSpell(smith, 24, 1, 1); // SPELL_EFFECT_CREATE_ITEM, on the caster
+    with (*context.worldData.spells.edit(smith))
     {
         itemType[0] = itemJerky;
         casting.dmgClass = DamageClass.none;
@@ -90,14 +90,14 @@ unittest
     GameObjectTemplate anvil = {entry: 9101, type: GameObjectType.spellFocus, displayId: 1, name: "Anvil"};
     anvil.data[0] = anvilFocus;
     anvil.data[1] = 10;
-    context.data.gameObjectTemplates[9101] = anvil;
+    context.worldData.gameObjectTemplates[9101] = anvil;
     auto map = context.map(0);
-    context.data.gameObjectSpawns ~= GameObjectSpawn(91001, 9101, 0, -8949.95f + 12, -132.49f, 83.53f);
-    map.addObject(context.objectFactory.make(context.data.gameObjectSpawns[$ - 1]));
+    context.worldData.gameObjectSpawns ~= GameObjectSpawn(91001, 9101, 0, -8949.95f + 12, -132.49f, 83.53f);
+    map.addObject(context.objectFactory.make(context.worldData.gameObjectSpawns[$ - 1]));
     smithy.write(Opcode.CMSG_CAST_SPELL, castAt(smith, self));
     assert(castReason(smithy.read(), extra) == SpellCastResult.requiresSpellFocus, "too far");
-    context.data.gameObjectSpawns ~= GameObjectSpawn(91002, 9101, 0, -8949.95f + 8, -132.49f, 83.53f);
-    map.addObject(context.objectFactory.make(context.data.gameObjectSpawns[$ - 1]));
+    context.worldData.gameObjectSpawns ~= GameObjectSpawn(91002, 9101, 0, -8949.95f + 8, -132.49f, 83.53f);
+    map.addObject(context.objectFactory.make(context.worldData.gameObjectSpawns[$ - 1]));
 
     smithy.write(Opcode.CMSG_CAST_SPELL, castAt(smith, self));
     assert(castReason(smithy.read(), extra) == SpellCastResult.totems && extra == itemSword, "no hammer");
@@ -121,11 +121,11 @@ unittest
     auto now = MonoTime.currTime;
     context.clock = () => now;
     enum uint disenchant = 13262, dust = 50;
-    context.data.spells.byId[disenchant] = testSpell(disenchant, 99, 0, 0); // SPELL_EFFECT_DISENCHANT
-    context.data.spells.edit(disenchant).casting.dmgClass = DamageClass.none;
-    context.data.items.edit(itemSword).details.quality = 2;
-    context.data.items.edit(itemSword).details.disenchantId = dust;
-    context.data.loot.disenchant.add(dust, lootRow(itemJerky, 100, 0, 2, 2, 0)); // two "dusts"
+    context.worldData.spells.byId[disenchant] = testSpell(disenchant, 99, 0, 0); // SPELL_EFFECT_DISENCHANT
+    context.worldData.spells.edit(disenchant).casting.dmgClass = DamageClass.none;
+    context.worldData.items.edit(itemSword).details.quality = 2;
+    context.worldData.items.edit(itemSword).details.disenchantId = dust;
+    context.worldData.loot.disenchant.add(dust, lootRow(itemJerky, 100, 0, 2, 2, 0)); // two "dusts"
 
     auto enchanter = loggedIn(context, db, 7, "Enchanter", Position(-8949.95f, -132.49f, 83.53f));
     auto me = cast(Player) enchanter.session.state;
@@ -179,8 +179,8 @@ unittest
     lockRow[9] = 1;  // lockpicking
     lockRow[17] = 50; // at 50
     context.client.locks = typeof(context.client.locks).parse(buildDbc(lockFormat, [lockRow]), "Lock.dbc");
-    context.data.spells.byId[pickLock] = testSpell(pickLock, 33, 26, 5); // SPELL_EFFECT_OPEN_LOCK, locked target
-    with (*context.data.spells.edit(pickLock))
+    context.worldData.spells.byId[pickLock] = testSpell(pickLock, 33, 26, 5); // SPELL_EFFECT_OPEN_LOCK, locked target
+    with (*context.worldData.spells.edit(pickLock))
     {
         miscValue[0] = 1; // opens lockpicking locks
         basePoints[0] = 4;
@@ -190,8 +190,8 @@ unittest
         casting.baseLevel = 1;
         casting.dmgClass = DamageClass.none;
     }
-    context.data.items.edit(itemJerky).details.lockId = boxLock; // the "jerky" is a lockbox now
-    context.data.loot.item.add(itemJerky, lootRow(itemShirt, 100, 0, 1, 1, 0));
+    context.worldData.items.edit(itemJerky).details.lockId = boxLock; // the "jerky" is a lockbox now
+    context.worldData.loot.item.add(itemJerky, lootRow(itemShirt, 100, 0, 1, 1, 0));
 
     auto rogue = loggedIn(context, db, 7, "Rogue", Position(-8949.95f, -132.49f, 83.53f), AccountLevel.player,
         raceHuman, 0, 60);
@@ -254,8 +254,8 @@ unittest
     {
         auto mend = testSpell(heal, SpellEffect.heal, ImplicitTarget.friend, 25);
         mend.casting.dmgClass = DamageClass.none;
-        node.data.spells.byId[heal] = mend;
-        with (*node.data.items.edit(itemJerky))
+        node.worldData.spells.byId[heal] = mend;
+        with (*node.worldData.items.edit(itemJerky))
         {
             stackable = 1;
             spellCharges[0] = 2;
@@ -311,18 +311,18 @@ unittest
     auto now = MonoTime.currTime;
     context.clock = () => now;
     enum uint heal = 97601, gun = 97602;
-    context.data.spells.byId[heal] = testSpell(heal, 10, 1, 1); // SPELL_EFFECT_HEAL on the caster
+    context.worldData.spells.byId[heal] = testSpell(heal, 10, 1, 1); // SPELL_EFFECT_HEAL on the caster
     import dmangos.world.data.worlddata : ItemTemplate;
 
-    ItemTemplate flareGun = context.data.items[itemJerky];
+    ItemTemplate flareGun = context.worldData.items[itemJerky];
     flareGun.entry = gun;
     flareGun.stackable = 1;
     flareGun.bonding = 3; // binds on use
     flareGun.spellCharges[0] = 2;
     flareGun.details.spells[0].id = heal;
     flareGun.details.spells[0].trigger = 0;
-    context.data.items[gun] = flareGun;
-    with (*context.data.items.edit(itemJerky))
+    context.worldData.items[gun] = flareGun;
+    with (*context.worldData.items.edit(itemJerky))
     {
         spellCharges[0] = -1;
         details.spells[0].id = heal;
@@ -369,8 +369,8 @@ unittest
     auto now = MonoTime.currTime;
     context.clock = () => now;
     enum uint heal = 97701;
-    context.data.spells.byId[heal] = testSpell(heal, 10, 1, 1);
-    with (*context.data.items.edit(itemShirt))
+    context.worldData.spells.byId[heal] = testSpell(heal, 10, 1, 1);
+    with (*context.worldData.items.edit(itemShirt))
     {
         details.spells[0].id = heal;
         details.spells[0].trigger = 0;
@@ -418,14 +418,14 @@ unittest
     void potion(uint entry, uint spellId, uint spellCategory, uint spellCategoryMs, int itemMs, uint itemCategory,
         int itemCategoryMs)
     {
-        context.data.spells.byId[spellId] = testSpell(spellId, 10, 1, 1); // a heal on the caster stands in
-        with (*context.data.spells.edit(spellId))
+        context.worldData.spells.byId[spellId] = testSpell(spellId, 10, 1, 1); // a heal on the caster stands in
+        with (*context.worldData.spells.edit(spellId))
         {
             category = spellCategory;
             recoveryTime = 0;
             categoryRecoveryTime = spellCategoryMs;
         }
-        ItemTemplate t = context.data.items[itemJerky];
+        ItemTemplate t = context.worldData.items[itemJerky];
         t.entry = entry;
         t.stackable = 5;
         t.spellCharges[0] = -1;
@@ -434,7 +434,7 @@ unittest
         t.details.spells[0].trigger = 0;
         t.details.spells[0].cooldown = itemMs;
         t.details.spells[0].categoryCooldown = itemCategoryMs;
-        context.data.items[entry] = t;
+        context.worldData.items[entry] = t;
     }
     potion(13446, 17534, 4, 10_000, 120_000, 4, 120_000);  // Major Healing Potion
     potion(2459, 2379, 0, 0, 120_000, 4, 120_000);          // Swiftness Potion
@@ -469,7 +469,7 @@ unittest
     auto context = newCreationContext(db);
     auto now = MonoTime.currTime;
     context.clock = () => now;
-    context.data.items.edit(itemSword).duration = 3;
+    context.worldData.items.edit(itemSword).duration = 3;
     auto carrier = loggedIn(context, db, 7, "Carrier", Position(-8949.95f, -132.49f, 83.53f));
     auto me = cast(Player) carrier.session.state;
     carrier.session.character.storeLoot(itemSword, 1, 0, false);

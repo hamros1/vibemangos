@@ -101,11 +101,11 @@ unittest
     GameObjectTemplate focus = {entry: 800, type: GameObjectType.spellFocus};
     focus.data[0] = 501;
     focus.data[1] = 10;
-    context.data.gameObjectTemplates[800] = focus;
+    context.worldData.gameObjectTemplates[800] = focus;
     auto wrong = focus;
     wrong.entry = 801;
     wrong.data[0] = 502;
-    context.data.gameObjectTemplates[801] = wrong;
+    context.worldData.gameObjectTemplates[801] = wrong;
     ulong observe(uint guid, uint entry, float z)
     {
         const spawn = GameObjectSpawn(guid: guid, entry: entry, x: at.x, y: at.y, z: z);

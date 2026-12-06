@@ -33,21 +33,21 @@ private const(SpellInfo)* scripted(imported!"dmangos.world.core.context".WorldCo
     spell.casting.applyAuraName[0] = aura;
     spell.casting.amplitude[0] = amplitude;
     spell.miscValue[0] = misc;
-    context.data.spells.byId[id] = spell;
+    context.worldData.spells.byId[id] = spell;
     if (script.length)
-        context.data.spellScriptNames[id] = script;
-    return id in context.data.spells.byId;
+        context.worldData.spellScriptNames[id] = script;
+    return id in context.worldData.spells.byId;
 }
 
 /// A creature of `entry` (the test world's innkeeper, renamed) beside the player.
 private Creature creatureBeside(imported!"dmangos.world.core.context".WorldContext context, uint entry, uint guid,
     uint faction = 0)
 {
-    auto t = cast() context.data.creatureTemplates[creatureInnkeeper];
+    auto t = cast() context.worldData.creatureTemplates[creatureInnkeeper];
     t.entry = entry;
     if (faction)
         t.faction = faction;
-    context.data.creatureTemplates[entry] = t;
+    context.worldData.creatureTemplates[entry] = t;
     CreatureSpawn spawn = {guid: guid, entry: entry, map: mapEasternKingdoms, x: here.x + 3, y: here.y, z: here.z};
     auto creature = context.creatureFactory.make(&spawn);
     context.map(mapEasternKingdoms).addObject(creature);
@@ -333,7 +333,7 @@ unittest
     strike.effect[0] = SpellEffect.schoolDamage;
     strike.implicitTargetA[0] = ImplicitTarget.enemy;
     strike.basePoints[0] = 99;
-    context.data.spells.byId[28265] = strike;
+    context.worldData.spells.byId[28265] = strike;
     auto hero = loggedIn(context, db, 7, "Varian", here, AccountLevel.player, raceHuman, mapEasternKingdoms, 60);
     hero.read();
     auto map = context.map(mapEasternKingdoms);
@@ -343,7 +343,7 @@ unittest
     guardian.ai.castFor(map, 28265, hero.session.state.guid, true);
     assert(v.get!UNIT_FIELD_HEALTH < health, "without its script it strikes");
     v.set!UNIT_FIELD_HEALTH(health);
-    context.data.spellScriptNames[28265] = "spell_scourge_strike";
+    context.worldData.spellScriptNames[28265] = "spell_scourge_strike";
     guardian.ai.castFor(map, 28265, hero.session.state.guid, true);
     assert(v.get!UNIT_FIELD_HEALTH == health, "a player passed over");
 }
@@ -367,7 +367,7 @@ unittest
     scripted(context, 24105, SpellEffect.applyAura, "", AuraType.dummy); // the human's
     auto sand = scripted(context, 23645, SpellEffect.dummy, "");
     auto bronze = scripted(context, 23170, SpellEffect.applyAura, "", AuraType.dummy);
-    assert(8063 !in context.data.spellScriptNames);
+    assert(8063 !in context.worldData.spellScriptNames);
 
     auto hero = loggedIn(context, db, 7, "Varian", here, AccountLevel.player, raceHuman, mapEasternKingdoms, 20);
     hero.read();
@@ -433,10 +433,10 @@ private bool silithidEggRollsItsSummons()
         egg.implicitTargetA[i] = ImplicitTarget.locationCasterDest;
         egg.miscValue[i] = i == 1 ? common : rare;
     }
-    context.data.spells.byId[egg.id] = egg;
+    context.worldData.spells.byId[egg.id] = egg;
     auto session = player.session.character;
     foreach (_; 0 .. 24)
-        session.spells.castSpell(egg.id in context.data.spells.byId, SpellTargets(TargetFlags.self, 0), true, 0);
+        session.spells.castSpell(egg.id in context.worldData.spells.byId, SpellTargets(TargetFlags.self, 0), true, 0);
 
     uint commonCount, rareCount;
     foreach (creature; map.creaturesNear(here, 20))
@@ -457,10 +457,10 @@ private bool fireworkStartsAtItsLauncher()
     auto map = context.map(mapEasternKingdoms);
     auto player = loggedIn(context, db, 7, "Varian", here);
     enum uint launcher = 180771, rocket = 15882;
-    auto template_ = cast() context.data.creatureTemplates[creatureInnkeeper];
+    auto template_ = cast() context.worldData.creatureTemplates[creatureInnkeeper];
     template_.entry = rocket;
-    context.data.creatureTemplates[rocket] = template_;
-    context.data.gameObjectTemplates[launcher] = GameObjectTemplate(entry: launcher, type: GameObjectType.spellFocus);
+    context.worldData.creatureTemplates[rocket] = template_;
+    context.worldData.gameObjectTemplates[launcher] = GameObjectTemplate(entry: launcher, type: GameObjectType.spellFocus);
     const row = GameObjectSpawn(guid: 90902, entry: launcher, x: here.x + 5, y: here.y, z: here.z);
     auto object = context.objectFactory.make(row);
     map.addObject(object);
@@ -469,9 +469,9 @@ private bool fireworkStartsAtItsLauncher()
     spell.implicitTargetA = [ImplicitTarget.gameobjectScriptNearCaster, ImplicitTarget.locationScriptNearCaster,
         ImplicitTarget.none];
     spell.miscValue = [1, rocket, 0];
-    context.data.spells.byId[spell.id] = spell;
-    context.data.spellScriptObjects[spell.id] = [SpellScriptObject(launcher, 0)];
-    player.session.character.spells.castSpell(spell.id in context.data.spells.byId, SpellTargets(TargetFlags.self, 0), true, 0);
+    context.worldData.spells.byId[spell.id] = spell;
+    context.worldData.spellScriptObjects[spell.id] = [SpellScriptObject(launcher, 0)];
+    player.session.character.spells.castSpell(spell.id in context.worldData.spells.byId, SpellTargets(TargetFlags.self, 0), true, 0);
     foreach (creature; map.creaturesNear(object.position, 1))
         if (creature.spawn.entry == rocket)
             return true;

@@ -124,7 +124,7 @@ final class Scene
         import dmangos.world.core.context : WorldContext;
 
         auto old = w.context;
-        w.context = new WorldContext(old.config, w.db, old.data, old.client);
+        w.context = new WorldContext(old.config, w.db, old.worldData, old.client);
         stayWith = null;
         foreach (ref session; heroes)
         {
@@ -462,7 +462,7 @@ final class Scene
     /// The text of `script_texts` entry `id`.
     string textOf(int id)
     {
-        auto t = id in w.context.data.scriptTexts;
+        auto t = id in w.context.worldData.scriptTexts;
         assert(t !is null, format!"no script text %s"(id));
         return t.text(false);
     }
@@ -750,7 +750,7 @@ final class Scene
         import dmangos.world.character.quests : QuestState, QuestStatus;
 
         auto me = heroes[0].session.character;
-        const q = w.context.data.quests.quest(quest);
+        const q = w.context.worldData.quests.quest(quest);
         assert(q !is null, format!"no quest %s"(quest));
         void rewarded(int prev, int depth)
         {
@@ -759,7 +759,7 @@ final class Scene
             const id = prev < 0 ? -prev : prev;
             if (prev > 0)
                 me.state.questStatus[id] = QuestStatus(id, QuestState.none, true);
-            if (const p = w.context.data.quests.quest(id))
+            if (const p = w.context.worldData.quests.quest(id))
             {
                 rewarded(p.prevQuestId, depth + 1);
                 foreach (pp; p.prevQuests)
@@ -789,7 +789,7 @@ final class Scene
         import dmangos.world.character.quests : QuestState;
 
         auto me = heroes[0].session.character;
-        const q = w.context.data.quests.quest(quest);
+        const q = w.context.worldData.quests.quest(quest);
         assert(q !is null, format!"no quest %s"(quest));
         me.quests.add(*q);
         if (complete)
@@ -828,7 +828,7 @@ final class Scene
                 {
                     // One of a scripted scene (Isillien, Lexlort's executioner) is fought, a twentieth of its health
                     // a second, so its script plays out; the rest are slain at once.
-                    if ((c.spawn.entry in w.context.data.creatureScriptNames) !is null)
+                    if ((c.spawn.entry in w.context.worldData.creatureScriptNames) !is null)
                     {
                         // (fought once it fights: before, it may have lines to say; a fiftieth a second, and not
                         // below a twentieth by the character alone: its scene may want another to finish it, Tirion

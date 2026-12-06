@@ -129,7 +129,7 @@ struct RealWorld
     /// Casts `spell` at `target`.
     SpellCastResult castAt(ref TestClient who, uint spell, ulong target)
     {
-        const info = context.data.spells.spell(spell);
+        const info = context.worldData.spells.spell(spell);
         assert(info !is null, "no such spell in the world database");
         return who.session.character.spells.castSpell(info, SpellTargets(TargetFlags.unit, target), false, 0);
     }
@@ -137,7 +137,7 @@ struct RealWorld
     /// Casts `spell` (from the real data) on oneself.
     SpellCastResult cast_(ref TestClient who, uint spell)
     {
-        const info = context.data.spells.spell(spell);
+        const info = context.worldData.spells.spell(spell);
         assert(info !is null, "no such spell in the world database");
         return who.session.character.spells.castSpell(info, SpellTargets(TargetFlags.self, 0), false, 0);
     }
@@ -240,7 +240,7 @@ unittest
     firewalker.ai.attackedBy(tankUnit, map);
     firewalker.ai.addThreat(tankUnit, 1000);
     firewalker.ai.addThreat(raiderUnit, 1);
-    auto blossom = w.context.data.spells.spell(19636);
+    auto blossom = w.context.worldData.spells.spell(19636);
     assert(blossom !is null);
     foreach (_; 0 .. 3)
     {
@@ -290,7 +290,7 @@ unittest
     auto map = w.context.map(0);
     auto invoker = map.creatureAt(w.enemy(first, 1835));
     auto target = map.unit(first.session.state.guid), decoy = map.unit(second.session.state.guid);
-    invoker.ai.setScript(null, w.context.data.eventAi); // isolate the tested cast from the Invoker's recast timer
+    invoker.ai.setScript(null, w.context.worldData.eventAi); // isolate the tested cast from the Invoker's recast timer
     invoker.ai.attackedBy(target, map);
     invoker.ai.scriptMelee(false);
     invoker.ai.scriptCombatMovement(false);
@@ -342,7 +342,7 @@ unittest
         invoker.values.set!UNIT_FIELD_POWER1(invoker.values.get!UNIT_FIELD_MAXPOWER1);
         assert(invoker.ai.castFor(map, variant, target.combatGuid, false) == ActionResult.ok);
         invoker.tick(map, 7000); // A coarse tick must stop at the end of the channel.
-        const child = w.context.data.spells.spell(variant).triggerSpell[0];
+        const child = w.context.worldData.spells.spell(variant).triggerSpell[0];
         const count = pulses(child, target.combatGuid);
         assert(count == 5, format!"Arcane Missiles %s: %s pulses, %s target health"(variant, count, target.health));
         assert(!invoker.ai.castingNow && !invoker.auras.find(variant));
@@ -382,7 +382,7 @@ unittest
         auto player = cast(Player) target.session.state;
         from.replicaCreated(2, targetCell, player.guid, encodePlayerState(player, 0));
         to.replicaCreated(1, originCell, caster.guid, encodeState(caster, 0));
-        caster.ai.setScript(null, source.context.data.eventAi);
+        caster.ai.setScript(null, source.context.worldData.eventAi);
         caster.ai.bind(from);
 
         uint impacts;
@@ -398,7 +398,7 @@ unittest
         source.context.cluster.sendAreaDamage = (ushort peer, const ref AreaDamage hit) => dispatch(1, peer, hit);
         successor.context.cluster.sendAreaDamage = (ushort peer, const ref AreaDamage hit) => dispatch(3, peer, hit);
         const health = target.session.character.unit.health;
-        assert(caster.ai.castSpell(source.context.data.spells.spell(15735), player.guid, 0) && caster.ai.castingNow);
+        assert(caster.ai.castSpell(source.context.worldData.spells.spell(15735), player.guid, 0) && caster.ai.castingNow);
         caster.tick(from, 1000);
         assert(impacts == 0, "the missile is still travelling");
         source.now += 100.msecs;
@@ -525,7 +525,7 @@ unittest
             spot = object.guid;
     assert(spot);
 
-    const period = source.context.data.spells.spell(rain).casting.amplitude[0];
+    const period = source.context.worldData.spells.spell(rain).casting.amplitude[0];
     assert(period > 1);
     client.session.update((period / 2).msecs);
     assert(client.session.character.actAtReplica(target.guid, ArrivalAction.init));
@@ -643,7 +643,7 @@ unittest
     source.context.nodeId = 1;
     owner.context.nodeId = 2;
     enum uint spawn = 66334, entry = 176146, closeGate = 9425, zoneMap = 1;
-    const rows = source.context.data.gameObjectSpawns.find!(row => row.guid == spawn);
+    const rows = source.context.worldData.gameObjectSpawns.find!(row => row.guid == spawn);
     assert(rows.length && rows[0].entry == entry && rows[0].map == zoneMap);
     const at = Position(rows[0].x, rows[0].y, rows[0].z, rows[0].orientation);
     const cell = cellKeyAt(at.x, at.y);
@@ -706,9 +706,9 @@ unittest
     next.context.nodeId = 3;
     const frozen = MonoTime.currTime;
     source.context.clock = owner.context.clock = next.context.clock = () => frozen;
-    const rows = source.context.data.creatureSpawns.find!(row => row.guid == spawn);
+    const rows = source.context.worldData.creatureSpawns.find!(row => row.guid == spawn);
     assert(rows.length && rows[0].entry == demitrian && rows[0].map == kalimdor);
-    const step = source.context.data.dbScripts.steps(DbScriptType.questEnd, quest)[0];
+    const step = source.context.worldData.dbScripts.steps(DbScriptType.questEnd, quest)[0];
     assert(step.command == ScriptCommand.tempSpawnCreature && step.datalong == thunderaan && step.datalong2 == 180_000);
     const at = Position(step.x, step.y, step.z, step.o);
     const home = cellKeyAt(rows[0].x, rows[0].y), cell = cellKeyAt(at.x, at.y);
@@ -1344,14 +1344,14 @@ unittest
         auto client = loggedIn(home.context, home.db, guid, "Remotevictim", at, AccountLevel.player, raceHuman, 0, 38);
         auto player = client.session.state;
         map.replicaCreated(home.context.nodeId, cellKeyAt(at.x, at.y), guid, encodePlayerState(player, 0));
-        caster.ai.setScript(null, source.context.data.eventAi);
+        caster.ai.setScript(null, source.context.worldData.eventAi);
         caster.ai.bind(map);
         source.context.cluster.sendAreaDamage = (ushort, const ref AreaDamage) {
             assert(false, "the missile must resolve at the player's new authority");
         };
 
         const health = client.session.character.unit.health;
-        assert(caster.ai.castSpell(source.context.data.spells.spell(channel), guid, 0));
+        assert(caster.ai.castSpell(source.context.worldData.spells.spell(channel), guid, 0));
         caster.tick(map, 1000);
         caster.ai.interruptedBySpell(3000);
         if (arrivalDelay > 0.msecs)
@@ -1541,7 +1541,7 @@ unittest
             Position(origin.x + 1, origin.y, origin.z), TempSpawnType.manual, 0, 0);
         auto target = owner.context.summonCreature(to, mechanoTank, at, TempSpawnType.manual, 0, 0);
         assert(caster !is null && decoy !is null && target !is null);
-        auto data = source.context.data.eventAi;
+        auto data = source.context.worldData.eventAi;
         const rule = data.eventsOf(technician, caster.spawn.guid).find!(e => e.id == woundedRule);
         assert(rule.length, "the real wounded-ally rule is loaded");
         caster.ai.setScript(rule[0 .. 1], data);
@@ -1601,7 +1601,7 @@ unittest
         const beforeHandoff = period > 0 ? period / 2 : 500;
         if (expectedSpell == supercharge)
         {
-            const spell = source.context.data.spells.spell(supercharge);
+            const spell = source.context.worldData.spells.spell(supercharge);
             assert(aura.effects == 0b111 && aura.amount == [caster.ai.effectAmount(spell, 0), 25, 25]);
             assert(abs(target.auras.attackTimeFactor(0) - 0.8f) < 0.001f);
         }
@@ -2259,7 +2259,7 @@ unittest
     SpellTargets t;
     t.mask = TargetFlags.item;
     t.item = me.inventory[inventorySlotBag0, backpackSlot(me, junkbox)].fullGuid;
-    const info = w.context.data.spells.spell(pickLock);
+    const info = w.context.worldData.spells.spell(pickLock);
     me.setSkill(lockpicking, 10, 300);
     assert(rogue.session.character.spells.castSpell(info, t, false, 0) == SpellCastResult.lowCastLevel, "10 against 250");
     me.setSkill(lockpicking, 300, 300);
@@ -2289,7 +2289,7 @@ unittest
     AuraSet hidden, seeing;
     void put(ref AuraSet set, ref UpdateValues values, uint id)
     {
-        const info = w.context.data.spells.spell(id);
+        const info = w.context.worldData.spells.spell(id);
         assert(info !is null);
         bool isNew;
         set.apply(makeAura(info, 1, 60, 60_000, true, [effectValue(*info, 0, 60, 0), 0, 0]), values, isNew);
@@ -2315,9 +2315,9 @@ unittest
     enum uint firePower = 12378, fireball = 133;
     auto mage = w.character(10, "Kaelthas", classMageId, 60, [firePower]);
     auto me = mage.session.character;
-    me.talents.applyPassive(w.context.data.spells.spell(firePower));
+    me.talents.applyPassive(w.context.worldData.spells.spell(firePower));
     assert(me.state.auras.find(firePower) !is null);
-    assert(applySpellMod(me.state.auras.list, SpellModOp.damage, *w.context.data.spells.spell(fireball), 1000) == 1040,
+    assert(applySpellMod(me.state.auras.list, SpellModOp.damage, *w.context.worldData.spells.spell(fireball), 1000) == 1040,
         "4% more");
 }
 
@@ -2356,7 +2356,7 @@ unittest
     enum uint passive = 20608, reincarnation = 21169, improved = 16209, ankh = 17030;
     auto thrall = w.character(3, "Thrall", classShamanId, 60, [passive, improved], raceOrc);
     auto me = thrall.session.character;
-    me.talents.applyPassive(w.context.data.spells.spell(improved));
+    me.talents.applyPassive(w.context.worldData.spells.spell(improved));
     assert(me.state.auras.find(improved) !is null, "the talent's aura");
     me.storeLoot(ankh, 1, 0, false);
     thrall.read();
