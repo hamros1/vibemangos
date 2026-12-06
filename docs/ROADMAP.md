@@ -17,7 +17,7 @@
      the context's in 73 modules, both more than the spellings counted.) Lints that track dependencies:** the set of members (and context services) each module uses, by resolved
      type, not a count of spellings; cases for qualified types, renamed fields, an equal-count swap, mixins; wiring at
      construction counted apart.
-  3. **Small examples:** channel handlers on the `OnlinePlayer` role, a bound command delegate and a live setting;
+  3. **(Done, 2026-12-06: `Channels`; `world/character/spellbook.d`.) Small examples:** channel handlers on the `OnlinePlayer` role, a bound command delegate and a live setting;
      learning and forgetting spells one spellbook operation (now `GmActions.learn`) that trainers, talents, pets and
      GM commands call.
   4. **Guild transactions:** an explicit `GuildMutation` passed to the change, not `world.database` and

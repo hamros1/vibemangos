@@ -105,9 +105,9 @@ package(dmangos.world):
             {
                 if (auto aura = me.player.auras.find(talent.rankId[k]))
                     me.auras.removeAura(aura);
-                me.gmActions.unlearn(talent.rankId[k]);
+                me.spellbook.unlearn(talent.rankId[k]);
             }
-        me.gmActions.learn(spellId);
+        me.spellbook.learn(spellId);
         me.player.values.set!PLAYER_CHARACTER_POINTS1(free - (request.rank + 1 - known));
         if (const spell = env.worldData.spells.spell(spellId))
             applyPassive(spell);
@@ -211,7 +211,7 @@ package(dmangos.world):
                     {
                         if (auto aura = me.player.auras.find(spell))
                             me.auras.removeAura(aura);
-                        me.gmActions.unlearn(spell);
+                        me.spellbook.unlearn(spell);
                     }
         me.player.values.set!PLAYER_CHARACTER_POINTS1(me.player.talentPointsEarned(me.player.data.level, env.worldData));
         me.flushPlayerChanges();

@@ -1,6 +1,6 @@
 # The Character members each part reaches: only ever lowered. `module N members | wiring members` (tools/harness/deps.py)
 world/character/death.d 20 auras battlefield deliver explorer flushInventory flushPlayerChanges gmActions instanceId_ map melee moveOrders npcs pets player quests remoteAddress spells trading travel zonePvp
-world/character/enchanting.d 4 deliver flushInventory objects player
+world/character/enchanting.d 5 deliver flushInventory objects player spellbook
 world/character/environment.d 13 auras battlefield connection death deliver effects flushPlayerChanges gmSession map pets player spells taxi
 world/character/exploration.d 8 battlefield deliver flushPlayerChanges gmActions player pvp send surroundings
 world/character/homebind.d 4 deliver instanceId player travel
@@ -9,10 +9,10 @@ world/character/itemuse.d 7 deliver flushInventory gmSession map melee player sp
 world/character/loothandlers.d 16 actAtReplica auras bags deliver explorer flushInventory flushPlayerChanges map npcs pets player quests reputations send trading transferring
 world/character/mounting.d 4 auras deliver pets player
 world/character/moveorders.d 5 deliver movement player remoteAddress surroundings
-world/character/professions.d 9 enchanting flushInventory flushPlayerChanges gmActions looting map objects player trading
+world/character/professions.d 9 enchanting flushInventory flushPlayerChanges looting map objects player spellbook trading
 world/character/questhandlers.d 19 bags battlefield deliver explorer flushInventory flushPlayerChanges gmActions homebind instanceId_ map npcs objects player remoteAddress reputations spells systemMessage trading transferring
 world/character/reputationhandlers.d 7 deliver flushPlayerChanges honor map melee player quests
-world/character/talenthandlers.d 9 auras classRules deliver flushPlayerChanges gmActions npcs player remoteAddress spells
+world/character/talenthandlers.d 9 auras classRules deliver flushPlayerChanges npcs player remoteAddress spellbook spells
 world/character/taxihandlers.d 15 auras deliver flushPlayerChanges loggingOut map melee npcs pets player pvp remoteAddress reputations spells trading travel
 world/character/teleport.d 37 account allowsStaff auras battlefield deliver dungeonEntryAsked entryMap entryPoint flushPlayerChanges gmSession homebind honor instanceId instanceId_ leaveMap map migrateTo mounting moveOrders movement npcs pets player pvp quests remoteAddress scriptHooks send sendInitialPacketsAfterAddToMap sendInitialPacketsBeforeAddToMap sendNotification sendUpdate showShipsHere state_ surroundings transferring zonePvp
 world/combat/combathandlers.d 20 actAtReplica auras battlefield classRules crowdControl death deliver dueling effects flushPlayerChanges gmSession looting map mounting pets player pvp reputations spells unit
@@ -23,11 +23,11 @@ world/combat/unit.d 26 auraRemovedBy auras castInterruptedBy castingSpell charac
 world/core/context.d 15 actAtReplica arenaTeams character currentMap deliver fighter guild guildOfField pets player quests relating savedUnread secondsInWorld untouchable
 world/creatures/dbscripts.d 5 character deliver npcs player quests
 world/creatures/guardians.d 4 map pets player spells
-world/creatures/npchandlers.d 19 allowsStaff auctioneer auras battlefield deliver flushPlayerChanges guild map objects pets player quests reputations security send talents taxi transferring zonePvp
+world/creatures/npchandlers.d 17 auctioneer auras battlefield deliver guild map objects pets player quests reputations send spellbook talents taxi transferring zonePvp
 world/creatures/petauras.d 4 auras map pets player
-world/creatures/pethandlers.d 24 auras bags classRules connection crowdControl deliver effects enchanting flushInventory flushPlayerChanges gmActions guardians map melee npcs petAuras player remoteAddress rituals secondsInWorld spells surroundings taxi unit
+world/creatures/pethandlers.d 24 auras bags classRules connection crowdControl deliver effects enchanting flushInventory flushPlayerChanges guardians map melee npcs petAuras player remoteAddress rituals secondsInWorld spellbook spells surroundings taxi unit
 world/events/worldpvp.d 9 battlefield deliver flushPlayerChanges honor map player pvp quests reputations
-world/gm/actions.d 20 bags deliver flushInventory flushPlayerChanges gmSession map moveOrders movement npcs pets player progressSaveTimer saveRecords saveTimer savedUnread secondsInWorld security send serverTime transferring
+world/gm/actions.d 18 bags deliver flushInventory flushPlayerChanges gmSession map moveOrders movement pets player progressSaveTimer saveRecords saveTimer savedUnread secondsInWorld send serverTime transferring
 world/gm/commands.d 14 account blueSystemMessage gmAccess gmLog greenSystemMessage honor map player redSystemMessage refreshGmAccess remoteAddress selectedCharacter selectedCreature systemMessage
 world/gm/debugging.d 2 flushPlayerChanges player
 world/gm/gmsession.d 5 allowsStaff connection gmSessionKnown player remoteAddress
@@ -40,7 +40,7 @@ world/objects/rituals.d 8 connection deliver map melee player spells taxi travel
 world/session/movementhandlers.d 19 auras crowdControl disconnect explorer flushPlayerChanges isStaff loggingOut map moveOrders pets player remoteAddress send serverTime spells standStateStand surroundings taxi travel
 world/session/package.d 5 character handlePacket isStaff leave update
 world/session/queryhandlers.d 7 bags deliver map melee player secondsInWorld send
-world/session/scripthost.d 10 classRules death flushPlayerChanges gmActions instanceId_ map npcs player spells unit
+world/session/scripthost.d 11 classRules death flushPlayerChanges gmActions instanceId_ map npcs player spellbook spells unit
 world/session/settinghandlers.d 5 account deliver flushPlayerChanges player remoteAddress
 world/social/arenahandlers.d 5 arenaTeams character deliver map player
 world/social/auctionhandlers.d 9 account canUseItem deliver flushInventory flushPlayerChanges npcs player remoteAddress trading

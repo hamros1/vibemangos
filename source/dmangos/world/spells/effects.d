@@ -619,7 +619,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
             auto other = map.unit(target);
             auto who = p !is null ? p : other.kind == UnitKind.player ? other.session : null;
             if (who !is null)
-                who.gmActions.learn(learned);
+                who.spellbook.learn(learned);
         }
         break;
     }

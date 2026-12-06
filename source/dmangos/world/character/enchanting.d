@@ -380,7 +380,7 @@ final class Enchanting
         if (!actions.giveItem(item, craftedCount(spell, value), true, true, creator: me.player.guid))
             return;
         if (const recipe = discovered(spell))
-            actions.learn(recipe);
+            me.spellbook.learn(recipe);
         updateCraftSkill(spell);
     }
 

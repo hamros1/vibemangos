@@ -878,10 +878,10 @@ bool handleResetSpellsCommand(Character gm)
     {
         foreach (spell; target.player.spells.dup)
             if (!fresh.spells.canFind!(known => known.spell == spell))
-                target.gmActions.unlearn(spell);
+                target.spellbook.unlearn(spell);
         foreach (known; fresh.spells)
             if (known.active && !known.disabled)
-                target.gmActions.learn(known.spell);
+                target.spellbook.learn(known.spell);
     }
     gm.greenSystemMessage(format!"Reset spells of %s to level 1."(target.player.data.name));
     target.blueSystemMessage(format!"%s reset all your spells to starting values."(gm.player.data.name));

@@ -921,60 +921,7 @@ package(dmangos.world):
         me.send(ServerPlaySpellImpact(me.player.guid, 0x016A));     // on the player
         me.send(ServerTrainerBuySucceeded(trainer.guid, request.spell));
         // The trainer casts its spell on the player, whose effect teaches the spell.
-        learnSpellInWorld(found.learnedSpell);
-    }
-
-    /**
-     * Learning a spell while in the world: the spell and what comes with it are learned, the client
-     * is told, and the spells and skills saved.
-     */
-    void learnSpellInWorld(uint spell)
-    {
-        NewSkill[] currentSkills;
-        foreach (skill; me.player.skillList)
-            currentSkills ~= NewSkill(skill[0], skill[1], skill[2]);
-        KnownAbilities loaded;
-        auto builder = new CharacterBuilder(env.worldData, env.clientData, context.creationSettings,
-            &ids.nextItemGuid);
-        if (!builder.loadAbilities(me.player.data.race, me.player.data.classId, me.player.data.level, me.security,
-            currentSkills, me.player.data.spells, loaded))
-            return;
-        const result = builder.learnInWorld(spell);
-
-        foreach (event; result.events)
-            final switch (event.kind)
-            {
-            case LearnEvent.Kind.learned:
-                me.send(ServerLearnedSpell(event.spell));
-                break;
-            case LearnEvent.Kind.superseded:
-                me.send(ServerSupercededSpell(cast(ushort) event.spell, cast(ushort) event.newSpell));
-                break;
-            }
-        const guid = me.player.data.guid;
-        foreach (row; result.savedSpells)
-        {
-            env.worldDatabase.saveSpell(guid, row.spell, row.active, row.disabled);
-            me.player.recordSpellRow(row);
-        }
-        foreach (id; result.removedSpells)
-        {
-            env.worldDatabase.deleteSpell(guid, id);
-            me.player.forgetSpellRow(id);
-        }
-        foreach (row; result.savedSkills)
-        {
-            env.worldDatabase.saveSkill(guid, row.skill, row.value, row.max);
-            me.player.recordSkillRow(row);
-        }
-        if (me.player.applyAbilities(result.abilities, env.worldData, env.clientData))
-        {
-            me.send(ServerSetProficiency(2, me.player.proficiency[0])); // ITEM_CLASS_WEAPON
-            me.send(ServerSetProficiency(4, me.player.proficiency[1])); // ITEM_CLASS_ARMOR
-        }
-        if (me.allowsStaff("staff.support"))
-            me.player.learnGmLanguages();
-        me.flushPlayerChanges();
+        me.spellbook.learnInWorld(found.learnedSpell);
     }
 
     // -----------------------------------------------------------------------

@@ -82,7 +82,7 @@ mixin template TalentGroups()
                         spells ~= spell;
                         if (auto aura = me.player.auras.find(spell))
                             me.auras.removeAura(aura);
-                        me.gmActions.unlearn(spell);
+                        me.spellbook.unlearn(spell);
                     }
         ushort[6] glyphs = glyphsOf(me.player);
         foreach (slot, glyph; glyphs)
@@ -92,7 +92,7 @@ mixin template TalentGroups()
         // In: the other group's.
         foreach (spell; otherSpells)
         {
-            me.gmActions.learn(spell);
+            me.spellbook.learn(spell);
             if (const info = env.worldData.spells.spell(spell))
                 applyPassive(info);
         }
