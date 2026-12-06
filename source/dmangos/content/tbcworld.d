@@ -929,3 +929,293 @@ struct BloodmaulDireWolf
         me.setFaction(0); // (its own faction again)
     }
 }
+
+/**
+ * Kayra Longmane of Zangarmarsh ("Escape from Umbrafen", 9752): kneeling, she rises when a player takes her quest
+ * and walks out with them; Umbrafen slavebinders (18042) cut her off twice on the way (points 5 and 18, two each),
+ * and at the refuge (27) she thanks the player and their group. Points, texts and places are the cores' estimate
+ * (ScriptDevAI's `npc_kayra_longmane`); that the slavebinders fall on her is our reading.
+ */
+@creature("npc_kayra_longmane")
+struct KayraLongmane
+{
+    enum uint quest = 9752, slavebinder = 18_042;
+    enum int start = -1_001_243, ambush = -1_001_244, keepMoving = -1_001_245, ahead = -1_001_246,
+        almost = -1_001_247, thanks = -1_001_248, cutOff = -1_001_249;
+    static immutable Location[2] first = [Location(-916.4861, 5355.635, 18.25233, 5.0),
+        Location(-918.9288, 5358.43, 18.05894, 5.0)];
+    static immutable Location[2] second = [Location(-668.2899, 5382.913, 22.32479, 5.0),
+        Location(-669.2795, 5386.802, 23.01249, 5.0)];
+
+    Escort escort = { despawnAfterMs: 10_000 };
+
+    void on(ref CreatureContext me, const ref Spawned e) { me.standState(StandState.kneel); }
+
+    void on(ref CreatureContext me, const ref QuestAccepted e)
+    {
+        if (e.quest != quest || escort.active)
+            return;
+        me.say(start, e.player);
+        me.setFaction(EscortFaction.neutralFriendActive);
+        me.standState(StandState.stand);
+        escort.start(me, e.player, e.quest);
+    }
+
+    void on(ref CreatureContext me, const ref MovementDone e)
+    {
+        const point = escort.reached(me, e);
+        if (point == uint.max)
+            return;
+        switch (point + 1) // (the path's own numbers)
+        {
+        case 5:
+            me.say(ambush, escort.player);
+            foreach (at; first)
+                me.summon(slavebinder, at, 30_000, me.self);
+            break;
+        case 6:
+            me.say(keepMoving);
+            escort.run = true;
+            break;
+        case 17: me.say(ahead, escort.player); break;
+        case 18:
+            foreach (i, at; second)
+            {
+                const binder = me.summon(slavebinder, at, 30_000, me.self);
+                if (i == 0)
+                    me.sayOther(binder, cutOff);
+            }
+            break;
+        case 19: me.say(almost); break;
+        case 27:
+            me.say(thanks, escort.player);
+            me.groupQuestEvent(escort.player, quest);
+            break;
+        default: break;
+        }
+    }
+
+    void on(ref CreatureContext me, const ref Died e) { escort.fail(me); }
+}
+
+/**
+ * Akuno of Terokkar ("Escaping the Tomb", 10887): he leads the player out of the tomb; Cabal skirmishers (21661)
+ * fall on him at points 6 (one) and 15 (two), he runs on from 16 and at 19 sends the player on to Mekeda, to their
+ * and their group's credit. In a fight: Chain Lightning (39945). Points, texts, places and times are the cores'
+ * estimate (ScriptDevAI's `npc_akuno`).
+ */
+@creature("npc_akuno")
+struct Akuno
+{
+    enum uint quest = 10_887, skirmisher = 21_661;
+    enum int start = -1_000_477, first = -1_000_478, more = -1_000_479, notSoEasily = -1_000_480, farewell = -1_000_481;
+
+    static immutable Ability[] abilities = [
+        { label: "chain lightning", spell: 39_945, first: span(1000), every: span(7000, 14_000) },
+    ];
+    Abilities!abilities casts;
+    Escort escort;
+
+    void on(ref CreatureContext me, const ref QuestAccepted e)
+    {
+        if (e.quest != quest || escort.active)
+            return;
+        me.standState(StandState.stand);
+        me.setFaction(EscortFaction.neutralNeutralActive);
+        me.say(start, e.player);
+        escort.start(me, e.player, e.quest);
+    }
+
+    void on(ref CreatureContext me, const ref MovementDone e)
+    {
+        const point = escort.reached(me, e);
+        if (point == uint.max)
+            return;
+        switch (point + 1) // (the path's own numbers)
+        {
+        case 6:
+            me.say(first);
+            me.summon(skirmisher, me.location, 25_000, me.self);
+            break;
+        case 15:
+            me.say(more);
+            me.sayOther(me.summon(skirmisher, Location(-2895.525879, 5336.431641, -11.8), 25_000, me.self),
+                notSoEasily);
+            me.summon(skirmisher, Location(-2890.60498, 5331.938965, -11.282), 25_000, me.self);
+            break;
+        case 16: escort.run = true; break;
+        case 19:
+            me.say(farewell, escort.player);
+            me.groupQuestEvent(escort.player, quest);
+            break;
+        default: break;
+        }
+    }
+
+    void on(ref CreatureContext me, const ref Died e) { escort.fail(me); }
+}
+
+/**
+ * Magwin of Azuremyst ("A Cry for Help", 9528): kneeling, she rises when a player takes her quest and leads them
+ * home through the thicket; at point 34 she runs to her father Cowlen (17311), who greets her; she hugs him, thanks
+ * the player (their and their group's credit there), and goes. Points and texts are the cores' estimate
+ * (ScriptDevAI's `npc_magwin`); Cowlen's standing up, facing her and going back are not here.
+ */
+@creature("npc_magwin")
+struct Magwin
+{
+    enum uint quest = 9528, cowlen = 17_311;
+    enum int thisWay = -1_000_111, help = -1_000_112, destroyed = -1_000_113, father = -1_000_114,
+        thank = -1_000_115, hug = -1_000_116, daughter = -1_000_184;
+
+    Escort escort = { despawnAfterMs: 10_000 };
+
+    void on(ref CreatureContext me, const ref Spawned e) { me.standState(StandState.kneel); }
+
+    void on(ref CreatureContext me, const ref QuestAccepted e)
+    {
+        if (e.quest != quest || escort.active)
+            return;
+        me.setFaction(EscortFaction.allianceNeutralActive);
+        escort.start(me, e.player, e.quest);
+    }
+
+    void on(ref CreatureContext me, const ref EnteredCombat e)
+    {
+        if (escort.active && me.random(2))
+            me.say(help);
+    }
+
+    void on(ref CreatureContext me, const ref MovementDone e)
+    {
+        const point = escort.reached(me, e);
+        if (point == uint.max)
+            return;
+        switch (point + 1) // (the path's own numbers)
+        {
+        case 1:
+            me.standState(StandState.stand);
+            me.say(thisWay, escort.player);
+            me.face(escort.player);
+            break;
+        case 21: me.say(destroyed); break;
+        case 34:
+            escort.run = true;
+            me.say(father);
+            me.groupQuestEvent(escort.player, quest);
+            break;
+        case 35:
+            if (const dad = me.creatureNearby(cowlen, 30))
+                me.sayOther(dad, daughter);
+            break;
+        case 36: me.say(hug); break;
+        case 37: me.say(thank, escort.player); break;
+        default: break;
+        }
+    }
+
+    void on(ref CreatureContext me, const ref Died e) { escort.fail(me); }
+}
+
+/**
+ * The Mag'har (18210, "Totem of Kar'dash", 9868) and Kurenai (18209, 9879) captives of Nagrand: freed by the player
+ * who takes their quest, they are ambushed at once by a Murkblood brute (18211) and raider (18203), again on their
+ * way by a brute, putrifier (18202) and scavenger (18207), and at the road part from the player, to their and their
+ * group's credit. In a fight: Chain Lightning (16006), Frost Shock (12548), Earthbind Totem (15786) below 85% health,
+ * Healing Wave (12491) below 30%. Points, texts, places and times are the cores' estimate (ScriptDevAI's
+ * `npc_nagrand_captive`).
+ */
+@creature("npc_nagrand_captive")
+struct NagrandCaptive
+{
+    enum uint maghar = 18_210, questMaghar = 9868, questKurenai = 9879;
+    enum uint brute = 18_211, raider = 18_203, putrifier = 18_202, scavenger = 18_207;
+    enum int lookOut = -1_000_482, killStrong = -1_000_483, more = -1_000_484, killAll = -1_000_485,
+        splitUp = -1_000_488, leave = -1_001_001, ambushed = -1_001_002, surrounded = -1_001_003,
+        road = -1_001_004, farewell = -1_001_005;
+
+    static immutable Ability[] abilities = [
+        { label: "chain lightning", spell: 16_006, first: span(1000), every: span(7000, 14_000) },
+        { label: "frost shock", spell: 12_548, first: span(6000), every: span(7500, 15_000) },
+        { label: "earthbind", spell: 15_786, aim: Aim.self, first: span(0), every: span(10_000, 14_000),
+          when: healthBelow(85) },
+        { label: "heal", spell: 12_491, aim: Aim.self, first: span(0), every: span(5000), when: healthBelow(30) },
+    ];
+    Abilities!abilities casts;
+    Escort escort;
+
+    bool isMaghar(ref CreatureContext me) { return me.entryOf(me.self) == maghar; }
+
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        if (isMaghar(me))
+            me.standState(StandState.kneel);
+    }
+
+    void on(ref CreatureContext me, const ref QuestAccepted e)
+    {
+        if ((e.quest != questMaghar && e.quest != questKurenai) || escort.active)
+            return;
+        me.standState(StandState.stand);
+        me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, false);
+        if (isMaghar(me))
+        {
+            me.setFaction(EscortFaction.hordeNeutralPassive);
+            me.sayOther(me.summon(brute, Location(-1574.611, 8547.862, 2.08442, 2.32), 10_000, me.self), killStrong);
+            me.summon(raider, Location(-1576.695, 8546.507, 2.084419, 1.902409), 10_000, me.self);
+            me.say(lookOut);
+        }
+        else
+        {
+            me.setFaction(EscortFaction.allianceNeutralPassive);
+            me.sayOther(me.summon(brute, Location(-1530.8, 8455.717, -4.019422, 0.084), 10_000, me.self), killStrong);
+            me.summon(raider, Location(-1514.549, 8477.511, -4.015618, 4.43), 10_000, me.self);
+            me.say(ambushed);
+        }
+        escort.start(me, e.player, e.quest);
+    }
+
+    void on(ref CreatureContext me, const ref MovementDone e)
+    {
+        const point = escort.reached(me, e);
+        if (point == uint.max)
+            return;
+        const maghar = isMaghar(me);
+        switch (point + 1) // (the path's own numbers)
+        {
+        case 2: if (!maghar) me.say(leave); break;
+        case 5: if (maghar) me.say(more); break;
+        case 6:
+            if (maghar)
+                ambush(me, Location(-1496.662, 8508.388, 1.015174, 2.56), Location(-1494.623, 8505.492, 1.173438, 2.63),
+                    Location(-1497.349, 8505.02, 1.1077, 2.56));
+            break;
+        case 8: if (!maghar) me.say(surrounded); break;
+        case 9:
+            if (!maghar)
+                ambush(me, Location(-1417.57, 8516.55, 8.593721, 3.76), Location(-1411.089, 8507.651, 8.976571, 3.21),
+                    Location(-1440.539, 8490.212, 6.207497, 1.03));
+            break;
+        case 10: if (!maghar) me.say(road); break;
+        case 11: if (maghar) finish(me, splitUp); break;
+        case 13: if (!maghar) finish(me, farewell); break;
+        default: break;
+        }
+    }
+
+    void ambush(ref CreatureContext me, Location bruteAt, Location putrifierAt, Location scavengerAt)
+    {
+        me.sayOther(me.summon(brute, bruteAt, 10_000, me.self), killAll);
+        me.summon(putrifier, putrifierAt, 10_000, me.self);
+        me.summon(scavenger, scavengerAt, 10_000, me.self);
+    }
+
+    void finish(ref CreatureContext me, int text)
+    {
+        me.say(text, escort.player);
+        me.groupQuestEvent(escort.player, escort.quest);
+        escort.run = true;
+    }
+
+    void on(ref CreatureContext me, const ref Died e) { escort.fail(me); }
+}
