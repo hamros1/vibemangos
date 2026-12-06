@@ -5530,6 +5530,49 @@ package(dmangos.world):
             dismissCompanion();
     }
 
+    /**
+     * 3.3.5a: the client asks how a mirror image looks (it has `UNIT_FLAG2_MIRROR_IMAGE`): as the player it mirrors,
+     * its looks and its worn items (a hidden helm or cloak not), or its own model alone.
+     */
+    @Handles(Opcode.CMSG_GET_MIRRORIMAGE_DATA, WorldState.inWorld)
+    void handleMirrorImageData(const imported!"dmangos.world.session.packets".ClientGuid request)
+    {
+        static if (imported!"dmangos.clientversion".isWotlk)
+        {
+            import dmangos.protocol.mirrorimage : MirrorLooks, mirroredSlots, mirrorImageData;
+            import dmangos.world.character.charenum : PlayerFlags;
+            import dmangos.world.creatures.creature : Creature;
+
+            auto image = cast(Creature) me.map.findObject(request.guid);
+            if (image is null)
+                return;
+            MirrorLooks looks = {display: image.values.get!UNIT_FIELD_DISPLAYID};
+            auto mirrored = me.map.unit(image.mirrored);
+            if (mirrored.session !is null && mirrored.session.player !is null)
+            {
+                const v = &mirrored.session.player.values;
+                looks.race = v.getByte!UNIT_FIELD_BYTES_0(0);
+                looks.classId = v.getByte!UNIT_FIELD_BYTES_0(1);
+                looks.gender = v.getByte!UNIT_FIELD_BYTES_0(2);
+                looks.skin = v.getByte!PLAYER_BYTES(0);
+                looks.face = v.getByte!PLAYER_BYTES(1);
+                looks.hairStyle = v.getByte!PLAYER_BYTES(2);
+                looks.hairColor = v.getByte!PLAYER_BYTES(3);
+                looks.facialHair = v.getByte!PLAYER_BYTES_2(0);
+                looks.guild = v.get!PLAYER_GUILDID;
+                const flags = v.get!PLAYER_FLAGS;
+                foreach (n, slot; mirroredSlots)
+                {
+                    if ((slot == 0 && (flags & PlayerFlags.hideHelm)) || (slot == 14 && (flags & PlayerFlags.hideCloak)))
+                        continue;
+                    if (const item = (*v)[PLAYER_VISIBLE_ITEM_1_ENTRYID + slot * visibleItemStride] in env.worldData.items)
+                        looks.items[n] = item.displayId;
+                }
+            }
+            me.deliver(mirrorImageData(image.guid, looks));
+        }
+    }
+
     /// The companion goes (sent away, or its owner left the map or the world).
     package(dmangos.world) void dismissCompanion()
     {

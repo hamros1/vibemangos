@@ -12,7 +12,7 @@ world/core/context.d makeMap 148
 world/creatures/casting.d prepareCast 140
 world/creatures/casting.d targetsFor 188
 world/creatures/eventai.d act 221
-world/data/conditions.d evaluate 135
+world/data/conditions.d evaluate 132
 world/data/worlddata.d loadSpawns 248
 world/instances/battleground.d payBattleground 144
 world/main.d run 509

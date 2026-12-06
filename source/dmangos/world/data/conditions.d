@@ -94,6 +94,7 @@ struct ConditionSubject
     bool delegate(uint id, uint expected) worldCondition;
     int delegate(uint id) worldState;
     bool delegate(uint id) completedEncounter;
+    bool delegate(uint zone, uint team) pvpScript;
 }
 
 /// Signed comparison shared by condition rows and binary world-state expressions.
@@ -167,7 +168,7 @@ private:
                 && (!c.value3 || canCheckWithoutPlayer(c.value3, depth + 1))
                 && (!c.value4 || canCheckWithoutPlayer(c.value4, depth + 1));
         case none, worldScript, worldState, instanceScript, lastWaypoint, creatureInRange, activeGameEvent,
-            completedEncounter,
+            completedEncounter, pvpScript,
             activeHoliday:
             return true;
         default:
@@ -265,14 +266,9 @@ private:
             const rank = player.values.getByte!PLAYER_BYTES_3(3);
             return rank >= c.value1 && rank <= c.value2;
         }
-        case level:
-            switch (c.value2)
-            {
-            case 0: return player.data.level == c.value1;
-            case 1: return player.data.level >= c.value1;
-            case 2: return player.data.level <= c.value1;
-            default: return false;
-            }
+        case level: // value2: 0 equal, 1 at least, 2 at most
+            const lv = player.data.level;
+            return c.value2 == 0 ? lv == c.value1 : c.value2 == 1 ? lv >= c.value1 : c.value2 == 2 && lv <= c.value1;
         case spell:
             return c.value2 == 0 ? player.knowsSpell(c.value1) : c.value2 == 1 && !player.knowsSpell(c.value1);
         case learnableAbility:
@@ -298,6 +294,8 @@ private:
                 && (subject.completedEncounter(c.value1) || (c.value2 && subject.completedEncounter(c.value2)));
         case worldScript:
             return subject.worldCondition !is null && subject.worldCondition(c.value1, c.value2);
+        case pvpScript:
+            return subject.pvpScript !is null && subject.pvpScript(c.value1, c.value2);
         case worldState:
         {
             if (subject.worldState is null)

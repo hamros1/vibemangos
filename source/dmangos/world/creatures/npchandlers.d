@@ -217,6 +217,7 @@ package(dmangos.world):
         if (auto where = me.map)
         {
             subject.worldState = &me.zonePvp.conditionWorldState;
+            subject.pvpScript = &me.zonePvp.conditionPvpScript;
             subject.completedEncounter = (uint encounter) => scripting.conditionEncounterCompleted(where, encounter);
             if (auto copy = scripting.instanceScript(where.instanceId))
                 subject.instanceCondition = &copy.condition;

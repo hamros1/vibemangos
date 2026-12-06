@@ -72,17 +72,27 @@ enum uint zoneEasternPlaguelands = 139, zoneStratholme = 2017, areaFungalVale = 
 /// The map the towers are on (the Eastern Kingdoms).
 enum uint towersMap = 0;
 
-/// The towers.
+/// The towers: the Eastern Plaguelands' four, and 2.4.3's three of Hellfire Peninsula.
 enum Tower : ubyte
 {
     northpass,
     crownGuard,
     eastwall,
     plaguewood,
+    overlook,
+    stadium,
+    brokenHill,
+    eastBeacon,
+    westBeacon,
+    spiritTower1,
+    spiritTower2,
+    spiritTower3,
+    spiritTower4,
+    spiritTower5,
 }
 
-/// How many.
-enum towerCount = Tower.max + 1;
+/// How many (1.12: the Eastern Plaguelands' four).
+enum towerCount = imported!"dmangos.clientversion".isTbc ? 14 : 4;
 
 /// What the zone map shows of a tower: one of its seven world states (`AreaPOI.dbc`'s descriptions) is 1.
 enum TowerLook : ubyte
@@ -106,6 +116,15 @@ struct TowerInfo
     uint questCredit;         /// `<TXT>... Capture Quest Doodad`: "Establishing New Outposts", "Bolstering Our Defenses"
     uint[2] capturedEvent;    /// the capture point's data 8 and 9, by team: `dbscripts_on_event` run when it is taken
     uint[2] takenText;        /// `broadcast_text`: "... has been taken by the Alliance/Horde!", by team
+    uint zone = zoneEasternPlaguelands; /// its zone
+    uint map = towersMap;               /// its map
+    CaptureRules rules;                 /// its capture point's
+    uint[3] barStates = [stateBarShown, stateBarSlider, stateBarNeutral]; /// its capture bar's (data 2, 3, 13)
+    uint[3] holderStates;               /// world states set while each `Holder` holds it (none: 0)
+    uint banner = towerBanner;          /// its other banners' template
+    uint[3] artKits = bannerArtKits;    /// its banners' looks, by `Holder` (the capture point's are `bannerArtKits`)
+    float bannerReach = bannerRange;    /// how far from the capture point they stand
+    uint[3] pointKits = bannerArtKits;  /// the capture point's looks, by `Holder` (none: left as it is)
 }
 
 /// The four (the capture points' templates and spawns, `AreaPOI.dbc`, `quest_template` 9664/9665, `broadcast_text`).
@@ -120,7 +139,118 @@ immutable TowerInfo[towerCount] towers = [
         17_690, [10_691, 10_692], [13_631, 13_636]),
     TowerInfo("Plaguewood Tower", 182_098, 2962.71f, -3042.31f, 154.789f, [2353, 2366, 2367, 2368, 2369, 2370, 2371],
         17_698, [10_701, 10_700], [13_629, 13_634]),
-];
+] ~ hellfireTowers ~ zangarmarshBeacons ~ spiritTowers;
+
+/// Hellfire Peninsula (2.4.3, map 530): The Overlook, the Stadium and Broken Hill. Their capture points (182174,
+/// 182173, 182175: the same rules but 240 and 600 seconds), their map states (`AreaPOI.dbc`: neutral, the Alliance's,
+/// the Horde's; the progressing and contested looks show the holder's), "Hellfire Fortifications"' credit (quests
+/// 10106, 10110), their capture events (data 8 and 9), their texts (`broadcast_text`), their banners ("Tower Banners,
+/// N/W/S") and their looks (`GameObjectArtKit.dbc`: `Hellfire_PVPFlags_{North,West,South}FortFlags{N,A,H}`).
+enum TowerInfo[] hellfireTowers = imported!"dmangos.clientversion".isTbc ? [
+    TowerInfo("The Overlook", 182_174, -184.889f, 3476.93f, 38.205f, [2482, 2480, 2481, 2480, 2481, 2480, 2481],
+        19_028, [11_396, 11_395], [14_841, 14_842], zoneHellfirePeninsula, 530, hellfireRules, hellfireBar, [0, 0, 0],
+        182_525, [63, 62, 61], 100),
+    TowerInfo("The Stadium", 182_173, -290.016f, 3702.42f, 56.6729f, [2472, 2471, 2470, 2471, 2470, 2471, 2470],
+        19_029, [11_388, 11_387], [14_843, 14_844], zoneHellfirePeninsula, 530, hellfireRules, hellfireBar, [0, 0, 0],
+        183_515, [69, 67, 68], 100),
+    TowerInfo("Broken Hill", 182_175, -471.462f, 3451.09f, 34.6432f, [2485, 2483, 2484, 2483, 2484, 2483, 2484],
+        19_032, [11_404, 11_403], [14_845, 14_846], zoneHellfirePeninsula, 530, hellfireRules, hellfireBar, [0, 0, 0],
+        183_514, [66, 65, 64], 100),
+] : [];
+
+/// Zangarmarsh (2.4.3): the East and the West Beacon. Their capture points (182522, 182523: a 60-yard radius, 300 to
+/// 600 s, an 80% neutral band, each its own bar), their map states (`AreaPOI.dbc`) and the frame's (`WorldStateUI.dbc`
+/// 153 to 158, by holder), their capture events (data 8 and 9); no quest credit, no text, no other banners.
+enum TowerInfo[] zangarmarshBeacons = imported!"dmangos.clientversion".isTbc ? [
+    TowerInfo("East Beacon", 182_522, 336.466f, 7340.26f, 41.4984f, [2646, 2644, 2645, 2644, 2645, 2644, 2645], 0,
+        [11_805, 11_804], [0, 0], zoneZangarmarsh, 530, beaconRules, [2527, 2528, 2529], [2560, 2558, 2559], 0,
+        [0, 0, 0], 0, [0, 0, 0]),
+    TowerInfo("West Beacon", 182_523, 303.243f, 6841.36f, 40.1245f, [2652, 2650, 2651, 2650, 2651, 2650, 2651], 0,
+        [11_807, 11_806], [0, 0], zoneZangarmarsh, 530, beaconRules, [2533, 2534, 2535], [2557, 2555, 2556], 0,
+        [0, 0, 0], 0, [0, 0, 0]),
+] : [];
+
+/// Terokkar Forest (2.4.3): the Bone Wastes' five spirit towers. Their capture points (183104, 183411 .. 183414: a
+/// 75-yard radius, superiority counted to 10, 60 to 120 s, an 80% neutral band, one bar), their map states
+/// (`AreaPOI.dbc`), their capture events (data 8 and 9) and texts (`broadcast_text` 18285, 18286); no credit, no banners.
+enum TowerInfo[] spiritTowers = imported!"dmangos.clientversion".isTbc ? [
+    spiritTower(183_104, -3081.65f, 5335.03f, 17.1853f, [2681, 2683, 2682], [12_226, 12_225]),
+    spiritTower(183_411, -2939.90f, 4788.73f, 18.9870f, [2686, 2684, 2685], [12_497, 12_496]),
+    spiritTower(183_412, -3174.94f, 4440.97f, 16.2281f, [2690, 2688, 2689], [12_486, 12_487]),
+    spiritTower(183_413, -3603.31f, 4529.15f, 20.9077f, [2696, 2694, 2695], [12_499, 12_498]),
+    spiritTower(183_414, -3812.37f, 4899.30f, 17.7249f, [2693, 2691, 2692], [12_501, 12_500]),
+] : [];
+
+private TowerInfo spiritTower(uint point, float x, float y, float z, uint[3] looks, uint[2] events)
+{
+    const n = looks[0], a = looks[1], h = looks[2];
+    return TowerInfo("Spirit Tower", point, x, y, z, [n, a, h, a, h, a, h], 0, events, [18_285, 18_286],
+        zoneTerokkarForest, 530, CaptureRules(75, 1, 10, 60, 120, 80), [2623, 2625, 2624], [0, 0, 0], 0, [0, 0, 0], 0);
+}
+
+/**
+ * Terokkar's rules (warcraft.wiki.gg "Spirit Towers": a side that holds all five has them for six hours, then they
+ * are neutral again): Blessing of Auchindoun meanwhile, in the forest and Auchindoun's dungeons (its tooltip: "Allows
+ * the capture of Spirit Shards", which drop there: Shadow Labyrinth, Auchenai Crypts, Sethekk Halls, Mana-Tombs). The
+ * texts when a side loses a tower (18288 the Alliance, 18287 the Horde). The frame (`WorldStateUI.dbc` 161, 162,
+ * 168, 169): the towers each side holds (while 2620), or the side that has them and the time left (hours, tens of
+ * minutes, minutes).
+ */
+enum uint zoneTerokkarForest = 3519;
+/// ditto
+enum uint terokkarLockSeconds = 6 * 60 * 60;
+/// ditto
+immutable uint[] auchindounZones = [3519, 3789, 3790, 3791, 3792];
+/// ditto
+enum uint spellBlessingOfAuchindoun = 33_377;
+/// ditto
+immutable uint[2] spiritTowerLostText = [18_288, 18_287];
+/// ditto
+enum uint stateSpiritCounts = 2620, stateSpiritAlliance = 2621, stateSpiritHorde = 2622, stateSpiritHours = 2509,
+    stateSpiritTens = 2512, stateSpiritMinutes = 2510;
+/// ditto
+immutable uint[2] stateSpiritLocked = [2767, 2768];
+
+/// The beacons' capture rules.
+enum CaptureRules beaconRules = CaptureRules(60, 1, 5, 300, 600, 80);
+
+/// Zangarmarsh's zone.
+enum uint zoneZangarmarsh = 3521;
+
+/**
+ * Twin Spire Ruins: a side that holds both beacons gets a battle standard from its field scout (`gossip_menu` 7724,
+ * 7722: `Battle Standard` 32430 the Alliance's, 32431 the Horde's) and plants it at the ruins' banner: the graveyard
+ * (`WorldSafeLocs.dbc` 969, "Zangarmarsh, PvP GY") is the side's, closed while nobody's, and the side's players in the
+ * zone have Twin Spire Blessing. Its banners show its holder (182529 nobody's, 182527 the Alliance's, 182528 the
+ * Horde's); the map shows it (`AreaPOI.dbc`: 2647 .. 2649 by holder) and whether each scout gives a standard (2655,
+ * 2658 the Alliance's and the Horde's when they do; 2656, 2657 when not).
+ */
+immutable uint[2] battleStandards = [32_430, 32_431];
+/// ditto
+enum uint twinSpireGraveyard = 969, spellTwinSpireBlessing = 33_779;
+/// ditto
+immutable uint[3] twinSpireBanners = [182_529, 182_527, 182_528];
+/// ditto
+immutable uint[3] stateTwinSpire = [2647, 2648, 2649];
+/// ditto
+immutable uint[2] stateScoutReady = [2655, 2658], stateScoutWaiting = [2656, 2657];
+
+/// Hellfire's capture points' rules and bar (182173 .. 182175's data).
+enum CaptureRules hellfireRules = CaptureRules(80, 1, 5, 240, 600, 20);
+/// ditto
+enum uint[3] hellfireBar = [2473, 2474, 2475];
+
+/// Hellfire Peninsula's zone, and those of Hellfire Citadel's dungeons where Hellfire Superiority also holds (the
+/// Ramparts, the Blood Furnace, the Shattered Halls, Magtheridon's Lair: the cores' estimate of its reach).
+enum uint zoneHellfirePeninsula = 3483;
+/// ditto
+immutable uint[] hellfireSuperiorityZones = [3483, 3562, 3713, 3714, 3836];
+/// Hellfire Superiority (+5% damage), by team, while its side holds all three.
+immutable uint[2] hellfireSuperiority = [32_071, 32_049];
+/// Hellfire's world states (`WorldStateUI.dbc` 140, 141): the towers each side holds, shown while 2490, 2489 are set.
+enum uint stateHellfireAlliance = 2476, stateHellfireHorde = 2478, stateHellfireShownAlliance = 2490,
+    stateHellfireShownHorde = 2489;
+
 
 /// "All four towers are now in control of the Alliance/Horde!" (`broadcast_text`), by team.
 immutable uint[2] allTowersText = [13_638, 13_637];
@@ -139,6 +269,16 @@ enum uint minCaptureSeconds = 480, maxCaptureSeconds = 1200;
 enum uint neutralPercent = 20;
 /// ditto
 enum float sliderStart = 50;
+/// A capture point's rules (its template's data): the radius (0), the least and the most superiority that counts (14,
+/// 15), the slider's whole length in seconds at the most and at the least (16, 17), the neutral band's width (12).
+struct CaptureRules
+{
+    float radius = captureRadius;
+    uint minSuperiority = .minSuperiority, maxSuperiority = .maxSuperiority;
+    uint fastest = minCaptureSeconds, slowest = maxCaptureSeconds;
+    uint neutral = neutralPercent;
+}
+
 /// The slider's ends: the Alliance's, the Horde's.
 enum float sliderAlliance = 100, sliderHorde = 0;
 /// The neutral band (50 ± 10).
@@ -218,16 +358,19 @@ struct TowerState
      * `seconds` pass with `alliance` and `horde` players counted in range: the side that outnumbers the other by at
      * least `minSuperiority` pushes the slider, faster the more it does (up to `maxSuperiority`). What changed hands.
      */
-    TowerChange advance(uint alliance, uint horde, double seconds) pure nothrow @nogc @safe
+    TowerChange advance(uint alliance, uint horde, double seconds, const CaptureRules rules = CaptureRules.init)
+        pure nothrow @nogc @safe
     {
+        const minSuperiority = rules.minSuperiority, maxSuperiority = rules.maxSuperiority;
+        const slowest = rules.slowest, fastest = rules.fastest;
+        const neutralLow = sliderStart - rules.neutral / 2.0f, neutralHigh = sliderStart + rules.neutral / 2.0f;
         TowerChange change;
         const lead = cast(long) alliance - cast(long) horde;
         const superiority = lead < 0 ? -lead : lead;
         if (superiority < minSuperiority || seconds <= 0)
             return change;
         const s = superiority > maxSuperiority ? maxSuperiority : superiority;
-        const whole = maxCaptureSeconds - double(maxCaptureSeconds - minCaptureSeconds) * (s - minSuperiority)
-            / (maxSuperiority - minSuperiority);
+        const whole = slowest - double(slowest - fastest) * (s - minSuperiority) / (maxSuperiority - minSuperiority);
         const step = (sliderAlliance - sliderHorde) * seconds / whole;
         float next = slider + (lead > 0 ? step : -step);
         slider = next > sliderAlliance ? sliderAlliance : next < sliderHorde ? sliderHorde : next;
@@ -349,14 +492,94 @@ struct WorldPvp
 {
     TowerState[towerCount] towers;
     SilithusState silithus;
+    Holder twinSpire; /// Twin Spire Ruins' holder (2.4.3)
+    Holder spiritLock; /// the side that holds Terokkar's spirit towers for now (2.4.3)
+    uint spiritLockLeft; /// ditto, its seconds left
 
-    /// The towers `team` holds.
-    uint held(PvpTeam team) const pure nothrow @nogc @safe
+    /// Whether `tower`'s slider may move: not a spirit tower while they are held.
+    bool capturable(size_t tower) const pure nothrow @nogc @safe
+    {
+        return spiritLock == Holder.none || .towers[tower].zone != zoneTerokkarForest;
+    }
+
+    /// `seconds` of the spirit towers' hold pass: held when a side has all five, neutral again when it ends.
+    /// Whether it changed (or the minutes shown did).
+    bool spiritTowersPass(uint seconds) pure nothrow @nogc @safe
+    {
+        static if (imported!"dmangos.clientversion".isTbc)
+        {
+            if (spiritLock == Holder.none)
+            {
+                foreach (team; [PvpTeam.alliance, PvpTeam.horde])
+                    if (held(team, zoneTerokkarForest) == towersIn(zoneTerokkarForest))
+                    {
+                        spiritLock = holderOf(team);
+                        spiritLockLeft = terokkarLockSeconds;
+                        return true;
+                    }
+                return false;
+            }
+            const minutes = (spiritLockLeft + 59) / 60;
+            spiritLockLeft = seconds >= spiritLockLeft ? 0 : spiritLockLeft - seconds;
+            if (spiritLockLeft == 0)
+            {
+                spiritLock = Holder.none;
+                foreach (i, ref t; towers)
+                    if (.towers[i].zone == zoneTerokkarForest)
+                        t = TowerState.init;
+                return true;
+            }
+            return (spiritLockLeft + 59) / 60 != minutes;
+        }
+        else
+            return false;
+    }
+
+    /// Whether a player of `team` in `zone` has Blessing of Auchindoun.
+    bool auchindoun(PvpTeam team, uint zone) const pure nothrow @nogc @safe
+    {
+        import std.algorithm.searching : canFind;
+
+        return spiritLock == holderOf(team) && auchindounZones.canFind(zone);
+    }
+
+    /// Whether `team`'s field scout gives a battle standard: it holds both beacons, and not yet the ruins.
+    bool standardsGiven(PvpTeam team) const pure nothrow @nogc @safe
+    {
+        static if (imported!"dmangos.clientversion".isTbc)
+            return held(team, zoneZangarmarsh) == towersIn(zoneZangarmarsh) && twinSpire != holderOf(team);
+        else
+            return false;
+    }
+
+    /// A battle standard of `team` planted at the ruins: theirs if its scout gives them. Whether it changed.
+    bool plant(PvpTeam team) pure nothrow @nogc @safe
+    {
+        if (!standardsGiven(team))
+            return false;
+        twinSpire = holderOf(team);
+        return true;
+    }
+
+    /// The towers `team` holds in `zone`.
+    uint held(PvpTeam team, uint zone = zoneEasternPlaguelands) const pure nothrow @nogc @safe
     {
         uint n;
-        foreach (ref t; towers)
-            n += t.holder == holderOf(team);
+        foreach (i, ref t; towers)
+            n += .towers[i].zone == zone && t.holder == holderOf(team);
         return n;
+    }
+
+    /// The Hellfire Superiority a player of `team` in `zone` has (its side holds all three towers); 0 for none.
+    uint superiority(PvpTeam team, uint zone) const pure nothrow @nogc @safe
+    {
+        import std.algorithm.searching : canFind;
+
+        static if (imported!"dmangos.clientversion".isTbc)
+            if (hellfireSuperiorityZones.canFind(zone)
+                    && held(team, zoneHellfirePeninsula) == towersIn(zoneHellfirePeninsula))
+                return hellfireSuperiority[team];
+        return 0;
     }
 
     /// Whether `zone` is where Echoes of Lordaeron hold.
@@ -377,6 +600,12 @@ struct WorldPvp
     {
         const n = held(team);
         return echoesZone(zone) && n ? echoesOfLordaeron[team][n - 1] : 0;
+    }
+
+    /// Whether a player of `team` in `zone` has Twin Spire Blessing.
+    bool blessed(PvpTeam team, uint zone) const pure nothrow @nogc @safe
+    {
+        return imported!"dmangos.clientversion".isTbc && zone == zoneZangarmarsh && twinSpire == holderOf(team);
     }
 
     /// Whether a player of `team` in `zone` has Cenarion Favor.
@@ -400,6 +629,12 @@ struct WorldPvp
         return true;
     }
 
+    /// Whether a Twin Spire Ruins banner of template `entry` is up: the one of its holder.
+    bool twinSpireBannerUp(uint entry) const pure nothrow @nogc @safe
+    {
+        return twinSpireBanners[twinSpire] == entry;
+    }
+
     /// Crown Guard's graveyard's team (`game_graveyard_zone.faction`: 469 the Alliance, 67 the Horde), or closed (1).
     uint crownGuardGraveyardTeam() const pure nothrow @nogc @safe
     {
@@ -414,6 +649,52 @@ struct WorldPvp
         }
     }
 
+    /// The map states of `zone`'s towers: each state on if it is its tower's look (a state may serve several looks).
+    uint[2][] towerLooks(uint zone) const pure @safe
+    {
+        uint[2][] states;
+        foreach (i, ref t; towers)
+        {
+            if (.towers[i].zone != zone)
+                continue;
+            uint[uint] on;
+            foreach (look, id; .towers[i].lookStates)
+                on[id] = on.get(id, 0) | (t.look == look ? 1u : 0u);
+            foreach (look, id; .towers[i].lookStates)
+                if (auto v = id in on)
+                {
+                    states ~= [id, *v];
+                    on.remove(id);
+                }
+            foreach (holder, id; .towers[i].holderStates)
+                if (id)
+                    states ~= [id, t.holder == holder ? 1u : 0u];
+        }
+        return states;
+    }
+
+    /// The capture bars of `zone`'s towers: the one of tower `near` (-1 for none) shown with its slider, the others
+    /// hidden (a bar several towers share counted once).
+    uint[2][] captureBars(uint zone, int near) const pure @safe
+    {
+        uint[2][] states;
+        uint[] seen;
+        foreach (i, ref info; .towers)
+        {
+            import std.algorithm.searching : canFind;
+
+            if (info.zone != zone || seen.canFind(info.barStates[0]))
+                continue;
+            seen ~= info.barStates[0];
+            const shown = near >= 0 && .towers[near].barStates[0] == info.barStates[0];
+            const rules = shown ? .towers[near].rules : info.rules;
+            states ~= [info.barStates[0], shown ? 1u : 0u];
+            states ~= [info.barStates[1], shown ? towers[near].shownSlider : cast(uint) sliderStart];
+            states ~= [info.barStates[2], rules.neutral];
+        }
+        return states;
+    }
+
     /**
      * The world states a player in `zone` sees (`SMSG_INIT_WORLD_STATES`): in the Eastern Plaguelands the towers held,
      * every tower's map state, and the capture bar (shown at tower `near`, -1 for none); in Silithus the counts and the
@@ -426,13 +707,42 @@ struct WorldPvp
         {
             states ~= [stateTowersAlliance, held(PvpTeam.alliance)];
             states ~= [stateTowersHorde, held(PvpTeam.horde)];
-            foreach (i, ref t; towers)
-                foreach (look, id; .towers[i].lookStates)
-                    states ~= [id, t.look == look ? 1u : 0u];
-            states ~= [stateBarShown, near >= 0 ? 1u : 0u];
-            states ~= [stateBarSlider, near >= 0 ? towers[near].shownSlider : cast(uint) sliderStart];
-            states ~= [stateBarNeutral, neutralPercent];
+            states ~= towerLooks(zone) ~ captureBars(zone, near);
         }
+        else if (imported!"dmangos.clientversion".isTbc && zone == zoneHellfirePeninsula)
+        {
+            states ~= [stateHellfireShownAlliance, 1u];
+            states ~= [stateHellfireShownHorde, 1u];
+            states ~= [stateHellfireAlliance, held(PvpTeam.alliance, zone)];
+            states ~= [stateHellfireHorde, held(PvpTeam.horde, zone)];
+            states ~= towerLooks(zone) ~ captureBars(zone, near);
+        }
+        else if (imported!"dmangos.clientversion".isTbc && zone == zoneZangarmarsh)
+        {
+            states ~= towerLooks(zone) ~ captureBars(zone, near);
+            foreach (holder, id; stateTwinSpire)
+                states ~= [id, twinSpire == holder ? 1u : 0u];
+            foreach (team; [PvpTeam.alliance, PvpTeam.horde])
+            {
+                states ~= [stateScoutReady[team], standardsGiven(team) ? 1u : 0u];
+                states ~= [stateScoutWaiting[team], standardsGiven(team) ? 0u : 1u];
+            }
+        }
+        else if (imported!"dmangos.clientversion".isTbc && zone == zoneTerokkarForest)
+        {
+            states ~= towerLooks(zone) ~ captureBars(zone, near);
+            states ~= [stateSpiritCounts, spiritLock == Holder.none ? 1u : 0u];
+            states ~= [stateSpiritAlliance, held(PvpTeam.alliance, zone)];
+            states ~= [stateSpiritHorde, held(PvpTeam.horde, zone)];
+            foreach (team; [PvpTeam.alliance, PvpTeam.horde])
+                states ~= [stateSpiritLocked[team], spiritLock == holderOf(team) ? 1u : 0u];
+            const minutes = (spiritLockLeft + 59) / 60;
+            states ~= [stateSpiritHours, minutes / 60];
+            states ~= [stateSpiritTens, minutes % 60 / 10];
+            states ~= [stateSpiritMinutes, minutes % 10];
+        }
+        else if (towersIn(zone))
+            states ~= towerLooks(zone) ~ captureBars(zone, near);
         else if (zone == zoneSilithus)
         {
             states ~= [stateSilithystCollected[0], silithus.collected[0]];
@@ -443,13 +753,22 @@ struct WorldPvp
     }
 }
 
-/// The tower whose capture point is within `captureRadius` of (`x`, `y`, `z`) on the towers' map; -1 if none.
-int towerInRange(float x, float y, float z) pure nothrow @nogc @safe
+/// The tower whose capture point is within `captureRadius` of (`x`, `y`, `z`) on `map`; -1 if none.
+int towerInRange(uint map, float x, float y, float z) pure nothrow @nogc @safe
 {
     foreach (i, ref t; towers)
-        if ((t.x - x) ^^ 2 + (t.y - y) ^^ 2 + (t.z - z) ^^ 2 <= captureRadius * captureRadius)
+        if (t.map == map && (t.x - x) ^^ 2 + (t.y - y) ^^ 2 + (t.z - z) ^^ 2 <= t.rules.radius ^^ 2)
             return cast(int) i;
     return -1;
+}
+
+/// How many towers `zone` has.
+uint towersIn(uint zone) pure nothrow @nogc @safe
+{
+    uint n;
+    foreach (ref t; towers)
+        n += t.zone == zone;
+    return n;
 }
 
 // --- tests: the rules ---
@@ -559,13 +878,109 @@ unittest
     assert(w.favor(PvpTeam.alliance, zoneRuinsOfAhnQiraj) && !w.favor(PvpTeam.horde, zoneSilithus));
 }
 
+// 2.4.3's Hellfire Peninsula: its towers move twice as fast (240 s to 600 s the whole length: 60 s out of the neutral
+// band alone), its world states show the three, and holding all three gives Hellfire Superiority there and in the
+// citadel's dungeons; the Eastern Plaguelands' count is apart.
+static if (imported!"dmangos.clientversion".isTbc)
+unittest
+{
+    WorldPvp w;
+    assert(towersIn(zoneHellfirePeninsula) == 3 && towersIn(zoneEasternPlaguelands) == 4);
+    assert(towerInRange(530, -190, 3470, 40) == Tower.overlook && towerInRange(0, -190, 3470, 40) == -1);
+    auto t = &w.towers[Tower.stadium];
+    t.advance(0, 1, 59, towers[Tower.stadium].rules);
+    assert(t.holder == Holder.none);
+    assert(t.advance(0, 1, 2, hellfireRules).taken == Holder.horde);
+    assert(w.held(PvpTeam.horde, zoneHellfirePeninsula) == 1 && w.held(PvpTeam.horde) == 0);
+    assert(w.superiority(PvpTeam.horde, zoneHellfirePeninsula) == 0);
+    w.towers[Tower.overlook].holder = w.towers[Tower.brokenHill].holder = Holder.horde;
+    assert(w.superiority(PvpTeam.horde, zoneHellfirePeninsula) == 32_049);
+    assert(w.superiority(PvpTeam.horde, 3714) == 32_049, "the Shattered Halls");
+    assert(w.superiority(PvpTeam.alliance, zoneHellfirePeninsula) == 0 && w.superiority(PvpTeam.horde, 139) == 0);
+
+    uint[uint] byId;
+    foreach (s; w.worldStates(zoneHellfirePeninsula, Tower.stadium))
+        byId[s[0]] = s[1];
+    assert(byId[stateHellfireHorde] == 3 && byId[stateHellfireAlliance] == 0 && byId[stateHellfireShownHorde] == 1);
+    assert(byId[2470] == 1 && byId[2471] == 0 && byId[2472] == 0, "the Stadium: the Horde's");
+    assert(byId[2485] == 0 && byId[2484] == 1, "Broken Hill: the Horde's");
+    assert(byId[2473] == 1 && byId[2474] == 40 && byId[2475] == 20, "the bar: shown, past the neutral band");
+    assert(w.worldStates(zoneHellfirePeninsula, -1).length == 3 * 3 + 4 + 3);
+    assert(w.worldStates(zoneEasternPlaguelands, -1).length == 33, "the Eastern Plaguelands' unchanged");
+}
+
+// 2.4.3's Zangarmarsh: a beacon is taken past its 80% neutral band (alone: the whole length in 600 s, so 240 s from
+// the middle); a side holding both gets battle standards and may plant one at Twin Spire Ruins, which
+// stays its own when a beacon is lost; the frame shows each beacon's holder, the map the ruins' and the scouts'.
+static if (imported!"dmangos.clientversion".isTbc)
+unittest
+{
+    WorldPvp w;
+    auto east = &w.towers[Tower.eastBeacon];
+    east.advance(1, 0, 239, beaconRules);
+    assert(east.holder == Holder.none);
+    assert(east.advance(1, 0, 2, beaconRules).taken == Holder.alliance);
+    assert(!w.standardsGiven(PvpTeam.alliance) && !w.plant(PvpTeam.alliance), "one beacon: no standard");
+    w.towers[Tower.westBeacon].holder = Holder.alliance;
+    assert(w.standardsGiven(PvpTeam.alliance) && !w.standardsGiven(PvpTeam.horde));
+    assert(!w.plant(PvpTeam.horde) && w.twinSpire == Holder.none);
+    assert(w.plant(PvpTeam.alliance) && w.twinSpire == Holder.alliance && !w.standardsGiven(PvpTeam.alliance));
+    assert(w.blessed(PvpTeam.alliance, zoneZangarmarsh) && !w.blessed(PvpTeam.horde, zoneZangarmarsh)
+        && !w.blessed(PvpTeam.alliance, zoneHellfirePeninsula));
+    w.towers[Tower.westBeacon].holder = Holder.horde;
+    assert(w.twinSpire == Holder.alliance, "kept with a beacon lost");
+    assert(w.twinSpireBannerUp(182_527) && !w.twinSpireBannerUp(182_529));
+
+    uint[uint] byId;
+    foreach (s; w.worldStates(zoneZangarmarsh, Tower.westBeacon))
+        byId[s[0]] = s[1];
+    assert(byId[2558] == 1 && byId[2560] == 0 && byId[2556] == 1, "the East the Alliance's, the West the Horde's");
+    assert(byId[2533] == 1 && byId[2527] == 0 && byId[2535] == 80, "the West's bar shown");
+    assert(byId[2648] == 1 && byId[2647] == 0 && byId[2655] == 0 && byId[2656] == 1 && byId[2657] == 1);
+    assert(towerInRange(530, 336, 7340 + 59, 41) == Tower.eastBeacon && towerInRange(530, 336, 7340 + 61, 41) == -1,
+        "60 yards");
+}
+
+// 2.4.3's Terokkar: a side holding all five spirit towers has them six hours (their sliders still), with Blessing of
+// Auchindoun in the forest and its dungeons; then they are neutral. The frame counts them, or shows the time left.
+static if (imported!"dmangos.clientversion".isTbc)
+unittest
+{
+    WorldPvp w;
+    assert(towersIn(zoneTerokkarForest) == 5);
+    auto first = &w.towers[Tower.spiritTower1];
+    first.advance(0, 1, 47, towers[Tower.spiritTower1].rules);
+    assert(first.holder == Holder.none);
+    assert(first.advance(0, 1, 2, towers[Tower.spiritTower1].rules).taken == Holder.horde, "past 90 in 48 s");
+    assert(!w.spiritTowersPass(1) && w.capturable(Tower.spiritTower2));
+    foreach (i; Tower.spiritTower2 .. Tower.spiritTower5 + 1)
+        w.towers[i].holder = Holder.horde;
+    assert(w.spiritTowersPass(1) && w.spiritLock == Holder.horde && w.spiritLockLeft == terokkarLockSeconds);
+    assert(!w.capturable(Tower.spiritTower3) && w.capturable(Tower.overlook));
+    assert(w.auchindoun(PvpTeam.horde, 3791) && w.auchindoun(PvpTeam.horde, zoneTerokkarForest));
+    assert(!w.auchindoun(PvpTeam.alliance, zoneTerokkarForest) && !w.auchindoun(PvpTeam.horde, 3483));
+    assert(!w.spiritTowersPass(30) && w.spiritTowersPass(30), "a minute shown less");
+
+    uint[uint] byId;
+    foreach (s; w.worldStates(zoneTerokkarForest, -1))
+        byId[s[0]] = s[1];
+    assert(byId[stateSpiritCounts] == 0 && byId[2768] == 1 && byId[2767] == 0);
+    assert(byId[stateSpiritHours] == 5 && byId[stateSpiritTens] == 5 && byId[stateSpiritMinutes] == 9, "5:59");
+    assert(byId[2682] == 1 && byId[2681] == 0);
+
+    assert(w.spiritTowersPass(terokkarLockSeconds) && w.spiritLock == Holder.none);
+    assert(w.towers[Tower.spiritTower1] == TowerState.init && w.held(PvpTeam.horde, zoneTerokkarForest) == 0);
+    assert(!w.auchindoun(PvpTeam.horde, zoneTerokkarForest));
+}
+
 /// The tower in range: within 80 yards of its capture point.
 unittest
 {
-    assert(towerInRange(3181, -4379, 174) == Tower.northpass);
-    assert(towerInRange(3160, -4340, 135) == Tower.northpass, "below it, by the shrine");
-    assert(towerInRange(2574, -4794 + 81, 144.7f) == -1);
-    assert(towerInRange(1860, -3731, 196) == Tower.crownGuard);
+    assert(towerInRange(0, 3181, -4379, 174) == Tower.northpass);
+    assert(towerInRange(0, 3160, -4340, 135) == Tower.northpass, "below it, by the shrine");
+    assert(towerInRange(0, 2574, -4794 + 81, 144.7f) == -1);
+    assert(towerInRange(0, 1860, -3731, 196) == Tower.crownGuard);
+    assert(towerInRange(1, 1860, -3731, 196) == -1, "another map");
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -581,6 +996,12 @@ struct TowerPresence
 
 /// Silithyst turned in by a player of `team`.
 struct SilithystTurnIn
+{
+    PvpTeam team;
+}
+
+/// A battle standard of `team` planted at Twin Spire Ruins.
+struct StandardPlanted
 {
     PvpTeam team;
 }
@@ -616,6 +1037,7 @@ struct WorldPvpHost
 
     private Report[ushort] reports;
     private Duration sinceStep, sinceAnnounced;
+    private double spiritCarry = 0; // the spirit towers' hold: the part of a second not yet passed
 
     /// Starting on its node: every node hears how it stands.
     void start()
@@ -636,6 +1058,13 @@ struct WorldPvpHost
             return;
         state.silithus.turnIn(t.team);
         tell();
+    }
+
+    /// A battle standard planted at Twin Spire Ruins: the ruins its side's, if its scout gives them.
+    @Call void plantStandard(const ref StandardPlanted p)
+    {
+        if (p.team <= PvpTeam.max && state.plant(p.team))
+            tell();
     }
 
     /// The state as it stands (a node starting).
@@ -683,12 +1112,17 @@ struct WorldPvpHost
         bool changed;
         foreach (i, ref t; state.towers)
         {
+            if (!state.capturable(i))
+                continue;
             const before = t;
-            t.advance(sum[i * 2], sum[i * 2 + 1], seconds);
+            t.advance(sum[i * 2], sum[i * 2 + 1], seconds, .towers[i].rules);
             changed = changed || t.holder != before.holder || t.look != before.look
                 || t.shownSlider != before.shownSlider;
         }
-        return changed;
+        spiritCarry += seconds;
+        const whole = cast(uint) spiritCarry;
+        spiritCarry -= whole;
+        return state.spiritTowersPass(whole) || changed;
     }
 
     private void tell()
@@ -805,10 +1239,33 @@ final class WorldPvpFollower
     /// How often a node's counts are renewed while any are at a tower.
     enum reportEvery = 5.seconds;
 
+    // Twin Spire Ruins' banners' spawns, by template (the world database's: found by template).
+    private uint[uint] bannerSpawns;
+
     this(WorldContext context)
     {
         this.env = context;
         this.context = context;
+        static if (imported!"dmangos.clientversion".isTbc)
+            foreach (ref spawn; env.worldData.gameObjectSpawns)
+                foreach (entry; twinSpireBanners)
+                    if (spawn.entry == entry)
+                        bannerSpawns[spawn.guid] = entry;
+    }
+
+    /// Whether game object spawn `guid` is one world PvP brings and takes away (Northpass's shrines, Twin Spire
+    /// Ruins' banners).
+    bool follows(uint guid) const
+    {
+        return WorldPvp.follows(guid) || (guid in bannerSpawns) !is null;
+    }
+
+    /// Whether such a spawn is in the world now.
+    bool spawnUp(uint guid) const
+    {
+        if (const entry = guid in bannerSpawns)
+            return state.twinSpireBannerUp(*entry);
+        return state.spawnUp(guid);
     }
 
     /// The service's news: the state now.
@@ -828,12 +1285,16 @@ final class WorldPvpFollower
                 holdersChanged = true;
             if (first)
                 continue;
-            if (was.holder != Holder.none && t.holder != was.holder)
+            // (the spirit towers turning neutral at the end of their hold are not lost)
+            const released = before.spiritLock != Holder.none && now.spiritLock == Holder.none
+                && towers[i].zone == zoneTerokkarForest;
+            if (was.holder != Holder.none && t.holder != was.holder && !released)
                 towerLost(cast(Tower) i, teamOf(was.holder));
             if (t.taken != was.taken && t.holder != Holder.none)
-                towerTaken(cast(Tower) i, teamOf(t.holder), now.held(teamOf(t.holder)) == towerCount);
+                towerTaken(cast(Tower) i, teamOf(t.holder),
+                    now.held(teamOf(t.holder), towers[i].zone) == towersIn(towers[i].zone));
         }
-        if (holdersChanged)
+        if (holdersChanged || now.twinSpire != before.twinSpire)
         {
             dressBanners();
             context.worldPvpSpawnsChanged();
@@ -912,16 +1373,25 @@ final class WorldPvpFollower
     uint artKitOf(uint entry, float x, float y, float z) const
     {
         foreach (i, ref t; towers)
-            if (entry == t.capturePoint || (entry == towerBanner
-                    && (t.x - x) ^^ 2 + (t.y - y) ^^ 2 + (t.z - z) ^^ 2 <= bannerRange * bannerRange))
-                return bannerArtKits[state.towers[i].holder];
+        {
+            if (entry == t.capturePoint)
+                return t.pointKits[state.towers[i].holder];
+            if (entry == t.banner && (t.x - x) ^^ 2 + (t.y - y) ^^ 2 + (t.z - z) ^^ 2 <= t.bannerReach ^^ 2)
+                return t.artKits[state.towers[i].holder];
+        }
         return 0;
     }
 
     /// The graveyards world PvP opens and closes (`closestGraveyard`'s `linkTeams`).
     const(uint[uint]) graveyardTeams() const
     {
-        return [crownGuardGraveyard: state.crownGuardGraveyardTeam];
+        import dmangos.world.data.clientdata : allianceTeamFaction, hordeTeamFaction;
+
+        uint[uint] teams = [crownGuardGraveyard: state.crownGuardGraveyardTeam];
+        static if (imported!"dmangos.clientversion".isTbc)
+            teams[twinSpireGraveyard] = state.twinSpire == Holder.alliance ? allianceTeamFaction
+                : state.twinSpire == Holder.horde ? hordeTeamFaction : 1;
+        return teams;
     }
 
     // --- what follows from a change ---
@@ -945,11 +1415,12 @@ final class WorldPvpFollower
         import dmangos.world.objects.movement : Position;
         import dmangos.world.objects.updatefields : GAMEOBJECT_ARTKIT;
 
-        auto map = context.existingMap(towersMap);
-        if (map is null)
-            return;
         foreach (ref t; towers)
-            foreach (o; map.objectsNear(Position(t.x, t.y, t.z, 0), bannerRange))
+        {
+            auto map = context.existingMap(t.map);
+            if (map is null)
+                continue;
+            foreach (o; map.objectsNear(Position(t.x, t.y, t.z, 0), t.bannerReach))
                 if (auto go = cast(GameObject) o)
                 {
                     const p = go.position;
@@ -960,6 +1431,7 @@ final class WorldPvpFollower
                         map.flushGameObject(go);
                     }
                 }
+        }
     }
 
     /// Plaguewood's flight master, where this node simulates him, serves the tower's holder.
@@ -990,7 +1462,7 @@ final class WorldPvpFollower
         import dmangos.world.objects.movement : Position;
 
         GameObject found;
-        if (auto map = context.existingMap(towersMap))
+        if (auto map = context.existingMap(towers[tower].map))
         {
             const t = &towers[tower];
             foreach (o; map.objectsNear(Position(t.x, t.y, t.z, 0), 5))
@@ -1007,14 +1479,19 @@ final class WorldPvpFollower
     {
         import dmangos.world.creatures.dbscripts : DbScriptType;
 
-        foreach (session; players)
-            if (session.zonePvp.tower == tower && session.zonePvp.counted && session.zonePvp.team == team)
-                session.zonePvp.rewardCapture(towers[tower].questCredit);
-        defenseNotice(towers[tower].takenText[team]);
-        if (all)
-            defenseNotice(allTowersText[team]);
+        const zone = towers[tower].zone;
+        // (bonus honor at the Eastern Plaguelands' towers: Hellfire's give the quest credit alone)
+        const honor = zone == zoneEasternPlaguelands ? captureHonor : 0;
+        if (towers[tower].questCredit || honor)
+            foreach (session; players)
+                if (session.zonePvp.tower == tower && session.zonePvp.counted && session.zonePvp.team == team)
+                    session.zonePvp.rewardCapture(towers[tower].questCredit, honor);
+        defenseNotice(zone, towers[tower].takenText[team]);
+        if (all && zone == zoneEasternPlaguelands)
+            defenseNotice(zone, allTowersText[team]);
         if (auto go = capturePoint(tower))
-            context.startScript(DbScriptType.event, towers[tower].capturedEvent[team], context.map(towersMap), go.guid, 0);
+            context.startScript(DbScriptType.event, towers[tower].capturedEvent[team], context.map(towers[tower].map),
+                go.guid, 0);
     }
 
     /// `team` lost `tower`: what its capture brought goes (where it is simulated).
@@ -1023,6 +1500,9 @@ final class WorldPvpFollower
         import dmangos.world.creatures.creature : Creature;
         import dmangos.world.objects.movement : Position;
 
+        static if (imported!"dmangos.clientversion".isTbc)
+            if (towers[tower].zone == zoneTerokkarForest)
+                defenseNotice(zoneTerokkarForest, spiritTowerLostText[team]);
         auto map = context.existingMap(towersMap);
         if (map is null)
             return;
@@ -1043,15 +1523,15 @@ final class WorldPvpFollower
             dismiss(eastwallSquads[team][], Position(2850, -4417, 90, 0), 600);
     }
 
-    /// `broadcast_text` row `text` in the Eastern Plaguelands' defense channel, to this node's players in the zone.
-    private void defenseNotice(uint text)
+    /// `broadcast_text` row `text` in `zone`'s defense channel, to this node's players in the zone.
+    private void defenseNotice(uint zone, uint text)
     {
         import dmangos.world.creatures.npcdata : BroadcastText;
 
         const said = env.worldData.npcs.broadcastTexts.get(text, BroadcastText.init);
         if (said.maleText.length == 0 && said.femaleText.length == 0)
             return;
-        zoneDefenseNotice(zoneEasternPlaguelands, said.text(false));
+        zoneDefenseNotice(zone, said.text(false));
     }
 
     /// `words` in `zone`'s defense channel (`SMSG_DEFENSE_MESSAGE`: the zone, the text's length with its end, the
@@ -1185,7 +1665,7 @@ final class ZonePvp
     /// World PvP's world states for this player in `zone` (`SMSG_INIT_WORLD_STATES`).
     package(dmangos.world) uint[2][] states(uint zone)
     {
-        return worldPvp.state.worldStates(zone, zone == zoneEasternPlaguelands ? tower : -1);
+        return worldPvp.state.worldStates(zone, tower >= 0 && towers[tower].zone == zone ? tower : -1);
     }
 
     package(dmangos.world) int conditionWorldState(uint id)
@@ -1211,14 +1691,15 @@ final class ZonePvp
             return;
         const p = me.player.position;
         const alive = me.player.deathState == DeathState.alive;
-        const near = me.player.data.map == towersMap && me.player.data.zone == zoneEasternPlaguelands
-            ? towerInRange(p.x, p.y, p.z) : -1;
+        const zone = me.player.data.zone;
+        int near = towerInRange(me.player.data.map, p.x, p.y, p.z);
+        if (near >= 0 && towers[near].zone != zone)
+            near = -1;
         if (near != tower)
         {
-            const before = worldPvp.state.worldStates(zoneEasternPlaguelands, tower);
+            const before = states(zone);
             tower = near;
-            if (me.player.data.zone == zoneEasternPlaguelands)
-                sendWorldPvpChanges(before, worldPvp.state.worldStates(zoneEasternPlaguelands, near));
+            sendWorldPvpChanges(before, states(zone));
         }
         const flying = (me.player.values.get!UNIT_FIELD_FLAGS & UnitFlags.taxiFlight) != 0;
         counted = near >= 0 && alive && me.pvp.isPvP && !flying && !me.player.auras.has(AuraType.modStealth)
@@ -1240,7 +1721,7 @@ final class ZonePvp
     private void heard(const ref WorldPvp before)
     {
         const zone = me.player.data.zone;
-        const tower = zone == zoneEasternPlaguelands ? this.tower : -1;
+        const tower = this.tower >= 0 && towers[this.tower].zone == zone ? this.tower : -1;
         sendWorldPvpChanges(before.worldStates(zone, tower), worldPvp.state.worldStates(zone, tower));
         buffs();
     }
@@ -1275,6 +1756,24 @@ final class ZonePvp
                     me.battlefield.removeAuraHere(spell);
         if (echoes && alive && me.player.auras.find(echoes) is null)
             me.battlefield.castHere(echoes);
+        const auchindoun = state.auchindoun(team, zone);
+        const hasAuchindoun = me.player.auras.find(spellBlessingOfAuchindoun) !is null;
+        if (hasAuchindoun && !auchindoun)
+            me.battlefield.removeAuraHere(spellBlessingOfAuchindoun);
+        else if (auchindoun && !hasAuchindoun && alive)
+            me.battlefield.castHere(spellBlessingOfAuchindoun);
+        const blessed = state.blessed(team, zone);
+        const hasBlessing = me.player.auras.find(spellTwinSpireBlessing) !is null;
+        if (hasBlessing && !blessed)
+            me.battlefield.removeAuraHere(spellTwinSpireBlessing);
+        else if (blessed && !hasBlessing && alive)
+            me.battlefield.castHere(spellTwinSpireBlessing);
+        const superiority = state.superiority(team, zone);
+        foreach (spell; hellfireSuperiority)
+            if (spell != superiority && me.player.auras.find(spell) !is null)
+                me.battlefield.removeAuraHere(spell);
+        if (superiority && alive && me.player.auras.find(superiority) is null)
+            me.battlefield.castHere(superiority);
         const favor = state.favor(team, zone);
         const hasFavor = me.player.auras.find(spellCenarionFavor) !is null;
         if (hasFavor && !favor)
@@ -1284,12 +1783,14 @@ final class ZonePvp
     }
 
     /// `team` took the tower the player was counted at: bonus honor and the quest credit.
-    private void rewardCapture(uint questCredit)
+    private void rewardCapture(uint questCredit, uint honor)
     {
         import dmangos.world.combat.honor : HonorType;
 
-        me.honor.addPoints(captureHonor, HonorType.honorable);
-        me.quests.scriptKillCredit(questCredit, 0);
+        if (honor)
+            me.honor.addPoints(honor, HonorType.honorable);
+        if (questCredit)
+            me.quests.scriptKillCredit(questCredit, 0);
         me.flushPlayerChanges();
     }
 
@@ -1316,7 +1817,31 @@ final class ZonePvp
         foreach (team, shrine; shrineEntries)
             if (entry == shrine)
                 return team != this.team;
+        static if (imported!"dmangos.clientversion".isTbc)
+            foreach (banner; twinSpireBanners)
+                if (entry == banner)
+                {
+                    plantStandard();
+                    return true;
+                }
         return false;
+    }
+
+    /// At Twin Spire Ruins' banner: a battle standard the player carries is planted (if its side's scout gives them).
+    private void plantStandard()
+    {
+        const team = this.team;
+        if (me.player.auras.find(battleStandards[team]) is null || !worldPvp.state.standardsGiven(team))
+            return;
+        me.battlefield.removeAuraHere(battleStandards[team]);
+        services.call!(WorldPvpHost.plantStandard)(StandardPlanted(team));
+    }
+
+    /// `CONDITION_PVP_SCRIPT` (world PvP's own: in `zone`, side `team`, 0 the Alliance, 1 the Horde): Zangarmarsh's
+    /// asks whether the side's field scout gives a battle standard.
+    package(dmangos.world) bool conditionPvpScript(uint zone, uint team)
+    {
+        return zone == zoneZangarmarsh && team <= PvpTeam.max && worldPvp.state.standardsGiven(cast(PvpTeam) team);
     }
 
     /// The player walked into an area trigger: at its side's camp, its Silithyst is turned in. Whether it was a

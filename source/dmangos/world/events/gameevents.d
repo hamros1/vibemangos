@@ -126,8 +126,8 @@ final class EventCalendar
                 if (!site.present(world.invasionHere.invasion)) return false;
         if (isSupplyPile(guid))
             return world.warEffortHere.warEffort.pileUp(guid);
-        if (WorldPvp.follows(guid))
-            return world.worldPvp.state.spawnUp(guid);
+        if (world.worldPvp.follows(guid))
+            return world.worldPvp.spawnUp(guid);
         if (const e = guid in env.worldData.gameObjectGameEvents)
             return gameEvents.spawnIn(*e);
         return true;
@@ -135,7 +135,7 @@ final class EventCalendar
 
     package(dmangos.world) bool eventActivatesObject(uint guid)
     {
-        return WorldPvp.follows(guid) || (world.invasionHere.invasionLayout !is null && guid in world.invasionHere.invasionLayout.objects
+        return world.worldPvp.follows(guid) || (world.invasionHere.invasionLayout !is null && guid in world.invasionHere.invasionLayout.objects
             && world.invasionHere.invasionLayout.objects[guid].present(world.invasionHere.invasion));
     }
 
@@ -290,7 +290,7 @@ final class EventCalendar
     {
         import dmangos.world.events.wareffort : isSupplyPile;
 
-        return (guid in env.worldData.gameObjectGameEvents) !is null || isSupplyPile(guid) || WorldPvp.follows(guid);
+        return (guid in env.worldData.gameObjectGameEvents) !is null || isSupplyPile(guid) || world.worldPvp.follows(guid);
     }
 }
 

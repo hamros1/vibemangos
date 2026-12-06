@@ -1118,7 +1118,10 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         if (auto displaced = auras.displacedBy(aura, values)) // another's that may not stay
             loseAura(displaced, world);
         auto applied = auras.apply(aura, values, isNew, presetStacks);
-        if (isNew && applied.has(AuraType.transform))
+        static if (imported!"dmangos.clientversion".isWotlk)
+            if (isNew && applied.has(AuraType.mirrorImage))
+                mirrorCaster(applied, world);
+        if (isNew && (applied.has(AuraType.transform) || applied.has(AuraType.mirrorImage)))
             refreshLook();
         refreshAuraStats(); // its armor, resistances and attack power at once (Sunder Armor's next blow)
         // Its crowd control at once (CMaNGOS's `SetStunned` as the aura lands), not at its next tick: a stun of a
@@ -1138,7 +1141,8 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
 
     /**
      * The model it shows: its newest transform's (a harmful one first: Hex over a shape it took), else its own
-     * (CMaNGOS's `RestoreDisplayId`); a transform's model is in its amount (`auraapplication.transformLook`).
+     * (CMaNGOS's `RestoreDisplayId`); a transform's model is in its amount (`auraapplication.transformLook`), as a
+     * mirror image's is (its caster's, `mirrorCaster`).
      */
     void refreshLook()
     {
@@ -1148,13 +1152,45 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         bool harmful;
         foreach (aura; auras.list)
             foreach (i; 0 .. 3)
-                if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.transform && aura.amount[i] > 0
-                        && (!harmful || !aura.positive))
+                if ((aura.effects & (1 << i)) && (aura.type(i) == AuraType.transform
+                        || aura.type(i) == AuraType.mirrorImage) && aura.amount[i] > 0 && (!harmful || !aura.positive))
                 {
                     model = aura.amount[i];
                     harmful = !aura.positive;
                 }
         values.set!UNIT_FIELD_DISPLAYID(model > 0 ? cast(uint) model : values.get!UNIT_FIELD_NATIVEDISPLAYID);
+    }
+
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        /// The unit whose looks it wears (aura 247's caster: a mage's Mirror Image), 0 for none.
+        ulong mirrored() const
+        {
+            foreach (aura; auras.list)
+                foreach (i; 0 .. 3)
+                    if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.mirrorImage)
+                        return aura.caster;
+            return 0;
+        }
+
+        /**
+         * `SPELL_AURA_CLONE_CASTER` (247) on it: it wears its caster's model (in the aura's amount, as a transform's),
+         * and `UNIT_FLAG2_MIRROR_IMAGE` (0x10) has the client ask for the rest (`CGUnit_C::RequestMirrorImageData`).
+         */
+        private void mirrorCaster(Aura aura, Map world)
+        {
+            import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS_2;
+
+            enum uint mirrorImageFlag = 0x10;
+            auto caster = world.unit(aura.caster);
+            auto fields = caster.fields;
+            if (fields is null)
+                return;
+            foreach (i; 0 .. 3)
+                if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.mirrorImage)
+                    aura.amount[i] = cast(int) fields.get!UNIT_FIELD_DISPLAYID;
+            values.set!UNIT_FIELD_FLAGS_2(values.get!UNIT_FIELD_FLAGS_2 | mirrorImageFlag);
+        }
     }
 
     /// Its aura goes (it ran out, `expired`, was dispelled or cancelled, or a script took it away): its script, and
@@ -1165,7 +1201,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
 
         auras.remove(aura, values);
         refreshAuraStats(); // its stats back as the aura goes
-        if (aura.has(AuraType.transform))
+        if (aura.has(AuraType.transform) || aura.has(AuraType.mirrorImage))
             refreshLook();
         if (auto caster = world.unit(aura.caster)) // its caster's class rules (Wyvern Sting's poison as it wakes)
             caster.auraEndedOn(world.unitOf(this), aura);
