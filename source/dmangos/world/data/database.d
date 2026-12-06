@@ -18,6 +18,7 @@ import dmangos.world.gm.access : GmAccess;
 import dmangos.auth.accounts : canonicalAccountName, decodeBigNumberHex;
 import dmangos.world.character.store : CharacterOwner, CharacterStatements, DeleteOptions, EquipmentSetRecord,
     GuidCounters, ItemRefundRecord, NameInfo;
+import dmangos.world.character.store : AchievementRecords;
 public import dmangos.world.character.store : GroupMemberRecord, GroupRecord;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.creatures.motion : MotionType, WaypointNode;
@@ -1032,6 +1033,12 @@ interface WorldDatabase
     @Queued @OwnedBy("player") void saveItemRefund(uint player, uint item, uint money, uint extendedCost, uint played);
     /// ditto, no longer refundable
     @Queued @OwnedBy("player") void deleteItemRefund(uint player, uint item);
+    /// `dmangos_achievement`, `dmangos_achievement_progress`: 3.3.5a's achievements of `player`, and its criteria.
+    @DatabaseRead AchievementRecords loadAchievements(uint player);
+    /// ditto: one earned
+    @Queued @OwnedBy("player") void saveAchievement(uint player, uint achievement, uint date);
+    /// ditto: a criterion's progress
+    @Queued @OwnedBy("player") void saveCriterion(uint player, uint criteria, ulong counter, uint date);
     @DatabaseRead string loadPlayerSummons(uint player);
     @Queued @Replaces void savePlayerSummons(uint player, string state);
     /// Update position and active effects atomically when they describe the same transition.
@@ -3961,6 +3968,26 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
     }
 
     void deleteItemRefund(uint player, uint item) { itemRefunds.remove(item); }
+
+    AchievementRecords[uint] achievements; /// `dmangos_achievement` and its progress, by player
+
+    AchievementRecords loadAchievements(uint player)
+    {
+        auto records = achievements.get(player, AchievementRecords.init);
+        return AchievementRecords(records.earned.dup, records.counters.dup, records.moved.dup);
+    }
+
+    void saveAchievement(uint player, uint achievement, uint date)
+    {
+        achievements.require(player).earned[achievement] = date;
+    }
+
+    void saveCriterion(uint player, uint criteria, ulong counter, uint date)
+    {
+        auto records = &achievements.require(player);
+        records.counters[criteria] = counter;
+        records.moved[criteria] = date;
+    }
 
     void saveTalentGroups(uint player, string state)
     {

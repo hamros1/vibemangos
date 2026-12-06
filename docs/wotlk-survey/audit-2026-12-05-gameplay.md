@@ -57,7 +57,14 @@ gives it):
   show, not yet applied), 1.28, 2.22 (limit categories "to have"; "equipped" ones not yet), 2.23, 2.24, 2.25 (arena
   bracket; gold is still charged where the item has a price), 2.26.
 - **Pets:** 2.8 (exotic beasts), 2.9 (no loyalty).
-- **Protocol:** 2.31, 2.36 (login failure 0), 3.25 (`SMSG_UI_TIME`), 3.30 (hover height).
+- **Protocol:** 2.31, 2.36 (login failure 0), 3.24 (the power bars: flag 0x800 and the regeneration rate fields,
+  so the client fills them between the server's values; `SMSG_POWER_UPDATE` not needed), 3.25 (`SMSG_UI_TIME`), 3.30
+  (hover height).
+- **Achievements (3.12, in part):** earned and saved (`dmangos_achievement`, `dmangos_achievement_progress`), shown
+  at login, on inspect, and as they come (`SMSG_ACHIEVEMENT_EARNED`, `SMSG_CRITERIA_UPDATE`), for the criteria the
+  player's state decides (level, skill, quests, spells, items, reputation, honorable kills, other achievements) and
+  creature kills (heroic and 25-player categories only in such an instance). Open: statistics, realm firsts, timed
+  and evented criteria, the other types, and the rewards (titles, items: TrinityCore's `achievement_reward`).
 - **Later the same day:** 1.18 (migration 14: kill credits from `KillCredit1/2`), 1.24 (migration 15: milling and spell
   loot; Northrend's prospecting imported; milling, effect 167 and 157's own loot), 1.25 (one auction of the stacks
   listed), 1.26 (prismatic sockets: effect 156, the socket after the item's own; its gem counts for no bonus), 1.29 (the
@@ -102,7 +109,8 @@ gives it):
   hours of play: its price told, and given back for money, honor, arena points and items; `dmangos_item_refund`; the
   cores' estimate). 1.21 in part, as 2.4.3's (their 3.3.5a tooltips the same): Earth Shield's heal (no internal
   cooldown yet), Lifebloom's bloom (the druid's mana back is left), Ice Lance, Incinerate, Second Wind, Shamanistic
-  Rage's mana. Left: Mirror
+  Rage's mana, Unstable Affliction's backlash, Thrill of the Hunt, The Beast Within, Righteous
+  Defense. Left: Mirror
   Image's looks (its images are not made: auras 226 and 279, effect 93), 3.24 (the client's power prediction).
 
 ## 1. Blocks play, or badly wrong in ordinary play

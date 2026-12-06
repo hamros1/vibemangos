@@ -1,0 +1,387 @@
+/**
+ * 3.3.5a's achievements: what a player has earned, and its criteria's progress. The client's Achievement.dbc and
+ * Achievement_Criteria.dbc say what each needs; the criteria types' meanings are the descriptions the client's data
+ * gives them (type 5 "Reach level 10", 9 "Complete 50 quests", 27 a quest, 34 a spell, 36 an item, 46 "Exalted with
+ * ...", 47 "5 reputations to exalted", 113 "Get 50000 honorable kills", 7 a skill raised, 8 another achievement, 0 a
+ * creature killed). An achievement is earned when its criteria are met: all of them, or its `minimumCriteria` (the
+ * criteria of `sharesCriteria`'s if it names one).
+ *
+ * Not here yet: statistics (the client's category 1 and below, `IsCriteriaStat`) and counters (flag 0x1); realm firsts
+ * (flags 0x100, 0x200); criteria with a start, fail or timer event; the other criteria types; rewards (titles, items).
+ * A dungeon's or raid's kill counts in its heroic or 25-player category only there, in the others only not there
+ * (the categories' names: "Lich King Heroic", "... 25-Player Raid").
+ */
+module dmangos.world.character.achievements;
+
+import dmangos.world.data.clientdata : AchievementCriteriaEntry, AchievementEntry, ClientData;
+
+/// The criteria types tracked (the client's data's descriptions; see the module documentation).
+enum CriteriaType : uint
+{
+    killCreature = 0,
+    reachLevel = 5,
+    reachSkillLevel = 7,
+    completeAchievement = 8,
+    completeQuestCount = 9,
+    completeQuest = 27,
+    learnSpell = 34,
+    ownItem = 36,
+    gainReputation = 46,
+    exaltedReputations = 47,
+    honorableKills = 113,
+}
+
+/// The achievement's flags (Achievement.dbc): a counter (statistic), realm firsts.
+enum uint achievementCounter = 0x1, realmFirstReach = 0x100, realmFirstKill = 0x200;
+
+/// The categories whose kills need a heroic (or 25-player) instance, and those that need a normal one
+/// (Achievement_Category.dbc: "Lich King Heroic", "... 25-Player Raid"; "Lich King Dungeon", "... 10-Player Raid").
+immutable uint[] heroicCategories = [14921, 14923, 14962, 15002, 15042];
+/// ditto
+immutable uint[] normalCategories = [14806, 14922, 14961, 15001, 15041];
+
+/// The statistics' category (Achievement_Category.dbc 1): its achievements are never earned (`IsRealAchievement`).
+enum uint statisticsCategory = 1;
+
+/// The client's data, indexed: the tracked criteria by type, and each achievement's criteria.
+final class AchievementIndex
+{
+    const(AchievementCriteriaEntry)*[][uint] byType;  /// tracked criteria, by type
+    const(AchievementCriteriaEntry)*[][uint] ofAchievement; /// every criterion, by its achievement
+    const(AchievementEntry)*[] earnable; /// the achievements that may be earned here
+
+    this(const ClientData client)
+    {
+        import std.algorithm.searching : canFind;
+        import std.traits : EnumMembers;
+
+        bool[uint] statistic;
+        bool underStatistics(uint category)
+        {
+            foreach (_; 0 .. 8)
+            {
+                if (category == statisticsCategory)
+                    return true;
+                const row = client.achievementCategories.lookup(category);
+                if (row is null || row.parent <= 0)
+                    return false;
+                category = cast(uint) row.parent;
+            }
+            return false;
+        }
+
+        foreach (ref a; client.achievements.rows)
+            if ((a.flags & (achievementCounter | realmFirstReach | realmFirstKill)) || underStatistics(a.category))
+                statistic[a.id] = true;
+            else
+                earnable ~= &a;
+        foreach (ref c; client.achievementCriteria.rows)
+        {
+            ofAchievement[c.achievement] ~= &c;
+            if (c.achievement in statistic || c.startEvent || c.failEvent || c.timerTime)
+                continue;
+            if (![EnumMembers!CriteriaType].canFind(c.type))
+                continue;
+            byType[c.type] ~= &c;
+        }
+    }
+
+    /// The criteria an achievement counts: its own, or those of the one it shares.
+    const(AchievementCriteriaEntry)*[] criteriaOf(const(AchievementEntry)* a) const
+    {
+        if (auto list = (a.sharesCriteria ? a.sharesCriteria : a.id) in ofAchievement)
+            return cast(const(AchievementCriteriaEntry)*[]) *list;
+        return null;
+    }
+}
+
+/// What a criterion's counter must reach (a quantity of 0: once).
+ulong needed(const(AchievementCriteriaEntry)* c) pure nothrow @nogc @safe
+{
+    return c.quantity ? c.quantity : 1;
+}
+
+/// The packed time the client reads (`secsToTimeBitFields`), of a unix time, local.
+uint packedTime(long unixTime)
+{
+    import std.datetime.systime : SysTime, unixTimeToStdTime;
+
+    const t = SysTime(unixTimeToStdTime(unixTime));
+    return (t.year - 2000) << 24 | (t.month - 1) << 20 | (t.day - 1) << 14 | t.dayOfWeek << 11 | t.hour << 6
+        | t.minute;
+}
+
+/// A player's achievements; see the module documentation.
+final class Achievements
+{
+    import dmangos.protocol.achievement : CriterionProgress, EarnedAchievement;
+    import dmangos.protocol.packet : Packet;
+    import dmangos.world.character.player : Player;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
+
+    private WorldEnvironment env;
+    private Player delegate() playerOf;
+    private void delegate(Packet) toSelf, toWatchers;
+    private static AchievementIndex cachedIndex; // (per thread)
+    private uint[uint] earned;     /// achievement → unix time
+    private ulong[uint] counters;  /// criterion → counter
+    private uint[uint] moved;      /// criterion → unix time
+    private bool loaded;
+    private uint sinceScan;
+    private size_t questCount; // (a scan's)
+
+    /// The scan of the criteria the player's state decides, each so often.
+    enum uint scanMs = 5000;
+
+    ///
+    this(WorldEnvironment env, Player delegate() playerOf, void delegate(Packet) toSelf,
+        void delegate(Packet) toWatchers)
+    {
+        this.env = env;
+        this.playerOf = playerOf;
+        this.toSelf = toSelf;
+        this.toWatchers = toWatchers;
+    }
+
+    private AchievementIndex index()
+    {
+        if (cachedIndex is null)
+            cachedIndex = new AchievementIndex(env.clientData);
+        return cachedIndex;
+    }
+
+    /// At login (or after a handoff): what was saved, then what the player meets already, without a toast.
+    void load()
+    {
+        auto player = playerOf();
+        if (player is null || loaded)
+            return;
+        auto records = env.worldDatabase.loadAchievements(player.data.guid);
+        earned = records.earned;
+        counters = records.counters;
+        moved = records.moved;
+        loaded = true;
+        scan(false);
+    }
+
+    /// `SMSG_ALL_ACHIEVEMENT_DATA`'s lists (or another's, for the inspect frame).
+    void lists(out EarnedAchievement[] achievements, out CriterionProgress[] progress) const
+    {
+        foreach (id, date; earned)
+            achievements ~= EarnedAchievement(id, packedTime(date));
+        foreach (id, counter; counters)
+            progress ~= CriterionProgress(id, counter, packedTime(moved.get(id, 0)));
+    }
+
+    /// Each update: the state's criteria, every `scanMs`.
+    void update(uint elapsedMs)
+    {
+        sinceScan += elapsedMs;
+        if (!loaded || sinceScan < scanMs)
+            return;
+        sinceScan = 0;
+        scan(true);
+    }
+
+    /// A creature of `entry` killed with the player's credit, in a heroic (or 25-player) instance or not.
+    void killed(uint entry, bool heroic)
+    {
+        import std.algorithm.searching : canFind;
+
+        if (!loaded)
+            return;
+        bool[uint] touched;
+        foreach (c; index.byType.get(CriteriaType.killCreature, null))
+        {
+            if (c.asset != entry || !mayCount(c.achievement))
+                continue;
+            const a = env.clientData.achievements.lookup(c.achievement);
+            if (a is null || (heroic && normalCategories.canFind(a.category))
+                    || (!heroic && heroicCategories.canFind(a.category)))
+                continue;
+            if (progress(c, counters.get(c.id, 0) + 1, true))
+                touched[c.achievement] = true;
+        }
+        settle(touched, true);
+    }
+
+    /// Whether the player has earned `achievement`.
+    bool has(uint achievement) const
+    {
+        return (achievement in earned) !is null;
+    }
+
+    // The player's side, and not yet earned.
+    private bool mayCount(uint achievement)
+    {
+        import dmangos.world.data.clientdata : Team;
+
+        if (achievement in earned)
+            return false;
+        const a = env.clientData.achievements.lookup(achievement);
+        if (a is null || a.faction < 0)
+            return a !is null;
+        const team = env.clientData.teamForRace(playerOf().data.race);
+        return (a.faction == 0) == (team == Team.horde);
+    }
+
+    // A criterion's counter set (never lowered); whether it moved.
+    private bool progress(const(AchievementCriteriaEntry)* c, ulong value, bool announce)
+    {
+        import dmangos.protocol.achievement : criteriaUpdate;
+
+        const old = counters.get(c.id, 0);
+        if (value <= old)
+            return false;
+        // (a counter past what is needed shows no more)
+        if (old >= needed(c))
+            return false;
+        const now = env.unixTime;
+        counters[c.id] = value;
+        moved[c.id] = cast(uint) now;
+        auto player = playerOf();
+        env.worldDatabase.saveCriterion(player.data.guid, c.id, value, cast(uint) now);
+        if (announce)
+            toSelf(criteriaUpdate(player.guid, CriterionProgress(c.id, value, packedTime(now))));
+        return true;
+    }
+
+    // The achievements whose criteria moved, earned if they are met; then those that count them.
+    private void settle(bool[uint] touched, bool announce)
+    {
+        import dmangos.protocol.achievement : achievementEarned;
+
+        while (touched.length)
+        {
+            bool[uint] next;
+            foreach (ref a; index.earnable)
+            {
+                const counts = a.sharesCriteria ? a.sharesCriteria : a.id;
+                if ((counts !in touched && a.id !in touched) || a.id in earned || !mayCount(a.id) || !met(a))
+                    continue;
+                const now = env.unixTime;
+                earned[a.id] = cast(uint) now;
+                auto player = playerOf();
+                env.worldDatabase.saveAchievement(player.data.guid, a.id, cast(uint) now);
+                if (announce)
+                    toWatchers(achievementEarned(player.guid, a.id, packedTime(now)));
+                // Those that count this one (type 8).
+                foreach (c; index.byType.get(CriteriaType.completeAchievement, null))
+                    if (c.asset == a.id && mayCount(c.achievement) && progress(c, 1, announce))
+                        next[c.achievement] = true;
+            }
+            touched = next;
+        }
+    }
+
+    private bool met(const(AchievementEntry)* a)
+    {
+        const criteria = index.criteriaOf(a);
+        if (criteria.length == 0)
+            return false;
+        size_t done;
+        foreach (c; criteria)
+            if (counters.get(c.id, 0) >= needed(c))
+                ++done;
+        return done >= (a.minimumCriteria ? a.minimumCriteria : criteria.length);
+    }
+
+    // The criteria the player's state decides.
+    private void scan(bool announce)
+    {
+        auto player = playerOf();
+        if (player is null)
+            return;
+        bool[uint] touched;
+        questCount = questCount.max;
+        foreach (type, list; index.byType)
+        {
+            if (type == CriteriaType.killCreature)
+                continue;
+            foreach (c; list)
+                if (mayCount(c.achievement) && progress(c, stateOf(player, c), announce))
+                    touched[c.achievement] = true;
+        }
+        if (!announce) // at login, those met already but not yet earned
+            foreach (ref a; index.earnable)
+                touched[a.id] = true;
+        settle(touched, announce);
+    }
+
+    // What the player's state gives a criterion's counter.
+    private ulong stateOf(Player player, const(AchievementCriteriaEntry)* c)
+    {
+        final switch (cast(CriteriaType) c.type)
+        {
+        case CriteriaType.killCreature:
+            return 0;
+        case CriteriaType.reachLevel:
+            return player.data.level;
+        case CriteriaType.reachSkillLevel:
+            return player.skillRank(c.asset);
+        case CriteriaType.completeAchievement:
+            return has(c.asset) ? 1 : 0;
+        case CriteriaType.completeQuestCount:
+            if (questCount == questCount.max)
+                questCount = player.questsRewarded().length;
+            return questCount;
+        case CriteriaType.completeQuest:
+            return questRewarded(player, c.asset) ? 1 : 0;
+        case CriteriaType.learnSpell:
+            return player.knowsSpell(c.asset) ? 1 : 0;
+        case CriteriaType.ownItem:
+            return player.inventory is null ? 0 : player.inventory.count(c.asset, true);
+        case CriteriaType.gainReputation:
+            return player.reputation is null ? 0 : cast(ulong) max(0, player.reputation.standingWith(c.asset));
+        case CriteriaType.exaltedReputations:
+            return exalted(player);
+        case CriteriaType.honorableKills:
+            static if (imported!"dmangos.clientversion".isWotlk)
+            {
+                import dmangos.world.objects.updatefields : PLAYER_FIELD_LIFETIME_HONORABLE_KILLS;
+
+                return cast(uint) player.values.get!PLAYER_FIELD_LIFETIME_HONORABLE_KILLS;
+            }
+            else
+                return 0;
+        }
+    }
+
+    private static bool questRewarded(Player player, uint quest)
+    {
+        if (quest in player.data.rewardedQuests)
+            return true;
+        if (auto q = quest in player.questStatus)
+            return q.rewarded;
+        return false;
+    }
+
+    // The factions at exalted (42,000 standing and above).
+    private ulong exalted(Player player)
+    {
+        enum int exaltedStanding = 42_000;
+        if (player.reputation is null)
+            return 0;
+        ulong n;
+        foreach (ref f; env.clientData.factions.rows)
+            if (f.reputationListId >= 0 && player.reputation.standingWith(&f) >= exaltedStanding)
+                ++n;
+        return n;
+    }
+
+    private static int max(int a, int b) pure nothrow @nogc @safe
+    {
+        return a > b ? a : b;
+    }
+}
+
+unittest
+{
+    import std.datetime.systime : SysTime;
+    import std.datetime.date : DateTime;
+
+    const t = SysTime(DateTime(2026, 12, 6, 5, 30, 0)).toUnixTime;
+    const bits = packedTime(t);
+    assert(bits >> 24 == 26 && ((bits >> 20) & 0xF) == 11 && ((bits >> 14) & 0x3F) == 5);
+    assert(((bits >> 6) & 0x1F) == 5 && (bits & 0x3F) == 30);
+}

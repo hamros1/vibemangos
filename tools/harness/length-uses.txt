@@ -4,7 +4,7 @@ extractor/assembler.d assembleVmaps 135
 extractor/maps.d convertAdt 224
 loadgen/main.d drive 128
 vmap/bih.d subdivide 149
-world/character/inventory.d canStore 129
+world/character/inventory.d canStore 128
 world/character/loothandlers.d rewardCreatureExperience 132
 world/character/playercreate.d addSpell 161
 world/cluster/regionrecovery.d regionsChanged 122

@@ -368,6 +368,54 @@ struct CurrencyTypeEntry
 
 enum currencyTypeFormat = "niii"; ///
 
+/// 3.3.5a's `Achievement.dbc` (the client's `AchievementRec`, baaronz/decomp): its side (-1 both, 0 Horde, 1
+/// Alliance), map (-1 any), the one it supersedes, points, flags, the criteria needed (0: all), and the achievement whose
+/// criteria it counts (0: its own).
+struct AchievementEntry
+{
+    uint id;
+    int faction;
+    int mapId;
+    uint supersedes;
+    uint category;
+    uint points;
+    uint flags;
+    uint minimumCriteria;
+    uint sharesCriteria;
+}
+
+enum achievementFormat = "niii" ~ "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" ~ "iixix" ~ "xxxxxxxxxxxxxxxxx" ~ "ii"; ///
+
+/// 3.3.5a's `Achievement_Category.dbc`: a category of achievements, and the one it is under (-1: none).
+struct AchievementCategoryEntry
+{
+    uint id;
+    int parent;
+}
+
+enum achievementCategoryFormat = "ni" ~ "xxxxxxxxxxxxxxxxx" ~ "x"; ///
+
+/// 3.3.5a's `Achievement_Criteria.dbc` (`Achievement_CriteriaRec`): its achievement, type, asset and quantity, the
+/// events that start or fail it, its flags and timer.
+struct AchievementCriteriaEntry
+{
+    uint id;
+    uint achievement;
+    uint type;
+    uint asset;
+    uint quantity;
+    uint startEvent;
+    uint startAsset;
+    uint failEvent;
+    uint failAsset;
+    uint flags;
+    uint timerStartEvent;
+    uint timerAsset;
+    uint timerTime;
+}
+
+enum achievementCriteriaFormat = "niiiiiiii" ~ "xxxxxxxxxxxxxxxxx" ~ "iiiix"; ///
+
 /// 3.3.5a's `BarberShopStyle.dbc`: a barber's style of a race and sex: its kind (0 hair, 2 facial hair, 3 skin
 /// colour), its share of the level's price, and the appearance byte it sets (baaronz/decomp `BarberShopStyleRec`).
 struct BarberShopStyleEntry
@@ -1099,6 +1147,12 @@ final class ClientData
         DbcStore!(BarberShopStyleEntry, barberShopStyleFormat) barberShopStyles; /// ditto
     @DbcFile(imported!"dmangos.clientversion".isWotlk ? "SpellRuneCost" : "SpellRuneCost (3.3.5a's only)", false)
         DbcStore!(SpellRuneCostEntry, spellRuneCostFormat) spellRuneCosts; /// ditto
+    @DbcFile(imported!"dmangos.clientversion".isWotlk ? "Achievement" : "Achievement (3.3.5a's only)", false)
+        DbcStore!(AchievementEntry, achievementFormat) achievements; /// 3.3.5a's
+    @DbcFile(imported!"dmangos.clientversion".isWotlk ? "Achievement_Category" : "Achievement_Category (3.3.5a's only)",
+        false) DbcStore!(AchievementCategoryEntry, achievementCategoryFormat) achievementCategories; /// ditto
+    @DbcFile(imported!"dmangos.clientversion".isWotlk ? "Achievement_Criteria" : "Achievement_Criteria (3.3.5a's only)",
+        false) DbcStore!(AchievementCriteriaEntry, achievementCriteriaFormat) achievementCriteria; /// ditto
     @DbcFile(imported!"dmangos.clientversion".isWotlk ? "CurrencyTypes" : "CurrencyTypes (3.3.5a's only)", false)
         DbcStore!(CurrencyTypeEntry, currencyTypeFormat) currencyTypes; /// ditto
     @DbcFile(imported!"dmangos.clientversion".isWotlk ? "MapDifficulty" : "MapDifficulty (3.3.5a's only)", false)

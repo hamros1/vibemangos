@@ -628,9 +628,18 @@ mixin template CharacterLogin()
         {
             talents.restoreGlyphs();
             talents.sendTalentsInfo(); // 3.3.5a's talent frame takes its ranks only from it
-            foreach (extra; imported!"dmangos.protocol.login".wotlkLoginExtras(env.worldData.clientCacheVersion(),
-                    dungeons.raidDifficultyOf(player.guid), groups.of(player.guid) !is null))
-                deliver(extra);
+            achievements.load();
+            {
+                import dmangos.protocol.achievement : allAchievementData, CriterionProgress, EarnedAchievement;
+
+                EarnedAchievement[] earned;
+                CriterionProgress[] progress;
+                achievements.lists(earned, progress);
+                foreach (extra; imported!"dmangos.protocol.login".wotlkLoginExtras(env.worldData.clientCacheVersion(),
+                        dungeons.raidDifficultyOf(player.guid), groups.of(player.guid) !is null,
+                        allAchievementData(player.guid, earned, progress)))
+                    deliver(extra);
+            }
             bags.sendEquipmentSets();
         }
         deliver(reputations.initialReputations());

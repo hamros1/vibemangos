@@ -1864,6 +1864,39 @@ private:
             values.set!PLAYER_FIELD_MOD_MANA_REGEN(perFive + spirit);
             values.set!PLAYER_FIELD_MOD_MANA_REGEN_INTERRUPT(perFive + spirit * kept / 100.0f);
         }
+        static if (imported!"dmangos.clientversion".isWotlk)
+            setPowerRegenFields();
+    }
+
+    /**
+     * 3.3.5a: the rates its client shows each power at between the server's values, a second (`UNIT_FIELD_POWER_REGEN_
+     * FLAT_MODIFIER`), and while regeneration is interrupted (`..._INTERRUPTED_FLAT_MODIFIER`: mana for five seconds
+     * after its own cast; the others in combat), with `UNIT_FLAG2_REGENERATE_POWER` (0x800) on: the client's
+     * `CGUnit_C::DoPowerRegen` (baaronz/decomp). The rates are `regenerate`'s and `regeneratePowerSmoothly`'s.
+     */
+    static if (imported!"dmangos.clientversion".isWotlk)
+    private void setPowerRegenFields()
+    {
+        import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS_2, UNIT_FIELD_POWER_REGEN_FLAT_MODIFIER,
+            UNIT_FIELD_POWER_REGEN_INTERRUPTED_FLAT_MODIFIER;
+
+        enum uint regeneratePower = 0x800, runicPower = imported!"dmangos.world.core.defines".runicPower;
+        values.set!UNIT_FIELD_FLAGS_2(values.get!UNIT_FIELD_FLAGS_2 | regeneratePower);
+        const perFive = (auras.totalByMisc(AuraType.modPowerRegen, Power.mana) + stats.manaPer5) / 5.0f;
+        const spirit = spiritManaPerSecond() * powerRegenFactor(Power.mana);
+        const kept = min(max(auras.total(AuraType.modManaRegenInterrupt), 0), 100);
+        float[7] rates = 0, interrupted = 0;
+        rates[Power.mana] = perFive + spirit;
+        interrupted[Power.mana] = perFive + spirit * kept / 100.0f;
+        rates[Power.energy] = interrupted[Power.energy] = 10 * powerRegenFactor(Power.energy);
+        rates[Power.rage] = -12.5f * powerRegenFactor(Power.rage); // out of combat only
+        if (data.classId == imported!"dmangos.world.core.defines".deathKnight)
+            rates[runicPower] = -15; // tenths, out of combat only
+        foreach (i; 0 .. rates.length)
+        {
+            values.set!UNIT_FIELD_POWER_REGEN_FLAT_MODIFIER(i, rates[i]);
+            values.set!UNIT_FIELD_POWER_REGEN_INTERRUPTED_FLAT_MODIFIER(i, interrupted[i]);
+        }
     }
 
     /// Write the derived stats and clamp health and powers to the new maxima.

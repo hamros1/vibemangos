@@ -744,6 +744,10 @@ enum Opcode : uint
     CMSG_CALENDAR_GET_NUM_PENDING = 0x447,
     SMSG_CALENDAR_SEND_NUM_PENDING = 0x448,
     SMSG_PHASE_SHIFT_CHANGE = 0x47C, /// 3.3.5a: the player's phases (one bit each)
+    SMSG_ACHIEVEMENT_EARNED = 0x468,           /// 3.3.5a's: a player earned an achievement
+    SMSG_CRITERIA_UPDATE = 0x46A,              /// ditto: a criterion's progress
+    CMSG_QUERY_INSPECT_ACHIEVEMENTS = 0x46B,   /// ditto: another player's, for the inspect frame
+    SMSG_RESPOND_INSPECT_ACHIEVEMENTS = 0x46C, /// ditto: the answer
     SMSG_ALL_ACHIEVEMENT_DATA = 0x47D,
     SMSG_HIGHEST_THREAT_UPDATE = 0x482, /// 3.3.5a's: a creature's threat list, and its new victim
     SMSG_THREAT_UPDATE = 0x483,         /// ditto: its threat list

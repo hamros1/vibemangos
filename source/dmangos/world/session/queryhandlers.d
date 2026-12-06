@@ -149,6 +149,25 @@ final class Queries
             cast(uint) item.inventoryType));
     }
 
+    /// 3.3.5a: the inspect frame's achievements of a player here (`SMSG_RESPOND_INSPECT_ACHIEVEMENTS`).
+    @Handles(Opcode.CMSG_QUERY_INSPECT_ACHIEVEMENTS, WorldState.inWorld)
+    void handleQueryInspectAchievements(const imported!"dmangos.protocol.achievement".ClientQueryInspectAchievements
+        request)
+    {
+        static if (imported!"dmangos.clientversion".isWotlk)
+        {
+            import dmangos.protocol.achievement : CriterionProgress, EarnedAchievement, inspectAchievements;
+
+            auto other = players.onlinePlayer(request.guid);
+            if (other is null || other.player is null || other.achievements is null)
+                return;
+            EarnedAchievement[] earned;
+            CriterionProgress[] progress;
+            other.achievements.lists(earned, progress);
+            me.deliver(inspectAchievements(request.guid, earned, progress));
+        }
+    }
+
     /// The client inspects a player: one it may not attack, within 28 yards, is shown (`SMSG_INSPECT`).
     @Handles(Opcode.CMSG_INSPECT, WorldState.inWorld)
     void handleInspect(const ClientGuid request)
