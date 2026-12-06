@@ -271,3 +271,261 @@ struct NetherwebVictim
             me.summon(victims[me.random(cast(uint) victims.length)], me.location, 60_000);
     }
 }
+
+/**
+ * A Dragonmaw peon of Shadowmoon Valley ("A Slow Death", 11020): served poisoned mutton (40468, its dummy at the
+ * peon), it walks to the mutton (185893) half a second on, says one of five lines, eats two seconds after arriving
+ * (its mutton put away, the eat emote), and dies three seconds after that, to the player's credit (23209). Times and
+ * texts are the cores' estimate (ScriptDevAI's `npc_dragonmaw_peon`).
+ */
+@creature("npc_dragonmaw_peon")
+struct DragonmawPeon
+{
+    // own timers: a scene's pauses, not abilities in a fight
+    enum Step : ubyte { walk, eat, poisoned }
+    enum uint servingMutton = 40_468, mutton = 185_893, credit = 23_209, emoteEat = 7;
+    enum int firstLine = -1_000_656; // (five lines: up from this)
+    enum uint atMutton = 1;
+
+    Schedule!Step steps;
+    EntityRef server;
+
+    void on(ref CreatureContext me, const ref SpellHit e)
+    {
+        if (e.spell != servingMutton || server || !e.caster.isPlayer)
+            return;
+        server = e.caster;
+        steps.after(Step.walk, 500.msecs);
+    }
+
+    void on(ref CreatureContext me, const ref MovementDone e)
+    {
+        if (e.point != atMutton || !server)
+            return;
+        me.say(firstLine + cast(int) me.random(5), server);
+        steps.after(Step.eat, 2.seconds);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        final switch (step)
+        {
+        case Step.walk:
+            Location at;
+            const food = me.objectNearby(mutton, 30);
+            if (food && me.locationOf(food, at))
+                me.moveTo(at, atMutton);
+            else
+                server = EntityRef.init;
+            return;
+        case Step.eat:
+            me.equip(0);
+            me.emote(emoteEat);
+            steps.after(Step.poisoned, 3.seconds);
+            return;
+        case Step.poisoned:
+            if (server)
+                me.killCredit(server, credit);
+            me.die();
+            return;
+        }
+    }
+}
+
+/**
+ * A disobedient Dragonmaw peon of Shadowmoon Valley (the Booterang, 40742): idle and angry it grows defiant
+ * (40735) every six to ten seconds out of a fight, now and then grumbling (one time in five each line); struck by a
+ * player's Booterang it says one of six lines, faces the player, is cleared (40762) and made harmless (faction 62),
+ * and three seconds on walks to its work post (23308, within 60 yards) and gets back to work: the player's credit
+ * (23311), a working peon (22252) that leaves in a minute and a half. In a fight it kicks and sunders. Times, texts
+ * and odds are the cores' estimate (ScriptDevAI's `npc_disobedient_dragonmaw_peon`); the cores' credit goes to the
+ * player's group too, ours to the player.
+ */
+@creature("npc_disobedient_dragonmaw_peon")
+struct DisobedientDragonmawPeon
+{
+    // own timers: out of a fight (its temper, a pause before it walks), not abilities in one
+    enum Step : ubyte { angry, toWork }
+    enum uint booterang = 40_742, lazy_ = 40_732, defiant = 40_735, clearAll = 40_762, whacked = 62;
+    enum uint workPost = 23_308, credit = 23_311, workingPeon = 22_252, emoteWorking = 233, atWork = 1;
+    enum int idle1 = -1_001_285, idle2 = -1_001_286, firstBooterang = -1_001_292; // (six: up from this)
+
+    static immutable Ability[] abilities = [
+        { label: "kick", spell: 34_802, first: span(5000, 10_000), every: span(12_000, 24_000) },
+        { label: "sunder", spell: 15_572, first: span(3000, 9000), every: span(12_000, 18_000) },
+    ];
+    Abilities!abilities casts;
+    Schedule!Step steps;
+    EntityRef booted;
+
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        steps.after(Step.angry, me.hasAura(me.self, lazy_) ? 0.seconds : (6000 + me.random(4001)).msecs);
+    }
+
+    void on(ref CreatureContext me, const ref SpellHit e)
+    {
+        if (e.spell != booterang || !e.caster.isPlayer || booted)
+            return;
+        booted = e.caster;
+        me.say(firstBooterang + cast(int) me.random(6), booted);
+        me.face(booted);
+        me.castSelf(clearAll, true);
+        me.setFaction(whacked);
+        steps.cancel(Step.angry);
+        steps.after(Step.toWork, 3.seconds);
+    }
+
+    void on(ref CreatureContext me, const ref MovementDone e)
+    {
+        if (e.point == atWork && booted)
+            backToWork(me);
+    }
+
+    /// At its post (or where it stands, with none near): the credit, and the peon goes back to work.
+    void backToWork(ref CreatureContext me)
+    {
+        if (const post = me.creatureNearby(workPost, 10))
+            me.face(post);
+        me.killCredit(booted, credit);
+        booted = EntityRef.init;
+        me.changeEntry(workingPeon);
+        me.emoteState(emoteWorking);
+        me.despawn(90_000);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        final switch (step)
+        {
+        case Step.angry:
+            if (!me.inCombat && !booted)
+            {
+                me.castSelf(defiant);
+                if (const pick = me.random(5))
+                {
+                    if (pick == 1)
+                        me.say(idle2);
+                }
+                else
+                    me.say(idle1);
+            }
+            steps.after(Step.angry, (6000 + me.random(4001)).msecs);
+            return;
+        case Step.toWork:
+            Location at;
+            const post = me.creatureNearby(workPost, 60);
+            if (post && me.locationOf(post, at))
+            {
+                Location here = me.location;
+                const dx = here.x - at.x, dy = here.y - at.y;
+                const d = (dx * dx + dy * dy) ^^ 0.5f;
+                if (d > 5)
+                    at = Location(at.x + dx / d * 5, at.y + dy / d * 5, at.z);
+                me.moveTo(at, atWork);
+            }
+            else
+                backToWork(me);
+            return;
+        }
+    }
+}
+
+/**
+ * A nether ray: Nether Shock (35334) at once and every five seconds; Drain Mana (17008) at a victim with mana, two
+ * seconds in and every ten to fifteen; Tail Sting (36659) at one without, nine to eleven seconds in and every sixteen
+ * to seventeen. Spells and times are the cores' estimate (ScriptDevAI's `npc_nether_ray`); "with mana" is ours, by
+ * class (a warrior or a rogue has none).
+ */
+@creature("npc_nether_ray")
+struct NetherRay
+{
+    static immutable Ability[] abilities = [
+        { label: "shock", spell: 35_334, first: span(0), every: span(5000) },
+        { label: "drain", spell: 17_008, first: span(2000), every: span(10_000, 15_000),
+          when: When(Who.always, UnitTest.init, 0, 0, false, false, "victimHasMana") },
+        { label: "sting", spell: 36_659, first: span(9000, 11_000), every: span(16_000, 17_000),
+          when: When(Who.always, UnitTest.init, 0, 0, false, false, "victimHasNoMana") },
+    ];
+    Abilities!abilities casts;
+
+    bool victimHasMana(ref CreatureContext me)
+    {
+        enum ubyte warrior = 1, rogue = 4;
+        const c = me.classOf(me.victim);
+        return c != warrior && c != rogue;
+    }
+
+    bool victimHasNoMana(ref CreatureContext me)
+    {
+        return !victimHasMana(me);
+    }
+}
+
+/**
+ * An Apexis flayer of Blade's Edge: in a fight Rend (13443) and Shred Armor (40770); out of one, every fifteen to
+ * twenty seconds it goes to the nearest crystal (19656, within 15 yards) and strikes it four times (33334, 2.4
+ * seconds apart), then wanders home. Spells and times are the cores' estimate (ScriptDevAI's `npc_apexis_flayer`,
+ * from its EventAI's).
+ */
+@creature("npc_apexis_flayer")
+struct ApexisFlayer
+{
+    // own timers: out of a fight (its idle strikes at a crystal), not abilities in one
+    enum Step : ubyte { idle, strike }
+    enum uint crystal = 19_656, unarmed = 33_334, atCrystal = 1;
+
+    static immutable Ability[] abilities = [
+        { label: "rend", spell: 13_443, first: span(8300, 13_300), every: span(22_000, 26_000) },
+        { label: "shred", spell: 40_770, first: span(4200, 6200), every: span(28_100, 31_600) },
+    ];
+    Abilities!abilities casts;
+    Schedule!Step steps;
+    uint strikes;
+
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        steps.after(Step.idle, (15_000 + me.random(5001)).msecs);
+    }
+
+    void on(ref CreatureContext me, const ref Reset e)
+    {
+        strikes = 0;
+        steps.cancel(Step.strike);
+        steps.after(Step.idle, (15_000 + me.random(5001)).msecs);
+    }
+
+    void on(ref CreatureContext me, const ref MovementDone e)
+    {
+        if (e.point == atCrystal && !me.inCombat)
+            steps.after(Step.strike, 1.msecs);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        if (me.inCombat)
+            return;
+        final switch (step)
+        {
+        case Step.idle:
+            Location at;
+            const near = me.creatureNearby(crystal, 15);
+            if (near && me.locationOf(near, at))
+                me.moveTo(at, atCrystal);
+            else
+                steps.after(Step.idle, (15_000 + me.random(5001)).msecs);
+            return;
+        case Step.strike:
+            if (strikes++ < 4)
+            {
+                me.castSelf(unarmed);
+                steps.after(Step.strike, 2400.msecs);
+                return;
+            }
+            strikes = 0;
+            me.sendHome();
+            steps.after(Step.idle, (15_000 + me.random(5001)).msecs);
+            return;
+        }
+    }
+}

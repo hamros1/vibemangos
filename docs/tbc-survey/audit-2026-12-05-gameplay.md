@@ -81,9 +81,11 @@ Fixed:
 - 3.3 in part: the draenei's, blood elves' and Shattrath's guards (the Aldor and Scryer guards don't banish the
   other order's players); the towns' air force (`npc_air_force_bots`, 618 spawns: alarm bots, guard posts and trip
   wires call flying guards on a player their side is at war with; pairs and numbers the cores' estimate); Ammen
-  Vale's draenei survivors, Bloodmyst's webbed creatures, Terokkar's Netherweb victims (the cores' lists and odds).
-  Eleven of the 107 script names. 1.5's command 51 (14 rows) changes a CMaNGOS formation's
-  shape or spread; ours are fixed by `spawn_group_formation`, so it stays open.
+  Vale's draenei survivors, Bloodmyst's webbed creatures, Terokkar's Netherweb victims (the cores' lists and odds),
+  Shadowmoon's Dragonmaw peons ("A Slow Death") and disobedient peons (the Booterang), nether rays, Apexis flayers.
+  Fifteen of the 105 unwritten script names; the rest need more (burster worms' submerging, the felboars' tuber
+  whistle, escorts and events). 1.5's command 51 (14 rows) changes a CMaNGOS formation's shape or spread; ours are
+  fixed by `spawn_group_formation`, so it stays open.
 
 - 3.2 in part, in world PvP's cluster service beside the Eastern Plaguelands' towers, each capture point by its own
   template's data (radius, superiority, times, neutral band, bar):
