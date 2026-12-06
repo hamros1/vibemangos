@@ -443,9 +443,9 @@ struct NetherRay
     static immutable Ability[] abilities = [
         { label: "shock", spell: 35_334, first: span(0), every: span(5000) },
         { label: "drain", spell: 17_008, first: span(2000), every: span(10_000, 15_000),
-          when: When(Who.always, UnitTest.init, 0, 0, false, false, "victimHasMana") },
+          when: check("victimHasMana") },
         { label: "sting", spell: 36_659, first: span(9000, 11_000), every: span(16_000, 17_000),
-          when: When(Who.always, UnitTest.init, 0, 0, false, false, "victimHasNoMana") },
+          when: check("victimHasNoMana") },
     ];
     Abilities!abilities casts;
 
@@ -528,4 +528,165 @@ struct ApexisFlayer
             return;
         }
     }
+}
+
+/**
+ * The Shattered Sun Offensive's marksmen and warriors on the Isle of Quel'Danas: each, as it comes into the world,
+ * takes one of four looks (a blood elf or a draenei, a man or a woman: its relay script's transforms, by the Sun's
+ * Reach phase); a marksman neither moves nor strikes in a fight (it shoots). The relays and odds are the cores'
+ * estimate (ScriptDevAI's `npc_shattered_sun_marksman`, `npc_shattered_sun_warrior`); the marksmen's practice
+ * shots at the targets, which their relay scripts' facing starts, are not here.
+ */
+@creature("npc_shattered_sun_marksman", "npc_shattered_sun_warrior")
+struct ShatteredSunFighter
+{
+    enum uint marksman = 24_938;
+    static immutable int[4] marksmanLooks = [2_493_801, 2_493_802, 2_493_803, 2_493_804];
+    static immutable int[4] warriorLooks = [2_511_502, 2_511_501, 2_511_504, 2_511_503];
+
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        const isMarksman = me.entryOf(me.self) == marksman;
+        if (isMarksman)
+        {
+            me.combatMovement(false);
+            me.melee(false);
+        }
+        me.relay((isMarksman ? marksmanLooks : warriorLooks)[me.random(4)]);
+    }
+}
+
+/**
+ * A Dawnblade blood knight of the Isle of Quel'Danas: Seal of Wrath (45095) on itself, Judgement of Wrath (45337)
+ * at its victim while sealed, Holy Light (13952) on itself below half health. Spells and times are the cores'
+ * estimate (ScriptDevAI's `npc_dawnblade_blood_knight`); theirs heals the most hurt friend and spends the seal with
+ * the judgement, and the knights of Dawnstar Village spar with each other, which is not here.
+ */
+@creature("npc_dawnblade_blood_knight")
+struct DawnbladeBloodKnight
+{
+    enum uint sealOfWrath = 45_095;
+
+    static immutable Ability[] abilities = [
+        { label: "seal", spell: sealOfWrath, aim: Aim.self, first: span(5000, 10_000), every: span(15_000, 25_000) },
+        { label: "judgement", spell: 45_337, first: span(10_000, 20_000), every: span(25_000, 30_000),
+          when: check("sealed") },
+        { label: "heal", spell: 13_952, aim: Aim.self, first: span(0), every: span(16_000, 24_000),
+          when: healthBelow(50) },
+    ];
+    Abilities!abilities casts;
+
+    bool sealed(ref CreatureContext me)
+    {
+        return me.hasAura(me.self, sealOfWrath);
+    }
+}
+
+/**
+ * A Razorthorn ravager: Rend (13443) and Ravage (33781). Spells and times are the cores'
+ * estimate (ScriptDevAI's `npc_razorthorn_ravager`); charmed, theirs digs up a Razorthorn root at a mound, which is
+ * not here.
+ */
+@creature("npc_razorthorn_ravager")
+struct RazorthornRavager
+{
+    static immutable Ability[] abilities = [
+        { label: "rend", spell: 13_443, first: span(10_000, 15_000), every: span(15_000, 20_000) },
+        { label: "ravage", spell: 33_781, first: span(5000, 9000), every: span(8000, 12_000) },
+    ];
+    Abilities!abilities casts;
+}
+
+/**
+ * Outland's burster worms (crust bursters, tunnelers, sand worms, bone sifters and their kin): unseen in the ground
+ * (Submerged, 37751, and their kind's bore passive) until a fight, when they burst out (Stand, 37752; Crust Burst,
+ * 33922) and two seconds on can be struck and bite. Rooted, they Bore (32738) at once and every 45 seconds (not the
+ * marauding bursters, sand worms, Fulgorge or greater crust bursters), spit their poison at a player out of reach,
+ * enrage (tunnelers, Nethermine bursters) or sweep (sand worms). Spells, kinds and times are the cores' estimate
+ * (ScriptDevAI's `npc_burster_worm`); theirs also dive and come up beside a victim who keeps out of reach, which is
+ * not here.
+ */
+@creature("npc_burster_worm")
+struct BursterWorm
+{
+    // own timers: its emergence, a pause before it bites, not an ability
+    enum Step : ubyte { emerged }
+    enum uint submerged = 37_751, stand = 37_752, crustBurst = 33_922, submergeVisual = 33_928;
+    enum : uint
+    {
+        crustBurster = 16_844, maraudingBurster = 16_857, tunneler = 16_968, sandWorm = 17_075, fulgorge = 18_678,
+        greaterCrustBurster = 21_380, boneCrawler = 21_849, haishulud = 22_038, boneSifter = 22_466,
+        matureBoneSifter = 22_482, nethermineBurster = 23_285,
+    }
+
+    static immutable Ability[] abilities = [
+        { label: "bore", spell: 32_738, first: span(5000), every: span(45_000), when: check("bores") },
+        { label: "enrage", spell: 32_714, aim: Aim.self, first: span(12_000, 17_000), every: span(12_000, 17_000),
+          when: check("enrages") },
+        { label: "sweep", spell: 30_732, first: span(5000, 15_000), every: span(15_000, 25_000), when: check("sweeps") },
+        { label: "spit", spell: 31_747, aim: Aim.randomPlayer, first: span(4000), every: span(2500),
+          when: check("spitsPoison") },
+        { label: "poison spit", spell: 32_330, aim: Aim.randomPlayer, first: span(4000), every: span(2500),
+          when: check("spitsFulgorge") },
+        { label: "worm blast", spell: 31_378, aim: Aim.randomPlayer, first: span(4000), every: span(2500),
+          when: check("blasts") },
+    ];
+    Abilities!abilities casts;
+    Schedule!Step steps;
+
+    uint kind(ref CreatureContext me) { return me.entryOf(me.self); }
+
+    /// Its kind's bore passive (unseen in the ground).
+    uint borePassive(ref CreatureContext me)
+    {
+        switch (kind(me))
+        {
+        case crustBurster, maraudingBurster, fulgorge: return 34_038;
+        case haishulud: return 38_885;
+        case boneCrawler, boneSifter, matureBoneSifter: return 37_989;
+        default: return 29_147;
+        }
+    }
+
+    void submerge(ref CreatureContext me)
+    {
+        me.combatMovement(false);
+        me.melee(false);
+        me.castSelf(submerged, true);
+        const passive = borePassive(me);
+        if (!me.hasAura(me.self, passive))
+            me.castSelf(passive, true);
+    }
+
+    void on(ref CreatureContext me, const ref Spawned e) { submerge(me); }
+    void on(ref CreatureContext me, const ref Reset e) { submerge(me); }
+
+    void on(ref CreatureContext me, const ref EnteredCombat e)
+    {
+        me.removeAura(me.self, submergeVisual);
+        me.removeAura(me.self, borePassive(me));
+        me.removeAura(me.self, submerged);
+        me.castSelf(stand, true);
+        me.castSelf(crustBurst, true);
+        steps.after(Step.emerged, 2.seconds);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        me.unitFlags(UnitFlag.uninteractible, false);
+        me.melee(true);
+    }
+
+    bool outOfReach(ref CreatureContext me) { return me.victim && !me.inMeleeReach(me.victim); }
+
+    bool bores(ref CreatureContext me)
+    {
+        const k = kind(me);
+        return k != maraudingBurster && k != sandWorm && k != fulgorge && k != greaterCrustBurster;
+    }
+    bool enrages(ref CreatureContext me) { return kind(me) == tunneler || kind(me) == nethermineBurster; }
+    bool sweeps(ref CreatureContext me) { return kind(me) == sandWorm; }
+    bool spitsPoison(ref CreatureContext me) { return kind(me) != fulgorge && kind(me) != sandWorm && outOfReach(me); }
+    bool spitsFulgorge(ref CreatureContext me) { return kind(me) == fulgorge && outOfReach(me); }
+    bool blasts(ref CreatureContext me) { return kind(me) == sandWorm && outOfReach(me); }
 }
