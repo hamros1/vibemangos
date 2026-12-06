@@ -451,6 +451,10 @@ final class Procs
             return false;
         case AuraType.modMeleeHaste: // Blade Flurry, Flurry
             return me.classRules.hasteProc(aura, i, hit, other, casts);
+        case AuraType.raidProcFromChargeWithValue: // Prayer of Mending: it heals, then jumps (its charges go with it)
+            static if (imported!"dmangos.clientversion".isTbc)
+                me.classRules.prayerOfMending(aura);
+            return false;
         default:
             return aura.charges != 0; // a proc that only counts (`HandleNULLProc`): a charge goes
         }

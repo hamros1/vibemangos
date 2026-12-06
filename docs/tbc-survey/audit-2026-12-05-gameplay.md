@@ -62,10 +62,10 @@ Fixed:
   as EventAI's) and 52 (the creature's top gossip menu; a stand-in on another node keeps its template's), the cores'
   rules.
 
-- 1.11 in part, by their tooltips: Earth Shield's heal on each blow taken, Lifebloom's bloom as it ends, Steady Shot
-  (base weapon damage, a fifth of the ranged attack power, more at a dazed target), Envenom (the caster's Deadly
-  Poison doses, one a combo point), Ice Lance's triple damage at a frozen target, Incinerate's more under
-  Immolate, Arcane Blast's stacking aura, Second Wind at another's stun or root, Shamanistic
+- 1.11 done (every ability it names), by their tooltips: Earth Shield's heal on each blow taken, Lifebloom's
+  bloom as it ends, Steady Shot (base weapon damage, a fifth of the ranged attack power, more at a dazed target),
+  Envenom (the caster's Deadly Poison doses, one a combo point), Ice Lance's triple damage at a frozen target,
+  Incinerate's more under Immolate, Arcane Blast's stacking aura, Second Wind at another's stun or root, Shamanistic
   Rage's mana (30% of the attack power a blow), Unstable Affliction's backlash at its dispeller (a player
   warlock's), Thrill of the Hunt, The Beast Within, Righteous Defense,
   Molten Fury, Soul Leech, Master of Subtlety, Kill Command, Seal of Vengeance's and Seal of Blood's procs and
@@ -73,9 +73,14 @@ Fixed:
   Vampiric Touch's party mana (34919, of the priest's shadow damage to its target), Mangle's 30% more to Shred and
   bleeds, Aspect of the Viper's mana (scaled by the mana missing: our reading of its tooltip), Lightning Overload,
   Seed of Corruption's explosion (on a creature; a seeded player's damage is not counted yet), Reflective Shield (its
-  share of what Power Word: Shield absorbs from a melee swing or a spell, as 33619 at the attacker). The 2.4.3 guards'
-  script names (3.3: seven of 107). The heal
-  and the bloom are their holder's casts (the cores cast them as the shaman's and the druid's).
+  share of what Power Word: Shield absorbs from a melee swing or a spell, as 33619 at the attacker), Prayer of Mending
+  (its heal at the first damage, then a jump to a group member within its radius, a charge fewer; the jumps are cast
+  by the one struck, so the priest's one-target rule holds only for the first). Earth Shield's heal and Lifebloom's
+  bloom are their holder's casts (the cores cast them as the shaman's and the druid's).
+
+- 3.3 in part: the draenei's, blood elves' and Shattrath's guards (seven of the 107 script names; the Aldor and
+  Scryer guards don't banish the other order's players). 1.5's command 51 (14 rows) changes a CMaNGOS formation's
+  shape or spread; ours are fixed by `spawn_group_formation`, so it stays open.
 
 - 3.2 in part, in world PvP's cluster service beside the Eastern Plaguelands' towers, each capture point by its own
   template's data (radius, superiority, times, neutral band, bar):

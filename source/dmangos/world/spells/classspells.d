@@ -2629,6 +2629,51 @@ final class ClassRules
         castCustom(spell, targets, CustomValues.init);
     }
 
+    /**
+     * Prayer of Mending (2.4.3, 3.3.5a): "Places a spell on the target that heals them for $s1 the next time they
+     * take damage. When the heal occurs, Prayer of Mending jumps to a raid member within $41635a1 yards. Jumps up
+     * to $n times and lasts $41635d after each jump" (its tooltip): this player, struck with `aura` (41635) on it,
+     * is healed its amount (33110), and the aura goes on, a charge fewer, to a random member of its group or raid
+     * near it. (The jumps are cast by the one struck, so the priest's "one target at a time" is not kept past the
+     * first.)
+     */
+    package(dmangos.world) void prayerOfMending(Aura aura)
+    {
+        import std.algorithm.searching : canFind;
+        import std.random : uniform;
+
+        enum uint mendingHeal = 33_110, mending = 41_635;
+        const heal = aura.amount[0], left = aura.charges, by = aura.spell;
+        if (me.player.auras.list.canFind!(a => a is aura))
+            me.auras.removeAura(aura);
+        castCustom(mendingHeal, me.player.guid, CustomValues.first(heal));
+        if (left <= 1)
+            return;
+        import dmangos.world.spells.casting : radius;
+
+        const r = radius(*by, 0, env.clientData);
+        ulong[] near;
+        foreach (who; me.map.near(me.player.position, r))
+        {
+            const guid = who.character.guid;
+            if (guid != me.player.guid && who.character.alive && groups.sameGroup(me.player.guid, guid)
+                    && who.character.position.distanceSq(me.player.position) <= r * r)
+                near ~= guid;
+        }
+        if (near.length == 0)
+            return;
+        const next = near[uniform(0, near.length, me.map.random)];
+        castCustom(mending, next, CustomValues.first(heal));
+        if (auto unit = me.map.unit(next))
+            if (unit.kind == UnitKind.player && unit.session.player !is null)
+                foreach (a; unit.session.player.auras.list)
+                    if (a.spell.id == mending && a.caster == me.player.guid)
+                    {
+                        a.charges = cast(typeof(a.charges))(left - 1);
+                        unit.session.player.auras.showCharges(a, unit.session.player.values);
+                    }
+    }
+
     /// 3.3.5a's Hot Streak: its spells' crits in a row.
     private uint critsInARow;
 
