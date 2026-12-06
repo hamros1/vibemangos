@@ -1219,3 +1219,206 @@ struct NagrandCaptive
 
     void on(ref CreatureContext me, const ref Died e) { escort.fail(me); }
 }
+
+/**
+ * Isla Starmane of Terokkar ("Escape from Firewing Point!", 10051 Alliance, 10052 Horde): caged, she calls for help
+ * now and then; a player who takes her quest opens her cage (182794) and she leads them out, a pause at 6, their and
+ * their group's credit at 61, a wave at 67, and away in travel form (32447). In a fight: Entangling Roots (33844),
+ * Moonfire (15798), Wrath (9739). Points, texts, spells and times are the cores' estimate (ScriptDevAI's
+ * `npc_isla_starmane`, whose own note calls them unverified).
+ */
+@creature("npc_isla_starmane")
+struct IslaStarmane
+{
+    // own timers: her calls from the cage, not abilities in a fight
+    enum Step : ubyte { call }
+    enum uint questAlliance = 10_051, questHorde = 10_052, cage = 182_794, travelForm = 32_447, emoteWave = 3;
+    enum int letsGo = -1_000_632, ready = -1_000_633, doThis = -1_000_634;
+    static immutable int[3] calls = [-1_000_629, -1_000_630, -1_000_631];
+
+    static immutable Ability[] abilities = [
+        { label: "roots", spell: 33_844, first: span(100), every: span(8000, 16_000) },
+        { label: "moonfire", spell: 15_798, first: span(1600), every: span(6000, 12_000) },
+        { label: "wrath", spell: 9739, first: span(2000), every: span(2000) },
+    ];
+    Abilities!abilities casts;
+    Schedule!Step steps;
+    Escort escort;
+
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        me.unitFlags(UnitFlag.immuneToNpc, true);
+        steps.after(Step.call, (20_000 + me.random(20_001)).msecs);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        if (!escort.active)
+            me.say(calls[me.random(3)]);
+        steps.after(Step.call, (30_000 + me.random(30_001)).msecs);
+    }
+
+    void on(ref CreatureContext me, const ref QuestAccepted e)
+    {
+        if ((e.quest != questAlliance && e.quest != questHorde) || escort.active)
+            return;
+        me.setFaction(e.quest == questAlliance ? EscortFaction.allianceNeutralActive
+            : EscortFaction.hordeNeutralActive);
+        me.unitFlags(UnitFlag.immuneToNpc, false);
+        me.say(letsGo);
+        if (const door = me.objectNearby(cage, 10))
+            me.useObject(door);
+        escort.start(me, e.player, e.quest);
+    }
+
+    void on(ref CreatureContext me, const ref MovementDone e)
+    {
+        const point = escort.reached(me, e);
+        if (point == uint.max)
+            return;
+        switch (point + 1) // (the path's own numbers)
+        {
+        case 6: me.say(ready); break;
+        case 7: me.say(doThis); break;
+        case 61: me.groupQuestEvent(escort.player, escort.quest); break;
+        case 67:
+            me.face(escort.player);
+            me.emote(emoteWave);
+            break;
+        case 68: me.castSelf(travelForm); break;
+        default: break;
+        }
+    }
+
+    void on(ref CreatureContext me, const ref Died e) { escort.fail(me); }
+}
+
+/**
+ * Earthmender Wilda of Shadowmoon Valley ("Escape from Coilskar Cistern", 10451): held in the air, she comes down
+ * when a player takes her quest and leads them out; Coilskar assassins (21044) fall on the player at seven points
+ * and two at 16, she breaks the water prison (35933) at 14, and at the end gives their and their group's credit.
+ * In a fight: Chain Lightning (16006), Frost Shock (12548), Healing Wave (12491) below 30%, now and then an
+ * Earthbind Totem (15786) as it begins. Points, texts, spells and times are the cores' estimate (ScriptDevAI's
+ * `npc_wilda`); the freed water spirits following her are not here.
+ */
+@creature("npc_wilda")
+struct EarthmenderWilda
+{
+    enum uint quest = 10_451, assassin = 21_044, breakPrison = 35_933, earthbind = 15_786;
+    enum int sense = -1_000_381, protect = -1_000_384, exit = -1_000_386, notFar = -1_000_389, thanks = -1_000_390;
+    static immutable int[7] cries = [-1_000_385, -1_000_387, -1_000_388, -1_001_168, -1_001_169, -1_000_382,
+        -1_000_383];
+
+    static immutable Ability[] abilities = [
+        { label: "chain lightning", spell: 16_006, first: span(2000), every: span(4000) },
+        { label: "frost shock", spell: 12_548, first: span(1000), every: span(10_000) },
+        { label: "heal", spell: 12_491, aim: Aim.self, first: span(0), every: span(15_000), when: healthBelow(30) },
+    ];
+    Abilities!abilities casts;
+    Escort escort;
+
+    void on(ref CreatureContext me, const ref Spawned e) { me.flying(true); }
+
+    void on(ref CreatureContext me, const ref QuestAccepted e)
+    {
+        if (e.quest != quest || escort.active)
+            return;
+        me.say(sense, e.player);
+        me.setFaction(EscortFaction.neutralFriendActive);
+        me.flying(false);
+        escort.start(me, e.player, e.quest);
+    }
+
+    void on(ref CreatureContext me, const ref EnteredCombat e)
+    {
+        if (me.random(10) < 3)
+            me.castSelf(earthbind);
+    }
+
+    void on(ref CreatureContext me, const ref MovementDone e)
+    {
+        const point = escort.reached(me, e);
+        if (point == uint.max)
+            return;
+        switch (point + 1) // (the path's own numbers)
+        {
+        case 9, 27, 31, 33, 40, 44, 52: assassins(me, 1); break;
+        case 14:
+            me.say(protect, escort.player);
+            me.castSelf(breakPrison);
+            break;
+        case 15: me.say(exit, escort.player); break;
+        case 16: assassins(me, 2); break;
+        case 41: me.say(notFar, escort.player); break;
+        case 53:
+            me.face(escort.player);
+            me.say(thanks, escort.player);
+            me.groupQuestEvent(escort.player, quest);
+            break;
+        default: break;
+        }
+    }
+
+    void assassins(ref CreatureContext me, uint count)
+    {
+        foreach (i; 0 .. count)
+        {
+            auto at = me.location;
+            at.x += cast(float) me.random(21) - 10;
+            at.y += cast(float) me.random(21) - 10;
+            me.summon(assassin, at, 10_000, escort.player);
+        }
+        const cry = me.random(cries.length + 2); // (one time in about five, nothing)
+        if (cry < cries.length)
+            me.say(cries[cry]);
+    }
+
+    void on(ref CreatureContext me, const ref Died e) { escort.fail(me); }
+}
+
+/**
+ * Bessy of Netherstorm ("When the Cows Come Home", 10337): she moos and walks home with the player who takes her
+ * quest; severed spirits (19881) rise at points 4 and 8, and at 13 Thadell (20464) greets her, to the player's and
+ * their group's credit. Points, texts and places are the cores' estimate (ScriptDevAI's `npc_bessy`); that the
+ * spirits fall on her (theirs walk their own paths) is our reading.
+ */
+@creature("npc_bessy")
+struct Bessy
+{
+    enum uint quest = 10_337, spirit = 19_881, thadell = 20_464;
+    enum int moo = -1_015_100, longMoo = -1_015_101, home = -1_015_102;
+
+    Escort escort;
+
+    void on(ref CreatureContext me, const ref QuestAccepted e)
+    {
+        if (e.quest != quest || escort.active)
+            return;
+        me.setFaction(EscortFaction.neutralNeutralActive);
+        me.say(moo);
+        escort.start(me, e.player, e.quest);
+    }
+
+    void on(ref CreatureContext me, const ref MovementDone e)
+    {
+        const point = escort.reached(me, e);
+        if (point == uint.max)
+            return;
+        switch (point + 1) // (the path's own numbers)
+        {
+        case 4:
+            me.say(longMoo);
+            me.summon(spirit, Location(2438.142, 2200.449, 101.5952, 4.63704), 25_000, me.self);
+            break;
+        case 8: me.summon(spirit, Location(2279.846, 2188.402, 91.61183, 6.22683), 25_000, me.self); break;
+        case 13:
+            if (const farmer = me.creatureNearby(thadell, 20))
+                me.sayOther(farmer, home);
+            me.groupQuestEvent(escort.player, quest);
+            break;
+        default: break;
+        }
+    }
+
+    void on(ref CreatureContext me, const ref Died e) { escort.fail(me); }
+}
