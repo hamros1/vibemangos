@@ -274,7 +274,7 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
         imported!"dmangos.world.events.worldpvp".WorldPvpFollower worldPvp; /// the world context's, given at construction
         imported!"dmangos.world.events.scourge".InvasionFollower invasionHere; /// the world context's, given at construction
         MonoTime migratedAt;     // when the player last moved between nodes
-        Player player;           // while in the world
+        Player playerState_;     // its state (`state`), while in the world
         MonoTime enteredWorld;
 
         imported!"dmangos.world.gm.state".GmState gmState; // what its commands keep between one and the next
@@ -332,7 +332,7 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
         trading = new Trading(this, context, context);
         talents = new Talents(this, context);
         reputations = new Reputations(this, context);
-        achievements = new imported!"dmangos.world.character.achievements".Achievements(env, () => player,
+        achievements = new imported!"dmangos.world.character.achievements".Achievements(env, () => state,
             (imported!"dmangos.protocol.packet".Packet p) => deliver(p),
             (imported!"dmangos.protocol.packet".Packet p) { if (map !is null) map.sendToWatchers(this, p, true); },
             &achievementReward);
@@ -354,7 +354,7 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
         chat = new Chat(this, cluster, context, env, groups, players);
         asGmTarget = new GmTargets(this, cluster, context, players);
         gmActions = new GmActions(this, context, env, groups, talents);
-        spellbook = new imported!"dmangos.world.character.spellbook".Spellbook(this, () => player, env,
+        spellbook = new imported!"dmangos.world.character.spellbook".Spellbook(this, () => state, env,
             () => context.creationSettings, &context.nextItemGuid, () => flushPlayerChanges(),
             (uint spell) => npcs.isPrimaryProfessionFirstRank(spell));
         commands = new Commands(this, env);
@@ -503,22 +503,34 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
     /// Its state (its `Player`), if it is in the world.
     @property const(Player) state() const
     {
-        return player;
+        return playerState_;
+    }
+
+    /// ditto, to change
+    @property Player state()
+    {
+        return playerState_;
+    }
+
+    /// Its state set (at login, in tests).
+    @property void state(Player p)
+    {
+        playerState_ = p;
     }
 
     /// The create block a player who just came into sight gets: group mates see real health.
     UpdateData appearanceFor(const Inhabitant viewer, uint serverTime) const
     {
         const kind = appearanceKind(viewer);
-        return player.createForOthers(serverTime, kind != 0, kind > 1 ? kind - 2 : 0);
+        return state.createForOthers(serverTime, kind != 0, kind > 1 ? kind - 2 : 0);
     }
 
     /// 0 for a stranger, 1 for a group member, or the substituted faction plus 2.
     uint appearanceKind(const Inhabitant viewer) const
     {
-        if (!groups.sameGroup(player.guid, viewer.state.guid))
+        if (!groups.sameGroup(state.guid, viewer.state.guid))
             return 0;
-        const faction = context.groupViewerFaction(player.guid, player.values, viewer.state);
+        const faction = context.groupViewerFaction(state.guid, state.values, viewer.state);
         return faction ? faction + 2 : 1;
     }
 
@@ -531,7 +543,7 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
     /// One tick of the world update; see `InWorldHandlers.updateInWorld`.
     void update(Duration elapsed)
     {
-        if (player !is null)
+        if (state !is null)
             updateInWorld(elapsed);
     }
 
@@ -542,19 +554,19 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
     /// See `UnitRef`.
     @property ulong combatGuid() const
     {
-        return player is null ? 0 : player.guid;
+        return state is null ? 0 : state.guid;
     }
 
     /// See `UnitRef`: nobody to fight once it has left the world.
     Fighter fighter() const
     {
-        if (player is null)
+        if (state is null)
         {
             Fighter gone;
             gone.alive = false;
             return gone;
         }
-        return player.fighter;
+        return state.fighter;
     }
 
     /// See `UnitRef`.
@@ -566,7 +578,7 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
     /// The map the player is on (null when not in the world).
     @property Map currentMap()
     {
-        return player is null ? null : map;
+        return state is null ? null : map;
     }
 
     /// The player as a unit on its map.
@@ -590,21 +602,21 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
         // takeBlow stands the victim up. The sitting crit still deals critical damage,
         // but defender procs evaluate it as an ordinary landed swing.
         const sittingCrit = blow.kind == BlowKind.melee && blow.melee.outcome == MeleeHitOutcome.crit
-            && player !is null && player.values.getByte!UNIT_FIELD_BYTES_1(0) != 0;
+            && state !is null && state.values.getByte!UNIT_FIELD_BYTES_1(0) != 0;
         melee.takeBlow(attacker, damage, blow);
-        if (damage && player !is null && player.alive) // a hold the damage breaks (a fear, a root)
+        if (damage && state !is null && state.alive) // a hold the damage breaks (a fear, a root)
         {
             import dmangos.world.combat.unit : brokenByDamage;
 
-            foreach (aura; brokenByDamage(player.auras, blow, map.random))
+            foreach (aura; brokenByDamage(state.auras, blow, map.random))
                 auras.removeAura(aura);
         }
-        if (damage && player !is null && player.alive) // a cast under way pushed back, a channel cut short
+        if (damage && state !is null && state.alive) // a cast under way pushed back, a channel cut short
             spells.damagedWhileCasting(blow.kind == BlowKind.periodic,
                 attacker.kind == imported!"dmangos.world.combat.unit".UnitKind.player && attacker.session is this);
         // A swing that landed: its damage shields strike back. Its auras may proc on it, and on a dodge, a parry or a
         // block (those that ask for one: `dmangos.world.spells.procs`).
-        if (blow.kind == BlowKind.melee && attacker && player !is null && player.alive
+        if (blow.kind == BlowKind.melee && attacker && state !is null && state.alive
                 && blow.melee.outcome != MeleeHitOutcome.evade)
         {
             import dmangos.world.spells.procs : ProcHit, procExOfSwing;
@@ -616,11 +628,11 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
                 auras.damageShields(attacker, blow.retaliate);
             if (blow.melee.outcome == MeleeHitOutcome.block && canRetaliate)
                 effects.blockDamageProcs(attacker, blow.retaliate);
-            if (player !is null && player.alive)
+            if (state !is null && state.alive)
                 auras.procAuras(ProcFlag.takeMeleeSwing, attacker, ProcHit(null, procExOfSwing(sittingCrit ? MeleeHitOutcome.normal : blow.melee.outcome), damage,
                     cast(ubyte) blow.melee.type, damage != 0));
         }
-        else if (blow.kind == BlowKind.spell && damage && attacker && player !is null && player.alive)
+        else if (blow.kind == BlowKind.spell && damage && attacker && state !is null && state.alive)
         {
             import dmangos.world.spells.procs : ProcEx, ProcHit;
 
@@ -645,16 +657,16 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
     {
         import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
-        if (player is null || player.values.get!UNIT_FIELD_MAXHEALTH == 0)
+        if (state is null || state.values.get!UNIT_FIELD_MAXHEALTH == 0)
             return 0;
-        return cast(uint)(ulong(player.values.get!UNIT_FIELD_HEALTH) * 100 / player.values.get!UNIT_FIELD_MAXHEALTH);
+        return cast(uint)(ulong(state.values.get!UNIT_FIELD_HEALTH) * 100 / state.values.get!UNIT_FIELD_MAXHEALTH);
     }
 
 
     /// See `UnitRef`.
     bool hasAuraOf(uint spell)
     {
-        return player !is null && player.auras.find(spell) !is null;
+        return state !is null && state.auras.find(spell) !is null;
     }
 
     /// See `UnitRef`.
@@ -678,21 +690,21 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
     /// See `UnitRef`.
     void questEventHappened(uint quest)
     {
-        if (player !is null)
+        if (state !is null)
             quests.areaExploredOrEventHappens(quest);
     }
 
     /// See `UnitRef`.
     void questFailedBy(uint quest)
     {
-        if (player !is null)
+        if (state !is null)
             quests.failQuest(quest);
     }
 
     /// See `UnitRef`.
     void showGossip(ulong npc, uint menu)
     {
-        if (player is null)
+        if (state is null)
             return;
         auto creature = context.npcFor(map.findObject(npc));
         if (creature is null)
@@ -709,7 +721,7 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
     {
         import dmangos.world.objects.updatefields : PLAYER_GUILDID;
 
-        return player is null ? 0 : player.values.get!PLAYER_GUILDID;
+        return state is null ? 0 : state.values.get!PLAYER_GUILDID;
     }
 
 
@@ -718,48 +730,48 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
     /// The weekly honor maintenance ran: the honor columns and rows again from the database.
     void honorReckoned()
     {
-        if (player !is null)
+        if (state !is null)
             honor.load();
     }
 
     /// Out of its battleground copy, back where it came from if `teleport`.
     void battlegroundLeave(bool teleport)
     {
-        if (player !is null)
+        if (state !is null)
             battlefield.leave(teleport);
     }
 
     /// Its battleground's spirit guides' pulse brought it back.
     void battlegroundSpiritHealed()
     {
-        if (player !is null)
+        if (state !is null)
             battlefield.spiritHealedHere();
     }
 
     /// Its battleground ended: alive again, its marks (`markSpell`). See `Battleground.end`.
     void battlegroundEnded(uint markSpell)
     {
-        if (player !is null)
+        if (state !is null)
             battlefield.battlegroundEndedHere(markSpell);
     }
 
     /// Bonus honor from its battleground; whether it counted.
     bool battlegroundBonusHonor(uint honor)
     {
-        return player !is null && battlefield.battlegroundBonusHonorHere(honor);
+        return state !is null && battlefield.battlegroundBonusHonorHere(honor);
     }
 
     /// Reputation from its battleground.
     void battlegroundReputation(uint faction, int amount)
     {
-        if (player !is null)
+        if (state !is null)
             reputations.modifyReputation(faction, amount);
     }
 
     /// Its battleground takes an aura off it (a flag it no longer carries).
     void battlegroundRemoveAura(uint spell)
     {
-        if (player !is null)
+        if (state !is null)
             battlefield.removeAuraHere(spell);
     }
 
@@ -768,7 +780,7 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
     {
         import core.time : minutes;
 
-        if (player !is null)
+        if (state !is null)
             spells.clearCooldownsUpTo(15.minutes);
     }
 
@@ -791,7 +803,7 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
     {
         context.guildWriter.commit(context, {
             if (auto g = guild.current())
-                guild.removeGuildMember(g, player.lowGuid);
+                guild.removeGuildMember(g, state.lowGuid);
         });
     }
 
@@ -807,7 +819,7 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
     /// A creature's spell changes the player's standing with `faction` (`SPELL_EFFECT_REPUTATION`).
     void spellReputation(uint faction, int amount)
     {
-        if (player !is null)
+        if (state !is null)
             reputations.modifyReputation(faction, amount);
     }
 
@@ -818,9 +830,9 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
         import std.algorithm.comparison : max;
         import std.math : atan2, cos, sin;
 
-        if (player is null)
+        if (state is null)
             return;
-        const p = player.position;
+        const p = state.position;
         const angle = atan2(p.y - from.y, p.x - from.x);
         const x = cos(angle), y = sin(angle);
         if (horizontal > 0)
@@ -839,9 +851,9 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
         import std.math : sqrt;
         import dmangos.world.objects.movement : jumpGravity, SpellPullMotion;
 
-        if (player is null || taxi.flying || !crowdControl.inControl || travel.teleporting != Teleport.none)
+        if (state is null || taxi.flying || !crowdControl.inControl || travel.teleporting != Teleport.none)
             return;
-        const start = player.position;
+        const start = state.position;
         const dx = caster.x - start.x, dy = caster.y - start.y;
         const apart = sqrt(dx * dx + dy * dy), distance = apart - contact;
         if (distance < 0.1f)
@@ -858,7 +870,7 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
 
         // The vertical speed is sent negated: the client counts upwards as negative, as in its jumps (CMaNGOS
         // `SendKnockBack`). Its acknowledgement shows the throw to others (`dmangos.world.character.moveorders`).
-        send(ServerKnockBack(player.guid, moveOrders.counter++, cosine, sine, horizontal, -vertical));
+        send(ServerKnockBack(state.guid, moveOrders.counter++, cosine, sine, horizontal, -vertical));
     }
 
     /// Up to `amount` of power `type` taken (a creature's drain or burn): what was taken.
@@ -867,13 +879,13 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
         import dmangos.world.core.defines : Power;
         import dmangos.world.objects.updatefields : UNIT_FIELD_POWER1;
 
-        if (player is null || type > 4)
+        if (state is null || type > 4)
             return 0;
-        const have = cast(int) player.values.get!UNIT_FIELD_POWER1(type);
+        const have = cast(int) state.values.get!UNIT_FIELD_POWER1(type);
         const taken = amount < have ? amount : have;
         if (taken > 0)
         {
-            player.modifyPower(cast(Power) type, -taken);
+            state.modifyPower(cast(Power) type, -taken);
             flushPlayerChanges();
         }
         return taken;
@@ -882,31 +894,31 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
     /// A spell (a creature's) sends the player to `at` on map `mapId` (`TELEPORT_UNITS`).
     void spellTeleport(uint mapId, Position at)
     {
-        if (player !is null)
+        if (state !is null)
             travel.commandTeleport(mapId, at);
     }
 
     /// Kill credit for a battleground's objective (a mine taken, a tower assaulted) toward the player's quests.
     void battlegroundKillCredit(uint entry)
     {
-        if (player !is null)
+        if (state !is null)
             quests.scriptKillCredit(entry, 0);
     }
 
     void battlegroundCast(uint spell)
     {
-        if (player !is null)
+        if (state !is null)
             battlefield.castHere(spell);
     }
 
     bool battlegroundHasAura(uint spell)
     {
-        return player !is null && player.auras.find(spell) !is null;
+        return state !is null && state.auras.find(spell) !is null;
     }
 
     void battlegroundMarkInsignia()
     {
-        if (player !is null)
+        if (state !is null)
             death.markInsignia();
     }
 
@@ -914,20 +926,20 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
     {
         import dmangos.world.spells.auras : AuraInterrupt;
 
-        if (player !is null)
+        if (state !is null)
             auras.interrupt(AuraInterrupt.pvpActiveCancels);
     }
 
     void battlegroundExperience(uint xp, ulong victim)
     {
-        if (player !is null)
+        if (state !is null)
             explorer.giveXP(xp, victim);
     }
 
     /// The player's honor rank, as the battleground scoreboard shows it.
     @property uint visibleHonorRank()
     {
-        return player is null ? 4 : honor.honorRank.rank;
+        return state is null ? 4 : honor.honorRank.rank;
     }
 
 
@@ -935,7 +947,7 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
     /// See `UnitRef`.
     void showScriptGossip(ulong npc, uint textId, const(MenuOption)[] options, bool withQuests)
     {
-        if (player !is null)
+        if (state !is null)
             npcs.sendScriptGossip(npc, textId, options, withQuests);
     }
 
@@ -951,9 +963,9 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
             import dmangos.world.data.database : MailItem, MailRecord;
 
             const reward = achievement in env.worldData.achievementRewards;
-            if (reward is null || player is null)
+            if (reward is null || state is null)
                 return;
-            const horde = env.clientData.teamForRace(player.race) == Team.horde;
+            const horde = env.clientData.teamForRace(state.race) == Team.horde;
             if (const title = reward.titles[horde ? 1 : 0])
                 if (const row = env.clientData.charTitles.lookup(title))
                     honor.learnTitle(row.bitIndex);
@@ -965,7 +977,7 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
             MailRecord mail;
             mail.messageType = mailCreature;
             mail.sender = reward.sender;
-            mail.receiver = player.lowGuid;
+            mail.receiver = state.lowGuid;
             mail.templateId = reward.mailTemplate;
             mail.subject = reward.subject;
             if (reward.body.length)
@@ -975,9 +987,9 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
             }
             if (proto !is null)
             {
-                auto item = new Item(ids.nextItemGuid(), proto, player.guid);
+                auto item = new Item(ids.nextItemGuid(), proto, state.guid);
                 const record = item.record;
-                env.worldDatabase.saveLooseItem(record, player.lowGuid);
+                env.worldDatabase.saveLooseItem(record, state.lowGuid);
                 mail.items ~= MailItem(record.guid, record.entry);
             }
             mailbox.postMail(mail, 0);
@@ -987,7 +999,7 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
     /// See `UnitRef`.
     void killCreditFrom(uint entry, ulong creature)
     {
-        if (player !is null)
+        if (state !is null)
             quests.scriptKillCredit(entry, creature);
     }
 
@@ -1000,8 +1012,8 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
     /// See `UnitRef`.
     void auraRemovedBy(uint spell)
     {
-        if (player !is null)
-            if (auto aura = player.auras.find(spell))
+        if (state !is null)
+            if (auto aura = state.auras.find(spell))
                 auras.removeAura(aura);
     }
 
@@ -1037,13 +1049,13 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
     /// See `Looter`.
     @property ulong looterGuid() const
     {
-        return player is null ? 0 : player.guid;
+        return state is null ? 0 : state.guid;
     }
 
     /// ditto
     @property uint looterMap() const
     {
-        return player is null ? 0 : player.mapId;
+        return state is null ? 0 : state.mapId;
     }
 
 
@@ -1093,7 +1105,7 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
     /// The group changed: the leader flag, and the health the players around see and are seen with.
     void groupChanged()
     {
-        if (player is null)
+        if (state is null)
             return;
         updateLeaderFlag();
         homebind.instanceValidityOnGroupChange(); // out of the group inside a dungeon: sent out (`dmangos.world.character.homebind`)
@@ -1103,14 +1115,14 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
         // Each way only where the client has the other (a ghost may see the living that do not see it).
         Viewer viewOf(const Inhabitant other)
         {
-            return groups.sameGroup(player.guid, other.state.guid) ? Viewer.groupMate : Viewer.stranger;
+            return groups.sameGroup(state.guid, other.state.guid) ? Viewer.groupMate : Viewer.stranger;
         }
         foreach (watcher; map.watchers(this))
-            deliverUpdate(watcher, player.groupView(viewOf(watcher),
-                context.groupViewerFaction(player.guid, player.values, watcher.state)));
+            deliverUpdate(watcher, state.groupView(viewOf(watcher),
+                context.groupViewerFaction(state.guid, state.values, watcher.state)));
         foreach (seen; map.seenBy(this))
             deliverUpdate(this, seen.state.groupView(viewOf(seen),
-                context.groupViewerFaction(seen.state.guid, seen.state.values, player)));
+                context.groupViewerFaction(seen.state.guid, seen.state.values, state)));
         if (env.settings.allowTwoSideInteractionGroup)
             map.refreshReplicaGroupFactions(this);
     }
@@ -1132,8 +1144,8 @@ private:
     /// The group leader flag, set if the player leads its group.
     void updateLeaderFlag()
     {
-        auto group = groups.of(player.guid);
-        player.setFlag(PlayerFlags.groupLeader, group !is null && group.isLeader(player.guid));
+        auto group = groups.of(state.guid);
+        state.setFlag(PlayerFlags.groupLeader, group !is null && group.isLeader(state.guid));
         flushPlayerChanges();
     }
 
@@ -1187,7 +1199,7 @@ private:
     package(dmangos.world) void gmLog(string text)
     {
         context.writeGmLog(format!"Account %s [%s], IP %s, Player %s :: %s"(account.id, account.username,
-            remoteAddress, player is null ? "" : player.name, text));
+            remoteAddress, state is null ? "" : state.name, text));
     }
 
     // -----------------------------------------------------------------------
@@ -1200,7 +1212,7 @@ private:
     /// `showError`) if the selection is not a player here.
     package(dmangos.world) Character selectedCharacter(bool showError)
     {
-        const guid = player.values.get!UNIT_FIELD_TARGET;
+        const guid = state.values.get!UNIT_FIELD_TARGET;
         if (guid == 0)
         {
             if (showError)
@@ -1216,7 +1228,7 @@ private:
     /// The selected creature, or null (with an error message if `showError`).
     package(dmangos.world) Creature selectedCreature(bool showError)
     {
-        const guid = player.values.get!UNIT_FIELD_TARGET;
+        const guid = state.values.get!UNIT_FIELD_TARGET;
         Creature creature;
         if (highGuidOf(guid) == HighGuid.unit)
             creature = cast(Creature) map.findObject(guid);
@@ -1228,7 +1240,7 @@ private:
     /// The character's inventory (its player's).
     package(dmangos.world) @property imported!"dmangos.world.character.inventory".Inventory inventory()
     {
-        return player.inventory;
+        return state.inventory;
     }
 
     /**
@@ -1248,7 +1260,7 @@ private:
         {
             talents.refreshEquipSpells(); // their equip spells on or off
             talents.refreshEquipBoundPassives(); // the talents bound to a weapon or a shield
-            player.refreshEquipmentStats(env.worldData);
+            state.refreshEquipmentStats(env.worldData);
         }
         if (inventory.justEquipped.length)
             itemUse.applyEquipCooldowns();
@@ -1258,24 +1270,24 @@ private:
             quests.itemsChanged();
         UpdateData update;
         inventory.writeUpdates(update);
-        player.addChanges(update, Viewer.self);
+        state.addChanges(update, Viewer.self);
         inventory.writeForgotten(update);
         if (update.blockCount)
             sendUpdate(update);
         const changes = inventory.takeChanges();
         flushPlayerChanges(false);
         if (chest.spawn)
-            env.worldDatabase.saveChestAward(player.lowGuid, player.money.amount, player.values[PLAYER_BYTES_2], changes, chest);
+            env.worldDatabase.saveChestAward(state.lowGuid, state.money.amount, state.values[PLAYER_BYTES_2], changes, chest);
         else if (corpse.spawn)
-            env.worldDatabase.saveCorpseAward(player.lowGuid, player.money.amount, player.values[PLAYER_BYTES_2], changes, corpse);
+            env.worldDatabase.saveCorpseAward(state.lowGuid, state.money.amount, state.values[PLAYER_BYTES_2], changes, corpse);
         else if (pocket.spawn)
-            env.worldDatabase.savePickpocketAward(player.lowGuid, player.money.amount, player.values[PLAYER_BYTES_2], changes,
+            env.worldDatabase.savePickpocketAward(state.lowGuid, state.money.amount, state.values[PLAYER_BYTES_2], changes,
                 pocket);
         else if (award.token)
-            env.worldDatabase.saveLootAward(award, 0, env.unixTime, player.money.amount, player.values[PLAYER_BYTES_2],
+            env.worldDatabase.saveLootAward(award, 0, env.unixTime, state.money.amount, state.values[PLAYER_BYTES_2],
                 changes);
         else if (!alreadySaved && (changes.length || moneyChanged))
-            env.worldDatabase.saveInventory(player.lowGuid, player.money.amount, player.values[PLAYER_BYTES_2], changes);
+            env.worldDatabase.saveInventory(state.lowGuid, state.money.amount, state.values[PLAYER_BYTES_2], changes);
         bags.mailItemsAway();
     }
 
@@ -1289,40 +1301,40 @@ private:
         import dmangos.world.objects.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
 
         UpdateData forSelf;
-        if (toSelf && player.addChanges(forSelf, Viewer.self))
+        if (toSelf && state.addChanges(forSelf, Viewer.self))
             sendUpdate(forSelf);
         // Built once for each kind of viewer (a group mate, a stranger), the same bytes to each of them.
         UpdatePacket[Viewer.max + 1] built;
         bool[Viewer.max + 1] isBuilt;
         if (!transferring)
             map.forEachWatcher(this, (Inhabitant watcher) {
-            const view = groups.sameGroup(player.guid, watcher.state.guid) ? Viewer.groupMate
+            const view = groups.sameGroup(state.guid, watcher.state.guid) ? Viewer.groupMate
                 : Viewer.stranger;
             if (!isBuilt[view])
             {
                 UpdateData update;
-                built[view] = player.addChanges(update, view) ? update.build() : UpdatePacket.init;
+                built[view] = state.addChanges(update, view) ? update.build() : UpdatePacket.init;
                 isBuilt[view] = true;
             }
             const packet = built[view];
             if (packet.body_.length)
             {
                 imported!"dmangos.world.core.map".deliverBuilt(watcher, packet);
-                if (const faction = context.groupViewerFaction(player.guid, player.values, watcher.state))
-                    if (player.values.slotChanged(UNIT_FIELD_FACTIONTEMPLATE))
-                        deliverUpdate(watcher, player.groupView(view, faction));
+                if (const faction = context.groupViewerFaction(state.guid, state.values, watcher.state))
+                    if (state.values.slotChanged(UNIT_FIELD_FACTIONTEMPLATE))
+                        deliverUpdate(watcher, state.groupView(view, faction));
             }
         });
         if (!transferring)
             map.playerChanged(this); // nodes holding a replica of this player
-        player.clearChanges();
+        state.clearChanges();
     }
 
     /// The map the player is on.
     package(dmangos.world) @property Map map()
-    in (player !is null)
+    in (state !is null)
     {
-        return maps.map(player.mapId, instanceId_);
+        return maps.map(state.mapId, instanceId_);
     }
 
     /// Milliseconds on the server's clock, as movement packets carry them.
@@ -1378,7 +1390,7 @@ version (unittest)
 
     private bool pvpFlagged(TestClient c)
     {
-        return (c.session.character.player.values.get!UNIT_FIELD_FLAGS & UnitFlags.pvp) != 0;
+        return (c.session.character.state.values.get!UNIT_FIELD_FLAGS & UnitFlags.pvp) != 0;
     }
 }
 
@@ -1466,28 +1478,28 @@ unittest
     auto thrall = loggedIn(context, db, 9, "Thrall", Position(2, 0, 0), AccountLevel.player, raceOrc);
     auto ally = anduin.session.character, horde = thrall.session.character;
     enum uint original = 2, friendly = 1;
-    horde.player.values.set!UNIT_FIELD_FACTIONTEMPLATE(original);
-    ally.player.values.set!UNIT_FIELD_FACTIONTEMPLATE(friendly);
+    horde.state.values.set!UNIT_FIELD_FACTIONTEMPLATE(original);
+    ally.state.values.set!UNIT_FIELD_FACTIONTEMPLATE(friendly);
     anduin.read();
     auto group = context.groups.newGroup();
-    assert(group.addLeaderInvite(ally.player.guid, "Anduin"));
+    assert(group.addLeaderInvite(ally.state.guid, "Anduin"));
     group.create();
-    assert(group.addMember(horde.player.guid, "Thrall"));
+    assert(group.addMember(horde.state.guid, "Thrall"));
     ClientView viewed;
     foreach (packet; anduin.read())
         if (packet.opcode == Opcode.SMSG_UPDATE_OBJECT || packet.opcode == Opcode.SMSG_COMPRESSED_UPDATE_OBJECT)
             viewed.apply(packet.opcode, packet.body_);
-    assert(viewed.fields[horde.player.guid][UNIT_FIELD_FACTIONTEMPLATE] == friendly);
-    assert(horde.player.values.get!UNIT_FIELD_FACTIONTEMPLATE == original);
+    assert(viewed.fields[horde.state.guid][UNIT_FIELD_FACTIONTEMPLATE] == friendly);
+    assert(horde.state.values.get!UNIT_FIELD_FACTIONTEMPLATE == original);
     thrall.write(Opcode.CMSG_TOGGLE_PVP, null);
-    anduin.write(Opcode.CMSG_ATTACKSWING, ClientGuid(horde.player.guid));
-    assert(ally.melee.attacking == 0 && ally.spells.enemyPlayer(horde.player.guid) is null);
+    anduin.write(Opcode.CMSG_ATTACKSWING, ClientGuid(horde.state.guid));
+    assert(ally.melee.attacking == 0 && ally.spells.enemyPlayer(horde.state.guid) is null);
     group.disband();
     foreach (packet; anduin.read())
         if (packet.opcode == Opcode.SMSG_UPDATE_OBJECT || packet.opcode == Opcode.SMSG_COMPRESSED_UPDATE_OBJECT)
             viewed.apply(packet.opcode, packet.body_);
-    assert(viewed.fields[horde.player.guid][UNIT_FIELD_FACTIONTEMPLATE] == original);
-    assert(ally.spells.enemyPlayer(horde.player.guid) is horde);
+    assert(viewed.fields[horde.state.guid][UNIT_FIELD_FACTIONTEMPLATE] == original);
+    assert(ally.spells.enemyPlayer(horde.state.guid) is horde);
 }
 
 // Healing a flagged player flags the healer, though neither is fighting (it needed the flagged one in combat).
@@ -1525,8 +1537,8 @@ unittest
     auto credit = thrall.read().filter!(p => p.opcode == Opcode.SMSG_PVP_CREDIT).array;
     assert(credit.length == 1);
     auto r = ByteReader(credit[0].body_);
-    assert(r.read!uint == 25 && r.read!ulong == human.player.guid);
-    ref const v = orc.player.values;
+    assert(r.read!uint == 25 && r.read!ulong == human.state.guid);
+    ref const v = orc.state.values;
     assert((v.get!PLAYER_FIELD_SESSION_KILLS & 0xFFFF) == 1 && v.get!PLAYER_FIELD_LIFETIME_HONORBALE_KILLS == 1);
     assert(v.get!PLAYER_FIELD_THIS_WEEK_CONTRIBUTION == 25 && v.get!PLAYER_FIELD_THIS_WEEK_KILLS == 1);
 
@@ -1552,8 +1564,8 @@ unittest
     context.settleWrites();
     assert(db.honorRows[9].points.length == 2 && db.honorRows[9].points[0].type == HonorType.honorable);
     orc.honor.load();
-    assert(orc.player.values.get!PLAYER_FIELD_LIFETIME_HONORBALE_KILLS == 2);
-    assert(orc.player.values.get!PLAYER_FIELD_THIS_WEEK_CONTRIBUTION == 47); // 25 + 22.5
+    assert(orc.state.values.get!PLAYER_FIELD_LIFETIME_HONORBALE_KILLS == 2);
+    assert(orc.state.values.get!PLAYER_FIELD_THIS_WEEK_CONTRIBUTION == 47); // 25 + 22.5
 }
 
 // What ranks bring (`dmangos.world.combat.honor`): the rank from rank points, the highest kept, a vendor's
@@ -1570,10 +1582,10 @@ unittest
     me.honor.honorStored.storedRating = 5000; // rank 7: Sergeant, visual rank 3
     me.honor.update();
     assert(me.honor.honorRank.rank == 7 && me.honor.honorRank.visualRank == 3);
-    assert(me.player.values.getByte!PLAYER_BYTES_3(3) == 7 && me.player.highestHonorRank == 7);
+    assert(me.state.values.getByte!PLAYER_BYTES_3(3) == 7 && me.state.highestHonorRank == 7);
     me.honor.honorStored.storedRating = 1000; // down to Private: the highest stays
     me.honor.update();
-    assert(me.honor.honorRank.rank == 5 && me.player.highestHonorRank == 7);
+    assert(me.honor.honorRank.rank == 5 && me.state.highestHonorRank == 7);
 
     // Sergeant (visual 3): 10% off at a vendor friendly to the Alliance (template 11, Stormwind).
     {
@@ -1581,7 +1593,7 @@ unittest
         import dmangos.world.data.clientdata : factionTemplateFormat;
 
         enum uint players = 1, alliance = 2, monsters = 8;
-        const humans = me.player.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+        const humans = me.state.values.get!UNIT_FIELD_FACTIONTEMPLATE;
         context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
             [[humans, 1, 0, players | alliance, alliance, monsters, 0, 0, 0, 0, 0, 0, 0, 0],
             [11u, 11, 0, alliance, alliance, monsters, 0, 0, 0, 0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
@@ -1639,7 +1651,7 @@ unittest
     me.looting.prepareBodyLoot(victim);
     assert(victim.skinnable, "nothing to loot, a skin to take: skinnable at once");
     assert(me.spells.checkSkinning(victim.guid) == SpellCastResult.lowCastLevel, "a level 1 creature asks for skill 1");
-    me.player.setSkill(393, 1, 75);
+    me.state.setSkill(393, 1, 75);
     assert(me.spells.checkSkinning(victim.guid) == SpellCastResult.ok);
     me.spells.skinCreature(victim.guid);
     assert(!victim.skinnable && victim.loot !is null && victim.skinned);
@@ -1800,15 +1812,15 @@ unittest
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     anduin.read();
     auto me = anduin.session.character;
-    auto shirt = me.player.inventory.create(itemShirt, 1);
-    me.player.inventory.equip(4, shirt);
+    auto shirt = me.state.inventory.create(itemShirt, 1);
+    me.state.inventory.equip(4, shirt);
     me.flushInventory();
-    const strength = me.player.stats.stats[Stat.strength], stamina = me.player.stats.stats[Stat.stamina];
+    const strength = me.state.stats.stats[Stat.strength], stamina = me.state.stats.stats[Stat.stamina];
 
     me.enchanting.enchantItem(shirt.fullGuid, 900, false, 0);
-    assert(shirt.enchantment(0) == 900 && me.player.stats.stats[Stat.strength] == strength + 3, "permanent, counted");
+    assert(shirt.enchantment(0) == 900 && me.state.stats.stats[Stat.strength] == strength + 3, "permanent, counted");
     me.enchanting.enchantItem(shirt.fullGuid, 901, true, 600);
-    assert(shirt.enchantment(1) == 901 && me.player.stats.stats[Stat.stamina] == stamina + 2, "temporary, counted");
+    assert(shirt.enchantment(1) == 901 && me.state.stats.stats[Stat.stamina] == stamina + 2, "temporary, counted");
     bool timeSent;
     foreach (p; anduin.read())
         timeSent = timeSent || p.opcode == Opcode.SMSG_ITEM_ENCHANT_TIME_UPDATE;
@@ -1816,7 +1828,7 @@ unittest
     me.enchanting.update(9.minutes);
     assert(shirt.enchantment(1) == 901 && shirt.values.get!ITEM_FIELD_ENCHANTMENT(4) < 600_000, "running down, saved");
     me.enchanting.update(61.seconds);
-    assert(shirt.enchantment(1) == 0 && me.player.stats.stats[Stat.stamina] == stamina, "gone when its time is up");
+    assert(shirt.enchantment(1) == 0 && me.state.stats.stats[Stat.stamina] == stamina, "gone when its time is up");
     assert(shirt.enchantment(0) == 900, "the permanent one stays");
 }
 
@@ -1844,7 +1856,7 @@ unittest
         c.read();
         auto me = c.session.character;
         me.death.applyResurrectionSickness();
-        auto aura = me.player.auras.find(15007);
+        auto aura = me.state.auras.find(15007);
         return aura is null ? 0 : cast(uint)(aura.maxDuration / 60_000);
     }
     assert(minutesOf(10) == 0, "too low to be sick");
@@ -2084,7 +2096,7 @@ unittest
     anduin.read();
     enum ubyte bag0 = inventorySlotBag0;
     auto me = anduin.session.character;
-    auto inventory = me.player.inventory;
+    auto inventory = me.state.inventory;
     assert(inventory.equipped(equipmentSlotOffhand).guid == 501);
 
     // A staff put in the main hand: the buckler has no room.
@@ -2132,24 +2144,24 @@ unittest
     previous.regenTimer.elapsed = 1500.msecs;
     previous.restTimer.elapsed = 800.msecs;
     previous.explorer.zoneTimer.elapsed = 400.msecs;
-    previous.player.setRestType(RestType.city, countedAt);
+    previous.state.setRestType(RestType.city, countedAt);
     previous.explorer.zoneUpdatePending = true;
     previous.explorer.pendingZone = 1519;
     previous.gmSession.triggerpassCheat = true;
     previous.gmSession.godModeCheat = true;
     previous.gmSession.allowedWhispers[8] = true;
-    previous.player.gmTagOn = true; // `.gm on`, `.invisible`
-    previous.player.setFlag(PlayerFlags.gm, true);
-    previous.player.gmInvisible = true;
+    previous.state.gmTagOn = true; // `.gm on`, `.invisible`
+    previous.state.setFlag(PlayerFlags.gm, true);
+    previous.state.gmInvisible = true;
 
     previous.migrateTo(second.nodeId);
     assert(relay.remote !is null && client.session.character is null);
     const current = relay.remote.character;
     assert(current.regenTimer.elapsed == 1500.msecs && current.restTimer.elapsed == 800.msecs);
-    assert(current.player.restType == RestType.city && current.player.restCountedAt == countedAt);
+    assert(current.state.restType == RestType.city && current.state.restCountedAt == countedAt);
     assert(current.explorer.zoneTimer.elapsed == 400.msecs && current.explorer.zoneUpdatePending && current.explorer.pendingZone == 1519);
     assert(current.gmSession.triggerpassCheat && current.gmSession.godModeCheat && !current.gmSession.powerCheat && 8 in current.gmSession.allowedWhispers);
-    assert(current.player.gmTagOn && current.player.hasFlag(PlayerFlags.gm) && current.player.gmInvisible);
+    assert(current.state.gmTagOn && current.state.hasFlag(PlayerFlags.gm) && current.state.gmInvisible);
     assert(current.chat.floodLines == 2 && current.chat.floodTime == floodUntil);
 
     client.read();
@@ -2182,7 +2194,7 @@ unittest
     auto staying = client.session.character;
 
     assert(!staying.migrateTo(second.nodeId), "the database is stalled: the move does not go on");
-    assert(relay.remote is null && client.session.character is staying && staying.player !is null);
+    assert(relay.remote is null && client.session.character is staying && staying.state !is null);
     assert(writer.statistics.waiting == queued, "nothing of the move was done: not even its saves were queued");
 
     stalled = false;

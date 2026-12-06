@@ -50,7 +50,7 @@ private void warriorAndBoss(ref RealWorld w, uint guid, out Fighter warrior, out
     auto me = cast(Player) who.session.state;
     me.movement.position.orientation = 0; // east, at the boss
     auto rag = spawnNear(w, who, 1840);
-    warrior = (cast(Character) who.session.character).player.fighter;
+    warrior = (cast(Character) who.session.character).state.fighter;
     boss = rag.fighter;
     boss.evading = false;
     warrior.weaponSkill[0] = warrior.weaponSkillMax[0] = 300;
@@ -139,11 +139,11 @@ unittest
     int[3] values;
     foreach (i; 0 .. 3)
         values[i] = effectValue(*song, i, 60, 0);
-    me.auras.add(makeAura(song, me.player.guid, 60, 3_600_000, true, values));
-    assert(me.player.auras.find(15366) !is null, "Songflower Serenade on");
-    me.player.movement.position.orientation = 0;
+    me.auras.add(makeAura(song, me.state.guid, 60, 3_600_000, true, values));
+    assert(me.state.auras.find(15366) !is null, "Songflower Serenade on");
+    me.state.movement.position.orientation = 0;
     auto rag = spawnNear(w, who, 1840);
-    auto warrior = me.player.fighter;
+    auto warrior = me.state.fighter;
     assert(isClose(warrior.auraCrit, 5.0f), format!"Songflower Serenade: 5%% aura crit, not %s"(warrior.auraCrit));
     warrior.weaponSkill[0] = warrior.weaponSkillMax[0] = 300;
     const crit = critChance(warrior, rag.fighter, AttackType.mainHand);
@@ -161,9 +161,9 @@ unittest
     auto w = RealWorld.make();
     auto who = w.character(504, "Novice", classWarriorId, 1, []);
     auto me = cast(Character) who.session.character;
-    me.player.movement.position.orientation = 0;
+    me.state.movement.position.orientation = 0;
     auto kobold = spawnNear(w, who, 6);
-    auto warrior = me.player.fighter, vermin = kobold.fighter;
+    auto warrior = me.state.fighter, vermin = kobold.fighter;
     warrior.weaponSkill[0] = warrior.weaponSkillMax[0] = 5;
     vermin.level = 1;
     assert(isClose(missChance(warrior, vermin, AttackType.mainHand), 0.5f));
@@ -229,7 +229,7 @@ unittest
         whole += rollPartialResist(75, roll) == 0;
     assert(abs(whole - 133.0) <= 2, format!"%s of 10000 whole at 75%%"(whole));
     auto who = w.character(506, "Warded", classWarriorId, 60, []);
-    auto victim = (cast(Character) who.session.character).player.fighter;
+    auto victim = (cast(Character) who.session.character).state.fighter;
     const corruption = spellOf(w, 172);
     import dmangos.world.spells.casting : isBinarySpell;
 
@@ -323,10 +323,10 @@ unittest
     auto w = RealWorld.make();
     auto who = w.character(507, "Thrall", 7, 60, [324], raceOrc);
     auto me = cast(Character) who.session.character;
-    me.player.movement.position.orientation = 0;
+    me.state.movement.position.orientation = 0;
     const kobold = w.enemy(who);
     assert(w.cast_(who, 324) == imported!"dmangos.world.spells.casting".SpellCastResult.ok);
-    auto shield = me.player.auras.find(324);
+    auto shield = me.state.auras.find(324);
     assert(shield !is null && shield.charges == 3);
     auto attacker = w.context.map(0).unit(kobold);
     const swing = ProcHit(null, ProcEx.normalHit, 5);
@@ -356,11 +356,11 @@ unittest
     auto lock = w.character(508, "Gulvar", 9, 60, [], raceOrc);
     auto mark = w.character(509, "Marcus", classWarriorId, 60, []);
     auto caster = cast(Character) lock.session.character, victim = cast(Character) mark.session.character;
-    victim.player.values.set!UNIT_FIELD_FLAGS(victim.player.values.get!UNIT_FIELD_FLAGS | UnitFlags.pvp);
+    victim.state.values.set!UNIT_FIELD_FLAGS(victim.state.values.get!UNIT_FIELD_FLAGS | UnitFlags.pvp);
     int feared(uint spell)
     {
-        caster.auras.applyAuraEffect(spellOf(w, spell), 0, victim.player.guid);
-        auto aura = victim.player.auras.find(spell);
+        caster.auras.applyAuraEffect(spellOf(w, spell), 0, victim.state.guid);
+        auto aura = victim.state.auras.find(spell);
         const lasts = aura is null ? 0 : aura.maxDuration;
         if (aura !is null)
             victim.auras.removeAura(aura); // it ends (broken, say) at once
@@ -398,12 +398,12 @@ unittest
         auto mage = w.character(520 + attempt * 2, "Jaina" ~ cast(char)('a' + attempt), classMageId, 10, [fireBlast]);
         auto orc = w.character(521 + attempt * 2, "Grom" ~ cast(char)('a' + attempt), classWarriorId, 60, [], raceOrc);
         auto caster = cast(Character) mage.session.character, victim = cast(Character) orc.session.character;
-        foreach (fighter; [victim.player, caster.player])
+        foreach (fighter; [victim.state, caster.state])
             fighter.values.set!UNIT_FIELD_FLAGS(fighter.values.get!UNIT_FIELD_FLAGS | UnitFlags.pvp);
         assert(!victim.melee.inCombat);
-        const before = victim.player.values.get!UNIT_FIELD_HEALTH;
-        assert(w.castAt(mage, fireBlast, victim.player.guid) == SpellCastResult.ok);
-        if (victim.player.values.get!UNIT_FIELD_HEALTH < before)
+        const before = victim.state.values.get!UNIT_FIELD_HEALTH;
+        assert(w.castAt(mage, fireBlast, victim.state.guid) == SpellCastResult.ok);
+        if (victim.state.values.get!UNIT_FIELD_HEALTH < before)
             continue; // it hit: no miss to see
         missed = true;
         assert(victim.melee.inCombat && caster.melee.inCombat, "missed, and both fight all the same");

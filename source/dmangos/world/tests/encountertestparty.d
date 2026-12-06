@@ -112,7 +112,7 @@ class Party
     Creature[] mobs(uint entry)
     {
         Creature[] result;
-        foreach (c; map.creaturesNear(players[0].character.player.position, 800))
+        foreach (c; map.creaturesNear(players[0].character.state.position, 800))
             if (c.alive && c.spawn.entry == entry)
                 result ~= c;
         return result;
@@ -120,7 +120,7 @@ class Party
 
     bool hasObject(uint entry)
     {
-        foreach (object; map.objectsNear(players[0].character.player.position, 800))
+        foreach (object; map.objectsNear(players[0].character.state.position, 800))
             if (auto go = cast(GameObject) object)
                 if (go.spawn.entry == entry) return true;
         return false;
@@ -128,12 +128,12 @@ class Party
 
     void hit(Creature c, uint damage)
     {
-        dealDamage(map.unit(players[0].character.player.guid), map.unitOf(c), damage, Blow.spell());
+        dealDamage(map.unit(players[0].character.state.guid), map.unitOf(c), damage, Blow.spell());
     }
 
     private void fillHealth(WorldSession session)
     {
-        auto player = session.character.player;
+        auto player = session.character.state;
         player.values.set!UNIT_FIELD_MAXHEALTH(1_000_000u);
         player.values.set!UNIT_FIELD_HEALTH(1_000_000u);
     }
@@ -145,7 +145,7 @@ class Party
         auto session = players[index];
         assert(session.character.travel.teleportTo(map.id, at, null, map.instanceId, true));
         ByteWriter ack;
-        serialize(ack, ClientTeleportAck(session.character.player.guid, 0, 0));
+        serialize(ack, ClientTeleportAck(session.character.state.guid, 0, 0));
         session.fromHome(Opcode.MSG_MOVE_TELEPORT_ACK, ack.data);
     }
 
@@ -153,7 +153,7 @@ class Party
     {
         if (keepAtFullHealth)
             foreach (p; players)
-                if (p.character.player.values.get!UNIT_FIELD_HEALTH) fillHealth(p);
+                if (p.character.state.values.get!UNIT_FIELD_HEALTH) fillHealth(p);
         now += 100.msecs;
         world.update(now);
     }

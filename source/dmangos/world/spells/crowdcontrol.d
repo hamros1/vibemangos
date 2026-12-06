@@ -67,10 +67,10 @@ final class CrowdControl
         import dmangos.world.spells.casting : SpellCastResult;
 
         if (!charmed)
-            factionBeforeCharm = me.player.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+            factionBeforeCharm = me.state.values.get!UNIT_FIELD_FACTIONTEMPLATE;
         playerPossessor = possessor;
-        me.player.values.set!UNIT_FIELD_CHARMEDBY(possessor);
-        me.player.values.set!UNIT_FIELD_FACTIONTEMPLATE(faction);
+        me.state.values.set!UNIT_FIELD_CHARMEDBY(possessor);
+        me.state.values.set!UNIT_FIELD_FACTIONTEMPLATE(faction);
         me.spells.interruptCast(SpellCastResult.interrupted);
         me.melee.stop(false);
         stopControlledWalk();
@@ -86,8 +86,8 @@ final class CrowdControl
         if (!playerPossessor)
             return;
         playerPossessor = 0;
-        me.player.values.set!UNIT_FIELD_CHARMEDBY(0UL);
-        me.player.values.set!UNIT_FIELD_FACTIONTEMPLATE(factionBeforeCharm);
+        me.state.values.set!UNIT_FIELD_CHARMEDBY(0UL);
+        me.state.values.set!UNIT_FIELD_FACTIONTEMPLATE(factionBeforeCharm);
         me.melee.stop(false);
         if (controlLost)
             regainControl();
@@ -104,10 +104,10 @@ final class CrowdControl
             if (caster is null || !caster.alive)
                 return;
             if (!npcCharmer)
-                factionBeforeCharm = me.player.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+                factionBeforeCharm = me.state.values.get!UNIT_FIELD_FACTIONTEMPLATE;
             npcCharmer = caster.guid;
-            me.player.values.set!UNIT_FIELD_CHARMEDBY(npcCharmer);
-            me.player.values.set!UNIT_FIELD_FACTIONTEMPLATE(caster.values.get!UNIT_FIELD_FACTIONTEMPLATE);
+            me.state.values.set!UNIT_FIELD_CHARMEDBY(npcCharmer);
+            me.state.values.set!UNIT_FIELD_FACTIONTEMPLATE(caster.values.get!UNIT_FIELD_FACTIONTEMPLATE);
             me.spells.interruptCast(SpellCastResult.interrupted);
             me.melee.stop(false);
             if (!controlLost)
@@ -117,8 +117,8 @@ final class CrowdControl
         else if (npcCharmer && npcCharmer == aura.caster)
         {
             npcCharmer = 0;
-            me.player.values.set!UNIT_FIELD_CHARMEDBY(0UL);
-            me.player.values.set!UNIT_FIELD_FACTIONTEMPLATE(factionBeforeCharm);
+            me.state.values.set!UNIT_FIELD_CHARMEDBY(0UL);
+            me.state.values.set!UNIT_FIELD_FACTIONTEMPLATE(factionBeforeCharm);
             me.melee.stop(false);
             me.spells.interruptCast(SpellCastResult.interrupted);
             if (controlLost)
@@ -130,7 +130,7 @@ final class CrowdControl
     package(dmangos.world) void releaseNpcCharm()
     {
         if (npcCharmer)
-            foreach (aura; me.player.auras.list.dup)
+            foreach (aura; me.state.auras.list.dup)
                 if (aura.caster == npcCharmer && (aura.has(AuraType.aoeCharm) || aura.has(AuraType.modCharm)))
                     me.auras.removeAura(aura);
     }
@@ -150,17 +150,17 @@ final class CrowdControl
         if ((charmDecision -= ms) > 0 || me.castingSpell)
             return;
         charmDecision = 1000;
-        if (me.player.values.get!UNIT_FIELD_FLAGS & UnitFlags.stunned)
+        if (me.state.values.get!UNIT_FIELD_FLAGS & UnitFlags.stunned)
             return;
         UnitRef enemy;
         float best = float.max;
-        const at = me.player.position;
+        const at = me.state.position;
         foreach (who; me.map.playersNear(at, 100))
         {
             if (who.session is null || who.session is me || !who.alive || who.untouchable || !canAttack(me.melee.relatingNow(), who.relating, env.clientData))
                 continue;
             // Another the same master holds is on its side (CMaNGOS: the charmer's faction, a friend).
-            if (who.session.player !is null && who.session.player.values.get!(imported!"dmangos.world.objects.updatefields".UNIT_FIELD_CHARMEDBY) == npcCharmer)
+            if (who.session.state !is null && who.session.state.values.get!(imported!"dmangos.world.objects.updatefields".UNIT_FIELD_CHARMEDBY) == npcCharmer)
                 continue;
             const d = at.distanceSq(who.position);
             if (d < best)
@@ -170,7 +170,7 @@ final class CrowdControl
             }
         }
         const(SpellInfo)* heal, attack;
-        foreach (id; me.player.spells)
+        foreach (id; me.state.spells)
         {
             auto spell = env.worldData.spells.spell(id);
             if (spell is null || spell.isPassive || !spell.casting.spellFamilyName)
@@ -188,14 +188,14 @@ final class CrowdControl
         if (!enemy)
             return;
         auto to = enemy.position;
-        me.player.movement.position.orientation = atan2(to.y - at.y, to.x - at.x);
+        me.state.movement.position.orientation = atan2(to.y - at.y, to.x - at.x);
         if (attack !is null && me.spells.castSpell(attack, SpellTargets(TargetFlags.unit, enemy.combatGuid), false, 0) == SpellCastResult.ok)
             return;
         if (me.melee.attacking != enemy.combatGuid)
             me.melee.attackPlayer(enemy.session);
-        if (canReachWithMelee(me.player.fighter, enemy.fighter) || me.player.auras.has(AuraType.modRoot))
+        if (canReachWithMelee(me.state.fighter, enemy.fighter) || me.state.auras.has(AuraType.modRoot))
             return;
-        const speed = me.player.speeds[MoveType.run];
+        const speed = me.state.speeds[MoveType.run];
         if (speed <= 0 || best <= 1)
             return;
         const distance = sqrt(best);
@@ -213,12 +213,12 @@ final class CrowdControl
     /// Each tick: under fear or disorientation, the walk goes on (or begins); without, control comes back.
     void updateCrowdControl(int ms)
     {
-        if (me.player is null || me.map is null || playerPossessor)
+        if (me.state is null || me.map is null || playerPossessor)
             return; // (a player possessed: its possessor's client moves it)
         // Curse of Recklessness (`PREVENTS_FLEEING`) keeps a feared player in control (`HandlePreventFleeing`).
-        const feared = me.player.auras.feared;
-        const confused = me.player.auras.has(AuraType.modConfuse);
-        if ((!feared && !confused && !npcCharmer) || me.player.deathState != imported!"dmangos.world.character.player".DeathState.alive)
+        const feared = me.state.auras.feared;
+        const confused = me.state.auras.has(AuraType.modConfuse);
+        if ((!feared && !confused && !npcCharmer) || me.state.deathState != imported!"dmangos.world.character.player".DeathState.alive)
         {
             if (controlLost)
                 regainControl();
@@ -227,12 +227,12 @@ final class CrowdControl
         if (!controlLost)
         {
             // Let a jump or fall finish before taking over the player's movement.
-            if (me.player.movement.flags & (MovementFlags.jumping | MovementFlags.fallingFar))
+            if (me.state.movement.flags & (MovementFlags.jumping | MovementFlags.fallingFar))
                 return;
             loseControl();
         }
-        const immobilized = (me.player.values.get!UNIT_FIELD_FLAGS & UnitFlags.stunned)
-            || me.player.auras.has(AuraType.modRoot);
+        const immobilized = (me.state.values.get!UNIT_FIELD_FLAGS & UnitFlags.stunned)
+            || me.state.auras.has(AuraType.modRoot);
         if (immobilized && !controlledWalk.finalized)
         {
             stopControlledWalk();
@@ -241,7 +241,7 @@ final class CrowdControl
         if (!controlledWalk.finalized)
         {
             controlledWalk.update(ms);
-            me.player.movement.position = controlledWalk.position();
+            me.state.movement.position = controlledWalk.position();
             controlledRelocate -= ms;
             if (controlledRelocate <= 0)
             {
@@ -283,14 +283,14 @@ final class CrowdControl
     private void stopControlledWalk()
     {
         if (!controlledWalk.finalized)
-            me.map.sendToWatchers(me, monsterStop(me.player.guid, me.player.position,
+            me.map.sendToWatchers(me, monsterStop(me.state.guid, me.state.position,
                 controlledWalkId), true);
         controlledWalk = MoveSpline.init;
     }
 
     private void sendClientControl(bool enabled)
     {
-        me.deliver(imported!"dmangos.protocol.movement".clientControlUpdate(me.player.guid, enabled));
+        me.deliver(imported!"dmangos.protocol.movement".clientControlUpdate(me.state.guid, enabled));
     }
 
     /**
@@ -302,12 +302,12 @@ final class CrowdControl
         import std.math : atan2, cos, sin, PI;
         import std.random : uniform;
 
-        const at = me.player.position;
+        const at = me.state.position;
         float angle, distance;
         if (feared)
         {
             Position from = at;
-            foreach (aura; me.player.auras.list)
+            foreach (aura; me.state.auras.list)
                 if (aura.has(AuraType.modFear))
                     if (auto caster = me.map.unit(aura.caster))
                     {
@@ -328,12 +328,12 @@ final class CrowdControl
 
     private void beginControlledWalk(Vector3 destination, bool run)
     {
-        const at = me.player.position;
+        const at = me.state.position;
         const from = Vector3(at.x, at.y, at.z);
         Vector3[] path;
-        if (!me.player.movement.has(MovementFlags.onTransport))
+        if (!me.state.movement.has(MovementFlags.onTransport))
         {
-            if (me.player.movement.has(MovementFlags.swimming))
+            if (me.state.movement.has(MovementFlags.swimming))
                 me.map.pathInWater(from, destination, 1.0f, path);
             else
                 path = me.map.controlledGroundPath(from, destination);
@@ -343,11 +343,11 @@ final class CrowdControl
             controlledRetry = 250;
             return;
         }
-        const speed = me.player.speeds[run ? MoveType.run : MoveType.walk];
+        const speed = me.state.speeds[run ? MoveType.run : MoveType.walk];
         controlledWalk = MoveSpline(path, run ? SplineFlags.runMode : SplineFlags.none,
             speed > 0 ? speed : 2.5f, ++controlledWalkId);
         controlledRelocate = 500;
-        me.map.sendToWatchers(me, monsterMove(me.player.guid, controlledWalk), true);
+        me.map.sendToWatchers(me, monsterMove(me.state.guid, controlledWalk), true);
     }
 }
 

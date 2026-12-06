@@ -54,7 +54,7 @@ final class ArenaTeaming
 
     private @property Player player()
     {
-        return me.player;
+        return me.state;
     }
 
     private void deliver(const Packet packet)
@@ -679,7 +679,7 @@ unittest
     auto varian = loggedIn(context, db, 9, "Varian", at);
     foreach (c; [&anduin, &jaina, &varian])
     {
-        c.session.character.player.data.level = context.config.maxPlayerLevel;
+        c.session.character.state.data.level = context.config.maxPlayerLevel;
         c.read();
     }
 

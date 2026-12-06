@@ -146,8 +146,8 @@ final class SpellEffects
         if (!redirect.spell)
             return 0;
         const followUp = redirect.spell == 34_477 ? 35_079 : redirect.spell == 57_934 ? 59_628 : 0;
-        if (me.player is null || (me.player.auras.find(redirect.spell) is null
-                && (!followUp || me.player.auras.find(followUp) is null)))
+        if (me.state is null || (me.state.auras.find(redirect.spell) is null
+                && (!followUp || me.state.auras.find(followUp) is null)))
         {
             redirect = ThreatRedirect.init; // (its time is up)
             return 0;
@@ -169,10 +169,10 @@ final class SpellEffects
     /// The player `guid` on this map: this one, or another online here; null if neither.
     private typeof(me) playerHere(ulong guid)
     {
-        if (guid == me.player.guid)
+        if (guid == me.state.guid)
             return me;
         auto other = players.onlinePlayer(guid);
-        return other !is null && other.player !is null && other.map is me.map ? other : null;
+        return other !is null && other.state !is null && other.map is me.map ? other : null;
     }
 
     /// The living creature `guid` here, with its AI; null if none.
@@ -194,11 +194,11 @@ final class SpellEffects
     package void threatEffect(const(SpellInfo)* spell, size_t i, ulong target, int value)
     {
         auto creature = livingCreature(target);
-        if (creature is null || creature.petOwner || !me.player.alive)
+        if (creature is null || creature.petOwner || !me.state.alive)
             return;
         const school = spell.casting.school;
-        const amount = value * (school < 7 ? me.player.damageMods.threat[school] : 1);
-        const had = creature.ai.threatOf(me.player.guid);
+        const amount = value * (school < 7 ? me.state.damageMods.threat[school] : 1);
+        const had = creature.ai.threatOf(me.state.guid);
         if (amount > 0)
         {
             creature.ai.attackedBy(me.unit, me.map);
@@ -221,13 +221,13 @@ final class SpellEffects
         me.melee.stop(false);
         foreach (guid; me.melee.threatenedBy.keys)
             if (auto creature = livingCreature(guid))
-                creature.ai.forget(me.player.guid, me.map);
+                creature.ai.forget(me.state.guid, me.map);
         me.melee.threatenedBy = null;
         me.melee.combatUntil = env.now();
-        const flags = me.player.values.get!UNIT_FIELD_FLAGS;
+        const flags = me.state.values.get!UNIT_FIELD_FLAGS;
         if (flags & UnitFlags.inCombat)
         {
-            me.player.values.set!UNIT_FIELD_FLAGS(flags & ~UnitFlags.inCombat);
+            me.state.values.set!UNIT_FIELD_FLAGS(flags & ~UnitFlags.inCombat);
             me.pvp.pvpLeftCombat();
         }
         me.flushPlayerChanges();
@@ -245,25 +245,25 @@ final class SpellEffects
 
         enum float reach = 100;
         const mine = me.melee.relatingNow(); // the player's relating
-        foreach (creature; me.map.creaturesNear(me.player.position, reach))
-            if (creature.alive && creature.ai !is null && creature.ai.castingAt(me.player.guid)
+        foreach (creature; me.map.creaturesNear(me.state.position, reach))
+            if (creature.alive && creature.ai !is null && creature.ai.castingAt(me.state.guid)
                     && canAttack(mine, creature.ai.relatingOf, env.clientData))
                 creature.ai.interruptCast();
-        foreach (u; me.map.playersNear(me.player.position, reach))
+        foreach (u; me.map.playersNear(me.state.position, reach))
         {
             auto other = u.session;
-            if (other is null || other is me || other.player is null || !canAttack(mine, other.melee.relatingNow(), env.clientData))
+            if (other is null || other is me || other.state is null || !canAttack(mine, other.melee.relatingNow(), env.clientData))
                 continue;
-            if (other.spells.generic.active && other.spells.generic.targets.unit == me.player.guid)
+            if (other.spells.generic.active && other.spells.generic.targets.unit == me.state.guid)
                 other.spells.interruptCast(SpellCastResult.interrupted);
-            if (other.spells.channelSpell !is null && other.spells.channelTarget == me.player.guid)
+            if (other.spells.channelSpell !is null && other.spells.channelTarget == me.state.guid)
                 other.spells.endChannel(true);
             if (inFlight)
             {
                 import std.algorithm.iteration : filter;
                 import std.array : array;
 
-                other.spells.pendingHits = other.spells.pendingHits.filter!(h => h.target != me.player.guid).array;
+                other.spells.pendingHits = other.spells.pendingHits.filter!(h => h.target != me.state.guid).array;
             }
         }
     }
@@ -283,7 +283,7 @@ final class SpellEffects
         who.effects.interruptCastsAtMe(true);
         who.effects.leaveAllFights();
         if (spell.casting.spellFamilyName == familyRogue && (spell.casting.spellFamilyFlags & vanish))
-            foreach (aura; who.player.auras.list.dup)
+            foreach (aura; who.state.auras.list.dup)
                 if (aura.has(AuraType.modRoot))
                     who.auras.removeAura(aura);
         logExecute(spell, i, executeTarget(target));
@@ -292,7 +292,7 @@ final class SpellEffects
     /// A creature's `SPELL_EFFECT_SANCTUARY` at this player (Aspect of Arlokk): it leaves every fight (`EffectSanctuary`).
     package void sanctuaryByCreature(const(SpellInfo)* spell, size_t i, ulong caster)
     {
-        if (me.player is null)
+        if (me.state is null)
             return;
         interruptCastsAtMe(true);
         leaveAllFights();
@@ -315,7 +315,7 @@ final class SpellEffects
 
         if (!apply)
         {
-            if (!me.player.auras.has(AuraType.feignDeath))
+            if (!me.state.auras.has(AuraType.feignDeath))
                 feigningDeath = false;
             return;
         }
@@ -326,7 +326,7 @@ final class SpellEffects
             if (auto creature = livingCreature(guid))
                 if (!creature.petOwner)
                 {
-                    const chance = spellMissChance(me.player.level, creature.values.get!UNIT_FIELD_LEVEL, false);
+                    const chance = spellMissChance(me.state.level, creature.values.get!UNIT_FIELD_LEVEL, false);
                     resist = chance > resist ? chance : resist;
                 }
         if (me.spells.generic.active)
@@ -352,14 +352,14 @@ final class SpellEffects
      */
     void fadeThreat(const Aura aura, size_t i, bool apply)
     {
-        if (me.player is null || me.map is null || aura.caster != me.player.guid)
+        if (me.state is null || me.map is null || aura.caster != me.state.guid)
             return;
         if (apply)
         {
             foreach (guid; me.melee.threatenedBy.keys)
                 if (auto creature = livingCreature(guid))
                 {
-                    const had = creature.ai.threatOf(me.player.guid);
+                    const had = creature.ai.threatOf(me.state.guid);
                     const want = -float(aura.amount[i]);
                     const take = want < had ? want : had;
                     if (take <= 0)
@@ -371,7 +371,7 @@ final class SpellEffects
         }
         foreach (guid, took; fadedThreat)
             if (auto creature = livingCreature(guid))
-                if ((me.player.guid in creature.ai.threatList) !is null)
+                if ((me.state.guid in creature.ai.threatList) !is null)
                     creature.ai.addThreat(me.unit, took);
         fadedThreat = null;
     }
@@ -386,8 +386,8 @@ final class SpellEffects
         if (aura.type(i) == AuraType.trackStealthed) // Track Hidden: `PLAYER_FIELD_BYTE_TRACK_STEALTHED`
         {
             enum ubyte trackStealthed = 0x02;
-            const bytes = me.player.values.getByte!PLAYER_FIELD_BYTES(0);
-            me.player.values.setByte!PLAYER_FIELD_BYTES(0, cast(ubyte)(me.player.auras.has(AuraType.trackStealthed)
+            const bytes = me.state.values.getByte!PLAYER_FIELD_BYTES(0);
+            me.state.values.setByte!PLAYER_FIELD_BYTES(0, cast(ubyte)(me.state.auras.has(AuraType.trackStealthed)
                 ? bytes | trackStealthed : bytes & ~trackStealthed));
             return;
         }
@@ -397,13 +397,13 @@ final class SpellEffects
         const bit = 1u << (misc - 1);
         if (aura.type(i) == AuraType.trackCreatures)
         {
-            const now = me.player.values.get!PLAYER_TRACK_CREATURES;
-            me.player.values.set!PLAYER_TRACK_CREATURES(apply ? now | bit : now & ~bit);
+            const now = me.state.values.get!PLAYER_TRACK_CREATURES;
+            me.state.values.set!PLAYER_TRACK_CREATURES(apply ? now | bit : now & ~bit);
         }
         else
         {
-            const now = me.player.values.get!PLAYER_TRACK_RESOURCES;
-            me.player.values.set!PLAYER_TRACK_RESOURCES(apply ? now | bit : now & ~bit);
+            const now = me.state.values.get!PLAYER_TRACK_RESOURCES;
+            me.state.values.set!PLAYER_TRACK_RESOURCES(apply ? now | bit : now & ~bit);
         }
     }
 
@@ -415,8 +415,8 @@ final class SpellEffects
     {
         if (apply && me.map !is null)
             leaveAllFights();
-        const flags = me.player.values.get!UNIT_FIELD_FLAGS;
-        me.player.values.set!UNIT_FIELD_FLAGS(me.player.auras.has(AuraType.modUnattackable) ? flags | UnitFlags.untargetable
+        const flags = me.state.values.get!UNIT_FIELD_FLAGS;
+        me.state.values.set!UNIT_FIELD_FLAGS(me.state.auras.has(AuraType.modUnattackable) ? flags | UnitFlags.untargetable
             : flags & ~UnitFlags.untargetable);
     }
 
@@ -428,7 +428,7 @@ final class SpellEffects
         case UnitKind.none:
             return 0;
         case UnitKind.player:
-            return victim.session.player.auras.total(AuraType.rangedAttackPowerAttackerBonus);
+            return victim.session.state.auras.total(AuraType.rangedAttackPowerAttackerBonus);
         case UnitKind.creature:
             return victim.creature.auras.total(AuraType.rangedAttackPowerAttackerBonus);
         }
@@ -479,10 +479,10 @@ final class SpellEffects
         import dmangos.world.spells.classspells : ofFamily, SpellFamily;
 
         enum uint holyShieldIcon = 453;
-        if (!attacker || me.player is null)
+        if (!attacker || me.state is null)
             return;
         Aura[] spent;
-        foreach (aura; me.player.auras.list.dup)
+        foreach (aura; me.state.auras.list.dup)
         {
             if (!(aura.spell.casting.procFlags & ProcFlag.takeMeleeSwing))
                 continue;
@@ -500,18 +500,18 @@ final class SpellEffects
                     blow.threat = 1.2f;
                 if (reply !is null)
                 {
-                    const threat = school < 7 ? me.player.damageMods.threat[school] : 1;
+                    const threat = school < 7 ? me.state.damageMods.threat[school] : 1;
                     reply(damage, school, aura.spell.id, blow.threat * threat);
                 }
                 else
                 {
                     me.auras.tellAround(attacker.combatGuid, nonMeleeDamageLog(
-                        attacker.combatGuid, me.player.guid, aura.spell.id, damage, school, 0, 0, false, 0, false));
+                        attacker.combatGuid, me.state.guid, aura.spell.id, damage, school, 0, 0, false, 0, false));
                     dealDamage(me.unit, attacker, damage, blow);
                 }
                 if (aura.charges && --aura.charges == 0)
                     spent ~= aura;
-                me.player.auras.showCharges(aura, me.player.values);
+                me.state.auras.showCharges(aura, me.state.values);
             }
         }
         foreach (aura; spent)
@@ -529,20 +529,20 @@ final class SpellEffects
         import dmangos.world.combat.unit : Blow, dealDamage;
 
         uint split;
-        foreach (aura; me.player.auras.list.dup)
+        foreach (aura; me.state.auras.list.dup)
             foreach (i; 0 .. 3)
             {
                 if (damage == 0 || !(aura.effects & (1 << i)) || aura.type(i) != AuraType.splitDamageFlat
-                        || !(aura.misc(i) & (1 << school)) || aura.amount[i] <= 0 || aura.caster == me.player.guid)
+                        || !(aura.misc(i) & (1 << school)) || aura.amount[i] <= 0 || aura.caster == me.state.guid)
                     continue;
                 auto caster = playerHere(aura.caster);
-                if (caster is null || !caster.player.alive)
+                if (caster is null || !caster.state.alive)
                     continue;
                 const take = damage < cast(uint) aura.amount[i] ? damage : cast(uint) aura.amount[i];
                 damage -= take;
                 split += take;
-                me.auras.tellAround(caster.player.guid, nonMeleeDamageLog(caster.player.guid,
-                    me.player.guid, aura.spell.id, take, school, 0, 0, false, 0, false));
+                me.auras.tellAround(caster.state.guid, nonMeleeDamageLog(caster.state.guid,
+                    me.state.guid, aura.spell.id, take, school, 0, 0, false, 0, false));
                 dealDamage(UnitRef.init, caster.unit, take, Blow.spell(school));
             }
         return split;
@@ -567,9 +567,9 @@ final class SpellEffects
         import dmangos.world.objects.spline : MoveSpline, SplineFlags;
 
         auto victim = me.map.unit(target);
-        if (!victim || target == me.player.guid || !me.player.alive)
+        if (!victim || target == me.state.guid || !me.state.alive)
             return;
-        const from = me.player.position;
+        const from = me.state.position;
         const end = chargeEnd(me.map, from, victim);
         if (end.distanceSq2d(from) >= 0.01f)
         {
@@ -580,7 +580,7 @@ final class SpellEffects
             const speed = spell.casting.speed > 0 ? spell.casting.speed : baseChargeSpeed;
             auto spline = MoveSpline(path, SplineFlags.runMode | SplineFlags.finalAngle, speed, nextSplineId(),
                 end.orientation);
-            me.map.sendToWatchers(me, monsterMove(me.player.guid, spline), true);
+            me.map.sendToWatchers(me, monsterMove(me.state.guid, spline), true);
         }
         arriveAt(end);
         if (victim.kind == UnitKind.creature)
@@ -593,7 +593,7 @@ final class SpellEffects
     /// The server moved the player to `at` on its map (a charge): there for the map, and for its movement check.
     private void arriveAt(Position at)
     {
-        me.player.movement.position = at;
+        me.state.movement.position = at;
         me.movement.checkpoint = at;
         me.movement.checkpointTime = env.now();
         me.map.relocated(me);
@@ -610,7 +610,7 @@ final class SpellEffects
         import dmangos.world.spells.landing : blinkEnd;
 
         const distance = me.spells.spellMod(SpellModOp.radius, spell, radius(*spell, i, env.clientData));
-        me.travel.commandTeleport(me.player.mapId, blinkEnd(me.map, me.player.position, distance));
+        me.travel.commandTeleport(me.state.mapId, blinkEnd(me.map, me.state.position, distance));
     }
 
     /**
@@ -624,15 +624,15 @@ final class SpellEffects
         enum uint hearthstoneSpell = 8690, hearthstoneItem = 6948;
         if (me.taxi.flying)
             return;
-        if (me.player.deathState == DeathState.ghost)
+        if (me.state.deathState == DeathState.ghost)
             return me.death.repopAtGraveyard();
-        if (me.spells.spellIsReady(hearthstoneSpell) && me.player.inventory.count(hearthstoneItem) > 0)
+        if (me.spells.spellIsReady(hearthstoneSpell) && me.state.inventory.count(hearthstoneItem) > 0)
             if (const hearth = env.worldData.spells.spell(hearthstoneSpell))
             {
-                me.spells.castSpell(hearth, SpellTargets(TargetFlags.self, me.player.guid), true, 0);
+                me.spells.castSpell(hearth, SpellTargets(TargetFlags.self, me.state.guid), true, 0);
                 return;
             }
-        auto at = me.player.position;
+        auto at = me.state.position;
         at.x += 10 * cos(at.orientation);
         at.y += 10 * sin(at.orientation);
         const ground = me.map.groundHeight(at.x, at.y, at.z + 5, false);
@@ -640,7 +640,7 @@ final class SpellEffects
 
         if (ground > invalidHeight)
             at.z = ground;
-        me.travel.commandTeleport(me.player.mapId, at);
+        me.travel.commandTeleport(me.state.mapId, at);
     }
 
     // -----------------------------------------------------------------------
@@ -708,7 +708,7 @@ final class SpellEffects
         if (creature is null || creature.ai.inCombat)
             return;
         const at = (targets.mask & TargetFlags.destLocation)
-            ? Position(targets.dest[0], targets.dest[1], targets.dest[2]) : me.player.position;
+            ? Position(targets.dest[0], targets.dest[1], targets.dest[2]) : me.state.position;
         creature.ai.distract(at, value * 1000, me.map);
         logExecute(spell, i, executeTarget(target));
     }
@@ -768,7 +768,7 @@ final class SpellEffects
                 || !env.clientData.isValidMapCoord(spawn.map, spawn.x, spawn.y, spawn.z, spawn.orientation))
                 continue;
             auto trap = new GameObject(spawn, proto);
-            trap.owner = me.player.guid;
+            trap.owner = me.state.guid;
             trap.instanceId = me.map.instanceId;
             trap.loadState(object, fleet.transportNow());
             trapSlots[slot] = trap.guid;
@@ -794,7 +794,7 @@ final class SpellEffects
         if (slot >= trapSlots.length || t is null)
             return;
         removeTrap(slot);
-        auto at = me.player.position;
+        auto at = me.state.position;
         if (targets.mask & TargetFlags.destLocation)
             at = Position(targets.dest[0], targets.dest[1], targets.dest[2], at.orientation);
         else if (const r = radius(*spell, i, env.clientData))
@@ -806,13 +806,13 @@ final class SpellEffects
             z: at.z, orientation: at.orientation, respawnSeconds: -1};
         spawn.rotation = [0, 0, sin(at.orientation / 2), cos(at.orientation / 2)];
         auto go = new GameObject(spawn, t);
-        go.owner = me.player.guid;
+        go.owner = me.state.guid;
         go.instanceId = me.map.instanceId;
-        go.values.set!OBJECT_FIELD_CREATED_BY(me.player.guid);
-        go.values.set!GAMEOBJECT_LEVEL(me.player.level);
+        go.values.set!OBJECT_FIELD_CREATED_BY(me.state.guid);
+        go.values.set!GAMEOBJECT_LEVEL(me.state.level);
         me.map.addObject(go);
         me.map.sendToObservers(go.guid, imported!"dmangos.protocol.gameobject".gameObjectSpawnAnim(go.guid));
-        const ms = me.spells.modDuration(spell, duration(*spell, env.clientData, me.player.level));
+        const ms = me.spells.modDuration(spell, duration(*spell, env.clientData, me.state.level));
         trapSlots[slot] = go.guid;
         trapTimes[slot] = ms > 0 ? ms : int.max;
         me.pets.checkpointSummons(true);
@@ -885,8 +885,8 @@ final class SpellEffects
                 return creature.guid;
         foreach (who; me.map.near(at, radius))
             if (auto other = me.spells.enemyPlayer(who.state.guid))
-                if (other.player !is null && other.player.alive)
-                    return other.player.guid;
+                if (other.state !is null && other.state.alive)
+                    return other.state.guid;
         return 0;
     }
 
@@ -1072,7 +1072,7 @@ unittest
     a.cast_(growl, a.keeper.guid);
     assert(Arena.bodies(a.hero.read(), Opcode.SMSG_SPELLLOGEXECUTE).length == 0, "not taunted again");
     a.tick(10_000);
-    assert(a.keeper.ai.currentVictim == varian.player.guid, "the taunt over, the most hated again");
+    assert(a.keeper.ai.currentVictim == varian.state.guid, "the taunt over, the most hated again");
 }
 
 /// Charge: the player runs to the creature (`SMSG_MONSTER_MOVE` of itself), stands at its reach, and attacks it.
@@ -1340,24 +1340,24 @@ unittest
     spot.orientation = 0;
     auto observer = loggedIn(a.context, a.db, 9, "Observer", spot, characterLevel: a.me.data.level);
     auto rogue = observer.session.character;
-    assert(!a.map.seesTrap(rogue.player, first, at));
+    assert(!a.map.seesTrap(rogue.state, first, at));
     assert(a.map.seesTrap(a.me, first, at));
     auto detection = a.spell(2836, SpellEffect.applyAura, ImplicitTarget.caster, 70);
     detection.casting.applyAuraName[0] = AuraType.modStealthDetect;
     detection.miscValue[0] = 1;
     bool isNew;
-    rogue.player.auras.apply(makeAura(detection, rogue.player.guid, 1, -1, true, [70, 0, 0]),
-        rogue.player.values, isNew);
-    assert(a.map.seesTrap(rogue.player, first, at));
+    rogue.state.auras.apply(makeAura(detection, rogue.state.guid, 1, -1, true, [70, 0, 0]),
+        rogue.state.values, isNew);
+    assert(a.map.seesTrap(rogue.state, first, at));
 
     auto remoteContext = newCreationContext(a.db);
     remoteContext.data.gameObjectTemplates[trapEntry] = t;
     auto remote = remoteContext.map(0);
     remote.replicaCreated(1, cellKeyAt(at.x, at.y), first, encodeState(trap, 0));
-    assert(remote.seesTrap(rogue.player, first, at));
-    rogue.player.movement.position.orientation = 3.14f;
-    assert(!remote.seesTrap(rogue.player, first, at));
-    rogue.player.movement.position = spot;
+    assert(remote.seesTrap(rogue.state, first, at));
+    rogue.state.movement.position.orientation = 3.14f;
+    assert(!remote.seesTrap(rogue.state, first, at));
+    rogue.state.movement.position = spot;
 
     uint[] lock = new uint[lockFormat.length];
     lock[0] = 12; lock[1] = 2; lock[9] = 4;

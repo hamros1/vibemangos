@@ -71,7 +71,7 @@ final class Homebind
     /// In a dungeon or raid copy (not a battleground).
     private bool inDungeonCopy()
     {
-        const entry = env.clientData.maps.lookup(me.player.mapId);
+        const entry = env.clientData.maps.lookup(me.state.mapId);
         return me.instanceId != 0 && entry !is null && entry.isDungeon;
     }
 
@@ -81,11 +81,11 @@ final class Homebind
      */
     package void instanceValidityOnGroupChange()
     {
-        if (me.player is null || !inDungeonCopy() || me.player.hasFlag(PlayerFlags.gm))
+        if (me.state is null || !inDungeonCopy() || me.state.hasFlag(PlayerFlags.gm))
             return;
-        if (groups.of(me.player.guid) is null)
+        if (groups.of(me.state.guid) is null)
             instanceValid = false;
-        else if (dungeons.boundInstance(me.player.guid, me.player.mapId) == me.instanceId)
+        else if (dungeons.boundInstance(me.state.guid, me.state.mapId) == me.instanceId)
             instanceValid = true;
     }
 
@@ -104,7 +104,7 @@ final class Homebind
     void handleResetInstances()
     {
         uint[] reset, busy;
-        dungeons.resetDungeonsOf(me.player.guid, reset, busy);
+        dungeons.resetDungeonsOf(me.state.guid, reset, busy);
         foreach (mapId; reset)
         {
             me.deliver(imported!"dmangos.protocol.instance".instanceReset(mapId));
@@ -119,9 +119,9 @@ final class Homebind
     /// Each tick (`Player::UpdateHomebindTime`): the countdown started, run, or cancelled.
     package void update(int ms)
     {
-        if (me.player is null || me.travel.teleporting != Teleport.none)
+        if (me.state is null || me.travel.teleporting != Teleport.none)
             return;
-        if (instanceValid || me.player.hasFlag(PlayerFlags.gm))
+        if (instanceValid || me.state.hasFlag(PlayerFlags.gm))
         {
             if (homebindTimer)
                 me.deliver(raidGroupOnly(0)); // the countdown hidden
@@ -135,8 +135,8 @@ final class Homebind
             {
                 homebindTimer = 0;
                 instanceValid = true;
-                const home = me.player.data.homeBind;
-                me.travel.teleportTo(home.map, Position(home.x, home.y, home.z, me.player.position.orientation));
+                const home = me.state.data.homeBind;
+                me.travel.teleportTo(home.map, Position(home.x, home.y, home.z, me.state.position.orientation));
             }
             return;
         }
@@ -183,9 +183,9 @@ unittest
     jaina.session.update(100.msecs);
     assert(bodyOf(jaina.read(), Opcode.SMSG_RAID_GROUP_ONLY) == raidGroupOnly(homebindDelayMs).body_);
     jaina.session.update(30_000.msecs);
-    assert(me.player.mapId == mapDeadmines, "not yet");
+    assert(me.state.mapId == mapDeadmines, "not yet");
     jaina.session.update(30_100.msecs);
-    assert(opcodesOf(jaina.read()).canFind(Opcode.SMSG_NEW_WORLD) || me.player.mapId != mapDeadmines, "sent home");
+    assert(opcodesOf(jaina.read()).canFind(Opcode.SMSG_NEW_WORLD) || me.state.mapId != mapDeadmines, "sent home");
 
     // Varian removed and invited back into the group bound to this copy: the countdown hidden.
     anduin.write(Opcode.CMSG_GROUP_UNINVITE, ClientGroupName("varian"));

@@ -70,7 +70,7 @@ const(Quest)* knownQuest(Character gm, uint questId)
 /// Whether `character` has finished (been rewarded for) the quest `id`.
 bool finished(Character character, uint id)
 {
-    const status = id in character.player.questStatus;
+    const status = id in character.state.questStatus;
     return status !is null && status.rewarded;
 }
 
@@ -127,7 +127,7 @@ bool handleQuestStartCommand(Character gm, uint questId = 0)
     }
     else
     {
-        gm.gmLog(format!"started quest %u [%s] for player %s"(quest.id, quest.title, target.player.name));
+        gm.gmLog(format!"started quest %u [%s] for player %s"(quest.id, quest.title, target.state.name));
         target.quests.add(*quest); // its source item with it
         target.flushInventory(true);
         target.flushPlayerChanges();
@@ -160,7 +160,7 @@ bool handleQuestFinishCommand(Character gm, uint questId = 0)
             giverId = lowestEntryWith(gm.env.worldData.quests.gameObjectStarts, questId);
         if (giverId == 0)
             gm.redSystemMessage("Unable to find quest giver creature or object.");
-        else if (target.map.creaturesNear(target.player.position, 100_000)
+        else if (target.map.creaturesNear(target.state.position, 100_000)
             .canFind!(creature => creature.template_.entry == giverId))
         {
             gm.greenSystemMessage("Found a quest_giver creature.");
@@ -171,7 +171,7 @@ bool handleQuestFinishCommand(Character gm, uint questId = 0)
         target.gmFinishQuest(*quest);
         feedback = "Player was on that quest, but has now completed it.";
     }
-    gm.gmLog(format!"completed quest %u [%s] for player %s"(questId, quest.title, target.player.name));
+    gm.gmLog(format!"completed quest %u [%s] for player %s"(questId, quest.title, target.state.name));
     target.markQuestFinished(questId);
     gm.greenSystemMessage(feedback);
     return true;
@@ -189,7 +189,7 @@ bool handleQuestRemoveCommand(Character gm, uint questId = 0)
         gm.redSystemMessage("That quest could not be found.");
         return true;
     }
-    if (target.player.questStatus.length == 0)
+    if (target.state.questStatus.length == 0)
         gm.redSystemMessage("Player has no quests to remove.");
     else if (finished(target, questId))
         gm.redSystemMessage("Player has already completed that quest.");
@@ -200,7 +200,7 @@ bool handleQuestRemoveCommand(Character gm, uint questId = 0)
     }
     else
         gm.redSystemMessage("No quest log entry found for that player.");
-    gm.gmLog(format!"removed quest %u [%s] from player %s%%"(quest.id, quest.title, target.player.name));
+    gm.gmLog(format!"removed quest %u [%s] from player %s%%"(quest.id, quest.title, target.state.name));
     return true;
 }
 
@@ -267,7 +267,7 @@ bool handleQuestListCommand(Character gm, uint questGiver = 0)
 {
     if (questGiver == 0)
     {
-        const guid = gm.player.values.get!UNIT_FIELD_TARGET;
+        const guid = gm.state.values.get!UNIT_FIELD_TARGET;
         if (guid == 0)
         {
             gm.redSystemMessage("You must target an npc or specify an id.");
@@ -309,7 +309,7 @@ bool handleQuestListCommand(Character gm, uint questGiver = 0)
     {
         auto target = gm.questTarget();
         foreach (slot; 0 .. maxQuestLogSize)
-            if (const id = target.player.values[imported!"dmangos.world.character.quests".questLogField(slot, 0)])
+            if (const id = target.state.values[imported!"dmangos.world.character.quests".questLogField(slot, 0)])
                 if (!line(id))
                     break;
     }
@@ -340,7 +340,7 @@ bool questRelationCommand(Character gm, uint questId, bool start, bool add)
     import std.algorithm.mutation : remove;
     import std.algorithm.searching : countUntil;
 
-    const guid = gm.player.values.get!UNIT_FIELD_TARGET;
+    const guid = gm.state.values.get!UNIT_FIELD_TARGET;
     auto creature = guid ? cast(Creature) gm.map.findObject(guid) : null;
     if (creature is null)
     {
@@ -497,11 +497,11 @@ void gmFinishQuest(Character gm, const ref Quest quest)
 {
     import dmangos.bytes : ByteWriter;
 
-    const xp = questXp(quest, gm.player.level, gm.env.worldData.questXpTable);
-    if (gm.player.level < gm.env.settings.maxPlayerLevel)
+    const xp = questXp(quest, gm.state.level, gm.env.worldData.questXpTable);
+    if (gm.state.level < gm.env.settings.maxPlayerLevel)
         gm.explorer.giveXP(xp);
     gm.deliver(imported!"dmangos.protocol.quest".questComplete(quest.id,
-        gm.player.level < gm.env.settings.maxPlayerLevel ? xp : 0u, 0u));
+        gm.state.level < gm.env.settings.maxPlayerLevel ? xp : 0u, 0u));
     const slot = gm.quests.questSlot(quest.id);
     if (slot < maxQuestLogSize)
         gm.quests.setSlot(slot, 0);
@@ -525,7 +525,7 @@ void gmDropQuest(Character gm, const ref Quest quest)
     if (slot < maxQuestLogSize)
         gm.quests.setSlot(slot, 0);
     if (quest.srcItemId)
-        gm.player.inventory.destroyCount(quest.srcItemId, quest.srcItemCount ? quest.srcItemCount : 1);
+        gm.state.inventory.destroyCount(quest.srcItemId, quest.srcItemCount ? quest.srcItemCount : 1);
     auto progress = &gm.quests.statusOf(quest.id);
     progress.status = QuestState.none;
     progress.changed = true;

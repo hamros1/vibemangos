@@ -1557,7 +1557,7 @@ final class RemoteSpells
 
         auto source = world.onlinePlayer(message.caster);
         const spell = env.worldData.spells.spell(message.spell);
-        if (source is null || source.player is null || !source.player.alive || spell is null
+        if (source is null || source.state is null || !source.state.alive || spell is null
             || message.effect >= spell.effect.length || message.target == message.caster)
             return;
         if (spell.isChannelled && !message.detached
@@ -1660,7 +1660,7 @@ final class RemoteSpells
             && !imported!"dmangos.world.objects".isPlayerGuid(message.caster))
             return creatureProcLanded(peer, message);
         auto caster = world.onlinePlayer(message.caster);
-        if (caster is null || caster.player is null || caster.transferring
+        if (caster is null || caster.state is null || caster.transferring
             || caster.currentMap.id != message.map || caster.currentMap.instanceId != message.instance)
             return;
         const spell = env.worldData.spells.spell(message.spell);
@@ -1695,7 +1695,7 @@ final class RemoteSpells
         if (message.playerProjectile && message.effect < spell.effect.length
             && spell.effect[message.effect] == SpellEffect.applyAura)
             return;
-        if (caster.player.alive)
+        if (caster.state.alive)
         {
             caster.melee.enterCombatFor(imported!"dmangos.world.combat.combathandlers".Melee.combatLinger);
             if (message.targetPvP)
@@ -1707,7 +1707,7 @@ final class RemoteSpells
             caster.honor.playerKilledByMe(HonorVictim(message.target, message.targetLevel, message.targetRace,
                 message.targetRank, message.targetVisualRank, message.honorless, Position(message.x, message.y, message.z)));
         else if (peer && !message.triggered && !message.suppressProcs && message.killed
-            && message.targetLevel > grayLevel(caster.player.level))
+            && message.targetLevel > grayLevel(caster.state.level))
             caster.auras.procAuras(ProcFlag.kill, UnitRef.init);
         map_.sendToWatchers(caster, nonMeleeDamageLog(message.target, message.caster, message.spell, message.damage, spell.casting.school,
                 message.absorbed, message.resisted, false, 0, message.critical), true);
@@ -1814,7 +1814,7 @@ final class RemoteSpells
                     imported!"dmangos.world.spells.aurahandlers".raidAreaAura(spell)))
             return;
         auto member = world.onlinePlayer(renewal.target);
-        if (member is null || member.player is null || !member.player.alive || member.transferring)
+        if (member is null || member.state is null || !member.state.alive || member.transferring)
             return;
         auto map_ = member.currentMap;
         if (map_.id != renewal.map || map_.instanceId != renewal.instance)
@@ -1847,10 +1847,10 @@ final class RemoteSpells
             return;
         auto reply = MindVisionTarget(message.caster, message.target, message.sequence, message.map, message.instance, true);
         if (auto target = world.onlinePlayer(message.target))
-            if (target.player !is null && !target.transferring && target.player.alive && !target.player.gmInvisible
-                && !target.player.auras.has(AuraType.modStealth) && !target.player.auras.has(AuraType.modInvisibility)
+            if (target.state !is null && !target.transferring && target.state.alive && !target.state.gmInvisible
+                && !target.state.auras.has(AuraType.modStealth) && !target.state.auras.has(AuraType.modInvisibility)
                 && target.currentMap.id == message.map && target.currentMap.instanceId == message.instance)
-                reply.state = encodePlayerState(target.player, 0).dup;
+                reply.state = encodePlayerState(target.state, 0).dup;
         world.cluster.sendMindVisionTarget(peer, reply);
     }
 
@@ -1865,7 +1865,7 @@ final class RemoteSpells
             || !sameAuraSubgroup(pulse.controller, pulse.target, pulse.group))
             return;
         auto member = world.onlinePlayer(pulse.target);
-        if (member is null || member.player is null || !member.player.alive || member.transferring
+        if (member is null || member.state is null || !member.state.alive || member.transferring
             || member.dueling.duelingWith(pulse.controller))
             return;
         auto map_ = member.currentMap;
@@ -1888,7 +1888,7 @@ final class RemoteSpells
         if (duration <= 0 || duration > aura.casting.amplitude[pulse.auraEffect] * 2)
             return;
         const reach = radius(*spell, pulse.weaponEffect, env.clientData);
-        const at = totem.position, where = member.player.position;
+        const at = totem.position, where = member.state.position;
         if (at.distanceSq(where) <= reach * reach)
             member.enchanting.enchantWeaponFromTotem(spell.miscValue[pulse.weaponEffect], duration);
     }
@@ -1912,9 +1912,9 @@ final class RemoteSpells
         // Record refused deliveries too: a recipient moving or rejoining cannot revive an old heal.
         lastPartyHeal[peer] = message.sequence;
         auto target = world.onlinePlayer(message.target);
-        if (target is null || target.player is null || !target.player.alive || target.transferring
+        if (target is null || target.state is null || !target.state.alive || target.transferring
             || target.currentMap.id != message.map || target.currentMap.instanceId != message.instance
-            || !withinPartyHealRadius(message, target.player.position))
+            || !withinPartyHealRadius(message, target.state.position))
             return;
         auto group = world.groups.of(message.caster);
         if (group is null || group.id != message.group || !group.isMember(message.target)
@@ -1968,11 +1968,11 @@ final class RemoteSpells
             return;
         lastPartyHealReply[peer] = message.sequence;
         auto caster = world.onlinePlayer(message.caster);
-        if (caster is null || caster.player is null || caster.transferring
+        if (caster is null || caster.state is null || caster.transferring
             || caster.currentMap.id != message.map || caster.currentMap.instanceId != message.instance)
             return;
         caster.pvp.pvpAssisted(message.pvp, message.contested, message.inPvPCombat);
-        if (message.causedThreat && caster.player.alive)
+        if (message.causedThreat && caster.state.alive)
             caster.melee.enterCombatFor(imported!"dmangos.world.combat.combathandlers".Melee.combatLinger);
         caster.flushPlayerChanges();
         caster.currentMap.sendToWatchers(caster, healLog(message.target, message.caster, message.spell, message.amount, message.critical), true);

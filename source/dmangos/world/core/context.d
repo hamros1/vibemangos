@@ -1248,13 +1248,13 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         // Stealth: whether the viewer detects the other (both players here; another node's are taken as seen).
         {
             auto watcher = onlinePlayer(viewer), hidden = onlinePlayer(seen);
-            if (watcher !is null && hidden !is null && watcher.player !is null && hidden.player !is null)
+            if (watcher !is null && hidden !is null && watcher.state !is null && hidden.state !is null)
             {
                 import dmangos.world.combat : detects, maxPlayerStealthDetectRange;
 
                 import dmangos.world.combat : seesThrough;
 
-                const watcherFighter = watcher.player.fighter, hiddenFighter = hidden.player.fighter;
+                const watcherFighter = watcher.state.fighter, hiddenFighter = hidden.state.fighter;
                 f.detected = (!hiddenFighter.stealthed || detects(watcherFighter, hiddenFighter, maxPlayerStealthDetectRange))
                     && seesThrough(watcherFighter, hiddenFighter);
             }
@@ -2174,11 +2174,11 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         if (flags & (UnitFlags.spawning | UnitFlags.uninteractible))
             return;
         const self = Relating(flags, faction, false, 0, 0, true), other = session.relating;
-        if (!canAttack(self, other, client) || !isEnemy(self, other, client) || !session.player.alive
+        if (!canAttack(self, other, client) || !isEnemy(self, other, client) || !session.state.alive
             || session.untouchable)
             return;
         // The creature's aggro radius against the player (as `CreatureAI.attackDistance`).
-        const at = session.player.position, from = replica.position;
+        const at = session.state.position, from = replica.position;
         int levelDiff = int(session.fighter.level) - int(values.get!UNIT_FIELD_LEVEL);
         if (levelDiff < -25)
             levelDiff = -25;
@@ -2509,7 +2509,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     bool conditionMet(uint id, ulong player)
     {
         auto c = onlinePlayer(player);
-        if (c is null || c.player is null)
+        if (c is null || c.state is null)
             return false;
         return c.npcs.conditionMet(id);
     }
@@ -2553,18 +2553,18 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             session = unit.session;
         else if (unit.kind == UnitKind.creature && unit.creature.petOwner)
             session = onlinePlayer(unit.creature.petOwner);
-        if (session is null || session.player is null)
+        if (session is null || session.state is null)
             return;
         auto t = terrain(map.id);
         const p = defender.position;
         if (t is null || !t.knows(p.x, p.y))
             return;
         const zone = t.zoneAndArea(p.x, p.y, p.z)[0];
-        const enemies = client.teamForRace(session.player.race);
+        const enemies = client.teamForRace(session.state.race);
         const attacked = imported!"dmangos.protocol.battleground".zoneUnderAttack(zone);
         foreach (other; online)
             if (auto c = cast(Character) other)
-                if (c.player !is null && client.teamForRace(c.player.race) != enemies)
+                if (c.state !is null && client.teamForRace(c.state.race) != enemies)
                     c.deliver(attacked);
     }
 
@@ -2786,7 +2786,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         auto who = onlinePlayer(guid);
         if (who is null)
             return;
-        who.player.lookingForGroupListed = listed;
+        who.state.lookingForGroupListed = listed;
         if (!listed)
             channelCommand(who, ChannelOp.leaveLookingForGroup, null);
     }

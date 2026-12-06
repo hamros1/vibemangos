@@ -52,9 +52,9 @@ private bool editSpawn(Character gm, string what, scope void delegate(ref Creatu
 /// `.npc move`: the selected creature's spawn where you stand, facing as you face.
 bool handleNpcMoveCommand(Character gm)
 {
-    const at = gm.player.position;
+    const at = gm.state.position;
     return gm.editSpawn(format!"moved to %.2f %.2f %.2f"(at.x, at.y, at.z), (ref CreatureSpawn s) {
-        s.map = gm.player.mapId;
+        s.map = gm.state.mapId;
         s.x = at.x;
         s.y = at.y;
         s.z = at.z;

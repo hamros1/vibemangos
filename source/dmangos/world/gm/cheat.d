@@ -21,7 +21,7 @@ bool handleShowCheatsCommand(Character gm)
     auto target = gm.selectedCharacter(true);
     if (target is null)
         return true;
-    gm.greenSystemMessage("Testing toggles  ·  " ~ target.player.name);
+    gm.greenSystemMessage("Testing toggles  ·  " ~ target.state.name);
     void status(string name, bool on)
     {
         const state = on ? colored(ChatColor.green, "On") : colored(ChatColor.grey, "Off");
@@ -51,15 +51,15 @@ bool handleTaxiCheatCommand(Character gm, OnOff state)
     // The first message goes to the GM, the second to the player it is meant for.
     if (state == OnOff.on)
     {
-        gm.greenSystemMessage(format!"%s has all taxi nodes now."(target.player.name));
-        target.systemMessage(format!"%s has given you all taxi nodes."(gm.player.name));
+        gm.greenSystemMessage(format!"%s has all taxi nodes now."(target.state.name));
+        target.systemMessage(format!"%s has given you all taxi nodes."(gm.state.name));
     }
     else
     {
-        gm.greenSystemMessage(format!"%s has no more taxi nodes now."(target.player.name));
-        target.systemMessage(format!"%s has deleted all your taxi nodes."(gm.player.name));
+        gm.greenSystemMessage(format!"%s has no more taxi nodes now."(target.state.name));
+        target.systemMessage(format!"%s has deleted all your taxi nodes."(gm.state.name));
     }
-    target.player.data.taxiMask[] = state == OnOff.on ? uint.max : 0u;
+    target.state.data.taxiMask[] = state == OnOff.on ? uint.max : 0u;
     return true;
 }
 
@@ -72,22 +72,22 @@ bool handleExploreCheatCommand(Character gm, OnOff state)
         target = gm;
         gm.systemMessage("Targeting yourself.");
     }
-    const name = target.player.name;
+    const name = target.state.name;
     // The first message goes to the GM, the second to the player it is meant for.
     if (state == OnOff.on)
     {
         gm.greenSystemMessage(format!"%s has explored all zones now."(name));
-        target.systemMessage(format!"%s has explored all zones for you."(gm.player.name));
+        target.systemMessage(format!"%s has explored all zones for you."(gm.state.name));
         gm.gmLog("explored all zones for player " ~ name);
     }
     else
     {
         gm.greenSystemMessage(format!"%s has no more explored zones."(name));
-        target.systemMessage(format!"%s has hidden all zones from you."(gm.player.name));
+        target.systemMessage(format!"%s has hidden all zones from you."(gm.state.name));
         gm.gmLog("hid all zones for player " ~ name);
     }
     foreach (i; 0 .. exploredZonesSize)
-        target.player.values.set!PLAYER_EXPLORED_ZONES_1(i, state == OnOff.on ? uint.max : 0u);
+        target.state.values.set!PLAYER_EXPLORED_ZONES_1(i, state == OnOff.on ? uint.max : 0u);
     target.flushPlayerChanges();
     return true;
 }
@@ -108,10 +108,10 @@ bool toggleCheat(Character gm, Nullable!OnOff state, string name, bool* delegate
         whenOn(target);
 
     const value = *enabled ? "on" : "off";
-    gm.blueSystemMessage(format!"%s: %s for %s."(name, value, target.player.name));
+    gm.blueSystemMessage(format!"%s: %s for %s."(name, value, target.state.name));
     if (target !is gm)
-        target.greenSystemMessage(format!"%s turned %s %s."(gm.player.name, value, name));
-    gm.gmLog(format!"set %s %s for %s"(name, value, target.player.name));
+        target.greenSystemMessage(format!"%s turned %s %s."(gm.state.name, value, name));
+    gm.gmLog(format!"set %s %s for %s"(name, value, target.state.name));
     return true;
 }
 
@@ -123,19 +123,19 @@ bool handleAuraStackCommand(Character gm, uint spell, uint stacks)
     auto target = gm.selectedCharacter(true);
     if (target is null)
         return true;
-    auto auras = &target.player.auras;
+    auto auras = &target.state.auras;
     foreach (aura; auras.list)
     {
         if (aura.spell.id != spell || aura.passive || aura.channelToken)
             continue;
         aura.stacks = stacks;
         ++auras.changes;
-        auras.writeSlot(aura, target.player.values);
-        target.player.refreshEquipmentStats(gm.env.worldData);
+        auras.writeSlot(aura, target.state.values);
+        target.state.refreshEquipmentStats(gm.env.worldData);
         target.moveOrders.refreshSpeeds();
         target.flushPlayerChanges();
-        gm.gmLog(format!"set spell %s stacks to %s on %s"(spell, stacks, target.player.name));
-        gm.greenSystemMessage(format!"Spell %s · %s stacks on %s."(spell, stacks, target.player.name));
+        gm.gmLog(format!"set spell %s stacks to %s on %s"(spell, stacks, target.state.name));
+        gm.greenSystemMessage(format!"Spell %s · %s stacks on %s."(spell, stacks, target.state.name));
         return true;
     }
     gm.redSystemMessage("Apply that spell as an ordinary aura before changing its stack count.");
@@ -153,7 +153,7 @@ bool handleCooldownCheatCommand(Character gm, Nullable!OnOff state)
 {
     return gm.toggleCheat(state, "No cooldowns", (Character c) => &c.gmSession.cooldownCheat,
         (Character c) {
-            foreach (spell; c.player.spells)
+            foreach (spell; c.state.spells)
                 c.spells.clearCooldownFor(spell);
         });
 }
@@ -187,13 +187,13 @@ bool handleFlySpeedCheatCommand(Character gm, float speed)
     target.moveOrders.flightSpeedCheat = speed;
     target.moveOrders.refreshSpeeds();
     if (speed == 0)
-        gm.greenSystemMessage(format!"%s flies at its own speed again."(target.player.name));
+        gm.greenSystemMessage(format!"%s flies at its own speed again."(target.state.name));
     else
-        gm.greenSystemMessage(format!"You set the flight speed of %s to %2.2f."(target.player.name, speed));
+        gm.greenSystemMessage(format!"You set the flight speed of %s to %2.2f."(target.state.name, speed));
     if (target !is gm)
     {
-        target.systemMessage(format!"%s set your flight speed to %2.2f."(gm.player.name, speed));
-        gm.gmLog(format!"modified flight speed of %s to %2.2f."(target.player.name, speed));
+        target.systemMessage(format!"%s set your flight speed to %2.2f."(gm.state.name, speed));
+        gm.gmLog(format!"modified flight speed of %s to %2.2f."(target.state.name, speed));
     }
     return true;
 }

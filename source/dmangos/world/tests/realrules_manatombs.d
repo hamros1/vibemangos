@@ -15,7 +15,7 @@ private void pull(Party p, Creature boss)
     p.keepAtFullHealth = true;
     p.hit(boss, 100);
     foreach (s; p.players[1 .. $])
-        dealDamage(p.map.unit(s.character.player.guid), p.map.unitOf(boss), 1, Blow.spell());
+        dealDamage(p.map.unit(s.character.state.guid), p.map.unitOf(boss), 1, Blow.spell());
 }
 
 private void pandemonius(WorldData d, ClientData c, bool heroic)
@@ -35,7 +35,7 @@ private void tavarok(WorldData d, ClientData c, bool heroic)
     pull(p, p.mobs(18343)[0]);
     p.waitUntil(() {
         foreach (s; p.players[1 .. $])
-            if (s.character.player.auras.find(32361)) return true;
+            if (s.character.state.auras.find(32361)) return true;
         return false;
     }, 40, "the database spell list imprisons a player other than the tank");
 }

@@ -145,9 +145,9 @@ unittest
     her.tick(map, 100);
     assert(her.auras.find(frostArmor) !is null, "no Frost Armor from her addon");
     auto player = hero.session.character;
-    assert(player.player.auras.find(chill) is null);
+    assert(player.state.auras.find(chill) is null);
     MeleeDamage d;
-    d.attacker = player.player.guid;
+    d.attacker = player.state.guid;
     d.target = her.guid;
     d.outcome = MeleeHitOutcome.normal;
     d.damage = 20;
@@ -156,10 +156,10 @@ unittest
     {
         dealDamage(player.unit, map.unit(her.guid), d.damage, Blow.swing(d));
         hero.read();
-        if (player.player.auras.find(chill) !is null)
+        if (player.state.auras.find(chill) !is null)
             break;
     }
-    assert(player.player.auras.find(chill) !is null, "her Frost Armor did not chill the one who struck her");
+    assert(player.state.auras.find(chill) !is null, "her Frost Armor did not chill the one who struck her");
 }
 
 /**
@@ -191,24 +191,24 @@ unittest
         foreach (c; [&human, &friend, &orc])
             c.read();
     }
-    const hider = human.session.character.player.guid;
+    const hider = human.session.character.state.guid;
     settle();
-    assert(map.knownTo(orc.session.character.player.guid).canFind(hider), "the orc does not see the human at all");
+    assert(map.knownTo(orc.session.character.state.guid).canFind(hider), "the orc does not see the human at all");
     assert(w.cast_(human, lesserInvisibility) == imported!"dmangos.world.spells.casting".SpellCastResult.ok);
     settle();
-    assert(human.session.character.player.auras.find(lesserInvisibility) !is null, "not invisible");
-    assert(!map.knownTo(orc.session.character.player.guid).canFind(hider), "the orc sees the invisible human");
-    assert(map.knownTo(friend.session.character.player.guid).canFind(hider), "its own side lost the invisible human");
+    assert(human.session.character.state.auras.find(lesserInvisibility) !is null, "not invisible");
+    assert(!map.knownTo(orc.session.character.state.guid).canFind(hider), "the orc sees the invisible human");
+    assert(map.knownTo(friend.session.character.state.guid).canFind(hider), "its own side lost the invisible human");
     {
         import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
         auto seeker = orc.session.character;
         seeker.spells.castSpell(w.context.data.spells.spell(detectLesser), SpellTargets(TargetFlags.self,
-            seeker.player.guid), true, 0); // a warlock's, given to the orc
+            seeker.state.guid), true, 0); // a warlock's, given to the orc
     }
     settle();
-    assert(orc.session.character.player.auras.find(detectLesser) !is null, "no Detect Lesser Invisibility");
-    assert(map.knownTo(orc.session.character.player.guid).canFind(hider), "Detect Lesser Invisibility does not see it");
+    assert(orc.session.character.state.auras.find(detectLesser) !is null, "no Detect Lesser Invisibility");
+    assert(map.knownTo(orc.session.character.state.guid).canFind(hider), "Detect Lesser Invisibility does not see it");
 }
 
 /**
@@ -231,8 +231,8 @@ unittest
     auto it = cast(Creature) map.findObject(w.enemy(rogue, lookout));
     it.tick(map, 100);
     auto me = rogue.session.character;
-    me.spells.castSpell(w.context.data.spells.spell(stealth), SpellTargets(TargetFlags.self, me.player.guid), true, 0);
-    assert(me.player.auras.find(stealth) !is null, "not stealthed");
+    me.spells.castSpell(w.context.data.spells.spell(stealth), SpellTargets(TargetFlags.self, me.state.guid), true, 0);
+    assert(me.state.auras.find(stealth) !is null, "not stealthed");
     rogue.read();
     const facing = it.position.orientation;
     bool alerted, seen;
@@ -242,8 +242,8 @@ unittest
         at.x += yards * cos(facing);
         at.y += yards * sin(facing);
         me.travel.teleportTo(0, at, null, 0, true);
-        rogue.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.player.guid, 0, 0));
-        it.ai.moveInLineOfSight(map.unit(me.player.guid), map);
+        rogue.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.state.guid, 0, 0));
+        it.ai.moveInLineOfSight(map.unit(me.state.guid), map);
         foreach (p; rogue.read())
             if (p.opcode == Opcode.SMSG_MESSAGECHAT && !it.ai.inCombat) // its alert, not an aggro line
                 alerted = true;
@@ -281,10 +281,10 @@ unittest
     at.x += 3 * cos(at.orientation);
     at.y += 3 * sin(at.orientation);
     me.travel.teleportTo(0, at, null, 0, true);
-    walker.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.player.guid, 0, 0));
-    it.ai.moveInLineOfSight(map.unit(me.player.guid), map);
+    walker.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.state.guid, 0, 0));
+    it.ai.moveInLineOfSight(map.unit(me.state.guid), map);
     assert(!it.ai.inCombat, "a creature of another phase noticed the player");
-    me.player.phaseMask = 1 | 2;
-    it.ai.moveInLineOfSight(map.unit(me.player.guid), map);
+    me.state.phaseMask = 1 | 2;
+    it.ai.moveInLineOfSight(map.unit(me.state.guid), map);
     assert(it.ai.inCombat, "the player shares its phase now, three yards in front of it");
 }

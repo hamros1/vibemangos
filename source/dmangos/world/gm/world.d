@@ -59,14 +59,14 @@ GameObject selectedGameObject(Character gm, bool showError)
 /// How far a game object is from the player, in yards.
 float distanceToObject(Character gm, GameObject go)
 {
-    const at = go.position, here = gm.player.position;
+    const at = go.position, here = gm.state.position;
     return sqrt(at.distanceSq(here));
 }
 
 /// The selected creature, or null after "No selection." or "Select a creature first.".
 Creature selectionAsCreature(Character gm)
 {
-    const guid = gm.player.values.get!UNIT_FIELD_TARGET;
+    const guid = gm.state.values.get!UNIT_FIELD_TARGET;
     if (guid == 0)
     {
         gm.redSystemMessage("No selection.");
@@ -142,13 +142,13 @@ bool handleItemRemoveCommand(Character gm, uint item)
 /// `.npc select`: the creature nearest on the ground among those in sight becomes the selection.
 bool handleNpcSelectCommand(Character gm)
 {
-    const here = gm.player.position;
+    const here = gm.state.position;
     Creature nearest;
     float nearestSquared = 999_999.0f;
     foreach (object; gm.map.objectsNear(here, gm.env.settings.visibilityDistance))
     {
         auto creature = cast(Creature) object;
-        if (creature is null || !gm.map.seesObject(gm.player.guid, creature.guid))
+        if (creature is null || !gm.map.seesObject(gm.state.guid, creature.guid))
             continue;
         const at = creature.position;
         const squared = at.distanceSq2d(here);
@@ -163,7 +163,7 @@ bool handleNpcSelectCommand(Character gm)
         gm.redSystemMessage("No inrange creatures found.");
         return true;
     }
-    gm.player.values.set!UNIT_FIELD_TARGET(nearest.guid);
+    gm.state.values.set!UNIT_FIELD_TARGET(nearest.guid);
     gm.flushPlayerChanges();
     gm.greenSystemMessage(format!"Set selection to %s (%s)"(nearest.guid,
         nearest.template_ is null ? "Unknown" : nearest.template_.name));
@@ -176,9 +176,9 @@ bool handleGameObjectSelectCommand(Character gm, string mode = null)
     import std.algorithm.searching : countUntil;
 
     GameObject[] seen;
-    foreach (object; gm.map.objectsNear(gm.player.position, gm.env.settings.visibilityDistance))
+    foreach (object; gm.map.objectsNear(gm.state.position, gm.env.settings.visibilityDistance))
         if (auto go = cast(GameObject) object)
-            if (gm.map.seesObject(gm.player.guid, go.guid))
+            if (gm.map.seesObject(gm.state.guid, go.guid))
                 seen ~= go;
     GameObject chosen;
     if (mode.length && mode[0] == '1' && seen.length)
@@ -376,7 +376,7 @@ bool handleGameObjectSpawnCommand(Character gm, uint entry = 0, int save = 0)
         gm.redSystemMessage(format!"GameObject Info '%s' Not Found"(entry));
         return true;
     }
-    const at = gm.player.position;
+    const at = gm.state.position;
     auto go = gm.context.spawnEditor.spawnGameObjectAt(gm.map, entry, at, save > 0);
     if (go is null)
     {
@@ -384,7 +384,7 @@ bool handleGameObjectSpawnCommand(Character gm, uint entry = 0, int save = 0)
         return true;
     }
     gm.greenSystemMessage(format!"Spawning GameObject By Entry '%s'"(entry));
-    gm.gmLog(format!"spawned gameobject %s, entry %u at %u %f %f %f%s"(go.template_.name, entry, gm.player.mapId,
+    gm.gmLog(format!"spawned gameobject %s, entry %u at %u %f %f %f%s"(go.template_.name, entry, gm.state.mapId,
         at.x, at.y, at.z, save > 0 ? ", saved in DB" : ""));
     return true;
 }
@@ -464,7 +464,7 @@ bool handleGameObjectMoveCommand(Character gm)
     if (go is null)
         return true;
     GameObjectSpawn changed = go.spawn;
-    const at = gm.player.position;
+    const at = gm.state.position;
     changed.x = at.x;
     changed.y = at.y;
     changed.z = at.z;
@@ -499,7 +499,7 @@ bool handleGameObjectRotateCommand(Character gm, string axis = null, float degre
         changed.rotation[1] += radians;
         break;
     case 'o':
-        const facing = gm.player.position.orientation;
+        const facing = gm.state.position.orientation;
         changed.rotation[2] = sin(facing / 2);
         changed.rotation[3] = cos(facing / 2);
         break;
@@ -520,7 +520,7 @@ bool handleNpcComeCommand(Character gm)
     auto creature = gm.selectedCreature(true);
     if (creature is null)
         return true;
-    gm.npcWalkTo(creature, gm.player.position);
+    gm.npcWalkTo(creature, gm.state.position);
     gm.gmLog(format!"used npc come command on %s, sqlid %u"(creature.template_.name, creature.spawn.guid));
     return true;
 }
@@ -531,7 +531,7 @@ bool handleNpcPossessCommand(Character gm)
     auto creature = gm.selectedCreature(true);
     if (creature is null)
         return true;
-    if (!gm.player.alive || !creature.alive || creature.ai is null || (creature.petOwner && creature !is gm.pets.ownPet)
+    if (!gm.state.alive || !creature.alive || creature.ai is null || (creature.petOwner && creature !is gm.pets.ownPet)
         || creature.values.get!UNIT_FIELD_CHARMEDBY)
     {
         gm.redSystemMessage("This creature cannot be possessed.");
@@ -592,13 +592,13 @@ bool handleResetReputationCommand(Character gm)
         gm.redSystemMessage("Select a player or yourself first.");
         return true;
     }
-    if (target.player.reputation !is null)
+    if (target.state.reputation !is null)
     {
-        target.player.reputation.initialize();
+        target.state.reputation.initialize();
         target.reputations.saveReputation();
     }
     gm.greenSystemMessage("Done. Relog for changes to take effect.");
-    gm.gmLog(format!"used reset reputation for %s"(target.player.name));
+    gm.gmLog(format!"used reset reputation for %s"(target.state.name));
     return true;
 }
 
@@ -608,14 +608,14 @@ bool handleRepairItemsCommand(Character gm)
     auto target = gm.selectedCharacter(false);
     if (target is null)
         return false;
-    foreach (item; target.player.inventory.all())
+    foreach (item; target.state.inventory.all())
     {
         if (item.durability == item.maxDurability)
             continue;
         if (item.durability == 0 && item.isEquipped)
-            target.player.inventory.equipmentChanged = true; // a broken worn item gives its stats again
+            target.state.inventory.equipmentChanged = true; // a broken worn item gives its stats again
         item.values.set!ITEM_FIELD_DURABILITY(item.maxDurability);
-        target.player.inventory.setState(item, ItemState.changed);
+        target.state.inventory.setState(item, ItemState.changed);
     }
     target.flushInventory();
     gm.greenSystemMessage("Items Repaired");
@@ -628,7 +628,7 @@ bool handleDeMorphCommand(Character gm)
     auto target = gm.selectedCharacter(true);
     if (target is null)
         target = gm;
-    ref values = target.player.values;
+    ref values = target.state.values;
     values.set!UNIT_FIELD_DISPLAYID(values.get!UNIT_FIELD_NATIVEDISPLAYID);
     target.flushPlayerChanges();
     return true;
@@ -649,7 +649,7 @@ bool handleMountCommand(Character gm, uint modelId = 0)
         gm.redSystemMessage("No target found.");
         return true;
     }
-    ref values = target !is null ? target.player.values : creature.values;
+    ref values = target !is null ? target.state.values : creature.values;
     if (values.get!UNIT_FIELD_MOUNTDISPLAYID != 0)
     {
         gm.redSystemMessage("Target is already mounted.");
@@ -673,12 +673,12 @@ bool handleMountCommand(Character gm, uint modelId = 0)
 bool handleKillCommand(Character gm)
 {
     enum uint deathTouch = 5;
-    const guid = gm.player.values.get!UNIT_FIELD_TARGET;
+    const guid = gm.state.values.get!UNIT_FIELD_TARGET;
     if (auto target = cast(Character) gm.map.find(guid))
     {
-        gm.gmLog("used kill command on PLAYER " ~ target.player.name);
+        gm.gmLog("used kill command on PLAYER " ~ target.state.name);
         // Killed outright, not by damage: god mode does not stop it.
-        target.asGmTarget.killedByGm(gm.player.name);
+        target.asGmTarget.killedByGm(gm.state.name);
         return true;
     }
     auto creature = cast(Creature) gm.map.findObject(guid);
@@ -688,7 +688,7 @@ bool handleKillCommand(Character gm)
         return true;
     }
     gm.gmLog(format!"used kill command on CREATURE %u [%s], sqlid %u%s"(creature.spawn.entry, creature.template_.name,
-        creature.spawn.guid, gm.groups.of(gm.player.guid) !is null ? ", in group" : ""));
+        creature.spawn.guid, gm.groups.of(gm.state.guid) !is null ? ", in group" : ""));
     const spell = gm.env.worldData.spells.spell(deathTouch);
     if (spell is null)
         return false;
@@ -712,10 +712,10 @@ bool handleKillByPlrCommand(Character gm, Rest name = Rest.init)
         return true;
     }
     auto target = gm.grouping.sessionOf(found);
-    const wasAlive = target.player.deathState == DeathState.alive;
-    target.asGmTarget.killedByName(gm.asGmTarget.gmSink, gm.player.name, name);
+    const wasAlive = target.state.deathState == DeathState.alive;
+    target.asGmTarget.killedByName(gm.asGmTarget.gmSink, gm.state.name, name);
     if (wasAlive)
-        gm.gmLog(format!"remote killed %s (Name: %s)"(target.player.guid, target.player.name));
+        gm.gmLog(format!"remote killed %s (Name: %s)"(target.state.guid, target.state.name));
     return true;
 }
 
@@ -734,7 +734,7 @@ bool handleReviveByNameCommand(Character gm, Rest name = Rest.init)
         return true;
     }
     auto target = gm.grouping.sessionOf(found);
-    const wasDead = target.player.deathState != DeathState.alive;
+    const wasDead = target.state.deathState != DeathState.alive;
     target.asGmTarget.revivedByName(gm.asGmTarget.gmSink, name);
     if (wasDead)
         gm.gmLog("revived player " ~ name);
@@ -766,7 +766,7 @@ const(SpellInfo)* spellNamed(Character gm, string text, out uint id)
 ulong guidOf(Character gm, Object target)
 {
     if (auto character = cast(Character) target)
-        return character.player.guid;
+        return character.state.guid;
     return (cast(Creature) target).guid;
 }
 
@@ -776,7 +776,7 @@ void logCast(Character gm, string action, uint spellId, Object target, bool self
     if (auto character = cast(Character) target)
     {
         if (!self)
-            gm.gmLog(format!"%s %d on PLAYER %s"(action, spellId, character.player.name));
+            gm.gmLog(format!"%s %d on PLAYER %s"(action, spellId, character.state.name));
     }
     else if (auto creature = cast(Creature) target)
         gm.gmLog(format!"%s %d on CREATURE %u [%s], sqlid %u"(action, spellId, creature.spawn.entry,
@@ -816,8 +816,8 @@ bool handleCastSpellPreviewCommand(Character gm, Rest args = Rest.init)
     gm.blueSystemMessage(format!"Casting spell %d on target."(id));
     const guid = gm.guidOf(target);
     const targets = SpellTargets(TargetFlags.unit, guid);
-    gm.deliver(spellStartPacket(gm.player.guid, id, 0, targets));
-    gm.deliver(spellGoPacket(gm.player.guid, id, [TargetResult(guid, SpellMissInfo.none)],
+    gm.deliver(spellStartPacket(gm.state.guid, id, 0, targets));
+    gm.deliver(spellGoPacket(gm.state.guid, id, [TargetResult(guid, SpellMissInfo.none)],
         targets));
     gm.logCast("casted spell", id, target, target is gm);
     return true;
@@ -835,7 +835,7 @@ bool handleCastSelfCommand(Character gm, Rest args = Rest.init)
         return id != 0; // no number at all: the usage too
     gm.blueSystemMessage(format!"Target is casting spell %d on himself."(id));
     if (auto character = cast(Character) target)
-        character.spells.castSpell(spell, SpellTargets(TargetFlags.unit, character.player.guid), false, 0);
+        character.spells.castSpell(spell, SpellTargets(TargetFlags.unit, character.state.guid), false, 0);
     else if (auto creature = cast(Creature) target)
         creature.ai.castFromCommand(spell, gm.map);
     gm.logCast("used castself with spell", id, target, target is gm);
@@ -848,8 +848,8 @@ bool handleCastSelfCommand(Character gm, Rest args = Rest.init)
  */
 bool handleInvisibleCommand(Character gm)
 {
-    const on = !gm.player.gmInvisible;
-    gm.player.gmInvisible = on;
+    const on = !gm.state.gmInvisible;
+    gm.state.gmInvisible = on;
     gm.gmSession.invincible = on;
     gm.contacts.announceToFriends(!on);
     gm.map.refreshVisibility(gm);
@@ -871,7 +871,7 @@ bool handleGuildCreateCommand(Character gm, Rest name = Rest.init)
         return false;
     if (target.guild.current() !is null)
     {
-        gm.redSystemMessage(format!"%s is already in a guild."(target.player.name));
+        gm.redSystemMessage(format!"%s is already in a guild."(target.state.name));
         return true;
     }
     if (name.length > 75)
@@ -907,7 +907,7 @@ bool handleInvincibleCommand(Character gm)
     }
     target.gmSession.invincible = !target.gmSession.invincible;
     if (target !is gm)
-        gm.gmLog("toggled invincibility on " ~ target.player.name);
+        gm.gmLog("toggled invincibility on " ~ target.state.name);
     gm.greenSystemMessage("Invincibility is now " ~ (target.gmSession.invincible
         ? "ON. You may have to leave and re-enter this zone for changes to take effect."
         : "OFF. Exit and re-enter this zone for this change to take effect."));
@@ -917,7 +917,7 @@ bool handleInvincibleCommand(Character gm)
 /// `.npc flags <flags>`: the selected creature's NPC flags until it respawns (the template is not changed).
 bool handleNpcFlagCommand(Character gm, uint flags)
 {
-    if (gm.player.values.get!UNIT_FIELD_TARGET == 0)
+    if (gm.state.values.get!UNIT_FIELD_TARGET == 0)
     {
         gm.redSystemMessage("No selection.");
         return true;
@@ -946,7 +946,7 @@ bool monsterChat(Character gm, string text, bool yell)
     if (auto speaker = gm.selectedCharacter(false))
     {
         speaker.map.sendToWatchers(speaker, chatPacket(yell ? ChatType.CHAT_MSG_YELL : ChatType.CHAT_MSG_SAY,
-            Language.LANG_UNIVERSAL, speaker.player.guid, text), true);
+            Language.LANG_UNIVERSAL, speaker.state.guid, text), true);
         return true;
     }
     gm.redSystemMessage("Please select a creature or player before using this command.");
@@ -1287,7 +1287,7 @@ unittest
     npc.ai.react = ReactState.passive;
     gm.write(Opcode.CMSG_SET_SELECTION, ClientGuid(guid));
     gm.say(".npc possess");
-    assert(session.pets.activeMover == guid && npc.values.get!UNIT_FIELD_CHARMEDBY == session.player.guid);
+    assert(session.pets.activeMover == guid && npc.values.get!UNIT_FIELD_CHARMEDBY == session.state.guid);
     assert(gm.read().opcodesOf.canFind(Opcode.SMSG_CLIENT_CONTROL_UPDATE));
     gm.say(".npc unpossess");
     assert(session.pets.activeMover == 0 && npc.values.get!UNIT_FIELD_CHARMEDBY == 0);

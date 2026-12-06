@@ -12,7 +12,7 @@ import dmangos.world.tests.encountertestparty : Party, checkBosses;
 
 private GameObject fixture(Party p, uint entry)
 {
-    foreach (o; p.map.objectsNear(p.players[0].character.player.position, 800))
+    foreach (o; p.map.objectsNear(p.players[0].character.state.position, 800))
         if (auto go = cast(GameObject)o)
             if (go.spawn.entry == entry) return go;
     assert(false, "missing a Steamvault panel or door");
@@ -25,14 +25,14 @@ private void thespia(WorldData d, ClientData c, bool heroic)
     p.keepAtFullHealth = true;
     p.hit(boss, 1);
     import dmangos.world.combat.unit : Blow, dealDamage;
-    foreach (s; p.players[1 .. $]) dealDamage(p.map.unit(s.character.player.guid), p.map.unitOf(boss), 1, Blow.spell());
+    foreach (s; p.players[1 .. $]) dealDamage(p.map.unit(s.character.state.guid), p.map.unitOf(boss), 1, Blow.spell());
     auto guards = p.mobs(17917);
     assert(guards.length == 2);
     p.waitUntil(() => guards[0].ai.inCombat && guards[1].ai.inCombat, 3, "both elemental guards defend Thespia");
     p.waitUntil(() => p.log.damageEvents.get(25033, 0) != 0, 40, "Lightning Cloud lands");
     import dmangos.world.objects.dynobject : DynamicObject;
     Position[] cloudCenters;
-    foreach (o; p.map.objectsNear(p.players[0].character.player.position, 100))
+    foreach (o; p.map.objectsNear(p.players[0].character.state.position, 100))
         if (auto cloud = cast(DynamicObject)o)
             if (cloud.values.get!DYNAMICOBJECT_SPELLID == 25033) cloudCenters ~= cloud.position;
     assert(cloudCenters.length == (heroic ? 2 : 1), "one cloud on normal, two on heroic");
@@ -40,14 +40,14 @@ private void thespia(WorldData d, ClientData c, bool heroic)
     if (heroic)
         p.waitUntil(() {
             size_t stunned;
-            foreach (s; p.players) if (s.character.player.auras.find(31718)) ++stunned;
+            foreach (s; p.players) if (s.character.state.auras.find(31718)) ++stunned;
             return stunned >= 2;
         }, 25, "heroic Enveloping Winds stuns two players");
     p.move(1, Position(-95, -437, 5)); // party members travel to the door and the other workshop
     p.move(2, Position(-331, -117, -7));
     p.tick();
     auto door = fixture(p, 183049);
-    void use(uint entry) { p.world.objectScripts.gameObjectUsed(fixture(p, entry), p.map, p.players[0].character.player.guid); }
+    void use(uint entry) { p.world.objectScripts.gameObjectUsed(fixture(p, entry), p.map, p.players[0].character.state.guid); }
     p.hit(boss, boss.values.get!UNIT_FIELD_HEALTH);
     import dmangos.scripting.api : EncounterState, EntityRef;
     p.waitUntil(() => p.world.instanceScript(p.map.instanceId).ask(EntityRef.init, 17797) == EncounterState.done,

@@ -873,7 +873,7 @@ package(dmangos.world):
                 if (auto copy = character.battlefield.current())
                 {
                     ServerNameQueryResponse response;
-                    if (copy.foreignName(character.player.guid, request.guid, response))
+                    if (copy.foreignName(character.state.guid, request.guid, response))
                         send(response);
                 }
             return;
@@ -1847,7 +1847,7 @@ unittest
         client.say(command);
     auto gm = client.session.character;
     gm.gmSession.allowedWhispers[8] = true; // `.gm allowwhispers Jaina`
-    assert(gm.gmSession.godModeCheat && gm.gmSession.triggerpassCheat && gm.player.gmTagOn && gm.player.gmInvisible && gm.gmSession.invincible);
+    assert(gm.gmSession.godModeCheat && gm.gmSession.triggerpassCheat && gm.state.gmTagOn && gm.state.gmInvisible && gm.gmSession.invincible);
     client.session.update(50.msecs);
     assert(db.loadGmSession(7).length, "the toggles are checkpointed as they are set");
 
@@ -1867,14 +1867,14 @@ unittest
 
     auto back = restore();
     assert(back.gmSession.godModeCheat && back.gmSession.triggerpassCheat && !back.gmSession.powerCheat, "the cheats it had, and no others");
-    assert(back.player.gmTagOn && back.player.hasFlag(PlayerFlags.gm), "GM mode");
-    assert(back.player.gmInvisible && back.gmSession.invincible, "invisible");
+    assert(back.state.gmTagOn && back.state.hasFlag(PlayerFlags.gm), "GM mode");
+    assert(back.state.gmInvisible && back.gmSession.invincible, "invisible");
     assert(8 in back.gmSession.allowedWhispers);
 
     // Its staff role is taken away before it is restored again: nothing comes back.
     db.gmAccessRows.remove(client.session.account.id);
     auto demoted = restore();
     assert(!demoted.gmSession.godModeCheat && !demoted.gmSession.triggerpassCheat && !demoted.gmSession.invincible, "no cheat it may not have");
-    assert(!demoted.player.gmTagOn && !demoted.player.hasFlag(PlayerFlags.gm) && !demoted.player.gmInvisible);
+    assert(!demoted.state.gmTagOn && !demoted.state.hasFlag(PlayerFlags.gm) && !demoted.state.gmInvisible);
     assert(demoted.gmSession.allowedWhispers.length == 0);
 }

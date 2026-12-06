@@ -242,8 +242,8 @@ bool handleCreatePetCommand(Character gm, uint entry)
         gm.redSystemMessage("Choose a tameable creature entry and a living hunter with no callable pet.");
         return true;
     }
-    gm.gmLog(format!"created hunter pet %s for %s"(entry, target.player.name));
-    gm.greenSystemMessage(format!"Pet %s created for %s."(entry, target.player.name));
+    gm.gmLog(format!"created hunter pet %s for %s"(entry, target.state.name));
+    gm.greenSystemMessage(format!"Pet %s created for %s."(entry, target.state.name));
     return true;
 }
 
@@ -338,7 +338,7 @@ bool handlePacketCheckCommand(Character gm, string kind)
 /// `.transport-period`: the circuit time of the ship aboard saved, for the workers to load on restart.
 bool handleTransportPeriodCommand(Character gm, uint milliseconds)
 {
-    const guid = gm.player.movement.transportGuid;
+    const guid = gm.state.movement.transportGuid;
     if (highGuidOf(guid) == HighGuid.moTransport)
         foreach (const ref ship; gm.env.worldData.ships)
             if (ship.entry == counterOf(guid))

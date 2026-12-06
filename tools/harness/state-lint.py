@@ -2,7 +2,7 @@
 """The player-state ratchet (docs/ROADMAP.md, the refactor's step 6).
 
 Counts, in each world, content and script module outside its unittest blocks, the reaches into a player's database
-row: `player.data.x` and `character.data.x`. The row is what loading and saving fill; the facts read often have
+row: `player.data.x`, `state.data.x` and `character.data.x`. The row is what loading and saving fill; the facts read often have
 accessors on `Player` (`level`, `race`, `classId`, `gender`, `name`, `mapId`, `zone`, `lowGuid`), and the rest are
 to be owned by a part. tools/harness/state-uses.txt records each module's count; one that reaches more fails, one
 that reaches fewer is reported, to lower its line. `--write` records them as they are.
@@ -15,7 +15,7 @@ import deps
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RECORD = os.path.join(HERE, 'state-uses.txt')
-USE = re.compile(r'\b(?:player|character)\s*\.\s*data\s*\.\s*\w')
+USE = re.compile(r'\b(?:player|character|state)\s*\.\s*data\s*\.\s*(?!length\b)\w')
 
 
 def counts():

@@ -62,7 +62,7 @@ bool handleStartCommand(Character gm, string raceName = null)
     string race;
     if (raceName.length < 2)
     {
-        raceId = target.player.race;
+        raceId = target.state.race;
         if (raceId >= races.length || races[raceId].length == 0)
             return false;
         race = races[raceId];
@@ -90,7 +90,7 @@ bool handleStartCommand(Character gm, string raceName = null)
         gm.redSystemMessage("Internal error: Could not find create info.");
         return true;
     }
-    gm.greenSystemMessage(format!"Sending %s to the %s starting area."(target.player.name, race));
+    gm.greenSystemMessage(format!"Sending %s to the %s starting area."(target.state.name, race));
     target.travel.commandTeleport(info.map, Position(info.x, info.y, info.z, 0));
     return true;
 }
@@ -138,7 +138,7 @@ bool handleDismountCommand(Character gm)
         gm.redSystemMessage("No target found.");
         return true;
     }
-    ref values = target !is null ? target.player.values : creature.values;
+    ref values = target !is null ? target.state.values : creature.values;
     if (values.get!UNIT_FIELD_MOUNTDISPLAYID == 0)
     {
         gm.redSystemMessage("Target is not mounted.");
@@ -165,7 +165,7 @@ bool handleSaveCommand(Character gm)
         return true;
     }
     target.gmActions.savePlayer();
-    gm.greenSystemMessage(format!"Saved %s."(target.player.name));
+    gm.greenSystemMessage(format!"Saved %s."(target.state.name));
     return true;
 }
 
@@ -204,7 +204,7 @@ bool handleGmListCommand(Character gm)
 /// `.debug rangecheck`: the distances to the selected unit.
 bool handleRangeCheckCommand(Character gm)
 {
-    const guid = gm.player.values.get!UNIT_FIELD_TARGET;
+    const guid = gm.state.values.get!UNIT_FIELD_TARGET;
     gm.systemMessage("=== RANGE CHECK ===");
     if (guid == 0)
     {
@@ -221,7 +221,7 @@ bool handleRangeCheckCommand(Character gm)
         gm.redSystemMessage("Invalid selection.");
         return true;
     }
-    const own = gm.player.position;
+    const own = gm.state.position;
     const dx = at.x - own.x, dy = at.y - own.y, dz = at.z - own.z;
     const float distanceSq = dx * dx + dy * dy + dz * dz;
     gm.systemMessage(format!"GetDistanceSq  :   %u"(cast(uint) distanceSq));

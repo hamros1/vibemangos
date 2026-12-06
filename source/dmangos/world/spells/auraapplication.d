@@ -106,7 +106,7 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
         const school = spell.casting.school;
         if (p !is null && school < 7 && (aura.has(AuraType.periodicDamage) || aura.has(AuraType.periodicLeech)))
         {
-            aura.periodicThreat = p.player.damageMods.threat[school] * caster.threatFactor(spell);
+            aura.periodicThreat = p.state.damageMods.threat[school] * caster.threatFactor(spell);
             aura.periodicResistanceMod = caster.resistanceModifier(school);
             aura.periodicCasterPvP = p.pvp.isPvP;
         }
@@ -187,11 +187,11 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
     case UnitKind.player:
     {
         auto who = target.session;
-        if (who.player is null || (hostile && !target.alive))
+        if (who.state is null || (hostile && !target.alive))
             return;
         // On an enemy (a duel's opponent; a creature's victim) it is a debuff; a player's or its pet's diminished by
         // those of its kind before it.
-        int lasts = hostile ? mechanicDuration(who.player.auras, spell, i, a.ms) : a.ms;
+        int lasts = hostile ? mechanicDuration(who.state.auras, spell, i, a.ms) : a.ms;
         if (hostile && (caster.kind == UnitKind.player || caster.fighter.playerControlled))
         {
             lasts = who.auras.diminishedDuration(spell, a.ms);
@@ -337,7 +337,7 @@ package(dmangos.world) void remoteManaLeechTick(imported!"dmangos.world.core.map
         return;
     if (auto caster = context.onlinePlayer(aura.caster))
     {
-        if (caster.player is null || !caster.player.alive)
+        if (caster.state is null || !caster.state.alive)
             return;
     }
     else if (!context.remoteKillRecipient(aura.caster, victim.map).node)
@@ -766,7 +766,7 @@ private void unstableAfflictionBacklash(ref Caster dispeller, const Aura aura)
     if (aura.spell.casting.spellFamilyName != familyWarlock || !(aura.spell.casting.spellFamilyFlags & unstableAffliction))
         return;
     auto warlock = dispeller.map.unit(aura.caster);
-    if (warlock.kind == UnitKind.player && warlock.session.player !is null)
+    if (warlock.kind == UnitKind.player && warlock.session.state !is null)
         warlock.session.classRules.castCustom(backlash, dispeller.guid, CustomValues.first(aura.amount[0] * 9));
 }
 

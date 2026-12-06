@@ -46,7 +46,7 @@ final class ClientSettings
         if (type >= 8 || size > 0xFFFF)
             return;
         const perCharacter = perCharacterData(type);
-        const owner = perCharacter ? cast(uint) me.player.guid : me.account.id;
+        const owner = perCharacter ? cast(uint) me.state.guid : me.account.id;
         const(ubyte)[] data;
         if (size)
         {
@@ -68,10 +68,10 @@ final class ClientSettings
         if (request.type >= 8)
             return;
         const perCharacter = perCharacterData(request.type);
-        const owner = perCharacter ? cast(uint) me.player.guid : me.account.id;
+        const owner = perCharacter ? cast(uint) me.state.guid : me.account.id;
         const data = env.worldDatabase.accountData(perCharacter, owner, request.type);
         me.deliver(imported!"dmangos.protocol.client".updateAccountData(request.type, data,
-            perCharacter ? me.player.guid : 0, env.worldDatabase.accountDataTimes(perCharacter, owner)[request.type]));
+            perCharacter ? me.state.guid : 0, env.worldDatabase.accountDataTimes(perCharacter, owner)[request.type]));
     }
 
     /// The client hides or shows the player's helm, or its cloak.
@@ -81,7 +81,7 @@ final class ClientSettings
         import dmangos.world.character.player : PlayerFlags;
         import dmangos.world.objects.updatefields : PLAYER_FLAGS;
 
-        me.player.values.set!PLAYER_FLAGS(me.player.values.get!PLAYER_FLAGS ^ PlayerFlags.hideHelm);
+        me.state.values.set!PLAYER_FLAGS(me.state.values.get!PLAYER_FLAGS ^ PlayerFlags.hideHelm);
         me.flushPlayerChanges();
     }
 
@@ -92,7 +92,7 @@ final class ClientSettings
         import dmangos.world.character.player : PlayerFlags;
         import dmangos.world.objects.updatefields : PLAYER_FLAGS;
 
-        me.player.values.set!PLAYER_FLAGS(me.player.values.get!PLAYER_FLAGS ^ PlayerFlags.hideCloak);
+        me.state.values.set!PLAYER_FLAGS(me.state.values.get!PLAYER_FLAGS ^ PlayerFlags.hideCloak);
         me.flushPlayerChanges();
     }
 
@@ -106,42 +106,42 @@ final class ClientSettings
         if (request.packed != 0 && !env.worldData.isActionButtonDataValid(CreateAction(request.button, action, type)))
         {
             warning!"%s: '%s' tried to put invalid action %s (type %s) on button %s"(me.remoteAddress,
-                me.player.name, action, type, request.button);
+                me.state.name, action, type, request.button);
             return;
         }
-        me.player.actionButtons[request.button] = request.packed;
-        env.worldDatabase.setActionButton(me.player.lowGuid, request.button, action, type);
+        me.state.actionButtons[request.button] = request.packed;
+        env.worldDatabase.setActionButton(me.state.lowGuid, request.button, action, type);
     }
 
     @Handles(Opcode.CMSG_SET_ACTIONBAR_TOGGLES, WorldState.inWorld)
     void handleSetActionBarToggles(const ClientSetActionBarToggles request)
     {
-        me.player.values.setByte!PLAYER_FIELD_BYTES(2, request.toggles);
-        me.player.values.clearChanges(); // the client already shows it
+        me.state.values.setByte!PLAYER_FIELD_BYTES(2, request.toggles);
+        me.state.values.clearChanges(); // the client already shows it
     }
 
     @Handles(Opcode.CMSG_TUTORIAL_FLAG, WorldState.inWorld)
     void handleTutorialFlag(const ClientTutorialFlag request)
     {
-        if (request.flag >= 32 * me.player.data.tutorials.length)
+        if (request.flag >= 32 * me.state.data.tutorials.length)
             return;
-        me.player.data.tutorials[request.flag / 32] |= 1u << (request.flag % 32);
-        env.worldDatabase.saveTutorials(me.account.id, me.player.data.tutorials);
+        me.state.data.tutorials[request.flag / 32] |= 1u << (request.flag % 32);
+        env.worldDatabase.saveTutorials(me.account.id, me.state.data.tutorials);
     }
 
     /// Marks every tutorial as seen.
     @Handles(Opcode.CMSG_TUTORIAL_CLEAR, WorldState.inWorld)
     void handleTutorialClear()
     {
-        me.player.data.tutorials[] = uint.max;
-        env.worldDatabase.saveTutorials(me.account.id, me.player.data.tutorials);
+        me.state.data.tutorials[] = uint.max;
+        env.worldDatabase.saveTutorials(me.account.id, me.state.data.tutorials);
     }
 
     /// Shows every tutorial again.
     @Handles(Opcode.CMSG_TUTORIAL_RESET, WorldState.inWorld)
     void handleTutorialReset()
     {
-        me.player.data.tutorials[] = 0;
-        env.worldDatabase.saveTutorials(me.account.id, me.player.data.tutorials);
+        me.state.data.tutorials[] = 0;
+        env.worldDatabase.saveTutorials(me.account.id, me.state.data.tutorials);
     }
 }

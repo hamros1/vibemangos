@@ -164,7 +164,7 @@ package(dmangos.world):
     /// The creature `guid` on the player's map, if it has one of `npcFlags` (0: any) and is close enough.
     package(dmangos.world) Npc interactable(ulong guid, uint npcFlags)
     {
-        if (me.transferring || !me.map.questSpawnVisible(me.player, guid))
+        if (me.transferring || !me.map.questSpawnVisible(me.state, guid))
             return null;
         auto creature = context.npcFor(me.map.findObject(guid)); // a creature, or another node's
         if (creature is null)
@@ -174,7 +174,7 @@ package(dmangos.world):
             return null;
         // The dead talk only to spirit healers and guides.
         enum uint spiritServices = NpcFlag.spiritHealer | NpcFlag.spiritGuide;
-        if (me.player.deathState != DeathState.alive && !(creature.npcValues.get!UNIT_NPC_FLAGS & spiritServices))
+        if (me.state.deathState != DeathState.alive && !(creature.npcValues.get!UNIT_NPC_FLAGS & spiritServices))
             return null;
         // Not one that cannot be selected (the 3.3.5a client's `CGPlayer_C::CanInteract`, baaronz/decomp; the same flag
         // in 1.12 and 2.4.3). (Its reactions rule, none hostile either way, is the client's alone: the data's Taelan
@@ -183,8 +183,8 @@ package(dmangos.world):
         if (creature.npcValues.get!UNIT_FIELD_FLAGS & notSelectable)
             return null;
         // Close enough: the interaction distance plus both combat reaches.
-        const a = me.player.position, b = creature.position;
-        const reach = interactionDistance + me.player.values.get!UNIT_FIELD_COMBATREACH
+        const a = me.state.position, b = creature.position;
+        const reach = interactionDistance + me.state.values.get!UNIT_FIELD_COMBATREACH
             + creature.npcValues.get!UNIT_FIELD_COMBATREACH;
         if (a.distanceSq(b) >= reach ^^ 2)
             return null;
@@ -205,7 +205,7 @@ package(dmangos.world):
 
         import dmangos.world.creatures.motion : WaypointMovement;
 
-        ConditionSubject subject = { player: me.player };
+        ConditionSubject subject = { player: me.state };
         subject.worldCondition = &scripting.conditionWorldScript;
         if (source !is null)
         {
@@ -263,7 +263,7 @@ package(dmangos.world):
         {
             import dmangos.scripting.api : EntityRef, GossipHello;
 
-            if (scripted.ai.raiseFrom(me.map, GossipHello(EntityRef(me.player.guid))))
+            if (scripted.ai.raiseFrom(me.map, GossipHello(EntityRef(me.state.guid))))
                 return;
         }
         prepareGossipMenu(creature, creature.gossipMenu);
@@ -292,7 +292,7 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_GOSSIP_SELECT_OPTION, WorldState.inWorld)
     void handleGossipSelectOption(const ClientGossipSelectOption request)
     {
-        if (!me.map.questSpawnVisible(me.player, request.guid))
+        if (!me.map.questSpawnVisible(me.state, request.guid))
             return;
         // A game object's menu (one within reach).
         {
@@ -300,7 +300,7 @@ package(dmangos.world):
 
             if (auto go = cast(GameObject) me.map.findObject(request.guid))
             {
-                const p = go.position, here = me.player.position;
+                const p = go.position, here = me.state.position;
                 if (p.distanceSq(here) <= 10.0f * 10.0f)
                     me.objects.onGossipSelect(go, request.option);
                 return;
@@ -316,11 +316,11 @@ package(dmangos.world):
                 if (scriptGossipShown)
                 {
                     if (request.option < scriptGossipActions.length)
-                        scripted.ai.raiseFrom(me.map, GossipSelect(EntityRef(me.player.guid), 0, request.option,
+                        scripted.ai.raiseFrom(me.map, GossipSelect(EntityRef(me.state.guid), 0, request.option,
                             scriptGossipActions[request.option]));
                     return;
                 }
-                if (scripted.ai.raiseFrom(me.map, GossipSelect(EntityRef(me.player.guid), gossipMenuId, request.option)))
+                if (scripted.ai.raiseFrom(me.map, GossipSelect(EntityRef(me.state.guid), gossipMenuId, request.option)))
                     return;
             }
             onGossipSelect(creature, request.option);
@@ -367,7 +367,7 @@ package(dmangos.world):
         case GossipOption.taxiVendor, GossipOption.auctioneer, GossipOption.spiritGuide:
             return true;
         case GossipOption.spiritHealer:
-            return me.player.deathState != DeathState.alive; // only the dead are brought back
+            return me.state.deathState != DeathState.alive; // only the dead are brought back
         case GossipOption.gossip, GossipOption.innkeeper, GossipOption.banker:
             return true;
         case GossipOption.vendor:
@@ -386,7 +386,7 @@ package(dmangos.world):
         }
         case GossipOption.stablePet:
             // The stable master's option: for hunters.
-            return me.player.classId == 3;
+            return me.state.classId == 3;
         case GossipOption.unlearnPetSkills:
             // A hunters' pet trainer, for a hunter whose pet knows more than one spell.
             enum uint trainerTypePets = 3, hunter = 3;
@@ -395,11 +395,11 @@ package(dmangos.world):
         case GossipOption.unlearnTalents:
             // A class trainer of the player's own class, from the level talents begin.
             return creature.npcTemplate.trainerType == TrainerType.classes
-                && creature.npcTemplate.trainerClass == me.player.classId && me.player.level >= 10;
+                && creature.npcTemplate.trainerClass == me.state.classId && me.state.level >= 10;
         case GossipOption.learnDualSpec: // 3.3.5a: and a second talent group, not had yet
             static if (imported!"dmangos.clientversion".isWotlk)
                 return creature.npcTemplate.trainerType == TrainerType.classes
-                    && creature.npcTemplate.trainerClass == me.player.classId && me.talents.mayBuyDualSpec();
+                    && creature.npcTemplate.trainerClass == me.state.classId && me.talents.mayBuyDualSpec();
             else
                 return false;
         default:
@@ -475,7 +475,7 @@ package(dmangos.world):
                 scriptId = text.scriptId;
             }
         if (scriptId)
-            scripting.startScript(DbScriptType.gossip, scriptId, me.map, me.player.guid,
+            scripting.startScript(DbScriptType.gossip, scriptId, me.map, me.state.guid,
                 creature !is null ? creature.guid : source, ScriptUnique.byTarget);
         return textId;
     }
@@ -503,7 +503,7 @@ package(dmangos.world):
         {
             import dmangos.world.creatures.dbscripts : DbScriptType, ScriptUnique;
 
-            scripting.startScript(DbScriptType.gossip, item.actionScript, me.map, creature.guid, me.player.guid,
+            scripting.startScript(DbScriptType.gossip, item.actionScript, me.map, creature.guid, me.state.guid,
                 ScriptUnique.bySource);
         }
         switch (item.optionId)
@@ -579,7 +579,7 @@ package(dmangos.world):
         case GossipOption.spiritHealer:
         {
             closeGossip();
-            if (me.player.deathState == DeathState.alive)
+            if (me.state.deathState == DeathState.alive)
                 break;
             me.deliver(imported!"dmangos.protocol.npc".spiritHealerConfirm(creature.guid)); // the client asks
             break;
@@ -599,7 +599,7 @@ package(dmangos.world):
     /// Closes the gossip window (also `UnitRef`'s, for scripts).
     public void closeGossip()
     {
-        if (me.player !is null)
+        if (me.state !is null)
             me.send(ServerGossipComplete());
     }
 
@@ -659,14 +659,14 @@ package(dmangos.world):
         auto innkeeper = interactable(request.guid, NpcFlag.innkeeper);
         if (innkeeper is null)
             return;
-        const mapEntry = env.clientData.maps.lookup(me.player.mapId);
+        const mapEntry = env.clientData.maps.lookup(me.state.mapId);
         if (mapEntry is null || mapEntry.isDungeon || mapEntry.isBattleground)
             return;
         // What the Bind spell's effect does. Without map data, the zone stands for the area.
-        const at = me.player.position;
-        const bind = HomeBind(me.player.mapId, me.player.zone, at.x, at.y, at.z);
-        me.player.data.homeBind = bind;
-        env.worldDatabase.updateHomeBind(me.player.lowGuid, bind);
+        const at = me.state.position;
+        const bind = HomeBind(me.state.mapId, me.state.zone, at.x, at.y, at.z);
+        me.state.data.homeBind = bind;
+        env.worldDatabase.updateHomeBind(me.state.lowGuid, bind);
         me.send(ServerBindPointUpdate(bind.x, bind.y, bind.z, bind.map, bind.zone));
         me.send(ServerPlayerBound(innkeeper.guid, bind.zone));
         me.send(ServerTrainerBuySucceeded(innkeeper.guid, bindSpell));
@@ -711,7 +711,7 @@ package(dmangos.world):
         switch (t.trainerType)
         {
         case TrainerType.classes:
-            if (me.player.classId != t.trainerClass)
+            if (me.state.classId != t.trainerClass)
             {
                 static immutable uint[12] texts = [0, 4985, 1635, 10090, 4797, 4436, 0, 5003, 328, 5836, 0, 4913];
                 refusal = t.trainerClass < texts.length ? texts[t.trainerClass] : 0;
@@ -720,11 +720,11 @@ package(dmangos.world):
             }
             break;
         case TrainerType.pets:
-            if (me.player.classId != PlayerClass.hunter)
+            if (me.state.classId != PlayerClass.hunter)
                 refusal = 3620;
             break;
         case TrainerType.mounts:
-            if (t.trainerRace && me.player.race != t.trainerRace)
+            if (t.trainerRace && me.state.race != t.trainerRace)
             {
                 // The text is picked by `trainerClass` here, which holds the race for these trainers.
                 // (2.4.3's Blood Elf and Draenei trainers: CMaNGOS-tbc `Creature::IsTrainerOf`)
@@ -735,7 +735,7 @@ package(dmangos.world):
             }
             break;
         case TrainerType.tradeskills:
-            if (t.trainerSpell && !me.player.hasSpell(t.trainerSpell))
+            if (t.trainerSpell && !me.state.hasSpell(t.trainerSpell))
                 refusal = 11031;
             break;
         default:
@@ -755,7 +755,7 @@ package(dmangos.world):
     /// Whether the player's race and class may learn the spell, and from what level.
     bool spellFitsClassAndRace(uint spell, out uint requiredLevel)
     {
-        const raceMask = 1u << (me.player.race - 1), classMask = 1u << (me.player.classId - 1);
+        const raceMask = 1u << (me.state.race - 1), classMask = 1u << (me.state.classId - 1);
         const abilities = env.clientData.abilitiesForSpell(spell);
         if (abilities.length == 0)
             return true;
@@ -806,22 +806,22 @@ package(dmangos.world):
         const learned = trainerSpell.learnedSpell;
         if (!learned)
             return TrainerSpellState.red;
-        if (me.player.hasSpell(learned))
+        if (me.state.hasSpell(learned))
             return TrainerSpellState.gray;
         uint ignored;
-        if (!spellFitsClassAndRace(learned, ignored) || me.player.level < requiredLevel)
+        if (!spellFitsClassAndRace(learned, ignored) || me.state.level < requiredLevel)
             return TrainerSpellState.red;
         if (const chain = learned in env.worldData.spells.chains)
-            if ((chain.prev && !me.player.hasSpell(chain.prev)) || (chain.req && !me.player.hasSpell(chain.req)))
+            if ((chain.prev && !me.state.hasSpell(chain.prev)) || (chain.req && !me.state.hasSpell(chain.req)))
                 return TrainerSpellState.red;
-        if (trainerSpell.reqSkill && me.player.skillValue(trainerSpell.reqSkill)[0] < trainerSpell.reqSkillValue)
+        if (trainerSpell.reqSkill && me.state.skillValue(trainerSpell.reqSkill)[0] < trainerSpell.reqSkillValue)
             return TrainerSpellState.red;
         foreach (required; trainerSpell.reqAbility)
-            if (required && !me.player.hasSpell(required))
+            if (required && !me.state.hasSpell(required))
                 return TrainerSpellState.red;
         if (!isProfessionSpell(learned, true))
             return TrainerSpellState.green;
-        if (isPrimaryProfessionFirstRank(learned) && me.player.values.get!PLAYER_CHARACTER_POINTS2 == 0)
+        if (isPrimaryProfessionFirstRank(learned) && me.state.values.get!PLAYER_CHARACTER_POINTS2 == 0)
             return TrainerSpellState.greenDisabled;
         return TrainerSpellState.green;
     }
@@ -912,13 +912,13 @@ package(dmangos.world):
             return;
         if (trainerSpellState(*found, trainerRequiredLevel(*found, fitLevel)) != TrainerSpellState.green)
             return;
-        const money = me.player.values.get!PLAYER_FIELD_COINAGE;
+        const money = me.state.values.get!PLAYER_FIELD_COINAGE;
         const cost = cast(uint) floor(found.cost * me.reputations.reputationPriceDiscount(trainer.npcValues.get!UNIT_FIELD_FACTIONTEMPLATE));
         if (money < cost)
             return;
-        me.player.values.set!PLAYER_FIELD_COINAGE(money - cost);
+        me.state.values.set!PLAYER_FIELD_COINAGE(money - cost);
         me.send(ServerPlaySpellVisual(trainer.guid, 0xB3));      // on the trainer
-        me.send(ServerPlaySpellImpact(me.player.guid, 0x016A));     // on the player
+        me.send(ServerPlaySpellImpact(me.state.guid, 0x016A));     // on the player
         me.send(ServerTrainerBuySucceeded(trainer.guid, request.spell));
         // The trainer casts its spell on the player, whose effect teaches the spell.
         me.spellbook.learnInWorld(found.learnedSpell);
@@ -947,13 +947,13 @@ package(dmangos.world):
     {
         enum uint bindWhenPickedUp = 1;
         enum uint rankNeutral = 3; // no reputation yet: every faction is neutral
-        const classMask = 1u << (me.player.classId - 1), raceMask = 1u << (me.player.race - 1);
+        const classMask = 1u << (me.state.classId - 1), raceMask = 1u << (me.state.race - 1);
         if (!(proto.allowableClass & classMask) && proto.bonding == bindWhenPickedUp)
             return false;
         if (!(proto.allowableRace & raceMask))
             return false;
-        if (!proto.sideAllows(env.clientData.teamForRace(me.player.race) == imported!"dmangos.world.data.clientdata".Team.alliance)
-                && !me.player.hasFlag(imported!"dmangos.world.character.player".PlayerFlags.gm))
+        if (!proto.sideAllows(env.clientData.teamForRace(me.state.race) == imported!"dmangos.world.data.clientdata".Team.alliance)
+                && !me.state.hasFlag(imported!"dmangos.world.character.player".PlayerFlags.gm))
             return false;
         if (!proto.requiredReputationFaction && proto.requiredReputationRank > rankNeutral)
             return false;
@@ -1020,7 +1020,7 @@ package(dmangos.world):
                 0, (bool found, uint count) {
                     if (found)
                         list.items[read.row].available = count;
-                    if (--remaining || me.player is null || me.transferring || request != vendorListRequest)
+                    if (--remaining || me.state is null || me.transferring || request != vendorListRequest)
                         return;
                     auto current = interactable(guid, NpcFlag.vendor);
                     if (current is null)

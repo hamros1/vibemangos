@@ -63,6 +63,23 @@ def uses(renames, jobs):
     return found, sorted(set(errors))
 
 
+CHAIN = re.compile(r'(?:\w+|\s*\.\s*|\((?:[^()]|\([^()]*\))*\)|\[[^\[\]]*\]|!\w+|!\([^()]*\))*')
+
+
+def where(text, start, name):
+    """Where the deprecated `name` is in `text`: the compiler points at the start of the expression its member access
+    is in (`a.b.name`: at `a`), so the first `.name` of the identifier chain that starts there; with none, a use
+    without a receiver (inside the class) at the start itself."""
+    chain = CHAIN.match(text, start)
+    end = chain.end() if chain else start
+    m = re.compile(r'\.\s*(%s)\b' % re.escape(name)).search(text, start, end)
+    if m:
+        return m.start(1)
+    if re.match(r'%s\b' % re.escape(name), text[start:]):
+        return start
+    return None
+
+
 def apply(found, renames):
     by_file = {}
     for path, line, col, name in found:
@@ -71,15 +88,13 @@ def apply(found, renames):
     for path, places in by_file.items():
         full = os.path.join(REPO, path)
         lines = open(full).read().split('\n')
-        for line, col, name in sorted(places, key=lambda p: (p[0], -p[1])):
+        for line, col, name in sorted(set(places), key=lambda p: (p[0], -p[1])):
             text = lines[line - 1]
-            m = re.compile(r'\b%s\b' % re.escape(name)).search(text, max(0, col - 1))
-            if m is None:
-                m = re.compile(r'\b%s\b' % re.escape(name)).search(text)  # (a column before the expression)
-            if m is None:
-                print('%s(%d): no `%s` on the line' % (path, line, name))
+            at = where(text, col - 1, name)
+            if at is None:
+                print('%s(%d,%d): `%s` not found where the compiler points' % (path, line, col, name))
                 continue
-            lines[line - 1] = text[:m.start()] + renames[name] + text[m.end():]
+            lines[line - 1] = text[:at] + renames[name] + text[at + len(name):]
             changed += 1
         open(full, 'w').write('\n'.join(lines))
     return changed

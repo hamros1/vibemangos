@@ -50,10 +50,10 @@ package(dmangos.world):
     /// The player at `level`: the new level's stats, `SMSG_LEVELUP_INFO`, and the group told.
     package(dmangos.world) void applyLevel(uint level)
     {
-        const changed = level != me.player.level;
-        const info = me.player.changeLevel(level, env.worldData, env.clientData);
+        const changed = level != me.state.level;
+        const info = me.state.changeLevel(level, env.worldData, env.clientData);
         if (changed)
-            me.player.restartLevelTime(me.secondsInWorld()); // the time played at this level starts again
+            me.state.restartLevelTime(me.secondsInWorld()); // the time played at this level starts again
         me.send(info);
         if (changed)
             levelRewardLetter(level);
@@ -61,7 +61,7 @@ package(dmangos.world):
         static if (imported!"dmangos.clientversion".isWotlk)
             talents.sendTalentsInfo(); // the points the level brought (3.3.5a's frame reads them only there)
         me.pets.ownerLevelChanged();
-        if (auto group = groups.of(me.player.guid))
+        if (auto group = groups.of(me.state.guid))
             group.updatePlayerOutOfRange(me, GroupUpdate.level | GroupUpdate.currentHealth | GroupUpdate.maxHealth
                 | GroupUpdate.powerType);
     }
@@ -73,11 +73,11 @@ package(dmangos.world):
      */
     void levelRewardLetter(uint level)
     {
-        const raceMask = 1u << (me.player.race - 1);
+        const raceMask = 1u << (me.state.race - 1);
         foreach (const ref reward; env.worldData.levelRewardMails.get(level, null))
             if ((reward.raceMask & raceMask) && env.clientData.mailTemplates.lookup(reward.mailTemplate) !is null)
             {
-                context.templateLetter(reward.mailTemplate, reward.sender, me.player.lowGuid);
+                context.templateLetter(reward.mailTemplate, reward.sender, me.state.lowGuid);
                 break; // one letter a level (`GetMailLevelReward`)
             }
     }
@@ -86,19 +86,19 @@ package(dmangos.world):
     /// forced changes, those around it with moves. Swimming backwards keeps its speed.
     package void applySpeed(float speed)
     {
-        me.player.speeds[MoveType.run] = speed;
-        me.player.speeds[MoveType.swim] = speed;
-        me.player.speeds[MoveType.runBack] = speed;
+        me.state.speeds[MoveType.run] = speed;
+        me.state.speeds[MoveType.swim] = speed;
+        me.state.speeds[MoveType.runBack] = speed;
         import dmangos.protocol.movement : forceSpeedChange, speedSet;
 
         foreach (type; [MoveType.run, MoveType.swim, MoveType.runBack])
-            me.deliver(forceSpeedChange(type, me.player.guid, me.moveOrders.counter++, speed));
+            me.deliver(forceSpeedChange(type, me.state.guid, me.moveOrders.counter++, speed));
         if (!me.transferring)
             foreach (type; [MoveType.run, MoveType.swim, MoveType.runBack])
             {
-                MovementInfo now = me.player.movement;
+                MovementInfo now = me.state.movement;
                 now.time = me.serverTime();
-                me.map.sendToWatchers(me, speedSet(type, me.player.guid, now, speed));
+                me.map.sendToWatchers(me, speedSet(type, me.state.guid, now, speed));
             }
         me.movement.resetMovementCheck();
     }
@@ -106,17 +106,17 @@ package(dmangos.world):
     /// An order that only names the player: root, unroot, water walk, land walk.
     package(dmangos.world) void sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder order)
     {
-        me.deliver(imported!"dmangos.protocol.movement".movementOrder(order, me.player.guid, me.moveOrders.counter++));
+        me.deliver(imported!"dmangos.protocol.movement".movementOrder(order, me.state.guid, me.moveOrders.counter++));
     }
 
     /// A skill's value and maximum set, and its row saved; a maximum of 0 removes the skill.
     package(dmangos.world) bool applySkill(uint skill, ushort value, ushort maximum)
     {
-        if (!me.player.setSkill(skill, value, maximum))
+        if (!me.state.setSkill(skill, value, maximum))
             return false;
         me.flushPlayerChanges();
-        env.worldDatabase.saveSkill(me.player.lowGuid, skill, value, maximum);
-        me.player.recordSkillRow(NewSkill(skill, value, maximum));
+        env.worldDatabase.saveSkill(me.state.lowGuid, skill, value, maximum);
+        me.state.recordSkillRow(NewSkill(skill, value, maximum));
         return true;
     }
 
@@ -133,11 +133,11 @@ package(dmangos.world):
 
         ItemPosCount[] dest;
         uint noSpace;
-        if (me.player.inventory.canStoreNew(nullBag, nullSlot, dest, entry, count, &noSpace) != InventoryResult.ok)
+        if (me.state.inventory.canStoreNew(nullBag, nullSlot, dest, entry, count, &noSpace) != InventoryResult.ok)
             count -= noSpace; // what fits is still placed in `dest`
         if (count == 0 || dest.length == 0)
             return 0;
-        auto item = me.player.inventory.storeNew(dest, entry, creator: creator);
+        auto item = me.state.inventory.storeNew(dest, entry, creator: creator);
         if (item is null)
             return 0;
         me.bags.sendNewItem(item, count, received, created, showInChat);
@@ -148,7 +148,7 @@ package(dmangos.world):
     /// Takes up to `count` of `entry` away, the backpack first. Returns how many.
     package(dmangos.world) uint takeItem(uint entry, uint count)
     {
-        const left = me.player.inventory.destroyCount(entry, count);
+        const left = me.state.inventory.destroyCount(entry, count);
         me.flushInventory();
         return count - left;
     }
@@ -156,7 +156,7 @@ package(dmangos.world):
     /// The player saved, as far as this server saves.
     package(dmangos.world) void savePlayer()
     {
-        const progress = me.player.progress(me.secondsInWorld());
+        const progress = me.state.progress(me.secondsInWorld());
         env.worldDatabase.saveProgress(progress);
         savePlayerDetails();
         if (env.settings.cluster.enabled)

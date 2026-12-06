@@ -138,10 +138,10 @@ mixin template ValleyAir()
             const r = &rescues[i];
             if (r.state == FlightState.captive)
                 return [ValleyChoice(ValleyOrder.rescue, "Get out of here. I will cover you!")];
-            if (r.commander != npc.guid || r.state != FlightState.ready || r.supplies < wing.needed || who.player.reputationRank(factions[side]) < ReputationRank.revered)
+            if (r.commander != npc.guid || r.state != FlightState.ready || r.supplies < wing.needed || who.state.reputationRank(factions[side]) < ReputationRank.revered)
                 return null;
             ValleyChoice[] choices;
-            if (r.nextBeacon <= Duration.zero && !who.player.inventory.count(wing.item))
+            if (r.nextBeacon <= Duration.zero && !who.state.inventory.count(wing.item))
                 choices ~= ValleyChoice(ValleyOrder.beacon, "Give me a beacon for your air support.");
             choices ~= ValleyChoice(ValleyOrder.sortie, "Launch an attack on the enemy base!");
             return choices;
@@ -216,7 +216,7 @@ mixin template ValleyAir()
         foreach (i, ref wing; wings)
             if (spell == wing.plant)
             {
-                auto member = who.player.guid in copy.members;
+                auto member = who.state.guid in copy.members;
                 auto r = &rescues[i];
                 if (member is null || member.team != i / 3 || r.beacon || r.supplies < wing.needed)
                     return true;
@@ -240,7 +240,7 @@ mixin template ValleyAir()
         foreach (i, ref wing; wings)
             if (go.template_.entry == wing.beacon)
             {
-                auto member = who.player.guid in copy.members;
+                auto member = who.state.guid in copy.members;
                 if (member !is null && member.team != i / 3 && rescues[i].beacon == go.guid)
                     if (const spell = copy.context.data.spells.spell(8386))
                     {

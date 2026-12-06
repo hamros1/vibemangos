@@ -856,7 +856,7 @@ void changeUnitPower(ref Caster caster, UnitRef who, imported!"dmangos.world.cor
     case UnitKind.none:
         return;
     case UnitKind.player:
-        who.session.player.modifyPower(power, amount);
+        who.session.state.modifyPower(power, amount);
         break;
     case UnitKind.creature:
         ref v = who.creature.values;

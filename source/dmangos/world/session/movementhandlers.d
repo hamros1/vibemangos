@@ -97,9 +97,9 @@ final class PlayerMovement
             return false;
         // A position the client cannot be at.
         const p = movement.position;
-        if (!env.clientData.isValidMapCoord(me.player.mapId, p.x, p.y, p.z, p.orientation))
+        if (!env.clientData.isValidMapCoord(me.state.mapId, p.x, p.y, p.z, p.orientation))
         {
-            warning!"%s: '%s' sent an invalid position; disconnecting"(me.remoteAddress, me.player.name);
+            warning!"%s: '%s' sent an invalid position; disconnecting"(me.remoteAddress, me.state.name);
             me.disconnect();
             return false;
         }
@@ -116,15 +116,15 @@ final class PlayerMovement
         else if (!followsSpellPull(movement, opcode) && !passesSpeedCheck(p))
             return false;
         alignedElevator = 0; // a fresh client position or offset must be checked before following it
-        me.player.movement = movement;
+        me.state.movement = movement;
         me.spells.spellsOnMovement(movement.flags);
 
         // Moving stands the player up and ends a looping emote.
         if (movement.flags & movingOrTurning)
         {
-            if (me.player.values.getByte!UNIT_FIELD_BYTES_1(0) != me.standStateStand)
-                me.player.setStandState(me.standStateStand);
-            me.player.setEmoteState(0);
+            if (me.state.values.getByte!UNIT_FIELD_BYTES_1(0) != me.standStateStand)
+                me.state.setStandState(me.standStateStand);
+            me.state.setEmoteState(0);
             me.flushPlayerChanges();
         }
         return true;
@@ -168,16 +168,16 @@ final class PlayerMovement
     private void moveMover(const MovementInfo movement, Opcode opcode)
     {
         if (auto victim = me.pets.possessedPlayer)
-            if (victim.player !is null && victim.player.guid == me.pets.activeMover)
+            if (victim.state !is null && victim.state.guid == me.pets.activeMover)
             {
                 // A player possessed moves where this client says: those who see it, and its own client, are shown.
                 const at = movement.position;
-                if (!env.clientData.isValidMapCoord(victim.player.mapId, at.x, at.y, at.z, at.orientation))
+                if (!env.clientData.isValidMapCoord(victim.state.mapId, at.x, at.y, at.z, at.orientation))
                     return;
-                victim.player.movement = movement;
+                victim.state.movement = movement;
                 MovementInfo relayed = movement;
                 relayed.time = me.serverTime();
-                const packet = imported!"dmangos.protocol.movement".movementRelay(opcode, victim.player.guid, relayed);
+                const packet = imported!"dmangos.protocol.movement".movementRelay(opcode, victim.state.guid, relayed);
                 me.map.sendToWatchers(victim, packet);
                 victim.deliver(packet);
                 me.map.relocated(victim);
@@ -187,7 +187,7 @@ final class PlayerMovement
         if (creature is null || !creature.alive)
             return;
         const p = movement.position;
-        if (!env.clientData.isValidMapCoord(me.player.mapId, p.x, p.y, p.z, p.orientation))
+        if (!env.clientData.isValidMapCoord(me.state.mapId, p.x, p.y, p.z, p.orientation))
             return;
         creature.movement.position = p;
         creature.movement.flags = movement.flags;
@@ -204,11 +204,11 @@ final class PlayerMovement
     @Handles(Opcode.CMSG_MOVE_NOT_ACTIVE_MOVER, WorldState.inWorld)
     void handleMoveNotActiveMover(const imported!"dmangos.protocol.movement".ClientNotActiveMover request)
     {
-        if (request.guid != me.player.guid)
+        if (request.guid != me.state.guid)
             return;
         const at = request.movement.position;
-        if (env.clientData.isValidMapCoord(me.player.mapId, at.x, at.y, at.z, at.orientation))
-            me.player.movement = request.movement;
+        if (env.clientData.isValidMapCoord(me.state.mapId, at.x, at.y, at.z, at.orientation))
+            me.state.movement = request.movement;
     }
 
     /// The client says which unit it moves (as possession begins and ends): the server already knows.
@@ -221,7 +221,7 @@ final class PlayerMovement
     {
         MovementInfo relayed = movement;
         relayed.time = me.serverTime();
-        me.map.sendToWatchers(me, imported!"dmangos.protocol.movement".movementRelay(opcode, me.player.guid, relayed, extra));
+        me.map.sendToWatchers(me, imported!"dmangos.protocol.movement".movementRelay(opcode, me.state.guid, relayed, extra));
     }
 
     /// Move a passenger between client heartbeats using the same path as the elevator's mesh.
@@ -232,7 +232,7 @@ final class PlayerMovement
         import dmangos.world.objects : highGuidOf, HighGuid;
         import dmangos.world.objects.transports : passengerPosition;
 
-        auto move = &me.player.movement;
+        auto move = &me.state.movement;
         if (me.map is null || me.travel.teleporting != Teleport.none || !move.has(MovementFlags.onTransport)
             || highGuidOf(move.transportGuid) != HighGuid.gameObject)
         {
@@ -251,7 +251,7 @@ final class PlayerMovement
         }
         passengerPosition(elevator.x, elevator.y, elevator.z, elevator.orientation,
             offset.x, offset.y, offset.z, offset.orientation, current.x, current.y, current.z, current.orientation);
-        if (!env.clientData.isValidMapCoord(me.player.mapId, current.x, current.y, current.z, current.orientation))
+        if (!env.clientData.isValidMapCoord(me.state.mapId, current.x, current.y, current.z, current.orientation))
             return;
 
         if (alignedElevator != move.transportGuid)
@@ -284,12 +284,12 @@ final class PlayerMovement
     {
         const p = movement.position;
         me.map.relocated(me);
-        if (me.player is null)
+        if (me.state is null)
             return; // a replica noticed the player and the new node owns it
 
         // Group members who do not see the player follow it on their map.
         if (distance2d(groupPositionAt, p) >= env.settings.visibilityRelocationLimit)
-            if (auto group = groups.of(me.player.guid))
+            if (auto group = groups.of(me.state.guid))
             {
                 groupPositionAt = p;
                 group.updatePlayerOutOfRange(me, GroupUpdate.position);
@@ -315,16 +315,16 @@ final class PlayerMovement
         const now = env.now();
         const elapsed = (now - checkpointTime).total!"msecs" / 1000.0;
         // This window can include movement before entering or leaving water.
-        auto fastest = max(me.player.speeds[MoveType.run], me.player.speeds[MoveType.swim]);
+        auto fastest = max(me.state.speeds[MoveType.run], me.state.speeds[MoveType.swim]);
         static if (imported!"dmangos.clientversion".isTbc) // (and in 2.4.3 flying)
-            fastest = max(fastest, me.player.speeds[MoveType.flight]);
+            fastest = max(fastest, me.state.speeds[MoveType.flight]);
         const allowed = fastest * env.settings.movementSpeedTolerance * elapsed + env.settings.movementSpeedSlack;
         const moved = distance2d(checkpoint, position);
         if (moved > allowed)
         {
             warning!"%s: '%s' moved %.1f yards in %.1f seconds (at most %.1f allowed); put back"(me.remoteAddress,
-                me.player.name, moved, elapsed, allowed);
-            me.travel.teleportTo(me.player.mapId, checkpoint);
+                me.state.name, moved, elapsed, allowed);
+            me.travel.teleportTo(me.state.mapId, checkpoint);
             return false;
         }
         if (now - checkpointTime >= 2.seconds)
@@ -338,9 +338,9 @@ final class PlayerMovement
     /// Starts the movement check afresh at the player's position: at login and after teleports.
     package(dmangos.world) void resetMovementCheck()
     {
-        checkpoint = me.player.position;
+        checkpoint = me.state.position;
         checkpointTime = env.now();
-        groupPositionAt = me.player.position;
+        groupPositionAt = me.state.position;
     }
 
     static float distance2d(Position a, Position b)
@@ -354,7 +354,7 @@ final class PlayerMovement
     @Handles(Opcode.CMSG_MOUNTSPECIAL_ANIM, WorldState.inWorld)
     void handleMountSpecialAnim()
     {
-        me.map.sendToWatchers(me, imported!"dmangos.protocol.unit".mountSpecialAnim(me.player.guid));
+        me.map.sendToWatchers(me, imported!"dmangos.protocol.unit".mountSpecialAnim(me.state.guid));
     }
 
     @Handles(Opcode.CMSG_STANDSTATECHANGE, WorldState.inWorld)
@@ -368,11 +368,11 @@ final class PlayerMovement
         import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS, UNIT_FIELD_MOUNTDISPLAYID;
 
         enum uint taxiFlight = 0x100000;
-        const v = &me.player.values;
-        if (!me.player.alive || v.get!UNIT_FIELD_MOUNTDISPLAYID || (v.get!UNIT_FIELD_FLAGS & taxiFlight))
+        const v = &me.state.values;
+        if (!me.state.alive || v.get!UNIT_FIELD_MOUNTDISPLAYID || (v.get!UNIT_FIELD_FLAGS & taxiFlight))
             return;
         me.auras.interrupt(AuraInterrupt.animCancels);
-        me.player.setStandState(cast(ubyte) request.state);
+        me.state.setStandState(cast(ubyte) request.state);
         if (request.state == stand)
             me.auras.interrupt(AuraInterrupt.standingCancels); // food and drink end
         me.flushPlayerChanges();

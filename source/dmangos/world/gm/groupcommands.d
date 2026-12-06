@@ -21,9 +21,9 @@ private Group groupOf(Character gm, out Character target)
     target = gm.selectedCharacter(true);
     if (target is null)
         target = gm;
-    auto group = gm.groups.of(target.player.guid);
+    auto group = gm.groups.of(target.state.guid);
     if (group is null)
-        gm.redSystemMessage(format!"%s is in no group."(target.player.name));
+        gm.redSystemMessage(format!"%s is in no group."(target.state.name));
     return group;
 }
 
@@ -61,9 +61,9 @@ bool handleGroupSummonCommand(Character gm)
     if (group is null)
         return true;
     foreach (ref m; group.members.dup)
-        if (m.guid != gm.player.guid)
+        if (m.guid != gm.state.guid)
             gm.handleSummonCommand(Rest(m.name));
-    gm.greenSystemMessage(format!"Summoned the group of %s."(target.player.name));
+    gm.greenSystemMessage(format!"Summoned the group of %s."(target.state.name));
     return true;
 }
 
@@ -82,19 +82,19 @@ bool handleGroupReviveCommand(Character gm)
         if (auto online = gm.players.onlinePlayer(m.guid))
         {
             auto member = gm.grouping.sessionOf(online);
-            if (member.player.deathState != DeathState.alive)
+            if (member.state.deathState != DeathState.alive)
             {
                 member.death.bringBack(1);
                 member.death.spawnCorpseBones();
             }
-            ref values = member.player.values;
+            ref values = member.state.values;
             values.set!UNIT_FIELD_HEALTH(values.get!UNIT_FIELD_MAXHEALTH);
             values.set!UNIT_FIELD_POWER1(values.get!UNIT_FIELD_MAXPOWER1);
             member.flushPlayerChanges();
             ++revived;
         }
-    gm.greenSystemMessage(format!"Revived %s member(s) of the group of %s."(revived, target.player.name));
-    gm.gmLog(format!"revived the group of %s"(target.player.name));
+    gm.greenSystemMessage(format!"Revived %s member(s) of the group of %s."(revived, target.state.name));
+    gm.gmLog(format!"revived the group of %s"(target.state.name));
     return true;
 }
 
@@ -118,7 +118,7 @@ bool handleGroupRemoveCommand(Character gm, Rest name)
                 else
                     leader.grouping.handleGroupUninviteGuid(ClientGuid(m.guid));
                 gm.greenSystemMessage(format!"Removed %s from the group."(m.name));
-                gm.gmLog(format!"removed %s from the group of %s"(m.name, target.player.name));
+                gm.gmLog(format!"removed %s from the group of %s"(m.name, target.state.name));
             }
             return true;
         }
@@ -171,7 +171,7 @@ bool handleGroupDisbandCommand(Character gm)
         leader.grouping.handleGroupUninviteGuid(ClientGuid(guid));
     if (gm.groups.of(leaderGuid) !is null)
         leader.grouping.handleGroupDisband();
-    gm.greenSystemMessage(format!"Disbanded the group of %s."(target.player.name));
-    gm.gmLog(format!"disbanded the group of %s"(target.player.name));
+    gm.greenSystemMessage(format!"Disbanded the group of %s."(target.state.name));
+    gm.gmLog(format!"disbanded the group of %s"(target.state.name));
     return true;
 }

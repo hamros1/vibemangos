@@ -141,20 +141,20 @@ unittest
     auto w = RealWorld.make();
     auto c = w.character(30, "Mograine", classPaladin, 60, [202]); // Two-Handed Swords
     auto me = c.session.character;
-    me.player.setSkill(55, 300, 300); // ditto, the skill
+    me.state.setSkill(55, 300, 300); // ditto, the skill
     me.storeLoot(ashbringer, 1, 0, false);
     c.read();
     ubyte slot;
     foreach (ubyte s; 23 .. 39)
-        if (const item = me.player.inventory[inventorySlotBag0, s])
+        if (const item = me.state.inventory[inventorySlotBag0, s])
             if (item.entry == ashbringer)
                 slot = s;
     assert(slot, "the Ashbringer carried");
     c.write(Opcode.CMSG_AUTOEQUIP_ITEM, ClientItemPos(inventorySlotBag0, slot));
     const packets = c.read();
-    assert(me.player.inventory.equipped(15) !is null, "wielded");
-    assert(me.player.auras.find(itemAura) !is null, "its equip aura");
-    assert(me.player.auras.find(effect001) !is null, "AB Effect 001, cast by the aura's script");
+    assert(me.state.inventory.equipped(15) !is null, "wielded");
+    assert(me.state.auras.find(itemAura) !is null, "its equip aura");
+    assert(me.state.auras.find(effect001) !is null, "AB Effect 001, cast by the aura's script");
     assert(me.reputations.forcedReactions.get(scarletCrusade, ReputationRank.hated) == ReputationRank.friendly);
     // The client told, last of all both forced: the Argent Dawn's (529) by the item's own aura, then the Crusade's.
     const(ubyte)[] told;
@@ -174,8 +174,8 @@ unittest
     // Into the backpack again: the reaction is the Crusade's own.
     c.write(Opcode.CMSG_AUTOSTORE_BAG_ITEM, cast(const(ubyte)[]) [inventorySlotBag0, ubyte(15), inventorySlotBag0]);
     c.read();
-    assert(me.player.inventory.equipped(15) is null, "put away");
-    assert(me.player.auras.find(effect001) is null && scarletCrusade !in me.reputations.forcedReactions);
+    assert(me.state.inventory.equipped(15) is null, "put away");
+    assert(me.state.auras.find(effect001) is null && scarletCrusade !in me.reputations.forcedReactions);
 }
 
 /**
@@ -289,14 +289,14 @@ unittest
             client.session.character.battlefield.enterBattleground(BattlegroundEntry(true, instance, team, BattlegroundType.alteracValley));
             client.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
             client.session.character.gmSession.godModeCheat = true;
-            assert(client.session.character.currentMap is map && (client.session.character.player.guid in copy.members));
+            assert(client.session.character.currentMap is map && (client.session.character.state.guid in copy.members));
             raiders ~= client;
         }
         void move(size_t i, Position p)
         {
             auto c = raiders[i].session.character;
             c.travel.teleportTo(30, p, null, instance, true);
-            raiders[i].write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(c.player.guid, 0, 0));
+            raiders[i].write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(c.state.guid, 0, 0));
         }
         arrive(0, side);
         Position camp;
@@ -308,7 +308,7 @@ unittest
             }
         assert(camp.x != 0);
         move(0, camp);
-        const contributor = raiders[0].session.character.player.guid;
+        const contributor = raiders[0].session.character.state.guid;
         foreach (_; 0 .. 40)
             rules.questRewarded(copy, contributor, questsOfferFive[side]);
         assert(!rules.lordCalled[side]);

@@ -2091,7 +2091,7 @@ unittest
     tick(50);
     assert(keeper.ai.inCombat);
     const at = keeper.position;
-    me.player.movement.position = Position(at.x + 8, at.y, at.z, 0);
+    me.state.movement.position = Position(at.x + 8, at.y, at.z, 0);
     map.relocated(me);
     // (A cliff in between: the way leads along it, never nearer.)
     map.testPaths = (Vector3 from, Vector3 to) => [from, Vector3(from.x, from.y + 2, from.z)];
@@ -2112,7 +2112,7 @@ unittest
     assert(!keeper.ai.evading, "home again");
     map.testPaths = null;
     const there = keeper.position;
-    me.player.movement.position = Position(there.x + 1, there.y, there.z, 3.14159f); // facing it
+    me.state.movement.position = Position(there.x + 1, there.y, there.z, 3.14159f); // facing it
     map.relocated(me);
     anduin.write(Opcode.CMSG_ATTACKSWING, ClientGuid(innkeeper));
     anduin.read();

@@ -193,7 +193,7 @@ unittest
     auto left = loggedIn(a, firstDb, 7, "Echo", Position(-8949,-132,84), AccountLevel.player, 1, 0, 20);
     auto right = loggedIn(b, nextDb, 7, "Echo", Position(-8939,-142,85), AccountLevel.player, 2, 0, 20);
     left.read(); right.read();
-    const l = left.session.character.player.guid, r = right.session.character.player.guid;
+    const l = left.session.character.state.guid, r = right.session.character.state.guid;
     assert(l != r && cast(uint)l == cast(uint)r);
     a.services.call!(BattlegroundQueueHost.join)(BattlegroundJoin(l,0,0,20,BattlegroundType.warsongGulch,0));
     assert(!pool.queue.copies.length);
@@ -240,7 +240,7 @@ unittest
     assert(bodyOf(left.read(), Opcode.SMSG_CHAT_PLAYER_NOT_FOUND).length);
     assert(bodyOf(right.read(), Opcode.SMSG_MESSAGECHAT).length == 0);
     auto teammate = loggedIn(b, nextDb, 8, "Scout", Position(-8939, -142, 85), AccountLevel.player, 1, 0, 20);
-    const scout = teammate.session.character.player.guid;
+    const scout = teammate.session.character.state.guid;
     assert(pool.member(copyId, scout) is null);
     whisper(left, "Scout-SilverHand", "Still in Stormwind?");
     assert(bodyOf(left.read(), Opcode.SMSG_CHAT_PLAYER_NOT_FOUND).length);
@@ -252,9 +252,9 @@ unittest
     assert(raid !is null && raid.isRaid && raid is b.groups.of(scout) && raid.members.length == 2);
     assert(raid.isMember(l) && raid.isMember(scout) && !raid.isMember(r));
     assert(firstDb.groups.length == 0 && nextDb.groups.length == 0);
-    auto moved = left.session.character.player.movement;
+    auto moved = left.session.character.state.movement;
     moved.position.x += 500;
-    left.session.character.player.movement = moved;
+    left.session.character.state.movement = moved;
     left.session.character.movement.movedOn(moved, Opcode.MSG_MOVE_HEARTBEAT);
     assert(!pool.seeEachOther(l, scout));
     teammate.read();
@@ -291,12 +291,12 @@ unittest
     void place(ref TestClient user, Position at)
     {
         auto who = user.session.character;
-        auto motion = who.player.movement;
+        auto motion = who.state.movement;
         motion.position = at;
-        who.player.movement = motion;
+        who.state.movement = motion;
         who.movement.movedOn(motion, Opcode.MSG_MOVE_HEARTBEAT);
     }
-    const near = teammate.session.character.player.position;
+    const near = teammate.session.character.state.position;
     place(left, near);
     place(right, Position(near.x + 500, near.y, near.z));
     foreach (user; [&left, &right, &teammate])
@@ -380,9 +380,9 @@ unittest
     {
         user.write(Opcode.CMSG_LEAVE_BATTLEFIELD,null);
         user.write(Opcode.MSG_MOVE_WORLDPORT_ACK,null);
-        assert(user.session.character.player.mapId == mapEasternKingdoms);
+        assert(user.session.character.state.mapId == mapEasternKingdoms);
     }
-    assert(left.session.character.player.position.x == -8949 && right.session.character.player.position.x == -8939);
+    assert(left.session.character.state.position.x == -8949 && right.session.character.state.position.x == -8939);
 }
 
 /// Real battlemasters, opposite factions and the actual end-of-match reward spells.
@@ -430,7 +430,7 @@ unittest
             }
         assert(guid);
         me.travel.teleportTo(0,origin[i],null,0,true);
-        user.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.player.guid,0,0));
+        user.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.state.guid,0,0));
         user.read();
         user.write(Opcode.CMSG_BATTLEMASTER_HELLO,ClientNpcGuid(guid));
         assert(bodyOf(user.read(),Opcode.SMSG_BATTLEFIELD_LIST).length);
@@ -456,14 +456,14 @@ unittest
     match.end(Winner.alliance);
     alliance.context.update(alliance.now += 1.seconds);
     horde.context.update(horde.now += 1.seconds);
-    assert(elf.session.character.player.inventory.count(20558) == 3);
-    assert(orc.session.character.player.inventory.count(20558) == 1);
+    assert(elf.session.character.state.inventory.count(20558) == 3);
+    assert(orc.session.character.state.inventory.count(20558) == 1);
     assert(alliance.db.pvpStatsRows.length == 1 && horde.db.pvpStatsRows.length == 1);
     foreach (i, user; [&elf,&orc])
     {
         user.write(Opcode.CMSG_LEAVE_BATTLEFIELD,null);
         user.write(Opcode.MSG_MOVE_WORLDPORT_ACK,null);
-        assert(user.session.character.player.position == origin[i]);
+        assert(user.session.character.state.position == origin[i]);
         auto db = i == 0 ? alliance.db : horde.db;
         assert(db.pvpStatsPlayerRows[0].length == 1 && db.pvpStatsPlayerRows[0][0].guid == 23);
         if (i == 0) assert(db.pvpStatsPlayerRows[0][0].bonusHonor > horde.db.pvpStatsPlayerRows[0][0].bonusHonor);

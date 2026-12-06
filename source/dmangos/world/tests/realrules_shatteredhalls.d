@@ -51,12 +51,12 @@ private void omrogg(WorldData data, ClientData client, bool heroic)
     party.keepAtFullHealth = true;
     auto boss = party.mobs(16809)[0];
     party.hit(boss, 200);
-    foreach (p; party.players[1 .. $]) dealDamage(party.map.unit(p.character.player.guid), party.map.unitOf(boss), 1, Blow.spell());
+    foreach (p; party.players[1 .. $]) dealDamage(party.map.unit(p.character.state.guid), party.map.unitOf(boss), 1, Blow.spell());
     party.waitUntil(() => party.mobs(19523).length == 1 && party.mobs(19524).length == 1, 2, "both heads speak");
     party.waitUntil(() => boss.auras.find(heroic ? 36056 : 30598) !is null, 40, "Burning Maul");
     party.waitUntil(() => party.log.damageEvents.get(30600, 0) > 0, 25, "Burning Maul triggers Blast Wave");
     const victim = boss.ai.hostVictim();
-    assert(victim.isPlayer && victim.guid != party.players[0].character.player.guid, "Beatdown changes targets");
+    assert(victim.isPlayer && victim.guid != party.players[0].character.state.guid, "Beatdown changes targets");
 }
 
 private void kargath(WorldData data, ClientData client, bool heroic)

@@ -251,15 +251,15 @@ final class MoveOrders
     /// An order that names the player and counts (water walk, ...), chosen at run time.
     private void sendCountedOrder(MoveOrder order)
     {
-        me.deliver(movementOrder(order, me.player.guid, counter++));
+        me.deliver(movementOrder(order, me.state.guid, counter++));
     }
 
     /// `SMSG_FORCE_*_SPEED_CHANGE`: the player's speed for one kind of movement, which its client acknowledges.
     package void forceSpeed(MoveType type, float speed)
     {
-        me.player.speeds[type] = speed;
+        me.state.speeds[type] = speed;
         ++pendingSpeedAcks[type];
-        me.deliver(forceSpeedChange(type, me.player.guid, counter++, speed));
+        me.deliver(forceSpeedChange(type, me.state.guid, counter++, speed));
         me.movement.resetMovementCheck();
     }
 
@@ -267,20 +267,20 @@ final class MoveOrders
     package(dmangos.world) void refreshSpeeds()
     {
         enum ubyte raceNightElf = 4;
-        const mounted = me.player.values.get!UNIT_FIELD_MOUNTDISPLAYID != 0;
-        const ghost = me.player.deathState == DeathState.ghost ? me.player.race == raceNightElf ? 1.5f : 1.25f : 1;
+        const mounted = me.state.values.get!UNIT_FIELD_MOUNTDISPLAYID != 0;
+        const ghost = me.state.deathState == DeathState.ghost ? me.state.race == raceNightElf ? 1.5f : 1.25f : 1;
         static if (imported!"dmangos.clientversion".isTbc)
             enum speedTypes = [MoveType.run, MoveType.runBack, MoveType.swim, MoveType.flight];
         else
             enum speedTypes = [MoveType.run, MoveType.runBack, MoveType.swim];
         foreach (type; speedTypes)
         {
-            auto speed = baseMoveSpeed[type] * speedRate(type, me.player.auras, mounted)
+            auto speed = baseMoveSpeed[type] * speedRate(type, me.state.auras, mounted)
                 * (type == MoveType.runBack ? 1 : ghost);
             static if (imported!"dmangos.clientversion".isTbc)
                 if (type == MoveType.flight && flightSpeedCheat > 0)
                     speed = flightSpeedCheat;
-            if (speed != me.player.speeds[type])
+            if (speed != me.state.speeds[type])
                 forceSpeed(type, speed);
         }
     }
@@ -292,22 +292,22 @@ final class MoveOrders
      */
     package(dmangos.world) void refreshMovementAuras()
     {
-        const ghost = (me.player.values.get!PLAYER_FLAGS & PlayerFlags.ghost) != 0;
-        const walk = ghost || me.player.auras.has(AuraType.waterWalk);
+        const ghost = (me.state.values.get!PLAYER_FLAGS & PlayerFlags.ghost) != 0;
+        const walk = ghost || me.state.auras.has(AuraType.waterWalk);
         if (walk != waterWalking)
         {
             waterWalking = walk;
             sendCountedOrder(walk ? MoveOrder.waterWalk : MoveOrder.landWalk);
         }
-        const feather = me.player.auras.has(AuraType.featherFall);
+        const feather = me.state.auras.has(AuraType.featherFall);
         if (feather != featherFalling)
         {
             featherFalling = feather;
             sendCountedOrder(feather ? MoveOrder.featherFall : MoveOrder.normalFall);
             if (!feather)
-                me.surroundings.startFallAt(me.player.position.z);
+                me.surroundings.startFallAt(me.state.position.z);
         }
-        const hover = me.player.auras.has(AuraType.hover);
+        const hover = me.state.auras.has(AuraType.hover);
         if (hover != hovering)
         {
             hovering = hover;
@@ -317,8 +317,8 @@ final class MoveOrders
         // `HandleAuraModIncreaseFlightSpeed`: `SetCanFly`)
         static if (imported!"dmangos.clientversion".isTbc)
         {
-            const fly = flyCheat || me.player.auras.has(AuraType.fly)
-                || me.player.auras.has(AuraType.modFlightSpeedMounted);
+            const fly = flyCheat || me.state.auras.has(AuraType.fly)
+                || me.state.auras.has(AuraType.modFlightSpeedMounted);
             if (fly != flyable)
             {
                 flyable = fly;
@@ -337,19 +337,19 @@ final class MoveOrders
     {
         const type = moveTypeOfAck(opcode);
         const ack = &answer.ack;
-        if (ack.guid != me.player.guid || !me.movement.takeMovement(ack.movement, opcode))
+        if (ack.guid != me.state.guid || !me.movement.takeMovement(ack.movement, opcode))
             return;
         ByteWriter speed;
         speed.put(answer.speed);
         me.movement.relayMovement(speedRelayOpcode(type), ack.movement, speed.data);
         me.movement.movedOn(ack.movement, opcode);
-        if (me.player is null)
+        if (me.state is null)
             return;
         if (pendingSpeedAcks[type] > 0 && --pendingSpeedAcks[type] > 0)
             return;
-        if (!ack.movement.has(MovementFlags.onTransport) && abs(me.player.speeds[type] - answer.speed) > 0.01f)
-            warning!"%s: '%s' acknowledged %s speed %.2f, but it is %.2f"(me.remoteAddress, me.player.name, type,
-                answer.speed, me.player.speeds[type]);
+        if (!ack.movement.has(MovementFlags.onTransport) && abs(me.state.speeds[type] - answer.speed) > 0.01f)
+            warning!"%s: '%s' acknowledged %s speed %.2f, but it is %.2f"(me.remoteAddress, me.state.name, type,
+                answer.speed, me.state.speeds[type]);
     }
 
     /// Rooted or free (CMaNGOS `HandleMoveRootAck`): those who see the player stop it where it is, or let it go.
@@ -358,7 +358,7 @@ final class MoveOrders
     {
         const unroot = opcode == Opcode.CMSG_FORCE_MOVE_UNROOT_ACK;
         // Only a change: freed while not rooted, or rooted while already, is nothing to show.
-        if (ack.guid != me.player.guid || me.player.movement.has(MovementFlags.root) != unroot)
+        if (ack.guid != me.state.guid || me.state.movement.has(MovementFlags.root) != unroot)
             return;
         if (!me.movement.takeMovement(ack.movement, opcode))
             return;
@@ -370,7 +370,7 @@ final class MoveOrders
     @Handles(Opcode.CMSG_MOVE_KNOCK_BACK_ACK, WorldState.inWorld)
     void handleMoveKnockBackAck(const ClientMoveAck ack)
     {
-        if (ack.guid != me.player.guid || !me.movement.takeMovement(ack.movement, Opcode.CMSG_MOVE_KNOCK_BACK_ACK))
+        if (ack.guid != me.state.guid || !me.movement.takeMovement(ack.movement, Opcode.CMSG_MOVE_KNOCK_BACK_ACK))
             return;
         if (spellPull.speed > 0 && ack.counter == spellPull.order)
             spellPull.acknowledged = true;
@@ -390,7 +390,7 @@ final class MoveOrders
     void handleMoveFlagAck(const ClientMoveFlagAck answer, Opcode opcode)
     {
         const ack = &answer.ack;
-        if (ack.guid != me.player.guid || !me.movement.takeMovement(ack.movement, opcode))
+        if (ack.guid != me.state.guid || !me.movement.takeMovement(ack.movement, opcode))
             return;
         me.movement.relayMovement(imported!"dmangos.protocol.movement".moveFlagRelay(opcode), ack.movement);
         me.movement.movedOn(ack.movement, opcode);
@@ -416,7 +416,7 @@ unittest
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     auto jaina = loggedIn(context, db, 8, "Jaina", Position(-8940, -132, 83.5f));
     auto me = anduin.session.character;
-    auto player = me.player;
+    auto player = me.state;
     anduin.read();
     jaina.read();
 
@@ -600,7 +600,7 @@ unittest
             launch.position = start;
             launch.flags = MovementFlags.jumping;
             ByteWriter ack;
-            ack.put(me.player.guid);
+            ack.put(me.state.guid);
             ack.put(me.moveOrders.spellPull.order);
             launch.write(ack);
             client.write(Opcode.CMSG_MOVE_KNOCK_BACK_ACK, ack.data);
@@ -626,7 +626,7 @@ unittest
     const start = Position(-8950, -140, 84, 0);
     auto client = loggedIn(world, db, 7, "Anduin", start, AccountLevel.player);
     auto me = client.session.character;
-    me.player.speeds[MoveType.run] = 14;
+    me.state.speeds[MoveType.run] = 14;
     now += 1000.msecs;
     MovementInfo move;
     move.position = Position(start.x + 12, start.y, start.z);

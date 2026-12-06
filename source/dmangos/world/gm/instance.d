@@ -23,8 +23,8 @@ GmRemote remoteRequest(Character gm, GmRemoteOp op, ulong target)
 {
     GmRemote request;
     request.op = op;
-    request.gm = gm.player.guid;
-    request.gmName = gm.player.name;
+    request.gm = gm.state.guid;
+    request.gmName = gm.state.name;
     request.target = target;
     return request;
 }
@@ -56,17 +56,17 @@ bool handleResetAllInstancesCommand(Character gm)
     auto target = gm.selectedCharacter(true);
     if (target is null)
         return true;
-    gm.systemMessage(format!"Trying to reset all instances of player %s..."(target.player.name));
-    resetAllHere(gm.context, target.player.guid);
+    gm.systemMessage(format!"Trying to reset all instances of player %s..."(target.state.name));
+    resetAllHere(gm.context, target.state.guid);
     // In a cluster each dungeon's host resets its own copies.
     if (gm.context.cluster.gmRemote !is null)
     {
-        const request = gm.remoteRequest(GmRemoteOp.instanceResetAll, target.player.guid);
+        const request = gm.remoteRequest(GmRemoteOp.instanceResetAll, target.state.guid);
         foreach (node; gm.context.remotePlayers.otherNodes())
             gm.context.cluster.gmRemote(node, request);
     }
     gm.systemMessage("...done");
-    gm.gmLog(format!"used reset all instances command on %s,"(target.player.name));
+    gm.gmLog(format!"used reset all instances command on %s,"(target.state.name));
     return true;
 }
 
@@ -78,10 +78,10 @@ bool handleResetInstanceCommand(Character gm, uint instanceId = 0)
     auto target = gm.selectedCharacter(true);
     if (target is null)
         return true;
-    if (!gm.instanceElsewhere(instanceId, GmRemoteOp.instanceReset, target.player.guid))
-        resetInstanceHere(gm.context, instanceId, target.player.guid, target.player.name,
+    if (!gm.instanceElsewhere(instanceId, GmRemoteOp.instanceReset, target.state.guid))
+        resetInstanceHere(gm.context, instanceId, target.state.guid, target.state.name,
             gm.allowsStaff("staff.admin"), gm.asGmTarget.gmSink);
-    gm.gmLog(format!"used reset instance command on %s, instance %u,"(target.player.name, instanceId));
+    gm.gmLog(format!"used reset instance command on %s, instance %u,"(target.state.name, instanceId));
     return true;
 }
 
@@ -99,7 +99,7 @@ bool handleShutdownInstanceCommand(Character gm, uint instanceId = 0)
 /// `.instance info`: a copy by id, or the one the GM is in.
 bool handleGetInstanceInfoCommand(Character gm, uint instanceId = 0)
 {
-    if (gm.player is null)
+    if (gm.state is null)
         return false;
     const given = instanceId != 0;
     if (!given)
@@ -140,10 +140,10 @@ bool handleShowInstancesCommand(Character gm)
     auto target = gm.selectedCharacter(true);
     if (target is null)
         return true;
-    gm.systemMessage("Persistent instances for " ~ colored(ChatColor.cyan, target.player.name));
-    auto binds = gm.dungeons.bindsOf(target.player.guid).dup;
+    gm.systemMessage("Persistent instances for " ~ colored(ChatColor.cyan, target.state.name));
+    auto binds = gm.dungeons.bindsOf(target.state.guid).dup;
     if (gm.context.cluster.gmRemote !is null)
-        foreach (mapId, id; gm.env.worldDatabase.instanceBindsOf(cast(uint) target.player.guid))
+        foreach (mapId, id; gm.env.worldDatabase.instanceBindsOf(cast(uint) target.state.guid))
             if (mapId !in binds)
                 binds[mapId] = id;
     foreach (key, id; binds)
@@ -168,7 +168,7 @@ bool handleShowInstancesCommand(Character gm)
     else
         gm.systemMessage(format!"Player is assigned to %s persistent instances."(
             colored(ChatColor.cyan, format!"%s"(binds.length))));
-    gm.gmLog(format!"used show instances command on %s,"(target.player.name));
+    gm.gmLog(format!"used show instances command on %s,"(target.state.name));
     return true;
 }
 

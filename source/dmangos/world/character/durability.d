@@ -50,8 +50,8 @@ package void durabilityPointsLoss(Character me, Item item, int points)
         return;
     item.values.set!ITEM_FIELD_DURABILITY(now);
     if ((now == 0 || old == 0) && item.isEquipped)
-        me.player.inventory.equipmentChanged = true; // broken, or whole again: its stats go or come back
-    me.player.inventory.setState(item, ItemState.changed);
+        me.state.inventory.equipmentChanged = true; // broken, or whole again: its stats go or come back
+    me.state.inventory.setState(item, ItemState.changed);
 }
 
 /// `item` loses `percent` of its most durability (at least a point; none without durability).
@@ -65,15 +65,15 @@ package void durabilityLoss(Character me, Item item, double percent)
 private void forEachWornOrCarried(Character me, bool inventory, scope void delegate(Item) dg)
 {
     foreach (ubyte slot; 0 .. equipmentSlotEnd)
-        dg(me.player.inventory[inventorySlotBag0, slot]);
+        dg(me.state.inventory[inventorySlotBag0, slot]);
     if (!inventory)
         return;
     foreach (ubyte slot; inventorySlotItemStart .. inventorySlotItemEnd)
-        dg(me.player.inventory[inventorySlotBag0, slot]);
+        dg(me.state.inventory[inventorySlotBag0, slot]);
     foreach (ubyte bag; inventorySlotBagStart .. inventorySlotBagEnd)
-        if (me.player.inventory[inventorySlotBag0, bag] !is null)
+        if (me.state.inventory[inventorySlotBag0, bag] !is null)
             foreach (ubyte slot; 0 .. maxBagSize)
-                dg(me.player.inventory[bag, slot]);
+                dg(me.state.inventory[bag, slot]);
 }
 
 /// What it wears (and with `inventory` what it carries) loses `percent` of its durability.
@@ -106,7 +106,7 @@ package(dmangos.world) void durabilityDamageEffect(Character me, const(imported!
     {
         if (!percent)
             me.map.sendToWatchers(me, executeLog(caster, spell.id,
-                cast(uint) spell.effect[i], executeTarget(me.player.guid, entry, value)), true);
+                cast(uint) spell.effect[i], executeTarget(me.state.guid, entry, value)), true);
     }
 
     if (slot < 0)
@@ -119,7 +119,7 @@ package(dmangos.world) void durabilityDamageEffect(Character me, const(imported!
     }
     if (slot >= inventorySlotBagEnd || (percent && value <= 0))
         return;
-    auto item = me.player.inventory[inventorySlotBag0, cast(ubyte) slot];
+    auto item = me.state.inventory[inventorySlotBag0, cast(ubyte) slot];
     if (item is null)
         return;
     log(cast(int) item.proto.entry);
@@ -159,7 +159,7 @@ unittest
     }
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     auto me = anduin.session.character;
-    auto inv = me.player.inventory;
+    auto inv = me.state.inventory;
     auto worn = inv.equipNew(itemPos(inventorySlotBag0, equipmentSlotMainhand), itemSword);
     assert(worn !is null && worn.proto.entry == itemSword && worn.durability == 20);
     assert(inv.equipNew(itemPos(inventorySlotBag0, 19), bagEntry) !is null);
@@ -172,9 +172,9 @@ unittest
     me.spells.castSpell(context.data.spells.spell(wearAll), SpellTargets(TargetFlags.self, 0), true, 0);
     assert(worn.durability == 15 && carried.durability == 15, "worn and in the bag");
     auto r = ByteReader(bodyOf(anduin.read(), Opcode.SMSG_SPELLLOGEXECUTE));
-    assert(r.readPackedGuid == me.player.guid && r.read!uint == wearAll && r.read!uint == 1
+    assert(r.readPackedGuid == me.state.guid && r.read!uint == wearAll && r.read!uint == 1
         && r.read!uint == SpellEffect.durabilityDamage && r.read!uint == 1);
-    assert(r.read!ulong == me.player.guid && r.read!int == -1 && r.read!int == 5 && r.empty);
+    assert(r.read!ulong == me.state.guid && r.read!int == -1 && r.read!int == 5 && r.empty);
 
     me.spells.castSpell(context.data.spells.spell(wearHand), SpellTargets(TargetFlags.self, 0), true, 0);
     assert(worn.durability == 5 && carried.durability == 15, "half of its most, the main hand only");

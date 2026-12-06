@@ -198,9 +198,9 @@ final class ObjectUse
     /// Within `interactionDistance` of the object (a little more for its size).
     bool withinInteraction(const GameObject go, float more = 0)
     {
-        if (!me.map.questSpawnVisible(me.player, go.guid))
+        if (!me.map.questSpawnVisible(me.state, go.guid))
             return false;
-        const a = me.player.position, b = go.position;
+        const a = me.state.position, b = go.position;
         // A chair from 3 yards of one of its seats (`MAX_SITCHAIRUSE_DISTANCE`, the 3.3.5a client's
         // `CGGameObject_C_Type_Chair::CanUseNow`, baaronz/decomp).
         if (go.type == GameObjectType.chair)
@@ -246,7 +246,7 @@ final class ObjectUse
         {
             const offset = slots == 1 ? 0 : (i - (slots - 1) / 2.0f) * width / slots;
             const x = at.x + offset * cos(at.orientation + PI / 2), y = at.y + offset * sin(at.orientation + PI / 2);
-            const d = (me.player.position.x - x) ^^ 2 + (me.player.position.y - y) ^^ 2;
+            const d = (me.state.position.x - x) ^^ 2 + (me.state.position.y - y) ^^ 2;
             if (d < best)
             {
                 best = d;
@@ -273,7 +273,7 @@ final class ObjectUse
         {
             import dmangos.world.combat.unit : UnitKind;
 
-            if (creator == me.player.guid)
+            if (creator == me.state.guid)
                 return true;
             auto maker = me.map.unit(creator);
             if (maker.kind != UnitKind.none)
@@ -290,8 +290,8 @@ final class ObjectUse
     void handleGameObjectUse(const ClientGuid request)
     {
         enum uint goFlagNoInteract = 0x10;
-        if (me.player.deathState != DeathState.alive || me.transferring || me.crowdControl.charmed
-            || !me.map.questSpawnVisible(me.player, request.guid))
+        if (me.state.deathState != DeathState.alive || me.transferring || me.crowdControl.charmed
+            || !me.map.questSpawnVisible(me.state, request.guid))
             return;
         auto go = cast(GameObject) me.map.findObject(request.guid);
         if (go is null)
@@ -334,9 +334,9 @@ final class ObjectUse
         // Within the stone's levels (data 0 and 1: patch 1.5.0 raised them; docs/research/rules-verification.md, 612).
         const stone = go.template_.meetingStone;
         const minLevel = stone.minLevel, maxLevel = stone.maxLevel;
-        if (me.player.level < minLevel || (maxLevel && me.player.level > maxLevel))
+        if (me.state.level < minLevel || (maxLevel && me.state.level > maxLevel))
             return;
-        me.grouping.groupCommand(GroupOp.meetingStoneJoin, 0, null, null, stone.area, me.player.classId);
+        me.grouping.groupCommand(GroupOp.meetingStoneJoin, 0, null, null, stone.area, me.state.classId);
     }
 
     /// Out of the meeting stone's queue.
@@ -367,21 +367,21 @@ final class ObjectUse
         {
             if (copy.paused)
                 return me.systemMessage("This battleground is paused.");
-            if (copy.rules.objectUsed(copy, me.player.guid, go))
-                return copy.pvpActive(me.player.guid);
+            if (copy.rules.objectUsed(copy, me.state.guid, go))
+                return copy.pvpActive(me.state.guid);
         }
         // World PvP's (Silithyst, Northpass's shrines).
         if (me.zonePvp.objectUsed(go))
             return;
         // Its script first: it may handle the use itself.
-        if (context.objectScripts.gameObjectUsed(go, me.map, me.player.guid))
+        if (context.objectScripts.gameObjectUsed(go, me.map, me.state.guid))
             return;
         import dmangos.world.creatures.dbscripts : DbScriptType;
 
         // Its scripts: the template's, and (doors, buttons, goobers) the spawn's; the user the source.
-        scripting.startScript(DbScriptType.goTemplateUse, go.spawn.entry, me.map, me.player.guid, go.guid);
+        scripting.startScript(DbScriptType.goTemplateUse, go.spawn.entry, me.map, me.state.guid, go.guid);
         if (go.type == GameObjectType.door || go.type == GameObjectType.button || go.type == GameObjectType.goober)
-            scripting.startScript(DbScriptType.goUse, go.spawn.guid, me.map, me.player.guid, go.guid);
+            scripting.startScript(DbScriptType.goUse, go.spawn.guid, me.map, me.state.guid, go.guid);
         springLinkedTrap(go);
         uint spellId;
         switch (go.type)
@@ -435,7 +435,7 @@ final class ObjectUse
             go.activateGoober(me.map);
             me.map.wake(go.guid);
             if (const event = t.event) // the dungeon's script, the event's database script
-                scripting.scriptedEvent(event, me.map, me.player.guid, go.guid);
+                scripting.scriptedEvent(event, me.map, me.state.guid, go.guid);
             if (t.page) // show the page
             {
                 me.deliver(imported!"dmangos.protocol.gameobject".gameObjectPageText(go.guid));
@@ -456,7 +456,7 @@ final class ObjectUse
             const t = go.template_.spellCaster;
             if (go.values.get!GAMEOBJECT_FLAGS & goFlagLocked)
                 return;
-            if (t.partyOnly && go.owner != me.player.guid && !groupedWith(go.owner))
+            if (t.partyOnly && go.owner != me.state.guid && !groupedWith(go.owner))
                 return;
             spellId = t.spell;
             if (t.charges > 0 && ++go.casterUses >= t.charges)
@@ -478,7 +478,7 @@ final class ObjectUse
         // The spell it casts on its user.
         if (spellId)
             if (const spell = env.worldData.spells.spell(spellId))
-                me.spells.castSpell(spell, SpellTargets(TargetFlags.unit, me.player.guid), true, 0);
+                me.spells.castSpell(spell, SpellTargets(TargetFlags.unit, me.state.guid), true, 0);
     }
 
     /// 2.4.3: whether `go`, a meeting stone, summons the selected group mate: both within its levels (1.12's: never).
@@ -489,10 +489,10 @@ final class ObjectUse
             import dmangos.world.objects.updatefields : UNIT_FIELD_TARGET;
 
             const stone = go.template_.meetingStone;
-            const selected = me.player.values.get!UNIT_FIELD_TARGET;
+            const selected = me.state.values.get!UNIT_FIELD_TARGET;
             auto mate = players.onlinePlayer(selected);
             bool fits(uint level) { return level >= stone.minLevel && (!stone.maxLevel || level <= stone.maxLevel); }
-            return mate !is null && selected != me.player.guid && groupedWith(selected) && fits(me.player.level)
+            return mate !is null && selected != me.state.guid && groupedWith(selected) && fits(me.state.level)
                 && fits(mate.state.level);
         }
         else
@@ -502,7 +502,7 @@ final class ObjectUse
     /// Whether `guid` is in this player's group.
     private bool groupedWith(ulong guid)
     {
-        return context.sameGroup(guid, me.player.guid);
+        return context.sameGroup(guid, me.state.guid);
     }
 
     /// A game object used counts for its quest objective, for the group near it too.
@@ -527,9 +527,9 @@ final class ObjectUse
         const seat = nearestSeat(go);
         import dmangos.world.objects.movement : Position;
 
-        me.travel.teleportTo(me.player.mapId, Position(seat[0], seat[1], at.z, at.orientation)); // a teleport on the same map
+        me.travel.teleportTo(me.state.mapId, Position(seat[0], seat[1], at.z, at.orientation)); // a teleport on the same map
         const state = cast(ubyte)(standStateSitLowChair + t.chair.height);
-        me.player.values.setByte!UNIT_FIELD_BYTES_1(0, state);
+        me.state.values.setByte!UNIT_FIELD_BYTES_1(0, state);
         me.deliver(imported!"dmangos.protocol.packet".packet(ServerStandStateUpdate(state)));
         me.flushPlayerChanges();
     }
@@ -546,9 +546,9 @@ final class ObjectUse
 
         enum ubyte standStateSitLowChair = 4;
         const at = go.position;
-        me.travel.teleportTo(me.player.mapId, Position(at.x, at.y, at.z, at.orientation)); // a teleport on the same map
+        me.travel.teleportTo(me.state.mapId, Position(at.x, at.y, at.z, at.orientation)); // a teleport on the same map
         const state = cast(ubyte)(standStateSitLowChair + go.template_.chair.slots); // (data0: the height)
-        me.player.values.setByte!UNIT_FIELD_BYTES_1(0, state);
+        me.state.values.setByte!UNIT_FIELD_BYTES_1(0, state);
         me.deliver(imported!"dmangos.protocol.packet".packet(ServerStandStateUpdate(state)));
         me.flushPlayerChanges();
         barberChair = go.guid;
@@ -571,7 +571,7 @@ final class ObjectUse
             enum uint hairType = 0, facialHairType = 2, skinColorType = 3, resultBought = 0, resultTooPoor = 1,
                 resultNotSitting = 2;
             enum ubyte standStateStand = 0;
-            const p = me.player;
+            const p = me.state;
             const(imported!"dmangos.world.data.clientdata".BarberShopStyleEntry)* style(uint id, uint type)
             {
                 const s = env.clientData.barberShopStyles.lookup(id);
@@ -597,18 +597,18 @@ final class ObjectUse
                 cost += cast(int)(base * facial.costModifier);
             if (skin !is null && skin.data != (bytes & 0xFF))
                 cost += cast(int)(base * skin.costModifier);
-            if (!me.player.canAfford(Copper(cost)))
+            if (!me.state.canAfford(Copper(cost)))
                 return me.deliver(barberShopResult(resultTooPoor));
-            me.player.pay(Copper(cost));
+            me.state.pay(Copper(cost));
             const newBytes = (skin !is null ? skin.data & 0xFF : bytes & 0xFF) | (bytes & 0xFF00)
                 | (hair.data & 0xFF) << 16 | request.hairColor << 24;
             const newBytes2 = (bytes2 & ~0xFFu) | (facial.data & 0xFF);
-            me.player.values.set!PLAYER_BYTES(newBytes);
-            me.player.values.set!PLAYER_BYTES_2(newBytes2);
-            me.player.data.playerBytes = newBytes;
+            me.state.values.set!PLAYER_BYTES(newBytes);
+            me.state.values.set!PLAYER_BYTES_2(newBytes2);
+            me.state.data.playerBytes = newBytes;
             env.worldDatabase.saveAppearance(p.data.guid, newBytes, newBytes2);
             me.deliver(barberShopResult(resultBought));
-            me.player.values.setByte!UNIT_FIELD_BYTES_1(0, standStateStand);
+            me.state.values.setByte!UNIT_FIELD_BYTES_1(0, standStateStand);
             me.deliver(imported!"dmangos.protocol.packet".packet(ServerStandStateUpdate(standStateStand)));
             barberChair = 0;
             me.flushPlayerChanges();
@@ -654,7 +654,7 @@ final class ObjectUse
                     // (`Player::GetSpellRank`): about the skill itself. Pick Lock (1804: 4 + 5 a level from 1) at
                     // lockpicking 150 is 150, Mining (2575: 0 + 5 a level) at mining 1 is 0, not the character's
                     // level's 300. A key (an item's cast) is its own value alone.
-                    const rank = castItem ? 0 : me.player.skillValue(skillId)[0];
+                    const rank = castItem ? 0 : me.state.skillValue(skillId)[0];
                     skillValue = effectValue(*spell, i, rank / 5, 0);
                     if (skillValue < required)
                         return SpellCastResult.lowCastLevel;
@@ -679,7 +679,7 @@ final class ObjectUse
         import dmangos.scripting.api : ObjectFlag;
 
         if (go.type == GameObjectType.trap && ((go.values.get!GAMEOBJECT_FLAGS & ObjectFlag.noInteract)
-            || !me.map.seesTrap(me.player, go.guid, go.position)))
+            || !me.map.seesTrap(me.state, go.guid, go.position)))
             return SpellCastResult.badTargets;
         if (!withinInteraction(go, 5))
             return SpellCastResult.outOfRange;
@@ -701,25 +701,25 @@ final class ObjectUse
     package(dmangos.world) void openLock(const(SpellInfo)* spell, size_t i, ulong target, uint castItem)
     {
         auto go = cast(GameObject) me.map.findObject(target);
-        if (go is null || !me.map.questSpawnVisible(me.player, target))
+        if (go is null || !me.map.questSpawnVisible(me.state, target))
             return;
         uint skillId;
         int required, value;
         if (canOpenLock(spell, i, go.lockId, castItem, skillId, required, value) != SpellCastResult.ok)
             return;
-        if (skillId && go.loot is null && me.player.guid !in go.skilledUp)
-            if (const pure_ = me.player.skillValue(skillId)[0])
+        if (skillId && go.loot is null && me.state.guid !in go.skilledUp)
+            if (const pure_ = me.state.skillValue(skillId)[0])
             {
                 updateGatherSkill(skillId, pure_, required);
-                go.skilledUp[me.player.guid] = true;
+                go.skilledUp[me.state.guid] = true;
             }
         enum disarmTrap = 4; // LockType from Lock.dbc
         if (go.type == GameObjectType.trap && spell.miscValue[i] == disarmTrap)
         {
             import dmangos.scripting.api : ObjectFlag;
 
-            if ((go.values.get!GAMEOBJECT_FLAGS & ObjectFlag.noInteract) || !me.map.seesTrap(me.player, go.guid, go.position)
-                || context.gameObjectTrapDisarmed(go, me.map, me.player.guid))
+            if ((go.values.get!GAMEOBJECT_FLAGS & ObjectFlag.noInteract) || !me.map.seesTrap(me.state, go.guid, go.position)
+                || context.gameObjectTrapDisarmed(go, me.map, me.state.guid))
                 return;
             if (go.owner)
                 me.map.removeObject(go.guid);
@@ -815,7 +815,7 @@ final class ObjectUse
         const item = me.npcs.gossipItems[index];
         // The player the source, the object the target (`Player::OnGossipSelect`).
         if (item.actionScript)
-            scripting.startScript(DbScriptType.gossip, item.actionScript, me.map, me.player.guid, go.guid,
+            scripting.startScript(DbScriptType.gossip, item.actionScript, me.map, me.state.guid, go.guid,
                 ScriptUnique.byTarget);
         if (item.optionId == GossipOption.questGiver)
         {
@@ -878,7 +878,7 @@ final class ObjectUse
         if (trap !is null)
             return context.trapSprung(me.map, me, trap);
         if (const spell = trapTemplate.trap.spell)
-            me.spells.castTriggeredAt(spell, me.player.guid);
+            me.spells.castTriggeredAt(spell, me.state.guid);
     }
 
     /// A chest's loot: its template's items, with the loot rights of a group as a corpse has them.
@@ -888,7 +888,7 @@ final class ObjectUse
         import dmangos.world.objects.gameobjecthandlers : bindChestLoot;
 
         auto loot = new Loot(go.guid, null);
-        go.gatherSkill = me.player.skillValue(skillMining)[0];
+        go.gatherSkill = me.state.skillValue(skillMining)[0];
         bindChestLoot(context, me.map, go, loot);
         me.looting.setLootRights(loot, go.position);
         if (const id = go.lootId)
@@ -943,7 +943,7 @@ final class ObjectUse
     {
         if (chance <= 0)
             return false;
-        const current = me.player.skillValue(skill);
+        const current = me.state.skillValue(skill);
         if (!current[1] || !current[0] || current[0] >= current[1])
             return false;
         if (uniform!"[]"(1, 1000, me.map.random) > chance)
@@ -963,7 +963,7 @@ final class ObjectUse
      */
     package(dmangos.world) bool activatesForQuest(const GameObject go)
     {
-        if (me.player is null)
+        if (me.state is null)
             return false;
         const t = go.template_;
         switch (go.type)

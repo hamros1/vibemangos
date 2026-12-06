@@ -73,7 +73,7 @@ final class Enchanting
 
         if (request.value >= equipmentSlotEnd)
             return;
-        auto item = me.player.inventory.equipped(cast(ubyte) request.value);
+        auto item = me.state.inventory.equipped(cast(ubyte) request.value);
         if (item is null || !item.enchantment(EnchantmentSlot.temporary))
             return;
         setEnchantment(item, EnchantmentSlot.temporary, 0, 0);
@@ -98,7 +98,7 @@ final class Enchanting
             foreach (j; i + 1 .. 3)
                 if (gemGuids[i] && gemGuids[i] == gemGuids[j])
                     return;
-        auto target = me.player.inventory.byGuid(request.item);
+        auto target = me.state.inventory.byGuid(request.item);
         if (target is null || target.proto is null)
             return;
         Item[3] gems;
@@ -107,7 +107,7 @@ final class Enchanting
         {
             if (!gemGuids[i])
                 continue;
-            gems[i] = me.player.inventory.byGuid(gemGuids[i]);
+            gems[i] = me.state.inventory.byGuid(gemGuids[i]);
             if (gems[i] is null || gems[i] is target || gems[i].proto is null)
                 return;
             const properties = env.clientData.gemProperties.lookup(gems[i].proto.details.gemProperties);
@@ -130,7 +130,7 @@ final class Enchanting
         // ... and not worn in another item (CMaNGOS-tbc `CanEquipUniqueItem`)
         foreach (i; 0 .. 3)
             if (enchantments[i] && enchantments[i] in env.worldData.uniqueGemEnchantments && target.isEquipped
-                && me.player.inventory.gemWorn(enchantments[i], target.slot))
+                && me.state.inventory.gemWorn(enchantments[i], target.slot))
                 return me.deliver(imported!"dmangos.protocol.packet".packet(
                     imported!"dmangos.protocol.item".inventoryChangeFailure(
                     InventoryResult.itemUniqueEquippableSocketed, false, 0, target.fullGuid, 0, 0)));
@@ -140,7 +140,7 @@ final class Enchanting
             {
                 setEnchantment(target, EnchantmentSlot.socket0 + i, enchantments[i], 0);
                 uint one = 1;
-                me.player.inventory.destroyCount(gems[i], one);
+                me.state.inventory.destroyCount(gems[i], one);
             }
         const fits = gemsFitSockets(target);
         if (fits != fitted) // (the client works out itself whether the bonus shows)
@@ -197,7 +197,7 @@ final class Enchanting
     package(dmangos.world) void enchantItem(ulong itemGuid, uint enchantment, bool temporary, int durationSeconds,
         bool prismatic = false)
     {
-        auto item = me.player.inventory.byGuid(itemGuid);
+        auto item = me.state.inventory.byGuid(itemGuid);
         if (item is null || enchantment == 0 || enchantment !in env.worldData.enchantmentEffects)
             return;
         static if (imported!"dmangos.clientversion".isWotlk)
@@ -221,7 +221,7 @@ final class Enchanting
     {
         import dmangos.world.core.defines : equipmentSlotMainhand;
 
-        auto weapon = me.player.inventory.equipped(equipmentSlotMainhand);
+        auto weapon = me.state.inventory.equipped(equipmentSlotMainhand);
         if (weapon is null || weapon.proto is null || weapon.proto.itemClass != 2
             || !enchantment || enchantment !in env.worldData.enchantmentEffects)
             return;
@@ -237,23 +237,23 @@ final class Enchanting
         item.values.set!ITEM_FIELD_ENCHANTMENT(slot * fieldsPerSlot, enchantment);
         item.values.set!ITEM_FIELD_ENCHANTMENT(slot * fieldsPerSlot + 1, durationMs);
         item.values.set!ITEM_FIELD_ENCHANTMENT(slot * fieldsPerSlot + 2, 0u);
-        me.player.inventory.setState(item, ItemState.changed);
+        me.state.inventory.setState(item, ItemState.changed);
         if (item.isEquipped)
-            me.player.inventory.equipmentChanged = true;
+            me.state.inventory.equipmentChanged = true;
         me.flushInventory();
     }
 
     /// `SMSG_ITEM_ENCHANT_TIME_UPDATE`: the time a temporary enchantment has left, in seconds.
     void sendEnchantTime(const Item item, size_t slot, uint secondsLeft)
     {
-        me.deliver(imported!"dmangos.protocol.item".itemEnchantTimeUpdate(item.fullGuid, cast(uint) slot, secondsLeft, me.player.guid));
+        me.deliver(imported!"dmangos.protocol.item".itemEnchantTimeUpdate(item.fullGuid, cast(uint) slot, secondsLeft, me.state.guid));
     }
 
     /// At login: the temporary enchantments the items came with, from their saved durations.
     package void loadEnchantmentTimers()
     {
         enchantmentsLeft = null;
-        foreach (item; me.player.inventory.all())
+        foreach (item; me.state.inventory.all())
         {
             if (item.enchantment(EnchantmentSlot.temporary) == 0)
                 continue;
@@ -276,7 +276,7 @@ final class Enchanting
             sinceEnchantWrite = Duration.zero;
         foreach (guid; enchantmentsLeft.keys)
         {
-            auto item = me.player.inventory.byGuid(guid);
+            auto item = me.state.inventory.byGuid(guid);
             if (item is null || item.enchantment(EnchantmentSlot.temporary) == 0)
             {
                 enchantmentsLeft.remove(guid);
@@ -301,7 +301,7 @@ final class Enchanting
     package void saveEnchantmentTimes()
     {
         foreach (guid, left; enchantmentsLeft)
-            if (auto item = me.player.inventory.byGuid(guid))
+            if (auto item = me.state.inventory.byGuid(guid))
                 writeEnchantmentTime(item, left);
         if (enchantmentsLeft.length)
             me.flushInventory();
@@ -311,7 +311,7 @@ final class Enchanting
     {
         item.values.set!ITEM_FIELD_ENCHANTMENT(EnchantmentSlot.temporary * fieldsPerSlot + 1,
             cast(uint) left.total!"msecs");
-        me.player.inventory.setState(item, ItemState.changed);
+        me.state.inventory.setState(item, ItemState.changed);
     }
 
     /// Crafting with `spell` may raise its profession (see the module documentation).
@@ -320,7 +320,7 @@ final class Enchanting
         foreach (ability; env.clientData.abilitiesForSpell(spell))
             if (ability.skillId)
             {
-                const skill = me.player.skillValue(ability.skillId);
+                const skill = me.state.skillValue(ability.skillId);
                 if (skill[1] == 0)
                     return; // not known
                 me.objects.updateSkillPro(ability.skillId, craftSkillChance(skill[0], ability.maxValue, ability.minValue), 1);
@@ -357,9 +357,9 @@ final class Enchanting
         {
             if (fromThisCraft ? d.requiredSpell != crafted : d.requiredSpell != 0 || !onSkillLine(d.spell, skillLine))
                 continue;
-            if (d.requiredSkillValue && (!skillLine || me.player.skillValue(skillLine)[0] < d.requiredSkillValue))
+            if (d.requiredSkillValue && (!skillLine || me.state.skillValue(skillLine)[0] < d.requiredSkillValue))
                 continue; // (3.3.5a: Northrend research only at its skill)
-            if (uniform01(rndGen) * 100 < d.chance && !me.player.knowsSpell(d.spell))
+            if (uniform01(rndGen) * 100 < d.chance && !me.state.knowsSpell(d.spell))
                 return d.spell;
         }
         return 0;
@@ -377,7 +377,7 @@ final class Enchanting
     /// teach a discovery, and its skill may rise.
     package(dmangos.world) void craft(uint spell, uint item, int value, imported!"dmangos.world.gm.actions".GmActions actions)
     {
-        if (!actions.giveItem(item, craftedCount(spell, value), true, true, creator: me.player.guid))
+        if (!actions.giveItem(item, craftedCount(spell, value), true, true, creator: me.state.guid))
             return;
         if (const recipe = discovered(spell))
             me.spellbook.learn(recipe);
@@ -396,7 +396,7 @@ final class Enchanting
         static if (imported!"dmangos.clientversion".isTbc) // (the specializations came with 2.0)
         {
             if (auto extra = spell in env.worldData.skillExtraItems)
-                if (extra.maxCount && me.player.knowsSpell(extra.specialization)
+                if (extra.maxCount && me.state.knowsSpell(extra.specialization)
                         && uniform01(rndGen) * 100 < extra.chance)
                     count += uniform!"[]"(1u, extra.maxCount, rndGen);
         }

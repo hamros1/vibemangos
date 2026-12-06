@@ -534,7 +534,7 @@ private final class NpcSweeper
         scope (exit)
         {
             foreach (o; map.objectsNear(spot, 120))
-                if (o.guid != me.player.guid && imported!"dmangos.world.objects".highGuidOf(o.guid)
+                if (o.guid != me.state.guid && imported!"dmangos.world.objects".highGuidOf(o.guid)
                         != imported!"dmangos.world.objects".HighGuid.player)
                     map.removeObject(o.guid);
             hero.write(Opcode.CMSG_LOGOUT_REQUEST, null);
@@ -562,7 +562,7 @@ private final class NpcSweeper
             caster.movement.position.orientation = facing + PI;
         // An enemy of the player for what harms it (one friendly to it is made a monster: as it would cast at its
         // enemies).
-        auto heroUnit = map.unit(me.player.guid);
+        auto heroUnit = map.unit(me.state.guid);
         const hostileSpell = harms(*s) || pullsPlayer || missiles;
         // What keeps it out of a fight (immune to players, not attackable: what its event takes off) taken off.
         void fighting(Creature c)
@@ -608,7 +608,7 @@ private final class NpcSweeper
             {
             case Who.nobody, Who.pet: return UnitRef.init;
             case Who.caster: return map.unitOf(caster);
-            case Who.enemy: return map.unit(me.player.guid);
+            case Who.enemy: return map.unit(me.state.guid);
             case Who.friend: return friend is null ? UnitRef.init : map.unitOf(friend);
             }
         }
@@ -640,8 +640,8 @@ private final class NpcSweeper
                     fields.set!UNIT_FIELD_POWER1(s.miscValue[i], fields.get!UNIT_FIELD_MAXPOWER1(s.miscValue[i]) / 2);
                 break;
             case dispel:
-                if (const aura = dispellable(data, s.miscValue[i], unit.combatGuid != me.player.guid))
-                    putAura(unit, aura, me.player.guid);
+                if (const aura = dispellable(data, s.miscValue[i], unit.combatGuid != me.state.guid))
+                    putAura(unit, aura, me.state.guid);
                 break;
             default:
                 break;
@@ -658,7 +658,7 @@ private final class NpcSweeper
         hero.read();
 
         // Its target: the player for what is at an enemy, else its friend, else itself.
-        ulong target = wantsEnemy ? me.player.guid : wantsFriend && friend !is null ? friend.guid : caster.guid;
+        ulong target = wantsEnemy ? me.state.guid : wantsFriend && friend !is null ? friend.guid : caster.guid;
         // A spell of no range (around itself) is cast at itself, as its script would.
         // One its script makes its target cast on itself (`CAST_FORCE_TARGET_SELF`) is at the player if it is at an
         // enemy (Mark of Detonation), else at itself.
@@ -670,25 +670,25 @@ private final class NpcSweeper
         // So is a flight (William Kielar's gossip sends the player to Naxxramas).
         const flies = s.hasEffect(SpellEffect.sendTaxi);
         if (raisesHero || flies)
-            target = me.player.guid;
+            target = me.state.guid;
         // The player at the path's first node: a flight begins there, as the gossip's player stands by it.
         foreach (i; 0 .. 3)
             if (s.effect[i] == SpellEffect.sendTaxi)
                 if (const path = context.client.taxiPaths.lookup(cast(uint) s.miscValue[i]))
                     if (const node = context.client.taxiNodes.lookup(path.from))
                         if (node.mapId == map.id)
-                            me.player.movement.position = Position(node.x, node.y, node.z, 0);
+                            me.state.movement.position = Position(node.x, node.y, node.z, 0);
         // A spell whose script passes the player over (Scourge Strike kills the invasion's defenders, not players:
         // `TargetChecked`) has nothing to show at the player.
-        if (target == me.player.guid)
+        if (target == me.state.guid)
         {
             bool kept;
             foreach (i; 0 .. 3)
-                kept |= s.effect[i] && caster.ai.scriptPicked(s, i, [me.player.guid]).length > 0;
+                kept |= s.effect[i] && caster.ai.scriptPicked(s, i, [me.state.guid]).length > 0;
             if (!kept)
                 return NpcOutcome(true, null, false, true);
         }
-        const drunkBefore = me.player.drunk;
+        const drunkBefore = me.state.drunk;
         bool resurrectAsked;
 
         // What there is before.
@@ -709,9 +709,9 @@ private final class NpcSweeper
                     dispellableBefore[i] = hasDispellable(unit, s.miscValue[i]);
             }
         const casterBefore = caster.position;
-        const playerBefore = me.player.position;
+        const playerBefore = me.state.position;
         const contact = pullsPlayer ? caster.values.get!UNIT_FIELD_BOUNDINGRADIUS
-            + me.player.values.get!UNIT_FIELD_BOUNDINGRADIUS : 0;
+            + me.state.values.get!UNIT_FIELD_BOUNDINGRADIUS : 0;
         uint[Who] displayBefore;
         foreach (x; all)
             if (auto unit = unitOf(x))
@@ -720,14 +720,14 @@ private final class NpcSweeper
         // The player's cast (a Frostbolt, 1.5 s) begins half a second before the interrupt lands: still under way then.
         enum uint frostbolt = 116;
         const castMs = (sp.flags & 0x02) ? 0 : castTime(*s, context.client, caster.values.get!UNIT_FIELD_LEVEL);
-        const playerCastAt = interrupts && target == me.player.guid ? max(0, cast(int) castMs - 500) : -1;
+        const playerCastAt = interrupts && target == me.state.guid ? max(0, cast(int) castMs - 500) : -1;
         bool playerCasting;
         void beginPlayerCast()
         {
             import dmangos.world.spells.casting : SpellCastResult, SpellTargets, TargetFlags;
 
-            if (!me.player.knowsSpell(frostbolt))
-                me.player.spells ~= frostbolt;
+            if (!me.state.knowsSpell(frostbolt))
+                me.state.spells ~= frostbolt;
             SpellTargets at;
             at.mask = TargetFlags.unit;
             at.unit = caster.guid;
@@ -748,7 +748,7 @@ private final class NpcSweeper
         {
             caster.ai.scriptReactState(1); // defensive: a passive one attacks nothing
             caster.ai.scriptMelee(true);
-            caster.ai.scriptAttack(me.player.guid);
+            caster.ai.scriptAttack(me.state.guid);
         }
 
         // Its cast time, then its first ticks.
@@ -828,7 +828,7 @@ private final class NpcSweeper
                 }
                 else if (teleportsPlayer && p.opcode == Opcode.MSG_MOVE_TELEPORT_ACK)
                 {
-                    hero.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.player.guid, 0, 0));
+                    hero.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.state.guid, 0, 0));
                     landed = true;
                 }
                 else if (teleportsPlayer && p.opcode == Opcode.SMSG_NEW_WORLD)
@@ -884,7 +884,7 @@ private final class NpcSweeper
                 if (landing)
                 {
                     pullInFlight = false;
-                    pullLanded = me.player.position == report.position && me.moveOrders.spellPull.speed == 0;
+                    pullLanded = me.state.position == report.position && me.moveOrders.spellPull.speed == 0;
                 }
             }
             foreach (i; 0 .. 3)
@@ -989,7 +989,7 @@ private final class NpcSweeper
                     import std.math : isNaN;
 
                     if (!isNaN(measuredBefore[i]))
-                        if (auto on = unit.kind == UnitKind.player ? unit.session.player.auras.find(s.id)
+                        if (auto on = unit.kind == UnitKind.player ? unit.session.state.auras.find(s.id)
                                 : unit.kind == UnitKind.creature ? unit.creature.auras.find(s.id) : null)
                         {
                             if (isImmunityMeasure(kind))
@@ -1062,10 +1062,10 @@ private final class NpcSweeper
                     failed = "the player received no teleport";
                     break;
                 }
-                const at = me.player.position;
+                const at = me.state.position;
                 if (destination !is null)
                 {
-                    if (me.player.mapId != destination.map || at != destination.at
+                    if (me.state.mapId != destination.map || at != destination.at
                         || (destination.map == map.id && me.instanceId != startInstance))
                         failed = "the player missed the database destination or changed dungeon copies";
                     break;
@@ -1074,7 +1074,7 @@ private final class NpcSweeper
                 const back = shape == ImplicitTarget.locationCasterBack;
                 const offset = shape == ImplicitTarget.locationCasterFront ? radius(*s, i, context.client)
                     : back ? -radius(*s, i, context.client) : 0;
-                if (me.player.mapId != map.id || me.instanceId != startInstance
+                if (me.state.mapId != map.id || me.instanceId != startInstance
                     || abs(at.x - casterBefore.x - offset * cos(facing)) > 0.01f
                     || abs(at.y - casterBefore.y - offset * sin(facing)) > 0.01f
                     || abs(at.z - casterBefore.z) > 0.01f || abs(at.orientation - (facing + (back ? 0 : PI))) > 0.01f)
@@ -1083,7 +1083,7 @@ private final class NpcSweeper
             case pullTowards:
                 const dx = casterBefore.x - playerBefore.x, dy = casterBefore.y - playerBefore.y;
                 const apart = sqrt(dx * dx + dy * dy);
-                const at = me.player.position;
+                const at = me.state.position;
                 if (!pullLanded || abs(flight.jumpXySpeed - s.miscValue[i] * 0.1f) > 0.01f
                     || abs(at.x - (casterBefore.x - dx * contact / apart)) > 0.01f
                     || abs(at.y - (casterBefore.y - dy * contact / apart)) > 0.01f || abs(at.z - casterBefore.z) > 0.01f)
@@ -1132,7 +1132,7 @@ private final class NpcSweeper
             case inebriate: // the player more drunk
                 if (x == Who.enemy && unit)
                 {
-                    if (me.player.drunk <= drunkBefore)
+                    if (me.state.drunk <= drunkBefore)
                         failed = "the player no more drunk";
                 }
                 else

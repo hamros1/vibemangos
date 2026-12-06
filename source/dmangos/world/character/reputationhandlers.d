@@ -56,11 +56,11 @@ final class Reputations
     /// Saves the factions that changed.
     package(dmangos.world) void saveReputation()
     {
-        if (me.player is null || me.player.reputation is null)
+        if (me.state is null || me.state.reputation is null)
             return;
-        const rows = me.player.reputation.takeChanged();
+        const rows = me.state.reputation.takeChanged();
         if (rows.length)
-            env.worldDatabase.saveReputation(me.player.lowGuid, rows);
+            env.worldDatabase.saveReputation(me.state.lowGuid, rows);
     }
 
     /// The whole list, as `SMSG_INITIALIZE_FACTIONS`.
@@ -69,13 +69,13 @@ final class Reputations
         import dmangos.protocol.reputation : FactionLine, initializeFactions;
 
         FactionLine[] lines;
-        foreach (ref s; me.player.reputation.states)
+        foreach (ref s; me.state.reputation.states)
         {
             lines ~= FactionLine(cast(ubyte)(s.exists ? s.flags : 0), s.exists ? s.standing : 0);
             s.needSend = false;
         }
         assert(lines.length == reputationListSize);
-        me.player.reputation.made = null;
+        me.state.reputation.made = null;
         return initializeFactions(lines);
     }
 
@@ -85,7 +85,7 @@ final class Reputations
      */
     void sendReputationChanges(int first)
     {
-        auto rep = me.player.reputation;
+        auto rep = me.state.reputation;
         import dmangos.protocol.reputation : factionStanding, factionVisible, StandingChange;
 
         foreach (id; rep.made)
@@ -113,9 +113,9 @@ final class Reputations
     package(dmangos.world) void modifyReputation(uint faction, int amount, bool noSpillover = false)
     {
         const entry = env.clientData.factions.lookup(faction);
-        if (entry is null || me.player.reputation is null)
+        if (entry is null || me.state.reputation is null)
             return;
-        me.player.reputation.change(entry, amount, true, env.worldData.spillovers, noSpillover);
+        me.state.reputation.change(entry, amount, true, env.worldData.spillovers, noSpillover);
         sendReputationChanges(entry.reputationListId);
         reputationChanged(faction);
     }
@@ -123,7 +123,7 @@ final class Reputations
     /// A standing changed: a quest whose objective is this standing completes when it is reached.
     void reputationChanged(uint faction)
     {
-        foreach (id, ref q; me.player.questStatus)
+        foreach (id, ref q; me.state.questStatus)
             if (q.status == QuestState.incomplete)
                 if (const quest = env.worldData.quests.quest(id))
                     if (quest.repObjectiveFaction == faction && me.quests.canComplete(id))
@@ -139,11 +139,11 @@ final class Reputations
         // a gain and down for a loss (CMaNGOS's `Player::CalculateReputationGain`).
         import dmangos.world.spells.ids : AuraType;
 
-        float bonus = me.player.auras.total(AuraType.modReputationGain);
+        float bonus = me.state.auras.total(AuraType.modReputationGain);
         if (source == ReputationSource.kill)
-            bonus += me.player.auras.totalByMisc(AuraType.modFactionReputationGain, cast(int) faction);
+            bonus += me.state.auras.totalByMisc(AuraType.modFactionReputationGain, cast(int) faction);
         float percent = 100 + (rep > 0 ? bonus : -bonus);
-        const current = me.player.level;
+        const current = me.state.level;
         if (level > 0)
         {
             // A grey kill: a fifth (Wowpedia "Reputation": "Grey mobs used to give 20% of the normal reputation
@@ -177,9 +177,9 @@ final class Reputations
         import dmangos.world.data.clientdata : Team;
 
         const onKill = creatureEntry in env.worldData.onKillReputation;
-        if (onKill is null || me.player.reputation is null)
+        if (onKill is null || me.state.reputation is null)
             return;
-        const team = env.clientData.teamForRace(me.player.race);
+        const team = env.clientData.teamForRace(me.state.race);
         foreach (i; 0 .. 2)
         {
             if (!onKill.faction[i] || (onKill.teamDependent && team != (i == 0 ? Team.alliance : Team.horde)))
@@ -187,7 +187,7 @@ final class Reputations
             const amount = cast(int)(reputationGain(ReputationSource.kill, onKill.value[i], onKill.faction[i], level)
                 * rate);
             const entry = env.clientData.factions.lookup(onKill.faction[i]);
-            if (entry is null || me.player.reputation.rankWith(entry) > onKill.maxStanding[i])
+            if (entry is null || me.state.reputation.rankWith(entry) > onKill.maxStanding[i])
                 continue;
             modifyReputation(onKill.faction[i], amount);
             // Team factions get half (Wiki).
@@ -199,7 +199,7 @@ final class Reputations
     /// The reputation a quest turned in gives.
     package(dmangos.world) void rewardQuestReputation(const ref Quest quest)
     {
-        const level = quest.questLevel > 0 ? cast(uint) quest.questLevel : me.player.level;
+        const level = quest.questLevel > 0 ? cast(uint) quest.questLevel : me.state.level;
         foreach (i; 0 .. questReputations)
             if (quest.rewRepFaction[i] && quest.rewRepValue[i])
                 modifyReputation(quest.rewRepFaction[i],
@@ -238,9 +238,9 @@ final class Reputations
     package(dmangos.world) float reputationPriceDiscount(uint factionTemplate)
     {
         const t = env.clientData.factionTemplates.lookup(factionTemplate);
-        if (t is null || !t.faction || me.player.reputation is null)
+        if (t is null || !t.faction || me.state.reputation is null)
             return 1;
-        const rank = me.player.reputation.rankWith(t.faction);
+        const rank = me.state.reputation.rankWith(t.faction);
         static if (imported!"dmangos.clientversion".isTbc)
             return rank <= ReputationRank.neutral ? 1 : 1 - 0.05f * (rank - ReputationRank.neutral);
         else
@@ -276,13 +276,13 @@ final class Reputations
     /// Whether the player is within the standings the quest asks for.
     package bool satisfyQuestReputation(const ref Quest quest)
     {
-        if (me.player.reputation is null)
+        if (me.state.reputation is null)
             return true;
         if (quest.requiredMinRepFaction
-            && me.player.reputation.standingWith(quest.requiredMinRepFaction) < quest.requiredMinRepValue)
+            && me.state.reputation.standingWith(quest.requiredMinRepFaction) < quest.requiredMinRepValue)
             return false;
         if (quest.requiredMaxRepFaction
-            && me.player.reputation.standingWith(quest.requiredMaxRepFaction) >= quest.requiredMaxRepValue)
+            && me.state.reputation.standingWith(quest.requiredMaxRepFaction) >= quest.requiredMaxRepValue)
             return false;
         return true;
     }
@@ -293,15 +293,15 @@ package(dmangos.world):
     void handleSetFactionAtWar(const ClientFactionFlag request)
     {
         const on = request.flag != 0;
-        if (me.player.reputation.mayToggleAtWar(request.id, on, me.player.inCombat))
-            me.player.reputation.setAtWarById(request.id, on);
+        if (me.state.reputation.mayToggleAtWar(request.id, on, me.state.inCombat))
+            me.state.reputation.setAtWarById(request.id, on);
     }
 
     /// The player moves a faction to or from the inactive list.
     @Handles(Opcode.CMSG_SET_FACTION_INACTIVE, WorldState.inWorld)
     void handleSetFactionInactive(const ClientFactionFlag request)
     {
-        me.player.reputation.setInactive(request.id, request.flag != 0);
+        me.state.reputation.setInactive(request.id, request.flag != 0);
     }
 
     /// Reactions forced by auras (`SPELL_AURA_FORCE_REACTION`: disguises), by faction (`ReputationMgr::m_forcedReactions`).
@@ -325,7 +325,7 @@ package(dmangos.world):
             forced ~= ForcedReaction(id, uint(rank_));
         me.deliver(imported!"dmangos.protocol.reputation".forcedReactions(forced));
         if ((apply && rank >= ReputationRank.friendly)
-                || (!apply && me.player.reputation.rankWith(faction) >= ReputationRank.friendly))
+                || (!apply && me.state.reputation.rankWith(faction) >= ReputationRank.friendly))
             stopAttackFaction(faction);
     }
 
@@ -343,14 +343,14 @@ package(dmangos.world):
         foreach (guid; me.melee.threateners)
             if (auto c = cast(Creature) me.map.findObject(guid))
                 if (ofFaction(c) && c.ai !is null)
-                    c.ai.forget(me.player.guid, me.map);
+                    c.ai.forget(me.state.guid, me.map);
     }
 
     /// The player picks the faction shown on the experience bar.
     @Handles(Opcode.CMSG_SET_WATCHED_FACTION, WorldState.inWorld)
     void handleSetWatchedFaction(const ClientSetWatchedFaction request)
     {
-        me.player.values.set!PLAYER_FIELD_WATCHED_FACTION_INDEX(request.index);
+        me.state.values.set!PLAYER_FIELD_WATCHED_FACTION_INDEX(request.index);
         me.flushPlayerChanges();
     }
 }
@@ -505,12 +505,12 @@ unittest
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     auto me = anduin.session.character;
     anduin.read();
-    auto aura = makeAura(context.data.spells.spell(disguise), me.player.guid, 1, -1, true,
+    auto aura = makeAura(context.data.spells.spell(disguise), me.state.guid, 1, -1, true,
         [int(ReputationRank.friendly), 0, 0]);
     me.auras.add(aura);
     auto r = ByteReader(bodyOf(anduin.read(), Opcode.SMSG_SET_FORCED_REACTIONS));
     assert(r.read!uint == 1 && r.read!uint == defias && r.read!uint == ReputationRank.friendly);
     assert((*me.melee.relatingNow().forced).get(defias, ReputationRank.hated) == ReputationRank.friendly);
-    me.auras.removeAura(me.player.auras.find(disguise));
+    me.auras.removeAura(me.state.auras.find(disguise));
     assert(bodyOf(anduin.read(), Opcode.SMSG_SET_FORCED_REACTIONS) == [0, 0, 0, 0], "none forced now");
 }

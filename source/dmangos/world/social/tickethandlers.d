@@ -45,7 +45,7 @@ final class Tickets
         if (toAll)
             context.channelCommand(me, ChannelOp.forcedSay, channel, text);
         else
-            me.deliver(chatPacket(ChatType.CHAT_MSG_CHANNEL, Language.LANG_UNIVERSAL, me.player.guid,
+            me.deliver(chatPacket(ChatType.CHAT_MSG_CHANNEL, Language.LANG_UNIVERSAL, me.state.guid,
                 text, 0, channel));
     }
 
@@ -78,7 +78,7 @@ final class Tickets
         {
             const kind = request.read!ubyte;
             const spammer = request.read!ulong;
-            info!"%s reports %s spam from guid %s"(me.player.name, kind == 0 ? "mail" : "chat", spammer);
+            info!"%s reports %s spam from guid %s"(me.state.name, kind == 0 ? "mail" : "chat", spammer);
         }
         me.deliver(imported!"dmangos.protocol.ticket".complainResult());
     }
@@ -106,11 +106,11 @@ final class Tickets
         t.z = request.z;
         t.text = request.text;
         TicketRecord pending;
-        if (openTicket(cast(uint) me.player.guid, pending))
+        if (openTicket(cast(uint) me.state.guid, pending))
             env.worldDatabase.closeTicket(pending.id);
-        t.player = cast(uint) me.player.guid;
-        t.name = me.player.name;
-        t.level = me.player.level;
+        t.player = cast(uint) me.state.guid;
+        t.name = me.state.name;
+        t.level = me.state.level;
         t.created = env.unixTime;
         t.id = env.worldDatabase.addTicket(t);
         if (!t.id)
@@ -126,7 +126,7 @@ final class Tickets
 
         enum uint updateSuccess = 4, updateError = 5;
         TicketRecord t;
-        if (!openTicket(cast(uint) me.player.guid, t))
+        if (!openTicket(cast(uint) me.state.guid, t))
             return ticketResult(imported!"dmangos.protocol.ticket".TicketAnswer.textUpdated, updateError);
         env.worldDatabase.updateTicketText(t.id, request.text, env.unixTime);
         ticketResult(imported!"dmangos.protocol.ticket".TicketAnswer.textUpdated, updateSuccess);
@@ -140,7 +140,7 @@ final class Tickets
 
         enum uint ticketDeleted = 9;
         TicketRecord t;
-        const had = openTicket(cast(uint) me.player.guid, t);
+        const had = openTicket(cast(uint) me.state.guid, t);
         if (had)
             env.worldDatabase.closeTicket(t.id);
         ticketResult(imported!"dmangos.protocol.ticket".TicketAnswer.deleted, ticketDeleted);
@@ -154,7 +154,7 @@ final class Tickets
     {
         enum uint hasText = 6, noTicket = 10;
         TicketRecord t;
-        if (!openTicket(cast(uint) me.player.guid, t))
+        if (!openTicket(cast(uint) me.state.guid, t))
             return ticketResult(imported!"dmangos.protocol.ticket".TicketAnswer.got, noTicket);
         const days = (env.unixTime - t.created) / 86_400.0f;
         me.deliver(imported!"dmangos.protocol.ticket".ticketText(hasText, cast(uint) t.id, t.text, days));
@@ -171,7 +171,7 @@ final class Tickets
     @Handles(Opcode.CMSG_BUG, WorldState.inWorld)
     void handleBug(const ClientBug request)
     {
-        info!"%s: '%s' %s (%s)"(me.remoteAddress, me.player.name,
+        info!"%s: '%s' %s (%s)"(me.remoteAddress, me.state.name,
             request.suggestion ? "made a suggestion" : "reported a bug", request.type);
         env.worldDatabase.saveBugReport(request.type, request.content);
     }

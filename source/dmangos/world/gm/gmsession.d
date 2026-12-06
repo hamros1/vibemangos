@@ -73,9 +73,9 @@ final class GmSession
         flag(3, godModeCheat);
         flag(4, powerCheat);
         flag(5, invincible);
-        flag(6, me.player.gmTagOn);
-        flag(7, me.player.hasFlag(PlayerFlags.gm));
-        flag(8, me.player.gmInvisible);
+        flag(6, me.state.gmTagOn);
+        flag(7, me.state.hasFlag(PlayerFlags.gm));
+        flag(8, me.state.gmInvisible);
         return bits;
     }
 
@@ -109,9 +109,9 @@ final class GmSession
         godModeCheat = on(3);
         powerCheat = on(4);
         invincible = on(5);
-        me.player.gmTagOn = on(6);
-        me.player.setFlag(PlayerFlags.gm, on(7));
-        me.player.gmInvisible = on(8);
+        me.state.gmTagOn = on(6);
+        me.state.setFlag(PlayerFlags.gm, on(7));
+        me.state.gmInvisible = on(8);
         const allowed = state.read!uint;
         if (allowed > state.remaining / ulong.sizeof)
             throw new PacketException("invalid GM whisper list");
@@ -134,7 +134,7 @@ final class GmSession
         import dmangos.world.instances.scripthost : toHex;
 
         const home = me.connection.gatewayHome;
-        if (!home.node || me.player is null)
+        if (!home.node || me.state is null)
             return;
         const toggles = gmToggles();
         if (me.gmSessionKnown && !full && toggles == gmTogglesWritten)
@@ -156,7 +156,7 @@ final class GmSession
         }
         if (!env.canWrite())
             return;
-        env.worldDatabase.saveGmSession(me.player.lowGuid, state);
+        env.worldDatabase.saveGmSession(me.state.lowGuid, state);
         gmSessionWritten = state;
         gmTogglesWritten = toggles;
         me.gmSessionKnown = true;
@@ -183,6 +183,6 @@ final class GmSession
                 readGmSession(state, true);
         }
         catch (Exception error)
-            warning!"%s: could not restore the GM toggles of '%s': %s"(me.remoteAddress, me.player.name, error.msg);
+            warning!"%s: could not restore the GM toggles of '%s': %s"(me.remoteAddress, me.state.name, error.msg);
     }
 }

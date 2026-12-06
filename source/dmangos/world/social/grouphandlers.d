@@ -126,9 +126,9 @@ package(dmangos.world):
     @Handles(Opcode.MSG_MINIMAP_PING, WorldState.inWorld)
     void handleMinimapPing(const ClientMinimapPing request)
     {
-        if (auto group = groups.of(me.player.guid))
-            group.broadcast(imported!"dmangos.protocol.packet".packet(ServerMinimapPing(me.player.guid, request.x, request.y)),
-                -1, me.player.guid);
+        if (auto group = groups.of(me.state.guid))
+            group.broadcast(imported!"dmangos.protocol.packet".packet(ServerMinimapPing(me.state.guid, request.x, request.y)),
+                -1, me.state.guid);
     }
 
     @Handles(Opcode.MSG_RANDOM_ROLL, WorldState.inWorld)
@@ -137,8 +137,8 @@ package(dmangos.world):
         if (request.minimum > request.maximum || request.maximum > 10_000)
             return;
         const result = imported!"dmangos.protocol.packet".packet(ServerRandomRoll(request.minimum, request.maximum,
-            uniform!"[]"(request.minimum, request.maximum), me.player.guid));
-        if (auto group = groups.of(me.player.guid))
+            uniform!"[]"(request.minimum, request.maximum), me.state.guid));
+        if (auto group = groups.of(me.state.guid))
             group.broadcast(result);
         else
             me.deliver(result);
@@ -148,12 +148,12 @@ package(dmangos.world):
     @Handles(Opcode.MSG_RAID_TARGET_UPDATE, WorldState.inWorld)
     void handleRaidTargetUpdate(const ClientRaidTargetUpdate request)
     {
-        auto group = groups.of(me.player.guid);
+        auto group = groups.of(me.state.guid);
         if (group is null)
             return;
         const icon = request.icon;
         if (icon == 0xFF)
-            return group.sendTargetIconList(me.player.guid);
+            return group.sendTargetIconList(me.state.guid);
         groupCommand(GroupOp.targetIcon, request.target, null, null, icon);
     }
 
@@ -195,17 +195,17 @@ package(dmangos.world):
     @Handles(Opcode.MSG_RAID_READY_CHECK, WorldState.inWorld)
     void handleRaidReadyCheck(const ClientRaidReadyCheck request)
     {
-        auto group = groups.of(me.player.guid);
+        auto group = groups.of(me.state.guid);
         if (group is null)
             return;
         if (request.state.isNull)
         {
-            if (group.isLeader(me.player.guid) || group.isAssistant(me.player.guid))
-                group.broadcast(imported!"dmangos.protocol.group".raidReadyCheck(me.player.guid));
+            if (group.isLeader(me.state.guid) || group.isAssistant(me.state.guid))
+                group.broadcast(imported!"dmangos.protocol.group".raidReadyCheck(me.state.guid));
             return;
         }
         const state = request.state.get;
-        const answer = imported!"dmangos.protocol.group".raidReadyCheckAnswer(me.player.guid, state);
+        const answer = imported!"dmangos.protocol.group".raidReadyCheckAnswer(me.state.guid, state);
         // 2.4.3 tells the whole group; 1.12 the leader
         static if (imported!"dmangos.clientversion".isTbc)
             group.broadcast(answer);
@@ -218,8 +218,8 @@ package(dmangos.world):
     void handleRaidReadyCheckFinished()
     {
         static if (imported!"dmangos.clientversion".isTbc)
-            if (auto group = groups.of(me.player.guid))
-                if (group.isLeader(me.player.guid) || group.isAssistant(me.player.guid))
+            if (auto group = groups.of(me.state.guid))
+                if (group.isLeader(me.state.guid) || group.isAssistant(me.state.guid))
                     group.broadcast(imported!"dmangos.protocol.group".raidReadyCheckFinished());
     }
 
@@ -229,12 +229,12 @@ package(dmangos.world):
     {
         OnlinePlayer member = players.onlinePlayer(request.guid);
         if (member is null && context.battlegroup !is null)
-            if (auto raid = context.battlegroup.raids.of(me.player.guid))
+            if (auto raid = context.battlegroup.raids.of(me.state.guid))
                 if (raid.isMember(request.guid))
                     member = context.battlegroup.member(me.instanceId_, request.guid);
         if (member is null && context.cluster.requestMemberStats !is null)
             if (auto remote = players.remotePlayer(request.guid))
-                return context.cluster.requestMemberStats(remote.node, me.player.guid, request.guid);
+                return context.cluster.requestMemberStats(remote.node, me.state.guid, request.guid);
         me.deliver(imported!"dmangos.protocol.group".partyMemberStatsFull(request.guid,
             member is null ? null : member.state, memberStatus(member)));
     }
@@ -248,18 +248,18 @@ package(dmangos.world):
     {
         enum uint difficulties = 2, heroicLevel = 70;
         const mode = request.value;
-        if (mode >= difficulties || (mode && me.player.level < heroicLevel))
+        if (mode >= difficulties || (mode && me.state.level < heroicLevel))
             return;
-        if (const entry = env.clientData.maps.lookup(me.player.mapId))
+        if (const entry = env.clientData.maps.lookup(me.state.mapId))
             if (entry.isDungeon)
                 return;
-        if (auto group = groups.of(me.player.guid))
+        if (auto group = groups.of(me.state.guid))
         {
-            if (group.leader == me.player.guid && group.difficulty != mode)
+            if (group.leader == me.state.guid && group.difficulty != mode)
                 group.setDifficulty(cast(ubyte) mode);
         }
         else
-            env.worldDatabase.saveDungeonDifficulty(cast(uint) me.player.guid, cast(ubyte) mode);
+            env.worldDatabase.saveDungeonDifficulty(cast(uint) me.state.guid, cast(ubyte) mode);
     }
 
     /**
@@ -274,17 +274,17 @@ package(dmangos.world):
         const mode = request.value;
         if (mode >= difficulties)
             return;
-        if (const entry = env.clientData.maps.lookup(me.player.mapId))
+        if (const entry = env.clientData.maps.lookup(me.state.mapId))
             if (entry.isDungeon)
                 return;
-        if (auto group = groups.of(me.player.guid))
+        if (auto group = groups.of(me.state.guid))
         {
-            if (group.leader == me.player.guid && group.raidDifficulty != mode)
+            if (group.leader == me.state.guid && group.raidDifficulty != mode)
                 group.setRaidDifficulty(cast(ubyte) mode);
         }
         else
         {
-            env.worldDatabase.saveRaidDifficulty(cast(uint) me.player.guid, cast(ubyte) mode);
+            env.worldDatabase.saveRaidDifficulty(cast(uint) me.state.guid, cast(ubyte) mode);
             me.deliver(imported!"dmangos.protocol.login".raidDifficulty(mode, false));
         }
     }
@@ -298,7 +298,7 @@ package(dmangos.world):
         // Its binds with a lockout: a raid's, a heroic copy's once locked (their reset time set)
         RaidLockout[] lockouts;
         const now = env.unixTime;
-        foreach (key, id; dungeons.bindsOf(me.player.guid))
+        foreach (key, id; dungeons.bindsOf(me.state.guid))
             if (const state = id in dungeons.instances)
                 if (state.resetAt > now)
                     lockouts ~= RaidLockout(key & ~Dungeons.heroicBind, id, cast(uint) (state.resetAt - now),

@@ -323,7 +323,7 @@ final class Procs
         Rolled[] rolled;
         const now = env.now();
         const victim = (flags & takenProcFlags) != 0;
-        foreach (aura; me.player.auras.list)
+        foreach (aura; me.state.auras.list)
         {
             if (aura.has(AuraType.procTriggerDamage)) // Holy Shield's kind: on a block, `blockDamageProcs`
                 continue;
@@ -350,7 +350,7 @@ final class Procs
                     continue;
             float chance = rule.chance;
             if (!victim && rule.ppm && !flatChanceProcs.canFind(aura.spell.id))
-                chance = ppmChance(me.player.stats.attackTime[hit.hand < 3 ? hit.hand : 0], rule.ppm);
+                chance = ppmChance(me.state.stats.attackTime[hit.hand < 3 ? hit.hand : 0], rule.ppm);
             chance = me.spells.spellMod(SpellModOp.chanceOfSuccess, aura.spell, chance);
             if (uniform01(me.map.random) * 100 >= chance)
                 continue;
@@ -374,10 +374,10 @@ final class Procs
                 procReadyAt[r.aura.spell.id] = now + r.rule.cooldown.msecs;
             if (r.aura.charges && --r.aura.charges == 0)
                 spent ~= r.aura;
-            me.player.auras.showCharges(r.aura, me.player.values);
+            me.state.auras.showCharges(r.aura, me.state.values);
         }
         foreach (aura; spent)
-            if (me.player.auras.list.canFind!(a => a is aura)) // (unless what it did took it away already)
+            if (me.state.auras.list.canFind!(a => a is aura)) // (unless what it did took it away already)
                 me.auras.removeAura(aura);
         foreach (c; casts)
             if (const spell = env.worldData.spells.spell(c.spell))
@@ -387,12 +387,12 @@ final class Procs
                 if (other.replica !is null && c.target == other.combatGuid && !me.map.unit(c.target))
                 {
                     if (procTargetsCaster(*spell))
-                        me.classRules.castCustom(spell, SpellTargets(TargetFlags.unit, me.player.guid), custom);
+                        me.classRules.castCustom(spell, SpellTargets(TargetFlags.unit, me.state.guid), custom);
                     else
                         me.spells.castProcAtReplica(spell, other.replica, custom);
                 }
                 else
-                    me.classRules.castCustom(spell, SpellTargets(TargetFlags.unit, c.target ? c.target : me.player.guid), custom);
+                    me.classRules.castCustom(spell, SpellTargets(TargetFlags.unit, c.target ? c.target : me.state.guid), custom);
             }
     }
 
@@ -429,7 +429,7 @@ final class Procs
         switch (aura.type(i))
         {
         case AuraType.procTriggerSpell, AuraType.procTriggerSpellWithValue:
-            auto c = ProcCast(aura.spell.triggerSpell[i], other ? other.combatGuid : me.player.guid);
+            auto c = ProcCast(aura.spell.triggerSpell[i], other ? other.combatGuid : me.state.guid);
             if (aura.type(i) == AuraType.procTriggerSpellWithValue)
                 c.custom = CustomValues.first(aura.amount[i]);
             if (!me.classRules.procTrigger(aura, i, hit, other, c))
@@ -480,7 +480,7 @@ final class Procs
     /// Whether the item in `slot` is of the kind `spell` needs (its `EquippedItemClass` and subclasses), unbroken.
     private bool procWeaponInSlot(const(SpellInfo)* spell, uint slot)
     {
-        const item = me.player.inventory.equipped(cast(ubyte) slot);
+        const item = me.state.inventory.equipped(cast(ubyte) slot);
         if (item is null || item.proto is null || (item.maxDurability && item.durability == 0))
             return false;
         return item.proto.itemClass == spell.equippedItemClass

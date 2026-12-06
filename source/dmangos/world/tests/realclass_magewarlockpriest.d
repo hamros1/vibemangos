@@ -86,8 +86,8 @@ private Aura giveAura(ref RealWorld w, ref TestClient who, uint id, int amount =
     if (amount != int.min)
         values[0] = amount;
     foreach (_; 0 .. stacks)
-        me.auras.add(makeAura(s, me.player.guid, 60, -1, true, values));
-    return me.player.auras.find(id);
+        me.auras.add(makeAura(s, me.state.guid, 60, -1, true, values));
+    return me.state.auras.find(id);
 }
 
 /// A talent rank learned: its passive aura on.
@@ -98,22 +98,22 @@ private void learn(ref RealWorld w, ref TestClient who, uint talent)
         me.talents.applyPassive(spellOf(w, talent));
     else
         giveAura(w, who, talent);
-    assert(me.player.auras.find(talent) !is null, format!"talent %s on"(talent));
+    assert(me.state.auras.find(talent) !is null, format!"talent %s on"(talent));
 }
 
 /// Full mana (and health) again: for a test's many casts.
 private void topUp(ref TestClient who)
 {
     auto me = who.session.character;
-    me.player.values.set!UNIT_FIELD_POWER1(Power.mana, me.player.values.get!UNIT_FIELD_MAXPOWER1(Power.mana));
-    me.player.values.set!UNIT_FIELD_HEALTH(me.player.values.get!UNIT_FIELD_MAXHEALTH);
+    me.state.values.set!UNIT_FIELD_POWER1(Power.mana, me.state.values.get!UNIT_FIELD_MAXPOWER1(Power.mana));
+    me.state.values.set!UNIT_FIELD_HEALTH(me.state.values.get!UNIT_FIELD_MAXHEALTH);
 }
 
 /// The talent's aura off again.
 private void unlearn(ref TestClient who, uint talent)
 {
     auto me = who.session.character;
-    if (auto aura = me.player.auras.find(talent))
+    if (auto aura = me.state.auras.find(talent))
         me.auras.removeAura(aura);
 }
 
@@ -167,7 +167,7 @@ private void checkMods(ubyte classId, const(ModRow)[] rows)
 /// A kobold (or creature `entry`) two yards east of `who`, who faces it.
 private ulong facedEnemy(ref RealWorld w, ref TestClient who, uint entry = 6)
 {
-    who.session.character.player.movement.position.orientation = 0;
+    who.session.character.state.movement.position.orientation = 0;
     return w.enemy(who, entry);
 }
 
@@ -270,8 +270,8 @@ private ulong toughEnemy(ref RealWorld w, ref TestClient who, float yards = 2, u
     import dmangos.world.creatures.creature : TempSpawnType;
 
     auto me = who.session.character;
-    me.player.movement.position.orientation = 0;
-    auto at = me.player.position;
+    me.state.movement.position.orientation = 0;
+    auto at = me.state.position;
     at.x += yards;
     auto creature = w.context.summonCreature(w.context.map(0), entry, at, TempSpawnType.manual, 0, 0);
     assert(creature !is null);
@@ -293,7 +293,7 @@ private void swingAt(ref RealWorld w, ref TestClient who, ulong attacker, uint d
     auto me = who.session.character;
     MeleeDamage d;
     d.attacker = attacker;
-    d.target = me.player.guid;
+    d.target = me.state.guid;
     d.outcome = crit ? MeleeHitOutcome.crit : MeleeHitOutcome.normal;
     d.damage = damage;
     dealDamage(w.context.map(0).unit(attacker), me.unit, damage, Blow.swing(d));
@@ -371,11 +371,11 @@ unittest
     const full = me.spells.costOf(*spellOf(w, 10181));
     learn(w, who, 12519);
     assert(me.spells.costOf(*spellOf(w, 10181)) == cast(int)(full * 0.85), "15% less");
-    const mana = me.player.values.get!UNIT_FIELD_POWER1(Power.mana);
+    const mana = me.state.values.get!UNIT_FIELD_POWER1(Power.mana);
     const target = toughEnemy(w, who, 10);
     assert(w.castAt(who, 10181, target) == SpellCastResult.ok);
     pass(w, who, 4.seconds);
-    assert(mana - me.player.values.get!UNIT_FIELD_POWER1(Power.mana) == cast(int)(full * 0.85), "paid");
+    assert(mana - me.state.values.get!UNIT_FIELD_POWER1(Power.mana) == cast(int)(full * 0.85), "paid");
     unlearn(who, 12519);
     giveAura(w, who, 12042);
     assert(me.spells.costOf(*spellOf(w, 10181)) == cast(int)(full * 1.3), "Arcane Power: 30% more");
@@ -524,7 +524,7 @@ unittest
     assert(dealt, "struck");
     import std.math : isClose;
 
-    const threat = creatureOf(w, target).ai.threatOf(me.player.guid);
+    const threat = creatureOf(w, target).ai.threatOf(me.state.guid);
     assert(isClose(threat, dealt * 0.7f, 0.01), format!"threat %s of %s damage"(threat, dealt));
 }
 
@@ -565,7 +565,7 @@ unittest
     learn(w, who, 12606);
     topUp(who);
     assert(w.cast_(who, 10170) == SpellCastResult.ok);
-    auto aura = me.player.auras.find(10170);
+    auto aura = me.state.auras.find(10170);
     assert(aura !is null && aura.amount[0] == plain * 3 / 2, format!"%s"(aura is null ? 0 : aura.amount[0]));
 }
 
@@ -582,11 +582,11 @@ unittest
     learn(w, who, 12605);
     topUp(who);
     assert(w.cast_(who, 10193) == SpellCastResult.ok);
-    const mana = me.player.values.get!UNIT_FIELD_POWER1(Power.mana);
+    const mana = me.state.values.get!UNIT_FIELD_POWER1(Power.mana);
     uint damage = 100;
     assert(me.auras.absorbIncoming(0, damage) == 100 && damage == 0, "absorbed");
-    assert(mana - me.player.values.get!UNIT_FIELD_POWER1(Power.mana) == 160, format!"%s mana"(mana
-        - me.player.values.get!UNIT_FIELD_POWER1(Power.mana)));
+    assert(mana - me.state.values.get!UNIT_FIELD_POWER1(Power.mana) == 160, format!"%s mana"(mana
+        - me.state.values.get!UNIT_FIELD_POWER1(Power.mana)));
 }
 
 /// Each rank's proc chance is its tooltip's: `ranks[k]` procs `chances[k]`% of the time.
@@ -633,9 +633,9 @@ unittest
     foreach (_; 0 .. 200)
     {
         w.now += 2.seconds;
-        me.player.values.set!UNIT_FIELD_POWER1(Power.mana, 5000u);
+        me.state.values.set!UNIT_FIELD_POWER1(Power.mana, 5000u);
         assert(w.cast_(who, 10202) == SpellCastResult.ok);
-        if (me.player.auras.find(12536) !is null)
+        if (me.state.auras.find(12536) !is null)
         {
             clear = true;
             break;
@@ -643,27 +643,27 @@ unittest
     }
     assert(clear, "Clearcasting from Arcane Explosion's hits");
     w.now += 2.seconds;
-    const mana = me.player.values.get!UNIT_FIELD_POWER1(Power.mana);
+    const mana = me.state.values.get!UNIT_FIELD_POWER1(Power.mana);
     unlearn(who, 12577); // (no new Clearcasting from this one)
     assert(w.cast_(who, 10202) == SpellCastResult.ok);
-    assert(me.player.values.get!UNIT_FIELD_POWER1(Power.mana) == mana, "free");
-    assert(me.player.auras.find(12536) is null, "and spent");
+    assert(me.state.values.get!UNIT_FIELD_POWER1(Power.mana) == mana, "free");
+    assert(me.state.auras.find(12536) is null, "and spent");
     // Blizzard: three kobolds under it, its eight ticks.
     const more = [kobold, toughEnemy(w, who, 4), toughEnemy(w, who, 5)];
     bool blizzardClears(bool script)
     {
         learn(w, who, 12577);
         if (!script)
-            me.player.auras.find(12577).effects &= ~2;
+            me.state.auras.find(12577).effects &= ~2;
         scope (exit)
             unlearn(who, 12577);
         foreach (_; 0 .. 10)
         {
             w.now += 2.seconds;
-            me.player.values.set!UNIT_FIELD_POWER1(Power.mana, 5000u);
+            me.state.values.set!UNIT_FIELD_POWER1(Power.mana, 5000u);
             assert(castAtSpot(w, who, 10187, more[1]) == SpellCastResult.ok);
             pass(w, who, 9.seconds);
-            if (auto c = me.player.auras.find(12536))
+            if (auto c = me.state.auras.find(12536))
             {
                 me.auras.removeAura(c);
                 return true;
@@ -871,32 +871,32 @@ unittest
     const target = toughEnemy(w, who, 10);
     topUp(who);
     assert(w.cast_(who, 11129) == SpellCastResult.ok);
-    assert(me.player.auras.find(11129).charges == 3);
+    assert(me.state.auras.find(11129).charges == 3);
     w.now += 2.seconds;
-    auto stacks = me.player.auras.find(28682);
+    auto stacks = me.state.auras.find(28682);
     assert(stacks !is null && stacks.stacks == 1, "its first 10% at once");
     const before = me.spells.critChanceOf(spellOf(w, 10199), w.context.map(0).unit(target));
     foreach (_; 0 .. 5) // (until a Fire Blast lands)
-        if (stacks.stacks == 1 && me.player.auras.find(11129).charges == 3)
+        if (stacks.stacks == 1 && me.state.auras.find(11129).charges == 3)
         {
             w.now += 9.seconds;
             topUp(who);
             w.castAt(who, 10199, target);
         }
-    assert(stacks.stacks == 2 || me.player.auras.find(11129).charges == 2, "a stack more, or a crit");
+    assert(stacks.stacks == 2 || me.state.auras.find(11129).charges == 2, "a stack more, or a crit");
     import std.math : isClose;
 
     assert(isClose(me.spells.critChanceOf(spellOf(w, 10199), w.context.map(0).unit(target)), before + 10 * (stacks.stacks - 1),
         0.01), "10% a stack");
     foreach (_; 0 .. 60)
     {
-        if (me.player.auras.find(11129) is null)
+        if (me.state.auras.find(11129) is null)
             break;
         w.now += 9.seconds;
         topUp(who);
         w.castAt(who, 10199, target);
     }
-    assert(me.player.auras.find(11129) is null && me.player.auras.find(28682) is null, "gone at the third crit");
+    assert(me.state.auras.find(11129) is null && me.state.auras.find(28682) is null, "gone at the third crit");
 }
 
 /// Frost Armor (7301) and Ice Armor (10220): a swing at the mage chills its striker (6136, 7321: 30% slower, attacks
@@ -919,13 +919,13 @@ unittest
                 swingAt(w, who, striker, 10);
         assert(auraOn(w, striker, chill) !is null, format!"%s chills its striker"(armor));
     }
-    const plain = me.player.auras.find(10220).amount[0];
+    const plain = me.state.auras.find(10220).amount[0];
     learn(w, who, 28332);
     w.now += 2.seconds;
     topUp(who);
     assert(w.cast_(who, 10220) == SpellCastResult.ok);
-    assert(me.player.auras.find(10220).amount[0] == plain * 13 / 10, "30% more armor");
-    assert(me.player.auras.find(10220).amount[2] == 15 * 13 / 10, "and frost resistance");
+    assert(me.state.auras.find(10220).amount[0] == plain * 13 / 10, "30% more armor");
+    assert(me.state.auras.find(10220).amount[2] == 15 * 13 / 10, "and frost resistance");
 }
 
 /// Improved Blizzard (30%, 50%, 65%): Blizzard's (10187) ticks chill (12484, 12485, 12486) for 1.5 sec.
@@ -1018,8 +1018,8 @@ unittest
         pass(w, who, 11.seconds);
         import std.math : abs;
 
-        assert(me.player.mapId == cast(uint) at[0] && abs(me.player.position.x - at[1]) < 1
-            && abs(me.player.position.y - at[2]) < 1, format!"%s: at %s"(spell, me.player.position));
+        assert(me.state.mapId == cast(uint) at[0] && abs(me.state.position.x - at[1]) < 1
+            && abs(me.state.position.y - at[2]) < 1, format!"%s: at %s"(spell, me.state.position));
     }
 }
 
@@ -1150,7 +1150,7 @@ private void creatureCasts(ref RealWorld w, ulong creature, uint spell, ref Test
     import dmangos.world.creatures.eventai : castTriggered, castForceCast;
 
     pass(w, who, 100.msecs); // (the creature's AI knows its world once updated)
-    const ok = creatureOf(w, creature).ai.castSpell(spellOf(w, spell), who.session.character.player.guid,
+    const ok = creatureOf(w, creature).ai.castSpell(spellOf(w, spell), who.session.character.state.guid,
         castTriggered | castForceCast);
     assert(ok, format!"the creature cast %s: %s"(spell, creatureOf(w, creature).ai.castRefusal));
 }
@@ -1166,23 +1166,23 @@ unittest
     auto w = RealWorld.make();
     auto who = w.character(1050, "Absorber", mage, 60, []);
     auto me = who.session.character;
-    const before = me.player.values.get!UNIT_FIELD_RESISTANCES(4);
+    const before = me.state.values.get!UNIT_FIELD_RESISTANCES(4);
     learn(w, who, 29447);
     foreach (school; 2 .. 7) // (the magic schools a player resists: no holy)
-        assert(me.player.values.get!UNIT_FIELD_RESISTANCES(school) >= 10, "10 more of each");
-    assert(me.player.values.get!UNIT_FIELD_RESISTANCES(4) == before + 10);
+        assert(me.state.values.get!UNIT_FIELD_RESISTANCES(school) >= 10, "10 more of each");
+    assert(me.state.values.get!UNIT_FIELD_RESISTANCES(4) == before + 10);
     const kobold = toughEnemy(w, who, 10); // a level 1 kobold: its spells at a level 60 mage mostly missed
-    const max = me.player.values.get!UNIT_FIELD_MAXPOWER1(Power.mana);
+    const max = me.state.values.get!UNIT_FIELD_MAXPOWER1(Power.mana);
     bool back;
     foreach (_; 0 .. 40)
     {
         w.now += 2.seconds;
-        me.player.values.set!UNIT_FIELD_POWER1(Power.mana, 0u);
+        me.state.values.set!UNIT_FIELD_POWER1(Power.mana, 0u);
         who.read();
         creatureCasts(w, kobold, 116, who);
         if (spellLogs(who, Opcode.SMSG_SPELLENERGIZELOG).canFind!(l => l[0] == 29442))
         {
-            assert(me.player.values.get!UNIT_FIELD_POWER1(Power.mana) == max * 5 / 100, "5% of the mana");
+            assert(me.state.values.get!UNIT_FIELD_POWER1(Power.mana) == max * 5 / 100, "5% of the mana");
             back = true;
             break;
         }
@@ -1206,13 +1206,13 @@ unittest
         uint back;
         foreach (_; 0 .. 60)
         {
-            if (me.player.auras.find(ward) is null)
+            if (me.state.auras.find(ward) is null)
             {
                 w.now += 31.seconds;
                 topUp(who);
                 assert(w.cast_(who, ward) == SpellCastResult.ok);
             }
-            me.player.auras.find(ward).amount[0] = 1_000_000; // (an absorb that lasts)
+            me.state.auras.find(ward).amount[0] = 1_000_000; // (an absorb that lasts)
             const health = creatureOf(w, caster).values.get!UNIT_FIELD_HEALTH;
             who.read();
             creatureCasts(w, caster, row[1], who);
@@ -1223,7 +1223,7 @@ unittest
         assert(back >= 3 && back <= 30, format!"%s: reflected %s of 60"(ward, back));
         // Without the talent: none.
         unlearn(who, row[0]);
-        me.player.spells = me.player.spells[0 .. 1];
+        me.state.spells = me.state.spells[0 .. 1];
         back = 0;
         foreach (_; 0 .. 30)
         {
@@ -1289,7 +1289,7 @@ unittest
                         dealt += l[1];
             }
         assert(dealt, format!"%s dealt nothing"(spell));
-        const threat = creatureOf(w, target).ai.threatOf(me.player.guid);
+        const threat = creatureOf(w, target).ai.threatOf(me.state.guid);
         assert(isClose(threat, dealt * factor, 0.01), format!"%s: threat %s of %s"(spell, threat, dealt));
     }
     assert(me.spells.targetResistance(50, 4) == 40, "10 less resistance");
@@ -1303,14 +1303,14 @@ unittest
     auto w = RealWorld.make();
     auto who = w.character(1057, "Minded", mage, 60, []);
     auto me = who.session.character;
-    const mana = me.player.values.get!UNIT_FIELD_MAXPOWER1(Power.mana);
+    const mana = me.state.values.get!UNIT_FIELD_MAXPOWER1(Power.mana);
     learn(w, who, 12503);
-    const more = me.player.values.get!UNIT_FIELD_MAXPOWER1(Power.mana);
+    const more = me.state.values.get!UNIT_FIELD_MAXPOWER1(Power.mana);
     assert(more >= mana * 109 / 100 && more <= mana * 111 / 100, format!"%s to %s: 10%% more"(mana, more));
-    const armor = me.player.values.get!UNIT_FIELD_RESISTANCES(0);
+    const armor = me.state.values.get!UNIT_FIELD_RESISTANCES(0);
     learn(w, who, 28574);
-    const intellect = me.player.values.get!UNIT_FIELD_STAT0(3);
-    const diff = cast(int) me.player.values.get!UNIT_FIELD_RESISTANCES(0) - cast(int) armor;
+    const intellect = me.state.values.get!UNIT_FIELD_STAT0(3);
+    const diff = cast(int) me.state.values.get!UNIT_FIELD_RESISTANCES(0) - cast(int) armor;
     assert(diff >= cast(int) intellect / 2 - 1 && diff <= cast(int) intellect / 2 + 1, format!"%s armor of %s"(diff,
         intellect));
 }
@@ -1536,8 +1536,8 @@ unittest
             pass(w, who, 4.seconds);
         }
     assert(!c.alive, "drained to death");
-    assert(me.player.inventory.count(6265) == 1, "a Soul Shard");
-    auto siphon = me.player.auras.find(18371);
+    assert(me.state.inventory.count(6265) == 1, "a Soul Shard");
+    auto siphon = me.state.auras.find(18371);
     assert(siphon !is null && siphon.maxDuration == 10_000, "Soul Siphon");
 }
 
@@ -1550,11 +1550,11 @@ unittest
     auto who = w.character(1106, "Tapper", warlock, 60, [11689]);
     auto me = who.session.character;
     giveAura(w, who, 28830);
-    me.player.values.set!UNIT_FIELD_POWER1(Power.mana, 0u);
-    const health = me.player.values.get!UNIT_FIELD_HEALTH;
+    me.state.values.set!UNIT_FIELD_POWER1(Power.mana, 0u);
+    const health = me.state.values.get!UNIT_FIELD_HEALTH;
     assert(w.cast_(who, 11689) == SpellCastResult.ok);
-    const lost = health - me.player.values.get!UNIT_FIELD_HEALTH;
-    const mana = me.player.values.get!UNIT_FIELD_POWER1(Power.mana);
+    const lost = health - me.state.values.get!UNIT_FIELD_HEALTH;
+    const mana = me.state.values.get!UNIT_FIELD_POWER1(Power.mana);
     // (420 and the spell power's share: the mana as much, the health 12% less)
     assert(mana >= 420 && lost == cast(uint)(mana * 0.88f), format!"%s health for %s mana"(lost, mana));
 }
@@ -1573,7 +1573,7 @@ unittest
     who.read();
     assert(w.castAt(who, 686, target) == SpellCastResult.ok);
     assert(startedCastTime(who, 686) == 0, "instant");
-    assert(me.player.auras.find(17941) is null, "spent");
+    assert(me.state.auras.find(17941) is null, "spent");
 }
 
 /// Amplify Curse (18288): the next Curse of Agony (980) half again as strong, and it goes with it.
@@ -1588,7 +1588,7 @@ unittest
     const target = toughEnemy(w, who, 10);
     w.now += 2.seconds;
     assert(w.castAt(who, 980, target) == SpellCastResult.ok);
-    assert(me.player.auras.find(18288) is null, "spent");
+    assert(me.state.auras.find(18288) is null, "spent");
     auto agony = auraOn(w, target, 980);
     assert(agony !is null && agony.amount[0] == rolls(w, 980, 0)[0] * 3 / 2, "half again");
 }
@@ -1650,7 +1650,7 @@ unittest
             const r = w.cast_(who, row[0]);
             assert(r == SpellCastResult.ok, format!"%s: %s"(row[0], r));
             pass(w, who, 4.seconds); // (its cast time)
-            assert(me.player.inventory.count(row[1 + k]) == 1, format!"%s: the stone %s"(row[0], row[1 + k]));
+            assert(me.state.inventory.count(row[1 + k]) == 1, format!"%s: the stone %s"(row[0], row[1 + k]));
         }
     }
     // What each heals: its own spell's (the improved Minor ones 110, 120).
@@ -1699,14 +1699,14 @@ unittest
     learn(w, who, 27816);
     learn(w, who, 14774);
     assert(w.cast_(who, 10952) == SpellCastResult.ok);
-    assert(me.player.auras.find(10952).charges == 20);
+    assert(me.state.auras.find(10952).charges == 20);
     const striker = toughEnemy(w, who);
     swingAt(w, who, striker, 300, true);
-    auto heal = me.player.auras.find(27818);
+    auto heal = me.state.auras.find(27818);
     assert(heal !is null && heal.maxDuration == 6000, "healing");
     assert(heal.amount[0] == 300 * 25 / 100 / 3, format!"a third of 25%% of 300 a tick: %s"(heal.amount[0]));
-    assert(me.player.auras.find(27828) !is null, "Focused Casting");
-    assert(me.player.auras.find(10952).charges == 19, "a charge of Inner Fire");
+    assert(me.state.auras.find(27828) !is null, "Focused Casting");
+    assert(me.state.auras.find(10952).charges == 19, "a charge of Inner Fire");
 }
 
 /// Inspiration (8%, 16%, 25%): a crit of Flash Heal leaves its target 25% more armor (15359) for 15 sec.
@@ -1721,10 +1721,10 @@ unittest
         assert(rolls(w, spellOf(w, rank).triggerSpell[0], 0)[0] == [8, 16, 25][k]);
     learn(w, who, 15363);
     giveAura(w, who, 23434, 100); // every heal a crit
-    me.player.values.set!UNIT_FIELD_HEALTH(1u);
+    me.state.values.set!UNIT_FIELD_HEALTH(1u);
     assert(w.cast_(who, 2061) == SpellCastResult.ok);
     pass(w, who, 2.seconds);
-    auto armor = me.player.auras.find(15359);
+    auto armor = me.state.auras.find(15359);
     assert(armor !is null && armor.maxDuration == 15_000 && armor.amount[0] == 25);
 }
 
@@ -1762,13 +1762,13 @@ unittest
     auto who = w.character(1205, "Guarded", priest, 60, [19312], 8 /* (a troll's) */);
     auto me = who.session.character;
     assert(w.cast_(who, 19312) == SpellCastResult.ok);
-    assert(me.player.auras.find(19312).charges == 3);
+    assert(me.state.auras.find(19312).charges == 3);
     const striker = toughEnemy(w, who);
     who.read();
     swingAt(w, who, striker, 10);
     pass(w, who, 1.seconds); // (its missile's flight)
     assert(spellLogs(who, Opcode.SMSG_SPELLNONMELEEDAMAGELOG).canFind!(l => l[0] == 28382), "struck back");
-    assert(me.player.auras.find(19312).charges == 2);
+    assert(me.state.auras.find(19312).charges == 2);
 }
 
 /// Touch of Weakness rank 6 (19266): the next blow at the priest strikes its attacker and weakens it (19254).
@@ -1785,7 +1785,7 @@ unittest
         if (auraOn(w, striker, 19254) is null)
             swingAt(w, who, striker, 10);
     assert(auraOn(w, striker, 19254) !is null, "weakened");
-    assert(me.player.auras.find(19266) is null, "spent");
+    assert(me.state.auras.find(19266) is null, "spent");
 }
 
 /// Spirit Tap (20% a rank): a kill worth experience doubles the spirit (15271) for 15 sec.
@@ -1810,7 +1810,7 @@ unittest
             pass(w, who, 2.seconds);
         }
     assert(!c.alive);
-    auto tap = me.player.auras.find(15271);
+    auto tap = me.state.auras.find(15271);
     assert(tap !is null && tap.maxDuration == 15_000 && tap.amount[0] == 100);
 }
 
@@ -1829,7 +1829,7 @@ unittest
     {
         w.now += 9.seconds;
         topUp(who);
-        me.player.values.set!UNIT_FIELD_HEALTH(1u);
+        me.state.values.set!UNIT_FIELD_HEALTH(1u);
         who.read();
         w.castAt(who, 8092, target);
         pass(w, who, 2.seconds);
@@ -1873,7 +1873,7 @@ unittest
     w.now += 2.seconds;
     assert(w.cast_(who, 2061) == SpellCastResult.ok);
     pass(w, who, 2.seconds);
-    assert(me.player.auras.find(14751) is null, "spent");
+    assert(me.state.auras.find(14751) is null, "spent");
 }
 
 /**
@@ -1892,11 +1892,11 @@ unittest
     auto me = who.session.character;
     learn(w, who, 20711);
     me.sufferDamage(UnitRef.init, 1_000_000, Blow.spell());
-    assert(me.player.deathState == DeathState.alive && me.player.auras.find(27827) !is null, "the spirit");
+    assert(me.state.deathState == DeathState.alive && me.state.auras.find(27827) !is null, "the spirit");
     assert(me.spells.costOf(*spellOf(w, 2061)) == 0, "heals free");
-    assert(me.player.values.get!UNIT_FIELD_FLAGS & 0x00010000, "not to be attacked"); // UNIT_FLAG_UNTARGETABLE
+    assert(me.state.values.get!UNIT_FIELD_FLAGS & 0x00010000, "not to be attacked"); // UNIT_FLAG_UNTARGETABLE
     pass(w, who, 11.seconds);
-    assert(me.player.deathState != DeathState.alive, "then dead");
+    assert(me.state.deathState != DeathState.alive, "then dead");
 }
 
 /// Feedback rank 2 (19271, a human priest's): a spell at the priest burns its caster's mana (19268).
@@ -1964,15 +1964,15 @@ unittest
     auto w = RealWorld.make();
     auto who = w.character(1213, "Strong", priest, 60, []);
     auto me = who.session.character;
-    const mana = me.player.values.get!UNIT_FIELD_MAXPOWER1(Power.mana);
+    const mana = me.state.values.get!UNIT_FIELD_MAXPOWER1(Power.mana);
     learn(w, who, 18555);
-    const more = me.player.values.get!UNIT_FIELD_MAXPOWER1(Power.mana);
+    const more = me.state.values.get!UNIT_FIELD_MAXPOWER1(Power.mana);
     assert(more >= mana * 109 / 100 && more <= mana * 111 / 100, "10% more mana");
     learn(w, who, 27904);
-    assert(isClose(me.player.damageMods.taken[5], 0.9f, 0.001) && isClose(me.player.damageMods.taken[0], 1, 0.001),
+    assert(isClose(me.state.damageMods.taken[5], 0.9f, 0.001) && isClose(me.state.damageMods.taken[0], 1, 0.001),
         "10% less spell damage");
     learn(w, who, 14787);
-    assert(isClose(me.player.damageMods.threat[1], 0.8f, 0.001), "20% less threat");
+    assert(isClose(me.state.damageMods.threat[1], 0.8f, 0.001), "20% less threat");
 }
 
 /**
@@ -1991,15 +1991,15 @@ unittest
     const r = w.cast_(who, 126);
     assert(r == SpellCastResult.ok, format!"%s"(r));
     pass(w, who, 6.seconds); // its cast time
-    const eye = me.player.values.get!UNIT_FIELD_CHARM;
+    const eye = me.state.values.get!UNIT_FIELD_CHARM;
     assert(eye, "an eye charmed");
     auto creature = creatureOf(w, eye);
     assert(creature !is null && creature.template_.entry == 4277, "the Eye of Kilrogg");
     assert(me.pets.activeMover == eye, "moved by the warlock");
     assert(who.read().canFind!(p => p.opcode == Opcode.SMSG_CLIENT_CONTROL_UPDATE), "the client's control on it");
-    assert(me.player.auras.find(126) !is null, "Controlling Eye of Kilrogg");
+    assert(me.state.auras.find(126) !is null, "Controlling Eye of Kilrogg");
     pass(w, who, 46.seconds);
-    assert(me.player.values.get!UNIT_FIELD_CHARM == 0 && me.pets.activeMover == 0, "itself again");
+    assert(me.state.values.get!UNIT_FIELD_CHARM == 0 && me.pets.activeMover == 0, "itself again");
     assert(creatureOf(w, eye) is null, "the eye gone");
 }
 
@@ -2032,7 +2032,7 @@ unittest
     }
     learn(w, who, 18775);
     assert(w.cast_(who, 128) == SpellCastResult.ok);
-    auto absorb = me.player.auras.find(128);
+    auto absorb = me.state.auras.find(128);
     assert(absorb !is null && absorb.amount[1] == 400 * 13 / 10, "30% more absorbed");
 }
 
@@ -2047,7 +2047,7 @@ unittest
     const target = toughEnemy(w, who, 10);
     assert(w.castAt(who, 2096, target) == SpellCastResult.ok);
     pass(w, who, 4.seconds); // (its cast time)
-    assert(me.player.values.get!PLAYER_FARSIGHT == target, "the camera on it");
+    assert(me.state.values.get!PLAYER_FARSIGHT == target, "the camera on it");
 }
 
 /**
@@ -2063,17 +2063,17 @@ unittest
     auto me = who.session.character;
     const kobold = toughEnemy(w, who, 10);
     foreach (_; 0 .. 5)
-        if (me.player.values.get!UNIT_FIELD_CHARM != kobold)
+        if (me.state.values.get!UNIT_FIELD_CHARM != kobold)
         {
             topUp(who);
             w.castAt(who, 605, kobold);
             pass(w, who, 4.seconds);
         }
-    assert(me.player.values.get!UNIT_FIELD_CHARM == kobold, "charmed");
-    assert(creatureOf(w, kobold).values.get!UNIT_FIELD_CHARMEDBY == me.player.guid);
+    assert(me.state.values.get!UNIT_FIELD_CHARM == kobold, "charmed");
+    assert(creatureOf(w, kobold).values.get!UNIT_FIELD_CHARMEDBY == me.state.guid);
     assert(rolls(w, 605, 2)[0] == -25, "25% slower attacks");
     pass(w, who, 61.seconds);
-    assert(me.player.values.get!UNIT_FIELD_CHARM == 0, "given back");
+    assert(me.state.values.get!UNIT_FIELD_CHARM == 0, "given back");
 }
 
 /// (Improved Fire Ward's ranks, 11094 and 13043, and Frost Warding's, 11189 and 28332: the Wards' test above.)
@@ -2111,9 +2111,9 @@ unittest
         }
     auto pain = auraOn(w, target, 589);
     assert(pain !is null);
-    const before = creatureOf(w, target).ai.threatOf(me.player.guid);
+    const before = creatureOf(w, target).ai.threatOf(me.state.guid);
     pass(w, who, 3.seconds); // a tick
-    const threat = creatureOf(w, target).ai.threatOf(me.player.guid) - before;
+    const threat = creatureOf(w, target).ai.threatOf(me.state.guid) - before;
     assert(isClose(threat, pain.amount[0] * 0.75f, 0.01), format!"%s threat of a tick of %s"(threat, pain.amount[0]));
 }
 
@@ -2132,25 +2132,25 @@ unittest
     auto human = w.character(1111, "Marcus", PlayerClass.warrior, 60, []);
     auto victim = human.session.character;
     foreach (_; 0 .. 5) // (a drain may miss)
-        if (victim.player.alive)
+        if (victim.state.alive)
         {
-            foreach (fighter; [victim.player, me.player]) // flagged, as two players fighting are
+            foreach (fighter; [victim.state, me.state]) // flagged, as two players fighting are
                 fighter.values.set!UNIT_FIELD_FLAGS(fighter.values.get!UNIT_FIELD_FLAGS | UnitFlags.pvp);
             topUp(who);
-            w.castAt(who, 1120, victim.player.guid);
-            if (victim.player.auras.find(1120) is null)
+            w.castAt(who, 1120, victim.state.guid);
+            if (victim.state.auras.find(1120) is null)
                 continue;
             foreach (__; 0 .. 4)
             {
-                if (victim.player.alive)
-                    victim.player.values.set!UNIT_FIELD_HEALTH(1u); // (its regeneration outpaces a rank 1 drain)
+                if (victim.state.alive)
+                    victim.state.values.set!UNIT_FIELD_HEALTH(1u); // (its regeneration outpaces a rank 1 drain)
                 pass(w, who, 1.seconds);
                 human.session.update(1.seconds); // its auras tick in its own session
             }
         }
-    assert(!victim.player.alive, "drained to death");
-    assert(me.player.inventory.count(6265) == 1, "a Soul Shard");
-    assert(me.player.auras.find(18371) !is null, "Soul Siphon");
+    assert(!victim.state.alive, "drained to death");
+    assert(me.state.inventory.count(6265) == 1, "a Soul Shard");
+    assert(me.state.auras.find(18371) !is null, "Soul Siphon");
 }
 
 /// The amounts of the periodic logs of `spell` on `target` `who` was sent since the last read.
@@ -2178,7 +2178,7 @@ private void bothFlagged(Character a, Character b)
 {
     import dmangos.world.core.defines : UnitFlags;
 
-    foreach (who; [a.player, b.player])
+    foreach (who; [a.state, b.state])
         who.values.set!UNIT_FIELD_FLAGS(who.values.get!UNIT_FIELD_FLAGS | UnitFlags.pvp);
 }
 
@@ -2199,16 +2199,16 @@ unittest
         bothFlagged(me, victim);
         topUp(who);
         w.now += 2.seconds;
-        w.castAt(who, agony, victim.player.guid);
-        if (victim.player.auras.find(agony) is null)
+        w.castAt(who, agony, victim.state.guid);
+        if (victim.state.auras.find(agony) is null)
             continue;
         who.read();
         foreach (__; 0 .. 26)
         {
-            victim.player.values.set!UNIT_FIELD_HEALTH(victim.player.values.get!UNIT_FIELD_MAXHEALTH);
+            victim.state.values.set!UNIT_FIELD_HEALTH(victim.state.values.get!UNIT_FIELD_MAXHEALTH);
             w.now += 1.seconds;
             human.session.update(1.seconds); // its auras tick in its own session
-            ticks ~= periodicAmounts(who, victim.player.guid, agony);
+            ticks ~= periodicAmounts(who, victim.state.guid, agony);
         }
         break;
     }
@@ -2225,10 +2225,10 @@ unittest
     auto who = w.character(1122, "Burner", warlock, 60, [hellfire]);
     auto me = who.session.character;
     topUp(who);
-    const before = me.player.values.get!UNIT_FIELD_HEALTH;
+    const before = me.state.values.get!UNIT_FIELD_HEALTH;
     assert(w.cast_(who, hellfire) == SpellCastResult.ok);
     pass(w, who, 3.seconds);
-    assert(me.player.values.get!UNIT_FIELD_HEALTH < before, "the warlock burns too");
+    assert(me.state.values.get!UNIT_FIELD_HEALTH < before, "the warlock burns too");
 }
 
 /// Shadow Word: Pain (589) ticking on a player heals its priest under Vampiric Embrace (15286) there, as on a creature:
@@ -2248,18 +2248,18 @@ unittest
         bothFlagged(me, victim);
         topUp(who);
         w.now += 2.seconds;
-        w.castAt(who, embrace, victim.player.guid);
+        w.castAt(who, embrace, victim.state.guid);
         w.now += 2.seconds;
-        w.castAt(who, pain, victim.player.guid);
-        if (victim.player.auras.find(embrace) is null || victim.player.auras.find(pain) is null)
+        w.castAt(who, pain, victim.state.guid);
+        if (victim.state.auras.find(embrace) is null || victim.state.auras.find(pain) is null)
             continue;
-        me.player.values.set!UNIT_FIELD_HEALTH(100u);
+        me.state.values.set!UNIT_FIELD_HEALTH(100u);
         foreach (__; 0 .. 7)
         {
             w.now += 1.seconds;
             human.session.update(1.seconds);
         }
-        healed = me.player.values.get!UNIT_FIELD_HEALTH > 100;
+        healed = me.state.values.get!UNIT_FIELD_HEALTH > 100;
         break;
     }
     assert(healed, "Vampiric Embrace's heal from the pain's ticks");
@@ -2277,13 +2277,13 @@ unittest
     auto me = who.session.character;
     topUp(who);
     assert(w.cast_(who, berserking) == SpellCastResult.ok);
-    auto aura = me.player.auras.find(haste);
+    auto aura = me.state.auras.find(haste);
     assert(aura !is null && aura.amount[0] == 10 && aura.amount[1] == 10 && aura.amount[2] == 10, "10% at full health");
     me.auras.removeAura(aura);
     w.now += 181.seconds; // its cooldown over
-    me.player.values.set!UNIT_FIELD_HEALTH(me.player.values.get!UNIT_FIELD_MAXHEALTH / 4);
+    me.state.values.set!UNIT_FIELD_HEALTH(me.state.values.get!UNIT_FIELD_MAXHEALTH / 4);
     assert(w.cast_(who, berserking) == SpellCastResult.ok);
-    aura = me.player.auras.find(haste);
+    aura = me.state.auras.find(haste);
     assert(aura !is null && aura.amount[0] == 30 && aura.amount[2] == 30, "30% badly hurt");
 }
 
@@ -2297,12 +2297,12 @@ unittest
     auto w = RealWorld.make();
     auto who = w.character(1126, "Grommash", warlock, 60, [bloodFury], raceOrc);
     auto me = who.session.character;
-    const before = me.player.stats.attackPower;
+    const before = me.state.stats.attackPower;
     assert(before > 0);
     assert(w.cast_(who, bloodFury) == SpellCastResult.ok);
-    auto more = me.player.auras.find(power);
+    auto more = me.state.auras.find(power);
     assert(more !is null && more.amount[0] == before * 25 / 100, "a quarter of its attack power");
-    assert(me.player.auras.find(wound) !is null && me.player.auras.healingTaken(100, 1) == 50, "half the healing");
+    assert(me.state.auras.find(wound) !is null && me.state.auras.healingTaken(100, 1) == 50, "half the healing");
 }
 
 /// Cannibalize (20577), the undead's: refused with no corpse near ("No edible corpses nearby"); at a dead kobold (a
@@ -2319,11 +2319,11 @@ unittest
     auto kobold = creatureOf(w, toughEnemy(w, who, 3));
     kobold.values.set!UNIT_FIELD_HEALTH(0u); // dead
     kobold.die(w.context.map(0), w.context.unixTime);
-    const most = me.player.values.get!UNIT_FIELD_MAXHEALTH;
+    const most = me.state.values.get!UNIT_FIELD_MAXHEALTH;
     assert(w.cast_(who, cannibalize) == SpellCastResult.ok, "a humanoid's corpse in reach");
-    assert(me.player.auras.find(cannibalizing) !is null && me.spells.channelSpell !is null
+    assert(me.state.auras.find(cannibalizing) !is null && me.spells.channelSpell !is null
         && me.spells.channelSpell.id == cannibalizing, "its channel");
-    me.player.values.set!UNIT_FIELD_HEALTH(most / 2); // (hurt before: a blow now would end the channel)
+    me.state.values.set!UNIT_FIELD_HEALTH(most / 2); // (hurt before: a blow now would end the channel)
     pass(w, who, 2100.msecs);
-    assert(me.player.values.get!UNIT_FIELD_HEALTH >= most / 2 + most * 7 / 100, "7% back in 2 sec");
+    assert(me.state.values.get!UNIT_FIELD_HEALTH >= most / 2 + most * 7 / 100, "7% back in 2 sec");
 }

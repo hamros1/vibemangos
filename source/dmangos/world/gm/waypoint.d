@@ -108,7 +108,7 @@ bool handleGenerateWaypointsCommand(Character gm)
     auto creature = gm.waypointTarget();
     if (creature is null)
         return true;
-    const at = gm.player.position;
+    const at = gm.state.position;
     const home = creature.spawn;
     const start = gm.gmState.waypointDraft.length ? gm.gmState.waypointDraft[$ - 1].point : 0;
     const from = gm.gmState.waypointDraft.length ? Vector3(gm.gmState.waypointDraft[$ - 1].x, gm.gmState.waypointDraft[$ - 1].y,
@@ -165,7 +165,7 @@ bool addDraftPoint(Character gm, uint waitMs, WaypointGait gait)
         gm.redSystemMessage("Select a creature whose template allows flight.");
         return true;
     }
-    const at = gm.player.position;
+    const at = gm.state.position;
     if (!gm.env.clientData.isValidMapCoord(gm.map.id, at.x, at.y, at.z)
         || (gm.gmState.waypointDraft.length && gm.gmState.waypointDraft[$ - 1].point >= maxWaypointPoint))
         return false;
@@ -261,7 +261,7 @@ bool handleWaypointMoveHereCommand(Character gm, uint point)
     if (!gm.waypointTarget())
         return true;
     const index = gm.draftIndex(point);
-    const at = gm.player.position;
+    const at = gm.state.position;
     if (index < 0 || !gm.env.clientData.isValidMapCoord(gm.map.id, at.x, at.y, at.z))
         return false;
     gm.gmState.waypointDraft[index].x = at.x;

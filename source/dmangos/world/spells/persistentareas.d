@@ -297,7 +297,7 @@ private void tickReplicas(ref Caster caster, const ref PersistentArea area, bool
                 if (copy.fields.type == TypeId.unit)
                     if (const proto = copy.fields.get!OBJECT_FIELD_ENTRY in context.worldData.creatureTemplates)
                         type = proto.creatureType;
-                const mods = &player.player.damageMods;
+                const mods = &player.state.damageMods;
                 tick.amount = damage * mods.school[school] * (type < creatureTypes ? mods.versus[type] : 1);
             }
             else
@@ -435,7 +435,7 @@ private void loseAreaAura(ref Caster caster, ulong guid, const(SpellInfo)* spell
         }
         return;
     case UnitKind.player:
-        if (auto aura = unit.session.player.auras.find(spell.id, caster.guid))
+        if (auto aura = unit.session.state.auras.find(spell.id, caster.guid))
             unit.session.auras.removeAura(aura);
         return;
     }

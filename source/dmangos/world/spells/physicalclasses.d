@@ -54,8 +54,8 @@ final class PhysicalClasses
         enum uint lastStand = 12975, lastStandHealth = 12976;
         if (spell.id == lastStand)
         {
-            const health = cast(int)(me.player.values.get!UNIT_FIELD_MAXHEALTH * 30 / 100);
-            me.classRules.castCustom(lastStandHealth, me.player.guid, CustomValues.first(health));
+            const health = cast(int)(me.state.values.get!UNIT_FIELD_MAXHEALTH * 30 / 100);
+            me.classRules.castCustom(lastStandHealth, me.state.guid, CustomValues.first(health));
             return true;
         }
         return false;
@@ -73,7 +73,7 @@ final class PhysicalClasses
         enum uint improvedSapStealth = 14093, stealthFirstRank = 1784;
         if (c.spell == improvedSapStealth)
         {
-            me.classRules.hostCastHighestRank(EntityRef(me.player.guid), stealthFirstRank, true);
+            me.classRules.hostCastHighestRank(EntityRef(me.state.guid), stealthFirstRank, true);
             return true;
         }
         return false;
@@ -105,10 +105,10 @@ final class PhysicalClasses
         import dmangos.world.spells.procs : ProcEx, ProcHit;
 
         enum ulong entrapping = 0x4 | 0x10; // Immolation and Explosive Trap's effects, Frost Trap's
-        if (!ofFamily(spell, SpellFamily.hunter, entrapping) || me.player.classId != PlayerClass.hunter)
+        if (!ofFamily(spell, SpellFamily.hunter, entrapping) || me.state.classId != PlayerClass.hunter)
             return;
         foreach (target; landed)
-            if (target != me.player.guid)
+            if (target != me.state.guid)
                 if (auto unit = me.map.unit(target))
                     me.auras.procAuras(procOnTrapActivation, unit, ProcHit(spell, ProcEx.normalHit, 0, 0, true));
     }
@@ -124,9 +124,9 @@ final class PhysicalClasses
         import dmangos.world.spells.modifiers : affects;
 
         enum uint cleansing = 24406;
-        if (!target || !target.alive || me.player.classId != PlayerClass.hunter)
+        if (!target || !target.alive || me.state.classId != PlayerClass.hunter)
             return;
-        foreach (aura; me.player.auras.list)
+        foreach (aura; me.state.auras.list)
             foreach (k; 0 .. 3)
                 if ((aura.effects & (1 << k)) && aura.type(k) == AuraType.overrideClassScripts
                         && (aura.misc(k) == 4086 || aura.misc(k) == 4087) && affects(aura, k, *heal.spell))
@@ -148,10 +148,10 @@ final class PhysicalClasses
 
         enum uint staminaReduced = 19486;
         enum ulong scorpidSting = 0x8000;
-        if (!target || !ofFamily(sting.spell, SpellFamily.hunter, scorpidSting) || sting.caster != me.player.guid)
+        if (!target || !ofFamily(sting.spell, SpellFamily.hunter, scorpidSting) || sting.caster != me.state.guid)
             return;
         int percent;
-        foreach (aura; me.player.auras.list)
+        foreach (aura; me.state.auras.list)
             foreach (k; 0 .. 3)
                 if ((aura.effects & (1 << k)) && aura.type(k) == AuraType.overrideClassScripts
                         && aura.misc(k) >= 2388 && aura.misc(k) <= 2390)
@@ -173,17 +173,17 @@ final class PhysicalClasses
         import dmangos.world.spells.classspells : ofFamily;
 
         enum uint staminaReduced = 19486;
-        if (!target || !ofFamily(sting.spell, SpellFamily.hunter, 0x8000) || sting.caster != me.player.guid)
+        if (!target || !ofFamily(sting.spell, SpellFamily.hunter, 0x8000) || sting.caster != me.state.guid)
             return;
         if (auto creature = target.creature)
         {
             foreach (aura; creature.auras.list.dup)
-                if (aura.spell.id == staminaReduced && aura.caster == me.player.guid)
+                if (aura.spell.id == staminaReduced && aura.caster == me.state.guid)
                     creature.loseAura(aura, target.map);
         }
         else if (auto session = target.session) // on a player as on a creature (audit 2026-12-01)
-            foreach (aura; session.player.auras.list.dup)
-                if (aura.spell.id == staminaReduced && aura.caster == me.player.guid)
+            foreach (aura; session.state.auras.list.dup)
+                if (aura.spell.id == staminaReduced && aura.caster == me.state.guid)
                     session.auras.removeAura(aura);
     }
 
@@ -193,10 +193,10 @@ final class PhysicalClasses
      */
     package void warriorStanceTaken()
     {
-        if (me.player.classId != PlayerClass.warrior)
+        if (me.state.classId != PlayerClass.warrior)
             return;
         int kept;
-        foreach (aura; me.player.auras.list)
+        foreach (aura; me.state.auras.list)
             foreach (k; 0 .. 3)
                 if ((aura.effects & (1 << k)) && aura.type(k) == AuraType.overrideClassScripts
                         && aura.misc(k) >= 831 && aura.misc(k) <= 835)
@@ -206,13 +206,13 @@ final class PhysicalClasses
         static if (imported!"dmangos.clientversion".isTbc)
         {
             enum uint warriorFamily = 4, masteryIcon = 139;
-            foreach (id; me.player.spells)
+            foreach (id; me.state.spells)
                 if (const known = env.worldData.spells.spell(id))
                     if (known.casting.spellFamilyName == warriorFamily && known.casting.spellIconId == masteryIcon)
                         kept += known.simpleValue(0) * 10;
         }
-        const rage = cast(int) me.player.values.get!UNIT_FIELD_POWER1(Power.rage);
+        const rage = cast(int) me.state.values.get!UNIT_FIELD_POWER1(Power.rage);
         if (rage > kept)
-            me.player.modifyPower(Power.rage, kept - rage);
+            me.state.modifyPower(Power.rage, kept - rage);
     }
 }

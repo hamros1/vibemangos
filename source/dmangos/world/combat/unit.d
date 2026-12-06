@@ -128,7 +128,7 @@ struct UnitRef
         final switch (kind)
         {
         case UnitKind.none: return replica is null ? typeof(return).init : replica.position;
-        case UnitKind.player: return session.player is null ? typeof(return).init : session.player.position;
+        case UnitKind.player: return session.state is null ? typeof(return).init : session.state.position;
         case UnitKind.creature: return creature.position;
         }
     }
@@ -139,7 +139,7 @@ struct UnitRef
         final switch (kind)
         {
         case UnitKind.none: return replica !is null && health != 0;
-        case UnitKind.player: return session.player !is null && session.player.alive;
+        case UnitKind.player: return session.state !is null && session.state.alive;
         case UnitKind.creature: return creature.alive;
         }
     }
@@ -216,7 +216,7 @@ struct UnitRef
         final switch (kind)
         {
         case UnitKind.none: return null;
-        case UnitKind.player: return session.player is null ? null : &session.player.auras;
+        case UnitKind.player: return session.state is null ? null : &session.state.auras;
         case UnitKind.creature: return &creature.auras;
         }
     }
@@ -227,7 +227,7 @@ struct UnitRef
         final switch (kind)
         {
         case UnitKind.none: return null;
-        case UnitKind.player: return session.player is null ? null : &session.player.values;
+        case UnitKind.player: return session.state is null ? null : &session.state.values;
         case UnitKind.creature: return &creature.values;
         }
     }
@@ -424,10 +424,10 @@ struct UnitRef
         if (!ofFamily(shield.spell, SpellFamily.priest, 0x1) || attacker == combatGuid)
             return;
         auto priest = map.unit(shield.caster);
-        if (!priest || priest.kind != UnitKind.player || priest.session.player is null)
+        if (!priest || priest.kind != UnitKind.player || priest.session.state is null)
             return;
         foreach (rank; talent)
-            if (auto aura = priest.session.player.auras.find(rank))
+            if (auto aura = priest.session.state.auras.find(rank))
             {
                 if (const share = cast(int)(taken * aura.amount[0] / 100))
                     session.classRules.castCustom(reflection, attacker, CustomValues.first(share));
@@ -664,7 +664,7 @@ private void flaggedPetAttacked(UnitRef attacker, Creature pet, Map map)
     auto by = attacker.kind == UnitKind.player ? attacker.session
         : attacker.kind == UnitKind.creature && attacker.creature.petOwner
             ? map.unit(attacker.creature.petOwner).session : null;
-    if (by !is null && by.player !is null && by.player.guid != owner && !by.dueling.duelingWith(owner))
+    if (by !is null && by.state !is null && by.state.guid != owner && !by.dueling.duelingWith(owner))
         by.pvp.attackedFlaggedPlayer();
 }
 
@@ -828,13 +828,13 @@ package(dmangos.world) void playerDeathAuras(Character victim, Map map)
     import dmangos.world.character.experience : grayLevel;
 
     enum uint soulShard = 6265;
-    if (victim is null || victim.player is null)
+    if (victim is null || victim.state is null)
         return;
     bool[ulong] shardGiven;
-    foreach (aura; victim.player.auras.list.dup)
+    foreach (aura; victim.state.auras.list.dup)
     {
         auto caster = cast(Character) map.find(aura.caster);
-        if (caster is null || caster is victim || caster.player is null)
+        if (caster is null || caster is victim || caster.state is null)
             continue;
         foreach (i; 0 .. 3)
         {
@@ -845,14 +845,14 @@ package(dmangos.world) void playerDeathAuras(Character victim, Map map)
                 continue;
             if (item == soulShard)
             {
-                if (victim.player.level <= grayLevel(caster.player.level) || aura.caster in shardGiven)
+                if (victim.state.level <= grayLevel(caster.state.level) || aura.caster in shardGiven)
                     continue;
                 shardGiven[aura.caster] = true;
             }
             caster.gmActions.giveItem(item, aura.amount[i], true, true);
         }
         if ((aura.spell.casting.procFlags & ProcFlag.kill) && aura.has(AuraType.procTriggerSpell)
-                && caster.player.alive)
+                && caster.state.alive)
             caster.classRules.deathAuraProc(aura);
     }
 }
@@ -869,7 +869,7 @@ private void deathProcs(Creature creature, Map map)
     foreach (aura; creature.auras.list.dup)
         if ((aura.spell.casting.procFlags & ProcFlag.kill) && aura.has(AuraType.procTriggerSpell))
             if (auto caster = cast(Character) map.find(aura.caster))
-                if (caster.player !is null && caster.player.alive)
+                if (caster.state !is null && caster.state.alive)
                     caster.classRules.deathAuraProc(aura);
 }
 
@@ -893,14 +893,14 @@ private void deathItems(Creature creature, Map map)
                 continue;
             const item = aura.spell.itemType[i];
             auto caster = cast(Character) map.find(aura.caster);
-            if (item == 0 || caster is null || caster.player is null)
+            if (item == 0 || caster is null || caster.state is null)
                 continue;
             if (item == soulShard)
             {
                 const level = creature.values.get!UNIT_FIELD_LEVEL;
-                auto group = caster.groups.of(caster.player.guid);
-                if (level <= grayLevel(caster.player.level)
-                        || !creature.tappedBy(caster.player.guid, group is null ? 0 : group.id)
+                auto group = caster.groups.of(caster.state.guid);
+                if (level <= grayLevel(caster.state.level)
+                        || !creature.tappedBy(caster.state.guid, group is null ? 0 : group.id)
                         || aura.caster in shardGiven)
                     continue;
                 shardGiven[aura.caster] = true;

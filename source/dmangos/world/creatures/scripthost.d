@@ -1303,9 +1303,9 @@ mixin template CreatureScripting()
         import dmangos.world.combat.unit : UnitKind;
 
         auto unit = world_ is null ? UnitRef.init : world_.unit(player.guid);
-        if (!unit || unit.kind != UnitKind.player || unit.session.player is null)
+        if (!unit || unit.kind != UnitKind.player || unit.session.state is null)
             return 0;
-        return unit.session.player.inventory.count(item);
+        return unit.session.state.inventory.count(item);
     }
 
     uint hostGiveItem(EntityRef player, uint item, uint count)
@@ -1313,7 +1313,7 @@ mixin template CreatureScripting()
         import dmangos.world.combat.unit : UnitKind;
 
         auto unit = world_ is null ? UnitRef.init : world_.unit(player.guid);
-        if (!unit || unit.kind != UnitKind.player || unit.session.player is null || count == 0)
+        if (!unit || unit.kind != UnitKind.player || unit.session.state is null || count == 0)
             return 0;
         return unit.session.scriptHooks.giveItem(item, count);
     }
@@ -1375,7 +1375,7 @@ mixin template CreatureScripting()
                 continue;
             if (filter & (PickFilter.manaUser | PickFilter.notManaUser))
             {
-                const mana = isPlayer ? who.session.player.powerType == Power.mana
+                const mana = isPlayer ? who.session.state.powerType == Power.mana
                     : who.creature.values.get!UNIT_FIELD_MAXPOWER1 > 0;
                 if (((filter & PickFilter.manaUser) && !mana) || ((filter & PickFilter.notManaUser) && mana))
                     continue;
@@ -1579,7 +1579,7 @@ mixin template CreatureScripting()
         if (world_ is null || !who.isPlayer)
             return 0;
         auto unit = world_.unit(who.guid);
-        return unit && unit.kind == UnitKind.player ? unit.session.player.values.getByte!UNIT_FIELD_BYTES_0(1) : 0;
+        return unit && unit.kind == UnitKind.player ? unit.session.state.values.getByte!UNIT_FIELD_BYTES_0(1) : 0;
     }
 
     void hostAddThreat(EntityRef who, float amount)
@@ -1602,7 +1602,7 @@ mixin template CreatureScripting()
         if (world_ is null || !who.isPlayer)
             return null;
         auto unit = world_.unit(who.guid);
-        return unit && unit.kind == UnitKind.player && unit.session.player !is null ? unit.session : null;
+        return unit && unit.kind == UnitKind.player && unit.session.state !is null ? unit.session : null;
     }
 
     uint hostLevelOf(EntityRef who)
@@ -1612,7 +1612,7 @@ mixin template CreatureScripting()
         if (who.guid == me.guid)
             return me.values.get!UNIT_FIELD_LEVEL;
         if (auto session = playerSession(who))
-            return session.player.values.get!UNIT_FIELD_LEVEL;
+            return session.state.values.get!UNIT_FIELD_LEVEL;
         if (auto c = world_ is null ? null : world_.creatureAt(who.guid))
             return c.values.get!UNIT_FIELD_LEVEL;
         return 0;
@@ -1621,20 +1621,20 @@ mixin template CreatureScripting()
     uint hostSkillOf(EntityRef player, uint skill)
     {
         auto session = playerSession(player);
-        return session is null ? 0 : session.player.skillValue(skill)[0];
+        return session is null ? 0 : session.state.skillValue(skill)[0];
     }
 
     bool hostKnowsSpell(EntityRef player, uint spell)
     {
         auto session = playerSession(player);
-        return session !is null && session.player.knowsSpell(spell);
+        return session !is null && session.state.knowsSpell(spell);
     }
 
     Standing hostStandingOf(EntityRef player, uint faction)
     {
         auto session = playerSession(player);
-        return session is null || session.player.reputation is null ? Standing.hated
-            : cast(Standing) session.player.reputation.rankWith(faction);
+        return session is null || session.state.reputation is null ? Standing.hated
+            : cast(Standing) session.state.reputation.rankWith(faction);
     }
 
     bool hostWearsItemNeeding(EntityRef player, uint spell)
@@ -1716,7 +1716,7 @@ mixin template CreatureScripting()
         const spell = lore.spellInfo(31315);
         if (spell is null) return false;
         const rune = spell.reagents[0], count = spell.casting.reagentCount[0];
-        if (rune <= 0 || !count || session.player.inventory.count(rune) < count) return false;
+        if (rune <= 0 || !count || session.state.inventory.count(rune) < count) return false;
         if (session.scriptHooks.scriptCast(spell.id, me.guid, true) != ActionResult.ok) return false;
         session.gmActions.takeItem(rune, count);
         if (auto map = world_)

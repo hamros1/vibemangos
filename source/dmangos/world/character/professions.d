@@ -177,9 +177,9 @@ final class Professions
     void handleUnlearnSkill(const ClientUnlearnSkill request)
     {
         enum uint canUnlearn = 0x20;
-        if (request.skill == 0 || request.skill > ushort.max || me.player.skillValue(request.skill)[1] == 0)
+        if (request.skill == 0 || request.skill > ushort.max || me.state.skillValue(request.skill)[1] == 0)
             return;
-        const raceMask = 1u << (me.player.race - 1), classMask = 1u << (me.player.classId - 1);
+        const raceMask = 1u << (me.state.race - 1), classMask = 1u << (me.state.classId - 1);
         bool may;
         foreach (ref info; env.clientData.skillRaceClassInfos.rows)
             if (info.skillId == request.skill && (info.raceMask == 0 || (info.raceMask & raceMask))
@@ -187,8 +187,8 @@ final class Professions
                 may = true;
         if (!may)
             return;
-        me.player.setSkill(request.skill, 0, 0);
-        env.worldDatabase.saveSkill(me.player.lowGuid, request.skill, 0, 0);
+        me.state.setSkill(request.skill, 0, 0);
+        env.worldDatabase.saveSkill(me.state.lowGuid, request.skill, 0, 0);
         // Every spell of the skill goes, however it was learned (`UpdateSkillTrainedSpells` removing the skill): the
         // profession's own rank spells too, which gives a primary profession's slot back (`unlearn`).
         foreach (ability; env.clientData.abilitiesForSkill(request.skill))
@@ -204,7 +204,7 @@ final class Professions
         const focus = spell.casting.requiresSpellFocus;
         if (!focus || spell.isPassive)
             return SpellCastResult.ok;
-        const at = me.player.position, reach = me.player.values.get!UNIT_FIELD_COMBATREACH;
+        const at = me.state.position, reach = me.state.values.get!UNIT_FIELD_COMBATREACH;
         enum float search = 100; // the farthest focus distance in the data
         foreach (object; me.map.objectsNear(at, search))
         {
@@ -228,7 +228,7 @@ final class Professions
     package(dmangos.world) SpellCastResult checkTools(const(SpellInfo)* spell)
     {
         foreach (tool; spell.casting.totems)
-            if (tool && me.player.inventory.count(tool) == 0)
+            if (tool && me.state.inventory.count(tool) == 0)
                 return SpellCastResult.totems;
         static if (imported!"dmangos.clientversion".isTbc)
             foreach (kind; spell.casting.totemCategories)
@@ -245,7 +245,7 @@ final class Professions
             const wanted = env.clientData.totemCategories.lookup(kind);
             if (wanted is null)
                 return true; // a kind the client data does not have: nothing to check against
-            return me.player.inventory.any((const item) {
+            return me.state.inventory.any((const item) {
                 if (item.proto is null || !item.proto.details.totemCategory)
                     return false;
                 const have = env.clientData.totemCategories.lookup(item.proto.details.totemCategory);
@@ -276,7 +276,7 @@ final class Professions
                 // 2.4.3: its `RequiredDisenchantSkill` in enchanting (CMaNGOS-tbc `CheckItems`)
                 static if (imported!"dmangos.clientversion".isTbc)
                     if (item.proto.details.requiredDisenchantSkill > 0
-                            && me.player.skillValue(skillEnchanting)[0] < item.proto.details.requiredDisenchantSkill)
+                            && me.state.skillValue(skillEnchanting)[0] < item.proto.details.requiredDisenchantSkill)
                         return SpellCastResult.lowCastLevel;
                 break;
             }
@@ -299,7 +299,7 @@ final class Professions
                     return SpellCastResult.cantBeProspected;
                 if (item.count < oreUsed)
                     return SpellCastResult.needMoreItems;
-                if (me.player.skillValue(skillJewelcrafting)[0] < item.proto.requiredSkillRank)
+                if (me.state.skillValue(skillJewelcrafting)[0] < item.proto.requiredSkillRank)
                     return SpellCastResult.lowCastLevel;
                 break;
             }
@@ -380,10 +380,10 @@ final class Professions
         if (me.objects.canOpenLock(spell, i, item.proto.details.lockId, castItem, skillId, required, value) != SpellCastResult.ok)
             return;
         if (skillId && !castItem && itemGuid !in me.looting.itemLoots)
-            if (const pure_ = me.player.skillValue(skillId)[0])
+            if (const pure_ = me.state.skillValue(skillId)[0])
                 me.objects.updateGatherSkill(skillId, pure_, required);
         item.values.set!ITEM_FIELD_FLAGS(item.values[ITEM_FIELD_FLAGS] | itemDynFlagUnlocked);
-        me.player.inventory.setState(item, ItemState.changed);
+        me.state.inventory.setState(item, ItemState.changed);
         me.flushInventory();
         me.looting.showItemLoot(item);
     }

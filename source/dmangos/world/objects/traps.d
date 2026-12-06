@@ -65,9 +65,9 @@ final class Traps
         {
             if (auto copy = battlegrounds.find(map.instanceId))
                 if (auto player = cast(Character) who)
-                    if (player.player !is null && env.worldData.spells.spell(spell) !is null
-                        && copy.takePowerUp(map, trap, player.player.guid))
-                        player.spells.castTriggeredAt(spell, player.player.guid);
+                    if (player.state !is null && env.worldData.spells.spell(spell) !is null
+                        && copy.takePowerUp(map, trap, player.state.guid))
+                        player.spells.castTriggeredAt(spell, player.state.guid);
             return;
         }
         auto session = target(trap, who);
@@ -98,7 +98,7 @@ final class Traps
         import dmangos.world.combat.relations : isFriend, Relating;
 
         auto session = cast(Character) who;
-        if (session is null || session.state is null || !session.player.alive)
+        if (session is null || session.state is null || !session.state.alive)
             return null;
         const faction = env.clientData.factionTemplates.lookup(trap.template_.faction);
         if (faction !is null && isFriend(Relating(0, faction, false, 0, 0, true), session.relating, env.clientData))

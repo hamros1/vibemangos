@@ -72,7 +72,7 @@ package(dmangos.world):
         if (duel is null)
             return null;
         auto other = players.onlinePlayer(duel.opponent);
-        return other is null || other.dueling.duel is null || other.player is null ? null : other.dueling;
+        return other is null || other.dueling.duel is null || other.state is null ? null : other.dueling;
     }
 
     /// Whether this player is in a duel that has begun with `guid`.
@@ -84,9 +84,9 @@ package(dmangos.world):
     {
         import dmangos.world.objects.updatefields : PLAYER_DUEL_ARBITER, PLAYER_DUEL_TEAM;
 
-        if (side is null || side.player is null)
+        if (side is null || side.state is null)
             return;
-        const team = side.player.values.get!PLAYER_DUEL_TEAM, arbiter = side.player.values.get!PLAYER_DUEL_ARBITER;
+        const team = side.state.values.get!PLAYER_DUEL_TEAM, arbiter = side.state.values.get!PLAYER_DUEL_ARBITER;
         if (auto pet = side.pets.ownPet)
         {
             pet.controllerDuelTeam = team;
@@ -111,11 +111,11 @@ package(dmangos.world):
     package(dmangos.world) void startDuel(ulong target)
     {
         auto other = players.onlinePlayer(target);
-        if (other is null || other is me || other.player is null || other.map !is me.map)
+        if (other is null || other is me || other.state is null || other.map !is me.map)
             return;
         if (duel !is null || other.dueling.duel !is null)
             return;
-        const a = me.player.position, b = other.player.position;
+        const a = me.state.position, b = other.state.position;
         const at = [(a.x + b.x) / 2, (a.y + b.y) / 2, a.z];
         import core.atomic : atomicOp;
 
@@ -124,28 +124,28 @@ package(dmangos.world):
         ulong arbiter = makeGuid(HighGuid.gameObject, duelFlagEntry, spawnGuid);
         if (auto template_ = duelFlagEntry in env.worldData.gameObjectTemplates)
         {
-            auto spawn = GameObjectSpawn(spawnGuid, duelFlagEntry, me.player.mapId, at[0], at[1], at[2],
+            auto spawn = GameObjectSpawn(spawnGuid, duelFlagEntry, me.state.mapId, at[0], at[1], at[2],
                 a.orientation);
             auto flag = new GameObject(spawn, template_);
-            flag.values.set!GAMEOBJECT_FACTION(me.player.values.get!UNIT_FIELD_FACTIONTEMPLATE);
-            flag.values.set!GAMEOBJECT_LEVEL(me.player.level + 1);
+            flag.values.set!GAMEOBJECT_FACTION(me.state.values.get!UNIT_FIELD_FACTIONTEMPLATE);
+            flag.values.set!GAMEOBJECT_LEVEL(me.state.level + 1);
             flag.values.clearChanges();
             arbiter = flag.guid;
             me.map.addObject(flag);
         }
-        const requested = imported!"dmangos.protocol.duel".duelRequested(arbiter, me.player.guid);
+        const requested = imported!"dmangos.protocol.duel".duelRequested(arbiter, me.state.guid);
         me.deliver(requested);
         other.deliver(requested);
         foreach (pair; [[me, other], [other, me]])
         {
             auto side = pair[0], against = pair[1];
             auto state = new DuelState;
-            state.initiator = me.player.guid;
-            state.opponent = against.player.guid;
+            state.initiator = me.state.guid;
+            state.opponent = against.state.guid;
             state.arbiter = arbiter;
             state.flagAt = at;
             side.dueling.duel = state;
-            side.player.values.set!PLAYER_DUEL_ARBITER(arbiter);
+            side.state.values.set!PLAYER_DUEL_ARBITER(arbiter);
             side.flushPlayerChanges();
             duelToCreatures(side);
         }
@@ -156,7 +156,7 @@ package(dmangos.world):
     void handleDuelAccepted()
     {
         auto other = opponent();
-        if (other is null || duel.initiator == me.player.guid)
+        if (other is null || duel.initiator == me.state.guid)
             return;
         if (duel.startTimer || duel.startTime || other.duel.startTimer || other.duel.startTime)
             return;
@@ -191,11 +191,11 @@ package(dmangos.world):
             return;
         const now = env.unixTime;
         // The countdown over, by the initiator's side: the teams are set, and the duel is on.
-        if (duel.startTimer && now >= duel.startTimer + 3 && duel.initiator == me.player.guid)
+        if (duel.startTimer && now >= duel.startTimer + 3 && duel.initiator == me.state.guid)
             if (auto other = opponent())
             {
-                me.player.values.set!PLAYER_DUEL_TEAM(1u);
-                other.me.player.values.set!PLAYER_DUEL_TEAM(2u);
+                me.state.values.set!PLAYER_DUEL_TEAM(1u);
+                other.me.state.values.set!PLAYER_DUEL_TEAM(2u);
                 duelToCreatures(me);
                 duelToCreatures(other.me);
                 duel.startTimer = other.duel.startTimer = 0;
@@ -206,7 +206,7 @@ package(dmangos.world):
         if (duel is null || duel.startTime == 0)
             return;
         // The flag's distance: 50 yards out, 10 seconds to come within 40 again.
-        const p = me.player.position;
+        const p = me.state.position;
         const d2 = (p.x - duel.flagAt[0]) ^^ 2 + (p.y - duel.flagAt[1]) ^^ 2 + (p.z - duel.flagAt[2]) ^^ 2;
         if (duel.outOfBound == 0)
         {
@@ -229,7 +229,7 @@ package(dmangos.world):
     void beg()
     {
         enum uint emoteBeg = 20;
-        me.map.sendToWatchers(me, imported!"dmangos.protocol.packet".packet(imported!"dmangos.protocol.chat".ServerEmote(emoteBeg, me.player.guid)), true);
+        me.map.sendToWatchers(me, imported!"dmangos.protocol.packet".packet(imported!"dmangos.protocol.chat".ServerEmote(emoteBeg, me.state.guid)), true);
     }
 
     /**
@@ -239,7 +239,7 @@ package(dmangos.world):
     package void duelLost()
     {
         auto other = opponent();
-        me.player.values.set!UNIT_FIELD_HEALTH(1u);
+        me.state.values.set!UNIT_FIELD_HEALTH(1u);
         me.melee.stop(false);
         if (other !is null)
             other.me.melee.stop(false);
@@ -263,21 +263,21 @@ package(dmangos.world):
             other.me.deliver(complete);
         if (how != DuelEnd.interrupted && other !is null)
         {
-            me.map.sendToWatchers(me, imported!"dmangos.protocol.duel".duelWinner(how != DuelEnd.won, other.me.player.name,
-                me.player.name), true);
-            info!"%s: '%s' %s a duel with '%s'"(me.remoteAddress, me.player.name, how == DuelEnd.won ? "lost" : "fled",
-                other.me.player.name);
+            me.map.sendToWatchers(me, imported!"dmangos.protocol.duel".duelWinner(how != DuelEnd.won, other.me.state.name,
+                me.state.name), true);
+            info!"%s: '%s' %s a duel with '%s'"(me.remoteAddress, me.state.name, how == DuelEnd.won ? "lost" : "fled",
+                other.me.state.name);
         }
         if (me.map.findObject(duel.arbiter) !is null)
             me.map.removeObject(duel.arbiter);
         foreach (side; other is null ? [this] : [this, other])
         {
-            const enemy = side is this ? (other is null ? 0 : other.me.player.guid) : me.player.guid;
-            foreach (aura; side.me.player.auras.list.dup)
+            const enemy = side is this ? (other is null ? 0 : other.me.state.guid) : me.state.guid;
+            foreach (aura; side.me.state.auras.list.dup)
                 if (!aura.positive && aura.caster == enemy)
                     side.me.auras.removeAura(aura);
-            side.me.player.values.set!PLAYER_DUEL_ARBITER(0UL);
-            side.me.player.values.set!PLAYER_DUEL_TEAM(0u);
+            side.me.state.values.set!PLAYER_DUEL_ARBITER(0UL);
+            side.me.state.values.set!PLAYER_DUEL_TEAM(0u);
             duelToCreatures(side.me);
             side.duel = null;
             side.me.flushPlayerChanges();
@@ -314,7 +314,7 @@ unittest
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     anduin.read();
     auto me = anduin.session.character;
-    me.dueling.startDuel(me.player.guid);
+    me.dueling.startDuel(me.state.guid);
     assert(me.dueling.duel is null, "no side of a duel");
     assert(!opcodesOf(anduin.read()).canFind(Opcode.SMSG_DUEL_REQUESTED), "no request");
 }

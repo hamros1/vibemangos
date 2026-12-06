@@ -61,7 +61,7 @@ final class Queries
     {
         import dmangos.world.character.inventory : InventoryResult;
 
-        auto item = me.player.inventory[request.bag, request.slot];
+        auto item = me.state.inventory[request.bag, request.slot];
         if (item is null || item.proto is null || item.proto.details.pageText == 0)
             return me.bags.sendEquipError(InventoryResult.itemNotFound);
         me.deliver(imported!"dmangos.protocol.item".readItemOk(item.fullGuid));
@@ -127,14 +127,14 @@ final class Queries
         @Handles(Opcode.CMSG_PLAYED_TIME, WorldState.inWorld)
         void handlePlayedTime(const imported!"dmangos.protocol.query".ClientPlayedTime request)
         {
-            const progress = me.player.progress(me.secondsInWorld());
+            const progress = me.state.progress(me.secondsInWorld());
             me.send(ServerPlayedTime(progress.totalTime, progress.levelTime, request.show));
         }
     else
         @Handles(Opcode.CMSG_PLAYED_TIME, WorldState.inWorld)
         void handlePlayedTime()
         {
-            const progress = me.player.progress(me.secondsInWorld());
+            const progress = me.state.progress(me.secondsInWorld());
             me.send(ServerPlayedTime(progress.totalTime, progress.levelTime));
         }
 
@@ -159,7 +159,7 @@ final class Queries
             import dmangos.protocol.achievement : CriterionProgress, EarnedAchievement, inspectAchievements;
 
             auto other = players.onlinePlayer(request.guid);
-            if (other is null || other.player is null || other.achievements is null)
+            if (other is null || other.state is null || other.achievements is null)
                 return;
             EarnedAchievement[] earned;
             CriterionProgress[] progress;
@@ -175,14 +175,14 @@ final class Queries
         import dmangos.world.combat.relations : canAttack;
 
         auto other = players.onlinePlayer(request.guid);
-        if (other is null || other.player is null || other.map !is me.map)
+        if (other is null || other.state is null || other.map !is me.map)
             return;
-        const a = me.player.position, b = other.player.position;
+        const a = me.state.position, b = other.state.position;
         if (a.distanceSq(b) > 28.0f ^^ 2)
             return;
         // 2.4.3: anyone not hostile, the other faction's too in a sanctuary (the cores' `CanAttack` only)
         if ((!imported!"dmangos.clientversion".isTbc
-                && env.clientData.teamForRace(me.player.race) != env.clientData.teamForRace(other.player.race))
+                && env.clientData.teamForRace(me.state.race) != env.clientData.teamForRace(other.state.race))
             || (other !is me && canAttack(me.melee.relatingNow(), other.melee.relatingNow(), env.clientData)))
             return;
         static if (imported!"dmangos.clientversion".isWotlk)
@@ -203,7 +203,7 @@ final class Queries
 
         InspectItem[19] items;
         foreach (ubyte slot; 0 .. 19)
-            if (const item = other.player.inventory.equipped(slot))
+            if (const item = other.state.inventory.equipped(slot))
             {
                 items[slot].entry = item.entry;
                 foreach (k; 0 .. 12)
@@ -212,9 +212,9 @@ final class Queries
                 items[slot].creator = item.values.get!ITEM_FIELD_CREATOR;
                 items[slot].seed = cast(uint) item.values.get!ITEM_FIELD_PROPERTY_SEED;
             }
-        return wotlkInspectTalent(guid, other.player.values.get!PLAYER_CHARACTER_POINTS1,
-            imported!"dmangos.world.character.talenthandlers".talentRanks(env.clientData, other.player),
-            imported!"dmangos.world.character.talenthandlers".glyphsOf(other.player), items);
+        return wotlkInspectTalent(guid, other.state.values.get!PLAYER_CHARACTER_POINTS1,
+            imported!"dmangos.world.character.talenthandlers".talentRanks(env.clientData, other.state),
+            imported!"dmangos.world.character.talenthandlers".glyphsOf(other.state), items);
     }
 
     /**
@@ -227,7 +227,7 @@ final class Queries
         import std.algorithm : sort;
 
         auto bytes = new ubyte[61];
-        const classMask = 1u << (other.player.classId - 1);
+        const classMask = 1u << (other.state.classId - 1);
         uint[3] tabs;
         foreach (ref tab; env.clientData.talentTabs.rows)
             if ((tab.classMask & classMask) && tab.tabPage < 3)
@@ -247,7 +247,7 @@ final class Queries
                     if (spell)
                         ranks = cast(uint) k + 1;
                 foreach_reverse (k; 0 .. ranks)
-                    if (t.rankId[k] && other.player.hasSpell(t.rankId[k]))
+                    if (t.rankId[k] && other.state.hasSpell(t.rankId[k]))
                     {
                         const bit = position + k, at = bit / 7 * 8 + bit % 7;
                         if (at / 8 < bytes.length)

@@ -152,7 +152,7 @@ unittest
         auto me = c.session.character;
         const frostbolt = w.context.data.spells.spell(116);
         const before = me.spells.spellCritOf(frostbolt);
-        me.player.values.set!UNIT_FIELD_STAT0(Stat.intellect, me.player.values.get!UNIT_FIELD_STAT0(Stat.intellect) + 595);
+        me.state.values.set!UNIT_FIELD_STAT0(Stat.intellect, me.state.values.get!UNIT_FIELD_STAT0(Stat.intellect) + 595);
         return 595 / (me.spells.spellCritOf(frostbolt) - before);
     }
     assert(isClose(perPercent(PlayerClass.mage, 1, 1), 59.5f, 1e-3), "a mage: 59.5");
@@ -213,7 +213,7 @@ unittest
     auto warrior = w.character(1, "Tank", PlayerClass.warrior, 60, []);
     auto mage = w.character(2, "Robe", PlayerClass.mage, 60, []);
     auto tankSession = warrior.session.character, robeSession = mage.session.character;
-    const tank = tankSession.player.guid, robe = robeSession.player.guid;
+    const tank = tankSession.state.guid, robe = robeSession.state.guid;
     auto loot = new Loot(9, (ulong guid) => guid == tank ? cast(Looter) tankSession
         : guid == robe ? cast(Looter) robeSession : null);
     loot.rule = LootRule.needBeforeGreed;

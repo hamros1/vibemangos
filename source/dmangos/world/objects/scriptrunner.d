@@ -277,7 +277,7 @@ final class ObjectScripts
         bool hostHasItem(EntityRef player, uint item)
         {
             auto session = world.onlinePlayer(player.guid);
-            return session !is null && session.player !is null && session.player.inventory.count(item, false) > 0;
+            return session !is null && session.state !is null && session.state.inventory.count(item, false) > 0;
         }
 
         uint hostRandom(uint below)
@@ -450,7 +450,7 @@ final class ObjectScripts
             if (auto creature = map.creatureAt(caster.guid))
                 return creature.ai.castFor(map, spell, target.guid, true);
             auto session = world.onlinePlayer(caster.guid);
-            if (session is null || session.player is null || session.currentMap !is map)
+            if (session is null || session.state is null || session.currentMap !is map)
                 return ActionResult.notHere;
             const info = env.worldData.spells.spell(spell);
             if (info is null)

@@ -501,7 +501,7 @@ final class Honor
     /// Loads the honor rows and the honor columns, at login or arrival.
     package(dmangos.world) void load()
     {
-        const loaded = env.worldDatabase.loadHonor(me.player.lowGuid);
+        const loaded = env.worldDatabase.loadHonor(me.state.lowGuid);
         honorStored = loaded.columns;
         honorPoints = null;
         foreach (ref p; loaded.points)
@@ -519,7 +519,7 @@ final class Honor
                 added ~= p.record;
                 p.saved = true;
             }
-        env.worldDatabase.saveHonor(me.player.lowGuid, honorStored, added);
+        env.worldDatabase.saveHonor(me.state.lowGuid, honorStored, added);
     }
 
     /**
@@ -533,7 +533,7 @@ final class Honor
             return;
         HonorPointRecord r;
         r.victimType = victimType;
-        r.victim = victimType ? victim : me.player.lowGuid;
+        r.victim = victimType ? victim : me.state.lowGuid;
         r.honor = honor;
         r.date = honorDay(honorToday());
         r.type = type;
@@ -659,7 +659,7 @@ final class Honor
      */
     package(dmangos.world) void rewardForPlayer(typeof(me) victim, uint groupSize)
     {
-        if (victim is null || victim is me || victim.player is null)
+        if (victim is null || victim is me || victim.state is null)
             return;
         rewardForPlayer(victim.honor.describeHonorVictim(), groupSize);
     }
@@ -668,24 +668,24 @@ final class Honor
     {
         // Patch 2.4.0: "Players that have the resurrection sickness debuff will be worth no honor."
         enum uint resurrectionSickness = 15007;
-        const noCredit = me.player.auras.find(spellHonorlessTarget) !is null
-            || me.player.auras.has(imported!"dmangos.world.spells.ids".AuraType.noPvpCredit)
-            || (imported!"dmangos.clientversion".isTbc && me.player.auras.find(resurrectionSickness) !is null);
-        return HonorVictim(me.player.guid, me.player.level, me.player.race, honorRank.rank, honorRank.visualRank,
-            noCredit, me.player.position);
+        const noCredit = me.state.auras.find(spellHonorlessTarget) !is null
+            || me.state.auras.has(imported!"dmangos.world.spells.ids".AuraType.noPvpCredit)
+            || (imported!"dmangos.clientversion".isTbc && me.state.auras.find(resurrectionSickness) !is null);
+        return HonorVictim(me.state.guid, me.state.level, me.state.race, honorRank.rank, honorRank.visualRank,
+            noCredit, me.state.position);
     }
 
     private void rewardForPlayer(const HonorVictim victim, uint groupSize)
     {
-        if (victim.honorless || victim.guid == me.player.guid
-            || env.clientData.teamForRace(victim.race) == env.clientData.teamForRace(me.player.race))
+        if (victim.honorless || victim.guid == me.state.guid
+            || env.clientData.teamForRace(victim.race) == env.clientData.teamForRace(me.state.race))
             return;
-        if (isGray(me.player.level, victim.level))
+        if (isGray(me.state.level, victim.level))
             return;
         static if (imported!"dmangos.clientversion".isTbc)
-            const points = tbcHonorableKillPoints(me.player.level, victim.level, groupSize, me.map.random);
+            const points = tbcHonorableKillPoints(me.state.level, victim.level, groupSize, me.map.random);
         else
-            const points = honorableKillPoints(me.player.level, victim.level, victim.visualRank,
+            const points = honorableKillPoints(me.state.level, victim.level, victim.visualRank,
                 killsTodayOf(cast(uint) victim.guid), groupSize);
         addPoints(points, HonorType.honorable, 4, cast(uint) victim.guid, victim.guid, victim.rank);
     }
@@ -703,9 +703,9 @@ final class Honor
         if (victim.auras.find(spellHonorlessTarget) !is null)
             return;
         const flagged = (victim.values.get!UNIT_FIELD_FLAGS & UnitFlags.pvp) != 0;
-        const gray = isGray(me.player.level, victim.values.get!UNIT_FIELD_LEVEL);
+        const gray = isGray(me.state.level, victim.values.get!UNIT_FIELD_LEVEL);
         if (victim.template_.civilian && flagged && gray && isEnemy(victim.ai.relatingOf(), me.melee.relatingNow(), env.clientData))
-            addPoints(dishonorableKillPoints(me.player.level), HonorType.dishonorable, 3,
+            addPoints(dishonorableKillPoints(me.state.level), HonorType.dishonorable, 3,
                 victim.template_.entry, victim.guid, 0);
         else if (victim.template_.racialLeader)
             addPoints(racialLeaderHonor, HonorType.honorable, 3, victim.template_.entry, victim.guid, 19);
@@ -717,7 +717,7 @@ final class Honor
      */
     package(dmangos.world) void playerKilledByMe(typeof(me) victim)
     {
-        if (victim !is null && victim !is me && victim.player !is null)
+        if (victim !is null && victim !is me && victim.state !is null)
             playerKilledByMe(victim.honor.describeHonorVictim());
     }
 
@@ -733,23 +733,23 @@ final class Honor
 
         if (isArena(battlegroundOfMap(mapId)))
             return; // 2.4.3's arenas give no honor (CMaNGOS-tbc `RewardHonor`: "do not add honor in arenas")
-        auto group = groups.of(me.player.guid);
+        auto group = groups.of(me.state.guid);
         if (group is null)
             return rewardForPlayer(victim, 1);
         typeof(me)[] near;
         const v = victim.position;
         foreach (ref slot; group.members)
             if (auto member = players.onlinePlayer(slot.guid))
-                if (member.player !is null && member.map !is null && member.map.id == mapId
+                if (member.state !is null && member.map !is null && member.map.id == mapId
                     && member.map.instanceId == instance)
                 {
-                    const p = member.player.position;
+                    const p = member.state.position;
                     if (p.distanceSq(v) <= groupXpDistance ^^ 2
-                        && (member.player.deathState == DeathState.alive || member is me))
+                        && (member.state.deathState == DeathState.alive || member is me))
                         near ~= member;
                 }
         foreach (member; near)
-            if (member.player.deathState == DeathState.alive)
+            if (member.state.deathState == DeathState.alive)
                 member.honor.rewardForPlayer(victim, cast(uint) near.length);
     }
 
@@ -764,7 +764,7 @@ final class Honor
         honorRank_ = rankOf(rp);
         if (honorRank_.visualRank > 0 && honorRank_.rank > honorStored.highestRank)
             honorStored.highestRank = honorRank_.rank;
-        ref v = me.player.values;
+        ref v = me.state.values;
         static if (imported!"dmangos.clientversion".isTbc)
         {
             // 2.4.3 has no weekly ranks: its fields show the kills and the honor of today and yesterday, and the
@@ -778,7 +778,7 @@ final class Honor
             // The highest rank ever reached gives its title (patch 2.0.1: "Players may display their highest
             // lifetime rank title").
             import dmangos.world.data.clientdata : Team;
-            const horde = env.clientData.teamForRace(me.player.race) == Team.horde;
+            const horde = env.clientData.teamForRace(me.state.race) == Team.horde;
             if (const bit = rankTitleBit(cast(ubyte) honorStored.highestRank, horde))
                 honorStored.knownTitles |= 1UL << bit;
             v.set!PLAYER__FIELD_KNOWN_TITLES(honorStored.knownTitles);
@@ -821,7 +821,7 @@ final class Honor
         auto plr = me.selectedCharacter(true);
         if (plr is null)
             return true;
-        me.blueSystemMessage(format!"Adding %u honor to player %s."(amount, plr.player.name));
+        me.blueSystemMessage(format!"Adding %u honor to player %s."(amount, plr.state.name));
         plr.greenSystemMessage(format!"You have had %u honor points added to your character."(amount));
         plr.honor.addPoints(amount, HonorType.honorable);
         return true;
@@ -836,7 +836,7 @@ final class Honor
         auto plr = me.selectedCharacter(true);
         if (plr is null)
             return true;
-        me.blueSystemMessage(format!"Adding %u kills to player %s."(amount, plr.player.name));
+        me.blueSystemMessage(format!"Adding %u kills to player %s."(amount, plr.state.name));
         plr.greenSystemMessage(format!"You have had %u honor kills added to your character."(amount));
         return true;
     }
@@ -861,7 +861,7 @@ final class Honor
             return true;
         }
         points *= 10;
-        const guid = me.player.values.get!UNIT_FIELD_TARGET;
+        const guid = me.state.values.get!UNIT_FIELD_TARGET;
         if (guid == 0)
         {
             me.redSystemMessage("A selection of a unit or player is required.");
@@ -893,15 +893,15 @@ final class Honor
     {
         import dmangos.world.combat.relations : canAttack;
 
-        auto other = request.guid == me.player.guid ? me : players.onlinePlayer(request.guid);
-        if (other is null || other.player is null || other.map !is me.map)
+        auto other = request.guid == me.state.guid ? me : players.onlinePlayer(request.guid);
+        if (other is null || other.state is null || other.map !is me.map)
             return;
-        const p = me.player.position, q = other.player.position;
+        const p = me.state.position, q = other.state.position;
         if (p.distanceSq2d(q) > 28.0f ^^ 2)
             return;
         if (other !is me && canAttack(me.melee.relatingNow(), other.melee.relatingNow(), env.clientData))
             return;
-        me.deliver(imported!"dmangos.protocol.battleground".inspectHonorStats(request.guid, other.player.values,
+        me.deliver(imported!"dmangos.protocol.battleground".inspectHonorStats(request.guid, other.state.values,
             cast(ubyte) rankInfo(cast(ubyte) other.honor.honorStored.highestRank).visualRank));
     }
 }

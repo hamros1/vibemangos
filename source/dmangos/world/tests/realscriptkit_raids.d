@@ -98,7 +98,7 @@ final class Scene
             const ok = me.travel.teleportTo(mapId, to, null, k == 0 || instance == 0 ? uint.max : instance, true);
             assert(ok, format!"hero %s not let into map %s"(k, mapId));
             if (mapId == 0)
-                hero.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.player.guid, 0, 0));
+                hero.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.state.guid, 0, 0));
             else
                 hero.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
             if (k == 0)
@@ -106,7 +106,7 @@ final class Scene
                 instance = me.instanceId;
                 map.random.seed(seed); // the copy's rolls the same at every run
             }
-            assert(me.player.mapId == mapId && me.instanceId == instance, "not there");
+            assert(me.state.mapId == mapId && me.instanceId == instance, "not there");
             note(hero.read(), k == 0); // what met it as it came (a boss that saw it: its aggro line)
             heroes ~= hero;
         }
@@ -128,7 +128,7 @@ final class Scene
         stayWith = null;
         foreach (ref session; heroes)
         {
-            auto previous = session.session.character.player;
+            auto previous = session.session.character.state;
             const ref data = previous.data;
             session = w.character(data.guid, data.name, data.classId, data.level, [], data.race);
             auto next = session.session.character;
@@ -142,7 +142,7 @@ final class Scene
 
     Player hero(size_t k = 0)
     {
-        return heroes[k].session.character.player;
+        return heroes[k].session.character.state;
     }
 
     UnitRef heroUnit(size_t k = 0)
@@ -155,7 +155,7 @@ final class Scene
     {
         foreach (ref h; heroes)
         {
-            auto p = h.session.character.player;
+            auto p = h.session.character.state;
             if (!p.alive)
             {
                 if (!deaths.canFind!(d => d[0] == p.guid))
@@ -216,7 +216,7 @@ final class Scene
         to.x += 2;
         to.y += k;
         me.travel.teleportTo(mapId, to, null, instance, true);
-        heroes[k].write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.player.guid, 0, 0));
+        heroes[k].write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.state.guid, 0, 0));
     }
 
     /// Character `k` moved (a teleport on the map) to `at` itself.
@@ -396,7 +396,7 @@ final class Scene
             auto to = at;
             to.y += k;
             me.travel.teleportTo(mapId, to, null, instance, true);
-            h.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.player.guid, 0, 0));
+            h.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.state.guid, 0, 0));
         }
         listen();
     }
@@ -580,7 +580,7 @@ final class Scene
         assert(entry !is null && entry.mapId == mapId, format!"no area trigger %s on map %s"(id, mapId));
         auto me = heroes[0].session.character;
         me.travel.teleportTo(mapId, Position(entry.x, entry.y, entry.z), null, instance, true);
-        heroes[0].write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.player.guid, 0, 0));
+        heroes[0].write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.state.guid, 0, 0));
         listen();
         import dmangos.bytes : ByteWriter;
 
@@ -640,7 +640,7 @@ final class Scene
 
         auto me = heroes[0].session.character;
         Item carried;
-        foreach (item; me.player.inventory.all())
+        foreach (item; me.state.inventory.all())
             if (item.entry == entry && isInventoryPos(item.bagSlot, item.slot))
             {
                 carried = item;
@@ -664,7 +664,7 @@ final class Scene
             }
         const before = casts.length;
         note(packets);
-        if (result == 255 && casts[before .. $].canFind!(c => c.caster == me.player.guid))
+        if (result == 255 && casts[before .. $].canFind!(c => c.caster == me.state.guid))
             result = 0; // it began (or went): no result is sent for a cast that goes
         return result;
     }
@@ -720,10 +720,10 @@ final class Scene
         auto me = hero.session.character;
         assert(me.travel.teleportTo(mapId, at, null, uint.max, true), format!"hero not let onto map %s"(mapId));
         if (mapId == 0)
-            hero.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.player.guid, 0, 0));
+            hero.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.state.guid, 0, 0));
         else
             hero.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
-        assert(me.player.mapId == mapId, "not there");
+        assert(me.state.mapId == mapId, "not there");
         instance = me.instanceId;
         map.random.seed(seed);
         hero.read();
@@ -734,7 +734,7 @@ final class Scene
     /// The first character's state in `quest` (`QuestState.none` if it has none).
     imported!"dmangos.world.character.quests".QuestState questState(uint quest)
     {
-        if (auto q = quest in heroes[0].session.character.player.questStatus)
+        if (auto q = quest in heroes[0].session.character.state.questStatus)
             return q.status;
         return imported!"dmangos.world.character.quests".QuestState.none;
     }
@@ -758,7 +758,7 @@ final class Scene
                 return;
             const id = prev < 0 ? -prev : prev;
             if (prev > 0)
-                me.player.questStatus[id] = QuestStatus(id, QuestState.none, true);
+                me.state.questStatus[id] = QuestStatus(id, QuestState.none, true);
             if (const p = w.context.data.quests.quest(id))
             {
                 rewarded(p.prevQuestId, depth + 1);
@@ -793,7 +793,7 @@ final class Scene
         assert(q !is null, format!"no quest %s"(quest));
         me.quests.add(*q);
         if (complete)
-            me.player.questStatus[quest].status = QuestState.complete;
+            me.state.questStatus[quest].status = QuestState.complete;
         listen();
     }
 

@@ -39,7 +39,7 @@ unittest
     void move(Position p)
     {
         me.travel.teleportTo(0, p, null, 0, true);
-        who.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.player.guid, 0, 0));
+        who.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.state.guid, 0, 0));
     }
     Creature near(Position p, uint entry, float range = 8)
     {
@@ -96,13 +96,13 @@ unittest
             move(cultist.position);
             assert(me.gmActions.giveItem(22484,7,true,false));
             gossip(cultist);
-            assert(me.player.inventory.count(22484) == 7 && cultist.alive);
+            assert(me.state.inventory.count(22484) == 7 && cultist.alive);
             assert(me.gmActions.giveItem(22484,1,true,false));
             gossip(cultist);
             step(400);
             auto boss = near(site.position,16143, 25);
-            assert(!me.player.inventory.count(22484) && boss !is null && !cultist.alive,
-                format!"site %s boss %s, runes %s, summoned %s, engineer alive %s, option %s, cast result %s, player alive %s, fighting %s"(site.spawn,bosses,me.player.inventory.count(22484),boss !is null,cultist.alive,offered,castResult,me.player.alive,me.player.inCombat));
+            assert(!me.state.inventory.count(22484) && boss !is null && !cultist.alive,
+                format!"site %s boss %s, runes %s, summoned %s, engineer alive %s, option %s, cast result %s, player alive %s, fighting %s"(site.spawn,bosses,me.state.inventory.count(22484),boss !is null,cultist.alive,offered,castResult,me.state.alive,me.state.inCombat));
             gossip(cultist);
             kill(boss);
             ++bosses;

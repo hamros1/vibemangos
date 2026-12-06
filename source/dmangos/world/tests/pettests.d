@@ -139,11 +139,11 @@ unittest
     auto pet = session.pets.ownPet;
     auto orc = thrall.session.character;
     auto map = context.map(0);
-    dealDamage(map.unit(orc.player.guid), map.unitOf(pet), 1, Blow.spell());
+    dealDamage(map.unit(orc.state.guid), map.unitOf(pet), 1, Blow.spell());
     assert(!orc.pvp.isPvP, "an unflagged owner's pet: no flag");
     client.write(Opcode.CMSG_TOGGLE_PVP, null);
     assert(session.pvp.isPvP && (pet.values.get!UNIT_FIELD_FLAGS & imported!"dmangos.world.core.defines".UnitFlags.pvp));
-    dealDamage(map.unit(orc.player.guid), map.unitOf(pet), 1, Blow.spell());
+    dealDamage(map.unit(orc.state.guid), map.unitOf(pet), 1, Blow.spell());
     assert(orc.pvp.isPvP && orc.pvp.isPvPContested, "a flagged owner's pet: its attacker flagged and contested");
 }
 
@@ -714,8 +714,8 @@ unittest
     const petCell = cellKeyAt(pet.position.x, pet.position.y);
     foreach (map; [oldRegion, newRegion])
         map.replicaCreated(home.nodeId, petCell, pet.guid, encodeState(pet, 0));
-    const playerGuid = hunter.player.guid;
-    newRegion.replicaCreated(home.nodeId, cellKeyAt(start.x, start.y), playerGuid, encodePlayerState(hunter.player, 0));
+    const playerGuid = hunter.state.guid;
+    newRegion.replicaCreated(home.nodeId, cellKeyAt(start.x, start.y), playerGuid, encodePlayerState(hunter.state, 0));
     here.replicaCreated(first.nodeId, cell, guid, encodeState(target, 0));
 
     ByteWriter command;
@@ -762,15 +762,15 @@ unittest
 
     auto opponent = loggedIn(second, db, 9, "Anduin", at);
     auto defender = opponent.session.character;
-    const enemy = defender.player.guid;
+    const enemy = defender.state.guid;
     apart(home, hunter, pet, defender);
-    const flags = defender.player.values.get!UNIT_FIELD_FLAGS;
-    defender.player.values.set!UNIT_FIELD_FLAGS(flags | UnitFlags.pvp);
-    here.replicaCreated(second.nodeId, cell, enemy, encodePlayerState(defender.player, 0));
-    defender.player.values.set!UNIT_FIELD_FLAGS(flags & ~UnitFlags.pvp); // the pet's node still sees the flag
-    defender.player.values.set!UNIT_FIELD_MAXHEALTH(100u);
-    defender.player.values.set!UNIT_FIELD_HEALTH(100u);
-    defender.player.stats.resistances[0] = 0;
+    const flags = defender.state.values.get!UNIT_FIELD_FLAGS;
+    defender.state.values.set!UNIT_FIELD_FLAGS(flags | UnitFlags.pvp);
+    here.replicaCreated(second.nodeId, cell, enemy, encodePlayerState(defender.state, 0));
+    defender.state.values.set!UNIT_FIELD_FLAGS(flags & ~UnitFlags.pvp); // the pet's node still sees the flag
+    defender.state.values.set!UNIT_FIELD_MAXHEALTH(100u);
+    defender.state.values.set!UNIT_FIELD_HEALTH(100u);
+    defender.state.stats.resistances[0] = 0;
     command.clear();
     command.put(pet.guid);
     command.put(actionButton(CommandState.attack, ActiveState.command));
@@ -779,16 +779,16 @@ unittest
     pet.ai.update(here, 2000);
     assert(swings.length == 4 && swings[3].target == enemy);
     second.remoteSpells.creatureSwingArrived(home.nodeId, swings[3]);
-    assert(defender.player.values.get!UNIT_FIELD_HEALTH == 100 && replies.length == 2);
+    assert(defender.state.values.get!UNIT_FIELD_HEALTH == 100 && replies.length == 2);
 
-    defender.player.values.set!UNIT_FIELD_FLAGS(flags | UnitFlags.pvp);
-    defender.player.values.setByte!UNIT_FIELD_BYTES_1(0, 1);
+    defender.state.values.set!UNIT_FIELD_FLAGS(flags | UnitFlags.pvp);
+    defender.state.values.setByte!UNIT_FIELD_BYTES_1(0, 1);
     pet.ai.update(here, 2000);
     assert(swings.length == 5);
     newRegion.random.seed(20_261_121);
     second.remoteSpells.creatureSwingArrived(home.nodeId, swings[4]);
     second.remoteSpells.creatureSwingArrived(home.nodeId, swings[4]);
-    assert(defender.player.values.get!UNIT_FIELD_HEALTH == 84 && replies.length == 3 && replies[2].targetPvP);
+    assert(defender.state.values.get!UNIT_FIELD_HEALTH == 84 && replies.length == 3 && replies[2].targetPvP);
     home.remoteSpells.creatureSwingArrived(second.nodeId, replies[2]);
     assert(hunter.pvp.isPvP && hunter.pvp.isPvPContested, "the pet's owner receives the PvP flag and contested status");
 }
@@ -862,7 +862,7 @@ unittest
             client.write(Opcode.CMSG_TOGGLE_PVP, cast(const(ubyte)[]) [1]);
             assert(attacker.values.get!UNIT_FIELD_FLAGS & UnitFlags.pvp);
         }
-        const controller = player.player.guid;
+        const controller = player.state.guid;
         assert(attacker.meleeController == controller && highGuidOf(attacker.guid) == HighGuid.unit);
         attacker.values.set!UNIT_FIELD_MINDAMAGE(8.0f);
         attacker.values.set!UNIT_FIELD_MAXDAMAGE(8.0f);
@@ -880,7 +880,7 @@ unittest
         const attackCell = cellKeyAt(attacker.position.x, attacker.position.y);
         foreach (remote; [oldRegion, newRegion])
             remote.replicaCreated(home.nodeId, attackCell, attacker.guid, encodeState(attacker, 0));
-        newRegion.replicaCreated(home.nodeId, cellKeyAt(start.x, start.y), controller, encodePlayerState(player.player, 0));
+        newRegion.replicaCreated(home.nodeId, cellKeyAt(start.x, start.y), controller, encodePlayerState(player.state, 0));
         here.replicaCreated(first.nodeId, cell, guid, encodeState(target, 0));
 
         void commandAttack(ulong enemy)
@@ -943,9 +943,9 @@ unittest
         auto opponent = loggedIn(second, db, 9, "Anduin", at);
         opponent.write(Opcode.CMSG_TOGGLE_PVP, cast(const(ubyte)[]) [1]);
         auto enemy = opponent.session.character;
-        const enemyGuid = enemy.player.guid;
+        const enemyGuid = enemy.state.guid;
         apart(home, player, attacker, enemy);
-        here.replicaCreated(second.nodeId, cell, enemyGuid, encodePlayerState(enemy.player, 0));
+        here.replicaCreated(second.nodeId, cell, enemyGuid, encodePlayerState(enemy.state, 0));
         if (charm)
             commandAttack(enemyGuid);
         else
@@ -976,9 +976,9 @@ unittest
             assert(here.findObject(attacker.guid) is null);
             newRegion.replicaRemoved(home.nodeId, attacker.guid);
         }
-        const health = enemy.player.values.get!UNIT_FIELD_HEALTH;
+        const health = enemy.state.values.get!UNIT_FIELD_HEALTH;
         second.remoteSpells.creatureSwingArrived(home.nodeId, swings[4]);
-        assert(enemy.player.values.get!UNIT_FIELD_HEALTH == health && replies.length == 3);
+        assert(enemy.state.values.get!UNIT_FIELD_HEALTH == health && replies.length == 3);
     }
 }
 
@@ -1278,7 +1278,7 @@ unittest
     // Beyond the pet, away from Rexxar: the pet in its area (3 yards), Rexxar out of it.
     import std.math : sqrt;
 
-    const by = pet.position, me = session.player.position;
+    const by = pet.position, me = session.state.position;
     float dx = by.x - me.x, dy = by.y - me.y;
     const apart = sqrt(dx * dx + dy * dy);
     if (apart < 0.5f)
@@ -1289,10 +1289,10 @@ unittest
         0, 0);
     const cx = caster.position.x - me.x, cy = caster.position.y - me.y;
     assert(cx * cx + cy * cy > 3.2f * 3.2f, "Rexxar out of its area");
-    const petHealth = pet.values.get!UNIT_FIELD_HEALTH, playerHealth = session.player.values.get!UNIT_FIELD_HEALTH;
-    assert(caster.ai.castFor(map, torch, session.player.guid, true) == ActionResult.ok);
+    const petHealth = pet.values.get!UNIT_FIELD_HEALTH, playerHealth = session.state.values.get!UNIT_FIELD_HEALTH;
+    assert(caster.ai.castFor(map, torch, session.state.guid, true) == ActionResult.ok);
     assert(pet.values.get!UNIT_FIELD_HEALTH < petHealth, "the pet beside it struck");
-    assert(session.player.values.get!UNIT_FIELD_HEALTH == playerHealth, "the player it was cast at, five yards off, not");
+    assert(session.state.values.get!UNIT_FIELD_HEALTH == playerHealth, "the player it was cast at, five yards off, not");
 }
 
 /**
@@ -1335,7 +1335,7 @@ unittest
     // Beyond the pet, away from Rexxar: the pet in its area (3 yards), Rexxar out of it.
     import std.math : sqrt;
 
-    const by = pet.position, me = session.player.position;
+    const by = pet.position, me = session.state.position;
     float dx = by.x - me.x, dy = by.y - me.y;
     const apart = sqrt(dx * dx + dy * dy);
     if (apart < 0.5f)
@@ -1346,10 +1346,10 @@ unittest
         0, 0);
     const cx = caster.position.x - me.x, cy = caster.position.y - me.y;
     assert(cx * cx + cy * cy > 3.2f * 3.2f, "Rexxar out of its area");
-    const petHealth = pet.values.get!UNIT_FIELD_HEALTH, playerHealth = session.player.values.get!UNIT_FIELD_HEALTH;
-    assert(caster.ai.castFor(map, torch, session.player.guid, true) == ActionResult.ok);
+    const petHealth = pet.values.get!UNIT_FIELD_HEALTH, playerHealth = session.state.values.get!UNIT_FIELD_HEALTH;
+    assert(caster.ai.castFor(map, torch, session.state.guid, true) == ActionResult.ok);
     assert(pet.values.get!UNIT_FIELD_HEALTH < petHealth, "the pet beside it struck");
-    assert(session.player.values.get!UNIT_FIELD_HEALTH == playerHealth, "the player it was cast at, five yards off, not");
+    assert(session.state.values.get!UNIT_FIELD_HEALTH == playerHealth, "the player it was cast at, five yards off, not");
 }
 
 /**
@@ -1466,10 +1466,10 @@ unittest
     assert(boar_ !is null);
     bool added;
     boar_.receiveAura(makeAura(context.data.spells.spell(ward), boar_.guid, 10, -1, true, [100, 0, 0]), map, added);
-    const myHealth = me.player.values.get!UNIT_FIELD_HEALTH, itsHealth = boar_.values.get!UNIT_FIELD_HEALTH;
+    const myHealth = me.state.values.get!UNIT_FIELD_HEALTH, itsHealth = boar_.values.get!UNIT_FIELD_HEALTH;
     me.spells.castSpell(context.data.spells.spell(bolt), SpellTargets(TargetFlags.unit, boar_.guid), true, 0);
     assert(boar_.values.get!UNIT_FIELD_HEALTH == itsHealth, "the boar not struck");
-    assert(me.player.values.get!UNIT_FIELD_HEALTH < myHealth, "the bolt back at Rexxar");
+    assert(me.state.values.get!UNIT_FIELD_HEALTH < myHealth, "the bolt back at Rexxar");
 }
 
 /// A player's crit with Plagueheart's set bonus (`MOD_CRITICAL_THREAT`: "your critical strikes cause 25% less threat")
@@ -1497,14 +1497,14 @@ unittest
     bonus.casting.applyAuraName[0] = AuraType.modCriticalThreat;
     bonus.miscValue[0] = 0x7F; // every school
     context.data.spells.spells[plagueheart] = bonus;
-    me.auras.add(makeAura(context.data.spells.spell(plagueheart), me.player.guid, 60, -1, true, [-25, 0, 0]));
+    me.auras.add(makeAura(context.data.spells.spell(plagueheart), me.state.guid, 60, -1, true, [-25, 0, 0]));
     uint threatOf(bool crit)
     {
         auto boar_ = context.summonCreature(map, boar, Position(-8945, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
         boar_.values.set!UNIT_FIELD_MAXHEALTH(100_000u);
         boar_.values.set!UNIT_FIELD_HEALTH(100_000u);
         dealDamage(me.unit, map.unitOf(boar_), 400, Blow.spell(4, crit));
-        return cast(uint) boar_.ai.threatOf(me.player.guid);
+        return cast(uint) boar_.ai.threatOf(me.state.guid);
     }
     const plain = threatOf(false), critical = threatOf(true);
     assert(plain == 400 && critical == 300, format!"a crit's threat a quarter less: %s, %s"(plain, critical));
@@ -1548,7 +1548,7 @@ unittest
         return 100_000 - boar_.values.get!UNIT_FIELD_HEALTH;
     }
     const plain = struck();
-    me.auras.add(makeAura(context.data.spells.spell(mightstone), me.player.guid, 60, -1, true, [100, 0, 0]));
+    me.auras.add(makeAura(context.data.spells.spell(mightstone), me.state.guid, 60, -1, true, [100, 0, 0]));
     const against = struck();
     assert(plain >= 30 && plain <= 45, format!"the bolt alone: %s"(plain));
     assert(against >= 130, format!"its bonus against the boar's type added: %s"(against));
@@ -1685,9 +1685,9 @@ unittest
     spell.casting.attributesEx3 |= spellAttrEx3AlwaysHit; // no miss to make the test a roll
     context.data.spells.spells[lightning] = spell;
     auto caster = context.summonCreature(map, boar, Position(-8945, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
-    const heroHealth = session.player.values.get!UNIT_FIELD_HEALTH, petHealth = pet.values.get!UNIT_FIELD_HEALTH;
-    assert(caster.ai.castFor(map, lightning, session.player.guid, true) == ActionResult.ok);
-    assert(session.player.values.get!UNIT_FIELD_HEALTH < heroHealth, "the player struck");
+    const heroHealth = session.state.values.get!UNIT_FIELD_HEALTH, petHealth = pet.values.get!UNIT_FIELD_HEALTH;
+    assert(caster.ai.castFor(map, lightning, session.state.guid, true) == ActionResult.ok);
+    assert(session.state.values.get!UNIT_FIELD_HEALTH < heroHealth, "the player struck");
     assert(pet.values.get!UNIT_FIELD_HEALTH < petHealth, "and the pet the chain jumped to");
 }
 
@@ -1704,11 +1704,11 @@ private void apart(imported!"dmangos.world.core.context".WorldContext context,
     import dmangos.world.objects.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
 
     enum uint players = 1, alliance = 2, horde = 4, monsters = 8, allianceTemplate = 901;
-    const own = owner.player.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+    const own = owner.state.values.get!UNIT_FIELD_FACTIONTEMPLATE;
     context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
         [[own, 2, 0, players | horde, horde, alliance | monsters, 0, 0, 0, 0, 0, 0, 0, 0],
         [allianceTemplate, 1, 0, players | alliance, alliance, horde | monsters, 0, 0, 0, 0, 0, 0, 0, 0]]),
         "FactionTemplate.dbc");
     controlled.factionTemplate = context.client.factionTemplates.lookup(own);
-    enemy.player.values.set!UNIT_FIELD_FACTIONTEMPLATE(allianceTemplate);
+    enemy.state.values.set!UNIT_FIELD_FACTIONTEMPLATE(allianceTemplate);
 }

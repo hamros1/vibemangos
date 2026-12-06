@@ -106,7 +106,7 @@ package(dmangos.world):
         auto box = cast(GameObject) me.map.findObject(guid);
         if (box is null || box.template_.type != typeMailbox)
             return false;
-        const a = me.player.position, b = box.position;
+        const a = me.state.position, b = box.position;
         return a.distanceSq(b) <= 10.0f ^^ 2;
     }
 
@@ -149,14 +149,14 @@ package(dmangos.world):
         const receiver = normalizePlayerName(receiverName) ? env.worldDatabase.characterGuid(receiverName) : 0;
         if (receiver == 0)
             return sendMailResult(0, MailAction.send, MailError.recipientNotFound);
-        if (receiver == me.player.lowGuid)
+        if (receiver == me.state.lowGuid)
             return sendMailResult(0, MailAction.send, MailError.cannotSendToSelf);
         // As money: a uint sum near uint.max would wrap, and a wrapped sum would pass this check for free.
         const cost = Copper(money) + Copper(postage * cast(uint)(itemGuids.length > 1 ? itemGuids.length : 1));
-        if (money > maxMailMoney || !me.player.canAfford(cost))
+        if (money > maxMailMoney || !me.state.canAfford(cost))
             return sendMailResult(0, MailAction.send, MailError.notEnoughMoney);
         const raceAccount = env.worldDatabase.characterRaceAccount(receiver);
-        if (env.clientData.teamForRace(cast(ubyte) raceAccount[0]) != env.clientData.teamForRace(me.player.race)
+        if (env.clientData.teamForRace(cast(ubyte) raceAccount[0]) != env.clientData.teamForRace(me.state.race)
             && !me.isStaff)
             return sendMailResult(0, MailAction.send, MailError.notYourTeam);
         if (env.worldDatabase.loadMail(receiver).length > 100)
@@ -173,9 +173,9 @@ package(dmangos.world):
             items ~= item;
         }
         sendMailResult(0, MailAction.send, MailError.ok);
-        me.player.pay(cost);
+        me.state.pay(cost);
         MailRecord mail;
-        mail.sender = me.player.lowGuid;
+        mail.sender = me.state.lowGuid;
         mail.receiver = receiver;
         mail.subject = subject;
         mail.money = money;
@@ -193,7 +193,7 @@ package(dmangos.world):
 
             auto record = item.record;
             mail.items ~= MailItem(record.guid, record.entry);
-            me.player.inventory.destroy(item.bagSlot, item.slot);
+            me.state.inventory.destroy(item.bagSlot, item.slot);
             record.bag = 0;
             env.worldDatabase.saveLooseItem(record, receiver);
         }
@@ -201,7 +201,7 @@ package(dmangos.world):
         // Anniversary realms deliver mail between characters on the same account immediately.
         const delay = items.length && raceAccount[1] != me.account.id ? env.settings.mailDeliveryDelay : 0;
         postMail(mail, delay);
-        info!"%s: '%s' mailed %s (items %s, %s copper, %s on delivery)"(me.remoteAddress, me.player.name,
+        info!"%s: '%s' mailed %s (items %s, %s copper, %s on delivery)"(me.remoteAddress, me.state.name,
             receiverName, mail.items, money, mail.cod);
     }
 
@@ -209,7 +209,7 @@ package(dmangos.world):
     MailRecord* deliveredMail(uint id)
     {
         auto found = env.worldDatabase.mailById(id);
-        if (found.isNull || found.get.receiver != me.player.lowGuid || found.get.deliverTime > env.unixTime)
+        if (found.isNull || found.get.receiver != me.state.lowGuid || found.get.deliverTime > env.unixTime)
             return null;
         auto mail = new MailRecord;
         *mail = found.get;
@@ -226,7 +226,7 @@ package(dmangos.world):
         import dmangos.protocol.mail : mailList, MailItemShown, MailShown;
 
         MailShown[] shown;
-        foreach (ref m; env.worldDatabase.loadMail(me.player.lowGuid))
+        foreach (ref m; env.worldDatabase.loadMail(me.state.lowGuid))
         {
             if (shown.length >= 50)
                 break;
@@ -261,7 +261,7 @@ package(dmangos.world):
         if (mail is null)
             return sendMailResult(request.id, MailAction.moneyTaken, MailError.internalError);
         sendMailResult(request.id, MailAction.moneyTaken, MailError.ok);
-        me.player.receive(Copper(mail.money));
+        me.state.receive(Copper(mail.money));
         mail.money = 0;
         env.worldDatabase.updateMail(*mail);
         me.flushInventory(true);
@@ -284,36 +284,36 @@ package(dmangos.world):
                     which++;
         if (mail is null || which >= mail.items.length)
             return sendMailResult(request.id, MailAction.itemTaken, MailError.internalError);
-        if (!me.player.canAfford(Copper(mail.cod)))
+        if (!me.state.canAfford(Copper(mail.cod)))
             return sendMailResult(request.id, MailAction.itemTaken, MailError.notEnoughMoney);
         const takenGuid = mail.items[which].guid;
         const record = env.worldDatabase.looseItem(takenGuid);
         const proto = record.isNull ? null : record.get.entry in env.worldData.items;
         if (proto is null)
             return sendMailResult(request.id, MailAction.itemTaken, MailError.internalError);
-        auto item = Item.load(record.get, proto, me.player.guid);
+        auto item = Item.load(record.get, proto, me.state.guid);
         ItemPosCount[] dest;
         ubyte bagSlot;
-        const result = me.player.inventory.canStore(nullBag, nullSlot, dest, item, false, bagSlot);
+        const result = me.state.inventory.canStore(nullBag, nullSlot, dest, item, false, bagSlot);
         if (result != InventoryResult.ok)
             return sendMailResult(request.id, MailAction.itemTaken, MailError.equipError, result);
         if (mail.cod)
         {
             MailRecord payment;
-            payment.sender = me.player.lowGuid;
+            payment.sender = me.state.lowGuid;
             payment.receiver = mail.sender;
             payment.subject = mail.subject;
             payment.money = mail.cod;
             payment.checked = mailCodPayment;
             postMail(payment, 0);
-            me.player.pay(Copper(mail.cod));
+            me.state.pay(Copper(mail.cod));
             mail.cod = 0;
         }
         // 2.4.3 and 3.3.5a: the taken item named by its low guid, which the client finds in the letter by
         // (`CGMailInfo::RemoveItem`, baaronz/decomp; CMaNGOS-tbc `HandleMailTakeItem`); 1.12 its entry.
         const count = item.count;
         const named = imported!"dmangos.clientversion".isTbc ? takenGuid : item.entry;
-        me.player.inventory.store(dest, item);
+        me.state.inventory.store(dest, item);
         mail.items = mail.items.remove(which);
         env.worldDatabase.updateMail(*mail);
         me.flushInventory(true);
@@ -367,7 +367,7 @@ package(dmangos.world):
         if (mail.messageType == 0 && mail.sender)
         {
             MailRecord back;
-            back.sender = me.player.lowGuid;
+            back.sender = me.state.lowGuid;
             back.receiver = mail.sender;
             back.subject = mail.subject;
             back.itemTextId = mail.itemTextId;
@@ -392,10 +392,10 @@ package(dmangos.world):
         if (mail is null || mail.itemTextId == 0)
             return sendMailResult(request.id, MailAction.madePermanent, MailError.internalError);
         ItemPosCount[] dest;
-        const result = me.player.inventory.canStoreNew(nullBag, nullSlot, dest, mailBodyItem, 1);
+        const result = me.state.inventory.canStoreNew(nullBag, nullSlot, dest, mailBodyItem, 1);
         if (result != InventoryResult.ok)
             return sendMailResult(request.id, MailAction.madePermanent, MailError.equipError, result);
-        if (auto letter = me.player.inventory.storeNew(dest, mailBodyItem))
+        if (auto letter = me.state.inventory.storeNew(dest, mailBodyItem))
         {
             letter.textId = mail.itemTextId;
             letter.values.set!ITEM_FIELD_CREATOR(ulong(mail.sender));
@@ -412,7 +412,7 @@ package(dmangos.world):
     {
         static if (imported!"dmangos.clientversion".isWotlk) // asked for by the letter (one of the player's own)
         {
-            auto letter = me.player.inventory.byGuid(request.item);
+            auto letter = me.state.inventory.byGuid(request.item);
             const textId = letter is null ? 0 : letter.textId;
             const text = textId ? env.worldDatabase.itemText(textId) : null;
             me.deliver(imported!"dmangos.protocol.mail".itemTextByItem(request.item, textId != 0, text));
@@ -430,7 +430,7 @@ package(dmangos.world):
     {
         const now = env.unixTime;
         bool unread;
-        foreach (ref m; env.worldDatabase.loadMail(me.player.lowGuid))
+        foreach (ref m; env.worldDatabase.loadMail(me.state.lowGuid))
             if (m.deliverTime <= now && !(m.checked & mailRead))
                 unread = true;
         me.deliver(imported!"dmangos.protocol.mail".queryNextMailTime(unread));

@@ -30,7 +30,7 @@ final class ScriptCredits
     void arrived(const ref ScriptQuestCredit credit)
     {
         auto player = players.onlinePlayer(credit.player);
-        if (player is null || player.player is null || player.transferring || !env.canWrite())
+        if (player is null || player.state is null || player.transferring || !env.canWrite())
             return;
         apply(player, credit);
     }

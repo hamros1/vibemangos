@@ -17,7 +17,7 @@ private void gargolmar(WorldData data, ClientData client, bool heroic)
     assert(boss.ai.behaviourName == "boss_watchkeeper_gargolmar", "Gargolmar has his database script");
     party.hit(boss, 1);
     party.waitUntil(() => party.heard(17502) || party.heard(17503) || party.heard(17504), 2, "his aggro line");
-    party.waitUntil(() => party.players[0].character.player.auras.find(heroic ? 36814 : 30641) !is null, 20, "Mortal Wound");
+    party.waitUntil(() => party.players[0].character.state.auras.find(heroic ? 36814 : 30641) !is null, 20, "Mortal Wound");
     party.waitUntil(() => party.sawCast(34645) && party.heard(17499), 30, "Bellowing Surge, and its line");
     party.waitUntil(() => party.sawCast(32154), 40, "Overpower");
     party.hit(boss, boss.values.get!UNIT_FIELD_HEALTH * 85 / 100);

@@ -40,9 +40,9 @@ unittest
     auto orc = w.character(202, "Victim", classWarriorId, 60, [], raceOrc);
     auto killer = cast(Character) human.session.character, victim = cast(Character) orc.session.character;
     killer.honor.rewardForPlayer(victim, 1);
-    assert(killer.player.values.get!PLAYER_FIELD_THIS_WEEK_CONTRIBUTION == 198);
+    assert(killer.state.values.get!PLAYER_FIELD_THIS_WEEK_CONTRIBUTION == 198);
     killer.honor.rewardForPlayer(victim, 1);
-    assert(killer.player.values.get!PLAYER_FIELD_THIS_WEEK_CONTRIBUTION == 198 + 178, "the second kill today: 90%");
+    assert(killer.state.values.get!PLAYER_FIELD_THIS_WEEK_CONTRIBUTION == 198 + 178, "the second kill today: 90%");
 }
 
 /**

@@ -300,13 +300,13 @@ package(dmangos.world):
         import dmangos.world.character.inventory : itemDynFlagUnlocked;
         import dmangos.world.character : Character;
 
-        auto item = me.player.inventory[request.bag, request.slot];
+        auto item = me.state.inventory[request.bag, request.slot];
         if (item is null)
             return me.bags.sendEquipError(InventoryResult.itemNotFound);
         const proto = item.entry in env.worldData.items;
         if (proto is null)
             return me.bags.sendEquipError(InventoryResult.itemNotFound);
-        if (proto.requiredLevel > me.player.level)
+        if (proto.requiredLevel > me.state.level)
             return me.bags.sendEquipError(EquipError(InventoryResult.lootCantLootThatNow, item));
         // A lock that needs picking (a `Lock.dbc` skill) stays shut.
         if (proto.details.lockId && !(item.values[ITEM_FIELD_FLAGS] & itemDynFlagUnlocked))
@@ -325,14 +325,14 @@ package(dmangos.world):
                 const inside = env.worldDatabase.loadGift(item.guid, entry, flags) ? entry in env.worldData.items : null;
                 if (inside is null)
                 {
-                    me.player.inventory.destroy(item.bagSlot, item.slot); // nothing known inside
+                    me.state.inventory.destroy(item.bagSlot, item.slot); // nothing known inside
                     env.worldDatabase.deleteGift(item.guid);
                     return me.flushInventory();
                 }
                 item.changeEntry(inside);
                 item.values.set!ITEM_FIELD_GIFTCREATOR(0UL);
                 item.values.set!ITEM_FIELD_FLAGS(flags);
-                me.player.inventory.setState(item, ItemState.changed);
+                me.state.inventory.setState(item, ItemState.changed);
                 env.worldDatabase.deleteGift(item.guid);
                 return me.flushInventory();
             }
@@ -360,8 +360,8 @@ package(dmangos.world):
             if (template_ is null)
                 return false;
             auto self = me;
-            auto loot = new Loot(me.player.guid, (ulong who) => who == self.player.guid ? cast(Looter) self : null);
-            loot.owners[me.player.guid] = true;
+            auto loot = new Loot(me.state.guid, (ulong who) => who == self.state.guid ? cast(Looter) self : null);
+            loot.owners[me.state.guid] = true;
             bool meets(uint condition)
             {
                 return me.npcs.conditionMet(condition);
@@ -374,7 +374,7 @@ package(dmangos.world):
 
             loot.fill(template_, env.worldData.loot, env.worldData.items, me.map.random, &meets, &allowed);
             foreach (it; loot.items)
-                if (me.player.guid in it.allowed)
+                if (me.state.guid in it.allowed)
                     storeLoot(it.itemId, it.count, it.randomPropertyId, true);
             return true;
         }
@@ -397,11 +397,11 @@ package(dmangos.world):
         if (loot is null)
         {
             auto self = me;
-            loot = new Loot(guid, (ulong who) => who == self.player.guid ? cast(Looter) self : null);
+            loot = new Loot(guid, (ulong who) => who == self.state.guid ? cast(Looter) self : null);
             loot.clock = () => env.unixTime;
             loot.clientType = ClientLootType.pickpocketing;
-            loot.owners[me.player.guid] = true;
-            loot.currentLooter = me.player.guid;
+            loot.owners[me.state.guid] = true;
+            loot.currentLooter = me.state.guid;
             loot.rule = LootRule.notGroup;
             const lootTemplate = milling ? env.worldData.loot.milling[item.entry]
                 : prospecting ? env.worldData.loot.prospecting[item.entry]
@@ -440,10 +440,10 @@ package(dmangos.world):
                     if (prospecting || milling)
                     {
                         uint used = 5;
-                        me.player.inventory.destroyCount(still, used);
+                        me.state.inventory.destroyCount(still, used);
                     }
                     else
-                        me.player.inventory.destroy(still.bagSlot, still.slot);
+                        me.state.inventory.destroy(still.bagSlot, still.slot);
                     me.flushInventory(true);
                 }
             };
@@ -465,14 +465,14 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_LOOT, WorldState.inWorld)
     void handleLoot(const ClientGuid request)
     {
-        if (me.player.deathState != DeathState.alive || me.transferring || !me.map.questSpawnVisible(me.player, request.guid))
+        if (me.state.deathState != DeathState.alive || me.transferring || !me.map.questSpawnVisible(me.state, request.guid))
             return;
-        if (me.player.values.getByte!UNIT_FIELD_BYTES_1(0) != 0)
+        if (me.state.values.getByte!UNIT_FIELD_BYTES_1(0) != 0)
             return sendLootError(request.guid, LootError.notStanding);
         // Bones whose insignia this player took (`removedInsignia`).
         if (auto bones = cast(imported!"dmangos.world.character.corpse".Corpse) me.map.findObject(request.guid))
         {
-            const a = me.player.position, b = bones.position;
+            const a = me.state.position, b = bones.position;
             if (a.distanceSq(b) > 10.0f ^^ 2)
                 return sendLootError(request.guid, LootError.tooFar);
             if (bones.loot is null)
@@ -492,8 +492,8 @@ package(dmangos.world):
             return;
         }
         const range = max(5.0f, creature.values.get!UNIT_FIELD_COMBATREACH + 4.0f / 3
-            + me.player.values.get!UNIT_FIELD_COMBATREACH);
-        const a = me.player.position, b = creature.position;
+            + me.state.values.get!UNIT_FIELD_COMBATREACH);
+        const a = me.state.position, b = creature.position;
         if (a.distanceSq(b) > range ^^ 2)
             return sendLootError(request.guid, LootError.tooFar);
         if (creature.alive || creature.loot is null)
@@ -534,7 +534,7 @@ package(dmangos.world):
         }
         if (item.quest)
             recheckQuestLoot(loot);
-        const type = item.slotTypeFor(me.player.guid, loot);
+        const type = item.slotTypeFor(me.state.guid, loot);
         if (item.blocked || type == LootSlotType.none
             || (type == LootSlotType.master && item.condition && !me.npcs.conditionMet(item.condition)))
             return loot.release(me);
@@ -546,8 +546,8 @@ package(dmangos.world):
     {
         import dmangos.world.character : Character;
 
-        bool changed = loot.recheckQuestLooter(me.player.guid, (const LootItem item) => me.quests.hasForItem(item.itemId));
-        if (loot.currentLooter && loot.currentLooter != me.player.guid)
+        bool changed = loot.recheckQuestLooter(me.state.guid, (const LootItem item) => me.quests.hasForItem(item.itemId));
+        if (loot.currentLooter && loot.currentLooter != me.state.guid)
             if (auto current = cast(Character) loot.find(loot.currentLooter))
                 changed |= loot.recheckQuestLooter(current.looterGuid,
                     (const LootItem item) => current.quests.hasForItem(item.itemId));
@@ -558,7 +558,7 @@ package(dmangos.world):
     /// The master's item conditions can be checked locally once their simulation arrives.
     void recheckRemoteMasterLoot(Loot loot)
     {
-        if (loot.masterStartsRemote && me.player.guid == loot.masterLooter)
+        if (loot.masterStartsRemote && me.state.guid == loot.masterLooter)
             loot.checkMasterConditions(&me.npcs.conditionMet);
     }
 
@@ -581,12 +581,12 @@ package(dmangos.world):
         auto loot = lootOf(request.loot);
         if (loot is null)
             return;
-        if (loot.rule != LootRule.masterLoot || me.player.guid != loot.masterLooter)
+        if (loot.rule != LootRule.masterLoot || me.state.guid != loot.masterLooter)
             return sendLootError(request.loot, LootError.didntKill);
         auto item = loot.itemInSlot(request.slot);
         if (item is null)
             return me.bags.sendEquipError(InventoryResult.itemNotFound);
-        if (item.remoteAward || item.slotTypeFor(me.player.guid, loot) != LootSlotType.master
+        if (item.remoteAward || item.slotTypeFor(me.state.guid, loot) != LootSlotType.master
             || (item.condition && !me.npcs.conditionMet(item.condition)))
             return sendLootError(request.loot, LootError.masterOther);
         if (auto target = cast(Character) loot.find(request.target))
@@ -662,7 +662,7 @@ package(dmangos.world):
         const now = env.unixTime;
         foreach (ref offer; snapshot.offers)
             if (offer.expires >= now && offer.node && offer.message.roll && offer.message.map == me.map.id
-                && offer.message.player == me.player.guid && offer.message.slot < maxLootItems)
+                && offer.message.player == me.state.guid && offer.message.slot < maxLootItems)
                 remoteLootOffers[RemoteLootKey(offer.message.loot, offer.message.slot)] = offer;
     }
 
@@ -756,7 +756,7 @@ package(dmangos.world):
             voteOnRemoteLoot(remoteLootOffers[key], RollVote.pass);
         else
             me.deliver(lootStartRoll(message.loot, message.slot, message.item,
-                message.randomProperty, map: me.player.mapId));
+                message.randomProperty, map: me.state.mapId));
     }
 
     package(dmangos.world) bool acceptRemoteLootAward(ushort node, const ref GroupLootRoll message, bool localDrop)
@@ -785,8 +785,8 @@ package(dmangos.world):
     {
         if (victim.lootRecipient)
             return;
-        auto group = groups.of(me.player.guid);
-        victim.setLootRecipient(me.player.guid, group is null ? 0 : group.id);
+        auto group = groups.of(me.state.guid);
+        victim.setLootRecipient(me.state.guid, group is null ? 0 : group.id);
     }
 
     /**
@@ -813,14 +813,14 @@ package(dmangos.world):
         // The killing blow, in the combat log (`PARTY_KILL`): to the killer and its group near the kill, when it
         // is the tapper's or of the tapper's group (CMaNGOS's `Unit::Kill`).
         {
-            auto group = groups.of(me.player.guid);
-            if (tapper is me || (group !is null && group is groups.of(tapper.player.guid)))
+            auto group = groups.of(me.state.guid);
+            if (tapper is me || (group !is null && group is groups.of(tapper.state.guid)))
             {
-                const kill = partyKillLog(me.player.guid, victim.guid);
+                const kill = partyKillLog(me.state.guid, victim.guid);
                 me.deliver(kill);
                 if (group !is null)
                     foreach (ref slot; group.members)
-                        if (slot.guid != me.player.guid)
+                        if (slot.guid != me.state.guid)
                             if (auto member = players.onlinePlayer(slot.guid))
                                 if (member.map is me.map && member.looting.atGroupRewardDistance(victim))
                                     member.deliver(kill);
@@ -835,7 +835,7 @@ package(dmangos.world):
     /// The experience of a kill, for the player alone or shared by its group.
     package(dmangos.world) void rewardAtKill(Creature victim)
     {
-        rewardCreatureExperience(context, me.map, victim, me.player.guid);
+        rewardCreatureExperience(context, me.map, victim, me.state.guid);
     }
 
     /// Another node's kill, shared with this player in its group (`KillShare`).
@@ -874,7 +874,7 @@ package(dmangos.world):
         if (const entry = env.clientData.maps.lookup(me.map.id))
             if (entry.isDungeon)
                 return true;
-        const a = me.player.position;
+        const a = me.state.position;
         return a.distanceSq(b) <= groupXpDistance ^^ 2;
     }
 
@@ -885,13 +885,13 @@ package(dmangos.world):
      */
     package void prepareBodyLoot(Creature victim)
     {
-        prepareBodyLootFor(context, me.map, victim, me.player.guid);
+        prepareBodyLootFor(context, me.map, victim, me.state.guid);
     }
 
     /// Who may loot: for loot at `at`, the members within reach of it (`setLootRightsFor`).
     package(dmangos.world) void setLootRights(Loot loot, Position at)
     {
-        setLootRightsFor(context, me.map, me.player.guid, loot, at);
+        setLootRightsFor(context, me.map, me.state.guid, loot, at);
     }
 
     // -----------------------------------------------------------------------
@@ -908,7 +908,7 @@ package(dmangos.world):
     package(dmangos.world) uint lootItemFits(uint entry, uint count, bool sendError)
     {
         ItemPosCount[] dest;
-        const result = me.player.inventory.canStoreNew(nullBag, nullSlot, dest, entry, count);
+        const result = me.state.inventory.canStoreNew(nullBag, nullSlot, dest, entry, count);
         if (result != InventoryResult.ok && sendError)
             me.bags.sendEquipError(EquipError(result, null, null, 0, entry));
         return result;
@@ -921,21 +921,21 @@ package(dmangos.world):
         scope imported!"dmangos.world.data.database".PickpocketRecord delegate() pocketCheckpoint = null)
     {
         ItemPosCount[] dest;
-        const result = me.player.inventory.canStoreNew(nullBag, nullSlot, dest, entry, count);
+        const result = me.state.inventory.canStoreNew(nullBag, nullSlot, dest, entry, count);
         if (result != InventoryResult.ok)
         {
             if (sendError)
                 me.bags.sendEquipError(EquipError(result, null, null, 0, entry));
             return result;
         }
-        auto item = me.player.inventory.storeNew(dest, entry, randomPropertyId); // (a suffix's negative too)
+        auto item = me.state.inventory.storeNew(dest, entry, randomPropertyId); // (a suffix's negative too)
         if (item is null)
             return InventoryResult.itemNotFound;
-        auto pushed = ServerItemPushResult(me.player.guid, 0, 0, 1, item.bagSlot, item.count == count ? item.slot
+        auto pushed = ServerItemPushResult(me.state.guid, 0, 0, 1, item.bagSlot, item.count == count ? item.slot
             : uint.max, item.entry, 0, cast(int) item.values[ITEM_FIELD_RANDOM_PROPERTIES_ID], count);
         static if (imported!"dmangos.clientversion".isTbc)
-            pushed.countHeld = me.player.inventory.count(item.entry);
-        if (auto group = groups.of(me.player.guid))
+            pushed.countHeld = me.state.inventory.count(item.entry);
+        if (auto group = groups.of(me.state.guid))
             group.broadcast(imported!"dmangos.protocol.packet".packet(pushed));
         else
             me.send(pushed);
@@ -949,7 +949,7 @@ package(dmangos.world):
     /// See `Looter.receiveMoney`.
     public void receiveMoney(uint copper)
     {
-        me.player.receive(Copper(copper));
+        me.state.receive(Copper(copper));
         me.flushInventory(true);
     }
 
@@ -972,11 +972,11 @@ package(dmangos.world):
         // Need before greed's "can't use": the item's own requirements, and its weapon or armor skill (a mage
         // and mail; docs/FORMULAS.md "Group loot").
         const proto = entry in env.worldData.items;
-        if (proto is null || me.player.inventory.canUse(proto) != InventoryResult.ok)
+        if (proto is null || me.state.inventory.canUse(proto) != InventoryResult.ok)
             return false;
         const skill = proto.itemClass == ItemClass.weapon && proto.subClass == itemSubclassWeaponFist
             ? skillFistWeapons : itemSkill(proto);
-        return skill == 0 || me.player.skillRank(skill) != 0;
+        return skill == 0 || me.state.skillRank(skill) != 0;
     }
 
     /// See `Looter.mayDisenchant`.
@@ -986,7 +986,7 @@ package(dmangos.world):
         const proto = entry in env.worldData.items;
         return proto !is null && proto.details.disenchantId && proto.details.requiredDisenchantSkill >= 0
             && env.worldData.loot.disenchant[proto.details.disenchantId] !is null
-            && me.player.skillValue(skillEnchanting)[0] >= proto.details.requiredDisenchantSkill;
+            && me.state.skillValue(skillEnchanting)[0] >= proto.details.requiredDisenchantSkill;
     }
 
     /// See `Looter.receiveDisenchanted`: what the item disenchants into, into the bags (what does not fit is lost).
@@ -999,8 +999,8 @@ package(dmangos.world):
         if (template_ is null)
             return;
         auto self = me;
-        auto loot = new Loot(me.player.guid, (ulong who) => who == self.player.guid ? cast(Looter) self : null);
-        loot.owners[me.player.guid] = true;
+        auto loot = new Loot(me.state.guid, (ulong who) => who == self.state.guid ? cast(Looter) self : null);
+        loot.owners[me.state.guid] = true;
         bool meets(uint condition)
         {
             return me.npcs.conditionMet(condition);
@@ -1019,17 +1019,17 @@ package(dmangos.world):
     /// See `Looter.lootWindow`: the player starts looting (`UNIT_FLAG_LOOTING`), or stops.
     public void lootWindow(ulong target, bool open)
     {
-        const flags = me.player.values.get!UNIT_FIELD_FLAGS;
+        const flags = me.state.values.get!UNIT_FIELD_FLAGS;
         if (open)
         {
             lootTarget = target;
-            me.player.values.set!UNIT_FIELD_FLAGS(flags | UnitFlags.looting);
+            me.state.values.set!UNIT_FIELD_FLAGS(flags | UnitFlags.looting);
         }
         else
         {
             if (lootTarget == target)
                 lootTarget = 0;
-            me.player.values.set!UNIT_FIELD_FLAGS(flags & ~UnitFlags.looting);
+            me.state.values.set!UNIT_FIELD_FLAGS(flags & ~UnitFlags.looting);
         }
         me.flushPlayerChanges();
     }
@@ -1109,7 +1109,7 @@ package void rewardCreatureExperience(MapWorld world, Map map, Creature victim, 
             local.reputations.rewardKillReputation(victim, 1);
             local.honor.rewardForCreature(victim);
             creditKill(local, victim.template_.entry, victim.guid, map.heroic);
-            const xp = killGain(local.player.level, value);
+            const xp = killGain(local.state.level, value);
             // The pet's, of its level, before its owner perhaps passes its level; only for a kill that gives its
             // owner experience: "the Hunter must still kill creatures from which he/she will gain experience"
             // (patch 1.7.0; docs/research/rules-verification.md, 472 and 475).
@@ -1150,8 +1150,8 @@ package void rewardCreatureExperience(MapWorld world, Map map, Creature victim, 
         if (auto member = world.onlinePlayer(slot.guid))
         {
             if (member.looting.atGroupRewardDistance(victim))
-                members ~= Near(member, slot.guid, 0, member.player.level,
-                    member.player.deathState == DeathState.alive);
+                members ~= Near(member, slot.guid, 0, member.state.level,
+                    member.state.deathState == DeathState.alive);
         }
         else if (world.cluster.killShareElsewhere !is null)
             if (auto replica = cast(Replica) map.findObject(slot.guid))
@@ -1260,7 +1260,7 @@ package void prepareBodyLootFor(MapWorld world, Map map, Creature victim, ulong 
             if (const proto = item.itemId in world.worldData.items)
                 if (proto.flags2)
                     if (auto owner = world.onlinePlayer(guid))
-                        if (!proto.sideAllows(world.clientData.teamForRace(owner.player.race)
+                        if (!proto.sideAllows(world.clientData.teamForRace(owner.state.race)
                                 == imported!"dmangos.world.data.clientdata".Team.alliance))
                             return false;
             if (item.quest)
@@ -2903,7 +2903,7 @@ unittest
     auto context = newCreationContext(db);
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     anduin.read();
-    auto purse = context.onlinePlayer(anduin.session.state.guid).player;
+    auto purse = context.onlinePlayer(anduin.session.state.guid).state;
     purse.values.set!PLAYER_FIELD_COINAGE(1000);
     db.saveInventory(7, 1000, purse.values[PLAYER_BYTES_2], null);
     purse.pay(Copper(400)); // a taxi fare, say: only the field changes until the next save

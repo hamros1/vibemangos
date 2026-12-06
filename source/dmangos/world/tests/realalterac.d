@@ -44,7 +44,7 @@ private class Valley
     void move(Position p)
     {
         me.travel.teleportTo(30, p, null, copy.instance, true);
-        player.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.player.guid, 0, 0));
+        player.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.state.guid, 0, 0));
         player.read();
     }
 
@@ -54,7 +54,7 @@ private class Valley
             if (row.entry == entry && row.map == 30)
             {
                 move(Position(row.x + 1, row.y, row.z));
-                foreach (c; map.creaturesNear(me.player.position, 8))
+                foreach (c; map.creaturesNear(me.state.position, 8))
                     if (c.template_.entry == entry && c.alive)
                         return c;
             }
@@ -108,7 +108,7 @@ private class Valley
         opponent.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
         enemy.gmSession.godModeCheat = true;
         enemy.travel.teleportTo(30, pos, null, copy.instance, true);
-        opponent.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(enemy.player.guid, 0, 0));
+        opponent.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(enemy.state.guid, 0, 0));
         return opponent;
     }
 
@@ -117,7 +117,7 @@ private class Valley
         auto opponent = opponentAt(troop.position);
         auto enemy = opponent.session.character;
         run(3000);
-        assert(troop.ai.currentVictim == enemy.player.guid,
+        assert(troop.ai.currentVictim == enemy.state.guid,
             format!"unit %s did not attack the enemy in its path, victim %s"(troop.template_.entry, troop.ai.currentVictim));
     }
 
@@ -144,11 +144,11 @@ unittest
     auto enemy = valley.opponentAt(boss.position);
     auto horde = enemy.session.character;
     dealDamage(horde.unit, valley.map.unitOf(boss), 1, Blow.spell());
-    assert(boss.lootRecipient == horde.player.guid);
+    assert(boss.lootRecipient == horde.state.guid);
     dealDamage(valley.me.unit, valley.map.unitOf(boss), boss.values.get!UNIT_FIELD_HEALTH, Blow.spell());
     assert(valley.copy.worldStates[mineIcons[0][ownerAlliance]] == 1);
-    assert(valley.copy.members[valley.me.player.guid].extra[scoreMines] == 1);
-    assert(valley.copy.members[horde.player.guid].extra[scoreMines] == 0);
+    assert(valley.copy.members[valley.me.state.guid].extra[scoreMines] == 1);
+    assert(valley.copy.members[horde.state.guid].extra[scoreMines] == 0);
 }
 
 /// A mounted ram or wolf must actually be brought in. Completing the stables unlocks the commander's charge.
@@ -168,8 +168,8 @@ unittest
         assert(!v.select(master, "I have brought a mount for the stables."));
         const tool = side == 0 ? 17689u : 17626u;
         ubyte slot = inventorySlotItemStart;
-        while (slot < inventorySlotItemEnd && (v.me.player.inventory[inventorySlotBag0, slot] is null
-            || v.me.player.inventory[inventorySlotBag0, slot].proto.entry != tool)) ++slot;
+        while (slot < inventorySlotItemEnd && (v.me.state.inventory[inventorySlotBag0, slot] is null
+            || v.me.state.inventory[inventorySlotBag0, slot].proto.entry != tool)) ++slot;
         assert(slot < inventorySlotItemEnd);
         auto pos = master.position;
         pos.x += 2;
@@ -180,17 +180,17 @@ unittest
         v.player.write(Opcode.CMSG_USE_ITEM, cmd.data);
         const result = bodyOf(v.player.read(), Opcode.SMSG_CAST_RESULT).dup;
         v.run(4000);
-        assert(mount.generator.type == MotionType.follow, format!"mount did not follow, side %s result %s aura %s motion %s in combat %s, player %s beast %s"(side, result, mount.auras.find(collarSpells[side]) !is null, mount.generator.type, mount.ai.inCombat, v.me.player.position, mount.position));
+        assert(mount.generator.type == MotionType.follow, format!"mount did not follow, side %s result %s aura %s motion %s in combat %s, player %s beast %s"(side, result, mount.auras.find(collarSpells[side]) !is null, mount.generator.type, mount.ai.inCombat, v.me.state.position, mount.position));
         assert(v.select(master, "I have brought a mount for the stables."));
         assert(v.me.scriptHooks.questStatusOf(stableQuest[side]) == QuestProgress.complete);
         v.quest(master, stableQuest[side], true);
         assert(v.rules.mounts[side] == 1);
         auto chief = v.meet(cavalryChiefs[side]);
-        foreach (_; 1 .. 25) v.rules.questRewarded(v.copy, v.me.player.guid, stableQuest[side]);
-        foreach (_; 0 .. 24) v.rules.questRewarded(v.copy, v.me.player.guid, hideQuest[side]);
+        foreach (_; 1 .. 25) v.rules.questRewarded(v.copy, v.me.state.guid, stableQuest[side]);
+        foreach (_; 0 .. 24) v.rules.questRewarded(v.copy, v.me.state.guid, hideQuest[side]);
         v.me.reputations.modifyReputation(factions[side], 10000);
         assert(!v.select(chief, "Riders, assemble for the assault!"));
-        v.rules.questRewarded(v.copy, v.me.player.guid, hideQuest[side]);
+        v.rules.questRewarded(v.copy, v.me.state.guid, hideQuest[side]);
         assert(v.select(chief, "Riders, assemble for the assault!"));
         assert(!v.select(chief, "Riders, assemble for the assault!"));
         Creature first;
@@ -214,16 +214,16 @@ unittest
         auto v = new Valley(side);
         auto quartermaster = v.meet(quartermasters[side]);
         foreach (_; 0 .. 7)
-            v.rules.questRewarded(v.copy, v.me.player.guid, mineQuest[side][1-side]);
+            v.rules.questRewarded(v.copy, v.me.state.guid, mineQuest[side][1-side]);
         const order = "Give me the ground assault orders.";
         assert(!v.select(quartermaster, order), "a neutral recruit was offered command");
         v.me.reputations.modifyReputation(factions[side], 10000);
-        assert(v.select(quartermaster, order) && v.me.player.inventory.count(orderItems[side]) == 1);
+        assert(v.select(quartermaster, order) && v.me.state.inventory.count(orderItems[side]) == 1);
         assert(!v.select(quartermaster, order));
         auto commander = v.meet(groundChiefs[side]);
         v.quest(commander, groundQuest[side], false);
         v.quest(commander, groundQuest[side], true);
-        assert(!v.me.player.inventory.count(orderItems[side]) && v.rules.mineSupplies[side][1-side] == 0);
+        assert(!v.me.state.inventory.count(orderItems[side]) && v.rules.mineSupplies[side][1-side] == 0);
         uint count;
         Creature first;
         foreach (c; v.map.creaturesNear(commander.position, 24))
@@ -273,14 +273,14 @@ unittest
             format!"commander %s stopped at %s on return to %s, alive %s fighting %s"(wing.commander,npc.position,wing.base,npc.alive,npc.ai.inCombat));
         v.move(npc.position);
         foreach (_; 0 .. wing.needed - 1)
-            v.rules.questRewarded(v.copy,v.me.player.guid,wing.quest);
+            v.rules.questRewarded(v.copy,v.me.state.guid,wing.quest);
         v.me.reputations.modifyReputation(factions[v.side],22000);
         assert(!v.select(npc,"Give me a beacon for your air support."));
-        v.rules.questRewarded(v.copy,v.me.player.guid,wing.quest);
-        assert(v.select(npc,"Give me a beacon for your air support.") && v.me.player.inventory.count(wing.item) == 1);
+        v.rules.questRewarded(v.copy,v.me.state.guid,wing.quest);
+        assert(v.select(npc,"Give me a beacon for your air support.") && v.me.state.inventory.count(wing.item) == 1);
         ubyte slot = inventorySlotItemStart;
-        while (slot < inventorySlotItemEnd && (v.me.player.inventory[inventorySlotBag0,slot] is null
-            || v.me.player.inventory[inventorySlotBag0,slot].proto.entry != wing.item)) ++slot;
+        while (slot < inventorySlotItemEnd && (v.me.state.inventory[inventorySlotBag0,slot] is null
+            || v.me.state.inventory[inventorySlotBag0,slot].proto.entry != wing.item)) ++slot;
         assert(slot < inventorySlotItemEnd);
         ByteWriter use;
         use.put(inventorySlotBag0); use.put(slot); use.put(ubyte(0));
@@ -332,7 +332,7 @@ unittest
             assert(attacked, format!"aircraft %s did not attack the opposing player"(air));
         }
         v.move(npc.position);
-        assert(v.select(npc,"Launch an attack on the enemy base!"),format!"wing %s state %s, in map %s, alive %s in combat %s member %s rank %s, choices %s"(wing.commander, v.rules.rescues[i].state,v.map.creatureAt(npc.guid) is npc,npc.alive,npc.ai.inCombat,v.copy.status,v.me.player.reputationRank(factions[v.side]),v.rules.orderChoices(v.copy,v.me,npc)));
+        assert(v.select(npc,"Launch an attack on the enemy base!"),format!"wing %s state %s, in map %s, alive %s in combat %s member %s rank %s, choices %s"(wing.commander, v.rules.rescues[i].state,v.map.creatureAt(npc.guid) is npc,npc.alive,npc.ai.inCombat,v.copy.status,v.me.state.reputationRank(factions[v.side]),v.rules.orderChoices(v.copy,v.me,npc)));
         bool personal;
         foreach (c; v.map.creaturesNear(wing.base,90))
             if (c.template_.entry == wing.flyer && c.scriptFlying)

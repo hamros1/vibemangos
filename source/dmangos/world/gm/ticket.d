@@ -80,7 +80,7 @@ bool handleGmTicketListCommand(Character gm, Rest args = Rest.init)
         if (const assignee = ticket.id in gm.ticketDesk.assignedTo)
         {
             if (auto online = gm.players.onlinePlayer(*assignee))
-                assigned = online.player.name;
+                assigned = online.state.name;
             else
             {
                 const info = gm.env.worldDatabase.nameInfo(cast(uint) *assignee);
@@ -89,8 +89,8 @@ bool handleGmTicketListCommand(Character gm, Rest args = Rest.init)
             }
         }
         gm.tickets.ticketChannelSay(format!"GmTicket:3:%s:%s:%s:%s:%s:%s"(ticket.id,
-            author is null ? ticket.level : author.player.level, author is null ? 0 : 1, assigned,
-            author is null ? ticket.name : author.player.name, gm.ticketDesk.comments.get(ticket.id, "")),
+            author is null ? ticket.level : author.state.level, author is null ? 0 : 1, assigned,
+            author is null ? ticket.name : author.state.name, gm.ticketDesk.comments.get(ticket.id, "")),
             false);
     }
     return true;
@@ -130,7 +130,7 @@ bool handleGmTicketRemoveByIdCommand(Character gm, Rest args = Rest.init)
     if (!gm.findTicket(id, ticket))
         return true;
     const assigned = gm.ticketDesk.assignedTo.get(ticket.id, 0);
-    if (assigned != 0 && assigned != gm.player.guid && !gm.allowsStaff("staff.admin"))
+    if (assigned != 0 && assigned != gm.state.guid && !gm.allowsStaff("staff.admin"))
     {
         gm.tickets.ticketChannelSay("GmTicket:0:Ticket is assigned to another GM.", false);
         return true;
@@ -171,7 +171,7 @@ bool handleGmTicketAssignToCommand(Character gm, Rest args = Rest.init)
         gm.tickets.ticketChannelSay("GmTicket:0:Player not found.", false);
         return true;
     }
-    if (assignee.player is null)
+    if (assignee.state is null)
     {
         gm.tickets.ticketChannelSay("GmTicket:0:Player isn't online.", false);
         return true;
@@ -182,20 +182,20 @@ bool handleGmTicketAssignToCommand(Character gm, Rest args = Rest.init)
         return true;
     }
     const assigned = gm.ticketDesk.assignedTo.get(ticket.id, 0);
-    if (assigned == assignee.player.guid)
+    if (assigned == assignee.state.guid)
     {
         gm.tickets.ticketChannelSay("GmTicket:0:Ticket already assigned to this GM.", false);
         return true;
     }
-    if (assigned != 0 && assigned != gm.player.guid)
+    if (assigned != 0 && assigned != gm.state.guid)
         if (auto holder = gm.players.onlinePlayer(assigned))
-            if (holder.player !is null && !gm.allowsStaff("staff.admin"))
+            if (holder.state !is null && !gm.allowsStaff("staff.admin"))
             {
                 gm.tickets.ticketChannelSay("GmTicket:0:Ticket already assigned to another GM.", false);
                 return true;
             }
-    gm.ticketDesk.assignedTo[ticket.id] = assignee.player.guid;
-    gm.tickets.ticketChannelSay(format!"GmTicket:8:%s:%s"(ticket.id, assignee.player.name), true);
+    gm.ticketDesk.assignedTo[ticket.id] = assignee.state.guid;
+    gm.tickets.ticketChannelSay(format!"GmTicket:8:%s:%s"(ticket.id, assignee.state.name), true);
     return true;
 }
 
@@ -217,7 +217,7 @@ bool handleGmTicketReleaseCommand(Character gm, Rest args = Rest.init)
         return true;
     }
     auto holder = gm.players.onlinePlayer(assigned);
-    if (!gm.allowsStaff("staff.admin") && holder !is null && holder.player !is null
+    if (!gm.allowsStaff("staff.admin") && holder !is null && holder.state !is null
         && holder.allowsStaff("staff.admin"))
     {
         gm.tickets.ticketChannelSay("GmTicket:0:You can not release tickets from admins.", false);
@@ -244,13 +244,13 @@ bool handleGmTicketCommentCommand(Character gm, Rest args = Rest.init)
     if (!gm.findTicket(id, ticket))
         return true;
     const assigned = gm.ticketDesk.assignedTo.get(ticket.id, 0);
-    if (assigned != 0 && assigned != gm.player.guid && !gm.allowsStaff("staff.admin"))
+    if (assigned != 0 && assigned != gm.state.guid && !gm.allowsStaff("staff.admin"))
     {
         gm.tickets.ticketChannelSay("GmTicket:0:Ticket is assigned to another GM.", false);
         return true;
     }
     gm.ticketDesk.comments[ticket.id] = comment;
-    gm.tickets.ticketChannelSay(format!"GmTicket:10:%s:%s:%s"(ticket.id, gm.player.name, comment), true);
+    gm.tickets.ticketChannelSay(format!"GmTicket:10:%s:%s:%s"(ticket.id, gm.state.name, comment), true);
     return true;
 }
 

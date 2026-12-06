@@ -425,7 +425,7 @@ mixin template CharacterLogin()
         // Played here: claimed before any save of it (`OwnedBy`).
         env.worldDatabase.claimCharacter(guid, imported!"dmangos.world.core.config".writeStreamOf(env.settings));
         refreshGmAccess();
-        player = makePlayer(character, !recovered);
+        state = makePlayer(character, !recovered);
         gmSession.restoreGmSession(checkpoints); // before the player is shown: the GM flag and `.invisible` are seen
         readRecords(RecordsRead.beforeSpellbook);
         saveTimer = IntervalTimer(sessionSaveInterval());
@@ -434,24 +434,24 @@ mixin template CharacterLogin()
         enteredWorld = env.now();
         state_ = WorldState.inWorld;
         connection.playing = this; // in the world from here on
-        instanceId_ = dungeons.instanceFor(player.guid, player.mapId); // a dungeon: its group's copy, or its own
+        instanceId_ = dungeons.instanceFor(state.guid, state.mapId); // a dungeon: its group's copy, or its own
         readRecords(RecordsRead.beforeMap);
         sendLoginPackets(recovered);
         context.enterWorld(this, true); // after the player's own create block: now others see it, and it sees them
         env.worldDatabase.setOnline(guid, account.id, true, env.settings.realmId);
         movement.resetMovementCheck();
-        surroundings.startFallAt(player.position.z);
+        surroundings.startFallAt(state.position.z);
 
         // The group, which the character may have been in while offline.
-        if (auto group = groups.of(player.guid))
+        if (auto group = groups.of(state.guid))
         {
-            group.sendUpdateTo(player.guid);
+            group.sendUpdateTo(state.guid);
             group.updatePlayerOnlineStatus(this, true);
         }
         updateLeaderFlag(); // as saved, or not
         death.onLogin();
         // Timed items that run in real time lose the time logged out.
-        readRecords(RecordsRead.inWorld, player.data.logoutTime > 0 ? env.unixTime - player.data.logoutTime : 0,
+        readRecords(RecordsRead.inWorld, state.data.logoutTime > 0 ? env.unixTime - state.data.logoutTime : 0,
             recovered);
         talents.applyPassiveSpells();
         pets.onArrival(); // the saved current pet comes back
@@ -463,12 +463,12 @@ mixin template CharacterLogin()
             character.position.z);
         if (savedUnread)
             return leaveIfUnread(); // back to the character screen, its records as saved
-        if (!player.gmInvisible) // restored `.invisible`: its friends keep seeing it offline
+        if (!state.gmInvisible) // restored `.invisible`: its friends keep seeing it offline
             contacts.announceToFriends(true);
         guild.login();
         // An interrupted battleground can send the character straight to another node.
         battlefield.battlegroundOnLogin();
-        if (player is null)
+        if (state is null)
             return;
         // Group coins credited while the character was offline: nothing else pays them on a node that does
         // not poll for credits.
@@ -520,23 +520,23 @@ mixin template CharacterLogin()
     /// The login packets, from `SMSG_LOGIN_VERIFY_WORLD` to the player's create packet.
     void sendLoginPackets(bool recovered = false)
     {
-        const c = &player.data;
+        const c = &state.data;
         if (!recovered)
         {
             static if (imported!"dmangos.clientversion".isTbc)
             {
                 // its group's difficulty, else its own (CMaNGOS-tbc `SendDungeonDifficulty` at login)
-                auto group = groups.of(player.guid);
+                auto group = groups.of(state.guid);
                 deliver(imported!"dmangos.protocol.login".dungeonDifficulty(group !is null ? group.difficulty
-                    : env.worldDatabase.loadDungeonDifficulty(cast(uint) player.guid), group !is null));
+                    : env.worldDatabase.loadDungeonDifficulty(cast(uint) state.guid), group !is null));
             }
-            send(ServerLoginVerifyWorld(c.map, player.movement.position.x, player.movement.position.y,
-                player.movement.position.z, player.movement.position.orientation));
+            send(ServerLoginVerifyWorld(c.map, state.movement.position.x, state.movement.position.y,
+                state.movement.position.z, state.movement.position.orientation));
             static if (imported!"dmangos.clientversion".isWotlk)
             {
                 enum uint perCharacterTypes = 0xEA;
                 deliver(imported!"dmangos.protocol.login".accountDataTimes(cast(uint) env.unixTime, perCharacterTypes,
-                    env.worldDatabase.accountDataTimes(true, cast(uint) player.guid)));
+                    env.worldDatabase.accountDataTimes(true, cast(uint) state.guid)));
             }
             else
             {
@@ -551,7 +551,7 @@ mixin template CharacterLogin()
                 {
                     const perCharacter = ((1u << type) & perCharacterMask) != 0;
                     const data = env.worldDatabase.accountData(perCharacter,
-                        perCharacter ? cast(uint) player.guid : account.id, type);
+                        perCharacter ? cast(uint) state.guid : account.id, type);
                     if (data.length)
                         times.digests[type] = md5Of(data);
                 }
@@ -579,13 +579,13 @@ mixin template CharacterLogin()
         }
 
         sendInitialPacketsBeforeAddToMap();
-        send(ServerSetProficiency(2, player.proficiency[0])); // ITEM_CLASS_WEAPON
-        send(ServerSetProficiency(4, player.proficiency[1])); // ITEM_CLASS_ARMOR
+        send(ServerSetProficiency(2, state.proficiency[0])); // ITEM_CLASS_WEAPON
+        send(ServerSetProficiency(4, state.proficiency[1])); // ITEM_CLASS_ARMOR
 
         // The race's intro, the first time; not for GMs (as the GM system requires).
         if (!recovered && c.cinematic == 0)
         {
-            player.data.cinematic = 1;
+            state.data.cinematic = 1;
             if (!allowsStaff("staff.game_master"))
                 if (const race = env.clientData.races.lookup(c.race))
                     if (race.cinematicSequence)
@@ -595,16 +595,16 @@ mixin template CharacterLogin()
         // The map's ships and zeppelins first, then into the map: the client creates its items and itself, and
         // the loading screen ends.
         showShipsHere();
-        const update = player.createForSelf(serverTime());
+        const update = state.createForSelf(serverTime());
         sendUpdate(update);
-        player.inventory.markAllSent();
+        state.inventory.markAllSent();
         sendInitialPacketsAfterAddToMap();
     }
 
     /// The packets sent before the player is added to a map, at login and after a far teleport.
     package(dmangos.world) void sendInitialPacketsBeforeAddToMap()
     {
-        const c = &player.data;
+        const c = &state.data;
         send(ServerSetRestStart());
         send(ServerBindPointUpdate(c.homeBind.x, c.homeBind.y, c.homeBind.z, c.homeBind.map, c.homeBind.zone));
         send(ServerTutorialFlags(c.tutorials));
@@ -612,7 +612,7 @@ mixin template CharacterLogin()
             deliver(imported!"dmangos.protocol.login".instanceDifficulty( // the map's: a heroic copy's 1
                 dungeons.instances.get(instanceId, dungeons.InstanceState.init).heroic ? 1 : 0));
         ServerInitialSpells known;
-        known.spells = player.spells.map!(id => InitialSpell(cast(typeof(InitialSpell.spell)) id)).array; // (3.3.5a: 32 bits)
+        known.spells = state.spells.map!(id => InitialSpell(cast(typeof(InitialSpell.spell)) id)).array; // (3.3.5a: 32 bits)
         known.cooldowns = spells.initialCooldowns();
         send(known);
         static if (imported!"dmangos.clientversion".isTbc)
@@ -621,7 +621,7 @@ mixin template CharacterLogin()
         auras.sendPhases(false); // 3.3.5a: its phases, if its auras put it in others than the normal world's
         {
             ServerActionButtons buttons;
-            buttons.buttons = player.actionButtons;
+            buttons.buttons = state.actionButtons;
             send(buttons);
         }
         static if (imported!"dmangos.clientversion".isWotlk)
@@ -636,8 +636,8 @@ mixin template CharacterLogin()
                 CriterionProgress[] progress;
                 achievements.lists(earned, progress);
                 foreach (extra; imported!"dmangos.protocol.login".wotlkLoginExtras(env.worldData.clientCacheVersion(),
-                        dungeons.raidDifficultyOf(player.guid), groups.of(player.guid) !is null,
-                        allAchievementData(player.guid, earned, progress)))
+                        dungeons.raidDifficultyOf(state.guid), groups.of(state.guid) !is null,
+                        allAchievementData(state.guid, earned, progress)))
                     deliver(extra);
             }
             bags.sendEquipmentSets();
@@ -656,8 +656,8 @@ mixin template CharacterLogin()
         }
         explorer.setZoneOnArrival();
         contacts.sendSocialLists();
-        battlefield.sendInitWorldStates(player.zone);
-        deliver(context.weather.packetFor(player.zone));
+        battlefield.sendInitWorldStates(state.zone);
+        deliver(context.weather.packetFor(state.zone));
     }
 }
 

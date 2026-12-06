@@ -526,8 +526,8 @@ final class Surroundings
 
         const state = deserialize!EnvironmentHandoff(reader);
         applyEnvironmentHandoff(state);
-        fallingAtCheckpoint = me.player.movement.has(MovementFlags.jumping)
-            || me.player.movement.has(MovementFlags.fallingFar);
+        fallingAtCheckpoint = me.state.movement.has(MovementFlags.jumping)
+            || me.state.movement.has(MovementFlags.fallingFar);
     }
 
     private void applyEnvironmentHandoff(const ref EnvironmentHandoff state)
@@ -584,7 +584,7 @@ final class Surroundings
     /// Game masters with their tag on (CMaNGOS `IsGameMaster`) and `.cheat god` take no environmental damage.
     private bool spared()
     {
-        return me.player.gmTagOn || me.gmSession.godModeCheat;
+        return me.state.gmTagOn || me.gmSession.godModeCheat;
     }
 
     /// How tall the player is, for how deep it is in water: its own model's (not a mount's or a form's).
@@ -593,8 +593,8 @@ final class Surroundings
         import std.math : isNaN;
         import dmangos.world.creatures.creature : defaultCollisionHeight;
 
-        const native = env.clientData.collisionHeight(me.player.values.get!UNIT_FIELD_NATIVEDISPLAYID);
-        const height = native * me.player.values.get!OBJECT_FIELD_SCALE_X;
+        const native = env.clientData.collisionHeight(me.state.values.get!UNIT_FIELD_NATIVEDISPLAYID);
+        const height = native * me.state.values.get!OBJECT_FIELD_SCALE_X;
         return height == 0 || isNaN(height) ? defaultCollisionHeight : height;
     }
 
@@ -603,8 +603,8 @@ final class Surroundings
     {
         enum ubyte allLiquids = 0x0F; // MAP_ALL_LIQUIDS
 
-        auto terrain = context.terrain(me.player.mapId);
-        const p = me.player.position;
+        auto terrain = context.terrain(me.state.mapId);
+        const p = me.state.position;
         const height = playerCollisionHeight();
         LiquidData liquid;
         const status = terrain.knows(p.x, p.y) ? terrain.liquidStatus(p.x, p.y, p.z, allLiquids, liquid, height)
@@ -627,8 +627,8 @@ final class Surroundings
             return;
         if (status == LiquidStatus.underWater || status == LiquidStatus.inWater)
         {
-            if (me.player.auras.find(spell) is null)
-                me.spells.castTriggeredAt(spell, me.player.guid);
+            if (me.state.auras.find(spell) is null)
+                me.spells.castTriggeredAt(spell, me.state.guid);
         }
         else
             removeLiquidAura(spell);
@@ -636,7 +636,7 @@ final class Surroundings
 
     private void removeLiquidAura(uint spell)
     {
-        if (auto aura = me.player.auras.find(spell))
+        if (auto aura = me.state.auras.find(spell))
             me.auras.removeAura(aura);
     }
 
@@ -672,8 +672,8 @@ final class Surroundings
      */
     package(dmangos.world) void refreshWaterBreathing(bool forceTimerUpdate = false)
     {
-        breathingMultiplier = me.player.auras.has(AuraType.waterBreathing) ? 0
-            : me.player.auras.multiplier(AuraType.modWaterBreathing);
+        breathingMultiplier = me.state.auras.has(AuraType.waterBreathing) ? 0
+            : me.state.auras.multiplier(AuraType.modWaterBreathing);
         auto breath = &mirrorTimers[MirrorTimerType.breath];
         if (const interval = breathingInterval)
         {
@@ -692,11 +692,11 @@ final class Surroundings
         final switch (type)
         {
         case MirrorTimerType.fatigue:
-            return (environment & E.highSea) && !me.taxi.flying && !me.player.movement.has(MovementFlags.onTransport);
+            return (environment & E.highSea) && !me.taxi.flying && !me.state.movement.has(MovementFlags.onTransport);
         case MirrorTimerType.breath:
             return (environment & E.underwater) && breathingInterval;
         case MirrorTimerType.feignDeath:
-            return me.effects.feigningDeath && me.player.deathState == DeathState.alive;
+            return me.effects.feigningDeath && me.state.deathState == DeathState.alive;
         case MirrorTimerType.environmental:
             const liquid = env.clientData.liquidTypes.lookup(lastLiquid);
             return (environment & E.liquidHazard) && !(liquid !is null && liquid.spellId);
@@ -707,11 +707,11 @@ final class Surroundings
     private bool mirrorTimerStops(MirrorTimerType type)
     {
         const inLiquid = (environment & EnvironmentFlags.liquid) != 0;
-        const alive = me.player.deathState == DeathState.alive;
+        const alive = me.state.deathState == DeathState.alive;
         final switch (type)
         {
         case MirrorTimerType.fatigue:
-            return !inLiquid || (!alive && me.player.deathState != DeathState.ghost);
+            return !inLiquid || (!alive && me.state.deathState != DeathState.ghost);
         case MirrorTimerType.breath, MirrorTimerType.environmental:
             return !inLiquid || !alive;
         case MirrorTimerType.feignDeath:
@@ -742,7 +742,7 @@ final class Surroundings
         bool changed, pulsed;
         foreach (ref timer; mirrorTimers)
         {
-            if (me.player is null)
+            if (me.state is null)
                 return;
             const type = timer.type;
             if (type == MirrorTimerType.feignDeath)
@@ -764,7 +764,7 @@ final class Surroundings
             }
             changed |= timer.status != MirrorTimerStatus.unchanged;
         }
-        if (me.player is null)
+        if (me.state is null)
             return;
         if (me.connection.gatewayHome.node && (changed || pulsed
             || (env.now() >= nextEnvironmentCheckpoint && activeEnvironmentTimers())))
@@ -782,7 +782,7 @@ final class Surroundings
 
         Rebindable!(const Aura) active;
         if (mirrorTimerStarts(timer.type))
-            foreach (aura; me.player.auras.list)
+            foreach (aura; me.state.auras.list)
                 if (aura.duration > 0 && aura.has(AuraType.feignDeath)
                     && (active is null || aura.maxDuration > active.maxDuration))
                     active = aura;
@@ -797,15 +797,15 @@ final class Surroundings
     /// A timer ran out (and every two seconds after): drowning, exhaustion, lava.
     private void mirrorTimerRanOut(MirrorTimerType type)
     {
-        const maxHealth = me.player.values.get!UNIT_FIELD_MAXHEALTH;
-        const level = me.player.level;
+        const maxHealth = me.state.values.get!UNIT_FIELD_MAXHEALTH;
+        const level = me.state.level;
         final switch (type)
         {
         case MirrorTimerType.fatigue:
-            if (me.player.deathState == DeathState.alive)
+            if (me.state.deathState == DeathState.alive)
                 environmentalDamage(EnvironmentalDamage.exhausted,
                     suffocationDamage(maxHealth, uniform(0, level, me.map.random)));
-            else if (me.player.deathState == DeathState.ghost)
+            else if (me.state.deathState == DeathState.ghost)
                 me.death.repopAtGraveyard();
             break;
         case MirrorTimerType.breath:
@@ -851,7 +851,7 @@ final class Surroundings
     private bool immuneToSchools(uint schoolMask)
     {
         int immune;
-        foreach (aura; me.player.auras.list)
+        foreach (aura; me.state.auras.list)
             foreach (i; 0 .. 3)
                 if ((aura.effects & (1 << i))
                     && (aura.type(i) == AuraType.schoolImmunity || aura.type(i) == AuraType.damageImmunity))
@@ -869,7 +869,7 @@ final class Surroundings
         import dmangos.world.combat : effectiveResistPercent, rollPartialResist;
         import dmangos.world.social.group : GroupUpdate;
 
-        if (me.player is null || me.player.deathState != DeathState.alive || spared)
+        if (me.state is null || me.state.deathState != DeathState.alive || spared)
             return 0;
         enum uint fire = 2, nature = 3;
         uint absorbed;
@@ -879,18 +879,18 @@ final class Surroundings
             const school = type == EnvironmentalDamage.lava ? fire : nature;
             if (type == EnvironmentalDamage.lava && immuneToSchools(1 << fire))
                 return 0;
-            const resistance = cast(int) me.player.values.get!UNIT_FIELD_RESISTANCES(school);
-            const level = me.player.level;
+            const resistance = cast(int) me.state.values.get!UNIT_FIELD_RESISTANCES(school);
+            const level = me.state.level;
             const share = rollPartialResist(effectiveResistPercent(resistance, level, level, false),
                 uniform!"[]"(1, 10_000, me.map.random));
             resisted = cast(int)(damage * share);
             damage = resisted >= cast(int) damage ? 0 : cast(uint)(damage - resisted);
             absorbed = me.auras.absorbIncoming(school, damage);
         }
-        me.map.sendToWatchers(me, environmentalDamageLog(me.player.guid, type, damage, absorbed, resisted), true);
-        if (me.player.values.getByte!UNIT_FIELD_BYTES_1(0) != 0) // any damage but a tick stands one up
+        me.map.sendToWatchers(me, environmentalDamageLog(me.state.guid, type, damage, absorbed, resisted), true);
+        if (me.state.values.getByte!UNIT_FIELD_BYTES_1(0) != 0) // any damage but a tick stands one up
         {
-            me.player.values.setByte!UNIT_FIELD_BYTES_1(0, 0);
+            me.state.values.setByte!UNIT_FIELD_BYTES_1(0, 0);
             import dmangos.protocol.packet : packet;
             import dmangos.protocol.unit : ServerStandStateUpdate;
 
@@ -898,16 +898,16 @@ final class Surroundings
         }
         if (!damage)
             return 0;
-        const health = me.player.values.get!UNIT_FIELD_HEALTH;
+        const health = me.state.values.get!UNIT_FIELD_HEALTH;
         const died = damage >= health;
-        me.player.values.set!UNIT_FIELD_HEALTH(died ? 0 : health - damage);
+        me.state.values.set!UNIT_FIELD_HEALTH(died ? 0 : health - damage);
         me.flushPlayerChanges();
-        if (auto group = groups.of(me.player.guid))
+        if (auto group = groups.of(me.state.guid))
             group.updatePlayerOutOfRange(me, GroupUpdate.currentHealth);
         if (died)
         {
             if (auto copy = me.battlefield.current())
-                copy.playerKilled(victim: me.player.guid, killer: 0);
+                copy.playerKilled(victim: me.state.guid, killer: 0);
             // Dying costs a tenth of what it wears but killed by a player or by itself (WoWWiki "Death", 2006-07: the
             // exceptions PvP and "self-inflicted death"; a ghost dying of fatigue loses it too): drowning, fatigue and
             // lava cost it as a fall does (docs/FORMULAS.md "Durability"). Not a fall through the world.
@@ -933,12 +933,12 @@ final class Surroundings
      */
     package(dmangos.world) void landed(const MovementInfo movement)
     {
-        if (me.taxi.flying || me.player.deathState != DeathState.alive || spared
-            || me.player.movement.has(MovementFlags.onTransport) || me.player.auras.has(AuraType.hover)
-            || me.player.auras.has(AuraType.featherFall) || immuneToSchools(1))
+        if (me.taxi.flying || me.state.deathState != DeathState.alive || spared
+            || me.state.movement.has(MovementFlags.onTransport) || me.state.auras.has(AuraType.hover)
+            || me.state.auras.has(AuraType.featherFall) || immuneToSchools(1))
             return;
         const height = fallStart.z - movement.position.z;
-        const damage = fallDamage(height, me.player.auras.total(AuraType.safeFall), me.player.values.get!UNIT_FIELD_MAXHEALTH,
+        const damage = fallDamage(height, me.state.auras.total(AuraType.safeFall), me.state.values.get!UNIT_FIELD_MAXHEALTH,
             env.settings.rateDamageFall);
         if (damage)
             environmentalDamage(EnvironmentalDamage.fall, damage);
@@ -970,9 +970,9 @@ final class Surroundings
      */
     package(dmangos.world) void fellUnderMap()
     {
-        if (me.player.deathState == DeathState.alive)
-            environmentalDamage(EnvironmentalDamage.fallToVoid, me.player.values.get!UNIT_FIELD_MAXHEALTH);
-        if (me.player.deathState == DeathState.corpse)
+        if (me.state.deathState == DeathState.alive)
+            environmentalDamage(EnvironmentalDamage.fallToVoid, me.state.values.get!UNIT_FIELD_MAXHEALTH);
+        if (me.state.deathState == DeathState.corpse)
             me.death.buildPlayerRepop();
         me.death.repopAtGraveyard(); // a game master spared too, as in CMaNGOS
     }
@@ -1039,7 +1039,7 @@ unittest
     auto anduin = loggedIn(context, db, 7, "Anduin", at(100, 60));
     auto jaina = loggedIn(context, db, 8, "Jaina", at(101, 60));
     auto me = anduin.session.character;
-    auto player = me.player;
+    auto player = me.state;
     player.values.set!UNIT_FIELD_MAXHEALTH(10_000u);
     player.values.set!UNIT_FIELD_HEALTH(10_000u);
     anduin.read();

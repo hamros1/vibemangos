@@ -506,7 +506,7 @@ private struct Sweeper
         const guid = nextGuid++;
         auto hero = w.character(guid, format!"Sweep%s"(guid), classId, 60, [sw.id], race);
         auto me = hero.session.character;
-        auto player = me.player;
+        auto player = me.state;
         Creature[] spawned;
         TestClient[] friends;
         scope (exit)
@@ -604,9 +604,9 @@ private struct Sweeper
             const friendGuid = nextGuid++;
             friends ~= w.character(friendGuid, format!"Sweep%s"(friendGuid), classId, 60, [], race);
             auto other = friends[$ - 1].session.character;
-            other.player.movement.position = player.position;
-            other.player.movement.position.y += 3;
-            friend = other.player.guid;
+            other.state.movement.position = player.position;
+            other.state.movement.position.y += 3;
+            friend = other.state.guid;
             if (raises(*s)) // a resurrection: of the dead
             {
                 import dmangos.world.combat.unit : Blow;
@@ -914,7 +914,7 @@ private struct Sweeper
                 import std.math : isNaN;
 
                 if (!isNaN(measuredBefore[i]) && effect != persistentAreaAura)
-                    if (auto on = unit.kind == UnitKind.player ? unit.session.player.auras.find(s.id)
+                    if (auto on = unit.kind == UnitKind.player ? unit.session.state.auras.find(s.id)
                             : unit.kind == UnitKind.creature ? unit.creature.auras.find(s.id) : null)
                     {
                         if (isImmunityMeasure(cast(AuraType) s.casting.applyAuraName[i]))
@@ -1057,7 +1057,7 @@ private struct Sweeper
         import dmangos.world.core.terrain : invalidHeight;
 
         auto me = hero.session.character;
-        auto player = me.player;
+        auto player = me.state;
         auto map = w.context.map(0);
         enum float bankX = -9083, bankY = 537;
         const bank = Position(bankX, bankY, map.groundHeight(bankX, bankY, 88.5f, false), 0);
@@ -1131,7 +1131,7 @@ private struct Sweeper
         if (t is null || t.type != GameObjectType.spellCaster)
             return null;
         GameObject found;
-        foreach (o; w.context.map(0).objectsNear(me.player.position, 40))
+        foreach (o; w.context.map(0).objectsNear(me.state.position, 40))
             if (auto go = cast(GameObject) o)
                 if (go.values.get!OBJECT_FIELD_ENTRY == entry)
                     found = go;
@@ -1140,21 +1140,21 @@ private struct Sweeper
         const spell = w.context.data.spells.spell(t.data[0]);
         if (spell is null)
             return null;
-        me.player.movement.position = found.position; // walked up to it
-        const before = me.player.position;
-        const mapBefore = me.player.mapId;
+        me.state.movement.position = found.position; // walked up to it
+        const before = me.state.position;
+        const mapBefore = me.state.mapId;
         hero.write(Opcode.CMSG_GAMEOBJ_USE, ClientGuid(found.guid));
         hero.read();
-        bool given = me.player.auras.find(spell.id) !is null;
+        bool given = me.state.auras.find(spell.id) !is null;
         foreach (step; 0 .. 20) // a teleport's cast time
         {
             w.now += 500.msecs;
             me.update(500.msecs);
             hero.read();
-            given |= me.player.auras.find(spell.id) !is null;
+            given |= me.state.auras.find(spell.id) !is null;
         }
-        const after = me.player.position;
-        const moved = me.player.mapId != mapBefore || after.x != before.x || after.y != before.y;
+        const after = me.state.position;
+        const moved = me.state.mapId != mapBefore || after.x != before.x || after.y != before.y;
         if (spell.hasEffect(SpellEffect.applyAura) && !given && !moved)
             return format!"used, no aura of its spell %s"(spell.id);
         if (!spell.hasEffect(SpellEffect.applyAura) && !moved)
@@ -1178,7 +1178,7 @@ private struct Sweeper
             const entry = choices.enemyFor(*context.data.spells.spell(spellTameBeast));
             if (!entry)
                 return null;
-            auto at = me.player.position;
+            auto at = me.state.position;
             at.y -= 3;
             auto beast = context.summonCreature(map, entry, at, TempSpawnType.manual, 0, 0);
             me.pets.tameBeastChannelDone(beast.guid);
@@ -1205,10 +1205,10 @@ private struct Sweeper
                 break;
             // Its skill (a weapon's), as a character who trained it has.
             if (const skill = itemSkill(entry in choices.data.items))
-                me.player.setSkill(skill, 300, 300);
+                me.state.setSkill(skill, 300, 300);
             me.storeLoot(entry, 1, 0, false);
             foreach (ubyte slot; 23 .. 39)
-                if (const item = me.player.inventory[inventorySlotBag0, slot])
+                if (const item = me.state.inventory[inventorySlotBag0, slot])
                     if (item.entry == entry)
                     {
                         hero.write(Opcode.CMSG_AUTOEQUIP_ITEM, ClientItemPos(inventorySlotBag0, slot));
@@ -1216,7 +1216,7 @@ private struct Sweeper
                     }
             hero.read();
             foreach (ubyte slot; 0 .. 19)
-                if (const item = me.player.inventory.equipped(slot))
+                if (const item = me.state.inventory.equipped(slot))
                     if (item.entry == entry)
                     {
                         wearAmmunition(hero, item.proto.subClass);
@@ -1234,11 +1234,11 @@ private struct Sweeper
             return;
         auto me = hero.session.character;
         const kind = weaponSubClass == gun ? bullet : arrow;
-        const ammo = choices.wearable(projectile, 1 << kind, me.player.classId, me.player.race);
+        const ammo = choices.wearable(projectile, 1 << kind, me.state.classId, me.state.race);
         if (!ammo.length)
             return;
         me.storeLoot(ammo[0], 200, 0, false);
-        me.player.values.set!PLAYER_AMMO_ID(ammo[0]);
+        me.state.values.set!PLAYER_AMMO_ID(ammo[0]);
         hero.read();
     }
 }
@@ -1286,7 +1286,7 @@ private void putAura(Character me, UnitRef unit, const(SpellInfo)* spell)
     import dmangos.world.spells.casting : effectValue;
 
     const positive = !harms(*spell);
-    auto aura = makeAura(spell, me.player.guid, 60, 60_000, positive,
+    auto aura = makeAura(spell, me.state.guid, 60, 60_000, positive,
         [effectValue(*spell, 0, 60, 0), effectValue(*spell, 1, 60, 0), effectValue(*spell, 2, 60, 0)]);
     if (unit.kind == imported!"dmangos.world.combat.unit".UnitKind.player)
         unit.session.auras.add(aura);
@@ -1461,7 +1461,7 @@ float auraMeasure(Character who, AuraType type, int misc)
 {
     import core.bitop : bsf;
 
-    auto p = who.player;
+    auto p = who.state;
     with (AuraType) switch (type)
     {
     case modStat:

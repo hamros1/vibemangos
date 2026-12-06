@@ -175,7 +175,7 @@ private:
         case Carried.pvp:
             return pvp.writePvPHandoff(w);
         case Carried.replicaImpacts:
-            return remoteSpells.writeReplicaImpacts(player.guid, w);
+            return remoteSpells.writeReplicaImpacts(state.guid, w);
         case Carried.channelAndGround:
             return spells.writeChannelAndGroundHandoff(w);
         case Carried.camera:
@@ -225,7 +225,7 @@ private:
         case Carried.pvp:
             return pvp.readPvPHandoff(r);
         case Carried.replicaImpacts:
-            return remoteSpells.readReplicaImpacts(player.guid, map.id, map.instanceId, r);
+            return remoteSpells.readReplicaImpacts(state.guid, map.id, map.instanceId, r);
         case Carried.channelAndGround:
             return spells.readChannelAndGroundHandoff(r);
         case Carried.camera:
@@ -293,24 +293,24 @@ private:
         if (!savedUnread)
             saveRecord(Record.battleground, SaveOccasion.leaving);
         death.onLogout();
-        const progress = player.progress(secondsInWorld());
+        const progress = state.progress(secondsInWorld());
         if (saveProgressOnLeave)
             env.worldDatabase.saveProgress(progress);
         if (connection.gatewayHome.node)
         {
-            env.worldDatabase.deletePartySummonOffer(player.lowGuid);
-            env.worldDatabase.saveGmSession(player.lowGuid, null);
+            env.worldDatabase.deletePartySummonOffer(state.lowGuid);
+            env.worldDatabase.saveGmSession(state.lowGuid, null);
         }
-        env.worldDatabase.setOnline(player.lowGuid, account.id, false, env.settings.realmId);
+        env.worldDatabase.setOnline(state.lowGuid, account.id, false, env.settings.realmId);
         if (!saveProgressOnLeave)
             warning!"%s: '%s' left the world (%s); progress remains at the last durable save"(
                 remoteAddress, account.username, why);
         else if (env.canWrite())
             info!"%s: '%s' left the world (%s); '%s' saved at map %s %.1f %.1f %.1f"(remoteAddress, account.username,
-                why, player.name, progress.map, progress.position.x, progress.position.y, progress.position.z);
+                why, state.name, progress.map, progress.position.x, progress.position.y, progress.position.z);
         else
             warning!"%s: '%s' left the world (%s); '%s' NOT saved: this node may no longer write (cluster lease lapsed)"(
-                remoteAddress, account.username, why, player.name);
+                remoteAddress, account.username, why, state.name);
         if (melee.attacking)
             melee.stop(false);
         grouping.leaveGroupsOnLogout(loggingOut);
@@ -318,13 +318,13 @@ private:
             context.channelCommand(this, ChannelOp.leaveAll, null);
         contacts.announceToFriends(false);
         guild.logout();
-        auto group = groups.of(player.guid);
+        auto group = groups.of(state.guid);
         context.leaveWorld(this, leaving);
         // The others see the player offline; a party it left tells them itself (in a cluster, the
         // group here is a mirror that has not heard yet).
         if (group !is null && (group.isRaid || !loggingOut))
             group.updatePlayerOnlineStatus(this, false);
-        player = null;
+        state = null;
         travel.teleporting = Teleport.none;
         state_ = WorldState.characterScreen;
         connection.playing = null; // the connection is back at the character screen
@@ -363,12 +363,12 @@ private:
             // whose client is here stays, and is logged out (saved) when the node stops.
             if (homeNode == 0)
                 return 0;
-            const next = cluster.regionOwnerAround(player.mapId, player.position, 0);
+            const next = cluster.regionOwnerAround(state.mapId, state.position, 0);
             return next == env.node ? 0 : next;
         }
         // The whole match moves together. Combat and recent player moves cannot keep it on the former map host.
-        if (battlefield.battleground_.instance && instanceId_ == battlefield.battleground_.instance && battlegroundOfMap(player.mapId))
-            if (const owner = dungeons.dungeonHost(player.mapId))
+        if (battlefield.battleground_.instance && instanceId_ == battlefield.battleground_.instance && battlegroundOfMap(state.mapId))
+            if (const owner = dungeons.dungeonHost(state.mapId))
                 return owner == env.node ? 0 : owner;
         if (migratedAt != MonoTime.init && env.now() - migratedAt < 10.seconds)
             return 0;
@@ -378,7 +378,7 @@ private:
             return 0;
         // A gateway owns no ground, including the edge between two world nodes.
         const margin = env.settings.cluster.gateway ? 0 : migrationMargin;
-        const owner = cluster.regionOwnerAround(player.mapId, player.position, margin);
+        const owner = cluster.regionOwnerAround(state.mapId, state.position, margin);
         if (owner == 0 || owner == env.node)
             return 0;
         return owner;
@@ -414,7 +414,7 @@ private:
                     creature.ai.moveInLineOfSight(unit, map);
         if (action.spell)
             if (const spell = env.worldData.spells.spell(action.spell))
-                if (player.knowsSpell(action.spell))
+                if (state.knowsSpell(action.spell))
                 {
                     if (action.namedCreature)
                     {
@@ -432,7 +432,7 @@ private:
             objects.handleGameObjectUse(ClientGuid(action.useObject));
         if (action.spell && action.castObject)
             if (const spell = env.worldData.spells.spell(action.spell))
-                if (player.knowsSpell(action.spell))
+                if (state.knowsSpell(action.spell))
                 {
                     SpellTargets t;
                     t.mask = TargetFlags.gameObject;
@@ -440,7 +440,7 @@ private:
                     spells.castSpell(spell, t, false, 0);
                 }
         if (action.useItem)
-            spells.useInventoryItem(player.inventory.byGuid(action.useItem), action.castTargets, false, action.namedCreature);
+            spells.useInventoryItem(state.inventory.byGuid(action.useItem), action.castTargets, false, action.namedCreature);
     }
 
     package(dmangos.world) bool hasPendingPlayerSpell()
@@ -472,7 +472,7 @@ private:
     {
         import dmangos.world.cluster.replication : Replica;
 
-        if (!map.questSpawnVisible(player, target))
+        if (!map.questSpawnVisible(state, target))
             return false;
         auto replica = cast(Replica) map.findObject(target);
         return replica !is null && actAtOwner(replica.owner, target, action);
@@ -484,7 +484,7 @@ private:
             return false;
         if (travel.teleporting != Teleport.none || loggingOut || transferring || dueling.duel !is null || trading.tradeSide !is null)
             return false;
-        info!"%s: '%s' acts at %s, which node %s simulates: moving there"(remoteAddress, player.name,
+        info!"%s: '%s' acts at %s, which node %s simulates: moving there"(remoteAddress, state.name,
             target & 0xFFFF_FFFF, owner);
         return migrateTo(owner, action);
     }
@@ -518,7 +518,7 @@ private:
         trading.cancelTrade(true);
         const petControl = pets.prepareHandoff(action.teleportMap == uint.max);
         flushPlayerChanges();
-        const progress = player.progress(secondsInWorld());
+        const progress = state.progress(secondsInWorld());
         env.worldDatabase.saveProgress(progress);
         if (spells.channelSpell !is null && !petControl.guid && !spells.carriesChannelOnHandoff())
             spells.endChannel(true);
@@ -538,22 +538,22 @@ private:
 
         ByteWriter w;
         ubyte[] plain;
-        const who = HandoffAccount(account.id, account.username, 0, account.muteTime, player.lowGuid);
+        const who = HandoffAccount(account.id, account.username, 0, account.muteTime, state.lowGuid);
         encode(plain, who);
         w.putBytes(plain);
-        player.movement.write(w);
+        state.movement.write(w);
         // The client numbers the movement orders it is sent (teleports, speed changes) and acknowledges them by
         // number: the next one goes on from there.
         plain = null;
-        const carried = HandoffCarried(map.knownTo(player.guid), action, instanceId_, entryMap, entryPoint, address,
-            build, moveOrders.counter, player.speeds, player.ownership);
+        const carried = HandoffCarried(map.knownTo(state.guid), action, instanceId_, entryMap, entryPoint, address,
+            build, moveOrders.counter, state.speeds, state.ownership);
         encode(plain, carried);
         w.putBytes(plain);
         static foreach (part; imported!"std.traits".EnumMembers!Carried)
             writeCarried(part, w, camera, fishing, ritual, summons, petControl);
 
-        info!"%s: '%s' moves to node %s (at map %s %.1f %.1f)"(remoteAddress, player.name, target,
-            player.mapId, player.position.x, player.position.y);
+        info!"%s: '%s' moves to node %s (at map %s %.1f %.1f)"(remoteAddress, state.name, target,
+            state.mapId, state.position.x, state.position.y);
         death.corpseLeaving();
         context.leaveWorldForMigration(this, target);
         // Every write queued so far, the player's saves and its leaving among them: the next node waits for them.
@@ -563,8 +563,8 @@ private:
         encode(plain, writes);
         w.putBytes(plain);
         w.put(homeNode); // last: `migrationHome` reads it there
-        connection.gatewayCharacter = player.lowGuid;
-        player = null;
+        connection.gatewayCharacter = state.lowGuid;
+        state = null;
         migratedAt = env.now();
         if (homeNode == 0)
         {
@@ -673,11 +673,11 @@ private:
         else if (context.instanceState(instanceId_) is null)
             instanceId_ = dungeons.instanceFor(guid, character.map);
         refreshGmAccess();
-        player = makePlayer(character, false);
-        if (player.ownership <= carried.ownership)
-            player.ownership = carried.ownership + 1; // a later owner than the one it came from
-        player.movement = movement;
-        player.speeds = speeds; // as the client has them; auras loaded below change them as they did there
+        this.state = makePlayer(character, false);
+        if (this.state.ownership <= carried.ownership)
+            this.state.ownership = carried.ownership + 1; // a later owner than the one it came from
+        this.state.movement = movement;
+        this.state.speeds = speeds; // as the client has them; auras loaded below change them as they did there
         readCarried(CarriedRead.beforeWorld, r);
         saveTimer = IntervalTimer(sessionSaveInterval());
         progressSaveTimer = IntervalTimer(env.settings.playerProgressSaveInterval.seconds);
@@ -739,7 +739,7 @@ private:
     /// The character entered the world without some of its saved records: it leaves, saving none of them.
     package void leaveIfUnread()
     {
-        if (savedUnread && player !is null)
+        if (savedUnread && state !is null)
             leave("its saved records could not be read", false);
     }
 
@@ -748,9 +748,9 @@ private:
         state.put(regenTimer.elapsed.total!"msecs");
         state.put(restTimer.elapsed.total!"msecs");
         state.put(explorer.zoneTimer.elapsed.total!"msecs");
-        state.put(cast(ubyte) player.restType);
-        state.put(player.restCountedAt);
-        state.put(player.innTrigger);
+        state.put(cast(ubyte) this.state.restType);
+        state.put(this.state.restCountedAt);
+        state.put(this.state.innTrigger);
         state.put(explorer.zoneUpdatePending);
         state.put(explorer.pendingZone);
         state.put(chat.floodLines);
@@ -772,7 +772,7 @@ private:
         regenTimer.elapsed = regen.msecs;
         restTimer.elapsed = rest.msecs;
         explorer.zoneTimer.elapsed = zone.msecs;
-        player.setRestType(restType, restCountedAt, inn);
+        this.state.setRestType(restType, restCountedAt, inn);
         explorer.zoneUpdatePending = state.read!bool;
         explorer.pendingZone = state.read!uint;
         chat.floodLines = state.read!uint;
@@ -797,8 +797,8 @@ private:
     @Handles(Opcode.CMSG_LOGOUT_REQUEST, WorldState.inWorld)
     void handleLogoutRequest()
     {
-        const cantLogout = player.movement.has(MovementFlags.jumping) || player.movement.has(MovementFlags.fallingFar);
-        const instant = player.hasFlag(PlayerFlags.resting) || isStaff || env.settings.logoutDelay == 0;
+        const cantLogout = state.movement.has(MovementFlags.jumping) || state.movement.has(MovementFlags.fallingFar);
+        const instant = state.hasFlag(PlayerFlags.resting) || isStaff || env.settings.logoutDelay == 0;
         send(ServerLogoutResponse(cantLogout ? 1 : 0, instant && !cantLogout ? 1 : 0));
         if (cantLogout)
             return;
@@ -806,8 +806,8 @@ private:
             return completeLogout();
         logoutRequestedAt = env.now();
         loggingOut = true;
-        player.setLogoutStun(true);
-        deliver(imported!"dmangos.protocol.movement".movementOrder(imported!"dmangos.protocol.movement".MoveOrder.root, player.guid, moveOrders.counter++));
+        state.setLogoutStun(true);
+        deliver(imported!"dmangos.protocol.movement".movementOrder(imported!"dmangos.protocol.movement".MoveOrder.root, state.guid, moveOrders.counter++));
         flushPlayerChanges();
     }
 
@@ -818,8 +818,8 @@ private:
         if (!loggingOut)
             return;
         loggingOut = false;
-        player.setLogoutStun(false);
-        deliver(imported!"dmangos.protocol.movement".movementOrder(imported!"dmangos.protocol.movement".MoveOrder.unroot, player.guid, moveOrders.counter++));
+        state.setLogoutStun(false);
+        deliver(imported!"dmangos.protocol.movement".movementOrder(imported!"dmangos.protocol.movement".MoveOrder.unroot, state.guid, moveOrders.counter++));
         flushPlayerChanges();
     }
 
@@ -852,19 +852,19 @@ private:
             battlegroundCheckDue = false;
             battlefield.battlegroundOnLogin(true);
         }
-        if (player is null)
+        if (state is null)
             return;
         gmSession.checkpointGmSession(false); // a toggle just set (by the GM or on the GM) is in the gateway's checkpoint
         movement.updateElevatorPassenger();
-        if (player is null)
+        if (state is null)
             return;
         melee.updateMelee(elapsed);
-        if (player is null)
+        if (state is null)
             return;
         spells.update(elapsed);
         auras.update(elapsed);
         surroundings.updateMirrorTimers(elapsed);
-        if (player is null)
+        if (state is null)
             return;
         enchanting.update(elapsed);
         itemUse.updateItemDurations(elapsed);
@@ -875,7 +875,7 @@ private:
         pets.updateMood(elapsed);
         pets.updateTimedPet(elapsed);
         taxi.update(cast(int) elapsed.total!"msecs");
-        player.soberUp(cast(int) elapsed.total!"msecs");
+        state.soberUp(cast(int) elapsed.total!"msecs");
         crowdControl.updateCrowdControl(cast(int) elapsed.total!"msecs");
         classRules.updateReactives(cast(int) elapsed.total!"msecs");
         quests.updateTimed();
@@ -891,21 +891,21 @@ private:
         {
             const ms = cast(uint) regenTimer.takeAll().total!"msecs";
             // Only the living regenerate.
-            if (player.deathState == DeathState.alive && player.regenerate(ms, config.rateHealth, config.rateMana, config.rateRageLoss, config.rateEnergy,
+            if (state.deathState == DeathState.alive && state.regenerate(ms, config.rateHealth, config.rateMana, config.rateRageLoss, config.rateEnergy,
                     melee.inCombat))
             {
                 flushPlayerChanges();
-                if (auto group = groups.of(player.guid))
+                if (auto group = groups.of(state.guid))
                     group.updatePlayerOutOfRange(this, GroupUpdate.currentHealth | GroupUpdate.currentPower);
             }
         }
 
         static if (imported!"dmangos.clientversion".isWotlk) // energy and rage at every update, as 3.3.5a's client shows
-            if (player.deathState == DeathState.alive && player.regeneratePowerSmoothly(cast(uint) elapsed.total!"msecs",
+            if (state.deathState == DeathState.alive && state.regeneratePowerSmoothly(cast(uint) elapsed.total!"msecs",
                     config.rateRageLoss, config.rateEnergy, melee.inCombat))
             {
                 flushPlayerChanges();
-                if (auto group = groups.of(player.guid))
+                if (auto group = groups.of(state.guid))
                     group.updatePlayerOutOfRange(this, GroupUpdate.currentPower);
             }
 
@@ -913,22 +913,22 @@ private:
         {
             const now = env.unixTime;
             // Leaving the inn ends the rest.
-            if (player.restType == RestType.tavern)
+            if (state.restType == RestType.tavern)
             {
-                const inn = env.clientData.areaTriggers.lookup(player.innTrigger);
-                const p = player.position;
-                if (inn is null || !inn.contains(player.mapId, p.x, p.y, p.z, 0))
+                const inn = env.clientData.areaTriggers.lookup(state.innTrigger);
+                const p = state.position;
+                if (inn is null || !inn.contains(state.mapId, p.x, p.y, p.z, 0))
                 {
-                    player.setRestType(RestType.none, now);
+                    state.setRestType(RestType.none, now);
                     flushPlayerChanges();
                 }
             }
             // Rested XP, counted in steps of 10 seconds.
-            if (player.restType != RestType.none && now - player.restCountedAt >= 10)
+            if (state.restType != RestType.none && now - state.restCountedAt >= 10)
             {
-                player.setRestBonus(player.restBonus + player.computeRest(now - player.restCountedAt,
+                state.setRestBonus(state.restBonus + state.computeRest(now - state.restCountedAt,
                     config.rateRestInGame), config.maxPlayerLevel);
-                player.restCountedAt = now;
+                state.restCountedAt = now;
                 flushPlayerChanges();
             }
         }
@@ -948,7 +948,7 @@ private:
             gmActions.savePlayer();
         else if (env.settings.playerProgressSaveInterval && progressSaveTimer.update(elapsed))
         {
-            const progress = player.progress(secondsInWorld());
+            const progress = state.progress(secondsInWorld());
             env.worldDatabase.saveProgress(progress);
             progressSaveTimer.reset();
         }
@@ -1574,15 +1574,15 @@ unittest
     }
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     auto me = anduin.session.character;
-    me.player.spells ~= [apprentice, recipe];
-    me.player.values.set!PLAYER_CHARACTER_POINTS2(1u); // one of the two slots taken
-    me.player.setSkill(alchemy, 1, 75);
+    me.state.spells ~= [apprentice, recipe];
+    me.state.values.set!PLAYER_CHARACTER_POINTS2(1u); // one of the two slots taken
+    me.state.setSkill(alchemy, 1, 75);
     anduin.read();
 
     ByteWriter w;
     w.put(alchemy);
     anduin.write(Opcode.CMSG_UNLEARN_SKILL, w.data);
-    assert(!me.player.knowsSpell(apprentice) && !me.player.knowsSpell(recipe), "both spells gone");
-    assert(me.player.skillValue(alchemy)[1] == 0);
-    assert(me.player.values.get!PLAYER_CHARACTER_POINTS2 == 2, "the slot back");
+    assert(!me.state.knowsSpell(apprentice) && !me.state.knowsSpell(recipe), "both spells gone");
+    assert(me.state.skillValue(alchemy)[1] == 0);
+    assert(me.state.values.get!PLAYER_CHARACTER_POINTS2 == 2, "the slot back");
 }

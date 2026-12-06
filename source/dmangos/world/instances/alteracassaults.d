@@ -83,24 +83,24 @@ mixin template ValleyAssaults()
 
     void collar(Battleground copy, Character handler, Creature beast, uint spell)
     {
-        auto m = handler.player.guid in copy.members;
+        auto m = handler.state.guid in copy.members;
         if (m is null || copy.status != BattlegroundStatus.inProgress || !beast.alive)
             return;
         const side = m.team;
         if (beast.template_.entry != wildMounts[side] || spell != collarSpells[side]
             || handler.scriptHooks.questStatusOf(stableQuest[side]) != QuestProgress.incomplete)
             return;
-        if (handler.player.guid in capturedMount || capturedMount.values.canFind(beast.guid))
+        if (handler.state.guid in capturedMount || capturedMount.values.canFind(beast.guid))
             return;
         import dmangos.scripting.api : Reaction;
         import dmangos.world.objects.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
         auto map = handler.currentMap;
         beast.ai.petStopAttack(map);
         beast.ai.dropThreat(map);
-        beast.ai.hostSetFaction(handler.player.values.get!UNIT_FIELD_FACTIONTEMPLATE);
+        beast.ai.hostSetFaction(handler.state.values.get!UNIT_FIELD_FACTIONTEMPLATE);
         beast.ai.hostReactState(Reaction.passive);
-        capturedMount[handler.player.guid] = beast.guid;
-        beast.ai.hostFollow(EntityRef(handler.player.guid), 3, PI);
+        capturedMount[handler.state.guid] = beast.guid;
+        beast.ai.hostFollow(EntityRef(handler.state.guid), 3, PI);
         copy.context.map(copy.mapId, copy.instance).wake(beast.guid);
     }
 
@@ -117,23 +117,23 @@ mixin template ValleyAssaults()
 
     ValleyChoice[] orderChoices(Battleground copy, Character who, Creature npc)
     {
-        auto member = who.player.guid in copy.members;
-        if (member is null || copy.status != BattlegroundStatus.inProgress || !who.player.alive || !npc.alive)
+        auto member = who.state.guid in copy.members;
+        if (member is null || copy.status != BattlegroundStatus.inProgress || !who.state.alive || !npc.alive)
             return null;
         const side = member.team, entry = npc.template_.entry;
         if (auto choices = airChoices(who, npc, side))
             return choices;
         if (entry == stableMasters[side] && who.scriptHooks.questStatusOf(stableQuest[side]) == QuestProgress.incomplete)
-            if (auto id = who.player.guid in capturedMount)
+            if (auto id = who.state.guid in capturedMount)
                 if (auto beast = who.currentMap.creatureAt(*id))
                 {
                     const p = beast.position, q = npc.position;
                     if (beast.alive && p.distanceSq(q) <= 100)
                         return [ValleyChoice(ValleyOrder.deliverMount, "I have brought a mount for the stables.")];
                 }
-        if (who.player.reputationRank(factions[side]) < ReputationRank.honored)
+        if (who.state.reputationRank(factions[side]) < ReputationRank.honored)
             return null;
-        if (entry == quartermasters[side] && groundReady(side) && !who.player.inventory.count(orderItems[side]))
+        if (entry == quartermasters[side] && groundReady(side) && !who.state.inventory.count(orderItems[side]))
             return [ValleyChoice(ValleyOrder.collectOrders, "Give me the ground assault orders.")];
         if (entry == cavalryChiefs[side] && mounts[side] >= 25 && hides[side] >= 25
             && !assaults[side][Column.cavalry].troops.length && assaults[side][Column.cavalry].cooldown <= Duration.zero)
@@ -148,7 +148,7 @@ mixin template ValleyAssaults()
     {
         if (!orderChoices(copy, who, npc).canFind!(choice => choice.order == order))
             return;
-        const side = copy.members[who.player.guid].team;
+        const side = copy.members[who.state.guid].team;
         final switch (order)
         {
         case ValleyOrder.none: break;
@@ -157,7 +157,7 @@ mixin template ValleyAssaults()
             break;
         case ValleyOrder.deliverMount:
             who.questEventHappened(stableQuest[side]);
-            clearCaptured(copy, who.player.guid);
+            clearCaptured(copy, who.state.guid);
             break;
         case ValleyOrder.collectOrders:
             if (ensureGroundCommander(copy, side))
@@ -168,7 +168,7 @@ mixin template ValleyAssaults()
             {
                 mounts[side] -= 25;
                 hides[side] -= 25;
-                copy.addScore(who.player.guid, scoreSecondary);
+                copy.addScore(who.state.guid, scoreSecondary);
             }
             break;
         case ValleyOrder.advance:

@@ -111,7 +111,7 @@ final class GroupRelay
         if (group is null || group.id != message.group || !group.isMember(message.summoner))
             return;
         if (auto member = world.onlinePlayer(message.target))
-            if (member.player !is null && !member.transferring)
+            if (member.state !is null && !member.transferring)
                 return member.rituals.offerPartySummon(message);
         if (world.cluster.sendPartySummon is null || message.forwarded)
             return;
@@ -241,7 +241,7 @@ final class GroupRelay
         import dmangos.world.objects.updatefields : PLAYER_FIELD_COINAGE;
 
         auto player = world.onlinePlayer(ids.playerGuid(guid));
-        if (player is null || player.player is null || player.transferring || !env.canWrite())
+        if (player is null || player.state is null || player.transferring || !env.canWrite())
             return;
         if (!world.settleWrites())
         {
@@ -253,13 +253,13 @@ final class GroupRelay
             // The database adds the credits to the live purse, not to its own older copy of the money, and nothing
             // runs between reading the purse and setting it to that sum: unsaved spending is not refunded, and the
             // session and the database hold the same money afterwards.
-            const paid = env.worldDatabase.redeemLootCoins(guid, player.player.money.amount, env.unixTime);
+            const paid = env.worldDatabase.redeemLootCoins(guid, player.state.money.amount, env.unixTime);
             if (!paid.valid)
                 return;
             retryLootCoinRedemption.remove(guid);
             if (!paid.copper)
                 return;
-            player.player.values.set!PLAYER_FIELD_COINAGE(paid.wallet);
+            player.state.values.set!PLAYER_FIELD_COINAGE(paid.wallet);
             player.flushPlayerChanges();
             tellLootCoinShare(player, paid.copper);
         }
@@ -282,12 +282,12 @@ final class GroupRelay
         {
             foreach (ref reward; env.worldDatabase.pendingBattlegroundRewards())
                 if (auto who = world.onlinePlayer(ids.playerGuid(reward.player)))
-                    if (who.player !is null && !who.transferring)
+                    if (who.state !is null && !who.transferring)
                         who.battlefield.payReward(reward);
             // Objectives' rewards during matches, to the players here: those online, and crash-offline ones back.
             foreach (ref event; env.worldDatabase.pendingBattlegroundEventRewards())
                 if (auto who = world.onlinePlayer(ids.playerGuid(event.reward.player)))
-                    if (who.player !is null && !who.transferring)
+                    if (who.state !is null && !who.transferring)
                         who.battlefield.payBattlegroundEventReward(event);
         }
         catch (DatabaseException error)

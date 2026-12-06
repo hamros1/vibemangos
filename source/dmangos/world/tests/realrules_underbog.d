@@ -44,10 +44,10 @@ private void muselek(WorldData d, ClientData c, bool heroic)
     p.keepAtFullHealth = true;
     p.hit(boss, boss.values.get!UNIT_FIELD_HEALTH * 32 / 100);
     p.waitUntil(() => bear.ai.inCombat, 3, "Claw fights with Musel'ek");
-    p.waitUntil(() => p.hasObject(182145) || p.players[0].character.player.auras.find(31932) !is null,
+    p.waitUntil(() => p.hasObject(182145) || p.players[0].character.state.auras.find(31932) !is null,
         7, "the hunter throws his Freezing Trap");
     import dmangos.world.objects.gameobject : GameObject;
-    foreach (o; p.map.objectsNear(p.players[0].character.player.position, 25))
+    foreach (o; p.map.objectsNear(p.players[0].character.state.position, 25))
         if (auto trap = cast(GameObject)o)
             if (trap.spawn.entry == 182145)
             {
@@ -56,10 +56,10 @@ private void muselek(WorldData d, ClientData c, bool heroic)
             }
     p.waitUntil(() {
         int frozen;
-        foreach (s; p.players) if (s.character.player.auras.find(31932)) ++frozen;
+        foreach (s; p.players) if (s.character.state.auras.find(31932)) ++frozen;
         return frozen >= 2;
     }, 4, "the trap freezes nearby party members");
-    p.waitUntil(() => p.players[0].character.player.auras.find(31615) !is null, 4, "Hunter's Mark accompanies the trap");
+    p.waitUntil(() => p.players[0].character.state.auras.find(31615) !is null, 4, "Hunter's Mark accompanies the trap");
     p.waitUntil(() => bear.auras.find(34971) !is null, 24, "Bear Command enrages Claw");
 }
 
@@ -70,10 +70,10 @@ private void aimedShot(WorldData d, ClientData c, bool heroic)
     auto p = new Party(d, c, 546, Position(290, -102, 30), heroic, heroic ? 70 : 64);
     p.keepAtFullHealth = true;
     auto boss = p.mobs(17826)[0];
-    const tank = p.players[0].character.player.position;
+    const tank = p.players[0].character.state.position;
     p.move(1, boss.position);
     p.hit(boss, 1000);
-    dealDamage(p.map.unit(p.players[1].character.player.guid), p.map.unitOf(boss), 1, Blow.spell());
+    dealDamage(p.map.unit(p.players[1].character.state.guid), p.map.unitOf(boss), 1, Blow.spell());
     foreach (_; 0 .. 90) p.tick();
     assert(p.log.damageEvents.get(31623, 0) == 0, "another opponent beside the hunter prevents Aimed Shot");
     p.move(1, tank);
@@ -88,12 +88,12 @@ private void stalker(WorldData data, ClientData client, bool heroic)
     import dmangos.world.combat.unit : Blow, dealDamage;
     p.hit(boss, 100);
     foreach (s; p.players[1 .. $])
-        dealDamage(p.map.unit(s.character.player.guid), p.map.unitOf(boss), 1, Blow.spell());
+        dealDamage(p.map.unit(s.character.state.guid), p.map.unitOf(boss), 1, Blow.spell());
     p.waitUntil(() => p.log.damageEvents.get(31717, 0) > 0, 10, "Chain Lightning");
     bool suspended()
     {
         foreach (s; p.players[1 .. $])
-            if (s.character.player.auras.find(31719)) return true;
+            if (s.character.state.auras.find(31719)) return true;
         return false;
     }
     p.waitUntil(&suspended, 30, "the Black Stalker suspends a player other than the tank");

@@ -109,7 +109,7 @@ package(dmangos.world):
         if (tradeSide is null)
             return null;
         auto other = players.onlinePlayer(tradeSide.trader);
-        return other is null || other.trading.tradeSide is null || other.player is null ? null : other.trading;
+        return other is null || other.trading.tradeSide is null || other.state is null ? null : other.trading;
     }
 
     /// Sends `SMSG_TRADE_STATUS`.
@@ -124,13 +124,13 @@ package(dmangos.world):
         if (guid == 0)
             return null;
         foreach (ubyte slot; 0 .. inventorySlotItemEnd)
-            if (auto item = me.player.inventory[inventorySlotBag0, slot])
+            if (auto item = me.state.inventory[inventorySlotBag0, slot])
             {
                 if (item.fullGuid == guid)
                     return item;
                 if (item.isBag && slot >= inventorySlotBagStart && slot < inventorySlotBagEnd)
                     foreach (ubyte i; 0 .. cast(ubyte) item.contents.length)
-                        if (auto inner = me.player.inventory[slot, i])
+                        if (auto inner = me.state.inventory[slot, i])
                             if (inner.fullGuid == guid)
                                 return inner;
             }
@@ -219,35 +219,35 @@ package(dmangos.world):
     {
         if (tradeSide !is null)
             return;
-        if (me.player.deathState != DeathState.alive)
+        if (me.state.deathState != DeathState.alive)
             return sendTradeStatus(TradeStatus.youDead);
-        if (me.player.values.get!UNIT_FIELD_FLAGS & UnitFlags.stunned)
+        if (me.state.values.get!UNIT_FIELD_FLAGS & UnitFlags.stunned)
             return sendTradeStatus(TradeStatus.youStunned);
         if (me.loggingOut)
             return sendTradeStatus(TradeStatus.youLogout);
         auto other = players.onlinePlayer(target);
         if (other is null && mayMigrate)
             return initiateTradeAtReplica(target);
-        if (other is null || other.player is null || other.map !is me.map)
+        if (other is null || other.state is null || other.map !is me.map)
             return sendTradeStatus(TradeStatus.noTarget);
         if (other is me || other.trading.tradeSide !is null)
             return sendTradeStatus(TradeStatus.busy);
-        if (other.player.deathState != DeathState.alive)
+        if (other.state.deathState != DeathState.alive)
             return sendTradeStatus(TradeStatus.targetDead);
-        if (other.player.values.get!UNIT_FIELD_FLAGS & UnitFlags.stunned)
+        if (other.state.values.get!UNIT_FIELD_FLAGS & UnitFlags.stunned)
             return sendTradeStatus(TradeStatus.targetStunned);
         if (other.loggingOut)
             return sendTradeStatus(TradeStatus.targetLogout);
-        if (env.clientData.teamForRace(me.player.race) != env.clientData.teamForRace(other.player.race))
+        if (env.clientData.teamForRace(me.state.race) != env.clientData.teamForRace(other.state.race))
             return sendTradeStatus(TradeStatus.wrongFaction);
-        const a = me.player.position, b = other.player.position;
+        const a = me.state.position, b = other.state.position;
         if (a.distanceSq(b) > tradeDistance ^^ 2)
             return sendTradeStatus(TradeStatus.targetTooFar);
         tradeSide = new TradeSide;
-        tradeSide.trader = other.player.guid;
+        tradeSide.trader = other.state.guid;
         other.trading.tradeSide = new TradeSide;
-        other.trading.tradeSide.trader = me.player.guid;
-        other.trading.sendTradeStatus(TradeStatus.beginTrade, me.player.guid);
+        other.trading.tradeSide.trader = me.state.guid;
+        other.trading.sendTradeStatus(TradeStatus.beginTrade, me.state.guid);
     }
 
     /// Check what the local replica can tell us before moving. The owner checks the live player.
@@ -263,10 +263,10 @@ package(dmangos.world):
             return sendTradeStatus(TradeStatus.targetDead);
         if (replica.fields.get!UNIT_FIELD_FLAGS & UnitFlags.stunned)
             return sendTradeStatus(TradeStatus.targetStunned);
-        if (env.clientData.teamForRace(me.player.race)
+        if (env.clientData.teamForRace(me.state.race)
             != env.clientData.teamForRace(replica.fields.getByte!UNIT_FIELD_BYTES_0(0)))
             return sendTradeStatus(TradeStatus.wrongFaction);
-        const a = me.player.position, b = replica.position;
+        const a = me.state.position, b = replica.position;
         if (a.distanceSq(b) > tradeDistance ^^ 2)
             return sendTradeStatus(TradeStatus.targetTooFar);
         ArrivalAction action;
@@ -313,7 +313,7 @@ package(dmangos.world):
     {
         if (tradeSide is null)
             return;
-        auto item = request.tradeSlot < tradeSlotCount ? me.player.inventory[request.bag, request.slot] : null;
+        auto item = request.tradeSlot < tradeSlotCount ? me.state.inventory[request.bag, request.slot] : null;
         if (item is null || (request.tradeSlot != tradeSlotTradedCount && !canBeTraded(item)))
             return sendTradeStatus(TradeStatus.tradeCanceled);
         foreach (put; tradeSide.items)
@@ -365,13 +365,13 @@ package(dmangos.world):
     {
         uint free;
         foreach (ubyte slot; inventorySlotItemStart .. inventorySlotItemEnd)
-            if (me.player.inventory[inventorySlotBag0, slot] is null)
+            if (me.state.inventory[inventorySlotBag0, slot] is null)
                 ++free;
         foreach (ubyte bag; inventorySlotBagStart .. inventorySlotBagEnd)
-            if (auto container = me.player.inventory[inventorySlotBag0, bag])
+            if (auto container = me.state.inventory[inventorySlotBag0, bag])
                 if (container.isBag && container.proto.bagFamily == 0)
                     foreach (ubyte i; 0 .. cast(ubyte) container.contents.length)
-                        if (me.player.inventory[bag, i] is null)
+                        if (me.state.inventory[bag, i] is null)
                             ++free;
         return free;
     }
@@ -385,20 +385,20 @@ package(dmangos.world):
             return;
         auto mine = tradeSide, his = partner.tradeSide;
         mine.accepted = true;
-        const a = me.player.position, b = partner.me.player.position;
+        const a = me.state.position, b = partner.me.state.position;
         if (a.distanceSq(b) > tradeDistance ^^ 2)
         {
             sendTradeStatus(TradeStatus.targetTooFar);
             mine.accepted = false;
             return;
         }
-        if (!me.player.canAfford(Copper(mine.money)))
+        if (!me.state.canAfford(Copper(mine.money)))
         {
             sendTradeStatus(TradeStatus.closeWindow, 0, InventoryResult.notEnoughMoney);
             mine.accepted = false;
             return partner.sendTradeStatus(TradeStatus.backToTrade);
         }
-        if (!partner.me.player.canAfford(Copper(his.money)))
+        if (!partner.me.state.canAfford(Copper(his.money)))
         {
             partner.sendTradeStatus(TradeStatus.closeWindow, 0, InventoryResult.notEnoughMoney);
             his.accepted = false;
@@ -444,17 +444,17 @@ package(dmangos.world):
         }
 
         // The items change hands: gone from the giver (its rows deleted), new to the taker (rows inserted).
-        auto mineGiven = giveAway(myItems, partner.me.player.guid);
-        auto hisGiven = partner.giveAway(hisItems, me.player.guid);
+        auto mineGiven = giveAway(myItems, partner.me.state.guid);
+        auto hisGiven = partner.giveAway(hisItems, me.state.guid);
         me.flushInventory();
         partner.me.flushInventory();
         receiveTraded(hisGiven);
         partner.receiveTraded(mineGiven);
         // Each pays what it put up (checked above), then gets the other's.
-        me.player.pay(Copper(mine.money));
-        partner.me.player.pay(Copper(his.money));
-        me.player.receive(Copper(his.money));
-        partner.me.player.receive(Copper(mine.money));
+        me.state.pay(Copper(mine.money));
+        partner.me.state.pay(Copper(his.money));
+        me.state.receive(Copper(his.money));
+        partner.me.state.receive(Copper(mine.money));
         castTradeSpell(partner);
         partner.castTradeSpell(this);
         tradeSide = null;
@@ -462,7 +462,7 @@ package(dmangos.world):
         me.flushInventory(true);
         partner.me.flushInventory(true);
         info!"%s: '%s' traded %s items and %s copper for %s items and %s copper with '%s'"(me.remoteAddress,
-            me.player.name, myItems.length, mine.money, hisItems.length, his.money, partner.me.player.name);
+            me.state.name, myItems.length, mine.money, hisItems.length, his.money, partner.me.state.name);
         partner.sendTradeStatus(TradeStatus.tradeComplete);
         sendTradeStatus(TradeStatus.tradeComplete);
     }
@@ -590,9 +590,9 @@ package(dmangos.world):
             return;
         owner.enchanting.enchantItem(targets.item, enchantment, temporary, durationSeconds, prismatic);
         static if (imported!"dmangos.clientversion".isWotlk) // the combat log's line, for both
-            if (auto item = owner.player.inventory.byGuid(targets.item))
+            if (auto item = owner.state.inventory.byGuid(targets.item))
             {
-                const log = imported!"dmangos.protocol.item".enchantmentLog(owner.player.guid, me.player.guid,
+                const log = imported!"dmangos.protocol.item".enchantmentLog(owner.state.guid, me.state.guid,
                     item.entry, enchantment);
                 me.deliver(log);
                 if (owner !is me)
@@ -607,9 +607,9 @@ package(dmangos.world):
         foreach (item; items)
         {
             auto record = item.record;
-            record.giftCreator = me.player.lowGuid; // `ITEM_FIELD_GIFTCREATOR`: who gave it
+            record.giftCreator = me.state.lowGuid; // `ITEM_FIELD_GIFTCREATOR`: who gave it
             copies ~= Item.load(record, item.proto, taker);
-            me.player.inventory.destroy(item.bagSlot, item.slot);
+            me.state.inventory.destroy(item.bagSlot, item.slot);
         }
         return copies;
     }
@@ -621,8 +621,8 @@ package(dmangos.world):
         {
             ItemPosCount[] dest;
             ubyte bagSlot;
-            if (me.player.inventory.canStore(nullBag, nullSlot, dest, item, false, bagSlot) == InventoryResult.ok)
-                me.player.inventory.store(dest, item);
+            if (me.state.inventory.canStore(nullBag, nullSlot, dest, item, false, bagSlot) == InventoryResult.ok)
+                me.state.inventory.store(dest, item);
         }
     }
 }

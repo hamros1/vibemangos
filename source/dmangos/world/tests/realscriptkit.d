@@ -272,7 +272,7 @@ final class Dungeon
 
         auto me = party[i].session.character;
         assert(me.travel.teleportTo(mapId, at, null, uint.max, true), "teleported");
-        party[i].write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.player.guid, 0, 0));
+        party[i].write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.state.guid, 0, 0));
         collect();
         tick(100.msecs);
     }
@@ -523,10 +523,10 @@ final class Dungeon
         foreach (i, ref c; party)
         {
             auto me = c.session.character;
-            if (me is null || me.player is null)
+            if (me is null || me.state is null)
                 continue;
             me.gmSession.godModeCheat = keepAlive;
-            auto p = me.player;
+            auto p = me.state;
             if (keepAlive && p.values.get!UNIT_FIELD_HEALTH)
             {
                 p.values.set!UNIT_FIELD_HEALTH(p.values.get!UNIT_FIELD_MAXHEALTH);

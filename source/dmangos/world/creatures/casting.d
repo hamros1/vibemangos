@@ -910,7 +910,7 @@ mixin template CreatureCasting()
         if (!me.petOwner || world_ is null)
             return null;
         auto owner = world_.unit(me.petOwner);
-        return owner.kind == imported!"dmangos.world.combat.unit".UnitKind.player && owner.session.player !is null
+        return owner.kind == imported!"dmangos.world.combat.unit".UnitKind.player && owner.session.state !is null
             ? owner.session : null;
     }
 
@@ -1883,7 +1883,7 @@ mixin template CreatureCasting()
             value = owner.petAuras.effectMod(spell, i, value, me);
         else if (me.totemOwner)
             if (auto owner = world_.unit(me.totemOwner))
-                if (owner.session !is null && owner.session.player !is null)
+                if (owner.session !is null && owner.session.state !is null)
                     value = owner.session.spells.effectMod(spell, i, value);
         return value;
     }
@@ -3370,7 +3370,7 @@ unittest
     auto map = context.map(0);
     auto keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
     enum uint players = 1, monsters = 8;
-    auto me = anduin.session.character.player;
+    auto me = anduin.session.character.state;
     const humans = me.values.get!UNIT_FIELD_FACTIONTEMPLATE;
     context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
         [[humans, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, monsters, 0, players, 0, 0, 0,
@@ -3464,7 +3464,7 @@ unittest
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_MOVE_KNOCK_BACK), "thrown");
 
     alias Power = imported!"dmangos.world.core.defines".Power;
-    anduin.session.character.player.modifyPower(Power.rage, 200);
+    anduin.session.character.state.modifyPower(Power.rage, 200);
     const rage = me.values.get!UNIT_FIELD_POWER1(Power.rage);
     assert(rage >= 50);
     assert(keeper.ai.castSpell(context.data.spells.spell(drain), me.guid, 0));

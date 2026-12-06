@@ -157,7 +157,7 @@ final class Rituals
             return;
         if (checkpoints is null)
         {
-            env.worldDatabase.deletePartySummonOffer(me.player.lowGuid);
+            env.worldDatabase.deletePartySummonOffer(me.state.lowGuid);
             return;
         }
         try
@@ -172,11 +172,11 @@ final class Rituals
                 || state.read!ulong != home.incarnation)
                 return;
             const offer = deserialize!PartySummon(state);
-            if (offer.target == me.player.guid && offer.sequence == latestSummon && offer.expires > env.unixTime)
+            if (offer.target == me.state.guid && offer.sequence == latestSummon && offer.expires > env.unixTime)
                 showPartySummon(offer);
         }
         catch (Exception error)
-            warning!"could not restore the party summon offer for player %s: %s"(me.player.lowGuid, error.msg);
+            warning!"could not restore the party summon offer for player %s: %s"(me.state.lowGuid, error.msg);
     }
 
     /// Whether `t` is a summoning portal (`SPELL_EFFECT_TRANS_DOOR` makes one instead of a bobber).
@@ -196,18 +196,18 @@ final class Rituals
         if (!isRitualPortal(t))
             return;
         closeRitualPortal();
-        const at = me.player.position;
+        const at = me.state.position;
         GameObjectSpawn spawn = {guid: ids.nextTemporaryCounter(), entry: entry, map: me.map.id, x: at.x, y: at.y,
             z: at.z, orientation: at.orientation, respawnSeconds: -1};
         spawn.rotation = [0, 0, sin(at.orientation / 2), cos(at.orientation / 2)];
         auto go = new GameObject(spawn, t);
-        go.owner = me.player.guid;
+        go.owner = me.state.guid;
         go.instanceId = me.map.instanceId;
         go.ritualSpell = spell.id;
-        go.ritualUsers = [me.player.guid];
-        go.ritualTarget = me.player.values.get!UNIT_FIELD_TARGET;
-        go.values.set!OBJECT_FIELD_CREATED_BY(me.player.guid);
-        go.values.set!GAMEOBJECT_LEVEL(me.player.level);
+        go.ritualUsers = [me.state.guid];
+        go.ritualTarget = me.state.values.get!UNIT_FIELD_TARGET;
+        go.values.set!OBJECT_FIELD_CREATED_BY(me.state.guid);
+        go.values.set!GAMEOBJECT_LEVEL(me.state.level);
         me.map.addObject(go);
         ritualPortal = go.guid;
         me.spells.channelObject = go.guid; // the channel is at it
@@ -253,7 +253,7 @@ final class Rituals
         import dmangos.serialization : serialize;
 
         auto go = me.map.gameObjectAt(ritualPortal);
-        if (go is null || go.owner != me.player.guid || !channelsRitualAt(go.guid))
+        if (go is null || go.owner != me.state.guid || !channelsRitualAt(go.guid))
             return null;
         ByteWriter state;
         state.put(me.map.instanceId);
@@ -298,9 +298,9 @@ final class Rituals
             return false;
         foreach (_; 0 .. count)
             go.ritualUsers ~= state.read!ulong;
-        if (go.ritualUsers[0] != me.player.guid)
+        if (go.ritualUsers[0] != me.state.guid)
             return false;
-        go.owner = me.player.guid;
+        go.owner = me.state.guid;
         go.instanceId = me.map.instanceId;
         go.loadState(state, fleet.transportNow());
         me.map.addObject(go);
@@ -326,18 +326,18 @@ final class Rituals
         {
             // The caster's group only, the caster not again, and only while it channels.
             if (owner is null || owner is me || owner.map !is me.map || !owner.rituals.channelsRitualAt(go.guid)
-                    || !groups.sameGroup(me.player.guid, go.owner))
+                    || !groups.sameGroup(me.state.guid, go.owner))
                 return;
         }
-        else if (go.ritualUsers.length && r.grouped && !groups.sameGroup(me.player.guid, go.ritualUsers[0]))
+        else if (go.ritualUsers.length && r.grouped && !groups.sameGroup(me.state.guid, go.ritualUsers[0]))
             return;
         import std.algorithm.searching : canFind;
 
         if (go.owner && !r.animSpell)
             pruneRitualChannels(go);
-        if (go.ritualUsers.canFind(me.player.guid))
+        if (go.ritualUsers.canFind(me.state.guid))
             return;
-        go.ritualUsers ~= me.player.guid;
+        go.ritualUsers ~= me.state.guid;
         if (const anim = r.animSpell ? env.worldData.spells.spell(r.animSpell) : null)
             me.spells.castSpell(anim, SpellTargets(TargetFlags.self, 0), false, 0);
         else if (const ritual = env.worldData.spells.spell(go.ritualSpell))
@@ -398,7 +398,7 @@ final class Rituals
             go.ritualUsers = null;
         else
             me.map.removeObject(go.guid);
-        if (caster !is null && caster.player !is null)
+        if (caster !is null && caster.state !is null)
             if (const spell = env.worldData.spells.spell(r.spell))
             {
                 import dmangos.world.spells.ids : SpellEffect;
@@ -421,13 +421,13 @@ final class Rituals
 
     package void sendRitualAction(PartySummon.Action action, ulong target, ulong portal = 0)
     {
-        auto group = groups.of(me.player.guid);
-        if (group is null || target == me.player.guid || !group.isMember(target))
+        auto group = groups.of(me.state.guid);
+        if (group is null || target == me.state.guid || !group.isMember(target))
             return;
-        const at = me.player.position;
-        const area = me.player.area ? me.player.area : me.player.zone;
+        const at = me.state.position;
+        const area = me.state.area ? me.state.area : me.state.zone;
         const deadline = env.unixTime + (action == PartySummon.Action.invite ? summonAcceptSeconds : 5);
-        const offer = PartySummon(ids.nextGameplaySequence(), me.player.guid, target, group.id,
+        const offer = PartySummon(ids.nextGameplaySequence(), me.state.guid, target, group.id,
             me.map.id, me.map.instanceId, area, at.x, at.y, at.z, deadline, action: action, portal: portal);
         groupRelay.routePartySummon(offer);
     }
@@ -446,7 +446,7 @@ final class Rituals
             return;
         }
         enum uint evilTwin = 23445;
-        if (offer.sequence <= latestSummon || me.player.auras.find(evilTwin) !is null)
+        if (offer.sequence <= latestSummon || me.state.auras.find(evilTwin) !is null)
             return;
         const home = me.connection.gatewayHome;
         if (home.node)
@@ -458,12 +458,12 @@ final class Rituals
             serialize(checkpoint, offer);
             try
             {
-                if (!env.worldDatabase.publishPartySummonOffer(me.player.lowGuid, offer.sequence, toHex(checkpoint.data)))
+                if (!env.worldDatabase.publishPartySummonOffer(me.state.lowGuid, offer.sequence, toHex(checkpoint.data)))
                     return;
             }
             catch (DatabaseException error)
             {
-                warning!"could not save a party summon for player %s: %s"(me.player.lowGuid, error.msg);
+                warning!"could not save a party summon for player %s: %s"(me.state.lowGuid, error.msg);
                 return;
             }
         }
@@ -498,7 +498,7 @@ final class Rituals
         static if (imported!"dmangos.clientversion".isTbc)
             if (!response.agree)
                 return;
-        if (!me.player.alive || me.melee.inCombat)
+        if (!me.state.alive || me.melee.inCombat)
             return;
         const point = summonPoint;
         if (summoner != point.summoner || point.summoner == 0 || point.expires <= env.unixTime)
@@ -510,25 +510,25 @@ final class Rituals
         if (me.connection.gatewayHome.node && consumedSummon != point.sequence)
             try
             {
-                if (!env.worldDatabase.consumePartySummonOffer(me.player.lowGuid, point.sequence))
+                if (!env.worldDatabase.consumePartySummonOffer(me.state.lowGuid, point.sequence))
                     return;
                 consumedSummon = point.sequence;
             }
             catch (DatabaseException error)
             {
-                warning!"could not consume the party summon for player %s: %s"(me.player.lowGuid, error.msg);
+                warning!"could not consume the party summon for player %s: %s"(me.state.lowGuid, error.msg);
                 return;
             }
         summonPoint = PartySummon.init;
         if (me.taxi.flying) // the flight stops (`TaxiFlightInterrupt`)
         {
             me.taxi.taxiDestination = 0;
-            me.player.data.taxiPath = null;
-            me.player.values.set!UNIT_FIELD_MOUNTDISPLAYID(0u);
-            me.player.values.set!UNIT_FIELD_FLAGS(me.player.values.get!UNIT_FIELD_FLAGS & ~UnitFlags.taxiFlight);
+            me.state.data.taxiPath = null;
+            me.state.values.set!UNIT_FIELD_MOUNTDISPLAYID(0u);
+            me.state.values.set!UNIT_FIELD_FLAGS(me.state.values.get!UNIT_FIELD_FLAGS & ~UnitFlags.taxiFlight);
         }
-        if (!me.travel.teleportTo(point.map, Position(point.x, point.y, point.z, me.player.position.orientation),
-            null, point.instance) && me.player !is null && !context.settleWrites())
+        if (!me.travel.teleportTo(point.map, Position(point.x, point.y, point.z, me.state.position.orientation),
+            null, point.instance) && me.state !is null && !context.settleWrites())
             showPartySummon(point); // the move to another node waits on the database: the offer is accepted again
     }
 }
@@ -584,7 +584,7 @@ unittest
     anduin.write(Opcode.CMSG_GROUP_INVITE, ClientGroupName("uther"));
     uther.write(Opcode.CMSG_GROUP_ACCEPT, null);
     auto me = anduin.session.character;
-    me.player.spells ~= ritual;
+    me.state.spells ~= ritual;
     auto map = context.map(0);
     anduin.read();
     jaina.read();
@@ -609,9 +609,9 @@ unittest
     SpellTargets(TargetFlags.self, 0).write(cast_);
     anduin.write(Opcode.CMSG_CAST_SPELL, cast_.data);
     auto go = portalHere();
-    assert(go !is null && go.owner == me.player.guid && go.ritualUsers == [me.player.guid]);
+    assert(go !is null && go.owner == me.state.guid && go.ritualUsers == [me.state.guid]);
     assert(go.ritualTarget == uther.session.state.guid);
-    assert(me.player.values.get!UNIT_CHANNEL_SPELL == ritual && me.player.values.get!UNIT_FIELD_CHANNEL_OBJECT == go.guid);
+    assert(me.state.values.get!UNIT_CHANNEL_SPELL == ritual && me.state.values.get!UNIT_FIELD_CHANNEL_OBJECT == go.guid);
 
     // A stranger cannot join; Jaina can, once, and channels too.
     bolvar.write(Opcode.CMSG_GAMEOBJ_USE, ClientGuid(go.guid));
@@ -625,18 +625,18 @@ unittest
     // The third: the channels end, the portal goes, Uther is asked.
     varian.write(Opcode.CMSG_GAMEOBJ_USE, ClientGuid(go.guid));
     assert(portalHere() is null);
-    assert(me.player.values.get!UNIT_CHANNEL_SPELL == 0 && jaina.session.state.values.get!UNIT_CHANNEL_SPELL == 0);
+    assert(me.state.values.get!UNIT_CHANNEL_SPELL == 0 && jaina.session.state.values.get!UNIT_CHANNEL_SPELL == 0);
     auto request = ByteReader(bodyOf(uther.read(), Opcode.SMSG_SUMMON_REQUEST));
-    assert(request.read!ulong == me.player.guid);
+    assert(request.read!ulong == me.state.guid);
     request.read!uint; // the area
     assert(request.read!uint == 120_000);
 
     // A wrong summoner is ignored; the right one brings him over, once.
     uther.write(Opcode.CMSG_SUMMON_RESPONSE, ClientSummonResponse(jaina.session.state.guid));
     assert(!opcodesOf(uther.read()).canFind(Opcode.MSG_MOVE_TELEPORT_ACK));
-    uther.write(Opcode.CMSG_SUMMON_RESPONSE, ClientSummonResponse(me.player.guid));
+    uther.write(Opcode.CMSG_SUMMON_RESPONSE, ClientSummonResponse(me.state.guid));
     assert(opcodesOf(uther.read()).canFind(Opcode.MSG_MOVE_TELEPORT_ACK), "teleported to the warlock");
-    uther.write(Opcode.CMSG_SUMMON_RESPONSE, ClientSummonResponse(me.player.guid));
+    uther.write(Opcode.CMSG_SUMMON_RESPONSE, ClientSummonResponse(me.state.guid));
     assert(!opcodesOf(uther.read()).canFind(Opcode.MSG_MOVE_TELEPORT_ACK), "once");
 
     // Begun again and cancelled: the portal goes with the channel.
@@ -653,7 +653,7 @@ unittest
     with (next.data.spells)
         spells[ritual] = *context.spellInfo(ritual);
     auto relay = new TestPlayerRelay(context, next);
-    const at = me.player.position;
+    const at = me.state.position;
     auto nearby = next.summonCreature(next.map(0), creatureInnkeeper, at, TempSpawnType.manual, 0, 0);
     map.replicaCreated(2, cellKeyAt(at.x, at.y), nearby.guid, encodeState(nearby, 0));
     anduin.write(Opcode.CMSG_CAST_SPELL, cast_.data);
@@ -662,7 +662,7 @@ unittest
     assert(relay.remote !is null && portalHere() is null);
     auto moved = relay.remote.character;
     auto restored = next.map(0).gameObjectAt(original.guid);
-    assert(restored !is null && restored.owner == moved.player.guid && restored.ritualTarget == original.ritualTarget);
+    assert(restored !is null && restored.owner == moved.state.guid && restored.ritualTarget == original.ritualTarget);
     assert(restored.ritualUsers == original.ritualUsers && moved.rituals.channelsRitualAt(original.guid));
     anduin.write(Opcode.CMSG_CANCEL_CHANNELLING, cancel.data);
     assert(next.map(0).gameObjectAt(original.guid) is null);

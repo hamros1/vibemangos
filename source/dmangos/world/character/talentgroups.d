@@ -30,7 +30,7 @@ mixin template TalentGroups()
     {
         import dmangos.world.character.talentgroups : dualSpecLevel;
 
-        return talentGroupCount < 2 && me.player.level >= dualSpecLevel;
+        return talentGroupCount < 2 && me.state.level >= dualSpecLevel;
     }
 
     /// The class trainer's option: the second group bought, if the player can pay.
@@ -39,16 +39,16 @@ mixin template TalentGroups()
         import dmangos.world.character.talentgroups : dualSpecPrice;
         import dmangos.world.core.money : Copper;
 
-        if (!mayBuyDualSpec() || !me.player.canAfford(Copper(dualSpecPrice)))
+        if (!mayBuyDualSpec() || !me.state.canAfford(Copper(dualSpecPrice)))
             return;
-        me.player.pay(Copper(dualSpecPrice));
+        me.state.pay(Copper(dualSpecPrice));
         setTalentGroups(2);
     }
 
     /// Effect 161: `count` talent groups (one or two).
     package(dmangos.world) void setTalentGroups(int count)
     {
-        if (count < 1 || count > 2 || count == talentGroupCount || me.player is null)
+        if (count < 1 || count > 2 || count == talentGroupCount || me.state is null)
             return;
         if (count == 1)
         {
@@ -58,7 +58,7 @@ mixin template TalentGroups()
             otherButtons = null;
         }
         else
-            otherButtons = me.player.actionButtons[].dup;
+            otherButtons = me.state.actionButtons[].dup;
         talentGroupCount = cast(ubyte) count;
         saveTalentGroups();
         me.flushPlayerChanges();
@@ -70,24 +70,24 @@ mixin template TalentGroups()
     {
         import dmangos.world.objects.updatefields : PLAYER_CHARACTER_POINTS1, PLAYER_FIELD_GLYPHS_1;
 
-        if (group >= talentGroupCount || group == activeGroup || me.player is null)
+        if (group >= talentGroupCount || group == activeGroup || me.state is null)
             return;
         // Out: the talents, their auras with them, and the glyphs' auras.
         uint[] spells;
         foreach (id; 0 .. env.clientData.talents.idLimit)
             if (const talent = env.clientData.talents.lookup(id))
                 foreach (spell; talent.rankId)
-                    if (spell && me.player.knowsSpell(spell))
+                    if (spell && me.state.knowsSpell(spell))
                     {
                         spells ~= spell;
-                        if (auto aura = me.player.auras.find(spell))
+                        if (auto aura = me.state.auras.find(spell))
                             me.auras.removeAura(aura);
                         me.spellbook.unlearn(spell);
                     }
-        ushort[6] glyphs = glyphsOf(me.player);
+        ushort[6] glyphs = glyphsOf(me.state);
         foreach (slot, glyph; glyphs)
             if (const properties = env.clientData.glyphProperties.lookup(glyph))
-                if (auto aura = me.player.auras.find(properties.spellId))
+                if (auto aura = me.state.auras.find(properties.spellId))
                     me.auras.removeAura(aura);
         // In: the other group's.
         foreach (spell; otherSpells)
@@ -98,8 +98,8 @@ mixin template TalentGroups()
         }
         foreach (slot, glyph; otherGlyphs)
         {
-            me.player.values.set!PLAYER_FIELD_GLYPHS_1(slot, glyph);
-            env.worldDatabase.saveGlyph(me.player.lowGuid, cast(uint) slot, glyph);
+            me.state.values.set!PLAYER_FIELD_GLYPHS_1(slot, glyph);
+            env.worldDatabase.saveGlyph(me.state.lowGuid, cast(uint) slot, glyph);
             if (const properties = env.clientData.glyphProperties.lookup(glyph))
                 if (const info = env.worldData.spells.spell(properties.spellId))
                     applyPassive(info);
@@ -109,10 +109,10 @@ mixin template TalentGroups()
         otherGlyphs = glyphs;
         activeGroup = cast(ubyte) group;
         uint spent;
-        foreach (r; talentRanks(env.clientData, me.player))
+        foreach (r; talentRanks(env.clientData, me.state))
             spent += r.rank + 1;
-        const earned = me.player.talentPointsEarned(me.player.level, env.worldData);
-        me.player.values.set!PLAYER_CHARACTER_POINTS1(earned > spent ? earned - spent : 0);
+        const earned = me.state.talentPointsEarned(me.state.level, env.worldData);
+        me.state.values.set!PLAYER_CHARACTER_POINTS1(earned > spent ? earned - spent : 0);
         refreshEquipBoundPassives();
         refreshFormBoundPassives();
         saveTalentGroups();
@@ -125,19 +125,19 @@ mixin template TalentGroups()
         import dmangos.protocol.client : ServerActionButtons;
         import dmangos.protocol.packet : packet;
 
-        auto buttons = me.player.actionButtons[].dup;
-        foreach (b, ref packed; me.player.actionButtons)
+        auto buttons = me.state.actionButtons[].dup;
+        foreach (b, ref packed; me.state.actionButtons)
         {
             const now = b < otherButtons.length ? otherButtons[b] : 0;
             if (now == packed)
                 continue;
             packed = now;
-            env.worldDatabase.setActionButton(me.player.lowGuid, cast(ubyte) b, now & 0x00FF_FFFF,
+            env.worldDatabase.setActionButton(me.state.lowGuid, cast(ubyte) b, now & 0x00FF_FFFF,
                 cast(ubyte)(now >> 24));
         }
         otherButtons = buttons;
         ServerActionButtons message;
-        message.buttons = me.player.actionButtons;
+        message.buttons = me.state.actionButtons;
         me.deliver(packet(message));
     }
 
@@ -147,7 +147,7 @@ mixin template TalentGroups()
         import dmangos.protocol.spell : TalentGroup, TalentRank;
         import dmangos.world.data.clientdata : maxTalentRank;
 
-        auto live = TalentGroup(talentRanks(env.clientData, me.player), glyphsOf(me.player));
+        auto live = TalentGroup(talentRanks(env.clientData, me.state), glyphsOf(me.state));
         if (talentGroupCount < 2)
             return [live];
         TalentRank[] ranks;
@@ -180,7 +180,7 @@ mixin template TalentGroups()
 
     private void saveTalentGroups()
     {
-        env.worldDatabase.saveTalentGroups(me.player.lowGuid, groupsState());
+        env.worldDatabase.saveTalentGroups(me.state.lowGuid, groupsState());
     }
 
     /// The groups saved (at login; again after a handoff).
@@ -190,7 +190,7 @@ mixin template TalentGroups()
         import std.array : array, split;
         import std.conv : ConvException, to;
 
-        const state = env.worldDatabase.loadTalentGroups(me.player.lowGuid);
+        const state = env.worldDatabase.loadTalentGroups(me.state.lowGuid);
         if (state.length == 0)
             return;
         try

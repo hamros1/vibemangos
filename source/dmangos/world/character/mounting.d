@@ -111,22 +111,22 @@ final class Mounting
     /// Whether the player rides: on a mount, or a flight's (`Unit::GetMountID`).
     package(dmangos.world) @property bool mounted()
     {
-        return me.player !is null && me.player.values.get!UNIT_FIELD_MOUNTDISPLAYID != 0;
+        return me.state !is null && me.state.values.get!UNIT_FIELD_MOUNTDISPLAYID != 0;
     }
 
     /// Why this player may not cast `spell` mounted; `ok` if it may.
     package(dmangos.world) SpellCastResult mountedCastRefusal(const(imported!"dmangos.world.spells".SpellInfo)* spell, bool triggered)
     {
-        const onTaxi = (me.player.values.get!UNIT_FIELD_FLAGS & UnitFlags.taxiFlight) != 0;
+        const onTaxi = (me.state.values.get!UNIT_FIELD_FLAGS & UnitFlags.taxiFlight) != 0;
         return mountedCastError(mounted, onTaxi, triggered, spell.isPassive, spell.attributes);
     }
 
     /// Off its mount: every aura that mounts it ends (`RemoveSpellsCausingAura(SPELL_AURA_MOUNTED)`).
     package(dmangos.world) void dismount()
     {
-        if (me.player is null)
+        if (me.state is null)
             return;
-        foreach (aura; me.player.auras.list.dup)
+        foreach (aura; me.state.auras.list.dup)
             if (aura.has(AuraType.mounted))
                 me.auras.removeAura(aura);
     }
@@ -143,8 +143,8 @@ final class Mounting
     /// Arrived on another map: off the mount in a dungeon that allows none (`Map::IsMountAllowed`).
     package void dismountOnArrival()
     {
-        const entry = env.clientData.maps.lookup(me.player.mapId);
-        if (entry !is null && entry.isDungeon && !env.worldData.instanceMountAllowed.get(me.player.mapId, false))
+        const entry = env.clientData.maps.lookup(me.state.mapId);
+        if (entry !is null && entry.isDungeon && !env.worldData.instanceMountAllowed.get(me.state.mapId, false))
             dismount();
     }
 
@@ -198,15 +198,15 @@ unittest
 
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     auto me = anduin.session.character;
-    me.player.spells ~= [bolt, banner];
+    me.state.spells ~= [bolt, banner];
     auto map = context.map(0);
     auto loot = context.objectFactory.make(context.data.gameObjectSpawns[$ - 2]);
     auto box = context.objectFactory.make(context.data.gameObjectSpawns[$ - 1]);
     map.addObject(loot);
     map.addObject(box);
     anduin.read();
-    me.auras.add(makeAura(context.data.spells.spell(horse), me.player.guid, 1, -1, true, [0, 0, 0]));
-    assert(me.mounting.mounted && me.player.values.get!UNIT_FIELD_MOUNTDISPLAYID != 0);
+    me.auras.add(makeAura(context.data.spells.spell(horse), me.state.guid, 1, -1, true, [0, 0, 0]));
+    assert(me.mounting.mounted && me.state.values.get!UNIT_FIELD_MOUNTDISPLAYID != 0);
     anduin.read();
     ubyte[] castAt(uint spell)
     {

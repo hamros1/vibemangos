@@ -105,7 +105,7 @@ final class Contacts
 
         social = null;
         notes = null;
-        foreach (row; env.worldDatabase.loadSocial(me.player.lowGuid))
+        foreach (row; env.worldDatabase.loadSocial(me.state.lowGuid))
         {
             social[ids.playerGuid(row.other)] |= row.flags; // rows of older servers may split them
             if (row.note.length)
@@ -193,13 +193,13 @@ final class Contacts
         if (low == 0)
             return me.deliver(friendStatus(FriendsResult.notFound, 0));
         const guid = ids.playerGuid(low);
-        if (guid == me.player.guid)
+        if (guid == me.state.guid)
             return me.deliver(friendStatus(FriendsResult.self, guid));
         if (befriends(guid))
             return me.deliver(friendStatus(FriendsResult.already, guid));
         const info = env.worldDatabase.nameInfo(low);
         if (!me.isStaff && !env.settings.allowTwoSideAddFriend && !info.isNull
-            && env.clientData.teamForRace(info.get.race) != env.clientData.teamForRace(me.player.race))
+            && env.clientData.teamForRace(info.get.race) != env.clientData.teamForRace(me.state.race))
             return me.deliver(friendStatus(FriendsResult.enemy, guid));
         if (countWith(SocialFlag.friend) >= friendLimit)
             return me.deliver(friendStatus(FriendsResult.listFull, guid));
@@ -227,7 +227,7 @@ final class Contacts
             notes[guid] = note;
         else
             notes.remove(guid);
-        env.worldDatabase.saveSocialNote(me.player.lowGuid, cast(uint) guid, note);
+        env.worldDatabase.saveSocialNote(me.state.lowGuid, cast(uint) guid, note);
     }
 
     /// A note within its most, cut at a whole character.
@@ -262,7 +262,7 @@ final class Contacts
         if (low == 0)
             return me.deliver(friendStatus(FriendsResult.ignoreNotFound, 0));
         const guid = ids.playerGuid(low);
-        if (guid == me.player.guid)
+        if (guid == me.state.guid)
             return me.deliver(friendStatus(FriendsResult.ignoreSelf, guid));
         if (ignores(guid))
             return me.deliver(friendStatus(FriendsResult.ignoreAlready, guid));
@@ -289,14 +289,14 @@ final class Contacts
     {
         import dmangos.world.character : Character;
 
-        if (me.player.gmTagOn)
+        if (me.state.gmTagOn)
             return;
         const info = online ? friendInfoOfSelf() : FriendInfo.init;
         foreach (session; players.onlinePlayers)
             if (session !is me && session.state !is null)
-                session.contacts.friendNews(me.player.guid, online, info);
+                session.contacts.friendNews(me.state.guid, online, info);
         if (context.cluster.announceFriendElsewhere !is null)
-            context.cluster.announceFriendElsewhere(me.player.guid, online, info.status, info.area, info.level, info.classId);
+            context.cluster.announceFriendElsewhere(me.state.guid, online, info.status, info.area, info.level, info.classId);
     }
 
     /// A player came online or went offline: told if it is a friend of this one.
@@ -312,9 +312,9 @@ final class Contacts
     {
         import dmangos.world.character.player : PlayerFlags;
 
-        const status = me.player.hasFlag(PlayerFlags.afk) ? FriendStatus.afk
-            : me.player.hasFlag(PlayerFlags.dnd) ? FriendStatus.dnd : FriendStatus.online;
-        return FriendInfo(status, me.player.zone, me.player.level, me.player.classId);
+        const status = me.state.hasFlag(PlayerFlags.afk) ? FriendStatus.afk
+            : me.state.hasFlag(PlayerFlags.dnd) ? FriendStatus.dnd : FriendStatus.online;
+        return FriendInfo(status, me.state.zone, me.state.level, me.state.classId);
     }
 
     private uint countWith(SocialFlag flag)
@@ -331,7 +331,7 @@ final class Contacts
             social[guid] = flags;
         else
             social.remove(guid);
-        env.worldDatabase.saveSocial(me.player.lowGuid, cast(uint) guid, flags);
+        env.worldDatabase.saveSocial(me.state.lowGuid, cast(uint) guid, flags);
         if (!(flags & SocialFlag.friend) && guid in notes)
             setNote(guid, null); // a friend no more (still ignored): no note
     }

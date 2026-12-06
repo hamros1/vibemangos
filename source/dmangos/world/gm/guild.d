@@ -61,12 +61,12 @@ bool handleGuildMembersCommand(Character gm)
 bool handleGuildRemovePlayerCommand(Character gm)
 {
     auto target = gm.selectedGuildMember();
-    if (target is null || target.guild.current().leader == target.player.lowGuid)
+    if (target is null || target.guild.current().leader == target.state.lowGuid)
         return false;
     const guildName = target.guild.current().name;
-    gm.greenSystemMessage(format!"Removed %s from %s."(target.player.name, guildName));
+    gm.greenSystemMessage(format!"Removed %s from %s."(target.state.name, guildName));
     if (target !is gm)
-        gm.gmLog(format!"Kicked %s from Guild %s"(target.player.name, guildName));
+        gm.gmLog(format!"Kicked %s from Guild %s"(target.state.name, guildName));
     target.gmLeaveGuild();
     return true;
 }
@@ -103,11 +103,11 @@ bool handleGuildAddPlayerCommand(Character gm, Rest name)
     });
     if (joined)
     {
-        gm.greenSystemMessage(format!"%s joined %s."(target.player.name, name));
-        gm.gmLog(format!"added %s to guild %s"(target.player.name, name));
+        gm.greenSystemMessage(format!"%s joined %s."(target.state.name, name));
+        gm.gmLog(format!"added %s to guild %s"(target.state.name, name));
     }
     else
-        gm.redSystemMessage(format!"%s is in a guild already."(target.player.name));
+        gm.redSystemMessage(format!"%s is in a guild already."(target.state.name));
     return true;
 }
 
@@ -120,7 +120,7 @@ bool handleGuildSetRankCommand(Character gm, uint rank)
     bool set;
     target.guild.commitChange({ set = target.guild.gmSetRank(rank); });
     if (set)
-        gm.greenSystemMessage(format!"%s has rank %s now."(target.player.name, rank));
+        gm.greenSystemMessage(format!"%s has rank %s now."(target.state.name, rank));
     else
         gm.redSystemMessage("No such rank, or it is the guild master's.");
     return true;

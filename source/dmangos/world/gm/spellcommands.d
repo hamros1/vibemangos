@@ -32,10 +32,10 @@ bool handleAuraCommand(Character gm, uint spellId)
         return true;
     }
     auto target = gm.targetOf();
-    target.spells.castSpell(spell, SpellTargets(TargetFlags.self, target.player.guid), true, 0);
-    gm.greenSystemMessage(format!"%s has %s (%s) now."(target.player.name, spell.casting.name, spellId));
+    target.spells.castSpell(spell, SpellTargets(TargetFlags.self, target.state.guid), true, 0);
+    gm.greenSystemMessage(format!"%s has %s (%s) now."(target.state.name, spell.casting.name, spellId));
     if (target !is gm)
-        gm.gmLog(format!"applied aura %s to %s"(spellId, target.player.name));
+        gm.gmLog(format!"applied aura %s to %s"(spellId, target.state.name));
     return true;
 }
 
@@ -43,16 +43,16 @@ bool handleAuraCommand(Character gm, uint spellId)
 bool handleUnauraCommand(Character gm, uint spellId)
 {
     auto target = gm.targetOf();
-    auto aura = target.player.auras.find(spellId);
+    auto aura = target.state.auras.find(spellId);
     if (aura is null)
     {
-        gm.redSystemMessage(format!"%s has no aura of spell %s."(target.player.name, spellId));
+        gm.redSystemMessage(format!"%s has no aura of spell %s."(target.state.name, spellId));
         return true;
     }
     target.auras.removeAura(aura);
-    gm.greenSystemMessage(format!"Removed %s (%s) from %s."(aura.spell.casting.name, spellId, target.player.name));
+    gm.greenSystemMessage(format!"Removed %s (%s) from %s."(aura.spell.casting.name, spellId, target.state.name));
     if (target !is gm)
-        gm.gmLog(format!"removed aura %s from %s"(spellId, target.player.name));
+        gm.gmLog(format!"removed aura %s from %s"(spellId, target.state.name));
     return true;
 }
 
@@ -60,9 +60,9 @@ bool handleUnauraCommand(Character gm, uint spellId)
 bool handleListAurasCommand(Character gm)
 {
     auto target = gm.targetOf();
-    gm.greenSystemMessage(format!"Auras of %s"(target.player.name));
+    gm.greenSystemMessage(format!"Auras of %s"(target.state.name));
     size_t count;
-    foreach (aura; target.player.auras.list)
+    foreach (aura; target.state.auras.list)
     {
         ++count;
         const left = aura.duration <= 0 ? "" : format!", %s s left"(aura.duration / 1000);
@@ -79,7 +79,7 @@ bool handleClearCooldownCommand(Character gm, uint spellId)
 {
     auto target = gm.targetOf();
     target.spells.clearCooldownFor(spellId);
-    gm.greenSystemMessage(format!"Cleared the cooldown of spell %s for %s."(spellId, target.player.name));
+    gm.greenSystemMessage(format!"Cleared the cooldown of spell %s for %s."(spellId, target.state.name));
     return true;
 }
 
@@ -88,9 +88,9 @@ bool handleCombatStopCommand(Character gm)
 {
     auto target = gm.targetOf();
     target.melee.leaveCombatNow();
-    gm.greenSystemMessage(format!"%s is out of combat."(target.player.name));
+    gm.greenSystemMessage(format!"%s is out of combat."(target.state.name));
     if (target !is gm)
-        gm.gmLog(format!"took %s out of combat"(target.player.name));
+        gm.gmLog(format!"took %s out of combat"(target.state.name));
     return true;
 }
 
@@ -111,10 +111,10 @@ bool handleFreezeCommand(Character gm)
     const spell = gm.env.worldData.spells.spell(spellGmFreeze);
     if (spell is null)
         return true;
-    target.spells.castSpell(spell, SpellTargets(TargetFlags.self, target.player.guid), true, 0);
-    gm.greenSystemMessage(format!"%s is frozen."(target.player.name));
-    target.redSystemMessage(format!"%s froze you."(gm.player.name));
-    gm.gmLog(format!"froze %s"(target.player.name));
+    target.spells.castSpell(spell, SpellTargets(TargetFlags.self, target.state.guid), true, 0);
+    gm.greenSystemMessage(format!"%s is frozen."(target.state.name));
+    target.redSystemMessage(format!"%s froze you."(gm.state.name));
+    gm.gmLog(format!"froze %s"(target.state.name));
     return true;
 }
 
@@ -124,16 +124,16 @@ bool handleUnfreezeCommand(Character gm)
     auto target = gm.selectedCharacter(false);
     if (target is null)
         return true;
-    auto aura = target.player.auras.find(spellGmFreeze);
+    auto aura = target.state.auras.find(spellGmFreeze);
     if (aura is null)
     {
-        gm.redSystemMessage(format!"%s is not frozen."(target.player.name));
+        gm.redSystemMessage(format!"%s is not frozen."(target.state.name));
         return true;
     }
     target.auras.removeAura(aura);
-    gm.greenSystemMessage(format!"%s is free again."(target.player.name));
-    target.blueSystemMessage(format!"%s unfroze you."(gm.player.name));
-    gm.gmLog(format!"unfroze %s"(target.player.name));
+    gm.greenSystemMessage(format!"%s is free again."(target.state.name));
+    target.blueSystemMessage(format!"%s unfroze you."(gm.state.name));
+    gm.gmLog(format!"unfroze %s"(target.state.name));
     return true;
 }
 
@@ -142,9 +142,9 @@ bool handleListFreezeCommand(Character gm)
 {
     size_t count;
     foreach (other; gm.players.onlinePlayers)
-        if (other.player !is null && other.player.auras.find(spellGmFreeze) !is null)
+        if (other.state !is null && other.state.auras.find(spellGmFreeze) !is null)
         {
-            gm.blueSystemMessage(other.player.name);
+            gm.blueSystemMessage(other.state.name);
             ++count;
         }
     if (count == 0)

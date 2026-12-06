@@ -221,7 +221,7 @@ final class EyeRules : BattlegroundRules
         if (entry == goFlagDropped)
         {
             auto c = cast(imported!"dmangos.world.character".Character) copy.memberSession(who);
-            if (c !is null && c.player !is null && c.player.auras.find(spellRecentlyDropped) !is null)
+            if (c !is null && c.state !is null && c.state.auras.find(spellRecentlyDropped) !is null)
                 return true;
             removeDropped(copy);
         }
@@ -261,7 +261,7 @@ final class EyeRules : BattlegroundRules
         else if (!copy.memberAlive(guid))
             dropFlagOf(copy, guid);
         else if (auto c = cast(imported!"dmangos.world.character".Character) copy.memberSession(guid))
-            if (c.player !is null && c.player.auras.find(spellFlag) is null)
+            if (c.state !is null && c.state.auras.find(spellFlag) is null)
                 copy.castOn(guid, spellFlag);
     }
 

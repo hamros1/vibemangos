@@ -14,7 +14,7 @@
   `imported!"..."` types. Each rename is checked by the compiler (`tools/rename/deprecated-rename.py`: the old name a
   deprecated alias, its uses renamed where the compiler reports them), and ratcheted so the old spelling cannot come
   back. In order: (done 2026-12-06) `WorldSession.state` and `Character.state` → `worldState`; the state's accessor
-  `state` (`Inhabitant`, `Character`, `WorldSession`), then `session.inWorld` → `session.character`; `Character.player` → `state`; `SpellData.spells` → `rows` with
+  `state` (`Inhabitant`, `Character`, `WorldSession`), then `session.inWorld` → `session.character`; (done 2026-12-06) `Character.player` → `state`; `SpellData.spells` → `rows` with
   `spell(id)`/`edit(id)`; the world's data `worldData` and the context `context` only, a map `map`; accessors for the
   update fields game code reads, raw `values` counted; `Player` → `PlayerState` last; `imported!` only where an
   import cycle needs it.

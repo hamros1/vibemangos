@@ -141,7 +141,7 @@ final class PvP
     /// Whether the player has the PvP flag.
     package(dmangos.world) @property bool isPvP() const
     {
-        return (me.player.values.get!UNIT_FIELD_FLAGS & UnitFlags.pvp) != 0;
+        return (me.state.values.get!UNIT_FIELD_FLAGS & UnitFlags.pvp) != 0;
     }
 
     /// Whether the player has the contested flag.
@@ -158,25 +158,25 @@ final class PvP
 
     package(dmangos.world) bool hasPlayerFlag(uint flag) const
     {
-        return (me.player.values.get!PLAYER_FLAGS & flag) != 0;
+        return (me.state.values.get!PLAYER_FLAGS & flag) != 0;
     }
 
     private void setPlayerFlag(uint flag, bool on)
     {
-        const flags = me.player.values.get!PLAYER_FLAGS;
-        me.player.values.set!PLAYER_FLAGS(on ? flags | flag : flags & ~flag);
-        mirrorPvpByte(me.player.values, me.player.values.get!PLAYER_FLAGS);
+        const flags = me.state.values.get!PLAYER_FLAGS;
+        me.state.values.set!PLAYER_FLAGS(on ? flags | flag : flags & ~flag);
+        mirrorPvpByte(me.state.values, me.state.values.get!PLAYER_FLAGS);
         pvpFlagsToCreatures();
     }
 
     /// The flag on the player and its controlled creatures; its group hears.
     void setPvP(bool on)
     {
-        const flags = me.player.values.get!UNIT_FIELD_FLAGS;
-        me.player.values.set!UNIT_FIELD_FLAGS(on ? flags | UnitFlags.pvp : flags & ~UnitFlags.pvp);
-        mirrorPvpByte(me.player.values, me.player.values.get!PLAYER_FLAGS);
+        const flags = me.state.values.get!UNIT_FIELD_FLAGS;
+        me.state.values.set!UNIT_FIELD_FLAGS(on ? flags | UnitFlags.pvp : flags & ~UnitFlags.pvp);
+        mirrorPvpByte(me.state.values, me.state.values.get!PLAYER_FLAGS);
         pvpFlagsToCreatures();
-        if (auto group = groups.of(me.player.guid))
+        if (auto group = groups.of(me.state.guid))
             group.updatePlayerOutOfRange(me, GroupUpdate.status);
     }
 
@@ -184,7 +184,7 @@ final class PvP
     private void pvpFlagsToCreatures()
     {
         const on = isPvP;
-        const playerFlags = me.player.values.get!PLAYER_FLAGS;
+        const playerFlags = me.state.values.get!PLAYER_FLAGS;
         void carry(imported!"dmangos.world.creatures.creature".Creature creature)
         {
             const flags = creature.values.get!UNIT_FIELD_FLAGS;
@@ -251,10 +251,10 @@ final class PvP
             pvpTimer = pvpTimer > diff ? pvpTimer - diff : 0;
         if (!pvpInCombat && pvpContestedTimer > 0)
             pvpContestedTimer = pvpContestedTimer > diff ? pvpContestedTimer - diff : 0;
-        const before = me.player.values.get!UNIT_FIELD_FLAGS, beforeFlags = me.player.values.get!PLAYER_FLAGS;
+        const before = me.state.values.get!UNIT_FIELD_FLAGS, beforeFlags = me.state.values.get!PLAYER_FLAGS;
         updatePvP(false);
         updatePvPContested(false);
-        if (before != me.player.values.get!UNIT_FIELD_FLAGS || beforeFlags != me.player.values.get!PLAYER_FLAGS)
+        if (before != me.state.values.get!UNIT_FIELD_FLAGS || beforeFlags != me.state.values.get!PLAYER_FLAGS)
             me.flushPlayerChanges();
     }
 
@@ -268,7 +268,7 @@ final class PvP
     void writePvPHandoff(ref ByteWriter w)
     {
         w.put(isPvP);
-        w.put(me.player.values.get!PLAYER_FLAGS & handoffPvPFlags);
+        w.put(me.state.values.get!PLAYER_FLAGS & handoffPvPFlags);
         w.put(pvpTimer);
         w.put(pvpContestedTimer);
         w.put(pvpEnforcedArea);
@@ -277,10 +277,10 @@ final class PvP
 
     void readPvPHandoff(ref ByteReader r)
     {
-        const flags = me.player.values.get!UNIT_FIELD_FLAGS;
-        me.player.values.set!UNIT_FIELD_FLAGS(r.read!bool ? flags | UnitFlags.pvp : flags & ~UnitFlags.pvp);
-        me.player.values.set!PLAYER_FLAGS((me.player.values.get!PLAYER_FLAGS & ~handoffPvPFlags) | r.read!uint);
-        mirrorPvpByte(me.player.values, me.player.values.get!PLAYER_FLAGS);
+        const flags = me.state.values.get!UNIT_FIELD_FLAGS;
+        me.state.values.set!UNIT_FIELD_FLAGS(r.read!bool ? flags | UnitFlags.pvp : flags & ~UnitFlags.pvp);
+        me.state.values.set!PLAYER_FLAGS((me.state.values.get!PLAYER_FLAGS & ~handoffPvPFlags) | r.read!uint);
+        mirrorPvpByte(me.state.values, me.state.values.get!PLAYER_FLAGS);
         pvpTimer = r.read!int;
         pvpContestedTimer = r.read!int;
         pvpEnforcedArea = r.read!bool;
@@ -298,7 +298,7 @@ final class PvP
         const entry = env.clientData.areas.lookup(zone);
         if (entry is null)
             return;
-        const alliance = env.clientData.teamForRace(me.player.race) == Team.alliance;
+        const alliance = env.clientData.teamForRace(me.state.race) == Team.alliance;
         bool enemyStart; // a zone the other side's races begin in (playercreateinfo)
         foreach (key, ref info; env.worldData.playerInfo)
             if (info.zone == zone && (env.clientData.teamForRace(cast(ubyte)(key >> 8)) == Team.alliance) != alliance)
@@ -335,7 +335,7 @@ final class PvP
     package(dmangos.world) void pvpAreaChanged(uint area)
     {
         const entry = env.clientData.areas.lookup(area);
-        const arena = entry !is null && (entry.flags & areaFlagArena) && !me.player.gmTagOn;
+        const arena = entry !is null && (entry.flags & areaFlagArena) && !me.state.gmTagOn;
         if (arena)
             setPlayerFlag(PlayerFlagsPvP.freeForAll, true);
         else if (isFreeForAll && !isFreeForAllRealm(env.settings.gameType))
@@ -354,7 +354,7 @@ final class PvP
      */
     package(dmangos.world) void pvpHitBy(Character attacker, bool attackerFlagged)
     {
-        if (attacker is null || attacker is me || me.dueling.duelingWith(attacker.player.guid))
+        if (attacker is null || attacker is me || me.dueling.duelingWith(attacker.state.guid))
             return;
         flagFromPvPHit(attackerFlagged);
         if (isPvP)

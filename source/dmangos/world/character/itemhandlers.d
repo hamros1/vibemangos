@@ -109,11 +109,11 @@ package(dmangos.world):
     /// "You receive item: ...". `received`: from an NPC; `created`: made ("You create: ..."); `showInChat`: a chat line.
     package(dmangos.world) void sendNewItem(const Item item, uint count, bool received, bool created, bool showInChat = true)
     {
-        auto pushed = ServerItemPushResult(me.player.guid, received, created, showInChat, item.bagSlot,
+        auto pushed = ServerItemPushResult(me.state.guid, received, created, showInChat, item.bagSlot,
             item.count == count ? item.slot : uint.max, item.entry, 0,
             cast(int) item.values[ITEM_FIELD_RANDOM_PROPERTIES_ID], count);
         static if (imported!"dmangos.clientversion".isTbc)
-            pushed.countHeld = me.player.inventory.count(item.entry);
+            pushed.countHeld = me.state.inventory.count(item.entry);
         me.send(pushed);
     }
 
@@ -134,16 +134,16 @@ package(dmangos.world):
         me.inventory.toMail = null;
         foreach (record; pending)
         {
-            env.worldDatabase.saveLooseItem(record, me.player.lowGuid);
+            env.worldDatabase.saveLooseItem(record, me.state.lowGuid);
             MailRecord mail;
             mail.stationery = stationeryGm;
-            mail.sender = me.player.lowGuid;
-            mail.receiver = me.player.lowGuid;
+            mail.sender = me.state.lowGuid;
+            mail.receiver = me.state.lowGuid;
             mail.subject = env.worldData.serverStrings.get(stringNotEquipped, "");
             mail.checked = mailCopied;
             mail.items ~= imported!"dmangos.world.data.database".MailItem(record.guid, record.entry);
             context.postOffice.postMail(mail, 0);
-            info!"%s: '%s' had no room for item %s (guid %s); it was mailed"(me.remoteAddress, me.player.name,
+            info!"%s: '%s' had no room for item %s (guid %s); it was mailed"(me.remoteAddress, me.state.name,
                 record.entry, record.guid);
         }
     }
@@ -214,9 +214,9 @@ package(dmangos.world):
         const to = wrapped in env.worldData.items;
         if (to is null)
             return sendEquipError(InventoryResult.itemNotFound);
-        env.worldDatabase.saveGift(me.player.lowGuid, item.guid, item.entry, item.values[ITEM_FIELD_FLAGS]);
+        env.worldDatabase.saveGift(me.state.lowGuid, item.guid, item.entry, item.values[ITEM_FIELD_FLAGS]);
         item.changeEntry(to);
-        item.values.set!ITEM_FIELD_GIFTCREATOR(me.player.guid);
+        item.values.set!ITEM_FIELD_GIFTCREATOR(me.state.guid);
         item.values.set!ITEM_FIELD_FLAGS(itemDynFlagWrapped);
         me.inventory.setState(item, ItemState.changed);
         uint one = 1;
@@ -390,7 +390,7 @@ package(dmangos.world):
             import dmangos.protocol.item : EquipmentSetEntry, equipmentSetList;
 
             EquipmentSetEntry[] sets;
-            foreach (ref record; env.worldDatabase.loadEquipmentSets(me.player.lowGuid))
+            foreach (ref record; env.worldDatabase.loadEquipmentSets(me.state.lowGuid))
                 sets ~= EquipmentSetEntry(equipmentSetGuid(record.index), record.index, record.name, record.icon,
                     record.items);
             me.send(equipmentSetList(sets));
@@ -399,7 +399,7 @@ package(dmangos.world):
         /// A set's guid: the character's and its index (never 0 or 1, which the client keeps for "none" and "left").
         private ulong equipmentSetGuid(uint index)
         {
-            return ulong(me.player.lowGuid) << 32 | (index + 1);
+            return ulong(me.state.lowGuid) << 32 | (index + 1);
         }
 
         /// 3.3.5a: a set saved, new or changed: kept at its index, its guid sent back (TrinityCore 3.3.5
@@ -422,10 +422,10 @@ package(dmangos.world):
             foreach (slot, guid; set.items)
             {
                 // Only what is worn there, or a slot left as it is (the client saves what it wears)
-                const worn = me.player.inventory.equipped(cast(ubyte) slot);
+                const worn = me.state.inventory.equipped(cast(ubyte) slot);
                 record.items[slot] = guid == 1 ? 1 : worn !is null && worn.fullGuid == guid ? guid : 0;
             }
-            env.worldDatabase.saveEquipmentSet(me.player.lowGuid, record);
+            env.worldDatabase.saveEquipmentSet(me.state.lowGuid, record);
             me.send(imported!"dmangos.protocol.item".ServerEquipmentSetSaved(set.index, equipmentSetGuid(set.index)));
         }
 
@@ -434,9 +434,9 @@ package(dmangos.world):
         void handleEquipmentSetDelete(const imported!"dmangos.protocol.item".ClientEquipmentSetDelete request)
         {
             const index = cast(uint)(request.guid & 0xFFFF_FFFF) - 1;
-            if (request.guid >> 32 != me.player.lowGuid || index >= 10)
+            if (request.guid >> 32 != me.state.lowGuid || index >= 10)
                 return;
-            env.worldDatabase.deleteEquipmentSet(me.player.lowGuid, index);
+            env.worldDatabase.deleteEquipmentSet(me.state.lowGuid, index);
         }
 
         /**
@@ -527,19 +527,19 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_SET_AMMO, WorldState.inWorld)
     void handleSetAmmo(const ClientSetAmmo request)
     {
-        if (!me.player.alive)
+        if (!me.state.alive)
             return sendEquipError(InventoryResult.youAreDead);
         if (request.item == 0)
-            me.player.values.set!PLAYER_AMMO_ID(0u);
+            me.state.values.set!PLAYER_AMMO_ID(0u);
         else
         {
-            if (me.player.values[PLAYER_AMMO_ID] == request.item)
+            if (me.state.values[PLAYER_AMMO_ID] == request.item)
                 return;
             if (const result = me.inventory.canUseAmmo(request.item))
                 return sendEquipError(EquipError(result, null, null, 0, request.item));
-            me.player.values.set!PLAYER_AMMO_ID(request.item);
+            me.state.values.set!PLAYER_AMMO_ID(request.item);
         }
-        me.player.refreshEquipmentStats(env.worldData); // the ammunition's damage in the ranged damage
+        me.state.refreshEquipmentStats(env.worldData); // the ammunition's damage in the ranged damage
         me.flushPlayerChanges();
     }
 
@@ -556,10 +556,10 @@ package(dmangos.world):
         const price = env.clientData.bankBagSlotPrices.lookup(slot);
         if (price is null)
             return me.send(ServerBuyBankSlotResult(bankSlotFailedTooMany));
-        if (!me.player.canAfford(Copper(price.price)))
+        if (!me.state.canAfford(Copper(price.price)))
             return me.send(ServerBuyBankSlotResult(bankSlotInsufficientFunds));
         me.inventory.bankBagSlots = cast(ubyte) slot;
-        me.player.pay(Copper(price.price));
+        me.state.pay(Copper(price.price));
         me.flushInventory(true);
     }
 
@@ -579,7 +579,7 @@ package(dmangos.world):
         auto item = me.inventory.byGuid(request.item);
         if (item is null)
             return;
-        if (item.owner != me.player.guid)
+        if (item.owner != me.state.guid)
             return sendSellError(SellResult.youDontOwnThatItem, vendor, request.item);
         if (item.isBag && !item.isEmpty) // dragged onto the vendor's list
             return sendSellError(SellResult.onlyEmptyBag, vendor, request.item);
@@ -609,7 +609,7 @@ package(dmangos.world):
             me.inventory.remove(item.bagSlot, item.slot);
             me.inventory.addToBuyback(item, money, me.secondsInWorld);
         }
-        me.player.receive(Copper(money));
+        me.state.receive(Copper(money));
         me.flushInventory(true);
     }
 
@@ -624,13 +624,13 @@ package(dmangos.world):
         if (item is null)
             return sendBuyError(BuyResult.cantFindItem, vendor, 0);
         const price = Copper(me.inventory.buybackPrice(request.slot));
-        if (!me.player.canAfford(price))
+        if (!me.state.canAfford(price))
             return sendBuyError(BuyResult.notEnoughMoney, vendor, request.slot);
         ItemPosCount[] dest;
         ubyte bagSlot;
         if (const result = me.inventory.canStore(nullBag, nullSlot, dest, item, false, bagSlot))
             return sendEquipError(result, item, null, bagSlot);
-        me.player.pay(price);
+        me.state.pay(price);
         me.inventory.removeFromBuyback(request.slot, false);
         me.inventory.store(dest, item);
         me.flushInventory(true);
@@ -649,7 +649,7 @@ package(dmangos.world):
     void handleBuyItemInSlot(const ClientBuyItemInSlot request)
     {
         ubyte bag = nullBag; // an unknown bag guid
-        if (request.bag == me.player.guid)
+        if (request.bag == me.state.guid)
             bag = inventorySlotBag0;
         else
             foreach (ubyte i; inventorySlotBagStart .. inventorySlotBagEnd)
@@ -685,7 +685,7 @@ package(dmangos.world):
         if (cost.arenaPoints * count > honor.arenaCurrency)
             return InventoryResult.notEnoughArenaPoints;
         foreach (k; 0 .. 5)
-            if (cost.items[k] && me.player.inventory.count(cost.items[k]) < cost.counts[k] * count)
+            if (cost.items[k] && me.state.inventory.count(cost.items[k]) < cost.counts[k] * count)
                 return InventoryResult.vendorMissingTurnins;
         static if (imported!"dmangos.clientversion".isWotlk) // (3.3.5a: the teams of its bracket and above)
             const fromSlot = cost.arenaSlot;
@@ -707,9 +707,9 @@ package(dmangos.world):
 
             uint best;
             foreach (slot; fromSlot .. 3)
-                if (me.player.values.get!PLAYER_FIELD_ARENA_TEAM_INFO_1_1(slot * arenaTeamInfoFields + ArenaTeamInfo.id))
+                if (me.state.values.get!PLAYER_FIELD_ARENA_TEAM_INFO_1_1(slot * arenaTeamInfoFields + ArenaTeamInfo.id))
                 {
-                    const rating = me.player.values.get!PLAYER_FIELD_ARENA_TEAM_INFO_1_1(
+                    const rating = me.state.values.get!PLAYER_FIELD_ARENA_TEAM_INFO_1_1(
                         slot * arenaTeamInfoFields + ArenaTeamInfo.personalRating);
                     if (rating > best)
                         best = rating;
@@ -729,7 +729,7 @@ package(dmangos.world):
             honor.modifyArenaCurrency(-cast(int)(cost.arenaPoints * count));
         foreach (k; 0 .. 5)
             if (cost.items[k])
-                me.player.inventory.destroyCount(cost.items[k], cost.counts[k] * count, true);
+                me.state.inventory.destroyCount(cost.items[k], cost.counts[k] * count, true);
         honor.update();
     }
 
@@ -749,7 +749,7 @@ package(dmangos.world):
                 cluster.releaseStock(reserved.owner, reserved.map, vendorGuid, entry, reserved.maxCount, reserved.count);
         if (count < 1)
             count = 1;
-        if (me.player is null || !me.player.alive)
+        if (me.state is null || !me.state.alive)
             return;
         const proto = entry in env.worldData.items;
         if (proto is null)
@@ -781,12 +781,12 @@ package(dmangos.world):
         if (ware.maxCount != 0 && standIn !is null && cluster.reserveStock !is null && !reserved.held)
         {
             // The stock is the creature's node's to count: ask it, and buy when it answers.
-            auto reservation = StockReservation(true, standIn.owner, me.player.mapId, ware.maxCount, totalCount);
+            auto reservation = StockReservation(true, standIn.owner, me.state.mapId, ware.maxCount, totalCount);
             cluster.reserveStock(reservation.owner, reservation.map, vendorGuid, entry, ware.maxCount, ware.incrTime,
                 proto.buyCount, totalCount, (bool ok, uint left) {
                     if (!ok)
                     {
-                        if (me.player !is null)
+                        if (me.state !is null)
                             sendBuyError(BuyResult.itemAlreadySold, null, 0);
                         return;
                     }
@@ -799,16 +799,16 @@ package(dmangos.world):
             && vendor.vendorItemCount(entry, ware.maxCount, ware.incrTime, proto.buyCount, now) < totalCount)
             return sendBuyError(BuyResult.itemAlreadySold, vendor, vendorSlot);
         // The reputation it needs, and the honor rank (the highest reached, and the level too).
-        if (proto.requiredReputationFaction && me.player.reputation !is null
-            && me.player.reputation.rankWith(proto.requiredReputationFaction) < proto.requiredReputationRank)
+        if (proto.requiredReputationFaction && me.state.reputation !is null
+            && me.state.reputation.rankWith(proto.requiredReputationFaction) < proto.requiredReputationRank)
             return sendBuyError(BuyResult.reputationRequired, vendor, vendorSlot);
-        if (proto.requiredHonorRank && (me.player.highestHonorRank < proto.requiredHonorRank
-            || me.player.level < proto.requiredLevel))
+        if (proto.requiredHonorRank && (me.state.highestHonorRank < proto.requiredHonorRank
+            || me.state.level < proto.requiredLevel))
             return sendBuyError(BuyResult.rankRequired, vendor, vendorSlot);
         import std.math : floor;
 
         const price = Copper(cast(uint) floor(proto.details.buyPrice * count * me.reputations.buyPriceDiscount(vendor.npcValues.get!UNIT_FIELD_FACTIONTEMPLATE)));
-        if (!me.player.canAfford(price))
+        if (!me.state.canAfford(price))
             return sendBuyError(BuyResult.notEnoughMoney, vendor, vendorSlot);
 
         Item item;
@@ -817,7 +817,7 @@ package(dmangos.world):
             ItemPosCount[] dest;
             if (const result = me.inventory.canStoreNew(bag, slot, dest, entry, totalCount))
                 return sendEquipError(EquipError(result, null, null, 0, entry));
-            me.player.pay(price);
+            me.state.pay(price);
             item = me.inventory.storeNew(dest, entry);
         }
         else if (isEquipmentPos(bag, slot))
@@ -827,7 +827,7 @@ package(dmangos.world):
             ushort dest;
             if (const result = me.inventory.canEquipNew(slot, dest, entry, false))
                 return sendEquipError(EquipError(result, null, null, 0, entry));
-            me.player.pay(price);
+            me.state.pay(price);
             item = me.inventory.equipNew(dest, entry);
             if (item !is null)
                 me.inventory.autoUnequipOffhand();
@@ -870,13 +870,13 @@ package(dmangos.world):
             if (!(item.proto.flags & itemFlagPurchaseRecord) || item.proto.stackable != 1)
                 return;
             item.values.set!ITEM_FIELD_FLAGS(item.values[ITEM_FIELD_FLAGS] | itemFieldFlagRefundable);
-            me.player.inventory.setState(item, ItemState.changed);
-            env.worldDatabase.saveItemRefund(me.player.lowGuid, item.guid, price.amount, extendedCost, playedNow());
+            me.state.inventory.setState(item, ItemState.changed);
+            env.worldDatabase.saveItemRefund(me.state.lowGuid, item.guid, price.amount, extendedCost, playedNow());
         }
 
         private uint playedNow()
         {
-            return me.player.progress(me.secondsInWorld()).totalTime;
+            return me.state.progress(me.secondsInWorld()).totalTime;
         }
 
         /// Its purchase, if it is still refundable to this player; else its flag goes (expired, or traded).
@@ -890,11 +890,11 @@ package(dmangos.world):
             record = env.worldDatabase.loadItemRefund(item.guid);
             const cost = env.clientData.itemExtendedCosts.lookup(record.extendedCost);
             const played = playedNow() > record.playedAtPurchase ? playedNow() - record.playedAtPurchase : 0;
-            if (record.player != me.player.lowGuid || cost is null || played > refundSeconds)
+            if (record.player != me.state.lowGuid || cost is null || played > refundSeconds)
             {
                 item.values.set!ITEM_FIELD_FLAGS(item.values[ITEM_FIELD_FLAGS] & ~itemFieldFlagRefundable);
-                me.player.inventory.setState(item, ItemState.changed);
-                env.worldDatabase.deleteItemRefund(me.player.lowGuid, item.guid);
+                me.state.inventory.setState(item, ItemState.changed);
+                env.worldDatabase.deleteItemRefund(me.state.lowGuid, item.guid);
                 me.flushInventory();
                 return false;
             }
@@ -913,7 +913,7 @@ package(dmangos.world):
         {
             imported!"dmangos.world.character.store".ItemRefundRecord record;
             imported!"dmangos.protocol.item".RefundPrice price;
-            if (auto item = me.player.inventory.byGuid(request.guid))
+            if (auto item = me.state.inventory.byGuid(request.guid))
                 if (refundOf(item, record, price))
                     me.send(imported!"dmangos.protocol.item".ServerItemRefundInfo(item.fullGuid, price, 0,
                         playedNow() - record.playedAtPurchase));
@@ -927,7 +927,7 @@ package(dmangos.world):
 
             imported!"dmangos.world.character.store".ItemRefundRecord record;
             RefundPrice price;
-            auto item = me.player.inventory.byGuid(request.guid);
+            auto item = me.state.inventory.byGuid(request.guid);
             if (item is null || !refundOf(item, record, price))
                 return;
             foreach (k; 0 .. 5)
@@ -938,7 +938,7 @@ package(dmangos.world):
                         return me.send(ServerItemRefundRefused(item.fullGuid));
                 }
             me.send(ServerItemRefunded(item.fullGuid, 0, price));
-            env.worldDatabase.deleteItemRefund(me.player.lowGuid, item.guid);
+            env.worldDatabase.deleteItemRefund(me.state.lowGuid, item.guid);
             me.inventory.destroy(item.bagSlot, item.slot);
             foreach (k; 0 .. 5)
                 if (price.items[2 * k] && price.items[2 * k + 1])
@@ -948,7 +948,7 @@ package(dmangos.world):
                         if (auto back = me.inventory.storeNew(dest, price.items[2 * k]))
                             sendNewItem(back, price.items[2 * k + 1], true, false);
                 }
-            me.player.receive(Copper(price.money));
+            me.state.receive(Copper(price.money));
             if (price.honor)
                 honor.modifyHonorCurrency(price.honor);
             if (price.arenaPoints)
@@ -1020,9 +1020,9 @@ package(dmangos.world):
                 }
                 else
                 {
-                    if (!me.player.canAfford(Copper(price)))
+                    if (!me.state.canAfford(Copper(price)))
                         return;
-                    me.player.pay(Copper(price));
+                    me.state.pay(Copper(price));
                 }
             }
         }

@@ -319,7 +319,7 @@ private:
     public override void playerRestored(Battleground copy, ulong guid)
     {
         auto who = cast(imported!"dmangos.world.character".Character) copy.memberSession(guid);
-        if (who is null || who.player is null)
+        if (who is null || who.state is null)
             return;
         foreach (ubyte side; 0 .. 2)
         {
@@ -328,7 +328,7 @@ private:
                 dropFlagOf(copy, guid);
             else if (carrier[side] == guid)
             {
-                if (who.player.auras.find(spell) is null)
+                if (who.state.auras.find(spell) is null)
                     copy.castOn(guid, spell);
             }
             else

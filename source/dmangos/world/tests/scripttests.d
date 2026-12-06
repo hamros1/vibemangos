@@ -676,7 +676,7 @@ unittest
     auto warlock = loggedIn(source, db, 7, "Warlock", at, AccountLevel.player, raceOrc, mapEasternKingdoms, 20,
         setup: (ref c) { c.quests = [QuestStatus(quest.id, QuestState.incomplete)]; });
     auto session = warlock.session.character;
-    const guid = session.player.guid;
+    const guid = session.state.guid;
     auto map = source.map(mapEasternKingdoms);
     auto innkeeper = source.data.creatureTemplates.edit(creatureInnkeeper);
     innkeeper.minLootGold = innkeeper.maxLootGold = 1;
@@ -686,7 +686,7 @@ unittest
     mob.values.set!UNIT_FIELD_LEVEL(20u);
     mob.values.set!UNIT_FIELD_MAXHEALTH(100u);
     mob.values.set!UNIT_FIELD_HEALTH(84u);
-    session.player.damageMods.threat[1] = 2;
+    session.state.damageMods.threat[1] = 2;
     auto caster = Caster.of(session);
     const spell = source.data.spells.spell(agonyId);
     applyAura(caster, spell, 0, map.unitOf(mob), 1);
@@ -696,8 +696,8 @@ unittest
     auto humanClient = loggedIn(pvpOwner, db, 8, "Human", Position(500, 500, at.z), AccountLevel.player, raceHuman,
         mapEasternKingdoms, 20);
     auto human = humanClient.session.character;
-    human.player.values.set!UNIT_FIELD_MAXHEALTH(7u);
-    human.player.values.set!UNIT_FIELD_HEALTH(7u);
+    human.state.values.set!UNIT_FIELD_MAXHEALTH(7u);
+    human.state.values.set!UNIT_FIELD_HEALTH(7u);
     human.auras.add(makeAura(pvpOwner.data.spells.spell(agonyId), guid, 20, duration, false, [7, 0, 0]));
     KillShare[] shares;
     source.cluster.killShareElsewhere = (ushort node, const ref KillShare share) {
@@ -718,18 +718,18 @@ unittest
     map.replicaCreated(2, cellKeyAt(across.position.x, across.position.y), across.guid, encodeState(across, 0));
     assert(session.actAtReplica(across.guid, ArrivalAction.init));
     auto moved = relay.remote.character;
-    assert(moved.player.guid == guid && !map.unit(guid) && map.findObject(guid) is null);
+    assert(moved.state.guid == guid && !map.unit(guid) && map.findObject(guid) is null);
 
     bool holdsLease;
     pvpOwner.database = new FencedDatabase(db, () => holdsLease);
     humanClient.session.update(period.msecs);
-    assert(human.player.values.get!UNIT_FIELD_HEALTH == 7 && !shares.length,
+    assert(human.state.values.get!UNIT_FIELD_HEALTH == 7 && !shares.length,
         "a target owner whose lease expired cannot deal damage or award the kill");
     holdsLease = true;
     humanClient.session.update(period.msecs); // the victim's node still knows only the caster's old owner
     humanClient.session.update(period.msecs);
-    assert(!human.player.alive && shares.length == 1 && shares[0].victim == human.player.guid && shares[0].forwarded);
-    assert(moved.player.values.get!PLAYER_FIELD_LIFETIME_HONORBALE_KILLS == 1);
+    assert(!human.state.alive && shares.length == 1 && shares[0].victim == human.state.guid && shares[0].forwarded);
+    assert(moved.state.values.get!PLAYER_FIELD_LIFETIME_HONORBALE_KILLS == 1);
 
     source.remotePlayers.presence(2, true, [PresenceEntry(guid: guid, level: 20)], null);
     const threat = mob.ai.threatOf(guid);
@@ -742,7 +742,7 @@ unittest
     mob.updateAuras(map, period);
     assert(!mob.alive && mob.lootRecipient == guid && mob.loot !is null && mob.loot.currentLooter == guid);
     assert(shares.length == 2 && shares[1].victim == mob.guid && shares[1].xp > 0 && !shares[1].forwarded);
-    assert(moved.player.questStatus[quest.id].mobCount[0] == 1);
+    assert(moved.state.questStatus[quest.id].mobCount[0] == 1);
 
     enum uint leechLife = 91_070, leechMana = 91_071, procAura = 91_072, procBuff = 91_073;
     foreach (node; [source, destination])
@@ -774,10 +774,10 @@ unittest
     destination.data.spells.spells[procAura] = proc;
     auto procEffect = makeAura(destination.data.spells.spell(procAura), guid, 20, -1, true, [0, 0, 0]);
     moved.auras.add(procEffect);
-    moved.player.values.set!UNIT_FIELD_MAXHEALTH(100u);
-    moved.player.values.set!UNIT_FIELD_HEALTH(50u);
-    moved.player.values.set!UNIT_FIELD_MAXPOWER1(Power.mana, 100u);
-    moved.player.values.set!UNIT_FIELD_POWER1(Power.mana, 10u);
+    moved.state.values.set!UNIT_FIELD_MAXHEALTH(100u);
+    moved.state.values.set!UNIT_FIELD_HEALTH(50u);
+    moved.state.values.set!UNIT_FIELD_MAXPOWER1(Power.mana, 100u);
+    moved.state.values.set!UNIT_FIELD_POWER1(Power.mana, 10u);
 
     spawn.guid = 91_003;
     auto drained = source.creatureFactory.make(&spawn);
@@ -806,7 +806,7 @@ unittest
         destination.remoteSpells.periodicResultArrived(1, decoded);
         destination.remoteSpells.periodicResultArrived(1, decoded);
     }
-    assert(moved.player.values.get!UNIT_FIELD_HEALTH == 60 && moved.player.values.get!UNIT_FIELD_POWER1(Power.mana) == 16);
+    assert(moved.state.values.get!UNIT_FIELD_HEALTH == 60 && moved.state.values.get!UNIT_FIELD_POWER1(Power.mana) == 16);
     assert(procEffect.charges == 1 && moved.hasAuraOf(procBuff));
 
     // A remote channel leeches only while the caster's node says it is aimed at this victim.
@@ -827,7 +827,7 @@ unittest
     channel.implicitTargetA[0] = ImplicitTarget.enemy;
     channel.basePoints[0] = 19;
     channel.baseDice[0] = 1;
-    const ownFaction = moved.player.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+    const ownFaction = moved.state.values.get!UNIT_FIELD_FACTIONTEMPLATE;
     const float thirtyYards = 30;
     uint[spellRangeFormat.length] spellRange;
     spellRange[0] = 1;
@@ -852,10 +852,10 @@ unittest
     auto victimProc = makeAura(source.data.spells.spell(procAura), drained.guid, 20, -1, true, [0, 0, 0]);
     drained.receiveAura(victimProc, map, isNew);
     drained.ai.bind(map);
-    const casterCell = cellKeyAt(moved.player.position.x, moved.player.position.y);
+    const casterCell = cellKeyAt(moved.state.position.x, moved.state.position.y);
     destination.cluster.sendAreaDamage = (ushort node, const ref AreaDamage hit) {
         assert(node == 1 && hit.channelled && hit.target == drained.guid);
-        map.replicaCreated(2, casterCell, guid, encodePlayerState(moved.player, 0));
+        map.replicaCreated(2, casterCell, guid, encodePlayerState(moved.state, 0));
         source.remoteSpells.areaDamageArrived(2, hit);
         source.remoteSpells.areaDamageArrived(2, hit);
         return true;
@@ -869,10 +869,10 @@ unittest
     assert(victimProc.charges == 1 && drained.auras.find(procBuff) !is null);
     destination.remoteSpells.periodicResultArrived(1, ticks[2]);
     destination.remoteSpells.periodicResultArrived(1, ticks[2]);
-    assert(moved.player.values.get!UNIT_FIELD_HEALTH == 70);
+    assert(moved.state.values.get!UNIT_FIELD_HEALTH == 70);
     moved.spells.endChannel(true);
     assert(drained.auras.find(channelled) is null);
-    map.replicaCreated(2, casterCell, guid, encodePlayerState(moved.player, 0));
+    map.replicaCreated(2, casterCell, guid, encodePlayerState(moved.state, 0));
     drained.updateAuras(map, period);
     assert(ticks.length == 3 && drained.values.get!UNIT_FIELD_HEALTH == 20 && victimProc.charges == 1);
 
@@ -882,11 +882,11 @@ unittest
     elsewhere.map = mapKalimdor;
     destination.map(mapKalimdor);
     destination.remoteSpells.periodicResultArrived(1, elsewhere);
-    assert(moved.player.values.get!UNIT_FIELD_HEALTH == 70, "the caster left the drained target's map");
+    assert(moved.state.values.get!UNIT_FIELD_HEALTH == 70, "the caster left the drained target's map");
     elsewhere.sequence++;
     elsewhere.map = map.id;
     destination.remoteSpells.periodicResultArrived(1, elsewhere);
-    assert(moved.player.values.get!UNIT_FIELD_HEALTH == 80, "but takes it on the same map");
+    assert(moved.state.values.get!UNIT_FIELD_HEALTH == 80, "but takes it on the same map");
 }
 
 /// Hate to Zero (`spell_hate_to_zero`), a creature's spell: its target's threat on it is gone.
@@ -1686,18 +1686,18 @@ unittest
     assert(db.loadPlayerSummons(7).length, "the freeze was not checkpointed as it came");
     const saved = session.auras.encounterAuraRecoveryState();
     foreach (spell; [Sapphiron.icebolt, Sapphiron.iceboltImmunity, Sapphiron.lifeDrain])
-        session.auras.removeAura(session.player.auras.find(spell));
+        session.auras.removeAura(session.state.auras.find(spell));
 
     // The worker is lost; the player comes back thirty seconds on (longer than any of the three lasts).
     now += 30.seconds;
     auto state = ByteReader(saved);
     session.auras.restoreEncounterAuraRecovery(state);
-    auto freeze = session.player.auras.find(Sapphiron.icebolt), immunity = session.player.auras.find(
+    auto freeze = session.state.auras.find(Sapphiron.icebolt), immunity = session.state.auras.find(
         Sapphiron.iceboltImmunity);
     assert(freeze !is null && freeze.duration == 25_000 && freeze.caster == sapphiron,
         "the frozen player came back thawed: the outage counted against the freeze");
     assert(immunity !is null && immunity.duration == 27_000, "the frozen player lost the immunity");
-    assert(session.player.auras.find(Sapphiron.lifeDrain) is null, "Life Drain outlasted its time");
+    assert(session.state.auras.find(Sapphiron.lifeDrain) is null, "Life Drain outlasted its time");
 }
 
 /**
@@ -1735,13 +1735,13 @@ unittest
     assert(db.loadPlayerSummons(7).length, "the blast was not checkpointed as it came");
     const saved = session.auras.encounterAuraRecoveryState();
     foreach (id; [Kelthuzad.frostBlast, Kelthuzad.manaDetonation])
-        session.auras.removeAura(session.player.auras.find(id));
+        session.auras.removeAura(session.state.auras.find(id));
 
     now += 10.seconds; // the worker is lost; the player comes back ten seconds on (longer than either lasts)
     auto state = ByteReader(saved);
     session.auras.restoreEncounterAuraRecovery(state);
-    auto blast = session.player.auras.find(Kelthuzad.frostBlast);
-    auto detonate = session.player.auras.find(Kelthuzad.manaDetonation);
+    auto blast = session.state.auras.find(Kelthuzad.frostBlast);
+    auto detonate = session.state.auras.find(Kelthuzad.manaDetonation);
     assert(blast !is null && blast.duration == 4_000 && blast.caster == kelthuzad,
         "the Frost Blast came back gone or short: the outage counted against it");
     assert(detonate !is null && detonate.duration == 5_000, "the Detonate Mana came back gone or short");
@@ -1776,15 +1776,15 @@ unittest
     const thane = 0xF130_0000_0000_0100UL | (ulong(16_064) << 24);
     foreach (_; 0 .. 3)
         session.auras.add(makeAura(context.data.spells.spell(markOfKorthazz), thane, 63, 75_000, false, [0, 0, 0]));
-    assert(session.player.auras.find(markOfKorthazz).stacks == 3);
+    assert(session.state.auras.find(markOfKorthazz).stacks == 3);
     assert(db.loadPlayerSummons(7).length, "the mark was not checkpointed as it stacked");
     const saved = session.auras.encounterAuraRecoveryState();
-    session.auras.removeAura(session.player.auras.find(markOfKorthazz));
+    session.auras.removeAura(session.state.auras.find(markOfKorthazz));
 
     now += 10.seconds; // the worker is lost; the player comes back ten seconds on
     auto state = ByteReader(saved);
     session.auras.restoreEncounterAuraRecovery(state);
-    auto mark = session.player.auras.find(markOfKorthazz);
+    auto mark = session.state.auras.find(markOfKorthazz);
     assert(mark !is null && mark.stacks == 3 && mark.caster == thane, "the marks did not come back with their stacks");
     assert(mark.duration <= 65_000 && mark.duration > 64_000, "the outage did not count against the mark");
 }

@@ -99,7 +99,7 @@ final class ItemUse
 
         if (item.proto.inventoryType != InventoryType.nonEquip && !item.isEquipped)
             return EquipError(InventoryResult.itemNotFound, item);
-        if (const result = me.player.inventory.canUse(item))
+        if (const result = me.state.inventory.canUse(item))
             return EquipError(result, item);
         // 3.3.5a: a holiday's item only while its holiday is on (`HolidayId`: Brewfest's, Hallow's End's; TrinityCore
         // 3.3.5's refusal "can't do that right now": the cores' estimate)
@@ -123,7 +123,7 @@ final class ItemUse
         if ((bonding == bindWhenPickedUp || bonding == bindWhenUse || bonding == bindQuestItem) && !item.bound)
         {
             item.bind();
-            me.player.inventory.setState(item, ItemState.changed);
+            me.state.inventory.setState(item, ItemState.changed);
             me.flushInventory();
         }
     }
@@ -144,14 +144,14 @@ final class ItemUse
      */
     package(dmangos.world) void takeCastItem(uint entry, ulong guid)
     {
-        auto item = guid ? me.player.inventory.byGuid(guid) : null;
+        auto item = guid ? me.state.inventory.byGuid(guid) : null;
         if (item is null || item.entry != entry)
         {
             if (const proto = entry in env.worldData.items)
                 foreach (i, ref use; proto.details.spells)
                     if (use.id && proto.spellCharges[i] < 0)
                     {
-                        me.player.inventory.destroyCount(entry, 1);
+                        me.state.inventory.destroyCount(entry, 1);
                         return;
                     }
             return;
@@ -169,14 +169,14 @@ final class ItemUse
                 charges = chargesAfterUse(charges);
                 if (item.proto.stackable == 1)
                     item.values.set!ITEM_FIELD_SPELL_CHARGES(i, charges);
-                me.player.inventory.setState(item, ItemState.changed);
+                me.state.inventory.setState(item, ItemState.changed);
             }
             withoutCharges = charges == 0;
         }
         if (expendable && withoutCharges)
         {
             uint one = 1;
-            me.player.inventory.destroyCount(item, one);
+            me.state.inventory.destroyCount(item, one);
         }
     }
 
@@ -213,7 +213,7 @@ final class ItemUse
         import dmangos.world.core.defines : equipmentSlotEnd;
 
         enum float chancePercent = 0.5f;
-        if (me.player is null || uniform01(me.map.random) * 100 >= chancePercent)
+        if (me.state is null || uniform01(me.map.random) * 100 >= chancePercent)
             return;
         loseDurability(wornSlot(meleeDealt, uniform(0, equipmentSlotEnd - (meleeDealt ? 1 : 0), me.map.random)), 1);
     }
@@ -238,14 +238,14 @@ final class ItemUse
     /// The worn item in `slot` loses `points` of durability (not below 0); broken, its stats go.
     package(dmangos.world) void loseDurability(ubyte slot, uint points)
     {
-        auto item = me.player.inventory[inventorySlotBag0, slot];
+        auto item = me.state.inventory[inventorySlotBag0, slot];
         if (item is null || !item.maxDurability || !item.durability)
             return;
         const now = item.durability > points ? item.durability - points : 0;
         item.values.set!ITEM_FIELD_DURABILITY(now);
         if (now == 0)
-            me.player.inventory.equipmentChanged = true; // broken: its stats go
-        me.player.inventory.setState(item, ItemState.changed);
+            me.state.inventory.equipmentChanged = true; // broken: its stats go
+        me.state.inventory.setState(item, ItemState.changed);
         me.flushInventory();
     }
 
@@ -259,8 +259,8 @@ final class ItemUse
         import core.time : MonoTime;
 
         enum uint noEquipCooldown = 0x80, onUse = 0;
-        auto items = me.player.inventory.justEquipped;
-        me.player.inventory.justEquipped = null;
+        auto items = me.state.inventory.justEquipped;
+        me.state.inventory.justEquipped = null;
         const now = env.now();
         bool started;
         scope (exit)
@@ -314,24 +314,24 @@ final class ItemUse
     {
         enum uint realTimeDuration = 0x01; // ITEM_EXTRA_REAL_TIME_DURATION
         timedItems = null;
-        me.player.inventory.newlyTimed = null;
+        me.state.inventory.newlyTimed = null;
         bool destroyed;
-        foreach (item; me.player.inventory.all())
+        foreach (item; me.state.inventory.all())
         {
             const left = item.values[ITEM_FIELD_DURATION];
-            if (!left || me.player.inventory.byGuid(item.fullGuid) !is item)
+            if (!left || me.state.inventory.byGuid(item.fullGuid) !is item)
                 continue; // none, or in a buyback slot
             if (offlineSeconds > 0 && (item.proto.details.extraFlags & realTimeDuration))
             {
                 const now = secondsLeftAfter(left, offlineSeconds);
                 if (now == 0)
                 {
-                    me.player.inventory.destroy(item.bagSlot, item.slot);
+                    me.state.inventory.destroy(item.bagSlot, item.slot);
                     destroyed = true;
                     continue;
                 }
                 item.values.set!ITEM_FIELD_DURATION(now);
-                me.player.inventory.setState(item, ItemState.changed);
+                me.state.inventory.setState(item, ItemState.changed);
             }
             timedItems[item.fullGuid] = true;
             sendItemTime(item);
@@ -343,15 +343,15 @@ final class ItemUse
     /// Each tick: new timed items are told of; each second, every timed item's time runs down (see the module documentation).
     package void updateItemDurations(Duration elapsed)
     {
-        if (me.player.inventory.newlyTimed.length)
+        if (me.state.inventory.newlyTimed.length)
         {
-            foreach (item; me.player.inventory.newlyTimed)
-                if (item.fullGuid !in timedItems && me.player.inventory.byGuid(item.fullGuid) is item)
+            foreach (item; me.state.inventory.newlyTimed)
+                if (item.fullGuid !in timedItems && me.state.inventory.byGuid(item.fullGuid) is item)
                 {
                     timedItems[item.fullGuid] = true;
                     sendItemTime(item);
                 }
-            me.player.inventory.newlyTimed = null;
+            me.state.inventory.newlyTimed = null;
         }
         if (timedItems.length == 0)
         {
@@ -370,7 +370,7 @@ final class ItemUse
         bool changed;
         foreach (guid; timedItems.keys)
         {
-            auto item = me.player.inventory.byGuid(guid);
+            auto item = me.state.inventory.byGuid(guid);
             if (item is null || !item.values[ITEM_FIELD_DURATION])
             {
                 timedItems.remove(guid);
@@ -380,13 +380,13 @@ final class ItemUse
             if (left == 0)
             {
                 timedItems.remove(guid);
-                me.player.inventory.destroy(item.bagSlot, item.slot);
+                me.state.inventory.destroy(item.bagSlot, item.slot);
             }
             else
             {
                 item.values.set!ITEM_FIELD_DURATION(left);
                 if (write)
-                    me.player.inventory.setState(item, ItemState.changed);
+                    me.state.inventory.setState(item, ItemState.changed);
             }
             changed = true;
         }
@@ -398,8 +398,8 @@ final class ItemUse
     package void saveItemDurations()
     {
         foreach (guid, _; timedItems)
-            if (auto item = me.player.inventory.byGuid(guid))
-                me.player.inventory.setState(item, ItemState.changed);
+            if (auto item = me.state.inventory.byGuid(guid))
+                me.state.inventory.setState(item, ItemState.changed);
         if (timedItems.length)
             me.flushInventory();
     }
@@ -427,11 +427,11 @@ unittest
     auto client = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     auto me = client.session.character;
     client.session.gatewayHome = SimulationOwner(3, 1);
-    auto sword = me.player.inventory[cast(ubyte) inventorySlotBag0, cast(ubyte) equipmentSlotMainhand];
+    auto sword = me.state.inventory[cast(ubyte) inventorySlotBag0, cast(ubyte) equipmentSlotMainhand];
     if (sword is null)
-        sword = me.player.inventory.equipNew(itemPos(cast(ubyte) inventorySlotBag0, cast(ubyte) equipmentSlotMainhand), itemSword);
+        sword = me.state.inventory.equipNew(itemPos(cast(ubyte) inventorySlotBag0, cast(ubyte) equipmentSlotMainhand), itemSword);
     assert(sword !is null && sword.isEquipped);
-    me.player.inventory.justEquipped = [sword];
+    me.state.inventory.justEquipped = [sword];
     me.itemUse.applyEquipCooldowns();
     const saved = db.loadCooldowns(7);
     assert(saved.length == 1 && saved[0].spell == trinket, "the equip cooldown is saved as it starts");

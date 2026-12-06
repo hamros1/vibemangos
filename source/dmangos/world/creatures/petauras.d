@@ -81,7 +81,7 @@ final class PetAuras
         enum uint onlyOutdoors = 0x8000; // SPELL_ATTR_OUTDOORS_ONLY
         bool outdoors = true, checked;
         const(Aura)[] mods;
-        foreach (aura; me.player.auras.list)
+        foreach (aura; me.state.auras.list)
         {
             if (!aura.has(AuraType.addFlatModifier) && !aura.has(AuraType.addPctModifier))
                 continue;
@@ -117,7 +117,7 @@ final class PetAuras
     /// `value` of `spell`'s property `op` as `pet` casts it: with this owner's modifiers (its talents).
     package(dmangos.world) T spellMod(T)(SpellModOp op, const(SpellInfo)* spell, T value, Creature pet)
     {
-        if (me.player is null)
+        if (me.state is null)
             return value;
         return applySpellMod(petModifiers(pet), op, *spell, value);
     }
@@ -125,7 +125,7 @@ final class PetAuras
     /// The value of effect `i` of `pet`'s `spell`, with this owner's modifiers of its index and of all effects.
     package(dmangos.world) int effectMod(const(SpellInfo)* spell, size_t i, int value, Creature pet)
     {
-        if (me.player is null)
+        if (me.state is null)
             return value;
         const mods = petModifiers(pet);
         return applySpellMod(mods, SpellModOp.allEffects, *spell, applySpellMod(mods, effectOp(i), *spell, value));
@@ -144,7 +144,7 @@ final class PetAuras
         import dmangos.world.objects.updatefields : UNIT_FIELD_LEVEL;
 
         auto state = pet is null ? null : pet.petData;
-        if (state is null || me.player is null || pet is me.pets.charmed_ || !pet.alive)
+        if (state is null || me.state is null || pet is me.pets.charmed_ || !pet.alive)
             return;
         foreach (id; state.passives)
             foreach (aura; pet.auras.list.dup)
@@ -159,8 +159,8 @@ final class PetAuras
             if (const info = env.worldData.spells.spell(s.spell))
                 if (info.isPassive && info.hasEffect(SpellEffect.applyAura))
                     passives ~= s.spell;
-        foreach (aura; me.player.auras.list) // the owner's talents' (`spell_pet_auras`)
-            if (aura.caster == me.player.guid)
+        foreach (aura; me.state.auras.list) // the owner's talents' (`spell_pet_auras`)
+            if (aura.caster == me.state.guid)
                 if (const given = env.worldData.pets.petAuraOf(aura.spell.id, pet.template_.entry))
                     passives ~= given;
         const level = pet.values.get!UNIT_FIELD_LEVEL;
@@ -216,10 +216,10 @@ final class PetAuras
             import dmangos.world.objects.updatefields : PLAYER_FIELD_MOD_DAMAGE_DONE_NEG, PLAYER_FIELD_MOD_DAMAGE_DONE_POS;
 
             enum uint fire = 2, shadow = 5;
-            const stats = me.player.stats;
-            ref v = me.player.values;
+            const stats = me.state.stats;
+            ref v = me.state.values;
             OwnerStats o;
-            o.classId = me.player.classId;
+            o.classId = me.state.classId;
             o.stamina = stats.stats[2];
             o.intellect = stats.stats[3];
             o.rangedAttackPower = stats.rangedAttackPower;
@@ -269,11 +269,11 @@ final class PetAuras
     {
         import dmangos.world.character.player : DeathState;
 
-        if (me.player is null)
+        if (me.state is null)
             return;
         auto pet = me.pets.ownPet;
         const petHere = pet !is null && pet !is me.pets.charmed_ && pet.alive && me.map.findObject(pet.guid) is pet;
-        const alive = me.player.deathState == DeathState.alive;
+        const alive = me.state.deathState == DeathState.alive;
         if (petHere && pet.petData !is null && petOutdoors(pet) != outdoorsWas)
             return refreshPassives(pet); // (which comes back here)
         if (petHere && pet.petData !is null)
@@ -283,12 +283,12 @@ final class PetAuras
             const r = areaRadius(spell);
             if (r <= 0)
                 return true;
-            const a = me.player.position, b = pet.position;
+            const a = me.state.position, b = pet.position;
             return a.distanceSq(b) <= r * r;
         }
         // The pet's, on this player.
-        foreach (aura; me.player.auras.list.dup)
-            if (aura.caster != me.player.guid && areaEffects(aura.spell))
+        foreach (aura; me.state.auras.list.dup)
+            if (aura.caster != me.state.guid && areaEffects(aura.spell))
             {
                 Aura source = petHere && aura.caster == pet.guid ? pet.auras.find(aura.spell.id) : null;
                 if (source is null || source.caster != pet.guid || !alive || !near(aura.spell))
@@ -298,7 +298,7 @@ final class PetAuras
             foreach (source; pet.auras.list.dup)
                 if (source.caster == pet.guid && areaEffects(source.spell) && near(source.spell))
                 {
-                    if (auto had = me.player.auras.find(source.spell.id))
+                    if (auto had = me.state.auras.find(source.spell.id))
                     {
                         if (had.caster != pet.guid || had.amount == source.amount)
                             continue;
@@ -313,26 +313,26 @@ final class PetAuras
             return;
         bool changed;
         foreach (aura; pet.auras.list.dup)
-            if (aura.caster == me.player.guid && areaEffects(aura.spell))
+            if (aura.caster == me.state.guid && areaEffects(aura.spell))
             {
-                auto source = me.player.auras.find(aura.spell.id);
-                if (source is null || source.caster != me.player.guid || !alive || !near(aura.spell))
+                auto source = me.state.auras.find(aura.spell.id);
+                if (source is null || source.caster != me.state.guid || !alive || !near(aura.spell))
                 {
                     pet.loseAura(aura, me.map);
                     changed = true;
                 }
             }
         if (alive)
-            foreach (source; me.player.auras.list)
-                if (source.caster == me.player.guid && areaEffects(source.spell) && near(source.spell))
+            foreach (source; me.state.auras.list)
+                if (source.caster == me.state.guid && areaEffects(source.spell) && near(source.spell))
                 {
                     if (auto had = pet.auras.find(source.spell.id))
                     {
-                        if (had.caster != me.player.guid || had.amount == source.amount)
+                        if (had.caster != me.state.guid || had.amount == source.amount)
                             continue;
                         pet.loseAura(had, me.map);
                     }
-                    auto copy = makeAura(source.spell, me.player.guid, source.casterLevel, -1, true, source.amount);
+                    auto copy = makeAura(source.spell, me.state.guid, source.casterLevel, -1, true, source.amount);
                     copy.effects &= areaEffects(source.spell);
                     bool isNew;
                     pet.auras.apply(copy, pet.values, isNew);
@@ -353,11 +353,11 @@ final class PetAuras
         import dmangos.world.combat.unit : Blow, dealDamage;
 
         uint split;
-        foreach (aura; me.player.auras.list.dup)
+        foreach (aura; me.state.auras.list.dup)
             foreach (i; 0 .. 3)
             {
                 if (damage == 0 || !(aura.effects & (1 << i)) || aura.type(i) != AuraType.splitDamagePct
-                        || !(aura.misc(i) & (1 << school)) || aura.amount[i] <= 0 || aura.caster == me.player.guid)
+                        || !(aura.misc(i) & (1 << school)) || aura.amount[i] <= 0 || aura.caster == me.state.guid)
                     continue;
                 auto caster = me.map.unit(aura.caster);
                 if (!caster || !caster.alive)
@@ -368,7 +368,7 @@ final class PetAuras
                 damage -= take;
                 split += take;
                 me.auras.tellAround(aura.caster, nonMeleeDamageLog(aura.caster,
-                    me.player.guid, aura.spell.id, take, school, 0, 0, false, 0, false));
+                    me.state.guid, aura.spell.id, take, school, 0, 0, false, 0, false));
                 dealDamage(UnitRef.init, caster, take, Blow.spell(school));
             }
         return split;
@@ -414,7 +414,7 @@ final class PetAuras
     {
         import dmangos.world.spells.tooltipeffects : isSacrificeAura;
 
-        foreach (aura; me.player.auras.list.dup)
+        foreach (aura; me.state.auras.list.dup)
             if (isSacrificeAura(aura.spell.id))
                 me.auras.removeAura(aura);
     }

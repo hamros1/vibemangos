@@ -95,7 +95,7 @@ unittest
 
     assert(chews(10) == [], "not eating");
     auto session = eater.session.character;
-    session.auras.add(makeAura(food, session.player.guid, 10, 60_000, true, [10, 0, 0]));
+    session.auras.add(makeAura(food, session.state.guid, 10, 60_000, true, [10, 0, 0]));
     assert(chews(5) == [406], "it chews at the heartbeat");
     assert(chews(10) == [406, 406], "every five seconds");
 }
@@ -123,7 +123,7 @@ unittest
     assert(!guard.ai.inCombat);
     auto session = miner.session.character;
     session.spells.castSpell(opening, SpellTargets(TargetFlags.self, 0), true, 0);
-    assert(guard.ai.inCombat && guard.ai.threatOf(session.player.guid) >= 0, "the enemy near comes");
+    assert(guard.ai.inCombat && guard.ai.threatOf(session.state.guid) >= 0, "the enemy near comes");
 }
 
 /// A Muisek vessel (`spell_capture_treant`): only at a treant; at another creature, an invalid target.
@@ -180,7 +180,7 @@ unittest
     auto session = hero.session.character;
     auto jammalan = creatureBeside(context, 5710, 90105);
     session.auras.add(makeAura(hex, jammalan.guid, 54, 10_000, false, [0, 0, 0]));
-    session.auras.removeAura(session.player.auras.find(12479));
+    session.auras.removeAura(session.state.auras.find(12479));
     assert(!session.hasAuraOf(12480), "taken off: no curse");
     session.auras.add(makeAura(hex, jammalan.guid, 54, 10_000, false, [0, 0, 0]));
     foreach (_; 0 .. 11)
@@ -205,7 +205,7 @@ unittest
     auto hero = loggedIn(context, db, 7, "Varian", here, AccountLevel.player, raceHuman, mapEasternKingdoms, 20);
     hero.read();
     auto session = hero.session.character;
-    ref v = session.player.values;
+    ref v = session.state.values;
     const own = v.get!UNIT_FIELD_NATIVEDISPLAYID;
     session.spells.castSpell(trap, SpellTargets(TargetFlags.self, 0), true, 0);
     uint taken;
@@ -217,7 +217,7 @@ unittest
         shapes += session.hasAuraOf(shape);
     assert(shapes == 1);
     assert(v.get!UNIT_FIELD_DISPLAYID == 16358, "a creature the world lacks: the pink pig, as CMaNGOS shows");
-    session.auras.removeAura(session.player.auras.find(taken));
+    session.auras.removeAura(session.state.auras.find(taken));
     assert(v.get!UNIT_FIELD_DISPLAYID == own, "itself again");
 }
 
@@ -230,12 +230,12 @@ unittest
     auto hero = loggedIn(context, db, 7, "Varian", here, AccountLevel.player, raceHuman, mapEasternKingdoms, 20);
     hero.read();
     auto session = hero.session.character;
-    ref v = session.player.values;
+    ref v = session.state.values;
     v.set!UNIT_FIELD_NATIVEDISPLAYID(49u); // a human man
     v.set!UNIT_FIELD_DISPLAYID(49u);
     session.spells.castSpell(orb, SpellTargets(TargetFlags.self, 0), true, 0);
     assert(v.get!UNIT_FIELD_DISPLAYID == 10137);
-    session.auras.removeAura(session.player.auras.find(16739));
+    session.auras.removeAura(session.state.auras.find(16739));
     assert(v.get!UNIT_FIELD_DISPLAYID == 49);
 }
 
@@ -256,7 +256,7 @@ unittest
     auto hunter = loggedIn(context, db, 7, "Thrall", here, AccountLevel.player, raceOrc, mapEasternKingdoms, 60);
     hunter.read();
     auto session = hunter.session.character;
-    ref v = session.player.values;
+    ref v = session.state.values;
     const top = v.get!UNIT_FIELD_MAXPOWER1(Power.mana);
     assert(top > 0, "a hunter has mana");
     v.set!UNIT_FIELD_POWER1(Power.mana, top);
@@ -338,7 +338,7 @@ unittest
     hero.read();
     auto map = context.map(mapEasternKingdoms);
     auto guardian = creatureBeside(context, 16384, 90108);
-    ref v = hero.session.character.player.values;
+    ref v = hero.session.character.state.values;
     const health = v.get!UNIT_FIELD_HEALTH;
     guardian.ai.castFor(map, 28265, hero.session.state.guid, true);
     assert(v.get!UNIT_FIELD_HEALTH < health, "without its script it strikes");
@@ -378,14 +378,14 @@ unittest
         surprises += session.hasAuraOf(surprise);
     assert(surprises == 1, "one surprise");
 
-    const man = session.player.values.getByte!UNIT_FIELD_BYTES_0(2) == 0;
+    const man = session.state.values.getByte!UNIT_FIELD_BYTES_0(2) == 0;
     session.spells.castSpell(costume, SpellTargets(TargetFlags.self, 0), true, 0);
     assert(session.hasAuraOf(man ? 24708 : 24709) && !session.hasAuraOf(man ? 24709 : 24708), "its own sex's pirate");
 
     session.spells.castSpell(tribute, SpellTargets(TargetFlags.self, 0), true, 0);
     assert(session.hasAuraOf(24105), "a human's blessing");
 
-    session.auras.add(makeAura(bronze, session.player.guid, 63, 60_000, false, [0, 0, 0]));
+    session.auras.add(makeAura(bronze, session.state.guid, 63, 60_000, false, [0, 0, 0]));
     session.spells.castSpell(sand, SpellTargets(TargetFlags.self, 0), true, 0);
     assert(!session.hasAuraOf(23170), "the affliction gone");
 }

@@ -120,7 +120,7 @@ mixin template SavedRecords()
             return battlefield.save();
         case Record.auras:
             // Leaving dead, its auras are not saved: the rows saved while it lived stay (as since auras were saved).
-            if (occasion == SaveOccasion.leaving && player.deathState != imported!"dmangos.world.character.player".DeathState.alive)
+            if (occasion == SaveOccasion.leaving && state.deathState != imported!"dmangos.world.character.player".DeathState.alive)
                 return;
             return auras.saveAuras();
         case Record.honor:

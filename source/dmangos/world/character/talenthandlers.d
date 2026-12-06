@@ -51,19 +51,19 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_LEARN_TALENT, WorldState.inWorld)
     void handleLearnTalent(const ClientLearnTalent request)
     {
-        const free = me.player.values.get!PLAYER_CHARACTER_POINTS1;
+        const free = me.state.values.get!PLAYER_CHARACTER_POINTS1;
         if (free == 0 || request.rank >= maxTalentRank)
             return;
         const talent = env.clientData.talents.lookup(request.talentId);
         if (talent is null)
             return;
         const tab = env.clientData.talentTabs.lookup(talent.talentTab);
-        if (tab is null || !(tab.classMask & (1u << (me.player.classId - 1))))
+        if (tab is null || !(tab.classMask & (1u << (me.state.classId - 1))))
             return;
         // The highest rank known.
         uint known;
         foreach_reverse (k; 0 .. maxTalentRank)
-            if (talent.rankId[k] && me.player.knowsSpell(talent.rankId[k]))
+            if (talent.rankId[k] && me.state.knowsSpell(talent.rankId[k]))
             {
                 known = k + 1;
                 break;
@@ -76,12 +76,12 @@ package(dmangos.world):
             {
                 bool enough;
                 foreach (i; talent.dependsOnRank .. maxTalentRank)
-                    if (needed.rankId[i] && me.player.knowsSpell(needed.rankId[i]))
+                    if (needed.rankId[i] && me.state.knowsSpell(needed.rankId[i]))
                         enough = true;
                 if (!enough)
                     return;
             }
-        if (talent.dependsOnSpell && !me.player.knowsSpell(talent.dependsOnSpell))
+        if (talent.dependsOnSpell && !me.state.knowsSpell(talent.dependsOnSpell))
             return;
         // 5 points in the tree for each row above.
         if (talent.row > 0)
@@ -91,30 +91,30 @@ package(dmangos.world):
                 if (const other = env.clientData.talents.lookup(id))
                     if (other.talentTab == talent.talentTab)
                         foreach (j; 0 .. maxTalentRank)
-                            if (other.rankId[j] && me.player.knowsSpell(other.rankId[j]))
+                            if (other.rankId[j] && me.state.knowsSpell(other.rankId[j]))
                                 spent += j + 1;
             if (spent < talent.row * maxTalentRank)
                 return;
         }
         const spellId = talent.rankId[request.rank];
-        if (spellId == 0 || me.player.knowsSpell(spellId))
+        if (spellId == 0 || me.state.knowsSpell(spellId))
             return;
         // The rank before goes (`learnSpell` of a talent), and its passive aura with it.
         foreach (k; 0 .. request.rank)
-            if (talent.rankId[k] && me.player.knowsSpell(talent.rankId[k]))
+            if (talent.rankId[k] && me.state.knowsSpell(talent.rankId[k]))
             {
-                if (auto aura = me.player.auras.find(talent.rankId[k]))
+                if (auto aura = me.state.auras.find(talent.rankId[k]))
                     me.auras.removeAura(aura);
                 me.spellbook.unlearn(talent.rankId[k]);
             }
         me.spellbook.learn(spellId);
-        me.player.values.set!PLAYER_CHARACTER_POINTS1(free - (request.rank + 1 - known));
+        me.state.values.set!PLAYER_CHARACTER_POINTS1(free - (request.rank + 1 - known));
         if (const spell = env.worldData.spells.spell(spellId))
             applyPassive(spell);
         refreshEquipBoundPassives();
         refreshFormBoundPassives();
         me.flushPlayerChanges();
-        info!"%s: '%s' learned talent %s rank %s (spell %s)"(me.remoteAddress, me.player.name, request.talentId,
+        info!"%s: '%s' learned talent %s rank %s (spell %s)"(me.remoteAddress, me.state.name, request.talentId,
             request.rank + 1, spellId);
         static if (imported!"dmangos.clientversion".isWotlk)
             sendTalentsInfo();
@@ -139,7 +139,7 @@ package(dmangos.world):
         {
             import dmangos.protocol.spell : talentGroupsInfo;
 
-            me.deliver(talentGroupsInfo(me.player.values.get!PLAYER_CHARACTER_POINTS1, talentGroupsShown(),
+            me.deliver(talentGroupsInfo(me.state.values.get!PLAYER_CHARACTER_POINTS1, talentGroupsShown(),
                 activeGroup));
         }
 
@@ -148,16 +148,16 @@ package(dmangos.world):
         /// 3.3.5a: the glyphs saved, in their fields, their passive spells on (at login; again after a handoff).
         package(dmangos.world) void restoreGlyphs()
         {
-            if (glyphsRestored || me.player is null)
+            if (glyphsRestored || me.state is null)
                 return;
             glyphsRestored = true;
             loadTalentGroups();
-            foreach (slot, glyph; env.worldDatabase.loadGlyphs(me.player.lowGuid))
+            foreach (slot, glyph; env.worldDatabase.loadGlyphs(me.state.lowGuid))
             {
                 const properties = env.clientData.glyphProperties.lookup(glyph);
                 if (properties is null)
                     continue;
-                me.player.values.set!PLAYER_FIELD_GLYPHS_1(slot, glyph);
+                me.state.values.set!PLAYER_FIELD_GLYPHS_1(slot, glyph);
                 if (const spell = env.worldData.spells.spell(properties.spellId))
                     applyPassive(spell);
             }
@@ -167,7 +167,7 @@ package(dmangos.world):
         package(dmangos.world) void applyGlyph(uint glyph, uint slot)
         {
             const properties = env.clientData.glyphProperties.lookup(glyph);
-            if (properties is null || slot >= 6 || me.player is null)
+            if (properties is null || slot >= 6 || me.state is null)
                 return;
             setGlyph(slot, glyph, properties.spellId);
         }
@@ -177,20 +177,20 @@ package(dmangos.world):
         void handleRemoveGlyph(const imported!"dmangos.protocol.spell".ClientRemoveGlyph request)
         {
             const slot = request.slot;
-            if (slot < 6 && me.player.values.get!PLAYER_FIELD_GLYPHS_1(slot))
+            if (slot < 6 && me.state.values.get!PLAYER_FIELD_GLYPHS_1(slot))
                 setGlyph(slot, 0, 0);
         }
 
         private void setGlyph(uint slot, uint glyph, uint spellId)
         {
-            if (const before = env.clientData.glyphProperties.lookup(me.player.values.get!PLAYER_FIELD_GLYPHS_1(slot)))
-                if (auto aura = me.player.auras.find(before.spellId))
+            if (const before = env.clientData.glyphProperties.lookup(me.state.values.get!PLAYER_FIELD_GLYPHS_1(slot)))
+                if (auto aura = me.state.auras.find(before.spellId))
                     me.auras.removeAura(aura);
-            me.player.values.set!PLAYER_FIELD_GLYPHS_1(slot, glyph);
+            me.state.values.set!PLAYER_FIELD_GLYPHS_1(slot, glyph);
             if (spellId)
                 if (const spell = env.worldData.spells.spell(spellId))
                     applyPassive(spell);
-            env.worldDatabase.saveGlyph(me.player.lowGuid, slot, glyph);
+            env.worldDatabase.saveGlyph(me.state.lowGuid, slot, glyph);
             me.flushPlayerChanges();
             sendTalentsInfo();
         }
@@ -207,13 +207,13 @@ package(dmangos.world):
         foreach (id; 0 .. env.clientData.talents.idLimit)
             if (const talent = env.clientData.talents.lookup(id))
                 foreach (spell; talent.rankId)
-                    if (spell && me.player.knowsSpell(spell))
+                    if (spell && me.state.knowsSpell(spell))
                     {
-                        if (auto aura = me.player.auras.find(spell))
+                        if (auto aura = me.state.auras.find(spell))
                             me.auras.removeAura(aura);
                         me.spellbook.unlearn(spell);
                     }
-        me.player.values.set!PLAYER_CHARACTER_POINTS1(me.player.talentPointsEarned(me.player.level, env.worldData));
+        me.state.values.set!PLAYER_CHARACTER_POINTS1(me.state.talentPointsEarned(me.state.level, env.worldData));
         me.flushPlayerChanges();
         static if (imported!"dmangos.clientversion".isWotlk)
             sendTalentsInfo();
@@ -225,7 +225,7 @@ package(dmangos.world):
     /// Loads `resettalents_cost` and `resettalents_time`.
     package void loadTalentReset()
     {
-        env.worldDatabase.loadTalentReset(me.player.lowGuid, talentResetCost_, talentResetTime_);
+        env.worldDatabase.loadTalentReset(me.state.lowGuid, talentResetCost_, talentResetTime_);
     }
 
     /// The next reset's price: 1 gold the first time, then 5, then 10; after that 5 more each time up
@@ -257,7 +257,7 @@ package(dmangos.world):
         foreach (id; 0 .. env.clientData.talents.idLimit)
             if (const talent = env.clientData.talents.lookup(id))
                 foreach (rank, spell; talent.rankId)
-                    if (spell && me.player.knowsSpell(spell))
+                    if (spell && me.state.knowsSpell(spell))
                         count = count + 1;
         return count;
     }
@@ -283,19 +283,19 @@ package(dmangos.world):
             return;
         }
         const cost = talentResetCost();
-        if (!me.player.canAfford(Copper(cost)))
+        if (!me.state.canAfford(Copper(cost)))
             return refuse();
-        me.player.pay(Copper(cost));
+        me.state.pay(Copper(cost));
         resetTalents();
         talentResetCost_ = cost;
         talentResetTime_ = env.unixTime;
-        env.worldDatabase.saveTalentReset(me.player.lowGuid, cost, talentResetTime_);
+        env.worldDatabase.saveTalentReset(me.state.lowGuid, cost, talentResetTime_);
         // Spell 14867, "Untalent Visual Effect", on the player, where the server has it.
         if (const visual = env.worldData.spells.spell(14_867))
         {
             import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
-            me.spells.castSpell(visual, SpellTargets(TargetFlags.self, me.player.guid), true, 0);
+            me.spells.castSpell(visual, SpellTargets(TargetFlags.self, me.state.guid), true, 0);
         }
         me.flushPlayerChanges();
     }
@@ -310,7 +310,7 @@ package(dmangos.world):
     package(dmangos.world) void applyPassive(const(SpellInfo)* spell)
     {
         enum uint applyAura = 6;
-        if (!spell.isPassive || me.player.auras.find(spell.id) !is null)
+        if (!spell.isPassive || me.state.auras.find(spell.id) !is null)
             return;
         // Those bound to a kind of weapon or armour, or to shapeshift forms, are on while those are
         // (`refreshEquipBoundPassives`, `refreshFormBoundPassives`).
@@ -324,12 +324,12 @@ package(dmangos.world):
         foreach (i; 0 .. 3)
             if (spell.effect[i] == applyAura)
             {
-                values[i] = effectValue(*spell, i, me.player.level, 0);
+                values[i] = effectValue(*spell, i, me.state.level, 0);
                 any = true;
             }
         if (!any)
             return;
-        auto aura = makeAura(spell, me.player.guid, me.player.level, -1, true, values);
+        auto aura = makeAura(spell, me.state.guid, me.state.level, -1, true, values);
         aura.passive = true;
         me.auras.add(aura);
     }
@@ -353,10 +353,10 @@ package(dmangos.world):
         enum uint onEquip = 1, applyAura = 6;
         uint[uint] wanted; // spell -> how many worn items give it
         uint[uint] worn; // item set -> items of it worn
-        const gemCounts = me.player.wornGemCounts(env.worldData);
+        const gemCounts = me.state.wornGemCounts(env.worldData);
         foreach (ubyte slot; 0 .. inventorySlotBagEnd)
         {
-            const item = me.player.inventory[inventorySlotBag0, slot];
+            const item = me.state.inventory[inventorySlotBag0, slot];
             if (item is null || item.proto is null || (item.maxDurability && item.durability == 0))
                 continue;
             foreach (ref s; item.proto.details.spells)
@@ -370,7 +370,7 @@ package(dmangos.world):
                     if (const condition = item.enchantment(enchantSlot) in env.worldData.enchantmentConditions)
                         if (!env.worldData.conditionMet(*condition, gemCounts))
                             continue;
-                    if (!me.player.enchantmentRequirementsMet(item.enchantment(enchantSlot), env.worldData))
+                    if (!me.state.enchantmentRequirementsMet(item.enchantment(enchantSlot), env.worldData))
                         continue;
                     foreach (ref e; *effects)
                         if (e.type == EnchantmentType.equipSpell && e.arg)
@@ -383,7 +383,7 @@ package(dmangos.world):
         foreach (set, count; worn)
             if (const entry = env.clientData.itemSets.lookup(set))
             {
-                if (entry.requiredSkill && me.player.skillValue(entry.requiredSkill)[0] < entry.requiredSkillValue)
+                if (entry.requiredSkill && me.state.skillValue(entry.requiredSkill)[0] < entry.requiredSkillValue)
                     continue;
                 foreach (k; 0 .. 8)
                     if (entry.spells[k] && entry.thresholds[k] && count >= entry.thresholds[k])
@@ -393,7 +393,7 @@ package(dmangos.world):
         foreach (id, count; equipSpells.dup)
             if (wanted.get(id, 0) != count)
             {
-                if (auto aura = me.player.auras.find(id))
+                if (auto aura = me.state.auras.find(id))
                     me.auras.removeAura(aura);
                 equipSpells.remove(id);
             }
@@ -402,7 +402,7 @@ package(dmangos.world):
             if (id in equipSpells)
                 continue;
             const spell = env.worldData.spells.spell(id);
-            if (spell is null || me.player.auras.find(id) !is null)
+            if (spell is null || me.state.auras.find(id) !is null)
                 continue;
             int[3] values;
             bool any;
@@ -410,12 +410,12 @@ package(dmangos.world):
                 if (spell.effect[i] == applyAura)
                 {
                     // (with the player's talents: Elemental Weapons on Rockbiter Weapon's attack power)
-                    values[i] = me.spells.effectMod(spell, i, effectValue(*spell, i, me.player.level, 0)) * cast(int) count;
+                    values[i] = me.spells.effectMod(spell, i, effectValue(*spell, i, me.state.level, 0)) * cast(int) count;
                     any = true;
                 }
             if (!any)
                 continue;
-            auto aura = makeAura(spell, me.player.guid, me.player.level, -1, true, values);
+            auto aura = makeAura(spell, me.state.guid, me.state.level, -1, true, values);
             aura.passive = true;
             me.auras.add(aura);
             equipSpells[id] = count;
@@ -425,7 +425,7 @@ package(dmangos.world):
     package(dmangos.world) void applyPassiveSpells()
     {
         refreshEquipSpells();
-        foreach (id; me.player.spells)
+        foreach (id; me.state.spells)
             if (const spell = env.worldData.spells.spell(id))
                 if (spell.isPassive)
                     applyPassive(spell);
@@ -450,20 +450,20 @@ package(dmangos.world):
         import dmangos.world.objects.updatefields : UNIT_FIELD_BYTES_1;
 
         enum uint applyAura = 6;
-        const form = me.player.values.getByte!(imported!"dmangos.world.objects.updatefields".shapeshiftFormField)(imported!"dmangos.world.objects.updatefields".shapeshiftFormByte);
+        const form = me.state.values.getByte!(imported!"dmangos.world.objects.updatefields".shapeshiftFormField)(imported!"dmangos.world.objects.updatefields".shapeshiftFormByte);
         void set(const(SpellInfo)* spell, bool wanted, int[3] values)
         {
-            auto on = me.player.auras.find(spell.id);
+            auto on = me.state.auras.find(spell.id);
             if (on !is null && (!wanted || on.amount != values))
                 me.auras.removeAura(on);
             if (wanted && (on is null || on.amount != values))
             {
-                auto aura = makeAura(spell, me.player.guid, me.player.level, -1, true, values);
+                auto aura = makeAura(spell, me.state.guid, me.state.level, -1, true, values);
                 aura.passive = true;
                 me.auras.add(aura);
             }
         }
-        foreach (id; me.player.spells)
+        foreach (id; me.state.spells)
         {
             const spell = env.worldData.spells.spell(id);
             if (spell is null || !spell.isPassive || !formBound(spell) || spell.equippedItemClass >= 0)
@@ -471,7 +471,7 @@ package(dmangos.world):
             int[3] values;
             foreach (i; 0 .. 3)
                 if (spell.effect[i] == applyAura)
-                    values[i] = me.spells.effectMod(spell, i, effectValue(*spell, i, me.player.level, 0));
+                    values[i] = me.spells.effectMod(spell, i, effectValue(*spell, i, me.state.level, 0));
             set(spell, form && (spell.stances & (1u << (form - 1))), values);
         }
         foreach (ref granted; me.classRules.formPassives())
@@ -494,19 +494,19 @@ package(dmangos.world):
             const slots = spell.equippedItemClass == ItemClass.armor ? [equipmentSlotOffhand]
                 : [equipmentSlotMainhand, equipmentSlotOffhand];
             foreach (slot; slots)
-                if (const item = me.player.inventory.equipped(cast(ubyte) slot))
+                if (const item = me.state.inventory.equipped(cast(ubyte) slot))
                     if (item.proto !is null && item.proto.itemClass == spell.equippedItemClass
                             && (item.durability != 0 || item.maxDurability == 0)
                             && (spell.equippedItemSubClassMask <= 0 || (spell.equippedItemSubClassMask & (1 << item.proto.subClass))))
                         return true;
             return false;
         }
-        foreach (id; me.player.spells)
+        foreach (id; me.state.spells)
         {
             const spell = env.worldData.spells.spell(id);
             if (spell is null || !spell.isPassive || spell.equippedItemClass < 0)
                 continue;
-            auto on = me.player.auras.find(id);
+            auto on = me.state.auras.find(id);
             const wanted = worn(spell);
             if (on !is null && !wanted)
                 me.auras.removeAura(on);
@@ -517,12 +517,12 @@ package(dmangos.world):
                 foreach (i; 0 .. 3)
                     if (spell.effect[i] == applyAura)
                     {
-                        values[i] = effectValue(*spell, i, me.player.level, 0);
+                        values[i] = effectValue(*spell, i, me.state.level, 0);
                         any = true;
                     }
                 if (!any)
                     continue;
-                auto aura = makeAura(spell, me.player.guid, me.player.level, -1, true, values);
+                auto aura = makeAura(spell, me.state.guid, me.state.level, -1, true, values);
                 aura.passive = true;
                 me.auras.add(aura);
             }

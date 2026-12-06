@@ -33,7 +33,7 @@ private void syth(WorldData d, ClientData c, bool heroic)
 
 private GameObject fixture(Party p, uint entry)
 {
-    foreach (o; p.map.objectsNear(p.players[0].character.player.position, 800))
+    foreach (o; p.map.objectsNear(p.players[0].character.state.position, 800))
         if (auto g = cast(GameObject)o)
             if (g.spawn.entry == entry) return g;
     assert(false, "missing a Sethekk Halls fixture");
@@ -69,7 +69,7 @@ private void anzu(WorldData d, ClientData c, bool heroic)
     auto who = p.players[0].character;
     auto spell = p.world.spellInfo(40098); // Essence-Infused Moonstone
     assert(spell && spell.effect[1] == 61 && spell.miscValue[1] == 14797);
-    p.world.scriptedEvent(spell.miscValue[1], p.map, who.player.guid, 0);
+    p.world.scriptedEvent(spell.miscValue[1], p.map, who.state.guid, 0);
     if (!heroic) { p.tick(); assert(!p.mobs(23035).length); return; }
     p.waitUntil(() => p.mobs(23035).length == 1, 25, "the ritual brings Anzu to the Raven's Claw");
     auto boss = p.mobs(23035)[0];
@@ -99,23 +99,23 @@ private void spellBomb(WorldData d, ClientData c, bool heroic)
     auto p = new Party(d, c, 556, Position(-87, 288, 26), true, 70, 5);
     auto priest = p.players[2].character;
     // Exercise two casts during the same eight-second debuff, without other enemies interrupting them.
-    foreach (npc; p.map.creaturesNear(priest.player.position, 70)) npc.ai.scriptDespawn(0);
+    foreach (npc; p.map.creaturesNear(priest.state.position, 70)) npc.ai.scriptDespawn(0);
     p.tick();
-    p.world.scriptedEvent(14797, p.map, priest.player.guid, 0);
+    p.world.scriptedEvent(14797, p.map, priest.state.guid, 0);
     p.waitUntil(() => p.mobs(23035).length == 1, 5, "Anzu is present");
     auto boss = p.mobs(23035)[0];
     boss.ai.bind(p.map);
-    assert(boss.ai.scriptCast(40303, priest.player.guid, castTriggered));
-    p.waitUntil(() => priest.player.auras.find(40303) !is null, 2, "Spell Bomb lands");
-    auto patient = priest.player;
+    assert(boss.ai.scriptCast(40303, priest.state.guid, castTriggered));
+    p.waitUntil(() => priest.state.auras.find(40303) !is null, 2, "Spell Bomb lands");
+    auto patient = priest.state;
     patient.values.set!UNIT_FIELD_HEALTH(500_000u);
-    priest.player.values.set!UNIT_FIELD_MAXPOWER1(5000u);
-    priest.player.values.set!UNIT_FIELD_POWER1(5000u);
+    priest.state.values.set!UNIT_FIELD_MAXPOWER1(5000u);
+    priest.state.values.set!UNIT_FIELD_POWER1(5000u);
     assert(priest.spells.castSpell(p.world.spellInfo(2050), SpellTargets(TargetFlags.unit, patient.guid), false, 0)
         == SpellCastResult.ok);
     p.waitUntil(() => p.log.damageEvents.get(40305, 0) > 0, 5, "casting with Spell Bomb burns its owner's mana and health");
-    assert(priest.player.values.get!UNIT_FIELD_POWER1 < 3100);
-    assert(priest.player.values.get!UNIT_FIELD_HEALTH < priest.player.values.get!UNIT_FIELD_MAXHEALTH);
+    assert(priest.state.values.get!UNIT_FIELD_POWER1 < 3100);
+    assert(priest.state.values.get!UNIT_FIELD_HEALTH < priest.state.values.get!UNIT_FIELD_MAXHEALTH);
     import dmangos.world.spells.procs : procRule;
     assert(procRule(p.world.spellInfo(40303), d.spells.procEvent(40303), c.procOptions).cooldown == 1000,
         "Spell Bomb can penalize the next eligible cast one second later");
@@ -124,14 +124,14 @@ private void spellBomb(WorldData d, ClientData c, bool heroic)
     {
         import std.stdio : stderr;
         stderr.writefln("Spell Bomb: heals %s, Power Burn casts %s, mana %s, active auras %s",
-            p.log.casts.get(2050, 0), p.log.casts.get(40305, 0), priest.player.values.get!UNIT_FIELD_POWER1,
-            priest.player.auras.list.length);
+            p.log.casts.get(2050, 0), p.log.casts.get(40305, 0), priest.state.values.get!UNIT_FIELD_POWER1,
+            priest.state.auras.list.length);
     }
-    p.waitUntil(() => !priest.player.auras.find(40305), 3, "the first Power Burn stun wears off");
+    p.waitUntil(() => !priest.state.auras.find(40305), 3, "the first Power Burn stun wears off");
     assert(priest.spells.castSpell(p.world.spellInfo(2050), SpellTargets(TargetFlags.unit, patient.guid), false, 0)
         == SpellCastResult.ok);
     p.waitUntil(() => p.log.damageEvents.get(40305, 0) > first, 3, "a second heal triggers the same Spell Bomb");
-    assert(priest.player.values.get!UNIT_FIELD_POWER1 < 1200);
+    assert(priest.state.values.get!UNIT_FIELD_POWER1 < 1200);
 }
 
 void checkSethekk(WorldData d, ClientData c) { checkBosses(d, c, &syth, &ikiss, &anzu, &spellBomb); }

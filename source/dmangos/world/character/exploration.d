@@ -67,8 +67,8 @@ package(dmangos.world):
     /// The player's map's terrain, if it has data where the player is.
     Terrain mappedTerrain()
     {
-        auto terrain = context.terrain(me.player.mapId);
-        const p = me.player.position;
+        auto terrain = context.terrain(me.state.mapId);
+        const p = me.state.position;
         return terrain.knows(p.x, p.y) ? terrain : null;
     }
 
@@ -78,7 +78,7 @@ package(dmangos.world):
         auto terrain = mappedTerrain();
         if (terrain is null)
             return false;
-        const p = me.player.position;
+        const p = me.state.position;
         zoneAndArea = terrain.zoneAndArea(p.x, p.y, p.z);
         return true;
     }
@@ -89,11 +89,11 @@ package(dmangos.world):
         uint[2] found;
         if (serverZoneAndArea(found) && env.clientData.areas.lookup(found[0]) !is null)
         {
-            me.player.data.zone = found[0];
-            me.player.area = found[1];
+            me.state.data.zone = found[0];
+            me.state.area = found[1];
         }
         else
-            me.player.area = me.player.zone;
+            me.state.area = me.state.zone;
         zoneTimer.reset();
         lastPositionCheck = env.serverTime() - 100; // the first move is checked
         updateAreaSpells();
@@ -106,7 +106,7 @@ package(dmangos.world):
         if (mappedTerrain() is null)
         {
             // No map data: the client's word is all there is.
-            if (request.zone != me.player.zone)
+            if (request.zone != me.state.zone)
                 updateZone(request.zone, request.zone);
             return;
         }
@@ -127,7 +127,7 @@ package(dmangos.world):
             if (serverZoneAndArea(found))
             {
                 if (found[0] != pendingZone)
-                    trace!"'%s' announced zone %s, the map says %s"(me.player.name, pendingZone, found[0]);
+                    trace!"'%s' announced zone %s, the map says %s"(me.state.name, pendingZone, found[0]);
                 updateZone(found[0], found[1]);
             }
         }
@@ -146,9 +146,9 @@ package(dmangos.world):
         uint[2] found;
         if (!serverZoneAndArea(found))
             return;
-        if (found[0] != me.player.zone)
+        if (found[0] != me.state.zone)
             updateZone(found[0], found[1]);
-        else if (found[1] != me.player.area)
+        else if (found[1] != me.state.area)
             updateArea(found[1]);
     }
 
@@ -161,16 +161,16 @@ package(dmangos.world):
         const entry = env.clientData.areas.lookup(zone);
         if (entry is null)
             return;
-        if (zone != me.player.zone)
+        if (zone != me.state.zone)
         {
-            me.player.data.zone = zone;
+            me.state.data.zone = zone;
             me.battlefield.sendInitWorldStates(zone);
             me.deliver(context.weather.packetFor(zone)); // the zone's weather
             if (const zoneName = env.clientData.areaName(zone))
                 context.channelCommand(me, ChannelOp.zoneChanged, null, zoneName);
         }
         zoneTimer.reset();
-        const sameArea = area == me.player.area;
+        const sameArea = area == me.state.area;
         updateArea(area);
         if (sameArea)
             updateAreaSpells(); // (a zone's rules: updateArea runs them only for a new area)
@@ -180,23 +180,23 @@ package(dmangos.world):
         const now = env.unixTime;
         if (entry.flags & areaFlagCapital)
         {
-            if (me.player.restType != RestType.city)
-                me.player.setRestType(RestType.city, now);
+            if (me.state.restType != RestType.city)
+                me.state.setRestType(RestType.city, now);
         }
-        else if (me.player.restType == RestType.city)
-            me.player.setRestType(RestType.none, now);
+        else if (me.state.restType == RestType.city)
+            me.state.setRestType(RestType.none, now);
         me.flushPlayerChanges();
     }
 
     /// The player entered an area: the group hears of the move, and the area's spells change.
     void updateArea(uint area)
     {
-        const changed = area != me.player.area;
-        me.player.area = area;
+        const changed = area != me.state.area;
+        me.state.area = area;
         if (changed)
             me.pvp.pvpAreaChanged(area);
         if (changed)
-            if (auto group = groups.of(me.player.guid))
+            if (auto group = groups.of(me.state.guid))
                 group.updatePlayerOutOfRange(me, GroupUpdate.zone);
         if (changed)
             updateAreaSpells();
@@ -215,37 +215,37 @@ package(dmangos.world):
     /// An area entered for the first time is explored, for experience.
     void checkAreaExplore()
     {
-        if (!me.player.alive)
+        if (!me.state.alive)
             return;
         auto terrain = mappedTerrain();
         if (terrain is null)
             return;
-        const p = me.player.position;
+        const p = me.state.position;
         const flag = terrain.areaFlag(p.x, p.y, p.z);
         if (flag == 0xFFFF)
             return;
         const offset = flag / 32;
         if (offset >= exploredZonesSize)
         {
-            error!"wrong area flag %s in map data at %s %s, map %s"(flag, p.x, p.y, me.player.mapId);
+            error!"wrong area flag %s in map data at %s %s, map %s"(flag, p.x, p.y, me.state.mapId);
             return;
         }
         const bit = 1u << (flag % 32);
-        const fields = me.player.values.get!PLAYER_EXPLORED_ZONES_1(offset);
+        const fields = me.state.values.get!PLAYER_EXPLORED_ZONES_1(offset);
         if (fields & bit)
             return;
-        me.player.values.set!PLAYER_EXPLORED_ZONES_1(offset, fields | bit);
+        me.state.values.set!PLAYER_EXPLORED_ZONES_1(offset, fields | bit);
         me.flushPlayerChanges();
 
-        const area = env.clientData.areaByFlag(flag, me.player.mapId);
+        const area = env.clientData.areaByFlag(flag, me.state.mapId);
         if (area is null)
         {
-            error!"'%s' discovered an unknown area at %s %s, map %s"(me.player.name, p.x, p.y, me.player.mapId);
+            error!"'%s' discovered an unknown area at %s %s, map %s"(me.state.name, p.x, p.y, me.state.mapId);
             return;
         }
         if (area.areaLevel <= 0)
             return;
-        const level = me.player.level;
+        const level = me.state.level;
         if (level >= env.settings.maxPlayerLevel)
             return me.send(ServerExplorationExperience(area.id, 0));
         const rate = env.settings.rateXpExplore;
@@ -276,15 +276,15 @@ package(dmangos.world):
      */
     package(dmangos.world) void giveXP(uint xp, ulong victim = 0, float groupRate = 1)
     {
-        if (xp < 1 || !me.player.alive)
+        if (xp < 1 || !me.state.alive)
             return;
         const maxLevel = env.settings.maxPlayerLevel;
-        uint level = me.player.level;
+        uint level = me.state.level;
         if (level >= maxLevel)
             return;
         // 2.4.3's `MOD_XP_PCT` (200): that much more, or less (CMaNGOS-tbc `Player::GiveXP`)
         static if (imported!"dmangos.clientversion".isTbc)
-            if (const percent = me.player.auras.total(imported!"dmangos.world.spells.ids".AuraType.modXpPct))
+            if (const percent = me.state.auras.total(imported!"dmangos.world.spells.ids".AuraType.modXpPct))
                 xp = cast(uint)(xp * (100 + percent) / 100.0f);
         // Rested bonus: a kill gives as much again from the rested pool, while it lasts.
         uint rested;
@@ -292,8 +292,8 @@ package(dmangos.world):
         {
             import dmangos.world.character.experience : restAfterKill, restedBonus;
 
-            rested = restedBonus(xp, me.player.restBonus);
-            me.player.setRestBonus(restAfterKill(xp, me.player.restBonus), maxLevel);
+            rested = restedBonus(xp, me.state.restBonus);
+            me.state.setRestBonus(restAfterKill(xp, me.state.restBonus), maxLevel);
         }
         if (victim)
         {
@@ -303,16 +303,16 @@ package(dmangos.world):
         else
             me.send(ServerLogXpGain(0, xp));
         xp += rested;
-        uint next = me.player.values[PLAYER_NEXT_LEVEL_XP];
-        uint total = me.player.values[PLAYER_XP] + xp;
+        uint next = me.state.values[PLAYER_NEXT_LEVEL_XP];
+        uint total = me.state.values[PLAYER_XP] + xp;
         while (total >= next && level < maxLevel)
         {
             total -= next;
             me.gmActions.applyLevel(level + 1); // a level gained
-            level = me.player.level;
-            next = me.player.values[PLAYER_NEXT_LEVEL_XP];
+            level = me.state.level;
+            next = me.state.values[PLAYER_NEXT_LEVEL_XP];
         }
-        me.player.values.set!PLAYER_XP(total);
+        me.state.values.set!PLAYER_XP(total);
         me.flushPlayerChanges();
     }
 }
@@ -463,12 +463,12 @@ unittest
         AreaSpell(otherRace, zoneElwynn, 0, 8, 0, 23, 0, 0, 1u << (2 - 1), 2, true)]; // orcs only
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f)); // a human
     auto session = anduin.session.character;
-    auto me = session.player;
+    auto me = session.state;
     session.explorer.updateZone(zoneStormwind, zoneStormwind);
     session.explorer.updateZone(zoneElwynn, zoneElwynn);
     assert(me.auras.find(phased) is null && me.auras.find(otherRace) is null, "the quest not taken; not an orc");
 
-    session.player.questStatus[quest] = QuestStatus(quest, QuestState.incomplete);
+    session.state.questStatus[quest] = QuestStatus(quest, QuestState.incomplete);
     session.explorer.updateAreaSpells();
     assert(me.auras.find(phased) !is null && me.phaseMask == 2, "the quest under way, in its zone");
     assert(me.auras.find(otherRace) is null);
@@ -479,8 +479,8 @@ unittest
     assert(session.auras.areaAllows(7, (uint) => true), "a spell of no area: anywhere");
     session.explorer.updateZone(zoneElwynn, zoneElwynn);
     assert(me.auras.find(phased) !is null, "back in the zone");
-    session.player.questStatus[quest].status = QuestState.complete;
-    session.player.questStatus[quest].rewarded = true;
+    session.state.questStatus[quest].status = QuestState.complete;
+    session.state.questStatus[quest].rewarded = true;
     session.explorer.updateAreaSpells();
     assert(me.auras.find(phased) is null && me.phaseMask == 1, "the quest rewarded: the aura ends");
 }

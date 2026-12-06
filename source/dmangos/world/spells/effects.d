@@ -179,7 +179,7 @@ private void reputationEffect(ref Caster caster, const(SpellInfo)* spell, size_t
     if (p !is null)
     {
         auto who = target == caster.guid ? p : cast(typeof(p)) caster.lore.onlinePlayer(target);
-        if (who !is null && who.player !is null && spell.miscValue[i] > 0)
+        if (who !is null && who.state !is null && spell.miscValue[i] > 0)
             who.reputations.modifyReputation(cast(uint) spell.miscValue[i], value);
     }
     else if (auto other = caster.map.unit(target)) // a player it hits gains (or loses) standing
@@ -255,7 +255,7 @@ private void applyTbcEffect(ref Caster caster, const(SpellInfo)* spell, size_t i
             import std.math : cos, PI, sin;
 
             enum uint familyHunter = 9;
-            const at = who.player.position;
+            const at = who.state.position;
             const back = spell.casting.spellFamilyName == familyHunter || spell.casting.spellIconId == 1891;
             const facing = at.orientation + (back ? 0 : PI);
             // (thrown away from a point on the side it does not go)
@@ -666,7 +666,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     case SpellEffect.questComplete: // SPELL_EFFECT_QUEST_COMPLETE: the target player's quest of the misc value (`AreaExploredOrEventHappens`)
     {
         auto who = p !is null && target == caster.guid ? p : playerAt(target);
-        if (who !is null && who.player !is null && spell.miscValue[i] > 0)
+        if (who !is null && who.state !is null && spell.miscValue[i] > 0)
             who.quests.areaExploredOrEventHappens(cast(uint) spell.miscValue[i]);
         break;
     }
@@ -792,14 +792,14 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     case SpellEffect.inebriate: // SPELL_EFFECT_INEBRIATE: the target player more drunk, 256 a point (`EffectInebriate`)
     {
         auto who = p !is null && target == caster.guid ? p : playerAt(target);
-        if (who !is null && who.player !is null && value > 0)
-            who.player.setDrunk(who.player.drunk + value * 256);
+        if (who !is null && who.state !is null && value > 0)
+            who.state.setDrunk(who.state.drunk + value * 256);
         break;
     }
     case SpellEffect.sendTaxi: // SPELL_EFFECT_SEND_TAXI: the target player flies the misc value's taxi path, free
     {
         auto who = p !is null && target == caster.guid ? p : playerAt(target);
-        if (who !is null && who.player !is null && spell.miscValue[i] > 0)
+        if (who !is null && who.state !is null && spell.miscValue[i] > 0)
             who.taxi.flyTaxiPath(cast(uint) spell.miscValue[i]);
         break;
     }
@@ -934,8 +934,8 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         {
             if (u.creature !is null)
                 u.creature.canDualWield = true;
-            else if (u.session !is null && u.session.player !is null)
-                u.session.player.dualWield = true;
+            else if (u.session !is null && u.session.state !is null)
+                u.session.state.dualWield = true;
         }
         break;
     case SpellEffect.dispelMechanic: // SPELL_EFFECT_DISPEL_MECHANIC: Escape Artist

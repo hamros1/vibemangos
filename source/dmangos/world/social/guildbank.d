@@ -235,7 +235,7 @@ final class GuildBanking
 
     private @property Player player()
     {
-        return me.player;
+        return me.state;
     }
 
     private void deliver(const Packet packet)
@@ -907,12 +907,12 @@ unittest
     context.map(0).addObject(box);
     assert(anduin.session.character !is null && jaina.session.character !is null && thrall.session.character !is null);
     auto master = anduin.session.character, member = jaina.session.character, initiate = thrall.session.character;
-    assert(master.player !is null, "Anduin");
-    assert(member.player !is null, "Jaina");
-    assert(initiate.player !is null, "Varian");
-    master.player.receive(Copper(2_000_000));
-    member.player.receive(Copper(10_000));
-    initiate.player.receive(Copper(10_000));
+    assert(master.state !is null, "Anduin");
+    assert(member.state !is null, "Jaina");
+    assert(initiate.state !is null, "Varian");
+    master.state.receive(Copper(2_000_000));
+    member.state.receive(Copper(10_000));
+    initiate.state.receive(Copper(10_000));
     auto g = context.guilds.find(record.id);
     assert(g !is null && g.member(8) !is null, "the guild, loaded");
 
@@ -922,25 +922,25 @@ unittest
     auto money(uint amount) { return ClientGuildBankMoney(box.guid, amount); }
 
     jaina.session.character.guildBank.handleDepositMoney(money(1000));
-    assert(g.bankMoney == 0 && member.player.money == Copper(10_000), "no tab bought: no gold taken");
+    assert(g.bankMoney == 0 && member.state.money == Copper(10_000), "no tab bought: no gold taken");
     master.guildBank.handleBuyTab(ClientGuildBankBuyTab(box.guid, 1));
     assert(g.bankTabs.length == 0, "the first tab first");
     member.guildBank.handleBuyTab(ClientGuildBankBuyTab(box.guid, 0));
     assert(g.bankTabs.length == 0, "the guild master's to buy");
     master.guildBank.handleBuyTab(ClientGuildBankBuyTab(box.guid, 0));
-    assert(g.bankTabs.length == 1 && master.player.money == Copper(1_000_000) && db.loadGuild(1).get.bankTabs.length == 1,
+    assert(g.bankTabs.length == 1 && master.state.money == Copper(1_000_000) && db.loadGuild(1).get.bankTabs.length == 1,
         "100 gold, and saved");
 
     jaina.session.character.guildBank.handleDepositMoney(money(1000));
-    assert(g.bankMoney == 1000 && member.player.money == Copper(9000) && db.loadGuild(1).get.bankMoney == 1000);
+    assert(g.bankMoney == 1000 && member.state.money == Copper(9000) && db.loadGuild(1).get.bankMoney == 1000);
     jaina.session.character.guildBank.handleWithdrawMoney(money(400));
     assert(g.bankMoney == 1000, "over the rank's 300 a day");
     jaina.session.character.guildBank.handleWithdrawMoney(money(200));
-    assert(g.bankMoney == 800 && member.player.money == Copper(9200) && g.member(8).bank.moneyLeft == 100);
+    assert(g.bankMoney == 800 && member.state.money == Copper(9200) && g.member(8).bank.moneyLeft == 100);
     jaina.session.character.guildBank.handleWithdrawMoney(money(200));
     assert(g.bankMoney == 800, "100 left of today's");
     thrall.session.character.guildBank.handleWithdrawMoney(money(1));
-    assert(g.bankMoney == 800 && initiate.player.money == Copper(10_000), "an initiate has not the right");
+    assert(g.bankMoney == 800 && initiate.state.money == Copper(10_000), "an initiate has not the right");
     anduin.session.character.guildBank.handleWithdrawMoney(money(800));
     assert(g.bankMoney == 0 && db.loadGuild(1).get.bankMoney == 0, "the guild master's is unlimited");
     assert(g.bankEvents.length == 3 && g.bankEvents[1].type == GuildBankEventType.withdrawMoney
@@ -954,10 +954,10 @@ unittest
     import dmangos.world.tests.testdata : itemJerky;
 
     ItemPosCount[] dest;
-    assert(member.player.inventory.canStoreNew(nullBag, nullSlot, dest, itemJerky, 10) == 0);
-    auto jerky = member.player.inventory.storeNew(dest, itemJerky);
+    assert(member.state.inventory.canStoreNew(nullBag, nullSlot, dest, itemJerky, 10) == 0);
+    auto jerky = member.state.inventory.storeNew(dest, itemJerky);
     assert(jerky !is null && jerky.count == 10, "ten jerky in the bags");
-    const carried = member.player.inventory.count(itemJerky);
+    const carried = member.state.inventory.count(itemJerky);
     auto swapBytes(scope void delegate(ref ByteWriter) fill)
     {
         ByteWriter w;
@@ -978,11 +978,11 @@ unittest
     }
     deposit(member, 5, jerky.bagSlot, jerky.slot, 4);
     assert(bankItemAt(g, 0, 5) !is null && bankItemAt(g, 0, 5).item.count == 4
-        && member.player.inventory.count(itemJerky) == carried - 4, "four of the ten, a new stack");
+        && member.state.inventory.count(itemJerky) == carried - 4, "four of the ten, a new stack");
     assert(bankItemAt(g, 0, 5).item.guid != jerky.guid, "a stack of its own");
     deposit(member, 5, jerky.bagSlot, jerky.slot, 0);
     assert(bankItemAt(g, 0, 5) !is null, "still there");
-    assert(bankItemAt(g, 0, 5).item.count == 10 && member.player.inventory.count(itemJerky) == carried - 10,
+    assert(bankItemAt(g, 0, 5).item.count == 10 && member.state.inventory.count(itemJerky) == carried - 10,
         "the other six onto it");
     void move(ubyte from, ubyte to, ubyte split)
     {
@@ -997,38 +997,38 @@ unittest
     assert(bankItemAt(g, 0, 9).item.count == 7 && bankItemAt(g, 0, 12) !is null
         && bankItemAt(g, 0, 12).item.count == 3, "three split off");
     withdraw(member, 12, 0); // (stored anywhere: the whole stack, as the client asks it)
-    assert(bankItemAt(g, 0, 12) is null && member.player.inventory.count(itemJerky) == carried - 7);
+    assert(bankItemAt(g, 0, 12) is null && member.state.inventory.count(itemJerky) == carried - 7);
     withdraw(member, 9, 0);
     assert(bankItemAt(g, 0, 9).item.count == 7, "one item a day from that tab");
-    const masterHad = master.player.inventory.count(itemJerky);
+    const masterHad = master.state.inventory.count(itemJerky);
     withdraw(master, 9, 0);
-    assert(bankItemAt(g, 0, 9) is null && master.player.inventory.count(itemJerky) == masterHad + 7
+    assert(bankItemAt(g, 0, 9) is null && master.state.inventory.count(itemJerky) == masterHad + 7
         && db.loadGuild(1).get.bankItems.length == 0, "all of it, by the guild master");
 
     // A whole stack and a different item in the bags trade places.
     import dmangos.world.tests.testdata : itemArrow;
 
-    assert(master.player.inventory.canStoreNew(nullBag, nullSlot, dest, itemArrow, 20) == 0);
-    auto arrows = master.player.inventory.storeNew(dest, itemArrow);
+    assert(master.state.inventory.canStoreNew(nullBag, nullSlot, dest, itemArrow, 20) == 0);
+    auto arrows = master.state.inventory.storeNew(dest, itemArrow);
     deposit(master, 2, arrows.bagSlot, arrows.slot, 0);
     assert(bankItemAt(g, 0, 2) !is null && bankItemAt(g, 0, 2).item.entry == itemArrow, "the arrows put in");
-    assert(master.player.inventory.canStoreNew(nullBag, nullSlot, dest, itemJerky, 1) == 0);
-    auto stack = master.player.inventory.storeNew(dest, itemJerky);
-    const stackCount = stack.count, jerkyHad = master.player.inventory.count(itemJerky);
-    const arrowsHad = master.player.inventory.count(itemArrow);
+    assert(master.state.inventory.canStoreNew(nullBag, nullSlot, dest, itemJerky, 1) == 0);
+    auto stack = master.state.inventory.storeNew(dest, itemJerky);
+    const stackCount = stack.count, jerkyHad = master.state.inventory.count(itemJerky);
+    const arrowsHad = master.state.inventory.count(itemArrow);
     master.guildBank.handleSwapItems(ClientGuildBankSwapItems(box.guid, 0, swapBytes((ref ByteWriter w) {
         w.put(ubyte(0)); w.put(ubyte(2)); w.put(itemArrow); w.put(ubyte(0)); w.put(stack.bagSlot); w.put(stack.slot);
         w.put(ubyte(1)); w.put(ubyte(0)); })));
     assert(bankItemAt(g, 0, 2).item.entry == itemJerky && bankItemAt(g, 0, 2).item.count == stackCount,
         "the jerky in the bank's slot");
-    assert(master.player.inventory.count(itemArrow) == arrowsHad + 20
-        && master.player.inventory.count(itemJerky) == jerkyHad - stackCount, "the arrows in the bags");
+    assert(master.state.inventory.count(itemArrow) == arrowsHad + 20
+        && master.state.inventory.count(itemJerky) == jerkyHad - stackCount, "the arrows in the bags");
     assert(db.loadGuild(1).get.bankItems.length == 1, "saved");
     withdraw(master, 2, 0);
 
-    master.player.movement.position = Position(-8900, -132.49f, 83.53f);
-    master.player.receive(Copper(0));
-    const before = master.player.money;
+    master.state.movement.position = Position(-8900, -132.49f, 83.53f);
+    master.state.receive(Copper(0));
+    const before = master.state.money;
     anduin.session.character.guildBank.handleDepositMoney(money(100));
-    assert(g.bankMoney == 0 && master.player.money == before, "away from the vault");
+    assert(g.bankMoney == 0 && master.state.money == before, "away from the vault");
 }

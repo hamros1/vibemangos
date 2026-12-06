@@ -89,12 +89,12 @@ final class GmTargets
     {
         GmRemote order;
         order.op = op;
-        order.gm = me.player.guid;
-        order.gmName = me.player.name;
+        order.gm = me.state.guid;
+        order.gmName = me.state.name;
         order.gmCanKickGms = me.allowsStaff("staff.admin");
-        order.map = me.player.mapId;
+        order.map = me.state.mapId;
         order.instance = me.instanceId_;
-        const at = me.player.position;
+        const at = me.state.position;
         order.x = at.x;
         order.y = at.y;
         order.z = at.z;
@@ -186,9 +186,9 @@ final class GmTargets
     /// `.kill`'s part on a player: health 0, and it dies; it is told who did it.
     package void killedByGm(string gmName)
     {
-        if (me.player.deathState != DeathState.alive)
+        if (me.state.deathState != DeathState.alive)
             return;
-        me.player.values.set!UNIT_FIELD_HEALTH(0u);
+        me.state.values.set!UNIT_FIELD_HEALTH(0u);
         me.death.playerDied(false);
         me.blueSystemMessage(format!"%s killed you with a GM command."(gmName));
     }
@@ -196,9 +196,9 @@ final class GmTargets
     /// `.killplr`'s part on the player (`name`: its name as the GM typed it).
     package void killedByName(GmSink gm, string gmName, string name)
     {
-        if (me.player.deathState != DeathState.alive)
+        if (me.state.deathState != DeathState.alive)
             return gm.red(format!"Player %s is already dead."(name));
-        me.player.values.set!UNIT_FIELD_HEALTH(0u);
+        me.state.values.set!UNIT_FIELD_HEALTH(0u);
         me.death.playerDied(false);
         me.blueSystemMessage(format!"You were killed by %s with a GM command."(gmName));
         gm.green(format!"Killed player %s."(name));
@@ -207,7 +207,7 @@ final class GmTargets
     /// `.reviveplr`'s part on the player (`name`: its name as the GM typed it): `remoteRevive`.
     package void revivedByName(GmSink gm, string name)
     {
-        if (me.player.deathState == DeathState.alive)
+        if (me.state.deathState == DeathState.alive)
             return gm.green(format!"Player %s is not dead."(name));
         remoteRevive();
         gm.green(format!"Revived player %s."(name));
@@ -218,14 +218,14 @@ final class GmTargets
     {
         me.death.bringBack(1);
         me.death.spawnCorpseBones();
-        me.player.values.set!UNIT_FIELD_HEALTH(me.player.values.get!UNIT_FIELD_MAXHEALTH);
+        me.state.values.set!UNIT_FIELD_HEALTH(me.state.values.get!UNIT_FIELD_MAXHEALTH);
         me.flushPlayerChanges();
     }
 
     /// `.kick`'s part on the player: administrators may only be kicked by other administrators.
     package void kickedBy(GmSink gm, string gmName, bool gmCanKickGms, string reason)
     {
-        const name = me.player.name;
+        const name = me.state.name;
         gm.blue(format!"Attempting to kick %s from the server for \"%s\"."(name, reason));
         if (!gmCanKickGms && me.allowsStaff("staff.admin"))
             return gm.red(format!"You cannot kick %s, as they are a higher level gm than you."(name));
@@ -239,8 +239,8 @@ final class GmTargets
     package void summonedBy(GmSink gm, string gmName, uint map, Position at, uint instance = uint.max)
     {
         if (me.transferring)
-            return gm.system(format!"%s is already being teleported."(me.player.name));
-        gm.system(format!"You are summoning %s."(me.player.name));
+            return gm.system(format!"%s is already being teleported."(me.state.name));
+        gm.system(format!"You are summoning %s."(me.state.name));
         me.systemMessage(format!"You are being summoned by %s."(gmName));
         me.travel.commandTeleport(map, at, instance);
     }
@@ -250,32 +250,32 @@ final class GmTargets
         scope void delegate(uint map, Position at, uint instance) goThere)
     {
         if (me.transferring)
-            return gm.system(format!"%s is already being teleported."(me.player.name));
-        gm.system(format!"Appearing at %s's location."(me.player.name));
+            return gm.system(format!"%s is already being teleported."(me.state.name));
+        gm.system(format!"Appearing at %s's location."(me.state.name));
         me.systemMessage(format!"%s is appearing to your location."(gmName));
-        goThere(me.player.mapId, me.player.position, me.instanceId_);
+        goThere(me.state.mapId, me.state.position, me.instanceId_);
     }
 
     /// `.kill`-by-name's part on the session: the player is disconnected.
     private void disconnectedBy(GmSink gm, string gmName)
     {
         gm.system(format!"Disconnecting user with account `%s` IP `%s` Player `%s`."(me.account.username, me.address,
-            me.player is null ? "noplayer" : me.player.name));
+            me.state is null ? "noplayer" : me.state.name));
         me.kick(format!"disconnected by %s"(gmName));
     }
 
     /// `.ban character`'s part on the player, once its account is banned.
     package void bannedBy(GmSink gm, string gmName)
     {
-        gm.system(format!"Kicking %s."(me.player.name));
+        gm.system(format!"Kicking %s."(me.state.name));
         me.kick(format!"banned by %s"(gmName));
     }
 
     /// `.rename`'s part on the player, once the database has the new name.
     package void renamedBy(GmSink gm, string gmName, string newName)
     {
-        const oldName = me.player.name;
-        me.player.data.name = newName;
+        const oldName = me.state.name;
+        me.state.data.name = newName;
         context.renamed(me, oldName);
         me.blueSystemMessage(format!"%s changed your name to '%s'."(gmName, newName));
         me.gmActions.savePlayer();
@@ -288,8 +288,8 @@ final class GmTargets
             "Shaman", "Mage", "Warlock", "None", "Druid"];
         static immutable string[12] races = ["None", "Human", "Orc", "Dwarf", "Night Elf", "Undead", "Tauren", "Gnome",
             "Troll", "None", "Blood Elf", "Draenei"];
-        const data = me.player.data;
-        const progress = me.player.progress(me.secondsInWorld());
+        const data = me.state.data;
+        const progress = me.state.progress(me.secondsInWorld());
         const female = data.gender != 0;
         const pronoun = female ? "She" : "He";
         gm.green(format!"%s is a %s %s %s"(data.name, female ? "Female" : "Male",

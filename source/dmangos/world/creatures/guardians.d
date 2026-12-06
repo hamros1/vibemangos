@@ -145,17 +145,17 @@ final class Guardians
             if (found && !resummonsGuardians(spell.casting.durationIndex, spell.category))
                 return;
         }
-        uint level = me.player.level;
+        uint level = me.state.level;
         if (!summonOne)
         {
             enum uint skillEngineering = 202;
             const item = castItemEntry ? castItemEntry in env.worldData.items : null;
             const trinket = item !is null && item.requiredSkill == skillEngineering
                 && item.inventoryType == InventoryType.trinket;
-            level = guardianLevel(me.player.level, t.minLevel, t.maxLevel, trinket,
-                trinket ? me.player.skillRank(skillEngineering) : 0);
+            level = guardianLevel(me.state.level, t.minLevel, t.maxLevel, trinket,
+                trinket ? me.state.skillRank(skillEngineering) : 0);
         }
-        const ms = me.spells.modDuration(spell, duration(*spell, env.clientData, me.player.level));
+        const ms = me.spells.modDuration(spell, duration(*spell, env.clientData, me.state.level));
         const count = summonOne ? 1 : value > 0 ? value : 1;
         const spread = radius(*spell, i, env.clientData);
         foreach (n; 0 .. count)
@@ -167,7 +167,7 @@ final class Guardians
     /// two yards from the caster.
     private Position guardianSpot(const ref SpellTargets targets, int n, float spread)
     {
-        const here = me.player.position;
+        const here = me.state.position;
         if (!(targets.mask & TargetFlags.destLocation))
         {
             auto at = Position(here.x + 2 * cos(here.orientation), here.y + 2 * sin(here.orientation), here.z, here.orientation);
@@ -193,10 +193,10 @@ final class Guardians
 
     package(dmangos.world) bool summonStaffHelper(uint entry, uint seconds)
     {
-        if (!me.player.alive || !seconds || seconds > int.max / 1000)
+        if (!me.state.alive || !seconds || seconds > int.max / 1000)
             return false;
         const targets = SpellTargets.init;
-        if (!makeGuardian(null, entry, guardianSpot(targets, 0, 0), me.player.level,
+        if (!makeGuardian(null, entry, guardianSpot(targets, 0, 0), me.state.level,
             cast(int) seconds * 1000))
             return false;
         me.pets.checkpointSummons(true);
@@ -207,26 +207,26 @@ final class Guardians
     private bool makeGuardian(const(SpellInfo)* spell, uint entry, Position at, uint level, int ms)
     {
         auto g = summonCreature(me.map, entry, at, ms > 0 ? TempSpawnType.timedOrCorpse : TempSpawnType.corpse,
-            ms > 0 ? ms : 0, me.player.guid);
+            ms > 0 ? ms : 0, me.state.guid);
         if (g is null)
             return false;
         if (level != g.values.get!UNIT_FIELD_LEVEL)
             setCreatureLevel(g, level);
         ref v = g.values;
-        const faction = me.player.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+        const faction = me.state.values.get!UNIT_FIELD_FACTIONTEMPLATE;
         v.set!UNIT_FIELD_FACTIONTEMPLATE(faction);
         g.factionTemplate = env.clientData.factionTemplates.lookup(faction);
         enum uint copied = UnitFlags.playerControlled | UnitFlags.pvp | UnitFlags.immuneToPlayer | UnitFlags.immuneToNpc;
-        v.set!UNIT_FIELD_FLAGS(g.template_.unitFlags | (me.player.values.get!UNIT_FIELD_FLAGS & copied));
+        v.set!UNIT_FIELD_FLAGS(g.template_.unitFlags | (me.state.values.get!UNIT_FIELD_FLAGS & copied));
         v.set!UNIT_NPC_FLAGS(g.template_.npcFlags);
         v.set!UNIT_CREATED_BY_SPELL(spell is null ? 0 : spell.id);
-        v.set!UNIT_FIELD_SUMMONEDBY(me.player.guid);
-        v.set!UNIT_FIELD_CREATEDBY(me.player.guid);
+        v.set!UNIT_FIELD_SUMMONEDBY(me.state.guid);
+        v.set!UNIT_FIELD_CREATEDBY(me.state.guid);
         v.setByte!UNIT_FIELD_BYTES_2(1, imported!"dmangos.clientversion".isWotlk ? 0 : guardianMiscFlags);
-        imported!"dmangos.world.combat.relations".mirrorPvpByte(v, me.player.values.get!PLAYER_FLAGS);
-        g.guardianOwner = me.player.guid;
-        g.controllerPlayerFlags = me.player.values.get!PLAYER_FLAGS;
-        g.generator = new FollowMovement(me.player.guid, guardianFollowDistance, guardianFollowAngle);
+        imported!"dmangos.world.combat.relations".mirrorPvpByte(v, me.state.values.get!PLAYER_FLAGS);
+        g.guardianOwner = me.state.guid;
+        g.controllerPlayerFlags = me.state.values.get!PLAYER_FLAGS;
+        g.generator = new FollowMovement(me.state.guid, guardianFollowDistance, guardianFollowAngle);
         me.map.flushObjectChanges(g);
         guardians_ ~= g.guid;
         imported!"dmangos.world.combat.duelhandlers".Dueling.duelToCreatures(me); // its owner's duel, if one is on
@@ -326,7 +326,7 @@ unittest
     }
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     auto me = anduin.session.character;
-    me.player.spells ~= [summon, picnic];
+    me.state.spells ~= [summon, picnic];
     auto map = context.map(0);
     anduin.read();
     Creature cast_(bool triggered = false)
@@ -337,16 +337,16 @@ unittest
     }
 
     auto g = cast_();
-    assert(g !is null && g.guardianOwner == me.player.guid);
+    assert(g !is null && g.guardianOwner == me.state.guid);
     with (g.values)
     {
-        assert(get!UNIT_FIELD_FACTIONTEMPLATE == me.player.values.get!UNIT_FIELD_FACTIONTEMPLATE);
-        assert(get!UNIT_FIELD_SUMMONEDBY == me.player.guid && get!UNIT_FIELD_CREATEDBY == me.player.guid);
+        assert(get!UNIT_FIELD_FACTIONTEMPLATE == me.state.values.get!UNIT_FIELD_FACTIONTEMPLATE);
+        assert(get!UNIT_FIELD_SUMMONEDBY == me.state.guid && get!UNIT_FIELD_CREATEDBY == me.state.guid);
         assert(get!UNIT_CREATED_BY_SPELL == summon && get!UNIT_FIELD_LEVEL == 30, "its lowest level: the owner is 1");
         assert((get!UNIT_FIELD_FLAGS & UnitFlags.playerControlled) && getByte!UNIT_FIELD_BYTES_2(1) == guardianMiscFlags);
     }
     assert(cast(FollowMovement) g.generator !is null, "it follows its owner");
-    assert(g.ai.relatingOf().playerOwned && g.ai.relatingOf().controller == me.player.guid);
+    assert(g.ai.relatingOf().playerOwned && g.ai.relatingOf().controller == me.state.guid);
 
     // Cast again: it goes, and (no duration and category) none comes.
     assert(cast_() is null && map.findObject(g.guid) is null);
@@ -371,6 +371,6 @@ unittest
                 found = go;
     });
     assert(found !is null && found.owner == 0);
-    const p = found.position, at = me.player.position;
+    const p = found.position, at = me.state.position;
     assert(p.distanceSq2d(at) < 4);
 }

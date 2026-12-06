@@ -605,7 +605,7 @@ unittest
     assistThreat(map, fighting, map.unit(healer), 40, lesserHeal);
     assert((healer in keeper.ai.threatList) !is null, "the healer is in its fight");
     assert(keeper.ai.threatOf(healer) == 20, "half the heal");
-    assert(jaina.session.character.player.values.get!UNIT_FIELD_FLAGS & imported!"dmangos.world.core.defines".UnitFlags.inCombat);
+    assert(jaina.session.character.state.values.get!UNIT_FIELD_FLAGS & imported!"dmangos.world.core.defines".UnitFlags.inCombat);
 
     // A spell that angers no one (`SPELL_ATTR_EX_NO_THREAT`); a buff: in the fight, no threat.
     static immutable quiet = () { SpellInfo s = {id: 2051, attributesEx: 0x400}; s.casting.school = 1;

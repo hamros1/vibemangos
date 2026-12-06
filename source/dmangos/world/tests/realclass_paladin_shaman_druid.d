@@ -74,14 +74,14 @@ private const(SpellInfo)* spellOf(ref RealWorld w, uint id)
 private void learnPassive(ref RealWorld w, ref TestClient who, uint id)
 {
     auto me = who.session.character;
-    if (!me.player.knowsSpell(id))
-        me.player.spells ~= id;
+    if (!me.state.knowsSpell(id))
+        me.state.spells ~= id;
     me.talents.applyPassive(spellOf(w, id));
     me.talents.refreshEquipBoundPassives(); // (one bound to a weapon or a shield: if worn; to forms: in them)
     me.talents.refreshFormBoundPassives();
     const spell = spellOf(w, id);
     if (!spell.stances && spell.equippedItemClass < 0)
-        assert(me.player.auras.find(id) !is null, format!"%s's aura on"(id));
+        assert(me.state.auras.find(id) !is null, format!"%s's aura on"(id));
 }
 
 /// An aura of the real spell `id` on the character, as its own (`stacks` times).
@@ -89,8 +89,8 @@ private Aura giveAura(ref RealWorld w, ref TestClient who, uint id, int[3] amoun
 {
     auto me = who.session.character;
     foreach (_; 0 .. stacks)
-        me.auras.add(makeAura(spellOf(w, id), me.player.guid, 60, -1, true, amounts));
-    return me.player.auras.find(id);
+        me.auras.add(makeAura(spellOf(w, id), me.state.guid, 60, -1, true, amounts));
+    return me.state.auras.find(id);
 }
 
 /// A hostile creature of `entry` (448: Hogger) `distance` yards east of `who`, who faces it; its guid.
@@ -128,7 +128,7 @@ private void wear(ref TestClient who, uint entry)
     auto me = who.session.character;
     me.storeLoot(entry, 1, 0, false);
     foreach (ubyte s; 23 .. 39)
-        if (const item = me.player.inventory[inventorySlotBag0, s])
+        if (const item = me.state.inventory[inventorySlotBag0, s])
             if (item.entry == entry)
             {
                 who.write(Opcode.CMSG_AUTOEQUIP_ITEM, ClientItemPos(inventorySlotBag0, s));
@@ -136,7 +136,7 @@ private void wear(ref TestClient who, uint entry)
             }
     who.read();
     foreach (ubyte slot; 0 .. 19)
-        if (const item = me.player.inventory.equipped(slot))
+        if (const item = me.state.inventory.equipped(slot))
             if (item.entry == entry)
                 return;
     assert(false, format!"%s worn"(entry));
@@ -149,7 +149,7 @@ private void guestOfStormwind(ref TestClient who)
     import dmangos.world.combat.relations : ReputationRank;
 
     auto me = who.session.character;
-    foreach (c; me.currentMap.creaturesNear(me.player.position, 200))
+    foreach (c; me.currentMap.creaturesNear(me.state.position, 200))
         if (c.factionTemplate !is null)
             me.reputations.forcedReactions[c.factionTemplate.faction] = ReputationRank.friendly;
 }
@@ -167,7 +167,7 @@ private void struck(ref RealWorld w, ref TestClient who, ulong attacker, MeleeHi
 {
     MeleeDamage d;
     d.attacker = attacker;
-    d.target = who.session.character.player.guid;
+    d.target = who.session.character.state.guid;
     d.outcome = outcome;
     d.damage = damage;
     dealDamage(w.context.map(0).unit(attacker), who.session.character.unit, damage, Blow.swing(d));
@@ -177,8 +177,8 @@ private void struck(ref RealWorld w, ref TestClient who, ulong attacker, MeleeHi
 private void refresh(ref RealWorld w, ref TestClient who)
 {
     auto me = who.session.character;
-    me.player.values.set!UNIT_FIELD_POWER1(Power.mana, me.player.values.get!UNIT_FIELD_MAXPOWER1(Power.mana));
-    me.player.values.set!UNIT_FIELD_HEALTH(me.player.values.get!UNIT_FIELD_MAXHEALTH);
+    me.state.values.set!UNIT_FIELD_POWER1(Power.mana, me.state.values.get!UNIT_FIELD_MAXPOWER1(Power.mana));
+    me.state.values.set!UNIT_FIELD_HEALTH(me.state.values.get!UNIT_FIELD_MAXHEALTH);
     w.now += 2.seconds;
     who.read();
 }
@@ -245,21 +245,21 @@ private long observe(ref RealWorld w, ref TestClient who, const ref ModClaim c)
     case Observed.duration:
         import dmangos.world.spells.casting : duration;
 
-        return me.spells.modDuration(spell, duration(*spell, w.context.client, me.player.level));
+        return me.spells.modDuration(spell, duration(*spell, w.context.client, me.state.level));
     case Observed.castTime:
         import dmangos.world.spells.casting : castTime;
 
-        return me.spells.spellMod(SpellModOp.castingTime, spell, castTime(*spell, w.context.client, me.player.level));
+        return me.spells.spellMod(SpellModOp.castingTime, spell, castTime(*spell, w.context.client, me.state.level));
     case Observed.cooldown:
         w.now += 3600.seconds;
         refresh(w, who);
-        foreach (aura; me.player.auras.list.dup) // (Forbearance)
+        foreach (aura; me.state.auras.list.dup) // (Forbearance)
             if (!aura.passive)
                 me.auras.removeAura(aura);
-        const target = spell.implicitTargetA[0] == 6 ? foe(w, who) : me.player.guid;
+        const target = spell.implicitTargetA[0] == 6 ? foe(w, who) : me.state.guid;
         if (spell.casterAuraState == imported!"dmangos.world.spells.aurastate".AuraState.judgement) // Judgement: a seal on
-            me.classRules.castCustom(20154, me.player.guid);
-        const r = target == me.player.guid ? w.cast_(who, c.spell) : w.castAt(who, c.spell, target);
+            me.classRules.castCustom(20154, me.state.guid);
+        const r = target == me.state.guid ? w.cast_(who, c.spell) : w.castAt(who, c.spell, target);
         assert(r == SpellCastResult.ok, format!"%s: %s cast: %s"(c.name, c.spell, r));
         // Tenths of a second until it is ready again.
         long waited;
@@ -274,7 +274,7 @@ private long observe(ref RealWorld w, ref TestClient who, const ref ModClaim c)
         refresh(w, who);
         const r = w.cast_(who, c.spell);
         assert(r == SpellCastResult.ok, format!"%s: %s cast: %s"(c.name, c.spell, r));
-        auto aura = me.player.auras.find(c.spell);
+        auto aura = me.state.auras.find(c.spell);
         assert(aura !is null, format!"%s: %s's aura"(c.name, c.spell));
         const amount = aura.amount[c.effect];
         me.auras.removeAura(aura);
@@ -375,7 +375,7 @@ private uint[2][] healsOf(ref RealWorld w, ref TestClient who, uint spell, ulong
 {
     refresh(w, who);
     if (!target)
-        who.session.character.player.values.set!UNIT_FIELD_HEALTH(1u); // (for the heal to show whole)
+        who.session.character.state.values.set!UNIT_FIELD_HEALTH(1u); // (for the heal to show whole)
     const r = target ? w.castAt(who, spell, target) : w.cast_(who, spell);
     assert(r == SpellCastResult.ok, format!"%s: %s"(spell, r));
     foreach (_; 0 .. 4)
@@ -451,11 +451,11 @@ unittest
         learnPassive(w, paladin, 20215);
         refresh(w, paladin);
         assert(w.cast_(paladin, divineFavor) == SpellCastResult.ok);
-        assert(me.player.auras.find(divineFavor) !is null);
+        assert(me.state.auras.find(divineFavor) !is null);
         const heal = spell == holyShock ? 25903u : spell == holyLight ? 19968u : 19993u;
         const range = spell == holyShock ? valueRange(w, heal, 0, 60) : valueRange(w, spell, 0, 60);
-        const mana = me.player.values.get!UNIT_FIELD_POWER1(Power.mana);
-        me.player.values.set!UNIT_FIELD_HEALTH(1u);
+        const mana = me.state.values.get!UNIT_FIELD_POWER1(Power.mana);
+        me.state.values.set!UNIT_FIELD_HEALTH(1u);
         w.now += 2.seconds;
         paladin.read();
         assert(w.cast_(paladin, spell) == SpellCastResult.ok);
@@ -483,7 +483,7 @@ unittest
         }
         assert(healed >= range[0] * 3 / 2 - 1 && healed <= range[1] * 3 / 2 + 1,
             format!"%s: a crit: %s, not %s to %s half again"(spell, healed, range[0], range[1]));
-        assert(me.player.auras.find(divineFavor) is null, "the favor spent");
+        assert(me.state.auras.find(divineFavor) is null, "the favor spent");
         assert(back == spellOf(w, spell).casting.manaCost, format!"%s: Illumination: %s back"(spell, back));
         assert(!me.spells.spellIsReady(divineFavor), "two minutes");
         w.now += 112.seconds;
@@ -550,9 +550,9 @@ unittest
         assert(dealt.length == 0 || dealt.length == 1 && (dealt[0] == 0 || inRange(dealt[0], hurt[0], hurt[1])),
             format!"%s: %s, not %s"(row[0], dealt, hurt));
         w.now += 31.seconds;
-        friend.session.character.player.values.set!UNIT_FIELD_HEALTH(1u);
+        friend.session.character.state.values.set!UNIT_FIELD_HEALTH(1u);
         refresh(w, paladin);
-        assert(w.castAt(paladin, row[0], friend.session.character.player.guid) == SpellCastResult.ok);
+        assert(w.castAt(paladin, row[0], friend.session.character.state.guid) == SpellCastResult.ok);
         const healed = spellLogs(paladin, Opcode.SMSG_SPELLHEALLOG);
         assert(healed.length == 1 && healed[0][0] == row[2] && inRange(healed[0][1], heal[0], heal[1]),
             format!"%s healed %s, not %s"(row[0], healed, heal));
@@ -604,7 +604,7 @@ unittest
     w.now += 2.seconds;
     assert(me.classRules.hasAuraState(imported!"dmangos.world.spells.aurastate".AuraState.judgement), "a seal on: its state");
     assert(w.castAt(paladin, 20271, hogger) == SpellCastResult.ok);
-    assert(me.player.auras.find(20293) is null, "the seal spent");
+    assert(me.state.auras.find(20293) is null, "the seal spent");
     // Judgement of Righteousness, rank 8 (20286): the tooltip's 162 to 178.
     const range = valueRange(w, 20286, 0, 60);
     const dealt = damageOf(paladin, 20286);
@@ -633,18 +633,18 @@ unittest
         pass(w, paladin, 100.msecs);
         assert(me.unit.fighter.block >= blockBefore + 29.9f, format!"block %s -> %s"(blockBefore, me.unit.fighter.block));
         const damage = valueRange(w, spell, 1, 60)[0];
-        assert(me.player.auras.find(spell) !is null, "Holy Shield on");
+        assert(me.state.auras.find(spell) !is null, "Holy Shield on");
         foreach (charge; 0 .. 4)
         {
             paladin.read();
-            const threat = creatureOf(w, hogger).ai.threatOf(me.player.guid);
+            const threat = creatureOf(w, hogger).ai.threatOf(me.state.guid);
             struck(w, paladin, hogger, MeleeHitOutcome.block);
             const dealt = damageOf(paladin, spell);
-            const more = creatureOf(w, hogger).ai.threatOf(me.player.guid) - threat;
+            const more = creatureOf(w, hogger).ai.threatOf(me.state.guid) - threat;
             assert(more > damage * 1.2f - 0.5f && more < damage * 1.2f + 0.5f, format!"20%% more threat: %s for %s"(more, damage));
-            assert(dealt == [damage], format!"%s: block %s: %s, not %s (aura %s, charges %s, health %s)"(spell, charge, dealt, damage, me.player.auras.find(spell) ? me.player.auras.find(spell).amount : [-1,-1,-1], me.player.auras.find(spell) ? me.player.auras.find(spell).charges : 99, creatureOf(w, hogger).values.get!UNIT_FIELD_HEALTH));
+            assert(dealt == [damage], format!"%s: block %s: %s, not %s (aura %s, charges %s, health %s)"(spell, charge, dealt, damage, me.state.auras.find(spell) ? me.state.auras.find(spell).amount : [-1,-1,-1], me.state.auras.find(spell) ? me.state.auras.find(spell).charges : 99, creatureOf(w, hogger).values.get!UNIT_FIELD_HEALTH));
         }
-        assert(me.player.auras.find(spell) is null, "four charges");
+        assert(me.state.auras.find(spell) is null, "four charges");
     }
     foreach (spell; [20911u, 20912, 20913, 20914, 25899])
     {
@@ -654,8 +654,8 @@ unittest
         const hogger = foe(w, paladin);
         refresh(w, paladin);
         me.storeLoot(21177, 5, 0, false); // Symbol of Kings, the greater blessing's reagent
-        const r = w.castAt(paladin, spell, me.player.guid);
-        assert(me.player.auras.find(spell) !is null, format!"%s: %s"(spell, r));
+        const r = w.castAt(paladin, spell, me.state.guid);
+        assert(me.state.auras.find(spell) !is null, format!"%s: %s"(spell, r));
         const damage = valueRange(w, spell, 1, 60)[0];
         foreach (_; 0 .. 5)
         {
@@ -687,8 +687,8 @@ unittest
             auto me = paladin.session.character;
             refresh(w, paladin);
             me.storeLoot(21177, 5, 0, false); // Symbol of Kings
-            w.castAt(paladin, blessing, me.player.guid);
-            assert(me.player.auras.find(blessing) !is null, format!"%s on"(blessing));
+            w.castAt(paladin, blessing, me.state.guid);
+            assert(me.state.auras.find(blessing) !is null, format!"%s on"(blessing));
             import dmangos.world.spells.casting : bonusCoefficient;
             const heal = k == 0 ? 19968u : 19993u;
             const bonus = cast(int)(valueRange(w, blessing, k, 60)[0] * bonusCoefficient(*spellOf(w, heal), 0, w.context.client, 60));
@@ -708,7 +708,7 @@ private bool swingUntil(ref RealWorld w, ref TestClient who, ulong target, scope
     {
         auto creature = creatureOf(w, target);
         creature.values.set!UNIT_FIELD_HEALTH(creature.values.get!UNIT_FIELD_MAXHEALTH);
-        me.player.values.set!UNIT_FIELD_HEALTH(me.player.values.get!UNIT_FIELD_MAXHEALTH);
+        me.state.values.set!UNIT_FIELD_HEALTH(me.state.values.get!UNIT_FIELD_MAXHEALTH);
         me.melee.swing(creature, AttackType.mainHand);
         if (done())
             return true;
@@ -763,15 +763,15 @@ unittest
         const hogger = foe(w, paladin);
         const before = me.unit.fighter.block;
         struck(w, paladin, hogger, MeleeHitOutcome.normal);
-        assert(me.player.auras.find(row[1]) is null, "only a crit");
+        assert(me.state.auras.find(row[1]) is null, "only a crit");
         struck(w, paladin, hogger, MeleeHitOutcome.crit);
-        auto aura = me.player.auras.find(row[1]);
+        auto aura = me.state.auras.find(row[1]);
         assert(aura !is null && aura.duration <= 10_000 && aura.charges == 5, format!"Redoubt %s"(row[0]));
         pass(w, paladin, 100.msecs);
         assert(me.unit.fighter.block >= before + 6 * (rank + 1) - 0.01f, format!"block %s -> %s"(before, me.unit.fighter.block));
         foreach (_; 0 .. 5)
             struck(w, paladin, hogger, MeleeHitOutcome.block);
-        assert(me.player.auras.find(row[1]) is null, "5 blocks");
+        assert(me.state.auras.find(row[1]) is null, "5 blocks");
     }
     // Vengeance: after a crit dealt.
     static immutable uint[2][] vengeance = [[20049, 20050], [20056, 20052], [20057, 20053], [20058, 20054], [20059, 20055]];
@@ -783,8 +783,8 @@ unittest
         learnPassive(w, paladin, row[0]);
         const hogger = foe(w, paladin);
         const physical = me.unit.fighter.damageDone[0];
-        assert(swingUntil(w, paladin, hogger, () => me.player.auras.find(row[1]) !is null), "a crit, at last");
-        auto aura = me.player.auras.find(row[1]);
+        assert(swingUntil(w, paladin, hogger, () => me.state.auras.find(row[1]) !is null), "a crit, at last");
+        auto aura = me.state.auras.find(row[1]);
         assert(aura.amount[0] == 3 * (rank + 1) && aura.amount[1] == 3 * (rank + 1) && aura.duration <= 8000);
         pass(w, paladin, 100.msecs);
         assert(me.unit.fighter.damageDone[0] > physical * (1 + 0.03f * (rank + 1)) - 0.01f, "physical damage more");
@@ -837,7 +837,7 @@ unittest
         auto me = paladin.session.character;
         learnPassive(w, paladin, talent);
         const want = 1 + 0.04f * (rank + 1);
-        const run = speedRate(MoveType.run, me.player.auras, false);
+        const run = speedRate(MoveType.run, me.state.auras, false);
         assert(run > want - 0.001f && run < want + 0.001f, format!"%s: %s"(talent, run));
     }
 }
@@ -867,7 +867,7 @@ unittest
                 const percent = 3 * cast(int) talentRank;
                 refresh(w, paladin);
                 assert(w.cast_(paladin, row[0]) == SpellCastResult.ok);
-                const amount = me.player.auras.find(row[0]).amount[0];
+                const amount = me.state.auras.find(row[0]).amount[0];
                 const speed = weapon == 5757 ? 2.6f : 3.6f;
                 const want = cast(uint)(amount * speed / 100 * (100 + percent) / 100);
                 const hogger = foe(w, paladin);
@@ -876,7 +876,7 @@ unittest
                 assert(got.length && (got[0] == want || got[0] == want * 3 / 2 || got[0] == 0),
                     format!"%s, %s, +%s%%: %s, not %s"(row[0], weapon, percent, got, want));
                 // Judgement of Righteousness: its rank's, the talent's more.
-                const judged = me.player.auras.find(row[0]).spell.simpleValue(2);
+                const judged = me.state.auras.find(row[0]).spell.simpleValue(2);
                 if (judged > 1)
                 {
                     w.now += 11.seconds;
@@ -908,7 +908,7 @@ unittest
         uint swings, procs;
         foreach (_; 0 .. 100)
         {
-            if (me.player.auras.find(seal) is null)
+            if (me.state.auras.find(seal) is null)
             {
                 refresh(w, paladin);
                 assert(w.cast_(paladin, seal) == SpellCastResult.ok);
@@ -918,7 +918,7 @@ unittest
             creature.values.set!UNIT_FIELD_HEALTH(creature.values.get!UNIT_FIELD_MAXHEALTH);
             me.melee.swing(creature, AttackType.mainHand);
             ++swings;
-            const lo = me.player.values.get!UNIT_FIELD_MINDAMAGE * 0.7f, hi = me.player.values.get!UNIT_FIELD_MAXDAMAGE * 0.7f;
+            const lo = me.state.values.get!UNIT_FIELD_MINDAMAGE * 0.7f, hi = me.state.values.get!UNIT_FIELD_MAXDAMAGE * 0.7f;
             foreach (d; damageOf(paladin, 20424))
             {
                 ++procs;
@@ -957,16 +957,16 @@ unittest
         uint amount;
         foreach (_; 0 .. 100)
         {
-            if (me.player.auras.find(row[0]) is null)
+            if (me.state.auras.find(row[0]) is null)
             {
                 refresh(w, paladin);
                 assert(w.cast_(paladin, row[0]) == SpellCastResult.ok);
             }
-            me.player.values.set!UNIT_FIELD_POWER1(Power.mana, 100u);
+            me.state.values.set!UNIT_FIELD_POWER1(Power.mana, 100u);
             paladin.read();
             auto creature = creatureOf(w, hogger);
             creature.values.set!UNIT_FIELD_HEALTH(creature.values.get!UNIT_FIELD_MAXHEALTH);
-            me.player.values.set!UNIT_FIELD_HEALTH(100u);
+            me.state.values.set!UNIT_FIELD_HEALTH(100u);
             me.melee.swing(creature, AttackType.mainHand);
             if (row[1] == 20170)
                 seen = creature.auras.find(20170) !is null;
@@ -990,7 +990,7 @@ unittest
             assert(heal ? inRange(amount, want, want) : true, format!"%s: %s, not %s"(row[1], amount, want));
         }
         // Its judgement.
-        if (me.player.auras.find(row[0]) is null)
+        if (me.state.auras.find(row[0]) is null)
         {
             refresh(w, paladin);
             assert(w.cast_(paladin, row[0]) == SpellCastResult.ok);
@@ -1005,8 +1005,8 @@ unittest
             bool back;
             foreach (_; 0 .. 60)
             {
-                me.player.values.set!UNIT_FIELD_HEALTH(100u);
-                me.player.values.set!UNIT_FIELD_POWER1(Power.mana, 100u);
+                me.state.values.set!UNIT_FIELD_HEALTH(100u);
+                me.state.values.set!UNIT_FIELD_POWER1(Power.mana, 100u);
                 paladin.read();
                 auto creature = creatureOf(w, hogger);
                 creature.values.set!UNIT_FIELD_HEALTH(creature.values.get!UNIT_FIELD_MAXHEALTH);
@@ -1048,16 +1048,16 @@ unittest
             wear(paladin, 5815);
             if (talent)
                 learnPassive(w, paladin, talent);
-            const speed = me.player.stats.attackTime[0];
-            const power = me.player.stats.attackPower;
+            const speed = me.state.stats.attackTime[0];
+            const power = me.state.stats.attackPower;
             refresh(w, paladin);
             assert(w.cast_(paladin, row[0]) == SpellCastResult.ok);
             pass(w, paladin, 100.msecs);
-            const seal = me.player.auras.find(row[0]);
-            assert(changedBy(me.player.stats.attackPower - power, valueRange(w, row[0], 0, 60)[0], 5 * cast(int) talentRank),
-                format!"%s: attack power %s -> %s"(row[0], power, me.player.stats.attackPower));
-            assert(me.player.stats.attackTime[0] < speed / 1.4f + 2 && me.player.stats.attackTime[0] > speed / 1.4f - 2,
-                format!"40%% quicker: %s -> %s"(speed, me.player.stats.attackTime[0]));
+            const seal = me.state.auras.find(row[0]);
+            assert(changedBy(me.state.stats.attackPower - power, valueRange(w, row[0], 0, 60)[0], 5 * cast(int) talentRank),
+                format!"%s: attack power %s -> %s"(row[0], power, me.state.stats.attackPower));
+            assert(me.state.stats.attackTime[0] < speed / 1.4f + 2 && me.state.stats.attackTime[0] > speed / 1.4f - 2,
+                format!"40%% quicker: %s -> %s"(speed, me.state.stats.attackTime[0]));
             cast(void) seal;
             const hogger = foe(w, paladin);
             w.now += 11.seconds;
@@ -1109,9 +1109,9 @@ unittest
         pass(w, paladin, 100.msecs);
         const armor = me.unit.fighter.armor;
         refresh(w, paladin);
-        me.player.values.set!UNIT_FIELD_HEALTH(100u);
+        me.state.values.set!UNIT_FIELD_HEALTH(100u);
         assert(w.cast_(paladin, 10310) == SpellCastResult.ok);
-        auto aura = me.player.auras.find(row[1]);
+        auto aura = me.state.auras.find(row[1]);
         assert(aura !is null && aura.duration <= 120_000 && aura.duration > 110_000, format!"%s on"(row[1]));
         pass(w, paladin, 100.msecs);
         assert(me.unit.fighter.armor >= armor + 76 * 15 * (rank + 1) / 100 - 1,
@@ -1189,7 +1189,7 @@ private void checkStatClaims(StatClaim[] claims)
             auto w = RealWorld.make();
             auto who = w.character(340, "Talented", c.classId, 60, c.known, c.race);
             auto me = who.session.character;
-            me.player.refreshChances(w.context.data);
+            me.state.refreshChances(w.context.data);
             foreach (item; c.worn)
                 wear(who, item);
             pass(w, who, 100.msecs);
@@ -1218,20 +1218,20 @@ unittest
         StatClaim("Anticipation", [20096, 20097, 20098, 20099, 20100], 2, false, (Character m) => cast(float) m.unit.fighter.defenseSkill),
         StatClaim("Conviction", [20117, 20118, 20119, 20120, 20121], 1, false, (Character m) => m.unit.fighter.crit, [5815]),
         StatClaim("Deflection", [20060, 20061, 20062, 20063, 20064], 1, false, (Character m) => m.unit.fighter.parry, [], [3127]),
-        StatClaim("Divine Intellect", [20257, 20258, 20259, 20260, 20261], 2, true, (Character m) => cast(float) m.player.stats.stats[Stat.intellect]),
-        StatClaim("Divine Strength", [20262, 20263, 20264, 20265, 20266], 2, true, (Character m) => cast(float) m.player.stats.stats[Stat.strength]),
+        StatClaim("Divine Intellect", [20257, 20258, 20259, 20260, 20261], 2, true, (Character m) => cast(float) m.state.stats.stats[Stat.intellect]),
+        StatClaim("Divine Strength", [20262, 20263, 20264, 20265, 20266], 2, true, (Character m) => cast(float) m.state.stats.stats[Stat.strength]),
         StatClaim("Precision", [20189, 20192, 20193], 1, false, (Character m) => m.unit.fighter.hitBonus, [5815]),
         StatClaim("Toughness", [20143, 20144, 20145, 20146, 20147], 2, true, (Character m) => cast(float) m.unit.fighter.armor
-            - m.player.stats.stats[Stat.agility] * 2, [15824]),
+            - m.state.stats.stats[Stat.agility] * 2, [15824]),
         StatClaim("Shield Specialization", [20148, 20149, 20150], 10, true, (Character m) => cast(float) m.unit.fighter.shieldBlock
-            - (m.player.stats.stats[Stat.strength] / 20 - 1), [4129]), // the shield's own
+            - (m.state.stats.stats[Stat.strength] / 20 - 1), [4129]), // the shield's own
         StatClaim("One-Handed Weapon Specialization", [20196, 20197, 20198, 20199, 20200], 2, true,
-            (Character m) => m.player.damageMods.swing[0], [5757]),
+            (Character m) => m.state.damageMods.swing[0], [5757]),
         StatClaim("Two-Handed Weapon Specialization", [20111, 20112, 20113], 2, true,
-            (Character m) => m.player.damageMods.swing[0], [5815]),
+            (Character m) => m.state.damageMods.swing[0], [5815]),
         StatClaim("Holy Power", [5923, 5924, 5925, 5926, 25829], 1, false,
             (Character m) => m.spells.critChanceOf(m.context.data.spells.spell(10329), UnitRef.init)),
-        StatClaim("Unyielding Faith", [9453, 25836], 5, false, (Character m) => m.player.damageMods.mechanicResist[5]),
+        StatClaim("Unyielding Faith", [9453, 25836], 5, false, (Character m) => m.state.damageMods.mechanicResist[5]),
     ];
     foreach (ref c; claims)
     {
@@ -1254,18 +1254,18 @@ unittest
     auto w = RealWorld.make();
     auto paladin = w.character(341, "Kingly", PlayerClass.paladin, 60, [20217, 20218, 20066]);
     auto me = paladin.session.character;
-    const stats = me.player.stats.stats;
+    const stats = me.state.stats.stats;
     refresh(w, paladin);
-    assert(w.castAt(paladin, 20217, me.player.guid) == SpellCastResult.ok);
+    assert(w.castAt(paladin, 20217, me.state.guid) == SpellCastResult.ok);
     pass(w, paladin, 100.msecs);
     foreach (stat; 0 .. 5)
-        assert(changedBy(cast(long) me.player.stats.stats[stat], cast(long) stats[stat], 10), format!"stat %s: %s -> %s"(stat, stats[stat],
-            me.player.stats.stats[stat]));
-    const holy = me.player.damageMods.school[1];
+        assert(changedBy(cast(long) me.state.stats.stats[stat], cast(long) stats[stat], 10), format!"stat %s: %s -> %s"(stat, stats[stat],
+            me.state.stats.stats[stat]));
+    const holy = me.state.damageMods.school[1];
     refresh(w, paladin);
     assert(w.cast_(paladin, 20218) == SpellCastResult.ok);
     pass(w, paladin, 100.msecs);
-    assert(me.player.damageMods.school[1] > holy * 1.1f - 0.001f && me.player.damageMods.school[1] < holy * 1.1f + 0.001f);
+    assert(me.state.damageMods.school[1] > holy * 1.1f - 0.001f && me.state.damageMods.school[1] < holy * 1.1f + 0.001f);
     refresh(w, paladin);
     const zombie = foe(w, paladin, 623);
     assert(w.castAt(paladin, 20066, zombie) == SpellCastResult.badTargets, "not an undead");
@@ -1398,15 +1398,15 @@ unittest
         creature.auras.apply(makeAura(spellOf(w, 9853), 0, 60, 60_000, false, [0, 0, 0]), creature.values, isNew);
         // Hogger fights the friend.
         dealDamage(friend.session.character.unit, w.context.map(0).unit(hogger), 1, Blow.spell(0));
-        friend.session.character.player.values.set!UNIT_FIELD_HEALTH(1u);
+        friend.session.character.state.values.set!UNIT_FIELD_HEALTH(1u);
         refresh(w, who);
-        const before = creature.ai.threatOf(who.session.character.player.guid);
-        assert(w.castAt(who, 10396, friend.session.character.player.guid) == SpellCastResult.ok);
+        const before = creature.ai.threatOf(who.session.character.state.guid);
+        assert(w.castAt(who, 10396, friend.session.character.state.guid) == SpellCastResult.ok);
         foreach (_; 0 .. 4)
             pass(w, who, 1000.msecs);
         const logs = spellLogs(who, Opcode.SMSG_SPELLHEALLOG);
         assert(logs.length == 1);
-        const threat = creature.ai.threatOf(who.session.character.player.guid) - before;
+        const threat = creature.ai.threatOf(who.session.character.state.guid) - before;
         assert(threat > 0, "the heal angers it");
         return threat / logs[0][1];
     }
@@ -1468,12 +1468,12 @@ unittest
             assert(w.cast_(who, elementalMastery) == SpellCastResult.ok);
             assert(!me.spells.spellIsReady(elementalMastery));
             w.now += 2.seconds;
-            const mana = me.player.values.get!UNIT_FIELD_POWER1(Power.mana);
+            const mana = me.state.values.get!UNIT_FIELD_POWER1(Power.mana);
             assert(w.castAt(who, lightningBolt, hogger) == SpellCastResult.ok);
             foreach (_; 0 .. 5)
                 pass(w, who, 1000.msecs);
-            assert(me.player.auras.find(elementalMastery) is null, "spent");
-            assert(me.player.values.get!UNIT_FIELD_POWER1(Power.mana) >= mana, "free");
+            assert(me.state.auras.find(elementalMastery) is null, "spent");
+            assert(me.state.values.get!UNIT_FIELD_POWER1(Power.mana) >= mana, "free");
             dealt ~= damageOf(who, lightningBolt);
         }
         const factor = fury ? 2.0f : 1.5f;
@@ -1506,19 +1506,19 @@ unittest
         {
             refresh(w, who);
             creatureOf(w, hogger).values.set!UNIT_FIELD_HEALTH(creatureOf(w, hogger).values.get!UNIT_FIELD_MAXHEALTH);
-            const wasClear = me.player.auras.find(16246) !is null;
-            const mana = me.player.values.get!UNIT_FIELD_POWER1(Power.mana);
+            const wasClear = me.state.auras.find(16246) !is null;
+            const mana = me.state.values.get!UNIT_FIELD_POWER1(Power.mana);
             assert(w.castAt(who, lightningBolt, hogger) == SpellCastResult.ok);
             foreach (__; 0 .. 4)
                 pass(w, who, 1000.msecs);
             if (wasClear)
             {
-                assert(me.player.values.get!UNIT_FIELD_POWER1(Power.mana) >= mana, "Clearcasting: free");
-                assert(me.player.auras.find(16246) is null || me.player.auras.find(16246).duration > 14_000, "spent");
+                assert(me.state.values.get!UNIT_FIELD_POWER1(Power.mana) >= mana, "Clearcasting: free");
+                assert(me.state.auras.find(16246) is null || me.state.auras.find(16246).duration > 14_000, "spent");
                 continue;
             }
             ++casts;
-            clear += me.player.auras.find(16246) !is null;
+            clear += me.state.auras.find(16246) !is null;
         }
         assert(clear >= 4 && clear <= casts / 4, format!"Elemental Focus: %s of %s"(clear, casts));
     }
@@ -1529,11 +1529,11 @@ unittest
         refresh(w, who);
         assert(w.cast_(who, 16188) == SpellCastResult.ok);
         w.now += 2.seconds;
-        me.player.values.set!UNIT_FIELD_HEALTH(1u);
+        me.state.values.set!UNIT_FIELD_HEALTH(1u);
         who.read();
         assert(w.cast_(who, healingWave) == SpellCastResult.ok);
         assert(spellLogs(who, Opcode.SMSG_SPELLHEALLOG).length == 1, "instant");
-        assert(me.player.auras.find(16188) is null, "spent");
+        assert(me.state.auras.find(16188) is null, "spent");
         assert(!me.spells.spellIsReady(16188));
     }
     foreach (rank, talent; [29062u, 29064, 29065])
@@ -1547,11 +1547,11 @@ unittest
         enum tries = 60;
         foreach (_; 0 .. tries)
         {
-            if (auto a = me.player.auras.find(29063))
+            if (auto a = me.state.auras.find(29063))
                 me.auras.removeAura(a);
             refresh(w, who);
             struck(w, who, hogger, MeleeHitOutcome.crit);
-            got += me.player.auras.find(29063) !is null;
+            got += me.state.auras.find(29063) !is null;
         }
         const want = [33, 66, 100][rank] * tries / 100;
         assert(got >= want - 15 && got <= want + 15, format!"Eye of the Storm %s: %s of %s"(talent, got, tries));
@@ -1581,10 +1581,10 @@ unittest
             assert(w.castAt(who, lightningBolt, hogger) == SpellCastResult.ok);
             foreach (_; 0 .. 4)
                 pass(w, who, 1000.msecs);
-            if (me.player.auras.find(row[1]) !is null)
+            if (me.state.auras.find(row[1]) !is null)
                 break;
         }
-        assert(me.player.auras.find(row[1]) !is null, format!"%s after a crit"(row[1]));
+        assert(me.state.auras.find(row[1]) !is null, format!"%s after a crit"(row[1]));
         pass(w, who, 100.msecs);
         assert(me.unit.fighter.crit > crit + 3 * (rank + 1) - 0.01f, format!"melee crit %s -> %s"(crit, me.unit.fighter.crit));
     }
@@ -1608,7 +1608,7 @@ unittest
         learnPassive(w, who, row[0]);
         giveAura(w, who, 23434, [100, 0, 0]); // every spell crits
         healsOf(w, who, 10468);
-        auto aura = me.player.auras.find(row[1]);
+        auto aura = me.state.auras.find(row[1]);
         assert(aura !is null && aura.duration <= 15_000 && aura.amount[0] == [8, 16, 25][rank], format!"%s"(row[1]));
     }
     static immutable uint[2][] flurry = [[16256, 16257], [16281, 16277], [16282, 16278], [16283, 16279], [16284, 16280]];
@@ -1620,14 +1620,14 @@ unittest
         wear(who, 5757);
         learnPassive(w, who, row[0]);
         const hogger = foe(w, who);
-        const speed = me.player.stats.attackTime[0];
-        assert(swingUntil(w, who, hogger, () => me.player.auras.find(row[1]) !is null), "a crit at last");
-        auto aura = me.player.auras.find(row[1]);
+        const speed = me.state.stats.attackTime[0];
+        assert(swingUntil(w, who, hogger, () => me.state.auras.find(row[1]) !is null), "a crit at last");
+        auto aura = me.state.auras.find(row[1]);
         assert(aura.charges == 3 && aura.amount[0] == [10, 15, 20, 25, 30][rank]);
         pass(w, who, 100.msecs);
         const quicker = speed / (1 + aura.amount[0] / 100.0f);
-        assert(me.player.stats.attackTime[0] < quicker + 2 && me.player.stats.attackTime[0] > quicker - 2,
-            format!"%s: %s -> %s"(row[1], speed, me.player.stats.attackTime[0]));
+        assert(me.state.stats.attackTime[0] < quicker + 2 && me.state.stats.attackTime[0] > quicker - 2,
+            format!"%s: %s -> %s"(row[1], speed, me.state.stats.attackTime[0]));
     }
 }
 
@@ -1663,7 +1663,7 @@ unittest
                 struck(w, who, hogger, MeleeHitOutcome.normal);
                 got ~= damageOf(who, damage);
             }
-            assert(me.player.auras.find(spell) is null, "three charges");
+            assert(me.state.auras.find(spell) is null, "three charges");
             foreach (d; got)
                 assert(d == 0 || changedBy(d, want, 5 * cast(int) talentRank) || changedBy(d, want * 3 / 2, 5 * cast(int) talentRank),
                     format!"%s +%s%%: %s, not %s"(spell, 5 * talentRank, got, want));
@@ -1688,10 +1688,10 @@ unittest
         enum tries = 30;
         foreach (_; 0 .. tries)
         {
-            if (auto a = me.player.auras.find(29203))
+            if (auto a = me.state.auras.find(29203))
                 me.auras.removeAura(a);
             healsOf(w, who, 10396);
-            stacked += me.player.auras.find(29203) !is null;
+            stacked += me.state.auras.find(29203) !is null;
         }
         const want = [33, 66, 100][rank] * tries / 100;
         assert(stacked >= want - 9 && stacked <= want + 9, format!"Healing Way %s: %s of %s"(talent, stacked, tries));
@@ -1699,7 +1699,7 @@ unittest
         {
             foreach (_; 0 .. 4)
                 healsOf(w, who, 10396);
-            assert(me.player.auras.find(29203).stacks == 3, "three at most");
+            assert(me.state.auras.find(29203).stacks == 3, "three at most");
         }
     }
 }
@@ -1751,7 +1751,7 @@ unittest
 /// The equipped main hand weapon of `who`: its guid.
 private ulong mainHand(ref TestClient who)
 {
-    return who.session.character.player.inventory.equipped(15).fullGuid;
+    return who.session.character.state.inventory.equipped(15).fullGuid;
 }
 
 /// `who` imbues its main hand weapon with `spell`.
@@ -1804,7 +1804,7 @@ unittest
             }, 10);
             assert(got.length && (got[0] == 0 || got[0] == want || got[0] == want * 3 / 2),
                 format!"%s +%s: %s, not %s (%s; enchanted %s)"(row[0], talentRank, got, want, all,
-                who.session.character.player.inventory.equipped(15).enchantment(1)));
+                who.session.character.state.inventory.equipped(15).enchantment(1)));
         }
     foreach (talentRank, talent; [0u, 16266, 29079, 29080])
     {
@@ -1814,12 +1814,12 @@ unittest
         wear(who, 5757);
         if (talent)
             learnPassive(w, who, talent);
-        const power = me.player.stats.attackPower;
+        const power = me.state.stats.attackPower;
         imbue(w, who, 16316);
         // (its passive spell's 554 at level 54, 16.5 more a level: 653 at 60)
         const want = valueRange(w, 16313, 0, 60)[0] * (100 + [0, 7, 14, 20][talentRank]) / 100;
-        assert(me.player.stats.attackPower - power >= want - 1 && me.player.stats.attackPower - power <= want + 1,
-            format!"Rockbiter +%s: %s more, not %s"(talentRank, me.player.stats.attackPower - power, want));
+        assert(me.state.stats.attackPower - power >= want - 1 && me.state.stats.attackPower - power <= want + 1,
+            format!"Rockbiter +%s: %s more, not %s"(talentRank, me.state.stats.attackPower - power, want));
     }
     foreach (talentRank, talent; [0u, 16266, 29079, 29080])
     {
@@ -1831,10 +1831,10 @@ unittest
             learnPassive(w, who, talent);
         imbue(w, who, 16362);
         const hogger = foe(w, who);
-        assert(swingUntil(w, who, hogger, () => me.player.auras.find(16361) !is null), "Windfury, at last");
+        assert(swingUntil(w, who, hogger, () => me.state.auras.find(16361) !is null), "Windfury, at last");
         const want = 333 * (100 + [0, 13, 27, 40][talentRank]) / 100;
-        assert(changedBy(me.player.auras.find(16361).amount[0], 333, [0, 13, 27, 40][talentRank]),
-            format!"Windfury +%s: %s, not %s"(talentRank, me.player.auras.find(16361).amount[0], want));
+        assert(changedBy(me.state.auras.find(16361).amount[0], 333, [0, 13, 27, 40][talentRank]),
+            format!"Windfury +%s: %s, not %s"(talentRank, me.state.auras.find(16361).amount[0], want));
     }
 }
 
@@ -1884,7 +1884,7 @@ unittest
             if (talent)
                 learnPassive(w, who, talent);
             auto totem = summoned(w, who, c.totem);
-            auto given = me.player.auras.find(totem.totemSpell);
+            auto given = me.state.auras.find(totem.totemSpell);
             assert(given !is null, format!"%s: its aura on the shaman"(c.totem));
             if (!talent)
                 base = given.amount[0];
@@ -1913,16 +1913,16 @@ unittest
         auto friend = w.character(373, "Rexxar", PlayerClass.warrior, 60, [], raceOrc);
         guestOfStormwind(friend);
         auto group = w.context.groups.newGroup();
-        group.addLeaderInvite(who.session.character.player.guid, "Thrall");
+        group.addLeaderInvite(who.session.character.state.guid, "Thrall");
         group.create();
-        group.addMember(friend.session.character.player.guid, "Rexxar");
+        group.addMember(friend.session.character.state.guid, "Rexxar");
         if (mastery)
             learnPassive(w, who, 16189);
         auto totem = summoned(w, who, 10442);
-        friend.session.character.player.movement.position.x = totem.position.x + 25;
-        friend.session.character.player.movement.position.y = totem.position.y;
+        friend.session.character.state.movement.position.x = totem.position.x + 25;
+        friend.session.character.state.movement.position.y = totem.position.y;
         pass(w, who, 1100.msecs);
-        assert((friend.session.character.player.auras.find(totem.totemSpell) !is null) == mastery,
+        assert((friend.session.character.state.auras.find(totem.totemSpell) !is null) == mastery,
             format!"Totemic Mastery %s: at 25 yards"(mastery));
     }
     // Call of Flame: Searing Totem's attack.
@@ -1967,9 +1967,9 @@ unittest
     guestOfStormwind(bystander);
     auto me = who.session.character;
     auto group = w.context.groups.newGroup();
-    group.addLeaderInvite(me.player.guid, "Thrall");
+    group.addLeaderInvite(me.state.guid, "Thrall");
     group.create();
-    group.addMember(ally.session.character.player.guid, "Rexxar");
+    group.addMember(ally.session.character.state.guid, "Rexxar");
 
     auto map = w.context.map(0);
     auto idle = creatureOf(w, foe(w, who, 448, 6));
@@ -1984,7 +1984,7 @@ unittest
 
     engaged.ai.react = ReactState.defensive;
     dealDamage(ally.session.character.unit, map.unitOf(engaged), 0, Blow.spell());
-    assert(engaged.ai.threatOf(ally.session.character.player.guid) == 0, "no damage is required to engage");
+    assert(engaged.ai.threatOf(ally.session.character.state.guid) == 0, "no damage is required to engage");
     foreach (_; 0 .. 6)
         pass(w, who, 1000.msecs);
     assert(engaged.ai.threatOf(totem.guid) > 0, "the totem helps a party member who has drawn aggro");
@@ -2043,11 +2043,11 @@ unittest
         who.read();
         me.sufferDamage(UnitRef.init, 1_000_000, Blow.spell());
         who.write(Opcode.CMSG_SELF_RES, null);
-        assert(me.player.deathState == DeathState.alive, "back");
+        assert(me.state.deathState == DeathState.alive, "back");
         const share = 20 + 10 * cast(int) rank;
-        const health = me.player.values.get!UNIT_FIELD_HEALTH, max = me.player.values.get!UNIT_FIELD_MAXHEALTH;
+        const health = me.state.values.get!UNIT_FIELD_HEALTH, max = me.state.values.get!UNIT_FIELD_MAXHEALTH;
         assert(health >= max * share / 100 - 1 && health <= max * share / 100 + 1, format!"%s%%: %s of %s"(share, health, max));
-        const mana = me.player.values.get!UNIT_FIELD_POWER1(Power.mana), maxMana = me.player.values.get!UNIT_FIELD_MAXPOWER1(Power.mana);
+        const mana = me.state.values.get!UNIT_FIELD_POWER1(Power.mana), maxMana = me.state.values.get!UNIT_FIELD_MAXPOWER1(Power.mana);
         assert(mana >= maxMana * share / 100 - 1 && mana <= maxMana * share / 100 + 1, format!"%s%%: %s of %s mana"(share, mana, maxMana));
     }
 }
@@ -2068,8 +2068,8 @@ unittest
     summoned(w, who, 16387);
     foreach (_; 0 .. 6)
         pass(w, who, 1000.msecs);
-    assert(me.player.inventory.equipped(15).enchantment(1) == 1683, format!"enchanted by the totem: %s"(
-        me.player.inventory.equipped(15).enchantment(1)));
+    assert(me.state.inventory.equipped(15).enchantment(1) == 1683, format!"enchanted by the totem: %s"(
+        me.state.inventory.equipped(15).enchantment(1)));
 }
 
 /// Improved Weapon Totems (29192, 29193): the totems' enchantments, 6, 12% more Flametongue Totem fire damage (by the
@@ -2104,15 +2104,15 @@ unittest
         me.pets.unsummonTotems();
         foreach (_; 0 .. 10)
             pass(w, who, 1000.msecs);
-        assert(!me.player.inventory.equipped(15).enchantment(1));
+        assert(!me.state.inventory.equipped(15).enchantment(1));
         summoned(w, who, 10614);
         foreach (_; 0 .. 6)
             pass(w, who, 1000.msecs);
-        assert(me.player.inventory.equipped(15).enchantment(1) == 564, "Windfury Totem's");
-        assert(swingUntil(w, who, hogger, () => me.player.auras.find(10610) !is null), "Windfury, at last");
+        assert(me.state.inventory.equipped(15).enchantment(1) == 564, "Windfury Totem's");
+        assert(swingUntil(w, who, hogger, () => me.state.auras.find(10610) !is null), "Windfury, at last");
         const base = valueRange(w, 10610, 0, 60)[0];
-        assert(changedBy(me.player.auras.find(10610).amount[0], base, 15 * cast(int) rank),
-            format!"Windfury Totem +%s: %s, not %s"(rank, me.player.auras.find(10610).amount[0], base));
+        assert(changedBy(me.state.auras.find(10610).amount[0], base, 15 * cast(int) rank),
+            format!"Windfury Totem +%s: %s, not %s"(rank, me.state.auras.find(10610).amount[0], base));
     }
 }
 
@@ -2253,7 +2253,7 @@ unittest
 private void shift(ref RealWorld w, ref TestClient who, uint spell)
 {
     auto me = who.session.character;
-    foreach (aura; me.player.auras.list.dup)
+    foreach (aura; me.state.auras.list.dup)
         if (aura.has(AuraType.modShapeshift))
             me.auras.removeAura(aura);
     if (spell)
@@ -2282,33 +2282,33 @@ unittest
     auto me = who.session.character;
     wear(who, 15824); // a robe of 76 armor
     pass(w, who, 100.msecs);
-    const strength = me.player.stats.stats[Stat.strength], agility = me.player.stats.stats[Stat.agility];
-    const power = me.player.stats.attackPower, armor = me.unit.fighter.armor;
-    const health = me.player.values.get!UNIT_FIELD_MAXHEALTH;
+    const strength = me.state.stats.stats[Stat.strength], agility = me.state.stats.stats[Stat.agility];
+    const power = me.state.stats.attackPower, armor = me.unit.fighter.armor;
+    const health = me.state.values.get!UNIT_FIELD_MAXHEALTH;
     assert(power == cast(int)(strength * 2 - 20), format!"caster form: %s, not strength's %s"(power, strength * 2 - 20));
     foreach (passive; formPassives)
-        assert(me.player.auras.find(passive) is null, "no form, no form passive");
+        assert(me.state.auras.find(passive) is null, "no form, no form passive");
     shift(w, who, 768);
-    assert(me.player.auras.find(3025) !is null && me.player.auras.find(1178) is null);
+    assert(me.state.auras.find(3025) !is null && me.state.auras.find(1178) is null);
     // (the passives' attack power grows with the level: Cat Form's 40 at level 20, 2 more a level)
     const catPower = valueRange(w, 3025, 0, 60)[0], bearPower = valueRange(w, 1178, 2, 60)[0],
         direPower = valueRange(w, 9635, 2, 60)[0];
-    assert(me.player.stats.attackPower == cast(int)(strength * 2 - 20 + agility) + catPower, format!"Cat Form: %s"(
-        me.player.stats.attackPower));
+    assert(me.state.stats.attackPower == cast(int)(strength * 2 - 20 + agility) + catPower, format!"Cat Form: %s"(
+        me.state.stats.attackPower));
     shift(w, who, 5487);
-    assert(me.player.auras.find(1178) !is null && me.player.auras.find(3025) is null);
-    assert(me.player.stats.attackPower == power + bearPower, format!"Bear Form: %s + %s"(me.player.stats.attackPower, bearPower));
+    assert(me.state.auras.find(1178) !is null && me.state.auras.find(3025) is null);
+    assert(me.state.stats.attackPower == power + bearPower, format!"Bear Form: %s + %s"(me.state.stats.attackPower, bearPower));
     assert(me.unit.fighter.armor >= armor + 76 * 180 / 100 - 1, format!"Bear Form armor: %s -> %s"(armor, me.unit.fighter.armor));
-    assert(me.player.values.get!UNIT_FIELD_MAXHEALTH >= health + 20, "Bear Form health");
+    assert(me.state.values.get!UNIT_FIELD_MAXHEALTH >= health + 20, "Bear Form health");
     shift(w, who, 9634);
-    assert(me.player.auras.find(9635) !is null && me.player.auras.find(1178) is null);
-    assert(me.player.stats.attackPower == power + direPower, format!"Dire Bear Form: %s"(me.player.stats.attackPower));
+    assert(me.state.auras.find(9635) !is null && me.state.auras.find(1178) is null);
+    assert(me.state.stats.attackPower == power + direPower, format!"Dire Bear Form: %s"(me.state.stats.attackPower));
     assert(me.unit.fighter.armor >= armor + 76 * 360 / 100 - 1, "Dire Bear Form armor");
-    assert(me.player.values.get!UNIT_FIELD_MAXHEALTH >= health + 600, "Dire Bear Form health");
+    assert(me.state.values.get!UNIT_FIELD_MAXHEALTH >= health + 600, "Dire Bear Form health");
     shift(w, who, 0);
     foreach (passive; formPassives)
-        assert(me.player.auras.find(passive) is null, "out of form");
-    assert(me.player.stats.attackPower == power);
+        assert(me.state.auras.find(passive) is null, "out of form");
+    assert(me.state.stats.attackPower == power);
 }
 
 /**
@@ -2331,13 +2331,13 @@ unittest
         auto me = who.session.character;
         learnPassive(w, who, talent);
         pass(w, who, 100.msecs);
-        const power = me.player.stats.attackPower;
+        const power = me.state.stats.attackPower;
         shift(w, who, 9634);
-        assert(me.player.stats.attackPower == power + valueRange(w, 9635, 2, 60)[0] + 60 * 50 * (rank + 1) / 100,
+        assert(me.state.stats.attackPower == power + valueRange(w, 9635, 2, 60)[0] + 60 * 50 * (rank + 1) / 100,
             format!"Predatory Strikes %s: %s -> %s"(
-            talent, power, me.player.stats.attackPower));
+            talent, power, me.state.stats.attackPower));
         shift(w, who, 0);
-        assert(me.player.stats.attackPower == power, "not out of form");
+        assert(me.state.stats.attackPower == power, "not out of form");
     }
     foreach (rank, talent; [16942u, 16943, 16944])
     {
@@ -2357,9 +2357,9 @@ unittest
         auto who = druid(w, 383, [768]);
         auto me = who.session.character;
         learnPassive(w, who, talent);
-        assert(speedRate(MoveType.run, me.player.auras, false) == 1, "not out of Cat Form");
+        assert(speedRate(MoveType.run, me.state.auras, false) == 1, "not out of Cat Form");
         shift(w, who, 768);
-        const run = speedRate(MoveType.run, me.player.auras, false), want = 1 + 0.15f * (rank + 1);
+        const run = speedRate(MoveType.run, me.state.auras, false), want = 1 + 0.15f * (rank + 1);
         assert(run > want - 0.001f && run < want + 0.001f, format!"Feline Swiftness %s: %s"(talent, run));
     }
     {
@@ -2368,19 +2368,19 @@ unittest
         auto me = who.session.character;
         auto friend = w.character(385, "Tyrande", PlayerClass.warrior, 60, [], raceNightElf);
         auto group = w.context.groups.newGroup();
-        group.addLeaderInvite(me.player.guid, "Malfurion");
+        group.addLeaderInvite(me.state.guid, "Malfurion");
         group.create();
-        group.addMember(friend.session.character.player.guid, "Tyrande");
+        group.addMember(friend.session.character.state.guid, "Tyrande");
         me.talents.applyPassiveSpells();
-        assert(me.player.auras.find(24932) is null, "no form, no pack");
+        assert(me.state.auras.find(24932) is null, "no form, no pack");
         shift(w, who, 768);
         pass(w, who, 1100.msecs);
-        auto pack = me.player.auras.find(24932);
+        auto pack = me.state.auras.find(24932);
         assert(pack !is null && pack.amount[0] == 3, "the pack's crit");
-        assert(friend.session.character.player.auras.find(24932) !is null, "the party's too");
+        assert(friend.session.character.state.auras.find(24932) !is null, "the party's too");
         shift(w, who, 0);
         pass(w, who, 1100.msecs);
-        assert(me.player.auras.find(24932) is null && friend.session.character.player.auras.find(24932) is null);
+        assert(me.state.auras.find(24932) is null && friend.session.character.state.auras.find(24932) is null);
     }
     foreach (rank, talent; [17056u, 17058, 17059, 17060, 17061])
     {
@@ -2393,12 +2393,12 @@ unittest
         foreach (_; 0 .. tries)
         {
             shift(w, who, 0);
-            me.player.values.set!UNIT_FIELD_POWER1(Power.rage, 0u);
+            me.state.values.set!UNIT_FIELD_POWER1(Power.rage, 0u);
             shift(w, who, 5487);
-            rage += me.player.values.get!UNIT_FIELD_POWER1(Power.rage) == 100;
+            rage += me.state.values.get!UNIT_FIELD_POWER1(Power.rage) == 100;
             shift(w, who, 0);
             shift(w, who, 768);
-            me.player.values.set!UNIT_FIELD_POWER1(Power.energy, 0u); // (what Cat Form starts with aside)
+            me.state.values.set!UNIT_FIELD_POWER1(Power.energy, 0u); // (what Cat Form starts with aside)
             cast(void) energy;
         }
         const want = cast(int)(20 * (rank + 1) * tries / 100);
@@ -2426,15 +2426,15 @@ unittest
         refresh(w, who);
         assert(w.cast_(who, 16864) == SpellCastResult.ok);
         const hogger = foe(w, who);
-        assert(swingUntil(w, who, hogger, () => me.player.auras.find(16870) !is null), "Clearcasting, at last");
-        const mana = me.player.values.get!UNIT_FIELD_POWER1(Power.mana);
-        me.player.values.set!UNIT_FIELD_HEALTH(1u);
+        assert(swingUntil(w, who, hogger, () => me.state.auras.find(16870) !is null), "Clearcasting, at last");
+        const mana = me.state.values.get!UNIT_FIELD_POWER1(Power.mana);
+        me.state.values.set!UNIT_FIELD_HEALTH(1u);
         w.now += 2.seconds;
         assert(w.cast_(who, healingTouch) == SpellCastResult.ok);
         foreach (_; 0 .. 4)
             pass(w, who, 1000.msecs);
-        assert(me.player.values.get!UNIT_FIELD_POWER1(Power.mana) >= mana, "free");
-        assert(me.player.auras.find(16870) is null, "spent");
+        assert(me.state.values.get!UNIT_FIELD_POWER1(Power.mana) >= mana, "free");
+        assert(me.state.auras.find(16870) is null, "spent");
     }
     {
         auto w = RealWorld.make();
@@ -2447,7 +2447,7 @@ unittest
         assert(w.castAt(who, wrath, hogger) == SpellCastResult.ok);
         foreach (_; 0 .. 4)
             pass(w, who, 1000.msecs);
-        assert(me.player.auras.find(16886) !is null, "Nature's Grace after a crit");
+        assert(me.state.auras.find(16886) !is null, "Nature's Grace after a crit");
         {
             import dmangos.world.spells.modifiers : SpellModOp;
 
@@ -2504,7 +2504,7 @@ unittest
             if (creatureOf(w, hogger).auras.find(19970) !is null)
             {
                 ++rooted;
-                assert(me.player.auras.find(17329) is null, "one charge");
+                assert(me.state.auras.find(17329) is null, "one charge");
             }
         }
         const chance = 35 + [0, 15, 30, 45, 65][k];
@@ -2618,25 +2618,25 @@ unittest
         if (spell == 9862) // Tranquility: the party's
         {
             auto group = w.context.groups.newGroup();
-            group.addLeaderInvite(who.session.character.player.guid, "Malfurion");
+            group.addLeaderInvite(who.session.character.state.guid, "Malfurion");
             group.create();
-            group.addMember(friend.session.character.player.guid, "Fandral");
+            group.addMember(friend.session.character.state.guid, "Fandral");
         }
-        friend.session.character.player.values.set!UNIT_FIELD_HEALTH(1u);
+        friend.session.character.state.values.set!UNIT_FIELD_HEALTH(1u);
         refresh(w, who);
-        const before = creature.ai.threatOf(who.session.character.player.guid);
-        const r = spell == 9862 ? w.cast_(who, spell) : w.castAt(who, spell, friend.session.character.player.guid);
+        const before = creature.ai.threatOf(who.session.character.state.guid);
+        const r = spell == 9862 ? w.cast_(who, spell) : w.castAt(who, spell, friend.session.character.state.guid);
         assert(r == SpellCastResult.ok, format!"%s: %s"(spell, r));
         uint healed; // (what the friend gained: Tranquility's ticks are periodic logs)
         foreach (_; 0 .. 6)
         {
             pass(w, who, 1000.msecs);
             friend.session.character.update(1000.msecs); // (the friend's auras tick in its own time)
-            healed += friend.session.character.player.values.get!UNIT_FIELD_HEALTH - 1;
-            friend.session.character.player.values.set!UNIT_FIELD_HEALTH(1u);
+            healed += friend.session.character.state.values.get!UNIT_FIELD_HEALTH - 1;
+            friend.session.character.state.values.set!UNIT_FIELD_HEALTH(1u);
         }
-        assert(healed, format!"%s healed (%s %s %s)"(spell, who.session.character.player.auras.find(spell) !is null, friend.session.character.player.auras.find(spell) !is null, w.context.groups.of(friend.session.character.player.guid) !is null));
-        return (creature.ai.threatOf(who.session.character.player.guid) - before) / healed;
+        assert(healed, format!"%s healed (%s %s %s)"(spell, who.session.character.state.auras.find(spell) !is null, friend.session.character.state.auras.find(spell) !is null, w.context.groups.of(friend.session.character.state.guid) !is null));
+        return (creature.ai.threatOf(who.session.character.state.guid) - before) / healed;
     }
     const plain = ratio(0, 9889);
     assert(plain > 0, "a heal angers");
@@ -2663,18 +2663,18 @@ unittest
         return;
     StatClaim[] shaman = [
         StatClaim("Ancestral Knowledge", [17485, 17486, 17487, 17488, 17489], 1, true,
-            (Character m) => cast(float) m.player.values.get!UNIT_FIELD_MAXPOWER1(Power.mana)),
+            (Character m) => cast(float) m.state.values.get!UNIT_FIELD_MAXPOWER1(Power.mana)),
         StatClaim("Anticipation", [16254, 16271, 16272, 16273, 16274], 1, false, (Character m) => m.unit.fighter.dodge),
-        StatClaim("Elemental Warding", [28996, 28997, 28998], -1, false, (Character m) => (m.player.damageMods.taken[2] - 1) * 100),
+        StatClaim("Elemental Warding", [28996, 28997, 28998], -1, false, (Character m) => (m.state.damageMods.taken[2] - 1) * 100),
         StatClaim("Nature's Guidance", [16180, 16196, 16198], 1, false, (Character m) => m.unit.fighter.hitBonus),
         StatClaim("Shield Specialization", [16253, 16298, 16299, 16300, 16301], 1, false, (Character m) => m.unit.fighter.block,
             [1200], [107]),
         StatClaim("Shield Specialization", [16253, 16298, 16299, 16300, 16301], 5, true,
-            (Character m) => cast(float) m.unit.fighter.shieldBlock - (m.player.stats.stats[Stat.strength] / 20 - 1), [4129], [107]),
+            (Character m) => cast(float) m.unit.fighter.shieldBlock - (m.state.stats.stats[Stat.strength] / 20 - 1), [4129], [107]),
         StatClaim("Thundering Strikes", [16255, 16302, 16303, 16304, 16305], 1, false, (Character m) => m.unit.fighter.crit, [5757]),
         StatClaim("Toughness", [16252, 16306, 16307, 16308, 16309], 2, true, (Character m) => cast(float) m.unit.fighter.armor
-            - m.player.stats.stats[Stat.agility] * 2, [15824]),
-        StatClaim("Weapon Mastery", [29082, 29084, 29086, 29087, 29088], 2, true, (Character m) => m.player.damageMods.swing[0],
+            - m.state.stats.stats[Stat.agility] * 2, [15824]),
+        StatClaim("Weapon Mastery", [29082, 29084, 29086, 29087, 29088], 2, true, (Character m) => m.state.damageMods.swing[0],
             [5757]),
     ];
     // Elemental Warding: 4, 7, 10% (not 1 a rank): each rank on its own.
@@ -2688,13 +2688,13 @@ unittest
         c.race = raceOrc;
     }
     StatClaim[] druid = [
-        StatClaim("Natural Weapons", [16902, 16903, 16904, 16905, 16906], 2, true, (Character m) => m.player.damageMods.swing[0]),
+        StatClaim("Natural Weapons", [16902, 16903, 16904, 16905, 16906], 2, true, (Character m) => m.state.damageMods.swing[0]),
         StatClaim("Thick Hide", [16929, 16930, 16931, 16932, 16933], 2, true, (Character m) => cast(float) m.unit.fighter.armor
-            - m.player.stats.stats[Stat.agility] * 2, [15824]),
+            - m.state.stats.stats[Stat.agility] * 2, [15824]),
         StatClaim("Heart of the Wild", [17003, 17004, 17005, 17006, 24894], 4, true,
-            (Character m) => cast(float) m.player.stats.stats[Stat.intellect]),
+            (Character m) => cast(float) m.state.stats.stats[Stat.intellect]),
         StatClaim("Reflection", [17106, 17107, 17108], 5, false,
-            (Character m) => cast(float) m.player.auras.total(AuraType.modManaRegenInterrupt)),
+            (Character m) => cast(float) m.state.auras.total(AuraType.modManaRegenInterrupt)),
     ];
     foreach (ref c; druid)
     {
@@ -2720,18 +2720,18 @@ unittest
         auto who = druid(w, 400, [768, 9634]);
         auto me = who.session.character;
         shift(w, who, 9634);
-        const stamina = me.player.stats.stats[Stat.stamina];
+        const stamina = me.state.stats.stats[Stat.stamina];
         shift(w, who, 768);
-        const strength = me.player.stats.stats[Stat.strength];
+        const strength = me.state.stats.stats[Stat.strength];
         shift(w, who, 0);
         learnPassive(w, who, talent);
         const percent = 4 * cast(int)(rank + 1);
         shift(w, who, 9634);
-        assert(changedBy(cast(long) me.player.stats.stats[Stat.stamina], cast(long) stamina, percent), format!"%s: stamina %s -> %s"(
-            talent, stamina, me.player.stats.stats[Stat.stamina]));
+        assert(changedBy(cast(long) me.state.stats.stats[Stat.stamina], cast(long) stamina, percent), format!"%s: stamina %s -> %s"(
+            talent, stamina, me.state.stats.stats[Stat.stamina]));
         shift(w, who, 768);
-        assert(changedBy(cast(long) me.player.stats.stats[Stat.strength], cast(long) strength, percent), format!"%s: strength %s -> %s"(
-            talent, strength, me.player.stats.stats[Stat.strength]));
+        assert(changedBy(cast(long) me.state.stats.stats[Stat.strength], cast(long) strength, percent), format!"%s: strength %s -> %s"(
+            talent, strength, me.state.stats.stats[Stat.strength]));
     }
     foreach (rank, talent; [0u, 16947, 16948, 16949, 16950, 16951])
     {
@@ -2740,9 +2740,9 @@ unittest
         auto me = who.session.character;
         if (talent)
             learnPassive(w, who, talent);
-        assert(me.player.auras.find(21178) is null, "no bear, no bear's threat");
+        assert(me.state.auras.find(21178) is null, "no bear, no bear's threat");
         shift(w, who, 9634);
-        auto threat = me.player.auras.find(21178);
+        auto threat = me.state.auras.find(21178);
         assert(threat !is null && threat.amount[0] == 30 + 3 * cast(int) rank, format!"Feral Instinct %s"(rank));
     }
 }
@@ -2781,7 +2781,7 @@ unittest
         bool two;
         foreach (attempt; 0 .. 10)
         {
-            me.player.values.set!UNIT_FIELD_POWER1(Power.energy, 100u);
+            me.state.values.set!UNIT_FIELD_POWER1(Power.energy, 100u);
             w.now += 2.seconds;
             who.read();
             const r = w.castAt(who, 9850, hogger);
@@ -2803,22 +2803,22 @@ unittest
         if (talent)
             learnPassive(w, who, talent);
         shift(w, who, 5487);
-        me.player.values.set!UNIT_FIELD_POWER1(Power.rage, 0u);
+        me.state.values.set!UNIT_FIELD_POWER1(Power.rage, 0u);
         w.now += 2.seconds;
         assert(w.cast_(who, 5229) == SpellCastResult.ok);
-        assert(me.player.values.get!UNIT_FIELD_POWER1(Power.rage) == 50 * rank, format!"Improved Enrage %s: %s at once"(rank,
-            me.player.values.get!UNIT_FIELD_POWER1(Power.rage)));
-        me.player.values.set!UNIT_FIELD_POWER1(Power.rage, 0u);
+        assert(me.state.values.get!UNIT_FIELD_POWER1(Power.rage) == 50 * rank, format!"Improved Enrage %s: %s at once"(rank,
+            me.state.values.get!UNIT_FIELD_POWER1(Power.rage)));
+        me.state.values.set!UNIT_FIELD_POWER1(Power.rage, 0u);
         {
             import dmangos.world.core.defines : UnitFlags;
 
-            assert(me.player.values.get!UNIT_FIELD_FLAGS & UnitFlags.inCombat, "considered in combat");
+            assert(me.state.values.get!UNIT_FIELD_FLAGS & UnitFlags.inCombat, "considered in combat");
         }
         uint[] track;
         foreach (_; 0 .. 11)
         {
             pass(w, who, 1000.msecs);
-            track ~= me.player.values.get!UNIT_FIELD_POWER1(Power.rage);
+            track ~= me.state.values.get!UNIT_FIELD_POWER1(Power.rage);
         }
         // (2 a second for its 10 seconds, none lost out of combat meanwhile; the loss starts as it ends)
         import std.algorithm.searching : maxElement;
@@ -2846,11 +2846,11 @@ unittest
         refresh(w, who);
         assert(w.cast_(who, 17116) == SpellCastResult.ok);
         w.now += 2.seconds;
-        me.player.values.set!UNIT_FIELD_HEALTH(1u);
+        me.state.values.set!UNIT_FIELD_HEALTH(1u);
         who.read();
         assert(w.cast_(who, 9889) == SpellCastResult.ok);
         assert(spellLogs(who, Opcode.SMSG_SPELLHEALLOG).length == 1, "instant");
-        assert(me.player.auras.find(17116) is null, "spent");
+        assert(me.state.auras.find(17116) is null, "spent");
     }
     {
         auto w = RealWorld.make();
@@ -2861,7 +2861,7 @@ unittest
         refresh(w, who);
         assert(w.cast_(who, 22812) == SpellCastResult.ok);
         assert(me.spells.spellMod(SpellModOp.castingTime, touch, 3500) == plain + 1000, "1 second more");
-        assert(me.player.auras.total(AuraType.resistPushback) >= 100, "no time lost");
+        assert(me.state.auras.total(AuraType.resistPushback) >= 100, "no time lost");
     }
     foreach (rank, talent; [0u, 16858, 16859, 16860, 16861, 16862])
     {
@@ -2874,7 +2874,7 @@ unittest
         Aura roar;
         foreach (attempt; 0 .. 10) // (it may miss)
         {
-            who.session.character.player.values.set!UNIT_FIELD_POWER1(Power.rage, 1000u);
+            who.session.character.state.values.set!UNIT_FIELD_POWER1(Power.rage, 1000u);
             w.now += 2.seconds;
             const r = w.cast_(who, 9898);
             assert(r == SpellCastResult.ok, format!"%s"(r));
@@ -2902,12 +2902,12 @@ unittest
     const range = valueRange(w, 9858, 0, 60);
     const heals = healsOf(w, who, 9858);
     assert(heals.length == 1 && inRange(heals[0][1], range[0], range[1]), format!"%s"(heals));
-    auto hot = me.player.auras.find(9858);
+    auto hot = me.state.auras.find(9858);
     assert(hot !is null && hot.amount[1] == valueRange(w, 9858, 1, 60)[0] && hot.period[1] == 3000, "its ticks");
-    me.player.values.set!UNIT_FIELD_HEALTH(1u);
+    me.state.values.set!UNIT_FIELD_HEALTH(1u);
     foreach (_; 0 .. 22)
         pass(w, who, 1000.msecs);
-    assert(me.player.values.get!UNIT_FIELD_HEALTH >= 1 + 7 * valueRange(w, 9858, 1, 60)[0], "seven ticks");
+    assert(me.state.values.get!UNIT_FIELD_HEALTH >= 1 + 7 * valueRange(w, 9858, 1, 60)[0], "seven ticks");
 }
 
 /// Moonkin Form (24858): 360% armor from items (its passive, 24905) and 3% spell crit for the party (24907), in it only.
@@ -2922,16 +2922,16 @@ unittest
     pass(w, who, 100.msecs);
     const armor = me.unit.fighter.armor;
     const crit = me.spells.critChanceOf(spellOf(w, 9912), UnitRef.init);
-    assert(me.player.auras.find(24905) is null && me.player.auras.find(24907) is null);
+    assert(me.state.auras.find(24905) is null && me.state.auras.find(24907) is null);
     shift(w, who, 24858);
     pass(w, who, 1100.msecs);
-    assert(me.player.auras.find(24905) !is null && me.player.auras.find(24907) !is null, "its passive and its aura");
+    assert(me.state.auras.find(24905) !is null && me.state.auras.find(24907) !is null, "its passive and its aura");
     assert(me.unit.fighter.armor >= armor + 76 * 360 / 100 - 1, format!"armor %s -> %s"(armor, me.unit.fighter.armor));
     const moonkinCrit = me.spells.critChanceOf(spellOf(w, 9912), UnitRef.init);
     assert(moonkinCrit > crit + 2.99f && moonkinCrit < crit + 3.01f, format!"spell crit %s -> %s"(crit, moonkinCrit));
     shift(w, who, 0);
     pass(w, who, 1100.msecs);
-    assert(me.player.auras.find(24905) is null && me.player.auras.find(24907) is null, "out of it");
+    assert(me.state.auras.find(24905) is null && me.state.auras.find(24907) is null, "out of it");
 }
 
 /// Stoneskin (the totem's aura, 10405: 31 less damage from each melee blow) makes each melee blow at its holder less.
@@ -2944,7 +2944,7 @@ unittest
     auto me = who.session.character;
     assert(me.unit.fighter.meleeTakenFlat == 0);
     giveAura(w, who, 10405, [-31, 0, 0]); // its value (the helper takes the amounts as given)
-    assert(me.player.auras.find(10405) !is null, "Stoneskin on");
+    assert(me.state.auras.find(10405) !is null, "Stoneskin on");
     assert(me.unit.fighter.meleeTakenFlat == -31, format!"its melee damage taken less: %s"(me.unit.fighter.meleeTakenFlat));
 }
 
@@ -2960,19 +2960,19 @@ unittest
     auto who = druid(w, 410, [9858]);
     auto me = who.session.character;
     giveAura(w, who, 28744);
-    const max = me.player.values.get!UNIT_FIELD_MAXHEALTH;
+    const max = me.state.values.get!UNIT_FIELD_MAXHEALTH;
     healsOf(w, who, 9858);
-    auto claw = me.player.auras.find(28750);
+    auto claw = me.state.auras.find(28750);
     assert(claw !is null, "its heal: the claw");
-    me.player.values.set!UNIT_FIELD_HEALTH(1u);
+    me.state.values.set!UNIT_FIELD_HEALTH(1u);
     foreach (_; 0 .. 9)
     {
         pass(w, who, 1000.msecs);
-        me.player.values.set!UNIT_FIELD_HEALTH(1u);
+        me.state.values.set!UNIT_FIELD_HEALTH(1u);
     }
-    claw = me.player.auras.find(28750);
+    claw = me.state.auras.find(28750);
     assert(claw !is null && claw.stacks >= 3, format!"its ticks stack it: %s"(claw is null ? 0 : claw.stacks));
-    assert(me.player.values.get!UNIT_FIELD_MAXHEALTH >= max + 50 * 3, "more maximum health");
+    assert(me.state.values.get!UNIT_FIELD_MAXHEALTH >= max + 50 * 3, "more maximum health");
 }
 
 /**
@@ -2986,13 +2986,13 @@ unittest
     auto w = RealWorld.make();
     auto who = druid(w, 419, [9858]);
     auto me = who.session.character;
-    me.player.values.set!UNIT_FIELD_MAXHEALTH(400_000u);
-    me.player.values.set!UNIT_FIELD_HEALTH(400_000u);
+    me.state.values.set!UNIT_FIELD_MAXHEALTH(400_000u);
+    me.state.values.set!UNIT_FIELD_HEALTH(400_000u);
     giveAura(w, who, 5302);
     giveAura(w, who, 5302);
-    assert(me.player.auras.find(5302) !is null, "Defensive State");
-    assert(me.player.values.get!UNIT_FIELD_MAXHEALTH == 400_000 && me.player.values.get!UNIT_FIELD_HEALTH == 400_000,
-        format!"the health kept: %s/%s"(me.player.values.get!UNIT_FIELD_HEALTH, me.player.values.get!UNIT_FIELD_MAXHEALTH));
+    assert(me.state.auras.find(5302) !is null, "Defensive State");
+    assert(me.state.values.get!UNIT_FIELD_MAXHEALTH == 400_000 && me.state.values.get!UNIT_FIELD_HEALTH == 400_000,
+        format!"the health kept: %s/%s"(me.state.values.get!UNIT_FIELD_HEALTH, me.state.values.get!UNIT_FIELD_MAXHEALTH));
 }
 
 /**
@@ -3010,16 +3010,16 @@ unittest
     auto me = who.session.character;
     auto totem = summoned(w, who, 6495);
     assert(totem.values.get!UNIT_FIELD_MAXHEALTH == 100, format!"%s health"(totem.values.get!UNIT_FIELD_MAXHEALTH));
-    assert(me.player.auras.find(6495) !is null, "its aura on the shaman");
+    assert(me.state.auras.find(6495) !is null, "its aura on the shaman");
     refresh(w, who);
     SpellTargets at;
     at.mask = 0x40; // a place
-    at.dest = [me.player.position.x + 20, me.player.position.y, me.player.position.z];
+    at.dest = [me.state.position.x + 20, me.state.position.y, me.state.position.z];
     const r = me.spells.castSpell(spellOf(w, 6196), at, false, 0);
     assert(r == SpellCastResult.ok, format!"Far Sight: %s"(r));
     foreach (_; 0 .. 3)
         pass(w, who, 1000.msecs);
-    assert(me.player.values.get!PLAYER_FARSIGHT != 0, "seeing from there");
+    assert(me.state.values.get!PLAYER_FARSIGHT != 0, "seeing from there");
 }
 
 /// Travel Form (783): 40% faster (its passive, 5419), in it only; Bear Form's rage starts at none.
@@ -3033,14 +3033,14 @@ unittest
     auto w = RealWorld.make();
     auto who = druid(w, 412, [783, 5419, 5487]);
     auto me = who.session.character;
-    assert(speedRate(MoveType.run, me.player.auras, false) == 1, "not out of Travel Form");
+    assert(speedRate(MoveType.run, me.state.auras, false) == 1, "not out of Travel Form");
     shift(w, who, 783);
-    const run = speedRate(MoveType.run, me.player.auras, false);
+    const run = speedRate(MoveType.run, me.state.auras, false);
     assert(run > 1.399f && run < 1.401f, format!"Travel Form: %s"(run));
     shift(w, who, 0);
-    me.player.values.set!UNIT_FIELD_POWER1(Power.rage, 500u);
+    me.state.values.set!UNIT_FIELD_POWER1(Power.rage, 500u);
     shift(w, who, 5487);
-    assert(me.player.values.get!UNIT_FIELD_POWER1(Power.rage) == 0, "Bear Form's rage starts at none");
+    assert(me.state.values.get!UNIT_FIELD_POWER1(Power.rage) == 0, "Bear Form's rage starts at none");
 }
 
 /// Hibernate (2637: beasts and dragonkin, its `TargetCreatureType`) may take an enemy druid in Cat Form, which makes
@@ -3055,10 +3055,10 @@ unittest
     auto w = RealWorld.make();
     auto cat = druid(w, 390, [768], raceTauren);
     auto other = w.character(391, "Cenarius", PlayerClass.druid, 60, [hibernate], raceNightElf); // (a name of its own)
-    const target = cat.session.character.player.guid;
+    const target = cat.session.character.state.guid;
     SpellCastResult at()
     {
-        foreach (fighter; [cat.session.character.player, other.session.character.player]) // flagged, as two fighting are
+        foreach (fighter; [cat.session.character.state, other.session.character.state]) // flagged, as two fighting are
             fighter.values.set!UNIT_FIELD_FLAGS(fighter.values.get!UNIT_FIELD_FLAGS | UnitFlags.pvp);
         refresh(w, other);
         w.now += 2.seconds;
@@ -3082,9 +3082,9 @@ unittest
     auto me = who.session.character;
     wear(who, 4129);
     pass(w, who, 100.msecs);
-    const shield = me.player.inventory.equipped(16).proto.details.block;
-    const strength = me.player.stats.stats[Stat.strength];
-    me.spells.castTriggeredAt(22852, me.player.guid);
+    const shield = me.state.inventory.equipped(16).proto.details.block;
+    const strength = me.state.stats.stats[Stat.strength];
+    me.spells.castTriggeredAt(22852, me.state.guid);
     assert(me.unit.fighter.shieldBlock == cast(uint)(shield + 23 + strength / 20 - 1), "flat block aura");
     learnPassive(w, who, 20150);
     pass(w, who, 100.msecs);

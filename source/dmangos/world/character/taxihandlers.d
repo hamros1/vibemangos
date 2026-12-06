@@ -75,7 +75,7 @@ final class Taxi
     /// The node a flight master stands at, for this player's team; 0 if none.
     uint taxiNodeOf(const Npc npc)
     {
-        return nearestTaxiNode(env.clientData, npc.position, me.map.id, env.clientData.teamForRace(me.player.race));
+        return nearestTaxiNode(env.clientData, npc.position, me.map.id, env.clientData.teamForRace(me.state.race));
     }
 
     /// The client asks whether the master's node is known (for the flight master's icon).
@@ -88,7 +88,7 @@ final class Taxi
         const node = taxiNodeOf(npc);
         if (node == 0)
             return;
-        me.deliver(imported!"dmangos.protocol.taxi".taxiNodeStatus(request.guid, knowsNode(me.player.data.taxiMask, node)));
+        me.deliver(imported!"dmangos.protocol.taxi".taxiNodeStatus(request.guid, knowsNode(me.state.data.taxiMask, node)));
     }
 
     /// The player talks to a flight master: a new node learned, or the map of the known ones.
@@ -102,15 +102,15 @@ final class Taxi
         if (node == 0)
             return;
         // A node not known yet: learned, and the client told.
-        if (learnNode(me.player.data.taxiMask, node))
+        if (learnNode(me.state.data.taxiMask, node))
         {
             me.deliver(imported!"dmangos.protocol.taxi".newTaxiPath());
             me.deliver(imported!"dmangos.protocol.taxi".taxiNodeStatus(request.guid, true));
-            info!"%s: '%s' learned flight node %s"(me.remoteAddress, me.player.name, node);
+            info!"%s: '%s' learned flight node %s"(me.remoteAddress, me.state.name, node);
             return;
         }
         // The map of the known nodes.
-        me.deliver(imported!"dmangos.protocol.taxi".showTaxiNodes(request.guid, node, me.player.data.taxiMask));
+        me.deliver(imported!"dmangos.protocol.taxi".showTaxiNodes(request.guid, node, me.state.data.taxiMask));
     }
 
     /// Tells the client whether its flight starts, or why not (`SMSG_ACTIVATETAXIREPLY`).
@@ -128,7 +128,7 @@ final class Taxi
         auto npc = me.npcs.interactable(guid, NpcFlag.flightMaster);
         if (npc is null)
             return;
-        if (!knowsNode(me.player.data.taxiMask, nodes[0]) || !knowsNode(me.player.data.taxiMask, nodes[1]))
+        if (!knowsNode(me.state.data.taxiMask, nodes[0]) || !knowsNode(me.state.data.taxiMask, nodes[1]))
             return sendTaxiReply(TaxiReply.notVisited);
         activateTaxiPathTo(nodes[], npc);
     }
@@ -145,7 +145,7 @@ final class Taxi
         uint[] nodes;
         foreach (node; request.nodes)
         {
-            if (!knowsNode(me.player.data.taxiMask, node))
+            if (!knowsNode(me.state.data.taxiMask, node))
                 return sendTaxiReply(TaxiReply.notVisited);
             nodes ~= node;
         }
@@ -166,11 +166,11 @@ final class Taxi
             return;
         if (me.loggingOut || me.melee.inCombat)
             return sendTaxiReply(TaxiReply.playerBusy);
-        if (me.player.values.get!UNIT_FIELD_MOUNTDISPLAYID)
+        if (me.state.values.get!UNIT_FIELD_MOUNTDISPLAYID)
             return sendTaxiReply(TaxiReply.alreadyMounted);
         // No flying in a shapeshift form, except the warrior's stances, Shadowform and Stealth.
         enum ubyte battleStance = 17, defensiveStance = 18, berserkerStance = 19, shadow = 28, stealth = 30;
-        const form = me.player.values.getByte!(imported!"dmangos.world.objects.updatefields".shapeshiftFormField)(imported!"dmangos.world.objects.updatefields".shapeshiftFormByte);
+        const form = me.state.values.getByte!(imported!"dmangos.world.objects.updatefields".shapeshiftFormField)(imported!"dmangos.world.objects.updatefields".shapeshiftFormByte);
         if (form && form != battleStance && form != defensiveStance && form != berserkerStance && form != shadow
             && form != stealth)
             return sendTaxiReply(TaxiReply.shapeshifted);
@@ -190,20 +190,20 @@ final class Taxi
                 flight))
             return sendTaxiReply(TaxiReply.unspecified);
         // The mount: the first node's, for the player's team.
-        const mountCreature = taxiMountCreature(start, env.clientData.teamForRace(me.player.race));
+        const mountCreature = taxiMountCreature(start, env.clientData.teamForRace(me.state.race));
         const mountTemplate = mountCreature in env.worldData.creatureTemplates;
         const display = mountTemplate is null ? 0 : chooseDisplay(*mountTemplate, me.map.random);
         if (!display)
             return sendTaxiReply(TaxiReply.unspecified);
-        if (!me.player.canAfford(Copper(flight.cost)))
+        if (!me.state.canAfford(Copper(flight.cost)))
             return sendTaxiReply(TaxiReply.notEnoughMoney);
 
         me.melee.stop(false);
         me.trading.cancelTrade(true);
-        me.player.pay(Copper(flight.cost));
+        me.state.pay(Copper(flight.cost));
         sendTaxiReply(TaxiReply.ok);
         takeOff(flight, display);
-        info!"%s: '%s' flies from node %s to %s (%s copper, %s ms)"(me.remoteAddress, me.player.name, flight.from,
+        info!"%s: '%s' flies from node %s to %s (%s copper, %s ms)"(me.remoteAddress, me.state.name, flight.from,
             flight.to, flight.cost, taxiSpline.duration);
     }
 
@@ -218,7 +218,7 @@ final class Taxi
         import dmangos.world.spells.auras : AuraType;
 
         const entry = env.clientData.taxiPaths.lookup(pathId);
-        if (entry is null || flying || me.player is null)
+        if (entry is null || flying || me.state is null)
             return false;
         if (me.loggingOut || me.melee.inCombat)
         {
@@ -231,7 +231,7 @@ final class Taxi
             sendTaxiReply(TaxiReply.noSuchPath);
             return false;
         }
-        const at = me.player.position;
+        const at = me.state.position;
         if ((start.x != 0 || start.y != 0 || start.z != 0) && (start.mapId != me.map.id
                 || (start.x - at.x) ^^ 2 + (start.y - at.y) ^^ 2 + (start.z - at.z) ^^ 2 > 1000))
         {
@@ -245,23 +245,23 @@ final class Taxi
             return false;
         }
         enum ubyte battleStance = 17, defensiveStance = 18, berserkerStance = 19, shadow = 28, stealth = 30;
-        const form = me.player.values.getByte!(imported!"dmangos.world.objects.updatefields".shapeshiftFormField)(imported!"dmangos.world.objects.updatefields".shapeshiftFormByte);
+        const form = me.state.values.getByte!(imported!"dmangos.world.objects.updatefields".shapeshiftFormField)(imported!"dmangos.world.objects.updatefields".shapeshiftFormByte);
         const keepsForm = !form || form == battleStance || form == defensiveStance || form == berserkerStance
             || form == shadow || form == stealth;
-        foreach (aura; me.player.auras.list.dup)
+        foreach (aura; me.state.auras.list.dup)
             if (aura.has(AuraType.mounted) || (!keepsForm && aura.has(AuraType.modShapeshift)))
                 me.auras.removeAura(aura);
-        if (me.player is null)
+        if (me.state is null)
             return false;
         me.spells.interruptCast(SpellCastResult.interrupted);
-        const mountCreature = taxiMountCreature(start, env.clientData.teamForRace(me.player.race));
+        const mountCreature = taxiMountCreature(start, env.clientData.teamForRace(me.state.race));
         const mountTemplate = mountCreature in env.worldData.creatureTemplates;
         const display = mountTemplate is null ? 0 : chooseDisplay(*mountTemplate, me.map.random);
         me.melee.stop(false);
         me.trading.cancelTrade(true);
         sendTaxiReply(TaxiReply.ok);
         takeOff(flight, display);
-        info!"%s: '%s' flies by a spell along path %s from node %s to %s (%s ms)"(me.remoteAddress, me.player.name,
+        info!"%s: '%s' flies by a spell along path %s from node %s to %s (%s ms)"(me.remoteAddress, me.state.name,
             pathId, flight.from, flight.to, taxiSpline.duration);
         return true;
     }
@@ -274,9 +274,9 @@ final class Taxi
         // The pet stays behind until the landing (`Player::Mount` without an aura: `UnsummonPetTemporaryIfAny`).
         if (me.pets.ownPet !is null)
             me.pets.unsummon(PetSlot.current);
-        const at = me.player.position;
-        me.player.values.set!UNIT_FIELD_MOUNTDISPLAYID(display);
-        me.player.values.set!UNIT_FIELD_FLAGS(me.player.values.get!UNIT_FIELD_FLAGS | UnitFlags.taxiFlight);
+        const at = me.state.position;
+        me.state.values.set!UNIT_FIELD_MOUNTDISPLAYID(display);
+        me.state.values.set!UNIT_FIELD_FLAGS(me.state.values.get!UNIT_FIELD_FLAGS | UnitFlags.taxiFlight);
         me.flushPlayerChanges();
         Vector3[] path = [Vector3(at.x, at.y, at.z)] ~ flight.points;
         taxiSpline = MoveSpline(path, SplineFlags.flying, flightSpeed, ++taxiSplineId);
@@ -285,7 +285,7 @@ final class Taxi
         taxiRelocate = 0;
         taxiSavedPoint = -1;
         noteFlightPoint();
-        me.map.sendToWatchers(me, monsterMove(me.player.guid, taxiSpline), true);
+        me.map.sendToWatchers(me, monsterMove(me.state.guid, taxiSpline), true);
     }
 
     // `player.data.taxiPath`, what a save writes, follows the flight: the path point ahead of the player.
@@ -295,7 +295,7 @@ final class Taxi
         if (segment == taxiSavedPoint)
             return;
         taxiSavedPoint = segment;
-        me.player.data.taxiPath = taxiPathText(resumePoint(env.clientData, taxiFlight, segment));
+        me.state.data.taxiPath = taxiPathText(resumePoint(env.clientData, taxiFlight, segment));
     }
 
     /**
@@ -307,9 +307,9 @@ final class Taxi
     {
         PathPoint at;
         uint node;
-        const text = me.player.data.taxiPath;
+        const text = me.state.data.taxiPath;
         const saved = readTaxiPath(text, at, node);
-        me.player.data.taxiPath = null;
+        me.state.data.taxiPath = null;
         final switch (saved)
         {
         case SavedFlight.none:
@@ -317,35 +317,35 @@ final class Taxi
         case SavedFlight.node:
             if (const n = env.clientData.taxiNodes.lookup(node))
             {
-                me.travel.teleportTo(n.mapId, Position(n.x, n.y, n.z, me.player.position.orientation));
+                me.travel.teleportTo(n.mapId, Position(n.x, n.y, n.z, me.state.position.orientation));
                 return;
             }
             goto case SavedFlight.invalid;
         case SavedFlight.invalid:
-            warning!"'%s': flight '%s' not understood; sent home"(me.player.name, text);
+            warning!"'%s': flight '%s' not understood; sent home"(me.state.name, text);
             return teleportHome();
         case SavedFlight.flight:
             TaxiFlight flight;
             const path = env.clientData.taxiPaths.lookup(at.path);
             if (!resumeFlight(env.clientData, at, flight) || flight.mapId != me.map.id)
             {
-                warning!"'%s': flight on path %s from point %s cannot go on; sent home"(me.player.name, at.path,
+                warning!"'%s': flight on path %s from point %s cannot go on; sent home"(me.state.name, at.path,
                     at.index);
                 return teleportHome();
             }
             const mountCreature = taxiMountCreature(env.clientData.taxiNodes.lookup(path.from),
-                env.clientData.teamForRace(me.player.race));
+                env.clientData.teamForRace(me.state.race));
             const mountTemplate = mountCreature in env.worldData.creatureTemplates;
             const display = mountTemplate is null ? 0 : chooseDisplay(*mountTemplate, me.map.random);
             if (!display)
                 return teleportHome();
             // From the saved point itself (where the character is), not from a step before it.
             const start = flight.points[0];
-            me.player.movement.position = Position(start.x, start.y, start.z, me.player.position.orientation);
+            me.state.movement.position = Position(start.x, start.y, start.z, me.state.position.orientation);
             flight.points = flight.points[1 .. $];
             flight.pathPoints = flight.pathPoints[1 .. $];
             takeOff(flight, display);
-            info!"%s: '%s' flies on along path %s from point %s to node %s (%s ms)"(me.remoteAddress, me.player.name,
+            info!"%s: '%s' flies on along path %s from point %s to node %s (%s ms)"(me.remoteAddress, me.state.name,
                 at.path, at.index, flight.to, taxiSpline.duration);
         }
     }
@@ -353,8 +353,8 @@ final class Taxi
     // Home: the hearthstone's place.
     private void teleportHome()
     {
-        const home = me.player.data.homeBind;
-        me.travel.teleportTo(home.map, Position(home.x, home.y, home.z, me.player.position.orientation));
+        const home = me.state.data.homeBind;
+        me.travel.teleportTo(home.map, Position(home.x, home.y, home.z, me.state.position.orientation));
     }
 
     private uint taxiSplineId;
@@ -365,7 +365,7 @@ final class Taxi
         if (!flying)
             return;
         taxiSpline.update(ms);
-        me.player.movement.position = taxiSpline.position();
+        me.state.movement.position = taxiSpline.position();
         noteFlightPoint();
         taxiRelocate -= ms;
         if (taxiRelocate <= 0)
@@ -382,13 +382,13 @@ final class Taxi
     {
         const destination = env.clientData.taxiNodes.lookup(taxiDestination);
         taxiDestination = 0;
-        me.player.data.taxiPath = null;
-        me.player.values.set!UNIT_FIELD_MOUNTDISPLAYID(0u);
-        me.player.values.set!UNIT_FIELD_FLAGS(me.player.values.get!UNIT_FIELD_FLAGS & ~UnitFlags.taxiFlight);
+        me.state.data.taxiPath = null;
+        me.state.values.set!UNIT_FIELD_MOUNTDISPLAYID(0u);
+        me.state.values.set!UNIT_FIELD_FLAGS(me.state.values.get!UNIT_FIELD_FLAGS & ~UnitFlags.taxiFlight);
         me.flushPlayerChanges();
         me.pvp.pvpArrived();
         if (destination !is null)
-            me.travel.teleportTo(me.map.id, Position(destination.x, destination.y, destination.z, me.player.position.orientation));
+            me.travel.teleportTo(me.map.id, Position(destination.x, destination.y, destination.z, me.state.position.orientation));
         me.pets.onArrival(); // the pet comes back (`Player::Unmount`: `ResummonPetTemporaryUnSummonedIfAny`)
     }
 
@@ -402,13 +402,13 @@ final class Taxi
             return;
         PathPoint at;
         uint node;
-        if (readTaxiPath(me.player.data.taxiPath, at, node) == SavedFlight.flight)
+        if (readTaxiPath(me.state.data.taxiPath, at, node) == SavedFlight.flight)
             foreach (point; env.clientData.taxiPathPoints.get(at.path, null))
                 if (point.index == at.index)
-                    me.player.movement.position = Position(point.x, point.y, point.z, me.player.position.orientation);
+                    me.state.movement.position = Position(point.x, point.y, point.z, me.state.position.orientation);
         taxiDestination = 0;
-        me.player.values.set!UNIT_FIELD_MOUNTDISPLAYID(0u);
-        me.player.values.set!UNIT_FIELD_FLAGS(me.player.values.get!UNIT_FIELD_FLAGS & ~UnitFlags.taxiFlight);
+        me.state.values.set!UNIT_FIELD_MOUNTDISPLAYID(0u);
+        me.state.values.set!UNIT_FIELD_FLAGS(me.state.values.get!UNIT_FIELD_FLAGS & ~UnitFlags.taxiFlight);
     }
 }
 

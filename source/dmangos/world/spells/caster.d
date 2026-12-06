@@ -35,7 +35,7 @@ struct Caster
     /// The player of `character`, on its map; none if it is not in the world.
     static Caster of(Character character)
     {
-        if (character is null || character.player is null)
+        if (character is null || character.state is null)
             return Caster.init;
         return Caster(UnitRef.of(character), character.context);
     }
@@ -67,7 +67,7 @@ struct Caster
         final switch (kind)
         {
         case UnitKind.none: return 0;
-        case UnitKind.player: return character.player.guid;
+        case UnitKind.player: return character.state.guid;
         case UnitKind.creature: return creature.guid;
         }
     }
@@ -80,7 +80,7 @@ struct Caster
         final switch (kind)
         {
         case UnitKind.none: return 0;
-        case UnitKind.player: return character.player.level;
+        case UnitKind.player: return character.state.level;
         case UnitKind.creature: return creature.values.get!UNIT_FIELD_LEVEL;
         }
     }
@@ -91,7 +91,7 @@ struct Caster
         final switch (kind)
         {
         case UnitKind.none: return Position.init;
-        case UnitKind.player: return character.player.position;
+        case UnitKind.player: return character.state.position;
         case UnitKind.creature: return creature.position;
         }
     }
@@ -102,7 +102,7 @@ struct Caster
         final switch (kind)
         {
         case UnitKind.none: return null;
-        case UnitKind.player: return &character.player.values;
+        case UnitKind.player: return &character.state.values;
         case UnitKind.creature: return &creature.values;
         }
     }
@@ -113,7 +113,7 @@ struct Caster
         final switch (kind)
         {
         case UnitKind.none: return null;
-        case UnitKind.player: return &character.player.auras;
+        case UnitKind.player: return &character.state.auras;
         case UnitKind.creature: return &creature.auras;
         }
     }
@@ -124,7 +124,7 @@ struct Caster
         final switch (kind)
         {
         case UnitKind.none: return false;
-        case UnitKind.player: return character.player.alive;
+        case UnitKind.player: return character.state.alive;
         case UnitKind.creature: return creature.alive;
         }
     }
@@ -135,7 +135,7 @@ struct Caster
         final switch (kind)
         {
         case UnitKind.none: return Fighter.init;
-        case UnitKind.player: return character.player.fighter;
+        case UnitKind.player: return character.state.fighter;
         case UnitKind.creature: return creature.fighter;
         }
     }
@@ -202,7 +202,7 @@ struct Caster
         case UnitKind.none: return;
         case UnitKind.player:
             character.spells.castSpell(spell, SpellTargets(target ? TargetFlags.unit : TargetFlags.self,
-                target ? target : character.player.guid), true, 0);
+                target ? target : character.state.guid), true, 0);
             return;
         case UnitKind.creature:
             ai.castSpell(spell, target, castTriggered);
@@ -406,7 +406,7 @@ struct Caster
         int modifier = auras.totalByMiscMask(AuraType.modTargetResistance, 1 << school);
         static if (imported!"dmangos.clientversion".isWotlk)
             if (kind == UnitKind.player && school != 0)
-                modifier -= character.player.stats.spellPenetration;
+                modifier -= character.state.stats.spellPenetration;
         return modifier;
     }
 
@@ -542,7 +542,7 @@ struct Caster
             if (!owner)
                 return null;
             auto unit = map.unit(owner);
-            return unit.kind == UnitKind.player && unit.session.player !is null ? unit.session : null;
+            return unit.kind == UnitKind.player && unit.session.state !is null ? unit.session : null;
         }
     }
 }
