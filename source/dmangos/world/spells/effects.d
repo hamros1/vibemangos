@@ -421,6 +421,28 @@ private void pullTowards(ref Caster caster, const(SpellInfo)* spell, size_t i, u
 }
 
 /**
+ * 3.3.5a's Mirror Image (its summons wild by their `SummonProperties`): the mage's images are its guardians, following
+ * and fighting for it, and it clones itself onto each ("Clone Me!", aura 247: its looks). Whether it was one.
+ */
+private bool mirrorImages(imported!"dmangos.world.character".Character p, const(SpellInfo)* spell, size_t i, int value,
+    ref SpellCast c)
+{
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        enum uint mirrorImage = 31_216, cloneMe = 45_204;
+        if (spell.miscValue[i] != mirrorImage)
+            return false;
+        p.guardians.summonGuardianEffect(spell, i, value, c.targets, true, c.castItemEntry, false);
+        foreach (g; p.guardians.ownGuardians())
+            if (g.template_.entry == mirrorImage && !g.mirrored)
+                p.classRules.castCustom(cloneMe, g.guid);
+        return true;
+    }
+    else
+        return false;
+}
+
+/**
  * Effect `i` of `c`'s spell, cast by `caster`, on `target` (a guid: a unit, or the caster, or a game object the
  * cast was aimed at), which it reached: what it does.
  */
@@ -504,7 +526,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
             import dmangos.world.spells.casting : duration, TargetFlags;
 
             const entry = cast(uint) spell.miscValue[i];
-            if (!entry)
+            if (!entry || mirrorImages(p, spell, i, value, c))
                 break;
             const ms = p.spells.modDuration(spell, duration(*spell, context.clientData, caster.level));
             const count = value > 0 ? value : 1;

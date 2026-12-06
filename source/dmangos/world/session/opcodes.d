@@ -755,6 +755,8 @@ enum Opcode : uint
     SMSG_THREAT_CLEAR = 0x485,          /// ditto: emptied
     CMSG_REMOVE_GLYPH = 0x48A,
     CMSG_DISMISS_CRITTER = 0x48D, /// 3.3.5a's: the companion sent away from its portrait
+    CMSG_GET_MIRRORIMAGE_DATA = 0x401, /// 3.3.5a's: a mirror image's looks asked for
+    SMSG_MIRRORIMAGE_DATA = 0x402,     /// ditto: the answer
     SMSG_EQUIPMENT_SET_SAVED = 0x137,  /// 3.3.5a: a set's index and guid (1.12's `SMSG_UPDATE_AURA_DURATION`, which 3.3.5a's
                                        /// aura update replaces)
     CMSG_DELETEEQUIPMENT_SET = 0x13E,

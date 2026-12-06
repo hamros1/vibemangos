@@ -72,7 +72,18 @@ Fixed:
   their judgements (31804 by Holy Vengeance's stacks; 31898 and its cost: 2.21's seals), Tree of Life's party aura. The heal
   and the bloom are their holder's casts (the cores cast them as the shaman's and the druid's).
 
-Open: 1.5's 51 (formation commands on spawn groups, 14 steps); the rest of 1.11; 3.2, 3.3.
+- 3.2 in part, in world PvP's cluster service beside the Eastern Plaguelands' towers, each capture point by its own
+  template's data (radius, superiority, times, neutral band, bar):
+  - Hellfire Peninsula's three towers: `AreaPOI.dbc`'s map states, `WorldStateUI.dbc`'s counts and bar, "Hellfire
+    Fortifications"' credit, their banners' art kits, Hellfire Superiority while a side holds all three (its reach
+    into the citadel's dungeons is the cores' estimate).
+  - Zangarmarsh's beacons, and Twin Spire Ruins: the field scouts' battle standards while a side holds both
+    (`CONDITION_PVP_SCRIPT` on their gossip), planted at the ruins' banner, which turns the graveyard (969), the banners
+    and Twin Spire Blessing to the side.
+  - Terokkar's five spirit towers: held six hours by a side that takes all five (warcraft.wiki.gg), Blessing of
+    Auchindoun meanwhile in the forest and its dungeons, the frame's counts or time left.
+
+Open: 1.5's 51 (formation commands on spawn groups, 14 steps); the rest of 1.11; 3.2's Halaa; 3.3.
 
 ## 1. Blocks play, or badly wrong in ordinary play
 
