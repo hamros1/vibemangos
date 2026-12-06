@@ -18,7 +18,7 @@ ulong realmPlayerGuid(uint realm, uint local) pure nothrow @nogc @safe
     return local ? (cast(ulong) realm << 32 | local) : 0;
 }
 
-final class Battlegroup : GroupDirectory
+final class Battlegroup : GroupDirectory, imported!"dmangos.world.instances.participant".BattlegroundResults
 {
     private WorldContext[uint] realms;
     Groups raids;
@@ -117,6 +117,31 @@ final class Battlegroup : GroupDirectory
         auto who = local(guid);
         return who !is null && who.instanceId == instance ? who : null;
     }
+
+    import dmangos.world.data.database : BattlegroundReward, PvpStatsBattleground, PvpStatsPlayer;
+
+    /// See `BattlegroundResults`: realm `realm` of the battlegroup, by its id; nothing for a realm not in it.
+    bool keepsScores(uint realm)
+    {
+        auto home = realms.get(realm, null);
+        return home !is null && home.config.battlegroundScoreStatistics;
+    }
+
+    /// ditto
+    bool publishResult(uint realm, uint hostRealm, uint match, const PvpStatsBattleground result,
+        const(PvpStatsPlayer)[] scores, const(BattlegroundReward)[] rewards, bool keepStatistics)
+    {
+        auto home = realms.get(realm, null);
+        return home !is null
+            && home.database.publishBattlegroundResult(hostRealm, match, result, scores, rewards, keepStatistics);
+    }
+
+    /// ditto
+    void savePvpStats(uint realm, const PvpStatsBattleground result, const(PvpStatsPlayer)[] scores)
+    {
+        if (auto home = realms.get(realm, null))
+            home.database.savePvpStats(result, scores);
+    }
 }
 
 /// Two separate character databases contain the same local GUID and name. Both clients enter one map.
@@ -159,6 +184,7 @@ unittest
         WorldConfig conf;
         conf.realmId = id;
         conf.battlegroup = "Emberstorm";
+        conf.battlegroundScoreStatistics = true;
         auto world = new WorldContext(conf, db, data, client, null, pool);
         world.realmDisplayName = id == 1 ? "First" : "Silver Hand";
         return world;
@@ -341,6 +367,15 @@ unittest
     match.start();
     match.rewardHonorToTeam(1, imported!"dmangos.world.instances.battleground".Side.alliance);
     match.end(Winner.alliance);
+    const leftHonor = match.members[l].bonusHonor, rightHonor = match.members[r].bonusHonor;
+    assert(leftHonor != rightHonor, "the Alliance's player earned the bonus, and won");
+    // Each realm's database has its own player's score, by the local GUID both share: the bonus tells them apart.
+    foreach (realmDb, honor; [firstDb: leftHonor, nextDb: rightHonor])
+    {
+        assert(realmDb.pvpStatsPlayerRows.length == 1 && realmDb.pvpStatsPlayerRows[0].length == 1);
+        const row = realmDb.pvpStatsPlayerRows[0][0];
+        assert(row.guid == 7 && row.bonusHonor == honor);
+    }
     foreach (user; [&left,&right])
     {
         user.write(Opcode.CMSG_LEAVE_BATTLEFIELD,null);

@@ -277,13 +277,11 @@ final class Battleground
      */
     package(dmangos.world) void reportAfk(ulong reporter, ulong reported)
     {
-        import dmangos.world.character : Character;
-
         const by = reporter in members, of = reported in members;
         if (by is null || of is null || by.team != of.team || reporter == reported)
             return;
-        auto c = cast(Character) memberSession(reported);
-        if (c is null || c.player.auras.find(spellIdle) !is null || inactive(reported))
+        auto c = participant(reported);
+        if (c is null || c.battlegroundHasAura(spellIdle) || inactive(reported))
             return;
         auto reporters = &afkReporters.require(reported, null);
         if (reporter in *reporters || afkReportsMade.get(reporter, 0) >= 15)
@@ -300,11 +298,9 @@ final class Battleground
     /// 2.4.3: whether member `guid` is 'Inactive' (and so earns no honor or marks).
     private bool inactive(ulong guid)
     {
-        import dmangos.world.character : Character;
-
         static if (imported!"dmangos.clientversion".isTbc)
-            if (auto c = cast(Character) memberSession(guid))
-                return c.player !is null && c.player.auras.find(spellInactive) !is null;
+            if (auto c = participant(guid))
+                return c.battlegroundHasAura(spellInactive);
         return false;
     }
 
@@ -328,6 +324,21 @@ final class Battleground
         if (crossRealm)
             return context.battlegroup.member(instance, guid);
         return players.onlinePlayer(guid);
+    }
+
+    /// Member `guid` as the match acts on it (`BattlegroundParticipant`): a member of this copy, in the world here (on
+    /// a battlegroup, by its realm-qualified GUID); null if not.
+    package(dmangos.world) imported!"dmangos.world.instances.participant".BattlegroundParticipant participant(ulong guid)
+    {
+        if (guid !in members)
+            return null;
+        return cast(imported!"dmangos.world.instances.participant".BattlegroundParticipant) memberSession(guid);
+    }
+
+    /// ditto, only while it is not offline (`onlinePlayerOf`).
+    imported!"dmangos.world.instances.participant".BattlegroundParticipant participantOnline(ulong guid)
+    {
+        return cast(imported!"dmangos.world.instances.participant".BattlegroundParticipant) onlinePlayerOf(guid);
     }
 
     /// The 1.12 client derives its foreign nameplate, chat and scoreboard labels from the separate realm field.
@@ -793,8 +804,6 @@ final class Battleground
     void end(Winner winner, scope void delegate() finalObjectiveReward = null)
     {
         import dmangos.log : info;
-        import dmangos.world.character : Character;
-
         if (status == BattlegroundStatus.waitLeave && !endingPending)
             return;
         const managed = context.battlegrounds.durable && context.battlegrounds.find(instance) is this;
@@ -825,7 +834,7 @@ final class Battleground
         else if (winner == Winner.horde)
             playSound(soundHordeWins, 1);
         foreach (guid, ref m; members)
-            if (auto c = cast(Character) memberSession(guid))
+            if (auto c = participant(guid))
             {
                 const won = winner != Winner.none && teamWins(m.team, winner);
                 c.battlegroundEnded(managed ? 0 : markSpells[type][won ? 0 : 1]);
@@ -920,24 +929,21 @@ final class Battleground
             PvpStatsPlayer[] scores;
             BattlegroundReward[] rewards;
         }
-        RealmResult[WorldContext] results;
-        results[context] = RealmResult.init;
+        RealmResult[uint] byRealm; // by realm id: each realm's players' rows to its own realm
+        byRealm[env.settings.realmId] = RealmResult.init;
         foreach (guid, ref finished; finalPlayers)
         {
-            auto home = context.battlegroup is null ? context : context.battlegroup.homeOf(guid);
-            if (home is null)
-                return false;
-            auto result = &results.require(home, RealmResult.init);
-            result.scores ~= finished.score;
-            result.rewards ~= finished.reward;
+            auto rows = &byRealm.require(realmOf(guid), RealmResult.init);
+            rows.scores ~= finished.score;
+            rows.rewards ~= finished.reward;
         }
         const result = PvpStatsBattleground(winner, finalBracket, cast(ubyte) type);
+        auto publisher = results();
         try
         {
-            foreach (home, ref rows; results)
-                if (!home.database.publishBattlegroundResult(env.settings.realmId, instance, result, rows.scores,
-                    rows.rewards, home.config.battlegroundScoreStatistics
-                        && (rows.scores.length != 0 || context.battlegroup is null)))
+            foreach (realm, ref rows; byRealm)
+                if (!publisher.publishResult(realm, env.settings.realmId, instance, result, rows.scores, rows.rewards,
+                    publisher.keepsScores(realm) && (rows.scores.length != 0 || context.battlegroup is null)))
                     return false;
         }
         catch (DatabaseException error)
@@ -962,7 +968,8 @@ final class Battleground
         import dmangos.world.data.database : PvpStatsBattleground, PvpStatsPlayer;
 
         const t = template_;
-        PvpStatsPlayer[][WorldContext] byHome;
+        auto publisher = results();
+        PvpStatsPlayer[][uint] byRealm;
         uint level;
         foreach (guid, ref m; members)
         {
@@ -971,9 +978,9 @@ final class Battleground
             PvpStatsPlayer p = {guid: cast(uint) guid, killingBlows: m.killingBlows, deaths: m.deaths,
                 honorableKills: m.honorableKills, bonusHonor: m.bonusHonor};
             p.attr = m.extra[0 .. 5];
-            auto home = context.battlegroup is null ? context : context.battlegroup.homeOf(guid);
-            if (home !is null && home.config.battlegroundScoreStatistics)
-                byHome[home] ~= p;
+            const realm = realmOf(guid);
+            if (publisher.keepsScores(realm))
+                byRealm[realm] ~= p;
             if (auto who = memberSession(guid))
                 level = who.character.data.level;
         }
@@ -981,10 +988,24 @@ final class Battleground
         if (t !is null)
             bracket = cast(ubyte)(bracketLevels(*t, level ? bracketOf(*t, level) : 0)[0] / 10);
         const result = PvpStatsBattleground(winner, bracket, cast(ubyte) type);
-        if (!byHome.length && context.battlegroup is null)
-            env.worldDatabase.savePvpStats(result, null);
-        foreach (home, rows; byHome)
-            home.database.savePvpStats(result, rows);
+        if (!byRealm.length && context.battlegroup is null)
+            publisher.savePvpStats(env.settings.realmId, result, null);
+        foreach (realm, rows; byRealm)
+            publisher.savePvpStats(realm, result, rows);
+    }
+
+    /// The realm member `guid` comes from: on a battlegroup the one its realm-qualified GUID names, else this one.
+    private uint realmOf(ulong guid)
+    {
+        return context.battlegroup is null ? env.settings.realmId : cast(uint)(guid >> 32);
+    }
+
+    /// Where the results go, by realm id: the battlegroup's realms, or this realm alone.
+    private imported!"dmangos.world.instances.participant".BattlegroundResults results()
+    {
+        if (context.battlegroup !is null)
+            return context.battlegroup;
+        return new OwnRealmResults(env.settings.realmId, env.worldDatabase, env.settings.battlegroundScoreStatistics);
     }
 
     /// Whether `team` (0 the Alliance) is `winner`.
@@ -1048,9 +1069,8 @@ final class Battleground
         }
         rules.playerKilled(this, victim: victim, killer: killer);
         // Its insignia may be taken from its body (`removedInsignia`).
-        if (auto dead = cast(imported!"dmangos.world.character".Character) memberSession(victim))
-            if (dead.player !is null)
-                dead.death.markInsignia();
+        if (auto dead = participant(victim))
+            dead.battlegroundMarkInsignia();
     }
 
     /**
@@ -1059,10 +1079,8 @@ final class Battleground
      */
     void pvpActive(ulong who)
     {
-        import dmangos.world.spells.auras : AuraInterrupt;
-
-        if (auto c = cast(imported!"dmangos.world.character".Character) memberSession(who))
-            c.auras.interrupt(AuraInterrupt.pvpActiveCancels);
+        if (auto c = participant(who))
+            c.battlegroundPvpActive();
     }
 
     /**
@@ -1073,27 +1091,26 @@ final class Battleground
     private void killExperience(D)(D dead, const(ulong)[] credited)
     {
         import std.math : nearbyint;
-        import dmangos.world.character : Character;
         import dmangos.world.character.experience : KillValue, killGain;
 
-        auto victim = cast(Character) dead;
-        if (victim is null || victim.player is null || credited.length == 0)
+        const victim = dead is null ? null : dead.character;
+        if (victim is null || credited.length == 0)
             return;
         foreach (guid; credited)
-            if (auto c = cast(Character) memberSession(guid))
-                if (c.player !is null)
-                {
-                    const gain = killGain(c.player.data.level, KillValue(level: victim.player.data.level));
-                    if (const xp = cast(uint) nearbyint(float(gain) / credited.length))
-                        c.explorer.giveXP(xp, victim.player.guid);
-                }
+        {
+            auto who = memberSession(guid);
+            auto c = participant(guid);
+            if (who is null || c is null || who.character is null)
+                continue;
+            const gain = killGain(who.character.data.level, KillValue(level: victim.data.level));
+            if (const xp = cast(uint) nearbyint(float(gain) / credited.length))
+                c.battlegroundExperience(xp, victim.guid);
+        }
     }
 
     /// `units` bonus honor units to everyone of `team` here, each by its bracket (`bonusHonor`), on their scores.
     void rewardHonorToTeam(uint units, Side team)
     {
-        import dmangos.world.character : Character;
-
         const t = template_;
         if (t is null)
             return;
@@ -1121,9 +1138,9 @@ final class Battleground
                 }
             }
             else if (m.offlineSince == MonoTime.init && !inactive(guid))
-                if (auto c = cast(Character) memberSession(guid))
+                if (auto c = participant(guid))
                 {
-                    const honor = bonusHonor(units, *t, c.player.data.level);
+                    const honor = bonusHonor(units, *t, rewardLevel(guid));
                     if (c.battlegroundBonusHonor(honor))
                         m.bonusHonor += honor;
                 }
@@ -1133,7 +1150,6 @@ final class Battleground
     /// Reputation: `amount` with `faction` to everyone of `team` here.
     void rewardReputationToTeam(uint faction, int amount, Side team)
     {
-        import dmangos.world.character : Character;
         import dmangos.world.data.database : BattlegroundReputation;
 
         foreach (guid, ref m; members)
@@ -1148,7 +1164,7 @@ final class Battleground
             else if (auto event = eventRewardFor(guid, m))
                 event.reward.reputation ~= BattlegroundReputation(faction, amount);
             else if (m.offlineSince == MonoTime.init)
-                if (auto c = cast(Character) memberSession(guid))
+                if (auto c = participant(guid))
                     c.battlegroundReputation(faction, amount);
         }
     }
@@ -1156,8 +1172,6 @@ final class Battleground
     /// Casts `spell` on everyone of `team` here (a quest's credit).
     void castOnTeam(uint spell, Side team)
     {
-        import dmangos.world.character : Character;
-
         foreach (guid, ref m; members)
         {
             if (m.team != team)
@@ -1165,7 +1179,7 @@ final class Battleground
             if (auto event = eventRewardFor(guid, m))
                 event.castSpell = spell;
             else if (m.offlineSince == MonoTime.init)
-                if (auto c = cast(Character) memberSession(guid))
+                if (auto c = participant(guid))
                     c.battlegroundCast(spell);
         }
     }
@@ -1173,8 +1187,6 @@ final class Battleground
     /// Kill credit `entry` to every member of `team` here (`KilledMonsterCredit` for each).
     void killCreditToTeam(Side team, uint entry)
     {
-        import dmangos.world.character : Character;
-
         foreach (guid, ref m; members)
         {
             if (m.team != team)
@@ -1182,7 +1194,7 @@ final class Battleground
             if (auto event = eventRewardFor(guid, m))
                 event.killCredit = entry;
             else if (m.offlineSince == MonoTime.init)
-                if (auto c = cast(Character) memberSession(guid))
+                if (auto c = participant(guid))
                     c.battlegroundKillCredit(entry);
         }
     }
@@ -1221,11 +1233,9 @@ final class Battleground
     /// Kill credit `entry` to `guid` and the members of its group here (`RewardPlayerAndGroupAtEventCredit`).
     void killCreditToGroupOf(ulong guid, uint entry)
     {
-        import dmangos.world.character : Character;
-
         foreach (other, ref m; members)
             if (m.offlineSince == MonoTime.init && (other == guid || context.groups.sameGroup(guid, other)))
-                if (auto c = cast(Character) memberSession(other))
+                if (auto c = participant(other))
                     c.battlegroundKillCredit(entry);
     }
 
@@ -1253,13 +1263,8 @@ final class Battleground
         foreach (guid, ref m; members)
         {
             uint rank = 4; // the honor rank shown for a player not on this node
-            if (auto who = memberSession(guid))
-            {
-                import dmangos.world.character : Character;
-
-                if (auto c = cast(Character) who)
-                    rank = c.visibleHonorRank;
-            }
+            if (auto c = participant(guid))
+                rank = c.visibleHonorRank;
             rows ~= ScoreRow(guid, rank, m.killingBlows, m.honorableKills, m.deaths, m.bonusHonor,
                 m.extra[0 .. extraScores[type]].dup, cast(ubyte) m.team);
         }
@@ -1294,27 +1299,21 @@ final class Battleground
     /// `spell` cast on member `guid` (triggered).
     void castOn(ulong guid, uint spell)
     {
-        import dmangos.world.character : Character;
-
-        if (auto c = cast(Character) onlinePlayerOf(guid))
+        if (auto c = participantOnline(guid))
             c.battlegroundCast(spell);
     }
 
     /// Member `guid`'s short cooldowns over (2.4.3's arena entry: `Character.battlegroundResetCooldowns`).
     void resetCooldownsOf(ulong guid)
     {
-        import dmangos.world.character : Character;
-
-        if (auto c = cast(Character) onlinePlayerOf(guid))
+        if (auto c = participantOnline(guid))
             c.battlegroundResetCooldowns();
     }
 
     /// Member `guid`'s aura of `spell` taken off.
     void removeAuraOf(ulong guid, uint spell)
     {
-        import dmangos.world.character : Character;
-
-        if (auto c = cast(Character) memberSession(guid))
+        if (auto c = participant(guid))
             c.battlegroundRemoveAura(spell);
     }
 
@@ -1347,9 +1346,7 @@ final class Battleground
     /// Member `guid` out, back where it came from.
     void sendOut(ulong guid)
     {
-        import dmangos.world.character : Character;
-
-        if (auto c = cast(Character) onlinePlayerOf(guid))
+        if (auto c = participantOnline(guid))
             c.battlegroundLeave(true);
     }
 
@@ -1713,8 +1710,6 @@ private:
     /// `Spirit Heal` (22012): every 30 s, those waiting at a spirit guide come back to life, whole.
     void spiritHealPulse(Duration elapsed)
     {
-        import dmangos.world.character : Character;
-
         const now = (env.now() - made).total!"msecs" / spiritHealInterval.total!"msecs";
         if (now == pulses)
             return; // no pulse since the last tick
@@ -1722,7 +1717,7 @@ private:
         if (awaitingResurrection.length == 0)
             return;
         foreach (guid; awaitingResurrection.keys)
-            if (auto c = cast(Character) memberSession(guid))
+            if (auto c = participant(guid))
                 c.battlegroundSpiritHealed();
         awaitingResurrection = null;
     }
@@ -1847,11 +1842,9 @@ private:
     /// Its players back where they came from (teleported), not deserters.
     void sendEveryoneOut()
     {
-        import dmangos.world.character : Character;
-
         foreach (guid; members.keys)
         {
-            if (auto c = cast(Character) memberSession(guid))
+            if (auto c = participant(guid))
                 c.battlegroundLeave(true);
             removed(guid); // logged out, or not left by the above
         }
@@ -2432,11 +2425,11 @@ final class Battlegrounds
 /// The battleground opcodes of a player in the world. See the module documentation.
 final class Battlefield
 {
-    import dmangos.world.character : Character;
     import dmangos.cluster.services : ServiceHost;
     import dmangos.world.character : PlayerDirectory;
     import dmangos.world.core.context : WorldContext;
     import dmangos.world.core.idsource : IdSource;
+    import dmangos.world.character : Character;
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     import dmangos.world.events.scourge : InvasionFollower;
     import dmangos.world.events.worldpvp : WorldPvpFollower;
@@ -3688,7 +3681,6 @@ unittest
     // released, his corpse turns to bones, and Anduin gets their loot (a little money).
     {
         import std.algorithm.searching : canFind;
-        import dmangos.world.character : Character;
         import dmangos.world.character.corpse : Corpse, CorpseType, corpseDynLootable;
         import dmangos.world.core.defines : UnitFlags;
         import dmangos.world.character.player : DeathState;
@@ -4093,4 +4085,36 @@ unittest
     successor.update(now);
     assert(!db.pendingBattlegroundEventRewards().length && db.loadHonor(7).points.length == before + 2,
         "paid on his return, once");
+}
+
+/// A realm outside a battlegroup publishing its own battlegrounds' results (`BattlegroundResults`): only to itself.
+private final class OwnRealmResults : imported!"dmangos.world.instances.participant".BattlegroundResults
+{
+    import dmangos.world.data.database : BattlegroundReward, PvpStatsBattleground, PvpStatsPlayer, WorldDatabase;
+
+    private uint realm;
+    private WorldDatabase database;
+    private bool keeps;
+
+    this(uint realm, WorldDatabase database, bool keeps)
+    {
+        this.realm = realm;
+        this.database = database;
+        this.keeps = keeps;
+    }
+
+    bool keepsScores(uint id) { return id == realm && keeps; }
+
+    bool publishResult(uint id, uint hostRealm, uint match, const PvpStatsBattleground result,
+        const(PvpStatsPlayer)[] scores, const(BattlegroundReward)[] rewards, bool keepStatistics)
+    {
+        return id == realm
+            && database.publishBattlegroundResult(hostRealm, match, result, scores, rewards, keepStatistics);
+    }
+
+    void savePvpStats(uint id, const PvpStatsBattleground result, const(PvpStatsPlayer)[] scores)
+    {
+        if (id == realm)
+            database.savePvpStats(result, scores);
+    }
 }

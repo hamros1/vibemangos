@@ -129,7 +129,7 @@ interface PlayerDirectory
 }
 
 /// See the module documentation.
-final class Character : OnlinePlayer, Looter
+final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.participant".BattlegroundParticipant
 {
     import dmangos.world.combat.unit : BlowKind;
     /// The connection its client talks through (here, or relaying to its home node).
@@ -897,6 +897,31 @@ final class Character : OnlinePlayer, Looter
     {
         if (player !is null)
             battlefield.castHere(spell);
+    }
+
+    bool battlegroundHasAura(uint spell)
+    {
+        return player !is null && player.auras.find(spell) !is null;
+    }
+
+    void battlegroundMarkInsignia()
+    {
+        if (player !is null)
+            death.markInsignia();
+    }
+
+    void battlegroundPvpActive()
+    {
+        import dmangos.world.spells.auras : AuraInterrupt;
+
+        if (player !is null)
+            auras.interrupt(AuraInterrupt.pvpActiveCancels);
+    }
+
+    void battlegroundExperience(uint xp, ulong victim)
+    {
+        if (player !is null)
+            explorer.giveXP(xp, victim);
     }
 
     /// The player's honor rank, as the battleground scoreboard shows it.

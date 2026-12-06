@@ -25,7 +25,7 @@
      change inside one joining it; arena results, forfeits and the week's points use it. The guild command handlers
      keep the swapping form: their change saves the player's inventory too (an item from the bank into the bags), in
      the same transaction, so they move with step 6's inventory coordinator.)
-  5. **Battlegrounds:** a participant lookup that does members' actions (the 19 casts back to `Character` go) and
+  5. **(Done, 2026-12-06: `world/instances/participant.d`.) Battlegrounds:** a participant lookup that does members' actions (the 19 casts back to `Character` go) and
      results published by realm id; the two-realm test checks which realm gets each reward.
   6. **What handlers are handed:** GM commands take a small `GmCall` (the replies, the GM log, the target found from
      an `@needs` tag; a result, not a `bool`; each area's services passed in); the parts reaching most of `Character`
