@@ -572,7 +572,7 @@ unittest
     auto garrosh = loggedIn(context, db, 7, "Garrosh", Position(-8949.95f, -132.49f, 83.53f), AccountLevel.player,
         raceHuman, 0, 12);
     garrosh.read();
-    auto me = cast(Player) garrosh.session.character;
+    auto me = cast(Player) garrosh.session.state;
     assert(me.values.get!PLAYER_CHARACTER_POINTS1 == 3);
     const strength = me.values.get!UNIT_FIELD_STAT0(Stat.strength);
 
@@ -644,8 +644,8 @@ unittest
     context.data.items.edit(itemSword).details.spells[0].id = might;
     context.data.items.edit(itemSword).details.spells[0].trigger = 1; // on equip
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
-    auto me = cast(Player) anduin.session.character;
-    anduin.session.inWorld.storeLoot(itemSword, 1, 0, false);
+    auto me = cast(Player) anduin.session.state;
+    anduin.session.character.storeLoot(itemSword, 1, 0, false);
     anduin.read();
     ubyte slot;
     foreach (s; ubyte(23) .. ubyte(39))

@@ -325,7 +325,7 @@ unittest
         spells.edit(picnic).miscValue[0] = blanket;
     }
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
-    auto me = anduin.session.inWorld;
+    auto me = anduin.session.character;
     me.player.spells ~= [summon, picnic];
     auto map = context.map(0);
     anduin.read();

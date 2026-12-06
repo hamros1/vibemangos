@@ -415,7 +415,7 @@ unittest
     auto context = newCreationContext(db);
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     auto jaina = loggedIn(context, db, 8, "Jaina", Position(-8940, -132, 83.5f));
-    auto me = anduin.session.inWorld;
+    auto me = anduin.session.character;
     auto player = me.player;
     anduin.read();
     jaina.read();
@@ -585,7 +585,7 @@ unittest
         world.clock = () => now;
         const start = Position(-8950, -140, 84, 0);
         auto client = loggedIn(world, db, 7, "Anduin", start, AccountLevel.player);
-        auto me = client.session.inWorld;
+        auto me = client.session.character;
         Position goal = start;
         goal.x += 40;
         client.read();
@@ -625,7 +625,7 @@ unittest
     world.clock = () => now;
     const start = Position(-8950, -140, 84, 0);
     auto client = loggedIn(world, db, 7, "Anduin", start, AccountLevel.player);
-    auto me = client.session.inWorld;
+    auto me = client.session.character;
     me.player.speeds[MoveType.run] = 14;
     now += 1000.msecs;
     MovementInfo move;

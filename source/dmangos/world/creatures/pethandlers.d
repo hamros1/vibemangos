@@ -2829,7 +2829,7 @@ unittest
     auto victim = loggedIn(context, db, 8, "Garrosh", at);
     priest.read();
     victim.read();
-    auto caster = priest.session.inWorld, held = victim.session.inWorld;
+    auto caster = priest.session.character, held = victim.session.character;
     held.player.values.set!UNIT_FIELD_FACTIONTEMPLATE(85u); // (an orc's)
     caster.pets.takePlayerPossession(held, null);
     assert(caster.pets.possessedPlayer is held && caster.pets.activeMover == held.player.guid);

@@ -1132,7 +1132,7 @@ unittest
     // Too poor, then paid for.
     anduin.write(Opcode.CMSG_TRAINER_BUY_SPELL, ClientTrainerBuySpell(trainer, spellTeachHeroicStrike));
     assert(anduin.read().length == 0);
-    const me = anduin.session.character;
+    const me = anduin.session.state;
     anduin.say(".modify gold 25");
     anduin.read();
     anduin.write(Opcode.CMSG_TRAINER_BUY_SPELL, ClientTrainerBuySpell(trainer, spellTeachHeroicStrike));
@@ -1177,7 +1177,7 @@ unittest
     const bound = anduin.read();
     assert(opcodesOf(bound) == [Opcode.SMSG_BINDPOINTUPDATE, Opcode.SMSG_PLAYERBOUND,
         Opcode.SMSG_TRAINER_BUY_SUCCEEDED, Opcode.SMSG_GOSSIP_COMPLETE]);
-    assert(db.homeBinds[7].x == -8949.95f && anduin.session.character.data.homeBind.x == -8949.95f);
+    assert(db.homeBinds[7].x == -8949.95f && anduin.session.state.data.homeBind.x == -8949.95f);
 
     // The jerky, not the sword, whose condition is for orcs.
     anduin.write(Opcode.CMSG_GOSSIP_SELECT_OPTION, ClientGossipSelectOption(guid: innkeeper, option: 0));

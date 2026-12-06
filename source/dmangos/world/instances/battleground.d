@@ -393,7 +393,7 @@ final class Battleground
                 continue;
             if (auto who = memberSession(guid))
             {
-                if (toLowerName(who.character.name) != name)
+                if (toLowerName(who.state.name) != name)
                     continue;
                 auto realm = context.battlegroup.homeOf(guid);
                 if (toLowerName(chatRealmName(realm.realmDisplayName)) != realmName)
@@ -905,14 +905,14 @@ final class Battleground
     private uint rewardLevel(ulong guid)
     {
         if (auto who = memberSession(guid))
-            return who.character.level;
+            return who.state.level;
         if (const level = guid in memberLevels)
             return *level;
         foreach (_, level; memberLevels)
             return level;
         foreach (other, ref m; members)
             if (auto who = memberSession(other))
-                return who.character.level;
+                return who.state.level;
         const t = template_;
         return t is null ? 0 : t.minLevel;
     }
@@ -982,7 +982,7 @@ final class Battleground
             if (publisher.keepsScores(realm))
                 byRealm[realm] ~= p;
             if (auto who = memberSession(guid))
-                level = who.character.level;
+                level = who.state.level;
         }
         ubyte bracket;
         if (t !is null)
@@ -1056,7 +1056,7 @@ final class Battleground
                     continue;
                 if (auto mate = memberSession(guid))
                 {
-                    const a = mate.character.position, b = dead.character.position;
+                    const a = mate.state.position, b = dead.state.position;
                     if (a.distanceSq(b) <= groupXpDistance ^^ 2)
                     {
                         ++m.honorableKills;
@@ -1093,16 +1093,16 @@ final class Battleground
         import std.math : nearbyint;
         import dmangos.world.character.experience : KillValue, killGain;
 
-        const victim = dead is null ? null : dead.character;
+        const victim = dead is null ? null : dead.state;
         if (victim is null || credited.length == 0)
             return;
         foreach (guid; credited)
         {
             auto who = memberSession(guid);
             auto c = participant(guid);
-            if (who is null || c is null || who.character is null)
+            if (who is null || c is null || who.state is null)
                 continue;
-            const gain = killGain(who.character.level, KillValue(level: victim.data.level));
+            const gain = killGain(who.state.level, KillValue(level: victim.data.level));
             if (const xp = cast(uint) nearbyint(float(gain) / credited.length))
                 c.battlegroundExperience(xp, victim.guid);
         }
@@ -1293,7 +1293,7 @@ final class Battleground
         import dmangos.world.character.player : DeathState;
 
         auto who = onlinePlayerOf(guid);
-        return who !is null && who.character.deathState == DeathState.alive;
+        return who !is null && who.state.deathState == DeathState.alive;
     }
 
     /// `spell` cast on member `guid` (triggered).
@@ -1407,7 +1407,7 @@ final class Battleground
         const t = entry in env.worldData.gameObjectTemplates;
         if (who is null || map is null || t is null)
             return 0;
-        const at = who.character.position;
+        const at = who.state.position;
         GameObjectSpawn spawn = {guid: ids.nextTemporaryCounter(), entry: entry, map: mapId, x: at.x, y: at.y,
             z: at.z, orientation: at.orientation, respawnSeconds: -1};
         auto go = new GameObject(spawn, t);
@@ -1894,7 +1894,7 @@ unittest
 
     auto w = RealWorld.make();
     auto user = w.character(17, "Runner", 1, 60, []);
-    auto me = user.session.inWorld;
+    auto me = user.session.character;
     enum uint warsong = 489, arathi = 529;
     enum uint[3] entries = [179871, 179904, 179905], spells = [23451, 23493, 23505];
     uint locate(uint mapId, uint entry)
@@ -3517,7 +3517,7 @@ unittest
     anduin.read();
     anduin.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
     anduin.read();
-    assert(anduin.session.character.mapId == mapEasternKingdoms);
+    assert(anduin.session.state.mapId == mapEasternKingdoms);
     assert(copy.members.length == 0 && queue.ticketsOf(7) is null && 7 !in db.battlegroundRows);
     // Empty, and nobody else invited: it closes.
     copy.tick(1.seconds);
@@ -3562,7 +3562,7 @@ unittest
     savedWhereItWas();
     varian.write(Opcode.CMSG_PLAYER_LOGIN, ClientPlayerLogin(7));
     varian.read();
-    assert(varian.session.character.mapId == mapWarsongGulch && copy.members[7].offlineSince == MonoTime.init,
+    assert(varian.session.state.mapId == mapWarsongGulch && copy.members[7].offlineSince == MonoTime.init,
         "back in its copy");
 
     varian.write(Opcode.CMSG_LOGOUT_REQUEST, null);
@@ -3574,7 +3574,7 @@ unittest
     varian.read();
     varian.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
     varian.read();
-    assert(varian.session.character.mapId == mapEasternKingdoms, "its copy is gone: back where it came from");
+    assert(varian.session.state.mapId == mapEasternKingdoms, "its copy is gone: back where it came from");
     assert(7 !in db.battlegroundRows);
 }
 
@@ -3794,11 +3794,11 @@ unittest
     anduin.read();
     auto copy = enterWarsong(context, [&anduin], [7], [0]);
     copy.start();
-    auto me = anduin.session.character;
+    auto me = anduin.session.state;
     MeleeDamage blow;
     blow.damage = 10_000;
     blow.outcome = MeleeHitOutcome.normal;
-    anduin.session.inWorld.unit.meleeHitBy(0xF130_0000_0000_0001, blow);
+    anduin.session.character.unit.meleeHitBy(0xF130_0000_0000_0001, blow);
     anduin.read();
     assert(me.deathState != DeathState.alive);
     assert(copy.members[7].deaths == 1, "a death on the scoreboard, though no player killed it");
@@ -3937,7 +3937,7 @@ unittest
     assert(raid !is null && context.groups.of(9) is raid && raid.isRaid, "the Alliance's raid");
     assert(context.groups.of(8) is null, "alone on his side: no raid yet");
 
-    varian.session.inWorld.battlefield.leave(false);
+    varian.session.character.battlefield.leave(false);
     assert(context.groups.of(9) is null, "out of the raid as he leaves");
 }
 
@@ -3953,7 +3953,7 @@ unittest
     varian.read();
     const reward = BattlegroundReward(context.config.realmId, 1, 7, 999_999, 24, 1);
     db.publishBattlegroundResult(reward.realm, reward.match, PvpStatsBattleground.init, null, [reward], false);
-    varian.session.inWorld.battlefield.payReward(reward);
+    varian.session.character.battlefield.payReward(reward);
     assert(!db.pendingBattlegroundRewards().length, "paid, not pending again every second");
     assert(db.loadHonor(7).points.length == 1, "the honor is not withheld");
 }
@@ -3990,7 +3990,7 @@ unittest
         import std.exception : assertThrown;
         import dmangos.world.core.context : IdsExhausted;
 
-        assertThrown!IdsExhausted(varian.session.inWorld.battlefield.payReward(reward), "no id for the mark");
+        assertThrown!IdsExhausted(varian.session.character.battlefield.payReward(reward), "no id for the mark");
     }
     now += 2.seconds;
     context.update(now); // the poll meets the same: it does not escape the tick

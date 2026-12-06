@@ -493,7 +493,7 @@ final class ObjectUse
             auto mate = players.onlinePlayer(selected);
             bool fits(uint level) { return level >= stone.minLevel && (!stone.maxLevel || level <= stone.maxLevel); }
             return mate !is null && selected != me.player.guid && groupedWith(selected) && fits(me.player.level)
-                && fits(mate.character.level);
+                && fits(mate.state.level);
         }
         else
             return false;
@@ -1071,7 +1071,7 @@ unittest
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f), AccountLevel.player,
         raceHuman, 0, 60);
     anduin.read();
-    auto me = cast(Player) anduin.session.character;
+    auto me = cast(Player) anduin.session.state;
     me.spells ~= [gather, mine, opening];
     auto map = context.map(0);
     GameObject[3] gos;
@@ -1201,7 +1201,7 @@ unittest
         const before = me.inventory.count(itemJerky);
         Quest needsFood = {id: quest, method: 2, reqItemId: [itemJerky, 0, 0, 0], reqItemCount: [before + 1, 0, 0, 0]};
         context.data.quests.quests[quest] = needsFood;
-        anduin.session.inWorld.quests.add(context.data.quests.quests[quest]);
+        anduin.session.character.quests.add(context.data.quests.quests[quest]);
         anduin.read();
         anduin.write(Opcode.CMSG_CAST_SPELL, gatherAt(food.guid, opening));
         assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_LOOT_RESPONSE));
@@ -1217,11 +1217,11 @@ unittest
     context.data.quests.quests[9100] = q;
     me.questStatus[9100] = QuestStatus(9100, QuestState.incomplete);
     me.values.set!PLAYER_QUEST_LOG_1_1(9100u);
-    assert(anduin.session.inWorld.objects.activatesForQuest(gos[2]));
+    assert(anduin.session.character.objects.activatesForQuest(gos[2]));
     anduin.read();
     anduin.write(Opcode.CMSG_GAMEOBJ_USE, ClientGuid(gos[2].guid));
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_QUESTUPDATE_ADD_KILL));
-    assert(me.questStatus[9100].mobCount[0] == 1 && !anduin.session.inWorld.objects.activatesForQuest(gos[2]));
+    assert(me.questStatus[9100].mobCount[0] == 1 && !anduin.session.character.objects.activatesForQuest(gos[2]));
 
     // A wanted poster: it gives its quest, which is taken from it.
     GameObjectTemplate poster = {entry: 9004, type: GameObjectType.questGiver, displayId: 4, name: "Wanted!"};
@@ -1304,10 +1304,10 @@ unittest
     map.addObject(go);
     anduin.read();
 
-    map.relocated(anduin.session.inWorld);
+    map.relocated(anduin.session.character);
     assert(!opcodesOf(anduin.read()).canFind(Opcode.SMSG_SPELL_GO), "five yards off: nothing");
-    (cast(Player) anduin.session.character).movement.position = Position(-8945.5f, -132, 83.53f);
-    map.relocated(anduin.session.inWorld);
+    (cast(Player) anduin.session.state).movement.position = Position(-8945.5f, -132, 83.53f);
+    map.relocated(anduin.session.character);
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_SPELL_GO), "sprung");
     assert(map.findObject(go.guid) is null && context.objectRespawns.gameObjectAwaitingRespawn(90020), "its one charge used");
 

@@ -97,8 +97,8 @@ interface MapDirectory
 
 interface Inhabitant
 {
-    /// The character being played.
-    @property const(Player) character() const;
+    /// The player's state (its `Player`: fields, inventory, auras, the database row).
+    @property const(Player) state() const;
 
     /// Frames and queues a packet for this player's client.
     void deliver(Opcode opcode, const(ubyte)[] body_);
@@ -777,7 +777,7 @@ final class Map : MotionWorld
             foreach (v; at(slot).viewers)
             {
                 auto who = at(v).player;
-                const guid = who.character.guid;
+                const guid = who.state.guid;
                 if (guid == owner)
                 {
                     UpdateData own;
@@ -816,7 +816,7 @@ final class Map : MotionWorld
     {
         if (world is null)
             return;
-        const faction = world.groupViewerFaction(object.guid, object.fields, who.character);
+        const faction = world.groupViewerFaction(object.guid, object.fields, who.state);
         if (!faction && !reset)
             return;
         uint adjusted(size_t, uint value) const { return faction ? faction : value; }
@@ -827,7 +827,7 @@ final class Map : MotionWorld
 
     package(dmangos.world) void refreshReplicaGroupFactions(Inhabitant who)
     {
-        const slot = slotFor(who.character.guid);
+        const slot = slotFor(who.state.guid);
         if (slot == uint.max)
             return;
         auto known = borrowList();
@@ -875,7 +875,7 @@ final class Map : MotionWorld
         auto personal = cast(PerViewer) object;
         if (personal is null || (!always && !personal.personalized))
             return;
-        const viewer = who.character.guid;
+        const viewer = who.state.guid;
         auto view = ViewerAdjust(personal, viewer, world is null ? 0 : world.groupIdOf(viewer));
         bool differs = always;
         foreach (slot; personal.personalSlots)
@@ -894,15 +894,15 @@ final class Map : MotionWorld
      */
     void playerChanged(Inhabitant who)
     {
-        const slot = slotFor(who.character.guid);
+        const slot = slotFor(who.state.guid);
         if (slot == uint.max || at(slot).replicatedTo.length == 0)
             return;
-        const slots = who.character.changedStrangerSlots;
+        const slots = who.state.changedStrangerSlots;
         if (slots.length == 0)
             return;
-        const bytes = encodePlayerSlots(who.character, slots);
+        const bytes = encodePlayerSlots(who.state, slots);
         foreach (peer; at(slot).replicatedTo)
-            replicator.values(peer, id, who.character.guid, bytes);
+            replicator.values(peer, id, who.state.guid, bytes);
     }
 
     /**
@@ -964,7 +964,7 @@ final class Map : MotionWorld
         const slot = slotFor(unit);
         if (slot == uint.max || at(slot).player is null)
             return true;
-        return (spawnPhases(creature) & at(slot).player.character.phaseMask) != 0;
+        return (spawnPhases(creature) & at(slot).player.state.phaseMask) != 0;
     }
 
     /// Whether `guid` is a creature or game object of the world database (a game master's too), not a summon or a pet.
@@ -1219,7 +1219,7 @@ final class Map : MotionWorld
     /// What `who` sees is worked out again (it died, or came back to life: spirit healers come or go).
     void refreshVisibility(Inhabitant who)
     {
-        const slot = slotFor(who.character.guid);
+        const slot = slotFor(who.state.guid);
         if (slot != uint.max && at(slot).player !is null)
             updateVisibility(who);
     }
@@ -1276,30 +1276,30 @@ final class Map : MotionWorld
      */
     private bool objectVisibleTo(uint slot, const MapObject object, const Inhabitant who, bool replica) const
     {
-        if (!questSpawnVisible(who.character, object.guid))
+        if (!questSpawnVisible(who.state, object.guid))
             return false;
         enum uint spiritHealer = imported!"dmangos.world.creatures.npchandlers".NpcFlag.spiritHealer, spiritGuide = imported!"dmangos.world.creatures.npchandlers".NpcFlag.spiritGuide;
         if (concealedTraps.length && object.guid in concealedTraps)
-            return seesTrap(who.character, object.guid, object.position);
+            return seesTrap(who.state, object.guid, object.position);
         if (replica)
         {
             // Another node's player: as a player here would be seen.
             auto copy = cast(const Replica) object;
             if (copy !is null && copy.fieldsOf.type == TypeId.player)
-                return playerSees(viewOf(who.character), viewOf(copy.guid, copy.fieldsOf),
-                    () => factsOf(who.character.guid, copy.guid, copy.position));
+                return playerSees(viewOf(who.state), viewOf(copy.guid, copy.fieldsOf),
+                    () => factsOf(who.state.guid, copy.guid, copy.position));
             return true;
         }
         if (auto creature = cast(const Creature) object)
         {
-            if ((creature.template_.npcFlags & (spiritHealer | spiritGuide)) && who.character.deathState == DeathState.alive)
+            if ((creature.template_.npcFlags & (spiritHealer | spiritGuide)) && who.state.deathState == DeathState.alive)
                 return false;
             // An invisible creature (a ghost of a quest, an unseen spirit): only to who sees through it, or a game master.
             import dmangos.world.spells.ids : AuraType;
 
             if (creature.auras.has(AuraType.modInvisibility)
-                    && !who.character.hasFlag(imported!"dmangos.world.character.player".PlayerFlags.gm))
-                return who.character.auras.seesThroughInvisibility(creature.auras);
+                    && !who.state.hasFlag(imported!"dmangos.world.character.player".PlayerFlags.gm))
+                return who.state.auras.seesThroughInvisibility(creature.auras);
             return true;
         }
         return true;
@@ -1316,7 +1316,7 @@ final class Map : MotionWorld
     {
         if (!at(viewer).oneWay && !at(seen).oneWay)
             return true; // the common case, from the map's own memory (`playerSees` would say so too)
-        const a = at(viewer).player.character, b = at(seen).player.character;
+        const a = at(viewer).player.state, b = at(seen).player.state;
         return playerSees(viewOf(a), viewOf(b), () => factsOf(a.guid, b.guid, b.position));
     }
 
@@ -1354,8 +1354,8 @@ final class Map : MotionWorld
                 if (auto trap = findObject(guid))
                     updateObjectVisibility(trap);
             foreach (who; playersNow())
-                if (hiddenByAura(who.character) || at(slotFor(who.character.guid)).farSeeing
-                        || who.character.values.get!PLAYER_FARSIGHT)
+                if (hiddenByAura(who.state) || at(slotFor(who.state.guid)).farSeeing
+                        || who.state.values.get!PLAYER_FARSIGHT)
                     updateVisibility(who);
         }
         ticking_ = true;
@@ -1441,9 +1441,9 @@ final class Map : MotionWorld
      */
     void removeForMigration(Inhabitant who, ushort next)
     {
-        const guid = who.character.guid;
+        const guid = who.state.guid;
         const slot = slotFor(guid);
-        auto placeholder = new Replica(guid, next, encodePlayerState(who.character, serverTime()));
+        auto placeholder = new Replica(guid, next, encodePlayerState(who.state, serverTime()));
         foreach (k; knownOf(slot, true) ~ knownOf(slot, false))
             unsee(slot, k);
         clearInterest(slot);
@@ -1475,7 +1475,7 @@ final class Map : MotionWorld
      */
     void addMigrated(Inhabitant who, const(ulong)[] known)
     {
-        const guid = who.character.guid;
+        const guid = who.state.guid;
         bool[ulong] knows;
         foreach (k; known)
             knows[k] = true;
@@ -1499,16 +1499,16 @@ final class Map : MotionWorld
         else
             slot = newEntity(Entity(guid, who));
         players ~= slot;
-        place(slot, who.character.position);
-        at(slot).visibilityAt = who.character.position;
-        updateInterest(slot, who.character.position); // for peers, and for unloading idle cells
+        place(slot, who.state.position);
+        at(slot).visibilityAt = who.state.position;
+        updateInterest(slot, who.state.position); // for peers, and for unloading idle cells
         const time = serverTime();
 
         // Players in sight: each pair gets what it does not have.
         bool[uint] inSight;
         UpdateData received;
         MapObject[] personalAfter; // shown with a view of their own, after their create blocks
-        foreach (o; playerSlotsNear(who.character.position, settings.visibilityDistance))
+        foreach (o; playerSlotsNear(who.state.position, settings.visibilityDistance))
         {
             if (o == slot)
                 continue;
@@ -1516,7 +1516,7 @@ final class Map : MotionWorld
             inSight[o] = true;
             see(slot, o);
             see(o, slot);
-            if (other.character.guid !in knows)
+            if (other.state.guid !in knows)
                 received.append(other.appearanceFor(who, time));
             if (o !in sawReplica)
                 deliverUpdate(other, who.appearanceFor(other, time));
@@ -1531,7 +1531,7 @@ final class Map : MotionWorld
             }
 
         // Objects in sight.
-        foreach (o; objectSlotsNear(who.character.position, settings.visibilityDistance, true))
+        foreach (o; objectSlotsNear(who.state.position, settings.visibilityDistance, true))
         {
             auto object = at(o).object;
             if (!objectVisibleTo(o, object, who, at(o).replica))
@@ -1563,7 +1563,7 @@ final class Map : MotionWorld
             const s = slotFor(k);
             if (s != uint.max && s in inSight)
                 continue;
-            if (s != uint.max || !questSpawnVisible(who.character, k))
+            if (s != uint.max || !questSpawnVisible(who.state, k))
                 gone ~= k;
             else
                 at(slot).lingering ~= k;
@@ -2731,7 +2731,7 @@ final class Map : MotionWorld
         const slot = slotFor(guid);
         if (slot == uint.max)
             return false;
-        at_ = at(slot).player !is null ? at(slot).player.character.position : at(slot).object.position;
+        at_ = at(slot).player !is null ? at(slot).player.state.position : at(slot).object.position;
         return true;
     }
 
@@ -2814,14 +2814,14 @@ final class Map : MotionWorld
         auto combatant = unitOf(who);
         if (!combatant)
             return;
-        const atNow = who.character.position;
+        const atNow = who.state.position;
         auto known = borrowList();
         scope (exit)
             giveBackList(known);
         knownInto(slot, false, known);
         foreach (k; known)
         {
-            if (who.character is null)
+            if (who.state is null)
                 return; // a notice can move the player to another node
             if (!entities.holds(k) || at(k).object is null)
                 continue; // gone as an earlier one acted
@@ -2936,9 +2936,9 @@ final class Map : MotionWorld
 
     /// Puts a player on the map, and introduces it to everyone in sight.
     void add(Inhabitant who, bool shipsShown = false)
-    in (find(who.character.guid) is null, "a player is on a map once")
+    in (find(who.state.guid) is null, "a player is on a map once")
     {
-        const guid = who.character.guid;
+        const guid = who.state.guid;
         auto slot = slotFor(guid);
         if (slot != uint.max) // a replica of it (it was simulated elsewhere): the player takes its slot
         {
@@ -2955,7 +2955,7 @@ final class Map : MotionWorld
         else
             slot = newEntity(Entity(guid, who));
         players ~= slot;
-        place(slot, who.character.position);
+        place(slot, who.state.position);
         updateVisibility(who);
         replicatePlayer(who);
         if (!shipsShown) // the session showed them already, before the player's own create block
@@ -3004,9 +3004,9 @@ final class Map : MotionWorld
 
     /// Takes a player off the map; those who saw it are told to destroy it.
     void remove(Inhabitant who)
-    in (find(who.character.guid) !is null, "only a player on the map can leave it")
+    in (find(who.state.guid) !is null, "only a player on the map can leave it")
     {
-        const guid = who.character.guid;
+        const guid = who.state.guid;
         const slot = slotFor(guid);
         clearInterest(slot);
         foreach (peer; at(slot).replicatedTo)
@@ -3028,10 +3028,10 @@ final class Map : MotionWorld
 
     /// After a player moved: updates its cell, and visibility if it moved far enough.
     void relocated(Inhabitant who)
-    in (find(who.character.guid) !is null)
+    in (find(who.state.guid) !is null)
     {
-        const slot = slotFor(who.character.guid);
-        const position = who.character.position;
+        const slot = slotFor(who.state.guid);
+        const position = who.state.position;
         if (place(slot, position))
             replicatePlayer(who);
         if (distanceSquared(at(slot).visibilityAt, position) >= settings.relocationLimit ^^ 2)
@@ -3048,12 +3048,12 @@ final class Map : MotionWorld
     /// ditto
     void sendToWatchers(Inhabitant from, Opcode opcode, const(ubyte)[] body_, bool includeSelf = false)
     {
-        const slot = slotFor(from.character.guid);
+        const slot = slotFor(from.state.guid);
         if (slot != uint.max && at(slot).replicatedTo.length)
         {
-            const motion = encodeMotion(from.character.motionForOthers(serverTime()));
+            const motion = encodeMotion(from.state.motionForOthers(serverTime()));
             foreach (peer; at(slot).replicatedTo)
-                replicator.move(peer, id, from.character.guid, cast(ushort) opcode, body_, motion);
+                replicator.move(peer, id, from.state.guid, cast(ushort) opcode, body_, motion);
         }
         if (includeSelf)
             from.deliver(opcode, body_);
@@ -3065,7 +3065,7 @@ final class Map : MotionWorld
     /// Each player that sees `from`, without making a list of them.
     void forEachWatcher(const Inhabitant from, scope void delegate(Inhabitant watcher) each)
     {
-        const slot = slotFor(from.character.guid);
+        const slot = slotFor(from.state.guid);
         if (slot == uint.max)
             return;
         foreach (v; at(slot).viewers)
@@ -3076,7 +3076,7 @@ final class Map : MotionWorld
     Inhabitant[] seenBy(const Inhabitant viewer)
     {
         Inhabitant[] found;
-        const slot = slotFor(viewer.character.guid);
+        const slot = slotFor(viewer.state.guid);
         if (slot != uint.max)
             foreach (k; at(slot).known)
                 if (auto p = at(k).player)
@@ -3088,7 +3088,7 @@ final class Map : MotionWorld
     Inhabitant[] watchers(const Inhabitant from)
     {
         Inhabitant[] found;
-        const slot = slotFor(from.character.guid);
+        const slot = slotFor(from.state.guid);
         if (slot != uint.max)
             foreach (v; at(slot).viewers)
                 found ~= at(v).player;
@@ -3140,7 +3140,7 @@ final class Map : MotionWorld
         foreach (key; cellKeysNear(center, range))
             if (const list = key in cellLists)
                 foreach (slot; list.players)
-                    if (distanceSquared(center, entities.at(slot).player.character.position) <= range ^^ 2)
+                    if (distanceSquared(center, entities.at(slot).player.state.position) <= range ^^ 2)
                         found ~= slot;
     }
 
@@ -3243,8 +3243,8 @@ private:
     {
         if (replicator is null)
             return;
-        const slot = slotFor(who.character.guid);
-        replicateSlot(slot, at(slot).cell, () => encodePlayerState(who.character, serverTime()));
+        const slot = slotFor(who.state.guid);
+        replicateSlot(slot, at(slot).cell, () => encodePlayerState(who.state, serverTime()));
     }
 
     /// Replicas of what is in `slot` for the peers that want `cell`, and removals for the others.
@@ -3291,7 +3291,7 @@ private:
         const known = e.replicatedTo.canFind(peer);
         if (known && !refresh)
             return;
-        const state = e.player !is null ? encodePlayerState(e.player.character, serverTime())
+        const state = e.player !is null ? encodePlayerState(e.player.state, serverTime())
             : encodeState(source, serverTime());
         if (!known)
             e.replicatedTo ~= peer;
@@ -3302,7 +3302,7 @@ private:
     private ulong ownershipOf(uint slot)
     {
         auto player = at(slot).player;
-        return player is null || player.character is null ? 0 : player.character.ownership;
+        return player is null || player.state is null ? 0 : player.state.ownership;
     }
 
     private bool hasCasterReplica(ulong guid, ushort peer) const
@@ -3477,23 +3477,23 @@ private:
     {
         import dmangos.world.objects.updatefields : PLAYER_FARSIGHT;
 
-        const target = who.character.values.get!PLAYER_FARSIGHT;
+        const target = who.state.values.get!PLAYER_FARSIGHT;
         far = false;
-        if (target == 0 || target == who.character.guid)
-            return who.character.position;
+        if (target == 0 || target == who.state.guid)
+            return who.state.position;
         const slot = slotFor(target);
         if (slot == uint.max)
         {
-            const viewer = slotFor(who.character.guid);
+            const viewer = slotFor(who.state.guid);
             if (viewer != uint.max && at(viewer).eyeGuid == target && clockMs < at(viewer).eyeUntil)
             {
                 far = true;
                 return at(viewer).eye;
             }
-            return who.character.position;
+            return who.state.position;
         }
         far = true;
-        return at(slot).player !is null ? at(slot).player.character.position : at(slot).object.position;
+        return at(slot).player !is null ? at(slot).player.state.position : at(slot).object.position;
     }
 
     /// Keep interest at the last eye position while its replica arrives at this node.
@@ -3510,7 +3510,7 @@ private:
     /// Where the player in `slot` sees from (`eyeOf`, as of its last `updateVisibility`).
     private Position sightOf(uint slot)
     {
-        return at(slot).farSeeing ? at(slot).eye : at(slot).player.character.position;
+        return at(slot).farSeeing ? at(slot).eye : at(slot).player.state.position;
     }
 
     /// Whether the player in `viewer` sees as far as `position` (`visibilityDistance` from where it sees from).
@@ -3522,11 +3522,11 @@ private:
     /// Who sees whom, for every player near `who`, both ways.
     void updateVisibility(Inhabitant who)
     {
-        const slot = slotFor(who.character.guid);
+        const slot = slotFor(who.state.guid);
         bool far;
         bool symmetric;
         const eye = updateEye(who, slot, far, symmetric);
-        updateInterest(slot, who.character.position); // for peers, and for unloading idle cells
+        updateInterest(slot, who.state.position); // for peers, and for unloading idle cells
 
         // Who is in sight: sets kept by the map (their memory reused), emptied again on the way out. Not
         // reentered: nothing it calls updates another player's visibility.
@@ -3544,7 +3544,7 @@ private:
             import std.algorithm.mutation : SwapStrategy, remove;
 
             at(slot).lingering = at(slot).lingering.remove!((ulong g) {
-                if (questSpawnVisible(who.character, g))
+                if (questSpawnVisible(who.state, g))
                     return false;
                 gone ~= g;
                 return true;
@@ -3567,20 +3567,20 @@ private:
     {
         import dmangos.world.objects.updatefields : PLAYER_FARSIGHT;
 
-        const guid = who.character.guid;
-        at(slot).visibilityAt = who.character.position;
+        const guid = who.state.guid;
+        at(slot).visibilityAt = who.state.position;
         const eye = eyeOf(who, far);
         at(slot).farSeeing = far;
         at(slot).eye = eye;
         if (far)
         {
-            const target = who.character.values.get!PLAYER_FARSIGHT;
+            const target = who.state.values.get!PLAYER_FARSIGHT;
             if (slotFor(target) != uint.max)
                 retainEye(guid, target, eye);
         }
         else
             at(slot).eyeGuid = 0;
-        const oneWay = seenOneWay(who.character, far);
+        const oneWay = seenOneWay(who.state, far);
         const turned = oneWay != at(slot).oneWay;
         if (turned)
         {
@@ -3600,11 +3600,11 @@ private:
      */
     private void updatePlayerSight(Inhabitant who, uint slot, Position eye, bool far, bool symmetric, uint time, ref ulong[] gone)
     {
-        const guid = who.character.guid;
+        const guid = who.state.guid;
         auto near = borrowList();
         scope (exit)
             giveBackList(near);
-        playerSlotsInto(who.character.position, settings.visibilityDistance, near);
+        playerSlotsInto(who.state.position, settings.visibilityDistance, near);
         // What `who` sees is near its eye; who sees `who`, near where it stands (the same, unless far-seeing).
         auto seenNear = near;
         if (far)
@@ -3664,12 +3664,12 @@ private:
             iSeeIt(o, iSee);
             if (!far) // the same players see `who`
                 itSeesMe(o, symmetric ? iSee : !at(o).known[slot] && (!at(o).farSeeing
-                    || inSightOf(o, who.character.position)) && playerSeesSlot(o, slot));
+                    || inSightOf(o, who.state.position)) && playerSeesSlot(o, slot));
         }
         if (far)
             foreach (o; near)
                 if (o != slot)
-                    itSeesMe(o, !at(o).known[slot] && (!at(o).farSeeing || inSightOf(o, who.character.position))
+                    itSeesMe(o, !at(o).known[slot] && (!at(o).farSeeing || inSightOf(o, who.state.position))
                         && playerSeesSlot(o, slot));
         if (!received.empty)
             deliverUpdate(who, received);
@@ -3704,7 +3704,7 @@ private:
                 if (at(v).player !is null)
                     watching ~= v;
             foreach (v; watching)
-                if (!(far || at(v).farSeeing ? inSightOf(v, who.character.position) : inSight[v] != 0)
+                if (!(far || at(v).farSeeing ? inSightOf(v, who.state.position) : inSight[v] != 0)
                         || !playerSeesSlot(v, slot))
                     forgetMe(v);
         }
@@ -3764,7 +3764,7 @@ private:
     package(dmangos.world) ulong[] objectsKnownTo(Inhabitant who)
     {
         ulong[] guids;
-        const slot = slotFor(who.character.guid);
+        const slot = slotFor(who.state.guid);
         if (slot != uint.max)
             foreach (k; at(slot).known)
                 if (at(k).object !is null)
@@ -3853,7 +3853,7 @@ version (unittest)
             player = new Player(c, abilities, world, client, testItemGuids());
         }
 
-        @property const(Player) character() const
+        @property const(Player) state() const
         {
             return player;
         }
@@ -5072,7 +5072,7 @@ unittest
     moved();
     assert(monster.ai.currentVictim == 0, "as spawned: no fight");
     escortee.factionTemplate = context.client.factionTemplates.lookup(escortFaction); // a script's escort faction
-    escortee.totemOwner = anduin.session.character.guid;
+    escortee.totemOwner = anduin.session.state.guid;
     moved();
     assert(monster.ai.currentVictim == 0, "proximity does not draw aggro on a totem");
     escortee.totemOwner = 0;

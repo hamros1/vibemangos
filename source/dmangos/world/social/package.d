@@ -154,9 +154,9 @@ final class Contacts
         import dmangos.world.character : Character;
 
         if (auto other = players.onlinePlayer(guid))
-            if (other.character !is null && (!other.character.gmTagOn || me.isStaff))
+            if (other.state !is null && (!other.state.gmTagOn || me.isStaff))
             {
-                const c = other.character;
+                const c = other.state;
                 const status = c.hasFlag(PlayerFlags.afk) ? FriendStatus.afk
                     : c.hasFlag(PlayerFlags.dnd) ? FriendStatus.dnd : FriendStatus.online;
                 return FriendInfo(status, c.data.zone, c.data.level, c.data.classId);
@@ -293,7 +293,7 @@ final class Contacts
             return;
         const info = online ? friendInfoOfSelf() : FriendInfo.init;
         foreach (session; players.onlinePlayers)
-            if (session !is me && session.character !is null)
+            if (session !is me && session.state !is null)
                 session.contacts.friendNews(me.player.guid, online, info);
         if (context.cluster.announceFriendElsewhere !is null)
             context.cluster.announceFriendElsewhere(me.player.guid, online, info.status, info.area, info.level, info.classId);
@@ -421,7 +421,7 @@ unittest
     assert(refused.length == 1 && refused[0].opcode == Opcode.SMSG_MESSAGECHAT && refused[0].body_[0] == ChatType.CHAT_MSG_IGNORED);
     assert(jaina.read().length == 0, "she hears nothing");
     anduin.write(Opcode.CMSG_GROUP_INVITE, ClientGroupName("jaina"));
-    assert(context.groups.invitationOf(jaina.session.character.guid) is null, "no invitation");
+    assert(context.groups.invitationOf(jaina.session.state.guid) is null, "no invitation");
 
     // His list after a login of his own: she is there, online.
     anduin.write(Opcode.CMSG_FRIEND_LIST, null);

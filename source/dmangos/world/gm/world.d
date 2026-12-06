@@ -1006,7 +1006,7 @@ unittest
     anduin.read();
     auto map = context.map(0);
     auto keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
-    auto victim = cast(Player) anduin.session.character;
+    auto victim = cast(Player) anduin.session.state;
 
     // Nothing selected.
     gm.say(".kill");
@@ -1016,7 +1016,7 @@ unittest
     gm.say(".npc select");
     {
         const said = systemMessages(gm.read());
-        const chosen = (cast(Player) gm.session.character).values.get!UNIT_FIELD_TARGET;
+        const chosen = (cast(Player) gm.session.state).values.get!UNIT_FIELD_TARGET;
         assert(chosen != 0 && cast(Creature) map.findObject(chosen) !is null);
         assert(said.length == 1 && said[0].canFind("Set selection to "));
     }
@@ -1083,7 +1083,7 @@ unittest
     assert(systemMessages(gm.read()) == [ChatColor.sky ~ "Damage immunity: on for Anduin.|r"]);
     assert(systemMessages(anduin.read()) == [ChatColor.green ~ "Varian turned on Damage immunity.|r"]);
     const health = victim.values.get!UNIT_FIELD_HEALTH;
-    anduin.session.inWorld.unit.spellHitBy(keeper.guid, 50);
+    anduin.session.character.unit.spellHitBy(keeper.guid, 50);
     assert(victim.values.get!UNIT_FIELD_HEALTH == health);
     gm.say(".cheat casttime on");
     gm.say(".cheat status");
@@ -1280,7 +1280,7 @@ unittest
     auto db = newDatabase();
     auto context = newCreationContext(db);
     auto gm = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f), AccountLevel.gameMaster);
-    auto session = gm.session.inWorld;
+    auto session = gm.session.character;
     const guid = makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn);
     auto npc = context.map(0).creatureAt(guid);
     const faction = npc.values.get!UNIT_FIELD_FACTIONTEMPLATE;

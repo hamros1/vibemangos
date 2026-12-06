@@ -515,7 +515,7 @@ private final class NpcSweeper
         // An interrupt (Counterspell) at the player: a mage, casting at the caster as it is cast.
         const interrupts = s.hasEffect(SpellEffect.interruptCast);
         auto hero = player(guid, takesMana || interrupts ? 8 : 1, level, heroAt);
-        auto me = hero.session.inWorld;
+        auto me = hero.session.character;
         const speedSlack = context.config.movementSpeedSlack;
         scope (exit) context.config.movementSpeedSlack = speedSlack;
         if (pullsPlayer)
@@ -1185,7 +1185,7 @@ private final class NpcSweeper
         w.context.clock = () => *clock;
         auto client = loggedIn(w.context, w.db, guid, format!"Npcsweep%s"(guid), at, AccountLevel.player, 1, 0, level,
             (ref CharacterData c) { c.classId = classId; });
-        auto me = cast(Player) client.session.character;
+        auto me = cast(Player) client.session.state;
         foreach (power; 0 .. 5)
             me.values.set!UNIT_FIELD_POWER1(power, me.values.get!UNIT_FIELD_MAXPOWER1(power));
         // Health enough to live through an elite's blow: a spell's aura after its damage (Mortal Strike's, War
@@ -1198,7 +1198,7 @@ private final class NpcSweeper
             hardy.id = uint.max - 1;
             hardy.effect[0] = SpellEffect.applyAura;
             hardy.casting.applyAuraName[0] = AuraType.modIncreaseHealth;
-            client.session.inWorld.auras.add(makeAura(&hardy, guid, level, -1, true, [500_000, 0, 0]));
+            client.session.character.auras.add(makeAura(&hardy, guid, level, -1, true, [500_000, 0, 0]));
         }
         me.values.set!UNIT_FIELD_HEALTH(me.values.get!UNIT_FIELD_MAXHEALTH);
         client.read();

@@ -425,7 +425,7 @@ unittest
     context.data.spells.spells[trinket] = use;
     context.data.items.edit(itemSword).details.spells[0].id = trinket;
     auto client = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
-    auto me = client.session.inWorld;
+    auto me = client.session.character;
     client.session.gatewayHome = SimulationOwner(3, 1);
     auto sword = me.player.inventory[cast(ubyte) inventorySlotBag0, cast(ubyte) equipmentSlotMainhand];
     if (sword is null)

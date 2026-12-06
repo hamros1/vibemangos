@@ -94,7 +94,7 @@ unittest
     }
 
     assert(chews(10) == [], "not eating");
-    auto session = eater.session.inWorld;
+    auto session = eater.session.character;
     session.auras.add(makeAura(food, session.player.guid, 10, 60_000, true, [10, 0, 0]));
     assert(chews(5) == [406], "it chews at the heartbeat");
     assert(chews(10) == [406, 406], "every five seconds");
@@ -115,13 +115,13 @@ unittest
     auto miner = loggedIn(context, db, 7, "Varian", here, AccountLevel.player, raceHuman, mapEasternKingdoms, 10);
     miner.read();
     enum uint players = 1, monsters = 8;
-    const own = miner.session.character.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+    const own = miner.session.state.values.get!UNIT_FIELD_FACTIONTEMPLATE;
     context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
         [[own, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, monsters, 0, players, 0, 0, 0,
         0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
     auto guard = creatureBeside(context, 1501, 90101, 14);
     assert(!guard.ai.inCombat);
-    auto session = miner.session.inWorld;
+    auto session = miner.session.character;
     session.spells.castSpell(opening, SpellTargets(TargetFlags.self, 0), true, 0);
     assert(guard.ai.inCombat && guard.ai.threatOf(session.player.guid) >= 0, "the enemy near comes");
 }
@@ -134,7 +134,7 @@ unittest
     auto vessel = scripted(context, 11885, SpellEffect.dummy, "spell_capture_treant", AuraType.none, ImplicitTarget.unit);
     auto druid = loggedIn(context, db, 7, "Varian", here, AccountLevel.player, raceHuman, mapEasternKingdoms, 40);
     druid.read();
-    auto session = druid.session.inWorld;
+    auto session = druid.session.character;
     auto wrong = creatureBeside(context, 7808, 90102); // a wildkin
     auto treant = creatureBeside(context, 7584, 90103);
     assert(session.spells.castSpell(vessel, SpellTargets(TargetFlags.unit, wrong.guid), true, 0) == SpellCastResult.badTargets);
@@ -177,7 +177,7 @@ unittest
         scripted(context, curse, SpellEffect.applyAura, "", AuraType.dummy, ImplicitTarget.enemy);
     auto hero = loggedIn(context, db, 7, "Varian", here, AccountLevel.player, raceHuman, mapEasternKingdoms, 45);
     hero.read();
-    auto session = hero.session.inWorld;
+    auto session = hero.session.character;
     auto jammalan = creatureBeside(context, 5710, 90105);
     session.auras.add(makeAura(hex, jammalan.guid, 54, 10_000, false, [0, 0, 0]));
     session.auras.removeAura(session.player.auras.find(12479));
@@ -204,7 +204,7 @@ unittest
         scripted(context, shape, SpellEffect.applyAura, "", AuraType.transform, ImplicitTarget.caster, 0, 15838);
     auto hero = loggedIn(context, db, 7, "Varian", here, AccountLevel.player, raceHuman, mapEasternKingdoms, 20);
     hero.read();
-    auto session = hero.session.inWorld;
+    auto session = hero.session.character;
     ref v = session.player.values;
     const own = v.get!UNIT_FIELD_NATIVEDISPLAYID;
     session.spells.castSpell(trap, SpellTargets(TargetFlags.self, 0), true, 0);
@@ -229,7 +229,7 @@ unittest
     auto orb = scripted(context, 16739, SpellEffect.applyAura, "spell_orb_of_deception", AuraType.transform);
     auto hero = loggedIn(context, db, 7, "Varian", here, AccountLevel.player, raceHuman, mapEasternKingdoms, 20);
     hero.read();
-    auto session = hero.session.inWorld;
+    auto session = hero.session.character;
     ref v = session.player.values;
     v.set!UNIT_FIELD_NATIVEDISPLAYID(49u); // a human man
     v.set!UNIT_FIELD_DISPLAYID(49u);
@@ -255,7 +255,7 @@ unittest
     scripted(context, 21058, SpellEffect.dummy, "");
     auto hunter = loggedIn(context, db, 7, "Thrall", here, AccountLevel.player, raceOrc, mapEasternKingdoms, 60);
     hunter.read();
-    auto session = hunter.session.inWorld;
+    auto session = hunter.session.character;
     ref v = session.player.values;
     const top = v.get!UNIT_FIELD_MAXPOWER1(Power.mana);
     assert(top > 0, "a hunter has mana");
@@ -289,9 +289,9 @@ unittest
     hero.read();
     auto map = context.map(mapEasternKingdoms);
     auto boss = creatureBeside(context, 11583, 90106);
-    boss.ai.attackedBy(hero.session.inWorld.unit, map);
-    boss.ai.damageTaken(hero.session.inWorld.unit, 100);
-    const guid = hero.session.character.guid;
+    boss.ai.attackedBy(hero.session.character.unit, map);
+    boss.ai.damageTaken(hero.session.character.unit, 100);
+    const guid = hero.session.state.guid;
     const before = boss.ai.threatOf(guid);
     assert(before > 0);
     boss.ai.spellEffectScript(hate, 0, guid, 0);
@@ -311,8 +311,8 @@ unittest
     auto raider = w.character(115, "Raider", classWarriorId, 20, []);
     auto map = w.context.map(0);
     auto outrunner = map.creatureAt(w.enemy(tank, 485));
-    auto netted = tank.session.inWorld.unit;
-    auto other = raider.session.inWorld.unit;
+    auto netted = tank.session.character.unit;
+    auto other = raider.session.character.unit;
     outrunner.ai.attackedBy(netted, map);
     outrunner.ai.damageTaken(netted, 200);
     outrunner.ai.damageTaken(other, 150);
@@ -338,13 +338,13 @@ unittest
     hero.read();
     auto map = context.map(mapEasternKingdoms);
     auto guardian = creatureBeside(context, 16384, 90108);
-    ref v = hero.session.inWorld.player.values;
+    ref v = hero.session.character.player.values;
     const health = v.get!UNIT_FIELD_HEALTH;
-    guardian.ai.castFor(map, 28265, hero.session.character.guid, true);
+    guardian.ai.castFor(map, 28265, hero.session.state.guid, true);
     assert(v.get!UNIT_FIELD_HEALTH < health, "without its script it strikes");
     v.set!UNIT_FIELD_HEALTH(health);
     context.data.spellScriptNames[28265] = "spell_scourge_strike";
-    guardian.ai.castFor(map, 28265, hero.session.character.guid, true);
+    guardian.ai.castFor(map, 28265, hero.session.state.guid, true);
     assert(v.get!UNIT_FIELD_HEALTH == health, "a player passed over");
 }
 
@@ -371,7 +371,7 @@ unittest
 
     auto hero = loggedIn(context, db, 7, "Varian", here, AccountLevel.player, raceHuman, mapEasternKingdoms, 20);
     hero.read();
-    auto session = hero.session.inWorld;
+    auto session = hero.session.character;
     session.spells.castSpell(fish, SpellTargets(TargetFlags.self, 0), true, 0);
     size_t surprises;
     foreach (surprise; DeviateFish.surprises)
@@ -434,7 +434,7 @@ private bool silithidEggRollsItsSummons()
         egg.miscValue[i] = i == 1 ? common : rare;
     }
     context.data.spells.spells[egg.id] = egg;
-    auto session = player.session.inWorld;
+    auto session = player.session.character;
     foreach (_; 0 .. 24)
         session.spells.castSpell(egg.id in context.data.spells.spells, SpellTargets(TargetFlags.self, 0), true, 0);
 
@@ -471,7 +471,7 @@ private bool fireworkStartsAtItsLauncher()
     spell.miscValue = [1, rocket, 0];
     context.data.spells.spells[spell.id] = spell;
     context.data.spellScriptObjects[spell.id] = [SpellScriptObject(launcher, 0)];
-    player.session.inWorld.spells.castSpell(spell.id in context.data.spells.spells, SpellTargets(TargetFlags.self, 0), true, 0);
+    player.session.character.spells.castSpell(spell.id in context.data.spells.spells, SpellTargets(TargetFlags.self, 0), true, 0);
     foreach (creature; map.creaturesNear(object.position, 1))
         if (creature.spawn.entry == rocket)
             return true;

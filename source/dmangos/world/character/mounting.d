@@ -197,7 +197,7 @@ unittest
         GameObjectSpawn(91002, 9102, 0, -8950, -131, 83.53f)];
 
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
-    auto me = anduin.session.inWorld;
+    auto me = anduin.session.character;
     me.player.spells ~= [bolt, banner];
     auto map = context.map(0);
     auto loot = context.objectFactory.make(context.data.gameObjectSpawns[$ - 2]);

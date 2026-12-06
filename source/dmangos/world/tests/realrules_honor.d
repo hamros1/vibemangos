@@ -18,7 +18,7 @@ import dmangos.world.objects.updatefields;
 /// `entry` spawned two yards east of `who`.
 private Creature spawnNear(ref RealWorld w, ref TestClient who, uint entry)
 {
-    auto me = cast(Player) who.session.character;
+    auto me = cast(Player) who.session.state;
     auto at = me.position;
     at.x += 2;
     auto creature = w.context.summonCreature(w.context.map(0), entry, at, TempSpawnType.manual, 0, 0);
@@ -38,7 +38,7 @@ unittest
     auto w = RealWorld.make();
     auto human = w.character(201, "Victor", classWarriorId, 60, []);
     auto orc = w.character(202, "Victim", classWarriorId, 60, [], raceOrc);
-    auto killer = cast(Character) human.session.inWorld, victim = cast(Character) orc.session.inWorld;
+    auto killer = cast(Character) human.session.character, victim = cast(Character) orc.session.character;
     killer.honor.rewardForPlayer(victim, 1);
     assert(killer.player.values.get!PLAYER_FIELD_THIS_WEEK_CONTRIBUTION == 198);
     killer.honor.rewardForPlayer(victim, 1);
@@ -78,9 +78,9 @@ unittest
     enum uint bootyBay = 21;
     auto w = RealWorld.make();
     auto orc = w.character(203, "Pirate", classWarriorId, 60, [], raceOrc);
-    auto me = cast(Player) orc.session.character;
+    auto me = cast(Player) orc.session.state;
     const before = me.reputation.standingWith(bootyBay);
-    orc.session.inWorld.looting.rewardAtKill(spawnNear(w, orc, 2548));
+    orc.session.character.looting.rewardAtKill(spawnNear(w, orc, 2548));
     assert(me.reputation.standingWith(bootyBay) - before == 5);
 }
 
@@ -102,9 +102,9 @@ unittest
     first.write(Opcode.CMSG_GROUP_INVITE, ClientGroupName("mate"));
     second.write(Opcode.CMSG_GROUP_ACCEPT, null);
     assert(w.context.groups.of(204) !is null && w.context.groups.of(204) is w.context.groups.of(205));
-    auto a = cast(Player) first.session.character, b = cast(Player) second.session.character;
+    auto a = cast(Player) first.session.state, b = cast(Player) second.session.state;
     const beforeA = a.reputation.standingWith(bootyBay), beforeB = b.reputation.standingWith(bootyBay);
-    first.session.inWorld.looting.rewardAtKill(spawnNear(w, first, 2548));
+    first.session.character.looting.rewardAtKill(spawnNear(w, first, 2548));
     assert(a.reputation.standingWith(bootyBay) - beforeA == 25);
     assert(b.reputation.standingWith(bootyBay) - beforeB == 25);
 }

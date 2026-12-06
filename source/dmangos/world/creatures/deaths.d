@@ -155,9 +155,9 @@ final class DeadCreatures
             return;
         foreach (guid; loot.owners.byKey)
             if (auto session = world.onlinePlayer(guid))
-                if (session.character !is null && session.currentMap is map && !session.transferring)
+                if (session.state !is null && session.currentMap is map && !session.transferring)
                 {
-                    const progress = session.character.progress(session.secondsInWorld());
+                    const progress = session.state.progress(session.secondsInWorld());
                     env.worldDatabase.saveProgress(progress);
                 }
     }
@@ -300,7 +300,7 @@ final class DeadCreatures
         if (creature.petOwner)
         {
             if (auto owner = world.onlinePlayer(creature.petOwner))
-                if (owner.character !is null)
+                if (owner.state !is null)
                     owner.pets.corpseGone(creature);
             return;
         }

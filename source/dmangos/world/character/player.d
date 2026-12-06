@@ -2266,7 +2266,7 @@ unittest
     auto context = newCreationContext(db);
     auto rexxar = loggedIn(context, db, 7, "Rexxar", Position(-8949.95f, -132.49f, 83.53f), AccountLevel.player,
         raceOrc); // a hunter: mana
-    auto me = cast(Player) rexxar.session.character;
+    auto me = cast(Player) rexxar.session.state;
     const full = me.manaRegenPerSecond();
     assert(full > 0);
     me.manaSpent();

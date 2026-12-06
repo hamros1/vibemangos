@@ -44,7 +44,7 @@ private const(SpellInfo)* spellOf(ref RealWorld w, uint id)
 private void pass(ref RealWorld w, ref TestClient who, Duration elapsed)
 {
     w.now += elapsed;
-    who.session.inWorld.update(elapsed);
+    who.session.character.update(elapsed);
     w.context.map(0).update(elapsed);
 }
 
@@ -58,7 +58,7 @@ private void passSteps(ref RealWorld w, ref TestClient who, Duration elapsed)
 /// A level 60 warlock (`guid`), with the demon of `summon` out.
 private Creature warlockWith(ref RealWorld w, ref TestClient who, uint summon)
 {
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     me.spells.castSpell(spellOf(w, summon), SpellTargets(TargetFlags.self, 0), true, 0);
     who.read();
     auto pet = me.pets.ownPet;
@@ -70,7 +70,7 @@ private Creature warlockWith(ref RealWorld w, ref TestClient who, uint summon)
 /// A level 60 hunter's pet: a Stonetusk Boar tamed.
 private Creature tamed(ref RealWorld w, ref TestClient who)
 {
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     auto at = me.player.position;
     at.y -= 3;
     auto beast = w.context.summonCreature(w.context.map(0), stonetuskBoar, at, TempSpawnType.manual, 0, 0);
@@ -85,7 +85,7 @@ private Creature tamed(ref RealWorld w, ref TestClient who)
 /// The talent (a rank of one) learned: its passive aura on the owner; the pet's stats follow at its next tick.
 private void talent(ref RealWorld w, ref TestClient who, uint id)
 {
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     me.talents.applyPassive(spellOf(w, id));
     assert(me.player.auras.find(id) !is null, format!"talent %s on"(id));
     pass(w, who, 100.msecs);
@@ -94,7 +94,7 @@ private void talent(ref RealWorld w, ref TestClient who, uint id)
 /// The aura of `id` off the character.
 private void drop(ref RealWorld w, ref TestClient who, uint id)
 {
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     while (auto aura = me.player.auras.find(id))
         me.auras.removeAura(aura);
     pass(w, who, 100.msecs);
@@ -103,7 +103,7 @@ private void drop(ref RealWorld w, ref TestClient who, uint id)
 /// A kobold in front of `who` with health enough for a test's blows, its creature.
 private Creature foe(ref RealWorld w, ref TestClient who)
 {
-    who.session.inWorld.player.movement.position.orientation = 0;
+    who.session.character.player.movement.position.orientation = 0;
     auto c = cast(Creature) w.context.map(0).findObject(w.enemy(who));
     c.values.set!UNIT_FIELD_MAXHEALTH(1_000_000u);
     c.values.set!UNIT_FIELD_HEALTH(1_000_000u);
@@ -233,7 +233,7 @@ private void equip(ref TestClient who, uint entry)
     import dmangos.world.core.defines : inventorySlotBag0;
     import dmangos.world.session.packets : ClientItemPos;
 
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     foreach (skill; [45u, 46, 226]) // bows, guns, crossbows
         me.player.setSkill(skill, 300, 300);
     me.player.refreshChances(me.env.worldData);
@@ -287,7 +287,7 @@ unittest
     // An orc warlock's Command (20575) on its voidwalker's melee (18727's "Damage increased by 0%").
     auto orc = w.character(3, "Ner'zhul", classWarlock, 60, [], raceOrc);
     auto voidwalker = warlockWith(w, orc, summonVoidwalker);
-    assert(orc.session.inWorld.player.auras.find(20575) !is null, "Command, the orc's");
+    assert(orc.session.character.player.auras.find(20575) !is null, "Command, the orc's");
     assert(isClose(voidwalker.fighter.damageDone[0], 1.05f), format!"5%% more: %s"(voidwalker.fighter.damageDone[0]));
 }
 
@@ -387,7 +387,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto warlock = w.character(1, "Gul'dan", classWarlock, 60, []);
-        auto me = warlock.session.inWorld;
+        auto me = warlock.session.character;
         if (with_)
             talent(w, warlock, 18696);
         auto imp = warlockWith(w, warlock, summonImp);
@@ -489,7 +489,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto warlock = w.character(1, "Gul'dan", classWarlock, 60, []);
-        auto me = warlock.session.inWorld;
+        auto me = warlock.session.character;
         if (with_)
             talent(w, warlock, 18756);
         auto succubus = warlockWith(w, warlock, summonSuccubus);
@@ -534,7 +534,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto warlock = w.character(1, "Gul'dan", classWarlock, 60, []);
-        auto me = warlock.session.inWorld;
+        auto me = warlock.session.character;
         if (with_)
             talent(w, warlock, 18707);
         auto voidwalker = warlockWith(w, warlock, summonVoidwalker);
@@ -566,7 +566,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto warlock = w.character(1, "Gul'dan", classWarlock, 60, []);
-        auto me = warlock.session.inWorld;
+        auto me = warlock.session.character;
         talent(w, warlock, 23825);
         const shadowBefore = me.player.values.get!UNIT_FIELD_RESISTANCES(5);
         auto demon = warlockWith(w, warlock, summon);
@@ -611,7 +611,7 @@ unittest
     enum uint soulLink = 19028, linked = 25228;
     auto w = RealWorld.make();
     auto warlock = w.character(1, "Gul'dan", classWarlock, 60, [soulLink]);
-    auto me = warlock.session.inWorld;
+    auto me = warlock.session.character;
     auto voidwalker = warlockWith(w, warlock, summonVoidwalker);
     w.now += 2.seconds;
     assert(w.castAt(warlock, soulLink, voidwalker.guid) == imported!"dmangos.world.spells.casting".SpellCastResult.ok);
@@ -645,7 +645,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto warlock = w.character(1, "Gul'dan", classWarlock, 60, [demonicSacrifice]);
-        auto me = warlock.session.inWorld;
+        auto me = warlock.session.character;
         auto demon = warlockWith(w, warlock, row[0]);
         w.now += 2.seconds;
         assert(w.castAt(warlock, demonicSacrifice, demon.guid) == imported!"dmangos.world.spells.casting".SpellCastResult.ok);
@@ -808,7 +808,7 @@ unittest
     enum uint spiritBond = 24529;
     auto w = RealWorld.make();
     auto hunter = w.character(1, "Rexxar", classHunter, 60, [], raceDwarf);
-    auto me = hunter.session.inWorld;
+    auto me = hunter.session.character;
     talent(w, hunter, 20895);
     auto beast = tamed(w, hunter);
     pass(w, hunter, 1.seconds);
@@ -884,7 +884,7 @@ unittest
             import dmangos.world.session.packets : ClientSetAmmo;
 
             enum uint roughArrow = 2512;
-            hunter.session.inWorld.storeLoot(roughArrow, 200, 0, false);
+            hunter.session.character.storeLoot(roughArrow, 200, 0, false);
             hunter.write(Opcode.CMSG_SET_AMMO, ClientSetAmmo(roughArrow));
             hunter.read();
         }
@@ -919,7 +919,7 @@ private void flagBoth(ref TestClient a, ref TestClient b)
 {
     import dmangos.world.core.defines : UnitFlags;
 
-    foreach (who; [a.session.inWorld.player, b.session.inWorld.player])
+    foreach (who; [a.session.character.player, b.session.character.player])
         who.values.set!UNIT_FIELD_FLAGS(who.values.get!UNIT_FIELD_FLAGS | UnitFlags.pvp);
 }
 
@@ -933,7 +933,7 @@ unittest
     auto w = RealWorld.make();
     auto warlock = w.character(11, "Gul'dan", classWarlock, 60, []);
     auto succubus = warlockWith(w, warlock, summonSuccubus);
-    auto at = warlock.session.inWorld.player.position;
+    auto at = warlock.session.character.player.position;
     at.x += 3;
     auto boar = w.context.summonCreature(w.context.map(0), stonetuskBoar, at, TempSpawnType.manual, 0, 0);
     assert(boar !is null && boar.template_.creatureType == 1, "a beast");
@@ -956,8 +956,8 @@ unittest
     auto orc = w.character(13, "Grunt", classWarlock, 60, [], raceOrc);
     flagBoth(hunter, orc);
     assert(pet.ai.currentVictim == 0);
-    dealDamage(UnitRef.of(orc.session.inWorld), UnitRef.of(hunter.session.inWorld), 50, Blow.spell(0));
-    assert(pet.ai.currentVictim == orc.session.inWorld.player.guid, "the pet attacks who struck its owner");
+    dealDamage(UnitRef.of(orc.session.character), UnitRef.of(hunter.session.character), 50, Blow.spell(0));
+    assert(pet.ai.currentVictim == orc.session.character.player.guid, "the pet attacks who struck its owner");
 }
 
 /// A duelist's pet striking the last blow ends the duel as its owner's would: the loser lives (audit 2026-12-01, R11).
@@ -972,7 +972,7 @@ unittest
     auto warlock = w.character(14, "Gul'dan", classWarlock, 60, []);
     auto imp = warlockWith(w, warlock, summonImp);
     auto rival = w.character(15, "Medivh", classWarlock, 60, []);
-    auto me = warlock.session.inWorld, them = rival.session.inWorld;
+    auto me = warlock.session.character, them = rival.session.character;
     foreach (pair; [[me, them], [them, me]]) // a duel under way, each the other's opponent
     {
         auto d = new DuelState;
@@ -1033,7 +1033,7 @@ unittest
     flagBoth(owner, orc);
     imp.values.set!UNIT_FIELD_FLAGS(imp.values.get!UNIT_FIELD_FLAGS | imported!"dmangos.world.core.defines".UnitFlags.pvp);
     const client = w.context.clientData;
-    auto a = ally.session.inWorld, o = orc.session.inWorld, me = owner.session.inWorld;
+    auto a = ally.session.character, o = orc.session.character, me = owner.session.character;
     assert(!canAttack(a.melee.relatingNow(), imp.ai.relatingOf(), client), "an ally may not attack the pet");
     assert(!canAttack(imp.ai.relatingOf(), a.melee.relatingNow(), client), "nor the pet the ally");
     assert(canAttack(o.melee.relatingNow(), imp.ai.relatingOf(), client), "an enemy may");
@@ -1057,10 +1057,10 @@ unittest
     auto warlock = w.character(24, "Gul'dan", classWarlock, 60, [], raceOrc);
     auto imp = warlockWith(w, warlock, summonImp);
     auto shaman = w.character(25, "Thrall", classShaman, 60, [chainHeal], raceOrc);
-    auto me = warlock.session.inWorld;
+    auto me = warlock.session.character;
     imp.values.set!UNIT_FIELD_HEALTH(1u);
     me.player.values.set!UNIT_FIELD_HEALTH(me.player.values.get!UNIT_FIELD_MAXHEALTH - 100);
-    shaman.session.inWorld.player.values.set!UNIT_FIELD_POWER1(0, 10_000u);
+    shaman.session.character.player.values.set!UNIT_FIELD_POWER1(0, 10_000u);
     w.now += 2.seconds;
     assert(w.castAt(shaman, chainHeal, me.player.guid) == imported!"dmangos.world.spells.casting".SpellCastResult.ok);
     pass(w, shaman, 3.seconds);

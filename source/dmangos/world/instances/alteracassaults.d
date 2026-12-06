@@ -72,7 +72,7 @@ mixin template ValleyAssaults()
             auto member = cast(Character) copy.onlinePlayerOf(who);
             if (member is null)
                 return;
-            if (deploy(copy, side, Column.infantry, member.character.position))
+            if (deploy(copy, side, Column.infantry, member.state.position))
             {
                 const mine = mineSupplies[side][side] >= 280 ? side : 1 - side;
                 mineSupplies[side][mine] -= mine == side ? 280 : 70;
@@ -263,7 +263,7 @@ mixin template ValleyAssaults()
         {
             auto beast = map.creatureAt(capturedMount[who]);
             auto handler = cast(Character) copy.onlinePlayerOf(who);
-            if (who !in copy.members || handler is null || !handler.character.alive || beast is null || !beast.alive
+            if (who !in copy.members || handler is null || !handler.state.alive || beast is null || !beast.alive
                 || handler.scriptHooks.questStatusOf(stableQuest[copy.members[who].team]) != QuestProgress.incomplete)
                 clearCaptured(copy, who);
         }

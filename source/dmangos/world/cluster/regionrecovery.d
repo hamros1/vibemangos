@@ -317,10 +317,10 @@ final class RegionRecoverer
                 actors ~= snapshot;
             }
         if (auto session = world.onlinePlayer(player))
-            if (session.character !is null && session.currentMap is map && !session.transferring)
+            if (session.state !is null && session.currentMap is map && !session.transferring)
             {
                 session.quests.save();
-                const progress = session.character.progress(session.secondsInWorld());
+                const progress = session.state.progress(session.secondsInWorld());
                 env.worldDatabase.saveProgress(progress);
             }
         const state = QuestActorCheckpoint(map.id, creature.guid, root.home, player, env.unixTime,
@@ -416,7 +416,7 @@ final class RegionRecoverer
             foreach (who; where.playersNow())
                 if (auto session = cast(Character) who)
                 {
-                    const progress = who.character.progress(session.secondsInWorld());
+                    const progress = who.state.progress(session.secondsInWorld());
                     env.worldDatabase.saveProgress(progress);
                 }
             world.settleWrites();

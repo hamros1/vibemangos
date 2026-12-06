@@ -48,7 +48,7 @@ unittest
     enum uint mountainBoar = 1190;
     auto boar = cast(Creature) w.context.map(0).findObject(w.enemy(low, mountainBoar));
     assert(boar.template_.detection == 18);
-    auto who = low.session.inWorld.unit;
+    auto who = low.session.character.unit;
     boar.values.set!UNIT_FIELD_LEVEL(1u);
     assert(boar.ai.aggroRangeFor(who) == 18, "the same level: its detection range");
     boar.values.set!UNIT_FIELD_LEVEL(11u);
@@ -57,7 +57,7 @@ unittest
     assert(boar.ai.aggroRangeFor(who) == 45, "59 levels above: the 45 yard cap");
     auto high = w.character(2, "Hero", classWarriorId, 60, []);
     boar.values.set!UNIT_FIELD_LEVEL(10u);
-    assert(boar.ai.aggroRangeFor(high.session.inWorld.unit) == 5, "50 levels below: melee range");
+    assert(boar.ai.aggroRangeFor(high.session.character.unit) == 5, "50 levels below: melee range");
 }
 
 /// The leash: a creature chases 11 s up to level 29, 12 s from 30, 13 s from 40, 14 s from 45 and 15 s from 50.
@@ -98,7 +98,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto c = w.character(1, "Delver", classWarriorId, 60, []);
-    auto me = c.session.inWorld;
+    auto me = c.session.character;
     // The Deadmines, Wailing Caverns, Shadowfang Keep, Ragefire Chasm, Blackfathom Deeps, the Stockade.
     static immutable uint[6] dungeons = [36, 43, 33, 389, 48, 34];
     bool enter(uint mapId)
@@ -144,7 +144,7 @@ unittest
     auto her = cast(Creature) map.findObject(w.enemy(hero, surena));
     her.tick(map, 100);
     assert(her.auras.find(frostArmor) !is null, "no Frost Armor from her addon");
-    auto player = hero.session.inWorld;
+    auto player = hero.session.character;
     assert(player.player.auras.find(chill) is null);
     MeleeDamage d;
     d.attacker = player.player.guid;
@@ -191,24 +191,24 @@ unittest
         foreach (c; [&human, &friend, &orc])
             c.read();
     }
-    const hider = human.session.inWorld.player.guid;
+    const hider = human.session.character.player.guid;
     settle();
-    assert(map.knownTo(orc.session.inWorld.player.guid).canFind(hider), "the orc does not see the human at all");
+    assert(map.knownTo(orc.session.character.player.guid).canFind(hider), "the orc does not see the human at all");
     assert(w.cast_(human, lesserInvisibility) == imported!"dmangos.world.spells.casting".SpellCastResult.ok);
     settle();
-    assert(human.session.inWorld.player.auras.find(lesserInvisibility) !is null, "not invisible");
-    assert(!map.knownTo(orc.session.inWorld.player.guid).canFind(hider), "the orc sees the invisible human");
-    assert(map.knownTo(friend.session.inWorld.player.guid).canFind(hider), "its own side lost the invisible human");
+    assert(human.session.character.player.auras.find(lesserInvisibility) !is null, "not invisible");
+    assert(!map.knownTo(orc.session.character.player.guid).canFind(hider), "the orc sees the invisible human");
+    assert(map.knownTo(friend.session.character.player.guid).canFind(hider), "its own side lost the invisible human");
     {
         import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
-        auto seeker = orc.session.inWorld;
+        auto seeker = orc.session.character;
         seeker.spells.castSpell(w.context.data.spells.spell(detectLesser), SpellTargets(TargetFlags.self,
             seeker.player.guid), true, 0); // a warlock's, given to the orc
     }
     settle();
-    assert(orc.session.inWorld.player.auras.find(detectLesser) !is null, "no Detect Lesser Invisibility");
-    assert(map.knownTo(orc.session.inWorld.player.guid).canFind(hider), "Detect Lesser Invisibility does not see it");
+    assert(orc.session.character.player.auras.find(detectLesser) !is null, "no Detect Lesser Invisibility");
+    assert(map.knownTo(orc.session.character.player.guid).canFind(hider), "Detect Lesser Invisibility does not see it");
 }
 
 /**
@@ -230,7 +230,7 @@ unittest
     auto map = w.context.map(0);
     auto it = cast(Creature) map.findObject(w.enemy(rogue, lookout));
     it.tick(map, 100);
-    auto me = rogue.session.inWorld;
+    auto me = rogue.session.character;
     me.spells.castSpell(w.context.data.spells.spell(stealth), SpellTargets(TargetFlags.self, me.player.guid), true, 0);
     assert(me.player.auras.find(stealth) !is null, "not stealthed");
     rogue.read();
@@ -276,7 +276,7 @@ unittest
     auto it = cast(Creature) map.findObject(w.enemy(walker, lookout));
     it.tick(map, 100);
     map.spawnPhaseMasks = [makeGuid(highGuidOf(it.guid), counterOf(it.guid)): 2u];
-    auto me = walker.session.inWorld;
+    auto me = walker.session.character;
     auto at = it.position;
     at.x += 3 * cos(at.orientation);
     at.y += 3 * sin(at.orientation);

@@ -468,7 +468,7 @@ unittest
     auto jaina = loggedIn(context, db, 8, "Jaina", Position(-8939, -140, 83));
     anduin.read();
     jaina.read();
-    auto a = cast(Player) anduin.session.character, j = cast(Player) jaina.session.character;
+    auto a = cast(Player) anduin.session.state, j = cast(Player) jaina.session.state;
     const mailbox = makeGuid(HighGuid.gameObject, 32349, 26880);
     assert(cast(GameObject) context.map(0).findObject(mailbox) !is null);
     ItemPosCount[] dest;
@@ -602,7 +602,7 @@ unittest
     auto jaina = loggedIn(context, db, 8, "Jaina", Position(-8939, -140, 83));
     anduin.read();
     jaina.read();
-    auto a = cast(Player) anduin.session.character, j = cast(Player) jaina.session.character;
+    auto a = cast(Player) anduin.session.state, j = cast(Player) jaina.session.state;
     const mailbox = makeGuid(HighGuid.gameObject, 32349, 26880);
     assert(cast(GameObject) context.map(0).findObject(mailbox) !is null);
     a.receive(Copper(100));

@@ -293,7 +293,7 @@ final class Chat
         WhoEntry[] candidates;
         foreach (who; players.onlinePlayers)
         {
-            const p = who.character;
+            const p = who.state;
             candidates ~= WhoEntry(p.data.name, guildOf(p.data.guid), p.data.level, p.data.classId, p.data.race, p.data.zone,
                 cast(uint) env.clientData.teamForRace(p.data.race), who.security, p.data.gender);
         }
@@ -323,7 +323,7 @@ final class Chat
 
         // A player emote normally gets its speaker from the name cache. Its emote formatter uses the bare name.
         foreach (who; me.map.near(me.player.position, range))
-            if (const speaker = copy.foreignChatName(who.character.guid, me.player.guid))
+            if (const speaker = copy.foreignChatName(who.state.guid, me.player.guid))
                 who.deliver(chatPacket(ChatType.CHAT_MSG_TEXT_EMOTE, language, me.player.guid, speaker ~ " " ~ text,
                     me.player.chatTag));
             else
@@ -422,7 +422,7 @@ final class Chat
         auto copy = me.battlefield.current();
         const crossRealm = copy !is null && copy.crossRealm;
         if (const target = crossRealm ? copy.memberSession(request.target) : players.onlinePlayer(request.target))
-            targetName = target.character.name;
+            targetName = target.state.name;
         else if (auto creature = cast(Creature) me.map.findObject(request.target))
         {
             targetName = creature.template_.name;
@@ -441,7 +441,7 @@ final class Chat
         // chat line verbatim, allowing the foreign sender's realm to appear without changing the name cache.
         foreach (who; me.map.near(me.player.position, range))
         {
-            const viewer = who.character.guid;
+            const viewer = who.state.guid;
             const foreignTarget = copy.foreignChatName(viewer, request.target);
             const name = foreignTarget.length ? foreignTarget : targetName;
             if (const speaker = copy.foreignChatName(viewer, me.player.guid))

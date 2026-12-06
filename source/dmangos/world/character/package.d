@@ -482,10 +482,10 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
         return connection.latencyMs;
     }
 
-    /// The connection's protocol state.
-    @property WorldState state() const
+    /// Where its connection is: the character screen, in the world, elsewhere (`WorldState`).
+    @property WorldState worldState() const
     {
-        return connection.state;
+        return connection.worldState;
     }
 
     /// Whether the connection is closing.
@@ -500,8 +500,8 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
         return connection.home;
     }
 
-    /// The character being played, if any.
-    @property const(Player) character() const
+    /// Its state (its `Player`), if it is in the world.
+    @property const(Player) state() const
     {
         return player;
     }
@@ -516,9 +516,9 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
     /// 0 for a stranger, 1 for a group member, or the substituted faction plus 2.
     uint appearanceKind(const Inhabitant viewer) const
     {
-        if (!groups.sameGroup(player.guid, viewer.character.guid))
+        if (!groups.sameGroup(player.guid, viewer.state.guid))
             return 0;
-        const faction = context.groupViewerFaction(player.guid, player.values, viewer.character);
+        const faction = context.groupViewerFaction(player.guid, player.values, viewer.state);
         return faction ? faction + 2 : 1;
     }
 
@@ -1103,14 +1103,14 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
         // Each way only where the client has the other (a ghost may see the living that do not see it).
         Viewer viewOf(const Inhabitant other)
         {
-            return groups.sameGroup(player.guid, other.character.guid) ? Viewer.groupMate : Viewer.stranger;
+            return groups.sameGroup(player.guid, other.state.guid) ? Viewer.groupMate : Viewer.stranger;
         }
         foreach (watcher; map.watchers(this))
             deliverUpdate(watcher, player.groupView(viewOf(watcher),
-                context.groupViewerFaction(player.guid, player.values, watcher.character)));
+                context.groupViewerFaction(player.guid, player.values, watcher.state)));
         foreach (seen; map.seenBy(this))
-            deliverUpdate(this, seen.character.groupView(viewOf(seen),
-                context.groupViewerFaction(seen.character.guid, seen.character.values, player)));
+            deliverUpdate(this, seen.state.groupView(viewOf(seen),
+                context.groupViewerFaction(seen.state.guid, seen.state.values, player)));
         if (env.settings.allowTwoSideInteractionGroup)
             map.refreshReplicaGroupFactions(this);
     }
@@ -1296,7 +1296,7 @@ private:
         bool[Viewer.max + 1] isBuilt;
         if (!transferring)
             map.forEachWatcher(this, (Inhabitant watcher) {
-            const view = groups.sameGroup(player.guid, watcher.character.guid) ? Viewer.groupMate
+            const view = groups.sameGroup(player.guid, watcher.state.guid) ? Viewer.groupMate
                 : Viewer.stranger;
             if (!isBuilt[view])
             {
@@ -1308,7 +1308,7 @@ private:
             if (packet.body_.length)
             {
                 imported!"dmangos.world.core.map".deliverBuilt(watcher, packet);
-                if (const faction = context.groupViewerFaction(player.guid, player.values, watcher.character))
+                if (const faction = context.groupViewerFaction(player.guid, player.values, watcher.state))
                     if (player.values.slotChanged(UNIT_FIELD_FACTIONTEMPLATE))
                         deliverUpdate(watcher, player.groupView(view, faction));
             }
@@ -1378,7 +1378,7 @@ version (unittest)
 
     private bool pvpFlagged(TestClient c)
     {
-        return (c.session.inWorld.player.values.get!UNIT_FIELD_FLAGS & UnitFlags.pvp) != 0;
+        return (c.session.character.player.values.get!UNIT_FIELD_FLAGS & UnitFlags.pvp) != 0;
     }
 }
 
@@ -1388,7 +1388,7 @@ unittest
     auto db = newDatabase();
     auto context = newCreationContext(db);
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(0, 0, 0));
-    auto me = anduin.session.inWorld;
+    auto me = anduin.session.character;
     anduin.write(Opcode.CMSG_TOGGLE_PVP, null);
     assert(pvpFlagged(anduin) && me.pvp.hasPlayerFlag(PlayerFlagsPvP.desired));
     anduin.write(Opcode.CMSG_TOGGLE_PVP, [ubyte(0)]);
@@ -1411,18 +1411,18 @@ unittest
     context.config.gameType = 0; // a normal realm
     auto thrall = loggedIn(context, db, 9, "Thrall", Position(0, 0, 0), AccountLevel.player, raceOrc);
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(10, 0, 0));
-    thrall.session.inWorld.explorer.updateZone(zoneStormwind, zoneStormwind);
+    thrall.session.character.explorer.updateZone(zoneStormwind, zoneStormwind);
     assert(pvpFlagged(thrall), "an orc in Stormwind");
-    anduin.session.inWorld.explorer.updateZone(zoneStormwind, zoneStormwind);
+    anduin.session.character.explorer.updateZone(zoneStormwind, zoneStormwind);
     assert(!pvpFlagged(anduin), "a human at home");
-    thrall.session.inWorld.explorer.updateZone(zoneElwynn, zoneElwynn);
-    thrall.session.inWorld.pvp.update(300_000);
+    thrall.session.character.explorer.updateZone(zoneElwynn, zoneElwynn);
+    thrall.session.character.pvp.update(300_000);
     assert(pvpFlagged(thrall), "Alliance land flags him on a normal realm too");
-    thrall.session.inWorld.explorer.updateZone(zoneStranglethorn, zoneStranglethorn);
-    thrall.session.inWorld.pvp.update(300_000);
+    thrall.session.character.explorer.updateZone(zoneStranglethorn, zoneStranglethorn);
+    thrall.session.character.pvp.update(300_000);
     assert(!pvpFlagged(thrall), "contested land on a normal realm: off after five minutes");
 
-    auto me = anduin.session.inWorld;
+    auto me = anduin.session.character;
     me.explorer.updateZone(zoneStranglethorn, areaGurubashiArena);
     assert(me.pvp.isFreeForAll);
     me.explorer.updateArea(zoneStranglethorn);
@@ -1439,7 +1439,7 @@ unittest
     auto context = newCreationContext(db);
     auto thrall = loggedIn(context, db, 9, "Thrall", Position(0, 0, 0), AccountLevel.player, raceOrc);
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(2, 0, 0));
-    auto orc = thrall.session.inWorld, human = anduin.session.inWorld;
+    auto orc = thrall.session.character, human = anduin.session.character;
     assert(!canAttack(orc.melee.relatingNow(), human.melee.relatingNow(), context.client), "not flagged: not a target");
     anduin.write(Opcode.CMSG_TOGGLE_PVP, null);
     assert(canAttack(orc.melee.relatingNow(), human.melee.relatingNow(), context.client), "flagged: a target");
@@ -1464,7 +1464,7 @@ unittest
     auto context = newCreationContext(db, (ref WorldConfig settings) { settings.allowTwoSideInteractionGroup = true; });
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(0, 0, 0), AccountLevel.player);
     auto thrall = loggedIn(context, db, 9, "Thrall", Position(2, 0, 0), AccountLevel.player, raceOrc);
-    auto ally = anduin.session.inWorld, horde = thrall.session.inWorld;
+    auto ally = anduin.session.character, horde = thrall.session.character;
     enum uint original = 2, friendly = 1;
     horde.player.values.set!UNIT_FIELD_FACTIONTEMPLATE(original);
     ally.player.values.set!UNIT_FIELD_FACTIONTEMPLATE(friendly);
@@ -1498,8 +1498,8 @@ unittest
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(0, 0, 0));
     auto jaina = loggedIn(context, db, 8, "Jaina", Position(2, 0, 0));
     anduin.write(Opcode.CMSG_TOGGLE_PVP, null);
-    assert(pvpFlagged(anduin) && !pvpFlagged(jaina) && !anduin.session.inWorld.melee.inCombat);
-    jaina.session.inWorld.pvp.pvpAssisted(anduin.session.inWorld);
+    assert(pvpFlagged(anduin) && !pvpFlagged(jaina) && !anduin.session.character.melee.inCombat);
+    jaina.session.character.pvp.pvpAssisted(anduin.session.character);
     assert(pvpFlagged(jaina));
 }
 
@@ -1517,7 +1517,7 @@ unittest
     auto context = newCreationContext(db);
     auto thrall = loggedIn(context, db, 9, "Thrall", Position(0, 0, 0), AccountLevel.player, raceOrc, 0, 20);
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(2, 0, 0), AccountLevel.player, raceHuman, 0, 20);
-    auto orc = thrall.session.inWorld, human = anduin.session.inWorld;
+    auto orc = thrall.session.character, human = anduin.session.character;
     thrall.read();
 
     // Level 20 on level 20, no ranks (as rank 1): 24 at 19 by 41/24 a tenth up, 25.3: 25.
@@ -1544,7 +1544,7 @@ unittest
     }
     auto jaina = loggedIn(context, db, 8, "Jaina", Position(4, 0, 0), AccountLevel.player, raceHuman, 0, 20);
     anduin.read();
-    human.honor.playerKilledByMe(jaina.session.inWorld);
+    human.honor.playerKilledByMe(jaina.session.character);
     assert(!anduin.read().canFind!(p => p.opcode == Opcode.SMSG_PVP_CREDIT), "one's own side");
 
     // Saved and loaded again: the same.
@@ -1566,7 +1566,7 @@ unittest
     auto db = newDatabase();
     auto context = newCreationContext(db);
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(0, 0, 0));
-    auto me = anduin.session.inWorld;
+    auto me = anduin.session.character;
     me.honor.honorStored.storedRating = 5000; // rank 7: Sergeant, visual rank 3
     me.honor.update();
     assert(me.honor.honorRank.rank == 7 && me.honor.honorRank.visualRank == 3);
@@ -1633,7 +1633,7 @@ unittest
     anduin.read();
     auto victim = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
     victim.values.set!UNIT_FIELD_LEVEL(1u);
-    auto me = anduin.session.inWorld;
+    auto me = anduin.session.character;
     assert(me.spells.checkSkinning(victim.guid) == SpellCastResult.targetNotDead);
     victim.values.set!UNIT_FIELD_HEALTH(0u);
     me.looting.prepareBodyLoot(victim);
@@ -1671,7 +1671,7 @@ unittest
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     anduin.read();
     auto victim = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
-    auto me = anduin.session.inWorld;
+    auto me = anduin.session.character;
     me.spells.pickPocket(victim.guid);
     assert(victim.loot !is null && victim.loot.items.length == 1);
     bool response(ubyte expectedError)
@@ -1720,7 +1720,7 @@ unittest
     auto first = loggedIn(original, db, 7, "Anduin", position);
     auto creature = original.map(0).creatureAt(guid);
     creature.values.set!UNIT_FIELD_LEVEL(1u);
-    first.session.inWorld.spells.pickPocket(guid);
+    first.session.character.spells.pickPocket(guid);
     assert(creature.loot.gold == 0 && creature.loot.items.length == 2);
     const firstSlot = creature.loot.items[0].slot;
     const remainingSlot = creature.loot.items[1].slot;
@@ -1729,12 +1729,12 @@ unittest
 
     auto replacement = worker(2);
     auto second = loggedIn(replacement, db, 7, "Anduin", position);
-    second.session.inWorld.spells.pickPocket(guid);
+    second.session.character.spells.pickPocket(guid);
     auto restored = replacement.map(0).creatureAt(guid);
     assert(restored.loot.items[0].allowed.length == 0 && 7 in restored.loot.items[1].allowed);
     second.write(Opcode.CMSG_AUTOSTORE_LOOT_ITEM, ClientLootSlot(firstSlot));
     assert(db.itemRows.length == 1);
-    second.session.inWorld.spells.pickPocket(guid);
+    second.session.character.spells.pickPocket(guid);
     second.write(Opcode.CMSG_AUTOSTORE_LOOT_ITEM, ClientLootSlot(remainingSlot));
     assert(db.itemRows.length == 2);
     const restockAt = db.loadPickpocket(0, innkeeperSpawn).restockAt;
@@ -1742,7 +1742,7 @@ unittest
 
     auto restarted = worker(3);
     auto third = loggedIn(restarted, db, 7, "Anduin", position);
-    third.session.inWorld.spells.pickPocket(guid);
+    third.session.character.spells.pickPocket(guid);
     auto emptied = restarted.map(0).creatureAt(guid);
     assert(emptied.pocketsEmptied && emptied.pocketsRestockAt == restockAt);
     emptied.values.set!UNIT_FIELD_HEALTH(0u);
@@ -1770,7 +1770,7 @@ unittest
         EnchantmentEffect.init]; // +5 stamina
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     anduin.read();
-    auto me = cast() anduin.session.character;
+    auto me = cast() anduin.session.state;
     const before = me.stats.stats[Stat.stamina];
     auto shirt = me.inventory.create(itemShirt, 1);
     assert(shirt.values[ITEM_FIELD_RANDOM_PROPERTIES_ID] == 55 && shirt.enchantment(3) == 777, "of the property");
@@ -1799,7 +1799,7 @@ unittest
         EnchantmentEffect.init]; // +2 stamina
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     anduin.read();
-    auto me = anduin.session.inWorld;
+    auto me = anduin.session.character;
     auto shirt = me.player.inventory.create(itemShirt, 1);
     me.player.inventory.equip(4, shirt);
     me.flushInventory();
@@ -1842,7 +1842,7 @@ unittest
         auto c = loggedIn(context, db, 7 + level, "Sick", Position(-8949.95f, -132.49f, 83.53f),
             AccountLevel.player, 1, 0, level);
         c.read();
-        auto me = c.session.inWorld;
+        auto me = c.session.character;
         me.death.applyResurrectionSickness();
         auto aura = me.player.auras.find(15007);
         return aura is null ? 0 : cast(uint)(aura.maxDuration / 60_000);
@@ -1868,7 +1868,7 @@ unittest
     context.calendar.gameEvents.events[9] = GameEvent(9, ScheduleType.date, now + 3600, now + 7200, 1440, 60);
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     anduin.read();
-    auto me = anduin.session.inWorld;
+    auto me = anduin.session.character;
     ushort[] started, stopped;
     context.calendar.gameEvents.update(now, started, stopped);
     assert(!me.quests.inSeason(q), "out of season");
@@ -1901,18 +1901,18 @@ unittest
     auto jaina = loggedIn(context, db, 8, "Jaina", Position(-8947, -132.49f, 83.53f));
     anduin.read();
     jaina.read();
-    auto her = cast(Player) jaina.session.character;
-    jaina.session.inWorld.sufferDamage(UnitRef.init, 1_000_000, Blow.spell());
+    auto her = cast(Player) jaina.session.state;
+    jaina.session.character.sufferDamage(UnitRef.init, 1_000_000, Blow.spell());
     assert(her.deathState != DeathState.alive);
     jaina.read();
 
     enum uint resurrection = 97100;
     context.data.spells.spells[resurrection] = testSpell(resurrection, 18, ImplicitTarget.friend, 35);
-    anduin.session.inWorld.spells.castTriggeredAt(resurrection, her.guid);
+    anduin.session.character.spells.castTriggeredAt(resurrection, her.guid);
     assert(opcodesOf(jaina.read()).canFind(Opcode.SMSG_RESURRECT_REQUEST), "offered");
 
     ByteWriter w;
-    w.put(anduin.session.character.guid);
+    w.put(anduin.session.state.guid);
     w.put(ubyte(1));
     jaina.write(Opcode.CMSG_RESURRECT_RESPONSE, w.data);
     assert(her.deathState == DeathState.alive, "back");
@@ -1938,14 +1938,14 @@ unittest
     auto context = newCreationContext(db);
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     anduin.read();
-    auto me = cast(Player) anduin.session.character;
+    auto me = cast(Player) anduin.session.state;
     enum uint soulstone = 20707, rise = 3026;
     context.data.spells.spells[soulstone] = testSpell(soulstone, 6, ImplicitTarget.caster, 0);
     context.data.spells.spells.edit(soulstone).casting.applyAuraName[0] = AuraType.dummy;
     context.data.spells.spells[rise] = testSpell(rise, 94, ImplicitTarget.caster, 20);
-    anduin.session.inWorld.auras.add(makeAura(soulstone in context.data.spells.spells, me.guid, 1, -1, true, [0, 0, 0]));
+    anduin.session.character.auras.add(makeAura(soulstone in context.data.spells.spells, me.guid, 1, -1, true, [0, 0, 0]));
 
-    anduin.session.inWorld.sufferDamage(UnitRef.init, 1_000_000, Blow.spell());
+    anduin.session.character.sufferDamage(UnitRef.init, 1_000_000, Blow.spell());
     assert(me.deathState != DeathState.alive && me.values.get!PLAYER_SELF_RES_SPELL == rise, "offered its way back");
     anduin.read();
     anduin.write(Opcode.CMSG_SELF_RES, null);
@@ -1968,8 +1968,8 @@ unittest
         return;
     auto w = RealWorld.make();
     auto hunter = w.character(1, "Rexxar", cast(ubyte) 1, 60, []);
-    auto me = hunter.session.inWorld;
-    auto player = cast(Player) hunter.session.character;
+    auto me = hunter.session.character;
+    auto player = cast(Player) hunter.session.state;
     enum uint mountainBoar = 1190, skinning = 393;
     auto boar = cast(Creature) w.context.map(0).findObject(w.enemy(hunter, mountainBoar));
     assert(boar.template_.skinningLootId, "the boar has a skin");
@@ -2008,8 +2008,8 @@ unittest
         return;
     auto w = RealWorld.make();
     auto angler = w.character(1, "Nat", cast(ubyte) 1, 60, []);
-    auto me = angler.session.inWorld;
-    auto player = cast(Player) angler.session.character;
+    auto me = angler.session.character;
+    auto player = cast(Player) angler.session.state;
     enum uint fishing = 356, bobberEntry = 35591;
     const t = bobberEntry in w.context.data.gameObjectTemplates;
     assert(t !is null, "the fishing bobber");
@@ -2083,7 +2083,7 @@ unittest
         raceHuman, 0, 1, &setup);
     anduin.read();
     enum ubyte bag0 = inventorySlotBag0;
-    auto me = anduin.session.inWorld;
+    auto me = anduin.session.character;
     auto inventory = me.player.inventory;
     assert(inventory.equipped(equipmentSlotOffhand).guid == 501);
 
@@ -2126,7 +2126,7 @@ unittest
     client.say("One");
     client.say("Two");
     client.read();
-    auto previous = client.session.inWorld;
+    auto previous = client.session.character;
     const floodUntil = previous.chat.floodTime, countedAt = first.unixTime - 6;
     assert(previous.chat.floodLines == 2);
     previous.regenTimer.elapsed = 1500.msecs;
@@ -2143,8 +2143,8 @@ unittest
     previous.player.gmInvisible = true;
 
     previous.migrateTo(second.nodeId);
-    assert(relay.remote !is null && client.session.inWorld is null);
-    const current = relay.remote.inWorld;
+    assert(relay.remote !is null && client.session.character is null);
+    const current = relay.remote.character;
     assert(current.regenTimer.elapsed == 1500.msecs && current.restTimer.elapsed == 800.msecs);
     assert(current.player.restType == RestType.city && current.player.restCountedAt == countedAt);
     assert(current.explorer.zoneTimer.elapsed == 400.msecs && current.explorer.zoneUpdatePending && current.explorer.pendingZone == 1519);
@@ -2179,15 +2179,15 @@ unittest
     bool stalled = true;
     first.cluster.writesStalled = () => stalled;
     const queued = writer.statistics.waiting;
-    auto staying = client.session.inWorld;
+    auto staying = client.session.character;
 
     assert(!staying.migrateTo(second.nodeId), "the database is stalled: the move does not go on");
-    assert(relay.remote is null && client.session.inWorld is staying && staying.player !is null);
+    assert(relay.remote is null && client.session.character is staying && staying.player !is null);
     assert(writer.statistics.waiting == queued, "nothing of the move was done: not even its saves were queued");
 
     stalled = false;
     assert(staying.migrateTo(second.nodeId), "the database takes writes: the move goes on without waiting for them");
-    assert(client.session.inWorld is null && relay.remote is null, "left here; held there for its saves");
+    assert(client.session.character is null && relay.remote is null, "left here; held there for its saves");
     assert(writer.statistics.waiting > queued, "the player's saves are queued, not written");
     const writes = Character.migrationWrites(relay.lastState);
     assert(writes.writer == first.nodeId && writes.mark == writer.mark, "the next node waits for every write queued");
@@ -2197,7 +2197,7 @@ unittest
     foreach (_; 0 .. 200)
         if (!writer.writtenThrough(writes.mark))
             imported!"core.thread".Thread.sleep(imported!"core.time".msecs(10));
-    assert(relay.arriveHeld() && relay.remote.inWorld !is null, "its saves written, it arrives");
+    assert(relay.arriveHeld() && relay.remote.character !is null, "its saves written, it arrives");
 }
 
 /// A database read that fails as a player arrives from another node lets the account go, not a half-made session
@@ -2258,7 +2258,7 @@ unittest
         auto relay = new Capturing;
         first.playerRelay = second.playerRelay = relay;
         auto client = loggedIn(first, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
-        assert(client.session.inWorld.migrateTo(second.nodeId) && relay.state.length);
+        assert(client.session.character.migrateTo(second.nodeId) && relay.state.length);
         AuraRecord blessing;
         blessing.spell = 1243; // Power Word: Fortitude, saved before the move
         blessing.remaining = -1;
@@ -2272,12 +2272,12 @@ unittest
         if (!inWorld)
         {
             assert(!arriving.arrive(relay.state), "the character could not be read: it does not arrive");
-            assert(arriving.inWorld is null);
+            assert(arriving.character is null);
             continue;
         }
         const lefts = relay.lefts;
         assert(arriving.arrive(relay.state));
-        assert(arriving.inWorld is null && relay.lefts == lefts + 1, "in without its auras: it leaves at once");
+        assert(arriving.character is null && relay.lefts == lefts + 1, "in without its auras: it leaves at once");
         assert(db.auraRows[7] == [blessing], "and its saved auras stay as they were");
     }
 }

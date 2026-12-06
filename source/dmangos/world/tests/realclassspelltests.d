@@ -40,7 +40,7 @@ private uint[2][] spellLogs(ref TestClient who, ushort opcode)
 private void pass(ref RealWorld w, ref TestClient who, Duration elapsed)
 {
     w.now += elapsed;
-    who.session.inWorld.update(elapsed);
+    who.session.character.update(elapsed);
     w.context.map(0).update(elapsed);
 }
 
@@ -53,7 +53,7 @@ private Creature creatureOf(ref RealWorld w, ulong guid)
 /// An aura of the real spell `id` on the character, as its caster's (`stacks` times).
 private void giveAura(ref RealWorld w, ref TestClient who, uint id, int amount = 0, uint stacks = 1)
 {
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     foreach (_; 0 .. stacks)
         me.auras.add(makeAura(w.context.data.spells.spell(id), me.player.guid, 60, -1, true, [amount, 0, 0]));
 }
@@ -66,7 +66,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto mage = w.character(11, "Khadgar", PlayerClass.mage, 60, [7302, 11426, 6143, 6117]);
-    auto me = mage.session.inWorld;
+    auto me = mage.session.character;
     foreach (spell; [7302u, 11426u, 6143u])
     {
         assert(w.cast_(mage, spell) == SpellCastResult.ok);
@@ -85,7 +85,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto paladin = w.character(12, "Uther", PlayerClass.paladin, 60, [20375, 20271]);
-    auto me = paladin.session.inWorld;
+    auto me = paladin.session.character;
     me.player.movement.position.orientation = 0; // facing east, where the enemy stands
     uint[] damage;
     foreach (attempt; 0 .. 12)
@@ -112,7 +112,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto paladin = w.character(13, "Turalyon", PlayerClass.paladin, 60, [20473]);
-    auto me = paladin.session.inWorld;
+    auto me = paladin.session.character;
     giveAura(w, paladin, 20215);
     giveAura(w, paladin, 23434, 50); // Increased Critical Spell: half its heals crit
     bool manaBack;
@@ -138,7 +138,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto shaman = w.character(14, "Thrall", PlayerClass.paladin, 60, [331]); // (a human: a paladin who knows it)
-    auto me = shaman.session.inWorld;
+    auto me = shaman.session.character;
     giveAura(w, shaman, 29203, 6, 3);
     assert(me.player.auras.find(29203).stacks == 3);
     // Rank 1's 36 to 47 (33, 0.7 a level to level 5, and a die of 11), a crit half again: 18% more, never 6%.
@@ -174,7 +174,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto mage = w.character(15, "Rhonin", PlayerClass.mage, 60, [1463]);
-    auto me = mage.session.inWorld;
+    auto me = mage.session.character;
     assert(w.cast_(mage, 1463) == SpellCastResult.ok);
     const plain = me.player.auras.find(1463).amount[0];
     me.auras.removeAura(me.player.auras.find(1463));
@@ -198,7 +198,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto paladin = w.character(16, "Tirion", PlayerClass.paladin, 60, [20154]);
-    auto me = paladin.session.inWorld;
+    auto me = paladin.session.character;
     assert(me.player.inventory.equipped(equipmentSlotMainhand) is null, "(the test swings bare-handed)");
     me.player.movement.position.orientation = 0;
     giveAura(w, paladin, 24659, 17, 6);
@@ -236,7 +236,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto mage = w.character(17, "Modera", PlayerClass.mage, 60, [2136]);
-    auto me = mage.session.inWorld;
+    auto me = mage.session.character;
     me.player.movement.position.orientation = 0;
     bool mana;
     foreach (attempt; 0 .. 30)
@@ -291,7 +291,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(20, "Muisek", PlayerClass.hunter, 60, [], 3);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     const owlbeast = w.enemy(who, 2927), hogger = w.enemy(who, 448);
     assert(!me.spells.itemTargetAllowed(9618, owlbeast), "not at a live owlbeast");
     assert(!me.spells.itemTargetAllowed(9618, hogger) && !me.spells.itemTargetAllowed(9618, 0), "nor at another, nor at none");
@@ -334,7 +334,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto shaman = w.character(18, "Thrall", PlayerClass.shaman, 60, [8004, 331, 8042, 403], raceOrc);
-    auto me = shaman.session.inWorld;
+    auto me = shaman.session.character;
     auto caster = Caster.of(me);
     const spells = w.context.data.spells;
     assert(relicBonus(caster, spells.spell(8004), true) == 0, "none without the relic");
@@ -359,7 +359,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto priest = w.character(18, "Benedictus", PlayerClass.priest, 60, [15286, 589]);
-    auto me = priest.session.inWorld;
+    auto me = priest.session.character;
     me.player.movement.position.orientation = 0;
     const hogger = w.enemy(priest, 448);
     assert(w.castAt(priest, 15286, hogger) == SpellCastResult.ok);
@@ -380,7 +380,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto warlock = w.character(19, "Kanrethad", PlayerClass.warlock, 60, [689]);
-    auto me = warlock.session.inWorld;
+    auto me = warlock.session.character;
     me.player.movement.position.orientation = 0;
     giveAura(w, warlock, 18095);
     const hogger = w.enemy(warlock, 448);
@@ -415,7 +415,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto warrior = w.character(20, "Varok", PlayerClass.warrior, 60, [2457, 20230]);
-    auto me = warrior.session.inWorld;
+    auto me = warrior.session.character;
     me.player.movement.position.orientation = 0;
     const hogger = w.enemy(warrior, 448);
     assert(w.cast_(warrior, 2457) == SpellCastResult.ok); // Battle Stance, which it needs
@@ -446,7 +446,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto shaman = w.character(21, "Drekthar", PlayerClass.paladin, 60, [324]); // (a human: a paladin who knows it)
-    auto me = shaman.session.inWorld;
+    auto me = shaman.session.character;
     me.player.movement.position.orientation = 0;
     const hogger = w.enemy(shaman, 448);
     assert(w.cast_(shaman, 324) == SpellCastResult.ok);
@@ -477,7 +477,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto warlock = w.character(22, "Gul'dan", PlayerClass.warlock, 60, [1454]);
-    auto me = warlock.session.inWorld;
+    auto me = warlock.session.character;
     giveAura(w, warlock, 18183, 20);
     me.player.values.set!UNIT_FIELD_POWER1(Power.mana, 0u);
     const health = me.player.values.get!UNIT_FIELD_HEALTH;
@@ -493,7 +493,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto warlock = w.character(23, "Ner'zhul", PlayerClass.warlock, 60, [980]);
-    auto me = warlock.session.inWorld;
+    auto me = warlock.session.character;
     me.player.movement.position.orientation = 0;
     const hogger = w.enemy(warlock, 448);
     auto target = creatureOf(w, hogger);
@@ -512,7 +512,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto rogue = w.character(24, "Garona", PlayerClass.rogue, 60, [5277, 14185]);
-    auto me = rogue.session.inWorld;
+    auto me = rogue.session.character;
     assert(w.cast_(rogue, 5277) == SpellCastResult.ok);
     assert(!me.spells.spellIsReady(5277));
     w.now += 2.seconds;
@@ -528,7 +528,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto druid = w.character(25, "Malfurion", PlayerClass.paladin, 60, [9634, 5229]); // (a human: a paladin who knows them)
-    auto me = druid.session.inWorld;
+    auto me = druid.session.character;
     import std.format : format;
     const r = w.cast_(druid, 9634);
     assert(r == SpellCastResult.ok, format!"Dire Bear Form: %s"(r));
@@ -554,7 +554,7 @@ unittest
     if (w.context.client.spellCoefficients.length == 0)
         return; // no data/coefficients.csv: the 1.12 formula, tested with invented spells
     auto priest = w.character(30, "Faol", PlayerClass.priest, 60, [10894]);
-    auto me = priest.session.inWorld;
+    auto me = priest.session.character;
     giveAura(w, priest, 17150, 100);
     assert(me.spells.spellDamageBonus(w.context.data.spells.spell(25304), 4) == 81, "Frostbolt: 0.814");
     const kobold = w.enemy(priest);
@@ -567,7 +567,7 @@ unittest
     assert(pain.amount[0] == 142 + 16, format!"Shadow Word: Pain: 0.167 a tick: %s"(pain.amount[0]));
 
     auto paladin = w.character(31, "Alonsus", PlayerClass.paladin, 60, [635, 10329]);
-    auto pal = paladin.session.inWorld;
+    auto pal = paladin.session.character;
     giveAura(w, paladin, 7675, 100);
     assert(pal.spells.healingBonus(w.context.data.spells.spell(19968)) == 71, "Holy Light's heal: 0.714");
     assert(pal.spells.healingBonus(w.context.data.spells.spell(19982)) == 20, "rank 1's own: 0.205");
@@ -607,7 +607,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto druid = w.character(32, "Malfurion", PlayerClass.druid, 60, [22812], 4); // a night elf
-    auto me = druid.session.inWorld;
+    auto me = druid.session.character;
     const swing = me.player.values.get!UNIT_FIELD_BASEATTACKTIME(0);
     assert(me.player.damageMods.taken[0] == 1.0f);
     assert(w.cast_(druid, 22812) == SpellCastResult.ok);

@@ -1077,7 +1077,7 @@ unittest
         raceHuman, 0, 1, &setup);
     anduin.read();
     const innkeeper = makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn);
-    const character = anduin.session.character;
+    const character = anduin.session.state;
     const inventory = character.inventory;
     enum ubyte bag0 = inventorySlotBag0;
 
@@ -1194,7 +1194,7 @@ unittest
     assert(anduin.read().length == 0 && asked.owner == 2 && asked.wanted == 5, "nothing until node 2 answers");
     asked.then(true, 1);
     const receipt = packet!ServerBuyItem(anduin.read());
-    assert(receipt.newCount == 1 && anduin.session.character.money == Copper(35));
+    assert(receipt.newCount == 1 && anduin.session.state.money == Copper(35));
 
     // Sold out there: refused.
     anduin.write(Opcode.CMSG_BUY_ITEM, ClientBuyItem(innkeeper, itemJerky, 1, 1));
@@ -1237,7 +1237,7 @@ unittest
         raceHuman, 0, 1, &setup);
     anduin.read();
     enum ubyte bag0 = inventorySlotBag0;
-    const inventory = anduin.session.character.inventory;
+    const inventory = anduin.session.state.inventory;
 
     // Paper cannot wrap itself.
     anduin.write(Opcode.CMSG_WRAP_ITEM, cast(const(ubyte)[]) [bag0, ubyte(24), bag0, ubyte(24)]);

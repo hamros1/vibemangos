@@ -771,13 +771,13 @@ unittest
     {
         for (size_t attempt; s.map.findObject(e.guid) !is null && attempt < 3; ++attempt)
         {
-            if (s.heroes[controller].session.inWorld.pets.charmed !is razorgore)
+            if (s.heroes[controller].session.character.pets.charmed !is razorgore)
             {
                 if (s.hero(controller).auras.find(23958) !is null)
                     controller = 1 - controller;
                 s.moveHero(controller, orb.position);
                 s.heroes[controller].write(Opcode.CMSG_GAMEOBJ_USE, ClientGuid(orb.guid));
-                assert(s.heroes[controller].session.inWorld.pets.charmed is razorgore,
+                assert(s.heroes[controller].session.character.pets.charmed is razorgore,
                     format!"the orb did not grant possession, raid state %s"(s.ask(0)));
                 assert(s.hero(controller).auras.find(23958) !is null && razorgore.petData.knows(19873));
             }
@@ -805,7 +805,7 @@ unittest
             import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
 
             auto defenders = s.all(legionnaire) ~ s.all(mage) ~ s.all(dragonspawn);
-            assert(defenders.length >= 2 && s.heroes[controller].session.inWorld.pets.charmed is razorgore);
+            assert(defenders.length >= 2 && s.heroes[controller].session.character.pets.charmed is razorgore);
             const defeated = defenders[0].guid, wounded = defenders[1].guid, bossGuid = razorgore.guid;
             s.hurtTo(defenders[1], 65);
             const health = defenders[1].values.get!UNIT_FIELD_HEALTH;
@@ -2912,7 +2912,7 @@ unittest
     assert(Scene.distance(spawners[0].position, eggs[0].position) < 1);
     const before = s.all(10161).length;
     s.hero.movement.position = spawners[0].position;
-    s.map.relocated(s.heroes[0].session.inWorld);
+    s.map.relocated(s.heroes[0].session.character);
     assert(s.all(10161).length == before + 1 && s.map.findObject(spawners[0].guid) is null,
         format!"whelps %s -> %s, old spawner present %s, all spawners %s"(before, s.all(10161).length,
             s.map.findObject(spawners[0].guid) !is null, s.objects(175622).length));
@@ -2959,7 +2959,7 @@ unittest
     {
         foreach (k; 0 .. tiles.length)
         {
-            s.heroes[k].session.inWorld.gmSession.godModeCheat = false;
+            s.heroes[k].session.character.gmSession.godModeCheat = false;
             s.hero(k).values.set!UNIT_FIELD_MAXHEALTH(100_000);
             s.hero(k).values.set!UNIT_FIELD_HEALTH(100_000);
         }
@@ -2985,7 +2985,7 @@ unittest
     const uint[3] initialHealth = [6_000, 400, 10_000];
     foreach (k, health; initialHealth)
     {
-        s.heroes[k].session.inWorld.gmSession.godModeCheat = false;
+        s.heroes[k].session.character.gmSession.godModeCheat = false;
         s.hero(k).values.set!UNIT_FIELD_MAXHEALTH(10_000);
         s.hero(k).values.set!UNIT_FIELD_HEALTH(health);
     }
@@ -3037,7 +3037,7 @@ unittest
         "the block intercepts only the sheltered player's ray");
     foreach (k; 0 .. 2)
     {
-        s.heroes[k].session.inWorld.gmSession.godModeCheat = false;
+        s.heroes[k].session.character.gmSession.godModeCheat = false;
         s.hero(k).values.set!UNIT_FIELD_MAXHEALTH(200_000);
         s.hero(k).values.set!UNIT_FIELD_HEALTH(200_000);
     }
@@ -3055,7 +3055,7 @@ private void mortal(Scene s)
     s.godlike = false;
     foreach (k; 0 .. s.heroes.length)
     {
-        s.heroes[k].session.inWorld.gmSession.godModeCheat = false;
+        s.heroes[k].session.character.gmSession.godModeCheat = false;
         s.hero(k).values.set!UNIT_FIELD_MAXHEALTH(1_000_000);
         s.hero(k).values.set!UNIT_FIELD_HEALTH(1_000_000);
     }
@@ -3378,7 +3378,7 @@ unittest
     auto s = new Scene(533, Position(3351, -3620, 261.08f), [classPriest]);
     auto widow = s.the(15953);
     auto worshipper = s.the(16506);
-    auto priest = s.heroes[0].session.inWorld;
+    auto priest = s.heroes[0].session.character;
     priest.spells.castTriggeredAt(10912, worshipper.guid);
     assert(priest.pets.charmed is worshipper && worshipper.petData.knows(28732));
     assert(widow.ai.castFor(s.map, 28798, widow.guid, true) == ActionResult.ok);
@@ -3397,7 +3397,7 @@ unittest
     auto s = new Scene(533, Position(2758.3f, -3111.9f, 267.86f), [classPriest]);
     auto instructor = s.the(16061);
     auto student = s.the(16803);
-    auto priest = s.heroes[0].session.inWorld;
+    auto priest = s.heroes[0].session.character;
     priest.spells.castTriggeredAt(10912, student.guid);
     assert(priest.pets.charmed is student && student.petData.knows(29060) && student.petData.knows(29061));
     instructor.ai.attackedBy(s.heroUnit, s.map);
@@ -3431,7 +3431,7 @@ unittest
     foreach (k; 0 .. s.heroes.length)
         if (s.hero(k).auras.find(28410) !is null)
         {
-            assert(s.hero(k).values.get!UNIT_FIELD_CHARMEDBY == kt.guid && !s.heroes[k].session.inWorld.crowdControl.inControl);
+            assert(s.hero(k).values.get!UNIT_FIELD_CHARMEDBY == kt.guid && !s.heroes[k].session.character.crowdControl.inControl);
             assert(s.hero(k).auras.find(28409) !is null);
             chained ~= k;
         }
@@ -3443,14 +3443,14 @@ unittest
     assert(chained.length == 5, format!"expected five chained, got %s"(chained.length));
     assert(canAttack(s.heroUnit(free).relating, s.heroUnit(chained[0]).relating, s.w.context.client));
     s.run(2.seconds);
-    assert(s.heroes[chained[0]].session.inWorld.melee.attacking == s.hero(free).guid,
+    assert(s.heroes[chained[0]].session.character.melee.attacking == s.hero(free).guid,
         format!"the charmed raider did not turn on the remaining ally (attacks %#x, free %#x)"(
-        s.heroes[chained[0]].session.inWorld.melee.attacking, s.hero(free).guid));
+        s.heroes[chained[0]].session.character.melee.attacking, s.hero(free).guid));
     assert(s.runUntil(() => s.hero(chained[0]).auras.find(28410) is null, 30.seconds));
     foreach (k; chained)
     {
         assert(s.hero(k).values.get!UNIT_FIELD_CHARMEDBY == 0 && s.hero(k).values.get!UNIT_FIELD_FACTIONTEMPLATE == faction);
-        assert(s.heroes[k].session.inWorld.crowdControl.inControl && s.hero(k).auras.find(28409) is null);
+        assert(s.heroes[k].session.character.crowdControl.inControl && s.hero(k).auras.find(28409) is null);
         assert(!canAttack(s.heroUnit(free).relating, s.heroUnit(k).relating, s.w.context.client));
     }
 }
@@ -3750,7 +3750,7 @@ unittest
     s.moveHero(3, far);
     s.godlike = false;
     foreach (hero; s.heroes)
-        hero.session.inWorld.gmSession.godModeCheat = false;
+        hero.session.character.gmSession.godModeCheat = false;
     uint hp(size_t i) { return s.hero(i).values.get!UNIT_FIELD_HEALTH; }
     const full = hp(0), mana = s.hero(0).values.get!UNIT_FIELD_POWER1(Power.mana);
     auto kt = s.the(npcKelthuzad);
@@ -3775,7 +3775,7 @@ unittest
         import std.range : retro;
         auto writes = s.w.db.progressSaves.retro.find!(saved => saved.guid == guid);
         assert(!writes.empty && writes.front.health == hp(1) && hp(1) < before);
-        assert(s.w.db.loadPlayerSummons(guid).canFind(toHex(target.inWorld.auras.encounterAuraRecoveryState())),
+        assert(s.w.db.loadPlayerSummons(guid).canFind(toHex(target.character.auras.encounterAuraRecoveryState())),
             "the saved health must have the remaining blast and its next tick");
     }
 }
@@ -3855,14 +3855,14 @@ unittest
         && abs(bound.auras.find(shackle).duration - shackleLeft) <= 1_000, "the shackled guardian came back free");
     foreach (k; chained)
         assert(s.hero(k).auras.find(chainsTarget) !is null
-            && s.hero(k).values.get!UNIT_FIELD_CHARMEDBY == kt.guid && !s.heroes[k].session.inWorld.crowdControl.inControl,
+            && s.hero(k).values.get!UNIT_FIELD_CHARMEDBY == kt.guid && !s.heroes[k].session.character.crowdControl.inControl,
             format!"raider %s came back free of the Chains"(k));
     s.stayWith = kt;
     assert(s.runUntil(() => s.hero(chained[0]).auras.find(chainsTarget) is null, 25.seconds));
     const freedAt = s.elapsedMs - chainedAt;
     assert(freedAt >= 19_000 && freedAt <= 21_400, format!"the Chains held %s ms, not their twenty seconds"(freedAt));
     foreach (k; chained)
-        assert(s.hero(k).values.get!UNIT_FIELD_CHARMEDBY == 0 && s.heroes[k].session.inWorld.crowdControl.inControl);
+        assert(s.hero(k).values.get!UNIT_FIELD_CHARMEDBY == 0 && s.heroes[k].session.character.crowdControl.inControl);
     minions.run(s, 40.seconds);
     assert(minions.count(npcGuardianIcecrown) == guardianCount, format!"%s Guardians of Icecrown, not %s"(
         minions.count(npcGuardianIcecrown), guardianCount));

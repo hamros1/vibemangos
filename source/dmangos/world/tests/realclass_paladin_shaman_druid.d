@@ -52,7 +52,7 @@ private uint[2][] spellLogs(ref TestClient who, ushort opcode)
 private void pass(ref RealWorld w, ref TestClient who, Duration elapsed)
 {
     w.now += elapsed;
-    who.session.inWorld.update(elapsed);
+    who.session.character.update(elapsed);
     w.context.map(0).update(elapsed);
 }
 
@@ -73,7 +73,7 @@ private const(SpellInfo)* spellOf(ref RealWorld w, uint id)
 /// `who`'s talent (or other passive spell) `id`: known and its auras on.
 private void learnPassive(ref RealWorld w, ref TestClient who, uint id)
 {
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     if (!me.player.knowsSpell(id))
         me.player.spells ~= id;
     me.talents.applyPassive(spellOf(w, id));
@@ -87,7 +87,7 @@ private void learnPassive(ref RealWorld w, ref TestClient who, uint id)
 /// An aura of the real spell `id` on the character, as its own (`stacks` times).
 private Aura giveAura(ref RealWorld w, ref TestClient who, uint id, int[3] amounts = [0, 0, 0], uint stacks = 1)
 {
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     foreach (_; 0 .. stacks)
         me.auras.add(makeAura(spellOf(w, id), me.player.guid, 60, -1, true, amounts));
     return me.player.auras.find(id);
@@ -99,7 +99,7 @@ private ulong foe(ref RealWorld w, ref TestClient who, uint entry = 448, float d
     import dmangos.world.creatures.creature : TempSpawnType;
     import dmangos.world.character.player : Player;
 
-    auto me = cast(Player) who.session.character;
+    auto me = cast(Player) who.session.state;
     me.movement.position.orientation = 0;
     auto at = me.position;
     at.x += distance;
@@ -125,7 +125,7 @@ private void wear(ref TestClient who, uint entry)
     import dmangos.world.core.defines : inventorySlotBag0;
     import dmangos.world.session.packets : ClientItemPos;
 
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     me.storeLoot(entry, 1, 0, false);
     foreach (ubyte s; 23 .. 39)
         if (const item = me.player.inventory[inventorySlotBag0, s])
@@ -148,7 +148,7 @@ private void guestOfStormwind(ref TestClient who)
 {
     import dmangos.world.combat.relations : ReputationRank;
 
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     foreach (c; me.currentMap.creaturesNear(me.player.position, 200))
         if (c.factionTemplate !is null)
             me.reputations.forcedReactions[c.factionTemplate.faction] = ReputationRank.friendly;
@@ -158,7 +158,7 @@ private void guestOfStormwind(ref TestClient who)
 private void giveTotems(ref TestClient who)
 {
     foreach (totem; [5175u, 5176, 5177, 5178])
-        who.session.inWorld.storeLoot(totem, 1, 0, false);
+        who.session.character.storeLoot(totem, 1, 0, false);
     who.read();
 }
 
@@ -167,16 +167,16 @@ private void struck(ref RealWorld w, ref TestClient who, ulong attacker, MeleeHi
 {
     MeleeDamage d;
     d.attacker = attacker;
-    d.target = who.session.inWorld.player.guid;
+    d.target = who.session.character.player.guid;
     d.outcome = outcome;
     d.damage = damage;
-    dealDamage(w.context.map(0).unit(attacker), who.session.inWorld.unit, damage, Blow.swing(d));
+    dealDamage(w.context.map(0).unit(attacker), who.session.character.unit, damage, Blow.swing(d));
 }
 
 /// Mana and health full, past the global cooldown.
 private void refresh(ref RealWorld w, ref TestClient who)
 {
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     me.player.values.set!UNIT_FIELD_POWER1(Power.mana, me.player.values.get!UNIT_FIELD_MAXPOWER1(Power.mana));
     me.player.values.set!UNIT_FIELD_HEALTH(me.player.values.get!UNIT_FIELD_MAXHEALTH);
     w.now += 2.seconds;
@@ -228,7 +228,7 @@ private long observe(ref RealWorld w, ref TestClient who, const ref ModClaim c)
     import dmangos.world.spells.casting : range;
     import dmangos.world.spells.modifiers : SpellModOp;
 
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     const spell = spellOf(w, c.spell);
     final switch (c.observed)
     {
@@ -375,7 +375,7 @@ private uint[2][] healsOf(ref RealWorld w, ref TestClient who, uint spell, ulong
 {
     refresh(w, who);
     if (!target)
-        who.session.inWorld.player.values.set!UNIT_FIELD_HEALTH(1u); // (for the heal to show whole)
+        who.session.character.player.values.set!UNIT_FIELD_HEALTH(1u); // (for the heal to show whole)
     const r = target ? w.castAt(who, spell, target) : w.cast_(who, spell);
     assert(r == SpellCastResult.ok, format!"%s: %s"(spell, r));
     foreach (_; 0 .. 4)
@@ -447,7 +447,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto paladin = w.character(301, "Turalyon", PlayerClass.paladin, 60, [divineFavor, spell]);
-        auto me = paladin.session.inWorld;
+        auto me = paladin.session.character;
         learnPassive(w, paladin, 20215);
         refresh(w, paladin);
         assert(w.cast_(paladin, divineFavor) == SpellCastResult.ok);
@@ -496,7 +496,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto paladin = w.character(302, "Gavinrad", PlayerClass.paladin, 60, [divineFavor, flashOfLight]);
-        auto me = paladin.session.inWorld;
+        auto me = paladin.session.character;
         learnPassive(w, paladin, 20210);
         uint backs;
         enum tries = 100;
@@ -550,9 +550,9 @@ unittest
         assert(dealt.length == 0 || dealt.length == 1 && (dealt[0] == 0 || inRange(dealt[0], hurt[0], hurt[1])),
             format!"%s: %s, not %s"(row[0], dealt, hurt));
         w.now += 31.seconds;
-        friend.session.inWorld.player.values.set!UNIT_FIELD_HEALTH(1u);
+        friend.session.character.player.values.set!UNIT_FIELD_HEALTH(1u);
         refresh(w, paladin);
-        assert(w.castAt(paladin, row[0], friend.session.inWorld.player.guid) == SpellCastResult.ok);
+        assert(w.castAt(paladin, row[0], friend.session.character.player.guid) == SpellCastResult.ok);
         const healed = spellLogs(paladin, Opcode.SMSG_SPELLHEALLOG);
         assert(healed.length == 1 && healed[0][0] == row[2] && inRange(healed[0][1], heal[0], heal[1]),
             format!"%s healed %s, not %s"(row[0], healed, heal));
@@ -592,7 +592,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto paladin = w.character(313, "Saidan", PlayerClass.paladin, 60, [20271, 20293]);
-    auto me = paladin.session.inWorld;
+    auto me = paladin.session.character;
     const hogger = foe(w, paladin);
     refresh(w, paladin);
     // No seal: the client greys it out (its caster aura state, which the server keeps); cast anyway, it judges nothing.
@@ -624,7 +624,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto paladin = w.character(314, "Bolvar", PlayerClass.paladin, 60, [spell]);
-        auto me = paladin.session.inWorld;
+        auto me = paladin.session.character;
         const hogger = foe(w, paladin);
         wear(paladin, 1200); // a shield (Holy Shield needs one)
         const blockBefore = me.unit.fighter.block;
@@ -650,7 +650,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto paladin = w.character(315, "Danath", PlayerClass.paladin, 60, [spell]);
-        auto me = paladin.session.inWorld;
+        auto me = paladin.session.character;
         const hogger = foe(w, paladin);
         refresh(w, paladin);
         me.storeLoot(21177, 5, 0, false); // Symbol of Kings, the greater blessing's reagent
@@ -684,7 +684,7 @@ unittest
         {
             auto w = RealWorld.make();
             auto paladin = w.character(316, "Lothar", PlayerClass.paladin, 60, [spell, blessing]);
-            auto me = paladin.session.inWorld;
+            auto me = paladin.session.character;
             refresh(w, paladin);
             me.storeLoot(21177, 5, 0, false); // Symbol of Kings
             w.castAt(paladin, blessing, me.player.guid);
@@ -703,7 +703,7 @@ unittest
 /// `who` swings at the creature `target` until `done` (at most `swings` times); whether it was.
 private bool swingUntil(ref RealWorld w, ref TestClient who, ulong target, scope bool delegate() done, uint swings = 200)
 {
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     foreach (_; 0 .. swings)
     {
         auto creature = creatureOf(w, target);
@@ -731,7 +731,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto paladin = w.character(320, "Arthas", PlayerClass.paladin, 60, []);
-        auto me = paladin.session.inWorld;
+        auto me = paladin.session.character;
         learnPassive(w, paladin, talent);
         const hogger = foe(w, paladin);
         uint extra;
@@ -757,7 +757,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto paladin = w.character(321, "Kel'Thuzad", PlayerClass.paladin, 60, []);
-        auto me = paladin.session.inWorld;
+        auto me = paladin.session.character;
         wear(paladin, 1200); // a shield: Redoubt's
         learnPassive(w, paladin, row[0]);
         const hogger = foe(w, paladin);
@@ -779,7 +779,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto paladin = w.character(322, "Dathrohan", PlayerClass.paladin, 60, []);
-        auto me = paladin.session.inWorld;
+        auto me = paladin.session.character;
         learnPassive(w, paladin, row[0]);
         const hogger = foe(w, paladin);
         const physical = me.unit.fighter.damageDone[0];
@@ -801,7 +801,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto paladin = w.character(323, "Ashbringer", PlayerClass.paladin, 60, []);
-        auto me = paladin.session.inWorld;
+        auto me = paladin.session.character;
         learnPassive(w, paladin, talent);
         const hogger = foe(w, paladin);
         auto caster = w.context.map(0).unit(hogger);
@@ -834,7 +834,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto paladin = w.character(325, "Fordring", PlayerClass.paladin, 60, []);
-        auto me = paladin.session.inWorld;
+        auto me = paladin.session.character;
         learnPassive(w, paladin, talent);
         const want = 1 + 0.04f * (rank + 1);
         const run = speedRate(MoveType.run, me.player.auras, false);
@@ -860,7 +860,7 @@ unittest
             {
                 auto w = RealWorld.make();
                 auto paladin = w.character(330, "Uther", PlayerClass.paladin, 60, [row[0], 20271]);
-                auto me = paladin.session.inWorld;
+                auto me = paladin.session.character;
                 wear(paladin, weapon);
                 if (talent)
                     learnPassive(w, paladin, talent);
@@ -902,7 +902,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto paladin = w.character(331, "Mograine", PlayerClass.paladin, 60, [seal]);
-        auto me = paladin.session.inWorld;
+        auto me = paladin.session.character;
         wear(paladin, 5815);
         const hogger = foe(w, paladin);
         uint swings, procs;
@@ -950,7 +950,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto paladin = w.character(332, "Kyle", PlayerClass.paladin, 60, [row[0], 20271]);
-        auto me = paladin.session.inWorld;
+        auto me = paladin.session.character;
         wear(paladin, 5815);
         const hogger = foe(w, paladin);
         bool seen;
@@ -1044,7 +1044,7 @@ unittest
         {
             auto w = RealWorld.make();
             auto paladin = w.character(333, "Crusader", PlayerClass.paladin, 60, [row[0], 20271]);
-            auto me = paladin.session.inWorld;
+            auto me = paladin.session.character;
             wear(paladin, 5815);
             if (talent)
                 learnPassive(w, paladin, talent);
@@ -1103,7 +1103,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto paladin = w.character(335, "Lightbringer", PlayerClass.paladin, 60, [10310]);
-        auto me = paladin.session.inWorld;
+        auto me = paladin.session.character;
         wear(paladin, 15824); // a robe of 76 armor
         learnPassive(w, paladin, row[0]);
         pass(w, paladin, 100.msecs);
@@ -1143,7 +1143,7 @@ unittest
         assert(turned !is null, format!"%s: fleeing"(spell));
         assert(turned.duration <= valueDuration(w, spell));
         // "Damage caused may interrupt the effect": its `ProcChance` (100%) at the first blow.
-        dealDamage(paladin.session.inWorld.unit, w.context.map(0).unit(zombie), 1, Blow.spell(1));
+        dealDamage(paladin.session.character.unit, w.context.map(0).unit(zombie), 1, Blow.spell(1));
         assert(creatureOf(w, zombie).auras.find(spell) is null, "damage ends it");
         // Not at a creature that is not undead.
         w.now += 31.seconds;
@@ -1188,7 +1188,7 @@ private void checkStatClaims(StatClaim[] claims)
         {
             auto w = RealWorld.make();
             auto who = w.character(340, "Talented", c.classId, 60, c.known, c.race);
-            auto me = who.session.inWorld;
+            auto me = who.session.character;
             me.player.refreshChances(w.context.data);
             foreach (item; c.worn)
                 wear(who, item);
@@ -1253,7 +1253,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto paladin = w.character(341, "Kingly", PlayerClass.paladin, 60, [20217, 20218, 20066]);
-    auto me = paladin.session.inWorld;
+    auto me = paladin.session.character;
     const stats = me.player.stats.stats;
     refresh(w, paladin);
     assert(w.castAt(paladin, 20217, me.player.guid) == SpellCastResult.ok);
@@ -1397,16 +1397,16 @@ unittest
         bool isNew; // rooted there, out of reach
         creature.auras.apply(makeAura(spellOf(w, 9853), 0, 60, 60_000, false, [0, 0, 0]), creature.values, isNew);
         // Hogger fights the friend.
-        dealDamage(friend.session.inWorld.unit, w.context.map(0).unit(hogger), 1, Blow.spell(0));
-        friend.session.inWorld.player.values.set!UNIT_FIELD_HEALTH(1u);
+        dealDamage(friend.session.character.unit, w.context.map(0).unit(hogger), 1, Blow.spell(0));
+        friend.session.character.player.values.set!UNIT_FIELD_HEALTH(1u);
         refresh(w, who);
-        const before = creature.ai.threatOf(who.session.inWorld.player.guid);
-        assert(w.castAt(who, 10396, friend.session.inWorld.player.guid) == SpellCastResult.ok);
+        const before = creature.ai.threatOf(who.session.character.player.guid);
+        assert(w.castAt(who, 10396, friend.session.character.player.guid) == SpellCastResult.ok);
         foreach (_; 0 .. 4)
             pass(w, who, 1000.msecs);
         const logs = spellLogs(who, Opcode.SMSG_SPELLHEALLOG);
         assert(logs.length == 1);
-        const threat = creature.ai.threatOf(who.session.inWorld.player.guid) - before;
+        const threat = creature.ai.threatOf(who.session.character.player.guid) - before;
         assert(threat > 0, "the heal angers it");
         return threat / logs[0][1];
     }
@@ -1454,7 +1454,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto who = shaman(w, 354, [lightningBolt, elementalMastery]);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         if (fury)
             learnPassive(w, who, elementalFury);
         const hogger = foe(w, who);
@@ -1498,7 +1498,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto who = shaman(w, 355, [lightningBolt]);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         learnPassive(w, who, 16164);
         const hogger = foe(w, who);
         uint casts, clear;
@@ -1525,7 +1525,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto who = shaman(w, 356, [healingWave, 16188]);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         refresh(w, who);
         assert(w.cast_(who, 16188) == SpellCastResult.ok);
         w.now += 2.seconds;
@@ -1540,7 +1540,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto who = shaman(w, 357, []);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         learnPassive(w, who, talent);
         const hogger = foe(w, who);
         uint got;
@@ -1568,7 +1568,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto who = shaman(w, 358, [lightningBolt]);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         wear(who, 5757);
         learnPassive(w, who, row[0]);
         giveAura(w, who, 23434, [100, 0, 0]); // every spell crits
@@ -1604,7 +1604,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto who = shaman(w, 360, [10468]);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         learnPassive(w, who, row[0]);
         giveAura(w, who, 23434, [100, 0, 0]); // every spell crits
         healsOf(w, who, 10468);
@@ -1616,7 +1616,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto who = shaman(w, 361, []);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         wear(who, 5757);
         learnPassive(w, who, row[0]);
         const hogger = foe(w, who);
@@ -1647,7 +1647,7 @@ unittest
 
             auto w = RealWorld.make();
             auto who = shaman(w, 362, [spell]);
-            auto me = who.session.inWorld;
+            auto me = who.session.character;
             if (talent)
                 learnPassive(w, who, talent);
             const hogger = foe(w, who);
@@ -1682,7 +1682,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto who = shaman(w, 363, [10396]);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         learnPassive(w, who, talent);
         uint stacked;
         enum tries = 30;
@@ -1714,7 +1714,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = shaman(w, 364, [17364, 15208]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     wear(who, 5757);
     const hogger = foe(w, who);
     refresh(w, who);
@@ -1751,7 +1751,7 @@ unittest
 /// The equipped main hand weapon of `who`: its guid.
 private ulong mainHand(ref TestClient who)
 {
-    return who.session.inWorld.player.inventory.equipped(15).fullGuid;
+    return who.session.character.player.inventory.equipped(15).fullGuid;
 }
 
 /// `who` imbues its main hand weapon with `spell`.
@@ -1763,7 +1763,7 @@ private void imbue(ref RealWorld w, ref TestClient who, uint spell)
     targets.mask = TargetFlags.item;
     targets.item = mainHand(who);
     refresh(w, who);
-    const r = who.session.inWorld.spells.castSpell(spellOf(w, spell), targets, false, 0);
+    const r = who.session.character.spells.castSpell(spellOf(w, spell), targets, false, 0);
     assert(r == SpellCastResult.ok, format!"%s: %s"(spell, r));
     pass(w, who, 4000.msecs);
 }
@@ -1804,13 +1804,13 @@ unittest
             }, 10);
             assert(got.length && (got[0] == 0 || got[0] == want || got[0] == want * 3 / 2),
                 format!"%s +%s: %s, not %s (%s; enchanted %s)"(row[0], talentRank, got, want, all,
-                who.session.inWorld.player.inventory.equipped(15).enchantment(1)));
+                who.session.character.player.inventory.equipped(15).enchantment(1)));
         }
     foreach (talentRank, talent; [0u, 16266, 29079, 29080])
     {
         auto w = RealWorld.make();
         auto who = shaman(w, 366, [16316]);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         wear(who, 5757);
         if (talent)
             learnPassive(w, who, talent);
@@ -1825,7 +1825,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto who = shaman(w, 367, [16362]);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         wear(who, 5757);
         if (talent)
             learnPassive(w, who, talent);
@@ -1841,7 +1841,7 @@ unittest
 /// `who`'s totem of `spell` just summoned (the first of its totems).
 private Creature summoned(ref RealWorld w, ref TestClient who, uint spell)
 {
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     me.pets.unsummonTotems();
     refresh(w, who);
     const r = w.cast_(who, spell);
@@ -1880,7 +1880,7 @@ unittest
         {
             auto w = RealWorld.make();
             auto who = shaman(w, 370, [c.totem]);
-            auto me = who.session.inWorld;
+            auto me = who.session.character;
             if (talent)
                 learnPassive(w, who, talent);
             auto totem = summoned(w, who, c.totem);
@@ -1913,16 +1913,16 @@ unittest
         auto friend = w.character(373, "Rexxar", PlayerClass.warrior, 60, [], raceOrc);
         guestOfStormwind(friend);
         auto group = w.context.groups.newGroup();
-        group.addLeaderInvite(who.session.inWorld.player.guid, "Thrall");
+        group.addLeaderInvite(who.session.character.player.guid, "Thrall");
         group.create();
-        group.addMember(friend.session.inWorld.player.guid, "Rexxar");
+        group.addMember(friend.session.character.player.guid, "Rexxar");
         if (mastery)
             learnPassive(w, who, 16189);
         auto totem = summoned(w, who, 10442);
-        friend.session.inWorld.player.movement.position.x = totem.position.x + 25;
-        friend.session.inWorld.player.movement.position.y = totem.position.y;
+        friend.session.character.player.movement.position.x = totem.position.x + 25;
+        friend.session.character.player.movement.position.y = totem.position.y;
         pass(w, who, 1100.msecs);
-        assert((friend.session.inWorld.player.auras.find(totem.totemSpell) !is null) == mastery,
+        assert((friend.session.character.player.auras.find(totem.totemSpell) !is null) == mastery,
             format!"Totemic Mastery %s: at 25 yards"(mastery));
     }
     // Call of Flame: Searing Totem's attack.
@@ -1934,7 +1934,7 @@ unittest
             learnPassive(w, who, talent);
         const hogger = foe(w, who, 448, 8);
         auto map = w.context.map(0);
-        dealDamage(who.session.inWorld.unit, map.unit(hogger), 1, Blow.spell());
+        dealDamage(who.session.character.unit, map.unit(hogger), 1, Blow.spell());
         auto totem = summoned(w, who, 10438);
         const attack = totem.totemSpell;
         const range = valueRange(w, attack, 0, 60);
@@ -1965,26 +1965,26 @@ unittest
     auto bystander = w.character(383, "Drekthar", PlayerClass.warrior, 60, [], raceOrc);
     guestOfStormwind(ally);
     guestOfStormwind(bystander);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     auto group = w.context.groups.newGroup();
     group.addLeaderInvite(me.player.guid, "Thrall");
     group.create();
-    group.addMember(ally.session.inWorld.player.guid, "Rexxar");
+    group.addMember(ally.session.character.player.guid, "Rexxar");
 
     auto map = w.context.map(0);
     auto idle = creatureOf(w, foe(w, who, 448, 6));
     auto unrelated = creatureOf(w, foe(w, who, 448, 9));
     auto engaged = creatureOf(w, foe(w, who, 448, 13));
     unrelated.ai.react = ReactState.defensive;
-    dealDamage(bystander.session.inWorld.unit, map.unitOf(unrelated), 0, Blow.spell());
+    dealDamage(bystander.session.character.unit, map.unitOf(unrelated), 0, Blow.spell());
     auto totem = summoned(w, who, searingTotem);
     pass(w, who, 1000.msecs);
     assert(!totem.ai.castingNow, "idle creatures and unrelated fights leave the totem idle");
     assert(!me.melee.inCombat, "the totem cannot pull a creature on the shaman");
 
     engaged.ai.react = ReactState.defensive;
-    dealDamage(ally.session.inWorld.unit, map.unitOf(engaged), 0, Blow.spell());
-    assert(engaged.ai.threatOf(ally.session.inWorld.player.guid) == 0, "no damage is required to engage");
+    dealDamage(ally.session.character.unit, map.unitOf(engaged), 0, Blow.spell());
+    assert(engaged.ai.threatOf(ally.session.character.player.guid) == 0, "no damage is required to engage");
     foreach (_; 0 .. 6)
         pass(w, who, 1000.msecs);
     assert(engaged.ai.threatOf(totem.guid) > 0, "the totem helps a party member who has drawn aggro");
@@ -2013,7 +2013,7 @@ unittest
     assert(creatureTotem !is null, "the creature summoned a totem");
 
     const playerTotemGuid = playerTotem.guid;
-    who.session.inWorld.sufferDamage(UnitRef.init, 1_000_000, Blow.spell());
+    who.session.character.sufferDamage(UnitRef.init, 1_000_000, Blow.spell());
     assert(map.creatureAt(playerTotemGuid) is null, "the player's totem goes on death");
 
     creature.die(map, w.context.unixTime);
@@ -2036,7 +2036,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto who = shaman(w, 375, [20608]);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         if (talent)
             learnPassive(w, who, talent);
         me.storeLoot(17030, 1, 0, false); // an Ankh
@@ -2063,7 +2063,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = shaman(w, 376, [16387]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     wear(who, 5757);
     summoned(w, who, 16387);
     foreach (_; 0 .. 6)
@@ -2082,7 +2082,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto who = shaman(w, 377, [16387, 10614]);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         wear(who, 5757);
         if (talent)
             learnPassive(w, who, talent);
@@ -2128,7 +2128,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto who = shaman(w, 378, [11315]);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         if (talent)
             learnPassive(w, who, talent);
         const delay = 4000 - 1000 * cast(int) rank;
@@ -2172,7 +2172,7 @@ private TestClient druid(ref RealWorld w, uint guid, const(uint)[] spells, ubyte
     auto who = w.character(guid, "Malfurion", PlayerClass.druid, 60, spells ~ formPassives, race);
     if (race == raceTauren)
         guestOfStormwind(who);
-    who.session.inWorld.talents.applyPassiveSpells();
+    who.session.character.talents.applyPassiveSpells();
     return who;
 }
 
@@ -2252,7 +2252,7 @@ unittest
 /// `who` takes the form of `spell` (Cat Form 768, Bear Form 5487, Dire Bear Form 9634; 0: back to none).
 private void shift(ref RealWorld w, ref TestClient who, uint spell)
 {
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     foreach (aura; me.player.auras.list.dup)
         if (aura.has(AuraType.modShapeshift))
             me.auras.removeAura(aura);
@@ -2279,7 +2279,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = druid(w, 380, [768, 5487, 9634]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     wear(who, 15824); // a robe of 76 armor
     pass(w, who, 100.msecs);
     const strength = me.player.stats.stats[Stat.strength], agility = me.player.stats.stats[Stat.agility];
@@ -2328,7 +2328,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto who = druid(w, 381, [768, 9634]);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         learnPassive(w, who, talent);
         pass(w, who, 100.msecs);
         const power = me.player.stats.attackPower;
@@ -2343,7 +2343,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto who = druid(w, 382, [768]);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         learnPassive(w, who, talent);
         pass(w, who, 100.msecs);
         const crit = me.unit.fighter.crit;
@@ -2355,7 +2355,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto who = druid(w, 383, [768]);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         learnPassive(w, who, talent);
         assert(speedRate(MoveType.run, me.player.auras, false) == 1, "not out of Cat Form");
         shift(w, who, 768);
@@ -2365,28 +2365,28 @@ unittest
     {
         auto w = RealWorld.make();
         auto who = druid(w, 384, [768, 17007]);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         auto friend = w.character(385, "Tyrande", PlayerClass.warrior, 60, [], raceNightElf);
         auto group = w.context.groups.newGroup();
         group.addLeaderInvite(me.player.guid, "Malfurion");
         group.create();
-        group.addMember(friend.session.inWorld.player.guid, "Tyrande");
+        group.addMember(friend.session.character.player.guid, "Tyrande");
         me.talents.applyPassiveSpells();
         assert(me.player.auras.find(24932) is null, "no form, no pack");
         shift(w, who, 768);
         pass(w, who, 1100.msecs);
         auto pack = me.player.auras.find(24932);
         assert(pack !is null && pack.amount[0] == 3, "the pack's crit");
-        assert(friend.session.inWorld.player.auras.find(24932) !is null, "the party's too");
+        assert(friend.session.character.player.auras.find(24932) !is null, "the party's too");
         shift(w, who, 0);
         pass(w, who, 1100.msecs);
-        assert(me.player.auras.find(24932) is null && friend.session.inWorld.player.auras.find(24932) is null);
+        assert(me.player.auras.find(24932) is null && friend.session.character.player.auras.find(24932) is null);
     }
     foreach (rank, talent; [17056u, 17058, 17059, 17060, 17061])
     {
         auto w = RealWorld.make();
         auto who = druid(w, 386, [768, 5487]);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         learnPassive(w, who, talent);
         uint rage, energy;
         enum tries = 50;
@@ -2421,7 +2421,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto who = druid(w, 390, [16864, healingTouch]);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         wear(who, 35); // a staff
         refresh(w, who);
         assert(w.cast_(who, 16864) == SpellCastResult.ok);
@@ -2439,7 +2439,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto who = druid(w, 391, [wrath]);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         learnPassive(w, who, 16880);
         giveAura(w, who, 23434, [100, 0, 0]); // every spell crits
         const hogger = foe(w, who);
@@ -2459,7 +2459,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto who = druid(w, 392, [starfire]);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         learnPassive(w, who, talent);
         const hogger = foe(w, who);
         uint stuns;
@@ -2484,7 +2484,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto who = druid(w, 393, [17329]);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         if (talent)
             learnPassive(w, who, talent);
         const hogger = foe(w, who);
@@ -2614,29 +2614,29 @@ unittest
         creature.ai.react = imported!"dmangos.world.creatures.ai".ReactState.defensive;
         bool isNew;
         creature.auras.apply(makeAura(spellOf(w, 9853), 0, 60, 60_000, false, [0, 0, 0]), creature.values, isNew);
-        dealDamage(friend.session.inWorld.unit, w.context.map(0).unit(hogger), 1, Blow.spell(0));
+        dealDamage(friend.session.character.unit, w.context.map(0).unit(hogger), 1, Blow.spell(0));
         if (spell == 9862) // Tranquility: the party's
         {
             auto group = w.context.groups.newGroup();
-            group.addLeaderInvite(who.session.inWorld.player.guid, "Malfurion");
+            group.addLeaderInvite(who.session.character.player.guid, "Malfurion");
             group.create();
-            group.addMember(friend.session.inWorld.player.guid, "Fandral");
+            group.addMember(friend.session.character.player.guid, "Fandral");
         }
-        friend.session.inWorld.player.values.set!UNIT_FIELD_HEALTH(1u);
+        friend.session.character.player.values.set!UNIT_FIELD_HEALTH(1u);
         refresh(w, who);
-        const before = creature.ai.threatOf(who.session.inWorld.player.guid);
-        const r = spell == 9862 ? w.cast_(who, spell) : w.castAt(who, spell, friend.session.inWorld.player.guid);
+        const before = creature.ai.threatOf(who.session.character.player.guid);
+        const r = spell == 9862 ? w.cast_(who, spell) : w.castAt(who, spell, friend.session.character.player.guid);
         assert(r == SpellCastResult.ok, format!"%s: %s"(spell, r));
         uint healed; // (what the friend gained: Tranquility's ticks are periodic logs)
         foreach (_; 0 .. 6)
         {
             pass(w, who, 1000.msecs);
-            friend.session.inWorld.update(1000.msecs); // (the friend's auras tick in its own time)
-            healed += friend.session.inWorld.player.values.get!UNIT_FIELD_HEALTH - 1;
-            friend.session.inWorld.player.values.set!UNIT_FIELD_HEALTH(1u);
+            friend.session.character.update(1000.msecs); // (the friend's auras tick in its own time)
+            healed += friend.session.character.player.values.get!UNIT_FIELD_HEALTH - 1;
+            friend.session.character.player.values.set!UNIT_FIELD_HEALTH(1u);
         }
-        assert(healed, format!"%s healed (%s %s %s)"(spell, who.session.inWorld.player.auras.find(spell) !is null, friend.session.inWorld.player.auras.find(spell) !is null, w.context.groups.of(friend.session.inWorld.player.guid) !is null));
-        return (creature.ai.threatOf(who.session.inWorld.player.guid) - before) / healed;
+        assert(healed, format!"%s healed (%s %s %s)"(spell, who.session.character.player.auras.find(spell) !is null, friend.session.character.player.auras.find(spell) !is null, w.context.groups.of(friend.session.character.player.guid) !is null));
+        return (creature.ai.threatOf(who.session.character.player.guid) - before) / healed;
     }
     const plain = ratio(0, 9889);
     assert(plain > 0, "a heal angers");
@@ -2718,7 +2718,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto who = druid(w, 400, [768, 9634]);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         shift(w, who, 9634);
         const stamina = me.player.stats.stats[Stat.stamina];
         shift(w, who, 768);
@@ -2737,7 +2737,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto who = druid(w, 401, [9634]);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         if (talent)
             learnPassive(w, who, talent);
         assert(me.player.auras.find(21178) is null, "no bear, no bear's threat");
@@ -2759,7 +2759,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto who = druid(w, 402, [9634]);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         learnPassive(w, who, 16961);
         shift(w, who, 9634);
         const hogger = foe(w, who);
@@ -2773,7 +2773,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto who = druid(w, 403, [768, 9850]);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         learnPassive(w, who, 16954);
         giveAura(w, who, 3232, [100, 0, 0]); // every swing and ability crits ("Gouge Stun Test": 100% melee crit)
         shift(w, who, 768);
@@ -2799,7 +2799,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto who = druid(w, 404, [5487, 5229]);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         if (talent)
             learnPassive(w, who, talent);
         shift(w, who, 5487);
@@ -2842,7 +2842,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto who = druid(w, 405, [9889, 17116]);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         refresh(w, who);
         assert(w.cast_(who, 17116) == SpellCastResult.ok);
         w.now += 2.seconds;
@@ -2855,7 +2855,7 @@ unittest
     {
         auto w = RealWorld.make();
         auto who = druid(w, 406, [9889, 22812]);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         const touch = spellOf(w, 9889);
         const plain = me.spells.spellMod(SpellModOp.castingTime, touch, 3500);
         refresh(w, who);
@@ -2874,7 +2874,7 @@ unittest
         Aura roar;
         foreach (attempt; 0 .. 10) // (it may miss)
         {
-            who.session.inWorld.player.values.set!UNIT_FIELD_POWER1(Power.rage, 1000u);
+            who.session.character.player.values.set!UNIT_FIELD_POWER1(Power.rage, 1000u);
             w.now += 2.seconds;
             const r = w.cast_(who, 9898);
             assert(r == SpellCastResult.ok, format!"%s"(r));
@@ -2898,7 +2898,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = druid(w, 408, [9858]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     const range = valueRange(w, 9858, 0, 60);
     const heals = healsOf(w, who, 9858);
     assert(heals.length == 1 && inRange(heals[0][1], range[0], range[1]), format!"%s"(heals));
@@ -2917,7 +2917,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = druid(w, 409, [24858, 24905, 24907, 9912]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     wear(who, 15824); // a robe of 76 armor
     pass(w, who, 100.msecs);
     const armor = me.unit.fighter.armor;
@@ -2941,7 +2941,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = shaman(w, 439, []);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     assert(me.unit.fighter.meleeTakenFlat == 0);
     giveAura(w, who, 10405, [-31, 0, 0]); // its value (the helper takes the amounts as given)
     assert(me.player.auras.find(10405) !is null, "Stoneskin on");
@@ -2958,7 +2958,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = druid(w, 410, [9858]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     giveAura(w, who, 28744);
     const max = me.player.values.get!UNIT_FIELD_MAXHEALTH;
     healsOf(w, who, 9858);
@@ -2985,7 +2985,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = druid(w, 419, [9858]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     me.player.values.set!UNIT_FIELD_MAXHEALTH(400_000u);
     me.player.values.set!UNIT_FIELD_HEALTH(400_000u);
     giveAura(w, who, 5302);
@@ -3007,7 +3007,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = shaman(w, 411, [6495, 6196]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     auto totem = summoned(w, who, 6495);
     assert(totem.values.get!UNIT_FIELD_MAXHEALTH == 100, format!"%s health"(totem.values.get!UNIT_FIELD_MAXHEALTH));
     assert(me.player.auras.find(6495) !is null, "its aura on the shaman");
@@ -3032,7 +3032,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = druid(w, 412, [783, 5419, 5487]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     assert(speedRate(MoveType.run, me.player.auras, false) == 1, "not out of Travel Form");
     shift(w, who, 783);
     const run = speedRate(MoveType.run, me.player.auras, false);
@@ -3055,10 +3055,10 @@ unittest
     auto w = RealWorld.make();
     auto cat = druid(w, 390, [768], raceTauren);
     auto other = w.character(391, "Cenarius", PlayerClass.druid, 60, [hibernate], raceNightElf); // (a name of its own)
-    const target = cat.session.inWorld.player.guid;
+    const target = cat.session.character.player.guid;
     SpellCastResult at()
     {
-        foreach (fighter; [cat.session.inWorld.player, other.session.inWorld.player]) // flagged, as two fighting are
+        foreach (fighter; [cat.session.character.player, other.session.character.player]) // flagged, as two fighting are
             fighter.values.set!UNIT_FIELD_FLAGS(fighter.values.get!UNIT_FIELD_FLAGS | UnitFlags.pvp);
         refresh(w, other);
         w.now += 2.seconds;
@@ -3079,7 +3079,7 @@ unittest
     import dmangos.world.core.defines : Stat;
     auto w = RealWorld.make();
     auto who = w.character(340, "Talented", 2, 60, [107]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     wear(who, 4129);
     pass(w, who, 100.msecs);
     const shield = me.player.inventory.equipped(16).proto.details.block;

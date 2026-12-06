@@ -192,7 +192,7 @@ bool handleGmListCommand(Character gm)
 
     foreach (other; gm.players.onlinePlayers)
         if (other.isStaff)
-            list(other.character.name, gm.grouping.sessionOf(other).staffRoles, other.character.gmTagOn);
+            list(other.state.name, gm.grouping.sessionOf(other).staffRoles, other.state.gmTagOn);
     foreach (ref remote; gm.context.remotePlayers.all)
         if (remote.entry.flags & PresenceFlags.staff)
             list(remote.entry.name, remote.entry.staffRoles, (remote.entry.flags & PresenceFlags.gmTag) != 0);
@@ -213,7 +213,7 @@ bool handleRangeCheckCommand(Character gm)
     }
     Position at;
     if (auto other = gm.map.find(guid))
-        at = other.character.position;
+        at = other.state.position;
     else if (auto object = gm.map.findObject(guid))
         at = object.position;
     else

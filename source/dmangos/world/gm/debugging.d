@@ -77,7 +77,7 @@ bool selectedPosition(Character gm, out Position at)
     if (guid == 0)
         return true;
     if (auto other = gm.map.find(guid))
-        at = other.character.position;
+        at = other.state.position;
     else if (auto object = gm.map.findObject(guid))
         at = object.position;
     else
@@ -260,7 +260,7 @@ bool handleCollisionTestLineOfSightCommand(Character gm)
     if (auto creature = gm.selectedCreature(false))
         at = creature.position;
     else if (auto who = guid ? gm.map.find(guid) : null)
-        at = who.character.position;
+        at = who.state.position;
     else
     {
         gm.redSystemMessage("Invalid target.");

@@ -117,7 +117,7 @@ unittest
 GroupCommand groupCommand(const OnlinePlayer who, GroupOp op, ulong target = 0, string text = null,
     string text2 = null, uint number = 0, uint number2 = 0)
 {
-    const p = who.character;
+    const p = who.state;
     return GroupCommand(p.guid, p.data.name, p.data.race, who.isStaff, op, target, text, text2, number,
         number2);
 }
@@ -703,7 +703,7 @@ private:
     string nameOf(ulong guid)
     {
         if (auto local = players.onlinePlayer(guid))
-            return local.character.name;
+            return local.state.name;
         if (auto remote = players.remotePlayer(guid))
             return remote.entry.name;
         return "";
@@ -749,8 +749,8 @@ private:
     {
         if (auto local = players.onlinePlayer(guid))
         {
-            level = local.character.level;
-            zone = local.character.zone;
+            level = local.state.level;
+            zone = local.state.zone;
         }
         else if (auto remote = players.remotePlayer(guid))
         {
@@ -802,7 +802,7 @@ private:
         {
             ubyte c;
             if (auto local = players.onlinePlayer(m.guid))
-                c = local.character.classId;
+                c = local.state.classId;
             else if (auto remote = players.remotePlayer(m.guid))
                 c = remote.entry.classId;
             classes ~= c;
@@ -848,9 +848,9 @@ private:
             string recipientName;
             if (auto local = players.onlinePlayer(name))
             {
-                recipient = local.character.guid;
-                recipientRace = local.character.race;
-                recipientName = local.character.name;
+                recipient = local.state.guid;
+                recipientRace = local.state.race;
+                recipientName = local.state.name;
             }
             else if (auto remote = players.remotePlayer(name))
             {
@@ -1067,7 +1067,7 @@ unittest
     sent = null;
     coordinator.groupService.run(GroupCommand(jainaGuid, "Jaina", 1, false, GroupOp.accept), 2);
     auto group = coordinator.groups.of(jainaGuid);
-    assert(group !is null && group.isLeader(anduin.session.character.guid) && group.members.length == 2);
+    assert(group !is null && group.isLeader(anduin.session.state.guid) && group.members.length == 2);
     assert(sent.canFind(Sent(2, jainaGuid, Opcode.SMSG_GROUP_LIST)), "Jaina's list, on node 2");
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_GROUP_LIST));
     assert(states.length && states[$ - 1].members.length == 2, "the mirrors are told");
@@ -1081,24 +1081,24 @@ unittest
         fromNode2 ~= Sent(node, guid, opcode);
     };
     node2.groups.clear();
-    node2.remotePlayers.presence(1, true, [PresenceEntry(anduin.session.character.guid, "Anduin", 7, 1, 1, 1, 0, 12, 0, 0, "")],
+    node2.remotePlayers.presence(1, true, [PresenceEntry(anduin.session.state.guid, "Anduin", 7, 1, 1, 1, 0, 12, 0, 0, "")],
         null);
     auto jaina = loggedIn(node2, db2, 8, "Jaina", Position(5000, 0, 0));
     jaina.read();
     node2.groups.mirror(states[$ - 1]);
-    assert(node2.groups.sameGroup(jainaGuid, anduin.session.character.guid));
-    assert(fromNode2.canFind(Sent(1, anduin.session.character.guid, Opcode.SMSG_PARTY_MEMBER_STATS)),
+    assert(node2.groups.sameGroup(jainaGuid, anduin.session.state.guid));
+    assert(fromNode2.canFind(Sent(1, anduin.session.state.guid, Opcode.SMSG_PARTY_MEMBER_STATS)),
         "the newcomer's stats, for the member on node 1");
 
     // Party chat on node 2 reaches Anduin on node 1.
     fromNode2 = null;
     jaina.write(Opcode.CMSG_MESSAGECHAT, chatBody(ChatType.CHAT_MSG_PARTY, "hi"));
-    assert(fromNode2.canFind(Sent(1, anduin.session.character.guid, Opcode.SMSG_MESSAGECHAT)));
+    assert(fromNode2.canFind(Sent(1, anduin.session.state.guid, Opcode.SMSG_MESSAGECHAT)));
 
     // A resumed link refreshes the roster and removes groups disbanded while it was down.
     node2.groups.reconcileMirrors([group.id]);
     assert(opcodesOf(jaina.read()).canFind(Opcode.SMSG_GROUP_LIST));
-    assert(node2.groups.sameGroup(jainaGuid, anduin.session.character.guid));
+    assert(node2.groups.sameGroup(jainaGuid, anduin.session.state.guid));
     node2.groups.reconcileMirrors([]);
     assert(opcodesOf(jaina.read()).canFind(Opcode.SMSG_GROUP_LIST));
     assert(node2.groups.of(jainaGuid) is null && node2.groups.count == 0);

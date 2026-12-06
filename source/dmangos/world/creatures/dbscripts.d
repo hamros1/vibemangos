@@ -691,10 +691,10 @@ mixin template DbScriptRunner()
         {
             foreach (guid; [run.source, run.target])
                 if (auto session = onlinePlayer(guid))
-                    if (session.character !is null && session.currentMap is map && !session.transferring)
+                    if (session.state !is null && session.currentMap is map && !session.transferring)
                     {
                         session.quests.save();
-                        const progress = session.character.progress(session.secondsInWorld());
+                        const progress = session.state.progress(session.secondsInWorld());
                         database.saveProgress(progress);
                     }
             if (!database.beginOutdoorScript(config.realmId, row))
@@ -1497,7 +1497,7 @@ mixin template DbScriptRunner()
         if (guid == 0)
             return ScriptThing.init;
         if (auto who = map.find(guid))
-            return ScriptThing(guid, who.character.position);
+            return ScriptThing(guid, who.state.position);
         if (auto o = map.findObject(guid))
             return ScriptThing(guid, o.position, cast(Creature) o, cast(GameObject) o, cast(Replica) o);
         return ScriptThing.init;
@@ -2739,7 +2739,7 @@ mixin template DbScriptRunner()
             }
             bool fail = place.creature !is null && !place.creature.alive;
             if (!fail && step.datalong2)
-                fail = distanceSq(place.position, player.character.position) > float(step.datalong2) ^^ 2;
+                fail = distanceSq(place.position, player.state.position) > float(step.datalong2) ^^ 2;
             alias Kind = ScriptQuestEffect.Kind;
             auto effect = ScriptQuestEffect(player, fail ? Kind.failed : Kind.explored, step.datalong);
             if (planned !is null)
@@ -3287,12 +3287,12 @@ unittest
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     auto map = context.map(0);
     auto keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
-    anduin.session.inWorld.quests.add(context.data.quests.quests[questId]);
+    anduin.session.character.quests.add(context.data.quests.quests[questId]);
     anduin.read();
     const flags = keeper.values.get!UNIT_NPC_FLAGS;
 
-    assert(!context.startScript(DbScriptType.relay, 501, map, keeper.guid, anduin.session.character.guid));
-    assert(context.startScript(DbScriptType.relay, relay, map, keeper.guid, anduin.session.character.guid));
+    assert(!context.startScript(DbScriptType.relay, 501, map, keeper.guid, anduin.session.state.guid));
+    assert(context.startScript(DbScriptType.relay, relay, map, keeper.guid, anduin.session.state.guid));
     context.updateScripts(0);
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_EMOTE), "the emote at once");
     context.updateScripts(999);
@@ -3300,7 +3300,7 @@ unittest
     context.updateScripts(1);
     const said = opcodesOf(anduin.read());
     assert(said.canFind(Opcode.SMSG_MESSAGECHAT) && said.canFind(Opcode.SMSG_QUESTUPDATE_COMPLETE), "the yell, the place");
-    const me = cast(Player) anduin.session.character;
+    const me = cast(Player) anduin.session.state;
     assert(me.questStatus[questId].status == QuestState.complete);
     context.updateScripts(2000);
     assert(context.runningScripts == 0, "stopped: no buddy near");
@@ -3314,7 +3314,7 @@ unittest
     c.reqCreatureOrGoId[0] = 12345;
     c.reqCreatureOrGoCount[0] = 1;
     context.data.quests.quests[credit] = c;
-    anduin.session.inWorld.quests.add(context.data.quests.quests[credit]);
+    anduin.session.character.quests.add(context.data.quests.quests[credit]);
     context.data.dbScripts.add(DbScriptType.relay, DbScriptStep(sit, 0, 0, ScriptCommand.standState, 1));
     EventAiEvent greeted = {id: 1, type: EventType.receiveEmote, chance: 100, params: [wave, 0, 0, 0, 0, 0]};
     greeted.actions[0] = EventAiAction(ActionType.killedMonster, [12345, EventTarget.actionInvoker, 0]);
@@ -3413,18 +3413,18 @@ unittest
         enum uint ritual = 95200, call = 95201, rite = 9402;
         Quest r = {id: rite, method: 2, maxLevel: 60, title: "Rite", specialFlags: 0x02};
         context.data.quests.quests[rite] = r;
-        anduin.session.inWorld.quests.add(context.data.quests.quests[rite]);
+        anduin.session.character.quests.add(context.data.quests.quests[rite]);
         context.data.spells.spells[ritual] = testSpell(ritual, 3, 1, 0);
         context.data.spells.spells.edit(ritual).casting.dmgClass = DamageClass.none;
         context.data.dbScripts.add(DbScriptType.spell, DbScriptStep(ritual, 0, 0, ScriptCommand.questExplored, rite));
-        anduin.session.inWorld.spells.castTriggeredAt(ritual, me.guid);
+        anduin.session.character.spells.castTriggeredAt(ritual, me.guid);
         context.updateScripts(0);
         assert(me.questStatus[rite].status == QuestState.complete, "the spell's script");
 
         context.data.spells.spells[call] = testSpell(call, 41, 1, 0);
         context.data.spells.spells.edit(call).miscValue[0] = creatureTrainer;
         context.data.spells.spells.edit(call).casting.dmgClass = DamageClass.none;
-        anduin.session.inWorld.spells.castTriggeredAt(call, me.guid);
+        anduin.session.character.spells.castTriggeredAt(call, me.guid);
         bool found;
         foreach (near; map.creaturesNear(me.position, 5))
             if (near.summon.summoner == me.guid && near.template_.entry == creatureTrainer)

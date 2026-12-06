@@ -116,8 +116,8 @@ bool handleGpsCommand(Character gm)
     {
         if (auto other = gm.map.find(guid))
         {
-            at = other.character.position;
-            zone = other.character.zone;
+            at = other.state.position;
+            zone = other.state.zone;
         }
         else if (auto object = gm.map.findObject(guid))
             at = object.position; // creatures have no area without map data: the GM's zone, close by

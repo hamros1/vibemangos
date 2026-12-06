@@ -479,7 +479,7 @@ version (unittest)
         import std.math : sqrt;
         import dmangos.world.character.teleport : moveTo;
 
-        const from = client.session.inWorld.character.position;
+        const from = client.session.character.state.position;
         const dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
         const steps = cast(int)(sqrt(dx * dx + dy * dy) / 2) + 1;
         foreach (i; 1 .. steps + 1)
@@ -522,7 +522,7 @@ unittest
     {
         now += ms.msecs;
         anduin.session.update(ms.msecs);
-        foreach (m; [map, context.dungeons.instanceMap(anduin.session.inWorld.instanceId)])
+        foreach (m; [map, context.dungeons.instanceMap(anduin.session.character.instanceId)])
             if (m !is null)
                 m.update(ms.msecs);
     }
@@ -535,14 +535,14 @@ unittest
         s.effect[0] = imported!"dmangos.world.spells.ids".SpellEffect.applyAura; return s; }();
     static immutable thrash = () { SpellInfo s = {id: 3417}; return s; }();
     bool isNew;
-    keeper.auras.apply(makeAura(&corruption, anduin.session.character.guid, 60, 18_000, false, [10, 0, 0]),
+    keeper.auras.apply(makeAura(&corruption, anduin.session.state.guid, 60, 18_000, false, [10, 0, 0]),
         keeper.values, isNew);
     keeper.auras.apply(makeAura(&thrash, keeper.guid, 60, -1, true, [0, 0, 0]), keeper.values, isNew);
     // It stands; the player walks 40 yards off: once its pursuit time is out (11 s at its level), the victim got away.
     keeper.ai.scriptCombatMovement(false);
     anduin.write(Opcode.CMSG_ATTACKSTOP, null);
     walkTo(anduin, Position(at.x + 40, at.y, at.z, at.orientation), &tick);
-    assert(anduin.session.inWorld.character.position.x > at.x + 39, "it walked away");
+    assert(anduin.session.character.state.position.x > at.x + 39, "it walked away");
     foreach (_; 0 .. 28)
         tick(500);
     assert(!keeper.ai.inCombat, "the open world: it gave up");
@@ -553,20 +553,20 @@ unittest
     anduin.say(".worldport 36 -19 -383 61");
     anduin.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
     anduin.read();
-    auto copy = context.dungeons.instanceMap(anduin.session.inWorld.instanceId);
+    auto copy = context.dungeons.instanceMap(anduin.session.character.instanceId);
     auto guard = cast(Creature) copy.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, 90900));
     assert(guard !is null && guard.ai.inDungeon && !keeper.ai.inDungeon);
     guard.values.set!UNIT_FIELD_MAXHEALTH(5000u);
     guard.values.set!UNIT_FIELD_HEALTH(5000u);
-    guard.ai.attackedBy(anduin.session.inWorld.unit, copy);
+    guard.ai.attackedBy(anduin.session.character.unit, copy);
     assert(guard.ai.inCombat);
     guard.ai.scriptCombatMovement(false);
     anduin.write(Opcode.CMSG_ATTACKSTOP, null);
     walkTo(anduin, Position(-19 + 40, -383, 61, 0), &tick);
-    assert(anduin.session.inWorld.character.position.x > 20, "it walked away");
+    assert(anduin.session.character.state.position.x > 20, "it walked away");
     foreach (_; 0 .. 6)
         tick(500);
-    assert(guard.ai.inCombat && guard.ai.currentVictim == anduin.session.character.guid,
+    assert(guard.ai.inCombat && guard.ai.currentVictim == anduin.session.state.guid,
         "a dungeon's creature fights on, its pursuit time not looked at");
 }
 
@@ -591,9 +591,9 @@ unittest
     auto keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
     keeper.values.set!UNIT_FIELD_MAXHEALTH(5000u);
     keeper.values.set!UNIT_FIELD_HEALTH(5000u);
-    keeper.ai.attackedBy(anduin.session.inWorld.unit, map);
+    keeper.ai.attackedBy(anduin.session.character.unit, map);
     assert(keeper.ai.inCombat);
-    const healer = jaina.session.character.guid, hurt = anduin.session.character.guid;
+    const healer = jaina.session.state.guid, hurt = anduin.session.state.guid;
     assert(keeper.ai.threatOf(healer) == 0 && (healer in keeper.ai.threatList) is null);
 
     // The healer's spell (the player's side calls this from its heals, over time too: `assistThreat`).
@@ -605,7 +605,7 @@ unittest
     assistThreat(map, fighting, map.unit(healer), 40, lesserHeal);
     assert((healer in keeper.ai.threatList) !is null, "the healer is in its fight");
     assert(keeper.ai.threatOf(healer) == 20, "half the heal");
-    assert(jaina.session.inWorld.player.values.get!UNIT_FIELD_FLAGS & imported!"dmangos.world.core.defines".UnitFlags.inCombat);
+    assert(jaina.session.character.player.values.get!UNIT_FIELD_FLAGS & imported!"dmangos.world.core.defines".UnitFlags.inCombat);
 
     // A spell that angers no one (`SPELL_ATTR_EX_NO_THREAT`); a buff: in the fight, no threat.
     static immutable quiet = () { SpellInfo s = {id: 2051, attributesEx: 0x400}; s.casting.school = 1;

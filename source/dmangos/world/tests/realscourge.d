@@ -16,7 +16,7 @@ unittest
     if (!haveRealData()) return;
     auto w = RealWorld.make(20261122, true);
     auto who = w.character(23, "Defender", 1, 60, []);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     me.gmSession.godModeCheat = true;
     w.context.services.call!(InvasionHost.control)(InvasionControl(true));
     assert(w.context.calendar.gameEvents.isActive(93));

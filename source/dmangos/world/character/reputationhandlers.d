@@ -401,13 +401,13 @@ unittest
         [faction(guild, 3, 0, team), faction(team, 5, 0, 0)]), "Faction.dbc");
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     anduin.read();
-    auto me = cast(Player) anduin.session.character;
+    auto me = cast(Player) anduin.session.state;
     auto keeper = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
     keeper.values.set!UNIT_FIELD_LEVEL(1u);
     context.data.onKillReputation[creatureInnkeeper] = OnKillReputation([guild, 0], [ReputationRank.exalted, 0],
         [true, false], [25, 0], false);
 
-    anduin.session.inWorld.reputations.rewardKillReputation(keeper, 1);
+    anduin.session.character.reputations.rewardKillReputation(keeper, 1);
     auto got = anduin.read();
     assert(opcodesOf(got).canFind(Opcode.SMSG_SET_FACTION_VISIBLE));
     assert(me.reputation.standingWith(guild) == 25 && me.reputation.standingWith(team) == 12, "half to the team");
@@ -424,14 +424,14 @@ unittest
 
     // A creature grey to a level 20 player: a fifth.
     me.data.level = 20;
-    anduin.session.inWorld.reputations.rewardKillReputation(keeper, 1);
+    anduin.session.character.reputations.rewardKillReputation(keeper, 1);
     assert(me.reputation.standingWith(guild) == 25 + 5);
 
     Quest quest;
     quest.questLevel = 1;
     quest.rewRepFaction[0 .. 2] = [guild, team];
     quest.rewRepValue[0 .. 2] = [250, -500];
-    anduin.session.inWorld.reputations.rewardQuestReputation(quest);
+    anduin.session.character.reputations.rewardQuestReputation(quest);
     assert(me.reputation.standingWith(guild) == 80 && me.reputation.standingWith(team) == -486);
 
     // War, by the client's checkbox.
@@ -477,7 +477,7 @@ unittest
     context.data.spells.spells.edit(favour).miscValue[0] = armorsmiths;
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     anduin.read();
-    auto me = cast(Player) anduin.session.character;
+    auto me = cast(Player) anduin.session.state;
     me.spells ~= favour;
     ByteWriter w;
     w.put(favour);
@@ -503,7 +503,7 @@ unittest
     context.data.spells.spells.edit(disguise).casting.applyAuraName[0] = AuraType.forceReaction;
     context.data.spells.spells.edit(disguise).miscValue[0] = defias;
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
-    auto me = anduin.session.inWorld;
+    auto me = anduin.session.character;
     anduin.read();
     auto aura = makeAura(context.data.spells.spell(disguise), me.player.guid, 1, -1, true,
         [int(ReputationRank.friendly), 0, 0]);

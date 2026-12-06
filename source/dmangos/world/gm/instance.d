@@ -265,7 +265,7 @@ void shutdownInstanceHere(WorldContext context, uint id, GmSink sink)
         return sink.red(format!"Instance with id %u already shut down."(id));
     sink.system(format!"Attempting to shutdown instance with id %u..."(id));
     foreach (inside; context.onlinePlayers)
-        if (inside.instanceId == id && inside.character !is null)
+        if (inside.instanceId == id && inside.state !is null)
             inside.exitInstance();
     context.dungeons.shutdownInstance(id);
     sink.system("...done");
@@ -344,7 +344,7 @@ unittest
     assert(systemMessages(gm.read()).length > 0, "not in an instance: the help");
     gm.say(".worldport 36 -16 -383 61");
     gm.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
-    const id = gm.session.inWorld.instanceId;
+    const id = gm.session.character.instanceId;
     assert(id);
     gm.read();
 
@@ -353,7 +353,7 @@ unittest
     assert(info.canFind!(m => m.canFind("Instance ID: ")) && info.canFind!(m => m.canFind("Non-Raid")));
     assert(info.canFind!(m => m.canFind("In use|r")), "it is in it");
 
-    gm.write(Opcode.CMSG_SET_SELECTION, ClientGuid(gm.session.character.guid));
+    gm.write(Opcode.CMSG_SET_SELECTION, ClientGuid(gm.session.state.guid));
     gm.say(".character showinstances");
     const shown = systemMessages(gm.read());
     assert(shown.canFind!(m => m.canFind("Player is assigned to ")), "one bind");
@@ -362,8 +362,8 @@ unittest
     gm.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
     const exited = systemMessages(gm.read());
     assert(exited.canFind!(m => m.canFind("Removal successful.")));
-    assert(gm.session.inWorld.instanceId == 0 && gm.session.character.mapId == 0
-        && gm.session.character.position == outside);
+    assert(gm.session.character.instanceId == 0 && gm.session.state.mapId == 0
+        && gm.session.state.position == outside);
 
     gm.say(".instance shutdown 999");
     assert(systemMessages(gm.read()) == [ChatColor.softRed ~ "There's no instance with id 999.|r"]);

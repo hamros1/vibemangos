@@ -107,7 +107,7 @@ final class Battlegroup : GroupDirectory, imported!"dmangos.world.instances.part
     {
         auto first = local(a), second = local(b);
         if (first is null || second is null || first.instanceId != second.instanceId) return false;
-        auto map = host.existingMap(first.character.mapId, first.instanceId);
+        auto map = host.existingMap(first.state.mapId, first.instanceId);
         return map !is null && map.seeEachOther(a, b);
     }
 
@@ -193,7 +193,7 @@ unittest
     auto left = loggedIn(a, firstDb, 7, "Echo", Position(-8949,-132,84), AccountLevel.player, 1, 0, 20);
     auto right = loggedIn(b, nextDb, 7, "Echo", Position(-8939,-142,85), AccountLevel.player, 2, 0, 20);
     left.read(); right.read();
-    const l = left.session.inWorld.player.guid, r = right.session.inWorld.player.guid;
+    const l = left.session.character.player.guid, r = right.session.character.player.guid;
     assert(l != r && cast(uint)l == cast(uint)r);
     a.services.call!(BattlegroundQueueHost.join)(BattlegroundJoin(l,0,0,20,BattlegroundType.warsongGulch,0));
     assert(!pool.queue.copies.length);
@@ -213,11 +213,11 @@ unittest
     }
     auto match = a.battlegrounds.find(copyId);
     assert(match is b.battlegrounds.find(copyId) && match.members.length == 2);
-    assert(left.session.inWorld.currentMap is right.session.inWorld.currentMap);
-    assert(match.memberSession(l) is left.session.inWorld && match.memberSession(r) is right.session.inWorld);
+    assert(left.session.character.currentMap is right.session.character.currentMap);
+    assert(match.memberSession(l) is left.session.character && match.memberSession(r) is right.session.character);
     foreach (user; [&left, &right])
     {
-        auto who = user.session.inWorld;
+        auto who = user.session.character;
         assert(who.pvp.isPvP);
         who.pvp.update(pvpFlagMs + 1);
         assert(who.pvp.isPvP, "the flag stays on for the entire match without /pvp");
@@ -240,7 +240,7 @@ unittest
     assert(bodyOf(left.read(), Opcode.SMSG_CHAT_PLAYER_NOT_FOUND).length);
     assert(bodyOf(right.read(), Opcode.SMSG_MESSAGECHAT).length == 0);
     auto teammate = loggedIn(b, nextDb, 8, "Scout", Position(-8939, -142, 85), AccountLevel.player, 1, 0, 20);
-    const scout = teammate.session.inWorld.player.guid;
+    const scout = teammate.session.character.player.guid;
     assert(pool.member(copyId, scout) is null);
     whisper(left, "Scout-SilverHand", "Still in Stormwind?");
     assert(bodyOf(left.read(), Opcode.SMSG_CHAT_PLAYER_NOT_FOUND).length);
@@ -252,10 +252,10 @@ unittest
     assert(raid !is null && raid.isRaid && raid is b.groups.of(scout) && raid.members.length == 2);
     assert(raid.isMember(l) && raid.isMember(scout) && !raid.isMember(r));
     assert(firstDb.groups.length == 0 && nextDb.groups.length == 0);
-    auto moved = left.session.inWorld.player.movement;
+    auto moved = left.session.character.player.movement;
     moved.position.x += 500;
-    left.session.inWorld.player.movement = moved;
-    left.session.inWorld.movement.movedOn(moved, Opcode.MSG_MOVE_HEARTBEAT);
+    left.session.character.player.movement = moved;
+    left.session.character.movement.movedOn(moved, Opcode.MSG_MOVE_HEARTBEAT);
     assert(!pool.seeEachOther(l, scout));
     teammate.read();
     teammate.write(Opcode.CMSG_REQUEST_PARTY_MEMBER_STATS, ClientGuid(l));
@@ -290,13 +290,13 @@ unittest
 
     void place(ref TestClient user, Position at)
     {
-        auto who = user.session.inWorld;
+        auto who = user.session.character;
         auto motion = who.player.movement;
         motion.position = at;
         who.player.movement = motion;
         who.movement.movedOn(motion, Opcode.MSG_MOVE_HEARTBEAT);
     }
-    const near = teammate.session.inWorld.player.position;
+    const near = teammate.session.character.player.position;
     place(left, near);
     place(right, Position(near.x + 500, near.y, near.z));
     foreach (user; [&left, &right, &teammate])
@@ -380,9 +380,9 @@ unittest
     {
         user.write(Opcode.CMSG_LEAVE_BATTLEFIELD,null);
         user.write(Opcode.MSG_MOVE_WORLDPORT_ACK,null);
-        assert(user.session.inWorld.player.mapId == mapEasternKingdoms);
+        assert(user.session.character.player.mapId == mapEasternKingdoms);
     }
-    assert(left.session.inWorld.player.position.x == -8949 && right.session.inWorld.player.position.x == -8939);
+    assert(left.session.character.player.position.x == -8949 && right.session.character.player.position.x == -8939);
 }
 
 /// Real battlemasters, opposite factions and the actual end-of-match reward spells.
@@ -418,7 +418,7 @@ unittest
     Position[2] origin;
     foreach (i, user; [&elf,&orc])
     {
-        auto me = user.session.inWorld;
+        auto me = user.session.character;
         const entry = i == 0 ? 14981u : 2804u;
         ulong guid;
         foreach (ref s; fixture.context.data.creatureSpawns)
@@ -456,14 +456,14 @@ unittest
     match.end(Winner.alliance);
     alliance.context.update(alliance.now += 1.seconds);
     horde.context.update(horde.now += 1.seconds);
-    assert(elf.session.inWorld.player.inventory.count(20558) == 3);
-    assert(orc.session.inWorld.player.inventory.count(20558) == 1);
+    assert(elf.session.character.player.inventory.count(20558) == 3);
+    assert(orc.session.character.player.inventory.count(20558) == 1);
     assert(alliance.db.pvpStatsRows.length == 1 && horde.db.pvpStatsRows.length == 1);
     foreach (i, user; [&elf,&orc])
     {
         user.write(Opcode.CMSG_LEAVE_BATTLEFIELD,null);
         user.write(Opcode.MSG_MOVE_WORLDPORT_ACK,null);
-        assert(user.session.inWorld.player.position == origin[i]);
+        assert(user.session.character.player.position == origin[i]);
         auto db = i == 0 ? alliance.db : horde.db;
         assert(db.pvpStatsPlayerRows[0].length == 1 && db.pvpStatsPlayerRows[0][0].guid == 23);
         if (i == 0) assert(db.pvpStatsPlayerRows[0][0].bonusHonor > horde.db.pvpStatsPlayerRows[0][0].bonusHonor);

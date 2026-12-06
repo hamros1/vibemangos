@@ -44,7 +44,7 @@ final class GroupRelay
         {
         case GroupLootRoll.Action.offer:
             if (auto player = world.onlinePlayer(message.player))
-                if (player.character !is null && player.currentMap.id == message.map)
+                if (player.state !is null && player.currentMap.id == message.map)
                     player.looting.offerRemoteLoot(peer, message);
             return;
         case GroupLootRoll.Action.award:
@@ -141,7 +141,7 @@ final class GroupRelay
         if (world.cluster.sendQuestLootCheck is null || message.items.length == 0 || message.items.length > maxLootItems)
             return;
         auto player = world.onlinePlayer(message.player);
-        if (player is null || player.character is null || player.transferring || player.currentMap.id != message.map)
+        if (player is null || player.state is null || player.transferring || player.currentMap.id != message.map)
             return;
         auto reply = QuestLootCheck(message.map, message.loot, message.player, message.sequence, true);
         foreach (slot, entry; message.items)
@@ -162,7 +162,7 @@ final class GroupRelay
             || !message.loot || !message.item || !message.count)
             return;
         auto player = world.onlinePlayer(message.player);
-        if (player is null || player.character is null || player.transferring || player.currentMap.id != message.map
+        if (player is null || player.state is null || player.transferring || player.currentMap.id != message.map
             || !world.settleWrites())
             return;
         try

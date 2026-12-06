@@ -932,7 +932,7 @@ unittest
     anduin.session.update(50.msecs);
     auto swings = opcodesOf(anduin.read());
     assert(swings.canFind(Opcode.SMSG_ATTACKERSTATEUPDATE));
-    assert(anduin.session.character.values.get!UNIT_FIELD_FLAGS & UnitFlags.inCombat, "in combat");
+    assert(anduin.session.state.values.get!UNIT_FIELD_FLAGS & UnitFlags.inCombat, "in combat");
     anduin.session.update(1000.msecs);
     assert(!opcodesOf(anduin.read()).canFind(Opcode.SMSG_ATTACKERSTATEUPDATE), "not before the weapon is ready");
 
@@ -958,7 +958,7 @@ unittest
     // Five seconds after the last swing, out of combat.
     now += 6.seconds;
     anduin.session.update(50.msecs);
-    assert(!(anduin.session.character.values.get!UNIT_FIELD_FLAGS & UnitFlags.inCombat));
+    assert(!(anduin.session.state.values.get!UNIT_FIELD_FLAGS & UnitFlags.inCombat));
 
     // A dead creature cannot be attacked: the client is told to stop.
     anduin.read();
@@ -1004,7 +1004,7 @@ unittest
     anduin.read();
     auto map = context.map(0);
     auto keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
-    dealDamage(anduin.session.inWorld.unit, map.unitOf(keeper), keeper.values.get!UNIT_FIELD_HEALTH, Blow.spell());
+    dealDamage(anduin.session.character.unit, map.unitOf(keeper), keeper.values.get!UNIT_FIELD_HEALTH, Blow.spell());
     assert(!keeper.alive && innkeeperSpawn !in db.creatureRespawns, "dead; the world has not looked yet");
     now += 50.msecs;
     context.update(now);
@@ -1039,7 +1039,7 @@ unittest
         const at = Position(100, 100, 40);
         auto anduin = loggedIn(context, db, 7, "Anduin", Position(at.x + 2, at.y, at.z), characterLevel: 20);
         anduin.read();
-        auto me = anduin.session.inWorld;
+        auto me = anduin.session.character;
         me.player.values.set!UNIT_FIELD_MAXHEALTH(1_000_000u);
         me.player.values.set!UNIT_FIELD_HEALTH(1_000_000u);
         const humanFaction = me.player.values.get!UNIT_FIELD_FACTIONTEMPLATE;
@@ -1171,7 +1171,7 @@ unittest
     const at = Position(100, 100, 40);
     const near = Position(at.x + 2, at.y, at.z);
     auto client = loggedIn(source, db, 7, "Anduin", near, characterLevel: 20);
-    auto previous = client.session.inWorld;
+    auto previous = client.session.character;
     const playerGuid = previous.player.guid;
     const humanFaction = previous.player.values.get!UNIT_FIELD_FACTIONTEMPLATE;
     enum hostileFaction = 14;
@@ -1236,7 +1236,7 @@ unittest
     const targetCell = cellKeyAt(near.x, near.y);
     assert(from.isReplica(other.guid) && added.canFind(targetCell));
     assert(previous.actAtReplica(other.guid, ArrivalAction.init));
-    auto victim = relay.remote.inWorld;
+    auto victim = relay.remote.character;
     assert(!from.unit(playerGuid) && from.isReplica(playerGuid) && to.unit(playerGuid).session is victim);
     from.takeInterest(added, removed);
     assert(!removed.canFind(targetCell), "the fight keeps the cell subscribed after the last player leaves");
@@ -1622,7 +1622,7 @@ unittest
     auto db = newDatabase();
     auto context = newCreationContext(db);
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
-    auto me = anduin.session.inWorld;
+    auto me = anduin.session.character;
     const level = me.player.level;
     MeleeDamage hit;
     hit.outcome = MeleeHitOutcome.normal;

@@ -386,8 +386,8 @@ unittest
 
     auto priest = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f), AccountLevel.player);
     priest.read();
-    auto session = priest.session.inWorld;
-    auto me = cast(Player) priest.session.character;
+    auto session = priest.session.character;
+    auto me = cast(Player) priest.session.state;
     session.currentMap.testGroundHeight = (float x, float y, float z) => 83.53f;
     auto fear = makeAura((8122 in context.data.spells.spells), 0, 10, 8000, false, [0, 0, 0]);
     session.auras.add(fear);

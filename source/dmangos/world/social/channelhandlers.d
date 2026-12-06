@@ -199,7 +199,7 @@ unittest
         Language.LANG_DARNASSIAN));
     assert(anduin.read().length == 0);
     assert(bodyOf(jaina.read(), Opcode.SMSG_MESSAGECHAT)[0] == ChatType.CHAT_MSG_SYSTEM);
-    assert(jaina.session.inWorld.player.setSkill(113, 300, 300));
+    assert(jaina.session.character.player.setSkill(113, 300, 300));
     jaina.write(Opcode.CMSG_MESSAGECHAT, chatBody(ChatType.CHAT_MSG_CHANNEL, "learned", "Stormwind",
         Language.LANG_DARNASSIAN));
     const translated = bodyOf(anduin.read(), Opcode.SMSG_MESSAGECHAT);
@@ -212,7 +212,7 @@ unittest
     assert(list[0 .. 10] == "Stormwind\0" && list[11 .. 15] == [2, 0, 0, 0]);
 
     // The Horde has channels of its own with the same names.
-    assert(thrall.session.inWorld.player.setSkill(109, 300, 300));
+    assert(thrall.session.character.player.setSkill(109, 300, 300));
     thrall.write(Opcode.CMSG_MESSAGECHAT, chatBody(ChatType.CHAT_MSG_CHANNEL, "lok'tar", "Stormwind", Language.LANG_ORCISH));
     assert(thrall.read()[0].body_[0] == ChatNotify.notMember && anduin.read().length == 0);
 
@@ -236,7 +236,7 @@ unittest
     auto db = newDatabase();
     auto context = newCreationContext(db);
     auto gm = loggedIn(context, db, 7, "Anduin", Position(0, 0, 0), AccountLevel.gameMaster);
-    auto character = gm.session.inWorld.player;
+    auto character = gm.session.character.player;
     foreach (skill; languageSkills)
         assert(character.skillValue(skill)[1] != 0);
     assert(character.data.skills.length == 0);

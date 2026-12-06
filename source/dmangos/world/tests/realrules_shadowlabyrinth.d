@@ -34,7 +34,7 @@ private void hellmaw(WorldData d, ClientData c, bool heroic)
 
 private GameObject door(Party p, uint entry)
 {
-    foreach (o; p.map.objectsNear(p.players[0].inWorld.player.position, 800))
+    foreach (o; p.map.objectsNear(p.players[0].character.player.position, 800))
         if (auto g = cast(GameObject)o)
             if (g.spawn.entry == entry) return g;
     assert(false, "expected dungeon door");
@@ -42,7 +42,7 @@ private GameObject door(Party p, uint entry)
 
 private void clearRoom(Party p, uint boss)
 {
-    foreach (npc; p.map.creaturesNear(p.players[0].inWorld.player.position, 70))
+    foreach (npc; p.map.creaturesNear(p.players[0].character.player.position, 70))
         if (npc.alive && npc.spawn.entry != boss) p.hit(npc, npc.values.get!UNIT_FIELD_HEALTH);
 }
 
@@ -50,7 +50,7 @@ private void engageParty(Party p, uint entry)
 {
     auto boss = p.mobs(entry)[0];
     p.hit(boss, 100);
-    foreach (s; p.players[1 .. $]) dealDamage(p.map.unit(s.inWorld.player.guid), p.map.unitOf(boss), 1, Blow.spell());
+    foreach (s; p.players[1 .. $]) dealDamage(p.map.unit(s.character.player.guid), p.map.unitOf(boss), 1, Blow.spell());
 }
 
 private void blackheart(WorldData d, ClientData c, bool heroic)
@@ -63,27 +63,27 @@ private void blackheart(WorldData d, ClientData c, bool heroic)
     clearRoom(p, 18667);
     engageParty(p, 18667);
     p.waitUntil(() {
-        foreach (s; p.players) if (!s.inWorld.player.auras.find(33684)) return false;
+        foreach (s; p.players) if (!s.character.player.auras.find(33684)) return false;
         return true;
     }, 40, "Incite Chaos controls the whole party");
     assert(p.sawCast(33676) && p.heard(16433), "Blackheart casts and announces Incite Chaos");
     ulong[ulong] owners;
     foreach (s; p.players)
     {
-        const master = s.inWorld.player.values.get!UNIT_FIELD_CHARMEDBY;
+        const master = s.character.player.values.get!UNIT_FIELD_CHARMEDBY;
         assert(master && master !in owners);
-        owners[master] = s.inWorld.player.guid;
+        owners[master] = s.character.player.guid;
     }
     p.waitUntil(() {
         foreach (s; p.players)
         {
-            const victim = s.inWorld.melee.attacking;
-            foreach (other; p.players) if (s !is other && victim == other.inWorld.player.guid) return true;
+            const victim = s.character.melee.attacking;
+            foreach (other; p.players) if (s !is other && victim == other.character.player.guid) return true;
         }
         return false;
     }, 5, "a charmed player attacks a different party member");
     p.waitUntil(() {
-        foreach (s; p.players) if (s.inWorld.player.auras.find(33684) || s.inWorld.player.values.get!UNIT_FIELD_CHARMEDBY) return false;
+        foreach (s; p.players) if (s.character.player.auras.find(33684) || s.character.player.values.get!UNIT_FIELD_CHARMEDBY) return false;
         return true;
     }, 18, "players regain their factions and control");
     p.hit(boss, boss.values.get!UNIT_FIELD_HEALTH);
@@ -117,7 +117,7 @@ private void vorpil(WorldData d, ClientData c, bool heroic)
     p.waitUntil(() => boss.auras.find(heroic ? 39364 : 33783) !is null, 65, "a traveler reaches and empowers Vorpil");
     p.move(2, Position(-264, -289, 17));
     const altar = d.spellTargets[33558].at;
-    p.waitUntil(() => p.players[2].inWorld.player.position.distanceSq(altar) < 2, 55, "Draw Shadows returns the player to the altar");
+    p.waitUntil(() => p.players[2].character.player.position.distanceSq(altar) < 2, 55, "Draw Shadows returns the player to the altar");
     p.waitUntil(() => p.sawCast(heroic ? 39363 : 33617), 6, "Vorpil casts Rain of Fire on the altar");
     p.hit(boss, boss.values.get!UNIT_FIELD_HEALTH);
     p.waitUntil(() => !p.mobs(19224).length && !p.mobs(19226).length, 2, "Vorpil's summons leave on death");
@@ -135,7 +135,7 @@ private void murmur(WorldData d, ClientData c, bool heroic)
     const maximum = boss.values.get!UNIT_FIELD_MAXHEALTH;
     assert(boss.values.get!UNIT_FIELD_HEALTH == maximum * 40 / 100, "Murmur begins at 40% health");
 
-    auto tank = p.players[0].inWorld.player;
+    auto tank = p.players[0].character.player;
     tank.values.set!UNIT_FIELD_TARGET(boss.guid);
     engageParty(p, 18708);
     foreach (_; 0 .. 120) p.tick();
@@ -144,7 +144,7 @@ private void murmur(WorldData d, ClientData c, bool heroic)
 
     if (heroic)
     {
-        const far = p.players[2].inWorld.player;
+        const far = p.players[2].character.player;
         p.move(2, Position(-157, -465, 16));
         p.waitUntil(() => p.log.damageEvents.get(39365, 0) > 0, 12, "one distant enemy enables Thundering Storm");
         foreach (hit; p.log.damageTargets[39365])

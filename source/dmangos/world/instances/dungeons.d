@@ -376,7 +376,7 @@ final class Dungeons
         const key = bindKey(state.mapId, true);
         foreach (inhabitant; there.playersNow())
         {
-            const player = inhabitant.character.guid;
+            const player = inhabitant.state.guid;
             playerBinds.require(player, null)[key] = instance;
             env.worldDatabase.saveInstanceBind(false, cast(uint) player, instance, true);
         }

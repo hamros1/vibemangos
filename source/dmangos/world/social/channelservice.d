@@ -30,7 +30,7 @@ ChannelCommand channelCommand(const OnlinePlayer who, ChannelOp op, string chann
     import dmangos.world.combat.honor : rankInfo;
     import dmangos.world.objects.updatefields : PLAYER_BYTES_3;
 
-    const p = who.character;
+    const p = who.state;
     return ChannelCommand(p.guid, p.data.name, p.data.race, who.allowsStaff("staff.support"), p.chatTag, op, channel, arg,
         cast(uint) language, rankInfo(p.values.getByte!PLAYER_BYTES_3(3)).visualRank, p.lookingForGroupListed);
 }
@@ -303,7 +303,7 @@ final class ChannelService : MemberDirectory
             return *known;
         if (auto local = context.onlinePlayer(guid))
         {
-            const p = local.character;
+            const p = local.state;
             return new Member(context, guid, p.data.name, p.data.race, false, env.node);
         }
         if (auto remote = context.remotePlayer(guid))
@@ -315,7 +315,7 @@ final class ChannelService : MemberDirectory
     ChannelMember member(string name)
     {
         if (auto local = context.onlinePlayer(name))
-            return member(local.character.guid);
+            return member(local.state.guid);
         if (auto remote = context.remotePlayer(name))
             return member(remote.entry.guid);
         return null;
@@ -427,7 +427,7 @@ unittest
     auto service = context.channelService;
 
     // Anduin, here, joins; Jaina, on node 2, joins too: both hear of each other.
-    service.run(channelCommand(anduin.session.inWorld, ChannelOp.join, "Club"), 1);
+    service.run(channelCommand(anduin.session.character, ChannelOp.join, "Club"), 1);
     anduin.read();
     context.remotePlayers.presence(2, true, [PresenceEntry(0x40, "Jaina", 9, 1, 8, 10, 1, 12, 0, 0, "")], null);
     auto jaina = ChannelCommand(0x40, "Jaina", 1, false, 0, ChannelOp.join, "club", "", 0);
@@ -443,7 +443,7 @@ unittest
     assert(sent.length == 1 && sent[0].opcode == Opcode.SMSG_MESSAGECHAT);
 
     // The owner, Anduin, makes Jaina a moderator by name: found through presence.
-    service.run(channelCommand(anduin.session.inWorld, ChannelOp.moderator, "Club", "jaina"), 1);
+    service.run(channelCommand(anduin.session.character, ChannelOp.moderator, "Club", "jaina"), 1);
     assert(service.channels.alliance.find("Club", null).flagsOf(0x40) & MemberFlags.moderator);
 
     // The player's former node is lost after she handed off. Her channel membership survives.
@@ -458,7 +458,7 @@ unittest
     assert(anduin.read()[0].body_[0] == ChatNotify.left);
 
     // Anduin logs out: the channel goes, and nobody is remembered.
-    service.run(channelCommand(anduin.session.inWorld, ChannelOp.leaveAll, null), 1);
+    service.run(channelCommand(anduin.session.character, ChannelOp.leaveAll, null), 1);
     assert(service.channels.alliance.count == 0 && service.remembered == 0);
 }
 
@@ -561,12 +561,12 @@ unittest
     b.remotePlayers.presence(1, true, [imported!"dmangos.cluster.protocol".PresenceEntry(
         7, "Anduin", 9, 1, 8, 10, 1, 12, 0, 0, "")], null);
     auto service = b.channelService;
-    service.run(channelCommand(anduin.session.inWorld, ChannelOp.password, "Club", "secret"), 1);
-    service.run(channelCommand(anduin.session.inWorld, ChannelOp.moderator, "Club", "Jaina"), 1);
-    service.run(channelCommand(anduin.session.inWorld, ChannelOp.moderate, "Club"), 1);
+    service.run(channelCommand(anduin.session.character, ChannelOp.password, "Club", "secret"), 1);
+    service.run(channelCommand(anduin.session.character, ChannelOp.moderator, "Club", "Jaina"), 1);
+    service.run(channelCommand(anduin.session.character, ChannelOp.moderate, "Club"), 1);
     auto uther = loggedIn(b, dbB, 9, "Uther", Position(0, 0, 0));
-    service.run(channelCommand(uther.session.inWorld, ChannelOp.join, "Club", "secret"), 2);
-    service.run(channelCommand(anduin.session.inWorld, ChannelOp.ban, "Club", "Uther"), 1);
+    service.run(channelCommand(uther.session.character, ChannelOp.join, "Club", "secret"), 2);
+    service.run(channelCommand(anduin.session.character, ChannelOp.ban, "Club", "Uther"), 1);
     uther.read();
     anduin.read();
     jaina.read();

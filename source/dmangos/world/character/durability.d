@@ -158,7 +158,7 @@ unittest
         spells.edit(wearHand).miscValue[0] = equipmentSlotMainhand;
     }
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
-    auto me = anduin.session.inWorld;
+    auto me = anduin.session.character;
     auto inv = me.player.inventory;
     auto worn = inv.equipNew(itemPos(inventorySlotBag0, equipmentSlotMainhand), itemSword);
     assert(worn !is null && worn.proto.entry == itemSword && worn.durability == 20);

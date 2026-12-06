@@ -873,8 +873,8 @@ unittest
         oldOwner.clock = newOwner.clock = () => now;
         const fell = Position(-8949.95f, -132.49f, 83.53f, 1.97f);
         auto client = loggedIn(oldOwner, db, 7, "Anduin", fell);
-        client.session.inWorld.death.playerDied(false);
-        (cast(Player) client.session.character).values.set!PLAYER_SELF_RES_SPELL(2584u);
+        client.session.character.death.playerDied(false);
+        (cast(Player) client.session.state).values.set!PLAYER_SELF_RES_SPELL(2584u);
         const body = makeGuid(HighGuid.corpse, 7);
         if (released)
             client.write(Opcode.CMSG_REPOP_REQUEST, null);
@@ -888,7 +888,7 @@ unittest
         oldOwner.cluster.regionOwnerAround = (uint, Position, float) => newOwner.nodeId;
         client.session.update(1.seconds);
         assert(relay.remote !is null && from.isReplica(body) == released);
-        auto player = relay.remote.character;
+        auto player = relay.remote.state;
         assert(player.deathState == (released ? DeathState.ghost : DeathState.corpse));
         assert(player.values.get!UNIT_FIELD_HEALTH == (released ? 1 : 0));
         if (!released)
@@ -946,13 +946,13 @@ unittest
     const fell = Position(-8949.95f, -132.49f, 83.53f, 1.97f);
     auto anduin = loggedIn(context, db, 7, "Anduin", fell);
     anduin.read();
-    auto me = anduin.session.character;
+    auto me = anduin.session.state;
 
     // Killed by a creature: no health, rooted, gear worn by a tenth.
     MeleeDamage blow;
     blow.damage = 10_000;
     blow.outcome = MeleeHitOutcome.normal;
-    anduin.session.inWorld.unit.meleeHitBy(0xF130_0000_0000_0001, blow);
+    anduin.session.character.unit.meleeHitBy(0xF130_0000_0000_0001, blow);
     auto died = opcodesOf(anduin.read());
     assert(me.deathState == DeathState.corpse && me.values.get!UNIT_FIELD_HEALTH == 0);
     assert(died.canFind(Opcode.SMSG_FORCE_MOVE_ROOT) && died.canFind(Opcode.SMSG_DURABILITY_DAMAGE_DEATH));
@@ -987,7 +987,7 @@ unittest
     anduin.read();
 
     // Again, and this time the spirit healer (the innkeeper stands in for one).
-    anduin.session.inWorld.unit.meleeHitBy(0xF130_0000_0000_0001, blow);
+    anduin.session.character.unit.meleeHitBy(0xF130_0000_0000_0001, blow);
     anduin.write(Opcode.CMSG_REPOP_REQUEST, null);
     anduin.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.guid, 0, 0));
     anduin.read();
@@ -1006,7 +1006,7 @@ unittest
         auto sword = me.inventory[inventorySlotBag0, equipmentSlotMainhand];
         const before = sword is null ? 0 : sword.durability;
         keeper.petOwner = 8; // a player's guid
-        anduin.session.inWorld.unit.meleeHitBy(innkeeper, blow);
+        anduin.session.character.unit.meleeHitBy(innkeeper, blow);
         keeper.petOwner = 0;
         const petKill = opcodesOf(anduin.read());
         assert(me.deathState == DeathState.corpse, "killed");
@@ -1063,7 +1063,7 @@ unittest
     auto anduin = loggedIn(context, db, 7, "Anduin", at, AccountLevel.player, raceHuman, 0, 1,
         (ref CharacterData c) { c.playerFlags = PlayerFlags.ghost; c.health = 60; });
     anduin.read();
-    auto me = anduin.session.character;
+    auto me = anduin.session.state;
     assert(me.deathState == DeathState.ghost && me.values.get!UNIT_FIELD_HEALTH == 1);
     now += 5.seconds;
     anduin.session.update(5.seconds);
@@ -1106,7 +1106,7 @@ unittest
     anduin.read();
     varian.read();
     gm.read();
-    const a = anduin.session.character.guid, v = varian.session.character.guid;
+    const a = anduin.session.state.guid, v = varian.session.state.guid;
     bool sees(ref TestClient viewer, ulong guid)
     {
         viewer.read();
@@ -1116,7 +1116,7 @@ unittest
     // Walks east to `x`, 5 yards a second (the movement check allows no more).
     void walk(ref TestClient who, float x)
     {
-        auto p = who.session.character.position;
+        auto p = who.session.state.position;
         while (p.x != x)
         {
             p.x = x > p.x ? (x - p.x > 5 ? p.x + 5 : x) : (p.x - x > 5 ? p.x - 5 : x);
@@ -1129,10 +1129,10 @@ unittest
     MeleeDamage blow;
     blow.damage = 10_000;
     blow.outcome = MeleeHitOutcome.normal;
-    anduin.session.inWorld.unit.meleeHitBy(0xF130_0000_0000_0001, blow);
+    anduin.session.character.unit.meleeHitBy(0xF130_0000_0000_0001, blow);
     assert(sees(varian, a), "a body not yet released is seen");
     anduin.write(Opcode.CMSG_REPOP_REQUEST, null);
-    assert(anduin.session.character.deathState == DeathState.ghost);
+    assert(anduin.session.state.deathState == DeathState.ghost);
     assert(!sees(varian, a), "the living do not see a ghost");
     assert(sees(anduin, v), "the ghost sees the living near its corpse");
     assert(!sees(gm, a), "nor does a game master without the tag");
@@ -1156,6 +1156,6 @@ unittest
     now += 70.seconds;
     walk(anduin, fell.x + 2);
     anduin.write(Opcode.CMSG_RECLAIM_CORPSE, ClientGuid(0));
-    assert(anduin.session.character.deathState == DeathState.alive);
+    assert(anduin.session.state.deathState == DeathState.alive);
     assert(sees(varian, a) && sees(anduin, v));
 }

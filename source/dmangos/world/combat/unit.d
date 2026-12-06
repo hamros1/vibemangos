@@ -88,7 +88,7 @@ struct UnitRef
     /// The player of `session`, on its map.
     static UnitRef of(Character session)
     {
-        if (session is null || session.character is null)
+        if (session is null || session.state is null)
             return UnitRef.init;
         return UnitRef(UnitKind.player, session, null, session.currentMap);
     }
@@ -443,7 +443,7 @@ struct UnitRef
         final switch (kind)
         {
         case UnitKind.none: return 0;
-        case UnitKind.player: return cast(int) session.character.values.get!UNIT_FIELD_RESISTANCES(school);
+        case UnitKind.player: return cast(int) session.state.values.get!UNIT_FIELD_RESISTANCES(school);
         case UnitKind.creature: return cast(int) creature.values.get!UNIT_FIELD_RESISTANCES(school);
         }
     }
@@ -456,7 +456,7 @@ struct UnitRef
         final switch (kind)
         {
         case UnitKind.none: return replica is null ? 0 : replica.fieldsOf.get!UNIT_FIELD_HEALTH;
-        case UnitKind.player: return session.character.values.get!UNIT_FIELD_HEALTH;
+        case UnitKind.player: return session.state.values.get!UNIT_FIELD_HEALTH;
         case UnitKind.creature: return creature.values.get!UNIT_FIELD_HEALTH;
         }
     }
@@ -478,7 +478,7 @@ struct UnitRef
         final switch (kind)
         {
         case UnitKind.none: return 0;
-        case UnitKind.player: return session.character.values.get!UNIT_FIELD_FLAGS;
+        case UnitKind.player: return session.state.values.get!UNIT_FIELD_FLAGS;
         case UnitKind.creature: return creature.values.get!UNIT_FIELD_FLAGS;
         }
     }
@@ -681,13 +681,13 @@ private void creatureDamaged(UnitRef attacker, UnitRef victim, uint damage, cons
         // A player's threat by its auras for the school (`MOD_THREAT`: Defiance, Subtlety).
         float threat = 1;
         if (!blow.threatIncludesCaster && attacker.kind == UnitKind.player && blow.school < 7)
-            if (const p = attacker.session.character)
+            if (const p = attacker.session.state)
                 threat = p.damageMods.threat[blow.school];
         // A crit's threat by its attacker's auras for the school (`MOD_CRITICAL_THREAT`: Plagueheart's "your
         // critical strikes cause 25% less threat"), as CMaNGOS's `ThreatManager::addThreat`.
         const crit = blow.kind == BlowKind.melee ? blow.melee.outcome == MeleeHitOutcome.crit : blow.crit;
         if (crit && attacker.kind == UnitKind.player && blow.school < 7)
-            if (const p = attacker.session.character)
+            if (const p = attacker.session.state)
             {
                 import dmangos.world.spells.ids : AuraType;
 

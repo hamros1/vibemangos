@@ -140,7 +140,7 @@ unittest
     enum ubyte classPaladin = 2;
     auto w = RealWorld.make();
     auto c = w.character(30, "Mograine", classPaladin, 60, [202]); // Two-Handed Swords
-    auto me = c.session.inWorld;
+    auto me = c.session.character;
     me.player.setSkill(55, 300, 300); // ditto, the skill
     me.storeLoot(ashbringer, 1, 0, false);
     c.read();
@@ -286,15 +286,15 @@ unittest
         void arrive(size_t i, ubyte team)
         {
             auto client = w.character(cast(uint)(700 + i), format!"Raid%s"(cast(char)('a' + i)), 1, 60, [], team == 0 ? 1 : 2);
-            client.session.inWorld.battlefield.enterBattleground(BattlegroundEntry(true, instance, team, BattlegroundType.alteracValley));
+            client.session.character.battlefield.enterBattleground(BattlegroundEntry(true, instance, team, BattlegroundType.alteracValley));
             client.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
-            client.session.inWorld.gmSession.godModeCheat = true;
-            assert(client.session.inWorld.currentMap is map && (client.session.inWorld.player.guid in copy.members));
+            client.session.character.gmSession.godModeCheat = true;
+            assert(client.session.character.currentMap is map && (client.session.character.player.guid in copy.members));
             raiders ~= client;
         }
         void move(size_t i, Position p)
         {
-            auto c = raiders[i].session.inWorld;
+            auto c = raiders[i].session.character;
             c.travel.teleportTo(30, p, null, instance, true);
             raiders[i].write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(c.player.guid, 0, 0));
         }
@@ -308,7 +308,7 @@ unittest
             }
         assert(camp.x != 0);
         move(0, camp);
-        const contributor = raiders[0].session.inWorld.player.guid;
+        const contributor = raiders[0].session.character.player.guid;
         foreach (_; 0 .. 40)
             rules.questRewarded(copy, contributor, questsOfferFive[side]);
         assert(!rules.lordCalled[side]);
@@ -350,7 +350,7 @@ unittest
         use(0);
         use(10);
         assert(altar.ritualUsers.length == 9 && !rules.lordCalled[side], "repeated click or opposing faction counted");
-        raiders[0].session.inWorld.spells.endChannel(true);
+        raiders[0].session.character.spells.endChannel(true);
         use(9);
         assert(altar.ritualUsers.length == 9 && !rules.lordCalled[side], "cancelled participant counted");
         use(0);

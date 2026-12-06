@@ -1752,8 +1752,8 @@ unittest
     const trainer = makeGuid(HighGuid.unit, creatureTrainer, trainerSpawn);
     auto alice = loggedIn(context, db, 7, "Alice", at);
     auto bob = loggedIn(context, db, 8, "Bob", at);
-    auto a = alice.session.inWorld;
-    auto b = bob.session.inWorld;
+    auto a = alice.session.character;
+    auto b = bob.session.character;
     alice.read();
     bob.read();
     assert(map.seesObject(7, trainer) && map.seesObject(8, trainer));
@@ -1853,7 +1853,7 @@ unittest
 
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     anduin.read();
-    auto me = cast(Player) anduin.session.character;
+    auto me = cast(Player) anduin.session.state;
     me.values.set!PLAYER_NEXT_LEVEL_XP(400u); // the test data has no experience table
     auto trainer = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureTrainer, trainerSpawn));
     trainer.values.set!UNIT_NPC_FLAGS(trainer.values.get!UNIT_NPC_FLAGS | 0x2);
@@ -1957,7 +1957,7 @@ unittest
     auto jaina = loggedIn(context, db, 8, "Jaina", Position(-8945, -132, 83.5f));
     anduin.write(Opcode.CMSG_GROUP_INVITE, ClientGroupName("jaina"));
     jaina.write(Opcode.CMSG_GROUP_ACCEPT, null);
-    auto me = cast(Player) anduin.session.character, her = cast(Player) jaina.session.character;
+    auto me = cast(Player) anduin.session.state, her = cast(Player) jaina.session.state;
     me.questStatus[9300] = QuestStatus(9300, QuestState.incomplete);
     anduin.read();
     jaina.read();
@@ -1985,7 +1985,7 @@ unittest
     found.reqCreatureOrGoCount[0] = 1;
     found.specialFlags = 0x20;
     context.data.quests.quests[9301] = found;
-    anduin.session.inWorld.storeLoot(itemJerky, 1, 0, false);
+    anduin.session.character.storeLoot(itemJerky, 1, 0, false);
     ulong noteGuid;
     foreach (item; me.inventory.all())
         if (item.entry == itemJerky)
@@ -2026,11 +2026,11 @@ unittest
     context.data.quests.quests[9501] = other;
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     anduin.read();
-    auto me = cast(Player) anduin.session.character;
+    auto me = cast(Player) anduin.session.state;
     const start = context.unixTime;
-    anduin.session.inWorld.quests.add(context.data.quests.quests[9500]);
+    anduin.session.character.quests.add(context.data.quests.quests[9500]);
     assert(me.values[imported!"dmangos.world.character.quests".questLogField(0, imported!"dmangos.world.character.quests".questSlotTimer)] == start + 60, "its end in the log");
-    assert(!anduin.session.inWorld.quests.canTake(context.data.quests.quests[9501]), "one timed quest at a time");
+    assert(!anduin.session.character.quests.canTake(context.data.quests.quests[9501]), "one timed quest at a time");
     now += 30.seconds;
     anduin.session.update(30_000.msecs);
     assert(me.questStatus[9500].status == QuestState.incomplete);
@@ -2039,7 +2039,7 @@ unittest
     anduin.session.update(31_000.msecs);
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_QUESTUPDATE_FAILEDTIMER));
     assert(me.questStatus[9500].status == QuestState.failed && me.questStatus[9500].timer == 0);
-    assert(!anduin.session.inWorld.quests.canComplete(9500));
+    assert(!anduin.session.character.quests.canComplete(9500));
 }
 
 /// `questgiver_greeting`: a giver's list of several quests is headed by its words and emote.
@@ -2114,7 +2114,7 @@ unittest
     jaina.write(Opcode.CMSG_GROUP_ACCEPT, null);
     anduin.write(Opcode.CMSG_GROUP_INVITE, ClientGroupName("varian"));
     varian.write(Opcode.CMSG_GROUP_ACCEPT, null);
-    auto me = cast(Player) anduin.session.character, him = cast(Player) varian.session.character;
+    auto me = cast(Player) anduin.session.state, him = cast(Player) varian.session.state;
     me.questStatus[9310] = QuestStatus(9310, QuestState.incomplete);
     const deadline = context.unixTime + 300;
     me.questStatus[9310].timer = deadline;
@@ -2168,6 +2168,6 @@ unittest
     confirm.put(9310u);
     varian.write(Opcode.CMSG_QUEST_CONFIRM_ACCEPT, confirm.data);
     assert(him.questStatus.get(9310, QuestStatus.init).status == QuestState.incomplete, "taken");
-    assert(relay.remote.inWorld.player.questStatus[9310].timer == deadline);
+    assert(relay.remote.character.player.questStatus[9310].timer == deadline);
     assert(him.questStatus[9310].timer == deadline);
 }

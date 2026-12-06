@@ -147,9 +147,9 @@ unittest
         return n;
     }
     const before = trainers();
-    context.scriptedEvent(7777, map, anduin.session.character.guid, 0);
+    context.scriptedEvent(7777, map, anduin.session.state.guid, 0);
     assert(trainers() == before + 1);
-    context.scriptedEvent(7778, map, anduin.session.character.guid, 0); // no script: nothing, no harm
+    context.scriptedEvent(7778, map, anduin.session.state.guid, 0); // no script: nothing, no harm
     assert(trainers() == before + 1);
 }
 

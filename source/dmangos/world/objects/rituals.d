@@ -583,7 +583,7 @@ unittest
     varian.write(Opcode.CMSG_GROUP_ACCEPT, null);
     anduin.write(Opcode.CMSG_GROUP_INVITE, ClientGroupName("uther"));
     uther.write(Opcode.CMSG_GROUP_ACCEPT, null);
-    auto me = anduin.session.inWorld;
+    auto me = anduin.session.character;
     me.player.spells ~= ritual;
     auto map = context.map(0);
     anduin.read();
@@ -603,14 +603,14 @@ unittest
     }
 
     // Uther targeted, the ritual begins: the portal at the warlock, who channels at it.
-    anduin.write(Opcode.CMSG_SET_SELECTION, ClientGuid(uther.session.character.guid));
+    anduin.write(Opcode.CMSG_SET_SELECTION, ClientGuid(uther.session.state.guid));
     ByteWriter cast_;
     cast_.put(ritual);
     SpellTargets(TargetFlags.self, 0).write(cast_);
     anduin.write(Opcode.CMSG_CAST_SPELL, cast_.data);
     auto go = portalHere();
     assert(go !is null && go.owner == me.player.guid && go.ritualUsers == [me.player.guid]);
-    assert(go.ritualTarget == uther.session.character.guid);
+    assert(go.ritualTarget == uther.session.state.guid);
     assert(me.player.values.get!UNIT_CHANNEL_SPELL == ritual && me.player.values.get!UNIT_FIELD_CHANNEL_OBJECT == go.guid);
 
     // A stranger cannot join; Jaina can, once, and channels too.
@@ -619,20 +619,20 @@ unittest
     jaina.write(Opcode.CMSG_GAMEOBJ_USE, ClientGuid(go.guid));
     jaina.write(Opcode.CMSG_GAMEOBJ_USE, ClientGuid(go.guid));
     assert(go.ritualUsers.length == 2, "once each");
-    assert(jaina.session.character.values.get!UNIT_CHANNEL_SPELL == ritual);
+    assert(jaina.session.state.values.get!UNIT_CHANNEL_SPELL == ritual);
     uther.read();
 
     // The third: the channels end, the portal goes, Uther is asked.
     varian.write(Opcode.CMSG_GAMEOBJ_USE, ClientGuid(go.guid));
     assert(portalHere() is null);
-    assert(me.player.values.get!UNIT_CHANNEL_SPELL == 0 && jaina.session.character.values.get!UNIT_CHANNEL_SPELL == 0);
+    assert(me.player.values.get!UNIT_CHANNEL_SPELL == 0 && jaina.session.state.values.get!UNIT_CHANNEL_SPELL == 0);
     auto request = ByteReader(bodyOf(uther.read(), Opcode.SMSG_SUMMON_REQUEST));
     assert(request.read!ulong == me.player.guid);
     request.read!uint; // the area
     assert(request.read!uint == 120_000);
 
     // A wrong summoner is ignored; the right one brings him over, once.
-    uther.write(Opcode.CMSG_SUMMON_RESPONSE, ClientSummonResponse(jaina.session.character.guid));
+    uther.write(Opcode.CMSG_SUMMON_RESPONSE, ClientSummonResponse(jaina.session.state.guid));
     assert(!opcodesOf(uther.read()).canFind(Opcode.MSG_MOVE_TELEPORT_ACK));
     uther.write(Opcode.CMSG_SUMMON_RESPONSE, ClientSummonResponse(me.player.guid));
     assert(opcodesOf(uther.read()).canFind(Opcode.MSG_MOVE_TELEPORT_ACK), "teleported to the warlock");
@@ -660,7 +660,7 @@ unittest
     auto original = portalHere();
     assert(original !is null && me.actAtReplica(nearby.guid, ArrivalAction.init));
     assert(relay.remote !is null && portalHere() is null);
-    auto moved = relay.remote.inWorld;
+    auto moved = relay.remote.character;
     auto restored = next.map(0).gameObjectAt(original.guid);
     assert(restored !is null && restored.owner == moved.player.guid && restored.ritualTarget == original.ritualTarget);
     assert(restored.ritualUsers == original.ritualUsers && moved.rituals.channelsRitualAt(original.guid));
@@ -704,7 +704,7 @@ unittest
         return true;
     };
     called.read();
-    caller.session.inWorld.rituals.summonPlayerEffect(8);
+    caller.session.character.rituals.summonPlayerEffect(8);
     uint requests;
     foreach (packet; called.read())
         if (packet.opcode == Opcode.SMSG_SUMMON_REQUEST)
@@ -719,7 +719,7 @@ unittest
     auto nearby = next.summonCreature(next.map(0), creatureInnkeeper, calledAt, TempSpawnType.manual, 0, 0);
     assert(nearby !is null);
     calledNode.map(0).replicaCreated(3, cell, nearby.guid, encodeState(nearby, 0));
-    assert(called.session.inWorld.actAtReplica(nearby.guid, ArrivalAction.init));
+    assert(called.session.character.actAtReplica(nearby.guid, ArrivalAction.init));
     assert(relay.remote !is null);
     called.read();
     next.groupRelay.routePartySummon(sent, 2);

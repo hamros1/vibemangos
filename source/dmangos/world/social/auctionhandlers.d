@@ -456,11 +456,11 @@ unittest
     auto varian = loggedIn(context, db, 9, "Varian", Position(-8949.5f, -133, 83.53f));
     auto keeper = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
     keeper.values.set!UNIT_NPC_FLAGS(keeper.values.get!UNIT_NPC_FLAGS | NpcFlag.auctioneer);
-    auto seller = cast(Player) anduin.session.character, first = cast(Player) jaina.session.character,
-        second = cast(Player) varian.session.character;
+    auto seller = cast(Player) anduin.session.state, first = cast(Player) jaina.session.state,
+        second = cast(Player) varian.session.state;
     seller.receive(Copper(1000));
-    anduin.session.inWorld.storeLoot(itemSword, 1, 0, false);
-    jaina.session.inWorld.storeLoot(itemJerky, 1, 0, false);
+    anduin.session.character.storeLoot(itemSword, 1, 0, false);
+    jaina.session.character.storeLoot(itemJerky, 1, 0, false);
     first.receive(Copper(1000));
     second.receive(Copper(1000));
     foreach (c; [&anduin, &jaina, &varian])

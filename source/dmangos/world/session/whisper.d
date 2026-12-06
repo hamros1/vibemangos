@@ -33,7 +33,7 @@ void deliverWhisper(OnlinePlayer target, const WhisperFrom from, string text, bo
     scope void delegate(Opcode, const(ubyte)[]) toSender)
 {
     void back(const Packet packet) { toSender(packet.opcode, packet.body_); }
-    const receiver = target.character;
+    const receiver = target.state;
     // Ignored: the sender hears that it is ignored, and the whisper goes nowhere.
     if (!from.staff && target.ignores(from.guid))
         return back(chatPacket(ChatType.CHAT_MSG_IGNORED, Language.LANG_UNIVERSAL,

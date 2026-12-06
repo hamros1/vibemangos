@@ -1041,7 +1041,7 @@ unittest
             SMSG_TUTORIAL_FLAGS, SMSG_INITIAL_SPELLS, SMSG_ACTION_BUTTONS, SMSG_INITIALIZE_FACTIONS,
             SMSG_LOGIN_SETTIMESPEED, SMSG_SET_PROFICIENCY, SMSG_SET_PROFICIENCY, SMSG_COMPRESSED_UPDATE_OBJECT,
             SMSG_FRIEND_LIST, SMSG_IGNORE_LIST, SMSG_INIT_WORLD_STATES, SMSG_WEATHER]);
-    assert(client.session.state == WorldState.inWorld && (7 in db.online) !is null);
+    assert(client.session.worldState == WorldState.inWorld && (7 in db.online) !is null);
     assert(db.homeBinds[7].zone == 12, "a character without a home gets its start position");
 
     auto verify = ByteReader(login[0].body_);
@@ -1060,7 +1060,7 @@ unittest
     ByteWriter moveBody;
     step.write(moveBody);
     client.write(Opcode.MSG_MOVE_HEARTBEAT, moveBody.data);
-    assert(client.session.character.movement.position == Position(-8950, -130, 83.5f, 0.5f));
+    assert(client.session.state.movement.position == Position(-8950, -130, 83.5f, 0.5f));
 
     // Queries.
     client.write(Opcode.CMSG_NAME_QUERY, ClientNameQuery(7));
@@ -1101,7 +1101,7 @@ unittest
     client.write(Opcode.CMSG_LOGOUT_REQUEST, null);
     const logout = client.read();
     assert(logout.length == 2 && logout[0].body_ == [0, 0, 0, 0, 1] && logout[1].opcode == Opcode.SMSG_LOGOUT_COMPLETE);
-    assert(client.session.state == WorldState.characterScreen && (7 in db.online) is null);
+    assert(client.session.worldState == WorldState.characterScreen && (7 in db.online) is null);
     assert(db.progressSaves.length == 1 && db.progressSaves[0].position == Position(-8950, -130, 83.5f, 0.5f));
     assert(db.progressSaves[0].cinematic == 1, "the intro is not shown again");
 
@@ -1110,7 +1110,7 @@ unittest
     client.read();
     client.session.disconnected();
     assert(db.progressSaves.length == 2 && (7 in db.online) is null);
-    assert(client.session.state == WorldState.closed && context.sessions.sessionCount == 0);
+    assert(client.session.worldState == WorldState.closed && context.sessions.sessionCount == 0);
 }
 
 /// Two players on one map: they see each other, each other's moves, chat and emotes, and part again.
@@ -1264,7 +1264,7 @@ unittest
 
     context.data.xpForNextLevel = [0, 400];
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(0, 0, 0));
-    auto me = cast(Player) anduin.session.character; // the test changes the player directly
+    auto me = cast(Player) anduin.session.state; // the test changes the player directly
     tick(Duration.zero);
 
     // Health comes back, faster when sitting; rage drains.
@@ -1285,14 +1285,14 @@ unittest
         && me.values.getByte!UNIT_FIELD_BYTES_1(0) == 0);
     anduin.write(Opcode.CMSG_LOGOUT_REQUEST, null);
     tick(19.seconds);
-    assert(anduin.session.state == WorldState.inWorld);
+    assert(anduin.session.worldState == WorldState.inWorld);
     tick(1.seconds);
-    assert(anduin.session.state == WorldState.characterScreen);
+    assert(anduin.session.worldState == WorldState.characterScreen);
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_LOGOUT_COMPLETE));
 
     // An inn: resting, rested XP every 10 seconds, instant logout; walking out ends it.
     anduin = loggedIn(context, db, 7, "Anduin", Position(innPosition[0], innPosition[1], innPosition[2]));
-    me = cast(Player) anduin.session.character;
+    me = cast(Player) anduin.session.state;
     anduin.write(Opcode.CMSG_AREATRIGGER, ClientAreaTrigger(triggerInn));
     assert(me.hasFlag(PlayerFlags.resting) && me.restType == RestType.tavern);
     tick(1.seconds);
@@ -1330,7 +1330,7 @@ unittest
     auto now = MonoTime.currTime;
     context.clock = () => now;
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(0, 0, 0));
-    auto me = cast(Player) anduin.session.character;
+    auto me = cast(Player) anduin.session.state;
     context.update(now);
     const progress = db.progressSaves.length;
     db.auraRows.remove(7); // a full save would write them again
@@ -1429,9 +1429,9 @@ unittest
     anduin.read();
     jaina.read();
     anduin.write(Opcode.CMSG_TOGGLE_HELM, null);
-    assert(anduin.session.character.values.get!PLAYER_FLAGS & PlayerFlags.hideHelm);
+    assert(anduin.session.state.values.get!PLAYER_FLAGS & PlayerFlags.hideHelm);
     anduin.write(Opcode.CMSG_TOGGLE_HELM, null);
-    assert(!(anduin.session.character.values.get!PLAYER_FLAGS & PlayerFlags.hideHelm), "shown again");
+    assert(!(anduin.session.state.values.get!PLAYER_FLAGS & PlayerFlags.hideHelm), "shown again");
     anduin.read();
     jaina.read();
 
@@ -1445,16 +1445,16 @@ unittest
     assert(!opcodesOf(jaina.read()).canFind(Opcode.SMSG_EMOTE), "only the wave");
 
     ByteWriter inspect;
-    inspect.put(jaina.session.character.guid);
+    inspect.put(jaina.session.state.guid);
     anduin.write(Opcode.CMSG_INSPECT, inspect.data);
     // 2.4.3's answer carries the talents
     enum inspected = imported!"dmangos.clientversion".isTbc && !imported!"dmangos.clientversion".isWotlk
         ? Opcode.SMSG_INSPECT_TALENT : Opcode.SMSG_INSPECT;
     assert(opcodesOf(anduin.read()).canFind(inspected));
 
-    auto thrall = loggedIn(context, db, 9, "Thrall", anduin.session.character.position, race: raceOrc);
+    auto thrall = loggedIn(context, db, 9, "Thrall", anduin.session.state.position, race: raceOrc);
     ByteWriter enemy;
-    enemy.put(thrall.session.character.guid);
+    enemy.put(thrall.session.state.guid);
     anduin.write(Opcode.CMSG_INSPECT, enemy.data);
     // 1.12: never the other faction's; 2.4.3: one not hostile (neither flagged for PvP here)
     assert(opcodesOf(anduin.read()).canFind(inspected) == imported!"dmangos.clientversion".isTbc);
@@ -1493,7 +1493,7 @@ unittest
     assert(db.bugReports == [["bug", "crash"]]);
 
     ByteWriter ignored;
-    ignored.put(jaina.session.character.guid);
+    ignored.put(jaina.session.state.guid);
     anduin.write(Opcode.CMSG_CHAT_IGNORED, ignored.data);
     assert(opcodesOf(jaina.read()).canFind(Opcode.SMSG_MESSAGECHAT), "she hears she is ignored");
 }
@@ -1573,7 +1573,7 @@ unittest
         chains[apprentice] = SpellChainNode(0, apprentice, 1, 0);
     }
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
-    auto me = anduin.session.inWorld;
+    auto me = anduin.session.character;
     me.player.spells ~= [apprentice, recipe];
     me.player.values.set!PLAYER_CHARACTER_POINTS2(1u); // one of the two slots taken
     me.player.setSkill(alchemy, 1, 75);

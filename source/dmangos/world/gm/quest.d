@@ -568,8 +568,8 @@ unittest
     auto anduin = loggedIn(context, db, 8, "Anduin", Position(-8948, -132, 83.53f));
     gm.read();
     anduin.read();
-    gm.write(Opcode.CMSG_SET_SELECTION, ClientGuid(anduin.session.character.guid));
-    const me = cast(Player) anduin.session.character;
+    gm.write(Opcode.CMSG_SET_SELECTION, ClientGuid(anduin.session.state.guid));
+    const me = cast(Player) anduin.session.state;
 
     gm.say(".quest status 9600");
     assert(systemMessages(gm.read()) == ["Player has not finished that quest."], "one status message");
@@ -612,7 +612,7 @@ unittest
         assert(systemMessages(gm.read()) == [colored(ChatColor.softRed, "Quest was NOT found for the specified NPC.")],
             "its own message, not the usage too");
         context.data.quests.creatureStarts[creatureTrainer] ~= 9600;
-        gm.write(Opcode.CMSG_SET_SELECTION, ClientGuid(anduin.session.character.guid));
+        gm.write(Opcode.CMSG_SET_SELECTION, ClientGuid(anduin.session.state.guid));
     }
     context.data.quests.quests[9600].reqItemId[0] = itemJerky;
     context.data.quests.quests[9600].reqItemCount[0] = 2;

@@ -76,18 +76,18 @@ unittest
     accept.put(him.guid);
     accept.put(quest);
     hero.write(Opcode.CMSG_QUESTGIVER_ACCEPT_QUEST, accept.data);
-    assert(hero.session.character.questStatus[quest].status == QuestState.incomplete);
+    assert(hero.session.state.questStatus[quest].status == QuestState.incomplete);
     run(120);
     auto ambush = raiders();
     assert(ambush.length == 2, "the ambush came");
     assert(ambush[0].summon.summoner == him.guid);
     run(40);
-    assert(hero.session.character.questStatus[quest].status == QuestState.incomplete, "he waits for the raiders");
+    assert(hero.session.state.questStatus[quest].status == QuestState.incomplete, "he waits for the raiders");
     foreach (r; ambush)
         map.unitOf(r).spellHitBy(0, r.values.get!UNIT_FIELD_HEALTH);
     assert(raiders().length == 0);
     run(120);
-    assert(hero.session.character.questStatus[quest].status == QuestState.complete, "on to the end");
+    assert(hero.session.state.questStatus[quest].status == QuestState.complete, "on to the end");
 }
 
 /// Bartleby: taken on his quest he turns hostile and fights; below 15% he cannot die, gives up and is friendly again.
@@ -123,10 +123,10 @@ unittest
     hero.write(Opcode.CMSG_QUESTGIVER_ACCEPT_QUEST, accept.data);
     assert(him.values.get!UNIT_FIELD_FACTIONTEMPLATE == 168 && him.ai.inCombat, "he turns on the player");
     const max = him.values.get!UNIT_FIELD_MAXHEALTH;
-    auto player = hero.session.inWorld.unit;
+    auto player = hero.session.character.unit;
     him.ai.damageTaken(player, max * 9 / 10);
     him.values.set!UNIT_FIELD_HEALTH(max / 10);
-    assert(hero.session.character.questStatus[quest].status == QuestState.complete, "beaten");
+    assert(hero.session.state.questStatus[quest].status == QuestState.complete, "beaten");
     assert(him.values.get!UNIT_FIELD_FACTIONTEMPLATE == faction && !him.ai.inCombat, "friendly again");
     assert(him.alive);
 }

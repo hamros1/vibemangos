@@ -176,7 +176,7 @@ final class Ships
                 {
                     foreach (who; old.playersNow())
                     {
-                        const move = &who.character.movement;
+                        const move = &who.state.movement;
                         if (move.has(MovementFlags.onTransport) && move.transportGuid == s.object.guid)
                             if (auto session = cast(Character) who)
                                 aboard ~= session;

@@ -223,8 +223,8 @@ struct ZoneWeather
             return;
         nextPoll = now + 5.seconds;
         foreach (player; world.online)
-            if (player.character !is null && player.character.zone in world.data.weatherChances)
-                watch(player.character.zone, now);
+            if (player.state !is null && player.state.zone in world.data.weatherChances)
+                watch(player.state.zone, now);
     }
 
     /// The service told of a zone's weather: kept, and if it changed the players in the zone are told.
@@ -237,7 +237,7 @@ struct ZoneWeather
         heardOf[current.zone] = current;
         const shown = current.packet();
         foreach (player; world.online.values)
-            if (player.character !is null && player.character.zone == current.zone)
+            if (player.state !is null && player.state.zone == current.zone)
                 player.deliver(shown);
     }
 
@@ -276,8 +276,8 @@ unittest
     auto next = newCreationContext(db);
     auto west = loggedIn(holder, db, 7, "Mira", Position(-8949.95f, -132.49f, 83.53f));
     auto east = loggedIn(follower, db, 8, "Tessa", Position(-8949.95f, -132.49f, 83.53f));
-    const zone = west.session.character.zone;
-    assert(east.session.character.zone == zone);
+    const zone = west.session.state.zone;
+    assert(east.session.state.zone == zone);
     west.read();
     east.read();
     ZoneChances rain;

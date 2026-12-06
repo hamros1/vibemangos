@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Renames what the compiler says is deprecated, at the places it says, until it says nothing.
+
+A rename is made safe by the compiler: the declaration gets its new name, and the old one stays as a deprecated
+alias (`deprecated("use state") alias character = state;`). This compiles every module on its own (as
+tools/harness/build.sh's units do, with `-o-`: no code), in each client version, with column numbers; each
+"Deprecation" naming one of the old names is a use, and at that line, from that column on, its first whole-word
+occurrence of the old name becomes the new one. It repeats until no use is left (an expression a use hid may
+show the next). Then the aliases can go.
+
+    python3 tools/rename/deprecated-rename.py old=new [old=new ...]
+
+Only names given are touched; other deprecations are left alone. Run it alone (one build at a time).
+"""
+import os, re, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
+
+REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
+# The 1.12 build with its unit tests (as check.sh's units); the others as their servers are built (dub.json).
+VERSIONS = [['-unittest'], ['-version=ClientTbc'], ['-version=ClientWotlk']]
+DEPRECATION = re.compile(r'^(source/[^(]+)\((\d+),(\d+)\): Deprecation: (?:\w+ )*`?([\w.!()]+?)`? is deprecated', re.M)
+
+
+def modules():
+    out = []
+    for root, _, files in os.walk(os.path.join(REPO, 'source')):
+        for f in files:
+            if f.endswith('.d') and f != 'main.d':
+                out.append(os.path.relpath(os.path.join(root, f), REPO))
+    return sorted(out)
+
+
+def compile_one(path, version):
+    r = subprocess.run(['dmd', '-o-', '-vcolumns', '-Isource'] + version + [path], cwd=REPO,
+                       capture_output=True, text=True)
+    return r.stdout + r.stderr
+
+
+def compile_all(version):
+    files = sorted(p for p in modules() + ['source/dmangos/world/main.d']
+                   if '/auth/' not in p and '/extractor/' not in p and '/loadgen/' not in p)
+    r = subprocess.run(['dmd', '-o-', '-vcolumns', '-version=Have_dmangos', '-Isource'] + version + files, cwd=REPO,
+                       capture_output=True, text=True)
+    return r.stdout + r.stderr
+
+
+def uses(renames, jobs):
+    found = set()
+    errors = []
+    for version in VERSIONS:
+        if '-unittest' in version:  # each module alone, as check.sh's units
+            with ThreadPoolExecutor(jobs) as pool:
+                texts = list(pool.map(lambda p: compile_one(p, version), modules()))
+        else:  # all at once, sorted, as the server builds (an import cycle compiles in that order only)
+            texts = [compile_all(version)]
+        for text in texts:
+            if True:
+                for m in DEPRECATION.finditer(text):
+                    name = m.group(4).split('.')[-1]
+                    if name in renames:
+                        found.add((m.group(1), int(m.group(2)), int(m.group(3)), name))
+                errors += [line for line in text.splitlines() if ': Error: ' in line]
+    return found, sorted(set(errors))
+
+
+def apply(found, renames):
+    by_file = {}
+    for path, line, col, name in found:
+        by_file.setdefault(path, []).append((line, col, name))
+    changed = 0
+    for path, places in by_file.items():
+        full = os.path.join(REPO, path)
+        lines = open(full).read().split('\n')
+        for line, col, name in sorted(places, key=lambda p: (p[0], -p[1])):
+            text = lines[line - 1]
+            m = re.compile(r'\b%s\b' % re.escape(name)).search(text, max(0, col - 1))
+            if m is None:
+                m = re.compile(r'\b%s\b' % re.escape(name)).search(text)  # (a column before the expression)
+            if m is None:
+                print('%s(%d): no `%s` on the line' % (path, line, name))
+                continue
+            lines[line - 1] = text[:m.start()] + renames[name] + text[m.end():]
+            changed += 1
+        open(full, 'w').write('\n'.join(lines))
+    return changed
+
+
+def main():
+    renames = dict(arg.split('=', 1) for arg in sys.argv[1:])
+    jobs = int(os.environ.get('CHECK_JOBS', '6'))
+    for round_ in range(1, 20):
+        found, errors = uses(renames, jobs)
+        if errors:
+            print('\n'.join(errors[:20]))
+            print('%d compile errors: fix them first' % len(errors))
+            return 1
+        if not found:
+            print('no uses left after %d round(s)' % (round_ - 1))
+            return 0
+        print('round %d: %d uses renamed' % (round_, apply(found, renames)))
+    return 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

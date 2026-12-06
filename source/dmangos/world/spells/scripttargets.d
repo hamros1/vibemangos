@@ -423,7 +423,7 @@ unittest
     spawn(7, excluded, 101);
 
     auto client = loggedIn(context, db, 7, "Anduin", origin);
-    auto player = cast(Player) client.session.character;
+    auto player = cast(Player) client.session.state;
     player.spells ~= animation;
     ByteWriter packet;
     packet.put(animation);
@@ -694,7 +694,7 @@ unittest
     }
 
     auto caster = loggedIn(source, db, 7, "Anduin", at);
-    auto player = cast(Player) caster.session.character;
+    auto player = cast(Player) caster.session.state;
     player.spells ~= [ward, groupWard, groundWard];
     Creature npc(WorldContext context, uint id, uint entry, float dx)
     {
@@ -880,8 +880,8 @@ unittest
     caster.write(Opcode.CMSG_CAST_SPELL, castPacket.data);
     now += 1.seconds;
     source.update(now);
-    assert(caster.session.inWorld.actAtReplica(carried.guid, ArrivalAction.init));
-    assert(relay.remote !is null && relay.remote.character.guid == playerGuid);
+    assert(caster.session.character.actAtReplica(carried.guid, ArrivalAction.init));
+    assert(relay.remote !is null && relay.remote.state.guid == playerGuid);
     now += 1.seconds;
     owner.update(now);
     assert(!carried.auras.find(groundWard), "handoff does not land an in-flight spell early");
@@ -946,7 +946,7 @@ unittest
         node.data.spellScriptTargetMasks[mend][creatureTrainer] = 0b001;
     }
     auto client = loggedIn(source, db, 7, "Anduin", origin);
-    auto player = cast(Player) client.session.character;
+    auto player = cast(Player) client.session.state;
     player.spells ~= mend;
     auto from = source.map(0), to = owner.map(0);
     const row = CreatureSpawn(91025, creatureTrainer, 0, 102, origin.y, origin.z);
@@ -1282,7 +1282,7 @@ unittest
 
     const at = Position(100, 100, 40);
     auto caster = loggedIn(source, db, 7, "Anduin", at);
-    auto player = cast(Player) caster.session.character;
+    auto player = cast(Player) caster.session.state;
     player.spells ~= [scripted, casterOnly];
     const spawn = CreatureSpawn(91013, creatureInnkeeper, 0, at.x + 3, at.y, at.z);
     auto target = owner.creatureFactory.make(&spawn);

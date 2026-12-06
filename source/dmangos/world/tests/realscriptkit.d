@@ -118,7 +118,7 @@ final class Dungeon
         foreach (ref c; d.party)
             c.read();
         d.godlike();
-        d.instanceId = d.party[0].session.inWorld.instanceId;
+        d.instanceId = d.party[0].session.character.instanceId;
         assert(d.instanceId && d.map !is null, "in a copy");
         d.map.random.seed(seed); // its rolls the same at every run, as the world's
         return d;
@@ -127,7 +127,7 @@ final class Dungeon
     /// Into map `mapId` (copy `instance`, uint.max: its own) at `at`, as the client goes: the order, the ack.
     void port(ref TestClient c, uint mapId, Position at, uint instance)
     {
-        auto me = c.session.inWorld;
+        auto me = c.session.character;
         const went = me.travel.teleportTo(mapId, at, null, instance, true);
         assert(went, format!"not let into map %s"(mapId));
         c.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
@@ -137,13 +137,13 @@ final class Dungeon
     /// The character `i` of the party.
     Player player(size_t i = 0)
     {
-        return cast(Player) party[i].session.character;
+        return cast(Player) party[i].session.state;
     }
 
     /// ditto, as a unit
     UnitRef unit(size_t i = 0)
     {
-        return party[i].session.inWorld.unit;
+        return party[i].session.character.unit;
     }
 
     /// The copy's map.
@@ -223,7 +223,7 @@ final class Dungeon
     /// Character `i` is given `count` of item `item` (in its bags, as a quest's reward would put them); how many went in.
     uint give(uint item, uint count = 1, size_t i = 0)
     {
-        const got = party[i].session.inWorld.scriptHooks.giveItem(item, count);
+        const got = party[i].session.character.scriptHooks.giveItem(item, count);
         collect();
         return got;
     }
@@ -270,7 +270,7 @@ final class Dungeon
     {
         import dmangos.world.session.packets : ClientTeleportAck;
 
-        auto me = party[i].session.inWorld;
+        auto me = party[i].session.character;
         assert(me.travel.teleportTo(mapId, at, null, uint.max, true), "teleported");
         party[i].write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.player.guid, 0, 0));
         collect();
@@ -487,7 +487,7 @@ final class Dungeon
 
         foreach (i, ref c; party)
         {
-            auto me = c.session.inWorld;
+            auto me = c.session.character;
             me.death.resurrectRequested(1, mapId, player(i).position, player(i).values.get!UNIT_FIELD_MAXHEALTH, 0, false);
             ByteWriter b;
             b.put(ulong(1));
@@ -522,7 +522,7 @@ final class Dungeon
     {
         foreach (i, ref c; party)
         {
-            auto me = c.session.inWorld;
+            auto me = c.session.character;
             if (me is null || me.player is null)
                 continue;
             me.gmSession.godModeCheat = keepAlive;
@@ -803,7 +803,7 @@ final class Dungeon
             party ~= w.character(cast(uint)(i + 1), format!"Delver%s"(cast(char)('a' + i)), classId, level, []);
             port(party[$ - 1], mapId, at, copy);
         }
-        assert(party[0].session.inWorld.instanceId == copy, "back in the same copy");
+        assert(party[0].session.character.instanceId == copy, "back in the same copy");
         map.random.seed(20_261_120);
         run(500.msecs);
     }

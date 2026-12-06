@@ -1526,7 +1526,7 @@ unittest
     anduin.read();
     varian.read();
     auto victim = lootableInnkeeper(context);
-    auto me = anduin.session.character;
+    auto me = anduin.session.state;
     const money = me.money;
 
     (cast() me).setSkill(162, 1, 5); // unarmed, as a new character has it
@@ -1541,7 +1541,7 @@ unittest
     // Its killer sees it lootable and not tapped; Varian, tapped and not lootable.
     const flags = victim.values.get!UNIT_DYNAMIC_FLAGS;
     assert(victim.fieldFor(7 | 0UL, 0, UNIT_DYNAMIC_FLAGS, flags) == Creature.dynLootable);
-    assert(victim.fieldFor(varian.session.character.guid, 0, UNIT_DYNAMIC_FLAGS, flags) == Creature.dynTapped);
+    assert(victim.fieldFor(varian.session.state.guid, 0, UNIT_DYNAMIC_FLAGS, flags) == Creature.dynTapped);
 
     // Varian, beside the corpse, may not loot it.
     varian.write(Opcode.MSG_MOVE_HEARTBEAT, moveTo(Position(-8950, -131.5f, 83.5f)));
@@ -1624,7 +1624,7 @@ unittest
     client.write(Opcode.CMSG_AUTOSTORE_LOOT_ITEM, ClientLootSlot(1));
     assert(opcodesOf(client.read()).canFind(Opcode.SMSG_ITEM_PUSH_RESULT));
     assert(restored.loot is null && restored.skinnable);
-    assert(relay.remote.character.inventory.count(itemJerky) == 1 && relay.remote.character.inventory.count(itemSword) == 1);
+    assert(relay.remote.state.inventory.count(itemJerky) == 1 && relay.remote.state.inventory.count(itemSword) == 1);
 }
 
 /// A group: the experience shared by level, with the bonus for its size only from three on; round robin's turn.
@@ -1654,7 +1654,7 @@ unittest
 
     killIt(anduin, victim, now);
     // Two of level 1: 50 * 1/2 each.
-    assert(anduin.session.character.values[PLAYER_XP] == 25 && jaina.session.character.values[PLAYER_XP] == 25);
+    assert(anduin.session.state.values[PLAYER_XP] == 25 && jaina.session.state.values[PLAYER_XP] == 25);
     auto loot = victim.loot;
     assert(loot !is null && loot.rule == LootRule.roundRobin && loot.owners.length == 2);
     // The current looter alone may loot; the turn moves on to the other.
@@ -1683,8 +1683,8 @@ unittest
     auto context = newCreationContext(db);
     context.worldData.loot.item.add(itemJerky, lootRow(itemSword, 100, 0, 1, 1, 0)); // the "clam" holds a sword
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
-    auto me = cast(Player) anduin.session.character;
-    anduin.session.inWorld.storeLoot(itemJerky, 1, 0, false);
+    auto me = cast(Player) anduin.session.state;
+    anduin.session.character.storeLoot(itemJerky, 1, 0, false);
     anduin.read();
     Item clam;
     foreach (item; me.inventory.all())
@@ -1729,15 +1729,15 @@ unittest
     assert(context.groups.of(9) !is null);
     // Varian goes to node 2 (leaves this node's world); its replica stays near.
     auto map = context.map(0);
-    const state = encodePlayerState(cast(Player) varian.session.character, 0);
-    context.leaveWorldForMigration(varian.session.inWorld, 2);
+    const state = encodePlayerState(cast(Player) varian.session.state, 0);
+    context.leaveWorldForMigration(varian.session.character, 2);
     map.replicaCreated(owner: 2, cell: cellKeyAt(-8945, -132), guid: 9, state);
     assert(context.onlinePlayer(9) is null && map.findObject(9) !is null);
     anduin.read();
 
     auto victim = lootableInnkeeper(context);
     killIt(anduin, victim, now);
-    const me = anduin.session.character;
+    const me = anduin.session.state;
     assert(shares.length == 1 && sentTo == 2, "Varian's share, to its node");
     const share = shares[0];
     assert(share.target == 9 && share.victim == victim.guid && share.entry == creatureInnkeeper);
@@ -1794,7 +1794,7 @@ unittest
             characterLevel: conditioned ? 10 : 1);
         auto jaina = loggedIn(otherNode, db, 8, "Jaina", Position(-8945, -132, 83.5f),
             characterLevel: conditioned && remoteMeetsCondition ? 10 : 1);
-        const remote = jaina.session.character;
+        const remote = jaina.session.state;
         const p = remote.position;
         const cell = cellKeyAt(p.x, p.y);
         corpseNode.map(0).replicaCreated(otherNode.nodeId, cell, remote.guid, encodePlayerState(remote, 0));
@@ -1849,11 +1849,11 @@ unittest
             otherNode.cluster.regionOwnerAround = (uint, Position, float) => successor.nodeId;
             now += 2.seconds;
             jaina.session.update(2000.msecs);
-            assert(relay.remote !is null && jaina.session.inWorld is null);
+            assert(relay.remote !is null && jaina.session.character is null);
             relay.remote.update(50.msecs);
             currentMember = successor;
             corpseNode.map(0).replicaCreated(successor.nodeId, cell, remote.guid,
-                encodePlayerState(relay.remote.character, 0));
+                encodePlayerState(relay.remote.state, 0));
             assert(!opcodesOf(jaina.read()).canFind(Opcode.SMSG_LOOT_START_ROLL), "the original prompt stays open");
         }
         if (scenario == 5)
@@ -1861,28 +1861,28 @@ unittest
         auto roller = currentMember is successor ? relay.remote : jaina.session;
         jaina.write(Opcode.CMSG_LOOT_ROLL, ClientLootRoll(victim.guid, 0, remoteWins ? RollVote.need : RollVote.greed));
         jaina.write(Opcode.CMSG_LOOT_ROLL, ClientLootRoll(victim.guid, 0, RollVote.need));
-        assert(loot.rolls.length == 1 && anduin.session.character.inventory.count(itemJerky) == 0
-            && roller.character.inventory.count(itemJerky) == 0, "no award before both players vote");
+        assert(loot.rolls.length == 1 && anduin.session.state.inventory.count(itemJerky) == 0
+            && roller.state.inventory.count(itemJerky) == 0, "no award before both players vote");
 
         anduin.write(Opcode.CMSG_LOOT_ROLL, ClientLootRoll(victim.guid, 0, remoteWins ? RollVote.greed : RollVote.need));
         assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_LOOT_ROLL_WON));
         assert(opcodesOf(jaina.read()).canFind(Opcode.SMSG_LOOT_ROLL_WON) == remoteMeetsCondition);
         if (scenario == 6)
         {
-            assert(loot.itemInSlot(0).remoteAward == award.roll && !roller.character.inventory.count(itemJerky));
+            assert(loot.itemInSlot(0).remoteAward == award.roll && !roller.state.inventory.count(itemJerky));
             moveMember();
             roller = relay.remote;
             loot.update();
         }
         assert(loot.rolls.length == 0 && loot.itemInSlot(0).allowed.length == 0);
-        assert(anduin.session.character.inventory.count(itemJerky) == (remoteWins ? 0 : 1));
-        assert(roller.character.inventory.count(itemJerky) == (remoteWins ? 1 : 0));
+        assert(anduin.session.state.inventory.count(itemJerky) == (remoteWins ? 0 : 1));
+        assert(roller.state.inventory.count(itemJerky) == (remoteWins ? 1 : 0));
 
         if (remoteWins)
         {
             assert(award.player == 8);
             currentMember.groupRelay.groupLootRollArrived(corpseNode.nodeId, award);
-            assert(roller.character.inventory.count(itemJerky) == 1, "a repeated award cannot grant a second item");
+            assert(roller.state.inventory.count(itemJerky) == 1, "a repeated award cannot grant a second item");
         }
         else
             assert(!award.roll, "a local win never issues a remote award");
@@ -1928,7 +1928,7 @@ unittest
         auto anduin = loggedIn(first, db, 7, "Anduin", point);
         auto jaina = loggedIn(member, db, 8, "Jaina", point);
         const playerCell = cellKeyAt(point.x, point.y);
-        first.map(0).replicaCreated(member.nodeId, playerCell, 8, encodePlayerState(jaina.session.character, 0));
+        first.map(0).replicaCreated(member.nodeId, playerCell, 8, encodePlayerState(jaina.session.state, 0));
         first.data.items.edit(itemJerky).details.quality = 2;
         auto victim = lootableInnkeeper(first);
         GroupLootRoll pending, awarded;
@@ -1991,7 +1991,7 @@ unittest
         {
             jaina.write(Opcode.CMSG_LOOT_ROLL, ClientLootRoll(victim.guid, 0, RollVote.need));
             assert(awarded.roll && victim.loot.itemInSlot(0).remoteAward == awarded.roll);
-            assert(jaina.session.character.inventory.count(itemJerky) == 1);
+            assert(jaina.session.state.inventory.count(itemJerky) == 1);
             assert(opcodesOf(jaina.read()).canFind(Opcode.SMSG_LOOT_ROLL_WON));
         }
 
@@ -2025,7 +2025,7 @@ unittest
             && !packets.canFind(Opcode.SMSG_LOOT_START_ROLL));
         assert(awarded.roll && awarded.player == 8 && loot.itemInSlot(0).allowed.length == 0);
         member.groupRelay.groupLootRollArrived(successor.nodeId, awarded);
-        assert(jaina.session.character.inventory.count(itemJerky) == 1 && anduin.session.character.inventory.count(itemJerky) == 0);
+        assert(jaina.session.state.inventory.count(itemJerky) == 1 && anduin.session.state.inventory.count(itemJerky) == 0);
     }
 }
 
@@ -2073,7 +2073,7 @@ unittest
                 c.quests = [QuestStatus(quest.id, QuestState.incomplete)];
         });
         auto source = corpseNode.map(0);
-        source.replicaCreated(1, cellKeyAt(start.x, start.y), 8, encodePlayerState(jaina.session.character, 0));
+        source.replicaCreated(1, cellKeyAt(start.x, start.y), 8, encodePlayerState(jaina.session.state, 0));
         auto wire = new LootReplicaLink;
         wire.viewer = memberNode.map(0);
         source.replicator = wire;
@@ -2115,7 +2115,7 @@ unittest
         {
             anduin.write(Opcode.CMSG_LOOT, corpse);
             anduin.write(Opcode.CMSG_AUTOSTORE_LOOT_ITEM, ClientLootSlot(0));
-            assert(anduin.session.character.inventory.count(itemJerky) == 1);
+            assert(anduin.session.state.inventory.count(itemJerky) == 1);
         }
         memberNode.groupRelay.questLootCheckArrived(2, request);
         assert(reply.eligible == (scenario == Scenario.noQuest ? 0 : 1));
@@ -2129,18 +2129,18 @@ unittest
             == remoteCanOpen, "the replica shows the quest loot cursor to eligible players");
 
         jaina.write(Opcode.CMSG_LOOT, corpse);
-        assert(relay.remote !is null && jaina.session.inWorld is null);
+        assert(relay.remote !is null && jaina.session.character is null);
         relay.remote.update(50.msecs);
         assert((bodyOf(jaina.read(), Opcode.SMSG_LOOT_RESPONSE).length != 0) == remoteCanOpen);
         if (scenario == Scenario.abandoned)
             jaina.write(Opcode.CMSG_QUESTLOG_REMOVE_QUEST, [ubyte(0)]);
         jaina.write(Opcode.CMSG_AUTOSTORE_LOOT_ITEM, ClientLootSlot(0));
         const expectedRemote = remoteCanOpen && scenario != Scenario.abandoned ? 1 : 0;
-        assert(relay.remote.character.inventory.count(itemJerky) == expectedRemote);
+        assert(relay.remote.state.inventory.count(itemJerky) == expectedRemote);
         corpseNode.groupRelay.questLootCheckArrived(1, reply);
         jaina.write(Opcode.CMSG_LOOT, corpse);
         jaina.write(Opcode.CMSG_AUTOSTORE_LOOT_ITEM, ClientLootSlot(0));
-        assert(relay.remote.character.inventory.count(itemJerky) == expectedRemote);
+        assert(relay.remote.state.inventory.count(itemJerky) == expectedRemote);
 
         size_t[uint] saved;
         foreach (guid, ref row; db.itemRows)
@@ -2181,7 +2181,7 @@ unittest
     const nearCorpse = Position(-8945, -132, 83.5f);
     auto jaina = loggedIn(otherNode, db, 8, "Jaina", nearCorpse);
     corpseNode.map(0).replicaCreated(2, cellKeyAt(nearCorpse.x, nearCorpse.y), 8,
-        encodePlayerState(jaina.session.character, 0));
+        encodePlayerState(jaina.session.state, 0));
 
     GroupLootRoll[] awards, results;
     corpseNode.cluster.sendRemoteGroupLoot = (ushort node, const ref GroupLootRoll message) {
@@ -2217,7 +2217,7 @@ unittest
     assert(expired.recorded && expired.error);
 
     otherNode.groupRelay.groupLootRollArrived(1, awards[0]);
-    assert(!results.length && !jaina.session.character.inventory.count(itemJerky),
+    assert(!results.length && !jaina.session.state.inventory.count(itemJerky),
         "the expired award stores nothing when it arrives late");
 
     const sent = awards.length;
@@ -2226,7 +2226,7 @@ unittest
     otherNode.groupRelay.groupLootRollArrived(1, awards[$ - 1]);
     assert(results.length == 1 && results[0].stored);
     corpseNode.groupRelay.groupLootRollArrived(2, results[0]);
-    assert(jaina.session.character.inventory.count(itemJerky) == 1 && item.allowed.length == 0);
+    assert(jaina.session.state.inventory.count(itemJerky) == 1 && item.allowed.length == 0);
 }
 
 // The award's expiry and its late delivery race: whichever records the token first decides. The expiry first, the
@@ -2285,7 +2285,7 @@ unittest
         const nearCorpse = Position(-8945, -132, 83.5f);
         auto jaina = loggedIn(otherNode, db, 8, "Jaina", nearCorpse);
         corpseNode.map(0).replicaCreated(2, cellKeyAt(nearCorpse.x, nearCorpse.y), 8,
-            encodePlayerState(jaina.session.character, 0));
+            encodePlayerState(jaina.session.state, 0));
 
         GroupLootRoll[] awards, results;
         corpseNode.cluster.sendRemoteGroupLoot = (ushort node, const ref GroupLootRoll message) {
@@ -2326,13 +2326,13 @@ unittest
         if (expiryFirst)
         {
             assert(recorded.error && !results[0].stored, "the refusal is recorded first: nothing is stored");
-            assert(!jaina.session.character.inventory.count(itemJerky) && !saved);
+            assert(!jaina.session.state.inventory.count(itemJerky) && !saved);
             assert(item.slotTypeFor(7, loot) == LootSlotType.master, "the master can assign the item again");
         }
         else
         {
             assert(!recorded.error && results[0].stored, "the claim is recorded first: the expiry reads it stored");
-            assert(jaina.session.character.inventory.count(itemJerky) == 1 && saved == 1);
+            assert(jaina.session.state.inventory.count(itemJerky) == 1 && saved == 1);
             assert(!item.allowed.length, "the item is delivered, not assignable again");
         }
     }
@@ -2389,7 +2389,7 @@ unittest
     const nearCorpse = Position(-8945, -132, 83.5f);
     auto jaina = loggedIn(otherNode, db, 8, "Jaina", nearCorpse);
     corpseNode.map(0).replicaCreated(2, cellKeyAt(nearCorpse.x, nearCorpse.y), 8,
-        encodePlayerState(jaina.session.character, 0));
+        encodePlayerState(jaina.session.state, 0));
 
     GroupLootRoll[] awards;
     corpseNode.cluster.sendRemoteGroupLoot = (ushort node, const ref GroupLootRoll message) {
@@ -2440,10 +2440,10 @@ unittest
         return true;
     };
     auto back = loggedIn(recovered, db, 8, "Jaina", nearCorpse);
-    assert(!back.session.character.inventory.count(itemJerky));
+    assert(!back.session.state.inventory.count(itemJerky));
     recovered.groupRelay.groupLootRollArrived(1, resent);
     assert(results.length == 1 && results[0].stored && db.loadLootAward(key).decided && saved() == 1);
-    assert(back.session.character.inventory.count(itemJerky) == 1);
+    assert(back.session.state.inventory.count(itemJerky) == 1);
     recovered.groupRelay.groupLootRollArrived(1, resent);
     assert(results.length == 1 && saved() == 1, "a late copy of the award stores nothing more");
     now += 3.seconds;
@@ -2493,11 +2493,11 @@ unittest
                     character.items ~= ItemRecord(0, slot, 100u + slot, itemShirt, 0, 0, 1);
         });
         corpseNode.map(0).replicaCreated(2, cellKeyAt(nearCorpse.x, nearCorpse.y), 8,
-            encodePlayerState(jaina.session.character, 0));
+            encodePlayerState(jaina.session.state, 0));
         // Online on the same node as the member, but in no group.
         auto varian = loggedIn(otherNode, db, 9, "Varian", nearCorpse);
         corpseNode.map(0).replicaCreated(2, cellKeyAt(nearCorpse.x, nearCorpse.y), 9,
-            encodePlayerState(varian.session.character, 0));
+            encodePlayerState(varian.session.state, 0));
 
         GroupLootRoll[] awards, results;
         corpseNode.cluster.sendRemoteGroupLoot = (ushort node, const ref GroupLootRoll message) {
@@ -2524,7 +2524,7 @@ unittest
         assert(awards.length == 0 && !item.remoteAward, "a non-member cannot receive the item");
         const stray = GroupLootRoll(GroupLootRoll.Action.masterAward, 0, victim.guid, 9, 12_345, 0, itemJerky, 1);
         otherNode.groupRelay.groupLootRollArrived(1, stray);
-        assert(results.length == 1 && !results[0].stored && !varian.session.character.inventory.count(itemJerky),
+        assert(results.length == 1 && !results[0].stored && !varian.session.state.inventory.count(itemJerky),
             "the recipient's node refuses a master award for a player in no group");
         results = null;
 
@@ -2538,7 +2538,7 @@ unittest
         assert(awards.length == 1 && item.blocked && item.remoteMasterTarget == 8);
         anduin.write(Opcode.CMSG_LOOT_MASTER_GIVE, ClientLootMasterGive(victim.guid, 0, 7));
         anduin.write(Opcode.CMSG_LOOT_MASTER_GIVE, assignment);
-        assert(awards.length == 1 && anduin.session.character.inventory.count(itemJerky) == 0,
+        assert(awards.length == 1 && anduin.session.state.inventory.count(itemJerky) == 0,
             "the pending slot cannot be assigned again");
         anduin.read();
 
@@ -2552,7 +2552,7 @@ unittest
 
         if (scenario == Case.full || scenario == Case.conditioned)
         {
-            assert(!results[0].stored && jaina.session.character.inventory.count(itemJerky) == 0);
+            assert(!results[0].stored && jaina.session.state.inventory.count(itemJerky) == 0);
             assert(item.slotTypeFor(7, loot) == LootSlotType.master, "a failed award leaves the item assignable");
             const error = scenario == Case.full ? LootError.masterInvFull : LootError.masterOther;
             assert(bodyOf(anduin.read(), Opcode.SMSG_LOOT_RESPONSE) == lootError(victim.guid, error).body_);
@@ -2561,7 +2561,7 @@ unittest
                 jaina.write(Opcode.CMSG_DESTROYITEM, ClientDestroyItem(inventorySlotBag0, inventorySlotItemStart,
                     0, [0, 0, 0]));
                 otherNode.groupRelay.groupLootRollArrived(1, awards[0]);
-                assert(results.length == 1 && jaina.session.character.inventory.count(itemJerky) == 0,
+                assert(results.length == 1 && jaina.session.state.inventory.count(itemJerky) == 0,
                     "replaying a rejected award after freeing a slot cannot grant an item");
                 anduin.write(Opcode.CMSG_LOOT_MASTER_GIVE, assignment);
                 assert(awards.length == 2 && awards[1].roll > awards[0].roll);
@@ -2579,8 +2579,8 @@ unittest
         corpseNode.groupRelay.groupLootRollArrived(2, results[$ - 1]);
         assert(awards.length == (scenario == Case.full ? 2 : 1) && item.allowed.length == 0);
         const recipient = scenario == Case.conditioned ? 7 : 8;
-        assert(anduin.session.character.inventory.count(itemJerky) == (recipient == 7 ? 1 : 0));
-        assert(jaina.session.character.inventory.count(itemJerky) == (recipient == 8 ? 1 : 0));
+        assert(anduin.session.state.inventory.count(itemJerky) == (recipient == 7 ? 1 : 0));
+        assert(jaina.session.state.inventory.count(itemJerky) == (recipient == 8 ? 1 : 0));
         assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_LOOT_REMOVED));
         size_t saved;
         foreach (guid, ref row; db.itemRows)
@@ -2665,9 +2665,9 @@ unittest
         const recipientIsRemote = scenario == Scenario.remoteRecipient;
         auto khadgar = loggedIn(recipientIsRemote ? masterNode : lootNode, db, 9, "Khadgar", start);
         auto source = lootNode.map(0);
-        source.replicaCreated(1, cellKeyAt(masterAt.x, masterAt.y), 8, encodePlayerState(jaina.session.character, 0));
+        source.replicaCreated(1, cellKeyAt(masterAt.x, masterAt.y), 8, encodePlayerState(jaina.session.state, 0));
         if (recipientIsRemote)
-            source.replicaCreated(1, cellKeyAt(start.x, start.y), 9, encodePlayerState(khadgar.session.character, 0));
+            source.replicaCreated(1, cellKeyAt(start.x, start.y), 9, encodePlayerState(khadgar.session.state, 0));
         auto wire = new LootReplicaLink;
         wire.viewer = masterNode.map(0);
         source.replicator = wire;
@@ -2733,14 +2733,14 @@ unittest
             assert(bodyOf(localOpen, Opcode.SMSG_LOOT_START_ROLL).length != 0);
             anduin.write(Opcode.CMSG_LOOT_ROLL, ClientLootRoll(target, 0, RollVote.greed));
             khadgar.write(Opcode.CMSG_LOOT_ROLL, ClientLootRoll(target, 0, RollVote.need));
-            assert(khadgar.session.character.inventory.count(itemJerky) == 1 && award.roll == 0);
+            assert(khadgar.session.state.inventory.count(itemJerky) == 1 && award.roll == 0);
             continue;
         }
         assert(loot.rule == LootRule.masterLoot && loot.masterStartsRemote && loot.canLoot(8));
         assert(item.slotTypeFor(8, loot) == LootSlotType.master && loot.rolls.length == 0);
         assert(bodyOf(localOpen, Opcode.SMSG_LOOT_MASTER_LIST).length == 0);
         anduin.write(Opcode.CMSG_LOOT_MASTER_GIVE, ClientLootMasterGive(target, 0, 7));
-        assert(anduin.session.character.inventory.count(itemJerky) == 0);
+        assert(anduin.session.state.inventory.count(itemJerky) == 0);
         if (scenario == Scenario.localRecipient || scenario == Scenario.remoteRecipient)
         {
             anduin.write(Opcode.CMSG_LOOT_MONEY, null);
@@ -2751,7 +2751,7 @@ unittest
             jaina.write(Opcode.CMSG_CAST_SPELL, openChest);
         else
             jaina.write(Opcode.CMSG_LOOT, ClientGuid(target));
-        assert(jaina.session.inWorld is null && relay.remote !is null);
+        assert(jaina.session.character is null && relay.remote !is null);
         relay.remote.update(50.msecs);
         const packets = jaina.read();
         auto roster = ByteReader(bodyOf(packets, Opcode.SMSG_LOOT_MASTER_LIST));
@@ -2765,7 +2765,7 @@ unittest
         if (scenario == Scenario.masterFailsCondition)
         {
             assert(item.slotTypeFor(8, loot) == LootSlotType.none && item.blocked);
-            assert(khadgar.session.character.inventory.count(itemJerky) == 0);
+            assert(khadgar.session.state.inventory.count(itemJerky) == 0);
             continue;
         }
         jaina.write(Opcode.CMSG_LOOT_MASTER_GIVE, assignment);
@@ -2775,9 +2775,9 @@ unittest
             masterNode.groupRelay.groupLootRollArrived(2, award);
         }
         assert(item.allowed.length == 0);
-        assert(anduin.session.character.inventory.count(itemJerky) == 0);
-        assert(relay.remote.character.inventory.count(itemJerky) == 0);
-        assert(khadgar.session.character.inventory.count(itemJerky) == 1);
+        assert(anduin.session.state.inventory.count(itemJerky) == 0);
+        assert(relay.remote.state.inventory.count(itemJerky) == 0);
+        assert(khadgar.session.state.inventory.count(itemJerky) == 1);
         size_t saved;
         foreach (guid, ref row; db.itemRows)
             if (row.entry == itemJerky)
@@ -2820,7 +2820,7 @@ unittest
         auto anduin = loggedIn(corpseNode, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
         auto jaina = loggedIn(memberNode, db, 8, "Jaina", Position(-8945, -132, 83.5f));
         auto varian = loggedIn(memberNode, db, 9, "Varian", Position(-8868, -132, 83.5f));
-        foreach (remote; [jaina.session.character, varian.session.character])
+        foreach (remote; [jaina.session.state, varian.session.state])
         {
             const p = remote.position;
             corpseNode.map(0).replicaCreated(2, cellKeyAt(p.x, p.y), remote.guid, encodePlayerState(remote, 0));
@@ -2842,8 +2842,8 @@ unittest
         auto victim = lootableInnkeeper(corpseNode);
         with (*corpseNode.data.creatureTemplates.edit(creatureInnkeeper))
             minLootGold = maxLootGold = 11;
-        const before = anduin.session.character.money, otherBefore = jaina.session.character.money;
-        const farBefore = varian.session.character.money;
+        const before = anduin.session.state.money, otherBefore = jaina.session.state.money;
+        const farBefore = varian.session.state.money;
         killIt(anduin, victim, now);
         assert(victim.loot.remoteMembers.keys == [8UL], "the distant member is outside the loot radius");
         anduin.write(Opcode.CMSG_LOOT, ClientGuid(victim.guid));
@@ -2852,10 +2852,10 @@ unittest
         anduin.write(Opcode.CMSG_LOOT_MONEY, null);
         anduin.write(Opcode.CMSG_LOOT_MONEY, null); // retrying the client request changes nothing
         assert(sent == (delivery == Delivery.offline ? 0 : 1));
-        assert(anduin.session.character.money == before + Copper(delivery == Delivery.offline ? 11 : 6));
-        assert(jaina.session.character.money == otherBefore + Copper(delivery == Delivery.accepted ? 5 : 0));
-        assert(varian.session.character.money == farBefore);
-        assert(db.moneySaves[7][0] == anduin.session.character.money.amount);
+        assert(anduin.session.state.money == before + Copper(delivery == Delivery.offline ? 11 : 6));
+        assert(jaina.session.state.money == otherBefore + Copper(delivery == Delivery.accepted ? 5 : 0));
+        assert(varian.session.state.money == farBefore);
+        assert(db.moneySaves[7][0] == anduin.session.state.money.amount);
         if (delivery == Delivery.refused)
         {
             assert(db.pendingLootCoinPlayers() == [8u], "a lost notification keeps the remote share in the database");
@@ -2865,17 +2865,17 @@ unittest
             replacement.clock = () => now;
             replacement.cluster.sendRemoteLootCoins = (ushort, const ref LootCoinShare) => false;
             jaina = loggedIn(replacement, db, 8, "Jaina", Position(-8945, -132, 83.5f));
-            assert(jaina.session.character.money == otherBefore + Copper(5), "the share is paid on entering the world");
+            assert(jaina.session.state.money == otherBefore + Copper(5), "the share is paid on entering the world");
             jaina.read();
             now += 1.seconds;
             replacement.update(now);
-            assert(jaina.session.character.money == otherBefore + Copper(5));
+            assert(jaina.session.state.money == otherBefore + Copper(5));
             assert(!db.pendingLootCoinPlayers().length);
             memberNode = replacement;
         }
         if (delivery != Delivery.offline)
         {
-            assert(db.moneySaves[8][0] == jaina.session.character.money.amount);
+            assert(db.moneySaves[8][0] == jaina.session.state.money.amount);
             auto packets = jaina.read();
             size_t notifications;
             foreach (packet; packets)
@@ -2888,7 +2888,7 @@ unittest
             assert(notifications == (delivery == Delivery.refused ? 0 : 1),
                 "a replay neither credits coins nor repeats the notification");
             memberNode.groupRelay.lootCoinShareArrived(1, paid);
-            assert(jaina.session.character.money == otherBefore + Copper(5));
+            assert(jaina.session.state.money == otherBefore + Copper(5));
         }
     }
 }
@@ -2903,7 +2903,7 @@ unittest
     auto context = newCreationContext(db);
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     anduin.read();
-    auto purse = context.onlinePlayer(anduin.session.character.guid).player;
+    auto purse = context.onlinePlayer(anduin.session.state.guid).player;
     purse.values.set!PLAYER_FIELD_COINAGE(1000);
     db.saveInventory(7, 1000, purse.values[PLAYER_BYTES_2], null);
     purse.pay(Copper(400)); // a taxi fare, say: only the field changes until the next save
@@ -2926,7 +2926,7 @@ unittest
     assert(context.cluster.sendRemoteLootCoins is null, "a node that does not poll for credits");
     db.saveLootCoinSplit(1, 77, [LootCoinCredit(7, 5)]);
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
-    assert(anduin.session.character.money == Copper(5) && db.moneySaves[7][0] == 5);
+    assert(anduin.session.state.money == Copper(5) && db.moneySaves[7][0] == 5);
     assert(!db.pendingLootCoinPlayers().length);
 }
 
@@ -2978,8 +2978,8 @@ unittest
         auto anduin = loggedIn(coordinator, db, 7, "Anduin", start);
         auto jaina = loggedIn(member, db, 8, "Jaina", start);
         const cell = cellKeyAt(start.x, start.y);
-        coordinator.map(0).replicaCreated(2, cell, 8, encodePlayerState(jaina.session.character, 0));
-        member.map(0).replicaCreated(1, cell, 7, encodePlayerState(anduin.session.character, 0));
+        coordinator.map(0).replicaCreated(2, cell, 8, encodePlayerState(jaina.session.state, 0));
+        member.map(0).replicaCreated(1, cell, 7, encodePlayerState(anduin.session.state, 0));
 
         auto first = lootableInnkeeper(member);
         killIt(jaina, first, now);
@@ -3000,7 +3000,7 @@ unittest
         auto trainer = cast(Creature) coordinator.map(0).findObject(makeGuid(HighGuid.unit, creatureTrainer, trainerSpawn));
         coordinator.data.creatureTemplates.edit(creatureTrainer).lootId = 99;
         trainer.values.set!UNIT_FIELD_HEALTH(0u);
-        anduin.session.inWorld.looting.prepareBodyLoot(trainer);
+        anduin.session.character.looting.prepareBodyLoot(trainer);
         assert(trainer.loot.currentLooter == 8 && coordinator.groups.of(7).nextLooter == 7);
         assert(trainer.loot.itemInSlot(0).slotTypeFor(7, trainer.loot) == LootSlotType.none);
         assert(trainer.loot.itemInSlot(0).slotTypeFor(8, trainer.loot) == LootSlotType.normal);
@@ -3009,19 +3009,19 @@ unittest
         jaina.write(Opcode.CMSG_LOOT, ClientGuid(first.guid));
         import dmangos.world.character.loothandlers : ClientLootSlot;
         jaina.write(Opcode.CMSG_AUTOSTORE_LOOT_ITEM, ClientLootSlot(0));
-        assert(jaina.session.character.inventory.count(itemJerky) == 0 && 7UL in loot.itemInSlot(0).allowed);
+        assert(jaina.session.state.inventory.count(itemJerky) == 0 && 7UL in loot.itemInSlot(0).allowed);
 
         // Anduin clicks the corpse replica and loots on its owner, via the normal migration path.
         auto homeMap = coordinator.map(0);
         homeMap.removeObject(first.guid);
         homeMap.replicaCreated(2, cell, first.guid, encodeState(first, 0));
         anduin.write(Opcode.CMSG_LOOT, ClientGuid(first.guid));
-        assert(relay.remote !is null && anduin.session.inWorld is null);
+        assert(relay.remote !is null && anduin.session.character is null);
         relay.remote.update(50.msecs);
         assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_LOOT_RESPONSE));
         anduin.write(Opcode.CMSG_AUTOSTORE_LOOT_ITEM, ClientLootSlot(0));
-        assert(relay.remote.character.inventory.count(itemJerky) == 1);
-        assert(jaina.session.character.inventory.count(itemJerky) == 0 && loot.itemInSlot(0).allowed.length == 0);
+        assert(relay.remote.state.inventory.count(itemJerky) == 1);
+        assert(jaina.session.state.inventory.count(itemJerky) == 0 && loot.itemInSlot(0).allowed.length == 0);
         size_t saved;
         foreach (guid, ref row; db.itemRows)
             if (row.entry == itemJerky)

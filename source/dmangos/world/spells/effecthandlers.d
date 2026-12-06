@@ -884,7 +884,7 @@ final class SpellEffects
                     && creature.position.distanceSq2d(at) <= radius * radius)
                 return creature.guid;
         foreach (who; me.map.near(at, radius))
-            if (auto other = me.spells.enemyPlayer(who.character.guid))
+            if (auto other = me.spells.enemyPlayer(who.state.guid))
                 if (other.player !is null && other.player.alive)
                     return other.player.guid;
         return 0;
@@ -962,7 +962,7 @@ version (unittest)
                 [[1u, 10_000, 0, 10_000]]), "SpellDuration.dbc");
             hero = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
             hero.read();
-            me = cast(Player) hero.session.character;
+            me = cast(Player) hero.session.state;
             map = context.map(0);
             keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
             enum uint players = 1, monsters = 8;
@@ -999,7 +999,7 @@ version (unittest)
         /// The spell cast, triggered (no cost, no cooldown), at `target` (none: the player).
         void cast_(uint id, ulong target = 0)
         {
-            hero.session.inWorld.spells.castTriggeredAt(id, target);
+            hero.session.character.spells.castTriggeredAt(id, target);
         }
 
         /// `ms` pass for the player and its map.
@@ -1052,10 +1052,10 @@ unittest
     auto a = new Arena;
     auto other = loggedIn(a.context, a.db, 8, "Varian", Position(-8950.5f, -131.5f, 83.53f, 1.97f));
     other.read();
-    auto varian = other.session.inWorld;
+    auto varian = other.session.character;
     a.keeper.ai.attackedBy(varian.unit, a.map);
     a.keeper.ai.addThreat(varian.unit, 1000);
-    a.keeper.ai.addThreat(a.hero.session.inWorld.unit, 10);
+    a.keeper.ai.addThreat(a.hero.session.character.unit, 10);
     enum uint growl = 96003;
     auto s = a.spell(growl, SpellEffect.attackMe, ImplicitTarget.enemy, 0);
     s.effect[1] = SpellEffect.applyAura;
@@ -1096,7 +1096,7 @@ unittest
     const at = a.me.position, to = a.keeper.position;
     const apart = sqrt(at.distanceSq2d(to));
     assert(abs(apart - a.keeper.values.get!UNIT_FIELD_COMBATREACH) < 0.01f, "at its reach");
-    assert(a.hero.session.inWorld.melee.attacking == a.keeper.guid, "and attacking it");
+    assert(a.hero.session.character.melee.attacking == a.keeper.guid, "and attacking it");
 }
 
 /// Blink: twenty yards ahead (no map data here: level ground), by a near teleport.
@@ -1175,10 +1175,10 @@ unittest
     a.tick(10);
     a.hero.read();
     a.cast_(sword);
-    assert(a.hero.session.inWorld.effects.extraAttacks == 1);
+    assert(a.hero.session.character.effects.extraAttacks == 1);
     assert(Arena.bodies(a.hero.read(), Opcode.SMSG_SPELLLOGEXECUTE).length == 1);
     a.tick(10);
-    assert(a.hero.session.inWorld.effects.extraAttacks == 0);
+    assert(a.hero.session.character.effects.extraAttacks == 0);
     assert(Arena.bodies(a.hero.read(), Opcode.SMSG_ATTACKERSTATEUPDATE).length >= 1, "swung");
 }
 
@@ -1197,7 +1197,7 @@ unittest
     s.casting.applyAuraName[0] = AuraType.modStat;
     s = a.spell(escape, SpellEffect.dispelMechanic, ImplicitTarget.caster, 10);
     s.miscValue[0] = mechanicRoot;
-    auto session = a.hero.session.inWorld;
+    auto session = a.hero.session.character;
     session.auras.add(makeAura((net in a.context.data.spells.spells), a.keeper.guid, 60, 10_000, false, [0, 0, 0]));
     session.auras.add(makeAura((buff in a.context.data.spells.spells), a.me.guid, 60, 10_000, true, [5, 0, 0]));
     a.cast_(escape);
@@ -1218,7 +1218,7 @@ unittest
     auto a = new Arena;
     enum uint vanish = 96014, feign = 96015, fade = 96016;
     a.spell(vanish, SpellEffect.sanctuary, ImplicitTarget.caster, 0);
-    auto session = a.hero.session.inWorld;
+    auto session = a.hero.session.character;
     a.hero.write(Opcode.CMSG_ATTACKSWING, ClientGuid(a.keeper.guid));
     a.tick(10);
     assert(a.keeper.ai.inCombat && (a.me.values.get!UNIT_FIELD_FLAGS & UnitFlags.inCombat));
@@ -1290,7 +1290,7 @@ unittest
     spot.y += 5;
     auto targets = SpellTargets(TargetFlags.destLocation, 0);
     targets.dest = [spot.x, spot.y, spot.z];
-    a.hero.session.inWorld.spells.castSpell((distract in a.context.data.spells.spells), targets, true, 0);
+    a.hero.session.character.spells.castSpell((distract in a.context.data.spells.spells), targets, true, 0);
     assert(cast(DistractMovement) a.keeper.generator !is null && !a.keeper.ai.inCombat);
     assert(abs(a.keeper.position.orientation - atan2(5.0f, 0.0f)) < 0.01f, "facing the spot");
     a.tick(5100);
@@ -1324,7 +1324,7 @@ unittest
     at.x += 10;
     a.me.movement.position = at;
     a.cast_(trapSpell);
-    auto session = a.hero.session.inWorld;
+    auto session = a.hero.session.character;
     const first = session.effects.trapSlots[0];
     assert(first && cast(GameObject) a.map.findObject(first) !is null);
     import dmangos.dbc : buildDbc;
@@ -1339,7 +1339,7 @@ unittest
     spot.x -= 6;
     spot.orientation = 0;
     auto observer = loggedIn(a.context, a.db, 9, "Observer", spot, characterLevel: a.me.data.level);
-    auto rogue = observer.session.inWorld;
+    auto rogue = observer.session.character;
     assert(!a.map.seesTrap(rogue.player, first, at));
     assert(a.map.seesTrap(a.me, first, at));
     auto detection = a.spell(2836, SpellEffect.applyAura, ImplicitTarget.caster, 70);
@@ -1525,7 +1525,7 @@ unittest
     s.casting.durationIndex = 1;
     a.cast_(mark, a.keeper.guid);
     assert(a.keeper.values.get!UNIT_DYNAMIC_FLAGS & AuraSet.dynTrackUnit, "tracked on the minimap");
-    assert(a.hero.session.inWorld.effects.rangedAttackerBonus(a.map.unitOf(a.keeper)) == 140);
+    assert(a.hero.session.character.effects.rangedAttackerBonus(a.map.unitOf(a.keeper)) == 140);
 
     s = a.spell(aspect, SpellEffect.applyAura, ImplicitTarget.caster, 0);
     s.casting.applyAuraName[0] = AuraType.untrackable;
@@ -1576,7 +1576,7 @@ unittest
     bloodrage = duringCombat;
     bloodrage.id = 29131;
     bloodrage.casting.applyAuraName[0] = AuraType.interruptRegen;
-    auto session = a.hero.session.inWorld;
+    auto session = a.hero.session.character;
     session.auras.add(makeAura(&duringCombat, me.guid, 60, -1, true, [30, 0, 0]));
     assert(isClose(me.healthRegenPerFiveSeconds(1, true), base * 0.3f, 1e-6), "30% kept in combat");
     session.auras.add(makeAura(&regen, me.guid, 60, -1, true, [100, 0, 0]));
@@ -1621,7 +1621,7 @@ unittest
     s = a.spell(intervention, SpellEffect.applyAura, ImplicitTarget.caster, 0);
     s.casting.applyAuraName[0] = AuraType.modUnattackable;
     s.casting.durationIndex = 1;
-    a.keeper.ai.attackedBy(a.hero.session.inWorld.unit, a.map);
+    a.keeper.ai.attackedBy(a.hero.session.character.unit, a.map);
     a.cast_(hidden);
     a.cast_(intervention);
     assert(a.me.values.getByte!PLAYER_FIELD_BYTES(0) & 0x02);

@@ -866,8 +866,8 @@ final class InstanceScript : InstanceHost
         if (map is null)
             return EntityRef.init;
         foreach (who; map.playersNow())
-            if (who.character !is null)
-                if (auto unit = map.unit(who.character.guid))
+            if (who.state !is null)
+                if (auto unit = map.unit(who.state.guid))
                     if (unit.alive && !unit.untouchable)
                         return EntityRef(unit.combatGuid);
         return EntityRef.init;
@@ -878,8 +878,8 @@ final class InstanceScript : InstanceHost
         if (map is null)
             return;
         foreach (who; map.playersNow())
-            if (who.character !is null)
-                if (auto unit = map.unit(who.character.guid))
+            if (who.state !is null)
+                if (auto unit = map.unit(who.state.guid))
                     unit.killCreditFrom(entry, 0);
     }
 
@@ -932,8 +932,8 @@ final class InstanceScript : InstanceHost
             return 0;
         size_t n;
         foreach (who; map.playersNow())
-            if (who.character !is null && n < into.length)
-                into[n++] = EntityRef(who.character.guid);
+            if (who.state !is null && n < into.length)
+                into[n++] = EntityRef(who.state.guid);
         return n;
     }
 

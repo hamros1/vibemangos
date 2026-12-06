@@ -650,7 +650,7 @@ unittest
     auto jaina = loggedIn(context, db, 8, "Jaina", Position(-8945, -132, 83.5f));
     anduin.read();
     jaina.read();
-    auto a = cast(Player) anduin.session.character, j = cast(Player) jaina.session.character;
+    auto a = cast(Player) anduin.session.state, j = cast(Player) jaina.session.state;
     ItemPosCount[] dest;
     assert(a.inventory.canStoreNew(nullBag, nullSlot, dest, itemJerky, 5) == InventoryResult.ok);
     auto jerky = a.inventory.storeNew(dest, itemJerky);
@@ -663,7 +663,7 @@ unittest
     context.data.spells.spells.edit(tailor).itemType[0] = itemShirt;
     dest = null;
     assert(a.inventory.canStoreNew(nullBag, nullSlot, dest, itemShirt, 1) == InventoryResult.ok);
-    anduin.session.inWorld.spells.castTriggeredAt(tailor, a.guid);
+    anduin.session.character.spells.castTriggeredAt(tailor, a.guid);
     auto shirt = a.inventory[dest[0].pos];
     assert(shirt !is null && shirt.values.get!ITEM_FIELD_CREATOR == a.guid);
     anduin.read();
@@ -719,11 +719,11 @@ unittest
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     anduin.read();
     ByteWriter target;
-    target.put(anduin.session.character.guid);
+    target.put(anduin.session.state.guid);
     anduin.write(Opcode.CMSG_INITIATE_TRADE, target.data);
     const status = bodyOf(anduin.read(), Opcode.SMSG_TRADE_STATUS);
     assert(status.length >= 4 && ByteReader(status).read!uint == TradeStatus.busy, "busy");
-    assert(anduin.session.inWorld.trading.tradeSide is null, "no trade begun");
+    assert(anduin.session.character.trading.tradeSide is null, "no trade begun");
 }
 
 /// A trade requested across nodes uses the ordinary trade there, including cancellation and disconnect.
@@ -747,7 +747,7 @@ unittest
         setup: (ref c) { c.money = 100; c.items = [item]; });
     auto jaina = loggedIn(owner, db, 8, "Jaina", Position(-8945, -132, 83.5f),
         setup: (ref c) { c.money = 100; });
-    auto j = cast(Player) jaina.session.character;
+    auto j = cast(Player) jaina.session.state;
     home.map(0).replicaCreated(owner.nodeId, cellKeyAt(j.position.x, j.position.y), j.guid, encodePlayerState(j, 0));
     owner.cluster.regionOwnerAround = (uint, Position, float) => ushort(1);
     db.itemRows[item.guid] = item;
@@ -767,12 +767,12 @@ unittest
     twenty.put(20u);
     accept.put(1u);
     anduin.write(Opcode.CMSG_INITIATE_TRADE, target.data);
-    assert(relay.remote !is null && anduin.session.inWorld is null, "the requester moved");
+    assert(relay.remote !is null && anduin.session.character is null, "the requester moved");
     relay.remote.update(50.msecs);
-    auto a = cast(Player) relay.remote.character;
+    auto a = cast(Player) relay.remote.state;
     assert(received(jaina, TradeStatus.beginTrade));
     now += 11.seconds;
-    assert(relay.remote.inWorld.migrationTarget() == 0 && jaina.session.inWorld.migrationTarget() == 0);
+    assert(relay.remote.character.migrationTarget() == 0 && jaina.session.character.migrationTarget() == 0);
     jaina.write(Opcode.CMSG_BEGIN_TRADE, null);
     assert(received(anduin, TradeStatus.openWindow));
     anduin.write(Opcode.CMSG_SET_TRADE_ITEM, [ubyte(0), inventorySlotBag0, ubyte(23)]);
@@ -782,7 +782,7 @@ unittest
     assert(received(anduin, TradeStatus.tradeCanceled));
     assert(a.money == Copper(100) && j.money == Copper(100) && db.itemOwners[item.guid] == 7);
     assert(a.inventory.count(itemJerky) == 5 && j.inventory.count(itemJerky) == 0);
-    assert(relay.remote.inWorld.migrationTarget() == home.nodeId);
+    assert(relay.remote.character.migrationTarget() == home.nodeId);
 
     anduin.write(Opcode.CMSG_INITIATE_TRADE, target.data);
     assert(received(jaina, TradeStatus.beginTrade));
@@ -840,7 +840,7 @@ unittest
     context.data.spells.spells.edit(enchantShirt).casting.reagentCount[0] = 1;
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     auto jaina = loggedIn(context, db, 8, "Jaina", Position(-8945, -132, 83.5f));
-    auto a = cast(Player) anduin.session.character, j = cast(Player) jaina.session.character;
+    auto a = cast(Player) anduin.session.state, j = cast(Player) jaina.session.state;
     a.spells ~= enchantShirt;
     ItemPosCount[] dest;
     assert(a.inventory.canStoreNew(nullBag, nullSlot, dest, itemJerky, 2) == InventoryResult.ok);

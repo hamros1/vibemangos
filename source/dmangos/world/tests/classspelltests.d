@@ -68,8 +68,8 @@ private final class Arena
         hero = loggedIn(context, db, 7, "Varian", Position(-8949.95f, -132.49f, 83.53f, 0), AccountLevel.player,
             raceHuman, mapEasternKingdoms, 60);
         hero.read();
-        me = hero.session.inWorld;
-        player = cast(Player) hero.session.character;
+        me = hero.session.character;
+        player = cast(Player) hero.session.state;
         player.data.classId = classId;
         map = context.map(mapEasternKingdoms);
         // The creature an enemy of the player's.
@@ -1409,8 +1409,8 @@ unittest
     a.auraEffect(prayer, 0, AuraType.modStat, ImplicitTarget.unitFriendAndParty, 54, 2);
     prayer.casting.durationIndex = 4;
     prayer.casting.radiusIndex[0] = 12;
-    assert(a.cast_(21562, jaina.session.character.guid) == SpellCastResult.ok);
-    assert((cast(Player) jaina.session.character).auras.find(21562) !is null, "on her");
+    assert(a.cast_(21562, jaina.session.state.guid) == SpellCastResult.ok);
+    assert((cast(Player) jaina.session.state).auras.find(21562) !is null, "on her");
     assert(!a.hasAura(21562), "not on the priest: no party of hers");
 }
 

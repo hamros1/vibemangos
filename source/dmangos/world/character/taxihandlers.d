@@ -470,7 +470,7 @@ unittest
     context.client.buildIndexes();
 
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
-    auto me = cast(Player) anduin.session.character;
+    auto me = cast(Player) anduin.session.state;
     me.receive(Copper(500));
     auto master = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureTrainer, trainerSpawn));
     master.values.set!UNIT_NPC_FLAGS(master.values.get!UNIT_NPC_FLAGS | NpcFlag.flightMaster);
@@ -493,7 +493,7 @@ unittest
     }
     // Node 5 is not known yet.
     anduin.write(Opcode.CMSG_ACTIVATETAXI, flyTo(5));
-    assert(opcodesOf(anduin.read()) == [Opcode.SMSG_ACTIVATETAXIREPLY] && !anduin.session.inWorld.taxi.flying);
+    assert(opcodesOf(anduin.read()) == [Opcode.SMSG_ACTIVATETAXIREPLY] && !anduin.session.character.taxi.flying);
     learnNode(me.data.taxiMask, 5);
     // Not from node 6: it is not this flight master's (20 yards off).
     learnNode(me.data.taxiMask, 6);
@@ -503,18 +503,18 @@ unittest
         w.put(6u);
         w.put(5u);
         anduin.write(Opcode.CMSG_ACTIVATETAXI, w.data.dup);
-        assert(opcodesOf(anduin.read()) == [Opcode.SMSG_ACTIVATETAXIREPLY] && !anduin.session.inWorld.taxi.flying,
+        assert(opcodesOf(anduin.read()) == [Opcode.SMSG_ACTIVATETAXIREPLY] && !anduin.session.character.taxi.flying,
             "another flight master's node");
     }
     anduin.write(Opcode.CMSG_ACTIVATETAXI, flyTo(5));
-    assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_MONSTER_MOVE) && anduin.session.inWorld.taxi.flying);
+    assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_MONSTER_MOVE) && anduin.session.character.taxi.flying);
     assert(me.money == Copper(500 - 120) && me.values.get!UNIT_FIELD_MOUNTDISPLAYID != 0);
     assert(me.values.get!UNIT_FIELD_FLAGS & UnitFlags.taxiFlight);
     // 320 yards at 32 a second: about 10 s; half way it is in the air, half way along.
     anduin.session.update(5000.msecs);
     assert(me.position.x > -8820 && me.position.x < -8790 && me.position.z > 90, "the climb, then 140 yards east");
     anduin.session.update(6000.msecs);
-    assert(!anduin.session.inWorld.taxi.flying && me.values.get!UNIT_FIELD_MOUNTDISPLAYID == 0, "landed");
+    assert(!anduin.session.character.taxi.flying && me.values.get!UNIT_FIELD_MOUNTDISPLAYID == 0, "landed");
     assert(!(me.values.get!UNIT_FIELD_FLAGS & UnitFlags.taxiFlight));
 }
 
@@ -569,7 +569,7 @@ unittest
     context.client.buildIndexes();
 
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f), AccountLevel.gameMaster);
-    auto me = cast(Player) anduin.session.character;
+    auto me = cast(Player) anduin.session.state;
     me.receive(Copper(500));
     learnNode(me.data.taxiMask, 2);
     learnNode(me.data.taxiMask, 5);
@@ -582,7 +582,7 @@ unittest
     w.put(5u);
     anduin.write(Opcode.CMSG_ACTIVATETAXI, w.data);
     anduin.read();
-    assert(anduin.session.inWorld.taxi.flying && me.money == Copper(380));
+    assert(anduin.session.character.taxi.flying && me.money == Copper(380));
     anduin.session.update(3000.msecs); // short of the middle point
     assert(me.data.taxiPath == "1#10", me.data.taxiPath);
 
@@ -595,12 +595,12 @@ unittest
     // In again: flying on from there, mounted, for nothing.
     auto again = loggedIn(context, db, 7, "Anduin", saved.position, AccountLevel.gameMaster, raceHuman, 0, 1,
         (ref CharacterData c) { c.taxiPath = saved.taxiPath; c.money = 380; });
-    auto back = cast(Player) again.session.character;
-    assert(again.session.inWorld.taxi.flying && back.money == Copper(380));
+    auto back = cast(Player) again.session.state;
+    assert(again.session.character.taxi.flying && back.money == Copper(380));
     assert(back.values.get!UNIT_FIELD_MOUNTDISPLAYID != 0 && (back.values.get!UNIT_FIELD_FLAGS & UnitFlags.taxiFlight));
-    const spline = again.session.inWorld.taxi.taxiSpline; // sent as login ends (the login packets were read)
+    const spline = again.session.character.taxi.taxiSpline; // sent as login ends (the login packets were read)
     assert(spline.path[0].x == -8789 && spline.duration > 4500 && spline.duration < 5500, "the second half");
     again.session.update(6000.msecs); // 160 yards: 5 s
-    assert(!again.session.inWorld.taxi.flying && back.position.x > -8640, "landed at node 5");
+    assert(!again.session.character.taxi.flying && back.position.x > -8640, "landed at node 5");
     assert(back.data.taxiPath is null);
 }

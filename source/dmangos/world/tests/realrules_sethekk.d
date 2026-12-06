@@ -33,7 +33,7 @@ private void syth(WorldData d, ClientData c, bool heroic)
 
 private GameObject fixture(Party p, uint entry)
 {
-    foreach (o; p.map.objectsNear(p.players[0].inWorld.player.position, 800))
+    foreach (o; p.map.objectsNear(p.players[0].character.player.position, 800))
         if (auto g = cast(GameObject)o)
             if (g.spawn.entry == entry) return g;
     assert(false, "missing a Sethekk Halls fixture");
@@ -66,7 +66,7 @@ private void anzu(WorldData d, ClientData c, bool heroic)
 {
     auto p = new Party(d, c, 556, Position(-87, 288, 26), heroic);
     p.keepAtFullHealth = true;
-    auto who = p.players[0].inWorld;
+    auto who = p.players[0].character;
     auto spell = p.world.spellInfo(40098); // Essence-Infused Moonstone
     assert(spell && spell.effect[1] == 61 && spell.miscValue[1] == 14797);
     p.world.scriptedEvent(spell.miscValue[1], p.map, who.player.guid, 0);
@@ -97,7 +97,7 @@ private void spellBomb(WorldData d, ClientData c, bool heroic)
     import dmangos.world.spells.casting : SpellCastResult, SpellTargets, TargetFlags;
 
     auto p = new Party(d, c, 556, Position(-87, 288, 26), true, 70, 5);
-    auto priest = p.players[2].inWorld;
+    auto priest = p.players[2].character;
     // Exercise two casts during the same eight-second debuff, without other enemies interrupting them.
     foreach (npc; p.map.creaturesNear(priest.player.position, 70)) npc.ai.scriptDespawn(0);
     p.tick();

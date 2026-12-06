@@ -333,7 +333,7 @@ string runEscort(const EscortCase c, bool leave, out long ms, bool only = false)
         {
             enum uint flute = 11445, purified = 4442;
             s.hero.questStatus[purified] = QuestStatus(purified, QuestState.none, true);
-            s.heroes[0].session.inWorld.storeLoot(flute, 1, 0, false);
+            s.heroes[0].session.character.storeLoot(flute, 1, 0, false);
             const result = s.useCarriedItem(flute, SpellTargets(TargetFlags.self));
             if (!s.runUntil(() => s.find(c.entry) !is null, 10.seconds))
                 return format!"the flute did not summon Arei (cast result %s)"(result);
@@ -424,7 +424,7 @@ string runEscort(const EscortCase c, bool leave, out long ms, bool only = false)
         }
         const followerItem = followerItems.get(c.entry, 0);
         if (followerItem && !s.hero.inventory.count(followerItem))
-            s.heroes[0].session.inWorld.storeLoot(followerItem, 1, 0, false);
+            s.heroes[0].session.character.storeLoot(followerItem, 1, 0, false);
         const end = data.escortPaths.get(c.entry, null);
         float nearest = float.infinity;
         bool[ulong] used;
@@ -819,12 +819,12 @@ unittest
     if (peasant is null)
         peasant = s.the(14485);
     peasant.values.set!UNIT_FIELD_HEALTH(1);
-    auto helper = s.heroes[1].session.inWorld;
+    auto helper = s.heroes[1].session.character;
     helper.spells.castTriggeredAt(2054, peasant.guid);
     assert(peasant.values.get!UNIT_FIELD_HEALTH > 1 && s.all(14503).length == 0);
     auto priest = s.hero;
     priest.values.set!UNIT_FIELD_HEALTH(10);
-    s.heroes[0].session.inWorld.spells.castTriggeredAt(2054, priest.guid);
+    s.heroes[0].session.character.spells.castTriggeredAt(2054, priest.guid);
     assert(priest.values.get!UNIT_FIELD_HEALTH > 10 && s.all(14503).length == 0);
     priest.values.set!UNIT_FIELD_HEALTH(10);
     helper.spells.castTriggeredAt(2054, priest.guid);

@@ -246,12 +246,12 @@ final class WarsongRules : BattlegroundRules
         foreach (guid, ref m; copy.members)
             if (m.team == team)
                 if (auto who = copy.onlinePlayerOf(guid))
-                    shown.team ~= PositionMark(guid, who.character.position.x, who.character.position.y);
+                    shown.team ~= PositionMark(guid, who.state.position.x, who.state.position.y);
         const holder = carrier[team];
         auto held = holder ? copy.onlinePlayerOf(holder) : null;
         shown.hasCarrier = held !is null;
         if (held !is null)
-            shown.carrier = PositionMark(holder, held.character.position.x, held.character.position.y);
+            shown.carrier = PositionMark(holder, held.state.position.x, held.state.position.y);
         return shown;
     }
 

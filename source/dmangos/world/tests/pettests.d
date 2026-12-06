@@ -70,7 +70,7 @@ version (unittest)
         data.pets.nameParts[imp] = [["Aba"], ["zim"]];
         data.xpForNextLevel = [0, 400, 900, 1400, 2100, 2800];
         enum uint players = 1, monsters = 8;
-        const own = client.session.character.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+        const own = client.session.state.values.get!UNIT_FIELD_FACTIONTEMPLATE;
         context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
             [[own, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, monsters, 0, players, 0, 0, 0,
             0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
@@ -100,7 +100,7 @@ unittest
         (ref c) { c.classId = classMage; });
     addPetData(&client, first);
     auto summon = effectSpell(spellSummonImp, 56, imp);
-    auto session = client.session.inWorld;
+    auto session = client.session.character;
     session.pets.summonEffect(&summon, 0);
     auto pet = session.pets.ownPet;
     assert(pet !is null);
@@ -114,7 +114,7 @@ unittest
     addPetData(&client, next);
     auto recovered = loggedIn(next, db, 7, "Guldan", at, AccountLevel.player, raceHuman, 0, 1,
         (ref c) { c.classId = classMage; });
-    auto restored = recovered.session.inWorld.pets.ownPet;
+    auto restored = recovered.session.character.pets.ownPet;
     assert(restored !is null && restored.petData.number == number);
     assert(restored.values.get!UNIT_FIELD_HEALTH == 57 && restored.values.get!UNIT_FIELD_POWER1(0) == 0);
     assert(restored.ai.petCooldowns.get(spellSummonImp, 0) > 110_000);
@@ -134,10 +134,10 @@ unittest
     auto thrall = loggedIn(context, db, 9, "Thrall", Position(at.x + 3, at.y, at.z), AccountLevel.player, raceOrc);
     addPetData(&client, context);
     auto summon = effectSpell(spellSummonImp, 56, imp);
-    auto session = client.session.inWorld;
+    auto session = client.session.character;
     session.pets.summonEffect(&summon, 0);
     auto pet = session.pets.ownPet;
-    auto orc = thrall.session.inWorld;
+    auto orc = thrall.session.character;
     auto map = context.map(0);
     dealDamage(map.unit(orc.player.guid), map.unitOf(pet), 1, Blow.spell());
     assert(!orc.pvp.isPvP, "an unflagged owner's pet: no flag");
@@ -158,7 +158,7 @@ unittest
         raceHuman, 0, 1, (ref c) { c.classId = classMage; });
     gul.read();
     addPetData(&gul, context);
-    auto session = gul.session.inWorld;
+    auto session = gul.session.character;
     auto map = context.map(0);
 
     void tick(int ms)
@@ -171,13 +171,13 @@ unittest
     auto summonImp = effectSpell(spellSummonImp, 56, imp);
     session.pets.summonEffect(&summonImp, 0);
     auto pet = session.pets.ownPet;
-    assert(pet !is null && pet.petOwner == session.character.guid && highGuidOf(pet.guid) == HighGuid.pet);
+    assert(pet !is null && pet.petOwner == session.state.guid && highGuidOf(pet.guid) == HighGuid.pet);
     auto state = pet.petData;
     assert(state.type == PetType.summon && state.name == "Abazim", "a name from pet_name_generation");
     assert(pet.values.get!UNIT_FIELD_MAXHEALTH == 140 && pet.values.get!UNIT_FIELD_MAXPOWER1 == 48);
-    assert(pet.values.get!UNIT_FIELD_SUMMONEDBY == session.character.guid);
-    assert(pet.values.get!UNIT_FIELD_CREATEDBY == session.character.guid, "made by its owner");
-    assert(session.character.values.get!UNIT_FIELD_SUMMON == pet.guid);
+    assert(pet.values.get!UNIT_FIELD_SUMMONEDBY == session.state.guid);
+    assert(pet.values.get!UNIT_FIELD_CREATEDBY == session.state.guid, "made by its owner");
+    assert(session.state.values.get!UNIT_FIELD_SUMMON == pet.guid);
     const sent = gul.read();
     const spells = bodyOf(sent, Opcode.SMSG_PET_SPELLS);
     assert(spells.length > 8 && ByteReader(spells).read!ulong == pet.guid, "its bar");
@@ -200,7 +200,7 @@ unittest
     gul.write(Opcode.MSG_MOVE_HEARTBEAT, moveTo(Position(-8940, -132.49f, 83.53f, 0)));
     foreach (_; 0 .. 20)
         tick(200);
-    const p = pet.position, o = session.character.position;
+    const p = pet.position, o = session.state.position;
     assert(p.distanceSq2d(o) < 9, "beside its owner");
 
     // Dismissed from its bar: set aside, its bar gone.
@@ -244,7 +244,7 @@ unittest
     auto rexxar = loggedIn(context, db, 7, "Rexxar", start, AccountLevel.player, raceOrc);
     rexxar.read();
     addPetData(&rexxar, context);
-    auto session = rexxar.session.inWorld;
+    auto session = rexxar.session.character;
     auto map = context.map(0);
 
     void tick(int ms)
@@ -258,7 +258,7 @@ unittest
     auto beast = context.summonCreature(map, wolf, Position(-8947, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     beast.values.set!UNIT_FIELD_HEALTH(beast.values.get!UNIT_FIELD_MAXHEALTH / 2);
     auto tame = effectSpell(spellTameBeastDone, 55);
-    beast.ai.addThreat(map.unit(session.character.guid), 10); // it fought the hunter through the channel
+    beast.ai.addThreat(map.unit(session.state.guid), 10); // it fought the hunter through the channel
     session.pets.tameCreature(&tame, beast.guid);
     assert(map.findObject(beast.guid) is null, "the beast went");
     auto pet = session.pets.ownPet;
@@ -327,13 +327,13 @@ unittest
             break;
     }
     assert(!second.alive, "killed by the pet");
-    assert(second.lootRecipient == session.character.guid, "tapped for its owner");
+    assert(second.lootRecipient == session.state.guid, "tapped for its owner");
     foreach (_; 0 .. 4)
         tick(250);
     assert(pet.ai.currentVictim == 0, "back to its owner");
 
     // A hunter pet learns as its owner does, up to its owner's level.
-    (cast() session.character).data.level = 3;
+    (cast() session.state).data.level = 3;
     session.pets.gainsXp(1000);
     assert(pet.values.get!UNIT_FIELD_LEVEL == 3 && pet.values.get!UNIT_FIELD_PETEXPERIENCE == 0);
     assert(pet.values.get!UNIT_FIELD_MAXHEALTH == 100 && pet.values.get!UNIT_FIELD_HEALTH == 100);
@@ -346,7 +346,7 @@ unittest
         assert(st.loyaltyPoints == points + (100 - 3) / 10 + (6 - st.loyalty), "a kill's loyalty");
         // A kill's experience is of the pet's level, not its owner's: a level 3 pet on a level 3 creature.
         import dmangos.world.character.experience : killGain, KillValue;
-        (cast() session.character).data.level = 10;
+        (cast() session.state).data.level = 10;
         const before = pet.values.get!UNIT_FIELD_PETEXPERIENCE;
         session.pets.gainsKillXp(KillValue(3));
         assert(pet.values.get!UNIT_FIELD_PETEXPERIENCE == before + killGain(3, KillValue(3)));
@@ -354,19 +354,19 @@ unittest
         // A kill shared from another node: the pet's part by the member's share (half of it here).
         import dmangos.cluster.protocol : KillShare;
         import dmangos.world.character.experience : withPetValue;
-        KillShare share = {target: session.character.guid, victim: 1, entry: 0, level: 3};
+        KillShare share = {target: session.state.guid, victim: 1, entry: 0, level: 3};
         share.withPetValue(KillValue(3), 0.5f, false);
         const had = pet.values.get!UNIT_FIELD_PETEXPERIENCE;
         session.looting.killShared(share);
         assert(pet.values.get!UNIT_FIELD_PETEXPERIENCE == had + cast(uint) imported!"std.math".round(killGain(3, KillValue(3)) * 0.5f));
     }
-    (cast() session.character).data.level = 1;
+    (cast() session.state).data.level = 1;
 
     // At a stable master: a slot bought, the pet stabled, then taken out again.
     auto keeper = cast(Creature) map.findObject(imported!"dmangos.world.objects".makeGuid(HighGuid.unit,
         creatureInnkeeper, innkeeperSpawn));
     keeper.values.set!UNIT_NPC_FLAGS(keeper.values.get!UNIT_NPC_FLAGS | 0x2000);
-    (cast() session.character).receive(Copper(10_000));
+    (cast() session.state).receive(Copper(10_000));
     {
         ByteWriter w;
         w.put(keeper.guid);
@@ -439,17 +439,17 @@ unittest
     assert(db.loadPetAuras(petId).length == 1 && db.loadPetAuras(petId)[0].remaining > 290_000, "its aura saved");
     assert(db.loadPetCooldowns(petId).length == 1 && db.loadPetCooldowns(petId)[0][0] == 97302, "its cooldown saved");
     rexxar = loggedIn(context, db, 7, "Rexxar", start, AccountLevel.player, raceOrc);
-    assert(rexxar.session.inWorld.pets.ownPet !is null && rexxar.session.inWorld.pets.ownPet.petData.name == "Misha");
-    assert(rexxar.session.inWorld.pets.ownPet.auras.find(97301) !is null, "its aura back");
-    assert(97302 in rexxar.session.inWorld.pets.ownPet.ai.petCooldowns, "its cooldown back");
+    assert(rexxar.session.character.pets.ownPet !is null && rexxar.session.character.pets.ownPet.petData.name == "Misha");
+    assert(rexxar.session.character.pets.ownPet.auras.find(97301) !is null, "its aura back");
+    assert(97302 in rexxar.session.character.pets.ownPet.ai.petCooldowns, "its cooldown back");
 
     // Abandoned: gone for good.
     {
         ByteWriter w;
-        w.put(rexxar.session.inWorld.pets.ownPet.guid);
+        w.put(rexxar.session.character.pets.ownPet.guid);
         rexxar.write(Opcode.CMSG_PET_ABANDON, w.data);
     }
-    assert(rexxar.session.inWorld.pets.ownPet is null && db.loadPets(7).length == 0);
+    assert(rexxar.session.character.pets.ownPet is null && db.loadPets(7).length == 0);
 }
 
 /**
@@ -468,7 +468,7 @@ unittest
         raceOrc);
     rexxar.read();
     addPetData(&rexxar, context);
-    auto session = rexxar.session.inWorld;
+    auto session = rexxar.session.character;
     auto map = context.map(0);
     auto beast = context.summonCreature(map, wolf, Position(-8947, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     auto tame = effectSpell(spellTameBeastDone, 55);
@@ -508,7 +508,7 @@ unittest
         raceOrc);
     rexxar.read();
     addPetData(&rexxar, context);
-    auto session = rexxar.session.inWorld;
+    auto session = rexxar.session.character;
     auto map = context.map(0);
     auto beast = context.summonCreature(map, wolf, Position(-8947, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     auto tame = effectSpell(spellTameBeastDone, 55);
@@ -543,7 +543,7 @@ unittest
         raceOrc);
     rexxar.read();
     addPetData(&rexxar, context);
-    auto session = rexxar.session.inWorld;
+    auto session = rexxar.session.character;
     auto map = context.map(0);
     auto beast = context.summonCreature(map, wolf, Position(-8947, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     auto tame = effectSpell(spellTameBeastDone, 55);
@@ -562,7 +562,7 @@ unittest
     // Noted as taught by `teachBite`: the hunter learns it as the pet bites, sooner or later.
     context.data.spells.spells[teachBite] = testSpell(teachBite, 36, 5, 0);
     state.teachSpells = "97001 97002 0 0 0 0 0 0 ";
-    auto me = cast(Player) rexxar.session.character;
+    auto me = cast(Player) rexxar.session.state;
     foreach (_; 0 .. 300)
     {
         session.pets.castSpell(bite);
@@ -636,7 +636,7 @@ unittest
         raceOrc);
     rexxar.read();
     addPetData(&rexxar, context);
-    auto session = rexxar.session.inWorld;
+    auto session = rexxar.session.character;
     auto map = context.map(0);
     auto beast = context.summonCreature(map, wolf, Position(-8947, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     auto tame = effectSpell(spellTameBeastDone, 55);
@@ -690,7 +690,7 @@ unittest
     auto rexxar = loggedIn(home, db, 7, "Rexxar", start, AccountLevel.player, raceOrc);
     foreach (context; [home, first, second])
         addPetData(&rexxar, context);
-    auto hunter = rexxar.session.inWorld;
+    auto hunter = rexxar.session.character;
     auto here = home.map(0), oldRegion = first.map(0), newRegion = second.map(0);
     auto beast = home.summonCreature(here, wolf, start, TempSpawnType.dead, 0, 0);
     auto tame = effectSpell(spellTameBeastDone, 55);
@@ -761,7 +761,7 @@ unittest
     assert(rewards[0].target == playerGuid && rewards[0].victim == guid && rewards[0].xp > 0);
 
     auto opponent = loggedIn(second, db, 9, "Anduin", at);
-    auto defender = opponent.session.inWorld;
+    auto defender = opponent.session.character;
     const enemy = defender.player.guid;
     apart(home, hunter, pet, defender);
     const flags = defender.player.values.get!UNIT_FIELD_FLAGS;
@@ -844,7 +844,7 @@ unittest
         auto client = loggedIn(home, db, 7, "Rexxar", start, AccountLevel.player, raceOrc);
         foreach (context; [home, first, second])
             addPetData(&client, context);
-        auto player = client.session.inWorld;
+        auto player = client.session.character;
         auto here = home.map(0), oldRegion = first.map(0), newRegion = second.map(0);
         auto control = effectSpell(91_095, cast(uint) SpellEffect.summonGuardian, wolf);
         Creature attacker;
@@ -942,7 +942,7 @@ unittest
 
         auto opponent = loggedIn(second, db, 9, "Anduin", at);
         opponent.write(Opcode.CMSG_TOGGLE_PVP, cast(const(ubyte)[]) [1]);
-        auto enemy = opponent.session.inWorld;
+        auto enemy = opponent.session.character;
         const enemyGuid = enemy.player.guid;
         apart(home, player, attacker, enemy);
         here.replicaCreated(second.nodeId, cell, enemyGuid, encodePlayerState(enemy.player, 0));
@@ -1010,8 +1010,8 @@ unittest
         raceOrc);
     thrall.read();
     addPetData(&thrall, context);
-    auto session = thrall.session.inWorld;
-    auto me = cast(Player) thrall.session.character;
+    auto session = thrall.session.character;
+    auto me = cast(Player) thrall.session.state;
     enum uint totemEntry = 5873, totemAura = 97400, summon = 97401;
     auto t = petTemplate(totemEntry, "Stoneskin Totem", false);
     context.data.creatureTemplates[totemEntry] = t;
@@ -1054,7 +1054,7 @@ unittest
         raceOrc);
     rexxar.read();
     addPetData(&rexxar, context);
-    auto session = rexxar.session.inWorld;
+    auto session = rexxar.session.character;
     auto map = context.map(0);
     auto beast = context.summonCreature(map, wolf, Position(-8947, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     auto tame = effectSpell(spellTameBeastDone, 55);
@@ -1066,7 +1066,7 @@ unittest
         context.data.spells.spells[id] = testSpell(id, 2, 6, 10);
         session.pets.teach(id);
     }
-    auto me = cast(Player) rexxar.session.character;
+    auto me = cast(Player) rexxar.session.state;
     me.receive(Copper(10_000));
     const money = me.money;
     rexxar.read();
@@ -1100,7 +1100,7 @@ unittest
         raceHuman, 0, 1, (ref c) { c.classId = classMage; });
     gul.read();
     addPetData(&gul, context);
-    auto session = gul.session.inWorld;
+    auto session = gul.session.character;
     enum uint firebolt = 97_801, horse = 97_802;
     context.data.spells.spells[firebolt] = testSpell(firebolt, SpellEffect.dummy, 1, 0);
     context.data.spells.spells.edit(firebolt).recoveryTime = 1600;
@@ -1130,7 +1130,7 @@ unittest
     assert(gul.read().length == 0, "not ready: nothing said");
 
     // Mounted: the pet's bar greyed out; off the mount, its own mode again.
-    session.auras.add(makeAura(context.data.spells.spell(horse), session.character.guid, 1, -1, true, [0, 0, 0]));
+    session.auras.add(makeAura(context.data.spells.spell(horse), session.state.guid, 1, -1, true, [0, 0, 0]));
     auto mode = ByteReader(bodyOf(gul.read(), Opcode.SMSG_PET_MODE));
     assert(mode.read!ulong == pet.guid && mode.read!uint == petModeDisableActions);
     session.mounting.dismount();
@@ -1156,7 +1156,7 @@ unittest
         raceHuman, 0, 1, (ref c) { c.classId = classMage; });
     gul.read();
     addPetData(&gul, context);
-    auto session = gul.session.inWorld;
+    auto session = gul.session.character;
     enum uint growl = 2649, cower = 1742;
     foreach (id; [growl, cower])
     {
@@ -1215,7 +1215,7 @@ unittest
         raceOrc);
     rexxar.read();
     addPetData(&rexxar, context);
-    auto session = rexxar.session.inWorld;
+    auto session = rexxar.session.character;
     auto map = context.map(0);
     auto beast = context.summonCreature(map, wolf, Position(-8947, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     auto tame = effectSpell(spellTameBeastDone, 55);
@@ -1262,7 +1262,7 @@ unittest
         raceOrc);
     rexxar.read();
     addPetData(&rexxar, context);
-    auto session = rexxar.session.inWorld;
+    auto session = rexxar.session.character;
     auto map = context.map(0);
     auto beast = context.summonCreature(map, wolf, Position(-8943, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     auto tame = effectSpell(spellTameBeastDone, 55);
@@ -1320,7 +1320,7 @@ unittest
         raceOrc);
     rexxar.read();
     addPetData(&rexxar, context);
-    auto session = rexxar.session.inWorld;
+    auto session = rexxar.session.character;
     auto map = context.map(0);
     auto beast = context.summonCreature(map, wolf, Position(-8943, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     auto tame = effectSpell(spellTameBeastDone, 55);
@@ -1452,7 +1452,7 @@ unittest
         raceOrc);
     rexxar.read();
     addPetData(&rexxar, context);
-    auto me = rexxar.session.inWorld;
+    auto me = rexxar.session.character;
     auto map = context.map(0);
     enum uint bolt = 97907, ward = 97908;
     auto spell = testSpell(bolt, SpellEffect.schoolDamage, ImplicitTarget.enemy, 30);
@@ -1490,7 +1490,7 @@ unittest
         raceOrc);
     rexxar.read();
     addPetData(&rexxar, context);
-    auto me = rexxar.session.inWorld;
+    auto me = rexxar.session.character;
     auto map = context.map(0);
     enum uint plagueheart = 97909;
     auto bonus = testSpell(plagueheart, SpellEffect.applyAura, ImplicitTarget.caster, -25);
@@ -1528,7 +1528,7 @@ unittest
         raceOrc);
     rexxar.read();
     addPetData(&rexxar, context);
-    auto me = rexxar.session.inWorld;
+    auto me = rexxar.session.character;
     auto map = context.map(0);
     enum uint bolt = 97910, mightstone = 97911;
     auto spell = testSpell(bolt, SpellEffect.schoolDamage, ImplicitTarget.enemy, 30);
@@ -1636,7 +1636,7 @@ unittest
         raceOrc);
     rexxar.read();
     addPetData(&rexxar, context);
-    auto session = rexxar.session.inWorld;
+    auto session = rexxar.session.character;
     auto map = context.map(0);
     auto beast = context.summonCreature(map, wolf, Position(-8947, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     auto tame = effectSpell(spellTameBeastDone, 55);
@@ -1672,7 +1672,7 @@ unittest
         raceOrc);
     rexxar.read();
     addPetData(&rexxar, context);
-    auto session = rexxar.session.inWorld;
+    auto session = rexxar.session.character;
     auto map = context.map(0);
     auto beast = context.summonCreature(map, wolf, Position(-8947, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     auto tame = effectSpell(spellTameBeastDone, 55);

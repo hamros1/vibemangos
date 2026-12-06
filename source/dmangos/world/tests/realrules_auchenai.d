@@ -15,16 +15,16 @@ private void shirrak(WorldData d, ClientData c, bool heroic)
     auto boss = p.mobs(18371)[0];
     p.keepAtFullHealth = true;
     p.hit(boss, 100);
-    foreach (s; p.players[1 .. $]) dealDamage(p.map.unit(s.inWorld.player.guid), p.map.unitOf(boss), 1, Blow.spell());
+    foreach (s; p.players[1 .. $]) dealDamage(p.map.unit(s.character.player.guid), p.map.unitOf(boss), 1, Blow.spell());
     p.waitUntil(() {
-        auto aura = p.players[0].inWorld.player.auras.find(32264);
+        auto aura = p.players[0].character.player.auras.find(32264);
         return aura && aura.stacks == 4;
     }, 6, "Inhibit Magic has four stacks in melee");
     auto far = boss.position;
     far.x += 48;
     p.move(2, far);
     p.waitUntil(() {
-        auto aura = p.players[2].inWorld.player.auras.find(32264);
+        auto aura = p.players[2].character.player.auras.find(32264);
         return aura && aura.stacks == 1;
     }, 6, "moving away immediately reduces the next Inhibit Magic pulse");
     p.move(2, boss.position);
@@ -37,14 +37,14 @@ private void maladaar(WorldData d, ClientData c, bool heroic)
     auto boss = p.mobs(18373)[0];
     p.keepAtFullHealth = true;
     p.hit(boss, 100);
-    foreach (s; p.players[1 .. $]) dealDamage(p.map.unit(s.inWorld.player.guid), p.map.unitOf(boss), 1, Blow.spell());
+    foreach (s; p.players[1 .. $]) dealDamage(p.map.unit(s.character.player.guid), p.map.unitOf(boss), 1, Blow.spell());
     p.waitUntil(() => p.mobs(18441).length != 0, 45, "Maladaar steals a party member's soul");
     auto copy = p.mobs(18441)[0];
     p.waitUntil(() => p.log.casts.get(37335, 0) > 0, 15, "the warrior copy uses its Mortal Strike list");
-    auto victim = p.players[1].inWorld.player.auras.find(32346) ? p.players[1] : p.players[2];
-    assert(victim.inWorld.player.auras.find(32346));
+    auto victim = p.players[1].character.player.auras.find(32346) ? p.players[1] : p.players[2];
+    assert(victim.character.player.auras.find(32346));
     p.hit(copy, copy.values.get!UNIT_FIELD_HEALTH);
-    p.waitUntil(() => !victim.inWorld.player.auras.find(32346), 3, "killing the copy releases the stolen soul");
+    p.waitUntil(() => !victim.character.player.auras.find(32346), 3, "killing the copy releases the stolen soul");
     p.hit(boss, boss.values.get!UNIT_FIELD_HEALTH * (heroic ? 76 : 86) / 100);
     p.waitUntil(() => p.mobs(18478).length == 1, 8, "one Avatar of the Martyred appears");
     p.hit(boss, boss.values.get!UNIT_FIELD_HEALTH);

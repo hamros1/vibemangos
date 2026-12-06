@@ -1038,7 +1038,7 @@ unittest
 
     auto anduin = loggedIn(context, db, 7, "Anduin", at(100, 60));
     auto jaina = loggedIn(context, db, 8, "Jaina", at(101, 60));
-    auto me = anduin.session.inWorld;
+    auto me = anduin.session.character;
     auto player = me.player;
     player.values.set!UNIT_FIELD_MAXHEALTH(10_000u);
     player.values.set!UNIT_FIELD_HEALTH(10_000u);
@@ -1201,7 +1201,7 @@ unittest
 
     // The other node carries on the same dive, including both client bars and their damage cadence.
     auto traveler = loggedIn(context, db, 9, "Uther", at(10, 90));
-    auto diving = traveler.session.inWorld;
+    auto diving = traveler.session.character;
     diving.surroundings.updateEnvironment();
     diving.surroundings.updateMirrorTimers(0.msecs);
     traveler.read();
@@ -1217,15 +1217,15 @@ unittest
     assert(diving.actAtReplica(marker.guid, ArrivalAction.init));
     assert(relay.remote !is null);
     assert(timers(traveler.read()) == [[0, 30_000, 60_000, -1], [1, 30_000, 60_000, -1]]);
-    relay.remote.inWorld.surroundings.updateMirrorTimers(29_999.msecs);
+    relay.remote.character.surroundings.updateMirrorTimers(29_999.msecs);
     assert(!opcodesOf(traveler.read()).canFind(Opcode.SMSG_ENVIRONMENTALDAMAGELOG));
-    relay.remote.inWorld.surroundings.updateMirrorTimers(1.msecs);
+    relay.remote.character.surroundings.updateMirrorTimers(1.msecs);
     assert(opcodesOf(traveler.read()).filter!(op => op == Opcode.SMSG_ENVIRONMENTALDAMAGELOG).array.length == 2,
         "fatigue and drowning run out at their original deadline");
 
     MovementInfo landing;
     landing.position = at(100, 60);
-    relay.remote.inWorld.surroundings.landed(landing);
+    relay.remote.character.surroundings.landed(landing);
     assert(opcodesOf(traveler.read()).canFind(Opcode.SMSG_ENVIRONMENTALDAMAGELOG),
         "landing uses the height carried from the old node");
 }

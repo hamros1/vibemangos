@@ -25,7 +25,7 @@ import dmangos.world.tests.testdata : raceOrc;
 /// `entry` spawned two yards east of `who`, facing it.
 private Creature spawnNear(ref RealWorld w, ref TestClient who, uint entry)
 {
-    auto me = cast(Player) who.session.character;
+    auto me = cast(Player) who.session.state;
     auto at = me.position;
     at.x += 2;
     at.orientation = PI;
@@ -47,10 +47,10 @@ private const(SpellInfo)* spellOf(ref RealWorld w, uint id)
 private void warriorAndBoss(ref RealWorld w, uint guid, out Fighter warrior, out Fighter boss)
 {
     auto who = w.character(guid, format!"Tank%s"(guid), classWarriorId, 60, []);
-    auto me = cast(Player) who.session.character;
+    auto me = cast(Player) who.session.state;
     me.movement.position.orientation = 0; // east, at the boss
     auto rag = spawnNear(w, who, 1840);
-    warrior = (cast(Character) who.session.inWorld).player.fighter;
+    warrior = (cast(Character) who.session.character).player.fighter;
     boss = rag.fighter;
     boss.evading = false;
     warrior.weaponSkill[0] = warrior.weaponSkillMax[0] = 300;
@@ -134,7 +134,7 @@ unittest
 
     auto w = RealWorld.make();
     auto who = w.character(503, "Serenaded", classWarriorId, 60, []);
-    auto me = cast(Character) who.session.inWorld;
+    auto me = cast(Character) who.session.character;
     const song = spellOf(w, 15366);
     int[3] values;
     foreach (i; 0 .. 3)
@@ -160,7 +160,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(504, "Novice", classWarriorId, 1, []);
-    auto me = cast(Character) who.session.inWorld;
+    auto me = cast(Character) who.session.character;
     me.player.movement.position.orientation = 0;
     auto kobold = spawnNear(w, who, 6);
     auto warrior = me.player.fighter, vermin = kobold.fighter;
@@ -229,7 +229,7 @@ unittest
         whole += rollPartialResist(75, roll) == 0;
     assert(abs(whole - 133.0) <= 2, format!"%s of 10000 whole at 75%%"(whole));
     auto who = w.character(506, "Warded", classWarriorId, 60, []);
-    auto victim = (cast(Character) who.session.inWorld).player.fighter;
+    auto victim = (cast(Character) who.session.character).player.fighter;
     const corruption = spellOf(w, 172);
     import dmangos.world.spells.casting : isBinarySpell;
 
@@ -322,7 +322,7 @@ unittest
 
     auto w = RealWorld.make();
     auto who = w.character(507, "Thrall", 7, 60, [324], raceOrc);
-    auto me = cast(Character) who.session.inWorld;
+    auto me = cast(Character) who.session.character;
     me.player.movement.position.orientation = 0;
     const kobold = w.enemy(who);
     assert(w.cast_(who, 324) == imported!"dmangos.world.spells.casting".SpellCastResult.ok);
@@ -355,7 +355,7 @@ unittest
     auto w = RealWorld.make();
     auto lock = w.character(508, "Gulvar", 9, 60, [], raceOrc);
     auto mark = w.character(509, "Marcus", classWarriorId, 60, []);
-    auto caster = cast(Character) lock.session.inWorld, victim = cast(Character) mark.session.inWorld;
+    auto caster = cast(Character) lock.session.character, victim = cast(Character) mark.session.character;
     victim.player.values.set!UNIT_FIELD_FLAGS(victim.player.values.get!UNIT_FIELD_FLAGS | UnitFlags.pvp);
     int feared(uint spell)
     {
@@ -397,7 +397,7 @@ unittest
     {
         auto mage = w.character(520 + attempt * 2, "Jaina" ~ cast(char)('a' + attempt), classMageId, 10, [fireBlast]);
         auto orc = w.character(521 + attempt * 2, "Grom" ~ cast(char)('a' + attempt), classWarriorId, 60, [], raceOrc);
-        auto caster = cast(Character) mage.session.inWorld, victim = cast(Character) orc.session.inWorld;
+        auto caster = cast(Character) mage.session.character, victim = cast(Character) orc.session.character;
         foreach (fighter; [victim.player, caster.player])
             fighter.values.set!UNIT_FIELD_FLAGS(fighter.values.get!UNIT_FIELD_FLAGS | UnitFlags.pvp);
         assert(!victim.melee.inCombat);

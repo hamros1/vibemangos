@@ -98,7 +98,7 @@ final class Summons
         // A zero destination means a couple of yards from the summoner, on the ground.
         Position from;
         if (auto who = map.find(summoner))
-            from = who.character.position;
+            from = who.state.position;
         else if (auto o = map.findObject(summoner))
             from = o.position;
         else

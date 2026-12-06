@@ -17,7 +17,7 @@ import dmangos.world.objects.updatefields;
 /// `entry` spawned two yards east of `who`.
 private Creature spawnNear(ref RealWorld w, ref TestClient who, uint entry)
 {
-    auto me = cast(Player) who.session.character;
+    auto me = cast(Player) who.session.state;
     auto at = me.position;
     at.x += 2;
     auto creature = w.context.summonCreature(w.context.map(0), entry, at, TempSpawnType.manual, 0, 0);
@@ -36,10 +36,10 @@ unittest
         return;
     auto w = RealWorld.make();
     auto hunter = w.character(101, "Hoggerbane", classWarriorId, 11, []);
-    auto me = cast(Player) hunter.session.character;
+    auto me = cast(Player) hunter.session.state;
     const before = me.values[PLAYER_XP];
     auto hogger = spawnNear(w, hunter, 448);
-    hunter.session.inWorld.looting.rewardAtKill(hogger);
+    hunter.session.character.looting.rewardAtKill(hogger);
     assert(me.values[PLAYER_XP] - before == 200, "an open-world elite: double");
 }
 
@@ -54,7 +54,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto orc = w.character(102, "Sleeper", classWarriorId, 11, [], raceOrc);
-    auto me = cast(Player) orc.session.character;
+    auto me = cast(Player) orc.session.state;
     const next = me.values[PLAYER_NEXT_LEVEL_XP];
     assert(next > 0);
     assert(me.computeRest(8 * 3600, 1) == next * 0.05f / 2, "a bubble each 8 hours");
@@ -64,7 +64,7 @@ unittest
     me.setRestBonus(1000, 60);
     const before = me.values[PLAYER_XP];
     auto hogger = spawnNear(w, orc, 448); // a level 11 elite to a level 11: 200
-    orc.session.inWorld.looting.rewardAtKill(hogger);
+    orc.session.character.looting.rewardAtKill(hogger);
     assert(me.values[PLAYER_XP] - before == 400, "doubled by the rest");
     assert(me.restBonus == 800, "the bonus spent");
 }

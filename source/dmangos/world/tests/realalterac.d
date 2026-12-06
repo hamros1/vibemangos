@@ -38,7 +38,7 @@ private class Valley
         me.gmSession.godModeCheat = true;
     }
 
-    auto me() { return player.session.inWorld; }
+    auto me() { return player.session.character; }
     auto map() { return me.currentMap; }
 
     void move(Position p)
@@ -103,7 +103,7 @@ private class Valley
     TestClient opponentAt(Position pos)
     {
         auto opponent = w.character(31, "Opponent", 1, 60, [], side == 0 ? 2 : 1);
-        auto enemy = opponent.session.inWorld;
+        auto enemy = opponent.session.character;
         enemy.battlefield.enterBattleground(BattlegroundEntry(true, copy.instance, cast(ubyte)(1-side), BattlegroundType.alteracValley));
         opponent.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
         enemy.gmSession.godModeCheat = true;
@@ -115,7 +115,7 @@ private class Valley
     void testEnemy(Creature troop)
     {
         auto opponent = opponentAt(troop.position);
-        auto enemy = opponent.session.inWorld;
+        auto enemy = opponent.session.character;
         run(3000);
         assert(troop.ai.currentVictim == enemy.player.guid,
             format!"unit %s did not attack the enemy in its path, victim %s"(troop.template_.entry, troop.ai.currentVictim));
@@ -142,7 +142,7 @@ unittest
     auto valley = new Valley(ownerAlliance);
     auto boss = valley.meet(mineBosses[0][0]); // Irondeep's neutral boss
     auto enemy = valley.opponentAt(boss.position);
-    auto horde = enemy.session.inWorld;
+    auto horde = enemy.session.character;
     dealDamage(horde.unit, valley.map.unitOf(boss), 1, Blow.spell());
     assert(boss.lootRecipient == horde.player.guid);
     dealDamage(valley.me.unit, valley.map.unitOf(boss), boss.values.get!UNIT_FIELD_HEALTH, Blow.spell());

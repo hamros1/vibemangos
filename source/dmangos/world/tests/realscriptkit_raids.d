@@ -92,7 +92,7 @@ final class Scene
         foreach (k, classId; classes)
         {
             auto hero = w.character(cast(uint)(900 + k), format!"Hero%s"(cast(char)('a' + k)), classId, level, []);
-            auto me = hero.session.inWorld;
+            auto me = hero.session.character;
             auto to = at;
             to.y += k; // a yard apart
             const ok = me.travel.teleportTo(mapId, to, null, k == 0 || instance == 0 ? uint.max : instance, true);
@@ -128,10 +128,10 @@ final class Scene
         stayWith = null;
         foreach (ref session; heroes)
         {
-            auto previous = session.session.inWorld.player;
+            auto previous = session.session.character.player;
             const ref data = previous.data;
             session = w.character(data.guid, data.name, data.classId, data.level, [], data.race);
-            auto next = session.session.inWorld;
+            auto next = session.session.character;
             assert(next.travel.teleportTo(mapId, previous.position, null, instance, true));
             session.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
             assert(next.instanceId == instance, "back in the same raid copy");
@@ -142,7 +142,7 @@ final class Scene
 
     Player hero(size_t k = 0)
     {
-        return heroes[k].session.inWorld.player;
+        return heroes[k].session.character.player;
     }
 
     UnitRef heroUnit(size_t k = 0)
@@ -155,14 +155,14 @@ final class Scene
     {
         foreach (ref h; heroes)
         {
-            auto p = h.session.inWorld.player;
+            auto p = h.session.character.player;
             if (!p.alive)
             {
                 if (!deaths.canFind!(d => d[0] == p.guid))
                     deaths ~= [p.guid, elapsedMs];
                 continue;
             }
-            h.session.inWorld.gmSession.godModeCheat = godlike; // no blow hurts it (a pack's swings in one tick could)
+            h.session.character.gmSession.godModeCheat = godlike; // no blow hurts it (a pack's swings in one tick could)
             if (godlike && p.values.get!UNIT_FIELD_MAXHEALTH < 1_000_000)
                 p.values.set!UNIT_FIELD_MAXHEALTH(1_000_000);
             p.values.set!UNIT_FIELD_HEALTH(p.values.get!UNIT_FIELD_MAXHEALTH);
@@ -211,7 +211,7 @@ final class Scene
     {
         import dmangos.world.session.packets : ClientTeleportAck;
 
-        auto me = heroes[k].session.inWorld;
+        auto me = heroes[k].session.character;
         auto to = at;
         to.x += 2;
         to.y += k;
@@ -234,7 +234,7 @@ final class Scene
         {
             if (hero(k).alive)
                 continue;
-            h.session.inWorld.death.resurrectRequested(1, mapId, hero(k).position,
+            h.session.character.death.resurrectRequested(1, mapId, hero(k).position,
                 hero(k).values.get!UNIT_FIELD_MAXHEALTH, 0, false);
             ByteWriter b;
             b.put(ulong(1));
@@ -392,7 +392,7 @@ final class Scene
 
         foreach (k, ref h; heroes)
         {
-            auto me = h.session.inWorld;
+            auto me = h.session.character;
             auto to = at;
             to.y += k;
             me.travel.teleportTo(mapId, to, null, instance, true);
@@ -554,7 +554,7 @@ final class Scene
         auto at = hero.position;
         foreach (ref h; heroes)
         {
-            h.session.inWorld.travel.teleportTo(0, Position(-8835, 615, 93), null, uint.max, true);
+            h.session.character.travel.teleportTo(0, Position(-8835, 615, 93), null, uint.max, true);
             h.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
         }
         run(200.msecs);
@@ -564,10 +564,10 @@ final class Scene
         {
             auto to = at;
             to.y += k;
-            h.session.inWorld.travel.teleportTo(mapId, to, null, instance, true);
+            h.session.character.travel.teleportTo(mapId, to, null, instance, true);
             h.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
         }
-        assert(hero.data.map == mapId && heroes[0].session.inWorld.instanceId == instance, "not back in the copy");
+        assert(hero.data.map == mapId && heroes[0].session.character.instanceId == instance, "not back in the copy");
         run(400.msecs);
     }
 
@@ -578,7 +578,7 @@ final class Scene
 
         const entry = w.context.client.areaTriggers.lookup(id);
         assert(entry !is null && entry.mapId == mapId, format!"no area trigger %s on map %s"(id, mapId));
-        auto me = heroes[0].session.inWorld;
+        auto me = heroes[0].session.character;
         me.travel.teleportTo(mapId, Position(entry.x, entry.y, entry.z), null, instance, true);
         heroes[0].write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.player.guid, 0, 0));
         listen();
@@ -594,7 +594,7 @@ final class Scene
     /// many casts in a fight (a raid's frost on Viscidus).
     void castTriggered(size_t k, uint spell, ulong target)
     {
-        heroes[k].session.inWorld.spells.castTriggeredAt(spell, target);
+        heroes[k].session.character.spells.castTriggeredAt(spell, target);
         listen();
     }
 
@@ -625,7 +625,7 @@ final class Scene
     {
         import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
-        heroes[0].session.inWorld.storeLoot(entry, 1, 0, false);
+        heroes[0].session.character.storeLoot(entry, 1, 0, false);
         listen();
         auto targets = SpellTargets(TargetFlags.gameObject);
         targets.gameObject = go.guid;
@@ -638,7 +638,7 @@ final class Scene
         import dmangos.bytes : ByteWriter;
         import dmangos.world.character.inventory : Item, isInventoryPos;
 
-        auto me = heroes[0].session.inWorld;
+        auto me = heroes[0].session.character;
         Item carried;
         foreach (item; me.player.inventory.all())
             if (item.entry == entry && isInventoryPos(item.bagSlot, item.slot))
@@ -675,7 +675,7 @@ final class Scene
         godlike = false;
         foreach (k, ref h; heroes)
         {
-            h.session.inWorld.gmSession.godModeCheat = false;
+            h.session.character.gmSession.godModeCheat = false;
             dealDamage(map.unitOf(by), heroUnit(k), hero(k).values.get!UNIT_FIELD_HEALTH + 1, Blow.spell());
         }
         listen();
@@ -717,7 +717,7 @@ final class Scene
         this.mapId = mapId;
         this.seed = seed;
         auto hero = w.character(900, "Heroa", classId, level, [], race.id);
-        auto me = hero.session.inWorld;
+        auto me = hero.session.character;
         assert(me.travel.teleportTo(mapId, at, null, uint.max, true), format!"hero not let onto map %s"(mapId));
         if (mapId == 0)
             hero.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.player.guid, 0, 0));
@@ -734,7 +734,7 @@ final class Scene
     /// The first character's state in `quest` (`QuestState.none` if it has none).
     imported!"dmangos.world.character.quests".QuestState questState(uint quest)
     {
-        if (auto q = quest in heroes[0].session.inWorld.player.questStatus)
+        if (auto q = quest in heroes[0].session.character.player.questStatus)
             return q.status;
         return imported!"dmangos.world.character.quests".QuestState.none;
     }
@@ -749,7 +749,7 @@ final class Scene
         import dmangos.bytes : ByteWriter;
         import dmangos.world.character.quests : QuestState, QuestStatus;
 
-        auto me = heroes[0].session.inWorld;
+        auto me = heroes[0].session.character;
         const q = w.context.data.quests.quest(quest);
         assert(q !is null, format!"no quest %s"(quest));
         void rewarded(int prev, int depth)
@@ -788,7 +788,7 @@ final class Scene
     {
         import dmangos.world.character.quests : QuestState;
 
-        auto me = heroes[0].session.inWorld;
+        auto me = heroes[0].session.character;
         const q = w.context.data.quests.quest(quest);
         assert(q !is null, format!"no quest %s"(quest));
         me.quests.add(*q);

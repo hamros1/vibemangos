@@ -3061,7 +3061,7 @@ unittest
     originalSocket.update(1100.msecs);
     ticks(300, coordinator, gateway, owner);
     auto simulated = cast(Character) worlds[owner.id].onlinePlayer(guid);
-    assert(simulated !is null && originalSocket.state == WorldState.elsewhere && originalSocket.owner == owner.id);
+    assert(simulated !is null && originalSocket.worldState == WorldState.elsewhere && originalSocket.owner == owner.id);
     client.read();
 
     cluster.cut(gateway, owner);
@@ -3089,7 +3089,7 @@ unittest
     assert(simulated !is null && originalSocket.owner == owner.id
         && worlds[coordinator.id].onlinePlayer(guid) is null);
 
-    auto oldPlayer = cast(Player) simulated.character;
+    auto oldPlayer = cast(Player) simulated.state;
     oldPlayer.movement.position.x += 5;
     ticks(15500, coordinator, gateway, owner);
     const checkpoint = db.progressSaves[$ - 1].position;
@@ -3113,7 +3113,7 @@ unittest
     client.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
     ticks(250, coordinator, gateway);
     auto restored = worlds[coordinator.id].onlinePlayer(guid);
-    assert(restored !is null && restored.character.position == checkpoint);
+    assert(restored !is null && restored.state.position == checkpoint);
     assert(!opcodesOf(client.read()).canFind(Opcode.SMSG_LOGIN_VERIFY_WORLD));
 
     // The old process wakes up: its incarnation is refused, and with its lease long lapsed it joins as a new one.
@@ -3202,7 +3202,7 @@ unittest
         radius == 0 ? gateway.regions.ownerAt(map, cellKeyAt(p.x, p.y)) : ushort.init;
     client.session.update(1100.msecs);
     ticks(300);
-    assert(client.session.state == WorldState.elsewhere && client.session.owner == owner.id, "handed to the worker");
+    assert(client.session.worldState == WorldState.elsewhere && client.session.owner == owner.id, "handed to the worker");
     assert(worlds[owner.id].onlinePlayer(guid) is null, "the stalled worker holds the arrival");
     client.read();
     client.say("said while the database stalled");
@@ -3484,7 +3484,7 @@ unittest
         client.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
         ticks(300, standby, gateway);
         auto restored = worlds[standby.id].onlinePlayer(guid);
-        assert(restored !is null && restored.character.position == at && client.session is socket);
+        assert(restored !is null && restored.state.position == at && client.session is socket);
         assert(!opcodesOf(client.read()).canFind(Opcode.SMSG_LOGIN_VERIFY_WORLD));
 
         auto stale = cluster.add(worker.id, 9002, worker.incarnation, CoordinatorSetup.init, false, false, 9001);
@@ -3558,7 +3558,7 @@ unittest
         cluster.run(8000, coordinator, borrower, original);
         auto battlefield = worlds[2];
         auto client = loggedIn(battlefield, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
-        const humans = client.session.character.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+        const humans = client.session.state.values.get!UNIT_FIELD_FACTIONTEMPLATE;
         foreach (world; worlds)
             world.client.factionTemplates = typeof(world.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
                 [[humans, 1, 0, 3, 2, 8, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 1, 8, 8, 1, 0, 0,
@@ -3585,7 +3585,7 @@ unittest
         assert(helper !is null && helper.ai.inCombat && helper.ai.currentVictim == 7);
 
         const died = scenario >= 3;
-        const playerGuid = client.session.character.guid;
+        const playerGuid = client.session.state.guid;
         if (died)
         {
             helper.setLootRecipient(playerGuid, 0);

@@ -311,11 +311,11 @@ final class EyeRules : BattlegroundRules
         foreach (guid, ref m; copy.members)
             if (m.team == team)
                 if (auto who = copy.onlinePlayerOf(guid))
-                    shown.team ~= PositionMark(guid, who.character.position.x, who.character.position.y);
+                    shown.team ~= PositionMark(guid, who.state.position.x, who.state.position.y);
         auto held = carrier && flag == FlagState.carried ? copy.onlinePlayerOf(carrier) : null;
         shown.hasCarrier = held !is null;
         if (held !is null)
-            shown.carrier = PositionMark(carrier, held.character.position.x, held.character.position.y);
+            shown.carrier = PositionMark(carrier, held.state.position.x, held.state.position.y);
         return shown;
     }
 
@@ -358,7 +358,7 @@ private:
             auto who = copy.memberSession(guid);
             if (who is null || !copy.memberAlive(guid))
                 continue;
-            const p = who.character.position;
+            const p = who.state.position;
             foreach (ubyte n; 0 .. towerCount)
             {
                 const dx = p.x - capturePoints[n][0], dy = p.y - capturePoints[n][1], dz = p.z - capturePoints[n][2];

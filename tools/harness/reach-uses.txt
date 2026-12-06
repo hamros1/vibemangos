@@ -19,9 +19,9 @@ world/combat/combathandlers.d 20 actAtReplica auras battlefield classRules crowd
 world/combat/duelhandlers.d 6 deliver flushPlayerChanges map melee player remoteAddress
 world/combat/honor.d 8 blueSystemMessage deliver flushPlayerChanges map melee player redSystemMessage selectedCharacter
 world/combat/pvp.d 9 auras battlefield dueling flushPlayerChanges guardians map pets player spells
-world/combat/unit.d 26 auraRemovedBy auras castInterruptedBy castingSpell character classRules combatGuid currentMap fighter hasAuraOf healthPercent killCreditFrom melee npcs pets player questEventHappened questFailedBy relating scriptHooks showGossip showScriptGossip spells tell threatAdded untouchable
-world/core/context.d 15 actAtReplica arenaTeams character currentMap deliver fighter guild guildOfField pets player quests relating savedUnread secondsInWorld untouchable
-world/creatures/dbscripts.d 5 character deliver npcs player quests
+world/combat/unit.d 26 auraRemovedBy auras castInterruptedBy castingSpell classRules combatGuid currentMap fighter hasAuraOf healthPercent killCreditFrom melee npcs pets player questEventHappened questFailedBy relating scriptHooks showGossip showScriptGossip spells state tell threatAdded untouchable
+world/core/context.d 15 actAtReplica arenaTeams currentMap deliver fighter guild guildOfField pets player quests relating savedUnread secondsInWorld state untouchable
+world/creatures/dbscripts.d 5 deliver npcs player quests state
 world/creatures/guardians.d 4 map pets player spells
 world/creatures/npchandlers.d 17 auctioneer auras battlefield deliver guild map objects pets player quests reputations send spellbook talents taxi transferring zonePvp
 world/creatures/petauras.d 4 auras map pets player
@@ -38,11 +38,11 @@ world/instances/battleground.d 24 allowsStaff auras bags connection death delive
 world/objects/gameobjecthandlers.d 21 actAtReplica auras battlefield crowdControl deliver flushPlayerChanges gmActions grouping looting map mounting npcs player quests rituals send spells systemMessage transferring travel zonePvp
 world/objects/rituals.d 8 connection deliver map melee player spells taxi travel
 world/session/movementhandlers.d 19 auras crowdControl disconnect explorer flushPlayerChanges isStaff loggingOut map moveOrders pets player remoteAddress send serverTime spells standStateStand surroundings taxi travel
-world/session/package.d 5 character handlePacket isStaff leave update
+world/session/package.d 5 handlePacket isStaff leave state update
 world/session/queryhandlers.d 7 bags deliver map melee player secondsInWorld send
 world/session/scripthost.d 11 classRules death flushPlayerChanges gmActions instanceId_ map npcs player spellbook spells unit
 world/session/settinghandlers.d 5 account deliver flushPlayerChanges player remoteAddress
-world/social/arenahandlers.d 5 arenaTeams character deliver map player
+world/social/arenahandlers.d 5 arenaTeams deliver map player state
 world/social/auctionhandlers.d 9 account canUseItem deliver flushInventory flushPlayerChanges npcs player remoteAddress trading
 world/social/chathandlers.d 18 account allowsStaff auras battlefield commands deliver flushPlayerChanges gmSession grouping guild isStaff map player remoteAddress security send systemMessage travel
 world/social/grouphandlers.d 4 deliver instanceId_ player send

@@ -2662,9 +2662,9 @@ final class ClassRules
         ulong[] near;
         foreach (who; me.map.near(me.player.position, r))
         {
-            const guid = who.character.guid;
-            if (guid != me.player.guid && who.character.alive && groups.sameGroup(me.player.guid, guid)
-                    && who.character.position.distanceSq(me.player.position) <= r * r)
+            const guid = who.state.guid;
+            if (guid != me.player.guid && who.state.alive && groups.sameGroup(me.player.guid, guid)
+                    && who.state.position.distanceSq(me.player.position) <= r * r)
                 near ~= guid;
         }
         if (near.length == 0)

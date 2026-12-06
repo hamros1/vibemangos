@@ -120,7 +120,7 @@ ubyte memberStatus(const OnlinePlayer member)
     if (member is null)
         return MemberStatus.offline;
     ubyte flags = MemberStatus.online;
-    const playerFlags = member.character.values.get!PLAYER_FLAGS;
+    const playerFlags = member.state.values.get!PLAYER_FLAGS;
     if (member.transferring)
         flags |= MemberStatus.zoneOut;
     if (playerFlags & playerFlagsAfk)
@@ -649,8 +649,8 @@ final class Group
     {
         if (mask == GroupUpdate.none)
             return;
-        const guid = player.character.guid;
-        const stats = imported!"dmangos.protocol.group".partyMemberStats(player.character, mask, memberStatus(player));
+        const guid = player.state.guid;
+        const stats = imported!"dmangos.protocol.group".partyMemberStats(player.state, mask, memberStatus(player));
         foreach (ref slot; slots)
             if (slot.guid != guid && !owner.directory.seeEachOther(slot.guid, guid))
                 owner.directory.deliverTo(slot.guid, stats);
@@ -659,7 +659,7 @@ final class Group
     /// A member logged in or out.
     void updatePlayerOnlineStatus(OnlinePlayer player, bool online)
     {
-        if (!isMember(player.character.guid))
+        if (!isMember(player.state.guid))
             return;
         sendUpdate();
         if (online)
@@ -1193,7 +1193,7 @@ version (unittest)
             player = new Player(c, abilities, world, client, testItemGuids());
         }
 
-        @property const(Player) character() const { return player; }
+        @property const(Player) state() const { return player; }
         void deliver(Opcode opcode, const(ubyte)[] body_) { received ~= opcode; bodies ~= body_.dup; }
         void deliver(const imported!"dmangos.protocol.packet".Packet packet) { deliver(packet.opcode, packet.body_); }
         UpdateData appearanceFor(const Inhabitant viewer, uint serverTime) const

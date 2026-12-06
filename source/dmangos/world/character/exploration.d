@@ -365,7 +365,7 @@ unittest
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(elwynn[0], elwynn[1], 60));
     anduin.read();
     context.update(now); // starts the update clock
-    const me = anduin.session.character;
+    const me = anduin.session.state;
     assert(me.data.zone == zoneElwynn && me.area == zoneElwynn, "the map's zone at login");
 
     // The client claims Stormwind; the next move shows it is still in Elwynn.
@@ -395,7 +395,7 @@ unittest
 
     // Enough experience levels the player up, and the rest carries over.
     (cast(Player) me).values.set!PLAYER_XP(390u); // the test changes the player directly
-    anduin.session.inWorld.explorer.giveXP(30);
+    anduin.session.character.explorer.giveXP(30);
     assert(me.data.level == 2 && me.values[PLAYER_XP] == 20);
 }
 
@@ -420,11 +420,11 @@ unittest
     context.data.levelRewardMails[3] = [LevelRewardMail(1u << (human - 1), 224, 4732)]; // TBC's: no such template
 
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
-    auto me = cast(Player) anduin.session.character;
+    auto me = cast(Player) anduin.session.state;
     assert(me.data.race == human);
     anduin.read();
     me.values.set!PLAYER_XP(390u);
-    anduin.session.inWorld.explorer.giveXP(30);
+    anduin.session.character.explorer.giveXP(30);
     assert(me.data.level == 2);
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_RECEIVED_MAIL), "told of the letter");
     auto mail = db.loadMail(me.data.guid);
@@ -432,7 +432,7 @@ unittest
 
     // Level 3's template is not the client's: no letter.
     me.values.set!PLAYER_XP(me.values[PLAYER_NEXT_LEVEL_XP] - 1);
-    anduin.session.inWorld.explorer.giveXP(1);
+    anduin.session.character.explorer.giveXP(1);
     assert(me.data.level == 3 && db.loadMail(me.data.guid).length == 1);
 }
 
@@ -462,7 +462,7 @@ unittest
     context.data.areaSpells[zoneElwynn] = [AreaSpell(phased, zoneElwynn, quest, 2 | 4, 0, 23, 0, 0, 0, 2, true),
         AreaSpell(otherRace, zoneElwynn, 0, 8, 0, 23, 0, 0, 1u << (2 - 1), 2, true)]; // orcs only
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f)); // a human
-    auto session = anduin.session.inWorld;
+    auto session = anduin.session.character;
     auto me = session.player;
     session.explorer.updateZone(zoneStormwind, zoneStormwind);
     session.explorer.updateZone(zoneElwynn, zoneElwynn);

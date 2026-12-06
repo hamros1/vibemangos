@@ -517,11 +517,11 @@ unittest
         c.spells = [NewSpell(rain, true), NewSpell(slow, true)];
     });
     auto target = loggedIn(oldOwner, db, 8, "Thrall", inside, race: raceOrc, characterLevel: 20);
-    auto victim = cast(Player) target.session.character;
+    auto victim = cast(Player) target.session.state;
     const startingHealth = victim.values.get!UNIT_FIELD_MAXHEALTH;
     victim.values.set!UNIT_FIELD_HEALTH(startingHealth);
     target.write(Opcode.CMSG_TOGGLE_PVP, [ubyte(1)]);
-    auto source = cast(Player) caster.session.character;
+    auto source = cast(Player) caster.session.state;
     oldOwner.map(0).replicaCreated(casterNode.nodeId, cellKeyAt(center.x, center.y), source.guid,
         encodePlayerState(source, 0));
     casterNode.map(0).replicaCreated(oldOwner.nodeId, cellKeyAt(inside.x, inside.y), victim.guid,
@@ -594,10 +594,10 @@ unittest
     assert(requests.length == 2);
     // The in-memory database records progress writes separately from its login fixtures.
     db.loadable[8].health = startingHealth - 10;
-    assert(target.session.inWorld.actAtReplica(source.guid, ArrivalAction.init));
+    assert(target.session.character.actAtReplica(source.guid, ArrivalAction.init));
     assert(db.progressSaves[$ - 1].health == startingHealth - 10);
-    assert(relay.remote !is null && relay.remote.character !is null);
-    auto migrated = cast(Player) relay.remote.character;
+    assert(relay.remote !is null && relay.remote.state !is null);
+    auto migrated = cast(Player) relay.remote.state;
     assert(migrated.values.get!UNIT_FIELD_HEALTH == startingHealth - 10, "handoff keeps damage already applied");
     foreach (_; 0 .. 2)
         oldOwner.remoteSpells.areaDamageArrived(casterNode.nodeId, requests[1]);

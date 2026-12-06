@@ -905,8 +905,8 @@ unittest
     auto box = context.objectFactory.make(context.data.gameObjectSpawns[$ - 1]);
     assert(box !is null, "the vault");
     context.map(0).addObject(box);
-    assert(anduin.session.inWorld !is null && jaina.session.inWorld !is null && thrall.session.inWorld !is null);
-    auto master = anduin.session.inWorld, member = jaina.session.inWorld, initiate = thrall.session.inWorld;
+    assert(anduin.session.character !is null && jaina.session.character !is null && thrall.session.character !is null);
+    auto master = anduin.session.character, member = jaina.session.character, initiate = thrall.session.character;
     assert(master.player !is null, "Anduin");
     assert(member.player !is null, "Jaina");
     assert(initiate.player !is null, "Varian");
@@ -921,7 +921,7 @@ unittest
 
     auto money(uint amount) { return ClientGuildBankMoney(box.guid, amount); }
 
-    jaina.session.inWorld.guildBank.handleDepositMoney(money(1000));
+    jaina.session.character.guildBank.handleDepositMoney(money(1000));
     assert(g.bankMoney == 0 && member.player.money == Copper(10_000), "no tab bought: no gold taken");
     master.guildBank.handleBuyTab(ClientGuildBankBuyTab(box.guid, 1));
     assert(g.bankTabs.length == 0, "the first tab first");
@@ -931,17 +931,17 @@ unittest
     assert(g.bankTabs.length == 1 && master.player.money == Copper(1_000_000) && db.loadGuild(1).get.bankTabs.length == 1,
         "100 gold, and saved");
 
-    jaina.session.inWorld.guildBank.handleDepositMoney(money(1000));
+    jaina.session.character.guildBank.handleDepositMoney(money(1000));
     assert(g.bankMoney == 1000 && member.player.money == Copper(9000) && db.loadGuild(1).get.bankMoney == 1000);
-    jaina.session.inWorld.guildBank.handleWithdrawMoney(money(400));
+    jaina.session.character.guildBank.handleWithdrawMoney(money(400));
     assert(g.bankMoney == 1000, "over the rank's 300 a day");
-    jaina.session.inWorld.guildBank.handleWithdrawMoney(money(200));
+    jaina.session.character.guildBank.handleWithdrawMoney(money(200));
     assert(g.bankMoney == 800 && member.player.money == Copper(9200) && g.member(8).bank.moneyLeft == 100);
-    jaina.session.inWorld.guildBank.handleWithdrawMoney(money(200));
+    jaina.session.character.guildBank.handleWithdrawMoney(money(200));
     assert(g.bankMoney == 800, "100 left of today's");
-    thrall.session.inWorld.guildBank.handleWithdrawMoney(money(1));
+    thrall.session.character.guildBank.handleWithdrawMoney(money(1));
     assert(g.bankMoney == 800 && initiate.player.money == Copper(10_000), "an initiate has not the right");
-    anduin.session.inWorld.guildBank.handleWithdrawMoney(money(800));
+    anduin.session.character.guildBank.handleWithdrawMoney(money(800));
     assert(g.bankMoney == 0 && db.loadGuild(1).get.bankMoney == 0, "the guild master's is unlimited");
     assert(g.bankEvents.length == 3 && g.bankEvents[1].type == GuildBankEventType.withdrawMoney
         && g.bankEvents[1].itemOrMoney == 200, "the gold's log");
@@ -1029,6 +1029,6 @@ unittest
     master.player.movement.position = Position(-8900, -132.49f, 83.53f);
     master.player.receive(Copper(0));
     const before = master.player.money;
-    anduin.session.inWorld.guildBank.handleDepositMoney(money(100));
+    anduin.session.character.guildBank.handleDepositMoney(money(100));
     assert(g.bankMoney == 0 && master.player.money == before, "away from the vault");
 }

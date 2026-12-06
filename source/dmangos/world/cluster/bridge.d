@@ -562,7 +562,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
             session.clientGone();
         // Players it simulated: their clients are told to go; the accounts are free once its lease is surely over.
         foreach (session; context.sessions.allSessions)
-            if (session.state == WorldState.elsewhere && session.owner == peer)
+            if (session.worldState == WorldState.elsewhere && session.owner == peer)
             {
                 if (accountGatewayPaused(session))
                     continue;
@@ -721,7 +721,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         import dmangos.world.social.group : memberStatus;
 
         auto member = players.onlinePlayer(m.member);
-        const stats = partyMemberStatsFull(m.member, member is null ? null : member.character, memberStatus(member));
+        const stats = partyMemberStatsFull(m.member, member is null ? null : member.state, memberStatus(member));
         node.sendTo(peer, DeliverTo(m.requester, cast(ushort) stats.opcode, stats.body_.dup));
     }
 
@@ -1035,7 +1035,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
 
         const info = FriendInfo(cast(FriendStatus) m.status, m.area, m.level, m.classId);
         foreach (session; context.onlinePlayers)
-            if (session.character !is null)
+            if (session.state !is null)
                 session.contacts.friendNews(m.guid, m.online, info);
     }
 
@@ -1122,7 +1122,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
             {
                 string name = "?";
                 if (auto here = players.onlinePlayer(m.target))
-                    name = here.character.name;
+                    name = here.state.name;
                 else if (auto remote = players.remotePlayer(m.target))
                     name = remote.entry.name;
                 return resetInstanceHere(context, m.instance, m.target, name, m.gmCanKickGms, sink);
@@ -1140,12 +1140,12 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         {
             // For every player here.
             foreach (here; context.onlinePlayers)
-                if (here.character !is null)
+                if (here.state !is null)
                     here.asGmTarget.gmTargeted(m, sink, (GmRemote back) {});
             return;
         }
         auto session = players.onlinePlayer(m.target);
-        if (session is null || session.character is null)
+        if (session is null || session.state is null)
             return sink.red("Player is not online at the moment.");
         session.asGmTarget.gmTargeted(m, sink, (GmRemote back) { node.sendTo(peer, back); });
     }
@@ -1190,7 +1190,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         import dmangos.world.core.context : PresenceFlags;
         import dmangos.world.character.player : PlayerFlags;
 
-        const p = who.character;
+        const p = who.state;
         uint flags;
         if (p.gmTagOn)
             flags |= PresenceFlags.gmTag;
@@ -1208,7 +1208,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     /// Publish a player's arrival or departure before other actions can use their presence.
     private void announcePresence(Character who, bool arrived)
     {
-        const guid = who.character.guid;
+        const guid = who.state.guid;
         if (arrived)
         {
             const entry = presenceOf(who);
@@ -1434,7 +1434,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         case PlayerMessageKind.migrate:
             // Back home, or arriving at a node that will simulate it for its home.
             if (auto home = context.sessions.sessionOf(account))
-                if (home.state == WorldState.elsewhere)
+                if (home.worldState == WorldState.elsewhere)
                 {
                     if (!home.arrive(data))
                         home.kick("the character could not be loaded after moving between servers");
@@ -1492,7 +1492,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
             }
             if (auto session = context.sessions.sessionOf(account))
             {
-                if (session.state == WorldState.elsewhere && session.owner != peer)
+                if (session.worldState == WorldState.elsewhere && session.owner != peer)
                     session.ownerMoved(peer); // its new owner spoke before its old one's word came
                 session.fromOwner(opcode, data);
             }
@@ -1519,7 +1519,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
             if (kind == PlayerMessageKind.gatewayStopped)
                 return;
             if (auto session = context.sessions.sessionOf(account))
-                if (session.state == WorldState.elsewhere || session.owner == peer)
+                if (session.worldState == WorldState.elsewhere || session.owner == peer)
                     session.ownerLeft(opcode == 1);
             return;
         case PlayerMessageKind.disconnect:

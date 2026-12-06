@@ -435,7 +435,7 @@ final class ArenaTeaming
             guids ~= full;
             ubyte level;
             if (auto here = players.onlinePlayer(full))
-                level = cast(ubyte) here.character.level;
+                level = cast(ubyte) here.state.level;
             else if (auto remote = players.remotePlayer(full))
                 level = remote.entry.level;
             levels ~= level;
@@ -453,11 +453,11 @@ final class ArenaTeaming
         if (other is null || other.map !is me.map)
             return;
         enum float inspectDistance = 28.0f; // (`INSPECT_DISTANCE`)
-        if (other.character.position.distanceSq(player.position) > inspectDistance ^^ 2)
+        if (other.state.position.distanceSq(player.position) > inspectDistance ^^ 2)
             return;
-        if (!sameSide(other.character.race)) // (CMaNGOS-tbc: not one it may attack)
+        if (!sameSide(other.state.race)) // (CMaNGOS-tbc: not one it may attack)
             return;
-        const low = cast(uint) other.character.lowGuid;
+        const low = cast(uint) other.state.lowGuid;
         foreach (slot; 0 .. arenaTypes.length)
             if (auto t = teams.of(low, cast(uint) slot))
                 if (auto m = t.member(low))
@@ -481,10 +481,10 @@ final class ArenaTeaming
         if (auto h = players.onlinePlayer(request.name))
         {
             here = h;
-            low = cast(uint) h.character.lowGuid;
-            level = h.character.level;
-            race = h.character.race;
-            name = h.character.name;
+            low = cast(uint) h.state.lowGuid;
+            level = h.state.level;
+            race = h.state.race;
+            name = h.state.name;
         }
         else if (auto remote = players.remotePlayer(request.name))
         {
@@ -679,7 +679,7 @@ unittest
     auto varian = loggedIn(context, db, 9, "Varian", at);
     foreach (c; [&anduin, &jaina, &varian])
     {
-        c.session.inWorld.player.data.level = context.config.maxPlayerLevel;
+        c.session.character.player.data.level = context.config.maxPlayerLevel;
         c.read();
     }
 
@@ -691,7 +691,7 @@ unittest
         return false;
     }
 
-    auto captain = anduin.session.inWorld.arenaTeams;
+    auto captain = anduin.session.character.arenaTeams;
     auto teams = context.guilds.arenaTeams;
     auto charter = PetitionRecord(5000, 7, "Gladiators", [], 2);
     assert(!captain.mayTurnIn(charter), "no signature yet");
@@ -708,16 +708,16 @@ unittest
 
     // A third player, invited by name and accepting: the team is full at four.
     captain.handleInvite(ClientArenaTeamName(t.id, "varian"));
-    assert(got(&varian, Opcode.SMSG_ARENA_TEAM_INVITE) && varian.session.inWorld.arenaTeams.invited == t.id);
-    varian.session.inWorld.arenaTeams.handleAccept();
+    assert(got(&varian, Opcode.SMSG_ARENA_TEAM_INVITE) && varian.session.character.arenaTeams.invited == t.id);
+    varian.session.character.arenaTeams.handleAccept();
     assert(t.member(9) !is null && got(&jaina, Opcode.SMSG_ARENA_TEAM_EVENT), "Jaina hears he joined");
-    jaina.session.inWorld.arenaTeams.handleInvite(ClientArenaTeamName(t.id, "Varian"));
+    jaina.session.character.arenaTeams.handleInvite(ClientArenaTeamName(t.id, "Varian"));
     assert(got(&jaina, Opcode.SMSG_ARENA_TEAM_COMMAND_RESULT), "already in a team of that size");
 
     // A captain with others may not leave; it hands the captaincy over.
     captain.handleLeave(ClientArenaTeamId(t.id));
     assert(t.member(7) !is null && got(&anduin, Opcode.SMSG_ARENA_TEAM_COMMAND_RESULT));
-    jaina.session.inWorld.arenaTeams.handleLeader(ClientArenaTeamName(t.id, "Anduin"));
+    jaina.session.character.arenaTeams.handleLeader(ClientArenaTeamName(t.id, "Anduin"));
     assert(t.captain == 7, "only the captain");
     captain.handleLeader(ClientArenaTeamName(t.id, "Jaina"));
     assert(t.captain == 8 && db.loadArenaTeam(t.id).get.captain == 8);
@@ -725,11 +725,11 @@ unittest
     checkQueuedRoster(context, t, captain, &anduin, &jaina);
 
     // The new captain removes one; another leaves; the last one, alone, leaves and the team is gone.
-    jaina.session.inWorld.arenaTeams.handleRemove(ClientArenaTeamName(t.id, "Varian"));
+    jaina.session.character.arenaTeams.handleRemove(ClientArenaTeamName(t.id, "Varian"));
     assert(t.member(9) is null && teams.of(9, 0) is null && got(&varian, Opcode.SMSG_ARENA_TEAM_COMMAND_RESULT));
     captain.handleLeave(ClientArenaTeamId(t.id));
     assert(t.member(7) is null && t.members.length == 1);
-    jaina.session.inWorld.arenaTeams.handleLeave(ClientArenaTeamId(t.id));
+    jaina.session.character.arenaTeams.handleLeave(ClientArenaTeamId(t.id));
     assert(teams.find(t.id) is null && db.loadArenaTeam(t.id).isNull);
 }
 
@@ -776,7 +776,7 @@ private void checkQueuedRoster(imported!"dmangos.world.core.context".WorldContex
         assert(reply.read!uint == 0x1D, "a queued arena team change must send ERR_ARENA_TEAMS_LOCKED");
     }
 
-    auto captain = jaina.session.inWorld.arenaTeams;
+    auto captain = jaina.session.character.arenaTeams;
     member.handleLeave(ClientArenaTeamId(team.id));
     expectLocked(anduin);
     captain.handleRemove(ClientArenaTeamName(team.id, "Varian"));
@@ -784,7 +784,7 @@ private void checkQueuedRoster(imported!"dmangos.world.core.context".WorldContex
     captain.handleDisband(ClientArenaTeamId(team.id));
     expectLocked(jaina);
 
-    auto gm = jaina.session.inWorld;
+    auto gm = jaina.session.character;
     handleArenaRemoveMemberCommand(gm, team.name, Rest("Varian"));
     completeQuery();
     assert(bodyOf(jaina.read(), Opcode.SMSG_MESSAGECHAT).length);

@@ -574,9 +574,9 @@ final class WarEffortFollower
         const time = env.unixTime;
         foreach (player; world.online.values)
         {
-            if (player.character is null)
+            if (player.state is null)
                 continue;
-            const zone = player.character.zone;
+            const zone = player.state.zone;
             uint[uint] was;
             foreach (s; before.worldStates(zone, time))
                 was[s[0]] = s[1];

@@ -308,7 +308,7 @@ WorldSession connectionOfAccountName(Character gm, string name)
 Character sessionOfAccountName(Character gm, string name)
 {
     auto connection = gm.connectionOfAccountName(name);
-    return connection is null ? null : connection.inWorld;
+    return connection is null ? null : connection.character;
 }
 
 /// `.account mute <account> <duration>`: the account cannot speak until then.
@@ -357,7 +357,7 @@ bool handleAccountUnmuteCommand(Character gm, string name)
 /// Closes a session (an account at its character screen too), saying whose.
 void disconnectSession(Character gm, WorldSession connection)
 {
-    const name = connection.character is null ? "noplayer" : connection.character.name;
+    const name = connection.state is null ? "noplayer" : connection.state.name;
     gm.asGmTarget.gmSink.system(format!"Disconnecting user with account `%s` IP `%s` Player `%s`."(connection.account.username,
         connection.address, name));
     connection.kick(format!"disconnected by %s"(gm.player.name));
@@ -555,7 +555,7 @@ bool handleIpUnbanCommand(Character gm, string ip)
 bool handleUnBanCharacterCommand(Character gm, string name)
 {
     if (auto online = gm.players.onlinePlayer(name))
-        gm.greenSystemMessage(format!"Unbanned player %s ingame."(online.character.name));
+        gm.greenSystemMessage(format!"Unbanned player %s ingame."(online.state.name));
     else if (const remote = gm.players.remotePlayer(name))
         gm.greenSystemMessage(format!"Unbanned player %s ingame."(remote.entry.name));
     else
@@ -1010,8 +1010,8 @@ bool findPlayerAnywhere(Character gm, string name, out ulong guid, out string fo
 {
     if (auto online = gm.players.onlinePlayer(name))
     {
-        guid = online.character.guid;
-        found = online.character.name;
+        guid = online.state.guid;
+        found = online.state.name;
         return true;
     }
     if (const remote = gm.players.remotePlayer(name))
@@ -1204,7 +1204,7 @@ bool handleForceRenameCommand(Character gm, string name)
         return true;
     }
     auto online = gm.players.onlinePlayer(guid);
-    const realName = online !is null ? online.character.name : normalizedName(name);
+    const realName = online !is null ? online.state.name : normalizedName(name);
     if (online !is null)
     {
         auto target = gm.grouping.sessionOf(online);
@@ -1579,8 +1579,8 @@ unittest
     auto anduin = loggedIn(context, db, 8, "Anduin", Position(-8948, -132, 83.53f));
     gm.read();
     anduin.read();
-    gm.write(Opcode.CMSG_SET_SELECTION, ClientGuid(anduin.session.character.guid));
-    const me = cast(Player) anduin.session.character;
+    gm.write(Opcode.CMSG_SET_SELECTION, ClientGuid(anduin.session.state.guid));
+    const me = cast(Player) anduin.session.state;
 
     gm.say(".character setstanding 72 1000");
     assert(systemMessages(gm.read()) == [ChatColor.sky ~ "Setting standing of 72 to 1000 on Anduin.|r"]);
@@ -1622,7 +1622,7 @@ unittest
     auto anduin = loggedIn(context, db, 8, "Anduin", Position(-8948, -132, 83.53f));
     gm.read();
     anduin.read();
-    auto victim = cast(Player) anduin.session.character;
+    auto victim = cast(Player) anduin.session.state;
 
     gm.say(".admin castall 7");
     assert(systemMessages(gm.read()) == [ChatColor.softRed ~ "No spellid specified.|r"], "one figure is too short");
@@ -1632,7 +1632,7 @@ unittest
     assert(systemMessages(gm.read()) == [ChatColor.softRed ~ "Learn spell specified.|r"]);
     gm.say(".admin castall 95900");
     assert(systemMessages(gm.read()).canFind(ChatColor.sky ~ "Casted spell 95900 on all players!|r"));
-    assert(victim.auras.find(blessing) !is null && (cast(Player) gm.session.character).auras.find(blessing) !is null);
+    assert(victim.auras.find(blessing) !is null && (cast(Player) gm.session.state).auras.find(blessing) !is null);
 
     // No weapon: unarmed (162), from 1 a step.
     gm.write(Opcode.CMSG_SET_SELECTION, ClientGuid(victim.guid));
@@ -1668,7 +1668,7 @@ unittest
         assert(!victim.knowsSpell(blessing));
         {
             NewCharacter fresh;
-            assert(startingAbilities(anduin.session.inWorld, fresh) && fresh.spells.length);
+            assert(startingAbilities(anduin.session.character, fresh) && fresh.spells.length);
             foreach (s; fresh.spells)
                 if (s.active && !s.disabled)
                     assert(victim.knowsSpell(s.spell), "a new character's spells");
@@ -1694,7 +1694,7 @@ unittest
         assert(context.data.creatureTemplates[creatureInnkeeper].scale == 2.0f);
     }
 
-    anduin.session.inWorld.auras.add(makeAura((sickness in context.data.spells.spells), victim.guid, 1, 600_000, false, [-75, 0, 0]));
+    anduin.session.character.auras.add(makeAura((sickness in context.data.spells.spells), victim.guid, 1, 600_000, false, [-75, 0, 0]));
     assert(victim.auras.find(sickness) !is null);
     gm.write(Opcode.CMSG_SET_SELECTION, ClientGuid(victim.guid));
     gm.say(".removesickness");

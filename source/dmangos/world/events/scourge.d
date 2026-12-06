@@ -303,7 +303,7 @@ final class InvasionFollower
         foreach (i, field; state.worldStates())
             if (field[1] != previous[i][1])
                 foreach (player; world.online.values)
-                    if (player.character !is null)
+                    if (player.state !is null)
                         player.deliver(imported!"dmangos.protocol.worldstate".updateWorldState(field[0], field[1]));
     }
 }

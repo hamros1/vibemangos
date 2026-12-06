@@ -194,9 +194,9 @@ final class Guilding
     {
         if (auto here = players.onlinePlayer(name))
         {
-            low = cast(uint) here.character.guid;
-            realName = here.character.name;
-            race = here.character.race;
+            low = cast(uint) here.state.guid;
+            realName = here.state.name;
+            race = here.state.race;
             return true;
         }
         if (auto remote = players.remotePlayer(name))
@@ -264,10 +264,10 @@ final class Guilding
             if (auto here = players.onlinePlayer(guid))
             {
                 online = true;
-                level = cast(ubyte) here.character.level;
-                classId = here.character.classId;
-                zone = here.character.zone;
-                gender = here.character.gender;
+                level = cast(ubyte) here.state.level;
+                classId = here.state.classId;
+                zone = here.state.zone;
+                gender = here.state.gender;
             }
             else if (auto remote = players.remotePlayer(guid))
             {
@@ -609,14 +609,14 @@ final class Guilding
             return;
         if (p.get.type != guildPetitionType)
         {
-            const o = other.character.data;
+            const o = other.state.data;
             if (!arena.maySign(p.get.type, o.race, o.level, cast(uint) o.guid, o.name, false))
                 return;
         }
         else
         {
             if (!env.settings.allowTwoSideInteractionGuild
-                && env.clientData.teamForRace(other.character.race) != env.clientData.teamForRace(me.player.race))
+                && env.clientData.teamForRace(other.state.race) != env.clientData.teamForRace(me.player.race))
                 return result(GuildCommand.create, "", GuildError.notAllied);
             if (mirror.of(cast(uint) request.target) !is null)
                 return result(GuildCommand.invite, me.player.name, GuildError.alreadyInGuildS);
@@ -1221,7 +1221,7 @@ unittest
     anduin.write(Opcode.CMSG_GUILD_CREATE, text("Knights of Stormwind"));
     auto g = context.guilds.named("knights of stormwind");
     assert(g !is null && g.leader == 7 && g.ranks.length == 5 && db.loadGuild(g.id).get.members.length == 1);
-    assert(anduin.session.character.values.get!PLAYER_GUILDID == g.id);
+    assert(anduin.session.state.values.get!PLAYER_GUILDID == g.id);
     jaina.write(Opcode.CMSG_GUILD_CREATE, text("Mine"));
     assert(context.guilds.named("mine") is null, "not a game master's");
 
@@ -1230,7 +1230,7 @@ unittest
     assert(got(&jaina, Opcode.SMSG_GUILD_INVITE));
     jaina.write(Opcode.CMSG_GUILD_ACCEPT, null);
     assert(g.member(8) !is null && g.member(8).rank == GuildRank.initiate);
-    assert(jaina.session.character.values.get!PLAYER_GUILDRANK == GuildRank.initiate);
+    assert(jaina.session.state.values.get!PLAYER_GUILDRANK == GuildRank.initiate);
     assert(got(&anduin, Opcode.SMSG_GUILD_EVENT), "Anduin hears she joined");
     jaina.read();
 
@@ -1260,7 +1260,7 @@ unittest
             assert(p.body_[0] == 2, "two members");
 
     jaina.write(Opcode.CMSG_GUILD_LEAVE, null);
-    assert(g.member(8) is null && context.guilds.of(8) is null && jaina.session.character.values.get!PLAYER_GUILDID == 0);
+    assert(g.member(8) is null && context.guilds.of(8) is null && jaina.session.state.values.get!PLAYER_GUILDID == 0);
     assert(db.loadGuild(g.id).get.members.length == 1, "saved");
 
     // The event log (`guild_eventlog`): the invitation, the joining, a promotion, a demotion (the second one refused,
@@ -1318,7 +1318,7 @@ unittest
     context.map(0).addObject(npc);
     varian.read();
     jaina.read();
-    auto me = cast(Player) varian.session.character;
+    auto me = cast(Player) varian.session.state;
     me.values.set!(imported!"dmangos.world.objects.updatefields".PLAYER_FIELD_COINAGE)(5000u); // exactly this much
 
     bool got(TestClient* c, Opcode opcode, out const(ubyte)[] body_)

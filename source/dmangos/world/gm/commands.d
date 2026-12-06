@@ -721,7 +721,7 @@ unittest
 
     // Without permissions, a command is said aloud (`allow_player_commands` is off).
     player.say(".gm on");
-    assert(opcodesOf(gm.read()) == [Opcode.SMSG_MESSAGECHAT] && !player.session.character.gmTagOn);
+    assert(opcodesOf(gm.read()) == [Opcode.SMSG_MESSAGECHAT] && !player.session.state.gmTagOn);
     player.read();
     mod.read();
 
@@ -746,7 +746,7 @@ unittest
     }
     mod.say(".gm quiet");
     mod.read();
-    assert(mod.session.character.gmTagOn);
+    assert(mod.session.state.gmTagOn);
 
     // The first row in table order wins: `.k` is `.kill`, which needs a selection.
     gm.say(".k");
@@ -760,10 +760,10 @@ unittest
     gm.say(".invisible");
     assert(systemMessages(gm.read()) == [ChatColor.green ~ "Invisibility and Invincibility are now  ON. You may have "
         ~ "to leave and re-enter this zone for changes to take effect.|r"]);
-    assert(gm.session.character.gmInvisible && gm.session.inWorld.untouchable);
+    assert(gm.session.state.gmInvisible && gm.session.character.untouchable);
     gm.say(".invisible");
     assert(systemMessages(gm.read())[0].canFind("now  OFF."));
-    assert(!gm.session.character.gmInvisible && !gm.session.inWorld.untouchable);
+    assert(!gm.session.state.gmInvisible && !gm.session.character.untouchable);
 
     // A handler refusing its arguments shows the row's help.
     gm.say(".levelup -2");
@@ -773,7 +773,7 @@ unittest
     {
         import dmangos.world.character.player : Player;
 
-        auto me = cast(Player) gm.session.character;
+        auto me = cast(Player) gm.session.state;
         const swordsBefore = me.skillValue(skillSwords);
         gm.say(".levelup 4");
         gm.read();
@@ -807,7 +807,7 @@ unittest
     gm.say(".learn 99999999");
     assert(systemMessages(gm.read()) == [ChatColor.green ~ "Targeting yourself.|r",
         ChatColor.softRed ~ "Unknown spell ID 99999999.|r"]);
-    assert(!gm.session.inWorld.isStaff && gm.session.inWorld.security == AccountLevel.player);
+    assert(!gm.session.character.isStaff && gm.session.character.security == AccountLevel.player);
     gm.say(".character learn 99999999");
     assert(systemMessages(gm.read()) == [ChatColor.green ~ "Targeting yourself.|r",
         ChatColor.softRed ~ "Unknown spell ID 99999999.|r"]);
@@ -819,7 +819,7 @@ unittest
     db.gmAccessRows[id] = GmAccess.init;
     gm.say(".learn 99999999");
     assert(systemMessages(gm.read()).length == 0);
-    assert(!gm.session.inWorld.allowsStaff("staff.game_master") && !gm.session.inWorld.staffRoles.length);
+    assert(!gm.session.character.allowsStaff("staff.game_master") && !gm.session.character.staffRoles.length);
 }
 
 /// `.gm on` and `.gm off`, the GM tag in chat, and whispers to a GM with the tag on.
@@ -834,7 +834,7 @@ unittest
 
     gm.say(".gm on");
     assert(systemMessages(gm.read()) == [ChatColor.green ~ "GM mode on. Your GM tag is visible.|r"]);
-    const jaina = gm.session.character;
+    const jaina = gm.session.state;
     assert(jaina.gmTagOn && jaina.hasFlag(PlayerFlags.gm));
     player.read();
     gm.say(".gm on");
@@ -878,7 +878,7 @@ unittest
 
     // `.modify hp value max` sets both fields of oneself (nothing selected), and tells the player.
     gm.say(".modify hp 400 500");
-    const me = gm.session.character;
+    const me = gm.session.state;
     assert(me.values[UNIT_FIELD_HEALTH] == 400 && me.values[UNIT_FIELD_MAXHEALTH] == 500);
     assert(systemMessages(gm.read()) == [ChatColor.green ~ "You set the hp of Anduin to 400/500.|r",
         ChatColor.green ~ "Anduin set your hp to 400/500.|r"]);
@@ -934,15 +934,15 @@ unittest
     gm.say(".modify speed");
     assert(systemMessages(gm.read()) == [ChatColor.sky ~ ".modify speed <speed>|r", "Set movement speed."]);
     gm.say(".modify speed 14");
-    assert(gm.session.character.speeds[MoveType.run] == 14);
+    assert(gm.session.state.speeds[MoveType.run] == 14);
     gm.read();
 
     // Optional words take their defaults: one item, no random property.
     gm.say(".character additem 117");
-    assert(gm.session.character.inventory.count(itemJerky) == 1);
+    assert(gm.session.state.inventory.count(itemJerky) == 1);
     gm.say(".character additem 117 x");
     assert(systemMessages(gm.read())[$ - 1] == "Give items to the selected player.");
-    assert(gm.session.character.inventory.count(itemJerky) == 1);
+    assert(gm.session.state.inventory.count(itemJerky) == 1);
 
     // `Rest` takes the rest of the line; a missing `Rest` with a default takes the default.
     gm.say(".kickplayer jaina was rude to the guards");

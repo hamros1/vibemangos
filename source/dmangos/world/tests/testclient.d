@@ -349,7 +349,7 @@ ServerPacketRead[] authenticate(ref TestClient client, string account = "PLAYER"
     request.addonData = makeAddonBlock([ClientAddon("Blizzard_RaidUI", 1, standardAddonCrc, 0)]);
     client.write(Opcode.CMSG_AUTH_SESSION, request);
 
-    client.encrypted = client.session.state == WorldState.characterScreen;
+    client.encrypted = client.session.worldState == WorldState.characterScreen;
     return client.read();
 }
 
@@ -444,7 +444,7 @@ void assertSeesItself(ref TestClient client, string file = __FILE__, size_t line
         return format!"slot %s"(slot);
     }
 
-    auto me = cast(Player) client.session.character;
+    auto me = cast(Player) client.session.state;
     foreach (slot; 0 .. size_t(PLAYER_END))
     {
         const server = me.values[slot], seen = client.view[me.guid, slot];

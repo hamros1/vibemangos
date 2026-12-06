@@ -853,7 +853,7 @@ final class RemoteSpells
             result.damage = hit.damage;
             result.absorbed = hit.absorbed;
             result.killed = !victim.alive;
-            result.targetPvP = victim.kind == UnitKind.player && victim.session.character !is null && victim.session.pvp.isPvP;
+            result.targetPvP = victim.kind == UnitKind.player && victim.session.state !is null && victim.session.pvp.isPvP;
             result.retaliation = retaliation;
             world.cluster.sendCreatureSwing(peer, result);
         }

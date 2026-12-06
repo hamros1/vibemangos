@@ -1403,7 +1403,7 @@ final class WorldPvpFollower
 
         Character[] found;
         foreach (c; context.onlinePlayers())
-            if (c.character !is null)
+            if (c.state !is null)
                 found ~= c;
         return found;
     }
@@ -1545,7 +1545,7 @@ final class WorldPvpFollower
             return;
         const message = imported!"dmangos.protocol.battleground".defenseMessage(zone, words);
         foreach (session; players)
-            if (session.character.zone == zone)
+            if (session.state.zone == zone)
                 session.deliver(message);
     }
 }

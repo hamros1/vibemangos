@@ -717,9 +717,9 @@ private:
             if (member is null || member.team != side)
                 return null;
             auto c = cast(Character) copy.onlinePlayerOf(guid);
-            if (c is null || c.currentMap !is map || !c.character.alive)
+            if (c is null || c.currentMap !is map || !c.state.alive)
                 return null;
-            const p = c.character.position, at = go.position;
+            const p = c.state.position, at = go.position;
             return p.distanceSq(at) <= 25 ? c : null;
         }
         auto newcomer = participant(who);

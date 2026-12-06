@@ -195,7 +195,7 @@ unittest
     auto context = newCreationContext(db);
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     anduin.read();
-    const zone = anduin.session.character.zone;
+    const zone = anduin.session.state.zone;
     ZoneChances rainy;
     foreach (ref season; rainy)
         season = SeasonChances(100, 0, 0);

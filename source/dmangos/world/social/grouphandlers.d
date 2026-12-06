@@ -236,7 +236,7 @@ package(dmangos.world):
             if (auto remote = players.remotePlayer(request.guid))
                 return context.cluster.requestMemberStats(remote.node, me.player.guid, request.guid);
         me.deliver(imported!"dmangos.protocol.group".partyMemberStatsFull(request.guid,
-            member is null ? null : member.character, memberStatus(member)));
+            member is null ? null : member.state, memberStatus(member)));
     }
 
     /**
@@ -435,7 +435,7 @@ unittest
     assert(opcodesOf(joined).canFind(Opcode.SMSG_GROUP_LIST));
 
     // Jaina now sees Anduin's real health, and the others strangers' percentages.
-    const anduinHealth = anduin.session.character.values[UNIT_FIELD_HEALTH];
+    const anduinHealth = anduin.session.state.values[UNIT_FIELD_HEALTH];
     bool sawRealHealth;
     foreach (p; joined)
         if (p.opcode == Opcode.SMSG_COMPRESSED_UPDATE_OBJECT)

@@ -313,7 +313,7 @@ unittest
 
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     anduin.read();
-    auto me = anduin.session.inWorld;
+    auto me = anduin.session.character;
     me.dueling.startDuel(me.player.guid);
     assert(me.dueling.duel is null, "no side of a duel");
     assert(!opcodesOf(anduin.read()).canFind(Opcode.SMSG_DUEL_REQUESTED), "no request");
@@ -365,7 +365,7 @@ private void testDuel(bool crossNode)
     auto jaina = loggedIn(context, db, 8, "Jaina", Position(-8948.0f, -132.49f, 83.53f, 3.14159f));
     anduin.read();
     jaina.read();
-    auto j = cast(Player) jaina.session.character;
+    auto j = cast(Player) jaina.session.state;
     if (crossNode)
     {
         context.cluster.regionOwnerAround = (uint, Position, float) => ushort(1);
@@ -379,14 +379,14 @@ private void testDuel(bool crossNode)
     auto challenger = anduin.session;
     if (crossNode)
     {
-        assert(relay.remote !is null && challenger.inWorld is null);
+        assert(relay.remote !is null && challenger.character is null);
         challenger = relay.remote;
         challenger.update(50.msecs);
         now += 11.seconds;
-        assert(challenger.inWorld.migrationTarget() == 0, "a pending challenge pins the challenger");
-        assert(jaina.session.inWorld.migrationTarget() == 0, "a pending challenge pins the opponent");
+        assert(challenger.character.migrationTarget() == 0, "a pending challenge pins the challenger");
+        assert(jaina.session.character.migrationTarget() == 0, "a pending challenge pins the opponent");
     }
-    auto a = cast(Player) challenger.character;
+    auto a = cast(Player) challenger.state;
     assert(opcodesOf(jaina.read()).canFind(Opcode.SMSG_DUEL_REQUESTED), "Jaina is challenged");
     const flag = a.values.get!PLAYER_DUEL_ARBITER;
     assert(flag != 0 && j.values.get!PLAYER_DUEL_ARBITER == flag);
@@ -426,6 +426,6 @@ private void testDuel(bool crossNode)
         now += 10.seconds;
         challenger.update(50.msecs);
         context.cluster.regionOwnerAround = regionOwner;
-        assert(challenger.inWorld.migrationTarget() == 1, "normal placement resumes after the duel");
+        assert(challenger.character.migrationTarget() == 1, "normal placement resumes after the duel");
     }
 }

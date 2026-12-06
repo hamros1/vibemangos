@@ -59,8 +59,8 @@ unittest
     context.data.quests.link();
 
     auto client = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
-    auto session = client.session.inWorld;
-    auto me = cast(Player) client.session.character;
+    auto session = client.session.character;
+    auto me = cast(Player) client.session.state;
     void done(uint id)
     {
         QuestStatus s;
@@ -116,8 +116,8 @@ unittest
     context.data.quests.link();
 
     auto client = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
-    auto session = client.session.inWorld;
-    auto me = cast(Player) client.session.character;
+    auto session = client.session.character;
+    auto me = cast(Player) client.session.state;
     me.spells ~= [sprinkle, finish];
     session.quests.add(*context.data.quests.quest(cast_.id));
     session.quests.add(*context.data.quests.quest(event.id));
@@ -202,8 +202,8 @@ unittest
     context.data.quests.quests[any.id] = any;
     context.data.quests.link();
     auto client = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
-    auto session = client.session.inWorld;
-    auto me = cast(Player) client.session.character;
+    auto session = client.session.character;
+    auto me = cast(Player) client.session.state;
     session.quests.add(*context.data.quests.quest(alive.id));
     session.quests.add(*context.data.quests.quest(any.id));
     client.read();
@@ -238,8 +238,8 @@ unittest
     }
     context.data.quests.link();
     auto client = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
-    auto session = client.session.inWorld;
-    auto me = cast(Player) client.session.character;
+    auto session = client.session.character;
+    auto me = cast(Player) client.session.state;
     session.quests.add(*context.data.quests.quest(party.id));
     session.quests.add(*context.data.quests.quest(raid.id));
     client.read();

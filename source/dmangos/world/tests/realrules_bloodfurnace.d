@@ -12,7 +12,7 @@ import dmangos.world.tests.encountertestparty : Party;
 
 private GameObject dungeonObject(Party party, uint entry)
 {
-    foreach (o; party.map.objectsNear(party.players[0].inWorld.player.position, 800))
+    foreach (o; party.map.objectsNear(party.players[0].character.player.position, 800))
         if (auto go = cast(GameObject) o)
             if (go.spawn.entry == entry) return go;
     assert(false, "missing Blood Furnace object");
@@ -27,7 +27,7 @@ private void maker(WorldData data, ClientData client, bool heroic)
     assert(copy !is null && copy.ask(EntityRef.init, 17381) == EncounterState.inProgress, "The Maker locks his room");
     party.waitUntil(() {
         foreach (p; party.players)
-            if (p.inWorld.player.auras.find(30923)) return true;
+            if (p.character.player.auras.find(30923)) return true;
         return false;
     }, 40, "The Maker dominates a player");
     party.hit(boss, boss.values.get!UNIT_FIELD_HEALTH);
@@ -40,7 +40,7 @@ private void broggok(WorldData data, ClientData client, bool heroic)
     auto party = new Party(data, client, 542, Position(455, 85, 10), heroic);
     auto lever = dungeonObject(party, 181982);
     enum doors = [181817u, 181818u, 181820u, 181821u];
-    party.world.objectScripts.gameObjectUsed(lever, party.map, party.players[0].inWorld.player.guid);
+    party.world.objectScripts.gameObjectUsed(lever, party.map, party.players[0].character.player.guid);
     foreach (wave, entry; doors)
     {
         auto door = dungeonObject(party, entry);
@@ -70,11 +70,11 @@ private void broggok(WorldData data, ClientData client, bool heroic)
     import dmangos.world.session.opcodes : Opcode;
     auto session = party.players[0];
     const at = party.mobs(17662)[0].position;
-    assert(session.inWorld.travel.teleportTo(542, at, null, party.map.instanceId, true));
+    assert(session.character.travel.teleportTo(542, at, null, party.map.instanceId, true));
     import dmangos.bytes : ByteWriter;
     import dmangos.serialization : serialize;
     ByteWriter ack;
-    serialize(ack, ClientTeleportAck(session.inWorld.player.guid, 0, 0));
+    serialize(ack, ClientTeleportAck(session.character.player.guid, 0, 0));
     session.fromHome(Opcode.MSG_MOVE_TELEPORT_ACK, ack.data);
     party.waitUntil(() => party.log.damageEvents.get(heroic ? 38463 : 30915, 0) > 0, 6, "standing in poison takes damage");
 }
@@ -113,7 +113,7 @@ private void prisonWipe(WorldData data, ClientData client)
     assert(wave.length >= 2 && trash !is null);
     party.hit(trash, trash.values.get!UNIT_FIELD_HEALTH);
     party.tick();
-    party.world.objectScripts.gameObjectUsed(lever, party.map, party.players[0].inWorld.player.guid);
+    party.world.objectScripts.gameObjectUsed(lever, party.map, party.players[0].character.player.guid);
     party.hit(wave[0], wave[0].values.get!UNIT_FIELD_HEALTH);
     party.tick();
     wave[1].ai.evadeWithLinked(party.map);

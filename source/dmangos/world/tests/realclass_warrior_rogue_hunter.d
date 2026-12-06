@@ -48,7 +48,7 @@ private uint[2][] spellLogs(ref TestClient who, ushort opcode)
 private void pass(ref RealWorld w, ref TestClient who, Duration elapsed)
 {
     w.now += elapsed;
-    who.session.inWorld.update(elapsed);
+    who.session.character.update(elapsed);
     w.context.map(0).update(elapsed);
 }
 
@@ -71,7 +71,7 @@ private Aura giveAura(ref RealWorld w, ref TestClient who, uint id, int amount =
 {
     import dmangos.world.spells.casting : effectValue;
 
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     const spell = spellOf(w, id);
     int[3] values;
     foreach (i; 0 .. 3)
@@ -87,7 +87,7 @@ private Aura giveAura(ref RealWorld w, ref TestClient who, uint id, int amount =
 /// The talent (a rank of one) learned: its passive aura on.
 private void talent(ref RealWorld w, ref TestClient who, uint id)
 {
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     me.talents.applyPassive(spellOf(w, id));
     if (me.player.auras.find(id) is null) // one bound to a weapon: on as if it were in hand
         giveAura(w, who, id);
@@ -97,7 +97,7 @@ private void talent(ref RealWorld w, ref TestClient who, uint id)
 /// The aura of `id` off the character.
 private void drop(ref TestClient who, uint id)
 {
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     while (auto aura = me.player.auras.find(id))
         me.auras.removeAura(aura);
 }
@@ -108,7 +108,7 @@ private void equip(ref TestClient who, uint entry)
     import dmangos.world.core.defines : inventorySlotBag0;
     import dmangos.world.session.packets : ClientItemPos;
 
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     // Its weapon skills at a level 60's best (a new character's are 1: glancing blows, few crits; a rogue knows no sword).
     foreach (skill; [43u, 44, 54, 55, 160, 172, 173, 229, 45, 46, 226, 162, 95])
         me.player.setSkill(skill, 300, 300);
@@ -137,7 +137,7 @@ private void struck(ref RealWorld w, ref TestClient who, ulong attacker, MeleeHi
     import dmangos.world.combat : VictimState;
     import dmangos.world.combat.unit : Blow, dealDamage;
 
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     MeleeDamage d;
     d.attacker = attacker;
     d.target = me.player.guid;
@@ -152,18 +152,18 @@ private void struck(ref RealWorld w, ref TestClient who, ulong attacker, MeleeHi
 /// The character's power of `type` (rage in tenths), and set.
 private uint power(ref TestClient who, Power type)
 {
-    return who.session.inWorld.player.values.get!UNIT_FIELD_POWER1(type);
+    return who.session.character.player.values.get!UNIT_FIELD_POWER1(type);
 }
 
 private void setPower(ref TestClient who, Power type, uint value)
 {
-    who.session.inWorld.player.values.set!UNIT_FIELD_POWER1(type, value);
+    who.session.character.player.values.set!UNIT_FIELD_POWER1(type, value);
 }
 
 /// A creature of `entry` (a kobold) in front of `who`, its guid; `who` faces it.
 private ulong foe(ref RealWorld w, ref TestClient who, uint entry = 6)
 {
-    who.session.inWorld.player.movement.position.orientation = 0; // facing east, where it stands
+    who.session.character.player.movement.position.orientation = 0; // facing east, where it stands
     const guid = w.enemy(who, entry);
     if (entry == 448) // Hogger: health enough for a level 60's finishers (none die of a test's blows)
     {
@@ -360,7 +360,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(449, "Demonslayer", PlayerClass.warrior, 60, []);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     giveAura(w, who, 11406, 265);
     assert(me.player.auras.find(11406) !is null, "the elixir on");
     const speed = me.player.values.get!UNIT_FIELD_BASEATTACKTIME(0) / 1000.0f;
@@ -380,7 +380,7 @@ unittest
     {
         auto who = w.character(guid, format!"Mod%s"(guid), PlayerClass.warrior, 60, []);
         ++guid;
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         const spell = spellOf(w, row.spell);
         assert(applySpellMod(me.player.auras.list, row.op, *spell, row.base) == row.base, row.name ~ ": nothing without the talent");
         foreach (r, rank; row.ranks)
@@ -488,7 +488,7 @@ private void healFull(ref RealWorld w, ulong guid)
 /// The character's weapon deals exactly `amount` (no roll): for damage tests.
 private void fixedWeapon(ref TestClient who, uint amount, AttackType hand = AttackType.mainHand)
 {
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     me.player.stats.damage[hand].min = amount;
     me.player.stats.damage[hand].max = amount;
 }
@@ -519,7 +519,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(201, "Varian", PlayerClass.warrior, 60, [battleStance, 11597]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     equip(who, wornShortsword);
     const hogger = foe(w, who, 448);
     auto target = creatureOf(w, hogger);
@@ -566,7 +566,7 @@ unittest
     auto w = RealWorld.make();
     auto who = w.character(200, "Saurfang", PlayerClass.warrior, 60,
         [battleStance, defensiveStance, 11597, 355, 871, 2565, 11551, 2687, 11605], );
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     equip(who, wornShortsword);
     foreach (t; [12811u, 12765, 12803, 12944, 12861, 12818, 20499])
         talent(w, who, t);
@@ -635,7 +635,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(201, "Grommash", PlayerClass.warrior, 60, [battleStance, 21553, 11585]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     equip(who, wornShortsword);
     stance(w, who, battleStance);
     giveAura(w, who, 1719); // Recklessness: every strike a crit
@@ -707,7 +707,7 @@ unittest
     foreach (r, rank; bloodCraze)
     {
         auto who = w.character(guid++, format!"Craze%s"(r), PlayerClass.warrior, 60, []);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         talent(w, who, rank[0]);
         const kobold = foe(w, who);
         struck(w, who, kobold, MeleeHitOutcome.normal);
@@ -731,7 +731,7 @@ unittest
     foreach (r, rank; enrage)
     {
         auto who = w.character(guid++, format!"Enrage%s"(r), PlayerClass.warrior, 60, []);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         talent(w, who, rank[0]);
         const kobold = foe(w, who, 448);
         struck(w, who, kobold, MeleeHitOutcome.normal);
@@ -765,7 +765,7 @@ unittest
     foreach (r, rank; flurry)
     {
         auto who = w.character(220 + cast(uint) r, format!"Flurry%s"(r), PlayerClass.warrior, 60, []);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         talent(w, who, rank[0]);
         equip(who, wornShortsword); // (Recklessness's crits are a weapon's)
         const kobold = foe(w, who, 448);
@@ -812,7 +812,7 @@ unittest
         setPower(who, Power.rage, 0);
         assert(w.cast_(who, 18499) == SpellCastResult.ok);
         assert(power(who, Power.rage) == (r + 1) * 50, format!"rank %s: %s rage"(r + 1, power(who, Power.rage)));
-        assert(who.session.inWorld.player.fighter.immune.toMechanic(5), "immune to fear");
+        assert(who.session.character.player.fighter.immune.toMechanic(5), "immune to fear");
     }
 }
 
@@ -829,7 +829,7 @@ unittest
     {
         auto who = w.character(240 + cast(uint) r, format!"Shield%s"(r), PlayerClass.warrior, 60,
             [defensiveStance, 2565]);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         equip(who, largeRoundShield);
         const before = me.player.fighter.block;
         talent(w, who, rank);
@@ -867,7 +867,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(250, "Revenger", PlayerClass.warrior, 60, [defensiveStance, 11601]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     equip(who, wornShortsword);
     stance(w, who, defensiveStance);
     const kobold = foe(w, who, 448);
@@ -914,7 +914,7 @@ unittest
             auto who = w.character(guid, format!"Imp%s"(guid), PlayerClass.warrior, 60,
                 [battleStance, defensiveStance, row.ability, 11597]);
             ++guid;
-            auto me = who.session.inWorld;
+            auto me = who.session.character;
             equip(who, wornShortsword);
             equip(who, largeRoundShield);
             talent(w, who, rank);
@@ -964,7 +964,7 @@ unittest
 private void landSwings(ref RealWorld w, ref TestClient who, ulong target, uint count, void delegate() each,
     AttackType hand = AttackType.mainHand)
 {
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     auto victim = creatureOf(w, target);
     uint landed;
     foreach (_; 0 .. count * 4)
@@ -1026,7 +1026,7 @@ unittest
     // Sword Specialization: the extra swing owed.
     {
         auto who = w.character(guid++, "Swordsman", PlayerClass.warrior, 60, []);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         equip(who, wornShortsword);
         giveAura(w, who, 12815);
         const hogger = foe(w, who, 448);
@@ -1043,7 +1043,7 @@ unittest
             import dmangos.world.tests.testdata : raceOrc;
 
             auto orc = w.character(guid++, "Peon", PlayerClass.warrior, 60, [], raceOrc);
-            auto v = orc.session.inWorld;
+            auto v = orc.session.character;
             foreach (fighter; [v.player, me.player]) // both flagged, as two players fighting are
                 fighter.values.set!UNIT_FIELD_FLAGS(fighter.values.get!UNIT_FIELD_FLAGS | UnitFlags.pvp);
             v.player.values.set!UNIT_FIELD_HEALTH(v.player.values.get!UNIT_FIELD_MAXHEALTH);
@@ -1068,7 +1068,7 @@ unittest
         const kobold = foe(w, mace, 448);
         extra = 0;
         landSwings(w, mace, kobold, 200, () {
-            extra += mace.session.inWorld.effects.extraAttacks != 0;
+            extra += mace.session.character.effects.extraAttacks != 0;
         });
         assert(extra == 0, "not with a mace");
     }
@@ -1111,7 +1111,7 @@ unittest
     foreach (r, rank; [12834u, 12849, 12867])
     {
         auto who = w.character(310 + cast(uint) r, format!"Wounds%s"(r), PlayerClass.warrior, 60, []);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         equip(who, wornShortsword);
         giveAura(w, who, rank);
         giveAura(w, who, 1719); // crits
@@ -1141,7 +1141,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(320, "Stander", PlayerClass.warrior, 60, [12975]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     const max = me.player.values.get!UNIT_FIELD_MAXHEALTH;
     assert(w.cast_(who, 12975) == SpellCastResult.ok);
     auto aura = me.player.auras.find(12976);
@@ -1168,7 +1168,7 @@ unittest
         stance(w, who, battleStance);
         setPower(who, Power.rage, 600);
         stance(w, who, defensiveStance);
-        assert(who.session.inWorld.player.auras.find(battleStance) is null, "out of Battle Stance");
+        assert(who.session.character.player.auras.find(battleStance) is null, "out of Battle Stance");
         assert(power(who, Power.rage) == r * 50, format!"rank %s: %s rage kept"(r, power(who, Power.rage)));
         setPower(who, Power.rage, 20);
         stance(w, who, battleStance);
@@ -1228,7 +1228,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(350, "Sweeper", PlayerClass.warrior, 60, [battleStance, 12292, 20230]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     equip(who, wornShortsword);
     stance(w, who, battleStance);
     const first = foe(w, who, 448), second = foe(w, who, 448);
@@ -1269,7 +1269,7 @@ unittest
     enum uint sweepingStrikes = 12292, sweepingHit = 12723, heroicStrike = 11567, shield = 10901;
     auto w = RealWorld.make();
     auto who = w.character(351, "Shieldsweeper", PlayerClass.warrior, 60, [battleStance, sweepingStrikes, heroicStrike]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     equip(who, wornShortsword);
     stance(w, who, battleStance);
     auto first = creatureOf(w, foe(w, who, 448));
@@ -1380,7 +1380,7 @@ private TestClient rogue(ref RealWorld w, uint guid, const(uint)[] spells, uint 
 /// dealt damage) and the cast's result.
 private Strike finisher(ref RealWorld w, ref TestClient who, uint spell, ulong target, ubyte points)
 {
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     foreach (_; 0 .. 30)
     {
         healFull(w, target);
@@ -1412,7 +1412,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = rogue(w, 400, [sinisterStrike, 14177]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     const hogger = foe(w, who, 448);
     uint hitOf()
     {
@@ -1467,7 +1467,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = rogue(w, 401, [eviscerate]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     const hogger = foe(w, who, 448);
     uint[] withoutPower, withPower;
     foreach (k; 0 .. 16)
@@ -1498,7 +1498,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = rogue(w, 402, [sliceAndDice, kidneyShot, exposeArmor, rupture]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     foreach (ubyte points; 1 .. 6)
     {
         const kobold = foe(w, who, 448);
@@ -1591,7 +1591,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = rogue(w, 404, [17348]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     const hogger = foe(w, who, 448);
     auto target = creatureOf(w, hogger);
     foreach (_; 0 .. 20)
@@ -1617,7 +1617,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = rogue(w, 405, [13877]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     const first = foe(w, who, 448), second = foe(w, who, 448);
     setPower(who, Power.energy, 100);
     assert(w.cast_(who, 13877) == SpellCastResult.ok);
@@ -1655,7 +1655,7 @@ unittest
     foreach (r, rank; [14156u, 14160, 14161])
     {
         auto who = rogue(w, guid++, [eviscerate]);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         talent(w, who, rank);
         const hogger = foe(w, who, 448);
         uint points, n;
@@ -1675,7 +1675,7 @@ unittest
         if (r != 0 && r != 4)
             continue;
         auto who = rogue(w, guid++, [sinisterStrike]);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         talent(w, who, rank);
         giveAura(w, who, 1719); // crits
         const hogger = foe(w, who, 448);
@@ -1721,7 +1721,7 @@ unittest
     foreach (r, rank; [13976u, 13979, 13980])
     {
         auto who = rogue(w, guid++, [cheapShot, stealth]);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         talent(w, who, rank);
         uint three, n;
         foreach (_; 0 .. 120)
@@ -1785,7 +1785,7 @@ unittest
     foreach (r, rank; [13983u, 14070, 14071])
     {
         auto who = rogue(w, guid++, []);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         talent(w, who, rank);
         const hogger = foe(w, who, 448);
         uint points;
@@ -1802,7 +1802,7 @@ unittest
     foreach (r, rank; [14076u, 14094, 14095])
     {
         auto who = rogue(w, guid++, [sap, stealth]);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         talent(w, who, rank);
         uint again, n;
         foreach (_; 0 .. 100)
@@ -1827,7 +1827,7 @@ unittest
     foreach (r, rank; [13743u, 13875])
     {
         auto who = rogue(w, guid++, [sprint]);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         talent(w, who, rank);
         uint freed;
         enum n = 100;
@@ -1856,7 +1856,7 @@ unittest
     foreach (r, rank; [14144u, 14148])
     {
         auto who = w.character(460 + cast(uint) r, format!"Remorse%s"(r), PlayerClass.rogue, 5, []);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         talent(w, who, rank);
         const effect = r ? 14149 : 14143;
         // A kobold (level 1 or 2) is worth experience at level 5, not at 60.
@@ -1873,8 +1873,8 @@ unittest
     const kobold = foe(w, grey);
     auto target = creatureOf(w, kobold);
     while (target.alive)
-        grey.session.inWorld.melee.swing(target, AttackType.mainHand);
-    assert(grey.session.inWorld.player.auras.find(14149) is null, "not after a grey kill");
+        grey.session.character.melee.swing(target, AttackType.mainHand);
+    assert(grey.session.character.player.auras.find(14149) is null, "not after a grey kill");
 }
 
 /**
@@ -1887,7 +1887,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = rogue(w, 470, [], wornShortsword);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     giveAura(w, who, 13964);
     const hogger = foe(w, who, 448);
     uint extra;
@@ -1899,10 +1899,10 @@ unittest
     assert(fitsChance(extra, n, 5), format!"Sword Specialization: %s of %s"(extra, n));
 
     auto maceman = rogue(w, 471, [], wornMace);
-    const skill = maceman.session.inWorld.player.fighter.weaponSkill[0];
+    const skill = maceman.session.character.player.fighter.weaponSkill[0];
     talent(w, maceman, 13803);
-    maceman.session.inWorld.player.refreshChances(w.context.data);
-    assert(maceman.session.inWorld.player.fighter.weaponSkill[0] == skill + 5, format!"5 more mace skill: %s, %s"(skill, maceman.session.inWorld.player.fighter.weaponSkill[0]));
+    maceman.session.character.player.refreshChances(w.context.data);
+    assert(maceman.session.character.player.fighter.weaponSkill[0] == skill + 5, format!"5 more mace skill: %s, %s"(skill, maceman.session.character.player.fighter.weaponSkill[0]));
     const kobold = foe(w, maceman, 448);
     auto target = creatureOf(w, kobold);
     uint stuns;
@@ -1926,7 +1926,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = rogue(w, 480, [stealth]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     assert(w.cast_(who, stealth) == SpellCastResult.ok);
     const plain = me.player.auras.find(stealth).amount[1];
     me.auras.removeAura(me.player.auras.find(stealth));
@@ -1942,7 +1942,7 @@ unittest
     foreach (r, rank; [0u, 14117])
     {
         auto poisoner = rogue(w, 481 + cast(uint) r, []);
-        auto p = poisoner.session.inWorld;
+        auto p = poisoner.session.character;
         if (rank)
             talent(w, poisoner, rank);
         p.enchanting.setEnchantment(cast() p.player.inventory.equipped(15), 1, 625, 1_800_000);
@@ -1962,10 +1962,10 @@ unittest
         import dmangos.world.tests.testdata : raceOrc;
 
         auto poisoner = rogue(w, 483, []);
-        auto p = poisoner.session.inWorld;
+        auto p = poisoner.session.character;
         p.enchanting.setEnchantment(cast() p.player.inventory.equipped(15), 1, 625, 1_800_000);
         auto orc = w.character(484, "Grunt", PlayerClass.warrior, 60, [], raceOrc);
-        auto v = orc.session.inWorld;
+        auto v = orc.session.character;
         v.player.values.set!UNIT_FIELD_FLAGS(v.player.values.get!UNIT_FIELD_FLAGS | UnitFlags.pvp);
         uint landed, poisoned;
         foreach (_; 0 .. 1200)
@@ -1998,7 +1998,7 @@ unittest
     foreach (r, rank; [14171u, 14172, 14173])
     {
         auto who = rogue(w, 490 + cast(uint) r, []);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         const hogger = foe(w, who, 448);
         auto target = creatureOf(w, hogger);
         const before = armorAgainst(me.player.fighter, target.fighter);
@@ -2028,9 +2028,9 @@ private TestClient hunter(ref RealWorld w, uint guid, const(uint)[] spells)
     equip(who, wornShortsword);
     equip(who, wornShortbow);
     foreach (_; 0 .. 5)
-        who.session.inWorld.storeLoot(roughArrow, 200, 0, false);
-    who.session.inWorld.player.data.ammoId = roughArrow; // (what the stats put back in PLAYER_AMMO_ID)
-    who.session.inWorld.player.values.set!PLAYER_AMMO_ID(roughArrow);
+        who.session.character.storeLoot(roughArrow, 200, 0, false);
+    who.session.character.player.data.ammoId = roughArrow; // (what the stats put back in PLAYER_AMMO_ID)
+    who.session.character.player.values.set!PLAYER_AMMO_ID(roughArrow);
     who.read();
     return who;
 }
@@ -2048,7 +2048,7 @@ unittest
             : w.character(520, "Howler", PlayerClass.warrior, 60, [id]);
         if (id == heroicStrike)
             equip(who, wornShortsword);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         auto target = creatureOf(w, foe(w, who, 448));
         target.values.set!UNIT_FIELD_RESISTANCES(0, 0);
         auto map = w.context.map(0);
@@ -2111,7 +2111,7 @@ unittest
         const r = w.castAt(who, counterattack, hogger);
         assert(r == SpellCastResult.ok, format!"Counterattack after a parry: %s"(r));
     }
-    who.session.inWorld.classRules.updateReactives(5000);
+    who.session.character.classRules.updateReactives(5000);
     struck(w, who, hogger, MeleeHitOutcome.dodge);
     w.now += 6.seconds;
     assert(w.castAt(who, counterattack, hogger) == SpellCastResult.casterAuraState, "Counterattack: not after a dodge");
@@ -2130,7 +2130,7 @@ unittest
             who.read();
             w.now += 7.seconds;
             w.castAt(who, raptorStrike, hogger); // (on the next swing)
-            who.session.inWorld.melee.swing(creatureOf(w, hogger), AttackType.mainHand);
+            who.session.character.melee.swing(creatureOf(w, hogger), AttackType.mainHand);
             foreach (s; strikes(who))
                 n += s.spell == raptorStrike && s.crit;
         }
@@ -2182,7 +2182,7 @@ unittest
             w.now += 13.seconds;
             w.castAt(who, row.ability, hogger);
             w.now += 1.seconds; // its flight (the creature's map not run: it would close in)
-            who.session.inWorld.update(1.seconds);
+            who.session.character.update(1.seconds);
             if (target.auras.find(row.ability) is null)
                 continue;
             ++landed;
@@ -2205,7 +2205,7 @@ unittest
     foreach (k, aspect; [cheetah, pack])
     {
         auto who = hunter(w, 520 + cast(uint) k, [aspect]);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         setPower(who, Power.mana, 5000);
         assert(w.cast_(who, aspect) == SpellCastResult.ok);
         assert(me.player.auras.find(aspect).amount[0] == 30);
@@ -2231,7 +2231,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = hunter(w, 530, [wyvernSting, arcaneShot]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     const hogger = foe(w, who, 448);
     auto target = creatureOf(w, hogger);
     target.movement.position.x += 10;
@@ -2285,7 +2285,7 @@ unittest
     foreach (k, rank; [0u, 19556])
     {
         auto who = hunter(w, 540 + cast(uint) k, [hawk, 75]);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         if (rank)
             talent(w, who, rank);
         setPower(who, Power.mana, 5000);
@@ -2367,7 +2367,7 @@ unittest
     auto w = RealWorld.make();
     auto who = hunter(w, 530, [19386]);
     auto human = w.character(531, "Marcus", PlayerClass.warrior, 60, []);
-    auto me = who.session.inWorld, v = human.session.inWorld;
+    auto me = who.session.character, v = human.session.character;
     foreach (fighter; [v.player, me.player]) // both flagged, as two players fighting are
         fighter.values.set!UNIT_FIELD_FLAGS(fighter.values.get!UNIT_FIELD_FLAGS | UnitFlags.pvp);
     bool slept, poisoned;
@@ -2399,12 +2399,12 @@ unittest
 
     auto w = RealWorld.make();
     auto who = w.character(540, "Sweeper", PlayerClass.warrior, 60, [battleStance, 12292]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     equip(who, wornShortsword);
     stance(w, who, battleStance);
     const first = foe(w, who, 448);
     auto orc = w.character(541, "Grunt", PlayerClass.warrior, 60, [], raceOrc);
-    auto v = orc.session.inWorld;
+    auto v = orc.session.character;
     foreach (fighter; [v.player, me.player])
         fighter.values.set!UNIT_FIELD_FLAGS(fighter.values.get!UNIT_FIELD_FLAGS | UnitFlags.pvp);
     setPower(who, Power.rage, 1000);
@@ -2429,12 +2429,12 @@ unittest
 
     auto w = RealWorld.make();
     auto who = w.character(542, "Cleaver", PlayerClass.warrior, 60, []);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     auto a = w.character(543, "Grom", PlayerClass.warrior, 60, [], raceOrc);
     auto b = w.character(544, "Garrosh", PlayerClass.warrior, 60, [], raceOrc);
-    foreach (fighter; [a.session.inWorld.player, b.session.inWorld.player, me.player])
+    foreach (fighter; [a.session.character.player, b.session.character.player, me.player])
         fighter.values.set!UNIT_FIELD_FLAGS(fighter.values.get!UNIT_FIELD_FLAGS | UnitFlags.pvp);
-    const chain = me.spells.chainTargets(a.session.inWorld.player.guid, 1, false);
-    assert(chain.length == 2 && chain[1].target == b.session.inWorld.player.guid,
+    const chain = me.spells.chainTargets(a.session.character.player.guid, 1, false);
+    assert(chain.length == 2 && chain[1].target == b.session.character.player.guid,
         format!"the other orc second: %s"(chain));
 }

@@ -95,12 +95,12 @@ Told told(ref TestClient c)
 
 Character me(ref TestClient c)
 {
-    return cast(Character) c.session.inWorld;
+    return cast(Character) c.session.character;
 }
 
 bool has(ref TestClient c, uint spell)
 {
-    return (cast(Player) c.session.character).auras.find(spell) !is null;
+    return (cast(Player) c.session.state).auras.find(spell) !is null;
 }
 
 /// The game objects of `entry` within `range` of `at` on `map`.
@@ -211,7 +211,7 @@ unittest
     assert(seen.states.get(stateTowersAlliance, 0) == 1);
     assert(seen.honor == captureHonor, "189 bonus honor");
     assert(seen.notices == ["|cffffff00The Plaguewood Tower has been taken by the Alliance!|r"], "the zone told");
-    assert((cast(Player) a.session.character).questStatus[9664].mobCount[3] == 1, "Capture Plaguewood Tower");
+    assert((cast(Player) a.session.state).questStatus[9664].mobCount[3] == 1, "Capture Plaguewood Tower");
     assert(told(bystander).honor == 0, "not counted there: no honor");
     w.pass(2);
     assert(a.has(echoesOfLordaeron[PvpTeam.alliance][0]), "Echoes of Lordaeron, a tower's rank");
@@ -305,13 +305,13 @@ unittest
         import dmangos.world.core.defines : UnitFlags;
         import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
 
-        const flags = (cast(Player) h.session.character).values.get!UNIT_FIELD_FLAGS;
+        const flags = (cast(Player) h.session.state).values.get!UNIT_FIELD_FLAGS;
         assert(h.has(spellSilithyst), "carrying it (its own immunity, 0x200000 on itself, does not purge it)");
         assert(flags & UnitFlags.pvp, "flagged");
     }
 
     // The wrong camp: nothing.
-    auto dusty = cast(Player) h.session.character;
+    auto dusty = cast(Player) h.session.state;
     const allianceCamp = w.context.client.areaTriggers.lookup(turnInTriggers[PvpTeam.alliance]);
     dusty.movement.position = Position(allianceCamp.x, allianceCamp.y, allianceCamp.z, 0);
     h.write(Opcode.CMSG_AREATRIGGER, imported!"dmangos.world.session.packets".ClientAreaTrigger(turnInTriggers[PvpTeam.alliance]));
@@ -340,7 +340,7 @@ unittest
     assert(!h.has(spellSilithyst));
     auto mounds = w.objects(silithusMap, dusty.position, 6, silithystMound);
     assert(mounds.length == 1, "a mound where it fell");
-    (cast(Player) a.session.character).movement.position = dusty.position;
+    (cast(Player) a.session.state).movement.position = dusty.position;
     me(a).objects.use(mounds[0]);
     assert(a.has(spellSilithyst), "anyone may pick it up");
 }
@@ -416,7 +416,7 @@ unittest
     assert(t.notices == ["|cffffff00The Alliance has collected 200 silithyst!|r"]);
 
     // A carrier logging out: the Silithyst falls where it stood, and does not go with it.
-    auto anduin = cast(Player) a.session.character;
+    auto anduin = cast(Player) a.session.state;
     anduin.movement.position = Position(-7135, 780, 7.3f, 0);
     me(a).battlefield.castHere(spellSilithyst);
     assert(a.has(spellSilithyst));

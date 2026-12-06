@@ -1865,7 +1865,7 @@ unittest
     }
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     anduin.read();
-    auto me = cast(Player) anduin.session.character;
+    auto me = cast(Player) anduin.session.state;
     me.spells ~= [wits, meal, gash, haste];
 
     ubyte[] castAt(uint spell, ulong target)
@@ -1936,13 +1936,13 @@ unittest
 
         auto bonus = makeAura((devotion in context.data.spells.spells), me.guid, 60, -1, true, [30, 0, 0]);
         bonus.passive = true;
-        anduin.session.inWorld.auras.add(bonus);
+        anduin.session.character.auras.add(bonus);
         now += 2.seconds;
         anduin.write(Opcode.CMSG_CAST_SPELL, castAt(gash, keeper.guid));
         foreach (_; 0 .. 10)
             tick(1000);
         assert(keeper.values.get!UNIT_FIELD_HEALTH == 485 - 3 * 11, "three ticks of 5 and 6");
-        anduin.session.inWorld.auras.removeAura((cast(Player) me).auras.find(devotion));
+        anduin.session.character.auras.removeAura((cast(Player) me).auras.find(devotion));
         anduin.read();
     }
 
@@ -1982,7 +1982,7 @@ unittest
     db.auraRows[7] = [AuraRecord(7, wits, 1, [2, 0, 0], [0, 0, 0], 60_000, 42_000, 1)];
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     anduin.read();
-    auto me = cast(Player) anduin.session.character;
+    auto me = cast(Player) anduin.session.state;
     assert(me.auras.list.length == 1 && me.auras.list[0].duration == 42_000 && me.values.get!UNIT_FIELD_AURA(0) == wits);
     assert(me.auras.list[0].charges == 3, "old saves without charge counts use the spell default");
     me.auras.list[0].charges = 1;
@@ -1993,13 +1993,13 @@ unittest
     assert(db.auraRows[7].length == 1 && db.auraRows[7][0].remaining > 0, "saved again at logout");
     assert(db.auraRows[7][0].charges == 1);
     auto relog = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
-    assert((cast(Player) relog.session.character).auras.list[0].charges == 1);
+    assert((cast(Player) relog.session.state).auras.list[0].charges == 1);
     auto destination = newCreationContext(db);
     destination.data.spells.spells[wits] = *context.data.spells.spell(wits);
     auto relay = new TestPlayerRelay(context, destination);
     context.cluster.regionOwnerAround = (uint, Position, float) => destination.nodeId;
     relog.session.update(5.seconds);
-    assert((cast(Player) relay.remote.character).auras.list[0].charges == 1);
+    assert((cast(Player) relay.remote.state).auras.list[0].charges == 1);
 }
 
 /// Shields: a school absorb takes damage until used up, then goes; a mana shield pays mana for what it takes.
@@ -2017,7 +2017,7 @@ unittest
     auto context = newCreationContext(db);
     auto jaina = loggedIn(context, db, 3, "Jaina", Position(-8949.95f, -132.49f, 83.53f, 0));
     jaina.read();
-    auto session = jaina.session.inWorld;
+    auto session = jaina.session.character;
     enum uint shield = 91101, manaShield = 91102;
     with (context.data.spells)
     {
@@ -2029,7 +2029,7 @@ unittest
         spells.edit(manaShield).miscValue[0] = 1; // physical
         spells.edit(manaShield).casting.multipleValue[0] = 2;
     }
-    auto me = cast(Player) jaina.session.character;
+    auto me = cast(Player) jaina.session.state;
     session.auras.add(makeAura(shield in context.data.spells.spells, me.guid, 1, -1, true, [50, 0, 0]));
     uint damage = 30;
     assert(session.auras.absorbIncoming(4, damage) == 30 && damage == 0, "fire, all of it");
@@ -2076,9 +2076,9 @@ unittest
     context.data.spells.spells[devotion] = testSpell(devotion, 35, ImplicitTarget.caster, 25);
     context.data.spells.spells.edit(devotion).casting.applyAuraName[0] = AuraType.modResistance;
     context.data.spells.spells.edit(devotion).casting.radiusIndex[0] = 1;
-    auto session = anduin.session.inWorld;
-    auto her = cast(Player) jaina.session.character;
-    auto him = cast(Player) anduin.session.character;
+    auto session = anduin.session.character;
+    auto her = cast(Player) jaina.session.state;
+    auto him = cast(Player) anduin.session.state;
     session.spells.castTriggeredAt(devotion, 0);
     assert(him.auras.find(devotion) !is null, "on the paladin");
     session.auras.updateArea(1000.msecs);
@@ -2112,7 +2112,7 @@ unittest
     context.data.spells.spells[blue] = testSpell(blue, SpellEffect.applyAura, 6, 0);
     context.data.spells.spells.edit(blue).casting.applyAuraName[0] = AuraType.modDecreaseSpeed;
     auto client = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
-    auto session = client.session.inWorld;
+    auto session = client.session.character;
     client.session.gatewayHome = SimulationOwner(4, 1);
     auto aura = makeAura(context.data.spells.spell(blue), 123, 60, 600_000, false, [10, 0, 0]);
     assert(session.auras.add(aura) && db.loadPlayerSummons(7).length, "the newly applied debuff was checkpointed");
@@ -2143,7 +2143,7 @@ unittest
         context.data.spells.spells.edit(id).miscValue[0] = phases;
     }
     auto client = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
-    auto session = client.session.inWorld;
+    auto session = client.session.character;
     assert(session.player.phaseMask == 1, "the normal world's");
     auto inSecond = makeAura(context.data.spells.spell(second), session.player.guid, 60, -1, true, [0, 0, 0]);
     auto inThird = makeAura(context.data.spells.spell(third), session.player.guid, 60, -1, true, [0, 0, 0]);
@@ -2180,7 +2180,7 @@ unittest
         casting.school = 3;
     }
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
-    auto me = anduin.session.inWorld;
+    auto me = anduin.session.character;
     const innkeeper = makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn);
     auto keeper = cast(Creature) context.map(0).findObject(innkeeper);
     me.spells.castSpell(context.data.spells.spell(roots), SpellTargets(TargetFlags.unit, innkeeper), true, 0);
@@ -2225,7 +2225,7 @@ unittest
     channelled.effectMask = kept.effectMask = 1;
     db.auraRows[7] = [channelled, kept];
     auto client = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
-    auto me = client.session.inWorld;
+    auto me = client.session.character;
     assert(me.player.auras.find(evocation) is null, "no channel, no channel aura");
     assert(me.player.auras.find(blessing) !is null);
 }

@@ -505,7 +505,7 @@ private struct Sweeper
 
         const guid = nextGuid++;
         auto hero = w.character(guid, format!"Sweep%s"(guid), classId, 60, [sw.id], race);
-        auto me = hero.session.inWorld;
+        auto me = hero.session.character;
         auto player = me.player;
         Creature[] spawned;
         TestClient[] friends;
@@ -603,7 +603,7 @@ private struct Sweeper
         {
             const friendGuid = nextGuid++;
             friends ~= w.character(friendGuid, format!"Sweep%s"(friendGuid), classId, 60, [], race);
-            auto other = friends[$ - 1].session.inWorld;
+            auto other = friends[$ - 1].session.character;
             other.player.movement.position = player.position;
             other.player.movement.position.y += 3;
             friend = other.player.guid;
@@ -1056,7 +1056,7 @@ private struct Sweeper
         import dmangos.world.spells.casting : castTime, duration;
         import dmangos.world.core.terrain : invalidHeight;
 
-        auto me = hero.session.inWorld;
+        auto me = hero.session.character;
         auto player = me.player;
         auto map = w.context.map(0);
         enum float bankX = -9083, bankY = 537;
@@ -1126,7 +1126,7 @@ private struct Sweeper
         import dmangos.world.objects.gameobject : GameObject, GameObjectType;
         import dmangos.world.session.packets : ClientGuid;
 
-        auto me = hero.session.inWorld;
+        auto me = hero.session.character;
         const t = cast(uint) entry in w.context.data.gameObjectTemplates;
         if (t is null || t.type != GameObjectType.spellCaster)
             return null;
@@ -1166,7 +1166,7 @@ private struct Sweeper
     private Creature makePet(ref TestClient hero, ubyte classId)
     {
         enum uint summonImp = 688;
-        auto me = hero.session.inWorld;
+        auto me = hero.session.character;
         auto context = w.context;
         auto map = context.map(0);
         if (classId == 9)
@@ -1198,7 +1198,7 @@ private struct Sweeper
         import dmangos.world.character.inventory : itemSkill;
         import dmangos.world.session.packets : ClientItemPos;
 
-        auto me = hero.session.inWorld;
+        auto me = hero.session.character;
         foreach (k, entry; choices.wearable(itemClass, mask, classId, race))
         {
             if (k == 8)
@@ -1232,7 +1232,7 @@ private struct Sweeper
         enum uint bow = 2, gun = 3, crossbow = 18, projectile = 6, arrow = 2, bullet = 3;
         if (weaponSubClass != bow && weaponSubClass != gun && weaponSubClass != crossbow)
             return;
-        auto me = hero.session.inWorld;
+        auto me = hero.session.character;
         const kind = weaponSubClass == gun ? bullet : arrow;
         const ammo = choices.wearable(projectile, 1 << kind, me.player.classId, me.player.race);
         if (!ammo.length)

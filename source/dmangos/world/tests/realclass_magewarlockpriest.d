@@ -54,7 +54,7 @@ private void pass(ref RealWorld w, ref TestClient who, Duration elapsed)
         const step = elapsed > 500.msecs ? 500.msecs : elapsed;
         elapsed -= step;
         w.now += step;
-        who.session.inWorld.update(step);
+        who.session.character.update(step);
         w.context.map(0).update(step);
     }
 }
@@ -78,7 +78,7 @@ private Aura giveAura(ref RealWorld w, ref TestClient who, uint id, int amount =
 {
     import dmangos.world.spells.casting : effectValue;
 
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     const s = spellOf(w, id);
     int[3] values;
     foreach (i; 0 .. 3)
@@ -93,7 +93,7 @@ private Aura giveAura(ref RealWorld w, ref TestClient who, uint id, int amount =
 /// A talent rank learned: its passive aura on.
 private void learn(ref RealWorld w, ref TestClient who, uint talent)
 {
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     if (spellOf(w, talent).isPassive)
         me.talents.applyPassive(spellOf(w, talent));
     else
@@ -104,7 +104,7 @@ private void learn(ref RealWorld w, ref TestClient who, uint talent)
 /// Full mana (and health) again: for a test's many casts.
 private void topUp(ref TestClient who)
 {
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     me.player.values.set!UNIT_FIELD_POWER1(Power.mana, me.player.values.get!UNIT_FIELD_MAXPOWER1(Power.mana));
     me.player.values.set!UNIT_FIELD_HEALTH(me.player.values.get!UNIT_FIELD_MAXHEALTH);
 }
@@ -112,7 +112,7 @@ private void topUp(ref TestClient who)
 /// The talent's aura off again.
 private void unlearn(ref TestClient who, uint talent)
 {
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     if (auto aura = me.player.auras.find(talent))
         me.auras.removeAura(aura);
 }
@@ -136,7 +136,7 @@ private void checkMods(ubyte classId, const(ModRow)[] rows)
 {
     auto w = RealWorld.make();
     auto who = w.character(900 + classId, "Tabled", classId, 60, []);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     string[] wrong;
     foreach (ref row; rows)
     {
@@ -167,7 +167,7 @@ private void checkMods(ubyte classId, const(ModRow)[] rows)
 /// A kobold (or creature `entry`) two yards east of `who`, who faces it.
 private ulong facedEnemy(ref RealWorld w, ref TestClient who, uint entry = 6)
 {
-    who.session.inWorld.player.movement.position.orientation = 0;
+    who.session.character.player.movement.position.orientation = 0;
     return w.enemy(who, entry);
 }
 
@@ -269,7 +269,7 @@ private ulong toughEnemy(ref RealWorld w, ref TestClient who, float yards = 2, u
 {
     import dmangos.world.creatures.creature : TempSpawnType;
 
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     me.player.movement.position.orientation = 0;
     auto at = me.player.position;
     at.x += yards;
@@ -290,7 +290,7 @@ private void swingAt(ref RealWorld w, ref TestClient who, ulong attacker, uint d
     import dmangos.world.combat : MeleeDamage, MeleeHitOutcome;
     import dmangos.world.combat.unit : Blow, dealDamage;
 
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     MeleeDamage d;
     d.attacker = attacker;
     d.target = me.player.guid;
@@ -349,7 +349,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(1002, "Blaster", mage, 60, [10199]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     learn(w, who, 12342);
     const target = toughEnemy(w, who, 10);
     topUp(who);
@@ -367,7 +367,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(1003, "Cheapfrost", mage, 60, [10181]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     const full = me.spells.costOf(*spellOf(w, 10181));
     learn(w, who, 12519);
     assert(me.spells.costOf(*spellOf(w, 10181)) == cast(int)(full * 0.85), "15% less");
@@ -422,7 +422,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(1006, "Pyro", mage, 60, [10199, 12526]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     giveAura(w, who, 17150, 1000); // Arcane Might: 1000 spell damage
     learn(w, who, 12400);
     const bonus = me.spells.spellDamageBonus(spellOf(w, 10199), 2);
@@ -468,7 +468,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(1007, "Shards", mage, 60, []);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     learn(w, who, 15053);
     assert(me.spells.critDamage(spellOf(w, 10181), 1000) == 2000, "double");
     assert(me.spells.critDamage(spellOf(w, 10151), 1000) == 1500, "fire: half again");
@@ -483,7 +483,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(1008, "Slayer", PlayerClass.hunter, 60, [], 3); // a dwarf
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     learn(w, who, 19153);
     assert(me.spells.critDamage(spellOf(w, 14287), 1000, 7) == 2060, "3% more at a humanoid");
     assert(me.spells.critDamage(spellOf(w, 14287), 1000, 1) == 2000, "not at a beast");
@@ -496,7 +496,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(1008, "Precise", mage, 60, []);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     learn(w, who, 29440);
     learn(w, who, 12842);
     assert(me.spells.spellHitBonusOf(spellOf(w, 10181)) == 6 && me.spells.spellHitBonusOf(spellOf(w, 10151)) == 6);
@@ -510,7 +510,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(1009, "Quiet", mage, 60, [10181]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     learn(w, who, 12519);
     const target = toughEnemy(w, who, 10);
     who.read();
@@ -535,7 +535,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(1010, "Steady", mage, 60, [10212]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     const target = toughEnemy(w, who, 10);
     bool shortened()
     {
@@ -560,7 +560,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(1011, "Attuned", mage, 60, [10170]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     const plain = rolls(w, 10170, 0)[0];
     learn(w, who, 12606);
     topUp(who);
@@ -578,7 +578,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(1012, "Shielded", mage, 60, [10193]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     learn(w, who, 12605);
     topUp(who);
     assert(w.cast_(who, 10193) == SpellCastResult.ok);
@@ -611,7 +611,7 @@ private SpellCastResult castAtSpot(ref RealWorld w, ref TestClient who, uint spe
     SpellTargets t;
     t.mask = TargetFlags.destLocation;
     t.dest = [at.x, at.y, at.z];
-    return who.session.inWorld.spells.castSpell(spellOf(w, spell), t, false, 0);
+    return who.session.character.spells.castSpell(spellOf(w, spell), t, false, 0);
 }
 
 /**
@@ -626,7 +626,7 @@ unittest
     auto w = RealWorld.make();
     assertChances(w, "Arcane Concentration", [11213, 12574, 12575, 12576, 12577], [2, 4, 6, 8, 10]);
     auto who = w.character(1020, "Concentrated", mage, 60, [10202, 10187]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     learn(w, who, 12577);
     const kobold = toughEnemy(w, who, 3);
     bool clear;
@@ -821,7 +821,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(1026, "Igniter", mage, 60, [10199]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     learn(w, who, 12848);
     learn(w, who, 29076);
     giveAura(w, who, 23434, 100); // every spell a crit
@@ -867,7 +867,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(1027, "Combusted", mage, 60, [11129, 10199]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     const target = toughEnemy(w, who, 10);
     topUp(who);
     assert(w.cast_(who, 11129) == SpellCastResult.ok);
@@ -907,7 +907,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(1028, "Armored", mage, 60, [7301, 10220]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     foreach (armor, chill; [7301: 6136, 10220: 7321])
     {
         w.now += 2.seconds;
@@ -959,7 +959,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(1030, "Shatterer", mage, 60, [10230]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     const kobold = toughEnemy(w, who, 5);
     novaUntilFrozen(w, who, kobold);
     assert(auraOn(w, kobold, 10230) !is null, "frozen");
@@ -985,7 +985,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(1031, "Permafrosted", mage, 60, [116]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     learn(w, who, 12571);
     assert(me.spells.effectMod(spellOf(w, 116), 1, 100) == 100, "the damage untouched");
     assert(me.spells.effectMod(spellOf(w, 116), 0, -40) == -50, "10% slower");
@@ -1010,7 +1010,7 @@ unittest
     foreach (spell, at; cities)
     {
         auto who = w.character(1040 + spell % 100, format!"Porter%s"(spell % 100), mage, 60, [spell]);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         me.storeLoot(17031, 1, 0, false); // a Rune of Teleportation, its reagent
         topUp(who);
         const r = w.cast_(who, spell);
@@ -1133,7 +1133,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(1101, "Exhauster", warlock, 60, [18223]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     foreach (k, rank; [18310u, 18311, 18312, 18313])
     {
         learn(w, who, rank);
@@ -1150,7 +1150,7 @@ private void creatureCasts(ref RealWorld w, ulong creature, uint spell, ref Test
     import dmangos.world.creatures.eventai : castTriggered, castForceCast;
 
     pass(w, who, 100.msecs); // (the creature's AI knows its world once updated)
-    const ok = creatureOf(w, creature).ai.castSpell(spellOf(w, spell), who.session.inWorld.player.guid,
+    const ok = creatureOf(w, creature).ai.castSpell(spellOf(w, spell), who.session.character.player.guid,
         castTriggered | castForceCast);
     assert(ok, format!"the creature cast %s: %s"(spell, creatureOf(w, creature).ai.castRefusal));
 }
@@ -1165,7 +1165,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(1050, "Absorber", mage, 60, []);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     const before = me.player.values.get!UNIT_FIELD_RESISTANCES(4);
     learn(w, who, 29447);
     foreach (school; 2 .. 7) // (the magic schools a player resists: no holy)
@@ -1200,7 +1200,7 @@ unittest
     foreach (ward, row; [6143u: [28332u, 116, 4], 543u: [13043u, 133, 2]])
     {
         auto who = w.character(1051 + row[2], format!"Warder%s"(row[2]), mage, 60, [ward, row[0]]);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         const caster = toughEnemy(w, who, 10);
         creatureOf(w, caster).values.set!UNIT_FIELD_LEVEL(60u); // (of the mage's level: its spells mostly land)
         uint back;
@@ -1269,7 +1269,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(1056, "Subtle", mage, 60, [10199, 10202]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     learn(w, who, 12351);
     learn(w, who, 12592);
     foreach (spell, factor; [10199u: 0.7f, 10202u: 0.6f])
@@ -1302,7 +1302,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(1057, "Minded", mage, 60, []);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     const mana = me.player.values.get!UNIT_FIELD_MAXPOWER1(Power.mana);
     learn(w, who, 12503);
     const more = me.player.values.get!UNIT_FIELD_MAXPOWER1(Power.mana);
@@ -1522,7 +1522,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(1105, "Soulsucker", warlock, 60, [1120]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     learn(w, who, 18372);
     const target = toughEnemy(w, who, 10);
     auto c = creatureOf(w, target);
@@ -1548,7 +1548,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(1106, "Tapper", warlock, 60, [11689]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     giveAura(w, who, 28830);
     me.player.values.set!UNIT_FIELD_POWER1(Power.mana, 0u);
     const health = me.player.values.get!UNIT_FIELD_HEALTH;
@@ -1567,7 +1567,7 @@ unittest
     auto w = RealWorld.make();
     assertChances(w, "Nightfall", [18094, 18095], [2, 4]);
     auto who = w.character(1107, "Tranced", warlock, 60, [686]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     giveAura(w, who, 17941);
     const target = toughEnemy(w, who, 10);
     who.read();
@@ -1583,7 +1583,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(1108, "Amplifier", warlock, 60, [980, 18288]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     assert(w.cast_(who, 18288) == SpellCastResult.ok);
     const target = toughEnemy(w, who, 10);
     w.now += 2.seconds;
@@ -1639,7 +1639,7 @@ unittest
     {
         auto who = w.character(cast(uint)(1110 + k), format!"Stoner%s"(k), warlock, 60, [6201, 6202, 5699, 11729,
             11730]);
-        auto me = who.session.inWorld;
+        auto me = who.session.character;
         if (talent)
             learn(w, who, talent);
         foreach (ref row; stones)
@@ -1694,7 +1694,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(1202, "Martyr", priest, 60, [10952]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     assertChances(w, "Martyrdom", [14531, 14774], [50, 100]);
     learn(w, who, 27816);
     learn(w, who, 14774);
@@ -1716,7 +1716,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(1203, "Inspirer", priest, 60, [2061]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     foreach (k, rank; [14892u, 15362, 15363])
         assert(rolls(w, spellOf(w, rank).triggerSpell[0], 0)[0] == [8, 16, 25][k]);
     learn(w, who, 15363);
@@ -1760,7 +1760,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(1205, "Guarded", priest, 60, [19312], 8 /* (a troll's) */);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     assert(w.cast_(who, 19312) == SpellCastResult.ok);
     assert(me.player.auras.find(19312).charges == 3);
     const striker = toughEnemy(w, who);
@@ -1778,7 +1778,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(1206, "Touched", priest, 60, [19266], 5 /* (an undead's) */);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     assert(w.cast_(who, 19266) == SpellCastResult.ok);
     const striker = toughEnemy(w, who);
     foreach (_; 0 .. 5)
@@ -1795,7 +1795,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(1207, "Tapped", priest, 60, [8092]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     assertChances(w, "Spirit Tap", [15270, 15335, 15336, 15337, 15338], [20, 40, 60, 80, 100]);
     learn(w, who, 15338);
     const target = toughEnemy(w, who, 10);
@@ -1821,7 +1821,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(1208, "Embracer", priest, 60, [15286, 8092]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     learn(w, who, 27840);
     const target = toughEnemy(w, who, 10);
     assert(w.castAt(who, 15286, target) == SpellCastResult.ok);
@@ -1865,7 +1865,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(1209, "Focused", priest, 60, [14751, 2061]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     const crit = me.spells.critChanceOf(spellOf(w, 2061), UnitRef.init);
     assert(w.cast_(who, 14751) == SpellCastResult.ok);
     assert(me.spells.costOf(*spellOf(w, 2061)) == 0, "free");
@@ -1889,7 +1889,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(1210, "Redeemed", priest, 60, [2061]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     learn(w, who, 20711);
     me.sufferDamage(UnitRef.init, 1_000_000, Blow.spell());
     assert(me.player.deathState == DeathState.alive && me.player.auras.find(27827) !is null, "the spirit");
@@ -1906,7 +1906,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(1211, "Fed", priest, 60, [19271], 1 /* (a human's) */);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     const r = w.cast_(who, 19271);
     assert(r == SpellCastResult.ok, format!"%s"(r));
     const caster = toughEnemy(w, who, 10);
@@ -1963,7 +1963,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(1213, "Strong", priest, 60, []);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     const mana = me.player.values.get!UNIT_FIELD_MAXPOWER1(Power.mana);
     learn(w, who, 18555);
     const more = me.player.values.get!UNIT_FIELD_MAXPOWER1(Power.mana);
@@ -1985,7 +1985,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(1120, "Kilrogg", warlock, 60, [126]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     me.storeLoot(6265, 1, 0, false); // (a Soul Shard, should it need one)
     who.read();
     const r = w.cast_(who, 126);
@@ -2021,7 +2021,7 @@ unittest
     ]);
     auto w = RealWorld.make();
     auto who = w.character(1121, "Enslaver", warlock, 60, [128]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     foreach (k, rank; [18821u, 18822, 18823, 18824, 18825])
     {
         learn(w, who, rank);
@@ -2043,7 +2043,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(1220, "Visionary", priest, 60, [2096]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     const target = toughEnemy(w, who, 10);
     assert(w.castAt(who, 2096, target) == SpellCastResult.ok);
     pass(w, who, 4.seconds); // (its cast time)
@@ -2060,7 +2060,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(1221, "Controller", priest, 60, [605]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     const kobold = toughEnemy(w, who, 10);
     foreach (_; 0 .. 5)
         if (me.player.values.get!UNIT_FIELD_CHARM != kobold)
@@ -2099,7 +2099,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto who = w.character(1222, "Affine", priest, 60, [589]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     learn(w, who, 15320);
     const target = toughEnemy(w, who, 10);
     foreach (_; 0 .. 5)
@@ -2127,10 +2127,10 @@ unittest
 
     auto w = RealWorld.make();
     auto who = w.character(1110, "Soulsucker", warlock, 60, [1120], raceOrc);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     learn(w, who, 18372);
     auto human = w.character(1111, "Marcus", PlayerClass.warrior, 60, []);
-    auto victim = human.session.inWorld;
+    auto victim = human.session.character;
     foreach (_; 0 .. 5) // (a drain may miss)
         if (victim.player.alive)
         {
@@ -2192,7 +2192,7 @@ unittest
     auto w = RealWorld.make();
     auto who = w.character(1120, "Cursor", warlock, 60, [agony], raceOrc);
     auto human = w.character(1121, "Tirion", PlayerClass.warrior, 60, []);
-    auto me = who.session.inWorld, victim = human.session.inWorld;
+    auto me = who.session.character, victim = human.session.character;
     uint[] ticks;
     foreach (_; 0 .. 10) // (a curse may miss)
     {
@@ -2223,7 +2223,7 @@ unittest
     enum uint hellfire = 1949;
     auto w = RealWorld.make();
     auto who = w.character(1122, "Burner", warlock, 60, [hellfire]);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     topUp(who);
     const before = me.player.values.get!UNIT_FIELD_HEALTH;
     assert(w.cast_(who, hellfire) == SpellCastResult.ok);
@@ -2241,7 +2241,7 @@ unittest
     auto w = RealWorld.make();
     auto who = w.character(1123, "Shade", priest, 60, [pain, embrace], 8); // a troll (an orc may be no priest)
     auto human = w.character(1124, "Bolvar", PlayerClass.warrior, 60, []);
-    auto me = who.session.inWorld, victim = human.session.inWorld;
+    auto me = who.session.character, victim = human.session.character;
     bool healed;
     foreach (_; 0 .. 10) // (a spell may miss)
     {
@@ -2274,7 +2274,7 @@ unittest
     enum uint berserking = 20554, haste = 26635;
     auto w = RealWorld.make();
     auto who = w.character(1125, "Zuljin", priest, 60, [berserking], 8); // a troll
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     topUp(who);
     assert(w.cast_(who, berserking) == SpellCastResult.ok);
     auto aura = me.player.auras.find(haste);
@@ -2296,7 +2296,7 @@ unittest
     enum uint bloodFury = 20572, power = 23234, wound = 23230;
     auto w = RealWorld.make();
     auto who = w.character(1126, "Grommash", warlock, 60, [bloodFury], raceOrc);
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     const before = me.player.stats.attackPower;
     assert(before > 0);
     assert(w.cast_(who, bloodFury) == SpellCastResult.ok);
@@ -2314,7 +2314,7 @@ unittest
     enum uint cannibalize = 20577, cannibalizing = 20578;
     auto w = RealWorld.make();
     auto who = w.character(1127, "Sylvanas", warlock, 60, [cannibalize]); // (the racial taught to a human: Stormwind's guards would fight an undead)
-    auto me = who.session.inWorld;
+    auto me = who.session.character;
     assert(w.cast_(who, cannibalize) == SpellCastResult.noEdibleCorpses, "no corpse: refused");
     auto kobold = creatureOf(w, toughEnemy(w, who, 3));
     kobold.values.set!UNIT_FIELD_HEALTH(0u); // dead

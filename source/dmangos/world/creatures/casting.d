@@ -3039,7 +3039,7 @@ unittest
     auto map = context.map(0);
     auto keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
     enum uint players = 1, monsters = 8;
-    const humans = anduin.session.character.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+    const humans = anduin.session.state.values.get!UNIT_FIELD_FACTIONTEMPLATE;
     context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
         [[humans, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, monsters, 0, players, 0, 0, 0,
         0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
@@ -3064,7 +3064,7 @@ unittest
     auto events = [aggro, rotting, mending];
     keeper.ai.setScript(events, context.data.eventAi);
 
-    const me = anduin.session.character;
+    const me = anduin.session.state;
     void tick(int ms)
     {
         now += ms.msecs;
@@ -3091,7 +3091,7 @@ unittest
     // The rot after two seconds, ticking on the player.
     foreach (_; 0 .. 4)
         tick(500);
-    assert(anduin.session.inWorld.hasAuraOf(rot), "the rot on the player");
+    assert(anduin.session.character.hasAuraOf(rot), "the rot on the player");
     anduin.read();
     foreach (_; 0 .. 6)
         tick(500);
@@ -3142,7 +3142,7 @@ unittest
     trainer.factionTemplate = keeper.factionTemplate;
     trainer.values.set!UNIT_FIELD_MAXHEALTH(500u);
     trainer.values.set!UNIT_FIELD_HEALTH(100u);
-    trainer.ai.attackedBy(anduin.session.inWorld.unit, map);
+    trainer.ai.attackedBy(anduin.session.character.unit, map);
     enum uint mendOther = 95012;
     context.data.spells.spells[mendOther] = testSpell(mendOther, 10, 21, 200);
     context.data.spells.spells.edit(mendOther).attributesEx2 = 0x20000000; // SPELL_ATTR_EX2_CANT_CRIT: exactly 200
@@ -3196,7 +3196,7 @@ unittest
     auto map = context.map(0);
     auto keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
     enum uint players = 1, monsters = 8;
-    const humans = anduin.session.character.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+    const humans = anduin.session.state.values.get!UNIT_FIELD_FACTIONTEMPLATE;
     context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
         [[humans, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, monsters, 0, players, 0, 0, 0,
         0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
@@ -3317,19 +3317,19 @@ unittest
     auto map = context.map(0);
     auto keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
     enum uint players = 1, monsters = 8;
-    const humans = anduin.session.character.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+    const humans = anduin.session.state.values.get!UNIT_FIELD_FACTIONTEMPLATE;
     context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
         [[humans, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, monsters, 0, players, 0, 0, 0,
         0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
     keeper.factionTemplate = context.client.factionTemplates.lookup(14);
     keeper.values.set!UNIT_FIELD_LEVEL(1u); // the player's level: the usual chances to miss and dodge
-    keeper.ai.moveInLineOfSight(map.unit(anduin.session.character.guid), map);
+    keeper.ai.moveInLineOfSight(map.unit(anduin.session.state.guid), map);
 
     enum tries = 400;
     size_t told, went;
     foreach (i; 0 .. tries)
     {
-        keeper.ai.castSpell(pierce in context.data.spells.spells, anduin.session.character.guid, castTriggered);
+        keeper.ai.castSpell(pierce in context.data.spells.spells, anduin.session.state.guid, castTriggered);
         const got = opcodesOf(anduin.read());
         told += got.count(Opcode.SMSG_SPELLLOGMISS);
         went += got.count(Opcode.SMSG_SPELL_GO);
@@ -3370,7 +3370,7 @@ unittest
     auto map = context.map(0);
     auto keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
     enum uint players = 1, monsters = 8;
-    auto me = anduin.session.inWorld.player;
+    auto me = anduin.session.character.player;
     const humans = me.values.get!UNIT_FIELD_FACTIONTEMPLATE;
     context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
         [[humans, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, monsters, 0, players, 0, 0, 0,
@@ -3431,12 +3431,12 @@ unittest
     auto map = context.map(0);
     auto keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
     enum uint players = 1, monsters = 8;
-    const humans = anduin.session.character.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+    const humans = anduin.session.state.values.get!UNIT_FIELD_FACTIONTEMPLATE;
     context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
         [[humans, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, monsters, 0, players, 0, 0, 0,
         0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
     keeper.factionTemplate = context.client.factionTemplates.lookup(14);
-    const me = anduin.session.character;
+    const me = anduin.session.state;
 
     size_t trainers()
     {
@@ -3464,7 +3464,7 @@ unittest
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_MOVE_KNOCK_BACK), "thrown");
 
     alias Power = imported!"dmangos.world.core.defines".Power;
-    anduin.session.inWorld.player.modifyPower(Power.rage, 200);
+    anduin.session.character.player.modifyPower(Power.rage, 200);
     const rage = me.values.get!UNIT_FIELD_POWER1(Power.rage);
     assert(rage >= 50);
     assert(keeper.ai.castSpell(context.data.spells.spell(drain), me.guid, 0));

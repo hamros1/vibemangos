@@ -55,8 +55,8 @@ unittest
     void hit(uint percent)
     {
         const damage = max * percent / 100;
-        smite.ai.attackedBy(hero.session.inWorld.unit, map);
-        smite.ai.damageTaken(hero.session.inWorld.unit, damage);
+        smite.ai.attackedBy(hero.session.character.unit, map);
+        smite.ai.damageTaken(hero.session.character.unit, damage);
         smite.values.set!UNIT_FIELD_HEALTH(smite.values.get!UNIT_FIELD_HEALTH - damage);
     }
 
@@ -97,7 +97,7 @@ unittest
     const movedMax = moved.values.get!UNIT_FIELD_MAXHEALTH;
     moved.values.set!UNIT_FIELD_HEALTH(movedMax * 40 / 100);
     moved.ai.update(there, 1100); // back in the fight with his axes
-    moved.ai.damageTaken(hero.session.inWorld.unit, movedMax * 10 / 100);
+    moved.ai.damageTaken(hero.session.character.unit, movedMax * 10 / 100);
     moved.values.set!UNIT_FIELD_HEALTH(movedMax * 30 / 100);
     moved.ai.update(there, 2600);
     assert(moved.values.getByte!UNIT_FIELD_BYTES_1(0) == 8, "the phase came along: the next change");
@@ -145,7 +145,7 @@ unittest
     hero.read();
     hero.say(".worldport 36 -16 -380 61");
     hero.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
-    const copy = hero.session.inWorld.instanceId;
+    const copy = hero.session.character.instanceId;
     auto script = context.instanceScript(copy);
     assert(script !is null && script.name == "instance_deadmines");
     auto map = context.dungeons.instanceMap(copy);
@@ -168,7 +168,7 @@ unittest
     db.moveOfflineCharacter(7, mapDeadmines, -16, -380, 61, 1581);
     auto back = loggedIn(again, db, 7, "Varian", Position(-16, -380, 61), AccountLevel.administrator, raceHuman,
         mapDeadmines, 60);
-    assert(back.session.inWorld.instanceId == copy);
+    assert(back.session.character.instanceId == copy);
     auto reloaded = cast(GameObject) again.dungeons.instanceMap(copy).findObject(makeDoorGuid(factoryDoor, 90001));
     assert(reloaded !is null && reloaded.goState == 0, "open when it loads");
     assert(again.dungeons.instanceMap(copy).findObject(makeCreatureGuid(rhahkZor, 90002)) is null, "he stays dead");
@@ -214,16 +214,16 @@ unittest
     auto hero = loggedIn(context, db, 7, "Varian", outside, AccountLevel.administrator, raceHuman, mapEasternKingdoms, 60);
     hero.say(".worldport 36 -16 -380 61");
     hero.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
-    const copy = hero.session.inWorld.instanceId;
+    const copy = hero.session.character.instanceId;
     auto inside = context.dungeons.instanceMap(copy);
-    const guid = hero.session.character.guid;
+    const guid = hero.session.state.guid;
     assert(inside.find(guid) !is null);
     hero.write(Opcode.CMSG_SET_SELECTION, ClientGuid(guid));
     hero.say(".kill");
     {
         import dmangos.world.character.player : DeathState;
 
-        assert(hero.session.character.deathState != DeathState.alive, "dead");
+        assert(hero.session.state.deathState != DeathState.alive, "dead");
     }
     hero.write(Opcode.CMSG_LOGOUT_REQUEST, null);
     assert(inside.find(guid) is null && inside.population == 0, "off the copy");
@@ -273,11 +273,11 @@ unittest
     hero.say(".worldport 36 -16 -383 61");
     hero.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
     hero.read();
-    auto map = context.dungeons.instanceMap(hero.session.inWorld.instanceId);
+    auto map = context.dungeons.instanceMap(hero.session.character.instanceId);
     auto cannon = cast(GameObject) map.findObject(makeDoorGuid(cannonEntry, 90010));
     auto door = cast(GameObject) map.findObject(makeDoorGuid(ironCladDoor, 90011));
     assert(cannon !is null && cannon.behaviour && door.goState == 1);
-    hero.session.inWorld.objects.use(cannon);
+    hero.session.character.objects.use(cannon);
     assert(door.goState == 1, "not at once");
     context.update(now);
     now += 600.msecs;
@@ -287,7 +287,7 @@ unittest
     assert(opcodesOf(heard).canFind(Opcode.SMSG_MESSAGECHAT), "the alarm");
     // Gone with its map: the cannon's script is freed with it.
     const live = context.scripts.liveScripts;
-    hero.say(format(".instance shutdown %s", hero.session.inWorld.instanceId));
+    hero.say(format(".instance shutdown %s", hero.session.character.instanceId));
     assert(context.scripts.liveScripts < live);
 }
 
@@ -331,14 +331,14 @@ unittest
     accept.put(him.guid);
     accept.put(quest);
     hero.write(Opcode.CMSG_QUESTGIVER_ACCEPT_QUEST, accept.data);
-    assert(hero.session.character.questStatus[quest].status == QuestState.incomplete);
+    assert(hero.session.state.questStatus[quest].status == QuestState.incomplete);
     assert(him.values.get!UNIT_NPC_FLAGS == 0, "nobody else takes him on his way");
     foreach (_; 0 .. 60)
     {
         now += 250.msecs;
         context.update(now);
     }
-    assert(hero.session.character.questStatus[quest].status == QuestState.complete, "the hideout reached");
+    assert(hero.session.state.questStatus[quest].status == QuestState.complete, "the hideout reached");
     foreach (_; 0 .. 40)
     {
         now += 250.msecs;
@@ -404,7 +404,7 @@ unittest
     foreach (_; 0 .. 12)
         original.update(now += 250.msecs);
     const saved = db.loadQuestActors(original.config.realmId)[0];
-    assert(hero.session.character.questStatus[quest].status == QuestState.incomplete);
+    assert(hero.session.state.questStatus[quest].status == QuestState.incomplete);
 
     auto recovered = worker(2);
     auto destination = recovered.map(mapEasternKingdoms);
@@ -419,7 +419,7 @@ unittest
         (ref character) { character.quests = before; });
     foreach (_; 0 .. 90)
         recovered.update(now += 250.msecs);
-    assert(restored.session.character.questStatus[quest].status == QuestState.complete);
+    assert(restored.session.state.questStatus[quest].status == QuestState.complete);
     assert(db.loadQuestActors(recovered.config.realmId).length == 0);
 
     db.saveQuestActor(recovered.config.realmId, saved); // a stale checkpoint predating the clean handoff
@@ -447,15 +447,15 @@ unittest
     const at = Position(-8949.95f, -132.49f, 83.53f);
     auto warlock = loggedIn(context, db, 7, "Varian", at, AccountLevel.player, raceOrc, mapEasternKingdoms, 10);
     warlock.read();
-    auto v = &(cast(Player) warlock.session.character).values;
+    auto v = &(cast(Player) warlock.session.state).values;
     v.set!UNIT_FIELD_POWER1(0u);
     const health = v.get!UNIT_FIELD_HEALTH;
-    warlock.session.inWorld.spells.castSpell((1454 in context.data.spells.spells), SpellTargets(TargetFlags.self, 0), true, 0);
+    warlock.session.character.spells.castSpell((1454 in context.data.spells.spells), SpellTargets(TargetFlags.self, 0), true, 0);
     const paid = health - v.get!UNIT_FIELD_HEALTH;
     assert(paid >= 20 && v.get!UNIT_FIELD_POWER1 == paid, "health into as much mana");
 
     v.set!UNIT_FIELD_HEALTH(5u);
-    warlock.session.inWorld.spells.castSpell((1454 in context.data.spells.spells), SpellTargets(TargetFlags.self, 0), true, 0);
+    warlock.session.character.spells.castSpell((1454 in context.data.spells.spells), SpellTargets(TargetFlags.self, 0), true, 0);
     assert(v.get!UNIT_FIELD_HEALTH == 5, "not to death");
 }
 
@@ -489,7 +489,7 @@ unittest
 
     hunter.write(Opcode.CMSG_AREATRIGGER, ClientAreaTrigger(triggerInn));
     assert(mates == 0, "not on the quest");
-    hunter.session.inWorld.quests.add(context.data.quests.quests[q.id]);
+    hunter.session.character.quests.add(context.data.quests.quests[q.id]);
     hunter.write(Opcode.CMSG_AREATRIGGER, ClientAreaTrigger(triggerInn));
     assert(mates == 1, "it comes out");
     hunter.write(Opcode.CMSG_AREATRIGGER, ClientAreaTrigger(triggerInn));
@@ -524,7 +524,7 @@ unittest
     map.addObject(her);
     hero.read();
 
-    hero.session.inWorld.quests.add(context.data.quests.quests[q.id]);
+    hero.session.character.quests.add(context.data.quests.quests[q.id]);
     hero.write(Opcode.CMSG_GOSSIP_HELLO, ClientNpcGuid(her.guid));
     auto menu = hero.read();
     assert(opcodesOf(menu) == [Opcode.SMSG_GOSSIP_MESSAGE]);
@@ -535,7 +535,7 @@ unittest
         hero.write(Opcode.CMSG_GOSSIP_SELECT_OPTION, ClientGossipSelectOption(her.guid, 0));
         assert(opcodesOf(hero.read()).canFind(Opcode.SMSG_GOSSIP_MESSAGE));
     }
-    assert(hero.session.character.questStatus[q.id].status == QuestState.complete, "her advice heard");
+    assert(hero.session.state.questStatus[q.id].status == QuestState.complete, "her advice heard");
     // Done: her usual menu again (here: her quest giver's).
     hero.write(Opcode.CMSG_GOSSIP_HELLO, ClientNpcGuid(her.guid));
     assert(hero.read().length > 0);
@@ -615,13 +615,13 @@ unittest
     victim.values.set!UNIT_FIELD_HEALTH(10_000u);
 
     // Rank 1's 7 a tick, as spell_template has it: the half points the first ticks lose come back at the last.
-    auto aura = makeAura((980 in context.data.spells.spells), warlock.session.character.guid, 10, 24_000, false, [7, 0, 0]);
+    auto aura = makeAura((980 in context.data.spells.spells), warlock.session.state.guid, 10, 24_000, false, [7, 0, 0]);
     uint[] dealt;
     foreach (tick; 1 .. 13)
     {
         aura.duration = 24_000 - tick * 2000;
         const before = victim.values.get!UNIT_FIELD_HEALTH;
-        warlock.session.inWorld.auras.auraTick(victim, aura, 0);
+        warlock.session.character.auras.auraTick(victim, aura, 0);
         dealt ~= before - victim.values.get!UNIT_FIELD_HEALTH;
     }
     assert(dealt == [3, 3, 3, 3, 7, 7, 7, 7, 11, 11, 11, 11], "a ramp, 84 in all");
@@ -675,7 +675,7 @@ unittest
     const at = Position(100, 100, 40);
     auto warlock = loggedIn(source, db, 7, "Warlock", at, AccountLevel.player, raceOrc, mapEasternKingdoms, 20,
         setup: (ref c) { c.quests = [QuestStatus(quest.id, QuestState.incomplete)]; });
-    auto session = warlock.session.inWorld;
+    auto session = warlock.session.character;
     const guid = session.player.guid;
     auto map = source.map(mapEasternKingdoms);
     auto innkeeper = source.data.creatureTemplates.edit(creatureInnkeeper);
@@ -695,7 +695,7 @@ unittest
 
     auto humanClient = loggedIn(pvpOwner, db, 8, "Human", Position(500, 500, at.z), AccountLevel.player, raceHuman,
         mapEasternKingdoms, 20);
-    auto human = humanClient.session.inWorld;
+    auto human = humanClient.session.character;
     human.player.values.set!UNIT_FIELD_MAXHEALTH(7u);
     human.player.values.set!UNIT_FIELD_HEALTH(7u);
     human.auras.add(makeAura(pvpOwner.data.spells.spell(agonyId), guid, 20, duration, false, [7, 0, 0]));
@@ -717,7 +717,7 @@ unittest
     auto across = destination.creatureFactory.make(&acrossSpawn);
     map.replicaCreated(2, cellKeyAt(across.position.x, across.position.y), across.guid, encodeState(across, 0));
     assert(session.actAtReplica(across.guid, ArrivalAction.init));
-    auto moved = relay.remote.inWorld;
+    auto moved = relay.remote.character;
     assert(moved.player.guid == guid && !map.unit(guid) && map.findObject(guid) is null);
 
     bool holdsLease;
@@ -908,9 +908,9 @@ unittest
     auto map = context.map(mapEasternKingdoms);
     auto boss = context.creatureFactory.make(&spawn);
     map.addObject(boss);
-    boss.ai.attackedBy(hero.session.inWorld.unit, map);
-    boss.ai.damageTaken(hero.session.inWorld.unit, 50);
-    const guid = hero.session.character.guid;
+    boss.ai.attackedBy(hero.session.character.unit, map);
+    boss.ai.damageTaken(hero.session.character.unit, 50);
+    const guid = hero.session.state.guid;
     assert(boss.ai.threatOf(guid) > 0);
     boss.ai.spellEffectScript((9204 in context.data.spells.spells), 0, guid, 0);
     assert(boss.ai.threatOf(guid) == 0, "its hate gone");
@@ -958,7 +958,7 @@ unittest
     hero.say(".worldport 36 -18 -381 61");
     hero.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
     hero.read();
-    auto map = context.dungeons.instanceMap(hero.session.inWorld.instanceId);
+    auto map = context.dungeons.instanceMap(hero.session.character.instanceId);
     auto prisoner = cast(Creature) map.findObject(makeCreatureGuid(adamant, 90071));
     auto guard = cast(Creature) map.findObject(makeCreatureGuid(rethilgore, 90072));
     auto courtyard = cast(GameObject) map.findObject(makeDoorGuid(courtyardDoor, 90070));
@@ -1037,7 +1037,7 @@ unittest
     hero.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
     hero.say(".cheat god");
     hero.read();
-    auto map = context.dungeons.instanceMap(hero.session.inWorld.instanceId);
+    auto map = context.dungeons.instanceMap(hero.session.character.instanceId);
     Creature find(uint entry)
     {
         foreach (c; map.creaturesNear(Position(start.x + 20, start.y, start.z), 80))
@@ -1088,7 +1088,7 @@ unittest
 
         foreach (c; map.creaturesNear(guide.position, 1000))
             if (c.spawn.entry == entry && c.alive)
-                dealDamage(hero.session.inWorld.unit, map.unitOf(c), c.values.get!UNIT_FIELD_HEALTH, Blow.spell());
+                dealDamage(hero.session.character.unit, map.unitOf(c), c.values.get!UNIT_FIELD_HEALTH, Blow.spell());
     }
     size_t anywhere(uint entry)
     {
@@ -1160,7 +1160,7 @@ unittest
     auto hero = loggedIn(context, db, 7, "Varian", at, AccountLevel.player, raceHuman, mapEasternKingdoms, 30);
     hero.read();
     enum uint players = 1, monsters = 8;
-    const humans = hero.session.character.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+    const humans = hero.session.state.values.get!UNIT_FIELD_FACTIONTEMPLATE;
     context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
         [[humans, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0],
         [14u, 14, 0, monsters, 0, players, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -1180,7 +1180,7 @@ unittest
     CreatureSpawn spawn = {guid: 90040, entry: TwiggyFlathead.twiggy, map: mapEasternKingdoms, x: at.x + 3, y: at.y, z: at.z};
     auto twiggy = context.creatureFactory.make(&spawn);
     map.addObject(twiggy);
-    twiggy.ai.signalled(EntityRef(hero.session.character.guid), TwiggyFlathead.signalStart, 0, map);
+    twiggy.ai.signalled(EntityRef(hero.session.state.guid), TwiggyFlathead.signalStart, 0, map);
     run(1500);
     Creature[] challengers;
     foreach (c; map.creaturesNear(Position(-1680, -4330, 2.79f), 30)) // the arena's places
@@ -1198,7 +1198,7 @@ unittest
                 found ~= c;
         return found;
     }
-    assert(fighting.length == 1 && fighting[0].ai.currentVictim == hero.session.character.guid
+    assert(fighting.length == 1 && fighting[0].ai.currentVictim == hero.session.state.guid
         && fighting[0].values.get!UNIT_FIELD_FACTIONTEMPLATE == 14, "the first steps up");
     // It falls: Twiggy hears of it, and the next steps up fifteen seconds later (not twenty-five).
     fighting[0].die(map, context.unixTime);
@@ -1213,13 +1213,13 @@ unittest
     accept.put(cub.guid);
     accept.put(q.id);
     hero.write(Opcode.CMSG_QUESTGIVER_ACCEPT_QUEST, accept.data);
-    assert(hero.session.character.questStatus[q.id].status == QuestState.incomplete);
+    assert(hero.session.state.questStatus[q.id].status == QuestState.incomplete);
     assert(cast(FollowMovement) cub.generator !is null && cub.values.get!UNIT_FIELD_FACTIONTEMPLATE == 79);
     assert(cub.values.get!UNIT_NPC_FLAGS == 0, "nobody else takes her");
     // The player gone far away: she goes, and the quest fails.
     hero.write(Opcode.MSG_MOVE_HEARTBEAT, moveTo(Position(at.x + 150, at.y, at.z)));
     run(2000);
-    assert(hero.session.character.questStatus[q.id].status == QuestState.failed && map.findObject(cub.guid) is null);
+    assert(hero.session.state.questStatus[q.id].status == QuestState.failed && map.findObject(cub.guid) is null);
 }
 
 /**
@@ -1255,7 +1255,7 @@ unittest
     hero.say(".worldport 36 -16 -383 61");
     hero.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
     hero.read();
-    auto map = context.dungeons.instanceMap(hero.session.inWorld.instanceId);
+    auto map = context.dungeons.instanceMap(hero.session.character.instanceId);
     auto theGong = cast(GameObject) map.findObject(makeDoorGuid(gong, 90200));
     assert(theGong !is null);
     size_t fiends()
@@ -1266,7 +1266,7 @@ unittest
         return n;
     }
 
-    hero.session.inWorld.objects.use(theGong);
+    hero.session.character.objects.use(theGong);
     assert(fiends == 8, "the first wave");
     assert(theGong.values.get!GAMEOBJECT_FLAGS & 0x10, "the gong is silent while they live");
 }
@@ -1299,11 +1299,11 @@ unittest
     hero.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
     hero.say(".cheat god");
     hero.read();
-    auto map = context.dungeons.instanceMap(hero.session.inWorld.instanceId);
+    auto map = context.dungeons.instanceMap(hero.session.character.instanceId);
     auto keeper = cast(Creature) map.findObject(makeCreatureGuid(stoneKeeper, 90300));
     assert(keeper !is null && !keeper.ai.inCombat);
 
-    context.scriptedEvent(keepersAltar, map, hero.session.character.guid, 0);
+    context.scriptedEvent(keepersAltar, map, hero.session.state.guid, 0);
     foreach (_; 0 .. 12) // three seconds: not yet
     {
         now += 250.msecs;
@@ -1358,7 +1358,7 @@ unittest
     hero.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
     hero.say(".cheat god");
     hero.read();
-    auto map = context.dungeons.instanceMap(hero.session.inWorld.instanceId);
+    auto map = context.dungeons.instanceMap(hero.session.character.instanceId);
     auto theFire = cast(GameObject) map.findObject(makeDoorGuid(shrine1, 90400));
     auto boss = cast(Creature) map.findObject(makeCreatureGuid(kelris, 90401));
     assert(theFire !is null && boss !is null && theFire.goState == 1);
@@ -1378,12 +1378,12 @@ unittest
         }
     }
 
-    hero.session.inWorld.objects.use(theFire);
+    hero.session.character.objects.use(theFire);
     run(5);
     assert(theFire.goState == 1 && snapjaws == 0, "not while Kelris lives");
     boss.die(map, context.unixTime);
     context.deadCreatures.creatureDied(boss);
-    hero.session.inWorld.objects.use(theFire);
+    hero.session.character.objects.use(theFire);
     run(5);
     assert(theFire.goState == 0 && snapjaws == 3, "lit: the first wave comes");
 }
@@ -1420,11 +1420,11 @@ unittest
     hero.say(".worldport 36 -16 -383 61");
     hero.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
     hero.read();
-    auto map = context.dungeons.instanceMap(hero.session.inWorld.instanceId);
+    auto map = context.dungeons.instanceMap(hero.session.character.instanceId);
     auto theGate = cast(GameObject) map.findObject(makeDoorGuid(gateKirtonos, 90500));
     auto boss = cast(Creature) map.findObject(makeCreatureGuid(kirtonos, 90501));
     assert(theGate !is null && boss !is null);
-    boss.ai.attackedBy(hero.session.inWorld.unit, map);
+    boss.ai.attackedBy(hero.session.character.unit, map);
     assert(boss.ai.inCombat && theGate.goState == 1, "the fight shuts the gate");
     // The fight given up (as `enterEvadeMode` tells it).
     import dmangos.scripting.api : EntityRef;
@@ -1460,7 +1460,7 @@ unittest
     auto hero = loggedIn(context, db, 7, "Varian", outside, AccountLevel.administrator, raceHuman, mapEasternKingdoms, 60);
     hero.say(".worldport 36 -16 -380 61");
     hero.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
-    const copy = hero.session.inWorld.instanceId;
+    const copy = hero.session.character.instanceId;
     auto map = context.dungeons.instanceMap(copy);
     size_t count(uint entry)
     {
@@ -1522,7 +1522,7 @@ unittest
         return n;
     }
     const before = trainers();
-    assert(caller.ai.castFor(map, 99_001, hero.session.character.guid, true) == ActionResult.ok);
+    assert(caller.ai.castFor(map, 99_001, hero.session.state.guid, true) == ActionResult.ok);
     assert(trainers() == before + 1, "the event's script ran");
 }
 
@@ -1622,17 +1622,17 @@ unittest
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     auto map = context.map(0);
     auto keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
-    anduin.session.inWorld.quests.add(context.data.quests.quests[questId]);
+    anduin.session.character.quests.add(context.data.quests.quests[questId]);
     anduin.read();
     auto flaky = new Flaky(db);
     flaky.loseNext = true;
     context.database = flaky;
 
-    assert(context.startScript(DbScriptType.relay, relay, map, keeper.guid, anduin.session.character.guid));
+    assert(context.startScript(DbScriptType.relay, relay, map, keeper.guid, anduin.session.state.guid));
     context.updateScripts(0);
     assert(db.loadOutdoorScripts(context.config.realmId).length == 1, "tracked outdoors");
     context.updateScripts(1000); // claimed and committed, but the answer is lost
-    const me = cast(Player) anduin.session.character;
+    const me = cast(Player) anduin.session.state;
     assert(flaky.claims == 1 && me.questStatus[questId].status != QuestState.complete, "not applied yet");
     now += 2.seconds; // past the retry's second, whatever part of a second the clock had begun on
     context.updateScripts(0); // read back: the step is this run's
@@ -1677,7 +1677,7 @@ unittest
             ? AuraType.modStun : spell == Sapphiron.lifeDrain ? AuraType.periodicLeech : AuraType.schoolImmunity;
     }
     auto client = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
-    auto session = client.session.inWorld;
+    auto session = client.session.character;
     client.session.gatewayHome = SimulationOwner(4, 1);
     const sapphiron = 0xF130_0000_0000_0100UL | (ulong(15_989) << 24);
     session.auras.add(makeAura(context.data.spells.spell(Sapphiron.icebolt), sapphiron, 63, 25_000, false, [0, 0, 0]));
@@ -1726,7 +1726,7 @@ unittest
         context.data.spells.spells.edit(id).casting.applyAuraName[0] = AuraType.dummy;
     }
     auto client = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
-    auto session = client.session.inWorld;
+    auto session = client.session.character;
     client.session.gatewayHome = SimulationOwner(4, 1);
     const kelthuzad = 0xF130_0000_0000_0100UL | (ulong(15_990) << 24);
     session.auras.add(makeAura(context.data.spells.spell(Kelthuzad.frostBlast), kelthuzad, 63, 4_000, false, [0, 0, 0]));
@@ -1771,7 +1771,7 @@ unittest
     context.data.spells.spells.edit(markOfKorthazz).casting.applyAuraName[0] = AuraType.dummy;
     context.data.spells.spells.edit(markOfKorthazz).casting.stackAmount = 99;
     auto client = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
-    auto session = client.session.inWorld;
+    auto session = client.session.character;
     client.session.gatewayHome = SimulationOwner(4, 1);
     const thane = 0xF130_0000_0000_0100UL | (ulong(16_064) << 24);
     foreach (_; 0 .. 3)

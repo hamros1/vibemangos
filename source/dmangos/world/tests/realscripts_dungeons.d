@@ -108,13 +108,13 @@ unittest
     d.goTo(spot);
     d.goTo(spot, 1);
     bool suppressed(size_t member) { return d.player(member).auras.find(suppression) !is null; }
-    assert(d.party[1].session.inWorld.instanceId != d.instanceId, "each player starts in a separate copy");
+    assert(d.party[1].session.character.instanceId != d.instanceId, "each player starts in a separate copy");
     assert(trap.behaviour && d.w.context.scripts.busy(trap.behaviour), "the device's pulse is scheduled");
     assert(d.map.near(trap.position, 20).length == 1, "near the device");
     assert(d.runUntil(() => suppressed(0) && suppressed(1), 6.seconds),
         format!"the same spawn pulses in both copies (%s, %s)"(suppressed(0), suppressed(1)));
     d.port(d.party[1], 469, spot, d.instanceId);
-    assert(d.party[1].session.inWorld.instanceId == d.instanceId);
+    assert(d.party[1].session.character.instanceId == d.instanceId);
 
     void disarmDevice()
     {
@@ -626,7 +626,7 @@ unittest
     const info = d.w.context.data.spells.spell(command);
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
-    d.party[0].session.inWorld.spells.castSpell(info, SpellTargets(TargetFlags.unit, pet.guid), true, 0);
+    d.party[0].session.character.spells.castSpell(info, SpellTargets(TargetFlags.unit, pet.guid), true, 0);
     d.run(10.seconds);
     assert(spawnedTubers() > before, format!"a tuber dug up (%s before)"(before));
 }
@@ -2010,7 +2010,7 @@ unittest
     assert(left - d.saved!Stratholme.runLeftMs < 5000, "the run's clock does not count the outage");
 
     // The leader is on "Dead Man's Plea": her rescue is its objective, kept with the checkpoint of the Baron's death.
-    d.party[0].session.inWorld.quests.add(*d.w.context.data.quests.quest(plea));
+    d.party[0].session.character.quests.add(*d.w.context.data.quests.quest(plea));
     d.kill(d.spawned(baron, 0, 20));
     d.run(1.seconds);
     assert(d.saved!Stratholme.run == Fight.done && Dungeon.isOpen(d.objectOf(cage)), "saved\n" ~ d.story);
@@ -2672,7 +2672,7 @@ unittest
     beast = d.map.creatureAt(guid);
     assert(beast !is null && beast.skinnable, "the remaining skin is available after worker loss");
 
-    d.party[0].session.inWorld.spells.skinCreature(guid);
+    d.party[0].session.character.spells.skinCreature(guid);
     assert(beast.skinned && beast.loot !is null && beast.loot.items.length == 1);
     const entry = beast.loot.items[0].itemId, count = beast.loot.items[0].count;
     d.restartAfterCrash();

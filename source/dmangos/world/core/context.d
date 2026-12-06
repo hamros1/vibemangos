@@ -497,8 +497,8 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     {
         import dmangos.world.data.worlddata : toLowerName;
 
-        online[who.character.guid] = who;
-        onlineByName[toLowerName(who.character.name)] = who;
+        online[who.state.guid] = who;
+        onlineByName[toLowerName(who.state.name)] = who;
         mapOf(who).addMigrated(who, known);
         if (cluster.announcePresence !is null)
             cluster.announcePresence(who, true);
@@ -510,9 +510,9 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         import dmangos.world.data.worlddata : toLowerName;
 
         mapOf(who).removeForMigration(who, next);
-        remotePlayers.leftFor(who.character.guid, next, who.character.level);
-        online.remove(who.character.guid);
-        onlineByName.remove(toLowerName(who.character.name));
+        remotePlayers.leftFor(who.state.guid, next, who.state.level);
+        online.remove(who.state.guid);
+        onlineByName.remove(toLowerName(who.state.name));
         if (cluster.announcePresence !is null)
             cluster.announcePresence(who, false);
     }
@@ -580,7 +580,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         import dmangos.world.combat.honor : HonorVictim;
 
         auto player = onlinePlayer(share.target);
-        if (player is null || player.character is null)
+        if (player is null || player.state is null)
         {
             // A peer sent the credit before its presence caught up with our handoff.
             if (!share.forwarded && cluster.killShareElsewhere !is null)
@@ -1219,7 +1219,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     /// The map `who` is on.
     Map mapOf(const OnlinePlayer who)
     {
-        return map(who.character.mapId, who.instanceId);
+        return map(who.state.mapId, who.instanceId);
     }
 
     /// Spell `spell` teleports player `guid` to its `spell_target_position` (a creature's cast: a boss's room).
@@ -1238,7 +1238,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         ubyte raceOf(ulong guid)
         {
             if (auto local = onlinePlayer(guid))
-                return local.character.race;
+                return local.state.race;
             if (auto remote = remotePlayer(guid))
                 return remote.entry.race;
             return 0;
@@ -1308,7 +1308,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
                                 {
                                     if (!session.savedUnread)
                                         session.quests.save();
-                                    const progress = who.character.progress(session.secondsInWorld());
+                                    const progress = who.state.progress(session.secondsInWorld());
                                     database.saveProgress(progress);
                                 }
                         if (auto st = instance in dungeons.instances)
@@ -1536,16 +1536,16 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             return;
         auto created = map;
         if (auto s = instance in instanceScripts)
-            s.raise(PlayerEntered(EntityRef(who.character.guid)));
+            s.raise(PlayerEntered(EntityRef(who.state.guid)));
         if (const state = instance in dungeons.instances)
             if (state.corpses.length || state.chests.length)
                 created.forEachObject((MapObject object) {
                     if (auto corpse = cast(Creature) object)
                         if (corpse.loot !is null && corpse.spawn.guid in state.corpses)
-                            corpse.loot.resumeRollsFor(who.character.guid);
+                            corpse.loot.resumeRollsFor(who.state.guid);
                     if (auto chest = cast(GameObject) object)
                         if (chest.loot !is null && chest.spawn.guid in state.chests)
-                            chest.loot.resumeRollsFor(who.character.guid);
+                            chest.loot.resumeRollsFor(who.state.guid);
                 });
         if (!instance)
         {
@@ -1555,7 +1555,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
                 if (spawn.guid && spawn.map == id)
                     if (auto creature = created.creatureAt(loans.loanGuid(&spawn)))
                         if (creature.loot !is null)
-                            creature.loot.resumeRollsFor(who.character.guid);
+                            creature.loot.resumeRollsFor(who.state.guid);
             }
             foreach (guid; objectRespawns.outdoorChests.byKey)
                 if (const index = guid in gameObjectSpawnIndex)
@@ -1564,7 +1564,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
                     if (spawn.map == id)
                         if (auto chest = created.gameObjectAt(makeGuid(HighGuid.gameObject, spawn.entry, guid)))
                             if (chest.loot !is null)
-                                chest.loot.resumeRollsFor(who.character.guid);
+                                chest.loot.resumeRollsFor(who.state.guid);
                 }
         }
     }
@@ -1954,12 +1954,12 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
 
     /// Puts a player in the world: on its map and in the lists of who is online.
     void enterWorld(Character who, bool shipsShown = false)
-    in (who.character.guid !in online, "a character is in the world once")
+    in (who.state.guid !in online, "a character is in the world once")
     {
         import dmangos.world.data.worlddata : toLowerName;
 
-        online[who.character.guid] = who;
-        onlineByName[toLowerName(who.character.name)] = who;
+        online[who.state.guid] = who;
+        onlineByName[toLowerName(who.state.name)] = who;
         mapOf(who).add(who, shipsShown);
         if (cluster.announcePresence !is null)
             cluster.announcePresence(who, true);
@@ -1971,7 +1971,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         import dmangos.world.data.worlddata : toLowerName;
 
         onlineByName.remove(toLowerName(oldName));
-        onlineByName[toLowerName(who.character.name)] = who;
+        onlineByName[toLowerName(who.state.name)] = who;
     }
 
     /// Takes a player out of the world.
@@ -1979,14 +1979,14 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     {
         import dmangos.world.data.worlddata : toLowerName;
 
-        if (who.character.guid !in online)
+        if (who.state.guid !in online)
             return;
         // `from`: the map it was on, when its saved place is elsewhere already (a ghost saved at its graveyard).
         auto current = from !is null ? from : mapOf(who);
-        if (current.find(who.character.guid) !is null)
+        if (current.find(who.state.guid) !is null)
             current.remove(who);
-        online.remove(who.character.guid);
-        onlineByName.remove(toLowerName(who.character.name));
+        online.remove(who.state.guid);
+        onlineByName.remove(toLowerName(who.state.name));
         if (cluster.announcePresence !is null)
             cluster.announcePresence(who, false);
     }
@@ -2187,10 +2187,10 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             radius = 5;
         if (at.distanceSq(from) > radius * radius)
             return;
-        auto map_ = existingMap(session.character.mapId);
+        auto map_ = existingMap(session.state.mapId);
         if (map_ is null || !map_.inLineOfSight(from, at))
             return;
-        if (!noticedLately.mayAct(session.character.guid, replica.guid, MonoTime.currTime))
+        if (!noticedLately.mayAct(session.state.guid, replica.guid, MonoTime.currTime))
             return;
         ArrivalAction action;
         action.noticedBy = replica.guid;
@@ -2303,9 +2303,9 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         auto g = guilds.find(guild);
         Character[] recipients;
         foreach (session; onlinePlayers)
-            if (session.character !is null)
+            if (session.state !is null)
             {
-                const low = cast(uint) session.character.guid;
+                const low = cast(uint) session.state.guid;
                 auto m = g is null ? null : g.member(low);
                 if (m is null && opcode != Opcode.SMSG_GUILD_EVENT)
                     continue;
@@ -2331,7 +2331,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     void guildFieldsHere()
     {
         foreach (session; onlinePlayers)
-            if (session.character !is null)
+            if (session.state !is null)
                 session.guild.refreshGuildFields();
     }
 
@@ -2360,7 +2360,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         bool arenaTeam = false)
     {
         if (auto session = onlinePlayer(target))
-            if (session.character !is null)
+            if (session.state !is null)
             {
                 if (arenaTeam)
                     session.arenaTeams.invite(guild, inviter, inviterName, guildName);
@@ -2755,10 +2755,10 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     bool seeEachOther(ulong a, ulong b)
     {
         auto first = onlinePlayer(a), second = onlinePlayer(b);
-        if (first is null || second is null || first.character.mapId != second.character.mapId
+        if (first is null || second is null || first.state.mapId != second.state.mapId
             || first.instanceId != second.instanceId)
             return false;
-        if (auto onMap = existingMap(first.character.mapId, first.instanceId))
+        if (auto onMap = existingMap(first.state.mapId, first.instanceId))
             return onMap.seeEachOther(a, b);
         return false;
     }
@@ -2890,9 +2890,9 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             scope (exit) clearTickSnapshot(mapTickPlayers);
             foreach (who; mapTickPlayers)
                 if (auto player = cast(OnlinePlayer) who)
-                    if (player.character !is null && player.character.guid !in updatedPlayers)
+                    if (player.state !is null && player.state.guid !in updatedPlayers)
                     {
-                        updatedPlayers[player.character.guid] = true;
+                        updatedPlayers[player.state.guid] = true;
                         isolated(player, () => player.update(elapsed));
                     }
             isolated(map_, () => map_.update(elapsed));
@@ -2909,7 +2909,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         snapshotValues(online, tickPlayersNow);
         scope (exit) clearTickSnapshot(tickPlayersNow);
         foreach (player; tickPlayersNow) // an update may log a player out
-            if (player.character !is null && player.character.guid !in updatedPlayers)
+            if (player.state !is null && player.state.guid !in updatedPlayers)
                 isolated(player, () => player.update(elapsed));
     }
 
@@ -2934,7 +2934,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
                     where.instanceId, e.msg, e.file, e.line);
             else static if (is(T : OnlinePlayer))
                 error!"tick: player %s's update failed and was skipped this tick: %s (%s:%s)"(
-                    where.character is null ? 0 : where.character.guid, e.msg, e.file, e.line);
+                    where.state is null ? 0 : where.state.guid, e.msg, e.file, e.line);
             else
                 error!"tick: the %s phase failed and was cut short: %s (%s:%s)"(where, e.msg, e.file, e.line);
         }
@@ -2958,7 +2958,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
                 foreach (who; map_.playersNow())
                     if (auto session = cast(Character) who)
                     {
-                        const progress = who.character.progress(session.secondsInWorld());
+                        const progress = who.state.progress(session.secondsInWorld());
                         database.saveProgress(progress);
                     }
                 settleWrites();
@@ -3208,7 +3208,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
 
         foreach (session; sessions.allSessions)
             if (auto world = cast(WorldSession) session)
-                if (auto character = world.inWorld)
+                if (auto character = world.character)
                     character.honorReckoned();
     }
 
@@ -4000,7 +4000,7 @@ unittest
     auto oldMap = source.map(0), newMap = destination.map(0);
     auto chest = source.spawnEditor.spawnGameObjectAt(oldMap, template_.entry, at, true);
     assert(chest !is null);
-    auto character = cast(Player) client.session.character;
+    auto character = cast(Player) client.session.state;
     ByteWriter open;
     open.put(gather);
     SpellTargets target;
@@ -4044,7 +4044,7 @@ unittest
     client.write(Opcode.CMSG_CAST_SPELL, open.data);
     assert(relay.remote !is null);
     relay.remote.update(50.msecs);
-    assert(relay.remote.character.knowsSpell(gather));
+    assert(relay.remote.state.knowsSpell(gather));
     assert(opcodesOf(client.read()).canFind(Opcode.SMSG_LOOT_RESPONSE));
     client.write(Opcode.CMSG_AUTOSTORE_LOOT_ITEM, ClientLootSlot(0));
     assert(!opcodesOf(client.read()).canFind(Opcode.SMSG_ITEM_PUSH_RESULT));
@@ -4052,8 +4052,8 @@ unittest
     assert(opcodesOf(client.read()).canFind(Opcode.SMSG_LOOT_RESPONSE));
     client.write(Opcode.CMSG_AUTOSTORE_LOOT_ITEM, ClientLootSlot(1));
     assert(opcodesOf(client.read()).canFind(Opcode.SMSG_ITEM_PUSH_RESULT));
-    assert(relay.remote.character.inventory.count(itemJerky) == jerky + 1
-        && relay.remote.character.inventory.count(itemSword) == sword + 1);
+    assert(relay.remote.state.inventory.count(itemJerky) == jerky + 1
+        && relay.remote.state.inventory.count(itemSword) == sword + 1);
     assert(restored.lootState == GoLootState.justDeactivated);
 }
 
@@ -4713,7 +4713,7 @@ unittest
     hero.say(".worldport 36 -18 -381 61");
     hero.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
     hero.read();
-    auto m = context.dungeons.instanceMap(hero.session.inWorld.instanceId);
+    auto m = context.dungeons.instanceMap(hero.session.character.instanceId);
     const addGuid = makeGuid(HighGuid.unit, creatureBanker, 90080);
     auto add = cast(Creature) m.findObject(addGuid);
     auto boss = cast(Creature) m.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, 90081));
@@ -4843,9 +4843,9 @@ unittest
     scripted.data.dbScripts.add(DbScriptType.relay, DbScriptStep(relay, 0, 0, ScriptCommand.killCredit, credited));
     scripted.data.dbScripts.add(DbScriptType.relay, DbScriptStep(explore, 0, 0, ScriptCommand.questExplored, area));
     auto anduin = loggedIn(elsewhere, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
-    anduin.session.inWorld.quests.add(elsewhere.data.quests.quests[questId]);
-    anduin.session.inWorld.quests.add(elsewhere.data.quests.quests[area]);
-    const player = anduin.session.character.guid;
+    anduin.session.character.quests.add(elsewhere.data.quests.quests[questId]);
+    anduin.session.character.quests.add(elsewhere.data.quests.quests[area]);
+    const player = anduin.session.state.guid;
 
     ScriptQuestCredit[] sent;
     ushort[] to;
@@ -4868,7 +4868,7 @@ unittest
     // The direct notification overtakes the older one after a handoff.
     elsewhere.scriptCredits.arrived(sent[1]);
     elsewhere.scriptCredits.arrived(sent[0]);
-    const me = anduin.session.character;
+    const me = anduin.session.state;
     assert(me.questStatus[questId].mobCount[0] == 1, "the kill, credited where the player plays");
     assert(me.questStatus[area].status == QuestState.complete, "and the explored area");
 

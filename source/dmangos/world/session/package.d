@@ -526,8 +526,8 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput
         state_ = WorldState.closed;
     }
 
-    /// Current protocol state.
-    @property WorldState state() const
+    /// Where the session is: the character screen, in the world, elsewhere (`WorldState`).
+    @property WorldState worldState() const
     {
         return state_;
     }
@@ -634,14 +634,14 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput
             }
     }
 
-    /// The character being played, if any (its `Player`).
-    @property const(Player) character() const
+    /// The state of the character being played, if any (its `Player`).
+    @property const(Player) state() const
     {
-        return playing is null ? null : playing.character;
+        return playing is null ? null : playing.state;
     }
 
-    /// The character in the world; null at the character screen.
-    @property Character inWorld()
+    /// The character in the world (its `Character`); null at the character screen.
+    @property Character character()
     {
         return playing;
     }
@@ -869,18 +869,18 @@ package(dmangos.world):
                 query.put(request.guid);
                 return context.relayToOwner(ownerNode, account.id, cast(ushort) Opcode.CMSG_NAME_QUERY, query.data);
             }
-            if (inWorld !is null)
-                if (auto copy = inWorld.battlefield.current())
+            if (character !is null)
+                if (auto copy = character.battlefield.current())
                 {
                     ServerNameQueryResponse response;
-                    if (copy.foreignName(inWorld.player.guid, request.guid, response))
+                    if (copy.foreignName(character.player.guid, request.guid, response))
                         send(response);
                 }
             return;
         }
         if (const other = context.onlinePlayer(request.guid))
         {
-            const c = other.character;
+            const c = other.state;
             return send(ServerNameQueryResponse(request.guid, c.data.name, "", c.data.race, c.data.gender,
                 c.data.classId));
         }
@@ -1002,7 +1002,7 @@ unittest
     assert(replies[0].opcode == Opcode.SMSG_ADDON_INFO && replies[0].body_.length == 8);
     assert(replies[1].opcode == Opcode.SMSG_AUTH_RESPONSE);
     assert(replies[1].body_ == [AuthResponse.AUTH_OK, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-    assert(client.session.state == WorldState.characterScreen);
+    assert(client.session.worldState == WorldState.characterScreen);
     assert(db.logons == ["4@127.0.0.1"] && context.sessions.sessionCount == 1);
 
     client.write(Opcode.CMSG_CHAR_ENUM, null);
@@ -1062,7 +1062,7 @@ unittest
     {
         auto client = TestClient(new WorldSession(context, "10.0.0.1"), key);
         const result = authResult(authenticate(client, account, key, build));
-        assert(client.session.wantsClose && client.session.state != WorldState.characterScreen);
+        assert(client.session.wantsClose && client.session.worldState != WorldState.characterScreen);
         return result;
     }
 
@@ -1094,12 +1094,12 @@ unittest
     auto early = TestClient(new WorldSession(context, "127.0.0.1"), testKey);
     early.read();
     early.write(Opcode.CMSG_CHAR_ENUM, null);
-    assert(early.session.state == WorldState.closed);
+    assert(early.session.worldState == WorldState.closed);
 
     auto garbage = new WorldSession(context, "127.0.0.1");
     const ubyte[6] badHeader = [0xFF, 0xFF, 0, 0, 0, 0];
     garbage.receive(badHeader);
-    assert(garbage.state == WorldState.closed);
+    assert(garbage.worldState == WorldState.closed);
 }
 
 /// Pings faster than every 27 seconds get a player kicked after `max_overspeed_pings`.
@@ -1179,7 +1179,7 @@ unittest
     const packets = opcodesOf(client.read());
     assert(packets[0] == Opcode.SMSG_CHAR_ENUM && packets.canFind(Opcode.SMSG_LOGIN_VERIFY_WORLD),
         "the client gets its list, then enters the world once granted");
-    assert(client.session.character !is null);
+    assert(client.session.state !is null);
 
     // Another node takes the account: this session is kicked, and on closing releases it.
     context.sessions.sessionEvicted(c.account, lastSerial);
@@ -1207,8 +1207,8 @@ unittest
     };
     auto client = loggedIn(home, db, 7, "Wanderer", Position(-8949.95f, -132.49f, 83.53f));
     const account = client.session.account.id;
-    assert(client.session.inWorld.migrateTo(owner.nodeId));
-    assert(client.session.state == WorldState.elsewhere && owner.onlinePlayer(makeGuid(HighGuid.player, 7)) !is null);
+    assert(client.session.character.migrateTo(owner.nodeId));
+    assert(client.session.worldState == WorldState.elsewhere && owner.onlinePlayer(makeGuid(HighGuid.player, 7)) !is null);
 
     home.sessions.sessionEvicted(account, home.sessions.sessionSerial(client.session));
     assert(client.session.wantsClose);
@@ -1284,8 +1284,8 @@ unittest
 
     // Its ground is node 2's: it moves there as it logs in.
     client.session.update(1.seconds);
-    assert(pipe.log == ["migrate"] && client.session.state == WorldState.elsewhere && client.session.owner == 2);
-    assert(pipe.remote.state == WorldState.inWorld && owner.onlinePlayer(makeGuid(HighGuid.player, 7)) !is null);
+    assert(pipe.log == ["migrate"] && client.session.worldState == WorldState.elsewhere && client.session.owner == 2);
+    assert(pipe.remote.worldState == WorldState.inWorld && owner.onlinePlayer(makeGuid(HighGuid.player, 7)) !is null);
     assert(home.onlinePlayer(makeGuid(HighGuid.player, 7)) is null);
 
     // The client has its create packet and can ask for its own name while the gateway waits for a route.
@@ -1326,7 +1326,7 @@ unittest
     pipe.remote.update(30.seconds);
     client.read();
     assert(pipe.log == ["migrate", "left", "done"]);
-    assert(client.session.state == WorldState.characterScreen && client.session.owner == 0);
+    assert(client.session.worldState == WorldState.characterScreen && client.session.owner == 0);
 }
 
 /// A gateway holds a client's packets during a hand-off: heartbeats coalesce, returned packets go first, the bound kicks.
@@ -1421,7 +1421,7 @@ unittest
         void toHome(ushort home, uint account, ushort opcode, const(ubyte)[] body_)
         {
             auto session = mesh.nodes[home].sessions.sessionOf(account);
-            if (session.state == WorldState.elsewhere && session.owner != self)
+            if (session.worldState == WorldState.elsewhere && session.owner != self)
                 session.ownerMoved(self);
             session.fromOwner(opcode, body_);
         }
@@ -1436,7 +1436,7 @@ unittest
         {
             mesh.log ~= format!"migrate %s->%s"(self, target);
             if (auto home = mesh.nodes[target].sessions.sessionOf(account))
-                if (home.state == WorldState.elsewhere)
+                if (home.worldState == WorldState.elsewhere)
                 {
                     assert(home.arrive(state));
                     return;
@@ -1492,7 +1492,7 @@ unittest
     now += 11.seconds;
     mesh.remotes[2][c.account].update(1.seconds);
     assert(mesh.log == ["migrate 1->2", "migrate 2->3", "moved 3"], "no stop at home on the way");
-    assert(client.session.owner == 3 && client.session.state == WorldState.elsewhere);
+    assert(client.session.owner == 3 && client.session.worldState == WorldState.elsewhere);
     assert(nodes[3].onlinePlayer(guid) !is null && nodes[2].onlinePlayer(guid) is null);
     auto third = mesh.remotes[3][c.account];
     assert(third.home == 1, "node 3 knows the client is on node 1, not node 2");
@@ -1506,7 +1506,7 @@ unittest
     groundOwner = 1;
     now += 11.seconds;
     third.update(1.seconds);
-    assert(mesh.log[$ - 1] == "migrate 3->1" && client.session.state == WorldState.inWorld);
+    assert(mesh.log[$ - 1] == "migrate 3->1" && client.session.worldState == WorldState.inWorld);
     assert(client.session.owner == 0 && nodes[1].onlinePlayer(guid) !is null);
 }
 
@@ -1532,11 +1532,11 @@ unittest
     context.remotePlayers.presence(2, true, [PresenceEntry(0x77, "Faraway", 9, 2, 7, 10, 0, 12, PresenceFlags.afk, 0, "brb")], null);
     auto client = loggedIn(context, db, 7, "Whisperer", Position(0, 0, 0), AccountLevel.player, raceOrc, 0, 1,
         (ref CharacterData c) { c.classId = 7; }); // an orc shaman: what `newContext` can load
-    assert(client.session.state == WorldState.inWorld);
+    assert(client.session.worldState == WorldState.inWorld);
 
     client.write(Opcode.CMSG_MESSAGECHAT, chatBody(ChatType.CHAT_MSG_WHISPER, "hello", "faraway"));
     assert(client.read().length == 0, "the receiver's node answers, not this one");
-    assert(sentTo == 2 && sentGuid == 0x77 && sentFrom.guid == client.session.character.guid && sentFrom.race == 2);
+    assert(sentTo == 2 && sentGuid == 0x77 && sentFrom.guid == client.session.state.guid && sentFrom.race == 2);
 
     client.write(Opcode.CMSG_MESSAGECHAT, chatBody(ChatType.CHAT_MSG_WHISPER, "hello", "nobody"));
     assert(opcodesOf(client.read()) == [Opcode.SMSG_CHAT_PLAYER_NOT_FOUND]);
@@ -1557,7 +1557,7 @@ unittest
     auto context = newContext(db);
     auto gm = loggedIn(context, db, 8, "Keeper", Position(0, 0, 0), AccountLevel.player, raceOrc, 0, 1,
         (ref CharacterData c) { c.classId = 7; });
-    (cast(Player) gm.session.character).gmTagOn = true;
+    (cast(Player) gm.session.state).gmTagOn = true;
     gm.read();
 
     Opcode[] back;
@@ -1565,13 +1565,13 @@ unittest
     void whisperTo(TestClient* target)
     {
         back = null;
-        deliverWhisper(target.session.inWorld, from, "help", false,
-            (ulong sender) => target.session.inWorld.chat.allowsWhispersFrom(sender),
+        deliverWhisper(target.session.character, from, "help", false,
+            (ulong sender) => target.session.character.chat.allowsWhispersFrom(sender),
             (ubyte race) => cast(uint) context.client.teamForRace(race), (Opcode op, const(ubyte)[]) { back ~= op; });
     }
     whisperTo(&gm);
     assert(back == [Opcode.SMSG_MESSAGECHAT] && gm.read().length == 0, "the GM's automatic reply, back to the sender");
-    gm.session.inWorld.gmSession.allowedWhispers[0x99] = true;
+    gm.session.character.gmSession.allowedWhispers[0x99] = true;
     whisperTo(&gm);
     assert(gm.read().length == 1 && back == [Opcode.SMSG_MESSAGECHAT], "allowed: the GM hears it, the sender gets its copy");
 }
@@ -1687,7 +1687,7 @@ unittest
     assert(mesh.log == ["migrate 1->2"], "moved to the creature's node");
     auto there = mesh.remotes[2][c.account];
     there.update(50.msecs);
-    assert(there.inWorld.melee.attacking == innkeeper && owned.ai.inCombat, "fighting there");
+    assert(there.character.melee.attacking == innkeeper && owned.ai.inCombat, "fighting there");
 
     // The ground is node 1's, but the fight keeps the player on node 2.
     now += 11.seconds;
@@ -1785,7 +1785,7 @@ unittest
     authenticate(client);
     client.write(Opcode.CMSG_PLAYER_LOGIN, ClientPlayerLogin(7));
     client.read();
-    const monsters = 8u, humans = client.session.character.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+    const monsters = 8u, humans = client.session.state.values.get!UNIT_FIELD_FACTIONTEMPLATE;
     foreach (node; nodes)
         node.client.factionTemplates = typeof(node.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
             [[humans, 1, 0, 1 | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, monsters, monsters, 1 | 2, 0, 0, 0,
@@ -1808,9 +1808,9 @@ unittest
     nodes[1].map(0).replicaCreated(owner: 2, cell: cell, guid: second, encodeState(owned, 0));
 
     // The player moves near it: node 1 judges the creature would notice it, and it moves to node 2.
-    auto moving = client.session.inWorld;
+    auto moving = client.session.character;
     nodes[1].map(0).refreshVisibility(moving);
-    const movement = moving.character.movement;
+    const movement = moving.state.movement;
     moving.movement.movedOn(movement, Opcode.MSG_MOVE_HEARTBEAT);
     assert(mesh.log == ["migrate 1->2"], "moved to the creature's node");
     auto there = mesh.remotes[2][c.account];
@@ -1845,7 +1845,7 @@ unittest
     client.session.gatewayHome = SimulationOwner(4, 1);
     foreach (command; [".cheat god on", ".cheat triggerpass on", ".gm on", ".invisible"])
         client.say(command);
-    auto gm = client.session.inWorld;
+    auto gm = client.session.character;
     gm.gmSession.allowedWhispers[8] = true; // `.gm allowwhispers Jaina`
     assert(gm.gmSession.godModeCheat && gm.gmSession.triggerpassCheat && gm.player.gmTagOn && gm.player.gmInvisible && gm.gmSession.invincible);
     client.session.update(50.msecs);
@@ -1861,8 +1861,8 @@ unittest
         session.gatewayHome = SimulationOwner(4, 1);
         assert(session.beginGatewayRecovery(7, 5875));
         session.finishGatewayRecovery();
-        assert(session.inWorld !is null);
-        return session.inWorld;
+        assert(session.character !is null);
+        return session.character;
     }
 
     auto back = restore();

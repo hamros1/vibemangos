@@ -4,6 +4,20 @@
 
 - **Gameplay coverage.** See the [spell audit](SPELLS.md) for class coverage and the
   [vanilla gameplay audit](<../reports/Remaining vanilla gameplay gaps.md>) for verified fixes and the open Gluth trigger.
+- **Names that say what they are (now, before the refactor's step 6; the owner's decision, 2026-12-06).** An audit
+  of names and chains found one name for several things and several names for one: `session.character` and
+  `Inhabitant.character` are the state (`Player`), `session.inWorld` the `Character`; `world` a map (133
+  parameters), the world context (47 fields), a `MapWorld` and a connection; `spells` a module, the spell table, its
+  rows, a player's known ids and its casting part (`context.data.spells.spells.edit()`, 372 times); `data` the world's
+  data (as `context.data`, 978, and `env.worldData`, 641), the database row and a node's; the context held as
+  `context`, `world`, `lore` or `host`; 2,468 raw `values.get!`/`set!` in 132 modules; 1,999 inline
+  `imported!"..."` types. Each rename is checked by the compiler (`tools/rename/deprecated-rename.py`: the old name a
+  deprecated alias, its uses renamed where the compiler reports them), and ratcheted so the old spelling cannot come
+  back. In order: (done 2026-12-06) `WorldSession.state` and `Character.state` → `worldState`; the state's accessor
+  `state` (`Inhabitant`, `Character`, `WorldSession`), then `session.inWorld` → `session.character`; `Character.player` → `state`; `SpellData.spells` → `rows` with
+  `spell(id)`/`edit(id)`; the world's data `worldData` and the context `context` only, a map `map`; accessors for the
+  update fields game code reads, raw `values` counted; `Player` → `PlayerState` last; `imported!` only where an
+  import cycle needs it.
 - **Narrow what code is handed, and give state its right owner (one refactor).** `Character` and `WorldContext`
   serve as service locators: a caller enters through a narrow-looking API, gets the whole player or world back, and
   picks its own database or changes another part's state. `WorldContext` keeps construction and tick order,

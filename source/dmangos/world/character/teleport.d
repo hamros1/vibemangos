@@ -765,18 +765,18 @@ unittest
     assert(reader.readPackedGuid() == 7 && reader.read!uint == 0);
     assert(MovementInfo.read(reader).position == Position(-9464, 62, 56, 0));
     assert(opcodesOf(watcher.read()) == [Opcode.MSG_MOVE_TELEPORT, Opcode.SMSG_UPDATE_OBJECT]);
-    assert(!context.map(0).seeEachOther(7, 8) && gm.session.character.position.x == -9464);
+    assert(!context.map(0).seeEachOther(7, 8) && gm.session.state.position.x == -9464);
 
     // A move from before the teleport is ignored; the answer ends it.
     gm.write(Opcode.MSG_MOVE_HEARTBEAT, moveTo(Position(-8949, -132, 83.5f)));
-    assert(gm.session.character.position.x == -9464);
+    assert(gm.session.state.position.x == -9464);
     gm.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(7, 0, 0));
     gm.write(Opcode.MSG_MOVE_HEARTBEAT, moveTo(Position(-9463, 62, 56)));
-    assert(gm.session.character.position.x == -9463);
+    assert(gm.session.state.position.x == -9463);
 
     // And back.
     gm.write(Opcode.CMSG_MESSAGECHAT, chatBody(ChatType.CHAT_MSG_SAY, ".worldport 0 -8949.95 -132.49 83.53"));
-    assert(gm.read()[0].opcode == Opcode.MSG_MOVE_TELEPORT_ACK && gm.session.character.position.x == -8949.95f);
+    assert(gm.read()[0].opcode == Opcode.MSG_MOVE_TELEPORT_ACK && gm.session.state.position.x == -8949.95f);
 }
 
 /// `.recall port` to another map: the loading screen, the world change, and the world packets again.
@@ -795,10 +795,10 @@ unittest
     const newWorld = deserialize!ServerNewWorld(reader);
     assert(newWorld.map == mapKalimdor && newWorld.x == 1629);
     assert(opcodesOf(watcher.read()) == [Opcode.SMSG_DESTROY_OBJECT], "gone from the old map");
-    assert(gm.session.inWorld.transferring && context.map(0).population == 1 && context.map(1).population == 0);
+    assert(gm.session.character.transferring && context.map(0).population == 1 && context.map(1).population == 0);
 
     // Logging out now would save the destination.
-    assert(gm.session.character.progress(0).map == mapKalimdor);
+    assert(gm.session.state.progress(0).map == mapKalimdor);
 
     gm.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
     const arrival = opcodesOf(gm.read());
@@ -806,7 +806,7 @@ unittest
         assert(arrival == [SMSG_SET_REST_START, SMSG_BINDPOINTUPDATE, SMSG_TUTORIAL_FLAGS, SMSG_INITIAL_SPELLS,
             SMSG_ACTION_BUTTONS, SMSG_INITIALIZE_FACTIONS, SMSG_LOGIN_SETTIMESPEED, SMSG_COMPRESSED_UPDATE_OBJECT,
             SMSG_FRIEND_LIST, SMSG_IGNORE_LIST, SMSG_INIT_WORLD_STATES, SMSG_WEATHER]);
-    assert(!gm.session.inWorld.transferring && context.map(1).population == 1);
+    assert(!gm.session.character.transferring && context.map(1).population == 1);
 
     // `.worldport` brings Anduin back, and Jaina sees him again.
     gm.write(Opcode.CMSG_MESSAGECHAT, chatBody(ChatType.CHAT_MSG_SAY, ".worldport 0 -8949.95 -132.49 83.53"));
@@ -838,7 +838,7 @@ unittest
     veteran.write(Opcode.CMSG_AREATRIGGER, ClientAreaTrigger(triggerDeadmines));
     assert(opcodesOf(veteran.read()) == [Opcode.SMSG_TRANSFER_PENDING, Opcode.SMSG_NEW_WORLD]);
     veteran.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
-    const instance = veteran.session.inWorld.instanceId;
+    const instance = veteran.session.character.instanceId;
     assert(instance != 0 && context.map(mapDeadmines, instance).population == 1, "in an instance of its own");
 
     assert(opcodesOf(novice.read()) == [Opcode.SMSG_DESTROY_OBJECT], "Jaina left the map");
@@ -859,17 +859,17 @@ unittest
 
     now += 3.seconds;
     runner.write(Opcode.MSG_MOVE_HEARTBEAT, moveTo(Position(20, 0, 0), MovementFlags.forward));
-    assert(runner.session.character.position.x == 20 && runner.read().length == 0, "20 yards in 3 s: fine");
+    assert(runner.session.state.position.x == 20 && runner.read().length == 0, "20 yards in 3 s: fine");
 
     runner.write(Opcode.MSG_MOVE_HEARTBEAT, moveTo(Position(400, 0, 0), MovementFlags.forward));
     const caught = runner.read();
-    assert(opcodesOf(caught) == [Opcode.MSG_MOVE_TELEPORT_ACK] && runner.session.character.position.x == 20);
+    assert(opcodesOf(caught) == [Opcode.MSG_MOVE_TELEPORT_ACK] && runner.session.state.position.x == 20);
     runner.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(7, 0, 0));
 
     // Game masters are not checked.
     auto gm = loggedIn(context, db, 8, "Jaina", Position(0, 0, 0), AccountLevel.gameMaster);
     gm.write(Opcode.MSG_MOVE_HEARTBEAT, moveTo(Position(4000, 0, 0)));
-    assert(gm.session.character.position.x == 4000);
+    assert(gm.session.state.position.x == 4000);
 }
 
 /**
@@ -902,9 +902,9 @@ unittest
     varian.write(Opcode.CMSG_GROUP_ACCEPT, null);
     assert(context.groups.of(9) !is null);
     // The group is bound by its first member to go in after it formed.
-    jaina.session.inWorld.travel.teleportTo(mapDeadmines, Position(-16, -383, 61));
+    jaina.session.character.travel.teleportTo(mapDeadmines, Position(-16, -383, 61));
     jaina.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
-    const groupCopy = jaina.session.inWorld.instanceId;
+    const groupCopy = jaina.session.character.instanceId;
     assert(context.dungeons.instanceFor(9, mapDeadmines) == groupCopy, "the group's copy");
 
     // A creature of the dungeon killed in one copy lives in the other.
@@ -935,14 +935,14 @@ unittest
     // A full copy: no way in (here a limit of one, Jaina in it).
     context.data.instanceMaxPlayers[mapDeadmines] = 1;
     varian.read();
-    assert(!varian.session.inWorld.travel.commandTeleport(mapDeadmines, Position(-16, -381, 61), groupCopy), "full");
+    assert(!varian.session.character.travel.commandTeleport(mapDeadmines, Position(-16, -381, 61), groupCopy), "full");
     assert(opcodesOf(varian.read()) == [Opcode.SMSG_TRANSFER_ABORTED]);
     context.data.instanceMaxPlayers[mapDeadmines] = 10;
 
     // Taken into another's copy (a GM's `.appear`): there, and they see each other.
-    anduin.session.inWorld.travel.commandTeleport(mapDeadmines, Position(-16, -382, 61), groupCopy);
+    anduin.session.character.travel.commandTeleport(mapDeadmines, Position(-16, -382, 61), groupCopy);
     anduin.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
-    assert(anduin.session.inWorld.instanceId == groupCopy && context.seeEachOther(7, 8));
+    assert(anduin.session.character.instanceId == groupCopy && context.seeEachOther(7, 8));
     assert(!context.seeEachOther(7, 9), "Varian is still outside");
 }
 
@@ -978,7 +978,7 @@ unittest
     assert(context.dungeons.lockedOutOfGroupRaid(7, mapMoltenCore) && !context.dungeons.lockedOutOfGroupRaid(8, mapMoltenCore));
     context.config.instanceIgnoreRaid = true; // a party may enter, for the test
     anduin.read();
-    assert(!anduin.session.inWorld.travel.commandTeleport(mapMoltenCore, Position(1, 1, 1)), "locked out");
+    assert(!anduin.session.character.travel.commandTeleport(mapMoltenCore, Position(1, 1, 1)), "locked out");
     assert(opcodesOf(anduin.read()) == [Opcode.SMSG_TRANSFER_ABORTED]);
 
     // A restart: the copies, binds and dead are read back.
@@ -1038,7 +1038,7 @@ unittest
         {
             mesh.log ~= format!"migrate %s->%s"(self, target);
             if (auto home = mesh.nodes[target].sessions.sessionOf(account))
-                if (home.state == WorldState.elsewhere)
+                if (home.worldState == WorldState.elsewhere)
                 {
                     assert(home.arrive(state));
                     return;
@@ -1076,12 +1076,12 @@ unittest
 
     // In: node 1 sends Anduin to node 2, which teleports him into a copy of its own making.
     anduin.say(".worldport 36 -16 -383 61");
-    assert(mesh.log == ["migrate 1->2"] && anduin.session.state == WorldState.elsewhere);
+    assert(mesh.log == ["migrate 1->2"] && anduin.session.worldState == WorldState.elsewhere);
     auto there = mesh.remotes[2][anduinAccount];
     there.update(1.seconds); // the arrival: the teleport, its packets through node 1 to the client
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_NEW_WORLD));
     anduin.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
-    const copy = there.inWorld.instanceId;
+    const copy = there.character.instanceId;
     assert(copy && nodes[2].dungeons.instanceMap(copy).population == 1 && nodes[1].dungeons.instanceCount == 0);
     assert(db.loadInstances().instances.canFind!(r => r.id == copy && r.map == mapDeadmines), "saved");
 
@@ -1090,8 +1090,8 @@ unittest
         => then(nodes[host].dungeons.dungeonEntryProblem(player, map, instance, gm));
     nodes[2].data.instanceMaxPlayers[mapDeadmines] = 1;
     jaina.read();
-    jaina.session.inWorld.travel.commandTeleport(mapDeadmines, Position(-16, -381, 61), copy);
-    assert(mesh.log == ["migrate 1->2"] && jaina.session.state == WorldState.inWorld, "turned away where she is");
+    jaina.session.character.travel.commandTeleport(mapDeadmines, Position(-16, -381, 61), copy);
+    assert(mesh.log == ["migrate 1->2"] && jaina.session.worldState == WorldState.inWorld, "turned away where she is");
     assert(opcodesOf(jaina.read()).canFind(Opcode.SMSG_TRANSFER_ABORTED));
     nodes[2].data.instanceMaxPlayers[mapDeadmines] = 10;
     now += 6.seconds;
@@ -1105,11 +1105,11 @@ unittest
             answer = then;
         };
         jaina.read();
-        jaina.session.inWorld.travel.commandTeleport(mapDeadmines, Position(-16, -381, 61), copy);
+        jaina.session.character.travel.commandTeleport(mapDeadmines, Position(-16, -381, 61), copy);
         assert(answer !is null);
         nodes[1].cluster.regionOwnerAround = (uint m, Position, float) => m == mapDeadmines ? ushort(3) : ushort(1);
         answer(0);
-        assert(mesh.log == ["migrate 1->2"] && jaina.session.state == WorldState.inWorld, "not to the old host");
+        assert(mesh.log == ["migrate 1->2"] && jaina.session.worldState == WorldState.inWorld, "not to the old host");
         assert(opcodesOf(jaina.read()).canFind(Opcode.SMSG_TRANSFER_ABORTED));
         nodes[1].cluster.regionOwnerAround = hosts;
         nodes[1].dungeons.askDungeonEntry = ask;
@@ -1120,11 +1120,11 @@ unittest
     foreach (prior; 1001u .. 1005u)
         assert(nodes[1].dungeons.enteredInstance(jainaAccount, prior));
     // Jaina is sent into Anduin's copy: she moves to node 2 and goes into that one.
-    jaina.session.inWorld.travel.commandTeleport(mapDeadmines, Position(-16, -381, 61), copy);
+    jaina.session.character.travel.commandTeleport(mapDeadmines, Position(-16, -381, 61), copy);
     auto hers = mesh.remotes[2][jainaAccount];
     hers.update(1.seconds);
     jaina.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
-    assert(hers.inWorld.instanceId == copy && nodes[2].dungeons.instanceMap(copy).population == 2);
+    assert(hers.character.instanceId == copy && nodes[2].dungeons.instanceMap(copy).population == 2);
     assert(nodes[2].seeEachOther(7, 8));
     assert(nodes[1].dungeons.instanceLimitReached(jainaAccount, 1005) && !nodes[1].dungeons.instanceLimitReached(jainaAccount, copy),
         "the host charged the shared account exactly once for the actual destination copy");
@@ -1132,10 +1132,10 @@ unittest
     // Out: Anduin goes back where he came in from, on node 1's ground: he moves home first and is
     // teleported there.
     anduin.say(".instance exit");
-    assert(mesh.log[$ - 1] == "migrate 2->1" && anduin.session.state == WorldState.inWorld);
+    assert(mesh.log[$ - 1] == "migrate 2->1" && anduin.session.worldState == WorldState.inWorld);
     anduin.session.update(1.seconds); // the arrival: the teleport
     anduin.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
-    assert(anduin.session.character.mapId == mapEasternKingdoms);
+    assert(anduin.session.state.mapId == mapEasternKingdoms);
 
     // `.instance info` of the copy from node 1: sent to node 2, which hosts it, and answered from there.
     {
@@ -1154,21 +1154,21 @@ unittest
         assert(lines.length >= 5 && lines[0].canFind("Instance ID:") && lines[2].canFind("Non-Raid"), "node 2 answers");
         nodes[1].cluster.gmRemote = null;
     }
-    assert(anduin.session.inWorld.instanceId == 0 && nodes[1].onlinePlayer(anduin.session.character.guid) !is null);
+    assert(anduin.session.character.instanceId == 0 && nodes[1].onlinePlayer(anduin.session.state.guid) !is null);
 
     // Jaina logs out in the dungeon; logging in again on node 1, she goes to node 2, into her copy.
     jaina.write(Opcode.CMSG_LOGOUT_REQUEST, null);
     now += 30.seconds;
     hers.update(30.seconds);
-    assert(jaina.session.state == WorldState.characterScreen);
+    assert(jaina.session.worldState == WorldState.characterScreen);
     db.moveOfflineCharacter(8, mapDeadmines, -16, -381, 61, 1581); // as she was saved (the memory database keeps no progress)
     jaina.write(Opcode.CMSG_PLAYER_LOGIN, ClientPlayerLogin(8));
     jaina.read();
-    assert(jaina.session.state == WorldState.elsewhere && jaina.session.inWorld is null,
+    assert(jaina.session.worldState == WorldState.elsewhere && jaina.session.character is null,
         "node 1 has no copy for her: she is simulated on node 2");
     jaina.session.update(1.seconds);
     assert(mesh.log[$ - 1] == "migrate 1->2");
-    assert(mesh.remotes[2][jainaAccount].inWorld.instanceId == copy, "the copy she is bound to");
+    assert(mesh.remotes[2][jainaAccount].character.instanceId == copy, "the copy she is bound to");
 }
 
 /**
@@ -1270,7 +1270,7 @@ unittest
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_INSTANCE_RESET), "reset");
     assert(context.dungeons.instanceFor(7, mapDeadmines) != first, "a new copy next time");
 
-    anduin.session.inWorld.travel.teleportTo(mapDeadmines, Position(-16, -383, 61));
+    anduin.session.character.travel.teleportTo(mapDeadmines, Position(-16, -383, 61));
     anduin.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
     anduin.read();
     anduin.write(Opcode.CMSG_RESET_INSTANCES, null);
@@ -1303,7 +1303,7 @@ unittest
     ragna.write(Opcode.CMSG_WORLD_TELEPORT, ClientWorldTeleport(0, mapMoltenCore, 1, 2, 3, 0));
     ragna.read();
     ragna.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
-    const copy = ragna.session.inWorld.instanceId;
+    const copy = ragna.session.character.instanceId;
     assert(copy && context.dungeons.instanceResetAt(copy) == reset, "its copy resets with the raid");
     const welcome = bodyOf(ragna.read(), Opcode.SMSG_RAID_INSTANCE_MESSAGE);
     assert(welcome.length == 12 && ByteReader(welcome).read!uint == 4, "welcomed");
@@ -1325,7 +1325,7 @@ unittest
     ragna.session.update(1.seconds);
     assert(opcodesOf(ragna.read()).canFind(Opcode.SMSG_TRANSFER_PENDING), "sent home");
     ragna.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
-    assert(ragna.session.character.mapId == mapEasternKingdoms);
+    assert(ragna.session.state.mapId == mapEasternKingdoms);
     context.update(clock);
     context.update(clock + 1.seconds);
     assert(context.dungeons.instanceResetAt(copy) == 0, "the copy reset");

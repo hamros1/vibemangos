@@ -220,7 +220,7 @@ mixin template ValleyAir()
                 auto r = &rescues[i];
                 if (member is null || member.team != i / 3 || r.beacon || r.supplies < wing.needed)
                     return true;
-                const p = who.character.position;
+                const p = who.state.position;
                 if ((p.x-wing.field.x)^^2 + (p.y-wing.field.y)^^2 + (p.z-wing.field.z)^^2 > 225)
                     return true;
                 if (auto made = copy.context.summonWildGameObject(who.currentMap, wing.beacon, p, 0))

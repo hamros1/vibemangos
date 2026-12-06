@@ -340,7 +340,7 @@ unittest
     // `.summon` and `.kickplayer` name a player of node 2: the command goes there, with the GM's place.
     gm.say(".summon faraway");
     assert(sentTo == 2 && sent[$ - 1].op == GmRemoteOp.summon && sent[$ - 1].target == 0x55);
-    assert(sent[$ - 1].map == gm.session.character.mapId && sent[$ - 1].gmName == "Jaina");
+    assert(sent[$ - 1].map == gm.session.state.mapId && sent[$ - 1].gmName == "Jaina");
     gm.say(".kickplayer Faraway spamming");
     assert(sent[$ - 1].op == GmRemoteOp.kick && sent[$ - 1].text == "spamming" && sent[$ - 1].gmCanKickGms);
 
@@ -369,7 +369,7 @@ unittest
     summon.x = -8945;
     summon.y = -130;
     summon.z = 83.5f;
-    target.session.inWorld.asGmTarget.gmTargeted(summon, sink, (GmRemote) {});
+    target.session.character.asGmTarget.gmTargeted(summon, sink, (GmRemote) {});
     assert(told == ["You are summoning Anduin."]);
     assert(systemMessages(target.read()) == ["You are being summoned by Jaina."]);
 
@@ -379,7 +379,7 @@ unittest
     mass.gm = 9;
     mass.text = "12";
     mass.x = -8945;
-    target.session.inWorld.asGmTarget.gmTargeted(mass, sink, (GmRemote) {});
+    target.session.character.asGmTarget.gmTargeted(mass, sink, (GmRemote) {});
     assert(opcodesOf(target.read()) == [Opcode.SMSG_SUMMON_REQUEST]);
 
     // `.appear`: the target's place goes back to the GM's node.
@@ -388,8 +388,8 @@ unittest
     appear.gm = 9;
     appear.gmName = "Jaina";
     GmRemote back;
-    target.session.inWorld.asGmTarget.gmTargeted(appear, sink, (GmRemote m) { back = m; });
-    assert(back.op == GmRemoteOp.appearAt && back.target == 9 && back.map == target.session.character.mapId);
+    target.session.character.asGmTarget.gmTargeted(appear, sink, (GmRemote m) { back = m; });
+    assert(back.op == GmRemoteOp.appearAt && back.target == 9 && back.map == target.session.state.mapId);
 
     // A kick: the world text goes everywhere, and the player goes.
     GmRemote kick;
@@ -397,6 +397,6 @@ unittest
     kick.gmName = "Jaina";
     kick.text = "testing";
     elsewhere = null;
-    target.session.inWorld.asGmTarget.gmTargeted(kick, sink, (GmRemote) {});
-    assert(elsewhere == [Opcode.SMSG_MESSAGECHAT] && target.session.state != WorldState.inWorld);
+    target.session.character.asGmTarget.gmTargeted(kick, sink, (GmRemote) {});
+    assert(elsewhere == [Opcode.SMSG_MESSAGECHAT] && target.session.worldState != WorldState.inWorld);
 }

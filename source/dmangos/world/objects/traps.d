@@ -78,16 +78,16 @@ final class Traps
         {
             import dmangos.scripting.api : TrapSprung;
 
-            if (objectScripts.raiseObject(trap, map, TrapSprung(EntityRef(session.character.guid))))
+            if (objectScripts.raiseObject(trap, map, TrapSprung(EntityRef(session.state.guid))))
                 return;
         }
         // A trap with a script is asked first (one only its creature springs refuses players).
-        if (trap.behaviour && objectScripts.gameObjectUsed(trap, map, session.character.guid))
+        if (trap.behaviour && objectScripts.gameObjectUsed(trap, map, session.state.guid))
             return;
         const spent = trap.springTrapCharge(env.unixTime, spell != 0);
         if (spell == 0)
             return;
-        session.spells.castTriggeredAt(spell, session.character.guid);
+        session.spells.castTriggeredAt(spell, session.state.guid);
         if (spent)
             map.gameObjectUsedUp(trap);
     }
@@ -98,7 +98,7 @@ final class Traps
         import dmangos.world.combat.relations : isFriend, Relating;
 
         auto session = cast(Character) who;
-        if (session is null || session.character is null || !session.player.alive)
+        if (session is null || session.state is null || !session.player.alive)
             return null;
         const faction = env.clientData.factionTemplates.lookup(trap.template_.faction);
         if (faction !is null && isFriend(Relating(0, faction, false, 0, 0, true), session.relating, env.clientData))

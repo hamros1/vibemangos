@@ -126,7 +126,7 @@ struct ArenaResults
             world.guildWriter.after(() {
                 foreach (low; members)
                     if (auto session = world.onlinePlayer(world.playerGuid(low)))
-                        if (session.character !is null)
+                        if (session.state !is null)
                             session.deliver(stats);
             });
         });

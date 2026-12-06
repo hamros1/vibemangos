@@ -254,7 +254,7 @@ unittest
     tickTo(1000);
 
     const during = Position(152, 11, 41, 0.25f);
-    assert(rider.session.character.position == during, "stationary rider followed the platform replica");
+    assert(rider.session.state.position == during, "stationary rider followed the platform replica");
     assert(opcodesOf(witness.read()).canFind(Opcode.MSG_MOVE_HEARTBEAT), "the rider's position was sent to observers");
     Position localPose;
     float maxSpeed;
@@ -270,12 +270,12 @@ unittest
     dismount.position = during;
     sendMove(dismount);
     tickTo(1500);
-    assert(rider.session.character.position == during, "the elevator does not carry a player after they step off");
+    assert(rider.session.state.position == during, "the elevator does not carry a player after they step off");
     move.position = during;
     move.transportOffset = Position(99, 99, 99);
     sendMove(move);
     tickTo(1900);
-    assert(rider.session.character.position == during, "an offset inconsistent with the reported position cannot move a rider");
+    assert(rider.session.state.position == during, "an offset inconsistent with the reported position cannot move a rider");
 
     originalOwnsHome = false;
     owner.map(0).release((ulong cell) => cell == home);

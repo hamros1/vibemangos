@@ -1943,7 +1943,7 @@ unittest
     keeper.values.set!UNIT_FIELD_MAXDAMAGE(3.0f);
     keeper.values.set!UNIT_FIELD_MAXHEALTH(500u);
     keeper.values.set!UNIT_FIELD_HEALTH(500u);
-    const myGuid = anduin.session.character.guid;
+    const myGuid = anduin.session.state.guid;
 
     void tick(int ms)
     {
@@ -1958,7 +1958,7 @@ unittest
     tick(50);
     assert(keeper.ai.inCombat && keeper.ai.currentVictim == myGuid && keeper.ai.threatOf(myGuid) >= 0);
     assert(keeper.values.get!UNIT_FIELD_TARGET == myGuid);
-    const healthBefore = anduin.session.character.values.get!UNIT_FIELD_HEALTH;
+    const healthBefore = anduin.session.state.values.get!UNIT_FIELD_HEALTH;
     ushort[] seen;
     foreach (_; 0 .. 40)
     {
@@ -1966,8 +1966,8 @@ unittest
         seen ~= opcodesOf(anduin.read());
     }
     assert(seen.canFind(Opcode.SMSG_AI_REACTION) && seen.canFind(Opcode.SMSG_ATTACKSTART));
-    assert(anduin.session.character.values.get!UNIT_FIELD_HEALTH < healthBefore, "its swings land on the player");
-    assert(anduin.session.character.values.get!UNIT_FIELD_FLAGS & UnitFlags.inCombat);
+    assert(anduin.session.state.values.get!UNIT_FIELD_HEALTH < healthBefore, "its swings land on the player");
+    assert(anduin.session.state.values.get!UNIT_FIELD_FLAGS & UnitFlags.inCombat);
 
     // Every swing it takes is threat.
     assert(keeper.ai.threatOf(myGuid) > 0);
@@ -1986,14 +1986,14 @@ unittest
     enum uint players = 1, monsters = 8;
     auto jaina = loggedIn(context, db, 8, "Jaina", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     jaina.read();
-    const humans = jaina.session.character.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+    const humans = jaina.session.state.values.get!UNIT_FIELD_FACTIONTEMPLATE;
     context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
         [[humans, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, monsters, 0, players, 0, 0, 0,
         0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
     keeper.factionTemplate = context.client.factionTemplates.lookup(14);
     context.data.creatureTemplates.edit(creatureInnkeeper).detection = 20;
     jaina.write(Opcode.MSG_MOVE_HEARTBEAT, moveTo(Position(-8949.5f, -132, 83.53f, 1.97f)));
-    assert(keeper.ai.inCombat && keeper.ai.currentVictim == jaina.session.character.guid, "attacked on sight");
+    assert(keeper.ai.inCombat && keeper.ai.currentVictim == jaina.session.state.guid, "attacked on sight");
 }
 
 /// Attacked, a creature calls its allies near it for help; they come a moment and a half later.
@@ -2021,7 +2021,7 @@ unittest
 
     // Both monsters of one faction, three yards apart; the trainer would not notice the player itself.
     enum uint players = 1, monsters = 8;
-    const humans = anduin.session.character.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+    const humans = anduin.session.state.values.get!UNIT_FIELD_FACTIONTEMPLATE;
     context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
         [[humans, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 1, monsters, monsters, players, 0, 0,
         0, 0, 0, 0, 0, 0]]), "FactionTemplate.dbc"); // monsters that answer a call for help (as faction 16 does)
@@ -2046,7 +2046,7 @@ unittest
     assert(keeper.ai.inCombat && !trainer.ai.inCombat, "the call takes a moment");
     foreach (_; 0 .. 4)
         tick(500);
-    assert(trainer.ai.inCombat && trainer.ai.currentVictim == anduin.session.character.guid, "the ally came");
+    assert(trainer.ai.inCombat && trainer.ai.currentVictim == anduin.session.state.guid, "the ally came");
 }
 
 /**
@@ -2076,7 +2076,7 @@ unittest
     keeper.values.set!UNIT_FIELD_LEVEL(1u);
     keeper.values.set!UNIT_FIELD_MAXHEALTH(500u);
     keeper.values.set!UNIT_FIELD_HEALTH(500u);
-    auto me = anduin.session.inWorld;
+    auto me = anduin.session.character;
 
     void tick(int ms)
     {
@@ -2144,7 +2144,7 @@ unittest
     context.data.creatureTemplates.edit(creatureInnkeeper).regenerateStats |= 8; // its mana regenerates
     keeper.values.set!UNIT_FIELD_MAXPOWER1(1000u);
     keeper.values.set!UNIT_FIELD_POWER1(0u);
-    keeper.ai.attackedBy(anduin.session.inWorld.unit, map);
+    keeper.ai.attackedBy(anduin.session.character.unit, map);
     assert(keeper.ai.inCombat);
     keeper.ai.regenerate(map, 5000);
     assert(keeper.values.get!UNIT_FIELD_POWER1 == 50, format!"a twentieth in combat: %s"(keeper.values.get!UNIT_FIELD_POWER1));

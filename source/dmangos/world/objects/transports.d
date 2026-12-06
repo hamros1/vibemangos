@@ -564,7 +564,7 @@ unittest
     ashore.read();
 
     // Aboard, three yards along its deck: the client says so in a movement packet, as a real one does.
-    auto me = cast(Player) sailor.session.character;
+    auto me = cast(Player) sailor.session.state;
     {
         import dmangos.bytes : ByteWriter;
 
