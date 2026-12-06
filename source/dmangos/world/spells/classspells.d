@@ -155,6 +155,16 @@ ExclusiveKind exclusiveKind(const(SpellInfo)* spell) pure nothrow @safe
     }
 }
 
+/// Seed of Corruption's ranks (2.4.3's one, 3.3.5a's three) and their explosions.
+private static immutable uint[2][] seedBursts = [[27_243, 27_285]]
+    ~ (isWotlk ? cast(uint[2][]) [[47_835, 47_833], [47_836, 47_834]] : null);
+
+/// The explosion of a Seed of Corruption rank (`spell`); 0: not one.
+uint seedBurstOf(uint spell) pure nothrow @safe
+{
+    return isTbc ? rankSpell(seedBursts, spell) : 0;
+}
+
 /// The spell of `table` for `rank` (a rank of a talent or spell, as CMaNGOS lists them); 0 if none.
 uint rankSpell(const(uint[2])[] table, uint rank) pure nothrow @nogc @safe
 {
@@ -936,8 +946,22 @@ final class ClassRules
                 return true;
             }
         static if (imported!"dmangos.clientversion".isWotlk)
+        {
             if (spell.effect[i] == SpellEffect.scriptEffect && scalingMount(spell))
                 return true;
+            // 3.3.5a's Penance: "Launches a volley of holy light at the target, causing ... damage to an enemy, or
+            // ... healing to an ally" (its tooltip): its rank's damage channel at an enemy, its heal channel else
+            // (each rank's pair the channels whose periodic effect triggers the rank's bolt).
+            static immutable uint[3][] penance = [[47_540, 47_758, 47_757], [53_005, 53_001, 52_986],
+                [53_006, 53_002, 52_987], [53_007, 53_003, 52_988]];
+            foreach (ref r; penance)
+                if (spell.id == r[0])
+                {
+                    if (target)
+                        castCustom(hostileTo(target) ? r[1] : r[2], targetGuid);
+                    return true;
+                }
+        }
         switch (cast(SpellFamily) spell.casting.spellFamilyName)
         {
         case SpellFamily.mage:
@@ -1317,6 +1341,8 @@ final class ClassRules
             enum uint arcaneBlast = 30451, arcaneBlastStack = 36032;
             if (spell.id == arcaneBlast)
                 castCustom(arcaneBlastStack, me.player.guid);
+            if (hit.length)
+                lightningOverload(spell, hit[0]);
         }
         if (hit.length)
         {
@@ -1613,6 +1639,9 @@ final class ClassRules
         import dmangos.world.creatures.creature : TempSpawnType;
 
         enum uint curseOfDoom = 603, doomEffect = 18662;
+        static if (isTbc)
+            if (seedBurstOf(aura.spell.id))
+                return seedBurst(UnitRef.of(target, me.map), aura.spell.id, true);
         if (aura.spell.id != curseOfDoom || me.player is null || !me.player.alive || uniform!"[]"(0, 100, me.map.random) <= 95)
             return;
         const effect = env.worldData.spells.spell(doomEffect);
@@ -2551,6 +2580,53 @@ final class ClassRules
         enum vampiricHeal = 15290;
         castCustom(benefit.spell, me.player.guid, benefit.spell == vampiricHeal || benefit.spell == vampiricTouchMana
             ? CustomValues.first(benefit.amount) : CustomValues.init);
+    }
+
+    /// 2.4.3's Lightning Overload's second spells: each Lightning Bolt and Chain Lightning rank's (the same rank,
+    /// half its amount, of 45284-45302).
+    private static immutable uint[2][] overloadSpells = [[403, 45_284], [529, 45_286], [548, 45_287], [915, 45_288],
+        [943, 45_289], [6041, 45_290], [10_391, 45_291], [10_392, 45_292], [15_207, 45_293], [15_208, 45_294],
+        [25_448, 45_295], [25_449, 45_296], [421, 45_297], [930, 45_298], [2860, 45_299], [10_605, 45_300],
+        [25_439, 45_301], [25_442, 45_302]];
+
+    /**
+     * 2.4.3's Lightning Overload: "Gives your Lightning Bolt and Chain Lightning spells a $s1% chance to cast a
+     * second, similar spell on the same target at no additional cost that causes half damage and no threat" (its
+     * tooltip): a roll at each cast, the second at its first target.
+     */
+    private void lightningOverload(const(SpellInfo)* spell, ulong target)
+    {
+        import std.random : uniform01;
+
+        const second = rankSpell(overloadSpells, spell.id);
+        if (!second)
+            return;
+        static immutable uint[] talent = [30_675, 30_678, 30_679, 30_680, 30_681];
+        foreach (rank; talent)
+            if (auto aura = me.player.auras.find(rank))
+            {
+                if (uniform01(me.map.random) * 100 < aura.amount[0])
+                    castCustom(second, target);
+                return;
+            }
+    }
+
+    /**
+     * Seed of Corruption: "When the target takes $s2 total damage or dies, the seed will inflict $27285s1 Shadow
+     * damage to all other enemies within $27285a1 yards of the target" (its tooltip): its rank's explosion around
+     * `target` (its place, if it died), the target itself spared (`excludedAreaTarget`).
+     */
+    package(dmangos.world) void seedBurst(UnitRef target, uint seed, bool died)
+    {
+        const burst = seedBurstOf(seed);
+        const spell = burst ? env.worldData.spells.spell(burst) : null;
+        if (spell is null || !target || me.player is null || !me.player.alive)
+            return;
+        const at = target.position;
+        auto targets = SpellTargets(died ? TargetFlags.destLocation : TargetFlags.unit | TargetFlags.destLocation,
+            died ? 0 : target.combatGuid);
+        targets.dest = [at.x, at.y, at.z];
+        castCustom(spell, targets, CustomValues.init);
     }
 
     /// 3.3.5a's Hot Streak: its spells' crits in a row.

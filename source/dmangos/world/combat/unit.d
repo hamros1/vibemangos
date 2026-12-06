@@ -682,6 +682,15 @@ private void creatureDamaged(UnitRef attacker, UnitRef victim, uint damage, cons
         foreach (aura; creature.auras.interruptedBy(AuraInterrupt.damage))
             if (creature.auras.list.canFind!(a => a is aura))
                 creature.loseAura(aura, map);
+        static if (imported!"dmangos.clientversion".isTbc) // a player's Seed of Corruption, its damage counted
+            foreach (aura; creature.auras.list.dup)
+                if (imported!"dmangos.world.spells.classspells".seedBurstOf(aura.spell.id))
+                    if (auto by = map.unit(aura.caster))
+                        if (by.kind == UnitKind.player && (aura.amount[1] -= damage) <= 0)
+                        {
+                            creature.loseAura(aura, map);
+                            by.session.classRules.seedBurst(UnitRef.of(creature, map), aura.spell.id, false);
+                        }
         foreach (aura; creature.auras.list.dup)
         {
             if (!aura.charges || blow.school >= 7)

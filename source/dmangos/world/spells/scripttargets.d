@@ -15,10 +15,13 @@ import dmangos.world.spells : SpellInfo;
 import dmangos.world.combat.unit : UnitRef;
 import dmangos.world.data.worlddata : SpellScriptObject, SpellTarget, WorldData;
 
-/// Intimidating Shout's selected enemy cowers; only the surrounding enemies flee.
+/// The unit an area spell spares: Intimidating Shout's selected enemy cowers, only the surrounding enemies flee.
 package(dmangos.world) ulong excludedAreaTarget(uint spell, size_t effect, ulong primary) pure nothrow @nogc @safe
 {
-    return spell == 5246 && effect != 0 ? primary : 0;
+    import std.algorithm.comparison : among;
+
+    // Intimidating Shout's fear spares its target; Seed of Corruption's explosion "all other enemies" (its tooltip)
+    return (spell == 5246 && effect != 0) || spell.among(27_285, 47_833, 47_834) ? primary : 0;
 }
 
 /// Activate-object animation slots 0 through 3 are encoded as actions 1 through 4.

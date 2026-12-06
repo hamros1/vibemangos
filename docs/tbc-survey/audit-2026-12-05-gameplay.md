@@ -71,7 +71,9 @@ Fixed:
   Molten Fury, Soul Leech, Master of Subtlety, Kill Command, Seal of Vengeance's and Seal of Blood's procs and
   their judgements (31804 by Holy Vengeance's stacks; 31898 and its cost: 2.21's seals), Tree of Life's party aura,
   Vampiric Touch's party mana (34919, of the priest's shadow damage to its target), Mangle's 30% more to Shred and
-  bleeds. The heal
+  bleeds, Aspect of the Viper's mana (scaled by the mana missing: our reading of its tooltip), Lightning Overload,
+  Seed of Corruption's explosion (on a creature; a seeded player's damage is not counted yet). The 2.4.3 guards'
+  script names (3.3: seven of 107). The heal
   and the bloom are their holder's casts (the cores cast them as the shaman's and the druid's).
 
 - 3.2 in part, in world PvP's cluster service beside the Eastern Plaguelands' towers, each capture point by its own
