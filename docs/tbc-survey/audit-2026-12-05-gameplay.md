@@ -78,8 +78,10 @@ Fixed:
   by the one struck, so the priest's one-target rule holds only for the first). Earth Shield's heal and Lifebloom's
   bloom are their holder's casts (the cores cast them as the shaman's and the druid's).
 
-- 3.3 in part: the draenei's, blood elves' and Shattrath's guards (seven of the 107 script names; the Aldor and
-  Scryer guards don't banish the other order's players). 1.5's command 51 (14 rows) changes a CMaNGOS formation's
+- 3.3 in part: the draenei's, blood elves' and Shattrath's guards (the Aldor and Scryer guards don't banish the
+  other order's players); the towns' air force (`npc_air_force_bots`, 618 spawns: alarm bots, guard posts and trip
+  wires call flying guards on a player their side is at war with; pairs and numbers the cores' estimate). Eight of
+  the 107 script names. 1.5's command 51 (14 rows) changes a CMaNGOS formation's
   shape or spread; ours are fixed by `spawn_group_formation`, so it stays open.
 
 - 3.2 in part, in world PvP's cluster service beside the Eastern Plaguelands' towers, each capture point by its own
