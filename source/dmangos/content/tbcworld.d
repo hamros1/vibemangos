@@ -169,3 +169,105 @@ unittest
     assert(AirForceBot.postOf(2614).guard == 15_241 && AirForceBot.postOf(22_126).kind == AirForceBot.Kind.alarm);
     assert(AirForceBot.postOf(1) is null);
 }
+
+/**
+ * The draenei survivors of Ammen Vale ("Rescue the Survivors!", 9283): lying hurt (35046) they ask a player near
+ * for help, at most every 20 seconds; healed by Gift of the Naaru (28880: the quest counts the cast itself), one
+ * stands, glows (28630), thanks the player five seconds on (or says nothing, one time in seven), and runs off to the
+ * crash site. The ranges, times, texts and the place are the cores' estimate (ScriptDevAI's `npc_draenei_survivor`).
+ */
+@creature("npc_draenei_survivor")
+struct DraeneiSurvivor
+{
+    // own timers: a rescue scene's pauses, not abilities in a fight
+    enum Step : ubyte { helpAgain, thank }
+    enum uint hurt = 35_046, giftOfTheNaaru = 28_880, healed = 28_630;
+    enum int firstHelp = -1_001_225, firstThanks = -1_001_221; // (four asking, six thanking: down from these)
+
+    static immutable Area[] areas = [around("help", 25, outOfCombat: true)];
+    Watched!areas watched;
+    Schedule!Step steps;
+    bool saved;
+    EntityRef healer;
+
+    void on(ref CreatureContext me, Arrived!"help" e)
+    {
+        if (saved || steps.pending(Step.helpAgain))
+            return;
+        me.say(firstHelp + cast(int) me.random(4), e.unit);
+        steps.after(Step.helpAgain, 20.seconds);
+    }
+
+    void on(ref CreatureContext me, const ref SpellHit e)
+    {
+        if (e.spell != giftOfTheNaaru || saved)
+            return;
+        saved = true;
+        healer = e.caster;
+        me.standState(StandState.stand);
+        me.castSelf(healed, true);
+        steps.after(Step.thank, 5.seconds);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        if (step != Step.thank)
+            return;
+        me.removeAura(me.self, hurt);
+        if (const pick = me.random(7)) // (one time in seven, nothing)
+            me.say(firstThanks + cast(int) pick - 1, healer);
+        me.moveTo(Location(-4115.054f, -13_754.83f, 73.509f), 1, true);
+        me.despawn(10_000);
+    }
+}
+
+/**
+ * A webbed creature of Bloodmyst Isle: cut down, it frees one of the expedition's researchers (17681, a third of
+ * the time, and its credit to a player who freed it) or one of thirty creatures of the isle, gone 25 seconds out of
+ * a fight. The lists and odds are the cores' estimate (ScriptDevAI's `mob_webbed_creature`).
+ */
+@creature("mob_webbed_creature")
+struct WebbedCreature
+{
+    enum uint researcher = 17_681;
+    static immutable uint[] beasts = [17_322, 17_661, 17_496, 17_522, 17_340, 17_352, 17_333, 17_524, 17_654,
+        17_348, 17_339, 17_345, 17_353, 17_336, 17_550, 17_330, 17_701, 17_321, 17_325, 17_320, 17_683, 17_342,
+        17_715, 17_334, 17_341, 17_338, 17_337, 17_346, 17_344, 17_327];
+
+    void on(ref CreatureContext me, const ref Died e)
+    {
+        if (me.random(3) == 0)
+        {
+            me.summon(researcher, me.location, 25_000);
+            if (e.killer.isPlayer)
+                me.killCredit(e.killer, researcher);
+        }
+        else
+            me.summon(beasts[me.random(cast(uint) beasts.length)], me.location, 25_000);
+    }
+}
+
+/**
+ * A Netherweb victim of Terokkar Forest: cut down by a player on "Taken in the Night" (10873), it frees a warrior
+ * (22459, a quarter of the time, and its credit) or one of six creatures, gone in a minute. The odds and lists are
+ * the cores' estimate (ScriptDevAI's `mob_netherweb_victim`).
+ */
+@creature("mob_netherweb_victim")
+struct NetherwebVictim
+{
+    enum uint takenInTheNight = 10_873, freedWarrior = 22_459;
+    static immutable uint[] victims = [18_470, 16_805, 21_242, 18_452, 22_482, 21_285];
+
+    void on(ref CreatureContext me, const ref Died e)
+    {
+        if (!e.killer.isPlayer || me.questStatus(e.killer, takenInTheNight) != QuestProgress.incomplete)
+            return;
+        if (me.random(4) == 0)
+        {
+            me.summon(freedWarrior, me.location, 60_000);
+            me.killCredit(e.killer, freedWarrior);
+        }
+        else
+            me.summon(victims[me.random(cast(uint) victims.length)], me.location, 60_000);
+    }
+}
