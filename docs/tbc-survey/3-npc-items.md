@@ -1,6 +1,6 @@
 # 2.4.3 survey, slice 3: NPCs, quests, items, economy on the wire
 
-Repo state read: HEAD `ae9fcbfc` (2026-12-02). References downloaded to
+Repo state read: HEAD `0685cc0f` (2026-12-02). References downloaded to
 `scratchpad/tbc3/{tbc,classic,oregon}/` (CMaNGOS-tbc master, CMaNGOS-classic master, OregonCore master).
 Unless a line says otherwise, the "2.4.3" layout is CMaNGOS-tbc and OregonCore agrees with it.
 

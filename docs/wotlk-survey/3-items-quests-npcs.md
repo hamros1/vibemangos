@@ -1,7 +1,7 @@
 # 3.3.5a survey 3: items, quests, NPC services
 
 What the `-version=ClientWotlk` build sends or reads in this area against what the 3.3.5a client expects. Everything
-here is still 2.4.3's layout (`isTbc`) unless noted. Survey of 2026-12-03, at `19e93a68` plus the uncommitted
+here is still 2.4.3's layout (`isTbc`) unless noted. Survey of 2026-12-03, at `bdd7d6ec` plus the uncommitted
 gossip-quest edits in `protocol/npc.d`, `protocol/quest.d` and `world/character/questhandlers.d`.
 
 **Sources.** **D** = baaronz/decomp, the 3.3.5a client decompilation (paths under `WoW/Source/`; most handlers are in

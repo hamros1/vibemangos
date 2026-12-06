@@ -1,6 +1,6 @@
 # Slice B: 1.12 world assumptions that are false in 2.4.3
 
-Read-only audit of world/, protocol/, auth/, cluster/, data/ (HEAD bfca49e1 plus the uncommitted working tree).
+Read-only audit of world/, protocol/, auth/, cluster/, data/ (HEAD f05f41ed plus the uncommitted working tree).
 2.4.3 values come from the 2.4.3 DBC files (read with a small Python reader), TBC-DB (`tbcmangos`), and CMaNGOS-tbc
 (Player.cpp, DBCStores.cpp, SpellMgr.cpp, DBCStructure.h, BattleGround.h, Creature.cpp).
 

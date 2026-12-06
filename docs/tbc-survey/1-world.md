@@ -1,6 +1,6 @@
 # 2.4.3 survey, slice 1: movement and the world
 
-Repo state: HEAD `ae9fcbfc`. The references were downloaded to `scratchpad/w1/`: CMaNGOS-tbc and CMaNGOS-classic
+Repo state: HEAD `0685cc0f`. The references were downloaded to `scratchpad/w1/`: CMaNGOS-tbc and CMaNGOS-classic
 (`tbc_*`, `cl_*`: Unit.cpp/.h, Object.h, MovementHandler, packet_builder, MoveSplineFlag.h, TaxiHandler, Taxi.cpp,
 Player.cpp/.h, WorldSession.cpp, Weather.cpp/.h, QueryHandler, Creature.cpp/.h, Corpse, GameObject, DynamicObject,
 ObjectGuid.h, SpellAuras, SpellEffects, Opcodes.h/.cpp) and OregonCore (`or_*`: Object.cpp, MovementHandler,

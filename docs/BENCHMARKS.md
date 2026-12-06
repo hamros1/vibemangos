@@ -531,7 +531,7 @@ under load any more (gdb fails, "Recursive internal problem"), so the next step 
 
 Release builds keep array bounds checks (`-boundscheck=on`, `dub.json`'s `release-fast`): `-release` alone dropped
 them outside `@safe` code, so an index out of bounds was memory corruption instead of an error. Two release builds of
-`53c96797`, with and without the checks, alternated twice on a quiet machine (`tools/harness/bench.sh`, 500 bots):
+`68dfe302`, with and without the checks, alternated twice on a quiet machine (`tools/harness/bench.sh`, 500 bots):
 
 | Scenario | Loop busy without | Loop busy with | Tick avg without | Tick avg with |
 |---|---|---|---|---|
