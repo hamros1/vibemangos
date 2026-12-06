@@ -597,6 +597,33 @@ package(dmangos.world):
 
     static if (imported!"dmangos.clientversion".isTbc)
     /// 2.4.3's and 3.3.5a's client asks for every mark in sight (as it logs in, and as its quests change).
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        /// 3.3.5a: the map areas of quests in the log (`quest_poi`), 25 at most as the client asks.
+        @Handles(Opcode.CMSG_QUEST_POI_QUERY, WorldState.inWorld)
+        void handleQuestPoiQuery(const imported!"dmangos.protocol.quest".ClientQuestPoiQuery request)
+        {
+            import std.algorithm.comparison : min;
+            import dmangos.world.data.worlddata : QuestPoi;
+
+            enum maxAsked = 25;
+            const(QuestPoi)[] poisOf(uint quest)
+            {
+                const pois = quest in env.worldData.questPois;
+                return pois is null ? null : *pois;
+            }
+            me.deliver(imported!"dmangos.protocol.quest".questPoiResponse(
+                request.quests[0 .. min($, maxAsked)], &poisOf));
+        }
+
+        /// 3.3.5a: every quest the character has handed in (an addon's question).
+        @Handles(Opcode.CMSG_QUERY_QUESTS_COMPLETED, WorldState.inWorld)
+        void handleQueryQuestsCompleted()
+        {
+            me.deliver(imported!"dmangos.protocol.quest".questsCompleted(me.player.questsRewarded()));
+        }
+    }
+
     @Handles(Opcode.CMSG_QUESTGIVER_STATUS_MULTIPLE_QUERY, WorldState.inWorld)
     void handleQuestgiverStatusMultipleQuery()
     {
@@ -1160,6 +1187,17 @@ package(dmangos.world):
         if (quest.charTitleId) // (2.4.3: a title, `CharTitles.dbc`'s)
             if (const title = env.clientData.charTitles.lookup(quest.charTitleId))
                 honor.learnTitle(title.bitIndex);
+        static if (imported!"dmangos.clientversion".isWotlk) // (a Death Knight's talent points)
+            if (quest.rewTalents && me.player.data.classId == imported!"dmangos.world.core.defines".deathKnight)
+            {
+                me.player.values.set!PLAYER_CHARACTER_POINTS1(me.player.values.get!PLAYER_CHARACTER_POINTS1
+                    + quest.rewTalents);
+                import dmangos.world.character.talenthandlers : glyphsOf, talentRanks;
+
+                me.deliver(imported!"dmangos.protocol.spell".talentsInfo( // its talent frame's points
+                    me.player.values.get!PLAYER_CHARACTER_POINTS1, talentRanks(env.clientData, me.player),
+                    glyphsOf(me.player)));
+            }
         // 2.4.3: honor, its honorable kills' worth at the player's level (CMaNGOS-tbc `RewardQuest`)
         const honorGiven = honorOf(quest);
         if (honorGiven)

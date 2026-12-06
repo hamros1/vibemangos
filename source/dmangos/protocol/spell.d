@@ -186,6 +186,20 @@ Packet spellFailurePacket(ulong caster, uint spell, SpellCastResult result)
     return Packet(Opcode.SMSG_SPELL_FAILURE, w.data.dup);
 }
 
+/**
+ * An interrupted or failed cast as those around see it: `SMSG_SPELL_FAILURE`, and in 3.3.5a `SMSG_SPELL_FAILED_OTHER`
+ * too, the packet its client stops another's cast bar by (survey 2 #10; TrinityCore 3.3.5 `Spell::SendInterrupted`
+ * sends both, alike).
+ */
+Packet[] spellFailurePackets(ulong caster, uint spell, SpellCastResult result)
+{
+    auto failure = spellFailurePacket(caster, spell, result);
+    static if (imported!"dmangos.clientversion".isWotlk)
+        return [failure, Packet(Opcode.SMSG_SPELL_FAILED_OTHER, failure.body_.dup)];
+    else
+        return [failure];
+}
+
 /// `SMSG_SPELLNONMELEEDAMAGELOG`
 Packet nonMeleeDamageLog(ulong target, ulong attacker, uint spell, uint damage, uint school, uint absorb, int resist,
     bool periodic, uint blocked, bool crit)

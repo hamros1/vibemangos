@@ -250,6 +250,7 @@ def quest_columns():
         # Honor as that many honorable kills' worth at the player's level (TrinityCore's `RewardKillHonor`); its
         # group size.
         'reward_honorable_kills': 'ROUND(q.RewardKillHonor)', 'suggested_players': 'q.SuggestedGroupNum',
+        'reward_talents': 'q.RewardTalents',
     }
     for i in range(1, 5):
         columns.update({
@@ -1044,6 +1045,55 @@ def spell_clicks(db, source, target):
         f'AND t.npc_entry NOT IN (SELECT creature_def_id FROM {target}.spell_click)')
 
 
+def discoveries(db, source, target):
+    """TrinityCore's discoveries (`skill_discovery_template`) of the recipes TARGET has none of, with the skill value
+    each needs (3.3.5a's Northrend research)."""
+    add(db, source, target, 'skill_discovery', {
+        'spell_id': 't.spellId', 'required_spell': 't.reqSpell', 'chance': 't.chance',
+        'required_skill_value': 't.reqSkillValue'},
+        f'{source}.skill_discovery_template t', f't.spellId NOT IN (SELECT spell_id FROM {target}.skill_discovery)')
+
+
+def quest_pois(db, source, target):
+    """TrinityCore's quest map points of interest (`quest_poi`, `quest_poi_points`) of the quests TARGET has and has
+    none of."""
+    add(db, source, target, 'quest_poi', {
+        'quest_id': 't.QuestID', 'id': 't.id', 'objective_index': 't.ObjectiveIndex', 'map_id': 't.MapID',
+        'world_map_area_id': 't.WorldMapAreaId', 'floor': 't.Floor', 'priority': 't.Priority', 'flags': 't.Flags'},
+        f'{source}.quest_poi t', f't.QuestID IN (SELECT id FROM {target}.quest) '
+        f'AND t.QuestID NOT IN (SELECT quest_id FROM {target}.quest_poi)')
+    add(db, source, target, 'quest_poi_point', {
+        'quest_id': 't.QuestID', 'poi_id': 't.Idx1', 'idx': 't.Idx2', 'x': 't.X', 'y': 't.Y'},
+        f'{source}.quest_poi_points t', f't.QuestID IN (SELECT id FROM {target}.quest) '
+        f'AND t.QuestID NOT IN (SELECT quest_id FROM {target}.quest_poi_point)')
+
+
+def death_knights(db, source, target):
+    """3.3.5a's Death Knights (class 6), whom TBC-DB has no rows for: TrinityCore's start in Acherus by race, its
+    skills of the class (a row of several classes, ours as the class's own), and its action bars. Their spells come
+    from those skills (`SkillLineAbility`), their gear from `CharStartOutfit.dbc`; their talent points from their quests
+    (`quest.reward_talents`)."""
+    death_knight = 6
+    add(db, source, target, 'player_create', {
+        'race': 't.race', 'class': 't.class', 'map': 't.map', 'zone': 't.zone', 'x': 't.position_x',
+        'y': 't.position_y', 'z': 't.position_z', 'orientation': 't.orientation'},
+        f'{source}.playercreateinfo t', f't.class = {death_knight} AND (t.race, t.class) NOT IN '
+        f'(SELECT race, class FROM {target}.player_create)', 'player_create (Death Knights)')
+    add(db, source, target, 'player_create_skill', {
+        'race_mask': 't.raceMask', 'class_mask': str(1 << (death_knight - 1)), 'skill': 't.skill', 'step': 't.rank',
+        'note': "LEFT(IFNULL(t.comment, ''), 255)"},
+        f'{source}.playercreateinfo_skills t', f't.classMask & {1 << (death_knight - 1)} AND t.skill NOT IN '
+        f'(SELECT skill FROM {target}.player_create_skill WHERE class_mask & {1 << (death_knight - 1)})',
+        'player_create_skill (Death Knights)')
+    add(db, source, target, 'player_create_action', {
+        'race': 't.race', 'class': 't.class', 'button': 't.button', 'action': 't.action', 'type': 't.type'},
+        f'{source}.playercreateinfo_action t', f't.class = {death_knight} AND (t.race, t.class) NOT IN '
+        f'(SELECT race, class FROM {target}.player_create_action)', 'player_create_action (Death Knights)')
+    # The talent points their quests give, on the quests TARGET has already.
+    db.run(f'UPDATE {target}.quest d JOIN {source}.quest_template q ON q.ID = d.id SET d.reward_talents = q.RewardTalents '
+           'WHERE q.RewardTalents > 0')
+
+
 # The tables of levels, replaced whole by TrinityCore's (3.3.5a's go to level 80, and its experience differs from
 # 2.4.3's below 70 as well): ours, theirs, our columns from theirs.
 LEVELS = (('player_xp_for_level', 'player_xp_for_level', {'level': 'Level', 'xp_for_next_level': 'Experience'}),
@@ -1531,9 +1581,9 @@ def travel_only(args):
 
 
 def fill_only(args):
-    """`--fill-only SOURCE TARGET -- MARIADB ...`: into a TARGET made already (before migrations 14 to 16), what those
-    added: the creatures' kill credits, the prospecting, milling and spell loot lists, the spell clicks. A loot row with
-    a condition stays out (a full import makes the conditions)."""
+    """`--fill-only SOURCE TARGET -- MARIADB ...`: into a TARGET made already (before migrations 14 to 17), what those
+    added: the creatures' kill credits, the prospecting, milling and spell loot lists, the spell clicks, the
+    discoveries; and the Death Knights' start. A loot row with a condition stays out (a full import makes the conditions)."""
     if len(args) < 4 or args[2] != '--':
         sys.exit(__doc__)
     source, target, client = args[0], args[1], args[3:]
@@ -1551,6 +1601,9 @@ def fill_only(args):
                  f"(SELECT loot_id FROM {target}.loot WHERE source = '{ours}')")
     db.run(f'DROP TABLE {target}.trinity_condition')
     spell_clicks(db, source, target)
+    discoveries(db, source, target)
+    death_knights(db, source, target)
+    quest_pois(db, source, target)
 
 
 def behavior_only(args):
@@ -1667,6 +1720,9 @@ def main():
     gossip(db, source, target)
     area_spells(db, source, target)
     spell_clicks(db, source, target)
+    discoveries(db, source, target)
+    death_knights(db, source, target)
+    quest_pois(db, source, target)
     travel(db, source, target)
     behavior(db, source, target)
     levels(db, source, target)

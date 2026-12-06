@@ -80,6 +80,8 @@ TABLES = [
         dict(name='spell_id', sql='int(10) unsigned', key=True, default=None, null=False, src=['spellId']),
         dict(name='required_spell', sql='int(10) unsigned', key=True, default='0', null=False, src=['reqSpell']),
         dict(name='chance', sql='float', key=False, default='0', null=False, src=['chance']),
+        dict(name='required_skill_value', sql='smallint(5) unsigned', key=False, default='0', null=False,
+             src=['reqSkillValue'], since=17),
     ]),
     # 2.4.3's specialists' extra yields: a craft makes up to `max_count` more, by its chance in percent, for one who knows
     # `required_specialization` (Elixir Master, Potion Master, Transmutation Master).
@@ -98,6 +100,23 @@ TABLES = [
         dict(name='spell_id', sql='int(10) unsigned', key=True, default=None, null=False, src=['spell_id']),
         dict(name='cast_flags', sql='tinyint(3) unsigned', key=False, default='0', null=False, src=['cast_flags']),
         dict(name='user_type', sql='smallint(5) unsigned', key=False, default='0', null=False, src=['user_type']),
+    ]),
+    dict(name='quest_poi', upstream='trinity_quest_poi', since=19, columns=[
+        dict(name='quest_id', sql='int(10) unsigned', key=True, default=None, null=False, src=['QuestID']),
+        dict(name='id', sql='int(10) unsigned', key=True, default=None, null=False, src=['id']),
+        dict(name='objective_index', sql='int(11)', key=False, default='0', null=False, src=['ObjectiveIndex']),
+        dict(name='map_id', sql='int(10) unsigned', key=False, default='0', null=False, src=['MapID']),
+        dict(name='world_map_area_id', sql='int(10) unsigned', key=False, default='0', null=False, src=['WorldMapAreaId']),
+        dict(name='floor', sql='int(10) unsigned', key=False, default='0', null=False, src=['Floor']),
+        dict(name='priority', sql='int(10) unsigned', key=False, default='0', null=False, src=['Priority']),
+        dict(name='flags', sql='int(10) unsigned', key=False, default='0', null=False, src=['Flags']),
+    ]),
+    dict(name='quest_poi_point', upstream='trinity_quest_poi_points', since=19, columns=[
+        dict(name='quest_id', sql='int(10) unsigned', key=True, default=None, null=False, src=['QuestID']),
+        dict(name='poi_id', sql='int(10) unsigned', key=True, default=None, null=False, src=['Idx1']),
+        dict(name='idx', sql='int(10) unsigned', key=True, default=None, null=False, src=['Idx2']),
+        dict(name='x', sql='int(11)', key=False, default='0', null=False, src=['X']),
+        dict(name='y', sql='int(11)', key=False, default='0', null=False, src=['Y']),
     ]),
     dict(name='creature_ai_event', upstream='creature_ai_scripts', columns=[
         dict(name='id', sql='int(10) unsigned', key=True, default=None, null=False, src=['id']),
@@ -1134,6 +1153,7 @@ TABLES = [
              src=['RewHonorableKills'], since=11),
         dict(name='suggested_players', sql='int(10) unsigned', key=False, default='0', null=False,
              src=['SuggestedPlayers'], since=11),
+        dict(name='reward_talents', sql='tinyint(3) unsigned', key=False, default='0', null=False, src=[], since=18),
     ]),
     dict(name='quest_area_trigger', upstream='areatrigger_involvedrelation', columns=[
         dict(name='area_trigger_id', sql='mediumint(8) unsigned', key=True, default='0', null=False, src=['id']),

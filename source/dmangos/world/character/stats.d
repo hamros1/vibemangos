@@ -229,6 +229,10 @@ struct AuraMods
     float offHandDamage = 1;     /// `MOD_OFFHAND_DAMAGE_PCT`
     float[3] attackTime = 1;     /// haste and slows by `AttackType` (`AuraSet.attackTimeFactor`)
     float armorFromIntellect = 0; /// `MOD_RESISTANCE_OF_STAT_PERCENT` (Arcane Resilience): percent of intellect as armor
+    float[5] attackPowerOfStat = 0; /// `MOD_ATTACK_POWER_OF_STAT_PERCENT` (268): percent of each stat as melee attack power
+    float[5] rangedAttackPowerOfStat = 0; /// `MOD_RANGED_ATTACK_POWER_OF_STAT_PERCENT` (212): ditto, ranged
+    float armorPerAttackPower = 0; /// 3.3.5a's `MOD_ATTACK_POWER_OF_ARMOR` (285): a melee attack power point for each so much armor
+    float rangedAttackPowerTotal = 1; /// `MOD_RANGED_ATTACK_POWER_PCT` (167: Trueshot Aura)
     int[combatRatings] ratings;  /// 2.4.3's `MOD_RATING` (189), by `CombatRating`
 }
 
@@ -340,10 +344,19 @@ out (result; result.maxHealth >= 1, "a living character has at least one health 
 
     // Attack power and damage
     // (Gear's attack power counts as the auras' does: TrinityCore's `ITEM_MOD_ATTACK_POWER`, a `TOTAL_VALUE` modifier)
+    // (a stat's share and armor's: TrinityCore 3.3.5 `UpdateAttackPowerAndDamage`, the cores' estimate of the order)
+    float[2] fromStats = 0;
+    foreach (i; 0 .. 5)
+    {
+        fromStats[0] += result.stats[i] * input.auras.attackPowerOfStat[i] / 100;
+        fromStats[1] += result.stats[i] * input.auras.rangedAttackPowerOfStat[i] / 100;
+    }
+    if (input.auras.armorPerAttackPower > 0)
+        fromStats[0] += result.resistances[0] / input.auras.armorPerAttackPower;
     result.attackPower = cast(int)((meleeAttackPower(input.classId, input.level, result.stats, input.form) + input.auras.attackPower
-        + gearAttackPower[0] + feralAttackPower(input)) * input.auras.attackPowerTotal);
-    result.rangedAttackPower = cast(int)(rangedAttackPower(input.classId, input.level, result.stats)
-        + input.auras.rangedAttackPower + gearAttackPower[1]);
+        + gearAttackPower[0] + feralAttackPower(input) + fromStats[0]) * input.auras.attackPowerTotal);
+    result.rangedAttackPower = cast(int)((rangedAttackPower(input.classId, input.level, result.stats)
+        + input.auras.rangedAttackPower + gearAttackPower[1] + fromStats[1]) * input.auras.rangedAttackPowerTotal);
     foreach (type; EnumMembers!AttackType)
         weaponDamage(input, type, result);
     return result;

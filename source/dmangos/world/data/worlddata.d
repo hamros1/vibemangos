@@ -37,6 +37,16 @@ import dmangos.world.objects : HighGuid, makeGuid, temporaryCounterStart;
 import dmangos.world.character.quests : AreaSpell, QuestData, QuestPhaseState, QuestSpawnPhase;
 import dmangos.world.spells : SpellData;
 
+/// 3.3.5a's area of a quest on the world map (`quest_poi`): its objective (-1 where it is handed in), where, and its
+/// outline in world coordinates (`quest_poi_point`).
+struct QuestPoi
+{
+    uint id;
+    int objectiveIndex;
+    uint mapId, worldMapAreaId, floor, priority, flags;
+    int[2][] points;
+}
+
 /// The `item_template` fields the character screen and character creation use.
 struct ItemTemplate
 {
@@ -221,6 +231,7 @@ struct SkillDiscovery
     uint spell;
     uint requiredSpell;
     float chance;
+    uint requiredSkillValue; /// 3.3.5a's: the craft's skill at least this (0: any)
 }
 
 /// A `skill_extra_item` row: up to `maxCount` more of a craft's item, by `chance` percent, for one who knows
@@ -725,6 +736,7 @@ final class WorldData
     uint[2][uint] killCredits;                      /// `creature_def.kill_credit_*`: the kinds a kill counts as too
     bool[uint] prismaticEnchantments;               /// 3.3.5a: the enchantments that add a socket (type 8)
     uint[3][][uint] spellClicks;                    /// `spell_click`, by creature: spell, cast flags, user type
+    QuestPoi[][uint] questPois;                     /// 3.3.5a's `quest_poi` with its points, by quest
     WaypointStore waypoints;                        /// `creature_movement` and `creature_movement_template`
     PoolChooser pools;                              /// `pool_*`: which pooled spawns are up now (null: none pooled)
     EventAiData eventAi;                            /// `creature_ai_scripts`, by creature entry
@@ -1094,8 +1106,8 @@ final class WorldData
         if (!world.query!("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() "
                 ~ "AND table_name = 'skill_discovery'")()[0].get!uint(0))
             return; // (a world database from before migration 0012)
-        foreach (row; world.query!"SELECT spell_id, required_spell, chance FROM skill_discovery"())
-            skillDiscoveries ~= SkillDiscovery(row.get!uint(0), row.get!uint(1), row.get!float(2));
+        foreach (row; world.query!"SELECT spell_id, required_spell, chance, required_skill_value FROM skill_discovery"())
+            skillDiscoveries ~= SkillDiscovery(row.get!uint(0), row.get!uint(1), row.get!float(2), row.get!uint(3));
         foreach (row; world.query!"SELECT spell_id, required_specialization, chance, max_count FROM skill_extra_item"())
             skillExtraItems[row.get!uint(0)] = SkillExtraItem(row.get!uint(1), row.get!float(2), row.get!uint(3));
         if (skillDiscoveries.length || skillExtraItems.length)
@@ -1786,9 +1798,41 @@ final class WorldData
             killCredits[row.get!uint(0)] = [row.get!uint(1), row.get!uint(2)];
     }
 
-    /// `spell_click`: what clicking a creature casts.
+    /**
+     * 3.3.5a's client cache version (`SMSG_CLIENTCACHE_VERSION`): the client drops what it cached of items, creatures
+     * and objects when it differs from the last it was told. From how many there are of each, so a world database with
+     * more or fewer of them clears the cache; one whose rows only changed does not.
+     */
+    uint clientCacheVersion() const
+    {
+        uint hash = 2_166_136_261; // FNV-1a
+        foreach (n; [items.length, creatureTemplates.length, gameObjectTemplates.length])
+            foreach (k; 0 .. 4)
+                hash = (hash ^ cast(uint)((n >> (k * 8)) & 0xFF)) * 16_777_619;
+        return hash ? hash : 1;
+    }
+
+    /// 3.3.5a's `quest_poi` and `quest_poi_point`: each quest's areas on the world map, with their outlines.
+    void loadQuestPois(MySqlConnection world)
+    {
+        static if (imported!"dmangos.clientversion".isWotlk)
+        {
+            foreach (row; world.query!("SELECT quest_id, id, objective_index, map_id, world_map_area_id, floor, "
+                    ~ "priority, flags FROM quest_poi ORDER BY quest_id, id")())
+                questPois.require(row.get!uint(0), null) ~= QuestPoi(row.get!uint(1), row.get!int(2), row.get!uint(3),
+                    row.get!uint(4), row.get!uint(5), row.get!uint(6), row.get!uint(7));
+            foreach (row; world.query!"SELECT quest_id, poi_id, x, y FROM quest_poi_point ORDER BY quest_id, poi_id, idx"())
+                if (auto pois = row.get!uint(0) in questPois)
+                    foreach (ref poi; *pois)
+                        if (poi.id == row.get!uint(1))
+                            poi.points ~= [row.get!int(2), row.get!int(3)];
+        }
+    }
+
+    /// `spell_click`: what clicking a creature casts; and 3.3.5a's quest map areas (`loadQuestPois`).
     void loadSpellClicks(MySqlConnection world)
     {
+        loadQuestPois(world);
         foreach (row; world.query!"SELECT creature_def_id, spell_id, cast_flags, user_type FROM spell_click"())
             spellClicks.require(row.get!uint(0), null) ~= [row.get!uint(1), row.get!uint(2), row.get!uint(3)];
     }

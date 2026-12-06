@@ -256,6 +256,14 @@ final class CharacterStatements
     }
 
     /// Races of the account's characters on this realm, in table order.
+    ubyte[2][] characterClassLevels(uint accountId)
+    {
+        ubyte[2][] all;
+        foreach (row; characters.query!"SELECT class, level FROM characters WHERE account = ?"(accountId))
+            all ~= [row.get!ubyte(0), row.get!ubyte(1)];
+        return all;
+    }
+
     ubyte[] characterRaces(uint accountId)
     {
         return characters.query!"SELECT race FROM characters WHERE account = ?"(accountId)
@@ -1167,6 +1175,13 @@ final class CharacterStatements
     {
         return characters.query!"SELECT 1 FROM character_social WHERE guid = ? AND friend = ? AND flags & 2"(player,
             other).length > 0;
+    }
+
+    /// See `WorldDatabase.saveAppearance`.
+    void saveAppearance(uint player, uint playerBytes, uint playerBytes2)
+    {
+        characters.execute!"UPDATE characters SET playerBytes = ?, playerBytes2 = ? WHERE guid = ?"(playerBytes,
+            playerBytes2, player);
     }
 
     /// See `WorldDatabase.saveTalentReset`.

@@ -56,6 +56,7 @@ enum SpellFamily : uint
     paladin = 10,
     shaman = 11,
     potion = 13,
+    deathKnight = 15, /// 3.3.5a's
 }
 
 /// A cast's own amounts for its effects (`CastCustomSpell`'s base points): `values[i]` for each effect with its bit in
@@ -829,9 +830,57 @@ final class ClassRules
             return paladinDummy(spell, i, target, value);
         case SpellFamily.shaman:
             return flametongue(spell, target, value);
+        case SpellFamily.deathKnight:
+            return imported!"dmangos.clientversion".isWotlk && deathKnightDummy(spell, i, target, value);
         default:
             return false;
         }
+    }
+
+    /**
+     * 3.3.5a's Death Knight. Death Coil (its family flag 0x2000): its amount as shadow damage at an enemy (47632),
+     * half again as much healing on an undead friend (47633: a creature of type 6, or a player in Lichborne) (the
+     * spell's tooltip; TrinityCore 3.3.5 `spell_dk_death_coil`). Death Grip (49576): the target pulled to the
+     * Death Knight (its 49575, a jump to the caster: the cores' estimate; a creature rushes there and attacks it).
+     */
+    private bool deathKnightDummy(const(SpellInfo)* spell, size_t i, UnitRef target, int value)
+    {
+        enum ulong deathCoilFlag = 0x2000;
+        enum uint deathCoilDamage = 47632, deathCoilHeal = 47633, deathGrip = 49576, deathGripJump = 49575,
+            lichborne = 49039, creatureTypeUndead = 6;
+        if (!target || spell.effect[i] != SpellEffect.dummy)
+            return false;
+        if (spell.id == deathGrip)
+        {
+            if (target.combatGuid == me.player.guid || !target.alive)
+                return true;
+            if (target.kind == UnitKind.player)
+            {
+                import dmangos.world.objects.updatefields : UNIT_FIELD_BOUNDINGRADIUS;
+
+                const contact = me.player.values.get!UNIT_FIELD_BOUNDINGRADIUS
+                    + target.session.player.values.get!UNIT_FIELD_BOUNDINGRADIUS;
+                target.session.pulledToward(me.player.position, contact, 20);
+            }
+            else if (target.kind == UnitKind.creature)
+                if (const jump = env.worldData.spells.spell(deathGripJump))
+                {
+                    target.creature.ai.bind(me.map);
+                    target.creature.ai.chargeAt(jump, me.map.unit(me.player.guid));
+                }
+            return true;
+        }
+        if (!(spell.casting.spellFamilyFlags & deathCoilFlag))
+            return false;
+        if (hostileTo(target))
+            castCustom(deathCoilDamage, target.combatGuid, CustomValues([value, 0, 0], 0b1));
+        else
+        {
+            auto auras = aurasOf(target);
+            if (target.fighter.creatureType == creatureTypeUndead || (auras !is null && auras.find(lichborne) !is null))
+                castCustom(deathCoilHeal, target.combatGuid, CustomValues([value * 3 / 2, 0, 0], 0b1));
+        }
+        return true;
     }
 
     /// Judgement, Holy Shock, Judgement of Command, Holy Light, Flash of Light.

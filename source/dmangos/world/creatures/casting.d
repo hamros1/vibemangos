@@ -407,7 +407,7 @@ mixin template CreatureCasting()
         import dmangos.cluster.protocol : AreaDamage;
         import dmangos.world.core.context : WorldContext;
         import dmangos.world.spells.casting : SpellCastResult;
-        import dmangos.protocol.spell : spellFailurePacket;
+        import dmangos.protocol.spell : spellFailurePacket, spellFailurePackets;
 
         auto spell = channelSpell;
         if (spell is null)
@@ -448,7 +448,8 @@ mixin template CreatureCasting()
                             AreaDamage(caster: me.guid, target: guid, spell: spell.id, map: map_.id,
                                 instance: map_.instanceId, creatureCast: true, namedCreature: true,
                                 channelled: true, channelUpdate: true, channelToken: channelToken));
-            world_.sendToObservers(me.guid, spellFailurePacket(me.guid, spell.id, SpellCastResult.interrupted));
+            foreach (packet; spellFailurePackets(me.guid, spell.id, SpellCastResult.interrupted))
+                world_.sendToObservers(me.guid, packet);
         }
         world_.flushCreature(me);
         if (!cancelled && channelToken)
@@ -885,7 +886,7 @@ mixin template CreatureCasting()
     void interruptCast(int lockMs = 0)
     {
         import dmangos.world.spells.casting : SpellCastResult;
-        import dmangos.protocol.spell : spellFailurePacket;
+        import dmangos.protocol.spell : spellFailurePacket, spellFailurePackets;
 
         auto current = casting_ is null ? channelSpell : casting_;
         if (current is null)
@@ -895,7 +896,8 @@ mixin template CreatureCasting()
         if (channelSpell !is null)
             return finishCreatureChannel(true);
         if (world_ !is null)
-            world_.sendToObservers(me.guid, spellFailurePacket(me.guid, casting_.id, SpellCastResult.interrupted));
+            foreach (packet; spellFailurePackets(me.guid, casting_.id, SpellCastResult.interrupted))
+                world_.sendToObservers(me.guid, packet);
         casting_ = null;
     }
 
@@ -1365,7 +1367,7 @@ mixin template CreatureCasting()
     /// `go`'s first phase: a channel at a named creature aimed at it (the one selected, or the nearest), and begun; false if it may not go.
     private bool aimChannel(ref CreatureGo s)
     {
-        import dmangos.protocol.spell : spellFailurePacket;
+        import dmangos.protocol.spell : spellFailurePacket, spellFailurePackets;
         import dmangos.world.spells.casting : SpellCastResult;
         import dmangos.world.spells.scripttargets : namedCreatureEntry, nearestNamedCreature;
 
@@ -1380,7 +1382,8 @@ mixin template CreatureCasting()
                     channelTarget = spellTarget(target);
                     if (!validChannelTarget(spell, channelEffect, channelTarget, context))
                     {
-                        world_.sendToObservers(me.guid, spellFailurePacket(me.guid, spell.id, SpellCastResult.badTargets));
+                        foreach (packet; spellFailurePackets(me.guid, spell.id, SpellCastResult.badTargets))
+                            world_.sendToObservers(me.guid, packet);
                         return false;
                     }
                 }
@@ -1400,7 +1403,7 @@ mixin template CreatureCasting()
     /// A missile channel begun, or a target on another node sent its part of the spell (and the area effects there); false if it may not go.
     private bool sendRemotePrimary(ref CreatureGo s)
     {
-        import dmangos.protocol.spell : spellFailurePacket;
+        import dmangos.protocol.spell : spellFailurePacket, spellFailurePackets;
         import dmangos.world.spells.casting : SpellCastResult;
         import dmangos.world.spells.damage : creatureTargetInRange;
 
@@ -1432,7 +1435,8 @@ mixin template CreatureCasting()
                     if (!sentTarget && !sentArea)
                     {
                         if (takeMana)
-                            world_.sendToObservers(me.guid, spellFailurePacket(me.guid, spell.id, SpellCastResult.outOfRange));
+                            foreach (packet; spellFailurePackets(me.guid, spell.id, SpellCastResult.outOfRange))
+                                world_.sendToObservers(me.guid, packet);
                         return false;
                     }
                 }

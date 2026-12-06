@@ -10,6 +10,7 @@ import dmangos.protocol.packet : Packet;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.session.packets : GossipQuestItem;
 import dmangos.world.character.quests : Quest, questFlagHiddenRewards, questObjectives, questRewardChoices, questRewards;
+import dmangos.world.data.worlddata : QuestPoi;
 
 private enum isTbc = imported!"dmangos.clientversion".isTbc;
 
@@ -660,4 +661,64 @@ struct ClientQuestLogSwapQuest
 struct ClientQuestLogRemoveQuest
 {
     ubyte slot;
+}
+
+/// 3.3.5a's `CMSG_QUEST_POI_QUERY`: the quests whose map areas the client lacks (it asks for 25 at most).
+struct ClientQuestPoiQuery
+{
+    @LengthPrefix!uint uint[] quests;
+}
+
+/**
+ * 3.3.5a's `SMSG_QUEST_POI_QUERY_RESPONSE`: each quest asked, and its areas (`quest_poi`): id, objective (-1 where
+ * it is handed in), map, world map area, floor, priority, flags, then its outline's points (baaronz/decomp
+ * `CGQuestLog::HandlePOIQueryResponse`). A quest with none has a count of 0.
+ */
+Packet questPoiResponse(const(uint)[] quests, scope const(QuestPoi)[] delegate(uint quest) poisOf)
+{
+    ByteWriter w;
+    w.put(cast(uint) quests.length);
+    foreach (quest; quests)
+    {
+        const pois = poisOf(quest);
+        w.put(quest);
+        w.put(cast(uint) pois.length);
+        foreach (ref poi; pois)
+        {
+            w.put(poi.id);
+            w.put(poi.objectiveIndex);
+            w.put(poi.mapId);
+            w.put(poi.worldMapAreaId);
+            w.put(poi.floor);
+            w.put(poi.priority);
+            w.put(poi.flags);
+            w.put(cast(uint) poi.points.length);
+            foreach (point; poi.points)
+            {
+                w.put(point[0]);
+                w.put(point[1]);
+            }
+        }
+    }
+    return Packet(Opcode.SMSG_QUEST_POI_QUERY_RESPONSE, w.data);
+}
+
+/// 3.3.5a's `SMSG_QUERY_QUESTS_COMPLETED_RESPONSE`: the quests handed in, a count and their ids (the cores' estimate,
+/// TrinityCore 3.3.5 `HandleQueryQuestsCompleted`).
+Packet questsCompleted(const(uint)[] quests)
+{
+    ByteWriter w;
+    w.put(cast(uint) quests.length);
+    foreach (quest; quests)
+        w.put(quest);
+    return Packet(Opcode.SMSG_QUERY_QUESTS_COMPLETED_RESPONSE, w.data);
+}
+
+unittest
+{
+    const poi = QuestPoi(0, -1, 0, 23, 0, 0, 1, [[2148, -5252]]);
+    const(QuestPoi)[] of(uint quest) { return quest == 1 ? [poi] : null; }
+    const packet = questPoiResponse([1, 2], &of);
+    assert(packet.body_.length == 4 + (8 + 7 * 4 + 4 + 8) + 8);
+    assert(questsCompleted([5, 6]).body_ == [2, 0, 0, 0, 5, 0, 0, 0, 6, 0, 0, 0]);
 }

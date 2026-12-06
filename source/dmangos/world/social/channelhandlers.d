@@ -88,6 +88,14 @@ package(dmangos.world):
         channelCommand(ChannelOp.list, request.channel);
     }
 
+    /// 2.4.3: the chat options' channel pane asks for a channel's members as `CMSG_CHANNEL_LIST` does (TrinityCore
+    /// 3.3.5 `HandleChannelDisplayListQuery`, the same list).
+    @Handles(Opcode.CMSG_CHANNEL_DISPLAY_LIST, WorldState.inWorld)
+    void handleChannelDisplayList(const ClientChannelName request)
+    {
+        channelCommand(ChannelOp.list, request.channel);
+    }
+
     /// 2.4.3: how many are on a channel (CMaNGOS-tbc `HandleGetChannelMemberCount`).
     @Handles(Opcode.CMSG_GET_CHANNEL_MEMBER_COUNT, WorldState.inWorld)
     void handleGetChannelMemberCount(const ClientChannelName request)

@@ -711,6 +711,19 @@ final class Player : InventoryOwner
             return 0;
     }
 
+    /**
+     * The whole points of skill (a weapon's, defense) rating `cr` gives: 3.3.5a's client takes `int(pct - 0.5)`
+     * (baaronz/decomp Player_C.cpp), so its sheet and the server agree; before it, the whole part.
+     */
+    uint ratingPoints(CombatRating cr) const
+    {
+        const bonus = ratingBonus(cr);
+        static if (imported!"dmangos.clientversion".isWotlk)
+            return bonus > 0.5f ? cast(uint)(bonus - 0.5f) : 0;
+        else
+            return cast(uint) bonus;
+    }
+
     /// 2.4.3: the ratings a fight reads: hit, weapon and defense skill, expertise (its rating's points and the
     /// `MOD_EXPERTISE` auras of the main hand's weapon, a quarter percent each), resilience (CMaNGOS-tbc
     /// `UpdateRating`, `UpdateExpertise`, `GetExpertisePercent`).
@@ -730,10 +743,10 @@ final class Player : InventoryOwner
         {
             f.meleeHitRating = ratingBonus(hitMelee); // (ranged hit rating its own: a scope's)
             f.rangedHitRating = ratingBonus(hitRanged);
-            f.weaponSkill[0] += cast(uint)(ratingBonus(weaponSkill) + ratingBonus(weaponSkillMainhand));
-            f.weaponSkill[1] += cast(uint)(ratingBonus(weaponSkill) + ratingBonus(weaponSkillOffhand));
-            f.weaponSkill[2] += cast(uint)(ratingBonus(weaponSkill) + ratingBonus(weaponSkillRanged));
-            f.defenseSkill += cast(uint) ratingBonus(defenseSkill);
+            f.weaponSkill[0] += ratingPoints(weaponSkill) + ratingPoints(weaponSkillMainhand);
+            f.weaponSkill[1] += ratingPoints(weaponSkill) + ratingPoints(weaponSkillOffhand);
+            f.weaponSkill[2] += ratingPoints(weaponSkill) + ratingPoints(weaponSkillRanged);
+            f.defenseSkill += ratingPoints(defenseSkill);
             f.expertise = expertisePoints(equipmentSlotMainhand) * 0.25f;
             f.offHandExpertise = expertisePoints(equipmentSlotOffhand) * 0.25f;
             f.resilience = [ratingBonus(critTakenMelee), ratingBonus(critTakenRanged), ratingBonus(critTakenSpell)];
@@ -948,7 +961,7 @@ final class Player : InventoryOwner
         return changed;
     }
 
-    private double energyFraction = 0, rageFraction = 0; // `regeneratePowerSmoothly`'s parts of a point
+    private double energyFraction = 0, rageFraction = 0, runicFraction = 0; // `regeneratePowerSmoothly`'s parts
 
     /**
      * 3.3.5a's energy and rage over `milliseconds`, at every update: 10 energy a second, and out of combat 12.5 rage
@@ -963,10 +976,17 @@ final class Player : InventoryOwner
         changed |= regenerateFraction(Power.energy, 10.0 * energyRate * powerRegenFactor(Power.energy) * milliseconds
             / 1000, energyFraction);
         if (inCombat)
-            rageFraction = 0;
+            rageFraction = runicFraction = 0;
         else
+        {
             changed |= regenerateFraction(Power.rage, -12.5 * rageLoss * powerRegenFactor(Power.rage) * milliseconds
                 / 1000, rageFraction);
+            // A Death Knight's runic power: 1.5 a second lost (15 tenths; TrinityCore 3.3.5's 30 each two seconds,
+            // the cores' estimate)
+            if (data.classId == imported!"dmangos.world.core.defines".deathKnight)
+                changed |= regenerateFraction(cast(Power) imported!"dmangos.world.core.defines".runicPower,
+                    -15.0 * milliseconds / 1000, runicFraction);
+        }
         return changed;
     }
 
@@ -1096,7 +1116,7 @@ final class Player : InventoryOwner
     {
         const before = world.classStats(data.classId, data.level), beforeStats = world.levelStats(data.race,
             data.classId, data.level);
-        const earnedBefore = talentPointsForLevel(data.level);
+        const earnedBefore = talentPointsEarned(data.level, world);
         const spentTalents = earnedBefore - min(earnedBefore, values[PLAYER_CHARACTER_POINTS1]);
         const xp = data.level == level ? values[PLAYER_XP] : 0;
 
@@ -1109,7 +1129,7 @@ final class Player : InventoryOwner
         computeDerived(world);
         setPlayerFields(world, client);
         updateSkillsForLevel(client);
-        const earned = talentPointsForLevel(level);
+        const earned = talentPointsEarned(level, world);
         values.set!PLAYER_CHARACTER_POINTS1(earned > spentTalents ? earned - spentTalents : 0);
 
         const after = world.classStats(data.classId, level),
@@ -1487,6 +1507,13 @@ private:
         foreach (uint type; 0 .. 3)
             input.auras.attackTime[type] = auras.attackTimeFactor(type);
         input.auras.armorFromIntellect = auras.totalByMiscMask(AuraType.modResistanceOfStatPercent, 1); // armor only
+        foreach (int i; 0 .. 5)
+        {
+            input.auras.attackPowerOfStat[i] = auras.totalByMisc(AuraType.modAttackPowerOfStatPercent, i);
+            input.auras.rangedAttackPowerOfStat[i] = auras.totalByMisc(AuraType.modRangedAttackPowerOfStatPercent, i);
+        }
+        input.auras.armorPerAttackPower = auras.total(AuraType.modAttackPowerOfArmor);
+        input.auras.rangedAttackPowerTotal = auras.multiplier(AuraType.modRangedAttackPowerPct);
         static if (imported!"dmangos.clientversion".isTbc) // 2.4.3's `MOD_RATING`: its ratings a bit each in its misc value
             foreach (cr; 0 .. combatRatings)
                 input.auras.ratings[cr] = auras.totalByMiscMask(AuraType.modRating, 1 << cr) + gmRatingBonus;
@@ -1715,16 +1742,16 @@ private:
             c.auraDodge += ratingBonus(dodge);
             c.auraParry += ratingBonus(parry);
             c.auraBlock += ratingBonus(block);
-            c.defenseSkill += cast(uint) ratingBonus(defenseSkill);
+            c.defenseSkill += ratingPoints(defenseSkill);
             static if (imported!"dmangos.clientversion".isWotlk)
             {
                 c.dodgeFromRating = ratingBonus(dodge);
                 c.parryFromRating = ratingBonus(parry);
-                c.defenseFromRating = cast(uint) ratingBonus(defenseSkill);
+                c.defenseFromRating = ratingPoints(defenseSkill);
                 c.baseAgility = world.levelStats(data.race, data.classId, data.level).stats[Stat.agility];
             }
-            c.mainHandSkill += cast(uint)(ratingBonus(weaponSkill) + ratingBonus(weaponSkillMainhand));
-            c.rangedSkill += cast(uint)(ratingBonus(weaponSkill) + ratingBonus(weaponSkillRanged));
+            c.mainHandSkill += ratingPoints(weaponSkill) + ratingPoints(weaponSkillMainhand);
+            c.rangedSkill += ratingPoints(weaponSkill) + ratingPoints(weaponSkillRanged);
         }
         return c;
     }
@@ -1850,6 +1877,17 @@ private:
             v.set!UNIT_FIELD_MAXPOWER1(i, stats.maxPower[i]);
             v.set!UNIT_FIELD_POWER1(i, min(power[i], stats.maxPower[i]));
         }
+        static if (imported!"dmangos.clientversion".isWotlk)
+            if (data.classId == imported!"dmangos.world.core.defines".deathKnight)
+            {
+                // Its six runes (power 5: their count, as TrinityCore 3.3.5 keeps it at 8, the cores' estimate) and
+                // 100 runic power (1000 tenths), which empties out of combat.
+                enum uint runes = 5, runicPower = imported!"dmangos.world.core.defines".runicPower;
+                v.set!UNIT_FIELD_MAXPOWER1(runes, 8);
+                v.set!UNIT_FIELD_POWER1(runes, 8);
+                v.set!UNIT_FIELD_MAXPOWER1(runicPower, 1000);
+                v.set!UNIT_FIELD_POWER1(runicPower, min(v.get!UNIT_FIELD_POWER1(runicPower), 1000));
+            }
         v.set!UNIT_FIELD_BASE_HEALTH(stats.baseHealth);
         v.set!UNIT_FIELD_BASE_MANA(stats.baseMana);
         // Stats are whole numbers on the wire: UNIT_FIELD_STAT* are integer fields, and the float bonus
@@ -1946,6 +1984,32 @@ private:
         }
     }
 
+    /// The quests this player has handed in: those loaded, and those since (`questStatus`), in order.
+    public uint[] questsRewarded() const
+    {
+        import std.algorithm.sorting : sort;
+
+        bool[uint] rewarded = data.rewardedQuests.dup;
+        foreach (ref q; questStatus.byValue)
+            if (q.rewarded)
+                rewarded[q.quest] = true;
+        auto ids = rewarded.keys;
+        ids.sort();
+        return ids;
+    }
+
+    /// The talent points this player has earned at `level`: its level's, and a Death Knight's from its quests.
+    public uint talentPointsEarned(uint level, const WorldData world) const
+    {
+        uint fromQuests;
+        static if (imported!"dmangos.clientversion".isWotlk)
+            if (data.classId == imported!"dmangos.world.core.defines".deathKnight)
+                foreach (id; questsRewarded())
+                    if (const quest = world.quests.quest(id))
+                        fromQuests += quest.rewTalents;
+        return talentPointsForLevel(level, data.classId, fromQuests);
+    }
+
     /// The spellbook, unspent talent points, free professions and proficiencies.
     void setSpells(const ref KnownAbilities abilities, const WorldData world, const ClientData client)
     {
@@ -1973,16 +2037,31 @@ private:
 
         // Free talent points: those the level earned less those spent.
         const spent = talentRanks.byValue.sum;
-        const earned = talentPointsForLevel(data.level);
+        const earned = talentPointsEarned(data.level, world);
         values.set!PLAYER_CHARACTER_POINTS1(earned > spent ? earned - spent : 0);
         values.set!PLAYER_CHARACTER_POINTS2(abilities.freePrimaryProfessions);
     }
 }
 
-/// The talent points a character of `level` has earned: one per level from 10 on.
-package uint talentPointsForLevel(uint level) pure nothrow @nogc @safe
+/**
+ * The talent points a character of `level` has earned: one per level from 10 on. 3.3.5a's Death Knight (`classId`):
+ * one per level from 56 on, and those its quests gave (`questTalents`) (patch 3.0.2; TrinityCore 3.3.5
+ * `Player::InitTalentForLevel`).
+ */
+package uint talentPointsForLevel(uint level, ubyte classId = 0, uint questTalents = 0) pure nothrow @nogc @safe
 {
+    import dmangos.world.core.defines : deathKnight, deathKnightLevel;
+
+    if (imported!"dmangos.clientversion".isWotlk && classId == deathKnight)
+        return (level > deathKnightLevel ? level - deathKnightLevel : 0) + questTalents;
     return level < 10 ? 0 : level - 9;
+}
+
+unittest
+{
+    assert(talentPointsForLevel(55) == 46 && talentPointsForLevel(9) == 0);
+    static if (imported!"dmangos.clientversion".isWotlk)
+        assert(talentPointsForLevel(58, 6, 10) == 13 && talentPointsForLevel(55, 6) == 0);
 }
 
 unittest

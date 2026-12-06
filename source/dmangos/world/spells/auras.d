@@ -1017,6 +1017,45 @@ struct AuraSet
         return false;
     }
 
+    /**
+     * 3.3.5a's `SPELL_AURA_MOD_DAMAGE_FROM_CASTER` (271: Haunt, the hunter's Noxious Stings): the factor (1: none) by
+     * which `caster`'s own auras of it here raise the damage of its `spell`, each whose class mask takes it (TrinityCore
+     * 3.3.5 `SpellDamageBonusDone`, the cores' estimate).
+     */
+    float fromCasterFactor(ulong caster, const ref SpellInfo spell) const
+    {
+        import dmangos.world.spells.modifiers : affects;
+
+        enum modDamageFromCaster = 271;
+        float factor = 1;
+        foreach (aura; list)
+            if (aura.caster == caster)
+                foreach (i; 0 .. 3)
+                    if ((aura.effects & (1 << i)) && aura.type(i) == modDamageFromCaster && affects(aura, i, spell))
+                        factor *= 1 + aura.amount[i] / 100.0f;
+        return factor;
+    }
+
+    /**
+     * 3.3.5a's `SPELL_AURA_MOD_MECHANIC_DAMAGE_TAKEN_PERCENT` (255: Mangle's and Trauma's 30% more from bleeds): the
+     * factor (1: none) its auras of it put on `spell`'s damage, by the spell's mechanic or an effect's (the aura's
+     * misc value; the tooltip: "increases damage from bleed effects by 30%").
+     */
+    float mechanicTakenFactor(const ref SpellInfo spell) const
+    {
+        float factor = 1;
+        foreach (aura; list)
+            foreach (i; 0 .. 3)
+                if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.modMechanicDamageTakenPercent)
+                {
+                    const mechanic = aura.spell.miscValue[i];
+                    if (mechanic && (spell.casting.mechanic == mechanic || spell.casting.effectMechanic[0] == mechanic
+                            || spell.casting.effectMechanic[1] == mechanic || spell.casting.effectMechanic[2] == mechanic))
+                        factor *= 1 + aura.amount[i] / 100.0f;
+                }
+        return factor;
+    }
+
     /// Whether any aura has an effect of `type`.
     bool has(AuraType type, uint family = 0) const
     {

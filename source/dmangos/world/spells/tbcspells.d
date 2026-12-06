@@ -148,6 +148,7 @@ private void wotlkColumns(ref ColumnTable t)
         }
         three("effect_bonus_multiplier", 229, 'f');
         one("caster_aura_spell", 24); one("target_aura_spell", 25);
+        one("rune_cost_id", 226, 'u'); // its runes and the runic power it gives (`SpellRuneCost.dbc`)
         one("exclude_caster_aura_spell", 26); one("exclude_target_aura_spell", 27);
     }
 }
@@ -189,6 +190,7 @@ private void tbcColumns(ref ColumnTable t)
         three("effect_class_mask", 0, 'z'); three("effect_class_mask_3rd", 0, 'z'); three("effect_bonus_multiplier", 0, 'z');
         one("caster_aura_spell", 0, 'z'); one("target_aura_spell", 0, 'z');
         one("exclude_caster_aura_spell", 0, 'z'); one("exclude_target_aura_spell", 0, 'z');
+        one("rune_cost_id", 0, 'z');
     }
 }
 

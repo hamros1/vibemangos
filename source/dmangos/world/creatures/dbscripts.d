@@ -98,6 +98,9 @@ enum ScriptCommand : uint
     modifyUnitFlags = 48,   /// unit flags `datalong`: `datalong2` 0 removed, 1 added, 2 toggled
     setWorldState = 53,
     setSheathe = 54,        /// the sheath state `datalong`
+    goLockState = 27,       /// the game object locked (`datalong` 0x1) or not (0x2), not interactable (0x4) or so (0x8)
+    respawn = 41,           /// the creature (a dead buddy, with `buddyIsDespawned`) back now
+    interruptSpell = 47,    /// the creature's cast stops
     setEventPhase = 100, /// dMaNGOS: the source creature's EventAI phase (datalong).
     incrementEventPhase = 101, /// ditto, signed delta in datalong.
 
@@ -2427,6 +2430,9 @@ mixin template DbScriptRunner()
         case ScriptCommand.teleportTo, ScriptCommand.createItem, ScriptCommand.sendTaxiPath, ScriptCommand.sendMail:
             playerCommand(call);
             break;
+        case ScriptCommand.goLockState, ScriptCommand.respawn, ScriptCommand.interruptSpell:
+            stateCommand(call);
+            break;
         default:
             trace!"database script %s: command %s not handled"(step.id, step.command);
             break;
@@ -2726,6 +2732,56 @@ mixin template DbScriptRunner()
                 : highGuidOf(source.guid) == HighGuid.gameObject ? source.guid : target.guid;
             scriptOpenable(map, guid, step.datalong2, step.command == ScriptCommand.openDoor, planned);
             return;
+        }
+    }
+
+    /**
+     * `executeScriptCommand`'s `goLockState` (`GAMEOBJECT_FLAGS` 0x2 locked, 0x10 not interactable), `respawn` (as a
+     * pack's dead member comes back: `respawnLinked`) and `interruptSpell` (the command list: CMaNGOS-tbc
+     * doc/script_commands.txt, whose database this is).
+     */
+    private void stateCommand(ScriptCall call)
+    {
+        with (call)
+        {
+            import dmangos.world.objects.updatefields : GAMEOBJECT_FLAGS;
+
+            enum uint goFlagLocked = 0x2, goFlagNoInteract = 0x10;
+            switch (step.command)
+            {
+            case ScriptCommand.goLockState:
+                auto go = source.go !is null ? source.go : target.go;
+                if (go is null)
+                    return;
+                uint flags = go.values.get!GAMEOBJECT_FLAGS;
+                if (step.datalong & 0x1)
+                    flags |= goFlagLocked;
+                else if (step.datalong & 0x2)
+                    flags &= ~goFlagLocked;
+                if (step.datalong & 0x4)
+                    flags |= goFlagNoInteract;
+                else if (step.datalong & 0x8)
+                    flags &= ~goFlagNoInteract;
+                go.values.set!GAMEOBJECT_FLAGS(flags);
+                map.flushGameObject(go);
+                return;
+            case ScriptCommand.respawn:
+                import dmangos.world.creatures.creature : TempSpawnType;
+
+                if (creature is null || creature.alive || creature.summon.type != TempSpawnType.none
+                        || creature.petOwner)
+                    return;
+                if (creature.instanceId)
+                    return respawnInCopy(map, &creature.spawn, creature);
+                if (map.findObject(creature.guid) is creature)
+                    map.corpseExpired(creature);
+                respawnSpawnNow(creature.spawn.guid);
+                return;
+            default: // interruptSpell
+                if (creature !is null && creature.ai !is null)
+                    creature.ai.interruptCast();
+                return;
+            }
         }
     }
 

@@ -160,6 +160,10 @@ uint spellDamage(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uin
     {
         damage = caster.damageFactors(damage, school, target);
         const victimAuras = victim.auraSet;
+        static if (imported!"dmangos.clientversion".isWotlk) // Haunt's, Noxious Stings' (aura 271); Mangle's (255)
+            if (victimAuras !is null)
+                damage = cast(uint)(damage * victimAuras.fromCasterFactor(caster.guid, *spell)
+                    * victimAuras.mechanicTakenFactor(*spell));
         const weapon = Caster.weaponCrit(spell);
         const victimCrit = victimAuras is null || weapon ? 0 : spellCritTaken(*victimAuras, school); // Winter's Chill
         // (2.4.3's resilience: a spell's crit less often, and less; a weapon's has it in its melee roll)

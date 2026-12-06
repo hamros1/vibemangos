@@ -171,6 +171,7 @@ struct SpellCastInfo
                                /// (3.3.5a: its own `EffectSpellClassMask`'s first two words)
     uint[3] affectMask3;       /// 3.3.5a: the third word of an effect's class mask; 0 in 1.12 and 2.4.3
     uint spellFamilyFlags3;    /// 3.3.5a: the third word of its family flags; 0 in 1.12 and 2.4.3
+    uint runeCostId;           /// 3.3.5a: its `SpellRuneCost.dbc` row: the Death Knight's runes and runic power
     float[3] bonusMultiplier = 0; /// 3.3.5a's `EffectBonusMultiplier`: an effect's spell power coefficient
     uint[4] auraSpells;        /// 3.3.5a: an aura its caster needs, its target needs, its caster may not have, its
                                /// target may not have (`CasterAuraSpell`.., `ExcludeTargetAuraSpell`; Forbearance's)
@@ -270,6 +271,7 @@ enum spellCastQuery = "SELECT id, spell_name, " ~ schoolColumn ~ ", dispel, mech
             ~ "effect_bonus_multiplier_3, caster_aura_spell, target_aura_spell, exclude_caster_aura_spell, "
             ~ "exclude_target_aura_spell"
         : ", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0")
+    ~ (imported!"dmangos.clientversion".isTbc ? ", rune_cost_id" : ", 0") // (2.4.3: none)
     ~ " FROM spell_override";
 
 /// One row of `spellCastQuery` (flat, for `Row.as`).
@@ -309,6 +311,7 @@ struct SpellCastRow
     uint cw1, cw2, cw3;
     float bm1, bm2, bm3;
     uint casterAuraSpell, targetAuraSpell, excludeCasterAuraSpell, excludeTargetAuraSpell;
+    uint runeCostId;
 
     SpellCastInfo toInfo() const
     {
@@ -320,7 +323,7 @@ struct SpellCastRow
                 "manaPerSecondPerLevel", "rangeIndex", "speed", "stackAmount", "spellVisual", "spellIconId", "manaCostPercentage",
                 "startRecoveryCategory", "startRecoveryTime", "maxTargetLevel", "spellFamilyName", "spellFamilyFlags",
                 "maxAffectedTargets", "dmgClass", "preventionType", "attributesServerside", "attributesEx4", "attributesEx5",
-                "attributesEx6", "casterAuraStateNot", "targetAuraStateNot", "spellFamilyFlags3"])
+                "attributesEx6", "casterAuraStateNot", "targetAuraStateNot", "spellFamilyFlags3", "runeCostId"])
             __traits(getMember, c, field) = cast(typeof(__traits(getMember, c, field))) __traits(getMember, this, field);
         c.reagentCount = [rc1, rc2, rc3, rc4, rc5, rc6, rc7, rc8];
         c.dieSides = [ds1, ds2, ds3];

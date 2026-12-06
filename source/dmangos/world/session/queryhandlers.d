@@ -97,6 +97,15 @@ final class Queries
         }
 
     static if (imported!"dmangos.clientversion".isWotlk)
+        /// 3.3.5a's calendar opened: an empty one (no events, lockouts or holidays yet), on the server's date.
+        @Handles(Opcode.CMSG_CALENDAR_GET_CALENDAR, WorldState.inWorld)
+        void handleCalendarGet()
+        {
+            me.deliver(imported!"dmangos.protocol.login".calendarEmpty(cast(uint) env.unixTime,
+                imported!"dmangos.world.session.charscreen".gameTimeBits()));
+        }
+
+    static if (imported!"dmangos.clientversion".isWotlk)
         /// 3.3.5a: a timer world state asks the server's time.
         @Handles(Opcode.CMSG_UI_TIME_REQUEST, WorldState.inWorld)
         void handleUiTimeRequest()

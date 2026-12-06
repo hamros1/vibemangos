@@ -105,18 +105,19 @@ Packet dungeonDifficulty(uint difficulty, bool inGroup)
 
 /**
  * 3.3.5a: what its interface waits for at login: no achievements and no criteria (each list ends with -1), the raid
- * difficulty (10 players) (TrinityCore 3.3.5 `Player::SendInitialPacketsBeforeAddToMap`).
+ * difficulty (10 players), the client cache's version (`WorldData.clientCacheVersion`) (TrinityCore 3.3.5 `Player::SendInitialPacketsBeforeAddToMap`).
  */
-Packet[] wotlkLoginExtras()
+Packet[] wotlkLoginExtras(uint cacheVersion)
 {
-    ByteWriter achievements, raid;
+    ByteWriter achievements, raid, cache;
+    cache.put(cacheVersion);
     achievements.put(-1);
     achievements.put(-1);
     raid.put(0u);
     raid.put(1u);
     raid.put(0u);
     return [Packet(Opcode.SMSG_ALL_ACHIEVEMENT_DATA, achievements.data),
-        Packet(Opcode.MSG_SET_RAID_DIFFICULTY, raid.data)];
+        Packet(Opcode.MSG_SET_RAID_DIFFICULTY, raid.data), Packet(Opcode.SMSG_CLIENTCACHE_VERSION, cache.data)];
 }
 
 /// 3.3.5a's `SMSG_CALENDAR_SEND_NUM_PENDING`: no calendar invitations wait (there is no calendar yet).
@@ -125,6 +126,26 @@ Packet calendarPendingNone()
     ByteWriter w;
     w.put(0u);
     return Packet(Opcode.SMSG_CALENDAR_SEND_NUM_PENDING, w.data);
+}
+
+/**
+ * 3.3.5a's `SMSG_CALENDAR_SEND_CALENDAR`, empty: no invitations, events, lockouts, raid resets or holidays; the server's
+ * Unix time and its packed date, and the raids' base date (the client's `PH_SMSG_CALENDAR_SEND_CALENDAR`,
+ * baaronz/decomp Calendar.cpp; the base date TrinityCore 3.3.5's constant, the cores' estimate).
+ */
+Packet calendarEmpty(uint serverNow, uint packedDate)
+{
+    enum uint raidOrigin = 1_135_753_200; // 2005-12-28 07:00
+    ByteWriter w;
+    w.put(0u); // invitations
+    w.put(0u); // events
+    w.put(serverNow);
+    w.put(packedDate);
+    w.put(0u); // lockouts
+    w.put(raidOrigin);
+    w.put(0u); // raid resets
+    w.put(0u); // holidays
+    return Packet(Opcode.SMSG_CALENDAR_SEND_CALENDAR, w.data);
 }
 
 /// 3.3.5a's `SMSG_UI_TIME`: the server's Unix time, which timer world states count from (decomp
