@@ -8,30 +8,31 @@ module dmangos.world.social.channelhandlers;
 /// See the module documentation.
 final class Channels
 {
-    import dmangos.world.character : Character;
-    import dmangos.world.core.context : WorldContext;
-    import dmangos.world.core.worldenvironment : WorldEnvironment;
+    import dmangos.world.core.online : OnlinePlayer;
     import dmangos.world.session : Handles, WorldState;
+    import dmangos.world.social.channelservice : ChannelOp;
 
-    private Character me;
+    /// Runs an operation on a channel where the channels are kept (`ChannelService`), as this player.
+    alias Command = void delegate(ChannelOp op, string channel, string arg);
 
-    // What it uses of the world, handed at construction.
-    private WorldContext context;
-    private WorldEnvironment env;
+    // All it needs: the player in its role online (its replies, its staff access), its command to the channels,
+    // and the GM client channel's name as the settings say now (a reload changes it).
+    private OnlinePlayer me;
+    private Command command;
+    private string delegate() gmClientChannel;
 
     ///
-    this(Character me, WorldContext context, WorldEnvironment env)
+    this(OnlinePlayer me, Command command, string delegate() gmClientChannel)
     {
         this.me = me;
-        this.context = context;
-        this.env = env;
+        this.command = command;
+        this.gmClientChannel = gmClientChannel;
     }
 
     import std.algorithm.searching : canFind;
     import std.uni : sicmp;
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.social.channel;
-    import dmangos.world.social.channelservice : ChannelOp;
     import dmangos.world.core.names : normalizedName;
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets;
@@ -59,7 +60,7 @@ package(dmangos.world):
     /// Runs `op` on `channel` where the channels are (`ChannelService`).
     void channelCommand(ChannelOp op, string channel, string arg = null)
     {
-        context.channelCommand(me, op, channel, arg);
+        command(op, channel, arg);
     }
 
     @Handles(Opcode.CMSG_JOIN_CHANNEL, WorldState.inWorld)
@@ -69,7 +70,7 @@ package(dmangos.world):
         if (name.length == 0 || !checkChannelName(name, request.password))
             return;
         // The GM client channel (`gm_client_channel`): only accounts with permissions may join it.
-        const gmChannel = env.settings.gmClientChannel;
+        const gmChannel = gmClientChannel();
         if (gmChannel.length && sicmp(gmChannel, name) == 0 && !me.isStaff)
             return;
         channelCommand(ChannelOp.join, name, request.password);
@@ -239,4 +240,24 @@ unittest
     foreach (skill; languageSkills)
         assert(character.skillValue(skill)[1] != 0);
     assert(character.data.skills.length == 0);
+}
+
+/// The GM client channel (`gm_client_channel`): a player's join of it is dropped, a game master's goes through.
+unittest
+{
+    import dmangos.world.social.channel : ChatNotify;
+    import dmangos.world.core.config : WorldConfig;
+
+    auto db = newDatabase();
+    auto context = newCreationContext(db, (ref WorldConfig settings) { settings.gmClientChannel = "GmChat"; });
+    auto player = loggedIn(context, db, 7, "Anduin", Position(0, 0, 0));
+    auto gm = loggedIn(context, db, 8, "Jaina", Position(5000, 0, 0), AccountLevel.gameMaster);
+    player.read();
+    gm.read();
+
+    player.write(Opcode.CMSG_JOIN_CHANNEL, ClientChannelPassword("gmchat", ""));
+    assert(player.read().length == 0);
+    gm.write(Opcode.CMSG_JOIN_CHANNEL, ClientChannelPassword("GmChat", ""));
+    const joined = gm.read();
+    assert(joined.length && joined[0].opcode == Opcode.SMSG_CHANNEL_NOTIFY && joined[0].body_[0] == ChatNotify.youJoined);
 }

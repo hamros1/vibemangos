@@ -325,7 +325,8 @@ final class Character : OnlinePlayer, Looter
         professions = new Professions(this, context);
         enchanting = new Enchanting(this, context);
         contacts = new Contacts(this, context, env, ids, players);
-        channels = new Channels(this, context, env);
+        channels = new Channels(this, (op, channel, arg) => context.channelCommand(this, op, channel, arg),
+            () => env.settings.gmClientChannel);
         dueling = new Dueling(this, context, context);
         trading = new Trading(this, context, context);
         talents = new Talents(this, context);
