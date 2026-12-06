@@ -5346,6 +5346,8 @@ package(dmangos.world):
             import dmangos.world.combat : damageFactor;
 
             damage *= damageFactor(mine, it, type, school);
+            static if (imported!"dmangos.clientversion".isTbc && !imported!"dmangos.clientversion".isWotlk) // Mangle
+                damage *= victim.auraSet is null ? 1 : victim.auraSet.mangleFactor(*spell);
             if (school < 7 && it.damageTakenFlat[school])
                 damage = max(0.0f, damage + it.damageTakenFlat[school] * it.damageTaken[school]);
         }

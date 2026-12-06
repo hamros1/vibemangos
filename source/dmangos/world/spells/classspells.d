@@ -2490,6 +2490,12 @@ final class ClassRules
         enum uint vampiricEmbrace = 15286, vampiricHeal = 15290;
         foreach (aura; set.list)
         {
+            // 2.4.3's Vampiric Touch: "causes all party members to gain mana equal to $s1% of any Shadow spell damage
+            // you deal" (its tooltip): 34919's mana, of the priest's shadow damage to the target it is on.
+            static if (isTbc && !isWotlk)
+                if (aura.caster == caster && ofFamily(aura.spell, SpellFamily.priest, vampiricTouchFamily)
+                        && hit.spell !is null && hit.spell.casting.school == 5 && hit.damage)
+                    casts ~= RemoteSpellBenefit(vampiricTouchMana, cast(int)(hit.damage * aura.amount[0] / 100));
             if (!(aura.spell.casting.procFlags & taken))
                 continue;
             if (aura.has(AuraType.procTriggerSpell))
@@ -2510,9 +2516,14 @@ final class ClassRules
     package void applySpellBenefit(const ref imported!"dmangos.cluster.protocol".RemoteSpellBenefit benefit)
     {
         enum vampiricHeal = 15290;
-        castCustom(benefit.spell, me.player.guid,
-            benefit.spell == vampiricHeal ? CustomValues.first(benefit.amount) : CustomValues.init);
+        castCustom(benefit.spell, me.player.guid, benefit.spell == vampiricHeal || benefit.spell == vampiricTouchMana
+            ? CustomValues.first(benefit.amount) : CustomValues.init);
     }
+
+    /// 2.4.3's Vampiric Touch (its ranks' family flag), and its party's mana.
+    private enum ulong vampiricTouchFamily = 0x400_0000_0000;
+    /// ditto
+    private enum uint vampiricTouchMana = 34_919;
 
     // -----------------------------------------------------------------------
     // Spell scripts' class calls (`SpellHost`, through `dmangos.world.session.scripthost`)
