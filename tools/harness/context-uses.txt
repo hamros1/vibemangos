@@ -32,7 +32,7 @@ world/events/weatherservice.d 5 clock online services unixTime worldData | wirin
 world/events/worldpvp.d 6 existingMap map onlinePlayers services startScript worldPvpSpawnsChanged
 world/gm/actions.d 2 templateLetter toEveryone
 world/gm/admin.d 10 accounts config configPath creationSettings remotePlayers respawnSoon sessions settleWrites shutdown spawnEditor
-world/gm/guild.d 1 guilds
+world/gm/call.d 1 guilds
 world/gm/help.d 3 remotePlayers sessions startTime
 world/gm/instance.d 7 clock cluster config dungeons instanceState onlinePlayers remotePlayers
 world/gm/spawnediting.d 9 cluster creatureFactory deadCreatures fleet gameObjectSpawnIndex indexSpawns objectFactory objectRespawns spawnIndex
@@ -49,7 +49,7 @@ world/main.d 32 battlegrounds cluster config configPath database draining dungeo
 world/objects/gameobjecthandlers.d 9 database gameObjectTrapDisarmed objectRespawns objectScripts onlinePlayer sameGroup settleWrites trapSprung unixTime
 world/objects/respawns.d 17 battlegrounds cluster deadCreatures dungeons existingMap fleet gameObjectSpawnIndex gameObjectSpawnOf indexSpawns migrants objectFactory recovery rerolledBack scriptedGameObjects spawnEditor spawnRandom spawner
 world/objects/rituals.d 1 settleWrites
-world/objects/scriptrunner.d 13 broadcastText id instanceScripts near online onlinePlayer scripts sendCreatureHome services summonCreature terrain trapTarget warEffortHere
+world/objects/scriptrunner.d 11 broadcastText instanceScripts online onlinePlayer scripts sendCreatureHome services summonCreature terrain trapTarget warEffortHere
 world/objects/ships.d 4 dungeons existingMap startClock startUnixMillis
 world/session/charscreen.d 11 creationSettings databaseStalled deleteOptions enterWorld mapOf nextItemGuid nextMailId playerGuid sessions takeId weather
 world/session/inworld.d 10 channelCommand databaseStalled draining enterWorldMigrated incarnation instanceState leaveWorld leaveWorldForMigration playerRelay writer

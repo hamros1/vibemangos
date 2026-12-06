@@ -22,7 +22,7 @@ final class Battlegroup : GroupDirectory, imported!"dmangos.world.instances.part
 {
     private WorldContext[uint] realms;
     Groups raids;
-    WorldContext host;
+    WorldContext context;
     BattlegroundQueue queue;
 
     void attach(WorldContext realm)
@@ -30,12 +30,12 @@ final class Battlegroup : GroupDirectory, imported!"dmangos.world.instances.part
         import std.exception : enforce;
         const id = realm.config.realmId;
         enforce(id > 0 && id <= ushort.max && id !in realms, "battlegroup requires distinct 16-bit realm IDs");
-        enforce(host is null || host.config.battlegroup == realm.config.battlegroup,
+        enforce(context is null || context.config.battlegroup == realm.config.battlegroup,
             "different battlegroups cannot share a queue");
         realms[id] = realm;
-        if (host is null)
+        if (context is null)
         {
-            host = realm;
+            context = realm;
             raids = new Groups(cast(imported!"dmangos.world.data.database".WorldDatabase) null, this, battlegroupInstance);
             queue = realm.newBattlegroundQueue();
             auto allocate = queue.newInstanceId;
@@ -54,7 +54,7 @@ final class Battlegroup : GroupDirectory, imported!"dmangos.world.instances.part
             };
         }
         else
-            realm.battlegrounds = host.battlegrounds;
+            realm.battlegrounds = context.battlegrounds;
         realm.groups.battlegroundRaids = raids;
         realm.battlegroup = this;
     }
@@ -64,7 +64,7 @@ final class Battlegroup : GroupDirectory, imported!"dmangos.world.instances.part
     {
         if (!previousNode)
             return;
-        const slot = previousNode == host.config.battlegroupStandbyNode ? ubyte(2) : ubyte(1);
+        const slot = previousNode == context.config.battlegroupStandbyNode ? ubyte(2) : ubyte(1);
         foreach (id, realm; realms)
             queue.nodeLost(id, realm.config.battlegroupNodeAt(slot));
     }
@@ -86,7 +86,7 @@ final class Battlegroup : GroupDirectory, imported!"dmangos.world.instances.part
         auto realm = homeOf(guid);
         auto who = realm is null ? null : realm.onlinePlayer(guid);
         if (who is null || !(who.instanceId & battlegroupInstance)) return null;
-        auto copy = host.battlegrounds.find(who.instanceId);
+        auto copy = context.battlegrounds.find(who.instanceId);
         return copy !is null && guid in copy.members ? who : null;
     }
 
@@ -107,7 +107,7 @@ final class Battlegroup : GroupDirectory, imported!"dmangos.world.instances.part
     {
         auto first = local(a), second = local(b);
         if (first is null || second is null || first.instanceId != second.instanceId) return false;
-        auto map = host.existingMap(first.state.mapId, first.instanceId);
+        auto map = context.existingMap(first.state.mapId, first.instanceId);
         return map !is null && map.seeEachOther(a, b);
     }
 

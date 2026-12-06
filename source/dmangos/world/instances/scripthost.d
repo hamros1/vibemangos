@@ -63,7 +63,7 @@ final class InstanceScript : InstanceHost
     MapObject[] loading;
 
     /// The world's creatures (summons); null in tests without one.
-    WorldContext lore;
+    WorldContext context;
 
     /// Read-only capture and cold restore of creatures that the encounter opted to checkpoint.
     Migrant delegate(EntityRef) captureSummon;
@@ -316,22 +316,22 @@ final class InstanceScript : InstanceHost
         {
             static if (staticIndexOf!(E, KindInfo!(ScriptKind.world).Events) >= 0)
             {
-                auto context = WorldMapContext(this);
-                runtime.raise(handle, context, event);
+                auto script = WorldMapContext(this);
+                runtime.raise(handle, script, event);
             }
             return false;
         }
-        auto context = instanceContext();
+        auto script = instanceContext();
         static if (is(E == Restored))
         {
-            context.savedSummons = durableSummons;
+            script.savedSummons = durableSummons;
             const savedActors = durableSummons.dup; // in the order of `pendingSummons`
         }
-        runtime.raise(handle, context, event);
-        checkpoint = context.checkpointRequested;
-        updateCheckpointActors(context);
-        if (context.changedDatabaseScripts)
-            durableScripts = context.databaseScripts;
+        runtime.raise(handle, script, event);
+        checkpoint = script.checkpointRequested;
+        updateCheckpointActors(script);
+        if (script.changedDatabaseScripts)
+            durableScripts = script.databaseScripts;
         static if (is(E == Restored))
         {
             // What the script let go of as it reconciled its saved progress (a ritual failed, its actors and database
@@ -351,9 +351,9 @@ final class InstanceScript : InstanceHost
                     keptActors ~= actor; // checkpointed by the handler itself: after those the save restores
             pendingSummons = keptSummons;
             durableSummons = keptActors;
-            if (context.changedDatabaseScripts && !durableScripts.length)
+            if (script.changedDatabaseScripts && !durableScripts.length)
                 pendingScriptRuns = null;
-            waitForPlayer = context.waitingForPlayer;
+            waitForPlayer = script.waitingForPlayer;
             summonsPending = waitForPlayer && (pendingSummons.length || pendingScriptRuns.length);
             if (!summonsPending)
             {
@@ -362,7 +362,7 @@ final class InstanceScript : InstanceHost
                 pendingScriptRuns = null;
             }
         }
-        return context.consumed;
+        return script.consumed;
     }
 
     /**
@@ -549,14 +549,14 @@ final class InstanceScript : InstanceHost
 
     bool hostAllPlacementsKilled(uint entry)
     {
-        if (lore is null || map is null || spawnKilled is null)
+        if (context is null || map is null || spawnKilled is null)
             return false;
         bool found;
         const mask = map.heroic ? 2 : 1;
-        foreach (indices; lore.worldData.creatureCells.get(map.id, null))
+        foreach (indices; context.worldData.creatureCells.get(map.id, null))
             foreach (i; indices)
             {
-                const ref spawn = lore.worldData.creatureSpawns[i];
+                const ref spawn = context.worldData.creatureSpawns[i];
                 if (spawn.entry != entry || !(spawn.spawnMask & mask))
                     continue;
                 if (!spawnKilled(id, spawn.guid))
@@ -714,9 +714,9 @@ final class InstanceScript : InstanceHost
 
     EntityRef hostSummon(uint entry, Location at, uint despawnMs, EntityRef attack)
     {
-        if (lore is null || map is null)
+        if (context is null || map is null)
             return EntityRef.init;
-        auto made = lore.summon(map, entry, Position(at.x, at.y, at.z, at.orientation),
+        auto made = context.summon(map, entry, Position(at.x, at.y, at.z, at.orientation),
             despawnMs ? TempSpawnType.timedOutOfCombatOrDead : TempSpawnType.dead, despawnMs, 0);
         if (made is null)
             return EntityRef.init;

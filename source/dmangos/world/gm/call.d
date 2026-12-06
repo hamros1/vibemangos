@@ -1,0 +1,355 @@
+/**
+ * What a GM command is handed: a `GmCall`, not the whole `Character` of the player who typed it.
+ *
+ * A command is a function of a command module:
+ *
+ * ---
+ * @needs(Target.guildMember)
+ * Result handleGuildDisbandCommand(ref GmCall gm, Guilds guilds)
+ * {
+ *     const name = gm.target.guild.current().name;
+ *     gm.ok(format!"Disbanded Guild: %s"(name));
+ *     gm.log(format!"Disbanded guild %s"(name));
+ *     ...
+ *     return Result.done;
+ * }
+ * ---
+ *
+ * - `gm` answers the player who typed the command (`ok`, `fail`, `info`, `say`) and writes the GM log (`log`).
+ * - The `@needs` tag says what the command acts on. The dispatcher finds it before the command runs and puts it in
+ *   `gm.target` (a player) or `gm.creature`. If it is missing, the command does not run and its help is shown.
+ * - The services a command uses are its parameters (`Guilds guilds` above). The dispatcher passes them in
+ *   (`GmServices`), so the signature shows everything the command touches. The other parameters are read from the
+ *   words typed after the command, as before (`ChatCommands.invoke`).
+ * - It returns `Result.done` when it answered (a refusal it explained too), or `Result.syntax` to show the command's
+ *   help.
+ *
+ * Commands move to this form one module at a time; until then the old form, `bool handle...(Character gm, ...)`,
+ * still works (docs/ROADMAP.md, step 6).
+ */
+module dmangos.world.gm.call;
+
+import dmangos.world.character : Character;
+import dmangos.world.creatures.creature : Creature;
+
+/// How a command ended.
+enum Result
+{
+    done,   /// it ran, or it explained why not
+    syntax, /// the words did not fit it: its help is shown
+}
+
+/// What a command acts on (`@needs`).
+enum Target
+{
+    none,        /// nothing: the command is about the world or about the player who typed it
+    player,      /// the selected player on this map, or the player who typed it when nothing is selected
+    guildMember, /// as `player`, and that player is in a guild
+    creature,    /// the selected creature
+}
+
+/// The tag naming a command's target: `@needs(Target.player)`.
+struct needs
+{
+    Target target; ///
+}
+
+/// How a command's answers are shown, and where its log lines go: to the player who typed it (`PlayerReplies`), or
+/// to whatever else runs commands (a console, a test).
+interface GmReplies
+{
+    void ok(string text);   /// it worked (green in chat)
+    void fail(string text); /// it did not, and why (red)
+    void info(string text); /// something asked for (blue)
+    void say(string text);  /// a plain line (white)
+    void log(string text);  /// a line of the GM log, under the name of who typed the command
+}
+
+/// The answers of a command a player typed: to that player's chat, and its GM log.
+final class PlayerReplies : GmReplies
+{
+    private Character typedBy;
+
+    ///
+    this(Character typedBy)
+    {
+        this.typedBy = typedBy;
+    }
+
+    void ok(string text) { typedBy.greenSystemMessage(text); }
+    void fail(string text) { typedBy.redSystemMessage(text); }
+    void info(string text) { typedBy.blueSystemMessage(text); }
+    void say(string text) { typedBy.systemMessage(text); }
+    void log(string text) { typedBy.gmLog(text); }
+}
+
+/// What a command is handed: see the module documentation.
+struct GmCall
+{
+    private GmReplies replies;
+    private Character typedBy;
+    private Character targetPlayer;
+    private Creature targetCreature;
+
+    /// A call by `typedBy`, answered in its chat, before its target is found.
+    this(Character typedBy)
+    {
+        this(typedBy, new PlayerReplies(typedBy));
+    }
+
+    /// A call answered through `replies` (a test's, a console's); `typedBy` may be null when no player typed it.
+    this(Character typedBy, GmReplies replies)
+    {
+        this.typedBy = typedBy;
+        this.replies = replies;
+    }
+
+    /// Tells whoever typed the command that it worked (green).
+    void ok(string text)
+    {
+        replies.ok(text);
+    }
+
+    /// Tells whoever typed the command that it did not work, and why (red).
+    void fail(string text)
+    {
+        replies.fail(text);
+    }
+
+    /// Tells whoever typed the command something it asked for (blue).
+    void info(string text)
+    {
+        replies.info(text);
+    }
+
+    /// A plain line to whoever typed the command (white).
+    void say(string text)
+    {
+        replies.say(text);
+    }
+
+    /**
+     * A line of the GM log, for what a command changed (`.modify`: the field and its value). That the command was
+     * used, its words and its target are logged by the dispatcher for every command; this is for more.
+     */
+    void log(string text)
+    {
+        replies.log(text);
+    }
+
+    /// The player the command acts on (`@needs(Target.player)` or `guildMember`).
+    @property Character target()
+    in (targetPlayer !is null, "the command has no `@needs` naming a player")
+    {
+        return targetPlayer;
+    }
+
+    /// The creature the command acts on (`@needs(Target.creature)`).
+    @property Creature creature()
+    in (targetCreature !is null, "the command has no `@needs(Target.creature)`")
+    {
+        return targetCreature;
+    }
+
+    /// Whether the command acts on the player who typed it.
+    @property bool onSelf()
+    {
+        return targetPlayer is typedBy;
+    }
+
+    /**
+     * The player who typed the command, for the commands about that player itself (its own teleport, its own
+     * cheats). A command about anything else does not need it.
+     */
+    @property Character self()
+    {
+        return typedBy;
+    }
+
+package(dmangos.world):
+    /// Finds the target `kind` names; false (the player told why) if there is none.
+    bool find(Target kind)
+    {
+        final switch (kind)
+        {
+        case Target.none:
+            return true;
+        case Target.player:
+            targetPlayer = typedBy.selectedCharacter(true);
+            return targetPlayer !is null;
+        case Target.guildMember:
+            targetPlayer = typedBy.selectedCharacter(true);
+            if (targetPlayer !is null && targetPlayer.guild.current() is null)
+                targetPlayer = null; // (the command's help is shown, as before)
+            return targetPlayer !is null;
+        case Target.creature:
+            targetCreature = typedBy.selectedCreature(true);
+            return targetCreature !is null;
+        }
+    }
+}
+
+/**
+ * The services a command may take as parameters, and where each comes from. A parameter of one of these types is
+ * passed in by the dispatcher, not read from the typed words.
+ */
+struct GmServices
+{
+    import dmangos.world.data.database : WorldDatabase;
+    import dmangos.world.social.guild : Guilds;
+    import std.meta : AliasSeq;
+
+    /// The types given.
+    alias Types = AliasSeq!(Guilds, WorldDatabase);
+
+    /// The service of type `T` for a command typed by `typedBy`.
+    static T get(T)(Character typedBy)
+    {
+        static if (is(T == Guilds))
+            return typedBy.context.guilds;
+        else static if (is(T == WorldDatabase))
+            return typedBy.env.worldDatabase;
+        else
+            static assert(0, T.stringof ~ " is not a service a command can take (GmServices)");
+    }
+}
+
+/// The target a command's `@needs` names; `Target.none` if it has none.
+template neededTarget(alias handler)
+{
+    import std.traits : getUDAs;
+
+    static if (getUDAs!(handler, needs).length)
+        enum neededTarget = getUDAs!(handler, needs)[0].target;
+    else
+        enum neededTarget = Target.none;
+}
+
+/// How reading a parameter went (`Converter`).
+enum Read
+{
+    ok,       /// read
+    syntax,   /// the words did not fit: the command's help is shown
+    answered, /// they named something that is not there; the converter said so, and the command does not run
+}
+
+/**
+ * A parameter type that reads itself from the typed words (more than a number or a word, or checked against the
+ * world): it has `static Read readFrom(ref GmCall call, ref string text, out T value)`, which takes the words it
+ * reads off the front of `text`. Its check and its message are then in one place for every command taking it.
+ */
+enum isConverter(T) = __traits(hasMember, T, "readFrom");
+
+/// A length of time typed as numbers with `y`, `m` (months), `d` or `h`: `1d2h`, `1m`; `perm` is forever (`seconds` 0)
+/// (`parseDuration`).
+struct Period
+{
+    int seconds; /// 0: forever
+
+    ///
+    static Read readFrom(ref GmCall call, ref string text, out Period value)
+    {
+        import dmangos.world.gm.commands : nextWord, parseDuration;
+
+        const word = nextWord(text);
+        const seconds = parseDuration(word);
+        if (word.length == 0 || seconds < 0)
+            return Read.syntax;
+        value = Period(seconds);
+        return Read.ok;
+    }
+}
+
+/// A player typed by name: on this node (`online`), or on another (`online` null). "Player not found." if neither.
+struct NamedPlayer
+{
+    ulong guid;       ///
+    string name;      /// as the player spells it
+    Character online; /// the player, if this node simulates it
+
+    ///
+    static Read readFrom(ref GmCall call, ref string text, out NamedPlayer value)
+    {
+        import dmangos.world.gm.commands : nextWord;
+
+        const word = nextWord(text);
+        if (word.length == 0)
+            return Read.syntax;
+        auto players = call.self.players;
+        if (auto here = players.onlinePlayer(word))
+            value = NamedPlayer(here.state.guid, here.state.name, here);
+        else if (const remote = players.remotePlayer(word))
+            value = NamedPlayer(remote.entry.guid, remote.entry.name, null);
+        else
+        {
+            call.fail("Player not found.");
+            return Read.answered;
+        }
+        return Read.ok;
+    }
+}
+
+/// An item typed as its entry (`117`) or shift-clicked into the chat (its link); "Item 117 is not a valid item!" if
+/// there is no such item.
+struct ItemEntry
+{
+    uint entry; ///
+
+    ///
+    static Read readFrom(ref GmCall call, ref string text, out ItemEntry value)
+    {
+        import std.conv : ConvException, to;
+        import dmangos.world.gm.commands : nextWord, trimSpaces;
+
+        uint entry;
+        text = trimSpaces(text);
+        if (text.length && text[0] == '|')
+        {
+            // `|cff9d9d9d|Hitem:117:0:0:0|h[Tough Jerky]|h|r`: the entry after `Hitem:`, the link read to its `|r`.
+            import std.string : indexOf;
+
+            const start = text.indexOf("|Hitem:");
+            const end = text.indexOf("|r");
+            if (start < 0 || end < start)
+                return Read.syntax;
+            auto digits = text[start + 7 .. end];
+            size_t n;
+            while (n < digits.length && digits[n] >= '0' && digits[n] <= '9')
+                ++n;
+            try
+                entry = digits[0 .. n].to!uint;
+            catch (ConvException)
+                return Read.syntax;
+            text = text[end + 2 .. $];
+        }
+        else
+        {
+            const word = nextWord(text);
+            try
+                entry = word.to!uint;
+            catch (ConvException)
+                return Read.syntax;
+        }
+        if ((entry in call.self.env.worldData.items) is null)
+        {
+            import std.format : format;
+
+            call.fail(format!"Item %d is not a valid item!"(entry));
+            return Read.answered;
+        }
+        value = ItemEntry(entry);
+        return Read.ok;
+    }
+}
+
+unittest
+{
+    GmCall call;
+    Period period;
+    string text = "1d2h rest";
+    assert(Period.readFrom(call, text, period) == Read.ok && period.seconds == 93_600 && text == " rest");
+    text = "perm";
+    assert(Period.readFrom(call, text, period) == Read.ok && period.seconds == 0);
+    text = "3x";
+    assert(Period.readFrom(call, text, period) == Read.syntax);
+}

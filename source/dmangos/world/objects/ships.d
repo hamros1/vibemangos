@@ -19,12 +19,13 @@ final class Ships
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
-    private WorldContext world;
+    private WorldContext context;
+
 
     this(WorldContext world)
     {
         this.env = world;
-        this.world = world;
+        this.context = world;
     }
 
     /// A ship sailing: its schedule, its object, and the map it is on now (`uint.max`: not placed yet).
@@ -40,7 +41,7 @@ final class Ships
     /// The transport clock now: the wall clock's milliseconds, moving with `clock`.
     uint transportNow()
     {
-        return transportClock(world.startUnixMillis + (env.now() - world.startClock).total!"msecs");
+        return transportClock(context.startUnixMillis + (env.now() - context.startClock).total!"msecs");
     }
 
     package struct ElevatorAnimation
@@ -147,7 +148,7 @@ final class Ships
                     continue; // left out by the configuration
                 bool dungeon;
                 foreach (ref k; ship.frames)
-                    dungeon |= world.dungeons.instanceable(k.node.map);
+                    dungeon |= context.dungeons.instanceable(k.node.map);
                 if (dungeon)
                     continue;
                 const k = ship.frames[0];
@@ -172,7 +173,7 @@ final class Ships
             s.map = map;
             Character[] aboard;
             if (from != uint.max)
-                if (auto old = world.existingMap(from))
+                if (auto old = context.existingMap(from))
                 {
                     foreach (who; old.playersNow())
                     {
@@ -183,7 +184,7 @@ final class Ships
                     }
                     old.removeEverywhere(s.object.guid);
                 }
-            if (auto there = world.existingMap(map))
+            if (auto there = context.existingMap(map))
                 there.addEverywhere(s.object);
             info!"%s sails to map %s (%s aboard)"(s.ship.name, map, aboard.length);
             foreach (session; aboard)

@@ -28,12 +28,13 @@ final class RegionRecoverer
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
-    private WorldContext world;
+    private WorldContext context;
+
 
     this(WorldContext world)
     {
         this.env = world;
-        this.world = world;
+        this.context = world;
     }
 
     /**
@@ -49,7 +50,7 @@ final class RegionRecoverer
         import std.format : format;
 
         // Load additions before restoring live bundles or loading newly owned cells.
-        world.discoverSavedSpawns(gained);
+        context.discoverSavedSpawns(gained);
         forgetQuestActors(lost);
         foreach (ref r; lost)
             pendingRegionRecovery.remove(r.id);
@@ -57,56 +58,56 @@ final class RegionRecoverer
         // Retire a returned creature before handing over any newly revoked physical home region.
         foreach (ref r; lost)
             if (r.creature.spawn)
-                world.loans.creatureLoanLost(r);
+                context.loans.creatureLoanLost(r);
 
         foreach (ref r; lost)
-            if (world.dungeons.instanceable(r.map) || physicalWorldRegion(r))
+            if (context.dungeons.instanceable(r.map) || physicalWorldRegion(r))
                 releaseRegionCharms(r);
 
         // A service's region (docs/SERVICES.md): it stops here, its state going along with it, or starts.
         foreach (ref r; lost)
             if (isServiceMap(r.map))
             {
-                auto state = world.services.stop(serviceOfMap(r.map));
+                auto state = context.services.stop(serviceOfMap(r.map));
                 if (r.next)
                     leaving[r.id] = state;
                 info!"services: %s moves %s"(serviceOfMap(r.map), r.next ? format!"to node %s"(r.next) : "off");
             }
         foreach (ref r; gained)
-            if (isServiceMap(r.map) && world.services.start(serviceOfMap(r.map), arriving.get(r.id, null), r.epoch))
+            if (isServiceMap(r.map) && context.services.start(serviceOfMap(r.map), arriving.get(r.id, null), r.epoch))
                 info!"services: %s runs here"(serviceOfMap(r.map));
 
         // A dungeon's region: its copies' creatures and objects go along, copy by copy, before what was
         // known of the copies is forgotten here (the new host has read their rows by then).
         foreach (ref r; lost)
-            if (world.dungeons.instanceable(r.map))
+            if (context.dungeons.instanceable(r.map))
             {
                 if (r.next)
-                    leaving[r.id] = cast(ubyte[]) world.dungeons.dungeonCopiesOut(r.map, r.next);
-                world.dungeons.dungeonLost(r.map);
+                    leaving[r.id] = cast(ubyte[]) context.dungeons.dungeonCopiesOut(r.map, r.next);
+                context.dungeons.dungeonLost(r.map);
             }
         foreach (ref r; gained)
-            if (world.dungeons.instanceable(r.map))
+            if (context.dungeons.instanceable(r.map))
             {
-                world.dungeons.dungeonGained(r.map);
+                context.dungeons.dungeonGained(r.map);
                 if (auto copies = r.id in arriving)
-                    world.dungeons.dungeonCopiesIn(r.map, *copies);
-                if (battlegroundOfMap(r.map) && world.cluster.battlegroundMapEpoch !is null
-                    && (world.battlegroup is null || world.battlegroup.host is world))
-                    world.battlegrounds.recoverMap(r.map, (r.id in arriving) !is null);
+                    context.dungeons.dungeonCopiesIn(r.map, *copies);
+                if (battlegroundOfMap(r.map) && context.cluster.battlegroundMapEpoch !is null
+                    && (context.battlegroup is null || context.battlegroup.context is context))
+                    context.battlegrounds.recoverMap(r.map, (r.id in arriving) !is null);
             }
         foreach (ref r; lost)
             if (physicalWorldRegion(r))
             {
                 auto timers = takeRegionRespawns(r);
-                if (auto m = r.map in world.maps)
+                if (auto m = r.map in context.maps)
                 {
-                    timers ~= world.takeRegionScriptRuns(*m, r);
+                    timers ~= context.takeRegionScriptRuns(*m, r);
                     if (r.next) // moving to another node: its objects and timers go along
                     {
                         const before = m.objectCount - m.replicaCount;
                         leaving[r.id] = cast(ubyte[]) m.migrateOut((ulong cell) => r.rect.containsKey(cell), r.next,
-                            &world.migrants.saveMigrant, timers);
+                            &context.migrants.saveMigrant, timers);
                         info!"migration: region %s leaves for node %s with %s objects (%s KiB)"(r.id, r.next,
                             before - (m.objectCount - m.replicaCount), leaving[r.id].length / 1024);
                     }
@@ -125,7 +126,7 @@ final class RegionRecoverer
             {
                 if (!physicalWorldRegion(r))
                     continue; // its copies' bundles, read above
-                auto m = world.map(r.map);
+                auto m = context.map(r.map);
                 const before = m.objectCount - m.replicaCount;
                 m.migrateIn(*objects, (const ref Migrant migrant) => restoreRegionMigrant(migrant, m, r));
                 info!"migration: region %s arrived with %s objects"(r.id, m.objectCount - m.replicaCount - before);
@@ -133,7 +134,7 @@ final class RegionRecoverer
         foreach (index; editedSpawns)
         {
             const spawn = &env.worldData.gameObjectSpawns[index];
-            if (auto m = world.existingMap(spawn.map))
+            if (auto m = context.existingMap(spawn.map))
             {
                 const guid = makeGuid(HighGuid.gameObject, spawn.entry, spawn.guid);
                 if (auto live = m.gameObjectAt(guid))
@@ -143,33 +144,33 @@ final class RegionRecoverer
                     m.removeObject(guid);
                 }
                 const home = cellKeyAt(spawn.x, spawn.y);
-                if (m.cellLoaded(home) && world.cluster.ownsCell(spawn.map, home))
-                    if (auto object = world.spawner.gameObject(*spawn))
+                if (m.cellLoaded(home) && context.cluster.ownsCell(spawn.map, home))
+                    if (auto object = context.spawner.gameObject(*spawn))
                         m.addObject(object);
             }
         }
         foreach (ref r; gained)
             if (r.creature.spawn)
-                world.loans.creatureLoanGained(r, arriving.get(r.id, null));
+                context.loans.creatureLoanGained(r, arriving.get(r.id, null));
         recoveryRead &= refreshOutdoorCorpses(gained, lost);
         recoveryRead &= refreshOutdoorChests(gained, lost);
         if (!recoveryRead)
             holdRegionRecovery(gained, arriving);
         queueQuestActorRecovery(gained, arriving);
-        world.restoreOutdoorScripts(gained);
+        context.restoreOutdoorScripts(gained);
         bool[uint] looked;
         foreach (ref r; gained)
             if (r.map !in looked)
             {
                 looked[r.map] = true;
-                if (auto m = r.map in world.maps)
+                if (auto m = r.map in context.maps)
                     m.ownershipGained();
             }
     }
 
     package(dmangos.world) bool physicalWorldRegion(const ref Region region)
     {
-        return !region.creature.spawn && env.clientData.maps.lookup(region.map) !is null && !world.dungeons.instanceable(region.map);
+        return !region.creature.spawn && env.clientData.maps.lookup(region.map) !is null && !context.dungeons.instanceable(region.map);
     }
 
     package bool outdoorRegionCovers(Spawn)(const(Spawn)* spawn, const(Region)[] regions)
@@ -258,15 +259,15 @@ final class RegionRecoverer
             if (r.map !in looked) // cells another recovery still holds stay as they are (`recoveryHolds`)
             {
                 looked[r.map] = true;
-                if (auto m = r.map in world.maps)
+                if (auto m = r.map in context.maps)
                     m.ownershipGained();
             }
     }
 
     package(dmangos.world) bool ownsQuestActor(const Creature creature)
     {
-        return env.canWrite() && !creature.instanceId && !world.loans.creatureOnLoan(creature.spawn.guid)
-            && world.cluster.ownsCell(creature.spawn.map, cellKeyAt(creature.spawn.x, creature.spawn.y));
+        return env.canWrite() && !creature.instanceId && !context.loans.creatureOnLoan(creature.spawn.guid)
+            && context.cluster.ownsCell(creature.spawn.map, cellKeyAt(creature.spawn.x, creature.spawn.y));
     }
 
     package(dmangos.world) void discardQuestActor(const Creature creature)
@@ -275,12 +276,12 @@ final class RegionRecoverer
             if (ownsQuestActor(creature))
             {
                 const owner = actor.player;
-                if (auto player = world.onlinePlayer(owner))
+                if (auto player = context.onlinePlayer(owner))
                     player.quests.save();
                 outdoorQuestActors.remove(creature.guid);
                 env.worldDatabase.deleteQuestActor(env.settings.realmId, creature.guid);
                 if (!owner)
-                    world.settleWrites();
+                    context.settleWrites();
             }
     }
 
@@ -306,17 +307,17 @@ final class RegionRecoverer
         }
         if (!immediate && previous.player == player && previous.savedAt + 2 > env.unixTime)
             return;
-        auto root = world.migrants.saveMigratingObject(creature, false);
+        auto root = context.migrants.saveMigratingObject(creature, false);
         root.home = cellKeyAt(creature.spawn.x, creature.spawn.y);
         Migrant[] actors = [root];
         foreach (child; map.creaturesNear(creature.position, 150))
             if (child.alive && child.summon.summoner == creature.guid && ownsQuestActor(child))
             {
-                auto snapshot = world.migrants.saveMigratingObject(child, false);
+                auto snapshot = context.migrants.saveMigratingObject(child, false);
                 snapshot.home = cellKeyAt(child.spawn.x, child.spawn.y);
                 actors ~= snapshot;
             }
-        if (auto session = world.onlinePlayer(player))
+        if (auto session = context.onlinePlayer(player))
             if (session.state !is null && session.currentMap is map && !session.transferring)
             {
                 session.quests.save();
@@ -374,7 +375,7 @@ final class RegionRecoverer
     package(dmangos.world) bool ownsDungeonFights(Map where)
     {
         return env.settings.cluster.enabled && where.instanceId && !battlegroundOfMap(where.id)
-            && env.canWrite() && world.dungeons.hostsDungeon(where.id);
+            && env.canWrite() && context.dungeons.hostsDungeon(where.id);
     }
 
     package(dmangos.world) void checkpointDungeonFight(Map where, Creature creature)
@@ -392,7 +393,7 @@ final class RegionRecoverer
             return;
         const current = dungeonFights.get(instance, null);
         const tracked = spawn in current;
-        if (auto script = world.instanceScripts.get(instance, null))
+        if (auto script = context.instanceScripts.get(instance, null))
             if (script.keepsCheckpoint(EntityRef(creature.guid)))
             {
                 if (tracked !is null)
@@ -407,7 +408,7 @@ final class RegionRecoverer
         }
         if (tracked !is null && tracked.savedAt + 2 > env.unixTime)
             return;
-        auto migrant = world.migrants.saveMigratingObject(creature, false);
+        auto migrant = context.migrants.saveMigratingObject(creature, false);
         migrant.home = cellKeyAt(creature.spawn.x, creature.spawn.y);
         dungeonFights[instance][spawn] = ActiveDungeonFight(creature.guid, env.unixTime);
         env.worldDatabase.saveDungeonFight(instance, DungeonFightCheckpoint(spawn, toHex(encodeBundle(null, [migrant]))));
@@ -419,7 +420,7 @@ final class RegionRecoverer
                     const progress = who.state.progress(session.secondsInWorld());
                     env.worldDatabase.saveProgress(progress);
                 }
-            world.settleWrites();
+            context.settleWrites();
         }
     }
 
@@ -451,16 +452,16 @@ final class RegionRecoverer
         ulong[] restored;
         foreach (ref saved; records)
         {
-            const spawn = world.creatureSpawnOf(saved.spawn);
-            if (spawn is null || spawn.map != where.id || world.dungeons.deadInInstance(instance, saved.spawn)
-                || !world.calendar.creatureInEvents(saved.spawn) || !world.spawner.upInPool(PoolMember.Kind.creature, saved.spawn)
-                || world.cantSpawnWhileBossDead(*spawn, instance in world.dungeons.instances))
+            const spawn = context.creatureSpawnOf(saved.spawn);
+            if (spawn is null || spawn.map != where.id || context.dungeons.deadInInstance(instance, saved.spawn)
+                || !context.calendar.creatureInEvents(saved.spawn) || !context.spawner.upInPool(PoolMember.Kind.creature, saved.spawn)
+                || context.cantSpawnWhileBossDead(*spawn, instance in context.dungeons.instances))
             {
                 env.worldDatabase.deleteDungeonFight(instance, saved.spawn);
                 continue;
             }
             const guid = makeGuid(HighGuid.unit, spawn.entry, spawn.guid);
-            if (auto script = instance in world.instanceScripts)
+            if (auto script = instance in context.instanceScripts)
                 if (script.restoringEntity(EntityRef(guid)))
                 {
                     env.worldDatabase.deleteDungeonFight(instance, saved.spawn);
@@ -483,7 +484,7 @@ final class RegionRecoverer
                 where.migrateIn(fromHex(saved.state), (const ref Migrant migrant) {
                     if (migrant.kind != MigrantKind.creature || migrant.spawn != saved.spawn)
                         return null;
-                    auto creature = cast(Creature) world.migrants.restoreWorldMigrant(migrant, where);
+                    auto creature = cast(Creature) context.migrants.restoreWorldMigrant(migrant, where);
                     if (creature is null || !creature.alive)
                         return null;
                     waitForCombatPlayer(creature);
@@ -496,7 +497,7 @@ final class RegionRecoverer
         }
         // Its cell skips a creature already back (`spawnCellIn`): the script learns it here, or it would hold no
         // reference to a boss that came back from his fight.
-        if (auto script = world.instanceScripts.get(instance, null))
+        if (auto script = context.instanceScripts.get(instance, null))
             foreach (guid; restored)
             {
                 import dmangos.scripting.api : CreatureLoaded, EntityRef;
@@ -509,11 +510,11 @@ final class RegionRecoverer
     {
         if (pendingDungeonFights.length && env.unixTime >= retryDungeonFightsAt)
             foreach (instance; pendingDungeonFights.keys)
-                if (auto where = world.dungeons.instanceMaps.get(instance, null))
+                if (auto where = context.dungeons.instanceMaps.get(instance, null))
                     if (ownsDungeonFights(where))
                         restoreDungeonFights(where, pendingDungeonFights[instance]);
         foreach (instance, ref active; dungeonFights)
-            if (auto where = world.dungeons.instanceMaps.get(instance, null))
+            if (auto where = context.dungeons.instanceMaps.get(instance, null))
                 if (ownsDungeonFights(where))
                     foreach (spawn; active.keys)
                     {
@@ -553,7 +554,7 @@ final class RegionRecoverer
     {
         if (!env.settings.cluster.enabled || !creature.alive || !ownsQuestActor(creature))
             return QuestActorCheckpoint.init;
-        auto migrant = world.migrants.saveMigratingObject(creature, false, carryImpacts: false, factionOverride: faction);
+        auto migrant = context.migrants.saveMigratingObject(creature, false, carryImpacts: false, factionOverride: faction);
         if (migrant.kind != MigrantKind.summonedCreature && migrant.kind != MigrantKind.creature)
             return QuestActorCheckpoint.init;
         migrant.home = cellKeyAt(creature.spawn.x, creature.spawn.y);
@@ -562,7 +563,7 @@ final class RegionRecoverer
 
     package(dmangos.world) void checkpointOutdoorScriptObject(Map map, GameObject go, bool immediate = false)
     {
-        const expires = world.scriptedGameObjects.get(imported!"dmangos.world.core.map".GameObjectOnMap(map, go.guid), 0L);
+        const expires = context.scriptedGameObjects.get(imported!"dmangos.world.core.map".GameObjectOnMap(map, go.guid), 0L);
         const state = outdoorObjectCheckpoint(map, go, expires);
         if (state.actor)
             saveOutdoorScriptActor(state, immediate);
@@ -593,9 +594,9 @@ final class RegionRecoverer
             || !env.canWrite() || go.owner)
             return QuestActorCheckpoint.init;
         const home = cellKeyAt(go.spawn.x, go.spawn.y);
-        if (expires <= env.unixTime || !world.cluster.ownsCell(map.id, home))
+        if (expires <= env.unixTime || !context.cluster.ownsCell(map.id, home))
             return QuestActorCheckpoint.init;
-        auto migrant = world.migrants.saveMigratingObject(go, false, expiresOverride: expires);
+        auto migrant = context.migrants.saveMigratingObject(go, false, expiresOverride: expires);
         if (migrant.kind != (nativeSpawn ? MigrantKind.gameObject : MigrantKind.summonedGameObject))
             return QuestActorCheckpoint.init;
         migrant.home = home;
@@ -606,7 +607,7 @@ final class RegionRecoverer
     {
         return spawn.guid < temporaryCounterStart && spawn.respawnSeconds >= 0
             && proto.type != GameObjectType.transport && proto.type != GameObjectType.moTransport
-            && spawn.guid !in world.spawnEditor.unsavedGameObjectSpawns && !world.objectRespawns.gameObjectPools.manages(spawn.guid)
+            && spawn.guid !in context.spawnEditor.unsavedGameObjectSpawns && !context.objectRespawns.gameObjectPools.manages(spawn.guid)
             && (env.worldData.pools is null || !env.worldData.pools.inPool(PoolMember.Kind.gameObject, spawn.guid));
     }
 
@@ -623,7 +624,7 @@ final class RegionRecoverer
         outdoorQuestActors[state.actor] = state;
         env.worldDatabase.saveQuestActor(env.settings.realmId, state);
         if (immediate)
-            world.settleWrites();
+            context.settleWrites();
     }
 
     package(dmangos.world) void updateOutdoorScriptActors()
@@ -635,7 +636,7 @@ final class RegionRecoverer
         nextScriptActorCheckpoint = env.unixTime + 1;
         foreach (actor; outdoorQuestActors.values)
             if (!actor.player && actor.savedAt + 2 <= env.unixTime)
-                if (auto where = world.existingMap(actor.map))
+                if (auto where = context.existingMap(actor.map))
                 {
                     if (auto creature = where.creatureAt(actor.actor))
                     {
@@ -654,7 +655,7 @@ final class RegionRecoverer
                         }
                         else if (object.lootState == GoLootState.ready)
                         {
-                            if (imported!"dmangos.world.core.map".GameObjectOnMap(where, object.guid) in world.scriptedGameObjects)
+                            if (imported!"dmangos.world.core.map".GameObjectOnMap(where, object.guid) in context.scriptedGameObjects)
                                 checkpointOutdoorScriptObject(where, object);
                             else
                             {
@@ -671,14 +672,14 @@ final class RegionRecoverer
         import dmangos.world.objects : counterOf;
         import std.algorithm.comparison : among;
 
-        if (!world.savedOpenableToggle(actor.state))
+        if (!context.savedOpenableToggle(actor.state))
             return false;
         const guid = actor.actor;
         const counter = counterOf(guid);
         if (highGuidOf(guid) != HighGuid.gameObject || counter >= temporaryCounterStart)
             return false;
-        world.indexSpawns();
-        if (const index = counter in world.gameObjectSpawnIndex)
+        context.indexSpawns();
+        if (const index = counter in context.gameObjectSpawnIndex)
             if (const proto = env.worldData.gameObjectSpawns[*index].entry in env.worldData.gameObjectTemplates)
                 return proto.type.among(GameObjectType.door, GameObjectType.button) != 0;
         return false;
@@ -754,18 +755,18 @@ final class RegionRecoverer
             const openable = outdoorOpenableActor(actor);
             const nativeFight = !actor.player && highGuidOf(actor.actor) == HighGuid.unit && spawn < temporaryCounterStart;
             if (highGuidOf(actor.actor) != HighGuid.gameObject
-                && ((actor.player && actor.savedAt + 300 <= env.unixTime) || world.deadCreatures.awaitingRespawn(spawn) || spawn in world.deadCreatures.outdoorCorpses
-                || (nativeFight && (world.loans.creatureOnLoan(spawn) || !world.calendar.creatureInEvents(spawn)
-                    || !world.spawner.upInPool(PoolMember.Kind.creature, spawn)))))
+                && ((actor.player && actor.savedAt + 300 <= env.unixTime) || context.deadCreatures.awaitingRespawn(spawn) || spawn in context.deadCreatures.outdoorCorpses
+                || (nativeFight && (context.loans.creatureOnLoan(spawn) || !context.calendar.creatureInEvents(spawn)
+                    || !context.spawner.upInPool(PoolMember.Kind.creature, spawn)))))
             {
                 env.worldDatabase.deleteQuestActor(env.settings.realmId, actor.actor);
                 continue;
             }
-            auto where = world.map(actor.map);
+            auto where = context.map(actor.map);
             const clean = grants.any!(grant => grant.clean && questActorRegion(grant.region, actor.map, actor.home));
             if (!clean && openable)
             {
-                world.restoreOutdoorOpenable(where, actor);
+                context.restoreOutdoorOpenable(where, actor);
                 continue;
             }
             if ((where.creatureAt(actor.actor) !is null || where.gameObjectAt(actor.actor) !is null)
@@ -798,7 +799,7 @@ final class RegionRecoverer
         import dmangos.world.objects : counterOf;
 
         const spawn = counterOf(actor.actor);
-        if (highGuidOf(actor.actor) == HighGuid.gameObject || (!world.deadCreatures.awaitingRespawn(spawn) && spawn !in world.deadCreatures.outdoorCorpses))
+        if (highGuidOf(actor.actor) == HighGuid.gameObject || (!context.deadCreatures.awaitingRespawn(spawn) && spawn !in context.deadCreatures.outdoorCorpses))
             return restoreQuestActor(where, actor, false, home => home == actor.home);
         env.worldDatabase.deleteQuestActor(env.settings.realmId, actor.actor);
         return true;
@@ -814,7 +815,7 @@ final class RegionRecoverer
         const spawn = counterOf(actor.actor);
         InstanceChestRecord savedChest;
         if (highGuidOf(actor.actor) == HighGuid.gameObject && spawn < temporaryCounterStart)
-            if (const placement = world.gameObjectSpawnOf(spawn))
+            if (const placement = context.gameObjectSpawnOf(spawn))
                 if (const proto = placement.entry in env.worldData.gameObjectTemplates)
                     if (proto.type == GameObjectType.chest)
                         savedChest = env.worldDatabase.loadOutdoorChest(spawn);
@@ -830,18 +831,18 @@ final class RegionRecoverer
                 if ((!root && !restoredActor) || (!actor.player && (!root || saved.kind != kind))
                     || !ownsHome(saved.home))
                     return null;
-                auto object = world.migrants.restoreWorldMigrant(saved, where);
+                auto object = context.migrants.restoreWorldMigrant(saved, where);
                 if (auto go = cast(GameObject) object)
                 {
                     if (actor.player || go.guid != actor.actor)
                     {
-                        world.objectGone(where, go);
+                        context.objectGone(where, go);
                         return null;
                     }
                     if (savedChest.spawn)
                     {
-                        world.objectRespawns.outdoorChests[spawn] = savedChest;
-                        world.objectRespawns.restoreOutdoorChest(go, savedChest);
+                        context.objectRespawns.outdoorChests[spawn] = savedChest;
+                        context.objectRespawns.restoreOutdoorChest(go, savedChest);
                     }
                     restoredActor = true;
                     return object;
@@ -877,7 +878,7 @@ final class RegionRecoverer
                 outdoorQuestActors[actor.actor] = actor;
             else if (savedChest.spawn)
             {
-                world.objectRespawns.outdoorChests.remove(spawn);
+                context.objectRespawns.outdoorChests.remove(spawn);
                 env.worldDatabase.finishScriptedOutdoorChest(env.settings.realmId, actor.actor, spawn);
             }
             else if (!actor.player)
@@ -898,11 +899,11 @@ final class RegionRecoverer
 
         if (!env.settings.cluster.enabled)
             return true;
-        foreach (guid; world.deadCreatures.outdoorCorpses.keys)
+        foreach (guid; context.deadCreatures.outdoorCorpses.keys)
         {
-            const spawn = outdoorCorpseSpawn(world.deadCreatures.outdoorCorpses[guid]);
+            const spawn = outdoorCorpseSpawn(context.deadCreatures.outdoorCorpses[guid]);
             if (spawn.guid && outdoorRegionCovers(&spawn, lost))
-                world.deadCreatures.outdoorCorpses.remove(guid);
+                context.deadCreatures.outdoorCorpses.remove(guid);
         }
         if (!gained.any!(r => physicalWorldRegion(r)))
             return true;
@@ -919,16 +920,16 @@ final class RegionRecoverer
             const spawn = outdoorCorpseSpawn(corpse);
             if (!spawn.guid || corpse.expiresAt <= env.unixTime || !outdoorRegionCovers(&spawn, gained))
                 continue;
-            if (spawn.guid < temporaryCounterStart && (world.loans.creatureOnLoan(spawn.guid) || !hasOutdoorRespawn(spawn.guid)))
+            if (spawn.guid < temporaryCounterStart && (context.loans.creatureOnLoan(spawn.guid) || !hasOutdoorRespawn(spawn.guid)))
                 continue;
-            auto where = world.map(spawn.map);
-            world.deadCreatures.outdoorCorpses[corpse.spawn] = corpse;
-            if (where.creatureAt(world.loans.loanGuid(&spawn)) !is null)
+            auto where = context.map(spawn.map);
+            context.deadCreatures.outdoorCorpses[corpse.spawn] = corpse;
+            if (where.creatureAt(context.loans.loanGuid(&spawn)) !is null)
                 continue; // the clean bundle contains the newer live state
             try
             {
                 const migrant = outdoorCorpseMigrant(spawn, corpse);
-                where.migrateIn(encodeBundle(null, [migrant]), (const ref Migrant saved) => world.deadCreatures.restoreSavedCorpse(where, saved));
+                where.migrateIn(encodeBundle(null, [migrant]), (const ref Migrant saved) => context.deadCreatures.restoreSavedCorpse(where, saved));
             }
             catch (Exception error)
                 warning!"migration: could not read outdoor corpse %s: %s"(corpse.spawn, error.msg);
@@ -944,7 +945,7 @@ final class RegionRecoverer
 
         if (corpse.spawn < temporaryCounterStart)
         {
-            const spawn = world.creatureSpawnOf(corpse.spawn);
+            const spawn = context.creatureSpawnOf(corpse.spawn);
             return spawn is null ? CreatureSpawn.init : *spawn;
         }
         try
@@ -961,7 +962,7 @@ final class RegionRecoverer
 
     package bool hasOutdoorRespawn(uint spawn) const
     {
-        return world.creaturePools.manages(spawn) ? world.creaturePools.waiting(spawn) : (spawn in world.deadCreatures.respawnAt) !is null;
+        return context.creaturePools.manages(spawn) ? context.creaturePools.waiting(spawn) : (spawn in context.deadCreatures.respawnAt) !is null;
     }
 
     package(dmangos.world) static Migrant outdoorCorpseMigrant(const ref CreatureSpawn spawn, const ref InstanceCorpseRecord corpse)
@@ -981,18 +982,18 @@ final class RegionRecoverer
 
         if (!env.settings.cluster.enabled)
             return true;
-        foreach (guid; world.objectRespawns.outdoorChests.keys)
-            if (const index = guid in world.gameObjectSpawnIndex)
+        foreach (guid; context.objectRespawns.outdoorChests.keys)
+            if (const index = guid in context.gameObjectSpawnIndex)
                 if (outdoorRegionCovers(&env.worldData.gameObjectSpawns[*index], lost))
-                    world.objectRespawns.outdoorChests.remove(guid);
+                    context.objectRespawns.outdoorChests.remove(guid);
         if (!gained.any!(r => physicalWorldRegion(r)))
             return true;
         try
         {
             foreach (chest; env.worldDatabase.loadOutdoorChests())
-                if (const index = chest.spawn in world.gameObjectSpawnIndex)
+                if (const index = chest.spawn in context.gameObjectSpawnIndex)
                     if (outdoorRegionCovers(&env.worldData.gameObjectSpawns[*index], gained))
-                        world.objectRespawns.outdoorChests[chest.spawn] = chest;
+                        context.objectRespawns.outdoorChests[chest.spawn] = chest;
         }
         catch (DatabaseException error)
         {
@@ -1006,8 +1007,8 @@ final class RegionRecoverer
     {
         import dmangos.world.objects : highGuidOf;
 
-        const wholeMap = world.dungeons.instanceable(region.map);
-        foreach (who; world.online.values)
+        const wholeMap = context.dungeons.instanceable(region.map);
+        foreach (who; context.online.values)
             if (auto controller = cast(Character) who)
                 if (auto creature = controller.pets.charmed)
                     if (highGuidOf(creature.guid) == HighGuid.unit && creature.spawn.map == region.map
@@ -1030,7 +1031,7 @@ final class RegionRecoverer
         if (!coldCells.length)
             return null;
 
-        world.indexSpawns();
+        context.indexSpawns();
         size_t[] edited;
         foreach (mapId, cells; coldCells)
         {
@@ -1044,7 +1045,7 @@ final class RegionRecoverer
             {
                 foreach (saved; env.worldDatabase.savedGameObjectSpawnsOnMap(mapId))
                 {
-                    const index = saved.guid in world.gameObjectSpawnIndex;
+                    const index = saved.guid in context.gameObjectSpawnIndex;
                     if (index is null || saved.guid >= temporaryCounterStart
                         || !env.clientData.isValidMapCoord(mapId, saved.x, saved.y, saved.z, saved.orientation))
                         continue;
@@ -1056,7 +1057,7 @@ final class RegionRecoverer
                     saved.respawnSeconds = old.respawnSeconds;
                     if (saved == old || (!contains(old.x, old.y) && !contains(saved.x, saved.y)))
                         continue;
-                    world.spawnEditor.replaceGameObjectSpawn(*index, saved);
+                    context.spawnEditor.replaceGameObjectSpawn(*index, saved);
                     edited ~= *index;
                     if (const template_ = old.entry in env.worldData.gameObjectTemplates)
                         movedElevator |= template_.type == GameObjectType.transport;
@@ -1066,9 +1067,9 @@ final class RegionRecoverer
                 warning!"migration: could not refresh saved game-object placements on map %s: %s"(mapId, error.msg);
             if (movedElevator)
             {
-                world.fleet.longElevatorHomes.remove(mapId);
-                if (auto m = world.existingMap(mapId))
-                    m.elevatorHomes = world.fleet.elevatorHomesFor(mapId);
+                context.fleet.longElevatorHomes.remove(mapId);
+                if (auto m = context.existingMap(mapId))
+                    m.elevatorHomes = context.fleet.elevatorHomesFor(mapId);
             }
         }
         return edited;
@@ -1092,7 +1093,7 @@ final class RegionRecoverer
         import dmangos.bytes : ByteWriter;
         import dmangos.world.cluster.migration : MigrantKind;
 
-        world.indexSpawns();
+        context.indexSpawns();
         Migrant[] timers;
         void take(Spawn)(ref long[uint] cached, const(Spawn)[] spawns, const(size_t[uint]) index, MigrantKind kind)
         {
@@ -1110,8 +1111,8 @@ final class RegionRecoverer
                 cached.remove(guid);
             }
         }
-        take(world.deadCreatures.respawnAt, env.worldData.creatureSpawns, world.spawnIndex, MigrantKind.creatureRespawn);
-        take(world.objectRespawns.gameObjectRespawnAt, env.worldData.gameObjectSpawns, world.gameObjectSpawnIndex, MigrantKind.gameObjectRespawn);
+        take(context.deadCreatures.respawnAt, env.worldData.creatureSpawns, context.spawnIndex, MigrantKind.creatureRespawn);
+        take(context.objectRespawns.gameObjectRespawnAt, env.worldData.gameObjectSpawns, context.gameObjectSpawnIndex, MigrantKind.gameObjectRespawn);
         return timers;
     }
 
@@ -1123,8 +1124,8 @@ final class RegionRecoverer
     {
         if (!gained.length)
             return true;
-        world.creaturePools.refresh();
-        world.objectRespawns.gameObjectPools.refresh();
+        context.creaturePools.refresh();
+        context.objectRespawns.gameObjectPools.refresh();
         const(Region)[] cold;
         foreach (ref region; gained)
         {
@@ -1146,7 +1147,7 @@ final class RegionRecoverer
 
         if (!cold.length)
             return true;
-        world.indexSpawns();
+        context.indexSpawns();
         void sync(Spawn)(ref long[uint] cached, const(long[uint]) saved, const(Spawn)[] spawns,
             const(size_t[uint]) index)
         {
@@ -1156,11 +1157,11 @@ final class RegionRecoverer
             {
                 static if (is(Spawn == CreatureSpawn))
                 {
-                    if (world.creaturePools.manages(guid))
+                    if (context.creaturePools.manages(guid))
                         return false; // the durable pool row owns this deadline
                 }
                 else
-                    if (world.objectRespawns.gameObjectPools.manages(guid))
+                    if (context.objectRespawns.gameObjectPools.manages(guid))
                         return false;
                 ulong home;
                 return cold.any!(region => timerHome(region, guid, spawns, index, home));
@@ -1174,8 +1175,8 @@ final class RegionRecoverer
         }
         try
         {
-            sync(world.deadCreatures.respawnAt, env.worldDatabase.loadCreatureRespawns(), env.worldData.creatureSpawns, world.spawnIndex);
-            sync(world.objectRespawns.gameObjectRespawnAt, env.worldDatabase.loadGameObjectRespawns(), env.worldData.gameObjectSpawns, world.gameObjectSpawnIndex);
+            sync(context.deadCreatures.respawnAt, env.worldDatabase.loadCreatureRespawns(), env.worldData.creatureSpawns, context.spawnIndex);
+            sync(context.objectRespawns.gameObjectRespawnAt, env.worldDatabase.loadGameObjectRespawns(), env.worldData.gameObjectSpawns, context.gameObjectSpawnIndex);
         }
         catch (DatabaseException error)
         {
@@ -1193,27 +1194,27 @@ final class RegionRecoverer
         if (migrant.kind == MigrantKind.scriptRun)
         {
             if (region.rect.containsKey(migrant.home))
-                world.restoreRegionScriptRun(destination.id, migrant);
+                context.restoreRegionScriptRun(destination.id, migrant);
             return null;
         }
         const creature = migrant.kind == MigrantKind.creatureRespawn;
         if (migrant.kind == MigrantKind.summonedCreature && !region.rect.containsKey(migrant.home))
             return null;
         if (!creature && migrant.kind != MigrantKind.gameObjectRespawn)
-            return world.migrants.restoreWorldMigrant(migrant, destination);
+            return context.migrants.restoreWorldMigrant(migrant, destination);
         ulong home;
-        const inside = creature ? timerHome(region, migrant.spawn, env.worldData.creatureSpawns, world.spawnIndex, home)
-            : timerHome(region, migrant.spawn, env.worldData.gameObjectSpawns, world.gameObjectSpawnIndex, home);
+        const inside = creature ? timerHome(region, migrant.spawn, env.worldData.creatureSpawns, context.spawnIndex, home)
+            : timerHome(region, migrant.spawn, env.worldData.gameObjectSpawns, context.gameObjectSpawnIndex, home);
         if (!inside || home != migrant.home)
             return null;
         auto state = ByteReader(migrant.state);
         const at = state.read!long;
         if (at > 0)
         {
-            if (creature && !world.creaturePools.manages(migrant.spawn))
-                world.deadCreatures.respawnAt[migrant.spawn] = at;
+            if (creature && !context.creaturePools.manages(migrant.spawn))
+                context.deadCreatures.respawnAt[migrant.spawn] = at;
             else if (!creature)
-                world.objectRespawns.gameObjectRespawnAt[migrant.spawn] = at;
+                context.objectRespawns.gameObjectRespawnAt[migrant.spawn] = at;
         }
         return null;
     }

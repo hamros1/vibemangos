@@ -22,12 +22,13 @@ final class CreatureLoans
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
-    private WorldContext world;
+    private WorldContext context;
+
 
     this(WorldContext world)
     {
         this.env = world;
-        this.world = world;
+        this.context = world;
     }
 
     package(dmangos.world) Region[uint] localCreatureLoans;
@@ -36,13 +37,13 @@ final class CreatureLoans
 
     package(dmangos.world) bool creatureOnLoan(uint spawn)
     {
-        return world.cluster.creatureLease !is null && world.cluster.creatureLease(spawn).creature.spawn != 0;
+        return context.cluster.creatureLease !is null && context.cluster.creatureLease(spawn).creature.spawn != 0;
     }
 
     package(dmangos.world) const(CreatureSpawn)* loanSpawn(uint spawn, uint mapId)
     {
-        world.indexSpawns();
-        if (const at = spawn in world.spawnIndex)
+        context.indexSpawns();
+        if (const at = spawn in context.spawnIndex)
             if (env.worldData.creatureSpawns[*at].map == mapId)
                 return &env.worldData.creatureSpawns[*at];
         return null;
@@ -60,7 +61,7 @@ final class CreatureLoans
         {
             const spawn = counterOf(replica.guid);
             // Event spawns can disappear or change their template and GUID during the loan.
-            if (world.cluster.creatureLease(spawn).creature.spawn || replica.owner == env.node
+            if (context.cluster.creatureLease(spawn).creature.spawn || replica.owner == env.node
                 || spawn in env.worldData.creatureGameEvents || spawn in env.worldData.eventCreatures)
                 continue;
             const values = &replica.fields();
@@ -73,7 +74,7 @@ final class CreatureLoans
                 continue;
             const row = loanSpawn(spawn, map_.id);
             if (row !is null && loanGuid(row) == replica.guid)
-                world.cluster.sendCreatureLoan(CreatureLoan(CreatureLoan.Action.lend, spawn, map_.id, cellKeyAt(row.x, row.y),
+                context.cluster.sendCreatureLoan(CreatureLoan(CreatureLoan.Action.lend, spawn, map_.id, cellKeyAt(row.x, row.y),
                     caller.guid, enemy.combatGuid));
         }
     }
@@ -92,7 +93,7 @@ final class CreatureLoans
         const spawn = loanSpawn(r.creature.spawn, r.creature.homeMap);
         if (spawn is null)
             return null;
-        auto map_ = world.existingMap(spawn.map);
+        auto map_ = context.existingMap(spawn.map);
         if (map_ is null)
             return null;
         const guid = loanGuid(spawn);
@@ -107,12 +108,12 @@ final class CreatureLoans
         const bundle = map_.releaseCreatureLoan(guid, r.next, (MapObject object) {
             if (!r.next)
                 (cast(Creature) object).ai.finishCreatureChannel(true);
-            return world.migrants.saveMigrant(object);
+            return context.migrants.saveMigrant(object);
         });
         if (!bundle.length && r.id !in localCreatureLoans)
             return null;
         ByteWriter state;
-        state.put(world.deadCreatures.respawnAt.get(spawn.guid, 0L));
+        state.put(context.deadCreatures.respawnAt.get(spawn.guid, 0L));
         state.putBytes(bundle);
         return cast(ubyte[]) state.data;
     }
@@ -127,14 +128,14 @@ final class CreatureLoans
         const spawn = loanSpawn(r.creature.spawn, r.creature.homeMap);
         if (spawn is null)
             return;
-        auto map_ = world.map(spawn.map);
+        auto map_ = context.map(spawn.map);
         const guid = loanGuid(spawn);
         auto reader = ByteReader(state);
         const until = state.length ? reader.read!long : 0L;
         const bundle = reader.readBytes(reader.remaining);
         if (until > env.unixTime)
-            if (!world.creaturePools.manages(spawn.guid))
-                world.deadCreatures.respawnAt[spawn.guid] = until;
+            if (!context.creaturePools.manages(spawn.guid))
+                context.deadCreatures.respawnAt[spawn.guid] = until;
         if (bundle.length)
         {
             ulong[] cells;
@@ -143,15 +144,15 @@ final class CreatureLoans
             foreach (ref migrant; migrants)
                 migrant.home = noCell; // physical ownership stays reserved until the lease is retired
             map_.migrateIn(encodeBundle(null, migrants), (const ref Migrant migrant) {
-                auto restored = world.migrants.restoreMigrant(migrant);
-                world.migrants.bindMigrantLoot(restored, map_);
+                auto restored = context.migrants.restoreMigrant(migrant);
+                context.migrants.bindMigrantLoot(restored, map_);
                 return restored;
             });
             if (auto corpse = map_.creatureAt(guid))
-                if (world.deadCreatures.canCheckpointCorpse(corpse) && (corpse.loot !is null || corpse.skinnable))
-                    env.worldDatabase.saveInstanceCorpse(world.deadCreatures.checkpointCorpse(corpse), 0);
+                if (context.deadCreatures.canCheckpointCorpse(corpse) && (corpse.loot !is null || corpse.skinnable))
+                    env.worldDatabase.saveInstanceCorpse(context.deadCreatures.checkpointCorpse(corpse), 0);
         }
-        else if (r.creature.returning && world.cluster.ownsCell(spawn.map, cellKey(r.rect.x0, r.rect.y0))
+        else if (r.creature.returning && context.cluster.ownsCell(spawn.map, cellKey(r.rect.x0, r.rect.y0))
             && map_.creatureAt(guid) is null)
         {
             // The borrower sent nothing back: it crashed (no state at all), or it lost the creature without a clean
@@ -159,23 +160,23 @@ final class CreatureLoans
             // with its loot, are in the database: re-read them before rebuilding the spawn.
             if (!until)
             {
-                if (world.creaturePools.manages(spawn.guid))
+                if (context.creaturePools.manages(spawn.guid))
                 {
-                    if (!world.creaturePools.refresh())
+                    if (!context.creaturePools.refresh())
                         return;
                 }
                 else
                 {
                     const saved = env.worldDatabase.loadCreatureRespawns().get(spawn.guid, 0);
                     if (saved)
-                        world.deadCreatures.respawnAt[spawn.guid] = saved;
+                        context.deadCreatures.respawnAt[spawn.guid] = saved;
                 }
             }
-            if (world.recovery.hasOutdoorRespawn(spawn.guid) && restoreLoanCorpse(map_, *spawn))
+            if (context.recovery.hasOutdoorRespawn(spawn.guid) && restoreLoanCorpse(map_, *spawn))
                 return;
-            if (!world.deadCreatures.awaitingRespawn(spawn.guid) && world.calendar.creatureInEvents(spawn.guid)
-                && world.dungeons.groupSpawnAllowed(map_, 0, spawn.guid) && world.spawner.upInPool(PoolMember.Kind.creature, spawn.guid))
-                if (auto creature = world.creatureFactory.make(spawn))
+            if (!context.deadCreatures.awaitingRespawn(spawn.guid) && context.calendar.creatureInEvents(spawn.guid)
+                && context.dungeons.groupSpawnAllowed(map_, 0, spawn.guid) && context.spawner.upInPool(PoolMember.Kind.creature, spawn.guid))
+                if (auto creature = context.creatureFactory.make(spawn))
                     map_.addObject(creature);
         }
         if (!r.creature.returning && bundle.length)
@@ -193,10 +194,10 @@ final class CreatureLoans
             foreach (corpse; env.worldDatabase.loadOutdoorCorpses())
                 if (corpse.spawn == spawn.guid && corpse.expiresAt > env.unixTime)
                 {
-                    const migrant = world.recovery.outdoorCorpseMigrant(spawn, corpse);
-                    world.deadCreatures.outdoorCorpses[spawn.guid] = corpse;
+                    const migrant = context.recovery.outdoorCorpseMigrant(spawn, corpse);
+                    context.deadCreatures.outdoorCorpses[spawn.guid] = corpse;
                     where.migrateIn(encodeBundle(null, [migrant]),
-                        (const ref Migrant saved) => world.deadCreatures.restoreSavedCorpse(where, saved));
+                        (const ref Migrant saved) => context.deadCreatures.restoreSavedCorpse(where, saved));
                     return true; // the same death still owns this spawn
                 }
         }
@@ -215,14 +216,14 @@ final class CreatureLoans
         const spawn = loanSpawn(r.creature.spawn, r.creature.homeMap);
         if (spawn is null)
             return;
-        if (auto map_ = world.existingMap(spawn.map))
+        if (auto map_ = context.existingMap(spawn.map))
         {
             const guid = loanGuid(spawn);
-            if (!world.cluster.creatureLease(spawn.guid).creature.spawn && local.creature.returning && env.canWrite())
+            if (!context.cluster.creatureLease(spawn.guid).creature.spawn && local.creature.returning && env.canWrite())
                 map_.giveCreatureHome(guid, cellKey(r.rect.x0, r.rect.y0));
             else
             {
-                world.deadCreatures.outdoorCorpses.remove(spawn.guid);
+                context.deadCreatures.outdoorCorpses.remove(spawn.guid);
                 if (map_.creatureAt(guid) !is null)
                     map_.removeObject(guid); // lease expired without a clean release
             }
@@ -238,24 +239,24 @@ final class CreatureLoans
         nextCreatureLoanCheck = now + 1.seconds;
         foreach (ref local; localCreatureLoans)
         {
-            const r = world.cluster.creatureLease(local.creature.spawn);
+            const r = context.cluster.creatureLease(local.creature.spawn);
             if (r.owner != env.node || r.state != RegionState.granted || r.epoch != local.epoch)
                 continue;
             const spawn = loanSpawn(r.creature.spawn, r.creature.homeMap);
-            auto map_ = world.existingMap(r.creature.homeMap);
+            auto map_ = context.existingMap(r.creature.homeMap);
             auto creature = map_ is null || spawn is null ? null : map_.creatureAt(loanGuid(spawn));
-            if (r.creature.returning && world.cluster.ownsCell(r.creature.homeMap, cellKey(r.rect.x0, r.rect.y0)))
+            if (r.creature.returning && context.cluster.ownsCell(r.creature.homeMap, cellKey(r.rect.x0, r.rect.y0)))
             {
                 // Load the other spawns while this creature's reservation still suppresses its row.
                 if (map_ !is null)
                     map_.loadCell(cellKey(r.rect.x0, r.rect.y0));
                 local.creature.returning = true;
-                world.cluster.sendCreatureLoan(CreatureLoan(CreatureLoan.Action.retire, r.creature.spawn, epoch: r.epoch));
+                context.cluster.sendCreatureLoan(CreatureLoan(CreatureLoan.Action.retire, r.creature.spawn, epoch: r.epoch));
             }
             // A defeated helper's corpse stays available to loot on the fight's node.
             else if (creature is null || (creature.alive && (creature.ai is null
                 || (!creature.ai.inCombat && !creature.ai.evading))))
-                world.cluster.sendCreatureLoan(CreatureLoan(CreatureLoan.Action.returnHome, r.creature.spawn, epoch: r.epoch));
+                context.cluster.sendCreatureLoan(CreatureLoan(CreatureLoan.Action.returnHome, r.creature.spawn, epoch: r.epoch));
         }
     }
 }

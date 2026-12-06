@@ -177,7 +177,8 @@ struct ZoneWeather
     import core.time : MonoTime, seconds;
     import dmangos.world.core.context : WorldContext;
 
-    private WorldContext world;
+    private WorldContext context;
+
     private WeatherNotice[uint] heardOf;      // by zone
     private MonoTime[uint] nextRequest;       // by zone: not asked again before
     private MonoTime nextPoll;
@@ -185,7 +186,7 @@ struct ZoneWeather
 
     this(WorldContext world)
     {
-        this.world = world;
+        this.context = world;
     }
 
     /// `SMSG_WEATHER`'s body for a player entering `zone`. Asks the service if this node has not heard yet.
@@ -193,16 +194,16 @@ struct ZoneWeather
     {
         import dmangos.world.events.weather : fineWeatherPacket;
 
-        if (zone !in world.worldData.weatherChances)
+        if (zone !in context.worldData.weatherChances)
             return fineWeatherPacket();
-        if (auto host = world.services.local!WeatherHost())
+        if (auto host = context.services.local!WeatherHost())
         {
             const request = WeatherWatch(zone);
             const current = host.watch(request);
             heardOf[zone] = current;
             return current.packet();
         }
-        watch(zone, world.clock());
+        watch(zone, context.clock());
         if (const current = zone in heardOf)
             return current.packet();
         return fineWeatherPacket();
@@ -219,11 +220,11 @@ struct ZoneWeather
             nextRequest = null;
             nextPoll = MonoTime.init;
         }
-        if (now < nextPoll || !world.worldData.weatherChances.length)
+        if (now < nextPoll || !context.worldData.weatherChances.length)
             return;
         nextPoll = now + 5.seconds;
-        foreach (player; world.online)
-            if (player.state !is null && player.state.zone in world.worldData.weatherChances)
+        foreach (player; context.online)
+            if (player.state !is null && player.state.zone in context.worldData.weatherChances)
                 watch(player.state.zone, now);
     }
 
@@ -232,11 +233,11 @@ struct ZoneWeather
     {
         import dmangos.world.session.opcodes : Opcode;
 
-        if (current.zone !in world.worldData.weatherChances || heardOf.get(current.zone, WeatherNotice.init) == current)
+        if (current.zone !in context.worldData.weatherChances || heardOf.get(current.zone, WeatherNotice.init) == current)
             return;
         heardOf[current.zone] = current;
         const shown = current.packet();
-        foreach (player; world.online.values)
+        foreach (player; context.online.values)
             if (player.state !is null && player.state.zone == current.zone)
                 player.deliver(shown);
     }
@@ -248,7 +249,7 @@ struct ZoneWeather
         nextRequest[zone] = now + 30.seconds;
         const host = hostNode();
         const before = heardOf.get(zone, WeatherNotice.init);
-        world.services.call!(WeatherHost.watch)(WeatherWatch(zone), (WeatherNotice current) {
+        context.services.call!(WeatherHost.watch)(WeatherWatch(zone), (WeatherNotice current) {
             if (host == hostNode() && before == heardOf.get(zone, WeatherNotice.init))
                 heard(current);
         });
@@ -258,7 +259,7 @@ struct ZoneWeather
     {
         import dmangos.cluster.services : ServiceKind;
 
-        return world.services.placement is null ? 0 : world.services.placement(ServiceKind.weather);
+        return context.services.placement is null ? 0 : context.services.placement(ServiceKind.weather);
     }
 }
 

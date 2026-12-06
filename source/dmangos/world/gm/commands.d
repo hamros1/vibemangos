@@ -442,10 +442,35 @@ package(dmangos.world):
             const row = actionFor(*match.row);
             if (row.unavailableReason.length)
                 me.redSystemMessage(row.unavailableReason);
-            else if (!runCommand(*row, args))
-                showCommandHelp(match);
+            else
+            {
+                if (canOpen)
+                    logCommand(match.label, args);
+                if (!runCommand(*row, args))
+                    showCommandHelp(match);
+            }
         }
         return true;
+    }
+
+    /// Every command a player with staff access runs goes in the GM log: its words and what was selected. (A
+    /// command's own `log` lines say what it changed.)
+    private void logCommand(string label, string args)
+    {
+        import std.format : format;
+        import dmangos.world.objects.updatefields : UNIT_FIELD_TARGET;
+
+        string on;
+        const selected = me.state.values.get!UNIT_FIELD_TARGET;
+        if (selected != 0)
+        {
+            if (auto player = me.selectedCharacter(false))
+                on = " on " ~ player.state.name;
+            else
+                on = format!" on %#x"(selected);
+        }
+        const words = trimSpaces(args);
+        me.gmLog(format!"used .%s%s%s%s"(label, words.length ? " " : "", words, on));
     }
 
     /// The action a row runs: its own, or a shortcut's target.
@@ -570,40 +595,70 @@ package(dmangos.world):
             alias method = commandHandler!member;
             enum first = 1;
         }
+        import dmangos.world.gm.call : GmCall, GmServices, Read, Result, isConverter, neededTarget;
+        import std.meta : staticIndexOf;
+
+        // The new form (`dmangos.world.gm.call`): a `GmCall` first, its target found here, its services passed in.
+        enum isCall = first == 1 && is(Parameters!method[0] == GmCall);
+        static if (isCall)
+        {
+            auto call = GmCall(me);
+            if (!call.find(neededTarget!method))
+                return false;
+        }
         Parameters!method[first .. $] values;
         static foreach (i, T; Parameters!method[first .. $])
         {{
-            static if (is(T == Rest))
+            static if (isCall && staticIndexOf!(T, GmServices.Types) >= 0)
+                values[i] = GmServices.get!T(me); // a service: passed in, not typed
+            else static if (isCall && isConverter!T)
             {
-                const rest = trimSpaces(text);
-                text = null;
-            }
-            else
-                const rest = nextWord(text);
-            if (rest.length == 0)
-            {
-                static if (!is(ParameterDefaults!method[i + first] == void))
-                    values[i] = ParameterDefaults!method[i + first];
-                else static if (!is(T : Nullable!U, U))
+                final switch (T.readFrom(call, text, values[i]))
+                {
+                case Read.ok:
+                    break;
+                case Read.syntax:
                     return false;
+                case Read.answered:
+                    return true;
+                }
             }
-            else static if (is(T == Rest))
-                values[i] = Rest(rest);
-            else static if (is(T == string))
-                values[i] = rest;
             else
             {
-                static if (is(T : Nullable!U, U))
-                    alias Target = U;
+                static if (is(T == Rest))
+                {
+                    const rest = trimSpaces(text);
+                    text = null;
+                }
                 else
-                    alias Target = T;
-                try
-                    values[i] = rest.to!Target;
-                catch (ConvException)
-                    return false;
+                    const rest = nextWord(text);
+                if (rest.length == 0)
+                {
+                    static if (!is(ParameterDefaults!method[i + first] == void))
+                        values[i] = ParameterDefaults!method[i + first];
+                    else static if (!is(T : Nullable!U, U))
+                        return false;
+                }
+                else static if (is(T == Rest))
+                    values[i] = Rest(rest);
+                else static if (is(T == string))
+                    values[i] = rest;
+                else
+                {
+                    static if (is(T : Nullable!U, U))
+                        alias Target = U;
+                    else
+                        alias Target = T;
+                    try
+                        values[i] = rest.to!Target;
+                    catch (ConvException)
+                        return false;
+                }
             }
         }}
-        static if (first)
+        static if (isCall)
+            return method(call, values) == Result.done;
+        else static if (first)
             return method(me, values);
         else
             return __traits(getMember, me.honor, member)(values);
@@ -887,7 +942,9 @@ unittest
     gm.say(".modify scale 2.5");
     assert(me.values.get!OBJECT_FIELD_SCALE_X == 2.5f);
     gm.read();
-    assert(context.gmLogLines[0].canFind("Player Anduin :: used modify field value: hp, 400 on Anduin"));
+    // Every command is logged by the dispatcher (its words; what was selected); `.modify` adds what it changed.
+    assert(context.gmLogLines[0].canFind("Player Anduin :: used .modify hp 400 500"));
+    assert(context.gmLogLines[1].canFind("Player Anduin :: used modify field value: hp, 400 on Anduin"));
 
     gm.say(".modify hp 300");
     assert(me.values[UNIT_FIELD_HEALTH] == 300 && me.values[UNIT_FIELD_MAXHEALTH] == 300);

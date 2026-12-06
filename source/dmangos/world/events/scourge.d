@@ -247,12 +247,13 @@ final class InvasionFollower
 
     import dmangos.world.events.scourgelayout : InvasionLayout;
 
-    private WorldContext world;
+    private WorldContext context;
+
 
     this(WorldContext world)
     {
         this.env = world;
-        this.world = world;
+        this.context = world;
     }
 
     InvasionLayout invasionLayout;
@@ -270,14 +271,14 @@ final class InvasionFollower
             host.restore(env.worldDatabase.worldState(invasionSaveId));
         host.clock = () => env.unixTime;
         host.save = (string text) { env.worldDatabase.saveWorldState(invasionSaveId, text); };
-        host.announce = (const ref InvasionState s) { world.services.announce!InvasionHost(s); };
+        host.announce = (const ref InvasionState s) { context.services.announce!InvasionHost(s); };
         return host;
     }
 
     void askInvasion()
     {
         import dmangos.world.events.scourge : InvasionQuery;
-        world.services.call!(InvasionHost.current)(InvasionQuery(env.node), (InvasionState s) { invasionHeard(s); });
+        context.services.call!(InvasionHost.current)(InvasionQuery(env.node), (InvasionState s) { invasionHeard(s); });
     }
 
     void invasionHeard(const ref InvasionState state)
@@ -291,18 +292,18 @@ final class InvasionFollower
         invasion = state;
         bool changed;
         foreach (ushort id; 17 .. 100)
-            if ((id == 17 || id >= 89) && world.calendar.gameEvents.started(id) != state.eventOn(id))
+            if ((id == 17 || id >= 89) && context.calendar.gameEvents.started(id) != state.eventOn(id))
             {
-                world.calendar.gameEvents.start(id, state.eventOn(id));
+                context.calendar.gameEvents.start(id, state.eventOn(id));
                 changed = true;
             }
         if (changed)
-            world.calendar.updateGameEvents(env.now(), true);
-        if (invasionLayout !is null && !changed) world.calendar.gameEventSpawnsChanged();
+            context.calendar.updateGameEvents(env.now(), true);
+        if (invasionLayout !is null && !changed) context.calendar.gameEventSpawnsChanged();
         const previous = before.worldStates();
         foreach (i, field; state.worldStates())
             if (field[1] != previous[i][1])
-                foreach (player; world.online.values)
+                foreach (player; context.online.values)
                     if (player.state !is null)
                         player.deliver(imported!"dmangos.protocol.worldstate".updateWorldState(field[0], field[1]));
     }

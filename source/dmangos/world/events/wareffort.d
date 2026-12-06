@@ -468,12 +468,13 @@ final class WarEffortFollower
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
-    private WorldContext world;
+    private WorldContext context;
+
 
     this(WorldContext world)
     {
         this.env = world;
-        this.world = world;
+        this.context = world;
     }
 
     /// The war effort as this node last heard it from its service: the events, piles and capitals follow it.
@@ -491,7 +492,7 @@ final class WarEffortFollower
         import dmangos.cluster.services : ServiceKind;
         import dmangos.world.cluster.servicecheckpoint : RealmServiceCheckpoint;
 
-        durable = RealmServiceCheckpoint(world, ServiceKind.warEffort);
+        durable = RealmServiceCheckpoint(context, ServiceKind.warEffort);
         recoveredNow = true;
         ushort previous;
         Duration age;
@@ -516,7 +517,7 @@ final class WarEffortFollower
         import dmangos.world.cluster.servicecheckpoint : RealmServiceCheckpoint;
 
         if (!recoveredNow) // (moved here: no cold start read it)
-            durable = RealmServiceCheckpoint(world, ServiceKind.warEffort);
+            durable = RealmServiceCheckpoint(context, ServiceKind.warEffort);
         recoveredNow = false;
         WarEffortHost host;
         if (moved.length)
@@ -532,9 +533,9 @@ final class WarEffortFollower
         host.clock = () => env.unixTime;
         host.save = (string text) {
             env.worldDatabase.saveWorldState(saveId, text);
-            world.services.checkpointNow(ServiceKind.warEffort);
+            context.services.checkpointNow(ServiceKind.warEffort);
         };
-        host.announce = (const ref WarEffort w) { world.services.announce!WarEffortHost(w); };
+        host.announce = (const ref WarEffort w) { context.services.announce!WarEffortHost(w); };
         return host;
     }
 
@@ -543,7 +544,7 @@ final class WarEffortFollower
     {
         import dmangos.world.events.wareffort : WarEffortQuery;
 
-        world.services.call!(WarEffortHost.current)(WarEffortQuery(env.node), (WarEffort w) { warEffortHeard(w); });
+        context.services.call!(WarEffortHost.current)(WarEffortQuery(env.node), (WarEffort w) { warEffortHeard(w); });
     }
 
     /**
@@ -560,19 +561,19 @@ final class WarEffortFollower
         const on = now.events;
         bool eventsChanged;
         foreach (id; phaseEvents[] ~ colossusEvents[])
-            if (on.canFind(id) != world.calendar.gameEvents.started(id))
+            if (on.canFind(id) != context.calendar.gameEvents.started(id))
             {
-                world.calendar.gameEvents.start(id, on.canFind(id));
+                context.calendar.gameEvents.start(id, on.canFind(id));
                 eventsChanged = true;
             }
         if (eventsChanged)
-            world.calendar.updateGameEvents(env.now(), true);
+            context.calendar.updateGameEvents(env.now(), true);
         if (before.pilesUp != now.pilesUp)
-            world.calendar.gameEventSpawnsChanged();
+            context.calendar.gameEventSpawnsChanged();
 
         // The capitals' counters and days.
         const time = env.unixTime;
-        foreach (player; world.online.values)
+        foreach (player; context.online.values)
         {
             if (player.state is null)
                 continue;
@@ -605,7 +606,7 @@ final class WarEffortFollower
         const q = env.worldData.quests.quest(quest);
         if (q is null || resource >= resourceCount)
             return;
-        world.services.call!(WarEffortHost.contribute)(WarEffortContribution(cast(AqResource) resource, q.reqItemCount[0]));
+        context.services.call!(WarEffortHost.contribute)(WarEffortContribution(cast(AqResource) resource, q.reqItemCount[0]));
     }
 
     /// The war effort: a Colossus of Silithus fell (`Colossus`).
@@ -614,7 +615,7 @@ final class WarEffortFollower
         import dmangos.world.events.wareffort : Colossus, WarEffortColossus;
 
         if (colossus <= Colossus.max)
-            world.services.call!(WarEffortHost.colossusDied)(WarEffortColossus(cast(Colossus) colossus));
+            context.services.call!(WarEffortHost.colossusDied)(WarEffortColossus(cast(Colossus) colossus));
     }
 }
 

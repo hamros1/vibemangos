@@ -392,7 +392,7 @@ private int run(WorldConfig config, string configPath, Battlegroup pool = null, 
                 if (!battlegroupMaps.canFind(map))
                     return true;
                 return sharedLease !is null && sharedLease.assignedEverywhere()
-                    && (pool.host is context || pool.host.services.hosts(ServiceKind.battlegroundQueue));
+                    && (pool.context is context || pool.context.services.hosts(ServiceKind.battlegroundQueue));
             };
         }
         // The world simulates only what this node owns: maps ask, and are told of changes.

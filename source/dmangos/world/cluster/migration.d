@@ -90,12 +90,13 @@ final class MigrantKeeper
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
-    private WorldContext world;
+    private WorldContext context;
+
 
     this(WorldContext world)
     {
         this.env = world;
-        this.world = world;
+        this.context = world;
     }
 
     /// An object's state for its next owner; kind 0 for one that does not move (a player's corpse stays with its player).
@@ -131,7 +132,7 @@ final class MigrantKeeper
         {
             if (departing && creature.loot !is null)
                 creature.loot.sendReleaseForAll();
-            const now = world.fleet.transportNow();
+            const now = context.fleet.transportNow();
             auto kind = MigrantKind.creature;
             if (creature.spawn.guid >= temporaryCounterStart && creature.summon.type != TempSpawnType.none)
             {
@@ -145,7 +146,7 @@ final class MigrantKeeper
             w.put(cast(uint) state.data.length);
             w.putBytes(state.data);
             if (carryImpacts)
-                world.remoteSpells.writeReplicaImpacts(creature.guid, w, departing);
+                context.remoteSpells.writeReplicaImpacts(creature.guid, w, departing);
             else
                 w.put(0u);
             if (departing)
@@ -162,15 +163,15 @@ final class MigrantKeeper
             gameObject.loot.sendReleaseForAll();
         long expires = expiresOverride;
         if (!gameObject.instanceId && !expires)
-            if (auto active = world.existingMap(gameObject.spawn.map))
-                expires = world.scriptedGameObjects.get(imported!"dmangos.world.core.map".GameObjectOnMap(active, gameObject.guid), 0L);
+            if (auto active = context.existingMap(gameObject.spawn.map))
+                expires = context.scriptedGameObjects.get(imported!"dmangos.world.core.map".GameObjectOnMap(active, gameObject.guid), 0L);
         auto kind = MigrantKind.gameObject;
         if ((gameObject.instanceId || expires) && !gameObject.owner && gameObject.spawn.guid >= temporaryCounterStart)
         {
             kind = MigrantKind.summonedGameObject;
             serialize(w, gameObject.spawn);
         }
-        gameObject.saveState(w, world.fleet.transportNow(), expires);
+        gameObject.saveState(w, context.fleet.transportNow(), expires);
         return Migrant(kind, gameObject.spawn.guid, 0, w.data);
     }
 
@@ -184,7 +185,7 @@ final class MigrantKeeper
         auto reader = ByteReader(migrant.state);
         deserialize!CreatureSpawn(reader);
         const summon = deserialize!TempSpawn(reader);
-        const elapsed = cast(int) (world.fleet.transportNow() - reader.read!uint);
+        const elapsed = cast(int) (context.fleet.transportNow() - reader.read!uint);
         if (summon.summoner != owner || (summon.timed && summon.timer <= elapsed))
             return null;
         return cast(Creature) restoreWorldMigrant(migrant, destination);
@@ -203,28 +204,28 @@ final class MigrantKeeper
         import dmangos.world.objects.gameobject : GameObject;
         import dmangos.world.cluster.migration : MigrantKind;
 
-        world.indexSpawns();
+        context.indexSpawns();
         auto r = ByteReader(m.state);
         if (m.kind == MigrantKind.creature)
         {
-            const at = m.spawn in world.spawnIndex;
+            const at = m.spawn in context.spawnIndex;
             if (at is null)
                 return null;
-            auto creature = world.creatureFactory.make(&env.worldData.creatureSpawns[*at], 0,
-                world.dungeons.instances.get(instance, world.dungeons.InstanceState.init).heroic);
+            auto creature = context.creatureFactory.make(&env.worldData.creatureSpawns[*at], 0,
+                context.dungeons.instances.get(instance, context.dungeons.InstanceState.init).heroic);
             if (creature is null)
                 return null;
-            loadMigrantCreature(creature, instance, world.fleet.transportNow(), r);
+            loadMigrantCreature(creature, instance, context.fleet.transportNow(), r);
             return creature;
         }
-        const at = m.spawn in world.gameObjectSpawnIndex;
+        const at = m.spawn in context.gameObjectSpawnIndex;
         if (at is null)
         {
             warning!"migration: game object spawn %s is not known here"(m.spawn);
             return null;
         }
-        auto gameObject = world.objectFactory.make(env.worldData.gameObjectSpawns[*at]);
-        gameObject.loadState(r, world.fleet.transportNow());
+        auto gameObject = context.objectFactory.make(env.worldData.gameObjectSpawns[*at]);
+        gameObject.loadState(r, context.fleet.transportNow());
         return gameObject;
     }
 
@@ -236,7 +237,7 @@ final class MigrantKeeper
         creature.instanceId = instance;
         creature.loadState(state, now, &env.spellInfo, env.worldData.waypoints);
         creature.factionTemplate = env.clientData.factionTemplates.lookup(creature.values.get!UNIT_FIELD_FACTIONTEMPLATE);
-        world.remoteSpells.readReplicaImpacts(creature.guid, creature.spawn.map, instance, reader);
+        context.remoteSpells.readReplicaImpacts(creature.guid, creature.spawn.map, instance, reader);
     }
 
     /// A region may bring a saved GM spawn created after this node loaded its world data.
@@ -248,7 +249,7 @@ final class MigrantKeeper
         import dmangos.serialization : deserialize;
         import dmangos.world.cluster.migration : MigrantKind;
 
-        world.indexSpawns();
+        context.indexSpawns();
         const durable = migrant.spawn < temporaryCounterStart;
         bool atHome(uint mapId, float x, float y, float z)
         {
@@ -264,9 +265,9 @@ final class MigrantKeeper
                 || !atHome(spawn.map, spawn.x, spawn.y, spawn.z)
                 || !env.clientData.isValidMapCoord(spawn.map, spawn.x, spawn.y, spawn.z, spawn.orientation))
                 return null;
-            auto restored = world.objectFactory.make(spawn);
+            auto restored = context.objectFactory.make(spawn);
             restored.instanceId = destination.instanceId;
-            restored.loadState(state, world.fleet.transportNow());
+            restored.loadState(state, context.fleet.transportNow());
             if (!registerMigratedExpiry(restored, destination, !destination.instanceId))
                 return null;
             bindMigrantLoot(restored, destination);
@@ -277,15 +278,15 @@ final class MigrantKeeper
             auto state = ByteReader(migrant.state);
             const spawn = deserialize!CreatureSpawn(state);
             const summon = deserialize!TempSpawn(state);
-            const now = world.fleet.transportNow();
+            const now = context.fleet.transportNow();
             const transit = cast(int)(now - state.read!uint);
             if (durable || migrant.spawn > 0xFF_FFFF || spawn.guid != migrant.spawn
                 || spawn.entry !in env.worldData.creatureTemplates || summon.type > TempSpawnType.timedOutOfCombatOrCorpse
                 || !atHome(spawn.map, spawn.x, spawn.y, spawn.z)
                 || !env.clientData.isValidMapCoord(spawn.map, spawn.x, spawn.y, spawn.z, spawn.orientation))
                 return null;
-            auto restored = world.creatureFactory.make(&spawn, 0,
-                world.dungeons.instances.get(destination.instanceId, world.dungeons.InstanceState.init).heroic);
+            auto restored = context.creatureFactory.make(&spawn, 0,
+                context.dungeons.instances.get(destination.instanceId, context.dungeons.InstanceState.init).heroic);
             if (restored is null)
                 return null;
             restored.summon = summon;
@@ -297,15 +298,15 @@ final class MigrantKeeper
         }
         try
         {
-            if (durable && migrant.kind == MigrantKind.creature && migrant.spawn !in world.spawnIndex)
+            if (durable && migrant.kind == MigrantKind.creature && migrant.spawn !in context.spawnIndex)
             {
                 const saved = env.worldDatabase.savedCreatureSpawn(migrant.spawn);
                 if (saved.isNull || saved.get.entry !in env.worldData.creatureTemplates
                     || !atHome(saved.get.map, saved.get.x, saved.get.y, saved.get.z))
                     return null;
-                world.spawnEditor.registerCreatureSpawn(saved.get);
+                context.spawnEditor.registerCreatureSpawn(saved.get);
             }
-            else if (durable && migrant.kind == MigrantKind.gameObject && migrant.spawn !in world.gameObjectSpawnIndex)
+            else if (durable && migrant.kind == MigrantKind.gameObject && migrant.spawn !in context.gameObjectSpawnIndex)
             {
                 const saved = env.worldDatabase.savedGameObjectSpawn(migrant.spawn);
                 if (saved.isNull || !atHome(saved.get.map, saved.get.x, saved.get.y, saved.get.z))
@@ -313,9 +314,9 @@ final class MigrantKeeper
                 const template_ = saved.get.entry in env.worldData.gameObjectTemplates;
                 if (template_ is null || template_.type == GameObjectType.moTransport)
                     return null;
-                world.spawnEditor.registerGameObjectSpawn(saved.get);
+                context.spawnEditor.registerGameObjectSpawn(saved.get);
                 if (template_.type == GameObjectType.transport)
-                    world.fleet.refreshElevatorHomes(destination);
+                    context.fleet.refreshElevatorHomes(destination);
             }
         }
         catch (DatabaseException error)
@@ -324,7 +325,7 @@ final class MigrantKeeper
             return null;
         }
         if (durable && migrant.kind == MigrantKind.gameObject)
-            if (const index = migrant.spawn in world.gameObjectSpawnIndex)
+            if (const index = migrant.spawn in context.gameObjectSpawnIndex)
             {
                 const previous = &env.worldData.gameObjectSpawns[*index];
                 const placement = GameObject.migrantPlacement(*previous, migrant.state);
@@ -333,10 +334,10 @@ final class MigrantKeeper
                     return null;
                 if (placement != *previous)
                 {
-                    world.spawnEditor.replaceGameObjectSpawn(*index, placement);
+                    context.spawnEditor.replaceGameObjectSpawn(*index, placement);
                     if (const template_ = placement.entry in env.worldData.gameObjectTemplates)
                         if (template_.type == GameObjectType.transport)
-                            world.fleet.refreshElevatorHomes(destination);
+                            context.fleet.refreshElevatorHomes(destination);
                 }
             }
         auto restored = restoreMigrantInInstance(migrant, destination.instanceId);
@@ -355,12 +356,12 @@ final class MigrantKeeper
         const at = go.carriedExpiry;
         if (at > env.unixTime)
         {
-            world.scriptedGameObjects[imported!"dmangos.world.core.map".GameObjectOnMap(destination, go.guid)] = at;
+            context.scriptedGameObjects[imported!"dmangos.world.core.map".GameObjectOnMap(destination, go.guid)] = at;
             return true;
         }
         if (!at && !requiresExpiry)
             return true;
-        world.scripts.destroy(go.behaviour);
+        context.scripts.destroy(go.behaviour);
         return false;
     }
 
@@ -374,19 +375,19 @@ final class MigrantKeeper
         if (auto chest = cast(GameObject) restored)
         {
             if ((loot = chest.loot) !is null)
-                bindChestLoot(world, destination, chest, loot);
+                bindChestLoot(context, destination, chest, loot);
         }
         else if (auto creature = cast(Creature) restored)
         {
             if ((loot = creature.loot) !is null)
-                bindCreatureLoot(world, destination, creature, loot);
+                bindCreatureLoot(context, destination, creature, loot);
         }
         if (loot !is null)
         {
             if (loot.rule != LootRule.notGroup || loot.checkpoint !is null)
-                bindLootDelivery(world, destination, loot,
+                bindLootDelivery(context, destination, loot,
                     loot.rule == LootRule.groupLoot || loot.rule == LootRule.needBeforeGreed, loot.rule == LootRule.masterLoot);
-            loot.resumeQuestLootChecks(destination.id, world.cluster.sendQuestLootCheck);
+            loot.resumeQuestLootChecks(destination.id, context.cluster.sendQuestLootCheck);
         }
     }
 }

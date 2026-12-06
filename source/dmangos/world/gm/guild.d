@@ -3,99 +3,89 @@
  *
  * `.guild`: the selected player's guild renamed, listed, left or disbanded.
  *
- * Each command's action is a function here taking first the player who typed it (`gm`); the catalog
- * (`dmangos.world.gm.commandtable`) names it and `dmangos.world.gm.commands` calls it.
+ * Each command is a function here taking a `GmCall` (`dmangos.world.gm.call`): its target is found before it
+ * runs (`@needs`), and the services it uses are its parameters. The catalog (`dmangos.world.gm.commandtable`)
+ * names it and `dmangos.world.gm.commands` calls it.
  */
 module dmangos.world.gm.guild;
 
-import dmangos.world.character : Character;
-
 import std.format : format;
-import dmangos.world.gm.commands : Rest;
 
-/// The selected player (oneself without a selection) if it is in a guild; null if not.
-Character selectedGuildMember(Character gm)
-{
-    auto target = gm.selectedCharacter(true);
-    return target is null || target.guild.current() is null ? null : target;
-}
+import dmangos.world.data.database : WorldDatabase;
+import dmangos.world.gm.call;
+import dmangos.world.gm.commands : Rest;
+import dmangos.world.social.guild : Guilds;
 
 /// `.guild rename <name>`: the selected player's guild is renamed in the database, for the next start.
-bool handleRenameGuildCommand(Character gm, Rest name = Rest.init)
+@needs(Target.guildMember)
+Result handleRenameGuildCommand(ref GmCall gm, Guilds guilds, WorldDatabase database, Rest name = Rest.init)
 {
-    auto target = gm.selectedGuildMember();
-    if (target is null || name.length == 0)
-        return false;
-    if (gm.context.guilds.named(name) !is null)
+    if (name.length == 0)
+        return Result.syntax;
+    if (guilds.named(name) !is null)
     {
-        gm.redSystemMessage(format!"Guild name %s is already taken."(name));
-        return true;
+        gm.fail(format!"Guild name %s is already taken."(name));
+        return Result.done;
     }
-    const guild = target.guild.current();
-    gm.greenSystemMessage(format!"Changed guild name of %s to %s. This will take effect next restart."(guild.name,
-        name));
-    gm.env.worldDatabase.renameGuild(guild.id, name);
-    return true;
+    const guild = gm.target.guild.current();
+    gm.ok(format!"Changed guild name of %s to %s. This will take effect next restart."(guild.name, name));
+    database.renameGuild(guild.id, name);
+    return Result.done;
 }
 
 /// `.guild members`: the selected player's guild's members and their ranks.
-bool handleGuildMembersCommand(Character gm)
+@needs(Target.guildMember)
+Result handleGuildMembersCommand(ref GmCall gm)
 {
-    auto target = gm.selectedGuildMember();
-    if (target is null)
-        return false;
-    const guild = target.guild.current();
-    gm.greenSystemMessage(format!"Now showing guild members for %s"(guild.name));
+    const guild = gm.target.guild.current();
+    gm.ok(format!"Now showing guild members for %s"(guild.name));
     foreach (ref member; guild.members)
     {
         string rankName;
         foreach (ref rank; guild.ranks)
             if (rank.id == member.rank)
                 rankName = rank.name;
-        gm.blueSystemMessage(format!"%s (Rank: %s)"(member.name, rankName));
+        gm.info(format!"%s (Rank: %s)"(member.name, rankName));
     }
-    return true;
+    return Result.done;
 }
 
 /// `.guild removeplayer`: the selected player is removed from its guild (not its leader).
-bool handleGuildRemovePlayerCommand(Character gm)
+@needs(Target.guildMember)
+Result handleGuildRemovePlayerCommand(ref GmCall gm)
 {
-    auto target = gm.selectedGuildMember();
-    if (target is null || target.guild.current().leader == target.state.lowGuid)
-        return false;
+    auto target = gm.target;
+    if (target.guild.current().leader == target.state.lowGuid)
+        return Result.syntax;
     const guildName = target.guild.current().name;
-    gm.greenSystemMessage(format!"Removed %s from %s."(target.state.name, guildName));
-    if (target !is gm)
-        gm.gmLog(format!"Kicked %s from Guild %s"(target.state.name, guildName));
+    gm.ok(format!"Removed %s from %s."(target.state.name, guildName));
+    if (!gm.onSelf)
+        gm.log(format!"Kicked %s from Guild %s"(target.state.name, guildName));
     target.gmLeaveGuild();
-    return true;
+    return Result.done;
 }
 
 /// `.guild disband`: the selected player's guild is disbanded.
-bool handleGuildDisbandCommand(Character gm)
+@needs(Target.guildMember)
+Result handleGuildDisbandCommand(ref GmCall gm)
 {
-    auto target = gm.selectedGuildMember();
-    if (target is null)
-        return false;
-    const guildName = target.guild.current().name;
-    gm.greenSystemMessage(format!"Disbanded Guild: %s"(guildName));
-    gm.gmLog(format!"Disbanded guild %s"(guildName));
-    target.gmDisbandGuild();
-    return true;
+    const guildName = gm.target.guild.current().name;
+    gm.ok(format!"Disbanded Guild: %s"(guildName));
+    gm.log(format!"Disbanded guild %s"(guildName));
+    gm.target.gmDisbandGuild();
+    return Result.done;
 }
 
-
 /// `.guild addplayer <guild>`: the selected player joins the named guild at its lowest rank, without an invitation.
-bool handleGuildAddPlayerCommand(Character gm, Rest name)
+@needs(Target.player)
+Result handleGuildAddPlayerCommand(ref GmCall gm, Guilds guilds, Rest name)
 {
-    auto target = gm.selectedCharacter(true);
-    if (target is null || name.length == 0)
-        return name.length != 0;
-    if (gm.guild.mirror.named(name) is null)
+    if (guilds.named(name) is null)
     {
-        gm.redSystemMessage(format!"No guild %s."(name));
-        return true;
+        gm.fail(format!"No guild %s."(name));
+        return Result.done;
     }
+    auto target = gm.target;
     bool joined;
     target.guild.commitChange({
         if (auto g = target.guild.mirror.named(name))
@@ -103,25 +93,24 @@ bool handleGuildAddPlayerCommand(Character gm, Rest name)
     });
     if (joined)
     {
-        gm.greenSystemMessage(format!"%s joined %s."(target.state.name, name));
-        gm.gmLog(format!"added %s to guild %s"(target.state.name, name));
+        gm.ok(format!"%s joined %s."(target.state.name, name));
+        gm.log(format!"added %s to guild %s"(target.state.name, name));
     }
     else
-        gm.redSystemMessage(format!"%s is in a guild already."(target.state.name));
-    return true;
+        gm.fail(format!"%s is in a guild already."(target.state.name));
+    return Result.done;
 }
 
 /// `.guild setrank <rank>`: the selected player's rank in its guild (0 is the guild master's: `.guild` cannot give it).
-bool handleGuildSetRankCommand(Character gm, uint rank)
+@needs(Target.guildMember)
+Result handleGuildSetRankCommand(ref GmCall gm, uint rank)
 {
-    auto target = gm.selectedGuildMember();
-    if (target is null)
-        return false;
+    auto target = gm.target;
     bool set;
     target.guild.commitChange({ set = target.guild.gmSetRank(rank); });
     if (set)
-        gm.greenSystemMessage(format!"%s has rank %s now."(target.state.name, rank));
+        gm.ok(format!"%s has rank %s now."(target.state.name, rank));
     else
-        gm.redSystemMessage("No such rank, or it is the guild master's.");
-    return true;
+        gm.fail("No such rank, or it is the guild master's.");
+    return Result.done;
 }

@@ -18,13 +18,14 @@ final class SpawnEditor
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
-    private WorldContext world;
+    private WorldContext context;
+
 
     this(WorldContext world)
     {
         this.ids = world;
         this.env = world;
-        this.world = world;
+        this.context = world;
     }
 
     package(dmangos.world) bool[uint] unsavedGameObjectSpawns;
@@ -54,7 +55,7 @@ final class SpawnEditor
         // Load the other spawns first so addObject installs and returns this creature.
         map.loadCell(cellKeyAt(spawn.x, spawn.y));
         const index = registerCreatureSpawn(spawn);
-        auto creature = world.creatureFactory.make(&env.worldData.creatureSpawns[index]);
+        auto creature = context.creatureFactory.make(&env.worldData.creatureSpawns[index]);
         if (creature is null)
             return null;
         creature.instanceId = map.instanceId;
@@ -67,7 +68,7 @@ final class SpawnEditor
         const index = env.worldData.creatureSpawns.length;
         env.worldData.creatureSpawns ~= spawn;
         env.worldData.creatureCells.require(spawn.map, null).require(cellKeyAt(spawn.x, spawn.y), null) ~= index;
-        world.spawnIndex[spawn.guid] = index;
+        context.spawnIndex[spawn.guid] = index;
         return index;
     }
 
@@ -106,10 +107,10 @@ final class SpawnEditor
         if (!env.canWrite())
             return null;
         const home = cellKeyAt(changed.x, changed.y);
-        if (!map.instanceId && !world.cluster.ownsCell(changed.map, home))
+        if (!map.instanceId && !context.cluster.ownsCell(changed.map, home))
             return null;
-        world.indexSpawns();
-        const at = creature.spawn.guid in world.spawnIndex;
+        context.indexSpawns();
+        const at = creature.spawn.guid in context.spawnIndex;
         if (at is null)
             return null;
         try
@@ -126,7 +127,7 @@ final class SpawnEditor
             map.loadCell(home);
         replaceCreatureSpawn(*at, changed);
         map.removeObject(creature.guid);
-        auto made = world.creatureFactory.make(&env.worldData.creatureSpawns[*at]);
+        auto made = context.creatureFactory.make(&env.worldData.creatureSpawns[*at]);
         if (made is null)
             return null;
         made.instanceId = map.instanceId;
@@ -143,8 +144,8 @@ final class SpawnEditor
         const s = creature.spawn;
         if (!env.canWrite())
             return false;
-        world.indexSpawns();
-        if (s.guid in world.spawnIndex && !eraseSavedSpawn(s.guid, false))
+        context.indexSpawns();
+        if (s.guid in context.spawnIndex && !eraseSavedSpawn(s.guid, false))
             return false;
         if (auto cells = s.map in env.worldData.creatureCells)
             if (auto list = cellKeyAt(s.x, s.y) in *cells)
@@ -154,8 +155,8 @@ final class SpawnEditor
                         *list = (*list).remove(i);
                         break;
                     }
-        world.deadCreatures.respawnAt.remove(s.guid);
-        world.spawnIndex.remove(s.guid);
+        context.deadCreatures.respawnAt.remove(s.guid);
+        context.spawnIndex.remove(s.guid);
         map.removeObject(creature.guid);
         return true;
     }
@@ -190,10 +191,10 @@ final class SpawnEditor
         }
         map.loadCell(cellKeyAt(spawn.x, spawn.y));
         const index = registerGameObjectSpawn(spawn);
-        auto go = world.objectFactory.make(env.worldData.gameObjectSpawns[index]);
+        auto go = context.objectFactory.make(env.worldData.gameObjectSpawns[index]);
         go.instanceId = map.instanceId;
         if (go.type == GameObjectType.transport)
-            world.fleet.refreshElevatorHomes(map);
+            context.fleet.refreshElevatorHomes(map);
         map.addObject(go);
         return go;
     }
@@ -203,7 +204,7 @@ final class SpawnEditor
         const index = env.worldData.gameObjectSpawns.length;
         env.worldData.gameObjectSpawns ~= spawn;
         env.worldData.gameObjectCells.require(spawn.map, null).require(cellKeyAt(spawn.x, spawn.y), null) ~= index;
-        world.gameObjectSpawnIndex[spawn.guid] = index;
+        context.gameObjectSpawnIndex[spawn.guid] = index;
         return index;
     }
 
@@ -219,10 +220,10 @@ final class SpawnEditor
         if (!env.canWrite())
             return null;
         const home = cellKeyAt(changed.x, changed.y);
-        if (!map.instanceId && !world.cluster.ownsCell(changed.map, home))
+        if (!map.instanceId && !context.cluster.ownsCell(changed.map, home))
             return null;
-        world.indexSpawns();
-        const at = go.spawn.guid in world.gameObjectSpawnIndex;
+        context.indexSpawns();
+        const at = go.spawn.guid in context.gameObjectSpawnIndex;
         if (at is null)
             return null;
         if (changed.guid !in unsavedGameObjectSpawns)
@@ -240,10 +241,10 @@ final class SpawnEditor
             map.loadCell(home);
         replaceGameObjectSpawn(*at, changed);
         map.removeObject(go.guid);
-        auto made = world.objectFactory.make(env.worldData.gameObjectSpawns[*at]);
+        auto made = context.objectFactory.make(env.worldData.gameObjectSpawns[*at]);
         made.instanceId = map.instanceId;
         if (made.type == GameObjectType.transport)
-            world.fleet.refreshElevatorHomes(map);
+            context.fleet.refreshElevatorHomes(map);
         map.addObject(made);
         return made;
     }
@@ -279,8 +280,8 @@ final class SpawnEditor
         const s = go.spawn;
         if (!env.canWrite())
             return false;
-        world.indexSpawns();
-        if (s.guid in world.gameObjectSpawnIndex && s.guid !in unsavedGameObjectSpawns && !eraseSavedSpawn(s.guid, true))
+        context.indexSpawns();
+        if (s.guid in context.gameObjectSpawnIndex && s.guid !in unsavedGameObjectSpawns && !eraseSavedSpawn(s.guid, true))
             return false;
         if (auto cells = s.map in env.worldData.gameObjectCells)
             if (auto list = cellKeyAt(s.x, s.y) in *cells)
@@ -290,12 +291,12 @@ final class SpawnEditor
                         *list = (*list).remove(i);
                         break;
                     }
-        world.objectRespawns.gameObjectRespawnAt.remove(s.guid);
-        world.gameObjectSpawnIndex.remove(s.guid);
+        context.objectRespawns.gameObjectRespawnAt.remove(s.guid);
+        context.gameObjectSpawnIndex.remove(s.guid);
         unsavedGameObjectSpawns.remove(s.guid);
         map.removeObject(go.guid);
         if (go.type == GameObjectType.transport)
-            world.fleet.refreshElevatorHomes(map);
+            context.fleet.refreshElevatorHomes(map);
         return true;
     }
 

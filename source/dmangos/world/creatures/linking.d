@@ -141,12 +141,13 @@ final class Linking
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
-    private WorldContext world;
+    private WorldContext context;
+
 
     this(WorldContext world)
     {
         this.env = world;
-        this.world = world;
+        this.context = world;
     }
 
     /// The creatures on `m` linked to `master`, and their links.
@@ -155,7 +156,7 @@ final class Linking
         Creature[] found;
         const links_ = env.worldData.creatureLinks;
         foreach (guid; links_.slavesOfGuid.get(master.spawnId, null))
-            if (const spawn = world.creatureSpawnOf(guid))
+            if (const spawn = context.creatureSpawnOf(guid))
                 if (auto c = cast(Creature) m.findObject(makeGuid(HighGuid.unit, spawn.entry, guid)))
                 {
                     found ~= c;
@@ -186,7 +187,7 @@ final class Linking
             return null;
         if (link.masterGuid)
         {
-            if (const spawn = world.creatureSpawnOf(link.masterGuid))
+            if (const spawn = context.creatureSpawnOf(link.masterGuid))
                 return cast(Creature) m.findObject(makeGuid(HighGuid.unit, spawn.entry, link.masterGuid));
             return null;
         }
@@ -250,10 +251,10 @@ final class Linking
         if (c.alive || c.summon.type != TempSpawnType.none || c.petOwner)
             return;
         if (c.instanceId)
-            return world.respawnInCopy(m, &c.spawn, c);
+            return context.respawnInCopy(m, &c.spawn, c);
         if (m.findObject(c.guid) is c)
             m.corpseExpired(c);
-        world.respawnSpawnNow(c.spawn.guid);
+        context.respawnSpawnNow(c.spawn.guid);
     }
 
     /// The slaves (by spawn) of `master` linked with `flag` whose corpses are already gone come back too.
@@ -262,18 +263,18 @@ final class Linking
         foreach (guid; env.worldData.creatureLinks.slavesOfGuid.get(master.spawnId, null))
             if (const l = guid in env.worldData.creatureLinks.bySlaveGuid)
                 if (l.flags & flag)
-                    if (const spawn = world.creatureSpawnOf(guid))
+                    if (const spawn = context.creatureSpawnOf(guid))
                         if (m.findObject(makeGuid(HighGuid.unit, spawn.entry, guid)) is null)
                         {
                             if (master.instanceId)
                             {
                                 // In a copy only the dead come back (one not loaded yet is not dead).
-                                if (auto state = master.instanceId in world.dungeons.instances)
+                                if (auto state = master.instanceId in context.dungeons.instances)
                                     if (guid in state.dead)
-                                        world.respawnInCopy(m, spawn, null);
+                                        context.respawnInCopy(m, spawn, null);
                             }
                             else
-                                world.respawnSpawnNow(guid);
+                                context.respawnSpawnNow(guid);
                         }
     }
 
@@ -334,7 +335,7 @@ final class Linking
         if (!env.worldData.creatureLinks.involves(c.spawnId, c.template_.entry) && c.spawnId !in env.worldData.formationSlots)
             return;
         linkSpawned ~= c;
-        linkSpawnedOn ~= instance ? world.map(mapId, instance) : world.map(mapId);
+        linkSpawnedOn ~= instance ? context.map(mapId, instance) : context.map(mapId);
     }
 
     /// Creatures just spawned that may follow or be followed: worked out once their cell holds them.
@@ -401,7 +402,7 @@ final class Linking
             return;
         Creature find(uint guid)
         {
-            if (const spawn = world.creatureSpawnOf(guid))
+            if (const spawn = context.creatureSpawnOf(guid))
                 return cast(Creature) m.findObject(makeGuid(HighGuid.unit, spawn.entry, guid));
             return null;
         }

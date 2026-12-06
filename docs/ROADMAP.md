@@ -15,7 +15,7 @@
   deprecated alias, its uses renamed where the compiler reports them), and ratcheted so the old spelling cannot come
   back. In order: (done 2026-12-06) `WorldSession.state` and `Character.state` → `worldState`; the state's accessor
   `state` (`Inhabitant`, `Character`, `WorldSession`), then `session.inWorld` → `session.character`; (done 2026-12-06) `Character.player` → `state`; (done 2026-12-06) `SpellData.spells` → `byId`, with
-  `spell(id)`/`edit(id)`; the world's data `worldData` (done 2026-12-06: `WorldContext.data` gone) and the context `context` only, a map `map`; accessors for the
+  `spell(id)`/`edit(id)`; the world's data `worldData` (done 2026-12-06: `WorldContext.data` gone) and the context `context` only (done 2026-12-06 for fields: 16 `world`, `host`, `lore`), a map `map`; accessors for the
   update fields game code reads, raw `values` counted; `Player` → `PlayerState` last; `imported!` only where an
   import cycle needs it.
   Then, for a reader without help (each ratcheted where it can be counted):
@@ -54,8 +54,12 @@
      the same transaction, so they move with step 6's inventory coordinator.)
   5. **(Done, 2026-12-06: `world/instances/participant.d`.) Battlegrounds:** a participant lookup that does members' actions (the 19 casts back to `Character` go) and
      results published by realm id; the two-realm test checks which realm gets each reward.
-  6. **What handlers are handed:** GM commands take a small `GmCall` (the replies, the GM log, the target found from
-     an `@needs` tag; a result, not a `bool`; each area's services passed in); the parts reaching most of `Character`
+  6. **What handlers are handed:** GM commands take a small `GmCall` (`world/gm/call.d`, 2026-12-06: the replies
+     through `GmReplies`, so a console or a test can run a command; the target found from an `@needs` tag; a
+     `Result`, not a `bool`; each area's services passed in as parameters, `GmServices`; parameter types that read
+     and check themselves, `Period`, `NamedPlayer`, `ItemEntry`, as NexusForever's converters; every command a
+     staff member runs logged by the dispatcher with its words and selection, where OpenTibia's scripts each log
+     themselves and many forget), module by module from `guild.d`, the old form allowed until the last moves; the parts reaching most of `Character`
      (`spellhandlers.d`, `teleport.d`, `aurahandlers.d`, `pethandlers.d`, ...) are handed their parts; the world
      context's heaviest users (`battleground.d`, `bridge.d`) their services; `MapWorld`, `CreatureLore` and
      `WorldEnvironment` split into small interfaces their users own; instance chests remembered by the instance's

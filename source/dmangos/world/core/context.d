@@ -1064,7 +1064,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     {
         services.provide!BattlegroundQueueHost((const(ubyte)[] state) =>
             BattlegroundQueueHost(battlegroup is null ? newBattlegroundQueue() : battlegroup.queue, state,
-                battlegroup is null || battlegroup.host is this, this));
+                battlegroup is null || battlegroup.context is this, this));
         static if (imported!"dmangos.clientversion".isTbc && !imported!"dmangos.clientversion".isWotlk)
             cluster_.arenaTeamQueued = &queryArenaTeamQueued;
     }
@@ -1198,8 +1198,8 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     /// Map `id`'s instance `instance` (0: the map itself), created when its first player arrives.
     Map map(uint id, uint instance)
     {
-        if (battlegroup !is null && battlegroup.host !is this && (instance & battlegroupInstance) && battlegroundOfMap(id))
-            return battlegroup.host.map(id, instance);
+        if (battlegroup !is null && battlegroup.context !is this && (instance & battlegroupInstance) && battlegroundOfMap(id))
+            return battlegroup.context.map(id, instance);
         if (instance == 0)
             return map(id);
         if (auto found = instance in dungeons.instanceMaps)
@@ -1335,7 +1335,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
                 if (script !is null)
                 {
                     script.map = created;
-                    script.lore = this;
+                    script.context = this;
                     script.spawnObjects = &spawnDungeonObjects;
                     script.captureSummon = (EntityRef ref_) {
                         auto object = created.findObject(ref_.guid);
@@ -1406,7 +1406,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
                 if (auto script = InstanceScript.makeWorld(scripts, *name, id))
                 {
                     script.map = created;
-                    script.lore = this;
+                    script.context = this;
                     script.spawnObjects = &spawnDungeonObjects;
                     script.signalObject = &objectScripts.gameObjectSignalled;
                     script.respawnObjectOf = &respawnObjectOfEntry;
@@ -1608,8 +1608,8 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     /// Map `id`'s instance `instance` if it exists (0: the map itself); null otherwise.
     Map existingMap(uint id, uint instance)
     {
-        if (battlegroup !is null && battlegroup.host !is this && (instance & battlegroupInstance) && battlegroundOfMap(id))
-            return battlegroup.host.existingMap(id, instance);
+        if (battlegroup !is null && battlegroup.context !is this && (instance & battlegroupInstance) && battlegroundOfMap(id))
+            return battlegroup.context.existingMap(id, instance);
         return instance ? dungeons.instanceMaps.get(instance, null) : existingMap(id);
     }
 
@@ -3040,7 +3040,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         sessions.releaseSettled();
         groupRelay.pollBattlegroundRewards(now);
         worldPvp.tick(elapsed);
-        if (battlegroup is null || battlegroup.host is this) battlegrounds.tick(elapsed);
+        if (battlegroup is null || battlegroup.context is this) battlegrounds.tick(elapsed);
         remoteSpells.landObjectAnimations(now);
         calendar.updateGameEvents(now);
         if (lastConditionalSpawnCheck == MonoTime.init || now - lastConditionalSpawnCheck >= 1.seconds)

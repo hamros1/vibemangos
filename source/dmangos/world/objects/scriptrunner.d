@@ -21,13 +21,14 @@ final class ObjectScripts
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
-    private WorldContext world;
+    private WorldContext context;
+
 
     this(WorldContext world)
     {
         this.scripting = world;
         this.env = world;
-        this.world = world;
+        this.context = world;
     }
 
     /// A game object's use, for its script: the object's script hears of `player` using it; true if
@@ -37,7 +38,7 @@ final class ObjectScripts
         import dmangos.scripting.api : GameObjectContext, ObjectUsed;
 
         if (go.instanceId) // the copy's script hears of it first
-            if (auto script = go.instanceId in world.instanceScripts)
+            if (auto script = go.instanceId in context.instanceScripts)
             {
                 import dmangos.scripting.api : ObjectUsedHere;
 
@@ -48,12 +49,12 @@ final class ObjectScripts
             return false;
         goHost.go = go;
         goHost.map = map;
-        auto context = GameObjectContext(goHost);
-        world.scripts.raise(go.behaviour, context, ObjectUsed(EntityRef(player)));
+        auto script = GameObjectContext(goHost);
+        context.scripts.raise(go.behaviour, script, ObjectUsed(EntityRef(player)));
         goHost.go = null;
         goHost.map = null;
         noteTickingObject(go, map);
-        return context.consumed;
+        return script.consumed;
     }
 
     /// A `Signal` for game object `go`'s script (from its dungeon's script); false if it has none.
@@ -67,8 +68,8 @@ final class ObjectScripts
         auto before = goHost.go, beforeMap = goHost.map;
         goHost.go = go;
         goHost.map = map;
-        auto context = GameObjectContext(goHost);
-        world.scripts.raise(go.behaviour, context, Signal(from, id, value));
+        auto script = GameObjectContext(goHost);
+        context.scripts.raise(go.behaviour, script, Signal(from, id, value));
         goHost.go = before;
         goHost.map = beforeMap;
         noteTickingObject(go, map);
@@ -90,24 +91,24 @@ final class ObjectScripts
     {
         import dmangos.scripting.api : GameObjectContext;
 
-        if (!go.behaviour || !world.scripts.handles!E(go.behaviour))
+        if (!go.behaviour || !context.scripts.handles!E(go.behaviour))
             return false;
         // Another object's script may be running (it signalled, it summoned): theirs is kept.
         auto before = goHost.go, beforeMap = goHost.map;
         goHost.go = go;
         goHost.map = map;
-        auto context = GameObjectContext(goHost);
-        world.scripts.raise(go.behaviour, context, event);
+        auto script = GameObjectContext(goHost);
+        context.scripts.raise(go.behaviour, script, event);
         goHost.go = before;
         goHost.map = beforeMap;
         noteTickingObject(go, map);
-        return context.consumed;
+        return script.consumed;
     }
 
     /// A game object's script with steps pending ticks from now on.
     package(dmangos.world) void noteTickingObject(GameObject go, Map map)
     {
-        if (go.behaviour && world.scripts.busy(go.behaviour))
+        if (go.behaviour && context.scripts.busy(go.behaviour))
             tickingObjects[imported!"dmangos.world.core.map".GameObjectOnMap(map, go.guid)] = true;
     }
 
@@ -147,7 +148,7 @@ final class ObjectScripts
         {
             auto map = key.map;
             auto go = cast(GameObject) map.findObject(key.guid);
-            if (go is null || !go.behaviour || !world.scripts.busy(go.behaviour))
+            if (go is null || !go.behaviour || !context.scripts.busy(go.behaviour))
             {
                 tickingObjects.remove(key);
                 continue;
@@ -155,11 +156,11 @@ final class ObjectScripts
             auto before = goHost.go, beforeMap = goHost.map;
             goHost.go = go;
             goHost.map = map;
-            auto context = GameObjectContext(goHost);
-            world.scripts.tick(go.behaviour, context, ms);
+            auto script = GameObjectContext(goHost);
+            context.scripts.tick(go.behaviour, script, ms);
             goHost.go = before;
             goHost.map = beforeMap;
-            if (!world.scripts.busy(go.behaviour))
+            if (!context.scripts.busy(go.behaviour))
                 tickingObjects.remove(key);
         }
     }
@@ -200,7 +201,7 @@ final class ObjectScripts
             if (range <= 0)
                 return;
             foreach (who; map.near(go.position, range))
-                if (auto session = world.trapTarget(go, who))
+                if (auto session = context.trapTarget(go, who))
                     session.auras.add(makeAura(spell, go.guid, level, lasts, false, amounts));
         }
 
@@ -222,7 +223,7 @@ final class ObjectScripts
         {
             import dmangos.log : info;
 
-            info!"script %s (%s %s): %s"(world.scripts.nameOf(go.behaviour), go.template_.name, go.spawn.guid, text);
+            info!"script %s (%s %s): %s"(context.scripts.nameOf(go.behaviour), go.template_.name, go.spawn.guid, text);
         }
 
 
@@ -270,13 +271,13 @@ final class ObjectScripts
                 return ActionResult.notHere;
             if (c.ai.inCombat)
                 return ActionResult.notAllowed;
-            world.sendCreatureHome(map, c);
+            context.sendCreatureHome(map, c);
             return ActionResult.ok;
         }
 
         bool hostHasItem(EntityRef player, uint item)
         {
-            auto session = world.onlinePlayer(player.guid);
+            auto session = context.onlinePlayer(player.guid);
             return session !is null && session.state !is null && session.state.inventory.count(item, false) > 0;
         }
 
@@ -297,7 +298,7 @@ final class ObjectScripts
 
         uint hostAreaId()
         {
-            auto t = world.terrain(map.id);
+            auto t = context.terrain(map.id);
             const p = go.position;
             return t is null || !t.knows(p.x, p.y) ? 0 : t.zoneAndArea(p.x, p.y, p.z)[1];
         }
@@ -306,7 +307,7 @@ final class ObjectScripts
 
         uint hostWarEffortPhase()
         {
-            return world.warEffortHere.warEffort.phase;
+            return context.warEffortHere.warEffort.phase;
         }
 
         void hostWarEffortGong(EntityRef player)
@@ -315,7 +316,7 @@ final class ObjectScripts
             import dmangos.world.events.wareffort : WarEffortGong, WarEffortGongReply;
 
             const who = player.guid;
-            world.services.call!(WarEffortHost.gong)(WarEffortGong(who), (WarEffortGongReply r) {
+            context.services.call!(WarEffortHost.gong)(WarEffortGong(who), (WarEffortGongReply r) {
                 if (r.warBegan)
                     info!"the war effort: player %s rang the Scarab Gong; the ten-hour war begins"(who & 0xFFFF_FFFF);
             });
@@ -326,7 +327,7 @@ final class ObjectScripts
             import dmangos.protocol.chat : chatPacket;
 
             const said = env.worldData.npcs.broadcastTexts.get(text, BroadcastText.init);
-            auto t = world.terrain(map.id);
+            auto t = context.terrain(map.id);
             const p = go.position;
             if (said.maleText.length == 0 && said.femaleText.length == 0)
                 return ActionResult.failed;
@@ -334,7 +335,7 @@ final class ObjectScripts
                 return ActionResult.notHere;
             const zone = t.zoneAndArea(p.x, p.y, p.z)[0];
             const message = chatPacket(ChatType.CHAT_MSG_BG_SYSTEM_NEUTRAL, Language.LANG_UNIVERSAL, 0, said.text(false));
-            foreach (player; world.online.values) // those this node simulates (a zone across nodes: each node's own)
+            foreach (player; context.online.values) // those this node simulates (a zone across nodes: each node's own)
                 if (player.state !is null && player.state.mapId == map.id
                         && player.state.zone == zone)
                     player.deliver(message);
@@ -395,7 +396,7 @@ final class ObjectScripts
         {
             import dmangos.world.creatures.creature : TempSpawnType;
 
-            auto summoned = world.summonCreature(map, entry, Position(at.x, at.y, at.z, at.orientation),
+            auto summoned = context.summonCreature(map, entry, Position(at.x, at.y, at.z, at.orientation),
                 despawnMs ? TempSpawnType.timedOutOfCombatOrDead : TempSpawnType.dead, despawnMs, go.guid);
             if (summoned is null)
                 return EntityRef.init;
@@ -407,7 +408,7 @@ final class ObjectScripts
 
         ActionResult hostSayAs(EntityRef speaker, uint text, EntityRef target)
         {
-            if (world.broadcastText(text) is null)
+            if (context.broadcastText(text) is null)
                 return ActionResult.failed;
             auto c = map.creatureAt(speaker.guid);
             if (c is null || c.ai is null)
@@ -449,7 +450,7 @@ final class ObjectScripts
 
             if (auto creature = map.creatureAt(caster.guid))
                 return creature.ai.castFor(map, spell, target.guid, true);
-            auto session = world.onlinePlayer(caster.guid);
+            auto session = context.onlinePlayer(caster.guid);
             if (session is null || session.state is null || session.currentMap !is map)
                 return ActionResult.notHere;
             const info = env.worldData.spells.spell(spell);

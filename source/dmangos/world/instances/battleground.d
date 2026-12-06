@@ -2135,7 +2135,7 @@ final class Battlegrounds
     /// The simulation is leaving with its map. Its queue slots remain valid on the new host.
     package void forgetMap(uint map)
     {
-        if (context.battlegroup !is null && context.battlegroup.host !is context)
+        if (context.battlegroup !is null && context.battlegroup.context !is context)
             return;
         mapsToRestore.remove(map);
         mapRecoveryDue.remove(map);

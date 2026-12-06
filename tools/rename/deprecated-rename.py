@@ -66,10 +66,17 @@ def uses(renames, jobs):
 CHAIN = re.compile(r'(?:\w+|\s*\.\s*|\((?:[^()]|\([^()]*\))*\)|\[[^\[\]]*\]|!\w+|!\([^()]*\))*')
 
 
+def _blank_strings(text):
+    """`text` with the insides of its string literals blanked (same length), so no name in one is matched."""
+    return re.sub(r'"(?:[^"\\]|\\.)*"|`[^`]*`', lambda m: m.group(0)[0] + ' ' * (len(m.group(0)) - 2) + m.group(0)[-1],
+                  text)
+
+
 def where(text, start, name):
     """Where the deprecated `name` is in `text`: the compiler points at the start of the expression its member access
     is in (`a.b.name`: at `a`), so the first `.name` of the identifier chain that starts there; with none, a use
     without a receiver (inside the class) at the start itself."""
+    text = _blank_strings(text)
     chain = CHAIN.match(text, start)
     end = chain.end() if chain else start
     doubled = re.compile(r'\.\s*%s\s*\.\s*(%s)\b' % (re.escape(name), re.escape(name))).search(text, start, end)

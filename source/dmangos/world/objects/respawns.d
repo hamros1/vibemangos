@@ -22,12 +22,13 @@ final class ObjectRespawns
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
-    private WorldContext world;
+    private WorldContext context;
+
 
     this(WorldContext world)
     {
         this.env = world;
-        this.world = world;
+        this.context = world;
     }
 
     /// Game objects used up: spawn guid -> when they come back (Unix time), as `gameobject_respawn` has it.
@@ -40,7 +41,7 @@ final class ObjectRespawns
     {
         import dmangos.world.objects.gameobject : GameObjectType;
 
-        return go.instanceId in world.dungeons.instances && go.spawn.guid < temporaryCounterStart
+        return go.instanceId in context.dungeons.instances && go.spawn.guid < temporaryCounterStart
             && go.type == GameObjectType.chest && go.consumable && go.spawn.respawnSeconds < 0
             && !go.template_.chest.minRestock && !go.template_.chest.maxRestock;
     }
@@ -50,11 +51,11 @@ final class ObjectRespawns
         if (go.instanceId)
             return isInstanceReward(go);
         if (!env.settings.cluster.enabled || go.spawn.guid >= temporaryCounterStart || go.type != GameObjectType.chest
-            || !go.consumable || go.spawn.guid in world.spawnEditor.unsavedGameObjectSpawns)
+            || !go.consumable || go.spawn.guid in context.spawnEditor.unsavedGameObjectSpawns)
             return false;
         if (go.spawn.respawnSeconds < 0)
-            return world.recovery.durableScriptedSpawn(go.spawn, *go.template_)
-                && imported!"dmangos.world.core.map".GameObjectOnMap(world.existingMap(go.spawn.map), go.guid) in world.scriptedGameObjects;
+            return context.recovery.durableScriptedSpawn(go.spawn, *go.template_)
+                && imported!"dmangos.world.core.map".GameObjectOnMap(context.existingMap(go.spawn.map), go.guid) in context.scriptedGameObjects;
         return gameObjectPools.manages(go.spawn.guid)
             || env.worldData.pools is null || !env.worldData.pools.inPool(PoolMember.Kind.gameObject, go.spawn.guid);
     }
@@ -64,7 +65,7 @@ final class ObjectRespawns
         if (!canCheckpointChest(go))
             return;
         if (!go.instanceId)
-            world.deadCreatures.saveOutdoorLootPositions(map, go.loot);
+            context.deadCreatures.saveOutdoorLootPositions(map, go.loot);
         env.worldDatabase.saveInstanceChest(checkpointReward(map, go));
     }
 
@@ -84,9 +85,9 @@ final class ObjectRespawns
         {
             import std.algorithm.comparison : min;
 
-            const visibleUntil = world.scriptedGameObjects.get(imported!"dmangos.world.core.map".GameObjectOnMap(map, go.guid), long.max);
+            const visibleUntil = context.scriptedGameObjects.get(imported!"dmangos.world.core.map".GameObjectOnMap(map, go.guid), long.max);
             ByteWriter w;
-            go.saveState(w, world.fleet.transportNow(), 0, claimed, looter);
+            go.saveState(w, context.fleet.transportNow(), 0, claimed, looter);
             const previous = outdoorChests.get(go.spawn.guid, InstanceChestRecord.init);
             const openedUntil = go.despawnTimer > 0 ? env.unixTime + (go.despawnTimer + 999L) / 1000 : 0;
             auto record = InstanceChestRecord(0, go.spawn.guid,
@@ -94,11 +95,11 @@ final class ObjectRespawns
             outdoorChests[go.spawn.guid] = record;
             return record;
         }
-        auto state = go.instanceId in world.dungeons.instances;
+        auto state = go.instanceId in context.dungeons.instances;
         if (state is null)
             return InstanceChestRecord.init;
         const now = env.unixTime;
-        const visibleUntil = world.scriptedGameObjects.get(imported!"dmangos.world.core.map".GameObjectOnMap(map, go.guid), long.max);
+        const visibleUntil = context.scriptedGameObjects.get(imported!"dmangos.world.core.map".GameObjectOnMap(map, go.guid), long.max);
         const openedUntil = now + (go.despawnTimer + 999) / 1000;
         const previous = state.chests.get(go.spawn.guid, InstanceChestRecord.init);
         ByteWriter w;
@@ -116,7 +117,7 @@ final class ObjectRespawns
         if (!isInstanceReward(go))
             return;
         auto record = InstanceChestRecord(go.instanceId, go.spawn.guid, deadline, null);
-        world.dungeons.instances[go.instanceId].chests[go.spawn.guid] = record;
+        context.dungeons.instances[go.instanceId].chests[go.spawn.guid] = record;
         env.worldDatabase.saveInstanceChest(record);
     }
 
@@ -134,7 +135,7 @@ final class ObjectRespawns
             return false;
         if (!reward.loot.length)
         {
-            world.scriptedGameObjects[imported!"dmangos.world.core.map".GameObjectOnMap(world.dungeons.instanceMaps[go.instanceId], go.guid)] = reward.expiresAt;
+            context.scriptedGameObjects[imported!"dmangos.world.core.map".GameObjectOnMap(context.dungeons.instanceMaps[go.instanceId], go.guid)] = reward.expiresAt;
             return true;
         }
         auto r = ByteReader(fromHex(reward.loot));
@@ -148,7 +149,7 @@ final class ObjectRespawns
             go.loot = loot;
             go.lootState = GoLootState.activated;
             go.despawnTimer = cast(int)(remaining > int.max / 1000 ? int.max : remaining * 1000);
-            world.migrants.bindMigrantLoot(go, world.dungeons.instanceMaps[go.instanceId]);
+            context.migrants.bindMigrantLoot(go, context.dungeons.instanceMaps[go.instanceId]);
             return true;
         }
         catch (PacketException e)
@@ -168,7 +169,7 @@ final class ObjectRespawns
         try
         {
             auto bytes = ByteReader(fromHex(chest.loot));
-            go.loadState(bytes, world.fleet.transportNow());
+            go.loadState(bytes, context.fleet.transportNow());
             if (chest.expiresAt && chest.expiresAt <= env.unixTime)
             {
                 go.loot = null;
@@ -178,7 +179,7 @@ final class ObjectRespawns
             if (go.loot is null)
                 return;
             go.despawnTimer = cast(int)((chest.expiresAt - env.unixTime) * 1000);
-            world.migrants.bindMigrantLoot(go, world.existingMap(go.spawn.map));
+            context.migrants.bindMigrantLoot(go, context.existingMap(go.spawn.map));
             if (go.lootState == GoLootState.activated && go.loot.lootedForEveryone())
                 go.loot.lootedForAll();
             else
@@ -195,10 +196,10 @@ final class ObjectRespawns
             return;
         if (go.instanceId)
         {
-            if (auto state = go.instanceId in world.dungeons.instances)
+            if (auto state = go.instanceId in context.dungeons.instances)
             {
                 state.usedUp[go.spawn.guid] = true;
-                if (auto copy = world.battlegrounds.find(go.instanceId))
+                if (auto copy = context.battlegrounds.find(go.instanceId))
                     return copy.objectiveChanged();
                 env.worldDatabase.saveInstanceRespawn(true, go.spawn.guid, go.instanceId,
                     state.resetAt ? state.resetAt : env.unixTime + 86_400);
@@ -245,28 +246,28 @@ final class ObjectRespawns
             if (at <= time)
                 due ~= guid;
         if (due.length)
-            world.indexSpawns();
+            context.indexSpawns();
         foreach (guid; due)
         {
-            const index = guid in world.gameObjectSpawnIndex;
+            const index = guid in context.gameObjectSpawnIndex;
             const spawn = index is null ? null : &env.worldData.gameObjectSpawns[*index];
             gameObjectRespawnAt.remove(guid);
-            if (world.cluster.sharesCells && (spawn is null || !world.cluster.ownsCell(spawn.map, cellKeyAt(spawn.x, spawn.y))))
+            if (context.cluster.sharesCells && (spawn is null || !context.cluster.ownsCell(spawn.map, cellKeyAt(spawn.x, spawn.y))))
                 continue;
             env.worldDatabase.saveGameObjectRespawn(guid, 0);
             if (spawn is null)
                 continue;
-            if (!world.rerolledBack(PoolMember.Kind.gameObject, guid, (uint member) {
-                    if (const i = member in world.gameObjectSpawnIndex)
+            if (!context.rerolledBack(PoolMember.Kind.gameObject, guid, (uint member) {
+                    if (const i = member in context.gameObjectSpawnIndex)
                     {
                         gameObjectRespawnAt[member] = time + env.worldData.gameObjectSpawns[*i].respawnSeconds;
                         env.worldDatabase.saveGameObjectRespawn(member, gameObjectRespawnAt[member]);
                     }
                 }))
                 continue;
-            auto there = world.existingMap(spawn.map);
+            auto there = context.existingMap(spawn.map);
             if (there !is null && there.cellLoaded(cellKeyAt(spawn.x, spawn.y)))
-                there.addObject(world.objectFactory.make(*spawn));
+                there.addObject(context.objectFactory.make(*spawn));
         }
     }
 
@@ -284,13 +285,13 @@ final class ObjectRespawns
         foreach (pool, kept; rollsInDoubt)
             if (const state = pool in gameObjectPools.states())
                 if (state.placements.canFind!(slot => slot.spawn == kept && !slot.due))
-                    if (const spawn = world.gameObjectSpawnOf(kept))
+                    if (const spawn = context.gameObjectSpawnOf(kept))
                     {
                         const home = cellKeyAt(spawn.x, spawn.y);
-                        auto where = world.existingMap(spawn.map);
-                        if (where !is null && where.cellLoaded(home) && world.cluster.ownsCell(spawn.map, home)
+                        auto where = context.existingMap(spawn.map);
+                        if (where !is null && where.cellLoaded(home) && context.cluster.ownsCell(spawn.map, home)
                             && where.gameObjectAt(makeGuid(HighGuid.gameObject, spawn.entry, spawn.guid)) is null)
-                            if (auto object = world.spawner.gameObject(*spawn))
+                            if (auto object = context.spawner.gameObject(*spawn))
                                 where.addObject(object);
                     }
         rollsInDoubt = null;
@@ -299,13 +300,13 @@ final class ObjectRespawns
             {
                 if (!slot.due || slot.due > time)
                     continue;
-                const spawn = world.gameObjectSpawnOf(slot.spawn);
+                const spawn = context.gameObjectSpawnOf(slot.spawn);
                 if (spawn is null)
                     continue;
                 const home = cellKeyAt(spawn.x, spawn.y);
-                if (!world.cluster.ownsCell(spawn.map, home))
+                if (!context.cluster.ownsCell(spawn.map, home))
                     continue;
-                const next = world.gameObjectSpawnOf(gameObjectPools.roll(pool, slot.spawn, state, world.spawnRandom));
+                const next = context.gameObjectSpawnOf(gameObjectPools.roll(pool, slot.spawn, state, context.spawnRandom));
                 if (next is null)
                     continue;
                 const due = next.guid == slot.spawn ? 0 : time + next.respawnSeconds;
@@ -319,9 +320,9 @@ final class ObjectRespawns
                     continue;
                 }
                 if (!due)
-                    if (auto where = world.existingMap(spawn.map))
+                    if (auto where = context.existingMap(spawn.map))
                         if (where.cellLoaded(home))
-                            if (auto object = world.spawner.gameObject(*spawn))
+                            if (auto object = context.spawner.gameObject(*spawn))
                                 where.addObject(object);
                 break;
             }
