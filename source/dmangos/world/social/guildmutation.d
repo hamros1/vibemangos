@@ -46,6 +46,20 @@ package(dmangos.world) bool mutatesGuild(Opcode opcode)
     }
 }
 
+/**
+ * What a guild change works on, handed to it: the guilds (and arena teams) as the change sees them, a copy until it
+ * is committed, and the database to write through (the change's transaction on a cluster member). Nothing else in
+ * the world sees either until the change is committed.
+ */
+struct GuildMutation
+{
+    import dmangos.world.data.database : WorldDatabase;
+    import dmangos.world.social.guild : Guilds;
+
+    WorldDatabase database; /// write through this
+    Guilds guilds;          /// read and change these
+}
+
 /// Workers can change different guild fields and recheck permissions with a stale local view.
 /**
  * Guild changes on a cluster member, one at a time across the cluster: a guild command runs inside `commit`, on the
@@ -74,18 +88,57 @@ struct GuildWriter
         return world.config.cluster.nodeId && world.cluster.regionOwnerAround !is null;
     }
 
-    /// Runs `change` (a guild handler) on the guilds as the database has them now, writing through the transaction.
+    private GuildMutation* current; // the change under way (a change inside it joins it)
+
+    /**
+     * Runs `change` on the guilds as the database has them now, handed them and the transaction to write through
+     * (`GuildMutation`); the world's guilds become the changed ones when it is committed. False if it was not.
+     */
+    bool commit(WorldContext world, scope void delegate(ref GuildMutation) change)
+    {
+        if (current !is null)
+        {
+            change(*current);
+            return true;
+        }
+        if (!serializes(world))
+        {
+            auto here = GuildMutation(world.database, world.guilds);
+            current = &here;
+            scope (exit) current = null;
+            change(here);
+            return true;
+        }
+        return commitSerialized(world, change);
+    }
+
+    /**
+     * The guild command handlers' form: during `change` the world's database and guilds are the change's. Their
+     * change saves the player's inventory too (an item from the guild bank into the bags), which must be in the
+     * same transaction; they move to the explicit form when the inventory is saved through one coordinator
+     * (docs/ROADMAP.md, the refactor's step 6).
+     */
     bool commit(WorldContext world, scope void delegate() change)
+    {
+        return commit(world, (ref GuildMutation m) {
+            auto database = world.database, guilds = world.guilds;
+            world.database = m.database;
+            world.guilds = m.guilds;
+            scope (exit)
+            {
+                world.database = database;
+                world.guilds = guilds;
+            }
+            change();
+        });
+    }
+
+    private bool commitSerialized(WorldContext world, scope void delegate(ref GuildMutation) change)
     {
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
         import dmangos.world.cluster.fencing : FencedBase;
 
-        if (!serializes(world) || active_)
-        {
-            change();
-            return true;
-        }
         if (!world.canWrite() || !world.settleWrites())
             return false;
         auto original = world.database;
@@ -93,33 +146,33 @@ struct GuildWriter
         active_ = true;
         changed_ = false;
         bool committed, refreshed;
+        GuildMutation staged;
         scope (exit)
         {
             active_ = false;
+            current = null;
             afterCommit = null;
             if (!committed)
             {
-                world.guilds = published;
                 mirrored = 0;
                 nextPoll = MonoTime.init;
             }
         }
         try
         {
-            const revision = original.commitGuildChange((WorldDatabase transaction, ulong current) {
-                refreshed = mirrored != current;
+            const revision = original.commitGuildChange((WorldDatabase transaction, ulong revisionNow) {
+                refreshed = mirrored != revisionNow;
                 if (refreshed)
                 {
-                    world.guilds = new Guilds;
-                    world.guilds.load(transaction.loadGuilds());
-                    world.guilds.arenaTeams.load(transaction.loadArenaTeams());
+                    staged.guilds = new Guilds;
+                    staged.guilds.load(transaction.loadGuilds());
+                    staged.guilds.arenaTeams.load(transaction.loadArenaTeams());
                 }
                 else
-                    world.guilds = published.copy();
-
-                world.database = transaction;
-                scope (exit) world.database = original;
-                change();
+                    staged.guilds = published.copy();
+                staged.database = transaction;
+                current = &staged;
+                change(staged);
                 if (auto fenced = cast(FencedBase) original)
                     if (!fenced.writesAllowedNow)
                         throw new DatabaseException("the guild writer's lease lapsed");
@@ -127,8 +180,7 @@ struct GuildWriter
             });
             if (!revision)
                 return false;
-            if (!refreshed && !changed_)
-                world.guilds = published;
+            world.guilds = refreshed || changed_ ? staged.guilds : published;
             mirrored = revision;
             committed = true;
         }
@@ -269,4 +321,19 @@ unittest
     }));
     assert(first.guilds.find(record.id) is before);
     assert(before.motd == oldMotd && before.member(7).rank == oldRank && !notified);
+
+    // The explicit form: the world's database and guilds are not the change's while it runs; a change inside it
+    // joins it; the world's guilds are the changed ones once it is committed.
+    auto database = first.database, shown = first.guilds;
+    bool joined;
+    assert(first.guildWriter.commit(first, (ref GuildMutation m) {
+        assert(first.database is database && first.guilds is shown);
+        assert(m.guilds !is shown); // (a copy; the test database is its own transaction)
+        m.guilds.find(record.id).motd = "Explicit";
+        m.database.saveGuild(m.guilds.find(record.id).record);
+        first.guildWriter.changed(first, record.id);
+        first.guildWriter.commit(first, (ref GuildMutation inner) { joined = inner.guilds is m.guilds; });
+    }));
+    assert(joined && first.database is database && first.guilds !is shown);
+    assert(first.guilds.find(record.id).motd == "Explicit" && db.loadGuild(record.id).get.motd == "Explicit");
 }

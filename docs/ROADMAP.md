@@ -21,7 +21,10 @@
      learning and forgetting spells one spellbook operation (now `GmActions.learn`) that trainers, talents, pets and
      GM commands call.
   4. **Guild transactions:** an explicit `GuildMutation` passed to the change, not `world.database` and
-     `world.guilds` swapped for the whole world; arena results first. Chaos gate.
+     `world.guilds` swapped for the whole world; arena results first. Chaos gate. (2026-12-06: `GuildMutation`, a
+     change inside one joining it; arena results, forfeits and the week's points use it. The guild command handlers
+     keep the swapping form: their change saves the player's inventory too (an item from the bank into the bags), in
+     the same transaction, so they move with step 6's inventory coordinator.)
   5. **Battlegrounds:** a participant lookup that does members' actions (the 19 casts back to `Character` go) and
      results published by realm id; the two-realm test checks which realm gets each reward.
   6. **What handlers are handed:** GM commands take a small `GmCall` (the replies, the GM log, the target found from
