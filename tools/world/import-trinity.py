@@ -1114,6 +1114,36 @@ def achievement_rewards(db, source, target):
         f'{source}.achievement_reward t', f't.ID NOT IN (SELECT achievement_id FROM {target}.achievement_reward)')
 
 
+# 3.3.5a's Dalaran Sewers (BattlemasterList 10, map 617): its gates (event 254, closed until the start) and its Shadow
+# Sight buffs (event 253), which TrinityCore spawns from its code (`BattlegroundDS::SetupBattleground`: the cores'
+# estimate): template, x, y, z, orientation, rotation, event.
+DALARAN_SEWERS = ((192642, 1350.95, 817.2, 20.8096, 3.15, (0, 0, 0.99627, 0.0862864), 254),
+                  (192643, 1232.65, 764.913, 20.0729, 6.3, (0, 0, 0.0310211, -0.999519), 254),
+                  (184663, 1291.7, 813.424, 7.11472, 4.64562, (0, 0, 0.730314, -0.683111), 253),
+                  (184664, 1291.7, 768.911, 7.11472, 1.55194, (0, 0, 0.700409, 0.713742), 253))
+
+
+def dalaran_sewers(db, source, target):
+    """Dalaran Sewers as an arena: its template (our arenas' team sizes and levels to 80, TrinityCore's start points,
+    `WorldSafeLocs.dbc` 1362 and 1363) and the objects of `DALARAN_SEWERS`, once."""
+    if not db.run(f'SELECT 1 FROM {target}.battleground WHERE id = 10'):
+        db.run(f'INSERT INTO {target}.battleground (id, min_players_per_team, max_players_per_team, min_level, '
+               f'max_level, alliance_start_location, horde_start_location, start_max_distance, '
+               f'player_skin_reference_loot_id) SELECT 10, min_players_per_team, max_players_per_team, min_level, 80, '
+               f't.AllianceStartLoc, t.HordeStartLoc, 0, 0 FROM {target}.battleground b JOIN '
+               f'{source}.battleground_template t ON t.ID = 10 WHERE b.id = 4')
+    if db.run(f'SELECT 1 FROM {target}.gameobject_spawn WHERE map = 617'):
+        return
+    for entry, x, y, z, o, (r0, r1, r2, r3), event in DALARAN_SEWERS:
+        spawn = int(db.run(f'SELECT MAX(id) + 1 FROM {target}.gameobject_spawn')[0][0])
+        respawn = 86400 if event == 254 else 150
+        db.run(f'INSERT INTO {target}.gameobject_spawn (id, def_id, map, spawn_mask, x, y, z, orientation, rotation_0, '
+               f'rotation_1, rotation_2, rotation_3, respawn_min_seconds, respawn_max_seconds, phase_mask) VALUES '
+               f'({spawn}, {entry}, 617, 1, {x}, {y}, {z}, {o}, {r0}, {r1}, {r2}, {r3}, {respawn}, {respawn}, 1)')
+        db.run(f'INSERT INTO {target}.gameobject_spawn_battleground VALUES ({spawn}, {event}, 0)')
+    print('battleground: Dalaran Sewers, its gates and buffs')
+
+
 def dual_spec_option(db, source, target):
     """The class trainers' "Dual Talent Specialization": TrinityCore's option of type 20 on a trainer's menu, which
     leads to menu 10371, whose option of type 18 buys it. Ours: a gossip option (1) on each of our menus TrinityCore
@@ -1689,6 +1719,7 @@ def fill_only(args):
     icon_names(db, source, target)
     difficulty_entries(db, source, target)
     achievement_rewards(db, source, target)
+    dalaran_sewers(db, source, target)
 
 
 def behavior_only(args):
@@ -1812,6 +1843,7 @@ def main():
     icon_names(db, source, target)
     difficulty_entries(db, source, target)
     achievement_rewards(db, source, target)
+    dalaran_sewers(db, source, target)
     travel(db, source, target)
     behavior(db, source, target)
     levels(db, source, target)

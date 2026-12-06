@@ -39,30 +39,39 @@ enum BattlegroundType : ubyte
     allArenas = 6,        /// what an arena battlemaster queues for: a match goes to one of the three
     eyeOfTheStorm = 7,    /// 2.4.3
     ruinsOfLordaeron = 8,
+    strandOfTheAncients = 9, /// 3.3.5a's (not yet played: no map)
+    dalaranSewers = 10,      /// 3.3.5a's arenas
+    ringOfValor = 11,        /// (not yet played: its start is its lifts')
 }
 
 /// The types each version knows (an array's length).
-enum uint battlegroundTypeCount = imported!"dmangos.clientversion".isTbc ? 9 : 4;
+enum uint battlegroundTypeCount = imported!"dmangos.clientversion".isWotlk ? 12
+    : imported!"dmangos.clientversion".isTbc ? 9 : 4;
 
 /// Each type's map.
 immutable uint[battlegroundTypeCount] battlegroundMaps = () {
     uint[battlegroundTypeCount] maps;
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (imported!"dmangos.clientversion".isWotlk)
+        maps = [0, 30, 489, 529, 559, 562, 0, 566, 572, 0, 617, 0];
+    else static if (imported!"dmangos.clientversion".isTbc)
         maps = [0, 30, 489, 529, 559, 562, 0, 566, 572];
     else
         maps = [0, 30, 489, 529];
     return maps;
 }();
 
-/// 2.4.3: the arenas a match may go to, one at random (CMaNGOS-tbc `pickRandomArena`).
-immutable BattlegroundType[3] arenaMaps = [BattlegroundType.nagrandArena, BattlegroundType.bladesEdgeArena,
-    BattlegroundType.ruinsOfLordaeron];
+/// The arenas a match may go to, one at random (`BattlemasterList.dbc` 6's maps: 2.4.3's three; 3.3.5a's Dalaran
+/// Sewers besides, the Ring of Valor not yet).
+immutable BattlegroundType[] arenaMaps = [BattlegroundType.nagrandArena, BattlegroundType.bladesEdgeArena,
+    BattlegroundType.ruinsOfLordaeron] ~ (imported!"dmangos.clientversion".isWotlk
+    ? [BattlegroundType.dalaranSewers] : []);
 
 /// Whether `type` is an arena (or the queue for them).
 bool isArena(BattlegroundType type) pure nothrow @nogc @safe
 {
     return type == BattlegroundType.nagrandArena || type == BattlegroundType.bladesEdgeArena
-        || type == BattlegroundType.allArenas || type == BattlegroundType.ruinsOfLordaeron;
+        || type == BattlegroundType.allArenas || type == BattlegroundType.ruinsOfLordaeron
+        || type == BattlegroundType.dalaranSewers || type == BattlegroundType.ringOfValor;
 }
 
 /// The rated arena queue's rating window, and how long a team waits before it is matched with any (CMaNGOS-tbc's

@@ -42,7 +42,11 @@ enum Duration startDelay = 2.minutes, endDelay = 2.minutes, offlineLimit = 300.s
 /// `mangos_string`: each battleground's "begins in 1 minute", "in 30 seconds" and "begin!" (by type).
 immutable uint[3][battlegroundTypeCount] countdownStrings = () { // (2.4.3's arenas: one minute, thirty seconds, begun; 703 at 15 s)
     uint[3][battlegroundTypeCount] table;
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (imported!"dmangos.clientversion".isWotlk) // (and Strand of the Ancients, Dalaran Sewers, Ring of Valor)
+        table = [[0, 0, 0], [784, 785, 786], [602, 603, 604],
+        [661, 662, 663], [701, 702, 704], [701, 702, 704], [0, 0, 0], [636, 637, 638], [701, 702, 704], [0, 0, 0],
+        [701, 702, 704], [701, 702, 704]];
+    else static if (imported!"dmangos.clientversion".isTbc)
         table = [[0, 0, 0], [784, 785, 786], [602, 603, 604],
         [661, 662, 663], [701, 702, 704], [701, 702, 704], [0, 0, 0], [636, 637, 638], [701, 702, 704]];
     else
@@ -97,7 +101,7 @@ enum int joinedDeserter = -2;
 immutable uint[battlegroundTypeCount] extraScores = () {
     uint[battlegroundTypeCount] table;
     static if (imported!"dmangos.clientversion".isTbc)
-        table = [0, 7, 2, 2, 0, 0, 0, 1, 0];
+        table = [0, 7, 2, 2, 0, 0, 0, 1, 0, 0, 0, 0][0 .. battlegroundTypeCount];
     else
         table = [0, 7, 2, 2];
     return table;
@@ -129,7 +133,7 @@ immutable uint[2][battlegroundTypeCount] markSpells = () { // (2.4.3's arenas gi
     uint[2][battlegroundTypeCount] table;
     static if (imported!"dmangos.clientversion".isTbc)
         table = [[0, 0], [24955, 24954], [24951, 24950], [24953, 24952],
-        [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]];
+        [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]][0 .. battlegroundTypeCount];
     else
         table = [[0, 0], [24955, 24954], [24951, 24950], [24953, 24952]];
     return table;
@@ -2173,7 +2177,8 @@ final class Battlegrounds
         case BattlegroundType.eyeOfTheStorm:
             return new imported!"dmangos.world.instances.eyeofthestorm".EyeRules;
         }
-        case BattlegroundType.nagrandArena, BattlegroundType.bladesEdgeArena, BattlegroundType.ruinsOfLordaeron:
+        case BattlegroundType.nagrandArena, BattlegroundType.bladesEdgeArena, BattlegroundType.ruinsOfLordaeron,
+            BattlegroundType.dalaranSewers, BattlegroundType.ringOfValor:
             return new imported!"dmangos.world.instances.arena".ArenaRules;
         default:
             return new BattlegroundRules;
