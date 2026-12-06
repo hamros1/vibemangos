@@ -44,7 +44,7 @@ immutable uint[3][battlegroundTypeCount] countdownStrings = () { // (2.4.3's are
     uint[3][battlegroundTypeCount] table;
     static if (imported!"dmangos.clientversion".isTbc)
         table = [[0, 0, 0], [784, 785, 786], [602, 603, 604],
-        [661, 662, 663], [701, 702, 704], [701, 702, 704], [0, 0, 0], [0, 0, 0], [701, 702, 704]];
+        [661, 662, 663], [701, 702, 704], [701, 702, 704], [0, 0, 0], [636, 637, 638], [701, 702, 704]];
     else
         table = [[0, 0, 0], [784, 785, 786], [602, 603, 604],
         [661, 662, 663]];
@@ -97,7 +97,7 @@ enum int joinedDeserter = -2;
 immutable uint[battlegroundTypeCount] extraScores = () {
     uint[battlegroundTypeCount] table;
     static if (imported!"dmangos.clientversion".isTbc)
-        table = [0, 7, 2, 2, 0, 0, 0, 0, 0];
+        table = [0, 7, 2, 2, 0, 0, 0, 1, 0];
     else
         table = [0, 7, 2, 2];
     return table;
@@ -2167,6 +2167,11 @@ final class Battlegrounds
             import dmangos.world.instances.alterac : AlteracRules;
 
             return new AlteracRules;
+        }
+        static if (imported!"dmangos.clientversion".isTbc)
+        {
+        case BattlegroundType.eyeOfTheStorm:
+            return new imported!"dmangos.world.instances.eyeofthestorm".EyeRules;
         }
         case BattlegroundType.nagrandArena, BattlegroundType.bladesEdgeArena, BattlegroundType.ruinsOfLordaeron:
             return new imported!"dmangos.world.instances.arena".ArenaRules;

@@ -850,6 +850,8 @@ def smart_event(r, signals=None):
         return kind, (p[0], p[1], 0, 0)
     if kind == 22:  # an emote at it (its cooldown has no like)
         return kind, (p[0], 0, 0, 0)
+    if kind == 60:  # a timer in and out of combat (first, then repeat): our generic timer
+        return 29, p
     return None
 
 
@@ -1081,6 +1083,27 @@ def discoveries(db, source, target):
         'spell_id': 't.spellId', 'required_spell': 't.reqSpell', 'chance': 't.chance',
         'required_skill_value': 't.reqSkillValue'},
         f'{source}.skill_discovery_template t', f't.spellId NOT IN (SELECT spell_id FROM {target}.skill_discovery)')
+
+
+def dual_spec_option(db, source, target):
+    """The class trainers' "Dual Talent Specialization": TrinityCore's option of type 20 on a trainer's menu, which
+    leads to menu 10371, whose option of type 18 buys it. Ours: a gossip option (1) on each of our menus TrinityCore
+    gives it to, and our option 18 (`GossipOption.learnDualSpec`, shown to a player of the trainer's class, from
+    level 40, with one group) in 10371, its price box as TrinityCore's; ours charges at the option."""
+    db.run(f'DELETE FROM {target}.gossip_menu_option WHERE action_menu_id = 10371 OR menu_id = 10371')
+    rows = db.run(f'SELECT DISTINCT t.MenuID FROM {source}.gossip_menu_option t WHERE t.OptionType = 20 AND '
+                  f't.ActionMenuID = 10371 AND t.MenuID IN (SELECT menu_id FROM {target}.gossip_menu_option)')
+    for (menu,) in rows:
+        free = int(db.run(f'SELECT MAX(id) + 1 FROM {target}.gossip_menu_option WHERE menu_id = {menu}')[0][0])
+        db.run(f'INSERT INTO {target}.gossip_menu_option (menu_id, id, option_icon, option_text, option_broadcast_text_id, '
+               f'option_id, npc_flag, action_menu_id) SELECT {menu}, {free}, OptionIcon, OptionText, '
+               f'OptionBroadcastTextID, 1, 1, 10371 FROM {source}.gossip_menu_option WHERE MenuID = {menu} AND '
+               f'OptionType = 20 AND ActionMenuID = 10371 LIMIT 1')
+    db.run(f'INSERT INTO {target}.gossip_menu_option (menu_id, id, option_icon, option_text, option_broadcast_text_id, '
+           f'option_id, npc_flag, box_copper, box_text) SELECT 0 + MenuID, OptionID, OptionIcon, OptionText, '
+           f'OptionBroadcastTextID, 18, 16, BoxMoney, BoxText FROM {source}.gossip_menu_option '
+           f'WHERE MenuID = 10371 AND OptionType = 18')
+    print(f'gossip_menu_option: dual specialization on {len(rows)} trainer menus')
 
 
 def quest_pois(db, source, target):
@@ -1633,6 +1656,7 @@ def fill_only(args):
     discoveries(db, source, target)
     death_knights(db, source, target)
     quest_pois(db, source, target)
+    dual_spec_option(db, source, target)
 
 
 def behavior_only(args):
@@ -1752,6 +1776,7 @@ def main():
     discoveries(db, source, target)
     death_knights(db, source, target)
     quest_pois(db, source, target)
+    dual_spec_option(db, source, target)
     travel(db, source, target)
     behavior(db, source, target)
     levels(db, source, target)

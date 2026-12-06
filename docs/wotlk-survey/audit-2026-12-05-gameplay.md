@@ -80,8 +80,10 @@ gives it):
   cores' estimate); 2.30's kills (a creature's worth of the victim's level, shared among those credited: the cores'
   estimate; objectives give none yet); 2.4's 163, 167, 212, 255, 268 and 285. 1.22 in part: the SmartAI conversion takes
   more events (in sight, has aura, created, reached home, victim casting, emote) and actions (faction, morph, sound,
-  emotes, combat movement, aura removal, call for help, react state): 4,476 of 7,864 rules now (3,894 before). Left: Mirror Image's looks (its images are not made: auras 226 and 279, effect 93), 3.24 (the
-  client's power prediction).
+  emotes, combat movement, aura removal, call for help, react state): 4,476 of 7,864 rules now (3,894 before). 3.1
+  (dual specialization: bought at a class trainer from 40 for 1,000 g, effects 161 and 162, the other group's talents,
+  glyphs and bars kept aside and swapped; the second's bars begin as a copy, the cores' estimate). Left: Mirror
+  Image's looks (its images are not made: auras 226 and 279, effect 93), 3.24 (the client's power prediction).
 
 ## 1. Blocks play, or badly wrong in ordinary play
 

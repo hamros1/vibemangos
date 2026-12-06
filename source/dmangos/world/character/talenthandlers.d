@@ -131,13 +131,16 @@ package(dmangos.world):
             sendTalentsInfo(); // (also when none was learned: the frame drops its preview)
         }
 
-        /// `SMSG_TALENTS_INFO`: the highest rank known of each talent, and the points left.
+        mixin imported!"dmangos.world.character.talentgroups".TalentGroups;
+
+        /// `SMSG_TALENTS_INFO`: the highest rank known of each talent, and the points left (and the other talent
+        /// group's, `TalentGroups`).
         package(dmangos.world) void sendTalentsInfo()
         {
-            import dmangos.protocol.spell : talentsInfo;
+            import dmangos.protocol.spell : talentGroupsInfo;
 
-            me.deliver(talentsInfo(me.player.values.get!PLAYER_CHARACTER_POINTS1,
-                talentRanks(env.clientData, me.player), glyphsOf(me.player)));
+            me.deliver(talentGroupsInfo(me.player.values.get!PLAYER_CHARACTER_POINTS1, talentGroupsShown(),
+                activeGroup));
         }
 
         private bool glyphsRestored; /// (once a character object: a far teleport keeps them)
@@ -148,6 +151,7 @@ package(dmangos.world):
             if (glyphsRestored || me.player is null)
                 return;
             glyphsRestored = true;
+            loadTalentGroups();
             foreach (slot, glyph; env.worldDatabase.loadGlyphs(me.player.data.guid))
             {
                 const properties = env.clientData.glyphProperties.lookup(glyph);

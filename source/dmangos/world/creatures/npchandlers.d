@@ -395,6 +395,12 @@ package(dmangos.world):
             // A class trainer of the player's own class, from the level talents begin.
             return creature.npcTemplate.trainerType == TrainerType.classes
                 && creature.npcTemplate.trainerClass == me.player.data.classId && me.player.data.level >= 10;
+        case GossipOption.learnDualSpec: // 3.3.5a: and a second talent group, not had yet
+            static if (imported!"dmangos.clientversion".isWotlk)
+                return creature.npcTemplate.trainerType == TrainerType.classes
+                    && creature.npcTemplate.trainerClass == me.player.data.classId && me.talents.mayBuyDualSpec();
+            else
+                return false;
         default:
             return false; // quests, flight masters, auctions, stables, ... come later
         }
@@ -528,6 +534,11 @@ package(dmangos.world):
         case GossipOption.unlearnPetSkills:
             closeGossip();
             me.pets.offerUntrain();
+            break;
+        case GossipOption.learnDualSpec:
+            closeGossip();
+            static if (imported!"dmangos.clientversion".isWotlk)
+                me.talents.buyDualSpec();
             break;
         case GossipOption.petitioner:
             closeGossip();

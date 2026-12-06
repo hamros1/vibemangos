@@ -76,7 +76,7 @@ private enum SpellEffect[] notDoneByAny = [SpellEffect.portalTeleport, SpellEffe
     SpellEffect.chargeDest, SpellEffect.n150, SpellEffect.summonRafFriend, SpellEffect.createPet,
     // 3.3.5a's not done yet
     SpellEffect.discoverTaxi, SpellEffect.titanGrip,
-    SpellEffect.allowRenamePet, SpellEffect.forceCast2, SpellEffect.talentSpecCount, SpellEffect.talentSpecSelect,
+    SpellEffect.allowRenamePet, SpellEffect.forceCast2,
     SpellEffect.n163, SpellEffect.removeAura, SpellEffect.jump, SpellEffect.jumpDest,
     SpellEffect.untrainTalents, SpellEffect.gameObjectDamage, SpellEffect.gameObjectRepair,
     SpellEffect.gameObjectSetDestructionState, SpellEffect.forceDeselect, SpellEffect.castButton];
@@ -276,6 +276,16 @@ private void applyTbcEffect(ref Caster caster, const(SpellInfo)* spell, size_t i
         static if (imported!"dmangos.clientversion".isWotlk)
             if (p !is null && spell.miscValue[i] > 0)
                 p.talents.applyGlyph(cast(uint) spell.miscValue[i], p.spells.glyphSlot);
+        break;
+    case SpellEffect.talentSpecCount: // 3.3.5a's: one talent group or two (`TalentGroups`)
+        static if (imported!"dmangos.clientversion".isWotlk)
+            if (p !is null)
+                p.talents.setTalentGroups(value);
+        break;
+    case SpellEffect.talentSpecSelect: // 3.3.5a's: the first or the second talent group in use
+        static if (imported!"dmangos.clientversion".isWotlk)
+            if (p !is null && value > 0)
+                p.talents.activateTalentGroup(value - 1);
         break;
     case SpellEffect.milling: // 3.3.5a's: the caster's herbs into pigments
         if (p !is null)
@@ -778,7 +788,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     case SpellEffect.forceCast, SpellEffect.forceCastWithValue, SpellEffect.killCreditGroup, SpellEffect.healPct,
             SpellEffect.energizePct, SpellEffect.questFail, SpellEffect.prospecting, SpellEffect.leapBack,
             SpellEffect.milling, SpellEffect.createRandomItem, SpellEffect.enchantItemPrismatic, SpellEffect.killCredit,
-            SpellEffect.redirectThreat, SpellEffect.applyGlyph: // (`applyTbcEffect`)
+            SpellEffect.redirectThreat, SpellEffect.applyGlyph, SpellEffect.talentSpecCount, SpellEffect.talentSpecSelect:
         applyTbcEffect(caster, spell, i, target, value, c.targets);
         break;
     case SpellEffect.triggerSpellWithValue, SpellEffect.triggerSpell2: // 2.4.3: as `triggerSpell`
