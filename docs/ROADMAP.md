@@ -18,6 +18,19 @@
   `spell(id)`/`edit(id)`; the world's data `worldData` and the context `context` only, a map `map`; accessors for the
   update fields game code reads, raw `values` counted; `Player` → `PlayerState` last; `imported!` only where an
   import cycle needs it.
+  Then, for a reader without help (each ratcheted where it can be counted):
+  1. **Comments in full sentences:** doc comments that drop verbs and lean on "its", "ditto", "the cores'" rewritten
+     in each file a rename step touches, and a style note in `docs/DEVELOPING.md` (commit messages too).
+  2. **A glossary** (`docs/GLOSSARY.md`): the core objects once renamed (`Character`, `state`, `worldState`,
+     `context`, `worldData`, `map`, `session`, `me` in scripts) and where each lives.
+  3. **Modules a reader can hold:** `spellhandlers.d` (8,739 lines, class `Spells`) split into checking, casting and
+     effects, module and class names matching; `map.d`, `context.d`, `database.d`, `battleground.d` (4,000–5,000
+     each) split along their parts; the long scenario `unittest`s of a split module moved into `world/tests/` (19% of
+     all lines are unittest blocks); module length ratcheted.
+  4. **Arguments that say what they are:** bare `true`/`false` arguments (98 calls, `saveSpell(guid, spell, true,
+     false)`) made `Flag!"..."` or small enums, counted.
+  5. **Named numbers:** spell ids written as numbers in engine code (245) moved to `dmangos.world.spells.ids`; item
+     classes, proficiency kinds and the like enums; typed field accessors taking away most of the 3,559 `cast(...)`.
 - **Narrow what code is handed, and give state its right owner (one refactor).** `Character` and `WorldContext`
   serve as service locators: a caller enters through a narrow-looking API, gets the whole player or world back, and
   picks its own database or changes another part's state. `WorldContext` keeps construction and tick order,
@@ -58,6 +71,9 @@
      `Character`; `Player` read through accessors (`level`, `race`, `classId`, `gender`, `name`, `mapId`, `zone`,
      `lowGuid`; 2026-12-06, 836 reads moved), the database row (`data`) left to loading, saving and the parts that own
      a field, counted by `tools/harness/state-lint.py` (only lowered); raw `values.get!`/`set!` inside a few owners.
+     Also (2026-12-06): `Character` built from real parts a reader can open, not mixins (125 names from 3 mixins
+     defined in other files); a part taking several delegates (`Spellbook`'s `flush`, `nextItemGuid`, ...; 178
+     delegate fields) handed one small named interface instead.
   7. **A creature knows its map:** 115 functions take `Map world`, and callers must `ai.bind(map)` first. Chaos gate.
 
 ## Clustering
