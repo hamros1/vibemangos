@@ -3,12 +3,14 @@
  *
  * `.character learn`: a spell, or every spell of the character's class (and race), taught.
  *
- * Each command's action is a function here taking first the player who typed it (`gm`); the catalog
- * (`dmangos.world.gm.commandtable`) names it and `dmangos.world.gm.commands` calls it.
+ * Each command is a function here taking a `GmCall` (`dmangos.world.gm.call`); the services it uses are its
+ * parameters. The catalog (`dmangos.world.gm.commandtable`) names it and `dmangos.world.gm.commands` calls it.
  */
 module dmangos.world.gm.learn;
 
 import dmangos.world.character : Character;
+import dmangos.world.data.worlddata : WorldData;
+import dmangos.world.gm.call;
 import dmangos.world.gm.commands : Rest;
 
 /// The spells `.learn all` teaches each class (by class id).
@@ -161,51 +163,47 @@ import dmangos.world.core.defines : PlayerClass;
 import dmangos.world.spells : SpellEffect;
 
 /// `.learn <spell|all>`: the spell taught to the selected player, or its class's spells.
-bool handleLearnCommand(Character gm, string spellOrAll)
+@needs(Target.playerOrSelf)
+Result handleLearnCommand(ref GmCall gm, WorldData worldData, string spellOrAll)
 {
-    auto target = gm.selectedCharacter(true);
-    if (target is null)
-    {
-        target = gm;
-        gm.systemMessage("Targeting yourself.");
-    }
+    auto target = gm.target;
     if (sicmp(spellOrAll, "all") == 0)
     {
-        gm.gmLog(format!"taught %s all spells."(target.state.name));
-        gm.learnAllSpells(target);
-        return true;
+        gm.log(format!"taught %s all spells."(target.state.name));
+        learnAllSpells(target);
+        return Result.done;
     }
     uint spell;
     try
         spell = spellOrAll.to!uint;
     catch (ConvException)
-        return false;
-    const info = gm.env.worldData.spells.spell(spell);
+        return Result.syntax;
+    const info = worldData.spells.spell(spell);
     if (info is null)
     {
-        gm.redSystemMessage(format!"Unknown spell ID %u."(spell));
-        return true;
+        gm.fail(format!"Unknown spell ID %u."(spell));
+        return Result.done;
     }
     if (!target.allowsStaff("staff.game_master") && info.effect[].canFind(SpellEffect.instantKill))
     {
-        gm.redSystemMessage("Only staff characters can learn instant-kill spells.");
-        gm.gmLog(format!"refused instant-kill spell %s for %s"(spell, target.state.name));
-        return true;
+        gm.fail("Only staff characters can learn instant-kill spells.");
+        gm.log(format!"refused instant-kill spell %s for %s"(spell, target.state.name));
+        return Result.done;
     }
     if (target.state.knowsSpell(spell))
     {
-        gm.redSystemMessage(target.state.name ~ " already knows that spell.");
-        return true;
+        gm.fail(target.state.name ~ " already knows that spell.");
+        return Result.done;
     }
     target.spellbook.learn(spell);
-    gm.gmLog(format!"taught %s spell %u"(target.state.name, spell));
-    target.blueSystemMessage(format!"%s taught you spell %u."(gm.state.name, spell));
-    gm.greenSystemMessage(format!"Taught %s spell %u."(target.state.name, spell));
-    return true;
+    gm.log(format!"taught %s spell %u"(target.state.name, spell));
+    target.blueSystemMessage(format!"%s taught you spell %u."(gm.self.state.name, spell));
+    gm.ok(format!"Taught %s spell %u."(target.state.name, spell));
+    return Result.done;
 }
 
 /// `.learn all`: the spells of `target`'s class, and those its race adds to some classes.
-void learnAllSpells(Character gm, Character target)
+void learnAllSpells(Character target)
 {
     const classId = target.state.classId, race = target.state.race;
     foreach (spell; classId < classSpells.length ? classSpells[classId] : null)
@@ -230,111 +228,103 @@ private enum uint skillCap = imported!"dmangos.clientversion".isTbc ? 375 : 300;
 
 /// Skill line `skill` taught to `target` at `value` (its cap too), with every spell of it its race and class may
 /// have (`SkillLineAbility.dbc`); how many spells were new.
-private size_t teachSkillLine(Character gm, Character target, uint skill, uint value)
+private size_t teachSkillLine(ref GmCall gm, Character target, uint skill, uint value)
 {
     import std.algorithm.comparison : min;
 
     target.gmActions.applySkill(skill, cast(ushort) value, cast(ushort) value);
     const raceBit = 1u << (target.state.race - 1), classBit = 1u << (target.state.classId - 1);
     size_t taught;
-    foreach (ref ability; gm.env.clientData.skillLineAbilities.rows)
+    foreach (ref ability; gm.clientData.skillLineAbilities.rows)
         if (ability.skillId == skill && (!ability.raceMask || (ability.raceMask & raceBit))
             && (!ability.classMask || (ability.classMask & classBit)))
             taught += target.spellbook.learn(ability.spellId);
     return taught;
 }
 
-/// The selected player (oneself without a selection).
-private Character learner(Character gm)
-{
-    auto target = gm.selectedCharacter(true);
-    if (target is null)
-    {
-        target = gm;
-        gm.systemMessage("Targeting yourself.");
-    }
-    return target;
-}
-
 /// `.character learnlangs`: every language, spoken fully.
-bool handleLearnLanguagesCommand(Character gm)
+@needs(Target.playerOrSelf)
+Result handleLearnLanguagesCommand(ref GmCall gm)
 {
     import dmangos.world.session.opcodes : languageSkills;
 
-    auto target = gm.learner();
+    auto target = gm.target;
     foreach (_, skill; languageSkills)
-        gm.teachSkillLine(target, skill, 300);
-    gm.greenSystemMessage(format!"%s speaks every language now."(target.state.name));
-    if (target !is gm)
+        teachSkillLine(gm, target, skill, 300);
+    gm.ok(format!"%s speaks every language now."(target.state.name));
+    if (!gm.onSelf)
     {
-        target.blueSystemMessage(format!"%s taught you every language."(gm.state.name));
-        gm.gmLog(format!"taught %s every language"(target.state.name));
+        target.blueSystemMessage(format!"%s taught you every language."(gm.self.state.name));
+        gm.log(format!"taught %s every language"(target.state.name));
     }
-    return true;
+    return Result.done;
 }
 
 /// `.character learncrafts`: every profession and secondary skill, at its cap (their recipes: `learnrecipes`).
-bool handleLearnCraftsCommand(Character gm)
+@needs(Target.playerOrSelf)
+Result handleLearnCraftsCommand(ref GmCall gm)
 {
     import dmangos.world.core.defines : SkillCategory;
 
-    auto target = gm.learner();
+    auto target = gm.target;
     size_t lines;
-    foreach (ref line; gm.env.clientData.skillLines.rows)
+    foreach (ref line; gm.clientData.skillLines.rows)
         if (line.categoryId == SkillCategory.profession || line.categoryId == SkillCategory.secondary)
         {
             target.gmActions.applySkill(line.id, cast(ushort) skillCap, cast(ushort) skillCap);
             ++lines;
         }
-    gm.greenSystemMessage(format!"%s has %s professions at %s."(target.state.name, lines, skillCap));
-    if (target !is gm)
-        gm.gmLog(format!"taught %s every profession"(target.state.name));
-    return true;
+    gm.ok(format!"%s has %s professions at %s."(target.state.name, lines, skillCap));
+    if (!gm.onSelf)
+        gm.log(format!"taught %s every profession"(target.state.name));
+    return Result.done;
 }
 
 /// `.character learnrecipes <skill>`: a profession (its id, or a part of its name) at its cap, with every recipe.
-bool handleLearnRecipesCommand(Character gm, Rest skillText)
+@needs(Target.playerOrSelf)
+Result handleLearnRecipesCommand(ref GmCall gm, Rest skillText)
 {
     import dmangos.world.core.defines : SkillCategory;
     import std.uni : toLower;
 
     if (skillText.length == 0)
-        return false;
+        return Result.syntax;
     uint skill;
     try
         skill = skillText.to!uint;
     catch (ConvException)
-        foreach (ref line; gm.env.clientData.skillLines.rows)
+        foreach (ref line; gm.clientData.skillLines.rows)
             if ((line.categoryId == SkillCategory.profession || line.categoryId == SkillCategory.secondary)
                 && line.name[0].toLower.canFind(skillText.toLower))
             {
                 skill = line.id;
                 break;
             }
-    const line = skill ? gm.env.clientData.skillLines.lookup(skill) : null;
+    const line = skill ? gm.clientData.skillLines.lookup(skill) : null;
     if (line is null)
     {
-        gm.redSystemMessage(format!"No profession %s."(skillText));
-        return true;
+        gm.fail(format!"No profession %s."(skillText));
+        return Result.done;
     }
-    auto target = gm.learner();
-    const taught = gm.teachSkillLine(target, skill, skillCap);
-    gm.greenSystemMessage(format!"%s knows %s at %s, with %s new recipe(s)."(target.state.name, line.name[0],
+    auto target = gm.target;
+    const taught = teachSkillLine(gm, target, skill, skillCap);
+    gm.ok(format!"%s knows %s at %s, with %s new recipe(s)."(target.state.name, line.name[0],
         skillCap, taught));
-    if (target !is gm)
-        gm.gmLog(format!"taught %s every %s recipe"(target.state.name, line.name[0]));
-    return true;
+    if (!gm.onSelf)
+        gm.log(format!"taught %s every %s recipe"(target.state.name, line.name[0]));
+    return Result.done;
 }
 
 /// `.character learntalents`: every talent of the selected player's class, at its highest rank.
-bool handleLearnTalentsCommand(Character gm)
+@needs(Target.playerOrSelf)
+Result handleLearnTalentsCommand(ref GmCall gm)
 {
-    auto target = gm.learner();
+    auto target = gm.target;
     const classBit = 1u << (target.state.classId - 1);
     size_t taught;
-    foreach (ref talent; gm.env.clientData.talents.rows)
+    foreach (ref talent; gm.clientData.talents.rows)
     {
-        const tab = gm.env.clientData.talentTabs.lookup(talent.talentTab);
+        const tab = gm.clientData.talentTabs.lookup(talent.talentTab);
         if (tab is null || !(tab.classMask & classBit))
             continue;
         uint top;
@@ -344,27 +334,28 @@ bool handleLearnTalentsCommand(Character gm)
         if (top)
             taught += target.spellbook.learn(top);
     }
-    gm.greenSystemMessage(format!"%s learned %s talent(s)."(target.state.name, taught));
-    if (target !is gm)
-        gm.gmLog(format!"taught %s every talent"(target.state.name));
-    return true;
+    gm.ok(format!"%s learned %s talent(s)."(target.state.name, taught));
+    if (!gm.onSelf)
+        gm.log(format!"taught %s every talent"(target.state.name));
+    return Result.done;
 }
 
 /// `.character resetlevel`: the selected player back to level 1, its experience none, its talents reset.
-bool handleResetLevelCommand(Character gm)
+@needs(Target.playerOrSelf)
+Result handleResetLevelCommand(ref GmCall gm)
 {
     import dmangos.world.objects.updatefields : PLAYER_XP;
 
-    auto target = gm.learner();
+    auto target = gm.target;
     target.talents.resetTalents();
     target.gmActions.applyLevel(1);
     target.state.values.set!PLAYER_XP(0u);
     target.flushPlayerChanges();
-    gm.greenSystemMessage(format!"%s is level 1 again."(target.state.name));
-    if (target !is gm)
+    gm.ok(format!"%s is level 1 again."(target.state.name));
+    if (!gm.onSelf)
     {
-        target.blueSystemMessage(format!"%s reset your level."(gm.state.name));
-        gm.gmLog(format!"reset the level of %s"(target.state.name));
+        target.blueSystemMessage(format!"%s reset your level."(gm.self.state.name));
+        gm.log(format!"reset the level of %s"(target.state.name));
     }
-    return true;
+    return Result.done;
 }

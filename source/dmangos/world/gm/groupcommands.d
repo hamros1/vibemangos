@@ -3,85 +3,84 @@
  * leadership handed over, the group broken up. A change is the leader's own command (its node's group service
  * decides it, as the leader's client would ask), so the leader must be on this node.
  *
- * Each command's action is a function here taking first the player who typed it (`gm`); the catalog
- * (`dmangos.world.gm.commandtable`) names it and `dmangos.world.gm.commands` calls it.
+ * Each command is a function here taking a `GmCall` (`dmangos.world.gm.call`); the services it uses are its
+ * parameters. The catalog (`dmangos.world.gm.commandtable`) names it and `dmangos.world.gm.commands` calls it.
  */
 module dmangos.world.gm.groupcommands;
 
 import std.format : format;
 
-import dmangos.world.character : Character;
+import dmangos.world.character : Character, PlayerDirectory;
+import dmangos.world.gm.call;
 import dmangos.world.gm.commands;
 import dmangos.world.gm.staff : handleSummonCommand;
-import dmangos.world.social.group : Group;
+import dmangos.world.social.group : Group, Groups;
+import dmangos.world.social.grouphandlers : Grouping;
 
-/// The selected player's (or one's own) group; null after saying there is none.
-private Group groupOf(Character gm, out Character target)
+/// The target's group; null after saying there is none.
+private Group groupOf(ref GmCall gm, Groups groups)
 {
-    target = gm.selectedCharacter(true);
-    if (target is null)
-        target = gm;
-    auto group = gm.groups.of(target.state.guid);
+    auto group = groups.of(gm.target.state.guid);
     if (group is null)
-        gm.redSystemMessage(format!"%s is in no group."(target.state.name));
+        gm.fail(format!"%s is in no group."(gm.target.state.name));
     return group;
 }
 
 /// The group's leader, if it is on this node; null after saying it is not.
-private Character leaderHere(Character gm, Group group)
+private Character leaderHere(ref GmCall gm, PlayerDirectory players, Group group)
 {
-    if (auto leader = gm.players.onlinePlayer(group.leader))
-        return gm.grouping.sessionOf(leader);
-    gm.redSystemMessage("The group's leader is not on this node.");
+    if (auto leader = players.onlinePlayer(group.leader))
+        return Grouping.sessionOf(leader);
+    gm.fail("The group's leader is not on this node.");
     return null;
 }
 
 /// `.group list`: the selected player's group: its members, the leader marked, who is online.
-bool handleGroupListCommand(Character gm)
+@needs(Target.playerOrSelf)
+Result handleGroupListCommand(ref GmCall gm, Groups groups, PlayerDirectory players)
 {
-    Character target;
-    auto group = gm.groupOf(target);
+    auto group = groupOf(gm, groups);
     if (group is null)
-        return true;
-    gm.greenSystemMessage(format!"%s of %s member(s)"(group.isRaid ? "Raid" : "Party", group.members.length));
+        return Result.done;
+    gm.ok(format!"%s of %s member(s)"(group.isRaid ? "Raid" : "Party", group.members.length));
     foreach (ref m; group.members)
     {
-        const online = gm.players.onlinePlayer(m.guid) !is null || gm.players.remotePlayer(m.guid) !is null;
-        gm.blueSystemMessage(format!"%s%s (subgroup %s)%s"(m.name, m.guid == group.leader ? " (leader)" : "",
+        const online = players.onlinePlayer(m.guid) !is null || players.remotePlayer(m.guid) !is null;
+        gm.info(format!"%s%s (subgroup %s)%s"(m.name, m.guid == group.leader ? " (leader)" : "",
             m.subGroup + 1, online ? "" : "  " ~ colored(ChatColor.grey, "offline")));
     }
-    return true;
+    return Result.done;
 }
 
 /// `.group summon`: every member of the selected player's group brought here.
-bool handleGroupSummonCommand(Character gm)
+@needs(Target.playerOrSelf)
+Result handleGroupSummonCommand(ref GmCall gm, Groups groups)
 {
-    Character target;
-    auto group = gm.groupOf(target);
+    auto group = groupOf(gm, groups);
     if (group is null)
-        return true;
+        return Result.done;
     foreach (ref m; group.members.dup)
-        if (m.guid != gm.state.guid)
-            gm.handleSummonCommand(Rest(m.name));
-    gm.greenSystemMessage(format!"Summoned the group of %s."(target.state.name));
-    return true;
+        if (m.guid != gm.self.state.guid)
+            gm.self.handleSummonCommand(Rest(m.name));
+    gm.ok(format!"Summoned the group of %s."(gm.target.state.name));
+    return Result.done;
 }
 
 /// `.group revive`: every member of the selected player's group on this node alive and whole.
-bool handleGroupReviveCommand(Character gm)
+@needs(Target.playerOrSelf)
+Result handleGroupReviveCommand(ref GmCall gm, Groups groups, PlayerDirectory players)
 {
     import dmangos.world.character.player : DeathState;
     import dmangos.world.objects.updatefields;
 
-    Character target;
-    auto group = gm.groupOf(target);
+    auto group = groupOf(gm, groups);
     if (group is null)
-        return true;
+        return Result.done;
     size_t revived;
     foreach (ref m; group.members)
-        if (auto online = gm.players.onlinePlayer(m.guid))
+        if (auto online = players.onlinePlayer(m.guid))
         {
-            auto member = gm.grouping.sessionOf(online);
+            auto member = Grouping.sessionOf(online);
             if (member.state.deathState != DeathState.alive)
             {
                 member.death.bringBack(1);
@@ -93,75 +92,75 @@ bool handleGroupReviveCommand(Character gm)
             member.flushPlayerChanges();
             ++revived;
         }
-    gm.greenSystemMessage(format!"Revived %s member(s) of the group of %s."(revived, target.state.name));
-    gm.gmLog(format!"revived the group of %s"(target.state.name));
-    return true;
+    gm.ok(format!"Revived %s member(s) of the group of %s."(revived, gm.target.state.name));
+    gm.log(format!"revived the group of %s"(gm.target.state.name));
+    return Result.done;
 }
 
 /// `.group remove <player>`: a member out of the selected player's group (by its leader's command).
-bool handleGroupRemoveCommand(Character gm, Rest name)
+@needs(Target.playerOrSelf)
+Result handleGroupRemoveCommand(ref GmCall gm, Groups groups, PlayerDirectory players, Rest name)
 {
     import dmangos.protocol.packet : ClientGuid;
     import std.uni : sicmp;
 
-    Character target;
-    auto group = gm.groupOf(target);
+    auto group = groupOf(gm, groups);
     if (group is null)
-        return true;
+        return Result.done;
     foreach (ref m; group.members)
         if (sicmp(m.name, name) == 0)
         {
-            if (auto leader = gm.leaderHere(group))
+            if (auto leader = leaderHere(gm, players, group))
             {
                 if (m.guid == group.leader)
                     leader.grouping.handleGroupDisband();
                 else
                     leader.grouping.handleGroupUninviteGuid(ClientGuid(m.guid));
-                gm.greenSystemMessage(format!"Removed %s from the group."(m.name));
-                gm.gmLog(format!"removed %s from the group of %s"(m.name, target.state.name));
+                gm.ok(format!"Removed %s from the group."(m.name));
+                gm.log(format!"removed %s from the group of %s"(m.name, gm.target.state.name));
             }
-            return true;
+            return Result.done;
         }
-    gm.redSystemMessage(format!"%s is not in the group."(name));
-    return true;
+    gm.fail(format!"%s is not in the group."(name));
+    return Result.done;
 }
 
 /// `.group leader <player>`: a member made the leader of the selected player's group.
-bool handleGroupLeaderCommand(Character gm, Rest name)
+@needs(Target.playerOrSelf)
+Result handleGroupLeaderCommand(ref GmCall gm, Groups groups, PlayerDirectory players, Rest name)
 {
     import dmangos.protocol.packet : ClientGuid;
     import std.uni : sicmp;
 
-    Character target;
-    auto group = gm.groupOf(target);
+    auto group = groupOf(gm, groups);
     if (group is null)
-        return true;
+        return Result.done;
     foreach (ref m; group.members)
         if (sicmp(m.name, name) == 0)
         {
-            if (auto leader = gm.leaderHere(group))
+            if (auto leader = leaderHere(gm, players, group))
             {
                 leader.grouping.handleGroupSetLeader(ClientGuid(m.guid));
-                gm.greenSystemMessage(format!"%s leads the group now."(m.name));
+                gm.ok(format!"%s leads the group now."(m.name));
             }
-            return true;
+            return Result.done;
         }
-    gm.redSystemMessage(format!"%s is not in the group."(name));
-    return true;
+    gm.fail(format!"%s is not in the group."(name));
+    return Result.done;
 }
 
 /// `.group disband`: the selected player's group broken up: every member removed by the leader, who then leaves.
-bool handleGroupDisbandCommand(Character gm)
+@needs(Target.playerOrSelf)
+Result handleGroupDisbandCommand(ref GmCall gm, Groups groups, PlayerDirectory players)
 {
     import dmangos.protocol.packet : ClientGuid;
 
-    Character target;
-    auto group = gm.groupOf(target);
+    auto group = groupOf(gm, groups);
     if (group is null)
-        return true;
-    auto leader = gm.leaderHere(group);
+        return Result.done;
+    auto leader = leaderHere(gm, players, group);
     if (leader is null)
-        return true;
+        return Result.done;
     const leaderGuid = group.leader;
     ulong[] others;
     foreach (ref m; group.members)
@@ -169,9 +168,9 @@ bool handleGroupDisbandCommand(Character gm)
             others ~= m.guid;
     foreach (guid; others)
         leader.grouping.handleGroupUninviteGuid(ClientGuid(guid));
-    if (gm.groups.of(leaderGuid) !is null)
+    if (groups.of(leaderGuid) !is null)
         leader.grouping.handleGroupDisband();
-    gm.greenSystemMessage(format!"Disbanded the group of %s."(target.state.name));
-    gm.gmLog(format!"disbanded the group of %s"(target.state.name));
-    return true;
+    gm.ok(format!"Disbanded the group of %s."(gm.target.state.name));
+    gm.log(format!"disbanded the group of %s"(gm.target.state.name));
+    return Result.done;
 }

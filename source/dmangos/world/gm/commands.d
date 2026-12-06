@@ -603,8 +603,15 @@ package(dmangos.world):
         static if (isCall)
         {
             auto call = GmCall(me);
-            if (!call.find(neededTarget!method))
+            final switch (call.find(neededTarget!method))
+            {
+            case Read.ok:
+                break;
+            case Read.syntax:
                 return false;
+            case Read.answered:
+                return true;
+            }
         }
         Parameters!method[first .. $] values;
         static foreach (i, T; Parameters!method[first .. $])

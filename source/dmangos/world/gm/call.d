@@ -44,6 +44,8 @@ enum Target
 {
     none,        /// nothing: the command is about the world or about the player who typed it
     player,      /// the selected player on this map, or the player who typed it when nothing is selected
+    playerOrSelf, /// the selected player on this map; the player who typed it otherwise (after saying so)
+    otherPlayer,  /// the selected player on this map, not the one who typed it ("Select another player.")
     guildMember, /// as `player`, and that player is in a guild
     creature,    /// the selected creature
 }
@@ -163,6 +165,12 @@ struct GmCall
         return typedBy.env.now();
     }
 
+    /// The client's tables (read-only, so not a service parameter: those are passed as they are).
+    @property const(imported!"dmangos.world.data.clientdata".ClientData) clientData()
+    {
+        return typedBy.env.clientData;
+    }
+
     /// Whether this node may write to the database now (it is not fenced out of the cluster).
     @property bool canWrite()
     {
@@ -185,24 +193,39 @@ struct GmCall
     }
 
 package(dmangos.world):
-    /// Finds the target `kind` names; false (the player told why) if there is none.
-    bool find(Target kind)
+    /// Finds the target `kind` names: `Read.syntax` if there is none (the command's help is shown), `Read.answered`
+    /// if there is none and the player was told why.
+    Read find(Target kind)
     {
         final switch (kind)
         {
         case Target.none:
-            return true;
+            return Read.ok;
         case Target.player:
             targetPlayer = typedBy.selectedCharacter(true);
-            return targetPlayer !is null;
+            return targetPlayer !is null ? Read.ok : Read.syntax;
+        case Target.playerOrSelf: // ("Targeting yourself." without a selection; a wrong one is said, then oneself)
+            targetPlayer = typedBy.selectedCharacter(true);
+            if (targetPlayer is null)
+                targetPlayer = typedBy;
+            return Read.ok;
+        case Target.otherPlayer:
+            targetPlayer = typedBy.selectedCharacter(false);
+            if (targetPlayer is null || targetPlayer is typedBy)
+            {
+                fail("Select another player.");
+                targetPlayer = null;
+                return Read.answered;
+            }
+            return Read.ok;
         case Target.guildMember:
             targetPlayer = typedBy.selectedCharacter(true);
             if (targetPlayer !is null && targetPlayer.guild.current() is null)
                 targetPlayer = null; // (the command's help is shown, as before)
-            return targetPlayer !is null;
+            return targetPlayer !is null ? Read.ok : Read.syntax;
         case Target.creature:
             targetCreature = typedBy.selectedCreature(true);
-            return targetCreature !is null;
+            return targetCreature !is null ? Read.ok : Read.syntax;
         }
     }
 }
@@ -221,8 +244,12 @@ struct GmServices
     import dmangos.world.social.guild : Guilds;
     import std.meta : AliasSeq;
 
+    import dmangos.world.character : PlayerDirectory;
+    import dmangos.world.social.group : Groups;
+
     /// The types given.
-    alias Types = AliasSeq!(EventCalendar, Guilds, IdSource, LoginDatabase, WorldData, WorldDatabase);
+    alias Types = AliasSeq!(EventCalendar, Groups, Guilds, IdSource, LoginDatabase, PlayerDirectory, WorldData,
+        WorldDatabase);
 
     /// The service of type `T` for a command typed by `typedBy`.
     static T get(T)(Character typedBy)
@@ -237,6 +264,10 @@ struct GmServices
             return typedBy.ids;
         else static if (is(T == EventCalendar))
             return typedBy.calendar;
+        else static if (is(T == Groups))
+            return typedBy.groups;
+        else static if (is(T == PlayerDirectory))
+            return typedBy.players;
         else static if (is(T == WorldData))
             return typedBy.env.worldData;
         else

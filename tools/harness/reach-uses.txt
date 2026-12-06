@@ -28,11 +28,10 @@ world/creatures/petauras.d 4 auras map pets state
 world/creatures/pethandlers.d 24 auras bags classRules connection crowdControl deliver effects enchanting flushInventory flushPlayerChanges guardians map melee npcs petAuras remoteAddress rituals secondsInWorld spellbook spells state surroundings taxi unit
 world/events/worldpvp.d 9 battlefield deliver flushPlayerChanges honor map pvp quests reputations state
 world/gm/actions.d 18 bags deliver flushInventory flushPlayerChanges gmSession map moveOrders movement pets progressSaveTimer saveRecords saveTimer savedUnread secondsInWorld send serverTime state transferring
-world/gm/call.d 13 blueSystemMessage calendar context env gmLog greenSystemMessage guild ids logins redSystemMessage selectedCharacter selectedCreature systemMessage
+world/gm/call.d 15 blueSystemMessage calendar context env gmLog greenSystemMessage groups guild ids logins players redSystemMessage selectedCharacter selectedCreature systemMessage
 world/gm/commands.d 14 account blueSystemMessage gmAccess gmLog greenSystemMessage honor map redSystemMessage refreshGmAccess remoteAddress selectedCharacter selectedCreature state systemMessage
 world/gm/debugging.d 2 flushPlayerChanges state
 world/gm/gmsession.d 5 allowsStaff connection gmSessionKnown remoteAddress state
-world/gm/groupcommands.d 1 state
 world/gm/targets.d 17 account address allowsStaff blueSystemMessage build death flushPlayerChanges gmActions instanceId_ kick latencyMs secondsInWorld staffRoles state systemMessage transferring travel
 world/gm/ticket.d 2 isStaff state
 world/instances/battleground.d 24 allowsStaff auras bags connection death deliver flushInventory flushPlayerChanges groupChanged grouping honor instanceId_ npcs pvp quests remoteAddress reputations secondsInWorld spells state state_ transferring travel zonePvp
