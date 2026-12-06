@@ -47,7 +47,10 @@ gives it):
   (feral attack power), 2.16 (24% glancing), 2.17 (2.75× in dungeons), 2.34 (max level 80). 2.18 was wrong:
   TrinityCore 3.3.5 reads the victim's own level, as we do.
 - **PvP:** 1.1 (the PvP byte), 1.7 and 2.29 (BattlemasterList and PvpDifficulty levels and brackets), 2.15 (season 6
-  arena rules: start at 0, K 48 to 24, 344 points up to 1500; matchmaking rating is still the team's own).
+  arena rules: start at 0, K 48 to 24, 344 points up to 1500; matchmaking rating is still the team's own) 3.9 in part: Dalaran Sewers in the arena rotation (`BattlemasterList.dbc` 10; its template, gates and
+  buffs imported, their places TrinityCore's code's: the cores' estimate; its waterfall and pipe flushes not yet). The
+  Ring of Valor (11) waits for its lifts; Strand of the Ancients, Isle of Conquest and the random battleground for
+  their rules.
 - **World and travel:** 1.4–1.6, 1.27 (import: ships, teleports with their requirements, inns, explore triggers,
   graveyards, instance templates; a ship with no period takes its path's round), 1.20, 2.19 (Cold Weather Flying;
   no-fly areas refuse flying casts), 2.20 (the restricted-flight warning only for flyers, then set down).
@@ -64,8 +67,10 @@ gives it):
   at login, on inspect, and as they come (`SMSG_ACHIEVEMENT_EARNED`, `SMSG_CRITERIA_UPDATE`), for the criteria the
   player's state decides (level, skill, quests, spells, items, reputation, honorable kills, other achievements) and
   creature kills (heroic and 25-player categories only in such an instance); their rewards (migration 21: TrinityCore's
-  `achievement_reward`, the cores' data; titles to bit 191, items and letters by mail). Open: statistics, realm
-  firsts, timed and evented criteria, the other types.
+  `achievement_reward`, the cores' data; titles to bit 191, items and letters by mail). Statistics count (never
+  earned; their tracked criteria count on past their quantity); types 40, 75 and 112 (a skill's tier, spells known of
+  a skill line: companions, recipes). Open: realm firsts, timed and evented criteria, the
+  other types.
 - **Later the same day:** 1.18 (migration 14: kill credits from `KillCredit1/2`), 1.24 (migration 15: milling and spell
   loot; Northrend's prospecting imported; milling, effect 167 and 157's own loot), 1.25 (one auction of the stacks
   listed), 1.26 (prismatic sockets: effect 156, the socket after the item's own; its gem counts for no bonus), 1.29 (the

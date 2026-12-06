@@ -3,11 +3,12 @@
  * Achievement_Criteria.dbc say what each needs; the criteria types' meanings are the descriptions the client's data
  * gives them (type 5 "Reach level 10", 9 "Complete 50 quests", 27 a quest, 34 a spell, 36 an item, 46 "Exalted with
  * ...", 47 "5 reputations to exalted", 113 "Get 50000 honorable kills", 7 a skill raised, 8 another achievement, 0 a
- * creature killed). An achievement is earned when its criteria are met: all of them, or its `minimumCriteria` (the
+ * creature killed, 40 "Become a journeyman cook", 75 "Obtain 15 companion pets", 112 "Learn 25 cooking recipes"). An achievement is earned when its criteria are met: all of them, or its `minimumCriteria` (the
  * criteria of `sharesCriteria`'s if it names one).
  *
- * Not here yet: statistics (the client's category 1 and below, `IsCriteriaStat`) and counters (flag 0x1); realm firsts
- * (flags 0x100, 0x200); criteria with a start, fail or timer event; the other criteria types; rewards (titles, items).
+ * Statistics (the client's category 1 and below, and counters, flag 0x1: `IsRealAchievement` false) are never
+ * earned; their criteria of the types tracked count on past their quantity, as the Statistics tab shows them.
+ * Not here yet: realm firsts (flags 0x100, 0x200); criteria with a start, fail or timer event; the other types.
  * A dungeon's or raid's kill counts in its heroic or 25-player category only there, in the others only not there
  * (the categories' names: "Lich King Heroic", "... 25-Player Raid").
  */
@@ -28,6 +29,9 @@ enum CriteriaType : uint
     ownItem = 36,
     gainReputation = 46,
     exaltedReputations = 47,
+    learnSkillLevel = 40,      /// "Become a journeyman cook": the skill's cap, in tiers of 75
+    learnSkillLineSpells = 75, /// "Obtain 15 companion pets": spells known of a skill line
+    learnSkillLineRecipes = 112, /// "Learn 25 cooking recipes": ditto, a profession's
     honorableKills = 113,
 }
 
@@ -49,13 +53,14 @@ final class AchievementIndex
     const(AchievementCriteriaEntry)*[][uint] byType;  /// tracked criteria, by type
     const(AchievementCriteriaEntry)*[][uint] ofAchievement; /// every criterion, by its achievement
     const(AchievementEntry)*[] earnable; /// the achievements that may be earned here
+    bool[uint] statistics; /// the statistics (achievements never earned, whose criteria count on)
 
     this(const ClientData client)
     {
         import std.algorithm.searching : canFind;
         import std.traits : EnumMembers;
 
-        bool[uint] statistic;
+        bool[uint] realmFirst;
         bool underStatistics(uint category)
         {
             foreach (_; 0 .. 8)
@@ -71,14 +76,16 @@ final class AchievementIndex
         }
 
         foreach (ref a; client.achievements.rows)
-            if ((a.flags & (achievementCounter | realmFirstReach | realmFirstKill)) || underStatistics(a.category))
-                statistic[a.id] = true;
+            if (a.flags & (realmFirstReach | realmFirstKill))
+                realmFirst[a.id] = true;
+            else if ((a.flags & achievementCounter) || underStatistics(a.category))
+                statistics[a.id] = true;
             else
                 earnable ~= &a;
         foreach (ref c; client.achievementCriteria.rows)
         {
             ofAchievement[c.achievement] ~= &c;
-            if (c.achievement in statistic || c.startEvent || c.failEvent || c.timerTime)
+            if (c.achievement in realmFirst || c.startEvent || c.failEvent || c.timerTime)
                 continue;
             if (![EnumMembers!CriteriaType].canFind(c.type))
                 continue;
@@ -130,6 +137,7 @@ final class Achievements
     private bool loaded;
     private uint sinceScan;
     private size_t questCount; // (a scan's)
+    private ulong[uint] skillLineSpells; // (a scan's: spells known by skill line)
 
     /// The scan of the criteria the player's state decides, each so often.
     enum uint scanMs = 5000;
@@ -235,8 +243,8 @@ final class Achievements
         const old = counters.get(c.id, 0);
         if (value <= old)
             return false;
-        // (a counter past what is needed shows no more)
-        if (old >= needed(c))
+        // (a counter past what is needed shows no more; a statistic's counts on)
+        if (old >= needed(c) && c.achievement !in index.statistics)
             return false;
         const now = env.unixTime;
         counters[c.id] = value;
@@ -298,6 +306,7 @@ final class Achievements
             return;
         bool[uint] touched;
         questCount = questCount.max;
+        skillLineSpells = null;
         foreach (type, list; index.byType)
         {
             if (type == CriteriaType.killCreature)
@@ -339,6 +348,21 @@ final class Achievements
             return player.reputation is null ? 0 : cast(ulong) max(0, player.reputation.standingWith(c.asset));
         case CriteriaType.exaltedReputations:
             return exalted(player);
+        case CriteriaType.learnSkillLevel:
+            return player.skillValue(c.asset)[1] / 75;
+        case CriteriaType.learnSkillLineSpells, CriteriaType.learnSkillLineRecipes:
+            if (const known = c.asset in skillLineSpells)
+                return *known;
+            ulong n;
+            foreach (spell; player.spells)
+                foreach (ability; env.clientData.abilitiesForSpell(spell))
+                    if (ability.skillId == c.asset)
+                    {
+                        ++n;
+                        break;
+                    }
+            skillLineSpells[c.asset] = n;
+            return n;
         case CriteriaType.honorableKills:
             static if (imported!"dmangos.clientversion".isWotlk)
             {
