@@ -690,3 +690,242 @@ struct BursterWorm
     bool spitsFulgorge(ref CreatureContext me) { return kind(me) == fulgorge && outOfReach(me); }
     bool blasts(ref CreatureContext me) { return kind(me) == sandWorm && outOfReach(me); }
 }
+
+/**
+ * An Evergrove druid of Blade's Edge, called by a player's Druid Signal (38782): as a crow (38776) it follows the
+ * player; when the player is within 5 yards it lands and its relay script (10074) turns it back into a druid who
+ * offers its quests. Two minutes on, or when the player who called it takes a quest of it, its relay (10075) says
+ * farewell and turns it back into a crow, and it flies home and goes. Spells, the relays and times are the cores'
+ * estimate (ScriptDevAI's `npc_evergrove_druid`); the relay's two AI events (take off, fly home), which our
+ * relays send to EventAI only, are this script's own steps at their times (6 and 14 seconds).
+ */
+@creature("npc_evergrove_druid")
+struct EvergroveDruid
+{
+    // own timers: a scene (its stay, its leaving), not abilities in a fight
+    enum Step : ubyte { leave, takeOff, flyHome, gone }
+    enum uint druidSignal = 38_782, crow = 38_776;
+    enum int landing = 10_074, leaving = 10_075;
+
+    static immutable Area[] areas = [around("landing", 5)];
+    Watched!areas watched;
+    Schedule!Step steps;
+    EntityRef summoner;
+    bool landed;
+
+    void on(ref CreatureContext me, const ref SpellHit e)
+    {
+        if (e.spell != druidSignal || summoner || !e.caster.isPlayer)
+            return;
+        summoner = e.caster;
+        me.castSelf(crow);
+        me.unitFlags(UnitFlag.uninteractible, false);
+        me.follow(summoner, 1, 0);
+    }
+
+    void on(ref CreatureContext me, Arrived!"landing" e)
+    {
+        if (landed || !summoner || e.unit != summoner)
+            return;
+        landed = true;
+        me.follow(EntityRef.init); // (it stops following)
+        me.flying(false);
+        me.relay(landing, summoner);
+        steps.after(Step.leave, 120.seconds);
+    }
+
+    void on(ref CreatureContext me, const ref QuestAccepted e)
+    {
+        if (landed && e.player == summoner && steps.pending(Step.leave))
+        {
+            steps.cancel(Step.leave);
+            leave(me);
+        }
+    }
+
+    void leave(ref CreatureContext me)
+    {
+        me.relay(leaving, summoner);
+        steps.after(Step.takeOff, 6.seconds);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        final switch (step)
+        {
+        case Step.leave: return leave(me);
+        case Step.takeOff:
+            me.flying(true);
+            steps.after(Step.flyHome, 8.seconds);
+            return;
+        case Step.flyHome:
+            me.sendHome();
+            steps.after(Step.gone, 20.seconds);
+            return;
+        case Step.gone:
+            me.despawn();
+            return;
+        }
+    }
+}
+
+/**
+ * A mature Netherwing drake of Shadowmoon Valley ("Kindness", 10804): a player's carcass (Place Carcass, 38439)
+ * brings it down a second on to the nearest Flayer carcass (185155, within 100 yards); it eats there seven seconds,
+ * then is sated (Just Eaten, 38502), thanks the player and gives its credit (22131), and takes to the air again. In a
+ * fight: Netherbreath (38467) and Intangible Presence (36513). Spells, texts and times are the cores' estimate
+ * (ScriptDevAI's `mob_mature_netherwing_drake`); theirs also uses the carcass up, which is not here.
+ */
+@creature("mob_mature_netherwing_drake")
+struct MatureNetherwingDrake
+{
+    // own timers: a meal's pauses, not abilities in a fight
+    enum Step : ubyte { toCarcass, eaten }
+    enum uint placeCarcass = 38_439, justEaten = 38_502, carcass = 185_155, credit = 22_131, emoteEat = 35;
+    enum int thanks = -1_000_175;
+    enum uint atCarcass = 1;
+
+    static immutable Ability[] abilities = [
+        { label: "netherbreath", spell: 38_467, first: span(5000), every: span(9000, 13_000) },
+        { label: "presence", spell: 36_513, first: span(12_000), every: span(12_000, 16_000) },
+    ];
+    Abilities!abilities casts;
+    Schedule!Step steps;
+    EntityRef feeder;
+
+    void on(ref CreatureContext me, const ref SpellHit e)
+    {
+        if (e.spell != placeCarcass || !e.caster.isPlayer || feeder || me.hasAura(me.self, justEaten))
+            return;
+        feeder = e.caster;
+        steps.after(Step.toCarcass, 1.seconds);
+    }
+
+    void on(ref CreatureContext me, const ref MovementDone e)
+    {
+        if (e.point != atCarcass || !feeder)
+            return;
+        me.flying(false);
+        me.emote(emoteEat);
+        steps.after(Step.eaten, 7.seconds);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        final switch (step)
+        {
+        case Step.toCarcass:
+            Location at;
+            const food = me.objectNearby(carcass, 100);
+            if (food && me.locationOf(food, at))
+                me.moveTo(at, atCarcass);
+            else
+                feeder = EntityRef.init;
+            return;
+        case Step.eaten:
+            me.castSelf(justEaten, true);
+            me.say(thanks, feeder);
+            me.face(feeder);
+            me.killCredit(feeder, credit);
+            feeder = EntityRef.init;
+            me.flying(true);
+            me.sendHome();
+            return;
+        }
+    }
+}
+
+/**
+ * An enslaved Netherwing drake of Shadowmoon Valley (Force of Nelt, 10854): struck by the Force of Nelt-a-ku
+ * (38762) it growls, turns on its masters (faction 1840, the cores' guess; a Dragonmaw subjugator within 20 yards
+ * attacked), and two and a half seconds on, out of a fight, gives the player the Force of Nelt-a-ku's credit spell
+ * (38775) and flies off to its escape point (21348, within 50 yards; else 25 yards up nearby), where it goes. Spells,
+ * texts and times are the cores' estimate (ScriptDevAI's `mob_enslaved_netherwing_drake`).
+ */
+@creature("mob_enslaved_netherwing_drake")
+struct EnslavedNetherwingDrake
+{
+    // own timers: its escape, not an ability in a fight
+    enum Step : ubyte { flyOff }
+    enum uint forceOfNelt = 38_762, freed = 38_775, freeFaction = 1840, subjugator = 21_718, escape = 21_348;
+    enum int growl = -1_015_001;
+    enum uint away = 1;
+
+    Schedule!Step steps;
+    EntityRef freer;
+
+    void on(ref CreatureContext me, const ref SpellHit e)
+    {
+        if (e.spell != forceOfNelt || !e.caster.isPlayer || freer)
+            return;
+        freer = e.caster;
+        me.say(growl);
+        me.setFaction(freeFaction);
+        if (const master = me.creatureNearby(subjugator, 20))
+            me.attack(master);
+        steps.after(Step.flyOff, 2500.msecs);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        if (me.inCombat)
+        {
+            steps.after(Step.flyOff, 1.seconds);
+            return;
+        }
+        me.castSpell(freed, freer, true);
+        Location at;
+        const point = me.creatureNearby(escape, 50);
+        if (!point || !me.locationOf(point, at))
+        {
+            at = me.location;
+            at.x += cast(float) me.random(41) - 20;
+            at.y += cast(float) me.random(41) - 20;
+            at.z += 25;
+        }
+        me.flying(true);
+        me.moveTo(at, away, true);
+    }
+
+    void on(ref CreatureContext me, const ref MovementDone e)
+    {
+        if (e.point == away && freer)
+            me.despawn();
+    }
+}
+
+/**
+ * A Bloodmaul dire wolf of Blade's Edge (Rina's Diminution Powder, 36310): dusted by a player, it gives the
+ * player's credit (21176), is made harmless (faction 35) and stops fighting, and a minute on is itself again.
+ * In a fight: Rend (13443). Spells and times are the cores' estimate (ScriptDevAI's `npc_bloodmaul_dire_wolf`);
+ * theirs also clears its damage over time.
+ */
+@creature("npc_bloodmaul_dire_wolf")
+struct BloodmaulDireWolf
+{
+    // own timers: how long it stays harmless, not an ability in a fight
+    enum Step : ubyte { unfriendly }
+    enum uint powder = 36_310, credit = 21_176, harmless = 35;
+
+    static immutable Ability[] abilities = [
+        { label: "rend", spell: 13_443, first: span(8000, 10_000), every: span(34_000, 36_000) },
+    ];
+    Abilities!abilities casts;
+    Schedule!Step steps;
+
+    void on(ref CreatureContext me, const ref SpellHit e)
+    {
+        if (e.spell != powder || steps.pending(Step.unfriendly))
+            return;
+        if (e.caster.isPlayer)
+            me.killCredit(e.caster, credit);
+        me.evade(); // (out of the fight first, then harmless)
+        me.setFaction(harmless);
+        steps.after(Step.unfriendly, 60.seconds);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        me.setFaction(0); // (its own faction again)
+    }
+}
