@@ -422,11 +422,11 @@ package(dmangos.world):
      * left; a mana shield too, while the player has the mana, each point costing the effect's multiple
      * value in mana. A shield used up goes. Returns what was absorbed.
      */
-    public uint absorbIncoming(uint school, ref uint damage)
+    public uint absorbIncoming(uint school, ref uint damage, ulong attacker = 0)
     {
         if (me.player is null || damage == 0)
             return 0;
-        const absorbed = me.unit.absorbShields(school, damage);
+        const absorbed = me.unit.absorbShields(school, damage, attacker); // (`attacker`: Reflective Shield's)
         me.effects.splitDamage(school, damage); // Blessing of Sacrifice: a share to its paladin
         me.petAuras.splitDamagePct(school, damage); // Soul Link: a share to the demon (`dmangos.world.creatures.petauras`)
         if (absorbed)

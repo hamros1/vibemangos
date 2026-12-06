@@ -349,14 +349,16 @@ struct UnitRef
         dealDamage(map.unit(attacker), this, damage.damage, Blow.swing(damage));
     }
 
-    /// Damage of `school` (an index) about to hit it: what its shields absorb comes off `damage`.
-    uint absorb(uint school, ref uint damage)
+    /// Damage of `school` (an index) about to hit it from `attacker` (0: none known): what its shields absorb
+    /// comes off `damage`.
+    uint absorb(uint school, ref uint damage, ulong attacker = 0)
     {
-        return kind == UnitKind.player ? session.auras.absorbIncoming(school, damage) : absorbShields(school, damage);
+        return kind == UnitKind.player ? session.auras.absorbIncoming(school, damage, attacker)
+            : absorbShields(school, damage, attacker);
     }
 
     /// A school shield or mana shield takes damage up to its capacity, then the aura expires.
-    package(dmangos.world) uint absorbShields(uint school, ref uint damage)
+    package(dmangos.world) uint absorbShields(uint school, ref uint damage, ulong attacker = 0)
     {
         import std.algorithm.comparison : min;
         import dmangos.world.spells.auras : AuraType;
@@ -392,6 +394,9 @@ struct UnitRef
                 aura.amount[i] -= take;
                 damage -= take;
                 absorbed += take;
+                static if (imported!"dmangos.clientversion".isTbc)
+                    if (attacker && kind == UnitKind.player && type == AuraType.schoolAbsorb)
+                        reflectiveShield(aura, take, attacker);
                 if (aura.amount[i] <= 0)
                     spent ~= aura;
             }
@@ -403,6 +408,31 @@ struct UnitRef
         if (absorbed && kind == UnitKind.creature)
             map.flushObjectChanges(creature);
         return absorbed;
+    }
+
+    /**
+     * Reflective Shield (2.4.3, 3.3.5a): "Causes $s1% of the damage absorbed by your Power Word: Shield to reflect
+     * back at the attacker" (its tooltip): this player, shielded by a priest with the talent, casts 33619 at
+     * `attacker` for that share of `taken`.
+     */
+    private void reflectiveShield(Aura shield, uint taken, ulong attacker)
+    {
+        import dmangos.world.spells.classspells : CustomValues, ofFamily, SpellFamily;
+
+        enum uint reflection = 33_619;
+        static immutable uint[] talent = [33_201, 33_202, 33_203];
+        if (!ofFamily(shield.spell, SpellFamily.priest, 0x1) || attacker == combatGuid)
+            return;
+        auto priest = map.unit(shield.caster);
+        if (!priest || priest.kind != UnitKind.player || priest.session.player is null)
+            return;
+        foreach (rank; talent)
+            if (auto aura = priest.session.player.auras.find(rank))
+            {
+                if (const share = cast(int)(taken * aura.amount[0] / 100))
+                    session.classRules.castCustom(reflection, attacker, CustomValues.first(share));
+                return;
+            }
     }
 
     /// Its resistance to school `school` (an index; 0 is armor).

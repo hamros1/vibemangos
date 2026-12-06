@@ -1634,7 +1634,7 @@ private:
         }
         const self = me.fighter, other = target.fighter;
         auto d = calculateMeleeDamage(self, other, hand, world.random);
-        if ((d.absorbed = target.absorb(d.school, d.damage)) != 0)
+        if ((d.absorbed = target.absorb(d.school, d.damage, me.guid)) != 0)
             d.hitInfo |= HitInfo.absorb;
         world.sendToObservers(me.guid, attackerStateUpdate(d));
         if (d.damage)

@@ -225,7 +225,7 @@ uint spellDamage(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uin
             resisted = r.resisted;
         }
     }
-    const absorbed = victim.absorb(school, damage); // a player's shields
+    const absorbed = victim.absorb(school, damage, caster.guid); // a player's shields
     caster.sendAround(nonMeleeDamageLog(target: victim.combatGuid,
         attacker: caster.guid, spell.id, damage, school, absorbed, resisted, false, 0, crit));
     if (victim.alive)

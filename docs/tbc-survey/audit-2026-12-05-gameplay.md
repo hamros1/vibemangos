@@ -72,7 +72,8 @@ Fixed:
   their judgements (31804 by Holy Vengeance's stacks; 31898 and its cost: 2.21's seals), Tree of Life's party aura,
   Vampiric Touch's party mana (34919, of the priest's shadow damage to its target), Mangle's 30% more to Shred and
   bleeds, Aspect of the Viper's mana (scaled by the mana missing: our reading of its tooltip), Lightning Overload,
-  Seed of Corruption's explosion (on a creature; a seeded player's damage is not counted yet). The 2.4.3 guards'
+  Seed of Corruption's explosion (on a creature; a seeded player's damage is not counted yet), Reflective Shield (its
+  share of what Power Word: Shield absorbs from a melee swing or a spell, as 33619 at the attacker). The 2.4.3 guards'
   script names (3.3: seven of 107). The heal
   and the bloom are their holder's casts (the cores cast them as the shaman's and the druid's).
 

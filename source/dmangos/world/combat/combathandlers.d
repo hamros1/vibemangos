@@ -409,7 +409,7 @@ package(dmangos.world):
         auto attacker = me.player.fighter;
         attacker.queuedMeleeSpell = me.spells.nextSwing.active;
         auto d = calculateMeleeDamage(attacker, other.player.fighter, type, me.map.random);
-        if ((d.absorbed = other.auras.absorbIncoming(d.school, d.damage)) != 0)
+        if ((d.absorbed = other.auras.absorbIncoming(d.school, d.damage, me.player.guid)) != 0)
             d.hitInfo |= HitInfo.absorb;
         me.map.sendToWatchers(me, attackerStateUpdate(d), true);
         enterCombatFor(combatLinger);
@@ -709,7 +709,7 @@ package(dmangos.world):
         attacker.queuedMeleeSpell = me.spells.nextSwing.active;
         auto target = me.map.unitOf(victim);
         auto d = calculateMeleeDamage(attacker, target.fighter, type, me.map.random);
-        if ((d.absorbed = target.absorb(d.school, d.damage)) != 0)
+        if ((d.absorbed = target.absorb(d.school, d.damage, me.player.guid)) != 0)
             d.hitInfo |= HitInfo.absorb;
         me.map.sendToWatchers(me, attackerStateUpdate(d), true);
 
