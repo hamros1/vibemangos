@@ -104,15 +104,19 @@ each null when standalone) are one object, `ClusterHooks` (world/cluster/hooks.d
 that sends elsewhere can take it like any other service. The guilds (replaced as a whole at each change) and the
 player relay (set after start-up) are reached through the context too.
 
-`tools/harness/context-lint.py` keeps the direction: tools/harness/context-uses.txt records how often each module
-uses the context (`context.`, outside its tests), `check.sh` fails a module that uses it more, and one that uses it
-less lowers its line. The count only goes down. (It counts `context.` only: a subsystem whose field is `world` is
-read by its `world.` uses.)
+`tools/harness/context-lint.py` keeps the direction: tools/harness/context-uses.txt records the set of the context's
+members (its services) each module reaches, outside its tests: through a member of type `WorldContext` under any
+name (`context`, `world`, `host`) and any spelling of the type, a local copying one, or a `context` reached through
+another (`me.context.groups`). Those reached in a constructor are wiring, recorded apart: taking a service at
+construction is the aim. `check.sh` fails a module that reaches a member not recorded for it, though it gave up
+another (a set, not a count); one that no longer reaches a recorded member lowers its line (`--write`).
 
-`tools/harness/reach-lint.py` does the same for Character's parts (the classes holding `Character me`: the taxi,
-rituals, trading and the rest). tools/harness/reach-uses.txt records which members of Character each part reaches
-as `me.x`, and how many; a part that reaches more fails, and one that reaches fewer lowers its line. A part should
-take what it needs when it is made, as the context's users do (design audit C1).
+`tools/harness/reach-lint.py` does the same for Character's parts (the classes holding a `Character` under any name:
+the taxi, rituals, trading and the rest): tools/harness/reach-uses.txt records which of Character's members (its own,
+and its mixins') each part reaches, and which at construction. A part should take what it needs when it is made, as
+the context's users do (design audit C1). Both read the source alike (`tools/harness/deps.py`, its cases tested in
+`tools/harness/test_deps.py`): only names the class has count, so a field of another type under the same name does
+not; comments, strings and unittest blocks do not.
 
 ## The life of a packet
 
