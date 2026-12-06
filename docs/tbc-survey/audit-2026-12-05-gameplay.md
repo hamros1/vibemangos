@@ -37,7 +37,8 @@ Fixed:
   rules; the downranking factor is the cores' estimate), 3.6 (the caster's `SMSG_SET_EXTRA_AURA_INFO`).
 
 - 1.8 done: Pain Suppression has no threat effect in 2.4.3's Spell.dbc (it reduces damage taken only).
-- 1.5: commands 27 (game object lock state), 41 (respawn) and 47 (interrupt) too.
+- 1.5: commands 13 (activate: doors, buttons, traps, custom animations; goobers are left), 27 (game object lock
+  state), 41 (respawn), 43 (reset a door or button) and 47 (interrupt) too.
 
 Open: 1.5's other commands, 1.11, 3.1–3.3, 3.10's main tank and assist (group state
 the cluster carries), the rest of 3.11 and 3.12.

@@ -77,7 +77,10 @@ gives it):
   3.26 (the channel list), 3.28's companion dismiss and growth aura cancel, 3.29; 3.14's map areas (migration 19:
   `quest_poi`, `quest_poi_point`) and the completed-quests query (auto-launch is left); 3.18 (the barber shop: its
   chairs, styles and price as the client works it out); 3.22 (the threat display, each 1.2 s, threat in hundredths: the
-  cores' estimate). Left: Mirror Image's looks (its images are not made: auras 226 and 279, effect 93), 3.24 (the
+  cores' estimate); 2.30's kills (a creature's worth of the victim's level, shared among those credited: the cores'
+  estimate; objectives give none yet); 2.4's 163, 167, 212, 255, 268 and 285. 1.22 in part: the SmartAI conversion takes
+  more events (in sight, has aura, created, reached home, victim casting, emote) and actions (faction, morph, sound,
+  emotes, combat movement, aura removal, call for help, react state): 4,476 of 7,864 rules now (3,894 before). Left: Mirror Image's looks (its images are not made: auras 226 and 279, effect 93), 3.24 (the
   client's power prediction).
 
 ## 1. Blocks play, or badly wrong in ordinary play
