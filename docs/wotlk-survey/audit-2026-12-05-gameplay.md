@@ -63,8 +63,9 @@ gives it):
 - **Achievements (3.12, in part):** earned and saved (`dmangos_achievement`, `dmangos_achievement_progress`), shown
   at login, on inspect, and as they come (`SMSG_ACHIEVEMENT_EARNED`, `SMSG_CRITERIA_UPDATE`), for the criteria the
   player's state decides (level, skill, quests, spells, items, reputation, honorable kills, other achievements) and
-  creature kills (heroic and 25-player categories only in such an instance). Open: statistics, realm firsts, timed
-  and evented criteria, the other types, and the rewards (titles, items: TrinityCore's `achievement_reward`).
+  creature kills (heroic and 25-player categories only in such an instance); their rewards (migration 21: TrinityCore's
+  `achievement_reward`, the cores' data; titles to bit 191, items and letters by mail). Open: statistics, realm
+  firsts, timed and evented criteria, the other types.
 - **Later the same day:** 1.18 (migration 14: kill credits from `KillCredit1/2`), 1.24 (migration 15: milling and spell
   loot; Northrend's prospecting imported; milling, effect 167 and 157's own loot), 1.25 (one auction of the stacks
   listed), 1.26 (prismatic sockets: effect 156, the socket after the item's own; its gem counts for no bonus), 1.29 (the
@@ -110,7 +111,7 @@ gives it):
   cores' estimate). 1.21 in part, as 2.4.3's (their 3.3.5a tooltips the same): Earth Shield's heal (no internal
   cooldown yet), Lifebloom's bloom (the druid's mana back is left), Ice Lance, Incinerate, Second Wind, Shamanistic
   Rage's mana, Unstable Affliction's backlash, Thrill of the Hunt, The Beast Within, Righteous
-  Defense. Left: Mirror
+  Defense, Molten Fury (35%), Master of Subtlety. Left: Mirror
   Image's looks (its images are not made: auras 226 and 279, effect 93), 3.24 (the client's power prediction).
 
 ## 1. Blocks play, or badly wrong in ordinary play

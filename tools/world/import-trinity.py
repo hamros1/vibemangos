@@ -1104,6 +1104,16 @@ def difficulty_entries(db, source, target):
     print('creature_def: heroic and 25-player templates')
 
 
+def achievement_rewards(db, source, target):
+    """TrinityCore's achievement rewards (`achievement_reward`): titles, and items or letters by mail, those TARGET
+    has none of."""
+    add(db, source, target, 'achievement_reward', {
+        'achievement_id': 't.ID', 'title_alliance': 't.TitleA', 'title_horde': 't.TitleH', 'item_id': 't.ItemID',
+        'sender': 't.Sender', 'subject': "IFNULL(t.Subject, '')", 'body': 't.Body',
+        'mail_template_id': 't.MailTemplateID'},
+        f'{source}.achievement_reward t', f't.ID NOT IN (SELECT achievement_id FROM {target}.achievement_reward)')
+
+
 def dual_spec_option(db, source, target):
     """The class trainers' "Dual Talent Specialization": TrinityCore's option of type 20 on a trainer's menu, which
     leads to menu 10371, whose option of type 18 buys it. Ours: a gossip option (1) on each of our menus TrinityCore
@@ -1678,6 +1688,7 @@ def fill_only(args):
     dual_spec_option(db, source, target)
     icon_names(db, source, target)
     difficulty_entries(db, source, target)
+    achievement_rewards(db, source, target)
 
 
 def behavior_only(args):
@@ -1800,6 +1811,7 @@ def main():
     dual_spec_option(db, source, target)
     icon_names(db, source, target)
     difficulty_entries(db, source, target)
+    achievement_rewards(db, source, target)
     travel(db, source, target)
     behavior(db, source, target)
     levels(db, source, target)

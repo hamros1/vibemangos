@@ -621,6 +621,27 @@ final class ClassRules
      */
     package int schoolDamage(const(SpellInfo)* spell, size_t i, ulong targetGuid, int damage)
     {
+        damage = schoolDamageByRule(spell, i, targetGuid, damage);
+        static if (isTbc)
+        {
+            // Molten Fury (override scripts 4919, 4920): "Increases damage of all spells against targets with less
+            // than 20% health by $s1%" (its tooltip; 3.3.5a's: 35%)
+            enum uint moltenFuryBelow = isWotlk ? 35 : 20;
+            foreach (aura; me.player.auras.list)
+                foreach (k; 0 .. 3)
+                    if ((aura.effects & (1 << k)) && aura.type(k) == AuraType.overrideClassScripts
+                            && (aura.misc(k) == 4919 || aura.misc(k) == 4920))
+                    {
+                        auto target = me.map.unit(targetGuid);
+                        if (target && target.alive && target.healthPercent < moltenFuryBelow)
+                            damage += damage * aura.amount[k] / 100;
+                    }
+        }
+        return damage;
+    }
+
+    private int schoolDamageByRule(const(SpellInfo)* spell, size_t i, ulong targetGuid, int damage)
+    {
         import dmangos.world.core.defines : Power;
 
         // Bloodthirst
@@ -676,6 +697,39 @@ final class ClassRules
                 takeAuraFrom(target, immolate);
         }
         return damage;
+    }
+
+    /**
+     * 2.4.3's judgements its data does not name (the seals' third effect names their proc's spell, or one 2.4.3
+     * lacks): Judgement of Vengeance (31804) "instantly causing $31804s1 Holy damage per application of Holy
+     * Vengeance"; Judgement of Blood (31898) "at the cost of health equal to 33% of the damage caused" (32220, of its
+     * damage as rolled, the cores' estimate of the cost's basis) (the seals' tooltips).
+     */
+    private int tbcJudgement(Aura seal, UnitRef target, int judged, ref CustomValues custom)
+    {
+        import std.algorithm.iteration : filter, map, sum;
+
+        enum uint sealOfVengeance = 31801, holyVengeance = 31803, judgementOfVengeance = 31804;
+        enum uint sealOfBlood = 31892, judgementOfBlood = 31898, bloodCost = 32220;
+        if (seal.spell.id == sealOfVengeance)
+        {
+            auto set = aurasOf(target);
+            const stacks = set is null ? 0 : set.list.filter!(a => a.spell.id == holyVengeance
+                && a.caster == me.player.guid).map!(a => a.stacks ? a.stacks : 1).sum;
+            if (stacks == 0)
+                return 0;
+            const per = env.worldData.spells.spell(judgementOfVengeance);
+            custom = CustomValues.first(per is null ? 0 : per.simpleValue(0) * cast(int) stacks);
+            custom.alwaysHits = true;
+            return judgementOfVengeance;
+        }
+        if (seal.spell.id == sealOfBlood)
+        {
+            if (const blood = env.worldData.spells.spell(judgementOfBlood))
+                castCustom(bloodCost, me.player.guid, CustomValues.first(blood.simpleValue(0) * 33 / 100));
+            return judgementOfBlood;
+        }
+        return judged;
     }
 
     /**
@@ -865,6 +919,22 @@ final class ClassRules
             return true;
         if (racialDummy(spell, value))
             return true;
+        // 2.4.3's Kill Command: "Give the command to kill, causing your pet to instantly attack for an additional
+        // $34027s1 damage" (its tooltip): the pet casts 34027 at what it attacks, else the hunter's target.
+        static if (isTbc && !isWotlk)
+            if (spell.id == 34026)
+            {
+                import dmangos.world.creatures.eventai : castTriggered;
+
+                auto pet = me.pets.ownPet;
+                if (pet !is null && pet.alive && pet.ai !is null)
+                {
+                    const victim = pet.ai.currentVictim ? pet.ai.currentVictim : targetGuid;
+                    pet.ai.bind(me.map);
+                    pet.ai.castSpell(env.worldData.spells.spell(34027), victim, castTriggered);
+                }
+                return true;
+            }
         static if (imported!"dmangos.clientversion".isWotlk)
             if (spell.effect[i] == SpellEffect.scriptEffect && scalingMount(spell))
                 return true;
@@ -1010,13 +1080,16 @@ final class ClassRules
                 if (!isSeal(seal.spell) || seal.caster != me.player.guid || !(seal.effects & 0b100)
                         || seal.type(2) != AuraType.dummy)
                     continue;
-                const judged = seal.spell.simpleValue(2);
+                auto judged = seal.spell.simpleValue(2);
                 if (judged <= 1)
                     continue;
-                me.auras.removeAura(seal);
                 auto custom = CustomValues.init;
                 custom.alwaysHits = true;
-                castCustom(cast(uint) judged, target.combatGuid, custom);
+                static if (isTbc && !isWotlk)
+                    judged = tbcJudgement(seal, target, judged, custom);
+                me.auras.removeAura(seal);
+                if (judged > 1)
+                    castCustom(cast(uint) judged, target.combatGuid, custom);
                 break;
             }
             return true;
@@ -1140,6 +1213,16 @@ final class ClassRules
                     if (const p = env.worldData.spells.spell(passive))
                         passives ~= FormPassive(passive, me.player.knowsSpell(flightForms[k]),
                             [p.simpleValue(0), p.simpleValue(1), p.simpleValue(2)], 1u << (flightFormIds[k] - 1));
+        }
+        // Tree of Life: "you increase healing received by $5420s1% of your total Spirit for all party members within 45
+        // yards" (its tooltip): its party aura 34123, of the spirit as the form is taken, in form 2.
+        static if (isTbc)
+        {
+            enum uint treeOfLife = 33891, treeAura = 34123, treeShare = 5420;
+            import dmangos.world.core.defines : Stat;
+            if (const tree = env.worldData.spells.spell(treeShare))
+                passives ~= FormPassive(treeAura, me.player.knowsSpell(treeOfLife), [cast(int)(me.player.values.get!UNIT_FIELD_STAT0(
+                    Stat.spirit) * tree.simpleValue(0) / 100), 0, 0], 1u << (2 - 1));
         }
         // Moonkin Aura (24907: the party's 3% spell crit), which a druid learns with its Balance skill, not passive.
         enum uint moonkinAura = 24907;
@@ -1431,6 +1514,14 @@ final class ClassRules
                     if (me.player.auras.find(rank[0]))
                         castCustom(rank[1], me.player.guid);
             }
+        // Master of Subtlety: "Attacks made while stealthed and for 6 seconds after breaking stealth cause an
+        // additional $s1% damage" (its tooltip): 31665 with its rank's share as stealth goes (an opener breaks it
+        // before it strikes).
+        static if (isTbc)
+            if (!apply && ofFamily(aura.spell, SpellFamily.rogue, 0x400000) && aura.has(AuraType.modStealth))
+                foreach (rank; [31221u, 31222, 31223])
+                    if (auto subtlety = me.player.auras.find(rank))
+                        castCustom(31665, me.player.guid, CustomValues.first(subtlety.amount[0]));
         // Victory Rush, while Victorious is on: "within 20 sec after you kill an enemy that yields experience or honor"
         enum uint victorious = 32216;
         if (aura.spell.id == victorious)
@@ -2060,7 +2151,7 @@ final class ClassRules
      */
     package bool dummyProc(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref Procs.ProcCast[] casts)
     {
-        if (tbcDummyProc(aura, hit, other, casts))
+        if (tbcDummyProc(aura, i, hit, other, casts))
             return true;
         const spell = aura.spell;
         // Sweeping Strikes: the blow again at another enemy near (Whirlwind's, and Execute's at one over a fifth of its
@@ -2255,7 +2346,7 @@ final class ClassRules
 
     /// 2.4.3: Nightfall, a dummy aura there (1.12's override script `scriptProc`), gives Shadow Trance on a tick
     /// (CMaNGOS-tbc `HandleDummyAuraProc`).
-    private bool tbcDummyProc(Aura aura, const ref ProcHit hit, UnitRef other, ref Procs.ProcCast[] casts)
+    private bool tbcDummyProc(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref Procs.ProcCast[] casts)
     {
         static if (isTbc)
         {
@@ -2263,6 +2354,43 @@ final class ClassRules
             if ((aura.spell.id == nightfall1 || aura.spell.id == nightfall2) && other && other.alive)
             {
                 casts ~= Procs.ProcCast(shadowTrance, me.player.guid);
+                return true;
+            }
+            // 2.4.3's Seal of Vengeance: "each melee attack a chance to cause $31803o1 Holy damage over $31803d"
+            // (its tooltip; 20 a minute, the cores' estimate: `spell_proc`) and Seal of Blood: "All melee attacks deal
+            // additional Holy damage equal to $31893s1% of normal weapon damage, but the Paladin loses health equal to
+            // $s2% of the total damage inflicted" (its tooltip; the cost of 35% of the swing's damage, our estimate).
+            static if (!isWotlk)
+            {
+                if (aura.spell.id == 31801)
+                {
+                    if (i != 0 || !other || !other.alive)
+                        return i != 0;
+                    casts ~= Procs.ProcCast(31803, other.combatGuid);
+                    return true;
+                }
+                if (aura.spell.id == 31892)
+                {
+                    if (i != 0 || !other || !other.alive)
+                        return i != 0;
+                    casts ~= Procs.ProcCast(31893, other.combatGuid);
+                    const cost = cast(int)(hit.damage * 35 / 100 * aura.amount[1] / 100);
+                    if (cost > 0)
+                        casts ~= Procs.ProcCast(32221, me.player.guid, CustomValues.first(cost));
+                    return true;
+                }
+            }
+            // 2.4.3's Soul Leech: "Gives your Shadow Bolt, Shadowburn, Soul Fire, Incinerate, Searing Pain and
+            // Conflagrate spells a $h% chance to return health equal to $s1% of the damage caused" (its tooltip):
+            // 30294's heal of it. (3.3.5a's adds Chaos Bolt and its mana: not this.)
+            static immutable uint[] soulLeech = [30293, 30295, 30296];
+            enum ulong soulLeechSpells = 0x1 | 0x80 | 0x100 | 0x200 | 0x40_0000_0000 | 0x80_0000_0000;
+            if (!isWotlk && soulLeech.canFind(aura.spell.id))
+            {
+                if (hit.spell is null || !ofFamily(hit.spell, SpellFamily.warlock, soulLeechSpells) || hit.damage == 0)
+                    return false;
+                casts ~= Procs.ProcCast(30294, me.player.guid,
+                    CustomValues.first(cast(int)(hit.damage * aura.amount[0] / 100)));
                 return true;
             }
             // Thrill of the Hunt: "a $s1% chance to regain 40% of the mana cost of any shot when it critically hits"

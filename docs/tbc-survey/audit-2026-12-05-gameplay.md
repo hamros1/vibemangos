@@ -67,7 +67,9 @@ Fixed:
   Poison doses, one a combo point), Ice Lance's triple damage at a frozen target, Incinerate's more under
   Immolate, Arcane Blast's stacking aura, Second Wind at another's stun or root, Shamanistic
   Rage's mana (30% of the attack power a blow), Unstable Affliction's backlash at its dispeller (a player
-  warlock's), Thrill of the Hunt, The Beast Within, Righteous Defense. The heal
+  warlock's), Thrill of the Hunt, The Beast Within, Righteous Defense,
+  Molten Fury, Soul Leech, Master of Subtlety, Kill Command, Seal of Vengeance's and Seal of Blood's procs and
+  their judgements (31804 by Holy Vengeance's stacks; 31898 and its cost: 2.21's seals), Tree of Life's party aura. The heal
   and the bloom are their holder's casts (the cores cast them as the shaman's and the druid's).
 
 Open: 1.5's 51 (formation commands on spawn groups, 14 steps); the rest of 1.11; 3.2, 3.3.

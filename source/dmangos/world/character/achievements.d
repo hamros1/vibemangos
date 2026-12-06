@@ -122,6 +122,7 @@ final class Achievements
     private WorldEnvironment env;
     private Player delegate() playerOf;
     private void delegate(Packet) toSelf, toWatchers;
+    private void delegate(uint) rewarded; // an achievement's reward given
     private static AchievementIndex cachedIndex; // (per thread)
     private uint[uint] earned;     /// achievement → unix time
     private ulong[uint] counters;  /// criterion → counter
@@ -135,8 +136,9 @@ final class Achievements
 
     ///
     this(WorldEnvironment env, Player delegate() playerOf, void delegate(Packet) toSelf,
-        void delegate(Packet) toWatchers)
+        void delegate(Packet) toWatchers, void delegate(uint) rewarded = null)
     {
+        this.rewarded = rewarded;
         this.env = env;
         this.playerOf = playerOf;
         this.toSelf = toSelf;
@@ -265,6 +267,8 @@ final class Achievements
                 env.worldDatabase.saveAchievement(player.data.guid, a.id, cast(uint) now);
                 if (announce)
                     toWatchers(achievementEarned(player.guid, a.id, packedTime(now)));
+                if (rewarded !is null)
+                    rewarded(a.id);
                 // Those that count this one (type 8).
                 foreach (c; index.byType.get(CriteriaType.completeAchievement, null))
                     if (c.asset == a.id && mayCount(c.achievement) && progress(c, 1, announce))
