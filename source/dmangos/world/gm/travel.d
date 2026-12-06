@@ -18,17 +18,17 @@ import dmangos.world.gm.commands;
 import dmangos.world.objects.movement : Position;
 
 /// The game master teleported to `at` on map `map`, where it was kept for `.go back`.
-package(dmangos.world) bool gmTeleport(Character gm, uint map, Position at)
+package(dmangos.world) bool gmTeleport(GmCall gm, uint map, Position at)
 {
-    const from = gm.state.mapId, was = gm.state.position;
-    if (!gm.travel.commandTeleport(map, at))
+    const from = gm.self.state.mapId, was = gm.self.state.position;
+    if (!gm.self.travel.commandTeleport(map, at))
     {
-        gm.redSystemMessage("You cannot teleport now.");
+        gm.fail("You cannot teleport now.");
         return false;
     }
-    gm.gmSession.hasReturn = true;
-    gm.gmSession.returnMap = from;
-    gm.gmSession.returnAt = was;
+    gm.self.gmSession.hasReturn = true;
+    gm.self.gmSession.returnMap = from;
+    gm.self.gmSession.returnAt = was;
     return true;
 }
 
@@ -39,7 +39,7 @@ Result handleGoCreatureCommand(GmCall gm, WorldData worldData, uint spawn)
         if (s.guid == spawn)
         {
             gm.info(format!"Teleporting to creature spawn %s."(spawn));
-            gm.self.gmTeleport(s.map, Position(s.x, s.y, s.z, s.orientation));
+            gm.gmTeleport(s.map, Position(s.x, s.y, s.z, s.orientation));
             return Result.done;
         }
     gm.fail(format!"No creature spawn %s."(spawn));
@@ -54,7 +54,7 @@ Result handleGoCreatureEntryCommand(GmCall gm, WorldData worldData, uint entry)
     foreach (ref s; worldData.creatureSpawns)
         if (s.entry == entry)
         {
-            const d = s.map == gm.self.state.mapId ? gm.self.state.position.distanceSq(Position(s.x, s.y, s.z)) : float.max / 2;
+            const d = s.map == gm.mapId ? gm.position.distanceSq(Position(s.x, s.y, s.z)) : float.max / 2;
             if (best is null || d < bestDistance)
             {
                 best = &s;
@@ -67,7 +67,7 @@ Result handleGoCreatureEntryCommand(GmCall gm, WorldData worldData, uint entry)
         return Result.done;
     }
     gm.info(format!"Teleporting to creature %s (spawn %s)."(entry, best.guid));
-    gm.self.gmTeleport(best.map, Position(best.x, best.y, best.z, best.orientation));
+    gm.gmTeleport(best.map, Position(best.x, best.y, best.z, best.orientation));
     return Result.done;
 }
 
@@ -78,7 +78,7 @@ Result handleGoObjectCommand(GmCall gm, WorldData worldData, uint spawn)
         if (s.guid == spawn)
         {
             gm.info(format!"Teleporting to object spawn %s."(spawn));
-            gm.self.gmTeleport(s.map, Position(s.x, s.y, s.z, s.orientation));
+            gm.gmTeleport(s.map, Position(s.x, s.y, s.z, s.orientation));
             return Result.done;
         }
     gm.fail(format!"No object spawn %s."(spawn));
@@ -93,7 +93,7 @@ Result handleGoObjectEntryCommand(GmCall gm, WorldData worldData, uint entry)
     foreach (ref s; worldData.gameObjectSpawns)
         if (s.entry == entry)
         {
-            const d = s.map == gm.self.state.mapId ? gm.self.state.position.distanceSq(Position(s.x, s.y, s.z)) : float.max / 2;
+            const d = s.map == gm.mapId ? gm.position.distanceSq(Position(s.x, s.y, s.z)) : float.max / 2;
             if (best is null || d < bestDistance)
             {
                 best = &s;
@@ -106,24 +106,24 @@ Result handleGoObjectEntryCommand(GmCall gm, WorldData worldData, uint entry)
         return Result.done;
     }
     gm.info(format!"Teleporting to object %s (spawn %s)."(entry, best.guid));
-    gm.self.gmTeleport(best.map, Position(best.x, best.y, best.z, best.orientation));
+    gm.gmTeleport(best.map, Position(best.x, best.y, best.z, best.orientation));
     return Result.done;
 }
 
 /// `.go xyz <x> <y> [z]`: to coordinates on the current map (without a height: the ground's there).
 Result handleGoXyzCommand(GmCall gm, float x, float y, Nullable!float z)
 {
-    const height = z.isNull ? gm.self.map.groundHeight(x, y, gm.self.state.position.z + 500, false) : z.get;
-    gm.self.gmTeleport(gm.self.state.mapId, Position(x, y, height, gm.self.state.position.orientation));
+    const height = z.isNull ? gm.map.groundHeight(x, y, gm.position.z + 500, false) : z.get;
+    gm.gmTeleport(gm.mapId, Position(x, y, height, gm.position.orientation));
     return Result.done;
 }
 
 /// `.go offset <forward> [right] [up]`: by an offset from where one stands, in yards, facing as one faces.
 Result handleGoOffsetCommand(GmCall gm, float forward, float right = 0, float up = 0)
 {
-    const p = gm.self.state.position, o = p.orientation;
+    const p = gm.position, o = p.orientation;
     const x = p.x + forward * cos(o) + right * sin(o), y = p.y + forward * sin(o) - right * cos(o);
-    gm.self.gmTeleport(gm.self.state.mapId, Position(x, y, p.z + up, o));
+    gm.gmTeleport(gm.mapId, Position(x, y, p.z + up, o));
     return Result.done;
 }
 
@@ -133,7 +133,7 @@ Result handleGoGraveyardCommand(GmCall gm, WorldData worldData, uint id)
     if (const grave = id in worldData.safeLocations)
     {
         gm.info(format!"Teleporting to graveyard %s."(id));
-        gm.self.gmTeleport(grave.map, Position(grave.x, grave.y, grave.z, grave.orientation));
+        gm.gmTeleport(grave.map, Position(grave.x, grave.y, grave.z, grave.orientation));
     }
     else
         gm.fail(format!"No graveyard %s."(id));
@@ -146,7 +146,7 @@ Result handleGoTaxiNodeCommand(GmCall gm, uint id)
     if (const node = gm.self.env.clientData.taxiNodes.lookup(id))
     {
         gm.info(format!"Teleporting to %s."(node.name[0]));
-        gm.self.gmTeleport(node.mapId, Position(node.x, node.y, node.z, 0));
+        gm.gmTeleport(node.mapId, Position(node.x, node.y, node.z, 0));
     }
     else
         gm.fail(format!"No flight node %s."(id));
@@ -161,7 +161,7 @@ Result handleGoBackCommand(GmCall gm)
         gm.fail("You have not teleported by a command yet.");
         return Result.done;
     }
-    gm.self.gmTeleport(gm.self.gmSession.returnMap, gm.self.gmSession.returnAt);
+    gm.gmTeleport(gm.self.gmSession.returnMap, gm.self.gmSession.returnAt);
     return Result.done;
 }
 
@@ -183,7 +183,7 @@ Result handleUnstuckCommand(GmCall gm)
     gm.ok(format!"%s is unstuck."(target.state.name));
     if (!gm.onSelf)
     {
-        target.blueSystemMessage(format!"%s moved you to safety."(gm.self.state.name));
+        target.blueSystemMessage(format!"%s moved you to safety."(gm.name));
         gm.log(format!"unstuck %s"(target.state.name));
     }
     return Result.done;

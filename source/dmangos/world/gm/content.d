@@ -22,13 +22,13 @@ import dmangos.world.data.worlddata : SpellListEntry;
 
 
 /// The selected creature if it is a saved spawn; null after a message otherwise.
-Creature selectedSavedSpawn(Character gm)
+Creature selectedSavedSpawn(GmCall gm)
 {
-    auto creature = gm.selectedCreature(true);
+    auto creature = gm.self.selectedCreature(true);
     if (creature !is null && (!creature.spawnId || creature.spawnId >= temporaryCounterStart
         || creature.petOwner))
     {
-        gm.redSystemMessage("Select a saved creature spawn.");
+        gm.fail("Select a saved creature spawn.");
         return null;
     }
     return creature;
@@ -37,11 +37,11 @@ Creature selectedSavedSpawn(Character gm)
 /// `.npc link-info`: the selected spawn's formation, leader and followers.
 Result handleNpcLinkInfoCommand(GmCall gm, WorldData worldData)
 {
-    auto creature = gm.self.selectedSavedSpawn();
+    auto creature = gm.selectedSavedSpawn();
     if (creature is null)
         return Result.done;
     const guid = creature.spawnId;
-    const link = worldData.creatureLinks.linkOf(guid, creature.template_.entry, gm.self.map.id);
+    const link = worldData.creatureLinks.linkOf(guid, creature.template_.entry, gm.map.id);
     gm.ok(format!"Spawn %s · %s"(guid, creature.template_.name));
     if (const slot = guid in worldData.formationSlots)
         gm.say(format!"Classic-DB formation %s, slot %s."((*slot)[0], (*slot)[1]));
@@ -72,14 +72,14 @@ Result handleNpcSpawnLinkCommand(GmCall gm, uint leader, uint flags = LinkFlag.a
     }();
     if (flags & ~supported)
         return Result.syntax;
-    auto follower = gm.self.selectedSavedSpawn();
-    return (follower is null || gm.self.saveNpcLink(follower, CreatureLink(leader, 0, leader ? flags : 0))) ? Result.done : Result.syntax;
+    auto follower = gm.selectedSavedSpawn();
+    return (follower is null || gm.saveNpcLink(follower, CreatureLink(leader, 0, leader ? flags : 0))) ? Result.done : Result.syntax;
 }
 
 /// `.npc formation-leader`: the selected spawn chosen as the leader for `.npc formation-add`.
 Result handleFormationLeaderCommand(GmCall gm)
 {
-    auto leader = gm.self.selectedSavedSpawn();
+    auto leader = gm.selectedSavedSpawn();
     if (leader is null)
         return Result.done;
     gm.self.gmState.formationLeader = leader.spawnId;
@@ -98,46 +98,47 @@ Result handleFormationAddCommand(GmCall gm, float distance = 3, float degrees = 
         gm.fail("Select the leader and run .npc formation-leader first.");
         return Result.done;
     }
-    auto follower = gm.self.selectedSavedSpawn();
-    return (follower is null || gm.self.saveNpcLink(follower, CreatureLink(gm.self.gmState.formationLeader, 0, LinkFlag.follow, 0,
+    auto follower = gm.selectedSavedSpawn();
+    return (follower is null || gm.saveNpcLink(follower, CreatureLink(gm.self.gmState.formationLeader, 0, LinkFlag.follow, 0,
         true, distance, cast(float)(degrees % 360 * PI / 180)))) ? Result.done : Result.syntax;
 }
 
 /// `.npc formation-remove`: the selected spawn's link cleared.
 Result handleFormationClearCommand(GmCall gm)
 {
-    auto follower = gm.self.selectedSavedSpawn();
-    return (follower is null || gm.self.saveNpcLink(follower, CreatureLink.init)) ? Result.done : Result.syntax;
+    auto follower = gm.selectedSavedSpawn();
+    return (follower is null || gm.saveNpcLink(follower, CreatureLink.init)) ? Result.done : Result.syntax;
 }
 
 /// The follower's link saved to the world database, for the workers to load on restart.
-bool saveNpcLink(Character gm, Creature follower, CreatureLink link)
+bool saveNpcLink(GmCall gm, Creature follower, CreatureLink link)
 {
-    if (follower.spawnId in gm.env.worldData.formationSlots)
+    if (follower.spawnId in gm.self.env.worldData.formationSlots)
     {
-        gm.redSystemMessage(
+        gm.fail(
             "This spawn belongs to a Classic-DB formation. Edit its spawn group in the world database.");
         return true;
     }
     try
     {
-        if (!gm.env.canWrite() || !gm.env.worldDatabase.saveGmSpawnLink(follower.spawnId, link))
+        if (!gm.canWrite || !gm.self.env.worldDatabase.saveGmSpawnLink(follower.spawnId, link))
         {
-            gm.redSystemMessage(
+            gm.fail(
                 "The link could not be saved. Use different saved spawns on the same map and avoid loops.");
             return true;
         }
-        gm.gmLog(format!"set leader %s and link flags %#x for spawn %s"(link.masterGuid, link.flags,
+        gm.log(format!"set leader %s and link flags %#x for spawn %s"(link.masterGuid, link.flags,
             follower.spawnId));
-        gm.greenSystemMessage(link.masterGuid ? "Spawn link saved. World workers load it on restart."
+        gm.ok(link.masterGuid ? "Spawn link saved. World workers load it on restart."
             : "Spawn link cleared. World workers apply the change on restart.");
     }
     catch (DatabaseException)
-        gm.redSystemMessage("The world database could not save the link. Check the GM content migration.");
+        gm.fail("The world database could not save the link. Check the GM content migration.");
     return true;
 }
 
 /// `.npc ai-spell`: a spell added to the shared combat spell list of the selected creature's template.
+@needs(Target.creature)
 Result handleNpcAddAgentCommand(GmCall gm, WorldData worldData, WorldDatabase database, uint spell, string target, uint repeatMs)
 {
     const targetId = target == "self" ? 2 : target == "victim" ? 1 : 0;
@@ -148,9 +149,7 @@ Result handleNpcAddAgentCommand(GmCall gm, WorldData worldData, WorldDatabase da
         gm.fail(format!"Unknown spell ID %s."(spell));
         return Result.done;
     }
-    auto creature = gm.self.selectedCreature(true);
-    if (creature is null)
-        return Result.done;
+    auto creature = gm.creature;
     const list = creature.template_.spellList;
     if (!worldData.creatureSpellLists.get(list, null).length)
     {
@@ -174,14 +173,13 @@ Result handleNpcAddAgentCommand(GmCall gm, WorldData worldData, WorldDatabase da
 }
 
 /// `.debug ai-test`: a test of the selected creature's combat spells, one at a time.
+@needs(Target.creature)
 Result handleAiTestBeginCommand(GmCall gm, WorldData worldData)
 {
     gm.self.gmState.testingCreature = 0;
     gm.self.gmState.testSpells = null;
     gm.self.gmState.nextTestSpell = 0;
-    auto creature = gm.self.selectedCreature(true);
-    if (creature is null)
-        return Result.done;
+    auto creature = gm.creature;
     const list = creature.template_.spellList;
     gm.self.gmState.testSpells = worldData.creatureSpellLists.get(list, null).dup;
     if (!gm.self.gmState.testSpells.length)
@@ -191,28 +189,28 @@ Result handleAiTestBeginCommand(GmCall gm, WorldData worldData)
     }
     gm.self.gmState.testingCreature = creature.guid;
     gm.ok(format!"%s · %s queued spells"(creature.template_.name, gm.self.gmState.testSpells.length));
-    gm.self.showAiTestStep();
+    gm.showAiTestStep();
     return Result.done;
 }
 
 /// `.debug ai-next`: the creature casts the next test spell, by its own targeting rule.
 Result handleAiTestNextCommand(GmCall gm)
 {
-    auto creature = cast(Creature) gm.self.map.findObject(gm.self.gmState.testingCreature);
+    auto creature = cast(Creature) gm.map.findObject(gm.self.gmState.testingCreature);
     if (creature is null || !creature.alive || gm.self.gmState.nextTestSpell >= gm.self.gmState.testSpells.length)
     {
         gm.fail("Select a living creature and start a test with .debug ai-test.");
         return Result.done;
     }
     const row = gm.self.gmState.testSpells[gm.self.gmState.nextTestSpell];
-    if (!creature.ai.testCombatSpell(gm.self.map, row))
+    if (!creature.ai.testCombatSpell(gm.map, row))
     {
         gm.fail(format!"Spell %s did not start. Check its target, range, and casting state."(row.spell));
         return Result.done;
     }
     gm.ok(format!"%s started spell %s."(creature.template_.name, row.spell));
     ++gm.self.gmState.nextTestSpell;
-    gm.self.showAiTestStep();
+    gm.showAiTestStep();
     return Result.done;
 }
 
@@ -221,26 +219,25 @@ Result handleAiTestSkipCommand(GmCall gm)
 {
     if (gm.self.gmState.nextTestSpell < gm.self.gmState.testSpells.length)
         ++gm.self.gmState.nextTestSpell;
-    gm.self.showAiTestStep();
+    gm.showAiTestStep();
     return Result.done;
 }
 
 /// The spell the test tries next, or that none remain.
-void showAiTestStep(Character gm)
+void showAiTestStep(GmCall gm)
 {
-    if (gm.gmState.nextTestSpell < gm.gmState.testSpells.length)
-        gm.blueSystemMessage(format!"Next: spell %s. Use .debug ai-next or .debug ai-skip."
-            (gm.gmState.testSpells[gm.gmState.nextTestSpell].spell));
+    if (gm.self.gmState.nextTestSpell < gm.self.gmState.testSpells.length)
+        gm.info(format!"Next: spell %s. Use .debug ai-next or .debug ai-skip."
+            (gm.self.gmState.testSpells[gm.self.gmState.nextTestSpell].spell));
     else
-        gm.systemMessage("No test spells remain.");
+        gm.say("No test spells remain.");
 }
 
 /// `.pet create`: a persistent pet of a creature entry for the selected hunter.
+@needs(Target.player)
 Result handleCreatePetCommand(GmCall gm, uint entry)
 {
-    auto target = gm.self.selectedCharacter(true);
-    if (target is null)
-        return Result.done;
+    auto target = gm.target;
     if (!target.pets.createStaffPet(entry))
     {
         gm.fail("Choose a tameable creature entry and a living hunter with no callable pet.");
@@ -272,7 +269,7 @@ Result handleAuditNamesCommand(GmCall gm, WorldDatabase database, string action 
 
     if (action != "preview" && action != "apply")
         return Result.syntax;
-    const config = gm.self.env.settings;
+    const config = gm.settings;
     uint candidates, marked;
     try
     {
@@ -403,8 +400,8 @@ Result handleDebugScriptCommand(GmCall gm)
         else
             gm.say(creature.template_.name ~ " has no script.");
     }
-    if (gm.self.map.instanceId)
-        if (auto dungeon = gm.self.scripting.instanceScript(gm.self.map.instanceId))
+    if (gm.map.instanceId)
+        if (auto dungeon = gm.self.scripting.instanceScript(gm.map.instanceId))
             if (const lines = dungeon.inspect())
             {
                 show("dungeon", lines);

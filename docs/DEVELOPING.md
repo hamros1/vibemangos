@@ -163,7 +163,36 @@ have the same type, and a contract checks that. To show an object to *another* p
 
 ### Write a GM command
 
-Add the handler to the appropriate `gm*.d` mixin and register it in `commandtable.d`.
+Write the command as a function in the `world/gm/` module for its area, and register it in
+`commandtable.d`. A command takes a `GmCall` (`world/gm/call.d`), never the whole `Character`:
+
+```d
+/// `.guild disband`: the selected player's guild is disbanded.
+@needs(Target.guildMember)
+Result handleGuildDisbandCommand(GmCall gm)
+{
+    const guildName = gm.target.guild.current().name;
+    gm.ok(format!"Disbanded Guild: %s"(guildName));
+    gm.target.gmDisbandGuild();
+    return Result.done;
+}
+```
+
+* `@needs(Target.x)` says what the command acts on (`player`, `playerOrSelf`, `otherPlayer`,
+  `guildMember`, `creature`, `gameObject`). The dispatcher finds it before the command runs and puts
+  it in `gm.target`, `gm.creature` or `gm.object`; if it is missing, the player is told what to select.
+* Answer with `gm.ok` (it worked), `gm.fail` (it did not, and why), `gm.info` and `gm.say`. Every
+  command is written to the GM log with its words and selection; `gm.log` adds what it changed.
+* A service the command uses is a parameter (`WorldDatabase database`, `PlayerDirectory players`,
+  `Guilds guilds`, ...; the list is `GmServices`). The dispatcher passes it in, so the signature
+  shows everything the command touches.
+* The other parameters are read from the typed words by their types. A type can read and check
+  itself: `Period` (`1d2h`), `NamedPlayer`, `NamedCharacter`, `ItemEntry` (an entry or a
+  shift-clicked link).
+* Return `Result.done`, or `Result.syntax` to show the command's help.
+* `gm.self` is the GM's own `Character`, for commands about the GM itself. Each use is counted
+  (`tools/harness/gmcall-lint.py`), so prefer a target, a service or a `GmCall` member.
+
 The catalog supplies the in-game usage, permission checks and generated reference. For example,
 this is the action for `.wp move`.
 

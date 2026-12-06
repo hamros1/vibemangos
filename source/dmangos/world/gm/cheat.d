@@ -18,11 +18,10 @@ import dmangos.world.core.defines : exploredZonesSize;
 import dmangos.world.objects.updatefields : PLAYER_EXPLORED_ZONES_1;
 
 /// `.cheat status`: which testing toggles the selected player has on.
+@needs(Target.player)
 Result handleShowCheatsCommand(GmCall gm)
 {
-    auto target = gm.self.selectedCharacter(true);
-    if (target is null)
-        return Result.done;
+    auto target = gm.target;
     gm.ok("Testing toggles  ·  " ~ target.state.name);
     void status(string name, bool on)
     {
@@ -45,21 +44,20 @@ Result handleShowCheatsCommand(GmCall gm)
 }
 
 /// `.cheat taxi <on|off>`: every flight node known, or none.
+@needs(Target.player)
 Result handleTaxiCheatCommand(GmCall gm, OnOff state)
 {
-    auto target = gm.self.selectedCharacter(true);
-    if (target is null)
-        return Result.done;
+    auto target = gm.target;
     // The first message goes to the GM, the second to the player it is meant for.
     if (state == OnOff.on)
     {
         gm.ok(format!"%s has all taxi nodes now."(target.state.name));
-        target.systemMessage(format!"%s has given you all taxi nodes."(gm.self.state.name));
+        target.systemMessage(format!"%s has given you all taxi nodes."(gm.name));
     }
     else
     {
         gm.ok(format!"%s has no more taxi nodes now."(target.state.name));
-        target.systemMessage(format!"%s has deleted all your taxi nodes."(gm.self.state.name));
+        target.systemMessage(format!"%s has deleted all your taxi nodes."(gm.name));
     }
     target.state.data.taxiMask[] = state == OnOff.on ? uint.max : 0u;
     return Result.done;
@@ -79,13 +77,13 @@ Result handleExploreCheatCommand(GmCall gm, OnOff state)
     if (state == OnOff.on)
     {
         gm.ok(format!"%s has explored all zones now."(name));
-        target.systemMessage(format!"%s has explored all zones for you."(gm.self.state.name));
+        target.systemMessage(format!"%s has explored all zones for you."(gm.name));
         gm.log("explored all zones for player " ~ name);
     }
     else
     {
         gm.ok(format!"%s has no more explored zones."(name));
-        target.systemMessage(format!"%s has hidden all zones from you."(gm.self.state.name));
+        target.systemMessage(format!"%s has hidden all zones from you."(gm.name));
         gm.log("hid all zones for player " ~ name);
     }
     foreach (i; 0 .. exploredZonesSize)
@@ -98,10 +96,10 @@ Result handleExploreCheatCommand(GmCall gm, OnOff state)
  * Sets the selected player's testing flag `name` (`flag` points to it): flipped if `state` is
  * omitted, `whenOn` run when it is on. The player is told if it is not the GM.
  */
-bool toggleCheat(Character gm, Nullable!OnOff state, string name, bool* delegate(Character) flag,
+bool toggleCheat(GmCall gm, Nullable!OnOff state, string name, bool* delegate(Character) flag,
     void delegate(Character) whenOn = null)
 {
-    auto target = gm.selectedCharacter(true);
+    auto target = gm.self.selectedCharacter(true);
     if (target is null)
         return true;
     auto enabled = flag(target);
@@ -110,21 +108,20 @@ bool toggleCheat(Character gm, Nullable!OnOff state, string name, bool* delegate
         whenOn(target);
 
     const value = *enabled ? "on" : "off";
-    gm.blueSystemMessage(format!"%s: %s for %s."(name, value, target.state.name));
-    if (target !is gm)
-        target.greenSystemMessage(format!"%s turned %s %s."(gm.state.name, value, name));
-    gm.gmLog(format!"set %s %s for %s"(name, value, target.state.name));
+    gm.info(format!"%s: %s for %s."(name, value, target.state.name));
+    if (target !is gm.self)
+        target.greenSystemMessage(format!"%s turned %s %s."(gm.self.state.name, value, name));
+    gm.log(format!"set %s %s for %s"(name, value, target.state.name));
     return true;
 }
 
 /// `.cheat stack <spell> <stacks>`: the stack count of an aura the selected player has.
+@needs(Target.player)
 Result handleAuraStackCommand(GmCall gm, uint spell, uint stacks)
 {
     if (stacks < 1 || stacks > 255)
         return Result.syntax;
-    auto target = gm.self.selectedCharacter(true);
-    if (target is null)
-        return Result.done;
+    auto target = gm.target;
     auto auras = &target.state.auras;
     foreach (aura; auras.list)
     {
@@ -147,13 +144,13 @@ Result handleAuraStackCommand(GmCall gm, uint spell, uint stacks)
 /// `.cheat casttime [on|off]`.
 Result handleCastTimeCheatCommand(GmCall gm, Nullable!OnOff state)
 {
-    return (gm.self.toggleCheat(state, "Instant casts", (Character c) => &c.gmSession.castTimeCheat)) ? Result.done : Result.syntax;
+    return (gm.toggleCheat(state, "Instant casts", (Character c) => &c.gmSession.castTimeCheat)) ? Result.done : Result.syntax;
 }
 
 /// `.cheat cooldown [on|off]`: on, every known spell's cooldown is cleared too.
 Result handleCooldownCheatCommand(GmCall gm, Nullable!OnOff state)
 {
-    return (gm.self.toggleCheat(state, "No cooldowns", (Character c) => &c.gmSession.cooldownCheat,
+    return (gm.toggleCheat(state, "No cooldowns", (Character c) => &c.gmSession.cooldownCheat,
         (Character c) {
             foreach (spell; c.state.spells)
                 c.spells.clearCooldownFor(spell);
@@ -163,19 +160,20 @@ Result handleCooldownCheatCommand(GmCall gm, Nullable!OnOff state)
 /// `.cheat god [on|off]`.
 Result handleGodModeCommand(GmCall gm, Nullable!OnOff state)
 {
-    return (gm.self.toggleCheat(state, "Damage immunity", (Character c) => &c.gmSession.godModeCheat)) ? Result.done : Result.syntax;
+    return (gm.toggleCheat(state, "Damage immunity", (Character c) => &c.gmSession.godModeCheat)) ? Result.done : Result.syntax;
 }
 
 /// `.cheat fly [on|off]` (2.4.3): flying anywhere, without a flying mount or form.
 Result handleFlyCheatCommand(GmCall gm, Nullable!OnOff state)
 {
-    gm.self.toggleCheat(state, "Flying", (Character c) => &c.moveOrders.flyCheat);
+    gm.toggleCheat(state, "Flying", (Character c) => &c.moveOrders.flyCheat);
     if (auto target = gm.self.selectedCharacter(true))
         target.moveOrders.refreshMovementAuras();
     return Result.done;
 }
 
 /// `.cheat flyspeed <speed>` (2.4.3): the flight speed, in yards a second (0: its own again).
+@needs(Target.player)
 Result handleFlySpeedCheatCommand(GmCall gm, float speed)
 {
     if (speed != 0 && (speed > 255 || speed < 1))
@@ -183,9 +181,7 @@ Result handleFlySpeedCheatCommand(GmCall gm, float speed)
         gm.fail("Incorrect value. Range is 1..255, or 0 for the normal speed.");
         return Result.done;
     }
-    auto target = gm.self.selectedCharacter(true);
-    if (target is null)
-        return Result.done;
+    auto target = gm.target;
     target.moveOrders.flightSpeedCheat = speed;
     target.moveOrders.refreshSpeeds();
     if (speed == 0)
@@ -194,7 +190,7 @@ Result handleFlySpeedCheatCommand(GmCall gm, float speed)
         gm.ok(format!"You set the flight speed of %s to %2.2f."(target.state.name, speed));
     if (target !is gm.self)
     {
-        target.systemMessage(format!"%s set your flight speed to %2.2f."(gm.self.state.name, speed));
+        target.systemMessage(format!"%s set your flight speed to %2.2f."(gm.name, speed));
         gm.log(format!"modified flight speed of %s to %2.2f."(target.state.name, speed));
     }
     return Result.done;
@@ -203,12 +199,12 @@ Result handleFlySpeedCheatCommand(GmCall gm, float speed)
 /// `.cheat power [on|off]`.
 Result handlePowerCheatCommand(GmCall gm, Nullable!OnOff state)
 {
-    return (gm.self.toggleCheat(state, "Free casts", (Character c) => &c.gmSession.powerCheat)) ? Result.done : Result.syntax;
+    return (gm.toggleCheat(state, "Free casts", (Character c) => &c.gmSession.powerCheat)) ? Result.done : Result.syntax;
 }
 
 /// `.cheat triggerpass [on|off]`.
 Result handleTriggerpassCheatCommand(GmCall gm, Nullable!OnOff state)
 {
-    return (gm.self.toggleCheat(state, "Skip area requirements", (Character c) => &c.gmSession.triggerpassCheat)) ? Result.done : Result.syntax;
+    return (gm.toggleCheat(state, "Skip area requirements", (Character c) => &c.gmSession.triggerpassCheat)) ? Result.done : Result.syntax;
 }
 

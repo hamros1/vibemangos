@@ -7,6 +7,7 @@
 module dmangos.world.gm.world;
 
 import dmangos.world.gm.call;
+import dmangos.world.social.grouphandlers : Grouping;
 import dmangos.world.social.group : Groups;
 import dmangos.world.social.guild : Guilds;
 import dmangos.world.character : PlayerDirectory;
@@ -41,7 +42,7 @@ Result handleSaveAllCommand(GmCall gm, PlayerDirectory players)
     uint count;
     foreach (other; players.onlinePlayers)
     {
-        gm.self.grouping.sessionOf(other).gmActions.savePlayer();
+        Grouping.sessionOf(other).gmActions.savePlayer();
         ++count;
     }
     // Every other node of a cluster saves its own (counted by presence).
@@ -64,24 +65,24 @@ GameObject selectedGameObject(Character gm, bool showError)
 }
 
 /// How far a game object is from the player, in yards.
-float distanceToObject(Character gm, GameObject go)
+float distanceToObject(GmCall gm, GameObject go)
 {
-    const at = go.position, here = gm.state.position;
+    const at = go.position, here = gm.self.state.position;
     return sqrt(at.distanceSq(here));
 }
 
 /// The selected creature, or null after "No selection." or "Select a creature first.".
-Creature selectionAsCreature(Character gm)
+Creature selectionAsCreature(GmCall gm)
 {
-    const guid = gm.state.values.get!UNIT_FIELD_TARGET;
+    const guid = gm.self.state.values.get!UNIT_FIELD_TARGET;
     if (guid == 0)
     {
-        gm.redSystemMessage("No selection.");
+        gm.fail("No selection.");
         return null;
     }
-    auto creature = cast(Creature) gm.map.findObject(guid);
+    auto creature = cast(Creature) gm.self.map.findObject(guid);
     if (creature is null)
-        gm.redSystemMessage("Select a creature first.");
+        gm.fail("Select a creature first.");
     return creature;
 }
 
@@ -90,7 +91,7 @@ Result handleItemCommand(GmCall gm, WorldData worldData, WorldDatabase database,
 {
     import dmangos.world.creatures.npcdata : VendorItem;
 
-    auto creature = gm.self.selectionAsCreature();
+    auto creature = gm.selectionAsCreature();
     if (creature is null)
         return Result.done;
     if (amount == -1)
@@ -125,7 +126,7 @@ Result handleItemRemoveCommand(GmCall gm, WorldData worldData, WorldDatabase dat
     import std.algorithm.mutation : remove;
     import std.algorithm.searching : countUntil;
 
-    auto creature = gm.self.selectionAsCreature();
+    auto creature = gm.selectionAsCreature();
     if (creature is null)
         return Result.done;
     const entry = creature.spawn.entry;
@@ -149,13 +150,13 @@ Result handleItemRemoveCommand(GmCall gm, WorldData worldData, WorldDatabase dat
 /// `.npc select`: the creature nearest on the ground among those in sight becomes the selection.
 Result handleNpcSelectCommand(GmCall gm)
 {
-    const here = gm.self.state.position;
+    const here = gm.position;
     Creature nearest;
     float nearestSquared = 999_999.0f;
-    foreach (object; gm.self.map.objectsNear(here, gm.self.env.settings.visibilityDistance))
+    foreach (object; gm.map.objectsNear(here, gm.settings.visibilityDistance))
     {
         auto creature = cast(Creature) object;
-        if (creature is null || !gm.self.map.seesObject(gm.self.state.guid, creature.guid))
+        if (creature is null || !gm.map.seesObject(gm.guid, creature.guid))
             continue;
         const at = creature.position;
         const squared = at.distanceSq2d(here);
@@ -183,9 +184,9 @@ Result handleGameObjectSelectCommand(GmCall gm, string mode = null)
     import std.algorithm.searching : countUntil;
 
     GameObject[] seen;
-    foreach (object; gm.self.map.objectsNear(gm.self.state.position, gm.self.env.settings.visibilityDistance))
+    foreach (object; gm.map.objectsNear(gm.position, gm.settings.visibilityDistance))
         if (auto go = cast(GameObject) object)
-            if (gm.self.map.seesObject(gm.self.state.guid, go.guid))
+            if (gm.map.seesObject(gm.guid, go.guid))
                 seen ~= go;
     GameObject chosen;
     if (mode.length && mode[0] == '1' && seen.length)
@@ -203,7 +204,7 @@ Result handleGameObjectSelectCommand(GmCall gm, string mode = null)
         float closest = 9999.0f;
         foreach (go; seen)
         {
-            const distance = gm.self.distanceToObject(go);
+            const distance = gm.distanceToObject(go);
             if (distance < closest)
             {
                 closest = distance;
@@ -218,11 +219,12 @@ Result handleGameObjectSelectCommand(GmCall gm, string mode = null)
     }
     gm.self.selectedGo = chosen.guid;
     gm.ok(format!"Selected GameObject [ %s ] which is %.3f meters away from you."(
-        chosen.template_.name, gm.self.distanceToObject(chosen)));
+        chosen.template_.name, gm.distanceToObject(chosen)));
     return Result.done;
 }
 
 /// `.addtrainerspell <teaching spell> [copper] [level]`: a lesson for the selected trainer, saved.
+@needs(Target.creature)
 Result handleAddTrainerSpellCommand(GmCall gm, WorldData worldData, WorldDatabase database, uint spell, uint cost = 0, ubyte requiredLevel = 0)
 {
     import std.algorithm.searching : canFind;
@@ -230,9 +232,7 @@ Result handleAddTrainerSpellCommand(GmCall gm, WorldData worldData, WorldDatabas
     import dmangos.world.creatures.npchandlers : NpcFlag;
     import dmangos.world.creatures.npcdata : trainerLesson;
 
-    auto creature = gm.self.selectedCreature(true);
-    if (creature is null)
-        return Result.done;
+    auto creature = gm.creature;
     if (!(creature.values.get!UNIT_NPC_FLAGS & NpcFlag.trainer))
     {
         gm.fail("Select a trainer first.");
@@ -269,11 +269,10 @@ Result handleAddTrainerSpellCommand(GmCall gm, WorldData worldData, WorldDatabas
 }
 
 /// `.npc listAgent`: the selected creature's script, spell list and EventAI events.
+@needs(Target.creature)
 Result handleListAiAgentCommand(GmCall gm, WorldData worldData)
 {
-    auto creature = gm.self.selectedCreature(true);
-    if (creature is null)
-        return Result.done;
+    auto creature = gm.creature;
     const entry = creature.template_.entry, spawn = creature.spawn.guid;
     const spellList = creature.template_.spellList;
     const scriptName = worldData.creatureScriptNames.get(entry, "");
@@ -289,28 +288,26 @@ Result handleListAiAgentCommand(GmCall gm, WorldData worldData)
 }
 
 /// `.gobject export`: the selected game object's spawn, as its row would hold it.
+@needs(Target.gameObject)
 Result handleGameObjectExportCommand(GmCall gm)
 {
-    auto go = gm.self.selectedGameObject(true);
-    if (go is null)
-        return Result.done;
+    auto go = gm.object;
     const at = go.position;
     const rotation = go.spawn.rotation;
     gm.say(format!"Game object %s, spawn %s, map %s, position %.6f %.6f %.6f %.6f."(go.spawn.entry,
-        go.spawn.guid, gm.self.map.id, at.x, at.y, at.z, at.orientation));
+        go.spawn.guid, gm.map.id, at.x, at.y, at.z, at.orientation));
     gm.say(format!"Rotation %.6f %.6f %.6f %.6f, respawn %s seconds."(rotation[0], rotation[1],
         rotation[2], rotation[3], go.spawn.respawnSeconds));
     return Result.done;
 }
 
 /// `.gobject info`: the selected game object's fields and distance.
+@needs(Target.gameObject)
 Result handleGameObjectInfoCommand(GmCall gm)
 {
     import dmangos.world.objects.gameobject : GameObjectType;
 
-    auto go = gm.self.selectedGameObject(true);
-    if (go is null)
-        return Result.done;
+    auto go = gm.object;
     ref const values = go.values;
     gm.self.colorSystemMessage(ChatColor.silver, go.template_.name);
     void field(T)(string label, T value)
@@ -324,7 +321,7 @@ Result handleGameObjectInfoCommand(GmCall gm)
     field("Dynamic flags", values.get!GAMEOBJECT_DYN_FLAGS);
     field("Faction", values.get!GAMEOBJECT_FACTION);
     field("Type", cast(GameObjectType) values.get!GAMEOBJECT_TYPE_ID);
-    field("Distance", format!"%.2f"(gm.self.distanceToObject(go)));
+    field("Distance", format!"%.2f"(gm.distanceToObject(go)));
     field("Scale", values.get!OBJECT_FIELD_SCALE_X);
     field("Rotation", format!"%.3f, %.3f, %.3f, %.3f"(values.get!GAMEOBJECT_ROTATION(0),
         values.get!GAMEOBJECT_ROTATION(1), values.get!GAMEOBJECT_ROTATION(2), values.get!GAMEOBJECT_ROTATION(3)));
@@ -332,11 +329,10 @@ Result handleGameObjectInfoCommand(GmCall gm)
 }
 
 /// `.gobject activate`: the selected game object opened, or closed if it is open.
+@needs(Target.gameObject)
 Result handleGameObjectActivateCommand(GmCall gm)
 {
-    auto go = gm.self.selectedGameObject(true);
-    if (go is null)
-        return Result.done;
+    auto go = gm.object;
     ref values = go.values;
     if (values.get!GAMEOBJECT_STATE == 1)
     {
@@ -350,7 +346,7 @@ Result handleGameObjectActivateCommand(GmCall gm)
         values.set!GAMEOBJECT_FLAGS(values.get!GAMEOBJECT_FLAGS + 1);
         gm.info("Gameobject opened.");
     }
-    gm.self.map.flushGameObject(go);
+    gm.map.flushGameObject(go);
     gm.log(format!"opened/closed gameobject %s, entry %u"(go.template_.name, go.spawn.entry));
     return Result.done;
 }
@@ -358,11 +354,11 @@ Result handleGameObjectActivateCommand(GmCall gm)
 /// `.npc delete`: the selected creature's spawn deleted, from the world and the database.
 Result handleDeleteCommand(GmCall gm)
 {
-    auto creature = gm.self.selectionAsCreature();
+    auto creature = gm.selectionAsCreature();
     if (creature is null)
         return Result.done;
     const at = creature.position;
-    if (!gm.self.context.spawnEditor.deleteCreatureSpawn(gm.self.map, creature))
+    if (!gm.self.context.spawnEditor.deleteCreatureSpawn(gm.map, creature))
     {
         gm.fail("Could not delete the creature.");
         return Result.done;
@@ -383,26 +379,25 @@ Result handleGameObjectSpawnCommand(GmCall gm, WorldData worldData, uint entry =
         gm.fail(format!"GameObject Info '%s' Not Found"(entry));
         return Result.done;
     }
-    const at = gm.self.state.position;
-    auto go = gm.self.context.spawnEditor.spawnGameObjectAt(gm.self.map, entry, at, save > 0);
+    const at = gm.position;
+    auto go = gm.self.context.spawnEditor.spawnGameObjectAt(gm.map, entry, at, save > 0);
     if (go is null)
     {
         gm.fail("Could not spawn the game object.");
         return Result.done;
     }
     gm.ok(format!"Spawning GameObject By Entry '%s'"(entry));
-    gm.log(format!"spawned gameobject %s, entry %u at %u %f %f %f%s"(go.template_.name, entry, gm.self.state.mapId,
+    gm.log(format!"spawned gameobject %s, entry %u at %u %f %f %f%s"(go.template_.name, entry, gm.mapId,
         at.x, at.y, at.z, save > 0 ? ", saved in DB" : ""));
     return Result.done;
 }
 
 /// `.gobject delete`: the selected game object's spawn deleted.
+@needs(Target.gameObject)
 Result handleGameObjectDeleteCommand(GmCall gm)
 {
-    auto go = gm.self.selectedGameObject(true);
-    if (go is null)
-        return Result.done;
-    if (!gm.self.context.spawnEditor.deleteGameObjectSpawn(gm.self.map, go))
+    auto go = gm.object;
+    if (!gm.self.context.spawnEditor.deleteGameObjectSpawn(gm.map, go))
     {
         gm.fail("Could not delete the game object.");
         return Result.done;
@@ -413,11 +408,10 @@ Result handleGameObjectDeleteCommand(GmCall gm)
 }
 
 /// `.gobject enable`: the selected game object's dynamic flag toggled.
+@needs(Target.gameObject)
 Result handleGameObjectEnableCommand(GmCall gm)
 {
-    auto go = gm.self.selectedGameObject(true);
-    if (go is null)
-        return Result.done;
+    auto go = gm.object;
     if (go.values.get!GAMEOBJECT_DYN_FLAGS == 1)
     {
         go.values.set!GAMEOBJECT_DYN_FLAGS(0u);
@@ -428,55 +422,52 @@ Result handleGameObjectEnableCommand(GmCall gm)
         go.values.set!GAMEOBJECT_DYN_FLAGS(1u);
         gm.info("Gameobject activated.");
     }
-    gm.self.map.flushGameObject(go);
+    gm.map.flushGameObject(go);
     gm.log(format!"activated/deactivated gameobject %s, entry %u"(go.template_.name, go.spawn.entry));
     return Result.done;
 }
 
 /// `.gobject scale [scale]`: the selected game object's size (1 by default), not saved.
+@needs(Target.gameObject)
 Result handleGameObjectScaleCommand(GmCall gm, float scale = 0)
 {
-    auto go = gm.self.selectedGameObject(true);
-    if (go is null)
-        return Result.done;
+    auto go = gm.object;
     if (!scale)
         scale = 1;
     go.values.set!OBJECT_FIELD_SCALE_X(scale);
     gm.info(format!"Set scale to %.3f"(scale));
     gm.log(format!"set scale on gameobject %s to %.3f, entry %u"(go.template_.name, scale, go.spawn.entry));
     // Made anew for the clients to see (the `gameobject` table has no size: it is not saved).
-    gm.self.map.removeObject(go.guid);
-    gm.self.map.addObject(go);
+    gm.map.removeObject(go.guid);
+    gm.map.addObject(go);
     return Result.done;
 }
 
 /// `.gobject animprogress <progress>`.
+@needs(Target.gameObject)
 Result handleGameObjectAnimProgressCommand(GmCall gm, uint progress = 0)
 {
-    auto go = gm.self.selectedGameObject(false);
-    if (go is null)
-        return Result.syntax;
+    auto go = gm.object;
     go.values.set!GAMEOBJECT_ANIMPROGRESS(progress);
-    gm.self.map.flushGameObject(go);
+    gm.map.flushGameObject(go);
     gm.info(format!"Set ANIMPROGRESS to %u"(progress));
     return Result.done;
 }
 
 /// `.gobject move`: the selected game object's spawn moved to the GM's position.
+@needs(Target.gameObject)
 Result handleGameObjectMoveCommand(GmCall gm)
 {
     import dmangos.world.objects.gameobject : GameObjectSpawn;
 
-    auto go = gm.self.selectedGameObject(true);
-    if (go is null)
-        return Result.done;
+    auto go = gm.object;
     GameObjectSpawn changed = go.spawn;
-    const at = gm.self.state.position;
+    const at = gm.position;
     changed.x = at.x;
     changed.y = at.y;
     changed.z = at.z;
     changed.orientation = at.orientation;
-    if (auto moved = gm.self.context.spawnEditor.respawnGameObjectAs(gm.self.map, go, changed))
+    if (auto moved = gm.self.context.spawnEditor.respawnGameObjectAs(gm.map, go, changed))
         gm.self.selectedGo = moved.guid;
     else
         gm.fail("Could not move the game object.");
@@ -484,6 +475,7 @@ Result handleGameObjectMoveCommand(GmCall gm)
 }
 
 /// `.gobject rotate <x|y|o> [degrees]`: the selected game object turned about an axis, or to the GM's facing.
+@needs(Target.gameObject)
 Result handleGameObjectRotateCommand(GmCall gm, string axis = null, float degrees = 0)
 {
     import std.ascii : toLower;
@@ -492,9 +484,7 @@ Result handleGameObjectRotateCommand(GmCall gm, string axis = null, float degree
 
     if (axis.length == 0)
         return Result.syntax;
-    auto go = gm.self.selectedGameObject(true);
-    if (go is null)
-        return Result.done;
+    auto go = gm.object;
     const radians = degrees * (cast(float) PI / 180.0f);
     GameObjectSpawn changed = go.spawn;
     switch (axis[0].toLower)
@@ -506,7 +496,7 @@ Result handleGameObjectRotateCommand(GmCall gm, string axis = null, float degree
         changed.rotation[1] += radians;
         break;
     case 'o':
-        const facing = gm.self.state.position.orientation;
+        const facing = gm.position.orientation;
         changed.rotation[2] = sin(facing / 2);
         changed.rotation[3] = cos(facing / 2);
         break;
@@ -514,7 +504,7 @@ Result handleGameObjectRotateCommand(GmCall gm, string axis = null, float degree
         gm.fail("Choose an axis: x, y, or o.");
         return Result.done;
     }
-    if (auto rotated = gm.self.context.spawnEditor.respawnGameObjectAs(gm.self.map, go, changed))
+    if (auto rotated = gm.self.context.spawnEditor.respawnGameObjectAs(gm.map, go, changed))
         gm.self.selectedGo = rotated.guid;
     else
         gm.fail("Could not rotate the game object.");
@@ -522,22 +512,20 @@ Result handleGameObjectRotateCommand(GmCall gm, string axis = null, float degree
 }
 
 /// `.npc come`: the selected creature walks to the GM.
+@needs(Target.creature)
 Result handleNpcComeCommand(GmCall gm)
 {
-    auto creature = gm.self.selectedCreature(true);
-    if (creature is null)
-        return Result.done;
-    gm.self.npcWalkTo(creature, gm.self.state.position);
+    auto creature = gm.creature;
+    gm.npcWalkTo(creature, gm.position);
     gm.log(format!"used npc come command on %s, sqlid %u"(creature.template_.name, creature.spawn.guid));
     return Result.done;
 }
 
 /// `.npc possess`: the GM controls the selected creature, as the client controls a charmed one.
+@needs(Target.creature)
 Result handleNpcPossessCommand(GmCall gm)
 {
-    auto creature = gm.self.selectedCreature(true);
-    if (creature is null)
-        return Result.done;
+    auto creature = gm.creature;
     if (!gm.self.state.alive || !creature.alive || creature.ai is null || (creature.petOwner && creature !is gm.self.pets.ownPet)
         || creature.values.get!UNIT_FIELD_CHARMEDBY)
     {
@@ -556,27 +544,26 @@ Result handleNpcUnPossessCommand(GmCall gm)
 }
 
 /// `.npc return`: the selected creature's fight forgotten, or a walk back to its spawn point.
+@needs(Target.creature)
 Result handleNpcReturnCommand(GmCall gm)
 {
-    auto creature = gm.self.selectedCreature(false);
-    if (creature is null)
-        return Result.done;
+    auto creature = gm.creature;
     if (creature.ai !is null && creature.ai.inCombat)
     {
-        creature.ai.bind(gm.self.map);
+        creature.ai.bind(gm.map);
         creature.ai.scriptEvade();
     }
     else
     {
         const spawn = creature.spawn;
-        gm.self.npcWalkTo(creature, Position(spawn.x, spawn.y, spawn.z, spawn.orientation));
+        gm.npcWalkTo(creature, Position(spawn.x, spawn.y, spawn.z, spawn.orientation));
     }
     gm.log(format!"returned NPC %s, sqlid %u"(creature.template_.name, creature.spawn.guid));
     return Result.done;
 }
 
 /// A walk to `at`, then what it did before.
-void npcWalkTo(Character gm, Creature creature, Position at)
+void npcWalkTo(GmCall gm, Creature creature, Position at)
 {
     import dmangos.vmap.math : Vector3;
     import dmangos.world.creatures.motion : PointMovement;
@@ -586,8 +573,8 @@ void npcWalkTo(Character gm, Creature creature, Position at)
         previous = point.after;
     auto move = new PointMovement(Vector3(at.x, at.y, at.z), at.orientation, true, previous);
     creature.generator = move;
-    move.initialize(creature, gm.map);
-    gm.map.wake(creature.guid);
+    move.initialize(creature, gm.self.map);
+    gm.self.map.wake(creature.guid);
 }
 
 /// `.character resetreputation`: every standing of the selected player back to its start.
@@ -610,11 +597,10 @@ Result handleResetReputationCommand(GmCall gm)
 }
 
 /// `.character repairitems`: the selected player's items back to full durability.
+@needs(Target.player)
 Result handleRepairItemsCommand(GmCall gm)
 {
-    auto target = gm.self.selectedCharacter(false);
-    if (target is null)
-        return Result.syntax;
+    auto target = gm.target;
     foreach (item; target.state.inventory.all())
     {
         if (item.durability == item.maxDurability)
@@ -630,11 +616,10 @@ Result handleRepairItemsCommand(GmCall gm)
 }
 
 /// `.demorph`: the selected player (or the GM) back to its own model.
+@needs(Target.playerOrSelf)
 Result handleDeMorphCommand(GmCall gm)
 {
-    auto target = gm.self.selectedCharacter(true);
-    if (target is null)
-        target = gm.self;
+    auto target = gm.target;
     ref values = target.state.values;
     values.set!UNIT_FIELD_DISPLAYID(values.get!UNIT_FIELD_NATIVEDISPLAYID);
     target.flushPlayerChanges();
@@ -666,7 +651,7 @@ Result handleMountCommand(GmCall gm, uint modelId = 0)
     if (target !is null)
         target.flushPlayerChanges();
     else
-        gm.self.map.flushObjectChanges(creature);
+        gm.map.flushObjectChanges(creature);
     gm.info(format!"Now mounted with model %d."(modelId));
     gm.log(format!"used mount command to model %u"(modelId));
     return Result.done;
@@ -681,21 +666,21 @@ Result handleKillCommand(GmCall gm, WorldData worldData, Groups groups)
 {
     enum uint deathTouch = 5;
     const guid = gm.self.state.values.get!UNIT_FIELD_TARGET;
-    if (auto target = cast(Character) gm.self.map.find(guid))
+    if (auto target = cast(Character) gm.map.find(guid))
     {
         gm.log("used kill command on PLAYER " ~ target.state.name);
         // Killed outright, not by damage: god mode does not stop it.
-        target.asGmTarget.killedByGm(gm.self.state.name);
+        target.asGmTarget.killedByGm(gm.name);
         return Result.done;
     }
-    auto creature = cast(Creature) gm.self.map.findObject(guid);
+    auto creature = cast(Creature) gm.map.findObject(guid);
     if (creature is null)
     {
         gm.fail("Select a unit first.");
         return Result.done;
     }
     gm.log(format!"used kill command on CREATURE %u [%s], sqlid %u%s"(creature.spawn.entry, creature.template_.name,
-        creature.spawn.guid, groups.of(gm.self.state.guid) !is null ? ", in group" : ""));
+        creature.spawn.guid, groups.of(gm.guid) !is null ? ", in group" : ""));
     const spell = worldData.spells.spell(deathTouch);
     if (spell is null)
         return Result.syntax;
@@ -718,9 +703,9 @@ Result handleKillByPlrCommand(GmCall gm, PlayerDirectory players, Rest name = Re
         gm.fail(format!"Player %s is not online or does not exist."(name));
         return Result.done;
     }
-    auto target = gm.self.grouping.sessionOf(found);
+    auto target = Grouping.sessionOf(found);
     const wasAlive = target.state.deathState == DeathState.alive;
-    target.asGmTarget.killedByName(gm.sink, gm.self.state.name, name);
+    target.asGmTarget.killedByName(gm.sink, gm.name, name);
     if (wasAlive)
         gm.log(format!"remote killed %s (Name: %s)"(target.state.guid, target.state.name));
     return Result.done;
@@ -740,7 +725,7 @@ Result handleReviveByNameCommand(GmCall gm, PlayerDirectory players, Rest name =
         gm.fail(format!"Could not find player %s."(name));
         return Result.done;
     }
-    auto target = gm.self.grouping.sessionOf(found);
+    auto target = Grouping.sessionOf(found);
     const wasDead = target.state.deathState != DeathState.alive;
     target.asGmTarget.revivedByName(gm.sink, name);
     if (wasDead)
@@ -749,28 +734,28 @@ Result handleReviveByNameCommand(GmCall gm, PlayerDirectory players, Rest name =
 }
 
 /// The cast commands' target: the selected player, else the selected creature; null after a message.
-Object castTarget(Character gm)
+Object castTarget(GmCall gm)
 {
-    if (auto character = gm.selectedCharacter(false))
+    if (auto character = gm.self.selectedCharacter(false))
         return character;
-    if (auto creature = gm.selectedCreature(false))
+    if (auto creature = gm.self.selectedCreature(false))
         return creature;
-    gm.redSystemMessage("Must select a char or creature.");
+    gm.fail("Must select a char or creature.");
     return null;
 }
 
 /// The spell whose id `text` starts with (`numberAtStart`), and the id; null after "Invalid spell id!".
-const(SpellInfo)* spellNamed(Character gm, string text, out uint id)
+const(SpellInfo)* spellNamed(GmCall gm, string text, out uint id)
 {
     id = numberAtStart(text);
-    const spell = gm.env.worldData.spells.spell(id);
+    const spell = gm.self.env.worldData.spells.spell(id);
     if (spell is null)
-        gm.redSystemMessage("Invalid spell id!");
+        gm.fail("Invalid spell id!");
     return spell;
 }
 
 /// The guid of a cast command's target.
-ulong guidOf(Character gm, Object target)
+ulong guidOf(GmCall gm, Object target)
 {
     if (auto character = cast(Character) target)
         return character.state.guid;
@@ -778,31 +763,31 @@ ulong guidOf(Character gm, Object target)
 }
 
 /// The GM log line for a cast command at `target` (none for the GM's own casts at itself).
-void logCast(Character gm, string action, uint spellId, Object target, bool self)
+void logCast(GmCall gm, string action, uint spellId, Object target, bool self)
 {
     if (auto character = cast(Character) target)
     {
         if (!self)
-            gm.gmLog(format!"%s %d on PLAYER %s"(action, spellId, character.state.name));
+            gm.log(format!"%s %d on PLAYER %s"(action, spellId, character.state.name));
     }
     else if (auto creature = cast(Creature) target)
-        gm.gmLog(format!"%s %d on CREATURE %u [%s], sqlid %u"(action, spellId, creature.spawn.entry,
+        gm.log(format!"%s %d on CREATURE %u [%s], sqlid %u"(action, spellId, creature.spawn.entry,
             creature.template_.name, creature.spawn.guid));
 }
 
 /// `.debug castspell <spell>`: the GM casts a spell at the selected player or creature.
 Result handleCastSpellCommand(GmCall gm, Rest args = Rest.init)
 {
-    auto target = gm.self.castTarget();
+    auto target = gm.castTarget();
     if (target is null)
         return Result.done;
     uint id;
-    const spell = gm.self.spellNamed(args, id);
+    const spell = gm.spellNamed(args, id);
     if (spell is null)
         return (id != 0) ? Result.done : Result.syntax; // no number at all: the usage too
     gm.info(format!"Casting spell %d on target."(id));
-    gm.self.spells.castSpell(spell, SpellTargets(TargetFlags.unit, gm.self.guidOf(target)), false, 0);
-    gm.self.logCast("casted spell", id, target, target is gm.self);
+    gm.self.spells.castSpell(spell, SpellTargets(TargetFlags.unit, gm.guidOf(target)), false, 0);
+    gm.logCast("casted spell", id, target, target is gm.self);
     return Result.done;
 }
 
@@ -813,39 +798,39 @@ Result handleCastSpellPreviewCommand(GmCall gm, Rest args = Rest.init)
     import dmangos.world.spells.casting : SpellMissInfo, TargetResult;
     import dmangos.protocol.spell : spellGoPacket, spellStartPacket;
 
-    auto target = gm.self.castTarget();
+    auto target = gm.castTarget();
     if (target is null)
         return Result.done;
     uint id;
-    const spell = gm.self.spellNamed(args, id);
+    const spell = gm.spellNamed(args, id);
     if (spell is null)
         return (id != 0) ? Result.done : Result.syntax; // no number at all: the usage too
     gm.info(format!"Casting spell %d on target."(id));
-    const guid = gm.self.guidOf(target);
+    const guid = gm.guidOf(target);
     const targets = SpellTargets(TargetFlags.unit, guid);
-    gm.self.deliver(spellStartPacket(gm.self.state.guid, id, 0, targets));
-    gm.self.deliver(spellGoPacket(gm.self.state.guid, id, [TargetResult(guid, SpellMissInfo.none)],
+    gm.self.deliver(spellStartPacket(gm.guid, id, 0, targets));
+    gm.self.deliver(spellGoPacket(gm.guid, id, [TargetResult(guid, SpellMissInfo.none)],
         targets));
-    gm.self.logCast("casted spell", id, target, target is gm.self);
+    gm.logCast("casted spell", id, target, target is gm.self);
     return Result.done;
 }
 
 /// `.debug castself <spell>`: the selected player or creature casts a spell at itself.
 Result handleCastSelfCommand(GmCall gm, Rest args = Rest.init)
 {
-    auto target = gm.self.castTarget();
+    auto target = gm.castTarget();
     if (target is null)
         return Result.done;
     uint id;
-    const spell = gm.self.spellNamed(args, id);
+    const spell = gm.spellNamed(args, id);
     if (spell is null)
         return (id != 0) ? Result.done : Result.syntax; // no number at all: the usage too
     gm.info(format!"Target is casting spell %d on himself."(id));
     if (auto character = cast(Character) target)
         character.spells.castSpell(spell, SpellTargets(TargetFlags.unit, character.state.guid), false, 0);
     else if (auto creature = cast(Creature) target)
-        creature.ai.castFromCommand(spell, gm.self.map);
-    gm.self.logCast("used castself with spell", id, target, target is gm.self);
+        creature.ai.castFromCommand(spell, gm.map);
+    gm.logCast("used castself with spell", id, target, target is gm.self);
     return Result.done;
 }
 
@@ -859,7 +844,7 @@ Result handleInvisibleCommand(GmCall gm)
     gm.self.state.gmInvisible = on;
     gm.self.gmSession.invincible = on;
     gm.self.contacts.announceToFriends(!on);
-    gm.self.map.refreshVisibility(gm.self);
+    gm.map.refreshVisibility(gm.self);
     // Two spaces before ON or OFF, as players have always seen it.
     gm.ok(format!("Invisibility and Invincibility are now  %s. You may have to leave and re-enter "
         ~ "this zone for changes to take effect.")(on ? "ON" : "OFF"));
@@ -867,15 +852,14 @@ Result handleInvisibleCommand(GmCall gm)
 }
 
 /// `.guild create <name>`: a guild of the selected player, who leads it alone.
+@needs(Target.player)
 Result handleGuildCreateCommand(GmCall gm, Guilds guilds, Rest name = Rest.init)
 {
     import std.ascii : isAlpha;
 
     if (name.length == 0)
         return Result.syntax;
-    auto target = gm.self.selectedCharacter(true);
-    if (target is null)
-        return Result.syntax;
+    auto target = gm.target;
     if (target.guild.current() !is null)
     {
         gm.fail(format!"%s is already in a guild."(target.state.name));
@@ -922,6 +906,7 @@ Result handleInvincibleCommand(GmCall gm)
 }
 
 /// `.npc flags <flags>`: the selected creature's NPC flags until it respawns (the template is not changed).
+@needs(Target.creature)
 Result handleNpcFlagCommand(GmCall gm, uint flags)
 {
     if (gm.self.state.values.get!UNIT_FIELD_TARGET == 0)
@@ -929,11 +914,9 @@ Result handleNpcFlagCommand(GmCall gm, uint flags)
         gm.fail("No selection.");
         return Result.done;
     }
-    auto creature = gm.self.selectedCreature(true);
-    if (creature is null)
-        return Result.done;
+    auto creature = gm.creature;
     creature.values.set!UNIT_NPC_FLAGS(flags);
-    gm.self.map.flushObjectChanges(creature);
+    gm.map.flushObjectChanges(creature);
     gm.ok("Value saved, you may need to rejoin or clean your client cache.");
     gm.log(format!"changed npc flags of creature %u [%s] to %u"(creature.template_.entry, creature.template_.name,
         flags));
@@ -941,35 +924,35 @@ Result handleNpcFlagCommand(GmCall gm, uint flags)
 }
 
 /// `.npc say` and `.npc yell`: the selected creature (or player) says it.
-bool monsterChat(Character gm, string text, bool yell)
+bool monsterChat(GmCall gm, string text, bool yell)
 {
-    if (auto creature = gm.selectedCreature(false))
+    if (auto creature = gm.self.selectedCreature(false))
     {
-        const range = yell ? gm.env.settings.listenRangeYell : gm.env.settings.listenRangeSay;
+        const range = yell ? gm.self.env.settings.listenRangeYell : gm.self.env.settings.listenRangeSay;
         const type = yell ? ChatType.CHAT_MSG_MONSTER_YELL : ChatType.CHAT_MSG_MONSTER_SAY;
-        gm.map.sendInRange(creature.position, range, monsterChatPacket(type, creature.guid, creature.template_.name, text));
+        gm.self.map.sendInRange(creature.position, range, monsterChatPacket(type, creature.guid, creature.template_.name, text));
         return true;
     }
-    if (auto speaker = gm.selectedCharacter(false))
+    if (auto speaker = gm.self.selectedCharacter(false))
     {
         speaker.map.sendToWatchers(speaker, chatPacket(yell ? ChatType.CHAT_MSG_YELL : ChatType.CHAT_MSG_SAY,
             Language.LANG_UNIVERSAL, speaker.state.guid, text), true);
         return true;
     }
-    gm.redSystemMessage("Please select a creature or player before using this command.");
+    gm.fail("Please select a creature or player before using this command.");
     return true;
 }
 
 /// `.npc say <text>`.
 Result handleMonsterSayCommand(GmCall gm, Rest text = Rest.init)
 {
-    return (gm.self.monsterChat(text, false)) ? Result.done : Result.syntax;
+    return (gm.monsterChat(text, false)) ? Result.done : Result.syntax;
 }
 
 /// `.npc yell <text>`.
 Result handleMonsterYellCommand(GmCall gm, Rest text = Rest.init)
 {
-    return (gm.self.monsterChat(text, true)) ? Result.done : Result.syntax;
+    return (gm.monsterChat(text, true)) ? Result.done : Result.syntax;
 }
 
 

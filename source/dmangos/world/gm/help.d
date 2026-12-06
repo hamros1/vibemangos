@@ -7,6 +7,7 @@
 module dmangos.world.gm.help;
 
 import dmangos.world.gm.call;
+import dmangos.world.social.grouphandlers : Grouping;
 import dmangos.world.character : PlayerDirectory;
 import dmangos.world.data.worlddata : WorldData;
 
@@ -25,32 +26,32 @@ import dmangos.world.objects.updatefields : UNIT_FIELD_MOUNTDISPLAYID, UNIT_FIEL
 /// `.help [command]`: a command's syntax and description, or a group's actions.
 Result handleHelpCommand(GmCall gm, Rest command = Rest.init)
 {
-    return (gm.self.browseCommands(command, true)) ? Result.done : Result.syntax;
+    return (gm.browseCommands(command, true)) ? Result.done : Result.syntax;
 }
 
 /// `.commands [prefix]`: the commands this player may use, or those starting with `filter`.
 Result handleCommandsCommand(GmCall gm, Rest filter = Rest.init)
 {
-    return (gm.self.browseCommands(filter, false)) ? Result.done : Result.syntax;
+    return (gm.browseCommands(filter, false)) ? Result.done : Result.syntax;
 }
 
 /// `.help` (`help`) or `.commands` for `query`, with or without its leading dot.
-bool browseCommands(Character gm, string query, bool help)
+bool browseCommands(GmCall gm, string query, bool help)
 {
     if (query.length && query[0] == '.')
         query = query[1 .. $];
     string args = query;
-    const match = gm.commands.readCommand(args, help);
+    const match = gm.self.commands.readCommand(args, help);
     if (!query.length)
-        gm.commands.showCommandList(imported!"dmangos.world.gm.commands".Commands.CommandMatch.init);
+        gm.self.commands.showCommandList(imported!"dmangos.world.gm.commands".Commands.CommandMatch.init);
     else if (match.row is null && !help)
-        gm.commands.showCommandList(imported!"dmangos.world.gm.commands".Commands.CommandMatch.init, query);
+        gm.self.commands.showCommandList(imported!"dmangos.world.gm.commands".Commands.CommandMatch.init, query);
     else if (match.row is null || trimSpaces(args).length)
-        gm.commands.unknownCommand();
+        gm.self.commands.unknownCommand();
     else if (match.row.children.length)
-        gm.commands.showCommandList(match);
+        gm.self.commands.showCommandList(match);
     else
-        gm.commands.showCommandHelp(match);
+        gm.self.commands.showCommandHelp(match);
     return true;
 }
 
@@ -107,7 +108,7 @@ Result handleInfoCommand(GmCall gm, PlayerDirectory players)
     foreach (other; players.onlinePlayers)
     {
         ++count;
-        latency += gm.self.grouping.sessionOf(other).latencyMs;
+        latency += Grouping.sessionOf(other).latencyMs;
         if (other.isStaff)
             ++staff;
     }
@@ -152,17 +153,16 @@ Result handleDismountCommand(GmCall gm)
     if (target !is null)
         target.flushPlayerChanges();
     else
-        gm.self.map.flushObjectChanges(creature);
+        gm.map.flushObjectChanges(creature);
     gm.ok("Now unmounted.");
     return Result.done;
 }
 
 /// `.server save`: the selected player saved, if its periodic save is less than 5 minutes away.
+@needs(Target.player)
 Result handleSaveCommand(GmCall gm)
 {
-    auto target = gm.self.selectedCharacter(false);
-    if (target is null)
-        return Result.syntax;
+    auto target = gm.target;
     if (target.saveTimer.interval - target.saveTimer.elapsed >= 300.seconds)
     {
         gm.fail("You can only save once every 5 minutes.");
@@ -178,14 +178,14 @@ Result handleGmListCommand(GmCall gm, PlayerDirectory players)
 {
     bool first = true;
     const viewerIsStaff = gm.self.isStaff;
-    const onlyActive = gm.self.env.settings.gamemasterListOnlyActiveGMs;
+    const onlyActive = gm.settings.gamemasterListOnlyActiveGMs;
     void list(string name, string roles, bool tagOn)
     {
         if (onlyActive && !tagOn && !viewerIsStaff)
             return;
         if (first)
             gm.ok("Active GMs");
-        if (gm.self.env.settings.gamemasterHidePermissions && !viewerIsStaff)
+        if (gm.settings.gamemasterHidePermissions && !viewerIsStaff)
             gm.say(" - " ~ name);
         else if (onlyActive && !tagOn)
             gm.self.colorSystemMessage(ChatColor.grey, format!" - %s [%s]"(name, roles));
@@ -196,7 +196,7 @@ Result handleGmListCommand(GmCall gm, PlayerDirectory players)
 
     foreach (other; players.onlinePlayers)
         if (other.isStaff)
-            list(other.state.name, gm.self.grouping.sessionOf(other).staffRoles, other.state.gmTagOn);
+            list(other.state.name, Grouping.sessionOf(other).staffRoles, other.state.gmTagOn);
     foreach (ref remote; gm.self.context.remotePlayers.all)
         if (remote.entry.flags & PresenceFlags.staff)
             list(remote.entry.name, remote.entry.staffRoles, (remote.entry.flags & PresenceFlags.gmTag) != 0);
@@ -216,16 +216,16 @@ Result handleRangeCheckCommand(GmCall gm)
         return Result.done;
     }
     Position at;
-    if (auto other = gm.self.map.find(guid))
+    if (auto other = gm.map.find(guid))
         at = other.state.position;
-    else if (auto object = gm.self.map.findObject(guid))
+    else if (auto object = gm.map.findObject(guid))
         at = object.position;
     else
     {
         gm.fail("Invalid selection.");
         return Result.done;
     }
-    const own = gm.self.state.position;
+    const own = gm.position;
     const dx = at.x - own.x, dy = at.y - own.y, dz = at.z - own.z;
     const float distanceSq = dx * dx + dy * dy + dz * dz;
     gm.say(format!"GetDistanceSq  :   %u"(cast(uint) distanceSq));

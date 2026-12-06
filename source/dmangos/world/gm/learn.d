@@ -197,7 +197,7 @@ Result handleLearnCommand(GmCall gm, WorldData worldData, string spellOrAll)
     }
     target.spellbook.learn(spell);
     gm.log(format!"taught %s spell %u"(target.state.name, spell));
-    target.blueSystemMessage(format!"%s taught you spell %u."(gm.self.state.name, spell));
+    target.blueSystemMessage(format!"%s taught you spell %u."(gm.name, spell));
     gm.ok(format!"Taught %s spell %u."(target.state.name, spell));
     return Result.done;
 }
@@ -254,7 +254,7 @@ Result handleLearnLanguagesCommand(GmCall gm)
     gm.ok(format!"%s speaks every language now."(target.state.name));
     if (!gm.onSelf)
     {
-        target.blueSystemMessage(format!"%s taught you every language."(gm.self.state.name));
+        target.blueSystemMessage(format!"%s taught you every language."(gm.name));
         gm.log(format!"taught %s every language"(target.state.name));
     }
     return Result.done;
@@ -354,7 +354,7 @@ Result handleResetLevelCommand(GmCall gm)
     gm.ok(format!"%s is level 1 again."(target.state.name));
     if (!gm.onSelf)
     {
-        target.blueSystemMessage(format!"%s reset your level."(gm.self.state.name));
+        target.blueSystemMessage(format!"%s reset your level."(gm.name));
         gm.log(format!"reset the level of %s"(target.state.name));
     }
     return Result.done;

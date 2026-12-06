@@ -37,9 +37,9 @@ long leadingNumber(string text)
 }
 
 /// The ticket `id` (closed ones too); false if none.
-bool ticketById(Character gm, uint id, out TicketRecord ticket)
+bool ticketById(GmCall gm, uint id, out TicketRecord ticket)
 {
-    foreach (record; gm.env.worldDatabase.tickets(true))
+    foreach (record; gm.self.env.worldDatabase.tickets(true))
         if (record.id == id)
         {
             ticket = record;
@@ -49,37 +49,37 @@ bool ticketById(Character gm, uint id, out TicketRecord ticket)
 }
 
 /// Whether the command named a ticket; false after "You must specify a ticket id.".
-bool ticketIdGiven(Character gm, uint id)
+bool ticketIdGiven(GmCall gm, uint id)
 {
     if (!id)
-        gm.redSystemMessage("You must specify a ticket id.");
+        gm.fail("You must specify a ticket id.");
     return id != 0;
 }
 
 /// The ticket `id`, if open (or closed too, with `closedToo`); false after the channel's "Ticket not found.".
-bool findTicket(Character gm, uint id, out TicketRecord ticket, bool closedToo = false)
+bool findTicket(GmCall gm, uint id, out TicketRecord ticket, bool closedToo = false)
 {
     if (gm.ticketById(id, ticket) && (closedToo || !ticket.closed))
         return true;
-    gm.tickets.ticketChannelSay("GmTicket:0:Ticket not found.", false);
+    gm.self.tickets.ticketChannelSay("GmTicket:0:Ticket not found.", false);
     return false;
 }
 
 /// The online session of the ticket's author; null if offline.
-Character ticketAuthor(Character gm, const ref TicketRecord ticket)
+Character ticketAuthor(GmCall gm, const ref TicketRecord ticket)
 {
-    return gm.players.onlinePlayer(cast(ulong) ticket.player);
+    return gm.self.players.onlinePlayer(cast(ulong) ticket.player);
 }
 
 /// `.gmTicket list`: every open ticket, a line each, to this GM.
 Result handleGmTicketListCommand(GmCall gm, WorldDatabase database, PlayerDirectory players, Rest args = Rest.init)
 {
-    if (gm.self.env.settings.gmClientChannel.length == 0)
+    if (gm.settings.gmClientChannel.length == 0)
         return Result.syntax;
     gm.self.tickets.ticketChannelSay("GmTicket:2", false);
     foreach (const ref ticket; database.tickets(false))
     {
-        auto author = gm.self.ticketAuthor(ticket);
+        auto author = gm.ticketAuthor(ticket);
         string assigned;
         if (const assignee = ticket.id in gm.self.ticketDesk.assignedTo)
         {
@@ -104,12 +104,12 @@ Result handleGmTicketListCommand(GmCall gm, WorldDatabase database, PlayerDirect
 Result handleGmTicketGetByIdCommand(GmCall gm, Rest args = Rest.init)
 {
     const id = cast(uint) leadingNumber(args);
-    if (!gm.self.ticketIdGiven(id))
+    if (!gm.ticketIdGiven(id))
         return Result.done;
-    if (gm.self.env.settings.gmClientChannel.length == 0)
+    if (gm.settings.gmClientChannel.length == 0)
         return Result.syntax;
     TicketRecord ticket;
-    if (!gm.self.findTicket(id, ticket))
+    if (!gm.findTicket(id, ticket))
         return Result.done;
     // A line for each piece between line ends, empty ones too; none for what follows the last line end if empty.
     const lines = ticket.text.split('\n');
@@ -126,20 +126,20 @@ Result handleGmTicketGetByIdCommand(GmCall gm, Rest args = Rest.init)
 Result handleGmTicketRemoveByIdCommand(GmCall gm, WorldDatabase database, Rest args = Rest.init)
 {
     const id = cast(uint) leadingNumber(args);
-    if (!gm.self.ticketIdGiven(id))
+    if (!gm.ticketIdGiven(id))
         return Result.done;
-    if (gm.self.env.settings.gmClientChannel.length == 0)
+    if (gm.settings.gmClientChannel.length == 0)
         return Result.syntax;
     TicketRecord ticket;
-    if (!gm.self.findTicket(id, ticket))
+    if (!gm.findTicket(id, ticket))
         return Result.done;
     const assigned = gm.self.ticketDesk.assignedTo.get(ticket.id, 0);
-    if (assigned != 0 && assigned != gm.self.state.guid && !gm.self.allowsStaff("staff.admin"))
+    if (assigned != 0 && assigned != gm.guid && !gm.self.allowsStaff("staff.admin"))
     {
         gm.self.tickets.ticketChannelSay("GmTicket:0:Ticket is assigned to another GM.", false);
         return Result.done;
     }
-    auto author = gm.self.ticketAuthor(ticket);
+    auto author = gm.ticketAuthor(ticket);
     gm.self.tickets.ticketChannelSay(format!"GmTicket:6:%s"(ticket.id), true);
     database.closeTicket(ticket.id);
     if (author !is null)
@@ -162,12 +162,12 @@ Result handleGmTicketAssignToCommand(GmCall gm, PlayerDirectory players, Rest ar
     if (words.length < 1)
         return Result.syntax;
     const id = cast(uint) leadingNumber(words[0]);
-    if (!gm.self.ticketIdGiven(id))
+    if (!gm.ticketIdGiven(id))
         return Result.done;
-    if (gm.self.env.settings.gmClientChannel.length == 0)
+    if (gm.settings.gmClientChannel.length == 0)
         return Result.syntax;
     TicketRecord ticket;
-    if (!gm.self.findTicket(id, ticket))
+    if (!gm.findTicket(id, ticket))
         return Result.done;
     Character assignee = words.length == 1 ? gm.self : players.onlinePlayer(words[1]);
     if (assignee is null)
@@ -191,7 +191,7 @@ Result handleGmTicketAssignToCommand(GmCall gm, PlayerDirectory players, Rest ar
         gm.self.tickets.ticketChannelSay("GmTicket:0:Ticket already assigned to this GM.", false);
         return Result.done;
     }
-    if (assigned != 0 && assigned != gm.self.state.guid)
+    if (assigned != 0 && assigned != gm.guid)
         if (auto holder = players.onlinePlayer(assigned))
             if (holder.state !is null && !gm.self.allowsStaff("staff.admin"))
             {
@@ -207,12 +207,12 @@ Result handleGmTicketAssignToCommand(GmCall gm, PlayerDirectory players, Rest ar
 Result handleGmTicketReleaseCommand(GmCall gm, PlayerDirectory players, Rest args = Rest.init)
 {
     const id = cast(uint) leadingNumber(args);
-    if (!gm.self.ticketIdGiven(id))
+    if (!gm.ticketIdGiven(id))
         return Result.done;
-    if (gm.self.env.settings.gmClientChannel.length == 0)
+    if (gm.settings.gmClientChannel.length == 0)
         return Result.syntax;
     TicketRecord ticket;
-    if (!gm.self.findTicket(id, ticket))
+    if (!gm.findTicket(id, ticket))
         return Result.done;
     const assigned = gm.self.ticketDesk.assignedTo.get(ticket.id, 0);
     if (assigned == 0)
@@ -240,21 +240,21 @@ Result handleGmTicketCommentCommand(GmCall gm, Rest args = Rest.init)
     const space = args.text.indexOf(' ');
     const comment = space < 0 ? "" : args.text[space + 1 .. $];
     const id = cast(uint) leadingNumber(space < 0 ? args.text : args.text[0 .. space]);
-    if (!gm.self.ticketIdGiven(id))
+    if (!gm.ticketIdGiven(id))
         return Result.done;
-    if (gm.self.env.settings.gmClientChannel.length == 0)
+    if (gm.settings.gmClientChannel.length == 0)
         return Result.syntax;
     TicketRecord ticket;
-    if (!gm.self.findTicket(id, ticket))
+    if (!gm.findTicket(id, ticket))
         return Result.done;
     const assigned = gm.self.ticketDesk.assignedTo.get(ticket.id, 0);
-    if (assigned != 0 && assigned != gm.self.state.guid && !gm.self.allowsStaff("staff.admin"))
+    if (assigned != 0 && assigned != gm.guid && !gm.self.allowsStaff("staff.admin"))
     {
         gm.self.tickets.ticketChannelSay("GmTicket:0:Ticket is assigned to another GM.", false);
         return Result.done;
     }
     gm.self.ticketDesk.comments[ticket.id] = comment;
-    gm.self.tickets.ticketChannelSay(format!"GmTicket:10:%s:%s:%s"(ticket.id, gm.self.state.name, comment), true);
+    gm.self.tickets.ticketChannelSay(format!"GmTicket:10:%s:%s:%s"(ticket.id, gm.name, comment), true);
     return Result.done;
 }
 
@@ -262,17 +262,17 @@ Result handleGmTicketCommentCommand(GmCall gm, Rest args = Rest.init)
 Result handleGmTicketDeletePermanentCommand(GmCall gm, WorldDatabase database, Rest args = Rest.init)
 {
     const id = cast(uint) leadingNumber(args);
-    if (!gm.self.ticketIdGiven(id))
+    if (!gm.ticketIdGiven(id))
         return Result.done;
-    if (gm.self.env.settings.gmClientChannel.length == 0)
+    if (gm.settings.gmClientChannel.length == 0)
         return Result.syntax;
     TicketRecord ticket;
-    if (!gm.self.findTicket(id, ticket, true))
+    if (!gm.findTicket(id, ticket, true))
         return Result.done;
     Character author;
     if (!ticket.closed)
     {
-        author = gm.self.ticketAuthor(ticket);
+        author = gm.ticketAuthor(ticket);
         gm.self.tickets.ticketChannelSay(format!"GmTicket:6:%s"(ticket.id), true);
         database.closeTicket(ticket.id);
     }

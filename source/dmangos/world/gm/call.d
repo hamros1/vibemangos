@@ -17,7 +17,8 @@
  *
  * - `gm` answers the player who typed the command (`ok`, `fail`, `info`, `say`) and writes the GM log (`log`).
  * - The `@needs` tag says what the command acts on. The dispatcher finds it before the command runs and puts it in
- *   `gm.target` (a player) or `gm.creature`. If it is missing, the command does not run and its help is shown.
+ *   `gm.target` (a player), `gm.creature` or `gm.object`. If it is missing, the command does not run: the player is
+ *   told what to select (a guild member missing shows the command's help).
  * - The services a command uses are its parameters (`Guilds guilds` above). The dispatcher passes them in
  *   (`GmServices`), so the signature shows everything the command touches. The other parameters are read from the
  *   words typed after the command, as before (`ChatCommands.invoke`).
@@ -40,6 +41,20 @@ enum Result : string
     syntax = "syntax", /// the words did not fit it: its help is shown
 }
 
+/// Thrown by `GmCall.target` (and `creature`, `object`) when there is none: the command stops, and the dispatcher
+/// answers as `read` says (the help shown, or nothing more).
+final class MissingTarget : Exception
+{
+    Read read; ///
+
+    ///
+    this(Read read)
+    {
+        super("the command's target is missing");
+        this.read = read;
+    }
+}
+
 /// What a command acts on (`@needs`).
 enum Target
 {
@@ -49,6 +64,7 @@ enum Target
     otherPlayer,  /// the selected player on this map, not the one who typed it ("Select another player.")
     guildMember, /// as `player`, and that player is in a guild
     creature,    /// the selected creature
+    gameObject,  /// the selected game object, still on the map
 }
 
 /// The tag naming a command's target: `@needs(Target.player)`.
@@ -92,8 +108,11 @@ final class GmCall
 {
     private GmReplies replies;
     private Character typedBy;
+    private Target needed;      // what `target`, `creature` and `object` find, when first asked
+    private bool looked;
     private Character targetPlayer;
     private Creature targetCreature;
+    private imported!"dmangos.world.objects.gameobject".GameObject targetObject;
 
     /// A call by `typedBy`, answered in its chat, before its target is found.
     this(Character typedBy)
@@ -141,17 +160,32 @@ final class GmCall
         replies.log(text);
     }
 
-    /// The player the command acts on (`@needs(Target.player)` or `guildMember`).
+    /**
+     * The player the command acts on (`@needs(Target.player)`, `playerOrSelf`, `otherPlayer`, `guildMember`), found
+     * the first time it is asked for: the command's own checks come first, as they read. If there is none, the
+     * command stops there (`MissingTarget`, which the dispatcher catches): the player has been told what to select,
+     * or (a guild member missing) the command's help is shown.
+     */
     @property Character target()
-    in (targetPlayer !is null, "the command has no `@needs` naming a player")
     {
+        look();
+        assert(targetPlayer !is null, "the command has no `@needs` naming a player");
         return targetPlayer;
+    }
+
+    /// The game object the command acts on (`@needs(Target.gameObject)`).
+    @property imported!"dmangos.world.objects.gameobject".GameObject object()
+    {
+        look();
+        assert(targetObject !is null, "the command has no `@needs(Target.gameObject)`");
+        return targetObject;
     }
 
     /// The creature the command acts on (`@needs(Target.creature)`).
     @property Creature creature()
-    in (targetCreature !is null, "the command has no `@needs(Target.creature)`")
     {
+        look();
+        assert(targetCreature !is null, "the command has no `@needs(Target.creature)`");
         return targetCreature;
     }
 
@@ -202,10 +236,46 @@ final class GmCall
         return typedBy.asGmTarget.gmSink;
     }
 
+    /// The name of the player who typed the command (for a message to its target: "Anduin froze you.").
+    @property string name()
+    {
+        return typedBy.state.name;
+    }
+
+    /// Where the player who typed the command stands (to spawn, measure or teleport from).
+    @property imported!"dmangos.world.objects.movement".Position position()
+    {
+        return typedBy.state.position;
+    }
+
+    /// The map the player who typed the command is on: its id (`mapId`) and the map itself (`map`).
+    @property uint mapId()
+    {
+        return typedBy.state.mapId;
+    }
+
+    /// ditto
+    @property imported!"dmangos.world.core.map".Map map()
+    {
+        return typedBy.map;
+    }
+
+    /// The GUID of the player who typed the command.
+    @property ulong guid()
+    {
+        return typedBy.state.guid;
+    }
+
+    /// The server's settings (read-only).
+    ref const(imported!"dmangos.world.core.config".WorldConfig) settings()
+    {
+        return typedBy.env.settings;
+    }
+
     /// Whether the command acts on the player who typed it.
     @property bool onSelf()
     {
-        return targetPlayer is typedBy;
+        return target is typedBy;
     }
 
     /**
@@ -218,6 +288,22 @@ final class GmCall
     }
 
 package(dmangos.world):
+    /// The target kind the command's `@needs` names (the dispatcher sets it).
+    void needs(Target kind)
+    {
+        needed = kind;
+    }
+
+    private void look()
+    {
+        if (looked)
+            return;
+        looked = true;
+        const found = find(needed);
+        if (found != Read.ok)
+            throw new MissingTarget(found);
+    }
+
     /// Finds the target `kind` names: `Read.syntax` if there is none (the command's help is shown), `Read.answered`
     /// if there is none and the player was told why.
     Read find(Target kind)
@@ -226,9 +312,9 @@ package(dmangos.world):
         {
         case Target.none:
             return Read.ok;
-        case Target.player:
+        case Target.player: // ("Select a player first.")
             targetPlayer = typedBy.selectedCharacter(true);
-            return targetPlayer !is null ? Read.ok : Read.syntax;
+            return targetPlayer !is null ? Read.ok : Read.answered;
         case Target.playerOrSelf: // ("Targeting yourself." without a selection; a wrong one is said, then oneself)
             targetPlayer = typedBy.selectedCharacter(true);
             if (targetPlayer is null)
@@ -248,9 +334,12 @@ package(dmangos.world):
             if (targetPlayer !is null && targetPlayer.guild.current() is null)
                 targetPlayer = null; // (the command's help is shown, as before)
             return targetPlayer !is null ? Read.ok : Read.syntax;
-        case Target.creature:
+        case Target.creature: // ("Select a creature first.")
             targetCreature = typedBy.selectedCreature(true);
-            return targetCreature !is null ? Read.ok : Read.syntax;
+            return targetCreature !is null ? Read.ok : Read.answered;
+        case Target.gameObject: // ("Select a game object first.")
+            targetObject = imported!"dmangos.world.gm.world".selectedGameObject(typedBy, true);
+            return targetObject !is null ? Read.ok : Read.answered;
         }
     }
 }

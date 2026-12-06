@@ -61,7 +61,7 @@ Result handleGroupSummonCommand(GmCall gm, Groups groups, WorldDatabase database
     if (group is null)
         return Result.done;
     foreach (ref m; group.members.dup)
-        if (m.guid != gm.self.state.guid)
+        if (m.guid != gm.guid)
             handleSummonCommand(gm, database, players, Rest(m.name));
     gm.ok(format!"Summoned the group of %s."(gm.target.state.name));
     return Result.done;

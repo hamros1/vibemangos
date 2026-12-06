@@ -39,12 +39,12 @@ private ArenaTeam teamOf(Character gm, string text)
 }
 
 /// `change` on team `text` as a guild change; false if there is no such team.
-private bool changeTeam(Character gm, string text, scope void delegate(ArenaTeam) change)
+private bool changeTeam(GmCall gm, string text, scope void delegate(ArenaTeam) change)
 {
-    if (gm.teamOf(text) is null)
+    if (gm.self.teamOf(text) is null)
         return true;
-    gm.guild.commitChange({
-        auto team = gm.teamOf(text);
+    gm.self.guild.commitChange({
+        auto team = gm.self.teamOf(text);
         if (team !is null)
             change(team);
     });
@@ -121,13 +121,12 @@ Result handleArenaEndCommand(GmCall gm, string side)
 }
 
 /// `.arena createteam <2|3|5> <name>`: the selected player (or oneself) founds a team, without a charter.
+@needs(Target.player)
 Result handleArenaCreateTeamCommand(GmCall gm, uint size, Rest name)
 {
     if (!isArenaType(size) || name.length == 0)
         return Result.syntax;
-    auto target = gm.self.selectedCharacter(true);
-    if (target is null)
-        return Result.done;
+    auto target = gm.target;
     bool made;
     target.guild.commitChange({ made = target.arenaTeams.gmFound(cast(ubyte) size, name) !is null; });
     if (made)
@@ -142,12 +141,11 @@ Result handleArenaCreateTeamCommand(GmCall gm, uint size, Rest name)
 }
 
 /// `.arena addmember <team>`: the selected player (or oneself) joins the team, without an invitation.
+@needs(Target.player)
 Result handleArenaAddMemberCommand(GmCall gm, Rest team)
 {
-    auto target = gm.self.selectedCharacter(true);
-    if (target is null)
-        return Result.done;
-    return (gm.self.changeTeam(team, (ArenaTeam t) {
+    auto target = gm.target;
+    return (gm.changeTeam(team, (ArenaTeam t) {
         if (target.arenaTeams.gmJoin(t))
             gm.ok(format!"%s joined %s."(target.state.name, t.name));
         else
@@ -172,7 +170,7 @@ Result handleArenaRemoveMemberCommand(GmCall gm, string team, Rest player)
 /// `.arena setteamleader <team> <player>`: a member made captain.
 Result handleArenaSetTeamLeaderCommand(GmCall gm, string team, Rest player)
 {
-    return (gm.self.changeTeam(team, (ArenaTeam t) {
+    return (gm.changeTeam(team, (ArenaTeam t) {
         if (auto m = t.memberNamed(player))
         {
             gm.self.arenaTeams.gmSetCaptain(t, m.guid);
@@ -188,7 +186,7 @@ Result handleArenaRenameCommand(GmCall gm, string team, Rest name)
 {
     if (name.length == 0)
         return Result.syntax;
-    return (gm.self.changeTeam(team, (ArenaTeam t) {
+    return (gm.changeTeam(team, (ArenaTeam t) {
         const old = t.name;
         if (gm.self.arenaTeams.gmRename(t, name))
             gm.ok(format!"%s is called %s now."(old, name));
@@ -209,7 +207,7 @@ Result handleArenaDisbandCommand(GmCall gm, Rest team)
 Result handleArenaSetRatingCommand(GmCall gm, string team, uint rating, Nullable!string members)
 {
     const all = !members.isNull && members.get == "members";
-    return (gm.self.changeTeam(team, (ArenaTeam t) {
+    return (gm.changeTeam(team, (ArenaTeam t) {
         gm.self.arenaTeams.gmSetRating(t, rating, all);
         gm.ok(format!"%s is rated %s%s."(t.name, rating, all ? ", and so are its members" : ""));
     })) ? Result.done : Result.syntax;
@@ -274,11 +272,10 @@ Result handleArenaPointsCommand(GmCall gm)
 }
 
 /// `.arena addpoints <points>`: arena points to the selected player (or oneself).
+@needs(Target.player)
 Result handleArenaAddPointsCommand(GmCall gm, int points)
 {
-    auto target = gm.self.selectedCharacter(true);
-    if (target is null)
-        return Result.done;
+    auto target = gm.target;
     target.honor.modifyArenaCurrency(points);
     target.honor.update();
     gm.ok(format!"%s arena point(s) to %s."(points, target.state.name));

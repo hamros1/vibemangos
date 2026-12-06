@@ -7,6 +7,7 @@
 module dmangos.world.gm.debugging;
 
 import dmangos.world.gm.call;
+import dmangos.world.social.grouphandlers : Grouping;
 import dmangos.world.character : PlayerDirectory;
 import dmangos.world.data.worlddata : WorldData;
 import dmangos.world.data.database : WorldDatabase;
@@ -56,61 +57,61 @@ struct SelectedUnit
 }
 
 /// The selected unit, oneself without a selection; not found after "Select a player or creature first.".
-SelectedUnit selectedUnit(Character gm)
+SelectedUnit selectedUnit(GmCall gm)
 {
     SelectedUnit unit;
-    const guid = gm.state.values.get!UNIT_FIELD_TARGET;
+    const guid = gm.self.state.values.get!UNIT_FIELD_TARGET;
     if (guid == 0)
-        unit.player = gm;
+        unit.player = gm.self;
     else
     {
-        unit.player = cast(Character) gm.map.find(guid);
+        unit.player = cast(Character) gm.self.map.find(guid);
         if (unit.player is null)
-            unit.creature = cast(Creature) gm.map.findObject(guid);
+            unit.creature = cast(Creature) gm.self.map.findObject(guid);
     }
     if (!unit.found)
-        gm.redSystemMessage("Select a player or creature first.");
+        gm.fail("Select a player or creature first.");
     return unit;
 }
 
 /// Where the selected player or object stands, oneself without a selection; false after
 /// "Select a player or creature first." if the selection is not on the map.
-bool selectedPosition(Character gm, out Position at)
+bool selectedPosition(GmCall gm, out Position at)
 {
-    const guid = gm.state.values.get!UNIT_FIELD_TARGET;
-    at = gm.state.position;
+    const guid = gm.self.state.values.get!UNIT_FIELD_TARGET;
+    at = gm.self.state.position;
     if (guid == 0)
         return true;
-    if (auto other = gm.map.find(guid))
+    if (auto other = gm.self.map.find(guid))
         at = other.state.position;
-    else if (auto object = gm.map.findObject(guid))
+    else if (auto object = gm.self.map.findObject(guid))
         at = object.position;
     else
     {
-        gm.redSystemMessage("Select a player or creature first.");
+        gm.fail("Select a player or creature first.");
         return false;
     }
     return true;
 }
 
 /// The map's collision data; null after "Collision is not enabled." without vmaps.
-auto vmapTerrain(Character gm)
+auto vmapTerrain(GmCall gm)
 {
-    auto terrain = gm.map.collision;
+    auto terrain = gm.self.map.collision;
     if (terrain is null || !terrain.hasVmaps)
     {
-        gm.redSystemMessage("Collision is not enabled.");
+        gm.fail("Collision is not enabled.");
         return null;
     }
     return terrain;
 }
 
 /// The battleground the player is in; null after "Join a battleground first.".
-auto joinedBattleground(Character gm)
+auto joinedBattleground(GmCall gm)
 {
-    auto copy = gm.battlefield.current();
+    auto copy = gm.self.battlefield.current();
     if (copy is null)
-        gm.redSystemMessage("Join a battleground first.");
+        gm.fail("Join a battleground first.");
     return copy;
 }
 
@@ -121,19 +122,18 @@ auto joinedBattleground(Character gm)
 /// `.debug aimove`: the selected creature walks to a point on this map.
 Result handleAiMoveCommand(GmCall gm, float x, float y, float z)
 {
-    if (!gm.clientData.isValidMapCoord(gm.self.map.id, x, y, z))
+    if (!gm.clientData.isValidMapCoord(gm.map.id, x, y, z))
         return Result.syntax;
     if (auto creature = gm.self.selectedCreature(true))
-        gm.self.npcWalkTo(creature, Position(x, y, z));
+        gm.npcWalkTo(creature, Position(x, y, z));
     return Result.done;
 }
 
 /// `.debug moveinfo`: the selected creature's spawn, movement generator, position and combat state.
+@needs(Target.creature)
 Result handleMoveInfoCommand(GmCall gm)
 {
-    auto creature = gm.self.selectedCreature(true);
-    if (creature is null)
-        return Result.done;
+    auto creature = gm.creature;
     const at = creature.position;
     gm.say(format!"Spawn %s, movement %s, position %.3f %.3f %.3f, orientation %.3f, combat %s."
         (creature.spawn.guid, creature.generator.type, at.x, at.y, at.z, at.orientation, creature.ai.inCombat));
@@ -161,9 +161,9 @@ Result handleGetTransporterTimeCommand(GmCall gm, WorldData worldData)
 /// `.debug position`: the map, copy, coordinates and facing.
 Result handleDebugDumpCoordsCommand(GmCall gm)
 {
-    const at = gm.self.state.position;
+    const at = gm.position;
     gm.say(format!"Map %s, copy %s, x %.6f, y %.6f, z %.6f, facing %.6f."
-        (gm.self.map.id, gm.self.map.instanceId, at.x, at.y, at.z, at.orientation));
+        (gm.map.id, gm.map.instanceId, at.x, at.y, at.z, at.orientation));
     return Result.done;
 }
 
@@ -176,16 +176,15 @@ Result handleFadeCommand(GmCall gm, uint percent)
 }
 
 /// `.debug threatMod`: the player's threat on the selected creature changed by a signed percentage.
+@needs(Target.creature)
 Result handleThreatModCommand(GmCall gm, int percent)
 {
     if (percent < -100 || percent > 100)
         return Result.syntax;
-    auto creature = gm.self.selectedCreature(true);
-    if (creature is null)
-        return Result.done;
-    const before = creature.ai.threatOf(gm.self.state.guid);
-    creature.ai.modifyThreatPercent(gm.self.state.guid, percent);
-    const after = creature.ai.threatOf(gm.self.state.guid);
+    auto creature = gm.creature;
+    const before = creature.ai.threatOf(gm.guid);
+    creature.ai.modifyThreatPercent(gm.guid, percent);
+    const after = creature.ai.threatOf(gm.guid);
     gm.ok(format!"Your threat on %s was %.2f and is now %.2f."
         (creature.template_.name, before, after));
     gm.log(format!"adjusted own threat on spawn %s by %s percent"(creature.spawn.guid, percent));
@@ -211,7 +210,7 @@ Result handleCalcThreatCommand(GmCall gm, WorldData worldData, uint damage, uint
 Result handleThreatListCommand(GmCall gm)
 {
     const guid = gm.self.state.values.get!UNIT_FIELD_TARGET;
-    auto target = cast(Creature) gm.self.map.findObject(guid);
+    auto target = cast(Creature) gm.map.findObject(guid);
     if (target is null || target.ai is null)
     {
         gm.fail("Select a creature first.");
@@ -219,7 +218,7 @@ Result handleThreatListCommand(GmCall gm)
     }
     string text = format!"threatlist of creature: %s %s\n"(guid & 0xFFFF_FFFF, guid >> 32);
     foreach (who, amount; target.ai.threatList)
-        if (amount && gm.self.map.find(who) !is null)
+        if (amount && gm.map.find(who) !is null)
             text ~= format!"guid: %s | threat: %s| threat after mod: %s\n"(who, amount, amount);
     gm.self.sendMultilineMessage(text);
     return Result.done;
@@ -229,7 +228,7 @@ Result handleThreatListCommand(GmCall gm)
 Result handleAggroRangeCommand(GmCall gm)
 {
     const guid = gm.self.state.values.get!UNIT_FIELD_TARGET;
-    auto creature = guid ? cast(Creature) gm.self.map.findObject(guid) : null;
+    auto creature = guid ? cast(Creature) gm.map.findObject(guid) : null;
     if (creature is null || creature.ai is null)
     {
         gm.fail("Select a player or creature first.");
@@ -245,9 +244,9 @@ Result handleDebugInFrontCommand(GmCall gm)
     import std.math : atan2, PI;
 
     Position at;
-    if (!gm.self.selectedPosition(at))
+    if (!gm.selectedPosition(at))
         return Result.done;
-    const me = gm.self.state.position;
+    const me = gm.position;
     double angle = atan2(at.y - me.y, at.x - me.x);
     angle = angle >= 0 ? angle : 2 * PI + angle;
     angle -= me.orientation;
@@ -266,17 +265,17 @@ Result handleCollisionTestLineOfSightCommand(GmCall gm)
     Position at;
     if (auto creature = gm.self.selectedCreature(false))
         at = creature.position;
-    else if (auto who = guid ? gm.self.map.find(guid) : null)
+    else if (auto who = guid ? gm.map.find(guid) : null)
         at = who.state.position;
     else
     {
         gm.fail("Invalid target.");
         return Result.done;
     }
-    const me = gm.self.state.position;
+    const me = gm.position;
     string sight(float dz)
     {
-        return gm.self.map.lineOfSightBetween(Position(me.x, me.y, me.z + dz), Position(at.x, at.y, at.z + dz))
+        return gm.map.lineOfSightBetween(Position(me.x, me.y, me.z + dz), Position(at.x, at.y, at.z + dz))
             ? "in LOS" : "not in LOS";
     }
     gm.say(format!"Result was: %s %s %s."(sight(0), sight(2), sight(5)));
@@ -284,11 +283,10 @@ Result handleCollisionTestLineOfSightCommand(GmCall gm)
 }
 
 /// `.debug showreact`: an `SMSG_AI_REACTION` for the selected creature.
+@needs(Target.creature)
 Result handleShowReactionCommand(GmCall gm, uint reaction)
 {
-    auto creature = gm.self.selectedCreature(true);
-    if (creature is null)
-        return Result.done;
+    auto creature = gm.creature;
     gm.self.deliver(imported!"dmangos.protocol.combat".aiReaction(creature.guid, reaction));
     gm.say(format!"Sent Reaction of %s to %s"(reaction, cast(uint) creature.guid));
     return Result.done;
@@ -300,7 +298,7 @@ Result handleSendItemPushResultCommand(GmCall gm, uint itemId, uint count = 0, u
 {
     if (itemId == 0)
         return Result.syntax;
-    gm.self.deliver(imported!"dmangos.protocol.item".debugItemPushResult(gm.self.state.guid, type, count, unk1, itemId, unk2,
+    gm.self.deliver(imported!"dmangos.protocol.item".debugItemPushResult(gm.guid, type, count, unk1, itemId, unk2,
         unk3, unk4));
     return Result.done;
 }
@@ -316,10 +314,10 @@ Result handleFaceCommand(GmCall gm, uint degrees = 0)
 /// `.debug testindoor`: whether the player stands indoors, by the vmaps.
 Result handleCollisionTestIndoorCommand(GmCall gm)
 {
-    auto terrain = gm.self.vmapTerrain();
+    auto terrain = gm.vmapTerrain();
     if (terrain is null)
         return Result.done;
-    const at = gm.self.state.position;
+    const at = gm.position;
     const indoors = !terrain.isOutdoors(at.x, at.y, at.z + 2.0f);
     gm.say(format!"Result was: %s."(indoors ? "indoors" : "outside"));
     return Result.done;
@@ -329,11 +327,11 @@ Result handleCollisionTestIndoorCommand(GmCall gm)
 /// is blocked.
 Result handleCollisionGetHeightCommand(GmCall gm)
 {
-    auto terrain = gm.self.vmapTerrain();
+    auto terrain = gm.vmapTerrain();
     if (terrain is null)
         return Result.done;
     enum float radius = 5.0f;
-    const at = gm.self.state.position;
+    const at = gm.position;
     const from2 = terrain.vmapHeight(at.x, at.y, at.z + 2.0f);
     const from5 = terrain.vmapHeight(at.x, at.y, at.z + 5.0f);
     const fromFeet = terrain.vmapHeight(at.x, at.y, at.z);
@@ -358,9 +356,9 @@ Result handleGetPosCommand(GmCall gm, WorldData worldData, uint id)
 Result handleDistanceCommand(GmCall gm)
 {
     Position at;
-    if (!gm.self.selectedPosition(at))
+    if (!gm.selectedPosition(at))
         return Result.done;
-    const me = gm.self.state.position;
+    const me = gm.position;
     gm.say(format!"Distance is: %g"(sqrt(at.distanceSq(me))));
     return Result.done;
 }
@@ -368,7 +366,7 @@ Result handleDistanceCommand(GmCall gm)
 /// `.debug setbytes`: an update field of the selected unit set byte by byte.
 Result handleSetBytesCommand(GmCall gm, uint index, ubyte b0, ubyte b1, ubyte b2, ubyte b3)
 {
-    auto unit = gm.self.selectedUnit();
+    auto unit = gm.selectedUnit();
     if (!unit.found)
         return Result.done;
     if (index >= unit.values.length)
@@ -382,7 +380,7 @@ Result handleSetBytesCommand(GmCall gm, uint index, ubyte b0, ubyte b1, ubyte b2
 /// `.debug getbytes`: an update field of the selected unit, byte by byte.
 Result handleGetBytesCommand(GmCall gm, uint slot)
 {
-    auto unit = gm.self.selectedUnit();
+    auto unit = gm.selectedUnit();
     if (!unit.found)
         return Result.done;
     if (slot >= unit.values.length)
@@ -436,9 +434,9 @@ Result handleDebugWaterWalkCommand(GmCall gm)
 Result handleKnockBackCommand(GmCall gm, float speed = 5)
 {
     const strength = speed == 0 ? 5 : speed;
-    const facing = gm.self.state.position.orientation;
+    const facing = gm.position.orientation;
     // The packet: cos, sin, the speed, and two thirds of it upwards.
-    gm.self.send(ServerKnockBack(gm.self.state.guid, gm.self.moveOrders.counter++, cos(facing), sin(facing), strength, -strength * 0.66f)); // (upwards: negative)
+    gm.self.send(ServerKnockBack(gm.guid, gm.self.moveOrders.counter++, cos(facing), sin(facing), strength, -strength * 0.66f)); // (upwards: negative)
     gm.self.movement.resetMovementCheck();
     return Result.done;
 }
@@ -446,7 +444,7 @@ Result handleKnockBackCommand(GmCall gm, float speed = 5)
 /// `.debug setbit`: one bit of an update field of the selected unit flipped.
 Result handleModifyBitCommand(GmCall gm, ushort field, uint bit)
 {
-    auto unit = gm.self.selectedUnit();
+    auto unit = gm.selectedUnit();
     if (!unit.found)
         return Result.done;
     if (field < 1 || field >= PLAYER_END || field >= unit.values.length || bit < 1 || bit > 32)
@@ -466,7 +464,7 @@ Result handleModifyBitCommand(GmCall gm, ushort field, uint bit)
 /// `.debug setvalue`: an update field of the selected unit set.
 Result handleModifyValueCommand(GmCall gm, ushort field, uint value)
 {
-    auto unit = gm.self.selectedUnit();
+    auto unit = gm.selectedUnit();
     if (!unit.found)
         return Result.done;
     if (field < 1 || field >= PLAYER_END || field >= unit.values.length)
@@ -486,9 +484,9 @@ Result handleGetUint32ValueCommand(GmCall gm, uint index)
 {
     const guid = gm.self.state.values.get!UNIT_FIELD_TARGET;
     SelectedUnit unit;
-    unit.player = cast(Character) gm.self.map.find(guid);
+    unit.player = cast(Character) gm.map.find(guid);
     if (unit.player is null)
-        unit.creature = cast(Creature) gm.self.map.findObject(guid);
+        unit.creature = cast(Creature) gm.map.findObject(guid);
     if (!unit.found)
     {
         gm.fail("You need to select a creature or character.");
@@ -509,9 +507,9 @@ Result handleGetUint32ValueCommand(GmCall gm, uint index)
 // -----------------------------------------------------------------------
 
 /// The recall locations, in name order.
-GameTele[] recallLocations(Character gm)
+GameTele[] recallLocations(GmCall gm)
 {
-    auto places = gm.env.worldData.teleports.dup;
+    auto places = gm.self.env.worldData.teleports.dup;
     places.sort!((a, b) => a.name < b.name);
     return places;
 }
@@ -527,7 +525,7 @@ bool sameStart(string text, string name, size_t length)
 /// `.recall list`: the locations' names, five to a line.
 Result handleRecallListCommand(GmCall gm)
 {
-    const places = gm.self.recallLocations();
+    const places = gm.recallLocations();
     if (places.length == 0)
         return Result.syntax;
     string text = colored(ChatColor.green, "Recall locations") ~ ":\n\n";
@@ -544,7 +542,7 @@ Result handleRecallListCommand(GmCall gm)
 /// `.recall go`: to the first location (in name order) whose name starts with the one given.
 Result handleRecallGoCommand(GmCall gm, Rest name)
 {
-    foreach (const ref place; gm.self.recallLocations())
+    foreach (const ref place; gm.recallLocations())
         if (sameStart(name, place.name, name.length))
         {
             gm.self.travel.commandTeleport(place.map, Position(place.x, place.y, place.z, 0));
@@ -561,11 +559,11 @@ Result handleRecallAddCommand(GmCall gm, WorldData worldData, WorldDatabase data
         gm.fail("Name in use, please use another name for your location.");
         return Result.done;
     }
-    const at = gm.self.state.position;
-    const place = GameTele(at.x, at.y, at.z, 0, gm.self.state.mapId, name);
+    const at = gm.position;
+    const place = GameTele(at.x, at.y, at.z, 0, gm.mapId, name);
     database.addTeleport(place);
     worldData.teleports ~= place;
-    gm.ok(format!"Added location to DB with MapID: %d, X: %f, Y: %f, Z: %f"(gm.self.state.mapId, at.x,
+    gm.ok(format!"Added location to DB with MapID: %d, X: %f, Y: %f, Z: %f"(gm.mapId, at.x,
         at.y, at.z));
     gm.log(format!"used recall add, added \"%s\" location to database."(name));
     return Result.done;
@@ -576,7 +574,7 @@ Result handleRecallDelCommand(GmCall gm, WorldData worldData, WorldDatabase data
 {
     import std.algorithm.mutation : remove;
 
-    foreach (const ref place; gm.self.recallLocations())
+    foreach (const ref place; gm.recallLocations())
         if (sameStart(name, place.name, place.name.length))
         {
             const placeName = place.name;
@@ -596,10 +594,10 @@ Result handleRecallPortPlayerCommand(GmCall gm, PlayerDirectory players, string 
     auto found = players.onlinePlayer(name);
     if (found is null)
         return Result.syntax;
-    auto target = gm.self.grouping.sessionOf(found);
+    auto target = Grouping.sessionOf(found);
     // A location matches when its name starts with the name given (in any case): the name's
     // length counts, not the whole command line's, which would match only names that long.
-    foreach (const ref place; gm.self.recallLocations())
+    foreach (const ref place; gm.recallLocations())
         if (sameStart(location, place.name, location.length))
         {
             gm.log(format!"ported %s to %s ( map: %u, x: %f, y: %f, z: %f )"(target.state.name, place.name,
@@ -628,7 +626,7 @@ Result handleInitializeAllQueuedBattlegroundsCommand(GmCall gm)
 /// The player leaves their own slot in the current battleground.
 Result handleBattlegroundExitCommand(GmCall gm)
 {
-    if (gm.self.joinedBattleground() !is null)
+    if (gm.joinedBattleground() !is null)
         gm.self.battlefield.leave(true);
     return Result.done;
 }
@@ -636,7 +634,7 @@ Result handleBattlegroundExitCommand(GmCall gm)
 /// `.bg pause`: the current match paused or resumed (toggled without an argument).
 Result handlePauseBGCommand(GmCall gm, Nullable!OnOff state)
 {
-    auto copy = gm.self.joinedBattleground();
+    auto copy = gm.joinedBattleground();
     if (copy is null)
         return Result.done;
     const pause = state.isNull ? !copy.paused : state.get == OnOff.on;
@@ -654,7 +652,7 @@ Result handlePauseBGCommand(GmCall gm, Nullable!OnOff state)
 /// `.bg start`: the current battleground started now.
 Result handleStartBGCommand(GmCall gm)
 {
-    if (auto copy = gm.self.joinedBattleground())
+    if (auto copy = gm.joinedBattleground())
         copy.start();
     return Result.done;
 }
@@ -664,7 +662,7 @@ Result handleBattlegroundInfoCommand(GmCall gm)
 {
     import std.conv : to;
 
-    if (auto copy = gm.self.joinedBattleground())
+    if (auto copy = gm.joinedBattleground())
         gm.say(format!"%s · Copy %s · %s"(copy.type, copy.instance,
             copy.paused ? "Paused" : copy.status.to!string));
     return Result.done;
@@ -683,7 +681,7 @@ Result handleGetBattlegroundQueueCommand(GmCall gm)
 {
     import dmangos.world.instances.bgqueue : BattlegroundPlayer, BattlegroundQueueHost, BattlegroundQueueStats;
 
-    gm.self.services.call!(BattlegroundQueueHost.stats)(BattlegroundPlayer(gm.self.state.guid, gm.self.env.node),
+    gm.self.services.call!(BattlegroundQueueHost.stats)(BattlegroundPlayer(gm.guid, gm.self.env.node),
         (BattlegroundQueueStats report) {
             if (gm.self.state !is null)
                 gm.say(format!"%s queued or invited across all brackets, %s active matches."
@@ -728,7 +726,7 @@ Result handleSetBGScoreCommand(GmCall gm, string teamName, uint score)
 /// `.bg worldstate`: a world state of the current battleground set.
 Result handleSetWorldStateCommand(GmCall gm, uint id, uint value)
 {
-    if (auto copy = gm.self.joinedBattleground())
+    if (auto copy = gm.joinedBattleground())
         copy.setWorldState(id, value);
     return Result.done;
 }
@@ -742,7 +740,7 @@ Result handleSetWorldStatesCommand(GmCall gm, uint id, uint value)
 /// `.bg sound`: a sound played to the current battleground.
 Result handlePlaySoundCommand(GmCall gm, uint sound)
 {
-    if (auto copy = gm.self.joinedBattleground())
+    if (auto copy = gm.joinedBattleground())
         copy.playSound(sound);
     return Result.done;
 }

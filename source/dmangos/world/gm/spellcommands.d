@@ -109,7 +109,7 @@ Result handleFreezeCommand(GmCall gm, WorldData worldData)
         return Result.done;
     target.spells.castSpell(spell, SpellTargets(TargetFlags.self, target.state.guid), true, 0);
     gm.ok(format!"%s is frozen."(target.state.name));
-    target.redSystemMessage(format!"%s froze you."(gm.self.state.name));
+    target.redSystemMessage(format!"%s froze you."(gm.name));
     gm.log(format!"froze %s"(target.state.name));
     return Result.done;
 }
@@ -127,7 +127,7 @@ Result handleUnfreezeCommand(GmCall gm)
     }
     target.auras.removeAura(aura);
     gm.ok(format!"%s is free again."(target.state.name));
-    target.blueSystemMessage(format!"%s unfroze you."(gm.self.state.name));
+    target.blueSystemMessage(format!"%s unfroze you."(gm.name));
     gm.log(format!"unfroze %s"(target.state.name));
     return Result.done;
 }

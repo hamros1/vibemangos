@@ -603,15 +603,6 @@ package(dmangos.world):
         static if (isCall)
         {
             auto call = new GmCall(me);
-            final switch (call.find(neededTarget!method))
-            {
-            case Read.ok:
-                break;
-            case Read.syntax:
-                return false;
-            case Read.answered:
-                return true;
-            }
         }
         Parameters!method[first .. $] values;
         static foreach (i, T; Parameters!method[first .. $])
@@ -664,7 +655,16 @@ package(dmangos.world):
             }
         }}
         static if (isCall)
-            return method(call, values) == Result.done;
+        {
+            // The target is found when the command first asks for it (`GmCall.target`), after its own checks.
+            import dmangos.world.gm.call : MissingTarget;
+
+            call.needs(neededTarget!method);
+            try
+                return method(call, values) == Result.done;
+            catch (MissingTarget missing)
+                return missing.read != Read.syntax;
+        }
         else static if (first)
             return method(me, values);
         else

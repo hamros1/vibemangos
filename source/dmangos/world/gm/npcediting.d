@@ -21,44 +21,44 @@ import dmangos.world.gm.commands;
 import dmangos.world.gm.world : selectionAsCreature;
 
 /// The selected creature, if it is a saved spawn; null after saying why not.
-private Creature savedSelection(Character gm)
+private Creature savedSelection(GmCall gm)
 {
     auto creature = gm.selectionAsCreature();
     if (creature is null)
         return null;
-    if (creature.spawn.guid == 0 || gm.env.worldDatabase.savedCreatureSpawn(creature.spawn.guid).isNull)
+    if (creature.spawn.guid == 0 || gm.self.env.worldDatabase.savedCreatureSpawn(creature.spawn.guid).isNull)
     {
-        gm.redSystemMessage("The selected creature is not a saved spawn.");
+        gm.fail("The selected creature is not a saved spawn.");
         return null;
     }
     return creature;
 }
 
 /// `change` made to the selected creature's spawn, saved, and the creature made anew; `what` says it.
-private bool editSpawn(Character gm, string what, scope void delegate(ref CreatureSpawn) change)
+private bool editSpawn(GmCall gm, string what, scope void delegate(ref CreatureSpawn) change)
 {
     auto creature = gm.savedSelection();
     if (creature is null)
         return true;
     CreatureSpawn changed = creature.spawn;
     change(changed);
-    auto made = gm.spawnEditor.respawnCreatureAs(gm.map, creature, changed);
+    auto made = gm.self.spawnEditor.respawnCreatureAs(gm.self.map, creature, changed);
     if (made is null)
     {
-        gm.redSystemMessage("Could not save the spawn (the world database, or another node's cell).");
+        gm.fail("Could not save the spawn (the world database, or another node's cell).");
         return true;
     }
-    gm.greenSystemMessage(format!"Creature spawn %s: %s."(changed.guid, what));
-    gm.gmLog(format!"edited creature spawn %s (%s): %s"(changed.guid, creature.template_.name, what));
+    gm.ok(format!"Creature spawn %s: %s."(changed.guid, what));
+    gm.log(format!"edited creature spawn %s (%s): %s"(changed.guid, creature.template_.name, what));
     return true;
 }
 
 /// `.npc move`: the selected creature's spawn where you stand, facing as you face.
 Result handleNpcMoveCommand(GmCall gm)
 {
-    const at = gm.self.state.position;
-    return (gm.self.editSpawn(format!"moved to %.2f %.2f %.2f"(at.x, at.y, at.z), (ref CreatureSpawn s) {
-        s.map = gm.self.state.mapId;
+    const at = gm.position;
+    return (gm.editSpawn(format!"moved to %.2f %.2f %.2f"(at.x, at.y, at.z), (ref CreatureSpawn s) {
+        s.map = gm.mapId;
         s.x = at.x;
         s.y = at.y;
         s.z = at.z;
@@ -70,7 +70,7 @@ Result handleNpcMoveCommand(GmCall gm)
 Result handleNpcSpawnTimeCommand(GmCall gm, uint seconds, Nullable!uint most)
 {
     const top = most.isNull || most.get < seconds ? seconds : most.get;
-    return (gm.self.editSpawn(format!"respawns in %s to %s s"(seconds, top), (ref CreatureSpawn s) {
+    return (gm.editSpawn(format!"respawns in %s to %s s"(seconds, top), (ref CreatureSpawn s) {
         s.respawnSeconds = seconds;
         s.respawnSecondsMax = top;
     })) ? Result.done : Result.syntax;
@@ -81,7 +81,7 @@ Result handleNpcWanderCommand(GmCall gm, float yards)
 {
     if (yards < 0 || yards > 100)
         return Result.syntax;
-    return (gm.self.editSpawn(yards > 0 ? format!"wanders %.1f yards"(yards) : "stands", (ref CreatureSpawn s) {
+    return (gm.editSpawn(yards > 0 ? format!"wanders %.1f yards"(yards) : "stands", (ref CreatureSpawn s) {
         s.wanderDistance = yards;
         s.movementType = yards > 0 ? 1 : 0;
     })) ? Result.done : Result.syntax;
@@ -105,7 +105,7 @@ Result handleNpcMoveTypeCommand(GmCall gm, string type)
     default:
         return Result.syntax;
     }
-    return (gm.self.editSpawn("moves " ~ type, (ref CreatureSpawn s) {
+    return (gm.editSpawn("moves " ~ type, (ref CreatureSpawn s) {
         s.movementType = movement;
         if (movement == 1 && s.wanderDistance == 0)
             s.wanderDistance = 5;
@@ -118,7 +118,7 @@ Result handleNpcFactionCommand(GmCall gm, WorldData worldData, WorldDatabase dat
 {
     import dmangos.world.objects.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
 
-    auto creature = gm.self.selectionAsCreature();
+    auto creature = gm.selectionAsCreature();
     if (creature is null)
         return Result.done;
     if (gm.clientData.factionTemplates.lookup(faction) is null)
@@ -142,7 +142,7 @@ Result handleNpcModelCommand(GmCall gm, WorldData worldData, WorldDatabase datab
 {
     import dmangos.world.objects.updatefields : UNIT_FIELD_DISPLAYID, UNIT_FIELD_NATIVEDISPLAYID;
 
-    auto creature = gm.self.selectionAsCreature();
+    auto creature = gm.selectionAsCreature();
     if (creature is null || model == 0)
         return (creature is null) ? Result.done : Result.syntax;
     const t = creature.template_;
