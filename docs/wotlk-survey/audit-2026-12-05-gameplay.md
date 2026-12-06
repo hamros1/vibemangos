@@ -117,7 +117,8 @@ gives it):
   cooldown yet), Lifebloom's bloom (the druid's mana back is left), Ice Lance, Incinerate, Second Wind, Shamanistic
   Rage's mana, Unstable Affliction's backlash, Thrill of the Hunt, The Beast Within, Righteous
   Defense, Molten Fury (35%), Master of Subtlety; 3.3.5a's own Living Bomb (its explosion when it ends or is
-  dispelled, not at the target's death), Lava Burst (a sure crit on its caster's Flame Shock) and Hot Streak. 3.28's
+  dispelled, not at the target's death), Lava Burst (a sure crit on its caster's Flame Shock), Hot Streak and
+  Penance (its damage channel at an enemy, its heal channel at a friend). 3.28's
   Mirror Image: its mage casts "Clone Me!" (aura 247) on each
   image, which wears the mage's model with `UNIT_FLAG2_MIRROR_IMAGE`, and `CMSG_GET_MIRRORIMAGE_DATA` is answered
   with the mage's looks and worn items (decomp `OnReceiveMirrorImageDataFromServer`); an ally summon (`SummonProperties`

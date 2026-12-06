@@ -1576,6 +1576,32 @@ package(dmangos.world):
         return true;
     }
 
+    /**
+     * A periodic dummy's tick, 2.4.3's Aspect of the Viper's: "regenerating mana equal to up to $s1% of his Intellect plus $s2% of his level
+     * every 5 sec. The lower the hunter's current mana, the more mana will be regenerated" (its tooltip): the full
+     * amount at no mana, none at full, in between by the mana missing (our reading), by the tick's share of 5 s.
+     */
+    private void dummyTick(Aura aura, size_t i)
+    {
+        import dmangos.world.core.defines : Stat;
+
+        if (!(imported!"dmangos.clientversion".isTbc && !imported!"dmangos.clientversion".isWotlk) || aura.spell.id != 34_074)
+            return;
+
+        ref v = me.player.values;
+        const maxMana = v.get!UNIT_FIELD_MAXPOWER1(Power.mana);
+        if (maxMana == 0 || aura.period[i] <= 0)
+            return;
+        const missing = 1 - float(v.get!UNIT_FIELD_POWER1(Power.mana)) / maxMana;
+        const full = v.get!UNIT_FIELD_STAT0(Stat.intellect) * aura.amount[0] / 100.0f
+            + v.get!UNIT_FIELD_LEVEL * aura.amount[1] / 100.0f;
+        const mana = cast(int)(full * missing * aura.period[i] / 5000);
+        if (mana <= 0)
+            return;
+        me.player.modifyPower(Power.mana, mana);
+        periodicLog(me.player.guid, aura, i, mana, Power.mana);
+    }
+
     /// One periodic tick of an aura on this player.
     void selfTick(Aura aura, size_t i)
     {
@@ -1604,6 +1630,8 @@ package(dmangos.world):
             return periodicLog(me.player.guid, aura, i, amount, cast(uint) aura.misc(i));
         case AuraType.periodicTriggerSpellWithValue: // 3.3.5a: Mind Flay's
             return triggerWithValueTick(aura, i, amount);
+        case AuraType.periodicDummy:
+            return dummyTick(aura, i);
         case AuraType.periodicTriggerSpell:
             return triggerTick(aura, i);
         case AuraType.periodicLeech, AuraType.periodicManaLeech:
@@ -1664,16 +1692,14 @@ package(dmangos.world):
             import dmangos.protocol.spell : nonMeleeDamageLog;
 
             const school = aura.spell.casting.school;
-            tellAround(me.player.guid, nonMeleeDamageLog(me.player.guid, aura.caster,
-                aura.spell.id, damage, school, absorbed, 0, true, 0, false));
+            tellAround(me.player.guid, nonMeleeDamageLog(me.player.guid, aura.caster, aura.spell.id, damage, school, absorbed, 0, true, 0, false));
             const dealt = damage < v.get!UNIT_FIELD_HEALTH ? damage : v.get!UNIT_FIELD_HEALTH;
             dealDamage(attacker, me.unit, damage, Blow.periodic(school));
             if (auto drainer = cast(Creature) me.map.findObject(aura.caster))
                 if (drainer.alive)
                 {
-                    const factor = aura.spell.casting.multipleValue[i] > 0 ? aura.spell.casting.multipleValue[i] : 1;
                     const health = drainer.values.get!UNIT_FIELD_HEALTH, top = drainer.values.get!UNIT_FIELD_MAXHEALTH;
-                    const back = cast(uint)(dealt * factor);
+                    const back = cast(uint)(dealt * (aura.spell.casting.multipleValue[i] > 0 ? aura.spell.casting.multipleValue[i] : 1));
                     drainer.values.set!UNIT_FIELD_HEALTH(health + back > top ? top : health + back);
                     me.map.flushObjectChanges(drainer);
                 }

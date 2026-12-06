@@ -1175,6 +1175,10 @@ package(dmangos.world) void enableAuraEffect(Aura aura, size_t i, int value)
             AuraType.periodicEnergize, AuraType.periodicTriggerSpell, AuraType.periodicLeech,
             AuraType.periodicManaLeech, AuraType.periodicHealthFunnel:
         break;
+    case AuraType.periodicDummy: // just those whose tick is written: 2.4.3's Aspect of the Viper
+        if (!(imported!"dmangos.clientversion".isTbc && !imported!"dmangos.clientversion".isWotlk && aura.spell.id == 34_074))
+            period = 0;
+        break;
     default:
         period = 0;
         break;
