@@ -698,6 +698,55 @@ final class ClassRules
     }
 
     /**
+     * 3.3.5a: a mount that is as fast as its rider's riding allows (the Headless Horseman's, Invincible, the Celestial
+     * Steed): its script effect casts the mount of that speed: none without riding, 60% at 75, 100% at 150, at 225
+     * 150% where one may fly (else 100%), at 300 280% or, for one who has a 310% flyer, 310% (TrinityCore 3.3.5
+     * `spell_gen_mount`: the cores' estimate). Its other mounts go first. False if `spell` is none of them.
+     */
+    static if (imported!"dmangos.clientversion".isWotlk)
+    private bool scalingMount(const(SpellInfo)* spell)
+    {
+        // Each: the mount, then its mounts of none, 60%, 100%, 150%, 280% and 310% (0: none of that speed).
+        static immutable uint[7][] mounts = [
+            [47_977, 0, 42_680, 42_683, 42_667, 42_668, 0], // Magic Broom
+            [48_025, 0, 51_621, 48_024, 51_617, 48_023, 0], // Headless Horseman's Mount
+            [54_729, 0, 0, 0, 54_726, 54_727, 0], // Winged Steed of the Ebon Blade
+            [58_983, 0, 58_997, 58_999, 0, 0, 0], // Big Blizzard Bear
+            [71_342, 71_343, 71_344, 71_345, 71_346, 0, 71_347], // Big Love Rocket
+            [72_286, 0, 72_281, 72_282, 72_283, 0, 72_284], // Invincible
+            [74_856, 0, 0, 0, 74_854, 74_855, 0], // Blazing Hippogryph
+            [75_614, 0, 75_619, 75_620, 75_617, 75_618, 76_153], // Celestial Steed
+            [75_973, 0, 0, 0, 75_957, 75_972, 76_154], // X-53 Touring Rocket
+        ];
+        enum uint riding = 762, mounted = 78, mountedFlightSpeed = 207;
+        foreach (ref row; mounts)
+        {
+            if (row[0] != spell.id)
+                continue;
+            foreach (other; me.player.auras.list.dup)
+                if (other.spell.id != spell.id && other.spell.casting.applyAuraName[].canFind(mounted))
+                    me.auras.removeAura(other);
+            const skill = me.player.skillValue(riding)[0];
+            const fly = me.spells.flyingAllowedHere();
+            bool has310()
+            {
+                foreach (known; me.player.spells)
+                    if (const mount = env.worldData.spells.spell(known))
+                        foreach (k; 0 .. 3)
+                            if (mount.casting.applyAuraName[k] == mountedFlightSpeed && mount.simpleValue(k) == 310)
+                                return true;
+                return false;
+            }
+            const uint mount = skill >= 300 ? (fly ? (row[6] && has310() ? row[6] : row[5]) : row[3])
+                : skill >= 225 ? (fly ? row[4] : row[3]) : skill >= 150 ? row[3] : skill >= 75 ? row[2] : row[1];
+            if (mount)
+                castCustom(mount, me.player.guid);
+            return true;
+        }
+        return false;
+    }
+
+    /**
      * A dummy or script effect of a class spell (`EffectDummy`, `EffectScriptEffect`): what it does; true if it is
      * one (the spell's scripts then do not run).
      */
@@ -725,6 +774,9 @@ final class ClassRules
             return true;
         if (racialDummy(spell, value))
             return true;
+        static if (imported!"dmangos.clientversion".isWotlk)
+            if (spell.effect[i] == SpellEffect.scriptEffect && scalingMount(spell))
+                return true;
         switch (cast(SpellFamily) spell.casting.spellFamilyName)
         {
         case SpellFamily.mage:
@@ -763,6 +815,15 @@ final class ClassRules
             }
             return false;
         case SpellFamily.warlock:
+            // 2.4.3's Soulshatter: each enemy around casts the warlock's threat down by half (its 32835, effect 125:
+            // TrinityCore 3.3.5 `spell_warl_soulshatter`, which casts it on each target that has the warlock's threat)
+            enum uint soulshatter = 29858, soulshatterEffect = 32835;
+            if (isTbc && spell.id == soulshatter)
+            {
+                if (target && target.kind == UnitKind.creature && targetGuid != me.player.guid)
+                    castCustom(soulshatterEffect, targetGuid);
+                return true;
+            }
             return createHealthstone(spell);
         case SpellFamily.paladin:
             return paladinDummy(spell, i, target, value);

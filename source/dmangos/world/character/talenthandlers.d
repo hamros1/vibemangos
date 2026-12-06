@@ -134,18 +134,61 @@ package(dmangos.world):
         /// `SMSG_TALENTS_INFO`: the highest rank known of each talent, and the points left.
         package(dmangos.world) void sendTalentsInfo()
         {
-            import dmangos.protocol.spell : talentsInfo, TalentRank;
+            import dmangos.protocol.spell : talentsInfo;
 
-            TalentRank[] ranks;
-            foreach (id; 0 .. env.clientData.talents.idLimit)
-                if (const talent = env.clientData.talents.lookup(id))
-                    foreach_reverse (k; 0 .. maxTalentRank)
-                        if (talent.rankId[k] && me.player.knowsSpell(talent.rankId[k]))
-                        {
-                            ranks ~= TalentRank(talent.talentId, cast(ubyte) k);
-                            break;
-                        }
-            me.deliver(talentsInfo(me.player.values.get!PLAYER_CHARACTER_POINTS1, ranks));
+            me.deliver(talentsInfo(me.player.values.get!PLAYER_CHARACTER_POINTS1,
+                talentRanks(env.clientData, me.player), glyphsOf(me.player)));
+        }
+
+        private bool glyphsRestored; /// (once a character object: a far teleport keeps them)
+
+        /// 3.3.5a: the glyphs saved, in their fields, their passive spells on (at login; again after a handoff).
+        package(dmangos.world) void restoreGlyphs()
+        {
+            if (glyphsRestored || me.player is null)
+                return;
+            glyphsRestored = true;
+            foreach (slot, glyph; env.worldDatabase.loadGlyphs(me.player.data.guid))
+            {
+                const properties = env.clientData.glyphProperties.lookup(glyph);
+                if (properties is null)
+                    continue;
+                me.player.values.set!PLAYER_FIELD_GLYPHS_1(slot, glyph);
+                if (const spell = env.worldData.spells.spell(properties.spellId))
+                    applyPassive(spell);
+            }
+        }
+
+        /// 3.3.5a's effect 74: glyph `glyph` in `slot`, the one there before out (its spell gone), saved.
+        package(dmangos.world) void applyGlyph(uint glyph, uint slot)
+        {
+            const properties = env.clientData.glyphProperties.lookup(glyph);
+            if (properties is null || slot >= 6 || me.player is null)
+                return;
+            setGlyph(slot, glyph, properties.spellId);
+        }
+
+        /// 3.3.5a: the player takes the glyph out of `slot` (`CMSG_REMOVE_GLYPH`).
+        @Handles(Opcode.CMSG_REMOVE_GLYPH, WorldState.inWorld)
+        void handleRemoveGlyph(const imported!"dmangos.protocol.spell".ClientRemoveGlyph request)
+        {
+            const slot = request.slot;
+            if (slot < 6 && me.player.values.get!PLAYER_FIELD_GLYPHS_1(slot))
+                setGlyph(slot, 0, 0);
+        }
+
+        private void setGlyph(uint slot, uint glyph, uint spellId)
+        {
+            if (const before = env.clientData.glyphProperties.lookup(me.player.values.get!PLAYER_FIELD_GLYPHS_1(slot)))
+                if (auto aura = me.player.auras.find(before.spellId))
+                    me.auras.removeAura(aura);
+            me.player.values.set!PLAYER_FIELD_GLYPHS_1(slot, glyph);
+            if (spellId)
+                if (const spell = env.worldData.spells.spell(spellId))
+                    applyPassive(spell);
+            env.worldDatabase.saveGlyph(me.player.data.guid, slot, glyph);
+            me.flushPlayerChanges();
+            sendTalentsInfo();
         }
     }
 
@@ -635,4 +678,76 @@ unittest
     anduin.write(Opcode.CMSG_SWAP_INV_ITEM, ClientSwapInvItem(equipmentSlotMainhand, slot));
     anduin.read();
     assert(me.auras.find(setBonus) is null, "gone with the item");
+}
+
+/// 3.3.5a: the highest rank `who` knows of each talent (its own, or another's to inspect), as `TalentRank`s of
+/// `dmangos.protocol.spell` (`auto`: that module may be mid-import here).
+auto talentRanks(const imported!"dmangos.world.data.clientdata".ClientData client,
+    const imported!"dmangos.world.character.player".Player who)
+{
+    import dmangos.protocol.spell : TalentRank;
+    import dmangos.world.data.clientdata : maxTalentRank;
+
+    TalentRank[] ranks;
+    foreach (id; 0 .. client.talents.idLimit)
+        if (const talent = client.talents.lookup(id))
+            foreach_reverse (k; 0 .. maxTalentRank)
+                if (talent.rankId[k] && who.knowsSpell(talent.rankId[k]))
+                {
+                    ranks ~= TalentRank(talent.talentId, cast(ubyte) k);
+                    break;
+                }
+    return ranks;
+}
+
+/// 3.3.5a: `who`'s glyphs, by slot, as the talent frame takes them.
+ushort[6] glyphsOf(const imported!"dmangos.world.character.player".Player who)
+{
+    ushort[6] glyphs;
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        import dmangos.world.objects.updatefields : PLAYER_FIELD_GLYPHS_1;
+
+        foreach (slot; 0 .. 6)
+            glyphs[slot] = cast(ushort) who.values.get!PLAYER_FIELD_GLYPHS_1(slot);
+    }
+    return glyphs;
+}
+
+/**
+ * 3.3.5a: why the glyph of `spell` (an item's, effect 74) may not go in `who`'s `slot`: no such socket or one not open
+ * yet, a major glyph in a minor socket or the other way round, or the glyph already in another (TrinityCore 3.3.5
+ * `Spell::CheckCast`, `EffectApplyGlyph`); `ok` if it may (and for a spell that is no glyph).
+ */
+auto glyphRefusal(
+    const imported!"dmangos.world.data.clientdata".ClientData client,
+    const imported!"dmangos.world.character.player".Player who, const(imported!"dmangos.world.spells".SpellInfo)* spell,
+    uint slot)
+{
+    import dmangos.world.spells.casting : SpellCastResult;
+    import dmangos.world.spells.ids : SpellEffect;
+
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        import dmangos.world.objects.updatefields : PLAYER_FIELD_GLYPH_SLOTS_1, PLAYER_FIELD_GLYPHS_1,
+            PLAYER_GLYPHS_ENABLED;
+
+        foreach (i; 0 .. 3)
+        {
+            if (spell.effect[i] != SpellEffect.applyGlyph)
+                continue;
+            const glyph = client.glyphProperties.lookup(cast(uint) spell.miscValue[i]);
+            if (glyph is null || slot >= 6)
+                return SpellCastResult.invalidGlyph;
+            if (!(who.values.get!PLAYER_GLYPHS_ENABLED & (1u << slot)))
+                return SpellCastResult.glyphSocketLocked;
+            const socket = client.glyphSlots.lookup(who.values.get!PLAYER_FIELD_GLYPH_SLOTS_1(slot));
+            if (socket is null || socket.typeFlags != glyph.typeFlags)
+                return SpellCastResult.invalidGlyph;
+            foreach (other; 0 .. 6)
+                if (other != slot && who.values.get!PLAYER_FIELD_GLYPHS_1(other) == glyph.id)
+                    return SpellCastResult.uniqueGlyph;
+        }
+    }
+    return SpellCastResult.ok;
 }

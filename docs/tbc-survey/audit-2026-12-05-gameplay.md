@@ -32,8 +32,12 @@ Fixed:
 - 1.5: commands 2, 6, 16, 17, 21, 25, 26, 30, 34, 38, 42, 48, 54 (34 fails the quest for the player only; 16 is heard
   near the source, not map-, zone- or area-wide).
 
-Open: 1.3, 1.5's other commands, 1.8's rest, 1.11, 2.4, 3.1–3.3, 3.6, 3.10's main tank and assist (group state the
-cluster carries), the rest of 3.11 and 3.12.
+- 2026-12-06: 1.3 (pet scaling: the shares are the cores' estimate, OregonCore's), 1.8's Misdirection threat and
+  Soulshatter, 2.4 (TBC Anniversary's own coefficients, `tools/fetch-coefficients.py`, which hold the area and hybrid
+  rules; the downranking factor is the cores' estimate), 3.6 (the caster's `SMSG_SET_EXTRA_AURA_INFO`).
+
+Open: 1.5's other commands, 1.8's Pain Suppression threat, 1.11, 3.1–3.3, 3.10's main tank and assist (group state
+the cluster carries), the rest of 3.11 and 3.12.
 
 ## 1. Blocks play, or badly wrong in ordinary play
 

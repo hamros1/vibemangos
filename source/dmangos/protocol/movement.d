@@ -257,7 +257,9 @@ in (spline.initialized)
     foreach (point; path[1 .. $ - 2])
     {
         const offset = base - point;
-        if (offset.dot(offset) >= 0.5f)
+        // (2.4.3 and 3.3.5a: every point, one at the middle too, whose offset is nothing: the client reads as many as
+        // the count says; TrinityCore 3.3.5 `WriteLinearPath` drops none)
+        if (imported!"dmangos.clientversion".isTbc || offset.dot(offset) >= 0.5f)
             offsets ~= packXYZ(offset.x, offset.y, offset.z);
     }
     w.put(cast(uint)(offsets.length + 1));

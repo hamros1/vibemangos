@@ -121,6 +121,41 @@ final class SpellEffects
     import dmangos.world.combat.unit : UnitKind, UnitRef;
     import dmangos.world.objects.updatefields;
 
+    /// 2.4.3's Misdirection, 3.3.5a's Tricks of the Trade (effect 130): the spell, the ally the threat goes to, its share.
+    private struct ThreatRedirect
+    {
+        uint spell;
+        ulong ally;
+        uint percent;
+    }
+
+    private ThreatRedirect redirect;
+
+    /// Effect 130 of `spell` cast on `ally`: the threat this player causes goes to it, `percent` of it, while the spell's
+    /// aura (or its follow-up's: Misdirection's 35079 once it is used, Tricks of the Trade's 59628) is on this player
+    /// (TrinityCore 3.3.5 `EffectRedirectThreat`, its Misdirection and Tricks of the Trade scripts).
+    package(dmangos.world) void redirectThreat(uint spell, ulong ally, uint percent)
+    {
+        redirect = ThreatRedirect(spell, ally, percent > 100 ? 100 : percent);
+    }
+
+    /// The ally this player's threat goes to (0: none), and its share of it (`redirectThreat`).
+    package(dmangos.world) ulong threatRedirect(out float share)
+    {
+        share = 0;
+        if (!redirect.spell)
+            return 0;
+        const followUp = redirect.spell == 34_477 ? 35_079 : redirect.spell == 57_934 ? 59_628 : 0;
+        if (me.player is null || (me.player.auras.find(redirect.spell) is null
+                && (!followUp || me.player.auras.find(followUp) is null)))
+        {
+            redirect = ThreatRedirect.init; // (its time is up)
+            return 0;
+        }
+        share = redirect.percent / 100.0f;
+        return redirect.ally;
+    }
+
     /// The combat log's line of effect `i` of `spell` on its target (`dmangos.world.spells.damage.logExecute`).
     private void logExecute(const(SpellInfo)* spell, size_t i, const(ubyte)[] targetData)
     {

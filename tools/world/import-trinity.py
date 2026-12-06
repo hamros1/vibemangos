@@ -5,6 +5,7 @@
     tools/world/import-trinity.py SOURCE TARGET -- MARIADB [CONNECTION OPTIONS ...]
     tools/world/import-trinity.py --behavior-only [--dry-run] TBCDB SOURCE TARGET -- MARIADB ...  (see behavior_only)
     tools/world/import-trinity.py --travel-only SOURCE TARGET -- MARIADB ...  (see travel)
+    tools/world/import-trinity.py --fill-only SOURCE TARGET -- MARIADB ...  (see fill_only)
 
 SOURCE is a TrinityCore 3.3.5 world database, only read. TARGET is ours, made from TBC-DB (import.py). In a creature
 kind, item or quest it has already, TrinityCore's values win but not what points elsewhere (KEPT); other rows it has
@@ -71,6 +72,7 @@ CREATURE = {
     'ranged_attack_time_ms': 't.RangeAttackTime', 'damage_school': 't.dmgschool', 'loot_min_copper': 't.mingold',
     'loot_max_copper': 't.maxgold', 'mechanic_immune_mask': 't.mechanic_immune_mask',
     'school_immune_mask': 't.spell_school_immune_mask', 'movement_type': 'IF(t.MovementType = 1, 1, 0)',
+    'kill_credit_1': 't.KillCredit1', 'kill_credit_2': 't.KillCredit2',
     **{f'resistance_{name}': f'IFNULL((SELECT r.Resistance FROM {{source}}.creature_template_resistance r '
        f'WHERE r.CreatureID = t.entry AND r.School = {school}), 0)'
        for school, name in enumerate(('holy', 'fire', 'nature', 'frost', 'shadow', 'arcane'), 1)},
@@ -85,7 +87,10 @@ PLACED = {'def_id': 't.id', 'map': 't.map', 'spawn_mask': 't.spawnMask', 'x': 't
 
 # Our loot source: TrinityCore's table, and the kind of condition on its rows (ConditionMgr.h, CONDITION_SOURCE_TYPE).
 LISTS = {'creature': ('creature', 1), 'gameobject': ('gameobject', 4), 'item': ('item', 5), 'disenchant': ('disenchant', 2),
-         'pickpocketing': ('pickpocketing', 8), 'skinning': ('skinning', 11), 'reference': ('reference', 10)}
+         'pickpocketing': ('pickpocketing', 8), 'skinning': ('skinning', 11), 'reference': ('reference', 10),
+         'prospecting': ('prospecting', 9), 'milling': ('milling', 7), 'spell': ('spell', 12)}
+# The lists numbered by an item's (or a spell's) own number, not past LOOT.
+OWN_NUMBERS = ('item', 'prospecting', 'milling', 'spell')
 
 
 def plain(name):
@@ -130,7 +135,7 @@ def add_loot(db, source, target, ours, used, label=None):
     where = (f't.Entry IN ({used}) AND t.LootMode & 1 AND {free} '
              f'AND (t.Reference > 0 OR t.Item IN (SELECT id FROM {target}.item_def))')
     add(db, source, target, 'loot', {
-        'source': f"'{ours}'", 'loot_id': 't.Entry' if ours == 'item' else f't.Entry + {LOOT}', 'item_id': 't.Item',
+        'source': f"'{ours}'", 'loot_id': 't.Entry' if ours in OWN_NUMBERS else f't.Entry + {LOOT}', 'item_id': 't.Item',
         'condition_id': 'IFNULL(k.condition_id, 0)',
         'chance_percent': 'IF(t.QuestRequired, -t.Chance, t.Chance)', 'group_id': 't.GroupId',
         'min_count_or_reference': f'IF(t.Reference > 0, -(t.Reference + {LOOT}), t.MinCount)',
@@ -186,6 +191,11 @@ def loot(db, source, target):
         'item': f'SELECT id FROM {target}.added_item',
         'disenchant': f'SELECT DisenchantID FROM {source}.item_template WHERE entry IN (SELECT id FROM {target}.added_item)',
         'reference': f'SELECT Entry FROM {source}.reference_loot_template',
+        # 3.3.5a's: Northrend's ores (TBC-DB's lists kept), every herb's milling, the spells' own lists
+        'prospecting': f"SELECT Entry FROM {source}.prospecting_loot_template WHERE Entry NOT IN "
+                       f"(SELECT loot_id FROM {target}.loot WHERE source = 'prospecting')",
+        'milling': f'SELECT Entry FROM {source}.milling_loot_template',
+        'spell': f'SELECT Entry FROM {source}.spell_loot_template',
     }
     for ours in LISTS:
         add_loot(db, source, target, ours, used[ours])
@@ -1024,6 +1034,16 @@ def area_spells(db, source, target):
         f'{source}.spell_area t', f't.spell NOT IN (SELECT spell FROM {target}.area_spell)')
 
 
+def spell_clicks(db, source, target):
+    """TrinityCore's spell clicks (`npc_spellclick_spells`) of the creatures TARGET has and has none of: the server
+    leaves a vehicle's (it makes none yet)."""
+    add(db, source, target, 'spell_click', {
+        'creature_def_id': 't.npc_entry', 'spell_id': 't.spell_id', 'cast_flags': 't.cast_flags',
+        'user_type': 't.user_type'},
+        f'{source}.npc_spellclick_spells t', f't.npc_entry IN (SELECT id FROM {target}.creature_def) '
+        f'AND t.npc_entry NOT IN (SELECT creature_def_id FROM {target}.spell_click)')
+
+
 # The tables of levels, replaced whole by TrinityCore's (3.3.5a's go to level 80, and its experience differs from
 # 2.4.3's below 70 as well): ours, theirs, our columns from theirs.
 LEVELS = (('player_xp_for_level', 'player_xp_for_level', {'level': 'Level', 'xp_for_next_level': 'Experience'}),
@@ -1257,7 +1277,7 @@ class Conditions:
 
 # The sources (TrinityCore's SourceTypeOrReferenceId) whose conditions come: the loot lists (LISTS), gossip menus'
 # texts (14) and options (15), quests to take (19), and wares (23).
-CONDITIONED = (1, 2, 4, 5, 8, 10, 11, 14, 15, 19, 23)
+CONDITIONED = (1, 2, 4, 5, 7, 8, 9, 10, 11, 12, 14, 15, 19, 23)
 
 
 def conditions(db, source, target, events):
@@ -1510,6 +1530,29 @@ def travel_only(args):
     travel(importlib.import_module('import').Db(client), source, target)
 
 
+def fill_only(args):
+    """`--fill-only SOURCE TARGET -- MARIADB ...`: into a TARGET made already (before migrations 14 to 16), what those
+    added: the creatures' kill credits, the prospecting, milling and spell loot lists, the spell clicks. A loot row with
+    a condition stays out (a full import makes the conditions)."""
+    if len(args) < 4 or args[2] != '--':
+        sys.exit(__doc__)
+    source, target, client = args[0], args[1], args[3:]
+    db = importlib.import_module('import').Db(client)
+    db.run(f'UPDATE {target}.creature_def d JOIN {source}.creature_template t ON t.entry = d.id '
+           'SET d.kill_credit_1 = t.KillCredit1, d.kill_credit_2 = t.KillCredit2')
+    db.run(f'DROP TABLE IF EXISTS {target}.trinity_condition')
+    db.run(f'CREATE TABLE {target}.trinity_condition (source_type int, source_group int, source_entry int, '
+           f'condition_id int unsigned NULL, PRIMARY KEY (source_type, source_group, source_entry)) '
+           f'SELECT DISTINCT SourceTypeOrReferenceId AS source_type, SourceGroup AS source_group, '
+           f'SourceEntry AS source_entry, NULL AS condition_id FROM {source}.conditions '
+           f'WHERE SourceTypeOrReferenceId IN (7, 9, 12) AND SourceId = 0')
+    for ours, table in (('prospecting', 'prospecting'), ('milling', 'milling'), ('spell', 'spell')):
+        add_loot(db, source, target, ours, f'SELECT Entry FROM {source}.{table}_loot_template WHERE Entry NOT IN '
+                 f"(SELECT loot_id FROM {target}.loot WHERE source = '{ours}')")
+    db.run(f'DROP TABLE {target}.trinity_condition')
+    spell_clicks(db, source, target)
+
+
 def behavior_only(args):
     """`--behavior-only [--dry-run] TBCDB SOURCE TARGET -- MARIADB ...`: only the SmartAI rules again, in a TARGET
     made already: what an earlier run made of them (AI_EVENT and past, TEXT_GROUP and past) is replaced. The creatures
@@ -1545,6 +1588,8 @@ def behavior_only(args):
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == '--behavior-only':
         return behavior_only(sys.argv[2:])
+    if len(sys.argv) > 1 and sys.argv[1] == '--fill-only':
+        return fill_only(sys.argv[2:])
     if len(sys.argv) > 1 and sys.argv[1] == '--travel-only':
         return travel_only(sys.argv[2:])
     if len(sys.argv) < 5 or sys.argv[3] != '--':
@@ -1621,6 +1666,7 @@ def main():
     quests(db, source, target)
     gossip(db, source, target)
     area_spells(db, source, target)
+    spell_clicks(db, source, target)
     travel(db, source, target)
     behavior(db, source, target)
     levels(db, source, target)

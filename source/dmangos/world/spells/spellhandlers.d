@@ -528,11 +528,54 @@ package(dmangos.world):
     {
         static if (imported!"dmangos.clientversion".isTbc)
             castCount = request.castCount;
+        static if (imported!"dmangos.clientversion".isWotlk)
+            glyphSlot = request.glyphSlot; // (3.3.5a: the socket a glyph's effect 74 goes in)
         if (me.crowdControl.charmed)
             return;
         const bag = request.bag, slot = request.slot;
         auto targets = request.targets;
         useInventoryItem(me.player.inventory[bag, slot], targets, true);
+    }
+
+    /// 3.3.5a: the glyph socket the last item used names (`ClientUseItem.glyphSlot`), for its effect 74.
+    package(dmangos.world) uint glyphSlot;
+
+    /**
+     * The player clicked a creature with the spell-click flag (3.3.5a's vehicles, quest creatures): what `spell_click`
+     * names for it is cast, by the player (`cast_flags` 1) or the creature, at the player (2) or the creature
+     * (TrinityCore 3.3.5 `HandleSpellClick`, `SpellClickInfo`: the cores' estimate). A vehicle's (aura 236) is left:
+     * there are no vehicles yet. (Its conditions and `user_type` are not checked.)
+     */
+    @Handles(Opcode.CMSG_SPELLCLICK, WorldState.inWorld)
+    void handleSpellClick(const imported!"dmangos.world.session.packets".ClientGuid request)
+    {
+        import dmangos.world.creatures.creature : Creature;
+
+        enum uint spellClickFlag = 0x0100_0000; // UNIT_NPC_FLAG_SPELLCLICK
+        enum uint playerCasts = 1, atPlayer = 2, controlVehicle = 236;
+        auto npc = me.npcs.interactable(request.guid, spellClickFlag);
+        if (npc is null)
+            return;
+        const clicks = npc.npcTemplate.entry in env.worldData.spellClicks;
+        if (clicks is null)
+            return;
+        foreach (click; *clicks)
+        {
+            const spell = env.worldData.spells.spell(click[0]);
+            if (spell is null)
+                continue;
+            bool vehicle;
+            foreach (aura; spell.casting.applyAuraName)
+                vehicle |= aura == controlVehicle;
+            if (vehicle)
+                continue;
+            const target = click[1] & atPlayer ? me.player.guid : npc.guid;
+            if (click[1] & playerCasts)
+                castTriggeredAt(spell.id, target);
+            else if (auto creature = cast(Creature) me.map.findObject(npc.guid))
+                if (creature.ai !is null && creature.alive)
+                    creature.ai.scriptCast(spell.id, target, 2 /* triggered */);
+        }
     }
 
     private enum uint dominionOfSoul = 16053; // Orb of Draconic Energy
@@ -613,6 +656,16 @@ package(dmangos.world):
             return deliverCastResult(spell.id, SpellCastResult.dontReport, spell);
         if (!me.itemUse.hasChargesLeft(item))
             return deliverCastResult(spell.id, SpellCastResult.noChargesRemain, spell);
+        static if (imported!"dmangos.clientversion".isWotlk) // (a glyph: its socket)
+        {
+            const refusal = imported!"dmangos.world.character.talenthandlers".glyphRefusal(env.clientData, me.player,
+                spell, glyphSlot);
+            if (refusal != SpellCastResult.ok)
+            {
+                me.bags.sendEquipError(InventoryResult.ok, item);
+                return deliverCastResult(spell.id, refusal, spell);
+            }
+        }
         me.itemUse.usingItemGuid = item.fullGuid; // its charges are taken when the cast goes
         scope (exit) me.itemUse.usingItemGuid = 0;
         castSpell(spell, actual, false, proto.entry);
@@ -3726,7 +3779,8 @@ package(dmangos.world):
             foreach (i; 0 .. 3)
             {
                 if (spell.effect[i] == SpellEffect.applyAreaAuraParty || spell.effect[i] == SpellEffect.applyAreaAuraPet
-                        || spell.effect[i] == SpellEffect.applyAreaAuraRaid) // on the caster, whoever else it reaches
+                        || spell.effect[i] == SpellEffect.applyAreaAuraRaid
+                        || spell.effect[i] == SpellEffect.applyAreaAuraOwner) // on the caster, whoever else it reaches
                     c.auraEffects[me.player.guid] |= cast(ubyte)(1 << i);
                 else if (spell.effect[i] == SpellEffect.applyAura)
                     foreach (target; effectTargets[i])

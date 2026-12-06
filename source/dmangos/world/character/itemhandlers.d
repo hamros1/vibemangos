@@ -382,6 +382,110 @@ package(dmangos.world):
         me.flushInventory();
     }
 
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        /// 3.3.5a: the equipment manager's list, at login (`SMSG_EQUIPMENT_SET_LIST`).
+        package(dmangos.world) void sendEquipmentSets()
+        {
+            import dmangos.protocol.item : EquipmentSetEntry, equipmentSetList;
+
+            EquipmentSetEntry[] sets;
+            foreach (ref record; env.worldDatabase.loadEquipmentSets(me.player.data.guid))
+                sets ~= EquipmentSetEntry(equipmentSetGuid(record.index), record.index, record.name, record.icon,
+                    record.items);
+            me.send(equipmentSetList(sets));
+        }
+
+        /// A set's guid: the character's and its index (never 0 or 1, which the client keeps for "none" and "left").
+        private ulong equipmentSetGuid(uint index)
+        {
+            return ulong(me.player.data.guid) << 32 | (index + 1);
+        }
+
+        /// 3.3.5a: a set saved, new or changed: kept at its index, its guid sent back (TrinityCore 3.3.5
+        /// `HandleEquipmentSetSave`: ten sets, a name; the cores' checks).
+        @Handles(Opcode.CMSG_EQUIPMENT_SET_SAVE, WorldState.inWorld)
+        void handleEquipmentSetSave(const imported!"dmangos.protocol.item".ClientEquipmentSetSave request)
+        {
+            import dmangos.world.character.store : EquipmentSetRecord;
+
+            enum uint maxSets = 10;
+            const set = request.set;
+            if (set.index >= maxSets || !set.name.length || set.name.length > 64 || set.icon.length > 128)
+                return;
+            if (set.guid && set.guid != equipmentSetGuid(set.index))
+                return; // (another's, or one moved: the client keeps a set at its index)
+            EquipmentSetRecord record;
+            record.index = set.index;
+            record.name = set.name;
+            record.icon = set.icon;
+            foreach (slot, guid; set.items)
+            {
+                // Only what is worn there, or a slot left as it is (the client saves what it wears)
+                const worn = me.player.inventory.equipped(cast(ubyte) slot);
+                record.items[slot] = guid == 1 ? 1 : worn !is null && worn.fullGuid == guid ? guid : 0;
+            }
+            env.worldDatabase.saveEquipmentSet(me.player.data.guid, record);
+            me.send(imported!"dmangos.protocol.item".ServerEquipmentSetSaved(set.index, equipmentSetGuid(set.index)));
+        }
+
+        /// 3.3.5a: a set deleted.
+        @Handles(Opcode.CMSG_DELETEEQUIPMENT_SET, WorldState.inWorld)
+        void handleEquipmentSetDelete(const imported!"dmangos.protocol.item".ClientEquipmentSetDelete request)
+        {
+            const index = cast(uint)(request.guid & 0xFFFF_FFFF) - 1;
+            if (request.guid >> 32 != me.player.data.guid || index >= 10)
+                return;
+            env.worldDatabase.deleteEquipmentSet(me.player.data.guid, index);
+        }
+
+        /**
+         * 3.3.5a: a set put on: each slot's item worn there (from wherever it is carried; the swaps check combat and
+         * the slot as a drag would), a slot named empty taken off into the bags, a slot left out kept. The reply ends
+         * the client's wait: 0, or 4 when the bags had no room (`Packet_SMSG_EQUIPMENT_SET_USE_RESULT`; TrinityCore
+         * 3.3.5 `HandleEquipmentSetUse`).
+         */
+        @Handles(Opcode.CMSG_EQUIPMENT_SET_USE, WorldState.inWorld)
+        void handleEquipmentSetUse(const imported!"dmangos.protocol.item".ClientEquipmentSetUse request)
+        {
+            enum ubyte bagsFull = 4;
+            ubyte result;
+            foreach (ubyte slot; 0 .. 19)
+            {
+                const guid = request.items[slot];
+                if (guid == 1 || !guid)
+                    continue;
+                auto item = me.inventory.byGuid(guid);
+                const dst = itemPos(inventorySlotBag0, slot);
+                if (item is null || item.pos == dst)
+                    continue;
+                const error = me.inventory.swap(item.pos, dst);
+                if (error.result != InventoryResult.ok)
+                    sendEquipError(error);
+            }
+            foreach (ubyte slot; 0 .. 19)
+            {
+                if (request.items[slot])
+                    continue;
+                auto worn = me.inventory.equipped(slot);
+                if (worn is null)
+                    continue;
+                ItemPosCount[] dest;
+                ubyte bagSlot;
+                if (me.inventory.canUnequip(worn.pos, true) != InventoryResult.ok
+                    || me.inventory.canStore(nullBag, nullSlot, dest, worn, false, bagSlot) != InventoryResult.ok)
+                {
+                    result = bagsFull;
+                    continue;
+                }
+                me.inventory.remove(inventorySlotBag0, slot);
+                me.inventory.store(dest, worn);
+            }
+            me.flushInventory();
+            me.send(imported!"dmangos.protocol.item".ServerEquipmentSetUseResult(result));
+        }
+    }
+
     /// Right-clicking a carried item at the bank.
     @Handles(Opcode.CMSG_AUTOBANK_ITEM, WorldState.inWorld)
     void handleAutoBankItem(const ClientItemPos request)

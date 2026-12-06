@@ -113,7 +113,7 @@ final class Enchanting
             const properties = env.clientData.gemProperties.lookup(gems[i].proto.details.gemProperties);
             if (properties is null)
                 return;
-            const socket = target.proto.details.socketColor[i];
+            const socket = i == prismaticSocketOf(target) ? prismaticColor : target.proto.details.socketColor[i];
             if (!socket || (socket == metaSocketColor) != (properties.color == metaSocketColor))
                 return;
             enchantments[i] = properties.enchantment;
@@ -148,7 +148,30 @@ final class Enchanting
         me.flushInventory(true);
     }
 
-    /// 2.4.3: whether every socket of `item` holds a gem of its colour (CMaNGOS-tbc `Item::GemsFitSockets`).
+    /// 3.3.5a: the colours a prismatic socket takes (red, yellow and blue: any gem but a meta gem).
+    private enum uint prismaticColor = 2 | 4 | 8;
+
+    /**
+     * 3.3.5a: the socket a prismatic enchantment adds to `item`, the first after its own (none: 3). The client draws
+     * it from an enchantment of type 8 in slot 6 (baaronz/decomp's item tooltip; TrinityCore 3.3.5
+     * `HandleSocketOpcode` takes the same socket).
+     */
+    private size_t prismaticSocketOf(const Item item)
+    {
+        static if (imported!"dmangos.clientversion".isWotlk)
+        {
+            const id = item.enchantment(EnchantmentSlot.prismatic);
+            if (!id || id !in env.worldData.prismaticEnchantments)
+                return 3;
+            foreach (i; 0 .. 3)
+                if (!item.proto.details.socketColor[i])
+                    return i;
+        }
+        return 3;
+    }
+
+    /// 2.4.3: whether every socket of `item` holds a gem of its colour (CMaNGOS-tbc `Item::GemsFitSockets`). (A
+    /// prismatic socket's gem counts for no bonus: TrinityCore 3.3.5, the cores' estimate.)
     private bool gemsFitSockets(const Item item)
     {
         bool fits = true;
@@ -156,7 +179,7 @@ final class Enchanting
         {
             const socket = item.proto.details.socketColor[i];
             const enchantment = item.enchantment(EnchantmentSlot.socket0 + i);
-            if (!socket && !enchantment)
+            if (!socket)
                 continue;
             fits &= (env.worldData.gemColors.get(enchantment, 0) & socket) != 0;
         }
@@ -171,11 +194,15 @@ final class Enchanting
      * Spell effect 53 or 54 on item `itemGuid` (one of the player's own): enchantment `enchantment`
      * in its permanent slot, or (`temporary`) in its temporary slot for `durationSeconds`.
      */
-    package(dmangos.world) void enchantItem(ulong itemGuid, uint enchantment, bool temporary, int durationSeconds)
+    package(dmangos.world) void enchantItem(ulong itemGuid, uint enchantment, bool temporary, int durationSeconds,
+        bool prismatic = false)
     {
         auto item = me.player.inventory.byGuid(itemGuid);
         if (item is null || enchantment == 0 || enchantment !in env.worldData.enchantmentEffects)
             return;
+        static if (imported!"dmangos.clientversion".isWotlk)
+            if (prismatic) // 3.3.5a's effect 156: the extra socket's slot
+                return setEnchantment(item, EnchantmentSlot.prismatic, enchantment, 0);
         if (temporary)
             keepTemporaryEnchantment(item, enchantment, (durationSeconds > 0 ? durationSeconds : 3600) * 1000);
         else

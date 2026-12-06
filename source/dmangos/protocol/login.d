@@ -104,19 +104,18 @@ Packet dungeonDifficulty(uint difficulty, bool inGroup)
 }
 
 /**
- * 3.3.5a: what its interface waits for at login, all empty: no achievements and no criteria (each list ends with -1),
- * no equipment sets, the raid difficulty (10 players) (TrinityCore 3.3.5 `Player::SendInitialPacketsBeforeAddToMap`).
+ * 3.3.5a: what its interface waits for at login: no achievements and no criteria (each list ends with -1), the raid
+ * difficulty (10 players) (TrinityCore 3.3.5 `Player::SendInitialPacketsBeforeAddToMap`).
  */
 Packet[] wotlkLoginExtras()
 {
-    ByteWriter achievements, sets, raid;
+    ByteWriter achievements, raid;
     achievements.put(-1);
     achievements.put(-1);
-    sets.put(0u);
     raid.put(0u);
     raid.put(1u);
     raid.put(0u);
-    return [Packet(Opcode.SMSG_ALL_ACHIEVEMENT_DATA, achievements.data), Packet(Opcode.SMSG_EQUIPMENT_SET_LIST, sets.data),
+    return [Packet(Opcode.SMSG_ALL_ACHIEVEMENT_DATA, achievements.data),
         Packet(Opcode.MSG_SET_RAID_DIFFICULTY, raid.data)];
 }
 

@@ -354,6 +354,17 @@ final class Professions
         me.looting.showItemLoot(item, false, true);
     }
 
+    /// 3.3.5a's `SPELL_EFFECT_MILLING` on the caster's herb: five of a millable one (`ITEM_FLAG_MILLABLE` 0x20000000)
+    /// into its pigments.
+    package(dmangos.world) void millItem(ulong itemGuid)
+    {
+        enum uint itemFlagMillable = 0x2000_0000, herbsUsed = 5;
+        auto item = me.trading.itemByGuid(itemGuid);
+        if (item is null || !(item.proto.flags & itemFlagMillable) || item.count < herbsUsed)
+            return;
+        me.looting.showItemLoot(item, false, false, true);
+    }
+
     /**
      * `SPELL_EFFECT_OPEN_LOCK` on the player's item `itemGuid` (a lockbox): its lock opened, the lockpicking
      * skill may rise (not with a key, and once: not while its loot is open), the item is unlocked and its loot

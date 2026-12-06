@@ -58,6 +58,17 @@ gives it):
   bracket; gold is still charged where the item has a price), 2.26.
 - **Pets:** 2.8 (exotic beasts), 2.9 (no loyalty).
 - **Protocol:** 2.31, 2.36 (login failure 0), 3.25 (`SMSG_UI_TIME`), 3.30 (hover height).
+- **Later the same day:** 1.18 (migration 14: kill credits from `KillCredit1/2`), 1.24 (migration 15: milling and spell
+  loot; Northrend's prospecting imported; milling, effect 167 and 157's own loot), 1.25 (one auction of the stacks
+  listed), 1.26 (prismatic sockets: effect 156, the socket after the item's own; its gem counts for no bonus), 1.29 (the
+  equipment manager: save, use, delete, the list at login; `dmangos_equipment_set`), 2.1 (the class rating scalar),
+  2.7 (Disengage and leaps; Misdirection's and Tricks of the Trade's threat; area auras for the owner), 2.33 (inspect:
+  talents, gems, enchantments), 2.35 (every point of a creature path; the relay already carries the server's time, so
+  skipped time and the clock sync change nothing here).
+- **Then:** 1.13 (glyphs: sockets by level, put in, taken out, kept in `dmangos_character_glyph`, in the talent and
+  inspect frames), 1.15's spell click (migration 16: `spell_click`; a vehicle's is left), 1.16's five-player heroics
+  (their lockout from `MapDifficulty.dbc`; raids stay 10-player normal), 2.4's aura 227 (Mind Flay's ticks), 2.21
+  (mounts by riding skill: the cores' estimate).
 
 ## 1. Blocks play, or badly wrong in ordinary play
 

@@ -230,6 +230,7 @@ final class PetState
     uint resetCost;   /// what its last untraining cost, and when (Unix time)
     long resetTime;   /// ditto
     PetStats base;    /// its stats at its level, without auras (`showPetStats` adds theirs)
+    OwnerShare ownerShare; /// 2.4.3: what it takes of its owner's (`ownerShare`; `showPetStats` adds it)
     uint statsShownAt = uint.max; /// its auras' `changes` when its stats were last shown
     uint[] passives;  /// the passive auras it was given (`dmangos.world.creatures.petauras`), to take back when they change
 
@@ -336,6 +337,69 @@ final class PetState
 // ---------------------------------------------------------------------------
 // Stats
 // ---------------------------------------------------------------------------
+
+/**
+ * 2.4.3's pet scaling (patch 2.0.1): what a hunter's or a warlock's pet, and a mage's Water Elemental, takes of its
+ * owner's. The client's passive spells for it (34902-34904, 34947, 34956-34958) carry amounts of 1; the shares are
+ * the cores' estimate (OregonCore `Guardian::UpdateStats`, `UpdateArmor`, `UpdateResistances`,
+ * `UpdateAttackPowerAndDamage`): 30% of the stamina, a demon's and the elemental's 30% of the intellect, 35% of the
+ * armor, 40% of the resistances, a beast's 22% of the ranged attack power, a demon's 57% of the greater of the fire
+ * and shadow damage.
+ */
+struct OwnerShare
+{
+    float stamina = 0, intellect = 0, armor = 0, attackPower = 0;
+    float[6] resistances = 0; /// holy .. arcane
+}
+
+/// The owner's stats `ownerShare` takes its share of.
+struct OwnerStats
+{
+    ubyte classId;
+    float stamina = 0, intellect = 0, rangedAttackPower = 0;
+    int[7] resistances; /// armor, then holy .. arcane
+    int fireDamage, shadowDamage; /// its spell damage done of the school
+}
+
+/// ditto
+OwnerShare ownerShare(PetType type, const ref OwnerStats o) pure nothrow @nogc @safe
+{
+    import std.algorithm.comparison : max;
+
+    enum ubyte mage = 8, warlock = 9;
+    OwnerShare s;
+    const beast = type == PetType.hunter, demon = type == PetType.summon && o.classId == warlock;
+    const elemental = type == PetType.summon && o.classId == mage;
+    if (beast || demon)
+    {
+        s.stamina = o.stamina * 0.3f;
+        s.armor = o.resistances[0] * 0.35f;
+        foreach (i; 0 .. 6)
+            s.resistances[i] = o.resistances[i + 1] * 0.4f;
+    }
+    if (demon || elemental)
+        s.intellect = o.intellect * 0.3f;
+    if (beast)
+        s.attackPower = o.rangedAttackPower * 0.22f;
+    else if (demon)
+        s.attackPower = max(0, o.fireDamage, o.shadowDamage) * 0.57f;
+    return s;
+}
+
+unittest
+{
+    import std.math : isClose;
+
+    OwnerStats hunter = {classId: 3, stamina: 300, rangedAttackPower: 1000};
+    hunter.resistances[0] = 2000;
+    const beast = ownerShare(PetType.hunter, hunter);
+    assert(isClose(beast.stamina, 90) && isClose(beast.armor, 700) && isClose(beast.attackPower, 220)
+        && beast.intellect == 0);
+    OwnerStats warlock = {classId: 9, intellect: 200, fireDamage: 100, shadowDamage: 500};
+    const demon = ownerShare(PetType.summon, warlock);
+    assert(isClose(demon.attackPower, 285) && isClose(demon.intellect, 60));
+    assert(ownerShare(PetType.guardian, warlock) == OwnerShare.init);
+}
 
 /// A `pet_levelstats` row.
 struct PetLevelStats
@@ -459,13 +523,13 @@ private void setDamage(ref PetStats s, float ap) pure nothrow @nogc @safe
  * theirs; attack power by its strength and `MOD_ATTACK_POWER`, times `MOD_ATTACK_POWER_PCT`. The points above its
  * level's count as a player's points above 20 do (docs/FORMULAS.md).
  */
-PetStats withAuras(A)(const PetStats base, const ref A auras)
+PetStats withAuras(A)(const PetStats base, const ref A auras, const OwnerShare share = OwnerShare.init)
 {
     import std.math : round;
     import dmangos.world.spells.ids : AuraType;
 
     PetStats s = base;
-    if (auras.list.length == 0)
+    if (auras.list.length == 0 && share == OwnerShare.init)
         return s;
     float[5] stats;
     foreach (int i; 0 .. 5)
@@ -473,6 +537,7 @@ PetStats withAuras(A)(const PetStats base, const ref A auras)
         float v = base.stats[i] + auras.totalByMisc(AuraType.modStat, i) + auras.totalByMisc(AuraType.modStat, -1);
         v *= 1 + (auras.totalByMisc(AuraType.modPercentStat, i) + auras.totalByMisc(AuraType.modPercentStat, -1)) / 100.0f;
         v *= auras.multiplier(AuraType.modTotalStatPercentage, (int m) => m == i || m == -1);
+        v += i == 2 ? share.stamina : i == 3 ? share.intellect : 0; // (its owner's, after its own percentages)
         stats[i] = v > 0 ? v : 0;
         s.stats[i] = cast(uint) stats[i];
     }
@@ -492,11 +557,12 @@ PetStats withAuras(A)(const PetStats base, const ref A auras)
         return flat * auras.multiplier(AuraType.modBaseResistancePct, (int m) => (m & (1 << school)) != 0)
             * auras.multiplier(AuraType.modResistancePct, (int m) => (m & (1 << school)) != 0);
     }
-    const armor = resistance(0, base.armor + (stats[1] - base.stats[1]) * 2);
+    const armor = resistance(0, base.armor + (stats[1] - base.stats[1]) * 2 + share.armor);
     s.armor = armor > 0 ? cast(uint) round(armor) : 0;
     foreach (int school; 1 .. 7)
-        s.resistances[school - 1] = cast(int) round(resistance(school, base.resistances[school - 1]));
-    setDamage(s, (s.apPerStrength * stats[0] + s.apOffset + auras.total(AuraType.modAttackPower))
+        s.resistances[school - 1] = cast(int) round(resistance(school, base.resistances[school - 1])
+            + share.resistances[school - 1]);
+    setDamage(s, (s.apPerStrength * stats[0] + s.apOffset + share.attackPower + auras.total(AuraType.modAttackPower))
         * auras.multiplier(AuraType.modAttackPowerPct));
     return s;
 }
@@ -513,7 +579,7 @@ void showPetStats(C)(C creature, bool full = false)
     auto state = creature.petData;
     if (state is null || state.base.health == 0) // (a charmed creature keeps its own)
         return;
-    const s = withAuras(state.base, creature.auras);
+    const s = withAuras(state.base, creature.auras, state.ownerShare);
     ref v = creature.values;
     const health = v.get!UNIT_FIELD_HEALTH, maxHealth = v.get!UNIT_FIELD_MAXHEALTH;
     v.set!UNIT_FIELD_MAXHEALTH(s.health);

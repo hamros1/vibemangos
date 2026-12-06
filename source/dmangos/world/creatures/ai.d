@@ -709,8 +709,29 @@ private:
         world.wake(me.guid);
     }
 
-    /// Adds threat; a new entry tells the player it is in combat.
+    /**
+     * Adds threat; a new entry tells the player it is in combat. A player's under Misdirection or Tricks of the Trade
+     * goes, its share of it, to the ally it named (alive, on this map) (`SpellEffects.threatRedirect`).
+     */
     package(dmangos.world) void addThreat(UnitRef who, float amount)
+    {
+        if (amount > 0 && who.kind == UnitKind.player && who.session !is null && world_ !is null)
+        {
+            float share = 0;
+            const ally = who.session.effects.threatRedirect(share);
+            if (ally && ally != who.combatGuid)
+                if (auto to = world_.unit(ally))
+                    if (to.alive)
+                    {
+                        addThreatTo(to, amount * share);
+                        amount -= amount * share;
+                    }
+        }
+        addThreatTo(who, amount);
+    }
+
+    /// ditto, as it is
+    private void addThreatTo(UnitRef who, float amount)
     {
         const guid = who.combatGuid;
         if (who.replica !is null)

@@ -9,11 +9,15 @@ public export of that table (wago.tools) for one pinned build, keeps the rows of
 coefficient from here only where the effect is the same in both (Classic Era rebuilt a few spells, e.g. Holy Light
 as a script effect); otherwise it uses the 1.12 formula (docs/FORMULAS.md). Blizzard's data: not committed.
 
-    tools/fetch-coefficients.py DATA_DIR [BUILD]
+The 2.4.3 client's Spell.dbc has none either; TBC Anniversary's (the `wow_anniversary` builds, TBCA below) has them
+as 2.4.3's game data made them (Frostbolt's 0.814, Immolate's 0.2 and 0.13 a tick, an area spell's less).
+
+    tools/fetch-coefficients.py DATA_DIR [BUILD]      (1.12: Classic Era's BUILD; 2.4.3: data-2.4.3 TBCA)
 """
 import csv, io, os, struct, sys, urllib.request
 
 BUILD = '1.15.9.70576'
+TBCA = '2.5.6.71321'
 URL = 'https://wago.tools/db2/SpellEffect/csv?build=%s'
 
 
@@ -41,7 +45,7 @@ def main():
     rows.sort()
     out = os.path.join(data_dir, 'coefficients.csv')
     with open(out, 'w') as f:
-        f.write('# spell,effect index,effect,aura,coefficient: SpellEffect.db2 of Classic Era %s\n' % build)
+        f.write('# spell,effect index,effect,aura,coefficient: SpellEffect.db2 of build %s\n' % build)
         for r in rows:
             f.write('%d,%d,%d,%d,%.6g\n' % r)
     print('%d effects of %d spells written to %s' % (len(rows), len({r[0] for r in rows}), out))

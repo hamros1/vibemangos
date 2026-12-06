@@ -1679,7 +1679,7 @@ mixin template CreatureCasting()
             foreach (i; 0 .. 3)
             {
                 if (spell.effect[i] == SpellEffect.applyAreaAuraParty || spell.effect[i] == SpellEffect.applyAreaAuraPet
-                        || spell.effect[i] == SpellEffect.applyAreaAuraRaid)
+                        || spell.effect[i] == SpellEffect.applyAreaAuraRaid || spell.effect[i] == SpellEffect.applyAreaAuraOwner)
                     c.auraEffects[me.guid] |= cast(ubyte)(1 << i);
                 else if (spell.effect[i] == SpellEffect.applyAura)
                     foreach (guid; reached[i])

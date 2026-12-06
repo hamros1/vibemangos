@@ -70,15 +70,15 @@ private enum SpellEffect[] notDoneByAny = [SpellEffect.portalTeleport, SpellEffe
     SpellEffect.spiritHeal, SpellEffect.skill, SpellEffect.teleportGraveyard, SpellEffect.n122,
     SpellEffect.applyAreaAuraFriend, SpellEffect.applyAreaAuraEnemy,
     // 2.4.3's not done yet
-    SpellEffect.redirectThreat, SpellEffect.playSound, SpellEffect.playMusic, SpellEffect.unlearnSpecialization,
-    SpellEffect.callPet, SpellEffect.leapBack, SpellEffect.clearQuest, SpellEffect.applyAreaAuraOwner,
+    SpellEffect.playSound, SpellEffect.playMusic, SpellEffect.unlearnSpecialization,
+    SpellEffect.callPet, SpellEffect.clearQuest,
     SpellEffect.knockbackFromPosition, SpellEffect.pullTowardsDest, SpellEffect.n146, SpellEffect.n148,
     SpellEffect.chargeDest, SpellEffect.n150, SpellEffect.summonRafFriend, SpellEffect.createPet,
     // 3.3.5a's not done yet
-    SpellEffect.discoverTaxi, SpellEffect.titanGrip, SpellEffect.enchantItemPrismatic, SpellEffect.milling,
+    SpellEffect.discoverTaxi, SpellEffect.titanGrip,
     SpellEffect.allowRenamePet, SpellEffect.forceCast2, SpellEffect.talentSpecCount, SpellEffect.talentSpecSelect,
-    SpellEffect.n163, SpellEffect.removeAura, SpellEffect.jump, SpellEffect.jumpDest, SpellEffect.createRandomItem,
-    SpellEffect.untrainTalents, SpellEffect.applyGlyph, SpellEffect.gameObjectDamage, SpellEffect.gameObjectRepair,
+    SpellEffect.n163, SpellEffect.removeAura, SpellEffect.jump, SpellEffect.jumpDest,
+    SpellEffect.untrainTalents, SpellEffect.gameObjectDamage, SpellEffect.gameObjectRepair,
     SpellEffect.gameObjectSetDestructionState, SpellEffect.forceDeselect, SpellEffect.castButton];
 
 /**
@@ -119,7 +119,7 @@ private enum SpellEffect[] creaturesDo = [SpellEffect.none, SpellEffect.schoolDa
     SpellEffect.sanctuary, SpellEffect.summonObjectSlot1, SpellEffect.summonObjectSlot2, SpellEffect.summonObjectSlot3,
     SpellEffect.summonObjectSlot4, SpellEffect.inebriate, SpellEffect.sendTaxi, SpellEffect.summonDemon,
     // 3.3.5a's
-    SpellEffect.killCredit, SpellEffect.applyAreaAuraRaid, SpellEffect.createItem2];
+    SpellEffect.killCredit, SpellEffect.applyAreaAuraRaid, SpellEffect.createItem2, SpellEffect.applyAreaAuraOwner];
 
 /// What a player's cast does not do yet, though a creature's does (a warlock's Inferno summons by its own script; a
 /// skill step comes with the learning of a spell).
@@ -214,18 +214,83 @@ private void interruptEffect(ref Caster caster, const(SpellInfo)* spell, size_t 
         logExecute(caster, spell, i, executeTarget(target, stopped));
 }
 
-/// 2.4.3's effects of `applyEffect` (none of 1.12's spells has them): a forced cast, the group's kill credit, a heal or
-/// energize by percent, a quest failed.
-private void applyTbcEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong target, int value, ulong item)
+/// The create-item effects (`applyEffect`): the item made for the caster player, or for the player a creature aims at.
+private void createItemEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong target, int value)
+{
+    auto map = caster.map;
+    auto p = caster.character;
+    // (3.3.5a's 157 with its own loot: a research's discoveries, in place of its item: TrinityCore's
+    // `EffectCreateItem2`, which takes the item back)
+    if (spell.effect[i] == SpellEffect.createItem2 && p !is null && p.looting.storeSpellLoot(spell.id))
+        return;
+    if (!spell.itemType[i])
+        return;
+    if (p !is null)
+        p.enchanting.craft(spell.id, spell.itemType[i], value, p.gmActions); // "You create", and a chance to learn from it
+    else if (auto other = map.unit(target))
+        if (other.kind == UnitKind.player)
+            other.session.gmActions.giveItem(spell.itemType[i], value > 0 ? value : 1, true, true, creator: target);
+}
+
+/// 2.4.3's and 3.3.5a's effects of `applyEffect` (none of 1.12's spells has them): a forced cast, the group's kill
+/// credit, a heal or energize by percent, a quest failed, prospecting, leaps; milling, a spell's loot, a prismatic socket.
+private void applyTbcEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong target, int value,
+    const ref SpellTargets targets)
 {
     import dmangos.world.objects.updatefields;
 
+    const item = targets.item;
     auto map = caster.map;
     auto context = caster.lore;
     auto p = caster.character;
     typeof(p) playerAt(ulong guid) { return cast(typeof(p)) context.onlinePlayer(guid); }
     switch (spell.effect[i])
     {
+    case SpellEffect.leapBack: // 2.4.3's SPELL_EFFECT_LEAP_BACK: a player thrown its way, the misc value a tenth of the
+        // speed along the ground, the amount a tenth of the speed up (TrinityCore 3.3.5 `EffectLeapBack`). Disengage
+        // backwards (a hunter's, and the creatures' of its icon 1891), the others (Rocket Jump, Super Jump) forwards:
+        // the cores' estimate.
+        if (auto who = playerAt(target))
+        {
+            import std.math : cos, PI, sin;
+
+            enum uint familyHunter = 9;
+            const at = who.player.position;
+            const back = spell.casting.spellFamilyName == familyHunter || spell.casting.spellIconId == 1891;
+            const facing = at.orientation + (back ? 0 : PI);
+            // (thrown away from a point on the side it does not go)
+            const from = Position(at.x + cast(float) cos(facing), at.y + cast(float) sin(facing), at.z, at.orientation);
+            who.knockedBack(from, spell.miscValue[i] / 10.0f, value / 10.0f);
+        }
+        break;
+    case SpellEffect.redirectThreat: // 2.4.3's: Misdirection's (3.3.5a: Tricks of the Trade's) threat to the target
+        if (p !is null && target != caster.guid && map.unit(target)) // (a party member, or its pet)
+            p.effects.redirectThreat(spell.id, target, value);
+        break;
+    case SpellEffect.killCredit: // 3.3.5a's SPELL_EFFECT_KILL_CREDIT: the target player's own kill credit of the misc value
+        if (spell.miscValue[i] > 0)
+            if (auto who = playerAt(target))
+                who.quests.scriptKillCredit(cast(uint) spell.miscValue[i], 0);
+        break;
+    case SpellEffect.applyGlyph: // 3.3.5a's: the glyph of the misc value in the socket the item's use named
+        static if (imported!"dmangos.clientversion".isWotlk)
+            if (p !is null && spell.miscValue[i] > 0)
+                p.talents.applyGlyph(cast(uint) spell.miscValue[i], p.spells.glyphSlot);
+        break;
+    case SpellEffect.milling: // 3.3.5a's: the caster's herbs into pigments
+        if (p !is null)
+            p.professions.millItem(targets.item);
+        break;
+    case SpellEffect.createRandomItem: // 3.3.5a's: an item of the spell's own loot (Inscription's cards, a Mysterious Egg's)
+        if (p !is null)
+            p.looting.storeSpellLoot(spell.id);
+        break;
+    case SpellEffect.enchantItemPrismatic: // 3.3.5a's: a socket added (the Eternal Belt Buckle; a blacksmith's)
+        if (p is null)
+            break;
+        p.trading.enchantTarget(targets, cast(uint) spell.miscValue[i], false, 0, true);
+        p.enchanting.updateCraftSkill(spell.id);
+        break;
     case SpellEffect.prospecting: // SPELL_EFFECT_PROSPECTING: the caster's ore
         if (p !is null)
             p.professions.prospectItem(item);
@@ -676,13 +741,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     case SpellEffect.createItem: // SPELL_EFFECT_CREATE_ITEM: a player's for itself; a creature's for the player it is
         // aimed at (CMaNGOS's `DoCreateItem`: `unitTarget`'s)
     case SpellEffect.createItem2, SpellEffect.createManaGem: // 3.3.5a's: its item as well (its gem cuts, mana gems)
-        if (!spell.itemType[i])
-            break;
-        if (p !is null)
-            p.enchanting.craft(spell.id, spell.itemType[i], value, p.gmActions); // "You create", and a chance to learn from it
-        else if (auto other = map.unit(target))
-            if (other.kind == UnitKind.player)
-                other.session.gmActions.giveItem(spell.itemType[i], value > 0 ? value : 1, true, true, creator: target);
+        createItemEffect(caster, spell, i, target, value);
         break;
     case SpellEffect.feedPet: // SPELL_EFFECT_FEED_PET
         p.pets.feedPet(c.targets.item);
@@ -717,8 +776,10 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
             ai.summonBySpell(spell, i, value, c.targets);
         break;
     case SpellEffect.forceCast, SpellEffect.forceCastWithValue, SpellEffect.killCreditGroup, SpellEffect.healPct,
-            SpellEffect.energizePct, SpellEffect.questFail, SpellEffect.prospecting: // 2.4.3's (`applyTbcEffect`)
-        applyTbcEffect(caster, spell, i, target, value, c.targets.item);
+            SpellEffect.energizePct, SpellEffect.questFail, SpellEffect.prospecting, SpellEffect.leapBack,
+            SpellEffect.milling, SpellEffect.createRandomItem, SpellEffect.enchantItemPrismatic, SpellEffect.killCredit,
+            SpellEffect.redirectThreat, SpellEffect.applyGlyph: // (`applyTbcEffect`)
+        applyTbcEffect(caster, spell, i, target, value, c.targets);
         break;
     case SpellEffect.triggerSpellWithValue, SpellEffect.triggerSpell2: // 2.4.3: as `triggerSpell`
     case SpellEffect.triggerSpell: // SPELL_EFFECT_TRIGGER_SPELL
@@ -739,6 +800,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     case SpellEffect.applyAreaAuraParty: // SPELL_EFFECT_APPLY_AREA_AURA_PARTY: on the caster, and from it on its party (`updateAreaAuras`)
     case SpellEffect.applyAreaAuraRaid: // 3.3.5a's SPELL_EFFECT_APPLY_AREA_AURA_RAID: the same, on its whole raid
     case SpellEffect.applyAreaAuraPet: // SPELL_EFFECT_APPLY_AREA_AURA_PET: on the caster, and from it on its pet (`updatePetAreaAuras`)
+    case SpellEffect.applyAreaAuraOwner: // 2.4.3's: a pet's, on it and from it on its owner (`updatePetAreaAuras`)
         if (p !is null)
             p.auras.applyAuraEffect(spell, i, caster.guid, c.auraEffects.get(caster.guid, 0));
         else
@@ -919,11 +981,6 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         break;
     case SpellEffect.pullTowards:
         pullTowards(caster, spell, i, target);
-        break;
-    case SpellEffect.killCredit: // 3.3.5a's SPELL_EFFECT_KILL_CREDIT: the target player's own kill credit of the misc value
-        if (spell.miscValue[i] > 0)
-            if (auto who = playerAt(target))
-                who.quests.scriptKillCredit(cast(uint) spell.miscValue[i], 0);
         break;
     case SpellEffect.none:
         break;

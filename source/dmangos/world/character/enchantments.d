@@ -27,6 +27,9 @@ enum EnchantmentSlot : ubyte
     suffix0 = imported!"dmangos.clientversion".isWotlk ? 7 : 6, /// 2.4.3's: the random suffix's first; then the next two
     socket0 = 2, /// 2.4.3's: the first socket's gem; then the next two
     socketBonus = 5, /// 2.4.3's: the sockets' bonus, set while every socket holds a gem of its colour
+    /// 3.3.5a's: an extra socket (an enchantment of type 8: the Eternal Belt Buckle's, a blacksmith's), after the
+    /// item's own
+    prismatic = 6,
 }
 
 /// 2.4.3: the colour that fits a meta socket (`SOCKET_COLOR_META`).

@@ -387,3 +387,124 @@ void putItemStatsAndDamage(Details)(ref ByteWriter w, const ref Details d, uint 
     }
     }
 }
+
+// ---------------------------------------------------------------------------
+// 3.3.5a's equipment manager (the client's `CGEquipmentManager`, baaronz/decomp Ui/EquipmentManager.cpp)
+// ---------------------------------------------------------------------------
+
+/// A set as the list sends it: its guid, its index, name, icon, and each slot's item (0 none, 1 left as it is).
+struct EquipmentSetEntry
+{
+    ulong guid;
+    uint index;
+    string name;
+    string icon;
+    ulong[19] items;
+}
+
+/// `CMSG_EQUIPMENT_SET_SAVE`: a set saved (`CGEquipmentManager::SaveSet`): its guid (0 a new one), index, name, icon,
+/// and the item each slot takes.
+struct ClientEquipmentSetSave
+{
+    EquipmentSetEntry set;
+
+    static ClientEquipmentSetSave read(ref ByteReader r)
+    {
+        ClientEquipmentSetSave request;
+        request.set.guid = r.readPackedGuid();
+        request.set.index = r.read!uint;
+        request.set.name = r.readCString();
+        request.set.icon = r.readCString();
+        foreach (ref item; request.set.items)
+            item = r.readPackedGuid();
+        return request;
+    }
+}
+
+/// `CMSG_DELETEEQUIPMENT_SET`: the set's guid.
+struct ClientEquipmentSetDelete
+{
+    ulong guid;
+
+    static ClientEquipmentSetDelete read(ref ByteReader r)
+    {
+        return ClientEquipmentSetDelete(r.readPackedGuid());
+    }
+}
+
+/// `CMSG_EQUIPMENT_SET_USE` (`CGEquipmentManager::UseEquipmentSet`): each slot's item (1: left as it is; 0: emptied)
+/// and where the client saw it.
+struct ClientEquipmentSetUse
+{
+    ulong[19] items;
+    ubyte[19] bags;
+    ubyte[19] slots;
+
+    static ClientEquipmentSetUse read(ref ByteReader r)
+    {
+        ClientEquipmentSetUse request;
+        foreach (i; 0 .. 19)
+        {
+            request.items[i] = r.readPackedGuid();
+            request.bags[i] = r.read!ubyte;
+            request.slots[i] = r.read!ubyte;
+        }
+        return request;
+    }
+}
+
+/// `SMSG_EQUIPMENT_SET_LIST`: the sets, as `equipmentSetList` writes them.
+struct ServerEquipmentSetList
+{
+    mixin ServerPacket!(Opcode.SMSG_EQUIPMENT_SET_LIST);
+    @Remainder ubyte[] body_;
+}
+
+/// `SMSG_EQUIPMENT_SET_LIST`: the character's sets (the client keeps ten) (`Packet_SMSG_EQUIPMENT_SET_LIST`).
+ServerEquipmentSetList equipmentSetList(const(EquipmentSetEntry)[] sets)
+{
+    ByteWriter w;
+    w.put(cast(uint) sets.length);
+    foreach (ref set; sets)
+    {
+        w.putPackedGuid(set.guid);
+        w.put(set.index);
+        w.putCString(set.name);
+        w.putCString(set.icon);
+        foreach (item; set.items)
+            w.putPackedGuid(item);
+    }
+    return ServerEquipmentSetList(w.data.dup);
+}
+
+/// `SMSG_EQUIPMENT_SET_SAVED`: the set at `index` saved as `guid` (`Packet_SMSG_EQUIPMENT_SET_SAVED`).
+struct ServerEquipmentSetSaved
+{
+    mixin ServerPacket!(Opcode.SMSG_EQUIPMENT_SET_SAVED);
+    uint index;
+    @PackedGuid ulong guid;
+}
+
+/// `SMSG_EQUIPMENT_SET_USE_RESULT`: 0 done; else the swap failed (4: the bags were full)
+/// (`Packet_SMSG_EQUIPMENT_SET_USE_RESULT`).
+struct ServerEquipmentSetUseResult
+{
+    mixin ServerPacket!(Opcode.SMSG_EQUIPMENT_SET_USE_RESULT);
+    ubyte result;
+}
+
+unittest
+{
+    EquipmentSetEntry set;
+    set.guid = 0x0000_0007_0000_0001;
+    set.index = 2;
+    set.name = "Tank";
+    set.icon = "INV_Shield_06";
+    set.items[0] = 0x4000_0000_0000_0010;
+    set.items[5] = 1;
+    const p = equipmentSetList([set]);
+    auto r = ByteReader(p.body_);
+    assert(r.read!uint == 1 && r.readPackedGuid() == set.guid && r.read!uint == 2);
+    assert(r.readCString() == "Tank" && r.readCString() == "INV_Shield_06");
+    assert(r.readPackedGuid() == set.items[0]);
+}

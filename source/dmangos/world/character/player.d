@@ -701,7 +701,11 @@ final class Player : InventoryOwner
             const level = data.level > 100 ? 100 : data.level;
             const index = cr * 100 + level - 1;
             const per = index < gameTables.combatRatings.length ? gameTables.combatRatings[index] : 0;
-            return per > 0 ? stats.ratings[cr] / per : 0;
+            // 3.3.5a: times the class's factor (TrinityCore 3.3.5 `GetRatingMultiplier`)
+            const scalarAt = (data.classId - 1) * 32 + cast(uint) cr;
+            const scalar = data.classId && scalarAt < gameTables.ratingScalars.length ? gameTables.ratingScalars[scalarAt]
+                : 1.0f;
+            return per > 0 ? stats.ratings[cr] * scalar / per : 0;
         }
         else
             return 0;
@@ -1725,6 +1729,31 @@ private:
         return c;
     }
 
+    /**
+     * 3.3.5a: the glyph sockets (`GlyphSlot.dbc`'s, each at its place) and those open at this level: two at 15, a
+     * major at 30, a minor at 50, a minor at 70, a major at 80 (patch 3.0.2; the bits as TrinityCore 3.3.5's
+     * `InitGlyphsForLevel` sets them, the cores' estimate).
+     */
+    static if (imported!"dmangos.clientversion".isWotlk)
+    private void setGlyphSlots(const ClientData client)
+    {
+        foreach (ref slot; client.glyphSlots.rows)
+            if (slot.order >= 1 && slot.order <= 6)
+                values.set!PLAYER_FIELD_GLYPH_SLOTS_1(slot.order - 1, slot.id);
+        uint open;
+        if (data.level >= 15)
+            open |= 0x01 | 0x02;
+        if (data.level >= 30)
+            open |= 0x08;
+        if (data.level >= 50)
+            open |= 0x04;
+        if (data.level >= 70)
+            open |= 0x10;
+        if (data.level >= 80)
+            open |= 0x20;
+        values.set!PLAYER_GLYPHS_ENABLED(open);
+    }
+
     void setPlayerFields(const WorldData world, const ClientData client)
     {
         alias v = values;
@@ -1772,6 +1801,8 @@ private:
         static if (imported!"dmangos.clientversion".isTbc)
             v.set!PLAYER_FIELD_MAX_LEVEL(imported!"dmangos.clientversion".isWotlk ? 80u : 70u); // the level the client
                                                     // shows as the last (the expansion's: 70 in 2.4.3, 80 in 3.3.5a)
+        static if (imported!"dmangos.clientversion".isWotlk)
+            setGlyphSlots(client);
         v.set!PLAYER_FIELD_COINAGE(data.money);
         v.set!PLAYER_AMMO_ID(data.ammoId);
         v.set!PLAYER_FIELD_WATCHED_FACTION_INDEX(data.watchedFaction);

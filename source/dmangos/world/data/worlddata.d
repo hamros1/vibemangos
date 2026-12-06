@@ -722,6 +722,9 @@ final class WorldData
     int[uint] fishingBaseSkill;                     /// `skill_fishing_base_level`: area or zone -> skill to fish there
     uint[uint] instanceResetDays;                   /// `instance_template.reset_delay` (a raid's lockout), by map
     uint[uint] itemLimitHave;                       /// 3.3.5a's `ItemLimitCategory.dbc`: how many of one to have, by id
+    uint[2][uint] killCredits;                      /// `creature_def.kill_credit_*`: the kinds a kill counts as too
+    bool[uint] prismaticEnchantments;               /// 3.3.5a: the enchantments that add a socket (type 8)
+    uint[3][][uint] spellClicks;                    /// `spell_click`, by creature: spell, cast flags, user type
     WaypointStore waypoints;                        /// `creature_movement` and `creature_movement_template`
     PoolChooser pools;                              /// `pool_*`: which pooled spawns are up now (null: none pooled)
     EventAiData eventAi;                            /// `creature_ai_scripts`, by creature entry
@@ -934,6 +937,8 @@ final class WorldData
             data.models[row.get!uint(0)] = ModelInfo(row.get!float(1), row.get!float(2), cast(ubyte) row.get!uint(3));
         foreach (row; world.query!"SELECT id, family FROM creature_def"())
             data.creatureFamilies[row.get!uint(0)] = cast(ubyte) row.get!int(1);
+        data.loadKillCredits(world);
+        data.loadSpellClicks(world);
         static if (imported!"dmangos.clientversion".isTbc)
             foreach (row; world.query!"SELECT id, heroic_entry FROM creature_def WHERE heroic_entry <> 0"())
                 data.heroicEntries[row.get!uint(0)] = row.get!uint(1);
@@ -1728,6 +1733,8 @@ final class WorldData
                 effects[i] = EnchantmentEffect(e.type[i] <= EnchantmentType.max ? cast(EnchantmentType) e.type[i]
                     : EnchantmentType.none, e.amount[i], e.arg[i]);
             enchantmentEffects[e.id] = effects;
+            if (e.type[0] == 8) // (3.3.5a's extra socket)
+                prismaticEnchantments[e.id] = true;
             if (e.condition)
                 if (const condition = client.enchantmentConditions.lookup(e.condition))
                     enchantmentConditions[e.id] = *condition;
@@ -1771,13 +1778,29 @@ final class WorldData
         return met;
     }
 
+    /// `creature_def.kill_credit_*`: the kinds a creature's kill counts as too.
+    void loadKillCredits(MySqlConnection world)
+    {
+        foreach (row; world.query!("SELECT id, kill_credit_1, kill_credit_2 FROM creature_def "
+                ~ "WHERE kill_credit_1 <> 0 OR kill_credit_2 <> 0")())
+            killCredits[row.get!uint(0)] = [row.get!uint(1), row.get!uint(2)];
+    }
+
+    /// `spell_click`: what clicking a creature casts.
+    void loadSpellClicks(MySqlConnection world)
+    {
+        foreach (row; world.query!"SELECT creature_def_id, spell_id, cast_flags, user_type FROM spell_click"())
+            spellClicks.require(row.get!uint(0), null) ~= [row.get!uint(1), row.get!uint(2), row.get!uint(3)];
+    }
+
     /// The `loot` table, by its source (2.4.3's prospecting too).
     void loadLootTables(MySqlConnection world)
     {
         enum string[2][] tables = [["creature", "creature"], ["reference", "reference"], ["gameobject", "gameObject"],
             ["item", "item"], ["fishing", "fishing"], ["skinning", "skinning"], ["pickpocketing", "pickpocketing"],
             ["mail", "mail"], ["disenchant", "disenchant"]]
-            ~ (imported!"dmangos.clientversion".isTbc ? [["prospecting", "prospecting"]] : []);
+            ~ (imported!"dmangos.clientversion".isTbc ? [["prospecting", "prospecting"]] : [])
+            ~ (imported!"dmangos.clientversion".isWotlk ? [["milling", "milling"], ["spell", "spell"]] : []);
         static foreach (table; tables)
             foreach (row; world.query!("SELECT " ~ lootColumns ~ " FROM loot WHERE source = '" ~ table[0] ~ "'")())
                 __traits(getMember, loot, table[1]).add(row.get!uint(0), lootRow(row.get!uint(1), row.get!float(2),

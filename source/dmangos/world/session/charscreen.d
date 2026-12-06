@@ -610,9 +610,11 @@ mixin template CharacterLogin()
         }
         static if (imported!"dmangos.clientversion".isWotlk)
         {
+            talents.restoreGlyphs();
             talents.sendTalentsInfo(); // 3.3.5a's talent frame takes its ranks only from it
             foreach (extra; imported!"dmangos.protocol.login".wotlkLoginExtras())
                 deliver(extra);
+            bags.sendEquipmentSets();
         }
         deliver(reputations.initialReputations());
         send(ServerLoginSetTimeSpeed(gameTimeBits()));
