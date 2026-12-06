@@ -1,0 +1,17 @@
+# GM commands still taking `Character gm` in each module (tools/harness/gmcall-lint.py): only ever lowered.
+world/gm/admin.d 76
+world/gm/arena.d 15
+world/gm/cheat.d 11
+world/gm/content.d 16
+world/gm/debugging.d 45
+world/gm/groupcommands.d 6
+world/gm/help.d 10
+world/gm/instance.d 6
+world/gm/learn.d 6
+world/gm/npcediting.d 6
+world/gm/quest.d 17
+world/gm/spellcommands.d 8
+world/gm/staff.d 19
+world/gm/ticket.d 8
+world/gm/waypoint.d 17
+world/gm/world.d 38

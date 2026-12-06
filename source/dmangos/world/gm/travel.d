@@ -3,8 +3,8 @@
  * entry), to coordinates on the current map, by an offset from where one stands, to a graveyard, a flight node, back
  * to where the last of these teleports started (`.go back`); and a player stuck sent to its hearthstone's place.
  *
- * Each command's action is a function here taking first the player who typed it (`gm`); the catalog
- * (`dmangos.world.gm.commandtable`) names it and `dmangos.world.gm.commands` calls it.
+ * Each command is a function here taking a `GmCall` (`dmangos.world.gm.call`); a teleport moves the game master
+ * itself (`gm.self`). The catalog (`dmangos.world.gm.commandtable`) names it and `dmangos.world.gm.commands` calls it.
  */
 module dmangos.world.gm.travel;
 
@@ -12,6 +12,8 @@ import std.format : format;
 import std.math : cos, sin;
 
 import dmangos.world.character : Character;
+import dmangos.world.data.worlddata : WorldData;
+import dmangos.world.gm.call;
 import dmangos.world.gm.commands;
 import dmangos.world.objects.movement : Position;
 
@@ -31,28 +33,28 @@ package(dmangos.world) bool gmTeleport(Character gm, uint map, Position at)
 }
 
 /// `.go creature <spawn-id>`: to a creature's spawn.
-bool handleGoCreatureCommand(Character gm, uint spawn)
+Result handleGoCreatureCommand(ref GmCall gm, WorldData worldData, uint spawn)
 {
-    foreach (ref s; gm.env.worldData.creatureSpawns)
+    foreach (ref s; worldData.creatureSpawns)
         if (s.guid == spawn)
         {
-            gm.blueSystemMessage(format!"Teleporting to creature spawn %s."(spawn));
-            gm.gmTeleport(s.map, Position(s.x, s.y, s.z, s.orientation));
-            return true;
+            gm.info(format!"Teleporting to creature spawn %s."(spawn));
+            gm.self.gmTeleport(s.map, Position(s.x, s.y, s.z, s.orientation));
+            return Result.done;
         }
-    gm.redSystemMessage(format!"No creature spawn %s."(spawn));
-    return true;
+    gm.fail(format!"No creature spawn %s."(spawn));
+    return Result.done;
 }
 
 /// `.go npc <entry>`: to the nearest spawn of a creature entry (on this map first).
-bool handleGoCreatureEntryCommand(Character gm, uint entry)
+Result handleGoCreatureEntryCommand(ref GmCall gm, WorldData worldData, uint entry)
 {
     const(imported!"dmangos.world.creatures.creature".CreatureSpawn)* best;
     float bestDistance = float.max;
-    foreach (ref s; gm.env.worldData.creatureSpawns)
+    foreach (ref s; worldData.creatureSpawns)
         if (s.entry == entry)
         {
-            const d = s.map == gm.state.mapId ? gm.state.position.distanceSq(Position(s.x, s.y, s.z)) : float.max / 2;
+            const d = s.map == gm.self.state.mapId ? gm.self.state.position.distanceSq(Position(s.x, s.y, s.z)) : float.max / 2;
             if (best is null || d < bestDistance)
             {
                 best = &s;
@@ -61,37 +63,37 @@ bool handleGoCreatureEntryCommand(Character gm, uint entry)
         }
     if (best is null)
     {
-        gm.redSystemMessage(format!"Creature %s has no spawn."(entry));
-        return true;
+        gm.fail(format!"Creature %s has no spawn."(entry));
+        return Result.done;
     }
-    gm.blueSystemMessage(format!"Teleporting to creature %s (spawn %s)."(entry, best.guid));
-    gm.gmTeleport(best.map, Position(best.x, best.y, best.z, best.orientation));
-    return true;
+    gm.info(format!"Teleporting to creature %s (spawn %s)."(entry, best.guid));
+    gm.self.gmTeleport(best.map, Position(best.x, best.y, best.z, best.orientation));
+    return Result.done;
 }
 
 /// `.go object <spawn-id>`: to a game object's spawn.
-bool handleGoObjectCommand(Character gm, uint spawn)
+Result handleGoObjectCommand(ref GmCall gm, WorldData worldData, uint spawn)
 {
-    foreach (ref s; gm.env.worldData.gameObjectSpawns)
+    foreach (ref s; worldData.gameObjectSpawns)
         if (s.guid == spawn)
         {
-            gm.blueSystemMessage(format!"Teleporting to object spawn %s."(spawn));
-            gm.gmTeleport(s.map, Position(s.x, s.y, s.z, s.orientation));
-            return true;
+            gm.info(format!"Teleporting to object spawn %s."(spawn));
+            gm.self.gmTeleport(s.map, Position(s.x, s.y, s.z, s.orientation));
+            return Result.done;
         }
-    gm.redSystemMessage(format!"No object spawn %s."(spawn));
-    return true;
+    gm.fail(format!"No object spawn %s."(spawn));
+    return Result.done;
 }
 
 /// `.go gobject <entry>`: to the nearest spawn of a game object entry (on this map first).
-bool handleGoObjectEntryCommand(Character gm, uint entry)
+Result handleGoObjectEntryCommand(ref GmCall gm, WorldData worldData, uint entry)
 {
     const(imported!"dmangos.world.objects.gameobject".GameObjectSpawn)* best;
     float bestDistance = float.max;
-    foreach (ref s; gm.env.worldData.gameObjectSpawns)
+    foreach (ref s; worldData.gameObjectSpawns)
         if (s.entry == entry)
         {
-            const d = s.map == gm.state.mapId ? gm.state.position.distanceSq(Position(s.x, s.y, s.z)) : float.max / 2;
+            const d = s.map == gm.self.state.mapId ? gm.self.state.position.distanceSq(Position(s.x, s.y, s.z)) : float.max / 2;
             if (best is null || d < bestDistance)
             {
                 best = &s;
@@ -100,90 +102,89 @@ bool handleGoObjectEntryCommand(Character gm, uint entry)
         }
     if (best is null)
     {
-        gm.redSystemMessage(format!"Object %s has no spawn."(entry));
-        return true;
+        gm.fail(format!"Object %s has no spawn."(entry));
+        return Result.done;
     }
-    gm.blueSystemMessage(format!"Teleporting to object %s (spawn %s)."(entry, best.guid));
-    gm.gmTeleport(best.map, Position(best.x, best.y, best.z, best.orientation));
-    return true;
+    gm.info(format!"Teleporting to object %s (spawn %s)."(entry, best.guid));
+    gm.self.gmTeleport(best.map, Position(best.x, best.y, best.z, best.orientation));
+    return Result.done;
 }
 
 /// `.go xyz <x> <y> [z]`: to coordinates on the current map (without a height: the ground's there).
-bool handleGoXyzCommand(Character gm, float x, float y, Nullable!float z)
+Result handleGoXyzCommand(ref GmCall gm, float x, float y, Nullable!float z)
 {
-    const height = z.isNull ? gm.map.groundHeight(x, y, gm.state.position.z + 500, false) : z.get;
-    gm.gmTeleport(gm.state.mapId, Position(x, y, height, gm.state.position.orientation));
-    return true;
+    const height = z.isNull ? gm.self.map.groundHeight(x, y, gm.self.state.position.z + 500, false) : z.get;
+    gm.self.gmTeleport(gm.self.state.mapId, Position(x, y, height, gm.self.state.position.orientation));
+    return Result.done;
 }
 
 /// `.go offset <forward> [right] [up]`: by an offset from where one stands, in yards, facing as one faces.
-bool handleGoOffsetCommand(Character gm, float forward, float right = 0, float up = 0)
+Result handleGoOffsetCommand(ref GmCall gm, float forward, float right = 0, float up = 0)
 {
-    const p = gm.state.position, o = p.orientation;
+    const p = gm.self.state.position, o = p.orientation;
     const x = p.x + forward * cos(o) + right * sin(o), y = p.y + forward * sin(o) - right * cos(o);
-    gm.gmTeleport(gm.state.mapId, Position(x, y, p.z + up, o));
-    return true;
+    gm.self.gmTeleport(gm.self.state.mapId, Position(x, y, p.z + up, o));
+    return Result.done;
 }
 
 /// `.go graveyard <id>`: to a graveyard (`world_safe_locs`).
-bool handleGoGraveyardCommand(Character gm, uint id)
+Result handleGoGraveyardCommand(ref GmCall gm, WorldData worldData, uint id)
 {
-    if (const grave = id in gm.env.worldData.safeLocations)
+    if (const grave = id in worldData.safeLocations)
     {
-        gm.blueSystemMessage(format!"Teleporting to graveyard %s."(id));
-        gm.gmTeleport(grave.map, Position(grave.x, grave.y, grave.z, grave.orientation));
+        gm.info(format!"Teleporting to graveyard %s."(id));
+        gm.self.gmTeleport(grave.map, Position(grave.x, grave.y, grave.z, grave.orientation));
     }
     else
-        gm.redSystemMessage(format!"No graveyard %s."(id));
-    return true;
+        gm.fail(format!"No graveyard %s."(id));
+    return Result.done;
 }
 
 /// `.go taxinode <id>`: to a flight node.
-bool handleGoTaxiNodeCommand(Character gm, uint id)
+Result handleGoTaxiNodeCommand(ref GmCall gm, uint id)
 {
-    if (const node = gm.env.clientData.taxiNodes.lookup(id))
+    if (const node = gm.self.env.clientData.taxiNodes.lookup(id))
     {
-        gm.blueSystemMessage(format!"Teleporting to %s."(node.name[0]));
-        gm.gmTeleport(node.mapId, Position(node.x, node.y, node.z, 0));
+        gm.info(format!"Teleporting to %s."(node.name[0]));
+        gm.self.gmTeleport(node.mapId, Position(node.x, node.y, node.z, 0));
     }
     else
-        gm.redSystemMessage(format!"No flight node %s."(id));
-    return true;
+        gm.fail(format!"No flight node %s."(id));
+    return Result.done;
 }
 
 /// `.go back`: to where the last `.go` teleport started.
-bool handleGoBackCommand(Character gm)
+Result handleGoBackCommand(ref GmCall gm)
 {
-    if (!gm.gmSession.hasReturn)
+    if (!gm.self.gmSession.hasReturn)
     {
-        gm.redSystemMessage("You have not teleported by a command yet.");
-        return true;
+        gm.fail("You have not teleported by a command yet.");
+        return Result.done;
     }
-    gm.gmTeleport(gm.gmSession.returnMap, gm.gmSession.returnAt);
-    return true;
+    gm.self.gmTeleport(gm.self.gmSession.returnMap, gm.self.gmSession.returnAt);
+    return Result.done;
 }
 
 /// `.unstuck`: the selected player sent to its hearthstone's place (alive: a ghost goes to its graveyard instead).
-bool handleUnstuckCommand(Character gm)
+@needs(Target.player)
+Result handleUnstuckCommand(ref GmCall gm)
 {
     import dmangos.world.character.player : DeathState;
 
-    auto target = gm.selectedCharacter(true);
-    if (target is null)
-        return true;
+    auto target = gm.target;
     const home = target.state.data.homeBind;
     if (target.state.deathState == DeathState.ghost)
         target.death.repopAtGraveyard();
     else if (!target.travel.commandTeleport(home.map, Position(home.x, home.y, home.z, 0)))
     {
-        gm.redSystemMessage(format!"%s cannot be moved now."(target.state.name));
-        return true;
+        gm.fail(format!"%s cannot be moved now."(target.state.name));
+        return Result.done;
     }
-    gm.greenSystemMessage(format!"%s is unstuck."(target.state.name));
-    if (target !is gm)
+    gm.ok(format!"%s is unstuck."(target.state.name));
+    if (!gm.onSelf)
     {
-        target.blueSystemMessage(format!"%s moved you to safety."(gm.state.name));
-        gm.gmLog(format!"unstuck %s"(target.state.name));
+        target.blueSystemMessage(format!"%s moved you to safety."(gm.self.state.name));
+        gm.log(format!"unstuck %s"(target.state.name));
     }
-    return true;
+    return Result.done;
 }

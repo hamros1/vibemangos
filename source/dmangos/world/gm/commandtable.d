@@ -510,7 +510,7 @@ immutable ChatCommand[] arenaCommandTable = () {
 
 immutable ChatCommand[] sendCommandTable = [
     action("mail", permit("character.modify"), "handleSendMailCommand", "<player> <text>", "Mail a letter to a character."),
-    action("items", permit("character.modify"), "handleSendItemsCommand", "<player> <item-id> [count]", "Mail items to a character."),
+    action("items", permit("character.modify"), "handleSendItemsCommand", "<player> <item-id|item-link> [count]", "Mail items to a character."),
     action("money", permit("character.modify"), "handleSendMoneyCommand", "<player> <copper>", "Mail money to a character."),
 ];
 

@@ -2,104 +2,85 @@
  * Mail from a game master (`.send`): a letter, an item or money to any character, online or not, delivered at once
  * as a player's mail is (the receiver online on any node is told).
  *
- * Each command's action is a function here taking first the player who typed it (`gm`); the catalog
- * (`dmangos.world.gm.commandtable`) names it and `dmangos.world.gm.commands` calls it.
+ * Each command is a function here taking a `GmCall` (`dmangos.world.gm.call`); the services it uses are its
+ * parameters. The catalog (`dmangos.world.gm.commandtable`) names it and `dmangos.world.gm.commands` calls it.
  */
 module dmangos.world.gm.mailcommands;
 
 import std.format : format;
 
-import dmangos.world.character : Character;
-import dmangos.world.data.database : MailRecord;
+import dmangos.world.core.idsource : IdSource;
+import dmangos.world.data.database : MailRecord, WorldDatabase;
+import dmangos.world.gm.call;
 import dmangos.world.gm.commands;
 
-/// The character called `name` (online or not): its low guid; 0 after saying there is none.
-private uint receiverNamed(Character gm, string name)
-{
-    import dmangos.world.core.names : normalizedName;
-
-    const guid = gm.env.worldDatabase.characterGuid(normalizedName(name));
-    if (guid == 0)
-        gm.redSystemMessage(format!"Player %s not found."(name));
-    return guid;
-}
-
 /// A letter from the game master to `receiver`, with `body` (if any), sent now.
-private MailRecord letter(Character gm, uint receiver, string subject, string body)
+private MailRecord letter(ref GmCall gm, IdSource ids, WorldDatabase database, uint receiver, string subject,
+    string body)
 {
     MailRecord mail;
-    mail.sender = gm.state.lowGuid;
+    mail.sender = gm.self.state.lowGuid;
     mail.receiver = receiver;
     mail.subject = subject;
     if (body.length)
     {
-        mail.itemTextId = gm.ids.nextMailId();
-        gm.env.worldDatabase.saveItemText(mail.itemTextId, body);
+        mail.itemTextId = ids.nextMailId();
+        database.saveItemText(mail.itemTextId, body);
     }
     return mail;
 }
 
 /// `.send mail <player> <text>`: a letter to a character.
-bool handleSendMailCommand(Character gm, string name, Rest text)
+Result handleSendMailCommand(ref GmCall gm, IdSource ids, WorldDatabase database, NamedCharacter to, Rest text)
 {
     if (text.length == 0)
-        return false;
-    const receiver = gm.receiverNamed(name);
-    if (!receiver)
-        return true;
-    auto mail = gm.letter(receiver, text.length > 60 ? text[0 .. 60] : text, text);
-    gm.mailbox.postMail(mail, 0);
-    gm.greenSystemMessage(format!"Mail sent to %s."(name));
-    gm.gmLog(format!"mailed %s: %s"(name, text));
-    return true;
+        return Result.syntax;
+    auto mail = letter(gm, ids, database, to.lowGuid, text.length > 60 ? text[0 .. 60] : text, text);
+    gm.self.mailbox.postMail(mail, 0);
+    gm.ok(format!"Mail sent to %s."(to.name));
+    gm.log(format!"mailed %s: %s"(to.name, text));
+    return Result.done;
 }
 
-/// `.send items <player> <item-id> [count]`: items mailed to a character, a stack a letter.
-bool handleSendItemsCommand(Character gm, string name, uint entry, uint count = 1)
+/// `.send items <player> <item> [count]`: items mailed to a character, a stack a letter. The item is its entry or
+/// its link.
+Result handleSendItemsCommand(ref GmCall gm, IdSource ids, WorldDatabase database, NamedCharacter to,
+    ItemEntry item, uint count = 1)
 {
     import dmangos.world.character.inventory : Item;
 
-    const proto = entry in gm.env.worldData.items;
-    if (proto is null)
-    {
-        gm.redSystemMessage(format!"No item %s."(entry));
-        return true;
-    }
-    const receiver = gm.receiverNamed(name);
-    if (!receiver || count == 0)
-        return receiver != 0 ? false : true;
+    if (count == 0)
+        return Result.syntax;
+    const proto = item.entry in gm.self.env.worldData.items;
     const stack = proto.stackable > 1 ? proto.stackable : 1;
     uint left = count, letters;
     while (left)
     {
         const here = left < stack ? left : stack;
-        auto item = new Item(gm.ids.nextItemGuid(), proto, gm.ids.playerGuid(receiver));
-        item.count = here;
-        const record = item.record;
-        gm.env.worldDatabase.saveLooseItem(record, receiver);
-        auto mail = gm.letter(receiver, proto.details.name, "");
+        auto made = new Item(ids.nextItemGuid(), proto, ids.playerGuid(to.lowGuid));
+        made.count = here;
+        const record = made.record;
+        database.saveLooseItem(record, to.lowGuid);
+        auto mail = letter(gm, ids, database, to.lowGuid, proto.details.name, "");
         mail.items ~= imported!"dmangos.world.data.database".MailItem(record.guid, record.entry);
-        gm.mailbox.postMail(mail, 0);
+        gm.self.mailbox.postMail(mail, 0);
         left -= here;
         ++letters;
     }
-    gm.greenSystemMessage(format!"Mailed %s x%s to %s (%s letter(s))."(proto.details.name, count, name, letters));
-    gm.gmLog(format!"mailed %s x%s to %s"(entry, count, name));
-    return true;
+    gm.ok(format!"Mailed %s x%s to %s (%s letter(s))."(proto.details.name, count, to.name, letters));
+    gm.log(format!"mailed %s x%s to %s"(item.entry, count, to.name));
+    return Result.done;
 }
 
 /// `.send money <player> <copper>`: money mailed to a character.
-bool handleSendMoneyCommand(Character gm, string name, uint copper)
+Result handleSendMoneyCommand(ref GmCall gm, IdSource ids, WorldDatabase database, NamedCharacter to, uint copper)
 {
     if (copper == 0)
-        return false;
-    const receiver = gm.receiverNamed(name);
-    if (!receiver)
-        return true;
-    auto mail = gm.letter(receiver, "Money", "");
+        return Result.syntax;
+    auto mail = letter(gm, ids, database, to.lowGuid, "Money", "");
     mail.money = copper;
-    gm.mailbox.postMail(mail, 0);
-    gm.greenSystemMessage(format!"Mailed %s copper to %s."(copper, name));
-    gm.gmLog(format!"mailed %s copper to %s"(copper, name));
-    return true;
+    gm.self.mailbox.postMail(mail, 0);
+    gm.ok(format!"Mailed %s copper to %s."(copper, to.name));
+    gm.log(format!"mailed %s copper to %s"(copper, to.name));
+    return Result.done;
 }

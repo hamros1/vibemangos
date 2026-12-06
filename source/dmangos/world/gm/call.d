@@ -151,6 +151,24 @@ struct GmCall
         return targetCreature;
     }
 
+    /// The time the command runs, in Unix seconds.
+    @property long unixTime()
+    {
+        return typedBy.env.unixTime;
+    }
+
+    /// The time the command runs, on the server's clock.
+    @property imported!"core.time".MonoTime now()
+    {
+        return typedBy.env.now();
+    }
+
+    /// Whether this node may write to the database now (it is not fenced out of the cluster).
+    @property bool canWrite()
+    {
+        return typedBy.env.canWrite();
+    }
+
     /// Whether the command acts on the player who typed it.
     @property bool onSelf()
     {
@@ -195,12 +213,16 @@ package(dmangos.world):
  */
 struct GmServices
 {
+    import dmangos.auth.database : LoginDatabase;
+    import dmangos.world.core.idsource : IdSource;
     import dmangos.world.data.database : WorldDatabase;
+    import dmangos.world.data.worlddata : WorldData;
+    import dmangos.world.events.gameevents : EventCalendar;
     import dmangos.world.social.guild : Guilds;
     import std.meta : AliasSeq;
 
     /// The types given.
-    alias Types = AliasSeq!(Guilds, WorldDatabase);
+    alias Types = AliasSeq!(EventCalendar, Guilds, IdSource, LoginDatabase, WorldData, WorldDatabase);
 
     /// The service of type `T` for a command typed by `typedBy`.
     static T get(T)(Character typedBy)
@@ -209,6 +231,14 @@ struct GmServices
             return typedBy.context.guilds;
         else static if (is(T == WorldDatabase))
             return typedBy.env.worldDatabase;
+        else static if (is(T == LoginDatabase))
+            return typedBy.logins;
+        else static if (is(T == IdSource))
+            return typedBy.ids;
+        else static if (is(T == EventCalendar))
+            return typedBy.calendar;
+        else static if (is(T == WorldData))
+            return typedBy.env.worldData;
         else
             static assert(0, T.stringof ~ " is not a service a command can take (GmServices)");
     }
@@ -285,6 +315,33 @@ struct NamedPlayer
             call.fail("Player not found.");
             return Read.answered;
         }
+        return Read.ok;
+    }
+}
+
+/// Any character typed by name, online or not (its saved row): "Player <name> not found." if there is none.
+struct NamedCharacter
+{
+    uint lowGuid; ///
+    string name;  /// as typed
+
+    ///
+    static Read readFrom(ref GmCall call, ref string text, out NamedCharacter value)
+    {
+        import std.format : format;
+        import dmangos.world.core.names : normalizedName;
+        import dmangos.world.gm.commands : nextWord;
+
+        const word = nextWord(text);
+        if (word.length == 0)
+            return Read.syntax;
+        const guid = call.self.env.worldDatabase.characterGuid(normalizedName(word));
+        if (guid == 0)
+        {
+            call.fail(format!"Player %s not found."(word));
+            return Read.answered;
+        }
+        value = NamedCharacter(guid, word);
         return Read.ok;
     }
 }
