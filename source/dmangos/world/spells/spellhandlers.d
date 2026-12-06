@@ -4140,9 +4140,10 @@ package(dmangos.world):
         import dmangos.world.spells.caster : Caster;
         import dmangos.world.spells.damage : rollHealing, SpellBounce;
 
+        const outer = me.classRules.effectCustom;
         me.classRules.effectCustom = c.custom;
         scope (exit)
-            me.classRules.effectCustom = typeof(me.classRules.effectCustom).init;
+            me.classRules.effectCustom = outer;
         const value = spellMod(SpellModOp.damage, spell, effectAmount(spell, remote.heal.effect));
         if (value > 0)
         {

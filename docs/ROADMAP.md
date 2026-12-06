@@ -4,29 +4,33 @@
 
 - **Gameplay coverage.** See the [spell audit](SPELLS.md) for class coverage and the
   [vanilla gameplay audit](<../reports/Remaining vanilla gameplay gaps.md>) for verified fixes and the open Gluth trigger.
-- **Narrow what code is handed (one refactor, after the 2.4.3 and 3.3.5a surveys).** Code should be given the few
-  things it uses, not a whole object that reaches everything. Each step gets a ratchet that is only ever lowered, as
-  reach and context have. In order:
-  1. **GM commands:** the 414 `handle...Command(Character gm, ...)` functions in 30 files of `world/gm/` reach 175
-     members through `gm`. They take a small `GmCall` instead: who typed it, the replies (done, failed, information),
-     the GM log, and the target, which the dispatcher finds and checks from a tag on the command
-     (`@needs(Target.guildMember)`). A result (done, syntax, no target) replaces the `bool`. Each area's services
-     (guilds, the world database) are passed in. One file at a time; both forms are allowed until the last.
-  2. **Packet handlers that hold `Character me`:** the parts reaching the most of `Character` are given the parts they
-     use when they are made, and their reach records lowered: `spells/spellhandlers.d` (38 members),
-     `character/teleport.d` (37), `spells/aurahandlers.d` (27), `instances/battleground.d` (24),
-     `creatures/pethandlers.d` (23), `objects/gameobjecthandlers.d`, `combat/combathandlers.d`, `character/death.d`
-     (20–21).
-  3. **The world context as a store of everything:** 681 `context.` uses in 60 modules. `instances/battleground.d`
-     (72), `cluster/bridge.d` (40), `character/package.d` (32), `gm/admin.d`, `gm/instance.d` and
-     `creatures/casting.d` (26–27) are handed their services instead. `main.d`'s wiring stays.
-  4. **Durability as a part:** the free functions taking `Character me` (`character/durability.d`'s six, a few in
-     `core/context.d`, `combat/pvp.d`, `cluster/bridge.d`) move into parts.
-  5. **A creature knows its map:** 115 functions take `Map world`, and callers must `ai.bind(map)` before calling
-     into a creature's AI (forgetting it leaves a stale map). The creature holds its map from being added to it.
-     Last, and with the chaos gate: replicas crossing nodes.
-
-  Spells' `Caster` (one narrow value for a player or a creature) is the pattern to follow.
+- **Narrow what code is handed, and give state its right owner (one refactor).** `Character` and `WorldContext`
+  serve as service locators: a caller enters through a narrow-looking API, gets the whole player or world back, and
+  picks its own database or changes another part's state. `WorldContext` keeps construction and tick order,
+  `Character` the player's lifetime and packet dispatch; `InventoryOwner` and spells' `Caster` are the models. Each
+  step is tested on its own; the lints become ratchets that are only lowered. In order:
+  1. **Correctness (before the surveys' remaining work):** `Groups` writes through the current (fenced) writer, not
+     the database it was built with (cluster fencing replaces `context.database` after); proc provenance goes with
+     the cast (`CustomValues.by`), not `ClassRules.procAuraSpell`, which a nested proc clears; the achievement index,
+     3.3.5a's quest XP table and the transport clock belong to their world (two worlds on one thread, each order).
+  2. **Lints that track dependencies:** the set of members (and context services) each module uses, by resolved
+     type, not a count of spellings; cases for qualified types, renamed fields, an equal-count swap, mixins; wiring at
+     construction counted apart.
+  3. **Small examples:** channel handlers on the `OnlinePlayer` role, a bound command delegate and a live setting;
+     learning and forgetting spells one spellbook operation (now `GmActions.learn`) that trainers, talents, pets and
+     GM commands call.
+  4. **Guild transactions:** an explicit `GuildMutation` passed to the change, not `world.database` and
+     `world.guilds` swapped for the whole world; arena results first. Chaos gate.
+  5. **Battlegrounds:** a participant lookup that does members' actions (the 19 casts back to `Character` go) and
+     results published by realm id; the two-realm test checks which realm gets each reward.
+  6. **What handlers are handed:** GM commands take a small `GmCall` (the replies, the GM log, the target found from
+     an `@needs` tag; a result, not a `bool`; each area's services passed in); the parts reaching most of `Character`
+     (`spellhandlers.d`, `teleport.d`, `aurahandlers.d`, `pethandlers.d`, ...) are handed their parts; the world
+     context's heaviest users (`battleground.d`, `bridge.d`) their services; `MapWorld`, `CreatureLore` and
+     `WorldEnvironment` split into small interfaces their users own; instance chests remembered by the instance's
+     owner, not written by respawns; durability a part; inventory flushing one coordinator whose saving is a
+     `SumType`; travel's far teleport owned in one place.
+  7. **A creature knows its map:** 115 functions take `Map world`, and callers must `ai.bind(map)` first. Chaos gate.
 
 ## Clustering
 

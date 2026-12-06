@@ -1158,7 +1158,7 @@ package(dmangos.world):
         const slot = questSlot(quest.id);
         if (slot < maxQuestLogSize)
             setSlot(slot, 0);
-        const xp = questXp(quest, me.player.data.level);
+        const xp = questXp(quest, me.player.data.level, env.worldData.questXpTable);
         uint maxLevelMoney;
         if (me.player.data.level < env.settings.maxPlayerLevel)
             me.explorer.giveXP(xp);

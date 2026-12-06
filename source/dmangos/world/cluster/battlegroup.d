@@ -36,7 +36,7 @@ final class Battlegroup : GroupDirectory
         if (host is null)
         {
             host = realm;
-            raids = new Groups(null, this, battlegroupInstance);
+            raids = new Groups(cast(imported!"dmangos.world.data.database".WorldDatabase) null, this, battlegroupInstance);
             queue = realm.newBattlegroundQueue();
             auto allocate = queue.newInstanceId;
             queue.newInstanceId = (out uint instance) {

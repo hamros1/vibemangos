@@ -717,13 +717,9 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             startUnixMillis = wall.toUnixTime!long * 1000 + wall.fracSecs.total!"msecs";
             startClock = MonoTime.currTime;
         }
-        {
-            import dmangos.world.objects.gameobject : transportClockSource;
-
-            transportClockSource = &fleet.transportNow;
-        }
         this.next = database.highestGuids();
-        this.groups_ = new Groups(database, this, next.group, config.battlegroup.length ? config.realmId : 0);
+        // (the database as it is at each write: cluster fencing replaces it after this)
+        this.groups_ = new Groups(() => this.database, this, next.group, config.battlegroup.length ? config.realmId : 0);
         groupService = new GroupService(this, this, this, groups,
             (ServiceKind kind) => imported!"dmangos.world.cluster.servicecheckpoint".RealmServiceCheckpoint(this, kind));
         groupService.listingChanged = &lookingForGroupListedAnywhere;

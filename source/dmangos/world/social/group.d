@@ -224,7 +224,7 @@ final class Group
 
     package @property bool persistentLootTurns() const
     {
-        return owner.database !is null;
+        return owner.writer !is null; // (any database at all)
     }
 
     private
@@ -830,7 +830,7 @@ final class Groups
 {
     package(dmangos.world)
     {
-        WorldDatabase database;
+        WorldDatabase delegate() writer; // the database as it is now (a cluster node's fenced one, once fenced)
         GroupDirectory directory;
         uint nextId;
         uint delegate() idSource;  // a cluster member's group ids; null: `nextId`
@@ -854,13 +854,27 @@ final class Groups
         return idSource !is null ? idSource() : nextId++;
     }
 
-    this(WorldDatabase database, GroupDirectory directory, uint nextId, uint realmNamespace = 0)
+    /// The database its groups are written to: the world's as it is at each write, never one kept from before
+    /// (cluster fencing replaces the world's database after the groups are made).
+    package(dmangos.world) @property WorldDatabase database()
+    {
+        return writer is null ? null : writer();
+    }
+
+    /// Groups written to `writer`'s database, looked up at each write.
+    this(WorldDatabase delegate() writer, GroupDirectory directory, uint nextId, uint realmNamespace = 0)
     in (directory !is null && nextId > 0)
     {
-        this.database = database;
+        this.writer = writer;
         this.directory = directory;
         this.nextId = nextId;
         this.realmNamespace = realmNamespace;
+    }
+
+    /// ditto, always `database` (a test's, or none).
+    this(WorldDatabase database, GroupDirectory directory, uint nextId, uint realmNamespace = 0)
+    {
+        this(database is null ? null : () => database, directory, nextId, realmNamespace);
     }
 
     /// The groups loaded at start-up: one whose leader is gone is disbanded, members who are gone are removed.
@@ -1355,4 +1369,29 @@ unittest
     assert(partyMemberStatsFull(7, null, 0).body_ == [1, 7, 1, 0, 0, 0, 0]);
     assert(partyMemberStatsFull(7, p.player, MemberStatus.online).body_.length == 2 + 4 + 1 + 2 + 2 + 1 + 2 + 2 + 2 + 2
         + 4 + 4 + 2 + 1 + 4);
+}
+
+/// The groups write through the world's database as it is at each write: cluster fencing replaces it after the
+/// groups are made, and a write must go through the replacement (the audit of 2026-12-06).
+unittest
+{
+    auto before = new MemoryWorldDatabase, after = new MemoryWorldDatabase;
+    WorldDatabase current = before;
+    auto directory = new FakeDirectory;
+    auto groups = new Groups(() => current, directory, 10);
+    foreach (p; [new FakePlayer(1, "Anduin"), new FakePlayer(2, "Jaina"), new FakePlayer(3, "Varian")])
+        directory.players[p.player.guid] = p;
+    auto group = groups.newGroup();
+    assert(group.addLeaderInvite(1, "Anduin") && group.addInvite(2, "Jaina"));
+    group.removeInvite(2);
+    group.create();
+    assert(group.addMember(2, "Jaina") && 10 in before.groups);
+    after.groups[10] = before.groups[10]; // (the same storage, behind the fenced writer installed now)
+    after.groups[10].members = after.groups[10].members.dup;
+    current = after;
+    assert(group.addInvite(3, "Varian"));
+    group.removeInvite(3);
+    assert(group.addMember(3, "Varian"));
+    assert(before.groups[10].members.length == 2, "nothing more through the database it was made with");
+    assert(after.groups[10].members.length == 3, "through the one there now");
 }

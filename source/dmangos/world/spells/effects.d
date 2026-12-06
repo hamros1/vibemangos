@@ -470,11 +470,11 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     // An online player by its guid (here, or a session this node holds).
     typeof(p) playerAt(ulong guid) { return cast(typeof(p)) context.onlinePlayer(guid); }
     auto ai = caster.ai;       // a creature's
-    if (p !is null)
-        p.classRules.effectCustom = c.custom;
+    // The cast's own values (its proc's aura among them) while its effects are done; the outer cast's back after
+    const outerCustom = p !is null ? p.classRules.swapCustom(c.custom) : typeof(c.custom).init;
     scope (exit)
         if (p !is null)
-            p.classRules.effectCustom = typeof(p.classRules.effectCustom).init;
+            p.classRules.effectCustom = outerCustom;
     const value = p !is null ? p.spells.effectAmount(spell, i)
         : c.custom.has(i) ? c.custom.values[i] : ai.effectAmount(spell, i);
     final switch (effect) // every effect decided: done, or listed as not done below

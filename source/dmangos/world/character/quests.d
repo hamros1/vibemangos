@@ -345,8 +345,6 @@ struct Quest
     }
 }
 
-/// 3.3.5a's `QuestXP.dbc`: by quest level, the experience of each difficulty. Set once, as the world data loads.
-__gshared uint[10][] questXpTable;
 
 /**
  * 3.3.5a: `base` experience at `playerLevel`: a tenth of it lost for each half level past five above the quest, down
@@ -379,9 +377,10 @@ unittest
  * (docs/FORMULAS.md, "Quest experience").
  *
  * Five levels above the quest the experience falls to 80%, 60%, 40%, 20%, and 10% from ten levels above, rounded to
- * fives (Wowpedia "Experience point", "Quest XP"). A quest of no level (-1 or 0) is of the player's.
+ * fives (Wowpedia "Experience point", "Quest XP"). A quest of no level (-1 or 0) is of the player's. 3.3.5a's quests
+ * with an experience difficulty read `questXpTable` (the world's `WorldData.questXpTable`).
  */
-uint questXp(const ref Quest quest, uint playerLevel) nothrow @nogc
+uint questXp(const ref Quest quest, uint playerLevel, const(uint[10])[] questXpTable = null) nothrow @nogc
 {
     import std.math : round;
 

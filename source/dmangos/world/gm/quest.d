@@ -497,7 +497,7 @@ void gmFinishQuest(Character gm, const ref Quest quest)
 {
     import dmangos.bytes : ByteWriter;
 
-    const xp = questXp(quest, gm.player.data.level);
+    const xp = questXp(quest, gm.player.data.level, gm.env.worldData.questXpTable);
     if (gm.player.data.level < gm.env.settings.maxPlayerLevel)
         gm.explorer.giveXP(xp);
     gm.deliver(imported!"dmangos.protocol.quest".questComplete(quest.id,

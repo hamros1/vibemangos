@@ -12,12 +12,6 @@ module dmangos.world.objects.gameobject;
 
 import dmangos.world.core.map : Map;
 
-/**
- * The clock transports' create blocks carry (`WorldContext.transportNow`): one for elevators and ships, so
- * the client keeps one transport time. Unset (tests), an elevator gives the server time.
- */
-uint delegate() transportClockSource;
-
 import std.math : cos, sin;
 
 import dmangos.bytes : ByteReader, ByteWriter;
@@ -1003,8 +997,9 @@ final class GameObject : Replicable, Moving, PerViewer
         if (template_.type == GameObjectType.transport)
             block.flags |= UpdateFlags.transport;
         block.position = stationaryPosition;
-        block.transportTime = elevator.active ? elevator.clock()
-            : transportClockSource !is null ? transportClockSource() : serverTime;
+        // The transport clock its world gave it as it was made (the fleet's, which ships keep too: the client keeps
+        // one transport time); none (a test's), the server time.
+        block.transportTime = elevator.clock !is null ? elevator.clock() : serverTime;
         return block;
     }
 

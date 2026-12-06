@@ -127,10 +127,10 @@ final class Achievements
     import dmangos.world.core.worldenvironment : WorldEnvironment;
 
     private WorldEnvironment env;
+    private static AchievementIndex[const(imported!"dmangos.world.data.clientdata".ClientData)] indexes;
     private Player delegate() playerOf;
     private void delegate(Packet) toSelf, toWatchers;
     private void delegate(uint) rewarded; // an achievement's reward given
-    private static AchievementIndex cachedIndex; // (per thread)
     private uint[uint] earned;     /// achievement → unix time
     private ulong[uint] counters;  /// criterion → counter
     private uint[uint] moved;      /// criterion → unix time
@@ -155,9 +155,15 @@ final class Achievements
 
     private AchievementIndex index()
     {
-        if (cachedIndex is null)
-            cachedIndex = new AchievementIndex(env.clientData);
-        return cachedIndex;
+        return indexFor(env.clientData);
+    }
+
+    /// The index of `data`: one for each set of client data (per thread), so two worlds' data never share one.
+    private static AchievementIndex indexFor(const(imported!"dmangos.world.data.clientdata".ClientData) data)
+    {
+        if (auto found = data in indexes)
+            return *found;
+        return indexes[data] = new AchievementIndex(data);
     }
 
     /// At login (or after a handoff): what was saved, then what the player meets already, without a toast.
@@ -412,4 +418,14 @@ unittest
     const bits = packedTime(t);
     assert(bits >> 24 == 26 && ((bits >> 20) & 0xF) == 11 && ((bits >> 14) & 0x3F) == 5);
     assert(((bits >> 6) & 0x1F) == 5 && (bits & 0x3F) == 30);
+}
+
+/// Two worlds' client data, in either order, each its own index (the audit of 2026-12-06).
+unittest
+{
+    import dmangos.world.data.clientdata : ClientData;
+
+    auto first = new ClientData, second = new ClientData;
+    auto a = Achievements.indexFor(first), b = Achievements.indexFor(second);
+    assert(a !is b && Achievements.indexFor(first) is a && Achievements.indexFor(second) is b);
 }
