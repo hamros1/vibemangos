@@ -17,6 +17,20 @@ Packet corpseReclaimDelay(uint ms)
     return Packet(Opcode.SMSG_CORPSE_RECLAIM_DELAY, w.data);
 }
 
+/**
+ * 2.4.3's `SMSG_DEATH_RELEASE_LOC`: the graveyard a ghost was sent to (its map and place), for the map's spirit
+ * healer mark (the cores': CMaNGOS-tbc and TrinityCore 3.3.5 `RepopAtGraveyard`).
+ */
+Packet deathReleaseLocation(uint map, float x, float y, float z)
+{
+    ByteWriter w;
+    w.put(map);
+    w.put(x);
+    w.put(y);
+    w.put(z);
+    return Packet(Opcode.SMSG_DEATH_RELEASE_LOC, w.data);
+}
+
 /// `MSG_CORPSE_QUERY` without a corpse.
 Packet noCorpse()
 {

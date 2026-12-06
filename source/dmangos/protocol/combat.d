@@ -169,6 +169,41 @@ Packet damageShieldLog(ulong victim, ulong attacker, uint damage, uint school, u
     return Packet(Opcode.SMSG_SPELLDAMAGESHIELD, w.data);
 }
 
+/**
+ * 2.4.3's `SMSG_SPELLSTEALLOG`: `caster` stole `spells`' auras from `target` with `stealing`, each "stolen" (0), not
+ * passed on (the cores': CMaNGOS-tbc `EffectStealBeneficialBuff`, TrinityCore 3.3.5's alike).
+ */
+Packet spellStealLog(ulong target, ulong caster, uint stealing, const(uint)[] spells)
+{
+    ByteWriter w;
+    w.putPackedGuid(target);
+    w.putPackedGuid(caster);
+    w.put(stealing);
+    w.put(ubyte(0));
+    w.put(cast(uint) spells.length);
+    foreach (spell; spells)
+    {
+        w.put(spell);
+        w.put(ubyte(0));
+    }
+    return Packet(Opcode.SMSG_SPELLSTEALLOG, w.data);
+}
+
+/**
+ * 2.4.3's `SMSG_DISPEL_FAILED`: `caster`'s `dispelling` failed to take `spells`' auras from `target` (they held: the
+ * cores', CMaNGOS-tbc `EffectDispel`).
+ */
+Packet dispelFailed(ulong caster, ulong target, uint dispelling, const(uint)[] spells)
+{
+    ByteWriter w;
+    w.put(caster);
+    w.put(target);
+    w.put(dispelling);
+    foreach (spell; spells)
+        w.put(spell);
+    return Packet(Opcode.SMSG_DISPEL_FAILED, w.data);
+}
+
 /// `SMSG_SPELLDISPELLOG`: `caster` dispelled `spells`' auras from `target` (2.4.3's names the dispelling spell, and
 /// whether each was dispelled (0) or cleansed: CMaNGOS-tbc and OregonCore `EffectDispel`).
 Packet dispelLog(ulong target, ulong caster, const(uint)[] spells, uint dispelling = 0)

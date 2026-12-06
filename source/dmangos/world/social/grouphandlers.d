@@ -181,6 +181,16 @@ package(dmangos.world):
         groupCommand(GroupOp.assistant, request.guid, null, null, request.flag != 0);
     }
 
+    static if (imported!"dmangos.clientversion".isTbc)
+    {
+        /// 2.4.3: the leader or an assistant names the raid's main tank or main assist (or clears it).
+        @Handles(Opcode.MSG_PARTY_ASSIGNMENT, WorldState.inWorld)
+        void handlePartyAssignment(const imported!"dmangos.protocol.group".ClientPartyAssignment request)
+        {
+            groupCommand(GroupOp.partyAssignment, request.guid, null, null, request.assignment, request.apply);
+        }
+    }
+
     /// The leader asks (no body) and everyone is asked; a member answers (one byte) to the leader.
     @Handles(Opcode.MSG_RAID_READY_CHECK, WorldState.inWorld)
     void handleRaidReadyCheck(const ClientRaidReadyCheck request)

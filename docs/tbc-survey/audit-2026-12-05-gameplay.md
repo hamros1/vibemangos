@@ -44,8 +44,17 @@ Fixed:
   seconds (1, 2, 5, 10), the flag (75, 85, 100, 500 by towers held), 2,000 to win (3.3.5a 1,600); the tick, the flag's
   ten seconds and the honor intervals the cores' estimate.
 
-Open: 1.5's other commands, 1.11, 3.1–3.3, 3.10's main tank and assist (group state
-the cluster carries), the rest of 3.11 and 3.12.
+- 3.10's main tank and main assist (`MSG_PARTY_ASSIGNMENT`; member flags 0x02 and 0x04, the cores' estimate for
+  2.4.3; kept in `groups`; cluster protocol 144).
+
+- 3.11: creature and game object icon names and game object cast bar captions (migration 20, from TBC-DB and
+  TrinityCore), the character screen's enchantment glow.
+
+- 3.12: the death release location, the spellsteal log, dispel failures (the cores' layouts).
+
+- 3.11's locked loot slot (3 in 2.4.3).
+
+Open: 1.5's other commands, 1.11, 3.2, 3.3, 3.12's monster moves and loot list.
 
 ## 1. Blocks play, or badly wrong in ordinary play
 

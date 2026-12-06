@@ -212,6 +212,10 @@ enum LootSlotType : ubyte
     none = 4,
 }
 
+/// A blocked item's slot (locked, or under a roll): 2.4.3's `LOOT_SLOT_LOCKED` is 3, 1.12's 1 (CMaNGOS-tbc and
+/// CMaNGOS-classic `LootMgr.h`).
+enum LootSlotType lockedSlot = imported!"dmangos.clientversion".isTbc ? LootSlotType.reqs : LootSlotType.view;
+
 /// `ClientLootType`
 enum ClientLootType : ubyte
 {
@@ -292,6 +296,12 @@ interface Looter
     /// 2.4.3: whether it passes on every roll ("Pass on Loot": `CMSG_OPT_OUT_OF_LOOT`).
     bool passesOnLoot();
 
+    /// 3.3.5a: whether it may roll to disenchant the item (it disenchants, and its enchanting is high enough).
+    bool mayDisenchant(uint item);
+
+    /// 3.3.5a: it won the item's roll to disenchant it: what the item disenchants into.
+    void receiveDisenchanted(uint item);
+
     /// It looks into this loot now (`UNIT_FLAG_LOOTING`), or no longer.
     void lootWindow(ulong target, bool open);
 }
@@ -337,7 +347,7 @@ final class LootItem
         if (player !in allowed || (quest && player in loot.pendingQuestLoot))
             return LootSlotType.none;
         if (winner)
-            return blocked ? LootSlotType.view : LootSlotType.normal;
+            return blocked ? lockedSlot : LootSlotType.normal;
         if (freeForAll)
             return LootSlotType.normal;
         if (loot.turnUntil && usesTurn(loot.rule))
@@ -356,7 +366,7 @@ final class LootItem
                 if (!underThreshold && loot.rule == LootRule.masterLoot)
                     break;
                 if (blocked)
-                    return LootSlotType.view;
+                    return lockedSlot;
                 return released || currentLooterPass || loot.currentLooter == player ? LootSlotType.normal
                     : LootSlotType.none;
             }
@@ -369,7 +379,7 @@ final class LootItem
         case LootRule.groupLoot:
         case LootRule.needBeforeGreed:
             if (blocked)
-                return LootSlotType.view;
+                return lockedSlot;
             return released || currentLooterPass || loot.currentLooter == player ? LootSlotType.normal
                 : LootSlotType.none;
         case LootRule.masterLoot:
@@ -378,7 +388,7 @@ final class LootItem
                     : LootSlotType.none;
             if (player == loot.masterLooter)
                 return LootSlotType.master;
-            return blocked ? LootSlotType.view : LootSlotType.none;
+            return blocked ? lockedSlot : LootSlotType.none;
         case LootRule.roundRobin:
             return released || currentLooterPass || loot.currentLooter == player ? LootSlotType.normal
                 : LootSlotType.none;
@@ -1150,10 +1160,13 @@ final class Loot
      * Puts `item` into `looter`'s bags; the windows lose it. If it does not fit, it is
      * that looter's to take later. Returns the `InventoryResult`.
      */
-    uint sendItem(Looter looter, LootItem item, bool sendError = true)
+    uint sendItem(Looter looter, LootItem item, bool sendError = true, bool disenchanted = false)
     {
         const guid = looter.looterGuid;
-        const result = storeReward is null ? looter.storeLoot(item.itemId, item.count, item.randomPropertyId, sendError)
+        if (disenchanted) // 3.3.5a's disenchant roll won: what it disenchants into instead
+            looter.receiveDisenchanted(item.itemId);
+        const result = disenchanted ? 0 : storeReward is null
+            ? looter.storeLoot(item.itemId, item.count, item.randomPropertyId, sendError)
             : storeReward(looter, item, sendError);
         if (result != 0)
         {
@@ -1446,7 +1459,7 @@ final class Loot
                 if (roll.started && remaining > 0 && vote !is null && vote.vote == RollVote.notEmittedYet)
                     looter.deliver(lootStartRoll(target, roll.item.slot,
                         roll.item.itemId, roll.item.randomPropertyId, cast(uint) remaining * 1000, roll.item.suffixFactor,
-                        looter.looterMap, roll.item.count));
+                        looter.looterMap, roll.item.count, looter.mayDisenchant(roll.item.itemId)));
             }
     }
 
@@ -1654,7 +1667,8 @@ final class LootRoll
                 continue;
             if (auto looter = loot.find(guid))
                 looter.deliver(lootStartRoll(loot.target, item.slot, item.itemId,
-                    item.randomPropertyId, lootRollSeconds * 1000, item.suffixFactor, looter.looterMap, item.count));
+                    item.randomPropertyId, lootRollSeconds * 1000, item.suffixFactor, looter.looterMap, item.count,
+                    looter.mayDisenchant(item.itemId)));
             else if (const node = guid in loot.remoteMembers)
             {
                 const message = remoteMessage(GroupLootRoll.Action.offer, guid);
@@ -1707,6 +1721,12 @@ final class LootRoll
             if (auto looter = loot.find(player))
                 if (!looter.canUseItem(item.itemId))
                     return false; // passed for it
+        if (choice == RollVote.disenchant) // 3.3.5a's, by one here who may (`mayDisenchant`)
+        {
+            auto looter = loot.find(player);
+            if (!imported!"dmangos.clientversion".isWotlk || looter is null || !looter.mayDisenchant(item.itemId))
+                return false;
+        }
         v.vote = choice;
         if (choice != RollVote.pass)
             v.number = cast(ubyte) uniform!"[]"(1, 100);
@@ -1722,6 +1742,9 @@ final class LootRoll
             break;
         case RollVote.greed:
             sendRoll(player, 128, 2);
+            break;
+        case RollVote.disenchant:
+            sendRoll(player, 128, 3);
             break;
         default:
             return false;
@@ -1800,7 +1823,7 @@ final class LootRoll
                 case RollVote.notValid:
                     sendRoll(guid, 128, 128);
                     break;
-                case RollVote.greed:
+                case RollVote.greed, RollVote.disenchant:
                     if (won.vote == RollVote.need)
                         break;
                     goto default;
@@ -1814,7 +1837,7 @@ final class LootRoll
             item.allowed = null;
             item.allowed[winner] = true;
             if (auto looter = loot.find(winner))
-                loot.sendItem(looter, item);
+                loot.sendItem(looter, item, true, won.vote == RollVote.disenchant);
             else if (const node = loot.rollMemberNode(winner))
             {
                 if (serial && loot.sendRemoteRoll !is null)
@@ -1910,6 +1933,8 @@ version (unittest)
         bool full;
         bool windowOpen;
         bool cannotUse;  /// `canUseItem` says no
+        bool enchanter;  /// `mayDisenchant` says yes
+        uint[] disenchanted;
 
         this(ulong guid)
         {
@@ -1950,6 +1975,16 @@ version (unittest)
         bool canUseItem(uint item)
         {
             return !cannotUse;
+        }
+
+        bool mayDisenchant(uint item)
+        {
+            return enchanter;
+        }
+
+        void receiveDisenchanted(uint item)
+        {
+            disenchanted ~= item;
         }
 
         bool passesOnLoot()
@@ -2075,7 +2110,7 @@ unittest
     loot.haveItemOverThreshold = true;
     assert(loot.canLoot(2), "anyone may open it to see what is rolled for");
     loot.showContentTo(b);
-    assert(a.got == [Opcode.SMSG_LOOT_START_ROLL] && item.slotTypeFor(2, loot) == LootSlotType.view);
+    assert(a.got == [Opcode.SMSG_LOOT_START_ROLL] && item.slotTypeFor(2, loot) == lockedSlot);
     loot.vote(a, 0, RollVote.greed);
     loot.vote(b, 0, RollVote.need);
     assert(b.stored == [100] && a.stored.length == 0, "need wins");

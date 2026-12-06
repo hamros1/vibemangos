@@ -26,7 +26,7 @@ import dmangos.serialization : deserialize, LengthPrefix, serialize;
 @safe: // the compiler checks every function here
 
 /// Changes whenever a message changes; nodes speaking another version are turned away.
-enum ushort protocolVersion = 143; // 2.4.3's channel member count
+enum ushort protocolVersion = 144; // 2.4.3's main tank and main assist
 
 /// Size of a frame header.
 enum frameHeaderSize = 16;
@@ -928,6 +928,7 @@ enum GroupOp : ubyte
     lfgClearWishes,  /// all three wishes cleared
     lfgSwitch,       /// `number`: 0 auto join, 1 auto fill; `number2`: on (1) or off (0)
     lfgList,         /// the list for a wish: `number` its type, `number2` its entry
+    partyAssignment, /// 2.4.3: `target` the raid's main tank (`number` 0) or main assist (1), set (`number2` 1) or not
 }
 
 /// What a `GmRemote` does to its target.
@@ -1495,7 +1496,7 @@ private enum ulong protocolFingerprint = () {
 }();
 
 /// The protocol version whose messages `protocolFingerprint` was recorded for, and the fingerprint.
-private enum recordedVersion = 143, recordedFingerprint = 0x3cd9a8fb7fc44ac8UL;
+private enum recordedVersion = 144, recordedFingerprint = 0xf296e77eb6b87ec5UL;
 
 static assert(protocolVersion == recordedVersion && protocolFingerprint == recordedFingerprint,
     "the cluster messages (or protocolVersion) changed: if the messages changed, raise protocolVersion; then record "

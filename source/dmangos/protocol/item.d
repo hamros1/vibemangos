@@ -300,6 +300,21 @@ Packet itemEnchantTimeUpdate(ulong item, uint slot, uint seconds, ulong owner)
     return Packet(Opcode.SMSG_ITEM_ENCHANT_TIME_UPDATE, w.data);
 }
 
+/**
+ * 3.3.5a's `SMSG_ENCHANTMENTLOG`: `caster` put enchantment `enchantment` on item `entry` of `owner` (both packed;
+ * the client's `Packet_SMSG_ENCHANTMENTLOG`, baaronz/decomp UnitCombatLog_C.cpp: a combat log line, unless the
+ * enchantment's flag 0x2 hides it).
+ */
+Packet enchantmentLog(ulong owner, ulong caster, uint entry, uint enchantment)
+{
+    ByteWriter w;
+    w.putPackedGuid(owner);
+    w.putPackedGuid(caster);
+    w.put(entry);
+    w.put(enchantment);
+    return Packet(Opcode.SMSG_ENCHANTMENTLOG, w.data);
+}
+
 /// `.debug itempushresult`'s packet: `SMSG_ITEM_PUSH_RESULT` laid out as 2.4.3 lays it out, its unknowns given.
 Packet debugItemPushResult(ulong player, uint type, uint count, uint unk1, uint item, uint unk2, uint unk3,
     uint unk4)

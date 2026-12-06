@@ -953,8 +953,12 @@ mixin template CreatureCasting()
 
         const cost = powerCost(*spell, me.values.get!UNIT_FIELD_LEVEL, me.values.get!UNIT_FIELD_MAXPOWER1,
             me.values.get!UNIT_FIELD_MAXHEALTH, me.values.get!UNIT_FIELD_MAXPOWER1);
-        return spell.attributes & spellAttrScalesWithCreatureLevel
-            ? levelScaledCost(cost, spell.spellLevel, me.values.get!UNIT_FIELD_LEVEL) : cost;
+        if (!(spell.attributes & spellAttrScalesWithCreatureLevel))
+            return cost;
+        // 2.4.3 and 3.3.5a: by the client's gtNPCManaCostScaler
+        if (lore.clientData.tables.npcManaCostScaler.length)
+            return lore.clientData.tables.npcManaCost(cost, spell.spellLevel, me.values.get!UNIT_FIELD_LEVEL);
+        return levelScaledCost(cost, spell.spellLevel, me.values.get!UNIT_FIELD_LEVEL);
     }
 
     private void spendSpellMana(const(SpellInfo)* spell)

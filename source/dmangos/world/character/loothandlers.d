@@ -607,7 +607,7 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_LOOT_ROLL, WorldState.inWorld)
     void handleLootRoll(const ClientLootRoll request)
     {
-        if (request.vote > RollVote.greed)
+        if (request.vote > (imported!"dmangos.clientversion".isWotlk ? RollVote.disenchant : RollVote.greed))
             return;
         if (auto loot = lootOf(request.loot))
         {
@@ -977,6 +977,43 @@ package(dmangos.world):
         const skill = proto.itemClass == ItemClass.weapon && proto.subClass == itemSubclassWeaponFist
             ? skillFistWeapons : itemSkill(proto);
         return skill == 0 || me.player.skillRank(skill) != 0;
+    }
+
+    /// See `Looter.mayDisenchant`.
+    public bool mayDisenchant(uint entry)
+    {
+        enum uint skillEnchanting = 333;
+        const proto = entry in env.worldData.items;
+        return proto !is null && proto.details.disenchantId && proto.details.requiredDisenchantSkill >= 0
+            && env.worldData.loot.disenchant[proto.details.disenchantId] !is null
+            && me.player.skillValue(skillEnchanting)[0] >= proto.details.requiredDisenchantSkill;
+    }
+
+    /// See `Looter.receiveDisenchanted`: what the item disenchants into, into the bags (what does not fit is lost).
+    public void receiveDisenchanted(uint entry)
+    {
+        const proto = entry in env.worldData.items;
+        if (proto is null || !proto.details.disenchantId)
+            return;
+        const template_ = env.worldData.loot.disenchant[proto.details.disenchantId];
+        if (template_ is null)
+            return;
+        auto self = me;
+        auto loot = new Loot(me.player.guid, (ulong who) => who == self.player.guid ? cast(Looter) self : null);
+        loot.owners[me.player.guid] = true;
+        bool meets(uint condition)
+        {
+            return me.npcs.conditionMet(condition);
+        }
+
+        bool allowed(ulong, const LootItem it)
+        {
+            return !it.quest && (it.condition == 0 || me.npcs.conditionMet(it.condition));
+        }
+
+        loot.fill(template_, env.worldData.loot, env.worldData.items, me.map.random, &meets, &allowed);
+        foreach (it; loot.items)
+            storeLoot(it.itemId, it.count, it.randomPropertyId, true);
     }
 
     /// See `Looter.lootWindow`: the player starts looting (`UNIT_FLAG_LOOTING`), or stops.

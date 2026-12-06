@@ -712,6 +712,7 @@ final class WorldData
     /// ditto
     uint[15][uint] propertyPoints;
     EnchantmentEffect[3][uint] enchantmentEffects;  /// an enchantment's effects (`SpellItemEnchantment.dbc`)
+    uint[uint] enchantmentVisuals; /// an enchantment's glow on its item (`SpellItemEnchantment.dbc`'s visual), when it has one
     /// 2.4.3: a meta gem's enchantment's condition (`SpellItemEnchantmentCondition.dbc`), by enchantment
     imported!"dmangos.world.data.clientdata".EnchantmentConditionEntry[uint] enchantmentConditions;
     /// 3.3.5a's (`SpellItemEnchantment.dbc`): the skill line, its value and the level an enchantment works from
@@ -1216,19 +1217,13 @@ final class WorldData
                 }
         }
     }
-    /**
-     * `spawnSeed` decides pools, spawn groups and spawns' entries; 0 for an unpredictable one. Every
-     * node of a cluster must choose the same (docs/CLUSTER.md), so they pass the same seed.
-     */
-    void loadSpawns(MySqlConnection world, const ClientData client, ulong spawnSeed = 0)
+    /// `gameobject_def`: the game object templates.
+    private void loadGameObjectTemplates(MySqlConnection world)
     {
-        import std.random : unpredictableSeed;
-
-        foreach (row; world.queryAs!(CreatureTemplate, creatureTemplateQuery)())
-            creatureTemplates[row.entry] = row;
         foreach (row; world.query!("SELECT id, type, display_id, name, faction, flags, size, data_0, data_1, "
             ~ "data_2, data_3, data_4, data_5, data_6, data_7, data_8, data_9, data_10, data_11, data_12, data_13, data_14, data_15, "
-            ~ "data_16, data_17, data_18, data_19, data_20, data_21, data_22, data_23, extra_flags FROM gameobject_def")())
+            ~ "data_16, data_17, data_18, data_19, data_20, data_21, data_22, data_23, extra_flags, icon_name, "
+            ~ "cast_bar_caption FROM gameobject_def")())
         {
             GameObjectTemplate t;
             t.entry = row.get!uint(0);
@@ -1241,8 +1236,23 @@ final class WorldData
             foreach (i; 0 .. 24)
                 t.data[i] = row.get!int(7 + i);
             t.extraFlags = row.get!uint(31);
+            t.iconName = row.get!string(32);
+            t.castBarCaption = row.get!string(33);
             gameObjectTemplates[t.entry] = t;
         }
+    }
+
+    /**
+     * `spawnSeed` decides pools, spawn groups and spawns' entries; 0 for an unpredictable one. Every
+     * node of a cluster must choose the same (docs/CLUSTER.md), so they pass the same seed.
+     */
+    void loadSpawns(MySqlConnection world, const ClientData client, ulong spawnSeed = 0)
+    {
+        import std.random : unpredictableSeed;
+
+        foreach (row; world.queryAs!(CreatureTemplate, creatureTemplateQuery)())
+            creatureTemplates[row.entry] = row;
+        loadGameObjectTemplates(world);
         import dmangos.world.instances.alteracair : completeBeaconTemplates, placePrisoner;
         completeBeaconTemplates(gameObjectTemplates);
         quests = QuestData.load(world);
@@ -1745,6 +1755,8 @@ final class WorldData
                 effects[i] = EnchantmentEffect(e.type[i] <= EnchantmentType.max ? cast(EnchantmentType) e.type[i]
                     : EnchantmentType.none, e.amount[i], e.arg[i]);
             enchantmentEffects[e.id] = effects;
+            if (e.itemVisual)
+                enchantmentVisuals[e.id] = e.itemVisual;
             if (e.type[0] == 8) // (3.3.5a's extra socket)
                 prismaticEnchantments[e.id] = true;
             if (e.condition)

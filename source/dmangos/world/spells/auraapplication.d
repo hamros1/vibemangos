@@ -718,6 +718,7 @@ void dispel(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef target
         eligible ~= aura;
     }
     Aura[] removed;
+    uint[] held; // 2.4.3: those that held, told
     foreach (_; 0 .. count > 0 ? count : 1)
     {
         if (eligible.length == 0)
@@ -728,9 +729,16 @@ void dispel(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef target
         // Its caster's chance that it holds (`SPELLMOD_RESIST_DISPEL_CHANCE`: Contagion, Vile Poisons, Improved
         // Stings, Sanctified Seals): the try is spent all the same.
         if (resistsDispel(caster, picked))
+        {
+            held ~= picked.spell.id;
             continue;
+        }
         removed ~= picked;
     }
+    static if (imported!"dmangos.clientversion".isTbc)
+        if (held.length)
+            caster.sendAround(imported!"dmangos.protocol.combat".dispelFailed(caster.guid, target.combatGuid, spell.id,
+                held));
     if (removed.length == 0)
         return;
     uint[] spells;
@@ -765,6 +773,7 @@ void spellsteal(ref Caster caster, const(SpellInfo)* spell, UnitRef target, int 
                 && !(aura.spell.casting.attributesEx4 & notStealable))
             eligible ~= aura;
     Aura[] stolen;
+    uint[] held;
     foreach (_; 0 .. count > 0 ? count : 1)
     {
         if (eligible.length == 0)
@@ -774,13 +783,19 @@ void spellsteal(ref Caster caster, const(SpellInfo)* spell, UnitRef target, int 
         eligible = eligible.remove(at);
         if (!resistsDispel(caster, picked))
             stolen ~= picked;
+        else
+            held ~= picked.spell.id;
     }
+    if (held.length)
+        caster.sendAround(imported!"dmangos.protocol.combat".dispelFailed(caster.guid, target.combatGuid, spell.id,
+            held));
     if (stolen.length == 0)
         return;
     uint[] spells;
     foreach (aura; stolen)
         spells ~= aura.spell.id;
-    caster.sendAround(dispelLog(target.combatGuid, caster.guid, spells, spell.id));
+    caster.sendAround(imported!"dmangos.protocol.combat".spellStealLog(target.combatGuid, caster.guid, spell.id,
+        spells));
     foreach (aura; stolen)
     {
         const left = aura.duration < 0 || aura.duration > mostMs ? mostMs : aura.duration;

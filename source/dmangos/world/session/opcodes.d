@@ -435,6 +435,7 @@ enum Opcode : uint
     SMSG_SPLINE_MOVE_ROOT = 0x31A,
     SMSG_DISPEL_FAILED = 0x262,
     SMSG_SPELLDISPELLOG = 0x27B,
+    SMSG_SPELLSTEALLOG = 0x333, /// (2.4.3's) the auras Spellsteal took
     SMSG_SPELLNONMELEEDAMAGELOG = 0x250,
     CMSG_LOOT = 0x15D,
     CMSG_LOOT_MONEY = 0x15E,
@@ -484,6 +485,7 @@ enum Opcode : uint
     CMSG_QUERY_TIME = 0x1CE,
     SMSG_QUERY_TIME_RESPONSE = 0x1CF,
     SMSG_LOG_XPGAIN = 0x1D0,
+    SMSG_ENCHANTMENTLOG = 0x1D7, /// (3.3.5a's) the combat log's enchantment put on an item
     SMSG_LEVELUP_INFO = 0x1D4,
     MSG_MINIMAP_PING = 0x1D5,
     CMSG_PING = 0x1DC,
@@ -656,6 +658,7 @@ enum Opcode : uint
     SMSG_ARENA_TEAM_STATS = 0x35B,
     SMSG_ARENA_ERROR = 0x376,
     MSG_INSPECT_ARENA_TEAMS = 0x377,
+    SMSG_DEATH_RELEASE_LOC = 0x378, /// (2.4.3's) where a released ghost's graveyard is, for its map
     CMSG_GUILD_BANKER_ACTIVATE = imported!"dmangos.clientversion".isWotlk ? 0x3E6 : 0x3E5,   /// (2.4.3's) the guild vault used
     CMSG_GUILD_BANK_QUERY_TAB = imported!"dmangos.clientversion".isWotlk ? 0x3E7 : 0x3E6,
     SMSG_GUILD_BANK_LIST = imported!"dmangos.clientversion".isWotlk ? 0x3E8 : 0x3E7,
@@ -711,6 +714,7 @@ enum Opcode : uint
     MSG_MOVE_UPDATE_CAN_FLY = 0x3AD,   /// what others are told of a player's flying allowed
     MSG_MOVE_SET_FLIGHT_SPEED = 0x37E,
     SMSG_REALM_SPLIT = 0x38B,
+    MSG_PARTY_ASSIGNMENT = 0x38E, /// (2.4.3's) a raid's main tank or main assist set or cleared
     SMSG_TIME_SYNC_REQ = 0x390, /// (2.4's) the server asks the client's time, by a counter
     CMSG_TIME_SYNC_RESP = 0x391,
     CMSG_REALM_SPLIT = 0x38C, /// the client asks, at the character screen, whether its realm is being split

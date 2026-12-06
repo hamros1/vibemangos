@@ -227,6 +227,18 @@ final class Character : OnlinePlayer, Looter
     }
 
     /// ditto
+    bool mayDisenchant(uint item)
+    {
+        return looting.mayDisenchant(item);
+    }
+
+    /// ditto
+    void receiveDisenchanted(uint item)
+    {
+        looting.receiveDisenchanted(item);
+    }
+
+    /// ditto
     void lootWindow(ulong target, bool open)
     {
         looting.lootWindow(target, open);

@@ -1628,6 +1628,18 @@ struct GameTables
     const(float)[] ratingScalars;
     /// 3.3.5a's gtBarberShopCostBase: a barber's price at each level, in copper
     const(float)[] barberShopCostBase;
+    /// gtNPCManaCostScaler: a creature's mana costs at each level, as a ratio (a spell of `spellLevel` scaled by the
+    /// caster's level's over its own)
+    const(float)[] npcManaCostScaler;
+
+    /// A scaled spell's mana cost `cost` (made for `spellLevel`) for a creature of `level`; unchanged without both.
+    int npcManaCost(int cost, uint spellLevel, uint level) const pure nothrow @nogc @safe
+    {
+        if (spellLevel == 0 || level == 0 || spellLevel > npcManaCostScaler.length || level > npcManaCostScaler.length)
+            return cost;
+        const own = npcManaCostScaler[spellLevel - 1], caster = npcManaCostScaler[level - 1];
+        return own > 0 ? cast(int)(cost * caster / own) : cost;
+    }
 
     /// Whether they were loaded (a 2.4.3 client's data).
     @property bool loaded() const pure nothrow @nogc @safe
@@ -1677,6 +1689,16 @@ struct GameTables
         t.combatRatings = column(buildPath(dir, "gtCombatRatings.dbc"));
         t.ratingScalars = column(buildPath(dir, "gtOCTClassCombatRatingScalar.dbc"), 1); // (its first field the row's id)
         t.barberShopCostBase = column(buildPath(dir, "gtBarberShopCostBase.dbc"));
+        t.npcManaCostScaler = column(buildPath(dir, "gtNPCManaCostScaler.dbc"));
         return t;
     }
+}
+
+unittest
+{
+    GameTables t;
+    assert(t.npcManaCost(100, 10, 60) == 100, "no table: as it is");
+    t.npcManaCostScaler = [1, 2, 4];
+    assert(t.npcManaCost(100, 1, 3) == 400 && t.npcManaCost(100, 3, 1) == 25);
+    assert(t.npcManaCost(100, 1, 70) == 100, "a level past the table: as it is");
 }

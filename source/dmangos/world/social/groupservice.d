@@ -369,11 +369,8 @@ final class GroupService
             group.changeSubGroup(first, b);
             group.changeSubGroup(second, a);
             return;
-        case GroupOp.assistant:
-            auto group = groups.of(c.guid);
-            if (group !is null && group.isLeader(c.guid))
-                group.setAssistant(c.target, c.number != 0);
-            return;
+        case GroupOp.assistant, GroupOp.partyAssignment:
+            return roleCommand(c);
         case GroupOp.battlegroundAdd:
         {
             // A battleground's team raid: no invitation is shown; the leader's group is made if need be, and a raid.
@@ -518,6 +515,19 @@ final class GroupService
 
 private:
     // At a stone: a party's leader queues its party; a player alone queues itself.
+    /// The assistant flag, by the leader; 2.4.3's main tank and main assist, by the leader or an assistant (TrinityCore
+    /// 3.3.5 `HandlePartyAssignmentOpcode`).
+    void roleCommand(const ref GroupCommand c)
+    {
+        auto group = allGroups.of(c.guid);
+        if (group is null)
+            return;
+        if (c.op == GroupOp.assistant && group.isLeader(c.guid))
+            group.setAssistant(c.target, c.number != 0);
+        else if (c.op == GroupOp.partyAssignment && (group.isLeader(c.guid) || group.isAssistant(c.guid)))
+            group.setAssignment(c.number, c.target, c.number2 != 0);
+    }
+
     void meetingStoneJoin(const ref GroupCommand c)
     {
         auto groups = allGroups;
@@ -598,7 +608,7 @@ private:
         case GroupOp.uninvite: case GroupOp.setLeader: case GroupOp.disband: case GroupOp.lootMethod:
         case GroupOp.targetIcon: case GroupOp.raidConvert: case GroupOp.changeSubGroup: case GroupOp.swapSubGroup:
         case GroupOp.assistant: case GroupOp.logout: case GroupOp.battlegroundAdd: case GroupOp.meetingStoneJoin:
-        case GroupOp.meetingStoneLeave: case GroupOp.meetingStoneInfo:
+        case GroupOp.meetingStoneLeave: case GroupOp.meetingStoneInfo: case GroupOp.partyAssignment:
             return;
         }
         const status = imported!"dmangos.protocol.lfg".lfgUpdate(e.queued, e.lookingForGroup, e.lookingForMore,

@@ -30,8 +30,7 @@ struct EquipmentDisplay
 {
     uint displayId;
     ubyte inventoryType;
-    /// 2.4.3: the glow of its enchantment (`SpellItemEnchantment`'s aura id; CMaNGOS-tbc `BuildEnumData`); 0 for
-    /// now: the 2.4.3 enchantments are not loaded yet.
+    /// 2.4.3: the glow of its permanent enchantment (`SpellItemEnchantment`'s visual; CMaNGOS-tbc `BuildEnumData`)
     static if (imported!"dmangos.clientversion".isTbc)
         uint enchantAura;
 }
