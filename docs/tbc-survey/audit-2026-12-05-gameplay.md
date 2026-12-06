@@ -86,8 +86,8 @@ Fixed:
   burster worms (not their dive beside a victim out of reach), Quel'Danas' Shattered Sun marksmen and warriors (not
   the marksmen's practice shots), Dawnblade blood knights (not their sparring), Razorthorn ravagers (not charmed).
   Blade's Edge's Evergrove druids and Bloodmaul dire wolves, Shadowmoon's mature and enslaved Netherwing drakes.
-  Twenty-four of the 105 unwritten script names; the rest need more (the felboars' tuber whistle, escorts and
-  events). 1.5's command 51 (14 rows) changes a CMaNGOS formation's shape or spread; ours are
+  Escorts: Kayra Longmane, Akuno, Magwin, the Nagrand captives. Twenty-eight of the 105 unwritten script names; the
+  rest need more (the felboars' tuber whistle, the longer escorts and events). 1.5's command 51 (14 rows) changes a CMaNGOS formation's shape or spread; ours are
   fixed by `spawn_group_formation`, so it stays open.
 
 - 3.2 in part, in world PvP's cluster service beside the Eastern Plaguelands' towers, each capture point by its own
