@@ -407,7 +407,7 @@ final class ScriptHooks
 
         if (me.player is null)
             return;
-        me.gmActions.unlearn(spell);
+        me.spellbook.unlearn(spell);
         foreach (ref item; env.worldData.items)
         {
             if (item.requiredSpell != spell)
@@ -416,7 +416,7 @@ final class ScriptHooks
                 if (const teaching = use.id ? env.worldData.spells.spell(use.id) : null)
                     foreach (i; 0 .. 3)
                         if (teaching.effect[i] == SpellEffect.learnSpell && teaching.triggerSpell[i])
-                            me.gmActions.unlearn(teaching.triggerSpell[i]);
+                            me.spellbook.unlearn(teaching.triggerSpell[i]);
         }
     }
 

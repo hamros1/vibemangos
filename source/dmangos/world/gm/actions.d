@@ -109,45 +109,6 @@ package(dmangos.world):
         me.deliver(imported!"dmangos.protocol.movement".movementOrder(order, me.player.guid, me.moveOrders.counter++));
     }
 
-    /// A spell learned by a GM's command: the spellbook, `SMSG_LEARNED_SPELL`, and `character_spell`.
-    package(dmangos.world) bool learn(uint spell)
-    {
-        if (me.player.knowsSpell(spell) || env.worldData.spells.spell(spell) is null)
-            return false;
-        me.player.spells ~= spell;
-        me.send(ServerLearnedSpell(spell));
-        env.worldDatabase.saveSpell(me.player.data.guid, spell, true, false);
-        me.player.recordSpellRow(NewSpell(spell, true, false));
-        // A primary profession takes one of the free slots, while there is one (`Player::learnSpell`).
-        const free = me.player.values.get!PLAYER_CHARACTER_POINTS2;
-        if (free && me.npcs.isPrimaryProfessionFirstRank(spell))
-            me.player.values.set!PLAYER_CHARACTER_POINTS2(free - 1);
-        return true;
-    }
-
-    /// A spell forgotten. A spell taught by default comes back at the next login.
-    package(dmangos.world) bool unlearn(uint spell)
-    {
-        import std.algorithm.mutation : remove;
-
-        if (!me.player.knowsSpell(spell))
-            return false;
-        me.player.spells = me.player.spells.remove!(id => id == spell);
-        me.send(ServerRemovedSpell(cast(ushort) spell));
-        env.worldDatabase.deleteSpell(me.player.data.guid, spell);
-        me.player.forgetSpellRow(spell);
-        // A primary profession forgotten gives its slot back, up to the most (`Player::removeSpell`).
-        if (me.npcs.isPrimaryProfessionFirstRank(spell))
-        {
-            const settings = context.creationSettings;
-            const most = cast(uint) me.security < settings.gmIgnoreMaxPrimarySkills ? settings.maxPrimaryTradeSkill : 10;
-            const free = me.player.values.get!PLAYER_CHARACTER_POINTS2 + 1;
-            if (free <= most)
-                me.player.values.set!PLAYER_CHARACTER_POINTS2(free);
-        }
-        return true;
-    }
-
     /// A skill's value and maximum set, and its row saved; a maximum of 0 removes the skill.
     package(dmangos.world) bool applySkill(uint skill, ushort value, ushort maximum)
     {

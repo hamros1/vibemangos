@@ -194,6 +194,7 @@ final class Character : OnlinePlayer, Looter
     Honor honor; /// honor: kills, points, ranks and their days (`dmangos.world.combat.honor`)
     Bags bags; /// the player's bags: moving, splitting, destroying and wrapping items, the bank, buying, selling and repairs (`dmangos.world.character.itemhandlers`)
     Commands commands; /// GM chat commands: matching, checking and running them, their help (`dmangos.world.gm.commands`)
+    imported!"dmangos.world.character.spellbook".Spellbook spellbook; /// spells learned and forgotten, by trainers, talents, effects, scripts and GM commands alike
     GmActions gmActions; /// what GM commands do to the player who typed them or names: levels, skills, items, spells, saves, world texts (`dmangos.world.gm.actions`)
     GmTargets asGmTarget; /// the player as a GM command's target: kicked, banned, summoned, revived, renamed (`dmangos.world.gm.targets`)
     Chat chat; /// chat: messages, emotes, whispers, being away, the who list (`dmangos.world.social.chathandlers`)
@@ -353,6 +354,9 @@ final class Character : OnlinePlayer, Looter
         chat = new Chat(this, cluster, context, env, groups, players);
         asGmTarget = new GmTargets(this, cluster, context, players);
         gmActions = new GmActions(this, context, env, groups, talents);
+        spellbook = new imported!"dmangos.world.character.spellbook".Spellbook(this, () => player, env,
+            () => context.creationSettings, &context.nextItemGuid, () => flushPlayerChanges(),
+            (uint spell) => npcs.isPrimaryProfessionFirstRank(spell));
         commands = new Commands(this, env);
         honor = new Honor(this, env, groups, players);
         guild = new Guilding(this, cluster, context, env, ids, players);

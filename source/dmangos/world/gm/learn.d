@@ -197,7 +197,7 @@ bool handleLearnCommand(Character gm, string spellOrAll)
         gm.redSystemMessage(target.player.data.name ~ " already knows that spell.");
         return true;
     }
-    target.gmActions.learn(spell);
+    target.spellbook.learn(spell);
     gm.gmLog(format!"taught %s spell %u"(target.player.data.name, spell));
     target.blueSystemMessage(format!"%s taught you spell %u."(gm.player.data.name, spell));
     gm.greenSystemMessage(format!"Taught %s spell %u."(target.player.data.name, spell));
@@ -209,7 +209,7 @@ void learnAllSpells(Character gm, Character target)
 {
     const classId = target.player.data.classId, race = target.player.data.race;
     foreach (spell; classId < classSpells.length ? classSpells[classId] : null)
-        target.gmActions.learn(spell); // spells 1.12 does not have are skipped
+        target.spellbook.learn(spell); // spells 1.12 does not have are skipped
     const(uint[][]) raceSpells = classId == PlayerClass.paladin ? paladinRaceSpells
         : classId == PlayerClass.priest ? priestRaceSpells
         : classId == PlayerClass.mage ? mageRaceSpells
@@ -217,7 +217,7 @@ void learnAllSpells(Character gm, Character target)
         : null;
     if (race < raceSpells.length)
         foreach (spell; raceSpells[race])
-            target.gmActions.learn(spell);
+            target.spellbook.learn(spell);
 }
 
 
@@ -240,7 +240,7 @@ private size_t teachSkillLine(Character gm, Character target, uint skill, uint v
     foreach (ref ability; gm.env.clientData.skillLineAbilities.rows)
         if (ability.skillId == skill && (!ability.raceMask || (ability.raceMask & raceBit))
             && (!ability.classMask || (ability.classMask & classBit)))
-            taught += target.gmActions.learn(ability.spellId);
+            taught += target.spellbook.learn(ability.spellId);
     return taught;
 }
 
@@ -342,7 +342,7 @@ bool handleLearnTalentsCommand(Character gm)
             if (rank)
                 top = rank;
         if (top)
-            taught += target.gmActions.learn(top);
+            taught += target.spellbook.learn(top);
     }
     gm.greenSystemMessage(format!"%s learned %s talent(s)."(target.player.data.name, taught));
     if (target !is gm)

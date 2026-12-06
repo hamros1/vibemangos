@@ -1,0 +1,151 @@
+/**
+ * The player's spellbook: a spell learned or forgotten, the one way trainers, talents, pets' teaching, spell
+ * effects, scripts and GM commands all go. Each tells the client, saves the row and keeps the player's record of
+ * changed rows; a primary profession's first rank takes or gives back a free profession slot (`Player::learnSpell`,
+ * `Player::removeSpell`). A trainer's lesson (`learnInWorld`) also learns what comes with the spell (its skill,
+ * the ranks it replaces: `CharacterBuilder.learnInWorld`).
+ *
+ * It holds no `Character`: the player in its online role (its replies, security and staff access), the player's
+ * record, the world's data and database, and what the character binds for it at construction.
+ */
+module dmangos.world.character.spellbook;
+
+/// See the module documentation.
+final class Spellbook
+{
+    import dmangos.world.character.player : Player;
+    import dmangos.world.character.playercreate : CreationSettings;
+    import dmangos.world.core.online : OnlinePlayer;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
+
+    private OnlinePlayer me;
+    private Player delegate() player;              // the player's record (while in the world)
+    private WorldEnvironment env;
+    private CreationSettings delegate() settings;  // the world's character creation settings
+    private uint delegate() nextItemGuid;         // (a lesson's builder can make items)
+    private void delegate() flush;                 // the player's changed fields sent
+    private bool delegate(uint) primaryProfession; // whether a spell is a primary profession's first rank
+
+    ///
+    this(OnlinePlayer me, Player delegate() player, WorldEnvironment env, CreationSettings delegate() settings,
+        uint delegate() nextItemGuid, void delegate() flush, bool delegate(uint) primaryProfession)
+    {
+        this.me = me;
+        this.player = player;
+        this.env = env;
+        this.settings = settings;
+        this.nextItemGuid = nextItemGuid;
+        this.flush = flush;
+        this.primaryProfession = primaryProfession;
+    }
+
+    import dmangos.world.character.playercreate : NewSkill, NewSpell;
+    import dmangos.world.objects.updatefields;
+
+    private void send(T)(auto ref const T message)
+    {
+        me.deliver(imported!"dmangos.protocol.packet".packet(message));
+    }
+
+package(dmangos.world):
+    /// A spell learned (alone): the spellbook, `SMSG_LEARNED_SPELL`, and `character_spell`; false if it was known
+    /// or there is no such spell.
+    bool learn(uint spell)
+    {
+        import dmangos.protocol.spell : ServerLearnedSpell;
+
+        auto p = player();
+        if (p.knowsSpell(spell) || env.worldData.spells.spell(spell) is null)
+            return false;
+        p.spells ~= spell;
+        send(ServerLearnedSpell(spell));
+        env.worldDatabase.saveSpell(p.data.guid, spell, true, false);
+        p.recordSpellRow(NewSpell(spell, true, false));
+        const free = p.values.get!PLAYER_CHARACTER_POINTS2;
+        if (free && primaryProfession(spell))
+            p.values.set!PLAYER_CHARACTER_POINTS2(free - 1);
+        return true;
+    }
+
+    /// A spell forgotten; false if it was not known. A spell taught by default comes back at the next login.
+    bool unlearn(uint spell)
+    {
+        import std.algorithm.mutation : remove;
+        import dmangos.protocol.spell : ServerRemovedSpell;
+
+        auto p = player();
+        if (!p.knowsSpell(spell))
+            return false;
+        p.spells = p.spells.remove!(id => id == spell);
+        send(ServerRemovedSpell(cast(typeof(ServerRemovedSpell.spell)) spell));
+        env.worldDatabase.deleteSpell(p.data.guid, spell);
+        p.forgetSpellRow(spell);
+        // A primary profession forgotten gives its slot back, up to the most.
+        if (primaryProfession(spell))
+        {
+            const s = settings();
+            const most = cast(uint) me.security < s.gmIgnoreMaxPrimarySkills ? s.maxPrimaryTradeSkill : 10;
+            const free = p.values.get!PLAYER_CHARACTER_POINTS2 + 1;
+            if (free <= most)
+                p.values.set!PLAYER_CHARACTER_POINTS2(free);
+        }
+        return true;
+    }
+
+    /**
+     * A trainer's lesson: the spell and what comes with it are learned, the client is told, and the spells and
+     * skills saved.
+     */
+    void learnInWorld(uint spell)
+    {
+        import dmangos.protocol.item : ServerSetProficiency;
+        import dmangos.protocol.spell : ServerLearnedSpell, ServerSupercededSpell;
+        import dmangos.world.character.playercreate : CharacterBuilder, KnownAbilities, LearnEvent;
+
+        auto p = player();
+        NewSkill[] currentSkills;
+        foreach (skill; p.skillList)
+            currentSkills ~= NewSkill(skill[0], skill[1], skill[2]);
+        KnownAbilities loaded;
+        auto builder = new CharacterBuilder(env.worldData, env.clientData, settings(), nextItemGuid);
+        if (!builder.loadAbilities(p.data.race, p.data.classId, p.data.level, me.security, currentSkills,
+            p.data.spells, loaded))
+            return;
+        const result = builder.learnInWorld(spell);
+
+        foreach (event; result.events)
+            final switch (event.kind)
+            {
+            case LearnEvent.Kind.learned:
+                send(ServerLearnedSpell(event.spell));
+                break;
+            case LearnEvent.Kind.superseded:
+                send(ServerSupercededSpell(cast(ushort) event.spell, cast(ushort) event.newSpell));
+                break;
+            }
+        const guid = p.data.guid;
+        foreach (row; result.savedSpells)
+        {
+            env.worldDatabase.saveSpell(guid, row.spell, row.active, row.disabled);
+            p.recordSpellRow(row);
+        }
+        foreach (id; result.removedSpells)
+        {
+            env.worldDatabase.deleteSpell(guid, id);
+            p.forgetSpellRow(id);
+        }
+        foreach (row; result.savedSkills)
+        {
+            env.worldDatabase.saveSkill(guid, row.skill, row.value, row.max);
+            p.recordSkillRow(row);
+        }
+        if (p.applyAbilities(result.abilities, env.worldData, env.clientData))
+        {
+            send(ServerSetProficiency(2, p.proficiency[0])); // ITEM_CLASS_WEAPON
+            send(ServerSetProficiency(4, p.proficiency[1])); // ITEM_CLASS_ARMOR
+        }
+        if (me.allowsStaff("staff.support"))
+            p.learnGmLanguages();
+        flush();
+    }
+}

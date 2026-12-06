@@ -4,7 +4,7 @@ world/character/environment.d 1 terrain
 world/character/exploration.d 3 channelCommand terrain weather
 world/character/itemhandlers.d 1 postOffice
 world/character/loothandlers.d 2 map worldData
-world/character/package.d 4 groupViewerFaction guildWriter npcFor writeGmLog | wiring accounts battlegrounds calendar channelCommand cluster creatureFactory deadCreatures dungeons fleet groupRelay groups invasionHere npcFor postOffice remoteSpells scripts services spawnEditor summonCreature tickets worldPvp
+world/character/package.d 4 groupViewerFaction guildWriter npcFor writeGmLog | wiring accounts battlegrounds calendar channelCommand cluster creationSettings creatureFactory deadCreatures dungeons fleet groupRelay groups invasionHere nextItemGuid npcFor postOffice remoteSpells scripts services spawnEditor summonCreature tickets worldPvp
 world/character/questhandlers.d 5 calendar deliverTo npcFor objectScripts postOffice
 world/character/teleport.d 1 playerRelay
 world/cluster/battlegroup.d 3 battlegrounds config existingMap
@@ -21,7 +21,7 @@ world/creatures/casting.d 5 canWrite cluster remoteSpells scriptTargetExclusions
 world/creatures/creature.d 1 fleet
 world/creatures/deaths.d 23 battlegrounds calendar cantSpawnWhileBossDead cluster creatureFactory creaturePools creatureSpawnOf deadCreatures dungeons existingMap indexSpawns instanceScripts links loans migrants objectRespawns onlinePlayer recovery rerolledBack respawnInCopy spawnIndex spawnRandom worldScripts
 world/creatures/linking.d 5 creatureSpawnOf dungeons map respawnInCopy respawnSpawnNow
-world/creatures/npchandlers.d 2 creationSettings npcFor
+world/creatures/npchandlers.d 1 npcFor
 world/creatures/pethandlers.d 3 makePetCreature migrants settleWrites
 world/creatures/procs.d 5 clientData cluster remoteSpells settings worldData
 world/creatures/scripthost.d 2 invasionHere services
@@ -30,7 +30,7 @@ world/events/scourge.d 3 calendar online services
 world/events/wareffort.d 4 calendar map online services
 world/events/weatherservice.d 5 clock data online services unixTime | wiring data
 world/events/worldpvp.d 6 existingMap map onlinePlayers services startScript worldPvpSpawnsChanged
-world/gm/actions.d 3 creationSettings templateLetter toEveryone
+world/gm/actions.d 2 templateLetter toEveryone
 world/gm/admin.d 10 accounts config configPath creationSettings remotePlayers respawnSoon sessions settleWrites shutdown spawnEditor
 world/gm/guild.d 1 guilds
 world/gm/help.d 3 remotePlayers sessions startTime

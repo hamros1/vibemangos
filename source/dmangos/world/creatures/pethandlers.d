@@ -687,7 +687,7 @@ final class Pets
             if (teaches && state.type == PetType.hunter && !me.player.knowsSpell(id))
             {
                 if (taught.isPassive)
-                    me.gmActions.learn(id);
+                    me.spellbook.learn(id);
                 else
                     setTeachSpell(state, learned, id);
             }
@@ -797,7 +797,7 @@ final class Pets
             {
                 if (uniform(0, 100, me.map.random) >= 10)
                     return;
-                me.gmActions.learn(p[1]);
+                me.spellbook.learn(p[1]);
                 setTeachSpell(state, spell, 0);
                 write(PetSlot.current);
                 return;

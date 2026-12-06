@@ -391,7 +391,7 @@ bool handleUnlearnCommand(Character gm, uint spellId = 0)
     }
     target.greenSystemMessage(format!"Removed spell %u."(spellId));
     gm.greenSystemMessage(format!"Removed spell %u from %s."(spellId, target.player.data.name));
-    target.gmActions.unlearn(spellId);
+    target.spellbook.unlearn(spellId);
     return true;
 }
 
