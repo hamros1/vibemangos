@@ -37,6 +37,18 @@ import dmangos.world.objects : HighGuid, makeGuid, temporaryCounterStart;
 import dmangos.world.character.quests : AreaSpell, QuestData, QuestPhaseState, QuestSpawnPhase;
 import dmangos.world.spells : SpellData;
 
+/// 3.3.5a's reward of an achievement (`achievement_reward`): its title (`CharTitles.dbc`), by side, and its letter:
+/// an item from creature `sender` with its subject and text, or a `MailTemplate.dbc` letter.
+struct AchievementReward
+{
+    uint[2] titles; /// the Alliance's, the Horde's
+    uint item;
+    uint sender;
+    string subject;
+    string body;
+    uint mailTemplate;
+}
+
 /// 3.3.5a's area of a quest on the world map (`quest_poi`): its objective (-1 where it is handed in), where, and its
 /// outline in world coordinates (`quest_poi_point`).
 struct QuestPoi
@@ -739,6 +751,7 @@ final class WorldData
     bool[uint] prismaticEnchantments;               /// 3.3.5a: the enchantments that add a socket (type 8)
     uint[3][][uint] spellClicks;                    /// `spell_click`, by creature: spell, cast flags, user type
     QuestPoi[][uint] questPois;                     /// 3.3.5a's `quest_poi` with its points, by quest
+    AchievementReward[uint] achievementRewards;     /// 3.3.5a's `achievement_reward`, by achievement
     WaypointStore waypoints;                        /// `creature_movement` and `creature_movement_template`
     PoolChooser pools;                              /// `pool_*`: which pooled spawns are up now (null: none pooled)
     EventAiData eventAi;                            /// `creature_ai_scripts`, by creature entry
@@ -1851,10 +1864,21 @@ final class WorldData
         }
     }
 
+    /// 3.3.5a's `achievement_reward`.
+    void loadAchievementRewards(MySqlConnection world)
+    {
+        static if (imported!"dmangos.clientversion".isWotlk)
+            foreach (row; world.query!("SELECT achievement_id, title_alliance, title_horde, item_id, sender, subject, "
+                    ~ "IFNULL(body, ''), mail_template_id FROM achievement_reward")())
+                achievementRewards[row.get!uint(0)] = AchievementReward([row.get!uint(1), row.get!uint(2)],
+                    row.get!uint(3), row.get!uint(4), row.get!string(5), row.get!string(6), row.get!uint(7));
+    }
+
     /// `spell_click`: what clicking a creature casts; and 3.3.5a's quest map areas (`loadQuestPois`).
     void loadSpellClicks(MySqlConnection world)
     {
         loadQuestPois(world);
+        loadAchievementRewards(world);
         foreach (row; world.query!"SELECT creature_def_id, spell_id, cast_flags, user_type FROM spell_click"())
             spellClicks.require(row.get!uint(0), null) ~= [row.get!uint(1), row.get!uint(2), row.get!uint(3)];
     }

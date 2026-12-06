@@ -1195,6 +1195,9 @@ final class CharacterStatements
                 ~ "raid_difficulty TINYINT UNSIGNED NOT NULL DEFAULT 0")();
             characters.execute!("ALTER TABLE `groups` ADD COLUMN IF NOT EXISTS "
                 ~ "raid_difficulty TINYINT UNSIGNED NOT NULL DEFAULT 0")();
+            // 3.3.5a's titles past bit 63 (`CharTitles.dbc` bit indexes to 191: `PLAYER__FIELD_KNOWN_TITLES`' six words)
+            characters.execute!("ALTER TABLE characters ADD COLUMN IF NOT EXISTS known_titles_2 BIGINT UNSIGNED NOT NULL "
+                ~ "DEFAULT 0, ADD COLUMN IF NOT EXISTS known_titles_3 BIGINT UNSIGNED NOT NULL DEFAULT 0")();
         }
     }
 
@@ -1388,6 +1391,10 @@ final class CharacterStatements
             const r = columns[0];
             found.columns = HonorColumns(r.get!uint(0), r.get!uint(1), r.get!float(2), r.get!int(3), r.get!int(4),
                 r.get!uint(5), r.get!uint(6), r.get!ulong(7), r.get!uint(8));
+            static if (imported!"dmangos.clientversion".isWotlk)
+                foreach (more; characters.query!"SELECT known_titles_2, known_titles_3 FROM characters WHERE guid = ?"(
+                        player))
+                    found.columns.moreTitles = [more.get!ulong(0), more.get!ulong(1)];
         }
         foreach (row; characters.query!"SELECT victim_type, victim, honor, date, type FROM character_honor_cp WHERE guid = ?"(player))
             found.points ~= HonorPointRecord(cast(ubyte) row.get!uint(0), row.get!uint(1), row.get!float(2),
@@ -1455,6 +1462,9 @@ final class CharacterStatements
                 characters.execute!("UPDATE characters SET honor_currency = ?, arena_currency = ?, known_titles = ?, "
                     ~ "chosen_title = ? WHERE guid = ?")(c.honorCurrency, c.arenaCurrency, c.knownTitles, c.chosenTitle,
                     player);
+            static if (imported!"dmangos.clientversion".isWotlk)
+                characters.execute!"UPDATE characters SET known_titles_2 = ?, known_titles_3 = ? WHERE guid = ?"(
+                    c.moreTitles[0], c.moreTitles[1], player);
             foreach (ref p; added)
                 characters.execute!("INSERT INTO character_honor_cp (guid, victim_type, victim, honor, date, type) "
                     ~ "VALUES (?, ?, ?, ?, ?, ?)")(player, p.victimType, p.victim, p.honor, p.date, p.type);

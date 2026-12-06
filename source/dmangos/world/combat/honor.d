@@ -574,12 +574,33 @@ final class Honor
     /// ditto
     package(dmangos.world) @property uint arenaCurrency() const { return honorStored.arenaCurrency; }
 
+    /// The titles' bits there are: 2.4.3's 64; 3.3.5a's 192 (`PLAYER__FIELD_KNOWN_TITLES`' six words).
+    enum uint titleBits = imported!"dmangos.clientversion".isWotlk ? 192 : 64;
+
+    /// Whether the title of bit `bitIndex` is known.
+    package(dmangos.world) bool knowsTitle(uint bitIndex) const
+    {
+        if (bitIndex >= titleBits)
+            return false;
+        const word = bitIndex < 64 ? honorStored.knownTitles : honorStored.moreTitles[bitIndex / 64 - 1];
+        return (word & (1UL << (bitIndex % 64))) != 0;
+    }
+
+    private void setTitleBit(uint bitIndex, bool known)
+    {
+        auto word = bitIndex < 64 ? &honorStored.knownTitles : &honorStored.moreTitles[bitIndex / 64 - 1];
+        if (known)
+            *word |= 1UL << (bitIndex % 64);
+        else
+            *word &= ~(1UL << (bitIndex % 64));
+    }
+
     /// 2.4.3: the title of bit `bitIndex` (`CharTitles.dbc`) learned: known, and the client told.
     package(dmangos.world) void learnTitle(uint bitIndex)
     {
-        if (bitIndex == 0 || bitIndex >= 64 || (honorStored.knownTitles & (1UL << bitIndex)))
+        if (bitIndex == 0 || bitIndex >= titleBits || knowsTitle(bitIndex))
             return;
-        honorStored.knownTitles |= 1UL << bitIndex;
+        setTitleBit(bitIndex, true);
         me.deliver(imported!"dmangos.protocol.login".titleEarned(bitIndex, true));
         update();
     }
@@ -587,9 +608,9 @@ final class Honor
     /// 2.4.3: the title of bit `bitIndex` forgotten (and no longer shown); false if it was not known.
     package(dmangos.world) bool forgetTitle(uint bitIndex)
     {
-        if (bitIndex == 0 || bitIndex >= 64 || !(honorStored.knownTitles & (1UL << bitIndex)))
+        if (bitIndex == 0 || !knowsTitle(bitIndex))
             return false;
-        honorStored.knownTitles &= ~(1UL << bitIndex);
+        setTitleBit(bitIndex, false);
         if (honorStored.chosenTitle == bitIndex)
             honorStored.chosenTitle = 0;
         me.deliver(imported!"dmangos.protocol.login".titleEarned(bitIndex, false));
@@ -600,7 +621,7 @@ final class Honor
     /// 2.4.3: the title of bit `bitIndex` shown (0: none); false if it is not known.
     package(dmangos.world) bool showTitle(uint bitIndex)
     {
-        if (bitIndex >= 64 || (bitIndex && !(honorStored.knownTitles & (1UL << bitIndex))))
+        if (bitIndex >= titleBits || (bitIndex && !knowsTitle(bitIndex)))
             return false;
         honorStored.chosenTitle = bitIndex;
         update();
@@ -617,7 +638,7 @@ final class Honor
     void handleSetTitle(const imported!"dmangos.protocol.packet".ClientWord request)
     {
         const bit = cast(int) request.value;
-        honorStored.chosenTitle = bit > 0 && bit < 64 && (honorStored.knownTitles & (1UL << bit)) ? bit : 0;
+        honorStored.chosenTitle = bit > 0 && knowsTitle(bit) ? bit : 0;
         update();
     }
 
@@ -761,6 +782,9 @@ final class Honor
             if (const bit = rankTitleBit(cast(ubyte) honorStored.highestRank, horde))
                 honorStored.knownTitles |= 1UL << bit;
             v.set!PLAYER__FIELD_KNOWN_TITLES(honorStored.knownTitles);
+            static if (imported!"dmangos.clientversion".isWotlk)
+                foreach (k, more; honorStored.moreTitles)
+                    v.set!PLAYER__FIELD_KNOWN_TITLES(k + 1, more);
             v.set!PLAYER_CHOSEN_TITLE(honorStored.chosenTitle);
             me.flushPlayerChanges();
             return;

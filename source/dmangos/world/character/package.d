@@ -332,7 +332,8 @@ final class Character : OnlinePlayer, Looter
         reputations = new Reputations(this, context);
         achievements = new imported!"dmangos.world.character.achievements".Achievements(env, () => player,
             (imported!"dmangos.protocol.packet".Packet p) => deliver(p),
-            (imported!"dmangos.protocol.packet".Packet p) { if (map !is null) map.sendToWatchers(this, p, true); });
+            (imported!"dmangos.protocol.packet".Packet p) { if (map !is null) map.sendToWatchers(this, p, true); },
+            &achievementReward);
         auctioneer = new Auctioneer(this, context, context.postOffice, context, &ids.nextMailId);
         mailbox = new Mailbox(this, context, context.postOffice, &ids.nextMailId);
         surroundings = new Surroundings(this, context, context, fleet, groups);
@@ -908,6 +909,50 @@ final class Character : OnlinePlayer, Looter
             npcs.sendScriptGossip(npc, textId, options, withQuests);
     }
 
+
+    /// 3.3.5a: an achievement's reward (`achievement_reward`): its title, of the player's side, and its letter (an
+    /// item with its sender's subject and text, or a `MailTemplate.dbc` letter).
+    private void achievementReward(uint achievement)
+    {
+        static if (imported!"dmangos.clientversion".isWotlk)
+        {
+            import dmangos.world.character.inventory : Item;
+            import dmangos.world.data.clientdata : Team;
+            import dmangos.world.data.database : MailItem, MailRecord;
+
+            const reward = achievement in env.worldData.achievementRewards;
+            if (reward is null || player is null)
+                return;
+            const horde = env.clientData.teamForRace(player.data.race) == Team.horde;
+            if (const title = reward.titles[horde ? 1 : 0])
+                if (const row = env.clientData.charTitles.lookup(title))
+                    honor.learnTitle(row.bitIndex);
+            const proto = reward.item in env.worldData.items;
+            if (proto is null && !reward.mailTemplate)
+                return;
+            // (a `MailTemplate.dbc` letter: its text the client's; the items of its mail loot not yet)
+            enum ubyte mailCreature = 3;
+            MailRecord mail;
+            mail.messageType = mailCreature;
+            mail.sender = reward.sender;
+            mail.receiver = player.data.guid;
+            mail.templateId = reward.mailTemplate;
+            mail.subject = reward.subject;
+            if (reward.body.length)
+            {
+                mail.itemTextId = ids.nextMailId();
+                env.worldDatabase.saveItemText(mail.itemTextId, reward.body);
+            }
+            if (proto !is null)
+            {
+                auto item = new Item(ids.nextItemGuid(), proto, player.guid);
+                const record = item.record;
+                env.worldDatabase.saveLooseItem(record, player.data.guid);
+                mail.items ~= MailItem(record.guid, record.entry);
+            }
+            mailbox.postMail(mail, 0);
+        }
+    }
 
     /// See `UnitRef`.
     void killCreditFrom(uint entry, ulong creature)

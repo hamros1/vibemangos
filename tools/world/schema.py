@@ -111,6 +111,17 @@ TABLES = [
         dict(name='priority', sql='int(10) unsigned', key=False, default='0', null=False, src=['Priority']),
         dict(name='flags', sql='int(10) unsigned', key=False, default='0', null=False, src=['Flags']),
     ]),
+    dict(name='achievement_reward', upstream='trinity_achievement_reward', since=21, columns=[
+        dict(name='achievement_id', sql='int(10) unsigned', key=True, default=None, null=False, src=['ID']),
+        dict(name='title_alliance', sql='int(10) unsigned', key=False, default='0', null=False, src=['TitleA']),
+        dict(name='title_horde', sql='int(10) unsigned', key=False, default='0', null=False, src=['TitleH']),
+        dict(name='item_id', sql='int(10) unsigned', key=False, default='0', null=False, src=['ItemID']),
+        dict(name='sender', sql='int(10) unsigned', key=False, default='0', null=False, src=['Sender']),
+        dict(name='subject', sql='varchar(255)', key=False, default="''", null=False, src=['Subject'],
+             expr="IFNULL(`Subject`, '')"),
+        dict(name='body', sql='text', key=False, default=None, null=True, src=['Body']),
+        dict(name='mail_template_id', sql='int(10) unsigned', key=False, default='0', null=False, src=['MailTemplateID']),
+    ]),
     dict(name='quest_poi_point', upstream='trinity_quest_poi_points', since=19, columns=[
         dict(name='quest_id', sql='int(10) unsigned', key=True, default=None, null=False, src=['QuestID']),
         dict(name='poi_id', sql='int(10) unsigned', key=True, default=None, null=False, src=['Idx1']),
