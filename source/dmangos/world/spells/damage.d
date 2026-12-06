@@ -61,6 +61,27 @@ float directCoefficient(ref Caster caster, const(SpellInfo)* spell, bool heal)
 }
 
 /**
+ * A spell that crits for sure: 3.3.5a's Lava Burst at a target with the caster's Flame Shock ("If your Flame Shock is
+ * on the target, Lava Burst will deal a critical strike": its tooltip).
+ */
+private bool surelyCrits(const ref SpellInfo spell, const(imported!"dmangos.world.spells.auras".AuraSet)* victimAuras,
+    ulong caster)
+{
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        enum uint shaman = 11;
+        enum ulong flameShock = 0x1000_0000, lavaBurst = 0x1000_0000_0000; // (its second word's 0x1000)
+        if (victimAuras is null || spell.casting.spellFamilyName != shaman || !(spell.casting.spellFamilyFlags & lavaBurst))
+            return false;
+        foreach (aura; victimAuras.list)
+            if (aura.caster == caster && aura.spell.casting.spellFamilyName == shaman
+                    && (aura.spell.casting.spellFamilyFlags & flameShock))
+                return true;
+    }
+    return false;
+}
+
+/**
  * The damage bonus of a direct spell: the caster's spell power for the spell's school times its damage effect's
  * coefficient (`bonusCoefficient`). Physical spells get none.
  */
@@ -183,7 +204,8 @@ uint spellDamage(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uin
         else
             enum periodicCrits = false;
         crit = (!how.periodic || periodicCrits) && !(spell.attributesEx2 & spellAttrEx2CantCrit)
-            && uniform01(map.random) * 100 < caster.critChance(spell, victim) + victimCrit - resilience; // (a weapon's has the victim's in it)
+            && (uniform01(map.random) * 100 < caster.critChance(spell, victim) + victimCrit - resilience // (a weapon's has the victim's in it)
+                || surelyCrits(*spell, victimAuras, caster.guid));
         if (crit)
         {
             // (2.4.3's `MOD_ATTACKER_SPELL_CRIT_DAMAGE`, 205: a spell's crit on the target that percent more, by school)
