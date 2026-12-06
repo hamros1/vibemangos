@@ -335,8 +335,8 @@ final class ObjectScripts
             const zone = t.zoneAndArea(p.x, p.y, p.z)[0];
             const message = chatPacket(ChatType.CHAT_MSG_BG_SYSTEM_NEUTRAL, Language.LANG_UNIVERSAL, 0, said.text(false));
             foreach (player; world.online.values) // those this node simulates (a zone across nodes: each node's own)
-                if (player.character !is null && player.character.data.map == map.id
-                        && player.character.data.zone == zone)
+                if (player.character !is null && player.character.mapId == map.id
+                        && player.character.zone == zone)
                     player.deliver(message);
             return ActionResult.ok;
         }

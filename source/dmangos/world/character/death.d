@@ -226,7 +226,7 @@ package(dmangos.world):
         else if (me.player.deathState == DeathState.ghost)
         {
             if (reader.read!bool)
-                corpse = new Corpse(me.player.data.guid, reader);
+                corpse = new Corpse(me.player.lowGuid, reader);
             me.player.values.set!UNIT_FIELD_HEALTH(1u);
             setGhostAppearance(true);
         }
@@ -256,13 +256,13 @@ package(dmangos.world):
     /// On a dungeon, raid or battleground map.
     private bool inInstance()
     {
-        const entry = env.clientData.maps.lookup(me.player.data.map);
+        const entry = env.clientData.maps.lookup(me.player.mapId);
         return entry !is null && (entry.isDungeon || entry.isBattleground);
     }
 
     package(dmangos.world) void playerDied(bool byCreature)
     {
-        info!"%s: '%s' died"(me.remoteAddress, me.player.data.name);
+        info!"%s: '%s' died"(me.remoteAddress, me.player.name);
         // A way back of its own (a Soulstone, Reincarnation): the client offers it while it lies dead.
         me.player.values.set!PLAYER_SELF_RES_SPELL(selfResurrectionSpell());
         me.pets.onLeave(); // the pet goes with its owner's death, and comes back with its life
@@ -328,7 +328,7 @@ package(dmangos.world):
             corpse.values.clearChanges();
         }
         me.map.addObject(corpse);
-        auto record = CorpseRecord(me.player.data.guid, corpse.at.x, corpse.at.y, corpse.at.z, corpse.at.orientation,
+        auto record = CorpseRecord(me.player.lowGuid, corpse.at.x, corpse.at.y, corpse.at.z, corpse.at.orientation,
             corpse.map, corpse.ghostTime, cast(ubyte) corpse.type);
         env.worldDatabase.saveCorpse(record);
         me.player.values.set!UNIT_FIELD_HEALTH(1u);
@@ -354,11 +354,11 @@ package(dmangos.world):
     package(dmangos.world) void repopAtGraveyard()
     {
         const at = me.player.position;
-        uint[2] zoneAndArea = [me.player.data.zone, me.player.area];
+        uint[2] zoneAndArea = [me.player.zone, me.player.area];
         me.explorer.serverZoneAndArea(zoneAndArea);
         auto grave = me.zonePvp.graveyard(zoneAndArea[1]);
         if (grave is null)
-            grave = closestGraveyard(env.worldData, env.clientData, me.player.data.map, at, teamId,
+            grave = closestGraveyard(env.worldData, env.clientData, me.player.mapId, at, teamId,
                 zoneAndArea[0], zoneAndArea[1], me.battlefield.battlegroundGraveyards());
         deathTimer = 0;
         if (grave !is null)
@@ -376,7 +376,7 @@ package(dmangos.world):
     /// The player's team as `game_graveyard_zone` knows it.
     @property uint teamId()
     {
-        return env.clientData.teamForRace(me.player.data.race) == imported!"dmangos.world.data.clientdata".Team.horde ? hordeTeamFaction : allianceTeamFaction;
+        return env.clientData.teamForRace(me.player.race) == imported!"dmangos.world.data.clientdata".Team.horde ? hordeTeamFaction : allianceTeamFaction;
     }
 
     /**
@@ -395,7 +395,7 @@ package(dmangos.world):
     {
         enum uint wispDisplay = 1825; // creature 12861, the wisp of spell 20584's transform
         enum ubyte raceNightElf = 4;
-        const wisp = me.player.data.race == raceNightElf;
+        const wisp = me.player.race == raceNightElf;
         const flags = me.player.values.get!PLAYER_FLAGS;
         me.player.values.set!PLAYER_FLAGS(on ? flags | PlayerFlags.ghost : flags & ~PlayerFlags.ghost);
         if (wisp)
@@ -411,7 +411,7 @@ package(dmangos.world):
         const now = env.unixTime;
         if (corpse.ghostTime + corpseReclaimDelay(me.player.data.deathExpireTime, corpse.ghostTime) > now)
             return;
-        if (corpse.map != me.player.data.map || corpse.instanceId != me.instanceId_)
+        if (corpse.map != me.player.mapId || corpse.instanceId != me.instanceId_)
             return;
         const d = corpse.at, p = me.player.position;
         if (d.distanceSq(p) > corpseReclaimRadius ^^ 2)
@@ -437,7 +437,7 @@ package(dmangos.world):
         if (corpse !is null)
         {
             corpseGrave = closestGraveyard(env.worldData, env.clientData, corpse.map, corpse.at, teamId, 0, 0);
-            ghostGrave = closestGraveyard(env.worldData, env.clientData, me.player.data.map, me.player.position, teamId, 0, 0,
+            ghostGrave = closestGraveyard(env.worldData, env.clientData, me.player.mapId, me.player.position, teamId, 0, 0,
                 me.battlefield.battlegroundGraveyards());
         }
         spawnCorpseBones();
@@ -456,7 +456,7 @@ package(dmangos.world):
 
         enum uint resurrectionSickness = 15007;
         const start = cast(int) env.settings.deathSicknessLevel;
-        const level = cast(int) me.player.data.level;
+        const level = cast(int) me.player.level;
         if (level < start)
             return;
         const spell = env.worldData.spells.spell(resurrectionSickness);
@@ -479,7 +479,7 @@ package(dmangos.world):
             return me.deliver(imported!"dmangos.protocol.death".noCorpse());
         int mapId = corpse.map;
         float x = corpse.at.x, y = corpse.at.y, z = corpse.at.z;
-        if (corpse.map != me.player.data.map)
+        if (corpse.map != me.player.mapId)
             if (const entrance = corpse.map in env.worldData.ghostEntrances)
                 if (entrance.map >= 0)
                 {
@@ -551,7 +551,7 @@ package(dmangos.world):
         enum uint selfResurrectEffect = 94;
         foreach (i; 0 .. 3)
             if (spell.effect[i] == selfResurrectEffect)
-                selfResurrect(spell, i, me.spells.effectMod(spell, i, effectValue(*spell, i, me.player.data.level, uniform01(me.map.random)))); // (Improved Reincarnation)
+                selfResurrect(spell, i, me.spells.effectMod(spell, i, effectValue(*spell, i, me.player.level, uniform01(me.map.random)))); // (Improved Reincarnation)
     }
 
     /// Spell effect 94: the player comes back by itself, with the effect's share (or, negative, amount) of health and mana.
@@ -656,7 +656,7 @@ package(dmangos.world):
             return;
         resurrectBy = 0;
         const health = resurrectHealth, mana = resurrectMana;
-        if (resurrectMap == me.player.data.map)
+        if (resurrectMap == me.player.mapId)
             me.travel.teleportTo(resurrectMap, Position(resurrectAt.x, resurrectAt.y, resurrectAt.z, me.player.position.orientation));
         bringBack(0);
         ref v = me.player.values;
@@ -692,7 +692,7 @@ package(dmangos.world):
         me.pets.onArrival();
         if (auto group = groups.of(me.player.guid))
             group.updatePlayerOutOfRange(me, GroupUpdate.status | GroupUpdate.currentHealth | GroupUpdate.currentPower);
-        info!"%s: '%s' came back to life"(me.remoteAddress, me.player.data.name);
+        info!"%s: '%s' came back to life"(me.remoteAddress, me.player.name);
     }
 
     /**
@@ -713,7 +713,7 @@ package(dmangos.world):
             there.addObject(bones);
             context.bonesLeft(there, bones);
         }
-        env.worldDatabase.deleteCorpse(me.player.data.guid);
+        env.worldDatabase.deleteCorpse(me.player.lowGuid);
         corpse = null;
         me.gmActions.savePlayer();
         return bones;
@@ -764,7 +764,7 @@ package(dmangos.world):
                     loot.fill(template_, env.worldData.loot, env.worldData.items, looter.map.random, (uint) => true,
                         (ulong, item) => true);
         // "lvl10: ~6copper, lvl70: ~9silver"
-        loot.gold = cast(uint)(uniform(50, 151) * 0.016f * ((cast(float) me.player.data.level) / 5.76f) ^^ 2.5f);
+        loot.gold = cast(uint)(uniform(50, 151) * 0.016f * ((cast(float) me.player.level) / 5.76f) ^^ 2.5f);
         auto there = looter.map;
         loot.changed = () => there.flushObjectChanges(bones);
         bones.loot = loot;
@@ -793,7 +793,7 @@ package(dmangos.world):
     {
         if (!(me.player.data.playerFlags & PlayerFlags.ghost))
             return;
-        const saved = env.worldDatabase.loadCorpse(me.player.data.guid);
+        const saved = env.worldDatabase.loadCorpse(me.player.lowGuid);
         if (saved.isNull)
         {
             // No corpse: nothing to come back to, so rather than a ghost without one, back to life.
@@ -803,7 +803,7 @@ package(dmangos.world):
         me.player.deathState = DeathState.ghost;
         const c = saved.get;
         corpse = new Corpse(me.player, cast(CorpseType) c.type, c.time, c.map, Position(c.x, c.y, c.z, c.orientation));
-        if (c.map == me.player.data.map)
+        if (c.map == me.player.mapId)
             me.map.addObject(corpse);
         else
             maps.map(c.map).addObject(corpse);
@@ -821,9 +821,9 @@ package(dmangos.world):
             return;
         buildPlayerRepop();
         const at = me.player.position;
-        uint[2] zoneAndArea = [me.player.data.zone, me.player.area];
+        uint[2] zoneAndArea = [me.player.zone, me.player.area];
         me.explorer.serverZoneAndArea(zoneAndArea);
-        if (const grave = closestGraveyard(env.worldData, env.clientData, me.player.data.map, at, teamId,
+        if (const grave = closestGraveyard(env.worldData, env.clientData, me.player.mapId, at, teamId,
                 zoneAndArea[0], zoneAndArea[1], me.battlefield.battlegroundGraveyards()))
         {
             // No teleport while leaving: the save puts the ghost at its graveyard.

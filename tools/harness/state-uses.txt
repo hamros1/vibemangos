@@ -1,0 +1,19 @@
+# Reaches into a player's database row (`player.data.x`) each module may have (tools/harness/state-lint.py): only ever lowered.
+world/character/achievements.d 1
+world/character/death.d 6
+world/character/exploration.d 2
+world/character/homebind.d 1
+world/character/taxihandlers.d 12
+world/character/teleport.d 3
+world/creatures/npchandlers.d 1
+world/data/conditions.d 2
+world/gm/admin.d 4
+world/gm/cheat.d 1
+world/gm/targets.d 1
+world/gm/travel.d 1
+world/instances/battleground.d 2
+world/objects/gameobjecthandlers.d 1
+world/objects/rituals.d 1
+world/session/charscreen.d 3
+world/session/settinghandlers.d 7
+world/spells/spellhandlers.d 1

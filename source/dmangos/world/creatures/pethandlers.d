@@ -245,7 +245,7 @@ final class Pets
     {
         if (!stableSlotsRead)
         {
-            stableSlots_ = env.worldDatabase.loadStableSlots(me.player.data.guid);
+            stableSlots_ = env.worldDatabase.loadStableSlots(me.player.lowGuid);
             stableSlotsRead = true;
         }
         return stableSlots_;
@@ -254,7 +254,7 @@ final class Pets
     /// The saved pets of this player.
     private PetRecord[] savedPets()
     {
-        return env.worldDatabase.loadPets(me.player.data.guid);
+        return env.worldDatabase.loadPets(me.player.lowGuid);
     }
 
     /**
@@ -454,8 +454,8 @@ final class Pets
         }
         // A demon has its master's level; a beast no more than its owner's.
         uint level = r.level;
-        if (r.type == PetType.summon || level > me.player.data.level)
-            level = me.player.data.level;
+        if (r.type == PetType.summon || level > me.player.level)
+            level = me.player.level;
         const savedAuras = env.worldDatabase.loadPetAuras(r.id), savedCooldowns = env.worldDatabase.loadPetCooldowns(r.id);
         auto state = PetState.from(r, me.player.guid);
         auto creature = bring(state, r.entry, r.modelId, level, r.exp, cast(ReactState) r.reactState,
@@ -502,10 +502,10 @@ final class Pets
                 if (other.id == r.id)
                     continue;
                 if (slot >= PetSlot.firstStable && slot <= PetSlot.lastStable && other.slot == slot)
-                    env.worldDatabase.setPetSlot(me.player.data.guid, other.id, PetSlot.notInSlot);
+                    env.worldDatabase.setPetSlot(me.player.lowGuid, other.id, PetSlot.notInSlot);
                 else if (state.type == PetType.hunter && (slot == PetSlot.current || slot > PetSlot.lastStable)
                     && (other.slot == PetSlot.current || other.slot > PetSlot.lastStable))
-                    env.worldDatabase.deletePet(me.player.data.guid, other.id);
+                    env.worldDatabase.deletePet(me.player.lowGuid, other.id);
             }
         env.worldDatabase.savePet(r);
         saveAurasAndCooldowns(r.id);
@@ -584,7 +584,7 @@ final class Pets
             return endCharm();
         auto state = petState();
         if (deleted)
-            env.worldDatabase.deletePet(me.player.data.guid, state.number);
+            env.worldDatabase.deletePet(me.player.lowGuid, state.number);
         else if (save)
             write(slot);
         if (pet_.ai !is null && pet_.alive)
@@ -919,14 +919,14 @@ final class Pets
             auto target = cast(Creature) me.map.findObject(targets.unit);
             if (target is null)
                 return SpellCastResult.badImplicitTargets;
-            if (target.values.get!UNIT_FIELD_LEVEL > me.player.data.level)
+            if (target.values.get!UNIT_FIELD_LEVEL > me.player.level)
                 return SpellCastResult.highLevel;
         }
         foreach (i; 0 .. 3)
         {
             if (spell.effect[i] == summonEffect)
             {
-                if (me.player.data.classId == classHunter)
+                if (me.player.classId == classHunter)
                 {
                     if (pet_ !is null)
                     {
@@ -980,7 +980,7 @@ final class Pets
     /// Creates a normal hunter pet from the template without consuming a world spawn.
     package(dmangos.world) bool createStaffPet(uint entry)
     {
-        if (me.player.data.classId != classHunter || !me.player.alive || pet_ !is null || !env.canWrite())
+        if (me.player.classId != classHunter || !me.player.alive || pet_ !is null || !env.canWrite())
             return false;
         const template_ = entry in env.worldData.creatureTemplates;
         if (template_ is null || !isTameable(*template_))
@@ -1001,7 +1001,7 @@ final class Pets
         state.loyalty = 1;
         state.loyaltyPoints = tamedLoyaltyPoints;
         learnCreateSpells(state, entry);
-        return bring(state, entry, 0, me.player.data.level, 0, ReactState.defensive, 0, 0) !is null;
+        return bring(state, entry, 0, me.player.level, 0, ReactState.defensive, 0, 0) !is null;
     }
 
     /**
@@ -1014,11 +1014,11 @@ final class Pets
         if (beast is null)
             return;
         const gm = me.player.hasFlag(PlayerFlags.gm);
-        if (me.player.data.classId != classHunter && !gm)
+        if (me.player.classId != classHunter && !gm)
             return sendTameFailure(PetTameFailure.unitsCantTame);
         if (beast.petOwner)
             return sendTameFailure(PetTameFailure.creatureAlreadyOwned);
-        if (beast.values.get!UNIT_FIELD_LEVEL > me.player.data.level && !gm)
+        if (beast.values.get!UNIT_FIELD_LEVEL > me.player.level && !gm)
             return sendTameFailure(PetTameFailure.tooHighLevel);
         if (!isTameable(*beast.template_))
             return sendTameFailure(PetTameFailure.notTameable);
@@ -1070,7 +1070,7 @@ final class Pets
     package(dmangos.world) void summonEffect(const(SpellInfo)* spell, size_t i)
     {
         const entry = cast(uint) spell.miscValue[i];
-        if (me.player.data.classId == classHunter || entry == 0)
+        if (me.player.classId == classHunter || entry == 0)
         {
             if (pet_ !is null)
                 return;
@@ -1084,7 +1084,7 @@ final class Pets
         {
             import dmangos.world.spells.casting : duration;
 
-            const timedMs = duration(*spell, env.clientData, me.player.data.level);
+            const timedMs = duration(*spell, env.clientData, me.player.level);
         }
         else
             enum timedMs = 0;
@@ -1109,7 +1109,7 @@ final class Pets
         state.name = env.worldData.pets.generateName(entry, t.name);
         state.bar = ActionBar.initial();
         learnCreateSpells(state, entry);
-        if (bring(state, entry, 0, me.player.data.level, 0, ReactState.defensive, 0, 0) !is null && timedMs > 0)
+        if (bring(state, entry, 0, me.player.level, 0, ReactState.defensive, 0, 0) !is null && timedMs > 0)
             timedLeftMs = timedMs;
     }
 
@@ -1433,7 +1433,7 @@ final class Pets
             return;
         ref v = pet_.values;
         uint level = v.get!UNIT_FIELD_LEVEL;
-        const most = me.player.data.level < env.settings.maxPlayerLevel ? me.player.data.level : env.settings.maxPlayerLevel;
+        const most = me.player.level < env.settings.maxPlayerLevel ? me.player.level : env.settings.maxPlayerLevel;
         if (level < most)
             levelsUp(xp, level, most);
         // Its loyalty, at its owner's level too: experience counts towards the next level; a kill earns a little
@@ -1567,7 +1567,7 @@ final class Pets
                 final switch (uniform(0, 3, me.map.random))
                 {
                 case 0:
-                    imported!"dmangos.log".info!"%s: '%s''s pet ran away"(me.remoteAddress, me.player.data.name);
+                    imported!"dmangos.log".info!"%s: '%s''s pet ran away"(me.remoteAddress, me.player.name);
                     me.deliver(imported!"dmangos.protocol.pet".petBroken());
                     state.loyaltyPoints = 0;
                     return unsummon(0, true);
@@ -1609,7 +1609,7 @@ final class Pets
         auto state = petState();
         state.loyalty = level;
         pet_.values.setByte!UNIT_FIELD_BYTES_1(1, cast(ubyte) level);
-        const ownerLevel = me.player.data.level;
+        const ownerLevel = me.player.level;
         const at = ownerLevel < env.settings.maxPlayerLevel ? ownerLevel : ownerLevel - 1;
         state.xpForNextLoyalty = level >= 6 ? 0
             : (at < env.worldData.xpForNextLevel.length ? env.worldData.xpForNextLevel[at] * 5 / 100 : 0);
@@ -1645,7 +1645,7 @@ final class Pets
     {
         if (pet_ is null || !pet_.alive)
             return;
-        const level = me.player.data.level;
+        const level = me.player.level;
         const petLevel = pet_.values.get!UNIT_FIELD_LEVEL;
         if (petState().type == PetType.summon ? petLevel != level : petLevel > level)
         {
@@ -1753,7 +1753,7 @@ final class Pets
         }
         if (!load(record, false, 0, pet))
             return false;
-        auto aura = makeAura(me.spells.channelSpell, me.player.guid, me.player.data.level, pet.maxDuration, true, pet.amount);
+        auto aura = makeAura(me.spells.channelSpell, me.player.guid, me.player.level, pet.maxDuration, true, pet.amount);
         aura.duration = pet.remaining;
         bool added;
         if (pet_.receiveAura(aura, me.map, added) !is null)
@@ -1885,7 +1885,7 @@ final class Pets
             env.worldDatabase.savePlayerRecovery(progress, state);
         }
         else
-            env.worldDatabase.savePlayerSummons(me.player.data.guid, state);
+            env.worldDatabase.savePlayerSummons(me.player.lowGuid, state);
         if (immediate && !context.settleWrites())
         {
             summonCheckpointExists = true;
@@ -1904,7 +1904,7 @@ final class Pets
             return;
         if (checkpoints is null)
         {
-            env.worldDatabase.savePlayerSummons(me.player.data.guid, null);
+            env.worldDatabase.savePlayerSummons(me.player.lowGuid, null);
             if (me.connection.gatewayHome.node && me.player.alive && me.auras.encounterAuraRecoveryState().length)
                 checkpointSummons();
             context.settleWrites();
@@ -1957,7 +1957,7 @@ final class Pets
             checkpointSummons();
         }
         catch (Exception error)
-            warning!"could not restore temporary summons for player %s: %s"(me.player.data.guid, error.msg);
+            warning!"could not restore temporary summons for player %s: %s"(me.player.lowGuid, error.msg);
     }
 
     package(dmangos.world) void restoreSummonsOnHandoff(ref ByteReader reader)
@@ -2316,7 +2316,7 @@ final class Pets
             {
                 import dmangos.world.spells.casting : duration;
 
-                const ms = me.spells.modDuration(spell, duration(*spell, env.clientData, me.player.data.level));
+                const ms = me.spells.modDuration(spell, duration(*spell, env.clientData, me.player.level));
                 me.deliver(imported!"dmangos.protocol.pet".totemCreated(cast(ubyte) slot, totem.guid,
                     ms > 0 ? ms : 0, spell.id));
             }
@@ -2733,7 +2733,7 @@ final class Pets
         if (pet_ !is null)
             unsummon(free);
         else
-            env.worldDatabase.setPetSlot(me.player.data.guid, setAside.id, free);
+            env.worldDatabase.setPetSlot(me.player.lowGuid, setAside.id, free);
         sendStableResult(StableResult.stabled);
     }
 
@@ -2759,11 +2759,11 @@ final class Pets
         if (!stablePetUsable(PetTameFailure.anotherSummonActive, setAside))
             return sendStableResult(StableResult.failed);
         // The one out (or set aside) into the slot; the one wanted out of it.
-        env.worldDatabase.setPetSlot(me.player.data.guid, wanted.id, PetSlot.notInSlot);
+        env.worldDatabase.setPetSlot(me.player.lowGuid, wanted.id, PetSlot.notInSlot);
         if (pet_ !is null)
             unsummon(wanted.slot);
         else if (setAside !is null)
-            env.worldDatabase.setPetSlot(me.player.data.guid, setAside.id, wanted.slot);
+            env.worldDatabase.setPetSlot(me.player.lowGuid, setAside.id, wanted.slot);
         wanted.slot = PetSlot.notInSlot;
         if (!load(wanted))
             return sendStableResult(StableResult.failed);
@@ -2797,7 +2797,7 @@ final class Pets
         if (!me.player.canAfford(cost))
             return sendStableResult(StableResult.notEnoughMoney);
         stableSlots_ = stableSlots + 1;
-        env.worldDatabase.saveStableSlots(me.player.data.guid, stableSlots_);
+        env.worldDatabase.saveStableSlots(me.player.lowGuid, stableSlots_);
         me.player.pay(cost);
         me.flushPlayerChanges();
         sendStableResult(StableResult.slotBought);

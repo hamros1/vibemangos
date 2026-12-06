@@ -67,7 +67,7 @@ package(dmangos.world):
     /// The player's map's terrain, if it has data where the player is.
     Terrain mappedTerrain()
     {
-        auto terrain = context.terrain(me.player.data.map);
+        auto terrain = context.terrain(me.player.mapId);
         const p = me.player.position;
         return terrain.knows(p.x, p.y) ? terrain : null;
     }
@@ -93,7 +93,7 @@ package(dmangos.world):
             me.player.area = found[1];
         }
         else
-            me.player.area = me.player.data.zone;
+            me.player.area = me.player.zone;
         zoneTimer.reset();
         lastPositionCheck = env.serverTime() - 100; // the first move is checked
         updateAreaSpells();
@@ -106,7 +106,7 @@ package(dmangos.world):
         if (mappedTerrain() is null)
         {
             // No map data: the client's word is all there is.
-            if (request.zone != me.player.data.zone)
+            if (request.zone != me.player.zone)
                 updateZone(request.zone, request.zone);
             return;
         }
@@ -127,7 +127,7 @@ package(dmangos.world):
             if (serverZoneAndArea(found))
             {
                 if (found[0] != pendingZone)
-                    trace!"'%s' announced zone %s, the map says %s"(me.player.data.name, pendingZone, found[0]);
+                    trace!"'%s' announced zone %s, the map says %s"(me.player.name, pendingZone, found[0]);
                 updateZone(found[0], found[1]);
             }
         }
@@ -146,7 +146,7 @@ package(dmangos.world):
         uint[2] found;
         if (!serverZoneAndArea(found))
             return;
-        if (found[0] != me.player.data.zone)
+        if (found[0] != me.player.zone)
             updateZone(found[0], found[1]);
         else if (found[1] != me.player.area)
             updateArea(found[1]);
@@ -161,7 +161,7 @@ package(dmangos.world):
         const entry = env.clientData.areas.lookup(zone);
         if (entry is null)
             return;
-        if (zone != me.player.data.zone)
+        if (zone != me.player.zone)
         {
             me.player.data.zone = zone;
             me.battlefield.sendInitWorldStates(zone);
@@ -227,7 +227,7 @@ package(dmangos.world):
         const offset = flag / 32;
         if (offset >= exploredZonesSize)
         {
-            error!"wrong area flag %s in map data at %s %s, map %s"(flag, p.x, p.y, me.player.data.map);
+            error!"wrong area flag %s in map data at %s %s, map %s"(flag, p.x, p.y, me.player.mapId);
             return;
         }
         const bit = 1u << (flag % 32);
@@ -237,15 +237,15 @@ package(dmangos.world):
         me.player.values.set!PLAYER_EXPLORED_ZONES_1(offset, fields | bit);
         me.flushPlayerChanges();
 
-        const area = env.clientData.areaByFlag(flag, me.player.data.map);
+        const area = env.clientData.areaByFlag(flag, me.player.mapId);
         if (area is null)
         {
-            error!"'%s' discovered an unknown area at %s %s, map %s"(me.player.data.name, p.x, p.y, me.player.data.map);
+            error!"'%s' discovered an unknown area at %s %s, map %s"(me.player.name, p.x, p.y, me.player.mapId);
             return;
         }
         if (area.areaLevel <= 0)
             return;
-        const level = me.player.data.level;
+        const level = me.player.level;
         if (level >= env.settings.maxPlayerLevel)
             return me.send(ServerExplorationExperience(area.id, 0));
         const rate = env.settings.rateXpExplore;
@@ -279,7 +279,7 @@ package(dmangos.world):
         if (xp < 1 || !me.player.alive)
             return;
         const maxLevel = env.settings.maxPlayerLevel;
-        uint level = me.player.data.level;
+        uint level = me.player.level;
         if (level >= maxLevel)
             return;
         // 2.4.3's `MOD_XP_PCT` (200): that much more, or less (CMaNGOS-tbc `Player::GiveXP`)
@@ -309,7 +309,7 @@ package(dmangos.world):
         {
             total -= next;
             me.gmActions.applyLevel(level + 1); // a level gained
-            level = me.player.data.level;
+            level = me.player.level;
             next = me.player.values[PLAYER_NEXT_LEVEL_XP];
         }
         me.player.values.set!PLAYER_XP(total);

@@ -334,9 +334,9 @@ final class ObjectUse
         // Within the stone's levels (data 0 and 1: patch 1.5.0 raised them; docs/research/rules-verification.md, 612).
         const stone = go.template_.meetingStone;
         const minLevel = stone.minLevel, maxLevel = stone.maxLevel;
-        if (me.player.data.level < minLevel || (maxLevel && me.player.data.level > maxLevel))
+        if (me.player.level < minLevel || (maxLevel && me.player.level > maxLevel))
             return;
-        me.grouping.groupCommand(GroupOp.meetingStoneJoin, 0, null, null, stone.area, me.player.data.classId);
+        me.grouping.groupCommand(GroupOp.meetingStoneJoin, 0, null, null, stone.area, me.player.classId);
     }
 
     /// Out of the meeting stone's queue.
@@ -492,8 +492,8 @@ final class ObjectUse
             const selected = me.player.values.get!UNIT_FIELD_TARGET;
             auto mate = players.onlinePlayer(selected);
             bool fits(uint level) { return level >= stone.minLevel && (!stone.maxLevel || level <= stone.maxLevel); }
-            return mate !is null && selected != me.player.guid && groupedWith(selected) && fits(me.player.data.level)
-                && fits(mate.character.data.level);
+            return mate !is null && selected != me.player.guid && groupedWith(selected) && fits(me.player.level)
+                && fits(mate.character.level);
         }
         else
             return false;
@@ -527,7 +527,7 @@ final class ObjectUse
         const seat = nearestSeat(go);
         import dmangos.world.objects.movement : Position;
 
-        me.travel.teleportTo(me.player.data.map, Position(seat[0], seat[1], at.z, at.orientation)); // a teleport on the same map
+        me.travel.teleportTo(me.player.mapId, Position(seat[0], seat[1], at.z, at.orientation)); // a teleport on the same map
         const state = cast(ubyte)(standStateSitLowChair + t.chair.height);
         me.player.values.setByte!UNIT_FIELD_BYTES_1(0, state);
         me.deliver(imported!"dmangos.protocol.packet".packet(ServerStandStateUpdate(state)));
@@ -546,7 +546,7 @@ final class ObjectUse
 
         enum ubyte standStateSitLowChair = 4;
         const at = go.position;
-        me.travel.teleportTo(me.player.data.map, Position(at.x, at.y, at.z, at.orientation)); // a teleport on the same map
+        me.travel.teleportTo(me.player.mapId, Position(at.x, at.y, at.z, at.orientation)); // a teleport on the same map
         const state = cast(ubyte)(standStateSitLowChair + go.template_.chair.slots); // (data0: the height)
         me.player.values.setByte!UNIT_FIELD_BYTES_1(0, state);
         me.deliver(imported!"dmangos.protocol.packet".packet(ServerStandStateUpdate(state)));

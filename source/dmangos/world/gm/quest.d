@@ -127,7 +127,7 @@ bool handleQuestStartCommand(Character gm, uint questId = 0)
     }
     else
     {
-        gm.gmLog(format!"started quest %u [%s] for player %s"(quest.id, quest.title, target.player.data.name));
+        gm.gmLog(format!"started quest %u [%s] for player %s"(quest.id, quest.title, target.player.name));
         target.quests.add(*quest); // its source item with it
         target.flushInventory(true);
         target.flushPlayerChanges();
@@ -171,7 +171,7 @@ bool handleQuestFinishCommand(Character gm, uint questId = 0)
         target.gmFinishQuest(*quest);
         feedback = "Player was on that quest, but has now completed it.";
     }
-    gm.gmLog(format!"completed quest %u [%s] for player %s"(questId, quest.title, target.player.data.name));
+    gm.gmLog(format!"completed quest %u [%s] for player %s"(questId, quest.title, target.player.name));
     target.markQuestFinished(questId);
     gm.greenSystemMessage(feedback);
     return true;
@@ -200,7 +200,7 @@ bool handleQuestRemoveCommand(Character gm, uint questId = 0)
     }
     else
         gm.redSystemMessage("No quest log entry found for that player.");
-    gm.gmLog(format!"removed quest %u [%s] from player %s%%"(quest.id, quest.title, target.player.data.name));
+    gm.gmLog(format!"removed quest %u [%s] from player %s%%"(quest.id, quest.title, target.player.name));
     return true;
 }
 
@@ -497,11 +497,11 @@ void gmFinishQuest(Character gm, const ref Quest quest)
 {
     import dmangos.bytes : ByteWriter;
 
-    const xp = questXp(quest, gm.player.data.level, gm.env.worldData.questXpTable);
-    if (gm.player.data.level < gm.env.settings.maxPlayerLevel)
+    const xp = questXp(quest, gm.player.level, gm.env.worldData.questXpTable);
+    if (gm.player.level < gm.env.settings.maxPlayerLevel)
         gm.explorer.giveXP(xp);
     gm.deliver(imported!"dmangos.protocol.quest".questComplete(quest.id,
-        gm.player.data.level < gm.env.settings.maxPlayerLevel ? xp : 0u, 0u));
+        gm.player.level < gm.env.settings.maxPlayerLevel ? xp : 0u, 0u));
     const slot = gm.quests.questSlot(quest.id);
     if (slot < maxQuestLogSize)
         gm.quests.setSlot(slot, 0);

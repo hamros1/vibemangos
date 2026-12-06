@@ -54,7 +54,7 @@ bool handleNpcMoveCommand(Character gm)
 {
     const at = gm.player.position;
     return gm.editSpawn(format!"moved to %.2f %.2f %.2f"(at.x, at.y, at.z), (ref CreatureSpawn s) {
-        s.map = gm.player.data.map;
+        s.map = gm.player.mapId;
         s.x = at.x;
         s.y = at.y;
         s.z = at.z;

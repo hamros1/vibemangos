@@ -90,9 +90,9 @@ final class GmTargets
         GmRemote order;
         order.op = op;
         order.gm = me.player.guid;
-        order.gmName = me.player.data.name;
+        order.gmName = me.player.name;
         order.gmCanKickGms = me.allowsStaff("staff.admin");
-        order.map = me.player.data.map;
+        order.map = me.player.mapId;
         order.instance = me.instanceId_;
         const at = me.player.position;
         order.x = at.x;
@@ -225,7 +225,7 @@ final class GmTargets
     /// `.kick`'s part on the player: administrators may only be kicked by other administrators.
     package void kickedBy(GmSink gm, string gmName, bool gmCanKickGms, string reason)
     {
-        const name = me.player.data.name;
+        const name = me.player.name;
         gm.blue(format!"Attempting to kick %s from the server for \"%s\"."(name, reason));
         if (!gmCanKickGms && me.allowsStaff("staff.admin"))
             return gm.red(format!"You cannot kick %s, as they are a higher level gm than you."(name));
@@ -239,8 +239,8 @@ final class GmTargets
     package void summonedBy(GmSink gm, string gmName, uint map, Position at, uint instance = uint.max)
     {
         if (me.transferring)
-            return gm.system(format!"%s is already being teleported."(me.player.data.name));
-        gm.system(format!"You are summoning %s."(me.player.data.name));
+            return gm.system(format!"%s is already being teleported."(me.player.name));
+        gm.system(format!"You are summoning %s."(me.player.name));
         me.systemMessage(format!"You are being summoned by %s."(gmName));
         me.travel.commandTeleport(map, at, instance);
     }
@@ -250,31 +250,31 @@ final class GmTargets
         scope void delegate(uint map, Position at, uint instance) goThere)
     {
         if (me.transferring)
-            return gm.system(format!"%s is already being teleported."(me.player.data.name));
-        gm.system(format!"Appearing at %s's location."(me.player.data.name));
+            return gm.system(format!"%s is already being teleported."(me.player.name));
+        gm.system(format!"Appearing at %s's location."(me.player.name));
         me.systemMessage(format!"%s is appearing to your location."(gmName));
-        goThere(me.player.data.map, me.player.position, me.instanceId_);
+        goThere(me.player.mapId, me.player.position, me.instanceId_);
     }
 
     /// `.kill`-by-name's part on the session: the player is disconnected.
     private void disconnectedBy(GmSink gm, string gmName)
     {
         gm.system(format!"Disconnecting user with account `%s` IP `%s` Player `%s`."(me.account.username, me.address,
-            me.player is null ? "noplayer" : me.player.data.name));
+            me.player is null ? "noplayer" : me.player.name));
         me.kick(format!"disconnected by %s"(gmName));
     }
 
     /// `.ban character`'s part on the player, once its account is banned.
     package void bannedBy(GmSink gm, string gmName)
     {
-        gm.system(format!"Kicking %s."(me.player.data.name));
+        gm.system(format!"Kicking %s."(me.player.name));
         me.kick(format!"banned by %s"(gmName));
     }
 
     /// `.rename`'s part on the player, once the database has the new name.
     package void renamedBy(GmSink gm, string gmName, string newName)
     {
-        const oldName = me.player.data.name;
+        const oldName = me.player.name;
         me.player.data.name = newName;
         context.renamed(me, oldName);
         me.blueSystemMessage(format!"%s changed your name to '%s'."(gmName, newName));
@@ -340,7 +340,7 @@ unittest
     // `.summon` and `.kickplayer` name a player of node 2: the command goes there, with the GM's place.
     gm.say(".summon faraway");
     assert(sentTo == 2 && sent[$ - 1].op == GmRemoteOp.summon && sent[$ - 1].target == 0x55);
-    assert(sent[$ - 1].map == gm.session.character.data.map && sent[$ - 1].gmName == "Jaina");
+    assert(sent[$ - 1].map == gm.session.character.mapId && sent[$ - 1].gmName == "Jaina");
     gm.say(".kickplayer Faraway spamming");
     assert(sent[$ - 1].op == GmRemoteOp.kick && sent[$ - 1].text == "spamming" && sent[$ - 1].gmCanKickGms);
 
@@ -389,7 +389,7 @@ unittest
     appear.gmName = "Jaina";
     GmRemote back;
     target.session.inWorld.asGmTarget.gmTargeted(appear, sink, (GmRemote m) { back = m; });
-    assert(back.op == GmRemoteOp.appearAt && back.target == 9 && back.map == target.session.character.data.map);
+    assert(back.op == GmRemoteOp.appearAt && back.target == 9 && back.map == target.session.character.mapId);
 
     // A kick: the world text goes everywhere, and the player goes.
     GmRemote kick;

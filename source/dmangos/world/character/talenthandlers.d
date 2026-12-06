@@ -58,7 +58,7 @@ package(dmangos.world):
         if (talent is null)
             return;
         const tab = env.clientData.talentTabs.lookup(talent.talentTab);
-        if (tab is null || !(tab.classMask & (1u << (me.player.data.classId - 1))))
+        if (tab is null || !(tab.classMask & (1u << (me.player.classId - 1))))
             return;
         // The highest rank known.
         uint known;
@@ -114,7 +114,7 @@ package(dmangos.world):
         refreshEquipBoundPassives();
         refreshFormBoundPassives();
         me.flushPlayerChanges();
-        info!"%s: '%s' learned talent %s rank %s (spell %s)"(me.remoteAddress, me.player.data.name, request.talentId,
+        info!"%s: '%s' learned talent %s rank %s (spell %s)"(me.remoteAddress, me.player.name, request.talentId,
             request.rank + 1, spellId);
         static if (imported!"dmangos.clientversion".isWotlk)
             sendTalentsInfo();
@@ -152,7 +152,7 @@ package(dmangos.world):
                 return;
             glyphsRestored = true;
             loadTalentGroups();
-            foreach (slot, glyph; env.worldDatabase.loadGlyphs(me.player.data.guid))
+            foreach (slot, glyph; env.worldDatabase.loadGlyphs(me.player.lowGuid))
             {
                 const properties = env.clientData.glyphProperties.lookup(glyph);
                 if (properties is null)
@@ -190,7 +190,7 @@ package(dmangos.world):
             if (spellId)
                 if (const spell = env.worldData.spells.spell(spellId))
                     applyPassive(spell);
-            env.worldDatabase.saveGlyph(me.player.data.guid, slot, glyph);
+            env.worldDatabase.saveGlyph(me.player.lowGuid, slot, glyph);
             me.flushPlayerChanges();
             sendTalentsInfo();
         }
@@ -213,7 +213,7 @@ package(dmangos.world):
                             me.auras.removeAura(aura);
                         me.spellbook.unlearn(spell);
                     }
-        me.player.values.set!PLAYER_CHARACTER_POINTS1(me.player.talentPointsEarned(me.player.data.level, env.worldData));
+        me.player.values.set!PLAYER_CHARACTER_POINTS1(me.player.talentPointsEarned(me.player.level, env.worldData));
         me.flushPlayerChanges();
         static if (imported!"dmangos.clientversion".isWotlk)
             sendTalentsInfo();
@@ -225,7 +225,7 @@ package(dmangos.world):
     /// Loads `resettalents_cost` and `resettalents_time`.
     package void loadTalentReset()
     {
-        env.worldDatabase.loadTalentReset(me.player.data.guid, talentResetCost_, talentResetTime_);
+        env.worldDatabase.loadTalentReset(me.player.lowGuid, talentResetCost_, talentResetTime_);
     }
 
     /// The next reset's price: 1 gold the first time, then 5, then 10; after that 5 more each time up
@@ -289,7 +289,7 @@ package(dmangos.world):
         resetTalents();
         talentResetCost_ = cost;
         talentResetTime_ = env.unixTime;
-        env.worldDatabase.saveTalentReset(me.player.data.guid, cost, talentResetTime_);
+        env.worldDatabase.saveTalentReset(me.player.lowGuid, cost, talentResetTime_);
         // Spell 14867, "Untalent Visual Effect", on the player, where the server has it.
         if (const visual = env.worldData.spells.spell(14_867))
         {
@@ -324,12 +324,12 @@ package(dmangos.world):
         foreach (i; 0 .. 3)
             if (spell.effect[i] == applyAura)
             {
-                values[i] = effectValue(*spell, i, me.player.data.level, 0);
+                values[i] = effectValue(*spell, i, me.player.level, 0);
                 any = true;
             }
         if (!any)
             return;
-        auto aura = makeAura(spell, me.player.guid, me.player.data.level, -1, true, values);
+        auto aura = makeAura(spell, me.player.guid, me.player.level, -1, true, values);
         aura.passive = true;
         me.auras.add(aura);
     }
@@ -410,12 +410,12 @@ package(dmangos.world):
                 if (spell.effect[i] == applyAura)
                 {
                     // (with the player's talents: Elemental Weapons on Rockbiter Weapon's attack power)
-                    values[i] = me.spells.effectMod(spell, i, effectValue(*spell, i, me.player.data.level, 0)) * cast(int) count;
+                    values[i] = me.spells.effectMod(spell, i, effectValue(*spell, i, me.player.level, 0)) * cast(int) count;
                     any = true;
                 }
             if (!any)
                 continue;
-            auto aura = makeAura(spell, me.player.guid, me.player.data.level, -1, true, values);
+            auto aura = makeAura(spell, me.player.guid, me.player.level, -1, true, values);
             aura.passive = true;
             me.auras.add(aura);
             equipSpells[id] = count;
@@ -458,7 +458,7 @@ package(dmangos.world):
                 me.auras.removeAura(on);
             if (wanted && (on is null || on.amount != values))
             {
-                auto aura = makeAura(spell, me.player.guid, me.player.data.level, -1, true, values);
+                auto aura = makeAura(spell, me.player.guid, me.player.level, -1, true, values);
                 aura.passive = true;
                 me.auras.add(aura);
             }
@@ -471,7 +471,7 @@ package(dmangos.world):
             int[3] values;
             foreach (i; 0 .. 3)
                 if (spell.effect[i] == applyAura)
-                    values[i] = me.spells.effectMod(spell, i, effectValue(*spell, i, me.player.data.level, 0));
+                    values[i] = me.spells.effectMod(spell, i, effectValue(*spell, i, me.player.level, 0));
             set(spell, form && (spell.stances & (1u << (form - 1))), values);
         }
         foreach (ref granted; me.classRules.formPassives())
@@ -517,12 +517,12 @@ package(dmangos.world):
                 foreach (i; 0 .. 3)
                     if (spell.effect[i] == applyAura)
                     {
-                        values[i] = effectValue(*spell, i, me.player.data.level, 0);
+                        values[i] = effectValue(*spell, i, me.player.level, 0);
                         any = true;
                     }
                 if (!any)
                     continue;
-                auto aura = makeAura(spell, me.player.guid, me.player.data.level, -1, true, values);
+                auto aura = makeAura(spell, me.player.guid, me.player.level, -1, true, values);
                 aura.passive = true;
                 me.auras.add(aura);
             }

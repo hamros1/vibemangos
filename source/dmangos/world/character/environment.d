@@ -603,7 +603,7 @@ final class Surroundings
     {
         enum ubyte allLiquids = 0x0F; // MAP_ALL_LIQUIDS
 
-        auto terrain = context.terrain(me.player.data.map);
+        auto terrain = context.terrain(me.player.mapId);
         const p = me.player.position;
         const height = playerCollisionHeight();
         LiquidData liquid;
@@ -798,7 +798,7 @@ final class Surroundings
     private void mirrorTimerRanOut(MirrorTimerType type)
     {
         const maxHealth = me.player.values.get!UNIT_FIELD_MAXHEALTH;
-        const level = me.player.data.level;
+        const level = me.player.level;
         final switch (type)
         {
         case MirrorTimerType.fatigue:
@@ -880,7 +880,7 @@ final class Surroundings
             if (type == EnvironmentalDamage.lava && immuneToSchools(1 << fire))
                 return 0;
             const resistance = cast(int) me.player.values.get!UNIT_FIELD_RESISTANCES(school);
-            const level = me.player.data.level;
+            const level = me.player.level;
             const share = rollPartialResist(effectiveResistPercent(resistance, level, level, false),
                 uniform!"[]"(1, 10_000, me.map.random));
             resisted = cast(int)(damage * share);

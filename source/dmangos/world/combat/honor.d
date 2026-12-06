@@ -501,7 +501,7 @@ final class Honor
     /// Loads the honor rows and the honor columns, at login or arrival.
     package(dmangos.world) void load()
     {
-        const loaded = env.worldDatabase.loadHonor(me.player.data.guid);
+        const loaded = env.worldDatabase.loadHonor(me.player.lowGuid);
         honorStored = loaded.columns;
         honorPoints = null;
         foreach (ref p; loaded.points)
@@ -519,7 +519,7 @@ final class Honor
                 added ~= p.record;
                 p.saved = true;
             }
-        env.worldDatabase.saveHonor(me.player.data.guid, honorStored, added);
+        env.worldDatabase.saveHonor(me.player.lowGuid, honorStored, added);
     }
 
     /**
@@ -533,7 +533,7 @@ final class Honor
             return;
         HonorPointRecord r;
         r.victimType = victimType;
-        r.victim = victimType ? victim : me.player.data.guid;
+        r.victim = victimType ? victim : me.player.lowGuid;
         r.honor = honor;
         r.date = honorDay(honorToday());
         r.type = type;
@@ -671,21 +671,21 @@ final class Honor
         const noCredit = me.player.auras.find(spellHonorlessTarget) !is null
             || me.player.auras.has(imported!"dmangos.world.spells.ids".AuraType.noPvpCredit)
             || (imported!"dmangos.clientversion".isTbc && me.player.auras.find(resurrectionSickness) !is null);
-        return HonorVictim(me.player.guid, me.player.data.level, me.player.data.race, honorRank.rank, honorRank.visualRank,
+        return HonorVictim(me.player.guid, me.player.level, me.player.race, honorRank.rank, honorRank.visualRank,
             noCredit, me.player.position);
     }
 
     private void rewardForPlayer(const HonorVictim victim, uint groupSize)
     {
         if (victim.honorless || victim.guid == me.player.guid
-            || env.clientData.teamForRace(victim.race) == env.clientData.teamForRace(me.player.data.race))
+            || env.clientData.teamForRace(victim.race) == env.clientData.teamForRace(me.player.race))
             return;
-        if (isGray(me.player.data.level, victim.level))
+        if (isGray(me.player.level, victim.level))
             return;
         static if (imported!"dmangos.clientversion".isTbc)
-            const points = tbcHonorableKillPoints(me.player.data.level, victim.level, groupSize, me.map.random);
+            const points = tbcHonorableKillPoints(me.player.level, victim.level, groupSize, me.map.random);
         else
-            const points = honorableKillPoints(me.player.data.level, victim.level, victim.visualRank,
+            const points = honorableKillPoints(me.player.level, victim.level, victim.visualRank,
                 killsTodayOf(cast(uint) victim.guid), groupSize);
         addPoints(points, HonorType.honorable, 4, cast(uint) victim.guid, victim.guid, victim.rank);
     }
@@ -703,9 +703,9 @@ final class Honor
         if (victim.auras.find(spellHonorlessTarget) !is null)
             return;
         const flagged = (victim.values.get!UNIT_FIELD_FLAGS & UnitFlags.pvp) != 0;
-        const gray = isGray(me.player.data.level, victim.values.get!UNIT_FIELD_LEVEL);
+        const gray = isGray(me.player.level, victim.values.get!UNIT_FIELD_LEVEL);
         if (victim.template_.civilian && flagged && gray && isEnemy(victim.ai.relatingOf(), me.melee.relatingNow(), env.clientData))
-            addPoints(dishonorableKillPoints(me.player.data.level), HonorType.dishonorable, 3,
+            addPoints(dishonorableKillPoints(me.player.level), HonorType.dishonorable, 3,
                 victim.template_.entry, victim.guid, 0);
         else if (victim.template_.racialLeader)
             addPoints(racialLeaderHonor, HonorType.honorable, 3, victim.template_.entry, victim.guid, 19);
@@ -778,7 +778,7 @@ final class Honor
             // The highest rank ever reached gives its title (patch 2.0.1: "Players may display their highest
             // lifetime rank title").
             import dmangos.world.data.clientdata : Team;
-            const horde = env.clientData.teamForRace(me.player.data.race) == Team.horde;
+            const horde = env.clientData.teamForRace(me.player.race) == Team.horde;
             if (const bit = rankTitleBit(cast(ubyte) honorStored.highestRank, horde))
                 honorStored.knownTitles |= 1UL << bit;
             v.set!PLAYER__FIELD_KNOWN_TITLES(honorStored.knownTitles);
@@ -821,7 +821,7 @@ final class Honor
         auto plr = me.selectedCharacter(true);
         if (plr is null)
             return true;
-        me.blueSystemMessage(format!"Adding %u honor to player %s."(amount, plr.player.data.name));
+        me.blueSystemMessage(format!"Adding %u honor to player %s."(amount, plr.player.name));
         plr.greenSystemMessage(format!"You have had %u honor points added to your character."(amount));
         plr.honor.addPoints(amount, HonorType.honorable);
         return true;
@@ -836,7 +836,7 @@ final class Honor
         auto plr = me.selectedCharacter(true);
         if (plr is null)
             return true;
-        me.blueSystemMessage(format!"Adding %u kills to player %s."(amount, plr.player.data.name));
+        me.blueSystemMessage(format!"Adding %u kills to player %s."(amount, plr.player.name));
         plr.greenSystemMessage(format!"You have had %u honor kills added to your character."(amount));
         return true;
     }

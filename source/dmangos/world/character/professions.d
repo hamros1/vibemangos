@@ -179,7 +179,7 @@ final class Professions
         enum uint canUnlearn = 0x20;
         if (request.skill == 0 || request.skill > ushort.max || me.player.skillValue(request.skill)[1] == 0)
             return;
-        const raceMask = 1u << (me.player.data.race - 1), classMask = 1u << (me.player.data.classId - 1);
+        const raceMask = 1u << (me.player.race - 1), classMask = 1u << (me.player.classId - 1);
         bool may;
         foreach (ref info; env.clientData.skillRaceClassInfos.rows)
             if (info.skillId == request.skill && (info.raceMask == 0 || (info.raceMask & raceMask))
@@ -188,7 +188,7 @@ final class Professions
         if (!may)
             return;
         me.player.setSkill(request.skill, 0, 0);
-        env.worldDatabase.saveSkill(me.player.data.guid, request.skill, 0, 0);
+        env.worldDatabase.saveSkill(me.player.lowGuid, request.skill, 0, 0);
         // Every spell of the skill goes, however it was learned (`UpdateSkillTrainedSpells` removing the skill): the
         // profession's own rank spells too, which gives a primary profession's slot back (`unlearn`).
         foreach (ability; env.clientData.abilitiesForSkill(request.skill))

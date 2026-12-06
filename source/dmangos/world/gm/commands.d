@@ -429,7 +429,7 @@ package(dmangos.world):
         const canOpen = me.gmAccess.grants.length != 0;
         if (!canOpen && !env.settings.allowPlayerCommands)
             return false;
-        trace!"%s: '%s' (%s) typed %s"(me.remoteAddress, me.player.data.name, me.account.username, text);
+        trace!"%s: '%s' (%s) typed %s"(me.remoteAddress, me.player.name, me.account.username, text);
 
         string args = text[1 .. $];
         const match = readCommand(args);
@@ -666,10 +666,10 @@ package(dmangos.world):
             const stored = value;
         if (auto target = me.selectedCharacter(false))
         {
-            const name = target.player.data.name;
+            const name = target.player.name;
             me.gmLog(format!("used modify field value: %s, " ~ logFormat ~ " on %s")(fieldName, value, name));
             me.greenSystemMessage(format!"You set the %s of %s to %s."(fieldName, name, shown));
-            target.greenSystemMessage(format!"%s set your %s to %s."(me.player.data.name, fieldName, shown));
+            target.greenSystemMessage(format!"%s set your %s to %s."(me.player.name, fieldName, shown));
             target.player.values.setSlot(slot, raw(stored));
             if (hasMax)
                 target.player.values.setSlot(maxSlot, raw(maximum));

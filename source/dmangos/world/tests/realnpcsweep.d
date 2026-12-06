@@ -1065,7 +1065,7 @@ private final class NpcSweeper
                 const at = me.player.position;
                 if (destination !is null)
                 {
-                    if (me.player.data.map != destination.map || at != destination.at
+                    if (me.player.mapId != destination.map || at != destination.at
                         || (destination.map == map.id && me.instanceId != startInstance))
                         failed = "the player missed the database destination or changed dungeon copies";
                     break;
@@ -1074,7 +1074,7 @@ private final class NpcSweeper
                 const back = shape == ImplicitTarget.locationCasterBack;
                 const offset = shape == ImplicitTarget.locationCasterFront ? radius(*s, i, context.client)
                     : back ? -radius(*s, i, context.client) : 0;
-                if (me.player.data.map != map.id || me.instanceId != startInstance
+                if (me.player.mapId != map.id || me.instanceId != startInstance
                     || abs(at.x - casterBefore.x - offset * cos(facing)) > 0.01f
                     || abs(at.y - casterBefore.y - offset * sin(facing)) > 0.01f
                     || abs(at.z - casterBefore.z) > 0.01f || abs(at.orientation - (facing + (back ? 0 : PI))) > 0.01f)

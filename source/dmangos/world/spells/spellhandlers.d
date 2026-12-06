@@ -608,7 +608,7 @@ package(dmangos.world):
         if (item is null)
             return me.bags.sendEquipError(InventoryResult.itemNotFound);
         const proto = item.proto;
-        if (proto.requiredLevel > me.player.data.level)
+        if (proto.requiredLevel > me.player.level)
             return me.bags.sendEquipError(InventoryResult.cantEquipLevel, item);
         if (const error = me.itemUse.useItemError(item))
             return me.bags.sendEquipError(error);
@@ -1044,7 +1044,7 @@ package(dmangos.world):
         if (!triggered)
         {
             c.timer = me.gmSession.castTimeCheat || me.trading.tradeSpellCompleting ? 0 : max(0, cast(int)(spellMod(SpellModOp.castingTime, spell,
-                castTime(*spell, env.clientData, me.player.data.level)) * me.player.castSpeedFactor()));
+                castTime(*spell, env.clientData, me.player.level)) * me.player.castSpeedFactor()));
             c.castTime = c.timer;
             pushbacks = 0;
             enum uint gcdCategory = 133;
@@ -1301,7 +1301,7 @@ package(dmangos.world):
     {
         import dmangos.world.spells.casting : duration;
 
-        const ms = modDuration(spell, duration(*spell, env.clientData, me.player.data.level));
+        const ms = modDuration(spell, duration(*spell, env.clientData, me.player.level));
         if (ms <= 0)
             return;
         if (channelSpell !is null)
@@ -1424,7 +1424,7 @@ package(dmangos.world):
     private void payChannelCost(int ms)
     {
         const spell = channelSpell;
-        const perSecond = cast(int)(spell.casting.manaPerSecond + spell.casting.manaPerSecondPerLevel * me.player.data.level);
+        const perSecond = cast(int)(spell.casting.manaPerSecond + spell.casting.manaPerSecondPerLevel * me.player.level);
         if (perSecond <= 0)
             return;
         for (channelCostTimer -= ms; channelCostTimer <= 0; channelCostTimer += 1000)
@@ -1624,13 +1624,13 @@ package(dmangos.world):
             at.x += distance * cos(at.orientation);
             at.y += distance * sin(at.orientation);
         }
-        const ms = modDuration(spell, duration(*spell, env.clientData, me.player.data.level));
+        const ms = modDuration(spell, duration(*spell, env.clientData, me.player.level));
         auto go = context.summonWildGameObject(me.map, entry, at, ms > 0 ? cast(uint)(ms / 1000) : 0);
         if (go is null)
             return;
         go.owner = me.player.guid;
         go.values.set!OBJECT_FIELD_CREATED_BY(me.player.guid);
-        go.values.set!GAMEOBJECT_LEVEL(me.player.data.level);
+        go.values.set!GAMEOBJECT_LEVEL(me.player.level);
         me.map.flushGameObject(go);
     }
 
@@ -1668,14 +1668,14 @@ package(dmangos.world):
         go.owner = me.player.guid;
         go.instanceId = me.map.instanceId;
         go.values.set!OBJECT_FIELD_CREATED_BY(me.player.guid);
-        go.values.set!GAMEOBJECT_LEVEL(me.player.data.level);
+        go.values.set!GAMEOBJECT_LEVEL(me.player.level);
         me.map.addObject(go);
         bobber = go.guid;
         channelObject = go.guid;
         bobberAge = 0;
         bobberLooted = false;
         static immutable int[4] lastSeconds = [3, 7, 13, 17];
-        const ms = modDuration(spell, duration(*spell, env.clientData, me.player.data.level));
+        const ms = modDuration(spell, duration(*spell, env.clientData, me.player.level));
         bobberBite = ms - lastSeconds[uniform(0, 4, me.map.random)] * 1000;
         bobberGone = bobberBite + 5000;
     }
@@ -1804,7 +1804,7 @@ package(dmangos.world):
         {
             return (!item.quest || me.quests.hasForItem(item.itemId)) && (item.condition == 0 || me.npcs.conditionMet(item.condition));
         }
-        const area = me.player.area, zone = me.player.data.zone;
+        const area = me.player.area, zone = me.player.zone;
         int zoneSkill = env.worldData.fishingBaseSkill.get(area, 0);
         if (!zoneSkill)
             zoneSkill = env.worldData.fishingBaseSkill.get(zone, 0);
@@ -2684,7 +2684,7 @@ package(dmangos.world):
         // A finishing move needs combo points on its target (Slice and Dice, cast on oneself: on anyone).
         if (!triggered && usesComboPoints(*spell)
                 && (comboPoints == 0 || (targets.unit && targets.unit != me.player.guid && targets.unit != comboTarget)))
-            return me.player.data.classId == 1 ? SpellCastResult.casterAuraState : SpellCastResult.noComboPoints; // a warrior's Overpower
+            return me.player.classId == 1 ? SpellCastResult.casterAuraState : SpellCastResult.noComboPoints; // a warrior's Overpower
         const stateRefused = auraStateRefusal(spell, targets, triggered);
         if (stateRefused != SpellCastResult.ok)
             return stateRefused;
@@ -3025,7 +3025,7 @@ package(dmangos.world):
                     (uint condition) => me.npcs.conditionMet(condition),
                     (ulong, const LootItem item) => item.condition == 0 || me.npcs.conditionMet(item.condition));
             const a = uniform!"[]"(0, creature.values.get!UNIT_FIELD_LEVEL / 2, me.map.random);
-            const b = uniform!"[]"(0, me.player.data.level / 2, me.map.random);
+            const b = uniform!"[]"(0, me.player.level / 2, me.map.random);
             loot.gold = 10 * (a + b);
             creature.loot = loot;
             bindCreatureLoot(context, me.map, creature, loot);
@@ -3043,7 +3043,7 @@ package(dmangos.world):
     {
         if (me.gmSession.powerCheat)
             return 0;
-        const level = me.player.data.level;
+        const level = me.player.level;
         const createMana = me.player.stats.baseMana, createHealth = me.player.stats.baseHealth;
         const maxPower = knownPower(spell.casting.powerType)
             ? me.player.values.get!UNIT_FIELD_MAXPOWER1(cast(Power) spell.casting.powerType) : 0;
@@ -4028,7 +4028,7 @@ package(dmangos.world):
         scope (exit)
             me.classRules.effectCustom = outer;
         auto caster = Caster.of(me);
-        hit.casterLevel = me.player.data.level;
+        hit.casterLevel = me.player.level;
         hit.hitBonus = spellHitBonusOf(spell);
         hit.alwaysHits = hit.playerProjectile || c.custom.alwaysHits;
         const damage = spell.effect[i] == SpellEffect.schoolDamage;
@@ -4175,7 +4175,7 @@ package(dmangos.world):
      */
     package int effectAmount(const(SpellInfo)* spell, size_t i)
     {
-        int base = me.classRules.effectCustom.has(i) ? me.classRules.effectCustom.values[i] : effectValue(*spell, i, me.player.data.level, uniform01(me.map.random));
+        int base = me.classRules.effectCustom.has(i) ? me.classRules.effectCustom.values[i] : effectValue(*spell, i, me.player.level, uniform01(me.map.random));
         if (castCombo)
         {
             base += cast(int)(spell.casting.pointsPerComboPoint[i] * castCombo);
@@ -4274,14 +4274,14 @@ package(dmangos.world):
             if (r.spellExpires || r.categoryExpires)
                 rows ~= r;
         }
-        env.worldDatabase.saveCooldowns(me.player.data.guid, rows);
+        env.worldDatabase.saveCooldowns(me.player.lowGuid, rows);
     }
 
     /// The saved cooldowns that have not ended yet, loaded.
     package(dmangos.world) void loadCooldowns()
     {
         const now = env.now(), unixNow = env.unixTime;
-        foreach (r; env.worldDatabase.loadCooldowns(me.player.data.guid))
+        foreach (r; env.worldDatabase.loadCooldowns(me.player.lowGuid))
         {
             if (r.spellExpires > unixNow)
                 spellReadyAt[r.spell] = now + (r.spellExpires - unixNow).seconds;
@@ -4707,7 +4707,7 @@ package(dmangos.world):
         Fighter victim;
         victim.player = true;
         victim.level = level;
-        const r = partiallyResisted(damage, resistance, me.player.data.level, victim, false,
+        const r = partiallyResisted(damage, resistance, me.player.level, victim, false,
             uniform!"[]"(1u, 10000u, me.map.random));
         damage = r.damage;
         return r.resisted;
@@ -4743,7 +4743,7 @@ package(dmangos.world):
             health = cast(uint)(ulong(v.get!UNIT_FIELD_MAXHEALTH) * share / 100);
             mana = cast(uint)(ulong(v.get!UNIT_FIELD_MAXPOWER1(0)) * share / 100);
         }
-        other.death.resurrectRequested(me.player.guid, me.player.data.map, me.player.position, health, mana,
+        other.death.resurrectRequested(me.player.guid, me.player.mapId, me.player.position, health, mana,
             !spell.noResurrectTimer);
     }
 
@@ -5023,7 +5023,7 @@ package(dmangos.world):
     /// 2.4.3: whether the player is where one may fly: on The Burning Crusade's continent (its zone's content map).
     package(dmangos.world) bool flyingAllowedHere()
     {
-        const where = env.clientData.contentMap(me.player.data.map, me.player.data.zone);
+        const where = env.clientData.contentMap(me.player.mapId, me.player.zone);
         const entry = env.clientData.maps.lookup(where);
         // 3.3.5a: Northrend only with Cold Weather Flying (54197) (patch 3.0.2; TrinityCore 3.3.5 `IsKnowHowFlyIn`)
         static if (imported!"dmangos.clientversion".isWotlk)
@@ -5330,7 +5330,7 @@ package(dmangos.world):
         float percent = 100, fixed = 0;
         foreach (j; i .. 3)
         {
-            const v = j == i ? value : effectMod(spell, j, effectValue(*spell, j, me.player.data.level, uniform01(me.map.random)));
+            const v = j == i ? value : effectMod(spell, j, effectValue(*spell, j, me.player.level, uniform01(me.map.random)));
             if (spell.effect[j] == SpellEffect.weaponPercentDamage)
                 percent = v;
             else if (isWeaponDamage(spell.effect[j]))
@@ -5505,7 +5505,7 @@ package(dmangos.world):
             if (same)
                 return;
         }
-        const ms = duration(*spell, env.clientData, me.player.data.level);
+        const ms = duration(*spell, env.clientData, me.player.level);
         auto critter = context.summonCreature(me.map, entry, Position.init, ms > 0 ? TempSpawnType.timed : TempSpawnType.manual,
             ms > 0 ? ms : 0, me.player.guid);
         if (critter is null)
@@ -5616,11 +5616,11 @@ package(dmangos.world):
                 return;
             enum float behind = 1.5f;
             const at = other.position;
-            me.travel.commandTeleport(me.player.data.map, Position(at.x - behind * cos(at.orientation),
+            me.travel.commandTeleport(me.player.mapId, Position(at.x - behind * cos(at.orientation),
                 at.y - behind * sin(at.orientation), at.z, at.orientation));
         }
         else if (c.targets.mask & TargetFlags.destLocation)
-            me.travel.commandTeleport(me.player.data.map, Position(c.targets.dest[0], c.targets.dest[1], c.targets.dest[2],
+            me.travel.commandTeleport(me.player.mapId, Position(c.targets.dest[0], c.targets.dest[1], c.targets.dest[2],
                 me.player.position.orientation));
         else
             info!"%s: spell %s teleports to a target not done yet (%s)"(me.remoteAddress, spell.id, b);

@@ -204,7 +204,7 @@ package(dmangos.world):
                 q.changed = false;
             }
         if (changed.length)
-            env.worldDatabase.saveQuestStatus(me.player.data.guid, changed);
+            env.worldDatabase.saveQuestStatus(me.player.lowGuid, changed);
     }
 
     // -----------------------------------------------------------------------
@@ -213,11 +213,11 @@ package(dmangos.world):
 
     bool satisfyClassRaceLevel(const ref Quest quest, bool levelToo)
     {
-        if (quest.requiredClasses && !(quest.requiredClasses & (1u << (me.player.data.classId - 1))))
+        if (quest.requiredClasses && !(quest.requiredClasses & (1u << (me.player.classId - 1))))
             return false;
-        if (quest.requiredRaces && !(quest.requiredRaces & (1u << (me.player.data.race - 1))))
+        if (quest.requiredRaces && !(quest.requiredRaces & (1u << (me.player.race - 1))))
             return false;
-        if (levelToo && (me.player.data.level < quest.minLevel || me.player.data.level > quest.maxLevel))
+        if (levelToo && (me.player.level < quest.minLevel || me.player.level > quest.maxLevel))
             return false;
         if (quest.requiredSkill && me.player.skillValue(quest.requiredSkill)[0] < quest.requiredSkillValue)
             return false;
@@ -360,9 +360,9 @@ package(dmangos.world):
             return invalidAlreadyOn;
         if (!quest.daily && !quest.weekly && !quest.repeatable && questRewarded(quest.id))
             return invalidAlreadyDone;
-        if (quest.requiredRaces && !(quest.requiredRaces & (1u << (me.player.data.race - 1))))
+        if (quest.requiredRaces && !(quest.requiredRaces & (1u << (me.player.race - 1))))
             return invalidWrongRace;
-        if (me.player.data.level < quest.minLevel)
+        if (me.player.level < quest.minLevel)
             return invalidLowLevel;
         if (!satisfyQuestTimed(quest))
             return invalidOnlyOneTimed;
@@ -409,8 +409,8 @@ package(dmangos.world):
     {
         enum int highLevelHideDiff = 7; // levels above the player a quest is still shown
         return satisfyClassRaceLevel(quest, false) && satisfyExclusiveGroup(quest) && satisfyPrevious(quest)
-            && me.reputations.satisfyQuestReputation(quest) && me.player.data.level + highLevelHideDiff >= quest.minLevel
-            && me.player.data.level <= quest.maxLevel && inSeason(quest);
+            && me.reputations.satisfyQuestReputation(quest) && me.player.level + highLevelHideDiff >= quest.minLevel
+            && me.player.level <= quest.maxLevel && inSeason(quest);
     }
 
     /// Whether `quest` is complete: taken, and every objective met (kills, items, money).
@@ -549,14 +549,14 @@ package(dmangos.world):
             if (!satisfyStatus(*quest))
                 continue;
             DialogStatus next;
-            if (me.player.data.level >= quest.minLevel)
+            if (me.player.level >= quest.minLevel)
             {
                 enum uint lowLevelHideDiff = 4; // levels below the player a quest still shows as available
                 if (quest.autoComplete)
                     next = DialogStatus.rewardRep;
                 else if (quest.daily || quest.weekly) // 2.4.3: a daily's blue "!" (CMaNGOS-tbc `DIALOG_STATUS_AVAILABLE_REP`)
                     next = DialogStatus.availableRep;
-                else if (me.player.data.level <= quest.levelFor(me.player.data.level) + lowLevelHideDiff)
+                else if (me.player.level <= quest.levelFor(me.player.level) + lowLevelHideDiff)
                     next = DialogStatus.available;
                 else
                     next = DialogStatus.chat;
@@ -677,7 +677,7 @@ package(dmangos.world):
         GossipQuestItem item;
         item.quest = quest.id;
         item.icon = icon;
-        item.level = quest.levelFor(me.player.data.level);
+        item.level = quest.levelFor(me.player.level);
         static if (imported!"dmangos.clientversion".isWotlk)
         {
             item.flags = quest.questFlags;
@@ -732,7 +732,7 @@ package(dmangos.world):
         import dmangos.world.combat.honor : killsWorthOfHonor;
 
         static if (imported!"dmangos.clientversion".isTbc && !imported!"dmangos.clientversion".isWotlk)
-            return quest.rewHonorableKills ? killsWorthOfHonor(quest.rewHonorableKills, me.player.data.level) : 0;
+            return quest.rewHonorableKills ? killsWorthOfHonor(quest.rewHonorableKills, me.player.level) : 0;
         else
             return 0;
     }
@@ -879,7 +879,7 @@ package(dmangos.world):
                 const have = me.player.inventory.count(quest.reqItemId[i]);
                 q.itemCount[i] = have < quest.reqItemCount[i] ? have : quest.reqItemCount[i];
             }
-        info!"%s: '%s' took quest %s (%s)"(me.remoteAddress, me.player.data.name, quest.id, quest.title);
+        info!"%s: '%s' took quest %s (%s)"(me.remoteAddress, me.player.name, quest.id, quest.title);
     }
 
     /// The quest's objectives met; the log shows it complete.
@@ -1114,7 +1114,7 @@ package(dmangos.world):
         MailRecord m;
         m.messageType = highGuidOf(ender) == HighGuid.gameObject ? mailGameObject : mailCreature;
         m.sender = cast(uint)((ender >> 24) & 0xFF_FFFF); // the ender's entry
-        m.receiver = me.player.data.guid;
+        m.receiver = me.player.lowGuid;
         m.templateId = quest.rewMailTemplateId;
         if (const template_ = env.worldData.loot.mail[quest.rewMailTemplateId])
         {
@@ -1125,7 +1125,7 @@ package(dmangos.world):
                 if (auto item = me.player.inventory.create(lootItem.itemId, lootItem.count, lootItem.randomPropertyId))
                 {
                     const record = item.record;
-                    env.worldDatabase.saveLooseItem(record, me.player.data.guid);
+                    env.worldDatabase.saveLooseItem(record, me.player.lowGuid);
                     m.items ~= imported!"dmangos.world.data.database".MailItem(record.guid, record.entry);
                     break; // a letter holds one item
                 }
@@ -1158,9 +1158,9 @@ package(dmangos.world):
         const slot = questSlot(quest.id);
         if (slot < maxQuestLogSize)
             setSlot(slot, 0);
-        const xp = questXp(quest, me.player.data.level, env.worldData.questXpTable);
+        const xp = questXp(quest, me.player.level, env.worldData.questXpTable);
         uint maxLevelMoney;
-        if (me.player.data.level < env.settings.maxPlayerLevel)
+        if (me.player.level < env.settings.maxPlayerLevel)
             me.explorer.giveXP(xp);
         else
             maxLevelMoney = quest.rewMoneyMaxLevel;
@@ -1188,7 +1188,7 @@ package(dmangos.world):
             if (const title = env.clientData.charTitles.lookup(quest.charTitleId))
                 honor.learnTitle(title.bitIndex);
         static if (imported!"dmangos.clientversion".isWotlk) // (a Death Knight's talent points)
-            if (quest.rewTalents && me.player.data.classId == imported!"dmangos.world.core.defines".deathKnight)
+            if (quest.rewTalents && me.player.classId == imported!"dmangos.world.core.defines".deathKnight)
             {
                 me.player.values.set!PLAYER_CHARACTER_POINTS1(me.player.values.get!PLAYER_CHARACTER_POINTS1
                     + quest.rewTalents);
@@ -1202,7 +1202,7 @@ package(dmangos.world):
         const honorGiven = honorOf(quest);
         if (honorGiven)
             honor.addPoints(honorGiven, imported!"dmangos.world.combat.honor".HonorType.honorable);
-        me.deliver(questComplete(quest.id, me.player.data.level < env.settings.maxPlayerLevel ? xp : 0u,
+        me.deliver(questComplete(quest.id, me.player.level < env.settings.maxPlayerLevel ? xp : 0u,
             cast(uint)(quest.rewOrReqMoney + maxLevelMoney), quest.rewItemId[], quest.rewItemCount[], honorGiven));
         // `RewSpellCast` is cast on the player; else `RewSpell`.
         const spellId = quest.rewSpellCast ? quest.rewSpellCast : quest.rewSpell;
@@ -1211,7 +1211,7 @@ package(dmangos.world):
                 me.spells.castSpell(spell, SpellTargets(TargetFlags.self, me.player.guid), true, 0);
         me.flushInventory(true);
         save();
-        info!"%s: '%s' turned in quest %s (%s xp)"(me.remoteAddress, me.player.data.name, quest.id, xp);
+        info!"%s: '%s' turned in quest %s (%s xp)"(me.remoteAddress, me.player.name, quest.id, xp);
     }
 
     // -----------------------------------------------------------------------

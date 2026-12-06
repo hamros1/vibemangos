@@ -145,17 +145,17 @@ final class Guardians
             if (found && !resummonsGuardians(spell.casting.durationIndex, spell.category))
                 return;
         }
-        uint level = me.player.data.level;
+        uint level = me.player.level;
         if (!summonOne)
         {
             enum uint skillEngineering = 202;
             const item = castItemEntry ? castItemEntry in env.worldData.items : null;
             const trinket = item !is null && item.requiredSkill == skillEngineering
                 && item.inventoryType == InventoryType.trinket;
-            level = guardianLevel(me.player.data.level, t.minLevel, t.maxLevel, trinket,
+            level = guardianLevel(me.player.level, t.minLevel, t.maxLevel, trinket,
                 trinket ? me.player.skillRank(skillEngineering) : 0);
         }
-        const ms = me.spells.modDuration(spell, duration(*spell, env.clientData, me.player.data.level));
+        const ms = me.spells.modDuration(spell, duration(*spell, env.clientData, me.player.level));
         const count = summonOne ? 1 : value > 0 ? value : 1;
         const spread = radius(*spell, i, env.clientData);
         foreach (n; 0 .. count)
@@ -196,7 +196,7 @@ final class Guardians
         if (!me.player.alive || !seconds || seconds > int.max / 1000)
             return false;
         const targets = SpellTargets.init;
-        if (!makeGuardian(null, entry, guardianSpot(targets, 0, 0), me.player.data.level,
+        if (!makeGuardian(null, entry, guardianSpot(targets, 0, 0), me.player.level,
             cast(int) seconds * 1000))
             return false;
         me.pets.checkpointSummons(true);

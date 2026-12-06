@@ -306,7 +306,7 @@ package(dmangos.world):
         const proto = item.entry in env.worldData.items;
         if (proto is null)
             return me.bags.sendEquipError(InventoryResult.itemNotFound);
-        if (proto.requiredLevel > me.player.data.level)
+        if (proto.requiredLevel > me.player.level)
             return me.bags.sendEquipError(EquipError(InventoryResult.lootCantLootThatNow, item));
         // A lock that needs picking (a `Lock.dbc` skill) stays shut.
         if (proto.details.lockId && !(item.values[ITEM_FIELD_FLAGS] & itemDynFlagUnlocked))
@@ -756,7 +756,7 @@ package(dmangos.world):
             voteOnRemoteLoot(remoteLootOffers[key], RollVote.pass);
         else
             me.deliver(lootStartRoll(message.loot, message.slot, message.item,
-                message.randomProperty, map: me.player.data.map));
+                message.randomProperty, map: me.player.mapId));
     }
 
     package(dmangos.world) bool acceptRemoteLootAward(ushort node, const ref GroupLootRoll message, bool localDrop)
@@ -1109,7 +1109,7 @@ package void rewardCreatureExperience(MapWorld world, Map map, Creature victim, 
             local.reputations.rewardKillReputation(victim, 1);
             local.honor.rewardForCreature(victim);
             creditKill(local, victim.template_.entry, victim.guid, map.heroic);
-            const xp = killGain(local.player.data.level, value);
+            const xp = killGain(local.player.level, value);
             // The pet's, of its level, before its owner perhaps passes its level; only for a kill that gives its
             // owner experience: "the Hunter must still kill creatures from which he/she will gain experience"
             // (patch 1.7.0; docs/research/rules-verification.md, 472 and 475).
@@ -1150,7 +1150,7 @@ package void rewardCreatureExperience(MapWorld world, Map map, Creature victim, 
         if (auto member = world.onlinePlayer(slot.guid))
         {
             if (member.looting.atGroupRewardDistance(victim))
-                members ~= Near(member, slot.guid, 0, member.player.data.level,
+                members ~= Near(member, slot.guid, 0, member.player.level,
                     member.player.deathState == DeathState.alive);
         }
         else if (world.cluster.killShareElsewhere !is null)
@@ -1260,7 +1260,7 @@ package void prepareBodyLootFor(MapWorld world, Map map, Creature victim, ulong 
             if (const proto = item.itemId in world.worldData.items)
                 if (proto.flags2)
                     if (auto owner = world.onlinePlayer(guid))
-                        if (!proto.sideAllows(world.clientData.teamForRace(owner.player.data.race)
+                        if (!proto.sideAllows(world.clientData.teamForRace(owner.player.race)
                                 == imported!"dmangos.world.data.clientdata".Team.alliance))
                             return false;
             if (item.quest)

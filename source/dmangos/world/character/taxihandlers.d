@@ -75,7 +75,7 @@ final class Taxi
     /// The node a flight master stands at, for this player's team; 0 if none.
     uint taxiNodeOf(const Npc npc)
     {
-        return nearestTaxiNode(env.clientData, npc.position, me.map.id, env.clientData.teamForRace(me.player.data.race));
+        return nearestTaxiNode(env.clientData, npc.position, me.map.id, env.clientData.teamForRace(me.player.race));
     }
 
     /// The client asks whether the master's node is known (for the flight master's icon).
@@ -106,7 +106,7 @@ final class Taxi
         {
             me.deliver(imported!"dmangos.protocol.taxi".newTaxiPath());
             me.deliver(imported!"dmangos.protocol.taxi".taxiNodeStatus(request.guid, true));
-            info!"%s: '%s' learned flight node %s"(me.remoteAddress, me.player.data.name, node);
+            info!"%s: '%s' learned flight node %s"(me.remoteAddress, me.player.name, node);
             return;
         }
         // The map of the known nodes.
@@ -190,7 +190,7 @@ final class Taxi
                 flight))
             return sendTaxiReply(TaxiReply.unspecified);
         // The mount: the first node's, for the player's team.
-        const mountCreature = taxiMountCreature(start, env.clientData.teamForRace(me.player.data.race));
+        const mountCreature = taxiMountCreature(start, env.clientData.teamForRace(me.player.race));
         const mountTemplate = mountCreature in env.worldData.creatureTemplates;
         const display = mountTemplate is null ? 0 : chooseDisplay(*mountTemplate, me.map.random);
         if (!display)
@@ -203,7 +203,7 @@ final class Taxi
         me.player.pay(Copper(flight.cost));
         sendTaxiReply(TaxiReply.ok);
         takeOff(flight, display);
-        info!"%s: '%s' flies from node %s to %s (%s copper, %s ms)"(me.remoteAddress, me.player.data.name, flight.from,
+        info!"%s: '%s' flies from node %s to %s (%s copper, %s ms)"(me.remoteAddress, me.player.name, flight.from,
             flight.to, flight.cost, taxiSpline.duration);
     }
 
@@ -254,14 +254,14 @@ final class Taxi
         if (me.player is null)
             return false;
         me.spells.interruptCast(SpellCastResult.interrupted);
-        const mountCreature = taxiMountCreature(start, env.clientData.teamForRace(me.player.data.race));
+        const mountCreature = taxiMountCreature(start, env.clientData.teamForRace(me.player.race));
         const mountTemplate = mountCreature in env.worldData.creatureTemplates;
         const display = mountTemplate is null ? 0 : chooseDisplay(*mountTemplate, me.map.random);
         me.melee.stop(false);
         me.trading.cancelTrade(true);
         sendTaxiReply(TaxiReply.ok);
         takeOff(flight, display);
-        info!"%s: '%s' flies by a spell along path %s from node %s to %s (%s ms)"(me.remoteAddress, me.player.data.name,
+        info!"%s: '%s' flies by a spell along path %s from node %s to %s (%s ms)"(me.remoteAddress, me.player.name,
             pathId, flight.from, flight.to, taxiSpline.duration);
         return true;
     }
@@ -322,19 +322,19 @@ final class Taxi
             }
             goto case SavedFlight.invalid;
         case SavedFlight.invalid:
-            warning!"'%s': flight '%s' not understood; sent home"(me.player.data.name, text);
+            warning!"'%s': flight '%s' not understood; sent home"(me.player.name, text);
             return teleportHome();
         case SavedFlight.flight:
             TaxiFlight flight;
             const path = env.clientData.taxiPaths.lookup(at.path);
             if (!resumeFlight(env.clientData, at, flight) || flight.mapId != me.map.id)
             {
-                warning!"'%s': flight on path %s from point %s cannot go on; sent home"(me.player.data.name, at.path,
+                warning!"'%s': flight on path %s from point %s cannot go on; sent home"(me.player.name, at.path,
                     at.index);
                 return teleportHome();
             }
             const mountCreature = taxiMountCreature(env.clientData.taxiNodes.lookup(path.from),
-                env.clientData.teamForRace(me.player.data.race));
+                env.clientData.teamForRace(me.player.race));
             const mountTemplate = mountCreature in env.worldData.creatureTemplates;
             const display = mountTemplate is null ? 0 : chooseDisplay(*mountTemplate, me.map.random);
             if (!display)
@@ -345,7 +345,7 @@ final class Taxi
             flight.points = flight.points[1 .. $];
             flight.pathPoints = flight.pathPoints[1 .. $];
             takeOff(flight, display);
-            info!"%s: '%s' flies on along path %s from point %s to node %s (%s ms)"(me.remoteAddress, me.player.data.name,
+            info!"%s: '%s' flies on along path %s from point %s to node %s (%s ms)"(me.remoteAddress, me.player.name,
                 at.path, at.index, flight.to, taxiSpline.duration);
         }
     }

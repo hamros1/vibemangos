@@ -124,11 +124,11 @@ package(dmangos.world):
         ulong arbiter = makeGuid(HighGuid.gameObject, duelFlagEntry, spawnGuid);
         if (auto template_ = duelFlagEntry in env.worldData.gameObjectTemplates)
         {
-            auto spawn = GameObjectSpawn(spawnGuid, duelFlagEntry, me.player.data.map, at[0], at[1], at[2],
+            auto spawn = GameObjectSpawn(spawnGuid, duelFlagEntry, me.player.mapId, at[0], at[1], at[2],
                 a.orientation);
             auto flag = new GameObject(spawn, template_);
             flag.values.set!GAMEOBJECT_FACTION(me.player.values.get!UNIT_FIELD_FACTIONTEMPLATE);
-            flag.values.set!GAMEOBJECT_LEVEL(me.player.data.level + 1);
+            flag.values.set!GAMEOBJECT_LEVEL(me.player.level + 1);
             flag.values.clearChanges();
             arbiter = flag.guid;
             me.map.addObject(flag);
@@ -263,10 +263,10 @@ package(dmangos.world):
             other.me.deliver(complete);
         if (how != DuelEnd.interrupted && other !is null)
         {
-            me.map.sendToWatchers(me, imported!"dmangos.protocol.duel".duelWinner(how != DuelEnd.won, other.me.player.data.name,
-                me.player.data.name), true);
-            info!"%s: '%s' %s a duel with '%s'"(me.remoteAddress, me.player.data.name, how == DuelEnd.won ? "lost" : "fled",
-                other.me.player.data.name);
+            me.map.sendToWatchers(me, imported!"dmangos.protocol.duel".duelWinner(how != DuelEnd.won, other.me.player.name,
+                me.player.name), true);
+            info!"%s: '%s' %s a duel with '%s'"(me.remoteAddress, me.player.name, how == DuelEnd.won ? "lost" : "fled",
+                other.me.player.name);
         }
         if (me.map.findObject(duel.arbiter) !is null)
             me.map.removeObject(duel.arbiter);

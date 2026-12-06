@@ -272,6 +272,27 @@ final class Player : InventoryOwner
     }
 
     // -----------------------------------------------------------------------
+    // Who it is: the facts read most, without the database row (`data`), which loading and saving fill
+    // -----------------------------------------------------------------------
+
+    /// Its level.
+    @property uint level() const pure nothrow @nogc @safe { return data.level; }
+    /// Its race (`ChrRaces.dbc`).
+    @property ubyte race() const pure nothrow @nogc @safe { return data.race; }
+    /// Its class (`ChrClasses.dbc`).
+    @property ubyte classId() const pure nothrow @nogc @safe { return data.classId; }
+    /// 0 male, 1 female.
+    @property ubyte gender() const pure nothrow @nogc @safe { return data.gender; }
+    /// Its name.
+    @property string name() const pure nothrow @nogc @safe { return data.name; }
+    /// The map it is on (as last saved, or set by a teleport).
+    @property uint mapId() const pure nothrow @nogc @safe { return data.map; }
+    /// The zone it is in.
+    @property uint zone() const pure nothrow @nogc @safe { return data.zone; }
+    /// Its GUID's low part: its `characters.guid` (`guid` is the whole GUID).
+    @property uint lowGuid() const pure nothrow @nogc @safe { return data.guid; }
+
+    // -----------------------------------------------------------------------
     // InventoryOwner
     // -----------------------------------------------------------------------
 

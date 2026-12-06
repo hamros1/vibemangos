@@ -130,11 +130,11 @@ bool handleArenaCreateTeamCommand(Character gm, uint size, Rest name)
     target.guild.commitChange({ made = target.arenaTeams.gmFound(cast(ubyte) size, name) !is null; });
     if (made)
     {
-        gm.gmLog(format!"made %sv%s arena team '%s' for %s"(size, size, name, target.player.data.name));
-        gm.greenSystemMessage(format!"%s is the captain of %s."(target.player.data.name, name));
+        gm.gmLog(format!"made %sv%s arena team '%s' for %s"(size, size, name, target.player.name));
+        gm.greenSystemMessage(format!"%s is the captain of %s."(target.player.name, name));
     }
     else
-        gm.redSystemMessage(format!"%s is in a %sv%s team already, or the name is taken."(target.player.data.name,
+        gm.redSystemMessage(format!"%s is in a %sv%s team already, or the name is taken."(target.player.name,
             size, size));
     return true;
 }
@@ -147,9 +147,9 @@ bool handleArenaAddMemberCommand(Character gm, Rest team)
         return true;
     return gm.changeTeam(team, (ArenaTeam t) {
         if (target.arenaTeams.gmJoin(t))
-            gm.greenSystemMessage(format!"%s joined %s."(target.player.data.name, t.name));
+            gm.greenSystemMessage(format!"%s joined %s."(target.player.name, t.name));
         else
-            gm.redSystemMessage(format!"%s is full, or %s is in a team of its size."(t.name, target.player.data.name));
+            gm.redSystemMessage(format!"%s is full, or %s is in a team of its size."(t.name, target.player.name));
     });
 }
 
@@ -279,6 +279,6 @@ bool handleArenaAddPointsCommand(Character gm, int points)
         return true;
     target.honor.modifyArenaCurrency(points);
     target.honor.update();
-    gm.greenSystemMessage(format!"%s arena point(s) to %s."(points, target.player.data.name));
+    gm.greenSystemMessage(format!"%s arena point(s) to %s."(points, target.player.name));
     return true;
 }

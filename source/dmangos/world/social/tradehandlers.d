@@ -238,7 +238,7 @@ package(dmangos.world):
             return sendTradeStatus(TradeStatus.targetStunned);
         if (other.loggingOut)
             return sendTradeStatus(TradeStatus.targetLogout);
-        if (env.clientData.teamForRace(me.player.data.race) != env.clientData.teamForRace(other.player.data.race))
+        if (env.clientData.teamForRace(me.player.race) != env.clientData.teamForRace(other.player.race))
             return sendTradeStatus(TradeStatus.wrongFaction);
         const a = me.player.position, b = other.player.position;
         if (a.distanceSq(b) > tradeDistance ^^ 2)
@@ -263,7 +263,7 @@ package(dmangos.world):
             return sendTradeStatus(TradeStatus.targetDead);
         if (replica.fields.get!UNIT_FIELD_FLAGS & UnitFlags.stunned)
             return sendTradeStatus(TradeStatus.targetStunned);
-        if (env.clientData.teamForRace(me.player.data.race)
+        if (env.clientData.teamForRace(me.player.race)
             != env.clientData.teamForRace(replica.fields.getByte!UNIT_FIELD_BYTES_0(0)))
             return sendTradeStatus(TradeStatus.wrongFaction);
         const a = me.player.position, b = replica.position;
@@ -462,7 +462,7 @@ package(dmangos.world):
         me.flushInventory(true);
         partner.me.flushInventory(true);
         info!"%s: '%s' traded %s items and %s copper for %s items and %s copper with '%s'"(me.remoteAddress,
-            me.player.data.name, myItems.length, mine.money, hisItems.length, his.money, partner.me.player.data.name);
+            me.player.name, myItems.length, mine.money, hisItems.length, his.money, partner.me.player.name);
         partner.sendTradeStatus(TradeStatus.tradeComplete);
         sendTradeStatus(TradeStatus.tradeComplete);
     }
@@ -607,7 +607,7 @@ package(dmangos.world):
         foreach (item; items)
         {
             auto record = item.record;
-            record.giftCreator = me.player.data.guid; // `ITEM_FIELD_GIFTCREATOR`: who gave it
+            record.giftCreator = me.player.lowGuid; // `ITEM_FIELD_GIFTCREATOR`: who gave it
             copies ~= Item.load(record, item.proto, taker);
             me.player.inventory.destroy(item.bagSlot, item.slot);
         }

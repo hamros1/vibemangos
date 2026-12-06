@@ -386,7 +386,7 @@ package(dmangos.world):
         }
         case GossipOption.stablePet:
             // The stable master's option: for hunters.
-            return me.player.data.classId == 3;
+            return me.player.classId == 3;
         case GossipOption.unlearnPetSkills:
             // A hunters' pet trainer, for a hunter whose pet knows more than one spell.
             enum uint trainerTypePets = 3, hunter = 3;
@@ -395,11 +395,11 @@ package(dmangos.world):
         case GossipOption.unlearnTalents:
             // A class trainer of the player's own class, from the level talents begin.
             return creature.npcTemplate.trainerType == TrainerType.classes
-                && creature.npcTemplate.trainerClass == me.player.data.classId && me.player.data.level >= 10;
+                && creature.npcTemplate.trainerClass == me.player.classId && me.player.level >= 10;
         case GossipOption.learnDualSpec: // 3.3.5a: and a second talent group, not had yet
             static if (imported!"dmangos.clientversion".isWotlk)
                 return creature.npcTemplate.trainerType == TrainerType.classes
-                    && creature.npcTemplate.trainerClass == me.player.data.classId && me.talents.mayBuyDualSpec();
+                    && creature.npcTemplate.trainerClass == me.player.classId && me.talents.mayBuyDualSpec();
             else
                 return false;
         default:
@@ -659,14 +659,14 @@ package(dmangos.world):
         auto innkeeper = interactable(request.guid, NpcFlag.innkeeper);
         if (innkeeper is null)
             return;
-        const mapEntry = env.clientData.maps.lookup(me.player.data.map);
+        const mapEntry = env.clientData.maps.lookup(me.player.mapId);
         if (mapEntry is null || mapEntry.isDungeon || mapEntry.isBattleground)
             return;
         // What the Bind spell's effect does. Without map data, the zone stands for the area.
         const at = me.player.position;
-        const bind = HomeBind(me.player.data.map, me.player.data.zone, at.x, at.y, at.z);
+        const bind = HomeBind(me.player.mapId, me.player.zone, at.x, at.y, at.z);
         me.player.data.homeBind = bind;
-        env.worldDatabase.updateHomeBind(me.player.data.guid, bind);
+        env.worldDatabase.updateHomeBind(me.player.lowGuid, bind);
         me.send(ServerBindPointUpdate(bind.x, bind.y, bind.z, bind.map, bind.zone));
         me.send(ServerPlayerBound(innkeeper.guid, bind.zone));
         me.send(ServerTrainerBuySucceeded(innkeeper.guid, bindSpell));
@@ -711,7 +711,7 @@ package(dmangos.world):
         switch (t.trainerType)
         {
         case TrainerType.classes:
-            if (me.player.data.classId != t.trainerClass)
+            if (me.player.classId != t.trainerClass)
             {
                 static immutable uint[12] texts = [0, 4985, 1635, 10090, 4797, 4436, 0, 5003, 328, 5836, 0, 4913];
                 refusal = t.trainerClass < texts.length ? texts[t.trainerClass] : 0;
@@ -720,11 +720,11 @@ package(dmangos.world):
             }
             break;
         case TrainerType.pets:
-            if (me.player.data.classId != PlayerClass.hunter)
+            if (me.player.classId != PlayerClass.hunter)
                 refusal = 3620;
             break;
         case TrainerType.mounts:
-            if (t.trainerRace && me.player.data.race != t.trainerRace)
+            if (t.trainerRace && me.player.race != t.trainerRace)
             {
                 // The text is picked by `trainerClass` here, which holds the race for these trainers.
                 // (2.4.3's Blood Elf and Draenei trainers: CMaNGOS-tbc `Creature::IsTrainerOf`)
@@ -755,7 +755,7 @@ package(dmangos.world):
     /// Whether the player's race and class may learn the spell, and from what level.
     bool spellFitsClassAndRace(uint spell, out uint requiredLevel)
     {
-        const raceMask = 1u << (me.player.data.race - 1), classMask = 1u << (me.player.data.classId - 1);
+        const raceMask = 1u << (me.player.race - 1), classMask = 1u << (me.player.classId - 1);
         const abilities = env.clientData.abilitiesForSpell(spell);
         if (abilities.length == 0)
             return true;
@@ -809,7 +809,7 @@ package(dmangos.world):
         if (me.player.hasSpell(learned))
             return TrainerSpellState.gray;
         uint ignored;
-        if (!spellFitsClassAndRace(learned, ignored) || me.player.data.level < requiredLevel)
+        if (!spellFitsClassAndRace(learned, ignored) || me.player.level < requiredLevel)
             return TrainerSpellState.red;
         if (const chain = learned in env.worldData.spells.chains)
             if ((chain.prev && !me.player.hasSpell(chain.prev)) || (chain.req && !me.player.hasSpell(chain.req)))
@@ -947,12 +947,12 @@ package(dmangos.world):
     {
         enum uint bindWhenPickedUp = 1;
         enum uint rankNeutral = 3; // no reputation yet: every faction is neutral
-        const classMask = 1u << (me.player.data.classId - 1), raceMask = 1u << (me.player.data.race - 1);
+        const classMask = 1u << (me.player.classId - 1), raceMask = 1u << (me.player.race - 1);
         if (!(proto.allowableClass & classMask) && proto.bonding == bindWhenPickedUp)
             return false;
         if (!(proto.allowableRace & raceMask))
             return false;
-        if (!proto.sideAllows(env.clientData.teamForRace(me.player.data.race) == imported!"dmangos.world.data.clientdata".Team.alliance)
+        if (!proto.sideAllows(env.clientData.teamForRace(me.player.race) == imported!"dmangos.world.data.clientdata".Team.alliance)
                 && !me.player.hasFlag(imported!"dmangos.world.character.player".PlayerFlags.gm))
             return false;
         if (!proto.requiredReputationFaction && proto.requiredReputationRank > rankNeutral)

@@ -434,7 +434,7 @@ mixin template CharacterLogin()
         enteredWorld = env.now();
         state_ = WorldState.inWorld;
         connection.playing = this; // in the world from here on
-        instanceId_ = dungeons.instanceFor(player.guid, player.data.map); // a dungeon: its group's copy, or its own
+        instanceId_ = dungeons.instanceFor(player.guid, player.mapId); // a dungeon: its group's copy, or its own
         readRecords(RecordsRead.beforeMap);
         sendLoginPackets(recovered);
         context.enterWorld(this, true); // after the player's own create block: now others see it, and it sees them
@@ -656,8 +656,8 @@ mixin template CharacterLogin()
         }
         explorer.setZoneOnArrival();
         contacts.sendSocialLists();
-        battlefield.sendInitWorldStates(player.data.zone);
-        deliver(context.weather.packetFor(player.data.zone));
+        battlefield.sendInitWorldStates(player.zone);
+        deliver(context.weather.packetFor(player.zone));
     }
 }
 

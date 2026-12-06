@@ -1707,7 +1707,7 @@ final class RemoteSpells
             caster.honor.playerKilledByMe(HonorVictim(message.target, message.targetLevel, message.targetRace,
                 message.targetRank, message.targetVisualRank, message.honorless, Position(message.x, message.y, message.z)));
         else if (peer && !message.triggered && !message.suppressProcs && message.killed
-            && message.targetLevel > grayLevel(caster.player.data.level))
+            && message.targetLevel > grayLevel(caster.player.level))
             caster.auras.procAuras(ProcFlag.kill, UnitRef.init);
         map_.sendToWatchers(caster, nonMeleeDamageLog(message.target, message.caster, message.spell, message.damage, spell.casting.school,
                 message.absorbed, message.resisted, false, 0, message.critical), true);

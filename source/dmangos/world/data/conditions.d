@@ -220,9 +220,9 @@ private:
         case itemEquipped:
             return equipped(player, c.value1);
         case areaId:
-            return (player.data.zone == c.value1 || player.area == c.value1) == (c.value2 == 0);
+            return (player.zone == c.value1 || player.area == c.value1) == (c.value2 == 0);
         case team:
-            const playerTeam = client.teamForRace(player.data.race);
+            const playerTeam = client.teamForRace(player.race);
             return imported!"dmangos.world.data.clientdata".teamFaction(playerTeam) == c.value1;
         case skill:
             const value = player.skillValue(c.value1);
@@ -256,8 +256,8 @@ private:
             const area = client.areas.lookup(player.area);
             return area !is null && (!c.value1 || (area.flags & c.value1)) && (!c.value2 || !(area.flags & c.value2));
         case raceClass:
-            return (!c.value1 || (1u << (player.data.race - 1)) & c.value1)
-                && (!c.value2 || (1u << (player.data.classId - 1)) & c.value2);
+            return (!c.value1 || (1u << (player.race - 1)) & c.value1)
+                && (!c.value2 || (1u << (player.classId - 1)) & c.value2);
         case pvpRank:
         {
             // `CONDITION_PVP_RANK`: the honor rank (internal, 0 to 18) within value1 and value2.
@@ -267,14 +267,14 @@ private:
             return rank >= c.value1 && rank <= c.value2;
         }
         case level: // value2: 0 equal, 1 at least, 2 at most
-            const lv = player.data.level;
+            const lv = player.level;
             return c.value2 == 0 ? lv == c.value1 : c.value2 == 1 ? lv >= c.value1 : c.value2 == 2 && lv <= c.value1;
         case spell:
             return c.value2 == 0 ? player.knowsSpell(c.value1) : c.value2 == 1 && !player.knowsSpell(c.value1);
         case learnableAbility:
             return learnable(c, player, client);
         case gender:
-            return player.data.gender == c.value1;
+            return player.gender == c.value1;
         case deadOrAway:
             // The player dead (its distance from the source is not part of the subject; groups not yet).
             import dmangos.world.character.player : DeathState;
@@ -328,9 +328,9 @@ private:
             const value = player.skillValue(ability.skillId);
             if (value[1] == 0)
                 return false;
-            if (ability.classMask && !(ability.classMask & (1u << (player.data.classId - 1))))
+            if (ability.classMask && !(ability.classMask & (1u << (player.classId - 1))))
                 return false;
-            if (ability.raceMask && !(ability.raceMask & (1u << (player.data.race - 1))))
+            if (ability.raceMask && !(ability.raceMask & (1u << (player.race - 1))))
                 return false;
             return ability.reqSkillValue <= value[0];
         }

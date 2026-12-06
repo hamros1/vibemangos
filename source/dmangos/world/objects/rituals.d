@@ -157,7 +157,7 @@ final class Rituals
             return;
         if (checkpoints is null)
         {
-            env.worldDatabase.deletePartySummonOffer(me.player.data.guid);
+            env.worldDatabase.deletePartySummonOffer(me.player.lowGuid);
             return;
         }
         try
@@ -176,7 +176,7 @@ final class Rituals
                 showPartySummon(offer);
         }
         catch (Exception error)
-            warning!"could not restore the party summon offer for player %s: %s"(me.player.data.guid, error.msg);
+            warning!"could not restore the party summon offer for player %s: %s"(me.player.lowGuid, error.msg);
     }
 
     /// Whether `t` is a summoning portal (`SPELL_EFFECT_TRANS_DOOR` makes one instead of a bobber).
@@ -207,7 +207,7 @@ final class Rituals
         go.ritualUsers = [me.player.guid];
         go.ritualTarget = me.player.values.get!UNIT_FIELD_TARGET;
         go.values.set!OBJECT_FIELD_CREATED_BY(me.player.guid);
-        go.values.set!GAMEOBJECT_LEVEL(me.player.data.level);
+        go.values.set!GAMEOBJECT_LEVEL(me.player.level);
         me.map.addObject(go);
         ritualPortal = go.guid;
         me.spells.channelObject = go.guid; // the channel is at it
@@ -425,7 +425,7 @@ final class Rituals
         if (group is null || target == me.player.guid || !group.isMember(target))
             return;
         const at = me.player.position;
-        const area = me.player.area ? me.player.area : me.player.data.zone;
+        const area = me.player.area ? me.player.area : me.player.zone;
         const deadline = env.unixTime + (action == PartySummon.Action.invite ? summonAcceptSeconds : 5);
         const offer = PartySummon(ids.nextGameplaySequence(), me.player.guid, target, group.id,
             me.map.id, me.map.instanceId, area, at.x, at.y, at.z, deadline, action: action, portal: portal);
@@ -458,12 +458,12 @@ final class Rituals
             serialize(checkpoint, offer);
             try
             {
-                if (!env.worldDatabase.publishPartySummonOffer(me.player.data.guid, offer.sequence, toHex(checkpoint.data)))
+                if (!env.worldDatabase.publishPartySummonOffer(me.player.lowGuid, offer.sequence, toHex(checkpoint.data)))
                     return;
             }
             catch (DatabaseException error)
             {
-                warning!"could not save a party summon for player %s: %s"(me.player.data.guid, error.msg);
+                warning!"could not save a party summon for player %s: %s"(me.player.lowGuid, error.msg);
                 return;
             }
         }
@@ -510,13 +510,13 @@ final class Rituals
         if (me.connection.gatewayHome.node && consumedSummon != point.sequence)
             try
             {
-                if (!env.worldDatabase.consumePartySummonOffer(me.player.data.guid, point.sequence))
+                if (!env.worldDatabase.consumePartySummonOffer(me.player.lowGuid, point.sequence))
                     return;
                 consumedSummon = point.sequence;
             }
             catch (DatabaseException error)
             {
-                warning!"could not consume the party summon for player %s: %s"(me.player.data.guid, error.msg);
+                warning!"could not consume the party summon for player %s: %s"(me.player.lowGuid, error.msg);
                 return;
             }
         summonPoint = PartySummon.init;

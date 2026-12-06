@@ -23,7 +23,7 @@ private Group groupOf(Character gm, out Character target)
         target = gm;
     auto group = gm.groups.of(target.player.guid);
     if (group is null)
-        gm.redSystemMessage(format!"%s is in no group."(target.player.data.name));
+        gm.redSystemMessage(format!"%s is in no group."(target.player.name));
     return group;
 }
 
@@ -63,7 +63,7 @@ bool handleGroupSummonCommand(Character gm)
     foreach (ref m; group.members.dup)
         if (m.guid != gm.player.guid)
             gm.handleSummonCommand(Rest(m.name));
-    gm.greenSystemMessage(format!"Summoned the group of %s."(target.player.data.name));
+    gm.greenSystemMessage(format!"Summoned the group of %s."(target.player.name));
     return true;
 }
 
@@ -93,8 +93,8 @@ bool handleGroupReviveCommand(Character gm)
             member.flushPlayerChanges();
             ++revived;
         }
-    gm.greenSystemMessage(format!"Revived %s member(s) of the group of %s."(revived, target.player.data.name));
-    gm.gmLog(format!"revived the group of %s"(target.player.data.name));
+    gm.greenSystemMessage(format!"Revived %s member(s) of the group of %s."(revived, target.player.name));
+    gm.gmLog(format!"revived the group of %s"(target.player.name));
     return true;
 }
 
@@ -118,7 +118,7 @@ bool handleGroupRemoveCommand(Character gm, Rest name)
                 else
                     leader.grouping.handleGroupUninviteGuid(ClientGuid(m.guid));
                 gm.greenSystemMessage(format!"Removed %s from the group."(m.name));
-                gm.gmLog(format!"removed %s from the group of %s"(m.name, target.player.data.name));
+                gm.gmLog(format!"removed %s from the group of %s"(m.name, target.player.name));
             }
             return true;
         }
@@ -171,7 +171,7 @@ bool handleGroupDisbandCommand(Character gm)
         leader.grouping.handleGroupUninviteGuid(ClientGuid(guid));
     if (gm.groups.of(leaderGuid) !is null)
         leader.grouping.handleGroupDisband();
-    gm.greenSystemMessage(format!"Disbanded the group of %s."(target.player.data.name));
-    gm.gmLog(format!"disbanded the group of %s"(target.player.data.name));
+    gm.greenSystemMessage(format!"Disbanded the group of %s."(target.player.name));
+    gm.gmLog(format!"disbanded the group of %s"(target.player.name));
     return true;
 }

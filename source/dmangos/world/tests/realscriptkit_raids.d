@@ -106,7 +106,7 @@ final class Scene
                 instance = me.instanceId;
                 map.random.seed(seed); // the copy's rolls the same at every run
             }
-            assert(me.player.data.map == mapId && me.instanceId == instance, "not there");
+            assert(me.player.mapId == mapId && me.instanceId == instance, "not there");
             note(hero.read(), k == 0); // what met it as it came (a boss that saw it: its aggro line)
             heroes ~= hero;
         }
@@ -723,7 +723,7 @@ final class Scene
             hero.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.player.guid, 0, 0));
         else
             hero.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
-        assert(me.player.data.map == mapId, "not there");
+        assert(me.player.mapId == mapId, "not there");
         instance = me.instanceId;
         map.random.seed(seed);
         hero.read();

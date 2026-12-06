@@ -80,7 +80,7 @@ bool handleGmTicketListCommand(Character gm, Rest args = Rest.init)
         if (const assignee = ticket.id in gm.ticketDesk.assignedTo)
         {
             if (auto online = gm.players.onlinePlayer(*assignee))
-                assigned = online.player.data.name;
+                assigned = online.player.name;
             else
             {
                 const info = gm.env.worldDatabase.nameInfo(cast(uint) *assignee);
@@ -89,8 +89,8 @@ bool handleGmTicketListCommand(Character gm, Rest args = Rest.init)
             }
         }
         gm.tickets.ticketChannelSay(format!"GmTicket:3:%s:%s:%s:%s:%s:%s"(ticket.id,
-            author is null ? ticket.level : author.player.data.level, author is null ? 0 : 1, assigned,
-            author is null ? ticket.name : author.player.data.name, gm.ticketDesk.comments.get(ticket.id, "")),
+            author is null ? ticket.level : author.player.level, author is null ? 0 : 1, assigned,
+            author is null ? ticket.name : author.player.name, gm.ticketDesk.comments.get(ticket.id, "")),
             false);
     }
     return true;
@@ -195,7 +195,7 @@ bool handleGmTicketAssignToCommand(Character gm, Rest args = Rest.init)
                 return true;
             }
     gm.ticketDesk.assignedTo[ticket.id] = assignee.player.guid;
-    gm.tickets.ticketChannelSay(format!"GmTicket:8:%s:%s"(ticket.id, assignee.player.data.name), true);
+    gm.tickets.ticketChannelSay(format!"GmTicket:8:%s:%s"(ticket.id, assignee.player.name), true);
     return true;
 }
 
@@ -250,7 +250,7 @@ bool handleGmTicketCommentCommand(Character gm, Rest args = Rest.init)
         return true;
     }
     gm.ticketDesk.comments[ticket.id] = comment;
-    gm.tickets.ticketChannelSay(format!"GmTicket:10:%s:%s:%s"(ticket.id, gm.player.data.name, comment), true);
+    gm.tickets.ticketChannelSay(format!"GmTicket:10:%s:%s:%s"(ticket.id, gm.player.name, comment), true);
     return true;
 }
 

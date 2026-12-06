@@ -152,16 +152,16 @@ final class Auctioneer
         // Out of the bags into the house, the deposit paid.
         me.player.pay(deposit);
         auto record = whole ? item.record : takeStacks(request, item, total);
-        const a = auctionListing(nextMailId(), house.houseId, me.player.data.guid, record, request.bid, request.buyout,
+        const a = auctionListing(nextMailId(), house.houseId, me.player.lowGuid, record, request.bid, request.buyout,
             env.unixTime + auctionDuration(seconds, env.settings.auctionRates), deposit.amount);
         if (whole)
             me.player.inventory.destroy(item.bagSlot, item.slot);
         me.flushInventory(true);
         record.bag = 0;
-        env.worldDatabase.saveLooseItem(record, me.player.data.guid);
+        env.worldDatabase.saveLooseItem(record, me.player.lowGuid);
         env.worldDatabase.insertAuction(a);
         sendAuctionResult(a.id, AuctionAction.started, AuctionError.ok);
-        info!"%s: '%s' put up %s x%s for auction %s (%s to %s, deposit %s)"(me.remoteAddress, me.player.data.name,
+        info!"%s: '%s' put up %s x%s for auction %s (%s to %s, deposit %s)"(me.remoteAddress, me.player.name,
             a.itemEntry, a.itemCount, a.id, request.bid, request.buyout, deposit);
     }
 
@@ -217,7 +217,7 @@ final class Auctioneer
         if (house is null)
             return;
         auto found = env.worldDatabase.auctionById(id);
-        if (found.isNull || linkedHouse(found.get.houseId) != house.houseId || found.get.owner == me.player.data.guid)
+        if (found.isNull || linkedHouse(found.get.houseId) != house.houseId || found.get.owner == me.player.lowGuid)
             return sendAuctionResult(0, AuctionAction.bidPlaced, AuctionError.bidOwn);
         const a = found.get;
         // Not on an auction of another character of this account.
@@ -232,14 +232,14 @@ final class Auctioneer
         // No more than the buyout; the same bidder pays only what it adds.
         if (a.buyout && price > a.buyout)
             price = a.buyout;
-        const ownBid = a.bidder == me.player.data.guid;
+        const ownBid = a.bidder == me.player.lowGuid;
         const pays = Copper(price) - Copper(ownBid ? a.bid : 0);
         if (!me.player.canAfford(pays))
             return;
         const buyout = a.buyout && price >= a.buyout;
         // The table decides: the bid is placed only if the auction is still as it was seen.
         const placed = buyout ? env.worldDatabase.deleteAuction(a.id, a.bid)
-            : env.worldDatabase.bidOnAuction(a.id, a.bidder, a.bid, me.player.data.guid, price);
+            : env.worldDatabase.bidOnAuction(a.id, a.bidder, a.bid, me.player.lowGuid, price);
         if (!placed)
         {
             auto now = env.worldDatabase.auctionById(id);
@@ -252,13 +252,13 @@ final class Auctioneer
         if (a.bidder && !ownBid)
             postOffice.auctionOutbid(a); // the old bidder's money back
         AuctionRecord after = a;
-        after.bidder = me.player.data.guid;
+        after.bidder = me.player.lowGuid;
         after.bid = price;
         sendAuctionResult(a.id, AuctionAction.bidPlaced, AuctionError.ok, 0, &after);
         if (buyout)
         {
             postOffice.auctionSold(after);
-            info!"%s: '%s' bought out auction %s for %s"(me.remoteAddress, me.player.data.name, a.id, price);
+            info!"%s: '%s' bought out auction %s for %s"(me.remoteAddress, me.player.name, a.id, price);
         }
         else
             announceAuctionBid(directory, after);
@@ -272,7 +272,7 @@ final class Auctioneer
         if (house is null)
             return;
         auto found = env.worldDatabase.auctionById(request.id);
-        if (found.isNull || found.get.owner != me.player.data.guid)
+        if (found.isNull || found.get.owner != me.player.lowGuid)
             return sendAuctionResult(0, AuctionAction.removed, AuctionError.database);
         const a = found.get;
         const cut = Copper(a.bid ? a.cut(*house, env.settings.rateAuctionCut) : 0);
@@ -288,7 +288,7 @@ final class Auctioneer
         }
         me.player.pay(cut);
         me.flushPlayerChanges();
-        postOffice.auctionMail(me.player.data.guid, a, AuctionMail.cancelled, 0, true);
+        postOffice.auctionMail(me.player.lowGuid, a, AuctionMail.cancelled, 0, true);
         sendAuctionResult(a.id, AuctionAction.removed, AuctionError.ok);
     }
 
@@ -313,7 +313,7 @@ final class Auctioneer
             return;
         AuctionRecord[] mine;
         foreach (ref a; linkedAuctions(house.houseId))
-            if (a.owner == me.player.data.guid)
+            if (a.owner == me.player.lowGuid)
                 mine ~= a;
         sendAuctionList(imported!"dmangos.protocol.auction".AuctionList.owner, mine, listFrom);
     }
@@ -331,7 +331,7 @@ final class Auctioneer
         {
             if (outbid.canFind(a.id))
                 wanted ~= a;
-            if (a.bidder == me.player.data.guid)
+            if (a.bidder == me.player.lowGuid)
                 mine ~= a;
         }
         // After the outbid ones: all of those are shown, then the page of bids.

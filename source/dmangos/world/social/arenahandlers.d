@@ -64,7 +64,7 @@ final class ArenaTeaming
 
     private @property uint self()
     {
-        return cast(uint) player.data.guid;
+        return cast(uint) player.lowGuid;
     }
 
     private ArenaTeams teams()
@@ -80,7 +80,7 @@ final class ArenaTeaming
     private bool sameSide(ubyte race)
     {
         return env.settings.allowTwoSideInteractionGuild
-            || env.clientData.teamForRace(race) == env.clientData.teamForRace(player.data.race);
+            || env.clientData.teamForRace(race) == env.clientData.teamForRace(player.race);
     }
 
     /// The team of size slot `slot` this player is in; null if none.
@@ -147,7 +147,7 @@ final class ArenaTeaming
     {
         if (index < 1 || index > arenaTypes.length)
             return false;
-        if (player.data.level < env.settings.maxPlayerLevel)
+        if (player.level < env.settings.maxPlayerLevel)
             return false; // (CMaNGOS-tbc's notification; the client's "You must be level 70")
         const slot = index - 1;
         if (teams.of(self, slot) !is null)
@@ -215,7 +215,7 @@ final class ArenaTeaming
     /// ditto: this player
     package(dmangos.world) bool maySign(uint type)
     {
-        return maySign(type, player.data.race, player.data.level, self, player.data.name, invited != 0);
+        return maySign(type, player.race, player.level, self, player.name, invited != 0);
     }
 
     /// Whether this player may turn charter `p` in (told when not).
@@ -270,7 +270,7 @@ final class ArenaTeaming
         auto team = new ArenaTeam(r);
         teams.put(team);
         addMember(team, self);
-        info!"'%s' founded %sv%s arena team %s '%s'"(player.data.name, r.type, r.type, r.id, r.name);
+        info!"'%s' founded %sv%s arena team %s '%s'"(player.name, r.type, r.type, r.id, r.name);
         return team;
     }
 
@@ -291,7 +291,7 @@ final class ArenaTeaming
     {
         if (!addMember(team, self))
             return false;
-        event(team, ArenaTeamEvent.joined, [player.data.name, team.name], player.guid);
+        event(team, ArenaTeamEvent.joined, [player.name, team.name], player.guid);
         return true;
     }
 
@@ -299,14 +299,14 @@ final class ArenaTeaming
     package(dmangos.world) void gmRemove(ArenaTeam team, uint low)
     {
         if (low == team.captain)
-            return disband(team, player.data.name);
+            return disband(team, player.name);
         removeMember(team, low);
     }
 
     /// `team` disbanded.
     package(dmangos.world) void gmDisband(ArenaTeam team)
     {
-        disband(team, player.data.name);
+        disband(team, player.name);
     }
 
     /// Member `low` made `team`'s captain.
@@ -366,8 +366,8 @@ final class ArenaTeaming
         }
         if (low == self)
         {
-            m.name = player.data.name;
-            m.classId = player.data.classId;
+            m.name = player.name;
+            m.classId = player.classId;
         }
         team.members ~= m;
         teams.memberJoined(team, low);
@@ -435,7 +435,7 @@ final class ArenaTeaming
             guids ~= full;
             ubyte level;
             if (auto here = players.onlinePlayer(full))
-                level = cast(ubyte) here.character.data.level;
+                level = cast(ubyte) here.character.level;
             else if (auto remote = players.remotePlayer(full))
                 level = remote.entry.level;
             levels ~= level;
@@ -455,9 +455,9 @@ final class ArenaTeaming
         enum float inspectDistance = 28.0f; // (`INSPECT_DISTANCE`)
         if (other.character.position.distanceSq(player.position) > inspectDistance ^^ 2)
             return;
-        if (!sameSide(other.character.data.race)) // (CMaNGOS-tbc: not one it may attack)
+        if (!sameSide(other.character.race)) // (CMaNGOS-tbc: not one it may attack)
             return;
-        const low = cast(uint) other.character.data.guid;
+        const low = cast(uint) other.character.lowGuid;
         foreach (slot; 0 .. arenaTypes.length)
             if (auto t = teams.of(low, cast(uint) slot))
                 if (auto m = t.member(low))
@@ -481,10 +481,10 @@ final class ArenaTeaming
         if (auto h = players.onlinePlayer(request.name))
         {
             here = h;
-            low = cast(uint) h.character.data.guid;
-            level = h.character.data.level;
-            race = h.character.data.race;
-            name = h.character.data.name;
+            low = cast(uint) h.character.lowGuid;
+            level = h.character.level;
+            race = h.character.race;
+            name = h.character.name;
         }
         else if (auto remote = players.remotePlayer(request.name))
         {
@@ -511,7 +511,7 @@ final class ArenaTeaming
             return result(ArenaTeamCommand.invite, "", name, ArenaTeamError.alreadyInvitedS);
         if (t.full)
             return result(ArenaTeamCommand.create, t.name, "", ArenaTeamError.tooManyMembersS);
-        const id = t.id, teamName = t.name, from = player.guid, fromName = player.data.name;
+        const id = t.id, teamName = t.name, from = player.guid, fromName = player.name;
         if (here !is null)
             guild.afterChange(() => here.arenaTeams.invite(id, from, fromName, teamName));
         else if (cluster.guildInviteElsewhere !is null)
@@ -546,7 +546,7 @@ final class ArenaTeaming
             return result(ArenaTeamCommand.create, "", "", ArenaTeamError.notAllied);
         if (!addMember(t, self))
             return result(ArenaTeamCommand.create, "", "", ArenaTeamError.internal);
-        event(t, ArenaTeamEvent.joined, [player.data.name, t.name], player.guid);
+        event(t, ArenaTeamEvent.joined, [player.name, t.name], player.guid);
     }
 
     /// The invited player declines (the client tells the inviter nothing).
@@ -596,10 +596,10 @@ final class ArenaTeaming
             {
                 if (t.members.length > 1)
                     return result(ArenaTeamCommand.quit, "", "", ArenaTeamError.leaderLeaveS);
-                return disband(t, player.data.name);
+                return disband(t, player.name);
             }
             removeMember(t, self);
-            event(t, ArenaTeamEvent.left, [player.data.name, t.name], player.guid);
+            event(t, ArenaTeamEvent.left, [player.name, t.name], player.guid);
         });
     }
 
@@ -619,7 +619,7 @@ final class ArenaTeaming
                 return result(ArenaTeamCommand.quit, "", "", ArenaTeamError.leaderLeaveS);
             const name = m.name;
             removeMember(t, m.guid);
-            event(t, ArenaTeamEvent.removed, [name, t.name, player.data.name]);
+            event(t, ArenaTeamEvent.removed, [name, t.name, player.name]);
         });
     }
 
@@ -632,7 +632,7 @@ final class ArenaTeaming
                 return;
             if (queued)
                 return rosterLocked();
-            disband(t, player.data.name);
+            disband(t, player.name);
         });
     }
 
@@ -654,7 +654,7 @@ final class ArenaTeaming
         t.captain = m.guid;
         env.worldDatabase.saveArenaTeam(t.record);
         guild.arenaTeamChanged(t.id);
-        event(t, ArenaTeamEvent.leaderChanged, [player.data.name, name, t.name]);
+        event(t, ArenaTeamEvent.leaderChanged, [player.name, name, t.name]);
     }
 }
 

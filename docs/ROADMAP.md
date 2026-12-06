@@ -40,6 +40,10 @@
      operations of one owner, as `Spellbook` is for spells (plain fields stay fields); last, the rename (`Player` the
      state, `Character` the logged-in player, `Inhabitant.character` a `Player`: e.g. `PlayerState` and
      `PlayerSession`), when fewer modules hold the types.
+     Chains like `me.player.data.level` (3,110 `me.player.` in the world code): parts handed the state, not
+     `Character`; `Player` read through accessors (`level`, `race`, `classId`, `gender`, `name`, `mapId`, `zone`,
+     `lowGuid`; 2026-12-06, 836 reads moved), the database row (`data`) left to loading, saving and the parts that own
+     a field, counted by `tools/harness/state-lint.py` (only lowered); raw `values.get!`/`set!` inside a few owners.
   7. **A creature knows its map:** 115 functions take `Map world`, and callers must `ai.bind(map)` first. Chaos gate.
 
 ## Clustering

@@ -60,7 +60,7 @@ final class Reputations
             return;
         const rows = me.player.reputation.takeChanged();
         if (rows.length)
-            env.worldDatabase.saveReputation(me.player.data.guid, rows);
+            env.worldDatabase.saveReputation(me.player.lowGuid, rows);
     }
 
     /// The whole list, as `SMSG_INITIALIZE_FACTIONS`.
@@ -143,7 +143,7 @@ final class Reputations
         if (source == ReputationSource.kill)
             bonus += me.player.auras.totalByMisc(AuraType.modFactionReputationGain, cast(int) faction);
         float percent = 100 + (rep > 0 ? bonus : -bonus);
-        const current = me.player.data.level;
+        const current = me.player.level;
         if (level > 0)
         {
             // A grey kill: a fifth (Wowpedia "Reputation": "Grey mobs used to give 20% of the normal reputation
@@ -179,7 +179,7 @@ final class Reputations
         const onKill = creatureEntry in env.worldData.onKillReputation;
         if (onKill is null || me.player.reputation is null)
             return;
-        const team = env.clientData.teamForRace(me.player.data.race);
+        const team = env.clientData.teamForRace(me.player.race);
         foreach (i; 0 .. 2)
         {
             if (!onKill.faction[i] || (onKill.teamDependent && team != (i == 0 ? Team.alliance : Team.horde)))
@@ -199,7 +199,7 @@ final class Reputations
     /// The reputation a quest turned in gives.
     package(dmangos.world) void rewardQuestReputation(const ref Quest quest)
     {
-        const level = quest.questLevel > 0 ? cast(uint) quest.questLevel : me.player.data.level;
+        const level = quest.questLevel > 0 ? cast(uint) quest.questLevel : me.player.level;
         foreach (i; 0 .. questReputations)
             if (quest.rewRepFaction[i] && quest.rewRepValue[i])
                 modifyReputation(quest.rewRepFaction[i],

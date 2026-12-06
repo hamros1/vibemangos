@@ -97,9 +97,9 @@ final class PlayerMovement
             return false;
         // A position the client cannot be at.
         const p = movement.position;
-        if (!env.clientData.isValidMapCoord(me.player.data.map, p.x, p.y, p.z, p.orientation))
+        if (!env.clientData.isValidMapCoord(me.player.mapId, p.x, p.y, p.z, p.orientation))
         {
-            warning!"%s: '%s' sent an invalid position; disconnecting"(me.remoteAddress, me.player.data.name);
+            warning!"%s: '%s' sent an invalid position; disconnecting"(me.remoteAddress, me.player.name);
             me.disconnect();
             return false;
         }
@@ -172,7 +172,7 @@ final class PlayerMovement
             {
                 // A player possessed moves where this client says: those who see it, and its own client, are shown.
                 const at = movement.position;
-                if (!env.clientData.isValidMapCoord(victim.player.data.map, at.x, at.y, at.z, at.orientation))
+                if (!env.clientData.isValidMapCoord(victim.player.mapId, at.x, at.y, at.z, at.orientation))
                     return;
                 victim.player.movement = movement;
                 MovementInfo relayed = movement;
@@ -187,7 +187,7 @@ final class PlayerMovement
         if (creature is null || !creature.alive)
             return;
         const p = movement.position;
-        if (!env.clientData.isValidMapCoord(me.player.data.map, p.x, p.y, p.z, p.orientation))
+        if (!env.clientData.isValidMapCoord(me.player.mapId, p.x, p.y, p.z, p.orientation))
             return;
         creature.movement.position = p;
         creature.movement.flags = movement.flags;
@@ -207,7 +207,7 @@ final class PlayerMovement
         if (request.guid != me.player.guid)
             return;
         const at = request.movement.position;
-        if (env.clientData.isValidMapCoord(me.player.data.map, at.x, at.y, at.z, at.orientation))
+        if (env.clientData.isValidMapCoord(me.player.mapId, at.x, at.y, at.z, at.orientation))
             me.player.movement = request.movement;
     }
 
@@ -251,7 +251,7 @@ final class PlayerMovement
         }
         passengerPosition(elevator.x, elevator.y, elevator.z, elevator.orientation,
             offset.x, offset.y, offset.z, offset.orientation, current.x, current.y, current.z, current.orientation);
-        if (!env.clientData.isValidMapCoord(me.player.data.map, current.x, current.y, current.z, current.orientation))
+        if (!env.clientData.isValidMapCoord(me.player.mapId, current.x, current.y, current.z, current.orientation))
             return;
 
         if (alignedElevator != move.transportGuid)
@@ -323,8 +323,8 @@ final class PlayerMovement
         if (moved > allowed)
         {
             warning!"%s: '%s' moved %.1f yards in %.1f seconds (at most %.1f allowed); put back"(me.remoteAddress,
-                me.player.data.name, moved, elapsed, allowed);
-            me.travel.teleportTo(me.player.data.map, checkpoint);
+                me.player.name, moved, elapsed, allowed);
+            me.travel.teleportTo(me.player.mapId, checkpoint);
             return false;
         }
         if (now - checkpointTime >= 2.seconds)

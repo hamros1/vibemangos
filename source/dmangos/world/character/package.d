@@ -791,7 +791,7 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
     {
         context.guildWriter.commit(context, {
             if (auto g = guild.current())
-                guild.removeGuildMember(g, player.data.guid);
+                guild.removeGuildMember(g, player.lowGuid);
         });
     }
 
@@ -953,7 +953,7 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
             const reward = achievement in env.worldData.achievementRewards;
             if (reward is null || player is null)
                 return;
-            const horde = env.clientData.teamForRace(player.data.race) == Team.horde;
+            const horde = env.clientData.teamForRace(player.race) == Team.horde;
             if (const title = reward.titles[horde ? 1 : 0])
                 if (const row = env.clientData.charTitles.lookup(title))
                     honor.learnTitle(row.bitIndex);
@@ -965,7 +965,7 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
             MailRecord mail;
             mail.messageType = mailCreature;
             mail.sender = reward.sender;
-            mail.receiver = player.data.guid;
+            mail.receiver = player.lowGuid;
             mail.templateId = reward.mailTemplate;
             mail.subject = reward.subject;
             if (reward.body.length)
@@ -977,7 +977,7 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
             {
                 auto item = new Item(ids.nextItemGuid(), proto, player.guid);
                 const record = item.record;
-                env.worldDatabase.saveLooseItem(record, player.data.guid);
+                env.worldDatabase.saveLooseItem(record, player.lowGuid);
                 mail.items ~= MailItem(record.guid, record.entry);
             }
             mailbox.postMail(mail, 0);
@@ -1043,7 +1043,7 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
     /// ditto
     @property uint looterMap() const
     {
-        return player is null ? 0 : player.data.map;
+        return player is null ? 0 : player.mapId;
     }
 
 
@@ -1187,7 +1187,7 @@ private:
     package(dmangos.world) void gmLog(string text)
     {
         context.writeGmLog(format!"Account %s [%s], IP %s, Player %s :: %s"(account.id, account.username,
-            remoteAddress, player is null ? "" : player.data.name, text));
+            remoteAddress, player is null ? "" : player.name, text));
     }
 
     // -----------------------------------------------------------------------
@@ -1265,17 +1265,17 @@ private:
         const changes = inventory.takeChanges();
         flushPlayerChanges(false);
         if (chest.spawn)
-            env.worldDatabase.saveChestAward(player.data.guid, player.money.amount, player.values[PLAYER_BYTES_2], changes, chest);
+            env.worldDatabase.saveChestAward(player.lowGuid, player.money.amount, player.values[PLAYER_BYTES_2], changes, chest);
         else if (corpse.spawn)
-            env.worldDatabase.saveCorpseAward(player.data.guid, player.money.amount, player.values[PLAYER_BYTES_2], changes, corpse);
+            env.worldDatabase.saveCorpseAward(player.lowGuid, player.money.amount, player.values[PLAYER_BYTES_2], changes, corpse);
         else if (pocket.spawn)
-            env.worldDatabase.savePickpocketAward(player.data.guid, player.money.amount, player.values[PLAYER_BYTES_2], changes,
+            env.worldDatabase.savePickpocketAward(player.lowGuid, player.money.amount, player.values[PLAYER_BYTES_2], changes,
                 pocket);
         else if (award.token)
             env.worldDatabase.saveLootAward(award, 0, env.unixTime, player.money.amount, player.values[PLAYER_BYTES_2],
                 changes);
         else if (!alreadySaved && (changes.length || moneyChanged))
-            env.worldDatabase.saveInventory(player.data.guid, player.money.amount, player.values[PLAYER_BYTES_2], changes);
+            env.worldDatabase.saveInventory(player.lowGuid, player.money.amount, player.values[PLAYER_BYTES_2], changes);
         bags.mailItemsAway();
     }
 
@@ -1322,7 +1322,7 @@ private:
     package(dmangos.world) @property Map map()
     in (player !is null)
     {
-        return maps.map(player.data.map, instanceId_);
+        return maps.map(player.mapId, instanceId_);
     }
 
     /// Milliseconds on the server's clock, as movement packets carry them.

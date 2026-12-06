@@ -182,7 +182,7 @@ final class Queries
             return;
         // 2.4.3: anyone not hostile, the other faction's too in a sanctuary (the cores' `CanAttack` only)
         if ((!imported!"dmangos.clientversion".isTbc
-                && env.clientData.teamForRace(me.player.data.race) != env.clientData.teamForRace(other.player.data.race))
+                && env.clientData.teamForRace(me.player.race) != env.clientData.teamForRace(other.player.race))
             || (other !is me && canAttack(me.melee.relatingNow(), other.melee.relatingNow(), env.clientData)))
             return;
         static if (imported!"dmangos.clientversion".isWotlk)
@@ -227,7 +227,7 @@ final class Queries
         import std.algorithm : sort;
 
         auto bytes = new ubyte[61];
-        const classMask = 1u << (other.player.data.classId - 1);
+        const classMask = 1u << (other.player.classId - 1);
         uint[3] tabs;
         foreach (ref tab; env.clientData.talentTabs.rows)
             if ((tab.classMask & classMask) && tab.tabPage < 3)

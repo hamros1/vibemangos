@@ -149,14 +149,14 @@ package(dmangos.world):
         const receiver = normalizePlayerName(receiverName) ? env.worldDatabase.characterGuid(receiverName) : 0;
         if (receiver == 0)
             return sendMailResult(0, MailAction.send, MailError.recipientNotFound);
-        if (receiver == me.player.data.guid)
+        if (receiver == me.player.lowGuid)
             return sendMailResult(0, MailAction.send, MailError.cannotSendToSelf);
         // As money: a uint sum near uint.max would wrap, and a wrapped sum would pass this check for free.
         const cost = Copper(money) + Copper(postage * cast(uint)(itemGuids.length > 1 ? itemGuids.length : 1));
         if (money > maxMailMoney || !me.player.canAfford(cost))
             return sendMailResult(0, MailAction.send, MailError.notEnoughMoney);
         const raceAccount = env.worldDatabase.characterRaceAccount(receiver);
-        if (env.clientData.teamForRace(cast(ubyte) raceAccount[0]) != env.clientData.teamForRace(me.player.data.race)
+        if (env.clientData.teamForRace(cast(ubyte) raceAccount[0]) != env.clientData.teamForRace(me.player.race)
             && !me.isStaff)
             return sendMailResult(0, MailAction.send, MailError.notYourTeam);
         if (env.worldDatabase.loadMail(receiver).length > 100)
@@ -175,7 +175,7 @@ package(dmangos.world):
         sendMailResult(0, MailAction.send, MailError.ok);
         me.player.pay(cost);
         MailRecord mail;
-        mail.sender = me.player.data.guid;
+        mail.sender = me.player.lowGuid;
         mail.receiver = receiver;
         mail.subject = subject;
         mail.money = money;
@@ -201,7 +201,7 @@ package(dmangos.world):
         // Anniversary realms deliver mail between characters on the same account immediately.
         const delay = items.length && raceAccount[1] != me.account.id ? env.settings.mailDeliveryDelay : 0;
         postMail(mail, delay);
-        info!"%s: '%s' mailed %s (items %s, %s copper, %s on delivery)"(me.remoteAddress, me.player.data.name,
+        info!"%s: '%s' mailed %s (items %s, %s copper, %s on delivery)"(me.remoteAddress, me.player.name,
             receiverName, mail.items, money, mail.cod);
     }
 
@@ -209,7 +209,7 @@ package(dmangos.world):
     MailRecord* deliveredMail(uint id)
     {
         auto found = env.worldDatabase.mailById(id);
-        if (found.isNull || found.get.receiver != me.player.data.guid || found.get.deliverTime > env.unixTime)
+        if (found.isNull || found.get.receiver != me.player.lowGuid || found.get.deliverTime > env.unixTime)
             return null;
         auto mail = new MailRecord;
         *mail = found.get;
@@ -226,7 +226,7 @@ package(dmangos.world):
         import dmangos.protocol.mail : mailList, MailItemShown, MailShown;
 
         MailShown[] shown;
-        foreach (ref m; env.worldDatabase.loadMail(me.player.data.guid))
+        foreach (ref m; env.worldDatabase.loadMail(me.player.lowGuid))
         {
             if (shown.length >= 50)
                 break;
@@ -300,7 +300,7 @@ package(dmangos.world):
         if (mail.cod)
         {
             MailRecord payment;
-            payment.sender = me.player.data.guid;
+            payment.sender = me.player.lowGuid;
             payment.receiver = mail.sender;
             payment.subject = mail.subject;
             payment.money = mail.cod;
@@ -367,7 +367,7 @@ package(dmangos.world):
         if (mail.messageType == 0 && mail.sender)
         {
             MailRecord back;
-            back.sender = me.player.data.guid;
+            back.sender = me.player.lowGuid;
             back.receiver = mail.sender;
             back.subject = mail.subject;
             back.itemTextId = mail.itemTextId;
@@ -430,7 +430,7 @@ package(dmangos.world):
     {
         const now = env.unixTime;
         bool unread;
-        foreach (ref m; env.worldDatabase.loadMail(me.player.data.guid))
+        foreach (ref m; env.worldDatabase.loadMail(me.player.lowGuid))
             if (m.deliverTime <= now && !(m.checked & mailRead))
                 unread = true;
         me.deliver(imported!"dmangos.protocol.mail".queryNextMailTime(unread));

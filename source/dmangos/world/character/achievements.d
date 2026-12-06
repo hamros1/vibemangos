@@ -172,7 +172,7 @@ final class Achievements
         auto player = playerOf();
         if (player is null || loaded)
             return;
-        auto records = env.worldDatabase.loadAchievements(player.data.guid);
+        auto records = env.worldDatabase.loadAchievements(player.lowGuid);
         earned = records.earned;
         counters = records.counters;
         moved = records.moved;
@@ -256,7 +256,7 @@ final class Achievements
         counters[c.id] = value;
         moved[c.id] = cast(uint) now;
         auto player = playerOf();
-        env.worldDatabase.saveCriterion(player.data.guid, c.id, value, cast(uint) now);
+        env.worldDatabase.saveCriterion(player.lowGuid, c.id, value, cast(uint) now);
         if (announce)
             toSelf(criteriaUpdate(player.guid, CriterionProgress(c.id, value, packedTime(now))));
         return true;
@@ -278,7 +278,7 @@ final class Achievements
                 const now = env.unixTime;
                 earned[a.id] = cast(uint) now;
                 auto player = playerOf();
-                env.worldDatabase.saveAchievement(player.data.guid, a.id, cast(uint) now);
+                env.worldDatabase.saveAchievement(player.lowGuid, a.id, cast(uint) now);
                 if (announce)
                     toWatchers(achievementEarned(player.guid, a.id, packedTime(now)));
                 if (rewarded !is null)
@@ -335,7 +335,7 @@ final class Achievements
         case CriteriaType.killCreature:
             return 0;
         case CriteriaType.reachLevel:
-            return player.data.level;
+            return player.level;
         case CriteriaType.reachSkillLevel:
             return player.skillRank(c.asset);
         case CriteriaType.completeAchievement:

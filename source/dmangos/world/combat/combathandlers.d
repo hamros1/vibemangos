@@ -76,8 +76,8 @@ final class Melee
         if (me.crowdControl.npcCharmer)
             return Relating(v.get!UNIT_FIELD_FLAGS, env.clientData.factionTemplates.lookup(v.get!UNIT_FIELD_FACTIONTEMPLATE), false, 0, 0, me.player.alive);
         Relating r = Relating(v.get!UNIT_FIELD_FLAGS,
-            env.clientData.factionTemplates.lookup(v.get!UNIT_FIELD_FACTIONTEMPLATE), true, 1u << (me.player.data.race - 1),
-            1u << (me.player.data.classId - 1), v.get!UNIT_FIELD_HEALTH > 0, v.get!PLAYER_DUEL_ARBITER,
+            env.clientData.factionTemplates.lookup(v.get!UNIT_FIELD_FACTIONTEMPLATE), true, 1u << (me.player.race - 1),
+            1u << (me.player.classId - 1), v.get!UNIT_FIELD_HEALTH > 0, v.get!PLAYER_DUEL_ARBITER,
             v.get!PLAYER_DUEL_TEAM, me.player.reputation, v.get!PLAYER_FLAGS);
         r.controller = me.player.guid;
         r.mounted = v.get!UNIT_FIELD_MOUNTDISPLAYID != 0;
@@ -122,10 +122,10 @@ final class Melee
         {
             const d = &blow.melee;
             if (!swing && damage)
-                me.player.modifyPower(Power.rage, rageReward(me.player.data.level, damage, false));
+                me.player.modifyPower(Power.rage, rageReward(me.player.level, damage, false));
             else if (swing && d.cleanDamage && d.outcome != MeleeHitOutcome.dodge
                 && d.outcome != MeleeHitOutcome.parry && d.outcome != MeleeHitOutcome.miss)
-                me.player.modifyPower(Power.rage, rageReward(me.player.data.level, d.cleanDamage, false));
+                me.player.modifyPower(Power.rage, rageReward(me.player.level, d.cleanDamage, false));
         }
         if (swing && (blow.melee.hitInfo & HitInfo.criticalHit))
         {
@@ -174,7 +174,7 @@ final class Melee
                 import dmangos.world.character.experience : grayLevel;
                 import dmangos.world.spells.aurahandlers : ProcFlag;
 
-                if (me.player.data.level > grayLevel(killer.player.data.level))
+                if (me.player.level > grayLevel(killer.player.level))
                     killer.auras.procAuras(ProcFlag.kill, UnitRef.init);
             }
             if (auto copy = me.battlefield.current()) // the battleground counts the death and the kill
@@ -386,18 +386,18 @@ package(dmangos.world):
         if (d.outcome == MeleeHitOutcome.dodge || d.outcome == MeleeHitOutcome.parry)
         {
             const average = (me.player.stats.damage[type].min + me.player.stats.damage[type].max) / 2;
-            return rageReward(me.player.data.level, cast(uint) average, true) * 3 / 4;
+            return rageReward(me.player.level, cast(uint) average, true) * 3 / 4;
         }
         static if (imported!"dmangos.clientversion".isTbc)
         {
             import dmangos.world.combat : rageSpeedFactor;
             // (and `MOD_RAGE_FROM_DAMAGE_DEALT`, 213, more of it: Unbridled Wrath's kin; CMaNGOS-tbc `RewardRage`)
             const more = 1 + me.player.auras.total(imported!"dmangos.world.spells.ids".AuraType.modRageFromDamageDealt) / 100.0f;
-            return cast(uint)(rageReward(me.player.data.level, d.damage, true, rageSpeedFactor(me.player.stats.attackTime[type],
+            return cast(uint)(rageReward(me.player.level, d.damage, true, rageSpeedFactor(me.player.stats.attackTime[type],
                 type == AttackType.offHand, d.outcome == MeleeHitOutcome.crit)) * more);
         }
         else
-            return rageReward(me.player.data.level, d.damage, true);
+            return rageReward(me.player.level, d.damage, true);
     }
 
     /// A melee swing at a player.
@@ -848,7 +848,7 @@ package(dmangos.world):
         const raised = cast(ushort) min(skill + 1, cap);
         me.player.setSkill(skillId, raised, cap);
         me.player.recordSkillRow(NewSkill(skillId, raised, cap));
-        env.worldDatabase.saveSkill(me.player.data.guid, skillId, raised, cap);
+        env.worldDatabase.saveSkill(me.player.lowGuid, skillId, raised, cap);
         me.player.refreshChances(env.worldData);
         me.flushPlayerChanges();
     }
@@ -861,7 +861,7 @@ package(dmangos.world):
         import dmangos.world.character.experience : grayLevel;
 
         // A kill worth experience: auras that proc on a kill.
-        if (victim.values.get!UNIT_FIELD_LEVEL > grayLevel(me.player.data.level))
+        if (victim.values.get!UNIT_FIELD_LEVEL > grayLevel(me.player.level))
             me.auras.procAuras(ProcFlag.kill, UnitRef.init);
 
         foreach (guid, _; victim.attackers)
@@ -1623,7 +1623,7 @@ unittest
     auto context = newCreationContext(db);
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     auto me = anduin.session.inWorld;
-    const level = me.player.data.level;
+    const level = me.player.level;
     MeleeDamage hit;
     hit.outcome = MeleeHitOutcome.normal;
     hit.damage = 20;

@@ -298,19 +298,19 @@ private:
             env.worldDatabase.saveProgress(progress);
         if (connection.gatewayHome.node)
         {
-            env.worldDatabase.deletePartySummonOffer(player.data.guid);
-            env.worldDatabase.saveGmSession(player.data.guid, null);
+            env.worldDatabase.deletePartySummonOffer(player.lowGuid);
+            env.worldDatabase.saveGmSession(player.lowGuid, null);
         }
-        env.worldDatabase.setOnline(player.data.guid, account.id, false, env.settings.realmId);
+        env.worldDatabase.setOnline(player.lowGuid, account.id, false, env.settings.realmId);
         if (!saveProgressOnLeave)
             warning!"%s: '%s' left the world (%s); progress remains at the last durable save"(
                 remoteAddress, account.username, why);
         else if (env.canWrite())
             info!"%s: '%s' left the world (%s); '%s' saved at map %s %.1f %.1f %.1f"(remoteAddress, account.username,
-                why, player.data.name, progress.map, progress.position.x, progress.position.y, progress.position.z);
+                why, player.name, progress.map, progress.position.x, progress.position.y, progress.position.z);
         else
             warning!"%s: '%s' left the world (%s); '%s' NOT saved: this node may no longer write (cluster lease lapsed)"(
-                remoteAddress, account.username, why, player.data.name);
+                remoteAddress, account.username, why, player.name);
         if (melee.attacking)
             melee.stop(false);
         grouping.leaveGroupsOnLogout(loggingOut);
@@ -363,12 +363,12 @@ private:
             // whose client is here stays, and is logged out (saved) when the node stops.
             if (homeNode == 0)
                 return 0;
-            const next = cluster.regionOwnerAround(player.data.map, player.position, 0);
+            const next = cluster.regionOwnerAround(player.mapId, player.position, 0);
             return next == env.node ? 0 : next;
         }
         // The whole match moves together. Combat and recent player moves cannot keep it on the former map host.
-        if (battlefield.battleground_.instance && instanceId_ == battlefield.battleground_.instance && battlegroundOfMap(player.data.map))
-            if (const owner = dungeons.dungeonHost(player.data.map))
+        if (battlefield.battleground_.instance && instanceId_ == battlefield.battleground_.instance && battlegroundOfMap(player.mapId))
+            if (const owner = dungeons.dungeonHost(player.mapId))
                 return owner == env.node ? 0 : owner;
         if (migratedAt != MonoTime.init && env.now() - migratedAt < 10.seconds)
             return 0;
@@ -378,7 +378,7 @@ private:
             return 0;
         // A gateway owns no ground, including the edge between two world nodes.
         const margin = env.settings.cluster.gateway ? 0 : migrationMargin;
-        const owner = cluster.regionOwnerAround(player.data.map, player.position, margin);
+        const owner = cluster.regionOwnerAround(player.mapId, player.position, margin);
         if (owner == 0 || owner == env.node)
             return 0;
         return owner;
@@ -484,7 +484,7 @@ private:
             return false;
         if (travel.teleporting != Teleport.none || loggingOut || transferring || dueling.duel !is null || trading.tradeSide !is null)
             return false;
-        info!"%s: '%s' acts at %s, which node %s simulates: moving there"(remoteAddress, player.data.name,
+        info!"%s: '%s' acts at %s, which node %s simulates: moving there"(remoteAddress, player.name,
             target & 0xFFFF_FFFF, owner);
         return migrateTo(owner, action);
     }
@@ -538,7 +538,7 @@ private:
 
         ByteWriter w;
         ubyte[] plain;
-        const who = HandoffAccount(account.id, account.username, 0, account.muteTime, player.data.guid);
+        const who = HandoffAccount(account.id, account.username, 0, account.muteTime, player.lowGuid);
         encode(plain, who);
         w.putBytes(plain);
         player.movement.write(w);
@@ -552,8 +552,8 @@ private:
         static foreach (part; imported!"std.traits".EnumMembers!Carried)
             writeCarried(part, w, camera, fishing, ritual, summons, petControl);
 
-        info!"%s: '%s' moves to node %s (at map %s %.1f %.1f)"(remoteAddress, player.data.name, target,
-            player.data.map, player.position.x, player.position.y);
+        info!"%s: '%s' moves to node %s (at map %s %.1f %.1f)"(remoteAddress, player.name, target,
+            player.mapId, player.position.x, player.position.y);
         death.corpseLeaving();
         context.leaveWorldForMigration(this, target);
         // Every write queued so far, the player's saves and its leaving among them: the next node waits for them.
@@ -563,7 +563,7 @@ private:
         encode(plain, writes);
         w.putBytes(plain);
         w.put(homeNode); // last: `migrationHome` reads it there
-        connection.gatewayCharacter = player.data.guid;
+        connection.gatewayCharacter = player.lowGuid;
         player = null;
         migratedAt = env.now();
         if (homeNode == 0)
@@ -917,7 +917,7 @@ private:
             {
                 const inn = env.clientData.areaTriggers.lookup(player.innTrigger);
                 const p = player.position;
-                if (inn is null || !inn.contains(player.data.map, p.x, p.y, p.z, 0))
+                if (inn is null || !inn.contains(player.mapId, p.x, p.y, p.z, 0))
                 {
                     player.setRestType(RestType.none, now);
                     flushPlayerChanges();

@@ -384,7 +384,7 @@ bool handleGameObjectSpawnCommand(Character gm, uint entry = 0, int save = 0)
         return true;
     }
     gm.greenSystemMessage(format!"Spawning GameObject By Entry '%s'"(entry));
-    gm.gmLog(format!"spawned gameobject %s, entry %u at %u %f %f %f%s"(go.template_.name, entry, gm.player.data.map,
+    gm.gmLog(format!"spawned gameobject %s, entry %u at %u %f %f %f%s"(go.template_.name, entry, gm.player.mapId,
         at.x, at.y, at.z, save > 0 ? ", saved in DB" : ""));
     return true;
 }
@@ -598,7 +598,7 @@ bool handleResetReputationCommand(Character gm)
         target.reputations.saveReputation();
     }
     gm.greenSystemMessage("Done. Relog for changes to take effect.");
-    gm.gmLog(format!"used reset reputation for %s"(target.player.data.name));
+    gm.gmLog(format!"used reset reputation for %s"(target.player.name));
     return true;
 }
 
@@ -676,9 +676,9 @@ bool handleKillCommand(Character gm)
     const guid = gm.player.values.get!UNIT_FIELD_TARGET;
     if (auto target = cast(Character) gm.map.find(guid))
     {
-        gm.gmLog("used kill command on PLAYER " ~ target.player.data.name);
+        gm.gmLog("used kill command on PLAYER " ~ target.player.name);
         // Killed outright, not by damage: god mode does not stop it.
-        target.asGmTarget.killedByGm(gm.player.data.name);
+        target.asGmTarget.killedByGm(gm.player.name);
         return true;
     }
     auto creature = cast(Creature) gm.map.findObject(guid);
@@ -713,9 +713,9 @@ bool handleKillByPlrCommand(Character gm, Rest name = Rest.init)
     }
     auto target = gm.grouping.sessionOf(found);
     const wasAlive = target.player.deathState == DeathState.alive;
-    target.asGmTarget.killedByName(gm.asGmTarget.gmSink, gm.player.data.name, name);
+    target.asGmTarget.killedByName(gm.asGmTarget.gmSink, gm.player.name, name);
     if (wasAlive)
-        gm.gmLog(format!"remote killed %s (Name: %s)"(target.player.guid, target.player.data.name));
+        gm.gmLog(format!"remote killed %s (Name: %s)"(target.player.guid, target.player.name));
     return true;
 }
 
@@ -776,7 +776,7 @@ void logCast(Character gm, string action, uint spellId, Object target, bool self
     if (auto character = cast(Character) target)
     {
         if (!self)
-            gm.gmLog(format!"%s %d on PLAYER %s"(action, spellId, character.player.data.name));
+            gm.gmLog(format!"%s %d on PLAYER %s"(action, spellId, character.player.name));
     }
     else if (auto creature = cast(Creature) target)
         gm.gmLog(format!"%s %d on CREATURE %u [%s], sqlid %u"(action, spellId, creature.spawn.entry,
@@ -871,7 +871,7 @@ bool handleGuildCreateCommand(Character gm, Rest name = Rest.init)
         return false;
     if (target.guild.current() !is null)
     {
-        gm.redSystemMessage(format!"%s is already in a guild."(target.player.data.name));
+        gm.redSystemMessage(format!"%s is already in a guild."(target.player.name));
         return true;
     }
     if (name.length > 75)
@@ -907,7 +907,7 @@ bool handleInvincibleCommand(Character gm)
     }
     target.gmSession.invincible = !target.gmSession.invincible;
     if (target !is gm)
-        gm.gmLog("toggled invincibility on " ~ target.player.data.name);
+        gm.gmLog("toggled invincibility on " ~ target.player.name);
     gm.greenSystemMessage("Invincibility is now " ~ (target.gmSession.invincible
         ? "ON. You may have to leave and re-enter this zone for changes to take effect."
         : "OFF. Exit and re-enter this zone for this change to take effect."));

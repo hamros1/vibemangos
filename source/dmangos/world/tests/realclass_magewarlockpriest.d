@@ -1018,7 +1018,7 @@ unittest
         pass(w, who, 11.seconds);
         import std.math : abs;
 
-        assert(me.player.data.map == cast(uint) at[0] && abs(me.player.position.x - at[1]) < 1
+        assert(me.player.mapId == cast(uint) at[0] && abs(me.player.position.x - at[1]) < 1
             && abs(me.player.position.y - at[2]) < 1, format!"%s: at %s"(spell, me.player.position));
     }
 }

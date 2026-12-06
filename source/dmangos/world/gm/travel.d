@@ -18,7 +18,7 @@ import dmangos.world.objects.movement : Position;
 /// The game master teleported to `at` on map `map`, where it was kept for `.go back`.
 package(dmangos.world) bool gmTeleport(Character gm, uint map, Position at)
 {
-    const from = gm.player.data.map, was = gm.player.position;
+    const from = gm.player.mapId, was = gm.player.position;
     if (!gm.travel.commandTeleport(map, at))
     {
         gm.redSystemMessage("You cannot teleport now.");
@@ -52,7 +52,7 @@ bool handleGoCreatureEntryCommand(Character gm, uint entry)
     foreach (ref s; gm.env.worldData.creatureSpawns)
         if (s.entry == entry)
         {
-            const d = s.map == gm.player.data.map ? gm.player.position.distanceSq(Position(s.x, s.y, s.z)) : float.max / 2;
+            const d = s.map == gm.player.mapId ? gm.player.position.distanceSq(Position(s.x, s.y, s.z)) : float.max / 2;
             if (best is null || d < bestDistance)
             {
                 best = &s;
@@ -91,7 +91,7 @@ bool handleGoObjectEntryCommand(Character gm, uint entry)
     foreach (ref s; gm.env.worldData.gameObjectSpawns)
         if (s.entry == entry)
         {
-            const d = s.map == gm.player.data.map ? gm.player.position.distanceSq(Position(s.x, s.y, s.z)) : float.max / 2;
+            const d = s.map == gm.player.mapId ? gm.player.position.distanceSq(Position(s.x, s.y, s.z)) : float.max / 2;
             if (best is null || d < bestDistance)
             {
                 best = &s;
@@ -112,7 +112,7 @@ bool handleGoObjectEntryCommand(Character gm, uint entry)
 bool handleGoXyzCommand(Character gm, float x, float y, Nullable!float z)
 {
     const height = z.isNull ? gm.map.groundHeight(x, y, gm.player.position.z + 500, false) : z.get;
-    gm.gmTeleport(gm.player.data.map, Position(x, y, height, gm.player.position.orientation));
+    gm.gmTeleport(gm.player.mapId, Position(x, y, height, gm.player.position.orientation));
     return true;
 }
 
@@ -121,7 +121,7 @@ bool handleGoOffsetCommand(Character gm, float forward, float right = 0, float u
 {
     const p = gm.player.position, o = p.orientation;
     const x = p.x + forward * cos(o) + right * sin(o), y = p.y + forward * sin(o) - right * cos(o);
-    gm.gmTeleport(gm.player.data.map, Position(x, y, p.z + up, o));
+    gm.gmTeleport(gm.player.mapId, Position(x, y, p.z + up, o));
     return true;
 }
 
@@ -176,14 +176,14 @@ bool handleUnstuckCommand(Character gm)
         target.death.repopAtGraveyard();
     else if (!target.travel.commandTeleport(home.map, Position(home.x, home.y, home.z, 0)))
     {
-        gm.redSystemMessage(format!"%s cannot be moved now."(target.player.data.name));
+        gm.redSystemMessage(format!"%s cannot be moved now."(target.player.name));
         return true;
     }
-    gm.greenSystemMessage(format!"%s is unstuck."(target.player.data.name));
+    gm.greenSystemMessage(format!"%s is unstuck."(target.player.name));
     if (target !is gm)
     {
-        target.blueSystemMessage(format!"%s moved you to safety."(gm.player.data.name));
-        gm.gmLog(format!"unstuck %s"(target.player.data.name));
+        target.blueSystemMessage(format!"%s moved you to safety."(gm.player.name));
+        gm.gmLog(format!"unstuck %s"(target.player.name));
     }
     return true;
 }

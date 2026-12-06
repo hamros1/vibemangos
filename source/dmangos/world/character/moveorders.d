@@ -268,7 +268,7 @@ final class MoveOrders
     {
         enum ubyte raceNightElf = 4;
         const mounted = me.player.values.get!UNIT_FIELD_MOUNTDISPLAYID != 0;
-        const ghost = me.player.deathState == DeathState.ghost ? me.player.data.race == raceNightElf ? 1.5f : 1.25f : 1;
+        const ghost = me.player.deathState == DeathState.ghost ? me.player.race == raceNightElf ? 1.5f : 1.25f : 1;
         static if (imported!"dmangos.clientversion".isTbc)
             enum speedTypes = [MoveType.run, MoveType.runBack, MoveType.swim, MoveType.flight];
         else
@@ -348,7 +348,7 @@ final class MoveOrders
         if (pendingSpeedAcks[type] > 0 && --pendingSpeedAcks[type] > 0)
             return;
         if (!ack.movement.has(MovementFlags.onTransport) && abs(me.player.speeds[type] - answer.speed) > 0.01f)
-            warning!"%s: '%s' acknowledged %s speed %.2f, but it is %.2f"(me.remoteAddress, me.player.data.name, type,
+            warning!"%s: '%s' acknowledged %s speed %.2f, but it is %.2f"(me.remoteAddress, me.player.name, type,
                 answer.speed, me.player.speeds[type]);
     }
 

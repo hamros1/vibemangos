@@ -845,7 +845,7 @@ package(dmangos.world) void playerDeathAuras(Character victim, Map map)
                 continue;
             if (item == soulShard)
             {
-                if (victim.player.data.level <= grayLevel(caster.player.data.level) || aura.caster in shardGiven)
+                if (victim.player.level <= grayLevel(caster.player.level) || aura.caster in shardGiven)
                     continue;
                 shardGiven[aura.caster] = true;
             }
@@ -899,7 +899,7 @@ private void deathItems(Creature creature, Map map)
             {
                 const level = creature.values.get!UNIT_FIELD_LEVEL;
                 auto group = caster.groups.of(caster.player.guid);
-                if (level <= grayLevel(caster.player.data.level)
+                if (level <= grayLevel(caster.player.level)
                         || !creature.tappedBy(caster.player.guid, group is null ? 0 : group.id)
                         || aura.caster in shardGiven)
                     continue;

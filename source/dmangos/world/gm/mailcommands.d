@@ -28,7 +28,7 @@ private uint receiverNamed(Character gm, string name)
 private MailRecord letter(Character gm, uint receiver, string subject, string body)
 {
     MailRecord mail;
-    mail.sender = gm.player.data.guid;
+    mail.sender = gm.player.lowGuid;
     mail.receiver = receiver;
     mail.subject = subject;
     if (body.length)

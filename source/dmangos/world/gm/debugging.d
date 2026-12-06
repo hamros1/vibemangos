@@ -555,10 +555,10 @@ bool handleRecallAddCommand(Character gm, Rest name)
         return true;
     }
     const at = gm.player.position;
-    const place = GameTele(at.x, at.y, at.z, 0, gm.player.data.map, name);
+    const place = GameTele(at.x, at.y, at.z, 0, gm.player.mapId, name);
     gm.env.worldDatabase.addTeleport(place);
     gm.env.worldData.teleports ~= place;
-    gm.greenSystemMessage(format!"Added location to DB with MapID: %d, X: %f, Y: %f, Z: %f"(gm.player.data.map, at.x,
+    gm.greenSystemMessage(format!"Added location to DB with MapID: %d, X: %f, Y: %f, Z: %f"(gm.player.mapId, at.x,
         at.y, at.z));
     gm.gmLog(format!"used recall add, added \"%s\" location to database."(name));
     return true;
@@ -595,7 +595,7 @@ bool handleRecallPortPlayerCommand(Character gm, string name, string location)
     foreach (const ref place; gm.recallLocations())
         if (sameStart(location, place.name, location.length))
         {
-            gm.gmLog(format!"ported %s to %s ( map: %u, x: %f, y: %f, z: %f )"(target.player.data.name, place.name,
+            gm.gmLog(format!"ported %s to %s ( map: %u, x: %f, y: %f, z: %f )"(target.player.name, place.name,
                 place.map, place.x, place.y, place.z));
             target.travel.commandTeleport(place.map, Position(place.x, place.y, place.z, 0));
             return true;

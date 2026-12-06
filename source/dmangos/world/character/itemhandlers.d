@@ -134,16 +134,16 @@ package(dmangos.world):
         me.inventory.toMail = null;
         foreach (record; pending)
         {
-            env.worldDatabase.saveLooseItem(record, me.player.data.guid);
+            env.worldDatabase.saveLooseItem(record, me.player.lowGuid);
             MailRecord mail;
             mail.stationery = stationeryGm;
-            mail.sender = me.player.data.guid;
-            mail.receiver = me.player.data.guid;
+            mail.sender = me.player.lowGuid;
+            mail.receiver = me.player.lowGuid;
             mail.subject = env.worldData.serverStrings.get(stringNotEquipped, "");
             mail.checked = mailCopied;
             mail.items ~= imported!"dmangos.world.data.database".MailItem(record.guid, record.entry);
             context.postOffice.postMail(mail, 0);
-            info!"%s: '%s' had no room for item %s (guid %s); it was mailed"(me.remoteAddress, me.player.data.name,
+            info!"%s: '%s' had no room for item %s (guid %s); it was mailed"(me.remoteAddress, me.player.name,
                 record.entry, record.guid);
         }
     }
@@ -214,7 +214,7 @@ package(dmangos.world):
         const to = wrapped in env.worldData.items;
         if (to is null)
             return sendEquipError(InventoryResult.itemNotFound);
-        env.worldDatabase.saveGift(me.player.data.guid, item.guid, item.entry, item.values[ITEM_FIELD_FLAGS]);
+        env.worldDatabase.saveGift(me.player.lowGuid, item.guid, item.entry, item.values[ITEM_FIELD_FLAGS]);
         item.changeEntry(to);
         item.values.set!ITEM_FIELD_GIFTCREATOR(me.player.guid);
         item.values.set!ITEM_FIELD_FLAGS(itemDynFlagWrapped);
@@ -390,7 +390,7 @@ package(dmangos.world):
             import dmangos.protocol.item : EquipmentSetEntry, equipmentSetList;
 
             EquipmentSetEntry[] sets;
-            foreach (ref record; env.worldDatabase.loadEquipmentSets(me.player.data.guid))
+            foreach (ref record; env.worldDatabase.loadEquipmentSets(me.player.lowGuid))
                 sets ~= EquipmentSetEntry(equipmentSetGuid(record.index), record.index, record.name, record.icon,
                     record.items);
             me.send(equipmentSetList(sets));
@@ -399,7 +399,7 @@ package(dmangos.world):
         /// A set's guid: the character's and its index (never 0 or 1, which the client keeps for "none" and "left").
         private ulong equipmentSetGuid(uint index)
         {
-            return ulong(me.player.data.guid) << 32 | (index + 1);
+            return ulong(me.player.lowGuid) << 32 | (index + 1);
         }
 
         /// 3.3.5a: a set saved, new or changed: kept at its index, its guid sent back (TrinityCore 3.3.5
@@ -425,7 +425,7 @@ package(dmangos.world):
                 const worn = me.player.inventory.equipped(cast(ubyte) slot);
                 record.items[slot] = guid == 1 ? 1 : worn !is null && worn.fullGuid == guid ? guid : 0;
             }
-            env.worldDatabase.saveEquipmentSet(me.player.data.guid, record);
+            env.worldDatabase.saveEquipmentSet(me.player.lowGuid, record);
             me.send(imported!"dmangos.protocol.item".ServerEquipmentSetSaved(set.index, equipmentSetGuid(set.index)));
         }
 
@@ -434,9 +434,9 @@ package(dmangos.world):
         void handleEquipmentSetDelete(const imported!"dmangos.protocol.item".ClientEquipmentSetDelete request)
         {
             const index = cast(uint)(request.guid & 0xFFFF_FFFF) - 1;
-            if (request.guid >> 32 != me.player.data.guid || index >= 10)
+            if (request.guid >> 32 != me.player.lowGuid || index >= 10)
                 return;
-            env.worldDatabase.deleteEquipmentSet(me.player.data.guid, index);
+            env.worldDatabase.deleteEquipmentSet(me.player.lowGuid, index);
         }
 
         /**
@@ -781,7 +781,7 @@ package(dmangos.world):
         if (ware.maxCount != 0 && standIn !is null && cluster.reserveStock !is null && !reserved.held)
         {
             // The stock is the creature's node's to count: ask it, and buy when it answers.
-            auto reservation = StockReservation(true, standIn.owner, me.player.data.map, ware.maxCount, totalCount);
+            auto reservation = StockReservation(true, standIn.owner, me.player.mapId, ware.maxCount, totalCount);
             cluster.reserveStock(reservation.owner, reservation.map, vendorGuid, entry, ware.maxCount, ware.incrTime,
                 proto.buyCount, totalCount, (bool ok, uint left) {
                     if (!ok)
@@ -803,7 +803,7 @@ package(dmangos.world):
             && me.player.reputation.rankWith(proto.requiredReputationFaction) < proto.requiredReputationRank)
             return sendBuyError(BuyResult.reputationRequired, vendor, vendorSlot);
         if (proto.requiredHonorRank && (me.player.highestHonorRank < proto.requiredHonorRank
-            || me.player.data.level < proto.requiredLevel))
+            || me.player.level < proto.requiredLevel))
             return sendBuyError(BuyResult.rankRequired, vendor, vendorSlot);
         import std.math : floor;
 
@@ -871,7 +871,7 @@ package(dmangos.world):
                 return;
             item.values.set!ITEM_FIELD_FLAGS(item.values[ITEM_FIELD_FLAGS] | itemFieldFlagRefundable);
             me.player.inventory.setState(item, ItemState.changed);
-            env.worldDatabase.saveItemRefund(me.player.data.guid, item.guid, price.amount, extendedCost, playedNow());
+            env.worldDatabase.saveItemRefund(me.player.lowGuid, item.guid, price.amount, extendedCost, playedNow());
         }
 
         private uint playedNow()
@@ -890,11 +890,11 @@ package(dmangos.world):
             record = env.worldDatabase.loadItemRefund(item.guid);
             const cost = env.clientData.itemExtendedCosts.lookup(record.extendedCost);
             const played = playedNow() > record.playedAtPurchase ? playedNow() - record.playedAtPurchase : 0;
-            if (record.player != me.player.data.guid || cost is null || played > refundSeconds)
+            if (record.player != me.player.lowGuid || cost is null || played > refundSeconds)
             {
                 item.values.set!ITEM_FIELD_FLAGS(item.values[ITEM_FIELD_FLAGS] & ~itemFieldFlagRefundable);
                 me.player.inventory.setState(item, ItemState.changed);
-                env.worldDatabase.deleteItemRefund(me.player.data.guid, item.guid);
+                env.worldDatabase.deleteItemRefund(me.player.lowGuid, item.guid);
                 me.flushInventory();
                 return false;
             }
@@ -938,7 +938,7 @@ package(dmangos.world):
                         return me.send(ServerItemRefundRefused(item.fullGuid));
                 }
             me.send(ServerItemRefunded(item.fullGuid, 0, price));
-            env.worldDatabase.deleteItemRefund(me.player.data.guid, item.guid);
+            env.worldDatabase.deleteItemRefund(me.player.lowGuid, item.guid);
             me.inventory.destroy(item.bagSlot, item.slot);
             foreach (k; 0 .. 5)
                 if (price.items[2 * k] && price.items[2 * k + 1])

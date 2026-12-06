@@ -156,7 +156,7 @@ final class GmSession
         }
         if (!env.canWrite())
             return;
-        env.worldDatabase.saveGmSession(me.player.data.guid, state);
+        env.worldDatabase.saveGmSession(me.player.lowGuid, state);
         gmSessionWritten = state;
         gmTogglesWritten = toggles;
         me.gmSessionKnown = true;
@@ -183,6 +183,6 @@ final class GmSession
                 readGmSession(state, true);
         }
         catch (Exception error)
-            warning!"%s: could not restore the GM toggles of '%s': %s"(me.remoteAddress, me.player.data.name, error.msg);
+            warning!"%s: could not restore the GM toggles of '%s': %s"(me.remoteAddress, me.player.name, error.msg);
     }
 }

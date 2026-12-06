@@ -326,7 +326,7 @@ final class SpellEffects
             if (auto creature = livingCreature(guid))
                 if (!creature.petOwner)
                 {
-                    const chance = spellMissChance(me.player.data.level, creature.values.get!UNIT_FIELD_LEVEL, false);
+                    const chance = spellMissChance(me.player.level, creature.values.get!UNIT_FIELD_LEVEL, false);
                     resist = chance > resist ? chance : resist;
                 }
         if (me.spells.generic.active)
@@ -610,7 +610,7 @@ final class SpellEffects
         import dmangos.world.spells.landing : blinkEnd;
 
         const distance = me.spells.spellMod(SpellModOp.radius, spell, radius(*spell, i, env.clientData));
-        me.travel.commandTeleport(me.player.data.map, blinkEnd(me.map, me.player.position, distance));
+        me.travel.commandTeleport(me.player.mapId, blinkEnd(me.map, me.player.position, distance));
     }
 
     /**
@@ -640,7 +640,7 @@ final class SpellEffects
 
         if (ground > invalidHeight)
             at.z = ground;
-        me.travel.commandTeleport(me.player.data.map, at);
+        me.travel.commandTeleport(me.player.mapId, at);
     }
 
     // -----------------------------------------------------------------------
@@ -809,10 +809,10 @@ final class SpellEffects
         go.owner = me.player.guid;
         go.instanceId = me.map.instanceId;
         go.values.set!OBJECT_FIELD_CREATED_BY(me.player.guid);
-        go.values.set!GAMEOBJECT_LEVEL(me.player.data.level);
+        go.values.set!GAMEOBJECT_LEVEL(me.player.level);
         me.map.addObject(go);
         me.map.sendToObservers(go.guid, imported!"dmangos.protocol.gameobject".gameObjectSpawnAnim(go.guid));
-        const ms = me.spells.modDuration(spell, duration(*spell, env.clientData, me.player.data.level));
+        const ms = me.spells.modDuration(spell, duration(*spell, env.clientData, me.player.level));
         trapSlots[slot] = go.guid;
         trapTimes[slot] = ms > 0 ? ms : int.max;
         me.pets.checkpointSummons(true);

@@ -298,7 +298,7 @@ final class PvP
         const entry = env.clientData.areas.lookup(zone);
         if (entry is null)
             return;
-        const alliance = env.clientData.teamForRace(me.player.data.race) == Team.alliance;
+        const alliance = env.clientData.teamForRace(me.player.race) == Team.alliance;
         bool enemyStart; // a zone the other side's races begin in (playercreateinfo)
         foreach (key, ref info; env.worldData.playerInfo)
             if (info.zone == zone && (env.clientData.teamForRace(cast(ubyte)(key >> 8)) == Team.alliance) != alliance)

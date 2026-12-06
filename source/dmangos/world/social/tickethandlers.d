@@ -78,7 +78,7 @@ final class Tickets
         {
             const kind = request.read!ubyte;
             const spammer = request.read!ulong;
-            info!"%s reports %s spam from guid %s"(me.player.data.name, kind == 0 ? "mail" : "chat", spammer);
+            info!"%s reports %s spam from guid %s"(me.player.name, kind == 0 ? "mail" : "chat", spammer);
         }
         me.deliver(imported!"dmangos.protocol.ticket".complainResult());
     }
@@ -109,8 +109,8 @@ final class Tickets
         if (openTicket(cast(uint) me.player.guid, pending))
             env.worldDatabase.closeTicket(pending.id);
         t.player = cast(uint) me.player.guid;
-        t.name = me.player.data.name;
-        t.level = me.player.data.level;
+        t.name = me.player.name;
+        t.level = me.player.level;
         t.created = env.unixTime;
         t.id = env.worldDatabase.addTicket(t);
         if (!t.id)
@@ -171,7 +171,7 @@ final class Tickets
     @Handles(Opcode.CMSG_BUG, WorldState.inWorld)
     void handleBug(const ClientBug request)
     {
-        info!"%s: '%s' %s (%s)"(me.remoteAddress, me.player.data.name,
+        info!"%s: '%s' %s (%s)"(me.remoteAddress, me.player.name,
             request.suggestion ? "made a suggestion" : "reported a bug", request.type);
         env.worldDatabase.saveBugReport(request.type, request.content);
     }

@@ -84,14 +84,14 @@ final class Corpse : Replicable
     /// `player`'s body where it stands, looking like it.
     this(const Player player, CorpseType type, long now)
     {
-        this(player, type, now, player.data.map, player.position);
+        this(player, type, now, player.mapId, player.position);
     }
 
     this(const Player player, CorpseType type, long now, uint mapId, Position position)
     {
         enum uint flagUnk2 = 0x04, hideHelm = 0x08, hideCloak = 0x10;               // corpse flags
         enum uint playerHideHelm = 0x00000400, playerHideCloak = 0x00000800;      // player flags
-        owner = player.data.guid;
+        owner = player.lowGuid;
         guid_ = makeGuid(HighGuid.corpse, owner);
         map = mapId;
         at = position;
@@ -106,8 +106,8 @@ final class Corpse : Replicable
         values.set!CORPSE_FIELD_POS_Y(at.y);
         values.set!CORPSE_FIELD_POS_Z(at.z);
         ref const v = player.values;
-        values.setByte!CORPSE_FIELD_BYTES_1(1, player.data.race);
-        values.setByte!CORPSE_FIELD_BYTES_1(2, player.data.gender);
+        values.setByte!CORPSE_FIELD_BYTES_1(1, player.race);
+        values.setByte!CORPSE_FIELD_BYTES_1(2, player.gender);
         values.setByte!CORPSE_FIELD_BYTES_1(3, v.getByte!PLAYER_BYTES(0)); // skin
         values.setByte!CORPSE_FIELD_BYTES_2(0, v.getByte!PLAYER_BYTES(1)); // face
         values.setByte!CORPSE_FIELD_BYTES_2(1, v.getByte!PLAYER_BYTES(2)); // hair style

@@ -2017,7 +2017,7 @@ unittest
     assert(d.questStatus(plea) == QuestProgress.complete, "her rescue is the quest's objective");
     d.restartAfterCrash();
     // (The kit's character comes back afresh: the saved row is what a real one would log in with.)
-    const saved = d.player.data.guid in d.w.db.questRows;
+    const saved = d.player.lowGuid in d.w.db.questRows;
     assert(saved !is null && plea in *saved && (*saved)[plea].status == QuestState.complete,
         "the quest's credit saved with the checkpoint, to outlive the crash");
     her = d.find(ysida);
@@ -2266,7 +2266,7 @@ unittest
             open();
             d.party[0].write(Opcode.CMSG_AUTOSTORE_LOOT_ITEM, ClientLootSlot(keySlot));
             d.party[0].write(Opcode.CMSG_LOOT_MONEY, null);
-            assert(awards(prisonKey) == 1 && d.w.db.moneySaves[d.player.data.guid][0] == wallet + copper);
+            assert(awards(prisonKey) == 1 && d.w.db.moneySaves[d.player.lowGuid][0] == wallet + copper);
         }
     }
 }
@@ -2349,7 +2349,7 @@ unittest
     {
         uint total;
         foreach (itemGuid, item; d.w.db.itemRows)
-            if (item.entry == drop.itemId && d.w.db.itemOwners[itemGuid] == d.player.data.guid)
+            if (item.entry == drop.itemId && d.w.db.itemOwners[itemGuid] == d.player.lowGuid)
                 total += item.count;
         return total;
     }
@@ -2686,7 +2686,7 @@ unittest
     assert(d.map.creatureAt(guid) is null, "the claimed skin cannot be rolled again");
     uint received;
     foreach (itemGuid, item; d.w.db.itemRows)
-        if (d.w.db.itemOwners[itemGuid] == d.player.data.guid && item.entry == entry)
+        if (d.w.db.itemOwners[itemGuid] == d.player.lowGuid && item.entry == entry)
             received += item.count;
     assert(received == count, "one award of the original skin");
 }
@@ -3096,7 +3096,7 @@ unittest
             assert(chest !is null && chest.loot !is null, "the partially looted chest survives recovery");
             uint awarded;
             foreach (guid, item; d.w.db.itemRows)
-                if (item.entry == itemId && d.w.db.itemOwners[guid] == d.player.data.guid)
+                if (item.entry == itemId && d.w.db.itemOwners[guid] == d.player.lowGuid)
                     awarded += item.count;
             assert(chest.loot.items.length == savedSlots.length && awarded == 1);
             foreach (item; savedSlots)

@@ -245,11 +245,11 @@ private long observe(ref RealWorld w, ref TestClient who, const ref ModClaim c)
     case Observed.duration:
         import dmangos.world.spells.casting : duration;
 
-        return me.spells.modDuration(spell, duration(*spell, w.context.client, me.player.data.level));
+        return me.spells.modDuration(spell, duration(*spell, w.context.client, me.player.level));
     case Observed.castTime:
         import dmangos.world.spells.casting : castTime;
 
-        return me.spells.spellMod(SpellModOp.castingTime, spell, castTime(*spell, w.context.client, me.player.data.level));
+        return me.spells.spellMod(SpellModOp.castingTime, spell, castTime(*spell, w.context.client, me.player.level));
     case Observed.cooldown:
         w.now += 3600.seconds;
         refresh(w, who);

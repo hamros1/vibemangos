@@ -1545,7 +1545,7 @@ final class WorldPvpFollower
             return;
         const message = imported!"dmangos.protocol.battleground".defenseMessage(zone, words);
         foreach (session; players)
-            if (session.character.data.zone == zone)
+            if (session.character.zone == zone)
                 session.deliver(message);
     }
 }
@@ -1659,7 +1659,7 @@ final class ZonePvp
     {
         import dmangos.world.data.clientdata : Team;
 
-        return env.clientData.teamForRace(me.player.data.race) == Team.horde ? PvpTeam.horde : PvpTeam.alliance;
+        return env.clientData.teamForRace(me.player.race) == Team.horde ? PvpTeam.horde : PvpTeam.alliance;
     }
 
     /// World PvP's world states for this player in `zone` (`SMSG_INIT_WORLD_STATES`).
@@ -1670,7 +1670,7 @@ final class ZonePvp
 
     package(dmangos.world) int conditionWorldState(uint id)
     {
-        foreach (field; states(me.player.data.zone))
+        foreach (field; states(me.player.zone))
             if (field[0] == id)
                 return cast(int) field[1];
         return scripting.conditionMapWorldState(me.map, id);
@@ -1691,8 +1691,8 @@ final class ZonePvp
             return;
         const p = me.player.position;
         const alive = me.player.deathState == DeathState.alive;
-        const zone = me.player.data.zone;
-        int near = towerInRange(me.player.data.map, p.x, p.y, p.z);
+        const zone = me.player.zone;
+        int near = towerInRange(me.player.mapId, p.x, p.y, p.z);
         if (near >= 0 && towers[near].zone != zone)
             near = -1;
         if (near != tower)
@@ -1712,7 +1712,7 @@ final class ZonePvp
             me.pvp.updatePvP(true);
             me.flushPlayerChanges();
         }
-        else if (carriedSilithyst && me.player.data.zone == zoneSilithus)
+        else if (carriedSilithyst && me.player.zone == zoneSilithus)
             dropSilithyst(); // mounting (or stealth, an immunity) took it: it falls here
         carriedSilithyst = carrying;
     }
@@ -1720,7 +1720,7 @@ final class ZonePvp
     /// The service's news: what changed in this player's zone, and its buffs.
     private void heard(const ref WorldPvp before)
     {
-        const zone = me.player.data.zone;
+        const zone = me.player.zone;
         const tower = this.tower >= 0 && towers[this.tower].zone == zone ? this.tower : -1;
         sendWorldPvpChanges(before.worldStates(zone, tower), worldPvp.state.worldStates(zone, tower));
         buffs();
@@ -1747,7 +1747,7 @@ final class ZonePvp
         import dmangos.world.character.player : DeathState;
 
         const state = &worldPvp.state;
-        const team = this.team, zone = me.player.data.zone;
+        const team = this.team, zone = me.player.zone;
         const alive = me.player.deathState == DeathState.alive;
         const echoes = state.echoes(team, zone);
         foreach (ref ranks; echoesOfLordaeron)
@@ -1804,7 +1804,7 @@ final class ZonePvp
         const entry = go.spawn.entry;
         if (entry == silithystGeyser || entry == silithystMound)
         {
-            if (me.player.data.zone != zoneSilithus || me.player.auras.find(spellSilithyst) !is null)
+            if (me.player.zone != zoneSilithus || me.player.auras.find(spellSilithyst) !is null)
                 return true;
             me.battlefield.castHere(spellSilithyst);
             if (me.player.auras.find(spellSilithyst) is null)
@@ -1865,7 +1865,7 @@ final class ZonePvp
         me.battlefield.castHere(spellTracesOfSilithyst);
         me.reputations.modifyReputation(factionCenarionCircle, me.reputations.reputationGain(Reputations.ReputationSource.spell, silithystReputation,
             factionCenarionCircle, 0));
-        me.honor.addPoints(silithystHonorUnits * round(rankOneHonorAt(me.player.data.level)), HonorType.honorable);
+        me.honor.addPoints(silithystHonorUnits * round(rankOneHonorAt(me.player.level)), HonorType.honorable);
         me.quests.scriptKillCredit(turnInCredit[team], 0);
         me.flushPlayerChanges();
         services.call!(WorldPvpHost.silithyst)(SilithystTurnIn(team));

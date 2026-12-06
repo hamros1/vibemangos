@@ -80,7 +80,7 @@ struct Caster
         final switch (kind)
         {
         case UnitKind.none: return 0;
-        case UnitKind.player: return character.player.data.level;
+        case UnitKind.player: return character.player.level;
         case UnitKind.creature: return creature.values.get!UNIT_FIELD_LEVEL;
         }
     }

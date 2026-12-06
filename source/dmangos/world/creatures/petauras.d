@@ -219,7 +219,7 @@ final class PetAuras
             const stats = me.player.stats;
             ref v = me.player.values;
             OwnerStats o;
-            o.classId = me.player.data.classId;
+            o.classId = me.player.classId;
             o.stamina = stats.stats[2];
             o.intellect = stats.stats[3];
             o.rangedAttackPower = stats.rangedAttackPower;

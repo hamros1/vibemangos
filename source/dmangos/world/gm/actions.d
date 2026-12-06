@@ -50,7 +50,7 @@ package(dmangos.world):
     /// The player at `level`: the new level's stats, `SMSG_LEVELUP_INFO`, and the group told.
     package(dmangos.world) void applyLevel(uint level)
     {
-        const changed = level != me.player.data.level;
+        const changed = level != me.player.level;
         const info = me.player.changeLevel(level, env.worldData, env.clientData);
         if (changed)
             me.player.restartLevelTime(me.secondsInWorld()); // the time played at this level starts again
@@ -73,11 +73,11 @@ package(dmangos.world):
      */
     void levelRewardLetter(uint level)
     {
-        const raceMask = 1u << (me.player.data.race - 1);
+        const raceMask = 1u << (me.player.race - 1);
         foreach (const ref reward; env.worldData.levelRewardMails.get(level, null))
             if ((reward.raceMask & raceMask) && env.clientData.mailTemplates.lookup(reward.mailTemplate) !is null)
             {
-                context.templateLetter(reward.mailTemplate, reward.sender, me.player.data.guid);
+                context.templateLetter(reward.mailTemplate, reward.sender, me.player.lowGuid);
                 break; // one letter a level (`GetMailLevelReward`)
             }
     }
@@ -115,7 +115,7 @@ package(dmangos.world):
         if (!me.player.setSkill(skill, value, maximum))
             return false;
         me.flushPlayerChanges();
-        env.worldDatabase.saveSkill(me.player.data.guid, skill, value, maximum);
+        env.worldDatabase.saveSkill(me.player.lowGuid, skill, value, maximum);
         me.player.recordSkillRow(NewSkill(skill, value, maximum));
         return true;
     }

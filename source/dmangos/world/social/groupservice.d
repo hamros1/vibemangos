@@ -703,7 +703,7 @@ private:
     string nameOf(ulong guid)
     {
         if (auto local = players.onlinePlayer(guid))
-            return local.character.data.name;
+            return local.character.name;
         if (auto remote = players.remotePlayer(guid))
             return remote.entry.name;
         return "";
@@ -749,8 +749,8 @@ private:
     {
         if (auto local = players.onlinePlayer(guid))
         {
-            level = local.character.data.level;
-            zone = local.character.data.zone;
+            level = local.character.level;
+            zone = local.character.zone;
         }
         else if (auto remote = players.remotePlayer(guid))
         {
@@ -802,7 +802,7 @@ private:
         {
             ubyte c;
             if (auto local = players.onlinePlayer(m.guid))
-                c = local.character.data.classId;
+                c = local.character.classId;
             else if (auto remote = players.remotePlayer(m.guid))
                 c = remote.entry.classId;
             classes ~= c;
@@ -849,8 +849,8 @@ private:
             if (auto local = players.onlinePlayer(name))
             {
                 recipient = local.character.guid;
-                recipientRace = local.character.data.race;
-                recipientName = local.character.data.name;
+                recipientRace = local.character.race;
+                recipientName = local.character.name;
             }
             else if (auto remote = players.remotePlayer(name))
             {

@@ -498,7 +498,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         import dmangos.world.data.worlddata : toLowerName;
 
         online[who.character.guid] = who;
-        onlineByName[toLowerName(who.character.data.name)] = who;
+        onlineByName[toLowerName(who.character.name)] = who;
         mapOf(who).addMigrated(who, known);
         if (cluster.announcePresence !is null)
             cluster.announcePresence(who, true);
@@ -510,9 +510,9 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         import dmangos.world.data.worlddata : toLowerName;
 
         mapOf(who).removeForMigration(who, next);
-        remotePlayers.leftFor(who.character.guid, next, who.character.data.level);
+        remotePlayers.leftFor(who.character.guid, next, who.character.level);
         online.remove(who.character.guid);
-        onlineByName.remove(toLowerName(who.character.data.name));
+        onlineByName.remove(toLowerName(who.character.name));
         if (cluster.announcePresence !is null)
             cluster.announcePresence(who, false);
     }
@@ -1219,7 +1219,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     /// The map `who` is on.
     Map mapOf(const OnlinePlayer who)
     {
-        return map(who.character.data.map, who.instanceId);
+        return map(who.character.mapId, who.instanceId);
     }
 
     /// Spell `spell` teleports player `guid` to its `spell_target_position` (a creature's cast: a boss's room).
@@ -1238,7 +1238,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         ubyte raceOf(ulong guid)
         {
             if (auto local = onlinePlayer(guid))
-                return local.character.data.race;
+                return local.character.race;
             if (auto remote = remotePlayer(guid))
                 return remote.entry.race;
             return 0;
@@ -1959,7 +1959,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         import dmangos.world.data.worlddata : toLowerName;
 
         online[who.character.guid] = who;
-        onlineByName[toLowerName(who.character.data.name)] = who;
+        onlineByName[toLowerName(who.character.name)] = who;
         mapOf(who).add(who, shipsShown);
         if (cluster.announcePresence !is null)
             cluster.announcePresence(who, true);
@@ -1971,7 +1971,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         import dmangos.world.data.worlddata : toLowerName;
 
         onlineByName.remove(toLowerName(oldName));
-        onlineByName[toLowerName(who.character.data.name)] = who;
+        onlineByName[toLowerName(who.character.name)] = who;
     }
 
     /// Takes a player out of the world.
@@ -1986,7 +1986,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         if (current.find(who.character.guid) !is null)
             current.remove(who);
         online.remove(who.character.guid);
-        onlineByName.remove(toLowerName(who.character.data.name));
+        onlineByName.remove(toLowerName(who.character.name));
         if (cluster.announcePresence !is null)
             cluster.announcePresence(who, false);
     }
@@ -2187,7 +2187,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             radius = 5;
         if (at.distanceSq(from) > radius * radius)
             return;
-        auto map_ = existingMap(session.character.data.map);
+        auto map_ = existingMap(session.character.mapId);
         if (map_ is null || !map_.inLineOfSight(from, at))
             return;
         if (!noticedLately.mayAct(session.character.guid, replica.guid, MonoTime.currTime))
@@ -2560,11 +2560,11 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         if (t is null || !t.knows(p.x, p.y))
             return;
         const zone = t.zoneAndArea(p.x, p.y, p.z)[0];
-        const enemies = client.teamForRace(session.player.data.race);
+        const enemies = client.teamForRace(session.player.race);
         const attacked = imported!"dmangos.protocol.battleground".zoneUnderAttack(zone);
         foreach (other; online)
             if (auto c = cast(Character) other)
-                if (c.player !is null && client.teamForRace(c.player.data.race) != enemies)
+                if (c.player !is null && client.teamForRace(c.player.race) != enemies)
                     c.deliver(attacked);
     }
 
@@ -2755,10 +2755,10 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     bool seeEachOther(ulong a, ulong b)
     {
         auto first = onlinePlayer(a), second = onlinePlayer(b);
-        if (first is null || second is null || first.character.data.map != second.character.data.map
+        if (first is null || second is null || first.character.mapId != second.character.mapId
             || first.instanceId != second.instanceId)
             return false;
-        if (auto onMap = existingMap(first.character.data.map, first.instanceId))
+        if (auto onMap = existingMap(first.character.mapId, first.instanceId))
             return onMap.seeEachOther(a, b);
         return false;
     }

@@ -66,7 +66,7 @@ final class Chat
         if (auto other = players.onlinePlayer(request.guid))
             if (other.player !is null)
                 other.deliver(chatPacket(ChatType.CHAT_MSG_IGNORED, Language.LANG_UNIVERSAL,
-                    me.player.guid, me.player.data.name));
+                    me.player.guid, me.player.name));
     }
 
     /// The client's own emote (only none and the wave are allowed): those who see the player see it.
@@ -274,7 +274,7 @@ final class Chat
                     return me.systemMessage("You have not learned that language.");
             }
             if (language == Language.LANG_UNIVERSAL)
-                language = env.clientData.teamForRace(me.player.data.race) == Team.horde
+                language = env.clientData.teamForRace(me.player.race) == Team.horde
                     ? Language.LANG_ORCISH : Language.LANG_COMMON;
         }
         context.channelCommand(me, ChannelOp.say, chat.channel, chat.text, language);
@@ -307,7 +307,7 @@ final class Chat
                 return area.name[0];
             return "";
         }
-        me.deliver(whoList(request, candidates, cast(uint) env.clientData.teamForRace(me.player.data.race),
+        me.deliver(whoList(request, candidates, cast(uint) env.clientData.teamForRace(me.player.race),
             me.security, config.allowTwoSideWhoList, config.gmLevelInWhoList, config.maxWhoListReturns, &areaName));
     }
 
@@ -340,7 +340,7 @@ final class Chat
     {
         import dmangos.world.session.whisper : deliverWhisper, WhisperFrom;
 
-        const from = WhisperFrom(me.player.guid, me.player.data.race, me.isStaff, me.player.chatTag);
+        const from = WhisperFrom(me.player.guid, me.player.race, me.isStaff, me.player.chatTag);
         import dmangos.world.core.online : OnlinePlayer;
         OnlinePlayer target = players.onlinePlayer(to);
         if (target is null)
@@ -422,7 +422,7 @@ final class Chat
         auto copy = me.battlefield.current();
         const crossRealm = copy !is null && copy.crossRealm;
         if (const target = crossRealm ? copy.memberSession(request.target) : players.onlinePlayer(request.target))
-            targetName = target.character.data.name;
+            targetName = target.character.name;
         else if (auto creature = cast(Creature) me.map.findObject(request.target))
         {
             targetName = creature.template_.name;
@@ -464,7 +464,7 @@ final class Chat
         enum untargeted = 4, targeted = 0, atYou = 1, femaleOffset = 8;
         string patternFor(size_t index)
         {
-            if (me.player.data.gender != 0)
+            if (me.player.gender != 0)
                 if (const female = env.clientData.emotesTextData.lookup(entry.text[index + femaleOffset]))
                     if (const text = female.text)
                         return text;

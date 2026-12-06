@@ -171,7 +171,7 @@ bool handleLearnCommand(Character gm, string spellOrAll)
     }
     if (sicmp(spellOrAll, "all") == 0)
     {
-        gm.gmLog(format!"taught %s all spells."(target.player.data.name));
+        gm.gmLog(format!"taught %s all spells."(target.player.name));
         gm.learnAllSpells(target);
         return true;
     }
@@ -189,25 +189,25 @@ bool handleLearnCommand(Character gm, string spellOrAll)
     if (!target.allowsStaff("staff.game_master") && info.effect[].canFind(SpellEffect.instantKill))
     {
         gm.redSystemMessage("Only staff characters can learn instant-kill spells.");
-        gm.gmLog(format!"refused instant-kill spell %s for %s"(spell, target.player.data.name));
+        gm.gmLog(format!"refused instant-kill spell %s for %s"(spell, target.player.name));
         return true;
     }
     if (target.player.knowsSpell(spell))
     {
-        gm.redSystemMessage(target.player.data.name ~ " already knows that spell.");
+        gm.redSystemMessage(target.player.name ~ " already knows that spell.");
         return true;
     }
     target.spellbook.learn(spell);
-    gm.gmLog(format!"taught %s spell %u"(target.player.data.name, spell));
-    target.blueSystemMessage(format!"%s taught you spell %u."(gm.player.data.name, spell));
-    gm.greenSystemMessage(format!"Taught %s spell %u."(target.player.data.name, spell));
+    gm.gmLog(format!"taught %s spell %u"(target.player.name, spell));
+    target.blueSystemMessage(format!"%s taught you spell %u."(gm.player.name, spell));
+    gm.greenSystemMessage(format!"Taught %s spell %u."(target.player.name, spell));
     return true;
 }
 
 /// `.learn all`: the spells of `target`'s class, and those its race adds to some classes.
 void learnAllSpells(Character gm, Character target)
 {
-    const classId = target.player.data.classId, race = target.player.data.race;
+    const classId = target.player.classId, race = target.player.race;
     foreach (spell; classId < classSpells.length ? classSpells[classId] : null)
         target.spellbook.learn(spell); // spells 1.12 does not have are skipped
     const(uint[][]) raceSpells = classId == PlayerClass.paladin ? paladinRaceSpells
@@ -235,7 +235,7 @@ private size_t teachSkillLine(Character gm, Character target, uint skill, uint v
     import std.algorithm.comparison : min;
 
     target.gmActions.applySkill(skill, cast(ushort) value, cast(ushort) value);
-    const raceBit = 1u << (target.player.data.race - 1), classBit = 1u << (target.player.data.classId - 1);
+    const raceBit = 1u << (target.player.race - 1), classBit = 1u << (target.player.classId - 1);
     size_t taught;
     foreach (ref ability; gm.env.clientData.skillLineAbilities.rows)
         if (ability.skillId == skill && (!ability.raceMask || (ability.raceMask & raceBit))
@@ -264,11 +264,11 @@ bool handleLearnLanguagesCommand(Character gm)
     auto target = gm.learner();
     foreach (_, skill; languageSkills)
         gm.teachSkillLine(target, skill, 300);
-    gm.greenSystemMessage(format!"%s speaks every language now."(target.player.data.name));
+    gm.greenSystemMessage(format!"%s speaks every language now."(target.player.name));
     if (target !is gm)
     {
-        target.blueSystemMessage(format!"%s taught you every language."(gm.player.data.name));
-        gm.gmLog(format!"taught %s every language"(target.player.data.name));
+        target.blueSystemMessage(format!"%s taught you every language."(gm.player.name));
+        gm.gmLog(format!"taught %s every language"(target.player.name));
     }
     return true;
 }
@@ -286,9 +286,9 @@ bool handleLearnCraftsCommand(Character gm)
             target.gmActions.applySkill(line.id, cast(ushort) skillCap, cast(ushort) skillCap);
             ++lines;
         }
-    gm.greenSystemMessage(format!"%s has %s professions at %s."(target.player.data.name, lines, skillCap));
+    gm.greenSystemMessage(format!"%s has %s professions at %s."(target.player.name, lines, skillCap));
     if (target !is gm)
-        gm.gmLog(format!"taught %s every profession"(target.player.data.name));
+        gm.gmLog(format!"taught %s every profession"(target.player.name));
     return true;
 }
 
@@ -319,10 +319,10 @@ bool handleLearnRecipesCommand(Character gm, Rest skillText)
     }
     auto target = gm.learner();
     const taught = gm.teachSkillLine(target, skill, skillCap);
-    gm.greenSystemMessage(format!"%s knows %s at %s, with %s new recipe(s)."(target.player.data.name, line.name[0],
+    gm.greenSystemMessage(format!"%s knows %s at %s, with %s new recipe(s)."(target.player.name, line.name[0],
         skillCap, taught));
     if (target !is gm)
-        gm.gmLog(format!"taught %s every %s recipe"(target.player.data.name, line.name[0]));
+        gm.gmLog(format!"taught %s every %s recipe"(target.player.name, line.name[0]));
     return true;
 }
 
@@ -330,7 +330,7 @@ bool handleLearnRecipesCommand(Character gm, Rest skillText)
 bool handleLearnTalentsCommand(Character gm)
 {
     auto target = gm.learner();
-    const classBit = 1u << (target.player.data.classId - 1);
+    const classBit = 1u << (target.player.classId - 1);
     size_t taught;
     foreach (ref talent; gm.env.clientData.talents.rows)
     {
@@ -344,9 +344,9 @@ bool handleLearnTalentsCommand(Character gm)
         if (top)
             taught += target.spellbook.learn(top);
     }
-    gm.greenSystemMessage(format!"%s learned %s talent(s)."(target.player.data.name, taught));
+    gm.greenSystemMessage(format!"%s learned %s talent(s)."(target.player.name, taught));
     if (target !is gm)
-        gm.gmLog(format!"taught %s every talent"(target.player.data.name));
+        gm.gmLog(format!"taught %s every talent"(target.player.name));
     return true;
 }
 
@@ -360,11 +360,11 @@ bool handleResetLevelCommand(Character gm)
     target.gmActions.applyLevel(1);
     target.player.values.set!PLAYER_XP(0u);
     target.flushPlayerChanges();
-    gm.greenSystemMessage(format!"%s is level 1 again."(target.player.data.name));
+    gm.greenSystemMessage(format!"%s is level 1 again."(target.player.name));
     if (target !is gm)
     {
-        target.blueSystemMessage(format!"%s reset your level."(gm.player.data.name));
-        gm.gmLog(format!"reset the level of %s"(target.player.data.name));
+        target.blueSystemMessage(format!"%s reset your level."(gm.player.name));
+        gm.gmLog(format!"reset the level of %s"(target.player.name));
     }
     return true;
 }

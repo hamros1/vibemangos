@@ -248,9 +248,9 @@ package(dmangos.world):
     {
         enum uint difficulties = 2, heroicLevel = 70;
         const mode = request.value;
-        if (mode >= difficulties || (mode && me.player.data.level < heroicLevel))
+        if (mode >= difficulties || (mode && me.player.level < heroicLevel))
             return;
-        if (const entry = env.clientData.maps.lookup(me.player.data.map))
+        if (const entry = env.clientData.maps.lookup(me.player.mapId))
             if (entry.isDungeon)
                 return;
         if (auto group = groups.of(me.player.guid))
@@ -274,7 +274,7 @@ package(dmangos.world):
         const mode = request.value;
         if (mode >= difficulties)
             return;
-        if (const entry = env.clientData.maps.lookup(me.player.data.map))
+        if (const entry = env.clientData.maps.lookup(me.player.mapId))
             if (entry.isDungeon)
                 return;
         if (auto group = groups.of(me.player.guid))

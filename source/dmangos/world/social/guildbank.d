@@ -268,7 +268,7 @@ final class GuildBanking
     private Guild mine(out GuildMemberRecord* member)
     {
         auto g = guild.current();
-        member = g is null ? null : g.member(cast(uint) player.data.guid);
+        member = g is null ? null : g.member(cast(uint) player.lowGuid);
         return member is null ? null : g;
     }
 
@@ -497,7 +497,7 @@ final class GuildBanking
 
     private void logMoney(Guild g, GuildBankEventType type, uint money)
     {
-        const e = logBankEvent(g, moneyLogTab, type, cast(uint) player.data.guid, money, env.unixTime);
+        const e = logBankEvent(g, moneyLogTab, type, cast(uint) player.lowGuid, money, env.unixTime);
         env.worldDatabase.saveGuildBankEvent(g.id, e);
     }
 
@@ -795,7 +795,7 @@ final class GuildBanking
 
     private void logItem(Guild g, ubyte tab, GuildBankEventType type, uint entry, uint count, ubyte destTab = 0)
     {
-        const e = logBankEvent(g, tab, type, cast(uint) player.data.guid, entry, env.unixTime,
+        const e = logBankEvent(g, tab, type, cast(uint) player.lowGuid, entry, env.unixTime,
             cast(ubyte)(count > 255 ? 255 : count), destTab);
         env.worldDatabase.saveGuildBankEvent(g.id, e);
     }

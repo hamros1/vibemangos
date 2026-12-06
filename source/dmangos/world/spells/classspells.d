@@ -347,7 +347,7 @@ final class ClassRules
     {
         if (me.player is null)
             return;
-        const classId = me.player.data.classId;
+        const classId = me.player.classId;
         if ((outcome == MeleeHitOutcome.dodge && classId != PlayerClass.rogue) // the rogue's Riposte is not this
                 || (outcome == MeleeHitOutcome.parry && classId != PlayerClass.hunter) || outcome == MeleeHitOutcome.block)
             startReactive(ReactiveKind.defense);
@@ -358,7 +358,7 @@ final class ClassRules
     /// This player's swing at `victim` had `outcome`: see `swingReactions`.
     package(dmangos.world) void swingDodgedBy(ulong victim, MeleeHitOutcome outcome)
     {
-        if (me.player is null || outcome != MeleeHitOutcome.dodge || me.player.data.classId != PlayerClass.warrior)
+        if (me.player is null || outcome != MeleeHitOutcome.dodge || me.player.classId != PlayerClass.warrior)
             return;
         me.spells.addComboPoints(victim, 1);
         reactiveLeft[ReactiveKind.overpower] = reactiveTime;
@@ -390,9 +390,9 @@ final class ClassRules
     {
         if (me.player is null)
             return;
-        if (me.player.data.classId == PlayerClass.warrior)
+        if (me.player.classId == PlayerClass.warrior)
             startReactive(ReactiveKind.crit);
-        else if (me.player.data.classId == PlayerClass.hunter)
+        else if (me.player.classId == PlayerClass.hunter)
             startReactive(ReactiveKind.hunterCrit);
     }
 
@@ -418,7 +418,7 @@ final class ClassRules
                 modifyAuraState(AuraState.hunterParry, false);
                 break;
             case ReactiveKind.overpower:
-                if (me.player.data.classId == PlayerClass.warrior)
+                if (me.player.classId == PlayerClass.warrior)
                     me.spells.clearComboPoints();
                 break;
             case ReactiveKind.crit, ReactiveKind.hunterCrit:
@@ -1003,7 +1003,7 @@ final class ClassRules
                 import core.time : msecs;
                 import dmangos.world.spells.casting : duration;
 
-                me.melee.enterCombatFor(duration(*spell, env.clientData, me.player.data.level).msecs);
+                me.melee.enterCombatFor(duration(*spell, env.clientData, me.player.level).msecs);
                 return true;
             }
             return false;
@@ -1203,7 +1203,7 @@ final class ClassRules
      */
     package(dmangos.world) FormPassive[] formPassives()
     {
-        if (me.player.data.classId != PlayerClass.druid)
+        if (me.player.classId != PlayerClass.druid)
             return null;
         enum uint leaderOfThePack = 17007, packAura = 24932, predatoryStrikesAttackPower = 24868, bearThreat = 21178;
         enum uint bearForms = 1u << (5 - 1) | 1u << (8 - 1);
@@ -1217,7 +1217,7 @@ final class ClassRules
                 if (const talent = env.worldData.spells.spell(rank))
                     share = talent.simpleValue(0);
         passives ~= FormPassive(predatoryStrikesAttackPower, share != 0,
-            [cast(int)(me.player.data.level * share / 100), 0, 0]);
+            [cast(int)(me.player.level * share / 100), 0, 0]);
         // Heart of the Wild's forms (its tooltip: "while in Bear or Dire Bear Form your Stamina is increased by 20% and
         // while in Cat Form your Strength"): its effects of no amount, 24899 and 24900, by the talent's.
         static immutable uint[] heartOfTheWild = [17003, 17004, 17005, 17006, 24894];
@@ -1276,7 +1276,7 @@ final class ClassRules
         enum ubyte cat = 1, bear = 5, direBear = 8;
         enum uint furorRage = 17057, furorEnergy = 17099;
         static immutable uint[] furor = [17056, 17058, 17059, 17060, 17061];
-        if (me.player.data.classId != PlayerClass.druid || (form != cat && form != bear && form != direBear))
+        if (me.player.classId != PlayerClass.druid || (form != cat && form != bear && form != direBear))
             return;
         // A form's own power starts at none (what made "powershifting" with Furor worth it).
         import dmangos.world.core.defines : Power;
@@ -1661,7 +1661,7 @@ final class ClassRules
         {
             import dmangos.world.objects.updatefields : UNIT_FIELD_LEVEL;
 
-            demon.values.set!UNIT_FIELD_LEVEL(me.player.data.level);
+            demon.values.set!UNIT_FIELD_LEVEL(me.player.level);
             me.map.flushCreature(demon);
         }
     }
@@ -1740,7 +1740,7 @@ final class ClassRules
                 {
                     import dmangos.world.spells.casting : bonusCoefficient;
 
-                    value += cast(int)(aura.amount[which] * bonusCoefficient(*spell, 0, env.clientData, me.player.data.level));
+                    value += cast(int)(aura.amount[which] * bonusCoefficient(*spell, 0, env.clientData, me.player.level));
                 }
             }
             else if (aura.spell.id == healingWay && ofFamily(spell, SpellFamily.shaman, 0x40)) // by its stacks (3 at most)
@@ -1839,7 +1839,7 @@ final class ClassRules
                 if (const talent = env.worldData.spells.spell(id))
                     foreach (i; 0 .. 3)
                         if (talent.effect[i] == SpellEffect.dummy)
-                            chance = effectValue(*talent, i, me.player.data.level, 0);
+                            chance = effectValue(*talent, i, me.player.level, 0);
         return chance;
     }
 
@@ -1911,7 +1911,7 @@ final class ClassRules
         import dmangos.world.spells.casting : duration;
 
         const entry = cast(uint) spell.miscValue[i];
-        const ms = me.spells.modDuration(spell, duration(*spell, env.clientData, me.player.data.level));
+        const ms = me.spells.modDuration(spell, duration(*spell, env.clientData, me.player.level));
         if (!entry || ms <= 0)
             return;
         auto at = me.player.position;
@@ -1996,12 +1996,12 @@ final class ClassRules
         // Its ticks: of its own area (Rain of Fire), of Hellfire's channel (its Hellfire Effect is instant), none.
         int ticks = 1;
         const(SpellInfo)* periodic = ofFamily(spell, SpellFamily.warlock, 0x20) ? spell
-            : castTime(*spell, env.clientData, me.player.data.level) == 0 ? env.worldData.spells.spell(hellfire) : null;
+            : castTime(*spell, env.clientData, me.player.level) == 0 ? env.worldData.spells.spell(hellfire) : null;
         if (periodic !is null)
             foreach (i; 0 .. 3)
                 if (periodic.casting.amplitude[i] > 0)
                 {
-                    ticks = duration(*periodic, env.clientData, me.player.data.level) / periodic.casting.amplitude[i];
+                    ticks = duration(*periodic, env.clientData, me.player.level) / periodic.casting.amplitude[i];
                     break;
                 }
         foreach (aura; me.player.auras.list)
@@ -2131,7 +2131,7 @@ final class ClassRules
 
             const bleed = env.worldData.spells.spell(deepWound);
             const ticks = bleed is null || bleed.casting.amplitude[0] <= 0 ? 4
-                : duration(*bleed, env.clientData, me.player.data.level) / bleed.casting.amplitude[0];
+                : duration(*bleed, env.clientData, me.player.level) / bleed.casting.amplitude[0];
             c = Procs.ProcCast(deepWound, other.combatGuid,
                 CustomValues.first(cast(int)((offHand ? offAverage : average) * share / 100 / ticks)));
             return true;

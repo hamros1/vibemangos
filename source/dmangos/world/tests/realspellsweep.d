@@ -986,7 +986,7 @@ private struct Sweeper
                 break;
             case teleportUnits, leap, charge:
                 const now = player.position;
-                if (player.data.map == 0 && now.x == placeBefore.x && now.y == placeBefore.y && now.z == placeBefore.z)
+                if (player.mapId == 0 && now.x == placeBefore.x && now.y == placeBefore.y && now.z == placeBefore.z)
                     problem(format!"effect %s (%s): the caster did not move"(i, effect));
                 break;
             case resurrect, resurrectNew:
@@ -1075,8 +1075,8 @@ private struct Sweeper
         SpellTargets(TargetFlags.self).write(castRequest);
         hero.write(Opcode.CMSG_CAST_SPELL, castRequest.data);
 
-        const limitMs = castTime(spell, w.context.client, player.data.level)
-            + duration(spell, w.context.client, player.data.level);
+        const limitMs = castTime(spell, w.context.client, player.level)
+            + duration(spell, w.context.client, player.level);
         GameObject bobber;
         for (int elapsed; elapsed <= limitMs; elapsed += 100)
         {
@@ -1142,7 +1142,7 @@ private struct Sweeper
             return null;
         me.player.movement.position = found.position; // walked up to it
         const before = me.player.position;
-        const mapBefore = me.player.data.map;
+        const mapBefore = me.player.mapId;
         hero.write(Opcode.CMSG_GAMEOBJ_USE, ClientGuid(found.guid));
         hero.read();
         bool given = me.player.auras.find(spell.id) !is null;
@@ -1154,7 +1154,7 @@ private struct Sweeper
             given |= me.player.auras.find(spell.id) !is null;
         }
         const after = me.player.position;
-        const moved = me.player.data.map != mapBefore || after.x != before.x || after.y != before.y;
+        const moved = me.player.mapId != mapBefore || after.x != before.x || after.y != before.y;
         if (spell.hasEffect(SpellEffect.applyAura) && !given && !moved)
             return format!"used, no aura of its spell %s"(spell.id);
         if (!spell.hasEffect(SpellEffect.applyAura) && !moved)
@@ -1234,7 +1234,7 @@ private struct Sweeper
             return;
         auto me = hero.session.inWorld;
         const kind = weaponSubClass == gun ? bullet : arrow;
-        const ammo = choices.wearable(projectile, 1 << kind, me.player.data.classId, me.player.data.race);
+        const ammo = choices.wearable(projectile, 1 << kind, me.player.classId, me.player.race);
         if (!ammo.length)
             return;
         me.storeLoot(ammo[0], 200, 0, false);

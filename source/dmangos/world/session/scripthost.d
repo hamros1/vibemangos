@@ -264,7 +264,7 @@ final class ScriptHooks
             import std.random : uniform01;
 
             return scriptSpell is null || effect > 2 ? 0
-                : effectValue(*scriptSpell, effect, me.player.data.level, uniform01(me.map.random));
+                : effectValue(*scriptSpell, effect, me.player.level, uniform01(me.map.random));
         }
         ActionResult hostCastHighestRank(EntityRef who, uint firstRank, bool resetCooldown) { return this.outer.me.classRules.hostCastHighestRank(who, firstRank, resetCooldown); }
         int hostAffectingAuraTotal(EntityRef who, ubyte auraType) { return scriptSpell is null ? 0 : this.outer.me.classRules.affectingAuraTotal(who, scriptSpell, auraType); }
@@ -661,6 +661,6 @@ final class ScriptHooks
     {
         import dmangos.log : info;
 
-        info!"script (%s, spell %s): %s"(me.player.data.name, hostSpellId(), text);
+        info!"script (%s, spell %s): %s"(me.player.name, hostSpellId(), text);
     }
 }

@@ -1122,7 +1122,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
             {
                 string name = "?";
                 if (auto here = players.onlinePlayer(m.target))
-                    name = here.character.data.name;
+                    name = here.character.name;
                 else if (auto remote = players.remotePlayer(m.target))
                     name = remote.entry.name;
                 return resetInstanceHere(context, m.instance, m.target, name, m.gmCanKickGms, sink);

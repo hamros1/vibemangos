@@ -143,8 +143,8 @@ final class Mounting
     /// Arrived on another map: off the mount in a dungeon that allows none (`Map::IsMountAllowed`).
     package void dismountOnArrival()
     {
-        const entry = env.clientData.maps.lookup(me.player.data.map);
-        if (entry !is null && entry.isDungeon && !env.worldData.instanceMountAllowed.get(me.player.data.map, false))
+        const entry = env.clientData.maps.lookup(me.player.mapId);
+        if (entry !is null && entry.isDungeon && !env.worldData.instanceMountAllowed.get(me.player.mapId, false))
             dismount();
     }
 

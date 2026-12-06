@@ -242,8 +242,8 @@ bool handleCreatePetCommand(Character gm, uint entry)
         gm.redSystemMessage("Choose a tameable creature entry and a living hunter with no callable pet.");
         return true;
     }
-    gm.gmLog(format!"created hunter pet %s for %s"(entry, target.player.data.name));
-    gm.greenSystemMessage(format!"Pet %s created for %s."(entry, target.player.data.name));
+    gm.gmLog(format!"created hunter pet %s for %s"(entry, target.player.name));
+    gm.greenSystemMessage(format!"Pet %s created for %s."(entry, target.player.name));
     return true;
 }
 

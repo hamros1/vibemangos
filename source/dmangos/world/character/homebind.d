@@ -71,7 +71,7 @@ final class Homebind
     /// In a dungeon or raid copy (not a battleground).
     private bool inDungeonCopy()
     {
-        const entry = env.clientData.maps.lookup(me.player.data.map);
+        const entry = env.clientData.maps.lookup(me.player.mapId);
         return me.instanceId != 0 && entry !is null && entry.isDungeon;
     }
 
@@ -85,7 +85,7 @@ final class Homebind
             return;
         if (groups.of(me.player.guid) is null)
             instanceValid = false;
-        else if (dungeons.boundInstance(me.player.guid, me.player.data.map) == me.instanceId)
+        else if (dungeons.boundInstance(me.player.guid, me.player.mapId) == me.instanceId)
             instanceValid = true;
     }
 
@@ -183,9 +183,9 @@ unittest
     jaina.session.update(100.msecs);
     assert(bodyOf(jaina.read(), Opcode.SMSG_RAID_GROUP_ONLY) == raidGroupOnly(homebindDelayMs).body_);
     jaina.session.update(30_000.msecs);
-    assert(me.player.data.map == mapDeadmines, "not yet");
+    assert(me.player.mapId == mapDeadmines, "not yet");
     jaina.session.update(30_100.msecs);
-    assert(opcodesOf(jaina.read()).canFind(Opcode.SMSG_NEW_WORLD) || me.player.data.map != mapDeadmines, "sent home");
+    assert(opcodesOf(jaina.read()).canFind(Opcode.SMSG_NEW_WORLD) || me.player.mapId != mapDeadmines, "sent home");
 
     // Varian removed and invited back into the group bound to this copy: the countdown hidden.
     anduin.write(Opcode.CMSG_GROUP_UNINVITE, ClientGroupName("varian"));

@@ -105,7 +105,7 @@ final class PhysicalClasses
         import dmangos.world.spells.procs : ProcEx, ProcHit;
 
         enum ulong entrapping = 0x4 | 0x10; // Immolation and Explosive Trap's effects, Frost Trap's
-        if (!ofFamily(spell, SpellFamily.hunter, entrapping) || me.player.data.classId != PlayerClass.hunter)
+        if (!ofFamily(spell, SpellFamily.hunter, entrapping) || me.player.classId != PlayerClass.hunter)
             return;
         foreach (target; landed)
             if (target != me.player.guid)
@@ -124,7 +124,7 @@ final class PhysicalClasses
         import dmangos.world.spells.modifiers : affects;
 
         enum uint cleansing = 24406;
-        if (!target || !target.alive || me.player.data.classId != PlayerClass.hunter)
+        if (!target || !target.alive || me.player.classId != PlayerClass.hunter)
             return;
         foreach (aura; me.player.auras.list)
             foreach (k; 0 .. 3)
@@ -193,7 +193,7 @@ final class PhysicalClasses
      */
     package void warriorStanceTaken()
     {
-        if (me.player.data.classId != PlayerClass.warrior)
+        if (me.player.classId != PlayerClass.warrior)
             return;
         int kept;
         foreach (aura; me.player.auras.list)

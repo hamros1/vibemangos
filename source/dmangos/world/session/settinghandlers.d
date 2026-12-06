@@ -106,11 +106,11 @@ final class ClientSettings
         if (request.packed != 0 && !env.worldData.isActionButtonDataValid(CreateAction(request.button, action, type)))
         {
             warning!"%s: '%s' tried to put invalid action %s (type %s) on button %s"(me.remoteAddress,
-                me.player.data.name, action, type, request.button);
+                me.player.name, action, type, request.button);
             return;
         }
         me.player.actionButtons[request.button] = request.packed;
-        env.worldDatabase.setActionButton(me.player.data.guid, request.button, action, type);
+        env.worldDatabase.setActionButton(me.player.lowGuid, request.button, action, type);
     }
 
     @Handles(Opcode.CMSG_SET_ACTIONBAR_TOGGLES, WorldState.inWorld)

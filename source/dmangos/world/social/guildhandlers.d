@@ -121,14 +121,14 @@ final class Guilding
     /// This player's guild; null if it has none.
     package(dmangos.world) Guild current()
     {
-        return me.player is null ? null : mirror.of(me.player.data.guid);
+        return me.player is null ? null : mirror.of(me.player.lowGuid);
     }
 
     /// This player's rank in its guild.
     package(dmangos.world) uint ownRank()
     {
         if (auto g = current())
-            if (auto m = g.member(me.player.data.guid))
+            if (auto m = g.member(me.player.lowGuid))
                 return m.rank;
         return GuildRank.initiate;
     }
@@ -195,8 +195,8 @@ final class Guilding
         if (auto here = players.onlinePlayer(name))
         {
             low = cast(uint) here.character.guid;
-            realName = here.character.data.name;
-            race = here.character.data.race;
+            realName = here.character.name;
+            race = here.character.race;
             return true;
         }
         if (auto remote = players.remotePlayer(name))
@@ -264,10 +264,10 @@ final class Guilding
             if (auto here = players.onlinePlayer(guid))
             {
                 online = true;
-                level = cast(ubyte) here.character.data.level;
-                classId = here.character.data.classId;
-                zone = here.character.data.zone;
-                gender = here.character.data.gender;
+                level = cast(ubyte) here.character.level;
+                classId = here.character.classId;
+                zone = here.character.zone;
+                gender = here.character.gender;
             }
             else if (auto remote = players.remotePlayer(guid))
             {
@@ -312,7 +312,7 @@ final class Guilding
         if (!r.id)
             throw new DatabaseException("guild ID reservation was fenced");
         r.name = name;
-        r.leader = me.player.data.guid;
+        r.leader = me.player.lowGuid;
         r.motd = "No message set.";
         r.created = env.unixTime;
         r.ranks = Guild.defaultRanks();
@@ -320,8 +320,8 @@ final class Guilding
         env.worldDatabase.saveGuildRanks(r.id, r.ranks);
         auto g = new Guild(r);
         mirror.put(g);
-        addGuildMember(g, me.player.data.guid, GuildRank.master);
-        info!"%s: '%s' founded guild %s '%s'"(me.remoteAddress, me.player.data.name, g.id, name);
+        addGuildMember(g, me.player.lowGuid, GuildRank.master);
+        info!"%s: '%s' founded guild %s '%s'"(me.remoteAddress, me.player.name, g.id, name);
         return g;
     }
 
@@ -331,12 +331,12 @@ final class Guilding
         GuildMemberRecord m;
         m.guid = member;
         m.rank = rank;
-        if (member == me.player.data.guid)
+        if (member == me.player.lowGuid)
         {
-            m.name = me.player.data.name;
-            m.level = cast(ubyte) me.player.data.level;
-            m.classId = me.player.data.classId;
-            m.zone = me.player.data.zone;
+            m.name = me.player.name;
+            m.level = cast(ubyte) me.player.level;
+            m.classId = me.player.classId;
+            m.zone = me.player.zone;
             m.account = me.account.id;
         }
         else
@@ -362,8 +362,8 @@ final class Guilding
     {
         if (current() !is null)
             return false;
-        addGuildMember(g, me.player.data.guid, g.lowestRank);
-        guildEvent(g, GuildEvent.joined, [me.player.data.name], me.player.guid);
+        addGuildMember(g, me.player.lowGuid, g.lowestRank);
+        guildEvent(g, GuildEvent.joined, [me.player.name], me.player.guid);
         return true;
     }
 
@@ -372,9 +372,9 @@ final class Guilding
     package(dmangos.world) bool gmSetRank(uint rank)
     {
         auto g = current();
-        if (g is null || rank >= g.ranks.length || rank == GuildRank.master || g.leader == me.player.data.guid)
+        if (g is null || rank >= g.ranks.length || rank == GuildRank.master || g.leader == me.player.lowGuid)
             return false;
-        auto m = g.member(me.player.data.guid);
+        auto m = g.member(me.player.lowGuid);
         const promote = rank < m.rank;
         m.rank = rank;
         env.worldDatabase.saveGuildMember(g.id, m.guid, m.rank, m.publicNote, m.officerNote);
@@ -466,7 +466,7 @@ final class Guilding
             return;
         me.player.pay(Copper(cost));
         charter.values.set!ITEM_FIELD_ENCHANTMENT(charter.guid); // the guild or team (its id is the charter's)
-        env.worldDatabase.createPetition(me.player.data.guid, charter.guid, name, type);
+        env.worldDatabase.createPetition(me.player.lowGuid, charter.guid, name, type);
         me.flushInventory();
         me.flushPlayerChanges();
     }
@@ -489,7 +489,7 @@ final class Guilding
         if (me.trading.itemByGuid(request.charter) is null)
             return;
         const p = env.worldDatabase.loadPetition(lowGuid(request.charter));
-        if (p.isNull || p.get.owner != me.player.data.guid)
+        if (p.isNull || p.get.owner != me.player.lowGuid)
             return;
         if (isArenaType(p.get.type))
         {
@@ -563,18 +563,18 @@ final class Guilding
         else
         {
             if (!env.settings.allowTwoSideInteractionGuild && !ownerInfo.isNull
-                && env.clientData.teamForRace(ownerInfo.get.race) != env.clientData.teamForRace(me.player.data.race))
+                && env.clientData.teamForRace(ownerInfo.get.race) != env.clientData.teamForRace(me.player.race))
                 return result(GuildCommand.create, "", GuildError.notAllied);
             if (current() !is null)
-                return result(GuildCommand.invite, me.player.data.name, GuildError.alreadyInGuildS);
+                return result(GuildCommand.invite, me.player.name, GuildError.alreadyInGuildS);
             if (invited)
-                return result(GuildCommand.invite, me.player.data.name, GuildError.alreadyInvitedS);
+                return result(GuildCommand.invite, me.player.name, GuildError.alreadyInvitedS);
             if (p.get.signers.length + 1 > petitionSignsNeeded)
                 return;
         }
         const already = env.worldDatabase.accountSignedPetition(me.account.id, lowGuid(request.guid));
         if (!already)
-            env.worldDatabase.signPetition(p.get.owner, lowGuid(request.guid), me.player.data.guid, me.account.id);
+            env.worldDatabase.signPetition(p.get.owner, lowGuid(request.guid), me.player.lowGuid, me.account.id);
         const signed = imported!"dmangos.protocol.guild".petitionSignResults(request.guid, me.player.guid,
             already ? petitionSignAlreadySigned : petitionSignOk);
         me.deliver(signed);
@@ -605,7 +605,7 @@ final class Guilding
         if (other is null)
             return;
         const p = env.worldDatabase.loadPetition(lowGuid(request.charter));
-        if (p.isNull || p.get.owner != me.player.data.guid)
+        if (p.isNull || p.get.owner != me.player.lowGuid)
             return;
         if (p.get.type != guildPetitionType)
         {
@@ -616,10 +616,10 @@ final class Guilding
         else
         {
             if (!env.settings.allowTwoSideInteractionGuild
-                && env.clientData.teamForRace(other.character.data.race) != env.clientData.teamForRace(me.player.data.race))
+                && env.clientData.teamForRace(other.character.race) != env.clientData.teamForRace(me.player.race))
                 return result(GuildCommand.create, "", GuildError.notAllied);
             if (mirror.of(cast(uint) request.target) !is null)
-                return result(GuildCommand.invite, me.player.data.name, GuildError.alreadyInGuildS);
+                return result(GuildCommand.invite, me.player.name, GuildError.alreadyInGuildS);
         }
         other.deliver(signaturesPacket(request.charter, me.player.guid, p.get.signers));
     }
@@ -642,7 +642,7 @@ final class Guilding
         if (p.get.type != guildPetitionType)
         {
             // 2.4.3's arena charter: the team founded with the banner chosen.
-            if (p.get.owner == me.player.data.guid && p.get.signers.length < signaturesFor(p.get))
+            if (p.get.owner == me.player.lowGuid && p.get.signers.length < signaturesFor(p.get))
                 return turnResult(petitionTurnNeedMoreSignatures);
             if (!arena.mayTurnIn(p.get))
                 return;
@@ -657,7 +657,7 @@ final class Guilding
         }
         if (current() !is null)
             return turnResult(petitionTurnAlreadyInGuild);
-        if (p.get.owner != me.player.data.guid)
+        if (p.get.owner != me.player.lowGuid)
             return;
         if (p.get.signers.length < petitionSignsNeeded)
             return turnResult(petitionTurnNeedMoreSignatures);
@@ -696,17 +696,17 @@ final class Guilding
         auto g = current();
         if (g is null)
             return result(GuildCommand.create, "", GuildError.notInGuild);
-        if (env.worldDatabase.isIgnoring(low, me.player.data.guid))
+        if (env.worldDatabase.isIgnoring(low, me.player.lowGuid))
             return;
         if (!env.settings.allowTwoSideInteractionGuild
-            && env.clientData.teamForRace(race) != env.clientData.teamForRace(me.player.data.race))
+            && env.clientData.teamForRace(race) != env.clientData.teamForRace(me.player.race))
             return result(GuildCommand.invite, request.name, GuildError.notAllied);
         if (mirror.of(low) !is null)
             return result(GuildCommand.invite, realName, GuildError.alreadyInGuildS);
         if (!g.hasRight(ownRank(), GuildRight.invite))
             return result(GuildCommand.invite, "", GuildError.permissions);
         const guid = ids.playerGuid(low);
-        const inviter = me.player.guid, inviterName = me.player.data.name;
+        const inviter = me.player.guid, inviterName = me.player.name;
         if (auto here = players.onlinePlayer(guid))
         {
             if (here.guild.invited)
@@ -716,7 +716,7 @@ final class Guilding
         else if (cluster.guildInviteElsewhere !is null)
             afterChange(() => cluster.guildInviteElsewhere(node, guid, g.id, inviter, inviterName, g.name,
                 false));
-        logGuildEvent(g, GuildEventLogType.invitePlayer, me.player.data.guid, low);
+        logGuildEvent(g, GuildEventLogType.invitePlayer, me.player.lowGuid, low);
         guildChanged(g); // the other nodes' copies hold the log too
         result(GuildCommand.invite, realName, GuildError.noMoreInGuild); // `ERR_PLAYER_NO_MORE_IN_GUILD`: 0, "invited"
     }
@@ -741,9 +741,9 @@ final class Guilding
         invited = 0;
         if (g is null)
             return;
-        logGuildEvent(g, GuildEventLogType.joinGuild, me.player.data.guid);
-        addGuildMember(g, me.player.data.guid, g.lowestRank);
-        guildEvent(g, GuildEvent.joined, [me.player.data.name], me.player.guid);
+        logGuildEvent(g, GuildEventLogType.joinGuild, me.player.lowGuid);
+        addGuildMember(g, me.player.lowGuid, g.lowestRank);
+        guildEvent(g, GuildEvent.joined, [me.player.name], me.player.guid);
     }
 
     /// The invited player declines: the inviter hears of it.
@@ -752,7 +752,7 @@ final class Guilding
     {
         if (invited)
         {
-            const declined = imported!"dmangos.protocol.guild".guildDecline(me.player.data.name);
+            const declined = imported!"dmangos.protocol.guild".guildDecline(me.player.name);
             if (auto inviter = players.onlinePlayer(guildInviter))
                 inviter.deliver(declined);
             else if (auto remote = players.remotePlayer(guildInviter))
@@ -812,14 +812,14 @@ final class Guilding
         auto g = current();
         if (g is null)
             return result(GuildCommand.create, "", GuildError.notInGuild);
-        if (g.leader == me.player.data.guid && g.members.length > 1)
+        if (g.leader == me.player.lowGuid && g.members.length > 1)
             return result(GuildCommand.quit, "", GuildError.leaderLeave);
-        if (g.leader == me.player.data.guid)
+        if (g.leader == me.player.lowGuid)
             return disbandGuild(g);
         result(GuildCommand.quit, g.name, GuildError.noMoreInGuild);
-        logGuildEvent(g, GuildEventLogType.leaveGuild, me.player.data.guid);
-        removeGuildMember(g, me.player.data.guid);
-        guildEvent(g, GuildEvent.left, [me.player.data.name], me.player.guid);
+        logGuildEvent(g, GuildEventLogType.leaveGuild, me.player.lowGuid);
+        removeGuildMember(g, me.player.lowGuid);
+        guildEvent(g, GuildEvent.left, [me.player.name], me.player.guid);
     }
 
     @Handles(Opcode.CMSG_GUILD_REMOVE, WorldState.inWorld)
@@ -838,9 +838,9 @@ final class Guilding
         if (ownRank() >= m.rank)
             return result(GuildCommand.quit, request.name, GuildError.rankTooHighS);
         const removedName = m.name;
-        logGuildEvent(g, GuildEventLogType.uninvitePlayer, me.player.data.guid, m.guid);
+        logGuildEvent(g, GuildEventLogType.uninvitePlayer, me.player.lowGuid, m.guid);
         removeGuildMember(g, m.guid);
-        guildEvent(g, GuildEvent.removed, [removedName, me.player.data.name]);
+        guildEvent(g, GuildEvent.removed, [removedName, me.player.name]);
     }
 
     @Handles(Opcode.CMSG_GUILD_DISBAND, WorldState.inWorld)
@@ -849,7 +849,7 @@ final class Guilding
         auto g = current();
         if (g is null)
             return result(GuildCommand.create, "", GuildError.notInGuild);
-        if (g.leader != me.player.data.guid)
+        if (g.leader != me.player.lowGuid)
             return result(GuildCommand.invite, "", GuildError.permissions);
         disbandGuild(g);
     }
@@ -868,7 +868,7 @@ final class Guilding
         auto m = g.memberNamed(name);
         if (m is null)
             return result(GuildCommand.invite, name, GuildError.notInGuildS);
-        if (m.guid == me.player.data.guid)
+        if (m.guid == me.player.lowGuid)
             return result(GuildCommand.invite, "", GuildError.nameInvalid);
         if (promote ? ownRank() + 1 >= m.rank : ownRank() >= m.rank)
             return result(GuildCommand.invite, name, GuildError.rankTooHighS);
@@ -876,9 +876,9 @@ final class Guilding
             return result(GuildCommand.invite, name, GuildError.rankTooLowS);
         m.rank = promote ? m.rank - 1 : m.rank + 1;
         env.worldDatabase.saveGuildMember(g.id, m.guid, m.rank, m.publicNote, m.officerNote);
-        logGuildEvent(g, promote ? GuildEventLogType.promotePlayer : GuildEventLogType.demotePlayer, me.player.data.guid,
+        logGuildEvent(g, promote ? GuildEventLogType.promotePlayer : GuildEventLogType.demotePlayer, me.player.lowGuid,
             m.guid, m.rank);
-        guildEvent(g, promote ? GuildEvent.promotion : GuildEvent.demotion, [me.player.data.name, m.name,
+        guildEvent(g, promote ? GuildEvent.promotion : GuildEvent.demotion, [me.player.name, m.name,
             g.ranks[m.rank].name]);
         guildChanged(g);
     }
@@ -901,19 +901,19 @@ final class Guilding
         auto g = current();
         if (g is null)
             return result(GuildCommand.create, "", GuildError.notInGuild);
-        if (g.leader != me.player.data.guid)
+        if (g.leader != me.player.lowGuid)
             return result(GuildCommand.invite, "", GuildError.permissions);
         auto next = g.memberNamed(request.name);
         if (next is null)
             return result(GuildCommand.invite, request.name, GuildError.notInGuildS);
-        auto self = g.member(me.player.data.guid);
+        auto self = g.member(me.player.lowGuid);
         g.leader = next.guid;
         next.rank = GuildRank.master;
         self.rank = GuildRank.officer;
         env.worldDatabase.saveGuild(g.record);
         env.worldDatabase.saveGuildMember(g.id, next.guid, next.rank, next.publicNote, next.officerNote);
         env.worldDatabase.saveGuildMember(g.id, self.guid, self.rank, self.publicNote, self.officerNote);
-        guildEvent(g, GuildEvent.leaderChanged, [me.player.data.name, next.name]);
+        guildEvent(g, GuildEvent.leaderChanged, [me.player.name, next.name]);
         guildChanged(g);
     }
 
@@ -924,7 +924,7 @@ final class Guilding
         auto g = current();
         if (g is null)
             return result(GuildCommand.create, "", GuildError.notInGuild);
-        if (g.leader != me.player.data.guid)
+        if (g.leader != me.player.lowGuid)
             return result(GuildCommand.invite, "", GuildError.permissions);
         if (request.id >= g.ranks.length)
             return;
@@ -941,7 +941,7 @@ final class Guilding
         auto g = current();
         if (g is null)
             return result(GuildCommand.create, "", GuildError.notInGuild);
-        if (g.leader != me.player.data.guid)
+        if (g.leader != me.player.lowGuid)
             return result(GuildCommand.invite, "", GuildError.permissions);
         if (g.ranks.length >= maxRanks)
             return;
@@ -957,7 +957,7 @@ final class Guilding
         auto g = current();
         if (g is null)
             return result(GuildCommand.create, "", GuildError.notInGuild);
-        if (g.leader != me.player.data.guid)
+        if (g.leader != me.player.lowGuid)
             return result(GuildCommand.invite, "", GuildError.permissions);
         if (g.ranks.length <= minRanks)
             return;
@@ -1121,7 +1121,7 @@ final class Guilding
         auto g = current();
         if (g is null)
             return emblemResult(noGuild);
-        if (g.leader != me.player.data.guid)
+        if (g.leader != me.player.lowGuid)
             return emblemResult(notMaster);
         if (!me.player.canAfford(Copper(tabardCost)))
             return emblemResult(notEnoughMoney);
@@ -1160,7 +1160,7 @@ final class Guilding
         if (g is null)
             return;
         me.deliver(imported!"dmangos.protocol.guild".guildEvent(GuildEvent.motd, [g.motd]));
-        guildEvent(g, GuildEvent.signedOn, [me.player.data.name], me.player.guid);
+        guildEvent(g, GuildEvent.signedOn, [me.player.name], me.player.guid);
     }
 
     /// At logout: its members hear it signed off; its level and zone kept for the roster.
@@ -1169,13 +1169,13 @@ final class Guilding
         auto g = current();
         if (g is null)
             return;
-        if (auto m = g.member(me.player.data.guid))
+        if (auto m = g.member(me.player.lowGuid))
         {
-            m.level = cast(ubyte) me.player.data.level;
-            m.zone = me.player.data.zone;
+            m.level = cast(ubyte) me.player.level;
+            m.zone = me.player.zone;
             m.logoutTime = env.unixTime;
         }
-        guildEvent(g, GuildEvent.signedOff, [me.player.data.name], me.player.guid);
+        guildEvent(g, GuildEvent.signedOff, [me.player.name], me.player.guid);
     }
 }
 

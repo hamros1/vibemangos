@@ -1068,7 +1068,7 @@ package(dmangos.world):
         const rules = env.worldData.areaSpells;
         if (!env.worldData.areaBoundSpells.length || me.player is null)
             return;
-        const zone = me.player.data.zone, area = me.player.area;
+        const zone = me.player.zone, area = me.player.area;
         const places = zone == area ? [zone] : [zone, area];
         Aura[] ending;
         foreach (aura; me.player.auras.list)
@@ -1091,7 +1091,7 @@ package(dmangos.world):
     {
         if (spell !in env.worldData.areaBoundSpells)
             return true;
-        const zone = me.player.data.zone, area = me.player.area;
+        const zone = me.player.zone, area = me.player.area;
         foreach (place; zone == area ? [zone] : [zone, area])
             foreach (ref r; env.worldData.areaSpells.get(place, null))
                 if (r.spell == spell && holds(r, conditionMet))
@@ -1105,9 +1105,9 @@ package(dmangos.world):
     {
         import dmangos.world.character.quests : questPhaseState;
 
-        if (r.gender != 2 && r.gender != me.player.data.gender)
+        if (r.gender != 2 && r.gender != me.player.gender)
             return false;
-        if (r.raceMask && !(r.raceMask & (1u << (me.player.data.race - 1))))
+        if (r.raceMask && !(r.raceMask & (1u << (me.player.race - 1))))
             return false;
         if (r.questStart && !(r.questStartStates & questPhaseState(r.questStart in me.player.questStatus)))
             return false;
@@ -1245,7 +1245,7 @@ package(dmangos.world):
             if (!aura.passive && aura.duration != 0 && (!partyAreaAura(aura.spell) || aura.caster == me.player.guid))
                 rows ~= AuraRecord(aura.caster, aura.spell.id, aura.stacks, aura.amount, aura.periodTimer,
                     aura.maxDuration, aura.duration, aura.savedEffectMask, aura.charges);
-        env.worldDatabase.saveAuras(me.player.data.guid, rows);
+        env.worldDatabase.saveAuras(me.player.lowGuid, rows);
     }
 
     private bool loadingSavedAuras;
@@ -1318,7 +1318,7 @@ package(dmangos.world):
 
         loadingSavedAuras = true;
         scope (exit) loadingSavedAuras = false;
-        foreach (ref row; env.worldDatabase.loadAuras(me.player.data.guid))
+        foreach (ref row; env.worldDatabase.loadAuras(me.player.lowGuid))
         {
             const spell = env.worldData.spells.spell(row.spell);
             if (spell is null || row.remaining == 0 || (partyAreaAura(spell) && row.caster != me.player.guid))
@@ -1329,7 +1329,7 @@ package(dmangos.world):
                 continue; // the channel it belonged to ended with the session it ran in
             if (recovered && recoverableEncounterAura(row.spell))
                 continue; // the gateway checkpoint also records dispels since the last periodic save
-            auto aura = makeAura(spell, row.caster, me.player.data.level, row.maxDuration,
+            auto aura = makeAura(spell, row.caster, me.player.level, row.maxDuration,
                 Aura.savedPositive(*spell, row.effectMask), row.amount);
             ubyte groundEffects;
             foreach (i, effect; spell.effect)

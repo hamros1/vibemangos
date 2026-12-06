@@ -471,7 +471,7 @@ package(dmangos.world) struct OutdoorScriptStep
         OutdoorQuestUpdate[] result;
         foreach (player, quests; rows)
             if (quests.length)
-                result ~= OutdoorQuestUpdate(player.player.data.guid, quests.values);
+                result ~= OutdoorQuestUpdate(player.player.lowGuid, quests.values);
         return result;
     }
 
@@ -2609,7 +2609,7 @@ mixin template DbScriptRunner()
         {
             const sender = step.datalong2 ? step.datalong2
                 : call.source.creature !is null ? call.source.creature.template_.entry : 0;
-            const receiver = who.player.data.guid;
+            const receiver = who.player.lowGuid;
             if (step.datalong)
                 afterCommitOrNow(call.planned, () { templateLetter(step.datalong, sender, receiver, step.datalong3); });
             return;

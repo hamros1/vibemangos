@@ -62,7 +62,7 @@ bool handleStartCommand(Character gm, string raceName = null)
     string race;
     if (raceName.length < 2)
     {
-        raceId = target.player.data.race;
+        raceId = target.player.race;
         if (raceId >= races.length || races[raceId].length == 0)
             return false;
         race = races[raceId];
@@ -90,7 +90,7 @@ bool handleStartCommand(Character gm, string raceName = null)
         gm.redSystemMessage("Internal error: Could not find create info.");
         return true;
     }
-    gm.greenSystemMessage(format!"Sending %s to the %s starting area."(target.player.data.name, race));
+    gm.greenSystemMessage(format!"Sending %s to the %s starting area."(target.player.name, race));
     target.travel.commandTeleport(info.map, Position(info.x, info.y, info.z, 0));
     return true;
 }
@@ -165,7 +165,7 @@ bool handleSaveCommand(Character gm)
         return true;
     }
     target.gmActions.savePlayer();
-    gm.greenSystemMessage(format!"Saved %s."(target.player.data.name));
+    gm.greenSystemMessage(format!"Saved %s."(target.player.name));
     return true;
 }
 
@@ -192,7 +192,7 @@ bool handleGmListCommand(Character gm)
 
     foreach (other; gm.players.onlinePlayers)
         if (other.isStaff)
-            list(other.character.data.name, gm.grouping.sessionOf(other).staffRoles, other.character.gmTagOn);
+            list(other.character.name, gm.grouping.sessionOf(other).staffRoles, other.character.gmTagOn);
     foreach (ref remote; gm.context.remotePlayers.all)
         if (remote.entry.flags & PresenceFlags.staff)
             list(remote.entry.name, remote.entry.staffRoles, (remote.entry.flags & PresenceFlags.gmTag) != 0);

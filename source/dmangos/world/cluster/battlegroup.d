@@ -107,7 +107,7 @@ final class Battlegroup : GroupDirectory, imported!"dmangos.world.instances.part
     {
         auto first = local(a), second = local(b);
         if (first is null || second is null || first.instanceId != second.instanceId) return false;
-        auto map = host.existingMap(first.character.data.map, first.instanceId);
+        auto map = host.existingMap(first.character.mapId, first.instanceId);
         return map !is null && map.seeEachOther(a, b);
     }
 
@@ -380,7 +380,7 @@ unittest
     {
         user.write(Opcode.CMSG_LEAVE_BATTLEFIELD,null);
         user.write(Opcode.MSG_MOVE_WORLDPORT_ACK,null);
-        assert(user.session.inWorld.player.data.map == mapEasternKingdoms);
+        assert(user.session.inWorld.player.mapId == mapEasternKingdoms);
     }
     assert(left.session.inWorld.player.position.x == -8949 && right.session.inWorld.player.position.x == -8939);
 }
