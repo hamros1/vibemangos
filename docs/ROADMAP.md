@@ -4,6 +4,29 @@
 
 - **Gameplay coverage.** See the [spell audit](SPELLS.md) for class coverage and the
   [vanilla gameplay audit](<../reports/Remaining vanilla gameplay gaps.md>) for verified fixes and the open Gluth trigger.
+- **Narrow what code is handed (one refactor, after the 2.4.3 and 3.3.5a surveys).** Code should be given the few
+  things it uses, not a whole object that reaches everything. Each step gets a ratchet that is only ever lowered, as
+  reach and context have. In order:
+  1. **GM commands:** the 414 `handle...Command(Character gm, ...)` functions in 30 files of `world/gm/` reach 175
+     members through `gm`. They take a small `GmCall` instead: who typed it, the replies (done, failed, information),
+     the GM log, and the target, which the dispatcher finds and checks from a tag on the command
+     (`@needs(Target.guildMember)`). A result (done, syntax, no target) replaces the `bool`. Each area's services
+     (guilds, the world database) are passed in. One file at a time; both forms are allowed until the last.
+  2. **Packet handlers that hold `Character me`:** the parts reaching the most of `Character` are given the parts they
+     use when they are made, and their reach records lowered: `spells/spellhandlers.d` (38 members),
+     `character/teleport.d` (37), `spells/aurahandlers.d` (27), `instances/battleground.d` (24),
+     `creatures/pethandlers.d` (23), `objects/gameobjecthandlers.d`, `combat/combathandlers.d`, `character/death.d`
+     (20–21).
+  3. **The world context as a store of everything:** 681 `context.` uses in 60 modules. `instances/battleground.d`
+     (72), `cluster/bridge.d` (40), `character/package.d` (32), `gm/admin.d`, `gm/instance.d` and
+     `creatures/casting.d` (26–27) are handed their services instead. `main.d`'s wiring stays.
+  4. **Durability as a part:** the free functions taking `Character me` (`character/durability.d`'s six, a few in
+     `core/context.d`, `combat/pvp.d`, `cluster/bridge.d`) move into parts.
+  5. **A creature knows its map:** 115 functions take `Map world`, and callers must `ai.bind(map)` before calling
+     into a creature's AI (forgetting it leaves a stale map). The creature holds its map from being added to it.
+     Last, and with the chaos gate: replicas crossing nodes.
+
+  Spells' `Caster` (one narrow value for a player or a creature) is the pattern to follow.
 
 ## Clustering
 
