@@ -506,6 +506,22 @@ final class Group
         sendUpdate();
     }
 
+    /// 2.4.3: member `guid` the main tank (`assignment` 0) or main assist (1), or (not `apply`) no longer.
+    void setAssignment(uint assignment, ulong guid, bool apply)
+    {
+        if (assignment > 1 || slotIndex(guid) < 0)
+            return;
+        auto held = assignment == 0 ? &mainTank : &mainAssistant;
+        if (apply)
+            *held = guid;
+        else if (*held == guid)
+            *held = 0;
+        else
+            return;
+        save();
+        sendUpdate();
+    }
+
     /// Moves a member to another sub-group: raids only.
     void changeSubGroup(ulong guid, ubyte subGroup)
     {
@@ -587,9 +603,11 @@ final class Group
         GroupListMember[] others;
         foreach (i, ref slot; slots)
             if (i != self)
-                others ~= GroupListMember(slot.name, slot.guid, owner.directory.statusOf(slot.guid), flagsOf(slot));
+                others ~= GroupListMember(slot.name, slot.guid, owner.directory.statusOf(slot.guid), flagsOf(slot),
+                    rolesOf(slot.guid));
         const view = GroupListView(cast(ubyte) type, flagsOf(slots[self]), others, leader, slots.length > 1,
-            cast(ubyte) lootMethod, lootMethod == LootMethod.masterLoot ? looter : 0UL, lootThreshold, difficulty);
+            cast(ubyte) lootMethod, lootMethod == LootMethod.masterLoot ? looter : 0UL, lootThreshold, difficulty,
+            rolesOf(guid));
         owner.directory.deliverTo(guid, groupList(view));
     }
 
@@ -663,6 +681,15 @@ private:
         return slots.count!(s => s.subGroup == subGroup);
     }
 
+    /// 2.4.3: `guid`'s main tank (0x02) and main assist (0x04) flags.
+    ubyte rolesOf(ulong guid) const
+    {
+        static if (imported!"dmangos.clientversion".isTbc)
+            return cast(ubyte)((guid && guid == mainTank ? 0x02 : 0) | (guid && guid == mainAssistant ? 0x04 : 0));
+        else
+            return 0;
+    }
+
     static ubyte flagsOf(const ref MemberSlot slot)
     {
         return cast(ubyte)(slot.subGroup | (slot.assistant ? 0x80 : 0));
@@ -675,6 +702,10 @@ private:
 
         owner.memberOf.remove(guid);
         slots = slots.remove!(s => s.guid == guid);
+        if (mainTank == guid)
+            mainTank = 0;
+        if (mainAssistant == guid)
+            mainAssistant = 0;
         if (owner.database !is null)
             owner.database.removeGroupMember(lowGuid(guid));
         if (leader != guid)
@@ -1263,11 +1294,18 @@ unittest
     group.setAssistant(3, true);
     group.changeSubGroup(3, 3);
     assert(group.isAssistant(3) && group.subGroupOf(3) == 3 && db.groups[10].members[2].subGroup == 3);
+    // Varian the main tank, Jaina the main assist (saved); a stranger is not; clearing another's does nothing.
+    group.setAssignment(0, 3, true);
+    group.setAssignment(1, 2, true);
+    group.setAssignment(1, 99, true);
+    group.setAssignment(0, 2, false);
+    assert(group.mainTank == 3 && group.mainAssistant == 2 && db.groups[10].mainTank == 3);
 
     // Kicking Varian; then Anduin leaves and two are too few: the group is disbanded.
     varian.take();
     assert(group.removeMember(3, RemoveMethod.kick) == 2);
     assert(varian.take() == [Opcode.SMSG_GROUP_UNINVITE, Opcode.SMSG_GROUP_LIST] && groups.of(3) is null);
+    assert(group.mainTank == 0 && group.mainAssistant == 2, "gone with him");
     assert(group.removeMember(1, RemoveMethod.leave) == 0);
     assert(groups.of(1) is null && groups.of(2) is null && 10 !in db.groups && groups.count == 0);
 }

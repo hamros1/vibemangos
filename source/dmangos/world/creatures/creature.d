@@ -128,6 +128,7 @@ struct CreatureTemplate
 
     uint regenerateStats = 14;   /// RegenerateStats: out-of-combat health (2) and power (8).
     int expansion;              /// 2.4.3's `Expansion`: whose class-level stats it takes (-1: none, its own range)
+    string iconName;            /// 2.4.3's `IconName`: the cursor over it (migration 20)
 
     /// Its resistance to `school` (1 holy .. 6 arcane).
     int resistance(uint school) const pure nothrow @nogc @safe
@@ -166,7 +167,7 @@ enum creatureTemplateQuery = "SELECT id, name, IFNULL(subname, ''), min_level, m
     ~ "loot_id, loot_min_copper, loot_max_copper, skinning_loot_id, pickpocket_loot_id, static_flags_1, call_for_help, "
     ~ "resistance_holy, resistance_fire, resistance_nature, resistance_frost, resistance_shadow, resistance_arcane, "
     ~ "spell_list, mechanic_immune_mask, school_immune_mask, regenerate_stats"
-    ~ (imported!"dmangos.clientversion".isTbc ? ", expansion" : ", 0") ~ " FROM creature_def";
+    ~ (imported!"dmangos.clientversion".isTbc ? ", expansion" : ", 0") ~ ", icon_name FROM creature_def";
 
 /// When a summoned creature goes (`none`: not a summon).
 enum TempSpawnType : ubyte

@@ -43,7 +43,7 @@ world/social/guildhandlers.d 9 account deliver flushInventory flushPlayerChanges
 world/social/mailhandlers.d 8 account deliver flushInventory isStaff map player remoteAddress trading
 world/social/package.d 3 deliver isStaff player
 world/social/tickethandlers.d 3 deliver player remoteAddress
-world/social/tradehandlers.d 12 actAtReplica deliver enchanting flushInventory itemUse loggingOut map melee player remoteAddress spells taxi
+world/social/tradehandlers.d 11 actAtReplica deliver flushInventory itemUse loggingOut map melee player remoteAddress spells taxi
 world/spells/aurahandlers.d 27 battlefield classRules connection crowdControl death deliver dueling effects flushPlayerChanges gmActions map melee mounting moveOrders petAuras pets physicalClasses player procs remoteSpells reputations scriptHooks send spells surroundings talents unit
 world/spells/classspells.d 12 auras death flushPlayerChanges map melee petAuras pets physicalClasses player scriptHooks spells storeLoot
 world/spells/crowdcontrol.d 8 auras castingSpell deliver map melee movement player spells

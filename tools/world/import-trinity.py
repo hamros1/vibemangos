@@ -1085,6 +1085,16 @@ def discoveries(db, source, target):
         f'{source}.skill_discovery_template t', f't.spellId NOT IN (SELECT spell_id FROM {target}.skill_discovery)')
 
 
+def icon_names(db, source, target):
+    """Every creature's and game object's cursor icon (`IconName`) and a game object's cast bar caption, TrinityCore's
+    (migration 20): those of TBC-DB's kinds too."""
+    db.run(f'UPDATE {target}.creature_def d JOIN {source}.creature_template t ON t.entry = d.id '
+           f'SET d.icon_name = IFNULL(t.IconName, \'\')')
+    db.run(f'UPDATE {target}.gameobject_def d JOIN {source}.gameobject_template t ON t.entry = d.id '
+           f'SET d.icon_name = IFNULL(t.IconName, \'\'), d.cast_bar_caption = IFNULL(t.castBarCaption, \'\')')
+    print('creature_def, gameobject_def: icon names and cast bar captions')
+
+
 def dual_spec_option(db, source, target):
     """The class trainers' "Dual Talent Specialization": TrinityCore's option of type 20 on a trainer's menu, which
     leads to menu 10371, whose option of type 18 buys it. Ours: a gossip option (1) on each of our menus TrinityCore
@@ -1657,6 +1667,7 @@ def fill_only(args):
     death_knights(db, source, target)
     quest_pois(db, source, target)
     dual_spec_option(db, source, target)
+    icon_names(db, source, target)
 
 
 def behavior_only(args):
@@ -1777,6 +1788,7 @@ def main():
     death_knights(db, source, target)
     quest_pois(db, source, target)
     dual_spec_option(db, source, target)
+    icon_names(db, source, target)
     travel(db, source, target)
     behavior(db, source, target)
     levels(db, source, target)

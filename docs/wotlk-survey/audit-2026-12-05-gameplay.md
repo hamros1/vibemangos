@@ -82,7 +82,14 @@ gives it):
   more events (in sight, has aura, created, reached home, victim casting, emote) and actions (faction, morph, sound,
   emotes, combat movement, aura removal, call for help, react state): 4,476 of 7,864 rules now (3,894 before). 3.1
   (dual specialization: bought at a class trainer from 40 for 1,000 g, effects 161 and 162, the other group's talents,
-  glyphs and bars kept aside and swapped; the second's bars begin as a copy, the cores' estimate). Left: Mirror
+  glyphs and bars kept aside and swapped; the second's bars begin as a copy, the cores' estimate). 3.5 (gtNPCManaCostScaler
+  scales a creature's level-scaled mana costs, 2.4.3 too; gtOCTRegenMP is read by neither client code we have nor
+  TrinityCore 3.3.5), 3.19 (the disenchant roll: offered to one whose enchanting suffices, beside greed; its winner
+  gets what the item disenchants into; a member on another node is not offered it), 3.20's enchantment log
+  (`SMSG_ENCHANTMENTLOG`, to the enchanter and the item's owner; `SMSG_SOCKET_GEMS_RESULT` is left: the socket
+  frame's client code, ItemSocketInfo.cpp, reads no answer, and its number is unconfirmed). 3.27 (main tank and main
+  assist: `MSG_PARTY_ASSIGNMENT` by the leader or an assistant, the member flags 0x02 and 0x04 in the group list,
+  kept in `groups`, carried by the cluster's group service). Left: Mirror
   Image's looks (its images are not made: auras 226 and 279, effect 93), 3.24 (the client's power prediction).
 
 ## 1. Blocks play, or badly wrong in ordinary play

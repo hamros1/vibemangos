@@ -96,17 +96,24 @@ Nullable!CharacterEntry buildCharacterEntry(const ref CharacterRecord record, co
     }
 
     const items = equippedItems(record.equipmentCache);
+    const enchantments = equippedItems(record.equipmentCache, 1);
     foreach (slot; 0 .. characterListEquipmentSlots)
         if (auto display = items[slot] in data.items)
+        {
             entry.equipment[slot] = EquipmentDisplay(display.displayId, display.inventoryType);
+            // 2.4.3: its permanent enchantment's glow (CMaNGOS-tbc `BuildEnumData`: the enchantment's visual), the
+            // cache's low half
+            static if (imported!"dmangos.clientversion".isTbc)
+                entry.equipment[slot].enchantAura = data.enchantmentVisuals.get(enchantments[slot] & 0xFFFF, 0);
+        }
     return nullable(entry);
 }
 
 /**
  * Item entries per equipment slot, from `characters.equipmentCache`: a space-separated list
- * of "entry enchantment" pairs, one per slot. Missing or malformed values are 0.
+ * of "entry enchantment" pairs, one per slot (`field` 1: the enchantments). Missing or malformed values are 0.
  */
-uint[characterListEquipmentSlots] equippedItems(string equipmentCache) pure @safe
+uint[characterListEquipmentSlots] equippedItems(string equipmentCache, size_t field = 0) pure @safe
 {
     import std.algorithm.iteration : splitter;
     import std.conv : ConvException, to;
@@ -117,7 +124,7 @@ uint[characterListEquipmentSlots] equippedItems(string equipmentCache) pure @saf
     {
         if (token.length == 0)
             continue;
-        if (index % 2 == 0 && index / 2 < items.length)
+        if (index % 2 == field && index / 2 < items.length)
         {
             try
                 items[index / 2] = token.to!uint;

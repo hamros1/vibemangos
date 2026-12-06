@@ -251,6 +251,8 @@ TABLES = [
              since=14),
         dict(name='kill_credit_2', sql='mediumint(8) unsigned', key=False, default='0', null=False, src=['KillCredit2'],
              since=14),
+        dict(name='icon_name', sql='varchar(100)', key=False, default="''", null=False, src=['IconName'],
+             expr="IFNULL(`IconName`, '')", since=20),
     ]),
     dict(name='creature_def_addon', upstream='creature_template_addon', columns=[
         dict(name='creature_def_id', sql='mediumint(8) unsigned', key=True, default='0', null=False, src=['entry']),
@@ -536,6 +538,10 @@ TABLES = [
         dict(name='data_22', sql='int(10) unsigned', key=False, default='0', null=False, src=['data22']),
         dict(name='data_23', sql='int(10) unsigned', key=False, default='0', null=False, src=['data23']),
         dict(name='script_name', sql='varchar(64)', key=False, default="''", null=False, src=['ScriptName']),
+        dict(name='icon_name', sql='varchar(100)', key=False, default="''", null=False, src=['IconName'],
+             expr="IFNULL(`IconName`, '')", since=20),
+        dict(name='cast_bar_caption', sql='varchar(100)', key=False, default="''", null=False, src=['castBarCaption'],
+             expr="IFNULL(`castBarCaption`, '')", since=20),
     ]),
     dict(name='gameobject_spawn', upstream='gameobject', columns=[
         dict(name='id', sql='int(10) unsigned', key=True, default=None, null=False, src=['guid']),

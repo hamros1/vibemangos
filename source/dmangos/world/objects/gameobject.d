@@ -81,6 +81,8 @@ struct GameObjectTemplate
     float size = 1;
     int[24] data;           /// by type: read through its view (`trap`), not by index
     uint extraFlags;
+    string iconName;        /// `IconName`: the cursor over it (migration 20)
+    string castBarCaption;  /// 2.4.3's `castBarCaption`: its cast bar's text (migration 20)
 
     /// A trap's data (`GAMEOBJECT_TYPE_TRAP`).
     @property TrapData trap() const pure nothrow @nogc @safe

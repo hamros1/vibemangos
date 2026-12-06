@@ -133,6 +133,14 @@ struct ClientGroupAssistantLeader
     ubyte flag;
 }
 
+/// 2.4.3's `MSG_PARTY_ASSIGNMENT` from the client: the main tank (0) or main assist (1), set or cleared, on a member.
+struct ClientPartyAssignment
+{
+    ubyte assignment;
+    ubyte apply;
+    ulong guid;
+}
+
 /// `MSG_MINIMAP_PING` from the client.
 struct ClientMinimapPing
 {
@@ -287,6 +295,7 @@ struct GroupListMember
     string name;
     ulong guid;
     ubyte status, flags;
+    ubyte roles; /// 2.4.3: 0x02 the main tank, 0x04 the main assist (`MSG_PARTY_ASSIGNMENT`)
 }
 
 /// What `groupList` tells a member of its group.
@@ -300,6 +309,7 @@ struct GroupListView
     ulong looter;
     ubyte lootThreshold;
     ubyte difficulty; /// 2.4.3's dungeon difficulty
+    ubyte ownRoles;   /// as `GroupListMember.roles`
 }
 
 /**
@@ -338,7 +348,7 @@ private Packet wotlkGroupList(const ref GroupListView v)
     ByteWriter w;
     w.put(v.type == 1 ? raidFlag : ubyte(0));
     w.put(cast(ubyte)(v.ownFlags & 0x7F));
-    w.put(ubyte(v.ownFlags & 0x80 ? 1 : 0));
+    w.put(cast(ubyte)((v.ownFlags & 0x80 ? 1 : 0) | v.ownRoles));
     w.put(ubyte(0)); // no roles
     w.put(0x1F50_0000_0000_0000UL | (v.leader & 0xFFFF_FFFF)); // HIGHGUID_GROUP's, by its leader
     w.put(nextGroupListSequence());
@@ -349,7 +359,7 @@ private Packet wotlkGroupList(const ref GroupListView v)
         w.put(m.guid);
         w.put(m.status);
         w.put(cast(ubyte)(m.flags & 0x7F));
-        w.put(ubyte(m.flags & 0x80 ? 1 : 0));
+        w.put(cast(ubyte)((m.flags & 0x80 ? 1 : 0) | m.roles));
         w.put(ubyte(0)); // no roles
     }
     w.put(v.leader);
@@ -375,7 +385,7 @@ private Packet classicGroupList(const ref GroupListView v)
     {
         w.put(ubyte(0));                     // not a battleground's
         w.put(cast(ubyte)(v.ownFlags & 0x7F));
-        w.put(ubyte(v.ownFlags & 0x80 ? 1 : 0));
+        w.put(cast(ubyte)((v.ownFlags & 0x80 ? 1 : 0) | v.ownRoles));
         w.put(0x1F50_0000_0000_0000UL | (v.leader & 0xFFFF_FFFF)); // HIGHGUID_GROUP's, by its leader
     }
     else
@@ -389,7 +399,7 @@ private Packet classicGroupList(const ref GroupListView v)
         static if (isTbc)
         {
             w.put(cast(ubyte)(m.flags & 0x7F));
-            w.put(ubyte(m.flags & 0x80 ? 1 : 0));
+            w.put(cast(ubyte)((m.flags & 0x80 ? 1 : 0) | m.roles));
         }
         else
             w.put(m.flags);

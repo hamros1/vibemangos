@@ -585,10 +585,19 @@ package(dmangos.world):
     {
         import dmangos.world.spells.casting : TargetFlags;
 
-        if (!(targets.mask & TargetFlags.tradeItem))
-            return me.enchanting.enchantItem(targets.item, enchantment, temporary, durationSeconds, prismatic);
-        if (auto owner = tradePartner())
-            owner.me.enchanting.enchantItem(targets.item, enchantment, temporary, durationSeconds, prismatic);
+        auto owner = !(targets.mask & TargetFlags.tradeItem) ? me : tradePartner() is null ? null : tradePartner().me;
+        if (owner is null)
+            return;
+        owner.enchanting.enchantItem(targets.item, enchantment, temporary, durationSeconds, prismatic);
+        static if (imported!"dmangos.clientversion".isWotlk) // the combat log's line, for both
+            if (auto item = owner.player.inventory.byGuid(targets.item))
+            {
+                const log = imported!"dmangos.protocol.item".enchantmentLog(owner.player.guid, me.player.guid,
+                    item.entry, enchantment);
+                me.deliver(log);
+                if (owner !is me)
+                    owner.deliver(log);
+            }
     }
 
     /// The items leave this player's inventory for `taker`: copies of them (same guids) are returned.

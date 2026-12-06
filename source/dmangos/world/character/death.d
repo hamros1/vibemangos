@@ -362,7 +362,13 @@ package(dmangos.world):
                 zoneAndArea[0], zoneAndArea[1], me.battlefield.battlegroundGraveyards());
         deathTimer = 0;
         if (grave !is null)
+        {
             me.travel.commandTeleport(grave.map, Position(grave.x, grave.y, grave.z, 0));
+            static if (imported!"dmangos.clientversion".isTbc)
+                if (me.player.deathState != DeathState.alive)
+                    me.deliver(imported!"dmangos.protocol.death".deathReleaseLocation(grave.map, grave.x, grave.y,
+                        grave.z));
+        }
         else
             me.map.refreshVisibility(me); // the spirit healers here, now that it is dead
     }
