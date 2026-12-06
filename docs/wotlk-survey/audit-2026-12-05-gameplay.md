@@ -69,6 +69,16 @@ gives it):
   inspect frames), 1.15's spell click (migration 16: `spell_click`; a vehicle's is left), 1.16's five-player heroics
   (their lockout from `MapDifficulty.dbc`; raids stay 10-player normal), 2.4's aura 227 (Mind Flay's ticks), 2.21
   (mounts by riding skill: the cores' estimate).
+- **And then:** 1.14 (Death Knights: one a realm, a level-55 character on it first, the start at 55 in Acherus from
+  TrinityCore's start rows; attack power; runic power: its 100, its gain from `SpellRuneCost.dbc`, its costs, out of
+  combat 1.5 a second lost; talent points from 56 and from their quests, migration 18; Death Coil and Death Grip. Runes
+  are free, not yet spent), 2.4's aura 271 (more damage from the aura's caster), 3.6 (rating points as the client
+  rounds them), 3.11 (the calendar sent empty), 3.15, 3.21 (migration 17: discoveries with their skill value), 3.23,
+  3.26 (the channel list), 3.28's companion dismiss and growth aura cancel, 3.29; 3.14's map areas (migration 19:
+  `quest_poi`, `quest_poi_point`) and the completed-quests query (auto-launch is left); 3.18 (the barber shop: its
+  chairs, styles and price as the client works it out); 3.22 (the threat display, each 1.2 s, threat in hundredths: the
+  cores' estimate). Left: Mirror Image's looks (its images are not made: auras 226 and 279, effect 93), 3.24 (the
+  client's power prediction).
 
 ## 1. Blocks play, or badly wrong in ordinary play
 

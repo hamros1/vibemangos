@@ -43,3 +43,25 @@ Packet gameObjectSpawnAnim(ulong guid)
     w.put(guid);
     return Packet(Opcode.SMSG_GAMEOBJECT_SPAWN_ANIM_OBSOLETE, w.data);
 }
+
+/// 3.3.5a's `SMSG_ENABLE_BARBER_SHOP`: the player sat in a barber's chair; the client opens the shop.
+Packet enableBarberShop()
+{
+    return Packet(Opcode.SMSG_ENABLE_BARBER_SHOP, null);
+}
+
+/// 3.3.5a's `SMSG_BARBER_SHOP_RESULT`: bought (0), too poor (1), not in a barber's chair (2) (baaronz/decomp
+/// `Packet_SMSG_BARBER_SHOP_RESULT`).
+Packet barberShopResult(uint result)
+{
+    ByteWriter w;
+    w.put(result);
+    return Packet(Opcode.SMSG_BARBER_SHOP_RESULT, w.data);
+}
+
+/// 3.3.5a's `CMSG_ALTER_APPEARANCE`: the styles bought (`BarberShopStyle.dbc` ids; the skin colour's 0 for a race
+/// without), and the hair colour itself (baaronz/decomp `CGBarberShop::ApplyAppearanceChange`).
+struct ClientAlterAppearance
+{
+    uint hairStyle, hairColor, facialHair, skinColor;
+}

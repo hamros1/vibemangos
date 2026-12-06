@@ -106,7 +106,7 @@ final class Spells
     import dmangos.world.objects.gameobject : GameObject;
     import dmangos.world.social.group : Group;
     import dmangos.world.character.loot : LootItem;
-    import dmangos.world.core.defines : maxPowers, Power, Stat;
+    import dmangos.world.core.defines : knownPower, maxPowers, Power, Stat;
     import dmangos.world.objects.movement : MovementFlags, Position;
     import dmangos.world.session.opcodes;
     import dmangos.world.character.player : DeathState;
@@ -1288,7 +1288,8 @@ package(dmangos.world):
         const id = generic.spell.id;
         generic.active = false;
         me.pets.checkpointSummons(true);
-        me.map.sendToWatchers(me, spellFailurePacket(me.player.guid, id, reason), true);
+        foreach (packet; spellFailurePackets(me.player.guid, id, reason))
+            me.map.sendToWatchers(me, packet, true);
         deliverCastResult(id, reason);
     }
 
@@ -1438,7 +1439,7 @@ package(dmangos.world):
                 }
                 me.player.values.set!UNIT_FIELD_HEALTH(health - perSecond);
             }
-            else if (spell.casting.powerType < maxPowers)
+            else if (knownPower(spell.casting.powerType))
                 me.player.modifyPower(cast(Power) spell.casting.powerType, -perSecond);
         }
         me.flushPlayerChanges();
@@ -1544,7 +1545,8 @@ package(dmangos.world):
                 if (auto aura = me.player.auras.find(spell.id))
                     if (aura.caster == me.player.guid)
                         me.auras.removeAura(aura);
-            me.map.sendToWatchers(me, spellFailurePacket(me.player.guid, spell.id, SpellCastResult.interrupted), true);
+            foreach (packet; spellFailurePackets(me.player.guid, spell.id, SpellCastResult.interrupted))
+                me.map.sendToWatchers(me, packet, true);
         }
         if (bobber && !bobberLooted)
             removeBobber();
@@ -2773,7 +2775,7 @@ package(dmangos.world):
                 if (cost > 0 && me.player.values.get!UNIT_FIELD_HEALTH <= cost)
                     return SpellCastResult.casterAuraState;
             }
-            else if (cost > 0 && (spell.casting.powerType >= maxPowers
+            else if (cost > 0 && (!knownPower(spell.casting.powerType)
                     || me.player.values.get!UNIT_FIELD_POWER1(cast(Power) spell.casting.powerType) < cost))
                 return SpellCastResult.noPower;
             foreach (i, reagent; spell.reagents)
@@ -3043,10 +3045,10 @@ package(dmangos.world):
             return 0;
         const level = me.player.data.level;
         const createMana = me.player.stats.baseMana, createHealth = me.player.stats.baseHealth;
-        const maxPower = spell.casting.powerType < maxPowers
+        const maxPower = knownPower(spell.casting.powerType)
             ? me.player.values.get!UNIT_FIELD_MAXPOWER1(cast(Power) spell.casting.powerType) : 0;
         enum uint drainAllPower = 0x2; // SPELL_ATTR_EX_DRAIN_ALL_POWER: Lay on Hands takes all the mana
-        if ((spell.attributesEx & drainAllPower) && spell.casting.powerType < maxPowers)
+        if ((spell.attributesEx & drainAllPower) && knownPower(spell.casting.powerType))
             return cast(int) me.player.values.get!UNIT_FIELD_POWER1(cast(Power) spell.casting.powerType);
         int cost = spellMod(SpellModOp.cost, &spell, powerCost(spell, level, createMana, createHealth, maxPower));
         // `MOD_POWER_COST_SCHOOL_PCT` of its school (the Spirit of Redemption's holy spells free).
@@ -3293,8 +3295,8 @@ package(dmangos.world):
             {
                 if (!c.triggered)
                 {
-                    me.map.sendToWatchers(me, spellFailurePacket(me.player.guid, spell.id, result),
-                        true);
+                    foreach (packet; spellFailurePackets(me.player.guid, spell.id, result))
+                        me.map.sendToWatchers(me, packet, true);
                     deliverCastResult(spell.id, result, spell);
                 }
                 return result;
@@ -3331,12 +3333,18 @@ package(dmangos.world):
                     me.player.values.set!UNIT_FIELD_HEALTH(health > cost ? health - cost : 1);
                     paid = 0;
                 }
-                else if (cost > 0 && spell.casting.powerType < maxPowers)
+                else if (cost > 0 && knownPower(spell.casting.powerType))
                 {
                     me.player.modifyPower(cast(Power) spell.casting.powerType, -cost);
                     if (spell.casting.powerType == Power.mana)
                         me.player.manaSpent(); // the five-second rule
                 }
+                static if (imported!"dmangos.clientversion".isWotlk) // a Death Knight's rune spell: its runic power
+                    if (spell.casting.runeCostId)
+                        if (const runes = env.clientData.spellRuneCosts.lookup(spell.casting.runeCostId))
+                            if (runes.runicPowerGain)
+                                me.player.modifyPower(cast(Power) imported!"dmangos.world.core.defines".runicPower,
+                                    cast(int) runes.runicPowerGain);
                 foreach (i, reagent; spell.reagents)
                     if (reagent > 0 && spell.casting.reagentCount[i])
                         me.player.inventory.destroyCount(reagent, spell.casting.reagentCount[i]);
@@ -3673,7 +3681,8 @@ package(dmangos.world):
                     case OutdoorObjectCast.failed:
                         if (!c.triggered)
                         {
-                            me.map.sendToWatchers(me, spellFailurePacket(me.player.guid, spell.id, SpellCastResult.error), true);
+                            foreach (packet; spellFailurePackets(me.player.guid, spell.id, SpellCastResult.error))
+                                me.map.sendToWatchers(me, packet, true);
                             deliverCastResult(spell.id, SpellCastResult.error, spell);
                         }
                         return SpellCastResult.error;
@@ -5511,6 +5520,14 @@ package(dmangos.world):
         critter.ai.hostReactState(Reaction.passive);
         critter.ai.hostFollow(EntityRef(me.player.guid), 2, PI / 2);
         me.map.flushCreature(critter);
+    }
+
+    /// 3.3.5a: the player sends its companion away (its portrait's menu; TrinityCore 3.3.5 `HandleDismissCritter`).
+    @Handles(Opcode.CMSG_DISMISS_CRITTER, WorldState.inWorld)
+    void handleDismissCritter(const imported!"dmangos.world.session.packets".ClientGuid request)
+    {
+        if (request.guid && request.guid == companion)
+            dismissCompanion();
     }
 
     /// The companion goes (sent away, or its owner left the map or the world).

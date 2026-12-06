@@ -1376,6 +1376,21 @@ package(dmangos.world):
             }
     }
 
+    static if (imported!"dmangos.clientversion".isWotlk)
+        /// 3.3.5a: the player's growth auras (`MOD_SCALE`) that it may cancel go: a positive one, not passive, without
+        /// "can't cancel" (the cores' estimate, TrinityCore 3.3.5 `HandleCancelGrowthAuraOpcode`).
+        @Handles(Opcode.CMSG_CANCEL_GROWTH_AURA, WorldState.inWorld)
+        void handleCancelGrowthAura()
+        {
+            Aura[] growths;
+            foreach (aura; me.player.auras.list)
+                if (aura.has(AuraType.modScale) && aura.positive && !aura.spell.isPassive
+                        && !(aura.spell.attributes & spellAttrNoAuraCancel))
+                    growths ~= aura;
+            foreach (aura; growths)
+                removeAura(aura);
+        }
+
     /// A creature's damage over time on the player, `amount` a tick: armor takes off physical, but for a bleed's;
     /// 2.x's resilience its share.
     private uint creatureTickTaken(const Aura aura, uint amount)

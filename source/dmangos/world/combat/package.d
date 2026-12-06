@@ -125,6 +125,9 @@ struct Fighter
     /// Crit damage percent more by the victim's type (`MOD_CRIT_PERCENT_VERSUS`: the Slaying talents' "critical
     /// damage caused against Humanoid targets by an additional 1%"; CMaNGOS's `GetCritMultiplier`, not a chance).
     float[creatureTypes] critVersus = 0;
+    /// `MOD_CRIT_DAMAGE_BONUS` (163) of physical damage: its crits' damage this much more (3.3.5a's Predatory
+    /// Instincts; TrinityCore 3.3.5 `CalculateMeleeDamage`, the cores' estimate of where it counts)
+    float critDamage = 1;
 
     // What it defends with.
     uint defenseSkill, defenseSkillMax; /// a player's
@@ -257,6 +260,7 @@ struct DamageMods
     float[7] school = 1;       /// spells, by school
     float[creatureTypes] versus = 1;
     float[creatureTypes] critVersus = 0;
+    float critDamage = 1;      /// `MOD_CRIT_DAMAGE_BONUS` of physical damage
     float[7] taken = 1;
     int[7] takenFlat;          /// `MOD_DAMAGE_TAKEN`, by school
     float[7] threat = 1;       /// by school: what its damage is worth in threat (`MOD_THREAT`)
@@ -296,6 +300,7 @@ struct DamageMods
             m.versus[t] = auras.multiplier(AuraType.modDamageDoneVersus, (int mask) => (mask & (1 << (t - 1))) != 0);
             m.critVersus[t] = auras.totalByMiscMask(AuraType.modCritPercentVersus, 1 << (t - 1));
         }
+        m.critDamage = auras.multiplier(AuraType.modCritDamageBonus, (int mask) => (mask & 1) != 0);
         return m;
     }
 
@@ -305,6 +310,7 @@ struct DamageMods
         f.damageDone = swing;
         f.damageVersus = versus;
         f.critVersus = critVersus;
+        f.critDamage = critDamage;
         f.damageTaken = taken;
         f.damageTakenFlat = takenFlat;
         f.mechanicResist = mechanicResist;
@@ -1091,7 +1097,7 @@ MeleeDamage calculateMeleeDamage(const Fighter attacker, const Fighter victim, A
     case MeleeHitOutcome.crit:
         d.hitInfo |= HitInfo.criticalHit;
         d.targetState = VictimState.normal;
-        d.damage *= 2 * critVersusFactor(attacker, victim) // a critical attack does double (the Slaying talents more)
+        d.damage *= 2 * critVersusFactor(attacker, victim) * attacker.critDamage // double (the Slaying talents more)
             * resilienceCritFactor(victim.resilience[type == AttackType.ranged ? 1 : 0])
             * (1 + victim.attackerCritDamage[type == AttackType.ranged ? 1 : 0] / 100.0f); // (2.4.3's 203, 204)
         break;

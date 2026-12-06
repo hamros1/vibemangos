@@ -124,6 +124,9 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
     import dmangos.world.creatures.procs : CreatureProcs;
 
     mixin CreatureProcs;
+    import dmangos.world.creatures.threatdisplay : ThreatDisplay;
+
+    mixin ThreatDisplay;
 
     private
     {
@@ -398,6 +401,7 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
             notifyRemoved(guid, world);
         threat = null;
         remoteThreat = null;
+        showThreat(world);
         // Its swing stops, as everyone watching is told (CMaNGOS's `CombatStop` for the dead).
         if (meleeAttacking && world !is null)
             world.sendToObservers(me.guid, attackStopPacket(me.guid, victim, true));
@@ -767,6 +771,7 @@ private:
             notifyRemoved(guid, world);
         threat = null;
         remoteThreat = null;
+        showThreat(world);
     }
 
     void notifyRemoved(ulong guid, Map world)
@@ -1006,6 +1011,7 @@ private:
         if (combatTick < combatManagerTick)
             return;
         combatTick -= combatManagerTick;
+        showThreat(world);
         // The pursuit time is not looked at in dungeons (CMaNGOS: "disabled in instances").
         if (combatTimer == 0 && victim && !inDungeon)
             if (auto target = combatTarget(world, victim))
@@ -1694,6 +1700,7 @@ private:
             notifyRemoved(guid, world);
         threat = null;
         remoteThreat = null;
+        showThreat(world);
         victim = 0;
         inCombat_ = false;
         unreachableTimer = 0;

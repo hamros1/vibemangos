@@ -359,6 +359,8 @@ enum Opcode : uint
     SMSG_SPELL_START = 0x131,
     SMSG_SPELL_GO = 0x132,
     SMSG_SPELL_FAILURE = 0x133,
+    SMSG_CLIENTCACHE_VERSION = 0x4AB, /// 3.3.5a's: the version of what the client caches
+    SMSG_SPELL_FAILED_OTHER = 0x2A6, /// 3.3.5a's: another's cast failed (`spellFailurePackets`)
     SMSG_SPELL_COOLDOWN = 0x134,
     SMSG_COOLDOWN_EVENT = 0x135,
     SMSG_SPELL_DELAYED = 0x1E2,
@@ -689,6 +691,7 @@ enum Opcode : uint
     CMSG_CANCEL_TEMP_ENCHANTMENT = 0x379, /// (2.4.3's) a worn item's temporary enchantment removed
     SMSG_TOTEM_CREATED = imported!"dmangos.clientversion".isWotlk ? 0x413 : 0x412,           /// (2.4.3's) the totem bar's slot filled
     CMSG_OPT_OUT_OF_LOOT = imported!"dmangos.clientversion".isWotlk ? 0x409 : 0x408, /// (2.4.3's) "Pass on Loot"
+    CMSG_CHANNEL_DISPLAY_LIST = imported!"dmangos.clientversion".isWotlk ? 0x3D2 : 0x3D1, /// (2.4.3's) the pane's list
     CMSG_GET_CHANNEL_MEMBER_COUNT = imported!"dmangos.clientversion".isWotlk ? 0x3D4 : 0x3D3, /// (2.4.3's)
     SMSG_CHANNEL_MEMBER_COUNT = imported!"dmangos.clientversion".isWotlk ? 0x3D5 : 0x3D4,     /// (2.4.3's)
     CMSG_REPORT_PVP_AFK = imported!"dmangos.clientversion".isWotlk ? 0x3E4 : 0x3E3, /// (2.4.3's) a battleground player idle
@@ -721,11 +724,26 @@ enum Opcode : uint
     SMSG_FEATURE_SYSTEM_STATUS = imported!"dmangos.clientversion".isWotlk ? 0x3C9 : 0x3C8,
     SMSG_SEND_UNLEARN_SPELLS = imported!"dmangos.clientversion".isWotlk ? 0x41E : 0x41D,
     // 3.3.5a's only (TrinityCore 3.3.5 `Opcodes.h`): past the other clients' numbers
+    CMSG_CANCEL_GROWTH_AURA = 0x29B,       /// 3.3.5a's: its growth auras cancelled (the client's "cancel aura" menu)
+    CMSG_QUEST_POI_QUERY = 0x1E3,          /// 3.3.5a's: the map areas of the quests in the log (25 at most)
+    SMSG_QUEST_POI_QUERY_RESPONSE = 0x1E4, /// ditto: the answer
+    CMSG_QUERY_QUESTS_COMPLETED = 0x500,   /// 3.3.5a's: every quest the character has handed in
+    SMSG_QUERY_QUESTS_COMPLETED_RESPONSE = 0x501,
+    CMSG_ALTER_APPEARANCE = 0x426,     /// 3.3.5a's: the barber shop's styles bought
+    SMSG_ENABLE_BARBER_SHOP = 0x427,   /// ditto: the player sat in a barber's chair
+    SMSG_BARBER_SHOP_RESULT = 0x428,   /// ditto: bought (0), too poor (1), not sitting (2)
+    CMSG_CALENDAR_GET_CALENDAR = 0x429, /// 3.3.5a's: the calendar opened
+    SMSG_CALENDAR_SEND_CALENDAR = 0x436, /// ditto: what it shows
     CMSG_CALENDAR_GET_NUM_PENDING = 0x447,
     SMSG_CALENDAR_SEND_NUM_PENDING = 0x448,
     SMSG_PHASE_SHIFT_CHANGE = 0x47C, /// 3.3.5a: the player's phases (one bit each)
     SMSG_ALL_ACHIEVEMENT_DATA = 0x47D,
+    SMSG_HIGHEST_THREAT_UPDATE = 0x482, /// 3.3.5a's: a creature's threat list, and its new victim
+    SMSG_THREAT_UPDATE = 0x483,         /// ditto: its threat list
+    SMSG_THREAT_REMOVE = 0x484,         /// ditto: one unit off it
+    SMSG_THREAT_CLEAR = 0x485,          /// ditto: emptied
     CMSG_REMOVE_GLYPH = 0x48A,
+    CMSG_DISMISS_CRITTER = 0x48D, /// 3.3.5a's: the companion sent away from its portrait
     SMSG_EQUIPMENT_SET_SAVED = 0x137,  /// 3.3.5a: a set's index and guid (1.12's `SMSG_UPDATE_AURA_DURATION`, which 3.3.5a's
                                        /// aura update replaces)
     CMSG_DELETEEQUIPMENT_SET = 0x13E,
@@ -796,6 +814,10 @@ enum CharacterResponse : ubyte
     CHAR_CREATE_PVP_TEAMS_VIOLATION = imported!"dmangos.clientversion".isTbc ? 0x34 : 0x33,
     CHAR_CREATE_SERVER_LIMIT = imported!"dmangos.clientversion".isTbc ? 0x35 : 0x34,
     CHAR_CREATE_ACCOUNT_LIMIT = imported!"dmangos.clientversion".isTbc ? 0x36 : 0x35,
+    /// 3.3.5a's: a Death Knight needs a level 55 character on the realm; one Death Knight a realm (TrinityCore 3.3.5
+    /// `ResponseCodes`; the others never send them: there, as `CHAR_CREATE_FAILED`)
+    CHAR_CREATE_LEVEL_REQUIREMENT = imported!"dmangos.clientversion".isWotlk ? 59 : imported!"dmangos.clientversion".isTbc ? 0x31 : 0x30,
+    CHAR_CREATE_UNIQUE_CLASS_LIMIT = imported!"dmangos.clientversion".isWotlk ? 60 : imported!"dmangos.clientversion".isTbc ? 0x31 : 0x30, /// ditto
     /// In the client's order between NAME_IN_USE and PVP_TEAMS_VIOLATION (as vmangos numbers them). CMaNGOS has
     /// 0x3A, marked unsure, which the client shows as "character deletion failed".
     CHAR_CREATE_DISABLED = imported!"dmangos.clientversion".isTbc ? 0x33 : 0x32,
@@ -938,8 +960,11 @@ static assert(uniqueValues!(Opcode, imported!"dmangos.clientversion".isTbc ? "" 
     "CMSG_SET_CONTACT_NOTES", "SMSG_EQUIPMENT_SET_SAVED")(), "two opcodes share a value");
 // (1.12 has no instance difficulty: its number is 1.12's defense message's; 2.4.3's contact notes take 1.12's ignore
 // list's, which 2.4.3 replaced by the contact list)
-static assert(uniqueValues!(CharacterResponse, "CHAR_DELETE_FAILED_GUILD_LEADER")(),
+static assert(uniqueValues!(CharacterResponse, "CHAR_DELETE_FAILED_GUILD_LEADER",
+    imported!"dmangos.clientversion".isWotlk ? "" : "CHAR_CREATE_LEVEL_REQUIREMENT",
+    imported!"dmangos.clientversion".isWotlk ? "" : "CHAR_CREATE_UNIQUE_CLASS_LIMIT")(),
     "two character responses share a value");
+// (the Death Knight's two refusals are 3.3.5a's; the others' clients have only "failed")
 
 unittest
 {

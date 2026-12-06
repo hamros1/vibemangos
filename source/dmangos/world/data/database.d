@@ -829,6 +829,9 @@ interface WorldDatabase
     /// Races of the account's characters on this realm, in table order.
     @DatabaseRead ubyte[] characterRaces(uint accountId);
 
+    /// The class and level of each of the account's characters on this realm (3.3.5a's Death Knight rules).
+    @DatabaseRead ubyte[2][] characterClassLevels(uint accountId);
+
     /// Whether the account has its `character_tutorial` row.
     @DatabaseRead bool hasTutorialData(uint accountId);
 
@@ -996,6 +999,8 @@ interface WorldDatabase
 
     /// `characters.resettalents_cost` and `resettalents_time`: what the last talent reset cost, and when.
     @Queued @OwnedBy("player") void saveTalentReset(uint player, uint cost, long time);
+    /// 3.3.5a's barber: `characters.playerBytes` and `playerBytes2`, the appearance bought.
+    @Queued @OwnedBy("player") void saveAppearance(uint player, uint playerBytes, uint playerBytes2);
     /// ditto
     @DatabaseRead void loadTalentReset(uint player, out uint cost, out long time);
 
@@ -3205,6 +3210,7 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
     void saveAuras(uint player, const(AuraRecord)[] auras) { auraRows[player] = auras.dup; }
     CooldownRecord[][uint] cooldownRows; /// by player
     long[2][uint] talentResets; /// by player: cost, time
+    uint[2][uint] appearances;  /// by player: `playerBytes`, `playerBytes2` a barber set
     GuildRecord[uint] guildRows; /// by id
     private ulong guildVersion = 1;
     private uint lastGuildId;
@@ -3526,6 +3532,7 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
         return (socialRows.get(player, null).get(other, 0) & 2) != 0;
     }
     void saveTalentReset(uint player, uint cost, long time) { talentResets[player] = [cost, time]; }
+    void saveAppearance(uint player, uint playerBytes, uint playerBytes2) { appearances[player] = [playerBytes, playerBytes2]; }
     void loadTalentReset(uint player, out uint cost, out long time)
     {
         if (auto r = player in talentResets)
@@ -4631,6 +4638,14 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
     uint realmCharacterCount(uint accountId)
     {
         return cast(uint) characterLists.get(accountId, null).length;
+    }
+
+    ubyte[2][] characterClassLevels(uint accountId)
+    {
+        ubyte[2][] all;
+        foreach (record; characterLists.get(accountId, null))
+            all ~= [record.classId, record.level];
+        return all;
     }
 
     ubyte[] characterRaces(uint accountId)

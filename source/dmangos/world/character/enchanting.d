@@ -357,6 +357,8 @@ final class Enchanting
         {
             if (fromThisCraft ? d.requiredSpell != crafted : d.requiredSpell != 0 || !onSkillLine(d.spell, skillLine))
                 continue;
+            if (d.requiredSkillValue && (!skillLine || me.player.skillValue(skillLine)[0] < d.requiredSkillValue))
+                continue; // (3.3.5a: Northrend research only at its skill)
             if (uniform01(rndGen) * 100 < d.chance && !me.player.knowsSpell(d.spell))
                 return d.spell;
         }

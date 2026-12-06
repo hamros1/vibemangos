@@ -371,6 +371,11 @@ final class CharacterBuilder : InventoryOwner
         result.playerBytes2 = req.facialHair | RestState.normal << 24;
 
         level = security >= AccountLevel.moderator ? settings.startGmLevel : settings.startPlayerLevel;
+        import dmangos.world.core.defines : deathKnight, deathKnightLevel;
+
+        static if (imported!"dmangos.clientversion".isWotlk) // (patch 3.0.2: a Death Knight starts at 55)
+            if (req.classId == deathKnight && level < deathKnightLevel)
+                level = deathKnightLevel;
         result.level = level;
         result.money = settings.startPlayerMoney;
 

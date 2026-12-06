@@ -295,3 +295,50 @@ struct ClientTogglePvP
 {
     @Optional Nullable!ubyte on;
 }
+
+/**
+ * 3.3.5a's `SMSG_THREAT_UPDATE`, or with `victimChanged` `SMSG_HIGHEST_THREAT_UPDATE`: `unit`'s threat list, each
+ * unit's threat in hundredths, highest first; the latter names its victim first (baaronz/decomp
+ * `CGUnit_C::UpdateThreat`).
+ */
+Packet threatUpdate(ulong unit, const(ulong)[] guids, const(uint)[] amounts, ulong victim, bool victimChanged)
+in (guids.length == amounts.length)
+{
+    ByteWriter w;
+    w.putPackedGuid(unit);
+    if (victimChanged)
+        w.putPackedGuid(victim);
+    w.put(cast(uint) guids.length);
+    foreach (i, guid; guids)
+    {
+        w.putPackedGuid(guid);
+        w.put(amounts[i]);
+    }
+    return Packet(victimChanged ? Opcode.SMSG_HIGHEST_THREAT_UPDATE : Opcode.SMSG_THREAT_UPDATE, w.data);
+}
+
+/// 3.3.5a's `SMSG_THREAT_REMOVE`: `who` is off `unit`'s threat list.
+Packet threatRemove(ulong unit, ulong who)
+{
+    ByteWriter w;
+    w.putPackedGuid(unit);
+    w.putPackedGuid(who);
+    return Packet(Opcode.SMSG_THREAT_REMOVE, w.data);
+}
+
+/// 3.3.5a's `SMSG_THREAT_CLEAR`: `unit`'s threat list is empty.
+Packet threatClear(ulong unit)
+{
+    ByteWriter w;
+    w.putPackedGuid(unit);
+    return Packet(Opcode.SMSG_THREAT_CLEAR, w.data);
+}
+
+unittest
+{
+    const update = threatUpdate(0x1, [0x2, 0x3], [500, 100], 0x2, true);
+    assert(update.opcode == Opcode.SMSG_HIGHEST_THREAT_UPDATE && update.body_ == [1, 1, 1, 2, 2, 0, 0, 0, 1, 2, 0xF4,
+        1, 0, 0, 1, 3, 100, 0, 0, 0]);
+    assert(threatUpdate(0x1, null, null, 0, false).body_ == [1, 1, 0, 0, 0, 0]);
+    assert(threatRemove(0x1, 0x2).body_ == [1, 1, 1, 2] && threatClear(0x1).body_ == [1, 1]);
+}

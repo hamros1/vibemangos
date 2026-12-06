@@ -23,6 +23,12 @@ enum PlayerClass : ubyte
     druid = 11,
 }
 
+/// 3.3.5a's Death Knight (class 6; not a `PlayerClass`, whose final switches are the older classes'), and the level it
+/// starts at (patch 3.0.2).
+enum ubyte deathKnight = 6;
+/// ditto
+enum uint deathKnightLevel = 55;
+
 /// The power types, also the index of a power in `UNIT_FIELD_POWER1..5`.
 enum Power : ubyte
 {
@@ -35,6 +41,15 @@ enum Power : ubyte
 
 /// Number of powers.
 enum maxPowers = Power.max + 1;
+
+/// 3.3.5a's Death Knight's runic power (its `UNIT_FIELD_POWER7`, 0 to 1000: tenths), past the powers every version has.
+enum ubyte runicPower = 6;
+
+/// Whether a spell's power type is one a player has: one of `Power`, or 3.3.5a's runic power.
+bool knownPower(uint type) pure nothrow @nogc @safe
+{
+    return type < maxPowers || (imported!"dmangos.clientversion".isWotlk && type == runicPower);
+}
 
 /// The primary stats, also the index of a stat in `UNIT_FIELD_STAT0..4`.
 enum Stat : ubyte

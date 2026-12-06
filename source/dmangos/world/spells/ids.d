@@ -518,7 +518,7 @@ enum AuraType : uint
     n252 = 252,
     n253 = 253,
     n254 = 254,
-    n255 = 255,
+    modMechanicDamageTakenPercent = 255, /// 3.3.5a: damage taken from spells of a mechanic (Mangle's bleeds)
     n256 = 256,
     n257 = 257,
     n258 = 258,
@@ -531,7 +531,7 @@ enum AuraType : uint
     n265 = 265,
     n266 = 266,
     n267 = 267,
-    n268 = 268,
+    modAttackPowerOfStatPercent = 268, /// a stat's percent as melee attack power (Mental Dexterity)
     n269 = 269,
     n270 = 270,
     n271 = 271,
@@ -548,7 +548,7 @@ enum AuraType : uint
     n282 = 282,
     n283 = 283,
     n284 = 284,
-    n285 = 285,
+    modAttackPowerOfArmor = 285, /// 3.3.5a: a point of attack power for so much armor (Bladed Armor)
     abilityPeriodicCrit = 286, /// 3.3.5a: the spells of its class mask's effects over time may crit (Shadowform, Pandemic)
 }
 

@@ -345,6 +345,29 @@ struct ItemLimitCategoryEntry
 
 enum itemLimitCategoryFormat = "n" ~ "xxxxxxxxxxxxxxxxx" ~ "ii"; ///
 
+/// 3.3.5a's `SpellRuneCost.dbc`: the runes a Death Knight's spell costs (blood, unholy, frost) and the runic power
+/// it gives (tenths: 100 is 10).
+struct SpellRuneCostEntry
+{
+    uint id;
+    uint[3] runes;
+    uint runicPowerGain;
+}
+
+enum spellRuneCostFormat = "niiii"; ///
+
+/// 3.3.5a's `BarberShopStyle.dbc`: a barber's style of a race and sex: its kind (0 hair, 2 facial hair, 3 skin
+/// colour), its share of the level's price, and the appearance byte it sets (baaronz/decomp `BarberShopStyleRec`).
+struct BarberShopStyleEntry
+{
+    uint id;
+    uint type;
+    float costModifier;
+    uint race, sex, data;
+}
+
+enum barberShopStyleFormat = "ni" ~ "xxxxxxxxxxxxxxxxx" ~ "xxxxxxxxxxxxxxxxx" ~ "fiii"; ///
+
 /// 3.3.5a's `MapDifficulty.dbc`: a map's difficulties (a dungeon's 0 normal and 1 heroic; a raid's 0 to 3, 10 and
 /// 25 players, normal and heroic), each with its lockout in seconds (0: none) and its players.
 struct MapDifficultyEntry
@@ -1060,6 +1083,10 @@ final class ClientData
         DbcStore!(PvpDifficultyEntry, pvpDifficultyFormat) pvpDifficulties; /// ditto
     @DbcFile(imported!"dmangos.clientversion".isWotlk ? "ItemLimitCategory" : "ItemLimitCategory (3.3.5a's only)", false)
         DbcStore!(ItemLimitCategoryEntry, itemLimitCategoryFormat) itemLimitCategories; /// ditto
+    @DbcFile(imported!"dmangos.clientversion".isWotlk ? "BarberShopStyle" : "BarberShopStyle (3.3.5a's only)", false)
+        DbcStore!(BarberShopStyleEntry, barberShopStyleFormat) barberShopStyles; /// ditto
+    @DbcFile(imported!"dmangos.clientversion".isWotlk ? "SpellRuneCost" : "SpellRuneCost (3.3.5a's only)", false)
+        DbcStore!(SpellRuneCostEntry, spellRuneCostFormat) spellRuneCosts; /// ditto
     @DbcFile(imported!"dmangos.clientversion".isWotlk ? "MapDifficulty" : "MapDifficulty (3.3.5a's only)", false)
         DbcStore!(MapDifficultyEntry, mapDifficultyFormat) mapDifficulties; /// ditto
     @DbcFile(imported!"dmangos.clientversion".isWotlk ? "GlyphProperties" : "GlyphProperties (3.3.5a's only)", false)
@@ -1599,6 +1626,8 @@ struct GameTables
     /// 3.3.5a's gtOCTClassCombatRatingScalar: a class's factor on a rating's worth (32 a class; 1.3 melee haste for
     /// hybrids, 1.1 armor penetration for warriors and others)
     const(float)[] ratingScalars;
+    /// 3.3.5a's gtBarberShopCostBase: a barber's price at each level, in copper
+    const(float)[] barberShopCostBase;
 
     /// Whether they were loaded (a 2.4.3 client's data).
     @property bool loaded() const pure nothrow @nogc @safe
@@ -1647,6 +1676,7 @@ struct GameTables
         t.regenMpPerSpirit = column(buildPath(dir, "gtRegenMPPerSpt.dbc"));
         t.combatRatings = column(buildPath(dir, "gtCombatRatings.dbc"));
         t.ratingScalars = column(buildPath(dir, "gtOCTClassCombatRatingScalar.dbc"), 1); // (its first field the row's id)
+        t.barberShopCostBase = column(buildPath(dir, "gtBarberShopCostBase.dbc"));
         return t;
     }
 }

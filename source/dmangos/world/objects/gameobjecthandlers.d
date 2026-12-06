@@ -402,7 +402,7 @@ final class ObjectUse
             go.lootState = GoLootState.justDeactivated;
             me.map.wake(go.guid);
             return;
-        case GameObjectType.chair:
+        case GameObjectType.chair, GameObjectType.barberChair:
             return sitOnChair(go);
         case GameObjectType.summoningRitual: // `dmangos.world.objects.rituals`
             return me.rituals.joinRitual(go);
@@ -511,9 +511,16 @@ final class ObjectUse
         me.quests.rewardPlayerAndGroupAtCast(go.guid, 0);
     }
 
-    /// A chair (`GAMEOBJECT_TYPE_CHAIR`): to the nearest of its slots, sitting at its height.
+    /// A chair (`GAMEOBJECT_TYPE_CHAIR`): to the nearest of its slots, sitting at its height. (3.3.5a's barber's chair:
+    /// `sitInBarberChair`.)
     void sitOnChair(GameObject go)
     {
+        if (go.type == GameObjectType.barberChair)
+        {
+            static if (imported!"dmangos.clientversion".isWotlk)
+                sitInBarberChair(go);
+            return;
+        }
         enum ubyte standStateSitLowChair = 4;
         const t = go.template_;
         const at = go.position;
@@ -526,6 +533,86 @@ final class ObjectUse
         me.deliver(imported!"dmangos.protocol.packet".packet(ServerStandStateUpdate(state)));
         me.flushPlayerChanges();
     }
+
+    private ulong barberChair; // 3.3.5a: the barber's chair it sat in last
+
+    /**
+     * 3.3.5a's barber's chair (`GAMEOBJECT_TYPE_BARBER_CHAIR`, data0 its height): sat in, the barber shop opens.
+     * The client refuses one while shapeshifted (baaronz/decomp `CGGameObject_C_Type_BarberChair::CanUseNow`).
+     */
+    void sitInBarberChair(GameObject go)
+    {
+        import dmangos.world.objects.movement : Position;
+
+        enum ubyte standStateSitLowChair = 4;
+        const at = go.position;
+        me.travel.teleportTo(me.player.data.map, Position(at.x, at.y, at.z, at.orientation)); // a teleport on the same map
+        const state = cast(ubyte)(standStateSitLowChair + go.template_.chair.slots); // (data0: the height)
+        me.player.values.setByte!UNIT_FIELD_BYTES_1(0, state);
+        me.deliver(imported!"dmangos.protocol.packet".packet(ServerStandStateUpdate(state)));
+        me.flushPlayerChanges();
+        barberChair = go.guid;
+        me.deliver(imported!"dmangos.protocol.gameobject".enableBarberShop());
+    }
+
+    static if (imported!"dmangos.clientversion".isWotlk)
+        /**
+         * 3.3.5a's barber shop: the styles bought (`BarberShopStyle.dbc`, of the player's race and sex) at their price,
+         * as the client works it out (baaronz/decomp `CGBarberShop::GetTotalCost`): the level's price
+         * (`gtBarberShopCostBase`) times the hair style's share if it changed, else half for the hair colour alone;
+         * the facial hair's and skin colour's shares beside. Bought in the chair it sat in, it stands up.
+         */
+        @Handles(Opcode.CMSG_ALTER_APPEARANCE, WorldState.inWorld)
+        void handleAlterAppearance(const imported!"dmangos.protocol.gameobject".ClientAlterAppearance request)
+        {
+            import dmangos.protocol.gameobject : barberShopResult;
+            import dmangos.world.core.money : Copper;
+
+            enum uint hairType = 0, facialHairType = 2, skinColorType = 3, resultBought = 0, resultTooPoor = 1,
+                resultNotSitting = 2;
+            enum ubyte standStateStand = 0;
+            const p = me.player;
+            const(imported!"dmangos.world.data.clientdata".BarberShopStyleEntry)* style(uint id, uint type)
+            {
+                const s = env.clientData.barberShopStyles.lookup(id);
+                return s !is null && s.type == type && s.race == p.data.race && s.sex == p.data.gender ? s : null;
+            }
+            const hair = style(request.hairStyle, hairType), facial = style(request.facialHair, facialHairType);
+            const skin = request.skinColor ? style(request.skinColor, skinColorType) : null;
+            if (hair is null || facial is null || (request.skinColor && skin is null) || request.hairColor > 0xFF)
+                return;
+            auto chair = cast(GameObject) me.map.findObject(barberChair);
+            if (chair is null || p.values.getByte!UNIT_FIELD_BYTES_1(0) == standStateStand
+                    || chair.position.distanceSq2d(p.position) > 3.0f * 3.0f)
+                return me.deliver(barberShopResult(resultNotSitting));
+            const bytes = p.values.get!PLAYER_BYTES, bytes2 = p.values.get!PLAYER_BYTES_2;
+            const table = env.worldData.gameTables.barberShopCostBase;
+            const base = p.data.level >= 1 && p.data.level <= table.length ? cast(int) table[p.data.level - 1] : 0;
+            int cost;
+            if (hair.data != ((bytes >> 16) & 0xFF))
+                cost = cast(int)(base * hair.costModifier);
+            else if (request.hairColor != bytes >> 24)
+                cost = cast(int)(base * 0.5f);
+            if (facial.data != (bytes2 & 0xFF))
+                cost += cast(int)(base * facial.costModifier);
+            if (skin !is null && skin.data != (bytes & 0xFF))
+                cost += cast(int)(base * skin.costModifier);
+            if (!me.player.canAfford(Copper(cost)))
+                return me.deliver(barberShopResult(resultTooPoor));
+            me.player.pay(Copper(cost));
+            const newBytes = (skin !is null ? skin.data & 0xFF : bytes & 0xFF) | (bytes & 0xFF00)
+                | (hair.data & 0xFF) << 16 | request.hairColor << 24;
+            const newBytes2 = (bytes2 & ~0xFFu) | (facial.data & 0xFF);
+            me.player.values.set!PLAYER_BYTES(newBytes);
+            me.player.values.set!PLAYER_BYTES_2(newBytes2);
+            me.player.data.playerBytes = newBytes;
+            env.worldDatabase.saveAppearance(p.data.guid, newBytes, newBytes2);
+            me.deliver(barberShopResult(resultBought));
+            me.player.values.setByte!UNIT_FIELD_BYTES_1(0, standStateStand);
+            me.deliver(imported!"dmangos.protocol.packet".packet(ServerStandStateUpdate(standStateStand)));
+            barberChair = 0;
+            me.flushPlayerChanges();
+        }
 
     // -----------------------------------------------------------------------
     // Locks: whether a spell opens one, and opening it

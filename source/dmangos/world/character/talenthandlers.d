@@ -209,7 +209,7 @@ package(dmangos.world):
                             me.auras.removeAura(aura);
                         me.gmActions.unlearn(spell);
                     }
-        me.player.values.set!PLAYER_CHARACTER_POINTS1(talentPointsForLevel(me.player.data.level));
+        me.player.values.set!PLAYER_CHARACTER_POINTS1(me.player.talentPointsEarned(me.player.data.level, env.worldData));
         me.flushPlayerChanges();
         static if (imported!"dmangos.clientversion".isWotlk)
             sendTalentsInfo();

@@ -193,6 +193,22 @@ private:
         const realmCount = env.worldDatabase.realmCharacterCount(account.id);
         if (realmCount >= config.charactersPerRealm)
             return R.CHAR_CREATE_SERVER_LIMIT;
+        import dmangos.world.core.defines : deathKnight, deathKnightLevel;
+
+        static if (imported!"dmangos.clientversion".isWotlk)
+            if (request.classId == deathKnight && isPlayer)
+            {
+                // Patch 3.0.2: a Death Knight once the account has a level 55 character on the realm, and one there.
+                bool levelMet;
+                foreach (other; env.worldDatabase.characterClassLevels(account.id))
+                {
+                    if (other[0] == deathKnight)
+                        return R.CHAR_CREATE_UNIQUE_CLASS_LIMIT;
+                    levelMet |= other[1] >= deathKnightLevel;
+                }
+                if (!levelMet)
+                    return R.CHAR_CREATE_LEVEL_REQUIREMENT;
+            }
 
         // GameType 1 (PvP), 8 (RP-PvP) and 16 (FFA PvP) are PvP realms.
         const pvpRealm = config.gameType == 1 || config.gameType == 8 || config.gameType == 16;
@@ -612,7 +628,7 @@ mixin template CharacterLogin()
         {
             talents.restoreGlyphs();
             talents.sendTalentsInfo(); // 3.3.5a's talent frame takes its ranks only from it
-            foreach (extra; imported!"dmangos.protocol.login".wotlkLoginExtras())
+            foreach (extra; imported!"dmangos.protocol.login".wotlkLoginExtras(env.worldData.clientCacheVersion()))
                 deliver(extra);
             bags.sendEquipmentSets();
         }
