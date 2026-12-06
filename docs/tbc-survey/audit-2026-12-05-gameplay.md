@@ -69,7 +69,9 @@ Fixed:
   Rage's mana (30% of the attack power a blow), Unstable Affliction's backlash at its dispeller (a player
   warlock's), Thrill of the Hunt, The Beast Within, Righteous Defense,
   Molten Fury, Soul Leech, Master of Subtlety, Kill Command, Seal of Vengeance's and Seal of Blood's procs and
-  their judgements (31804 by Holy Vengeance's stacks; 31898 and its cost: 2.21's seals), Tree of Life's party aura. The heal
+  their judgements (31804 by Holy Vengeance's stacks; 31898 and its cost: 2.21's seals), Tree of Life's party aura,
+  Vampiric Touch's party mana (34919, of the priest's shadow damage to its target), Mangle's 30% more to Shred and
+  bleeds. The heal
   and the bloom are their holder's casts (the cores cast them as the shaman's and the druid's).
 
 - 3.2 in part, in world PvP's cluster service beside the Eastern Plaguelands' towers, each capture point by its own

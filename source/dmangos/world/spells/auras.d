@@ -1056,6 +1056,28 @@ struct AuraSet
         return factor;
     }
 
+    /**
+     * 2.4.3's Mangle (Cat's and Bear's: their family flags): "causes the target to take $s2% additional damage from
+     * Shred and bleed effects" (its tooltip; a dummy effect's amount there, 3.3.5a's aura 255 here: not this): the
+     * factor (1: none) on `spell`'s damage.
+     */
+    float mangleFactor(const ref SpellInfo spell) const
+    {
+        enum uint druid = 7, mechanicBleed = 15;
+        enum ulong mangle = 0x400_0000_0000 | 0x40_0000_0000, shred = 0x8000;
+        const bleed = spell.isBleed || spell.casting.effectMechanic[0] == mechanicBleed
+            || spell.casting.effectMechanic[1] == mechanicBleed || spell.casting.effectMechanic[2] == mechanicBleed;
+        if (!bleed && !(spell.casting.spellFamilyName == druid && (spell.casting.spellFamilyFlags & shred)))
+            return 1;
+        float factor = 1;
+        foreach (aura; list)
+            if (aura.spell.casting.spellFamilyName == druid && (aura.spell.casting.spellFamilyFlags & mangle))
+                foreach (i; 0 .. 3)
+                    if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.dummy)
+                        factor *= 1 + aura.amount[i] / 100.0f;
+        return factor;
+    }
+
     /// Whether any aura has an effect of `type`.
     bool has(AuraType type, uint family = 0) const
     {
