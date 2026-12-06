@@ -88,6 +88,7 @@ bool ofFamily(const(SpellInfo)* spell, SpellFamily family, ulong mask = 0) pure 
 }
 
 private enum isTbc = imported!"dmangos.clientversion".isTbc;
+private enum isWotlk = imported!"dmangos.clientversion".isWotlk;
 
 /// `IsSealSpell`: a paladin's seal (every seal has one of these family flags, and no other paladin spell; 2.4.3's
 /// Seal of Blood has 0x40000000000: TBC-DB's `spell_group` 5).
@@ -649,6 +650,24 @@ final class ClassRules
                     return damage / 2;
             return damage;
         }
+        static if (isTbc)
+        {
+            // (3.3.5a's Steady Shot is a tenth of the attack power and the ammo; its Envenom is other effects: not these)
+            if (!isWotlk && ofFamily(spell, SpellFamily.hunter, 0x100000000) && i == 0)
+                return steadyShot(spell, targetGuid, damage);
+            if (!isWotlk && ofFamily(spell, SpellFamily.rogue, 0x800000000) && i == 0)
+                return envenom(targetGuid, damage);
+            // Ice Lance: "triple damage against Frozen targets" (its tooltip)
+            // Incinerate: "an additional $/4;s1 Fire damage if the target is affected by an Immolate spell" (its
+            // tooltip: anyone's Immolate)
+            if (ofFamily(spell, SpellFamily.warlock, 0x4000000000) && i == 0
+                    && familyAuraOn(me.map.unit(targetGuid), SpellFamily.warlock, 0x4, AuraType.periodicDamage) !is null)
+                return damage + damage / 4;
+            enum uint iceLanceIcon = 186; // (its family flag 0x20000 is Fire Blast's too)
+            if (ofFamily(spell, SpellFamily.mage, 0x20000) && spell.casting.spellIconId == iceLanceIcon)
+                if (unitHoldsAuraState(me.map.unit(targetGuid), AuraState.frozen))
+                    return damage * 3;
+        }
         // Conflagrate
         if (ofFamily(spell, SpellFamily.warlock, 0x200))
         {
@@ -656,6 +675,77 @@ final class ClassRules
             if (auto immolate = familyAuraOn(target, SpellFamily.warlock, 0x4, AuraType.periodicDamage, me.player.guid))
                 takeAuraFrom(target, immolate);
         }
+        return damage;
+    }
+
+    /**
+     * 2.4.3's Envenom: "consumes your Deadly Poison doses on the target ... One dose is consumed for each combo point:
+     * 1 dose: ${$m2*1+$AP*0.03} damage" (its tooltip), the caster's own poison (CMaNGOS-tbc's test: family flag
+     * 0x10000, visual 5100).
+     */
+    private int envenom(ulong targetGuid, int perDose)
+    {
+        enum uint deadlyPoisonVisual = 5100;
+        auto target = me.map.unit(targetGuid);
+        auto set = aurasOf(target);
+        if (set is null)
+            return 0;
+        Aura poison;
+        foreach (aura; set.list)
+            if (ofFamily(aura.spell, SpellFamily.rogue, 0x10000) && aura.spell.casting.spellVisual == deadlyPoisonVisual
+                    && aura.caster == me.player.guid && aura.has(AuraType.periodicDamage))
+            {
+                poison = aura;
+                break;
+            }
+        if (poison is null)
+            return 0;
+        const combo = me.spells.castCombo;
+        const doses = poison.stacks < combo ? poison.stacks : combo;
+        if (doses >= poison.stacks)
+            takeAuraFrom(target, poison);
+        else
+        {
+            poison.stacks -= doses;
+            final switch (target.kind)
+            {
+            case UnitKind.none:
+                break;
+            case UnitKind.player:
+                set.showCharges(poison, target.session.player.values);
+                target.session.flushPlayerChanges();
+                break;
+            case UnitKind.creature:
+                set.showCharges(poison, target.creature.values);
+                me.map.flushObjectChanges(target.creature);
+                break;
+            }
+        }
+        return cast(int)(perDose * doses + me.player.stats.attackPower * 0.03f * doses);
+    }
+
+    /**
+     * 2.4.3's Steady Shot: "base weapon damage plus ${$RAP*0.2+$m1}. Causes an additional $s2 against Dazed targets"
+     * (its tooltip). Dazed: a slow of icon 15 that no dispel takes (CMaNGOS-tbc's test).
+     */
+    private int steadyShot(const(SpellInfo)* spell, ulong targetGuid, int damage)
+    {
+        import dmangos.world.core.defines : equipmentSlotRanged;
+        import std.algorithm.searching : any;
+        import std.random : uniform;
+
+        if (const bow = me.player.inventory.equipped(equipmentSlotRanged))
+            if (bow.proto !is null && bow.proto.details.damage[0].max > 0)
+            {
+                const lo = bow.proto.details.damage[0].min, hi = bow.proto.details.damage[0].max;
+                damage += cast(int)(lo < hi ? uniform!"[]"(lo, hi, me.map.random) : hi);
+            }
+        damage += cast(int)(me.player.stats.rangedAttackPower * 0.2f);
+        enum uint dazedIcon = 15;
+        if (auto set = aurasOf(me.map.unit(targetGuid)))
+            if (set.list.any!(a => a.has(AuraType.modDecreaseSpeed) && a.spell.casting.spellIconId == dazedIcon
+                    && a.spell.casting.dispel == 0))
+                damage += spell.simpleValue(1);
         return damage;
     }
 
@@ -1111,6 +1201,14 @@ final class ClassRules
         // (2.4.3's Divine Shield, Divine Protection and Blessing of Protection are mechanic 29, 1.12's 25)
         enum uint mechanicBandage = 16, mechanicInvulnerability = isTbc ? 29 : 25;
         enum uint avengingWrath = 31884, iceBlock = 45438, spellHypothermia = 41425;
+        // 2.4.3's Arcane Blast: "Each time you cast Arcane Blast, the casting time is reduced while mana cost is
+        // increased. Effect stacks up to $36032u times" (its tooltip): 36032 on the caster, at each cast.
+        static if (isTbc && !isWotlk) // (3.3.5a's Arcane Blast triggers it itself: its effect 64)
+        {
+            enum uint arcaneBlast = 30451, arcaneBlastStack = 36032;
+            if (spell.id == arcaneBlast)
+                castCustom(arcaneBlastStack, me.player.guid);
+        }
         if (hit.length)
         {
             if (const aura = rankSpell(bloodthirstAura, spell.id))
@@ -1297,6 +1395,16 @@ final class ClassRules
         if (apply)
             foreach (other; replacedBy(me.player.auras, aura))
                 me.auras.removeAura(other);
+        // 2.4.3's Second Wind: "Whenever you are struck by a Stun or Immobilize effect you will generate ... rage and
+        // ...% of your total health" (its tooltip): its rank's 29841 or 29842, at another's stun or root.
+        static if (isTbc)
+            if (apply && aura.caster != me.player.guid && (aura.has(AuraType.modStun) || aura.has(AuraType.modRoot)))
+            {
+                static immutable uint[2][] secondWind = [[29834, 29841], [29838, 29842]];
+                foreach (rank; secondWind)
+                    if (me.player.auras.find(rank[0]))
+                        castCustom(rank[1], me.player.guid);
+            }
         // Victory Rush, while Victorious is on: "within 20 sec after you kill an enemy that yields experience or honor"
         enum uint victorious = 32216;
         if (aura.spell.id == victorious)
@@ -2131,6 +2239,15 @@ final class ClassRules
                 casts ~= Procs.ProcCast(shadowTrance, me.player.guid);
                 return true;
             }
+            // Earth Shield: a blow taken heals its holder for the shield's first amount, a charge a time (379, "Earth
+            // Shield"; its ranks 974, 32593, 32594). The heal is its holder's (the cores' cast it as the shaman's).
+            static immutable uint[] earthShield = [974, 32593, 32594];
+            enum uint earthShieldHeal = 379;
+            if (earthShield.canFind(aura.spell.id))
+            {
+                casts ~= Procs.ProcCast(earthShieldHeal, me.player.guid, CustomValues.first(aura.amount[0]));
+                return true;
+            }
         }
         return false;
     }
@@ -2143,6 +2260,15 @@ final class ClassRules
         {
             static immutable uint[2][] shadowguardDamage = [[18137, 28377], [19308, 28378], [19309, 28379],
                 [19310, 28380], [19311, 28381], [19312, 28382], [25477, 28385]];
+            // Shamanistic Rage: its blows' mana, "$s1% of your attack power" (its tooltip; 30824's own amount is none)
+            enum uint shamanisticRageMana = 30824;
+            if (aura.spell.triggerSpell[i] == shamanisticRageMana)
+            {
+                c = Procs.ProcCast(shamanisticRageMana, me.player.guid,
+                    CustomValues.first(me.player.stats.attackPower * aura.amount[0] / 100));
+                casts = true;
+                return true;
+            }
             enum uint shadowguardCharge = 28376;
             if (aura.spell.triggerSpell[i] == shadowguardCharge)
             {

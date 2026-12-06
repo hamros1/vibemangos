@@ -425,6 +425,8 @@ enum Opcode : uint
     CMSG_RESURRECT_RESPONSE = 0x15C,
     SMSG_SPLINE_SET_RUN_SPEED = 0x2FE,
     SMSG_SPLINE_SET_WALK_SPEED = 0x301,
+    SMSG_SPLINE_SET_SWIM_SPEED = 0x300,
+    SMSG_SPLINE_SET_FLIGHT_SPEED = 0x385, /// (2.4.3's)
     SMSG_SPLINE_MOVE_UNROOT = 0x304,
     SMSG_SPLINE_MOVE_FEATHER_FALL = 0x305,
     SMSG_SPLINE_MOVE_NORMAL_FALL = 0x306,
@@ -453,6 +455,7 @@ enum Opcode : uint
     SMSG_LOOT_ROLL = 0x2A2,
     CMSG_LOOT_MASTER_GIVE = 0x2A3,
     SMSG_LOOT_MASTER_LIST = 0x2A4,
+    SMSG_LOOT_LIST = imported!"dmangos.clientversion".isWotlk ? 0x3F9 : 0x3F8, /// (2.4.3's) a corpse's looters
     SMSG_SET_FORCED_REACTIONS = 0x2A5,
     SMSG_RAID_GROUP_ONLY = 0x286,
     CMSG_GOSSIP_HELLO = 0x17B,
@@ -751,6 +754,10 @@ enum Opcode : uint
     SMSG_EQUIPMENT_SET_SAVED = 0x137,  /// 3.3.5a: a set's index and guid (1.12's `SMSG_UPDATE_AURA_DURATION`, which 3.3.5a's
                                        /// aura update replaces)
     CMSG_DELETEEQUIPMENT_SET = 0x13E,
+    SMSG_ITEM_REFUND_INFO_RESPONSE = 0x4B2, /// (3.3.5a's)
+    CMSG_ITEM_REFUND_INFO = 0x4B3,          /// ditto
+    CMSG_ITEM_REFUND = 0x4B4,               /// ditto
+    SMSG_ITEM_REFUND_RESULT = 0x4B5,        /// ditto
     SMSG_EQUIPMENT_SET_LIST = 0x4BC,
     CMSG_EQUIPMENT_SET_SAVE = 0x4BD,
     CMSG_EQUIPMENT_SET_USE = 0x4D5,

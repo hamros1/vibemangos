@@ -201,14 +201,26 @@ Packet splineMode(SplineMode mode, ulong guid)
     return Packet(splineModeOpcodes[mode], w.data);
 }
 
-/// `SMSG_SPLINE_SET_*_SPEED`: creature `guid` walks or runs (`type`, one of the two) at `speed`.
+/// `SMSG_SPLINE_SET_*_SPEED`: creature `guid` walks, runs, swims or (2.4.3) flies (`type`) at `speed`.
 Packet splineSpeed(MoveType type, ulong guid, float speed)
-in (type == MoveType.walk || type == MoveType.run, "1.12 tells a creature's walk and run speeds only")
+in (type == MoveType.walk || type == MoveType.run || type == MoveType.swim || splineFlight(type),
+    "a creature's walk, run, swim and flight speeds are told")
 {
     ByteWriter w;
     w.putPackedGuid(guid);
     w.put(speed);
-    return Packet(type == MoveType.walk ? Opcode.SMSG_SPLINE_SET_WALK_SPEED : Opcode.SMSG_SPLINE_SET_RUN_SPEED, w.data);
+    const opcode = type == MoveType.walk ? Opcode.SMSG_SPLINE_SET_WALK_SPEED
+        : type == MoveType.swim ? Opcode.SMSG_SPLINE_SET_SWIM_SPEED
+        : splineFlight(type) ? Opcode.SMSG_SPLINE_SET_FLIGHT_SPEED : Opcode.SMSG_SPLINE_SET_RUN_SPEED;
+    return Packet(opcode, w.data);
+}
+
+private bool splineFlight(MoveType type)
+{
+    static if (imported!"dmangos.clientversion".isTbc)
+        return type == MoveType.flight;
+    else
+        return false;
 }
 
 /**

@@ -76,7 +76,47 @@ final class Dungeons
     bool heroicFor(ulong player, uint mapId)
     {
         const entry = env.clientData.maps.lookup(mapId);
-        return entry !is null && entry.supportsHeroic && difficultyOf(player) != 0;
+        if (entry is null)
+            return false;
+        // 3.3.5a: a raid's 25-player copy is its "heroic" one: its `spawnMask` 2, its second template, its own bind.
+        // Its heroic raids (10 and 25: 2 and 3) are played as their normal's: a heroic raid's own templates are not
+        // kept (TrinityCore 3.3.5's `GetDownscaledMapDifficultyData` falls back alike where a map lacks one).
+        static if (imported!"dmangos.clientversion".isWotlk)
+            if (entry.isRaid)
+                return (raidDifficultyOf(player) & 1) && env.clientData.mapDifficultyPlayers(mapId, 1) != 0;
+        return entry.supportsHeroic && difficultyOf(player) != 0;
+    }
+
+    /// 3.3.5a: the raid difficulty `player` has: its group's, else its own (0 ten players, 1 twenty-five, 2 and 3
+    /// their heroic; 2.4.3 and 1.12: 0).
+    ubyte raidDifficultyOf(ulong player)
+    {
+        static if (!imported!"dmangos.clientversion".isWotlk)
+            return 0;
+        else
+        {
+            if (auto group = world.groups.of(player))
+                return group.raidDifficulty;
+            return env.worldDatabase.loadRaidDifficulty(cast(uint) player);
+        }
+    }
+
+    /**
+     * The most players copy `instance` of `mapId` holds: `instance_template`'s; 3.3.5a, a raid's 25-player copy, its
+     * `MapDifficulty.dbc` row's. 0: no limit.
+     */
+    uint maxPlayersOf(uint mapId, uint instance)
+    {
+        static if (imported!"dmangos.clientversion".isWotlk)
+            if (const state = instance in instances)
+                if (state.heroic)
+                    if (const entry = env.clientData.maps.lookup(mapId))
+                        if (entry.isRaid)
+                            if (const most = env.clientData.mapDifficultyPlayers(mapId, 1))
+                                return most;
+        if (const most = mapId in env.worldData.instanceMaxPlayers)
+            return *most;
+        return 0;
     }
 
     /// 2.4.3: the dungeon difficulty `player` has: its group's, else its own choice (0 normal, 1 heroic; 1.12: 0).
@@ -208,9 +248,9 @@ final class Dungeons
             return abortNotFound;
         const instance = toInstance != uint.max ? toInstance : boundInstance(player, mapId);
         if (instance && !gameMaster)
-            if (const most = mapId in env.worldData.instanceMaxPlayers)
+            if (const most = maxPlayersOf(mapId, instance))
                 if (auto there = world.existingMap(mapId, instance))
-                    if (there.population >= *most)
+                    if (there.population >= most)
                         return abortMaxPlayers;
         return 0;
     }

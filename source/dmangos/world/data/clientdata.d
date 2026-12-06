@@ -356,6 +356,18 @@ struct SpellRuneCostEntry
 
 enum spellRuneCostFormat = "niiii"; ///
 
+/// 3.3.5a's `CurrencyTypes.dbc`: a currency's item, its category, and its bit in `PLAYER_FIELD_KNOWN_CURRENCIES` (from
+/// 1; the client's `CGCurrencyTypes::BuildDisplayList` lists the currencies whose bits are set).
+struct CurrencyTypeEntry
+{
+    uint id;
+    uint itemId;
+    uint categoryId;
+    uint bitIndex;
+}
+
+enum currencyTypeFormat = "niii"; ///
+
 /// 3.3.5a's `BarberShopStyle.dbc`: a barber's style of a race and sex: its kind (0 hair, 2 facial hair, 3 skin
 /// colour), its share of the level's price, and the appearance byte it sets (baaronz/decomp `BarberShopStyleRec`).
 struct BarberShopStyleEntry
@@ -1087,6 +1099,8 @@ final class ClientData
         DbcStore!(BarberShopStyleEntry, barberShopStyleFormat) barberShopStyles; /// ditto
     @DbcFile(imported!"dmangos.clientversion".isWotlk ? "SpellRuneCost" : "SpellRuneCost (3.3.5a's only)", false)
         DbcStore!(SpellRuneCostEntry, spellRuneCostFormat) spellRuneCosts; /// ditto
+    @DbcFile(imported!"dmangos.clientversion".isWotlk ? "CurrencyTypes" : "CurrencyTypes (3.3.5a's only)", false)
+        DbcStore!(CurrencyTypeEntry, currencyTypeFormat) currencyTypes; /// ditto
     @DbcFile(imported!"dmangos.clientversion".isWotlk ? "MapDifficulty" : "MapDifficulty (3.3.5a's only)", false)
         DbcStore!(MapDifficultyEntry, mapDifficultyFormat) mapDifficulties; /// ditto
     @DbcFile(imported!"dmangos.clientversion".isWotlk ? "GlyphProperties" : "GlyphProperties (3.3.5a's only)", false)
@@ -1284,6 +1298,15 @@ final class ClientData
                 else if (map.mapType == MapType.raid && difficulty.difficulty == 0)
                     map.resetTimeRaid = difficulty.resetTime ? difficulty.resetTime : 604_800;
             }
+    }
+
+    /// 3.3.5a: the players a copy of map `mapId` of `difficulty` holds (`MapDifficulty.dbc`); 0 if it has no such.
+    uint mapDifficultyPlayers(uint mapId, uint difficulty) const
+    {
+        foreach (ref row; mapDifficulties.rows)
+            if (row.mapId == mapId && row.difficulty == difficulty)
+                return row.maxPlayers ? row.maxPlayers : 1;
+        return 0;
     }
 
     /**

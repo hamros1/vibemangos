@@ -58,6 +58,16 @@ struct EquipmentSetRecord
     ulong[19] items;
 }
 
+/// 3.3.5a: what a refundable item was bought for (`dmangos_item_refund`): its buyer, the money, the
+/// `ItemExtendedCost.dbc` row, and the buyer's played seconds then.
+struct ItemRefundRecord
+{
+    uint player;
+    uint money;
+    uint extendedCost;
+    uint playedAtPurchase;
+}
+
 /// `CharDelete.Method` and `CharDelete.MinLevel`.
 struct DeleteOptions
 {
@@ -92,6 +102,7 @@ struct GroupRecord
     string leaderName;          /// null when the leader's character no longer exists
     GroupMemberRecord[] members;
     ubyte difficulty;           /// 2.4.3's `groups.difficulty`: its dungeon difficulty (0 normal, 1 heroic)
+    ubyte raidDifficulty;       /// 3.3.5a's `groups.raid_difficulty`: 0 ten players, 1 twenty-five
 }
 
 /// A `group_member` row, with the member's name.
@@ -1169,6 +1180,13 @@ final class CharacterStatements
     {
         characters.execute!("ALTER TABLE character_social ADD COLUMN IF NOT EXISTS "
             ~ "note VARCHAR(48) NOT NULL DEFAULT ''")();
+        static if (imported!"dmangos.clientversion".isWotlk) // 3.3.5a's raid difficulty: a player's, a group's
+        {
+            characters.execute!("ALTER TABLE characters ADD COLUMN IF NOT EXISTS "
+                ~ "raid_difficulty TINYINT UNSIGNED NOT NULL DEFAULT 0")();
+            characters.execute!("ALTER TABLE `groups` ADD COLUMN IF NOT EXISTS "
+                ~ "raid_difficulty TINYINT UNSIGNED NOT NULL DEFAULT 0")();
+        }
     }
 
     /// See `WorldDatabase.isIgnoring`.
@@ -1782,6 +1800,25 @@ final class CharacterStatements
             characters.execute!"UPDATE characters SET dungeon_difficulty = ? WHERE guid = ?"(difficulty, player);
     }
 
+    /// See `WorldDatabase.loadRaidDifficulty`.
+    ubyte loadRaidDifficulty(uint player)
+    {
+        static if (imported!"dmangos.clientversion".isWotlk)
+        {
+            const rows = characters.query!"SELECT raid_difficulty FROM characters WHERE guid = ?"(player);
+            return rows.length ? cast(ubyte) rows[0].get!uint(0) : 0;
+        }
+        else
+            return 0;
+    }
+
+    /// See `WorldDatabase.saveRaidDifficulty`.
+    void saveRaidDifficulty(uint player, ubyte difficulty)
+    {
+        static if (imported!"dmangos.clientversion".isWotlk)
+            characters.execute!"UPDATE characters SET raid_difficulty = ? WHERE guid = ?"(difficulty, player);
+    }
+
     /// See `WorldDatabase.instanceMapOf`.
     uint instanceMapOf(uint id)
     {
@@ -2257,6 +2294,32 @@ final class CharacterStatements
     {
         characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_talent_group ("
             ~ "player INT UNSIGNED NOT NULL PRIMARY KEY, state TEXT CHARACTER SET ascii NOT NULL) ENGINE=InnoDB")();
+        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_item_refund (item INT UNSIGNED NOT NULL PRIMARY KEY, "
+            ~ "player INT UNSIGNED NOT NULL, money INT UNSIGNED NOT NULL, extended_cost INT UNSIGNED NOT NULL, "
+            ~ "played INT UNSIGNED NOT NULL, KEY (player)) ENGINE=InnoDB")();
+    }
+
+    /// 3.3.5a: what item `item` was bought for, if it is refundable (`ItemRefundRecord.init` if not).
+    ItemRefundRecord loadItemRefund(uint item)
+    {
+        const rows = characters.query!("SELECT player, money, extended_cost, played FROM dmangos_item_refund "
+            ~ "WHERE item = ?")(item);
+        if (rows.length == 0)
+            return ItemRefundRecord.init;
+        return ItemRefundRecord(rows[0].get!uint(0), rows[0].get!uint(1), rows[0].get!uint(2), rows[0].get!uint(3));
+    }
+
+    /// ditto, bought by `player`
+    void saveItemRefund(uint player, uint item, uint money, uint extendedCost, uint played)
+    {
+        characters.execute!("REPLACE INTO dmangos_item_refund (item, player, money, extended_cost, played) "
+            ~ "VALUES (?, ?, ?, ?, ?)")(item, player, money, extendedCost, played);
+    }
+
+    /// ditto: no longer refundable (refunded, expired, traded)
+    void deleteItemRefund(uint player, uint item)
+    {
+        characters.execute!"DELETE FROM dmangos_item_refund WHERE item = ?"(item);
     }
 
     /// 3.3.5a: `player`'s dual specialization (null: one group)
@@ -3014,9 +3077,13 @@ final class CharacterStatements
                 groups ~= GroupRecord(row.get!uint(0), 0, 0, 0, 0, 0, 0, (ulong[8]).init, false, null, [member]);
         }
         static if (imported!"dmangos.clientversion".isTbc)
-            foreach (row; characters.query!"SELECT groupId, difficulty FROM `groups`"())
+            foreach (row; characters.query!("SELECT groupId, difficulty, "
+                    ~ (imported!"dmangos.clientversion".isWotlk ? "raid_difficulty" : "0") ~ " FROM `groups`")())
                 if (auto at = row.get!uint(0) in position)
+                {
                     groups[*at].difficulty = cast(ubyte) row.get!uint(1);
+                    groups[*at].raidDifficulty = cast(ubyte) row.get!uint(2);
+                }
         return groups;
     }
 
@@ -3224,6 +3291,8 @@ final class CharacterStatements
                 g.icons[3], g.icons[4], g.icons[5], g.icons[6], g.icons[7], g.isRaid ? 1 : 0);
             static if (imported!"dmangos.clientversion".isTbc)
                 characters.execute!"UPDATE `groups` SET difficulty = ? WHERE groupId = ?"(g.difficulty, g.id);
+            static if (imported!"dmangos.clientversion".isWotlk)
+                characters.execute!"UPDATE `groups` SET raid_difficulty = ? WHERE groupId = ?"(g.raidDifficulty, g.id);
         });
     }
 
@@ -3235,6 +3304,8 @@ final class CharacterStatements
             g.lootMethod, g.looter, g.lootThreshold, g.isRaid ? 1 : 0, g.id);
         static if (imported!"dmangos.clientversion".isTbc)
             characters.execute!"UPDATE `groups` SET difficulty = ? WHERE groupId = ?"(g.difficulty, g.id);
+        static if (imported!"dmangos.clientversion".isWotlk)
+            characters.execute!"UPDATE `groups` SET raid_difficulty = ? WHERE groupId = ?"(g.raidDifficulty, g.id);
     }
 
     /// Deletes a disbanded group and its members.
@@ -3388,6 +3459,7 @@ final class CharacterStatements
                 "DELETE FROM dmangos_equipment_set WHERE player = ?",
                 "DELETE FROM dmangos_character_glyph WHERE player = ?",
                 "DELETE FROM dmangos_talent_group WHERE player = ?",
+                "DELETE FROM dmangos_item_refund WHERE player = ?",
             ])
                 executeWithGuid!statement(guid);
             characters.execute!("UPDATE gm_tickets SET assignee_guid = 0, assignee_name = '', status = CASE WHEN "

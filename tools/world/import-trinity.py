@@ -1095,6 +1095,15 @@ def icon_names(db, source, target):
     print('creature_def, gameobject_def: icon names and cast bar captions')
 
 
+def difficulty_entries(db, source, target):
+    """A creature's template in a dungeon's heroic copy or a raid's 25-player one: TrinityCore's `difficulty_entry_1`,
+    our `heroic_entry` (its 10- and 25-player heroic raids' second and third are not kept)."""
+    db.run(f'UPDATE {target}.creature_def d JOIN {source}.creature_template t ON t.entry = d.id '
+           f'SET d.heroic_entry = t.difficulty_entry_1 WHERE t.difficulty_entry_1 <> 0 AND d.heroic_entry = 0 '
+           f'AND t.difficulty_entry_1 IN (SELECT id FROM {target}.creature_def)')
+    print('creature_def: heroic and 25-player templates')
+
+
 def dual_spec_option(db, source, target):
     """The class trainers' "Dual Talent Specialization": TrinityCore's option of type 20 on a trainer's menu, which
     leads to menu 10371, whose option of type 18 buys it. Ours: a gossip option (1) on each of our menus TrinityCore
@@ -1668,6 +1677,7 @@ def fill_only(args):
     quest_pois(db, source, target)
     dual_spec_option(db, source, target)
     icon_names(db, source, target)
+    difficulty_entries(db, source, target)
 
 
 def behavior_only(args):
@@ -1789,6 +1799,7 @@ def main():
     quest_pois(db, source, target)
     dual_spec_option(db, source, target)
     icon_names(db, source, target)
+    difficulty_entries(db, source, target)
     travel(db, source, target)
     behavior(db, source, target)
     levels(db, source, target)

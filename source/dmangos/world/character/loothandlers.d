@@ -1374,23 +1374,38 @@ package void setLootRightsFor(MapWorld world, Map map, ulong tapper, Loot loot, 
             auto request = LootTurnRequest(group.id, tapper, eligible, world.node,
                 world.nextGameplaySequence(), world.unixTime);
             world.services.call!(LootTurnHost.take)(request,
-                (LootTurnReply turn) { loot.finishTurn(turn.looter); });
+                (LootTurnReply turn) { loot.finishTurn(turn.looter); announceLooters(loot); });
             return;
         }
     }
     else if (loot.owners.length > 1 && loot.rule != LootRule.freeForAll)
     {
         loot.currentLooter = group.takeLootTurn(loot.owners.keys);
-        return;
+        return announceLooters(loot);
     }
     else if (remoteMasterAwards)
     {
         loot.currentLooter = loot.masterLooter;
-        return;
+        return announceLooters(loot);
     }
     loot.currentLooter = tapper;
     loot.owners[tapper] = true;
     loot.rule = LootRule.notGroup;
+}
+
+/// 2.4.3: a group's corpse tells its looters who loots it (`SMSG_LOOT_LIST`); not free for all, nor one looter's.
+private void announceLooters(Loot loot)
+{
+    static if (imported!"dmangos.clientversion".isTbc)
+    {
+        if (loot.rule == LootRule.freeForAll || loot.rule == LootRule.notGroup || loot.find is null)
+            return;
+        const packet = imported!"dmangos.protocol.loot".lootList(loot.target,
+            loot.rule == LootRule.masterLoot ? loot.masterLooter : 0, loot.currentLooter);
+        foreach (guid; loot.owners.byKey)
+            if (auto looter = loot.find(guid))
+                looter.deliver(packet);
+    }
 }
 
 /// `CMSG_AUTOSTORE_LOOT_ITEM`

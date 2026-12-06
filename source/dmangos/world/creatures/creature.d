@@ -525,6 +525,8 @@ interface Npc
     @property Position position() const;
     ref inout(UpdateValues) npcValues() inout;
     @property const(CreatureTemplate)* npcTemplate() const;
+    /// Its top gossip menu: its template's, unless a database script changed it (`SCRIPT_COMMAND_SET_GOSSIP_MENU`).
+    @property uint gossipMenu() const;
     /// Its `creature` row (`npc_gossip` and the like are by spawn).
     @property uint spawnId() const;
     uint vendorItemCount(uint item, uint maxCount, uint incrTime, uint buyCount, long now);
@@ -565,6 +567,7 @@ final class NpcStandIn : Npc
     @property Position position() const { return replica.position; }
     ref inout(UpdateValues) npcValues() inout { return replica.fieldsOf; }
     @property const(CreatureTemplate)* npcTemplate() const { return template_; }
+    @property uint gossipMenu() const { return template_.gossipMenuId; } // (a script's change is its node's)
     @property uint spawnId() const { return cast(uint) counterOf(replica.guid); } // a creature's guid holds its spawn
 
     uint vendorItemCount(uint item, uint maxCount, uint incrTime, uint buyCount, long now)
@@ -733,6 +736,14 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     @property const(CreatureTemplate)* npcTemplate() const
     {
         return template_;
+    }
+
+    uint scriptGossipMenu; /// a database script's top gossip menu for it (0: its template's)
+
+    /// ditto
+    @property uint gossipMenu() const
+    {
+        return scriptGossipMenu ? scriptGossipMenu : template_.gossipMenuId;
     }
 
     /// ditto
@@ -970,10 +981,15 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
             * (1 + auras.strongest(AuraType.modDecreaseSpeed, false) / 100.0f);
         if (factor != auraSpeedFactor && factor > 0)
         {
-            foreach (type; [MoveType.walk, MoveType.run])
+            // (2.4.3: its swim and flight speeds too: the cores' estimate, TrinityCore 3.3.5's `Unit::UpdateSpeed`)
+            static if (imported!"dmangos.clientversion".isTbc)
+                static immutable types = [MoveType.walk, MoveType.run, MoveType.swim, MoveType.flight];
+            else
+                static immutable types = [MoveType.walk, MoveType.run];
+            foreach (type; types)
                 speeds[type] = speeds[type] / auraSpeedFactor * factor;
             auraSpeedFactor = factor;
-            foreach (type; [MoveType.walk, MoveType.run])
+            foreach (type; types)
                 world.sendToObservers(guid, imported!"dmangos.protocol.movement".splineSpeed(type, guid, speeds[type]));
         }
         // Its attack times by its haste and slows (Thunder Clap, Chilled): the template's, scaled; its casts too.

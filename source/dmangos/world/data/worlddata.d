@@ -629,6 +629,7 @@ final class WorldData
 
     StaticMap!(uint, ItemTemplate) items;               /// by entry
     ubyte[uint] creatureFamilies;           /// `creature_template.Family`, by entry; every creature is present
+    ubyte[uint] currencyBits;               /// 3.3.5a: a currency item's known-currency bit (from 1), by item
     uint[uint] heroicEntries;               /// 2.4.3's `creature_template.HeroicEntry`: a heroic copy's template, by entry
     PlayerInfo[ushort] playerInfo;          /// by `raceClassKey`
     ClassLevelStats[][uint] classLevelStats; /// by class, index = level - 1
@@ -975,7 +976,7 @@ final class WorldData
         data.loadGmSpawnLinks(world);
         data.loadSpawns(world, client, spawnSeed);
         static if (imported!"dmangos.clientversion".isWotlk)
-            levelsFromClient(data.battlegroundTemplates, client);
+            fromWotlkClient(data, client);
         data.loadPhases(world);
         data.loadSkillDiscoveries(world);
         data.loadTransports(world, client); // after the game object templates
@@ -1189,6 +1190,15 @@ final class WorldData
      * and what decides which spawns are in the world: pools (one choice per start-up) and
      * game events (spawns that only exist during an event are left out; no event is running).
      */
+
+    /// 3.3.5a: what the client's data decides: the battlegrounds' levels, the currencies' bits.
+    private static void fromWotlkClient(WorldData data, const ClientData client)
+    {
+        levelsFromClient(data.battlegroundTemplates, client);
+        foreach (ref currency; client.currencyTypes.rows)
+            if (currency.bitIndex >= 1 && currency.bitIndex <= 64)
+                data.currencyBits[currency.itemId] = cast(ubyte) currency.bitIndex;
+    }
 
     /// 3.3.5a: the levels each battleground and arena takes, and its brackets, are the client's
     /// (BattlemasterList.dbc, PvpDifficulty.dbc): to 80, where the world database's rows stop at 70.

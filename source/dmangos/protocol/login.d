@@ -103,21 +103,29 @@ Packet dungeonDifficulty(uint difficulty, bool inGroup)
     return Packet(Opcode.MSG_SET_DUNGEON_DIFFICULTY, w.data);
 }
 
+/// 3.3.5a's `MSG_SET_RAID_DIFFICULTY`: the raid difficulty (0 ten players, 1 twenty-five), and whether its player is
+/// in a group (as `dungeonDifficulty`; TrinityCore 3.3.5 `Player::SendRaidDifficulty`).
+Packet raidDifficulty(uint difficulty, bool inGroup)
+{
+    ByteWriter w;
+    w.put(difficulty);
+    w.put(uint(1));
+    w.put(uint(inGroup));
+    return Packet(Opcode.MSG_SET_RAID_DIFFICULTY, w.data);
+}
+
 /**
  * 3.3.5a: what its interface waits for at login: no achievements and no criteria (each list ends with -1), the raid
- * difficulty (10 players), the client cache's version (`WorldData.clientCacheVersion`) (TrinityCore 3.3.5 `Player::SendInitialPacketsBeforeAddToMap`).
+ * difficulty (`raidDifficulty`), the client cache's version (`WorldData.clientCacheVersion`) (TrinityCore 3.3.5 `Player::SendInitialPacketsBeforeAddToMap`).
  */
-Packet[] wotlkLoginExtras(uint cacheVersion)
+Packet[] wotlkLoginExtras(uint cacheVersion, uint raidDifficulty = 0, bool inGroup = false)
 {
-    ByteWriter achievements, raid, cache;
+    ByteWriter achievements, cache;
     cache.put(cacheVersion);
     achievements.put(-1);
     achievements.put(-1);
-    raid.put(0u);
-    raid.put(1u);
-    raid.put(0u);
-    return [Packet(Opcode.SMSG_ALL_ACHIEVEMENT_DATA, achievements.data),
-        Packet(Opcode.MSG_SET_RAID_DIFFICULTY, raid.data), Packet(Opcode.SMSG_CLIENTCACHE_VERSION, cache.data)];
+    return [Packet(Opcode.SMSG_ALL_ACHIEVEMENT_DATA, achievements.data), .raidDifficulty(raidDifficulty, inGroup),
+        Packet(Opcode.SMSG_CLIENTCACHE_VERSION, cache.data)];
 }
 
 /// 3.3.5a's `SMSG_CALENDAR_SEND_NUM_PENDING`: no calendar invitations wait (there is no calendar yet).

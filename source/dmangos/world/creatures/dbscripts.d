@@ -104,6 +104,11 @@ enum ScriptCommand : uint
     goLockState = 27,       /// the game object locked (`datalong` 0x1) or not (0x2), not interactable (0x4) or so (0x8)
     respawn = 41,           /// the creature (a dead buddy, with `buddyIsDespawned`) back now
     interruptSpell = 47,    /// the creature's cast stops
+    moveDynamic = 37,       /// the source walks to the target, or (`datalong`) to a random point `datalong2` to
+                            /// `datalong` away from it (`o`: in that direction; with `commandAdditional`, from its facing)
+    setHover = 39,          /// the creature hovers (`datalong` 1) or not
+    setGossipMenu = 52,     /// the creature's top gossip menu is `datalong`
+    updateTemplate = 44,    /// the creature becomes one of template `datalong` (keeping its guid, place and fight)
     setEventPhase = 100, /// dMaNGOS: the source creature's EventAI phase (datalong).
     incrementEventPhase = 101, /// ditto, signed delta in datalong.
 
@@ -166,7 +171,8 @@ struct DbScriptStep
             ScriptCommand.movement, ScriptCommand.standState, ScriptCommand.modifyNpcFlags, ScriptCommand.pauseWaypoints,
             ScriptCommand.setFacing, ScriptCommand.startRelayScript, ScriptCommand.setEventPhase, ScriptCommand.incrementEventPhase,
             ScriptCommand.setRun, ScriptCommand.attackStart, ScriptCommand.fieldSet, ScriptCommand.setActiveObject, ScriptCommand.setEquipmentSlots,
-            ScriptCommand.modifyUnitFlags, ScriptCommand.setSheathe:
+            ScriptCommand.modifyUnitFlags, ScriptCommand.setSheathe, ScriptCommand.moveDynamic, ScriptCommand.setHover,
+            ScriptCommand.setGossipMenu, ScriptCommand.updateTemplate:
             return true;
         default:
             return false;
@@ -1857,6 +1863,41 @@ mixin template DbScriptRunner()
     }
 
     /**
+     * `SCRIPT_COMMAND_MOVE_DYNAMIC` (CMaNGOS-tbc's 37: the cores' rule): walks to the target, or to a random point
+     * `datalong2` to `datalong` from it, at a random angle, or at `o` (from the target's facing with the additional
+     * flag), as `scriptMoveTo` walks to a point.
+     */
+    private void scriptMoveDynamic(const ref DbScriptStep step, Map map, Creature creature, ScriptThing target)
+    {
+        import std.math : cos, PI, sin;
+        import std.random : uniform;
+
+        const at = target.position;
+        DbScriptStep to = step;
+        to.dataint[0] = 0;
+        to.datalong = 0;
+        to.datalong2 = 0;
+        to.datalong3 = 0;
+        to.dataFlags &= ~ScriptFlag.commandAdditional;
+        to.o = 0;
+        float x = at.x, y = at.y;
+        if (step.datalong)
+        {
+            const most = cast(float) step.datalong, least = step.datalong2 < step.datalong ? step.datalong2 : 0f;
+            const distance = least < most ? uniform(least, most, map.random) : most;
+            float angle = step.o != 0 ? step.o : uniform(0f, 2 * PI, map.random);
+            if (step.o != 0 && (step.dataFlags & ScriptFlag.commandAdditional))
+                angle += at.orientation;
+            x += distance * cos(angle);
+            y += distance * sin(angle);
+        }
+        to.x = x;
+        to.y = y;
+        to.z = at.z;
+        scriptMoveTo(to, map, creature, ScriptThing.init);
+    }
+
+    /**
      * `SCRIPT_COMMAND_MOVE_TO`: walks to the step's point (its relay script once there), or back to
      * its spawn point; turns where it stands when the point is none; with the additional flag, is
      * there at once.
@@ -2385,7 +2426,7 @@ mixin template DbScriptRunner()
             if (creature !is null)
                 scriptMoveTo(step, map, creature, target);
             break;
-        case ScriptCommand.movement:
+        case ScriptCommand.movement, ScriptCommand.moveDynamic:
             movementCommand(call);
             break;
         case ScriptCommand.pauseWaypoints:
@@ -2427,7 +2468,7 @@ mixin template DbScriptRunner()
         case ScriptCommand.terminateCondition:
             return terminatesOnCondition(call);
         case ScriptCommand.fieldSet, ScriptCommand.setEquipmentSlots, ScriptCommand.modifyUnitFlags,
-            ScriptCommand.setSheathe:
+            ScriptCommand.setSheathe, ScriptCommand.setHover, ScriptCommand.setGossipMenu, ScriptCommand.updateTemplate:
             creatureLookCommand(call);
             break;
         case ScriptCommand.teleportTo, ScriptCommand.createItem, ScriptCommand.sendTaxiPath, ScriptCommand.sendMail:
@@ -2620,6 +2661,16 @@ mixin template DbScriptRunner()
             creature.ai.scriptUnitFlags(creature.guid, step.datalong, set);
             return;
         }
+        case ScriptCommand.setGossipMenu:
+            creature.scriptGossipMenu = step.datalong;
+            return;
+        case ScriptCommand.updateTemplate: // (`datalong2`'s team picks a faction where a template has two: ours one)
+            creature.ai.scriptUpdateTemplate(step.datalong);
+            return;
+        case ScriptCommand.setHover: // (as its spawn's hover flag; the flying animation's byte flag is not set)
+            creature.spawnHover = step.datalong != 0;
+            creature.refreshAuraMovement(call.map);
+            return;
         default: // setSheathe
             creature.ai.scriptSheath(step.datalong);
             return;
@@ -2941,6 +2992,12 @@ mixin template DbScriptRunner()
     /// `executeScriptCommand`'s `movement`.
     private void movementCommand(ScriptCall call)
     {
+        if (call.step.command == ScriptCommand.moveDynamic)
+        {
+            if (call.creature !is null && call.target.exists)
+                scriptMoveDynamic(*call.step, call.map, call.creature, call.target);
+            return;
+        }
         with (call)
         {
             // `MovementType`: 0 standing, 1 wandering (so far, or as its spawn says), 2 a path round and round,

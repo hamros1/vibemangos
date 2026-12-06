@@ -839,12 +839,123 @@ package(dmangos.world):
 
         used = true;
         if (extended !is null)
+        {
             payExtendedCost(*extended, count);
+            static if (imported!"dmangos.clientversion".isWotlk)
+                recordRefund(item, price, ware.extendedCost);
+        }
         const left = reserved.held ? reserved.left
             : vendor.takeVendorItems(entry, ware.maxCount, ware.incrTime, proto.buyCount, totalCount, now);
         me.send(ServerBuyItem(vendor.guid, cast(uint) vendorSlot + 1, ware.maxCount > 0 ? left : uint.max, totalCount));
         sendNewItem(item, totalCount, true, false);
         me.flushInventory(true);
+    }
+
+    // -----------------------------------------------------------------------
+    // 3.3.5a: refunds (patch 3.2.0: an item bought for honor, arena points or tokens goes back for its price within
+    // two hours of play). Its purchase is kept in `dmangos_item_refund`; the item carries the refundable flag. The
+    // rules are TrinityCore 3.3.5's (`Player::RefundItem`): the cores' estimate.
+    // -----------------------------------------------------------------------
+
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        private enum uint itemFlagPurchaseRecord = 0x1000, itemFieldFlagRefundable = 0x1000;
+        private enum uint refundSeconds = 2 * 3600;
+
+        /// One item bought for an extended cost, with the purchase-record flag, not stacking: refundable.
+        private void recordRefund(Item item, Copper price, uint extendedCost)
+        {
+            import dmangos.world.objects.updatefields : ITEM_FIELD_FLAGS;
+
+            if (!(item.proto.flags & itemFlagPurchaseRecord) || item.proto.stackable != 1)
+                return;
+            item.values.set!ITEM_FIELD_FLAGS(item.values[ITEM_FIELD_FLAGS] | itemFieldFlagRefundable);
+            me.player.inventory.setState(item, ItemState.changed);
+            env.worldDatabase.saveItemRefund(me.player.data.guid, item.guid, price.amount, extendedCost, playedNow());
+        }
+
+        private uint playedNow()
+        {
+            return me.player.progress(me.secondsInWorld()).totalTime;
+        }
+
+        /// Its purchase, if it is still refundable to this player; else its flag goes (expired, or traded).
+        private bool refundOf(Item item, out imported!"dmangos.world.character.store".ItemRefundRecord record,
+            out imported!"dmangos.protocol.item".RefundPrice price)
+        {
+            import dmangos.world.objects.updatefields : ITEM_FIELD_FLAGS;
+
+            if (!(item.values[ITEM_FIELD_FLAGS] & itemFieldFlagRefundable))
+                return false;
+            record = env.worldDatabase.loadItemRefund(item.guid);
+            const cost = env.clientData.itemExtendedCosts.lookup(record.extendedCost);
+            const played = playedNow() > record.playedAtPurchase ? playedNow() - record.playedAtPurchase : 0;
+            if (record.player != me.player.data.guid || cost is null || played > refundSeconds)
+            {
+                item.values.set!ITEM_FIELD_FLAGS(item.values[ITEM_FIELD_FLAGS] & ~itemFieldFlagRefundable);
+                me.player.inventory.setState(item, ItemState.changed);
+                env.worldDatabase.deleteItemRefund(me.player.data.guid, item.guid);
+                me.flushInventory();
+                return false;
+            }
+            price = imported!"dmangos.protocol.item".RefundPrice(record.money, cost.honor, cost.arenaPoints);
+            foreach (k; 0 .. 5)
+            {
+                price.items[2 * k] = cost.items[k];
+                price.items[2 * k + 1] = cost.counts[k];
+            }
+            return true;
+        }
+
+        /// What a refundable item was bought for (its tooltip, the refund dialog).
+        @Handles(Opcode.CMSG_ITEM_REFUND_INFO, WorldState.inWorld)
+        void handleItemRefundInfo(const imported!"dmangos.protocol.packet".ClientGuid request)
+        {
+            imported!"dmangos.world.character.store".ItemRefundRecord record;
+            imported!"dmangos.protocol.item".RefundPrice price;
+            if (auto item = me.player.inventory.byGuid(request.guid))
+                if (refundOf(item, record, price))
+                    me.send(imported!"dmangos.protocol.item".ServerItemRefundInfo(item.fullGuid, price, 0,
+                        playedNow() - record.playedAtPurchase));
+        }
+
+        /// The item given back for its price: its money, honor, arena points and items, if they fit.
+        @Handles(Opcode.CMSG_ITEM_REFUND, WorldState.inWorld)
+        void handleItemRefund(const imported!"dmangos.protocol.packet".ClientGuid request)
+        {
+            import dmangos.protocol.item : RefundPrice, ServerItemRefunded, ServerItemRefundRefused;
+
+            imported!"dmangos.world.character.store".ItemRefundRecord record;
+            RefundPrice price;
+            auto item = me.player.inventory.byGuid(request.guid);
+            if (item is null || !refundOf(item, record, price))
+                return;
+            foreach (k; 0 .. 5)
+                if (price.items[2 * k] && price.items[2 * k + 1])
+                {
+                    ItemPosCount[] dest;
+                    if (me.inventory.canStoreNew(nullBag, nullSlot, dest, price.items[2 * k], price.items[2 * k + 1]))
+                        return me.send(ServerItemRefundRefused(item.fullGuid));
+                }
+            me.send(ServerItemRefunded(item.fullGuid, 0, price));
+            env.worldDatabase.deleteItemRefund(me.player.data.guid, item.guid);
+            me.inventory.destroy(item.bagSlot, item.slot);
+            foreach (k; 0 .. 5)
+                if (price.items[2 * k] && price.items[2 * k + 1])
+                {
+                    ItemPosCount[] dest;
+                    if (me.inventory.canStoreNew(nullBag, nullSlot, dest, price.items[2 * k], price.items[2 * k + 1]) == 0)
+                        if (auto back = me.inventory.storeNew(dest, price.items[2 * k]))
+                            sendNewItem(back, price.items[2 * k + 1], true, false);
+                }
+            me.player.receive(Copper(price.money));
+            if (price.honor)
+                honor.modifyHonorCurrency(price.honor);
+            if (price.arenaPoints)
+                honor.modifyArenaCurrency(price.arenaPoints);
+            honor.update();
+            me.flushInventory(true);
+        }
     }
 
     // -----------------------------------------------------------------------

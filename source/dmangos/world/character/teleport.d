@@ -344,9 +344,9 @@ package(dmangos.world):
         if (dungeons.instanceable(mapId))
             known = instance != uint.max ? instance : dungeons.boundInstance(me.player.guid, mapId);
         if (known && (me.player.data.map != mapId || known != me.instanceId_) && !me.allowsStaff("staff.game_master"))
-            if (const most = mapId in env.worldData.instanceMaxPlayers)
+            if (const most = dungeons.maxPlayersOf(mapId, known))
                 if (auto there = maps.existingMap(mapId, known))
-                    if (there.population >= *most)
+                    if (there.population >= most)
                         return refuse(mapId, TransferAbortReason.TRANSFER_ABORT_MAX_PLAYERS);
         bool tooManyCopies()
         {
