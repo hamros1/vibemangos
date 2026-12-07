@@ -339,15 +339,20 @@ Result handleQuestListCommand(GmCall gm, WorldData worldData, uint questGiver = 
     return Result.done;
 }
 
+private enum QuestEnd { start, finish } /// The creature gives the quest, or takes it back.
+private enum Change { add, remove } /// The relation is added, or removed.
+
 /**
  * `.quest addstart` .. `.quest delfinish`: the selected quest giver's quests, in memory and in
  * `creature_questrelation` / `creature_involvedrelation`. False after its message for a wrong target or quest,
  * or a quest to remove that the creature does not have.
  */
-bool questRelationCommand(GmCall gm, uint questId, bool start, bool add)
+private bool questRelationCommand(GmCall gm, uint questId, QuestEnd end, Change change)
 {
     import std.algorithm.mutation : remove;
     import std.algorithm.searching : countUntil;
+
+    const start = end == QuestEnd.start, add = change == Change.add;
 
     const guid = gm.selection;
     auto creature = guid ? cast(Creature) gm.map.findObject(guid) : null;
@@ -402,27 +407,46 @@ bool questRelationCommand(GmCall gm, uint questId, bool start, bool add)
 }
 
 /// `.quest addstart`, `.quest addfinish`, `.quest delstart` and `.quest delfinish`.
-Result handleQuestAddStartCommand(GmCall gm, uint questId) { gm.questRelationCommand(questId, true, true); return Result.done; }
+Result handleQuestAddStartCommand(GmCall gm, uint questId)
+{
+    gm.questRelationCommand(questId, QuestEnd.start, Change.add);
+    return Result.done;
+}
+
 /// ditto
-Result handleQuestAddFinishCommand(GmCall gm, uint questId) { gm.questRelationCommand(questId, false, true); return Result.done; }
+Result handleQuestAddFinishCommand(GmCall gm, uint questId)
+{
+    gm.questRelationCommand(questId, QuestEnd.finish, Change.add);
+    return Result.done;
+}
+
 /// ditto
-Result handleQuestDelStartCommand(GmCall gm, uint questId) { gm.questRelationCommand(questId, true, false); return Result.done; }
+Result handleQuestDelStartCommand(GmCall gm, uint questId)
+{
+    gm.questRelationCommand(questId, QuestEnd.start, Change.remove);
+    return Result.done;
+}
+
 /// ditto
-Result handleQuestDelFinishCommand(GmCall gm, uint questId) { gm.questRelationCommand(questId, false, false); return Result.done; }
+Result handleQuestDelFinishCommand(GmCall gm, uint questId)
+{
+    gm.questRelationCommand(questId, QuestEnd.finish, Change.remove);
+    return Result.done;
+}
 
 /// `.quest addboth`: the quest given and taken back by the selected creature.
 Result handleQuestAddBothCommand(GmCall gm, uint questId)
 {
-    if (gm.questRelationCommand(questId, true, true))
-        gm.questRelationCommand(questId, false, true);
+    if (gm.questRelationCommand(questId, QuestEnd.start, Change.add))
+        gm.questRelationCommand(questId, QuestEnd.finish, Change.add);
     return Result.done;
 }
 
 /// `.quest delboth`: the quest neither given nor taken back by the selected creature.
 Result handleQuestDelBothCommand(GmCall gm, uint questId)
 {
-    if (gm.questRelationCommand(questId, true, false))
-        gm.questRelationCommand(questId, false, false);
+    if (gm.questRelationCommand(questId, QuestEnd.start, Change.remove))
+        gm.questRelationCommand(questId, QuestEnd.finish, Change.remove);
     return Result.done;
 }
 

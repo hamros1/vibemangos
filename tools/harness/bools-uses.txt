@@ -157,7 +157,7 @@ world/gm/debugging.d 5
 world/gm/eventcommands.d 2
 world/gm/gmsession.d 1
 world/gm/help.d 2
-world/gm/quest.d 18
+world/gm/quest.d 2
 world/gm/spawnediting.d 2
 world/gm/staff.d 4
 world/gm/ticket.d 3
