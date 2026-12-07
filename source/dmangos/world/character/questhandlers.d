@@ -25,6 +25,7 @@ import dmangos.protocol.spell : talentsInfo;
 import dmangos.world.combat.honor : Honor, HonorType;
 import dmangos.world.core.defines : deathKnight;
 import dmangos.world.data.database : MailItem;
+import std.algorithm.searching : canFind;
 
 /// A quest giver as the dialogs need it: a creature's or a game object's guid and quests.
 struct QuestGiver
@@ -719,13 +720,12 @@ package(dmangos.world):
             greeting is null ? 0u : greeting.emoteDelay, greeting is null ? 0u : greeting.emote, questMenu));
     }
 
-    /// Whether `giver` gives (`starts`) or takes back the quest.
-    bool involves(const QuestGiver giver, uint id, bool starts, bool ends)
-    {
-        import std.algorithm.searching : canFind;
-
-        return (starts && giver.starts.canFind(id)) || (ends && giver.ends.canFind(id));
-    }
+    /// Whether `giver` gives the quest.
+    static bool gives(const QuestGiver giver, uint id) => giver.starts.canFind(id);
+    /// Whether `giver` takes the quest back.
+    static bool takesBack(const QuestGiver giver, uint id) => giver.ends.canFind(id);
+    /// Whether `giver` gives the quest or takes it back.
+    static bool involves(const QuestGiver giver, uint id) => gives(giver, id) || takesBack(giver, id);
 
     /// An item's display id, for the quest packets' item lists (0 if unknown).
     private uint itemDisplay(uint id)
@@ -772,7 +772,7 @@ package(dmangos.world):
         QuestGiver giver;
         const near = giverNear(request.guid, 0, giver);
         const quest = env.worldData.quests.quest(request.id);
-        if (!near || quest is null || !involves(giver, request.id, true, true))
+        if (!near || quest is null || !involves(giver, request.id))
             return me.deliver(imported!"dmangos.protocol.packet".packet(ServerGossipComplete()));
         sendDetails(*quest, request.guid, true);
     }
@@ -810,7 +810,7 @@ package(dmangos.world):
             giver = QuestGiver(guid, [id], null);
         const quest = env.worldData.quests.quest(id);
         me.deliver(imported!"dmangos.protocol.packet".packet(ServerGossipComplete()));
-        if (!near || quest is null || !involves(giver, id, true, false))
+        if (!near || quest is null || !gives(giver, id))
             return;
         if (!canTake(*quest))
             return me.deliver(questInvalid(whyNotTaken(*quest)));
@@ -1025,7 +1025,7 @@ package(dmangos.world):
         QuestGiver giver;
         const near = giverNear(request.guid, 0x2, giver);
         const quest = env.worldData.quests.quest(request.id);
-        if (!near || quest is null || !involves(giver, request.id, false, true))
+        if (!near || quest is null || !takesBack(giver, request.id))
             return;
         sendRequestItems(*quest, request.guid, canReward(*quest), false);
     }
@@ -1037,7 +1037,7 @@ package(dmangos.world):
         QuestGiver giver;
         const near = giverNear(request.guid, 0x2, giver);
         const quest = env.worldData.quests.quest(request.id);
-        if (!near || quest is null || !involves(giver, request.id, false, true))
+        if (!near || quest is null || !takesBack(giver, request.id))
             return;
         if (canComplete(request.id))
             completeQuest(request.id);
@@ -1055,7 +1055,7 @@ package(dmangos.world):
         QuestGiver giver;
         const near = giverNear(request.guid, 0x2, giver);
         const quest = env.worldData.quests.quest(request.id);
-        if (!near || quest is null || !involves(giver, request.id, false, true))
+        if (!near || quest is null || !takesBack(giver, request.id))
             return;
         if (!canReward(*quest) || !roomForRewards(*quest, request.reward))
             return sendOfferReward(*quest, request.guid, true);
@@ -1083,7 +1083,7 @@ package(dmangos.world):
         }
         if (quest.nextQuestInChain)
             if (const next = env.worldData.quests.quest(quest.nextQuestInChain))
-                if (involves(giver, next.id, true, false) && canTake(*next))
+                if (gives(giver, next.id) && canTake(*next))
                     sendDetails(*next, request.guid, true);
     }
 

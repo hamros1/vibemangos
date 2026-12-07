@@ -96,7 +96,7 @@ world/character/mounting.d 1
 world/character/package.d 1
 world/character/player.d 1
 world/character/playercreate.d 1
-world/character/questhandlers.d 34
+world/character/questhandlers.d 22
 world/character/reputation.d 9
 world/character/reputationhandlers.d 1
 world/character/spellbook.d 4
