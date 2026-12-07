@@ -442,6 +442,12 @@ final class GmCall
         return target is typedBy;
     }
 
+    /// Whether `player` is the one who typed the command (a GM's own name is not logged as its target).
+    bool isSelf(const Character player) const
+    {
+        return player is typedBy;
+    }
+
     /**
      * The player who typed the command, for the commands about that player itself (its own teleport, its own
      * cheats). A command about anything else does not need it.

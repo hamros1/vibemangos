@@ -112,7 +112,7 @@ bool toggleCheat(GmCall gm, Nullable!OnOff state, string name, bool* delegate(Ch
 
     const value = *enabled ? "on" : "off";
     gm.info(format!"%s: %s for %s."(name, value, target.state.name));
-    if (target !is gm.self)
+    if (!gm.isSelf(target))
         target.greenSystemMessage(format!"%s turned %s %s."(gm.name, value, name));
     gm.log(format!"set %s %s for %s"(name, value, target.state.name));
     return true;
@@ -191,7 +191,7 @@ Result handleFlySpeedCheatCommand(GmCall gm, float speed)
         gm.ok(format!"%s flies at its own speed again."(target.state.name));
     else
         gm.ok(format!"You set the flight speed of %s to %2.2f."(target.state.name, speed));
-    if (target !is gm.self)
+    if (!gm.isSelf(target))
     {
         target.systemMessage(format!"%s set your flight speed to %2.2f."(gm.name, speed));
         gm.log(format!"modified flight speed of %s to %2.2f."(target.state.name, speed));

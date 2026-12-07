@@ -769,11 +769,11 @@ ulong guidOf(GmCall gm, Object target)
 }
 
 /// The GM log line for a cast command at `target` (none for the GM's own casts at itself).
-void logCast(GmCall gm, string action, uint spellId, Object target, bool self)
+void logCast(GmCall gm, string action, uint spellId, Object target)
 {
     if (auto character = cast(Character) target)
     {
-        if (!self)
+        if (!gm.isSelf(character))
             gm.log(format!"%s %d on PLAYER %s"(action, spellId, character.state.name));
     }
     else if (auto creature = cast(Creature) target)
@@ -793,7 +793,7 @@ Result handleCastSpellCommand(GmCall gm, Rest args = Rest.init)
         return (id != 0) ? Result.done : Result.syntax; // no number at all: the usage too
     gm.info(format!"Casting spell %d on target."(id));
     gm.self.spells.castSpell(spell, SpellTargets(TargetFlags.unit, gm.guidOf(target)), No.triggered, 0);
-    gm.logCast("casted spell", id, target, target is gm.self);
+    gm.logCast("casted spell", id, target);
     return Result.done;
 }
 
@@ -817,7 +817,7 @@ Result handleCastSpellPreviewCommand(GmCall gm, Rest args = Rest.init)
     gm.toSelf(spellStartPacket(gm.guid, id, 0, targets));
     gm.toSelf(spellGoPacket(gm.guid, id, [TargetResult(guid, SpellMissInfo.none)],
         targets));
-    gm.logCast("casted spell", id, target, target is gm.self);
+    gm.logCast("casted spell", id, target);
     return Result.done;
 }
 
@@ -836,7 +836,7 @@ Result handleCastSelfCommand(GmCall gm, Rest args = Rest.init)
         character.spells.castSpell(spell, SpellTargets(TargetFlags.unit, character.state.guid), No.triggered, 0);
     else if (auto creature = cast(Creature) target)
         creature.ai.castFromCommand(spell, gm.map);
-    gm.logCast("used castself with spell", id, target, target is gm.self);
+    gm.logCast("used castself with spell", id, target);
     return Result.done;
 }
 
@@ -903,7 +903,7 @@ Result handleInvincibleCommand(GmCall gm)
         return Result.done;
     }
     target.gmSession.invincible = !target.gmSession.invincible;
-    if (target !is gm.self)
+    if (!gm.isSelf(target))
         gm.log("toggled invincibility on " ~ target.state.name);
     gm.ok("Invincibility is now " ~ (target.gmSession.invincible
         ? "ON. You may have to leave and re-enter this zone for changes to take effect."

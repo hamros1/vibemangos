@@ -264,7 +264,7 @@ Result handleReviveCommand(GmCall gm)
     values.setMana(values.maxMana);
     values.set!UNIT_FIELD_POWER4(values.get!UNIT_FIELD_MAXPOWER4);
     target.flushPlayerChanges();
-    if (target !is gm.self)
+    if (!gm.isSelf(target))
         gm.log("revived player " ~ target.state.name);
     return Result.done;
 }
@@ -775,7 +775,7 @@ Result handleClearCooldownsCommand(GmCall gm)
         target = gm.self;
         gm.say("Targeting yourself.");
     }
-    if (target !is gm.self)
+    if (!gm.isSelf(target))
         gm.log("Cleared all cooldowns for player " ~ target.state.name);
     // Each class's three skill lines (those of its talent trees), and its name.
     static immutable uint[3][12] treeLines = [[0, 0, 0], [26, 256, 257], [594, 267, 184], [50, 51, 163],
@@ -801,7 +801,7 @@ Result handleRemoveAurasCommand(GmCall gm)
     foreach (aura; target.state.auras.list.dup)
         if (!aura.passive)
             target.auras.removeAura(aura);
-    if (target !is gm.self)
+    if (!gm.isSelf(target))
         gm.log(format!"Removed all of %s's auras."(target.state.name));
     return Result.done;
 }
@@ -950,7 +950,7 @@ Result handleRemoveResurrectionSicknessAuraCommand(GmCall gm)
     gm.info("Removed resurrection sickness.");
     if (auto aura = target.state.auras.find(resurrectionSickness))
         target.auras.removeAura(aura);
-    if (target !is gm.self)
+    if (!gm.isSelf(target))
         gm.log(format!"Removed resurrection sickness from %s"(target.state.name));
     return Result.done;
 }
@@ -1825,7 +1825,7 @@ Result handleSetTitleCommand(GmCall gm, Rest text)
     target.honor.learnTitle(title.bitIndex);
     target.honor.showTitle(title.bitIndex);
     gm.ok(format!"%s is %s now."(target.state.name, title.titled(target.state.name)));
-    if (target !is gm.self)
+    if (!gm.isSelf(target))
     {
         target.blueSystemMessage(format!"%s gave you the title %s."(gm.name,
             title.titled(target.state.name)));
@@ -1850,7 +1850,7 @@ Result handleRemoveTitleCommand(GmCall gm, Rest text)
     }
     gm.ok(format!"Removed the title %s from %s."(title.titled(target.state.name),
         target.state.name));
-    if (target !is gm.self)
+    if (!gm.isSelf(target))
         gm.log(format!"removed title %s from %s"(title.id, target.state.name));
     return Result.done;
 }
@@ -1885,7 +1885,7 @@ Result handleSetAllRatingsCommand(GmCall gm, int rating)
     target.flushPlayerChanges();
     gm.ok(format!"Every combat rating of %s is %s%s by its own."(target.state.name,
         rating >= 0 ? "+" : "", rating));
-    if (target !is gm.self)
+    if (!gm.isSelf(target))
         gm.log(format!"set every combat rating of %s to +%s"(target.state.name, rating));
     return Result.done;
 }

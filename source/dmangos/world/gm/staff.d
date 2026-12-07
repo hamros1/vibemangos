@@ -233,7 +233,7 @@ Result handleModifySpeedCommand(GmCall gm, float speed)
         return Result.done;
     }
     auto target = gm.target;
-    if (target !is gm.self)
+    if (!gm.isSelf(target))
         gm.log(format!"modified speed of %s to %2.2f."(target.state.name, speed));
     gm.ok(format!"You set the speed of %s to %2.2f."(target.state.name, speed));
     target.systemMessage(format!"%s set your speed to %2.2f."(gm.name, speed));
