@@ -782,12 +782,12 @@ unittest
         auto go = new GameObject(spawn, t);
         go.owner = player.guid;
         map.addObject(go);
-        me.spells.bobber = go.guid;
-        me.spells.bobberAge = me.spells.bobberBite = 0;
-        me.spells.bobberGone = 5000;
-        me.spells.bobberLooted = false;
+        me.spells.fishing.bobber = go.guid;
+        me.spells.fishing.bobberAge = me.spells.fishing.bobberBite = 0;
+        me.spells.fishing.bobberGone = 5000;
+        me.spells.fishing.bobberLooted = false;
         angler.read();
-        me.spells.useBobber(go);
+        me.spells.fishing.useBobber(go);
         bool gotAway;
         foreach (p; angler.read())
             gotAway = gotAway || p.opcode == Opcode.SMSG_FISH_ESCAPED;
@@ -798,7 +798,7 @@ unittest
         }
         else
             ++caught;
-        me.spells.removeBobber();
+        me.spells.fishing.removeBobber();
     }
     assert(escaped > 0 && caught > 0, "some of each");
 }

@@ -1860,7 +1860,7 @@ final class Pets
         if (!env.canWrite())
             return false;
         const summons = me.state.alive ? playerSummonState(false, removed) : null;
-        const fishing = me.state.alive && me.spells.bobber && me.spells.bobber != removed ? me.spells.fishingRecoveryState() : null;
+        const fishing = me.state.alive && me.spells.fishing.bobber && me.spells.fishing.bobber != removed ? me.spells.fishing.recoveryState() : null;
         const ground = me.state.alive && me.spells.persistentAreas.length ? me.spells.groundRecoveryState() : null;
         const environmentState = me.state.alive ? me.surroundings.environmentRecoveryState() : null;
         const encounterAuras = me.state.alive ? me.auras.encounterAuraRecoveryState() : null;
@@ -1939,11 +1939,11 @@ final class Pets
                     auto summons = ByteReader(state.readBytes(state.read!uint));
                     restorePlayerSummons(summons, true);
                     if (version_ == 2)
-                        me.spells.restoreFishingRecovery(state);
+                        me.spells.fishing.restoreRecovery(state);
                     else
                     {
                         auto fishing = ByteReader(state.readBytes(state.read!uint));
-                        me.spells.restoreFishingRecovery(fishing);
+                        me.spells.fishing.restoreRecovery(fishing);
                         if (version_ == 3)
                             me.spells.restoreGroundRecovery(state);
                         else

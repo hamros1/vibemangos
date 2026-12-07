@@ -1422,7 +1422,7 @@ unittest
         const caster = casterOf(data, client, *s, sw.classId);
         uint fishingBobber;
         foreach (i, effect; s.effect)
-            if (effect == SpellEffect.transDoor && imported!"dmangos.world.spells.spellhandlers".Spells.isFishingBobber(cast(uint) s.miscValue[i] in data.gameObjectTemplates))
+            if (effect == SpellEffect.transDoor && imported!"dmangos.world.spells.fishing".Fishing.isBobber(cast(uint) s.miscValue[i] in data.gameObjectTemplates))
                 fishingBobber = cast(uint) s.miscValue[i];
         const key = (fishingBobber ? 1u << 16 : 0u) | (cast(uint) caster[0] << 8) | caster[1];
         if (key !in sweepers)

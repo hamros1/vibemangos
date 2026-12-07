@@ -76,13 +76,14 @@ world/spells/combopoints.d 1
 world/spells/crowdcontrol.d 4
 world/spells/effecthandlers.d 8
 world/spells/effects.d 2
+world/spells/fishing.d 3
 world/spells/persistentareas.d 1
 world/spells/power.d 2
 world/spells/remotespells.d 9
 world/spells/scriptactions.d 1
 world/spells/scripttargets.d 4
 world/spells/spawning.d 3
-world/spells/spellhandlers.d 34
+world/spells/spellhandlers.d 31
 world/spells/summons.d 2
 world/tests/classspelltests.d 1
 world/tests/realclass_warrior_rogue_hunter.d 1

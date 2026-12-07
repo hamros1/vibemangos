@@ -368,7 +368,7 @@ final class ObjectUse
     package(dmangos.world) void use(GameObject go)
     {
         if (go.type == GameObjectType.fishingNode)
-            return me.spells.useBobber(go);
+            return me.spells.fishing.useBobber(go);
         // A battleground's objective (a flag, a banner): its rules first.
         if (auto copy = me.battlefield.current())
         {

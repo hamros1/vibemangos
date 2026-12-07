@@ -233,7 +233,7 @@ private:
         case Carried.camera:
             return spells.restoreCameraHandoff(r);
         case Carried.fishing:
-            return spells.restoreFishingHandoff(r);
+            return spells.fishing.restoreHandoff(r);
         case Carried.ritual:
             return rituals.restoreRitualHandoff(r);
         case Carried.summons:
@@ -533,7 +533,7 @@ private:
 
         auras.areaOnLeave();
         const camera = spells.takeCameraHandoff();
-        const fishing = spells.takeFishingHandoff();
+        const fishing = spells.fishing.takeHandoff();
         const ritual = rituals.takeRitualHandoff();
         const summons = pets.takeSummonsOnHandoff();
         import dmangos.plaindata : encode;

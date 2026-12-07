@@ -565,8 +565,8 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         }
         else if (p.rituals.isRitualPortal(cast(uint) spell.miscValue[i] in context.worldData.gameObjectTemplates))
             p.rituals.openRitualPortal(spell, i); // `dmangos.world.objects.rituals`
-        else if (p.spells.isFishingBobber(cast(uint) spell.miscValue[i] in context.worldData.gameObjectTemplates))
-            p.spells.castBobber(spell, i);
+        else if (p.spells.fishing.isBobber(cast(uint) spell.miscValue[i] in context.worldData.gameObjectTemplates))
+            p.spells.fishing.castBobber(spell, i);
         else
             p.spells.transmitObject(spell, i, c.targets); // a mage's portal, a Lightwell
         break;

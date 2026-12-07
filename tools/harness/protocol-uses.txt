@@ -71,7 +71,8 @@ world/spells/auras.d 3
 world/spells/casting.d 3
 world/spells/crowdcontrol.d 1
 world/spells/effecthandlers.d 3
+world/spells/fishing.d 2
 world/spells/persistentareas.d 1
 world/spells/remotespells.d 3
 world/spells/scriptactions.d 2
-world/spells/spellhandlers.d 10
+world/spells/spellhandlers.d 8
