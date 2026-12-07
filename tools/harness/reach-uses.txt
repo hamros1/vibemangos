@@ -34,7 +34,7 @@ world/gm/debugging.d 2 flushPlayerChanges state
 world/gm/gmsession.d 5 allowsStaff connection gmSessionKnown remoteAddress state
 world/gm/targets.d 17 account address allowsStaff blueSystemMessage build death flushPlayerChanges gmActions instanceId_ kick latencyMs secondsInWorld staffRoles state systemMessage transferring travel
 world/gm/ticket.d 2 isStaff state
-world/instances/battleground.d 24 allowsStaff auras bags connection death deliver flushInventory flushPlayerChanges groupChanged grouping honor instanceId_ npcs pvp quests remoteAddress reputations secondsInWorld spells state state_ transferring travel zonePvp
+world/instances/battlefield.d 24 allowsStaff auras bags connection death deliver flushInventory flushPlayerChanges groupChanged grouping honor instanceId_ npcs pvp quests remoteAddress reputations secondsInWorld spells state state_ transferring travel zonePvp
 world/objects/gameobjecthandlers.d 21 actAtReplica auras battlefield crowdControl deliver flushPlayerChanges gmActions grouping looting map mounting npcs quests rituals send spells state systemMessage transferring travel zonePvp
 world/objects/rituals.d 8 connection deliver map melee spells state taxi travel
 world/session/movementhandlers.d 19 auras crowdControl disconnect explorer flushPlayerChanges isStaff loggingOut map moveOrders pets remoteAddress send serverTime spells standStateStand state surroundings taxi travel

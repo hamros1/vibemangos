@@ -11,7 +11,7 @@ world/gm/admin.d 4
 world/gm/cheat.d 1
 world/gm/targets.d 1
 world/gm/travel.d 1
-world/instances/battleground.d 2
+world/instances/battlefield.d 2
 world/objects/gameobjecthandlers.d 1
 world/objects/rituals.d 1
 world/session/charscreen.d 3

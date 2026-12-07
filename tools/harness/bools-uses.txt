@@ -126,7 +126,7 @@ world/gm/eventcommands.d 2
 world/instances/alterac.d 3
 world/instances/alteracair.d 5
 world/instances/alteracassaults.d 1
-world/instances/battleground.d 5
+world/instances/battlefield.d 5
 world/instances/bgqueue.d 4
 world/instances/dungeons.d 1
 world/instances/scripthost.d 2

@@ -43,7 +43,8 @@ world/gm/debugging.d 1
 world/gm/gmsession.d 2
 world/gm/quest.d 1
 world/gm/ticket.d 1
-world/instances/battleground.d 2
+world/instances/battlefield.d 1
+world/instances/battleground.d 1
 world/instances/battlegroundstate.d 2
 world/instances/bgqueue.d 1
 world/instances/dungeons.d 6
