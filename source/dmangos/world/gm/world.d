@@ -69,7 +69,7 @@ GameObject selectedGameObject(Character gm, Flag!"showError" showError)
 /// How far a game object is from the player, in yards.
 float distanceToObject(GmCall gm, GameObject go)
 {
-    const at = go.position, here = gm.self.state.position;
+    const at = go.position, here = gm.position;
     return sqrt(at.distanceSq(here));
 }
 
@@ -82,7 +82,7 @@ Creature selectionAsCreature(GmCall gm)
         gm.fail("No selection.");
         return null;
     }
-    auto creature = cast(Creature) gm.self.map.findObject(guid);
+    auto creature = cast(Creature) gm.map.findObject(guid);
     if (creature is null)
         gm.fail("Select a creature first.");
     return creature;
@@ -575,8 +575,8 @@ void npcWalkTo(GmCall gm, Creature creature, Position at)
         previous = point.after;
     auto move = new PointMovement(Vector3(at.x, at.y, at.z), at.orientation, true, previous);
     creature.generator = move;
-    move.initialize(creature, gm.self.map);
-    gm.self.map.wake(creature.guid);
+    move.initialize(creature, gm.map);
+    gm.map.wake(creature.guid);
 }
 
 /// `.character resetreputation`: every standing of the selected player back to its start.
@@ -750,7 +750,7 @@ Object castTarget(GmCall gm)
 const(SpellInfo)* spellNamed(GmCall gm, string text, out uint id)
 {
     id = numberAtStart(text);
-    const spell = gm.self.env.worldData.spells.spell(id);
+    const spell = gm.worldData.spells.spell(id);
     if (spell is null)
         gm.fail("Invalid spell id!");
     return spell;
@@ -930,9 +930,9 @@ bool monsterChat(GmCall gm, string text, bool yell)
 {
     if (auto creature = gm.self.selectedCreature(No.showError))
     {
-        const range = yell ? gm.self.env.settings.listenRangeYell : gm.self.env.settings.listenRangeSay;
+        const range = yell ? gm.settings.listenRangeYell : gm.settings.listenRangeSay;
         const type = yell ? ChatType.CHAT_MSG_MONSTER_YELL : ChatType.CHAT_MSG_MONSTER_SAY;
-        gm.self.map.sendInRange(creature.position, range, monsterChatPacket(type, creature.guid, creature.template_.name, text));
+        gm.map.sendInRange(creature.position, range, monsterChatPacket(type, creature.guid, creature.template_.name, text));
         return true;
     }
     if (auto speaker = gm.self.selectedCharacter(No.showError))

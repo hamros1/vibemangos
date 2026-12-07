@@ -37,6 +37,9 @@ import dmangos.world.creatures.creature : Creature;
 import dmangos.world.core.config : WorldConfig;
 import dmangos.world.core.map : Map;
 import dmangos.world.data.clientdata : ClientData;
+import dmangos.world.data.database : WorldDatabase;
+import dmangos.world.data.worlddata : WorldData;
+import dmangos.world.gm.state : GmState;
 import dmangos.world.gm.targets : GmRemoteOp, GmSink;
 import dmangos.world.gm.world : selectedGameObject;
 import dmangos.world.objects.gameobject : GameObject;
@@ -243,6 +246,24 @@ final class GmCall
     @property GmSink sink()
     {
         return typedBy.asGmTarget.gmSink;
+    }
+
+    /// What the GM's commands keep between one command and the next: the waypoint draft, the creature under test, ...
+    ref GmState kept()
+    {
+        return typedBy.gmState;
+    }
+
+    /// The world's static data (creatures, items, quests, spawns), for a helper the dispatcher does not hand it to.
+    @property WorldData worldData()
+    {
+        return typedBy.env.worldData;
+    }
+
+    /// The characters database, for a helper the dispatcher does not hand it to.
+    @property WorldDatabase database()
+    {
+        return typedBy.env.worldDatabase;
     }
 
     /// The name of the player who typed the command (for a message to its target: "Anduin froze you.").

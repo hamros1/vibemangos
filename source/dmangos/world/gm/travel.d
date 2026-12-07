@@ -24,7 +24,7 @@ import dmangos.world.objects.gameobject : GameObjectSpawn;
 /// The game master teleported to `at` on map `map`, where it was kept for `.go back`.
 package(dmangos.world) bool gmTeleport(GmCall gm, uint map, Position at)
 {
-    const from = gm.self.state.mapId, was = gm.self.state.position;
+    const from = gm.mapId, was = gm.position;
     if (!gm.self.travel.commandTeleport(map, at))
     {
         gm.fail("You cannot teleport now.");
@@ -147,7 +147,7 @@ Result handleGoGraveyardCommand(GmCall gm, WorldData worldData, uint id)
 /// `.go taxinode <id>`: to a flight node.
 Result handleGoTaxiNodeCommand(GmCall gm, uint id)
 {
-    if (const node = gm.self.env.clientData.taxiNodes.lookup(id))
+    if (const node = gm.clientData.taxiNodes.lookup(id))
     {
         gm.info(format!"Teleporting to %s."(node.name[0]));
         gm.gmTeleport(node.mapId, Position(node.x, node.y, node.z, 0));

@@ -113,7 +113,7 @@ bool toggleCheat(GmCall gm, Nullable!OnOff state, string name, bool* delegate(Ch
     const value = *enabled ? "on" : "off";
     gm.info(format!"%s: %s for %s."(name, value, target.state.name));
     if (target !is gm.self)
-        target.greenSystemMessage(format!"%s turned %s %s."(gm.self.state.name, value, name));
+        target.greenSystemMessage(format!"%s turned %s %s."(gm.name, value, name));
     gm.log(format!"set %s %s for %s"(name, value, target.state.name));
     return true;
 }
@@ -133,7 +133,7 @@ Result handleAuraStackCommand(GmCall gm, uint spell, uint stacks)
         aura.stacks = stacks;
         ++auras.changes;
         auras.writeSlot(aura, target.state.values);
-        target.state.refreshEquipmentStats(gm.self.env.worldData);
+        target.state.refreshEquipmentStats(gm.worldData);
         target.moveOrders.refreshSpeeds();
         target.flushPlayerChanges();
         gm.log(format!"set spell %s stacks to %s on %s"(spell, stacks, target.state.name));

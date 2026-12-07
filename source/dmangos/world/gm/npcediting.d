@@ -26,7 +26,7 @@ private Creature savedSelection(GmCall gm)
     auto creature = gm.selectionAsCreature();
     if (creature is null)
         return null;
-    if (creature.spawn.guid == 0 || gm.self.env.worldDatabase.savedCreatureSpawn(creature.spawn.guid).isNull)
+    if (creature.spawn.guid == 0 || gm.database.savedCreatureSpawn(creature.spawn.guid).isNull)
     {
         gm.fail("The selected creature is not a saved spawn.");
         return null;
@@ -42,7 +42,7 @@ private bool editSpawn(GmCall gm, string what, scope void delegate(ref CreatureS
         return true;
     CreatureSpawn changed = creature.spawn;
     change(changed);
-    auto made = gm.self.spawnEditor.respawnCreatureAs(gm.self.map, creature, changed);
+    auto made = gm.self.spawnEditor.respawnCreatureAs(gm.map, creature, changed);
     if (made is null)
     {
         gm.fail("Could not save the spawn (the world database, or another node's cell).");

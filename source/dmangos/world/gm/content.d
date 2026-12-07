@@ -85,9 +85,9 @@ Result handleFormationLeaderCommand(GmCall gm)
     auto leader = gm.selectedSavedSpawn();
     if (leader is null)
         return Result.done;
-    gm.self.gmState.formationLeader = leader.spawnId;
+    gm.kept.formationLeader = leader.spawnId;
     gm.ok(format!"Leader set to spawn %s. Select a follower and use .npc formation-add."
-        (gm.self.gmState.formationLeader));
+        (gm.kept.formationLeader));
     return Result.done;
 }
 
@@ -96,13 +96,13 @@ Result handleFormationAddCommand(GmCall gm, float distance = 3, float degrees = 
 {
     if (!distance.isFinite || distance < 0 || !degrees.isFinite)
         return Result.syntax;
-    if (!gm.self.gmState.formationLeader)
+    if (!gm.kept.formationLeader)
     {
         gm.fail("Select the leader and run .npc formation-leader first.");
         return Result.done;
     }
     auto follower = gm.selectedSavedSpawn();
-    return (follower is null || gm.saveNpcLink(follower, CreatureLink(gm.self.gmState.formationLeader, 0, LinkFlag.follow, 0,
+    return (follower is null || gm.saveNpcLink(follower, CreatureLink(gm.kept.formationLeader, 0, LinkFlag.follow, 0,
         true, distance, cast(float)(degrees % 360 * PI / 180)))) ? Result.done : Result.syntax;
 }
 
@@ -116,7 +116,7 @@ Result handleFormationClearCommand(GmCall gm)
 /// The follower's link saved to the world database, for the workers to load on restart.
 bool saveNpcLink(GmCall gm, Creature follower, CreatureLink link)
 {
-    if (follower.spawnId in gm.self.env.worldData.formationSlots)
+    if (follower.spawnId in gm.worldData.formationSlots)
     {
         gm.fail(
             "This spawn belongs to a Classic-DB formation. Edit its spawn group in the world database.");
@@ -124,7 +124,7 @@ bool saveNpcLink(GmCall gm, Creature follower, CreatureLink link)
     }
     try
     {
-        if (!gm.canWrite || !gm.self.env.worldDatabase.saveGmSpawnLink(follower.spawnId, link))
+        if (!gm.canWrite || !gm.database.saveGmSpawnLink(follower.spawnId, link))
         {
             gm.fail(
                 "The link could not be saved. Use different saved spawns on the same map and avoid loops.");
@@ -179,19 +179,19 @@ Result handleNpcAddAgentCommand(GmCall gm, WorldData worldData, WorldDatabase da
 @needs(Target.creature)
 Result handleAiTestBeginCommand(GmCall gm, WorldData worldData)
 {
-    gm.self.gmState.testingCreature = 0;
-    gm.self.gmState.testSpells = null;
-    gm.self.gmState.nextTestSpell = 0;
+    gm.kept.testingCreature = 0;
+    gm.kept.testSpells = null;
+    gm.kept.nextTestSpell = 0;
     auto creature = gm.creature;
     const list = creature.template_.spellList;
-    gm.self.gmState.testSpells = worldData.creatureSpellLists.get(list, null).dup;
-    if (!gm.self.gmState.testSpells.length)
+    gm.kept.testSpells = worldData.creatureSpellLists.get(list, null).dup;
+    if (!gm.kept.testSpells.length)
     {
         gm.fail("This creature has no combat spell list.");
         return Result.done;
     }
-    gm.self.gmState.testingCreature = creature.guid;
-    gm.ok(format!"%s · %s queued spells"(creature.template_.name, gm.self.gmState.testSpells.length));
+    gm.kept.testingCreature = creature.guid;
+    gm.ok(format!"%s · %s queued spells"(creature.template_.name, gm.kept.testSpells.length));
     gm.showAiTestStep();
     return Result.done;
 }
@@ -199,20 +199,20 @@ Result handleAiTestBeginCommand(GmCall gm, WorldData worldData)
 /// `.debug ai-next`: the creature casts the next test spell, by its own targeting rule.
 Result handleAiTestNextCommand(GmCall gm)
 {
-    auto creature = cast(Creature) gm.map.findObject(gm.self.gmState.testingCreature);
-    if (creature is null || !creature.alive || gm.self.gmState.nextTestSpell >= gm.self.gmState.testSpells.length)
+    auto creature = cast(Creature) gm.map.findObject(gm.kept.testingCreature);
+    if (creature is null || !creature.alive || gm.kept.nextTestSpell >= gm.kept.testSpells.length)
     {
         gm.fail("Select a living creature and start a test with .debug ai-test.");
         return Result.done;
     }
-    const row = gm.self.gmState.testSpells[gm.self.gmState.nextTestSpell];
+    const row = gm.kept.testSpells[gm.kept.nextTestSpell];
     if (!creature.ai.testCombatSpell(gm.map, row))
     {
         gm.fail(format!"Spell %s did not start. Check its target, range, and casting state."(row.spell));
         return Result.done;
     }
     gm.ok(format!"%s started spell %s."(creature.template_.name, row.spell));
-    ++gm.self.gmState.nextTestSpell;
+    ++gm.kept.nextTestSpell;
     gm.showAiTestStep();
     return Result.done;
 }
@@ -220,8 +220,8 @@ Result handleAiTestNextCommand(GmCall gm)
 /// `.debug ai-skip`: the next test spell passed over.
 Result handleAiTestSkipCommand(GmCall gm)
 {
-    if (gm.self.gmState.nextTestSpell < gm.self.gmState.testSpells.length)
-        ++gm.self.gmState.nextTestSpell;
+    if (gm.kept.nextTestSpell < gm.kept.testSpells.length)
+        ++gm.kept.nextTestSpell;
     gm.showAiTestStep();
     return Result.done;
 }
@@ -229,9 +229,9 @@ Result handleAiTestSkipCommand(GmCall gm)
 /// The spell the test tries next, or that none remain.
 void showAiTestStep(GmCall gm)
 {
-    if (gm.self.gmState.nextTestSpell < gm.self.gmState.testSpells.length)
+    if (gm.kept.nextTestSpell < gm.kept.testSpells.length)
         gm.info(format!"Next: spell %s. Use .debug ai-next or .debug ai-skip."
-            (gm.self.gmState.testSpells[gm.self.gmState.nextTestSpell].spell));
+            (gm.kept.testSpells[gm.kept.nextTestSpell].spell));
     else
         gm.say("No test spells remain.");
 }

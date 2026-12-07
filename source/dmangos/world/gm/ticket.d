@@ -41,7 +41,7 @@ long leadingNumber(string text)
 /// The ticket `id` (closed ones too); false if none.
 bool ticketById(GmCall gm, uint id, out TicketRecord ticket)
 {
-    foreach (record; gm.self.env.worldDatabase.tickets(true))
+    foreach (record; gm.database.tickets(true))
         if (record.id == id)
         {
             ticket = record;

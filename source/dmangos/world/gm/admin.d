@@ -101,7 +101,7 @@ bool petSpellCommand(GmCall gm, uint spell, bool teach)
         gm.fail(format!"%s has no pet."(target.state.name));
         return true;
     }
-    if (gm.self.env.worldData.spells.spell(spell) is null)
+    if (gm.worldData.spells.spell(spell) is null)
     {
         gm.fail(format!"Unknown spell ID %s."(spell));
         return true;
@@ -266,7 +266,7 @@ Result handleReviveCommand(GmCall gm)
 /// The selected player, on this map, or null after "Invalid target.".
 Character selectedPlayerUnit(GmCall gm)
 {
-    auto target = cast(Character) gm.self.map.find(gm.self.state.values.get!UNIT_FIELD_TARGET);
+    auto target = cast(Character) gm.map.find(gm.self.state.values.get!UNIT_FIELD_TARGET);
     if (target is null)
         gm.fail("Invalid target.");
     return target;
@@ -292,7 +292,7 @@ bool rootSelectedPlayer(GmCall gm, bool root)
         return true;
     const done = root ? "rooted" : "unrooted";
     gm.info(root ? "Rooting target." : "Unrooting target.");
-    target.blueSystemMessage(format!"You have been %s by %s."(done, gm.self.state.name));
+    target.blueSystemMessage(format!"You have been %s by %s."(done, gm.name));
     gm.log(format!"%s player %s"(done, target.state.name));
     if (root)
         target.gmActions.sendMovementOrder(MoveOrder.root);
@@ -369,7 +369,7 @@ void disconnectSession(GmCall gm, WorldSession connection)
     const name = connection.state is null ? "noplayer" : connection.state.name;
     gm.sink.system(format!"Disconnecting user with account `%s` IP `%s` Player `%s`."(connection.account.username,
         connection.address, name));
-    connection.kick(format!"disconnected by %s"(gm.self.state.name));
+    connection.kick(format!"disconnected by %s"(gm.name));
 }
 
 /// Disconnects every session from `ip`.
@@ -523,7 +523,7 @@ bool outranksAccount(GmCall gm, uint accountId)
     import dmangos.mysql : DatabaseException;
 
     try
-        return gm.self.env.worldDatabase.gmAccessFor(accountId).rank() < gm.self.security;
+        return gm.database.gmAccessFor(accountId).rank() < gm.self.security;
     catch (DatabaseException)
         return false;
 }
@@ -657,14 +657,14 @@ Result handleDbReloadCommand(GmCall gm, WorldData worldData, WorldDatabase datab
 void startShutdown(GmCall gm, uint delay, bool restart)
 {
     const what = restart ? "restart" : "shutdown";
-    gm.self.gmActions.sendWorldText(colored(ChatColor.sky, format!"%s scheduled a server %s in %u seconds."(gm.self.state.name, what,
+    gm.self.gmActions.sendWorldText(colored(ChatColor.sky, format!"%s scheduled a server %s in %u seconds."(gm.name, what,
         delay)));
     gm.log(format!"initiated server %s timer %u sec"(what, delay));
     ShutdownTimer timer;
     timer.at = gm.now + delay.seconds;
     timer.restart = restart;
     gm.self.context.shutdown = timer;
-    warning!"'%s' ordered a %s in %s seconds"(gm.self.state.name, what, delay);
+    warning!"'%s' ordered a %s in %s seconds"(gm.name, what, delay);
 }
 
 /// `.server shutdown [seconds]`: by default in the 5 seconds its help promises.
@@ -1292,7 +1292,7 @@ bool lookupNamed(GmCall gm, string search, string kind, bool blue, LookupResult[
     {
         if (kind == "item")
         {
-            const item = row.id in gm.self.env.worldData.items;
+            const item = row.id in gm.worldData.items;
             gm.say(format!"Item %u %s ContainerSlots %u"(row.id, gm.itemLink(row.id), item.containerSlots));
         }
         else
@@ -1871,7 +1871,7 @@ Result handleSetAllRatingsCommand(GmCall gm, int rating)
 {
     auto target = gm.target;
     target.state.gmRatingBonus = rating;
-    target.state.refreshEquipmentStats(gm.self.env.worldData);
+    target.state.refreshEquipmentStats(gm.worldData);
     target.flushPlayerChanges();
     gm.ok(format!"Every combat rating of %s is %s%s by its own."(target.state.name,
         rating >= 0 ? "+" : "", rating));

@@ -70,9 +70,9 @@ SelectedUnit selectedUnit(GmCall gm)
         unit.player = gm.self;
     else
     {
-        unit.player = cast(Character) gm.self.map.find(guid);
+        unit.player = cast(Character) gm.map.find(guid);
         if (unit.player is null)
-            unit.creature = cast(Creature) gm.self.map.findObject(guid);
+            unit.creature = cast(Creature) gm.map.findObject(guid);
     }
     if (!unit.found)
         gm.fail("Select a player or creature first.");
@@ -84,12 +84,12 @@ SelectedUnit selectedUnit(GmCall gm)
 bool selectedPosition(GmCall gm, out Position at)
 {
     const guid = gm.self.state.values.get!UNIT_FIELD_TARGET;
-    at = gm.self.state.position;
+    at = gm.position;
     if (guid == 0)
         return true;
-    if (auto other = gm.self.map.find(guid))
+    if (auto other = gm.map.find(guid))
         at = other.state.position;
-    else if (auto object = gm.self.map.findObject(guid))
+    else if (auto object = gm.map.findObject(guid))
         at = object.position;
     else
     {
@@ -102,7 +102,7 @@ bool selectedPosition(GmCall gm, out Position at)
 /// The map's collision data; null after "Collision is not enabled." without vmaps.
 auto vmapTerrain(GmCall gm)
 {
-    auto terrain = gm.self.map.collision;
+    auto terrain = gm.map.collision;
     if (terrain is null || !terrain.hasVmaps)
     {
         gm.fail("Collision is not enabled.");
@@ -514,7 +514,7 @@ Result handleGetUint32ValueCommand(GmCall gm, uint index)
 /// The recall locations, in name order.
 GameTele[] recallLocations(GmCall gm)
 {
-    auto places = gm.self.env.worldData.teleports.dup;
+    auto places = gm.worldData.teleports.dup;
     places.sort!((a, b) => a.name < b.name);
     return places;
 }

@@ -28,8 +28,8 @@ GmRemote remoteRequest(GmCall gm, GmRemoteOp op, ulong target)
 {
     GmRemote request;
     request.op = op;
-    request.gm = gm.self.state.guid;
-    request.gmName = gm.self.state.name;
+    request.gm = gm.guid;
+    request.gmName = gm.name;
     request.target = target;
     return request;
 }
@@ -42,7 +42,7 @@ bool instanceElsewhere(GmCall gm, uint id, GmRemoteOp op, ulong target = 0)
 {
     if (gm.self.context.cluster.gmRemote is null || instanceHere(gm.self.context, id))
         return false;
-    const mapId = gm.self.env.worldDatabase.instanceMapOf(id);
+    const mapId = gm.database.instanceMapOf(id);
     if (mapId == uint.max)
         return false;
     const host = gm.self.dungeons.dungeonHost(mapId);

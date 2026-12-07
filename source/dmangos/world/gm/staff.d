@@ -32,14 +32,14 @@ import dmangos.clientversion : isTbc;
 /// A chat link to an item, in 1.12's link format.
 string itemLink(GmCall gm, uint entry)
 {
-    const item = entry in gm.self.env.worldData.items;
+    const item = entry in gm.worldData.items;
     return item is null ? format!"Item %s"(entry) : itemChatLink(entry, item.details.name, item.details.quality);
 }
 
 /// `message` as the configured announcement: tag, staff badge and author, in their colours.
 string announcement(GmCall gm, string message, bool onScreen)
 {
-    const config = gm.self.env.settings;
+    const config = gm.settings;
     string text = colored(announcementTint(config.announceTagColor), "[" ~ config.announceTag ~ "]");
     if (config.announceGmAdminTag)
     {
@@ -49,7 +49,7 @@ string announcement(GmCall gm, string message, bool onScreen)
     }
     if (onScreen ? config.nameInWAnnounce : config.nameInAnnounce)
     {
-        const name = gm.self.state.name;
+        const name = gm.name;
         const author = onScreen ? "[" ~ name ~ "]" : playerChatLink(name);
         text ~= colored(announcementTint(config.announceNameColor), author);
     }
@@ -109,7 +109,7 @@ bool setGmMode(GmCall gm, bool enabled)
     gm.self.state.gmTagOn = enabled;
     gm.self.state.setFlag(PlayerFlags.gm, enabled);
     gm.self.flushPlayerChanges();
-    gm.self.map.refreshVisibility(gm.self);
+    gm.map.refreshVisibility(gm.self);
     gm.ok(enabled ? "GM mode on. Your GM tag is visible." : "GM mode off. Your GM tag is hidden.");
     return true;
 }

@@ -70,7 +70,7 @@ auto questTarget(GmCall gm)
 /// The quest `questId`; null after "Quest ... was not found.".
 const(Quest)* knownQuest(GmCall gm, uint questId)
 {
-    const quest = gm.self.env.worldData.quests.quest(questId);
+    const quest = gm.worldData.quests.quest(questId);
     if (quest is null)
         gm.fail(format!"Quest %s was not found."(questId));
     return quest;
@@ -218,13 +218,13 @@ void questRelation(GmCall gm, uint questId, bool starts)
 {
     const word = starts ? "starter" : "finisher";
     const title = starts ? "Starter" : "Finisher";
-    const quests = &gm.self.env.worldData.quests;
+    const quests = &gm.worldData.quests;
     const creatureId = lowestEntryWith(starts ? quests.creatureStarts : quests.creatureEnds, questId);
     const objectId = lowestEntryWith(starts ? quests.gameObjectStarts : quests.gameObjectEnds, questId);
-    gm.self.showQuestRelation("creature", title, word, creatureId, creatureId in gm.self.env.worldData.creatureTemplates,
-        gm.self.env.worldData.creatureSpawns);
+    gm.self.showQuestRelation("creature", title, word, creatureId, creatureId in gm.worldData.creatureTemplates,
+        gm.worldData.creatureSpawns);
     gm.self.showQuestRelation("object", starts ? "starter" : title, word, objectId,
-        objectId in gm.self.env.worldData.gameObjectTemplates, gm.self.env.worldData.gameObjectSpawns);
+        objectId in gm.worldData.gameObjectTemplates, gm.worldData.gameObjectSpawns);
 }
 
 /// `questRelation`'s lines for one kind of giver: its entry, first spawn and name, or that there is none.
@@ -350,7 +350,7 @@ bool questRelationCommand(GmCall gm, uint questId, bool start, bool add)
     import std.algorithm.searching : countUntil;
 
     const guid = gm.self.state.values.get!UNIT_FIELD_TARGET;
-    auto creature = guid ? cast(Creature) gm.self.map.findObject(guid) : null;
+    auto creature = guid ? cast(Creature) gm.map.findObject(guid) : null;
     if (creature is null)
     {
         gm.fail("You must target an npc.");
@@ -361,7 +361,7 @@ bool questRelationCommand(GmCall gm, uint questId, bool start, bool add)
         gm.fail("Unit is not a valid quest giver.");
         return false;
     }
-    const quest = gm.self.env.worldData.quests.quest(questId);
+    const quest = gm.worldData.quests.quest(questId);
     if (quest is null)
     {
         gm.fail(add ? "Invalid quest selected, unable to add quest to the specified NPC."
@@ -369,7 +369,7 @@ bool questRelationCommand(GmCall gm, uint questId, bool start, bool add)
         return false;
     }
     const entry = creature.spawn.entry;
-    auto relations = start ? &gm.self.env.worldData.quests.creatureStarts : &gm.self.env.worldData.quests.creatureEnds;
+    auto relations = start ? &gm.worldData.quests.creatureStarts : &gm.worldData.quests.creatureEnds;
     auto list = &(*relations).require(entry, null);
     const known = (*list).canFind(questId);
     const which = start ? "starter" : "finisher";
@@ -380,7 +380,7 @@ bool questRelationCommand(GmCall gm, uint questId, bool start, bool add)
         else
         {
             *list ~= questId;
-            gm.self.env.worldDatabase.insertQuestRelation(start, entry, questId);
+            gm.database.insertQuestRelation(start, entry, questId);
         }
         gm.say(colored(ChatColor.green, format!"Added quest %s to NPC. "(which))
             ~ colored(ChatColor.sky, quest.title));
@@ -394,7 +394,7 @@ bool questRelationCommand(GmCall gm, uint questId, bool start, bool add)
         return false;
     }
     *list = (*list).remove((*list).countUntil(questId));
-    gm.self.env.worldDatabase.deleteQuestRelation(start, entry, questId);
+    gm.database.deleteQuestRelation(start, entry, questId);
     gm.say(colored(ChatColor.green, "Removed quest from NPC. ") ~ colored(ChatColor.sky, quest.title));
     gm.log(format!"deleted %s of quest %u [%s] to NPC %u [%s]"(which, quest.id, quest.title, entry,
         creature.template_.name));

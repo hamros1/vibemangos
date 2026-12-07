@@ -52,7 +52,7 @@ Result handleSendItemsCommand(GmCall gm, IdSource ids, WorldDatabase database, N
 
     if (count == 0)
         return Result.syntax;
-    const proto = item.entry in gm.self.env.worldData.items;
+    const proto = item.entry in gm.worldData.items;
     const stack = proto.stackable > 1 ? proto.stackable : 1;
     uint left = count, letters;
     while (left)
