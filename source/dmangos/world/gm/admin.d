@@ -248,8 +248,8 @@ Result handleReviveCommand(GmCall gm)
         target.death.spawnCorpseBones();
     }
     ref values = target.state.values;
-    values.set!UNIT_FIELD_HEALTH(values.get!UNIT_FIELD_MAXHEALTH);
-    values.set!UNIT_FIELD_POWER1(values.get!UNIT_FIELD_MAXPOWER1);
+    values.setHealth(values.maxHealth);
+    values.setMana(values.maxMana);
     values.set!UNIT_FIELD_POWER4(values.get!UNIT_FIELD_MAXPOWER4);
     target.flushPlayerChanges();
     if (target !is gm.self)
@@ -1520,11 +1520,11 @@ Result handleNpcInfoCommand(GmCall gm)
     ref const values = creature.values;
     gm.info("Showing creature info for " ~ creature.template_.name);
     gm.say(format!"GUID: %d"(cast(uint) creature.guid));
-    gm.say(format!"Faction: %d"(values.get!UNIT_FIELD_FACTIONTEMPLATE));
+    gm.say(format!"Faction: %d"(values.factionTemplate));
     gm.say(format!"NPCFlags: %d"(values.get!UNIT_NPC_FLAGS));
     gm.say(format!"DisplayID: %d"(values.get!UNIT_FIELD_DISPLAYID));
-    gm.say(format!"Health (cur/max): %d/%d"(values.get!UNIT_FIELD_HEALTH, values.get!UNIT_FIELD_MAXHEALTH));
-    gm.say(format!"Mana (cur/max): %d/%d"(values.get!UNIT_FIELD_POWER1, values.get!UNIT_FIELD_MAXPOWER1));
+    gm.say(format!"Health (cur/max): %d/%d"(values.health, values.maxHealth));
+    gm.say(format!"Mana (cur/max): %d/%d"(values.mana, values.maxMana));
     gm.say("Armor/Holy/Fire/Nature/Frost/Shadow/Arcane");
     gm.say(format!"%d/%d/%d/%d/%d/%d/%d"(values.get!UNIT_FIELD_RESISTANCES(0),
         values.get!UNIT_FIELD_RESISTANCES(1), values.get!UNIT_FIELD_RESISTANCES(2),

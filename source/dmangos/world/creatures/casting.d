@@ -225,30 +225,30 @@ mixin template CreatureCasting()
     }
 
     /// A player's spell hit it (its script hears of it).
-    void spellHitBy(ulong caster, uint spell, uint schoolMask, Map world)
+    void spellHitBy(ulong caster, uint spell, uint schoolMask, Map map)
     {
-        world_ = world;
+        world_ = map;
         raiseScript(SpellHit(EntityRef(caster), spell, schoolMask));
         if (script is null)
             return;
         script.spellHit(this, caster, spell, schoolMask);
     }
 
-    package(dmangos.world) void healedBy(uint spell, Map world)
+    package(dmangos.world) void healedBy(uint spell, Map map)
     {
         import dmangos.scripting.api : CreatureHealed;
 
         if (behaviour && scripts_.handles!CreatureHealed(behaviour))
         {
-            world_ = world;
+            world_ = map;
             raiseScript(CreatureHealed(spell));
         }
     }
 
     /// Its aura of `spell` from `caster` went (`Creature.loseAura`): its script hears of it.
-    void auraLost(ulong caster, uint spell, Map world)
+    void auraLost(ulong caster, uint spell, Map map)
     {
-        world_ = world;
+        world_ = map;
         // A charm's aura went: the charmer lets it go (`Unit::Uncharm`).
         if (me.petOwner == caster && caster)
             if (const info = lore.spellInfo(spell))
@@ -256,7 +256,7 @@ mixin template CreatureCasting()
                 {
                     const kind = info.casting.applyAuraName[i];
                     if (kind == AuraType.modCharm || kind == AuraType.modPossess || kind == AuraType.modPossessPet)
-                        if (auto charmer = world.unit(caster))
+                        if (auto charmer = map.unit(caster))
                             if (charmer.kind == imported!"dmangos.world.combat.unit".UnitKind.player)
                                 charmer.session.pets.endCharm();
                 }
@@ -264,13 +264,13 @@ mixin template CreatureCasting()
     }
 
     /// A player's text emote at it.
-    void receivedEmote(ulong player, uint textEmote, Map world)
+    void receivedEmote(ulong player, uint textEmote, Map map)
     {
         import dmangos.scripting.api : EmoteReceived;
 
         if (behaviour) // its script hears of it
         {
-            world_ = world;
+            world_ = map;
             raiseScript(EmoteReceived(EntityRef(player), textEmote));
         }
         if (script is null)
@@ -279,11 +279,11 @@ mixin template CreatureCasting()
     }
 
     /// `.castself` on a creature: it casts `spell` at itself.
-    void castFromCommand(const(SpellInfo)* spell, Map world)
+    void castFromCommand(const(SpellInfo)* spell, Map map)
     {
-        world_ = world;
+        world_ = map;
         castSpell(spell, me.guid, 0);
-        world.wake(me.guid);
+        map.wake(me.guid);
     }
 
     /// Whether it is casting a spell now.
@@ -626,22 +626,22 @@ mixin template CreatureCasting()
      * channelling visual would hold it busy for good), as CMaNGOS's `LoadCreatureAddon` adds them. One it has already
      * (brought by a handoff) is left.
      */
-    package void castAddonAuras(Map world, const(uint)[] ids)
+    package void castAddonAuras(Map map, const(uint)[] ids)
     {
         import dmangos.world.spells.auraapplication : applyAura;
         import dmangos.world.spells.ids : SpellEffect;
 
-        if (lore is null || world is null)
+        if (lore is null || map is null)
             return;
-        world_ = world;
-        auto caster = spellCaster(world);
+        world_ = map;
+        auto caster = spellCaster(map);
         foreach (id; ids)
             if (me.auras.find(id) is null)
                 if (const spell = lore.spellInfo(id))
                     foreach (i; 0 .. 3)
                         if (spell.effect[i] == SpellEffect.applyAura)
                         {
-                            applyAura(caster, spell, i, world.unitOf(me), 0);
+                            applyAura(caster, spell, i, map.unitOf(me), 0);
                             break;
                         }
     }
@@ -772,7 +772,7 @@ mixin template CreatureCasting()
                 restoringThreat = combatHandoffGraceMs;
             return true;
         }
-        int time = triggered ? 0 : cast(int)(castTime(*spell, lore.clientData, me.values.get!UNIT_FIELD_LEVEL)
+        int time = triggered ? 0 : cast(int)(castTime(*spell, lore.clientData, me.values.level)
             * me.auras.castTimeFactor()); // Curse of Tongues
         if (time > 0)
             if (auto owner = petModOwner()) // a pet's: its owner's talents (Improved Firebolt)
@@ -852,7 +852,7 @@ mixin template CreatureCasting()
      */
     private bool refusedByCrowdControl(const(SpellInfo)* spell)
     {
-        const flags = me.values.get!UNIT_FIELD_FLAGS;
+        const flags = me.values.unitFlags;
         if (flags & (UnitFlags.stunned | UnitFlags.fleeing | UnitFlags.confused))
             return true;
         return ((flags & UnitFlags.silenced) && spell.casting.preventionType == preventionSilence)
@@ -922,28 +922,28 @@ mixin template CreatureCasting()
      */
     private bool paysMana(const(SpellInfo)* spell)
     {
-        return spell.casting.powerType == 0 && (me.petOwner || me.values.get!UNIT_FIELD_MAXPOWER1 > 0);
+        return spell.casting.powerType == 0 && (me.petOwner || me.values.maxMana > 0);
     }
 
     /// Whether it pays the spell in focus: a hunter's pet (one with focus) and a focus spell (`PowerType` 2: Claw's 25).
     private bool paysFocus(const(SpellInfo)* spell)
     {
-        return spell.casting.powerType == 2 && me.petOwner && me.values.get!UNIT_FIELD_MAXPOWER1(2) > 0;
+        return spell.casting.powerType == 2 && me.petOwner && me.values.maxPower(2) > 0;
     }
 
     /// The spell's focus cost.
     private int focusCost(const(SpellInfo)* spell)
     {
-        const focus = me.values.get!UNIT_FIELD_MAXPOWER1(2);
-        return powerCost(*spell, me.values.get!UNIT_FIELD_LEVEL, focus, me.values.get!UNIT_FIELD_MAXHEALTH, focus);
+        const focus = me.values.maxPower(2);
+        return powerCost(*spell, me.values.level, focus, me.values.maxHealth, focus);
     }
 
     /// Whether it has the power the spell costs (mana, or a hunter pet's focus).
     private bool affords(const(SpellInfo)* spell)
     {
-        if (paysMana(spell) && manaCost(spell) > me.values.get!UNIT_FIELD_POWER1)
+        if (paysMana(spell) && manaCost(spell) > me.values.mana)
             return false;
-        return !paysFocus(spell) || focusCost(spell) <= me.values.get!UNIT_FIELD_POWER1(2);
+        return !paysFocus(spell) || focusCost(spell) <= me.values.power(2);
     }
 
     /// The spell's mana cost for it.
@@ -951,27 +951,27 @@ mixin template CreatureCasting()
     {
         import dmangos.world.creatures.senses : levelScaledCost, spellAttrScalesWithCreatureLevel;
 
-        const cost = powerCost(*spell, me.values.get!UNIT_FIELD_LEVEL, me.values.get!UNIT_FIELD_MAXPOWER1,
-            me.values.get!UNIT_FIELD_MAXHEALTH, me.values.get!UNIT_FIELD_MAXPOWER1);
+        const cost = powerCost(*spell, me.values.level, me.values.maxMana,
+            me.values.maxHealth, me.values.maxMana);
         if (!(spell.attributes & spellAttrScalesWithCreatureLevel))
             return cost;
         // 2.4.3 and 3.3.5a: by the client's gtNPCManaCostScaler
         if (lore.clientData.tables.npcManaCostScaler.length)
-            return lore.clientData.tables.npcManaCost(cost, spell.spellLevel, me.values.get!UNIT_FIELD_LEVEL);
-        return levelScaledCost(cost, spell.spellLevel, me.values.get!UNIT_FIELD_LEVEL);
+            return lore.clientData.tables.npcManaCost(cost, spell.spellLevel, me.values.level);
+        return levelScaledCost(cost, spell.spellLevel, me.values.level);
     }
 
     private void spendSpellMana(const(SpellInfo)* spell)
     {
         if (paysFocus(spell))
         {
-            const cost = focusCost(spell), focus = me.values.get!UNIT_FIELD_POWER1(2);
-            me.values.set!UNIT_FIELD_POWER1(2, cost >= focus ? 0 : focus - cost);
+            const cost = focusCost(spell), focus = me.values.power(2);
+            me.values.setPower(2, cost >= focus ? 0 : focus - cost);
         }
         if (!paysMana(spell))
             return;
-        const cost = manaCost(spell), mana = me.values.get!UNIT_FIELD_POWER1;
-        me.values.set!UNIT_FIELD_POWER1(cost >= mana ? 0 : mana - cost);
+        const cost = manaCost(spell), mana = me.values.mana;
+        me.values.setMana(cost >= mana ? 0 : mana - cost);
         if (cost)
             manaUsedAgo = 0; // the five seconds without mana coming back begin (`regenerate`)
     }
@@ -1809,12 +1809,12 @@ mixin template CreatureCasting()
     // Instant effects of a creature-owned trap originate at the trap, even if its owner moved.
     private imported!"std.typecons".Nullable!Position trapOrigin;
 
-    package(dmangos.world) void springTrap(Map world, uint spell, ulong target, Position at)
+    package(dmangos.world) void springTrap(Map map, uint spell, ulong target, Position at)
     {
         auto previous = trapOrigin;
         trapOrigin = at;
         scope(exit) trapOrigin = previous;
-        castFor(world,spell,target,true);
+        castFor(map,spell,target,true);
     }
 
     private bool sendCreatureAreaEffects(const(SpellInfo)* spell, ulong target, bool triggered, bool auraAbsent)
@@ -1861,13 +1861,13 @@ mixin template CreatureCasting()
     }
     /// It as a spell's caster (`dmangos.world.spells.caster`): its map is the world's only `Map`, its lore the
     /// `WorldContext`.
-    package(dmangos.world) imported!"dmangos.world.spells.caster".Caster spellCaster(Map world = null)
+    package(dmangos.world) imported!"dmangos.world.spells.caster".Caster spellCaster(Map map = null)
     {
         import dmangos.world.spells.caster : Caster;
         import dmangos.world.core.context : WorldContext;
 
-        if (world !is null)
-            world_ = world;
+        if (map !is null)
+            world_ = map;
         return Caster.of(me, world_, lore);
     }
 
@@ -1878,7 +1878,7 @@ mixin template CreatureCasting()
      */
     package(dmangos.world) int effectAmount(const(SpellInfo)* spell, size_t i)
     {
-        int value = levelScaled(spell, i, effectValue(*spell, i, me.values.get!UNIT_FIELD_LEVEL, uniform01(world_.random)));
+        int value = levelScaled(spell, i, effectValue(*spell, i, me.values.level, uniform01(world_.random)));
         if (auto owner = petModOwner())
             value = owner.petAuras.effectMod(spell, i, value, me);
         else if (me.totemOwner)
@@ -1969,7 +1969,7 @@ mixin template CreatureCasting()
     package(dmangos.world) void weaponSpellDamage(const(SpellInfo)* spell, size_t i, ulong guid, MeleeDamage d, int value)
     {
         auto target = world_.unit(guid);
-        const damage = creatureWeaponSpellDamage(spell.effect[i], d.damage, value, me.values.get!UNIT_FIELD_LEVEL,
+        const damage = creatureWeaponSpellDamage(spell.effect[i], d.damage, value, me.values.level,
             target ? target.fighter.armor : 0);
         spellDamageTo(spell, guid, damage, -1);
         if (auto other = world_.unit(guid))
@@ -2080,7 +2080,7 @@ mixin template CreatureCasting()
         if (demon && value <= 0)
             return;
         const count = (spell.effect[i] == SpellEffect.summonWild || demon) && value > 1 ? (value > 5 ? 5 : value) : 1;
-        const ms = demon ? 3_600_000 : duration(*spell, lore.clientData, me.values.get!UNIT_FIELD_LEVEL);
+        const ms = demon ? 3_600_000 : duration(*spell, lore.clientData, me.values.level);
         auto victim = world_.unit(currentVictim);
         bool placed;
         Position place;
@@ -2146,13 +2146,13 @@ mixin template CreatureCasting()
             : ms > 0 ? TempSpawnType.timedOutOfCombatOrDead : TempSpawnType.dead;
         auto summoned = lore.summon(world_, entry, at, lifetime, ms > 0 ? ms : 0, me.guid);
         if (summoned is null) return;
-        if (demon) summoned.values.set!UNIT_FIELD_LEVEL(me.values.get!UNIT_FIELD_LEVEL);
+        if (demon) summoned.values.setLevel(me.values.level);
         if (totem)
         {
             summoned.scriptRooted = true;
             summoned.ai.hostMelee(false);
         }
-        if (victim && !(summoned.values.get!UNIT_FIELD_FLAGS & UnitFlags.uninteractible))
+        if (victim && !(summoned.values.unitFlags & UnitFlags.uninteractible))
             summoned.ai.attackStart(victim, world_);
     }
 
@@ -2325,7 +2325,7 @@ mixin template CreatureCasting()
         if (fleeTimer <= 0)
         {
             fleeTimer = 0;
-            me.values.set!UNIT_FIELD_FLAGS(me.values.get!UNIT_FIELD_FLAGS & ~UnitFlags.fleeing);
+            me.values.removeFlags!UNIT_FIELD_FLAGS(UnitFlags.fleeing);
             world_.flushCreature(me);
             if (!me.spline.finalized)
                 stopMoving(me, world_);
@@ -2362,15 +2362,15 @@ mixin template CreatureCasting()
     /// See `Scripted`.
     uint healthPercent()
     {
-        const maximum = me.values.get!UNIT_FIELD_MAXHEALTH;
-        return maximum ? cast(uint)(ulong(me.values.get!UNIT_FIELD_HEALTH) * 100 / maximum) : 0;
+        const maximum = me.values.maxHealth;
+        return maximum ? cast(uint)(ulong(me.values.health) * 100 / maximum) : 0;
     }
 
     /// ditto
     uint manaPercent()
     {
-        const maximum = me.values.get!UNIT_FIELD_MAXPOWER1;
-        return maximum ? cast(uint)(ulong(me.values.get!UNIT_FIELD_POWER1) * 100 / maximum) : 0;
+        const maximum = me.values.maxMana;
+        return maximum ? cast(uint)(ulong(me.values.mana) * 100 / maximum) : 0;
     }
 
     /// ditto
@@ -2447,7 +2447,7 @@ mixin template CreatureCasting()
         uint mostMissing;
         void consider(UnitRef target, const ref imported!"dmangos.world.objects".UpdateValues fields)
         {
-            const maximum = fields.get!UNIT_FIELD_MAXHEALTH, health = fields.get!UNIT_FIELD_HEALTH;
+            const maximum = fields.maxHealth, health = fields.health;
             if (!health || health >= maximum)
                 return;
             const missing = maximum - health;
@@ -2472,7 +2472,7 @@ mixin template CreatureCasting()
             if (auto map = world_)
                 foreach (object; map.objectsNear(me.position, radius))
                     if (auto copy = cast(Replica) object)
-                        if (copy.fields.type == TypeId.unit && (copy.fields.get!UNIT_FIELD_FLAGS & UnitFlags.inCombat))
+                        if (copy.fields.type == TypeId.unit && (copy.fields.unitFlags & UnitFlags.inCombat))
                             consider(UnitRef.observed(copy, map), copy.fieldsOf());
         return best;
     }
@@ -2489,7 +2489,7 @@ mixin template CreatureCasting()
         auto who = target == me.guid ? me : world_.creatureAt(target);
         if (who is null)
             return;
-        const now = who.values.get!UNIT_FIELD_FLAGS;
+        const now = who.values.unitFlags;
         who.values.set!UNIT_FIELD_FLAGS(set ? now | flags : now & ~flags);
         world_.flushCreature(who);
     }
@@ -2573,7 +2573,7 @@ mixin template CreatureCasting()
         if (!me.alive)
             return;
         if (auto self = world_.unitOf(me))
-            self.spellHitBy(0, me.values.get!UNIT_FIELD_HEALTH);
+            self.spellHitBy(0, me.values.health);
     }
 
     /// ditto: in a dungeon copy, every living player in it joins its fight.
@@ -2682,7 +2682,7 @@ mixin template CreatureCasting()
     {
         const id = faction ? faction : me.template_.faction;
         me.factionTemplate = lore is null ? null : lore.clientData.factionTemplates.lookup(id);
-        me.values.set!UNIT_FIELD_FACTIONTEMPLATE(id);
+        me.values.setFactionTemplate(id);
         world_.flushCreature(me);
     }
 
@@ -2743,11 +2743,11 @@ mixin template CreatureCasting()
     }
 
     /// Another creature's AI event, for its script.
-    void aiEventFrom(uint type, Creature sender, ulong invoker, Map world)
+    void aiEventFrom(uint type, Creature sender, ulong invoker, Map map)
     {
         if (script is null)
             return;
-        world_ = world;
+        world_ = map;
         script.aiEventReceived(this, type, sender.guid, sender.template_.entry, invoker);
     }
 
@@ -2902,7 +2902,7 @@ mixin template CreatureCasting()
             return false;
         interruptCast();
         fleeTimer = ms;
-        me.values.set!UNIT_FIELD_FLAGS(me.values.get!UNIT_FIELD_FLAGS | UnitFlags.fleeing);
+        me.values.addFlags!UNIT_FIELD_FLAGS(UnitFlags.fleeing);
         world_.flushCreature(me);
         if (!me.spline.finalized)
             stopMoving(me, world_);
@@ -3039,18 +3039,18 @@ unittest
     auto map = context.map(0);
     auto keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
     enum uint players = 1, monsters = 8;
-    const humans = anduin.session.state.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+    const humans = anduin.session.state.values.factionTemplate;
     context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
         [[humans, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, monsters, 0, players, 0, 0, 0,
         0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
     keeper.factionTemplate = context.client.factionTemplates.lookup(14);
-    keeper.values.set!UNIT_FIELD_LEVEL(1u);
+    keeper.values.setLevel(1u);
     keeper.values.set!UNIT_FIELD_MINDAMAGE(1.0f);
     keeper.values.set!UNIT_FIELD_MAXDAMAGE(1.0f);
-    keeper.values.set!UNIT_FIELD_MAXHEALTH(500u);
-    keeper.values.set!UNIT_FIELD_HEALTH(500u);
-    keeper.values.set!UNIT_FIELD_MAXPOWER1(120u);
-    keeper.values.set!UNIT_FIELD_POWER1(120u);
+    keeper.values.setMaxHealth(500u);
+    keeper.values.setHealth(500u);
+    keeper.values.setMaxMana(120u);
+    keeper.values.setMana(120u);
 
     // On aggro: the yell and the bolt; every 5 s in combat the rot; below 50% the mend, once.
     EventAiEvent aggro = {id: 1, type: EventType.aggro, chance: 100};
@@ -3078,15 +3078,15 @@ unittest
     got ~= anduin.read();
     assert(opcodesOf(got).canFind(Opcode.SMSG_MESSAGECHAT), "the yell");
     assert(opcodesOf(got).canFind(Opcode.SMSG_SPELL_START) && keeper.ai.castingNow, "the bolt begins");
-    const health = me.values.get!UNIT_FIELD_HEALTH;
+    const health = me.values.health;
     tick(1000);
-    assert(keeper.ai.castingNow && me.values.get!UNIT_FIELD_HEALTH == health, "not yet");
+    assert(keeper.ai.castingNow && me.values.health == health, "not yet");
     tick(600);
     got = anduin.read();
     assert(opcodesOf(got).canFind(Opcode.SMSG_SPELL_GO) && opcodesOf(got).canFind(Opcode.SMSG_SPELLNONMELEEDAMAGELOG));
     assert(!keeper.ai.castingNow);
-    assert(keeper.values.get!UNIT_FIELD_POWER1 == 70, "its mana spent");
-    assert(me.values.get!UNIT_FIELD_HEALTH < health, "the bolt hurt");
+    assert(keeper.values.mana == 70, "its mana spent");
+    assert(me.values.health < health, "the bolt hurt");
 
     // The rot after two seconds, ticking on the player.
     foreach (_; 0 .. 4)
@@ -3098,17 +3098,17 @@ unittest
     assert(opcodesOf(anduin.read()).count(Opcode.SMSG_PERIODICAURALOG) >= 2, "it ticks");
 
     // Below half: it heals itself, once.
-    keeper.values.set!UNIT_FIELD_HEALTH(200u);
+    keeper.values.setHealth(200u);
     tick(500);
     tick(500);
-    assert(keeper.values.get!UNIT_FIELD_HEALTH >= 400 - 50, "the mend");
-    keeper.values.set!UNIT_FIELD_HEALTH(200u);
+    assert(keeper.values.health >= 400 - 50, "the mend");
+    keeper.values.setHealth(200u);
     foreach (_; 0 .. 4)
         tick(500);
-    assert(keeper.values.get!UNIT_FIELD_HEALTH < 300, "not again");
+    assert(keeper.values.health < 300, "not again");
 
     // Out of mana, no bolt: 70 left, 50 a bolt.
-    keeper.values.set!UNIT_FIELD_POWER1(10u);
+    keeper.values.setMana(10u);
     assert(!keeper.ai.castSpell(context.worldData.spells.spell(bolt), me.guid, 0), "out of mana");
 
     // A bolt begun, and the player's interrupt (Pummel's effect): it stops.
@@ -3116,7 +3116,7 @@ unittest
     import dmangos.world.character.player : Player;
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
-    keeper.values.set!UNIT_FIELD_POWER1(120u);
+    keeper.values.setMana(120u);
     assert(keeper.ai.castSpell(context.worldData.spells.spell(bolt), me.guid, 0) && keeper.ai.castingNow);
     enum uint pummel = 95011;
     context.worldData.spells.byId[pummel] = testSpell(pummel, 68, 6, 0);
@@ -3140,8 +3140,8 @@ unittest
     // A friend in the fight, badly hurt: healed (`EVENT_T_FRIENDLY_HP`, cast at the event's own target).
     auto trainer = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureTrainer, trainerSpawn));
     trainer.factionTemplate = keeper.factionTemplate;
-    trainer.values.set!UNIT_FIELD_MAXHEALTH(500u);
-    trainer.values.set!UNIT_FIELD_HEALTH(100u);
+    trainer.values.setMaxHealth(500u);
+    trainer.values.setHealth(100u);
     trainer.ai.attackedBy(anduin.session.character.unit, map);
     enum uint mendOther = 95012;
     context.worldData.spells.byId[mendOther] = testSpell(mendOther, 10, 21, 200);
@@ -3151,10 +3151,10 @@ unittest
     friendly.actions[0] = EventAiAction(ActionType.castSpell, [mendOther, EventTarget.eventSpecific, 0]);
     auto healing = [friendly];
     keeper.ai.setScript(healing, context.worldData.eventAi);
-    keeper.values.set!UNIT_FIELD_HEALTH(keeper.values.get!UNIT_FIELD_MAXHEALTH); // only the friend hurt
+    keeper.values.setHealth(keeper.values.maxHealth); // only the friend hurt
     assert(keeper.ai.inCombat && trainer.ai.inCombat);
     tick(600);
-    assert(trainer.values.get!UNIT_FIELD_HEALTH == 300, "the friend healed");
+    assert(trainer.values.health == 300, "the friend healed");
 }
 
 /// A spell list: in a fight the creature casts its list's spell at its victim, and again after its repeat time.
@@ -3196,15 +3196,15 @@ unittest
     auto map = context.map(0);
     auto keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
     enum uint players = 1, monsters = 8;
-    const humans = anduin.session.state.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+    const humans = anduin.session.state.values.factionTemplate;
     context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
         [[humans, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, monsters, 0, players, 0, 0, 0,
         0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
     keeper.factionTemplate = context.client.factionTemplates.lookup(14);
     keeper.values.set!UNIT_FIELD_MINDAMAGE(0.0f);
     keeper.values.set!UNIT_FIELD_MAXDAMAGE(0.0f);
-    keeper.values.set!UNIT_FIELD_MAXHEALTH(5000u);
-    keeper.values.set!UNIT_FIELD_HEALTH(5000u);
+    keeper.values.setMaxHealth(5000u);
+    keeper.values.setHealth(5000u);
     void tick(int ms)
     {
         now += ms.msecs;
@@ -3317,12 +3317,12 @@ unittest
     auto map = context.map(0);
     auto keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
     enum uint players = 1, monsters = 8;
-    const humans = anduin.session.state.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+    const humans = anduin.session.state.values.factionTemplate;
     context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
         [[humans, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, monsters, 0, players, 0, 0, 0,
         0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
     keeper.factionTemplate = context.client.factionTemplates.lookup(14);
-    keeper.values.set!UNIT_FIELD_LEVEL(1u); // the player's level: the usual chances to miss and dodge
+    keeper.values.setLevel(1u); // the player's level: the usual chances to miss and dodge
     keeper.ai.moveInLineOfSight(map.unit(anduin.session.state.guid), map);
 
     enum tries = 400;
@@ -3371,21 +3371,21 @@ unittest
     auto keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
     enum uint players = 1, monsters = 8;
     auto me = anduin.session.character.state;
-    const humans = me.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+    const humans = me.values.factionTemplate;
     context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
         [[humans, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, monsters, 0, players, 0, 0, 0,
         0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
     keeper.factionTemplate = context.client.factionTemplates.lookup(14);
-    me.values.set!UNIT_FIELD_MAXHEALTH(5000u);
-    me.values.set!UNIT_FIELD_HEALTH(5000u);
+    me.values.setMaxHealth(5000u);
+    me.values.setHealth(5000u);
 
     keeper.ai.moveInLineOfSight(map.unit(me.guid), map);
     auto custom = CustomValues.first(321);
     custom.alwaysHits = true;
     assert(keeper.ai.castSpell(bolt in context.worldData.spells.byId, me.guid, 0, custom));
-    const before = me.values.get!UNIT_FIELD_HEALTH;
+    const before = me.values.health;
     keeper.ai.update(map, 1600);
-    const taken = before - me.values.get!UNIT_FIELD_HEALTH;
+    const taken = before - me.values.health;
     assert(taken >= 100, "the custom 321 (less what is resisted), not the spell's 10 (and a swing)");
 }
 
@@ -3431,7 +3431,7 @@ unittest
     auto map = context.map(0);
     auto keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
     enum uint players = 1, monsters = 8;
-    const humans = anduin.session.state.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+    const humans = anduin.session.state.values.factionTemplate;
     context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
         [[humans, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, monsters, 0, players, 0, 0, 0,
         0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
@@ -3465,10 +3465,10 @@ unittest
 
     alias Power = imported!"dmangos.world.core.defines".Power;
     anduin.session.character.state.modifyPower(Power.rage, 200);
-    const rage = me.values.get!UNIT_FIELD_POWER1(Power.rage);
+    const rage = me.values.power(Power.rage);
     assert(rage >= 50);
     assert(keeper.ai.castSpell(context.worldData.spells.spell(drain), me.guid, 0));
-    assert(me.values.get!UNIT_FIELD_POWER1(Power.rage) == rage - 50, "50 of its rage drained");
+    assert(me.values.power(Power.rage) == rage - 50, "50 of its rage drained");
 }
 
 /// A critter (`NO_MELEE_FLEE`): it never swings; attacked by a player it runs for 30 seconds, then gives up the fight.
@@ -3494,12 +3494,12 @@ unittest
     anduin.write(Opcode.CMSG_ATTACKSWING, ClientGuid(innkeeper));
     anduin.session.update(50.msecs);
     assert(critter.ai.inCombat && critter.ai.fleeingAtLowHealth, "running");
-    assert(critter.values.get!UNIT_FIELD_FLAGS & UnitFlags.fleeing);
+    assert(critter.values.unitFlags & UnitFlags.fleeing);
     foreach (_; 0 .. 31)
     {
         now += 1.seconds;
         context.map(0).update(1000.msecs);
     }
-    assert(!critter.ai.fleeingAtLowHealth && !(critter.values.get!UNIT_FIELD_FLAGS & UnitFlags.fleeing));
+    assert(!critter.ai.fleeingAtLowHealth && !(critter.values.unitFlags & UnitFlags.fleeing));
     assert(!critter.ai.inCombat || critter.ai.runningHome, "it gave up the fight");
 }

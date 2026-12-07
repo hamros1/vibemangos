@@ -43,11 +43,11 @@ private void maladaar(WorldData d, ClientData c, bool heroic)
     p.waitUntil(() => p.log.casts.get(37335, 0) > 0, 15, "the warrior copy uses its Mortal Strike list");
     auto victim = p.players[1].character.state.auras.find(32346) ? p.players[1] : p.players[2];
     assert(victim.character.state.auras.find(32346));
-    p.hit(copy, copy.values.get!UNIT_FIELD_HEALTH);
+    p.hit(copy, copy.values.health);
     p.waitUntil(() => !victim.character.state.auras.find(32346), 3, "killing the copy releases the stolen soul");
-    p.hit(boss, boss.values.get!UNIT_FIELD_HEALTH * (heroic ? 76 : 86) / 100);
+    p.hit(boss, boss.values.health * (heroic ? 76 : 86) / 100);
     p.waitUntil(() => p.mobs(18478).length == 1, 8, "one Avatar of the Martyred appears");
-    p.hit(boss, boss.values.get!UNIT_FIELD_HEALTH);
+    p.hit(boss, boss.values.health);
     p.waitUntil(() => p.mobs(19412).length == 1, 4, "D'ore is freed");
     assert(p.mobs(18478).length == 1, "the Avatar survives Maladaar");
     assert(p.world.dungeons.entryKilledInInstance(p.map.instanceId, 18373));

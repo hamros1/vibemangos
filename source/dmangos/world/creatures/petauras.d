@@ -163,7 +163,7 @@ final class PetAuras
             if (aura.caster == me.state.guid)
                 if (const given = env.worldData.pets.petAuraOf(aura.spell.id, pet.template_.entry))
                     passives ~= given;
-        const level = pet.values.get!UNIT_FIELD_LEVEL;
+        const level = pet.values.level;
         outdoorsWas = petOutdoors(pet);
         foreach (id; passives)
         {
@@ -392,7 +392,7 @@ final class PetAuras
         {
             if (auto had = pet.auras.find(id))
                 pet.auras.remove(had, pet.values);
-            castOnPet(pet, aura, pet.values.get!UNIT_FIELD_LEVEL);
+            castOnPet(pet, aura, pet.values.level);
             updatePetAreaAuras();
         }
         return true;

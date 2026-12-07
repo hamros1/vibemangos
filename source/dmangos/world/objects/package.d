@@ -331,6 +331,140 @@ struct UpdateValues
     }
 
     // -----------------------------------------------------------------------
+    // Flags: bits of an integer field, set and cleared by name
+    // -----------------------------------------------------------------------
+
+    /// Whether any of `bits` is set in `field` (`values.hasAnyFlag!UNIT_FIELD_FLAGS(UnitFlags.inCombat)`).
+    bool hasAnyFlag(UpdateFieldId field)(uint bits, size_t index = 0) const
+    {
+        static assert(rowOf!field.type == FieldType.int_ || rowOf!field.type == FieldType.bytes,
+            rowOf!field.name ~ " holds no flags");
+        return (get!field(index) & bits) != 0;
+    }
+
+    /// Sets `bits` in `field`, the other bits kept.
+    void addFlags(UpdateFieldId field)(uint bits, size_t index = 0)
+    {
+        static assert(rowOf!field.type == FieldType.int_ || rowOf!field.type == FieldType.bytes,
+            rowOf!field.name ~ " holds no flags");
+        set!field(index, get!field(index) | bits);
+    }
+
+    /// Clears `bits` in `field`, the other bits kept.
+    void removeFlags(UpdateFieldId field)(uint bits, size_t index = 0)
+    {
+        static assert(rowOf!field.type == FieldType.int_ || rowOf!field.type == FieldType.bytes,
+            rowOf!field.name ~ " holds no flags");
+        set!field(index, get!field(index) & ~bits);
+    }
+
+    // -----------------------------------------------------------------------
+    // A unit's fields game code reads most, by name (a creature's, a pet's or a player's values)
+    // -----------------------------------------------------------------------
+
+    /// The unit's health, and its most.
+    @property uint health() const
+    {
+        return get!UNIT_FIELD_HEALTH;
+    }
+
+    /// ditto
+    void setHealth(T)(T value)
+    {
+        set!UNIT_FIELD_HEALTH(value);
+    }
+
+    /// ditto
+    @property uint maxHealth() const
+    {
+        return get!UNIT_FIELD_MAXHEALTH;
+    }
+
+    /// ditto
+    void setMaxHealth(T)(T value)
+    {
+        set!UNIT_FIELD_MAXHEALTH(value);
+    }
+
+    /// The unit's power of kind `which` (`Power`: mana 0, rage 1, focus 2, energy 3, happiness 4), and its most.
+    uint power(size_t which) const
+    {
+        return get!UNIT_FIELD_POWER1(which);
+    }
+
+    /// ditto
+    void setPower(T)(size_t which, T value)
+    {
+        set!UNIT_FIELD_POWER1(which, value);
+    }
+
+    /// ditto
+    uint maxPower(size_t which) const
+    {
+        return get!UNIT_FIELD_MAXPOWER1(which);
+    }
+
+    /// ditto
+    void setMaxPower(T)(size_t which, T value)
+    {
+        set!UNIT_FIELD_MAXPOWER1(which, value);
+    }
+
+    /// The unit's mana (its first power), and its most.
+    @property uint mana() const
+    {
+        return get!UNIT_FIELD_POWER1;
+    }
+
+    /// ditto
+    void setMana(T)(T value)
+    {
+        set!UNIT_FIELD_POWER1(value);
+    }
+
+    /// ditto
+    @property uint maxMana() const
+    {
+        return get!UNIT_FIELD_MAXPOWER1;
+    }
+
+    /// ditto
+    void setMaxMana(T)(T value)
+    {
+        set!UNIT_FIELD_MAXPOWER1(value);
+    }
+
+    /// The unit's level.
+    @property uint level() const
+    {
+        return get!UNIT_FIELD_LEVEL;
+    }
+
+    /// ditto
+    void setLevel(T)(T value)
+    {
+        set!UNIT_FIELD_LEVEL(value);
+    }
+
+    /// The unit's faction template (`FactionTemplate.dbc`), which decides who is friend and foe.
+    @property uint factionTemplate() const
+    {
+        return get!UNIT_FIELD_FACTIONTEMPLATE;
+    }
+
+    /// ditto
+    void setFactionTemplate(T)(T value)
+    {
+        set!UNIT_FIELD_FACTIONTEMPLATE(value);
+    }
+
+    /// The unit's flags (`UnitFlags`): see `hasAnyFlag`, `addFlags` and `removeFlags` to change some.
+    @property uint unitFlags() const
+    {
+        return get!UNIT_FIELD_FLAGS;
+    }
+
+    // -----------------------------------------------------------------------
     // Raw slots, for the wire format and tests
     // -----------------------------------------------------------------------
 

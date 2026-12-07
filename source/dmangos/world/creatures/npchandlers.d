@@ -180,7 +180,7 @@ package(dmangos.world):
         // in 1.12 and 2.4.3). (Its reactions rule, none hostile either way, is the client's alone: the data's Taelan
         // Fordring gives "In Dreams" from a faction hostile to players, docs/RULES-AUDIT.md.)
         enum uint notSelectable = 0x02000000; // UNIT_FLAG_NOT_SELECTABLE
-        if (creature.npcValues.get!UNIT_FIELD_FLAGS & notSelectable)
+        if (creature.npcValues.hasAnyFlag!UNIT_FIELD_FLAGS(notSelectable))
             return null;
         // Close enough: the interaction distance plus both combat reaches.
         const a = me.state.position, b = creature.position;
@@ -375,9 +375,9 @@ package(dmangos.world):
         case GossipOption.trainer:
             return isTrainerOf(creature, false);
         case GossipOption.petitioner:
-            return (creature.npcValues.get!UNIT_NPC_FLAGS & NpcFlag.petitioner) != 0;
+            return creature.npcValues.hasAnyFlag!UNIT_NPC_FLAGS(NpcFlag.petitioner);
         case GossipOption.tabardDesigner:
-            return (creature.npcValues.get!UNIT_NPC_FLAGS & NpcFlag.tabardDesigner) != 0;
+            return creature.npcValues.hasAnyFlag!UNIT_NPC_FLAGS(NpcFlag.tabardDesigner);
         case GossipOption.battlefield:
             // Whether the battlemaster would talk to the player, without telling why not.
         {
@@ -840,7 +840,7 @@ package(dmangos.world):
             return;
         ServerTrainerList list;
         list.trainer = guid;
-        const discount = me.reputations.reputationPriceDiscount(trainer.npcValues.get!UNIT_FIELD_FACTIONTEMPLATE);
+        const discount = me.reputations.reputationPriceDiscount(trainer.npcValues.factionTemplate);
         const spellData = env.worldData.spells;
         foreach (ref trainerSpell; trainerSpells(trainer))
         {
@@ -913,7 +913,7 @@ package(dmangos.world):
         if (trainerSpellState(*found, trainerRequiredLevel(*found, fitLevel)) != TrainerSpellState.green)
             return;
         const money = me.state.values.get!PLAYER_FIELD_COINAGE;
-        const cost = cast(uint) floor(found.cost * me.reputations.reputationPriceDiscount(trainer.npcValues.get!UNIT_FIELD_FACTIONTEMPLATE));
+        const cost = cast(uint) floor(found.cost * me.reputations.reputationPriceDiscount(trainer.npcValues.factionTemplate));
         if (money < cost)
             return;
         me.state.values.set!PLAYER_FIELD_COINAGE(money - cost);
@@ -982,7 +982,7 @@ package(dmangos.world):
         StockRead[] reads;
         ServerListInventory list;
         list.vendor = guid;
-        const discount = me.reputations.reputationPriceDiscount(vendor.npcValues.get!UNIT_FIELD_FACTIONTEMPLATE);
+        const discount = me.reputations.reputationPriceDiscount(vendor.npcValues.factionTemplate);
         foreach (i, ref vendorItem; vendorItems(vendor))
         {
             const proto = vendorItem.item in env.worldData.items;

@@ -312,15 +312,15 @@ final class Pets
         const s = petStats(state.type, *t, level, env.worldData.pets.statsFor(statsEntry, level), classStats,
             minScale, minScaleLevel, maxScale, maxScaleLevel);
         ref v = creature.values;
-        v.set!UNIT_FIELD_LEVEL(level);
+        v.setLevel(level);
         state.base = s;
         if (state.type == PetType.hunter)
         {
-            v.set!UNIT_FIELD_MAXPOWER1(0, 0u);
-            v.set!UNIT_FIELD_POWER1(0, 0u);
+            v.setMaxPower(0, 0u);
+            v.setPower(0, 0u);
         }
-        v.set!UNIT_FIELD_MAXPOWER1(1, 0u); // no rage
-        v.set!UNIT_FIELD_POWER1(1, 0u);
+        v.setMaxPower(1, 0u); // no rage
+        v.setPower(1, 0u);
         if (s.scale > 0)
             v.set!OBJECT_FIELD_SCALE_X(s.scale);
         me.petAuras.refreshPassives(creature); // its family's passive auras and its owner's talents' (`dmangos.world.creatures.petauras`)
@@ -359,12 +359,12 @@ final class Pets
             v.set!UNIT_FIELD_NATIVEDISPLAYID(modelId);
         }
         // The owner's faction, and the flags of something a player controls.
-        const faction = me.state.values.get!UNIT_FIELD_FACTIONTEMPLATE;
-        v.set!UNIT_FIELD_FACTIONTEMPLATE(faction);
+        const faction = me.state.values.factionTemplate;
+        v.setFactionTemplate(faction);
         creature.factionTemplate = env.clientData.factionTemplates.lookup(faction);
         v.set!UNIT_NPC_FLAGS(0u);
         v.set!UNIT_DYNAMIC_FLAGS(0u);
-        uint flags = UnitFlags.playerControlled | (me.state.values.get!UNIT_FIELD_FLAGS & UnitFlags.pvp);
+        uint flags = UnitFlags.playerControlled | (me.state.values.unitFlags & UnitFlags.pvp);
         if (state.type == PetType.hunter)
             flags |= state.renamed ? unitFlagPetAbandon : unitFlagPetRename | unitFlagPetAbandon;
         v.set!UNIT_FIELD_FLAGS(flags);
@@ -381,10 +381,10 @@ final class Pets
         {
             // Focus, and happiness; its loyalty level.
             v.setByte!UNIT_FIELD_BYTES_0(3, cast(ubyte) 2);
-            v.set!UNIT_FIELD_MAXPOWER1(2, maxFocus);
-            v.set!UNIT_FIELD_POWER1(2, focus > maxFocus ? maxFocus : focus);
-            v.set!UNIT_FIELD_MAXPOWER1(4, maxHappiness);
-            v.set!UNIT_FIELD_POWER1(4, state.happiness > maxHappiness ? maxHappiness : state.happiness);
+            v.setMaxPower(2, maxFocus);
+            v.setPower(2, focus > maxFocus ? maxFocus : focus);
+            v.setMaxPower(4, maxHappiness);
+            v.setPower(4, state.happiness > maxHappiness ? maxHappiness : state.happiness);
             v.setByte!UNIT_FIELD_BYTES_1(1, cast(ubyte) state.loyalty);
         }
         else
@@ -395,13 +395,13 @@ final class Pets
         setLevel(creature, level, true);
         if (health)
         {
-            const most = v.get!UNIT_FIELD_MAXHEALTH;
-            v.set!UNIT_FIELD_HEALTH(health > most ? most : health);
+            const most = v.maxHealth;
+            v.setHealth(health > most ? most : health);
         }
         if (state.type != PetType.hunter && (mana || restoreMana))
         {
-            const most = v.get!UNIT_FIELD_MAXPOWER1(0);
-            v.set!UNIT_FIELD_POWER1(0, mana > most ? most : mana);
+            const most = v.maxPower(0);
+            v.setPower(0, mana > most ? most : mana);
         }
         creature.ai.react = react;
         if (state.createdBySpell == spellSummonImp)
@@ -467,8 +467,8 @@ final class Pets
             restoreAurasAndCooldowns(savedAuras, savedCooldowns);
         if (r.health == 0 && healthPercent)
         {
-            const most = creature.values.get!UNIT_FIELD_MAXHEALTH;
-            creature.values.set!UNIT_FIELD_HEALTH(cast(uint)(ulong(most) * healthPercent / 100 > 0
+            const most = creature.values.maxHealth;
+            creature.values.setHealth(cast(uint)(ulong(most) * healthPercent / 100 > 0
                 ? ulong(most) * healthPercent / 100 : 1));
             me.map.flushObjectChanges(creature);
         }
@@ -490,11 +490,11 @@ final class Pets
         if (slot == PetSlot.current && !pet_.alive)
             slot = PetSlot.notInSlot;
         ref v = pet_.values;
-        const power = state.type == PetType.hunter ? v.get!UNIT_FIELD_POWER1(2) : v.get!UNIT_FIELD_POWER1(0);
+        const power = state.type == PetType.hunter ? v.power(2) : v.power(0);
         if (state.type == PetType.hunter)
-            state.happiness = v.get!UNIT_FIELD_POWER1(4);
-        auto r = state.record(pet_.template_.entry, v.get!UNIT_FIELD_NATIVEDISPLAYID, v.get!UNIT_FIELD_LEVEL,
-            v.get!UNIT_FIELD_PETEXPERIENCE, pet_.ai.react, pet_.alive ? v.get!UNIT_FIELD_HEALTH : 0, power, slot,
+            state.happiness = v.power(4);
+        auto r = state.record(pet_.template_.entry, v.get!UNIT_FIELD_NATIVEDISPLAYID, v.level,
+            v.get!UNIT_FIELD_PETEXPERIENCE, pet_.ai.react, pet_.alive ? v.health : 0, power, slot,
             env.unixTime);
         if (reconcileSlots)
             foreach (other; savedPets())
@@ -546,7 +546,7 @@ final class Pets
             const spell = env.worldData.spells.spell(row.spell);
             if (spell is null || row.remaining == 0)
                 continue;
-            auto aura = makeAura(spell, row.caster, pet_.values.get!UNIT_FIELD_LEVEL, row.maxDuration,
+            auto aura = makeAura(spell, row.caster, pet_.values.level, row.maxDuration,
                 Aura.savedPositive(*spell, row.effectMask), row.amount);
             aura.duration = row.remaining;
             if (row.charges)
@@ -887,7 +887,7 @@ final class Pets
                 return SpellCastResult.lowCastLevel;
         if (!info.isPassive && !hasPetSkillSlot(state, spell))
             return SpellCastResult.tooManySkills;
-        if (info.spellLevel > pet_.values.get!UNIT_FIELD_LEVEL)
+        if (info.spellLevel > pet_.values.level)
             return SpellCastResult.lowLevel;
         const cost = trainingCost(state, spell);
         if (cost < 0 || (cost != 0 && state.trainingPoints - cost < 0))
@@ -919,7 +919,7 @@ final class Pets
             auto target = cast(Creature) me.map.findObject(targets.unit);
             if (target is null)
                 return SpellCastResult.badImplicitTargets;
-            if (target.values.get!UNIT_FIELD_LEVEL > me.state.level)
+            if (target.values.level > me.state.level)
                 return SpellCastResult.highLevel;
         }
         foreach (i; 0 .. 3)
@@ -1018,7 +1018,7 @@ final class Pets
             return sendTameFailure(PetTameFailure.unitsCantTame);
         if (beast.petOwner)
             return sendTameFailure(PetTameFailure.creatureAlreadyOwned);
-        if (beast.values.get!UNIT_FIELD_LEVEL > me.state.level && !gm)
+        if (beast.values.level > me.state.level && !gm)
             return sendTameFailure(PetTameFailure.tooHighLevel);
         if (!isTameable(*beast.template_))
             return sendTameFailure(PetTameFailure.notTameable);
@@ -1044,8 +1044,8 @@ final class Pets
         state.loyalty = 1;
         state.loyaltyPoints = tamedLoyaltyPoints; // unhappy, it loses 20 every 12 s: some ten minutes before it rebels
         learnCreateSpells(state, beast.template_.entry);
-        const level = beast.values.get!UNIT_FIELD_LEVEL;
-        const health = beast.values.get!UNIT_FIELD_HEALTH, maxHealth = beast.values.get!UNIT_FIELD_MAXHEALTH;
+        const level = beast.values.level;
+        const health = beast.values.health, maxHealth = beast.values.maxHealth;
         const percent = maxHealth ? (ulong(health) * 100 + maxHealth - 1) / maxHealth : 100;
         const entry = beast.template_.entry, model = beast.values.get!UNIT_FIELD_DISPLAYID;
         // The beast goes, to come back after its respawn time; whoever it fought (the hunter, as it tamed it)
@@ -1056,8 +1056,8 @@ final class Pets
         auto creature = bring(state, entry, model, level, 0, ReactState.defensive, 0, 0);
         if (creature is null)
             return sendTameFailure(PetTameFailure.internalError);
-        const most = creature.values.get!UNIT_FIELD_MAXHEALTH;
-        creature.values.set!UNIT_FIELD_HEALTH(cast(uint)(ulong(most) * percent / 100 > 0 ? ulong(most) * percent / 100 : 1));
+        const most = creature.values.maxHealth;
+        creature.values.setHealth(cast(uint)(ulong(most) * percent / 100 > 0 ? ulong(most) * percent / 100 : 1));
         me.map.flushObjectChanges(creature);
         write(PetSlot.current);
     }
@@ -1197,7 +1197,7 @@ final class Pets
         charmSpell = spell is null ? 0 : spell.id;
         possessing = true;
         possessedPlayer = victim;
-        victim.crowdControl.possessedBy(me.state.guid, me.state.values.get!UNIT_FIELD_FACTIONTEMPLATE);
+        victim.crowdControl.possessedBy(me.state.guid, me.state.values.factionTemplate);
         victim.state.values.set!UNIT_FIELD_CHARMEDBY(me.state.guid);
         me.state.values.set!UNIT_FIELD_CHARM(victim.state.guid);
         victim.flushPlayerChanges();
@@ -1267,8 +1267,8 @@ final class Pets
         possessing = possess;
         if (!ownPet)
         {
-            charmedFaction = creature.values.get!UNIT_FIELD_FACTIONTEMPLATE;
-            charmedFlags = creature.values.get!UNIT_FIELD_FLAGS;
+            charmedFaction = creature.values.factionTemplate;
+            charmedFlags = creature.values.unitFlags;
             charmedReaction = creature.ai.react;
             creature.ai.dropThreat(me.map);
             creature.ai.petStopAttack(me.map);
@@ -1292,11 +1292,11 @@ final class Pets
             creature.petOwner = me.state.guid;
             creature.petData = state;
             creature.charmSequence = ids.nextGameplaySequence();
-            const faction = me.state.values.get!UNIT_FIELD_FACTIONTEMPLATE;
-            creature.values.set!UNIT_FIELD_FACTIONTEMPLATE(faction);
+            const faction = me.state.values.factionTemplate;
+            creature.values.setFactionTemplate(faction);
             creature.factionTemplate = env.clientData.factionTemplates.lookup(faction);
             creature.values.set!UNIT_FIELD_FLAGS((charmedFlags & ~UnitFlags.pvp) | UnitFlags.playerControlled
-                | (me.state.values.get!UNIT_FIELD_FLAGS & UnitFlags.pvp));
+                | (me.state.values.unitFlags & UnitFlags.pvp));
             creature.controllerPlayerFlags = me.state.values.get!PLAYER_FLAGS;
             imported!"dmangos.world.combat.relations".mirrorPvpByte(creature.values, creature.controllerPlayerFlags);
             creature.ai.react = ReactState.defensive;
@@ -1334,7 +1334,7 @@ final class Pets
                 creature.ai.petStopAttack(me.map);
             creature.petOwner = 0;
             creature.petData = null;
-            creature.values.set!UNIT_FIELD_FACTIONTEMPLATE(charmedFaction);
+            creature.values.setFactionTemplate(charmedFaction);
             creature.factionTemplate = env.clientData.factionTemplates.lookup(charmedFaction);
             creature.values.set!UNIT_FIELD_FLAGS(charmedFlags & ~UnitFlags.playerControlled);
             if (creature.ai !is null)
@@ -1392,8 +1392,8 @@ final class Pets
         if (const entry = env.clientData.maps.lookup(me.map.id))
             if (!entry.isBattleground)
             {
-                const now = pet_.values.get!UNIT_FIELD_POWER1(4);
-                pet_.values.set!UNIT_FIELD_POWER1(4, now > happinessLevel ? now - happinessLevel : 0u);
+                const now = pet_.values.power(4);
+                pet_.values.setPower(4, now > happinessLevel ? now - happinessLevel : 0u);
             }
         pet_.corpseTimer = petCorpseMs;
         write(PetSlot.notInSlot);
@@ -1432,7 +1432,7 @@ final class Pets
         if (pet_ is null || !pet_.alive || petState().type != PetType.hunter || xp == 0)
             return;
         ref v = pet_.values;
-        uint level = v.get!UNIT_FIELD_LEVEL;
+        uint level = v.level;
         const most = me.state.level < env.settings.maxPlayerLevel ? me.state.level : env.settings.maxPlayerLevel;
         if (level < most)
             levelsUp(xp, level, most);
@@ -1457,7 +1457,7 @@ final class Pets
 
         if (pet_ is null)
             return;
-        const xp = killGain(pet_.values.get!UNIT_FIELD_LEVEL, value) * share;
+        const xp = killGain(pet_.values.level, value) * share;
         gainsXp(cast(uint) round(halved ? xp * 0.5f + 1.0f : xp));
     }
 
@@ -1508,16 +1508,16 @@ final class Pets
             int loss = imported!"dmangos.clientversion".isWotlk ? 670 : (140 >> loyalty) * 125;
             if (pet_.ai !is null && pet_.ai.inCombat)
                 loss = loss * 3 / 2;
-            const now = pet_.values.get!UNIT_FIELD_POWER1(4);
-            pet_.values.set!UNIT_FIELD_POWER1(4, now > loss ? now - loss : 0u);
-            petState().happiness = pet_.values.get!UNIT_FIELD_POWER1(4);
+            const now = pet_.values.power(4);
+            pet_.values.setPower(4, now > loss ? now - loss : 0u);
+            petState().happiness = pet_.values.power(4);
             me.map.flushObjectChanges(pet_);
         }
         loyaltyTimerMs -= ms;
         if (loyaltyTimerMs <= 0)
         {
             loyaltyTimerMs += 12_000;
-            final switch (moodOf(pet_.values.get!UNIT_FIELD_POWER1(4)))
+            final switch (moodOf(pet_.values.power(4)))
             {
             case Happiness.happy:
                 modifyLoyalty(20);
@@ -1548,7 +1548,7 @@ final class Pets
         if (level >= 6 && state.loyaltyPoints + change > loyaltyToLevelUp[5])
             return;
         state.loyaltyPoints += change;
-        const petLevel = pet_.values.get!UNIT_FIELD_LEVEL;
+        const petLevel = pet_.values.level;
         if (state.loyaltyPoints < 0)
         {
             if (level > 1)
@@ -1632,7 +1632,7 @@ final class Pets
         auto food = me.state.inventory.byGuid(foodGuid);
         if (food is null || food.proto is null)
             return;
-        const benefit = foodBenefit(pet_.values.get!UNIT_FIELD_LEVEL, food.proto.details.itemLevel);
+        const benefit = foodBenefit(pet_.values.level, food.proto.details.itemLevel);
         if (benefit == 0)
             return;
         me.state.inventory.destroyCount(food.proto.entry, 1);
@@ -1646,7 +1646,7 @@ final class Pets
         if (pet_ is null || !pet_.alive)
             return;
         const level = me.state.level;
-        const petLevel = pet_.values.get!UNIT_FIELD_LEVEL;
+        const petLevel = pet_.values.level;
         if (petState().type == PetType.summon ? petLevel != level : petLevel > level)
         {
             setLevel(pet_, level, true);
@@ -2278,7 +2278,7 @@ final class Pets
         import dmangos.world.data.worlddata : toLowerName;
 
         auto pet = ownNamed(request.guid);
-        if (pet is null || !(pet.values.get!UNIT_FIELD_FLAGS & unitFlagPetRename))
+        if (pet is null || !(pet.values.unitFlags & unitFlagPetRename))
             return;
         auto state = petState();
         if (state.type != PetType.hunter)
@@ -2287,7 +2287,7 @@ final class Pets
             return me.deliver(imported!"dmangos.protocol.pet".petNameInvalid(request.name));
         state.name = request.name;
         state.renamed = true;
-        pet.values.set!UNIT_FIELD_FLAGS(pet.values.get!UNIT_FIELD_FLAGS & ~unitFlagPetRename);
+        pet.values.removeFlags!UNIT_FIELD_FLAGS(unitFlagPetRename);
         pet.values.set!UNIT_FIELD_PET_NAME_TIMESTAMP(cast(uint) env.unixTime);
         me.map.flushObjectChanges(pet);
         write(PetSlot.current);
@@ -2572,7 +2572,7 @@ final class Pets
             if (const info = env.worldData.spells.spell(s.spell))
                 if (!info.isPassive)
                     state.unlearn(s.spell);
-        state.trainingPoints = cast(int)(pet.values.get!UNIT_FIELD_LEVEL * (state.loyalty > 0 ? state.loyalty - 1 : 0));
+        state.trainingPoints = cast(int)(pet.values.level * (state.loyalty > 0 ? state.loyalty - 1 : 0));
         static if (!imported!"dmangos.clientversion".isWotlk) // (3.3.5a has no training points)
 
             pet.values.set!UNIT_TRAINING_POINTS(shownTrainingPoints(state));
@@ -2653,7 +2653,7 @@ final class Pets
         auto state = petState();
         auto rows = savedPets();
         if (pet_ !is null && pet_.alive && state.type == PetType.hunter)
-            list ~= StableEntry(state.number, pet_.template_.entry, pet_.values.get!UNIT_FIELD_LEVEL, state.name,
+            list ~= StableEntry(state.number, pet_.template_.entry, pet_.values.level, state.name,
                 state.loyalty, 1);
         else
             foreach (ref r; rows)
@@ -2830,13 +2830,13 @@ unittest
     priest.read();
     victim.read();
     auto caster = priest.session.character, held = victim.session.character;
-    held.state.values.set!UNIT_FIELD_FACTIONTEMPLATE(85u); // (an orc's)
+    held.state.values.setFactionTemplate(85u); // (an orc's)
     caster.pets.takePlayerPossession(held, null);
     assert(caster.pets.possessedPlayer is held && caster.pets.activeMover == held.state.guid);
     assert(held.crowdControl.playerPossessor == caster.state.guid && held.crowdControl.charmed);
     assert(held.state.values.get!UNIT_FIELD_CHARMEDBY == caster.state.guid
         && caster.state.values.get!UNIT_FIELD_CHARM == held.state.guid);
-    assert(held.state.values.get!UNIT_FIELD_FACTIONTEMPLATE == caster.state.values.get!UNIT_FIELD_FACTIONTEMPLATE);
+    assert(held.state.values.factionTemplate == caster.state.values.factionTemplate);
     assert(opcodesOf(priest.read()).canFind(Opcode.SMSG_CLIENT_CONTROL_UPDATE), "the caster's client takes it");
     assert(opcodesOf(victim.read()).canFind(Opcode.SMSG_CLIENT_CONTROL_UPDATE), "the victim's loses it");
 
@@ -2849,7 +2849,7 @@ unittest
 
     caster.pets.endCharm();
     assert(caster.pets.possessedPlayer is null && caster.pets.activeMover == 0 && !held.crowdControl.charmed);
-    assert(held.state.values.get!UNIT_FIELD_FACTIONTEMPLATE == 85 && held.state.values.get!UNIT_FIELD_CHARMEDBY == 0);
+    assert(held.state.values.factionTemplate == 85 && held.state.values.get!UNIT_FIELD_CHARMEDBY == 0);
     victim.write(Opcode.MSG_MOVE_HEARTBEAT, moveTo(Position(before.x + 10, before.y, before.z)));
     assert(held.state.position.x == before.x + 10, "its own again");
 }

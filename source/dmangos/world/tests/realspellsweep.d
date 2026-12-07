@@ -592,9 +592,9 @@ private struct Sweeper
             {
                 import dmangos.world.combat.unit : Blow, dealDamage;
 
-                dealDamage(UnitRef.of(me), map.unitOf(creature), creature.values.get!UNIT_FIELD_HEALTH, Blow.spell());
+                dealDamage(UnitRef.of(me), map.unitOf(creature), creature.values.health, Blow.spell());
                 creature.loot = null;
-                creature.values.set!UNIT_FIELD_FLAGS(creature.values.get!UNIT_FIELD_FLAGS | Creature.unitFlagSkinnable);
+                creature.values.addFlags!UNIT_FIELD_FLAGS(Creature.unitFlagSkinnable);
                 player.setSkill(creature.skinningSkill, 300, 300);
                 hero.read();
             }
@@ -645,7 +645,7 @@ private struct Sweeper
         if (s.casting.targetAuraState == healthless20Percent && enemy)
         {
             auto creature = map.creatureAt(enemy);
-            creature.values.set!UNIT_FIELD_HEALTH(creature.values.get!UNIT_FIELD_MAXHEALTH / 10);
+            creature.values.setHealth(creature.values.maxHealth / 10);
         }
         // Hurt where it heals; drained where it gives power.
         foreach (i; 0 .. 3)
@@ -658,11 +658,11 @@ private struct Sweeper
             with (SpellEffect) switch (s.effect[i])
             {
             case heal, healMaxHealth:
-                fields.set!UNIT_FIELD_HEALTH(fields.get!UNIT_FIELD_MAXHEALTH / 2);
+                fields.setHealth(fields.maxHealth / 2);
                 break;
             case energize:
                 if (s.miscValue[i] >= 0 && s.miscValue[i] < 5)
-                    fields.set!UNIT_FIELD_POWER1(s.miscValue[i], fields.get!UNIT_FIELD_MAXPOWER1(s.miscValue[i]) / 2);
+                    fields.setPower(s.miscValue[i], fields.maxPower(s.miscValue[i]) / 2);
                 break;
             default:
                 break;
@@ -675,7 +675,7 @@ private struct Sweeper
             foreach (i; 0 .. 3)
                 given |= s.effect[i] == SpellEffect.energize && s.miscValue[i] == power;
             if (!given)
-                player.values.set!UNIT_FIELD_POWER1(power, player.values.get!UNIT_FIELD_MAXPOWER1(power));
+                player.values.setPower(power, player.values.maxPower(power));
         }
         hero.read();
 
@@ -701,7 +701,7 @@ private struct Sweeper
             at.x += 2;
             auto corpse = context.summonCreature(map, kobold, at, TempSpawnType.manual, 0, 0);
             spawned ~= corpse;
-            corpse.values.set!UNIT_FIELD_HEALTH(0u);
+            corpse.values.setHealth(0u);
             corpse.die(map, context.unixTime);
             hero.read();
         }
@@ -744,8 +744,8 @@ private struct Sweeper
             hero.read();
         }
         const powerType = s.casting.powerType;
-        const powerBefore = powerType < 5 ? player.values.get!UNIT_FIELD_POWER1(powerType) : 0;
-        const healthBefore = player.values.get!UNIT_FIELD_HEALTH;
+        const powerBefore = powerType < 5 ? player.values.power(powerType) : 0;
+        const healthBefore = player.values.health;
         const placeBefore = player.position;
         uint[3] itemsBefore;
         foreach (i; 0 .. 3)
@@ -762,10 +762,10 @@ private struct Sweeper
         foreach (i; 0 .. 3)
             if (auto unit = unitFor(i))
             {
-                healthOf[i] = unit.fields.get!UNIT_FIELD_HEALTH;
+                healthOf[i] = unit.fields.health;
                 const power = s.effect[i] == SpellEffect.energize ? s.miscValue[i] : 0;
                 if (power >= 0 && power < 5)
-                    powerOf[i] = unit.fields.get!UNIT_FIELD_POWER1(power);
+                    powerOf[i] = unit.fields.power(power);
                 if (s.effect[i] == SpellEffect.dispel)
                     dispellableBefore[i] = hasDispellable(unit, s.miscValue[i]);
             }
@@ -847,19 +847,19 @@ private struct Sweeper
                 if (auto set = unit.auraSet)
                     if (auto aura = set.find(sw.id))
                         auraSeen[i][unit.combatGuid] = aura.maxDuration;
-                const health = unit.fields.get!UNIT_FIELD_HEALTH;
+                const health = unit.fields.health;
                 leastHealth[i] = min(leastHealth[i], health);
                 mostHealth[i] = max(mostHealth[i], health);
                 const power = s.effect[i] == SpellEffect.energize ? s.miscValue[i] : 0;
                 if (power >= 0 && power < 5)
                 {
-                    mostPower[i] = max(mostPower[i], unit.fields.get!UNIT_FIELD_POWER1(power));
-                    leastPower[i] = min(leastPower[i], unit.fields.get!UNIT_FIELD_POWER1(power));
+                    mostPower[i] = max(mostPower[i], unit.fields.power(power));
+                    leastPower[i] = min(leastPower[i], unit.fields.power(power));
                 }
             }
             if (powerType < 5)
-                leastOwnPower = min(leastOwnPower, player.values.get!UNIT_FIELD_POWER1(powerType));
-            leastOwnHealth = min(leastOwnHealth, player.values.get!UNIT_FIELD_HEALTH);
+                leastOwnPower = min(leastOwnPower, player.values.power(powerType));
+            leastOwnHealth = min(leastOwnHealth, player.values.health);
             foreach (i; 0 .. 3) // what it summons may not last (a trap springs at once)
                 if (s.miscValue[i] > 0 && !summonSeen[i])
                     summonSeen[i] = summonsObject(s.effect[i]) ? objectNear(map, placeBefore, s.miscValue[i])
@@ -1187,7 +1187,7 @@ private struct Sweeper
         auto pet = me.pets.ownPet;
         if (pet !is null)
             foreach (power; 0 .. 5)
-                pet.values.set!UNIT_FIELD_POWER1(power, pet.values.get!UNIT_FIELD_MAXPOWER1(power));
+                pet.values.setPower(power, pet.values.maxPower(power));
         return pet;
     }
 
@@ -1626,7 +1626,7 @@ float controlMeasure(V)(const ref V values, AuraType type)
 {
     import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
 
-    return (values.get!UNIT_FIELD_FLAGS & controlFlag(type)) ? 1 : 0;
+    return (values.unitFlags & controlFlag(type)) ? 1 : 0;
 }
 
 /// What a fighter shows of an immunity (1 immune to all of `misc`'s, 0 not) or of a mechanic's resist chance.

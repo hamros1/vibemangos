@@ -67,10 +67,10 @@ final class CrowdControl
         import dmangos.world.spells.casting : SpellCastResult;
 
         if (!charmed)
-            factionBeforeCharm = me.state.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+            factionBeforeCharm = me.state.values.factionTemplate;
         playerPossessor = possessor;
         me.state.values.set!UNIT_FIELD_CHARMEDBY(possessor);
-        me.state.values.set!UNIT_FIELD_FACTIONTEMPLATE(faction);
+        me.state.values.setFactionTemplate(faction);
         me.spells.interruptCast(SpellCastResult.interrupted);
         me.melee.stop(false);
         stopControlledWalk();
@@ -87,7 +87,7 @@ final class CrowdControl
             return;
         playerPossessor = 0;
         me.state.values.set!UNIT_FIELD_CHARMEDBY(0UL);
-        me.state.values.set!UNIT_FIELD_FACTIONTEMPLATE(factionBeforeCharm);
+        me.state.values.setFactionTemplate(factionBeforeCharm);
         me.melee.stop(false);
         if (controlLost)
             regainControl();
@@ -104,10 +104,10 @@ final class CrowdControl
             if (caster is null || !caster.alive)
                 return;
             if (!npcCharmer)
-                factionBeforeCharm = me.state.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+                factionBeforeCharm = me.state.values.factionTemplate;
             npcCharmer = caster.guid;
             me.state.values.set!UNIT_FIELD_CHARMEDBY(npcCharmer);
-            me.state.values.set!UNIT_FIELD_FACTIONTEMPLATE(caster.values.get!UNIT_FIELD_FACTIONTEMPLATE);
+            me.state.values.setFactionTemplate(caster.values.factionTemplate);
             me.spells.interruptCast(SpellCastResult.interrupted);
             me.melee.stop(false);
             if (!controlLost)
@@ -118,7 +118,7 @@ final class CrowdControl
         {
             npcCharmer = 0;
             me.state.values.set!UNIT_FIELD_CHARMEDBY(0UL);
-            me.state.values.set!UNIT_FIELD_FACTIONTEMPLATE(factionBeforeCharm);
+            me.state.values.setFactionTemplate(factionBeforeCharm);
             me.melee.stop(false);
             me.spells.interruptCast(SpellCastResult.interrupted);
             if (controlLost)
@@ -150,7 +150,7 @@ final class CrowdControl
         if ((charmDecision -= ms) > 0 || me.castingSpell)
             return;
         charmDecision = 1000;
-        if (me.state.values.get!UNIT_FIELD_FLAGS & UnitFlags.stunned)
+        if (me.state.values.hasAnyFlag!UNIT_FIELD_FLAGS(UnitFlags.stunned))
             return;
         UnitRef enemy;
         float best = float.max;
@@ -231,7 +231,7 @@ final class CrowdControl
                 return;
             loseControl();
         }
-        const immobilized = (me.state.values.get!UNIT_FIELD_FLAGS & UnitFlags.stunned)
+        const immobilized = (me.state.values.unitFlags & UnitFlags.stunned)
             || me.state.auras.has(AuraType.modRoot);
         if (immobilized && !controlledWalk.finalized)
         {
@@ -391,7 +391,7 @@ unittest
     session.currentMap.testGroundHeight = (float x, float y, float z) => 83.53f;
     auto fear = makeAura((8122 in context.worldData.spells.byId), 0, 10, 8000, false, [0, 0, 0]);
     session.auras.add(fear);
-    assert(me.values.get!UNIT_FIELD_FLAGS & UnitFlags.fleeing, "fleeing on its flags");
+    assert(me.values.unitFlags & UnitFlags.fleeing, "fleeing on its flags");
     assert(session.spells.castSpell((90001 in context.worldData.spells.byId), SpellTargets(TargetFlags.self, 0), false, 0)
         == SpellCastResult.fleeing, "no casting while feared");
     priest.read();
@@ -421,12 +421,12 @@ unittest
     context.worldData.spells.byId[90003] = steady;
     auto held = makeAura((90003 in context.worldData.spells.byId), 0, 10, 4000, true, [0, 0, 0]);
     session.auras.add(held);
-    assert(!(me.values.get!UNIT_FIELD_FLAGS & UnitFlags.fleeing), "not fleeing while it cannot");
+    assert(!(me.values.unitFlags & UnitFlags.fleeing), "not fleeing while it cannot");
     session.auras.removeAura(held);
-    assert(me.values.get!UNIT_FIELD_FLAGS & UnitFlags.fleeing, "fleeing again");
+    assert(me.values.unitFlags & UnitFlags.fleeing, "fleeing again");
 
     session.auras.removeAura(fear);
-    assert(!(me.values.get!UNIT_FIELD_FLAGS & UnitFlags.fleeing));
+    assert(!(me.values.unitFlags & UnitFlags.fleeing));
     priest.read();
     priest.session.update(100.msecs);
     assert(opcodesOf(priest.read()).canFind(Opcode.SMSG_CLIENT_CONTROL_UPDATE) && session.crowdControl.inControl, "control back");

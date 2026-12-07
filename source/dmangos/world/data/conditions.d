@@ -284,7 +284,7 @@ private:
             import dmangos.world.core.defines : UnitFlags;
             import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
 
-            return ((player.values.get!UNIT_FIELD_FLAGS & UnitFlags.inCombat) != 0) != (c.value1 != 0);
+            return (player.values.hasAnyFlag!UNIT_FIELD_FLAGS(UnitFlags.inCombat)) != (c.value1 != 0);
         case creatureInRange:
             return subject.creatureInRange !is null && subject.creatureInRange(c.value1, c.value2);
         case instanceScript:

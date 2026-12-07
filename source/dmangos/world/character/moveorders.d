@@ -292,7 +292,7 @@ final class MoveOrders
      */
     package(dmangos.world) void refreshMovementAuras()
     {
-        const ghost = (me.state.values.get!PLAYER_FLAGS & PlayerFlags.ghost) != 0;
+        const ghost = me.state.values.hasAnyFlag!PLAYER_FLAGS(PlayerFlags.ghost);
         const walk = ghost || me.state.auras.has(AuraType.waterWalk);
         if (walk != waterWalking)
         {

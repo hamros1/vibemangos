@@ -246,7 +246,7 @@ PlayerView viewOf(ulong guid, const ref UpdateValues values)
     import dmangos.world.objects.updatefields : PLAYER_FLAGS, UNIT_FIELD_HEALTH;
 
     const flags = values.get!PLAYER_FLAGS;
-    return PlayerView(guid, values.get!UNIT_FIELD_HEALTH > 0 && !(flags & PlayerFlags.ghost),
+    return PlayerView(guid, values.health > 0 && !(flags & PlayerFlags.ghost),
         (flags & PlayerFlags.ghost) != 0, (flags & PlayerFlags.gm) != 0);
 }
 
@@ -2242,7 +2242,7 @@ final class Map : MotionWorld
         import dmangos.world.core.defines : UnitFlags;
 
         if (!rider.alive || !rider.spline.finalized || rider.flyingMovement || rider.meleeController
-            || rider.movement.has(MovementFlags.swimming) || (rider.values.get!UNIT_FIELD_FLAGS & UnitFlags.playerControlled))
+            || rider.movement.has(MovementFlags.swimming) || (rider.values.unitFlags & UnitFlags.playerControlled))
             return;
         const p = rider.position;
         const slot = objectCollision.standingPlatform(Vector3(p.x, p.y, p.z));
@@ -2844,7 +2844,7 @@ final class Map : MotionWorld
                 {
                     // Another node's creature, alive and not fighting: would it notice the player?
                     const values = &replica.fields();
-                    if (values.get!UNIT_FIELD_HEALTH > 0 && !(values.get!UNIT_FIELD_FLAGS & UnitFlags.inCombat)
+                    if (values.health > 0 && !(values.unitFlags & UnitFlags.inCombat)
                         && distanceSquared(replica.position, atNow) < noticeDistance ^^ 2)
                         world.replicaNoticing(who, replica);
                 }
@@ -4228,7 +4228,7 @@ unittest
         {
             this.at = at;
             values.set!OBJECT_FIELD_GUID(guid);
-            values.set!UNIT_FIELD_HEALTH(50u);
+            values.setHealth(50u);
             values.clearChanges();
         }
         @property ulong guid() const { return 0xF130_0000_0000_0042; }
@@ -4306,7 +4306,7 @@ unittest
     assert(viewer.tickingCount == 0, "a replica that is not walking leaves the tick");
 
     // Its health changes; it walks.
-    boar.values.set!UNIT_FIELD_HEALTH(20u);
+    boar.values.setHealth(20u);
     owner.flushObjectChanges(boar);
     assert(viewer.findObject(boar.guid).fields[UNIT_FIELD_HEALTH] == 20);
     assert(oneUpdate(alice.take()), "a values block");
@@ -4490,8 +4490,8 @@ unittest
     assert(alice.take() == [Opcode.MSG_MOVE_HEARTBEAT] && one.findObject(2).position.x == 40);
 
     // Bob's health changes: alice sees it as a stranger does, in percent.
-    bob.player.values.set!UNIT_FIELD_MAXHEALTH(200u);
-    bob.player.values.set!UNIT_FIELD_HEALTH(50u);
+    bob.player.values.setMaxHealth(200u);
+    bob.player.values.setHealth(50u);
     two.playerChanged(bob);
     bob.player.clearChanges();
     assert(one.findObject(2).fields[UNIT_FIELD_HEALTH] == 25 && one.findObject(2).fields[UNIT_FIELD_MAXHEALTH] == 100);
@@ -4525,7 +4525,7 @@ unittest
         {
             this.at = at;
             values.set!OBJECT_FIELD_GUID(guid);
-            values.set!UNIT_FIELD_HEALTH(health);
+            values.setHealth(health);
             values.clearChanges();
         }
         @property ulong guid() const { return 0xF130_0000_0000_0077; }
@@ -4623,7 +4623,7 @@ unittest
     a.addObject(corpseLike);
     foreach (w; [onA, onB, onC])
         w.take(); // its creation
-    stag.values.set!UNIT_FIELD_HEALTH(13u);
+    stag.values.setHealth(13u);
     stag.values.clearChanges();
     aOwns = false;
     Stag restored;
@@ -4978,9 +4978,9 @@ unittest
         void tick(MotionWorld, int)
         {
             // Two changes in one tick, each flushed.
-            values.set!UNIT_FIELD_HEALTH(values.get!UNIT_FIELD_HEALTH + 1);
+            values.setHealth(values.health + 1);
             map.flushObjectChanges(this);
-            values.set!UNIT_FIELD_LEVEL(values.get!UNIT_FIELD_LEVEL + 1);
+            values.setLevel(values.level + 1);
             map.flushObjectChanges(this);
         }
         @property bool resting() const { return false; }
@@ -4995,7 +4995,7 @@ unittest
     alice.take();
     map.update(50.msecs);
     assert(alice.take().count(Opcode.SMSG_UPDATE_OBJECT) == 1, "two changes in the tick: one update");
-    fidget.values.set!UNIT_FIELD_HEALTH(100u);
+    fidget.values.setHealth(100u);
     map.flushObjectChanges(fidget);
     assert(alice.take() == [Opcode.SMSG_UPDATE_OBJECT], "outside the tick: at once");
 }

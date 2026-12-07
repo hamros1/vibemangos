@@ -18,17 +18,17 @@ private void nethekurse(WorldData data, ClientData client, bool heroic)
     {
         if (c.position.distanceSq(Position(179,289,-8)) > 40*40) continue;
         assert(!boss.ai.inCombat, "the warlock waits for the four converts in his room");
-        party.hit(c, c.values.get!UNIT_FIELD_HEALTH);
+        party.hit(c, c.values.health);
         party.tick();
         ++converts;
     }
     assert(converts == 4 && boss.ai.inCombat, "the last convert brings Nethekurse into combat");
     party.waitUntil(() => party.mobs(17471).length > 0, 20, "a Lesser Shadow Fissure appears");
     assert(!boss.auras.find(30502), "Dark Spin waits for low health");
-    party.hit(boss, boss.values.get!UNIT_FIELD_HEALTH * 82 / 100);
+    party.hit(boss, boss.values.health * 82 / 100);
     party.waitUntil(() => boss.auras.find(30502) !is null, 5, "Dark Spin at 20%");
     party.waitUntil(() => party.log.damageEvents.get(30505, 0) > 0, 6, "Dark Spin's shadow bolts hit the party");
-    party.hit(boss, boss.values.get!UNIT_FIELD_HEALTH);
+    party.hit(boss, boss.values.health);
     party.tick();
     assert(party.world.askDungeon(party.map.instanceId, EntityRef.init, 16807) == EncounterState.done);
     import dmangos.world.objects.gameobject : GameObject, goStateActive;
@@ -85,7 +85,7 @@ private void convertWipe(WorldData data, ClientData client)
     foreach (c; party.mobs(17083))
         if (c.position.distanceSq(Position(179,289,-8)) < 40*40) converts ~= c;
     assert(converts.length == 4);
-    party.hit(converts[0], converts[0].values.get!UNIT_FIELD_HEALTH);
+    party.hit(converts[0], converts[0].values.health);
     party.tick();
     party.hit(converts[1], 1);
     // Drop the party's combat with the converts while the warlock is still watching.

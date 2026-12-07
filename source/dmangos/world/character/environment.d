@@ -797,7 +797,7 @@ final class Surroundings
     /// A timer ran out (and every two seconds after): drowning, exhaustion, lava.
     private void mirrorTimerRanOut(MirrorTimerType type)
     {
-        const maxHealth = me.state.values.get!UNIT_FIELD_MAXHEALTH;
+        const maxHealth = me.state.values.maxHealth;
         const level = me.state.level;
         final switch (type)
         {
@@ -898,9 +898,9 @@ final class Surroundings
         }
         if (!damage)
             return 0;
-        const health = me.state.values.get!UNIT_FIELD_HEALTH;
+        const health = me.state.values.health;
         const died = damage >= health;
-        me.state.values.set!UNIT_FIELD_HEALTH(died ? 0 : health - damage);
+        me.state.values.setHealth(died ? 0 : health - damage);
         me.flushPlayerChanges();
         if (auto group = groups.of(me.state.guid))
             group.updatePlayerOutOfRange(me, GroupUpdate.currentHealth);
@@ -938,7 +938,7 @@ final class Surroundings
             || me.state.auras.has(AuraType.featherFall) || immuneToSchools(1))
             return;
         const height = fallStart.z - movement.position.z;
-        const damage = fallDamage(height, me.state.auras.total(AuraType.safeFall), me.state.values.get!UNIT_FIELD_MAXHEALTH,
+        const damage = fallDamage(height, me.state.auras.total(AuraType.safeFall), me.state.values.maxHealth,
             env.settings.rateDamageFall);
         if (damage)
             environmentalDamage(EnvironmentalDamage.fall, damage);
@@ -971,7 +971,7 @@ final class Surroundings
     package(dmangos.world) void fellUnderMap()
     {
         if (me.state.deathState == DeathState.alive)
-            environmentalDamage(EnvironmentalDamage.fallToVoid, me.state.values.get!UNIT_FIELD_MAXHEALTH);
+            environmentalDamage(EnvironmentalDamage.fallToVoid, me.state.values.maxHealth);
         if (me.state.deathState == DeathState.corpse)
             me.death.buildPlayerRepop();
         me.death.repopAtGraveyard(); // a game master spared too, as in CMaNGOS
@@ -1040,8 +1040,8 @@ unittest
     auto jaina = loggedIn(context, db, 8, "Jaina", at(101, 60));
     auto me = anduin.session.character;
     auto player = me.state;
-    player.values.set!UNIT_FIELD_MAXHEALTH(10_000u);
-    player.values.set!UNIT_FIELD_HEALTH(10_000u);
+    player.values.setMaxHealth(10_000u);
+    player.values.setHealth(10_000u);
     anduin.read();
     jaina.read();
 
@@ -1104,7 +1104,7 @@ unittest
     tick(1000);
     tick(1000);
     assert(hurt(anduin.read()) == [[1, 2000]], "every two seconds");
-    assert(player.values.get!UNIT_FIELD_HEALTH == 6000);
+    assert(player.values.health == 6000);
 
     // Surfacing: the bar fills ten times as fast, and goes once full.
     move(Opcode.MSG_MOVE_HEARTBEAT, at(50, 99));
@@ -1127,7 +1127,7 @@ unittest
     move(Opcode.MSG_MOVE_HEARTBEAT, at(50, 90));
     foreach (_; 0 .. 70)
         tick(1000);
-    assert(timers(anduin.read()) == [] && player.values.get!UNIT_FIELD_HEALTH == 6000);
+    assert(timers(anduin.read()) == [] && player.values.health == 6000);
     me.auras.removeAura(waterBreathing);
     tick(100);
     assert(timers(anduin.read()) == [[1, 60_000, 60_000, -1]], "without it, the breath runs out again");
@@ -1144,7 +1144,7 @@ unittest
     assert(timers(anduin.read()) == [[0, 1000, 60_000, 10]]);
 
     // Into the lava: a second, then 605 to 610 fire damage every two seconds; no bar.
-    player.values.set!UNIT_FIELD_HEALTH(10_000u);
+    player.values.setHealth(10_000u);
     move(Opcode.MSG_MOVE_HEARTBEAT, at(70, 60.5f));
     tick(1000);
     auto burnt = anduin.read();
@@ -1156,17 +1156,17 @@ unittest
 
     // On dry land, a fall of 50 yards: what it costs is told to Jaina too.
     move(Opcode.MSG_MOVE_HEARTBEAT, at(100, 60));
-    player.values.set!UNIT_FIELD_HEALTH(10_000u);
+    player.values.setHealth(10_000u);
     anduin.read();
     jaina.read();
     move(Opcode.MSG_MOVE_JUMP, at(100, 110));
     move(Opcode.MSG_MOVE_FALL_LAND, at(100, 60), 3000);
     const fall = fallDamage(50, 0, 10_000, 1);
-    assert(hurt(anduin.read()) == [[2, fall]] && player.values.get!UNIT_FIELD_HEALTH == 10_000 - fall);
+    assert(hurt(anduin.read()) == [[2, fall]] && player.values.health == 10_000 - fall);
     assert(opcodesOf(jaina.read()).canFind(Opcode.SMSG_ENVIRONMENTALDAMAGELOG));
 
     // Slow Fall: ordered, and no damage; when it ends the next fall starts where the player is.
-    player.values.set!UNIT_FIELD_HEALTH(10_000u);
+    player.values.setHealth(10_000u);
     auto slow = makeAura(context.worldData.spells.spell(slowFall), 7, 1, -1, true, [0, 0, 0]);
     me.auras.add(slow);
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_MOVE_FEATHER_FALL));
@@ -1180,7 +1180,7 @@ unittest
     assert(hurt(anduin.read()) == [[2, fall]], "50 yards from where it ended");
 
     // A fall that kills: dead, and its gear worn by a tenth.
-    player.values.set!UNIT_FIELD_HEALTH(100u);
+    player.values.setHealth(100u);
     move(Opcode.MSG_MOVE_JUMP, at(100, 110));
     move(Opcode.MSG_MOVE_FALL_LAND, at(100, 60), 3000);
     const died = anduin.read();

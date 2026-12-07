@@ -88,8 +88,8 @@ Result handleGroupReviveCommand(GmCall gm, Groups groups, PlayerDirectory player
                 member.death.spawnCorpseBones();
             }
             ref values = member.state.values;
-            values.set!UNIT_FIELD_HEALTH(values.get!UNIT_FIELD_MAXHEALTH);
-            values.set!UNIT_FIELD_POWER1(values.get!UNIT_FIELD_MAXPOWER1);
+            values.setHealth(values.maxHealth);
+            values.setMana(values.maxMana);
             member.flushPlayerChanges();
             ++revived;
         }

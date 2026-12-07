@@ -1785,7 +1785,7 @@ unittest
     authenticate(client);
     client.write(Opcode.CMSG_PLAYER_LOGIN, ClientPlayerLogin(7));
     client.read();
-    const monsters = 8u, humans = client.session.state.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+    const monsters = 8u, humans = client.session.state.values.factionTemplate;
     foreach (node; nodes)
         node.client.factionTemplates = typeof(node.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
             [[humans, 1, 0, 1 | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, monsters, monsters, 1 | 2, 0, 0, 0,
@@ -1798,7 +1798,7 @@ unittest
     auto owned = cast(Creature) nodes[2].map(0).findObject(innkeeper);
     assert(owned !is null);
     owned.factionTemplate = nodes[2].client.factionTemplates.lookup(14);
-    owned.values.set!UNIT_FIELD_FACTIONTEMPLATE(14u);
+    owned.values.setFactionTemplate(14u);
     foreach (node; nodes)
         node.worldData.creatureTemplates.edit(creatureInnkeeper).detection = 20;
     nodes[1].map(0).removeObject(innkeeper);

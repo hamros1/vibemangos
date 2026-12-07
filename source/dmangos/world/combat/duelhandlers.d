@@ -127,7 +127,7 @@ package(dmangos.world):
             auto spawn = GameObjectSpawn(spawnGuid, duelFlagEntry, me.state.mapId, at[0], at[1], at[2],
                 a.orientation);
             auto flag = new GameObject(spawn, template_);
-            flag.values.set!GAMEOBJECT_FACTION(me.state.values.get!UNIT_FIELD_FACTIONTEMPLATE);
+            flag.values.set!GAMEOBJECT_FACTION(me.state.values.factionTemplate);
             flag.values.set!GAMEOBJECT_LEVEL(me.state.level + 1);
             flag.values.clearChanges();
             arbiter = flag.guid;
@@ -239,7 +239,7 @@ package(dmangos.world):
     package void duelLost()
     {
         auto other = opponent();
-        me.state.values.set!UNIT_FIELD_HEALTH(1u);
+        me.state.values.setHealth(1u);
         me.melee.stop(false);
         if (other !is null)
             other.me.melee.stop(false);
@@ -404,7 +404,7 @@ private void testDuel(bool crossNode)
     assert(a.values.get!PLAYER_DUEL_TEAM == 1 && j.values.get!PLAYER_DUEL_TEAM == 2, "it has begun");
 
     // Now he may attack her; at 3 health her fall ends the duel instead.
-    j.values.set!UNIT_FIELD_HEALTH(3u);
+    j.values.setHealth(3u);
     anduin.write(Opcode.CMSG_ATTACKSWING, ClientGuid(j.guid));
     anduin.read();
     foreach (_; 0 .. 40)
@@ -416,7 +416,7 @@ private void testDuel(bool crossNode)
             break;
     }
     assert(a.values.get!PLAYER_DUEL_TEAM == 0 && j.values.get!PLAYER_DUEL_ARBITER == 0, "over");
-    assert(j.values.get!UNIT_FIELD_HEALTH == 1 && j.deathState == DeathState.alive, "she lost, and lives");
+    assert(j.values.health == 1 && j.deathState == DeathState.alive, "she lost, and lives");
     const heard = opcodesOf(jaina.read());
     assert(heard.canFind(Opcode.SMSG_DUEL_WINNER) && heard.canFind(Opcode.SMSG_DUEL_COMPLETE));
     if (crossNode)

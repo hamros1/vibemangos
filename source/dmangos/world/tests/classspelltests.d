@@ -74,16 +74,16 @@ private final class Arena
         map = context.map(mapEasternKingdoms);
         // The creature an enemy of the player's.
         enum uint players = 1, monsters = 8;
-        const humans = player.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+        const humans = player.values.factionTemplate;
         context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
             [[humans, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, monsters, monsters, players,
             0, 0, 0, 0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
         foe = context.summonCreature(map, creatureInnkeeper, Position(-8948.5f, -132.49f, 83.53f, 3.14159f),
             TempSpawnType.dead, 0, 0);
         foe.factionTemplate = context.client.factionTemplates.lookup(14);
-        foe.values.set!UNIT_FIELD_LEVEL(1u);
-        foe.values.set!UNIT_FIELD_MAXHEALTH(10_000u);
-        foe.values.set!UNIT_FIELD_HEALTH(10_000u);
+        foe.values.setLevel(1u);
+        foe.values.setMaxHealth(10_000u);
+        foe.values.setHealth(10_000u);
         foe.values.set!UNIT_FIELD_RESISTANCES(0, 0u);
         hero.read();
         // The same rolls at every run: a test fails for good or not at all (a dodge's aura state, a block's).
@@ -190,12 +190,12 @@ private final class Arena
 unittest
 {
     auto a = new Arena(PlayerClass.warrior);
-    a.foe.values.set!UNIT_FIELD_HEALTH(1999u);
+    a.foe.values.setHealth(1999u);
     assert(a.foe.values.get!UNIT_FIELD_AURASTATE & auraStateFlag(AuraState.healthless20Percent), "under a fifth");
     a.map.flushObjectChanges(a.foe);
     a.hero.read();
     assert(a.hero.view.fields[a.foe.guid][UNIT_FIELD_AURASTATE] & 2, "the client sees it (Execute lights up)");
-    a.foe.values.set!UNIT_FIELD_HEALTH(2000u);
+    a.foe.values.setHealth(2000u);
     assert(!(a.foe.values.get!UNIT_FIELD_AURASTATE & 2), "a fifth is not under");
 
     // Revenge: a dodge (and a block) sets the defensive state for four seconds.
@@ -246,12 +246,12 @@ unittest
         casting.dmgClass = DamageClass.melee;
     a.context.worldData.spellScriptNames[5308] = "spell_warrior_execute";
     a.context.worldData.spellScriptNames[20647] = "spell_warrior_execute_damage";
-    a.foe.values.set!UNIT_FIELD_HEALTH(1500u);
+    a.foe.values.setHealth(1500u);
     uint[2][] logs;
     foreach (attempt; 0 .. 30) // (until it is not dodged or missed)
     {
         a.tick(2000);
-        a.player.values.set!UNIT_FIELD_POWER1(Power.rage, 500u); // (after the tick: rage fades out of combat)
+        a.player.values.setPower(Power.rage, 500u); // (after the tick: rage fades out of combat)
         a.hero.read();
         assert(a.cast_(5308, a.foe.guid) == SpellCastResult.ok);
         logs = a.damageLogs();
@@ -260,7 +260,7 @@ unittest
     }
     assert(logs.canFind!(l => l[0] == 20647 && (l[1] == 125 + 105 || l[1] == 2 * (125 + 105))),
         "125 and 35 rage at 3 each (a crit twice it)");
-    assert(a.player.values.get!UNIT_FIELD_POWER1(Power.rage) == 0, "every point spent");
+    assert(a.player.values.power(Power.rage) == 0, "every point spent");
 }
 
 /**
@@ -558,9 +558,9 @@ unittest
     with (a.spell(31818, SpellEffect.energize, ImplicitTarget.caster, 0))
         miscValue[0] = Power.mana;
     a.context.worldData.spellScriptNames[1454] = "spell_life_tap";
-    a.player.values.set!UNIT_FIELD_MAXPOWER1(Power.mana, 1000u); // (a warrior's character, with mana)
-    a.player.values.set!UNIT_FIELD_POWER1(Power.mana, 0u);
-    const health = a.player.values.get!UNIT_FIELD_HEALTH;
+    a.player.values.setMaxPower(Power.mana, 1000u); // (a warrior's character, with mana)
+    a.player.values.setPower(Power.mana, 0u);
+    const health = a.player.values.health;
     a.hero.read();
     a.cast_(1454);
     auto log = a.packet(Opcode.SMSG_SPELLENERGIZELOG);
@@ -569,7 +569,7 @@ unittest
     r.readPackedGuid();
     r.readPackedGuid();
     assert(r.read!uint == 31818 && r.read!uint == Power.mana && r.read!uint == 20, "20 mana by 31818");
-    assert(a.player.values.get!UNIT_FIELD_HEALTH == health - 20 && a.player.values.get!UNIT_FIELD_POWER1(Power.mana) == 20);
+    assert(a.player.values.health == health - 20 && a.player.values.power(Power.mana) == 20);
 
     auto improved = a.spell(18182, SpellEffect.applyAura, ImplicitTarget.caster);
     a.auraEffect(improved, 0, AuraType.dummy, ImplicitTarget.caster, 10);
@@ -579,7 +579,7 @@ unittest
     a.me.auras.add(makeAura(improved, a.player.guid, 60, -1, true, [10, 0, 0]));
     a.tick(1600);
     a.cast_(1454);
-    assert(a.player.values.get!UNIT_FIELD_POWER1(Power.mana) == 20 + 22, "a tenth more");
+    assert(a.player.values.power(Power.mana) == 20 + 22, "a tenth more");
 }
 
 /**
@@ -722,11 +722,11 @@ unittest
         casting.spellFamilyFlags = 0x8000000;
     }
     // The creature a friend: nothing to hurt.
-    a.foe.factionTemplate = a.context.client.factionTemplates.lookup(a.player.values.get!UNIT_FIELD_FACTIONTEMPLATE);
-    a.player.values.set!UNIT_FIELD_MAXHEALTH(1000u);
-    a.player.values.set!UNIT_FIELD_HEALTH(500u);
+    a.foe.factionTemplate = a.context.client.factionTemplates.lookup(a.player.values.factionTemplate);
+    a.player.values.setMaxHealth(1000u);
+    a.player.values.setHealth(500u);
     assert(a.cast_(15237) == SpellCastResult.ok);
-    assert(a.player.values.get!UNIT_FIELD_HEALTH >= 552, "healed by 23455");
+    assert(a.player.values.health >= 552, "healed by 23455");
 }
 
 /// Ferocious Bite: the energy left after its cost is damage too (by the multiplier), and is spent.
@@ -752,8 +752,8 @@ unittest
     foreach (attempt; 0 .. 30)
     {
         a.tick(2000);
-        a.player.values.set!UNIT_FIELD_MAXPOWER1(Power.energy, 100u);
-        a.player.values.set!UNIT_FIELD_POWER1(Power.energy, 75u);
+        a.player.values.setMaxPower(Power.energy, 100u);
+        a.player.values.setPower(Power.energy, 75u);
         a.player.stats.attackPower = 100; // 3 a point
         a.me.spells.clearComboPoints(); // (one point, whatever a miss before left)
         a.me.spells.addComboPoints(a.foe.guid, 1);
@@ -765,7 +765,7 @@ unittest
     }
     assert(logs.canFind!(l => l[0] == 22568 && (l[1] == 50 + 100 + 3 || l[1] == 2 * (50 + 100 + 3))),
         "40 energy at 2.5, and 3% of the attack power for its point");
-    assert(a.player.values.get!UNIT_FIELD_POWER1(Power.energy) == 0);
+    assert(a.player.values.power(Power.energy) == 0);
 }
 
 /// Swiftmend: refused without a Rejuvenation or Regrowth; it heals all of the shortest one's ticks at once, and
@@ -783,15 +783,15 @@ unittest
         amplitude[0] = 3000;
     }
     a.spell(18562, SpellEffect.heal, ImplicitTarget.friend, 1);
-    a.player.values.set!UNIT_FIELD_MAXHEALTH(1000u);
-    a.player.values.set!UNIT_FIELD_HEALTH(500u);
+    a.player.values.setMaxHealth(1000u);
+    a.player.values.setHealth(500u);
     assert(a.cast_(18562) == SpellCastResult.targetAuraState, "nothing to consume");
     a.cast_(774);
     a.tick(1600);
-    const before = a.player.values.get!UNIT_FIELD_HEALTH;
+    const before = a.player.values.health;
     assert(a.cast_(18562) == SpellCastResult.ok);
     assert(!a.hasAura(774), "the Rejuvenation consumed");
-    const healed = a.player.values.get!UNIT_FIELD_HEALTH - before;
+    const healed = a.player.values.health - before;
     assert(healed == 33 || healed == 49, "its own 1 and four ticks of 8 (a crit half again)");
 }
 
@@ -993,10 +993,10 @@ unittest
     with (a.spell(25912, SpellEffect.schoolDamage, ImplicitTarget.enemy, 204))
         casting.school = 1;
     a.spell(25914, SpellEffect.heal, ImplicitTarget.friend, 204);
-    a.player.values.set!UNIT_FIELD_MAXHEALTH(2000u);
-    a.player.values.set!UNIT_FIELD_HEALTH(1000u);
+    a.player.values.setMaxHealth(2000u);
+    a.player.values.setHealth(1000u);
     a.cast_(20473);
-    assert(a.player.values.get!UNIT_FIELD_HEALTH >= 1204, "a heal on oneself");
+    assert(a.player.values.health >= 1204, "a heal on oneself");
     a.tick(2000);
     a.hero.read();
     foreach (attempt; 0 .. 30)
@@ -1039,12 +1039,12 @@ unittest
     a.me.auras.add(makeAura(illumination, a.player.guid, 60, -1, true, [0, 0, 0]));
     a.me.auras.add(makeAura(sure, a.player.guid, 60, -1, true, [100, 0, 0]));
     a.tick(2000);
-    a.player.values.set!UNIT_FIELD_MAXPOWER1(Power.mana, 1000u);
-    a.player.values.set!UNIT_FIELD_POWER1(Power.mana, 500u);
-    a.player.values.set!UNIT_FIELD_HEALTH(100u);
+    a.player.values.setMaxPower(Power.mana, 1000u);
+    a.player.values.setPower(Power.mana, 500u);
+    a.player.values.setHealth(100u);
     a.cast_(635);
-    assert(a.player.values.get!UNIT_FIELD_HEALTH == 100 + 66, "44 healed by 19982, a crit");
-    assert(a.player.values.get!UNIT_FIELD_POWER1(Power.mana) == 500 - 35 + 35, "Holy Light's mana back");
+    assert(a.player.values.health == 100 + 66, "44 healed by 19982, a crit");
+    assert(a.player.values.power(Power.mana) == 500 - 35 + 35, "Holy Light's mana back");
 }
 
 /**
@@ -1288,10 +1288,10 @@ unittest
     }
     foreach (_; 0 .. 3)
         a.me.auras.add(makeAura(way, a.player.guid, 60, 10_000, true, [6, 0, 0]));
-    a.player.values.set!UNIT_FIELD_MAXHEALTH(1000u);
-    a.player.values.set!UNIT_FIELD_HEALTH(500u);
+    a.player.values.setMaxHealth(1000u);
+    a.player.values.setHealth(500u);
     a.cast_(331);
-    const healed = a.player.values.get!UNIT_FIELD_HEALTH - 500;
+    const healed = a.player.values.health - 500;
     assert(healed == 34 * 118 / 100 || healed == 34 * 118 / 100 * 3 / 2, "18% more (a crit half again)");
 }
 
@@ -1343,9 +1343,9 @@ unittest
     auto second = a.context.summonCreature(a.map, creatureInnkeeper, Position(-8948.6f, -131.8f, 83.53f, 3.14159f),
         TempSpawnType.dead, 0, 0);
     second.factionTemplate = a.foe.factionTemplate;
-    second.values.set!UNIT_FIELD_LEVEL(1u); // (the test character has little weapon skill)
-    second.values.set!UNIT_FIELD_MAXHEALTH(10_000u);
-    second.values.set!UNIT_FIELD_HEALTH(10_000u);
+    second.values.setLevel(1u); // (the test character has little weapon skill)
+    second.values.setMaxHealth(10_000u);
+    second.values.setHealth(10_000u);
     auto sweeping = a.spell(12292, SpellEffect.applyAura, ImplicitTarget.caster);
     a.auraEffect(sweeping, 0, AuraType.dummy, ImplicitTarget.caster);
     with (sweeping.casting)
@@ -1364,10 +1364,10 @@ unittest
         if (!a.hasAura(12292)) // (its strikes may miss, and its charges run out)
             a.cast_(12292);
         a.me.melee.swing(a.foe, imported!"dmangos.world.combat".AttackType.mainHand);
-        if (second.values.get!UNIT_FIELD_HEALTH < 10_000)
+        if (second.values.health < 10_000)
             break;
     }
-    assert(second.values.get!UNIT_FIELD_HEALTH < 10_000, "the second enemy struck too");
+    assert(second.values.health < 10_000, "the second enemy struck too");
     const left = a.player.auras.find(12292);
     assert(left is null || left.charges < 5, "a charge a strike");
 

@@ -404,12 +404,12 @@ final class Dungeon
     /// `c` hurt down to `percent` of its health, a twentieth at a time with `between` of the fight after each.
     void hurtTo(Creature c, uint percent, Duration between = 300.msecs)
     {
-        const maximum = c.values.get!UNIT_FIELD_MAXHEALTH;
+        const maximum = c.values.maxHealth;
         const goal = cast(uint)(ulong(maximum) * percent / 100);
         const chunk = maximum / 20 + 1;
         foreach (_; 0 .. 200)
         {
-            const health = c.values.get!UNIT_FIELD_HEALTH;
+            const health = c.values.health;
             if (!c.alive || health <= goal)
                 break;
             hit(c, health - goal < chunk ? health - goal : chunk);
@@ -421,7 +421,7 @@ final class Dungeon
     void kill(Creature c)
     {
         if (c.alive)
-            hit(c, c.values.get!UNIT_FIELD_HEALTH);
+            hit(c, c.values.health);
         run(200.msecs);
     }
 
@@ -445,7 +445,7 @@ final class Dungeon
                 if (auto c = cast(Creature) map.findObject(s.guid))
                     if (c.alive)
                     {
-                        hit(c, c.values.get!UNIT_FIELD_HEALTH);
+                        hit(c, c.values.health);
                         ++n;
                     }
         return n;
@@ -465,7 +465,7 @@ final class Dungeon
                 }
         });
         foreach (foe; foes)
-            hit(foe, foe.values.get!UNIT_FIELD_HEALTH);
+            hit(foe, foe.values.health);
         return foes.length;
     }
 
@@ -475,8 +475,8 @@ final class Dungeon
         keepAlive = false;
         godlike();
         foreach (i; 0 .. party.length)
-            if (player(i).values.get!UNIT_FIELD_HEALTH)
-                dealDamage(UnitRef.init, unit(i), player(i).values.get!UNIT_FIELD_HEALTH, Blow.spell());
+            if (player(i).values.health)
+                dealDamage(UnitRef.init, unit(i), player(i).values.health, Blow.spell());
         run(after);
     }
 
@@ -488,7 +488,7 @@ final class Dungeon
         foreach (i, ref c; party)
         {
             auto me = c.session.character;
-            me.death.resurrectRequested(1, mapId, player(i).position, player(i).values.get!UNIT_FIELD_MAXHEALTH, 0, false);
+            me.death.resurrectRequested(1, mapId, player(i).position, player(i).values.maxHealth, 0, false);
             ByteWriter b;
             b.put(ulong(1));
             b.put(ubyte(1));
@@ -527,10 +527,10 @@ final class Dungeon
                 continue;
             me.gmSession.godModeCheat = keepAlive;
             auto p = me.state;
-            if (keepAlive && p.values.get!UNIT_FIELD_HEALTH)
+            if (keepAlive && p.values.health)
             {
-                p.values.set!UNIT_FIELD_HEALTH(p.values.get!UNIT_FIELD_MAXHEALTH);
-                p.values.set!UNIT_FIELD_POWER1(0, p.values.get!UNIT_FIELD_MAXPOWER1(0));
+                p.values.setHealth(p.values.maxHealth);
+                p.values.setPower(0, p.values.maxPower(0));
             }
         }
     }

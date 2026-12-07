@@ -152,12 +152,12 @@ private void struck(ref RealWorld w, ref TestClient who, ulong attacker, MeleeHi
 /// The character's power of `type` (rage in tenths), and set.
 private uint power(ref TestClient who, Power type)
 {
-    return who.session.character.state.values.get!UNIT_FIELD_POWER1(type);
+    return who.session.character.state.values.power(type);
 }
 
 private void setPower(ref TestClient who, Power type, uint value)
 {
-    who.session.character.state.values.set!UNIT_FIELD_POWER1(type, value);
+    who.session.character.state.values.setPower(type, value);
 }
 
 /// A creature of `entry` (a kobold) in front of `who`, its guid; `who` faces it.
@@ -168,8 +168,8 @@ private ulong foe(ref RealWorld w, ref TestClient who, uint entry = 6)
     if (entry == 448) // Hogger: health enough for a level 60's finishers (none die of a test's blows)
     {
         auto c = creatureOf(w, guid);
-        c.values.set!UNIT_FIELD_MAXHEALTH(1_000_000u);
-        c.values.set!UNIT_FIELD_HEALTH(1_000_000u);
+        c.values.setMaxHealth(1_000_000u);
+        c.values.setHealth(1_000_000u);
     }
     return guid;
 }
@@ -482,7 +482,7 @@ private uint[3][] periodicLogs(ref TestClient who)
 private void healFull(ref RealWorld w, ulong guid)
 {
     auto c = creatureOf(w, guid);
-    c.values.set!UNIT_FIELD_HEALTH(c.values.get!UNIT_FIELD_MAXHEALTH);
+    c.values.setHealth(c.values.maxHealth);
 }
 
 /// The character's weapon deals exactly `amount` (no roll): for damage tests.
@@ -714,8 +714,8 @@ unittest
         assert(me.state.auras.find(rank[1]) is null, "not after a plain hit");
         struck(w, who, kobold, MeleeHitOutcome.crit);
         assert(me.state.auras.find(rank[1]) !is null, "after a crit");
-        const max = me.state.values.get!UNIT_FIELD_MAXHEALTH;
-        me.state.values.set!UNIT_FIELD_HEALTH(1u);
+        const max = me.state.values.maxHealth;
+        me.state.values.setHealth(1u);
         who.read();
         uint healed;
         foreach (_; 0 .. 7)
@@ -746,7 +746,7 @@ unittest
         uint swings;
         while (me.state.auras.find(rank[1]) !is null && swings < 200)
         {
-            target.values.set!UNIT_FIELD_HEALTH(target.values.get!UNIT_FIELD_MAXHEALTH);
+            target.values.setHealth(target.values.maxHealth);
             me.melee.swing(target, AttackType.mainHand);
             ++swings;
         }
@@ -972,9 +972,9 @@ private void landSwings(ref RealWorld w, ref TestClient who, ulong target, uint 
         healFull(w, target);
         who.read();
         w.now += 3100.msecs; // past a proc's cooldown (Unbridled Wrath's 3 sec, spell_proc_event's)
-        const before = victim.values.get!UNIT_FIELD_HEALTH;
+        const before = victim.values.health;
         me.melee.swing(victim, hand);
-        if (victim.values.get!UNIT_FIELD_HEALTH < before)
+        if (victim.values.health < before)
         {
             each();
             if (++landed == count)
@@ -1045,9 +1045,9 @@ unittest
             auto orc = w.character(guid++, "Peon", PlayerClass.warrior, 60, [], raceOrc);
             auto v = orc.session.character;
             foreach (fighter; [v.state, me.state]) // both flagged, as two players fighting are
-                fighter.values.set!UNIT_FIELD_FLAGS(fighter.values.get!UNIT_FIELD_FLAGS | UnitFlags.pvp);
-            v.state.values.set!UNIT_FIELD_HEALTH(v.state.values.get!UNIT_FIELD_MAXHEALTH);
-            const before = v.state.values.get!UNIT_FIELD_HEALTH;
+                fighter.values.addFlags!UNIT_FIELD_FLAGS(UnitFlags.pvp);
+            v.state.values.setHealth(v.state.values.maxHealth);
+            const before = v.state.values.health;
             uint swung;
             me.melee.attacking = v.state.guid; // fighting the orc: the melee update spends what it owes there
             foreach (_; 0 .. 20) // until one of its swings lands (a miss or dodge spends it too)
@@ -1057,10 +1057,10 @@ unittest
                 me.melee.updateMeleeAttackingState();
                 assert(me.effects.extraAttacks == 0, "spent at the player");
                 ++swung;
-                if (v.state.values.get!UNIT_FIELD_HEALTH < before)
+                if (v.state.values.health < before)
                     break;
             }
-            assert(v.state.values.get!UNIT_FIELD_HEALTH < before, format!"no extra swing landed in %s"(swung));
+            assert(v.state.values.health < before, format!"no extra swing landed in %s"(swung));
         }
         auto mace = w.character(guid++, "NoSword", PlayerClass.warrior, 60, []);
         equip(mace, wornMace);
@@ -1142,15 +1142,15 @@ unittest
     auto w = RealWorld.make();
     auto who = w.character(320, "Stander", PlayerClass.warrior, 60, [12975]);
     auto me = who.session.character;
-    const max = me.state.values.get!UNIT_FIELD_MAXHEALTH;
+    const max = me.state.values.maxHealth;
     assert(w.cast_(who, 12975) == SpellCastResult.ok);
     auto aura = me.state.auras.find(12976);
     assert(aura !is null && aura.maxDuration == 20_000, "Last Stand's health for 20 sec");
-    assert(me.state.values.get!UNIT_FIELD_MAXHEALTH == max + max * 30 / 100,
-        format!"%s more of %s"(me.state.values.get!UNIT_FIELD_MAXHEALTH - max, max));
-    assert(me.state.values.get!UNIT_FIELD_HEALTH == max + max * 30 / 100, "granted: the health too");
+    assert(me.state.values.maxHealth == max + max * 30 / 100,
+        format!"%s more of %s"(me.state.values.maxHealth - max, max));
+    assert(me.state.values.health == max + max * 30 / 100, "granted: the health too");
     me.auras.removeAura(aura);
-    assert(me.state.values.get!UNIT_FIELD_MAXHEALTH == max && me.state.values.get!UNIT_FIELD_HEALTH <= max, "lost");
+    assert(me.state.values.maxHealth == max && me.state.values.health <= max, "lost");
 }
 
 /// Tactical Mastery (12295, 12676...12679: 5 to 25 rage kept at a stance change; none without it).
@@ -1195,7 +1195,7 @@ unittest
     {
         foreach (_; 0 .. 40)
         {
-            target.values.set!UNIT_FIELD_HEALTH(target.values.get!UNIT_FIELD_MAXHEALTH / 10);
+            target.values.setHealth(target.values.maxHealth / 10);
             w.context.map(0).flushObjectChanges(target);
             setPower(who, Power.rage, rage);
             who.read();
@@ -1287,8 +1287,8 @@ unittest
         first.auras.apply(makeAura(spellOf(w, shield), first.guid, 60, 30_000, true, [amount, 0, 0]), first.values, isNew);
     }
 
-    const originalHealth = first.values.get!UNIT_FIELD_HEALTH;
-    const otherHealth = second.values.get!UNIT_FIELD_HEALTH;
+    const originalHealth = first.values.health;
+    const otherHealth = second.values.health;
     giveShield(1000);
     foreach (_; 0 .. 20)
     {
@@ -1297,7 +1297,7 @@ unittest
         me.melee.swing(first, AttackType.mainHand);
     }
     assert(first.auras.find(shield).amount[0] < 1000, "a white swing was absorbed");
-    assert(first.values.get!UNIT_FIELD_HEALTH == originalHealth && second.values.get!UNIT_FIELD_HEALTH == otherHealth,
+    assert(first.values.health == originalHealth && second.values.health == otherHealth,
         "the shield absorbs a white swing completely and there is no second strike");
     assert(sweep.charges == 5, "a white swing absorbed in full leaves all Sweeping Strikes charges");
 
@@ -1325,15 +1325,15 @@ unittest
 
     auto full = landedHeroicStrike();
     assert(full.damage == 0 && full.absorbed > 0 && sweep.charges == 5, "a fully absorbed Heroic Strike spends no charge");
-    assert(first.values.get!UNIT_FIELD_HEALTH == originalHealth && second.values.get!UNIT_FIELD_HEALTH == otherHealth);
+    assert(first.values.health == originalHealth && second.values.health == otherHealth);
 
     first.loseAura(first.auras.find(shield), map);
     giveShield(10);
     auto partial = landedHeroicStrike();
     assert(partial.absorbed == 10 && partial.damage > 0 && sweep.charges == 4, "a partly absorbed strike spends one charge");
     assert(first.auras.find(shield) is null, "a depleted shield goes away");
-    assert(first.values.get!UNIT_FIELD_HEALTH == originalHealth - partial.damage
-        && second.values.get!UNIT_FIELD_HEALTH == otherHealth - partial.damage, "both creatures take the same unabsorbed damage");
+    assert(first.values.health == originalHealth - partial.damage
+        && second.values.health == otherHealth - partial.damage, "both creatures take the same unabsorbed damage");
 }
 
 /**
@@ -1713,7 +1713,7 @@ unittest
             assert(fitsChance(back, n, 20.0 * points), format!"Relentless Strikes, %s points: %s of %s"(points, back, n));
         }
         auto victim = creatureOf(w, hogger);
-        victim.values.set!UNIT_FIELD_MAXHEALTH(1u);
+        victim.values.setMaxHealth(1u);
         const lethal = finisher(w, who, eviscerate, hogger, 5);
         assert(lethal.damage && !victim.alive, "Eviscerate kills the target");
         assert(energized == [[14181, 25]], "Relentless Strikes restores energy once on a lethal five-point finisher");
@@ -1738,7 +1738,7 @@ unittest
                 continue;
             ++n;
             three += me.spells.comboPoints == 3;
-            creatureOf(w, kobold).values.set!UNIT_FIELD_HEALTH(0u); // (out of the way)
+            creatureOf(w, kobold).values.setHealth(0u); // (out of the way)
         }
         assert(fitsChance(three, n, 25.0 * (r + 1)), format!"Initiative rank %s: %s of %s"(r + 1, three, n));
     }
@@ -1820,7 +1820,7 @@ unittest
                 continue;
             ++n;
             again += me.state.auras.find(stealth) !is null;
-            creatureOf(w, hogger).values.set!UNIT_FIELD_HEALTH(0u);
+            creatureOf(w, hogger).values.setHealth(0u);
         }
         assert(n >= 50 && fitsChance(again, n, 30.0 * (r + 1)), format!"Improved Sap rank %s: %s of %s"(r + 1, again, n));
     }
@@ -1966,16 +1966,16 @@ unittest
         p.enchanting.setEnchantment(cast() p.state.inventory.equipped(15), 1, 625, 1_800_000);
         auto orc = w.character(484, "Grunt", PlayerClass.warrior, 60, [], raceOrc);
         auto v = orc.session.character;
-        v.state.values.set!UNIT_FIELD_FLAGS(v.state.values.get!UNIT_FIELD_FLAGS | UnitFlags.pvp);
+        v.state.values.addFlags!UNIT_FIELD_FLAGS(UnitFlags.pvp);
         uint landed, poisoned;
         foreach (_; 0 .. 1200)
         {
-            v.state.values.set!UNIT_FIELD_HEALTH(v.state.values.get!UNIT_FIELD_MAXHEALTH);
+            v.state.values.setHealth(v.state.values.maxHealth);
             poisoner.read();
             w.now += 3100.msecs;
-            const before = v.state.values.get!UNIT_FIELD_HEALTH;
+            const before = v.state.values.health;
             p.melee.swingAtPlayer(v, AttackType.mainHand);
-            if (v.state.values.get!UNIT_FIELD_HEALTH >= before)
+            if (v.state.values.health >= before)
                 continue;
             ++landed;
             foreach (s; strikes(poisoner))
@@ -2059,7 +2059,7 @@ unittest
             if (id == heroicStrike)
                 setPower(who, Power.rage, 1000);
             else
-                setPower(who, Power.mana, me.state.values.get!UNIT_FIELD_MAXPOWER1(Power.mana));
+                setPower(who, Power.mana, me.state.values.maxPower(Power.mana));
             who.read();
             map.random.seed(seed);
             const result = w.castAt(who, id, target.guid);
@@ -2369,7 +2369,7 @@ unittest
     auto human = w.character(531, "Marcus", PlayerClass.warrior, 60, []);
     auto me = who.session.character, v = human.session.character;
     foreach (fighter; [v.state, me.state]) // both flagged, as two players fighting are
-        fighter.values.set!UNIT_FIELD_FLAGS(fighter.values.get!UNIT_FIELD_FLAGS | UnitFlags.pvp);
+        fighter.values.addFlags!UNIT_FIELD_FLAGS(UnitFlags.pvp);
     bool slept, poisoned;
     foreach (attempt; 0 .. 30) // the poison is rolled as any spell at a player: a miss, again
     {
@@ -2406,12 +2406,12 @@ unittest
     auto orc = w.character(541, "Grunt", PlayerClass.warrior, 60, [], raceOrc);
     auto v = orc.session.character;
     foreach (fighter; [v.state, me.state])
-        fighter.values.set!UNIT_FIELD_FLAGS(fighter.values.get!UNIT_FIELD_FLAGS | UnitFlags.pvp);
+        fighter.values.addFlags!UNIT_FIELD_FLAGS(UnitFlags.pvp);
     setPower(who, Power.rage, 1000);
     assert(w.cast_(who, 12292) == SpellCastResult.ok);
     uint atOrc;
     landSwings(w, who, first, 5, () {
-        v.state.values.set!UNIT_FIELD_HEALTH(v.state.values.get!UNIT_FIELD_MAXHEALTH);
+        v.state.values.setHealth(v.state.values.maxHealth);
         foreach (s; strikes(who))
             atOrc += s.target == v.state.guid && s.spell == 12723;
     });
@@ -2433,7 +2433,7 @@ unittest
     auto a = w.character(543, "Grom", PlayerClass.warrior, 60, [], raceOrc);
     auto b = w.character(544, "Garrosh", PlayerClass.warrior, 60, [], raceOrc);
     foreach (fighter; [a.session.character.state, b.session.character.state, me.state])
-        fighter.values.set!UNIT_FIELD_FLAGS(fighter.values.get!UNIT_FIELD_FLAGS | UnitFlags.pvp);
+        fighter.values.addFlags!UNIT_FIELD_FLAGS(UnitFlags.pvp);
     const chain = me.spells.chainTargets(a.session.character.state.guid, 1, false);
     assert(chain.length == 2 && chain[1].target == b.session.character.state.guid,
         format!"the other orc second: %s"(chain));

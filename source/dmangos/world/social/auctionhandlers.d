@@ -65,7 +65,7 @@ final class Auctioneer
         auto npc = me.npcs.interactable(auctioneer, NpcFlag.auctioneer);
         if (npc is null)
             return null;
-        const factionTemplate = npc.npcValues.get!UNIT_FIELD_FACTIONTEMPLATE;
+        const factionTemplate = npc.npcValues.factionTemplate;
         uint houseId = 1;
         if (!env.settings.allowTwoSideInteractionAuction)
         {
@@ -455,7 +455,7 @@ unittest
     auto jaina = loggedIn(context, db, 8, "Jaina", Position(-8949.5f, -132, 83.53f));
     auto varian = loggedIn(context, db, 9, "Varian", Position(-8949.5f, -133, 83.53f));
     auto keeper = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
-    keeper.values.set!UNIT_NPC_FLAGS(keeper.values.get!UNIT_NPC_FLAGS | NpcFlag.auctioneer);
+    keeper.values.addFlags!UNIT_NPC_FLAGS(NpcFlag.auctioneer);
     auto seller = cast(Player) anduin.session.state, first = cast(Player) jaina.session.state,
         second = cast(Player) varian.session.state;
     seller.receive(Copper(1000));

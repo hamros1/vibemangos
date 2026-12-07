@@ -15,26 +15,26 @@ mixin template ThreatDisplay()
     private ulong victimShown;
 
     /// Tells its observers what changed in its threat list (3.3.5a; nothing in the others).
-    private void showThreat(Map world)
+    private void showThreat(Map map)
     {
         static if (imported!"dmangos.clientversion".isWotlk)
         {
             import std.algorithm.sorting : sort;
             import dmangos.protocol.combat : threatClear, threatRemove, threatUpdate;
 
-            if (world is null)
+            if (map is null)
                 return;
             if (threat.length == 0)
             {
                 if (threatShown.length)
-                    world.sendToObservers(me.guid, threatClear(me.guid));
+                    map.sendToObservers(me.guid, threatClear(me.guid));
                 threatShown = null;
                 victimShown = 0;
                 return;
             }
             foreach (guid; threatShown.byKey)
                 if (guid !in threat)
-                    world.sendToObservers(me.guid, threatRemove(me.guid, guid));
+                    map.sendToObservers(me.guid, threatRemove(me.guid, guid));
             const top = victim in threat ? victim : 0;
             bool changed = top != victimShown || threatShown.length != threat.length;
             foreach (guid, amount; threat)
@@ -49,7 +49,7 @@ mixin template ThreatDisplay()
             auto amounts = new uint[guids.length];
             foreach (i, guid; guids)
                 amounts[i] = threat[guid] > 0 ? cast(uint)(threat[guid] * 100) : 0;
-            world.sendToObservers(me.guid, threatUpdate(me.guid, guids, amounts, top, top != victimShown));
+            map.sendToObservers(me.guid, threatUpdate(me.guid, guids, amounts, top, top != victimShown));
             threatShown = threat.dup;
             victimShown = top;
         }

@@ -168,7 +168,7 @@ final class Reputations
     /// What a kill does to the factions it concerns.
     package void rewardKillReputation(Creature victim, float rate)
     {
-        rewardKillReputation(victim.template_.entry, victim.values.get!UNIT_FIELD_LEVEL, rate);
+        rewardKillReputation(victim.template_.entry, victim.values.level, rate);
     }
 
     /// ditto, by the creature's entry and level (a kill on another node)
@@ -334,7 +334,7 @@ package(dmangos.world):
     {
         bool ofFaction(Creature c)
         {
-            const t = c is null ? null : env.clientData.factionTemplates.lookup(c.values.get!UNIT_FIELD_FACTIONTEMPLATE);
+            const t = c is null ? null : env.clientData.factionTemplates.lookup(c.values.factionTemplate);
             return t !is null && t.faction == faction;
         }
 
@@ -403,7 +403,7 @@ unittest
     anduin.read();
     auto me = cast(Player) anduin.session.state;
     auto keeper = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
-    keeper.values.set!UNIT_FIELD_LEVEL(1u);
+    keeper.values.setLevel(1u);
     context.worldData.onKillReputation[creatureInnkeeper] = OnKillReputation([guild, 0], [ReputationRank.exalted, 0],
         [true, false], [25, 0], false);
 

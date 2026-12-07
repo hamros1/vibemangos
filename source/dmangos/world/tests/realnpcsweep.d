@@ -553,7 +553,7 @@ private final class NpcSweeper
             c.ai.scriptMelee(false);
             c.ai.scriptCombatMovement(false);
             foreach (power; 0 .. 5)
-                c.values.set!UNIT_FIELD_POWER1(power, c.values.get!UNIT_FIELD_MAXPOWER1(power));
+                c.values.setPower(power, c.values.maxPower(power));
         }
         quiet(caster);
         caster.movement.position.orientation = facing;
@@ -571,7 +571,7 @@ private final class NpcSweeper
 
             enum uint peaceful = UnitFlags.spawning | UnitFlags.notAttackable1 | UnitFlags.immuneToPlayer
                 | UnitFlags.immuneToNpc | UnitFlags.untargetable | UnitFlags.uninteractible;
-            c.values.set!UNIT_FIELD_FLAGS(c.values.get!UNIT_FIELD_FLAGS & ~peaceful);
+            c.values.removeFlags!UNIT_FIELD_FLAGS(peaceful);
         }
         if (hostileSpell)
             fighting(caster);
@@ -582,7 +582,7 @@ private final class NpcSweeper
 
             enum uint held = UnitFlags.stunned | UnitFlags.fleeing | UnitFlags.confused | UnitFlags.silenced
                 | UnitFlags.pacified;
-            caster.values.set!UNIT_FIELD_FLAGS(caster.values.get!UNIT_FIELD_FLAGS & ~held);
+            caster.values.removeFlags!UNIT_FIELD_FLAGS(held);
         }
         const makeHostile = hostileSpell && !canAttack(caster.ai.relatingOf, heroUnit.relating, context.client);
         if (makeHostile)
@@ -633,11 +633,11 @@ private final class NpcSweeper
             with (SpellEffect) switch (s.effect[i])
             {
             case heal, healMaxHealth, healMechanical:
-                fields.set!UNIT_FIELD_HEALTH(max(1, fields.get!UNIT_FIELD_MAXHEALTH / 2));
+                fields.setHealth(max(1, fields.maxHealth / 2));
                 break;
             case energize:
                 if (s.miscValue[i] >= 0 && s.miscValue[i] < 5)
-                    fields.set!UNIT_FIELD_POWER1(s.miscValue[i], fields.get!UNIT_FIELD_MAXPOWER1(s.miscValue[i]) / 2);
+                    fields.setPower(s.miscValue[i], fields.maxPower(s.miscValue[i]) / 2);
                 break;
             case dispel:
                 if (const aura = dispellable(data, s.miscValue[i], unit.combatGuid != me.state.guid))
@@ -701,10 +701,10 @@ private final class NpcSweeper
             {
                 if (s.effect[i] == SpellEffect.applyAura)
                     measuredBefore[i] = auraMeasureOn(unit, cast(AuraType) s.casting.applyAuraName[i], s.miscValue[i]);
-                healthOf[i] = unit.fields.get!UNIT_FIELD_HEALTH;
+                healthOf[i] = unit.fields.health;
                 const power = s.effect[i] == SpellEffect.energize ? s.miscValue[i] : 0;
                 if (power >= 0 && power < 5)
-                    powerOf[i] = unit.fields.get!UNIT_FIELD_POWER1(power);
+                    powerOf[i] = unit.fields.power(power);
                 if (s.effect[i] == SpellEffect.dispel)
                     dispellableBefore[i] = hasDispellable(unit, s.miscValue[i]);
             }
@@ -719,7 +719,7 @@ private final class NpcSweeper
 
         // The player's cast (a Frostbolt, 1.5 s) begins half a second before the interrupt lands: still under way then.
         enum uint frostbolt = 116;
-        const castMs = (sp.flags & 0x02) ? 0 : castTime(*s, context.client, caster.values.get!UNIT_FIELD_LEVEL);
+        const castMs = (sp.flags & 0x02) ? 0 : castTime(*s, context.client, caster.values.level);
         const playerCastAt = interrupts && target == me.state.guid ? max(0, cast(int) castMs - 500) : -1;
         bool playerCasting;
         void beginPlayerCast()
@@ -756,7 +756,7 @@ private final class NpcSweeper
         foreach (i; 0 .. 3)
             if (s.effect[i].among(SpellEffect.applyAura, SpellEffect.persistentAreaAura, SpellEffect.applyAreaAuraParty))
                 amplitude = max(amplitude, s.casting.amplitude[i]);
-        const total = max(((sp.flags & 0x02) ? 0 : castTime(*s, context.client, caster.values.get!UNIT_FIELD_LEVEL))
+        const total = max(((sp.flags & 0x02) ? 0 : castTime(*s, context.client, caster.values.level))
             + 1200 + min(amplitude, 5000) + (amplitude ? 300 : 0), playerCastAt >= 0 ? playerCastAt + 2500 : 0);
         bool[Who][3] auraSeen;
         bool[Who][3] flagSeen;
@@ -901,10 +901,10 @@ private final class NpcSweeper
                             }
                 if (auto unit = unitOf(who(i)))
                 {
-                    leastHealth[i] = min(leastHealth[i], unit.fields.get!UNIT_FIELD_HEALTH);
+                    leastHealth[i] = min(leastHealth[i], unit.fields.health);
                     const power = s.effect[i] == SpellEffect.energize ? s.miscValue[i] : 0;
                     if (power >= 0 && power < 5)
-                        mostPower[i] = max(mostPower[i], unit.fields.get!UNIT_FIELD_POWER1(power));
+                        mostPower[i] = max(mostPower[i], unit.fields.power(power));
                 }
                 if (s.miscValue[i] > 0 && !summonSeen[i])
                     summonSeen[i] = summonsObject(s.effect[i]) ? objectNear(map, spot, s.miscValue[i])
@@ -1023,8 +1023,8 @@ private final class NpcSweeper
             case powerDrain:
                 if (unit && s.miscValue[i] == 0 && takesMana)
                 {
-                    const mana = unit.fields.get!UNIT_FIELD_POWER1(0);
-                    if (mana >= unit.fields.get!UNIT_FIELD_MAXPOWER1(0))
+                    const mana = unit.fields.power(0);
+                    if (mana >= unit.fields.maxPower(0))
                         failed = format!"no mana drained from the %s"(name);
                 }
                 break;
@@ -1187,7 +1187,7 @@ private final class NpcSweeper
             (ref CharacterData c) { c.classId = classId; });
         auto me = cast(Player) client.session.state;
         foreach (power; 0 .. 5)
-            me.values.set!UNIT_FIELD_POWER1(power, me.values.get!UNIT_FIELD_MAXPOWER1(power));
+            me.values.setPower(power, me.values.maxPower(power));
         // Health enough to live through an elite's blow: a spell's aura after its damage (Mortal Strike's, War
         // Stomp's stun; Frost Burn's slow before its mana burn's damage) is on a living target, not stripped by its
         // death. An aura's, so that a recount of its stats as an aura lands keeps it.
@@ -1200,7 +1200,7 @@ private final class NpcSweeper
             hardy.casting.applyAuraName[0] = AuraType.modIncreaseHealth;
             client.session.character.auras.add(makeAura(&hardy, guid, level, -1, true, [500_000, 0, 0]));
         }
-        me.values.set!UNIT_FIELD_HEALTH(me.values.get!UNIT_FIELD_MAXHEALTH);
+        me.values.setHealth(me.values.maxHealth);
         client.read();
         return client;
     }

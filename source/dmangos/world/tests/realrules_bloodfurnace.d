@@ -30,7 +30,7 @@ private void maker(WorldData data, ClientData client, bool heroic)
             if (p.character.state.auras.find(30923)) return true;
         return false;
     }, 40, "The Maker dominates a player");
-    party.hit(boss, boss.values.get!UNIT_FIELD_HEALTH);
+    party.hit(boss, boss.values.health);
     party.tick();
     assert(dungeonObject(party, 181812).goState == goStateActive, "The Maker opens the way forward");
 }
@@ -52,7 +52,7 @@ private void broggok(WorldData data, ClientData client, bool heroic)
             foreach (c; party.mobs(kind))
                 if (c.position.distanceSq(door.position) < 121)
                 {
-                    party.hit(c, c.values.get!UNIT_FIELD_HEALTH);
+                    party.hit(c, c.values.health);
                     ++removed;
                 }
         assert(removed >= 3);
@@ -87,14 +87,14 @@ private void kelidan(WorldData data, ClientData client, bool heroic)
     assert(channels.length == 5);
     foreach (c; channels)
     {
-        assert(boss.values.get!UNIT_FIELD_FLAGS & 0x02000000, "Keli'dan waits for the last channeler");
-        party.hit(c, c.values.get!UNIT_FIELD_HEALTH);
+        assert(boss.values.unitFlags & 0x02000000, "Keli'dan waits for the last channeler");
+        party.hit(c, c.values.health);
     }
     party.tick();
-    assert(!(boss.values.get!UNIT_FIELD_FLAGS & 0x02000000), "Keli'dan breaks free");
+    assert(!(boss.values.unitFlags & 0x02000000), "Keli'dan breaks free");
     party.waitUntil(() => boss.auras.find(30940) !is null, 35, "Keli'dan warns of Burning Nova");
     party.waitUntil(() => party.log.damageEvents.get(heroic ? 37371 : 33775, 0) > 0, 10, "Fire Nova follows its warning");
-    party.hit(boss, boss.values.get!UNIT_FIELD_HEALTH);
+    party.hit(boss, boss.values.health);
     party.tick();
     assert(dungeonObject(party, 181823).goState == goStateActive);
 }
@@ -111,10 +111,10 @@ private void prisonWipe(WorldData data, ClientData client)
         if (c.position.distanceSq(cell.position) < 121) wave ~= c;
         else if (c.position.distanceSq(Position(470, 58, 10)) < 36) trash = c;
     assert(wave.length >= 2 && trash !is null);
-    party.hit(trash, trash.values.get!UNIT_FIELD_HEALTH);
+    party.hit(trash, trash.values.health);
     party.tick();
     party.world.objectScripts.gameObjectUsed(lever, party.map, party.players[0].character.state.guid);
-    party.hit(wave[0], wave[0].values.get!UNIT_FIELD_HEALTH);
+    party.hit(wave[0], wave[0].values.health);
     party.tick();
     wave[1].ai.evadeWithLinked(party.map);
     party.tick();

@@ -54,7 +54,7 @@ mixin template CreatureEvents()
                 continue;
             if (other !is me && isEnemy(relating, other.ai.relating, me.client))
                 continue;
-            if (other.values.get!UNIT_FIELD_FLAGS & (UnitFlags.stunned | UnitFlags.fleeing | UnitFlags.confused)
+            if (other.values.unitFlags & (UnitFlags.stunned | UnitFlags.fleeing | UnitFlags.confused)
                     || other.auras.has(AuraType.modRoot) || other.auras.has(AuraType.modStun)
                     || other.auras.has(AuraType.modDecreaseSpeed) || other.auras.has(AuraType.modConfuse)
                     || other.auras.has(AuraType.modFear))
@@ -290,11 +290,11 @@ mixin template CreatureEvents()
     }
 
     /// It summoned `summoned`: its script hears of it (`EVENT_T_SUMMONED_UNIT`).
-    void summonedCreature(Map world, Creature summoned)
+    void summonedCreature(Map map, Creature summoned)
     {
         if (script is null)
             return;
-        world_ = world;
+        world_ = map;
         script.summoned(this, summoned.guid, summoned.template_.entry);
     }
 
@@ -307,7 +307,7 @@ mixin template CreatureEvents()
         if (lore is null || !scalesWithCreatureLevel(*spell, index))
             return value;
         const unitClass = me.template_.unitClass;
-        return levelScaledValue(value, lore.creatureBaseDamage(me.values.get!UNIT_FIELD_LEVEL, unitClass),
+        return levelScaledValue(value, lore.creatureBaseDamage(me.values.level, unitClass),
             lore.creatureBaseDamage(spell.spellLevel, unitClass));
     }
 
@@ -315,7 +315,7 @@ mixin template CreatureEvents()
      * `who` came into its sight while it has no victim: its script's events for those in its sight
      * (`EVENT_T_OOC_LOS`), hostile to it or not, as far as they ask and in line of sight.
      */
-    private void scriptSaw(UnitRef who, Map world)
+    private void scriptSaw(UnitRef who, Map map)
     {
         if (script is null || !script.watchesLineOfSight || victim || !me.alive || who.combatGuid == me.guid)
             return;
@@ -324,7 +324,7 @@ mixin template CreatureEvents()
         import std.math : sqrt;
 
         const d = sqrt(dx * dx + dy * dy + dz * dz);
-        if (d > 100 || !world.inLineOfSight(me.position, at))
+        if (d > 100 || !map.inLineOfSight(me.position, at))
             return;
         import dmangos.world.combat.unit : UnitKind;
 
@@ -516,8 +516,8 @@ unittest
     anduin.read();
     auto map = context.map(0);
     auto keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
-    keeper.values.set!UNIT_FIELD_MAXHEALTH(5000u);
-    keeper.values.set!UNIT_FIELD_HEALTH(5000u);
+    keeper.values.setMaxHealth(5000u);
+    keeper.values.setHealth(5000u);
     void tick(int ms)
     {
         now += ms.msecs;
@@ -556,8 +556,8 @@ unittest
     auto copy = context.dungeons.instanceMap(anduin.session.character.instanceId);
     auto guard = cast(Creature) copy.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, 90900));
     assert(guard !is null && guard.ai.inDungeon && !keeper.ai.inDungeon);
-    guard.values.set!UNIT_FIELD_MAXHEALTH(5000u);
-    guard.values.set!UNIT_FIELD_HEALTH(5000u);
+    guard.values.setMaxHealth(5000u);
+    guard.values.setHealth(5000u);
     guard.ai.attackedBy(anduin.session.character.unit, copy);
     assert(guard.ai.inCombat);
     guard.ai.scriptCombatMovement(false);
@@ -589,8 +589,8 @@ unittest
     jaina.read();
     auto map = context.map(0);
     auto keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
-    keeper.values.set!UNIT_FIELD_MAXHEALTH(5000u);
-    keeper.values.set!UNIT_FIELD_HEALTH(5000u);
+    keeper.values.setMaxHealth(5000u);
+    keeper.values.setHealth(5000u);
     keeper.ai.attackedBy(anduin.session.character.unit, map);
     assert(keeper.ai.inCombat);
     const healer = jaina.session.state.guid, hurt = anduin.session.state.guid;
@@ -605,7 +605,7 @@ unittest
     assistThreat(map, fighting, map.unit(healer), 40, lesserHeal);
     assert((healer in keeper.ai.threatList) !is null, "the healer is in its fight");
     assert(keeper.ai.threatOf(healer) == 20, "half the heal");
-    assert(jaina.session.character.state.values.get!UNIT_FIELD_FLAGS & imported!"dmangos.world.core.defines".UnitFlags.inCombat);
+    assert(jaina.session.character.state.values.unitFlags & imported!"dmangos.world.core.defines".UnitFlags.inCombat);
 
     // A spell that angers no one (`SPELL_ATTR_EX_NO_THREAT`); a buff: in the fight, no threat.
     static immutable quiet = () { SpellInfo s = {id: 2051, attributesEx: 0x400}; s.casting.school = 1;

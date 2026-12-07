@@ -117,7 +117,7 @@ final class Mounting
     /// Why this player may not cast `spell` mounted; `ok` if it may.
     package(dmangos.world) SpellCastResult mountedCastRefusal(const(imported!"dmangos.world.spells".SpellInfo)* spell, bool triggered)
     {
-        const onTaxi = (me.state.values.get!UNIT_FIELD_FLAGS & UnitFlags.taxiFlight) != 0;
+        const onTaxi = me.state.values.hasAnyFlag!UNIT_FIELD_FLAGS(UnitFlags.taxiFlight);
         return mountedCastError(mounted, onTaxi, triggered, spell.isPassive, spell.attributes);
     }
 

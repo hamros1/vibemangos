@@ -27,11 +27,11 @@ unittest
     {
         auto c = w.character(guid, "Regen", classId, 60, []);
         auto me = cast(Player) c.session.state;
-        me.values.set!UNIT_FIELD_HEALTH(1u);
+        me.values.setHealth(1u);
         if (sitting)
             me.values.setByte!UNIT_FIELD_BYTES_1(0, 1);
         me.regenerate(2000, 1, 1, 1, 1);
-        return me.values.get!UNIT_FIELD_HEALTH - 1;
+        return me.values.health - 1;
     }
     auto warrior = w.character(1, "Spirited", PlayerClass.warrior, 60, []);
     const spirit = float((cast(Player) warrior.session.state).values.get!UNIT_FIELD_STAT0(Stat.spirit));
@@ -59,11 +59,11 @@ unittest
         auto me = cast(Player) c.session.state;
         assert(w.cast_(c, spell) == SpellCastResult.ok);
         assert(me.auras.find(spell) !is null);
-        me.values.set!UNIT_FIELD_HEALTH(1u);
+        me.values.setHealth(1u);
         foreach (tick; 1u .. 6u)
         {
             me.regenerate(2000, 0, 1, 1, 1, inCombat);
-            assert(me.values.get!UNIT_FIELD_HEALTH == 1 + perFiveSeconds * tick * 2 / 5);
+            assert(me.values.health == 1 + perFiveSeconds * tick * 2 / 5);
         }
     }
     check(1, weakTrollsBlood, 2, true);
@@ -107,7 +107,7 @@ unittest
     auto akubar = map.creatureAt(guid);
     assert(akubar !is null && akubar.alive);
     const killed = w.context.unixTime;
-    akubar.values.set!UNIT_FIELD_HEALTH(0u);
+    akubar.values.setHealth(0u);
     map.creatureDeath(akubar);
     w.context.update(w.now);
     const states = w.db.loadCreaturePoolStates(w.context.config.realmId);

@@ -1856,7 +1856,7 @@ unittest
     auto me = cast(Player) anduin.session.state;
     me.values.set!PLAYER_NEXT_LEVEL_XP(400u); // the test data has no experience table
     auto trainer = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureTrainer, trainerSpawn));
-    trainer.values.set!UNIT_NPC_FLAGS(trainer.values.get!UNIT_NPC_FLAGS | 0x2);
+    trainer.values.addFlags!UNIT_NPC_FLAGS(0x2);
     trainer.movement.position = Position(-8948.5f, -132.49f, 83.53f, 0);
     auto victim = lootableInnkeeper(context);
 

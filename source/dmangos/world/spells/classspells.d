@@ -516,9 +516,9 @@ final class ClassRules
         case UnitKind.player:
             if (unit.session.state is null)
                 return [0, 0];
-            return [unit.session.state.values.get!UNIT_FIELD_HEALTH, unit.session.state.values.get!UNIT_FIELD_MAXHEALTH];
+            return [unit.session.state.values.health, unit.session.state.values.maxHealth];
         case UnitKind.creature:
-            return [unit.creature.values.get!UNIT_FIELD_HEALTH, unit.creature.values.get!UNIT_FIELD_MAXHEALTH];
+            return [unit.creature.values.health, unit.creature.values.maxHealth];
         }
     }
 
@@ -673,7 +673,7 @@ final class ClassRules
         enum uint ferociousBiteVisual = 6587;
         if (ofFamily(spell, SpellFamily.druid, 0x800000) && spell.casting.spellVisual == ferociousBiteVisual)
         {
-            const energy = cast(int) me.state.values.get!UNIT_FIELD_POWER1(Power.energy);
+            const energy = cast(int) me.state.values.power(Power.energy);
             damage += cast(int)(energy * spell.casting.dmgMultiplier[i]);
             me.state.modifyPower(Power.energy, -energy);
             damage += cast(int)(me.state.stats.attackPower * 0.03f * me.spells.castCombo);
@@ -839,8 +839,8 @@ final class ClassRules
         switch (spell.id)
         {
         case 20554, 26296, 26297: // Berserking
-            const most = me.state.values.get!UNIT_FIELD_MAXHEALTH;
-            const percent = most ? cast(uint)(cast(ulong) me.state.values.get!UNIT_FIELD_HEALTH * 100 / most) : 100;
+            const most = me.state.values.maxHealth;
+            const percent = most ? cast(uint)(cast(ulong) me.state.values.health * 100 / most) : 100;
             const haste = percent <= 40 ? 30 : percent >= 100 ? 10 : cast(int)(10 + (100 - percent) / 3);
             castCustom(berserkingHaste, me.state.guid, CustomValues([haste, haste, haste], 0b111));
             return true;
@@ -1282,7 +1282,7 @@ final class ClassRules
         import dmangos.world.core.defines : Power;
 
         me.state.modifyPower(form == cat ? Power.energy : Power.rage,
-            -cast(int) me.state.values.get!UNIT_FIELD_POWER1(form == cat ? Power.energy : Power.rage));
+            -cast(int) me.state.values.power(form == cat ? Power.energy : Power.rage));
         foreach (aura; me.state.auras.list)
             if (furor.canFind(aura.spell.id))
             {
@@ -1661,7 +1661,7 @@ final class ClassRules
         {
             import dmangos.world.objects.updatefields : UNIT_FIELD_LEVEL;
 
-            demon.values.set!UNIT_FIELD_LEVEL(me.state.level);
+            demon.values.setLevel(me.state.level);
             me.map.flushCreature(demon);
         }
     }
@@ -1873,7 +1873,7 @@ final class ClassRules
         enum uint talent = 20711, form = 27827, unattackable = 27792, pacified = 27795;
         if (me.state.auras.find(talent) is null || me.state.auras.find(form) !is null)
             return false;
-        me.state.values.set!UNIT_FIELD_HEALTH(1u);
+        me.state.values.setHealth(1u);
         foreach (spell; [form, unattackable, pacified])
             castCustom(spell, me.state.guid);
         me.flushPlayerChanges();
@@ -1889,7 +1889,7 @@ final class ClassRules
         foreach (spell; [unattackable, pacified])
             if (auto other = me.state.auras.find(spell))
                 me.auras.removeAura(other);
-        me.state.values.set!UNIT_FIELD_HEALTH(0u);
+        me.state.values.setHealth(0u);
         me.flushPlayerChanges();
         me.death.playerDied(false);
     }
@@ -2088,7 +2088,7 @@ final class ClassRules
         if (!ofFamily(aura.spell, SpellFamily.druid) || aura.spell.casting.spellIconId != 50 || aura.type(i)
                 != AuraType.periodicTriggerSpell)
             return false;
-        const rage = cast(int) me.state.values.get!UNIT_FIELD_POWER1(Power.rage), taken = rage > 100 ? 100 : rage;
+        const rage = cast(int) me.state.values.power(Power.rage), taken = rage > 100 ? 100 : rage;
         me.state.modifyPower(Power.rage, -taken);
         castCustom(frenziedHeal, me.state.guid, CustomValues.first(taken * aura.amount[i] / 10));
         return true;
@@ -2277,7 +2277,7 @@ final class ClassRules
 
             if (!(hit.procEx & ProcEx.resist))
                 return false;
-            const mana = cast(int)(me.state.values.get!UNIT_FIELD_MAXPOWER1(Power.mana) * aura.amount[i] / 100);
+            const mana = cast(int)(me.state.values.maxPower(Power.mana) * aura.amount[i] / 100);
             casts ~= Procs.ProcCast(magicAbsorptionMana, me.state.guid, CustomValues.first(mana));
             return true;
         }
@@ -2309,7 +2309,7 @@ final class ClassRules
             return false;
         if (!other || !other.alive || !(hit.procEx & ProcEx.criticalHit) || !hit.damage)
             return false;
-        const half = me.state.values.get!UNIT_FIELD_MAXHEALTH / 2;
+        const half = me.state.values.maxHealth / 2;
         const back = cast(int) min(hit.damage * aura.amount[i] / 100, half);
         casts ~= Procs.ProcCast(eyeForAnEyeDamage, other.combatGuid, CustomValues.first(back));
         return back > 0;
@@ -2736,7 +2736,7 @@ final class ClassRules
 
         if (who.guid != me.state.guid || power > Power.happiness)
             return 0;
-        return cast(int) me.state.values.get!UNIT_FIELD_POWER1(cast(Power) power);
+        return cast(int) me.state.values.power(cast(Power) power);
     }
 
     ActionResult hostSetPower(EntityRef who, ubyte power, int value)

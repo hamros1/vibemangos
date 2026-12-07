@@ -807,7 +807,7 @@ package(dmangos.world):
             return sendBuyError(BuyResult.rankRequired, vendor, vendorSlot);
         import std.math : floor;
 
-        const price = Copper(cast(uint) floor(proto.details.buyPrice * count * me.reputations.buyPriceDiscount(vendor.npcValues.get!UNIT_FIELD_FACTIONTEMPLATE)));
+        const price = Copper(cast(uint) floor(proto.details.buyPrice * count * me.reputations.buyPriceDiscount(vendor.npcValues.factionTemplate)));
         if (!me.state.canAfford(price))
             return sendBuyError(BuyResult.notEnoughMoney, vendor, vendorSlot);
 
@@ -969,7 +969,7 @@ package(dmangos.world):
         auto npc = me.npcs.interactable(request.npc, NpcFlag.repair);
         if (npc is null)
             return;
-        const discount = me.reputations.repairDiscount(npc.npcValues.get!UNIT_FIELD_FACTIONTEMPLATE);
+        const discount = me.reputations.repairDiscount(npc.npcValues.factionTemplate);
         static if (imported!"dmangos.clientversion".isTbc) // 2.4.3: from the guild bank's gold
             repairFromGuild = request.guildBank != 0;
         repairedFromGuild = 0;

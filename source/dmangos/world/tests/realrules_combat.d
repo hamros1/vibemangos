@@ -356,7 +356,7 @@ unittest
     auto lock = w.character(508, "Gulvar", 9, 60, [], raceOrc);
     auto mark = w.character(509, "Marcus", classWarriorId, 60, []);
     auto caster = cast(Character) lock.session.character, victim = cast(Character) mark.session.character;
-    victim.state.values.set!UNIT_FIELD_FLAGS(victim.state.values.get!UNIT_FIELD_FLAGS | UnitFlags.pvp);
+    victim.state.values.addFlags!UNIT_FIELD_FLAGS(UnitFlags.pvp);
     int feared(uint spell)
     {
         caster.auras.applyAuraEffect(spellOf(w, spell), 0, victim.state.guid);
@@ -399,11 +399,11 @@ unittest
         auto orc = w.character(521 + attempt * 2, "Grom" ~ cast(char)('a' + attempt), classWarriorId, 60, [], raceOrc);
         auto caster = cast(Character) mage.session.character, victim = cast(Character) orc.session.character;
         foreach (fighter; [victim.state, caster.state])
-            fighter.values.set!UNIT_FIELD_FLAGS(fighter.values.get!UNIT_FIELD_FLAGS | UnitFlags.pvp);
+            fighter.values.addFlags!UNIT_FIELD_FLAGS(UnitFlags.pvp);
         assert(!victim.melee.inCombat);
-        const before = victim.state.values.get!UNIT_FIELD_HEALTH;
+        const before = victim.state.values.health;
         assert(w.castAt(mage, fireBlast, victim.state.guid) == SpellCastResult.ok);
-        if (victim.state.values.get!UNIT_FIELD_HEALTH < before)
+        if (victim.state.values.health < before)
             continue; // it hit: no miss to see
         missed = true;
         assert(victim.melee.inCombat && caster.melee.inCombat, "missed, and both fight all the same");

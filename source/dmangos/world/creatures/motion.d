@@ -1521,7 +1521,7 @@ unittest
             fromTable, pathId, fromTable);
         auto worldA = new TestWorld;
         run(original, worldA, 5000);
-        original.values.set!UNIT_FIELD_HEALTH(17u);
+        original.values.setHealth(17u);
         original.values.clearChanges();
 
         ByteWriter w;

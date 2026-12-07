@@ -340,7 +340,7 @@ final class Player : InventoryOwner
     /// Alive (not a corpse, not a ghost) with health: what `fighter.alive` says, without building a `Fighter`.
     @property bool alive() const
     {
-        return deathState == DeathState.alive && values.get!UNIT_FIELD_HEALTH > 0;
+        return deathState == DeathState.alive && values.health > 0;
     }
 
     /// Nobody fights yet.
@@ -548,7 +548,7 @@ final class Player : InventoryOwner
     /// Whether a `PlayerFlags` flag is set.
     bool hasFlag(PlayerFlags flag) const
     {
-        return (values.get!PLAYER_FLAGS & flag) != 0;
+        return values.hasAnyFlag!PLAYER_FLAGS(flag);
     }
 
     /// Sets or clears a `PlayerFlags` flag.
@@ -573,7 +573,7 @@ final class Player : InventoryOwner
     /// Missing hit points for heal targeting. Dead and full-health players are ineligible for a bounce.
     @property uint missingHealth() const
     {
-        const health = values.get!UNIT_FIELD_HEALTH, maximum = values.get!UNIT_FIELD_MAXHEALTH;
+        const health = values.health, maximum = values.maxHealth;
         return health && health < maximum ? maximum - health : 0;
     }
 
@@ -584,7 +584,7 @@ final class Player : InventoryOwner
 
         if (slot == UNIT_FIELD_HEALTH)
         {
-            const maximum = values.get!UNIT_FIELD_MAXHEALTH;
+            const maximum = values.maxHealth;
             return maximum ? cast(uint) ceil(100.0 * value / maximum) : 0;
         }
         return slot == UNIT_FIELD_MAXHEALTH ? 100 : value;
@@ -954,7 +954,7 @@ final class Player : InventoryOwner
     {
         bool changed;
         inCombat |= regenInterrupted();
-        const health = values.get!UNIT_FIELD_HEALTH, maxHealth = values.get!UNIT_FIELD_MAXHEALTH;
+        const health = values.health, maxHealth = values.maxHealth;
         if (health < maxHealth && health > 0)
         {
             healthRegenProgress += healthRegenPerFiveSeconds(healthRate, inCombat) * milliseconds;
@@ -964,7 +964,7 @@ final class Player : InventoryOwner
             healthRegenProgress = gained == missing ? 0 : healthRegenProgress - gained * double(millisecondsPerFiveSeconds);
             if (gained)
             {
-                values.set!UNIT_FIELD_HEALTH(health + gained);
+                values.setHealth(health + gained);
                 changed = true;
             }
         }
@@ -1014,7 +1014,7 @@ final class Player : InventoryOwner
     /// Adds `amount` (with what `fraction` kept) to `power` in whole points, keeping the rest; none at its bounds.
     private bool regenerateFraction(Power power, double amount, ref double fraction)
     {
-        const now = values.get!UNIT_FIELD_POWER1(power), maximum = values.get!UNIT_FIELD_MAXPOWER1(power);
+        const now = values.power(power), maximum = values.maxPower(power);
         if (maximum == 0 || (amount > 0 && now >= maximum) || (amount < 0 && now == 0))
         {
             fraction = 0;
@@ -1029,11 +1029,11 @@ final class Player : InventoryOwner
     /// Adds (or takes) power, within 0 and the maximum. Returns whether it changed.
     private bool addPower(Power power, int amount)
     {
-        const now = values.get!UNIT_FIELD_POWER1(power), maximum = values.get!UNIT_FIELD_MAXPOWER1(power);
+        const now = values.power(power), maximum = values.maxPower(power);
         const next = cast(uint) (amount < 0 ? (now > -amount ? now + amount : 0) : min(now + amount, maximum));
         if (next == now)
             return false;
-        values.set!UNIT_FIELD_POWER1(power, next);
+        values.setPower(power, next);
         return true;
     }
 
@@ -1116,7 +1116,7 @@ final class Player : InventoryOwner
     void setLogoutStun(bool on)
     {
         enum uint unitFlagStunned = 0x00040000; // UNIT_FLAG_STUNNED
-        const flags = values.get!UNIT_FIELD_FLAGS;
+        const flags = values.unitFlags;
         values.set!UNIT_FIELD_FLAGS(on ? flags | unitFlagStunned : flags & ~unitFlagStunned);
         if (on && values.getByte!UNIT_FIELD_BYTES_1(0) == 0)
             setStandState(1);
@@ -1470,7 +1470,7 @@ private:
         input.form = values.getByte!(imported!"dmangos.world.objects.updatefields".shapeshiftFormField)(imported!"dmangos.world.objects.updatefields".shapeshiftFormByte);
         input.levelStats = world.levelStats(data.race, data.classId, data.level);
         input.classStats = world.classStats(data.classId, data.level);
-        const disarmed = (values.get!UNIT_FIELD_FLAGS & UnitFlags.disarmed) != 0;
+        const disarmed = values.hasAnyFlag!UNIT_FIELD_FLAGS(UnitFlags.disarmed);
         const gemCounts = wornGemCounts(world); // (2.4.3: a meta gem works while its condition holds)
         foreach (ubyte slot; 0 .. equipmentSlotEnd)
             if (const item = inventory.equipped(slot))
@@ -1601,7 +1601,7 @@ private:
         enum uint running = MovementFlags.forward | MovementFlags.backward | MovementFlags.strafeLeft
             | MovementFlags.strafeRight;
         f.runningAround = (movement.flags & running) && !(movement.flags & MovementFlags.walkMode);
-        f.alive = deathState == DeathState.alive && values.get!UNIT_FIELD_HEALTH > 0;
+        f.alive = deathState == DeathState.alive && values.health > 0;
         f.standing = values.getByte!UNIT_FIELD_BYTES_1(0) == 0;
         enum uint skillUnarmed = 162, skillDefense = 95;
         static immutable ubyte[3] slots = [equipmentSlotMainhand, equipmentSlotOffhand, equipmentSlotRanged];
@@ -1823,8 +1823,8 @@ private:
             v.set!(imported!"dmangos.world.objects.updatefields".UNIT_FIELD_HOVERHEIGHT)(1.0f);
         v.set!UNIT_FIELD_COMBATREACH(model is null ? defaultCombatReach : model.combatReach);
 
-        v.set!UNIT_FIELD_LEVEL(data.level);
-        v.set!UNIT_FIELD_FACTIONTEMPLATE(race is null ? 0 : race.factionId);
+        v.setLevel(data.level);
+        v.setFactionTemplate(race is null ? 0 : race.factionId);
         v.set!UNIT_FIELD_BYTES_0(data.race | data.classId << 8 | data.gender << 16 | uint(powerType) << 24);
         if (powerType == Power.rage || powerType == Power.mana)
             v.setByte!UNIT_FIELD_BYTES_1(1, 0xEE); // UNIT_BYTES_1_OFFSET_PET_LOYALTY
@@ -1902,7 +1902,7 @@ private:
             UNIT_FIELD_POWER_REGEN_INTERRUPTED_FLAT_MODIFIER;
 
         enum uint regeneratePower = 0x800, runicPower = imported!"dmangos.world.core.defines".runicPower;
-        values.set!UNIT_FIELD_FLAGS_2(values.get!UNIT_FIELD_FLAGS_2 | regeneratePower);
+        values.addFlags!UNIT_FIELD_FLAGS_2(regeneratePower);
         const perFive = (auras.totalByMisc(AuraType.modPowerRegen, Power.mana) + stats.manaPer5) / 5.0f;
         const spirit = spiritManaPerSecond() * powerRegenFactor(Power.mana);
         const kept = min(max(auras.total(AuraType.modManaRegenInterrupt), 0), 100);
@@ -1924,12 +1924,12 @@ private:
     void setStatFields(uint health, const uint[maxPowers] power)
     {
         alias v = values;
-        v.set!UNIT_FIELD_MAXHEALTH(stats.maxHealth);
-        v.set!UNIT_FIELD_HEALTH(min(health, stats.maxHealth));
+        v.setMaxHealth(stats.maxHealth);
+        v.setHealth(min(health, stats.maxHealth));
         foreach (i; 0 .. maxPowers)
         {
-            v.set!UNIT_FIELD_MAXPOWER1(i, stats.maxPower[i]);
-            v.set!UNIT_FIELD_POWER1(i, min(power[i], stats.maxPower[i]));
+            v.setMaxPower(i, stats.maxPower[i]);
+            v.setPower(i, min(power[i], stats.maxPower[i]));
         }
         static if (imported!"dmangos.clientversion".isWotlk)
             if (data.classId == imported!"dmangos.world.core.defines".deathKnight)
@@ -1937,10 +1937,10 @@ private:
                 // Its six runes (power 5: their count, as TrinityCore 3.3.5 keeps it at 8, the cores' estimate) and
                 // 100 runic power (1000 tenths), which empties out of combat.
                 enum uint runes = 5, runicPower = imported!"dmangos.world.core.defines".runicPower;
-                v.set!UNIT_FIELD_MAXPOWER1(runes, 8);
-                v.set!UNIT_FIELD_POWER1(runes, 8);
-                v.set!UNIT_FIELD_MAXPOWER1(runicPower, 1000);
-                v.set!UNIT_FIELD_POWER1(runicPower, min(v.get!UNIT_FIELD_POWER1(runicPower), 1000));
+                v.setMaxPower(runes, 8);
+                v.setPower(runes, 8);
+                v.setMaxPower(runicPower, 1000);
+                v.setPower(runicPower, min(v.power(runicPower), 1000));
             }
         v.set!UNIT_FIELD_BASE_HEALTH(stats.baseHealth);
         v.set!UNIT_FIELD_BASE_MANA(stats.baseMana);
@@ -2235,7 +2235,7 @@ unittest
     assert(p.addChanges(changes, Viewer.self) && !p.addChanges(changes, Viewer.stranger), "money is private");
 
     // Others see health in percent, and no items.
-    p.values.set!UNIT_FIELD_HEALTH(31);
+    p.values.setHealth(31);
     assert(p.strangerValue(UNIT_FIELD_HEALTH, 31) == 52 && p.strangerValue(UNIT_FIELD_MAXHEALTH, 60) == 100);
     assert(p.createForOthers(1000, false).blockCount == 1 && p.groupView(Viewer.groupMate).blockCount == 1);
 

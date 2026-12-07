@@ -14,7 +14,7 @@ private void syth(WorldData d, ClientData c, bool heroic)
 {
     auto p = new Party(d, c, 556, Position(-145, 174, 2), heroic);
     auto boss = p.mobs(18472)[0];
-    const hp = boss.values.get!UNIT_FIELD_HEALTH;
+    const hp = boss.values.health;
     p.keepAtFullHealth = true;
     p.hit(boss, hp / 4 + 1);
     void wave(uint n) {
@@ -45,7 +45,7 @@ private void ikiss(WorldData d, ClientData c, bool heroic)
     p.keepAtFullHealth = true;
     auto boss = p.mobs(18473)[0];
     p.waitUntil(() => p.heard(17769), 3, "Ikiss greets players who approach");
-    const hp = boss.values.get!UNIT_FIELD_HEALTH;
+    const hp = boss.values.health;
     const volley = heroic ? 40424 : 35059;
     p.hit(boss, 1);
     p.waitUntil(() => p.sawCast(volley), 15, "Ikiss uses Arcane Volley during ground combat");
@@ -57,7 +57,7 @@ private void ikiss(WorldData d, ClientData c, bool heroic)
     p.waitUntil(() => p.log.casts.get(volley, 0) > beforeBlink, 4, "Arcane Volley follows Arcane Explosion");
     auto door = fixture(p, 183398), coffer = fixture(p, 187372);
     assert(coffer.values.get!GAMEOBJECT_FLAGS & ObjectFlag.noInteract);
-    p.hit(boss, boss.values.get!UNIT_FIELD_HEALTH);
+    p.hit(boss, boss.values.health);
     p.waitUntil(() => door.goState == goStateActive && !(coffer.values.get!GAMEOBJECT_FLAGS & ObjectFlag.noInteract),
         5, "Ikiss opens the exit and his coffer");
 }
@@ -76,18 +76,18 @@ private void anzu(WorldData d, ClientData c, bool heroic)
     p.waitUntil(() => p.heard(20797), 3, "Anzu speaks at the start of the ritual");
     p.waitUntil(() => p.mobs(23134).length == 1, 3, "the ritual brings the Hawk Spirit");
     auto hawk = p.mobs(23134)[0];
-    assert(hawk.values.get!UNIT_FIELD_HEALTH == hawk.values.get!UNIT_FIELD_MAXHEALTH);
+    assert(hawk.values.health == hawk.values.maxHealth);
     who.spells.castTriggeredAt(2050, hawk.guid); // Lesser Heal has no periodic aura.
     p.tick();
     assert(!p.sawCast(40237));
     who.spells.castTriggeredAt(774, hawk.guid); // Rank one Rejuvenation, actual periodic heal.
     p.waitUntil(() => p.sawCast(40237), 3, "a druid HoT wakes the full-health Hawk");
-    p.waitUntil(() => !(boss.values.get!UNIT_FIELD_FLAGS & UnitFlag.immuneToPlayer), 15, "Anzu materializes");
+    p.waitUntil(() => !(boss.values.unitFlags & UnitFlag.immuneToPlayer), 15, "Anzu materializes");
     assert(p.heard(20799), "Anzu speaks again before materializing");
-    p.hit(boss, boss.values.get!UNIT_FIELD_HEALTH * 35 / 100);
+    p.hit(boss, boss.values.health * 35 / 100);
     p.waitUntil(() => boss.auras.find(42354) !is null && p.mobs(23132).length > 0, 8, "Anzu is banished during the brood wave");
     assert(p.heard(20991), "Anzu announces the brood");
-    foreach (bird; p.mobs(23132)) p.hit(bird, bird.values.get!UNIT_FIELD_HEALTH);
+    foreach (bird; p.mobs(23132)) p.hit(bird, bird.values.health);
     p.waitUntil(() => !boss.auras.find(42354), 5, "killing the last brood ends the banish early");
 }
 private void spellBomb(WorldData d, ClientData c, bool heroic)
@@ -108,14 +108,14 @@ private void spellBomb(WorldData d, ClientData c, bool heroic)
     assert(boss.ai.scriptCast(40303, priest.state.guid, castTriggered));
     p.waitUntil(() => priest.state.auras.find(40303) !is null, 2, "Spell Bomb lands");
     auto patient = priest.state;
-    patient.values.set!UNIT_FIELD_HEALTH(500_000u);
-    priest.state.values.set!UNIT_FIELD_MAXPOWER1(5000u);
-    priest.state.values.set!UNIT_FIELD_POWER1(5000u);
+    patient.values.setHealth(500_000u);
+    priest.state.values.setMaxMana(5000u);
+    priest.state.values.setMana(5000u);
     assert(priest.spells.castSpell(p.world.spellInfo(2050), SpellTargets(TargetFlags.unit, patient.guid), false, 0)
         == SpellCastResult.ok);
     p.waitUntil(() => p.log.damageEvents.get(40305, 0) > 0, 5, "casting with Spell Bomb burns its owner's mana and health");
-    assert(priest.state.values.get!UNIT_FIELD_POWER1 < 3100);
-    assert(priest.state.values.get!UNIT_FIELD_HEALTH < priest.state.values.get!UNIT_FIELD_MAXHEALTH);
+    assert(priest.state.values.mana < 3100);
+    assert(priest.state.values.health < priest.state.values.maxHealth);
     import dmangos.world.spells.procs : procRule;
     assert(procRule(p.world.spellInfo(40303), d.spells.procEvent(40303), c.procOptions).cooldown == 1000,
         "Spell Bomb can penalize the next eligible cast one second later");
@@ -124,14 +124,14 @@ private void spellBomb(WorldData d, ClientData c, bool heroic)
     {
         import std.stdio : stderr;
         stderr.writefln("Spell Bomb: heals %s, Power Burn casts %s, mana %s, active auras %s",
-            p.log.casts.get(2050, 0), p.log.casts.get(40305, 0), priest.state.values.get!UNIT_FIELD_POWER1,
+            p.log.casts.get(2050, 0), p.log.casts.get(40305, 0), priest.state.values.mana,
             priest.state.auras.list.length);
     }
     p.waitUntil(() => !priest.state.auras.find(40305), 3, "the first Power Burn stun wears off");
     assert(priest.spells.castSpell(p.world.spellInfo(2050), SpellTargets(TargetFlags.unit, patient.guid), false, 0)
         == SpellCastResult.ok);
     p.waitUntil(() => p.log.damageEvents.get(40305, 0) > first, 3, "a second heal triggers the same Spell Bomb");
-    assert(priest.state.values.get!UNIT_FIELD_POWER1 < 1200);
+    assert(priest.state.values.mana < 1200);
 }
 
 void checkSethekk(WorldData d, ClientData c) { checkBosses(d, c, &syth, &ikiss, &anzu, &spellBomb); }

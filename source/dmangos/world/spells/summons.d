@@ -43,13 +43,12 @@ final class Summons
     }
 
     /**
-     * Summons a creature of `entry` at `at` on `world` (near `summoner` when
+     * Summons a creature of `entry` at `at` on `map` (near `summoner` when
      * `at` is all zeros), not saved and never respawned, gone as `type` says after `durationMs`.
      */
-    Creature summonCreature(Map world, uint entry, Position at, TempSpawnType type, uint durationMs,
+    Creature summonCreature(Map map, uint entry, Position at, TempSpawnType type, uint durationMs,
         ulong summoner)
     {
-        auto map = world;
         if (map is null)
             return null;
         auto creature = prepareCreatureSummon(map, entry, at, type, durationMs, summoner);
@@ -133,13 +132,13 @@ final class Summons
     /// Summons a creature of `entry` at `at` (all zeros: near `summoner`), going as `type`
 
     /// (`TempSpawnType`) says after `durationMs`; null if it could not be made.
-    Creature summon(Map world, uint entry, Position at, uint type, uint durationMs, ulong summoner)
+    Creature summon(Map map, uint entry, Position at, uint type, uint durationMs, ulong summoner)
     {
-        auto summoned = summonCreature(world, entry, at, cast(TempSpawnType) type, durationMs, summoner);
+        auto summoned = summonCreature(map, entry, at, cast(TempSpawnType) type, durationMs, summoner);
         if (summoned !is null && summoner) // its summoner's script hears of it (`EVENT_T_SUMMONED_UNIT`)
-            if (auto by = world.creatureAt(summoner))
+            if (auto by = map.creatureAt(summoner))
                 if (by.ai !is null)
-                    by.ai.summonedCreature(world, summoned);
+                    by.ai.summonedCreature(map, summoned);
         return summoned;
     }
 
@@ -177,7 +176,7 @@ final class Summons
             return null;
         go.owner = owner.guid;
         go.values.set!OBJECT_FIELD_CREATED_BY(owner.guid);
-        go.values.set!GAMEOBJECT_LEVEL(owner.values.get!UNIT_FIELD_LEVEL);
+        go.values.set!GAMEOBJECT_LEVEL(owner.values.level);
         publishGameObjectSummon(map, go, seconds ? env.unixTime + seconds : 0);
         return go;
     }

@@ -1431,13 +1431,13 @@ package(dmangos.world):
         {
             if (spell.casting.powerType == powerHealth)
             {
-                const health = me.state.values.get!UNIT_FIELD_HEALTH;
+                const health = me.state.values.health;
                 if (health <= perSecond)
                 {
                     endChannel(true);
                     break;
                 }
-                me.state.values.set!UNIT_FIELD_HEALTH(health - perSecond);
+                me.state.values.setHealth(health - perSecond);
             }
             else if (knownPower(spell.casting.powerType))
                 me.state.modifyPower(cast(Power) spell.casting.powerType, -perSecond);
@@ -2772,11 +2772,11 @@ package(dmangos.world):
             // Health as the power (Bloodrage, Health Funnel): more than it costs, or `CASTER_AURASTATE`.
             if (spell.casting.powerType == powerHealth)
             {
-                if (cost > 0 && me.state.values.get!UNIT_FIELD_HEALTH <= cost)
+                if (cost > 0 && me.state.values.health <= cost)
                     return SpellCastResult.casterAuraState;
             }
             else if (cost > 0 && (!knownPower(spell.casting.powerType)
-                    || me.state.values.get!UNIT_FIELD_POWER1(cast(Power) spell.casting.powerType) < cost))
+                    || me.state.values.power(cast(Power) spell.casting.powerType) < cost))
                 return SpellCastResult.noPower;
             foreach (i, reagent; spell.reagents)
                 if (reagent > 0 && me.state.inventory.count(reagent) < spell.casting.reagentCount[i])
@@ -2816,7 +2816,7 @@ package(dmangos.world):
     {
         enum uint states = UnitFlags.stunned | UnitFlags.silenced | UnitFlags.pacified | UnitFlags.fleeing
             | UnitFlags.confused;
-        const flags = me.state.values.get!UNIT_FIELD_FLAGS;
+        const flags = me.state.values.unitFlags;
         if (!(flags & states))
             return SpellCastResult.ok;
         foreach (i; 0 .. 3)
@@ -2895,7 +2895,7 @@ package(dmangos.world):
         {
             const weapon = me.state.inventory.equipped(equipmentSlotMainhand);
             if (weapon is null || weapon.proto.itemClass != 2 || weapon.durability == 0 && weapon.maxDurability
-                    || (me.state.values.get!UNIT_FIELD_FLAGS & UnitFlags.disarmed))
+                    || (me.state.values.unitFlags & UnitFlags.disarmed))
                 return SpellCastResult.equippedItemClassMainhand;
         }
         // Its target: where it stands to the caster, and whether it fights.
@@ -2938,7 +2938,7 @@ package(dmangos.world):
         if (creature.loot !is null)
             return SpellCastResult.targetNotLooted;
         const value = cast(int) me.state.skillValue(creature.skinningSkill)[0];
-        const level = cast(int) creature.values.get!UNIT_FIELD_LEVEL;
+        const level = cast(int) creature.values.level;
         if (skinningSkillFor(level) > value)
             return SpellCastResult.lowCastLevel;
         return SpellCastResult.ok;
@@ -2968,12 +2968,12 @@ package(dmangos.world):
             loot.fill(template_, env.worldData.loot, env.worldData.items, me.map.random, (uint condition) => me.npcs.conditionMet(condition),
                 (ulong, const LootItem item) => item.condition == 0 || me.npcs.conditionMet(item.condition));
         // The skill: a chance to rise by the level's requirement, the one `checkSkinning` asked for.
-        const required = skinningSkillFor(cast(int) creature.values.get!UNIT_FIELD_LEVEL);
+        const required = skinningSkillFor(cast(int) creature.values.level);
         const skill = creature.skinningSkill;
         enum uint rankNormal = 0, rankRare = 4;
         me.objects.updateGatherSkill(skill, me.state.skillValue(skill)[0], required,
             t.rank != rankNormal && t.rank != rankRare ? 2 : 1);
-        creature.values.set!UNIT_FIELD_FLAGS(creature.values.get!UNIT_FIELD_FLAGS & ~Creature.unitFlagSkinnable);
+        creature.values.removeFlags!UNIT_FIELD_FLAGS(Creature.unitFlagSkinnable);
         creature.skinned = true;
         creature.loot = loot;
         bindCreatureLoot(context, me.map, creature, loot);
@@ -3024,7 +3024,7 @@ package(dmangos.world):
                 loot.fill(template_, env.worldData.loot, env.worldData.items, me.map.random,
                     (uint condition) => me.npcs.conditionMet(condition),
                     (ulong, const LootItem item) => item.condition == 0 || me.npcs.conditionMet(item.condition));
-            const a = uniform!"[]"(0, creature.values.get!UNIT_FIELD_LEVEL / 2, me.map.random);
+            const a = uniform!"[]"(0, creature.values.level / 2, me.map.random);
             const b = uniform!"[]"(0, me.state.level / 2, me.map.random);
             loot.gold = 10 * (a + b);
             creature.loot = loot;
@@ -3046,10 +3046,10 @@ package(dmangos.world):
         const level = me.state.level;
         const createMana = me.state.stats.baseMana, createHealth = me.state.stats.baseHealth;
         const maxPower = knownPower(spell.casting.powerType)
-            ? me.state.values.get!UNIT_FIELD_MAXPOWER1(cast(Power) spell.casting.powerType) : 0;
+            ? me.state.values.maxPower(cast(Power) spell.casting.powerType) : 0;
         enum uint drainAllPower = 0x2; // SPELL_ATTR_EX_DRAIN_ALL_POWER: Lay on Hands takes all the mana
         if ((spell.attributesEx & drainAllPower) && knownPower(spell.casting.powerType))
-            return cast(int) me.state.values.get!UNIT_FIELD_POWER1(cast(Power) spell.casting.powerType);
+            return cast(int) me.state.values.power(cast(Power) spell.casting.powerType);
         int cost = spellMod(SpellModOp.cost, &spell, powerCost(spell, level, createMana, createHealth, maxPower));
         // `MOD_POWER_COST_SCHOOL_PCT` of its school (the Spirit of Redemption's holy spells free).
         if (spell.casting.school < 7)
@@ -3142,7 +3142,7 @@ package(dmangos.world):
         else if (targetReplica !is null)
         {
             const fields = &targetReplica.fieldsOf();
-            if (!fields.get!UNIT_FIELD_HEALTH)
+            if (!fields.health)
                 return playerHandoff ? SpellCastResult.targetsDead : SpellCastResult.badTargets;
             if (playerHandoff)
             {
@@ -3329,8 +3329,8 @@ package(dmangos.world):
                 if (cost > 0 && spell.casting.powerType == powerHealth)
                 {
                     // Health as the power: taken as it is, no damage (`Spell::TakePower`); there was more.
-                    const health = me.state.values.get!UNIT_FIELD_HEALTH;
-                    me.state.values.set!UNIT_FIELD_HEALTH(health > cost ? health - cost : 1);
+                    const health = me.state.values.health;
+                    me.state.values.setHealth(health > cost ? health - cost : 1);
                     paid = 0;
                 }
                 else if (cost > 0 && knownPower(spell.casting.powerType))
@@ -4128,7 +4128,7 @@ package(dmangos.world):
             if (member.subGroup == subGroup && players.onlinePlayer(member.guid) is null)
                 if (auto replica = cast(Replica) me.map.findObject(member.guid))
                     if (replica.fields.type == TypeId.player && replica.owner != env.node
-                        && replica.fields.get!UNIT_FIELD_HEALTH && withinPartyHealRadius(heal, replica.position))
+                        && replica.fields.health && withinPartyHealRadius(heal, replica.position))
                     {
                         heal.target = member.guid;
                         found ~= RemotePartyHeal(replica.owner, heal);
@@ -4204,7 +4204,7 @@ package(dmangos.world):
         {
             owner = body_.values.get!CORPSE_FIELD_OWNER;
             at = body_.position;
-            marked = (body_.values.get!CORPSE_FIELD_FLAGS & CorpseFlags.lootable) != 0;
+            marked = body_.values.hasAnyFlag!CORPSE_FIELD_FLAGS(CorpseFlags.lootable);
         }
         auto victim = owner ? me.melee.playerOnMap(owner) : null;
         if (victim is null || victim is me
@@ -4213,7 +4213,7 @@ package(dmangos.world):
         if (!targets.corpse)
         {
             at = victim.state.position;
-            marked = (victim.state.values.get!UNIT_FIELD_FLAGS & UnitFlags.skinnable) != 0;
+            marked = victim.state.values.hasAnyFlag!UNIT_FIELD_FLAGS(UnitFlags.skinnable);
         }
         const p = me.state.position;
         if (marked && p.distanceSq(at) <= 10.0f ^^ 2)
@@ -4230,7 +4230,7 @@ package(dmangos.world):
                 return;
             me.map.sendToWatchers(me, killLog, true);
             const given = me.petAuras.sacrificed(spell, creature); // Demonic Sacrifice (dmangos.world.creatures.petauras)
-            spellAttacked(creature, creature.values.get!UNIT_FIELD_HEALTH);
+            spellAttacked(creature, creature.values.health);
             if (given)
                 if (const aura = env.worldData.spells.spell(given))
                     castSpell(aura, SpellTargets(TargetFlags.self, me.state.guid), true, 0);
@@ -4243,7 +4243,7 @@ package(dmangos.world):
         {
             import dmangos.world.combat.unit : Blow, dealDamage;
 
-            dealDamage(me.unit, other.unit, other.state.values.get!UNIT_FIELD_HEALTH, Blow.spell());
+            dealDamage(me.unit, other.unit, other.state.values.health, Blow.spell());
         }
     }
 
@@ -4740,8 +4740,8 @@ package(dmangos.world):
         else
         {
             const share = value > 0 ? value : 0;
-            health = cast(uint)(ulong(v.get!UNIT_FIELD_MAXHEALTH) * share / 100);
-            mana = cast(uint)(ulong(v.get!UNIT_FIELD_MAXPOWER1(0)) * share / 100);
+            health = cast(uint)(ulong(v.maxHealth) * share / 100);
+            mana = cast(uint)(ulong(v.maxPower(0)) * share / 100);
         }
         other.death.resurrectRequested(me.state.guid, me.state.mapId, me.state.position, health, mana,
             !spell.noResurrectTimer);
@@ -5132,7 +5132,7 @@ package(dmangos.world):
                 if (!owner || !creature.alive || creature.guid in taken || (group !is null && !group.isMember(owner))
                         || !assistable(owner) || !assistable(creature.guid))
                     continue;
-                const most = creature.values.get!UNIT_FIELD_MAXHEALTH, left = creature.values.get!UNIT_FIELD_HEALTH;
+                const most = creature.values.maxHealth, left = creature.values.health;
                 consider(SpellJump(creature.guid, creature.position), most > left ? most - left : 0);
             }
             if (group !is null && cluster.sendPartyHeal !is null)
@@ -5511,13 +5511,13 @@ package(dmangos.world):
         if (critter is null)
             return;
         companion = critter.guid;
-        const faction = me.state.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+        const faction = me.state.values.factionTemplate;
         critter.factionTemplate = env.clientData.factionTemplates.lookup(faction);
-        critter.values.set!UNIT_FIELD_FACTIONTEMPLATE(faction);
+        critter.values.setFactionTemplate(faction);
         critter.values.set!UNIT_FIELD_SUMMONEDBY(me.state.guid);
         critter.values.set!UNIT_FIELD_CREATEDBY(me.state.guid);
         critter.values.set!UNIT_CREATED_BY_SPELL(spell.id);
-        critter.values.set!UNIT_FIELD_FLAGS(critter.values.get!UNIT_FIELD_FLAGS | UnitFlags.immuneToPlayer
+        critter.values.addFlags!UNIT_FIELD_FLAGS(UnitFlags.immuneToPlayer
             | UnitFlags.immuneToNpc);
         critter.ai.bind(me.map);
         critter.ai.hostReactState(Reaction.passive);
@@ -5730,8 +5730,8 @@ unittest
     auto local_ = loggedIn(origin, db, 8, "Thrall", Position(center.x + 8, center.y, center.z),
         race: raceOrc, characterLevel: 20);
     auto localPlayer = cast(Player) local_.session.state;
-    localPlayer.values.set!UNIT_FIELD_MAXHEALTH(100u);
-    localPlayer.values.set!UNIT_FIELD_HEALTH(80u);
+    localPlayer.values.setMaxHealth(100u);
+    localPlayer.values.setHealth(80u);
     local_.write(Opcode.CMSG_TOGGLE_PVP, [ubyte(1)]);
 
     TestClient[ulong] targets;
@@ -5743,8 +5743,8 @@ unittest
         auto target = loggedIn(owner, db, guid, names[i], p, race: guid == 16 ? raceHuman : raceOrc,
             characterLevel: 20);
         auto player = cast(Player) target.session.state;
-        player.values.set!UNIT_FIELD_MAXHEALTH(100u);
-        player.values.set!UNIT_FIELD_HEALTH(guid == 10 ? 20u : 80u);
+        player.values.setMaxHealth(100u);
+        player.values.setHealth(guid == 10 ? 20u : 80u);
         if (guid != 17)
             target.write(Opcode.CMSG_TOGGLE_PVP, [ubyte(1)]);
         origin.map(0).replicaCreated(2, cellKeyAt(p.x, p.y), guid, encodePlayerState(player, 0));
@@ -5768,11 +5768,11 @@ unittest
     ByteWriter request;
     request.put(blast);
     request.put(cast(ushort) TargetFlags.self);
-    const mana = mage.values.get!UNIT_FIELD_POWER1(Power.mana);
+    const mana = mage.values.power(Power.mana);
     caster.write(Opcode.CMSG_CAST_SPELL, request.data);
     assert(origin.onlinePlayer(7) is caster.session.character);
-    assert(mage.values.get!UNIT_FIELD_POWER1(Power.mana) == mana - cost);
-    assert(localPlayer.values.get!UNIT_FIELD_HEALTH == 50u);
+    assert(mage.values.power(Power.mana) == mana - cost);
+    assert(localPlayer.values.health == 50u);
     assert(requests.length == 5);
     foreach (i, ref hit; requests)
         assert(hit.target == i + 9, "near eligible targets win the shared cap");
@@ -5789,10 +5789,10 @@ unittest
         owner.remoteSpells.areaDamageArrived(1, hit);
         owner.remoteSpells.areaDamageArrived(1, hit);
     }
-    assert(targets[9].session.state.values.get!UNIT_FIELD_HEALTH == 65u, "the remote modifier is applied once");
-    assert(targets[10].session.state.values.get!UNIT_FIELD_HEALTH == 0u, "a remote hit can kill");
+    assert(targets[9].session.state.values.health == 65u, "the remote modifier is applied once");
+    assert(targets[10].session.state.values.health == 0u, "a remote hit can kill");
     foreach (guid; 11 .. 18)
-        assert(targets[guid].session.state.values.get!UNIT_FIELD_HEALTH == 80u);
+        assert(targets[guid].session.state.values.health == 80u);
     assert(replies.length == 3 && replies[0].damage == 15 && replies[1].killed
         && replies[2].miss == SpellMissInfo.immune);
     targets[11].write(Opcode.CMSG_TOGGLE_PVP, [ubyte(1)]);
@@ -5800,8 +5800,8 @@ unittest
     moving.movement.position = Position(center.x + 6, center.y, center.z);
     owner.map(0).relocated(targets[13].session.character);
     owner.remoteSpells.areaDamageArrived(1, requests[4]);
-    assert(targets[11].session.state.values.get!UNIT_FIELD_HEALTH == 80u
-        && moving.values.get!UNIT_FIELD_HEALTH == 80u && replies.length == 3);
+    assert(targets[11].session.state.values.health == 80u
+        && moving.values.health == 80u && replies.length == 3);
 
     foreach (ref result; replies)
     {
@@ -5814,7 +5814,7 @@ unittest
     assert(caster.session.character.spells.initialCooldowns().length == 1);
     caster.write(Opcode.CMSG_CAST_SPELL, request.data);
     assert(bodyOf(caster.read(), Opcode.SMSG_CAST_RESULT) == castResultPacket(blast, SpellCastResult.notReady).body_);
-    assert(mage.values.get!UNIT_FIELD_POWER1(Power.mana) == mana - cost && requests.length == 5);
+    assert(mage.values.power(Power.mana) == mana - cost && requests.length == 5);
 }
 
 // Chain Lightning shares its path, damage falloff and target cap between local and remote players.
@@ -5904,7 +5904,7 @@ unittest
             c.spells = [NewSpell(chain, true)];
         });
         auto mage = cast(Player) caster.session.state;
-        mage.values.set!UNIT_FIELD_POWER1(Power.mana, mage.values.get!UNIT_FIELD_MAXPOWER1(Power.mana));
+        mage.values.setPower(Power.mana, mage.values.maxPower(Power.mana));
         owner.map(0).replicaCreated(1, cellKeyAt(start.x, start.y), 7, encodePlayerState(mage, 0));
         TestClient target(uint guid, string name, float x, uint health, bool remote,
             ubyte race = raceOrc, bool flagged = true)
@@ -5912,8 +5912,8 @@ unittest
             const p = Position(start.x + x, start.y, start.z);
             auto client = loggedIn(remote ? owner : origin, db, guid, name, p, race: race, characterLevel: 40);
             auto player = cast(Player) client.session.state;
-            player.values.set!UNIT_FIELD_MAXHEALTH(300u);
-            player.values.set!UNIT_FIELD_HEALTH(health);
+            player.values.setMaxHealth(300u);
+            player.values.setHealth(health);
             if (flagged)
                 client.write(Opcode.CMSG_TOGGLE_PVP, [ubyte(1)]);
             if (remote)
@@ -5944,16 +5944,16 @@ unittest
         request.put(chain);
         request.put(cast(ushort) TargetFlags.unitEnemy);
         request.putPackedGuid(8);
-        const mana = mage.values.get!UNIT_FIELD_POWER1(Power.mana);
+        const mana = mage.values.power(Power.mana);
         caster.write(Opcode.CMSG_CAST_SPELL, request.data);
         assert(opcodesOf(caster.read()).count(Opcode.SMSG_SPELL_START) == 1);
         now += (castMs - 1).msecs;
         caster.session.update((castMs - 1).msecs);
-        assert(!requests.length && mage.values.get!UNIT_FIELD_POWER1(Power.mana) == mana);
+        assert(!requests.length && mage.values.power(Power.mana) == mana);
         now += 1.msecs;
         caster.session.update(1.msecs);
-        assert(mage.values.get!UNIT_FIELD_POWER1(Power.mana) == mana - cost && origin.onlinePlayer(7) is caster.session.character);
-        assert(first.session.state.values.get!UNIT_FIELD_HEALTH == 160u);
+        assert(mage.values.power(Power.mana) == mana - cost && origin.onlinePlayer(7) is caster.session.character);
+        assert(first.session.state.values.health == 160u);
         assert(requests.length == (scenario == Scenario.lastLocal ? 1 : 2));
         assert(requests[0].target == 9 && requests[0].previous == 8 && requests[0].x == start.x + 20 && requests[0].amount == 70);
         if (requests.length > 1)
@@ -5987,8 +5987,8 @@ unittest
             third.write(Opcode.CMSG_TOGGLE_PVP, [ubyte(1)]);
             foreach (ref hit; requests)
                 owner.remoteSpells.areaDamageArrived(1, hit);
-            assert(!replies.length && moving.values.get!UNIT_FIELD_HEALTH == 60u
-                && third.session.state.values.get!UNIT_FIELD_HEALTH == 200u);
+            assert(!replies.length && moving.values.health == 60u
+                && third.session.state.values.health == 200u);
             continue;
         }
 
@@ -6004,10 +6004,10 @@ unittest
         assert(packets.count(Opcode.SMSG_PVP_CREDIT) == 1);
         assert(packets.count(Opcode.SMSG_SPELLNONMELEEDAMAGELOG) == (scenario == Scenario.bothRemote ? 2 : 1));
         assert(packets.count(Opcode.SMSG_SPELLLOGMISS) == (scenario == Scenario.immune ? 1 : 0));
-        assert(moving.values.get!UNIT_FIELD_HEALTH == 0u);
-        assert(third.session.state.values.get!UNIT_FIELD_HEALTH == (scenario == Scenario.immune ? 200u : 151u));
+        assert(moving.values.health == 0u);
+        assert(third.session.state.values.health == (scenario == Scenario.immune ? 200u : 151u));
         foreach (untouched; [fourth, alternate, friend, unflagged])
-            assert(untouched.session.state.values.get!UNIT_FIELD_HEALTH == 200u);
+            assert(untouched.session.state.values.health == 200u);
         caster.write(Opcode.CMSG_CAST_SPELL, request.data);
         assert(bodyOf(caster.read(), Opcode.SMSG_CAST_RESULT) == castResultPacket(chain, SpellCastResult.notReady).body_);
     }
@@ -6095,16 +6095,16 @@ unittest
             c.spells = [NewSpell(chain, true)];
         });
         auto healer = cast(Player) caster.session.state;
-        healer.values.set!UNIT_FIELD_MAXHEALTH(200u);
-        healer.values.set!UNIT_FIELD_HEALTH(150u);
-        healer.values.set!UNIT_FIELD_POWER1(Power.mana, healer.values.get!UNIT_FIELD_MAXPOWER1(Power.mana));
+        healer.values.setMaxHealth(200u);
+        healer.values.setHealth(150u);
+        healer.values.setPower(Power.mana, healer.values.maxPower(Power.mana));
         TestClient recipient(uint guid, string name, float x, uint health, bool remote)
         {
             const p = Position(start.x + x, start.y, start.z);
             auto client = loggedIn(remote ? owner : origin, db, guid, name, p, characterLevel: 40);
             auto player = cast(Player) client.session.state;
-            player.values.set!UNIT_FIELD_MAXHEALTH(200u);
-            player.values.set!UNIT_FIELD_HEALTH(health);
+            player.values.setMaxHealth(200u);
+            player.values.setHealth(health);
             if (remote)
                 origin.map(0).replicaCreated(2, cellKeyAt(p.x, p.y), guid, encodePlayerState(player, 0));
             return client;
@@ -6114,7 +6114,7 @@ unittest
         auto third = recipient(10, "Garrosh", 24, 45, !lastIsLocal);
         auto alternate = recipient(11, "Eitrigg", 15, 5, false);
         // Lower health percentage than either bounce recipient, but fewer missing hit points.
-        (cast(Player) alternate.session.state).values.set!UNIT_FIELD_MAXHEALTH(100u);
+        (cast(Player) alternate.session.state).values.setMaxHealth(100u);
         auto stranger = recipient(12, "Nazgrel", 9, 2, false);
         auto remoteStranger = recipient(13, "Rexxar", 17, 1, true);
         second.session.character.auras.add(makeAura(reduced in owner.worldData.spells.byId, 9, 40, -1, false, [-50, 0, 0]));
@@ -6135,16 +6135,16 @@ unittest
         request.put(chain);
         request.put(cast(ushort) TargetFlags.unit);
         request.putPackedGuid(8);
-        const mana = healer.values.get!UNIT_FIELD_POWER1(Power.mana);
+        const mana = healer.values.power(Power.mana);
         caster.write(Opcode.CMSG_CAST_SPELL, request.data);
         assert(opcodesOf(caster.read()).count(Opcode.SMSG_SPELL_START) == 1);
         now += (castMs - 1).msecs;
         caster.session.update((castMs - 1).msecs);
-        assert(!requests.length && healer.values.get!UNIT_FIELD_POWER1(Power.mana) == mana);
+        assert(!requests.length && healer.values.power(Power.mana) == mana);
         now += 1.msecs;
         caster.session.update(1.msecs);
-        assert(healer.values.get!UNIT_FIELD_POWER1(Power.mana) == mana - cost && origin.onlinePlayer(7) is caster.session.character);
-        assert(first.session.state.values.get!UNIT_FIELD_HEALTH == 100u);
+        assert(healer.values.power(Power.mana) == mana - cost && origin.onlinePlayer(7) is caster.session.character);
+        assert(first.session.state.values.health == 100u);
         assert(requests.length == (lastIsLocal ? 1 : 2));
         assert(requests[0].target == 9 && requests[0].previous == 8 && requests[0].x == start.x + 8 && requests[0].amount == 40);
         if (!lastIsLocal)
@@ -6167,11 +6167,11 @@ unittest
             origin.remoteSpells.partyHealArrived(2, heal);
         }
         assert(replies.length == requests.length && opcodesOf(caster.read()).count(Opcode.SMSG_SPELLHEALLOG) == replies.length);
-        assert(second.session.state.values.get!UNIT_FIELD_HEALTH == 55u, "the remote recipient applies its own modifier once");
-        assert(third.session.state.values.get!UNIT_FIELD_HEALTH == 65u, "the second bounce uses a quarter heal on either node");
-        assert(alternate.session.state.values.get!UNIT_FIELD_HEALTH == 5u
-            && stranger.session.state.values.get!UNIT_FIELD_HEALTH == 2u
-            && remoteStranger.session.state.values.get!UNIT_FIELD_HEALTH == 1u);
+        assert(second.session.state.values.health == 55u, "the remote recipient applies its own modifier once");
+        assert(third.session.state.values.health == 65u, "the second bounce uses a quarter heal on either node");
+        assert(alternate.session.state.values.health == 5u
+            && stranger.session.state.values.health == 2u
+            && remoteStranger.session.state.values.health == 1u);
         caster.write(Opcode.CMSG_CAST_SPELL, request.data);
         assert(bodyOf(caster.read(), Opcode.SMSG_CAST_RESULT) == castResultPacket(chain, SpellCastResult.notReady).body_);
         if (lastIsLocal)
@@ -6192,8 +6192,8 @@ unittest
         owner.remoteSpells.partyHealArrived(1, requests[2]);
         owner.groups.of(7).removeMember(10, RemoveMethod.leave);
         owner.remoteSpells.partyHealArrived(1, requests[3]);
-        assert(replies.length == 2 && moving.values.get!UNIT_FIELD_HEALTH == 55u
-            && third.session.state.values.get!UNIT_FIELD_HEALTH == 65u);
+        assert(replies.length == 2 && moving.values.health == 55u
+            && third.session.state.values.health == 65u);
     }
 }
 
@@ -6292,11 +6292,11 @@ unittest
     auto target = loggedIn(owner, db, 8, "Jaina", near, characterLevel: 20);
     auto healer = cast(Player) caster.session.state;
     auto healed = cast(Player) target.session.state;
-    healer.values.set!UNIT_FIELD_POWER1(Power.mana, healer.values.get!UNIT_FIELD_MAXPOWER1(Power.mana));
-    healer.values.set!UNIT_FIELD_MAXHEALTH(200u);
-    healer.values.set!UNIT_FIELD_HEALTH(200u);
-    healed.values.set!UNIT_FIELD_MAXHEALTH(100u);
-    healed.values.set!UNIT_FIELD_HEALTH(80u);
+    healer.values.setPower(Power.mana, healer.values.maxPower(Power.mana));
+    healer.values.setMaxHealth(200u);
+    healer.values.setHealth(200u);
+    healed.values.setMaxHealth(100u);
+    healed.values.setHealth(80u);
     owner.map(0).replicaCreated(1, cellKeyAt(at.x, at.y), 7, encodePlayerState(healer, 0));
     healed.movement.position.x += 40;
     origin.map(0).replicaCreated(2, cellKeyAt(healed.position.x, near.y), 8, encodePlayerState(healed, 0));
@@ -6306,10 +6306,10 @@ unittest
     auto spawn = CreatureSpawn(91_000, creatureInnkeeper, 0, near.x + 2, near.y, near.z);
     auto mob = owner.creatureFactory.make(&spawn);
     owner.map(0).addObject(mob);
-    mob.values.set!UNIT_FIELD_LEVEL(20u);
+    mob.values.setLevel(20u);
     mob.values.set!UNIT_FIELD_RESISTANCES(school, 0u);
-    mob.values.set!UNIT_FIELD_MAXHEALTH(100u);
-    mob.values.set!UNIT_FIELD_HEALTH(50u);
+    mob.values.setMaxHealth(100u);
+    mob.values.setHealth(50u);
     mob.ai.attackedBy(target.session.character.unit, owner.map(0));
     origin.map(0).replicaCreated(2, cellKeyAt(mob.position.x, mob.position.y), mob.guid, encodeState(mob, 0));
 
@@ -6322,22 +6322,22 @@ unittest
     castPrayer.putPackedGuid(healed.guid); // the client's selected unit is on the other node
     ByteWriter cancel;
     cancel.put(prayer);
-    const mana = healer.values.get!UNIT_FIELD_POWER1(Power.mana);
+    const mana = healer.values.power(Power.mana);
     caster.write(Opcode.CMSG_CAST_SPELL, castPrayer.data);
     assert(relay.remote is null, "a caster-centered party heal stays here even with a remote unit selected");
     caster.write(Opcode.CMSG_CANCEL_CAST, cancel.data);
     caster.session.update(castMs.msecs);
-    assert(!heals.length && healer.values.get!UNIT_FIELD_POWER1(Power.mana) == mana);
+    assert(!heals.length && healer.values.power(Power.mana) == mana);
     caster.write(Opcode.CMSG_CAST_SPELL, castPrayer.data);
     assert(!heals.length);
     origin.map(0).replicaCreated(2, cellKeyAt(near.x, near.y), 8, encodePlayerState(healed, 0));
     now += castMs.msecs;
     caster.session.update(castMs.msecs);
-    assert(heals.length == 1 && healer.values.get!UNIT_FIELD_POWER1(Power.mana) == mana - cost);
+    assert(heals.length == 1 && healer.values.power(Power.mana) == mana - cost);
     caster.session.character.auras.add(makeAura(healProc in origin.worldData.spells.byId, 7, 20, -1, true, [0, 0, 0]));
     owner.remoteSpells.partyHealArrived(1, heals[0]);
     owner.remoteSpells.partyHealArrived(1, heals[0]);
-    assert(receipts.length == 1 && healed.values.get!UNIT_FIELD_HEALTH == 100u);
+    assert(receipts.length == 1 && healed.values.health == 100u);
     assert(mob.ai.threatOf(7) == 10, "threat uses restored health rather than overhealing");
     origin.remoteSpells.partyHealArrived(2, receipts[0]);
     origin.remoteSpells.partyHealArrived(2, receipts[0]);
@@ -6374,16 +6374,16 @@ unittest
     assert(hits.length == 1 && hits[0].target == mob.guid);
     owner.remoteSpells.areaDamageArrived(1, hits[0]);
     owner.remoteSpells.areaDamageArrived(1, hits[0]);
-    assert(mob.values.get!UNIT_FIELD_HEALTH == 20u && mob.lootRecipient == 7 && mob.ai.threatOf(7) == 40,
-        format!"health %s, tapper %s, threat %s, hit %s, replies %s"(mob.values.get!UNIT_FIELD_HEALTH,
+    assert(mob.values.health == 20u && mob.lootRecipient == 7 && mob.ai.threatOf(7) == 40,
+        format!"health %s, tapper %s, threat %s, hit %s, replies %s"(mob.values.health,
             mob.lootRecipient, mob.ai.threatOf(7), hits[0].amount, replies));
     assert(replies.length == 1);
     assert(counterattacks.length == 1 && counterattacks[0].triggered && counterattacks[0].caster == mob.guid);
     origin.remoteSpells.areaDamageArrived(2, counterattacks[0]);
-    const after = healer.values.get!UNIT_FIELD_HEALTH;
+    const after = healer.values.health;
     assert(after < 200, "the creature's proc struck a player on another node");
     origin.remoteSpells.areaDamageArrived(2, counterattacks[0]);
-    assert(healer.values.get!UNIT_FIELD_HEALTH == after);
+    assert(healer.values.health == after);
     origin.remoteSpells.areaDamageArrived(2, replies[0]);
     origin.remoteSpells.areaDamageArrived(2, replies[0]);
     assert(hits.length == 2 && hits[1].triggered && hits[1].spell == bolt);
@@ -6478,8 +6478,8 @@ unittest
         otherSubgroup.session])
     {
         auto player = cast(Player) session.state;
-        player.values.set!UNIT_FIELD_MAXHEALTH(100u);
-        player.values.set!UNIT_FIELD_HEALTH(20u);
+        player.values.setMaxHealth(100u);
+        player.values.setHealth(20u);
         if (player.guid >= 9)
         {
             const p = player.position;
@@ -6502,14 +6502,14 @@ unittest
         replies ~= message;
         return true;
     };
-    const mana = healer.values.get!UNIT_FIELD_POWER1(Power.mana);
+    const mana = healer.values.power(Power.mana);
     ByteWriter request;
     request.put(heal);
     request.put(cast(ushort) TargetFlags.self);
     caster.write(Opcode.CMSG_CAST_SPELL, request.data);
-    assert(healer.values.get!UNIT_FIELD_POWER1(Power.mana) == mana - cost);
-    assert(healer.values.get!UNIT_FIELD_HEALTH == 50u && local_.session.state.values.get!UNIT_FIELD_HEALTH == 50u);
-    assert(other.values.get!UNIT_FIELD_HEALTH == 20u && requests.length == 2);
+    assert(healer.values.power(Power.mana) == mana - cost);
+    assert(healer.values.health == 50u && local_.session.state.values.health == 50u);
+    assert(other.values.health == 20u && requests.length == 2);
     assert(requests[0].target == 9 && requests[1].target == 11, "distance and raid subgroup filter the remote targets");
     assert(requests[0].amount == 30 && requests[1].sequence > requests[0].sequence);
     auto castResult = ByteReader(bodyOf(caster.read(), Opcode.SMSG_SPELL_GO));
@@ -6529,10 +6529,10 @@ unittest
     owner.map(0).relocated(moving.session.character);
     owner.remoteSpells.partyHealArrived(1, requests[1]);
 
-    assert(other.values.get!UNIT_FIELD_HEALTH == 35u, "only the target node applies its healing penalty, once");
-    assert(distant.session.state.values.get!UNIT_FIELD_HEALTH == 20u
-        && otherSubgroup.session.state.values.get!UNIT_FIELD_HEALTH == 20u
-        && movingPlayer.values.get!UNIT_FIELD_HEALTH == 20u);
+    assert(other.values.health == 35u, "only the target node applies its healing penalty, once");
+    assert(distant.session.state.values.health == 20u
+        && otherSubgroup.session.state.values.health == 20u
+        && movingPlayer.values.health == 20u);
     assert(replies.length == 1 && replies[0].amount == 15);
     assert(!caster.session.character.pvp.isPvP);
     origin.remoteSpells.partyHealArrived(2, replies[0]);
@@ -6545,7 +6545,7 @@ unittest
     assert(cooldowns.length == 1 && cooldowns[0].spell == heal);
     caster.write(Opcode.CMSG_CAST_SPELL, request.data);
     assert(bodyOf(caster.read(), Opcode.SMSG_CAST_RESULT) == castResultPacket(heal, SpellCastResult.notReady).body_);
-    assert(healer.values.get!UNIT_FIELD_POWER1(Power.mana) == mana - cost && requests.length == 2);
+    assert(healer.values.power(Power.mana) == mana - cost && requests.length == 2);
 }
 
 // Cross-node player spells validate on both nodes and use the normal cast, cost and cooldown once.
@@ -6681,20 +6681,20 @@ unittest
         if (scenario == Scenario.combat)
         {
             auto me = cast(Player) caster.session.state;
-            me.values.set!UNIT_FIELD_FLAGS(me.values.get!UNIT_FIELD_FLAGS | UnitFlags.inCombat);
+            me.values.addFlags!UNIT_FIELD_FLAGS(UnitFlags.inCombat);
         }
         auto recipient = cast(Player) target.session.state;
         const startingHealth = hostile ? 40u : 10u;
-        recipient.values.set!UNIT_FIELD_HEALTH(startingHealth);
+        recipient.values.setHealth(startingHealth);
         if (scenario == Scenario.freeForAll)
         {
             auto me = cast(Player) caster.session.state;
-            me.values.set!PLAYER_FLAGS(me.values.get!PLAYER_FLAGS | PlayerFlagsPvP.freeForAll);
-            recipient.values.set!PLAYER_FLAGS(recipient.values.get!PLAYER_FLAGS | PlayerFlagsPvP.freeForAll);
+            me.values.addFlags!PLAYER_FLAGS(PlayerFlagsPvP.freeForAll);
+            recipient.values.addFlags!PLAYER_FLAGS(PlayerFlagsPvP.freeForAll);
         }
         else if (hostile && scenario != Scenario.unflagged)
             target.write(Opcode.CMSG_TOGGLE_PVP, [ubyte(1)]);
-        const mana = caster.session.state.values.get!UNIT_FIELD_POWER1(Power.mana);
+        const mana = caster.session.state.values.power(Power.mana);
         assert(mana >= cost);
         const targetCell = cellKeyAt(targetAt.x, targetAt.y);
         origin.map(0).replicaCreated(2, targetCell, recipient.guid, encodePlayerState(recipient, 0));
@@ -6718,16 +6718,16 @@ unittest
                 : scenario == Scenario.combat ? SpellCastResult.affectingCombat : SpellCastResult.targetFriendly;
             assert(relay.remote is null && caster.session.character !is null);
             assert(bodyOf(initialPackets, Opcode.SMSG_CAST_RESULT) == castResultPacket(id, result).body_);
-            assert(caster.session.state.values.get!UNIT_FIELD_POWER1(Power.mana) == mana);
-            assert(recipient.values.get!UNIT_FIELD_HEALTH == startingHealth);
+            assert(caster.session.state.values.power(Power.mana) == mana);
+            assert(recipient.values.health == startingHealth);
             continue;
         }
 
         assert(relay.remote !is null && caster.session.character is null,
             format!"%s did not hand off: %s"(scenario, bodyOf(initialPackets, Opcode.SMSG_CAST_RESULT)));
-        assert(relay.remote.state.values.get!UNIT_FIELD_POWER1(Power.mana) == mana);
+        assert(relay.remote.state.values.power(Power.mana) == mana);
         if (scenario == Scenario.heal)
-            assert(relay.remote.state.values.get!UNIT_FIELD_FLAGS & UnitFlags.pvp,
+            assert(relay.remote.state.values.unitFlags & UnitFlags.pvp,
                 "the caster keeps their timed PvP flag during handoff");
         if (scenario == Scenario.freeForAll)
             assert(relay.remote.state.values.get!PLAYER_FLAGS & PlayerFlagsPvP.freeForAll,
@@ -6741,7 +6741,7 @@ unittest
         {
             target.write(Opcode.CMSG_TOGGLE_PVP, [ubyte(0)]);
             target.session.character.pvp.update(pvpFlagMs);
-            assert(!(recipient.values.get!UNIT_FIELD_FLAGS & UnitFlags.pvp));
+            assert(!(recipient.values.unitFlags & UnitFlags.pvp));
         }
         if (scenario == Scenario.cancel || scenario == Scenario.hostileCancel)
         {
@@ -6765,7 +6765,7 @@ unittest
         if (scenario == Scenario.immuneDuringCast)
         {
             assert(opcodesOf(caster.read()).count(Opcode.SMSG_SPELL_START) == 1);
-            recipient.values.set!UNIT_FIELD_FLAGS(recipient.values.get!UNIT_FIELD_FLAGS | UnitFlags.immuneToPlayer);
+            recipient.values.addFlags!UNIT_FIELD_FLAGS(UnitFlags.immuneToPlayer);
         }
         now += 1_500.msecs;
         relay.remote.update(1_500.msecs);
@@ -6781,16 +6781,16 @@ unittest
             assert(bodyOf(packets, Opcode.SMSG_CAST_RESULT) == castResultPacket(id, result).body_);
         }
         const expectedHealth = scenario == Scenario.heal ? startingHealth + 20 : damaged ? startingHealth - 20 : startingHealth;
-        assert(recipient.values.get!UNIT_FIELD_HEALTH == expectedHealth);
+        assert(recipient.values.health == expectedHealth);
         if (scenario == Scenario.heal)
-            assert(!(relay.remote.state.values.get!UNIT_FIELD_FLAGS & UnitFlags.pvp),
+            assert(!(relay.remote.state.values.unitFlags & UnitFlags.pvp),
                 "the flag expires when its remaining time runs out");
         assert((recipient.auras.find(buff) !is null) == (scenario == Scenario.buff));
         auto slow = recipient.auras.find(debuff);
         assert((slow !is null) == (scenario == Scenario.debuff));
         if (slow !is null)
             assert(!slow.positive && slow.amount[0] == -30);
-        assert(relay.remote.state.values.get!UNIT_FIELD_POWER1(Power.mana) == (succeeded ? mana - cost : mana));
+        assert(relay.remote.state.values.power(Power.mana) == (succeeded ? mana - cost : mana));
         const cooldowns = relay.remote.character.spells.initialCooldowns();
         assert(cooldowns.length == (succeeded ? 1 : 0));
         if (succeeded)
@@ -6799,7 +6799,7 @@ unittest
             caster.write(Opcode.CMSG_CAST_SPELL, request.data);
             assert(bodyOf(caster.read(), Opcode.SMSG_CAST_RESULT) == castResultPacket(id, SpellCastResult.notReady).body_);
             relay.remote.update(50.msecs);
-            assert(relay.remote.state.values.get!UNIT_FIELD_POWER1(Power.mana) == mana - cost);
+            assert(relay.remote.state.values.power(Power.mana) == mana - cost);
             assert(opcodesOf(caster.read()).count(Opcode.SMSG_SPELL_GO) == 0);
         }
     }
@@ -6856,14 +6856,14 @@ unittest
     auto keeper = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
     // The innkeeper an enemy of 500 health.
     enum uint players = 1, monsters = 8;
-    const humans = me.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+    const humans = me.values.factionTemplate;
     context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
         [[humans, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, monsters, monsters, players, 0,
         0, 0, 0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
     keeper.factionTemplate = context.client.factionTemplates.lookup(14);
-    keeper.values.set!UNIT_FIELD_MAXHEALTH(500u);
-    keeper.values.set!UNIT_FIELD_HEALTH(500u);
-    keeper.values.set!UNIT_FIELD_LEVEL(1u);
+    keeper.values.setMaxHealth(500u);
+    keeper.values.setHealth(500u);
+    keeper.values.setLevel(1u);
 
     ubyte[] castAt(uint spell, ulong target)
     {
@@ -6905,16 +6905,16 @@ unittest
             session.spells.castSpell((builder in context.worldData.spells.byId), SpellTargets(TargetFlags.unit, keeper.guid), false, 0);
         assert(session.spells.comboPoints <= 5);
         const pointsBefore = session.spells.comboPoints;
-        const before = keeper.values.get!UNIT_FIELD_HEALTH;
+        const before = keeper.values.health;
         now += 2.seconds;
         assert(session.spells.castSpell((finisher in context.worldData.spells.byId), SpellTargets(TargetFlags.unit, keeper.guid),
             false, 0) == SpellCastResult.ok);
-        const dealt = before - keeper.values.get!UNIT_FIELD_HEALTH;
+        const dealt = before - keeper.values.health;
         if (session.spells.comboPoints == 0)
             assert(dealt > 10 && dealt >= (10 + 50 * pointsBefore) / 4, "a hit: more a point (a partial resist at most 75%), and they are spent");
         else
             assert(dealt == 0 && session.spells.comboPoints == pointsBefore, "a miss: they stay");
-        keeper.values.set!UNIT_FIELD_HEALTH(500u);
+        keeper.values.setHealth(500u);
         now += 2.seconds; // past the global cooldown
         anduin.read();
     }
@@ -6930,7 +6930,7 @@ unittest
     assert(gone.canFind(Opcode.SMSG_SPELLNONMELEEDAMAGELOG) || gone.canFind(Opcode.SMSG_SPELLLOGMISS));
     assert(keeper.ai.inCombat, "attacked by a spell, it fights");
     if (gone.canFind(Opcode.SMSG_SPELLNONMELEEDAMAGELOG))
-        assert(keeper.values.get!UNIT_FIELD_HEALTH <= 490);
+        assert(keeper.values.health <= 490);
 
     // Again, but moving interrupts it.
     anduin.write(Opcode.CMSG_CAST_SPELL, castAt(bolt, keeper.guid));
@@ -6941,10 +6941,10 @@ unittest
     anduin.read();
 
     // A heal on oneself.
-    me.values.set!UNIT_FIELD_HEALTH(10u);
+    me.values.setHealth(10u);
     anduin.write(Opcode.CMSG_CAST_SPELL, castAt(mend, 0));
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_SPELLHEALLOG));
-    assert(me.values.get!UNIT_FIELD_HEALTH >= 30);
+    assert(me.values.health >= 30);
 
     // The strike waits for the next swing and replaces it.
     anduin.write(Opcode.CMSG_CAST_SPELL, castAt(strike, keeper.guid));
@@ -7048,8 +7048,8 @@ unittest
     me.spells ~= drain;
     anduin.read();
     auto keeper = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
-    keeper.values.set!UNIT_FIELD_MAXHEALTH(500u);
-    keeper.values.set!UNIT_FIELD_HEALTH(500u);
+    keeper.values.setMaxHealth(500u);
+    keeper.values.setHealth(500u);
     void cast_()
     {
         ByteWriter w;
@@ -7316,7 +7316,7 @@ unittest
         [[1u, bits(10), 0, 0]]), "SpellRadius.dbc");
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     auto me = cast(Player) anduin.session.state;
-    const humans = me.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+    const humans = me.values.factionTemplate;
     enum uint players = 1, monsters = 8;
     context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
         [[humans, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, monsters, 0, players, 0, 0, 0,
@@ -7327,9 +7327,9 @@ unittest
     foreach (c; [keeper, trainer])
     {
         c.factionTemplate = context.client.factionTemplates.lookup(14);
-        c.values.set!UNIT_FIELD_FACTIONTEMPLATE(14u);
-        c.values.set!UNIT_FIELD_MAXHEALTH(500u);
-        c.values.set!UNIT_FIELD_HEALTH(500u);
+        c.values.setFactionTemplate(14u);
+        c.values.setMaxHealth(500u);
+        c.values.setHealth(500u);
     }
     enum uint blast = 95600, bolt = 95601;
     context.worldData.spells.byId[blast] = testSpell(blast, 2, ImplicitTarget.casterSource, 20);
@@ -7352,11 +7352,11 @@ unittest
     w.put(blast);
     SpellTargets(TargetFlags.self, 0).write(w);
     anduin.write(Opcode.CMSG_CAST_SPELL, w.data);
-    assert(keeper.values.get!UNIT_FIELD_HEALTH < 500 && trainer.values.get!UNIT_FIELD_HEALTH < 500, "both within 10 yards");
+    assert(keeper.values.health < 500 && trainer.values.health < 500, "both within 10 yards");
 
-    const keeperBefore = keeper.values.get!UNIT_FIELD_HEALTH, trainerBefore = trainer.values.get!UNIT_FIELD_HEALTH;
+    const keeperBefore = keeper.values.health, trainerBefore = trainer.values.health;
     anduin.session.character.spells.castTriggeredAt(bolt, keeper.guid); // past the global cooldown
-    assert(keeper.values.get!UNIT_FIELD_HEALTH < keeperBefore && trainer.values.get!UNIT_FIELD_HEALTH < trainerBefore,
+    assert(keeper.values.health < keeperBefore && trainer.values.health < trainerBefore,
         "the bolt jumped to the trainer");
 
     // Spell power: +35 fire damage done (an aura), on an instant fire spell: 35 * 1.5 / 3.5 = 15 more.
@@ -7374,10 +7374,10 @@ unittest
         auto aura = makeAura((power in context.worldData.spells.byId), me.guid, 1, -1, true, [35, 0, 0]);
         aura.passive = true;
         anduin.session.character.auras.add(aura);
-        keeper.values.set!UNIT_FIELD_LEVEL(me.values.get!UNIT_FIELD_LEVEL); // no resist from levels
-        const before = keeper.values.get!UNIT_FIELD_HEALTH;
+        keeper.values.setLevel(me.values.level); // no resist from levels
+        const before = keeper.values.health;
         anduin.session.character.spells.castTriggeredAt(fire, keeper.guid);
-        assert(keeper.values.get!UNIT_FIELD_HEALTH == before - 35, "20 and 15 of spell power");
+        assert(keeper.values.health == before - 35, "20 and 15 of spell power");
 
         // Healing power: +35 healing done on an instant heal of 20: 35 more.
         enum uint healing = 95605, mend = 95606;
@@ -7388,10 +7388,10 @@ unittest
         auto healAura = makeAura((healing in context.worldData.spells.byId), me.guid, 1, -1, true, [35, 0, 0]);
         healAura.passive = true;
         anduin.session.character.auras.add(healAura);
-        me.values.set!UNIT_FIELD_MAXHEALTH(500u);
-        me.values.set!UNIT_FIELD_HEALTH(100u);
+        me.values.setMaxHealth(500u);
+        me.values.setHealth(100u);
         anduin.session.character.spells.castTriggeredAt(mend, me.guid);
-        assert(me.values.get!UNIT_FIELD_HEALTH == 100 + 20 + 15, "20 and 15 of healing power");
+        assert(me.values.health == 100 + 20 + 15, "20 and 15 of healing power");
     }
 
     // A missile at 10 yards a second: nothing on release, its damage when it arrives (about 2.7 yards off).
@@ -7401,11 +7401,11 @@ unittest
     context.worldData.spells.byId[missile] = testSpell(missile, 2, ImplicitTarget.enemy, 20);
     context.worldData.spells.edit(missile).casting.speed = 10;
     context.worldData.spells.edit(missile).casting.dmgClass = DamageClass.none;
-    const flying = keeper.values.get!UNIT_FIELD_HEALTH;
+    const flying = keeper.values.health;
     anduin.session.character.spells.castTriggeredAt(missile, keeper.guid);
-    assert(keeper.values.get!UNIT_FIELD_HEALTH == flying, "still in flight");
+    assert(keeper.values.health == flying, "still in flight");
     anduin.session.update(400.msecs);
-    assert(keeper.values.get!UNIT_FIELD_HEALTH < flying, "arrived");
+    assert(keeper.values.health < flying, "arrived");
 
     // A sword's chance on hit (100%): a hit with it casts its spell at the victim.
     {
@@ -7431,11 +7431,11 @@ unittest
         anduin.write(Opcode.CMSG_AUTOEQUIP_ITEM, ClientItemPos(inventorySlotBag0, slot));
         anduin.read();
         assert(me.inventory.equipped(equipmentSlotMainhand) !is null);
-        const struck = keeper.values.get!UNIT_FIELD_HEALTH;
+        const struck = keeper.values.health;
         anduin.session.character.melee.castItemCombatSpells(anduin.session.character.map.unitOf(keeper), AttackType.mainHand);
-        assert(keeper.values.get!UNIT_FIELD_HEALTH == struck - 25, "the proc");
+        assert(keeper.values.health == struck - 25, "the proc");
         anduin.session.character.melee.castItemCombatSpells(anduin.session.character.map.unitOf(keeper), AttackType.offHand);
-        assert(keeper.values.get!UNIT_FIELD_HEALTH == struck - 25, "not for the other hand");
+        assert(keeper.values.health == struck - 25, "not for the other hand");
 
         // An enchantment instead (a poison: its spell 100% of the time, by its amount): it procs too.
         import dmangos.world.character.enchantments : EnchantmentEffect, EnchantmentType;
@@ -7447,9 +7447,9 @@ unittest
         auto sword = me.inventory.equipped(equipmentSlotMainhand);
         anduin.session.character.enchanting.enchantItem(sword.fullGuid, poison, true, 1800);
         anduin.read();
-        const poisoned = keeper.values.get!UNIT_FIELD_HEALTH;
+        const poisoned = keeper.values.health;
         anduin.session.character.melee.castItemCombatSpells(anduin.session.character.map.unitOf(keeper), AttackType.mainHand);
-        assert(keeper.values.get!UNIT_FIELD_HEALTH == poisoned - 25, "the enchantment's proc");
+        assert(keeper.values.health == poisoned - 25, "the enchantment's proc");
     }
 }
 
@@ -7487,15 +7487,15 @@ unittest
         [[1u, 3000, 0, 3000]]), "SpellDuration.dbc");
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     auto me = cast(Player) anduin.session.state;
-    const humans = me.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+    const humans = me.values.factionTemplate;
     context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
         [[humans, 1, 0, 1 | 2, 2, 8, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, 8, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]]),
         "FactionTemplate.dbc");
     auto map = context.map(0);
     auto keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
     keeper.factionTemplate = context.client.factionTemplates.lookup(14);
-    keeper.values.set!UNIT_FIELD_MAXHEALTH(500u);
-    keeper.values.set!UNIT_FIELD_HEALTH(500u);
+    keeper.values.setMaxHealth(500u);
+    keeper.values.setHealth(500u);
     enum uint consecrate = 95700;
     context.worldData.spells.byId[consecrate] = testSpell(consecrate, 27, ImplicitTarget.caster, 10);
     context.worldData.spells.edit(consecrate).attributesEx2 |= 0x20000000; // SPELL_ATTR_EX2_CANT_CRIT: even ticks
@@ -7522,7 +7522,7 @@ unittest
         now += 1000.msecs;
         anduin.session.update(1000.msecs);
     }
-    assert(keeper.values.get!UNIT_FIELD_HEALTH == 500 - 3 * 10, "three ticks of 10");
+    assert(keeper.values.health == 500 - 3 * 10, "three ticks of 10");
     assert(map.findObject(spot.guid) is null, "gone after its 3 seconds");
 
     // A ground effect that slows (a frost trap's): those inside are held slowed, not hurt.
@@ -7545,7 +7545,7 @@ unittest
     now += 1000.msecs;
     anduin.session.update(1000.msecs);
     assert(keeper.auras.find(frostTrap) !is null, "slowed while inside");
-    assert(keeper.values.get!UNIT_FIELD_HEALTH == 500 - 3 * 10, "and not hurt");
+    assert(keeper.values.health == 500 - 3 * 10, "and not hurt");
 }
 
 /// Cooldowns last through a logout: saved, read back at login, and shown in `SMSG_INITIAL_SPELLS`.
@@ -7643,14 +7643,14 @@ unittest
     auto me = cast(Player) mage.session.state;
     bool isNew;
     me.auras.apply(makeAura((29103 in context.worldData.spells.byId), me.guid, 10, -1, true, [-50, 0, 0]), me.values, isNew);
-    me.values.set!UNIT_FIELD_POWER1(1000u);
+    me.values.setMana(1000u);
     assert(mage.session.character.spells.castSpell((29101 in context.worldData.spells.byId), SpellTargets(TargetFlags.self, 0), false, 0)
         == SpellCastResult.ok);
-    assert(me.values.get!UNIT_FIELD_POWER1 == 950, "half the cost");
+    assert(me.values.mana == 950, "half the cost");
     now += 2.seconds;
     assert(mage.session.character.spells.castSpell((29102 in context.worldData.spells.byId), SpellTargets(TargetFlags.self, 0), false, 0)
         == SpellCastResult.ok);
-    assert(me.values.get!UNIT_FIELD_POWER1 == 850, "not of its mask: the whole cost");
+    assert(me.values.mana == 850, "not of its mask: the whole cost");
 
     // With a charge (Clearcasting): spent by the first spell it changes, not by one it does not; then gone.
     me.auras.remove(me.auras.find(29103), me.values);
@@ -7664,12 +7664,12 @@ unittest
     now += 2.seconds;
     assert(mage.session.character.spells.castSpell((29101 in context.worldData.spells.byId), SpellTargets(TargetFlags.self, 0), false, 0)
         == SpellCastResult.ok);
-    assert(me.values.get!UNIT_FIELD_POWER1 == 700, "half the cost, once");
+    assert(me.values.mana == 700, "half the cost, once");
     assert(me.auras.find(29103) is null, "its charge spent: gone");
     now += 2.seconds;
     assert(mage.session.character.spells.castSpell((29101 in context.worldData.spells.byId), SpellTargets(TargetFlags.self, 0), false, 0)
         == SpellCastResult.ok);
-    assert(me.values.get!UNIT_FIELD_POWER1 == 600, "the whole cost again");
+    assert(me.values.mana == 600, "the whole cost again");
 }
 
 /// Struck in melee: a damage shield hurts the attacker; an aura that procs on being struck casts its spell, until out of charges.
@@ -7721,10 +7721,10 @@ unittest
     anduin.read();
     auto session = anduin.session.character;
     auto keeper = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
-    keeper.values.set!UNIT_FIELD_MAXHEALTH(500u);
-    keeper.values.set!UNIT_FIELD_HEALTH(500u);
-    me.values.set!UNIT_FIELD_MAXHEALTH(1000u);
-    me.values.set!UNIT_FIELD_HEALTH(1000u);
+    keeper.values.setMaxHealth(500u);
+    keeper.values.setHealth(500u);
+    me.values.setMaxHealth(1000u);
+    me.values.setHealth(1000u);
     auto attacker = context.map(0).unitOf(keeper);
     MeleeDamage d;
     d.attacker = keeper.guid;
@@ -7734,20 +7734,20 @@ unittest
 
     session.auras.add(makeAura(thorns in context.worldData.spells.byId, me.guid, 1, -1, true, [3, 0, 0]));
     session.sufferDamage(attacker, 5, Blow.swing(d));
-    assert(keeper.values.get!UNIT_FIELD_HEALTH == 497, "thorns");
+    assert(keeper.values.health == 497, "thorns");
     d.outcome = MeleeHitOutcome.miss;
     session.sufferDamage(attacker, 0, Blow.swing(d));
-    assert(keeper.values.get!UNIT_FIELD_HEALTH == 497, "a miss: nothing");
+    assert(keeper.values.health == 497, "a miss: nothing");
 
     session.auras.add(makeAura(shield in context.worldData.spells.byId, me.guid, 1, -1, true, [0, 0, 0]));
     d.outcome = MeleeHitOutcome.normal;
     session.sufferDamage(attacker, 5, Blow.swing(d));
-    assert(keeper.values.get!UNIT_FIELD_HEALTH == 497 - 3 - 10, "thorns and the shield's bolt");
+    assert(keeper.values.health == 497 - 3 - 10, "thorns and the shield's bolt");
     session.sufferDamage(attacker, 5, Blow.swing(d));
-    assert(keeper.values.get!UNIT_FIELD_HEALTH == 497 - 26, "its second charge");
+    assert(keeper.values.health == 497 - 26, "its second charge");
     assert(!me.auras.has(AuraType.procTriggerSpell), "out of charges: gone");
     session.sufferDamage(attacker, 5, Blow.swing(d));
-    assert(keeper.values.get!UNIT_FIELD_HEALTH == 497 - 29, "thorns alone");
+    assert(keeper.values.health == 497 - 29, "thorns alone");
 
     // An aura that procs on a damaging spell: the bolt brings a second bolt, and that one nothing more.
     enum uint echo = 95703;
@@ -7760,9 +7760,9 @@ unittest
         casting.procChance = 100;
     }
     session.auras.add(makeAura(echo in context.worldData.spells.byId, me.guid, 1, -1, true, [0, 0, 0]));
-    const before = keeper.values.get!UNIT_FIELD_HEALTH;
+    const before = keeper.values.health;
     session.spells.castTriggeredAt(bolt, keeper.guid);
-    assert(keeper.values.get!UNIT_FIELD_HEALTH == before - 20, "two bolts, not more");
+    assert(keeper.values.health == before - 20, "two bolts, not more");
 }
 
 /// Dispelling: magic only where it hurts, by dispel type, a friend's harmful magic too.
@@ -7883,23 +7883,23 @@ unittest
     anduin.read();
     auto session = anduin.session.character;
     auto keeper = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
-    keeper.values.set!UNIT_FIELD_MAXHEALTH(500u);
-    keeper.values.set!UNIT_FIELD_HEALTH(500u);
+    keeper.values.setMaxHealth(500u);
+    keeper.values.setHealth(500u);
     me.values.set!UNIT_FIELD_TARGET(keeper.guid);
     me.values.set!UNIT_FIELD_RANGEDATTACKTIME(2000u);
 
     session.spells.castSpell(shot in context.worldData.spells.byId, SpellTargets(TargetFlags.unit, keeper.guid), false, 0);
-    assert(keeper.values.get!UNIT_FIELD_HEALTH == 500, "not at once");
+    assert(keeper.values.health == 500, "not at once");
     session.spells.updateAutoRepeat(100.msecs); // the wind-up starts
     session.spells.updateAutoRepeat(600.msecs);
-    assert(keeper.values.get!UNIT_FIELD_HEALTH == 490, "the first shot");
+    assert(keeper.values.health == 490, "the first shot");
     session.spells.updateAutoRepeat(1000.msecs);
-    assert(keeper.values.get!UNIT_FIELD_HEALTH == 490, "not yet");
+    assert(keeper.values.health == 490, "not yet");
     session.spells.updateAutoRepeat(1100.msecs);
-    assert(keeper.values.get!UNIT_FIELD_HEALTH == 480, "the second, a weapon's time later");
+    assert(keeper.values.health == 480, "the second, a weapon's time later");
     anduin.write(Opcode.CMSG_CANCEL_AUTO_REPEAT_SPELL, null);
     session.spells.updateAutoRepeat(5000.msecs);
-    assert(keeper.values.get!UNIT_FIELD_HEALTH == 480, "stopped");
+    assert(keeper.values.health == 480, "stopped");
 
     // An aura that procs on a ranged attack: each shot brings its bolt.
     import dmangos.world.spells.auras : AuraType, makeAura;
@@ -7921,7 +7921,7 @@ unittest
     session.spells.castSpell(shot in context.worldData.spells.byId, SpellTargets(TargetFlags.unit, keeper.guid), false, 0);
     session.spells.updateAutoRepeat(100.msecs);
     session.spells.updateAutoRepeat(2100.msecs); // the weapon's time, which a restart does not cut short
-    assert(keeper.values.get!UNIT_FIELD_HEALTH == 480 - 10 - 5, "the shot and its proc");
+    assert(keeper.values.health == 480 - 10 - 5, "the shot and its proc");
 }
 
 /// Each shot of a bow uses an arrow; out of arrows, the shooting stops ("no ammo").
@@ -7983,8 +7983,8 @@ unittest
     assert(me.inventory.equipped(equipmentSlotRanged) !is null && me.inventory.count(itemArrow) > 1, "a bow, arrows");
     auto session = rexxar.session.character;
     auto keeper = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
-    keeper.values.set!UNIT_FIELD_MAXHEALTH(5000u);
-    keeper.values.set!UNIT_FIELD_HEALTH(5000u);
+    keeper.values.setMaxHealth(5000u);
+    keeper.values.setHealth(5000u);
     me.values.set!UNIT_FIELD_TARGET(keeper.guid);
     me.values.set!UNIT_FIELD_RANGEDATTACKTIME(2000u);
     const arrows = me.inventory.count(itemArrow);
@@ -7997,9 +7997,9 @@ unittest
     rexxar.read();
     session.spells.updateAutoRepeat(2100.msecs);
     assert(opcodesOf(rexxar.read()).canFind(Opcode.SMSG_CAST_RESULT), "no ammo");
-    const health = keeper.values.get!UNIT_FIELD_HEALTH;
+    const health = keeper.values.health;
     session.spells.updateAutoRepeat(5000.msecs);
-    assert(keeper.values.get!UNIT_FIELD_HEALTH == health, "stopped");
+    assert(keeper.values.health == health, "stopped");
 }
 
 /// A player's school locked out by an interrupt: its spells of the school are not ready (shown cooling down), others are.
@@ -8220,12 +8220,12 @@ unittest
     auto session = varian.session.character;
     auto me = cast(Player) session.state;
     me.spells ~= bloodrage;
-    const cost = me.stats.baseHealth / 5, health = me.values.get!UNIT_FIELD_HEALTH;
+    const cost = me.stats.baseHealth / 5, health = me.values.health;
     assert(cost > 0 && health > cost);
     const self = SpellTargets(TargetFlags.self, me.guid);
     assert(session.spells.castSpell(bloodrage in context.worldData.spells.byId, self, false, 0) == SpellCastResult.ok);
-    assert(me.values.get!UNIT_FIELD_HEALTH == health - cost, "a fifth of the base health");
-    me.values.set!UNIT_FIELD_HEALTH(cost);
+    assert(me.values.health == health - cost, "a fifth of the base health");
+    me.values.setHealth(cost);
     assert(session.spells.castSpell(bloodrage in context.worldData.spells.byId, self, false, 0)
         == SpellCastResult.casterAuraState);
 }
@@ -8270,21 +8270,21 @@ unittest
     auto session = gul.session.character;
     auto me = cast(Player) session.state;
     me.spells ~= funnel;
-    const health = me.values.get!UNIT_FIELD_HEALTH;
+    const health = me.values.health;
     assert(health > 30);
     assert(session.spells.castSpell(funnel in context.worldData.spells.byId, SpellTargets(TargetFlags.self, me.guid), false, 0)
         == SpellCastResult.ok);
-    assert(me.values.get!UNIT_FIELD_HEALTH == health - 11 && me.values.get!UNIT_CHANNEL_SPELL == funnel);
+    assert(me.values.health == health - 11 && me.values.get!UNIT_CHANNEL_SPELL == funnel);
     foreach (_; 0 .. 3)
     {
         now += 1000.msecs;
         gul.session.update(1000.msecs);
     }
-    assert(me.values.get!UNIT_FIELD_HEALTH == health - 11 - 3 * 5, "5 a second");
-    me.values.set!UNIT_FIELD_HEALTH(5u);
+    assert(me.values.health == health - 11 - 3 * 5, "5 a second");
+    me.values.setHealth(5u);
     now += 1000.msecs;
     gul.session.update(1000.msecs);
-    assert(me.values.get!UNIT_CHANNEL_SPELL == 0 && me.values.get!UNIT_FIELD_HEALTH == 5, "no more to take: it ends");
+    assert(me.values.get!UNIT_CHANNEL_SPELL == 0 && me.values.health == 5, "no more to take: it ends");
 }
 
 // Spell power counts against players too: +35 fire damage done on an instant 20-damage fire spell, 35 in all.
@@ -8321,10 +8321,10 @@ unittest
     auto aura = makeAura((power in context.worldData.spells.byId), anduin.session.state.guid, 1, -1, true, [35, 0, 0]);
     aura.passive = true;
     anduin.session.character.auras.add(aura);
-    j.values.set!UNIT_FIELD_MAXHEALTH(500u);
-    j.values.set!UNIT_FIELD_HEALTH(500u);
+    j.values.setMaxHealth(500u);
+    j.values.setHealth(500u);
     anduin.session.character.spells.spellDamageToPlayer(fire in context.worldData.spells.byId, jaina.session.character, 20);
-    assert(j.values.get!UNIT_FIELD_HEALTH == 500 - 35, "20 and 15 of spell power");
+    assert(j.values.health == 500 - 35, "20 and 15 of spell power");
 }
 
 // A weapon strike (Sinister Strike, Mortal Strike: effect 58) hurts a player as it hurts a creature.
@@ -8350,12 +8350,12 @@ unittest
     context.worldData.spells.byId[strike] = testSpell(strike, 58, ImplicitTarget.enemy, 10);
     a.values.set!UNIT_FIELD_MINDAMAGE(20.0f);
     a.values.set!UNIT_FIELD_MAXDAMAGE(20.0f);
-    j.values.set!UNIT_FIELD_MAXHEALTH(500u);
-    j.values.set!UNIT_FIELD_HEALTH(500u);
+    j.values.setMaxHealth(500u);
+    j.values.setHealth(500u);
     auto victim = context.map(0).unit(j.guid);
     assert(victim, "she is a unit on his map");
     anduin.session.character.spells.weaponSpellDamage(strike in context.worldData.spells.byId, 0, victim, 10);
-    assert(j.values.get!UNIT_FIELD_HEALTH < 500, "the strike landed on a player");
+    assert(j.values.health < 500, "the strike landed on a player");
 }
 
 // A companion (SUMMON_CRITTER): out beside its owner, of its faction and following it; the same spell again sends it
@@ -8398,7 +8398,7 @@ unittest
     const pet = anduin.session.character.spells.companion;
     auto critter = cast(Creature) context.map(0).findObject(pet);
     assert(pet && critter !is null && critter.values.get!UNIT_FIELD_SUMMONEDBY == me.guid);
-    assert(critter.values.get!UNIT_FIELD_FACTIONTEMPLATE == me.values.get!UNIT_FIELD_FACTIONTEMPLATE);
+    assert(critter.values.factionTemplate == me.values.factionTemplate);
     cast_();
     assert(anduin.session.character.spells.companion == 0 && context.map(0).findObject(pet) is null, "sent away");
     cast_();
@@ -8646,16 +8646,16 @@ unittest
     auto session = warlock.session.character;
     auto map = context.map(0);
     auto keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
-    const ownFaction = keeper.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+    const ownFaction = keeper.values.factionTemplate;
     session.auras.applyAuraEffect((1098 in context.worldData.spells.byId), 0, keeper.guid);
     assert(session.pets.charmed is keeper && keeper.petOwner == 7, "the player's");
     assert(keeper.values.get!UNIT_FIELD_CHARMEDBY == 7);
-    assert(keeper.values.get!UNIT_FIELD_FACTIONTEMPLATE == session.state.values.get!UNIT_FIELD_FACTIONTEMPLATE);
+    assert(keeper.values.factionTemplate == session.state.values.factionTemplate);
     assert(opcodesOf(warlock.read()).canFind(Opcode.SMSG_PET_SPELLS), "its pet bar");
 
     keeper.loseAura(keeper.auras.find(1098), map);
     assert(session.pets.charmed is null && keeper.petOwner == 0 && keeper.petData is null, "its own again");
-    assert(keeper.values.get!UNIT_FIELD_FACTIONTEMPLATE == ownFaction);
+    assert(keeper.values.factionTemplate == ownFaction);
 }
 
 // An object-only spell whose saved placement fails costs nothing: no cooldown, no mana.
@@ -8697,14 +8697,14 @@ unittest
     auto me = client.session.character;
     bool leased;
     context.database = new FencedDatabase(db, () => leased);
-    const mana = me.state.values.get!UNIT_FIELD_POWER1(Power.mana);
+    const mana = me.state.values.power(Power.mana);
     assert(me.spells.castSpell(context.worldData.spells.spell(picnic), SpellTargets(TargetFlags.self, 0), false, 0)
         == SpellCastResult.error, "the placement could not be saved");
-    assert(me.state.values.get!UNIT_FIELD_POWER1(Power.mana) == mana, "its mana kept");
+    assert(me.state.values.power(Power.mana) == mana, "its mana kept");
     leased = true;
     assert(me.spells.castSpell(context.worldData.spells.spell(picnic), SpellTargets(TargetFlags.self, 0), false, 0)
         == SpellCastResult.ok, "and no cooldown started");
-    assert(me.state.values.get!UNIT_FIELD_POWER1(Power.mana) == mana - 10, "paid once saved");
+    assert(me.state.values.power(Power.mana) == mana - 10, "paid once saved");
 }
 
 // A long cooldown is saved as it starts for a player connected straight to its worker too: a crash before the

@@ -141,7 +141,7 @@ final class PvP
     /// Whether the player has the PvP flag.
     package(dmangos.world) @property bool isPvP() const
     {
-        return (me.state.values.get!UNIT_FIELD_FLAGS & UnitFlags.pvp) != 0;
+        return me.state.values.hasAnyFlag!UNIT_FIELD_FLAGS(UnitFlags.pvp);
     }
 
     /// Whether the player has the contested flag.
@@ -158,7 +158,7 @@ final class PvP
 
     package(dmangos.world) bool hasPlayerFlag(uint flag) const
     {
-        return (me.state.values.get!PLAYER_FLAGS & flag) != 0;
+        return me.state.values.hasAnyFlag!PLAYER_FLAGS(flag);
     }
 
     private void setPlayerFlag(uint flag, bool on)
@@ -172,7 +172,7 @@ final class PvP
     /// The flag on the player and its controlled creatures; its group hears.
     void setPvP(bool on)
     {
-        const flags = me.state.values.get!UNIT_FIELD_FLAGS;
+        const flags = me.state.values.unitFlags;
         me.state.values.set!UNIT_FIELD_FLAGS(on ? flags | UnitFlags.pvp : flags & ~UnitFlags.pvp);
         mirrorPvpByte(me.state.values, me.state.values.get!PLAYER_FLAGS);
         pvpFlagsToCreatures();
@@ -187,12 +187,12 @@ final class PvP
         const playerFlags = me.state.values.get!PLAYER_FLAGS;
         void carry(imported!"dmangos.world.creatures.creature".Creature creature)
         {
-            const flags = creature.values.get!UNIT_FIELD_FLAGS;
+            const flags = creature.values.unitFlags;
             const byte2 = creature.values.getByte!UNIT_FIELD_BYTES_2(1);
             if (((flags & UnitFlags.pvp) != 0) != on)
                 creature.values.set!UNIT_FIELD_FLAGS(on ? flags | UnitFlags.pvp : flags & ~UnitFlags.pvp);
             mirrorPvpByte(creature.values, playerFlags);
-            if (creature.values.get!UNIT_FIELD_FLAGS != flags || creature.values.getByte!UNIT_FIELD_BYTES_2(1) != byte2)
+            if (creature.values.unitFlags != flags || creature.values.getByte!UNIT_FIELD_BYTES_2(1) != byte2)
                 me.map.flushObjectChanges(creature);
             creature.controllerPlayerFlags = playerFlags;
         }
@@ -251,10 +251,10 @@ final class PvP
             pvpTimer = pvpTimer > diff ? pvpTimer - diff : 0;
         if (!pvpInCombat && pvpContestedTimer > 0)
             pvpContestedTimer = pvpContestedTimer > diff ? pvpContestedTimer - diff : 0;
-        const before = me.state.values.get!UNIT_FIELD_FLAGS, beforeFlags = me.state.values.get!PLAYER_FLAGS;
+        const before = me.state.values.unitFlags, beforeFlags = me.state.values.get!PLAYER_FLAGS;
         updatePvP(false);
         updatePvPContested(false);
-        if (before != me.state.values.get!UNIT_FIELD_FLAGS || beforeFlags != me.state.values.get!PLAYER_FLAGS)
+        if (before != me.state.values.unitFlags || beforeFlags != me.state.values.get!PLAYER_FLAGS)
             me.flushPlayerChanges();
     }
 
@@ -277,7 +277,7 @@ final class PvP
 
     void readPvPHandoff(ref ByteReader r)
     {
-        const flags = me.state.values.get!UNIT_FIELD_FLAGS;
+        const flags = me.state.values.unitFlags;
         me.state.values.set!UNIT_FIELD_FLAGS(r.read!bool ? flags | UnitFlags.pvp : flags & ~UnitFlags.pvp);
         me.state.values.set!PLAYER_FLAGS((me.state.values.get!PLAYER_FLAGS & ~handoffPvPFlags) | r.read!uint);
         mirrorPvpByte(me.state.values, me.state.values.get!PLAYER_FLAGS);

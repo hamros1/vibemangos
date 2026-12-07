@@ -208,12 +208,12 @@ mixin template CreatureScripting()
 
     /// Raises `event` from outside its own moments (a player's gossip, a quest): its world as given.
     /// Whether the script consumed it (`CreatureContext.consume`).
-    bool raiseFrom(E)(Map world, const E event)
+    bool raiseFrom(E)(Map map, const E event)
     {
         if (!behaviour)
             return false;
-        if (world !is null)
-            world_ = world;
+        if (map !is null)
+            world_ = map;
         auto context = CreatureContext(this);
         if (!spawnRaised)
         {
@@ -241,10 +241,10 @@ mixin template CreatureScripting()
     }
 
     /// A `Signal` from another script.
-    void signalled(EntityRef from, uint id, int value, Map world)
+    void signalled(EntityRef from, uint id, int value, Map map)
     {
-        if (world !is null)
-            world_ = world;
+        if (map !is null)
+            world_ = map;
         raiseScript(Signal(from, id, value));
         if (world_ !is null)
             world_.wake(me.guid);
@@ -479,17 +479,17 @@ mixin template CreatureScripting()
     }
 
     /// Spell scripts of items, quests and the world: `event` (an aura's) reaches `spell`'s script, if it has one,
-    /// with this creature its host, acting on `world`.
-    package(dmangos.world) void spellScriptEvent(E)(const(SpellInfo)* spell, const auto ref E event, Map world)
+    /// with this creature its host, acting on `map`.
+    package(dmangos.world) void spellScriptEvent(E)(const(SpellInfo)* spell, const auto ref E event, Map map)
     {
         import dmangos.scripting.api : SpellContext;
 
-        if (lore is null || world is null)
+        if (lore is null || map is null)
             return;
         auto handle = lore.spellScript(spell.id);
         if (!handle)
             return;
-        world_ = world;
+        world_ = map;
         auto outer = scriptSpell;
         scriptSpell = spell;
         scope (exit)
@@ -615,7 +615,7 @@ mixin template CreatureScripting()
             import dmangos.world.spells.casting : effectValue;
 
             return scriptSpell is null || effect > 2 ? 0
-                : effectValue(*scriptSpell, effect, me.values.get!UNIT_FIELD_LEVEL, 0.5f);
+                : effectValue(*scriptSpell, effect, me.values.level, 0.5f);
         }
         int hostAffectingAuraTotal(EntityRef, ubyte) { return 0; }
         int hostSpellPower(EntityRef) { return 0; }
@@ -636,17 +636,17 @@ mixin template CreatureScripting()
         return castHost_;
     }
 
-    /// A spell script acts on it (`dmangos.world.spells.scriptactions`): through its own script's host, on `world`.
-    CreatureHost hostIn(Map world)
+    /// A spell script acts on it (`dmangos.world.spells.scriptactions`): through its own script's host, on `map`.
+    CreatureHost hostIn(Map map)
     {
-        world_ = world;
+        world_ = map;
         return this;
     }
 
     /// A spell script has it cast `spellId` at `target`.
-    ActionResult castFor(Map world, uint spellId, ulong target, bool triggered)
+    ActionResult castFor(Map map, uint spellId, ulong target, bool triggered)
     {
-        world_ = world;
+        world_ = map;
         return hostCast(spellId, EntityRef(target), triggered);
     }
 
@@ -675,9 +675,9 @@ mixin template CreatureScripting()
     }
 
     /// Another creature's script has it say `broadcast_text` `text`.
-    void sayFor(Map world, uint text, ulong target)
+    void sayFor(Map map, uint text, ulong target)
     {
-        world_ = world;
+        world_ = map;
         scriptText(text, target);
     }
 
@@ -712,11 +712,11 @@ mixin template CreatureScripting()
     }
 
     /// Another creature's script has it go in `delayMs`.
-    void despawnFor(Map world, uint delayMs)
+    void despawnFor(Map map, uint delayMs)
     {
-        world_ = world;
+        world_ = map;
         scriptDespawn(delayMs);
-        world.wake(me.guid);
+        map.wake(me.guid);
     }
 
     EntityRef hostRandomTarget()
@@ -875,10 +875,10 @@ mixin template CreatureScripting()
     // -----------------------------------------------------------------------
 
     /// A creature it summoned died: its script hears of it.
-    package void summonedDied(Map world, EntityRef summoned, EntityRef killer)
+    package void summonedDied(Map map, EntityRef summoned, EntityRef killer)
     {
-        if (world !is null)
-            world_ = world;
+        if (map !is null)
+            world_ = map;
         raiseScript(SummonedDied(summoned, killer));
         if (script !is null && world_ !is null) // `EVENT_T_SUMMONED_JUST_DIED`
             if (auto c = world_.creatureAt(summoned.guid))
@@ -888,10 +888,10 @@ mixin template CreatureScripting()
     }
 
     /// A creature it summoned went away alive, its time up: its script hears of it.
-    package void summonedGone(Map world, ulong summoned)
+    package void summonedGone(Map map, ulong summoned)
     {
-        if (world !is null)
-            world_ = world;
+        if (map !is null)
+            world_ = map;
         raiseScript(SummonedDied(EntityRef(summoned), EntityRef.init, true));
     }
 
@@ -1138,9 +1138,9 @@ mixin template CreatureScripting()
     }
 
     /// Something else's script (an area trigger's) has it say `script_texts` row `entry`.
-    ActionResult sayScriptFor(Map world, int entry, EntityRef target)
+    ActionResult sayScriptFor(Map map, int entry, EntityRef target)
     {
-        world_ = world;
+        world_ = map;
         return hostSay(entry, target);
     }
 
@@ -1376,7 +1376,7 @@ mixin template CreatureScripting()
             if (filter & (PickFilter.manaUser | PickFilter.notManaUser))
             {
                 const mana = isPlayer ? who.session.state.powerType == Power.mana
-                    : who.creature.values.get!UNIT_FIELD_MAXPOWER1 > 0;
+                    : who.creature.values.maxMana > 0;
                 if (((filter & PickFilter.manaUser) && !mana) || ((filter & PickFilter.notManaUser) && mana))
                     continue;
             }
@@ -1528,9 +1528,9 @@ mixin template CreatureScripting()
         auto c = who.guid == me.guid ? me : world_ is null ? null : world_.creatureAt(who.guid);
         if (c is null || !c.alive)
             return;
-        const most = c.values.get!UNIT_FIELD_MAXHEALTH;
+        const most = c.values.maxHealth;
         auto health = cast(uint)(ulong(most) * (percent > 100 ? 100 : percent) / 100);
-        c.values.set!UNIT_FIELD_HEALTH(health ? health : 1);
+        c.values.setHealth(health ? health : 1);
         if (world_ !is null)
             world_.flushCreature(c);
     }
@@ -1610,11 +1610,11 @@ mixin template CreatureScripting()
         import dmangos.world.objects.updatefields : UNIT_FIELD_LEVEL;
 
         if (who.guid == me.guid)
-            return me.values.get!UNIT_FIELD_LEVEL;
+            return me.values.level;
         if (auto session = playerSession(who))
-            return session.state.values.get!UNIT_FIELD_LEVEL;
+            return session.state.values.level;
         if (auto c = world_ is null ? null : world_.creatureAt(who.guid))
-            return c.values.get!UNIT_FIELD_LEVEL;
+            return c.values.level;
         return 0;
     }
 

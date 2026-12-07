@@ -112,10 +112,10 @@ final class WorldConditions
         return realmState(id);
     }
 
-    /// Whether world state expression `expression` holds on `world`.
-    bool worldStateExpressionMet(Map world, uint expression)
+    /// Whether world state expression `expression` holds on `map`.
+    bool worldStateExpressionMet(Map map, uint expression)
     {
-        auto where = world;
+        auto where = map;
         if (where is null)
             return false;
         const now = env.unixTime;

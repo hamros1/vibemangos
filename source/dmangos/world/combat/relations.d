@@ -108,7 +108,7 @@ void mirrorPvpByte(V)(ref V v, uint playerFlags)
         import dmangos.world.objects.updatefields : UNIT_FIELD_BYTES_2, UNIT_FIELD_FLAGS;
 
         const was = v.getByte!UNIT_FIELD_BYTES_2(1);
-        const now = cast(ubyte)((was & ~pvpByteMask) | pvpByte(v.get!UNIT_FIELD_FLAGS, playerFlags));
+        const now = cast(ubyte)((was & ~pvpByteMask) | pvpByte(v.unitFlags, playerFlags));
         if (now != was)
             v.setByte!UNIT_FIELD_BYTES_2(1, now);
     }

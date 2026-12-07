@@ -321,7 +321,7 @@ final class Linking
             {
                 import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
 
-                slave.values.set!UNIT_FIELD_HEALTH(0u);
+                slave.values.setHealth(0u);
                 m.creatureDeath(slave);
             }
             else if ((links[i].flags & LinkFlag.despawnOnDeath) && slave.ai !is null)

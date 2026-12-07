@@ -280,7 +280,7 @@ final class Replica : Replicable, Moving, PerViewer
         import dmangos.world.objects : HighGuid, highGuidOf;
         import dmangos.world.objects.updatefields;
 
-        if (values_.type != TypeId.unit || !(values_.get!UNIT_FIELD_FLAGS & UnitFlags.playerControlled))
+        if (values_.type != TypeId.unit || !(values_.unitFlags & UnitFlags.playerControlled))
             return 0;
         auto controller = values_.get!UNIT_FIELD_CHARMEDBY;
         if (!controller && (highGuidOf(guid_) == HighGuid.pet
@@ -311,11 +311,11 @@ final class Replica : Replicable, Moving, PerViewer
         import dmangos.world.objects.updatefields : UNIT_FIELD_COMBATREACH, UNIT_FIELD_HEALTH, UNIT_FIELD_LEVEL;
 
         enum running = MovementFlags.forward | MovementFlags.backward | MovementFlags.strafeLeft | MovementFlags.strafeRight;
-        return typeof(return)(guid: guid, level: values_.get!UNIT_FIELD_LEVEL, position: position,
+        return typeof(return)(guid: guid, level: values_.level, position: position,
             combatReach: values_.get!UNIT_FIELD_COMBATREACH,
             runningAround: (block.info.flags & running) != 0 && !(block.info.flags & MovementFlags.walkMode),
             swimming: block.info.has(MovementFlags.swimming),
-            alive: values_.get!UNIT_FIELD_HEALTH != 0);
+            alive: values_.health != 0);
     }
 
     /// The public fields used to check relations against a unit on another node.
@@ -327,18 +327,18 @@ final class Replica : Replicable, Moving, PerViewer
         const owner = values_.get!UNIT_FIELD_CHARMEDBY ? values_.get!UNIT_FIELD_CHARMEDBY
             : values_.get!UNIT_FIELD_SUMMONEDBY;
         if (!isPlayer)
-            return Relating(values_.get!UNIT_FIELD_FLAGS,
-                client.factionTemplates.lookup(values_.get!UNIT_FIELD_FACTIONTEMPLATE),
-                alive: values_.get!UNIT_FIELD_HEALTH != 0,
+            return Relating(values_.unitFlags,
+                client.factionTemplates.lookup(values_.factionTemplate),
+                alive: values_.health != 0,
                 playerOwned: imported!"dmangos.world.objects".isPlayerGuid(owner),
                 controller: owner);
         const race = values_.getByte!UNIT_FIELD_BYTES_0(0);
         const classId = values_.getByte!UNIT_FIELD_BYTES_0(1);
-        return Relating(values_.get!UNIT_FIELD_FLAGS,
-            client.factionTemplates.lookup(values_.get!UNIT_FIELD_FACTIONTEMPLATE), true,
+        return Relating(values_.unitFlags,
+            client.factionTemplates.lookup(values_.factionTemplate), true,
             race > 0 && race <= 32 ? 1u << (race - 1) : 0,
             classId > 0 && classId <= 32 ? 1u << (classId - 1) : 0,
-            values_.get!UNIT_FIELD_HEALTH != 0, values_.get!PLAYER_DUEL_ARBITER,
+            values_.health != 0, values_.get!PLAYER_DUEL_ARBITER,
             values_.get!PLAYER_DUEL_TEAM, null, values_.get!PLAYER_FLAGS, controller: guid_);
     }
 
@@ -438,7 +438,7 @@ unittest
         {
             values.set!OBJECT_FIELD_GUID(ulong(0xF130_0000_0000_0007));
             values.set!OBJECT_FIELD_ENTRY(448u);
-            values.set!UNIT_FIELD_HEALTH(100u);
+            values.setHealth(100u);
             values.clearChanges();
             block.flags = UpdateFlags.all | UpdateFlags.living | UpdateFlags.hasPosition;
             block.info.flags = MovementFlags.splineEnabled | MovementFlags.forward;
@@ -470,7 +470,7 @@ unittest
     assert(!(replica.motion(0).info.flags & MovementFlags.splineEnabled), "arrived");
 
     // Field changes come over as slots, zeros included.
-    owner.values.set!UNIT_FIELD_HEALTH(0u);
+    owner.values.setHealth(0u);
     replica.applySlots(encodeSlots(owner.values.changedPublicSlots));
     assert(replica.fields[UNIT_FIELD_HEALTH] == 0 && replica.fields.hasChanges);
 }

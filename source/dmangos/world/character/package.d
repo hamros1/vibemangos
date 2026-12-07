@@ -3,8 +3,9 @@
  * player's simulation, apart from the connection its client talks through.
  *
  * A `Character` exists from login (or arriving from another node) until logout (or leaving for
- * another node). It holds the `Player` and everything the player does in the world: every gameplay
- * mixin (movement, combat, spells, quests, items, groups, the GM commands, ...) and their state.
+ * another node). It holds the `Player` (`state`) and the parts that do what the player does in the
+ * world, each a class of its own with its state (`movement`, `spells`, `quests`, `grouping`, `mailbox`,
+ * ...; a part names its character `me`).
  * Its `connection` (`dmangos.world.session.WorldSession`) holds the socket, the encryption, the
  * account and the protocol state, authenticates, serves the character screen, and hands the packets
  * of a player in the world to its character (`handlePacket`).
@@ -657,9 +658,9 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
     {
         import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
-        if (state is null || state.values.get!UNIT_FIELD_MAXHEALTH == 0)
+        if (state is null || state.values.maxHealth == 0)
             return 0;
-        return cast(uint)(ulong(state.values.get!UNIT_FIELD_HEALTH) * 100 / state.values.get!UNIT_FIELD_MAXHEALTH);
+        return cast(uint)(ulong(state.values.health) * 100 / state.values.maxHealth);
     }
 
 
@@ -881,7 +882,7 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
 
         if (state is null || type > 4)
             return 0;
-        const have = cast(int) state.values.get!UNIT_FIELD_POWER1(type);
+        const have = cast(int) state.values.power(type);
         const taken = amount < have ? amount : have;
         if (taken > 0)
         {
@@ -1390,7 +1391,7 @@ version (unittest)
 
     private bool pvpFlagged(TestClient c)
     {
-        return (c.session.character.state.values.get!UNIT_FIELD_FLAGS & UnitFlags.pvp) != 0;
+        return c.session.character.state.values.hasAnyFlag!UNIT_FIELD_FLAGS(UnitFlags.pvp);
     }
 }
 
@@ -1478,8 +1479,8 @@ unittest
     auto thrall = loggedIn(context, db, 9, "Thrall", Position(2, 0, 0), AccountLevel.player, raceOrc);
     auto ally = anduin.session.character, horde = thrall.session.character;
     enum uint original = 2, friendly = 1;
-    horde.state.values.set!UNIT_FIELD_FACTIONTEMPLATE(original);
-    ally.state.values.set!UNIT_FIELD_FACTIONTEMPLATE(friendly);
+    horde.state.values.setFactionTemplate(original);
+    ally.state.values.setFactionTemplate(friendly);
     anduin.read();
     auto group = context.groups.newGroup();
     assert(group.addLeaderInvite(ally.state.guid, "Anduin"));
@@ -1490,7 +1491,7 @@ unittest
         if (packet.opcode == Opcode.SMSG_UPDATE_OBJECT || packet.opcode == Opcode.SMSG_COMPRESSED_UPDATE_OBJECT)
             viewed.apply(packet.opcode, packet.body_);
     assert(viewed.fields[horde.state.guid][UNIT_FIELD_FACTIONTEMPLATE] == friendly);
-    assert(horde.state.values.get!UNIT_FIELD_FACTIONTEMPLATE == original);
+    assert(horde.state.values.factionTemplate == original);
     thrall.write(Opcode.CMSG_TOGGLE_PVP, null);
     anduin.write(Opcode.CMSG_ATTACKSWING, ClientGuid(horde.state.guid));
     assert(ally.melee.attacking == 0 && ally.spells.enemyPlayer(horde.state.guid) is null);
@@ -1593,7 +1594,7 @@ unittest
         import dmangos.world.data.clientdata : factionTemplateFormat;
 
         enum uint players = 1, alliance = 2, monsters = 8;
-        const humans = me.state.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+        const humans = me.state.values.factionTemplate;
         context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
             [[humans, 1, 0, players | alliance, alliance, monsters, 0, 0, 0, 0, 0, 0, 0, 0],
             [11u, 11, 0, alliance, alliance, monsters, 0, 0, 0, 0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
@@ -1644,10 +1645,10 @@ unittest
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     anduin.read();
     auto victim = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
-    victim.values.set!UNIT_FIELD_LEVEL(1u);
+    victim.values.setLevel(1u);
     auto me = anduin.session.character;
     assert(me.spells.checkSkinning(victim.guid) == SpellCastResult.targetNotDead);
-    victim.values.set!UNIT_FIELD_HEALTH(0u);
+    victim.values.setHealth(0u);
     me.looting.prepareBodyLoot(victim);
     assert(victim.skinnable, "nothing to loot, a skin to take: skinnable at once");
     assert(me.spells.checkSkinning(victim.guid) == SpellCastResult.lowCastLevel, "a level 1 creature asks for skill 1");
@@ -1731,7 +1732,7 @@ unittest
     auto original = worker(1);
     auto first = loggedIn(original, db, 7, "Anduin", position);
     auto creature = original.map(0).creatureAt(guid);
-    creature.values.set!UNIT_FIELD_LEVEL(1u);
+    creature.values.setLevel(1u);
     first.session.character.spells.pickPocket(guid);
     assert(creature.loot.gold == 0 && creature.loot.items.length == 2);
     const firstSlot = creature.loot.items[0].slot;
@@ -1757,7 +1758,7 @@ unittest
     third.session.character.spells.pickPocket(guid);
     auto emptied = restarted.map(0).creatureAt(guid);
     assert(emptied.pocketsEmptied && emptied.pocketsRestockAt == restockAt);
-    emptied.values.set!UNIT_FIELD_HEALTH(0u);
+    emptied.values.setHealth(0u);
     restarted.map(0).creatureDeath(emptied);
     restarted.update(restarted.clock());
     assert(!db.loadPickpocket(0, innkeeperSpawn).spawn, "a new lifetime starts with fresh pockets");
@@ -1928,8 +1929,8 @@ unittest
     w.put(ubyte(1));
     jaina.write(Opcode.CMSG_RESURRECT_RESPONSE, w.data);
     assert(her.deathState == DeathState.alive, "back");
-    const most = her.values.get!UNIT_FIELD_MAXHEALTH;
-    assert(her.values.get!UNIT_FIELD_HEALTH == most * 35 / 100, "with a third of its health");
+    const most = her.values.maxHealth;
+    assert(her.values.health == most * 35 / 100, "with a third of its health");
 }
 
 /// A Soulstone: dying with its aura, the player is offered its way back, and uses it.
@@ -1962,7 +1963,7 @@ unittest
     anduin.read();
     anduin.write(Opcode.CMSG_SELF_RES, null);
     assert(me.deathState == DeathState.alive && me.values.get!PLAYER_SELF_RES_SPELL == 0);
-    assert(me.values.get!UNIT_FIELD_HEALTH == me.values.get!UNIT_FIELD_MAXHEALTH * 20 / 100, "with a fifth of its health");
+    assert(me.values.health == me.values.maxHealth * 20 / 100, "with a fifth of its health");
 }
 
 // The real data's (docs/FORMULAS.md; the other rules' are in `dmangos.world.tests.realrules_world`).
@@ -1985,12 +1986,12 @@ unittest
     enum uint mountainBoar = 1190, skinning = 393;
     auto boar = cast(Creature) w.context.map(0).findObject(w.enemy(hunter, mountainBoar));
     assert(boar.template_.skinningLootId, "the boar has a skin");
-    boar.values.set!UNIT_FIELD_HEALTH(0u);
+    boar.values.setHealth(0u);
     boar.loot = null;
-    boar.values.set!UNIT_FIELD_FLAGS(boar.values.get!UNIT_FIELD_FLAGS | Creature.unitFlagSkinnable);
+    boar.values.addFlags!UNIT_FIELD_FLAGS(Creature.unitFlagSkinnable);
     void needs(uint level, ushort skill)
     {
-        boar.values.set!UNIT_FIELD_LEVEL(level);
+        boar.values.setLevel(level);
         player.setSkill(skinning, cast(ushort)(skill - 1), 300);
         assert(me.spells.checkSkinning(boar.guid) == SpellCastResult.lowCastLevel, "one short");
         player.setSkill(skinning, skill, 300);

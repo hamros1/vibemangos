@@ -202,13 +202,13 @@ package(dmangos.world) uint namedCreatureEntry(UnitRef candidate)
 }
 
 /// Select across the caster's owned and observed creatures, sharing any target limit between them.
-package(dmangos.world) UnitRef[] namedCreaturesInArea(Map world, Position center, float reach, const(uint)[] entries,
+package(dmangos.world) UnitRef[] namedCreaturesInArea(Map map, Position center, float reach, const(uint)[] entries,
     bool acrossNodes, uint maxTargets, ImplicitTarget shape, int cone, scope bool delegate(ulong) visible = null)
 {
     import std.algorithm.sorting : sort;
 
     UnitRef[] targets;
-    visitNamedCreatures(world, center, reach, entries, 0, acrossNodes, (UnitRef candidate, float) {
+    visitNamedCreatures(map, center, reach, entries, 0, acrossNodes, (UnitRef candidate, float) {
         if ((visible is null || visible(candidate.combatGuid))
             && (shape != ImplicitTarget.enumUnitsScriptInCone60 || inSpellCone(center, candidate.position, cone)))
             targets ~= candidate;
@@ -225,12 +225,12 @@ package(dmangos.world) UnitRef[] namedCreaturesInArea(Map world, Position center
 }
 
 /// Compare owned and observed creatures by distance, with a stable tie break.
-package(dmangos.world) UnitRef nearestNamedCreature(Map world, Position center, float reach, const(uint)[] entries,
+package(dmangos.world) UnitRef nearestNamedCreature(Map map, Position center, float reach, const(uint)[] entries,
     ulong caster, bool acrossNodes, scope bool delegate(ulong) visible = null)
 {
     UnitRef nearest;
     float best = reach ^^ 2;
-    visitNamedCreatures(world, center, reach, entries, caster, acrossNodes, (UnitRef candidate, float dist) {
+    visitNamedCreatures(map, center, reach, entries, caster, acrossNodes, (UnitRef candidate, float dist) {
         if ((visible is null || visible(candidate.combatGuid))
             && (dist < best || (dist == best && (!nearest || candidate.combatGuid < nearest.combatGuid))))
         {
@@ -246,7 +246,7 @@ private float distanceSquared(Position a, Position b)
     return a.distanceSq(b);
 }
 
-private void visitNamedCreatures(Map world, Position center, float reach, const(uint)[] entries, ulong exclude,
+private void visitNamedCreatures(Map map, Position center, float reach, const(uint)[] entries, ulong exclude,
     bool acrossNodes, scope void delegate(UnitRef, float) visit)
 {
     import std.math : isFinite;
@@ -264,10 +264,10 @@ private void visitNamedCreatures(Map world, Position center, float reach, const(
         if (dist <= limit)
             visit(candidate, dist);
     }
-    foreach (creature; world.creaturesNear(center, reach))
-        consider(world.unitOf(creature), creature.spawn.entry);
+    foreach (creature; map.creaturesNear(center, reach))
+        consider(map.unitOf(creature), creature.spawn.entry);
     if (acrossNodes)
-        if (auto map = world)
+        if (map !is null)
             foreach (object; map.objectsNear(center, reach))
                 if (auto copy = cast(Replica) object)
                     if (copy.fields.type == TypeId.unit)
@@ -330,7 +330,7 @@ package(dmangos.world) ulong[] chainFrom(Map map, ulong first, uint count, bool 
             if (mostHurt)
             {
                 const f = u.fields;
-                const missing = f.get!UNIT_FIELD_MAXHEALTH - f.get!UNIT_FIELD_HEALTH;
+                const missing = f.maxHealth - f.health;
                 if (missing <= mostMissing)
                     return;
                 mostMissing = missing;
@@ -540,13 +540,13 @@ unittest
         node.worldData.spellScriptObjects[eruption] = [SpellScriptObject(eligible, 0), SpellScriptObject(excluded, 2)];
     }
     player.spells ~= eruption;
-    player.values.set!UNIT_FIELD_HEALTH(10);
+    player.values.setHealth(10);
     client.read();
     ByteWriter eruptionCast;
     eruptionCast.put(eruption);
     SpellTargets(TargetFlags.self, 0).write(eruptionCast);
     client.write(Opcode.CMSG_CAST_SPELL, eruptionCast.data);
-    assert(player.values.get!UNIT_FIELD_HEALTH > 10, "the companion effect also runs");
+    assert(player.values.health > 10, "the companion effect also runs");
     uint localAnimations;
     foreach (message; client.read())
         if (message.opcode == Opcode.SMSG_GAMEOBJECT_CUSTOM_ANIM)
@@ -748,19 +748,19 @@ unittest
     assert(!wrong.auras.find(ward) && results.length == 2 && results[1].miss == SpellMissInfo.evade);
 
     assert(npcCaster.ai.spellCaster(from));
-    remote.values.set!UNIT_FIELD_MAXHEALTH(100u);
-    remote.values.set!UNIT_FIELD_HEALTH(40u);
+    remote.values.setMaxHealth(100u);
+    remote.values.setHealth(40u);
     assert(npcCaster.ai.castSpell(source.worldData.spells.spell(heal), npcCaster.guid, castTriggered));
     assert(requests.length == 2 && requests[1].target == remote.guid && requests[1].caster == npcCaster.guid);
     remote.movement.position.x = at.x + 10;
     owner.remoteSpells.areaDamageArrived(1, requests[1]);
-    assert(remote.values.get!UNIT_FIELD_HEALTH == 40u && results.length == 2, "owner checks current range");
+    assert(remote.values.health == 40u && results.length == 2, "owner checks current range");
     remote.movement.position.x = at.x + 3;
     assert(npcCaster.ai.castSpell(source.worldData.spells.spell(heal), npcCaster.guid, castTriggered));
     assert(requests.length == 3);
     owner.remoteSpells.areaDamageArrived(1, requests[2]);
     owner.remoteSpells.areaDamageArrived(1, requests[2]);
-    assert(remote.values.get!UNIT_FIELD_HEALTH == 60u && results.length == 3);
+    assert(remote.values.health == 60u && results.length == 3);
 
     auto overTargetLimit = npc(source, 91004, creatureInnkeeper, 5);
     assert(npcCaster.ai.castSpell(source.worldData.spells.spell(groupWard), wrong.guid, 0));
@@ -842,7 +842,7 @@ unittest
     player.spells ~= bolt;
     player.damageMods.threat[1] = 2;
     auto blocker = npc(owner, 91006, creatureInnkeeper, 2);
-    const health = blocker.values.get!UNIT_FIELD_HEALTH;
+    const health = blocker.values.health;
     from.replicaCreated(2, cellKeyAt(blocker.position.x, blocker.position.y), blocker.guid, encodeState(blocker, 0));
     castPacket = ByteWriter.init;
     castPacket.put(bolt);
@@ -853,7 +853,7 @@ unittest
     from.addObject(blocker);
     now += 2.seconds;
     source.update(now);
-    assert(blocker.values.get!UNIT_FIELD_HEALTH == health - 20 && requests.length == 6);
+    assert(blocker.values.health == health - 20 && requests.length == 6);
     assert(blocker.ai.threatOf(player.guid) == 40, "use the prepared caster threat multiplier once");
     assert(to.findObject(npcCaster.guid) is null, "the idle owner forgets the caster after the spell hold");
 
@@ -951,8 +951,8 @@ unittest
     auto from = source.map(0), to = owner.map(0);
     const row = CreatureSpawn(91025, creatureTrainer, 0, 102, origin.y, origin.z);
     auto target = owner.creatureFactory.make(&row);
-    target.values.set!UNIT_FIELD_MAXHEALTH(100);
-    target.values.set!UNIT_FIELD_HEALTH(20);
+    target.values.setMaxHealth(100);
+    target.values.setHealth(20);
     to.addObject(target);
     const baseScale = target.values.get!OBJECT_FIELD_SCALE_X;
     const cell = cellKeyAt(origin.x, origin.y);
@@ -998,13 +998,13 @@ unittest
     assert(target.auras.find(mend, player.guid), "the selected creature's owner installs the aura");
     assert(target.auras.find(mend, player.guid).effects == 0b110);
     target.updateAuras(to, 1000);
-    assert(target.values.get!UNIT_FIELD_HEALTH == 30);
+    assert(target.values.health == 30);
     ByteWriter cancel;
     cancel.put(mend);
     client.write(Opcode.CMSG_CANCEL_CHANNELLING, cancel.data);
     assert(!target.auras.find(mend, player.guid) && target.auras.find(mend, 900));
     target.updateAuras(to, 2000);
-    assert(target.values.get!UNIT_FIELD_HEALTH == 30 && player.questStatus[quest.id].mobCount[0] == 0);
+    assert(target.values.health == 30 && player.questStatus[quest.id].mobCount[0] == 0);
 
     client.write(Opcode.CMSG_CAST_SPELL, castPacket.data);
     target.updateAuras(to, 2000);
@@ -1012,7 +1012,7 @@ unittest
     assert(!player.values.get!UNIT_CHANNEL_SPELL);
     to.replicaCreated(1, cell, player.guid, encodePlayerState(player, 0));
     target.updateAuras(to, 1000);
-    assert(target.values.get!UNIT_FIELD_HEALTH == 60 && !target.auras.find(mend, player.guid));
+    assert(target.values.health == 60 && !target.auras.find(mend, player.guid));
     assert(player.questStatus[quest.id].mobCount[0] == 1, "only a confirmed channel completed naturally counts");
 
     client.write(Opcode.CMSG_CAST_SPELL, castPacket.data);
@@ -1034,7 +1034,7 @@ unittest
     assert(healer.values.get!UNIT_FIELD_CHANNEL_OBJECT == target.guid && target.auras.find(mend, healer.guid));
     assert(target.auras.find(mend, healer.guid).effects == 0b110);
     target.updateAuras(to, 1000);
-    assert(target.values.get!UNIT_FIELD_HEALTH == 70);
+    assert(target.values.health == 70);
     healer.ai.interruptCast();
     assert(!target.auras.find(mend, healer.guid) && !healer.values.get!UNIT_CHANNEL_SPELL);
 
@@ -1044,7 +1044,7 @@ unittest
     assert(token);
     target.updateAuras(to, 1400);
     client.session.update(1400.msecs);
-    assert(target.values.get!UNIT_FIELD_HEALTH == 80);
+    assert(target.values.health == 80);
     auto successor = newCreationContext(db);
     successor.nodeId = 3;
     successor.worldData.spells.byId[mend] = spell;
@@ -1092,15 +1092,15 @@ unittest
     successor.remoteSpells.areaDamageArrived(1, late);
     assert(migrated.auras.find(mend, player.guid), "a cancellation from an earlier cast leaves this aura in place");
     migrated.updateAuras(destination, 599);
-    assert(migrated.values.get!UNIT_FIELD_HEALTH == 80, "ownership change preserves the pending tick");
+    assert(migrated.values.health == 80, "ownership change preserves the pending tick");
     migrated.updateAuras(destination, 1);
-    assert(migrated.values.get!UNIT_FIELD_HEALTH == 90 && target.values.get!UNIT_FIELD_HEALTH == 80);
+    assert(migrated.values.health == 90 && target.values.health == 80);
     assert(to.creatureAt(target.guid) is null && applications == 0, "a rebind never applies a second aura");
     client.write(Opcode.CMSG_CANCEL_CHANNELLING, cancel.data);
     assert(interrupts == 1 && !migrated.auras.find(mend, player.guid) && !player.values.get!UNIT_CHANNEL_SPELL);
     assert(abs(migrated.values.get!OBJECT_FIELD_SCALE_X - baseScale) < 0.001f);
     migrated.updateAuras(destination, 2000);
-    assert(migrated.values.get!UNIT_FIELD_HEALTH == 90 && player.questStatus[quest.id].mobCount[0] == 1);
+    assert(migrated.values.health == 90 && player.questStatus[quest.id].mobCount[0] == 1);
 
     client.write(Opcode.CMSG_CAST_SPELL, castPacket.data);
     assert(applications == 1 && migrated.auras.find(mend, player.guid).effects == 0b110);
@@ -1177,7 +1177,7 @@ unittest
     }
     auto caster = npc(source, 91010, creatureTrainer, at.x);
     auto target = npc(owner, 91011, creatureInnkeeper, at.x + 3);
-    const health = target.values.get!UNIT_FIELD_HEALTH;
+    const health = target.values.health;
     source.map(0).replicaCreated(2, cellKeyAt(at.x + 3, at.y), target.guid, encodeState(target, 0));
     owner.map(0).replicaCreated(1, cellKeyAt(at.x, at.y), caster.guid, encodeState(caster, 0));
 
@@ -1199,7 +1199,7 @@ unittest
     owner.remoteSpells.areaDamageArrived(1, requests[0]);
     auto aura = target.auras.find(strike);
     assert(aura && aura.stacks == 1 && aura.effects == 2, "the stun-immunity filters only that aura effect");
-    assert(target.values.get!UNIT_FIELD_HEALTH == health - 20);
+    assert(target.values.health == health - 20);
     assert(replies.length == 1 && replies[0].miss == SpellMissInfo.none && replies[0].damage == 20);
 
     auto rear = npc(owner, 91012, creatureInnkeeper, at.x - 3);
@@ -1208,13 +1208,13 @@ unittest
     assert(requests.length == 2 && requests[1].target == rear.guid, "the first rank sets the rear-facing cone");
     rear.movement.position.x = at.x + 3; // still within the radius, but now outside the cone
     owner.remoteSpells.areaDamageArrived(1, requests[1]);
-    assert(rear.values.get!UNIT_FIELD_HEALTH == health && !rear.auras.find(cone));
+    assert(rear.values.health == health && !rear.auras.find(cone));
     assert(replies.length == 2 && replies[1].miss == SpellMissInfo.evade);
     rear.movement.position.x = at.x - 3;
     assert(caster.ai.castSpell(source.worldData.spells.spell(cone), caster.guid, castTriggered));
     assert(requests.length == 3 && requests[2].target == rear.guid);
     owner.remoteSpells.areaDamageArrived(1, requests[2]);
-    assert(rear.values.get!UNIT_FIELD_HEALTH == health - 20 && rear.auras.find(cone));
+    assert(rear.values.health == health - 20 && rear.auras.find(cone));
 
     target.auras.remove(aura, target.values);
     foreach (node; [source, owner])
@@ -1222,7 +1222,7 @@ unittest
     assert(caster.ai.castSpell(source.worldData.spells.spell(strike), caster.guid, castTriggered));
     assert(requests.length == 4 && requests[3].effect == 0);
     owner.remoteSpells.areaDamageArrived(1, requests[3]);
-    assert(target.values.get!UNIT_FIELD_HEALTH == health - 40 && target.auras.find(strike) is null,
+    assert(target.values.health == health - 40 && target.auras.find(strike) is null,
         "the database can exclude all attached auras while retaining damage");
 
     foreach (node; [source, owner])
@@ -1231,7 +1231,7 @@ unittest
     assert(requests.length == 5 && requests[4].effect == 1, "the allowed aura becomes the routed effect");
     owner.remoteSpells.areaDamageArrived(1, requests[4]);
     owner.remoteSpells.areaDamageArrived(1, requests[4]);
-    assert(target.values.get!UNIT_FIELD_HEALTH == health - 40);
+    assert(target.values.health == health - 40);
     const allowed = target.auras.find(strike);
     assert(allowed && allowed.effects == 0b010 && allowed.stacks == 1);
 }

@@ -218,7 +218,7 @@ package(dmangos.world):
         {
             deathTimer = reader.read!int;
             me.state.values.set!PLAYER_SELF_RES_SPELL(reader.read!uint);
-            me.state.values.set!UNIT_FIELD_HEALTH(0u);
+            me.state.values.setHealth(0u);
             me.state.values.set!UNIT_DYNAMIC_FLAGS(0u);
             if (deathTimer > 0) // none in an instance (`playerDied`)
                 me.state.values.setByte!PLAYER_FIELD_BYTES(0, me.state.values.getByte!PLAYER_FIELD_BYTES(0) | releaseTimer);
@@ -227,7 +227,7 @@ package(dmangos.world):
         {
             if (reader.read!bool)
                 corpse = new Corpse(me.state.lowGuid, reader);
-            me.state.values.set!UNIT_FIELD_HEALTH(1u);
+            me.state.values.setHealth(1u);
             setGhostAppearance(true);
         }
     }
@@ -277,7 +277,7 @@ package(dmangos.world):
             imported!"dmangos.world.character.durability".durabilityLossAll(me, 0.10, false);
             me.deliver(imported!"dmangos.protocol.item".durabilityDamageDeath());
         }
-        me.state.values.set!UNIT_FIELD_HEALTH(0u);
+        me.state.values.setHealth(0u);
         me.state.deathState = DeathState.corpse;
         me.gmActions.sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.root);
         me.state.values.set!UNIT_DYNAMIC_FLAGS(0u);
@@ -319,19 +319,19 @@ package(dmangos.world):
         corpse = new Corpse(me.state, CorpseType.resurrectablePve, env.unixTime);
         corpse.instanceId = me.instanceId_;
         // In a battleground the body's insignia may be taken (`removedInsignia`), from the corpse now.
-        if (me.state.values.get!UNIT_FIELD_FLAGS & UnitFlags.skinnable)
+        if (me.state.values.hasAnyFlag!UNIT_FIELD_FLAGS(UnitFlags.skinnable))
         {
             import dmangos.world.character.corpse : CorpseFlags;
 
-            me.state.values.set!UNIT_FIELD_FLAGS(me.state.values.get!UNIT_FIELD_FLAGS & ~UnitFlags.skinnable);
-            corpse.values.set!CORPSE_FIELD_FLAGS(corpse.values.get!CORPSE_FIELD_FLAGS | CorpseFlags.lootable);
+            me.state.values.removeFlags!UNIT_FIELD_FLAGS(UnitFlags.skinnable);
+            corpse.values.addFlags!CORPSE_FIELD_FLAGS(CorpseFlags.lootable);
             corpse.values.clearChanges();
         }
         me.map.addObject(corpse);
         auto record = CorpseRecord(me.state.lowGuid, corpse.at.x, corpse.at.y, corpse.at.z, corpse.at.orientation,
             corpse.map, corpse.ghostTime, cast(ubyte) corpse.type);
         env.worldDatabase.saveCorpse(record);
-        me.state.values.set!UNIT_FIELD_HEALTH(1u);
+        me.state.values.setHealth(1u);
         me.gmActions.sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.unroot);
         sendReclaimDelay();
         me.flushPlayerChanges();
@@ -560,7 +560,7 @@ package(dmangos.world):
         if (me.state.deathState == DeathState.alive)
             return;
         ref const v = me.state.values;
-        const maxHealth = v.get!UNIT_FIELD_MAXHEALTH, maxMana = v.get!UNIT_FIELD_MAXPOWER1(Power.mana);
+        const maxHealth = v.maxHealth, maxMana = v.maxPower(Power.mana);
         uint health, mana;
         if (value < 0)
         {
@@ -573,10 +573,10 @@ package(dmangos.world):
             mana = cast(uint)(ulong(maxMana) * value / 100);
         }
         bringBack(0);
-        me.state.values.set!UNIT_FIELD_HEALTH(health == 0 ? 1 : health < maxHealth ? health : maxHealth);
-        me.state.values.set!UNIT_FIELD_POWER1(Power.mana, mana < maxMana ? mana : maxMana);
-        me.state.values.set!UNIT_FIELD_POWER1(Power.rage, 0u);
-        me.state.values.set!UNIT_FIELD_POWER1(Power.energy, me.state.values.get!UNIT_FIELD_MAXPOWER1(Power.energy));
+        me.state.values.setHealth(health == 0 ? 1 : health < maxHealth ? health : maxHealth);
+        me.state.values.setPower(Power.mana, mana < maxMana ? mana : maxMana);
+        me.state.values.setPower(Power.rage, 0u);
+        me.state.values.setPower(Power.energy, me.state.values.maxPower(Power.energy));
         me.flushPlayerChanges();
         spawnCorpseBones();
     }
@@ -626,8 +626,8 @@ package(dmangos.world):
         else
         {
             const share = value > 0 ? value : 0;
-            health = cast(uint)(ulong(me.state.values.get!UNIT_FIELD_MAXHEALTH) * share / 100);
-            mana = cast(uint)(ulong(me.state.values.get!UNIT_FIELD_MAXPOWER1(0)) * share / 100);
+            health = cast(uint)(ulong(me.state.values.maxHealth) * share / 100);
+            mana = cast(uint)(ulong(me.state.values.maxPower(0)) * share / 100);
         }
         string name;
         if (auto creature = me.map is null ? null : me.map.creatureAt(caster))
@@ -660,11 +660,11 @@ package(dmangos.world):
             me.travel.teleportTo(resurrectMap, Position(resurrectAt.x, resurrectAt.y, resurrectAt.z, me.state.position.orientation));
         bringBack(0);
         ref v = me.state.values;
-        const maxHealth = v.get!UNIT_FIELD_MAXHEALTH, maxMana = v.get!UNIT_FIELD_MAXPOWER1(Power.mana);
-        v.set!UNIT_FIELD_HEALTH(health == 0 ? 1 : health < maxHealth ? health : maxHealth);
-        v.set!UNIT_FIELD_POWER1(Power.mana, mana < maxMana ? mana : maxMana);
-        v.set!UNIT_FIELD_POWER1(Power.rage, 0u);
-        v.set!UNIT_FIELD_POWER1(Power.energy, v.get!UNIT_FIELD_MAXPOWER1(Power.energy));
+        const maxHealth = v.maxHealth, maxMana = v.maxPower(Power.mana);
+        v.setHealth(health == 0 ? 1 : health < maxHealth ? health : maxHealth);
+        v.setPower(Power.mana, mana < maxMana ? mana : maxMana);
+        v.setPower(Power.rage, 0u);
+        v.setPower(Power.energy, v.maxPower(Power.energy));
         me.flushPlayerChanges();
         spawnCorpseBones();
     }
@@ -682,10 +682,10 @@ package(dmangos.world):
         ref v = me.state.values;
         if (restore > 0)
         {
-            v.set!UNIT_FIELD_HEALTH(cast(uint)(v.get!UNIT_FIELD_MAXHEALTH * restore));
-            v.set!UNIT_FIELD_POWER1(Power.mana, cast(uint)(v.get!UNIT_FIELD_MAXPOWER1(Power.mana) * restore));
-            v.set!UNIT_FIELD_POWER1(Power.rage, 0u);
-            v.set!UNIT_FIELD_POWER1(Power.energy, cast(uint)(v.get!UNIT_FIELD_MAXPOWER1(Power.energy) * restore));
+            v.setHealth(cast(uint)(v.maxHealth * restore));
+            v.setPower(Power.mana, cast(uint)(v.maxPower(Power.mana) * restore));
+            v.setPower(Power.rage, 0u);
+            v.setPower(Power.energy, cast(uint)(v.maxPower(Power.energy) * restore));
         }
         me.flushPlayerChanges();
         me.map.refreshVisibility(me); // the spirit healers go
@@ -722,7 +722,7 @@ package(dmangos.world):
     /// Dead in a battleground: its insignia may be taken (`UNIT_FLAG_SKINNABLE`, then the corpse's lootable flag).
     package(dmangos.world) void markInsignia()
     {
-        me.state.values.set!UNIT_FIELD_FLAGS(me.state.values.get!UNIT_FIELD_FLAGS | UnitFlags.skinnable);
+        me.state.values.addFlags!UNIT_FIELD_FLAGS(UnitFlags.skinnable);
         me.flushPlayerChanges();
     }
 
@@ -797,7 +797,7 @@ package(dmangos.world):
         if (saved.isNull)
         {
             // No corpse: nothing to come back to, so rather than a ghost without one, back to life.
-            me.state.values.set!PLAYER_FLAGS(me.state.values.get!PLAYER_FLAGS & ~PlayerFlags.ghost);
+            me.state.values.removeFlags!PLAYER_FLAGS(PlayerFlags.ghost);
             return;
         }
         me.state.deathState = DeathState.ghost;
@@ -807,7 +807,7 @@ package(dmangos.world):
             me.map.addObject(corpse);
         else
             maps.map(c.map).addObject(corpse);
-        me.state.values.set!UNIT_FIELD_HEALTH(1u);
+        me.state.values.setHealth(1u);
         setGhost(true);
         sendReclaimDelay();
         me.flushPlayerChanges();
@@ -890,7 +890,7 @@ unittest
         assert(relay.remote !is null && from.isReplica(body) == released);
         auto player = relay.remote.state;
         assert(player.deathState == (released ? DeathState.ghost : DeathState.corpse));
-        assert(player.values.get!UNIT_FIELD_HEALTH == (released ? 1 : 0));
+        assert(player.values.health == (released ? 1 : 0));
         if (!released)
         {
             assert(player.values.get!PLAYER_SELF_RES_SPELL == 2584);
@@ -954,7 +954,7 @@ unittest
     blow.outcome = MeleeHitOutcome.normal;
     anduin.session.character.unit.meleeHitBy(0xF130_0000_0000_0001, blow);
     auto died = opcodesOf(anduin.read());
-    assert(me.deathState == DeathState.corpse && me.values.get!UNIT_FIELD_HEALTH == 0);
+    assert(me.deathState == DeathState.corpse && me.values.health == 0);
     assert(died.canFind(Opcode.SMSG_FORCE_MOVE_ROOT) && died.canFind(Opcode.SMSG_DURABILITY_DAMAGE_DEATH));
 
     // Released: a ghost (25% faster, walking on water) at the graveyard, its corpse saved where it fell.
@@ -963,7 +963,7 @@ unittest
     assert(me.deathState == DeathState.ghost && (me.values.get!PLAYER_FLAGS & PlayerFlags.ghost));
     assert(released.canFind(Opcode.SMSG_CORPSE_RECLAIM_DELAY) && released.canFind(Opcode.SMSG_MOVE_WATER_WALK)
         && released.canFind(Opcode.MSG_MOVE_TELEPORT_ACK));
-    assert(7 in db.corpses && db.corpses[7].x == fell.x && me.values.get!UNIT_FIELD_HEALTH == 1);
+    assert(7 in db.corpses && db.corpses[7].x == fell.x && me.values.health == 1);
     assert(me.speeds[1] > 8.7f && me.speeds[1] < 8.8f);
     anduin.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.guid, 0, 0));
     anduin.read();
@@ -983,7 +983,7 @@ unittest
     anduin.read();
     anduin.write(Opcode.CMSG_RECLAIM_CORPSE, ClientGuid(0));
     assert(me.deathState == DeathState.alive && !(me.values.get!PLAYER_FLAGS & PlayerFlags.ghost));
-    assert(me.values.get!UNIT_FIELD_HEALTH == me.values.get!UNIT_FIELD_MAXHEALTH / 2 && 7 !in db.corpses);
+    assert(me.values.health == me.values.maxHealth / 2 && 7 !in db.corpses);
     anduin.read();
 
     // Again, and this time the spirit healer (the innkeeper stands in for one).
@@ -1021,7 +1021,7 @@ unittest
     }
 
     // A creature killed: its corpse lasts 60 s, then it goes; it comes back 120 s after its death.
-    keeper.values.set!UNIT_FIELD_HEALTH(0u);
+    keeper.values.setHealth(0u);
     keeper.die(context.map(0), context.unixTime);
     context.deadCreatures.creatureDied(keeper);
     assert(innkeeperSpawn in db.creatureRespawns);
@@ -1064,14 +1064,14 @@ unittest
         (ref CharacterData c) { c.playerFlags = PlayerFlags.ghost; c.health = 60; });
     anduin.read();
     auto me = anduin.session.state;
-    assert(me.deathState == DeathState.ghost && me.values.get!UNIT_FIELD_HEALTH == 1);
+    assert(me.deathState == DeathState.ghost && me.values.health == 1);
     now += 5.seconds;
     anduin.session.update(5.seconds);
-    assert(me.values.get!UNIT_FIELD_HEALTH == 1, "a ghost does not heal");
+    assert(me.values.health == 1, "a ghost does not heal");
     anduin.write(Opcode.CMSG_RECLAIM_CORPSE, ClientGuid(0));
     assert(me.deathState == DeathState.alive);
-    const half = me.values.get!UNIT_FIELD_MAXHEALTH / 2;
-    assert(me.values.get!UNIT_FIELD_HEALTH == half);
+    const half = me.values.maxHealth / 2;
+    assert(me.values.health == half);
     anduin.write(Opcode.CMSG_LOGOUT_REQUEST, null);
     now += 25.seconds;
     anduin.session.update(25.seconds);

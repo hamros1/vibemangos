@@ -97,7 +97,7 @@ mixin template ValleyAssaults()
         auto map = handler.currentMap;
         beast.ai.petStopAttack(map);
         beast.ai.dropThreat(map);
-        beast.ai.hostSetFaction(handler.state.values.get!UNIT_FIELD_FACTIONTEMPLATE);
+        beast.ai.hostSetFaction(handler.state.values.factionTemplate);
         beast.ai.hostReactState(Reaction.passive);
         capturedMount[handler.state.guid] = beast.guid;
         beast.ai.hostFollow(EntityRef(handler.state.guid), 3, PI);

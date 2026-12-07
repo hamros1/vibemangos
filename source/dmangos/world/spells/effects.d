@@ -330,7 +330,7 @@ private void applyTbcEffect(ref Caster caster, const(SpellInfo)* spell, size_t i
 
         auto recipient = map.unit(target);
         if (auto fields = recipient.fields)
-            spellHeal(caster, spell, recipient, cast(int)(fields.get!UNIT_FIELD_MAXHEALTH * value / 100), SpellHeal.init);
+            spellHeal(caster, spell, recipient, cast(int)(fields.maxHealth * value / 100), SpellHeal.init);
         break;
     }
     case SpellEffect.energizePct: // 2.4.3: the value percent of the target's most of the misc value's power
@@ -341,7 +341,7 @@ private void applyTbcEffect(ref Caster caster, const(SpellInfo)* spell, size_t i
         if (auto fields = recipient.fields)
             if (spell.miscValue[i] >= 0 && spell.miscValue[i] < 5)
                 energize(caster, spell, i, recipient,
-                    cast(int)(fields.get!UNIT_FIELD_MAXPOWER1(spell.miscValue[i]) * value / 100));
+                    cast(int)(fields.maxPower(spell.miscValue[i]) * value / 100));
         break;
     }
     case SpellEffect.questFail: // 2.4.3: the target player's quest of the misc value fails
@@ -740,7 +740,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
             break;
         }
         auto who = map.unit(target);
-        if (who.kind != UnitKind.player || (who.fields.get!UNIT_FIELD_FLAGS & UnitFlags.taxiFlight))
+        if (who.kind != UnitKind.player || (who.fields.unitFlags & UnitFlags.taxiFlight))
             break;
         const a = spell.implicitTargetA[i], b = spell.casting.implicitTargetB[i];
         if (a == ImplicitTarget.database || b == ImplicitTarget.database
@@ -968,9 +968,9 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         import dmangos.world.core.defines : UnitFlags;
 
         auto v = caster.fields;
-        if (v.get!UNIT_FIELD_FLAGS & UnitFlags.spawning)
+        if (v.hasAnyFlag!UNIT_FIELD_FLAGS(UnitFlags.spawning))
         {
-            v.set!UNIT_FIELD_FLAGS(v.get!UNIT_FIELD_FLAGS & ~UnitFlags.spawning);
+            v.removeFlags!UNIT_FIELD_FLAGS(UnitFlags.spawning);
             caster.flush();
         }
         break;

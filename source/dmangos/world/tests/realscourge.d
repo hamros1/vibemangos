@@ -49,7 +49,7 @@ unittest
     }
     void kill(Creature c)
     {
-        dealDamage(me.unit, map.unitOf(c), c.values.get!UNIT_FIELD_HEALTH + 1, Blow.spell());
+        dealDamage(me.unit, map.unitOf(c), c.values.health + 1, Blow.spell());
     }
     ubyte[] castResult;
     bool offered;
@@ -69,7 +69,7 @@ unittest
         step(1200);
         auto shard = near(site.position,16136);
         assert(shard !is null, format!"camp %s has no intact shard"(site.spawn));
-        const initial = shard.values.get!UNIT_FIELD_HEALTH;
+        const initial = shard.values.health;
         uint slain;
         // The shard loses health through the undead's own EventAI death cast.
         for (uint t; !near(site.position,16172) && t < 2600000; t += 1000)
@@ -86,7 +86,7 @@ unittest
                 }
         }
         auto broken = near(site.position,16172);
-        assert(slain && broken !is null, format!"camp %s killed %s undead; shard %s/%s"(site.spawn,slain,shard.values.get!UNIT_FIELD_HEALTH,initial));
+        assert(slain && broken !is null, format!"camp %s killed %s undead; shard %s/%s"(site.spawn,slain,shard.values.health,initial));
         step(1000);
         uint bosses;
         foreach (_; 0 .. 4)

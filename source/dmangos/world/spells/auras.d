@@ -523,7 +523,7 @@ struct AuraSet
     private static bool playerControlled(ref UpdateValues values)
     {
         enum uint playerControlledFlag = 0x00000008;
-        return (values.get!UNIT_FIELD_FLAGS & playerControlledFlag) != 0;
+        return values.hasAnyFlag!UNIT_FIELD_FLAGS(playerControlledFlag);
     }
 
     /// The aura goes, and its slot empties.
@@ -595,7 +595,7 @@ struct AuraSet
         {
             import dmangos.world.core.defines : UnitFlags;
 
-            const flags = values.get!UNIT_FIELD_FLAGS;
+            const flags = values.unitFlags;
             values.set!UNIT_FIELD_FLAGS(has(AuraType.aurasVisible) ? flags | UnitFlags.aurasVisible
                 : flags & ~UnitFlags.aurasVisible);
         }
@@ -1479,9 +1479,9 @@ unittest
     bool isNew;
     auto first = set.apply(makeAura(&detect, 1, 60, 120_000, false, [0, 0, 0]), values, isNew);
     auto second = set.apply(makeAura(&detect, 2, 60, 120_000, false, [0, 0, 0]), values, isNew);
-    assert(values.get!UNIT_FIELD_FLAGS == (UnitFlags.pvp | UnitFlags.aurasVisible));
+    assert(values.unitFlags == (UnitFlags.pvp | UnitFlags.aurasVisible));
     set.remove(first, values);
-    assert(values.get!UNIT_FIELD_FLAGS & UnitFlags.aurasVisible);
+    assert(values.unitFlags & UnitFlags.aurasVisible);
     set.remove(second, values);
-    assert(values.get!UNIT_FIELD_FLAGS == UnitFlags.pvp);
+    assert(values.unitFlags == UnitFlags.pvp);
 }

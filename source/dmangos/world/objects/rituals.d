@@ -525,7 +525,7 @@ final class Rituals
             me.taxi.taxiDestination = 0;
             me.state.data.taxiPath = null;
             me.state.values.set!UNIT_FIELD_MOUNTDISPLAYID(0u);
-            me.state.values.set!UNIT_FIELD_FLAGS(me.state.values.get!UNIT_FIELD_FLAGS & ~UnitFlags.taxiFlight);
+            me.state.values.removeFlags!UNIT_FIELD_FLAGS(UnitFlags.taxiFlight);
         }
         if (!me.travel.teleportTo(point.map, Position(point.x, point.y, point.z, me.state.position.orientation),
             null, point.instance) && me.state !is null && !context.settleWrites())

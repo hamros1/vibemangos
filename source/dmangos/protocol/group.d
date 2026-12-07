@@ -207,17 +207,17 @@ Packet partyMemberStats(const Player player, uint mask, ubyte status)
     if (mask & GroupUpdate.status)
         w.put(cast(StatusWord) status);
     if (mask & GroupUpdate.currentHealth)
-        w.put(cast(HealthWord) player.values.get!UNIT_FIELD_HEALTH);
+        w.put(cast(HealthWord) player.values.health);
     if (mask & GroupUpdate.maxHealth)
-        w.put(cast(HealthWord) player.values.get!UNIT_FIELD_MAXHEALTH);
+        w.put(cast(HealthWord) player.values.maxHealth);
     if (mask & GroupUpdate.powerType)
         w.put(cast(ubyte) power);
     if (mask & GroupUpdate.currentPower)
-        w.put(cast(ushort) player.values.get!UNIT_FIELD_POWER1(power));
+        w.put(cast(ushort) player.values.power(power));
     if (mask & GroupUpdate.maxPower)
-        w.put(cast(ushort) player.values.get!UNIT_FIELD_MAXPOWER1(power));
+        w.put(cast(ushort) player.values.maxPower(power));
     if (mask & GroupUpdate.level)
-        w.put(cast(ushort) player.values.get!UNIT_FIELD_LEVEL);
+        w.put(cast(ushort) player.values.level);
     if (mask & GroupUpdate.zone)
         w.put(cast(ushort) player.data.zone);
     if (mask & GroupUpdate.position)
@@ -272,12 +272,12 @@ Packet partyMemberStatsFull(ulong guid, const Player player, ubyte status)
     // (2.4.3's names the empty pet name and aura mask it ends with: CMaNGOS-tbc `BuildPartyMemberStatsChangedPacket`)
     w.put(uint(GroupUpdate.full & ~GroupUpdate.pet | (isTbc ? GroupUpdate.petName | GroupUpdate.petAuras : 0)));
     w.put(cast(StatusWord) status);
-    w.put(cast(HealthWord) player.values.get!UNIT_FIELD_HEALTH);
-    w.put(cast(HealthWord) player.values.get!UNIT_FIELD_MAXHEALTH);
+    w.put(cast(HealthWord) player.values.health);
+    w.put(cast(HealthWord) player.values.maxHealth);
     w.put(cast(ubyte) power);
-    w.put(cast(ushort) player.values.get!UNIT_FIELD_POWER1(power));
-    w.put(cast(ushort) player.values.get!UNIT_FIELD_MAXPOWER1(power));
-    w.put(cast(ushort) player.values.get!UNIT_FIELD_LEVEL);
+    w.put(cast(ushort) player.values.power(power));
+    w.put(cast(ushort) player.values.maxPower(power));
+    w.put(cast(ushort) player.values.level);
     w.put(cast(ushort) player.data.zone);
     w.put(cast(short) player.position.x);
     w.put(cast(short) player.position.y);

@@ -20,11 +20,11 @@ private void hellmaw(WorldData d, ClientData c, bool heroic)
     auto ritualists = p.mobs(18794);
     assert(ritualists.length == (heroic ? 24 : 18));
     p.waitUntil(() => boss.auras.find(30231) !is null, 2, "the ritual holds Hellmaw");
-    foreach (npc; ritualists[1 .. $]) p.hit(npc, npc.values.get!UNIT_FIELD_HEALTH);
+    foreach (npc; ritualists[1 .. $]) p.hit(npc, npc.values.health);
     p.tick();
     assert(boss.auras.find(30231));
-    p.hit(ritualists[0], ritualists[0].values.get!UNIT_FIELD_HEALTH);
-    p.waitUntil(() => !boss.auras.find(30231) && !(boss.values.get!UNIT_FIELD_FLAGS & UnitFlag.immuneToPlayer),
+    p.hit(ritualists[0], ritualists[0].values.health);
+    p.waitUntil(() => !boss.auras.find(30231) && !(boss.values.unitFlags & UnitFlag.immuneToPlayer),
         3, "the last ritualist releases Hellmaw");
     p.move(0, boss.position);
     clearRoom(p, 18731);
@@ -43,7 +43,7 @@ private GameObject door(Party p, uint entry)
 private void clearRoom(Party p, uint boss)
 {
     foreach (npc; p.map.creaturesNear(p.players[0].character.state.position, 70))
-        if (npc.alive && npc.spawn.entry != boss) p.hit(npc, npc.values.get!UNIT_FIELD_HEALTH);
+        if (npc.alive && npc.spawn.entry != boss) p.hit(npc, npc.values.health);
 }
 
 private void engageParty(Party p, uint entry)
@@ -86,7 +86,7 @@ private void blackheart(WorldData d, ClientData c, bool heroic)
         foreach (s; p.players) if (s.character.state.auras.find(33684) || s.character.state.values.get!UNIT_FIELD_CHARMEDBY) return false;
         return true;
     }, 18, "players regain their factions and control");
-    p.hit(boss, boss.values.get!UNIT_FIELD_HEALTH);
+    p.hit(boss, boss.values.health);
     p.waitUntil(() => gate.goState == goStateActive, 2, "Blackheart opens the Refectory Door");
 }
 
@@ -112,14 +112,14 @@ private void vorpil(WorldData d, ClientData c, bool heroic)
         foreach (rift; p.mobs(19224)) placed |= rift.position.distanceSq(d.spellTargets[spell].at) < 1;
         assert(placed, "portal is at its spell_target_position");
     }
-    p.hit(boss, boss.values.get!UNIT_FIELD_HEALTH / 3);
+    p.hit(boss, boss.values.health / 3);
     p.waitUntil(() => p.mobs(19226).length > 0, 25, "a Void Traveler emerges");
     p.waitUntil(() => boss.auras.find(heroic ? 39364 : 33783) !is null, 65, "a traveler reaches and empowers Vorpil");
     p.move(2, Position(-264, -289, 17));
     const altar = d.spellTargets[33558].at;
     p.waitUntil(() => p.players[2].character.state.position.distanceSq(altar) < 2, 55, "Draw Shadows returns the player to the altar");
     p.waitUntil(() => p.sawCast(heroic ? 39363 : 33617), 6, "Vorpil casts Rain of Fire on the altar");
-    p.hit(boss, boss.values.get!UNIT_FIELD_HEALTH);
+    p.hit(boss, boss.values.health);
     p.waitUntil(() => !p.mobs(19224).length && !p.mobs(19226).length, 2, "Vorpil's summons leave on death");
     auto gate = door(p, 183295);
     p.move(0, gate.position);
@@ -132,8 +132,8 @@ private void murmur(WorldData d, ClientData c, bool heroic)
     p.keepAtFullHealth = true;
     clearRoom(p, 18708);
     p.tick();
-    const maximum = boss.values.get!UNIT_FIELD_MAXHEALTH;
-    assert(boss.values.get!UNIT_FIELD_HEALTH == maximum * 40 / 100, "Murmur begins at 40% health");
+    const maximum = boss.values.maxHealth;
+    assert(boss.values.health == maximum * 40 / 100, "Murmur begins at 40% health");
 
     auto tank = p.players[0].character.state;
     tank.values.set!UNIT_FIELD_TARGET(boss.guid);

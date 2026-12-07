@@ -1447,10 +1447,10 @@ final class WorldPvpFollower
         const faction = flightMasterFactions[teamOf(holder)];
         const t = &towers[Tower.plaguewood];
         foreach (c; map.creaturesNear(Position(t.x, t.y, t.z, 0), 60))
-            if (c.template_.entry == williamKielar && c.values.get!UNIT_FIELD_FACTIONTEMPLATE != faction)
+            if (c.template_.entry == williamKielar && c.values.factionTemplate != faction)
             {
                 c.factionTemplate = env.clientData.factionTemplates.lookup(faction);
-                c.values.set!UNIT_FIELD_FACTIONTEMPLATE(faction);
+                c.values.setFactionTemplate(faction);
                 map.flushCreature(c);
             }
     }
@@ -1701,7 +1701,7 @@ final class ZonePvp
             tower = near;
             sendWorldPvpChanges(before, states(zone));
         }
-        const flying = (me.state.values.get!UNIT_FIELD_FLAGS & UnitFlags.taxiFlight) != 0;
+        const flying = me.state.values.hasAnyFlag!UNIT_FIELD_FLAGS(UnitFlags.taxiFlight);
         counted = near >= 0 && alive && me.pvp.isPvP && !flying && !me.state.auras.has(AuraType.modStealth)
             && !me.state.auras.has(AuraType.modInvisibility);
         buffs();

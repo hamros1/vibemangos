@@ -70,7 +70,7 @@ version (unittest)
         data.pets.nameParts[imp] = [["Aba"], ["zim"]];
         data.xpForNextLevel = [0, 400, 900, 1400, 2100, 2800];
         enum uint players = 1, monsters = 8;
-        const own = client.session.state.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+        const own = client.session.state.values.factionTemplate;
         context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
             [[own, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, monsters, 0, players, 0, 0, 0,
             0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
@@ -104,8 +104,8 @@ unittest
     session.pets.summonEffect(&summon, 0);
     auto pet = session.pets.ownPet;
     assert(pet !is null);
-    pet.values.set!UNIT_FIELD_HEALTH(57u);
-    pet.values.set!UNIT_FIELD_POWER1(0, 0u);
+    pet.values.setHealth(57u);
+    pet.values.setPower(0, 0u);
     pet.ai.petCooldowns[spellSummonImp] = 120_000;
     const number = pet.petData.number;
     session.update(1_001.msecs);
@@ -116,7 +116,7 @@ unittest
         (ref c) { c.classId = classMage; });
     auto restored = recovered.session.character.pets.ownPet;
     assert(restored !is null && restored.petData.number == number);
-    assert(restored.values.get!UNIT_FIELD_HEALTH == 57 && restored.values.get!UNIT_FIELD_POWER1(0) == 0);
+    assert(restored.values.health == 57 && restored.values.power(0) == 0);
     assert(restored.ai.petCooldowns.get(spellSummonImp, 0) > 110_000);
 }
 
@@ -142,7 +142,7 @@ unittest
     dealDamage(map.unit(orc.state.guid), map.unitOf(pet), 1, Blow.spell());
     assert(!orc.pvp.isPvP, "an unflagged owner's pet: no flag");
     client.write(Opcode.CMSG_TOGGLE_PVP, null);
-    assert(session.pvp.isPvP && (pet.values.get!UNIT_FIELD_FLAGS & imported!"dmangos.world.core.defines".UnitFlags.pvp));
+    assert(session.pvp.isPvP && (pet.values.unitFlags & imported!"dmangos.world.core.defines".UnitFlags.pvp));
     dealDamage(map.unit(orc.state.guid), map.unitOf(pet), 1, Blow.spell());
     assert(orc.pvp.isPvP && orc.pvp.isPvPContested, "a flagged owner's pet: its attacker flagged and contested");
 }
@@ -174,7 +174,7 @@ unittest
     assert(pet !is null && pet.petOwner == session.state.guid && highGuidOf(pet.guid) == HighGuid.pet);
     auto state = pet.petData;
     assert(state.type == PetType.summon && state.name == "Abazim", "a name from pet_name_generation");
-    assert(pet.values.get!UNIT_FIELD_MAXHEALTH == 140 && pet.values.get!UNIT_FIELD_MAXPOWER1 == 48);
+    assert(pet.values.maxHealth == 140 && pet.values.maxMana == 48);
     assert(pet.values.get!UNIT_FIELD_SUMMONEDBY == session.state.guid);
     assert(pet.values.get!UNIT_FIELD_CREATEDBY == session.state.guid, "made by its owner");
     assert(session.state.values.get!UNIT_FIELD_SUMMON == pet.guid);
@@ -219,7 +219,7 @@ unittest
     // Summoned again: the same imp, at full health.
     session.pets.summonEffect(&summonImp, 0);
     assert(session.pets.ownPet !is null && session.pets.ownPet.petData.number == state.number);
-    assert(session.pets.ownPet.values.get!UNIT_FIELD_HEALTH == 140);
+    assert(session.pets.ownPet.values.health == 140);
     assert(db.loadPets(7).length == 1);
 
     // It goes with its master at logout, and comes back at login.
@@ -256,7 +256,7 @@ unittest
 
     // Tamed: the beast goes, and a pet of it comes out, at its level and its share of health.
     auto beast = context.summonCreature(map, wolf, Position(-8947, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
-    beast.values.set!UNIT_FIELD_HEALTH(beast.values.get!UNIT_FIELD_MAXHEALTH / 2);
+    beast.values.setHealth(beast.values.maxHealth / 2);
     auto tame = effectSpell(spellTameBeastDone, 55);
     beast.ai.addThreat(map.unit(session.state.guid), 10); // it fought the hunter through the channel
     session.pets.tameCreature(&tame, beast.guid);
@@ -267,9 +267,9 @@ unittest
     assert(state.type == PetType.hunter && state.name == "Young Wolf" && pet.ai.react == ReactState.defensive);
     // Rebellious and unhappy at first, but with loyalty to lose (some ten minutes of it), not none.
     assert(state.loyalty == 1 && state.loyaltyPoints == tamedLoyaltyPoints);
-    assert(pet.values.get!UNIT_FIELD_MAXHEALTH == 60 && pet.values.get!UNIT_FIELD_HEALTH == 30);
-    assert(pet.values.get!UNIT_FIELD_FLAGS & unitFlagPetRename, "it may be named");
-    assert(pet.values.getByte!UNIT_FIELD_BYTES_0(3) == 2 && pet.values.get!UNIT_FIELD_MAXPOWER1(2) == maxFocus);
+    assert(pet.values.maxHealth == 60 && pet.values.health == 30);
+    assert(pet.values.unitFlags & unitFlagPetRename, "it may be named");
+    assert(pet.values.getByte!UNIT_FIELD_BYTES_0(3) == 2 && pet.values.maxPower(2) == maxFocus);
     // The beast fought the hunter through the channel; gone, it holds the hunter in combat no more.
     tick(6000);
     assert(!session.melee.inCombat, "out of combat once the tamed beast is gone");
@@ -282,8 +282,8 @@ unittest
         rexxar.write(Opcode.CMSG_ATTACKSWING, ClientGuid(pet.guid));
         assert(opcodesOf(rexxar.read()).canFind(Opcode.SMSG_ATTACKSTOP), "its owner may not attack it");
         tick(3000);
-        assert(pet.values.get!UNIT_FIELD_HEALTH == pet.values.get!UNIT_FIELD_MAXHEALTH
-            || pet.values.get!UNIT_FIELD_HEALTH >= 30, "and it was not hit");
+        assert(pet.values.health == pet.values.maxHealth
+            || pet.values.health >= 30, "and it was not hit");
     }
 
     // Another beast cannot be tamed while it is out.
@@ -297,7 +297,7 @@ unittest
         w.put(pet.guid);
         w.putCString("Misha");
         rexxar.write(Opcode.CMSG_PET_RENAME, w.data);
-        assert(state.name == "Misha" && !(pet.values.get!UNIT_FIELD_FLAGS & unitFlagPetRename));
+        assert(state.name == "Misha" && !(pet.values.unitFlags & unitFlagPetRename));
         ByteWriter again;
         again.put(pet.guid);
         again.putCString("Huffer");
@@ -307,11 +307,11 @@ unittest
     }
 
     // Sent against the boar: it fights it, the boar fights back, and the boar dies the owner's kill.
-    second.values.set!UNIT_FIELD_MAXHEALTH(20u);
-    second.values.set!UNIT_FIELD_HEALTH(20u);
+    second.values.setMaxHealth(20u);
+    second.values.setHealth(20u);
     pet.values.set!UNIT_FIELD_MINDAMAGE(8.0f);
     pet.values.set!UNIT_FIELD_MAXDAMAGE(8.0f);
-    pet.values.set!UNIT_FIELD_POWER1(4, 500_000u); // content: its damage as it is
+    pet.values.setPower(4, 500_000u); // content: its damage as it is
     {
         ByteWriter w;
         w.put(pet.guid);
@@ -335,14 +335,14 @@ unittest
     // A hunter pet learns as its owner does, up to its owner's level.
     (cast() session.state).data.level = 3;
     session.pets.gainsXp(1000);
-    assert(pet.values.get!UNIT_FIELD_LEVEL == 3 && pet.values.get!UNIT_FIELD_PETEXPERIENCE == 0);
-    assert(pet.values.get!UNIT_FIELD_MAXHEALTH == 100 && pet.values.get!UNIT_FIELD_HEALTH == 100);
+    assert(pet.values.level == 3 && pet.values.get!UNIT_FIELD_PETEXPERIENCE == 0);
+    assert(pet.values.maxHealth == 100 && pet.values.health == 100);
     {
         // At its owner's level it learns no more, but its kills still earn it loyalty (CMaNGOS `GivePetXP`).
         auto st = pet.petData;
         const points = st.loyaltyPoints;
         session.pets.gainsXp(10);
-        assert(pet.values.get!UNIT_FIELD_LEVEL == 3 && pet.values.get!UNIT_FIELD_PETEXPERIENCE == 0);
+        assert(pet.values.level == 3 && pet.values.get!UNIT_FIELD_PETEXPERIENCE == 0);
         assert(st.loyaltyPoints == points + (100 - 3) / 10 + (6 - st.loyalty), "a kill's loyalty");
         // A kill's experience is of the pet's level, not its owner's: a level 3 pet on a level 3 creature.
         import dmangos.world.character.experience : killGain, KillValue;
@@ -365,7 +365,7 @@ unittest
     // At a stable master: a slot bought, the pet stabled, then taken out again.
     auto keeper = cast(Creature) map.findObject(imported!"dmangos.world.objects".makeGuid(HighGuid.unit,
         creatureInnkeeper, innkeeperSpawn));
-    keeper.values.set!UNIT_NPC_FLAGS(keeper.values.get!UNIT_NPC_FLAGS | 0x2000);
+    keeper.values.addFlags!UNIT_NPC_FLAGS(0x2000);
     (cast() session.state).receive(Copper(10_000));
     {
         ByteWriter w;
@@ -415,7 +415,7 @@ unittest
     assert(session.pets.castCheck(&revive, none) == SpellCastResult.ok);
     session.pets.reviveDead(15);
     pet = session.pets.ownPet;
-    assert(pet !is null && pet.alive && pet.values.get!UNIT_FIELD_HEALTH == pet.values.get!UNIT_FIELD_MAXHEALTH * 15 / 100);
+    assert(pet !is null && pet.alive && pet.values.health == pet.values.maxHealth * 15 / 100);
     assert(session.pets.castCheck(&callPet, none) == SpellCastResult.alreadyHaveSummon);
 
     // Out at logout, out again at login: with its aura's time left and its cooldown.
@@ -478,10 +478,10 @@ unittest
     rexxar.read();
 
     // Content: every 7.5 s a pet of loyalty level 1 loses (140 >> 1) x 125 = 8750 happiness.
-    pet.values.set!UNIT_FIELD_POWER1(4, 2 * happinessLevel - 1);
-    const before = pet.values.get!UNIT_FIELD_POWER1(4);
+    pet.values.setPower(4, 2 * happinessLevel - 1);
+    const before = pet.values.power(4);
     session.pets.updateMood(7500.msecs);
-    assert(pet.values.get!UNIT_FIELD_POWER1(4) == before - 8750, "happiness falls");
+    assert(pet.values.power(4) == before - 8750, "happiness falls");
     const points = state.loyaltyPoints;
     session.pets.updateMood(4500.msecs); // 12 s in all: a loyalty tick
     assert(state.loyaltyPoints == points + 10, "content: ten loyalty points");
@@ -699,7 +699,7 @@ unittest
     assert(pet !is null);
     pet.values.set!UNIT_FIELD_MINDAMAGE(8.0f);
     pet.values.set!UNIT_FIELD_MAXDAMAGE(8.0f);
-    pet.values.set!UNIT_FIELD_POWER1(4, 500_000u);
+    pet.values.setPower(4, 500_000u);
 
     auto at = pet.position;
     at.x += 2;
@@ -707,7 +707,7 @@ unittest
     const spawn = CreatureSpawn(91_090, boar, 0, at.x, at.y, at.z, 0);
     second.worldData.creatureSpawns ~= spawn;
     auto target = first.creatureFactory.make(&spawn);
-    target.values.set!UNIT_FIELD_HEALTH(16u);
+    target.values.setHealth(16u);
     target.values.set!UNIT_FIELD_RESISTANCES(0, 0u);
     oldRegion.addObject(target);
     const guid = target.guid;
@@ -729,7 +729,7 @@ unittest
     oldRegion.random.seed(20_261_121);
     first.remoteSpells.creatureSwingArrived(home.nodeId, swings[0]);
     first.remoteSpells.creatureSwingArrived(home.nodeId, swings[0]);
-    assert(target.values.get!UNIT_FIELD_HEALTH == 8 && replies.length == 1);
+    assert(target.values.health == 8 && replies.length == 1);
     assert(target.ai.threatOf(pet.guid) == 8 && target.ai.threatOf(playerGuid) == 0
         && target.ai.currentVictim == pet.guid && target.lootRecipient == playerGuid);
 
@@ -739,13 +739,13 @@ unittest
     assert(bundle.length && oldRegion.isReplica(guid));
     newRegion.migrateIn(bundle, &second.migrants.restoreMigrant);
     auto arrived = newRegion.creatureAt(guid);
-    assert(arrived !is null && arrived.values.get!UNIT_FIELD_HEALTH == 8);
+    assert(arrived !is null && arrived.values.health == 8);
     assert(arrived.ai.threatOf(pet.guid) == 8 && arrived.ai.currentVictim == pet.guid
         && arrived.lootRecipient == playerGuid);
     first.remoteSpells.creatureSwingArrived(home.nodeId, swings[1]);
     second.remoteSpells.creatureSwingArrived(home.nodeId, swings[0]);
     second.remoteSpells.creatureSwingArrived(home.nodeId, swings[1]);
-    assert(arrived.values.get!UNIT_FIELD_HEALTH == 8 && replies.length == 1);
+    assert(arrived.values.health == 8 && replies.length == 1);
 
     here.replicaRemoved(first.nodeId, guid);
     pet.ai.update(here, 100);
@@ -764,12 +764,12 @@ unittest
     auto defender = opponent.session.character;
     const enemy = defender.state.guid;
     apart(home, hunter, pet, defender);
-    const flags = defender.state.values.get!UNIT_FIELD_FLAGS;
+    const flags = defender.state.values.unitFlags;
     defender.state.values.set!UNIT_FIELD_FLAGS(flags | UnitFlags.pvp);
     here.replicaCreated(second.nodeId, cell, enemy, encodePlayerState(defender.state, 0));
     defender.state.values.set!UNIT_FIELD_FLAGS(flags & ~UnitFlags.pvp); // the pet's node still sees the flag
-    defender.state.values.set!UNIT_FIELD_MAXHEALTH(100u);
-    defender.state.values.set!UNIT_FIELD_HEALTH(100u);
+    defender.state.values.setMaxHealth(100u);
+    defender.state.values.setHealth(100u);
     defender.state.stats.resistances[0] = 0;
     command.clear();
     command.put(pet.guid);
@@ -779,7 +779,7 @@ unittest
     pet.ai.update(here, 2000);
     assert(swings.length == 4 && swings[3].target == enemy);
     second.remoteSpells.creatureSwingArrived(home.nodeId, swings[3]);
-    assert(defender.state.values.get!UNIT_FIELD_HEALTH == 100 && replies.length == 2);
+    assert(defender.state.values.health == 100 && replies.length == 2);
 
     defender.state.values.set!UNIT_FIELD_FLAGS(flags | UnitFlags.pvp);
     defender.state.values.setByte!UNIT_FIELD_BYTES_1(0, 1);
@@ -788,7 +788,7 @@ unittest
     newRegion.random.seed(20_261_121);
     second.remoteSpells.creatureSwingArrived(home.nodeId, swings[4]);
     second.remoteSpells.creatureSwingArrived(home.nodeId, swings[4]);
-    assert(defender.state.values.get!UNIT_FIELD_HEALTH == 84 && replies.length == 3 && replies[2].targetPvP);
+    assert(defender.state.values.health == 84 && replies.length == 3 && replies[2].targetPvP);
     home.remoteSpells.creatureSwingArrived(second.nodeId, replies[2]);
     assert(hunter.pvp.isPvP && hunter.pvp.isPvPContested, "the pet's owner receives the PvP flag and contested status");
 }
@@ -860,20 +860,20 @@ unittest
             player.guardians.summonGuardianEffect(&control, 0, 1, targets, false, 0, false);
             attacker = player.guardians.ownGuardians()[0];
             client.write(Opcode.CMSG_TOGGLE_PVP, cast(const(ubyte)[]) [1]);
-            assert(attacker.values.get!UNIT_FIELD_FLAGS & UnitFlags.pvp);
+            assert(attacker.values.unitFlags & UnitFlags.pvp);
         }
         const controller = player.state.guid;
         assert(attacker.meleeController == controller && highGuidOf(attacker.guid) == HighGuid.unit);
         attacker.values.set!UNIT_FIELD_MINDAMAGE(8.0f);
         attacker.values.set!UNIT_FIELD_MAXDAMAGE(8.0f);
-        attacker.values.set!UNIT_FIELD_POWER1(4, 500_000u);
+        attacker.values.setPower(4, 500_000u);
         auto at = attacker.position;
         at.x += 2;
         const cell = cellKeyAt(at.x, at.y);
         const spawn = CreatureSpawn(91_096, boar, 0, at.x, at.y, at.z, 0);
         second.worldData.creatureSpawns ~= spawn;
         auto target = first.creatureFactory.make(&spawn);
-        target.values.set!UNIT_FIELD_HEALTH(24u);
+        target.values.setHealth(24u);
         target.values.set!UNIT_FIELD_RESISTANCES(0, 0u);
         oldRegion.addObject(target);
         const guid = target.guid;
@@ -901,16 +901,16 @@ unittest
         oldRegion.random.seed(20_261_121);
         first.remoteSpells.creatureSwingArrived(home.nodeId, swings[0]);
         first.remoteSpells.creatureSwingArrived(home.nodeId, swings[0]);
-        assert(target.values.get!UNIT_FIELD_HEALTH == 16 && replies.length == 1);
+        assert(target.values.health == 16 && replies.length == 1);
         assert(target.ai.currentVictim == attacker.guid && target.ai.threatOf(attacker.guid) == 8
             && target.ai.threatOf(controller) == 0 && target.lootRecipient == controller);
         target.ai.update(oldRegion, 50);
         assert(counters.length == 1 && counters[0].controller == 0 && counters[0].target == attacker.guid);
         here.random.seed(20_261_121);
-        const beforeCounter = attacker.values.get!UNIT_FIELD_HEALTH;
+        const beforeCounter = attacker.values.health;
         home.remoteSpells.creatureSwingArrived(first.nodeId, counters[0]);
         home.remoteSpells.creatureSwingArrived(first.nodeId, counters[0]);
-        assert(counterReplies.length == 1 && attacker.values.get!UNIT_FIELD_HEALTH < beforeCounter);
+        assert(counterReplies.length == 1 && attacker.values.health < beforeCounter);
 
         attacker.ai.update(here, 2000);
         assert(swings.length == 2);
@@ -922,7 +922,7 @@ unittest
             && arrived.ai.threatOf(attacker.guid) == 8 && arrived.lootRecipient == controller);
         first.remoteSpells.creatureSwingArrived(home.nodeId, swings[1]);
         second.remoteSpells.creatureSwingArrived(home.nodeId, swings[1]);
-        assert(arrived.values.get!UNIT_FIELD_HEALTH == 16 && replies.length == 1);
+        assert(arrived.values.health == 16 && replies.length == 1);
 
         here.replicaRemoved(first.nodeId, guid);
         attacker.ai.update(here, 100);
@@ -933,7 +933,7 @@ unittest
         newRegion.random.seed(20_261_121);
         second.remoteSpells.creatureSwingArrived(home.nodeId, swings[2]);
         second.remoteSpells.creatureSwingArrived(home.nodeId, swings[2]);
-        assert(arrived.values.get!UNIT_FIELD_HEALTH == 8 && replies.length == 2);
+        assert(arrived.values.health == 8 && replies.length == 2);
         attacker.ai.update(here, 2000);
         assert(swings.length == 4);
         newRegion.random.seed(20_261_121);
@@ -966,9 +966,9 @@ unittest
             player.pets.takeCharm(attacker, &control, false);
             auto late = replies[$ - 1];
             late.retaliation = [SwingRetaliation(5, 0)];
-            const health = attacker.values.get!UNIT_FIELD_HEALTH;
+            const health = attacker.values.health;
             home.remoteSpells.creatureSwingArrived(second.nodeId, late);
-            assert(attacker.values.get!UNIT_FIELD_HEALTH == health);
+            assert(attacker.values.health == health);
         }
         else
         {
@@ -976,9 +976,9 @@ unittest
             assert(here.findObject(attacker.guid) is null);
             newRegion.replicaRemoved(home.nodeId, attacker.guid);
         }
-        const health = enemy.state.values.get!UNIT_FIELD_HEALTH;
+        const health = enemy.state.values.health;
         second.remoteSpells.creatureSwingArrived(home.nodeId, swings[4]);
-        assert(enemy.state.values.get!UNIT_FIELD_HEALTH == health && replies.length == 3);
+        assert(enemy.state.values.health == health && replies.length == 3);
     }
 }
 
@@ -1025,8 +1025,8 @@ unittest
 
     session.spells.castTriggeredAt(summon, 0);
     auto totem = cast(Creature) context.map(0).findObject(session.pets.totems[1]);
-    assert(totem !is null && totem.totemOwner == me.guid && totem.values.get!UNIT_FIELD_HEALTH == 5);
-    assert(totem.values.get!UNIT_FIELD_LEVEL == me.data.level && totem.auras.find(totemAura) !is null);
+    assert(totem !is null && totem.totemOwner == me.guid && totem.values.health == 5);
+    assert(totem.values.level == me.data.level && totem.auras.find(totemAura) !is null);
     session.auras.updateArea(1000.msecs);
     auto given = me.auras.find(totemAura);
     assert(given !is null && given.caster == totem.guid, "its aura on its owner");
@@ -1231,10 +1231,10 @@ unittest
     context.worldData.spells.byId[nova] = spell;
     auto caster = context.summonCreature(map, boar, Position(-8945, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     auto neighbour = context.summonCreature(map, boar, Position(-8944, -130, 83.53f, 0), TempSpawnType.dead, 0, 0);
-    const petHealth = pet.values.get!UNIT_FIELD_HEALTH, neighbourHealth = neighbour.values.get!UNIT_FIELD_HEALTH;
+    const petHealth = pet.values.health, neighbourHealth = neighbour.values.health;
     assert(caster.ai.castFor(map, nova, caster.guid, true) == ActionResult.ok);
-    assert(pet.values.get!UNIT_FIELD_HEALTH < petHealth, "the pet struck");
-    assert(neighbour.values.get!UNIT_FIELD_HEALTH == neighbourHealth, "its friend not");
+    assert(pet.values.health < petHealth, "the pet struck");
+    assert(neighbour.values.health == neighbourHealth, "its friend not");
 }
 
 /**
@@ -1289,10 +1289,10 @@ unittest
         0, 0);
     const cx = caster.position.x - me.x, cy = caster.position.y - me.y;
     assert(cx * cx + cy * cy > 3.2f * 3.2f, "Rexxar out of its area");
-    const petHealth = pet.values.get!UNIT_FIELD_HEALTH, playerHealth = session.state.values.get!UNIT_FIELD_HEALTH;
+    const petHealth = pet.values.health, playerHealth = session.state.values.health;
     assert(caster.ai.castFor(map, torch, session.state.guid, true) == ActionResult.ok);
-    assert(pet.values.get!UNIT_FIELD_HEALTH < petHealth, "the pet beside it struck");
-    assert(session.state.values.get!UNIT_FIELD_HEALTH == playerHealth, "the player it was cast at, five yards off, not");
+    assert(pet.values.health < petHealth, "the pet beside it struck");
+    assert(session.state.values.health == playerHealth, "the player it was cast at, five yards off, not");
 }
 
 /**
@@ -1346,10 +1346,10 @@ unittest
         0, 0);
     const cx = caster.position.x - me.x, cy = caster.position.y - me.y;
     assert(cx * cx + cy * cy > 3.2f * 3.2f, "Rexxar out of its area");
-    const petHealth = pet.values.get!UNIT_FIELD_HEALTH, playerHealth = session.state.values.get!UNIT_FIELD_HEALTH;
+    const petHealth = pet.values.health, playerHealth = session.state.values.health;
     assert(caster.ai.castFor(map, torch, session.state.guid, true) == ActionResult.ok);
-    assert(pet.values.get!UNIT_FIELD_HEALTH < petHealth, "the pet beside it struck");
-    assert(session.state.values.get!UNIT_FIELD_HEALTH == playerHealth, "the player it was cast at, five yards off, not");
+    assert(pet.values.health < petHealth, "the pet beside it struck");
+    assert(session.state.values.health == playerHealth, "the player it was cast at, five yards off, not");
 }
 
 /**
@@ -1466,10 +1466,10 @@ unittest
     assert(boar_ !is null);
     bool added;
     boar_.receiveAura(makeAura(context.worldData.spells.spell(ward), boar_.guid, 10, -1, true, [100, 0, 0]), map, added);
-    const myHealth = me.state.values.get!UNIT_FIELD_HEALTH, itsHealth = boar_.values.get!UNIT_FIELD_HEALTH;
+    const myHealth = me.state.values.health, itsHealth = boar_.values.health;
     me.spells.castSpell(context.worldData.spells.spell(bolt), SpellTargets(TargetFlags.unit, boar_.guid), true, 0);
-    assert(boar_.values.get!UNIT_FIELD_HEALTH == itsHealth, "the boar not struck");
-    assert(me.state.values.get!UNIT_FIELD_HEALTH < myHealth, "the bolt back at Rexxar");
+    assert(boar_.values.health == itsHealth, "the boar not struck");
+    assert(me.state.values.health < myHealth, "the bolt back at Rexxar");
 }
 
 /// A player's crit with Plagueheart's set bonus (`MOD_CRITICAL_THREAT`: "your critical strikes cause 25% less threat")
@@ -1501,8 +1501,8 @@ unittest
     uint threatOf(bool crit)
     {
         auto boar_ = context.summonCreature(map, boar, Position(-8945, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
-        boar_.values.set!UNIT_FIELD_MAXHEALTH(100_000u);
-        boar_.values.set!UNIT_FIELD_HEALTH(100_000u);
+        boar_.values.setMaxHealth(100_000u);
+        boar_.values.setHealth(100_000u);
         dealDamage(me.unit, map.unitOf(boar_), 400, Blow.spell(4, crit));
         return cast(uint) boar_.ai.threatOf(me.state.guid);
     }
@@ -1542,10 +1542,10 @@ unittest
     uint struck()
     {
         auto boar_ = context.summonCreature(map, boar, Position(-8945, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
-        boar_.values.set!UNIT_FIELD_MAXHEALTH(100_000u);
-        boar_.values.set!UNIT_FIELD_HEALTH(100_000u);
+        boar_.values.setMaxHealth(100_000u);
+        boar_.values.setHealth(100_000u);
         me.spells.castSpell(context.worldData.spells.spell(bolt), SpellTargets(TargetFlags.unit, boar_.guid), true, 0);
-        return 100_000 - boar_.values.get!UNIT_FIELD_HEALTH;
+        return 100_000 - boar_.values.health;
     }
     const plain = struck();
     me.auras.add(makeAura(context.worldData.spells.spell(mightstone), me.state.guid, 60, -1, true, [100, 0, 0]));
@@ -1685,10 +1685,10 @@ unittest
     spell.casting.attributesEx3 |= spellAttrEx3AlwaysHit; // no miss to make the test a roll
     context.worldData.spells.byId[lightning] = spell;
     auto caster = context.summonCreature(map, boar, Position(-8945, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
-    const heroHealth = session.state.values.get!UNIT_FIELD_HEALTH, petHealth = pet.values.get!UNIT_FIELD_HEALTH;
+    const heroHealth = session.state.values.health, petHealth = pet.values.health;
     assert(caster.ai.castFor(map, lightning, session.state.guid, true) == ActionResult.ok);
-    assert(session.state.values.get!UNIT_FIELD_HEALTH < heroHealth, "the player struck");
-    assert(pet.values.get!UNIT_FIELD_HEALTH < petHealth, "and the pet the chain jumped to");
+    assert(session.state.values.health < heroHealth, "the player struck");
+    assert(pet.values.health < petHealth, "and the pet the chain jumped to");
 }
 
 /**
@@ -1704,11 +1704,11 @@ private void apart(imported!"dmangos.world.core.context".WorldContext context,
     import dmangos.world.objects.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
 
     enum uint players = 1, alliance = 2, horde = 4, monsters = 8, allianceTemplate = 901;
-    const own = owner.state.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+    const own = owner.state.values.factionTemplate;
     context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
         [[own, 2, 0, players | horde, horde, alliance | monsters, 0, 0, 0, 0, 0, 0, 0, 0],
         [allianceTemplate, 1, 0, players | alliance, alliance, horde | monsters, 0, 0, 0, 0, 0, 0, 0, 0]]),
         "FactionTemplate.dbc");
     controlled.factionTemplate = context.client.factionTemplates.lookup(own);
-    enemy.state.values.set!UNIT_FIELD_FACTIONTEMPLATE(allianceTemplate);
+    enemy.state.values.setFactionTemplate(allianceTemplate);
 }

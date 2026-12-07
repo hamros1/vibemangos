@@ -186,7 +186,7 @@ final class Taxi
             > (2 * interactionDistance) ^^ 2)
             return sendTaxiReply(TaxiReply.tooFarAway);
         TaxiFlight flight;
-        if (!planFlight(env.clientData, nodes, me.reputations.reputationPriceDiscount(npc.npcValues.get!UNIT_FIELD_FACTIONTEMPLATE),
+        if (!planFlight(env.clientData, nodes, me.reputations.reputationPriceDiscount(npc.npcValues.factionTemplate),
                 flight))
             return sendTaxiReply(TaxiReply.unspecified);
         // The mount: the first node's, for the player's team.
@@ -276,7 +276,7 @@ final class Taxi
             me.pets.unsummon(PetSlot.current);
         const at = me.state.position;
         me.state.values.set!UNIT_FIELD_MOUNTDISPLAYID(display);
-        me.state.values.set!UNIT_FIELD_FLAGS(me.state.values.get!UNIT_FIELD_FLAGS | UnitFlags.taxiFlight);
+        me.state.values.addFlags!UNIT_FIELD_FLAGS(UnitFlags.taxiFlight);
         me.flushPlayerChanges();
         Vector3[] path = [Vector3(at.x, at.y, at.z)] ~ flight.points;
         taxiSpline = MoveSpline(path, SplineFlags.flying, flightSpeed, ++taxiSplineId);
@@ -384,7 +384,7 @@ final class Taxi
         taxiDestination = 0;
         me.state.data.taxiPath = null;
         me.state.values.set!UNIT_FIELD_MOUNTDISPLAYID(0u);
-        me.state.values.set!UNIT_FIELD_FLAGS(me.state.values.get!UNIT_FIELD_FLAGS & ~UnitFlags.taxiFlight);
+        me.state.values.removeFlags!UNIT_FIELD_FLAGS(UnitFlags.taxiFlight);
         me.flushPlayerChanges();
         me.pvp.pvpArrived();
         if (destination !is null)
@@ -408,7 +408,7 @@ final class Taxi
                     me.state.movement.position = Position(point.x, point.y, point.z, me.state.position.orientation);
         taxiDestination = 0;
         me.state.values.set!UNIT_FIELD_MOUNTDISPLAYID(0u);
-        me.state.values.set!UNIT_FIELD_FLAGS(me.state.values.get!UNIT_FIELD_FLAGS & ~UnitFlags.taxiFlight);
+        me.state.values.removeFlags!UNIT_FIELD_FLAGS(UnitFlags.taxiFlight);
     }
 }
 
@@ -473,7 +473,7 @@ unittest
     auto me = cast(Player) anduin.session.state;
     me.receive(Copper(500));
     auto master = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureTrainer, trainerSpawn));
-    master.values.set!UNIT_NPC_FLAGS(master.values.get!UNIT_NPC_FLAGS | NpcFlag.flightMaster);
+    master.values.addFlags!UNIT_NPC_FLAGS(NpcFlag.flightMaster);
     anduin.read();
 
     // First talk: node 2 learned.
@@ -509,13 +509,13 @@ unittest
     anduin.write(Opcode.CMSG_ACTIVATETAXI, flyTo(5));
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_MONSTER_MOVE) && anduin.session.character.taxi.flying);
     assert(me.money == Copper(500 - 120) && me.values.get!UNIT_FIELD_MOUNTDISPLAYID != 0);
-    assert(me.values.get!UNIT_FIELD_FLAGS & UnitFlags.taxiFlight);
+    assert(me.values.unitFlags & UnitFlags.taxiFlight);
     // 320 yards at 32 a second: about 10 s; half way it is in the air, half way along.
     anduin.session.update(5000.msecs);
     assert(me.position.x > -8820 && me.position.x < -8790 && me.position.z > 90, "the climb, then 140 yards east");
     anduin.session.update(6000.msecs);
     assert(!anduin.session.character.taxi.flying && me.values.get!UNIT_FIELD_MOUNTDISPLAYID == 0, "landed");
-    assert(!(me.values.get!UNIT_FIELD_FLAGS & UnitFlags.taxiFlight));
+    assert(!(me.values.unitFlags & UnitFlags.taxiFlight));
 }
 
 /**
@@ -574,7 +574,7 @@ unittest
     learnNode(me.data.taxiMask, 2);
     learnNode(me.data.taxiMask, 5);
     auto master = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureTrainer, trainerSpawn));
-    master.values.set!UNIT_NPC_FLAGS(master.values.get!UNIT_NPC_FLAGS | NpcFlag.flightMaster);
+    master.values.addFlags!UNIT_NPC_FLAGS(NpcFlag.flightMaster);
     anduin.read();
     ByteWriter w;
     w.put(master.guid);
@@ -597,7 +597,7 @@ unittest
         (ref CharacterData c) { c.taxiPath = saved.taxiPath; c.money = 380; });
     auto back = cast(Player) again.session.state;
     assert(again.session.character.taxi.flying && back.money == Copper(380));
-    assert(back.values.get!UNIT_FIELD_MOUNTDISPLAYID != 0 && (back.values.get!UNIT_FIELD_FLAGS & UnitFlags.taxiFlight));
+    assert(back.values.get!UNIT_FIELD_MOUNTDISPLAYID != 0 && (back.values.unitFlags & UnitFlags.taxiFlight));
     const spline = again.session.character.taxi.taxiSpline; // sent as login ends (the login packets were read)
     assert(spline.path[0].x == -8789 && spline.duration > 4500 && spline.duration < 5500, "the second half");
     again.session.update(6000.msecs); // 160 yards: 5 s

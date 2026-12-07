@@ -210,14 +210,14 @@ final class Guardians
             ms > 0 ? ms : 0, me.state.guid);
         if (g is null)
             return false;
-        if (level != g.values.get!UNIT_FIELD_LEVEL)
+        if (level != g.values.level)
             setCreatureLevel(g, level);
         ref v = g.values;
-        const faction = me.state.values.get!UNIT_FIELD_FACTIONTEMPLATE;
-        v.set!UNIT_FIELD_FACTIONTEMPLATE(faction);
+        const faction = me.state.values.factionTemplate;
+        v.setFactionTemplate(faction);
         g.factionTemplate = env.clientData.factionTemplates.lookup(faction);
         enum uint copied = UnitFlags.playerControlled | UnitFlags.pvp | UnitFlags.immuneToPlayer | UnitFlags.immuneToNpc;
-        v.set!UNIT_FIELD_FLAGS(g.template_.unitFlags | (me.state.values.get!UNIT_FIELD_FLAGS & copied));
+        v.set!UNIT_FIELD_FLAGS(g.template_.unitFlags | (me.state.values.unitFlags & copied));
         v.set!UNIT_NPC_FLAGS(g.template_.npcFlags);
         v.set!UNIT_CREATED_BY_SPELL(spell is null ? 0 : spell.id);
         v.set!UNIT_FIELD_SUMMONEDBY(me.state.guid);
@@ -340,7 +340,7 @@ unittest
     assert(g !is null && g.guardianOwner == me.state.guid);
     with (g.values)
     {
-        assert(get!UNIT_FIELD_FACTIONTEMPLATE == me.state.values.get!UNIT_FIELD_FACTIONTEMPLATE);
+        assert(get!UNIT_FIELD_FACTIONTEMPLATE == me.state.values.factionTemplate);
         assert(get!UNIT_FIELD_SUMMONEDBY == me.state.guid && get!UNIT_FIELD_CREATEDBY == me.state.guid);
         assert(get!UNIT_CREATED_BY_SPELL == summon && get!UNIT_FIELD_LEVEL == 30, "its lowest level: the owner is 1");
         assert((get!UNIT_FIELD_FLAGS & UnitFlags.playerControlled) && getByte!UNIT_FIELD_BYTES_2(1) == guardianMiscFlags);

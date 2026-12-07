@@ -167,7 +167,7 @@ package(dmangos.world):
                     item.values.get!ITEM_FIELD_CREATOR, cast(uint) item.values.get!ITEM_FIELD_SPELL_CHARGES(0),
                     item.values[ITEM_FIELD_RANDOM_PROPERTIES_ID], item.proto.details.lockId, item.maxDurability,
                     item.durability);
-                shown[i].wrapped = (item.values.get!ITEM_FIELD_FLAGS & wrappedFlag) != 0;
+                shown[i].wrapped = item.values.hasAnyFlag!ITEM_FIELD_FLAGS(wrappedFlag);
                 shown[i].suffixFactor = cast(uint) item.values.get!ITEM_FIELD_PROPERTY_SEED;
                 static if (imported!"dmangos.clientversion".isTbc)
                     foreach (g; 0 .. 3)
@@ -221,7 +221,7 @@ package(dmangos.world):
             return;
         if (me.state.deathState != DeathState.alive)
             return sendTradeStatus(TradeStatus.youDead);
-        if (me.state.values.get!UNIT_FIELD_FLAGS & UnitFlags.stunned)
+        if (me.state.values.hasAnyFlag!UNIT_FIELD_FLAGS(UnitFlags.stunned))
             return sendTradeStatus(TradeStatus.youStunned);
         if (me.loggingOut)
             return sendTradeStatus(TradeStatus.youLogout);
@@ -234,7 +234,7 @@ package(dmangos.world):
             return sendTradeStatus(TradeStatus.busy);
         if (other.state.deathState != DeathState.alive)
             return sendTradeStatus(TradeStatus.targetDead);
-        if (other.state.values.get!UNIT_FIELD_FLAGS & UnitFlags.stunned)
+        if (other.state.values.hasAnyFlag!UNIT_FIELD_FLAGS(UnitFlags.stunned))
             return sendTradeStatus(TradeStatus.targetStunned);
         if (other.loggingOut)
             return sendTradeStatus(TradeStatus.targetLogout);
@@ -259,9 +259,9 @@ package(dmangos.world):
         auto replica = cast(Replica) me.map.findObject(target);
         if (replica is null || replica.fields.type != TypeId.player)
             return sendTradeStatus(TradeStatus.noTarget);
-        if (!replica.fields.get!UNIT_FIELD_HEALTH)
+        if (!replica.fields.health)
             return sendTradeStatus(TradeStatus.targetDead);
-        if (replica.fields.get!UNIT_FIELD_FLAGS & UnitFlags.stunned)
+        if (replica.fields.hasAnyFlag!UNIT_FIELD_FLAGS(UnitFlags.stunned))
             return sendTradeStatus(TradeStatus.targetStunned);
         if (env.clientData.teamForRace(me.state.race)
             != env.clientData.teamForRace(replica.fields.getByte!UNIT_FIELD_BYTES_0(0)))

@@ -30,8 +30,8 @@ interface ScriptWorld
     /// The world event `event` happened: its scripts run.
     void scriptedEvent(uint event, Map map, ulong source, ulong target);
 
-    /// Signal `id` (`value`) from `from` to the scripted creature `to` on `world`.
-    ActionResult signalCreature(Map world, EntityRef from, EntityRef to, uint id, int value);
+    /// Signal `id` (`value`) from `from` to the scripted creature `to` on `map`.
+    ActionResult signalCreature(Map map, EntityRef from, EntityRef to, uint id, int value);
     /// Signal `id` to the script of the dungeon copy `instance`.
     void signalDungeon(uint instance, EntityRef from, uint id, int value);
     /// Signal `id` to the scripts of map `map`.

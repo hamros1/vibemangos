@@ -145,7 +145,7 @@ unittest
     auto horde = enemy.session.character;
     dealDamage(horde.unit, valley.map.unitOf(boss), 1, Blow.spell());
     assert(boss.lootRecipient == horde.state.guid);
-    dealDamage(valley.me.unit, valley.map.unitOf(boss), boss.values.get!UNIT_FIELD_HEALTH, Blow.spell());
+    dealDamage(valley.me.unit, valley.map.unitOf(boss), boss.values.health, Blow.spell());
     assert(valley.copy.worldStates[mineIcons[0][ownerAlliance]] == 1);
     assert(valley.copy.members[valley.me.state.guid].extra[scoreMines] == 1);
     assert(valley.copy.members[horde.state.guid].extra[scoreMines] == 0);
@@ -264,7 +264,7 @@ unittest
                     {
                         import dmangos.world.combat.unit : Blow, dealDamage;
                         import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
-                        dealDamage(v.me.unit, v.map.unitOf(hostile), hostile.values.get!UNIT_FIELD_HEALTH + 1, Blow.spell());
+                        dealDamage(v.me.unit, v.map.unitOf(hostile), hostile.values.health + 1, Blow.spell());
                     }
                 v.move(npc.position);
             }

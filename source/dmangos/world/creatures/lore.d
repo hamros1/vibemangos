@@ -49,7 +49,7 @@ interface CreatureLore : WorldEnvironment, IdSource
     const(imported!"dmangos.world.creatures.motion".WaypointNode)[] creaturePath(uint entry, uint guid, uint pathId = 0); /// ditto
     uint[2] zoneAndAreaAt(uint map, Position at); /// the zone and area at `at`
     bool conditionMet(uint id, ulong player); /// whether condition `id` holds for `player`
-    bool worldStateExpressionMet(Map world, uint expression); /// whether a world state expression holds on `world`
+    bool worldStateExpressionMet(Map map, uint expression); /// whether a world state expression holds on `map`
 
     // The players.
     Character onlinePlayer(ulong guid); /// a player this node simulates, or null
@@ -58,8 +58,8 @@ interface CreatureLore : WorldEnvironment, IdSource
     void teleportBySpell(ulong guid, uint spell); /// a spell's teleport of player `guid`
 
     // What it does in the world.
-    Creature summonCreature(Map world, uint entry, Position at, TempSpawnType type, uint durationMs, ulong summoner);
-    Creature summon(Map world, uint entry, Position at, uint type, uint durationMs, ulong summoner); /// ditto
+    Creature summonCreature(Map map, uint entry, Position at, TempSpawnType type, uint durationMs, ulong summoner);
+    Creature summon(Map map, uint entry, Position at, uint type, uint durationMs, ulong summoner); /// ditto
     bool summonSpot(uint id, out Position at, out uint seconds); /// a `creature_ai_summons` row
     GameObject summonCreatureTrap(Map map, Creature owner, uint entry, Position at, uint seconds); /// a creature's trap
     /// A wild game object placed by a spell or script (`DbScriptRunner.placeWildGameObject`).
@@ -70,8 +70,8 @@ interface CreatureLore : WorldEnvironment, IdSource
     bool changeEntry(Creature creature, uint entry); /// `creature` becomes one of `entry`
     /// The game objects of `entry` within `range` of `near` that are not there come back (for `seconds`); how many.
     uint respawnObjectsNear(Map map, uint entry, Location near, float range, uint seconds);
-    void sendCreatureHome(Map world, Creature c); /// `c` goes home (evades)
-    void zoneUnderAttack(Map world, Creature defender, ulong attacker); /// `defender`'s zone hears it attacked
+    void sendCreatureHome(Map map, Creature c); /// `c` goes home (evades)
+    void zoneUnderAttack(Map map, Creature defender, ulong attacker); /// `defender`'s zone hears it attacked
     void dungeonFight(uint instance, EntityRef creature, EntityRef enemy); /// a fight in a dungeon copy
 
     // Its scripts, and the others'.
@@ -80,11 +80,11 @@ interface CreatureLore : WorldEnvironment, IdSource
     /// Starts the database script `id` of `type` on `map`; false if there is none.
     bool startScript(DbScriptType type, uint id, Map map, ulong source, ulong target,
         ScriptUnique unique = ScriptUnique.no);
-    void startRelay(int id, Map world, ulong source, ulong target); /// starts the relay script `id`
+    void startRelay(int id, Map map, ulong source, ulong target); /// starts the relay script `id`
     void scriptedEvent(uint event, Map map, ulong source, ulong target); /// world event `event` happened
-    ActionResult signalCreature(Map world, EntityRef from, EntityRef to, uint id, int value); /// a signal to `to`
+    ActionResult signalCreature(Map map, EntityRef from, EntityRef to, uint id, int value); /// a signal to `to`
     void signalDungeon(uint instance, EntityRef from, uint id, int value); /// ... to a dungeon copy's script
-    void signalWorldMap(Map world, EntityRef from, uint id, int value); /// ... to a map's scripts
+    void signalWorldMap(Map map, EntityRef from, uint id, int value); /// ... to a map's scripts
     int askDungeon(uint instance, EntityRef from, uint id); /// a dungeon copy's script's answer
 
     // The subsystems its spells and scripts reach.

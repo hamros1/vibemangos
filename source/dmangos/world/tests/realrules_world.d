@@ -49,14 +49,14 @@ unittest
     auto boar = cast(Creature) w.context.map(0).findObject(w.enemy(low, mountainBoar));
     assert(boar.template_.detection == 18);
     auto who = low.session.character.unit;
-    boar.values.set!UNIT_FIELD_LEVEL(1u);
+    boar.values.setLevel(1u);
     assert(boar.ai.aggroRangeFor(who) == 18, "the same level: its detection range");
-    boar.values.set!UNIT_FIELD_LEVEL(11u);
+    boar.values.setLevel(11u);
     assert(boar.ai.aggroRangeFor(who) == 28, "ten levels above: ten yards more");
-    boar.values.set!UNIT_FIELD_LEVEL(60u);
+    boar.values.setLevel(60u);
     assert(boar.ai.aggroRangeFor(who) == 45, "59 levels above: the 45 yard cap");
     auto high = w.character(2, "Hero", classWarriorId, 60, []);
-    boar.values.set!UNIT_FIELD_LEVEL(10u);
+    boar.values.setLevel(10u);
     assert(boar.ai.aggroRangeFor(high.session.character.unit) == 5, "50 levels below: melee range");
 }
 

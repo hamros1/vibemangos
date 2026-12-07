@@ -3558,7 +3558,7 @@ unittest
         cluster.run(8000, coordinator, borrower, original);
         auto battlefield = worlds[2];
         auto client = loggedIn(battlefield, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
-        const humans = client.session.state.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+        const humans = client.session.state.values.factionTemplate;
         foreach (world; worlds)
             world.client.factionTemplates = typeof(world.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
                 [[humans, 1, 0, 3, 2, 8, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 1, 8, 8, 1, 0, 0,
@@ -3589,7 +3589,7 @@ unittest
         if (died)
         {
             helper.setLootRecipient(playerGuid, 0);
-            helper.values.set!UNIT_FIELD_HEALTH(0);
+            helper.values.setHealth(0);
             battlefield.onlinePlayer(playerGuid).melee.killedCreature(helper);
             assert(helper.loot !is null && helper.loot.gold == 25);
             assert(db.loadOutdoorCorpses().length == 1 && trainerSpawn in db.creatureRespawns);

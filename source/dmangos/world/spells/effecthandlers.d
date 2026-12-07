@@ -224,7 +224,7 @@ final class SpellEffects
                 creature.ai.forget(me.state.guid, me.map);
         me.melee.threatenedBy = null;
         me.melee.combatUntil = env.now();
-        const flags = me.state.values.get!UNIT_FIELD_FLAGS;
+        const flags = me.state.values.unitFlags;
         if (flags & UnitFlags.inCombat)
         {
             me.state.values.set!UNIT_FIELD_FLAGS(flags & ~UnitFlags.inCombat);
@@ -326,7 +326,7 @@ final class SpellEffects
             if (auto creature = livingCreature(guid))
                 if (!creature.petOwner)
                 {
-                    const chance = spellMissChance(me.state.level, creature.values.get!UNIT_FIELD_LEVEL, false);
+                    const chance = spellMissChance(me.state.level, creature.values.level, false);
                     resist = chance > resist ? chance : resist;
                 }
         if (me.spells.generic.active)
@@ -415,7 +415,7 @@ final class SpellEffects
     {
         if (apply && me.map !is null)
             leaveAllFights();
-        const flags = me.state.values.get!UNIT_FIELD_FLAGS;
+        const flags = me.state.values.unitFlags;
         me.state.values.set!UNIT_FIELD_FLAGS(me.state.auras.has(AuraType.modUnattackable) ? flags | UnitFlags.untargetable
             : flags & ~UnitFlags.untargetable);
     }
@@ -966,22 +966,22 @@ version (unittest)
             map = context.map(0);
             keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
             enum uint players = 1, monsters = 8;
-            const humans = me.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+            const humans = me.values.factionTemplate;
             context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(
                 factionTemplateFormat, [[humans, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0],
                 [14u, 14, 0, monsters, monsters, players, 0, 0, 0, 0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
             keeper.factionTemplate = context.client.factionTemplates.lookup(14);
-            keeper.values.set!UNIT_FIELD_FACTIONTEMPLATE(14u);
-            keeper.values.set!UNIT_FIELD_LEVEL(60u);
-            keeper.values.set!UNIT_FIELD_MAXHEALTH(5000u);
-            keeper.values.set!UNIT_FIELD_HEALTH(5000u);
+            keeper.values.setFactionTemplate(14u);
+            keeper.values.setLevel(60u);
+            keeper.values.setMaxHealth(5000u);
+            keeper.values.setHealth(5000u);
             keeper.values.setByte!UNIT_FIELD_BYTES_0(3, 0); // mana
-            keeper.values.set!UNIT_FIELD_MAXPOWER1(0, 1000u);
-            keeper.values.set!UNIT_FIELD_POWER1(0, 1000u);
+            keeper.values.setMaxPower(0, 1000u);
+            keeper.values.setPower(0, 1000u);
             me.data.level = 60;
-            me.values.set!UNIT_FIELD_LEVEL(60u);
-            me.values.set!UNIT_FIELD_MAXHEALTH(3000u);
-            me.values.set!UNIT_FIELD_HEALTH(3000u);
+            me.values.setLevel(60u);
+            me.values.setMaxHealth(3000u);
+            me.values.setHealth(3000u);
         }
 
         /// A spell of one effect at `target` (an `ImplicitTarget`), that always hits and never crits.
@@ -1131,36 +1131,36 @@ unittest
     s.casting.multipleValue[0] = 0.5f;
     s.casting.school = 6; // arcane
     a.cast_(burn, a.keeper.guid);
-    assert(a.keeper.values.get!UNIT_FIELD_POWER1(0) == 800, "200 mana burned");
-    const burned = 5000 - a.keeper.values.get!UNIT_FIELD_HEALTH;
+    assert(a.keeper.values.power(0) == 800, "200 mana burned");
+    const burned = 5000 - a.keeper.values.health;
     assert(burned > 0 && burned <= 100, "half of it as damage (some resisted at most)");
     assert(opcodesOf(a.hero.read()).canFind(Opcode.SMSG_SPELLNONMELEEDAMAGELOG));
 
     // The player a mage for the drain: mana its power too.
     a.me.values.setByte!UNIT_FIELD_BYTES_0(3, 0);
-    a.me.values.set!UNIT_FIELD_MAXPOWER1(0, 3000u);
-    a.me.values.set!UNIT_FIELD_POWER1(0, 100u);
+    a.me.values.setMaxPower(0, 3000u);
+    a.me.values.setPower(0, 100u);
     s = a.spell(pact, SpellEffect.powerDrain, ImplicitTarget.enemy, 150);
     s.casting.multipleValue[0] = 1;
     a.cast_(pact, a.keeper.guid);
-    assert(a.keeper.values.get!UNIT_FIELD_POWER1(0) == 650 && a.me.values.get!UNIT_FIELD_POWER1(0) == 250);
+    assert(a.keeper.values.power(0) == 650 && a.me.values.power(0) == 250);
     const drained = opcodesOf(a.hero.read());
     assert(drained.canFind(Opcode.SMSG_SPELLENERGIZELOG) && drained.canFind(Opcode.SMSG_SPELLLOGEXECUTE));
 
-    a.me.values.set!UNIT_FIELD_HEALTH(1000u);
+    a.me.values.setHealth(1000u);
     s = a.spell(coil, SpellEffect.healthLeech, ImplicitTarget.enemy, 300);
     s.casting.multipleValue[0] = 1;
     s.casting.school = 5; // shadow
-    const before = a.keeper.values.get!UNIT_FIELD_HEALTH;
+    const before = a.keeper.values.health;
     a.cast_(coil, a.keeper.guid);
-    const dealt = before - a.keeper.values.get!UNIT_FIELD_HEALTH;
-    assert(dealt > 0 && a.me.values.get!UNIT_FIELD_HEALTH == 1000 + dealt, "healed by what it dealt");
+    const dealt = before - a.keeper.values.health;
+    assert(dealt > 0 && a.me.values.health == 1000 + dealt, "healed by what it dealt");
     assert(opcodesOf(a.hero.read()).canFind(Opcode.SMSG_SPELLHEALLOG));
 
     a.spell(hands, SpellEffect.healMaxHealth, ImplicitTarget.caster, 0);
-    a.me.values.set!UNIT_FIELD_HEALTH(1u);
+    a.me.values.setHealth(1u);
     a.cast_(hands);
-    assert(a.me.values.get!UNIT_FIELD_HEALTH == 3000);
+    assert(a.me.values.health == 3000);
 }
 
 /// Sword Specialization's extra swing: owed, logged, and swung at the victim at the next melee update.
@@ -1221,7 +1221,7 @@ unittest
     auto session = a.hero.session.character;
     a.hero.write(Opcode.CMSG_ATTACKSWING, ClientGuid(a.keeper.guid));
     a.tick(10);
-    assert(a.keeper.ai.inCombat && (a.me.values.get!UNIT_FIELD_FLAGS & UnitFlags.inCombat));
+    assert(a.keeper.ai.inCombat && (a.me.values.unitFlags & UnitFlags.inCombat));
     // The creature's cast at it under way: Vanish stops it (CMaNGOS's `InterruptSpellsCastedOnMe`).
     {
         import dmangos.dbc : buildDbc;
@@ -1238,7 +1238,7 @@ unittest
         assert(a.keeper.ai.castingAt(a.me.guid), "casting at the player");
     }
     a.cast_(vanish);
-    assert((a.me.guid in a.keeper.ai.threatList) is null && !(a.me.values.get!UNIT_FIELD_FLAGS & UnitFlags.inCombat));
+    assert((a.me.guid in a.keeper.ai.threatList) is null && !(a.me.values.unitFlags & UnitFlags.inCombat));
     assert(session.melee.attacking == 0, "it stopped attacking");
     assert(!a.keeper.ai.castingNow, "its cast at the player stopped");
 
@@ -1391,11 +1391,11 @@ unittest
     s.casting.amplitude[0] = 1000;
     s.casting.durationIndex = 1;
     s.casting.school = 5;
-    a.me.values.set!UNIT_FIELD_HEALTH(1000u);
+    a.me.values.setHealth(1000u);
     a.cast_(life, a.keeper.guid);
     a.hero.read();
     a.tick(1000);
-    const took = 5000 - a.keeper.values.get!UNIT_FIELD_HEALTH;
+    const took = 5000 - a.keeper.values.health;
     const read = a.hero.read();
     assert(opcodesOf(read).canFind(Opcode.SMSG_SPELLNONMELEEDAMAGELOG));
     const heals = Arena.bodies(read, Opcode.SMSG_SPELLHEALLOG);
@@ -1409,8 +1409,8 @@ unittest
     }
 
     a.me.values.setByte!UNIT_FIELD_BYTES_0(3, 0);
-    a.me.values.set!UNIT_FIELD_MAXPOWER1(0, 3000u);
-    a.me.values.set!UNIT_FIELD_POWER1(0, 0u);
+    a.me.values.setMaxPower(0, 3000u);
+    a.me.values.setPower(0, 0u);
     s = a.spell(mana, SpellEffect.applyAura, ImplicitTarget.enemy, 40);
     s.casting.applyAuraName[0] = AuraType.periodicManaLeech;
     s.casting.amplitude[0] = 1000;
@@ -1419,7 +1419,7 @@ unittest
     a.cast_(mana, a.keeper.guid);
     a.hero.read();
     a.tick(1000);
-    assert(a.keeper.values.get!UNIT_FIELD_POWER1(0) == 960 && a.me.values.get!UNIT_FIELD_POWER1(0) >= 40);
+    assert(a.keeper.values.power(0) == 960 && a.me.values.power(0) >= 40);
     assert(opcodesOf(a.hero.read()).canFind(Opcode.SMSG_PERIODICAURALOG));
 }
 
@@ -1447,7 +1447,7 @@ unittest
         effect.miscValue[0] = creatureInnkeeper; // (the test data's creature, for the Doomguard)
         a.cast_(603, a.keeper.guid);
         assert(a.keeper.auras.find(603) !is null);
-        a.keeper.values.set!UNIT_FIELD_HEALTH(1u);
+        a.keeper.values.setHealth(1u);
         a.map.random = Random(seed);
         dealDamage(a.map.unit(a.me.guid), a.map.unitOf(a.keeper), 10, Blow.periodic(0));
         assert(!a.keeper.alive, "slain");
@@ -1457,7 +1457,7 @@ unittest
         assert(n <= 1, "one Doomguard at most");
         if (n == 1)
         {
-            assert(risen.front.values.get!UNIT_FIELD_LEVEL == 60, "of the warlock's level");
+            assert(risen.front.values.level == 60, "of the warlock's level");
             ++demons;
         }
         else
@@ -1481,13 +1481,13 @@ unittest
     s.casting.applyAuraName[0] = AuraType.periodicHealthFunnel;
     s.casting.amplitude[0] = 1000;
     s.casting.durationIndex = 1;
-    a.me.values.set!UNIT_FIELD_MAXHEALTH(5000u);
-    a.me.values.set!UNIT_FIELD_HEALTH(5000u);
-    a.keeper.values.set!UNIT_FIELD_HEALTH(1000u);
+    a.me.values.setMaxHealth(5000u);
+    a.me.values.setHealth(5000u);
+    a.keeper.values.setHealth(1000u);
     a.cast_(siphon, a.keeper.guid);
     a.tick(1000);
-    const lost = 5000 - a.me.values.get!UNIT_FIELD_HEALTH;
-    const gained = cast(int) a.keeper.values.get!UNIT_FIELD_HEALTH - 1000;
+    const lost = 5000 - a.me.values.health;
+    const gained = cast(int) a.keeper.values.health - 1000;
     import std.format : format;
     // (Its innkeeper's swings may hurt it a little meanwhile.)
     assert(lost >= 200 && gained == 200, format!"lost %s, gained %s"(lost, gained));
@@ -1625,8 +1625,8 @@ unittest
     a.cast_(hidden);
     a.cast_(intervention);
     assert(a.me.values.getByte!PLAYER_FIELD_BYTES(0) & 0x02);
-    assert((a.me.values.get!UNIT_FIELD_FLAGS & UnitFlags.untargetable) && (a.me.guid in a.keeper.ai.threatList) is null);
+    assert((a.me.values.unitFlags & UnitFlags.untargetable) && (a.me.guid in a.keeper.ai.threatList) is null);
     a.tick(10_000);
     assert(!(a.me.values.getByte!PLAYER_FIELD_BYTES(0) & 0x02));
-    assert(!(a.me.values.get!UNIT_FIELD_FLAGS & UnitFlags.untargetable));
+    assert(!(a.me.values.unitFlags & UnitFlags.untargetable));
 }

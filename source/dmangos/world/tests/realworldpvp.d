@@ -305,7 +305,7 @@ unittest
         import dmangos.world.core.defines : UnitFlags;
         import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
 
-        const flags = (cast(Player) h.session.state).values.get!UNIT_FIELD_FLAGS;
+        const flags = (cast(Player) h.session.state).values.unitFlags;
         assert(h.has(spellSilithyst), "carrying it (its own immunity, 0x200000 on itself, does not purge it)");
         assert(flags & UnitFlags.pvp, "flagged");
     }

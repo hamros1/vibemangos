@@ -142,20 +142,20 @@ imported!"dmangos.world.creatures.creature".Creature summonTotem(ref Caster cast
     if (totem is null)
         return null;
     ref v = totem.values;
-    const faction = caster.fields.get!UNIT_FIELD_FACTIONTEMPLATE;
-    v.set!UNIT_FIELD_FACTIONTEMPLATE(faction);
+    const faction = caster.fields.factionTemplate;
+    v.setFactionTemplate(faction);
     totem.factionTemplate = context.clientData.factionTemplates.lookup(faction);
-    v.set!UNIT_FIELD_LEVEL(level);
+    v.setLevel(level);
     if (value > 0)
     {
-        v.set!UNIT_FIELD_MAXHEALTH(cast(uint) value);
-        v.set!UNIT_FIELD_HEALTH(cast(uint) value);
+        v.setMaxHealth(cast(uint) value);
+        v.setHealth(cast(uint) value);
     }
     v.set!UNIT_CREATED_BY_SPELL(spell.id);
     v.set!UNIT_FIELD_SUMMONEDBY(caster.guid);
     v.set!UNIT_FIELD_CREATEDBY(caster.guid);
     if (caster.kind == imported!"dmangos.world.combat.unit".UnitKind.player) // a player's is player-controlled (PvP)
-        v.set!UNIT_FIELD_FLAGS(v.get!UNIT_FIELD_FLAGS | UnitFlags.playerControlled);
+        v.addFlags!UNIT_FIELD_FLAGS(UnitFlags.playerControlled);
     totem.totemOwner = caster.guid;
     totem.ai.react = ReactState.passive; // it stands and casts; it does not fight
     totem.ai.scriptMelee(false);

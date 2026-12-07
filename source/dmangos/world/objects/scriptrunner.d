@@ -483,17 +483,15 @@ final class ObjectScripts
         return best;
     }
 
-    /// The guid of the nearest game object of `entry` within `range` yards of `center` on `world`; 0 if none.
-    ulong gameObjectNear(Map world, Position center, uint entry, float range)
+    /// The guid of the nearest game object of `entry` within `range` yards of `center` on `map`; 0 if none.
+    ulong gameObjectNear(Map map, Position center, uint entry, float range)
     {
-        auto map = world;
         return map is null ? 0 : nearestGameObject(map, center, entry, range);
     }
 
-    /// Uses game object `guid` on `world` as a door or button is used: open for its time.
-    ActionResult useGameObject(Map world, ulong guid)
+    /// Uses game object `guid` on `map` as a door or button is used: open for its time.
+    ActionResult useGameObject(Map map, ulong guid)
     {
-        auto map = world;
         auto g = map is null ? null : cast(GameObject) map.findObject(guid);
         if (g is null)
             return ActionResult.notHere;

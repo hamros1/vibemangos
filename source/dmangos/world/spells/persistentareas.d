@@ -518,8 +518,8 @@ unittest
     });
     auto target = loggedIn(oldOwner, db, 8, "Thrall", inside, race: raceOrc, characterLevel: 20);
     auto victim = cast(Player) target.session.state;
-    const startingHealth = victim.values.get!UNIT_FIELD_MAXHEALTH;
-    victim.values.set!UNIT_FIELD_HEALTH(startingHealth);
+    const startingHealth = victim.values.maxHealth;
+    victim.values.setHealth(startingHealth);
     target.write(Opcode.CMSG_TOGGLE_PVP, [ubyte(1)]);
     auto source = cast(Player) caster.session.state;
     oldOwner.map(0).replicaCreated(casterNode.nodeId, cellKeyAt(center.x, center.y), source.guid,
@@ -587,7 +587,7 @@ unittest
     assert(requests.length == 1);
     foreach (_; 0 .. 2)
         oldOwner.remoteSpells.areaDamageArrived(casterNode.nodeId, requests[0]);
-    assert(victim.values.get!UNIT_FIELD_HEALTH == startingHealth - 10 && replies.length == 1);
+    assert(victim.values.health == startingHealth - 10 && replies.length == 1);
     casterNode.remoteSpells.areaDamageArrived(oldOwner.nodeId, replies[0]);
 
     tick();
@@ -598,16 +598,16 @@ unittest
     assert(db.progressSaves[$ - 1].health == startingHealth - 10);
     assert(relay.remote !is null && relay.remote.state !is null);
     auto migrated = cast(Player) relay.remote.state;
-    assert(migrated.values.get!UNIT_FIELD_HEALTH == startingHealth - 10, "handoff keeps damage already applied");
+    assert(migrated.values.health == startingHealth - 10, "handoff keeps damage already applied");
     foreach (_; 0 .. 2)
         oldOwner.remoteSpells.areaDamageArrived(casterNode.nodeId, requests[1]);
     assert(replies.length == 2 && replies[1].redirectOwner == casterNode.nodeId);
     foreach (_; 0 .. 2)
         casterNode.remoteSpells.areaDamageArrived(oldOwner.nodeId, replies[1]);
-    assert(migrated.values.get!UNIT_FIELD_HEALTH == startingHealth - 20, "the in-flight tick follows its victim exactly once");
+    assert(migrated.values.health == startingHealth - 20, "the in-flight tick follows its victim exactly once");
     tick();
-    assert(migrated.values.get!UNIT_FIELD_HEALTH == startingHealth - 30 && requests.length == 2, "the next tick is local only");
+    assert(migrated.values.health == startingHealth - 30 && requests.length == 2, "the next tick is local only");
     cancelGround(rain);
     tick();
-    assert(migrated.values.get!UNIT_FIELD_HEALTH == startingHealth - 30 && requests.length == 2, "cancelling stops ticking");
+    assert(migrated.values.health == startingHealth - 30 && requests.length == 2, "cancelling stops ticking");
 }

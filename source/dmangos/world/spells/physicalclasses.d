@@ -54,7 +54,7 @@ final class PhysicalClasses
         enum uint lastStand = 12975, lastStandHealth = 12976;
         if (spell.id == lastStand)
         {
-            const health = cast(int)(me.state.values.get!UNIT_FIELD_MAXHEALTH * 30 / 100);
+            const health = cast(int)(me.state.values.maxHealth * 30 / 100);
             me.classRules.castCustom(lastStandHealth, me.state.guid, CustomValues.first(health));
             return true;
         }
@@ -211,7 +211,7 @@ final class PhysicalClasses
                     if (known.casting.spellFamilyName == warriorFamily && known.casting.spellIconId == masteryIcon)
                         kept += known.simpleValue(0) * 10;
         }
-        const rage = cast(int) me.state.values.get!UNIT_FIELD_POWER1(Power.rage);
+        const rage = cast(int) me.state.values.power(Power.rage);
         if (rage > kept)
             me.state.modifyPower(Power.rage, kept - rage);
     }

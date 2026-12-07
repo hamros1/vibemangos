@@ -188,7 +188,7 @@ final class GmTargets
     {
         if (me.state.deathState != DeathState.alive)
             return;
-        me.state.values.set!UNIT_FIELD_HEALTH(0u);
+        me.state.values.setHealth(0u);
         me.death.playerDied(false);
         me.blueSystemMessage(format!"%s killed you with a GM command."(gmName));
     }
@@ -198,7 +198,7 @@ final class GmTargets
     {
         if (me.state.deathState != DeathState.alive)
             return gm.red(format!"Player %s is already dead."(name));
-        me.state.values.set!UNIT_FIELD_HEALTH(0u);
+        me.state.values.setHealth(0u);
         me.death.playerDied(false);
         me.blueSystemMessage(format!"You were killed by %s with a GM command."(gmName));
         gm.green(format!"Killed player %s."(name));
@@ -218,7 +218,7 @@ final class GmTargets
     {
         me.death.bringBack(1);
         me.death.spawnCorpseBones();
-        me.state.values.set!UNIT_FIELD_HEALTH(me.state.values.get!UNIT_FIELD_MAXHEALTH);
+        me.state.values.setHealth(me.state.values.maxHealth);
         me.flushPlayerChanges();
     }
 

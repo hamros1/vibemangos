@@ -454,14 +454,14 @@ final class ObjectUse
             // A mage's portal, a Lightwell: its spell on its user, of its owner's party if it says (CMaNGOS's
             // `GAMEOBJECT_TYPE_SPELLCASTER` use); its charges spent, it is locked.
             const t = go.template_.spellCaster;
-            if (go.values.get!GAMEOBJECT_FLAGS & goFlagLocked)
+            if (go.values.hasAnyFlag!GAMEOBJECT_FLAGS(goFlagLocked))
                 return;
             if (t.partyOnly && go.owner != me.state.guid && !groupedWith(go.owner))
                 return;
             spellId = t.spell;
             if (t.charges > 0 && ++go.casterUses >= t.charges)
             {
-                go.values.set!GAMEOBJECT_FLAGS(go.values.get!GAMEOBJECT_FLAGS | goFlagLocked);
+                go.values.addFlags!GAMEOBJECT_FLAGS(goFlagLocked);
                 me.map.flushGameObject(go);
             }
             break;

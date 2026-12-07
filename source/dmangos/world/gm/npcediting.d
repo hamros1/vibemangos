@@ -130,7 +130,7 @@ Result handleNpcFactionCommand(GmCall gm, WorldData worldData, WorldDatabase dat
     database.updateCreatureLook(t.entry, faction, t.modelId1);
     if (auto edited = worldData.creatureTemplates.edit(t.entry))
         edited.faction = faction;
-    creature.values.set!UNIT_FIELD_FACTIONTEMPLATE(faction);
+    creature.values.setFactionTemplate(faction);
     gm.ok(format!"%s (%s) has faction %s now."(t.name, t.entry, faction));
     gm.log(format!"set the faction of creature %s to %s"(t.entry, faction));
     return Result.done;

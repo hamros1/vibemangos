@@ -46,7 +46,7 @@ interface MapWorld : WorldEnvironment, ScriptWorld, PlayerDirectory, IdSource
     void questActorChanged(Map map, Creature creature, ulong player, bool immediate); /// what `player` sees of it changed.
     void checkpointCreatureFight(Map map, Creature creature); /// `creature`'s fight is worth a checkpoint.
     void replicaNoticing(Inhabitant who, Replica replica); /// `replica` (another node's) came into `who`'s sight.
-    void startRelay(int id, Map world, ulong source, ulong target); /// start the relay script `id`.
+    void startRelay(int id, Map map, ulong source, ulong target); /// start the relay script `id`.
 
     // What a map asks.
     bool battlegroundPaused(Map map); /// whether `map`'s battleground is paused.

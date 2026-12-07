@@ -33,20 +33,20 @@ unittest
     d.hurtTo(boss, 64);
     assert(d.runUntil(() => d.cast_(Onyxia.fireball, npcOnyxia) && d.all(npcOnyxiaWhelp).length >= 2,
         45.seconds), d.story);
-    const guid = boss.guid, health = boss.values.get!UNIT_FIELD_HEALTH;
+    const guid = boss.guid, health = boss.values.health;
     auto whelps = d.all(npcOnyxiaWhelp);
     const dead = whelps[0].guid, wounded = whelps[1].guid;
-    d.hit(whelps[1], whelps[1].values.get!UNIT_FIELD_HEALTH / 3);
-    const whelpHealth = whelps[1].values.get!UNIT_FIELD_HEALTH;
+    d.hit(whelps[1], whelps[1].values.health / 3);
+    const whelpHealth = whelps[1].values.health;
     d.kill(whelps[0]);
     d.restartAfterCrash();
     d.forget();
     boss = d.map.creatureAt(guid);
     assert(boss !is null && d.all(npcOnyxia).length == 1, "restore one copy of the original boss");
     assert(boss.ai.inCombat && boss.flyingMovement, "the restored boss is still fighting in the air");
-    assert(d.saved!OnyxiasLair.inAir && boss.values.get!UNIT_FIELD_HEALTH == health);
+    assert(d.saved!OnyxiasLair.inAir && boss.values.health == health);
     auto survivor = d.map.creatureAt(wounded);
-    assert(survivor !is null && survivor.values.get!UNIT_FIELD_HEALTH == whelpHealth);
+    assert(survivor !is null && survivor.values.health == whelpHealth);
     assert(d.map.creatureAt(dead) is null && !d.heard(Onyxia.sayPhase2), "the defeated whelp and takeoff stay past");
     assert(d.runUntil(() => d.cast_(Onyxia.fireball, npcOnyxia), 8.seconds), "fireballs resume in the air");
 
@@ -93,7 +93,7 @@ unittest
     enum neighbor = makeGuid(HighGuid.gameObject, device, 4690098);
     auto d = Dungeon.enter(469, 60, 4, 2, Position(-7572.59f, -1062.57f, 449.164f), cluster: true);
     auto trap() { return d.map.gameObjectAt(chosen); }
-    bool disabled(GameObject go) { return go !is null && (go.values.get!GAMEOBJECT_FLAGS & ObjectFlag.noInteract) != 0; }
+    bool disabled(GameObject go) { return go !is null && go.values.hasAnyFlag!GAMEOBJECT_FLAGS(ObjectFlag.noInteract); }
     int remaining()
     {
         ByteWriter writer;
@@ -528,7 +528,7 @@ unittest
             raptors ~= cast(Creature) d.map.findObject(s.guid);
     const survivor = raptors[1].guid;
     d.kill(raptors[0]);
-    d.hit(him, him.values.get!UNIT_FIELD_HEALTH / 10);
+    d.hit(him, him.values.health / 10);
     d.run(2100.msecs);
     d.restartAfterCrash();
     him = d.map.creatureAt(guid);
@@ -700,7 +700,7 @@ unittest
     d.restartAfterCrash();
     him = d.find(tutenKash);
     assert(him !is null && him.guid == original && d.all(tutenKash).length == 1, "the same Tuten'kash after the crash");
-    assert(him.values.get!UNIT_FIELD_HEALTH < him.values.get!UNIT_FIELD_MAXHEALTH * 3 / 4, "hurt as he was");
+    assert(him.values.health < him.values.maxHealth * 3 / 4, "hurt as he was");
 
     // A save without him (a lockout saved before he was kept): the gong calls him again, once.
     d.w.db.saveInstanceData(d.instanceId, before.findSplit(":summons1:")[0]);
@@ -1197,14 +1197,14 @@ unittest
     d.goTo(Position(boss.position.x + 5, boss.position.y, boss.position.z));
     d.run(8.seconds);
     assert(boss.ai.inCombat, "Archaedas fights");
-    const original = boss.guid, health = boss.values.get!UNIT_FIELD_HEALTH - 300;
-    boss.values.set!UNIT_FIELD_HEALTH(health);
+    const original = boss.guid, health = boss.values.health - 300;
+    boss.values.setHealth(health);
     d.run(3.seconds);
     d.restartAfterCrash();
     d.forget();
     boss = d.spawned(archaedas, 0, 25);
     d.run(2.seconds);
-    assert(boss.guid == original && boss.values.get!UNIT_FIELD_HEALTH == health);
+    assert(boss.guid == original && boss.values.health == health);
     assert(boss.ai.inCombat && !d.heard(-1070005), "Archaedas resumes without another awakening\n" ~ d.story);
 }
 
@@ -1336,7 +1336,7 @@ unittest
         back += d.map.creatureAt(guid) !is null && d.map.creatureAt(guid).alive;
     assert(back + 2 >= siege.length, format!"the same Sandfury after the crash: %s of %s"(back, siege.length));
     auto sergeant = d.spawned(bly, 0, 10);
-    assert(sergeant.values.get!UNIT_FIELD_FACTIONTEMPLATE == factionFreed, "the prisoners still free");
+    assert(sergeant.values.factionTemplate == factionFreed, "the prisoners still free");
     assert(!Dungeon.isOpen(d.objectOf(endDoor)) && d.saved!ZulFarrak.pyramid == Fight.inProgress);
     // Sandfury the checkpoint lost (gone, never slain) do not hold up the siege: of the last one left in the world,
     // the siege sends that one up the steps.
@@ -1529,7 +1529,7 @@ unittest
     }
     assert(d.runUntil(&grubbisOut, 600.seconds), "Grubbis comes\n" ~ d.story);
     const him = d.find(grubbis).guid;
-    d.hit(her, her.values.get!UNIT_FIELD_HEALTH / 10);
+    d.hit(her, her.values.health / 10);
     d.run(2100.msecs);
     d.restartAfterCrash();
     her = d.map.creatureAt(guid);
@@ -1609,12 +1609,12 @@ unittest
     assert(d.summoned(atalarion) == 1, "the last correct statue summons Atal'alarion\n" ~ d.story);
     auto guardian = d.find(atalarion);
     const guid = guardian.guid;
-    d.hit(guardian, guardian.values.get!UNIT_FIELD_HEALTH / 3);
-    const health = guardian.values.get!UNIT_FIELD_HEALTH;
+    d.hit(guardian, guardian.values.health / 3);
+    const health = guardian.values.health;
     d.run(3.seconds);
     d.restartAfterCrash();
     auto resumed = d.all(atalarion);
-    assert(resumed.length == 1 && resumed[0].guid == guid && resumed[0].values.get!UNIT_FIELD_HEALTH == health);
+    assert(resumed.length == 1 && resumed[0].guid == guid && resumed[0].values.health == health);
     d.kill(resumed[0]);
     d.restartAfterCrash();
     assert(d.saved!SunkenTemple.atalarionFight == Fight.done && !d.all(atalarion).length);
@@ -1730,12 +1730,12 @@ unittest
     auto boss = d.find(avatar);
     assert(boss !is null && d.all(shade).length == 0);
     const avatarGuid = boss.guid;
-    d.hit(boss, boss.values.get!UNIT_FIELD_HEALTH / 3);
-    const health = boss.values.get!UNIT_FIELD_HEALTH;
+    d.hit(boss, boss.values.health / 3);
+    const health = boss.values.health;
     d.run(3.seconds);
     d.restartAfterCrash();
     assert(d.all(avatar).length == 1 && d.find(avatar).guid == avatarGuid);
-    assert(d.find(avatar).values.get!UNIT_FIELD_HEALTH == health);
+    assert(d.find(avatar).values.health == health);
     assert(!Dungeon.isOpen(d.objectOf(door)));
     d.kill(d.find(avatar));
     d.restartAfterCrash();
@@ -1791,11 +1791,11 @@ unittest
     d.run(2.seconds);
     assert(Dungeon.isOpen(d.objectOf(barrier)), "the barrier falls");
     auto prophet = d.spawned(jammalan, 0, 40);
-    assert(!(prophet.values.get!UNIT_FIELD_FLAGS & UnitFlags.immuneToPlayer), "he may be fought");
+    assert(!(prophet.values.unitFlags & UnitFlags.immuneToPlayer), "he may be fought");
     d.kill(prophet);
     d.run(2.seconds);
     auto shade = d.spawned(eranikus, 0, 40);
-    assert(!(shade.values.get!UNIT_FIELD_FLAGS & UnitFlags.immuneToPlayer), "and then the shade");
+    assert(!(shade.values.unitFlags & UnitFlags.immuneToPlayer), "and then the shade");
     d.restart();
     assert(Dungeon.isOpen(d.objectOf(barrier)), "down after a restart");
 }
@@ -1942,7 +1942,7 @@ unittest
     d.restartAfterCrash();
     him = d.find(ramstein);
     assert(him !is null && him.guid == original && d.all(ramstein).length == 1, "the same Ramstein after the crash");
-    assert(him.values.get!UNIT_FIELD_HEALTH < him.values.get!UNIT_FIELD_MAXHEALTH * 2 / 3, "hurt as he was");
+    assert(him.values.health < him.values.maxHealth * 2 / 3, "hurt as he was");
     d.kill(him);
     d.run(1.seconds);
     assert(d.saved!Stratholme.slaughter == Fight.done && d.all(guard).length == 5, "his death calls the guards");
@@ -2006,7 +2006,7 @@ unittest
     d.restartAfterCrash();
     auto her = d.find(ysida);
     assert(her !is null && her.guid == original && d.all(ysida).length == 1, "the same Ysida, caged");
-    assert(her.values.get!UNIT_FIELD_FLAGS & UnitFlags.spawning);
+    assert(her.values.unitFlags & UnitFlags.spawning);
     assert(left - d.saved!Stratholme.runLeftMs < 5000, "the run's clock does not count the outage");
 
     // The leader is on "Dead Man's Plea": her rescue is its objective, kept with the checkpoint of the Baron's death.
@@ -2022,7 +2022,7 @@ unittest
         "the quest's credit saved with the checkpoint, to outlive the crash");
     her = d.find(ysida);
     assert(her !is null && her.guid == original && d.all(ysida).length == 1, "she waits for the turn-in");
-    assert(!(her.values.get!UNIT_FIELD_FLAGS & UnitFlags.spawning)
+    assert(!(her.values.unitFlags & UnitFlags.spawning)
         && (her.values.get!UNIT_NPC_FLAGS & questGiver), "free, and the quest is hers to end");
     assert(Dungeon.isOpen(d.objectOf(cage)), "her cage stays open");
 
@@ -2033,7 +2033,7 @@ unittest
     d.w.db.saveInstanceData(d.instanceId, withoutHer);
     d.restartAfterCrash();
     assert(d.all(ysida).length == 1 && d.find(ysida).guid != original, "Ysida called again\n" ~ d.story);
-    assert(!(d.find(ysida).values.get!UNIT_FIELD_FLAGS & UnitFlags.spawning));
+    assert(!(d.find(ysida).values.unitFlags & UnitFlags.spawning));
 }
 
 /**
@@ -2148,15 +2148,15 @@ unittest
     assert(secondWave.length == count);
     const defeated = secondWave[0].guid;
     const wounded = secondWave[1].guid;
-    d.hit(secondWave[1], secondWave[1].values.get!UNIT_FIELD_HEALTH / 3);
-    const health = secondWave[1].values.get!UNIT_FIELD_HEALTH;
+    d.hit(secondWave[1], secondWave[1].values.health / 3);
+    const health = secondWave[1].values.health;
     d.kill(secondWave[0]); // the death checkpoints the remaining wave, including the wounded beast
     assert(d.saved!BlackrockDepths.ringMobs.alive == count - 1);
     d.restartAfterCrash();
     assert(d.saved!BlackrockDepths.ringStage == 5);
     auto deadBeast = d.map.creatureAt(defeated);
     assert(deadBeast is null || !deadBeast.alive, "the dead beast did not return alive");
-    assert(d.map.creatureAt(wounded).values.get!UNIT_FIELD_HEALTH == health, "the same wounded beast resumed");
+    assert(d.map.creatureAt(wounded).values.health == health, "the same wounded beast resumed");
     assert(d.all(BlackrockDepths.beasts[resumed.ringBeast]).length == count - 1);
     bool champion()
     {
@@ -2296,9 +2296,9 @@ unittest
     d.kill(first);
     auto second = d.spawned(BlackrockDepths.tombDwarves[1], 0, 15);
     const active = second.guid;
-    d.hit(second, second.values.get!UNIT_FIELD_HEALTH / 4);
+    d.hit(second, second.values.health / 4);
     d.run(2100.msecs);
-    const health = second.values.get!UNIT_FIELD_HEALTH;
+    const health = second.values.health;
     const remaining = d.saved!BlackrockDepths.steps.remaining(BlackrockDepths.Step.nextDwarf);
     assert(remaining > 0 && d.saved!BlackrockDepths.dwarfRound == 2);
     d.restartAfterCrash();
@@ -2308,7 +2308,7 @@ unittest
     assert(remaining - recovered.steps.remaining(BlackrockDepths.Step.nextDwarf) < 1000);
     assert(d.map.findObject(defeated) is null, "the defeated dwarf stays gone");
     second = d.map.creatureAt(active);
-    assert(second !is null && second.ai.inCombat && second.values.get!UNIT_FIELD_HEALTH == health,
+    assert(second !is null && second.ai.inCombat && second.values.health == health,
         "the same wounded dwarf continues the fight");
     assert(d.objectOf(tombEnter).values.get!GAMEOBJECT_STATE == 1);
     bool done()
@@ -2471,10 +2471,10 @@ unittest
     auto her = d.spawned(princess, 0, 30);
     d.kill(him);
     d.run(1.seconds);
-    assert(her.values.get!UNIT_FIELD_FACTIONTEMPLATE == EmperorThaurissan.factionNeutral, "widowed");
+    assert(her.values.factionTemplate == EmperorThaurissan.factionNeutral, "widowed");
     d.restartAfterCrash();
     her = d.spawned(princess, 0, 30);
-    assert(her.values.get!UNIT_FIELD_FACTIONTEMPLATE == EmperorThaurissan.factionNeutral,
+    assert(her.values.factionTemplate == EmperorThaurissan.factionNeutral,
         "still no foe of the party after a crash");
 }
 
@@ -2513,12 +2513,12 @@ unittest
     }
     bool fighting() { return boss.ai.inCombat; }
     assert(d.runUntil(&fighting, 20.seconds), "he finishes the original growth timer and fights\n" ~ d.story);
-    d.hit(boss, boss.values.get!UNIT_FIELD_HEALTH / 4);
+    d.hit(boss, boss.values.health / 4);
     d.run(2100.msecs);
-    const woundedHealth = boss.values.get!UNIT_FIELD_HEALTH;
+    const woundedHealth = boss.values.health;
     d.restartAfterCrash();
     boss = d.map.creatureAt(bossGuid);
-    assert(boss !is null && boss.ai.inCombat && boss.values.get!UNIT_FIELD_HEALTH == woundedHealth,
+    assert(boss !is null && boss.ai.inCombat && boss.values.health == woundedHealth,
         "the same wounded Emberseer resumes combat");
     d.kill(boss);
     d.run(2.seconds);
@@ -2543,12 +2543,12 @@ unittest
     auto survivor = wave[1];
     const defeated = wave[0].guid, survivorGuid = survivor.guid;
     d.kill(wave[0]);
-    d.hit(survivor, survivor.values.get!UNIT_FIELD_HEALTH / 4);
+    d.hit(survivor, survivor.values.health / 4);
     d.run(12.seconds);
-    const woundedHealth = survivor.values.get!UNIT_FIELD_HEALTH;
+    const woundedHealth = survivor.values.health;
     d.restartAfterCrash();
     survivor = d.map.creatureAt(survivorGuid);
-    assert(survivor !is null && survivor.values.get!UNIT_FIELD_HEALTH == woundedHealth);
+    assert(survivor !is null && survivor.values.health == woundedHealth);
     auto dead = d.map.creatureAt(defeated);
     assert(dead is null || !dead.alive, "the defeated actor did not return");
     assert(d.saved!BlackrockSpire.flamewreathWave == 1);
@@ -2571,12 +2571,12 @@ unittest
     auto boss = d.find(solakar);
     assert(boss !is null && d.summoned(hatcher) + d.summoned(guardian) == 10, "one boss after the five remaining waves");
     const bossGuid = boss.guid;
-    d.hit(boss, boss.values.get!UNIT_FIELD_HEALTH / 4);
+    d.hit(boss, boss.values.health / 4);
     d.run(3.seconds);
-    const bossHealth = boss.values.get!UNIT_FIELD_HEALTH;
+    const bossHealth = boss.values.health;
     d.restartAfterCrash();
     boss = d.map.creatureAt(bossGuid);
-    assert(boss !is null && boss.alive && boss.values.get!UNIT_FIELD_HEALTH == bossHealth);
+    assert(boss !is null && boss.alive && boss.values.health == bossHealth);
     d.kill(boss);
     assert(boss.loot !is null && boss.corpseTimer > 0, "the summoned boss leaves time to loot");
     const drops = boss.loot.items.dup;
@@ -2629,12 +2629,12 @@ unittest
     auto boss = d.spawned(beast, 0, 25);
     const guid = boss.guid;
     d.pull(boss);
-    d.hit(boss, boss.values.get!UNIT_FIELD_HEALTH / 4);
+    d.hit(boss, boss.values.health / 4);
     d.run(2100.msecs);
-    const health = boss.values.get!UNIT_FIELD_HEALTH;
+    const health = boss.values.health;
     d.restartAfterCrash();
     boss = d.map.creatureAt(guid);
-    assert(boss !is null && boss.ai.inCombat && boss.values.get!UNIT_FIELD_HEALTH == health);
+    assert(boss !is null && boss.ai.inCombat && boss.values.health == health);
     auto dead = d.map.creatureAt(ambush[0]);
     assert(dead is null || !dead.alive);
     foreach (survivor; ambush[1 .. $])
@@ -2708,12 +2708,12 @@ unittest
     auto survivor = whelps[1];
     const defeated = whelps[0].guid, survivorGuid = survivor.guid;
     d.kill(whelps[0]);
-    d.hit(survivor, survivor.values.get!UNIT_FIELD_HEALTH / 4);
+    d.hit(survivor, survivor.values.health / 4);
     d.run(2100.msecs);
-    const woundedHealth = survivor.values.get!UNIT_FIELD_HEALTH;
+    const woundedHealth = survivor.values.health;
     d.restartAfterCrash();
     survivor = d.map.creatureAt(survivorGuid);
-    assert(survivor !is null && survivor.alive && survivor.values.get!UNIT_FIELD_HEALTH == woundedHealth);
+    assert(survivor !is null && survivor.alive && survivor.values.health == woundedHealth);
     auto dead = d.map.creatureAt(defeated);
     assert(dead is null || !dead.alive, "the defeated whelp stays gone");
     assert(d.saved!BlackrockSpire.stadiumWave == 1);
@@ -2849,13 +2849,13 @@ unittest
     auto firstDemon = d.find(imp);
     assert(firstDemon !is null && firstDemon.alive);
     const demonGuid = firstDemon.guid;
-    d.hit(firstDemon, firstDemon.values.get!UNIT_FIELD_HEALTH / 4);
+    d.hit(firstDemon, firstDemon.values.health / 4);
     d.run(2100.msecs);
-    const health = firstDemon.values.get!UNIT_FIELD_HEALTH;
+    const health = firstDemon.values.health;
     const waveSize = d.all(imp).length + d.all(guard).length;
     d.restartAfterCrash();
     firstDemon = d.map.creatureAt(demonGuid);
-    assert(firstDemon !is null && firstDemon.values.get!UNIT_FIELD_HEALTH == health);
+    assert(firstDemon !is null && firstDemon.values.health == health);
     assert(d.loadedObject(bell).guid == bellGuid && d.loadedObject(circle).guid == circleGuid);
     assert(d.all(imp).length + d.all(guard).length == waveSize, "the saved wave is not spawned again");
 
@@ -2905,16 +2905,16 @@ unittest
     d.pull(observer);
     d.hurtTo(observer, 70);
     d.run(3.seconds); // the fight's snapshot is written every two seconds
-    const health = observer.values.get!UNIT_FIELD_HEALTH;
+    const health = observer.values.health;
     d.restartAfterCrash();
     auto back = d.find(chorush);
     assert(back !is null && back.guid == guid, "the same Cho'Rush comes back from his fight");
-    assert(back.values.get!UNIT_FIELD_HEALTH < back.values.get!UNIT_FIELD_MAXHEALTH
-        && back.values.get!UNIT_FIELD_HEALTH >= health, "hurt as he was");
+    assert(back.values.health < back.values.maxHealth
+        && back.values.health >= health, "hurt as he was");
     d.kill(d.spawned(king, 0, 25));
     d.run(1.seconds);
     back = d.find(chorush);
-    assert(back !is null && back.values.get!UNIT_FIELD_FACTIONTEMPLATE == factionFriendly,
+    assert(back !is null && back.values.factionTemplate == factionFriendly,
         "the King's death makes the restored Cho'Rush friendly\n" ~ d.story);
 }
 
@@ -3016,7 +3016,7 @@ unittest
             assert(!(d.find(mizzle).values.get!UNIT_NPC_FLAGS & 1), "Mizzle removed gossip while preparing the chest");
             d.handoff(); // after disabling gossip, before the delayed step enables it again
             herald = d.find(mizzle);
-            assert(d.runUntil(() => (herald.values.get!UNIT_NPC_FLAGS & 1) != 0, 800.msecs),
+            assert(d.runUntil(() => herald.values.hasAnyFlag!UNIT_NPC_FLAGS(1), 800.msecs),
                 "the remaining delay survives without replaying completed steps");
         }
         assert(d.runUntil(() => d.loadedObject(tribute) !is null, 5.seconds),

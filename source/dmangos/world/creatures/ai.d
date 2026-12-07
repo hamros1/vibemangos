@@ -201,8 +201,8 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
     /// Whether it has anything to do in the tick: a fight, the way home, or health to get back.
     @property bool active() const
     {
-        return inCombat_ || evadingHome || despawnTimer > 0 || me.values.get!UNIT_FIELD_HEALTH < me.values.get!UNIT_FIELD_MAXHEALTH
-            || me.values.get!UNIT_FIELD_POWER1 < me.values.get!UNIT_FIELD_MAXPOWER1 || castingNow || fleeTimer > 0 || (script !is null && script.wantsTicks) || behaviourBusy || me.petOwner != 0
+        return inCombat_ || evadingHome || despawnTimer > 0 || me.values.health < me.values.maxHealth
+            || me.values.mana < me.values.maxMana || castingNow || fleeTimer > 0 || (script !is null && script.wantsTicks) || behaviourBusy || me.petOwner != 0
             || persistentAreas_.length || totems_.length;
     }
 
@@ -246,19 +246,19 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
      * aggressive creature that may attack it on sight attacks it if it is within its aggro radius
      * and line of sight.
      */
-    void moveInLineOfSight(UnitRef who, Map world)
+    void moveInLineOfSight(UnitRef who, Map map)
     {
-        world_ = world;
+        world_ = map;
         if (behaviour && me.alive)
             unitInSight(who); // Eastern Kingdoms scripts
-        scriptSaw(who, world);
+        scriptSaw(who, map);
         // In a dungeon a fighting creature still notices those coming near: they join its fight (CMaNGOS's
         // `DetectOrAttack`, `EngageInCombatWith`). Elsewhere it has eyes only for its victim.
         if (react != ReactState.aggressive || (victim && !inDungeon) || evadingHome || !me.alive || me.petOwner)
             return;
         if (me.factionTemplate !is null && isNeutralToAll(*me.factionTemplate))
             return;
-        if (me.values.get!UNIT_FIELD_FLAGS & (UnitFlags.spawning | UnitFlags.uninteractible)) // cannot start a fight
+        if (me.values.hasAnyFlag!UNIT_FIELD_FLAGS((UnitFlags.spawning | UnitFlags.uninteractible))) // cannot start a fight
             return;
         const target = who.fighter;
         if (!target.alive || who.untouchable)
@@ -273,7 +273,7 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
             dz = me.position.z - target.position.z;
         if (dx * dx + dy * dy + dz * dz > radius * radius)
             return;
-        if (!world.inLineOfSight(me.position, target.position) || !world.sharePhase(me.guid, who.combatGuid))
+        if (!map.inLineOfSight(me.position, target.position) || !map.sharePhase(me.guid, who.combatGuid))
             return;
         // An invisible one (a Lesser Invisibility potion) only if it sees through it.
         if (target.invisible)
@@ -298,7 +298,7 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
             }
         }
         if (!inCombat_)
-            attackStart(who, world);
+            attackStart(who, map);
         else if ((who.combatGuid in threat) is null)
             addThreat(who, 0);
     }
@@ -316,15 +316,15 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
     }
 
     /// Hit (or swung at) by `attacker`; it fights back if it is not fighting yet.
-    void attackedBy(UnitRef attacker, Map world)
+    void attackedBy(UnitRef attacker, Map map)
     {
-        world_ = world;
+        world_ = map;
         if (me.petOwner)
-            return petAssist(attacker, world);
+            return petAssist(attacker, map);
         if (!me.alive || evadingHome)
             return;
         if (!inCombat_ && !victim)
-            attackStart(attacker, world);
+            attackStart(attacker, map);
         else
             addThreat(attacker, 0);
     }
@@ -341,14 +341,14 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
         reportDamage(attacker.combatGuid, damage);
     }
 
-    package(dmangos.world) void remoteDamageTaken(ulong attacker, uint damage, float threatFactor, Map world)
+    package(dmangos.world) void remoteDamageTaken(ulong attacker, uint damage, float threatFactor, Map map)
     {
         if (!me.alive || evadingHome || me.petOwner)
             return;
-        world_ = world;
+        world_ = map;
         if (!inCombat_ && react != ReactState.passive)
         {
-            enterCombat(world);
+            enterCombat(map);
             if (script !is null)
                 script.combatStarted(this, attacker);
             raiseScript(EnteredCombat(EntityRef(attacker)));
@@ -366,7 +366,7 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
         if (behaviour)
         {
             // Told before the damage is taken: its health from now to after it.
-            const maximum = me.values.get!UNIT_FIELD_MAXHEALTH, health = me.values.get!UNIT_FIELD_HEALTH;
+            const maximum = me.values.maxHealth, health = me.values.health;
             const after = health > damage ? health - damage : 0;
             const percent = (uint h) => cast(ubyte)(maximum ? (ulong(h) * 100 + maximum - 1) / maximum : 0);
             raiseScript(Damaged(EntityRef(attacker), damage, percent(health), percent(after)));
@@ -376,35 +376,35 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
     private bool runningDeathEvent;
 
     /// It died: it fights nobody any more.
-    void died(Map world)
+    void died(Map map)
     {
         runningDeathEvent = true;
         scope (exit) runningDeathEvent = false;
-        world_ = world;
-        if (auto map = cast(imported!"dmangos.world.core.map".Map) world)
+        world_ = map;
+        if (map !is null)
             map.trackCreatureCombat(me, false);
-        if (world !is null)
+        if (map !is null)
             interruptCast();
         casting_ = nextSwing = null;
         fleeTimer = 0;
         critterFleeing = false;
-        if (script !is null && world !is null)
+        if (script !is null && map !is null)
             script.died(this, victim);
-        if (world !is null)
+        if (map !is null)
             raiseScript(Died(EntityRef(victim)));
         // Its summoner's script hears of it.
-        if (world !is null && me.summon.summoner)
-            if (auto summoner = world.creatureAt(me.summon.summoner))
+        if (map !is null && me.summon.summoner)
+            if (auto summoner = map.creatureAt(me.summon.summoner))
                 if (summoner.ai !is null)
-                    summoner.ai.summonedDied(world, EntityRef(me.guid), EntityRef(victim));
+                    summoner.ai.summonedDied(map, EntityRef(me.guid), EntityRef(victim));
         foreach (guid, _; threat)
-            notifyRemoved(guid, world);
+            notifyRemoved(guid, map);
         threat = null;
         remoteThreat = null;
-        showThreat(world);
+        showThreat(map);
         // Its swing stops, as everyone watching is told (CMaNGOS's `CombatStop` for the dead).
-        if (meleeAttacking && world !is null)
-            world.sendToObservers(me.guid, attackStopPacket(me.guid, victim, true));
+        if (meleeAttacking && map !is null)
+            map.sendToObservers(me.guid, attackStopPacket(me.guid, victim, true));
         victim = 0;
         meleeAttacking = false;
         inCombat_ = evadingHome = false;
@@ -418,20 +418,20 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
      * The creature's AI tick: the combat timers and leash, `updateAI` (choosing its victim,
      * evading when there is none, chasing, swinging), and regeneration out of combat.
      */
-    void update(Map world, int diff)
+    void update(Map map, int diff)
     {
         if (!me.alive)
             return;
-        world_ = world;
+        world_ = map;
         // A forced despawn: gone, to come back after its respawn time.
         if (despawnTimer > 0 && (despawnTimer -= diff) <= 0)
         {
             despawnTimer = 0;
-            world.linked(me, LinkEvent.despawn, 0); // its pack's that go with it go too
-            return world.corpseExpired(me);
+            map.linked(me, LinkEvent.despawn, 0); // its pack's that go with it go too
+            return map.corpseExpired(me);
         }
         if (me.petOwner)
-            return petUpdate(world, diff);
+            return petUpdate(map, diff);
         restoringThreat = restoringThreat > diff ? restoringThreat - diff : 0;
         attackTimer = attackTimer > diff ? attackTimer - diff : 0;
         offAttackTimer = offAttackTimer > diff ? offAttackTimer - diff : 0;
@@ -452,17 +452,17 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
         }
         if (evadingHome)
         {
-            if (me.spline.finalized && (!evadingAcrossShore || !launchEvadePath(world)))
-                reachedHome(world);
+            if (me.spline.finalized && (!evadingAcrossShore || !launchEvadePath(map)))
+                reachedHome(map);
         }
         else if (inCombat_)
         {
-            updateCombatManager(world, diff);
+            updateCombatManager(map, diff);
             // Curse of Recklessness (`PREVENTS_FLEEING`) holds it in the fight through a fear (`HandlePreventFleeing`).
             const feared = me.auras.feared;
             const confused = me.auras.has(AuraType.modConfuse);
             if (!me.auras.has(AuraType.modStun) && fleeTimer <= 0 && !feared && !confused)
-                spellListTick(world, diff);
+                spellListTick(map, diff);
             if (inCombat_ && (feared || confused))
                 updateControlledWalk(feared);
             else
@@ -471,26 +471,26 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
                 if (inCombat_ && fleeTimer > 0)
                     updateFleeing(diff);
                 else if (inCombat_ && !me.auras.has(AuraType.modStun)) // stunned, it does nothing
-                    updateAI(world);
+                    updateAI(map);
             }
             if (inCombat_)
-                updateReachability(world, diff);
+                updateReachability(map, diff);
             if (inCombat_ && assistanceTimer > 0)
             {
                 assistanceTimer -= diff;
                 if (assistanceTimer <= 0)
-                    deliverAssistance(world);
+                    deliverAssistance(map);
             }
             helpCheckTimer -= diff;
             if (inCombat_ && helpCheckTimer <= 0)
             {
                 helpCheckTimer = 1000;
-                checkForHelp(world);
+                checkForHelp(map);
             }
         }
         if (manaUsedAgo < int.max - diff)
             manaUsedAgo += diff;
-        regenerate(world, diff);
+        regenerate(map, diff);
     }
 
     /// Its threat list (`.debug threatList`): who it fights, and how much.
@@ -573,32 +573,32 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
     }
 
     /// The world it acts in, for a script that drives it before it ticks.
-    void bind(Map world)
+    void bind(Map map)
     {
-        world_ = world;
+        world_ = map;
     }
 
     /// A linked creature brings it into a fight with `who`: it attacks, or (fighting already) counts it as a threat.
-    void joinLinkedFight(UnitRef who, Map world)
+    void joinLinkedFight(UnitRef who, Map map)
     {
         if (inCombat_)
             addThreat(who, 0);
         else
-            attackStart(who, world);
+            attackStart(who, map);
     }
 
     /// A linked creature evades: it does too, if it fights.
-    void evadeWithLinked(Map world)
+    void evadeWithLinked(Map map)
     {
         if (inCombat_)
-            enterEvadeMode(world);
+            enterEvadeMode(map);
     }
 
 private:
     /// How the relations see it.
     @property Relating relating() const
     {
-        Relating r = Relating(me.values.get!UNIT_FIELD_FLAGS, me.factionTemplate, false, 0, 0, me.alive);
+        Relating r = Relating(me.values.unitFlags, me.factionTemplate, false, 0, 0, me.alive);
         r.controller = me.meleeController;
         r.playerOwned = r.controller != 0;
         r.playerFlags = me.controllerPlayerFlags;
@@ -647,15 +647,15 @@ private:
      * permanently" (docs/research/rules-followup.md, 4): with its target at 100 and another at 109, the taunter gets
      * 100, not 109. Its taunt aura, if any, then holds it there (`tauntedBy`). With no target, the highest threat.
      */
-    public void taunt(UnitRef who, Map world)
+    public void taunt(UnitRef who, Map map)
     {
         if (!me.alive || evadingHome || me.petOwner)
             return;
-        world_ = world;
+        world_ = map;
         const aggro = currentVictim && (currentVictim in threat) !is null ? threatOf(currentVictim) : highestThreat();
         const own = threatOf(who.combatGuid);
         addThreat(who, aggro > own ? aggro - own : 0);
-        attackStart(who, world);
+        attackStart(who, map);
     }
 
     /**
@@ -675,42 +675,42 @@ private:
      * player, which deletes its hostile references): out of the threat list, told so; with nobody left
      * it evades at its next update.
      */
-    public void forget(ulong guid, Map world)
+    public void forget(ulong guid, Map map)
     {
         if ((guid in threat) is null)
             return;
         threat.remove(guid);
         suppressed.remove(guid);
-        notifyRemoved(guid, world);
+        notifyRemoved(guid, map);
         if (victim == guid && threat.length)
         {
-            world_ = world;
-            if (auto next = world.unit(selectNextVictim(world)))
-                attackStart(next, world);
+            world_ = map;
+            if (auto next = map.unit(selectNextVictim(map)))
+                attackStart(next, map);
         }
-        world.wake(me.guid);
+        map.wake(me.guid);
     }
 
     /**
      * Distracted (`SPELL_EFFECT_DISTRACT`: Distract): out of combat and able to react, it stops where it
      * is, faces `at`, and stands so for `ms` before it moves as it did (CMaNGOS's `MoveDistract`).
      */
-    public void distract(Position at, int ms, Map world)
+    public void distract(Position at, int ms, Map map)
     {
         import dmangos.vmap.math : Vector3;
         import dmangos.world.creatures.motion : DistractMovement;
 
         if (!me.alive || inCombat_ || evadingHome || me.petOwner || me.immobilized || ms <= 0)
             return;
-        world_ = world;
-        stopMoving(me, world);
+        world_ = map;
+        stopMoving(me, map);
         const facing = angleTo(me.position, at);
         const p = me.position;
-        launch(me, world, [Vector3(p.x, p.y, p.z), Vector3(p.x, p.y, p.z)], true, facing);
+        launch(me, map, [Vector3(p.x, p.y, p.z), Vector3(p.x, p.y, p.z)], true, facing);
         me.movement.position.orientation = facing;
         auto after = cast(DistractMovement) me.generator;
         me.generator = new DistractMovement(ms, after !is null ? after.after : me.generator);
-        world.wake(me.guid);
+        map.wake(me.guid);
     }
 
     /**
@@ -765,26 +765,26 @@ private:
     private bool[ulong] remoteThreat;
 
     /// Forgets everyone it fought, each told it no longer threatens them (a beast tamed, gone from the world).
-    package(dmangos.world) void dropThreat(Map world)
+    package(dmangos.world) void dropThreat(Map map)
     {
         foreach (guid, _; threat)
-            notifyRemoved(guid, world);
+            notifyRemoved(guid, map);
         threat = null;
         remoteThreat = null;
-        showThreat(world);
+        showThreat(map);
     }
 
-    void notifyRemoved(ulong guid, Map world)
+    void notifyRemoved(ulong guid, Map map)
     {
-        if (world !is null)
-            if (auto who = world.unit(guid))
+        if (map !is null)
+            if (auto who = map.unit(guid))
                 who.threatRemoved(me.guid);
     }
 
     /**
      * Attacks `who`, enters combat with it, and chases it.
      */
-    void attackStart(UnitRef who, Map world)
+    void attackStart(UnitRef who, Map map)
     {
         if (react == ReactState.passive || !me.alive)
             return;
@@ -792,22 +792,22 @@ private:
         if (victim == guid)
             return;
         if (victim)
-            meleeStop(world);
+            meleeStop(map);
         victim = guid;
         me.values.set!UNIT_FIELD_TARGET(guid);
         if (!meleeAttacking)
         {
             meleeAttacking = true;
-            world.sendToObservers(me.guid, attackStartPacket(me.guid, guid));
+            map.sendToObservers(me.guid, attackStartPacket(me.guid, guid));
         }
-        world.sendToObservers(me.guid, imported!"dmangos.protocol.combat".aiReaction(me.guid, aiReactionHostile));
+        map.sendToObservers(me.guid, imported!"dmangos.protocol.combat".aiReaction(me.guid, aiReactionHostile));
         addThreat(who, 0);
         if (!inCombat_)
         {
-            enterCombat(world);
+            enterCombat(map);
             helpCheckTimer = 2000; // ms before it first looks for allies to pull in
-            callAssistance(who, world);
-            world_ = world;
+            callAssistance(who, map);
+            world_ = map;
             if (script !is null)
                 script.combatStarted(this, guid);
             raiseScript(EnteredCombat(EntityRef(guid)));
@@ -818,10 +818,10 @@ private:
             if ((me.template_.extraFlags & CreatureExtraFlag.aggroZone) && inDungeon && inCombat_
                     && (who.kind == UnitKind.player || who.relating.playerOwned))
                 scriptZoneCombatPulse();
-            world.linked(me, LinkEvent.aggro, guid); // its pack joins in
+            map.linked(me, LinkEvent.aggro, guid); // its pack joins in
         }
-        world.flushCreature(me);
-        world.wake(me.guid);
+        map.flushCreature(me);
+        map.wake(me.guid);
     }
 
     // -----------------------------------------------------------------------
@@ -833,18 +833,18 @@ private:
      * the allies near it (`CallForHelp` yards, or 5) that may join are told, and join in after a
      * moment and a half.
      */
-    void callAssistance(UnitRef enemy, Map world)
+    void callAssistance(UnitRef enemy, Map map)
     {
         if (calledAssistance || !canCallForAssistance)
             return;
         calledAssistance = true;
         const radius = me.template_.callForHelp ? float(me.template_.callForHelp) : assistanceRadius;
         Creature[] receivers;
-        foreach (other; world.creaturesNear(me.position, radius))
+        foreach (other; map.creaturesNear(me.position, radius))
             if (other !is me && other.ai !is null && other.ai.canAssistAgainst(me, enemy)
-                && world.inLineOfSight(me.position, other.position))
+                && map.inLineOfSight(me.position, other.position))
                 receivers ~= other;
-        if (receivers.length == 0 && !world.mayAskRemoteAssistance())
+        if (receivers.length == 0 && !map.mayAskRemoteAssistance())
             return;
         assistanceReceivers = receivers;
         assistanceEnemy = enemy.combatGuid;
@@ -866,7 +866,7 @@ private:
     {
         if (!me.alive || evadingHome || react != ReactState.aggressive)
             return false;
-        if (me.values.get!UNIT_FIELD_FLAGS & (UnitFlags.spawning | UnitFlags.uninteractible | UnitFlags.immuneToNpc))
+        if (me.values.hasAnyFlag!UNIT_FIELD_FLAGS((UnitFlags.spawning | UnitFlags.uninteractible | UnitFlags.immuneToNpc)))
             return false;
         const self = relating, target = enemy.relating;
         if (!enemy.alive || enemy.untouchable || !canAttack(self, target, me.client))
@@ -878,7 +878,7 @@ private:
             return false;
         if (instanceable)
             return victim != enemy.combatGuid;
-        if (inCombat_ || who.values.get!UNIT_FIELD_FLAGS & UnitFlags.uninteractible)
+        if (inCombat_ || who.values.unitFlags & UnitFlags.uninteractible)
             return false;
         if (reactionTo(self, ally, me.client) < ReputationRank.friendly)
             return false;
@@ -905,9 +905,9 @@ private:
     }
 
     /// The help called for arrives: each ally still free to come, and whose faction answers, attacks.
-    void deliverAssistance(Map world)
+    void deliverAssistance(Map map)
     {
-        auto enemy = world.unit(assistanceEnemy);
+        auto enemy = map.unit(assistanceEnemy);
         auto receivers = assistanceReceivers;
         assistanceReceivers = null;
         if (!enemy)
@@ -917,59 +917,59 @@ private:
             {
                 other.ai.calledAssistance = true; // it does not call others in turn
                 if (other.ai.answersCallsForHelp)
-                    other.ai.joinFightAgainst(enemy, world);
+                    other.ai.joinFightAgainst(enemy, map);
             }
         const radius = me.template_.callForHelp ? float(me.template_.callForHelp) : assistanceRadius;
-        world.askRemoteAssistance(me, enemy, radius);
+        map.askRemoteAssistance(me, enemy, radius);
     }
 
     /// A borrowed creature answers once the caller and enemy are authoritative on this map.
-    package(dmangos.world) void answerRemoteAssistance(Creature caller, UnitRef enemy, Map world)
+    package(dmangos.world) void answerRemoteAssistance(Creature caller, UnitRef enemy, Map map)
     {
         if (enemy && caller !is null && caller.ai !is null && caller.ai.inCombat && caller.ai.currentVictim == enemy.combatGuid
-            && canAssistAgainst(caller, enemy) && answersCallsForHelp && world.inLineOfSight(me.position, caller.position))
+            && canAssistAgainst(caller, enemy) && answersCallsForHelp && map.inLineOfSight(me.position, caller.position))
         {
             calledAssistance = true;
-            joinFightAgainst(enemy, world);
+            joinFightAgainst(enemy, map);
         }
     }
 
     /// Attacks `enemy`, or (fighting already, in a dungeon) adds it to those it fights.
-    void joinFightAgainst(UnitRef enemy, Map world)
+    void joinFightAgainst(UnitRef enemy, Map map)
     {
         if (inCombat_)
             addThreat(enemy, 0);
         else
-            attackStart(enemy, world);
+            attackStart(enemy, map);
     }
 
     /**
      * Pulling in help: a fighting creature that comes within 5 yards of an
      * ally free to help (and seen by it) pulls it into the fight against its victim.
      */
-    void checkForHelp(Map world)
+    void checkForHelp(Map map)
     {
         if (!victim || !canCallForAssistance)
             return;
-        auto enemy = world.unit(victim);
+        auto enemy = map.unit(victim);
         if (!enemy)
             return;
-        foreach (other; world.creaturesNear(me.position, checkForHelpRadius))
+        foreach (other; map.creaturesNear(me.position, checkForHelpRadius))
             if (other !is me && other.ai !is null && other.ai.canCallForAssistance && !other.ai.inCombat
-                && other.ai.canAssistAgainst(me, enemy) && world.inLineOfSight(other.position, me.position))
-                other.ai.attackStart(enemy, world);
+                && other.ai.canAssistAgainst(me, enemy) && map.inLineOfSight(other.position, me.position))
+                other.ai.attackStart(enemy, map);
     }
 
     /// Combat starts where it stands; its way of moving waits until it is home.
-    void enterCombat(Map world)
+    void enterCombat(Map map)
     {
         inCombat_ = true;
-        if (auto map = remoteMeleeMap(world))
-            map.trackCreatureCombat(me, true);
+        if (auto meleeMap = remoteMeleeMap(map))
+            meleeMap.trackCreatureCombat(me, true);
         combatStart = me.position;
         triggerCombatTimer();
         combatTick = combatManagerTick;
-        me.values.set!UNIT_FIELD_FLAGS(me.values.get!UNIT_FIELD_FLAGS | UnitFlags.inCombat);
+        me.values.addFlags!UNIT_FIELD_FLAGS(UnitFlags.inCombat);
         if (outOfCombat is null)
         {
             import dmangos.world.creatures.motion : DistractMovement;
@@ -978,7 +978,7 @@ private:
             outOfCombat = distracted !is null ? distracted.after : me.generator;
         }
         me.generator = idleMovement();
-        stopMoving(me, world);
+        stopMoving(me, map);
     }
 
     /// Its pursuit time again, from where it is: by its level (`pursuitTime`), not the template's `Pursuit`,
@@ -990,12 +990,12 @@ private:
     }
 
     /// Stops swinging.
-    void meleeStop(Map world)
+    void meleeStop(Map map)
     {
         if (meleeAttacking)
         {
             meleeAttacking = false;
-            world.sendToObservers(me.guid, attackStopPacket(me.guid, victim, !me.alive));
+            map.sendToObservers(me.guid, attackStopPacket(me.guid, victim, !me.alive));
         }
     }
 
@@ -1004,28 +1004,28 @@ private:
      * where the timer last started has got away; past its template's leash distance from where the
      * fight began, it gives up whatever the timer says.
      */
-    void updateCombatManager(Map world, int diff)
+    void updateCombatManager(Map map, int diff)
     {
         combatTimer = combatTimer > diff ? combatTimer - diff : 0;
         combatTick += diff;
         if (combatTick < combatManagerTick)
             return;
         combatTick -= combatManagerTick;
-        showThreat(world);
+        showThreat(map);
         // The pursuit time is not looked at in dungeons (CMaNGOS: "disabled in instances").
         if (combatTimer == 0 && victim && !inDungeon)
-            if (auto target = combatTarget(world, victim))
+            if (auto target = combatTarget(map, victim))
             {
                 const at = target.position;
                 const dx = at.x - lastRefresh.x, dy = at.y - lastRefresh.y;
                 if (dx * dx + dy * dy > leashRadius * leashRadius)
-                    return enterEvadeMode(world);
+                    return enterEvadeMode(map);
             }
         if (me.template_.leash)
         {
             const dx = me.position.x - combatStart.x, dy = me.position.y - combatStart.y;
             if (dx * dx + dy * dy > float(me.template_.leash) ^^ 2)
-                return enterEvadeMode(world);
+                return enterEvadeMode(map);
         }
     }
 
@@ -1038,7 +1038,7 @@ private:
      * evades every attack; after 10 s it goes home if the victim was its only enemy, and otherwise
      * leaves that one be and turns to another. Reachable again, it fights on.
      */
-    void updateReachability(Map world, int diff)
+    void updateReachability(Map map, int diff)
     {
         if (!combatMovement_ || !victim || victimReachable)
         {
@@ -1055,7 +1055,7 @@ private:
             return;
         unreachableTimer = 0;
         if (threat.length <= 1)
-            return enterEvadeMode(world);
+            return enterEvadeMode(map);
         suppressed[victim] = true;
         victimReachable = true; // the next victim's way is looked at afresh
     }
@@ -1064,14 +1064,14 @@ private:
      * Its fight each tick: choosing its victim (the threat list without those gone, dead or no longer
      * to be attacked; evading if nobody is left), then chasing and swinging when ready.
      */
-    void updateAI(Map world)
+    void updateAI(Map map)
     {
-        const canSwingRemotely = remoteMeleeMap(world) !is null;
+        const canSwingRemotely = remoteMeleeMap(map) !is null;
         const waitsForTargetHandoff = canSwingRemotely && (me.guardianOwner || nextSwing !is null);
         ulong[] gone;
         foreach (guid, _; threat)
         {
-            auto who = world.unit(guid);
+            auto who = map.unit(guid);
             if (who)
             {
                 if (remoteThreat.remove(guid))
@@ -1081,9 +1081,9 @@ private:
             }
             else if ((canSwingRemotely || guid in remoteThreat) && (victim || combatTimer > 0 || restoringThreat))
             {
-                if (auto copy = meleeReplica(world, guid))
+                if (auto copy = meleeReplica(map, guid))
                 {
-                    auto target = UnitRef.observed(copy, cast(imported!"dmangos.world.core.map".Map) world);
+                    auto target = UnitRef.observed(copy, cast(imported!"dmangos.world.core.map".Map) map);
                     if (target.alive && canAttack(relating, target.combatRelations(me.client), me.client))
                     {
                         remoteThreat[guid] = true;
@@ -1099,28 +1099,28 @@ private:
         {
             threat.remove(guid);
             remoteThreat.remove(guid);
-            notifyRemoved(guid, world);
+            notifyRemoved(guid, map);
         }
         if (threat.length == 0)
-            return enterEvadeMode(world);
-        auto target = combatTarget(world, selectNextVictim(world));
+            return enterEvadeMode(map);
+        auto target = combatTarget(map, selectNextVictim(map));
         if (!target)
         {
             if (waitsForTargetHandoff && restoringThreat)
                 return;
             if (victim)
             {
-                meleeStop(world);
+                meleeStop(map);
                 victim = 0;
                 me.values.set!UNIT_FIELD_TARGET(0UL);
-                stopMoving(me, world);
+                stopMoving(me, map);
             }
             return;
         }
         if (waitsForTargetHandoff)
             restoringThreat = combatHandoffGraceMs;
         if (target.combatGuid != victim)
-            attackStart(target, world);
+            attackStart(target, map);
         if (castingNow)
         {
             // Casting: it stands, facing its target.
@@ -1129,25 +1129,21 @@ private:
                 me.movement.position.orientation = angleTo(me.position, facing.position);
             return;
         }
-        chase(target, world);
-        meleeAttackIfReady(target, world);
+        chase(target, map);
+        meleeAttackIfReady(target, map);
     }
 
-    private imported!"dmangos.world.core.map".Map remoteMeleeMap(Map world)
+    private Map remoteMeleeMap(Map map)
     {
-        import dmangos.world.core.map : Map;
-
-        auto map = world;
         return map !is null && map.swingsRemotely
             && (!relating.playerControlled || (me.meleeController && meleeEnabled)) ? map : null;
     }
 
-    private imported!"dmangos.world.cluster.replication".Replica meleeReplica(Map world, ulong guid)
+    private imported!"dmangos.world.cluster.replication".Replica meleeReplica(Map map, ulong guid)
     {
-        import dmangos.world.core.map : Map;
         import dmangos.world.cluster.replication : Replica;
 
-        if (auto map = world)
+        if (map !is null)
             if (auto copy = cast(Replica) map.findObject(guid))
                 if (copy.fields.type == TypeId.player
                     || copy.fields.type == TypeId.unit && (copy.meleeController || me.meleeController))
@@ -1155,14 +1151,14 @@ private:
         return null;
     }
 
-    package(dmangos.world) UnitRef combatTarget(Map world, ulong guid)
+    package(dmangos.world) UnitRef combatTarget(Map map, ulong guid)
     {
-        auto local = world.unit(guid);
+        auto local = map.unit(guid);
         if (local || !guid)
             return local;
-        if (auto map = remoteMeleeMap(world))
-            if (auto copy = meleeReplica(world, guid))
-                return UnitRef.observed(copy, map);
+        if (auto meleeMap = remoteMeleeMap(map))
+            if (auto copy = meleeReplica(map, guid))
+                return UnitRef.observed(copy, meleeMap);
         return UnitRef.init;
     }
 
@@ -1170,7 +1166,7 @@ private:
      * The next victim: the most hated, but the current victim keeps its place
      * unless another has more than 110% of its threat in melee reach, or 130% anywhere.
      */
-    ulong selectNextVictim(Map world)
+    ulong selectNextVictim(Map map)
     {
         import std.algorithm.sorting : sort;
 
@@ -1178,7 +1174,7 @@ private:
         if (const taunter = tauntedBy())
             return taunter;
         ulong[] order;
-        const canSwingRemotely = remoteMeleeMap(world) !is null;
+        const canSwingRemotely = remoteMeleeMap(map) !is null;
         foreach (guid, _; threat)
             if (guid !in remoteThreat || canSwingRemotely)
                 order ~= guid;
@@ -1205,7 +1201,7 @@ private:
             const t = threat[guid];
             if (t <= 1.1f * *current)
                 return victim;
-            auto who = combatTarget(world, guid);
+            auto who = combatTarget(map, guid);
             const inMelee = cast(bool) who && canReachWithMelee(self, who.fighter);
             if (t > 1.3f * *current || (t > 1.1f * *current && inMelee))
                 return guid;
@@ -1217,13 +1213,13 @@ private:
      * Chasing: runs to its target until it can reach it, setting off again when the
      * target has moved on, and faces it.
      */
-    void chase(UnitRef target, Map world)
+    void chase(UnitRef target, Map map)
     {
         import std.algorithm.comparison : min;
 
         const canSwim = me.canSwim && !me.flyingMovement;
         const waterOnly = me.waterOnly;
-        me.refreshSwimming(world);
+        me.refreshSwimming(map);
         const self = me.fighter, other = target.fighter;
         me.movement.position.orientation = angleTo(me.position, other.position);
         if (!combatMovement_)
@@ -1231,17 +1227,17 @@ private:
         // Ranged mode, or its script's distance (`ACTION_T_RANGED_MOVEMENT`): near enough, it stays (`m_attackDistance`).
         const keep = rangedMode_ ? chaseDistance_ : attackDistance_;
         if (keep > 0 && moved(me.position, other.position, self.swimming) <= keep
-            && world.inLineOfSight(me.position, other.position))
+            && map.inLineOfSight(me.position, other.position))
         {
             if (!me.spline.finalized)
-                stopMoving(me, world);
+                stopMoving(me, map);
             return;
         }
         if (canReachWithMelee(self, other))
         {
             victimReachable = true;
             if (!me.spline.finalized && moved(chasedTo, other.position, self.swimming) > 0.5f)
-                stopMoving(me, world);
+                stopMoving(me, map);
             return;
         }
         if (!me.spline.finalized && moved(chasedTo, other.position, self.swimming) < 1)
@@ -1258,31 +1254,31 @@ private:
         if (canSwim)
         {
             Vector3 submerged;
-            underwater = world.swimmingTarget(destination, me.collisionHeight, submerged)
-                || world.swimmingTarget(Vector3(other.position.x, other.position.y, other.position.z),
+            underwater = map.swimmingTarget(destination, me.collisionHeight, submerged)
+                || map.swimmingTarget(Vector3(other.position.x, other.position.y, other.position.z),
                     me.collisionHeight, submerged);
             if (underwater)
                 destination = submerged;
         }
         if (waterOnly && !(self.swimming && underwater))
         {
-            stopMoving(me, world);
+            stopMoving(me, map);
             victimReachable = false;
             return;
         }
         if (!underwater)
         {
-            const ground = world.groundHeight(x, y, other.position.z + 2, false);
+            const ground = map.groundHeight(x, y, other.position.z + 2, false);
             if (ground > -100_000)
                 destination.z = ground;
         }
         chasedTo = other.position;
         if (canSwim && self.swimming != underwater)
         {
-            victimReachable = launchShoreLeg(me, world, destination, chaseWalking) > 0;
+            victimReachable = launchShoreLeg(me, map, destination, chaseWalking) > 0;
             return;
         }
-        const duration = launch(me, world, [Vector3.init, destination], chaseWalking, float.nan, true);
+        const duration = launch(me, map, [Vector3.init, destination], chaseWalking, float.nan, true);
         if (!duration && underwater && !me.immobilized)
         {
             victimReachable = false;
@@ -1312,7 +1308,7 @@ private:
      * (those of its threat list in melee reach with it as their target), 39 the yards from the creature, 44 the
      * enemies the creature itself fights (its threat list).
      */
-    package(dmangos.world.creatures) bool conditionVariable(Map world, UnitRef unit, uint variable, long tested, out long value)
+    package(dmangos.world.creatures) bool conditionVariable(Map map, UnitRef unit, uint variable, long tested, out long value)
     {
         import dmangos.world.objects.updatefields : UNIT_CHANNEL_SPELL;
 
@@ -1332,7 +1328,7 @@ private:
         case 37:
             if (unit.creature !is me)
                 return false;
-            value = meleeAttackers(world);
+            value = meleeAttackers(map);
             return true;
         case 39:
             const a = me.position, b = unit.position;
@@ -1348,14 +1344,14 @@ private:
     }
 
     /// Those of its threat list alive, in melee reach of it and with it as their target.
-    private uint meleeAttackers(Map world)
+    private uint meleeAttackers(Map map)
     {
         import dmangos.world.objects.updatefields : UNIT_FIELD_TARGET;
 
-        const mine = UnitRef.of(me, world).fighter;
+        const mine = UnitRef.of(me, map).fighter;
         uint n;
         foreach (guid; threat.byKey)
-            if (auto unit = world.unit(guid))
+            if (auto unit = map.unit(guid))
                 if (unit.alive && unit.fields !is null && unit.fields.get!UNIT_FIELD_TARGET == me.guid
                         && canReachWithMelee(unit.fighter, mine))
                     ++n;
@@ -1363,7 +1359,7 @@ private:
     }
 
     /// Whether its spell's enemy counts hold (`EnemyCount`): each the living enemies of its threat list meeting a test.
-    private bool enemiesHold(Map world, const ref SpellListEntry e)
+    private bool enemiesHold(Map map, const ref SpellListEntry e)
     {
         bool all = true, any, counted;
         foreach (ref count; e.enemies)
@@ -1372,8 +1368,8 @@ private:
                 continue;
             uint n;
             foreach (guid; threat.byKey)
-                if (auto unit = world.unit(guid))
-                    if (unit.alive && count.unit.holds((v, t, out x) => conditionVariable(world, unit, v, t, x)))
+                if (auto unit = map.unit(guid))
+                    if (unit.alive && count.unit.holds((v, t, out x) => conditionVariable(map, unit, v, t, x)))
                         ++n;
             const met = count.holds(n);
             counted = true;
@@ -1396,7 +1392,7 @@ private:
      * first, in order, else one by their probabilities; each at its target (`creature_spell_targeting`),
      * then again after its repeat time. A spell is used at all in a fight by its availability.
      */
-    private void spellListTick(Map world, int diff)
+    private void spellListTick(Map map, int diff)
     {
         import std.random : uniform;
 
@@ -1408,13 +1404,13 @@ private:
             return;
         int span(uint low, uint high)
         {
-            return cast(int)(high > low ? uniform!"[]"(low, high, world.random) : low);
+            return cast(int)(high > low ? uniform!"[]"(low, high, map.random) : low);
         }
         if (spellListTimers.length != list.length)
         {
             spellListTimers = new int[list.length];
             foreach (i, ref e; list)
-                spellListTimers[i] = e.availability >= 100 || uniform(0, 100, world.random) < e.availability
+                spellListTimers[i] = e.availability >= 100 || uniform(0, 100, map.random) < e.availability
                     ? span(e.initialMin, e.initialMax) : int.max;
             // A ranged main attack: it keeps its distance to cast it.
             foreach (ref e; list)
@@ -1436,10 +1432,10 @@ private:
         bool ready(size_t i, const ref SpellListEntry e)
         {
             return spellListTimers[i] <= 0
-                && (!e.worldStateExpression || lore.worldStateExpressionMet(world, e.worldStateExpression))
-                && e.self.holds((v, t, out x) => conditionVariable(world, UnitRef.of(me, world), v, t, x))
-                && e.target.holds((v, t, out x) => conditionVariable(world, world.unit(victim), v, t, x))
-                && enemiesHold(world, e);
+                && (!e.worldStateExpression || lore.worldStateExpressionMet(map, e.worldStateExpression))
+                && e.self.holds((v, t, out x) => conditionVariable(map, UnitRef.of(me, map), v, t, x))
+                && e.target.holds((v, t, out x) => conditionVariable(map, map.unit(victim), v, t, x))
+                && enemiesHold(map, e);
         }
 
         size_t pick = size_t.max;
@@ -1456,7 +1452,7 @@ private:
             }
         if (pick == size_t.max && total)
         {
-            uint roll = uniform(0, total, world.random);
+            uint roll = uniform(0, total, map.random);
             foreach (i, ref e; list)
                 if (e.probability && ready(i, e))
                 {
@@ -1472,7 +1468,7 @@ private:
             return;
         const e = list[pick];
         const spell = lore.spellInfo(e.spell);
-        const target = spellListTarget(e.targetId, world);
+        const target = spellListTarget(e.targetId, map);
         if (spell is null || target == 0)
         {
             spellListTimers[pick] = 1000; // no one to cast it at now: try again in a second
@@ -1481,17 +1477,17 @@ private:
         spellListTimers[pick] = castSpell(spell, target, 0) ? span(e.repeatMin, e.repeatMax) : 500;
     }
 
-    package(dmangos.world) bool testCombatSpell(Map world, const ref SpellListEntry row)
+    package(dmangos.world) bool testCombatSpell(Map map, const ref SpellListEntry row)
     {
         if (lore is null || !me.alive)
             return false;
-        world_ = world;
-        const target = spellListTarget(row.targetId, world);
+        world_ = map;
+        const target = spellListTarget(row.targetId, map);
         return target != 0 && castSpell(lore.spellInfo(row.spell), target, 0);
     }
 
     /// The target `creature_spell_targeting` row `id` names for it now; 0 if none.
-    private ulong spellListTarget(int id, Map world)
+    private ulong spellListTarget(int id, Map map)
     {
         import std.random : uniform;
 
@@ -1504,7 +1500,7 @@ private:
         case 7: // its victim, if not alone
             return threat.length > 1 ? victim : 0;
         case 4, 6: // a friend other than itself
-            foreach (c; world.creaturesNear(me.position, 30))
+            foreach (c; map.creaturesNear(me.position, 30))
                 if (c !is me && c.alive && !c.petOwner && c.factionTemplate is me.factionTemplate)
                     return c.guid;
             return 0;
@@ -1517,10 +1513,10 @@ private:
             float lowest = 101;
             void consider(Creature c)
             {
-                const most = c.values.get!UNIT_FIELD_MAXHEALTH;
+                const most = c.values.maxHealth;
                 if (!c.alive || most == 0)
                     return;
-                const pct = 100.0f * c.values.get!UNIT_FIELD_HEALTH / most;
+                const pct = 100.0f * c.values.health / most;
                 if (pct <= 100 - share && pct < lowest)
                 {
                     lowest = pct;
@@ -1529,7 +1525,7 @@ private:
             }
             if (withSelf[id - 200])
                 consider(me);
-            foreach (c; world.creaturesNear(me.position, 40))
+            foreach (c; map.creaturesNear(me.position, 40))
                 if (c !is me && !c.petOwner && c.factionTemplate is me.factionTemplate)
                     consider(c);
             return best;
@@ -1539,13 +1535,13 @@ private:
             const nonTank = id == 101 || id == 108 || id == 110 || id == 120;
             ulong[] players;
             foreach (guid, _; threat)
-                if (auto who = combatTarget(world, guid))
+                if (auto who = combatTarget(map, guid))
                     if ((who.kind == UnitKind.player || who.replica !is null && who.replica.fields.type == TypeId.player)
                         && who.alive && (!nonTank || guid != victim))
                         players ~= guid;
             if (players.length == 0)
                 return nonTank ? victim : 0;
-            return players[uniform(0, players.length, world.random)];
+            return players[uniform(0, players.length, map.random)];
         }
         }
     }
@@ -1573,12 +1569,12 @@ private:
      * (`Creature.hasOffhandWeapon`) the two keep 200 ms apart, as CMaNGOS's `UpdateMeleeAttackingState` keeps them
      * (`ATTACK_DISPLAY_DELAY`): a hand about to swing as the other does waits that long.
      */
-    void meleeAttackIfReady(UnitRef target, Map world)
+    void meleeAttackIfReady(UnitRef target, Map map)
     {
         import dmangos.world.combat : AttackType;
 
         enum displayDelay = 200;
-        if (!meleeAttacking || !meleeEnabled || (me.values.get!UNIT_FIELD_FLAGS & UnitFlags.pacified))
+        if (!meleeAttacking || !meleeEnabled || (me.values.unitFlags & UnitFlags.pacified))
             return;
         const offHand = me.hasOffhandWeapon;
         if (attackTimer && !(offHand && !offAttackTimer))
@@ -1599,7 +1595,7 @@ private:
             attackTimer = me.values.get!UNIT_FIELD_BASEATTACKTIME;
             if (!swingSpell(target))
             {
-                swing(target, world, AttackType.mainHand);
+                swing(target, map, AttackType.mainHand);
                 // The extra swings it is owed (Thrash, Sword Specialization: `SPELL_EFFECT_ADD_EXTRA_ATTACKS`), at
                 // once; they give no more of them (CMaNGOS's `DoExtraAttacks`).
                 for (; extraAttacks && target.alive && me.alive; --extraAttacks)
@@ -1607,7 +1603,7 @@ private:
                     extraSwing = true;
                     scope (exit)
                         extraSwing = false;
-                    swing(target, world, AttackType.mainHand);
+                    swing(target, map, AttackType.mainHand);
                 }
             }
         }
@@ -1616,7 +1612,7 @@ private:
             if (attackTimer < displayDelay)
                 attackTimer = displayDelay;
             offAttackTimer = me.values.get!UNIT_FIELD_BASEATTACKTIME(1);
-            swing(target, world, AttackType.offHand);
+            swing(target, map, AttackType.offHand);
         }
     }
 
@@ -1624,19 +1620,19 @@ private:
     private bool extraSwing;    /// one of them being swung
 
     /// One swing at `target`, of its main hand or its off hand.
-    private void swing(UnitRef target, Map world, AttackType hand)
+    private void swing(UnitRef target, Map map, AttackType hand)
     {
         if (target.replica !is null)
         {
-            if (auto map = remoteMeleeMap(world))
-                map.remoteCreatureSwing(me, target, 0, 0, 1, false, hand == AttackType.offHand);
+            if (auto meleeMap = remoteMeleeMap(map))
+                meleeMap.remoteCreatureSwing(me, target, 0, 0, 1, false, hand == AttackType.offHand);
             return;
         }
         const self = me.fighter, other = target.fighter;
-        auto d = calculateMeleeDamage(self, other, hand, world.random);
+        auto d = calculateMeleeDamage(self, other, hand, map.random);
         if ((d.absorbed = target.absorb(d.school, d.damage, me.guid)) != 0)
             d.hitInfo |= HitInfo.absorb;
-        world.sendToObservers(me.guid, attackerStateUpdate(d));
+        map.sendToObservers(me.guid, attackerStateUpdate(d));
         if (d.damage)
             triggerCombatTimer(); // direct damage either way
         target.meleeHitBy(me.guid, d);
@@ -1669,12 +1665,12 @@ private:
      * Evading: stops fighting, forgets its threat list, and runs back
      * to where the fight began, evading every attack on the way.
      */
-    void enterEvadeMode(Map world)
+    void enterEvadeMode(Map map)
     {
         const wasFighting = inCombat_;
-        if (auto map = cast(imported!"dmangos.world.core.map".Map) world)
+        if (map !is null)
             map.trackCreatureCombat(me, false);
-        world_ = world;
+        world_ = map;
         spellListTimers = null; // its list's timers start again in its next fight
         if (rootedForFight)
         {
@@ -1683,24 +1679,24 @@ private:
         }
         scope (exit)
             if (wasFighting)
-                world.linked(me, LinkEvent.evade, 0);
+                map.linked(me, LinkEvent.evade, 0);
         interruptCast();
         nextSwing = null;
         if (fleeTimer > 0)
         {
             fleeTimer = 0;
             critterFleeing = false;
-            me.values.set!UNIT_FIELD_FLAGS(me.values.get!UNIT_FIELD_FLAGS & ~UnitFlags.fleeing);
+            me.values.removeFlags!UNIT_FIELD_FLAGS(UnitFlags.fleeing);
         }
         combatMovement_ = true;
         rangedMode_ = rangedModeSet;
         attackDistance_ = attackAngle_ = 0; // its script's chase distance is for one fight
-        meleeStop(world);
+        meleeStop(map);
         foreach (guid, _; threat)
-            notifyRemoved(guid, world);
+            notifyRemoved(guid, map);
         threat = null;
         remoteThreat = null;
-        showThreat(world);
+        showThreat(map);
         victim = 0;
         inCombat_ = false;
         unreachableTimer = 0;
@@ -1711,30 +1707,30 @@ private:
         assistanceReceivers = null;
         assistanceTimer = 0;
         me.values.set!UNIT_FIELD_TARGET(0UL);
-        me.values.set!UNIT_FIELD_FLAGS(me.values.get!UNIT_FIELD_FLAGS & ~UnitFlags.inCombat);
-        removeAurasOnEvade(world);
+        me.values.removeFlags!UNIT_FIELD_FLAGS(UnitFlags.inCombat);
+        removeAurasOnEvade(map);
         if (script !is null)
             script.evaded(this);
         raiseScript(Evaded());
         if (wasFighting && lore !is null && me.instanceId)
             lore.dungeonFight(me.instanceId, EntityRef(me.guid), EntityRef.init);
-        world.flushCreature(me);
+        map.flushCreature(me);
         evadingHome = true;
         regenTimer = 0;
-        if (!launchEvadePath(world))
-            reachedHome(world);
+        if (!launchEvadePath(map))
+            reachedHome(map);
     }
 
-    private bool launchEvadePath(Map world)
+    private bool launchEvadePath(Map map)
     {
-        me.refreshSwimming(world);
+        me.refreshSwimming(map);
         const home = combatStart;
         bool underwater;
-        const target = habitatDestination(me, world, Vector3(home.x, home.y, home.z), underwater);
+        const target = habitatDestination(me, map, Vector3(home.x, home.y, home.z), underwater);
         const vertical = underwater || me.movement.has(MovementFlags.swimming);
         if (moved(me.position, Position(target.x, target.y, target.z), vertical) < 0.1f)
             return false;
-        const step = launchHabitatPath(me, world, target, underwater, false, home.orientation);
+        const step = launchHabitatPath(me, map, target, underwater, false, home.orientation);
         evadingAcrossShore = step.continues;
         return step.duration != 0;
     }
@@ -1744,21 +1740,21 @@ private:
      * and its own buffs, but not its passives (`senses.removedOnEvade`). Its health comes back as it does
      * out of combat, a third every five seconds, from the moment it turns for home.
      */
-    void removeAurasOnEvade(Map world)
+    void removeAurasOnEvade(Map map)
     {
         import dmangos.world.creatures.senses : removedOnEvade;
 
         foreach (aura; me.auras.list.dup)
             if (aura.spell !is null && removedOnEvade(*aura.spell))
-                me.loseAura(aura, world);
+                me.loseAura(aura, map);
     }
 
     /// Back home; it moves as before the fight.
-    void reachedHome(Map world)
+    void reachedHome(Map map)
     {
         evadingHome = false;
         evadingAcrossShore = false;
-        world_ = world;
+        world_ = map;
         if (script !is null)
             script.reachedHome(this);
         raiseScript(Reset());
@@ -1766,17 +1762,17 @@ private:
         {
             me.generator = outOfCombat;
             outOfCombat = null;
-            me.generator.initialize(me, world);
+            me.generator.initialize(me, map);
         }
     }
 
     /// A hunter pet's focus: every 4 s, in combat or not, 24 (6 a second), and its auras' (`MOD_POWER_REGEN`, as five
     /// seconds' worth; `MOD_POWER_REGEN_PERCENT`). CMaNGOS-classic's `Pet::RegenerateAll` and `RegeneratePower`: no 1.12
     /// source gives the rate (docs/RULES-AUDIT.md, the owner's choice).
-    package(dmangos.world) void regenerateFocus(Map world, int diff)
+    package(dmangos.world) void regenerateFocus(Map map, int diff)
     {
         enum int focusInterval = 4000, focusPerInterval = 24, focusPower = 2;
-        const focus = me.values.get!UNIT_FIELD_POWER1(focusPower), maxFocus = me.values.get!UNIT_FIELD_MAXPOWER1(focusPower);
+        const focus = me.values.power(focusPower), maxFocus = me.values.maxPower(focusPower);
         if (!me.petOwner || maxFocus == 0 || focus >= maxFocus)
         {
             focusTimer = 0;
@@ -1789,8 +1785,8 @@ private:
         float added = focusPerInterval + me.auras.totalByMisc(AuraType.modPowerRegen, focusPower) / 5.0f * 4;
         added *= (me.auras.totalByMisc(AuraType.modPowerRegenPercent, focusPower) + 100) / 100.0f;
         const now = focus + (added > 0 ? cast(uint) added : 0);
-        me.values.set!UNIT_FIELD_POWER1(focusPower, now > maxFocus ? maxFocus : now);
-        world.flushCreature(me);
+        me.values.setPower(focusPower, now > maxFocus ? maxFocus : now);
+        map.flushCreature(me);
     }
 
     /// Regeneration: a third of its health every five seconds out of combat.
@@ -1799,10 +1795,10 @@ private:
      * in combat no health, and a twentieth of its mana unless it spent mana in the last five seconds (CMaNGOS's
      * `RegeneratePower` for a creature without intellect: a caster keeps casting through a long fight).
      */
-    void regenerate(Map world, int diff)
+    void regenerate(Map map, int diff)
     {
-        const health = me.values.get!UNIT_FIELD_HEALTH, maximum = me.values.get!UNIT_FIELD_MAXHEALTH;
-        const mana = me.values.get!UNIT_FIELD_POWER1, maxMana = me.values.get!UNIT_FIELD_MAXPOWER1;
+        const health = me.values.health, maximum = me.values.maxHealth;
+        const mana = me.values.mana, maxMana = me.values.maxMana;
         const flags = me.template_.regenerateStats;
         const healthComes = !inCombat_ && health < maximum && (flags & 2);
         const manaComes = mana < maxMana && (flags & 8) && (!inCombat_ || manaUsedAgo >= regenInterval);
@@ -1815,14 +1811,14 @@ private:
         if (healthComes)
         {
             const added = health + maximum / 3;
-            me.values.set!UNIT_FIELD_HEALTH(added > maximum ? maximum : added);
+            me.values.setHealth(added > maximum ? maximum : added);
         }
         if (manaComes)
         {
             const addedMana = mana + (inCombat_ ? maxMana / 20 : maxMana / 3);
-            me.values.set!UNIT_FIELD_POWER1(addedMana > maxMana ? maxMana : addedMana);
+            me.values.setMana(addedMana > maxMana ? maxMana : addedMana);
         }
-        world.flushCreature(me);
+        map.flushCreature(me);
     }
 
     static float angleTo(Position from, Position to)
@@ -1851,7 +1847,7 @@ enum uint spellAttrExNoThreat = 0x00000400, spellAttrEx2NoInitialThreat = 0x0040
  * shared out among them as threat (`assistThreatEach`). A spell with `SPELL_ATTR_EX_NO_THREAT` or
  * `SPELL_ATTR_EX2_NO_INITIAL_THREAT` angers no one.
  */
-bool assistThreat(Map world, const(ulong)[] fightingHelped, UnitRef helper, uint amount,
+bool assistThreat(Map map, const(ulong)[] fightingHelped, UnitRef helper, uint amount,
     const ref SpellInfo spell, const Relating* remote = null, float share = 0.5f)
 {
     import dmangos.world.combat.relations : canAttack;
@@ -1862,10 +1858,10 @@ bool assistThreat(Map world, const(ulong)[] fightingHelped, UnitRef helper, uint
     Creature[] angered;
     foreach (guid; fightingHelped)
     {
-        auto c = world.creatureAt(guid);
+        auto c = map.creatureAt(guid);
         if (c is null || !c.alive || c.ai is null || !c.ai.inCombat || c.ai.runningHome || c.guid == helper.combatGuid)
             continue;
-        if (c.values.get!UNIT_FIELD_FLAGS & (UnitFlags.stunned | UnitFlags.fleeing | UnitFlags.confused))
+        if (c.values.hasAnyFlag!UNIT_FIELD_FLAGS((UnitFlags.stunned | UnitFlags.fleeing | UnitFlags.confused)))
             continue;
         if (canAttack(c.ai.relatingOf, remote is null ? helper.relating : *remote, c.client))
             angered ~= c;
@@ -1877,7 +1873,7 @@ bool assistThreat(Map world, const(ulong)[] fightingHelped, UnitRef helper, uint
             c.ai.addThreat(helper, each);
         else
             c.ai.addRemoteThreat(helper.combatGuid, each);
-        world.wake(c.guid);
+        map.wake(c.guid);
     }
     return angered.length != 0;
 }
@@ -1938,11 +1934,11 @@ unittest
     const innkeeper = makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn);
     auto map = context.map(0);
     auto keeper = cast(Creature) map.findObject(innkeeper);
-    keeper.values.set!UNIT_FIELD_LEVEL(1u);
+    keeper.values.setLevel(1u);
     keeper.values.set!UNIT_FIELD_MINDAMAGE(2.0f);
     keeper.values.set!UNIT_FIELD_MAXDAMAGE(3.0f);
-    keeper.values.set!UNIT_FIELD_MAXHEALTH(500u);
-    keeper.values.set!UNIT_FIELD_HEALTH(500u);
+    keeper.values.setMaxHealth(500u);
+    keeper.values.setHealth(500u);
     const myGuid = anduin.session.state.guid;
 
     void tick(int ms)
@@ -1958,7 +1954,7 @@ unittest
     tick(50);
     assert(keeper.ai.inCombat && keeper.ai.currentVictim == myGuid && keeper.ai.threatOf(myGuid) >= 0);
     assert(keeper.values.get!UNIT_FIELD_TARGET == myGuid);
-    const healthBefore = anduin.session.state.values.get!UNIT_FIELD_HEALTH;
+    const healthBefore = anduin.session.state.values.health;
     ushort[] seen;
     foreach (_; 0 .. 40)
     {
@@ -1966,8 +1962,8 @@ unittest
         seen ~= opcodesOf(anduin.read());
     }
     assert(seen.canFind(Opcode.SMSG_AI_REACTION) && seen.canFind(Opcode.SMSG_ATTACKSTART));
-    assert(anduin.session.state.values.get!UNIT_FIELD_HEALTH < healthBefore, "its swings land on the player");
-    assert(anduin.session.state.values.get!UNIT_FIELD_FLAGS & UnitFlags.inCombat);
+    assert(anduin.session.state.values.health < healthBefore, "its swings land on the player");
+    assert(anduin.session.state.values.unitFlags & UnitFlags.inCombat);
 
     // Every swing it takes is threat.
     assert(keeper.ai.threatOf(myGuid) > 0);
@@ -1980,13 +1976,13 @@ unittest
     assert(!keeper.ai.inCombat && keeper.values.get!UNIT_FIELD_TARGET == 0);
     foreach (_; 0 .. 40)
         map.update(500.msecs);
-    assert(!keeper.ai.evading && keeper.values.get!UNIT_FIELD_HEALTH == 500, "home, and whole again");
+    assert(!keeper.ai.evading && keeper.values.health == 500, "home, and whole again");
 
     // A hostile creature notices a player that moves within its aggro radius, and attacks.
     enum uint players = 1, monsters = 8;
     auto jaina = loggedIn(context, db, 8, "Jaina", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     jaina.read();
-    const humans = jaina.session.state.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+    const humans = jaina.session.state.values.factionTemplate;
     context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
         [[humans, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, monsters, 0, players, 0, 0, 0,
         0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
@@ -2021,15 +2017,15 @@ unittest
 
     // Both monsters of one faction, three yards apart; the trainer would not notice the player itself.
     enum uint players = 1, monsters = 8;
-    const humans = anduin.session.state.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+    const humans = anduin.session.state.values.factionTemplate;
     context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
         [[humans, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 1, monsters, monsters, players, 0, 0,
         0, 0, 0, 0, 0, 0]]), "FactionTemplate.dbc"); // monsters that answer a call for help (as faction 16 does)
     foreach (c; [keeper, trainer])
     {
         c.factionTemplate = context.client.factionTemplates.lookup(14);
-        c.values.set!UNIT_FIELD_MAXHEALTH(500u);
-        c.values.set!UNIT_FIELD_HEALTH(500u);
+        c.values.setMaxHealth(500u);
+        c.values.setHealth(500u);
     }
     context.worldData.creatureTemplates.edit(creatureTrainer).detection = 0;
     trainer.movement.position = Position(-8951, -127, 83.5f, 0);
@@ -2073,9 +2069,9 @@ unittest
     const innkeeper = makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn);
     auto map = context.map(0);
     auto keeper = cast(Creature) map.findObject(innkeeper);
-    keeper.values.set!UNIT_FIELD_LEVEL(1u);
-    keeper.values.set!UNIT_FIELD_MAXHEALTH(500u);
-    keeper.values.set!UNIT_FIELD_HEALTH(500u);
+    keeper.values.setLevel(1u);
+    keeper.values.setMaxHealth(500u);
+    keeper.values.setHealth(500u);
     auto me = anduin.session.character;
 
     void tick(int ms)
@@ -2142,17 +2138,17 @@ unittest
     auto map = context.map(0);
     auto keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
     context.worldData.creatureTemplates.edit(creatureInnkeeper).regenerateStats |= 8; // its mana regenerates
-    keeper.values.set!UNIT_FIELD_MAXPOWER1(1000u);
-    keeper.values.set!UNIT_FIELD_POWER1(0u);
+    keeper.values.setMaxMana(1000u);
+    keeper.values.setMana(0u);
     keeper.ai.attackedBy(anduin.session.character.unit, map);
     assert(keeper.ai.inCombat);
     keeper.ai.regenerate(map, 5000);
-    assert(keeper.values.get!UNIT_FIELD_POWER1 == 50, format!"a twentieth in combat: %s"(keeper.values.get!UNIT_FIELD_POWER1));
+    assert(keeper.values.mana == 50, format!"a twentieth in combat: %s"(keeper.values.mana));
     keeper.ai.manaUsedAgo = 0; // it spent mana: five seconds without
     keeper.ai.regenerate(map, 5000);
-    assert(keeper.values.get!UNIT_FIELD_POWER1 == 50, "none within five seconds of spending");
+    assert(keeper.values.mana == 50, "none within five seconds of spending");
     keeper.ai.manaUsedAgo = 5000;
     keeper.ai.enterEvadeMode(map);
     keeper.ai.regenerate(map, 5000);
-    assert(keeper.values.get!UNIT_FIELD_POWER1 == 50 + 333, format!"a third out of it: %s"(keeper.values.get!UNIT_FIELD_POWER1));
+    assert(keeper.values.mana == 50 + 333, format!"a third out of it: %s"(keeper.values.mana));
 }

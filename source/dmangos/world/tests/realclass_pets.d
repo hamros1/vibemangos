@@ -105,8 +105,8 @@ private Creature foe(ref RealWorld w, ref TestClient who)
 {
     who.session.character.state.movement.position.orientation = 0;
     auto c = cast(Creature) w.context.map(0).findObject(w.enemy(who));
-    c.values.set!UNIT_FIELD_MAXHEALTH(1_000_000u);
-    c.values.set!UNIT_FIELD_HEALTH(1_000_000u);
+    c.values.setMaxHealth(1_000_000u);
+    c.values.setHealth(1_000_000u);
     return c;
 }
 
@@ -117,7 +117,7 @@ private bool petCasts(ref RealWorld w, Creature pet, uint spell, ulong target)
 
     pet.ai.petCooldowns = null;
     pet.ai.petCategoryCooldowns = null;
-    pet.values.set!UNIT_FIELD_POWER1(0, pet.values.get!UNIT_FIELD_MAXPOWER1(0));
+    pet.values.setPower(0, pet.values.maxPower(0));
     return pet.ai.petCastByCommand(spellOf(w, spell), target, w.context.map(0)) == PetSpellOrder.started;
 }
 
@@ -137,17 +137,17 @@ unittest
     auto target = foe(w, hunter);
     target.movement.position = pet.position;
     target.movement.position.x += 18;
-    const focus = pet.values.get!UNIT_FIELD_MAXPOWER1(2);
-    pet.values.set!UNIT_FIELD_POWER1(2, focus);
+    const focus = pet.values.maxPower(2);
+    pet.values.setPower(2, focus);
     hunter.write(Opcode.CMSG_PET_ACTION, ClientPetAction(pet.guid, actionButton(bite, ActiveState.disabled), target.guid));
     assert(pet.ai.currentVictim == target.guid, "an ordered Bite beyond melee range starts the attack");
-    assert(bite !in pet.ai.petCooldowns && pet.values.get!UNIT_FIELD_POWER1(2) == focus);
+    assert(bite !in pet.ai.petCooldowns && pet.values.power(2) == focus);
     auto map = w.context.map(0);
     pet.ai.petUpdate(map, 1);
     assert(bite !in pet.ai.petCooldowns);
     target.movement.position.x = pet.position.x + 2;
     pet.ai.petUpdate(map, 1);
-    assert(bite in pet.ai.petCooldowns && pet.values.get!UNIT_FIELD_POWER1(2) < focus);
+    assert(bite in pet.ai.petCooldowns && pet.values.power(2) < focus);
 
     pet.ai.petCooldowns = null;
     pet.ai.petCategoryCooldowns = null;
@@ -175,7 +175,7 @@ unittest
         target.movement.position = pet.position;
         target.movement.position.x += 18;
         pet.petData.learn(id, false, true);
-        pet.values.set!UNIT_FIELD_POWER1(2, pet.values.get!UNIT_FIELD_MAXPOWER1(2));
+        pet.values.setPower(2, pet.values.maxPower(2));
         pet.ai.petAttack(map.unitOf(target), map);
         pet.ai.petUpdate(map, 1);
         assert(id in pet.ai.petCooldowns, format!"pet used opener %s while approaching"(id));
@@ -277,7 +277,7 @@ unittest
         assert(beast.auras.find(id).amount[0] == 0, "nothing without the hunter's talents");
     // The boar's own (7000: 10% less physical damage, 9% more armor, 4% more health), in its stats.
     const base = beast.petData.base;
-    assert(beast.values.get!UNIT_FIELD_MAXHEALTH == scaled(base.health, 1.04)
+    assert(beast.values.maxHealth == scaled(base.health, 1.04)
         && beast.values.get!UNIT_FIELD_RESISTANCES(0) == scaled(base.armor, 1.09), "a boar's tougher");
     assert(isClose(beast.fighter.damageDone[0], 0.9f * 1.05f), "and weaker, but for its orc hunter's Command (5% more)");
     auto warlock = w.character(2, "Gul'dan", classWarlock, 60, []);
@@ -302,16 +302,16 @@ unittest
     auto w = RealWorld.make();
     auto hunter = w.character(4, "Hemet", classHunter, 60, [], raceOrc);
     auto beast = tamed(w, hunter);
-    assert(beast.values.get!UNIT_FIELD_MAXPOWER1(2) == 100);
-    beast.values.set!UNIT_FIELD_POWER1(2, 50u);
+    assert(beast.values.maxPower(2) == 100);
+    beast.values.setPower(2, 50u);
     auto map = w.context.map(0);
     beast.ai.regenerateFocus(map, 3999);
-    assert(beast.values.get!UNIT_FIELD_POWER1(2) == 50, "not before 4 s");
+    assert(beast.values.power(2) == 50, "not before 4 s");
     beast.ai.regenerateFocus(map, 1);
-    assert(beast.values.get!UNIT_FIELD_POWER1(2) == 74, "24 at 4 s");
+    assert(beast.values.power(2) == 74, "24 at 4 s");
     foreach (_; 0 .. 3)
         beast.ai.regenerateFocus(map, 4000);
-    assert(beast.values.get!UNIT_FIELD_POWER1(2) == 100, "no more than 100");
+    assert(beast.values.power(2) == 100, "no more than 100");
     const claw = w.context.worldData.spells.spell(16827);
     assert(claw !is null && claw.casting.powerType == 2 && claw.casting.manaCost == 25, "Claw costs 25 focus");
 }
@@ -331,21 +331,21 @@ unittest
         auto w = RealWorld.make();
         auto warlock = w.character(1, "Gul'dan", classWarlock, 60, []);
         auto demon = warlockWith(w, warlock, summon);
-        const health = demon.values.get!UNIT_FIELD_MAXHEALTH, mana = demon.values.get!UNIT_FIELD_MAXPOWER1(0);
+        const health = demon.values.maxHealth, mana = demon.values.maxPower(0);
         foreach (rank, ids; [[18748u, 18731], [18749u, 18743], [18750u, 18744], [18751u, 18745], [18752u, 18746]])
         {
             talent(w, warlock, ids[0]);
             talent(w, warlock, ids[1]);
             const factor = 1 + 0.03 * (rank + 1);
-            assert(demon.values.get!UNIT_FIELD_MAXHEALTH == scaled(health, factor), format!"Fel Stamina %s on %s: %s of %s"(
-                rank + 1, summon, demon.values.get!UNIT_FIELD_MAXHEALTH, health));
-            assert(demon.values.get!UNIT_FIELD_MAXPOWER1(0) == scaled(mana, factor), format!"Fel Intellect %s on %s"(
+            assert(demon.values.maxHealth == scaled(health, factor), format!"Fel Stamina %s on %s: %s of %s"(
+                rank + 1, summon, demon.values.maxHealth, health));
+            assert(demon.values.maxPower(0) == scaled(mana, factor), format!"Fel Intellect %s on %s"(
                 rank + 1, summon));
-            assert(demon.values.get!UNIT_FIELD_HEALTH == demon.values.get!UNIT_FIELD_MAXHEALTH, "a full demon stays full");
+            assert(demon.values.health == demon.values.maxHealth, "a full demon stays full");
             drop(w, warlock, ids[0]);
             drop(w, warlock, ids[1]);
         }
-        assert(demon.values.get!UNIT_FIELD_MAXHEALTH == health, "and back without them");
+        assert(demon.values.maxHealth == health, "and back without them");
     }
 }
 
@@ -617,15 +617,15 @@ unittest
     assert(w.castAt(warlock, soulLink, voidwalker.guid) == imported!"dmangos.world.spells.casting".SpellCastResult.ok);
     assert(voidwalker.auras.find(linked) !is null && me.state.auras.find(linked) !is null, "both linked");
     assert(isClose(me.state.damageMods.school[5], 1.03f) && isClose(voidwalker.fighter.damageDone[0], 1.03f), "3% more");
-    const petHealth = voidwalker.values.get!UNIT_FIELD_HEALTH;
+    const petHealth = voidwalker.values.health;
     uint damage = 1000;
     me.auras.absorbIncoming(0, damage);
-    assert(damage == 700 && voidwalker.values.get!UNIT_FIELD_HEALTH == petHealth - 300, "30% to the demon");
+    assert(damage == 700 && voidwalker.values.health == petHealth - 300, "30% to the demon");
     // The demon's own link splits nothing: what hits it, it takes.
-    voidwalker.values.set!UNIT_FIELD_HEALTH(petHealth);
+    voidwalker.values.setHealth(petHealth);
     imported!"dmangos.world.combat.unit".dealDamage(imported!"dmangos.world.combat.unit".UnitRef.init,
         w.context.map(0).unitOf(voidwalker), 100, imported!"dmangos.world.combat.unit".Blow.spell());
-    assert(voidwalker.values.get!UNIT_FIELD_HEALTH == petHealth - 100);
+    assert(voidwalker.values.health == petHealth - 100);
     me.pets.unsummon(0);
     pass(w, warlock, 1.seconds);
     assert(me.state.auras.find(linked) is null, "as long as the demon is active");
@@ -658,8 +658,8 @@ unittest
             assert(isClose(me.state.damageMods.school[5], 1.15f), "15% more shadow damage");
         else if (row[0] == summonVoidwalker)
         {
-            const most = me.state.values.get!UNIT_FIELD_MAXHEALTH;
-            me.state.values.set!UNIT_FIELD_HEALTH(most / 2);
+            const most = me.state.values.maxHealth;
+            me.state.values.setHealth(most / 2);
             warlock.read();
             pass(w, warlock, 4.seconds);
             assert(periodicLogs(warlock, me.state.guid, row[1]) == [most * 3 / 100], "3% of its health in 4 seconds");
@@ -693,7 +693,7 @@ unittest
     foreach (rank, id; [19583u, 19584, 19585, 19586, 19587])
     {
         talent(w, hunter, id);
-        assert(beast.values.get!UNIT_FIELD_MAXHEALTH == scaled(health, 1.04 * (1 + 0.03 * (rank + 1))),
+        assert(beast.values.maxHealth == scaled(health, 1.04 * (1 + 0.03 * (rank + 1))),
             format!"Endurance Training %s"(rank + 1));
         drop(w, hunter, id);
     }
@@ -813,9 +813,9 @@ unittest
     auto beast = tamed(w, hunter);
     pass(w, hunter, 1.seconds);
     assert(beast.auras.find(spiritBond) !is null && me.state.auras.find(spiritBond) !is null, "on both");
-    const most = me.state.values.get!UNIT_FIELD_MAXHEALTH, petMost = beast.values.get!UNIT_FIELD_MAXHEALTH;
-    me.state.values.set!UNIT_FIELD_HEALTH(most / 2);
-    beast.values.set!UNIT_FIELD_HEALTH(petMost / 2);
+    const most = me.state.values.maxHealth, petMost = beast.values.maxHealth;
+    me.state.values.setHealth(most / 2);
+    beast.values.setHealth(petMost / 2);
     hunter.read();
     foreach (_; 0 .. 10)
         pass(w, hunter, 1.seconds);
@@ -855,13 +855,13 @@ unittest
         auto beast = tamed(w, hunter);
         bool isNew;
         beast.auras.apply(makeAura(spellOf(w, poison), 0x1234, 60, 60_000, false, [1, 0, 0]), beast.values, isNew);
-        const most = beast.values.get!UNIT_FIELD_MAXHEALTH;
-        beast.values.set!UNIT_FIELD_HEALTH(most / 2);
+        const most = beast.values.maxHealth;
+        beast.values.setHealth(most / 2);
         w.now += 2.seconds;
         assert(w.castAt(hunter, mendPet, beast.guid) == imported!"dmangos.world.spells.casting".SpellCastResult.ok);
         foreach (_; 0 .. 60)
             pass(w, hunter, 100.msecs);
-        assert(beast.values.get!UNIT_FIELD_HEALTH > most / 2, "Mend Pet heals");
+        assert(beast.values.health > most / 2, "Mend Pet heals");
         assert((beast.auras.find(poison) is null) == (with_ == 1), with_ ? "cleansed" : "not without the talent");
     }
 }
@@ -920,7 +920,7 @@ private void flagBoth(ref TestClient a, ref TestClient b)
     import dmangos.world.core.defines : UnitFlags;
 
     foreach (who; [a.session.character.state, b.session.character.state])
-        who.values.set!UNIT_FIELD_FLAGS(who.values.get!UNIT_FIELD_FLAGS | UnitFlags.pvp);
+        who.values.addFlags!UNIT_FIELD_FLAGS(UnitFlags.pvp);
 }
 
 /// Seduction (6358, "humanoids only": its `TargetCreatureType` 64) is refused at a beast, as a player's cast would be
@@ -981,9 +981,9 @@ unittest
         d.startTime = 1;
         pair[0].dueling.duel = d;
     }
-    them.state.values.set!UNIT_FIELD_HEALTH(1u);
+    them.state.values.setHealth(1u);
     dealDamage(w.context.map(0).unitOf(imp), UnitRef.of(them), 50, Blow.spell(0));
-    assert(them.state.alive && them.state.values.get!UNIT_FIELD_HEALTH > 0, "lost the duel, and lives");
+    assert(them.state.alive && them.state.values.health > 0, "lost the duel, and lives");
 }
 
 /// A hunter pet's area ability (Thunderstomp, 26090: "all enemies within 8 yards") strikes the creatures it may fight,
@@ -998,15 +998,15 @@ unittest
     auto pet = tamed(w, hunter);
     pet.ai.react = imported!"dmangos.world.creatures.ai".ReactState.passive; // (no melee of its own: the stomp alone)
     auto kobold = w.context.summonCreature(w.context.map(0), 6, pet.position, TempSpawnType.manual, 0, 0); // a kobold
-    kobold.values.set!UNIT_FIELD_MAXHEALTH(1_000_000u);
-    kobold.values.set!UNIT_FIELD_HEALTH(1_000_000u);
-    const before = kobold.values.get!UNIT_FIELD_HEALTH;
+    kobold.values.setMaxHealth(1_000_000u);
+    kobold.values.setHealth(1_000_000u);
+    const before = kobold.values.health;
     bool struck;
     foreach (_; 0 .. 20) // a miss, again
     {
         petCasts(w, pet, thunderstomp, kobold.guid);
         pass(w, hunter, 500.msecs);
-        if (kobold.values.get!UNIT_FIELD_HEALTH < before)
+        if (kobold.values.health < before)
         {
             struck = true;
             break;
@@ -1031,7 +1031,7 @@ unittest
     auto orc = w.character(23, "Ner'zhul", classWarlock, 60, [], raceOrc);
     flagBoth(owner, ally);
     flagBoth(owner, orc);
-    imp.values.set!UNIT_FIELD_FLAGS(imp.values.get!UNIT_FIELD_FLAGS | imported!"dmangos.world.core.defines".UnitFlags.pvp);
+    imp.values.addFlags!UNIT_FIELD_FLAGS(imported!"dmangos.world.core.defines".UnitFlags.pvp);
     const client = w.context.clientData;
     auto a = ally.session.character, o = orc.session.character, me = owner.session.character;
     assert(!canAttack(a.melee.relatingNow(), imp.ai.relatingOf(), client), "an ally may not attack the pet");
@@ -1058,11 +1058,11 @@ unittest
     auto imp = warlockWith(w, warlock, summonImp);
     auto shaman = w.character(25, "Thrall", classShaman, 60, [chainHeal], raceOrc);
     auto me = warlock.session.character;
-    imp.values.set!UNIT_FIELD_HEALTH(1u);
-    me.state.values.set!UNIT_FIELD_HEALTH(me.state.values.get!UNIT_FIELD_MAXHEALTH - 100);
-    shaman.session.character.state.values.set!UNIT_FIELD_POWER1(0, 10_000u);
+    imp.values.setHealth(1u);
+    me.state.values.setHealth(me.state.values.maxHealth - 100);
+    shaman.session.character.state.values.setPower(0, 10_000u);
     w.now += 2.seconds;
     assert(w.castAt(shaman, chainHeal, me.state.guid) == imported!"dmangos.world.spells.casting".SpellCastResult.ok);
     pass(w, shaman, 3.seconds);
-    assert(imp.values.get!UNIT_FIELD_HEALTH > 1, "the imp healed by the jump");
+    assert(imp.values.health > 1, "the imp healed by the jump");
 }

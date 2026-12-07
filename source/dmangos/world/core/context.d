@@ -571,7 +571,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             return Route(owner.node, owner.entry.level);
         if (auto copy = cast(Replica) map_.findObject(guid))
             if (copy.fields.type == TypeId.player)
-                return Route(copy.owner, copy.fields.get!UNIT_FIELD_LEVEL);
+                return Route(copy.owner, copy.fields.level);
         return Route.init;
     }
 
@@ -978,7 +978,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
 
     package(dmangos.world) bool mapConditionMet(Map where, uint id) { return conditions.mapConditionMet(where, id); } ///
     int conditionMapWorldState(Map where, uint id) { return conditions.mapWorldState(where, id); } ///
-    bool worldStateExpressionMet(Map world, uint expression) { return conditions.worldStateExpressionMet(world, expression); } ///
+    bool worldStateExpressionMet(Map map, uint expression) { return conditions.worldStateExpressionMet(map, expression); } ///
     bool conditionEncounterCompleted(Map where, uint id) { return conditions.encounterCompleted(where, id); } ///
     package int conditionRealmState(uint id) { return conditions.realmState(id); } ///
     bool conditionWorldScript(uint id, uint expected) { return conditions.worldScript(id, expected); } ///
@@ -1579,7 +1579,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             || client.teamForRace(fields.getByte!UNIT_FIELD_BYTES_0(0)) == client.teamForRace(viewer.data.race)
             || !groups.sameGroup(target, viewer.guid))
             return 0;
-        return viewer.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+        return viewer.values.factionTemplate;
     }
 
     bool battlegroundPaused(Map map)
@@ -2114,9 +2114,9 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     imported!"dmangos.world.spells.summons".Summons summons;
 
     /// See `Summons.summonCreature`.
-    Creature summonCreature(Map world, uint entry, Position at, TempSpawnType type, uint durationMs, ulong summoner)
+    Creature summonCreature(Map map, uint entry, Position at, TempSpawnType type, uint durationMs, ulong summoner)
     {
-        return summons.summonCreature(world, entry, at, type, durationMs, summoner);
+        return summons.summonCreature(map, entry, at, type, durationMs, summoner);
     }
 
     /// See `Summons.makePetCreature`.
@@ -2126,9 +2126,9 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     }
 
     /// See `Summons.summon`.
-    Creature summon(Map world, uint entry, Position at, uint type, uint durationMs, ulong summoner)
+    Creature summon(Map map, uint entry, Position at, uint type, uint durationMs, ulong summoner)
     {
-        return summons.summon(world, entry, at, type, durationMs, summoner);
+        return summons.summon(map, entry, at, type, durationMs, summoner);
     }
 
     /// Whether two players are in one group.
@@ -2168,10 +2168,10 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         const template_ = values.get!OBJECT_FIELD_ENTRY in worldData.creatureTemplates;
         if (template_ is null || template_.detection == 0)
             return;
-        const faction = client.factionTemplates.lookup(values.get!UNIT_FIELD_FACTIONTEMPLATE);
+        const faction = client.factionTemplates.lookup(values.factionTemplate);
         if (faction is null || isNeutralToAll(*faction))
             return;
-        const flags = values.get!UNIT_FIELD_FLAGS;
+        const flags = values.unitFlags;
         if (flags & (UnitFlags.spawning | UnitFlags.uninteractible))
             return;
         const self = Relating(flags, faction, false, 0, 0, true), other = session.relating;
@@ -2180,7 +2180,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             return;
         // The creature's aggro radius against the player (as `CreatureAI.attackDistance`).
         const at = session.state.position, from = replica.position;
-        int levelDiff = int(session.fighter.level) - int(values.get!UNIT_FIELD_LEVEL);
+        int levelDiff = int(session.fighter.level) - int(values.level);
         if (levelDiff < -25)
             levelDiff = -25;
         float radius = template_.detection - levelDiff;
@@ -2255,15 +2255,14 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     ScriptHandle itemScript(uint entry) { return scriptLookup.itemScript(entry); } /// ditto
 
     /**
-     * A `Signal` for creature `to` on `world`: its script here, or
+     * A `Signal` for creature `to` on `map`: its script here, or
      * (a replica here: another node simulates it) a `ScriptSignal` to that node.
      */
-    ActionResult signalCreature(Map world, EntityRef from, EntityRef to, uint id, int value)
+    ActionResult signalCreature(Map map, EntityRef from, EntityRef to, uint id, int value)
     {
         import dmangos.scripting.api : ActionResult;
         import dmangos.world.cluster.replication : Replica;
 
-        auto map = world;
         if (map is null)
             return ActionResult.notHere;
         if (auto creature = map.creatureAt(to.guid))
@@ -2454,7 +2453,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     }
 
     /// `creature`, not fighting, goes back to its spawn point and then moves as it does by itself.
-    void sendCreatureHome(Map world, Creature c)
+    void sendCreatureHome(Map map, Creature c)
     {
         import dmangos.vmap.math : Vector3;
         import dmangos.world.creatures.motion : PointMovement, selectMovement;
@@ -2463,8 +2462,8 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         const home = c.spawn;
         c.generator = new PointMovement(Vector3(home.x, home.y, home.z), home.orientation, true,
             selectMovement(c, worldData.waypoints));
-        c.generator.initialize(c, world);
-        world.wake(c.guid);
+        c.generator.initialize(c, map);
+        map.wake(c.guid);
     }
 
     /// A `Signal` for the script of continent `map` (nothing if it has none here).
@@ -2476,10 +2475,10 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             script.raise(Signal(from, id, value));
     }
 
-    /// A `Signal` from `from` for the script of the continent `world` is (nothing in a dungeon, or without one).
-    void signalWorldMap(Map world, EntityRef from, uint id, int value)
+    /// A `Signal` from `from` for the script of the continent `map` is (nothing in a dungeon, or without one).
+    void signalWorldMap(Map map, EntityRef from, uint id, int value)
     {
-        if (auto map = world)
+        if (map !is null)
             if (map.instanceId == 0)
                 signalWorld(map.id, from, id, value);
     }
@@ -2540,12 +2539,11 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     /// `defender`'s zone is under attack by `attacker` (a player, or a pet): the players of the other side
 
     /// on this node are told (`SMSG_ZONE_UNDER_ATTACK`; the client writes it in its defense channel).
-    void zoneUnderAttack(Map world, Creature defender, ulong attacker)
+    void zoneUnderAttack(Map map, Creature defender, ulong attacker)
     {
         import dmangos.bytes : ByteWriter;
         import dmangos.world.combat.unit : UnitKind;
 
-        auto map = world;
         if (map is null)
             return;
         auto unit = map.unit(attacker);
@@ -2619,9 +2617,6 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         startScript(DbScriptType.event, event, map, source, target);
     }
 
-    /// Scripted event `event` (a creature's `SEND_EVENT`) happens on `world`, `source` starting it at
-
-
     /// See `AreaTriggerContext.respawnObjectsNear` (a used-up object, or one not there by default).
     uint respawnObjectsNear(Map map, uint entry, Location near, float range, uint seconds)
     {
@@ -2645,14 +2640,14 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         return count;
     }
 
-    /// Starts relay script `id` (`DbScriptType.relay`) on `world` (negative `id`: one of the relay group -`id`).
-    void startRelay(int id, Map world, ulong source, ulong target)
+    /// Starts relay script `id` (`DbScriptType.relay`) on `map` (negative `id`: one of the relay group -`id`).
+    void startRelay(int id, Map map, ulong source, ulong target)
     {
         import dmangos.world.creatures.dbscripts : DbScriptType;
 
         const relay = id < 0 ? worldData.dbScripts.randomRelay(-id) : id;
         if (relay)
-            startScript(DbScriptType.relay, relay, world, source, target);
+            startScript(DbScriptType.relay, relay, map, source, target);
     }
 
     /// `.respawn`: the corpse goes now, and the creature comes back in a second.
@@ -3453,7 +3448,7 @@ unittest
     auto banker = cast(Creature) m.findObject(bankerGuid);
     void kill(Creature c)
     {
-        c.values.set!UNIT_FIELD_HEALTH(0u);
+        c.values.setHealth(0u);
         m.creatureDeath(c);
     }
     kill(banker);
@@ -3793,8 +3788,8 @@ unittest
     auto creature = oldOwner.spawnEditor.spawnCreatureAt(oldMap, creatureInnkeeper, at);
     auto object = oldOwner.spawnEditor.spawnGameObjectAt(oldMap, door.entry, at, true);
     assert(oldMap.findObject(creature.guid) is creature && oldMap.findObject(object.guid) is object);
-    creature.values.set!UNIT_FIELD_MAXHEALTH(100u);
-    creature.values.set!UNIT_FIELD_HEALTH(1u);
+    creature.values.setMaxHealth(100u);
+    creature.values.setHealth(1u);
     object.useDoorOrButton(oldMap);
     bool added;
     auto healAura = makeAura(oldOwner.spellInfo(heal), 7, 60, 1000, true, [10, 0, 0]);
@@ -3821,7 +3816,7 @@ unittest
     newOwner.recovery.regionsChanged([region], null, [region.id: cast(const(ubyte)[]) leaving[region.id]], unused);
     auto restoredCreature = cast(Creature) newMap.findObject(creature.guid);
     auto restoredDoor = cast(GameObject) newMap.findObject(object.guid);
-    assert(restoredCreature !is null && restoredCreature.values.get!UNIT_FIELD_HEALTH == 1);
+    assert(restoredCreature !is null && restoredCreature.values.health == 1);
     assert(restoredDoor !is null && restoredDoor.goState == goStateActive);
     auto restoredAura = restoredCreature.auras.find(heal, 7);
     assert(restoredAura !is null && restoredAura !is healAura && restoredAura.periodTimer[0] == 125
@@ -3831,9 +3826,9 @@ unittest
     restoredCreature.refreshAuraMovement(newMap);
     assert(restoredCreature.speeds[MoveType.run] == normalRun * 0.5f, "the snare is applied only once");
     restoredCreature.updateAuras(newMap, 124);
-    assert(restoredCreature.values.get!UNIT_FIELD_HEALTH == 1);
+    assert(restoredCreature.values.health == 1);
     restoredCreature.updateAuras(newMap, 1);
-    assert(restoredCreature.values.get!UNIT_FIELD_HEALTH == 11, "the next tick heals on the destination");
+    assert(restoredCreature.values.health == 11, "the next tick heals on the destination");
     restoredCreature.updateAuras(newMap, 875);
     restoredCreature.refreshAuraMovement(newMap);
     assert(restoredCreature.auras.find(heal, 7) is null && !restoredCreature.values.get!UNIT_FIELD_AURA(auraSlot));
@@ -3874,7 +3869,7 @@ unittest
     const at = Position(-8930, -120, 83.53f);
     auto summon = oldOwner.summonCreature(source, creatureInnkeeper, at, TempSpawnType.timed, 3000, 5);
     assert(summon !is null && source.findObject(summon.guid) is summon);
-    summon.values.set!UNIT_FIELD_HEALTH(1u);
+    summon.values.setHealth(1u);
     source.update(1700.msecs);
     now += 1700.msecs;
     assert(summon.summon.timer == 1300);
@@ -3897,7 +3892,7 @@ unittest
     newOwner.recovery.regionsChanged([region], null, [region.id: cast(const(ubyte)[]) leaving[region.id]], unused);
     auto restored = destination.creatureAt(summon.guid);
     assert(restored !is null && restored !is summon && !destination.isReplica(summon.guid));
-    assert(restored.spawn == summon.spawn && restored.values.get!UNIT_FIELD_HEALTH == 1);
+    assert(restored.spawn == summon.spawn && restored.values.health == 1);
     assert(restored.summon == TempSpawn(TempSpawnType.timed, 1000, 3000, 5));
     auto restarted = newCreationContext(db, &clustered);
     assert(newOwner.nextTemporaryCounter() != summon.spawn.guid);
@@ -3926,7 +3921,7 @@ unittest
     const spot = Position(-8949.95f, -132.49f, 83.53f);
     auto source = owner.map(0);
     auto summon = owner.summonCreature(source, creatureInnkeeper, spot, TempSpawnType.timed, 120_000, 0);
-    summon.values.set!UNIT_FIELD_HEALTH(0u);
+    summon.values.setHealth(0u);
     summon.die(source, owner.unixTime);
     assert(summon.retainSummonedLootCorpse());
     auto loot = new Loot(summon.guid, null);
@@ -4349,7 +4344,7 @@ unittest
         secondMap.loadCell(homes[second]);
         auto rare = firstMap.creatureAt(startingGuid);
         assert(rare !is null && secondMap.creatureAt(alternateGuid) is null);
-        rare.values.set!UNIT_FIELD_HEALTH(0u);
+        rare.values.setHealth(0u);
         if (recoverLoot)
         {
             rare.die(firstMap, oldOwner.unixTime);
@@ -4721,7 +4716,7 @@ unittest
     assert(add !is null && boss !is null);
     void kill(Creature c)
     {
-        c.values.set!UNIT_FIELD_HEALTH(0u);
+        c.values.setHealth(0u);
         m.creatureDeath(c);
     }
     kill(add);
@@ -4786,7 +4781,7 @@ unittest
     auto helper = there.creatureAt(guid);
     assert(helper !is null && helper.alive);
 
-    helper.values.set!UNIT_FIELD_HEALTH(0u);
+    helper.values.setHealth(0u);
     helper.die(there, borrower.unixTime);
     helper.loot = new Loot(helper.guid, null);
     helper.loot.gold = 25;

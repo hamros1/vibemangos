@@ -272,8 +272,8 @@ unittest
     db.loadable[7].items = [db.itemRows[item.guid]]; // the fixture records inventory writes separately from login data
     auto target = destination.summonCreature(destination.map(0), creatureInnkeeper, Position(at.x + 2, at.y, at.z),
         TempSpawnType.manual, 0, 0);
-    target.values.set!UNIT_FIELD_MAXHEALTH(100u);
-    target.values.set!UNIT_FIELD_HEALTH(20u);
+    target.values.setMaxHealth(100u);
+    target.values.setHealth(20u);
     source.map(0).replicaCreated(2, cellKeyAt(at.x + 2, at.y), target.guid, encodeState(target, 0));
     ByteWriter packet;
     packet.put(item.bagSlot);
@@ -281,10 +281,10 @@ unittest
     packet.put(ubyte(1));
     SpellTargets(TargetFlags.unit, target.guid).write(packet);
     client.write(Opcode.CMSG_USE_ITEM, packet.data);
-    assert(relay.remote !is null && target.values.get!UNIT_FIELD_HEALTH == 20);
+    assert(relay.remote !is null && target.values.health == 20);
     assert(cast(int) item.values.get!ITEM_FIELD_SPELL_CHARGES(0) == 2);
     relay.remote.update(50.msecs);
-    const healed = target.values.get!UNIT_FIELD_HEALTH;
+    const healed = target.values.health;
     auto moved = (cast(Player) relay.remote.state).inventory.byGuid(guid);
     assert(moved !is null, "the item should arrive in the character's inventory");
     uint extra;
@@ -295,7 +295,7 @@ unittest
         format!"health %s, charges %s, cast %s, packets %s"(healed,
             moved.values.get!ITEM_FIELD_SPELL_CHARGES(0), result, opcodesOf(packets)));
     relay.remote.update(50.msecs);
-    assert(target.values.get!UNIT_FIELD_HEALTH == healed && cast(int) moved.values.get!ITEM_FIELD_SPELL_CHARGES(0) == 1);
+    assert(target.values.health == healed && cast(int) moved.values.get!ITEM_FIELD_SPELL_CHARGES(0) == 1);
 }
 
 /**

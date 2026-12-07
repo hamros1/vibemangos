@@ -341,7 +341,7 @@ final class RegionRecoverer
         if (saved !is null && saved.player)
             return; // the active escort or follower also owns this creature's checkpoint
         if ((saved is null || !hasOutdoorFactionChange(creature)) && !creature.ai.inCombat
-            && creature.values.get!UNIT_FIELD_HEALTH >= creature.values.get!UNIT_FIELD_MAXHEALTH)
+            && creature.values.health >= creature.values.maxHealth)
             return discardQuestActor(creature);
         if (saved is null || saved.savedAt + 2 <= env.unixTime)
             checkpointOutdoorCreature(creature);
@@ -360,7 +360,7 @@ final class RegionRecoverer
         import dmangos.world.objects.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
 
         return creature.summon.type == TempSpawnType.none
-            && creature.values.get!UNIT_FIELD_FACTIONTEMPLATE != creature.template_.faction;
+            && creature.values.factionTemplate != creature.template_.faction;
     }
 
     package struct ActiveDungeonFight
@@ -400,7 +400,7 @@ final class RegionRecoverer
                     discardDungeonFight(instance, spawn);
                 return; // the encounter supplies the creature and its phase together
             }
-        if (!creature.ai.inCombat && creature.values.get!UNIT_FIELD_HEALTH >= creature.values.get!UNIT_FIELD_MAXHEALTH)
+        if (!creature.ai.inCombat && creature.values.health >= creature.values.maxHealth)
         {
             if (tracked !is null)
                 discardDungeonFight(instance, spawn);

@@ -81,7 +81,7 @@ struct Caster
         {
         case UnitKind.none: return 0;
         case UnitKind.player: return character.state.level;
-        case UnitKind.creature: return creature.values.get!UNIT_FIELD_LEVEL;
+        case UnitKind.creature: return creature.values.level;
         }
     }
 

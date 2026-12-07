@@ -1056,7 +1056,7 @@ unittest
     gm.say(".reviveplr anduin");
     assert(systemMessages(gm.read()) == [ChatColor.green ~ "Revived player anduin.|r"]);
     assert(victim.deathState == DeathState.alive
-        && victim.values.get!UNIT_FIELD_HEALTH == victim.values.get!UNIT_FIELD_MAXHEALTH);
+        && victim.values.health == victim.values.maxHealth);
     gm.say(".reviveplr anduin");
     assert(systemMessages(gm.read()) == [ChatColor.green ~ "Player anduin is not dead.|r"]);
     gm.say(".killplr anduin");
@@ -1072,9 +1072,9 @@ unittest
     gm.say(".cheat god");
     assert(systemMessages(gm.read()) == [ChatColor.sky ~ "Damage immunity: on for Anduin.|r"]);
     assert(systemMessages(anduin.read()) == [ChatColor.green ~ "Varian turned on Damage immunity.|r"]);
-    const health = victim.values.get!UNIT_FIELD_HEALTH;
+    const health = victim.values.health;
     anduin.session.character.unit.spellHitBy(keeper.guid, 50);
-    assert(victim.values.get!UNIT_FIELD_HEALTH == health);
+    assert(victim.values.health == health);
     gm.say(".cheat casttime on");
     gm.say(".cheat status");
     const status = systemMessages(gm.read());
@@ -1273,7 +1273,7 @@ unittest
     auto session = gm.session.character;
     const guid = makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn);
     auto npc = context.map(0).creatureAt(guid);
-    const faction = npc.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+    const faction = npc.values.factionTemplate;
     npc.ai.react = ReactState.passive;
     gm.write(Opcode.CMSG_SET_SELECTION, ClientGuid(guid));
     gm.say(".npc possess");
@@ -1281,6 +1281,6 @@ unittest
     assert(gm.read().opcodesOf.canFind(Opcode.SMSG_CLIENT_CONTROL_UPDATE));
     gm.say(".npc unpossess");
     assert(session.pets.activeMover == 0 && npc.values.get!UNIT_FIELD_CHARMEDBY == 0);
-    assert(npc.values.get!UNIT_FIELD_FACTIONTEMPLATE == faction && !npc.ai.inCombat);
+    assert(npc.values.factionTemplate == faction && !npc.ai.inCombat);
     assert(npc.ai.react == ReactState.passive);
 }

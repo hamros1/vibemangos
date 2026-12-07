@@ -657,15 +657,15 @@ unittest
         }, d.readyIn.seconds), d.name ~ " did not reach its special\n" ~ s.seen());
         if (d.entry == npcEbonroc)
         {
-            const beforeHeal = boss.values.get!UNIT_FIELD_HEALTH;
-            assert(s.runUntil(() => boss.values.get!UNIT_FIELD_HEALTH > beforeHeal, 6.seconds),
+            const beforeHeal = boss.values.health;
+            assert(s.runUntil(() => boss.values.health > beforeHeal, 6.seconds),
                 "the mark did not heal Ebonroc on a melee hit\n" ~ s.seen());
         }
-        const health = boss.values.get!UNIT_FIELD_HEALTH;
+        const health = boss.values.health;
         s.forget();
         s.restartAfterCrash();
         boss = s.the(d.entry);
-        assert(boss.guid == guid && boss.ai.inCombat && boss.values.get!UNIT_FIELD_HEALTH == health, d.name);
+        assert(boss.guid == guid && boss.ai.inCombat && boss.values.health == health, d.name);
         assert(s.ask(d.state) == 1 && !s.castCount(d.special, guid), d.name);
         if (d.entry == npcFlamegor)
             assert(boss.auras.find(d.special, guid) !is null, "Flamegor still has the original Frenzy");
@@ -696,11 +696,11 @@ unittest
     s.engage(boss);
     s.hurtTo(boss, 65);
     assert(s.runUntil(() => s.castCount(left, guid) == 1, 36.seconds), s.seen());
-    const health = boss.values.get!UNIT_FIELD_HEALTH;
+    const health = boss.values.health;
     s.forget();
     s.restartAfterCrash();
     boss = s.the(npcChromaggus);
-    assert(boss.guid == guid && boss.ai.inCombat && boss.values.get!UNIT_FIELD_HEALTH == health);
+    assert(boss.guid == guid && boss.ai.inCombat && boss.values.health == health);
     assert(s.ask(BwlEncounter.chromaggus) == 1 && !s.doorOpen(goDoorChromaggusExit));
     assert(s.ask(BwlQuestion.chromaLeftBreath) == left && s.ask(BwlQuestion.chromaRightBreath) == right);
     s.stayWith = boss;
@@ -808,7 +808,7 @@ unittest
             assert(defenders.length >= 2 && s.heroes[controller].session.character.pets.charmed is razorgore);
             const defeated = defenders[0].guid, wounded = defenders[1].guid, bossGuid = razorgore.guid;
             s.hurtTo(defenders[1], 65);
-            const health = defenders[1].values.get!UNIT_FIELD_HEALTH;
+            const health = defenders[1].values.health;
             s.kill(defenders[0]); // the death commits the wave, including the other defender's wound
             s.run(200.msecs);
             s.restartAfterCrash();
@@ -820,9 +820,9 @@ unittest
             assert(razorgore.guid == bossGuid && razorgore.petOwner == 0, "a new controller must use the orb");
             auto surviving = s.map.creatureAt(wounded);
             assert(surviving !is null, format!"defender %s missing after recovery"(wounded));
-            assert(surviving.values.get!UNIT_FIELD_HEALTH == health,
+            assert(surviving.values.health == health,
                 format!"defender %s recovered with %s health instead of %s"(wounded,
-                    surviving.values.get!UNIT_FIELD_HEALTH, health));
+                    surviving.values.health, health));
             auto fallen = s.map.creatureAt(defeated);
             assert(fallen is null || !fallen.alive, "the defeated defender stays dead");
         }
@@ -1161,7 +1161,7 @@ unittest
     s.stayWith = andorov;
     s.stayWithin = 15;
     s.pressing = false;
-    assert(s.runUntil(() => (andorov.values.get!UNIT_NPC_FLAGS & gossipFlag) != 0, 120.seconds),
+    assert(s.runUntil(() => andorov.values.hasAnyFlag!UNIT_NPC_FLAGS(gossipFlag), 120.seconds),
         format!"Andorov does not wait at the gates (at %s)"(andorov.position));
     s.moveHeroes(andorov.position);
     s.run(400.msecs);
@@ -1222,7 +1222,7 @@ unittest
     s.stayWith = andorov;
     s.stayWithin = 15;
     s.pressing = false;
-    assert(s.runUntil(() => (andorov.values.get!UNIT_NPC_FLAGS & gossipFlag) != 0, 120.seconds),
+    assert(s.runUntil(() => andorov.values.hasAnyFlag!UNIT_NPC_FLAGS(gossipFlag), 120.seconds),
         format!"Andorov does not wait at the gates (at %s)"(andorov.position));
     s.moveHeroes(andorov.position);
     s.run(400.msecs);
@@ -1594,13 +1594,13 @@ unittest
     assert(s.runUntil(() => s.all(npcClawTentacle).length >= 1, 9.seconds), "no Claw Tentacle at 8 s");
     s.hurtTo(eye, 70);
     s.run(2400.msecs); // a periodic save of the fight
-    const eyeHealth = eye.values.get!UNIT_FIELD_HEALTH;
+    const eyeHealth = eye.values.health;
     const claws = clawsOf();
     assert(!s.all(npcEyeTentacle).length);
     s.restartAfterCrash();
     eye = s.the(npcEyeOfCthun);
-    assert(s.instance == instance && eye.guid == eyeGuid && eye.values.get!UNIT_FIELD_HEALTH == eyeHealth,
-        format!"the Eye back at %s of %s health"(eye.values.get!UNIT_FIELD_HEALTH, eyeHealth));
+    assert(s.instance == instance && eye.guid == eyeGuid && eye.values.health == eyeHealth,
+        format!"the Eye back at %s of %s health"(eye.values.health, eyeHealth));
     assert(s.ask(Aq40Encounter.cthun) == EncounterState.inProgress && s.all(npcEyeOfCthun).length == 1);
     assert(clawsOf() == claws, format!"claw tentacles %s, before the crash %s"(clawsOf(), claws));
     assert(s.the(npcCthun).guid == cthunGuid && s.all(npcCthun).length == 1);
@@ -1614,13 +1614,13 @@ unittest
     s.kill(eye);
     s.run(2.seconds);
     auto cthun = s.the(npcCthun);
-    assert(!cthun.auras.find(Cthun.carapace) && (cthun.values.get!UNIT_FIELD_FLAGS & UnitFlags.uninteractible));
+    assert(!cthun.auras.find(Cthun.carapace) && (cthun.values.unitFlags & UnitFlags.uninteractible));
     s.forget();
     s.restartAfterCrash();
     cthun = s.the(npcCthun);
     assert(cthun.guid == cthunGuid && s.find(npcEyeOfCthun) is null, "the Eye back, or another C'Thun");
     assert(s.runUntil(() => cthun.auras.find(Cthun.carapace) !is null, 5.seconds), "C'Thun did not rise");
-    assert(!(cthun.values.get!UNIT_FIELD_FLAGS & UnitFlags.uninteractible) && s.all(npcCthun).length == 1);
+    assert(!(cthun.values.unitFlags & UnitFlags.uninteractible) && s.all(npcCthun).length == 1);
     assert(s.all(npcFleshTentacle).length == 2 && !s.all(npcClawTentacle).length && !s.all(npcEyeTentacle).length,
         format!"%s Flesh Tentacles, %s claws, %s eye tentacles"(s.all(npcFleshTentacle).length,
         s.all(npcClawTentacle).length, s.all(npcEyeTentacle).length));
@@ -1639,12 +1639,12 @@ unittest
     s.kill(flesh[0]);
     const survivor = flesh[1].guid;
     s.run(2400.msecs);
-    const cthunHealth = cthun.values.get!UNIT_FIELD_HEALTH;
+    const cthunHealth = cthun.values.health;
     s.forget();
     s.restartAfterCrash();
     cthun = s.the(npcCthun);
     assert(Cthun.insideStomach(s.hero(swallowed).position), "the swallowed player not back in the stomach");
-    assert(cthun.guid == cthunGuid && cthun.values.get!UNIT_FIELD_HEALTH == cthunHealth && s.all(npcCthun).length == 1);
+    assert(cthun.guid == cthunGuid && cthun.values.health == cthunHealth && s.all(npcCthun).length == 1);
     assert(s.all(npcFleshTentacle).length == 1 && s.all(npcFleshTentacle)[0].guid == survivor,
         format!"%s Flesh Tentacles after the crash"(s.all(npcFleshTentacle).length));
     // The acid on the swallowed one (its aura: the casts heard are the first character's, who may be the one inside).
@@ -1711,7 +1711,7 @@ unittest
             s.the(npcCthun).ai.inCombat, tentacles()));
         assert(s.the(npcEyeOfCthun).guid == eyeGuid && s.all(npcCthun).length == 1);
         cthun = s.the(npcCthun);
-        assert((cthun.values.get!UNIT_FIELD_FLAGS & UnitFlags.uninteractible) && !cthun.auras.find(Cthun.carapace),
+        assert((cthun.values.unitFlags & UnitFlags.uninteractible) && !cthun.auras.find(Cthun.carapace),
             when ~ ": C'Thun not dormant");
         assert(s.ask(Aq40Encounter.cthun) == EncounterState.failed, when ~ ": the encounter not failed");
     }
@@ -1807,11 +1807,11 @@ unittest
     s.kill(globs[0]);
     s.kill(globs[1]);
     s.run(2400.msecs);
-    assert(viscidus.values.get!UNIT_FIELD_FLAGS & UnitFlags.uninteractible, "he rose before the crash");
+    assert(viscidus.values.unitFlags & UnitFlags.uninteractible, "he rose before the crash");
     s.restartAfterCrash();
     viscidus = s.the(npcViscidus);
     assert(viscidus.guid == guid && s.ask(Aq40Encounter.viscidus) == EncounterState.inProgress);
-    assert(s.runUntil(() => !(viscidus.values.get!UNIT_FIELD_FLAGS & UnitFlags.uninteractible), 10.seconds),
+    assert(s.runUntil(() => !(viscidus.values.unitFlags & UnitFlags.uninteractible), 10.seconds),
         format!"Viscidus stays shattered after the crash (%s globs)"(s.all(npcGlobOfViscidus).length));
     assert(viscidus.alive && s.healthOf(viscidus) > 0 && s.healthOf(viscidus) <= 45,
         format!"Viscidus rose at %s%%"(s.healthOf(viscidus)));
@@ -2016,22 +2016,22 @@ unittest
     s.hurtTo(spectral, 58);
     s.run(2.seconds);
     const spectralGuid = spectral.guid;
-    const livingHealth = living[1].values.get!UNIT_FIELD_HEALTH, spectralHealth = spectral.values.get!UNIT_FIELD_HEALTH;
+    const livingHealth = living[1].values.health, spectralHealth = spectral.values.health;
     assert(!s.doorOpen(entryGate) && !s.doorOpen(goGothikCombatGate) && !s.doorOpen(exitGate));
 
     s.restartAfterCrash();
     boss = s.the(npcGothik);
     assert(s.instance == instance && boss.guid == bossGuid && boss.ai.inCombat);
-    assert(boss.values.get!UNIT_FIELD_FLAGS & UnitFlags.uninteractible);
+    assert(boss.values.unitFlags & UnitFlags.uninteractible);
     assert(boss.scriptRooted, "his script still holds him on the balcony");
     assert(s.ask(NaxxEncounter.gothik) == EncounterState.inProgress && !s.doorOpen(goGothikCombatGate));
     assert(!s.doorOpen(entryGate) && !s.doorOpen(exitGate));
     assert(s.map.creatureAt(killed) is null);
     auto sameLiving = s.all(npcUnrelentingTrainee), sameSpectral = s.all(npcSpectralTrainee);
     assert(sameLiving.length == 1 && sameLiving[0].guid == survivor
-        && sameLiving[0].values.get!UNIT_FIELD_HEALTH == livingHealth);
+        && sameLiving[0].values.health == livingHealth);
     assert(sameSpectral.length == 1 && sameSpectral[0].guid == spectralGuid
-        && sameSpectral[0].values.get!UNIT_FIELD_HEALTH == spectralHealth);
+        && sameSpectral[0].values.health == spectralHealth);
     s.run(12.seconds);
     assert(s.all(npcUnrelentingTrainee).length == 1, "no wave ran ahead of its saved timer");
     assert(s.runUntil(() => s.all(npcUnrelentingTrainee).length == 3, 9.seconds),
@@ -2043,15 +2043,15 @@ unittest
     assert(!s.doorOpen(goGothikCombatGate) && !s.doorOpen(entryGate));
     s.hurtTo(boss, 64);
     s.run(2.seconds);
-    const health = boss.values.get!UNIT_FIELD_HEALTH, location = boss.position;
+    const health = boss.values.health, location = boss.position;
     s.forget();
     s.restartAfterCrash();
     boss = s.the(npcGothik);
     assert(s.instance == instance && boss.guid == bossGuid && boss.ai.inCombat && boss.position.y > -3360.78,
         format!"Gothik on the spectral side in combat at %s recovered at %s, in combat %s"(
             location, boss.position, boss.ai.inCombat));
-    assert(boss.values.get!UNIT_FIELD_HEALTH == health && s.healthOf(boss) < 65);
-    assert(!(boss.values.get!UNIT_FIELD_FLAGS & UnitFlags.uninteractible));
+    assert(boss.values.health == health && s.healthOf(boss) < 65);
+    assert(!(boss.values.unitFlags & UnitFlags.uninteractible));
     assert(!s.doorOpen(goGothikCombatGate), "the central gate stays closed during side changes");
     foreach (side; [0, 1, 0])
     {
@@ -2218,7 +2218,7 @@ unittest
     s.runUntilSaved();
     uint[4] health;
     foreach (i; 2 .. 4)
-        health[i] = four[i].values.get!UNIT_FIELD_HEALTH;
+        health[i] = four[i].values.health;
     long[4] marked;
     foreach (i; 2 .. 4)
     {
@@ -2241,10 +2241,10 @@ unittest
     {
         four[i] = s.the(horsemenEntries[i]);
         assert(four[i].guid == guids[i] && s.all(horsemenEntries[i]).length == 1 && four[i].ai.inCombat
-            && abs(cast(long) four[i].values.get!UNIT_FIELD_HEALTH - health[i]) * 100
-                < four[i].values.get!UNIT_FIELD_MAXHEALTH,
+            && abs(cast(long) four[i].values.health - health[i]) * 100
+                < four[i].values.maxHealth,
             format!"horseman %s back in combat %s, at %s of %s health"(horsemenEntries[i], four[i].ai.inCombat,
-            four[i].values.get!UNIT_FIELD_HEALTH, health[i]));
+            four[i].values.health, health[i]));
     }
     // Their marks come on the timers they had (twelve seconds on), not on a pull's twenty.
     s.stayWith = four[2];
@@ -2650,7 +2650,7 @@ unittest
         foreach (e; [soldier, abomination, weaver])
             foreach (m; s.all(e))
                 s.kill(m);
-        return kt.ai.inCombat && (kt.values.get!UNIT_FIELD_FLAGS & 0x0200_0000) == 0;
+        return kt.ai.inCombat && !kt.values.hasAnyFlag!UNIT_FIELD_FLAGS(0x0200_0000);
     }, 330.seconds, 1.seconds);
     assert(fights, "Kel'Thuzad never fights");
     assert(!hasAura(kt, 29_423), "Kel'Thuzad channels in his fight");
@@ -2960,13 +2960,13 @@ unittest
         foreach (k; 0 .. tiles.length)
         {
             s.heroes[k].session.character.gmSession.godModeCheat = false;
-            s.hero(k).values.set!UNIT_FIELD_MAXHEALTH(100_000);
-            s.hero(k).values.set!UNIT_FIELD_HEALTH(100_000);
+            s.hero(k).values.setMaxHealth(100_000);
+            s.hero(k).values.setHealth(100_000);
         }
         assert(wave.ai.castFor(s.map, cast(uint)(30116 + i), wave.guid, true) == ActionResult.ok);
         foreach (k; 0 .. tiles.length)
-            assert((s.hero(k).values.get!UNIT_FIELD_HEALTH == 100_000) == (i == k),
-                format!"wave %s section %s health %s"(i, k, s.hero(k).values.get!UNIT_FIELD_HEALTH));
+            assert((s.hero(k).values.health == 100_000) == (i == k),
+                format!"wave %s section %s health %s"(i, k, s.hero(k).values.health));
         s.run(5.seconds);
     }
 }
@@ -2986,17 +2986,17 @@ unittest
     foreach (k, health; initialHealth)
     {
         s.heroes[k].session.character.gmSession.godModeCheat = false;
-        s.hero(k).values.set!UNIT_FIELD_MAXHEALTH(10_000);
-        s.hero(k).values.set!UNIT_FIELD_HEALTH(health);
+        s.hero(k).values.setMaxHealth(10_000);
+        s.hero(k).values.setHealth(health);
     }
-    chow.values.set!UNIT_FIELD_MAXHEALTH(4_000);
-    chow.values.set!UNIT_FIELD_HEALTH(3_000);
-    const before = bystander.values.get!UNIT_FIELD_HEALTH;
+    chow.values.setMaxHealth(4_000);
+    chow.values.setHealth(3_000);
+    const before = bystander.values.health;
     assert(gluth.ai.castFor(s.map, 28374, gluth.guid, true) == ActionResult.ok);
-    assert(s.hero(0).values.get!UNIT_FIELD_HEALTH == 500,
-        format!"Decimate left player at %s HP"(s.hero(0).values.get!UNIT_FIELD_HEALTH));
-    assert(s.hero(1).values.get!UNIT_FIELD_HEALTH == 400);
-    assert(s.hero(2).values.get!UNIT_FIELD_HEALTH == 500);
+    assert(s.hero(0).values.health == 500,
+        format!"Decimate left player at %s HP"(s.hero(0).values.health));
+    assert(s.hero(1).values.health == 400);
+    assert(s.hero(2).values.health == 500);
     import dmangos.bytes : ByteReader;
     import dmangos.world.session.opcodes : Opcode;
     bool logged;
@@ -3009,9 +3009,9 @@ unittest
                 logged = log.read!uint == 5500;
         }
     assert(logged, "the injured player sees 5,500 damage from Gluth's Decimate");
-    assert(chow.values.get!UNIT_FIELD_HEALTH == 200,
-        format!"Decimate left chow at %s HP"(chow.values.get!UNIT_FIELD_HEALTH));
-    assert(bystander.values.get!UNIT_FIELD_HEALTH == before);
+    assert(chow.values.health == 200,
+        format!"Decimate left chow at %s HP"(chow.values.health));
+    assert(bystander.values.health == before);
 }
 
 /// The same primary breath strikes the exposed player and passes over the player behind a real ice block.
@@ -3038,12 +3038,12 @@ unittest
     foreach (k; 0 .. 2)
     {
         s.heroes[k].session.character.gmSession.godModeCheat = false;
-        s.hero(k).values.set!UNIT_FIELD_MAXHEALTH(200_000);
-        s.hero(k).values.set!UNIT_FIELD_HEALTH(200_000);
+        s.hero(k).values.setMaxHealth(200_000);
+        s.hero(k).values.setHealth(200_000);
     }
     assert(sap.ai.castFor(s.map, 28524, sap.guid, true) == ActionResult.ok);
-    assert(s.hero(0).values.get!UNIT_FIELD_HEALTH == 200_000);
-    assert(s.hero(1).values.get!UNIT_FIELD_HEALTH < 200_000, "exposed player took no damage from the primary breath");
+    assert(s.hero(0).values.health == 200_000);
+    assert(s.hero(1).values.health < 200_000, "exposed player took no damage from the primary breath");
 }
 
 /// Sapphiron's lair: where the characters stand, eleven yards from his birth (its trap springs as they are seen).
@@ -3056,8 +3056,8 @@ private void mortal(Scene s)
     foreach (k; 0 .. s.heroes.length)
     {
         s.heroes[k].session.character.gmSession.godModeCheat = false;
-        s.hero(k).values.set!UNIT_FIELD_MAXHEALTH(1_000_000);
-        s.hero(k).values.set!UNIT_FIELD_HEALTH(1_000_000);
+        s.hero(k).values.setMaxHealth(1_000_000);
+        s.hero(k).values.setHealth(1_000_000);
     }
 }
 
@@ -3150,16 +3150,16 @@ unittest
         "the block shelters only the one behind it");
     assert(s.objects(goIceBlock).length == 1 && !s.castCount(Sapphiron.frostBreath), "a second block, or the breath");
     assert(s.runUntilSaved());
-    const health = sap.values.get!UNIT_FIELD_HEALTH;
+    const health = sap.values.health;
 
     // (i) The worker dies with the player frozen, before the breath, just after a checkpoint.
     s.forget();
     s.restartAfterCrash();
     sap = s.the(npcSapphiron);
     assert(s.instance == instance && sap.guid == sapGuid && s.all(npcSapphiron).length == 1, "another Sapphiron");
-    assert(sap.ai.inCombat && hovering(s) && sap.values.get!UNIT_FIELD_HEALTH == health,
+    assert(sap.ai.inCombat && hovering(s) && sap.values.health == health,
         format!"Sapphiron back in combat %s, in the air %s, at %s of %s health"(sap.ai.inCombat, hovering(s),
-        sap.values.get!UNIT_FIELD_HEALTH, health));
+        sap.values.health, health));
     assert(s.ask(NaxxEncounter.sapphiron) == EncounterState.inProgress && !s.doorOpen(waterfall));
     blocks = s.objects(goIceBlock);
     assert(blocks.length == 1 && blocks[0].guid == blockGuid && Scene.distance(blocks[0].position, blockAt) < 0.1f,
@@ -3187,12 +3187,12 @@ unittest
     assert(landedAt - breathAt <= 7_600, format!"the breath landed %s ms after it began"(landedAt - breathAt));
     // Untouched behind the block: at full health (an aura's stat refresh, a blizzard's Chill, may have put the
     // maximum back from the test's million to the character's own).
-    assert(s.hero(hider).values.get!UNIT_FIELD_HEALTH * 100 >= s.hero(hider).values.get!UNIT_FIELD_MAXHEALTH * 99,
-        format!"the player behind the block at %s of %s health"(s.hero(hider).values.get!UNIT_FIELD_HEALTH,
-        s.hero(hider).values.get!UNIT_FIELD_MAXHEALTH));
-    assert(s.hero(exposed).values.get!UNIT_FIELD_HEALTH * 100 < s.hero(exposed).values.get!UNIT_FIELD_MAXHEALTH * 95,
-        format!"the player in the open at %s of %s health"(s.hero(exposed).values.get!UNIT_FIELD_HEALTH,
-        s.hero(exposed).values.get!UNIT_FIELD_MAXHEALTH));
+    assert(s.hero(hider).values.health * 100 >= s.hero(hider).values.maxHealth * 99,
+        format!"the player behind the block at %s of %s health"(s.hero(hider).values.health,
+        s.hero(hider).values.maxHealth));
+    assert(s.hero(exposed).values.health * 100 < s.hero(exposed).values.maxHealth * 95,
+        format!"the player in the open at %s of %s health"(s.hero(exposed).values.health,
+        s.hero(exposed).values.maxHealth));
     assert(s.runUntil(() => !hovering(s) && !s.objects(goIceBlock).length, 3.seconds), "he did not land");
     assert(s.castCount(Sapphiron.frostBreath) == 1, format!"%s breaths"(s.castCount(Sapphiron.frostBreath)));
     assert(s.hero(frozen).auras.find(Sapphiron.icebolt) is null, "still frozen after he landed");
@@ -3247,14 +3247,14 @@ unittest
     s.hurtTo(sap, 60);
     s.run(2.seconds);
     assert(s.runUntilSaved());
-    const health = sap.values.get!UNIT_FIELD_HEALTH;
+    const health = sap.values.health;
 
     s.forget();
     s.restartAfterCrash();
     sap = s.the(npcSapphiron);
     assert(sap.guid == sapGuid && s.all(npcSapphiron).length == 1 && sap.ai.inCombat
-        && abs(cast(long) sap.values.get!UNIT_FIELD_HEALTH - health) * 100 < sap.values.get!UNIT_FIELD_MAXHEALTH, format!"Sapphiron %s (was %s), %s of him, in combat %s, %s of %s health"(
-        sap.guid, sapGuid, s.all(npcSapphiron).length, sap.ai.inCombat, sap.values.get!UNIT_FIELD_HEALTH, health));
+        && abs(cast(long) sap.values.health - health) * 100 < sap.values.maxHealth, format!"Sapphiron %s (was %s), %s of him, in combat %s, %s of %s health"(
+        sap.guid, sapGuid, s.all(npcSapphiron).length, sap.ai.inCombat, sap.values.health, health));
     assert(sap.auras.find(Sapphiron.frostAura) !is null && !hovering(s), "no Frost Aura on him, or in the air");
     assert(s.all(npcBlizzard).length == 1 && s.all(npcBlizzard)[0].guid == blizzard,
         format!"%s blizzards after the crash, not the same one"(s.all(npcBlizzard).length));
@@ -3420,11 +3420,11 @@ unittest
         [classWarrior, classWarrior, classWarrior, classWarrior, classWarrior, classWarrior]);
     s.run(1.seconds);
     auto kt = s.the(15990);
-    kt.values.set!UNIT_FIELD_FLAGS(kt.values.get!UNIT_FIELD_FLAGS & ~0x0200_0000u);
+    kt.values.removeFlags!UNIT_FIELD_FLAGS(0x0200_0000u);
     s.engage(kt);
     s.run(1.seconds);
     const tank = kt.ai.currentVictim;
-    const faction = s.hero(0).values.get!UNIT_FIELD_FACTIONTEMPLATE;
+    const faction = s.hero(0).values.factionTemplate;
     assert(tank != 0 && kt.ai.castFor(s.map, 28408, kt.guid, true) == ActionResult.ok);
     size_t[] chained;
     size_t free;
@@ -3449,7 +3449,7 @@ unittest
     assert(s.runUntil(() => s.hero(chained[0]).auras.find(28410) is null, 30.seconds));
     foreach (k; chained)
     {
-        assert(s.hero(k).values.get!UNIT_FIELD_CHARMEDBY == 0 && s.hero(k).values.get!UNIT_FIELD_FACTIONTEMPLATE == faction);
+        assert(s.hero(k).values.get!UNIT_FIELD_CHARMEDBY == 0 && s.hero(k).values.factionTemplate == faction);
         assert(s.heroes[k].session.character.crowdControl.inControl && s.hero(k).auras.find(28409) is null);
         assert(!canAttack(s.heroUnit(free).relating, s.heroUnit(k).relating, s.w.context.client));
     }
@@ -3567,8 +3567,8 @@ unittest
         assert(s.texts.canFind!(t => t.speaker == "Kel'Thuzad" && t.atMs - startedAt >= 305_000),
             "he did not speak at 5:10\n" ~ s.seen());
     }
-    assert((kt.values.get!UNIT_FIELD_FLAGS & 0x0200_0000) != 0, "fighting before 5:25");
-    assert(s.runUntil(() => kt.ai.inCombat && !(kt.values.get!UNIT_FIELD_FLAGS & 0x0200_0000), 16.seconds),
+    assert(kt.values.hasAnyFlag!UNIT_FIELD_FLAGS(0x0200_0000), "fighting before 5:25");
+    assert(s.runUntil(() => kt.ai.inCombat && !(kt.values.unitFlags & 0x0200_0000), 16.seconds),
         "he does not fight at 5:25");
 }
 
@@ -3618,8 +3618,8 @@ unittest
     assert(s.instance == instance && kt.guid == ktGuid && s.all(npcKelthuzad).length == 1, "another Kel'Thuzad");
     assert(s.ask(NaxxEncounter.kelthuzad) == EncounterState.inProgress && !s.doorOpen(chamberDoor),
         "his encounter or his door after the crash");
-    assert((kt.values.get!UNIT_FIELD_FLAGS & 0x0200_0000) && !kt.ai.inCombat,
-        format!"Kel'Thuzad not channelling after the crash: flags %#x, in combat %s"(kt.values.get!UNIT_FIELD_FLAGS,
+    assert((kt.values.unitFlags & 0x0200_0000) && !kt.ai.inCombat,
+        format!"Kel'Thuzad not channelling after the crash: flags %#x, in combat %s"(kt.values.unitFlags,
         kt.ai.inCombat));
     const back = livingMinions(s);
     foreach (guid; living.byKey)
@@ -3646,7 +3646,7 @@ unittest
     while (s.elapsedMs - startedAt < 330_000 && fightsAt < 0)
     {
         minions.run(s, 1.seconds, true);
-        if (kt.ai.inCombat && !(kt.values.get!UNIT_FIELD_FLAGS & 0x0200_0000))
+        if (kt.ai.inCombat && !(kt.values.unitFlags & 0x0200_0000))
             fightsAt = s.elapsedMs;
     }
     assert(fightsAt >= 0, "Kel'Thuzad never fights");
@@ -3687,14 +3687,14 @@ unittest
         foreach (entry; KelthuzadMinions.entries[0 .. 3])
             foreach (m; s.all(entry))
                 s.kill(m);
-        return kt.ai.inCombat && (kt.values.get!UNIT_FIELD_FLAGS & 0x0200_0000) == 0;
+        return kt.ai.inCombat && !kt.values.hasAnyFlag!UNIT_FIELD_FLAGS(0x0200_0000);
     }, 330.seconds, 1.seconds);
     assert(fights, "Kel'Thuzad never fights");
     s.engage(kt);
     s.run(2.seconds);
     s.forget();
     const warrior = s.hero(0).guid, mage = s.hero(1).guid;
-    const manaBefore = s.hero(1).values.get!UNIT_FIELD_POWER1(Power.mana);
+    const manaBefore = s.hero(1).values.power(Power.mana);
     assert(manaBefore > 0, "the mage has no mana");
     assert(kt.ai.castFor(s.map, Kelthuzad.frostBlast, warrior, true) == ActionResult.ok, "no Frost Blast");
     assert(kt.ai.castFor(s.map, Kelthuzad.manaDetonation, mage, true) == ActionResult.ok, "no Detonate Mana");
@@ -3702,7 +3702,7 @@ unittest
     assert(s.castCount(blastDamage, kt.guid) >= 3, format!"the Frost Blast struck %s times\n%s"(
         s.castCount(blastDamage, kt.guid), s.seen()));
     assert(s.cast_(detonation, mage), "the mana did not detonate\n" ~ s.seen());
-    const manaAfter = s.hero(1).values.get!UNIT_FIELD_POWER1(Power.mana);
+    const manaAfter = s.hero(1).values.power(Power.mana);
     assert(manaAfter <= manaBefore / 2 + manaBefore / 10, format!"the mage's mana %s after the detonation, %s before"(
         manaAfter, manaBefore));
 
@@ -3751,13 +3751,13 @@ unittest
     s.godlike = false;
     foreach (hero; s.heroes)
         hero.session.character.gmSession.godModeCheat = false;
-    uint hp(size_t i) { return s.hero(i).values.get!UNIT_FIELD_HEALTH; }
-    const full = hp(0), mana = s.hero(0).values.get!UNIT_FIELD_POWER1(Power.mana);
+    uint hp(size_t i) { return s.hero(i).values.health; }
+    const full = hp(0), mana = s.hero(0).values.power(Power.mana);
     auto kt = s.the(npcKelthuzad);
     assert(kt.ai.castFor(s.map, Kelthuzad.manaDetonation, mage, true) == ActionResult.ok);
     s.run(5100.msecs);
     assert(s.castCount(DetonateManaKelthuzad.detonation, mage) == 1);
-    assert(s.hero(0).values.get!UNIT_FIELD_POWER1(Power.mana) < mana);
+    assert(s.hero(0).values.power(Power.mana) < mana);
     assert(hp(0) == full && hp(3) == full && hp(1) < full && hp(2) < full,
         format!"health after detonation: %s, %s, %s, %s"(hp(0), hp(1), hp(2), hp(3)));
 
@@ -3811,7 +3811,7 @@ unittest
         foreach (entry; KelthuzadMinions.entries[0 .. 3])
             foreach (m; s.all(entry))
                 s.kill(m);
-        return kt.ai.inCombat && (kt.values.get!UNIT_FIELD_FLAGS & 0x0200_0000) == 0;
+        return kt.ai.inCombat && !kt.values.hasAnyFlag!UNIT_FIELD_FLAGS(0x0200_0000);
     }, 330.seconds, 1.seconds);
     assert(fights, "Kel'Thuzad never fights");
     assert(!hasAura(kt, 29_423), "Kel'Thuzad channels in his fight");
@@ -3833,7 +3833,7 @@ unittest
     assert(chained.length == 5, format!"%s raiders chained"(chained.length));
     s.run(2.seconds);
     assert(s.runUntilSaved());
-    const health = kt.values.get!UNIT_FIELD_HEALTH;
+    const health = kt.values.health;
     const shackleLeft = s.map.creatureAt(shackled).auras.find(shackle).duration;
     bool[ulong] guardiansBefore;
     foreach (g; s.all(npcGuardianIcecrown))
@@ -3843,8 +3843,8 @@ unittest
     s.restartAfterCrash();
     kt = s.the(npcKelthuzad);
     assert(kt.guid == ktGuid && s.all(npcKelthuzad).length == 1 && kt.ai.inCombat
-        && abs(cast(long) kt.values.get!UNIT_FIELD_HEALTH - health) * 100 < kt.values.get!UNIT_FIELD_MAXHEALTH,
-        format!"Kel'Thuzad back in combat %s at %s of %s health"(kt.ai.inCombat, kt.values.get!UNIT_FIELD_HEALTH, health));
+        && abs(cast(long) kt.values.health - health) * 100 < kt.values.maxHealth,
+        format!"Kel'Thuzad back in combat %s at %s of %s health"(kt.ai.inCombat, kt.values.health, health));
     assert(s.ask(NaxxEncounter.kelthuzad) == EncounterState.inProgress && !s.doorOpen(chamberDoor));
     auto after = s.all(npcGuardianIcecrown);
     assert(after.length == 2, format!"%s guardians after the crash"(after.length));
@@ -3905,14 +3905,14 @@ unittest
     kt = s.the(npcKelthuzad);
     assert(s.ask(NaxxEncounter.kelthuzad) == EncounterState.failed && s.all(npcKelthuzad).length == 1
         && s.doorOpen(chamberDoor));
-    assert(!(kt.values.get!UNIT_FIELD_FLAGS & 0x0200_0000)
+    assert(!(kt.values.unitFlags & 0x0200_0000)
         && !livingMinions(s).length, "channelling, or his minions back, after the crash");
     s.signalCopy(NaxxSignal.triggerBase + Naxxramas.triggerKelthuzad, 0);
     assert(s.ask(NaxxEncounter.kelthuzad) == EncounterState.inProgress && !s.doorOpen(chamberDoor));
     s.run(6.seconds);
     // From the start: the alcoves' soldiers at 4 s (nine in each of seven), their abominations not before 9 s.
     assert(s.all(npcSoldierFrozen).length == 63 && s.all(npcUnstoppableAbom).length == 0
-        && (kt.values.get!UNIT_FIELD_FLAGS & 0x0200_0000), format!"%s soldiers, %s abominations 6 s into the second pull"(
+        && (kt.values.unitFlags & 0x0200_0000), format!"%s soldiers, %s abominations 6 s into the second pull"(
         s.all(npcSoldierFrozen).length, s.all(npcUnstoppableAbom).length));
 }
 
@@ -4135,7 +4135,7 @@ unittest
     assert(ragnaros.guid == guid && s.all(npcRagnaros).length == 1);
     assert(livingOf(s, npcSonOfFlame) == living, format!"Sons of Flame %s after the crash, %s before"(
         livingOf(s, npcSonOfFlame).keys, living.keys));
-    assert(ragnaros.values.get!UNIT_FIELD_FLAGS & 0x0200_0000, "Ragnaros up from the lava with his sons alive");
+    assert(ragnaros.values.unitFlags & 0x0200_0000, "Ragnaros up from the lava with his sons alive");
     s.run(3.seconds);
     assert(!s.castBy(npcRagnaros, emerge), "Ragnaros came up with his sons alive\n" ~ s.seen());
     foreach (son; s.all(npcSonOfFlame))
@@ -4488,7 +4488,7 @@ unittest
     s.restartAfterCrash();
     auto zath = s.the(npcZath);
     assert(zath.alive && s.ask(ZgEncounter.zath) == EncounterState.special
-        && (zath.values.get!UNIT_FIELD_FLAGS & 0x0200_0000), "Zath not down after the crash");
+        && (zath.values.unitFlags & 0x0200_0000), "Zath not down after the crash");
     assert(s.runUntil(() => s.ask(ZgEncounter.zath) == EncounterState.inProgress, 12.seconds),
         "Zath does not rise after the crash");
     assert(s.elapsedMs - downAt <= 11_500, format!"Zath rose %s ms after his fall"(s.elapsedMs - downAt));
@@ -4558,7 +4558,7 @@ unittest
         import dmangos.world.combat.unit : Blow, dealDamage;
 
         mortal(s);
-        dealDamage(s.map.unitOf(mandokir), s.heroUnit(1), s.hero(1).values.get!UNIT_FIELD_HEALTH + 1, Blow.spell());
+        dealDamage(s.map.unitOf(mandokir), s.heroUnit(1), s.hero(1).values.health + 1, Blow.spell());
         s.listen();
         assert(!s.hero(1).alive, "the player not slain");
         mandokir.ai.killedBySpell(s.hero(1).guid); // his kill (his script hears of his swing's or his spell's)

@@ -508,7 +508,7 @@ string runEscort(const EscortCase c, bool leave, out long ms, bool only = false)
                 import dmangos.world.combat.unit : Blow, dealDamage;
                 import dmangos.world.objects.updatefields : UNIT_FIELD_MAXHEALTH;
 
-                dealDamage(s.heroUnit, s.map.unitOf(npc), npc.values.get!UNIT_FIELD_MAXHEALTH / 20, Blow.spell());
+                dealDamage(s.heroUnit, s.map.unitOf(npc), npc.values.maxHealth / 20, Blow.spell());
             }
             if (end.length && npc.alive)
             {
@@ -818,17 +818,17 @@ unittest
     auto peasant = s.find(14484);
     if (peasant is null)
         peasant = s.the(14485);
-    peasant.values.set!UNIT_FIELD_HEALTH(1);
+    peasant.values.setHealth(1);
     auto helper = s.heroes[1].session.character;
     helper.spells.castTriggeredAt(2054, peasant.guid);
-    assert(peasant.values.get!UNIT_FIELD_HEALTH > 1 && s.all(14503).length == 0);
+    assert(peasant.values.health > 1 && s.all(14503).length == 0);
     auto priest = s.hero;
-    priest.values.set!UNIT_FIELD_HEALTH(10);
+    priest.values.setHealth(10);
     s.heroes[0].session.character.spells.castTriggeredAt(2054, priest.guid);
-    assert(priest.values.get!UNIT_FIELD_HEALTH > 10 && s.all(14503).length == 0);
-    priest.values.set!UNIT_FIELD_HEALTH(10);
+    assert(priest.values.health > 10 && s.all(14503).length == 0);
+    priest.values.setHealth(10);
     helper.spells.castTriggeredAt(2054, priest.guid);
-    assert(priest.values.get!UNIT_FIELD_HEALTH > 10, "the helper did not heal the initiating priest");
+    assert(priest.values.health > 10, "the helper did not heal the initiating priest");
     assert(s.questState(7622) == QuestState.failed,
         format!"after the heal quest state %s, cleaners %s, Eris distance %s"(s.questState(7622),
             s.all(14503).length, Scene.distance(priest.position, eris.position)));

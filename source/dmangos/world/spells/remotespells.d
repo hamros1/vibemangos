@@ -367,10 +367,9 @@ final class RemoteSpells
             if (trigger is null || trigger.ai is null)
                 return false;
             trigger.factionTemplate = env.clientData.factionTemplates.lookup(proto.faction);
-            trigger.values.set!UNIT_FIELD_FACTIONTEMPLATE(proto.faction);
+            trigger.values.setFactionTemplate(proto.faction);
             // The invisible proxy is spawning an environmental hazard that can hit players and NPCs.
-            trigger.values.set!UNIT_FIELD_FLAGS(trigger.values.get!UNIT_FIELD_FLAGS
-                & ~(UnitFlags.immuneToPlayer | UnitFlags.immuneToNpc));
+            trigger.values.removeFlags!UNIT_FIELD_FLAGS(UnitFlags.immuneToPlayer | UnitFlags.immuneToNpc);
             if (trigger.ai.castFor(map_, spell.id, trigger.guid, true) != ActionResult.ok)
                 return false;
         }
@@ -1211,7 +1210,7 @@ final class RemoteSpells
                 }
             }
             else if (attacker.player && result.killed && !victim.creature.petOwner)
-                result.targetLevel = victim.fields.get!UNIT_FIELD_LEVEL;
+                result.targetLevel = victim.fields.level;
             if (!message.triggered && !message.suppressProcs && victim.alive && result.damage)
             {
                 const hit = ProcHit(spell, result.critical ? ProcEx.criticalHit : ProcEx.normalHit, result.damage);
@@ -1472,7 +1471,7 @@ final class RemoteSpells
         blow.threat = aura.periodicThreat;
         auto copy = cast(Replica) victim.map.findObject(aura.caster);
         if (copy !is null && copy.fields.type == TypeId.player)
-            blow.remotePlayerPvP = (copy.fields.get!UNIT_FIELD_FLAGS & UnitFlags.pvp) != 0;
+            blow.remotePlayerPvP = copy.fields.hasAnyFlag!UNIT_FIELD_FLAGS(UnitFlags.pvp);
         const honor = victim.kind == UnitKind.player ? victim.session.honor.describeHonorVictim() : HonorVictim.init;
         const health = victim.health;
         const killed = dealRemoteDamage(victim, damage, blow);
@@ -1598,7 +1597,7 @@ final class RemoteSpells
                 && spell.miscValue[i] >= 0 && spell.miscValue[i] <= Power.happiness)
             {
                 const power = cast(Power) spell.miscValue[i];
-                if (caster.fields.get!UNIT_FIELD_MAXPOWER1(power))
+                if (caster.fields.maxPower(power))
                 {
                     const gain = cast(int)(message.drained * effectMultiplier(caster, spell, i));
                     if (gain > 0)
@@ -1821,7 +1820,7 @@ final class RemoteSpells
         if (map_.id != renewal.map || map_.instanceId != renewal.instance)
             return;
         auto source = cast(Replica) map_.findObject(renewal.source);
-        if (source is null || source.owner != peer || !source.fields.get!UNIT_FIELD_HEALTH)
+        if (source is null || source.owner != peer || !source.fields.health)
             return;
         if (renewal.controller == renewal.source ? source.fields.type != TypeId.player
             : source.fields.type != TypeId.unit || source.fields.get!UNIT_FIELD_SUMMONEDBY != renewal.controller)
@@ -1874,7 +1873,7 @@ final class RemoteSpells
             return;
         auto totem = cast(Replica) map_.findObject(pulse.totem);
         if (totem is null || totem.owner != peer || totem.fields.type != TypeId.unit
-            || !totem.fields.get!UNIT_FIELD_HEALTH || totem.fields.get!UNIT_FIELD_SUMMONEDBY != pulse.controller)
+            || !totem.fields.health || totem.fields.get!UNIT_FIELD_SUMMONEDBY != pulse.controller)
             return;
         const totemSpells = totem.fields.get!OBJECT_FIELD_ENTRY in env.worldData.creatureControlSpells;
         if (totemSpells is null || (*totemSpells)[0] != pulse.aura)

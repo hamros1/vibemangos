@@ -20,7 +20,7 @@ private void gargolmar(WorldData data, ClientData client, bool heroic)
     party.waitUntil(() => party.players[0].character.state.auras.find(heroic ? 36814 : 30641) !is null, 20, "Mortal Wound");
     party.waitUntil(() => party.sawCast(34645) && party.heard(17499), 30, "Bellowing Surge, and its line");
     party.waitUntil(() => party.sawCast(32154), 40, "Overpower");
-    party.hit(boss, boss.values.get!UNIT_FIELD_HEALTH * 85 / 100);
+    party.hit(boss, boss.values.health * 85 / 100);
     party.waitUntil(() => boss.auras.find(22857) !is null, 10, "Retaliation below 20%");
 }
 
@@ -45,18 +45,18 @@ private void riderAndDragon(WorldData data, ClientData client, bool heroic)
     auto party = new Party(data, client, 543, Position(-1381, 1718, 83), heroic);
     auto sentries = party.mobs(17517);
     assert(sentries.length == 2 && party.mobs(17537).length == 0);
-    party.hit(sentries[0], sentries[0].values.get!UNIT_FIELD_HEALTH);
+    party.hit(sentries[0], sentries[0].values.health);
     party.tick();
     assert(party.mobs(17537).length == 0);
-    party.hit(sentries[1], sentries[1].values.get!UNIT_FIELD_HEALTH);
+    party.hit(sentries[1], sentries[1].values.health);
     party.waitUntil(() => party.mobs(17537).length == 1, 40, "the Herald delivers Vazruden after both sentries die");
     auto rider = party.mobs(17537)[0], dragon = party.mobs(17307)[0];
     assert(rider.ai.behaviourName == "boss_vazruden" && dragon.template_.entry == (heroic ? 18432 : 17536));
     const airFire = heroic ? 32492 : 23972;
     party.waitUntil(() => party.log.damageEvents.get(airFire, 0) != 0, 55, "airborne Liquid Fire burns the group");
     if (!heroic) party.waitUntil(() => party.sawCast(15655), 20, "Vazruden's Shield Slam");
-    if (heroic) party.hit(dragon, dragon.values.get!UNIT_FIELD_HEALTH * 81 / 100);
-    else party.hit(rider, rider.values.get!UNIT_FIELD_HEALTH * 65 / 100);
+    if (heroic) party.hit(dragon, dragon.values.health * 81 / 100);
+    else party.hit(rider, rider.values.health * 65 / 100);
     party.waitUntil(() => !dragon.scriptFlying, 15,
         heroic ? "Nazan lands at 20% while Vazruden is healthy" : "Vazruden calls Nazan down at 40%");
     party.waitUntil(() => party.log.damageEvents.get(heroic ? 36920 : 34653, 0) != 0, 40, "ground fireball");
@@ -64,10 +64,10 @@ private void riderAndDragon(WorldData data, ClientData client, bool heroic)
     party.waitUntil(() => party.hasObject(heroic ? 182533 : 181890), 4, "ground fireball leaves Liquid Fire");
     const chest = heroic ? 185169 : 185168;
     auto first = heroic ? dragon : rider, last = heroic ? rider : dragon;
-    party.hit(first, first.values.get!UNIT_FIELD_HEALTH);
+    party.hit(first, first.values.health);
     party.tick();
     assert(!party.hasObject(chest));
-    party.hit(last, last.values.get!UNIT_FIELD_HEALTH);
+    party.hit(last, last.values.health);
     party.waitUntil(() => party.hasObject(chest), 5, "both deaths unlock the difficulty's chest");
     assert(party.world.askDungeon(party.map.instanceId, EntityRef.init, 17307) == EncounterState.done);
 }

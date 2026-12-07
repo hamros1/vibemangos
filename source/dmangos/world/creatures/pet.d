@@ -581,16 +581,16 @@ void showPetStats(C)(C creature, bool full = false)
         return;
     const s = withAuras(state.base, creature.auras, state.ownerShare);
     ref v = creature.values;
-    const health = v.get!UNIT_FIELD_HEALTH, maxHealth = v.get!UNIT_FIELD_MAXHEALTH;
-    v.set!UNIT_FIELD_MAXHEALTH(s.health);
+    const health = v.health, maxHealth = v.maxHealth;
+    v.setMaxHealth(s.health);
     if (full || (health && (health >= maxHealth || health > s.health)))
-        v.set!UNIT_FIELD_HEALTH(s.health);
+        v.setHealth(s.health);
     if (state.type != PetType.hunter)
     {
-        const mana = v.get!UNIT_FIELD_POWER1(0), maxMana = v.get!UNIT_FIELD_MAXPOWER1(0);
-        v.set!UNIT_FIELD_MAXPOWER1(0, s.mana);
+        const mana = v.power(0), maxMana = v.maxPower(0);
+        v.setMaxPower(0, s.mana);
         if (full || mana >= maxMana || mana > s.mana)
-            v.set!UNIT_FIELD_POWER1(0, s.mana);
+            v.setPower(0, s.mana);
     }
     v.set!UNIT_FIELD_RESISTANCES(0, s.armor);
     foreach (school; 1 .. 7)

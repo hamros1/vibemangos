@@ -598,7 +598,7 @@ unittest
         import dmangos.world.objects : HighGuid, makeGuid;
 
         auto trainer = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureTrainer, trainerSpawn));
-        trainer.values.set!UNIT_NPC_FLAGS(trainer.values.get!UNIT_NPC_FLAGS | 0x02);
+        trainer.values.addFlags!UNIT_NPC_FLAGS(0x02);
         gm.write(Opcode.CMSG_SET_SELECTION, ClientGuid(trainer.guid));
         gm.say(".quest addfinish 9600");
         assert(systemMessages(gm.read()).canFind(colored(ChatColor.green, "Added quest finisher to NPC. ")

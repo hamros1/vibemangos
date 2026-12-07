@@ -51,13 +51,13 @@ unittest
     assert(smite.ai.scripted && smite.ai.behaviourName == "boss_mr_smite");
     assert(context.scripts.liveScripts == before + 1);
 
-    const max = smite.values.get!UNIT_FIELD_MAXHEALTH;
+    const max = smite.values.maxHealth;
     void hit(uint percent)
     {
         const damage = max * percent / 100;
         smite.ai.attackedBy(hero.session.character.unit, map);
         smite.ai.damageTaken(hero.session.character.unit, damage);
-        smite.values.set!UNIT_FIELD_HEALTH(smite.values.get!UNIT_FIELD_HEALTH - damage);
+        smite.values.setHealth(smite.values.health - damage);
     }
 
     hit(30); // 100% -> 70%: still phase one
@@ -94,11 +94,11 @@ unittest
     auto there = elsewhere.map(mapEasternKingdoms);
     there.addObject(moved);
     // Past one third there: his last change, the hammer (from phase two, so not the axes again).
-    const movedMax = moved.values.get!UNIT_FIELD_MAXHEALTH;
-    moved.values.set!UNIT_FIELD_HEALTH(movedMax * 40 / 100);
+    const movedMax = moved.values.maxHealth;
+    moved.values.setHealth(movedMax * 40 / 100);
     moved.ai.update(there, 1100); // back in the fight with his axes
     moved.ai.damageTaken(hero.session.character.unit, movedMax * 10 / 100);
-    moved.values.set!UNIT_FIELD_HEALTH(movedMax * 30 / 100);
+    moved.values.setHealth(movedMax * 30 / 100);
     moved.ai.update(there, 2600);
     assert(moved.values.getByte!UNIT_FIELD_BYTES_1(0) == 8, "the phase came along: the next change");
     moved.ai.update(there, 3100);
@@ -448,15 +448,15 @@ unittest
     auto warlock = loggedIn(context, db, 7, "Varian", at, AccountLevel.player, raceOrc, mapEasternKingdoms, 10);
     warlock.read();
     auto v = &(cast(Player) warlock.session.state).values;
-    v.set!UNIT_FIELD_POWER1(0u);
-    const health = v.get!UNIT_FIELD_HEALTH;
+    v.setMana(0u);
+    const health = v.health;
     warlock.session.character.spells.castSpell((1454 in context.worldData.spells.byId), SpellTargets(TargetFlags.self, 0), true, 0);
-    const paid = health - v.get!UNIT_FIELD_HEALTH;
-    assert(paid >= 20 && v.get!UNIT_FIELD_POWER1 == paid, "health into as much mana");
+    const paid = health - v.health;
+    assert(paid >= 20 && v.mana == paid, "health into as much mana");
 
-    v.set!UNIT_FIELD_HEALTH(5u);
+    v.setHealth(5u);
     warlock.session.character.spells.castSpell((1454 in context.worldData.spells.byId), SpellTargets(TargetFlags.self, 0), true, 0);
-    assert(v.get!UNIT_FIELD_HEALTH == 5, "not to death");
+    assert(v.health == 5, "not to death");
 }
 
 /// A scent of Lar'korwi (`at_scent_larkorwi`): walked into on the quest, the mate comes out, once.
@@ -611,8 +611,8 @@ unittest
     auto map = context.map(mapEasternKingdoms);
     auto victim = context.creatureFactory.make(&spawn);
     map.addObject(victim);
-    victim.values.set!UNIT_FIELD_MAXHEALTH(10_000u);
-    victim.values.set!UNIT_FIELD_HEALTH(10_000u);
+    victim.values.setMaxHealth(10_000u);
+    victim.values.setHealth(10_000u);
 
     // Rank 1's 7 a tick, as spell_template has it: the half points the first ticks lose come back at the last.
     auto aura = makeAura((980 in context.worldData.spells.byId), warlock.session.state.guid, 10, 24_000, false, [7, 0, 0]);
@@ -620,9 +620,9 @@ unittest
     foreach (tick; 1 .. 13)
     {
         aura.duration = 24_000 - tick * 2000;
-        const before = victim.values.get!UNIT_FIELD_HEALTH;
+        const before = victim.values.health;
         warlock.session.character.auras.auraTick(victim, aura, 0);
-        dealt ~= before - victim.values.get!UNIT_FIELD_HEALTH;
+        dealt ~= before - victim.values.health;
     }
     assert(dealt == [3, 3, 3, 3, 7, 7, 7, 7, 11, 11, 11, 11], "a ramp, 84 in all");
 }
@@ -683,21 +683,21 @@ unittest
     auto spawn = CreatureSpawn(91_001, creatureInnkeeper, map.id, at.x + 1, at.y, at.z);
     auto mob = source.creatureFactory.make(&spawn);
     map.addObject(mob);
-    mob.values.set!UNIT_FIELD_LEVEL(20u);
-    mob.values.set!UNIT_FIELD_MAXHEALTH(100u);
-    mob.values.set!UNIT_FIELD_HEALTH(84u);
+    mob.values.setLevel(20u);
+    mob.values.setMaxHealth(100u);
+    mob.values.setHealth(84u);
     session.state.damageMods.threat[1] = 2;
     auto caster = Caster.of(session);
     const spell = source.worldData.spells.spell(agonyId);
     applyAura(caster, spell, 0, map.unitOf(mob), 1);
     mob.updateAuras(map, period);
-    assert(mob.values.get!UNIT_FIELD_HEALTH == 81 && mob.lootRecipient == guid);
+    assert(mob.values.health == 81 && mob.lootRecipient == guid);
 
     auto humanClient = loggedIn(pvpOwner, db, 8, "Human", Position(500, 500, at.z), AccountLevel.player, raceHuman,
         mapEasternKingdoms, 20);
     auto human = humanClient.session.character;
-    human.state.values.set!UNIT_FIELD_MAXHEALTH(7u);
-    human.state.values.set!UNIT_FIELD_HEALTH(7u);
+    human.state.values.setMaxHealth(7u);
+    human.state.values.setHealth(7u);
     human.auras.add(makeAura(pvpOwner.worldData.spells.spell(agonyId), guid, 20, duration, false, [7, 0, 0]));
     KillShare[] shares;
     source.cluster.killShareElsewhere = (ushort node, const ref KillShare share) {
@@ -723,7 +723,7 @@ unittest
     bool holdsLease;
     pvpOwner.database = new FencedDatabase(db, () => holdsLease);
     humanClient.session.update(period.msecs);
-    assert(human.state.values.get!UNIT_FIELD_HEALTH == 7 && !shares.length,
+    assert(human.state.values.health == 7 && !shares.length,
         "a target owner whose lease expired cannot deal damage or award the kill");
     holdsLease = true;
     humanClient.session.update(period.msecs); // the victim's node still knows only the caster's old owner
@@ -734,10 +734,10 @@ unittest
     source.remotePlayers.presence(2, true, [PresenceEntry(guid: guid, level: 20)], null);
     const threat = mob.ai.threatOf(guid);
     mob.updateAuras(map, period);
-    assert(mob.values.get!UNIT_FIELD_HEALTH == 78 && mob.ai.threatOf(guid) == threat + 6);
+    assert(mob.values.health == 78 && mob.ai.threatOf(guid) == threat + 6);
     foreach (tick; 3 .. 12)
         mob.updateAuras(map, period);
-    assert(mob.values.get!UNIT_FIELD_HEALTH == 11 && shares.length == 1);
+    assert(mob.values.health == 11 && shares.length == 1);
     mob.updateAuras(map, period); // the final tick still uses Curse of Agony's ramp
     mob.updateAuras(map, period);
     assert(!mob.alive && mob.lootRecipient == guid && mob.loot !is null && mob.loot.currentLooter == guid);
@@ -774,17 +774,17 @@ unittest
     destination.worldData.spells.byId[procAura] = proc;
     auto procEffect = makeAura(destination.worldData.spells.spell(procAura), guid, 20, -1, true, [0, 0, 0]);
     moved.auras.add(procEffect);
-    moved.state.values.set!UNIT_FIELD_MAXHEALTH(100u);
-    moved.state.values.set!UNIT_FIELD_HEALTH(50u);
-    moved.state.values.set!UNIT_FIELD_MAXPOWER1(Power.mana, 100u);
-    moved.state.values.set!UNIT_FIELD_POWER1(Power.mana, 10u);
+    moved.state.values.setMaxHealth(100u);
+    moved.state.values.setHealth(50u);
+    moved.state.values.setMaxPower(Power.mana, 100u);
+    moved.state.values.setPower(Power.mana, 10u);
 
     spawn.guid = 91_003;
     auto drained = source.creatureFactory.make(&spawn);
     map.addObject(drained);
-    drained.values.set!UNIT_FIELD_HEALTH(60u);
+    drained.values.setHealth(60u);
     drained.values.setByte!UNIT_FIELD_BYTES_0(3, Power.mana);
-    drained.values.set!UNIT_FIELD_POWER1(Power.mana, 6u);
+    drained.values.setPower(Power.mana, 6u);
     destination.map(map.id).replicaCreated(1, cellKeyAt(drained.position.x, drained.position.y), drained.guid,
         encodeState(drained, 0));
     bool isNew;
@@ -796,7 +796,7 @@ unittest
         ticks ~= cast(PeriodicResult) tick;
     };
     drained.updateAuras(map, period);
-    assert(drained.values.get!UNIT_FIELD_HEALTH == 40 && drained.values.get!UNIT_FIELD_POWER1(Power.mana) == 0);
+    assert(drained.values.health == 40 && drained.values.power(Power.mana) == 0);
     assert(ticks.length == 2 && ticks[0].drained == 20 && ticks[1].drained == 6);
     foreach (tick; ticks)
     {
@@ -806,7 +806,7 @@ unittest
         destination.remoteSpells.periodicResultArrived(1, decoded);
         destination.remoteSpells.periodicResultArrived(1, decoded);
     }
-    assert(moved.state.values.get!UNIT_FIELD_HEALTH == 60 && moved.state.values.get!UNIT_FIELD_POWER1(Power.mana) == 16);
+    assert(moved.state.values.health == 60 && moved.state.values.power(Power.mana) == 16);
     assert(procEffect.charges == 1 && moved.hasAuraOf(procBuff));
 
     // A remote channel leeches only while the caster's node says it is aimed at this victim.
@@ -827,7 +827,7 @@ unittest
     channel.implicitTargetA[0] = ImplicitTarget.enemy;
     channel.basePoints[0] = 19;
     channel.baseDice[0] = 1;
-    const ownFaction = moved.state.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+    const ownFaction = moved.state.values.factionTemplate;
     const float thirtyYards = 30;
     uint[spellRangeFormat.length] spellRange;
     spellRange[0] = 1;
@@ -841,7 +841,7 @@ unittest
             [[ownFaction, 1, 0, 3, 2, 8, 0, 0, 0, 0, 0, 0, 0, 0],
             [hostile, 14u, 0, 8, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
     }
-    drained.values.set!UNIT_FIELD_FACTIONTEMPLATE(hostile);
+    drained.values.setFactionTemplate(hostile);
     drained.factionTemplate = source.client.factionTemplates.lookup(hostile);
     destination.map(map.id).replicaCreated(1, cellKeyAt(drained.position.x, drained.position.y), drained.guid,
         encodeState(drained, 0));
@@ -865,16 +865,16 @@ unittest
     auto drainAura = drained.auras.find(channelled);
     assert(drainAura !is null && drainAura.stacks == 1 && drainAura.amount[0] == 20);
     drained.updateAuras(map, period);
-    assert(ticks.length == 3 && ticks[2].drained == 20 && drained.values.get!UNIT_FIELD_HEALTH == 20);
+    assert(ticks.length == 3 && ticks[2].drained == 20 && drained.values.health == 20);
     assert(victimProc.charges == 1 && drained.auras.find(procBuff) !is null);
     destination.remoteSpells.periodicResultArrived(1, ticks[2]);
     destination.remoteSpells.periodicResultArrived(1, ticks[2]);
-    assert(moved.state.values.get!UNIT_FIELD_HEALTH == 70);
+    assert(moved.state.values.health == 70);
     moved.spells.endChannel(true);
     assert(drained.auras.find(channelled) is null);
     map.replicaCreated(2, casterCell, guid, encodePlayerState(moved.state, 0));
     drained.updateAuras(map, period);
-    assert(ticks.length == 3 && drained.values.get!UNIT_FIELD_HEALTH == 20 && victimProc.charges == 1);
+    assert(ticks.length == 3 && drained.values.health == 20 && victimProc.charges == 1);
 
     // A drain reported from a map the caster is no longer on (both hosted here) gives it no life.
     auto elsewhere = ticks[0];
@@ -882,11 +882,11 @@ unittest
     elsewhere.map = mapKalimdor;
     destination.map(mapKalimdor);
     destination.remoteSpells.periodicResultArrived(1, elsewhere);
-    assert(moved.state.values.get!UNIT_FIELD_HEALTH == 70, "the caster left the drained target's map");
+    assert(moved.state.values.health == 70, "the caster left the drained target's map");
     elsewhere.sequence++;
     elsewhere.map = map.id;
     destination.remoteSpells.periodicResultArrived(1, elsewhere);
-    assert(moved.state.values.get!UNIT_FIELD_HEALTH == 80, "but takes it on the same map");
+    assert(moved.state.values.health == 80, "but takes it on the same map");
 }
 
 /// Hate to Zero (`spell_hate_to_zero`), a creature's spell: its target's threat on it is gone.
@@ -1088,7 +1088,7 @@ unittest
 
         foreach (c; map.creaturesNear(guide.position, 1000))
             if (c.spawn.entry == entry && c.alive)
-                dealDamage(hero.session.character.unit, map.unitOf(c), c.values.get!UNIT_FIELD_HEALTH, Blow.spell());
+                dealDamage(hero.session.character.unit, map.unitOf(c), c.values.health, Blow.spell());
     }
     size_t anywhere(uint entry)
     {
@@ -1160,7 +1160,7 @@ unittest
     auto hero = loggedIn(context, db, 7, "Varian", at, AccountLevel.player, raceHuman, mapEasternKingdoms, 30);
     hero.read();
     enum uint players = 1, monsters = 8;
-    const humans = hero.session.state.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+    const humans = hero.session.state.values.factionTemplate;
     context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
         [[humans, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0],
         [14u, 14, 0, monsters, 0, players, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -1188,7 +1188,7 @@ unittest
             challengers ~= c;
     assert(challengers.length == 6, "the challengers come");
     foreach (c; challengers)
-        assert(c.values.get!UNIT_FIELD_FACTIONTEMPLATE == 35 && c.summon.summoner == twiggy.guid);
+        assert(c.values.factionTemplate == 35 && c.summon.summoner == twiggy.guid);
     run(5000);
     Creature[] fighting()
     {
@@ -1199,7 +1199,7 @@ unittest
         return found;
     }
     assert(fighting.length == 1 && fighting[0].ai.currentVictim == hero.session.state.guid
-        && fighting[0].values.get!UNIT_FIELD_FACTIONTEMPLATE == 14, "the first steps up");
+        && fighting[0].values.factionTemplate == 14, "the first steps up");
     // It falls: Twiggy hears of it, and the next steps up fifteen seconds later (not twenty-five).
     fighting[0].die(map, context.unixTime);
     run(16_000);
@@ -1214,7 +1214,7 @@ unittest
     accept.put(q.id);
     hero.write(Opcode.CMSG_QUESTGIVER_ACCEPT_QUEST, accept.data);
     assert(hero.session.state.questStatus[q.id].status == QuestState.incomplete);
-    assert(cast(FollowMovement) cub.generator !is null && cub.values.get!UNIT_FIELD_FACTIONTEMPLATE == 79);
+    assert(cast(FollowMovement) cub.generator !is null && cub.values.factionTemplate == 79);
     assert(cub.values.get!UNIT_NPC_FLAGS == 0, "nobody else takes her");
     // The player gone far away: she goes, and the quest fails.
     hero.write(Opcode.MSG_MOVE_HEARTBEAT, moveTo(Position(at.x + 150, at.y, at.z)));

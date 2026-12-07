@@ -1019,7 +1019,7 @@ package(dmangos.world):
     /// See `Looter.lootWindow`: the player starts looting (`UNIT_FLAG_LOOTING`), or stops.
     public void lootWindow(ulong target, bool open)
     {
-        const flags = me.state.values.get!UNIT_FIELD_FLAGS;
+        const flags = me.state.values.unitFlags;
         if (open)
         {
             lootTarget = target;
@@ -1064,7 +1064,7 @@ package KillValue killValueAt(imported!"dmangos.world.core.worldenvironment".Wor
     enum uint rankNormal = 0, rankRare = 4;
     const t = victim.template_;
     KillValue value;
-    value.level = victim.values.get!UNIT_FIELD_LEVEL;
+    value.level = victim.values.level;
     value.elite = t.rank != rankNormal && t.rank != rankRare;
     if (const entry = env.clientData.maps.lookup(map.id))
     {
@@ -1159,8 +1159,8 @@ package void rewardCreatureExperience(MapWorld world, Map map, Creature victim, 
                 const p = replica.position, v = victim.position;
                 const dungeon_ = world.clientData.maps.lookup(map.id) !is null && world.clientData.maps.lookup(map.id).isDungeon;
                 if (dungeon_ || p.distanceSq(v) <= groupXpDistance ^^ 2)
-                    members ~= Near(null, slot.guid, replica.owner, replica.fields().get!UNIT_FIELD_LEVEL,
-                        replica.fields().get!UNIT_FIELD_HEALTH > 0);
+                    members ~= Near(null, slot.guid, replica.owner, replica.fields().level,
+                        replica.fields().health > 0);
             }
     }
     // The living members near the kill, their levels added up, the highest and the highest not grey.
@@ -1174,7 +1174,7 @@ package void rewardCreatureExperience(MapWorld world, Map map, Creature victim, 
         sumLevel += m.level;
         if (highest is null || highest.level < m.level)
             highest = &m;
-        if (!isGray(m.level, victim.values.get!UNIT_FIELD_LEVEL)
+        if (!isGray(m.level, victim.values.level)
             && (highestNotGray is null || highestNotGray.level < m.level))
             highestNotGray = &m;
     }
@@ -1200,7 +1200,7 @@ package void rewardCreatureExperience(MapWorld world, Map map, Creature victim, 
             m.share = share;
         }
     }
-    const entry = victim.template_.entry, level = victim.values.get!UNIT_FIELD_LEVEL;
+    const entry = victim.template_.entry, level = victim.values.level;
     // Every member near the kill gets the kill's quest credit, its reputation, its experience.
     foreach (ref m; members)
     {
@@ -1487,8 +1487,8 @@ version (unittest)
         t.lootId = 99;
         t.minLootGold = t.maxLootGold = 10;
         auto victim = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
-        victim.values.set!UNIT_FIELD_LEVEL(1u);
-        victim.values.set!UNIT_FIELD_HEALTH(30u);
+        victim.values.setLevel(1u);
+        victim.values.setHealth(30u);
         return victim;
     }
 
@@ -1553,7 +1553,7 @@ unittest
     anduin.write(Opcode.CMSG_LOOT, ClientGuid(victim.guid));
     auto window = anduin.read();
     assert(opcodesOf(window).canFind(Opcode.SMSG_LOOT_RESPONSE));
-    assert(me.values.get!UNIT_FIELD_FLAGS & UnitFlags.looting);
+    assert(me.values.unitFlags & UnitFlags.looting);
     anduin.write(Opcode.CMSG_LOOT_MONEY, null);
     assert(me.money == money + Copper(10));
     anduin.write(Opcode.CMSG_AUTOSTORE_LOOT_ITEM, ClientLootSlot(0));
@@ -1561,7 +1561,7 @@ unittest
     assert(took.canFind(Opcode.SMSG_ITEM_PUSH_RESULT) && took.canFind(Opcode.SMSG_LOOT_REMOVED));
     assert(took.canFind(Opcode.SMSG_LOOT_RELEASE_RESPONSE), "nothing left: the window closes");
     assert(victim.loot is null && victim.fieldFor(me.guid, 0, UNIT_DYNAMIC_FLAGS, victim.values.get!UNIT_DYNAMIC_FLAGS) == 0);
-    assert(!(me.values.get!UNIT_FIELD_FLAGS & UnitFlags.looting));
+    assert(!(me.values.unitFlags & UnitFlags.looting));
     assert(victim.corpseTimer <= 2 * 60 * 1000, "looted: it goes within two minutes");
 }
 
@@ -2999,7 +2999,7 @@ unittest
         lootableInnkeeper(coordinator); // gives the coordinator a loot template for the trainer too
         auto trainer = cast(Creature) coordinator.map(0).findObject(makeGuid(HighGuid.unit, creatureTrainer, trainerSpawn));
         coordinator.worldData.creatureTemplates.edit(creatureTrainer).lootId = 99;
-        trainer.values.set!UNIT_FIELD_HEALTH(0u);
+        trainer.values.setHealth(0u);
         anduin.session.character.looting.prepareBodyLoot(trainer);
         assert(trainer.loot.currentLooter == 8 && coordinator.groups.of(7).nextLooter == 7);
         assert(trainer.loot.itemInSlot(0).slotTypeFor(7, trainer.loot) == LootSlotType.none);

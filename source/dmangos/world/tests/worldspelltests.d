@@ -115,7 +115,7 @@ unittest
     auto miner = loggedIn(context, db, 7, "Varian", here, AccountLevel.player, raceHuman, mapEasternKingdoms, 10);
     miner.read();
     enum uint players = 1, monsters = 8;
-    const own = miner.session.state.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+    const own = miner.session.state.values.factionTemplate;
     context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
         [[own, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, monsters, 0, players, 0, 0, 0,
         0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
@@ -154,12 +154,12 @@ unittest
     auto map = context.map(mapEasternKingdoms);
     auto statue = creatureBeside(context, 4857, 90104);
     enum uint stone = UnitFlags.immuneToPlayer | UnitFlags.immuneToNpc | UnitFlags.uninteractible;
-    assert((statue.values.get!UNIT_FIELD_FLAGS & stone) == 0);
+    assert(!statue.values.hasAnyFlag!UNIT_FIELD_FLAGS(stone));
     statue.ai.castFor(map, 10255, statue.guid, true);
     assert(statue.auras.find(10255) !is null);
-    assert((statue.values.get!UNIT_FIELD_FLAGS & stone) == stone && statue.scriptRooted, "stone");
+    assert((statue.values.unitFlags & stone) == stone && statue.scriptRooted, "stone");
     map.unit(statue.guid).auraRemovedBy(10255);
-    assert((statue.values.get!UNIT_FIELD_FLAGS & stone) == 0 && !statue.scriptRooted, "awake");
+    assert(!statue.values.hasAnyFlag!UNIT_FIELD_FLAGS(stone) && !statue.scriptRooted, "awake");
 }
 
 /// Hex of Jammal'an (`spell_hex_of_jammalan`): held to its end, its caster's two curses follow; taken off, nothing.
@@ -257,9 +257,9 @@ unittest
     hunter.read();
     auto session = hunter.session.character;
     ref v = session.state.values;
-    const top = v.get!UNIT_FIELD_MAXPOWER1(Power.mana);
+    const top = v.maxPower(Power.mana);
     assert(top > 0, "a hunter has mana");
-    v.set!UNIT_FIELD_POWER1(Power.mana, top);
+    v.setPower(Power.mana, top);
     auto kazzak = creatureBeside(context, 12397, 90107);
     void second()
     {
@@ -268,11 +268,11 @@ unittest
     }
 
     second(); // the session's clock starts
-    v.set!UNIT_FIELD_POWER1(Power.mana, top);
+    v.setPower(Power.mana, top);
     session.auras.add(makeAura(mark, kazzak.guid, 63, 60_000, false, [40, 0, 0]));
 
     second();
-    assert(v.get!UNIT_FIELD_POWER1(Power.mana) < top, "drained");
+    assert(v.power(Power.mana) < top, "drained");
     foreach (_; 0 .. 60)
         if (session.hasAuraOf(21056))
             second();
@@ -339,13 +339,13 @@ unittest
     auto map = context.map(mapEasternKingdoms);
     auto guardian = creatureBeside(context, 16384, 90108);
     ref v = hero.session.character.state.values;
-    const health = v.get!UNIT_FIELD_HEALTH;
+    const health = v.health;
     guardian.ai.castFor(map, 28265, hero.session.state.guid, true);
-    assert(v.get!UNIT_FIELD_HEALTH < health, "without its script it strikes");
-    v.set!UNIT_FIELD_HEALTH(health);
+    assert(v.health < health, "without its script it strikes");
+    v.setHealth(health);
     context.worldData.spellScriptNames[28265] = "spell_scourge_strike";
     guardian.ai.castFor(map, 28265, hero.session.state.guid, true);
-    assert(v.get!UNIT_FIELD_HEALTH == health, "a player passed over");
+    assert(v.health == health, "a player passed over");
 }
 
 /// The spells CMaNGOS's core scripts by id (`@spellIds`), with no `spell_scripts` row: the Deviate Fish's surprise,

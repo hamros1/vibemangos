@@ -369,7 +369,7 @@ final class PlayerMovement
 
         enum uint taxiFlight = 0x100000;
         const v = &me.state.values;
-        if (!me.state.alive || v.get!UNIT_FIELD_MOUNTDISPLAYID || (v.get!UNIT_FIELD_FLAGS & taxiFlight))
+        if (!me.state.alive || v.get!UNIT_FIELD_MOUNTDISPLAYID || (v.unitFlags & taxiFlight))
             return;
         me.auras.interrupt(AuraInterrupt.animCancels);
         me.state.setStandState(cast(ubyte) request.state);

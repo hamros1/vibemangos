@@ -18,10 +18,10 @@ private void hungarfen(WorldData data, ClientData client, bool heroic)
     auto mushroom = p.mobs(17990)[0];
     p.waitUntil(() => mushroom.auras.find(31698) !is null, 5, "the mushroom grows");
     p.waitUntil(() => p.log.damageEvents.get(34168, 0) > 0, 20, "the mushroom releases its cloud");
-    const health = boss.values.get!UNIT_FIELD_HEALTH;
+    const health = boss.values.health;
     p.hit(boss, health * 81 / 100);
     p.waitUntil(() => boss.auras.find(31673) !is null, 4, "Foul Spores roots Hungarfen at 20%");
-    p.waitUntil(() => boss.values.get!UNIT_FIELD_HEALTH > health - health * 81 / 100, 5, "Foul Spores heals him");
+    p.waitUntil(() => boss.values.health > health - health * 81 / 100, 5, "Foul Spores heals him");
     boss.ai.evadeWithLinked(p.map);
     p.tick();
     assert(p.mobs(17990).length == 0, "a wipe clears the mushrooms");
@@ -33,7 +33,7 @@ private void ghazan(WorldData data, ClientData client, bool heroic)
     auto boss = p.mobs(18105)[0];
     p.hit(boss, 1);
     assert(!boss.auras.find(15716));
-    p.hit(boss, boss.values.get!UNIT_FIELD_HEALTH * 77 / 100);
+    p.hit(boss, boss.values.health * 77 / 100);
     p.waitUntil(() => boss.auras.find(15716) !is null, 7, "Ghaz'an's database enrage");
 }
 
@@ -42,7 +42,7 @@ private void muselek(WorldData d, ClientData c, bool heroic)
     auto p = new Party(d, c, 546, Position(290, -122, 30), heroic, heroic ? 70 : 64);
     auto boss = p.mobs(17826)[0], bear = p.mobs(17827)[0];
     p.keepAtFullHealth = true;
-    p.hit(boss, boss.values.get!UNIT_FIELD_HEALTH * 32 / 100);
+    p.hit(boss, boss.values.health * 32 / 100);
     p.waitUntil(() => bear.ai.inCombat, 3, "Claw fights with Musel'ek");
     p.waitUntil(() => p.hasObject(182145) || p.players[0].character.state.auras.find(31932) !is null,
         7, "the hunter throws his Freezing Trap");

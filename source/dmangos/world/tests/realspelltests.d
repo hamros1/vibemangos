@@ -103,7 +103,7 @@ struct RealWorld
             import dmangos.world.objects.updatefields : UNIT_FIELD_MAXPOWER1, UNIT_FIELD_POWER1;
 
             foreach (power; 0 .. 5) // full, as a rested character is (the record in memory saved none)
-                me.values.set!UNIT_FIELD_POWER1(power, me.values.get!UNIT_FIELD_MAXPOWER1(power));
+                me.values.setPower(power, me.values.maxPower(power));
         }
         foreach (spell; spells)
             if (!me.knowsSpell(spell))
@@ -231,8 +231,8 @@ unittest
     foreach (client; [tank, raider])
     {
         auto player = cast(Player) client.session.state;
-        player.values.set!UNIT_FIELD_MAXHEALTH(100_000);
-        player.values.set!UNIT_FIELD_HEALTH(100_000);
+        player.values.setMaxHealth(100_000);
+        player.values.setHealth(100_000);
     }
     auto map = w.context.map(0);
     auto firewalker = map.creatureAt(w.enemy(tank, 11666));
@@ -339,7 +339,7 @@ unittest
     first.session.character.gmSession.godModeCheat = true;
     foreach (variant; [15735u, 15790u, 22272u])
     {
-        invoker.values.set!UNIT_FIELD_POWER1(invoker.values.get!UNIT_FIELD_MAXPOWER1);
+        invoker.values.setMana(invoker.values.maxMana);
         assert(invoker.ai.castFor(map, variant, target.combatGuid, false) == ActionResult.ok);
         invoker.tick(map, 7000); // A coarse tick must stop at the end of the channel.
         const child = w.context.worldData.spells.spell(variant).triggerSpell[0];
@@ -531,17 +531,17 @@ unittest
     assert(client.session.character.actAtReplica(target.guid, ArrivalAction.init));
     assert(relay.remote !is null && relay.remote.state.values.get!UNIT_CHANNEL_SPELL == rain);
     assert(from.findObject(spot) is null && cast(DynamicObject) to.findObject(spot) !is null);
-    const health = target.values.get!UNIT_FIELD_HEALTH;
+    const health = target.values.health;
     relay.remote.update((period - period / 2 - 1).msecs);
-    assert(target.values.get!UNIT_FIELD_HEALTH == health);
+    assert(target.values.health == health);
     relay.remote.update(1.msecs);
-    assert(target.values.get!UNIT_FIELD_HEALTH < health);
+    assert(target.values.health < health);
     ByteWriter cancel;
     cancel.put(rain);
     client.write(Opcode.CMSG_CANCEL_CHANNELLING, cancel.data);
-    const after = target.values.get!UNIT_FIELD_HEALTH;
+    const after = target.values.health;
     relay.remote.update(period.msecs);
-    assert(target.values.get!UNIT_FIELD_HEALTH == after && to.findObject(spot) is null);
+    assert(target.values.health == after && to.findObject(spot) is null);
 }
 
 /// Smokey's compound runs its real script with the charge, focus, and fires on their owning nodes.
@@ -763,7 +763,7 @@ unittest
     next.context.config.cluster.nodeId = 3;
     auto witness = loggedIn(next.context, next.db, 7, "Anduin", at, AccountLevel.player, raceHuman, kalimdor, 60,
         (ref c) { c.rewardedQuests[quest] = true; });
-    resumed.values.set!UNIT_FIELD_HEALTH(0u);
+    resumed.values.setHealth(0u);
     witness.session.character.melee.killedCreature(resumed);
     assert(resumed.loot !is null && resumed.loot.items.length == 1 && resumed.loot.items[0].itemId == 19018);
     const gold = resumed.loot.gold;
@@ -927,10 +927,10 @@ unittest
     const targets = SpellTargets.init;
     caster.ai.makePersistentArea(source.context.spellInfo(5740), 0, targets, 25);
     const heal = source.context.spellInfo(5187);
-    const castMs = castTime(*heal, source.context.client, caster.values.get!UNIT_FIELD_LEVEL);
-    caster.values.set!UNIT_FIELD_MAXHEALTH(1000u);
-    caster.values.set!UNIT_FIELD_HEALTH(10u);
-    caster.values.set!UNIT_FIELD_POWER1(caster.values.get!UNIT_FIELD_MAXPOWER1);
+    const castMs = castTime(*heal, source.context.client, caster.values.level);
+    caster.values.setMaxHealth(1000u);
+    caster.values.setHealth(10u);
+    caster.values.setMana(caster.values.maxMana);
     assert(castMs > 500 && caster.ai.castSpell(heal, caster.guid, 0) && caster.ai.castingNow);
     caster.tick(from, 500);
     ulong spot;
@@ -948,11 +948,11 @@ unittest
     assert(from.findObject(spot) is null && cast(DynamicObject) to.findObject(spot) !is null);
     auto moved = to.creatureAt(caster.guid);
     assert(moved !is null);
-    assert(moved.ai.castingNow && moved.values.get!UNIT_FIELD_HEALTH == 10);
+    assert(moved.ai.castingNow && moved.values.health == 10);
     moved.tick(to, castMs - 501);
-    assert(moved.ai.castingNow && moved.values.get!UNIT_FIELD_HEALTH == 10);
+    assert(moved.ai.castingNow && moved.values.health == 10);
     moved.tick(to, 1);
-    assert(!moved.ai.castingNow && moved.values.get!UNIT_FIELD_HEALTH > 10);
+    assert(!moved.ai.castingNow && moved.values.health > 10);
     moved.tick(to, 30_000);
     assert(to.findObject(spot) is null);
 }
@@ -976,7 +976,7 @@ unittest
     enum uint conjure = 5504, water = 5350, level = 30;
     auto client = source.character(7, "Jaina", classMageId, level, [conjure]);
     auto player = cast(Player) client.session.state;
-    source.db.loadable[7].power[0] = player.values.get!UNIT_FIELD_POWER1;
+    source.db.loadable[7].power[0] = player.values.mana;
     auto from = source.context.map(0), to = owner.context.map(0);
     const at = player.position;
     auto nearby = owner.context.summonCreature(to, 1835, at, TempSpawnType.manual, 0, 0);
@@ -1082,7 +1082,7 @@ unittest
     auto relay = new TestPlayerRelay(source.context, owner.context);
     source.context.remotePlayers.presence(2, true, [PresenceEntry(8, "Scout")], null);
     assert(from.findObject(8) is null);
-    const mana = caster.state.values.get!UNIT_FIELD_POWER1;
+    const mana = caster.state.values.mana;
     source.db.loadable[7].power[0] = mana;
     foreach (spell; [shortSight, longSight])
         source.db.loadable[7].spells ~= NewSpell(spell, true, false);
@@ -1113,14 +1113,14 @@ unittest
     castSight(shortSight);
     assert(queries == 1 && relay.remote is null);
     owner.context.remoteSpells.mindVisionTargetArrived(1, request);
-    assert(relay.remote is null && caster.state.values.get!UNIT_FIELD_POWER1 == mana);
+    assert(relay.remote is null && caster.state.values.mana == mana);
     assert(!caster.state.values.get!PLAYER_FARSIGHT);
     castSight(longSight);
     ByteWriter cancel;
     cancel.put(longSight);
     watcher.write(Opcode.CMSG_CANCEL_CAST, cancel.data);
     owner.context.remoteSpells.mindVisionTargetArrived(1, request);
-    assert(queries == 2 && relay.remote is null && caster.state.values.get!UNIT_FIELD_POWER1 == mana);
+    assert(queries == 2 && relay.remote is null && caster.state.values.mana == mana);
 
     castSight(longSight);
     owner.context.remoteSpells.mindVisionTargetArrived(1, request);
@@ -1131,7 +1131,7 @@ unittest
     const eye = moved.state.values.get!PLAYER_FARSIGHT;
     assert(eye == 8, format!"camera %s, channel %s, spells %s"(eye,
         moved.state.values.get!UNIT_CHANNEL_SPELL, moved.state.spells));
-    assert(moved.state.values.get!UNIT_CHANNEL_SPELL == longSight && moved.state.values.get!UNIT_FIELD_POWER1 < mana);
+    assert(moved.state.values.get!UNIT_CHANNEL_SPELL == longSight && moved.state.values.mana < mana);
     assert(to.interestCells.canFind(cellKeyAt(target.state.position.x, target.state.position.y)));
 }
 
@@ -1235,8 +1235,8 @@ unittest
     const totemSpell = totem.totemSpell;
     const position = totem.position;
     enum uint health = 25;
-    guardian.values.set!UNIT_FIELD_MAXHEALTH(100);
-    guardian.values.set!UNIT_FIELD_HEALTH(health);
+    guardian.values.setMaxHealth(100);
+    guardian.values.setHealth(health);
     totem.summon.timer = 4_000;
     guardian.summon.timer = 2_000;
     auto actor = owner.context.summonCreature(to, 6, at, TempSpawnType.manual, 0, 0);
@@ -1251,7 +1251,7 @@ unittest
     assert(nextTotem.guid == totemGuid && nextTotem.position == position && nextTotem.totemOwner == 7);
     assert(nextTotem.totemSpell == totemSpell && nextTotem.auras.find(totemSpell, totemGuid) !is null);
     assert(nextGuardian.guid == guardianGuid && nextGuardian.guardianOwner == 7
-        && nextGuardian.values.get!UNIT_FIELD_HEALTH == health);
+        && nextGuardian.values.health == health);
     nextGuardian.tick(to, 2_010);
     assert(to.creatureAt(guardianGuid) is null && to.creatureAt(totemGuid) is nextTotem);
     nextTotem.tick(to, 4_010);
@@ -1280,8 +1280,8 @@ unittest
     auto from = source.context.map(0), to = owner.context.map(0);
     const guid = source.enemy(client);
     auto target = from.creatureAt(guid);
-    target.values.set!UNIT_FIELD_MAXHEALTH(1000u);
-    target.values.set!UNIT_FIELD_HEALTH(1000u);
+    target.values.setMaxHealth(1000u);
+    target.values.setHealth(1000u);
     assert(source.castAt(client, missiles, guid) == SpellCastResult.ok);
     auto aura = caster.state.auras.find(missiles);
     assert(aura !is null && caster.state.values.get!UNIT_CHANNEL_SPELL == missiles);
@@ -1314,10 +1314,10 @@ unittest
     client.write(Opcode.CMSG_CANCEL_CHANNELLING, cancel.data);
     relay.remote.update(1.seconds);
     auto receiver = to.creatureAt(guid);
-    const after = receiver.values.get!UNIT_FIELD_HEALTH;
+    const after = receiver.values.health;
     assert(after < 1000 && relay.remote.character.state.values.get!UNIT_CHANNEL_SPELL == 0);
     relay.remote.update(5.seconds);
-    assert(receiver.values.get!UNIT_FIELD_HEALTH == after);
+    assert(receiver.values.health == after);
 }
 
 /// A missile already launched at a replica follows the player when it becomes local to the caster.
@@ -1420,8 +1420,8 @@ unittest
         auto from = source.context.map(0), to = owner.context.map(0);
         auto target = source.context.summonCreature(from, 6, at, TempSpawnType.manual, 0, 0);
         const guid = target.guid;
-        target.values.set!UNIT_FIELD_MAXHEALTH(1000u);
-        target.values.set!UNIT_FIELD_HEALTH(1000u);
+        target.values.setMaxHealth(1000u);
+        target.values.setHealth(1000u);
         const spell = source.context.spellInfo(frostbolt);
         const flight = cast(int)(18_000 / spell.casting.speed);
         const castResult = caster.classRules.castCustom(frostbolt, guid, CustomValues(alwaysHits: true));
@@ -1435,7 +1435,7 @@ unittest
         owner.context.recovery.regionsChanged([region], null, [region.id: bundle], unused);
         auto spellSession = client.session;
         auto receiver = to.creatureAt(guid);
-        assert(receiver !is null && receiver.values.get!UNIT_FIELD_HEALTH == 1000);
+        assert(receiver !is null && receiver.values.health == 1000);
         if (path == Handoff.both)
         {
             assert(caster.actAtReplica(guid, ArrivalAction.init));
@@ -1473,12 +1473,12 @@ unittest
             };
         }
         spellSession.update((flight - flight / 2 - 25).msecs);
-        assert(receiver.values.get!UNIT_FIELD_HEALTH == 1000);
+        assert(receiver.values.health == 1000);
         spellSession.update(50.msecs);
-        const after = receiver.values.get!UNIT_FIELD_HEALTH;
+        const after = receiver.values.health;
         assert(after < 1000 && receiver.auras.find(frostbolt, 7) !is null);
         spellSession.update(2.seconds);
-        assert(receiver.values.get!UNIT_FIELD_HEALTH == after, "the same projectile cannot land twice");
+        assert(receiver.values.health == after, "the same projectile cannot land twice");
     }
 }
 
@@ -1551,8 +1551,8 @@ unittest
         caster.ai.scriptMelee(false);
         caster.ai.scriptCombatMovement(false);
         decoy.ai.attackedBy(from.unit(attackerGuid), from);
-        target.values.set!UNIT_FIELD_MAXHEALTH(5000);
-        target.values.set!UNIT_FIELD_HEALTH(5000);
+        target.values.setMaxHealth(5000);
+        target.values.setHealth(5000);
         from.replicaCreated(2, cell, target.guid, encodeState(target, 0));
 
         uint applications, interruptions;
@@ -1575,7 +1575,7 @@ unittest
         for (int elapsed; elapsed < 29_000; elapsed += 500)
             caster.ai.update(from, 500);
         assert(!applications, "the rule does not fire on a healthy replica");
-        target.values.set!UNIT_FIELD_HEALTH(3000);
+        target.values.setHealth(3000);
         from.replicaCreated(2, cell, target.guid, encodeState(target, 0));
         caster.ai.update(from, 500);
         assert(!applications, "the rule ignores a wounded replica outside combat");
@@ -1656,9 +1656,9 @@ unittest
         if (period > 0)
         {
             migrated.updateAuras(destination, period - beforeHandoff - 1);
-            assert(migrated.values.get!UNIT_FIELD_HEALTH == 3000, "the next tick waits for its original deadline");
+            assert(migrated.values.health == 3000, "the next tick waits for its original deadline");
             migrated.updateAuras(destination, 1);
-            assert(migrated.values.get!UNIT_FIELD_HEALTH == 3000 + movedAura.amount[0]);
+            assert(migrated.values.health == 3000 + movedAura.amount[0]);
         }
         if (expectedSpell == supercharge)
         {
@@ -1681,9 +1681,9 @@ unittest
         assert(migrated.auras.attackTimeFactor(0) == 1);
         if (expectedSpell == supercharge)
             assert(abs(migrated.values.get!OBJECT_FIELD_SCALE_X * 1.25f - scale) < 0.001f);
-        const health = migrated.values.get!UNIT_FIELD_HEALTH;
+        const health = migrated.values.health;
         migrated.updateAuras(destination, 4000);
-        assert(migrated.values.get!UNIT_FIELD_HEALTH == health, "interruption stops future healing");
+        assert(migrated.values.health == health, "interruption stops future healing");
     }
 }
 
@@ -1724,7 +1724,7 @@ unittest
         auto boss = owner.context.summonCreature(to, ras, at, TempSpawnType.manual, 0, 0);
         assert(boss !is null);
         from.replicaCreated(owner.context.nodeId, cell, boss.guid, encodeState(boss, 0));
-        const oldFaction = boss.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+        const oldFaction = boss.values.factionTemplate;
         AreaDamage delivered;
         uint completions;
         source.context.cluster.sendAreaDamage = (ushort peer, const ref AreaDamage message) {
@@ -1796,7 +1796,7 @@ unittest
             moved.updateAuras(destination, 100);
             source.context.update(source.now);
             assert(!completions && !moved.auras.find(boon, player.guid) && !successor.context.runningScripts);
-            assert(moved.values.get!UNIT_FIELD_FACTIONTEMPLATE == oldFaction);
+            assert(moved.values.factionTemplate == oldFaction);
             continue;
         }
 
@@ -1813,7 +1813,7 @@ unittest
         successor.context.remoteSpells.areaDamageArrived(1, delivered);
         assert(successor.context.runningScripts == 1, "a replay cannot start the relay again");
         successor.context.updateScripts(1);
-        assert(moved.values.get!UNIT_FIELD_FACTIONTEMPLATE == 7, "the actual relay changes Ras's faction");
+        assert(moved.values.factionTemplate == 7, "the actual relay changes Ras's faction");
     }
 }
 
@@ -1846,7 +1846,7 @@ unittest
         auto dragon = owner.context.summonCreature(to, emberstrife, targetAt, TempSpawnType.manual, 0, 0);
         assert(dragon !is null);
         if (wounded)
-            dragon.values.set!UNIT_FIELD_HEALTH(dragon.values.get!UNIT_FIELD_MAXHEALTH / 12);
+            dragon.values.setHealth(dragon.values.maxHealth / 12);
         from.replicaCreated(2, cell, dragon.guid, encodeState(dragon, 0));
         auto client = loggedIn(source.context, source.db, 112, "Keeper", origin, AccountLevel.player, raceHuman, 0, 60,
             (ref CharacterData c) { c.map = 1; });
@@ -1882,7 +1882,7 @@ unittest
 
             auto successor = RealWorld.make();
             successor.context.nodeId = 3;
-            const guid = dragon.guid, woundedHealth = dragon.values.get!UNIT_FIELD_HEALTH;
+            const guid = dragon.guid, woundedHealth = dragon.values.health;
             const x = cellCoordinate(targetAt.x), y = cellCoordinate(targetAt.y);
             auto region = Region(82, 1, CellRect(x, y, x + 1, y + 1), 2, 1, RegionState.revoking, 3);
             ubyte[][uint] leaving, unused;
@@ -1897,7 +1897,7 @@ unittest
             successor.context.recovery.regionsChanged([region], null, [region.id: cast(const(ubyte)[]) leaving[region.id]], unused);
             auto destination = successor.context.map(1);
             auto restored = destination.creatureAt(guid);
-            assert(restored !is null && restored.values.get!UNIT_FIELD_HEALTH == woundedHealth);
+            assert(restored !is null && restored.values.health == woundedHealth);
             assert(!restored.values.get!UNIT_FIELD_CHARMEDBY && destination.creaturesNear(targetAt, 1).length == 1);
         }
         else
@@ -1998,7 +1998,7 @@ unittest
     motion.write(input);
     client.write(Opcode.MSG_MOVE_HEARTBEAT, input.data);
     assert(pet.position == motion.position);
-    const guid = pet.guid, health = pet.values.get!UNIT_FIELD_HEALTH;
+    const guid = pet.guid, health = pet.values.health;
     const position = pet.position, duration = pet.auras.find(eyes, hunter.state.guid).duration;
     client.read();
 
@@ -2010,7 +2010,7 @@ unittest
         format!"expected pet %s at %s, got %s at %s"(guid, position, moved is null ? 0 : moved.guid,
             moved is null ? Position.init : moved.position));
     assert(current.pets.charmed is moved && current.pets.activeMover == guid && current.state.values.get!PLAYER_FARSIGHT == guid);
-    assert(current.state.values.get!UNIT_CHANNEL_SPELL == eyes && moved.values.get!UNIT_FIELD_HEALTH == health);
+    assert(current.state.values.get!UNIT_CHANNEL_SPELL == eyes && moved.values.health == health);
     assert(moved.values.get!UNIT_FIELD_CHARMEDBY == current.state.guid);
     assert(moved.auras.find(eyes, current.state.guid).duration == duration);
     assert(!opcodesOf(client.read()).canFind(Opcode.SMSG_SPELL_START), "the handoff did not cast the spell again");
@@ -2217,7 +2217,7 @@ unittest
     auto me = cast(Player) hero.session.state;
     hero.session.character.storeLoot(majorHealing, 1, 0, false);
     hero.session.character.storeLoot(swiftness, 1, 0, false);
-    me.values.set!UNIT_FIELD_HEALTH(1u); // hurt: the potion has something to heal
+    me.values.setHealth(1u); // hurt: the potion has something to heal
     hero.read();
     void use(uint entry)
     {
@@ -2433,9 +2433,9 @@ unittest
     enum uint bloodrage = 2687;
     auto warrior = w.character(5, "Varian", classWarriorId, 60, [bloodrage]);
     auto me = warrior.session.character;
-    const health = me.state.values.get!UNIT_FIELD_HEALTH, cost = me.state.stats.baseHealth * 20 / 100;
+    const health = me.state.values.health, cost = me.state.stats.baseHealth * 20 / 100;
     assert(w.cast_(warrior, bloodrage) == SpellCastResult.ok);
-    assert(me.state.values.get!UNIT_FIELD_HEALTH == health - cost, "a fifth of the base health");
+    assert(me.state.values.health == health - cost, "a fifth of the base health");
 }
 
 /// An interrupt stops a channel too, and locks its school out: Arcane Missiles (5143) channelled at a kobold.
@@ -2566,9 +2566,9 @@ unittest
         if (item.proto.entry == roastedQuail)
             food = item.fullGuid;
     assert(food);
-    const before = pet.values.get!UNIT_FIELD_POWER1(4);
+    const before = pet.values.power(4);
     hunter.pets.feedPet(food);
-    assert(pet.values.get!UNIT_FIELD_POWER1(4) == before, "nothing at once");
+    assert(pet.values.power(4) == before, "nothing at once");
     auto aura = pet.auras.find(1539);
     assert(aura !is null && aura.amount[0] == 3500 && aura.period[0] == 2000 && aura.maxDuration == 20_000,
         "ten ticks of a tenth, one each 2 seconds over 20");

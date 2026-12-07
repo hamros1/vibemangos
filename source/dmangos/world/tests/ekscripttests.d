@@ -84,7 +84,7 @@ unittest
     run(40);
     assert(hero.session.state.questStatus[quest].status == QuestState.incomplete, "he waits for the raiders");
     foreach (r; ambush)
-        map.unitOf(r).spellHitBy(0, r.values.get!UNIT_FIELD_HEALTH);
+        map.unitOf(r).spellHitBy(0, r.values.health);
     assert(raiders().length == 0);
     run(120);
     assert(hero.session.state.questStatus[quest].status == QuestState.complete, "on to the end");
@@ -115,18 +115,18 @@ unittest
     auto map = context.map(mapEasternKingdoms);
     auto him = context.creatureFactory.make(&spawn);
     map.addObject(him);
-    const faction = him.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+    const faction = him.values.factionTemplate;
 
     ByteWriter accept;
     accept.put(him.guid);
     accept.put(quest);
     hero.write(Opcode.CMSG_QUESTGIVER_ACCEPT_QUEST, accept.data);
-    assert(him.values.get!UNIT_FIELD_FACTIONTEMPLATE == 168 && him.ai.inCombat, "he turns on the player");
-    const max = him.values.get!UNIT_FIELD_MAXHEALTH;
+    assert(him.values.factionTemplate == 168 && him.ai.inCombat, "he turns on the player");
+    const max = him.values.maxHealth;
     auto player = hero.session.character.unit;
     him.ai.damageTaken(player, max * 9 / 10);
-    him.values.set!UNIT_FIELD_HEALTH(max / 10);
+    him.values.setHealth(max / 10);
     assert(hero.session.state.questStatus[quest].status == QuestState.complete, "beaten");
-    assert(him.values.get!UNIT_FIELD_FACTIONTEMPLATE == faction && !him.ai.inCombat, "friendly again");
+    assert(him.values.factionTemplate == faction && !him.ai.inCombat, "friendly again");
     assert(him.alive);
 }

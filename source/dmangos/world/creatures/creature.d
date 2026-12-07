@@ -625,7 +625,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         // `FACTION_TEMPLATE_FLAG_ASSIST_PLAYERS`: such creatures fight players' fights, flagged as they are.
         if (factionTemplate !is null && (factionTemplate.flags & 0x800))
         {
-            values.set!UNIT_FIELD_FLAGS(values.get!UNIT_FIELD_FLAGS | UnitFlags.pvp);
+            values.addFlags!UNIT_FIELD_FLAGS(UnitFlags.pvp);
             imported!"dmangos.world.combat.relations".mirrorPvpByte(values, 0);
         }
         templateEquipment = parts.equipment;
@@ -647,11 +647,11 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     immutable(uint)[] addonAuras;
     private bool addonAurasDue;
 
-    private void castAddonAuras(Map world)
+    private void castAddonAuras(Map map)
     {
         addonAurasDue = false;
         if (ai !is null)
-            ai.castAddonAuras(world, addonAuras);
+            ai.castAddonAuras(map, addonAuras);
     }
 
     /// What it holds in `slot` (0 main hand, 1 off hand, 2 ranged); no display: nothing.
@@ -903,7 +903,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     /// Change the movement mode and its public flag together.
     package(dmangos.world) bool setSwimming(bool swimming)
     {
-        const flags = values.get!UNIT_FIELD_FLAGS;
+        const flags = values.unitFlags;
         if (movement.has(MovementFlags.swimming) == swimming && ((flags & UnitFlags.swimming) != 0) == swimming)
             return false;
         if (swimming)
@@ -1056,7 +1056,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
             || (falling && (changedModes & MovementFlags.safeFall)))
             fallToGround(this, world, falling);
         const held = immobilized;
-        const flags = values.get!UNIT_FIELD_FLAGS;
+        const flags = values.unitFlags;
         // Crowd control on its flags (CMaNGOS's `SetStunned`, `SetFleeing`, `SetConfused`, silence, pacify, disarm).
         import dmangos.world.spells.auras : crowdControlUnitFlags;
 
@@ -1093,16 +1093,16 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
      */
     void changeEntry(const(CreatureTemplate)* t, uint display, const ref CreatureParts parts, const ClientData client)
     {
-        const maxHealth = values.get!UNIT_FIELD_MAXHEALTH;
-        const share = maxHealth ? float(values.get!UNIT_FIELD_HEALTH) / maxHealth : 1.0f;
+        const maxHealth = values.maxHealth;
+        const share = maxHealth ? float(values.health) / maxHealth : 1.0f;
         enum uint kept = UnitFlags.inCombat | UnitFlags.pvp | UnitFlags.stunned | UnitFlags.swimming;
-        const flags = values.get!UNIT_FIELD_FLAGS & kept;
-        const level = values.get!UNIT_FIELD_LEVEL;
+        const flags = values.unitFlags & kept;
+        const level = values.level;
         template_ = t;
         setFields(display, level, parts, client);
-        values.set!UNIT_FIELD_FLAGS(values.get!UNIT_FIELD_FLAGS | flags);
-        const health = cast(uint)(values.get!UNIT_FIELD_MAXHEALTH * share);
-        values.set!UNIT_FIELD_HEALTH(health ? health : 1);
+        values.addFlags!UNIT_FIELD_FLAGS(flags);
+        const health = cast(uint)(values.maxHealth * share);
+        values.setHealth(health ? health : 1);
         factionTemplate = client.factionTemplates.lookup(t.faction);
         speeds[MoveType.walk] = baseMoveSpeed[MoveType.walk] * t.speedWalk * auraSpeedFactor;
         speeds[MoveType.run] = baseMoveSpeed[MoveType.run] * t.speedRun * auraSpeedFactor;
@@ -1113,14 +1113,14 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
      * may not stay beside it goes, and it shows what it does to its look. Returns the aura it has now (the one it had,
      * one stack more: `isNew` false).
      */
-    Aura receiveAura(Aura aura, Map world, out bool isNew, uint presetStacks = 0)
+    Aura receiveAura(Aura aura, Map map, out bool isNew, uint presetStacks = 0)
     {
         if (auto displaced = auras.displacedBy(aura, values)) // another's that may not stay
-            loseAura(displaced, world);
+            loseAura(displaced, map);
         auto applied = auras.apply(aura, values, isNew, presetStacks);
         static if (imported!"dmangos.clientversion".isWotlk)
             if (isNew && applied.has(AuraType.mirrorImage))
-                mirrorCaster(applied, world);
+                mirrorCaster(applied, map);
         if (isNew && (applied.has(AuraType.transform) || applied.has(AuraType.mirrorImage)))
             refreshLook();
         refreshAuraStats(); // its armor, resistances and attack power at once (Sunder Armor's next blow)
@@ -1134,7 +1134,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
                     || applied.has(modMeleeHaste) || applied.has(modAttackSpeed) || applied.has(modRangedHaste)
                     || applied.has(modCastingSpeed) || applied.has(modDecreaseSpeed) || applied.has(modIncreaseSpeed)
                     || applied.has(modSpeedAlways) || applied.has(modSpeedNotStack)))
-                if (auto motion = cast(MotionWorld) world)
+                if (auto motion = cast(MotionWorld) map)
                     refreshAuraMovement(motion);
         return applied;
     }
@@ -1177,25 +1177,25 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
          * `SPELL_AURA_CLONE_CASTER` (247) on it: it wears its caster's model (in the aura's amount, as a transform's),
          * and `UNIT_FLAG2_MIRROR_IMAGE` (0x10) has the client ask for the rest (`CGUnit_C::RequestMirrorImageData`).
          */
-        private void mirrorCaster(Aura aura, Map world)
+        private void mirrorCaster(Aura aura, Map map)
         {
             import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS_2;
 
             enum uint mirrorImageFlag = 0x10;
-            auto caster = world.unit(aura.caster);
+            auto caster = map.unit(aura.caster);
             auto fields = caster.fields;
             if (fields is null)
                 return;
             foreach (i; 0 .. 3)
                 if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.mirrorImage)
                     aura.amount[i] = cast(int) fields.get!UNIT_FIELD_DISPLAYID;
-            values.set!UNIT_FIELD_FLAGS_2(values.get!UNIT_FIELD_FLAGS_2 | mirrorImageFlag);
+            values.addFlags!UNIT_FIELD_FLAGS_2(mirrorImageFlag);
         }
     }
 
     /// Its aura goes (it ran out, `expired`, was dispelled or cancelled, or a script took it away): its script, and
     /// its spell's, hear of it.
-    void loseAura(Aura aura, Map world, bool expired = false)
+    void loseAura(Aura aura, Map map, bool expired = false)
     {
         import dmangos.scripting.api : AuraEnded, EntityRef;
 
@@ -1203,28 +1203,28 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         refreshAuraStats(); // its stats back as the aura goes
         if (aura.has(AuraType.transform) || aura.has(AuraType.mirrorImage))
             refreshLook();
-        if (auto caster = world.unit(aura.caster)) // its caster's class rules (Wyvern Sting's poison as it wakes)
-            caster.auraEndedOn(world.unitOf(this), aura);
+        if (auto caster = map.unit(aura.caster)) // its caster's class rules (Wyvern Sting's poison as it wakes)
+            caster.auraEndedOn(map.unitOf(this), aura);
         if (ai is null)
             return;
-        ai.auraLost(aura.caster, aura.spell.id, world);
+        ai.auraLost(aura.caster, aura.spell.id, map);
         foreach (i; 0 .. 3)
             if (aura.effects & (1 << i))
                 ai.spellScriptEvent(aura.spell, AuraEnded(EntityRef(aura.caster), EntityRef(guid), cast(ubyte) i, expired),
-                    world);
+                    map);
     }
 
     /// An aura can expire before the caster's completion reaches this creature's owner.
     package(dmangos.world) bool consumeChannelCompletion(uint spell, ulong caster, ulong token, size_t effect, uint now,
-        Map world)
+        Map map)
     {
         import std.algorithm.mutation : remove;
 
         if (auto aura = auras.find(spell, caster))
             if (aura.channelToken == token && !aura.detachedChannel && (aura.effects & (1u << effect)))
             {
-                loseAura(aura, world, true);
-                world.flushCreature(this);
+                loseAura(aura, map, true);
+                map.flushCreature(this);
                 return true;
             }
         foreach (i, result; expiredChannels)
@@ -1237,7 +1237,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     }
 
     /// Its auras' time passes: their casters do what their ticks do; those that ended go.
-    void updateAuras(Map world, int diff)
+    void updateAuras(Map map, int diff)
     {
         import std.algorithm.mutation : remove;
         import std.algorithm.searching : canFind;
@@ -1257,15 +1257,15 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
                 continue; // Only the caster can confirm that the channel finished.
             if (tick.aura.caster
                 && namedCreatureChannelEffect(*tick.aura.spell) != noEffect
-                && !channelAuraActive(world.unitOf(this), tick.aura, true))
+                && !channelAuraActive(map.unitOf(this), tick.aura, true))
                 continue;
-            selfTick(world, tick.aura, tick.effect); // what heals or gives it power, whoever cast it
-            if (auto caster = world.unit(tick.aura.caster)) // (and its caster's rules: Improved Mend Pet)
+            selfTick(map, tick.aura, tick.effect); // what heals or gives it power, whoever cast it
+            if (auto caster = map.unit(tick.aura.caster)) // (and its caster's rules: Improved Mend Pet)
                 caster.auraTick(this, tick.aura, tick.effect);
             else if (imported!"dmangos.world.objects".isPlayerGuid(tick.aura.caster)
                 && tick.aura.type(tick.effect).among(AuraType.periodicDamage, AuraType.periodicLeech, AuraType.periodicManaLeech))
             {
-                auto victim = world.unitOf(this);
+                auto victim = map.unitOf(this);
                 if (victim.map.world !is null) // its caster left this map: the tick is resolved for it
                     imported!"dmangos.world.spells.auraapplication".remotePeriodicCreatureTick(victim.map.world, victim, tick.aura,
                         tick.effect);
@@ -1273,24 +1273,24 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         }
         // Crowd control breaking early (`SPELL_ATTR_HEARTBEAT_RESIST`).
         foreach (aura; heartbeats)
-            if (!expired.canFind(aura) && uniform01(world.random) * 100 < aura.heartbeatChance)
+            if (!expired.canFind(aura) && uniform01(map.random) * 100 < aura.heartbeatChance)
                 expired ~= aura;
         foreach (aura; expired)
         {
             const effect = aura.channelToken && !aura.detachedChannel
                 ? namedChannelTriggerEffect(*aura.spell) : noEffect;
             if (alive && ai !is null && effect != noEffect && (aura.effects & (1u << effect)))
-                if (auto context = ai.spellCaster(world).lore)
+                if (auto context = ai.spellCaster(map).lore)
                 {
                     const now = context.fleet.transportNow();
                     expiredChannels = expiredChannels.remove!(result => cast(int)(result.deadline - now) <= 0);
                     const grace = aura.spell.id == crystalPrison ? 6_000 : 5_000;
                     expiredChannels ~= ExpiredChannel(aura.spell.id, now + grace, aura.caster, aura.channelToken);
                 }
-            loseAura(aura, world, true);
+            loseAura(aura, map, true);
         }
         if (expired.length)
-            world.flushCreature(this);
+            map.flushCreature(this);
     }
 
     /**
@@ -1299,7 +1299,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
      * `OBS_MOD_HEALTH` and `OBS_MOD_MANA` that share of its maximum, `PERIODIC_ENERGIZE` its amount of its power;
      * shown in the combat log (`SMSG_PERIODICAURALOG`). Damage is its caster's doing (`UnitRef.auraTick`).
      */
-    private void selfTick(Map world, Aura aura, size_t i)
+    private void selfTick(Map map, Aura aura, size_t i)
     {
         import dmangos.bytes : ByteWriter;
         import dmangos.world.session.opcodes : Opcode;
@@ -1312,11 +1312,11 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         {
         case AuraType.periodicHeal, AuraType.obsModHealth:
         {
-            const health = values.get!UNIT_FIELD_HEALTH, top = values.get!UNIT_FIELD_MAXHEALTH;
+            const health = values.health, top = values.maxHealth;
             uint heal = type == AuraType.obsModHealth ? cast(uint)(ulong(top) * amount / 100)
                 : auras.healingTaken(amount, aura.spell.casting.school);
             gained = health + heal > top ? top - health : heal;
-            values.set!UNIT_FIELD_HEALTH(health + gained);
+            values.setHealth(health + gained);
             heal = gained;
             break;
         }
@@ -1325,17 +1325,17 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
             power = type == AuraType.obsModMana ? 0 : cast(uint) aura.misc(i);
             if (power > 4)
                 return;
-            const has = values.get!UNIT_FIELD_POWER1(power), top = values.get!UNIT_FIELD_MAXPOWER1(power);
+            const has = values.power(power), top = values.maxPower(power);
             const add = type == AuraType.obsModMana ? cast(uint)(ulong(top) * amount / 100) : amount;
             gained = has + add > top ? top - has : add;
-            values.set!UNIT_FIELD_POWER1(power, has + gained);
+            values.setPower(power, has + gained);
             break;
         }
         default:
             return;
         }
-        world.sendToObservers(guid, imported!"dmangos.protocol.combat".periodicAuraLog(guid, aura, i, gained, power));
-        world.flushCreature(this);
+        map.sendToObservers(guid, imported!"dmangos.protocol.combat".periodicAuraLog(guid, aura, i, gained, power));
+        map.flushCreature(this);
     }
 
     /// Someone looks into its loot; the corpse lasts two minutes more at least.
@@ -1354,7 +1354,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         // A creature with a skin to take is skinnable now; its corpse stays its full time for that.
         if (template_.skinningLootId && !skinned)
         {
-            values.set!UNIT_FIELD_FLAGS(values.get!UNIT_FIELD_FLAGS | unitFlagSkinnable);
+            values.addFlags!UNIT_FIELD_FLAGS(unitFlagSkinnable);
             return;
         }
         if (corpseTimer > minimumLootingTime)
@@ -1374,7 +1374,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     /// Whether it may be skinned now: dead, looted, with its skin still on.
     @property bool skinnable() const
     {
-        return !alive && (values.get!UNIT_FIELD_FLAGS & unitFlagSkinnable) != 0;
+        return !alive && values.hasAnyFlag!UNIT_FIELD_FLAGS(unitFlagSkinnable);
     }
 
     /// The skill a skin of it takes: herbalism or mining for those `CreatureTypeFlags` says, else skinning.
@@ -1396,7 +1396,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     /// It has health left.
     @property bool alive() const
     {
-        return values.get!UNIT_FIELD_HEALTH > 0;
+        return values.health > 0;
     }
 
     /// What the melee formulas (`dmangos.world.combat`) need of it now.
@@ -1477,7 +1477,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         Fighter f;
         f.guid = guid_;
         f.worldBoss = template_.rank == rankWorldBoss;
-        f.level = values.get!UNIT_FIELD_LEVEL;
+        f.level = values.level;
         f.position = movement.position;
         f.combatReach = values.get!UNIT_FIELD_COMBATREACH;
         f.runningAround = !spline.finalized && !(movement.flags & MovementFlags.walkMode);
@@ -1495,7 +1495,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
             if (const pet = petData)
                 if (pet.type == PetType.hunter)
                 {
-                    const factor = moodDamageFactor(values.get!UNIT_FIELD_POWER1(4));
+                    const factor = moodDamageFactor(values.power(4));
                     f.damage[0][0] *= factor;
                     f.damage[0][1] *= factor;
                 }
@@ -1555,19 +1555,19 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
      */
     bool takeDamage(uint damage)
     {
-        const health = values.get!UNIT_FIELD_HEALTH;
+        const health = values.health;
         // Death prevention: its script keeps it at 1 health.
         if (health <= damage && ai !is null && ai.deathPrevention)
         {
-            values.set!UNIT_FIELD_HEALTH(1u);
+            values.setHealth(1u);
             return false;
         }
         if (health <= damage)
         {
-            values.set!UNIT_FIELD_HEALTH(0u);
+            values.setHealth(0u);
             return true;
         }
-        values.set!UNIT_FIELD_HEALTH(health - damage);
+        values.setHealth(health - damage);
         return false;
     }
 
@@ -1608,7 +1608,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         generator = idleMovement();
         attackers = null;
         values.set!UNIT_FIELD_TARGET(0UL);
-        values.set!UNIT_FIELD_FLAGS(values.get!UNIT_FIELD_FLAGS & ~UnitFlags.inCombat);
+        values.removeFlags!UNIT_FIELD_FLAGS(UnitFlags.inCombat);
         if (ai !is null)
             ai.died(cast(Map) world);
     }
@@ -1688,7 +1688,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
             | UnitFlags.pacified | UnitFlags.disarmed;
         enum movementAuraFlags = MovementFlags.waterWalking | MovementFlags.safeFall | MovementFlags.hover;
         if (auras.list.length || auraHeld || auraSpeedFactor != 1 || (movement.flags & movementAuraFlags)
-            || (values.get!UNIT_FIELD_FLAGS & crowdControlFlags))
+            || (values.unitFlags & crowdControlFlags))
             refreshAuraMovement(world);
         refreshAuraStats(); // (an aura gone since: its stats back)
         if (petData !is null && petData.statsShownAt != auras.changes) // a pet's stats are made of its auras too
@@ -1931,7 +1931,7 @@ private:
         values.set!UNIT_MOD_CAST_SPEED(1.0f);
 
         // Health, mana, armor, attack power and damage from the class stats, or the template's.
-        values.set!UNIT_FIELD_LEVEL(level);
+        values.setLevel(level);
         const combat = selectLevel(*t, level, parts.hasClassStats ? &parts.classStats : null);
         const health = combat.health, mana = combat.mana;
         values.set!UNIT_FIELD_RESISTANCES(0, cast(uint) combat.armor);
@@ -1949,16 +1949,16 @@ private:
         auraResistances[] = 0;
         auraDamage[] = 0;
         statsAuraChanges = uint.max;
-        values.set!UNIT_FIELD_HEALTH(health);
-        values.set!UNIT_FIELD_MAXHEALTH(health);
-        values.set!UNIT_FIELD_POWER1(0, mana);
-        values.set!UNIT_FIELD_MAXPOWER1(0, mana);
-        values.set!UNIT_FIELD_MAXPOWER1(1, 1000u); // rage
-        values.set!UNIT_FIELD_MAXPOWER1(3, 100u);  // energy
-        values.set!UNIT_FIELD_POWER1(3, 100u);
+        values.setHealth(health);
+        values.setMaxHealth(health);
+        values.setPower(0, mana);
+        values.setMaxPower(0, mana);
+        values.setMaxPower(1, 1000u); // rage
+        values.setMaxPower(3, 100u);  // energy
+        values.setPower(3, 100u);
 
         // Faction, flags, attack times.
-        values.set!UNIT_FIELD_FACTIONTEMPLATE(t.faction);
+        values.setFactionTemplate(t.faction);
         values.set!UNIT_NPC_FLAGS(t.npcFlags);
         values.set!UNIT_FIELD_FLAGS(t.unitFlags);
         values.set!UNIT_DYNAMIC_FLAGS(t.dynamicFlags);

@@ -9,52 +9,52 @@ import dmangos.scripting.api : ActionResult, CreatureHost, EntityRef;
 import dmangos.world.core.map : Map;
 import dmangos.world.objects.updatefields;
 
-/// The creature `who` here as a script's host, acting on `world`; null if it is not here.
-CreatureHost creatureHost(Map world, EntityRef who)
+/// The creature `who` here as a script's host, acting on `map`; null if it is not here.
+CreatureHost creatureHost(Map map, EntityRef who)
 {
-    if (world is null || !who.isCreature)
+    if (map is null || !who.isCreature)
         return null;
-    auto c = world.creatureAt(who.guid);
-    return c is null || c.ai is null ? null : c.ai.hostIn(world);
+    auto c = map.creatureAt(who.guid);
+    return c is null || c.ai is null ? null : c.ai.hostIn(map);
 }
 
 /// `SMSG_PLAY_SPELL_VISUAL`: visual kit `kit` on `who`, for all who see it and a player itself.
-ActionResult playVisual(Map world, EntityRef who, uint kit)
+ActionResult playVisual(Map map, EntityRef who, uint kit)
 {
     import dmangos.bytes : ByteWriter;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.combat.unit : UnitKind;
 
-    if (world is null)
+    if (map is null)
         return ActionResult.notHere;
-    auto unit = world.unit(who.guid);
+    auto unit = map.unit(who.guid);
     if (unit.kind == UnitKind.none)
         return ActionResult.notHere;
     import dmangos.protocol.packet : packet;
     import dmangos.protocol.spell : ServerPlaySpellVisual;
 
     const visual = packet(ServerPlaySpellVisual(who.guid, kit));
-    world.sendToObservers(who.guid, visual);
+    map.sendToObservers(who.guid, visual);
     unit.tell(visual); // a player sees its own (`SendMessageToSet`'s self)
     return ActionResult.ok;
 }
 
 /// The living creatures within `range` yards of `of` hostile to it, critters not (CMaNGOS's
 /// `AnyUnfriendlyUnitInObjectRangeCheck` and `IsEnemy`), as many as `into` holds.
-size_t enemiesNear(Map world, EntityRef of, float range, EntityRef[] into)
+size_t enemiesNear(Map map, EntityRef of, float range, EntityRef[] into)
 {
     import dmangos.world.combat.relations : isEnemy;
     import dmangos.world.combat.unit : UnitKind;
 
     enum uint critter = 8; // CREATURE_TYPE_CRITTER
-    if (world is null)
+    if (map is null)
         return 0;
-    auto self = world.unit(of.guid);
+    auto self = map.unit(of.guid);
     if (self.kind == UnitKind.none)
         return 0;
     const relating = self.relating;
     size_t n;
-    foreach (c; world.creaturesNear(self.position, range))
+    foreach (c; map.creaturesNear(self.position, range))
     {
         if (n == into.length)
             break;
@@ -67,24 +67,24 @@ size_t enemiesNear(Map world, EntityRef of, float range, EntityRef[] into)
 }
 
 /// Whether a unit here is fighting (`UNIT_FLAG_IN_COMBAT`).
-bool inCombat(Map world, EntityRef who)
+bool inCombat(Map map, EntityRef who)
 {
     import dmangos.world.core.defines : UnitFlags;
 
-    if (world is null)
+    if (map is null)
         return false;
-    auto v = world.unit(who.guid).fields;
-    return v !is null && (v.get!UNIT_FIELD_FLAGS & UnitFlags.inCombat) != 0;
+    auto v = map.unit(who.guid).fields;
+    return v !is null && v.hasAnyFlag!UNIT_FIELD_FLAGS(UnitFlags.inCombat);
 }
 
 /// A unit's aura of `spell` goes.
-ActionResult removeAura(Map world, EntityRef who, uint spell)
+ActionResult removeAura(Map map, EntityRef who, uint spell)
 {
     import dmangos.world.combat.unit : UnitKind;
 
-    if (world is null)
+    if (map is null)
         return ActionResult.notHere;
-    auto unit = world.unit(who.guid);
+    auto unit = map.unit(who.guid);
     if (unit.kind == UnitKind.none)
         return ActionResult.notHere;
     unit.auraRemovedBy(spell);
@@ -92,60 +92,60 @@ ActionResult removeAura(Map world, EntityRef who, uint spell)
 }
 
 /// A unit's power of kind `power`; -1 if it has none of it (no maximum) or is not here.
-int power(Map world, EntityRef who, ubyte power)
+int power(Map map, EntityRef who, ubyte power)
 {
-    if (world is null || power > 4)
+    if (map is null || power > 4)
         return -1;
-    auto v = world.unit(who.guid).fields;
-    if (v is null || v.get!UNIT_FIELD_MAXPOWER1(power) == 0)
+    auto v = map.unit(who.guid).fields;
+    if (v is null || v.maxPower(power) == 0)
         return -1;
-    return cast(int) v.get!UNIT_FIELD_POWER1(power);
+    return cast(int) v.power(power);
 }
 
 /// A unit's own model; 0 if it is not here.
-uint nativeDisplay(Map world, EntityRef who)
+uint nativeDisplay(Map map, EntityRef who)
 {
-    if (world is null)
+    if (map is null)
         return 0;
-    auto v = world.unit(who.guid).fields;
+    auto v = map.unit(who.guid).fields;
     return v is null ? 0 : v.get!UNIT_FIELD_NATIVEDISPLAYID;
 }
 
 /// The transform aura of `spell` on a player shows `model`: its model now, and again when a newer one goes.
-ActionResult transformModel(Map world, EntityRef who, uint spell, uint model)
+ActionResult transformModel(Map map, EntityRef who, uint spell, uint model)
 {
     import dmangos.world.combat.unit : UnitKind;
 
-    if (world is null)
+    if (map is null)
         return ActionResult.notHere;
-    auto unit = world.unit(who.guid);
+    auto unit = map.unit(who.guid);
     if (unit.kind != UnitKind.player)
         return unit.kind == UnitKind.none ? ActionResult.notHere : ActionResult.notAllowed;
     return unit.session.auras.transformModel(spell, model) ? ActionResult.ok : ActionResult.failed;
 }
 
 /// Byte `index` of a player's `UNIT_FIELD_BYTES_0` (0 its race, 2 its sex); `otherwise` for anything else.
-ubyte playerByte(Map world, EntityRef who, uint index, ubyte otherwise)
+ubyte playerByte(Map map, EntityRef who, uint index, ubyte otherwise)
 {
     import dmangos.world.combat.unit : UnitKind;
 
-    if (world is null)
+    if (map is null)
         return otherwise;
-    auto unit = world.unit(who.guid);
+    auto unit = map.unit(who.guid);
     auto v = unit.fields;
     return unit.kind == UnitKind.player && v !is null ? v.getByte!UNIT_FIELD_BYTES_0(index) : otherwise;
 }
 
 /// `SMSG_PLAY_SOUND` for a player alone.
-ActionResult playSound(Map world, EntityRef player, uint sound)
+ActionResult playSound(Map map, EntityRef player, uint sound)
 {
     import dmangos.bytes : ByteWriter;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.combat.unit : UnitKind;
 
-    if (world is null)
+    if (map is null)
         return ActionResult.notHere;
-    auto unit = world.unit(player.guid);
+    auto unit = map.unit(player.guid);
     if (unit.kind != UnitKind.player)
         return ActionResult.notHere;
     unit.tell(imported!"dmangos.protocol.worldstate".playSound(sound));
@@ -159,18 +159,18 @@ mixin template SpellScriptActions()
     {
         import dmangos.world.objects.updatefields : UNIT_FIELD_MAXHEALTH;
 
-        auto world = scriptWorld();
-        if (world is null) return 0;
-        auto fields = world.unit(who.guid).fields;
-        return fields is null ? 0 : fields.get!UNIT_FIELD_MAXHEALTH;
+        auto map = scriptWorld();
+        if (map is null) return 0;
+        auto fields = map.unit(who.guid).fields;
+        return fields is null ? 0 : fields.maxHealth;
     }
 
     bool hostPlayerControlled(EntityRef who)
     {
         if (who.isPlayer) return true;
-        auto world = scriptWorld();
-        if (world is null) return false;
-        auto unit = world.unit(who.guid);
+        auto map = scriptWorld();
+        if (map is null) return false;
+        auto unit = map.unit(who.guid);
         return unit && unit.relating.playerControlled;
     }
 
@@ -181,8 +181,8 @@ mixin template SpellScriptActions()
     {
         import std.random : uniform;
 
-        auto world = scriptWorld();
-        return below == 0 || world is null ? 0 : uniform(0, below, world.random);
+        auto map = scriptWorld();
+        return below == 0 || map is null ? 0 : uniform(0, below, map.random);
     }
 
     ActionResult hostAddThreat(EntityRef creature, EntityRef target, float amount)
@@ -280,8 +280,8 @@ mixin template SpellScriptActions()
 
     bool hostHasAura(EntityRef who, uint spell)
     {
-        auto world = scriptWorld();
-        return world !is null && world.unit(who.guid).hasAuraOf(spell);
+        auto map = scriptWorld();
+        return map !is null && map.unit(who.guid).hasAuraOf(spell);
     }
 
     ubyte hostRaceOf(EntityRef who)

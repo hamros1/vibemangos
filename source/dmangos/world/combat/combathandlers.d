@@ -74,10 +74,10 @@ final class Melee
     {
         ref const v = me.state.values;
         if (me.crowdControl.npcCharmer)
-            return Relating(v.get!UNIT_FIELD_FLAGS, env.clientData.factionTemplates.lookup(v.get!UNIT_FIELD_FACTIONTEMPLATE), false, 0, 0, me.state.alive);
-        Relating r = Relating(v.get!UNIT_FIELD_FLAGS,
-            env.clientData.factionTemplates.lookup(v.get!UNIT_FIELD_FACTIONTEMPLATE), true, 1u << (me.state.race - 1),
-            1u << (me.state.classId - 1), v.get!UNIT_FIELD_HEALTH > 0, v.get!PLAYER_DUEL_ARBITER,
+            return Relating(v.unitFlags, env.clientData.factionTemplates.lookup(v.factionTemplate), false, 0, 0, me.state.alive);
+        Relating r = Relating(v.unitFlags,
+            env.clientData.factionTemplates.lookup(v.factionTemplate), true, 1u << (me.state.race - 1),
+            1u << (me.state.classId - 1), v.health > 0, v.get!PLAYER_DUEL_ARBITER,
             v.get!PLAYER_DUEL_TEAM, me.state.reputation, v.get!PLAYER_FLAGS);
         r.controller = me.state.guid;
         r.mounted = v.get!UNIT_FIELD_MOUNTDISPLAYID != 0;
@@ -95,7 +95,7 @@ final class Melee
      */
     package(dmangos.world) void takeBlow(UnitRef attacker, uint damage, const Blow blow)
     {
-        if (me.state is null || me.state.values.get!UNIT_FIELD_HEALTH == 0 || me.gmSession.godModeCheat)
+        if (me.state is null || me.state.values.health == 0 || me.gmSession.godModeCheat)
             return;
         const swing = blow.kind == BlowKind.melee;
         if (swing && blow.melee.outcome == MeleeHitOutcome.evade)
@@ -105,7 +105,7 @@ final class Melee
             me.pvp.pvpHitBy(attacker.session, attacker.session.pvp.isPvP);
         else if (attacker.kind == UnitKind.creature && attacker.creature.petOwner)
             me.pvp.pvpHitBy(playerOnMap(attacker.creature.petOwner),
-                (attacker.creature.values.get!UNIT_FIELD_FLAGS & UnitFlags.pvp) != 0);
+                attacker.creature.values.hasAnyFlag!UNIT_FIELD_FLAGS(UnitFlags.pvp));
         else if (blow.remotePlayer)
             me.pvp.flagFromPvPHit(blow.remotePlayerPvP);
         // A player (or what one controls) attacking: the player's pet joins in, as against a creature that threatens
@@ -141,7 +141,7 @@ final class Melee
                 updateCombatSkills(template_.creatureType, AttackType.mainHand, true);
         if (damage)
             me.auras.interrupt(0x2 | 0x01000000); // AURA_INTERRUPT_FLAG_DAMAGE, _NON_PERIODIC_DAMAGE
-        const health = me.state.values.get!UNIT_FIELD_HEALTH;
+        const health = me.state.values.health;
         // The duel's last blow, by the opponent or what it controls (its pet, guardian or totem: audit 2026-12-01,
         // R11): the loser lives.
         if (damage >= health && me.dueling.duelingWith(responsiblePlayer(attacker)))
@@ -153,7 +153,7 @@ final class Melee
             return;
         const died = damage && damage >= health;
         if (damage)
-            me.state.values.set!UNIT_FIELD_HEALTH(died ? 0 : health - damage);
+            me.state.values.setHealth(died ? 0 : health - damage);
         me.flushPlayerChanges();
         if (auto group = groups.of(me.state.guid))
             group.updatePlayerOutOfRange(me, GroupUpdate.currentHealth | GroupUpdate.currentPower);
@@ -216,8 +216,8 @@ package(dmangos.world):
         const until = env.now() + linger;
         if (until > combatUntil)
             combatUntil = until;
-        if (!(me.state.values.get!UNIT_FIELD_FLAGS & UnitFlags.inCombat))
-            me.state.values.set!UNIT_FIELD_FLAGS(me.state.values.get!UNIT_FIELD_FLAGS | UnitFlags.inCombat);
+        if (!(me.state.values.unitFlags & UnitFlags.inCombat))
+            me.state.values.addFlags!UNIT_FIELD_FLAGS(UnitFlags.inCombat);
     }
 
     /**
@@ -302,8 +302,8 @@ package(dmangos.world):
         // As the creature's AI sees itself (its controlling player, if a pet), so that both sides agree.
         if (creature.ai !is null)
             return creature.ai.relatingOf();
-        Relating r = Relating(creature.values.get!UNIT_FIELD_FLAGS,
-            env.clientData.factionTemplates.lookup(creature.values.get!UNIT_FIELD_FACTIONTEMPLATE), false, 0, 0,
+        Relating r = Relating(creature.values.unitFlags,
+            env.clientData.factionTemplates.lookup(creature.values.factionTemplate), false, 0, 0,
             creature.alive);
         r.playerOwned = creature.petOwner != 0 || creature.guardianOwner != 0;
         r.controller = creature.petOwner ? creature.petOwner : creature.guardianOwner;
@@ -475,12 +475,12 @@ package(dmangos.world):
             timer = ms >= timer ? 0 : timer - ms;
         // Stunned, feared, disoriented or pacified, it does not swing (CMaNGOS's `UNIT_STAT_CAN_NOT_REACT`).
         enum uint cannotSwing = UnitFlags.stunned | UnitFlags.fleeing | UnitFlags.confused | UnitFlags.pacified;
-        if (meleeAttacking && !(me.state.values.get!UNIT_FIELD_FLAGS & cannotSwing))
+        if (meleeAttacking && !(me.state.values.unitFlags & cannotSwing))
             updateMeleeAttackingState();
-        if (me.state.values.get!UNIT_FIELD_FLAGS & UnitFlags.inCombat && threatenedBy.length == 0
+        if (me.state.values.unitFlags & UnitFlags.inCombat && threatenedBy.length == 0
             && env.now() >= combatUntil)
         {
-            me.state.values.set!UNIT_FIELD_FLAGS(me.state.values.get!UNIT_FIELD_FLAGS & ~UnitFlags.inCombat);
+            me.state.values.removeFlags!UNIT_FIELD_FLAGS(UnitFlags.inCombat);
             me.pvp.pvpLeftCombat();
             me.flushPlayerChanges();
         }
@@ -492,9 +492,9 @@ package(dmangos.world):
         stop(false);
         threatenedBy = null;
         combatUntil = env.now();
-        if (me.state.values.get!UNIT_FIELD_FLAGS & UnitFlags.inCombat)
+        if (me.state.values.hasAnyFlag!UNIT_FIELD_FLAGS(UnitFlags.inCombat))
         {
-            me.state.values.set!UNIT_FIELD_FLAGS(me.state.values.get!UNIT_FIELD_FLAGS & ~UnitFlags.inCombat);
+            me.state.values.removeFlags!UNIT_FIELD_FLAGS(UnitFlags.inCombat);
             me.pvp.pvpLeftCombat();
             me.flushPlayerChanges();
         }
@@ -518,7 +518,7 @@ package(dmangos.world):
     /// Whether the player is in combat.
     package(dmangos.world) @property bool inCombat() const
     {
-        return me.state !is null && (me.state.values.get!UNIT_FIELD_FLAGS & UnitFlags.inCombat) != 0;
+        return me.state !is null && me.state.values.hasAnyFlag!UNIT_FIELD_FLAGS(UnitFlags.inCombat);
     }
 
     /// The player behind `attacker`: itself, or the owner of its pet, guardian or totem; 0 if none.
@@ -861,7 +861,7 @@ package(dmangos.world):
         import dmangos.world.character.experience : grayLevel;
 
         // A kill worth experience: auras that proc on a kill.
-        if (victim.values.get!UNIT_FIELD_LEVEL > grayLevel(me.state.level))
+        if (victim.values.level > grayLevel(me.state.level))
             me.auras.procAuras(ProcFlag.kill, UnitRef.init);
 
         foreach (guid, _; victim.attackers)
@@ -932,14 +932,14 @@ unittest
     anduin.session.update(50.msecs);
     auto swings = opcodesOf(anduin.read());
     assert(swings.canFind(Opcode.SMSG_ATTACKERSTATEUPDATE));
-    assert(anduin.session.state.values.get!UNIT_FIELD_FLAGS & UnitFlags.inCombat, "in combat");
+    assert(anduin.session.state.values.unitFlags & UnitFlags.inCombat, "in combat");
     anduin.session.update(1000.msecs);
     assert(!opcodesOf(anduin.read()).canFind(Opcode.SMSG_ATTACKERSTATEUPDATE), "not before the weapon is ready");
 
     // Swing until the innkeeper dies (it fights back, but it has 30 health to go). At its own
     // level 30 a level 1 player misses or glances for nothing nearly every time, so it is brought down to 1.
-    victim.values.set!UNIT_FIELD_LEVEL(1u);
-    victim.values.set!UNIT_FIELD_HEALTH(30u);
+    victim.values.setLevel(1u);
+    victim.values.setHealth(30u);
     ushort[] seen;
     foreach (_; 0 .. 200)
     {
@@ -949,7 +949,7 @@ unittest
         if (!victim.alive)
             break;
     }
-    assert(!victim.alive && victim.values.get!UNIT_FIELD_HEALTH == 0);
+    assert(!victim.alive && victim.values.health == 0);
     assert(seen.canFind(Opcode.SMSG_CANCEL_COMBAT) && seen.canFind(Opcode.SMSG_ATTACKSTOP), "the attack ends with it");
     const before = seen.count(Opcode.SMSG_ATTACKERSTATEUPDATE);
     anduin.session.update(2000.msecs);
@@ -958,7 +958,7 @@ unittest
     // Five seconds after the last swing, out of combat.
     now += 6.seconds;
     anduin.session.update(50.msecs);
-    assert(!(anduin.session.state.values.get!UNIT_FIELD_FLAGS & UnitFlags.inCombat));
+    assert(!(anduin.session.state.values.unitFlags & UnitFlags.inCombat));
 
     // A dead creature cannot be attacked: the client is told to stop.
     anduin.read();
@@ -966,7 +966,7 @@ unittest
     assert(opcodesOf(anduin.read()) == [Opcode.SMSG_ATTACKSTOP]);
 
     // Out of reach: told once, however long it lasts; stopping is answered.
-    victim.values.set!UNIT_FIELD_HEALTH(100u);
+    victim.values.setHealth(100u);
     victim.movement.position = Position(-8951, -121, 83.5f, 0); // nine yards on
     anduin.write(Opcode.CMSG_ATTACKSWING, ClientGuid(innkeeper));
     anduin.read();
@@ -1004,7 +1004,7 @@ unittest
     anduin.read();
     auto map = context.map(0);
     auto keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
-    dealDamage(anduin.session.character.unit, map.unitOf(keeper), keeper.values.get!UNIT_FIELD_HEALTH, Blow.spell());
+    dealDamage(anduin.session.character.unit, map.unitOf(keeper), keeper.values.health, Blow.spell());
     assert(!keeper.alive && innkeeperSpawn !in db.creatureRespawns, "dead; the world has not looked yet");
     now += 50.msecs;
     context.update(now);
@@ -1040,9 +1040,9 @@ unittest
         auto anduin = loggedIn(context, db, 7, "Anduin", Position(at.x + 2, at.y, at.z), characterLevel: 20);
         anduin.read();
         auto me = anduin.session.character;
-        me.state.values.set!UNIT_FIELD_MAXHEALTH(1_000_000u);
-        me.state.values.set!UNIT_FIELD_HEALTH(1_000_000u);
-        const humanFaction = me.state.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+        me.state.values.setMaxHealth(1_000_000u);
+        me.state.values.setHealth(1_000_000u);
+        const humanFaction = me.state.values.factionTemplate;
         context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
             [[humanFaction, 1, 0, 1 | 2, 2, 8, 0, 0, 0, 0, 0, 0, 0, 0],
             [hostileFaction, 14u, 0, 8, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
@@ -1173,7 +1173,7 @@ unittest
     auto client = loggedIn(source, db, 7, "Anduin", near, characterLevel: 20);
     auto previous = client.session.character;
     const playerGuid = previous.state.guid;
-    const humanFaction = previous.state.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+    const humanFaction = previous.state.values.factionTemplate;
     enum hostileFaction = 14;
     foreach (node; [source, owner])
     {
@@ -1195,8 +1195,8 @@ unittest
     creature.values.set!UNIT_FIELD_MINDAMAGE(20f);
     creature.values.set!UNIT_FIELD_MAXDAMAGE(20f);
     creature.values.set!UNIT_FIELD_BASEATTACKTIME(2000u);
-    creature.values.set!UNIT_FIELD_MAXHEALTH(120u);
-    creature.values.set!UNIT_FIELD_HEALTH(120u);
+    creature.values.setMaxHealth(120u);
+    creature.values.setHealth(120u);
     creature.ai.attackedBy(previous.unit, from);
     creature.ai.damageTaken(previous.unit, 42);
     assert(creature.ai.currentVictim == playerGuid && creature.ai.threatOf(playerGuid) == 42);
@@ -1221,11 +1221,11 @@ unittest
     weaponUser.values.set!UNIT_FIELD_MINDAMAGE(20f);
     weaponUser.values.set!UNIT_FIELD_MAXDAMAGE(20f);
     weaponUser.values.set!UNIT_FIELD_BASEATTACKTIME(2000u);
-    weaponUser.values.set!UNIT_FIELD_MAXPOWER1(80u);
-    weaponUser.values.set!UNIT_FIELD_POWER1(80u);
+    weaponUser.values.setMaxMana(80u);
+    weaponUser.values.setMana(80u);
     weaponUser.ai.attackedBy(previous.unit, from);
     assert(weaponUser.ai.castSpell(source.worldData.spells.spell(weaponSpell), playerGuid, 0));
-    assert(weaponUser.values.get!UNIT_FIELD_POWER1 == 80 && requests.length == 0, "only queued on the old owner");
+    assert(weaponUser.values.mana == 80 && requests.length == 0, "only queued on the old owner");
 
     auto otherSpawn = CreatureSpawn(91_061, creatureInnkeeper, to.id, near.x, near.y, near.z);
     auto other = owner.creatureFactory.make(&otherSpawn);
@@ -1252,8 +1252,8 @@ unittest
         return decode!CreatureSwing(payload.data);
     }
 
-    victim.state.values.set!UNIT_FIELD_MAXHEALTH(200u);
-    victim.state.values.set!UNIT_FIELD_HEALTH(200u);
+    victim.state.values.setMaxHealth(200u);
+    victim.state.values.setHealth(200u);
     victim.state.stats.resistances[0] = 1000;
     victim.state.values.setByte!UNIT_FIELD_BYTES_1(0, 1); // sitting lets the weapon roll crit deterministically
     client.read();
@@ -1263,12 +1263,12 @@ unittest
     from.replicaCreated(owner.nodeId, targetCell, playerGuid, encodePlayerState(victim.state, 0));
     swingLinkUp = false;
     weaponUser.ai.update(from, 50);
-    assert(requests.length == 0 && weaponUser.values.get!UNIT_FIELD_POWER1 == 80);
+    assert(requests.length == 0 && weaponUser.values.mana == 80);
     swingLinkUp = true;
     weaponUser.ai.update(from, 100);
     assert(requests.length == 1 && requests[0].spell == weaponSpell && requests[0].target == playerGuid
         && requests[0].destination == owner.nodeId);
-    assert(weaponUser.values.get!UNIT_FIELD_POWER1 == 80 - manaCost);
+    assert(weaponUser.values.mana == 80 - manaCost);
     const queued = throughWire(requests[0]);
     const armor = victim.fighter.armor;
     const specialDamage = 2 * cast(uint) armorReducedDamage(20, armor, 20)
@@ -1277,7 +1277,7 @@ unittest
     owner.remoteSpells.creatureSwingArrived(1, queued);
     owner.remoteSpells.creatureSwingArrived(1, queued);
     assert(replies.length == 1 && replies[0].spellMiss == SpellMissInfo.none && replies[0].damage == specialDamage);
-    assert(victim.state.values.get!UNIT_FIELD_HEALTH == 200 - specialDamage);
+    assert(victim.state.values.health == 200 - specialDamage);
     const resolved = throughWire(replies[0]);
     source.remoteSpells.creatureSwingArrived(2, resolved);
     source.remoteSpells.creatureSwingArrived(2, resolved);
@@ -1289,7 +1289,7 @@ unittest
     assert(log.readPackedGuid() == playerGuid && log.readPackedGuid() == weaponUser.guid
         && log.read!uint == weaponSpell && log.read!uint == specialDamage);
     weaponUser.ai.update(from, 2000);
-    assert(requests.length == 2 && requests[1].spell == 0 && weaponUser.values.get!UNIT_FIELD_POWER1 == 80 - manaCost);
+    assert(requests.length == 2 && requests[1].spell == 0 && weaponUser.values.mana == 80 - manaCost);
 
     // One Cleave hits an enemy on each node and ignores another eligible enemy past its two-target cap.
     enum cleave = 91_068, ally = 91_069;
@@ -1305,24 +1305,24 @@ unittest
     auto extraSpawn = CreatureSpawn(91_068, ally, from.id, near.x, near.y + 0.5f, near.z);
     auto extra = source.creatureFactory.make(&extraSpawn);
     from.addObject(extra);
-    extra.values.set!UNIT_FIELD_HEALTH(200u);
+    extra.values.setHealth(200u);
     ++extraSpawn.guid;
     extraSpawn.y += 1;
     auto outsideCap = source.creatureFactory.make(&extraSpawn);
     from.addObject(outsideCap);
-    outsideCap.values.set!UNIT_FIELD_HEALTH(200u);
-    const beforeCleave = victim.state.values.get!UNIT_FIELD_HEALTH;
+    outsideCap.values.setHealth(200u);
+    const beforeCleave = victim.state.values.health;
     victim.state.values.setByte!UNIT_FIELD_BYTES_1(0, 1);
     from.random.seed(20_261_121);
     to.random.seed(20_261_121);
     assert(weaponUser.ai.castSpell(source.worldData.spells.spell(cleave), playerGuid, 0));
     weaponUser.ai.update(from, 2000);
     assert(requests.length == 3 && requests[2].spell == cleave && requests[2].target == playerGuid);
-    assert(requests[2].secondary && weaponUser.values.get!UNIT_FIELD_POWER1 == 80 - 2 * manaCost);
+    assert(requests[2].secondary && weaponUser.values.mana == 80 - 2 * manaCost);
     owner.remoteSpells.creatureSwingArrived(1, requests[2]);
     owner.remoteSpells.creatureSwingArrived(1, requests[2]);
-    assert(replies.length == 2 && victim.state.values.get!UNIT_FIELD_HEALTH == beforeCleave - specialDamage);
-    assert(extra.values.get!UNIT_FIELD_HEALTH < 200 && outsideCap.values.get!UNIT_FIELD_HEALTH == 200);
+    assert(replies.length == 2 && victim.state.values.health == beforeCleave - specialDamage);
+    assert(extra.values.health < 200 && outsideCap.values.health == 200);
     from.removeObject(extra.guid);
     from.removeObject(outsideCap.guid);
 
@@ -1333,12 +1333,12 @@ unittest
     assert(moved.length && from.isReplica(weaponUser.guid));
     to.migrateIn(moved, &owner.migrants.restoreMigrant);
     auto arrived = to.creatureAt(weaponUser.guid);
-    assert(arrived !is null && arrived.values.get!UNIT_FIELD_POWER1 == 80 - 2 * manaCost);
+    assert(arrived !is null && arrived.values.mana == 80 - 2 * manaCost);
     victim.state.values.setByte!UNIT_FIELD_BYTES_1(0, 1);
     to.random.seed(20_261_121);
     client.read();
     arrived.ai.update(to, 2000);
-    assert(arrived.values.get!UNIT_FIELD_POWER1 == 80 - 3 * manaCost);
+    assert(arrived.values.mana == 80 - 3 * manaCost);
     const local = opcodesOf(client.read());
     assert(local.count(Opcode.SMSG_SPELL_GO) == 1 && local.count(Opcode.SMSG_SPELLNONMELEEDAMAGELOG) == 1
         && !local.canFind(Opcode.SMSG_ATTACKERSTATEUPDATE));
@@ -1359,8 +1359,8 @@ unittest
     victim.auras.add(makeAura(hitChance in owner.worldData.spells.byId, playerGuid, 20, -1, true, [100, 0, 0]));
     victim.auras.add(makeAura(shield in owner.worldData.spells.byId, playerGuid, 20, -1, true, [7, 0, 0]));
     victim.auras.add(makeAura(thorns in owner.worldData.spells.byId, playerGuid, 20, -1, true, [9, 0, 0]));
-    victim.state.values.set!UNIT_FIELD_MAXHEALTH(100u);
-    victim.state.values.set!UNIT_FIELD_HEALTH(100u);
+    victim.state.values.setMaxHealth(100u);
+    victim.state.values.setHealth(100u);
     victim.state.stats.resistances[0] = 1000;
     victim.state.values.setByte!UNIT_FIELD_BYTES_1(0, 1); // a sitting defender takes a deterministic crit
     const damage = cast(uint) armorReducedDamage(creature.fighter.level, victim.fighter.armor, 20) * 2;
@@ -1372,16 +1372,16 @@ unittest
     assert(creature.ai.currentVictim == playerGuid && creature.ai.threatOf(playerGuid) == 42);
     const first = throughWire(requests[0]);
     owner.remoteSpells.creatureSwingArrived(3, first);
-    assert(victim.state.values.get!UNIT_FIELD_HEALTH == 100 && !replies.length, "only the creature owner can send");
+    assert(victim.state.values.health == 100 && !replies.length, "only the creature owner can send");
     owner.remoteSpells.creatureSwingArrived(1, first);
     owner.remoteSpells.creatureSwingArrived(1, first);
-    assert(victim.state.values.get!UNIT_FIELD_HEALTH == afterFirst && victim.melee.inCombat && !victim.hasAuraOf(shield));
+    assert(victim.state.values.health == afterFirst && victim.melee.inCombat && !victim.hasAuraOf(shield));
     assert(replies.length == 1 && replies[0].damage == damage - 7 && replies[0].retaliation.length == 1);
     assert(opcodesOf(client.read()).count(Opcode.SMSG_ATTACKERSTATEUPDATE) == 1);
     const confirmation = throughWire(replies[0]);
     source.remoteSpells.creatureSwingArrived(2, confirmation);
     source.remoteSpells.creatureSwingArrived(2, confirmation);
-    assert(creature.values.get!UNIT_FIELD_HEALTH == 111, "Thorns struck the authoritative creature once");
+    assert(creature.values.health == 111, "Thorns struck the authoritative creature once");
 
     creature.ai.update(from, 50);
     assert(requests.length == 1, "the creature still sets the weapon timer");
@@ -1391,14 +1391,14 @@ unittest
     owner.remoteSpells.creatureSwingArrived(1, requests[1]);
     victim.state.movement.position = near;
     owner.remoteSpells.creatureSwingArrived(1, requests[1]); // a rejected swing cannot be replayed after the player returns
-    assert(victim.state.values.get!UNIT_FIELD_HEALTH == afterFirst && replies.length == 1);
+    assert(victim.state.values.health == afterFirst && replies.length == 1);
     assert(opcodesOf(client.read()).count(Opcode.SMSG_ATTACKERSTATEUPDATE) == 0);
 
     creature.ai.update(from, 2000);
     assert(requests.length == 3);
     victim.state.values.setByte!UNIT_FIELD_BYTES_1(0, 1);
     owner.remoteSpells.creatureSwingArrived(1, requests[2]);
-    assert(victim.state.values.get!UNIT_FIELD_HEALTH == afterFirst - damage && replies.length == 2);
+    assert(victim.state.values.health == afterFirst - damage && replies.length == 2);
 
     enum smite = 91_062, curse = 91_064, castMs = 1500, cost = 12, damagePerCast = 15;
     const float rangeMax = 20;
@@ -1440,25 +1440,25 @@ unittest
         castReplies ~= cast(AreaDamage) hit;
         return true;
     };
-    creature.values.set!UNIT_FIELD_MAXPOWER1(80u);
-    creature.values.set!UNIT_FIELD_POWER1(80u);
-    const health = victim.state.values.get!UNIT_FIELD_HEALTH;
+    creature.values.setMaxMana(80u);
+    creature.values.setMana(80u);
+    const health = victim.state.values.health;
     const spell = source.worldData.spells.spell(smite);
 
     assert(creature.ai.castSpell(spell, playerGuid, 0) && creature.ai.castingNow);
     creature.ai.update(from, castMs - 1);
-    assert(casts.length == 0 && creature.values.get!UNIT_FIELD_POWER1 == 80);
+    assert(casts.length == 0 && creature.values.mana == 80);
     creature.ai.crowdControlBegan(false);
     creature.ai.update(from, 1);
-    assert(!creature.ai.castingNow && casts.length == 0 && creature.values.get!UNIT_FIELD_POWER1 == 80);
+    assert(!creature.ai.castingNow && casts.length == 0 && creature.values.mana == 80);
 
     assert(creature.ai.castSpell(spell, playerGuid, 0));
     creature.ai.update(from, castMs);
-    assert(casts.length == 1 && creature.values.get!UNIT_FIELD_POWER1 == 80 - cost);
+    assert(casts.length == 1 && creature.values.mana == 80 - cost);
     owner.remoteSpells.areaDamageArrived(1, casts[0]);
     owner.remoteSpells.areaDamageArrived(1, casts[0]);
     assert(castReplies.length == 1 && castReplies[0].damage == damagePerCast);
-    assert(victim.state.values.get!UNIT_FIELD_HEALTH == health - damagePerCast);
+    assert(victim.state.values.health == health - damagePerCast);
     client.read();
     source.remoteSpells.areaDamageArrived(2, castReplies[0]);
     source.remoteSpells.areaDamageArrived(2, castReplies[0]);
@@ -1472,7 +1472,7 @@ unittest
     victim.state.movement.position = near;
     owner.remoteSpells.areaDamageArrived(1, casts[1]);
     assert(castReplies.length == 2 && castReplies[1].miss == SpellMissInfo.evade);
-    assert(victim.state.values.get!UNIT_FIELD_HEALTH == health - damagePerCast);
+    assert(victim.state.values.health == health - damagePerCast);
 
     assert(creature.ai.castSpell(source.worldData.spells.spell(curse), playerGuid, castTriggered));
     assert(casts.length == 3 && casts[2].triggered);
@@ -1506,12 +1506,12 @@ unittest
         mixed.baseDice[1] = 1;
         node.worldData.spells.byId[bolt] = mixed;
     }
-    victim.state.values.set!UNIT_FIELD_HEALTH(100u);
+    victim.state.values.setHealth(100u);
     assert(creature.ai.castSpell(source.worldData.spells.spell(breath), creature.guid, castTriggered));
     assert(casts.length == 4 && casts[3].creatureArea && casts[3].target == playerGuid);
     owner.remoteSpells.areaDamageArrived(1, casts[3]);
     owner.remoteSpells.areaDamageArrived(1, casts[3]);
-    assert(victim.state.values.get!UNIT_FIELD_HEALTH == 94);
+    assert(victim.state.values.health == 94);
 
     auto now = MonoTime.currTime;
     source.clock = () => now;
@@ -1525,7 +1525,7 @@ unittest
     assert(casts.length == 6 && casts[4].effect == 0 && casts[5].effect == 1);
     owner.remoteSpells.areaDamageArrived(1, casts[4]);
     owner.remoteSpells.areaDamageArrived(1, casts[4]);
-    assert(victim.state.values.get!UNIT_FIELD_HEALTH == 87);
+    assert(victim.state.values.health == 87);
     owner.remoteSpells.areaDamageArrived(1, casts[5]);
     owner.remoteSpells.areaDamageArrived(1, casts[5]);
     auto projectileAura = victim.state.auras.find(bolt);
@@ -1554,9 +1554,9 @@ unittest
         owner.worldData.spells.byId[id] = retaliation;
         victim.auras.add(makeAura(id in owner.worldData.spells.byId, playerGuid, 20, -1, true, [amount, 0, 0]));
     }
-    creature.values.set!UNIT_FIELD_MAXHEALTH(500u);
-    creature.values.set!UNIT_FIELD_HEALTH(500u);
-    victim.state.values.set!UNIT_FIELD_HEALTH(100u);
+    creature.values.setMaxHealth(500u);
+    creature.values.setHealth(500u);
+    victim.state.values.setHealth(100u);
     victim.state.movement.position.orientation = PI; // faces the creature to the west
     foreach (swing; 0 .. 6)
     {
@@ -1583,11 +1583,11 @@ unittest
         assert(swing < 4 ? aura !is null && aura.charges == 4 - swing : aura is null);
         assert(victim.state.auras.find(sanctuary).charges == 0);
 
-        const beforeHealth = creature.values.get!UNIT_FIELD_HEALTH;
+        const beforeHealth = creature.values.health;
         const beforeThreat = creature.ai.threatOf(playerGuid);
         source.remoteSpells.creatureSwingArrived(2, result);
         source.remoteSpells.creatureSwingArrived(2, result);
-        assert(creature.values.get!UNIT_FIELD_HEALTH == beforeHealth - 9 - (block ? 14 : 0) - (holy ? 65 : 0));
+        assert(creature.values.health == beforeHealth - 9 - (block ? 14 : 0) - (holy ? 65 : 0));
         assert(isClose(creature.ai.threatOf(playerGuid) - beforeThreat, 9 + (block ? 7 : 0) + (holy ? 39 : 0)));
         uint[] loggedSpells;
         foreach (packet; client.read())
@@ -1601,7 +1601,7 @@ unittest
         assert(loggedSpells.canFind(holyShield) == holy && loggedSpells.canFind(sanctuary) == block);
     }
 
-    victim.state.values.set!UNIT_FIELD_FLAGS(victim.state.values.get!UNIT_FIELD_FLAGS | UnitFlags.taxiFlight);
+    victim.state.values.addFlags!UNIT_FIELD_FLAGS(UnitFlags.taxiFlight);
     victim.flushPlayerChanges();
     creature.ai.update(from, 50);
     assert(!creature.ai.inCombat);

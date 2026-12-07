@@ -246,9 +246,9 @@ struct UnitRef
         import dmangos.world.objects.updatefields : UNIT_FIELD_BYTES_0, UNIT_FIELD_MAXPOWER1, UNIT_FIELD_POWER1;
 
         auto v = fields;
-        if (v is null || v.getByte!UNIT_FIELD_BYTES_0(3) != 0 || v.get!UNIT_FIELD_MAXPOWER1 == 0)
+        if (v is null || v.getByte!UNIT_FIELD_BYTES_0(3) != 0 || v.maxMana == 0)
             return uint.max;
-        return cast(uint)(ulong(v.get!UNIT_FIELD_POWER1) * 100 / v.get!UNIT_FIELD_MAXPOWER1);
+        return cast(uint)(ulong(v.mana) * 100 / v.maxMana);
     }
 
     /// Whether it is casting.
@@ -386,10 +386,10 @@ struct UnitRef
                     const perPoint = kind == UnitKind.player && aura.caster == combatGuid
                         ? session.spells.spellMod(SpellModOp.multipleValue, aura.spell, aura.spell.casting.multipleValue[i])
                         : aura.spell.casting.multipleValue[i];
-                    const mana = values.get!UNIT_FIELD_POWER1(0);
+                    const mana = values.power(0);
                     if (perPoint > 0 && take * perPoint > mana)
                         take = cast(uint)(mana / perPoint);
-                    values.set!UNIT_FIELD_POWER1(0, mana - cast(uint)(take * perPoint));
+                    values.setPower(0, mana - cast(uint)(take * perPoint));
                 }
                 aura.amount[i] -= take;
                 damage -= take;
@@ -455,9 +455,9 @@ struct UnitRef
 
         final switch (kind)
         {
-        case UnitKind.none: return replica is null ? 0 : replica.fieldsOf.get!UNIT_FIELD_HEALTH;
-        case UnitKind.player: return session.state.values.get!UNIT_FIELD_HEALTH;
-        case UnitKind.creature: return creature.values.get!UNIT_FIELD_HEALTH;
+        case UnitKind.none: return replica is null ? 0 : replica.fieldsOf.health;
+        case UnitKind.player: return session.state.values.health;
+        case UnitKind.creature: return creature.values.health;
         }
     }
 
@@ -478,8 +478,8 @@ struct UnitRef
         final switch (kind)
         {
         case UnitKind.none: return 0;
-        case UnitKind.player: return session.state.values.get!UNIT_FIELD_FLAGS;
-        case UnitKind.creature: return creature.values.get!UNIT_FIELD_FLAGS;
+        case UnitKind.player: return session.state.values.unitFlags;
+        case UnitKind.creature: return creature.values.unitFlags;
         }
     }
 
@@ -659,7 +659,7 @@ private void flaggedPetAttacked(UnitRef attacker, Creature pet, Map map)
     import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
 
     const owner = pet.petOwner;
-    if (!owner || !(pet.values.get!UNIT_FIELD_FLAGS & UnitFlags.pvp))
+    if (!owner || !(pet.values.unitFlags & UnitFlags.pvp))
         return;
     auto by = attacker.kind == UnitKind.player ? attacker.session
         : attacker.kind == UnitKind.creature && attacker.creature.petOwner
@@ -897,7 +897,7 @@ private void deathItems(Creature creature, Map map)
                 continue;
             if (item == soulShard)
             {
-                const level = creature.values.get!UNIT_FIELD_LEVEL;
+                const level = creature.values.level;
                 auto group = caster.groups.of(caster.state.guid);
                 if (level <= grayLevel(caster.state.level)
                         || !creature.tappedBy(caster.state.guid, group is null ? 0 : group.id)

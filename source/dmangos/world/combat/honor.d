@@ -702,8 +702,8 @@ final class Honor
 
         if (victim.auras.find(spellHonorlessTarget) !is null)
             return;
-        const flagged = (victim.values.get!UNIT_FIELD_FLAGS & UnitFlags.pvp) != 0;
-        const gray = isGray(me.state.level, victim.values.get!UNIT_FIELD_LEVEL);
+        const flagged = victim.values.hasAnyFlag!UNIT_FIELD_FLAGS(UnitFlags.pvp);
+        const gray = isGray(me.state.level, victim.values.level);
         if (victim.template_.civilian && flagged && gray && isEnemy(victim.ai.relatingOf(), me.melee.relatingNow(), env.clientData))
             addPoints(dishonorableKillPoints(me.state.level), HonorType.dishonorable, 3,
                 victim.template_.entry, victim.guid, 0);

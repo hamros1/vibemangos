@@ -24,7 +24,7 @@ and extract the client data from your own 1.12.x client.
 | Topic | Where to look |
 |---|---|
 | Build for development and run tests | [Developer guide](docs/DEVELOPING.md) |
-| Follow a packet or find the relevant code | [Architecture](docs/ARCHITECTURE.md) · [Source layout](docs/SOURCE-LAYOUT.md) |
+| Follow a packet or find the relevant code | [Architecture](docs/ARCHITECTURE.md) · [Source layout](docs/SOURCE-LAYOUT.md) · [Glossary](docs/GLOSSARY.md) |
 | Understand design and D conventions | [Design](docs/DESIGN.md) · [D conventions](docs/DLANG.md) |
 | Work on cluster services or gameplay scripts | [Cluster services](docs/SERVICES.md) · [Scripting](docs/SCRIPTING.md) |
 | Diagnose spell support or game rules | [Spell coverage](docs/SPELLS.md) · [Formulas](docs/FORMULAS.md) · [Rules audit](docs/RULES-AUDIT.md) |

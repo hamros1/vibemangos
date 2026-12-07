@@ -2657,7 +2657,7 @@ mixin template DbScriptRunner()
         {
             enum uint remove = 0, add = 1;
             const set = step.datalong2 == add ? true : step.datalong2 == remove ? false
-                : (creature.values.get!UNIT_FIELD_FLAGS & step.datalong) != step.datalong;
+                : (creature.values.unitFlags & step.datalong) != step.datalong;
             creature.ai.scriptUnitFlags(creature.guid, step.datalong, set);
             return;
         }
@@ -2931,7 +2931,7 @@ mixin template DbScriptRunner()
             void apply()
             {
                 creature.factionTemplate = client.factionTemplates.lookup(faction);
-                creature.values.set!UNIT_FIELD_FACTIONTEMPLATE(faction);
+                creature.values.setFactionTemplate(faction);
                 map.flushCreature(creature);
             }
             if (planned is null)
@@ -2941,7 +2941,7 @@ mixin template DbScriptRunner()
                 QuestActorCheckpoint saved;
                 const current = creature.guid in recovery.outdoorQuestActors;
                 if (creature.ai !is null && (current is null || !current.player)
-                    && faction != creature.values.get!UNIT_FIELD_FACTIONTEMPLATE)
+                    && faction != creature.values.factionTemplate)
                     saved = recovery.outdoorCreatureCheckpoint(creature, &faction);
                 if (saved.actor)
                     planned.changedActors ~= saved;
@@ -3218,7 +3218,7 @@ unittest
     assert(cast(PointMovement) speaker.generator !is null && !speaker.spline.finalized);
     now += 400.msecs;
     assert(speaker.values.get!UNIT_NPC_FLAGS & first);
-    speaker.values.set!UNIT_NPC_FLAGS(speaker.values.get!UNIT_NPC_FLAGS & ~first);
+    speaker.values.removeFlags!UNIT_NPC_FLAGS(first);
 
     const x = cellCoordinate(at.x), y = cellCoordinate(at.y);
     auto region = Region(7, 0, CellRect(x, y, x + 1, y + 1), 1, 1, RegionState.revoking, 2);

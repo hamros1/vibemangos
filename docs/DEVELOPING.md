@@ -1,7 +1,8 @@
 # Developing dmangos
 
 For a first login, start with [Set up dmangos](SETUP.md). This guide covers development builds,
-code changes and testing. Use the [source layout](SOURCE-LAYOUT.md) to find a module.
+code changes and testing. Use the [source layout](SOURCE-LAYOUT.md) to find a module, and the
+[glossary](GLOSSARY.md) for what `character`, `state`, `context`, `map` and the other common names are.
 
 ## Toolchain
 
@@ -151,12 +152,19 @@ column → field pairs that the loader is generated from. Validate the rows as t
 ### Change an object's fields
 
 ```d
-player.values.set!UNIT_FIELD_HEALTH(newHealth);
-player.values.set!UNIT_FIELD_POWER1(Power.mana, newMana);
+player.values.setHealth(newHealth);
+player.values.setPower(Power.rage, newRage);
+player.values.addFlags!UNIT_FIELD_FLAGS(UnitFlags.pvp);
+player.values.set!UNIT_FIELD_STAT0(Stat.stamina, 22);   // a field without a named accessor
 flushPlayerChanges();     // a values block with exactly the changed fields
 ```
 
-The field name decides the type, and a mismatch doesn't compile. Integers go to `int_` fields,
+The fields game code reads most have named accessors on `UpdateValues` (`health`, `maxHealth`,
+`mana`, `power(which)`, `level`, `factionTemplate`, `unitFlags`, each with its `set...`), and flags
+are changed by name with `hasAnyFlag!F`, `addFlags!F` and `removeFlags!F`. Use them: a raw
+`get!`/`set!` of a named field fails the check, and the other raw uses are counted
+(`tools/harness/fields-lint.py`). A field read often enough deserves an accessor. For a raw use,
+the field name decides the type, and a mismatch doesn't compile. Integers go to `int_` fields,
 floats to `float_` fields, `ulong` to guids. An index may run on into the following fields if they
 have the same type, and a contract checks that. To show an object to *another* player, send
 `seenByEveryone` (plus `seenByOwner` for its owner) instead of `seenBySelf`.

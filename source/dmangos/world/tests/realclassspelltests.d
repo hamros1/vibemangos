@@ -118,7 +118,7 @@ unittest
     bool manaBack;
     foreach (attempt; 0 .. 60)
     {
-        me.state.values.set!UNIT_FIELD_POWER1(Power.mana, 1000u);
+        me.state.values.setPower(Power.mana, 1000u);
         w.now += 31.seconds; // Holy Shock's cooldown
         paladin.read();
         assert(w.cast_(paladin, 20473) == SpellCastResult.ok);
@@ -152,8 +152,8 @@ unittest
     uint[] heals;
     foreach (attempt; 0 .. 15)
     {
-        me.state.values.set!UNIT_FIELD_HEALTH(100u);
-        me.state.values.set!UNIT_FIELD_POWER1(Power.mana, 1000u);
+        me.state.values.setHealth(100u);
+        me.state.values.setPower(Power.mana, 1000u);
         shaman.read();
         assert(w.cast_(shaman, 331) == SpellCastResult.ok);
         pass(w, shaman, 2000.msecs); // its cast time
@@ -277,7 +277,7 @@ unittest
         return null;
     }
     auto spreader = spawned(604, 5237, -11256.5f, -358.5f);
-    assert(spreader !is null && spreader.values.get!UNIT_FIELD_FACTIONTEMPLATE == 43
+    assert(spreader !is null && spreader.values.factionTemplate == 43
         && w.context.worldData.creatureTemplates[604].faction != 43, "the Plague Spreader's faction of its spawn");
     auto runner = spawned(848, 6150, -9327.6f, -2202.1f);
     assert(runner !is null && !runner.movement.has(MovementFlags.walkMode), "spawn 6150 runs");
@@ -367,7 +367,7 @@ unittest
     assert(w.castAt(priest, 589, hogger) == SpellCastResult.ok);
     priest.read();
     // Hurt, to be healed, though not to be slain by Hogger meanwhile (his Rushing Charge's +40 damage a blow).
-    me.state.values.set!UNIT_FIELD_HEALTH(me.state.values.get!UNIT_FIELD_MAXHEALTH / 2);
+    me.state.values.setHealth(me.state.values.maxHealth / 2);
     foreach (_; 0 .. 7)
         pass(w, priest, 1000.msecs);
     assert(spellLogs(priest, Opcode.SMSG_SPELLHEALLOG).canFind!(l => l[0] == 15290), "healed by its ticks");
@@ -392,8 +392,8 @@ unittest
         // Its drain on the creature, as a cast leaves it (a channel the creature's blows would cut short).
         bool isNew;
         target.auras.apply(makeAura(drain, me.state.guid, 60, 5000, false, [10, 0, 0]), target.values, isNew);
-        target.values.set!UNIT_FIELD_HEALTH(target.values.get!UNIT_FIELD_MAXHEALTH);
-        me.state.values.set!UNIT_FIELD_HEALTH(me.state.values.get!UNIT_FIELD_MAXHEALTH);
+        target.values.setHealth(target.values.maxHealth);
+        me.state.values.setHealth(me.state.values.maxHealth);
         foreach (_; 0 .. 6)
             pass(w, warlock, 1000.msecs);
         if (me.state.auras.find(17941) !is null)
@@ -479,11 +479,11 @@ unittest
     auto warlock = w.character(22, "Gul'dan", PlayerClass.warlock, 60, [1454]);
     auto me = warlock.session.character;
     giveAura(w, warlock, 18183, 20);
-    me.state.values.set!UNIT_FIELD_POWER1(Power.mana, 0u);
-    const health = me.state.values.get!UNIT_FIELD_HEALTH;
+    me.state.values.setPower(Power.mana, 0u);
+    const health = me.state.values.health;
     assert(w.cast_(warlock, 1454) == SpellCastResult.ok);
-    const lost = health - me.state.values.get!UNIT_FIELD_HEALTH;
-    assert(lost > 0 && me.state.values.get!UNIT_FIELD_POWER1(Power.mana) == lost * 120 / 100, "a fifth more mana");
+    const lost = health - me.state.values.health;
+    assert(lost > 0 && me.state.values.power(Power.mana) == lost * 120 / 100, "a fifth more mana");
 }
 
 /// Curse of Agony (980: 7 a tick, twelve ticks) deals its 84 whole: the last four ticks round up what the first lost.
@@ -497,12 +497,12 @@ unittest
     me.state.movement.position.orientation = 0;
     const hogger = w.enemy(warlock, 448);
     auto target = creatureOf(w, hogger);
-    const before = target.values.get!UNIT_FIELD_HEALTH;
+    const before = target.values.health;
     assert(w.castAt(warlock, 980, hogger) == SpellCastResult.ok);
     foreach (_; 0 .. 26)
         pass(w, warlock, 1000.msecs);
     assert(target.auras.find(980) is null, "run out");
-    assert(before - target.values.get!UNIT_FIELD_HEALTH == 84, "3, 7 and 11 four times each");
+    assert(before - target.values.health == 84, "3, 7 and 11 four times each");
 }
 
 /// Preparation (14185) makes Evasion (5277) ready again: its cooldown is its category's (66), not its own.
@@ -574,7 +574,7 @@ unittest
     // Rank 1 heals by 19982 (rank 7 by 19968): what the heal log names.
     uint healedBy(uint rank)
     {
-        pal.state.values.set!UNIT_FIELD_HEALTH(1u);
+        pal.state.values.setHealth(1u);
         w.now += 3.seconds;
         assert(w.cast_(paladin, rank) == SpellCastResult.ok);
         foreach (step; 0 .. 4)

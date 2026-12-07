@@ -1268,8 +1268,8 @@ unittest
     tick(Duration.zero);
 
     // Health comes back, faster when sitting; rage drains.
-    me.values.set!UNIT_FIELD_HEALTH(10u);
-    me.values.set!UNIT_FIELD_POWER1(1, 100u);
+    me.values.setHealth(10u);
+    me.values.setPower(1, 100u);
     tick(2.seconds);
     const standing = me.values[UNIT_FIELD_HEALTH];
     assert(standing > 10 && me.values[UNIT_FIELD_POWER1 + 1] == 75, "2.5 rage per 2 s");

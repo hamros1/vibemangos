@@ -528,7 +528,7 @@ package(dmangos.world):
         static if (imported!"dmangos.clientversion".isTbc)
         {
             enum uint unitFlagMount = 0x08000000;
-            const unitFlags = me.state.values.get!UNIT_FIELD_FLAGS;
+            const unitFlags = me.state.values.unitFlags;
             me.state.values.set!UNIT_FIELD_FLAGS(display ? unitFlags | unitFlagMount : unitFlags & ~unitFlagMount);
         }
     }
@@ -967,17 +967,17 @@ package(dmangos.world):
             if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.modIncreaseHealth && me.map !is null
                     && aura.spell.id == lastStandHealth)
                 granted += aura.amount[i];
-        const healthBefore = cast(int) me.state.values.get!UNIT_FIELD_HEALTH;
+        const healthBefore = cast(int) me.state.values.health;
         if (stats)
             me.state.refreshEquipmentStats(env.worldData);
         else
             me.state.setSpellBonusFields();
         if (granted && me.state.alive)
         {
-            const max = cast(int) me.state.values.get!UNIT_FIELD_MAXHEALTH;
+            const max = cast(int) me.state.values.maxHealth;
             int health = apply ? healthBefore + granted : healthBefore - granted;
             health = health < 1 ? 1 : health > max ? max : health;
-            me.state.values.set!UNIT_FIELD_HEALTH(cast(uint) health);
+            me.state.values.setHealth(cast(uint) health);
         }
     }
 
@@ -986,7 +986,7 @@ package(dmangos.world):
     {
         const stunned = me.state.auras.has(AuraType.modStun);
         const rooted = stunned || me.state.auras.has(AuraType.modRoot);
-        const flags = me.state.values.get!UNIT_FIELD_FLAGS;
+        const flags = me.state.values.unitFlags;
         me.state.values.set!UNIT_FIELD_FLAGS(stunned ? flags | UnitFlags.stunned : flags & ~UnitFlags.stunned);
         if (rooted)
             me.gmActions.sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.root);
@@ -1183,7 +1183,7 @@ package(dmangos.world):
         import dmangos.world.spells.auras : crowdControlUnitFlags;
 
         // All of them again from the auras, as a creature's (a fear held off by `PREVENTS_FLEEING` too).
-        const flags = me.state.values.get!UNIT_FIELD_FLAGS;
+        const flags = me.state.values.unitFlags;
         me.state.values.set!UNIT_FIELD_FLAGS((flags & ~crowdControlUnitFlags) | me.state.auras.crowdControlFlags);
         if (apply && stopsCasting)
         {
@@ -1589,12 +1589,12 @@ package(dmangos.world):
             return;
 
         ref v = me.state.values;
-        const maxMana = v.get!UNIT_FIELD_MAXPOWER1(Power.mana);
+        const maxMana = v.maxPower(Power.mana);
         if (maxMana == 0 || aura.period[i] <= 0)
             return;
-        const missing = 1 - float(v.get!UNIT_FIELD_POWER1(Power.mana)) / maxMana;
+        const missing = 1 - float(v.power(Power.mana)) / maxMana;
         const full = v.get!UNIT_FIELD_STAT0(Stat.intellect) * aura.amount[0] / 100.0f
-            + v.get!UNIT_FIELD_LEVEL * aura.amount[1] / 100.0f;
+            + v.level * aura.amount[1] / 100.0f;
         const mana = cast(int)(full * missing * aura.period[i] / 5000);
         if (mana <= 0)
             return;
@@ -1619,10 +1619,10 @@ package(dmangos.world):
             healed = amount;
             break;
         case AuraType.obsModHealth:
-            healed = v.get!UNIT_FIELD_MAXHEALTH * amount / 100;
+            healed = v.maxHealth * amount / 100;
             break;
         case AuraType.obsModMana:
-            me.state.modifyPower(Power.mana, cast(int)(v.get!UNIT_FIELD_MAXPOWER1(Power.mana) * amount / 100));
+            me.state.modifyPower(Power.mana, cast(int)(v.maxPower(Power.mana) * amount / 100));
             return periodicLog(me.state.guid, aura, i, amount, Power.mana);
         case AuraType.periodicEnergize:
             if (aura.misc(i) >= 0 && aura.misc(i) <= Power.happiness)
@@ -1693,14 +1693,14 @@ package(dmangos.world):
 
             const school = aura.spell.casting.school;
             tellAround(me.state.guid, nonMeleeDamageLog(me.state.guid, aura.caster, aura.spell.id, damage, school, absorbed, 0, true, 0, false));
-            const dealt = damage < v.get!UNIT_FIELD_HEALTH ? damage : v.get!UNIT_FIELD_HEALTH;
+            const dealt = damage < v.health ? damage : v.health;
             dealDamage(attacker, me.unit, damage, Blow.periodic(school));
             if (auto drainer = cast(Creature) me.map.findObject(aura.caster))
                 if (drainer.alive)
                 {
-                    const health = drainer.values.get!UNIT_FIELD_HEALTH, top = drainer.values.get!UNIT_FIELD_MAXHEALTH;
+                    const health = drainer.values.health, top = drainer.values.maxHealth;
                     const back = cast(uint)(dealt * (aura.spell.casting.multipleValue[i] > 0 ? aura.spell.casting.multipleValue[i] : 1));
-                    drainer.values.set!UNIT_FIELD_HEALTH(health + back > top ? top : health + back);
+                    drainer.values.setHealth(health + back > top ? top : health + back);
                     me.map.flushObjectChanges(drainer);
                 }
             return;
@@ -1712,10 +1712,10 @@ package(dmangos.world):
             if (auto healer = me.map.unit(aura.caster))
                 if (healer.kind == imported!"dmangos.world.combat.unit".UnitKind.player)
                     healer.session.classRules.classHealed(aura.spell, me.unit);
-        const health = v.get!UNIT_FIELD_HEALTH, maxHealth = v.get!UNIT_FIELD_MAXHEALTH;
+        const health = v.health, maxHealth = v.maxHealth;
         if (health >= maxHealth)
             return;
-        v.set!UNIT_FIELD_HEALTH(health + healed > maxHealth ? maxHealth : health + healed);
+        v.setHealth(health + healed > maxHealth ? maxHealth : health + healed);
         if (aura.type(i) != AuraType.modRegen) // food shows no log
             periodicLog(me.state.guid, aura, i, healed, 0);
         if (aura.type(i) == AuraType.periodicHeal) // a heal over time angers as a heal does
@@ -1742,20 +1742,20 @@ package(dmangos.world):
             return;
         const power = cast(Power) kind;
         ref v = me.state.values;
-        if (v.get!UNIT_FIELD_MAXPOWER1(power) == 0)
+        if (v.maxPower(power) == 0)
             return;
-        const now = v.get!UNIT_FIELD_POWER1(power);
+        const now = v.power(power);
         const drained = now < amount ? now : amount;
         me.state.modifyPower(power, -cast(int) drained);
         auto drainer = cast(Creature) me.map.findObject(aura.caster);
-        const factor = drainer !is null && drainer.alive && drainer.values.get!UNIT_FIELD_MAXPOWER1(power) > 0
+        const factor = drainer !is null && drainer.alive && drainer.values.maxPower(power) > 0
             ? me.effects.multiplier(aura.spell, i) : 0.0f;
         periodicLog(me.state.guid, aura, i, drained, power, 0, factor);
         const gain = cast(uint)(drained * factor);
         if (gain == 0)
             return;
-        const top = drainer.values.get!UNIT_FIELD_MAXPOWER1(power), has = drainer.values.get!UNIT_FIELD_POWER1(power);
-        drainer.values.set!UNIT_FIELD_POWER1(power, has + gain > top ? top : has + gain);
+        const top = drainer.values.maxPower(power), has = drainer.values.power(power);
+        drainer.values.setPower(power, has + gain > top ? top : has + gain);
         me.map.flushObjectChanges(drainer);
     }
 
@@ -1894,35 +1894,35 @@ unittest
     anduin.read();
 
     // Food: sitting, 16 health every 5 seconds; standing up ends it.
-    me.values.set!UNIT_FIELD_HEALTH(10u);
+    me.values.setHealth(10u);
     now += 2.seconds;
     anduin.write(Opcode.CMSG_CAST_SPELL, castAt(meal, 0));
     assert(me.values.getByte!UNIT_FIELD_BYTES_1(0) == 1, "sat down");
     tick(5000);
-    assert(me.values.get!UNIT_FIELD_HEALTH >= 26, "16 from the food (and the regeneration of sitting)");
+    assert(me.values.health >= 26, "16 from the food (and the regeneration of sitting)");
     anduin.write(Opcode.CMSG_STANDSTATECHANGE, ClientStandStateChange(0));
     assert(me.auras.list.length == 0);
     anduin.read();
 
     // Damage over time on the innkeeper (an enemy): three ticks of 5.
     enum uint players = 1, monsters = 8;
-    const humans = me.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+    const humans = me.values.factionTemplate;
     context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
         [[humans, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, monsters, monsters, players, 0,
         0, 0, 0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
     auto keeper = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
     keeper.factionTemplate = context.client.factionTemplates.lookup(14);
-    keeper.values.set!UNIT_FIELD_MAXHEALTH(500u);
-    keeper.values.set!UNIT_FIELD_HEALTH(500u);
-    keeper.values.set!UNIT_FIELD_LEVEL(1u);
-    (cast(Player) me).values.set!UNIT_FIELD_LEVEL(60u); // so that the spell is not resisted
+    keeper.values.setMaxHealth(500u);
+    keeper.values.setHealth(500u);
+    keeper.values.setLevel(1u);
+    (cast(Player) me).values.setLevel(60u); // so that the spell is not resisted
     (cast(Player) me).data.level = 60;
     now += 2.seconds;
     anduin.write(Opcode.CMSG_CAST_SPELL, castAt(gash, keeper.guid));
     assert(keeper.auras.list.length == 1 && keeper.values.get!UNIT_FIELD_AURA(32) == gash);
     foreach (_; 0 .. 10)
         tick(1000);
-    assert(keeper.values.get!UNIT_FIELD_HEALTH == 485, "three ticks");
+    assert(keeper.values.health == 485, "three ticks");
     assert(keeper.auras.list.length == 0 && keeper.values.get!UNIT_FIELD_AURA(32) == 0, "and it ended");
     assert(opcodesOf(anduin.read()).count(Opcode.SMSG_PERIODICAURALOG) == 3);
 
@@ -1941,7 +1941,7 @@ unittest
         anduin.write(Opcode.CMSG_CAST_SPELL, castAt(gash, keeper.guid));
         foreach (_; 0 .. 10)
             tick(1000);
-        assert(keeper.values.get!UNIT_FIELD_HEALTH == 485 - 3 * 11, "three ticks of 5 and 6");
+        assert(keeper.values.health == 485 - 3 * 11, "three ticks of 5 and 6");
         anduin.session.character.auras.removeAura((cast(Player) me).auras.find(devotion));
         anduin.read();
     }
@@ -2039,9 +2039,9 @@ unittest
 
     // A mana shield: 2 mana a point; with 30 mana it takes 15.
     session.auras.add(makeAura(manaShield in context.worldData.spells.byId, me.guid, 1, -1, true, [100, 0, 0]));
-    me.values.set!UNIT_FIELD_POWER1(0, 30u);
+    me.values.setPower(0, 30u);
     damage = 40;
-    assert(session.auras.absorbIncoming(0, damage) == 15 && damage == 25 && me.values.get!UNIT_FIELD_POWER1(0) == 0);
+    assert(session.auras.absorbIncoming(0, damage) == 15 && damage == 25 && me.values.power(0) == 0);
     damage = 10;
     assert(session.auras.absorbIncoming(4, damage) == 0, "fire is not its school");
 }

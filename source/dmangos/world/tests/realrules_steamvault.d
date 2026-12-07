@@ -48,7 +48,7 @@ private void thespia(WorldData d, ClientData c, bool heroic)
     p.tick();
     auto door = fixture(p, 183049);
     void use(uint entry) { p.world.objectScripts.gameObjectUsed(fixture(p, entry), p.map, p.players[0].character.state.guid); }
-    p.hit(boss, boss.values.get!UNIT_FIELD_HEALTH);
+    p.hit(boss, boss.values.health);
     import dmangos.scripting.api : EncounterState, EntityRef;
     p.waitUntil(() => p.world.instanceScript(p.map.instanceId).ask(EntityRef.init, 17797) == EncounterState.done,
         4, "Thespia's death unlocks her panel");
@@ -57,7 +57,7 @@ private void thespia(WorldData d, ClientData c, bool heroic)
     use(184126);
     assert(door.goState != goStateActive, "Steamrigger's panel waits for him to die");
     auto gnome = p.mobs(17796)[0];
-    p.hit(gnome, gnome.values.get!UNIT_FIELD_HEALTH);
+    p.hit(gnome, gnome.values.health);
     p.waitUntil(() => p.world.instanceScript(p.map.instanceId).ask(EntityRef.init, 17796) == EncounterState.done,
         4, "Steamrigger's death unlocks his panel");
     use(184126);
@@ -75,10 +75,10 @@ private void steamrigger(WorldData d, ClientData c, bool heroic)
         foreach (gnome; p.mobs(17951)) if (gnome.summon.summoner == boss.guid) ++count;
         return count;
     }
-    auto hp = boss.values.get!UNIT_FIELD_HEALTH;
+    auto hp = boss.values.health;
     p.hit(boss, hp * 26 / 100);
     p.waitUntil(() => summonedWorkers() == 4, 8, "four mechanics at 75%");
-    auto damaged = boss.values.get!UNIT_FIELD_HEALTH;
+    auto damaged = boss.values.health;
     const repair = heroic ? 37936 : 31532;
     typeof(boss) repairing()
     {
@@ -87,7 +87,7 @@ private void steamrigger(WorldData d, ClientData c, bool heroic)
         return null;
     }
     p.waitUntil(() => repairing() !is null, 30, "a summoned mechanic channels Repair");
-    p.waitUntil(() => boss.values.get!UNIT_FIELD_HEALTH > damaged, 5, "the Repair channel heals the boss");
+    p.waitUntil(() => boss.values.health > damaged, 5, "the Repair channel heals the boss");
     auto healer = repairing();
     assert(healer !is null);
     p.hit(healer, 1);
@@ -107,12 +107,12 @@ private void kalithresh(WorldData d, ClientData c, bool heroic)
     typeof(boss) active()
     {
         foreach (tank; distillers)
-            if (tank.alive && !(tank.values.get!UNIT_FIELD_FLAGS & UnitFlag.uninteractible)) return tank;
+            if (tank.alive && !(tank.values.unitFlags & UnitFlag.uninteractible)) return tank;
         return null;
     }
     p.waitUntil(() => active() !is null && boss.auras.find(37081) !is null, 40, "a distiller opens for the channel");
     auto first = active();
-    p.hit(first, first.values.get!UNIT_FIELD_HEALTH);
+    p.hit(first, first.values.health);
     foreach (_; 0 .. 140) p.tick();
     assert(!boss.auras.find(36453), "destroying an active distiller prevents Warlord's Rage");
     p.waitUntil(() => active() !is null && active() !is first, 55, "Kalithresh chooses another tank");

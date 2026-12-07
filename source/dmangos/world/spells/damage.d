@@ -743,11 +743,11 @@ uint applyHealAmount(const(SpellInfo)* spell, UnitRef target, uint amount, out u
 
     const taken = target.auraSet.healingTaken(amount, spell.casting.school);
     auto fields = target.fields;
-    const health = fields.get!UNIT_FIELD_HEALTH, maxHealth = fields.get!UNIT_FIELD_MAXHEALTH;
+    const health = fields.health, maxHealth = fields.maxHealth;
     if (health < maxHealth)
     {
         restored = min(taken, maxHealth - health);
-        fields.set!UNIT_FIELD_HEALTH(health + restored);
+        fields.setHealth(health + restored);
     }
     return taken;
 }
@@ -769,7 +769,7 @@ uint spellHeal(ref Caster caster, const(SpellInfo)* spell, UnitRef target, int v
         return 0;
     auto fields = target.fields;
     auto auras = target.auraSet;
-    if (fields is null || auras is null || fields.get!UNIT_FIELD_HEALTH == 0)
+    if (fields is null || auras is null || fields.health == 0)
         return 0;
     const self = target.combatGuid == caster.guid;
     auto p = caster.character;
@@ -842,7 +842,7 @@ bool unitPower(UnitRef who, imported!"dmangos.world.core.defines".Power power, o
     auto fields = who.fields;
     if (fields is null)
         return false;
-    now = fields.get!UNIT_FIELD_POWER1(power);
+    now = fields.power(power);
     return power == Power.happiness || fields.getByte!UNIT_FIELD_BYTES_0(3) == power;
 }
 
@@ -860,8 +860,8 @@ void changeUnitPower(ref Caster caster, UnitRef who, imported!"dmangos.world.cor
         break;
     case UnitKind.creature:
         ref v = who.creature.values;
-        const now = cast(long) v.get!UNIT_FIELD_POWER1(power) + amount, top = v.get!UNIT_FIELD_MAXPOWER1(power);
-        v.set!UNIT_FIELD_POWER1(power, cast(uint)(now < 0 ? 0 : now > top ? top : now));
+        const now = cast(long) v.power(power) + amount, top = v.maxPower(power);
+        v.setPower(power, cast(uint)(now < 0 ? 0 : now > top ? top : now));
         break;
     }
     flushUnit(caster, who);
@@ -1010,11 +1010,11 @@ void healMaxHealth(ref Caster caster, const(SpellInfo)* spell, UnitRef target)
     import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
     auto v = target.fields;
-    if (v is null || v.get!UNIT_FIELD_HEALTH == 0)
+    if (v is null || v.health == 0)
         return;
-    const amount = caster.fields.get!UNIT_FIELD_MAXHEALTH;
-    const health = v.get!UNIT_FIELD_HEALTH, maxHealth = v.get!UNIT_FIELD_MAXHEALTH;
-    v.set!UNIT_FIELD_HEALTH(health + amount > maxHealth ? maxHealth : health + amount);
+    const amount = caster.fields.maxHealth;
+    const health = v.health, maxHealth = v.maxHealth;
+    v.setHealth(health + amount > maxHealth ? maxHealth : health + amount);
     auto p = caster.character;
     if (p !is null && target.kind == UnitKind.player && target.combatGuid != caster.guid)
         p.pvp.pvpAssisted(target.session);

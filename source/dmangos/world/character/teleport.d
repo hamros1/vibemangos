@@ -1209,7 +1209,7 @@ unittest
     auto inCopy = a.map(mapDeadmines, copy);
     auto hurt = a.creatureFactory.make(&a.worldData.creatureSpawns[$ - 1]);
     hurt.instanceId = copy;
-    hurt.values.set!UNIT_FIELD_HEALTH(7u);
+    hurt.values.setHealth(7u);
     inCopy.addObject(hurt);
     hurt.ai.bind(inCopy);
     hurt.ai.hostWalkPath(1);
@@ -1241,7 +1241,7 @@ unittest
     auto there = b.dungeons.instanceMap(copy);
     assert(there !is null, "the copy came along");
     auto same = cast(Creature) there.findObject(hurt.guid);
-    assert(same !is null && same.instanceId == copy && same.values.get!UNIT_FIELD_HEALTH == 7, "as it was");
+    assert(same !is null && same.instanceId == copy && same.values.health == 7, "as it was");
     assert(same.ai.inCombat && cast(const WaypointMovement) same.ai.movementAfterCombat() !is null,
         "combat still holds the scripted route for when the creature goes home");
     auto activeMove = cast(PointMovement) same.generator;

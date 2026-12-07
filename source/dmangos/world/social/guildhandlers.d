@@ -415,7 +415,7 @@ final class Guilding
         import dmangos.world.objects.updatefields : UNIT_NPC_FLAGS;
 
         static if (imported!"dmangos.clientversion".isTbc)
-            return (npc.npcValues.get!UNIT_NPC_FLAGS & NpcFlag.tabardDesigner) == 0;
+            return !npc.npcValues.hasAnyFlag!UNIT_NPC_FLAGS(NpcFlag.tabardDesigner);
         else
             return false;
     }

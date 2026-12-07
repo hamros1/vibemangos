@@ -494,12 +494,12 @@ final class ScriptHooks
         {
             // Its own spell's cost in health (Life Tap's: a power cost of health, as CMaNGOS has it, so no damage log
             // and no fight comes of it).
-            const health = me.state.values.get!UNIT_FIELD_HEALTH;
+            const health = me.state.values.health;
             if (health == 0)
                 return ActionResult.notAllowed;
             if (scriptSpell !is null) // less by its cost modifiers (28830: "Reduces health cost of your Life Tap")
                 amount = me.spells.spellMod(imported!"dmangos.world.spells.modifiers".SpellModOp.cost, scriptSpell, amount);
-            me.state.values.set!UNIT_FIELD_HEALTH(amount >= health ? 0 : health - amount);
+            me.state.values.setHealth(amount >= health ? 0 : health - amount);
             me.flushPlayerChanges();
             if (amount >= health)
                 me.death.playerDied(false);
@@ -545,9 +545,9 @@ final class ScriptHooks
     uint hostHealth(EntityRef who)
     {
         if (auto other = sessionHere(who))
-            return other.state.values.get!UNIT_FIELD_HEALTH;
+            return other.state.values.health;
         if (auto creature = me.map.creatureAt(who.guid))
-            return creature.values.get!UNIT_FIELD_HEALTH;
+            return creature.values.health;
         return 0;
     }
 

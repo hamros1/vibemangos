@@ -144,7 +144,7 @@ unittest
     // Rewarded (the trainer ends it): the shirt is received, not created, with no chat line of its own.
     context.worldData.quests.creatureEnds[creatureTrainer] = [cast_.id];
     auto trainer = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureTrainer, trainerSpawn));
-    trainer.values.set!UNIT_NPC_FLAGS(trainer.values.get!UNIT_NPC_FLAGS | 0x2);
+    trainer.values.addFlags!UNIT_NPC_FLAGS(0x2);
     trainer.movement.position = Position(-8948.5f, -132.49f, 83.53f, 0);
     ByteWriter choose;
     choose.put(trainer.guid);

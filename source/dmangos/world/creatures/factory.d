@@ -175,7 +175,7 @@ final class CreatureFactory
 
         const t = creature.template_;
         const display = creature.values.get!UNIT_FIELD_DISPLAYID;
-        creature.values.set!UNIT_FIELD_LEVEL(level);
+        creature.values.setLevel(level);
         auto parts = creatureParts(*t, creature.spawn.guid, display, level, t.equipmentTemplateId);
         creature.changeEntry(t, display, parts, client);
         creature.values.set!(dmangos.world.objects.updatefields.UNIT_FIELD_HEALTH)(
@@ -205,7 +205,7 @@ final class CreatureFactory
             if (const entry = client.factionTemplates.lookup(d.faction))
             {
                 creature.factionTemplate = entry;
-                creature.values.set!UNIT_FIELD_FACTIONTEMPLATE(d.faction);
+                creature.values.setFactionTemplate(d.faction);
             }
         if (d.npcFlags != -1)
             creature.values.set!UNIT_NPC_FLAGS(cast(uint) d.npcFlags);
@@ -213,13 +213,13 @@ final class CreatureFactory
             creature.values.set!UNIT_FIELD_FLAGS(cast(uint) d.unitFlags);
         if (d.curHealth)
         {
-            const most = creature.values.get!UNIT_FIELD_MAXHEALTH;
-            creature.values.set!UNIT_FIELD_HEALTH(d.curHealth < most ? d.curHealth : most);
+            const most = creature.values.maxHealth;
+            creature.values.setHealth(d.curHealth < most ? d.curHealth : most);
         }
         if (d.curMana)
         {
-            const most = creature.values.get!UNIT_FIELD_MAXPOWER1;
-            creature.values.set!UNIT_FIELD_POWER1(d.curMana < most ? d.curMana : most);
+            const most = creature.values.maxMana;
+            creature.values.setMana(d.curMana < most ? d.curMana : most);
         }
         enum uint runOnSpawn = 0x01, hover = 0x02, gravityOff = 0x04;
         if (d.spawnFlags & runOnSpawn)

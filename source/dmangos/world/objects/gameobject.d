@@ -596,14 +596,14 @@ final class GameObject : Replicable, Moving, PerViewer
     }
 
     /// Open (or closed) for its time, if it is not in use already.
-    void useDoorOrButton(Map world, uint restoreMs = 0, bool alternative = false)
+    void useDoorOrButton(Map map, uint restoreMs = 0, bool alternative = false)
     {
         if (lootState != GoLootState.ready)
             return;
         switchDoorOrButton(true, alternative);
         lootState = GoLootState.activated;
         restoreTimer = restoreMs ? restoreMs : autoCloseMs;
-        world.flushGameObject(this);
+        map.flushGameObject(this);
     }
 
     /// A door a script opens or closes for good: no timer brings it back.
@@ -613,11 +613,11 @@ final class GameObject : Replicable, Moving, PerViewer
     }
 
     /// Opened (or closed) for `restoreMs`, unless it is so already.
-    void useOpenable(Map world, bool open, uint restoreMs)
+    void useOpenable(Map map, bool open, uint restoreMs)
     {
         if (goState == (open ? goStateActive : goStateReady))
             return;
-        useDoorOrButton(world, restoreMs);
+        useDoorOrButton(map, restoreMs);
     }
 
     package(dmangos.world) bool canScriptToggleOpenable(bool open) const
@@ -637,7 +637,7 @@ final class GameObject : Replicable, Moving, PerViewer
     }
 
     /// Apply a state-only spell action. No normal use event, trap, or loot is triggered.
-    package(dmangos.world) bool applySpellState(Map world, GameObjectAction action)
+    package(dmangos.world) bool applySpellState(Map map, GameObjectAction action)
     {
         switch (action)
         {
@@ -649,12 +649,12 @@ final class GameObject : Replicable, Moving, PerViewer
                 return false;
             if (action == GameObjectAction.openAndUnlock)
                 setLocked(false);
-            useOpenable(world, true, 0);
+            useOpenable(map, true, 0);
             break;
         case GameObjectAction.destroy:
             if (!doorOrButton)
                 return false;
-            useDoorOrButton(world, 0, true);
+            useDoorOrButton(map, 0, true);
             break;
         case GameObjectAction.close, GameObjectAction.rebuild, GameObjectAction.closeAndLock:
             if (!doorOrButton)
@@ -671,7 +671,7 @@ final class GameObject : Replicable, Moving, PerViewer
         default:
             return false;
         }
-        world.flushGameObject(this);
+        map.flushGameObject(this);
         return true;
     }
 
@@ -691,21 +691,21 @@ final class GameObject : Replicable, Moving, PerViewer
     }
 
     /// The goober used (`GAMEOBJECT_TYPE_GOOBER` in `Use`): in use and open for its time.
-    void activateGoober(Map world)
+    void activateGoober(Map map)
     {
-        values.set!GAMEOBJECT_FLAGS(values.get!GAMEOBJECT_FLAGS | goFlagInUse);
+        values.addFlags!GAMEOBJECT_FLAGS(goFlagInUse);
         lootState = GoLootState.activated;
         values.set!GAMEOBJECT_STATE(goStateActive);
         restoreTimer = autoCloseMs;
-        world.flushGameObject(this);
+        map.flushGameObject(this);
     }
 
-    package(dmangos.world) void forceDespawn(Map world, uint delayMs)
+    package(dmangos.world) void forceDespawn(Map map, uint delayMs)
     {
         import std.algorithm.comparison : min;
 
         if (!delayMs)
-            world.gameObjectUsedUp(this);
+            map.gameObjectUsedUp(this);
         else
             forcedDespawnMs = cast(int) min(delayMs, cast(uint) int.max);
     }
@@ -715,11 +715,11 @@ final class GameObject : Replicable, Moving, PerViewer
     {
         if (elevator.active)
             elevator.advance(stationaryPosition);
-        auto world = cast(Map) w;
-        if (world is null)
+        auto map = cast(Map) w;
+        if (map is null)
             return;
         if (forcedDespawnMs > 0 && (forcedDespawnMs -= diff) <= 0)
-            return forceDespawn(world, 0);
+            return forceDespawn(map, 0);
         final switch (lootState)
         {
         case GoLootState.notReady:
@@ -728,7 +728,7 @@ final class GameObject : Replicable, Moving, PerViewer
             if (type == GameObjectType.trap && restoreTimer > 0 && (restoreTimer -= diff) <= 0)
             {
                 restoreTimer = pulseInterval;
-                world.triggerTimedTrap(this);
+                map.triggerTimedTrap(this);
             }
             return;
         case GoLootState.activated:
@@ -745,7 +745,7 @@ final class GameObject : Replicable, Moving, PerViewer
             case GameObjectType.goober:
                 if ((restoreTimer -= diff) <= 0)
                 {
-                    values.set!GAMEOBJECT_FLAGS(values.get!GAMEOBJECT_FLAGS & ~goFlagInUse);
+                    values.removeFlags!GAMEOBJECT_FLAGS(goFlagInUse);
                     lootState = GoLootState.justDeactivated;
                 }
                 break;
@@ -772,9 +772,9 @@ final class GameObject : Replicable, Moving, PerViewer
         loot = null;
         despawnTimer = 0;
         lootState = GoLootState.ready;
-        world.flushGameObject(this);
+        map.flushGameObject(this);
         if (consumable || type == GameObjectType.generic)
-            world.gameObjectUsedUp(this);
+            map.gameObjectUsedUp(this);
     }
 
     /**

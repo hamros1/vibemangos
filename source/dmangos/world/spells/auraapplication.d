@@ -343,7 +343,7 @@ package(dmangos.world) void remoteManaLeechTick(imported!"dmangos.world.core.map
     else if (!context.remoteKillRecipient(aura.caster, victim.map).node)
         return;
     if (auto copy = cast(Replica) victim.map.findObject(aura.caster))
-        if (!copy.fieldsOf.get!UNIT_FIELD_HEALTH)
+        if (!copy.fieldsOf.health)
             return;
     uint available;
     const power = cast(Power) kind;
@@ -388,7 +388,7 @@ package(dmangos.world) bool channelAuraActive(UnitRef victim, Aura aura, bool al
             ? caster.session.spells.channelledAt(aura.spell) == victim.combatGuid : allowFinalTick && channelMatches(caster.fields));
     if (auto copy = cast(Replica) victim.map.findObject(aura.caster))
         return (copy.fieldsOf.type == TypeId.player || (allowFinalTick && copy.fieldsOf.type == TypeId.unit))
-            && copy.fieldsOf.get!UNIT_FIELD_HEALTH && channelMatches(&copy.fieldsOf());
+            && copy.fieldsOf.health && channelMatches(&copy.fieldsOf());
     return false;
 }
 
@@ -630,7 +630,7 @@ void manaLeechTick(ref Caster caster, UnitRef victim, Aura aura, size_t i, uint 
     changeUnitPower(caster, victim, power, -cast(int) drained);
     if (auto p = caster.character)
         p.classRules.manaDrained(victim, aura, drained); // Improved Drain Mana
-    const gainFactor = caster.fields.get!UNIT_FIELD_MAXPOWER1(power) > 0 ? effectMultiplier(caster, aura.spell, i) : 0.0f;
+    const gainFactor = caster.fields.maxPower(power) > 0 ? effectMultiplier(caster, aura.spell, i) : 0.0f;
     periodicLog(caster, victim.combatGuid, aura, i, drained, power, 0, gainFactor);
     const gain = cast(int)(drained * gainFactor);
     if (gain <= 0)

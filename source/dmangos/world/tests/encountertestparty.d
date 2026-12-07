@@ -134,8 +134,8 @@ class Party
     private void fillHealth(WorldSession session)
     {
         auto player = session.character.state;
-        player.values.set!UNIT_FIELD_MAXHEALTH(1_000_000u);
-        player.values.set!UNIT_FIELD_HEALTH(1_000_000u);
+        player.values.setMaxHealth(1_000_000u);
+        player.values.setHealth(1_000_000u);
     }
 
     void move(size_t index, Position at)
@@ -153,7 +153,7 @@ class Party
     {
         if (keepAtFullHealth)
             foreach (p; players)
-                if (p.character.state.values.get!UNIT_FIELD_HEALTH) fillHealth(p);
+                if (p.character.state.values.health) fillHealth(p);
         now += 100.msecs;
         world.update(now);
     }

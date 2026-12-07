@@ -3687,9 +3687,9 @@ unittest
         import dmangos.world.objects.updatefields : CORPSE_FIELD_DYNAMIC_FLAGS, UNIT_FIELD_FLAGS, UNIT_FIELD_HEALTH;
 
         auto dead = context.onlinePlayer(8), looter = context.onlinePlayer(7);
-        dead.state.values.set!UNIT_FIELD_HEALTH(0u);
+        dead.state.values.setHealth(0u);
         dead.death.playerDied(false);
-        assert(dead.state.values.get!UNIT_FIELD_FLAGS & UnitFlags.skinnable, "marked for his insignia");
+        assert(dead.state.values.unitFlags & UnitFlags.skinnable, "marked for his insignia");
         thrall.read();
         anduin.read();
         dead.death.removedInsignia(looter);

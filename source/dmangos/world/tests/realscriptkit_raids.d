@@ -163,9 +163,9 @@ final class Scene
                 continue;
             }
             h.session.character.gmSession.godModeCheat = godlike; // no blow hurts it (a pack's swings in one tick could)
-            if (godlike && p.values.get!UNIT_FIELD_MAXHEALTH < 1_000_000)
-                p.values.set!UNIT_FIELD_MAXHEALTH(1_000_000);
-            p.values.set!UNIT_FIELD_HEALTH(p.values.get!UNIT_FIELD_MAXHEALTH);
+            if (godlike && p.values.maxHealth < 1_000_000)
+                p.values.setMaxHealth(1_000_000);
+            p.values.setHealth(p.values.maxHealth);
         }
     }
 
@@ -187,7 +187,7 @@ final class Scene
                         moveHero(k, stayWith.position);
                     // The raid's blows go on (a point each: what a script checks as it is hurt it checks again).
                     if (pressing && stayWith.ai.inCombat && hero(k).alive
-                            && !(stayWith.values.get!UNIT_FIELD_FLAGS & 0x0200_0000)) // not one none can touch
+                            && !(stayWith.values.unitFlags & 0x0200_0000)) // not one none can touch
                         dealDamage(heroUnit(k), map.unitOf(stayWith), 1, Blow.spell());
                 }
         }
@@ -235,7 +235,7 @@ final class Scene
             if (hero(k).alive)
                 continue;
             h.session.character.death.resurrectRequested(1, mapId, hero(k).position,
-                hero(k).values.get!UNIT_FIELD_MAXHEALTH, 0, false);
+                hero(k).values.maxHealth, 0, false);
             ByteWriter b;
             b.put(ulong(1));
             b.put(ubyte(1));
@@ -412,7 +412,7 @@ final class Scene
     /// `c` hurt by the first character down to `percent` of its health (no lower than 1 point).
     void hurtTo(Creature c, double percent)
     {
-        const top = c.values.get!UNIT_FIELD_MAXHEALTH, now = c.values.get!UNIT_FIELD_HEALTH;
+        const top = c.values.maxHealth, now = c.values.health;
         const goal = cast(uint)(top * percent / 100);
         if (now > goal)
             dealDamage(heroUnit, map.unitOf(c), now - (goal ? goal : 1), Blow.spell());
@@ -422,14 +422,14 @@ final class Scene
     /// `c` killed by the first character.
     void kill(Creature c)
     {
-        dealDamage(heroUnit, map.unitOf(c), c.values.get!UNIT_FIELD_HEALTH + 1, Blow.spell());
+        dealDamage(heroUnit, map.unitOf(c), c.values.health + 1, Blow.spell());
         listen();
     }
 
     /// `c`'s health in percent.
     double healthOf(Creature c)
     {
-        return 100.0 * c.values.get!UNIT_FIELD_HEALTH / c.values.get!UNIT_FIELD_MAXHEALTH;
+        return 100.0 * c.values.health / c.values.maxHealth;
     }
 
     // -----------------------------------------------------------------------------------------------------------
@@ -515,7 +515,7 @@ final class Scene
         enum uint nonAttackable = 0x2, notSelectable = 0x0200_0000;
         foreach (c; map.creaturesNear(center, radius))
             if (!keep.canFind(c.spawn.entry) && !c.petOwner
-                    && !(c.values.get!UNIT_FIELD_FLAGS & (nonAttackable | notSelectable)))
+                    && !(c.values.unitFlags & (nonAttackable | notSelectable)))
                 map.removeObject(c.guid);
         listen();
     }
@@ -676,7 +676,7 @@ final class Scene
         foreach (k, ref h; heroes)
         {
             h.session.character.gmSession.godModeCheat = false;
-            dealDamage(map.unitOf(by), heroUnit(k), hero(k).values.get!UNIT_FIELD_HEALTH + 1, Blow.spell());
+            dealDamage(map.unitOf(by), heroUnit(k), hero(k).values.health + 1, Blow.spell());
         }
         listen();
     }
@@ -833,8 +833,8 @@ final class Scene
                         // (fought once it fights: before, it may have lines to say; a fiftieth a second, and not
                         // below a twentieth by the character alone: its scene may want another to finish it, Tirion
                         // Isillien)
-                        const top = c.values.get!UNIT_FIELD_MAXHEALTH;
-                        if (v && elapsedMs % 1000 == 0 && c.values.get!UNIT_FIELD_HEALTH > top / 20 + top / 50)
+                        const top = c.values.maxHealth;
+                        if (v && elapsedMs % 1000 == 0 && c.values.health > top / 20 + top / 50)
                             dealDamage(heroUnit, map.unitOf(c), top / 50 + 1, Blow.spell());
                         continue;
                     }

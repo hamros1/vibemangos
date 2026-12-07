@@ -65,10 +65,10 @@ final class CreatureLoans
                 || spawn in env.worldData.creatureGameEvents || spawn in env.worldData.eventCreatures)
                 continue;
             const values = &replica.fields();
-            const flags = values.get!UNIT_FIELD_FLAGS;
-            if (!values.get!UNIT_FIELD_HEALTH || flags & (UnitFlags.inCombat | UnitFlags.spawning | UnitFlags.uninteractible))
+            const flags = values.unitFlags;
+            if (!values.health || flags & (UnitFlags.inCombat | UnitFlags.spawning | UnitFlags.uninteractible))
                 continue;
-            const faction = env.clientData.factionTemplates.lookup(values.get!UNIT_FIELD_FACTIONTEMPLATE);
+            const faction = env.clientData.factionTemplates.lookup(values.factionTemplate);
             if (reactionTo(Relating(flags, faction, false, 0, 0, true), caller.ai.relatingOf(), env.clientData)
                 < ReputationRank.friendly || !map_.inLineOfSight(caller.position, replica.position))
                 continue;
