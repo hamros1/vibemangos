@@ -12,6 +12,8 @@
  */
 module dmangos.world.social.channelservice;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.protocol.packet : Packet;
 
 public import dmangos.cluster.protocol : ChannelOp; // a cluster message's field
@@ -431,7 +433,7 @@ unittest
     // Anduin, here, joins; Jaina, on node 2, joins too: both hear of each other.
     service.run(channelCommand(anduin.session.character, ChannelOp.join, "Club"), 1);
     anduin.read();
-    context.remotePlayers.presence(2, true, [PresenceEntry(0x40, "Jaina", 9, 1, 8, 10, 1, 12, 0, 0, "")], null);
+    context.remotePlayers.presence(2, Yes.full, [PresenceEntry(0x40, "Jaina", 9, 1, 8, 10, 1, 12, 0, 0, "")], null);
     auto jaina = ChannelCommand(0x40, "Jaina", 1, false, 0, ChannelOp.join, "club", "", 0);
     service.run(jaina, 2);
     assert(sent.length == 1 && sent[0] == Sent(2, 0x40, Opcode.SMSG_CHANNEL_NOTIFY, ChatNotify.youJoined));
@@ -449,7 +451,7 @@ unittest
     assert(service.channels.alliance.find("Club", null).flagsOf(0x40) & MemberFlags.moderator);
 
     // The player's former node is lost after she handed off. Her channel membership survives.
-    context.remotePlayers.presence(3, true, [PresenceEntry(0x40, "Jaina", 9, 1, 8, 10, 1, 12, 0, 0, "")], null);
+    context.remotePlayers.presence(3, Yes.full, [PresenceEntry(0x40, "Jaina", 9, 1, 8, 10, 1, 12, 0, 0, "")], null);
     anduin.read();
     context.presenceLost(2);
     assert(service.channels.alliance.find("Club", null).isOn(0x40) && !anduin.read().length);
@@ -560,7 +562,7 @@ unittest
         heard = heard || p.opcode == Opcode.SMSG_MESSAGECHAT;
     assert(heard, "said on node 2, heard on node 1");
 
-    b.remotePlayers.presence(1, true, [imported!"dmangos.cluster.protocol".PresenceEntry(
+    b.remotePlayers.presence(1, Yes.full, [imported!"dmangos.cluster.protocol".PresenceEntry(
         7, "Anduin", 9, 1, 8, 10, 1, 12, 0, 0, "")], null);
     auto service = b.channelService;
     service.run(channelCommand(anduin.session.character, ChannelOp.password, "Club", "secret"), 1);

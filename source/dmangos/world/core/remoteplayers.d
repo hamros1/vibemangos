@@ -8,6 +8,7 @@ module dmangos.world.core.remoteplayers;
 import core.time : MonoTime, seconds;
 import dmangos.cluster.protocol : PresenceEntry;
 import dmangos.world.core.context : RemotePlayer;
+import std.typecons : Flag, No, Yes;
 
 /// See the module documentation.
 final class RemotePlayers
@@ -27,7 +28,7 @@ final class RemotePlayers
     private RemotePlayer[ulong][ushort] remoteByNode;
 
     /// What node `node` said of its players: all of them (`full`), or what changed and who left.
-    void presence(ushort node, bool full, const(PresenceEntry)[] entries, const(ulong)[] gone)
+    void presence(ushort node, Flag!"full" full, const(PresenceEntry)[] entries, const(ulong)[] gone)
     {
         if (full)
             remoteByNode.remove(node);
@@ -146,11 +147,11 @@ unittest
     import dmangos.cluster.protocol : PresenceEntry;
 
     auto players = new RemotePlayers;
-    players.presence(3, false, [PresenceEntry(guid: 9, name: "Jaina", ownership: 6)], null); // the new owner, first
-    players.presence(2, false, [PresenceEntry(guid: 9, name: "Jaina", ownership: 5)], null); // the old owner, late
+    players.presence(3, No.full, [PresenceEntry(guid: 9, name: "Jaina", ownership: 6)], null); // the new owner, first
+    players.presence(2, No.full, [PresenceEntry(guid: 9, name: "Jaina", ownership: 5)], null); // the old owner, late
     assert(players.find(9) !is null && players.find(9).node == 3, "the later owner's");
-    players.presence(2, false, null, [9]); // the old owner's `gone`: not the new owner's player
+    players.presence(2, No.full, null, [9]); // the old owner's `gone`: not the new owner's player
     assert(players.find(9) !is null && players.find(9).node == 3);
-    players.presence(2, false, [PresenceEntry(guid: 9, name: "Jaina", ownership: 7)], null); // back there, later
+    players.presence(2, No.full, [PresenceEntry(guid: 9, name: "Jaina", ownership: 7)], null); // back there, later
     assert(players.find(9).node == 2);
 }

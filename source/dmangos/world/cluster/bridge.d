@@ -32,6 +32,7 @@ import dmangos.world.core.worldenvironment : WorldEnvironment;
 import dmangos.world.instances.dungeons : Dungeons;
 import dmangos.world.social.grouprelay : GroupRelay;
 import dmangos.world.spells.remotespells : RemoteSpells;
+import std.typecons : No, Yes;
 
 /// See the module documentation. Also relays players simulated away from their client.
 final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerHandler
@@ -598,7 +599,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
 
     void presence(ushort peer, bool full, const(PresenceEntry)[] entries, const(ulong)[] gone)
     {
-        context.remotePlayers.presence(peer, full, entries, gone);
+        context.remotePlayers.presence(peer, full ? Yes.full : No.full, entries, gone);
     }
 
     void deliverTo(ushort peer, ulong guid, ushort opcode, const(ubyte)[] body_)

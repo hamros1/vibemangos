@@ -336,7 +336,7 @@ unittest
     context.cluster.toEveryoneElsewhere = (ushort opcode, bool, const(ubyte)[]) { elsewhere ~= opcode; };
     auto gm = loggedIn(context, db, 9, "Jaina", Position(-8940, -132, 83.5f), AccountLevel.administrator);
     gm.read();
-    context.remotePlayers.presence(2, true, [PresenceEntry(0x55, "Faraway", 5, 1, 1, 10, 0, 12, 0, 0, ""),
+    context.remotePlayers.presence(2, Yes.full, [PresenceEntry(0x55, "Faraway", 5, 1, 1, 10, 0, 12, 0, 0, ""),
         PresenceEntry(0x56, "Keeper", 6, 1, 1, 60, 0, 12, PresenceFlags.staff | PresenceFlags.gmTag, 3, "",
         "az")], null);
 

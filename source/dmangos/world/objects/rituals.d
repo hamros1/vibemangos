@@ -699,7 +699,7 @@ unittest
     casterNode.nodeId = 1;
     calledNode.nodeId = 2;
     next.nodeId = 3;
-    casterNode.remotePlayers.presence(2, true, [PresenceEntry(guid: 8, name: "Jaina")], null);
+    casterNode.remotePlayers.presence(2, Yes.full, [PresenceEntry(guid: 8, name: "Jaina")], null);
 
     PartySummon sent;
     casterNode.cluster.sendPartySummon = (ushort peer, const ref PartySummon offer) {

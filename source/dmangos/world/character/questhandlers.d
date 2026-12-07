@@ -2143,8 +2143,8 @@ unittest
     context.cluster.regionOwnerAround = (uint, Position, float) => destination.nodeId;
     jaina.session.update(5.seconds);
     assert(relay.remote !is null);
-    context.remotePlayers.presence(2, true, [PresenceEntry(guid: 8)], null);
-    destination.remotePlayers.presence(1, true, [PresenceEntry(guid: 7), PresenceEntry(guid: 9)], null);
+    context.remotePlayers.presence(2, Yes.full, [PresenceEntry(guid: 8)], null);
+    destination.remotePlayers.presence(1, Yes.full, [PresenceEntry(guid: 7), PresenceEntry(guid: 9)], null);
     context.cluster.sendPartyQuest = (ushort node, const ref PartyQuest m) {
         assert(node == 2);
         destination.groupRelay.receivePartyQuest(m);
