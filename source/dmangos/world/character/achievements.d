@@ -16,6 +16,8 @@ module dmangos.world.character.achievements;
 
 import dmangos.world.data.clientdata : AchievementCriteriaEntry, AchievementEntry, ClientData;
 import dmangos.clientversion : isWotlk;
+import dmangos.protocol.packet : Packet;
+import dmangos.world.character.player : PlayerState;
 
 /// The criteria types tracked (the client's data's descriptions; see the module documentation).
 enum CriteriaType : uint
@@ -119,6 +121,22 @@ uint packedTime(long unixTime)
         | t.minute;
 }
 
+/// What a player's achievements need of it.
+interface AchievementHolder
+{
+    /// The player's state, while it is in the world (null before).
+    @property PlayerState state();
+
+    /// `packet` to the player's client.
+    void deliver(const Packet packet);
+
+    /// `packet` to the player and everyone who sees it (an achievement earned).
+    void toSelfAndWatchers(const Packet packet);
+
+    /// Achievement `id` earned: its reward given (3.3.5a: its title and its letter).
+    void achievementRewarded(uint id);
+}
+
 /// A player's achievements; see the module documentation.
 final class Achievements
 {
@@ -129,9 +147,7 @@ final class Achievements
 
     private WorldEnvironment env;
     private static AchievementIndex[const(ClientData)] indexes;
-    private PlayerState delegate() playerOf;
-    private void delegate(Packet) toSelf, toWatchers;
-    private void delegate(uint) rewarded; // an achievement's reward given
+    private AchievementHolder holder;
     private uint[uint] earned;     /// achievement → unix time
     private ulong[uint] counters;  /// criterion → counter
     private uint[uint] moved;      /// criterion → unix time
@@ -144,14 +160,10 @@ final class Achievements
     enum uint scanMs = 5000;
 
     ///
-    this(WorldEnvironment env, PlayerState delegate() playerOf, void delegate(Packet) toSelf,
-        void delegate(Packet) toWatchers, void delegate(uint) rewarded = null)
+    this(WorldEnvironment env, AchievementHolder holder)
     {
-        this.rewarded = rewarded;
         this.env = env;
-        this.playerOf = playerOf;
-        this.toSelf = toSelf;
-        this.toWatchers = toWatchers;
+        this.holder = holder;
     }
 
     private AchievementIndex index()
@@ -170,7 +182,7 @@ final class Achievements
     /// At login (or after a handoff): what was saved, then what the player meets already, without a toast.
     void load()
     {
-        auto player = playerOf();
+        auto player = holder.state;
         if (player is null || loaded)
             return;
         auto records = env.worldDatabase.loadAchievements(player.lowGuid);
@@ -238,7 +250,7 @@ final class Achievements
         const a = env.clientData.achievements.lookup(achievement);
         if (a is null || a.faction < 0)
             return a !is null;
-        const team = env.clientData.teamForRace(playerOf().data.race);
+        const team = env.clientData.teamForRace(holder.state.race);
         return (a.faction == 0) == (team == Team.horde);
     }
 
@@ -256,10 +268,10 @@ final class Achievements
         const now = env.unixTime;
         counters[c.id] = value;
         moved[c.id] = cast(uint) now;
-        auto player = playerOf();
+        auto player = holder.state;
         env.worldDatabase.saveCriterion(player.lowGuid, c.id, value, cast(uint) now);
         if (announce)
-            toSelf(criteriaUpdate(player.guid, CriterionProgress(c.id, value, packedTime(now))));
+            holder.deliver(criteriaUpdate(player.guid, CriterionProgress(c.id, value, packedTime(now))));
         return true;
     }
 
@@ -278,12 +290,11 @@ final class Achievements
                     continue;
                 const now = env.unixTime;
                 earned[a.id] = cast(uint) now;
-                auto player = playerOf();
+                auto player = holder.state;
                 env.worldDatabase.saveAchievement(player.lowGuid, a.id, cast(uint) now);
                 if (announce)
-                    toWatchers(achievementEarned(player.guid, a.id, packedTime(now)));
-                if (rewarded !is null)
-                    rewarded(a.id);
+                    holder.toSelfAndWatchers(achievementEarned(player.guid, a.id, packedTime(now)));
+                holder.achievementRewarded(a.id);
                 // Those that count this one (type 8).
                 foreach (c; index.byType.get(CriteriaType.completeAchievement, null))
                     if (c.asset == a.id && mayCount(c.achievement) && progress(c, 1, announce))
@@ -308,7 +319,7 @@ final class Achievements
     // The criteria the player's state decides.
     private void scan(bool announce)
     {
-        auto player = playerOf();
+        auto player = holder.state;
         if (player is null)
             return;
         bool[uint] touched;

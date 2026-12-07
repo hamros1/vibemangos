@@ -111,7 +111,7 @@ import dmangos.cluster.services : ServiceHost;
 import dmangos.protocol.packet : Packet;
 import dmangos.protocol.worldstate : notification;
 import dmangos.scripting.registry : ScriptRuntime;
-import dmangos.world.character.achievements : Achievements;
+import dmangos.world.character.achievements : AchievementHolder, Achievements;
 import dmangos.world.character.corpse : Corpse;
 import dmangos.world.character.inventory : Inventory;
 import dmangos.world.character.records : SavedRecords;
@@ -167,7 +167,7 @@ interface PlayerDirectory
 }
 
 /// See the module documentation.
-final class Character : OnlinePlayer, Looter, BattlegroundParticipant
+final class Character : OnlinePlayer, Looter, BattlegroundParticipant, AchievementHolder
 {
     import dmangos.world.combat.unit : BlowKind;
     /// The connection its client talks through (here, or relaying to its home node).
@@ -370,10 +370,7 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant
         trading = new Trading(this, context, context);
         talents = new Talents(this, context);
         reputations = new Reputations(this, context);
-        achievements = new Achievements(env, () => state,
-            (Packet p) => deliver(p),
-            (Packet p) { if (map !is null) map.sendToWatchers(this, p, Yes.includeSelf); },
-            &achievementReward);
+        achievements = new Achievements(env, this);
         auctioneer = new Auctioneer(this, context, context.postOffice, context, &ids.nextMailId);
         mailbox = new Mailbox(this, context, context.postOffice, &ids.nextMailId);
         surroundings = new Surroundings(this, context, context, fleet, groups);
@@ -971,9 +968,16 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant
             npcs.sendScriptGossip(npc, textId, options, withQuests);
     }
 
+    /// `packet` to this player and everyone who sees it, while it is on a map.
+    void toSelfAndWatchers(const Packet packet)
+    {
+        if (map !is null)
+            map.sendToWatchers(this, packet, Yes.includeSelf);
+    }
+
     /// 3.3.5a: an achievement's reward (`achievement_reward`): its title, of the player's side, and its letter (an
     /// item with its sender's subject and text, or a `MailTemplate.dbc` letter).
-    private void achievementReward(uint achievement)
+    void achievementRewarded(uint achievement)
     {
         static if (isWotlk)
         {
