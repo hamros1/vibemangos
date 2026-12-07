@@ -681,9 +681,6 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             updateCompression = config.compression;
         }
         this.spawnRandom = Random(unpredictableSeed);
-        summons = new Summons(this, this,
-            (const(CreatureSpawn)* spawn, uint pet, bool heroic) => creatureFactory.make(spawn, pet, heroic), &instanceScript, &spawnRandom,
-            (scope const ref GameObjectSpawn spawn) => objectFactory.make(spawn), &scriptedGameObjects);
         {
             import std.datetime.systime : Clock;
 
@@ -713,6 +710,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             this, &spawnRandom, &terrain);
         objectFactory = new GameObjectFactory(data, fleet_, this, scripts_,
             () => worldPvp);
+        summons = new Summons(this, this, this, creatureFactory, objectFactory, &spawnRandom, &scriptedGameObjects);
         spawner = new Spawner(data, this, this, creatureFactory, objectFactory, loans_,
             deadCreatures_, recovery, objectRespawns_, creaturePools, calendar, dungeons, links_);
         scriptLookup = new ScriptLookup(this, scripts_);

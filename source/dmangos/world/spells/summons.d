@@ -16,32 +16,35 @@ import dmangos.world.core.map : GameObjectOnMap, Map;
 import dmangos.scripting.api : Location;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.core.worldenvironment : WorldEnvironment;
+import dmangos.world.core.scriptworld : ScriptWorld;
+import dmangos.world.creatures.factory : CreatureFactory;
+import dmangos.world.objects.factory : GameObjectFactory;
 
 /// See the module documentation.
 final class Summons
 {
     private WorldEnvironment env;
     private IdSource ids;
-    private Creature delegate(const(CreatureSpawn)* spawn, uint petNumber, bool heroic) makeCreature;
-    private InstanceScript delegate(uint instance) instanceScript;
+    private ScriptWorld scripts;
+    private CreatureFactory creatures;
+    private GameObjectFactory objects;
     private Random* random;
-    private GameObject delegate(scope const ref GameObjectSpawn spawn) makeGameObject;
     private long[GameObjectOnMap]* expiringObjects;
 
-    /// What it runs on (`env`), where its counters come from (`ids`), how a creature is made, the dungeon copies'
-    /// scripts, the world's spawn randomness (shared, so a test seeding it decides where summons stand), how a game
-    /// object is made, and when the summoned objects go (the world's, which its scripts and migration read too).
-    this(WorldEnvironment env, IdSource ids, Creature delegate(const(CreatureSpawn)*, uint, bool) makeCreature,
-        InstanceScript delegate(uint) instanceScript, Random* random,
-        GameObject delegate(scope const ref GameObjectSpawn) makeGameObject, long[GameObjectOnMap]* expiringObjects)
+    /// What it runs on (`env`), where its counters come from (`ids`), the dungeon copies' scripts (`scripts`), the
+    /// factories that make its creatures and game objects, the world's spawn randomness (shared, so a test seeding
+    /// it decides where summons stand), and when the summoned objects go (the world's, which its scripts and
+    /// migration read too).
+    this(WorldEnvironment env, IdSource ids, ScriptWorld scripts, CreatureFactory creatures,
+        GameObjectFactory objects, Random* random, long[GameObjectOnMap]* expiringObjects)
     {
-        this.makeGameObject = makeGameObject;
-        this.expiringObjects = expiringObjects;
         this.env = env;
         this.ids = ids;
-        this.makeCreature = makeCreature;
-        this.instanceScript = instanceScript;
+        this.scripts = scripts;
+        this.creatures = creatures;
+        this.objects = objects;
         this.random = random;
+        this.expiringObjects = expiringObjects;
     }
 
     /**
@@ -68,7 +71,7 @@ final class Summons
         const counter = ids.nextTemporaryCounter();
         CreatureSpawn spawn = {guid: counter, entry: entry, map: map.id, x: at.x, y: at.y, z: at.z,
             orientation: at.orientation};
-        auto creature = makeCreature(&spawn, 0, map.heroic); // (2.4.3: a heroic copy's of its heroic template)
+        auto creature = creatures.make(&spawn, 0, map.heroic); // (2.4.3: a heroic copy's of its heroic template)
         if (creature is null)
             return null;
         creature.summon = TempSpawn(type, durationMs, durationMs, summoner);
@@ -81,7 +84,7 @@ final class Summons
         map.addObject(creature);
         map.wake(creature.guid);
         if (map.instanceId) // the dungeon's script hears of it as of any creature of the copy
-            if (auto script = instanceScript(map.instanceId))
+            if (auto script = scripts.instanceScript(map.instanceId))
             {
                 import dmangos.scripting.api : CreatureLoaded, EntityRef;
 
@@ -123,7 +126,7 @@ final class Summons
         const counter = handedOffCounter ? handedOffCounter : ids.nextTemporaryCounter();
         CreatureSpawn spawn = {guid: counter, entry: entry, map: map.id, x: at.x, y: at.y, z: at.z,
             orientation: at.orientation};
-        auto creature = makeCreature(&spawn, number, false);
+        auto creature = creatures.make(&spawn, number, false);
         if (creature is null)
             return null;
         creature.summon = TempSpawn(TempSpawnType.manual, 0, 0, 0);
@@ -199,7 +202,7 @@ final class Summons
         auto spawn = GameObjectSpawn(ids.nextTemporaryCounter(), entry, map.id, at.x, at.y, at.z);
         spawn.orientation = at.orientation;
         spawn.rotation = [0, 0, sin(at.orientation / 2), cos(at.orientation / 2)];
-        auto go = makeGameObject(spawn);
+        auto go = objects.make(spawn);
         go.instanceId = map.instanceId;
         return go;
     }
