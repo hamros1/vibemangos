@@ -54,19 +54,19 @@ float speedRate(MoveType type, const ref AuraSet auras, bool mounted)
     case MoveType.run:
         if (mounted)
         {
-            main = auras.strongest(AuraType.modIncreaseMountedSpeed, true);
+            main = auras.strongestIncrease(AuraType.modIncreaseMountedSpeed);
             stack = auras.multiplier(AuraType.modMountedSpeedAlways);
-            nonStack = (100.0f + auras.strongest(AuraType.modMountedSpeedNotStack, true)) / 100.0f;
+            nonStack = (100.0f + auras.strongestIncrease(AuraType.modMountedSpeedNotStack)) / 100.0f;
         }
         else
         {
-            main = auras.strongest(AuraType.modIncreaseSpeed, true);
+            main = auras.strongestIncrease(AuraType.modIncreaseSpeed);
             stack = auras.multiplier(AuraType.modSpeedAlways);
-            nonStack = (100.0f + auras.strongest(AuraType.modSpeedNotStack, true)) / 100.0f;
+            nonStack = (100.0f + auras.strongestIncrease(AuraType.modSpeedNotStack)) / 100.0f;
         }
         break;
     case MoveType.swim:
-        main = auras.strongest(AuraType.modIncreaseSwimSpeed, true);
+        main = auras.strongestIncrease(AuraType.modIncreaseSwimSpeed);
         break;
     static if (isTbc)
     {
@@ -74,15 +74,15 @@ float speedRate(MoveType type, const ref AuraSet auras, bool mounted)
     case MoveType.flight:
         if (mounted)
         {
-            main = auras.strongest(AuraType.modFlightSpeedMounted, true);
+            main = auras.strongestIncrease(AuraType.modFlightSpeedMounted);
             stack = auras.multiplier(AuraType.modFlightSpeedMountedStacking);
-            nonStack = (100.0f + auras.strongest(AuraType.modFlightSpeedMountedNotStacking, true)) / 100.0f;
+            nonStack = (100.0f + auras.strongestIncrease(AuraType.modFlightSpeedMountedNotStacking)) / 100.0f;
         }
         else
         {
-            main = auras.strongest(AuraType.modFlightSpeed, true);
+            main = auras.strongestIncrease(AuraType.modFlightSpeed);
             stack = auras.multiplier(AuraType.modFlightSpeedStacking);
-            nonStack = (100.0f + auras.strongest(AuraType.modFlightSpeedNotStacking, true)) / 100.0f;
+            nonStack = (100.0f + auras.strongestIncrease(AuraType.modFlightSpeedNotStacking)) / 100.0f;
         }
         break;
     }
@@ -94,13 +94,13 @@ float speedRate(MoveType type, const ref AuraSet auras, bool mounted)
     const bonus = max(nonStack, stack);
     float rate = main ? bonus * (100.0f + main) / 100.0f : bonus;
     if (type == MoveType.run || type == MoveType.swim)
-        if (const normal = auras.strongest(AuraType.useNormalMovementSpeed, true))
+        if (const normal = auras.strongestIncrease(AuraType.useNormalMovementSpeed))
         {
             const cap = normal / baseMoveSpeed[type];
             if (rate > cap)
                 rate = cap;
         }
-    if (const slow = auras.strongest(AuraType.modDecreaseSpeed, false))
+    if (const slow = auras.strongestDecrease(AuraType.modDecreaseSpeed))
         rate *= (100.0f + slow) / 100.0f;
     return max(rate, 0.01f);
 }

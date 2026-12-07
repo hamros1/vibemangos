@@ -995,8 +995,14 @@ struct AuraSet
         return greatest;
     }
 
-    /// The strongest positive (or negative) amount of `type`, as speeds count: only the strongest of each kind.
-    int strongest(AuraType type, bool positive) const
+    /// The largest positive amount of `type`, as speeds count: only the strongest of each kind.
+    int strongestIncrease(AuraType type) const => strongest(type, +1);
+
+    /// The most negative amount of `type` (a slow's), as speeds count.
+    int strongestDecrease(AuraType type) const => strongest(type, -1);
+
+    // The amount furthest from 0 in the direction of `sign` (+1 or -1).
+    private int strongest(AuraType type, int sign) const
     {
         int best;
         foreach (aura; list)
@@ -1004,7 +1010,7 @@ struct AuraSet
                 if ((aura.effects & (1 << i)) && aura.type(i) == type)
                 {
                     const a = aura.amount[i];
-                    if (positive ? a > best : a < best)
+                    if (a * sign > best * sign)
                         best = a;
                 }
         return best;

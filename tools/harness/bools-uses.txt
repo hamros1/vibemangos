@@ -93,7 +93,6 @@ world/character/itemhandlers.d 16
 world/character/loot.d 7
 world/character/loothandlers.d 6
 world/character/mounting.d 1
-world/character/moveorders.d 11
 world/character/package.d 1
 world/character/player.d 1
 world/character/playercreate.d 1
@@ -126,7 +125,7 @@ world/core/terrain.d 2
 world/core/writebehind.d 3
 world/creatures/ai.d 15
 world/creatures/casting.d 24
-world/creatures/creature.d 9
+world/creatures/creature.d 7
 world/creatures/dbscripts.d 10
 world/creatures/deaths.d 6
 world/creatures/eventai.d 8

@@ -983,8 +983,8 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         import dmangos.world.creatures.motion : stopMoving;
         import dmangos.world.session.opcodes : Opcode;
 
-        const factor = (1 + auras.strongest(AuraType.modIncreaseSpeed, true) / 100.0f)
-            * (1 + auras.strongest(AuraType.modDecreaseSpeed, false) / 100.0f);
+        const factor = (1 + auras.strongestIncrease(AuraType.modIncreaseSpeed) / 100.0f)
+            * (1 + auras.strongestDecrease(AuraType.modDecreaseSpeed) / 100.0f);
         if (factor != auraSpeedFactor && factor > 0)
         {
             // (2.4.3: its swim and flight speeds too: the cores' estimate, TrinityCore 3.3.5's `Unit::UpdateSpeed`)
