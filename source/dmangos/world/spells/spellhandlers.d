@@ -38,7 +38,7 @@ import dmangos.world.spells.combopoints : ComboPoints;
 import dmangos.world.spells.cooldowns : SpellCooldowns;
 import dmangos.world.spells.fishing : Fishing;
 import dmangos.world.spells.autorepeat : AutoRepeat;
-import dmangos.world.spells.casting : rangeFlags;
+import dmangos.world.spells.casting : missileFlightMs, rangeFlags;
 import dmangos.world.spells.effects : SpellCast;
 
 /// See the module documentation.
@@ -306,7 +306,7 @@ package(dmangos.world):
                 if (replica.fields.type == TypeId.player && players.onlinePlayer(targets.unit) is null)
                 {
                     const result = me.dueling.duel is null && !me.melee.inCombat && !me.taxi.flying
-                        ? checkCast(spell, targets, false, 0, true, replica) : SpellCastResult.badTargets;
+                        ? checkCast(spell, targets, No.triggered, 0, Yes.starting, replica) : SpellCastResult.badTargets;
                     if (result == SpellCastResult.ok
                         && me.actAtReplica(targets.unit, ArrivalAction(0, id, targets.unit)))
                         return;
@@ -393,7 +393,7 @@ package(dmangos.world):
             if (target.fields.type == TypeId.player && target.position.isFinite)
             {
                 const targets = SpellTargets(TargetFlags.unit, message.target);
-                result = checkCast(spell, targets, false, 0, true, target);
+                result = checkCast(spell, targets, No.triggered, 0, Yes.starting, target);
                 if (result == SpellCastResult.ok)
                 {
                     if (me.actAtOwner(peer, message.target, ArrivalAction(spell: asked.spell, spellTarget: message.target)))
@@ -485,7 +485,7 @@ package(dmangos.world):
             result = SpellCastResult.spellInProgress;
         else
         {
-            result = checkCast(spell, targets, false, 0, true, replica, true);
+            result = checkCast(spell, targets, No.triggered, 0, Yes.starting, replica, Yes.playerHandoff);
             if (result == SpellCastResult.ok)
             {
                 if (me.actAtReplica(targets.unit, ArrivalAction(0, spell.id, targets.unit)))
@@ -643,7 +643,7 @@ package(dmangos.world):
             const target = spell.id == dominionOfSoul ? 0 : explicitItemTarget(*spell, targets);
             if (auto replica = cast(Replica) me.map.findObject(target))
                 if (replica.fieldsOf.type != TypeId.player || (!me.melee.inCombat && !me.taxi.flying && isPlayerHandoffSpell(*spell)
-                    && checkCast(spell, targets, false, proto.entry, true, replica, true) == SpellCastResult.ok))
+                    && checkCast(spell, targets, No.triggered, proto.entry, Yes.starting, replica, Yes.playerHandoff) == SpellCastResult.ok))
                     if (me.actAtReplica(target, ArrivalAction(useItem: item.fullGuid, castTargets: targets)))
                         return;
         }
@@ -875,7 +875,8 @@ package(dmangos.world):
         if (targets.mask == TargetFlags.self)
             targets.unit = me.state.guid;
         auto drain = !triggered ? remoteLeechTarget(spell, targets.unit) : null;
-        const result = checkCast(spell, targets, triggered, itemEntry, true, drain, playerHandoff || drain !is null);
+        const result = checkCast(spell, targets, triggered, itemEntry, Yes.starting, drain,
+            (playerHandoff || drain !is null) ? Yes.playerHandoff : No.playerHandoff);
         if (result != SpellCastResult.ok)
         {
             if (!triggered)
@@ -1524,18 +1525,7 @@ package(dmangos.world):
             to = who.state.position;
         else
             return 0;
-        return flightTimeTo(spell, to);
-    }
-
-    private int flightTimeTo(const(SpellInfo)* spell, Position to)
-    {
-        import std.math : sqrt;
-
-        if (spell.casting.speed <= 0)
-            return 0;
-        const at = me.state.position;
-        const distance = sqrt(to.distanceSq(at));
-        return cast(int)(distance / spell.casting.speed * 1000);
+        return missileFlightMs(*spell, me.state.position, to);
     }
 
     /// Moving interrupts a cast that moving interrupts (`SPELL_INTERRUPT_FLAG_MOVEMENT`).
@@ -2128,7 +2118,7 @@ package(dmangos.world):
         nextSwing.active = false;
         if (c.targets.unit == 0 || c.targets.unit == me.state.guid)
             c.targets.unit = victim;
-        if (checkCast(c.spell, c.targets, true, 0, false) != SpellCastResult.ok)
+        if (checkCast(c.spell, c.targets, Yes.triggered, 0, No.starting) != SpellCastResult.ok)
             return false;
         go(c);
         return true;
@@ -2227,8 +2217,15 @@ package(dmangos.world):
         return true;
     }
 
-    package(dmangos.world) SpellCastResult checkCast(const(SpellInfo)* spell, const ref SpellTargets targets, bool triggered, uint itemEntry,
-        bool start, const(Replica) targetReplica = null, bool playerHandoff = false)
+    /**
+     * Whether `spell` may be cast at `targets` (from the item `itemEntry`, 0: none): `SpellCastResult.ok`, else why not.
+     * `starting`: the cast begins, so what only a beginning cast checks is checked too (a cast in progress, the
+     * cooldowns, the pet); the cast is checked again, without it, as it completes. `targetReplica`: the target, when
+     * another node simulates it.
+     */
+    package(dmangos.world) SpellCastResult checkCast(const(SpellInfo)* spell, const ref SpellTargets targets,
+        Flag!"triggered" triggered, uint itemEntry, Flag!"starting" starting, const(Replica) targetReplica = null,
+        Flag!"playerHandoff" playerHandoff = No.playerHandoff)
     {
         enum uint castableWhileSitting = 0x08000000; // SPELL_ATTR_CASTABLE_WHILE_SITTING
         const now = env.now();
@@ -2248,7 +2245,7 @@ package(dmangos.world):
             if (refused != SpellCastResult.ok)
                 return refused;
         }
-        if (start && !triggered)
+        if (starting && !triggered)
         {
             if (generic.active)
                 return SpellCastResult.spellInProgress;
@@ -2280,7 +2277,7 @@ package(dmangos.world):
             if (attributeResult != SpellCastResult.ok)
                 return attributeResult;
         }
-        if (start && !triggered)
+        if (starting && !triggered)
         {
             const petResult = me.pets.castCheck(spell, targets);
             if (petResult != SpellCastResult.ok)
@@ -2311,7 +2308,7 @@ package(dmangos.world):
         if (goResult != SpellCastResult.ok)
             return goResult;
         // An item: disenchanted, its lock picked (`dmangos.world.character.professions`).
-        const itemResult = me.professions.checkItemTarget(spell, targets, itemEntry, start);
+        const itemResult = me.professions.checkItemTarget(spell, targets, itemEntry, starting);
         if (itemResult != SpellCastResult.ok)
             return itemResult;
         // Its spell focus near (an anvil, a forge, a fire), then reagents, then tools in the bags.
@@ -2834,8 +2831,8 @@ package(dmangos.world):
             recipientEntry = recipient ? namedCreatureEntry(recipient) : 0;
             channelExclusions = recipient ? scripting.scriptTargetExclusions(spell.id, recipientEntry) : 0;
             remoteChannel = recipient.replica is null ? drain : recipient.replica;
-            auto result = checkCast(spell, c.targets, c.triggered, c.castItemEntry, false, drain,
-                c.playerHandoff || drain !is null);
+            auto result = checkCast(spell, c.targets, c.triggered ? Yes.triggered : No.triggered, c.castItemEntry, No.starting, drain,
+                (c.playerHandoff || drain !is null) ? Yes.playerHandoff : No.playerHandoff);
             if (result == SpellCastResult.ok && namedChannel != noEffect)
             {
                 if (!recipient)
@@ -3354,7 +3351,7 @@ package(dmangos.world):
                     if (missOf[target] == SpellMissInfo.none)
                     {
                         const flight = namedDestination && namedCreatureShape(*spell, i) == namedShape
-                            ? flightTimeTo(spell, namedCenter) : flightTime(spell, target);
+                            ? missileFlightMs(*spell, me.state.position, namedCenter) : flightTime(spell, target);
                         if (flight > 0)
                             pendingHits ~= PendingHit(spell, i, target, c, flight, bounceOf.get(target, 0));
                         else

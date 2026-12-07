@@ -38,6 +38,6 @@ world/spells/classspells.d (module) 2796
 world/spells/effects.d applyEffect 575
 world/spells/remotespells.d applyAreaDamage 296
 world/spells/remotespells.d creatureSwingArrived 136
-world/spells/spellhandlers.d (module) 4928
+world/spells/spellhandlers.d (module) 4925
 world/spells/spellhandlers.d checkCast 127
 world/spells/spellhandlers.d targetsOf 150

@@ -558,7 +558,7 @@ package(dmangos.world):
             tradeSpellCompleting = true;
             scope (exit)
                 tradeSpellCompleting = false;
-            const result = me.spells.checkCast(spell, targets, false, tradeSide.spellItemEntry, true);
+            const result = me.spells.checkCast(spell, targets, No.triggered, tradeSide.spellItemEntry, Yes.starting);
             if (result != SpellCastResult.ok)
             {
                 me.spells.deliverCastResult(spell.id, result, spell);

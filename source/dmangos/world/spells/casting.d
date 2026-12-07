@@ -15,6 +15,7 @@ import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.combat : Fighter;
+import dmangos.world.objects.movement : Position;
 
 /// `SpellCastResult` (1.12's values, and 2.4.3's: CMaNGOS-tbc `SpellDefines.h`, which inserted 24); `ok` is never sent as
 /// a failure.
@@ -430,6 +431,16 @@ float bonusCoefficient(const ref SpellInfo spell, size_t i, const ClientData cli
     default:
         return 0;
     }
+}
+
+/// A missile's flight time from `from` to `to`, in milliseconds, at `spell`'s speed (yards a second); 0: at once.
+int missileFlightMs(const ref SpellInfo spell, Position from, Position to) pure nothrow @nogc @safe
+{
+    import std.math : sqrt;
+
+    if (spell.casting.speed <= 0)
+        return 0;
+    return cast(int)(sqrt(to.distanceSq(from)) / spell.casting.speed * 1000);
 }
 
 /**
