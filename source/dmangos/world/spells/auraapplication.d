@@ -10,6 +10,7 @@
  */
 module dmangos.world.spells.auraapplication;
 
+import std.algorithm.searching : canFind;
 import std.typecons : Flag, No, Yes;
 
 import dmangos.protocol.combat : dispelLog, periodicAuraLog;
@@ -24,6 +25,7 @@ import dmangos.world.core.map : Map;
 import dmangos.world.core.mapworld : MapWorld;
 import dmangos.world.creatures.ai : assistThreat;
 import dmangos.world.creatures.creature : Creature;
+import dmangos.world.instances.alteracassaults : collarSpells;
 
 /// Whether effect `j` of `spell` is an aura effect among `effects` (bits; 0: all).
 bool isAuraEffect(const(SpellInfo)* spell, size_t j, ubyte effects = 0) pure nothrow @nogc @safe
@@ -142,7 +144,7 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
             return;
         if (p !is null)
         {
-            if (isNew && (spell.id == 21794 || spell.id == 21866))
+            if (isNew && collarSpells[].canFind(spell.id))
                 if (auto copy = p.battlefield.current())
                 {
                     import dmangos.world.instances.alterac : AlteracRules;
@@ -444,7 +446,7 @@ private void creatureAuraPulse(ref Caster caster, Aura aura, size_t i)
     import std.algorithm.comparison : among;
 
     enum uint fireBlossom = 19636, unholyAura = 17467, drakonidSpawner = 22653, kelThuzadChannel = 29423,
-        chill = 28534, poison = 30914, heroicPoison = 38462, darkSpin = 30502, consumption = 30497,
+        chill = 28534, poison = 30914, heroicPoison = 38462, darkSpin = 30502, darkSpinBolt = 30505, consumption = 30497,
         healingWard = 34978, heroicHealingWard = 38799, foulSpores = 31673;
     const id = aura.spell.id;
     if (!id.among(fireBlossom, unholyAura, drakonidSpawner, kelThuzadChannel, chill, poison, heroicPoison, darkSpin, consumption,
@@ -455,7 +457,7 @@ private void creatureAuraPulse(ref Caster caster, Aura aura, size_t i)
     }
     const child = caster.lore.worldData.spells.spell(aura.spell.triggerSpell[i]);
     if (child is null) return;
-    const randomTarget = id == fireBlossom || (id == darkSpin && child.id == 30505);
+    const randomTarget = id == fireBlossom || (id == darkSpin && child.id == darkSpinBolt);
     const target = randomTarget ? caster.ai.moreTargetFor(EventTarget.hostileRandomPlayer, 0, child.id, castTriggered) : caster.guid;
     if (target) caster.ai.castSpell(child, target, castTriggered | castBesideCurrent);
 }

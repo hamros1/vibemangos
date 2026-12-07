@@ -130,7 +130,8 @@ bool stacksAcrossCasters(const ref SpellInfo spell, bool positive, bool targetPl
             nonmui = true;
             break;
         case AuraType.modStat:
-            if (spell.id == 5320 || spell.id == 15366) // Echeyakee's Grace, Songflower Serenade
+            enum uint echeyakeesGrace = 5320, songflowerSerenade = 15366;
+            if (spell.id == echeyakeesGrace || spell.id == songflowerSerenade)
                 continue;
             if (positive)
             {

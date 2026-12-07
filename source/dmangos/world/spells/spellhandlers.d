@@ -353,10 +353,8 @@ package(dmangos.world):
 
     package(dmangos.world) PendingMindVision mindVisionAsked;
 
-    package(dmangos.world) static bool isMindVision(uint spell)
-    {
-        return spell == 2096 || spell == 10909;
-    }
+    private enum uint mindVisionRank1 = 2096, mindVisionRank2 = 10909;
+    package(dmangos.world) static bool isMindVision(uint spell) { return spell == mindVisionRank1 || spell == mindVisionRank2; }
 
     private bool findMindVisionTarget(uint spell, const ref SpellTargets targets)
     {

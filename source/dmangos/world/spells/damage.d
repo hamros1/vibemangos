@@ -443,7 +443,8 @@ package(dmangos.world) enum namedVisualRenewalMs = 1_000;
 /// These channels run until the caster aborts, dies or loses the target.
 package(dmangos.world) bool permanentNamedCreatureVisual(uint spell) pure nothrow @nogc @safe
 {
-    return spell != 24217 && namedCreatureVisual(spell);
+    enum uint heartOfHakkarRitualVisual = 24217; // "Quest - Heart of Hakkar, Ritual Cast Visual": it ends
+    return spell != heartOfHakkarRitualVisual && namedCreatureVisual(spell);
 }
 
 /// A named-target aura whose effects can all run on the same creature.

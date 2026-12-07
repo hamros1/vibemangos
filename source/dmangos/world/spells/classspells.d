@@ -219,6 +219,10 @@ enum : uint
     spellRecentlyBandaged = 11196,
 }
 
+/// 2.4.3's two seals and what they cast: the damage, the judgements, and Seal of Blood's cost to the paladin.
+private enum uint sealOfVengeance = 31801, holyVengeance = 31803, judgementOfVengeance = 31804, sealOfBlood = 31892,
+    sealOfBloodDamage = 31893, judgementOfBlood = 31898, judgementOfBloodCost = 32220, sealOfBloodCost = 32221;
+
 /// `REACTIVE_TIMER_START`: how long a reactive state (a dodge, a parry, a block) lasts, in milliseconds.
 enum int reactiveTime = 4000;
 
@@ -730,8 +734,6 @@ final class ClassRules
     {
         import std.algorithm.iteration : filter, map, sum;
 
-        enum uint sealOfVengeance = 31801, holyVengeance = 31803, judgementOfVengeance = 31804;
-        enum uint sealOfBlood = 31892, judgementOfBlood = 31898, bloodCost = 32220;
         if (seal.spell.id == sealOfVengeance)
         {
             auto set = aurasOf(target);
@@ -747,7 +749,7 @@ final class ClassRules
         if (seal.spell.id == sealOfBlood)
         {
             if (const blood = env.worldData.spells.spell(judgementOfBlood))
-                castCustom(bloodCost, me.state.guid, CustomValues.first(blood.simpleValue(0) * 33 / 100));
+                castCustom(judgementOfBloodCost, me.state.guid, CustomValues.first(blood.simpleValue(0) * 33 / 100));
             return judgementOfBlood;
         }
         return judged;
@@ -942,8 +944,9 @@ final class ClassRules
             return true;
         // 2.4.3's Kill Command: "Give the command to kill, causing your pet to instantly attack for an additional
         // $34027s1 damage" (its tooltip): the pet casts 34027 at what it attacks, else the hunter's target.
+        enum uint killCommand = 34026, killCommandPetAttack = 34027; // the hunter's, and its pet's attack
         static if (isTbc && !isWotlk)
-            if (spell.id == 34026)
+            if (spell.id == killCommand)
             {
                 import dmangos.world.creatures.eventai : castTriggered;
 
@@ -952,7 +955,7 @@ final class ClassRules
                 {
                     const victim = pet.ai.currentVictim ? pet.ai.currentVictim : targetGuid;
                     pet.ai.bind(me.map);
-                    pet.ai.castSpell(env.worldData.spells.spell(34027), victim, castTriggered);
+                    pet.ai.castSpell(env.worldData.spells.spell(killCommandPetAttack), victim, castTriggered);
                 }
                 return true;
             }
@@ -2410,21 +2413,15 @@ final class ClassRules
             // $s2% of the total damage inflicted" (its tooltip; the cost of 35% of the swing's damage, our estimate).
             static if (!isWotlk)
             {
-                if (aura.spell.id == 31801)
+                if (aura.spell.id == sealOfVengeance || aura.spell.id == sealOfBlood)
                 {
                     if (i != 0 || !other || !other.alive)
                         return i != 0;
-                    casts ~= Procs.ProcCast(31803, other.combatGuid);
-                    return true;
-                }
-                if (aura.spell.id == 31892)
-                {
-                    if (i != 0 || !other || !other.alive)
-                        return i != 0;
-                    casts ~= Procs.ProcCast(31893, other.combatGuid);
-                    const cost = cast(int)(hit.damage * 35 / 100 * aura.amount[1] / 100);
+                    const blood = aura.spell.id == sealOfBlood;
+                    casts ~= Procs.ProcCast(blood ? sealOfBloodDamage : holyVengeance, other.combatGuid);
+                    const cost = blood ? cast(int)(hit.damage * 35 / 100 * aura.amount[1] / 100) : 0;
                     if (cost > 0)
-                        casts ~= Procs.ProcCast(32221, me.state.guid, CustomValues.first(cost));
+                        casts ~= Procs.ProcCast(sealOfBloodCost, me.state.guid, CustomValues.first(cost));
                     return true;
                 }
             }

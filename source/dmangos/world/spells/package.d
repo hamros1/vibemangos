@@ -745,8 +745,9 @@ private:
             foreach (ability; client.abilitiesForSpell(spellId))
             {
                 uint forward = ability.forwardSpellId;
-                if (spellId == 2366) // Herb Gathering, Apprentice
-                    forward = 2368;
+                enum uint herbGatheringApprentice = 2366, herbGatheringJourneyman = 2368;
+                if (spellId == herbGatheringApprentice)
+                    forward = herbGatheringJourneyman;
                 if (!forward || spell(forward) is null || client.abilitiesForSpell(forward).length == 0)
                     continue;
                 if (forward in chains || forward in prevRanks)

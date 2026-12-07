@@ -284,9 +284,9 @@ final class DbScriptData
                 s.z = row.get!float(16);
                 s.o = row.get!float(17);
                 s.conditionId = row.get!uint(18);
-                // The marksman is the caster. Dorius, the step's buddy, receives the scripted shot.
-                if (type == DbScriptType.relay && s.id == 8338 && s.command == ScriptCommand.castSpell
-                    && s.datalong == 12198 && s.buddyEntry == 8284 && s.dataFlags == 0)
+                enum uint doriusShotScript = 8338, marksmanHit = 12198, dorius = 8284; // the marksman shoots Dorius, the buddy
+                if (type == DbScriptType.relay && s.id == doriusShotScript && s.command == ScriptCommand.castSpell
+                    && s.datalong == marksmanHit && s.buddyEntry == dorius && s.dataFlags == 0)
                     s.dataFlags = ScriptFlag.buddyAsTarget;
                 byId[s.id] ~= s;
                 ++count;

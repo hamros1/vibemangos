@@ -133,13 +133,15 @@ DrCategory tbcDrCategory(const ref SpellInfo spell) pure nothrow @nogc @safe
         familyPaladin = 10;
     enum uint mechanicDisarm = 3, mechanicRoot = 7, mechanicSleep = 10, mechanicKnockout = 14,
         mechanicPolymorph = 17, mechanicBanish = 18, mechanicTurn = 23, mechanicHorror = 24, mechanicSapped = 30;
+    enum uint petIntimidation = 24394, lesserInvisibility = 7870, unstableAfflictionSilence = 31117,
+        feralChargeRoot = 45334; // 45334: "Feral Charge Effect"
     const family = spell.casting.spellFamilyName, flags = spell.casting.spellFamilyFlags;
     switch (family)
     {
     case familyGeneric:
         if (spell.casting.mechanic == mechanicTurn)
             return DrCategory.none;
-        if (spell.id == 24394) // the hunter pet's Intimidation
+        if (spell.id == petIntimidation) // the hunter pet's
             return DrCategory.controlledStun;
         break;
     case familyMage:
@@ -157,9 +159,9 @@ DrCategory tbcDrCategory(const ref SpellInfo spell) pure nothrow @nogc @safe
             return DrCategory.freezingTrap;
         break;
     case familyWarlock:
-        if ((flags & 0x40000000) && spell.id != 7870) // Seduction, not Lesser Invisibility
+        if ((flags & 0x40000000) && spell.id != lesserInvisibility) // Seduction
             return DrCategory.fear;
-        if (spell.id == 31117) // Unstable Affliction's silence
+        if (spell.id == unstableAfflictionSilence)
             return DrCategory.unstableAffliction;
         break;
     case familyPaladin:
@@ -171,7 +173,7 @@ DrCategory tbcDrCategory(const ref SpellInfo spell) pure nothrow @nogc @safe
     case familyDruid:
         if (flags & 0x2000000000)
             return DrCategory.blindCyclone;
-        if (spell.id == 45334) // Feral Charge's root
+        if (spell.id == feralChargeRoot)
             return DrCategory.none;
         break;
     case familyWarrior:
@@ -220,6 +222,8 @@ DrCategory wotlkDrCategory(const ref SpellInfo spell) pure nothrow @nogc @safe
 {
     import std.algorithm.searching : canFind;
 
+    enum uint gnaw = 47481; // the ghoul's stun
+
     enum uint familyGeneric = 0, familyWarrior = 4, familyWarlock = 5, familyPriest = 6, familyRogue = 8,
         familyHunter = 9, familyPaladin = 10, familyDeathKnight = 15;
     enum uint mechanicDisarm = 3, mechanicRoot = 7, mechanicSilence = 9, mechanicSleep = 10, mechanicKnockout = 14,
@@ -232,7 +236,7 @@ DrCategory wotlkDrCategory(const ref SpellInfo spell) pure nothrow @nogc @safe
     case familyGeneric:
         if (visual == 2816 && icon == 15) // the demons' charges (Infernal Awakening)
             return DrCategory.controlledStun;
-        if (spell.id == 47481) // Gnaw
+        if (spell.id == gnaw)
             return DrCategory.controlledStun;
         break;
     case familyMage:

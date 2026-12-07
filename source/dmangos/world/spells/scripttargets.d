@@ -22,8 +22,11 @@ package(dmangos.world) ulong excludedAreaTarget(uint spell, size_t effect, ulong
 {
     import std.algorithm.comparison : among;
 
+    enum uint intimidatingShout = 5246;
+    enum uint seedExplosion = 27_285, seedExplosionRank2 = 47_833, seedExplosionRank3 = 47_834; // 3.3.5a's ranks
     // Intimidating Shout's fear spares its target; Seed of Corruption's explosion "all other enemies" (its tooltip)
-    return (spell == 5246 && effect != 0) || spell.among(27_285, 47_833, 47_834) ? primary : 0;
+    return (spell == intimidatingShout && effect != 0) || spell.among(seedExplosion, seedExplosionRank2, seedExplosionRank3)
+        ? primary : 0;
 }
 
 /// Activate-object animation slots 0 through 3 are encoded as actions 1 through 4.
@@ -35,7 +38,8 @@ package int namedGameObjectAnimation(const ref SpellInfo spell, size_t effect) p
     const action = spell.miscValue[effect];
     if (action >= firstObjectAnimation && action <= lastObjectAnimation)
         return cast(int)(action - firstObjectAnimation);
-    return spell.id == 17731 && action == 5 ? 0 : -1;
+    enum uint eruption = 17731, disturb = 5;
+    return spell.id == eruption && action == disturb ? 0 : -1;
 }
 
 package ImplicitTarget namedGameObjectShape(const ref SpellInfo spell, size_t effect) pure nothrow @nogc @safe
