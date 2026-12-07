@@ -373,6 +373,12 @@ final class GmCall
         return typedBy.state.guid;
     }
 
+    /// The node the command runs on (in a cluster; else 0).
+    @property ushort node()
+    {
+        return typedBy.env.node;
+    }
+
     /// The zone the player who typed the command is in.
     @property uint zone()
     {
@@ -499,10 +505,11 @@ struct GmServices
     import dmangos.world.gm.spawnediting : SpawnEditor;
     import dmangos.world.gm.ticketdesk : TicketDesk;
     import dmangos.world.core.context : WorldContext;
+    import dmangos.cluster.services : ServiceHost;
 
     /// The types given.
     alias Types = AliasSeq!(EventCalendar, Groups, Guilds, IdSource, LoginDatabase, PlayerDirectory, RemotePlayers,
-        Sessions, SpawnEditor, TicketDesk, WorldContext, WorldData, WorldDatabase);
+        ServiceHost, Sessions, SpawnEditor, TicketDesk, WorldContext, WorldData, WorldDatabase);
 
     /// The service of type `T` for a command typed by `typedBy`.
     static T get(T)(Character typedBy)
@@ -531,6 +538,8 @@ struct GmServices
             return typedBy.context.remotePlayers;
         else static if (is(T == TicketDesk))
             return typedBy.ticketDesk;
+        else static if (is(T == ServiceHost)) // the realm's services, wherever each runs (the queues, the invasion)
+            return typedBy.services;
         else static if (is(T == WorldContext)) // the whole world: instance resets, the configuration, a shutdown
             return typedBy.context;
         else

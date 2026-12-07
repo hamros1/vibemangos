@@ -18,6 +18,7 @@ import dmangos.world.gm.commands;
 import dmangos.world.social.arenateam : ArenaTeam, ArenaTeams, arenaStartRating, isArenaType;
 import dmangos.world.social.arenaresults : distributeArenaPoints;
 import dmangos.world.core.context : WorldContext;
+import dmangos.cluster.services : ServiceHost;
 
 /// The teams as this node holds them now (inside a change: the change's).
 private ArenaTeams teams(Character gm)
@@ -68,11 +69,11 @@ private bool changeRoster(Character gm, string text, void delegate(ArenaTeam) ch
 
 /// `.arena testing [on|off]`: every arena match one against one, rated teams of any rating (CMaNGOS's
 /// `.debug arena`), until turned off; the queues matched again at once.
-Result handleArenaTestingCommand(GmCall gm, OnOff state)
+Result handleArenaTestingCommand(GmCall gm, ServiceHost services, OnOff state)
 {
     import dmangos.world.instances.bgqueue : BattlegroundArenaTesting, BattlegroundQueueHost;
 
-    gm.self.services.call!(BattlegroundQueueHost.arenaTesting)(BattlegroundArenaTesting(state == OnOff.on));
+    services.call!(BattlegroundQueueHost.arenaTesting)(BattlegroundArenaTesting(state == OnOff.on));
     gm.log(format!"set arena testing %s"(state));
     gm.ok(state == OnOff.on ? "Arenas are one against one." : "Arenas are of their size again.");
     return Result.done;

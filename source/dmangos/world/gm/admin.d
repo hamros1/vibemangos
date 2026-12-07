@@ -23,6 +23,7 @@ import dmangos.clientversion : isTbc;
 import dmangos.protocol.movement : MoveOrder;
 import dmangos.protocol.worldstate : playSound;
 import dmangos.world.data.clientdata : CharTitlesEntry;
+import dmangos.cluster.services : ServiceHost;
 
 /// The number `text` starts with, read as `atoi` reads it (at most nine digits); 0 if none.
 package uint numberAtStart(const(char)[] text) pure nothrow @nogc @safe
@@ -178,7 +179,7 @@ Result handleGenderChangeCommand(GmCall gm, PlayerDirectory players, Nullable!in
 }
 
 /// `.scourge [status|start|stop]`: the Scourge Invasion's state, or it started or stopped.
-Result handleScourgeCommand(GmCall gm, string action = "status")
+Result handleScourgeCommand(GmCall gm, ServiceHost services, string action = "status")
 {
     import dmangos.world.events.scourge : InvasionHost, InvasionControl;
 
@@ -189,7 +190,7 @@ Result handleScourgeCommand(GmCall gm, string action = "status")
             gm.self.invasionHere.invasion.running ? "active" : "inactive", gm.self.invasionHere.invasion.victories));
         return Result.done;
     case "start", "stop":
-        gm.self.services.call!(InvasionHost.control)(InvasionControl(action == "start"));
+        services.call!(InvasionHost.control)(InvasionControl(action == "start"));
         return Result.done;
     default:
         return Result.syntax;

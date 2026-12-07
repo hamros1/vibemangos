@@ -46,7 +46,7 @@ bool instanceElsewhere(GmCall gm, uint id, GmRemoteOp op, ulong target = 0)
     if (mapId == uint.max)
         return false;
     const host = gm.self.dungeons.dungeonHost(mapId);
-    if (host == 0 || host == gm.self.env.node)
+    if (host == 0 || host == gm.node)
         return false;
     auto request = gm.remoteRequest(op, target);
     request.gmCanKickGms = gm.allows("staff.admin");
@@ -154,7 +154,7 @@ Result handleShowInstancesCommand(GmCall gm, WorldContext context, WorldDatabase
         const host = gm.self.dungeons.dungeonHost(mapId);
         auto copy = gm.self.dungeons.instanceMap(id);
         string status;
-        if (context.cluster.gmRemote !is null && host != gm.self.env.node)
+        if (context.cluster.gmRemote !is null && host != gm.node)
             status = colored(ChatColor.cyan, format!"Node %s"(host));
         else if (context.instanceState(id) is null)
             status = colored(ChatColor.red, "Expired");

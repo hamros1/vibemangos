@@ -34,6 +34,7 @@ import dmangos.world.data.worlddata : GameTele;
 import dmangos.protocol.combat : aiReaction;
 import dmangos.protocol.item : debugItemPushResult;
 import dmangos.protocol.movement : MoveOrder;
+import dmangos.cluster.services : ServiceHost;
 
 /// The selected unit, or oneself without a selection.
 struct SelectedUnit
@@ -618,12 +619,12 @@ Result handleRecallPortPlayerCommand(GmCall gm, PlayerDirectory players, string 
 // -----------------------------------------------------------------------
 
 /// Starts every queued battleground: a copy for whoever waits, however few.
-Result handleInitializeAllQueuedBattlegroundsCommand(GmCall gm)
+Result handleInitializeAllQueuedBattlegroundsCommand(GmCall gm, ServiceHost services)
 {
     import dmangos.world.instances.bgqueue : BattlegroundInstance, BattlegroundQueueHost;
 
     gm.say("Starting queued battlegrounds.");
-    gm.self.services.call!(BattlegroundQueueHost.forceStart)(BattlegroundInstance(0));
+    services.call!(BattlegroundQueueHost.forceStart)(BattlegroundInstance(0));
     gm.ok("...done");
     return Result.done;
 }
@@ -682,11 +683,11 @@ Result handleBattlegroundCommand(GmCall gm)
 }
 
 /// `.bg queue`: the battlegroup's queued players and matches, as the queue host counts them.
-Result handleGetBattlegroundQueueCommand(GmCall gm)
+Result handleGetBattlegroundQueueCommand(GmCall gm, ServiceHost services)
 {
     import dmangos.world.instances.bgqueue : BattlegroundPlayer, BattlegroundQueueHost, BattlegroundQueueStats;
 
-    gm.self.services.call!(BattlegroundQueueHost.stats)(BattlegroundPlayer(gm.guid, gm.self.env.node),
+    services.call!(BattlegroundQueueHost.stats)(BattlegroundPlayer(gm.guid, gm.node),
         (BattlegroundQueueStats report) {
             if (gm.self.state !is null)
                 gm.say(format!"%s queued or invited across all brackets, %s active matches."
