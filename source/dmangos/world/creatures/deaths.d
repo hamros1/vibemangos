@@ -20,6 +20,7 @@ import dmangos.world.objects : HighGuid, makeGuid;
 import dmangos.world.data.worlddata : PoolMember;
 import dmangos.world.core.context : WorldContext;
 import dmangos.clientversion : isTbc;
+import std.typecons : No;
 
 /// See the module documentation.
 final class DeadCreatures
@@ -208,7 +209,7 @@ final class DeadCreatures
 
         const expiresAt = env.unixTime + (creature.corpseTimer + 999L) / 1000;
         const record = InstanceCorpseRecord(creature.instanceId, creature.spawn.guid, expiresAt,
-            toHex(context.migrants.saveMigratingObject(creature, false, claimed, looter).state));
+            toHex(context.migrants.saveMigratingObject(creature, No.departing, claimed, looter).state));
         if (auto state = creature.instanceId in context.dungeons.instances)
             state.corpses[record.spawn] = record;
         else if (!creature.instanceId)

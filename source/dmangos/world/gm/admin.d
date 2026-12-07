@@ -1273,8 +1273,8 @@ void sendHighlightedName(GmCall gm, string prefix, string fullName, string searc
     gm.say(format!"%s %u: %s"(prefix, id, name));
 }
 
-/// The lookups that need four letters, and stop at 25 results: started and completed in blue or green.
-bool lookupNamed(GmCall gm, string search, string kind, bool blue, LookupResult[] delegate(string) find)
+/// The lookups that need four letters, and stop at 25 results: started and completed in blue (`asInfo`) or green.
+bool lookupNamed(GmCall gm, string search, string kind, Flag!"asInfo" asInfo, LookupResult[] delegate(string) find)
 {
     const text = search.toLower;
     if (text.length < 4)
@@ -1284,7 +1284,7 @@ bool lookupNamed(GmCall gm, string search, string kind, bool blue, LookupResult[
     }
     void say(string message)
     {
-        if (blue)
+        if (asInfo)
             gm.info(message);
         else
             gm.ok(message);
@@ -1368,7 +1368,7 @@ Result handleSetStandingCommand(GmCall gm, uint faction, int standing)
 /// `.lookup faction <text>`.
 Result handleLookupFactionCommand(GmCall gm, Rest search)
 {
-    return (gm.lookupNamed(search, "faction", false, (text) {
+    return (gm.lookupNamed(search, "faction", No.asInfo, (text) {
         LookupResult[] found;
         foreach (id; 0 .. gm.clientData.factions.idLimit)
             if (const faction = gm.clientData.factions.lookup(id))
@@ -1381,7 +1381,7 @@ Result handleLookupFactionCommand(GmCall gm, Rest search)
 /// `.lookup item <text>`.
 Result handleLookupItemCommand(GmCall gm, WorldData worldData, Rest search)
 {
-    return (gm.lookupNamed(search, "item", true, (text) {
+    return (gm.lookupNamed(search, "item", Yes.asInfo, (text) {
         LookupResult[] found;
         foreach (entry, ref item; worldData.items)
             if (item.details.name.toLower.canFind(text))
@@ -1394,7 +1394,7 @@ Result handleLookupItemCommand(GmCall gm, WorldData worldData, Rest search)
 /// `.lookup area <text>`: zones and areas by name (each with its map).
 Result handleLookupAreaCommand(GmCall gm, Rest search)
 {
-    return (gm.lookupNamed(search, "area", false, (text) {
+    return (gm.lookupNamed(search, "area", No.asInfo, (text) {
         LookupResult[] found;
         foreach (ref area; gm.clientData.areas.rows)
             if (area.name[0].toLower.canFind(text))
@@ -1408,7 +1408,7 @@ Result handleLookupAreaCommand(GmCall gm, Rest search)
 /// `.lookup map <text>`: maps by name.
 Result handleLookupMapCommand(GmCall gm, Rest search)
 {
-    return (gm.lookupNamed(search, "map", false, (text) {
+    return (gm.lookupNamed(search, "map", No.asInfo, (text) {
         LookupResult[] found;
         foreach (ref map; gm.clientData.maps.rows)
             if (map.name[0].toLower.canFind(text))
@@ -1421,7 +1421,7 @@ Result handleLookupMapCommand(GmCall gm, Rest search)
 /// `.lookup taxinode <text>`: flight nodes by name (`.go taxinode` goes there).
 Result handleLookupTaxiNodeCommand(GmCall gm, Rest search)
 {
-    return (gm.lookupNamed(search, "flight node", false, (text) {
+    return (gm.lookupNamed(search, "flight node", No.asInfo, (text) {
         LookupResult[] found;
         foreach (ref node; gm.clientData.taxiNodes.rows)
             if (node.name[0].toLower.canFind(text))
@@ -1434,7 +1434,7 @@ Result handleLookupTaxiNodeCommand(GmCall gm, Rest search)
 /// `.lookup title <text>` (2.4.3).
 Result handleLookupTitleCommand(GmCall gm, Rest search)
 {
-    return (gm.lookupNamed(search, "title", false, (text) {
+    return (gm.lookupNamed(search, "title", No.asInfo, (text) {
         LookupResult[] found;
         foreach (ref title; gm.clientData.charTitles.rows)
             if (title.name[0].toLower.canFind(text))
@@ -1447,19 +1447,19 @@ Result handleLookupTitleCommand(GmCall gm, Rest search)
 /// `.lookup creature <text>`.
 Result handleLookupCreatureCommand(GmCall gm, WorldDatabase database, Rest search)
 {
-    return (gm.lookupNamed(search, "creature", false, text => database.lookup(LookupTable.creature, text, 25))) ? Result.done : Result.syntax;
+    return (gm.lookupNamed(search, "creature", No.asInfo, text => database.lookup(LookupTable.creature, text, 25))) ? Result.done : Result.syntax;
 }
 
 /// `.lookup spell <text>`.
 Result handleLookupSpellCommand(GmCall gm, WorldDatabase database, Rest search)
 {
-    return (gm.lookupNamed(search, "spell", false, text => database.lookup(LookupTable.spell, text, 25))) ? Result.done : Result.syntax;
+    return (gm.lookupNamed(search, "spell", No.asInfo, text => database.lookup(LookupTable.spell, text, 25))) ? Result.done : Result.syntax;
 }
 
 /// `.lookup skill <text>`.
 Result handleLookupSkillCommand(GmCall gm, Rest search)
 {
-    return (gm.lookupNamed(search, "skill", false, (text) {
+    return (gm.lookupNamed(search, "skill", No.asInfo, (text) {
         LookupResult[] found;
         foreach (ref skill; gm.clientData.skillLines.rows)
             if (skill.name[0].toLower.canFind(text))

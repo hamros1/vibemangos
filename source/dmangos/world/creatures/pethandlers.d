@@ -1778,7 +1778,7 @@ final class Pets
     private enum ubyte summonCheckpointVersion = 7;
     private bool summonCheckpointExists, detachingSummons;
 
-    private const(ubyte)[] playerSummonState(bool departing, ulong removed = 0)
+    private const(ubyte)[] playerSummonState(Flag!"departing" departing, ulong removed = 0)
     {
         ByteWriter state;
         state.put(me.map.id);
@@ -1840,7 +1840,7 @@ final class Pets
 
     package(dmangos.world) const(ubyte)[] takeSummonsOnHandoff()
     {
-        const state = playerSummonState(true);
+        const state = playerSummonState(Yes.departing);
         detachingSummons = true;
         scope(exit) detachingSummons = false;
         unsummonTotems();
@@ -1859,7 +1859,7 @@ final class Pets
             return true;
         if (!env.canWrite())
             return false;
-        const summons = me.state.alive ? playerSummonState(false, removed) : null;
+        const summons = me.state.alive ? playerSummonState(No.departing, removed) : null;
         const fishing = me.state.alive && me.spells.fishing.bobber && me.spells.fishing.bobber != removed ? me.spells.fishing.recoveryState() : null;
         const ground = me.state.alive && me.spells.persistentAreas.length ? me.spells.groundRecoveryState() : null;
         const environmentState = me.state.alive ? me.surroundings.environmentRecoveryState() : null;

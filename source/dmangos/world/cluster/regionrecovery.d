@@ -22,6 +22,7 @@ import dmangos.world.character : Character;
 import dmangos.world.data.worlddata : PoolMember;
 import dmangos.world.core.context : WorldContext;
 import dmangos.world.core.map : GameObjectOnMap;
+import std.typecons : No;
 
 /// See the module documentation.
 final class RegionRecoverer
@@ -308,13 +309,13 @@ final class RegionRecoverer
         }
         if (!immediate && previous.player == player && previous.savedAt + 2 > env.unixTime)
             return;
-        auto root = context.migrants.saveMigratingObject(creature, false);
+        auto root = context.migrants.saveMigratingObject(creature, No.departing);
         root.home = cellKeyAt(creature.spawn.x, creature.spawn.y);
         Migrant[] actors = [root];
         foreach (child; map.creaturesNear(creature.position, 150))
             if (child.alive && child.summon.summoner == creature.guid && ownsQuestActor(child))
             {
-                auto snapshot = context.migrants.saveMigratingObject(child, false);
+                auto snapshot = context.migrants.saveMigratingObject(child, No.departing);
                 snapshot.home = cellKeyAt(child.spawn.x, child.spawn.y);
                 actors ~= snapshot;
             }
@@ -409,7 +410,7 @@ final class RegionRecoverer
         }
         if (tracked !is null && tracked.savedAt + 2 > env.unixTime)
             return;
-        auto migrant = context.migrants.saveMigratingObject(creature, false);
+        auto migrant = context.migrants.saveMigratingObject(creature, No.departing);
         migrant.home = cellKeyAt(creature.spawn.x, creature.spawn.y);
         dungeonFights[instance][spawn] = ActiveDungeonFight(creature.guid, env.unixTime);
         env.worldDatabase.saveDungeonFight(instance, DungeonFightCheckpoint(spawn, toHex(encodeBundle(null, [migrant]))));
@@ -555,7 +556,7 @@ final class RegionRecoverer
     {
         if (!env.settings.cluster.enabled || !creature.alive || !ownsQuestActor(creature))
             return QuestActorCheckpoint.init;
-        auto migrant = context.migrants.saveMigratingObject(creature, false, carryImpacts: false, factionOverride: faction);
+        auto migrant = context.migrants.saveMigratingObject(creature, No.departing, carryImpacts: false, factionOverride: faction);
         if (migrant.kind != MigrantKind.summonedCreature && migrant.kind != MigrantKind.creature)
             return QuestActorCheckpoint.init;
         migrant.home = cellKeyAt(creature.spawn.x, creature.spawn.y);
@@ -597,7 +598,7 @@ final class RegionRecoverer
         const home = cellKeyAt(go.spawn.x, go.spawn.y);
         if (expires <= env.unixTime || !context.cluster.ownsCell(map.id, home))
             return QuestActorCheckpoint.init;
-        auto migrant = context.migrants.saveMigratingObject(go, false, expiresOverride: expires);
+        auto migrant = context.migrants.saveMigratingObject(go, No.departing, expiresOverride: expires);
         if (migrant.kind != (nativeSpawn ? MigrantKind.gameObject : MigrantKind.summonedGameObject))
             return QuestActorCheckpoint.init;
         migrant.home = home;

@@ -109,7 +109,7 @@ world/character/teleport.d 1
 world/cluster/bridge.d 10
 world/cluster/gatewaysessions.d 1
 world/cluster/migration.d 1
-world/cluster/regionrecovery.d 6
+world/cluster/regionrecovery.d 1
 world/cluster/replication.d 1
 world/combat/combathandlers.d 15
 world/combat/duelhandlers.d 2
@@ -117,7 +117,7 @@ world/combat/honor.d 8
 world/combat/package.d 2
 world/combat/pvp.d 8
 world/combat/unit.d 2
-world/core/context.d 14
+world/core/context.d 12
 world/core/map.d 23
 world/core/sessions.d 1
 world/core/terrain.d 2
@@ -126,14 +126,14 @@ world/creatures/ai.d 14
 world/creatures/casting.d 24
 world/creatures/creature.d 7
 world/creatures/dbscripts.d 10
-world/creatures/deaths.d 6
+world/creatures/deaths.d 5
 world/creatures/eventai.d 8
 world/creatures/factory.d 1
 world/creatures/linking.d 1
 world/creatures/motion.d 6
 world/creatures/npchandlers.d 11
 world/creatures/petai.d 2
-world/creatures/pethandlers.d 25
+world/creatures/pethandlers.d 23
 world/creatures/scripthost.d 9
 world/creatures/senses.d 2
 world/data/clientdata.d 5
@@ -146,7 +146,7 @@ world/events/wareffort.d 1
 world/events/worldpvp.d 1
 world/gm/access.d 2
 world/gm/actions.d 2
-world/gm/admin.d 17
+world/gm/admin.d 8
 world/gm/arena.d 1
 world/gm/bancommands.d 3
 world/gm/commands.d 1
@@ -165,8 +165,8 @@ world/instances/alterac.d 3
 world/instances/alteracair.d 5
 world/instances/alteracassaults.d 1
 world/instances/battleground.d 15
-world/instances/bgqueue.d 18
-world/instances/dungeons.d 15
+world/instances/bgqueue.d 10
+world/instances/dungeons.d 14
 world/instances/eyeofthestorm.d 1
 world/instances/scripthost.d 2
 world/instances/warsong.d 4
@@ -196,7 +196,7 @@ world/social/postoffice.d 8
 world/social/tickethandlers.d 1
 world/social/tradehandlers.d 6
 world/spells/auraapplication.d 6
-world/spells/aurahandlers.d 14
+world/spells/aurahandlers.d 7
 world/spells/auras.d 2
 world/spells/casting.d 1
 world/spells/classspells.d 12

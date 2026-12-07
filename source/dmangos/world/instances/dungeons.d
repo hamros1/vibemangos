@@ -23,6 +23,7 @@ import dmangos.world.data.worlddata : PoolMember;
 import dmangos.world.core.context : WorldContext;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.instances.battleground : Battleground;
+import std.typecons : No;
 
 /// See the module documentation.
 final class Dungeons
@@ -561,7 +562,7 @@ final class Dungeons
             if (auto creature = cast(Creature) object)
                 if (creature.meleeController || creature.totemOwner || creature.guardianOwner)
                     return Migrant.init;
-            return context.migrants.saveMigratingObject(object, false);
+            return context.migrants.saveMigratingObject(object, No.departing);
         });
         ByteWriter w, match;
         auto state = BattlegroundState(env.now(), writer: &match);

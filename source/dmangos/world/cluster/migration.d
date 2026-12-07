@@ -16,6 +16,7 @@ import dmangos.world.character.loot : Loot, LootItem, maxLootItems;
 import dmangos.world.core.map : Inhabitant, Map, MapObject, MapSettings, VisibilityFacts;
 import dmangos.world.core.context : WorldContext;
 import dmangos.world.core.map : GameObjectOnMap;
+import std.typecons : Flag, Yes;
 
 
 /// What kind of object a migrant is.
@@ -109,7 +110,7 @@ final class MigrantKeeper
         return saveMigratingObject(object);
     }
 
-    package(dmangos.world) Migrant savePlayerSummon(Creature creature, bool departing)
+    package(dmangos.world) Migrant savePlayerSummon(Creature creature, Flag!"departing" departing)
     {
         if (!(creature.guardianOwner || creature.totemOwner) || creature.summon.type == TempSpawnType.none
             || creature.spawn.guid < temporaryCounterStart)
@@ -119,7 +120,7 @@ final class MigrantKeeper
         return migrant;
     }
 
-    package(dmangos.world) Migrant saveMigratingObject(MapObject object, bool departing = true,
+    package(dmangos.world) Migrant saveMigratingObject(MapObject object, Flag!"departing" departing = Yes.departing,
         const LootItem claimed = null, ulong looter = 0, long expiresOverride = 0, bool carryImpacts = true,
         scope const uint* factionOverride = null)
     {

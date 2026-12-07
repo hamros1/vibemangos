@@ -1280,14 +1280,14 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
                         {
                             if (!creature.alive || creature.petOwner || creature.meleeController)
                                 return Migrant.init;
-                            auto migrant = migrants.saveMigratingObject(creature, false);
+                            auto migrant = migrants.saveMigratingObject(creature, No.departing);
                             migrant.home = cellKeyAt(creature.spawn.x, creature.spawn.y);
                             return migrant;
                         }
                         if (auto go = cast(GameObject) object)
                         {
                             const expires = scriptedGameObjects.get(GameObjectOnMap(created, go.guid), 0L);
-                            auto migrant = migrants.saveMigratingObject(go, false, expiresOverride: expires);
+                            auto migrant = migrants.saveMigratingObject(go, No.departing, expiresOverride: expires);
                             migrant.home = cellKeyAt(go.spawn.x, go.spawn.y);
                             return migrant;
                         }

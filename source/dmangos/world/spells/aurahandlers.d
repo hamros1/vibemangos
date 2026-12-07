@@ -926,31 +926,31 @@ package(dmangos.world):
             // unit's flags while any such aura lasts; as it begins, what it stops stops.
             case AuraType.modStun:
                 movement = true;
-                crowdControlChanged(apply, true);
+                crowdControlChanged(apply, Yes.stopsCasting);
                 break;
             case AuraType.modFear:
-                crowdControlChanged(apply, true);
+                crowdControlChanged(apply, Yes.stopsCasting);
                 break;
             case AuraType.modConfuse:
-                crowdControlChanged(apply, true);
+                crowdControlChanged(apply, Yes.stopsCasting);
                 break;
             case AuraType.modSilence:
-                crowdControlChanged(apply, false);
+                crowdControlChanged(apply, No.stopsCasting);
                 if (apply && me.spells.generic.active && me.spells.generic.spell.casting.preventionType == 1)
                     me.spells.interruptCast(SpellCastResult.interrupted);
                 if (apply && me.spells.channelSpell !is null && me.spells.channelSpell.casting.preventionType == 1)
                     me.spells.endChannel(Yes.cancelled);
                 break;
             case AuraType.modPacify:
-                crowdControlChanged(apply, false);
+                crowdControlChanged(apply, No.stopsCasting);
                 if (apply)
                     me.melee.stop(No.clientInitiated);
                 break;
             case AuraType.modDisarm:
-                crowdControlChanged(apply, false);
+                crowdControlChanged(apply, No.stopsCasting);
                 break;
             case AuraType.preventsFleeing: // a fear on it stops or starts fleeing
-                crowdControlChanged(false, false);
+                crowdControlChanged(false, No.stopsCasting);
                 break;
             default:
                 break;
@@ -1195,7 +1195,7 @@ package(dmangos.world):
      * (`AuraSet.crowdControlFlags`); `stopsCasting`: as one begins (`apply`), the cast and channel under way stop
      * (a stun, a fear, a disorientation).
      */
-    private void crowdControlChanged(bool apply, bool stopsCasting)
+    private void crowdControlChanged(bool apply, Flag!"stopsCasting" stopsCasting)
     {
         import dmangos.world.spells.auras : crowdControlUnitFlags;
 

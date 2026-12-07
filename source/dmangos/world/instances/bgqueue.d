@@ -30,7 +30,7 @@ import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.battleground : ArenaStatus, battlefieldList, battlefieldStatus, groupJoinedBattleground;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.social.arenateam : arenaTypes;
-import std.typecons : No, Yes;
+import std.typecons : Flag, No, Yes;
 
 /// A battleground type: the index of `BattlemasterList.dbc` and of `battleground_template`.
 enum BattlegroundType : ubyte
@@ -738,7 +738,7 @@ final class BattlegroundQueue
             if (ticket.stage == Stage.inside)
                 return Entry.init; // leaving a copy is the copy's (`CMSG_LEAVE_BATTLEFIELD`)
             forfeitIfRated(guid, slot);
-            leaveQueue(guid, slot, true);
+            leaveQueue(guid, slot, Yes.tell);
             forgetIfIdle(guid);
             return Entry.init;
         }
@@ -753,7 +753,7 @@ final class BattlegroundQueue
         auto copy = ticket.instance in running;
         if (copy is null)
         {
-            leaveQueue(guid, slot, true);
+            leaveQueue(guid, slot, Yes.tell);
             forgetIfIdle(guid);
             return Entry.init;
         }
@@ -818,7 +818,7 @@ final class BattlegroundQueue
             if (t.type != BattlegroundType.none && t.stage != Stage.inside)
             {
                 forfeitIfRated(guid, cast(int) i);
-                leaveQueue(guid, cast(int) i, false);
+                leaveQueue(guid, cast(int) i, No.tell);
             }
         forgetIfIdle(guid);
     }
@@ -887,7 +887,7 @@ final class BattlegroundQueue
                 const slot = slotOf(guid, type, arenaType);
                 if (slot < 0 || tickets[guid][slot].instance != instance)
                     continue;
-                leaveQueue(guid, slot, true, false);
+                leaveQueue(guid, slot, Yes.tell, No.refill);
                 forgetIfIdle(guid);
             }
             update(type, bracket);
@@ -1001,7 +1001,7 @@ final class BattlegroundQueue
                 if (slot >= 0)
                 {
                     forfeitIfRated(p, slot);
-                    leaveQueue(p, slot, true);
+                    leaveQueue(p, slot, Yes.tell);
                 }
                 forgetIfIdle(p);
             }
@@ -1032,7 +1032,7 @@ private:
                     if (t.type != BattlegroundType.none && t.stage != Stage.inside)
                     {
                         vacated[t.type][t.group.bracket] = true;
-                        leaveQueue(guid, cast(int) i, false, false);
+                        leaveQueue(guid, cast(int) i, No.tell, No.refill);
                     }
             forgetIfIdle(guid);
         }
@@ -1117,7 +1117,7 @@ private:
             copy.arena.ratings[1 - side]));
     }
 
-    void leaveQueue(ulong guid, int slot, bool tell, bool refill = true)
+    void leaveQueue(ulong guid, int slot, Flag!"tell" tell, Flag!"refill" refill = Yes.refill)
     {
         auto ticket = &tickets[guid][slot];
         const type = ticket.type;
