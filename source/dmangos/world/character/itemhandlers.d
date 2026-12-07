@@ -117,7 +117,8 @@ package(dmangos.world):
     }
 
     /// "You receive item: ...". `received`: from an NPC; `created`: made ("You create: ..."); `showInChat`: a chat line.
-    package(dmangos.world) void sendNewItem(const Item item, uint count, bool received, bool created, bool showInChat = true)
+    package(dmangos.world) void sendNewItem(const Item item, uint count, Flag!"received" received, Flag!"created" created,
+        Flag!"showInChat" showInChat = Yes.showInChat)
     {
         auto pushed = ServerItemPushResult(me.state.guid, received, created, showInChat, item.bagSlot,
             item.count == count ? item.slot : uint.max, item.entry, 0,
@@ -857,7 +858,7 @@ package(dmangos.world):
         const left = reserved.held ? reserved.left
             : vendor.takeVendorItems(entry, ware.maxCount, ware.incrTime, proto.buyCount, totalCount, now);
         me.send(ServerBuyItem(vendor.guid, cast(uint) vendorSlot + 1, ware.maxCount > 0 ? left : uint.max, totalCount));
-        sendNewItem(item, totalCount, true, false);
+        sendNewItem(item, totalCount, Yes.received, No.created);
         me.flushInventory(Yes.moneyChanged);
     }
 
@@ -956,7 +957,7 @@ package(dmangos.world):
                     ItemPosCount[] dest;
                     if (me.inventory.canStoreNew(nullBag, nullSlot, dest, price.items[2 * k], price.items[2 * k + 1]) == 0)
                         if (auto back = me.inventory.storeNew(dest, price.items[2 * k]))
-                            sendNewItem(back, price.items[2 * k + 1], true, false);
+                            sendNewItem(back, price.items[2 * k + 1], Yes.received, No.created);
                 }
             me.state.receive(Copper(price.money));
             if (price.honor)

@@ -89,14 +89,13 @@ world/character/death.d 7
 world/character/enchanting.d 2
 world/character/environment.d 5
 world/character/inventory.d 3
-world/character/itemhandlers.d 16
+world/character/itemhandlers.d 12
 world/character/loot.d 7
 world/character/loothandlers.d 6
 world/character/mounting.d 1
 world/character/package.d 1
 world/character/player.d 1
 world/character/playercreate.d 1
-world/character/professions.d 6
 world/character/questhandlers.d 34
 world/character/reputation.d 9
 world/character/reputationhandlers.d 1
@@ -111,7 +110,7 @@ world/cluster/gatewaysessions.d 1
 world/cluster/migration.d 1
 world/cluster/regionrecovery.d 1
 world/cluster/replication.d 1
-world/combat/combathandlers.d 15
+world/combat/combathandlers.d 11
 world/combat/duelhandlers.d 2
 world/combat/honor.d 8
 world/combat/package.d 2
@@ -122,7 +121,7 @@ world/core/map.d 23
 world/core/sessions.d 1
 world/core/terrain.d 2
 world/core/writebehind.d 3
-world/creatures/ai.d 14
+world/creatures/ai.d 13
 world/creatures/casting.d 24
 world/creatures/creature.d 7
 world/creatures/dbscripts.d 10
@@ -164,7 +163,7 @@ world/gm/world.d 4
 world/instances/alterac.d 3
 world/instances/alteracair.d 5
 world/instances/alteracassaults.d 1
-world/instances/battleground.d 15
+world/instances/battleground.d 13
 world/instances/bgqueue.d 10
 world/instances/dungeons.d 14
 world/instances/eyeofthestorm.d 1

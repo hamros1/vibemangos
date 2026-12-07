@@ -4,7 +4,7 @@
  */
 module dmangos.protocol.combat;
 
-import std.typecons : Nullable;
+import std.typecons : Flag, Nullable, Yes;
 import dmangos.serialization;
 import dmangos.bytes;
 import dmangos.protocol.packet : Packet;
@@ -122,7 +122,7 @@ Packet attackStartPacket(ulong attacker, ulong victim)
 }
 
 /// `SMSG_ATTACKSTOP`: `victim` 0 for none; `dead` says the attacker died.
-Packet attackStopPacket(ulong attacker, ulong victim, bool dead)
+Packet attackStopPacket(ulong attacker, ulong victim, Flag!"dead" dead)
 {
     ByteWriter w;
     w.putPackedGuid(attacker);
@@ -300,7 +300,7 @@ unittest
     assert(update.length == 4 + 2 + 4 + 4 + 1 + 20 + 4 + 4 + 4 + 4);
     assert(update[0 .. 4] == [0x82, 0, 0, 0] && update[10] == 42);
     assert(attackStartPacket(1, 2).body_.length == 16);
-    assert(attackStopPacket(1, 0, true).body_[$ - 4 .. $] == [0, 0, 0, 0], "no victim: no death flag");
+    assert(attackStopPacket(1, 0, Yes.dead).body_[$ - 4 .. $] == [0, 0, 0, 0], "no victim: no death flag");
     assert(environmentalDamageLog(7, EnvironmentalDamage.fallToVoid, 100, 0, 0).body_[8] == EnvironmentalDamage.fall);
     assert(environmentalDamageLog(7, EnvironmentalDamage.lava, 100, 5, -3).body_.length == 8 + 1 + 4 + 4 + 4);
 }

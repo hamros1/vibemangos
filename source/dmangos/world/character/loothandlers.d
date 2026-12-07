@@ -207,6 +207,15 @@ package(dmangos.world) void bindCreatureLoot(MapWorld world, Map map, Creature c
     };
 }
 
+/// What an item's loot is: what it holds, or what a profession breaks it into.
+enum ItemLootKind
+{
+    contents,
+    disenchanting,
+    prospecting, /// 2.4.3's: as disenchanting, five ore used up
+    milling,     /// 3.3.5a's: as prospecting, with herbs
+}
+
 /// See the module documentation.
 final class Looting
 {
@@ -389,12 +398,13 @@ package(dmangos.world):
             return false;
     }
 
-    package void showItemLoot(Item item, bool disenchanting = false, bool prospecting = false, bool milling = false)
+    package void showItemLoot(Item item, ItemLootKind kind = ItemLootKind.contents)
     {
         const proto = item.proto;
         const guid = item.fullGuid;
         auto loot = itemLoots.get(guid, null);
-        disenchanting |= prospecting || milling; // (2.4.3's prospecting, 3.3.5a's milling: as disenchanting, five used up)
+        const prospecting = kind == ItemLootKind.prospecting, milling = kind == ItemLootKind.milling;
+        const disenchanting = kind != ItemLootKind.contents; // prospecting and milling are as disenchanting
         if (loot !is null && disenchanting)
         {
             loot.lootedForAll = null; // another kind of loot: made again

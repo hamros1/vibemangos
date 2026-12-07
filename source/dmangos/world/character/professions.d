@@ -26,6 +26,7 @@
 module dmangos.world.character.professions;
 
 import dmangos.clientversion : isTbc;
+import dmangos.world.character.loothandlers : ItemLootKind;
 
 /// Whether a picked lock resists this attempt (CMaNGOS `Spell::CheckCast`, open lock): the lock's level
 /// `required` above `roll`, a roll from 25 under to 37 over the skill `value`.
@@ -337,7 +338,7 @@ final class Professions
         if (item is null || !item.proto.details.disenchantId)
             return;
         me.enchanting.updateCraftSkill(spell.id);
-        me.looting.showItemLoot(item, true);
+        me.looting.showItemLoot(item, ItemLootKind.disenchanting);
     }
 
     /**
@@ -352,7 +353,7 @@ final class Professions
         auto item = me.trading.itemByGuid(itemGuid);
         if (item is null || !(item.proto.flags & itemFlagProspectable) || item.count < oreUsed)
             return;
-        me.looting.showItemLoot(item, false, true);
+        me.looting.showItemLoot(item, ItemLootKind.prospecting);
     }
 
     /// 3.3.5a's `SPELL_EFFECT_MILLING` on the caster's herb: five of a millable one (`ITEM_FLAG_MILLABLE` 0x20000000)
@@ -363,7 +364,7 @@ final class Professions
         auto item = me.trading.itemByGuid(itemGuid);
         if (item is null || !(item.proto.flags & itemFlagMillable) || item.count < herbsUsed)
             return;
-        me.looting.showItemLoot(item, false, false, true);
+        me.looting.showItemLoot(item, ItemLootKind.milling);
     }
 
     /**

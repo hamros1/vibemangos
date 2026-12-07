@@ -407,7 +407,7 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
         showThreat(map);
         // Its swing stops, as everyone watching is told (CMaNGOS's `CombatStop` for the dead).
         if (meleeAttacking && map !is null)
-            map.sendToObservers(me.guid, attackStopPacket(me.guid, victim, true));
+            map.sendToObservers(me.guid, attackStopPacket(me.guid, victim, Yes.dead));
         victim = 0;
         meleeAttacking = false;
         inCombat_ = evadingHome = false;
@@ -998,7 +998,7 @@ private:
         if (meleeAttacking)
         {
             meleeAttacking = false;
-            map.sendToObservers(me.guid, attackStopPacket(me.guid, victim, !me.alive));
+            map.sendToObservers(me.guid, attackStopPacket(me.guid, victim, me.alive ? No.dead : Yes.dead));
         }
     }
 

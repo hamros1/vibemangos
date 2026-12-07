@@ -261,7 +261,7 @@ package(dmangos.world):
                 if (!canAttackNow(relatingNow, other.melee.relatingNow, env.clientData,
                     groups.sameGroup(me.state.guid, other.state.guid)))
                     return me.map.sendToWatchers(me, attackStopPacket(me.state.guid, other.state.guid,
-                        false), Yes.includeSelf);
+                        No.dead), Yes.includeSelf);
                 attackPlayer(other);
                 lastSwingError = SwingError.none;
                 return;
@@ -273,7 +273,7 @@ package(dmangos.world):
         if (!canAttackNow(relatingNow, relatingOf(enemy), env.clientData))
         {
             // Stop the attack state at the client.
-            me.map.sendToWatchers(me, attackStopPacket(me.state.guid, enemy.guid, false), Yes.includeSelf);
+            me.map.sendToWatchers(me, attackStopPacket(me.state.guid, enemy.guid, No.dead), Yes.includeSelf);
             return;
         }
         attack(enemy);
@@ -289,7 +289,7 @@ package(dmangos.world):
         const meleeOn = meleeAttacking && attacking != 0;
         stop(Yes.clientInitiated);
         if (!meleeOn)
-            me.map.sendToWatchers(me, attackStopPacket(me.state.guid, 0, false), Yes.includeSelf);
+            me.map.sendToWatchers(me, attackStopPacket(me.state.guid, 0, No.dead), Yes.includeSelf);
     }
 
     /// The client draws or sheathes its weapons.
@@ -461,7 +461,7 @@ package(dmangos.world):
         if (meleeAttacking)
         {
             meleeAttacking = false;
-            me.map.sendToWatchers(me, attackStopPacket(me.state.guid, attacking, false), Yes.includeSelf);
+            me.map.sendToWatchers(me, attackStopPacket(me.state.guid, attacking, No.dead), Yes.includeSelf);
         }
         if (attacking)
         {
