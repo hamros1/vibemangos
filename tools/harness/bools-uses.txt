@@ -120,7 +120,7 @@ world/combat/package.d 2
 world/combat/pvp.d 9
 world/combat/unit.d 6
 world/core/context.d 17
-world/core/map.d 24
+world/core/map.d 23
 world/core/sessions.d 1
 world/core/terrain.d 2
 world/core/writebehind.d 3
@@ -223,6 +223,7 @@ world/spells/spawning.d 2
 world/spells/spellhandlers.d 45
 world/spells/summons.d 2
 world/tests/classspelltests.d 1
+world/tests/maptests.d 1
 world/tests/pettests.d 3
 world/tests/realalterac.d 4
 world/tests/realclass_magewarlockpriest.d 1
