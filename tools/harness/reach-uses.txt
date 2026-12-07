@@ -63,3 +63,4 @@ world/spells/fishing.d 7 deliver map npcs objects pets quests state
 world/spells/physicalclasses.d 5 auras classRules map spells state
 world/spells/procs.d 6 auras classRules effects map spells state
 world/spells/spellhandlers.d 36 actAtOwner actAtReplica auras bags cancelPendingPlayerSpell classRules crowdControl death deliver dueling effects flushInventory flushPlayerChanges gmSession hasPendingPlayerSpell itemUse looting map melee mounting npcs objects petAuras pets physicalClasses professions pvp quests remoteAddress rituals scriptHooks state taxi trading travel unit
+world/spells/targeting.d 4 dueling map melee state

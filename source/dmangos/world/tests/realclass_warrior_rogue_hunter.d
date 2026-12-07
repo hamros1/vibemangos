@@ -2436,7 +2436,7 @@ unittest
     auto b = w.character(544, "Garrosh", PlayerClass.warrior, 60, [], raceOrc);
     foreach (fighter; [a.session.character.state, b.session.character.state, me.state])
         fighter.values.addFlags!UNIT_FIELD_FLAGS(UnitFlags.pvp);
-    const chain = me.spells.chainTargets(a.session.character.state.guid, 1, false);
+    const chain = me.spells.targeting.chainTargets(a.session.character.state.guid, 1, false);
     assert(chain.length == 2 && chain[1].target == b.session.character.state.guid,
         format!"the other orc second: %s"(chain));
 }
