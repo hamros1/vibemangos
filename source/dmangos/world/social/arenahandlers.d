@@ -16,6 +16,7 @@ import dmangos.clientversion : isTbc;
 import dmangos.world.core.context : WorldContext;
 import dmangos.world.core.names : isValidGuildName;
 import dmangos.world.gm.call : GmCall;
+import std.typecons : Flag;
 
 /// See the module documentation.
 final class ArenaTeaming
@@ -340,7 +341,7 @@ final class ArenaTeaming
     }
 
     /// `team`'s rating set (its members' kept), its rank among its size worked out again.
-    package(dmangos.world) void gmSetRating(ArenaTeam team, uint rating, bool members)
+    package(dmangos.world) void gmSetRating(ArenaTeam team, uint rating, Flag!"members" members)
     {
         team.rating = rating;
         team.rank = teams.rankOf(team.type, rating);

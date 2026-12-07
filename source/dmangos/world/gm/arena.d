@@ -19,6 +19,7 @@ import dmangos.world.social.arenateam : ArenaTeam, ArenaTeams, arenaStartRating,
 import dmangos.world.social.arenaresults : distributeArenaPoints;
 import dmangos.world.core.context : WorldContext;
 import dmangos.cluster.services : ServiceHost;
+import std.typecons : No, Yes;
 
 /// The teams as this node holds them now (inside a change: the change's).
 private ArenaTeams teams(Character gm)
@@ -211,7 +212,7 @@ Result handleArenaSetRatingCommand(GmCall gm, string team, uint rating, Nullable
 {
     const all = !members.isNull && members.get == "members";
     return (gm.changeTeam(team, (ArenaTeam t) {
-        gm.self.arenaTeams.gmSetRating(t, rating, all);
+        gm.self.arenaTeams.gmSetRating(t, rating, all ? Yes.members : No.members);
         gm.ok(format!"%s is rated %s%s."(t.name, rating, all ? ", and so are its members" : ""));
     })) ? Result.done : Result.syntax;
 }
@@ -226,7 +227,7 @@ Result handleArenaResetAllRatingsCommand(GmCall gm)
             team.gamesWeek = team.winsWeek = team.gamesSeason = team.winsSeason = 0;
             foreach (ref m; team.members)
                 m.gamesWeek = m.winsWeek = m.gamesSeason = m.winsSeason = 0;
-            gm.self.arenaTeams.gmSetRating(team, arenaStartRating, true);
+            gm.self.arenaTeams.gmSetRating(team, arenaStartRating, Yes.members);
             ++count;
         }
     });
