@@ -257,7 +257,7 @@ package(dmangos.world):
         // Leaving a battleground's map for another: out of the copy.
         if (me.state.mapId != mapId && me.battlefield.battleground_.instance && client.maps.lookup(me.state.mapId) !is null
             && client.maps.lookup(me.state.mapId).isBattleground)
-            me.battlefield.leave(false);
+            me.battlefield.leave(No.teleport);
 
         if (me.state.mapId != mapId && trigger is null && !checked)
             trigger = env.worldData.mapEntranceTrigger(mapId, client);

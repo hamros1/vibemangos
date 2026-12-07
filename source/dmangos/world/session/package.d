@@ -57,6 +57,7 @@ import dmangos.world.character : Character;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.core.idsource : IdSource;
 import dmangos.world.core.worldenvironment : WorldEnvironment;
+import std.typecons : No;
 
 /// Where a session is in the protocol.
 enum WorldState
@@ -517,7 +518,7 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput
     void clientGone()
     {
         if (playing !is null)
-            playing.leave("disconnected", false);
+            playing.leave("disconnected", No.loggingOut);
         else if (recovery.guid || recoveryReadyBy != MonoTime.init)
         {
             recovery = CharacterData.init;
@@ -721,7 +722,7 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput
         if (releaseWhenBack)
             return;
         if (playing !is null)
-            playing.leave("disconnected", false);
+            playing.leave("disconnected", No.loggingOut);
         if (registered)
             context.sessions.removeSession(account.id, this);
         registered = false;
@@ -839,7 +840,7 @@ package(dmangos.world):
             context.relayDisconnect(ownerNode, account.id);
         }
         if (playing !is null)
-            playing.leave("disconnected", false);
+            playing.leave("disconnected", No.loggingOut);
         state_ = WorldState.closed;
     }
 

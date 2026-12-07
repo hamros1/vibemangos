@@ -31,6 +31,7 @@ import dmangos.protocol.chat : chatPacket;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.channel : channelMemberCount;
 import dmangos.protocol.packet : Packet;
+import std.typecons : Flag, No, Yes;
 
 /// The code of an `SMSG_CHANNEL_NOTIFY`: what happened, or why a request failed.
 enum ChatNotify : ubyte
@@ -259,7 +260,7 @@ final class Channel
     }
 
     /// `player` leaves; `tell` is false when the client already knows (logging out, changing zone).
-    void leave(ChannelMember player, bool tell = true)
+    void leave(ChannelMember player, Flag!"tell" tell = Yes.tell)
     {
         const guid = player.guid;
         if (!isOn(guid))
@@ -702,7 +703,7 @@ final class Channels
     {
         foreach (channel; joinedBy.get(player.guid, null).dup)
         {
-            channel.leave(player, false);
+            channel.leave(player, No.tell);
             leftChannel(channel.name);
         }
         joinedBy.remove(player.guid);
@@ -725,7 +726,7 @@ final class Channels
             if (replacement is channel)
                 continue;
             replacement.join(player, "");
-            channel.leave(player, false);
+            channel.leave(player, No.tell);
             leftChannel(channel.name);
         }
     }

@@ -8,6 +8,7 @@
 module dmangos.world.instances.participant;
 
 import dmangos.world.data.database : BattlegroundReward, PvpStatsBattleground, PvpStatsPlayer;
+import std.typecons : Flag;
 
 /// A player in a battleground, as the match acts on it. Each does nothing if the player is not in the world.
 interface BattlegroundParticipant
@@ -37,7 +38,7 @@ interface BattlegroundParticipant
     void battlegroundResetCooldowns();
 
     /// Out of the copy, back where it came from if `teleport`.
-    void battlegroundLeave(bool teleport);
+    void battlegroundLeave(Flag!"teleport" teleport);
 
     /// The spirit guides' pulse brought it back.
     void battlegroundSpiritHealed();

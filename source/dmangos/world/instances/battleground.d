@@ -1358,7 +1358,7 @@ final class Battleground
     void sendOut(ulong guid)
     {
         if (auto c = participantOnline(guid))
-            c.battlegroundLeave(true);
+            c.battlegroundLeave(Yes.teleport);
     }
 
     /**
@@ -1856,7 +1856,7 @@ private:
         foreach (guid; members.keys)
         {
             if (auto c = participant(guid))
-                c.battlegroundLeave(true);
+                c.battlegroundLeave(Yes.teleport);
             removed(guid); // logged out, or not left by the above
         }
     }
@@ -2583,7 +2583,7 @@ final class Battlefield
      * The player leaves its copy: out of it, back where it came from if `teleport`; Deserter if
      * the battle was on (or about to be), but for game masters.
      */
-    package(dmangos.world) void leave(bool teleport)
+    package(dmangos.world) void leave(Flag!"teleport" teleport)
     {
         import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
@@ -3416,7 +3416,7 @@ package(dmangos.world):
         auto copy = current();
         if (me.state.inCombat && (copy is null || copy.status != BattlegroundStatus.waitLeave))
             return;
-        leave(true);
+        leave(Yes.teleport);
     }
 
     /// The time to a spirit guide's next pulse.
@@ -3948,7 +3948,7 @@ unittest
     assert(raid !is null && context.groups.of(9) is raid && raid.isRaid, "the Alliance's raid");
     assert(context.groups.of(8) is null, "alone on his side: no raid yet");
 
-    varian.session.character.battlefield.leave(false);
+    varian.session.character.battlefield.leave(No.teleport);
     assert(context.groups.of(9) is null, "out of the raid as he leaves");
 }
 

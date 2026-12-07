@@ -10,6 +10,7 @@ package mixin template GatewaySessions()
     import dmangos.cluster.protocol : GatewaySessionRoute, PlayerMessage, PlayerMessageKind, SessionRoute,
         SessionRouteKind, SessionRouteResult, SimulationOwner;
     import dmangos.world.session : WorldSession, WorldState;
+    import std.typecons : Flag, No, Yes;
 
     private final class GatewayRoute
     {
@@ -36,7 +37,7 @@ package mixin template GatewaySessions()
         return saved;
     }
 
-    private SimulationOwner linkedOwner(ushort id, bool allowClosing = false)
+    private SimulationOwner linkedOwner(ushort id, Flag!"allowClosing" allowClosing = No.allowClosing)
     {
         if (id == node.id)
             return node.simulationOwner(id);
@@ -60,7 +61,7 @@ package mixin template GatewaySessions()
             route.owner = node.simulationOwner(node.id);
             gatewayRoutes[account] = route;
         }
-        if (route is null || route.owner != linkedOwner(previous, true) || route.pending.token)
+        if (route is null || route.owner != linkedOwner(previous, Yes.allowClosing) || route.pending.token)
             return;
         route.state = state.dup;
         setGatewayRoute(route, account, SessionRouteKind.move, node.simulationOwner(target));

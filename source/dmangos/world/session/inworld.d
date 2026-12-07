@@ -743,7 +743,7 @@ private:
     package void leaveIfUnread()
     {
         if (savedUnread && state !is null)
-            leave("its saved records could not be read", false);
+            leave("its saved records could not be read", No.loggingOut);
     }
 
     private void writeSessionHandoff(ref ByteWriter state)

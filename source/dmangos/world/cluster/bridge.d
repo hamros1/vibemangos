@@ -273,7 +273,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     {
         import dmangos.plaindata : decode;
 
-        const writer = linkedOwner(peer, true);
+        const writer = linkedOwner(peer, Yes.allowClosing);
         if (!writer.node || data.length != 2 * ulong.sizeof)
             return;
         ulong mark, refused;
@@ -396,7 +396,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
             ++heldArrivalPackets;
             ++held.packets;
         }
-        held.messages ~= HeldArrival(peer, linkedOwner(peer, true).incarnation, kind, opcode, data.idup);
+        held.messages ~= HeldArrival(peer, linkedOwner(peer, Yes.allowClosing).incarnation, kind, opcode, data.idup);
         return true;
     }
 
@@ -424,7 +424,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     private bool senderAway(const ref HeldAccount held)
     {
         foreach (ref m; held.messages)
-            if (!linkedOwner(m.peer, true).incarnation && node.simulationOwner(m.peer).incarnation == m.incarnation)
+            if (!linkedOwner(m.peer, Yes.allowClosing).incarnation && node.simulationOwner(m.peer).incarnation == m.incarnation)
                 return true;
         return false;
     }
@@ -452,7 +452,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
                 info!"cluster: account %s's arrival goes on after %s ms: node %s's writes before it are written (or its lease ran out), and this node's database takes its writes"(
                     account, (now - held.since).total!"msecs", held.writer.node);
             foreach (m; held.messages)
-                if (linkedOwner(m.peer, true).incarnation == m.incarnation)
+                if (linkedOwner(m.peer, Yes.allowClosing).incarnation == m.incarnation)
                     deliverPlayer(m.peer, m.kind, account, m.opcode, m.data);
         }
     }
@@ -1465,12 +1465,12 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         case PlayerMessageKind.toOwner:
             if (auto session = account in remote)
             {
-                if (!session.gatewayHome.node || session.gatewayHome == linkedOwner(peer, true))
+                if (!session.gatewayHome.node || session.gatewayHome == linkedOwner(peer, Yes.allowClosing))
                     session.fromHome(opcode, data);
             }
             else if (const next = movedOnTo(account))
                 toOwner(next, account, opcode, data); // sent before its home heard it moved on
-            else if (linkedOwner(peer, true).node && returnsTo(account) == linkedOwner(peer, true))
+            else if (linkedOwner(peer, Yes.allowClosing).node && returnsTo(account) == linkedOwner(peer, Yes.allowClosing))
             {
                 // Sent before the gateway heard the player moved on: back to it, to follow the player in order.
                 node.sendTo(peer, PlayerMessage(PlayerMessageKind.gatewayReturn, account, opcode, cast(ubyte[]) data));
@@ -1494,7 +1494,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         case PlayerMessageKind.toHome:
             if (auto route = gatewayRoutes.get(account, null))
             {
-                if (route.owner == linkedOwner(peer, true) && node.simulationOwner(peer) == route.owner
+                if (route.owner == linkedOwner(peer, Yes.allowClosing) && node.simulationOwner(peer) == route.owner
                     && !route.pending.token)
                     route.client.fromOwner(opcode, data);
                 return;
@@ -1513,7 +1513,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
                 import dmangos.bytes : ByteReader;
 
                 auto bytes = ByteReader(data);
-                if (route.owner != linkedOwner(peer, true) || bytes.remaining != ulong.sizeof
+                if (route.owner != linkedOwner(peer, Yes.allowClosing) || bytes.remaining != ulong.sizeof
                         || bytes.read!ulong != route.ownerToken)
                     return;
                 if (kind == PlayerMessageKind.gatewayStopped && !route.closing)
@@ -1534,7 +1534,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         case PlayerMessageKind.disconnect:
             if (auto session = account in remote)
             {
-                if (!session.gatewayHome.node || session.gatewayHome == linkedOwner(peer, true))
+                if (!session.gatewayHome.node || session.gatewayHome == linkedOwner(peer, Yes.allowClosing))
                     session.clientGone();
             }
             else if (const next = movedOnTo(account))

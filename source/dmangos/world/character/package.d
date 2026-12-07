@@ -452,7 +452,7 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant
     private bool saveProgressOnLeave = true;
 
     /// The player leaves the world, the connection still open or not.
-    void leave(string why, bool loggingOut)
+    void leave(string why, Flag!"loggingOut" loggingOut)
     {
         leaveWorld(why, loggingOut);
     }
@@ -758,7 +758,7 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant
     }
 
     /// Out of its battleground copy, back where it came from if `teleport`.
-    void battlegroundLeave(bool teleport)
+    void battlegroundLeave(Flag!"teleport" teleport)
     {
         if (state !is null)
             battlefield.leave(teleport);

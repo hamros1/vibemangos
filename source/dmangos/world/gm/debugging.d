@@ -632,7 +632,7 @@ Result handleInitializeAllQueuedBattlegroundsCommand(GmCall gm)
 Result handleBattlegroundExitCommand(GmCall gm)
 {
     if (gm.joinedBattleground() !is null)
-        gm.self.battlefield.leave(true);
+        gm.self.battlefield.leave(Yes.teleport);
     return Result.done;
 }
 
