@@ -30,6 +30,7 @@ import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.battleground : ArenaStatus, battlefieldList, battlefieldStatus, groupJoinedBattleground;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.social.arenateam : arenaTypes;
+import std.typecons : No, Yes;
 
 /// A battleground type: the index of `BattlemasterList.dbc` and of `battleground_template`.
 enum BattlegroundType : ubyte
@@ -1618,14 +1619,14 @@ struct BattlegroundQueueHost
     @Call void join(const ref BattlegroundJoin r)
     {
         queue.join(r.guid, r.node, r.team, r.level, cast(BattlegroundType) r.type, r.desired);
-        queue.durable.save(true, &queue.saveState);
+        queue.durable.save(Yes.changed, &queue.saveState);
     }
 
     ///
     @Call BattlegroundJoinResult joinGroup(const ref BattlegroundGroupJoin r)
     {
         const error = queue.joinGroup(r.players, r.nodes, r.team, r.level, cast(BattlegroundType) r.type, r.desired);
-        queue.durable.save(true, &queue.saveState);
+        queue.durable.save(Yes.changed, &queue.saveState);
         return BattlegroundJoinResult(error);
     }
 
@@ -1633,7 +1634,7 @@ struct BattlegroundQueueHost
     @Call BattlegroundEntry port(const ref BattlegroundPort r)
     {
         const e = queue.port(r.guid, r.node, cast(BattlegroundType) r.type, r.enter, r.arenaType);
-        queue.durable.save(true, &queue.saveState);
+        queue.durable.save(Yes.changed, &queue.saveState);
         return BattlegroundEntry(e.enter, e.instance, e.team, e.type, e.requiresLiveCopy, e.arena);
     }
 
@@ -1642,7 +1643,7 @@ struct BattlegroundQueueHost
     {
         queue.arenaTesting = r.on;
         queue.refreshArenas();
-        queue.durable.save(true, &queue.saveState);
+        queue.durable.save(Yes.changed, &queue.saveState);
     }
 
     /// 2.4.3: what arena match copy `instance` is (its node asks when it makes it).
@@ -1658,7 +1659,7 @@ struct BattlegroundQueueHost
     {
         const error = queue.joinArena(r.players, r.nodes, r.team, r.level, r.arenaType, r.rated, r.arenaTeam, r.rating,
             r.asGroup);
-        queue.durable.save(true, &queue.saveState);
+        queue.durable.save(Yes.changed, &queue.saveState);
         return BattlegroundJoinResult(error);
     }
 
@@ -1678,7 +1679,7 @@ struct BattlegroundQueueHost
     @Call void logout(const ref BattlegroundPlayer r)
     {
         queue.logout(r.guid);
-        queue.durable.save(true, &queue.saveState);
+        queue.durable.save(Yes.changed, &queue.saveState);
     }
 
     ///
@@ -1691,7 +1692,7 @@ struct BattlegroundQueueHost
     @Call void left(const ref BattlegroundLeft r)
     {
         queue.left(r.instance, r.guid, r.team);
-        queue.durable.save(true, &queue.saveState);
+        queue.durable.save(Yes.changed, &queue.saveState);
     }
 
     ///
@@ -1704,7 +1705,7 @@ struct BattlegroundQueueHost
             if (!r.mapEpoch || context.cluster.battlegroundMapEpoch(battlegroundMaps[copy.type]) != r.mapEpoch)
                 return;
         queue.changed(r.instance, cast(BattlegroundStatus) r.status, r.mapEpoch);
-        queue.durable.save(true, &queue.saveState);
+        queue.durable.save(Yes.changed, &queue.saveState);
     }
 
     @Call BattlegroundMapRecoveryReply mapRecovered(const ref BattlegroundMapRecovered r)
@@ -1714,7 +1715,7 @@ struct BattlegroundQueueHost
             || !r.epoch || context.cluster.battlegroundMapEpoch(r.map) != r.epoch || !context.canWrite())
             return BattlegroundMapRecoveryReply(false);
         if (queue.reconcileMap(type, r.epoch, r.live))
-            queue.durable.save(true, &queue.saveState);
+            queue.durable.save(Yes.changed, &queue.saveState);
         return BattlegroundMapRecoveryReply(true);
     }
 
@@ -1738,7 +1739,7 @@ struct BattlegroundQueueHost
     @Call void forceStart(const ref BattlegroundInstance)
     {
         queue.forceStart();
-        queue.durable.save(true, &queue.saveState);
+        queue.durable.save(Yes.changed, &queue.saveState);
     }
 
     void tick(Duration)
@@ -1746,7 +1747,7 @@ struct BattlegroundQueueHost
         if (!clockOwner)
             return;
         queue.tick();
-        queue.durable.save(false, &queue.saveState);
+        queue.durable.save(No.changed, &queue.saveState);
     }
 }
 

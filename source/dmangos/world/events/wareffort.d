@@ -505,7 +505,7 @@ final class WarEffortFollower
     /// Saves the service's state and answers (`ServiceHost.checkpoint`).
     package(dmangos.world) void checkpoint(const(ubyte)[] saved)
     {
-        durable.save(true, () => saved.dup);
+        durable.save(Yes.changed, () => saved.dup);
     }
 
     /// The war effort's service, on the node the cluster places it on: from the state it moved with, or

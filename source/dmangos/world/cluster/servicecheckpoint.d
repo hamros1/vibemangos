@@ -5,6 +5,7 @@ import core.time : Duration, seconds;
 import dmangos.cluster.services : ServiceKind;
 import dmangos.world.core.context : WorldContext;
 import dmangos.world.data.database : ServiceCheckpoint;
+import std.typecons : Flag, Yes;
 
 struct RealmServiceCheckpoint
 {
@@ -56,7 +57,7 @@ struct RealmServiceCheckpoint
         return row;
     }
 
-    bool save(bool changed, scope ubyte[] delegate() snapshot)
+    bool save(Flag!"changed" changed, scope ubyte[] delegate() snapshot)
     {
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
@@ -127,13 +128,13 @@ unittest
 
     ubyte[] snapshot() { return [7]; }
     auto first = RealmServiceCheckpoint(context, ServiceKind.weather);
-    assert(first.save(true, &snapshot));
+    assert(first.save(Yes.changed, &snapshot));
     context.database = new Database(db);
     auto restarted = RealmServiceCheckpoint(context, ServiceKind.weather);
     ushort previous;
     Duration age;
     assert(!restarted.load(true, previous, age).length);
-    assert(restarted.save(true, &snapshot));
+    assert(restarted.save(Yes.changed, &snapshot));
     assert(db.loadServiceCheckpoint(ServiceKind.weather, context.config.realmId).revision == 2);
-    assert(!first.save(true, &snapshot));
+    assert(!first.save(Yes.changed, &snapshot));
 }

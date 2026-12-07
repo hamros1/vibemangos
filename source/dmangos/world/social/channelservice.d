@@ -59,7 +59,7 @@ struct ChannelsHost
 
     void tick(imported!"core.time".Duration)
     {
-        channels.checkpoint(false);
+        channels.checkpoint(No.changed);
     }
 
     /// A player's channel command.
@@ -152,7 +152,7 @@ final class ChannelService : MemberDirectory
         }
     }
 
-    private void checkpoint(bool changed)
+    private void checkpoint(Flag!"changed" changed)
     {
         durable.save(changed, () => saveState());
     }
@@ -181,7 +181,7 @@ final class ChannelService : MemberDirectory
 
         scope (success)
             if (!c.op.among(ChannelOp.say, ChannelOp.forcedSay, ChannelOp.list, ChannelOp.owner, ChannelOp.invite))
-                checkpoint(true);
+                checkpoint(Yes.changed);
         auto who = memberFor(c, via);
         auto set = channels.forTeam(env.clientData.teamForRace(c.race));
         Channel named()
@@ -291,7 +291,7 @@ final class ChannelService : MemberDirectory
             members.remove(m.guid);
         }
         if (gone.length)
-            checkpoint(true);
+            checkpoint(Yes.changed);
     }
 
     /// Players remembered (those in a channel, and the last to give a command).
@@ -502,7 +502,7 @@ unittest
     assert(!club.isOn(9), "the checkpoint kept the channel password");
     const advanced = db.loadServiceCheckpoint(ServiceKind.channels, previous.config.realmId);
     assert(advanced.node == 2 && advanced.revision > snapshot.revision);
-    service.checkpoint(true);
+    service.checkpoint(Yes.changed);
     assert(db.loadServiceCheckpoint(ServiceKind.channels, previous.config.realmId) == advanced, "the old host cannot overwrite recovery");
 }
 

@@ -244,7 +244,7 @@ final class GroupService
         return bytes;
     }
 
-    private void checkpoint(bool changed)
+    private void checkpoint(Flag!"changed" changed)
     {
         if (!savesCoordinatorState || !env.canWrite())
             return;
@@ -259,7 +259,7 @@ final class GroupService
             if (!clearOldCheckpoint && state == lastSavedState)
                 return;
         }
-        if (durable.save(changed || clearOldCheckpoint, () {
+        if (durable.save(changed || clearOldCheckpoint ? Yes.changed : No.changed, () {
             if (!state.length)
                 state = saveCoordinatorState();
             return state;
@@ -275,7 +275,7 @@ final class GroupService
     {
         if (!env.canWrite())
             return;
-        scope (success) checkpoint(true);
+        scope (success) checkpoint(Yes.changed);
         players.heardFrom(c.guid, via);
         auto groups = allGroups;
         final switch (c.op) // the deserializer refused any other value
@@ -425,7 +425,7 @@ final class GroupService
     {
         import std.sumtype : match;
 
-        scope (success) checkpoint(false);
+        scope (success) checkpoint(No.changed);
         if (recoveredInvitesUntil != MonoTime.init)
         {
             if (env.now() < recoveredInvitesUntil)
@@ -549,7 +549,7 @@ private:
         }
         meetingStones.removePlayer(c.guid);
         meetingStones.players ~= QueuedPlayer(c.guid, c.name, cast(ubyte) c.number2, team, c.number);
-        checkpoint(true);
+        checkpoint(Yes.changed);
         send(c.guid, ServerMeetingStoneSetQueue(c.number, QueueStatus.joinedQueue));
     }
 
@@ -619,7 +619,7 @@ private:
         const status = lfgUpdate(e.queued, e.lookingForGroup, e.lookingForMore,
             e.more.data);
         lookingForGroup.forgetIfIdle(c.guid);
-        checkpoint(true);
+        checkpoint(Yes.changed);
         directory.deliverTo(c.guid, status.opcode, status.body_);
         listing(c.guid, before);
         lookingForGroupMatch();
@@ -691,7 +691,7 @@ private:
             }
         lookingForGroup.forgetIfIdle(m.joiner);
         lookingForGroup.forgetIfIdle(m.leader);
-        checkpoint(true);
+        checkpoint(Yes.changed);
         listing(m.joiner, joinerBefore);
         listing(m.leader, leaderBefore);
     }
@@ -787,7 +787,7 @@ private:
         MeetingStoneQueue.fillRoles(party, classesOf(group));
         meetingStones.parties ~= party;
         if (recordImmediately)
-            checkpoint(true);
+            checkpoint(Yes.changed);
         broadcast(group, ServerMeetingStoneSetQueue(area, QueueStatus.joinedQueue));
     }
 
@@ -898,7 +898,7 @@ private:
                 if (!group.addInvite(recipient, recipientName))
                     return group.removeAllInvites();
             }
-            checkpoint(true);
+            checkpoint(Yes.changed);
             directory.deliverTo(recipient, imported!"dmangos.protocol.packet".packet(ServerGroupInvite(inviter: c.name)));
             result(c, PARTY_OP_INVITE, name, ERR_PARTY_RESULT_OK);
         }

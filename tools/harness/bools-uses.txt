@@ -142,8 +142,7 @@ world/data/database.d 10
 world/data/worldcatalog.d 2
 world/data/worlddata.d 3
 world/events/scourgelayout.d 1
-world/events/wareffort.d 2
-world/events/weatherservice.d 1
+world/events/wareffort.d 1
 world/events/worldpvp.d 1
 world/gm/access.d 2
 world/gm/actions.d 2
@@ -166,7 +165,7 @@ world/instances/alterac.d 3
 world/instances/alteracair.d 5
 world/instances/alteracassaults.d 1
 world/instances/battleground.d 18
-world/instances/bgqueue.d 29
+world/instances/bgqueue.d 18
 world/instances/dungeons.d 15
 world/instances/eyeofthestorm.d 1
 world/instances/scripthost.d 2
@@ -184,12 +183,12 @@ world/session/scripthost.d 1
 world/social/arenahandlers.d 3
 world/social/auctionhandlers.d 3
 world/social/channel.d 2
-world/social/channelservice.d 5
+world/social/channelservice.d 2
 world/social/chathandlers.d 3
 world/social/group.d 7
 world/social/grouphandlers.d 1
 world/social/grouprelay.d 1
-world/social/groupservice.d 8
+world/social/groupservice.d 1
 world/social/guildbank.d 8
 world/social/guildhandlers.d 6
 world/social/guildmutation.d 2

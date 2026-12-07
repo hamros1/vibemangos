@@ -8,6 +8,7 @@ import dmangos.world.core.context : WorldContext;
 import dmangos.world.cluster.servicecheckpoint : RealmServiceCheckpoint;
 import dmangos.world.events.weather : Weather, WeatherType, seasonOf, weatherChangeInterval;
 import dmangos.protocol.packet : Packet;
+import std.typecons : No, Yes;
 
 struct WeatherWatch
 {
@@ -107,7 +108,7 @@ struct WeatherHost
             weather.regenerate(random, seasonOf(context.unixTime));
             weather.normalize();
             active[zone] = ActiveZone(weather);
-            durable.save(true, &saveState);
+            durable.save(Yes.changed, &saveState);
             return active[zone].notice(zone);
         }
         return WeatherNotice(zone);
@@ -142,7 +143,7 @@ struct WeatherHost
         }
         foreach (zone; expired)
             active.remove(zone);
-        durable.save(changed || expired.length != 0, &saveState);
+        durable.save(changed || expired.length != 0 ? Yes.changed : No.changed, &saveState);
     }
 
     ubyte[] saveState()
