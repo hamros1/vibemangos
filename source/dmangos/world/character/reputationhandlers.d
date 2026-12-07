@@ -255,7 +255,7 @@ final class Reputations
      * The price discount for buying: 10% off at Honored with the vendor's faction, and
      * 10% more for a rank of 3 (a visual rank: Sergeant) at a vendor friendly to the player's side.
      */
-    package float buyPriceDiscount(uint factionTemplate)
+    package(dmangos.world) float buyPriceDiscount(uint factionTemplate)
     {
         import dmangos.world.combat.relations : isFriend, Relating;
 

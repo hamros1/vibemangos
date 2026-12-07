@@ -37,9 +37,9 @@ final class Explorer
 
     // Zones: the once-a-second check, a zone the client announced (checked after its next move),
     // and the 100 ms position checks.
-    package IntervalTimer zoneTimer = IntervalTimer(1.seconds);
-    package bool zoneUpdatePending;
-    package uint pendingZone;
+    package(dmangos.world) IntervalTimer zoneTimer = IntervalTimer(1.seconds);
+    package(dmangos.world) bool zoneUpdatePending;
+    package(dmangos.world) uint pendingZone;
     private uint lastPositionCheck; // server time
 
     ///
