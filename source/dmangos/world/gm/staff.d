@@ -19,7 +19,7 @@ import dmangos.world.character : Character;
 import std.algorithm.comparison : max, min;
 import std.format : format;
 import std.math : floor;
-import dmangos.world.social.chatstyle : itemChatLink, playerChatLink;
+import dmangos.world.social.chatstyle : itemChatLink;
 import dmangos.world.gm.commands : ChatColor, colored, Rest;
 import dmangos.world.gm.targets : GmRemoteOp;
 import dmangos.world.objects.movement : Position;
@@ -35,26 +35,38 @@ string itemLink(GmCall gm, uint entry)
     return item is null ? format!"Item %s"(entry) : itemChatLink(entry, item.details.name, item.details.quality);
 }
 
-/// Where an announcement shows: in everyone's chat (`.announce`) or in the middle of their screens (`.wannounce`).
+/// Where an announcement shows: in everyone's chat (`.announce`), in the middle of their screens (`.wannounce`), or
+/// in the chat of the staff online (`.gmannounce`).
 enum AnnouncementPlace
 {
     chat,
     screen,
+    staff,
 }
 
 /**
  * `message` as an announcement by `gm`: a light red `<GM>` badge (`<>` for an account without staff access), the
- * author's name in green, and the message as typed. In chat the name is followed by " broadcasts: " in white; on
- * screen, by a colon in the name's colour. The whole fits one chat line (1,023 bytes); a longer message is cut.
+ * author's name in green, and the message as typed. In everyone's chat the name is followed by " broadcasts: " in
+ * white, in the staff's by " tells staff: " in white; on screen, by a colon in the name's colour. The whole fits one chat line (1,023 bytes); a longer message is cut.
  */
 string announcement(GmCall gm, string message, AnnouncementPlace place)
 {
     import std.utf : stride;
 
     const badge = colored(ChatColor.softRed, gm.allows("staff.access") ? "<GM>" : "<>");
-    const author = place == AnnouncementPlace.chat
-        ? colored(ChatColor.announcer, gm.name) ~ colored(ChatColor.white, " broadcasts: ")
-        : colored(ChatColor.announcer, gm.name ~ ":") ~ " ";
+    string author;
+    final switch (place)
+    {
+    case AnnouncementPlace.chat:
+        author = colored(ChatColor.announcer, gm.name) ~ colored(ChatColor.white, " broadcasts: ");
+        break;
+    case AnnouncementPlace.staff:
+        author = colored(ChatColor.announcer, gm.name) ~ colored(ChatColor.white, " tells staff: ");
+        break;
+    case AnnouncementPlace.screen:
+        author = colored(ChatColor.announcer, gm.name ~ ":") ~ " ";
+        break;
+    }
     string text = badge ~ author ~ message;
     enum lineLimit = 1023;
     if (text.length <= lineLimit)
@@ -76,8 +88,7 @@ Result handleAnnounceCommand(GmCall gm, Rest message)
 /// `.gmannounce <message>`: a message to the staff online.
 Result handleGmAnnounceCommand(GmCall gm, Rest message)
 {
-    const author = colored(ChatColor.green, playerChatLink(gm.name));
-    gm.announceToStaff(colored(ChatColor.red, "[Team]") ~ " " ~ author ~ ": " ~ colored(ChatColor.yellow, message));
+    gm.announceToStaff(gm.announcement(message, AnnouncementPlace.staff));
     gm.log(format!"announced to staff [%s]"(message));
     return Result.done;
 }

@@ -1877,7 +1877,7 @@ unittest
 
 // `.announce` puts a light red <GM> badge and the author's green name before the message, then " broadcasts: " in
 // white, to everyone's chat; `.wannounce` the name with a colon, in the middle of everyone's screen. Nothing is said
-// without a message.
+// without a message. `.gmannounce` reaches the staff only.
 unittest
 {
     import dmangos.auth.accounts : AccountLevel;
@@ -1904,5 +1904,15 @@ unittest
     assert(screen[0].body_ == packet(ServerAreaTriggerMessage(shown)).body_);
 
     gm.say(".announce");
+    assert(systemMessages(listener.read()).length == 0);
+
+    // `.gmannounce` the same, " tells staff: " for " broadcasts: ", to the staff only.
+    auto colleague = loggedIn(context, db, 9, "Jaina", Position(-8949, -128, 83), AccountLevel.administrator);
+    gm.read();
+    listener.read();
+    colleague.read();
+    gm.say(".gmannounce Restart at noon");
+    const toStaff = "|cffff6060<GM>|r|c1f40af20Varian|r|cffffffff tells staff: |rRestart at noon";
+    assert(systemMessages(colleague.read()) == [toStaff]);
     assert(systemMessages(listener.read()).length == 0);
 }
