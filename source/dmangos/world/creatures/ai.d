@@ -601,7 +601,7 @@ private:
     /// How the relations see it.
     @property Relating relating() const
     {
-        Relating r = Relating(me.values.unitFlags, me.factionTemplate, false, 0, 0, me.alive);
+        Relating r = Relating.nonPlayer(me.values.unitFlags, me.factionTemplate, me.alive);
         r.controller = me.meleeController;
         r.playerOwned = r.controller != 0;
         r.playerFlags = me.controllerPlayerFlags;

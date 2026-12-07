@@ -45,6 +45,10 @@ struct Relating
     bool mounted;                           /// a player on its mount (or a flight's): it may start no attack
     const(ReputationRank[uint])* forced;    /// a player's reactions forced by auras, by faction (`SPELL_AURA_FORCE_REACTION`)
 
+    /// A unit no player controls: a creature, or a game object's faction.
+    static Relating nonPlayer(uint unitFlags, const(FactionTemplateEntry)* template_, bool alive = true) pure nothrow @nogc @safe
+        => Relating(unitFlags, template_, alive: alive);
+
     /// Whether a player is in control: a player, or a unit one controls.
     @property bool hasControllingPlayer() const pure nothrow @nogc @safe
     {
@@ -348,7 +352,7 @@ unittest
     human.mounted = false;
     // A disguise forces the reaction to a faction both ways (the wolf's faction 22 friendly).
     const ReputationRank[uint] disguise = [22: ReputationRank.friendly];
-    Relating disguised = Relating(UnitFlags.playerControlled, &templates[0], true, 1, 1);
+    Relating disguised = Relating(UnitFlags.playerControlled, &templates[0], player: true, raceMask: 1, classMask: 1);
     disguised.forced = &disguise;
     assert(reactionTo(disguised, wolf, client) == ReputationRank.friendly && !canAttack(disguised, wolf, client));
     assert(reactionTo(wolf, disguised, client) == ReputationRank.friendly && !canAttack(wolf, disguised, client));
@@ -366,9 +370,9 @@ unittest
 
     auto client = testClientData();
     const alliance = client.factionTemplates.lookup(1);
-    Relating hunter = Relating(UnitFlags.playerControlled | UnitFlags.pvp, alliance, true, 1, 4);
+    Relating hunter = Relating(UnitFlags.playerControlled | UnitFlags.pvp, alliance, player: true, raceMask: 1, classMask: 4);
     hunter.controller = 7;
-    Relating pet = Relating(UnitFlags.playerControlled | UnitFlags.pvp, alliance, false);
+    Relating pet = Relating(UnitFlags.playerControlled | UnitFlags.pvp, alliance);
     pet.playerOwned = true;
     pet.controller = 7;
     assert(!canAttack(hunter, pet, client) && !canAttack(pet, hunter, client), "its own pet, flagged or not");

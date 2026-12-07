@@ -220,8 +220,7 @@ final class Reputations
     {
         import dmangos.world.combat.relations : reactionTo, Relating;
 
-        return reactionsWith(Relating(unitFlags, env.clientData.factionTemplates.lookup(factionTemplate), false, 0, 0,
-            true));
+        return reactionsWith(Relating.nonPlayer(unitFlags, env.clientData.factionTemplates.lookup(factionTemplate)));
     }
 
     /// ditto, for a unit as the relations see it.
@@ -262,7 +261,7 @@ final class Reputations
         float discount = reputationPriceDiscount(factionTemplate);
         if (me.honor.honorRank.visualRank >= 3)
             if (const t = env.clientData.factionTemplates.lookup(factionTemplate))
-                if (isFriend(Relating(0, t, false, 0, 0, true), me.melee.relatingNow(), env.clientData))
+                if (isFriend(Relating.nonPlayer(0, t), me.melee.relatingNow(), env.clientData))
                     discount -= 0.1f;
         return discount;
     }

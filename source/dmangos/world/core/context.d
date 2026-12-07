@@ -2062,7 +2062,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         const flags = values.unitFlags;
         if (flags & (UnitFlags.spawning | UnitFlags.uninteractible))
             return;
-        const self = Relating(flags, faction, false, 0, 0, true), other = session.relating;
+        const self = Relating.nonPlayer(flags, faction), other = session.relating;
         if (!canAttack(self, other, clientData_) || !isEnemy(self, other, clientData_) || !session.state.alive
             || session.untouchable)
             return;

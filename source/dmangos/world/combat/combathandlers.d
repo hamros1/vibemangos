@@ -81,7 +81,7 @@ final class Melee
     {
         ref const v = me.state.values;
         if (me.crowdControl.npcCharmer)
-            return Relating(v.unitFlags, env.clientData.factionTemplates.lookup(v.factionTemplate), false, 0, 0, me.state.alive);
+            return Relating.nonPlayer(v.unitFlags, env.clientData.factionTemplates.lookup(v.factionTemplate), me.state.alive);
         Relating r = Relating(v.unitFlags,
             env.clientData.factionTemplates.lookup(v.factionTemplate), true, 1u << (me.state.race - 1),
             1u << (me.state.classId - 1), v.health > 0, v.get!PLAYER_DUEL_ARBITER,

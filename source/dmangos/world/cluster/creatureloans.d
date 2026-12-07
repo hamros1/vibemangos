@@ -71,7 +71,7 @@ final class CreatureLoans
             if (!values.health || flags & (UnitFlags.inCombat | UnitFlags.spawning | UnitFlags.uninteractible))
                 continue;
             const faction = env.clientData.factionTemplates.lookup(values.factionTemplate);
-            if (reactionTo(Relating(flags, faction, false, 0, 0, true), caller.ai.relatingOf(), env.clientData)
+            if (reactionTo(Relating.nonPlayer(flags, faction), caller.ai.relatingOf(), env.clientData)
                 < ReputationRank.friendly || !map_.inLineOfSight(caller.position, replica.position))
                 continue;
             const row = loanSpawn(spawn, map_.id);

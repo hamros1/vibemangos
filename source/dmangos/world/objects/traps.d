@@ -101,7 +101,7 @@ final class Traps
         if (session is null || session.state is null || !session.state.alive)
             return null;
         const faction = env.clientData.factionTemplates.lookup(trap.template_.faction);
-        if (faction !is null && isFriend(Relating(0, faction, false, 0, 0, true), session.relating, env.clientData))
+        if (faction !is null && isFriend(Relating.nonPlayer(0, faction), session.relating, env.clientData))
             return null;
         return session;
     }
