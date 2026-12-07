@@ -58,7 +58,7 @@ Result handleQuestLoadCommand(GmCall gm, WorldData worldData, WorldDatabase data
 /// The selected player, else the GM itself ("Targeting yourself.").
 auto questTarget(GmCall gm)
 {
-    auto target = gm.self.selectedCharacter(Yes.showError);
+    auto target = gm.selectedPlayer(Yes.showError);
     if (target is null)
     {
         target = gm.self;

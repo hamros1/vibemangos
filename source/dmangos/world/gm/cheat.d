@@ -69,7 +69,7 @@ Result handleTaxiCheatCommand(GmCall gm, OnOff state)
 /// `.cheat explore <on|off>`: every zone explored, or none.
 Result handleExploreCheatCommand(GmCall gm, OnOff state)
 {
-    auto target = gm.self.selectedCharacter(Yes.showError);
+    auto target = gm.selectedPlayer(Yes.showError);
     if (target is null)
     {
         target = gm.self;
@@ -102,7 +102,7 @@ Result handleExploreCheatCommand(GmCall gm, OnOff state)
 bool toggleCheat(GmCall gm, Nullable!OnOff state, string name, bool* delegate(Character) flag,
     void delegate(Character) whenOn = null)
 {
-    auto target = gm.self.selectedCharacter(Yes.showError);
+    auto target = gm.selectedPlayer(Yes.showError);
     if (target is null)
         return true;
     auto enabled = flag(target);
@@ -170,7 +170,7 @@ Result handleGodModeCommand(GmCall gm, Nullable!OnOff state)
 Result handleFlyCheatCommand(GmCall gm, Nullable!OnOff state)
 {
     gm.toggleCheat(state, "Flying", (Character c) => &c.moveOrders.flyCheat);
-    if (auto target = gm.self.selectedCharacter(Yes.showError))
+    if (auto target = gm.selectedPlayer(Yes.showError))
         target.moveOrders.refreshMovementAuras();
     return Result.done;
 }

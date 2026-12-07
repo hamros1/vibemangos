@@ -39,7 +39,7 @@ import dmangos.world.data.database : WorldDatabase;
 import dmangos.world.data.worlddata : WorldData;
 import dmangos.world.gm.state : GmState;
 import dmangos.world.gm.targets : GmRemoteOp, GmSink;
-import dmangos.world.gm.world : selectedGameObject;
+static import dmangos.world.gm.world;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.objects.movement : Position;
 
@@ -197,6 +197,30 @@ final class GmCall
         look();
         assert(targetCreature !is null, "the command has no `@needs(Target.creature)`");
         return targetCreature;
+    }
+
+    /**
+     * What is selected, for a command whose target is optional (one that acts on a selected player or creature if
+     * there is one, or on something else): `gm.target` and `gm.creature` are for a target it needs.
+     *
+     * The selected player on this map, or the player who typed the command when nothing is selected; null if the
+     * selection is not a player here (said to the player if `showError`).
+     */
+    Character selectedPlayer(Flag!"showError" showError)
+    {
+        return typedBy.selectedCharacter(showError);
+    }
+
+    /// ditto: the selected creature; null if none is (said if `showError`).
+    Creature selectedCreature(Flag!"showError" showError)
+    {
+        return typedBy.selectedCreature(showError);
+    }
+
+    /// ditto: the game object `.gobject select` chose, if it is still on the map; null if not (said if `showError`).
+    GameObject selectedGameObject(Flag!"showError" showError)
+    {
+        return dmangos.world.gm.world.selectedGameObject(typedBy, showError);
     }
 
     /// The time the command runs, in Unix seconds.
@@ -366,7 +390,7 @@ package(dmangos.world):
             targetCreature = typedBy.selectedCreature(Yes.showError);
             return targetCreature !is null ? Read.ok : Read.answered;
         case Target.gameObject: // ("Select a game object first.")
-            targetObject = selectedGameObject(typedBy, Yes.showError);
+            targetObject = selectedGameObject(Yes.showError);
             return targetObject !is null ? Read.ok : Read.answered;
         }
     }

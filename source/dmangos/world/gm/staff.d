@@ -300,7 +300,7 @@ Result handleGetSkillsInfoCommand(GmCall gm)
 Result handleRemoveSkillCommand(GmCall gm, uint skill)
 {
     gm.info(format!"Removing skill line %d"(skill));
-    auto target = gm.self.selectedCharacter(Yes.showError);
+    auto target = gm.selectedPlayer(Yes.showError);
     if (target is null || target.state.skillValue(skill)[1] == 0)
     {
         gm.fail(format!"Player doesn't have skill line %d"(skill));

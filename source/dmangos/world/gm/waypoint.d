@@ -29,7 +29,7 @@ enum uint maxWaypointPoint = 0xFF_FFFF;
 /// after a message otherwise.
 Creature waypointTarget(GmCall gm)
 {
-    auto creature = gm.self.selectedCreature(Yes.showError);
+    auto creature = gm.selectedCreature(Yes.showError);
     if (creature is null)
         return null;
     const guid = creature.spawn.guid;

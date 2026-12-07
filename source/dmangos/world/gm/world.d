@@ -60,7 +60,8 @@ Result handleSaveAllCommand(GmCall gm, PlayerDirectory players)
 /// The game object selected, if it is still on the map; null (after a message if `showError`) if not.
 GameObject selectedGameObject(Character gm, Flag!"showError" showError)
 {
-    auto go = gm.selectedGo ? cast(GameObject) gm.map.findObject(gm.selectedGo) : null;
+    const chosen = gm.gmState.selectedObject;
+    auto go = chosen ? cast(GameObject) gm.map.findObject(chosen) : null;
     if (go is null && showError)
         gm.redSystemMessage("Select a game object first.");
     return go;
@@ -194,7 +195,7 @@ Result handleGameObjectSelectCommand(GmCall gm, string mode = null)
     if (mode.length && mode[0] == '1' && seen.length)
     {
         // The one after the selected (or the first): `.gobject select 1` steps through them.
-        auto current = gm.self.selectedGameObject(No.showError);
+        auto current = gm.selectedGameObject(No.showError);
         const index = seen.countUntil!(go => go is current);
         if (current is null)
             chosen = seen[0];
@@ -219,7 +220,7 @@ Result handleGameObjectSelectCommand(GmCall gm, string mode = null)
         gm.fail("No inrange GameObject found.");
         return Result.done;
     }
-    gm.self.selectedGo = chosen.guid;
+    gm.kept.selectedObject = chosen.guid;
     gm.ok(format!"Selected GameObject [ %s ] which is %.3f meters away from you."(
         chosen.template_.name, gm.distanceToObject(chosen)));
     return Result.done;
@@ -405,7 +406,7 @@ Result handleGameObjectDeleteCommand(GmCall gm)
         return Result.done;
     }
     gm.log(format!"deleted gameobject %s, entry %u"(go.template_.name, go.spawn.entry));
-    gm.self.selectedGo = 0;
+    gm.kept.selectedObject = 0;
     return Result.done;
 }
 
@@ -470,7 +471,7 @@ Result handleGameObjectMoveCommand(GmCall gm)
     changed.z = at.z;
     changed.orientation = at.orientation;
     if (auto moved = gm.self.context.spawnEditor.respawnGameObjectAs(gm.map, go, changed))
-        gm.self.selectedGo = moved.guid;
+        gm.kept.selectedObject = moved.guid;
     else
         gm.fail("Could not move the game object.");
     return Result.done;
@@ -507,7 +508,7 @@ Result handleGameObjectRotateCommand(GmCall gm, string axis = null, float degree
         return Result.done;
     }
     if (auto rotated = gm.self.context.spawnEditor.respawnGameObjectAs(gm.map, go, changed))
-        gm.self.selectedGo = rotated.guid;
+        gm.kept.selectedObject = rotated.guid;
     else
         gm.fail("Could not rotate the game object.");
     return Result.done;
@@ -582,7 +583,7 @@ void npcWalkTo(GmCall gm, Creature creature, Position at)
 /// `.character resetreputation`: every standing of the selected player back to its start.
 Result handleResetReputationCommand(GmCall gm)
 {
-    auto target = gm.self.selectedCharacter(No.showError);
+    auto target = gm.selectedPlayer(No.showError);
     if (target is null)
     {
         gm.fail("Select a player or yourself first.");
@@ -636,8 +637,8 @@ Result handleMountCommand(GmCall gm, uint modelId = 0)
         gm.fail("No model specified");
         return Result.done;
     }
-    auto target = gm.self.selectedCharacter(No.showError);
-    auto creature = target is null ? gm.self.selectedCreature(No.showError) : null;
+    auto target = gm.selectedPlayer(No.showError);
+    auto creature = target is null ? gm.selectedCreature(No.showError) : null;
     if (target is null && creature is null)
     {
         gm.fail("No target found.");
@@ -738,9 +739,9 @@ Result handleReviveByNameCommand(GmCall gm, PlayerDirectory players, Rest name =
 /// The cast commands' target: the selected player, else the selected creature; null after a message.
 Object castTarget(GmCall gm)
 {
-    if (auto character = gm.self.selectedCharacter(No.showError))
+    if (auto character = gm.selectedPlayer(No.showError))
         return character;
-    if (auto creature = gm.self.selectedCreature(No.showError))
+    if (auto creature = gm.selectedCreature(No.showError))
         return creature;
     gm.fail("Must select a char or creature.");
     return null;
@@ -892,7 +893,7 @@ Result handleGuildCreateCommand(GmCall gm, Guilds guilds, Rest name = Rest.init)
 /// `.invincible`: creatures leave the selected player (or the GM) alone, or no longer.
 Result handleInvincibleCommand(GmCall gm)
 {
-    auto target = gm.self.selectedCharacter(Yes.showError);
+    auto target = gm.selectedPlayer(Yes.showError);
     if (target is null)
     {
         gm.fail("Select a player or yourself first.");
@@ -928,14 +929,14 @@ Result handleNpcFlagCommand(GmCall gm, uint flags)
 /// `.npc say` and `.npc yell`: the selected creature (or player) says it.
 bool monsterChat(GmCall gm, string text, bool yell)
 {
-    if (auto creature = gm.self.selectedCreature(No.showError))
+    if (auto creature = gm.selectedCreature(No.showError))
     {
         const range = yell ? gm.settings.listenRangeYell : gm.settings.listenRangeSay;
         const type = yell ? ChatType.CHAT_MSG_MONSTER_YELL : ChatType.CHAT_MSG_MONSTER_SAY;
         gm.map.sendInRange(creature.position, range, monsterChatPacket(type, creature.guid, creature.template_.name, text));
         return true;
     }
-    if (auto speaker = gm.self.selectedCharacter(No.showError))
+    if (auto speaker = gm.selectedPlayer(No.showError))
     {
         speaker.map.sendToWatchers(speaker, chatPacket(yell ? ChatType.CHAT_MSG_YELL : ChatType.CHAT_MSG_SAY,
             Language.LANG_UNIVERSAL, speaker.state.guid, text), Yes.includeSelf);

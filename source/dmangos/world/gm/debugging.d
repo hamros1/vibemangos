@@ -125,12 +125,12 @@ auto joinedBattleground(GmCall gm)
 // -----------------------------------------------------------------------
 
 /// `.debug aimove`: the selected creature walks to a point on this map.
+@needs(Target.creature)
 Result handleAiMoveCommand(GmCall gm, float x, float y, float z)
 {
     if (!gm.clientData.isValidMapCoord(gm.map.id, x, y, z))
         return Result.syntax;
-    if (auto creature = gm.self.selectedCreature(Yes.showError))
-        gm.npcWalkTo(creature, Position(x, y, z));
+    gm.npcWalkTo(gm.creature, Position(x, y, z));
     return Result.done;
 }
 
@@ -268,7 +268,7 @@ Result handleCollisionTestLineOfSightCommand(GmCall gm)
 {
     const guid = gm.self.state.values.get!UNIT_FIELD_TARGET;
     Position at;
-    if (auto creature = gm.self.selectedCreature(No.showError))
+    if (auto creature = gm.selectedCreature(No.showError))
         at = creature.position;
     else if (auto who = guid ? gm.map.find(guid) : null)
         at = who.state.position;
@@ -309,10 +309,10 @@ Result handleSendItemPushResultCommand(GmCall gm, uint itemId, uint count = 0, u
 }
 
 /// `.debug face`: the creature's facing, in degrees, changed here only (the clients are not told).
+@needs(Target.creature)
 Result handleFaceCommand(GmCall gm, uint degrees = 0)
 {
-    if (auto creature = gm.self.selectedCreature(Yes.showError))
-        creature.movement.position.orientation = degrees / (360 / 6.28f);
+    gm.creature.movement.position.orientation = degrees / (360 / 6.28f);
     return Result.done;
 }
 

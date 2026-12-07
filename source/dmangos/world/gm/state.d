@@ -19,6 +19,8 @@ struct GmState
 
     uint formationLeader;         /// the spawn `.npc formation-add` links followers to
 
+    ulong selectedObject;         /// the game object `.gobject select` chose; 0: none
+
     // `.debug ai-test` (`dmangos.world.gm.content`).
     ulong testingCreature;        /// the creature under test
     SpellListEntry[] testSpells;  /// its combat spells

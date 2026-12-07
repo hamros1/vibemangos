@@ -27,7 +27,7 @@ import dmangos.protocol.worldstate : notification;
 /// The selected creature if it is a saved spawn; null after a message otherwise.
 Creature selectedSavedSpawn(GmCall gm)
 {
-    auto creature = gm.self.selectedCreature(Yes.showError);
+    auto creature = gm.selectedCreature(Yes.showError);
     if (creature !is null && (!creature.spawnId || creature.spawnId >= temporaryCounterStart
         || creature.petOwner))
     {
@@ -393,7 +393,7 @@ Result handleDebugScriptCommand(GmCall gm)
     }
 
     bool any;
-    if (auto creature = gm.self.selectedCreature(No.showError))
+    if (auto creature = gm.selectedCreature(No.showError))
     {
         if (const lines = creature.ai.inspectScript())
         {

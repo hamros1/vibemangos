@@ -93,7 +93,7 @@ Result handleRemovePetSpellCommand(GmCall gm, uint spell)
 /// The selected player's pet learns (`teach`) or forgets a spell.
 bool petSpellCommand(GmCall gm, uint spell, bool teach)
 {
-    auto target = gm.self.selectedCharacter(No.showError);
+    auto target = gm.selectedPlayer(No.showError);
     if (target is null)
         return false;
     if (target.pets.ownPet is null)
@@ -230,7 +230,7 @@ Result handlePlayerInfoCommand(GmCall gm, PlayerDirectory players, Rest name = R
 {
     if (name.length < 2) // a name has two letters at least
     {
-        if (auto target = gm.self.selectedCharacter(Yes.showError))
+        if (auto target = gm.selectedPlayer(Yes.showError))
             target.asGmTarget.describeTo(gm.sink);
         return Result.done;
     }
@@ -759,7 +759,7 @@ Result handleGlobalPlaySoundCommand(GmCall gm, uint sound)
 Result handleClearCooldownsCommand(GmCall gm)
 {
     const guid = cast(uint) gm.self.state.values.get!UNIT_FIELD_TARGET;
-    auto target = gm.self.selectedCharacter(Yes.showError);
+    auto target = gm.selectedPlayer(Yes.showError);
     if (target is null)
     {
         target = gm.self;
@@ -980,7 +980,7 @@ Result handleCastAllCommand(GmCall gm, WorldData worldData, PlayerDirectory play
 /// `.npc respawn`: the selected corpse gone now, the creature back a second later.
 Result handleCreatureRespawnCommand(GmCall gm)
 {
-    auto corpse = gm.self.selectedCreature(No.showError);
+    auto corpse = gm.selectedCreature(No.showError);
     if (corpse is null || corpse.alive || corpse.spawn.guid == 0)
     {
         gm.fail("You must select a creature's corpse with a valid CreatureSpawn point.");
@@ -1090,7 +1090,7 @@ Result handleAddItemSetCommand(GmCall gm, WorldData worldData, uint setId = 0)
         gm.fail("You must specify a setid.");
         return Result.done;
     }
-    auto target = gm.self.selectedCharacter(Yes.showError);
+    auto target = gm.selectedPlayer(Yes.showError);
     if (target is null)
     {
         gm.fail("Unable to select character.");
@@ -1806,7 +1806,7 @@ private string titled(const(CharTitlesEntry)* title, string name)
 /// `.character settitle <title>` (2.4.3): the selected player knows the title (id or name), and shows it.
 Result handleSetTitleCommand(GmCall gm, Rest text)
 {
-    auto target = gm.self.selectedCharacter(Yes.showError);
+    auto target = gm.selectedPlayer(Yes.showError);
     if (target is null || text.length == 0)
         return (text.length != 0) ? Result.done : Result.syntax;
     auto title = gm.self.titleNamed(text);
@@ -1827,7 +1827,7 @@ Result handleSetTitleCommand(GmCall gm, Rest text)
 /// `.character removetitle <title>` (2.4.3): the selected player no longer knows the title.
 Result handleRemoveTitleCommand(GmCall gm, Rest text)
 {
-    auto target = gm.self.selectedCharacter(Yes.showError);
+    auto target = gm.selectedPlayer(Yes.showError);
     if (target is null || text.length == 0)
         return (text.length != 0) ? Result.done : Result.syntax;
     auto title = gm.self.titleNamed(text);
