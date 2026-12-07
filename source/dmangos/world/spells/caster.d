@@ -456,7 +456,7 @@ struct Caster
      * Its spell `spell` hurt `victim` for `damage` (`periodic`: a tick): its procs and the victim's (a player's proc
      * engine; a pet's, `dmangos.world.creatures.procs`); a creature's script hears of a kill.
      */
-    void damageDealt(const(SpellInfo)* spell, UnitRef victim, bool crit, uint damage, bool periodic)
+    void damageDealt(const(SpellInfo)* spell, UnitRef victim, Flag!"crit" crit, uint damage, Flag!"periodic" periodic)
     {
         final switch (kind)
         {

@@ -170,9 +170,9 @@ package(dmangos.world):
         const src = itemPos(request.srcBag, request.srcSlot), dst = itemPos(request.dstBag, request.dstSlot);
         if (src == dst || request.count == 0)
             return;
-        if (!me.inventory.isValidPos(request.srcBag, request.srcSlot, true))
+        if (!me.inventory.isValidPos(request.srcBag, request.srcSlot, Yes.explicitPos))
             return sendEquipError(InventoryResult.itemNotFound);
-        if (!me.inventory.isValidPos(request.dstBag, request.dstSlot, false)) // may mean "anywhere"
+        if (!me.inventory.isValidPos(request.dstBag, request.dstSlot, No.explicitPos)) // may mean "anywhere"
             return sendEquipError(InventoryResult.itemDoesntGoToSlot);
         sendEquipError(me.inventory.split(src, dst, request.count));
         me.flushInventory();
@@ -241,9 +241,9 @@ package(dmangos.world):
     {
         if (request.srcSlot == request.dstSlot)
             return;
-        if (!me.inventory.isValidPos(inventorySlotBag0, request.srcSlot, true))
+        if (!me.inventory.isValidPos(inventorySlotBag0, request.srcSlot, Yes.explicitPos))
             return sendEquipError(InventoryResult.itemNotFound);
-        if (!me.inventory.isValidPos(inventorySlotBag0, request.dstSlot, true))
+        if (!me.inventory.isValidPos(inventorySlotBag0, request.dstSlot, Yes.explicitPos))
             return sendEquipError(InventoryResult.itemDoesntGoToSlot);
         sendEquipError(me.inventory.swap(itemPos(inventorySlotBag0, request.srcSlot),
             itemPos(inventorySlotBag0, request.dstSlot)));
@@ -257,9 +257,9 @@ package(dmangos.world):
         const src = itemPos(request.srcBag, request.srcSlot), dst = itemPos(request.dstBag, request.dstSlot);
         if (src == dst)
             return;
-        if (!me.inventory.isValidPos(request.srcBag, request.srcSlot, true))
+        if (!me.inventory.isValidPos(request.srcBag, request.srcSlot, Yes.explicitPos))
             return sendEquipError(InventoryResult.itemNotFound);
-        if (!me.inventory.isValidPos(request.dstBag, request.dstSlot, true))
+        if (!me.inventory.isValidPos(request.dstBag, request.dstSlot, Yes.explicitPos))
             return sendEquipError(InventoryResult.itemDoesntGoToSlot);
         sendEquipError(me.inventory.swap(src, dst));
         me.flushInventory();
@@ -376,7 +376,7 @@ package(dmangos.world):
         auto item = me.inventory[request.srcBag, request.srcSlot];
         if (item is null)
             return;
-        if (!me.inventory.isValidPos(request.dstBag, nullSlot, false))
+        if (!me.inventory.isValidPos(request.dstBag, nullSlot, No.explicitPos))
             return sendEquipError(InventoryResult.itemDoesntGoToSlot);
         const src = item.pos;
         if (isEquipmentPos(src) || isBagPos(src))

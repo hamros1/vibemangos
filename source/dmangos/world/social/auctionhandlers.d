@@ -290,11 +290,11 @@ final class Auctioneer
         {
             // The bidder is told, and gets the bid back by mail.
             directory.deliverTo(a.bidder, removedNotification(a));
-            postOffice.auctionMail(a.bidder, a, AuctionMail.cancelledToBidder, a.bid, false);
+            postOffice.auctionMail(a.bidder, a, AuctionMail.cancelledToBidder, a.bid, No.withItem);
         }
         me.state.pay(cut);
         me.flushPlayerChanges();
-        postOffice.auctionMail(me.state.lowGuid, a, AuctionMail.cancelled, 0, true);
+        postOffice.auctionMail(me.state.lowGuid, a, AuctionMail.cancelled, 0, Yes.withItem);
         sendAuctionResult(a.id, AuctionAction.removed, AuctionError.ok);
     }
 

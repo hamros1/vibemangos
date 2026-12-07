@@ -13,6 +13,7 @@ import dmangos.protocol.auction : bidderNotification, ownerNotification;
 import dmangos.protocol.mail : receivedMail;
 import dmangos.world.data.database : MailItem;
 import dmangos.world.social.auctionbot : AuctionBot;
+import std.typecons : Flag, No, Yes;
 
 /// See the module documentation.
 final class PostOffice
@@ -65,7 +66,7 @@ final class PostOffice
      * says what happened; `money`, the auctioned item (handed to the receiver) and a body as given.
      * A note with neither money nor item comes an hour later.
      */
-    void auctionMail(uint receiver, const ref AuctionRecord a, AuctionMail what, uint money, bool withItem,
+    void auctionMail(uint receiver, const ref AuctionRecord a, AuctionMail what, uint money, Flag!"withItem" withItem,
         string body = null)
     {
         static if (!isTbc)
@@ -128,10 +129,10 @@ final class PostOffice
         const house = auctionHouse(a.houseId);
         const cut = house is null ? 0 : a.cut(*house, env.settings.rateAuctionCut);
         players.deliverTo(a.owner, ownerNotification(a, true));
-        auctionMail(a.owner, a, AuctionMail.successful, a.bid + a.deposit - cut, false,
+        auctionMail(a.owner, a, AuctionMail.successful, a.bid + a.deposit - cut, No.withItem,
             format!"%16x:%s:%s:%s:%s"(a.bidder, a.bid, a.buyout, a.deposit, cut));
         players.deliverTo(a.bidder, bidderNotification(a, true));
-        auctionMail(a.bidder, a, AuctionMail.won, 0, true, format!"%16x:%s:%s"(a.owner, a.bid, a.buyout));
+        auctionMail(a.bidder, a, AuctionMail.won, 0, Yes.withItem, format!"%16x:%s:%s"(a.owner, a.bid, a.buyout));
     }
 
     /// An auction expired: nobody bid; the item goes back to the seller.
@@ -140,14 +141,14 @@ final class PostOffice
         import dmangos.world.session.opcodes : Opcode;
 
         players.deliverTo(a.owner, ownerNotification(a, false));
-        auctionMail(a.owner, a, AuctionMail.expired, 0, true);
+        auctionMail(a.owner, a, AuctionMail.expired, 0, Yes.withItem);
     }
 
     /// Outbid: the bid of `old` (the auction as it was) back to its bidder.
     void auctionOutbid(const ref AuctionRecord old)
     {
         announceOutbid(old);
-        auctionMail(old.bidder, old, AuctionMail.outbidded, old.bid, false);
+        auctionMail(old.bidder, old, AuctionMail.outbidded, old.bid, No.withItem);
     }
 
     /// Prepare the same refund before committing it with an automated bid.

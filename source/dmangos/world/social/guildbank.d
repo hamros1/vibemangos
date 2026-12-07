@@ -290,7 +290,7 @@ final class GuildBanking
     {
         import dmangos.protocol.guild : guildBankList;
 
-        deliver(guildBankList(g.bankMoney, 0, slotsLeft(g, m, 0, minutes), tabInfo(g), true, null, false));
+        deliver(guildBankList(g.bankMoney, 0, slotsLeft(g, m, 0, minutes), tabInfo(g), Yes.withTabs, null, No.withSlots));
     }
 
     /// Tab `tab`'s items as the bank list shows them.
@@ -340,7 +340,7 @@ final class GuildBanking
         if (tab >= g.bankTabs.length || m.rank >= g.ranks.length
             || (m.rank != GuildRank.master && !(g.ranks[m.rank].tabRights[tab] & bankViewTab)))
             return;
-        deliver(guildBankList(g.bankMoney, tab, slotsLeft(g, m, tab, minutes), null, false, slotViews(g, tab), true));
+        deliver(guildBankList(g.bankMoney, tab, slotsLeft(g, m, tab, minutes), null, No.withTabs, slotViews(g, tab), Yes.withSlots));
     }
 
     /// The bank's gold, to every member online (`DisplayGuildBankMoneyUpdate`).
@@ -348,7 +348,7 @@ final class GuildBanking
     {
         import dmangos.protocol.guild : guildBankList;
 
-        guild.guildBroadcast(g, guildBankList(g.bankMoney, 0, slotsLeft(g, m, 0, minutes), null, false, null, false));
+        guild.guildBroadcast(g, guildBankList(g.bankMoney, 0, slotsLeft(g, m, 0, minutes), null, No.withTabs, null, No.withSlots));
     }
 
     @Handles(Opcode.MSG_GUILD_PERMISSIONS, WorldState.inWorld)

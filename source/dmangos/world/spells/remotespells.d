@@ -1600,7 +1600,7 @@ final class RemoteSpells
                 if (!target)
                     if (auto copy = cast(Replica) map_.findObject(message.target))
                         target = UnitRef.observed(copy, map_);
-                caster.damageDealt(spell, target, false, message.damage, true);
+                caster.damageDealt(spell, target, No.crit, message.damage, Yes.periodic);
             }
             break;
         case AuraType.periodicManaLeech:

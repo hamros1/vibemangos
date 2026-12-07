@@ -964,7 +964,7 @@ final class Inventory
     }
 
     /// Whether the position can exist; without `explicitPos`, "anywhere" may be meant.
-    bool isValidPos(ubyte bag, ubyte slot, bool explicitPos) const
+    bool isValidPos(ubyte bag, ubyte slot, Flag!"explicitPos" explicitPos) const
     {
         if (bag == nullBag && !explicitPos)
             return true;

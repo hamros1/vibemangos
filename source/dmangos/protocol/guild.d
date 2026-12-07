@@ -12,6 +12,7 @@ import dmangos.world.social.guild : GuildCommand, GuildError, GuildEvent, maxRan
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.data.database : GuildBankEventRecord, GuildEventRecord;
+import std.typecons : Flag;
 
 /// `SMSG_GUILD_COMMAND_RESULT`: `command` on `text` came to `result`.
 Packet guildCommandResult(GuildCommand command, string text, GuildError result)
@@ -516,8 +517,8 @@ struct GuildBankSlotView
  * `SMSG_GUILD_BANK_LIST`: the bank's gold, tab `tab`, the items the player may take from it today; the tabs' names and
  * icons (`tabs` non-null); its 98 slots (`slots` non-null), each empty unless listed.
  */
-Packet guildBankList(ulong money, ubyte tab, uint slotsLeft, const(string[2])[] tabs, bool withTabs,
-    const(GuildBankSlotView)[] slots, bool withSlots)
+Packet guildBankList(ulong money, ubyte tab, uint slotsLeft, const(string[2])[] tabs, Flag!"withTabs" withTabs,
+    const(GuildBankSlotView)[] slots, Flag!"withSlots" withSlots)
 {
     ByteWriter w;
     w.put(money);

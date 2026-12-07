@@ -249,7 +249,7 @@ uint spellDamage(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uin
         blow.threat = caster.threatFactor(spell); // (`SPELLMOD_THREAT`: Shadow Affinity)
         dealDamage(caster.unit, victim, damage, blow);
     }
-    caster.damageDealt(spell, victim, crit, damage, how.periodic);
+    caster.damageDealt(spell, victim, crit ? Yes.crit : No.crit, damage, how.periodic ? Yes.periodic : No.periodic);
     return damage;
 }
 

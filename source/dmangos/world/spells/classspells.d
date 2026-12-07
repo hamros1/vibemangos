@@ -335,7 +335,7 @@ final class ClassRules
      * `Unit::ModifyAuraState`: `state` on or off. As one goes, so do the auras that needed it (their spell's
      * `CasterAuraState`).
      */
-    package(dmangos.world) void modifyAuraState(AuraState state, bool on)
+    package(dmangos.world) void modifyAuraState(AuraState state, Flag!"on" on)
     {
         const before = me.state.values.get!UNIT_FIELD_AURASTATE, after = withAuraState(before, state, on);
         if (before == after)
@@ -373,7 +373,7 @@ final class ClassRules
 
     private void startReactive(ReactiveKind kind)
     {
-        modifyAuraState(reactiveState(kind), true);
+        modifyAuraState(reactiveState(kind), Yes.on);
         reactiveLeft[kind] = reactiveTime;
     }
 
@@ -419,17 +419,17 @@ final class ClassRules
             final switch (cast(ReactiveKind) kind)
             {
             case ReactiveKind.defense:
-                modifyAuraState(AuraState.defense, false);
+                modifyAuraState(AuraState.defense, No.on);
                 break;
             case ReactiveKind.hunterParry:
-                modifyAuraState(AuraState.hunterParry, false);
+                modifyAuraState(AuraState.hunterParry, No.on);
                 break;
             case ReactiveKind.overpower:
                 if (me.state.classId == PlayerClass.warrior)
                     me.spells.combo.clear();
                 break;
             case ReactiveKind.crit, ReactiveKind.hunterCrit:
-                modifyAuraState(reactiveState(cast(ReactiveKind) kind), false);
+                modifyAuraState(reactiveState(cast(ReactiveKind) kind), No.on);
                 break;
             }
         }
@@ -1565,13 +1565,13 @@ final class ClassRules
         // Victory Rush, while Victorious is on: "within 20 sec after you kill an enemy that yields experience or honor"
         enum uint victorious = 32216;
         if (aura.spell.id == victorious)
-            modifyAuraState(AuraState.victoryRush, apply);
+            modifyAuraState(AuraState.victoryRush, apply ? Yes.on : No.on);
         if (!isSeal(aura.spell) || aura.caster != me.state.guid)
             return;
         if (apply)
-            modifyAuraState(AuraState.judgement, true);
+            modifyAuraState(AuraState.judgement, Yes.on);
         else if (!me.state.auras.list.canFind!(a => a !is aura && isSeal(a.spell)))
-            modifyAuraState(AuraState.judgement, false);
+            modifyAuraState(AuraState.judgement, No.on);
     }
 
     /// An aura of this player's went on `target`: the auras it replaces there go (a sting, a curse).

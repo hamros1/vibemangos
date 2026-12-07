@@ -515,7 +515,7 @@ void periodicTick(ref Caster caster, UnitRef victim, Aura aura, size_t i)
             blow.threat = caster.threatFactor(aura.spell);
             dealDamage(caster.unit, victim, damage, blow);
         }
-        caster.damageDealt(aura.spell, victim, false, damage, true); // Nightfall, Vampiric Embrace
+        caster.damageDealt(aura.spell, victim, No.crit, damage, Yes.periodic); // Nightfall, Vampiric Embrace
         break;
     case AuraType.periodicManaLeech:
         return manaLeechTick(caster, victim, aura, i, amount);
@@ -585,7 +585,7 @@ void leechTick(ref Caster caster, UnitRef victim, Aura aura, size_t i, uint dama
     if (caster.alive)
         spellHeal(caster, aura.spell, caster.unit, cast(int)(dealt * caster.spellMod(SpellModOp.multipleValue, aura.spell,
             factor)), SpellHeal(true));
-    caster.damageDealt(aura.spell, victim, false, damage, true); // a tick as any damage over time's: Nightfall
+    caster.damageDealt(aura.spell, victim, No.crit, damage, Yes.periodic); // a tick as any damage over time's: Nightfall
 }
 
 /**
