@@ -23,8 +23,8 @@
  */
 module dmangos.world.creatures.dbscripts;
 
+import std.typecons : Flag, No, Yes;
 import dmangos.world.spells.ids;
-
 import dmangos.mysql : MySqlConnection;
 import dmangos.world.character : Character;
 import dmangos.world.creatures.creature : Creature;
@@ -2617,7 +2617,7 @@ mixin template DbScriptRunner()
         case ScriptCommand.createItem:
             if (step.datalong)
                 afterCommitOrNow(call.planned, () {
-                    who.gmActions.giveItem(step.datalong, step.datalong2 ? step.datalong2 : 1, true);
+                    who.gmActions.giveItem(step.datalong, step.datalong2 ? step.datalong2 : 1, Yes.received);
                 });
             return;
         default: // sendTaxiPath

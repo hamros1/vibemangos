@@ -1,6 +1,8 @@
 /// Test the event with the installed world database and the client's actual gossip/menu packets.
 module dmangos.world.tests.realscourge;
 
+import std.typecons : Flag, No, Yes;
+
 version(unittest):
 import core.time : msecs;
 import std.format : format;
@@ -94,10 +96,10 @@ unittest
             auto cultist = near(site.position,16230);
             assert(cultist !is null);
             move(cultist.position);
-            assert(me.gmActions.giveItem(22484,7,true,false));
+            assert(me.gmActions.giveItem(22484,7,Yes.received,No.created));
             gossip(cultist);
             assert(me.state.inventory.count(22484) == 7 && cultist.alive);
-            assert(me.gmActions.giveItem(22484,1,true,false));
+            assert(me.gmActions.giveItem(22484,1,Yes.received,No.created));
             gossip(cultist);
             step(400);
             auto boss = near(site.position,16143, 25);

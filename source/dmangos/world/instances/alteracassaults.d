@@ -1,6 +1,8 @@
 /** Alterac Valley's stables, quartermasters and assault orders. Each copy owns its supplies and troops. */
 module dmangos.world.instances.alteracassaults;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.world.instances.alterac;
 import dmangos.world.instances.battleground : Battleground;
 import dmangos.world.character : Character;
@@ -161,7 +163,7 @@ mixin template ValleyAssaults()
             break;
         case ValleyOrder.collectOrders:
             if (ensureGroundCommander(copy, side))
-                who.gmActions.giveItem(orderItems[side], 1, true, false);
+                who.gmActions.giveItem(orderItems[side], 1, Yes.received, No.created);
             break;
         case ValleyOrder.cavalry:
             if (deploy(copy, side, Column.cavalry, npc.position))

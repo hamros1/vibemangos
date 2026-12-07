@@ -234,7 +234,7 @@ private void createItemEffect(ref Caster caster, const(SpellInfo)* spell, size_t
         p.enchanting.craft(spell.id, spell.itemType[i], value, p.gmActions); // "You create", and a chance to learn from it
     else if (auto other = map.unit(target))
         if (other.kind == UnitKind.player)
-            other.session.gmActions.giveItem(spell.itemType[i], value > 0 ? value : 1, true, true, creator: target);
+            other.session.gmActions.giveItem(spell.itemType[i], value > 0 ? value : 1, Yes.received, Yes.created, creator: target);
 }
 
 /// 2.4.3's and 3.3.5a's effects of `applyEffect` (none of 1.12's spells has them): a forced cast, the group's kill

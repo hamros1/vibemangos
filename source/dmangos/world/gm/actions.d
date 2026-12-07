@@ -7,6 +7,8 @@
  */
 module dmangos.world.gm.actions;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.clientversion : isWotlk;
 import dmangos.protocol.movement : MoveOrder, movementOrder;
 import dmangos.protocol.packet : Packet;
@@ -131,8 +133,8 @@ package(dmangos.world):
      * limit and the room allow. Returns how many were given. The client's line (`SMSG_ITEM_PUSH_RESULT`) is a
      * GM's gift by default ("You create"); a quest's item is `received` and not `created`, a spell's both.
      */
-    package(dmangos.world) uint giveItem(uint entry, uint count, bool received = false, bool created = true, bool showInChat = true,
-        ulong creator = 0)
+    package(dmangos.world) uint giveItem(uint entry, uint count, Flag!"received" received = No.received,
+        Flag!"created" created = Yes.created, Flag!"showInChat" showInChat = Yes.showInChat, ulong creator = 0)
     {
         import dmangos.world.character.inventory : InventoryResult, ItemPosCount;
         import dmangos.world.core.defines : nullBag, nullSlot;

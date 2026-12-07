@@ -86,7 +86,7 @@ vmap/maptree.d 3
 vmap/model.d 1
 world/character/achievements.d 5
 world/character/death.d 8
-world/character/enchanting.d 4
+world/character/enchanting.d 2
 world/character/environment.d 5
 world/character/inventory.d 62
 world/character/itemhandlers.d 29
@@ -98,7 +98,7 @@ world/character/package.d 1
 world/character/player.d 1
 world/character/playercreate.d 4
 world/character/professions.d 6
-world/character/questhandlers.d 42
+world/character/questhandlers.d 34
 world/character/reputation.d 9
 world/character/reputationhandlers.d 6
 world/character/spellbook.d 4
@@ -118,7 +118,7 @@ world/combat/duelhandlers.d 6
 world/combat/honor.d 8
 world/combat/package.d 2
 world/combat/pvp.d 8
-world/combat/unit.d 6
+world/combat/unit.d 2
 world/core/context.d 17
 world/core/map.d 23
 world/core/sessions.d 1
@@ -127,7 +127,7 @@ world/core/writebehind.d 3
 world/creatures/ai.d 17
 world/creatures/casting.d 30
 world/creatures/creature.d 9
-world/creatures/dbscripts.d 13
+world/creatures/dbscripts.d 12
 world/creatures/deaths.d 6
 world/creatures/eventai.d 8
 world/creatures/factory.d 1
@@ -167,8 +167,8 @@ world/gm/staff.d 4
 world/gm/ticket.d 3
 world/gm/world.d 4
 world/instances/alterac.d 3
-world/instances/alteracair.d 7
-world/instances/alteracassaults.d 3
+world/instances/alteracair.d 5
+world/instances/alteracassaults.d 1
 world/instances/battleground.d 19
 world/instances/bgqueue.d 29
 world/instances/dungeons.d 15
@@ -185,7 +185,7 @@ world/objects/traps.d 2
 world/session/charscreen.d 10
 world/session/inworld.d 15
 world/session/package.d 5
-world/session/scripthost.d 3
+world/session/scripthost.d 1
 world/social/arenahandlers.d 3
 world/social/auctionhandlers.d 3
 world/social/channel.d 2
@@ -211,7 +211,7 @@ world/spells/classspells.d 12
 world/spells/crowdcontrol.d 8
 world/spells/damage.d 12
 world/spells/effecthandlers.d 11
-world/spells/effects.d 9
+world/spells/effects.d 7
 world/spells/fishing.d 1
 world/spells/package.d 2
 world/spells/persistentareas.d 2

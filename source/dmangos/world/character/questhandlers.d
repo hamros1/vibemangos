@@ -880,7 +880,7 @@ package(dmangos.world):
             q.timer = sharedDeadline ? sharedDeadline : env.unixTime + quest.limitTime;
         setSlot(slot, quest.id, cast(uint) q.timer);
         if (quest.srcItemId && me.state.inventory.count(quest.srcItemId) == 0)
-            me.gmActions.giveItem(quest.srcItemId, quest.srcItemCount ? quest.srcItemCount : 1, true, false); // "You receive"
+            me.gmActions.giveItem(quest.srcItemId, quest.srcItemCount ? quest.srcItemCount : 1, Yes.received, No.created); // "You receive"
         foreach (i; 0 .. questObjectives)
             if (quest.reqItemId[i])
             {
@@ -1157,12 +1157,12 @@ package(dmangos.world):
             if (quest.reqItemId[i])
                 me.state.inventory.destroyCount(quest.reqItemId[i], quest.reqItemCount[i]);
         if (quest.rewChoiceCount && quest.rewChoiceItemId[reward])
-            me.gmActions.giveItem(quest.rewChoiceItemId[reward], quest.rewChoiceItemCount[reward], true, false, false);
+            me.gmActions.giveItem(quest.rewChoiceItemId[reward], quest.rewChoiceItemCount[reward], Yes.received, No.created, No.showInChat);
         // Received from the quest, not made, and no chat line of its own: the reward window lists them
         // (CMaNGOS `RewardQuest`).
         foreach (i; 0 .. questRewards)
             if (quest.rewItemId[i])
-                me.gmActions.giveItem(quest.rewItemId[i], quest.rewItemCount[i], true, false, false);
+                me.gmActions.giveItem(quest.rewItemId[i], quest.rewItemCount[i], Yes.received, No.created, No.showInChat);
         const slot = questSlot(quest.id);
         if (slot < maxQuestLogSize)
             setSlot(slot, 0);

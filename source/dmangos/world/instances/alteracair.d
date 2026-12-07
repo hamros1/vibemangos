@@ -169,7 +169,7 @@ mixin template ValleyAir()
                 who.currentMap.wake(npc.guid);
                 break;
             case ValleyOrder.beacon:
-                if (who.gmActions.giveItem(wing.item, 1, true, false))
+                if (who.gmActions.giveItem(wing.item, 1, Yes.received, No.created))
                     r.nextBeacon = 30.minutes;
                 break;
             case ValleyOrder.sortie:

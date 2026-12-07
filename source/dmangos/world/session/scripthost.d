@@ -189,7 +189,7 @@ final class ScriptHooks
     {
         if (me.state is null || count == 0)
             return 0;
-        return me.gmActions.giveItem(entry, count, true, false); // received, not created: as a quest's (design audit B10)
+        return me.gmActions.giveItem(entry, count, Yes.received, No.created); // received, not created: as a quest's (design audit B10)
     }
 
     /// Where this player stands with `quest` (`UnitRef.questStatusOf`).

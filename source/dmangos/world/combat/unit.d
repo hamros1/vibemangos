@@ -14,6 +14,8 @@
  */
 module dmangos.world.combat.unit;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.world.spells.auras : Aura, AuraSet, makeAura;
 import dmangos.world.combat : Fighter, MeleeDamage, MeleeHitOutcome, VictimState;
 import dmangos.world.creatures.creature : Creature;
@@ -856,7 +858,7 @@ package(dmangos.world) void playerDeathAuras(Character victim, Map map)
                     continue;
                 shardGiven[aura.caster] = true;
             }
-            caster.gmActions.giveItem(item, aura.amount[i], true, true);
+            caster.gmActions.giveItem(item, aura.amount[i], Yes.received, Yes.created);
         }
         if ((aura.spell.casting.procFlags & ProcFlag.kill) && aura.has(AuraType.procTriggerSpell)
                 && caster.state.alive)
@@ -912,6 +914,6 @@ private void deathItems(Creature creature, Map map)
                     continue;
                 shardGiven[aura.caster] = true;
             }
-            caster.gmActions.giveItem(item, aura.amount[i], true, true);
+            caster.gmActions.giveItem(item, aura.amount[i], Yes.received, Yes.created);
         }
 }

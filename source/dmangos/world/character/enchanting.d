@@ -383,7 +383,7 @@ final class Enchanting
     /// teach a discovery, and its skill may rise.
     package(dmangos.world) void craft(uint spell, uint item, int value, GmActions actions)
     {
-        if (!actions.giveItem(item, craftedCount(spell, value), true, true, creator: me.state.guid))
+        if (!actions.giveItem(item, craftedCount(spell, value), Yes.received, Yes.created, creator: me.state.guid))
             return;
         if (const recipe = discovered(spell))
             me.spellbook.learn(recipe);
