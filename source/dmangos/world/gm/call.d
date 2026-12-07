@@ -530,10 +530,11 @@ struct GmServices
     import dmangos.world.gm.ticketdesk : TicketDesk;
     import dmangos.world.core.context : WorldContext;
     import dmangos.cluster.services : ServiceHost;
+    import dmangos.world.social.postoffice : PostOffice;
 
     /// The types given.
     alias Types = AliasSeq!(EventCalendar, Groups, Guilds, IdSource, LoginDatabase, PlayerDirectory, RemotePlayers,
-        ServiceHost, Sessions, SpawnEditor, TicketDesk, WorldContext, WorldData, WorldDatabase);
+        PostOffice, ServiceHost, Sessions, SpawnEditor, TicketDesk, WorldContext, WorldData, WorldDatabase);
 
     /// The service of type `T` for a command typed by `typedBy`.
     static T get(T)(Character typedBy)
@@ -562,6 +563,8 @@ struct GmServices
             return typedBy.context.remotePlayers;
         else static if (is(T == TicketDesk))
             return typedBy.ticketDesk;
+        else static if (is(T == PostOffice)) // the realm's letters: posted, delivered, returned
+            return typedBy.context.postOffice;
         else static if (is(T == ServiceHost)) // the realm's services, wherever each runs (the queues, the invasion)
             return typedBy.services;
         else static if (is(T == WorldContext)) // the whole world: instance resets, the configuration, a shutdown

@@ -32,7 +32,7 @@ world/events/weatherservice.d 5 clock online services unixTime worldData | wirin
 world/events/worldpvp.d 6 existingMap map onlinePlayers services startScript worldPvpSpawnsChanged
 world/gm/actions.d 2 templateLetter toEveryone
 world/gm/admin.d 8 accounts config configPath creationSettings respawnSoon sessions settleWrites shutdown
-world/gm/call.d 3 guilds remotePlayers sessions
+world/gm/call.d 4 guilds postOffice remotePlayers sessions
 world/gm/help.d 1 startTime
 world/gm/instance.d 6 clock cluster config dungeons instanceState onlinePlayers
 world/gm/spawnediting.d 9 cluster creatureFactory deadCreatures fleet gameObjectSpawnIndex indexSpawns objectFactory objectRespawns spawnIndex

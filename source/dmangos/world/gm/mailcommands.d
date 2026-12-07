@@ -14,6 +14,7 @@ import dmangos.world.data.database : MailRecord, WorldDatabase;
 import dmangos.world.gm.call;
 import dmangos.world.gm.commands;
 import dmangos.world.data.database : MailItem;
+import dmangos.world.social.postoffice : PostOffice;
 
 /// A letter from the game master to `receiver`, with `body` (if any), sent now.
 private MailRecord letter(GmCall gm, IdSource ids, WorldDatabase database, uint receiver, string subject,
@@ -32,12 +33,13 @@ private MailRecord letter(GmCall gm, IdSource ids, WorldDatabase database, uint 
 }
 
 /// `.send mail <player> <text>`: a letter to a character.
-Result handleSendMailCommand(GmCall gm, IdSource ids, WorldDatabase database, NamedCharacter to, Rest text)
+Result handleSendMailCommand(GmCall gm, IdSource ids, WorldDatabase database, PostOffice post,
+    NamedCharacter to, Rest text)
 {
     if (text.length == 0)
         return Result.syntax;
     auto mail = letter(gm, ids, database, to.lowGuid, text.length > 60 ? text[0 .. 60] : text, text);
-    gm.self.mailbox.postMail(mail, 0);
+    post.postMail(mail, 0);
     gm.ok(format!"Mail sent to %s."(to.name));
     gm.log(format!"mailed %s: %s"(to.name, text));
     return Result.done;
@@ -45,7 +47,7 @@ Result handleSendMailCommand(GmCall gm, IdSource ids, WorldDatabase database, Na
 
 /// `.send items <player> <item> [count]`: items mailed to a character, a stack a letter. The item is its entry or
 /// its link.
-Result handleSendItemsCommand(GmCall gm, IdSource ids, WorldDatabase database, NamedCharacter to,
+Result handleSendItemsCommand(GmCall gm, IdSource ids, WorldDatabase database, PostOffice post, NamedCharacter to,
     ItemEntry item, uint count = 1)
 {
     import dmangos.world.character.inventory : Item;
@@ -64,7 +66,7 @@ Result handleSendItemsCommand(GmCall gm, IdSource ids, WorldDatabase database, N
         database.saveLooseItem(record, to.lowGuid);
         auto mail = letter(gm, ids, database, to.lowGuid, proto.details.name, "");
         mail.items ~= MailItem(record.guid, record.entry);
-        gm.self.mailbox.postMail(mail, 0);
+        post.postMail(mail, 0);
         left -= here;
         ++letters;
     }
@@ -74,13 +76,14 @@ Result handleSendItemsCommand(GmCall gm, IdSource ids, WorldDatabase database, N
 }
 
 /// `.send money <player> <copper>`: money mailed to a character.
-Result handleSendMoneyCommand(GmCall gm, IdSource ids, WorldDatabase database, NamedCharacter to, uint copper)
+Result handleSendMoneyCommand(GmCall gm, IdSource ids, WorldDatabase database, PostOffice post,
+    NamedCharacter to, uint copper)
 {
     if (copper == 0)
         return Result.syntax;
     auto mail = letter(gm, ids, database, to.lowGuid, "Money", "");
     mail.money = copper;
-    gm.self.mailbox.postMail(mail, 0);
+    post.postMail(mail, 0);
     gm.ok(format!"Mailed %s copper to %s."(copper, to.name));
     gm.log(format!"mailed %s copper to %s"(copper, to.name));
     return Result.done;

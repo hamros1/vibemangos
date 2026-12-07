@@ -7,7 +7,7 @@ world/gm/content.d 0 5
 world/gm/debugging.d 0 22
 world/gm/help.d 0 7
 world/gm/instance.d 0 10
-world/gm/mailcommands.d 0 4
+world/gm/mailcommands.d 0 1
 world/gm/npcediting.d 0 1
 world/gm/quest.d 0 3
 world/gm/staff.d 0 8
