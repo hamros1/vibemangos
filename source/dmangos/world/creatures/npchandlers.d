@@ -912,11 +912,12 @@ package(dmangos.world):
             return;
         if (trainerSpellState(*found, trainerRequiredLevel(*found, fitLevel)) != TrainerSpellState.green)
             return;
-        const money = me.state.values.get!PLAYER_FIELD_COINAGE;
-        const cost = cast(uint) floor(found.cost * me.reputations.reputationPriceDiscount(trainer.npcValues.factionTemplate));
-        if (money < cost)
+        import dmangos.world.core.money : Copper;
+
+        const cost = Copper(cast(uint) floor(found.cost * me.reputations.reputationPriceDiscount(trainer.npcValues.factionTemplate)));
+        if (!me.state.canAfford(cost))
             return;
-        me.state.values.set!PLAYER_FIELD_COINAGE(money - cost);
+        me.state.pay(cost);
         me.send(ServerPlaySpellVisual(trainer.guid, 0xB3));      // on the trainer
         me.send(ServerPlaySpellImpact(me.state.guid, 0x016A));     // on the player
         me.send(ServerTrainerBuySucceeded(trainer.guid, request.spell));

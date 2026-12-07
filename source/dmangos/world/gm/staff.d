@@ -25,7 +25,8 @@ import dmangos.world.gm.targets : GmRemoteOp;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.core.names : normalizedName;
 import dmangos.world.character.player : PlayerFlags;
-import dmangos.world.objects.updatefields : PLAYER_FIELD_COINAGE, UNIT_NPC_EMOTESTATE;
+import dmangos.world.objects.updatefields : UNIT_NPC_EMOTESTATE;
+import dmangos.world.core.money : Copper;
 import dmangos.clientversion : isTbc;
 
 /// A chat link to an item, in 1.12's link format.
@@ -348,12 +349,13 @@ Result handleModifyGoldCommand(GmCall gm, int total)
     const copper = cast(uint)(magnitude % 100);
     const name = target.state.name;
     gm.log(format!"used modify gold on %s, gold: %d"(name, total));
-    long newGold = long(target.state.values.get!PLAYER_FIELD_COINAGE) + total;
-    if (newGold < 0)
+    const amount = Copper(cast(uint) min(magnitude, uint.max));
+    const purse = target.state.money;
+    if (total < 0 && amount > purse)
     {
         gm.ok(format!"Taking all gold from %s's backpack..."(name));
         target.greenSystemMessage(format!"%s took the all gold from your backpack."(gm.name));
-        newGold = 0;
+        target.state.pay(purse);
     }
     else if (total >= 0)
     {
@@ -361,6 +363,7 @@ Result handleModifyGoldCommand(GmCall gm, int total)
             copper, name));
         target.greenSystemMessage(format!"%s added %u gold, %u silver, %u copper to your backpack."(
             gm.name, gold, silver, copper));
+        target.state.receive(amount); // at most `Copper.max`
     }
     else
     {
@@ -368,8 +371,8 @@ Result handleModifyGoldCommand(GmCall gm, int total)
             copper, name));
         target.greenSystemMessage(format!"%s took %u gold, %u silver, %u copper from your backpack."(
             gm.name, gold, silver, copper));
+        target.state.pay(amount);
     }
-    target.state.values.set!PLAYER_FIELD_COINAGE(cast(uint) min(newGold, uint.max));
     target.flushPlayerChanges();
     return Result.done;
 }

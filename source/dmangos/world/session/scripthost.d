@@ -376,14 +376,11 @@ final class ScriptHooks
     /// A script takes `copper` of this player's money; false (nothing taken) if it has less.
     public bool takeMoney(uint copper)
     {
-        import dmangos.world.objects.updatefields : PLAYER_FIELD_COINAGE;
+        import dmangos.world.core.money : Copper;
 
-        if (me.state is null)
+        if (me.state is null || !me.state.canAfford(Copper(copper)))
             return false;
-        const money = me.state.values.get!PLAYER_FIELD_COINAGE;
-        if (money < copper)
-            return false;
-        me.state.values.set!PLAYER_FIELD_COINAGE(money - copper);
+        me.state.pay(Copper(copper));
         me.flushPlayerChanges();
         return true;
     }

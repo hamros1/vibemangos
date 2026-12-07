@@ -39,7 +39,7 @@ world/creatures/dbscripts.d 7
 world/creatures/factory.d 6
 world/creatures/guardians.d 7
 world/creatures/motion.d 1
-world/creatures/npchandlers.d 12
+world/creatures/npchandlers.d 10
 world/creatures/pet.d 10
 world/creatures/petai.d 2
 world/creatures/petauras.d 4
@@ -54,13 +54,12 @@ world/gm/help.d 2
 world/gm/learn.d 1
 world/gm/npcediting.d 2
 world/gm/quest.d 2
-world/gm/staff.d 3
+world/gm/staff.d 1
 world/gm/world.d 31
 world/instances/battleground.d 1
 world/instances/scripthost.d 2
 world/session/movementhandlers.d 1
 world/session/queryhandlers.d 4
-world/session/scripthost.d 2
 world/session/settinghandlers.d 4
 world/social/arenahandlers.d 1
 world/social/group.d 1
