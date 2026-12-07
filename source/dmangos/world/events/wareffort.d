@@ -26,6 +26,8 @@
  */
 module dmangos.world.events.wareffort;
 
+import std.typecons : Yes;
+
 import core.time : Duration, minutes, MonoTime, msecs, seconds;
 import dmangos.world.session.opcodes : ChatType, Language, Opcode;
 import dmangos.world.core.context : WorldContext;
@@ -568,7 +570,7 @@ final class WarEffortFollower
                 eventsChanged = true;
             }
         if (eventsChanged)
-            context.calendar.updateGameEvents(env.now(), true);
+            context.calendar.updateGameEvents(env.now(), Yes.ignoreThrottle);
         if (before.pilesUp != now.pilesUp)
             context.calendar.gameEventSpawnsChanged();
 

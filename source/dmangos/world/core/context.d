@@ -735,7 +735,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         calendar.gameEvents = new GameEvents;
         data.npcs.conditions.eventActive = (uint id) => calendar.gameEvents.isActive(id);
         data.npcs.conditions.holidayActive = (uint holiday) => calendar.gameEvents.holidayActive(holiday);
-        calendar.updateGameEvents(clock(), true); // before any cell loads, so its spawns follow the events now
+        calendar.updateGameEvents(clock(), Yes.ignoreThrottle); // before any cell loads, so its spawns follow the events now
         services.provide!ChannelsHost((const(ubyte)[] state) => ChannelsHost(new ChannelService(this, client,
             ChannelSettings(config.allowTwoSideInteractionChannel), state)));
         services.provide!InvasionHost(&invasionHere.newInvasionHost);

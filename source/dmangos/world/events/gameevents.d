@@ -39,7 +39,7 @@ import dmangos.world.data.worlddata : EventCreature, EventMail, PoolMember, Ship
 import dmangos.world.core.context : WorldContext;
 
 import std.datetime : Date, DateTime, SysTime, UTC, LocalTime, dur;
-import std.typecons : Nullable;
+import std.typecons : Flag, No, Nullable;
 
 /// `game_event.schedule_type`
 enum ScheduleType : uint
@@ -141,12 +141,13 @@ final class EventCalendar
     }
 
     /// The events made active and inactive by the clock; their spawns come and go in the loaded cells.
-    package(dmangos.world) void updateGameEvents(MonoTime now, bool force = false)
+    /// The clock is read at most every 10 seconds, unless `ignoreThrottle` (at start-up, or when an event was just started or stopped).
+    package(dmangos.world) void updateGameEvents(MonoTime now, Flag!"ignoreThrottle" ignoreThrottle = No.ignoreThrottle)
     {
         import core.time : seconds;
         import dmangos.log : info;
 
-        if (!force && gameEventsChecked != MonoTime.init && now - gameEventsChecked < 10.seconds)
+        if (!ignoreThrottle && gameEventsChecked != MonoTime.init && now - gameEventsChecked < 10.seconds)
             return;
         gameEventsChecked = now;
         // Yearly and Easter dates move to the new year once it comes.

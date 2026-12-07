@@ -119,7 +119,7 @@ world/combat/honor.d 8
 world/combat/package.d 2
 world/combat/pvp.d 8
 world/combat/unit.d 2
-world/core/context.d 17
+world/core/context.d 16
 world/core/map.d 23
 world/core/sessions.d 1
 world/core/terrain.d 2
@@ -144,9 +144,8 @@ world/data/conditions.d 1
 world/data/database.d 10
 world/data/worldcatalog.d 2
 world/data/worlddata.d 3
-world/events/scourge.d 1
 world/events/scourgelayout.d 1
-world/events/wareffort.d 3
+world/events/wareffort.d 2
 world/events/weatherservice.d 1
 world/events/worldpvp.d 1
 world/gm/access.d 2
@@ -158,7 +157,7 @@ world/gm/commands.d 1
 world/gm/commandtable.d 5
 world/gm/content.d 1
 world/gm/debugging.d 5
-world/gm/eventcommands.d 4
+world/gm/eventcommands.d 2
 world/gm/gmsession.d 1
 world/gm/help.d 2
 world/gm/quest.d 18

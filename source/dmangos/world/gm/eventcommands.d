@@ -7,6 +7,8 @@
  */
 module dmangos.world.gm.eventcommands;
 
+import std.typecons : Yes;
+
 import std.format : format;
 
 import dmangos.world.events.gameevents : EventCalendar;
@@ -63,7 +65,7 @@ Result handleEventStartCommand(GmCall gm, EventCalendar calendar, ushort id)
         return Result.done;
     }
     calendar.gameEvents.start(id, true);
-    calendar.updateGameEvents(gm.now, true);
+    calendar.updateGameEvents(gm.now, Yes.ignoreThrottle);
     gm.ok(format!"Started event %s (%s)."(id, calendar.gameEvents.events[id].description));
     gm.log(format!"started game event %s"(id));
     return Result.done;
@@ -78,7 +80,7 @@ Result handleEventStopCommand(GmCall gm, EventCalendar calendar, ushort id)
         return Result.done;
     }
     calendar.gameEvents.start(id, false);
-    calendar.updateGameEvents(gm.now, true);
+    calendar.updateGameEvents(gm.now, Yes.ignoreThrottle);
     gm.ok(calendar.gameEvents.isActive(id) ? format!"Event %s stays on by its clock."(id)
         : format!"Stopped event %s."(id));
     gm.log(format!"stopped game event %s"(id));

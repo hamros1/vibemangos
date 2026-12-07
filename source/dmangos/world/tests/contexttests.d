@@ -198,18 +198,18 @@ unittest
     context.worldData.creatureGameEvents[innkeeperSpawn] = 5;
     const now = context.unixTime;
     context.calendar.gameEvents.events[5] = GameEvent(5, ScheduleType.date, now + 3600, now + 7200, 1440, 60, 0, "test");
-    context.calendar.updateGameEvents(context.clock(), true);
+    context.calendar.updateGameEvents(context.clock(), Yes.ignoreThrottle);
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     anduin.read();
     const guid = makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn);
     assert(context.map(0).findObject(guid) is null, "its event has not started");
 
     context.calendar.gameEvents.events[5].start = now - 60; // it is on now
-    context.calendar.updateGameEvents(context.clock(), true);
+    context.calendar.updateGameEvents(context.clock(), Yes.ignoreThrottle);
     assert(context.calendar.gameEvents.isActive(5) && context.map(0).findObject(guid) !is null, "it came with its event");
 
     context.calendar.gameEvents.events[5].end = now - 1; // and over
-    context.calendar.updateGameEvents(context.clock(), true);
+    context.calendar.updateGameEvents(context.clock(), Yes.ignoreThrottle);
     assert(context.map(0).findObject(guid) is null, "it went when the event ended");
 }
 
@@ -373,7 +373,7 @@ unittest
     context.worldData.eventCreatures[bankerSpawn] = [EventCreature(6, 0, 4242, 0, 0)];
     const now = context.unixTime;
     context.calendar.gameEvents.events[6] = GameEvent(6, ScheduleType.date, now + 3600, now + 7200, 1440, 60, 0, "test");
-    context.calendar.updateGameEvents(context.clock(), true);
+    context.calendar.updateGameEvents(context.clock(), Yes.ignoreThrottle);
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     anduin.read();
     const guid = makeGuid(HighGuid.unit, creatureBanker, bankerSpawn);
@@ -382,12 +382,12 @@ unittest
     assert(usual != 4242);
 
     context.calendar.gameEvents.events[6].start = now - 60;
-    context.calendar.updateGameEvents(context.clock(), true);
+    context.calendar.updateGameEvents(context.clock(), Yes.ignoreThrottle);
     auto dressed = cast(Creature) m.findObject(guid);
     assert(dressed.values.get!UNIT_FIELD_DISPLAYID == 4242 && dressed.eventShape == 6, "the event's model");
 
     context.calendar.gameEvents.events[6].end = now - 1;
-    context.calendar.updateGameEvents(context.clock(), true);
+    context.calendar.updateGameEvents(context.clock(), Yes.ignoreThrottle);
     auto plain = cast(Creature) m.findObject(guid);
     assert(plain !is dressed && plain.eventShape == 0 && plain.values.get!UNIT_FIELD_DISPLAYID != 4242, "as it was");
 }
@@ -437,12 +437,12 @@ unittest
     context.worldData.gameEventMails[-5] = [EventMail(0x2, 0, 0, 16285)]; // to orcs, as it ends: none here
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     anduin.read();
-    context.calendar.updateGameEvents(context.clock(), true);
+    context.calendar.updateGameEvents(context.clock(), Yes.ignoreThrottle);
     context.calendar.eventMails();
     assert(db.mails.length == 0, "not on yet");
 
     context.calendar.gameEvents.events[5].start = now - 60;
-    context.calendar.updateGameEvents(context.clock(), true);
+    context.calendar.updateGameEvents(context.clock(), Yes.ignoreThrottle);
     context.calendar.eventMails();
     context.calendar.eventMails();
     assert(db.mails.length == 1 && db.mails.values[0].receiver == 7 && db.mails.values[0].sender == 16285, "one letter");
@@ -451,12 +451,12 @@ unittest
     auto restarted = newCreationContext(db); // the same database: the event was on
     restarted.calendar.gameEvents.events[5] = context.calendar.gameEvents.events[5];
     restarted.worldData.gameEventMails = context.worldData.gameEventMails;
-    restarted.calendar.updateGameEvents(restarted.clock(), true);
+    restarted.calendar.updateGameEvents(restarted.clock(), Yes.ignoreThrottle);
     restarted.calendar.eventMails();
     assert(db.mails.length == 1, "nothing again after a restart");
 
     restarted.calendar.gameEvents.events[5].end = now - 1;
-    restarted.calendar.updateGameEvents(restarted.clock(), true);
+    restarted.calendar.updateGameEvents(restarted.clock(), Yes.ignoreThrottle);
     restarted.calendar.eventMails();
     assert(db.mails.length == 1 && db.gameEventStatusRows.length == 0, "its end: no orcs to write to");
 }

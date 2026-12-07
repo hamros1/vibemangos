@@ -3,6 +3,8 @@
  */
 module dmangos.world.events.scourge;
 
+import std.typecons : Yes;
+
 import core.time : Duration, minutes, MonoTime, msecs, seconds;
 import dmangos.world.session.opcodes : ChatType, Language, Opcode;
 import dmangos.world.core.context : WorldContext;
@@ -298,7 +300,7 @@ final class InvasionFollower
                 changed = true;
             }
         if (changed)
-            context.calendar.updateGameEvents(env.now(), true);
+            context.calendar.updateGameEvents(env.now(), Yes.ignoreThrottle);
         if (invasionLayout !is null && !changed) context.calendar.gameEventSpawnsChanged();
         const previous = before.worldStates();
         foreach (i, field; state.worldStates())
