@@ -517,7 +517,7 @@ Result handleBanCharacterCommand(GmCall gm, LoginDatabase logins, WorldDatabase 
     gm.log(format!"banned %s, reason %s, for %s"(name, reason, length));
     const message = format!"GM: %s has been banned by %s for %s. Reason: %s"(name, gm.name, length,
         reason);
-    gm.self.gmActions.sendWorldText(colored(ChatColor.red, message[0 .. min($, 187)]));
+    gm.announce(colored(ChatColor.red, message[0 .. min($, 187)]));
     return Result.done;
 }
 
@@ -616,8 +616,8 @@ Result handleRehashCommand(GmCall gm)
     import dmangos.world.core.config : loadWorldConfig;
 
     const message = format!"%s is rehashing config file."(gm.name);
-    gm.self.gmActions.sendWorldWideScreenText(message);
-    gm.self.gmActions.sendWorldText(message);
+    gm.announceOnScreen(message);
+    gm.announce(message);
     if (gm.self.context.configPath.length == 0)
         return Result.done;
     try
@@ -640,7 +640,7 @@ Result handleDbReloadCommand(GmCall gm, WorldData worldData, WorldDatabase datab
     if (table.length < 3)
         return Result.syntax;
     const started = MonoTime.currTime;
-    gm.self.gmActions.sendWorldText(colored(ChatColor.softRed,
+    gm.announce(colored(ChatColor.softRed,
         format!"%s started reloading table %s. The server may lag briefly."(gm.name, table)));
     const reloaded = sicmp(table, "areatrigger_teleport") == 0 || sicmp(table, "game_tele") == 0;
     if (reloaded)
@@ -649,10 +649,10 @@ Result handleDbReloadCommand(GmCall gm, WorldData worldData, WorldDatabase datab
             gm.clientData);
         if (gm.settings.cluster.nodeId)
             database.markWorldCatalogReload(WorldCatalogKey(WorldCatalog.teleports, 0));
-        gm.self.gmActions.sendWorldText(colored(ChatColor.sky, format!"Database reload completed in %u ms."(msecsSince(started))));
+        gm.announce(colored(ChatColor.sky, format!"Database reload completed in %u ms."(msecsSince(started))));
     }
     else
-        gm.self.gmActions.sendWorldText(colored(ChatColor.softRed, "Database reload failed."));
+        gm.announce(colored(ChatColor.softRed, "Database reload failed."));
     gm.log("reloaded table " ~ table);
     return Result.done;
 }
@@ -661,7 +661,7 @@ Result handleDbReloadCommand(GmCall gm, WorldData worldData, WorldDatabase datab
 void startShutdown(GmCall gm, uint delay, bool restart)
 {
     const what = restart ? "restart" : "shutdown";
-    gm.self.gmActions.sendWorldText(colored(ChatColor.sky, format!"%s scheduled a server %s in %u seconds."(gm.name, what,
+    gm.announce(colored(ChatColor.sky, format!"%s scheduled a server %s in %u seconds."(gm.name, what,
         delay)));
     gm.log(format!"initiated server %s timer %u sec"(what, delay));
     ShutdownTimer timer;
@@ -690,7 +690,7 @@ Result handleCancelShutdownCommand(GmCall gm)
 {
     if (gm.self.context.shutdown.isNull)
         return Result.syntax;
-    gm.self.gmActions.sendWorldText(colored(ChatColor.sky, format!"%s cancelled the server %s."(gm.name,
+    gm.announce(colored(ChatColor.sky, format!"%s cancelled the server %s."(gm.name,
         gm.self.context.shutdown.get.restart ? "restart" : "shutdown")));
     gm.self.context.shutdown.nullify();
     return Result.done;
@@ -749,7 +749,7 @@ Result handleGlobalPlaySoundCommand(GmCall gm, uint sound)
 {
     if (sound == 0)
         return Result.syntax;
-    gm.self.gmActions.toEveryone(playSound(sound));
+    gm.toEveryone(playSound(sound));
     gm.info(format!"Broadcasted sound %u to server."(sound));
     gm.log(format!"used play all command soundid %u"(sound));
     return Result.done;

@@ -53,8 +53,8 @@ Result handleSaveAllCommand(GmCall gm, RemotePlayers remotePlayers, PlayerDirect
     if (gm.sendEverywhere(GmRemoteOp.saveAll))
         count += cast(uint) remotePlayers.all.length;
     const message = format!"Saved all %d online players in %d msec."(count, msecsSince(started));
-    gm.self.gmActions.sendWorldText(message);
-    gm.self.gmActions.sendWorldWideScreenText(message);
+    gm.announce(message);
+    gm.announceOnScreen(message);
     gm.log("saved all players");
     return Result.done;
 }

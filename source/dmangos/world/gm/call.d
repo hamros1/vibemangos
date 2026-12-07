@@ -30,6 +30,7 @@ module dmangos.world.gm.call;
 
 import std.typecons : Flag, No, Yes;
 
+import dmangos.protocol.packet : Packet;
 import dmangos.world.character : Character;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.core.config : WorldConfig;
@@ -243,6 +244,30 @@ final class GmCall
     bool allows(string permission)
     {
         return typedBy.allowsStaff(permission);
+    }
+
+    /// A system message to everyone in the world, on every node.
+    void announce(string text)
+    {
+        typedBy.gmActions.sendWorldText(text);
+    }
+
+    /// ditto, in the middle of everyone's screen (`SMSG_AREA_TRIGGER_MESSAGE`).
+    void announceOnScreen(string text)
+    {
+        typedBy.gmActions.sendWorldWideScreenText(text);
+    }
+
+    /// ditto, to the staff who receive announcements only.
+    void announceToStaff(string text)
+    {
+        typedBy.gmActions.sendGmWorldText(text);
+    }
+
+    /// `packet` to everyone in the world, on every node (a sound, ...).
+    void toEveryone(const Packet packet)
+    {
+        typedBy.gmActions.toEveryone(packet);
     }
 
     /// Says `text` in the GM channel (`gm_client_channel`): to everyone in it, or (`toAll` no) to the player who typed

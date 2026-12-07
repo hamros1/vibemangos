@@ -64,7 +64,7 @@ Result handleAnnounceCommand(GmCall gm, Rest message = Rest.init)
         gm.fail("Announcements require at least four characters and cannot contain a percent sign.");
         return Result.done;
     }
-    gm.self.gmActions.sendWorldText(gm.announcement(message, false));
+    gm.announce(gm.announcement(message, false));
     gm.log(format!"announced to the realm [%s]"(message));
     return Result.done;
 }
@@ -73,7 +73,7 @@ Result handleAnnounceCommand(GmCall gm, Rest message = Rest.init)
 Result handleGmAnnounceCommand(GmCall gm, Rest message)
 {
     const author = colored(ChatColor.green, playerChatLink(gm.name));
-    gm.self.gmActions.sendGmWorldText(colored(ChatColor.red, "[Team]") ~ " " ~ author ~ ": " ~ colored(ChatColor.yellow, message));
+    gm.announceToStaff(colored(ChatColor.red, "[Team]") ~ " " ~ author ~ ": " ~ colored(ChatColor.yellow, message));
     gm.log(format!"announced to staff [%s]"(message));
     return Result.done;
 }
@@ -81,7 +81,7 @@ Result handleGmAnnounceCommand(GmCall gm, Rest message)
 /// `.wannounce <message>`: an on-screen announcement to the realm.
 Result handleScreenAnnounceCommand(GmCall gm, Rest message)
 {
-    gm.self.gmActions.sendWorldWideScreenText(gm.announcement(message, true));
+    gm.announceOnScreen(gm.announcement(message, true));
     gm.log(format!"announced on screen [%s]"(message));
     return Result.done;
 }
