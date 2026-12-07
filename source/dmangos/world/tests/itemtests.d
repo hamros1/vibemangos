@@ -180,7 +180,7 @@ unittest
     lockRow[1] = 2;  // a skill lock
     lockRow[9] = 1;  // lockpicking
     lockRow[17] = 50; // at 50
-    context.client.locks = typeof(context.client.locks).parse(buildDbc(lockFormat, [lockRow]), "Lock.dbc");
+    context.editClientData.locks = typeof(context.editClientData.locks).parse(buildDbc(lockFormat, [lockRow]), "Lock.dbc");
     context.worldData.spells.byId[pickLock] = testSpell(pickLock, 33, 26, 5); // SPELL_EFFECT_OPEN_LOCK, locked target
     with (*context.worldData.spells.edit(pickLock))
     {

@@ -115,7 +115,7 @@ unittest
     const state = states[1031];
     assert(state.spawn == selected.guid && state.due >= killed + selected.respawnSeconds
         && state.due <= w.context.unixTime + selected.respawnSecondsMax);
-    auto restarted = new WorldContext(w.context.config, w.db, data, w.context.client);
+    auto restarted = new WorldContext(w.context.config, w.db, data, w.context.editClientData);
     auto restored = restarted.map(selected.map);
     restored.loadCell(cell);
     assert(restarted.deadCreatures.awaitingRespawn(selected.guid) && restored.creatureAt(guid) is null);
@@ -189,7 +189,7 @@ unittest
     if (!haveRealData())
         return;
     auto w = RealWorld.make();
-    const city = w.context.client.auctionHouses.lookup(1), goblins = w.context.client.auctionHouses.lookup(7);
+    const city = w.context.clientData.auctionHouses.lookup(1), goblins = w.context.clientData.auctionHouses.lookup(7);
     assert(city.depositPercent == 5 && city.cutPercent == 5 && goblins.depositPercent == 25 && goblins.cutPercent == 15);
     const cloak = 1376 in w.context.worldData.items, linen = 2589 in w.context.worldData.items;
     assert(cloak.details.sellPrice == 4 && linen.details.sellPrice == 13);

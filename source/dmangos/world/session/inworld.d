@@ -1150,8 +1150,8 @@ unittest
     auto waveText = new uint[emotesTextFormat.length];
     waveText[0] = 101;
     waveText[2] = 3;
-    context.client.emotesText = typeof(context.client.emotesText).parse(buildDbc(emotesTextFormat, [waveText]), "");
-    context.client.emotes = typeof(context.client.emotes).parse(buildDbc(emotesFormat, [[3u, 0, 0, 0, 0, 0, 0]]), "");
+    context.editClientData.emotesText = typeof(context.editClientData.emotesText).parse(buildDbc(emotesTextFormat, [waveText]), "");
+    context.editClientData.emotes = typeof(context.editClientData.emotes).parse(buildDbc(emotesFormat, [[3u, 0, 0, 0, 0, 0, 0]]), "");
 
     auto anduin = TestClient(new WorldSession(context, "127.0.0.1"), testKey);
     auto jaina = TestClient(new WorldSession(context, "127.0.0.2"), testKey);
@@ -1545,7 +1545,7 @@ unittest
     auto db = newDatabase();
     auto context = newCreationContext(db);
     enum uint alchemy = 171, apprentice = 2259, recipe = 2330, professionCategory = 11, canUnlearn = 0x20;
-    with (context.client)
+    with (context.editClientData)
     {
         auto line = new uint[skillLineFormat.length];
         line[0] = alchemy;

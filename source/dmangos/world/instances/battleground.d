@@ -3832,14 +3832,14 @@ unittest
     import dmangos.world.data.clientdata : worldSafeLocsFormat;
 
     import dmangos.bytes : bits = floatBits;
-    context.client.worldSafeLocs = typeof(context.client.worldSafeLocs).parse(buildDbc(worldSafeLocsFormat,
+    context.editClientData.worldSafeLocs = typeof(context.editClientData.worldSafeLocs).parse(buildDbc(worldSafeLocsFormat,
         [[769u, mapWarsongGulch, bits(1400), bits(1500), bits(350), 0, 0, 0, 0, 0, 0, 0, 0, 0],
          [771u, mapWarsongGulch, bits(1000), bits(1500), bits(350), 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "WorldSafeLocs.dbc");
     context.worldData.graveyards[graveyardLinkKey(3277, 0)] = [GraveyardLink(769, 0), GraveyardLink(771, allianceTeamFaction)];
     const near = Position(1450, 1500, 350);
-    assert(closestGraveyard(context.worldData, context.client, mapWarsongGulch, near, allianceTeamFaction, 3277, 0).id == 769);
+    assert(closestGraveyard(context.worldData, context.clientData, mapWarsongGulch, near, allianceTeamFaction, 3277, 0).id == 769);
     const uint[uint] closed = [769: teamInvalid];
-    assert(closestGraveyard(context.worldData, context.client, mapWarsongGulch, near, allianceTeamFaction, 3277, 0, closed).id == 771);
+    assert(closestGraveyard(context.worldData, context.clientData, mapWarsongGulch, near, allianceTeamFaction, 3277, 0, closed).id == 771);
 }
 
 /// The GM can inspect and start a live match and send a world-state update to its clients.

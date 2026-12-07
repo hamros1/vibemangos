@@ -8,7 +8,7 @@ world/character/package.d 4 groupViewerFaction guildWriter npcFor writeGmLog | w
 world/character/questhandlers.d 5 calendar deliverTo npcFor objectScripts postOffice
 world/character/teleport.d 1 playerRelay
 world/cluster/battlegroup.d 3 battlegrounds config existingMap
-world/cluster/bridge.d 18 allMaps client databaseStalled deliverToOwn guildInvitationArrived guildReloaded guildToMembersHere killShareArrived onlinePlayers presenceLost remotePlayers scriptCreatureStepArrived scriptCredits scriptGameObjectArrived scriptSignalArrived sessions settleWrites writer | wiring clock cluster dungeons groupRelay groupService groups remoteSpells services
+world/cluster/bridge.d 18 allMaps clientData databaseStalled deliverToOwn guildInvitationArrived guildReloaded guildToMembersHere killShareArrived onlinePlayers presenceLost remotePlayers scriptCreatureStepArrived scriptCredits scriptGameObjectArrived scriptSignalArrived sessions settleWrites writer | wiring clock cluster dungeons groupRelay groupService groups remoteSpells services
 world/cluster/creatureloans.d 13 calendar cluster creatureFactory creaturePools deadCreatures dungeons existingMap indexSpawns map migrants recovery spawnIndex spawner
 world/cluster/gatewaysessions.d 5 canWrite config database nextGameplaySequence sessions
 world/cluster/migration.d 13 cluster creatureFactory dungeons existingMap fleet gameObjectSpawnIndex indexSpawns objectFactory remoteSpells scriptedGameObjects scripts spawnEditor spawnIndex
@@ -16,7 +16,7 @@ world/cluster/regionrecovery.d 35 battlegrounds battlegroup calendar cantSpawnWh
 world/cluster/servicecheckpoint.d 5 canWrite config database nodeId unixTime | wiring cluster config
 world/combat/combathandlers.d 1 battlegroundCreatureKilled
 world/combat/duelhandlers.d 2 cluster nodeId
-world/combat/honorweek.d 5 client config database honorMaintained settleWrites
+world/combat/honorweek.d 5 clientData config database honorMaintained settleWrites
 world/creatures/casting.d 5 canWrite cluster remoteSpells scriptTargetExclusions worldData
 world/creatures/creature.d 1 fleet
 world/creatures/deaths.d 23 battlegrounds calendar cantSpawnWhileBossDead cluster creatureFactory creaturePools creatureSpawnOf deadCreatures dungeons existingMap indexSpawns instanceScripts links loans migrants objectRespawns onlinePlayer recovery rerolledBack respawnInCopy spawnIndex spawnRandom worldScripts
@@ -39,11 +39,11 @@ world/gm/spawnediting.d 9 cluster creatureFactory deadCreatures fleet gameObject
 world/gm/targets.d 2 remotePlayers renamed
 world/gm/world.d 3 guildFieldsHere remotePlayers spawnEditor
 world/instances/alterac.d 4 existingMap map summonWildGameObject worldData
-world/instances/alteracair.d 6 client existingMap map summonCreature summonWildGameObject worldData
+world/instances/alteracair.d 6 clientData existingMap map summonCreature summonWildGameObject worldData
 world/instances/alteracassaults.d 3 existingMap map worldData
 world/instances/battleground.d 19 battlegroundQueue battlegrounds battlegroup calendar clock closeBattlegroundMap cluster creatureFactory dungeons gameObjectSpawnOf groups nodeId objectFactory services settleWrites spawner summonCreature warEffortHere worldData | wiring calendar
 world/instances/bgqueue.d 2 canWrite cluster | wiring battlegroup config
-world/instances/dungeons.d 35 battlegrounds calendar cantSpawnWhileBossDead client cluster creatureFactory creatureSpawnOf deadCreatures existingMap groups instanceScripts links loans map mapConditionMet maps migrants objectFactory objectGone objectRespawns raise recovery respawnInCopy restoreDungeonObjectDeadlines restoreDungeonScriptRuns saveDungeonObjectDeadlines saveDungeonScriptRuns scripts settleWrites spawnIndex spawner summonsMade takeId worldData worldStateExpressionMet
+world/instances/dungeons.d 35 battlegrounds calendar cantSpawnWhileBossDead clientData cluster creatureFactory creatureSpawnOf deadCreatures existingMap groups instanceScripts links loans map mapConditionMet maps migrants objectFactory objectGone objectRespawns raise recovery respawnInCopy restoreDungeonObjectDeadlines restoreDungeonScriptRuns saveDungeonObjectDeadlines saveDungeonScriptRuns scripts settleWrites spawnIndex spawner summonsMade takeId worldData worldStateExpressionMet
 world/instances/scripthost.d 2 summon worldData
 world/main.d 32 battlegrounds cluster config configPath database draining dungeons groupService groups idPool incarnation invasionHere keepsHonorWeek loans next nodeId objectCount playerRelay realmDisplayName recovery replicator restartRequested sendScriptCreatureStep sendScriptGameObject services sessions takeOverIds tickingCount update warEffortHere worldPvp writer
 world/objects/gameobjecthandlers.d 9 database gameObjectTrapDisarmed objectRespawns objectScripts onlinePlayer sameGroup settleWrites trapSprung unixTime
@@ -65,7 +65,7 @@ world/social/package.d 1 cluster
 world/social/tickethandlers.d 1 channelCommand
 world/spells/auraapplication.d 6 canWrite onlinePlayer remoteKillRecipient remoteSpells scripts spellScript
 world/spells/classspells.d 1 summonCreature
-world/spells/effecthandlers.d 1 worldData | wiring client clock map
+world/spells/effecthandlers.d 1 worldData | wiring clientData clock editClientData map
 world/spells/effects.d 8 clientData onlinePlayer remoteSpells scriptedEvent startScript summonCreature teleportBySpell worldData
 world/spells/persistentareas.d 7 canWrite clientData cluster nextGameplaySequence nextTemporaryCounter node worldData
 world/spells/remotespells.d 15 applyTargetSpellScript cluster existingMap fleet groups killShareArrived objectScripts onlinePlayer remoteKillRecipient remotePlayers remoteSpells scripts spellScriptTargets summonCreature summonWildGameObject

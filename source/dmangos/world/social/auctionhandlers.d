@@ -455,7 +455,7 @@ unittest
         row[3] = 5;
         return row;
     }
-    context.client.auctionHouses = typeof(context.client.auctionHouses).parse(buildDbc(auctionHouseFormat,
+    context.editClientData.auctionHouses = typeof(context.editClientData.auctionHouses).parse(buildDbc(auctionHouseFormat,
         [house(1), house(6), house(7)]), "AuctionHouse.dbc");
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     auto jaina = loggedIn(context, db, 8, "Jaina", Position(-8949.5f, -132, 83.53f));

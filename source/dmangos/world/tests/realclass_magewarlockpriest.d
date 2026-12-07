@@ -461,7 +461,7 @@ unittest
     pass(w, who, 9.seconds); // (the kobold's blows push it back)
     auto burn = creatureOf(w, target).auras.find(12526);
     assert(burn !is null, "burning");
-    const tick = rolls(w, 12526, 1)[0] + cast(int)(1000 * bonusCoefficient(*spellOf(w, 12526), 1, w.context.client, 60));
+    const tick = rolls(w, 12526, 1)[0] + cast(int)(1000 * bonusCoefficient(*spellOf(w, 12526), 1, w.context.clientData, 60));
     assert(burn.amount[1] == cast(int)(tick * 1.1), format!"a tick %s, not %s"(burn.amount[1], cast(int)(tick * 1.1)));
 }
 

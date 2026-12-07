@@ -357,7 +357,7 @@ string runEscort(const EscortCase c, bool leave, out long ms, bool only = false)
         if (q.requiredMinRepFaction)
         {
             auto rep = s.hero.reputation;
-            const faction = s.w.context.client.factions.lookup(q.requiredMinRepFaction);
+            const faction = s.w.context.clientData.factions.lookup(q.requiredMinRepFaction);
             if (rep.standingWith(faction) < q.requiredMinRepValue)
                 rep.change(faction, q.requiredMinRepValue, false, null, true);
         }
@@ -667,7 +667,7 @@ unittest
             const entry = realData.areaTriggerScriptNames.get(c.trigger, null);
             assert(entry == c.script, format!"trigger %s is %s, not %s"(c.trigger, entry, c.script));
             auto s = new Scene(0, Position(-8835, 615, 93), Race(c.race), c.classId, c.level);
-            const at = s.w.context.client.areaTriggers.lookup(c.trigger);
+            const at = s.w.context.clientData.areaTriggers.lookup(c.trigger);
             assert(at !is null, format!"%s: no trigger %s"(c.script, c.trigger));
             s = new Scene(at.mapId, Position(at.x + 30, at.y, at.z), Race(c.race), c.classId, c.level);
             s.run(1.seconds);

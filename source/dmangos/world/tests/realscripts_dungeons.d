@@ -2443,7 +2443,7 @@ unittest
         d.w.context.signalDungeon(d.instanceId, EntityRef.init, BlackrockDepths.Signals.kegBroken, 0);
     d.run(2500.msecs);
     const hurley = cast(uint)(d.find(hurleyBlackbreath).guid & 0xFF_FFFF);
-    auto restarted = new WorldContext(d.w.context.config, d.w.db, d.w.context.worldData, d.w.context.client);
+    auto restarted = new WorldContext(d.w.context.config, d.w.db, d.w.context.worldData, d.w.context.editClientData);
     assert(restarted.nextTemporaryCounter() > hurley, "the next summon counts from above the saved Hurley");
 }
 

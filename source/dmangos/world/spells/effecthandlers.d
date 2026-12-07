@@ -958,13 +958,13 @@ version (unittest)
             now = MonoTime.currTime;
             context.clock = () => now;
             import dmangos.bytes : bits = floatBits;
-            context.client.spellCastTimes = typeof(context.client.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
+            context.editClientData.spellCastTimes = typeof(context.editClientData.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
                 [[1u, 0, 0, 0]]), "SpellCastTimes.dbc");
-            context.client.spellRanges = typeof(context.client.spellRanges).parse(buildDbc(spellRangeFormat,
+            context.editClientData.spellRanges = typeof(context.editClientData.spellRanges).parse(buildDbc(spellRangeFormat,
                 [[1u, bits(0), bits(40), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
-            context.client.spellRadii = typeof(context.client.spellRadii).parse(buildDbc(spellRadiusFormat,
+            context.editClientData.spellRadii = typeof(context.editClientData.spellRadii).parse(buildDbc(spellRadiusFormat,
                 [[1u, bits(20), 0, 0]]), "SpellRadius.dbc");
-            context.client.spellDurations = typeof(context.client.spellDurations).parse(buildDbc(spellDurationFormat,
+            context.editClientData.spellDurations = typeof(context.editClientData.spellDurations).parse(buildDbc(spellDurationFormat,
                 [[1u, 10_000, 0, 10_000]]), "SpellDuration.dbc");
             hero = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
             hero.read();
@@ -973,10 +973,10 @@ version (unittest)
             keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
             enum uint players = 1, monsters = 8;
             const humans = me.values.factionTemplate;
-            context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(
+            context.editClientData.factionTemplates = typeof(context.editClientData.factionTemplates).parse(buildDbc(
                 factionTemplateFormat, [[humans, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0],
                 [14u, 14, 0, monsters, monsters, players, 0, 0, 0, 0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
-            keeper.factionTemplate = context.client.factionTemplates.lookup(14);
+            keeper.factionTemplate = context.clientData.factionTemplates.lookup(14);
             keeper.values.setFactionTemplate(14u);
             keeper.values.setLevel(60u);
             keeper.values.setMaxHealth(5000u);
@@ -1233,7 +1233,7 @@ unittest
         import dmangos.dbc : buildDbc;
         import dmangos.world.data.clientdata : spellCastTimesFormat;
 
-        a.context.client.spellCastTimes = typeof(a.context.client.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
+        a.context.editClientData.spellCastTimes = typeof(a.context.editClientData.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
             [[1u, 0, 0, 0], [2u, 3000, 0, 3000]]), "SpellCastTimes.dbc");
         enum uint bolt = 96037;
         auto b = a.spell(bolt, SpellEffect.schoolDamage, ImplicitTarget.unit, 10);
@@ -1367,7 +1367,7 @@ unittest
 
     uint[] lock = new uint[lockFormat.length];
     lock[0] = 12; lock[1] = 2; lock[9] = 4;
-    a.context.client.locks = typeof(a.context.client.locks).parse(buildDbc(lockFormat, [lock]), "Lock.dbc");
+    a.context.editClientData.locks = typeof(a.context.editClientData.locks).parse(buildDbc(lockFormat, [lock]), "Lock.dbc");
     auto disarm = a.spell(1842, SpellEffect.openLock, ImplicitTarget.caster, 200);
     disarm.miscValue[0] = 4;
     rogue.objects.openLock(disarm, 0, first, 0);

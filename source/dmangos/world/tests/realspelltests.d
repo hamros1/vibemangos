@@ -599,7 +599,7 @@ unittest
     const entries = source.spellScriptTargets(spell.id, 0);
     assert(entries == [12247]);
     assert(source.spellScriptTargets(spell.id, 2).length == 0);
-    const range = namedCreatureRange(*spell, source.client);
+    const range = namedCreatureRange(*spell, source.clientData);
     const nearest = nearestNamedCreature(from, player.position, range, entries, 0, true);
     assert(nearest.replica !is null && nearest.combatGuid == targetGuid && nearest.replica.owner == 2,
         "the caster must see the remote structure");
@@ -929,7 +929,7 @@ unittest
     const targets = SpellTargets.init;
     caster.ai.makePersistentArea(source.context.spellInfo(5740), 0, targets, 25);
     const heal = source.context.spellInfo(5187);
-    const castMs = castTime(*heal, source.context.client, caster.values.level);
+    const castMs = castTime(*heal, source.context.clientData, caster.values.level);
     caster.values.setMaxHealth(1000u);
     caster.values.setHealth(10u);
     caster.values.setMana(caster.values.maxMana);
@@ -989,7 +989,7 @@ unittest
     SpellTargets.init.write(cast_);
     client.write(Opcode.CMSG_CAST_SPELL, cast_.data);
     assert(opcodesOf(client.read()).canFind(Opcode.SMSG_SPELL_START));
-    const ms = castTime(*source.context.spellInfo(conjure), source.context.client, level);
+    const ms = castTime(*source.context.spellInfo(conjure), source.context.clientData, level);
     assert(ms > 500 && player.inventory.count(water) == 0);
     client.session.update(500.msecs);
     assert(client.session.character.actAtReplica(nearby.guid, ArrivalAction.init));
@@ -1867,7 +1867,7 @@ unittest
         assert(relay.remote !is null, "the orb first moves to the actual dragon's node");
         relay.remote.update(50.msecs);
         const spell = owner.context.spellInfo(dominion);
-        const wait = castTime(*spell, owner.context.client, 60);
+        const wait = castTime(*spell, owner.context.clientData, 60);
         relay.remote.update(wait.msecs);
         auto moved = relay.remote.character;
         if (wounded)
@@ -1989,7 +1989,7 @@ unittest
     assert(pet !is null && pet.spawn.entry == boar);
     assert(source.cast_(client, eyes) == SpellCastResult.ok);
     const spell = source.context.spellInfo(eyes);
-    client.session.update(castTime(*spell, source.context.client, 60).msecs);
+    client.session.update(castTime(*spell, source.context.clientData, 60).msecs);
     assert(hunter.pets.charmed is pet && hunter.pets.activeMover == pet.guid);
     assert(hunter.state.values.get!UNIT_CHANNEL_SPELL == eyes && hunter.state.values.get!PLAYER_FARSIGHT == pet.guid);
     assert(hunter.spells.channelledAt(spell) == pet.guid, format!"channel target %s, pet %s"(hunter.spells.channelledAt(spell), pet.guid));

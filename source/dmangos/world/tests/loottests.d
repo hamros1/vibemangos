@@ -1172,7 +1172,7 @@ unittest
             lockRow[0] = lock;
             lockRow[1] = 2; // skill key
             lockRow[9] = 2; // herbalism
-            lootNode.client.locks = typeof(lootNode.client.locks).parse(buildDbc(lockFormat, [lockRow]), "Lock.dbc");
+            lootNode.editClientData.locks = typeof(lootNode.editClientData.locks).parse(buildDbc(lockFormat, [lockRow]), "Lock.dbc");
             auto spell = testSpell(gather, 33, 26, 0);
             spell.miscValue[0] = 2;
             spell.casting.realPointsPerLevel[0] = 5;

@@ -1567,7 +1567,7 @@ unittest
     auto row = new uint[factionFormat.length];
     row[0] = 72;
     row[1] = 3;
-    context.client.factions = typeof(context.client.factions).parse(buildDbc(factionFormat, [row]), "Faction.dbc");
+    context.editClientData.factions = typeof(context.editClientData.factions).parse(buildDbc(factionFormat, [row]), "Faction.dbc");
     auto gm = loggedIn(context, db, 7, "Varian", Position(-8949.95f, -132.49f, 83.53f), AccountLevel.administrator);
     auto anduin = loggedIn(context, db, 8, "Anduin", Position(-8948, -132, 83.53f));
     gm.read();

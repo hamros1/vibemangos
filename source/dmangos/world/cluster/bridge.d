@@ -1189,7 +1189,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         deliverWhisper(target, WhisperFrom(m.from, m.fromRace, m.fromStaff, m.fromChatTag), m.text,
             env.settings.allowTwoSideInteractionChat,
             (ulong sender) => session !is null && session.chat.allowsWhispersFrom(sender),
-            (ubyte race) => cast(uint) context.client.teamForRace(race),
+            (ubyte race) => cast(uint) context.clientData.teamForRace(race),
             (Opcode op, const(ubyte)[] b) { node.sendTo(peer, DeliverTo(m.from, cast(ushort) op, cast(ubyte[]) b)); });
     }
 

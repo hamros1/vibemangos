@@ -1986,10 +1986,10 @@ unittest
     auto jaina = loggedIn(context, db, 8, "Jaina", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     jaina.read();
     const humans = jaina.session.state.values.factionTemplate;
-    context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
+    context.editClientData.factionTemplates = typeof(context.editClientData.factionTemplates).parse(buildDbc(factionTemplateFormat,
         [[humans, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, monsters, 0, players, 0, 0, 0,
         0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
-    keeper.factionTemplate = context.client.factionTemplates.lookup(14);
+    keeper.factionTemplate = context.clientData.factionTemplates.lookup(14);
     context.worldData.creatureTemplates.edit(creatureInnkeeper).detection = 20;
     jaina.write(Opcode.MSG_MOVE_HEARTBEAT, moveTo(Position(-8949.5f, -132, 83.53f, 1.97f)));
     assert(keeper.ai.inCombat && keeper.ai.currentVictim == jaina.session.state.guid, "attacked on sight");
@@ -2021,12 +2021,12 @@ unittest
     // Both monsters of one faction, three yards apart; the trainer would not notice the player itself.
     enum uint players = 1, monsters = 8;
     const humans = anduin.session.state.values.factionTemplate;
-    context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
+    context.editClientData.factionTemplates = typeof(context.editClientData.factionTemplates).parse(buildDbc(factionTemplateFormat,
         [[humans, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 1, monsters, monsters, players, 0, 0,
         0, 0, 0, 0, 0, 0]]), "FactionTemplate.dbc"); // monsters that answer a call for help (as faction 16 does)
     foreach (c; [keeper, trainer])
     {
-        c.factionTemplate = context.client.factionTemplates.lookup(14);
+        c.factionTemplate = context.clientData.factionTemplates.lookup(14);
         c.values.setMaxHealth(500u);
         c.values.setHealth(500u);
     }

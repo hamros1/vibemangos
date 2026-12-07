@@ -536,7 +536,7 @@ unittest
     mixed.miscValue[1] = 5;
     foreach (node; [context, owner])
     {
-        node.client.spellRadii = typeof(node.client.spellRadii).parse(buildDbc(spellRadiusFormat,
+        node.editClientData.spellRadii = typeof(node.editClientData.spellRadii).parse(buildDbc(spellRadiusFormat,
             [[1u, floatBits(4), 0, 0]]), "SpellRadius.dbc");
         node.worldData.spells.byId[eruption] = mixed;
         node.worldData.spellScriptObjects[eruption] = [SpellScriptObject(eligible, 0), SpellScriptObject(excluded, 2)];
@@ -653,14 +653,14 @@ unittest
     const at = Position(100, 100, 40), ground = Position(125, 100, 40);
     foreach (node; [source, owner])
     {
-        node.client.spellDurations = typeof(node.client.spellDurations).parse(buildDbc(spellDurationFormat,
+        node.editClientData.spellDurations = typeof(node.editClientData.spellDurations).parse(buildDbc(spellDurationFormat,
             [[1u, 10_000, 0, 10_000]]), "SpellDuration.dbc");
-        node.client.spellRadii = typeof(node.client.spellRadii).parse(buildDbc(spellRadiusFormat,
+        node.editClientData.spellRadii = typeof(node.editClientData.spellRadii).parse(buildDbc(spellRadiusFormat,
             [[1u, floatBits(6), 0, 0]]), "SpellRadius.dbc");
         uint[spellRangeFormat.length] rangeRow;
         rangeRow[0] = 2;
         rangeRow[2] = floatBits(20);
-        node.client.spellRanges = typeof(node.client.spellRanges).parse(buildDbc(spellRangeFormat,
+        node.editClientData.spellRanges = typeof(node.editClientData.spellRanges).parse(buildDbc(spellRangeFormat,
             [rangeRow[]]), "SpellRange.dbc");
         auto aura = testSpell(ward, SpellEffect.applyAura, ImplicitTarget.unitScriptNearCaster, 10);
         aura.effect[1] = SpellEffect.applyAura;
@@ -813,9 +813,9 @@ unittest
     auto target = SpellTargets(TargetFlags.destLocation, 0);
     target.dest = [at.x + 10, at.y, at.z];
     Position selected;
-    assert(namedCreatureCenter(aimed, 0, source.client, 0, at, null, &target, selected) && selected.x == at.x + 10);
+    assert(namedCreatureCenter(aimed, 0, source.clientData, 0, at, null, &target, selected) && selected.x == at.x + 10);
     target.dest[0] = ground.x;
-    assert(!namedCreatureCenter(aimed, 0, source.client, 0, at, null, &target, selected), "range ends at 20 yards");
+    assert(!namedCreatureCenter(aimed, 0, source.clientData, 0, at, null, &target, selected), "range ends at 20 yards");
 
     caster.write(Opcode.CMSG_CAST_SPELL, castPacket.data);
     to.removeObject(atImpact.guid);
@@ -941,7 +941,7 @@ unittest
     spell.casting.durationIndex = 1;
     foreach (node; [source, owner])
     {
-        node.client.spellDurations = typeof(node.client.spellDurations).parse(buildDbc(spellDurationFormat,
+        node.editClientData.spellDurations = typeof(node.editClientData.spellDurations).parse(buildDbc(spellDurationFormat,
             [[1u, 3000, 0, 3000]]), "SpellDuration.dbc");
         node.worldData.spells.byId[mend] = spell;
         node.worldData.spellScriptTargets[mend] = [creatureTrainer];
@@ -1052,7 +1052,7 @@ unittest
     successor.worldData.spells.byId[mend] = spell;
     successor.worldData.spellScriptTargets[mend] = [creatureTrainer];
     successor.worldData.spellScriptTargetMasks[mend][creatureTrainer] = 0b001;
-    successor.client.spellDurations = owner.client.spellDurations;
+    successor.editClientData.spellDurations = owner.editClientData.spellDurations;
     db.insertCreatureSpawn(row);
     auto destination = successor.map(0);
     const x = cellCoordinate(row.x), y = cellCoordinate(row.y);
@@ -1138,12 +1138,12 @@ unittest
     const at = Position(100, 100, 40);
     foreach (node; [source, owner])
     {
-        node.client.factionTemplates = typeof(node.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
+        node.editClientData.factionTemplates = typeof(node.editClientData.factionTemplates).parse(buildDbc(factionTemplateFormat,
             [[12u, 12, 0, 1, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, 2, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0]]),
             "FactionTemplate.dbc");
-        node.client.spellDurations = typeof(node.client.spellDurations).parse(buildDbc(spellDurationFormat,
+        node.editClientData.spellDurations = typeof(node.editClientData.spellDurations).parse(buildDbc(spellDurationFormat,
             [[1u, 10_000, 0, 10_000]]), "SpellDuration.dbc");
-        node.client.spellRadii = typeof(node.client.spellRadii).parse(buildDbc(spellRadiusFormat,
+        node.editClientData.spellRadii = typeof(node.editClientData.spellRadii).parse(buildDbc(spellRadiusFormat,
             [[1u, floatBits(6), 0, 0]]), "SpellRadius.dbc");
         node.worldData.creatureTemplates.edit(creatureTrainer).faction = 14;
         node.worldData.creatureTemplates.edit(creatureInnkeeper).mechanicImmuneMask = 1u << (stunMechanic - 1);
@@ -1263,7 +1263,7 @@ unittest
     enum uint scripted = 55066, buff = 55067, casterOnly = 55068;
     foreach (node; [source, owner])
     {
-        node.client.spellDurations = typeof(node.client.spellDurations).parse(buildDbc(spellDurationFormat,
+        node.editClientData.spellDurations = typeof(node.editClientData.spellDurations).parse(buildDbc(spellDurationFormat,
             [[1u, 10_000, 0, 10_000]]), "SpellDuration.dbc");
         auto mark = testSpell(buff, SpellEffect.applyAura, ImplicitTarget.caster, 10);
         mark.casting.durationIndex = 1;

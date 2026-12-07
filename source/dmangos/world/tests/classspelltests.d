@@ -62,15 +62,15 @@ private final class Arena
         now = MonoTime.currTime;
         context.clock = () => now;
         import dmangos.bytes : bits = floatBits;
-        context.client.spellCastTimes = typeof(context.client.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
+        context.editClientData.spellCastTimes = typeof(context.editClientData.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
             [[1u, 0, 0, 0]]), "SpellCastTimes.dbc");
-        context.client.spellRanges = typeof(context.client.spellRanges).parse(buildDbc(spellRangeFormat,
+        context.editClientData.spellRanges = typeof(context.editClientData.spellRanges).parse(buildDbc(spellRangeFormat,
             [[1u, bits(0), bits(30), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             [2u, bits(0), bits(5), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
-        context.client.spellDurations = typeof(context.client.spellDurations).parse(buildDbc(spellDurationFormat,
+        context.editClientData.spellDurations = typeof(context.editClientData.spellDurations).parse(buildDbc(spellDurationFormat,
             [[1u, 10_000, 0, 10_000], [2u, 12_000, 0, 12_000], [3u, 4000, 0, 4000], [4u, -1, 0, -1]]),
             "SpellDuration.dbc");
-        context.client.spellRadii = typeof(context.client.spellRadii).parse(buildDbc(spellRadiusFormat,
+        context.editClientData.spellRadii = typeof(context.editClientData.spellRadii).parse(buildDbc(spellRadiusFormat,
             [[12u, bits(100), 0, 0]]), "SpellRadius.dbc");
         hero = loggedIn(context, db, 7, "Varian", Position(-8949.95f, -132.49f, 83.53f, 0), AccountLevel.player,
             raceHuman, mapEasternKingdoms, 60);
@@ -82,12 +82,12 @@ private final class Arena
         // The creature an enemy of the player's.
         enum uint players = 1, monsters = 8;
         const humans = player.values.factionTemplate;
-        context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
+        context.editClientData.factionTemplates = typeof(context.editClientData.factionTemplates).parse(buildDbc(factionTemplateFormat,
             [[humans, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, monsters, monsters, players,
             0, 0, 0, 0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
         foe = context.summonCreature(map, creatureInnkeeper, Position(-8948.5f, -132.49f, 83.53f, 3.14159f),
             TempSpawnType.dead, 0, 0);
-        foe.factionTemplate = context.client.factionTemplates.lookup(14);
+        foe.factionTemplate = context.clientData.factionTemplates.lookup(14);
         foe.values.setLevel(1u);
         foe.values.setMaxHealth(10_000u);
         foe.values.setHealth(10_000u);
@@ -729,7 +729,7 @@ unittest
         casting.spellFamilyFlags = 0x8000000;
     }
     // The creature a friend: nothing to hurt.
-    a.foe.factionTemplate = a.context.client.factionTemplates.lookup(a.player.values.factionTemplate);
+    a.foe.factionTemplate = a.context.clientData.factionTemplates.lookup(a.player.values.factionTemplate);
     a.player.values.setMaxHealth(1000u);
     a.player.values.setHealth(500u);
     assert(a.cast_(15237) == SpellCastResult.ok);
@@ -1247,7 +1247,7 @@ unittest
     // Blizzard's coefficient of rank 1's damage (25742): 0.029, 0.1 less the level 1 penalty; 100 power, 2 more.
     SpellCoefficient[3] row;
     row[0] = SpellCoefficient(true, SpellEffect.schoolDamage, 0, 0.029f);
-    a.context.client.spellCoefficients[25742] = row;
+    a.context.editClientData.spellCoefficients[25742] = row;
     assert(struck() == 2 + 2, "a level 1 spell's share of the spell power, and only once");
 }
 

@@ -1050,7 +1050,7 @@ unittest
         me.state.values.setMaxHealth(1_000_000u);
         me.state.values.setHealth(1_000_000u);
         const humanFaction = me.state.values.factionTemplate;
-        context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
+        context.editClientData.factionTemplates = typeof(context.editClientData.factionTemplates).parse(buildDbc(factionTemplateFormat,
             [[humanFaction, 1, 0, 1 | 2, 2, 8, 0, 0, 0, 0, 0, 0, 0, 0],
             [hostileFaction, 14u, 0, 8, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
         auto template_ = context.worldData.creatureTemplates.edit(creatureInnkeeper);
@@ -1184,7 +1184,7 @@ unittest
     enum hostileFaction = 14;
     foreach (node; [source, owner])
     {
-        node.client.factionTemplates = typeof(node.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
+        node.editClientData.factionTemplates = typeof(node.editClientData.factionTemplates).parse(buildDbc(factionTemplateFormat,
             [[humanFaction, 1, 0, 1 | 2, 2, 8, 0, 0, 0, 0, 0, 0, 0, 0],
             [hostileFaction, 14u, 0, 8, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
         auto template_ = node.worldData.creatureTemplates.edit(creatureInnkeeper);
@@ -1215,7 +1215,7 @@ unittest
     meleeRange[2] = floatBits(fiveYards);
     foreach (node; [source, owner])
     {
-        node.client.spellRanges = typeof(node.client.spellRanges).parse(buildDbc(spellRangeFormat, [meleeRange[]]),
+        node.editClientData.spellRanges = typeof(node.editClientData.spellRanges).parse(buildDbc(spellRangeFormat, [meleeRange[]]),
             "SpellRange.dbc");
         auto spell = testSpell(weaponSpell, SpellEffect.weaponDamageNoschool, ImplicitTarget.enemy, weaponBonus, 1);
         spell.attributes |= spellAttrOnNextSwing1;
@@ -1414,9 +1414,9 @@ unittest
     rangeRow[2] = floatBits(rangeMax);
     foreach (node; [source, owner])
     {
-        node.client.spellCastTimes = typeof(node.client.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
+        node.editClientData.spellCastTimes = typeof(node.editClientData.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
             [[1u, castMs, 0, castMs]]), "SpellCastTimes.dbc");
-        node.client.spellRanges = typeof(node.client.spellRanges).parse(buildDbc(spellRangeFormat, [rangeRow[]]),
+        node.editClientData.spellRanges = typeof(node.editClientData.spellRanges).parse(buildDbc(spellRangeFormat, [rangeRow[]]),
             "SpellRange.dbc");
         auto spell = testSpell(smite, SpellEffect.schoolDamage, ImplicitTarget.enemy, damagePerCast, 1);
         spell.casting.school = 1;
@@ -1493,7 +1493,7 @@ unittest
     foreach (node; [source, owner])
     {
         const float tenYards = 10;
-        node.client.spellRadii = typeof(node.client.spellRadii).parse(buildDbc(spellRadiusFormat,
+        node.editClientData.spellRadii = typeof(node.editClientData.spellRadii).parse(buildDbc(spellRadiusFormat,
             [[1u, floatBits(tenYards), 0u, 0u]]), "SpellRadius.dbc");
         auto cone = testSpell(breath, SpellEffect.schoolDamage, ImplicitTarget.enemiesInCone, 6, 1);
         cone.casting.school = 1;

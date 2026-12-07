@@ -3560,7 +3560,7 @@ unittest
         auto client = loggedIn(battlefield, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
         const humans = client.session.state.values.factionTemplate;
         foreach (world; worlds)
-            world.client.factionTemplates = typeof(world.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
+            world.editClientData.factionTemplates = typeof(world.editClientData.factionTemplates).parse(buildDbc(factionTemplateFormat,
                 [[humans, 1, 0, 3, 2, 8, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 1, 8, 8, 1, 0, 0,
                 0, 0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
         auto homeMap = worlds[3].map(worldMap);
@@ -3570,7 +3570,7 @@ unittest
         auto caller = field.creatureAt(callerGuid);
         assert(helper !is null, "helper starts under its physical home owner");
         assert(caller !is null, "caller starts on the borrower's side of the border");
-        caller.factionTemplate = battlefield.client.factionTemplates.lookup(14);
+        caller.factionTemplate = battlefield.clientData.factionTemplates.lookup(14);
         field.replicaCreated(3, homeCell, helperGuid, encodeState(helper, 0));
 
         client.write(Opcode.CMSG_ATTACKSWING, ClientGuid(callerGuid));

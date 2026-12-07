@@ -414,7 +414,7 @@ unittest
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
-    context.client.mailTemplates = typeof(context.client.mailTemplates).parse(buildDbc(mailTemplateFormat,
+    context.editClientData.mailTemplates = typeof(context.editClientData.mailTemplates).parse(buildDbc(mailTemplateFormat,
         [[100u, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "MailTemplate.dbc");
     context.worldData.xpForNextLevel = [0, 400, 900, 1400];
     enum uint human = 1, orc = 2;

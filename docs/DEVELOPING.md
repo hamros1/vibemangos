@@ -289,6 +289,27 @@ channel the player may talk in.
    and a documentation comment saying what it does and in what unit.
 2. Add it to `config/worldserver.example.json` and to the table in the README.
 
+## Writing for a reader
+
+The code should read without a tool to explain it. The [glossary](GLOSSARY.md) lists the common names.
+
+* **Names say what a thing is.** A map is `map`, the world context `context`, a player's saved state `state`
+  (a `PlayerState`), the player in the world `character`. When a name means something else here, rename it.
+* **Doc comments are sentences.** Say what the function does, and in what unit: "Starts the cast, or answers
+  the client why not." rather than "cast start; reason". Name what "it" and "its" stand for when the sentence
+  before does not. Use `ditto` only for an overload or a getter/setter pair right after the documented one.
+* **Sources are named in full.** Name a fact's source: "1.12's `Spell.dbc`", "WoWWiki 'Death', 2006-07". A
+  rule only the reference cores give is "the cores' estimate". Name the core when one is cited
+  (CMaNGOS `Player::SendRaidInfo`).
+* **Arguments say what they are.** A `bool` parameter is a `Flag!"name"` (`endChannel(No.cancelled)`) or
+  a small enum, a spell id a named constant, a field a named accessor (`values.health`).
+* **Imports go at the top** (`import dmangos.protocol.packet : Packet;`). Use `imported!"..."` only where a
+  module-level import cannot work.
+* **Commit messages** say what changed and why, in sentences, for a reader who did not see the work.
+
+The ratchets in `check.sh` count what can be counted (bare `true`/`false`, raw field reads, inline imports, long
+functions and modules) and only let the counts fall.
+
 ## Testing
 
 ### Unit tests

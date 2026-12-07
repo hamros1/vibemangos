@@ -107,12 +107,12 @@ unittest
     auto w = RealWorld.make();
     foreach (id; [1u, 2, 3, 4, 5, 6])
     {
-        const house = w.context.client.auctionHouses.lookup(id);
+        const house = w.context.clientData.auctionHouses.lookup(id);
         assert(house !is null && house.depositPercent == 5 && house.cutPercent == 5, "a faction's house: 5% and 5%");
     }
-    const goblins = w.context.client.auctionHouses.lookup(7);
+    const goblins = w.context.clientData.auctionHouses.lookup(7);
     assert(goblins !is null && goblins.depositPercent == 25 && goblins.cutPercent == 15, "the goblins': 25% and 15%");
-    const stormwind = w.context.client.auctionHouses.lookup(1);
+    const stormwind = w.context.clientData.auctionHouses.lookup(1);
     // An item sold to a vendor for 1 gold (10000 copper), for 2, 8 and 24 hours.
     assert(auctionDeposit(*stormwind, minAuctionTime, 10_000, 1) == 500);
     assert(auctionDeposit(*stormwind, 4 * minAuctionTime, 10_000, 1) == 2000);

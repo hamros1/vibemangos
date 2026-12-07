@@ -15,7 +15,8 @@
   deprecated alias, its uses renamed where the compiler reports them), and ratcheted so the old spelling cannot come
   back. In order: (done 2026-12-06) `WorldSession.state` and `Character.state` → `worldState`; the state's accessor
   `state` (`Inhabitant`, `Character`, `WorldSession`), then `session.inWorld` → `session.character`; (done 2026-12-06) `Character.player` → `state`; (done 2026-12-06) `SpellData.spells` → `byId`, with
-  `spell(id)`/`edit(id)`; the world's data `worldData` (done 2026-12-06: `WorldContext.data` gone) and the context `context` only (done 2026-12-06 for fields: 16 `world`, `host`, `lore`), (done 2026-12-07) a map `map` (133 parameters
+  `spell(id)`/`edit(id)`; the world's data `worldData` (done 2026-12-06: `WorldContext.data` gone); (done 2026-12-07) the client's data `clientData` everywhere (`context.client` gone; a test changing it
+  says `editClientData`) and the context `context` only (done 2026-12-06 for fields: 16 `world`, `host`, `lore`), (done 2026-12-07) a map `map` (133 parameters
   and locals); (done 2026-12-07) accessors for the update fields game code reads (`health`, `mana`, `power`, `level`,
   `factionTemplate`, `unitFlags`, `addFlags!F`...: raw `get!`/`set!` 3,275 → 1,359), the rest counted
   (`tools/harness/fields-lint.py`); (done 2026-12-07) `Player` → `PlayerState`; (done 2026-12-07) `imported!` only where an

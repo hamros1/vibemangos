@@ -852,7 +852,7 @@ unittest
     {
         node.worldData.gameObjectTemplates[template_.entry] = template_;
         node.worldData.spells.byId[gather] = opening;
-        node.client.locks = typeof(node.client.locks).parse(buildDbc(lockFormat, [lockRow]), "Lock.dbc");
+        node.editClientData.locks = typeof(node.editClientData.locks).parse(buildDbc(lockFormat, [lockRow]), "Lock.dbc");
     }
     source.worldData.loot.gameObject.add(555, lootRow(itemJerky, 100, 0, 1, 1, 0));
     source.worldData.loot.gameObject.add(555, lootRow(itemSword, 100, 0, 1, 1, 0));

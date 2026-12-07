@@ -944,7 +944,7 @@ unittest
     context.clock = () => now;
     // One graveyard for the whole map, 60 yards west of Goldshire's inn.
     import dmangos.bytes : bits = floatBits;
-    context.client.worldSafeLocs = typeof(context.client.worldSafeLocs).parse(buildDbc(worldSafeLocsFormat,
+    context.editClientData.worldSafeLocs = typeof(context.editClientData.worldSafeLocs).parse(buildDbc(worldSafeLocsFormat,
         [[7u, 0, bits(-9010), bits(-132), bits(83.5f), 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "WorldSafeLocs.dbc");
     context.worldData.graveyards[graveyardLinkKey(0, 1)] = [GraveyardLink(7, 0)];
     foreach (ref spawn; context.worldData.creatureSpawns)

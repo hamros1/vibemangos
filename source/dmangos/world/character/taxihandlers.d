@@ -463,15 +463,15 @@ unittest
         return row;
     }
     // Node 6, 20 yards from the flight master: another's.
-    context.client.taxiNodes = typeof(context.client.taxiNodes).parse(buildDbc(taxiNodesFormat,
+    context.editClientData.taxiNodes = typeof(context.editClientData.taxiNodes).parse(buildDbc(taxiNodesFormat,
         [node(2, -8949, -132, 83.5f), node(5, -8629, -132, 83.5f), node(6, -8929, -132, 83.5f)]), "TaxiNodes.dbc");
-    context.client.taxiPaths = typeof(context.client.taxiPaths).parse(buildDbc(taxiPathFormat,
+    context.editClientData.taxiPaths = typeof(context.editClientData.taxiPaths).parse(buildDbc(taxiPathFormat,
         [[10u, 2, 5, 120], [11u, 6, 5, 100]]), "TaxiPath.dbc");
-    context.client.taxiPathNodes = typeof(context.client.taxiPathNodes).parse(buildDbc(taxiPathNodeFormat,
+    context.editClientData.taxiPathNodes = typeof(context.editClientData.taxiPathNodes).parse(buildDbc(taxiPathNodeFormat,
         [[1u, 10, 0, 0, bits(-8949), bits(-132), bits(100), 0, 0], [2u, 10, 1, 0, bits(-8629), bits(-132), bits(100), 0, 0],
          [3u, 11, 0, 0, bits(-8929), bits(-132), bits(100), 0, 0], [4u, 11, 1, 0, bits(-8629), bits(-132), bits(100), 0, 0]]),
         "TaxiPathNode.dbc");
-    context.client.buildIndexes();
+    context.editClientData.buildIndexes();
 
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     auto me = cast(PlayerState) anduin.session.state;
@@ -562,15 +562,15 @@ unittest
         return row;
     }
     // Node 2 by the trainer, node 5 320 yards east; the path has a point half way.
-    context.client.taxiNodes = typeof(context.client.taxiNodes).parse(buildDbc(taxiNodesFormat,
+    context.editClientData.taxiNodes = typeof(context.editClientData.taxiNodes).parse(buildDbc(taxiNodesFormat,
         [node(2, -8949, -132, 83.5f), node(5, -8629, -132, 83.5f)]), "TaxiNodes.dbc");
-    context.client.taxiPaths = typeof(context.client.taxiPaths).parse(buildDbc(taxiPathFormat, [[10u, 2, 5, 120]]),
+    context.editClientData.taxiPaths = typeof(context.editClientData.taxiPaths).parse(buildDbc(taxiPathFormat, [[10u, 2, 5, 120]]),
         "TaxiPath.dbc");
-    context.client.taxiPathNodes = typeof(context.client.taxiPathNodes).parse(buildDbc(taxiPathNodeFormat,
+    context.editClientData.taxiPathNodes = typeof(context.editClientData.taxiPathNodes).parse(buildDbc(taxiPathNodeFormat,
         [[1u, 10, 0, 0, bits(-8949), bits(-132), bits(100), 0, 0],
          [2u, 10, 1, 0, bits(-8789), bits(-132), bits(100), 0, 0],
          [3u, 10, 2, 0, bits(-8629), bits(-132), bits(100), 0, 0]]), "TaxiPathNode.dbc");
-    context.client.buildIndexes();
+    context.editClientData.buildIndexes();
 
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f), AccountLevel.gameMaster);
     auto me = cast(PlayerState) anduin.session.state;

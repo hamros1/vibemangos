@@ -408,7 +408,7 @@ unittest
         config.realmId = id;
         config.battlegroup = "Emberstorm";
         config.battlegroundScoreStatistics = true;
-        w.context = new WorldContext(config, w.db, fixture.context.worldData, fixture.context.client, null, pool);
+        w.context = new WorldContext(config, w.db, fixture.context.worldData, fixture.context.editClientData, null, pool);
         w.now = fixture.now;
         w.context.realmDisplayName = id == 1 ? "First" : "Second";
         return w;

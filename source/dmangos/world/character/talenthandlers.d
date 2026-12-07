@@ -563,9 +563,9 @@ unittest
     auto db = newDatabase();
     auto context = newCreationContext(db);
     enum uint arms = 161;
-    context.client.talentTabs = typeof(context.client.talentTabs).parse(buildDbc(talentTabFormat,
+    context.editClientData.talentTabs = typeof(context.editClientData.talentTabs).parse(buildDbc(talentTabFormat,
         [[arms, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0]]), "TalentTab.dbc");
-    context.client.talents = typeof(context.client.talents).parse(buildDbc(talentFormat,
+    context.editClientData.talents = typeof(context.editClientData.talents).parse(buildDbc(talentFormat,
         [[1u, arms, 0, 0, 92001, 92002, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
          [2u, arms, 1, 0, 92003, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "Talent.dbc");
     foreach (rank, id; [92001u, 92002u, 92003u])
@@ -682,7 +682,7 @@ unittest
     row[0] = setId;
     row[27] = setBonus; // its first spell
     row[35] = 1;        // for one item
-    context.client.itemSets = typeof(context.client.itemSets).parse(buildDbc(itemSetFormat, [row[]]), "ItemSet.dbc");
+    context.editClientData.itemSets = typeof(context.editClientData.itemSets).parse(buildDbc(itemSetFormat, [row[]]), "ItemSet.dbc");
     anduin.write(Opcode.CMSG_AUTOEQUIP_ITEM, ClientItemPos(inventorySlotBag0, slot));
     anduin.read();
     assert(me.auras.find(setBonus) !is null && me.values.get!UNIT_FIELD_STAT0 == before + 3, "the set's bonus");

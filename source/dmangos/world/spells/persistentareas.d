@@ -492,13 +492,13 @@ unittest
     orc[2] = orc[8] = 1;
     foreach (node; [oldOwner, casterNode])
     {
-        node.client.races = typeof(node.client.races).parse(buildDbc(chrRacesFormat, [human[], orc[]]), "ChrRaces.dbc");
-        node.client.factionTemplates = typeof(node.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
+        node.editClientData.races = typeof(node.editClientData.races).parse(buildDbc(chrRacesFormat, [human[], orc[]]), "ChrRaces.dbc");
+        node.editClientData.factionTemplates = typeof(node.editClientData.factionTemplates).parse(buildDbc(factionTemplateFormat,
             [[7u, 1, 0, 2, 2, 4, 0, 0, 0, 0, 0, 0, 0, 0], [1u, 2, 0, 4, 4, 2, 0, 0, 0, 0, 0, 0, 0, 0]]),
             "FactionTemplate.dbc");
-        node.client.spellRadii = typeof(node.client.spellRadii).parse(buildDbc(spellRadiusFormat,
+        node.editClientData.spellRadii = typeof(node.editClientData.spellRadii).parse(buildDbc(spellRadiusFormat,
             [[1u, floatBits(12), 0, 0]]), "SpellRadius.dbc");
-        node.client.spellDurations = typeof(node.client.spellDurations).parse(buildDbc(spellDurationFormat,
+        node.editClientData.spellDurations = typeof(node.editClientData.spellDurations).parse(buildDbc(spellDurationFormat,
             [[1u, duration, 0, duration]]), "SpellDuration.dbc");
         auto damage = testSpell(rain, SpellEffect.persistentAreaAura, ImplicitTarget.caster, 10);
         damage.attributesEx |= 0x04; // channeled

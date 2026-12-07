@@ -1852,11 +1852,11 @@ unittest
     auto now = MonoTime.currTime;
     context.clock = () => now;
     import dmangos.bytes : bits = floatBits;
-    context.client.spellCastTimes = typeof(context.client.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
+    context.editClientData.spellCastTimes = typeof(context.editClientData.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
         [[1u, 0, 0, 0]]), "SpellCastTimes.dbc");
-    context.client.spellRanges = typeof(context.client.spellRanges).parse(buildDbc(spellRangeFormat,
+    context.editClientData.spellRanges = typeof(context.editClientData.spellRanges).parse(buildDbc(spellRangeFormat,
         [[1u, bits(0), bits(30), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
-    context.client.spellDurations = typeof(context.client.spellDurations).parse(buildDbc(spellDurationFormat,
+    context.editClientData.spellDurations = typeof(context.editClientData.spellDurations).parse(buildDbc(spellDurationFormat,
         [[1u, 10_000, 0, 10_000], [2u, 9000, 0, 9000], [3u, -1, 0, -1]]), "SpellDuration.dbc");
     enum uint wits = 91001, meal = 91002, gash = 91003, haste = 91004;
     with (context.worldData.spells)
@@ -1924,11 +1924,11 @@ unittest
     // Damage over time on the innkeeper (an enemy): three ticks of 5.
     enum uint players = 1, monsters = 8;
     const humans = me.values.factionTemplate;
-    context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
+    context.editClientData.factionTemplates = typeof(context.editClientData.factionTemplates).parse(buildDbc(factionTemplateFormat,
         [[humans, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, monsters, monsters, players, 0,
         0, 0, 0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
     auto keeper = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
-    keeper.factionTemplate = context.client.factionTemplates.lookup(14);
+    keeper.factionTemplate = context.clientData.factionTemplates.lookup(14);
     keeper.values.setMaxHealth(500u);
     keeper.values.setHealth(500u);
     keeper.values.setLevel(1u);
@@ -2082,7 +2082,7 @@ unittest
     auto db = newDatabase();
     auto context = newCreationContext(db);
     import dmangos.bytes : bits = floatBits;
-    context.client.spellRadii = typeof(context.client.spellRadii).parse(buildDbc(spellRadiusFormat,
+    context.editClientData.spellRadii = typeof(context.editClientData.spellRadii).parse(buildDbc(spellRadiusFormat,
         [[1u, bits(30), 0, 0]]), "SpellRadius.dbc");
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     auto jaina = loggedIn(context, db, 8, "Jaina", Position(-8945, -132.49f, 83.53f));
@@ -2185,7 +2185,7 @@ unittest
     auto db = newDatabase();
     auto context = newCreationContext(db);
     enum uint roots = 91_701;
-    context.client.spellDurations = typeof(context.client.spellDurations).parse(imported!"dmangos.dbc".buildDbc(
+    context.editClientData.spellDurations = typeof(context.editClientData.spellDurations).parse(imported!"dmangos.dbc".buildDbc(
         imported!"dmangos.world.data.clientdata".spellDurationFormat, [[6u, 8000, 0, 8000]]), "SpellDuration.dbc");
     context.worldData.spells.byId[roots] = testSpell(roots, SpellEffect.applyAura, 6, 0); // at the target
     with (context.worldData.spells.edit(roots))

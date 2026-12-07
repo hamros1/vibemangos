@@ -354,9 +354,9 @@ private void testDuel(bool crossNode)
     foreach (node; crossNode ? [home, context] : [context])
     {
         node.clock = () => now;
-        node.client.spellCastTimes = typeof(node.client.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
+        node.editClientData.spellCastTimes = typeof(node.editClientData.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
             [[1u, 0, 0, 0]]), "SpellCastTimes.dbc");
-        node.client.spellRanges = typeof(node.client.spellRanges).parse(buildDbc(spellRangeFormat,
+        node.editClientData.spellRanges = typeof(node.editClientData.spellRanges).parse(buildDbc(spellRangeFormat,
             [[1u, bits(0), bits(30), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
         node.worldData.spells.byId[duelSpell] = testSpell(duelSpell, 83, 25, 0);
         node.worldData.spells.edit(duelSpell).miscValue[0] = duelFlagEntry;

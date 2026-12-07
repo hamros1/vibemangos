@@ -29,7 +29,7 @@ unittest
         return;
     auto w = RealWorld.make();
     bool found;
-    foreach (ability; w.context.client.abilitiesForSpell(3275))
+    foreach (ability; w.context.clientData.abilitiesForSpell(3275))
     {
         found = true;
         assert(ability.minValue == 30 && ability.maxValue == 60, "Linen Bandage: yellow 30, grey 60");
@@ -85,12 +85,12 @@ unittest
         return;
     auto w = RealWorld.make();
     bool known;
-    if (w.context.client.resetIntervalDays(409, known) == 0 && !known)
+    if (w.context.clientData.resetIntervalDays(409, known) == 0 && !known)
         return; // no data/instance-resets.csv: instance_template's (tools/fetch-instance-resets.py)
     assert(w.context.dungeons.raidResetDays(409) == 7 && w.context.dungeons.raidResetDays(469) == 7 && w.context.dungeons.raidResetDays(533) == 7);
     assert(w.context.dungeons.raidResetDays(309) == 3 && w.context.dungeons.raidResetDays(509) == 3);
     assert(w.context.dungeons.raidResetDays(249) == 5);
-    assert(w.context.client.resetIntervalDays(36, known) == 0 && known, "the Deadmines: no lockout");
+    assert(w.context.clientData.resetIntervalDays(36, known) == 0 && known, "the Deadmines: no lockout");
 }
 
 /// Five new dungeon copies an hour: the sixth is refused (`TRANSFER_ABORT_TOO_MANY_INSTANCES`), going back into one
@@ -106,7 +106,7 @@ unittest
     static immutable uint[6] dungeons = [36, 43, 33, 389, 48, 34];
     bool enter(uint mapId)
     {
-        const trigger = w.context.worldData.mapEntranceTrigger(mapId, w.context.client);
+        const trigger = w.context.worldData.mapEntranceTrigger(mapId, w.context.clientData);
         assert(trigger !is null);
         c.read();
         const went = me.travel.teleportTo(mapId, Position(trigger.x, trigger.y, trigger.z,

@@ -252,7 +252,7 @@ unittest
     import dmangos.world.spells.procs : procFlagsOf;
 
     auto w = RealWorld.make();
-    const procs = w.context.client.procOptions;
+    const procs = w.context.clientData.procOptions;
     uint same, either;
     foreach (id, ref o; procs)
         if (const s = w.context.worldData.spells.spell(id))
@@ -280,7 +280,7 @@ unittest
 private bool haveProcData()
 {
     auto w = RealWorld.make();
-    return w.context.client.procOptions.length != 0;
+    return w.context.clientData.procOptions.length != 0;
 }
 
 /**
@@ -298,7 +298,7 @@ unittest
     auto w = RealWorld.make();
     uint cooldown(uint id, bool blizzard = true)
     {
-        const rule = procRule(spellOf(w, id), w.context.worldData.spells.procEvent(id), w.context.client.procOptions);
+        const rule = procRule(spellOf(w, id), w.context.worldData.spells.procEvent(id), w.context.clientData.procOptions);
         assert(rule.blizzardCooldown == blizzard, format!"%s: Blizzard's %s"(id, rule.blizzardCooldown));
         return rule.cooldown;
     }

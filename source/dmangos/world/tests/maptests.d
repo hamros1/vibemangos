@@ -1296,10 +1296,10 @@ unittest
     auto monster = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureTrainer, trainerSpawn));
     enum uint players = 1, monsters = 8;
     enum uint escortFaction = 100; // on the players' side
-    context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
+    context.editClientData.factionTemplates = typeof(context.editClientData.factionTemplates).parse(buildDbc(factionTemplateFormat,
         [[escortFaction, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, monsters, 0, players, 0,
         0, 0, 0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
-    monster.factionTemplate = context.client.factionTemplates.lookup(14);
+    monster.factionTemplate = context.clientData.factionTemplates.lookup(14);
     context.worldData.creatureTemplates.edit(creatureTrainer).faction = 14; // its own: as spawned
     context.worldData.creatureTemplates.edit(creatureTrainer).detection = 20; // it aggroes as a monster does
     escortee.movement.position = Position(monster.position.x + 3, monster.position.y, monster.position.z);
@@ -1312,7 +1312,7 @@ unittest
     }
     moved();
     assert(monster.ai.currentVictim == 0, "as spawned: no fight");
-    escortee.factionTemplate = context.client.factionTemplates.lookup(escortFaction); // a script's escort faction
+    escortee.factionTemplate = context.clientData.factionTemplates.lookup(escortFaction); // a script's escort faction
     escortee.totemOwner = anduin.session.state.guid;
     moved();
     assert(monster.ai.currentVictim == 0, "proximity does not draw aggro on a totem");

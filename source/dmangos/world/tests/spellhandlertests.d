@@ -63,15 +63,15 @@ unittest
     orc[2] = orc[8] = 1;
     foreach (node; [origin, owner])
     {
-        node.client.races = typeof(node.client.races).parse(buildDbc(chrRacesFormat, [human[], orc[]]), "ChrRaces.dbc");
-        node.client.factionTemplates = typeof(node.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
+        node.editClientData.races = typeof(node.editClientData.races).parse(buildDbc(chrRacesFormat, [human[], orc[]]), "ChrRaces.dbc");
+        node.editClientData.factionTemplates = typeof(node.editClientData.factionTemplates).parse(buildDbc(factionTemplateFormat,
             [[7u, 1, 0, 2, 2, 4, 0, 0, 0, 0, 0, 0, 0, 0], [1u, 2, 0, 4, 4, 2, 0, 0, 0, 0, 0, 0, 0, 0]]),
             "FactionTemplate.dbc");
         const float radius = 20;
         uint[spellRadiusFormat.length] radiusRow;
         radiusRow[0] = 1;
         radiusRow[1] = floatBits(radius);
-        node.client.spellRadii = typeof(node.client.spellRadii).parse(buildDbc(spellRadiusFormat, [radiusRow[]]),
+        node.editClientData.spellRadii = typeof(node.editClientData.spellRadii).parse(buildDbc(spellRadiusFormat, [radiusRow[]]),
             "SpellRadius.dbc");
         auto attack = testSpell(blast, SpellEffect.schoolDamage, ImplicitTarget.casterSource, 30);
         attack.casting.implicitTargetB[0] = ImplicitTarget.enemiesAroundSource;
@@ -242,17 +242,17 @@ unittest
         orc[2] = orc[8] = 1;
         foreach (node; [origin, owner])
         {
-            node.client.races = typeof(node.client.races).parse(buildDbc(chrRacesFormat, [human[], orc[]]), "ChrRaces.dbc");
-            node.client.factionTemplates = typeof(node.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
+            node.editClientData.races = typeof(node.editClientData.races).parse(buildDbc(chrRacesFormat, [human[], orc[]]), "ChrRaces.dbc");
+            node.editClientData.factionTemplates = typeof(node.editClientData.factionTemplates).parse(buildDbc(factionTemplateFormat,
                 [[7u, 1, 0, 2, 2, 4, 0, 0, 0, 0, 0, 0, 0, 0], [1u, 2, 0, 4, 4, 2, 0, 0, 0, 0, 0, 0, 0, 0]]),
                 "FactionTemplate.dbc");
-            node.client.spellCastTimes = typeof(node.client.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
+            node.editClientData.spellCastTimes = typeof(node.editClientData.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
                 [[1u, castMs, 0, castMs]]), "SpellCastTimes.dbc");
             uint[spellRangeFormat.length] rangeRow;
             rangeRow[0] = 1;
             const float range = 30;
             rangeRow[2] = floatBits(range);
-            node.client.spellRanges = typeof(node.client.spellRanges).parse(buildDbc(spellRangeFormat, [rangeRow[]]),
+            node.editClientData.spellRanges = typeof(node.editClientData.spellRanges).parse(buildDbc(spellRangeFormat, [rangeRow[]]),
                 "SpellRange.dbc");
             auto attack = testSpell(chain, SpellEffect.schoolDamage, ImplicitTarget.enemy, 100, 1);
             attack.casting.rangeIndex = 1;
@@ -440,13 +440,13 @@ unittest
         enum uint chain = 1064, reduced = 55011, cost = 12, castMs = 2_500, cooldownMs = 5_000;
         foreach (node; [origin, owner])
         {
-            node.client.spellCastTimes = typeof(node.client.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
+            node.editClientData.spellCastTimes = typeof(node.editClientData.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
                 [[1u, castMs, 0, castMs]]), "SpellCastTimes.dbc");
             uint[spellRangeFormat.length] rangeRow;
             rangeRow[0] = 1;
             const float range = 40;
             rangeRow[2] = floatBits(range);
-            node.client.spellRanges = typeof(node.client.spellRanges).parse(buildDbc(spellRangeFormat, [rangeRow[]]),
+            node.editClientData.spellRanges = typeof(node.editClientData.spellRanges).parse(buildDbc(spellRangeFormat, [rangeRow[]]),
                 "SpellRange.dbc");
             auto heal = testSpell(chain, SpellEffect.heal, ImplicitTarget.unitFriendChainHeal, 80, 1);
             heal.casting.rangeIndex = 1;
@@ -614,13 +614,13 @@ unittest
     enum uint cost = 12, school = 3, castMs = 1_500;
     foreach (node; [origin, owner])
     {
-        node.client.spellCastTimes = typeof(node.client.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
+        node.editClientData.spellCastTimes = typeof(node.editClientData.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
             [[1u, castMs, 0, castMs]]), "SpellCastTimes.dbc");
         uint[spellRadiusFormat.length] radiusRow;
         radiusRow[0] = 1;
         const float radius = 20;
         radiusRow[1] = floatBits(radius);
-        node.client.spellRadii = typeof(node.client.spellRadii).parse(buildDbc(spellRadiusFormat, [radiusRow[]]),
+        node.editClientData.spellRadii = typeof(node.editClientData.spellRadii).parse(buildDbc(spellRadiusFormat, [radiusRow[]]),
             "SpellRadius.dbc");
         auto heal = testSpell(prayer, SpellEffect.heal, ImplicitTarget.partyInRange, 60, 1);
         heal.casting.radiusIndex[0] = 1;
@@ -817,7 +817,7 @@ unittest
         uint[spellRadiusFormat.length] radiusRow;
         radiusRow[0] = 1;
         radiusRow[1] = areaBits;
-        node.client.spellRadii = typeof(node.client.spellRadii).parse(buildDbc(spellRadiusFormat, [radiusRow[]]),
+        node.editClientData.spellRadii = typeof(node.editClientData.spellRadii).parse(buildDbc(spellRadiusFormat, [radiusRow[]]),
             "SpellRadius.dbc");
         auto partyHeal = testSpell(heal, SpellEffect.heal, ImplicitTarget.partyInRange, 20);
         partyHeal.casting.radiusIndex[0] = 1;
@@ -998,19 +998,19 @@ unittest
         orc[2] = orc[8] = 1;
         foreach (node; [origin, owner])
         {
-            node.client.races = typeof(node.client.races).parse(buildDbc(chrRacesFormat, [human[], orc[]]),
+            node.editClientData.races = typeof(node.editClientData.races).parse(buildDbc(chrRacesFormat, [human[], orc[]]),
                 "ChrRaces.dbc");
-            node.client.factionTemplates = typeof(node.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
+            node.editClientData.factionTemplates = typeof(node.editClientData.factionTemplates).parse(buildDbc(factionTemplateFormat,
                 [[7u, 1, 0, 2, 2, 4, 0, 0, 0, 0, 0, 0, 0, 0], [1u, 2, 0, 4, 4, 2, 0, 0, 0, 0, 0, 0, 0, 0]]),
                 "FactionTemplate.dbc");
-            node.client.spellCastTimes = typeof(node.client.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
+            node.editClientData.spellCastTimes = typeof(node.editClientData.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
                 [[1u, 1_500, 0, 1_500]]), "SpellCastTimes.dbc");
             uint[spellRangeFormat.length] rangeRow;
             rangeRow[0] = 1;
             rangeRow[2] = bits(30);
-            node.client.spellRanges = typeof(node.client.spellRanges).parse(buildDbc(spellRangeFormat,
+            node.editClientData.spellRanges = typeof(node.editClientData.spellRanges).parse(buildDbc(spellRangeFormat,
                 [rangeRow[]]), "SpellRange.dbc");
-            node.client.spellDurations = typeof(node.client.spellDurations).parse(buildDbc(spellDurationFormat,
+            node.editClientData.spellDurations = typeof(node.editClientData.spellDurations).parse(buildDbc(spellDurationFormat,
                 [[1u, 60_000, 0, 60_000]]), "SpellDuration.dbc");
             auto directHeal = testSpell(heal, SpellEffect.heal, ImplicitTarget.friend, 20, 1);
             directHeal.attributesEx2 |= spellAttrEx2CantCrit;
@@ -1207,9 +1207,9 @@ unittest
     auto now = MonoTime.currTime;
     context.clock = () => now;
     import dmangos.bytes : bits = floatBits;
-    context.client.spellCastTimes = typeof(context.client.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
+    context.editClientData.spellCastTimes = typeof(context.editClientData.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
         [[1u, 0, 0, 0], [2u, 1500, 0, 1500]]), "SpellCastTimes.dbc");
-    context.client.spellRanges = typeof(context.client.spellRanges).parse(buildDbc(spellRangeFormat,
+    context.editClientData.spellRanges = typeof(context.editClientData.spellRanges).parse(buildDbc(spellRangeFormat,
         [[1u, bits(0), bits(30), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
     enum uint bolt = 90001, mend = 90002, strike = 90003, home = 90004;
     with (context.worldData.spells)
@@ -1231,10 +1231,10 @@ unittest
     // The innkeeper an enemy of 500 health.
     enum uint players = 1, monsters = 8;
     const humans = me.values.factionTemplate;
-    context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
+    context.editClientData.factionTemplates = typeof(context.editClientData.factionTemplates).parse(buildDbc(factionTemplateFormat,
         [[humans, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, monsters, monsters, players, 0,
         0, 0, 0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
-    keeper.factionTemplate = context.client.factionTemplates.lookup(14);
+    keeper.factionTemplate = context.clientData.factionTemplates.lookup(14);
     keeper.values.setMaxHealth(500u);
     keeper.values.setHealth(500u);
     keeper.values.setLevel(1u);
@@ -1400,11 +1400,11 @@ unittest
     auto now = MonoTime.currTime;
     context.clock = () => now;
     import dmangos.bytes : bits = floatBits;
-    context.client.spellCastTimes = typeof(context.client.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
+    context.editClientData.spellCastTimes = typeof(context.editClientData.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
         [[1u, 0, 0, 0]]), "SpellCastTimes.dbc");
-    context.client.spellRanges = typeof(context.client.spellRanges).parse(buildDbc(spellRangeFormat,
+    context.editClientData.spellRanges = typeof(context.editClientData.spellRanges).parse(buildDbc(spellRangeFormat,
         [[1u, bits(0), bits(30), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
-    context.client.spellDurations = typeof(context.client.spellDurations).parse(buildDbc(spellDurationFormat,
+    context.editClientData.spellDurations = typeof(context.editClientData.spellDurations).parse(buildDbc(spellDurationFormat,
         [[1u, 3000, 0, 3000]]), "SpellDuration.dbc");
     enum uint drain = 95400;
     context.worldData.spells.byId[drain] = testSpell(drain, 6, 6, 2); // 2 damage a second, channelled for 3 s
@@ -1487,11 +1487,11 @@ unittest
     auto now = MonoTime.currTime;
     context.clock = () => now;
     import dmangos.bytes : bits = floatBits;
-    context.client.spellCastTimes = typeof(context.client.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
+    context.editClientData.spellCastTimes = typeof(context.editClientData.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
         [[1u, 0, 0, 0]]), "SpellCastTimes.dbc");
-    context.client.spellRanges = typeof(context.client.spellRanges).parse(buildDbc(spellRangeFormat,
+    context.editClientData.spellRanges = typeof(context.editClientData.spellRanges).parse(buildDbc(spellRangeFormat,
         [[1u, bits(10), bits(20), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
-    context.client.spellDurations = typeof(context.client.spellDurations).parse(buildDbc(spellDurationFormat,
+    context.editClientData.spellDurations = typeof(context.editClientData.spellDurations).parse(buildDbc(spellDurationFormat,
         [[1u, 20_000, 0, 20_000]]), "SpellDuration.dbc");
     enum uint fishing = 95500, bobberEntry = 9030;
     context.worldData.spells.byId[fishing] = testSpell(fishing, 50, 1, 0);
@@ -1629,7 +1629,7 @@ unittest
     assert(bob !is null);
     const originalBobber = bob.guid;
     tick(1500);
-    auto destination = new WorldContext(context.config, db, context.worldData, context.client);
+    auto destination = new WorldContext(context.config, db, context.worldData, context.editClientData);
     destination.clock = () => now;
     auto relay = new TestPlayerRelay(context, destination);
     auto nextMap = destination.map(0);
@@ -1682,17 +1682,17 @@ unittest
     auto db = newDatabase();
     auto context = newCreationContext(db);
     import dmangos.bytes : bits = floatBits;
-    context.client.spellCastTimes = typeof(context.client.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
+    context.editClientData.spellCastTimes = typeof(context.editClientData.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
         [[1u, 0, 0, 0]]), "SpellCastTimes.dbc");
-    context.client.spellRanges = typeof(context.client.spellRanges).parse(buildDbc(spellRangeFormat,
+    context.editClientData.spellRanges = typeof(context.editClientData.spellRanges).parse(buildDbc(spellRangeFormat,
         [[1u, bits(0), bits(30), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
-    context.client.spellRadii = typeof(context.client.spellRadii).parse(buildDbc(spellRadiusFormat,
+    context.editClientData.spellRadii = typeof(context.editClientData.spellRadii).parse(buildDbc(spellRadiusFormat,
         [[1u, bits(10), 0, 0]]), "SpellRadius.dbc");
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     auto me = cast(PlayerState) anduin.session.state;
     const humans = me.values.factionTemplate;
     enum uint players = 1, monsters = 8;
-    context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
+    context.editClientData.factionTemplates = typeof(context.editClientData.factionTemplates).parse(buildDbc(factionTemplateFormat,
         [[humans, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, monsters, 0, players, 0, 0, 0,
         0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
     auto map = context.map(0);
@@ -1700,7 +1700,7 @@ unittest
     auto trainer = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureTrainer, trainerSpawn));
     foreach (c; [keeper, trainer])
     {
-        c.factionTemplate = context.client.factionTemplates.lookup(14);
+        c.factionTemplate = context.clientData.factionTemplates.lookup(14);
         c.values.setFactionTemplate(14u);
         c.values.setMaxHealth(500u);
         c.values.setHealth(500u);
@@ -1851,23 +1851,23 @@ unittest
     auto now = MonoTime.currTime;
     context.clock = () => now;
     import dmangos.bytes : bits = floatBits;
-    context.client.spellCastTimes = typeof(context.client.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
+    context.editClientData.spellCastTimes = typeof(context.editClientData.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
         [[1u, 0, 0, 0]]), "SpellCastTimes.dbc");
-    context.client.spellRanges = typeof(context.client.spellRanges).parse(buildDbc(spellRangeFormat,
+    context.editClientData.spellRanges = typeof(context.editClientData.spellRanges).parse(buildDbc(spellRangeFormat,
         [[1u, bits(0), bits(30), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
-    context.client.spellRadii = typeof(context.client.spellRadii).parse(buildDbc(spellRadiusFormat,
+    context.editClientData.spellRadii = typeof(context.editClientData.spellRadii).parse(buildDbc(spellRadiusFormat,
         [[1u, bits(8), 0, 0]]), "SpellRadius.dbc");
-    context.client.spellDurations = typeof(context.client.spellDurations).parse(buildDbc(spellDurationFormat,
+    context.editClientData.spellDurations = typeof(context.editClientData.spellDurations).parse(buildDbc(spellDurationFormat,
         [[1u, 3000, 0, 3000]]), "SpellDuration.dbc");
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     auto me = cast(PlayerState) anduin.session.state;
     const humans = me.values.factionTemplate;
-    context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
+    context.editClientData.factionTemplates = typeof(context.editClientData.factionTemplates).parse(buildDbc(factionTemplateFormat,
         [[humans, 1, 0, 1 | 2, 2, 8, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, 8, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]]),
         "FactionTemplate.dbc");
     auto map = context.map(0);
     auto keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
-    keeper.factionTemplate = context.client.factionTemplates.lookup(14);
+    keeper.factionTemplate = context.clientData.factionTemplates.lookup(14);
     keeper.values.setMaxHealth(500u);
     keeper.values.setHealth(500u);
     enum uint consecrate = 95700;
@@ -2069,9 +2069,9 @@ unittest
     auto now = MonoTime.currTime;
     context.clock = () => now;
     import dmangos.bytes : bits = floatBits;
-    context.client.spellCastTimes = typeof(context.client.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
+    context.editClientData.spellCastTimes = typeof(context.editClientData.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
         [[1u, 0, 0, 0]]), "SpellCastTimes.dbc");
-    context.client.spellRanges = typeof(context.client.spellRanges).parse(buildDbc(spellRangeFormat,
+    context.editClientData.spellRanges = typeof(context.editClientData.spellRanges).parse(buildDbc(spellRangeFormat,
         [[1u, bits(0), bits(30), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
     enum uint thorns = 95700, shield = 95701, bolt = 95702;
     with (context.worldData.spells)
@@ -2239,9 +2239,9 @@ unittest
     auto now = MonoTime.currTime;
     context.clock = () => now;
     import dmangos.bytes : bits = floatBits;
-    context.client.spellCastTimes = typeof(context.client.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
+    context.editClientData.spellCastTimes = typeof(context.editClientData.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
         [[1u, 0, 0, 0]]), "SpellCastTimes.dbc");
-    context.client.spellRanges = typeof(context.client.spellRanges).parse(buildDbc(spellRangeFormat,
+    context.editClientData.spellRanges = typeof(context.editClientData.spellRanges).parse(buildDbc(spellRangeFormat,
         [[1u, bits(0), bits(35), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
     enum uint shot = 97200;
     context.worldData.spells.byId[shot] = testSpell(shot, 2, ImplicitTarget.enemy, 10);
@@ -2320,9 +2320,9 @@ unittest
     auto now = MonoTime.currTime;
     context.clock = () => now;
     import dmangos.bytes : bits = floatBits;
-    context.client.spellCastTimes = typeof(context.client.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
+    context.editClientData.spellCastTimes = typeof(context.editClientData.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
         [[1u, 0, 0, 0]]), "SpellCastTimes.dbc");
-    context.client.spellRanges = typeof(context.client.spellRanges).parse(buildDbc(spellRangeFormat,
+    context.editClientData.spellRanges = typeof(context.editClientData.spellRanges).parse(buildDbc(spellRangeFormat,
         [[1u, bits(0), bits(35), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
     enum uint shot = 97201;
     context.worldData.spells.byId[shot] = testSpell(shot, 2, ImplicitTarget.enemy, 1);
@@ -2452,9 +2452,9 @@ unittest
     auto context = newCreationContext(db);
     auto now = MonoTime.currTime;
     context.clock = () => now;
-    context.client.spellCastTimes = typeof(context.client.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
+    context.editClientData.spellCastTimes = typeof(context.editClientData.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
         [[1u, 0, 0, 0], [14u, 3000, 0, 3000], [16u, 1500, 0, 1500]]), "SpellCastTimes.dbc");
-    context.client.spellDurations = typeof(context.client.spellDurations).parse(buildDbc(spellDurationFormat,
+    context.editClientData.spellDurations = typeof(context.editClientData.spellDurations).parse(buildDbc(spellDurationFormat,
         [[27u, 3000, 0, 3000]]), "SpellDuration.dbc");
     // As spell_template has them: Arcane Missiles (5143) channelled, arcane, InterruptFlags 15, PreventionType 1,
     // DurationIndex 27; Aimed Shot (19434) physical, a 3 s cast (CastingTimeIndex 14), InterruptFlags 15,
@@ -2625,7 +2625,7 @@ unittest
     auto context = newCreationContext(db, (ref WorldConfig c) { c.rateHealth = 0; }); // no regeneration to blur it
     auto now = MonoTime.currTime;
     context.clock = () => now;
-    context.client.spellDurations = typeof(context.client.spellDurations).parse(buildDbc(spellDurationFormat,
+    context.editClientData.spellDurations = typeof(context.editClientData.spellDurations).parse(buildDbc(spellDurationFormat,
         [[1u, 10_000, 0, 10_000]]), "SpellDuration.dbc");
     // Health Funnel rank 1 (755) as spell_template has it: channelled (AttributesEx 16388), PowerType -2, ManaCost 11,
     // ManaPerSecond 5, DurationIndex 1 (10 s); at the caster here, not at a pet.
@@ -2751,7 +2751,7 @@ unittest
     auto db = newDatabase();
     auto context = newCreationContext(db);
     import dmangos.bytes : bits = floatBits;
-    context.client.spellRanges = typeof(context.client.spellRanges).parse(buildDbc(spellRangeFormat,
+    context.editClientData.spellRanges = typeof(context.editClientData.spellRanges).parse(buildDbc(spellRangeFormat,
         [[1u, bits(0), bits(30), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
     enum uint whistle = 90801;
     context.worldData.spells.byId[whistle] = testSpell(whistle, SpellEffect.summonCritter, ImplicitTarget.caster, 0);
@@ -2925,7 +2925,7 @@ unittest
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
-    context.client.spellCastTimes = typeof(context.client.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
+    context.editClientData.spellCastTimes = typeof(context.editClientData.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
         [[1u, 0, 0, 0], [3u, 3000, 0, 3000]]), "SpellCastTimes.dbc");
     auto heal = SpellInfo(2050);
     heal.effect[0] = SpellEffect.dummy;
@@ -3050,7 +3050,7 @@ unittest
     auto db = newDatabase();
     auto context = newCreationContext(db, (ref WorldConfig c) { c.cluster.nodeId = 1; });
     context.cluster.ownsCell = (uint, ulong) => true;
-    context.client.spellDurations = typeof(context.client.spellDurations).parse(buildDbc(spellDurationFormat,
+    context.editClientData.spellDurations = typeof(context.editClientData.spellDurations).parse(buildDbc(spellDurationFormat,
         [[1u, 60_000, 0, 60_000]]), "SpellDuration.dbc");
     enum uint blanket = 91_505, picnic = 91_506;
     GameObjectTemplate rug = {entry: blanket, type: GameObjectType.generic, displayId: 1, name: "Picnic Blanket"};

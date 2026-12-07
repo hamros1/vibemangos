@@ -209,7 +209,7 @@ unittest
         house[0] = 1;
         house[2] = 5;
         house[3] = 5;
-        world.client.auctionHouses = typeof(world.client.auctionHouses).parse(buildDbc(auctionHouseFormat, [house]),
+        world.editClientData.auctionHouses = typeof(world.editClientData.auctionHouses).parse(buildDbc(auctionHouseFormat, [house]),
             "AuctionHouse.dbc");
         enum bot = 7u, seller = 8u, previous = 9u, alt = 10u;
         foreach (id; [bot, seller, previous, alt])

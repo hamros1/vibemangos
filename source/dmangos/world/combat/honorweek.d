@@ -158,7 +158,7 @@ bool runHonorMaintenance(WorldContext context)
         {
             HonorWeekEntry[] list;
             foreach (ref e; entries)
-                if (e.kills >= context.config.minHonorKills && context.client.teamForRace(e.race) == team)
+                if (e.kills >= context.config.minHonorKills && context.clientData.teamForRace(e.race) == team)
                     list ~= e;
             list.sort!((a, b) => cast(uint) a.honor > cast(uint) b.honor || (cast(uint) a.honor == cast(uint) b.honor
                 && a.guid < b.guid));

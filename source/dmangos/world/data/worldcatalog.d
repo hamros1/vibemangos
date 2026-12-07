@@ -148,7 +148,7 @@ struct CatalogFollower
                             creature.scale = scale.get;
                     break;
                 case WorldCatalog.teleports:
-                    world.worldData.setTeleports(world.database.loadAreaTriggerTeleports(), world.database.loadTeleports(), world.client);
+                    world.worldData.setTeleports(world.database.loadAreaTriggerTeleports(), world.database.loadTeleports(), world.clientData);
                     break;
                 case WorldCatalog.quests:
                     world.worldData.quests = world.database.loadQuestCatalog();

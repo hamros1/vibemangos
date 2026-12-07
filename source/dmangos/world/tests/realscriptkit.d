@@ -106,7 +106,7 @@ final class Dungeon
         d.classId = classId;
         if (at == Position.init)
         {
-            const trigger = d.w.context.worldData.mapEntranceTrigger(mapId, d.w.context.client);
+            const trigger = d.w.context.worldData.mapEntranceTrigger(mapId, d.w.context.clientData);
             assert(trigger !is null, format!"map %s: no entrance"(mapId));
             at = Position(trigger.x, trigger.y, trigger.z, trigger.orientation);
         }
@@ -189,7 +189,7 @@ final class Dungeon
     {
         import dmangos.bytes : ByteWriter;
 
-        const t = w.context.client.areaTriggers.lookup(id);
+        const t = w.context.clientData.areaTriggers.lookup(id);
         assert(t !is null, format!"no area trigger %s"(id));
         goTo(Position(t.x, t.y, t.z), i);
         ByteWriter b;
@@ -758,7 +758,7 @@ final class Dungeon
         auto old = w.context;
         if (handoff)
         {
-            w.context = new WorldContext(config, w.db, old.worldData, old.client);
+            w.context = new WorldContext(config, w.db, old.worldData, old.editClientData);
             enum uint regionId = 40;
             if (old.nodeId == 0)
                 old.nodeId = 1;
@@ -788,7 +788,7 @@ final class Dungeon
             w.context.update(w.now); // the new owner can tick before the players arrive
         }
         else
-            w.context = new WorldContext(config, w.db, old.worldData, old.client);
+            w.context = new WorldContext(config, w.db, old.worldData, old.editClientData);
         {
             import std.random : rndGen;
 

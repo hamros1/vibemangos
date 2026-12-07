@@ -430,7 +430,7 @@ private final class NpcSweeper
             float reach = 0;
             foreach (i; 0 .. 3)
                 if (atDatabaseArea(i))
-                    reach = max(reach, radius(*s, i, context.client));
+                    reach = max(reach, radius(*s, i, context.clientData));
             spot = databaseAt.at;
             spot.x += reach + 10;
         }
@@ -463,7 +463,7 @@ private final class NpcSweeper
         const scripted = data.spellScriptTargets.get(sp.id, null);
         // A spell of no range (`Self Only`) is cast at itself, its friend that, unless it names a single enemy
         // (reached in melee, as CMaNGOS reaches it).
-        const r = range(*s, context.client);
+        const r = range(*s, context.clientData);
         bool singleEnemy;
         foreach (i; 0 .. 3)
             singleEnemy |= s.effect[i] && (s.implicitTargetA[i] == ImplicitTarget.enemy
@@ -589,7 +589,7 @@ private final class NpcSweeper
                 | UnitFlags.pacified;
             caster.values.removeFlags!UNIT_FIELD_FLAGS(held);
         }
-        const makeHostile = hostileSpell && !canAttack(caster.ai.relatingOf, heroUnit.relating, context.client);
+        const makeHostile = hostileSpell && !canAttack(caster.ai.relatingOf, heroUnit.relating, context.clientData);
         if (makeHostile)
             caster.ai.scriptFaction(14);
         if (wantsFriend)
@@ -679,8 +679,8 @@ private final class NpcSweeper
         // The player at the path's first node: a flight begins there, as the gossip's player stands by it.
         foreach (i; 0 .. 3)
             if (s.effect[i] == SpellEffect.sendTaxi)
-                if (const path = context.client.taxiPaths.lookup(cast(uint) s.miscValue[i]))
-                    if (const node = context.client.taxiNodes.lookup(path.from))
+                if (const path = context.clientData.taxiPaths.lookup(cast(uint) s.miscValue[i]))
+                    if (const node = context.clientData.taxiNodes.lookup(path.from))
                         if (node.mapId == map.id)
                             me.state.movement.position = Position(node.x, node.y, node.z, 0);
         // A spell whose script passes the player over (Scourge Strike kills the invasion's defenders, not players:
@@ -724,7 +724,7 @@ private final class NpcSweeper
 
         // The player's cast (a Frostbolt, 1.5 s) begins half a second before the interrupt lands: still under way then.
         enum uint frostbolt = 116;
-        const castMs = (sp.flags & 0x02) ? 0 : castTime(*s, context.client, caster.values.level);
+        const castMs = (sp.flags & 0x02) ? 0 : castTime(*s, context.clientData, caster.values.level);
         const playerCastAt = interrupts && target == me.state.guid ? max(0, cast(int) castMs - 500) : -1;
         bool playerCasting;
         void beginPlayerCast()
@@ -761,7 +761,7 @@ private final class NpcSweeper
         foreach (i; 0 .. 3)
             if (s.effect[i].among(SpellEffect.applyAura, SpellEffect.persistentAreaAura, SpellEffect.applyAreaAuraParty))
                 amplitude = max(amplitude, s.casting.amplitude[i]);
-        const total = max(((sp.flags & 0x02) ? 0 : castTime(*s, context.client, caster.values.level))
+        const total = max(((sp.flags & 0x02) ? 0 : castTime(*s, context.clientData, caster.values.level))
             + 1200 + min(amplitude, 5000) + (amplitude ? 300 : 0), playerCastAt >= 0 ? playerCastAt + 2500 : 0);
         bool[Who][3] auraSeen;
         bool[Who][3] flagSeen;
@@ -1050,7 +1050,7 @@ private final class NpcSweeper
                 break;
             case leap:
                 const at = caster.position;
-                const offset = radius(*s, i, context.client);
+                const offset = radius(*s, i, context.clientData);
                 if (offset <= 0 || abs(at.x - casterBefore.x - offset * cos(facing)) > 0.01f
                     || abs(at.y - casterBefore.y - offset * sin(facing)) > 0.01f
                     || at.z != casterBefore.z || at.orientation != facing)
@@ -1077,8 +1077,8 @@ private final class NpcSweeper
                 }
                 const shape = s.casting.implicitTargetB[i];
                 const back = shape == ImplicitTarget.locationCasterBack;
-                const offset = shape == ImplicitTarget.locationCasterFront ? radius(*s, i, context.client)
-                    : back ? -radius(*s, i, context.client) : 0;
+                const offset = shape == ImplicitTarget.locationCasterFront ? radius(*s, i, context.clientData)
+                    : back ? -radius(*s, i, context.clientData) : 0;
                 if (me.state.mapId != map.id || me.instanceId != startInstance
                     || abs(at.x - casterBefore.x - offset * cos(facing)) > 0.01f
                     || abs(at.y - casterBefore.y - offset * sin(facing)) > 0.01f

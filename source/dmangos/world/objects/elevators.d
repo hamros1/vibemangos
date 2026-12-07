@@ -199,8 +199,8 @@ unittest
          [2, entry, period, 0, 0, 0, 0]]);
     foreach (world; [owner, viewer])
     {
-        world.client.transportAnimations = typeof(world.client.transportAnimations).parse(rows, "test elevator");
-        world.client.buildIndexes();
+        world.editClientData.transportAnimations = typeof(world.editClientData.transportAnimations).parse(rows, "test elevator");
+        world.editClientData.buildIndexes();
     }
     void tickTo(uint progress)
     {

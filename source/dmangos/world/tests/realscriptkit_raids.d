@@ -126,7 +126,7 @@ final class Scene
         import dmangos.world.core.context : WorldContext;
 
         auto old = w.context;
-        w.context = new WorldContext(old.config, w.db, old.worldData, old.client);
+        w.context = new WorldContext(old.config, w.db, old.worldData, old.editClientData);
         stayWith = null;
         foreach (ref session; heroes)
         {
@@ -578,7 +578,7 @@ final class Scene
     {
         import dmangos.world.session.packets : ClientTeleportAck;
 
-        const entry = w.context.client.areaTriggers.lookup(id);
+        const entry = w.context.clientData.areaTriggers.lookup(id);
         assert(entry !is null && entry.mapId == mapId, format!"no area trigger %s on map %s"(id, mapId));
         auto me = heroes[0].session.character;
         me.travel.teleportTo(mapId, Position(entry.x, entry.y, entry.z), null, instance, true);
@@ -811,7 +811,7 @@ final class Scene
         {
             friends[ward.guid] = true;
             foreach (c; map.creaturesNear(hero.position, range))
-                if (c.summon.summoner == ward.guid && !canAttack(c.ai.relatingOf, heroUnit.relating, w.context.client))
+                if (c.summon.summoner == ward.guid && !canAttack(c.ai.relatingOf, heroUnit.relating, w.context.clientData))
                     friends[c.guid] = true;
         }
         foreach (c; map.creaturesNear(hero.position, range))
@@ -825,7 +825,7 @@ final class Scene
                 // The ward's own summons that are the character's enemies are its ambush, in a fight or not yet
                 // (one that cannot reach it from the water still counts for its script).
                 const ambusher = ward !is null && c.summon.summoner == ward.guid
-                    && canAttack(c.ai.relatingOf, heroUnit.relating, w.context.client);
+                    && canAttack(c.ai.relatingOf, heroUnit.relating, w.context.clientData);
                 if (ambusher || (v && (v == hero.guid || (ward !is null && v == ward.guid))))
                 {
                     // One of a scripted scene (Isillien, Lexlort's executioner) is fought, a twentieth of its health

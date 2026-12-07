@@ -554,7 +554,7 @@ unittest
     if (!haveRealData())
         return;
     auto w = RealWorld.make();
-    if (w.context.client.spellCoefficients.length == 0)
+    if (w.context.clientData.spellCoefficients.length == 0)
         return; // no data/coefficients.csv: the 1.12 formula, tested with invented spells
     auto priest = w.character(30, "Faol", PlayerClass.priest, 60, [10894]);
     auto me = priest.session.character;

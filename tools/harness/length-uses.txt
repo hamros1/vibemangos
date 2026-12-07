@@ -13,7 +13,7 @@ world/character/loothandlers.d rewardCreatureExperience 132
 world/character/playercreate.d addSpell 161
 world/character/store.d (module) 3841
 world/cluster/regionrecovery.d regionsChanged 122
-world/core/context.d (module) 3136
+world/core/context.d (module) 3134
 world/core/context.d makeMap 148
 world/core/map.d (module) 3803
 world/creatures/casting.d (module) 3507

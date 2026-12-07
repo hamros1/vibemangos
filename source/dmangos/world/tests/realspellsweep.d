@@ -579,7 +579,7 @@ private struct Sweeper
             const entry = choices.enemyFor(*s);
             if (!entry)
                 return Outcome(false, "no creature to target");
-            const r = range(*s, context.client);
+            const r = range(*s, context.clientData);
             // Inside its range: halfway between a minimum and the maximum (both measured between the units' edges).
             const distance = r[1] <= 5 ? 2.0f : r[0] > 0 ? (r[0] + r[1]) / 2 : min(3.0f, r[1] - 1);
             auto at = player.position;
@@ -812,8 +812,8 @@ private struct Sweeper
         bool coolingDown, comboAdded;
         SpellCastResult failedLater; // a failure reported after the cast began
         bool hasFailedLater;
-        const total = castTime(*s, context.client, 60) + 3500
-            + ((s.attributesEx & 0x44) ? min(10_000, max(0, duration(*s, context.client, 60))) : 0);
+        const total = castTime(*s, context.clientData, 60) + 3500
+            + ((s.attributesEx & 0x44) ? min(10_000, max(0, duration(*s, context.clientData, 60))) : 0);
         for (int t = 0; t <= total; t += 100)
         {
             if (t)
@@ -942,7 +942,7 @@ private struct Sweeper
                                     cast(AuraType) s.casting.applyAuraName[i]), on.amount[i], now));
                         }
                     }
-                const expected = expectedDuration(*s, context.client, comboPointsUsed);
+                const expected = expectedDuration(*s, context.clientData, comboPointsUsed);
                 // A persistent area's lasts what the area has left as one comes in (its first tick's).
                 const early = effect == persistentAreaAura ? 2 * max(1000, s.casting.amplitude[i]) + 100 : 0;
                 if (expected != 0 && (*seen > expected || *seen < expected - early) && !(s.attributesEx & 0x44))
@@ -1077,8 +1077,8 @@ private struct Sweeper
         SpellTargets(TargetFlags.self).write(castRequest);
         hero.write(Opcode.CMSG_CAST_SPELL, castRequest.data);
 
-        const limitMs = castTime(spell, w.context.client, player.level)
-            + duration(spell, w.context.client, player.level);
+        const limitMs = castTime(spell, w.context.clientData, player.level)
+            + duration(spell, w.context.clientData, player.level);
         GameObject bobber;
         for (int elapsed; elapsed <= limitMs; elapsed += 100)
         {
@@ -1398,7 +1398,7 @@ unittest
         return;
     auto first = RealWorld.make();
     const data = first.context.worldData;
-    const client = first.context.client;
+    const client = first.context.clientData;
     auto spells = learnableSpells(data, client);
     const only = environment.get("DMANGOS_SWEEP_ONLY");
     if (only !is null)

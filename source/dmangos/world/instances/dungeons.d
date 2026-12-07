@@ -336,11 +336,11 @@ final class Dungeons
     {
         // 2.4.3's client has them: a raid's, a heroic dungeon's (one a day) (CMaNGOS-tbc `MapEntry`).
         static if (isTbc)
-            if (const entry = context.client.maps.lookup(mapId))
+            if (const entry = context.clientData.maps.lookup(mapId))
                 if (const seconds = entry.resetTimeRaid ? entry.resetTimeRaid : entry.resetTimeHeroic)
                     return seconds / 86_400 ? seconds / 86_400 : 1;
         bool known;
-        const days = context.client.resetIntervalDays(mapId, known);
+        const days = context.clientData.resetIntervalDays(mapId, known);
         return known && days ? days : context.worldData.instanceResetDays.get(mapId, 7);
     }
 

@@ -1570,7 +1570,7 @@ unittest
         back = null;
         deliverWhisper(target.session.character, from, "help", false,
             (ulong sender) => target.session.character.chat.allowsWhispersFrom(sender),
-            (ubyte race) => cast(uint) context.client.teamForRace(race), (Opcode op, const(ubyte)[]) { back ~= op; });
+            (ubyte race) => cast(uint) context.clientData.teamForRace(race), (Opcode op, const(ubyte)[]) { back ~= op; });
     }
     whisperTo(&gm);
     assert(back == [Opcode.SMSG_MESSAGECHAT] && gm.read().length == 0, "the GM's automatic reply, back to the sender");
@@ -1677,10 +1677,10 @@ unittest
     auto owned = cast(Creature) nodes[2].map(0).findObject(innkeeper);
     assert(owned !is null);
     const monsters = 8u;
-    nodes[2].client.factionTemplates = typeof(nodes[2].client.factionTemplates).parse(buildDbc(factionTemplateFormat,
+    nodes[2].editClientData.factionTemplates = typeof(nodes[2].editClientData.factionTemplates).parse(buildDbc(factionTemplateFormat,
         [[1u, 1, 0, 1 | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, monsters, monsters, 1 | 2, 0, 0, 0, 0, 0,
         0, 0, 0]]), "FactionTemplate.dbc");
-    owned.factionTemplate = nodes[2].client.factionTemplates.lookup(14);
+    owned.factionTemplate = nodes[2].clientData.factionTemplates.lookup(14);
     nodes[1].map(0).removeObject(innkeeper);
     nodes[1].map(0).replicaCreated(owner: 2, cell: cell, guid: innkeeper, encodeState(owned, 0));
     assert(cast(Replica) nodes[1].map(0).findObject(innkeeper) !is null);
@@ -1790,7 +1790,7 @@ unittest
     client.read();
     const monsters = 8u, humans = client.session.state.values.factionTemplate;
     foreach (node; nodes)
-        node.client.factionTemplates = typeof(node.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
+        node.editClientData.factionTemplates = typeof(node.editClientData.factionTemplates).parse(buildDbc(factionTemplateFormat,
             [[humans, 1, 0, 1 | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, monsters, monsters, 1 | 2, 0, 0, 0,
             0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
 
@@ -1800,7 +1800,7 @@ unittest
     nodes[2].map(0).peerInterest(1, [cell], null);
     auto owned = cast(Creature) nodes[2].map(0).findObject(innkeeper);
     assert(owned !is null);
-    owned.factionTemplate = nodes[2].client.factionTemplates.lookup(14);
+    owned.factionTemplate = nodes[2].clientData.factionTemplates.lookup(14);
     owned.values.setFactionTemplate(14u);
     foreach (node; nodes)
         node.worldData.creatureTemplates.edit(creatureInnkeeper).detection = 20;

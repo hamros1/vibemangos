@@ -667,7 +667,7 @@ unittest
     quest.reqCreatureOrGoCount[0] = 2; // repeated credit would also count
     foreach (node; [source, destination, pvpOwner])
     {
-        node.client.spellDurations = typeof(node.client.spellDurations).parse(buildDbc(spellDurationFormat,
+        node.editClientData.spellDurations = typeof(node.editClientData.spellDurations).parse(buildDbc(spellDurationFormat,
             [[1u, duration, 0, duration]]), "SpellDuration.dbc");
         node.worldData.spells.byId[agonyId] = agony;
         node.worldData.spellScriptNames[agonyId] = "spell_curse_of_agony";
@@ -838,14 +838,14 @@ unittest
     foreach (node; [source, destination])
     {
         node.worldData.spells.byId[channelled] = channel;
-        node.client.spellRanges = typeof(node.client.spellRanges).parse(buildDbc(spellRangeFormat, [spellRange[]]),
+        node.editClientData.spellRanges = typeof(node.editClientData.spellRanges).parse(buildDbc(spellRangeFormat, [spellRange[]]),
             "SpellRange.dbc");
-        node.client.factionTemplates = typeof(node.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
+        node.editClientData.factionTemplates = typeof(node.editClientData.factionTemplates).parse(buildDbc(factionTemplateFormat,
             [[ownFaction, 1, 0, 3, 2, 8, 0, 0, 0, 0, 0, 0, 0, 0],
             [hostile, 14u, 0, 8, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
     }
     drained.values.setFactionTemplate(hostile);
-    drained.factionTemplate = source.client.factionTemplates.lookup(hostile);
+    drained.factionTemplate = source.clientData.factionTemplates.lookup(hostile);
     destination.map(map.id).replicaCreated(1, cellKeyAt(drained.position.x, drained.position.y), drained.guid,
         encodeState(drained, 0));
     auto defend = proc;
@@ -1164,7 +1164,7 @@ unittest
     hero.read();
     enum uint players = 1, monsters = 8;
     const humans = hero.session.state.values.factionTemplate;
-    context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
+    context.editClientData.factionTemplates = typeof(context.editClientData.factionTemplates).parse(buildDbc(factionTemplateFormat,
         [[humans, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0],
         [14u, 14, 0, monsters, 0, players, 0, 0, 0, 0, 0, 0, 0, 0],
         [35u, 35, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],

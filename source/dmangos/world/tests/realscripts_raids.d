@@ -3446,7 +3446,7 @@ unittest
             free = k;
         }
     assert(chained.length == 5, format!"expected five chained, got %s"(chained.length));
-    assert(canAttack(s.heroUnit(free).relating, s.heroUnit(chained[0]).relating, s.w.context.client));
+    assert(canAttack(s.heroUnit(free).relating, s.heroUnit(chained[0]).relating, s.w.context.clientData));
     s.run(2.seconds);
     assert(s.heroes[chained[0]].session.character.melee.attacking == s.hero(free).guid,
         format!"the charmed raider did not turn on the remaining ally (attacks %#x, free %#x)"(
@@ -3456,7 +3456,7 @@ unittest
     {
         assert(s.hero(k).values.get!UNIT_FIELD_CHARMEDBY == 0 && s.hero(k).values.factionTemplate == faction);
         assert(s.heroes[k].session.character.crowdControl.inControl && s.hero(k).auras.find(28409) is null);
-        assert(!canAttack(s.heroUnit(free).relating, s.heroUnit(k).relating, s.w.context.client));
+        assert(!canAttack(s.heroUnit(free).relating, s.heroUnit(k).relating, s.w.context.clientData));
     }
 }
 

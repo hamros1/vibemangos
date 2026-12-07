@@ -529,7 +529,7 @@ mixin template DbScriptRunner()
         if (!peer || message.sequence <= lastCreatureStep.get(peer, 0) || !canWrite()
             || message.table > DbScriptType.max || cast(int) (fleet.transportNow() - message.sentAt) > maxTransitMs)
             return;
-        if (client.maps.lookup(message.map) is null || dungeons.instanceable(message.map))
+        if (clientData.maps.lookup(message.map) is null || dungeons.instanceable(message.map))
             return;
         lastCreatureStep[peer] = message.sequence;
         const type = cast(DbScriptType) message.table;
@@ -571,7 +571,7 @@ mixin template DbScriptRunner()
     {
         if (!peer || command.sequence <= lastScriptGameObject.get(peer, 0) || !canWrite()
             || command.action > ScriptGameObject.Action.max
-            || client.maps.lookup(command.map) is null || dungeons.instanceable(command.map))
+            || clientData.maps.lookup(command.map) is null || dungeons.instanceable(command.map))
             return;
         lastScriptGameObject[peer] = command.sequence;
         final switch (command.action)
@@ -1199,7 +1199,7 @@ mixin template DbScriptRunner()
             return;
         }
         if (cellKeyAt(payload.at.x, payload.at.y) != request.home
-            || !client.isValidMapCoord(request.map, payload.at.x, payload.at.y, payload.at.z, payload.at.orientation))
+            || !clientData.isValidMapCoord(request.map, payload.at.x, payload.at.y, payload.at.z, payload.at.orientation))
         {
             warning!"map %s: discarded an outdoor summon with an invalid destination"(request.map);
             database.retireOutdoorSummon(config.realmId, request);
@@ -1249,7 +1249,7 @@ mixin template DbScriptRunner()
         const proto = payload.entry in worldData.gameObjectTemplates;
         const at = payload.at;
         if (payload.expiresAt <= unixTime || proto is null || !recovery.durableOutdoorObject(where, proto.type)
-            || cellKeyAt(at.x, at.y) != request.home || !client.isValidMapCoord(where.id, at.x, at.y, at.z, at.orientation))
+            || cellKeyAt(at.x, at.y) != request.home || !clientData.isValidMapCoord(where.id, at.x, at.y, at.z, at.orientation))
         {
             database.retireOutdoorSummon(config.realmId, request);
             return;
@@ -2190,7 +2190,7 @@ mixin template DbScriptRunner()
     {
         const proto = entry in worldData.gameObjectTemplates;
         if (proto is null || !canWrite()
-            || !client.isValidMapCoord(map.id, at.x, at.y, at.z, at.orientation))
+            || !clientData.isValidMapCoord(map.id, at.x, at.y, at.z, at.orientation))
             return;
         if (usesOutdoorObjectQueue(map, entry, duration))
         {
@@ -2227,7 +2227,7 @@ mixin template DbScriptRunner()
         import dmangos.world.core.grid : cellKeyAt;
         import dmangos.world.instances.scripthost : toHex;
 
-        if (!canWrite() || !client.isValidMapCoord(map.id, at.x, at.y, at.z, at.orientation))
+        if (!canWrite() || !clientData.isValidMapCoord(map.id, at.x, at.y, at.z, at.orientation))
             return false;
         ByteWriter state;
         serialize(state, OutdoorObjectPayload(entry, unixTime + duration, at));
@@ -2263,7 +2263,7 @@ mixin template DbScriptRunner()
         import dmangos.world.instances.scripthost : toHex;
 
         if (!canWrite() || step.datalong !in worldData.creatureTemplates
-            || !client.isValidMapCoord(map.id, at.x, at.y, at.z, at.orientation))
+            || !clientData.isValidMapCoord(map.id, at.x, at.y, at.z, at.orientation))
             return;
         const relay = step.dataint[3] > 0 ? worldData.dbScripts.summonRelays.get(cast(uint) step.dataint[3], 0) : 0;
         const payload = ScriptSummonPayload(step.datalong, step.datalong2, relay, at, source, target);
@@ -2651,7 +2651,7 @@ mixin template DbScriptRunner()
                     creature.setVirtualItem(slot, creature.templateEquipment[slot]);
             foreach (slot; 0 .. 3)
                 if (step.dataint[slot] >= 0)
-                    creature.setVirtualItem(slot, virtualItemOf(cast(uint) step.dataint[slot], worldData.items, client));
+                    creature.setVirtualItem(slot, virtualItemOf(cast(uint) step.dataint[slot], worldData.items, clientData));
             break;
         case ScriptCommand.modifyUnitFlags:
         {
@@ -2930,7 +2930,7 @@ mixin template DbScriptRunner()
             const faction = step.datalong ? step.datalong : creature.template_.faction;
             void apply()
             {
-                creature.factionTemplate = client.factionTemplates.lookup(faction);
+                creature.factionTemplate = clientData.factionTemplates.lookup(faction);
                 creature.values.setFactionTemplate(faction);
                 map.flushCreature(creature);
             }

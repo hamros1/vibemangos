@@ -401,7 +401,7 @@ unittest
         return row;
     }
     enum uint guild = 72, team = 469;
-    context.client.factions = typeof(context.client.factions).parse(buildDbc(factionFormat,
+    context.editClientData.factions = typeof(context.editClientData.factions).parse(buildDbc(factionFormat,
         [faction(guild, 3, 0, team), faction(team, 5, 0, 0)]), "Faction.dbc");
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     anduin.read();
@@ -443,7 +443,7 @@ unittest
     w.put(3u);
     w.put(ubyte(1));
     anduin.write(Opcode.CMSG_SET_FACTION_ATWAR, w.data);
-    assert(me.reputation.atWarWith(context.client.factions.lookup(guild)));
+    assert(me.reputation.atWarWith(context.clientData.factions.lookup(guild)));
 
     // Saved at logout, there at the next login.
     anduin.write(Opcode.CMSG_LOGOUT_REQUEST, null);
@@ -469,13 +469,13 @@ unittest
     auto db = newDatabase();
     auto context = newCreationContext(db);
     import dmangos.bytes : bits = floatBits;
-    context.client.spellRanges = typeof(context.client.spellRanges).parse(buildDbc(spellRangeFormat,
+    context.editClientData.spellRanges = typeof(context.editClientData.spellRanges).parse(buildDbc(spellRangeFormat,
         [[1u, bits(0), bits(30), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
     enum uint armorsmiths = 72;
     auto row = new uint[factionFormat.length];
     row[0] = armorsmiths;
     row[1] = 3;
-    context.client.factions = typeof(context.client.factions).parse(buildDbc(factionFormat, [row]), "Faction.dbc");
+    context.editClientData.factions = typeof(context.editClientData.factions).parse(buildDbc(factionFormat, [row]), "Faction.dbc");
     enum uint favour = 90701;
     context.worldData.spells.byId[favour] = testSpell(favour, SpellEffect.reputation, ImplicitTarget.caster, 500);
     context.worldData.spells.edit(favour).miscValue[0] = armorsmiths;

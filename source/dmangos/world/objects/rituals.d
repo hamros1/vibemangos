@@ -560,7 +560,7 @@ unittest
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
-    context.client.spellDurations = typeof(context.client.spellDurations).parse(buildDbc(spellDurationFormat,
+    context.editClientData.spellDurations = typeof(context.editClientData.spellDurations).parse(buildDbc(spellDurationFormat,
         [[6u, 120_000, 0, 120_000]]), "SpellDuration.dbc");
     enum uint ritual = 698, summons = 7720, portalEntry = 36727;
     with (context.worldData.spells)

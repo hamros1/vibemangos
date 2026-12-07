@@ -393,8 +393,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     @property ServiceHost services() { return services_; }
     @property const(ServiceHost) services() const { return services_; } /// ditto
     private WorldData worldData_; // `worldData`: the world's static data (spells, creatures, items, quests, ...)
-    ClientData client;
-
+    private ClientData clientData_; // `clientData` to read it, `editClientData` to change it
     /// The guilds, all of them, as saved (`dmangos.world.social.guild`).
     Guilds guilds;
 
@@ -669,7 +668,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         this.config = config;
         this.database = database;
         worldData_ = data;
-        this.client = client;
+        clientData_ = client;
         foreach (ref spawn; data.creatureSpawns)
             if (spawn.guid > initialCreatureSpawn)
                 initialCreatureSpawn = spawn.guid;
@@ -1125,7 +1124,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             vmapModels = new ModelCache(directory);
             gameObjectModels = GameObjectModels.load(directory, vmapModels);
         }
-        return terrains.require(mapId, new Terrain(mapId, config.dataDir, client, vmapModels, config.mmaps));
+        return terrains.require(mapId, new Terrain(mapId, config.dataDir, clientData_, vmapModels, config.mmaps));
     }
 
     Map map(uint id)
@@ -1185,7 +1184,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             return 0;
         }
         const a = raceOf(viewer), b = raceOf(seen);
-        f.cooperate = a && b && client.teamForRace(a) == client.teamForRace(b);
+        f.cooperate = a && b && clientData_.teamForRace(a) == clientData_.teamForRace(b);
         // Stealth: whether the viewer detects the other (both players here; another node's are taken as seen).
         {
             auto watcher = onlinePlayer(viewer), hidden = onlinePlayer(seen);
@@ -1221,7 +1220,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         auto created = new Map(id, MapSettings(config.visibilityDistance, config.visibilityRelocationLimit,
             config.gridCleanUpDelay * 1000),
             &serverTime, fill, mapTerrain, cluster.owns, gameObjectModels is null ? null :
-                new GameObjectCollision(gameObjectModels, client, &fleet.transportNow));
+                new GameObjectCollision(gameObjectModels, clientData_, &fleet.transportNow));
         created.instanceId = instance;
         created.sharePhases(worldData.questSpawnPhases, worldData.spawnPhaseMasks);
         created.gameObjectTemplate = (uint entry) => entry in worldData.gameObjectTemplates;
@@ -1516,7 +1515,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         import dmangos.world.objects.updatefields : UNIT_FIELD_BYTES_0, UNIT_FIELD_FACTIONTEMPLATE;
 
         if (!config.allowTwoSideInteractionGroup
-            || client.teamForRace(fields.getByte!UNIT_FIELD_BYTES_0(0)) == client.teamForRace(viewer.data.race)
+            || clientData_.teamForRace(fields.getByte!UNIT_FIELD_BYTES_0(0)) == clientData_.teamForRace(viewer.data.race)
             || !groups.sameGroup(target, viewer.guid))
             return 0;
         return viewer.values.factionTemplate;
@@ -1774,11 +1773,10 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         return worldData.spells.spell(id);
     }
 
-    /// The client's tables.
-    @property const(ClientData) clientData()
-    {
-        return client;
-    }
+    /// The client's tables. `editClientData` gives them to change (a test's own DBC rows); the game only reads them.
+    @property const(ClientData) clientData() { return clientData_; }
+    @property const(ClientData) clientData() const { return clientData_; } /// ditto
+    @property ClientData editClientData() { return clientData_; } /// ditto
 
     /// A `broadcast_text`; null if there is none.
     const(BroadcastText)* broadcastText(uint id)
@@ -1818,13 +1816,13 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         import std.algorithm.iteration : filter;
         import std.algorithm.searching : any;
 
-        auto world = gained.filter!(r => !r.creature.spawn && client.maps.lookup(r.map) !is null);
+        auto world = gained.filter!(r => !r.creature.spawn && clientData_.maps.lookup(r.map) !is null);
         if (world.empty)
             return;
         indexSpawns();
         bool gainedHome(uint mapId, float x, float y, float z, float facing)
         {
-            if (!client.isValidMapCoord(mapId, x, y, z, facing))
+            if (!clientData_.isValidMapCoord(mapId, x, y, z, facing))
                 return false;
             const key = cellKeyAt(x, y);
             return world.any!(r => r.map == mapId && r.rect.containsKey(key));
@@ -2060,14 +2058,14 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         const template_ = values.get!OBJECT_FIELD_ENTRY in worldData.creatureTemplates;
         if (template_ is null || template_.detection == 0)
             return;
-        const faction = client.factionTemplates.lookup(values.factionTemplate);
+        const faction = clientData_.factionTemplates.lookup(values.factionTemplate);
         if (faction is null || isNeutralToAll(*faction))
             return;
         const flags = values.unitFlags;
         if (flags & (UnitFlags.spawning | UnitFlags.uninteractible))
             return;
         const self = Relating(flags, faction, false, 0, 0, true), other = session.relating;
-        if (!canAttack(self, other, client) || !isEnemy(self, other, client) || !session.state.alive
+        if (!canAttack(self, other, clientData_) || !isEnemy(self, other, clientData_) || !session.state.alive
             || session.untouchable)
             return;
         // The creature's aggro radius against the player (as `CreatureAI.attackDistance`).
@@ -2119,7 +2117,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     /// What a creature holding item `entry` shows (nothing for 0 or an unknown item).
     VirtualItem virtualItem(uint entry)
     {
-        return virtualItemOf(entry, worldData.items, client);
+        return virtualItemOf(entry, worldData.items, clientData_);
     }
 
     /// The server's scripts, and the script of spell `id` (no handle if none serves it).
@@ -2439,11 +2437,11 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         if (t is null || !t.knows(p.x, p.y))
             return;
         const zone = t.zoneAndArea(p.x, p.y, p.z)[0];
-        const enemies = client.teamForRace(session.state.race);
+        const enemies = clientData_.teamForRace(session.state.race);
         const attacked = imported!"dmangos.protocol.battleground".zoneUnderAttack(zone);
         foreach (other; online)
             if (auto c = cast(Character) other)
-                if (c.state !is null && client.teamForRace(c.state.race) != enemies)
+                if (c.state !is null && clientData_.teamForRace(c.state.race) != enemies)
                     c.deliver(attacked);
     }
 

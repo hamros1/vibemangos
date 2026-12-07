@@ -1490,9 +1490,9 @@ unittest
     auto thrall = loggedIn(context, db, 9, "Thrall", Position(0, 0, 0), AccountLevel.player, raceOrc);
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(2, 0, 0));
     auto orc = thrall.session.character, human = anduin.session.character;
-    assert(!canAttack(orc.melee.relatingNow(), human.melee.relatingNow(), context.client), "not flagged: not a target");
+    assert(!canAttack(orc.melee.relatingNow(), human.melee.relatingNow(), context.clientData), "not flagged: not a target");
     anduin.write(Opcode.CMSG_TOGGLE_PVP, null);
-    assert(canAttack(orc.melee.relatingNow(), human.melee.relatingNow(), context.client), "flagged: a target");
+    assert(canAttack(orc.melee.relatingNow(), human.melee.relatingNow(), context.clientData), "flagged: a target");
     assert(!pvpFlagged(thrall));
     human.pvp.pvpHitBy(orc, orc.pvp.isPvP);
     assert(pvpFlagged(thrall) && orc.pvp.isPvPContested, "the attacker: flagged and contested");
@@ -1632,7 +1632,7 @@ unittest
 
         enum uint players = 1, alliance = 2, monsters = 8;
         const humans = me.state.values.factionTemplate;
-        context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
+        context.editClientData.factionTemplates = typeof(context.editClientData.factionTemplates).parse(buildDbc(factionTemplateFormat,
             [[humans, 1, 0, players | alliance, alliance, monsters, 0, 0, 0, 0, 0, 0, 0, 0],
             [11u, 11, 0, alliance, alliance, monsters, 0, 0, 0, 0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
     }
@@ -1648,7 +1648,7 @@ unittest
     hall.id = 2532;
     hall.targetMap = 0;
     uint requirement;
-    const mapEntry = context.client.maps.lookup(0);
+    const mapEntry = context.clientData.maps.lookup(0);
     assert(me.travel.lockStatus(hall, mapEntry, requirement) == AreaLockStatus.pvpRank);
     me.honor.honorStored.storedRating = 25_000; // rank 11: visual 7
     me.honor.update();

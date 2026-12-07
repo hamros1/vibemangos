@@ -119,7 +119,7 @@ unittest
     miner.read();
     enum uint players = 1, monsters = 8;
     const own = miner.session.state.values.factionTemplate;
-    context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
+    context.editClientData.factionTemplates = typeof(context.editClientData.factionTemplates).parse(buildDbc(factionTemplateFormat,
         [[own, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, monsters, 0, players, 0, 0, 0,
         0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
     auto guard = creatureBeside(context, 1501, 90101, 14);
@@ -403,7 +403,7 @@ private bool tribalDeathBuffsItsClan()
     auto context = newCreationContext(db);
     auto player = loggedIn(context, db, 7, "Varian", here);
     uint[spellRadiusFormat.length] radiusRow = [1, floatBits(20), 0, 0];
-    context.client.spellRadii = typeof(context.client.spellRadii).parse(buildDbc(spellRadiusFormat, [radiusRow[]]),
+    context.editClientData.spellRadii = typeof(context.editClientData.spellRadii).parse(buildDbc(spellRadiusFormat, [radiusRow[]]),
         "SpellRadius.dbc");
     auto death = cast(SpellInfo*) scripted(context, 8603, SpellEffect.dummy, "spell_tribal_death",
         AuraType.none, ImplicitTarget.casterSource);

@@ -244,15 +244,15 @@ private long observe(ref RealWorld w, ref TestClient who, const ref ModClaim c)
     case Observed.pushback:
         return me.spells.spellMod(SpellModOp.notLoseCastingTime, spell, 100) - 100;
     case Observed.range:
-        return cast(long) me.spells.spellMod(SpellModOp.range, spell, range(*spell, w.context.client)[1]);
+        return cast(long) me.spells.spellMod(SpellModOp.range, spell, range(*spell, w.context.clientData)[1]);
     case Observed.duration:
         import dmangos.world.spells.casting : duration;
 
-        return me.spells.modDuration(spell, duration(*spell, w.context.client, me.state.level));
+        return me.spells.modDuration(spell, duration(*spell, w.context.clientData, me.state.level));
     case Observed.castTime:
         import dmangos.world.spells.casting : castTime;
 
-        return me.spells.spellMod(SpellModOp.castingTime, spell, castTime(*spell, w.context.client, me.state.level));
+        return me.spells.spellMod(SpellModOp.castingTime, spell, castTime(*spell, w.context.clientData, me.state.level));
     case Observed.cooldown:
         w.now += 3600.seconds;
         refresh(w, who);
@@ -694,7 +694,7 @@ unittest
             assert(me.state.auras.find(blessing) !is null, format!"%s on"(blessing));
             import dmangos.world.spells.casting : bonusCoefficient;
             const heal = k == 0 ? 19968u : 19993u;
-            const bonus = cast(int)(valueRange(w, blessing, k, 60)[0] * bonusCoefficient(*spellOf(w, heal), 0, w.context.client, 60));
+            const bonus = cast(int)(valueRange(w, blessing, k, 60)[0] * bonusCoefficient(*spellOf(w, heal), 0, w.context.clientData, 60));
             const range = valueRange(w, spell, 0, 60);
             foreach (attempt; 0 .. 5)
                 foreach (l; healsOf(w, paladin, spell))
@@ -1163,7 +1163,7 @@ private int valueDuration(ref RealWorld w, uint spell)
 {
     import dmangos.world.spells.casting : duration;
 
-    return duration(*spellOf(w, spell), w.context.client, 60);
+    return duration(*spellOf(w, spell), w.context.clientData, 60);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

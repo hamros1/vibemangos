@@ -1043,7 +1043,7 @@ unittest
     blackwoodRow[0] = blackwoodLock;
     blackwoodRow[2] = 2;
     blackwoodRow[10] = 12;
-    context.client.locks = typeof(context.client.locks).parse(buildDbc(lockFormat, [lockRow, thoriumRow, blackwoodRow]), "Lock.dbc");
+    context.editClientData.locks = typeof(context.editClientData.locks).parse(buildDbc(lockFormat, [lockRow, thoriumRow, blackwoodRow]), "Lock.dbc");
     // Herb Gathering and Mining as spell_template has them (2366, 2575: base points -1, dice 1, 5 points a level).
     foreach (id, lockType; [gather: 2, mine: 3])
     {

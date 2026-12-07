@@ -77,7 +77,7 @@ version (unittest)
         data.xpForNextLevel = [0, 400, 900, 1400, 2100, 2800];
         enum uint players = 1, monsters = 8;
         const own = client.session.state.values.factionTemplate;
-        context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
+        context.editClientData.factionTemplates = typeof(context.editClientData.factionTemplates).parse(buildDbc(factionTemplateFormat,
             [[own, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, monsters, 0, players, 0, 0, 0,
             0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
     }
@@ -613,14 +613,14 @@ unittest
     uint[] wolfFamily = new uint[creatureFamilyFormat.length], boarFamily = wolfFamily.dup;
     wolfFamily[0] = 1; wolfFamily[5] = 208; wolfFamily[6] = 270;
     boarFamily[0] = 5; boarFamily[5] = 211; boarFamily[6] = 270;
-    context.client.creatureFamilies = typeof(context.client.creatureFamilies).parse(
+    context.editClientData.creatureFamilies = typeof(context.editClientData.creatureFamilies).parse(
         buildDbc(creatureFamilyFormat, [wolfFamily, boarFamily]), "CreatureFamily.dbc");
     uint[] charge = new uint[skillLineAbilityFormat.length], growl = charge.dup;
     charge[0] = 1; charge[1] = 211; charge[2] = 7371;
     growl[0] = 2; growl[1] = 270; growl[2] = 2649;
-    context.client.skillLineAbilities = typeof(context.client.skillLineAbilities).parse(
+    context.editClientData.skillLineAbilities = typeof(context.editClientData.skillLineAbilities).parse(
         buildDbc(skillLineAbilityFormat, [charge, growl]), "SkillLineAbility.dbc");
-    context.client.buildIndexes();
+    context.editClientData.buildIndexes();
     state.spells = null;
     state.bar = ActionBar.initial();
     foreach (uint id; [7371, 2649])
@@ -1008,9 +1008,9 @@ unittest
     auto db = newDatabase();
     auto context = newCreationContext(db);
     import dmangos.bytes : bits = floatBits;
-    context.client.spellRadii = typeof(context.client.spellRadii).parse(buildDbc(spellRadiusFormat,
+    context.editClientData.spellRadii = typeof(context.editClientData.spellRadii).parse(buildDbc(spellRadiusFormat,
         [[1u, bits(30), 0, 0]]), "SpellRadius.dbc");
-    context.client.spellDurations = typeof(context.client.spellDurations).parse(buildDbc(spellDurationFormat,
+    context.editClientData.spellDurations = typeof(context.editClientData.spellDurations).parse(buildDbc(spellDurationFormat,
         [[1u, 120_000, 0, 120_000]]), "SpellDuration.dbc");
     auto thrall = loggedIn(context, db, 7, "Thrall", Position(-8949.95f, -132.49f, 83.53f, 0), AccountLevel.player,
         raceOrc);
@@ -1215,7 +1215,7 @@ unittest
     uint[spellRadiusFormat.length] radiusRow;
     radiusRow[0] = 1;
     radiusRow[1] = floatBits(20);
-    context.client.spellRadii = typeof(context.client.spellRadii).parse(buildDbc(spellRadiusFormat, [radiusRow[]]),
+    context.editClientData.spellRadii = typeof(context.editClientData.spellRadii).parse(buildDbc(spellRadiusFormat, [radiusRow[]]),
         "SpellRadius.dbc");
     auto rexxar = loggedIn(context, db, 7, "Rexxar", Position(-8949.95f, -132.49f, 83.53f, 0), AccountLevel.player,
         raceOrc);
@@ -1262,7 +1262,7 @@ unittest
     uint[spellRadiusFormat.length] radiusRow;
     radiusRow[0] = 1;
     radiusRow[1] = floatBits(3);
-    context.client.spellRadii = typeof(context.client.spellRadii).parse(buildDbc(spellRadiusFormat, [radiusRow[]]),
+    context.editClientData.spellRadii = typeof(context.editClientData.spellRadii).parse(buildDbc(spellRadiusFormat, [radiusRow[]]),
         "SpellRadius.dbc");
     auto rexxar = loggedIn(context, db, 7, "Rexxar", Position(-8949.95f, -132.49f, 83.53f, 0), AccountLevel.player,
         raceOrc);
@@ -1320,7 +1320,7 @@ unittest
     uint[spellRadiusFormat.length] radiusRow;
     radiusRow[0] = 1;
     radiusRow[1] = floatBits(3);
-    context.client.spellRadii = typeof(context.client.spellRadii).parse(buildDbc(spellRadiusFormat, [radiusRow[]]),
+    context.editClientData.spellRadii = typeof(context.editClientData.spellRadii).parse(buildDbc(spellRadiusFormat, [radiusRow[]]),
         "SpellRadius.dbc");
     auto rexxar = loggedIn(context, db, 7, "Rexxar", Position(-8949.95f, -132.49f, 83.53f, 0), AccountLevel.player,
         raceOrc);
@@ -1636,7 +1636,7 @@ unittest
     uint[spellRadiusFormat.length] radiusRow;
     radiusRow[0] = 1;
     radiusRow[1] = floatBits(20);
-    context.client.spellRadii = typeof(context.client.spellRadii).parse(buildDbc(spellRadiusFormat, [radiusRow[]]),
+    context.editClientData.spellRadii = typeof(context.editClientData.spellRadii).parse(buildDbc(spellRadiusFormat, [radiusRow[]]),
         "SpellRadius.dbc");
     auto rexxar = loggedIn(context, db, 7, "Rexxar", Position(-8949.95f, -132.49f, 83.53f, 0), AccountLevel.player,
         raceOrc);
@@ -1711,10 +1711,10 @@ private void apart(WorldContext context,
 
     enum uint players = 1, alliance = 2, horde = 4, monsters = 8, allianceTemplate = 901;
     const own = owner.state.values.factionTemplate;
-    context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
+    context.editClientData.factionTemplates = typeof(context.clientData.factionTemplates).parse(buildDbc(factionTemplateFormat,
         [[own, 2, 0, players | horde, horde, alliance | monsters, 0, 0, 0, 0, 0, 0, 0, 0],
         [allianceTemplate, 1, 0, players | alliance, alliance, horde | monsters, 0, 0, 0, 0, 0, 0, 0, 0]]),
         "FactionTemplate.dbc");
-    controlled.factionTemplate = context.client.factionTemplates.lookup(own);
+    controlled.factionTemplate = context.clientData.factionTemplates.lookup(own);
     enemy.state.values.setFactionTemplate(allianceTemplate);
 }

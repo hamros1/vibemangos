@@ -318,7 +318,7 @@ mixin template ValleyAir()
             {
                 p.fire = 3.seconds;
                 foreach (target; map.playersNear(flyer.position, 55))
-                    if (target.session !is null && target.alive && canAttack(flyer.ai.relatingOf, target.relating, copy.context.client))
+                    if (target.session !is null && target.alive && canAttack(flyer.ai.relatingOf, target.relating, copy.context.clientData))
                     {
                         static immutable uint[] spells = [22088, 15285, 21188];
                         flyer.ai.castFor(map, spells[p.attacks++ % spells.length], target.combatGuid, Yes.triggered);

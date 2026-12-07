@@ -169,8 +169,8 @@ unittest
         assert(drop !is null && drop.miscValue[0] == silithystMound);
     }
     foreach (id; turnInTriggers)
-        assert(w.context.client.areaTriggers.lookup(id) !is null);
-    assert(w.context.client.worldSafeLocs.lookup(crownGuardGraveyard) !is null);
+        assert(w.context.clientData.areaTriggers.lookup(id) !is null);
+    assert(w.context.clientData.worldSafeLocs.lookup(crownGuardGraveyard) !is null);
 }
 
 /// Taking Plaguewood Tower: an Alliance player in range sees the capture bar, pushes the slider over time and takes it;
@@ -277,15 +277,15 @@ unittest
     // Near Crown Guard's graveyard: the Horde's while it holds the tower, nobody's otherwise.
     const near = Position(1990, -3660, 120, 0);
     const teams = w.context.worldPvp.graveyardTeams;
-    auto horde = closestGraveyard(w.context.worldData, w.context.client, towersMap, near, 67, zoneEasternPlaguelands, 0, teams);
-    auto alliance = closestGraveyard(w.context.worldData, w.context.client, towersMap, near, 469, zoneEasternPlaguelands, 0,
+    auto horde = closestGraveyard(w.context.worldData, w.context.clientData, towersMap, near, 67, zoneEasternPlaguelands, 0, teams);
+    auto alliance = closestGraveyard(w.context.worldData, w.context.clientData, towersMap, near, 469, zoneEasternPlaguelands, 0,
         teams);
     assert(horde !is null && horde.id == crownGuardGraveyard && alliance !is null && alliance.id != crownGuardGraveyard);
     assert(me(h).zonePvp.graveyard(areaFungalVale).id == crownGuardGraveyard);
     w.served.towers[Tower.crownGuard].holder = Holder.none;
     w.context.services.local!WorldPvpHost().start();
     const closed = w.context.worldPvp.graveyardTeams;
-    horde = closestGraveyard(w.context.worldData, w.context.client, towersMap, near, 67, zoneEasternPlaguelands, 0, closed);
+    horde = closestGraveyard(w.context.worldData, w.context.clientData, towersMap, near, 67, zoneEasternPlaguelands, 0, closed);
     assert(horde.id != crownGuardGraveyard, "nobody's: closed");
     assert(me(h).zonePvp.graveyard(areaFungalVale) is null);
 }
@@ -316,14 +316,14 @@ unittest
 
     // The wrong camp: nothing.
     auto dusty = cast(PlayerState) h.session.state;
-    const allianceCamp = w.context.client.areaTriggers.lookup(turnInTriggers[PvpTeam.alliance]);
+    const allianceCamp = w.context.clientData.areaTriggers.lookup(turnInTriggers[PvpTeam.alliance]);
     dusty.movement.position = Position(allianceCamp.x, allianceCamp.y, allianceCamp.z, 0);
     h.write(Opcode.CMSG_AREATRIGGER, ClientAreaTrigger(turnInTriggers[PvpTeam.alliance]));
     assert(h.has(spellSilithyst));
 
     // Its own: turned in.
     const reputation = dusty.reputation.standingWith(factionCenarionCircle);
-    const camp = w.context.client.areaTriggers.lookup(turnInTriggers[PvpTeam.horde]);
+    const camp = w.context.clientData.areaTriggers.lookup(turnInTriggers[PvpTeam.horde]);
     dusty.movement.position = Position(camp.x, camp.y, camp.z, 0);
     told(a);
     h.read();
@@ -356,7 +356,7 @@ unittest
     if (!haveRealData())
         return;
     auto w = RealWorld.make();
-    const camp = w.context.client.areaTriggers.lookup(turnInTriggers[PvpTeam.alliance]);
+    const camp = w.context.clientData.areaTriggers.lookup(turnInTriggers[PvpTeam.alliance]);
     const at = Position(camp.x, camp.y, camp.z, 0);
     auto a = player(w, 1, "Anduin", raceHuman, silithusMap, zoneSilithus, at);
     auto h = player(w, 2, "Garrosh", raceOrc, silithusMap, zoneSilithus, at);
@@ -384,7 +384,7 @@ unittest
     if (!haveRealData())
         return;
     auto w = RealWorld.make();
-    const camp = w.context.client.areaTriggers.lookup(turnInTriggers[PvpTeam.alliance]);
+    const camp = w.context.clientData.areaTriggers.lookup(turnInTriggers[PvpTeam.alliance]);
     auto a = player(w, 1, "Anduin", raceHuman, silithusMap, zoneSilithus, Position(camp.x, camp.y, camp.z, 0));
     w.pass(1);
     bool bluewallHere;
