@@ -34,11 +34,13 @@ import dmangos.protocol.chat : chatPacket, monsterChatPacket;
 import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.objects.updatefields;
+import dmangos.world.core.remoteplayers : RemotePlayers;
+import dmangos.world.gm.spawnediting : SpawnEditor;
 
 
 
 /// `.server saveall`: every player saved, on every node, and the world told how long it took.
-Result handleSaveAllCommand(GmCall gm, PlayerDirectory players)
+Result handleSaveAllCommand(GmCall gm, RemotePlayers remotePlayers, PlayerDirectory players)
 {
     const started = MonoTime.currTime;
     uint count;
@@ -49,7 +51,7 @@ Result handleSaveAllCommand(GmCall gm, PlayerDirectory players)
     }
     // Every other node of a cluster saves its own (counted by presence).
     if (gm.sendEverywhere(GmRemoteOp.saveAll))
-        count += cast(uint) gm.self.context.remotePlayers.all.length;
+        count += cast(uint) remotePlayers.all.length;
     const message = format!"Saved all %d online players in %d msec."(count, msecsSince(started));
     gm.self.gmActions.sendWorldText(message);
     gm.self.gmActions.sendWorldWideScreenText(message);
@@ -355,13 +357,13 @@ Result handleGameObjectActivateCommand(GmCall gm)
 }
 
 /// `.npc delete`: the selected creature's spawn deleted, from the world and the database.
-Result handleDeleteCommand(GmCall gm)
+Result handleDeleteCommand(GmCall gm, SpawnEditor spawnEditor)
 {
     auto creature = gm.selectionAsCreature();
     if (creature is null)
         return Result.done;
     const at = creature.position;
-    if (!gm.self.context.spawnEditor.deleteCreatureSpawn(gm.map, creature))
+    if (!spawnEditor.deleteCreatureSpawn(gm.map, creature))
     {
         gm.fail("Could not delete the creature.");
         return Result.done;
@@ -373,7 +375,7 @@ Result handleDeleteCommand(GmCall gm)
 }
 
 /// `.gobject spawn <entry> [save]`: a game object at the GM's position, saved if `save` is positive.
-Result handleGameObjectSpawnCommand(GmCall gm, WorldData worldData, uint entry = 0, int save = 0)
+Result handleGameObjectSpawnCommand(GmCall gm, SpawnEditor spawnEditor, WorldData worldData, uint entry = 0, int save = 0)
 {
     if (entry == 0)
         return Result.syntax;
@@ -383,7 +385,7 @@ Result handleGameObjectSpawnCommand(GmCall gm, WorldData worldData, uint entry =
         return Result.done;
     }
     const at = gm.position;
-    auto go = gm.self.context.spawnEditor.spawnGameObjectAt(gm.map, entry, at, save > 0);
+    auto go = spawnEditor.spawnGameObjectAt(gm.map, entry, at, save > 0);
     if (go is null)
     {
         gm.fail("Could not spawn the game object.");
@@ -397,10 +399,10 @@ Result handleGameObjectSpawnCommand(GmCall gm, WorldData worldData, uint entry =
 
 /// `.gobject delete`: the selected game object's spawn deleted.
 @needs(Target.gameObject)
-Result handleGameObjectDeleteCommand(GmCall gm)
+Result handleGameObjectDeleteCommand(GmCall gm, SpawnEditor spawnEditor)
 {
     auto go = gm.object;
-    if (!gm.self.context.spawnEditor.deleteGameObjectSpawn(gm.map, go))
+    if (!spawnEditor.deleteGameObjectSpawn(gm.map, go))
     {
         gm.fail("Could not delete the game object.");
         return Result.done;
@@ -459,7 +461,7 @@ Result handleGameObjectAnimProgressCommand(GmCall gm, uint progress = 0)
 
 /// `.gobject move`: the selected game object's spawn moved to the GM's position.
 @needs(Target.gameObject)
-Result handleGameObjectMoveCommand(GmCall gm)
+Result handleGameObjectMoveCommand(GmCall gm, SpawnEditor spawnEditor)
 {
     import dmangos.world.objects.gameobject : GameObjectSpawn;
 
@@ -470,7 +472,7 @@ Result handleGameObjectMoveCommand(GmCall gm)
     changed.y = at.y;
     changed.z = at.z;
     changed.orientation = at.orientation;
-    if (auto moved = gm.self.context.spawnEditor.respawnGameObjectAs(gm.map, go, changed))
+    if (auto moved = spawnEditor.respawnGameObjectAs(gm.map, go, changed))
         gm.kept.selectedObject = moved.guid;
     else
         gm.fail("Could not move the game object.");
@@ -479,7 +481,7 @@ Result handleGameObjectMoveCommand(GmCall gm)
 
 /// `.gobject rotate <x|y|o> [degrees]`: the selected game object turned about an axis, or to the GM's facing.
 @needs(Target.gameObject)
-Result handleGameObjectRotateCommand(GmCall gm, string axis = null, float degrees = 0)
+Result handleGameObjectRotateCommand(GmCall gm, SpawnEditor spawnEditor, string axis = null, float degrees = 0)
 {
     import std.ascii : toLower;
     import std.math : cos, sin, PI;
@@ -507,7 +509,7 @@ Result handleGameObjectRotateCommand(GmCall gm, string axis = null, float degree
         gm.fail("Choose an axis: x, y, or o.");
         return Result.done;
     }
-    if (auto rotated = gm.self.context.spawnEditor.respawnGameObjectAs(gm.map, go, changed))
+    if (auto rotated = spawnEditor.respawnGameObjectAs(gm.map, go, changed))
         gm.kept.selectedObject = rotated.guid;
     else
         gm.fail("Could not rotate the game object.");

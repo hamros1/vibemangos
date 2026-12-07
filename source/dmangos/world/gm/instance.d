@@ -57,7 +57,7 @@ bool instanceElsewhere(GmCall gm, uint id, GmRemoteOp op, ulong target = 0)
 
 /// `.instance resetall`: the selected player's empty, non-persistent copies reset, on every node.
 @needs(Target.player)
-Result handleResetAllInstancesCommand(GmCall gm)
+Result handleResetAllInstancesCommand(GmCall gm, RemotePlayers remotePlayers)
 {
     auto target = gm.target;
     gm.say(format!"Trying to reset all instances of player %s..."(target.state.name));
@@ -66,7 +66,7 @@ Result handleResetAllInstancesCommand(GmCall gm)
     if (gm.self.context.cluster.gmRemote !is null)
     {
         const request = gm.remoteRequest(GmRemoteOp.instanceResetAll, target.state.guid);
-        foreach (node; gm.self.context.remotePlayers.otherNodes())
+        foreach (node; remotePlayers.otherNodes())
             gm.self.context.cluster.gmRemote(node, request);
     }
     gm.say("...done");
@@ -190,6 +190,7 @@ bool exitInstance(Character gm)
 
 import dmangos.world.core.context : WorldContext;
 import dmangos.world.gm.targets : GmSink;
+import dmangos.world.core.remoteplayers : RemotePlayers;
 
 /// Whether this node knows copy `id` (it hosts its dungeon).
 bool instanceHere(WorldContext context, uint id)

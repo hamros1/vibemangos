@@ -31,13 +31,13 @@ world/events/wareffort.d 4 calendar map online services
 world/events/weatherservice.d 5 clock online services unixTime worldData | wiring worldData
 world/events/worldpvp.d 6 existingMap map onlinePlayers services startScript worldPvpSpawnsChanged
 world/gm/actions.d 2 templateLetter toEveryone
-world/gm/admin.d 10 accounts config configPath creationSettings remotePlayers respawnSoon sessions settleWrites shutdown spawnEditor
-world/gm/call.d 1 guilds
-world/gm/help.d 3 remotePlayers sessions startTime
-world/gm/instance.d 7 clock cluster config dungeons instanceState onlinePlayers remotePlayers
+world/gm/admin.d 8 accounts config configPath creationSettings respawnSoon sessions settleWrites shutdown
+world/gm/call.d 3 guilds remotePlayers sessions
+world/gm/help.d 1 startTime
+world/gm/instance.d 6 clock cluster config dungeons instanceState onlinePlayers
 world/gm/spawnediting.d 9 cluster creatureFactory deadCreatures fleet gameObjectSpawnIndex indexSpawns objectFactory objectRespawns spawnIndex
 world/gm/targets.d 2 remotePlayers renamed
-world/gm/world.d 3 guildFieldsHere remotePlayers spawnEditor
+world/gm/world.d 1 guildFieldsHere
 world/instances/alterac.d 4 existingMap map summonWildGameObject worldData
 world/instances/alteracair.d 6 clientData existingMap map summonCreature summonWildGameObject worldData
 world/instances/alteracassaults.d 3 existingMap map worldData

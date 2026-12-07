@@ -25,6 +25,8 @@ import dmangos.world.core.context : PresenceFlags;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.objects.updatefields : UNIT_FIELD_MOUNTDISPLAYID, UNIT_FIELD_TARGET;
 import dmangos.world.gm.commands : Commands;
+import dmangos.world.core.remoteplayers : RemotePlayers;
+import dmangos.world.core.sessions : Sessions;
 
 /// `.help [command]`: a command's syntax and description, or a group's actions.
 Result handleHelpCommand(GmCall gm, Rest command = Rest.init)
@@ -104,7 +106,7 @@ Result handleStartCommand(GmCall gm, WorldData worldData, string raceName = null
 }
 
 /// `.server info`: players and staff online (in a cluster, on every node), uptime and latency.
-Result handleInfoCommand(GmCall gm, PlayerDirectory players)
+Result handleInfoCommand(GmCall gm, RemotePlayers remotePlayers, PlayerDirectory players)
 {
     uint staff, count;
     ulong latency;
@@ -115,7 +117,7 @@ Result handleInfoCommand(GmCall gm, PlayerDirectory players)
         if (other.isStaff)
             ++staff;
     }
-    const elsewhere = gm.self.context.remotePlayers.all;
+    const elsewhere = remotePlayers.all;
     foreach (ref remote; elsewhere)
         if (remote.entry.flags & PresenceFlags.staff)
             ++staff;
@@ -129,10 +131,10 @@ Result handleInfoCommand(GmCall gm, PlayerDirectory players)
 }
 
 /// `.server netstatus`: this node's connection counts.
-Result handleNetworkStatusCommand(GmCall gm)
+Result handleNetworkStatusCommand(GmCall gm, Sessions sessions)
 {
     gm.info(format!"Local connections: %s active  ·  %s peak  ·  %s accepted"
-        (gm.self.context.sessions.sessionCount, gm.self.context.sessions.peakSessions, gm.self.context.sessions.acceptedSessions));
+        (sessions.sessionCount, sessions.peakSessions, sessions.acceptedSessions));
     return Result.done;
 }
 
@@ -177,7 +179,7 @@ Result handleSaveCommand(GmCall gm)
 }
 
 /// `.gm list`: the staff online (in a cluster, on every node), with their roles.
-Result handleGmListCommand(GmCall gm, PlayerDirectory players)
+Result handleGmListCommand(GmCall gm, RemotePlayers remotePlayers, PlayerDirectory players)
 {
     bool first = true;
     const viewerIsStaff = gm.self.isStaff;
@@ -200,7 +202,7 @@ Result handleGmListCommand(GmCall gm, PlayerDirectory players)
     foreach (other; players.onlinePlayers)
         if (other.isStaff)
             list(other.state.name, Grouping.sessionOf(other).staffRoles, other.state.gmTagOn);
-    foreach (ref remote; gm.self.context.remotePlayers.all)
+    foreach (ref remote; remotePlayers.all)
         if (remote.entry.flags & PresenceFlags.staff)
             list(remote.entry.name, remote.entry.staffRoles, (remote.entry.flags & PresenceFlags.gmTag) != 0);
     if (first)

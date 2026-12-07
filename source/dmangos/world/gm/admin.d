@@ -77,6 +77,9 @@ import dmangos.world.character.player : DeathState;
 import dmangos.world.character.playercreate : NewCharacter;
 import dmangos.world.spells : SpellEffect;
 import dmangos.world.objects.updatefields;
+import dmangos.world.core.remoteplayers : RemotePlayers;
+import dmangos.world.gm.spawnediting : SpawnEditor;
+import dmangos.auth.database : LoginDatabase;
 
 /// `.pet addspell <spell>`: the selected player's pet learns a spell.
 Result handleAddPetSpellCommand(GmCall gm, uint spell)
@@ -321,13 +324,13 @@ Character sessionOfAccountName(GmCall gm, string name)
 }
 
 /// `.account mute <account> <duration>`: the account cannot speak until then.
-Result handleAccountMuteCommand(GmCall gm, WorldDatabase database, string name, string duration)
+Result handleAccountMuteCommand(GmCall gm, LoginDatabase logins, WorldDatabase database, string name, string duration)
 {
     const period = parseDuration(duration);
     if (period <= 0)
         return Result.syntax;
     const until = gm.unixTime + period;
-    const found = gm.self.context.accounts.findAccount(name);
+    const found = logins.findAccount(name);
     if (!found.isNull)
         database.setMuteTime(found.get.id, until);
     const text = dateTimeString(until);
@@ -344,9 +347,9 @@ Result handleAccountMuteCommand(GmCall gm, WorldDatabase database, string name, 
 }
 
 /// `.account unmute <account>`.
-Result handleAccountUnmuteCommand(GmCall gm, WorldDatabase database, string name)
+Result handleAccountUnmuteCommand(GmCall gm, LoginDatabase logins, WorldDatabase database, string name)
 {
-    const found = gm.self.context.accounts.findAccount(name);
+    const found = logins.findAccount(name);
     if (!found.isNull)
         database.setMuteTime(found.get.id, 0);
     gm.ok(format!"Account '%s' has been unmuted."(name));
@@ -447,7 +450,7 @@ string withPrefixLength(GmCall gm, string ip)
 }
 
 /// `.ban ip <address[/bits]> <duration> [reason]`: the address banned, and its sessions closed.
-Result handleIpBanCommand(GmCall gm, string ip, string duration, Rest reason = Rest.init)
+Result handleIpBanCommand(GmCall gm, LoginDatabase logins, string ip, string duration, Rest reason = Rest.init)
 {
     const period = parseDuration(duration);
     if (period < 1)
@@ -461,14 +464,15 @@ Result handleIpBanCommand(GmCall gm, string ip, string duration, Rest reason = R
     const range = gm.withPrefixLength(ip);
     gm.ok(format!"Adding [%s] to IP ban table, expires %s.Reason is :%s"(range, expires, reason));
     const address = range[0 .. range.indexOf('/')];
-    gm.self.context.accounts.banIp(range.endsWith("/32") ? address : range, period, gm.name, reason);
+    logins.banIp(range.endsWith("/32") ? address : range, period, gm.name, reason);
     gm.disconnectUsersWithIP(address);
     gm.log(format!"banned ip address %s, expires %s"(range, expires));
     return Result.done;
 }
 
 /// `.ban character <name> <duration> <reason>`: the character's account banned, announced to the world.
-Result handleBanCharacterCommand(GmCall gm, WorldDatabase database, PlayerDirectory players, string name, string duration, Rest reason)
+Result handleBanCharacterCommand(GmCall gm, LoginDatabase logins, WorldDatabase database, PlayerDirectory players,
+    string name, string duration, Rest reason)
 {
     const period = parseDuration(duration);
     if (period < 1)
@@ -503,7 +507,7 @@ Result handleBanCharacterCommand(GmCall gm, WorldDatabase database, PlayerDirect
         gm.fail(format!"You cannot ban %s, as they are a staff member of your rank or higher."(name));
         return Result.done;
     }
-    gm.self.context.accounts.banAccount(accountId, period, gm.name, reason);
+    logins.banAccount(accountId, period, gm.name, reason);
     gm.say(format!"This ban is due to expire on %s."(dateTimeString(gm.unixTime + period)));
     if (online !is null)
         Grouping.sessionOf(online).asGmTarget.bannedBy(gm.sink, gm.name);
@@ -529,19 +533,19 @@ bool outranksAccount(GmCall gm, uint accountId)
 }
 
 /// `.ban account <account> <duration> [reason]`: banned (for ever with a zero duration), and disconnected.
-Result handleAccountBannedCommand(GmCall gm, string name, string duration, Rest reason = Rest.init)
+Result handleAccountBannedCommand(GmCall gm, LoginDatabase logins, string name, string duration, Rest reason = Rest.init)
 {
     const period = parseDuration(duration);
     if (period < 0)
         return Result.syntax;
-    const found = gm.self.context.accounts.findAccount(name);
+    const found = logins.findAccount(name);
     if (!found.isNull && !gm.outranksAccount(found.get.id))
     {
         gm.fail(format!"You cannot ban %s, as they are a staff member of your rank or higher."(name));
         return Result.done;
     }
     if (!found.isNull)
-        gm.self.context.accounts.banAccount(found.get.id, period, gm.name, reason);
+        logins.banAccount(found.get.id, period, gm.name, reason);
     const until = period ? dateTimeString(gm.unixTime + period) : "";
     gm.ok(format!("Account '%s' has been banned %s%s for reason : %s. The change will be effective "
         ~ "immediately.")(name, period ? "until " : "forever", until, reason));
@@ -551,17 +555,17 @@ Result handleAccountBannedCommand(GmCall gm, string name, string duration, Rest 
 }
 
 /// `.unban ip <address[/bits]>`.
-Result handleIpUnbanCommand(GmCall gm, string ip)
+Result handleIpUnbanCommand(GmCall gm, LoginDatabase logins, string ip)
 {
     const range = gm.withPrefixLength(ip);
     gm.ok(format!"Deleting [%s] from ip ban table if it exists"(range));
-    gm.self.context.accounts.unbanIp(range.endsWith("/32") ? range[0 .. $ - 3] : range);
+    logins.unbanIp(range.endsWith("/32") ? range[0 .. $ - 3] : range);
     gm.log("unbanned ip address " ~ range);
     return Result.done;
 }
 
 /// `.unban character <name>`: the character's account unbanned.
-Result handleUnBanCharacterCommand(GmCall gm, WorldDatabase database, PlayerDirectory players, string name)
+Result handleUnBanCharacterCommand(GmCall gm, LoginDatabase logins, WorldDatabase database, PlayerDirectory players, string name)
 {
     if (auto online = players.onlinePlayer(name))
         gm.ok(format!"Unbanned player %s ingame."(online.state.name));
@@ -571,18 +575,18 @@ Result handleUnBanCharacterCommand(GmCall gm, WorldDatabase database, PlayerDire
         gm.say(format!"Player %s not found ingame."(name));
     const owner = database.characterOwner(database.characterGuid(normalizedName(name)));
     if (!owner.isNull)
-        gm.self.context.accounts.unbanAccount(owner.get.account, gm.name);
+        logins.unbanAccount(owner.get.account, gm.name);
     gm.ok(format!"Unbanned character %s in database."(name));
     gm.log("unbanned " ~ name);
     return Result.done;
 }
 
 /// `.unban account <account>`.
-Result handleAccountUnbanCommand(GmCall gm, string name)
+Result handleAccountUnbanCommand(GmCall gm, LoginDatabase logins, string name)
 {
-    const found = gm.self.context.accounts.findAccount(name);
+    const found = logins.findAccount(name);
     if (!found.isNull)
-        gm.self.context.accounts.unbanAccount(found.get.id, gm.name);
+        logins.unbanAccount(found.get.id, gm.name);
     gm.ok(format!"Account '%s' has been unbanned. This change will be effective immediately."(name));
     gm.log("unbanned account " ~ name);
     return Result.done;
@@ -706,7 +710,7 @@ struct SummonOffer
 
 
 /// `.admin masssummon`: every player, on every node, offered a summon to the GM.
-Result handleMassSummonCommand(GmCall gm, PlayerDirectory players)
+Result handleMassSummonCommand(GmCall gm, RemotePlayers remotePlayers, PlayerDirectory players)
 {
     uint count;
     foreach (other; players.onlinePlayers)
@@ -716,7 +720,7 @@ Result handleMassSummonCommand(GmCall gm, PlayerDirectory players)
     }
     // Every other node of a cluster asks its own.
     if (gm.sendEverywhere(GmRemoteOp.massSummon, format!"%u"(gm.self.state.zone)))
-        count += cast(uint) gm.self.context.remotePlayers.all.length;
+        count += cast(uint) remotePlayers.all.length;
     gm.log(format!"requested a mass summon of %u players."(count));
     return Result.done;
 }
@@ -1308,7 +1312,7 @@ bool lookupNamed(GmCall gm, string search, string kind, bool blue, LookupResult[
 }
 
 /// `.npc spawn <entry>`: a creature spawned at the GM's position, and saved.
-Result handleCreatureSpawnCommand(GmCall gm, WorldData worldData, uint entry = 0)
+Result handleCreatureSpawnCommand(GmCall gm, SpawnEditor spawnEditor, WorldData worldData, uint entry = 0)
 {
     if (entry == 0)
         return Result.syntax;
@@ -1319,7 +1323,7 @@ Result handleCreatureSpawnCommand(GmCall gm, WorldData worldData, uint entry = 0
         return Result.done;
     }
     const at = gm.position;
-    if (gm.self.context.spawnEditor.spawnCreatureAt(gm.map, entry, at) is null)
+    if (spawnEditor.spawnCreatureAt(gm.map, entry, at) is null)
     {
         gm.fail("Could not spawn the creature.");
         return Result.done;

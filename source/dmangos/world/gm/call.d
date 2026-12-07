@@ -412,10 +412,13 @@ struct GmServices
 
     import dmangos.world.character : PlayerDirectory;
     import dmangos.world.social.group : Groups;
+    import dmangos.world.core.remoteplayers : RemotePlayers;
+    import dmangos.world.core.sessions : Sessions;
+    import dmangos.world.gm.spawnediting : SpawnEditor;
 
     /// The types given.
-    alias Types = AliasSeq!(EventCalendar, Groups, Guilds, IdSource, LoginDatabase, PlayerDirectory, WorldData,
-        WorldDatabase);
+    alias Types = AliasSeq!(EventCalendar, Groups, Guilds, IdSource, LoginDatabase, PlayerDirectory, RemotePlayers,
+        Sessions, SpawnEditor, WorldData, WorldDatabase);
 
     /// The service of type `T` for a command typed by `typedBy`.
     static T get(T)(Character typedBy)
@@ -436,6 +439,12 @@ struct GmServices
             return typedBy.players;
         else static if (is(T == WorldData))
             return typedBy.env.worldData;
+        else static if (is(T == SpawnEditor))
+            return typedBy.spawnEditor;
+        else static if (is(T == Sessions))
+            return typedBy.context.sessions;
+        else static if (is(T == RemotePlayers))
+            return typedBy.context.remotePlayers;
         else
             static assert(0, T.stringof ~ " is not a service a command can take (GmServices)");
     }
