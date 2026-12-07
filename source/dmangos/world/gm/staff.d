@@ -17,10 +17,9 @@ import dmangos.world.data.database : WorldDatabase;
 import dmangos.world.character : Character;
 
 import std.algorithm.comparison : max, min;
-import std.algorithm.searching : canFind;
 import std.format : format;
 import std.math : floor;
-import dmangos.world.social.chatstyle : announcementTint, itemChatLink, playerChatLink;
+import dmangos.world.social.chatstyle : itemChatLink, playerChatLink;
 import dmangos.world.gm.commands : ChatColor, colored, Rest;
 import dmangos.world.gm.targets : GmRemoteOp;
 import dmangos.world.objects.movement : Position;
@@ -36,35 +35,40 @@ string itemLink(GmCall gm, uint entry)
     return item is null ? format!"Item %s"(entry) : itemChatLink(entry, item.details.name, item.details.quality);
 }
 
-/// `message` as the configured announcement: tag, staff badge and author, in their colours.
-string announcement(GmCall gm, string message, bool onScreen)
+/// Where an announcement shows: in everyone's chat (`.announce`) or in the middle of their screens (`.wannounce`).
+enum AnnouncementPlace
 {
-    const config = gm.settings;
-    string text = colored(announcementTint(config.announceTagColor), "[" ~ config.announceTag ~ "]");
-    if (config.announceGmAdminTag)
-    {
-        const badge = gm.allows("staff.admin") ? "<Admin>" : gm.allows("staff.access") ? "<GM>" : "";
-        if (badge.length)
-            text ~= colored(announcementTint(config.announceGmTagColor), badge);
-    }
-    if (onScreen ? config.nameInWAnnounce : config.nameInAnnounce)
-    {
-        const name = gm.name;
-        const author = onScreen ? "[" ~ name ~ "]" : playerChatLink(name);
-        text ~= colored(announcementTint(config.announceNameColor), author);
-    }
-    return text ~ ": " ~ colored(announcementTint(config.announceMessageColor), message);
+    chat,
+    screen,
+}
+
+/**
+ * `message` as an announcement by `gm`: a light red `<GM>` badge (`<>` for an account without staff access), the
+ * author's name in green, and the message as typed. In chat the name is followed by " broadcasts: " in white; on
+ * screen, by a colon in the name's colour. The whole fits one chat line (1,023 bytes); a longer message is cut.
+ */
+string announcement(GmCall gm, string message, AnnouncementPlace place)
+{
+    import std.utf : stride;
+
+    const badge = colored(ChatColor.softRed, gm.allows("staff.access") ? "<GM>" : "<>");
+    const author = place == AnnouncementPlace.chat
+        ? colored(ChatColor.announcer, gm.name) ~ colored(ChatColor.white, " broadcasts: ")
+        : colored(ChatColor.announcer, gm.name ~ ":") ~ " ";
+    string text = badge ~ author ~ message;
+    enum lineLimit = 1023;
+    if (text.length <= lineLimit)
+        return text;
+    size_t end;
+    while (end + stride(text, end) <= lineLimit)
+        end += stride(text, end);
+    return text[0 .. end];
 }
 
 /// `.announce <message>`: a chat announcement to the realm.
-Result handleAnnounceCommand(GmCall gm, Rest message = Rest.init)
+Result handleAnnounceCommand(GmCall gm, Rest message)
 {
-    if (message.length < 4 || message.canFind('%'))
-    {
-        gm.fail("Announcements require at least four characters and cannot contain a percent sign.");
-        return Result.done;
-    }
-    gm.announce(gm.announcement(message, false));
+    gm.announce(gm.announcement(message, AnnouncementPlace.chat));
     gm.log(format!"announced to the realm [%s]"(message));
     return Result.done;
 }
@@ -81,7 +85,7 @@ Result handleGmAnnounceCommand(GmCall gm, Rest message)
 /// `.wannounce <message>`: an on-screen announcement to the realm.
 Result handleScreenAnnounceCommand(GmCall gm, Rest message)
 {
-    gm.announceOnScreen(gm.announcement(message, true));
+    gm.announceOnScreen(gm.announcement(message, AnnouncementPlace.screen));
     gm.log(format!"announced on screen [%s]"(message));
     return Result.done;
 }

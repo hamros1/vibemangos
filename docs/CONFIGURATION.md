@@ -84,8 +84,6 @@ Redirected logs are plain text. Set `NO_COLOR=1` to disable colors in a terminal
 | `gamemaster_list_only_active_gms`, `gamemaster_hide_permissions` | `.gm list` shows players only GMs with the tag on; it hides staff role names from players | `false`, `false` |
 | `send_stats_on_join`, `gm_client_channel` | everyone, not only GMs, is told the population on entering the world; a channel only accounts with permissions may join | `true`, none |
 | `flood_lines`, `flood_seconds`, `flood_message` | lines a player without permissions may say per period, and whether it is told (0 = off) | `0`, `0`, `false` |
-| `announce_tag`, `announce_gm_admin_tag`, `announce_name_in_announce`, `announce_name_in_wannounce` | how `.announce` and `.wannounce` look | `Staff`, `false`, `true`, `true` |
-| `announce_tag_color`, `announce_gm_tag_color`, `announce_name_color`, `announce_message_color` | their colours: 1 light red, 2 light blue, 3 blue, 4 green, 5 red, 6 gold, 7 grey, 8 white, 9 magenta, 10 yellow | `2`, `1`, `4`, `10` |
 | `rate_health`, `rate_mana`, `rate_rage_loss`, `rate_energy` | regeneration rates | `1` |
 | `rate_rest_ingame`, `rate_rest_offline_in_tavern_or_city`, `rate_rest_offline_in_wilderness` | rested experience rates | `1` |
 | `rate_xp_explore` | exploration experience rate | `1` |

@@ -26,6 +26,8 @@ enum ChatColor : string
     epicItem = "|cffa335ee",
     legendaryItem = "|cffff8000",
     artifactItem = "|cffe6cc80",
+    /// An announcer's name in `.announce` and `.wannounce`: green (40af20; its alpha byte, 1f, the client ignores).
+    announcer = "|c1f40af20",
 }
 
 private enum reset = "|r";
@@ -40,14 +42,6 @@ string systemChatText(string text, ChatColor color = ChatColor.plain) pure @safe
 {
     const limit = color == ChatColor.plain ? 1023 : 1023 - color.length - reset.length;
     return colored(color, text.length > limit ? text[0 .. limit] : text);
-}
-
-/// Converts existing numbered settings at the configuration boundary.
-ChatColor announcementTint(uint index) pure nothrow @safe @nogc
-{
-    static immutable palette = [ChatColor.plain, ChatColor.softRed, ChatColor.sky, ChatColor.blue, ChatColor.green,
-        ChatColor.red, ChatColor.gold, ChatColor.grey, ChatColor.white, ChatColor.magenta, ChatColor.yellow];
-    return index < palette.length ? palette[index] : ChatColor.plain;
 }
 
 private string hyperlink(string key, string label)
@@ -76,8 +70,6 @@ string itemChatLink(uint entry, string name, uint quality)
 
 unittest
 {
-    assert(announcementTint(1) == ChatColor.softRed && announcementTint(10) == ChatColor.yellow);
-    assert(announcementTint(0) == ChatColor.plain && announcementTint(11) == ChatColor.plain);
     assert(colored(ChatColor.green, "Ready") == "|cff00ff00Ready|r");
     import std.array : replicate;
     const longLine = systemChatText("a".replicate(1100), ChatColor.green);

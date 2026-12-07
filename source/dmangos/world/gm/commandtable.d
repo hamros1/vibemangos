@@ -540,7 +540,7 @@ immutable ChatCommand[] accessCommandTable = [
 immutable ChatCommand[] commandTable = [
     action("commands", permit(""), "handleCommandsCommand", "[command or prefix]", "Find commands you can use."),
     action("help", permit(""), "handleHelpCommand", "[command]", "Show syntax and details for a command."),
-    action("announce", permit("staff.announce"), "handleAnnounceCommand", "[message]", "Send a realm-wide chat announcement."),
+    action("announce", permit("staff.announce"), "handleAnnounceCommand", "<message>", "Send a realm-wide chat announcement."),
     action("wannounce", permit("staff.announce"), "handleScreenAnnounceCommand", "<message>", "Send a realm-wide on-screen announcement."),
     action("appear", permit("world.teleport"), "handleAppearCommand", "<name>", "Teleport to a player."),
     action("summon", permit("world.teleport"), "handleSummonCommand", "<name>", "Bring a player to your location."),

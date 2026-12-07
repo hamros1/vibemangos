@@ -328,17 +328,6 @@ struct WorldConfig
     @JsonName("flood_lines") uint floodLines = 0;
     @JsonName("flood_seconds") uint floodSeconds = 0;     /// ditto
     @JsonName("flood_message") bool floodMessage = false; /// ditto
-    /// `Announce.Tag`, `.GMAdminTag`, `.NameinAnnounce`, `.NameinWAnnounce`: how `.announce` and `.wannounce` look.
-    @JsonName("announce_tag") string announceTag = "Staff";
-    @JsonName("announce_gm_admin_tag") bool announceGmAdminTag = false;      /// ditto
-    @JsonName("announce_name_in_announce") bool nameInAnnounce = true;       /// ditto
-    @JsonName("announce_name_in_wannounce") bool nameInWAnnounce = true;     /// ditto
-    /// `Color.AnnTagColor`, `.AnnGMTagColor`, `.AnnNameColor`, `.AnnMsgColor`: 1 light red, 2 light blue,
-    /// 3 blue, 4 green, 5 red, 6 gold, 7 grey, 8 white, 9 magenta, 10 yellow.
-    @JsonName("announce_tag_color") uint announceTagColor = 2;
-    @JsonName("announce_gm_tag_color") uint announceGmTagColor = 1;          /// ditto
-    @JsonName("announce_name_color") uint announceNameColor = 4;             /// ditto
-    @JsonName("announce_message_color") uint announceMessageColor = 10;      /// ditto
 
     /// Seconds without traffic before a connection is dropped (the client pings every 30 seconds).
     @JsonName("idle_timeout") uint idleTimeoutSeconds = 120;
@@ -376,8 +365,6 @@ struct WorldConfig
         enforce(skipCinematics <= 2, "skip_cinematics must be 0, 1 or 2");
         enforce(startPlayerLevel >= 1 && startGmLevel >= startPlayerLevel, "start levels must be >= 1, GM >= player");
         enforce(charDeleteMethod <= 1, "char_delete_method must be 0 or 1");
-        foreach (color; [announceTagColor, announceGmTagColor, announceNameColor, announceMessageColor])
-            enforce(color >= 1 && color <= 10, "announce colours must be between 1 and 10");
     }
 }
 

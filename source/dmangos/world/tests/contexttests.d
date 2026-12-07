@@ -1874,3 +1874,35 @@ unittest
     node.purgeExpiredOutdoorCorpses();
     assert(db.loadOutdoorCorpses().length == 1);
 }
+
+// `.announce` puts a light red <GM> badge and the author's green name before the message, then " broadcasts: " in
+// white, to everyone's chat; `.wannounce` the name with a colon, in the middle of everyone's screen. Nothing is said
+// without a message.
+unittest
+{
+    import dmangos.auth.accounts : AccountLevel;
+    import dmangos.protocol.packet : packet;
+    import dmangos.protocol.teleport : ServerAreaTriggerMessage;
+    import dmangos.world.objects.movement : Position;
+    import dmangos.world.tests.testclient;
+
+    auto db = newDatabase();
+    auto context = newCreationContext(db);
+    auto gm = loggedIn(context, db, 7, "Varian", Position(-8949, -132, 83), AccountLevel.administrator);
+    auto listener = loggedIn(context, db, 8, "Anduin", Position(-8949, -130, 83));
+    gm.read();
+    listener.read();
+
+    gm.say(".announce The bank closes soon");
+    assert(systemMessages(listener.read()) == ["|cffff6060<GM>|r|c1f40af20Varian|r|cffffffff broadcasts: |r"
+        ~ "The bank closes soon"]);
+
+    gm.say(".wannounce Gates open");
+    const screen = listener.read();
+    assert(screen.length == 1 && screen[0].opcode == Opcode.SMSG_AREA_TRIGGER_MESSAGE);
+    const shown = "|cffff6060<GM>|r|c1f40af20Varian:|r Gates open";
+    assert(screen[0].body_ == packet(ServerAreaTriggerMessage(shown)).body_);
+
+    gm.say(".announce");
+    assert(systemMessages(listener.read()).length == 0);
+}
