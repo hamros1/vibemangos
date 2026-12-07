@@ -1080,7 +1080,7 @@ final class ClientData
     @DbcFile("CreatureDisplayInfo") DbcStore!(CreatureDisplayInfoEntry, creatureDisplayInfoFormat) creatureDisplays;
     @DbcFile("CreatureModelData") DbcStore!(CreatureModelDataEntry, creatureModelDataFormat) creatureModels;
     @DbcFile("EmotesText") DbcStore!(EmotesTextEntry, emotesTextFormat) emotesText;
-    @DbcFile("EmotesTextData", false) DbcStore!(EmotesTextDataEntry, emotesTextDataFormat) emotesTextData;
+    @DbcFile("EmotesTextData", required: false) DbcStore!(EmotesTextDataEntry, emotesTextDataFormat) emotesTextData;
     @DbcFile("Emotes") DbcStore!(EmotesEntry, emotesFormat) emotes;
     @DbcFile("Map") DbcStore!(MapEntry, mapFormat) maps;
     @DbcFile("AreaTable") DbcStore!(AreaTableEntry, areaTableFormat) areas;
@@ -1100,9 +1100,9 @@ final class ClientData
     @DbcFile("TaxiPath") DbcStore!(TaxiPathEntry, taxiPathFormat) taxiPaths;
     @DbcFile("TaxiPathNode") DbcStore!(TaxiPathNodeEntry, taxiPathNodeFormat) taxiPathNodes;
     /// 2.4.3's `WorldMapArea.dbc`, for its zones' virtual maps (1.12's file has no such column: not read there).
-    @DbcFile(isTbc ? "WorldMapArea" : "WorldMapArea (2.4.3's only)", false)
+    @DbcFile(isTbc ? "WorldMapArea" : "WorldMapArea (2.4.3's only)", required: false)
         DbcStore!(WorldMapAreaEntry, worldMapAreaFormat) worldMapAreas;
-    @DbcFile("TransportAnimation", false) DbcStore!(TransportAnimationEntry, transportAnimationFormat) transportAnimations;
+    @DbcFile("TransportAnimation", required: false) DbcStore!(TransportAnimationEntry, transportAnimationFormat) transportAnimations;
     /// The taxi network: from -> to -> path; each path's points in order; the nodes flown from or to.
     uint[uint][uint] taxiPathBetween;
     /// Blizzard's spell power coefficients by spell (data/coefficients.csv, tools/fetch-coefficients.py): what each
@@ -1121,51 +1121,51 @@ final class ClientData
     @DbcFile("WorldSafeLocs") DbcStore!(WorldSafeLocsEntry, worldSafeLocsFormat) worldSafeLocs;
     @DbcFile("ItemRandomProperties") DbcStore!(ItemRandomPropertiesEntry, itemRandomPropertiesFormat) itemRandomProperties;
     /// 2.4.3's (1.12's client has none: not read there)
-    @DbcFile(isTbc ? "ItemRandomSuffix" : "ItemRandomSuffix (2.4.3's only)", false)
+    @DbcFile(isTbc ? "ItemRandomSuffix" : "ItemRandomSuffix (2.4.3's only)", required: false)
         DbcStore!(ItemRandomSuffixEntry, itemRandomSuffixFormat) itemRandomSuffixes;
     /// ditto
-    @DbcFile(isTbc ? "RandPropPoints" : "RandPropPoints (2.4.3's only)", false)
+    @DbcFile(isTbc ? "RandPropPoints" : "RandPropPoints (2.4.3's only)", required: false)
         DbcStore!(RandPropPointsEntry, randPropPointsFormat) randPropPoints;
     /// ditto
     @DbcFile(isTbc ? "SpellItemEnchantmentCondition"
         : "SpellItemEnchantmentCondition (2.4.3's only)", false)
         DbcStore!(EnchantmentConditionEntry, enchantmentConditionFormat) enchantmentConditions;
     /// ditto
-    @DbcFile(isTbc ? "GemProperties" : "GemProperties (2.4.3's only)", false)
+    @DbcFile(isTbc ? "GemProperties" : "GemProperties (2.4.3's only)", required: false)
         DbcStore!(GemPropertiesEntry, gemPropertiesFormat) gemProperties;
     /// ditto
-    @DbcFile(isTbc ? "CharTitles" : "CharTitles (2.4.3's only)", false)
+    @DbcFile(isTbc ? "CharTitles" : "CharTitles (2.4.3's only)", required: false)
         DbcStore!(CharTitlesEntry, charTitlesFormat) charTitles;
-    @DbcFile(isTbc ? "TotemCategory" : "TotemCategory (2.4.3's only)", false)
+    @DbcFile(isTbc ? "TotemCategory" : "TotemCategory (2.4.3's only)", required: false)
         DbcStore!(TotemCategoryEntry, totemCategoryFormat) totemCategories;
-    @DbcFile(isWotlk ? "BattlemasterList" : "BattlemasterList (3.3.5a's only)", false)
+    @DbcFile(isWotlk ? "BattlemasterList" : "BattlemasterList (3.3.5a's only)", required: false)
         DbcStore!(BattlemasterListEntry, battlemasterListFormat) battlemasterList; /// ditto
-    @DbcFile(isWotlk ? "PvpDifficulty" : "PvpDifficulty (3.3.5a's only)", false)
+    @DbcFile(isWotlk ? "PvpDifficulty" : "PvpDifficulty (3.3.5a's only)", required: false)
         DbcStore!(PvpDifficultyEntry, pvpDifficultyFormat) pvpDifficulties; /// ditto
-    @DbcFile(isWotlk ? "ItemLimitCategory" : "ItemLimitCategory (3.3.5a's only)", false)
+    @DbcFile(isWotlk ? "ItemLimitCategory" : "ItemLimitCategory (3.3.5a's only)", required: false)
         DbcStore!(ItemLimitCategoryEntry, itemLimitCategoryFormat) itemLimitCategories; /// ditto
-    @DbcFile(isWotlk ? "BarberShopStyle" : "BarberShopStyle (3.3.5a's only)", false)
+    @DbcFile(isWotlk ? "BarberShopStyle" : "BarberShopStyle (3.3.5a's only)", required: false)
         DbcStore!(BarberShopStyleEntry, barberShopStyleFormat) barberShopStyles; /// ditto
-    @DbcFile(isWotlk ? "SpellRuneCost" : "SpellRuneCost (3.3.5a's only)", false)
+    @DbcFile(isWotlk ? "SpellRuneCost" : "SpellRuneCost (3.3.5a's only)", required: false)
         DbcStore!(SpellRuneCostEntry, spellRuneCostFormat) spellRuneCosts; /// ditto
-    @DbcFile(isWotlk ? "Achievement" : "Achievement (3.3.5a's only)", false)
+    @DbcFile(isWotlk ? "Achievement" : "Achievement (3.3.5a's only)", required: false)
         DbcStore!(AchievementEntry, achievementFormat) achievements; /// 3.3.5a's
     @DbcFile(isWotlk ? "Achievement_Category" : "Achievement_Category (3.3.5a's only)",
         false) DbcStore!(AchievementCategoryEntry, achievementCategoryFormat) achievementCategories; /// ditto
     @DbcFile(isWotlk ? "Achievement_Criteria" : "Achievement_Criteria (3.3.5a's only)",
         false) DbcStore!(AchievementCriteriaEntry, achievementCriteriaFormat) achievementCriteria; /// ditto
-    @DbcFile(isWotlk ? "CurrencyTypes" : "CurrencyTypes (3.3.5a's only)", false)
+    @DbcFile(isWotlk ? "CurrencyTypes" : "CurrencyTypes (3.3.5a's only)", required: false)
         DbcStore!(CurrencyTypeEntry, currencyTypeFormat) currencyTypes; /// ditto
-    @DbcFile(isWotlk ? "MapDifficulty" : "MapDifficulty (3.3.5a's only)", false)
+    @DbcFile(isWotlk ? "MapDifficulty" : "MapDifficulty (3.3.5a's only)", required: false)
         DbcStore!(MapDifficultyEntry, mapDifficultyFormat) mapDifficulties; /// ditto
-    @DbcFile(isWotlk ? "GlyphProperties" : "GlyphProperties (3.3.5a's only)", false)
+    @DbcFile(isWotlk ? "GlyphProperties" : "GlyphProperties (3.3.5a's only)", required: false)
         DbcStore!(GlyphPropertiesEntry, glyphPropertiesFormat) glyphProperties; /// ditto
-    @DbcFile(isWotlk ? "GlyphSlot" : "GlyphSlot (3.3.5a's only)", false)
+    @DbcFile(isWotlk ? "GlyphSlot" : "GlyphSlot (3.3.5a's only)", required: false)
         DbcStore!(GlyphSlotEntry, glyphSlotFormat) glyphSlots; /// ditto
-    @DbcFile(isWotlk ? "Item" : "Item (3.3.5a's only)", false)
+    @DbcFile(isWotlk ? "Item" : "Item (3.3.5a's only)", required: false)
         DbcStore!(ItemDbcEntry, itemDbcFormat) itemDbc;
     /// ditto
-    @DbcFile(isTbc ? "ItemExtendedCost" : "ItemExtendedCost (2.4.3's only)", false)
+    @DbcFile(isTbc ? "ItemExtendedCost" : "ItemExtendedCost (2.4.3's only)", required: false)
         DbcStore!(ItemExtendedCostEntry, itemExtendedCostFormat) itemExtendedCosts;
     /// ditto
     @DbcFile(isTbc ? "GameObjectDisplayInfo" : "GameObjectDisplayInfo (2.4.3's only)",

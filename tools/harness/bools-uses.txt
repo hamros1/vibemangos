@@ -136,7 +136,7 @@ world/creatures/petai.d 2
 world/creatures/pethandlers.d 25
 world/creatures/scripthost.d 9
 world/creatures/senses.d 2
-world/data/clientdata.d 25
+world/data/clientdata.d 5
 world/data/conditions.d 1
 world/data/database.d 10
 world/data/worldcatalog.d 2
