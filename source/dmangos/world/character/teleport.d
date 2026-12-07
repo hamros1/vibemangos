@@ -21,6 +21,8 @@
  */
 module dmangos.world.character.teleport;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.instance : raidInstanceMessage;
 import dmangos.protocol.movement : teleportAck, teleportSeen;
@@ -151,7 +153,7 @@ package(dmangos.world):
         passengerPosition(shipAt.x, shipAt.y, shipAt.z, shipAt.orientation, offset.x, offset.y, offset.z,
             offset.orientation, x, y, z, o);
         const crossing = ShipCrossing(shipGuid, shipEntry, offset);
-        if (!teleportTo(mapId, Position(x, y, z, o), checked: true, crossing: &crossing))
+        if (!teleportTo(mapId, Position(x, y, z, o), checked: Yes.checked, crossing: &crossing))
             warning!"%s: '%s' could not cross on ship %s to map %s"(me.remoteAddress, me.state.name, shipEntry, mapId);
     }
 
@@ -166,7 +168,8 @@ package(dmangos.world):
      * first (`migrateTo`), which teleports it into its copy.
      */
     package(dmangos.world) bool teleportTo(uint mapId, Position destination, const(AreaTriggerTeleport)* trigger = null,
-        uint toInstance = uint.max, bool checked = false, bool requiresLiveBattleground = false,
+        uint toInstance = uint.max, Flag!"checked" checked = No.checked,
+        Flag!"requiresLiveBattleground" requiresLiveBattleground = No.requiresLiveBattleground,
         const(ShipCrossing)* crossing = null)
     {
         if (!mayGo(mapId, destination, trigger, toInstance, checked))

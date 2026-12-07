@@ -1067,7 +1067,7 @@ private struct Sweeper
         const bank = Position(bankX, bankY, map.groundHeight(bankX, bankY, 88.5f, No.swim), 0);
         if (bank.z <= invalidHeight)
             return Outcome(false, "the fishing fixture requires the extracted terrain near Stormwind");
-        if (!me.travel.teleportTo(0, bank, null, uint.max, true))
+        if (!me.travel.teleportTo(0, bank, null, uint.max, Yes.checked))
             return Outcome(false, "could not reach the fishing fixture");
         hero.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(player.guid, 0, 0));
         hero.read();

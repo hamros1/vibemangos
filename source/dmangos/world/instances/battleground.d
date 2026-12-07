@@ -1928,7 +1928,7 @@ unittest
 
     void near(Battleground copy, Position at)
     {
-        assert(me.travel.teleportTo(copy.mapId, Position(at.x + 5, at.y, at.z), null, copy.instance, true));
+        assert(me.travel.teleportTo(copy.mapId, Position(at.x + 5, at.y, at.z), null, copy.instance, Yes.checked));
         user.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.state.guid, 0, 0));
         user.read();
     }
@@ -2678,8 +2678,8 @@ final class Battlefield
             me.death.bringBack(1.0f);
         info!"%s: '%s' goes into %s (copy %s)"(me.remoteAddress, me.state.name, cast(BattlegroundType) e.type,
             e.instance);
-        me.travel.teleportTo(start.map, Position(start.x, start.y, start.z, start.orientation), null, e.instance, false,
-            e.requiresLiveCopy);
+        me.travel.teleportTo(start.map, Position(start.x, start.y, start.z, start.orientation), null, e.instance, No.checked,
+            e.requiresLiveCopy ? Yes.requiresLiveBattleground : No.requiresLiveBattleground);
     }
 
     package(dmangos.world) void refusedBattlegroundEntry(uint instance)

@@ -1,5 +1,7 @@
 /// The Blood Furnace on the 2.4.3 spells, prisoners, doors and creature AI.
 module dmangos.world.tests.realrules_bloodfurnace;
+
+import std.typecons : Flag, No, Yes;
 version (ClientTbc):
 
 import dmangos.scripting.api : EncounterState, EntityRef;
@@ -70,7 +72,7 @@ private void broggok(WorldData data, ClientData client, bool heroic)
     import dmangos.world.session.opcodes : Opcode;
     auto session = party.players[0];
     const at = party.mobs(17662)[0].position;
-    assert(session.character.travel.teleportTo(542, at, null, party.map.instanceId, true));
+    assert(session.character.travel.teleportTo(542, at, null, party.map.instanceId, Yes.checked));
     import dmangos.bytes : ByteWriter;
     import dmangos.serialization : serialize;
     ByteWriter ack;

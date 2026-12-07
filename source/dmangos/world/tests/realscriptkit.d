@@ -11,6 +11,8 @@
  */
 module dmangos.world.tests.realscriptkit;
 
+import std.typecons : Flag, No, Yes;
+
 version (unittest):
 
 import core.time : Duration, msecs, seconds;
@@ -128,7 +130,7 @@ final class Dungeon
     void port(ref TestClient c, uint mapId, Position at, uint instance)
     {
         auto me = c.session.character;
-        const went = me.travel.teleportTo(mapId, at, null, instance, true);
+        const went = me.travel.teleportTo(mapId, at, null, instance, Yes.checked);
         assert(went, format!"not let into map %s"(mapId));
         c.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
         c.read();
@@ -271,7 +273,7 @@ final class Dungeon
         import dmangos.world.session.packets : ClientTeleportAck;
 
         auto me = party[i].session.character;
-        assert(me.travel.teleportTo(mapId, at, null, uint.max, true), "teleported");
+        assert(me.travel.teleportTo(mapId, at, null, uint.max, Yes.checked), "teleported");
         party[i].write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.state.guid, 0, 0));
         collect();
         tick(100.msecs);

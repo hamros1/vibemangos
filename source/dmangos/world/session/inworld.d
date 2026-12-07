@@ -400,8 +400,8 @@ private:
         {
             // Into a dungeon this node hosts: its copy is chosen here. Turned away (a lockout, a full
             // copy), the player goes back to the node of the ground it stands on at the next look.
-            if (!travel.teleportTo(action.teleportMap, action.teleportTo, null, action.teleportInstance, true,
-                action.requiresLiveBattleground))
+            if (!travel.teleportTo(action.teleportMap, action.teleportTo, null, action.teleportInstance, Yes.checked,
+                action.requiresLiveBattleground ? Yes.requiresLiveBattleground : No.requiresLiveBattleground))
                 migratedAt = MonoTime.init;
             return;
         }

@@ -528,7 +528,7 @@ private final class NpcSweeper
         if (destination !is null && context.dungeons.instanceable(destination.map))
         {
             // A boss casts its raid-room teleport within its own copy. Start the test player in that copy.
-            if (!me.travel.teleportTo(destination.map, heroAt, null, uint.max, true))
+            if (!me.travel.teleportTo(destination.map, heroAt, null, uint.max, Yes.checked))
                 return NpcOutcome(false, "could not place the player in the raid fixture");
             hero.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
             hero.read();

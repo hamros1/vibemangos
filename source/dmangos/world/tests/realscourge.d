@@ -40,7 +40,7 @@ unittest
     }
     void move(Position p)
     {
-        me.travel.teleportTo(0, p, null, 0, true);
+        me.travel.teleportTo(0, p, null, 0, Yes.checked);
         who.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.state.guid, 0, 0));
     }
     Creature near(Position p, uint entry, float range = 8)

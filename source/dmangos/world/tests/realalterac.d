@@ -1,6 +1,8 @@
 /// Alterac Valley assaults on real quest, NPC, item and spell records, through the client command paths.
 module dmangos.world.tests.realalterac;
 
+import std.typecons : Flag, No, Yes;
+
 version (unittest):
 import core.time : msecs;
 import std.format : format;
@@ -43,7 +45,7 @@ private class Valley
 
     void move(Position p)
     {
-        me.travel.teleportTo(30, p, null, copy.instance, true);
+        me.travel.teleportTo(30, p, null, copy.instance, Yes.checked);
         player.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.state.guid, 0, 0));
         player.read();
     }
@@ -107,7 +109,7 @@ private class Valley
         enemy.battlefield.enterBattleground(BattlegroundEntry(true, copy.instance, cast(ubyte)(1-side), BattlegroundType.alteracValley));
         opponent.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
         enemy.gmSession.godModeCheat = true;
-        enemy.travel.teleportTo(30, pos, null, copy.instance, true);
+        enemy.travel.teleportTo(30, pos, null, copy.instance, Yes.checked);
         opponent.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(enemy.state.guid, 0, 0));
         return opponent;
     }

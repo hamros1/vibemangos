@@ -97,7 +97,7 @@ final class Scene
             auto me = hero.session.character;
             auto to = at;
             to.y += k; // a yard apart
-            const ok = me.travel.teleportTo(mapId, to, null, k == 0 || instance == 0 ? uint.max : instance, true);
+            const ok = me.travel.teleportTo(mapId, to, null, k == 0 || instance == 0 ? uint.max : instance, Yes.checked);
             assert(ok, format!"hero %s not let into map %s"(k, mapId));
             if (mapId == 0)
                 hero.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.state.guid, 0, 0));
@@ -134,7 +134,7 @@ final class Scene
             const ref data = previous.data;
             session = w.character(data.guid, data.name, data.classId, data.level, [], data.race);
             auto next = session.session.character;
-            assert(next.travel.teleportTo(mapId, previous.position, null, instance, true));
+            assert(next.travel.teleportTo(mapId, previous.position, null, instance, Yes.checked));
             session.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
             assert(next.instanceId == instance, "back in the same raid copy");
         }
@@ -217,7 +217,7 @@ final class Scene
         auto to = at;
         to.x += 2;
         to.y += k;
-        me.travel.teleportTo(mapId, to, null, instance, true);
+        me.travel.teleportTo(mapId, to, null, instance, Yes.checked);
         heroes[k].write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.state.guid, 0, 0));
     }
 
@@ -397,7 +397,7 @@ final class Scene
             auto me = h.session.character;
             auto to = at;
             to.y += k;
-            me.travel.teleportTo(mapId, to, null, instance, true);
+            me.travel.teleportTo(mapId, to, null, instance, Yes.checked);
             h.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.state.guid, 0, 0));
         }
         listen();
@@ -556,7 +556,7 @@ final class Scene
         auto at = hero.position;
         foreach (ref h; heroes)
         {
-            h.session.character.travel.teleportTo(0, Position(-8835, 615, 93), null, uint.max, true);
+            h.session.character.travel.teleportTo(0, Position(-8835, 615, 93), null, uint.max, Yes.checked);
             h.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
         }
         run(200.msecs);
@@ -566,7 +566,7 @@ final class Scene
         {
             auto to = at;
             to.y += k;
-            h.session.character.travel.teleportTo(mapId, to, null, instance, true);
+            h.session.character.travel.teleportTo(mapId, to, null, instance, Yes.checked);
             h.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
         }
         assert(hero.data.map == mapId && heroes[0].session.character.instanceId == instance, "not back in the copy");
@@ -581,7 +581,7 @@ final class Scene
         const entry = w.context.clientData.areaTriggers.lookup(id);
         assert(entry !is null && entry.mapId == mapId, format!"no area trigger %s on map %s"(id, mapId));
         auto me = heroes[0].session.character;
-        me.travel.teleportTo(mapId, Position(entry.x, entry.y, entry.z), null, instance, true);
+        me.travel.teleportTo(mapId, Position(entry.x, entry.y, entry.z), null, instance, Yes.checked);
         heroes[0].write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.state.guid, 0, 0));
         listen();
         import dmangos.bytes : ByteWriter;
@@ -720,7 +720,7 @@ final class Scene
         this.seed = seed;
         auto hero = w.character(900, "Heroa", classId, level, [], race.id);
         auto me = hero.session.character;
-        assert(me.travel.teleportTo(mapId, at, null, uint.max, true), format!"hero not let onto map %s"(mapId));
+        assert(me.travel.teleportTo(mapId, at, null, uint.max, Yes.checked), format!"hero not let onto map %s"(mapId));
         if (mapId == 0)
             hero.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.state.guid, 0, 0));
         else

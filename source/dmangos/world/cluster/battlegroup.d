@@ -2,6 +2,8 @@
 /// Home sessions, services, character storage and ordinary maps still belong to their own realm.
 module dmangos.world.cluster.battlegroup;
 
+import std.typecons : Flag, No, Yes;
+
 import core.time : seconds;
 
 import dmangos.world.instances.bgqueue : BattlegroundQueue;
@@ -432,7 +434,7 @@ unittest
                 break;
             }
         assert(guid);
-        me.travel.teleportTo(0,origin[i],null,0,true);
+        me.travel.teleportTo(0,origin[i],null,0,Yes.checked);
         user.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.state.guid,0,0));
         user.read();
         user.write(Opcode.CMSG_BATTLEMASTER_HELLO,ClientNpcGuid(guid));

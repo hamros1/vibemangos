@@ -1,6 +1,8 @@
 /// A live dungeon copy with in-memory characters for 2.4.3 encounter tests.
 module dmangos.world.tests.encountertestparty;
 
+import std.typecons : Flag, No, Yes;
+
 version (ClientTbc):
 
 import core.time : MonoTime, msecs;
@@ -92,7 +94,7 @@ class Party
             assert(me !is null);
             auto pos = at;
             pos.y += i - 1;
-            assert(me.travel.teleportTo(mapId, pos, null, map is null ? uint.max : map.instanceId, true));
+            assert(me.travel.teleportTo(mapId, pos, null, map is null ? uint.max : map.instanceId, Yes.checked));
             session.fromHome(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
             map = me.map;
             assert(map.id == mapId);
@@ -143,7 +145,7 @@ class Party
         import dmangos.serialization : serialize;
         import dmangos.world.session.packets : ClientTeleportAck;
         auto session = players[index];
-        assert(session.character.travel.teleportTo(map.id, at, null, map.instanceId, true));
+        assert(session.character.travel.teleportTo(map.id, at, null, map.instanceId, Yes.checked));
         ByteWriter ack;
         serialize(ack, ClientTeleportAck(session.character.state.guid, 0, 0));
         session.fromHome(Opcode.MSG_MOVE_TELEPORT_ACK, ack.data);

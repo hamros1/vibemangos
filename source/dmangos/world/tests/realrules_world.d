@@ -246,7 +246,7 @@ unittest
         auto at = it.position;
         at.x += yards * cos(facing);
         at.y += yards * sin(facing);
-        me.travel.teleportTo(0, at, null, 0, true);
+        me.travel.teleportTo(0, at, null, 0, Yes.checked);
         rogue.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.state.guid, 0, 0));
         it.ai.moveInLineOfSight(map.unit(me.state.guid), map);
         foreach (p; rogue.read())
@@ -285,7 +285,7 @@ unittest
     auto at = it.position;
     at.x += 3 * cos(at.orientation);
     at.y += 3 * sin(at.orientation);
-    me.travel.teleportTo(0, at, null, 0, true);
+    me.travel.teleportTo(0, at, null, 0, Yes.checked);
     walker.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.state.guid, 0, 0));
     it.ai.moveInLineOfSight(map.unit(me.state.guid), map);
     assert(!it.ai.inCombat, "a creature of another phase noticed the player");
