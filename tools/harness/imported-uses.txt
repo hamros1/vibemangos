@@ -93,5 +93,5 @@ world/tests/realscriptkit.d 8
 world/tests/realscriptkit_raids.d 4
 world/tests/realscripts_raids.d 2
 world/tests/realscripts_world.d 3
-world/tests/realspellsweep.d 13
+world/tests/realspellsweep.d 10
 world/tests/testclient.d 2

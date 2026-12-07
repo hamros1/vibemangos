@@ -19,6 +19,8 @@
  */
 module dmangos.world.tests.realspellsweep;
 
+import dmangos.world.spells.combopoints : ComboPoints;
+
 import std.typecons : Flag, No, Yes;
 
 version (unittest):
@@ -574,7 +576,7 @@ private struct Sweeper
         // Its target: a hostile creature in range (its back to the caster), or a friend.
         const isHostile = hostile(*s), isFriendly = friendly(*s) || raises(*s);
         ulong enemy, friend;
-        if (isHostile || imported!"dmangos.world.spells.spellhandlers".Spells.usesComboPoints(*s))
+        if (isHostile || ComboPoints.usedBy(*s))
         {
             const entry = choices.enemyFor(*s);
             if (!entry)
@@ -635,8 +637,8 @@ private struct Sweeper
                 me.spells.castSpell(context.worldData.spells.spell(*id), SpellTargets(TargetFlags.unit, enemy ? enemy : friend),
                     true, 0);
         // Its combo points; the states it needs (the client asks them; the server keeps them).
-        if (imported!"dmangos.world.spells.spellhandlers".Spells.usesComboPoints(*s))
-            me.spells.addComboPoints(enemy, 5);
+        if (ComboPoints.usedBy(*s))
+            me.spells.combo.add(enemy, 5);
         if (s.casterAuraState)
         {
             import dmangos.world.spells.aurastate : AuraState;
@@ -771,8 +773,8 @@ private struct Sweeper
                 if (s.effect[i] == SpellEffect.dispel)
                     dispellableBefore[i] = hasDispellable(unit, s.miscValue[i]);
             }
-        const comboBefore = me.spells.comboPoints;
-        const comboPointsUsed = imported!"dmangos.world.spells.spellhandlers".Spells.usesComboPoints(*s) ? me.spells.comboPoints : 0;
+        const comboBefore = me.spells.combo.points;
+        const comboPointsUsed = ComboPoints.usedBy(*s) ? me.spells.combo.points : 0;
 
         SpellCastResult result;
         if (petSpell)
@@ -867,7 +869,7 @@ private struct Sweeper
                     summonSeen[i] = summonsObject(s.effect[i]) ? objectNear(map, placeBefore, s.miscValue[i])
                         : summonsCreature(s.effect[i]) && summoned(map, placeBefore, s.miscValue[i]);
             coolingDown |= !me.spells.spellIsReady(sw.id);
-            comboAdded |= me.spells.comboPoints > comboBefore;
+            comboAdded |= me.spells.combo.points > comboBefore;
         }
 
         if (hasFailedLater)

@@ -2480,7 +2480,7 @@ unittest
     foreach (attempt; 0 .. 20) // a kobold may dodge it: another (no diminishing) until one is stunned
     {
         const kobold = w.enemy(rogue);
-        me.spells.addComboPoints(kobold, 2);
+        me.spells.combo.add(kobold, 2);
         w.now += 21.seconds; // its cooldown, the global one
         const result = w.castAt(rogue, kidneyShot, kobold);
         import std.format : format;

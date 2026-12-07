@@ -2789,12 +2789,12 @@ unittest
             who.read();
             const r = w.castAt(who, 9850, hogger);
             assert(r == SpellCastResult.ok, format!"Claw: %s"(r));
-            if (me.spells.comboPoints == 2)
+            if (me.spells.combo.points == 2)
             {
                 two = true;
                 break;
             }
-            me.spells.clearComboPoints();
+            me.spells.combo.clear();
         }
         assert(two, "Blood Frenzy's point at a crit");
     }

@@ -711,7 +711,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     case SpellEffect.addComboPoints: // SPELL_EFFECT_ADD_COMBO_POINTS: Sinister Strike, Claw: a player's only
         // (CMaNGOS's `EffectAddComboPoints`: none for any other caster)
         if (p !is null && target != caster.guid)
-            p.spells.addComboPoints(target, value);
+            p.spells.combo.add(target, value);
         break;
     case SpellEffect.skinPlayerCorpse: // SPELL_EFFECT_SKIN_PLAYER_CORPSE: Remove Insignia, a dead enemy's
         p.spells.removeInsigniaEffect(c.targets);

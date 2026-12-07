@@ -54,6 +54,7 @@ world/social/tickethandlers.d 3 deliver remoteAddress state
 world/social/tradehandlers.d 11 actAtReplica deliver flushInventory itemUse loggingOut map melee remoteAddress spells state taxi
 world/spells/aurahandlers.d 27 battlefield classRules connection crowdControl death deliver dueling effects flushPlayerChanges gmActions map melee mounting moveOrders petAuras pets physicalClasses procs remoteSpells reputations scriptHooks send spells state surroundings talents unit
 world/spells/classspells.d 12 auras death flushPlayerChanges map melee petAuras pets physicalClasses scriptHooks spells state storeLoot
+world/spells/combopoints.d 4 auras deliver flushPlayerChanges state
 world/spells/crowdcontrol.d 8 auras castingSpell deliver map melee movement spells state
 world/spells/effecthandlers.d 14 auras death deliver flushPlayerChanges map melee movement pets pvp spells state taxi travel unit
 world/spells/physicalclasses.d 5 auras classRules map spells state

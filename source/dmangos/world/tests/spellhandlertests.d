@@ -1266,28 +1266,28 @@ unittest
             false, 0) == SpellCastResult.casterAuraState, "none yet (a warrior is told of Overpower's state)");
         foreach (_; 0 .. 40)
         {
-            if (session.spells.comboPoints >= 2)
+            if (session.spells.combo.points >= 2)
                 break;
             now += 2.seconds;
             session.spells.castSpell((builder in context.worldData.spells.byId), SpellTargets(TargetFlags.unit, keeper.guid), false, 0);
         }
-        assert(session.spells.comboPoints == 2 && session.spells.comboTarget == keeper.guid);
+        assert(session.spells.combo.points == 2 && session.spells.combo.target == keeper.guid);
         static if (!isTbc) // (2.4.3 sends them in their own packet)
             assert(me.values.getByte!PLAYER_FIELD_BYTES(1) == 2 && me.values.get!PLAYER__FIELD_COMBO_TARGET == keeper.guid,
                 "the client sees them");
         foreach (_; 0 .. 10)
             session.spells.castSpell((builder in context.worldData.spells.byId), SpellTargets(TargetFlags.unit, keeper.guid), false, 0);
-        assert(session.spells.comboPoints <= 5);
-        const pointsBefore = session.spells.comboPoints;
+        assert(session.spells.combo.points <= 5);
+        const pointsBefore = session.spells.combo.points;
         const before = keeper.values.health;
         now += 2.seconds;
         assert(session.spells.castSpell((finisher in context.worldData.spells.byId), SpellTargets(TargetFlags.unit, keeper.guid),
             false, 0) == SpellCastResult.ok);
         const dealt = before - keeper.values.health;
-        if (session.spells.comboPoints == 0)
+        if (session.spells.combo.points == 0)
             assert(dealt > 10 && dealt >= (10 + 50 * pointsBefore) / 4, "a hit: more a point (a partial resist at most 75%), and they are spent");
         else
-            assert(dealt == 0 && session.spells.comboPoints == pointsBefore, "a miss: they stay");
+            assert(dealt == 0 && session.spells.combo.points == pointsBefore, "a miss: they stay");
         keeper.values.setHealth(500u);
         now += 2.seconds; // past the global cooldown
         anduin.read();

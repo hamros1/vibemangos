@@ -363,7 +363,7 @@ final class ClassRules
     {
         if (me.state is null || outcome != MeleeHitOutcome.dodge || me.state.classId != PlayerClass.warrior)
             return;
-        me.spells.addComboPoints(victim, 1);
+        me.spells.combo.add(victim, 1);
         reactiveLeft[ReactiveKind.overpower] = reactiveTime;
     }
 
@@ -422,7 +422,7 @@ final class ClassRules
                 break;
             case ReactiveKind.overpower:
                 if (me.state.classId == PlayerClass.warrior)
-                    me.spells.clearComboPoints();
+                    me.spells.combo.clear();
                 break;
             case ReactiveKind.crit, ReactiveKind.hunterCrit:
                 modifyAuraState(reactiveState(cast(ReactiveKind) kind), false);
@@ -679,7 +679,7 @@ final class ClassRules
             const energy = cast(int) me.state.values.power(Power.energy);
             damage += cast(int)(energy * spell.casting.dmgMultiplier[i]);
             me.state.modifyPower(Power.energy, -energy);
-            damage += cast(int)(me.state.stats.attackPower * 0.03f * me.spells.castCombo);
+            damage += cast(int)(me.state.stats.attackPower * 0.03f * me.spells.combo.spending);
             return damage;
         }
         // Judgement of Command (`spell_judgement_of_command`): half, unless its target is stunned. Its damage spells
@@ -775,7 +775,7 @@ final class ClassRules
             }
         if (poison is null)
             return 0;
-        const combo = me.spells.castCombo;
+        const combo = me.spells.combo.spending;
         const doses = poison.stacks < combo ? poison.stacks : combo;
         if (doses >= poison.stacks)
             takeAuraFrom(target, poison);
@@ -1435,7 +1435,7 @@ final class ClassRules
                 const trigger = aura.spell.triggerSpell[k];
                 // Relentless Strikes restores the rogue's own energy even if the finisher killed its target.
                 const returnsEnergy = trigger == relentlessStrikesEnergy;
-                const chance = aura.amount[k] + aura.spell.casting.pointsPerComboPoint[k] * me.spells.castCombo;
+                const chance = aura.amount[k] + aura.spell.casting.pointsPerComboPoint[k] * me.spells.combo.spending;
                 foreach (target; hit)
                 {
                     // Once for each it struck: the caster, an effect of its own on it (Eviscerate's), only if it
@@ -1512,12 +1512,12 @@ final class ClassRules
         foreach (i; 0 .. 3)
         {
             const type = spell.casting.applyAuraName[i];
-            if (type == AuraType.periodicDamage && me.spells.castCombo)
+            if (type == AuraType.periodicDamage && me.spells.combo.spending)
             {
                 if (ofFamily(spell, SpellFamily.druid, 0x800000)) // Rip
-                    values[i] += me.state.stats.attackPower * (me.spells.castCombo > 4 ? 4 : me.spells.castCombo) / 100;
+                    values[i] += me.state.stats.attackPower * (me.spells.combo.spending > 4 ? 4 : me.spells.combo.spending) / 100;
                 else if (ofFamily(spell, SpellFamily.rogue, 0x100000)) // Rupture
-                    values[i] += me.state.stats.attackPower * (me.spells.castCombo > 3 ? 3 : me.spells.castCombo) / 100;
+                    values[i] += me.state.stats.attackPower * (me.spells.combo.spending > 3 ? 3 : me.spells.combo.spending) / 100;
             }
         }
     }
@@ -2171,7 +2171,7 @@ final class ClassRules
         {
             if (!other || other.combatGuid == me.state.guid)
                 return false;
-            if (me.spells.castCombo)
+            if (me.spells.combo.spending)
             {
                 heldProcs ~= c;
                 return false; // (cast then, not now as well)

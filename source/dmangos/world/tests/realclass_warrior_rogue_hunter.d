@@ -1386,14 +1386,14 @@ private Strike finisher(ref RealWorld w, ref TestClient who, uint spell, ulong t
     foreach (_; 0 .. 30)
     {
         healFull(w, target);
-        me.spells.clearComboPoints();
-        me.spells.addComboPoints(target, points);
+        me.spells.combo.clear();
+        me.spells.combo.add(target, points);
         setPower(who, Power.energy, 100);
         who.read();
         w.now += 2.seconds;
         const r = w.castAt(who, spell, target);
         assert(r == SpellCastResult.ok, format!"%s: %s"(spell, r));
-        if (me.spells.comboPoints != points || me.spells.comboTarget != target) // spent (Ruthlessness may give one back)
+        if (me.spells.combo.points != points || me.spells.combo.target != target) // spent (Ruthlessness may give one back)
         {
             foreach (s; strikes(who))
                 if (s.spell == spell)
@@ -1505,7 +1505,7 @@ unittest
     {
         const kobold = foe(w, who, 448);
         auto target = creatureOf(w, kobold);
-        me.spells.addComboPoints(kobold, points);
+        me.spells.combo.add(kobold, points);
         setPower(who, Power.energy, 100);
         w.now += 2.seconds;
         {
@@ -1546,7 +1546,7 @@ unittest
     talent(w, who, 14169);
     const kobold = foe(w, who, 448);
     auto target = creatureOf(w, kobold);
-    me.spells.addComboPoints(kobold, 1);
+    me.spells.combo.add(kobold, 1);
     w.now += 2.seconds;
     setPower(who, Power.energy, 100);
     assert(w.castAt(who, sliceAndDice, kobold) == SpellCastResult.ok);
@@ -1667,8 +1667,8 @@ unittest
             if (!s.damage)
                 continue;
             ++n;
-            points += me.spells.comboPoints == 1 && me.spells.comboTarget == hogger;
-            me.spells.clearComboPoints();
+            points += me.spells.combo.points == 1 && me.spells.combo.target == hogger;
+            me.spells.combo.clear();
         }
         assert(fitsChance(points, n, 20.0 * (r + 1)), format!"Ruthlessness rank %s: %s of %s"(r + 1, points, n));
     }
@@ -1684,7 +1684,7 @@ unittest
         uint twice, n;
         foreach (_; 0 .. 150)
         {
-            me.spells.clearComboPoints();
+            me.spells.combo.clear();
             healFull(w, hogger);
             setPower(who, Power.energy, 100);
             who.read();
@@ -1693,7 +1693,7 @@ unittest
             if (!strikes(who).canFind!(s => s.spell == sinisterStrike && s.crit))
                 continue;
             ++n;
-            twice += me.spells.comboPoints == 2;
+            twice += me.spells.combo.points == 2;
         }
         assert(n > 50 && fitsChance(twice, n, 20.0 * (r + 1)), format!"Seal Fate rank %s: %s of %s"(r + 1, twice, n));
     }
@@ -1729,7 +1729,7 @@ unittest
         foreach (_; 0 .. 120)
         {
             const kobold = foe(w, who, 448);
-            me.spells.clearComboPoints();
+            me.spells.combo.clear();
             w.now += 12.seconds;
             setPower(who, Power.energy, 100);
             me.effects.leaveAllFights(); // (Stealth: out of combat)
@@ -1739,7 +1739,7 @@ unittest
             if (creatureOf(w, kobold).auras.find(cheapShot) is null)
                 continue;
             ++n;
-            three += me.spells.comboPoints == 3;
+            three += me.spells.combo.points == 3;
             creatureOf(w, kobold).values.setHealth(0u); // (out of the way)
         }
         assert(fitsChance(three, n, 25.0 * (r + 1)), format!"Initiative rank %s: %s of %s"(r + 1, three, n));
@@ -1794,10 +1794,10 @@ unittest
         enum n = 300;
         foreach (_; 0 .. n)
         {
-            me.spells.clearComboPoints();
+            me.spells.combo.clear();
             w.now += 1100.msecs; // past its recovery (SpellAuraOptions: 1 sec)
             struck(w, who, hogger, MeleeHitOutcome.dodge);
-            points += me.spells.comboPoints == 1 && me.spells.comboTarget == hogger;
+            points += me.spells.combo.points == 1 && me.spells.combo.target == hogger;
         }
         assert(fitsChance(points, n, 15.0 * (r + 1)), format!"Setup rank %s: %s of %s"(r + 1, points, n));
     }

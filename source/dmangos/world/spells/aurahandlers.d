@@ -862,7 +862,7 @@ package(dmangos.world):
                 break;
             case AuraType.retainComboPoints: // Premeditation ran out: its combo points with it
                 if (!apply)
-                    me.spells.retainedComboPointsExpired(aura.amount[i]);
+                    me.spells.combo.retainedExpired(aura.amount[i]);
                 break;
             case AuraType.addFlatModifier, AuraType.addPctModifier: // talents: the client's numbers
                 if (me.map !is null) // in the world (at login they all go at once: `sendAllSpellMods`)

@@ -25,7 +25,7 @@ import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.cluster.protocol : QuestLootCheck;
 import dmangos.protocol.gameobject : fishEscaped, fishNotHooked;
 import dmangos.protocol.loot : lootError;
-import dmangos.protocol.spell : ClientCancelCast, cancelAutoRepeat, channelStart, clearCooldown, instakillLog, spellDelayed, updateComboPoints;
+import dmangos.protocol.spell : ClientCancelCast, cancelAutoRepeat, channelStart, clearCooldown, instakillLog, spellDelayed;
 import dmangos.world.character.loot : LootError;
 import dmangos.world.character.stats : CombatRating;
 import dmangos.world.character.talenthandlers : glyphRefusal;
@@ -34,6 +34,7 @@ import dmangos.world.creatures.pethandlers : spellEyesOfTheBeast, spellTameBeast
 import dmangos.world.data.clientdata : isContinentMap;
 import dmangos.world.objects.updatefields : shapeshiftFormByte, shapeshiftFormField;
 import dmangos.world.spells.auras : noSlot;
+import dmangos.world.spells.combopoints : ComboPoints;
 import dmangos.world.spells.casting : rangeFlags;
 import dmangos.world.spells.effects : SpellCast;
 
@@ -88,6 +89,7 @@ final class Spells
          ScriptRuntime scripts)
     {
         this.me = me;
+        this.combo = new ComboPoints(me);
         this.cluster = cluster;
         this.context = context;
         this.deadCreatures = deadCreatures;
@@ -510,11 +512,11 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_SET_SELECTION, WorldState.inWorld)
     void handleSetSelection(const ClientSetSelection request)
     {
-        if (me.classRules.reactiveLeft[typeof(me.classRules).ReactiveKind.overpower] > 0 && comboTarget && request.guid != comboTarget
+        if (me.classRules.reactiveLeft[typeof(me.classRules).ReactiveKind.overpower] > 0 && combo.target && request.guid != combo.target
                 && request.guid != me.state.values.get!UNIT_FIELD_TARGET)
         {
             me.classRules.reactiveLeft[typeof(me.classRules).ReactiveKind.overpower] = 0;
-            clearComboPoints();
+            combo.clear();
         }
         me.state.setTarget(request.guid); // others see whom the player has targeted
         me.flushPlayerChanges();
@@ -2699,8 +2701,8 @@ package(dmangos.world):
         const now = env.now();
         const preflight = playerHandoff && targetReplica !is null;
         // A finishing move needs combo points on its target (Slice and Dice, cast on oneself: on anyone).
-        if (!triggered && usesComboPoints(*spell)
-                && (comboPoints == 0 || (targets.unit && targets.unit != me.state.guid && targets.unit != comboTarget)))
+        if (!triggered && ComboPoints.usedBy(*spell)
+                && (combo.points == 0 || (targets.unit && targets.unit != me.state.guid && targets.unit != combo.target)))
             return me.state.classId == 1 ? SpellCastResult.casterAuraState : SpellCastResult.noComboPoints; // a warrior's Overpower
         const stateRefused = auraStateRefusal(spell, targets, triggered);
         if (stateRefused != SpellCastResult.ok)
@@ -3275,10 +3277,10 @@ package(dmangos.world):
         // A finishing move uses the combo points (its values, its duration), spent once it is done unless it
         // missed an enemy (CMaNGOS's `Spell::finish`).
         // (a cast within it, a proc's, leaves the finisher's as it was)
-        const outerCombo = castCombo;
-        castCombo = !s.c.triggered && usesComboPoints(*s.spell) ? comboPoints : 0;
+        const outerCombo = combo.spending;
+        combo.spending = !s.c.triggered && ComboPoints.usedBy(*s.spell) ? combo.points : 0;
         scope (exit)
-            castCombo = outerCombo;
+            combo.spending = outerCombo;
         applyEffects(s);
         goOnChanneling(s);
         finishCast(s);
@@ -3948,13 +3950,13 @@ package(dmangos.world):
                     stopAutoRepeat();
                 me.melee.stop(false);
             }
-            if (castCombo)
+            if (combo.spending)
             {
                 bool missedEnemy;
                 foreach (r; results)
                     missedEnemy |= r.miss != SpellMissInfo.none && r.guid != me.state.guid;
                 if (!missedEnemy)
-                    clearComboPoints();
+                    combo.clear();
             }
             // Its scripts hear where it landed (`OnHit`), and the class rules do what follows it.
             ulong[] landed, dodgedBy;
@@ -4193,14 +4195,14 @@ package(dmangos.world):
     package int effectAmount(const(SpellInfo)* spell, size_t i)
     {
         int base = me.classRules.effectCustom.has(i) ? me.classRules.effectCustom.values[i] : effectValue(*spell, i, me.state.level, uniform01(me.map.random));
-        if (castCombo)
+        if (combo.spending)
         {
-            base += cast(int)(spell.casting.pointsPerComboPoint[i] * castCombo);
+            base += cast(int)(spell.casting.pointsPerComboPoint[i] * combo.spending);
             enum ulong eviscerate = 0x00020000;
             enum uint familyRogue = 8;
             if (spell.effect[i] == SpellEffect.schoolDamage && spell.casting.spellFamilyName == familyRogue
                     && (spell.casting.spellFamilyFlags & eviscerate))
-                base += cast(int)(me.state.stats.attackPower * castCombo * 0.03f);
+                base += cast(int)(me.state.stats.attackPower * combo.spending * 0.03f);
         }
         return effectMod(spell, i, base);
     }
@@ -4392,9 +4394,9 @@ package(dmangos.world):
     /// A duration with the modifiers (an aura's that lasts until cancelled stays so).
     package(dmangos.world) int modDuration(const(SpellInfo)* spell, int ms)
     {
-        if (castCombo)
+        if (combo.spending)
             if (const entry = env.clientData.spellDurations.lookup(spell.casting.durationIndex))
-                ms = comboDuration(ms, entry.maximum, castCombo);
+                ms = comboDuration(ms, entry.maximum, combo.spending);
         if (ms <= 0)
             return ms;
         return max(0, cast(int)(spellMod(SpellModOp.duration, spell, ms) * hasteOnDuration(spell)));
@@ -4470,80 +4472,8 @@ package(dmangos.world):
         longestStarted = 0;
     }
 
-    // -----------------------------------------------------------------------
-    // Combo points
-    // -----------------------------------------------------------------------
-
-    /// The combo points (0 to 5) on `comboTarget`, built by Sinister Strike and the like, spent by finishing moves.
-    package(dmangos.world) ubyte comboPoints;
-    package(dmangos.world) ulong comboTarget;     /// ditto: whom they are on
-    package ubyte castCombo; // the points the finishing move being cast uses (its value, its duration)
-
-    /// A finishing move: it uses the combo points (`SPELL_ATTR_EX_FINISHING_MOVE_DAMAGE`, `_DURATION`).
-    package(dmangos.world) static bool usesComboPoints(const ref SpellInfo spell) pure nothrow @nogc @safe
-    {
-        enum uint finishingDamage = 0x00100000, finishingDuration = 0x00400000;
-        return (spell.attributesEx & (finishingDamage | finishingDuration)) != 0;
-    }
-
-    /// `count` combo points on `target` (CMaNGOS's `Unit::AddComboPoints`): added on the same target, else they
-    /// start again on it; at most five.
-    package(dmangos.world) void addComboPoints(ulong target, int count)
-    {
-        if (count == 0 || target == 0)
-            return;
-        dropRetainedComboPoints();
-        const now = target == comboTarget ? comboPoints + count : count;
-        comboTarget = target;
-        comboPoints = cast(ubyte)(now < 0 ? 0 : now > 5 ? 5 : now);
-        sendComboPoints();
-    }
-
-    /// The combo points are spent (or lost).
-    package(dmangos.world) void clearComboPoints()
-    {
-        if (comboTarget == 0)
-            return;
-        dropRetainedComboPoints();
-        comboPoints = 0;
-        sendComboPoints();
-        comboTarget = 0;
-    }
-
-    private bool droppingRetained; // the retaining auras go because the points changed: they keep their points
-
-    /**
-     * Premeditation's points (`SPELL_AURA_RETAIN_COMBO_POINTS`) are kept once others are added or they are spent:
-     * its aura goes then without taking them back (CMaNGOS's `Unit::AddComboPoints`); expired, it takes them.
-     */
-    private void dropRetainedComboPoints()
-    {
-        droppingRetained = true;
-        scope (exit)
-            droppingRetained = false;
-        foreach (aura; me.state.auras.list.dup)
-            if (aura.has(AuraType.retainComboPoints))
-                me.auras.removeAura(aura);
-    }
-
-    /// A retaining aura ran out (`AURA_REMOVE_BY_EXPIRE`): its points go.
-    package void retainedComboPointsExpired(int points)
-    {
-        if (!droppingRetained && comboTarget && points > 0)
-            addComboPoints(comboTarget, -points);
-    }
-
-    private void sendComboPoints()
-    {
-        static if (isTbc)
-            me.deliver(updateComboPoints(comboTarget, comboPoints));
-        else
-        {
-            me.state.values.set!PLAYER__FIELD_COMBO_TARGET(comboTarget);
-            me.state.values.setByte!PLAYER_FIELD_BYTES(1, comboPoints);
-            me.flushPlayerChanges();
-        }
-    }
+    /// The combo points this player has built (`dmangos.world.spells.combopoints`).
+    package(dmangos.world) ComboPoints combo;
 
     /// `spell` held in use until its aura ends (`cooldownEvent`), as after a login with the aura on.
     package void holdForCooldownEvent(const(SpellInfo)* spell)

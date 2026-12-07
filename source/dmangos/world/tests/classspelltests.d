@@ -217,9 +217,9 @@ unittest
 
     // Overpower: the warrior's swing dodged: a point on the dodger, gone four seconds on.
     a.swing(false, MeleeHitOutcome.dodge);
-    assert(a.me.spells.comboPoints == 1 && a.me.spells.comboTarget == a.foe.guid);
+    assert(a.me.spells.combo.points == 1 && a.me.spells.combo.target == a.foe.guid);
     a.tick(4100);
-    assert(a.me.spells.comboPoints == 0, "too late for Overpower");
+    assert(a.me.spells.combo.points == 0, "too late for Overpower");
 
     // A hunter's parry is Counterattack's; a rogue's dodge is not Revenge's kind.
     a.player.data.classId = PlayerClass.hunter;
@@ -762,8 +762,8 @@ unittest
         a.player.values.setMaxPower(Power.energy, 100u);
         a.player.values.setPower(Power.energy, 75u);
         a.player.stats.attackPower = 100; // 3 a point
-        a.me.spells.clearComboPoints(); // (one point, whatever a miss before left)
-        a.me.spells.addComboPoints(a.foe.guid, 1);
+        a.me.spells.combo.clear(); // (one point, whatever a miss before left)
+        a.me.spells.combo.add(a.foe.guid, 1);
         a.hero.read();
         a.cast_(22568, a.foe.guid);
         logs = a.damageLogs();
