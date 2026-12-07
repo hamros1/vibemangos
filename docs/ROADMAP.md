@@ -25,7 +25,8 @@
      in each file a rename step touches, and a style note in `docs/DEVELOPING.md` (commit messages too).
   2. **(Done 2026-12-07.) A glossary** (`docs/GLOSSARY.md`): the core objects once renamed (`Character`, `state`, `worldState`,
      `context`, `worldData`, `map`, `session`, `me` in scripts) and where each lives.
-  3. **Modules a reader can hold:** `spellhandlers.d` (8,739 lines, class `Spells`) split into checking, casting and
+  3. **(Begun 2026-12-07: the scenario tests of spellhandlers.d, context.d, map.d and loothandlers.d in
+     `world/tests/`; modules over 2,500 lines ratcheted in `tools/harness/length-lint.py`.) Modules a reader can hold:** `spellhandlers.d` (8,739 lines, class `Spells`) split into checking, casting and
      effects, module and class names matching; `map.d`, `context.d`, `database.d`, `battleground.d` (4,000–5,000
      each) split along their parts; the long scenario `unittest`s of a split module moved into `world/tests/` (19% of
      all lines are unittest blocks); module length ratcheted.

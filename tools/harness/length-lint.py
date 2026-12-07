@@ -5,8 +5,9 @@ A function body over LIMIT lines usually does several jobs one after another; sp
 phases share, as the player's `go` has). This measures every function body in source/dmangos (outside the tests:
 world/tests/, real*.d and unittest blocks) from its `{` to the matching `}`. tools/harness/length-uses.txt records each
 longer function's length by its module and name. A function over LIMIT that is not recorded fails, as does a recorded
-one that grew; one that shrank is reported, to lower its line (or drop it once under LIMIT). `--write` records them as
-they are.
+one that grew; one that shrank is reported, to lower its line (or drop it once under LIMIT). A module over MODULE_LIMIT lines is
+recorded the same way, as `<module> (module)` (docs/ROADMAP.md, readability step 3: split it along its parts, or move
+its scenario tests to world/tests/). `--write` records them as they are.
 
     tools/harness/length-lint.py [--write] [--all N]   (--all N: list every function of N lines or more)
 """
@@ -16,6 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.join(HERE, '..', '..')
 RECORD = os.path.join(HERE, 'length-uses.txt')
 LIMIT = 120
+MODULE_LIMIT = 2500  # a module's lines, tests included: past this a reader cannot hold it (readability step 3)
 
 ATTRS = re.compile(r'\b(?:package|private|public|protected|export)\s*\([^)]*\)|imported!"[^"]*"\.?|@\w+(?:\([^)]*\))?'
                    r'|\b(?:package|private|public|protected|static|final|override|abstract|extern\s*\([^)]*\)'
@@ -68,6 +70,10 @@ def lengths(limit):
         rel = os.path.relpath(path, os.path.join(REPO, 'source', 'dmangos'))
         if rel.startswith('world/tests/') or os.path.basename(path).startswith('real') or os.path.basename(path).endswith('tests.d'):
             continue
+        if limit == LIMIT:
+            lines = open(path, errors='replace').read().count('\n')
+            if lines > MODULE_LIMIT:
+                out['%s (module)' % rel] = lines
         for name, line, n in functions(path):
             if n > limit:
                 key = '%s %s' % (rel, name)
@@ -84,7 +90,8 @@ def main():
     now = lengths(LIMIT)
     if '--write' in sys.argv:
         with open(RECORD, 'w') as f:
-            f.write('# Functions over %d lines (tools/harness/length-lint.py): module, name, length; only ever lowered.\n' % LIMIT)
+            f.write('# Functions over %d lines, and modules over %d ("(module)") (tools/harness/length-lint.py): module, name, '
+                    'length; only ever lowered.\n' % (LIMIT, MODULE_LIMIT))
             for key, n in sorted(now.items()):
                 f.write('%s %d\n' % (key, n))
         print('%d functions over %d lines recorded' % (len(now), LIMIT))
@@ -98,7 +105,10 @@ def main():
     failed = False
     for key, n in sorted(now.items()):
         if key not in recorded:
-            print('%s: %d lines, over %d: split it by phase' % (key, n, LIMIT)); failed = True
+            if key.endswith(' (module)'):
+                print('%s: %d lines, over %d: split it along its parts' % (key, n, MODULE_LIMIT)); failed = True
+            else:
+                print('%s: %d lines, over %d: split it by phase' % (key, n, LIMIT)); failed = True
         elif n > recorded[key]:
             print('%s: %d lines, recorded %d: split it, not grow it' % (key, n, recorded[key])); failed = True
         elif n < recorded[key]:

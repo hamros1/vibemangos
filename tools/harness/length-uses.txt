@@ -1,19 +1,32 @@
-# Functions over 120 lines (tools/harness/length-lint.py): module, name, length; only ever lowered.
+# Functions over 120 lines, and modules over 2500 ("(module)") (tools/harness/length-lint.py): module, name, length; only ever lowered.
+cluster/node.d (module) 4146
 cluster/node.d received 361
+content/naxxramas.d (module) 4373
+content/templeofahnqiraj.d (module) 3347
 extractor/assembler.d assembleVmaps 135
 extractor/maps.d convertAdt 224
 loadgen/main.d drive 128
 vmap/bih.d subdivide 149
+world/character/inventory.d (module) 2769
 world/character/inventory.d canStore 128
 world/character/loothandlers.d rewardCreatureExperience 132
 world/character/playercreate.d addSpell 161
+world/character/store.d (module) 3841
 world/cluster/regionrecovery.d regionsChanged 122
+world/core/context.d (module) 3136
 world/core/context.d makeMap 148
+world/core/map.d (module) 3803
+world/creatures/casting.d (module) 3507
 world/creatures/casting.d prepareCast 140
 world/creatures/casting.d targetsFor 188
+world/creatures/dbscripts.d (module) 3492
 world/creatures/eventai.d act 221
+world/creatures/pethandlers.d (module) 2866
 world/data/conditions.d evaluate 132
+world/data/database.d (module) 4913
+world/data/worlddata.d (module) 2793
 world/data/worlddata.d loadSpawns 248
+world/instances/battleground.d (module) 4131
 world/instances/battleground.d payBattleground 144
 world/main.d run 509
 world/objects/transports.d generatePath 154
@@ -21,8 +34,10 @@ world/social/groupservice.d run 141
 world/spells/auraapplication.d applyAura 133
 world/spells/aurahandlers.d auraEffects 191
 world/spells/aurahandlers.d selfTick 124
+world/spells/classspells.d (module) 2799
 world/spells/effects.d applyEffect 575
 world/spells/remotespells.d applyAreaDamage 296
 world/spells/remotespells.d creatureSwingArrived 136
+world/spells/spellhandlers.d (module) 5669
 world/spells/spellhandlers.d checkCast 127
 world/spells/spellhandlers.d targetsOf 150
