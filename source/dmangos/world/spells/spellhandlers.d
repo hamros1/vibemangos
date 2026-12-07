@@ -28,7 +28,7 @@ import dmangos.protocol.spell : ClientCancelCast, cancelAutoRepeat, channelStart
 import dmangos.world.character.loot : LootError;
 import dmangos.world.character.stats : CombatRating;
 import dmangos.world.character.talenthandlers : glyphRefusal;
-import dmangos.world.core.defines : runicPower;
+import dmangos.world.core.defines : ItemClass, runicPower;
 import dmangos.world.creatures.pethandlers : spellEyesOfTheBeast, spellTameBeast;
 import dmangos.world.data.clientdata : isContinentMap;
 import dmangos.world.objects.updatefields : shapeshiftFormByte, shapeshiftFormField;
@@ -2449,7 +2449,7 @@ package(dmangos.world):
         if (spell.casting.attributesEx3 & requiresMainHand)
         {
             const weapon = me.state.inventory.equipped(equipmentSlotMainhand);
-            if (weapon is null || weapon.proto.itemClass != 2 || weapon.durability == 0 && weapon.maxDurability
+            if (weapon is null || weapon.proto.itemClass != ItemClass.weapon || weapon.durability == 0 && weapon.maxDurability
                     || (me.state.values.unitFlags & UnitFlags.disarmed))
                 return SpellCastResult.equippedItemClassMainhand;
         }

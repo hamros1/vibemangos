@@ -780,7 +780,7 @@ final class PlayerState : InventoryOwner
             {
                 const weapon = inventory.equipped(equipmentSlotMainhand);
                 f.armorPenetration = ratingBonus(armorPenetration) + auras.totalForWeapon(AuraType.modArmorPenetrationPct,
-                    weapon is null || weapon.proto.itemClass != 2 ? -1 : cast(int) weapon.proto.subClass);
+                    weapon is null || weapon.proto.itemClass != ItemClass.weapon ? -1 : cast(int) weapon.proto.subClass);
             }
         }
     }
@@ -1574,7 +1574,7 @@ private:
         chances = meleeChances(chanceInputs(world));
         damageMods = DamageMods.of(auras, (ubyte slot) {
             const item = inventory.equipped(slot);
-            return item is null || item.proto.itemClass != 2 ? -1 : cast(int) item.proto.subClass;
+            return item is null || item.proto.itemClass != ItemClass.weapon ? -1 : cast(int) item.proto.subClass;
         }, (AttackType type) => stats.damage[type].max > 0 ? weaponSchool(type) : 0);
     }
 
@@ -1753,7 +1753,7 @@ private:
         int subClassOf(ubyte slot)
         {
             const item = inventory.equipped(slot);
-            return item is null || item.proto.itemClass != 2 ? -1 : cast(int) item.proto.subClass;
+            return item is null || item.proto.itemClass != ItemClass.weapon ? -1 : cast(int) item.proto.subClass;
         }
         c.auraCrit = auras.totalForWeapon(AuraType.modCritPercent, subClassOf(equipmentSlotMainhand));
         c.auraRangedCrit = auras.totalForWeapon(AuraType.modCritPercent, subClassOf(equipmentSlotRanged));

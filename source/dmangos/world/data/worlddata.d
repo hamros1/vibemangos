@@ -15,7 +15,7 @@ import std.random : Random;
 import dmangos.log;
 import dmangos.mysql : Column, MySqlConnection, Row;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.data.clientdata : ClientData, maskOf, maxSkillStep, playableClassMask, playableRaceMask;
+import dmangos.world.data.clientdata : ClientData, GameTables, maskOf, maxSkillStep, playableClassMask, playableRaceMask;
 import dmangos.world.creatures.eventai : EventAiData;
 import dmangos.world.creatures.pet : PetData;
 import dmangos.world.creatures.dbscripts : DbScriptData;
@@ -38,7 +38,7 @@ import dmangos.world.character.quests : AreaSpell, QuestData, QuestPhaseState, Q
 import dmangos.world.spells : SpellData;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.combat : Immunities;
-import dmangos.world.data.clientdata : GameTables;
+import dmangos.world.core.defines : ItemClass;
 
 /// 3.3.5a's reward of an achievement (`achievement_reward`): its title (`CharTitles.dbc`), by side, and its letter:
 /// an item from creature `sender` with its subject and text, or a `MailTemplate.dbc` letter.
@@ -945,7 +945,7 @@ final class WorldData
         uint[] notDisenchanted;
         foreach (entry, ref const item; data.items)
             if (item.details.disenchantId && (item.details.quality < 2 || item.details.quality > 4
-                    || (item.itemClass != 2 && item.itemClass != 4))) // weapon, armor
+                    || (item.itemClass != ItemClass.weapon && item.itemClass != ItemClass.armor)))
             {
                 warning!"item %s (quality %s, class %s) cannot be disenchanted: its DisenchantID is ignored"(entry,
                     item.details.quality, item.itemClass);
