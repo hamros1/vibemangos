@@ -335,7 +335,7 @@ Result handlePacketCheckCommand(GmCall gm, string kind)
 
     if (kind != "notification")
         return Result.syntax;
-    gm.self.deliver(notification("Client notification test."));
+    gm.toSelf(notification("Client notification test."));
     return Result.done;
 }
 

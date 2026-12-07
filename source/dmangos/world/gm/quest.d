@@ -492,7 +492,7 @@ Result handleQuestSpawnCommand(GmCall gm, WorldData worldData, uint questId = 0)
         {
             gm.info("Porting to Quest Starter/Giver: id, name");
             gm.info(format!"%s, %s"(starterId, starter.name));
-            gm.self.travel.commandTeleport(spawn.map, Position(spawn.x, spawn.y, spawn.z, 0));
+            gm.teleportSelf(spawn.map, Position(spawn.x, spawn.y, spawn.z, 0));
             return Result.done;
         }
     gm.info("No spawn location for quest starter was found.");

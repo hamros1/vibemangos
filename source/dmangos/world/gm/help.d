@@ -194,7 +194,7 @@ Result handleGmListCommand(GmCall gm, RemotePlayers remotePlayers, PlayerDirecto
         if (gm.settings.gamemasterHidePermissions && !viewerIsStaff)
             gm.say(" - " ~ name);
         else if (onlyActive && !tagOn)
-            gm.self.colorSystemMessage(ChatColor.grey, format!" - %s [%s]"(name, roles));
+            gm.sayIn(ChatColor.grey, format!" - %s [%s]"(name, roles));
         else
             gm.say(format!" - %s [%s]"(name, roles));
         first = false;

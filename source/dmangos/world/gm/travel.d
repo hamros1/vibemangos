@@ -25,7 +25,7 @@ import dmangos.world.objects.gameobject : GameObjectSpawn;
 package(dmangos.world) bool gmTeleport(GmCall gm, uint map, Position at)
 {
     const from = gm.mapId, was = gm.position;
-    if (!gm.self.travel.commandTeleport(map, at))
+    if (!gm.teleportSelf(map, at))
     {
         gm.fail("You cannot teleport now.");
         return false;

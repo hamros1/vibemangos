@@ -315,7 +315,7 @@ Result handleGameObjectInfoCommand(GmCall gm)
 
     auto go = gm.object;
     ref const values = go.values;
-    gm.self.colorSystemMessage(ChatColor.silver, go.template_.name);
+    gm.sayIn(ChatColor.silver, go.template_.name);
     void field(T)(string label, T value)
     {
         gm.say(colored(ChatColor.green, label) ~ "  " ~ colored(ChatColor.sky, format!"%s"(value)));
@@ -814,8 +814,8 @@ Result handleCastSpellPreviewCommand(GmCall gm, Rest args = Rest.init)
     gm.info(format!"Casting spell %d on target."(id));
     const guid = gm.guidOf(target);
     const targets = SpellTargets(TargetFlags.unit, guid);
-    gm.self.deliver(spellStartPacket(gm.guid, id, 0, targets));
-    gm.self.deliver(spellGoPacket(gm.guid, id, [TargetResult(guid, SpellMissInfo.none)],
+    gm.toSelf(spellStartPacket(gm.guid, id, 0, targets));
+    gm.toSelf(spellGoPacket(gm.guid, id, [TargetResult(guid, SpellMissInfo.none)],
         targets));
     gm.logCast("casted spell", id, target, target is gm.self);
     return Result.done;

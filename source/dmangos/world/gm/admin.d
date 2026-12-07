@@ -204,7 +204,7 @@ Result handleWorldPortCommand(GmCall gm, uint mapId, float x, float y, float z)
     enum float gridEdge = 17_066.666f;
     if (fabs(x) >= gridEdge || fabs(y) >= gridEdge)
         return Result.syntax;
-    gm.self.travel.commandTeleport(mapId, Position(x, y, z, 0));
+    gm.teleportSelf(mapId, Position(x, y, z, 0));
     return Result.done;
 }
 
@@ -716,11 +716,11 @@ Result handleMassSummonCommand(GmCall gm, RemotePlayers remotePlayers, PlayerDir
     uint count;
     foreach (other; players.onlinePlayers)
     {
-        Grouping.sessionOf(other).summonRequest(gm.guid, gm.self.state.zone, gm.mapId, gm.position);
+        Grouping.sessionOf(other).summonRequest(gm.guid, gm.zone, gm.mapId, gm.position);
         ++count;
     }
     // Every other node of a cluster asks its own.
-    if (gm.sendEverywhere(GmRemoteOp.massSummon, format!"%u"(gm.self.state.zone)))
+    if (gm.sendEverywhere(GmRemoteOp.massSummon, format!"%u"(gm.zone)))
         count += cast(uint) remotePlayers.all.length;
     gm.log(format!"requested a mass summon of %u players."(count));
     return Result.done;
@@ -1543,8 +1543,8 @@ Result handleNpcInfoCommand(GmCall gm)
         values.get!UNIT_FIELD_RESISTANCES(5), values.get!UNIT_FIELD_RESISTANCES(6)));
     gm.say(format!"Damage (min/max): %f/%f"(values.get!UNIT_FIELD_MINDAMAGE,
         values.get!UNIT_FIELD_MAXDAMAGE));
-    gm.self.colorSystemMessage(ChatColor.red, format!"Entry ID: %d"(values.get!OBJECT_FIELD_ENTRY));
-    gm.self.colorSystemMessage(ChatColor.red, format!"SQL Entry ID: %d"(counterOf(creature.guid)));
+    gm.sayIn(ChatColor.red, format!"Entry ID: %d"(values.get!OBJECT_FIELD_ENTRY));
+    gm.sayIn(ChatColor.red, format!"SQL Entry ID: %d"(counterOf(creature.guid)));
     const bytes = values.get!UNIT_FIELD_BYTES_0;
     gm.say(format!"UNIT_FIELD_BYTES_0 are %s %s %s %s"(bytes & 0xFF, bytes >> 8 & 0xFF, bytes >> 16 & 0xFF,
         bytes >> 24));

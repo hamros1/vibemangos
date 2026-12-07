@@ -292,7 +292,7 @@ Result handleCollisionTestLineOfSightCommand(GmCall gm)
 Result handleShowReactionCommand(GmCall gm, uint reaction)
 {
     auto creature = gm.creature;
-    gm.self.deliver(aiReaction(creature.guid, reaction));
+    gm.toSelf(aiReaction(creature.guid, reaction));
     gm.say(format!"Sent Reaction of %s to %s"(reaction, cast(uint) creature.guid));
     return Result.done;
 }
@@ -303,7 +303,7 @@ Result handleSendItemPushResultCommand(GmCall gm, uint itemId, uint count = 0, u
 {
     if (itemId == 0)
         return Result.syntax;
-    gm.self.deliver(debugItemPushResult(gm.guid, type, count, unk1, itemId, unk2,
+    gm.toSelf(debugItemPushResult(gm.guid, type, count, unk1, itemId, unk2,
         unk3, unk4));
     return Result.done;
 }
@@ -550,7 +550,7 @@ Result handleRecallGoCommand(GmCall gm, Rest name)
     foreach (const ref place; gm.recallLocations())
         if (sameStart(name, place.name, name.length))
         {
-            gm.self.travel.commandTeleport(place.map, Position(place.x, place.y, place.z, 0));
+            gm.teleportSelf(place.map, Position(place.x, place.y, place.z, 0));
             return Result.done;
         }
     return Result.syntax;

@@ -43,6 +43,7 @@ import dmangos.world.gm.targets : GmRemoteOp, GmSink;
 static import dmangos.world.gm.world;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.objects.movement : Position;
+import dmangos.world.social.chatstyle : ChatColor;
 
 /// How a command ended. (Not numbers 0 and 1, so that it never passes for a `bool`: a `return Result.done;` left in
 /// a delegate that returns one does not compile.)
@@ -370,6 +371,33 @@ final class GmCall
     @property ulong guid()
     {
         return typedBy.state.guid;
+    }
+
+    /// The zone the player who typed the command is in.
+    @property uint zone()
+    {
+        return typedBy.state.zone;
+    }
+
+    /// `packet` to the player who typed the command only (a test of a client message, a debug view).
+    void toSelf(const Packet packet)
+    {
+        typedBy.deliver(packet);
+    }
+
+    /// A line of chat to the player who typed the command, in `color`.
+    void sayIn(ChatColor color, string text)
+    {
+        typedBy.colorSystemMessage(color, text);
+    }
+
+    /**
+     * Takes the player who typed the command to `destination` on map `mapId` (into its copy `toInstance`, if
+     * given); false if it may not go there.
+     */
+    bool teleportSelf(uint mapId, Position destination, uint toInstance = uint.max)
+    {
+        return typedBy.travel.commandTeleport(mapId, destination, toInstance);
     }
 
     /// The server's settings (read-only).

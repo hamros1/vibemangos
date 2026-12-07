@@ -120,7 +120,7 @@ Result handleGpsCommand(GmCall gm)
     const guid = gm.selection;
     const mapId = gm.mapId;
     Position at = gm.position;
-    uint zone = gm.self.state.zone;
+    uint zone = gm.zone;
     if (guid != 0)
     {
         if (auto other = gm.map.find(guid))
@@ -202,7 +202,7 @@ Result handleSummonCommand(GmCall gm, WorldDatabase database, PlayerDirectory pl
         gm.fail(format!"Player (%s) does not exist."(name));
         return Result.done;
     }
-    database.moveOfflineCharacter(guid, gm.mapId, at.x, at.y, at.z, gm.self.state.zone);
+    database.moveOfflineCharacter(guid, gm.mapId, at.x, at.y, at.z, gm.zone);
     const info = database.nameInfo(guid);
     gm.ok(format!"(Offline) %s has been summoned."(info.isNull ? name : info.get.name));
     return Result.done;
@@ -219,7 +219,7 @@ Result handleAppearCommand(GmCall gm, PlayerDirectory players, Rest name)
         return Result.done;
     }
     Grouping.sessionOf(found).asGmTarget.appearedToBy(gm.sink, gm.name,
-        (uint map, Position at, uint instance) { gm.self.travel.commandTeleport(map, at, instance); });
+        (uint map, Position at, uint instance) { gm.teleportSelf(map, at, instance); });
     return Result.done;
 }
 
@@ -368,7 +368,7 @@ Result handleTriggerCommand(GmCall gm, uint triggerId, int instanceId = 0)
         gm.fail(format!"Could not find trigger %s"(triggerId));
         return Result.done;
     }
-    gm.self.travel.commandTeleport(entry.mapId, Position(entry.x, entry.y, entry.z, 0));
+    gm.teleportSelf(entry.mapId, Position(entry.x, entry.y, entry.z, 0));
     gm.ok(format!"Teleported to trigger %u on [%u][%.2f][%.2f][%.2f]"(entry.id, entry.mapId,
         entry.x, entry.y, entry.z));
     return Result.done;
