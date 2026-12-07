@@ -7,6 +7,8 @@
  */
 module dmangos.world.tests.realclass_magewarlockpriest;
 
+import std.typecons : Flag, No, Yes;
+
 version (unittest):
 
 import core.time : Duration, msecs, seconds;
@@ -86,7 +88,7 @@ private Aura giveAura(ref RealWorld w, ref TestClient who, uint id, int amount =
     if (amount != int.min)
         values[0] = amount;
     foreach (_; 0 .. stacks)
-        me.auras.add(makeAura(s, me.state.guid, 60, -1, true, values));
+        me.auras.add(makeAura(s, me.state.guid, 60, -1, Yes.positive, values));
     return me.state.auras.find(id);
 }
 
@@ -1011,7 +1013,7 @@ unittest
     {
         auto who = w.character(1040 + spell % 100, format!"Porter%s"(spell % 100), mage, 60, [spell]);
         auto me = who.session.character;
-        me.storeLoot(17031, 1, 0, false); // a Rune of Teleportation, its reagent
+        me.storeLoot(17031, 1, 0, No.sendError); // a Rune of Teleportation, its reagent
         topUp(who);
         const r = w.cast_(who, spell);
         assert(r == SpellCastResult.ok, format!"%s: %s"(spell, r));
@@ -1645,7 +1647,7 @@ unittest
         foreach (ref row; stones)
         {
             topUp(who);
-            me.storeLoot(6265, 1, 0, false); // a Soul Shard, its reagent
+            me.storeLoot(6265, 1, 0, No.sendError); // a Soul Shard, its reagent
             w.now += 2.seconds;
             const r = w.cast_(who, row[0]);
             assert(r == SpellCastResult.ok, format!"%s: %s"(row[0], r));
@@ -1986,7 +1988,7 @@ unittest
     auto w = RealWorld.make();
     auto who = w.character(1120, "Kilrogg", warlock, 60, [126]);
     auto me = who.session.character;
-    me.storeLoot(6265, 1, 0, false); // (a Soul Shard, should it need one)
+    me.storeLoot(6265, 1, 0, No.sendError); // (a Soul Shard, should it need one)
     who.read();
     const r = w.cast_(who, 126);
     assert(r == SpellCastResult.ok, format!"%s"(r));

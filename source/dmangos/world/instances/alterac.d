@@ -35,6 +35,8 @@
  */
 module dmangos.world.instances.alterac;
 
+import std.typecons : Flag, No, Yes;
+
 import core.time : Duration, minutes, msecs, seconds;
 
 import dmangos.world.instances.battleground;
@@ -450,7 +452,7 @@ final class AlteracRules : BattlegroundRules
             reinforce(copy, loser, -reinforcementsCaptain);
             copy.rewardReputationToTeam(factions[winner], repCaptain[weekend], sideOf(winner));
             copy.rewardHonorToTeam(honorCaptain, sideOf(winner));
-            copy.spawnEvent(loser == ownerAlliance ? eventCaptainDeadAlliance : eventCaptainDeadHorde, 0, true);
+            copy.spawnEvent(loser == ownerAlliance ? eventCaptainDeadAlliance : eventCaptainDeadHorde, 0, Yes.spawn);
             return;
         default:
             foreach (ubyte mine; 0 .. 2)
@@ -600,11 +602,11 @@ private:
         {
             const defenders = cast(ubyte)(eventGraveDefenders + n);
             if (node.state == stateHeld)
-                copy.spawnEvent(defenders, defendersOf(node.owner), true);
+                copy.spawnEvent(defenders, defendersOf(node.owner), Yes.spawn);
             else if (node.previousOwner != ownerNeutral)
-                copy.spawnEvent(defenders, defendersOf(node.previousOwner), false);
+                copy.spawnEvent(defenders, defendersOf(node.previousOwner), No.spawn);
         }
-        copy.spawnEvent(n, eventOf(node.owner, node.state), true);
+        copy.spawnEvent(n, eventOf(node.owner, node.state), Yes.spawn);
     }
 
     /**
@@ -616,7 +618,7 @@ private:
         ++upgrades[side];
         foreach (ubyte n; 0 .. nodeCount)
             if (!isTower(n) && nodes[n].owner == side && nodes[n].state == stateHeld)
-                copy.spawnEvent(cast(ubyte)(eventGraveDefenders + n), defendersOf(side), true);
+                copy.spawnEvent(cast(ubyte)(eventGraveDefenders + n), defendersOf(side), Yes.spawn);
         warcry(copy, side);
     }
 
@@ -697,7 +699,7 @@ private:
             trail.altar = go.guid;
             foreach (c; map.creaturesNear(pos, 25))
                 if (c.alive && (c is leader || c.template_.entry == escorts[side]))
-                    c.ai.castFor(map, 11206, leader.guid, true);
+                    c.ai.castFor(map, 11206, leader.guid, Yes.triggered);
         }
     }
 
@@ -746,7 +748,7 @@ private:
         processions[side].altar = 0;
         foreach (guid; go.ritualUsers)
             if (auto c = participant(guid))
-                c.spells.endChannel(false);
+                c.spells.endChannel(No.cancelled);
         map.removeObject(go.guid);
         copy.addScore(who, scoreSecondary);
     }
@@ -814,7 +816,7 @@ private:
         setIcon(copy, n, nodeIcons[n][side * 2]);
         if (isTower(n))
         {
-            copy.spawnEvent(cast(ubyte)(eventMarshals + n - nodeDunBaldarSouth), 0, false);
+            copy.spawnEvent(cast(ubyte)(eventMarshals + n - nodeDunBaldarSouth), 0, No.spawn);
             copy.rewardReputationToTeam(factions[side], repTower[weekend], sideOf(side));
             copy.rewardHonorToTeam(honorTower, sideOf(side));
             copy.message(stringTowerTaken, chatOf(side), 0,
@@ -839,8 +841,8 @@ private:
         copy.setWorldState(mineIcons[mine][mineOwner[mine]], 0);
         mineOwner[mine] = owner;
         copy.setWorldState(mineIcons[mine][owner], 1);
-        copy.spawnEvent(cast(ubyte)(eventMine + mine), owner, true);
-        copy.spawnEvent(cast(ubyte)(eventMineBosses + mine), owner, true);
+        copy.spawnEvent(cast(ubyte)(eventMine + mine), owner, Yes.spawn);
+        copy.spawnEvent(cast(ubyte)(eventMineBosses + mine), owner, Yes.spawn);
         if (owner == ownerNeutral)
             return;
         mineHeldLeft[mine] = mineHeld;

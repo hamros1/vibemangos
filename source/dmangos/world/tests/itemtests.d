@@ -4,6 +4,8 @@
  */
 module dmangos.world.tests.itemtests;
 
+import std.typecons : Flag, No, Yes;
+
 version (unittest):
 
 import core.time : MonoTime, msecs, seconds;
@@ -102,7 +104,7 @@ unittest
     smithy.write(Opcode.CMSG_CAST_SPELL, castAt(smith, self));
     assert(castReason(smithy.read(), extra) == SpellCastResult.totems && extra == itemSword, "no hammer");
 
-    smithy.session.character.storeLoot(itemSword, 1, 0, false);
+    smithy.session.character.storeLoot(itemSword, 1, 0, No.sendError);
     smithy.read();
     const before = me.inventory.count(itemJerky);
     smithy.write(Opcode.CMSG_CAST_SPELL, castAt(smith, self));
@@ -130,8 +132,8 @@ unittest
     auto enchanter = loggedIn(context, db, 7, "Enchanter", Position(-8949.95f, -132.49f, 83.53f));
     auto me = cast(Player) enchanter.session.state;
     me.spells ~= disenchant;
-    enchanter.session.character.storeLoot(itemSword, 1, 0, false);
-    enchanter.session.character.storeLoot(itemShirt, 1, 0, false);
+    enchanter.session.character.storeLoot(itemSword, 1, 0, No.sendError);
+    enchanter.session.character.storeLoot(itemShirt, 1, 0, No.sendError);
     enchanter.read();
     SpellTargets at(uint entry)
     {
@@ -197,7 +199,7 @@ unittest
         raceHuman, 0, 60);
     auto me = cast(Player) rogue.session.state;
     me.spells ~= pickLock;
-    rogue.session.character.storeLoot(itemJerky, 1, 0, false);
+    rogue.session.character.storeLoot(itemJerky, 1, 0, No.sendError);
     rogue.read();
     const slot = backpackSlotOf(me, itemJerky);
     auto box = me.inventory[inventorySlotBag0, slot];
@@ -265,7 +267,7 @@ unittest
     }
     const at = Position(-8950, -132, 83.53f);
     auto client = loggedIn(source, db, 7, "Anduin", at);
-    client.session.character.storeLoot(itemJerky, 1, 0, false);
+    client.session.character.storeLoot(itemJerky, 1, 0, No.sendError);
     auto player = cast(Player) client.session.state;
     auto item = player.inventory[inventorySlotBag0, backpackSlotOf(player, itemJerky)];
     const guid = item.fullGuid;
@@ -331,8 +333,8 @@ unittest
 
     auto user = loggedIn(context, db, 7, "User", Position(-8949.95f, -132.49f, 83.53f));
     auto me = cast(Player) user.session.state;
-    user.session.character.storeLoot(gun, 1, 0, false);
-    user.session.character.storeLoot(itemJerky, 3, 0, false);
+    user.session.character.storeLoot(gun, 1, 0, No.sendError);
+    user.session.character.storeLoot(itemJerky, 3, 0, No.sendError);
     user.read();
     const gunSlot = backpackSlotOf(me, gun), jerkySlot = backpackSlotOf(me, itemJerky);
     auto item = me.inventory[inventorySlotBag0, gunSlot];
@@ -379,7 +381,7 @@ unittest
     auto me = cast(Player) wearer.session.state;
     if (me.inventory.equipped(3) !is null) // the starting shirt off first
         me.inventory.destroy(inventorySlotBag0, 3);
-    wearer.session.character.storeLoot(itemShirt, 1, 0, false);
+    wearer.session.character.storeLoot(itemShirt, 1, 0, No.sendError);
     wearer.read();
     const slot = backpackSlotOf(me, itemShirt);
     const guid = me.inventory[inventorySlotBag0, slot].fullGuid;
@@ -444,7 +446,7 @@ unittest
     auto user = loggedIn(context, db, 7, "Drinker", Position(-8949.95f, -132.49f, 83.53f));
     auto me = cast(Player) user.session.state;
     foreach (entry; [13446, 2459, 5512, 1322])
-        user.session.character.storeLoot(entry, 2, 0, false);
+        user.session.character.storeLoot(entry, 2, 0, No.sendError);
     user.read();
     uint extra;
     SpellCastResult use(uint entry)
@@ -472,7 +474,7 @@ unittest
     context.worldData.items.edit(itemSword).duration = 3;
     auto carrier = loggedIn(context, db, 7, "Carrier", Position(-8949.95f, -132.49f, 83.53f));
     auto me = cast(Player) carrier.session.state;
-    carrier.session.character.storeLoot(itemSword, 1, 0, false);
+    carrier.session.character.storeLoot(itemSword, 1, 0, No.sendError);
     carrier.read();
     auto sword = me.inventory[inventorySlotBag0, backpackSlotOf(me, itemSword)];
     void tick()

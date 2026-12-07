@@ -15,6 +15,8 @@
  */
 module dmangos.world.character.questhandlers;
 
+import std.typecons : Flag, No, Yes;
+
 
 import dmangos.world.core.money : Copper;
 
@@ -844,7 +846,7 @@ package(dmangos.world):
                 if (auto item = me.trading.itemByGuid(guid))
                 {
                     me.state.inventory.destroy(item.bagSlot, item.slot);
-                    me.flushInventory(true);
+                    me.flushInventory(Yes.moneyChanged);
                 }
         }
         if (canComplete(id))
@@ -1209,7 +1211,7 @@ package(dmangos.world):
         if (spellId)
             if (const spell = env.worldData.spells.spell(spellId))
                 me.spells.castSpell(spell, SpellTargets(TargetFlags.self, me.state.guid), true, 0);
-        me.flushInventory(true);
+        me.flushInventory(Yes.moneyChanged);
         save();
         info!"%s: '%s' turned in quest %s (%s xp)"(me.remoteAddress, me.state.name, quest.id, xp);
     }
@@ -1330,7 +1332,7 @@ package(dmangos.world):
         if ((!deadline || deadline > env.unixTime) && canTake(*quest))
         {
             add(*quest, deadline);
-            me.flushInventory(true); // its source item
+            me.flushInventory(Yes.moneyChanged); // its source item
             me.flushPlayerChanges();
         }
     }
@@ -1985,7 +1987,7 @@ unittest
     found.reqCreatureOrGoCount[0] = 1;
     found.specialFlags = 0x20;
     context.worldData.quests.quests[9301] = found;
-    anduin.session.character.storeLoot(itemJerky, 1, 0, false);
+    anduin.session.character.storeLoot(itemJerky, 1, 0, No.sendError);
     ulong noteGuid;
     foreach (item; me.inventory.all())
         if (item.entry == itemJerky)

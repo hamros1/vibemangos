@@ -16,6 +16,8 @@
  */
 module dmangos.world.character.loot;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.protocol.loot : LootShown, lootAllPassed, lootClearMoney, lootError, lootMasterList, lootMoneyNotify,
     lootReleaseResponse, lootRemoved, lootResponse, lootRoll, lootRollWon, lootStartRoll;
 import dmangos.protocol.packet : Packet;
@@ -285,7 +287,7 @@ interface Looter
      * Stores `count` of `item` in its bags with the push result, or (with `sendError`) shows why not;
      * returns the `InventoryResult`, 0 if stored.
      */
-    uint storeLoot(uint item, uint count, int randomPropertyId, bool sendError);
+    uint storeLoot(uint item, uint count, int randomPropertyId, Flag!"sendError" sendError);
 
     /// Money it took or was given its share of.
     void receiveMoney(uint copper);
@@ -479,7 +481,7 @@ final class Loot
     /// Told when nobody has anything left to take.
     void delegate() lootedForAll;
     /// A lockout reward persists the spent slot together with the inventory award.
-    uint delegate(Looter, LootItem, bool) storeReward;
+    uint delegate(Looter, LootItem, Flag!"sendError") storeReward;
     /// Write the current state before exposing a roll, a vote or an award to another session.
     bool delegate() checkpoint;
     /// Told first when a looter releases it (a disenchanted item's loot: what is left goes into the bags).
@@ -1160,7 +1162,7 @@ final class Loot
      * Puts `item` into `looter`'s bags; the windows lose it. If it does not fit, it is
      * that looter's to take later. Returns the `InventoryResult`.
      */
-    uint sendItem(Looter looter, LootItem item, bool sendError = true, bool disenchanted = false)
+    uint sendItem(Looter looter, LootItem item, Flag!"sendError" sendError = Yes.sendError, bool disenchanted = false)
     {
         const guid = looter.looterGuid;
         if (disenchanted) // 3.3.5a's disenchant roll won: what it disenchants into instead
@@ -1837,7 +1839,7 @@ final class LootRoll
             item.allowed = null;
             item.allowed[winner] = true;
             if (auto looter = loot.find(winner))
-                loot.sendItem(looter, item, true, won.vote == RollVote.disenchant);
+                loot.sendItem(looter, item, Yes.sendError, won.vote == RollVote.disenchant);
             else if (const node = loot.rollMemberNode(winner))
             {
                 if (serial && loot.sendRemoteRoll !is null)
@@ -1959,7 +1961,7 @@ version (unittest)
 
         void deliver(const Packet packet) { deliver(packet.opcode, packet.body_); }
 
-        uint storeLoot(uint item, uint count, int randomPropertyId, bool sendError)
+        uint storeLoot(uint item, uint count, int randomPropertyId, Flag!"sendError" sendError)
         {
             if (full)
                 return 50; // EQUIP_ERR_INVENTORY_FULL

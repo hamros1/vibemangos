@@ -20,6 +20,8 @@
  */
 module dmangos.world.creatures.guardians;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.core.map : Map;
 import dmangos.world.objects.movement : Position;
@@ -160,7 +162,7 @@ final class Guardians
         const spread = radius(*spell, i, env.clientData);
         foreach (n; 0 .. count)
             makeGuardian(spell, entry, guardianSpot(targets, n, spread), level, ms);
-        me.pets.checkpointSummons(true);
+        me.pets.checkpointSummons(Yes.immediate);
     }
 
     /// Where guardian `n` stands: the first at the destination, the others around it within `spread`; without one,
@@ -171,7 +173,7 @@ final class Guardians
         if (!(targets.mask & TargetFlags.destLocation))
         {
             auto at = Position(here.x + 2 * cos(here.orientation), here.y + 2 * sin(here.orientation), here.z, here.orientation);
-            const ground = me.map.groundHeight(at.x, at.y, here.z + 2, false);
+            const ground = me.map.groundHeight(at.x, at.y, here.z + 2, No.swim);
             if (ground > -100_000 && (ground - at.z) ^^ 2 < 25)
                 at.z = ground;
             return at;
@@ -184,7 +186,7 @@ final class Guardians
             const angle = uniform01(me.map.random) * 2 * PI, d = sqrt(uniform01(me.map.random)) * spread;
             at.x += d * cos(angle);
             at.y += d * sin(angle);
-            const ground = me.map.groundHeight(at.x, at.y, at.z + 2, false);
+            const ground = me.map.groundHeight(at.x, at.y, at.z + 2, No.swim);
             if (ground > -100_000)
                 at.z = ground;
         }
@@ -199,7 +201,7 @@ final class Guardians
         if (!makeGuardian(null, entry, guardianSpot(targets, 0, 0), me.state.level,
             cast(int) seconds * 1000))
             return false;
-        me.pets.checkpointSummons(true);
+        me.pets.checkpointSummons(Yes.immediate);
         return true;
     }
 

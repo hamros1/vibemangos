@@ -7,6 +7,8 @@
  */
 module dmangos.world.tests.realclass_paladin_shaman_druid;
 
+import std.typecons : Flag, No, Yes;
+
 version (unittest):
 
 import core.time : Duration, msecs, seconds;
@@ -89,7 +91,7 @@ private Aura giveAura(ref RealWorld w, ref TestClient who, uint id, int[3] amoun
 {
     auto me = who.session.character;
     foreach (_; 0 .. stacks)
-        me.auras.add(makeAura(spellOf(w, id), me.state.guid, 60, -1, true, amounts));
+        me.auras.add(makeAura(spellOf(w, id), me.state.guid, 60, -1, Yes.positive, amounts));
     return me.state.auras.find(id);
 }
 
@@ -126,7 +128,7 @@ private void wear(ref TestClient who, uint entry)
     import dmangos.world.session.packets : ClientItemPos;
 
     auto me = who.session.character;
-    me.storeLoot(entry, 1, 0, false);
+    me.storeLoot(entry, 1, 0, No.sendError);
     foreach (ubyte s; 23 .. 39)
         if (const item = me.state.inventory[inventorySlotBag0, s])
             if (item.entry == entry)
@@ -158,7 +160,7 @@ private void guestOfStormwind(ref TestClient who)
 private void giveTotems(ref TestClient who)
 {
     foreach (totem; [5175u, 5176, 5177, 5178])
-        who.session.character.storeLoot(totem, 1, 0, false);
+        who.session.character.storeLoot(totem, 1, 0, No.sendError);
     who.read();
 }
 
@@ -653,7 +655,7 @@ unittest
         auto me = paladin.session.character;
         const hogger = foe(w, paladin);
         refresh(w, paladin);
-        me.storeLoot(21177, 5, 0, false); // Symbol of Kings, the greater blessing's reagent
+        me.storeLoot(21177, 5, 0, No.sendError); // Symbol of Kings, the greater blessing's reagent
         const r = w.castAt(paladin, spell, me.state.guid);
         assert(me.state.auras.find(spell) !is null, format!"%s: %s"(spell, r));
         const damage = valueRange(w, spell, 1, 60)[0];
@@ -686,7 +688,7 @@ unittest
             auto paladin = w.character(316, "Lothar", PlayerClass.paladin, 60, [spell, blessing]);
             auto me = paladin.session.character;
             refresh(w, paladin);
-            me.storeLoot(21177, 5, 0, false); // Symbol of Kings
+            me.storeLoot(21177, 5, 0, No.sendError); // Symbol of Kings
             w.castAt(paladin, blessing, me.state.guid);
             assert(me.state.auras.find(blessing) !is null, format!"%s on"(blessing));
             import dmangos.world.spells.casting : bonusCoefficient;
@@ -1395,7 +1397,7 @@ unittest
         auto creature = creatureOf(w, hogger);
         creature.ai.react = imported!"dmangos.world.creatures.ai".ReactState.defensive; // it fights the friend
         bool isNew; // rooted there, out of reach
-        creature.auras.apply(makeAura(spellOf(w, 9853), 0, 60, 60_000, false, [0, 0, 0]), creature.values, isNew);
+        creature.auras.apply(makeAura(spellOf(w, 9853), 0, 60, 60_000, No.positive, [0, 0, 0]), creature.values, isNew);
         // Hogger fights the friend.
         dealDamage(friend.session.character.unit, w.context.map(0).unit(hogger), 1, Blow.spell(0));
         friend.session.character.state.values.setHealth(1u);
@@ -2005,7 +2007,7 @@ unittest
     auto map = w.context.map(0);
     auto playerTotem = summoned(w, who, searingTotem);
     auto creature = creatureOf(w, foe(w, who, 448, 12));
-    assert(creature.ai.castFor(map, searingTotem, creature.guid, true) == ActionResult.ok);
+    assert(creature.ai.castFor(map, searingTotem, creature.guid, Yes.triggered) == ActionResult.ok);
     Creature creatureTotem;
     foreach (c; map.creaturesNear(creature.position, 5))
         if (c.totemOwner == creature.guid)
@@ -2039,7 +2041,7 @@ unittest
         auto me = who.session.character;
         if (talent)
             learnPassive(w, who, talent);
-        me.storeLoot(17030, 1, 0, false); // an Ankh
+        me.storeLoot(17030, 1, 0, No.sendError); // an Ankh
         who.read();
         me.sufferDamage(UnitRef.init, 1_000_000, Blow.spell());
         who.write(Opcode.CMSG_SELF_RES, null);
@@ -2613,7 +2615,7 @@ unittest
         auto creature = creatureOf(w, hogger);
         creature.ai.react = imported!"dmangos.world.creatures.ai".ReactState.defensive;
         bool isNew;
-        creature.auras.apply(makeAura(spellOf(w, 9853), 0, 60, 60_000, false, [0, 0, 0]), creature.values, isNew);
+        creature.auras.apply(makeAura(spellOf(w, 9853), 0, 60, 60_000, No.positive, [0, 0, 0]), creature.values, isNew);
         dealDamage(friend.session.character.unit, w.context.map(0).unit(hogger), 1, Blow.spell(0));
         if (spell == 9862) // Tranquility: the party's
         {

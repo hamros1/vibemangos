@@ -6,6 +6,8 @@
  */
 module dmangos.world.creatures.scripthost;
 
+import std.typecons : Flag, No, Yes;
+
 /// See the module documentation.
 mixin template CreatureScripting()
 {
@@ -531,7 +533,7 @@ mixin template CreatureScripting()
             if (world_ !is null)
             {
                 if (auto other = world_.creatureAt(caster.guid))
-                    return other.ai.castFor(world_, spellId, target.guid, triggered);
+                    return other.ai.castFor(world_, spellId, target.guid, triggered ? Yes.triggered : No.triggered);
                 // A player its spell made cast one back (Blood Siphon's: the raider's blood into Hakkar), triggered.
                 auto unit = world_.unit(caster.guid);
                 if (unit.kind == imported!"dmangos.world.combat.unit".UnitKind.player && triggered)
@@ -644,7 +646,7 @@ mixin template CreatureScripting()
     }
 
     /// A spell script has it cast `spellId` at `target`.
-    ActionResult castFor(Map map, uint spellId, ulong target, bool triggered)
+    ActionResult castFor(Map map, uint spellId, ulong target, Flag!"triggered" triggered)
     {
         world_ = map;
         return hostCast(spellId, EntityRef(target), triggered);
@@ -1212,7 +1214,7 @@ mixin template CreatureScripting()
         auto who = scriptCreature(caster);
         if (who is null)
             return ActionResult.notHere;
-        return who.ai.castFor(world_, spell, target.guid, triggered);
+        return who.ai.castFor(world_, spell, target.guid, triggered ? Yes.triggered : No.triggered);
     }
 
     ActionResult hostObjectUsable(EntityRef object, bool usable)

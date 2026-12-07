@@ -20,6 +20,8 @@
  */
 module dmangos.world.creatures.motion;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.world.spells.ids;
 
 import std.math : cos, isNaN, PI, sin;
@@ -157,7 +159,7 @@ final class WaypointStore
 interface MotionWorld
 {
     /// The ground below or near `z`; `invalidHeightValue` and below if none.
-    float groundHeight(float x, float y, float z, bool swim);
+    float groundHeight(float x, float y, float z, Flag!"swim" swim);
 
     /// How high a swimmer may be above `groundZ`.
     float waterOrGroundLevel(float x, float y, float z, float groundZ, float minWaterDeep);
@@ -1018,7 +1020,7 @@ package void launchFollowPath(Creature creature, MotionWorld world, Vector3 dest
 {
     if (!underwater && !creature.surfaceWalking)
     {
-        const ground = world.groundHeight(destination.x, destination.y, destination.z + 2, false);
+        const ground = world.groundHeight(destination.x, destination.y, destination.z + 2, No.swim);
         if (ground > -100_000)
             destination.z = ground;
     }
@@ -1204,7 +1206,7 @@ package bool fallToGround(Creature creature, MotionWorld world, bool replaceFall
         return true;
     const at = creature.spline.finalized ? creature.position : creature.spline.position;
     const start = Vector3(at.x, at.y, at.z);
-    auto floor = world.groundHeight(at.x, at.y, at.z, true);
+    auto floor = world.groundHeight(at.x, at.y, at.z, Yes.swim);
     const surface = world.waterSurface(start);
     if (surface > floor && (creature.canSwim || creature.surfaceWalking))
         floor = surface;
@@ -1287,12 +1289,12 @@ void allowedPositionZ(const Creature creature, MotionWorld world, ref Vector3 p)
     const inhabit = creature.template_.inhabitType;
     if (inhabit & inhabitAir)
     {
-        const ground = world.groundHeight(p.x, p.y, p.z, false);
+        const ground = world.groundHeight(p.x, p.y, p.z, No.swim);
         if (p.z < ground)
             p.z = ground;
         return;
     }
-    const canSwim = (inhabit & inhabitWater) != 0;
+    const canSwim = (inhabit & inhabitWater) != 0 ? Yes.swim : No.swim;
     const ground = world.groundHeight(p.x, p.y, p.z, canSwim);
     const top = canSwim ? world.waterOrGroundLevel(p.x, p.y, p.z, ground, creature.collisionHeight) : ground;
     const surface = creature.surfaceWalking ? world.waterSurface(p) : invalidHeight;
@@ -1319,7 +1321,7 @@ version (unittest)
         Opcode[] sent;
         const(ubyte)[][] bodies;
 
-        float groundHeight(float, float, float, bool) { return ground; }
+        float groundHeight(float, float, float, Flag!"swim") { return ground; }
         float waterOrGroundLevel(float, float, float, float groundZ, float) { return groundZ; }
         float surface = -200_000;
         float waterSurface(Vector3) { return surface; }
@@ -1586,14 +1588,14 @@ unittest
     root.effect[0] = SpellEffect.applyAura;
     root.casting.applyAuraName[0] = AuraType.modRoot;
     bool isNew;
-    auto slowAura = creature.auras.apply(makeAura(&slow, 1, 1, -1, false, [-50, 0, 0]), creature.values, isNew);
+    auto slowAura = creature.auras.apply(makeAura(&slow, 1, 1, -1, No.positive, [-50, 0, 0]), creature.values, isNew);
     world.sent = null;
     creature.tick(world, 1);
     assert(near(creature.speeds[MoveType.walk], walk / 2) && world.sent.canFind(Opcode.SMSG_SPLINE_SET_WALK_SPEED));
 
     launch(creature, world, [Vector3(0, 0, 0), Vector3(60, 50, 0)], true);
     assert(!creature.spline.finalized);
-    auto rootAura = creature.auras.apply(makeAura(&root, 1, 1, -1, false, [0, 0, 0]), creature.values, isNew);
+    auto rootAura = creature.auras.apply(makeAura(&root, 1, 1, -1, No.positive, [0, 0, 0]), creature.values, isNew);
     world.sent = null;
     creature.tick(world, 1);
     assert(creature.spline.finalized && world.sent.canFind(Opcode.SMSG_SPLINE_MOVE_ROOT), "stopped where it was");
@@ -1637,7 +1639,7 @@ unittest
     walk.effect[0] = SpellEffect.applyAura;
     walk.casting.applyAuraName[0] = AuraType.waterWalk;
     bool isNew;
-    auto aura = creature.auras.apply(makeAura(&walk, 1, 1, -1, true, [0, 0, 0]), creature.values, isNew);
+    auto aura = creature.auras.apply(makeAura(&walk, 1, 1, -1, Yes.positive, [0, 0, 0]), creature.values, isNew);
     creature.tick(world, 1);
     assert(launch(creature, world, [Vector3.init, Vector3(55, 50, 0)], true, float.nan, true) > 0);
     assert(creature.spline.finalDestination == Vector3(55, 50, 10));
@@ -1682,7 +1684,7 @@ unittest
     modes.effect[] = SpellEffect.applyAura;
     modes.casting.applyAuraName[] = [AuraType.hover, AuraType.waterWalk, AuraType.featherFall];
     bool isNew;
-    auto aura = creature.auras.apply(makeAura(&modes, 1, 1, -1, true, [0, 0, 0]), creature.values, isNew);
+    auto aura = creature.auras.apply(makeAura(&modes, 1, 1, -1, Yes.positive, [0, 0, 0]), creature.values, isNew);
     creature.refreshAuraMovement(world);
     assert(creature.movement.has(MovementFlags.hover) && creature.movement.has(MovementFlags.waterWalking)
         && creature.movement.has(MovementFlags.safeFall));

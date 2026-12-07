@@ -13,6 +13,8 @@
  */
 module dmangos.world.spells.procs;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.world.spells.aurahandlers : ProcFlag;
 import dmangos.world.data.clientdata : ProcOptions;
 import dmangos.world.spells : familyFlagsMeet, SpellInfo, SpellProcEvent;
@@ -50,7 +52,7 @@ struct ProcHit
 
 /// The proc flags a spell's hit is (CMaNGOS's `Spell::PrepareMasksForProcSystem`): for its caster, and with
 /// `victim` for its target. A melee or ranged ability is one, a spell is helpful or harmful.
-uint spellProcFlags(const ref SpellInfo spell, bool positive, bool victim) pure nothrow @nogc @safe
+uint spellProcFlags(const ref SpellInfo spell, Flag!"positive" positive, Flag!"victim" victim) pure nothrow @nogc @safe
 {
     import dmangos.world.spells.ids : DamageClass;
 
@@ -516,7 +518,7 @@ unittest
     assert(effectProcsOn(&talent, 0, null, hit));
     auto swing = ProcHit(null, ProcEx.dodge);
     assert(!procEventMatches(ProcFlag.takeMeleeSwing, null, ProcFlag.takeMeleeSwing, swing), "a dodge is no hit");
-    assert(spellProcFlags(fireball, false, false) == ProcFlag.dealHarmfulSpell);
-    assert(spellProcFlags(fireball, false, true) == ProcFlag.takeHarmfulSpell);
+    assert(spellProcFlags(fireball, No.positive, No.victim) == ProcFlag.dealHarmfulSpell);
+    assert(spellProcFlags(fireball, No.positive, Yes.victim) == ProcFlag.takeHarmfulSpell);
     assert(ppmChance(3000, 7) == 35, "Seal of Command on a 3.0 speed weapon");
 }

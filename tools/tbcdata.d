@@ -7,6 +7,7 @@
  *     tbcdata DATA_DIR [--rules MYSQL_LIBRARY CONNECTION]
  */
 import std.stdio;
+import std.typecons : Yes;
 import dmangos.world.data.clientdata : ClientData;
 
 int main(string[] args)
@@ -137,7 +138,7 @@ private void checkSpellBonusFields(const ClientData client, const imported!"dman
         int[3] amounts;
         foreach (i; 0 .. 3)
             amounts[i] = spell.basePoints[i] + 1; // these effects have one-sided dice
-        player.auras.list ~= makeAura(spell, player.guid, character.level, -1, true, amounts);
+        player.auras.list ~= makeAura(spell, player.guid, character.level, -1, Yes.positive, amounts);
     }
     const intellectPercent = spells[33589].toInfo().basePoints[0] + 1;
     void check(int total, int spirit)

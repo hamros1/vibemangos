@@ -1,6 +1,8 @@
 /// Bonuses shared by spell casts and the character sheet.
 module dmangos.world.spells.power;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.clientversion : isTbc;
 import dmangos.world.character.stats : PlayerStats, Stat;
 import dmangos.world.objects : UpdateValues;
@@ -64,7 +66,7 @@ unittest
     spell.miscValue = [4, Stat.spirit, 4];
     spell.casting.miscValueB[0] = Stat.spirit;
     AuraSet auras;
-    auras.list ~= makeAura(spell, 1, 60, -1, true, [5, 10, 10]);
+    auras.list ~= makeAura(spell, 1, 60, -1, Yes.positive, [5, 10, 10]);
     PlayerStats stats;
     stats.spellPower = 7;
     stats.attackPower = 100;

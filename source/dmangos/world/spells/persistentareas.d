@@ -9,6 +9,8 @@
  */
 module dmangos.world.spells.persistentareas;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.world.spells.caster : Caster;
 import dmangos.world.objects.dynobject : DynamicObject;
 import dmangos.world.objects.movement : Position;
@@ -54,7 +56,7 @@ bool admitGroundDamage(UnitRef target, const(SpellInfo)* spell, ulong caster, ui
         active.duration = remaining;
         return true;
     }
-    auto marker = makeAura(spell, caster, level, remaining, false, [0, 0, 0]);
+    auto marker = makeAura(spell, caster, level, remaining, No.positive, [0, 0, 0]);
     marker.detachedChannel = true;
     marker.effects = 0;
     if (target.kind == UnitKind.player)
@@ -99,7 +101,7 @@ private auto makeGroundAura(const(SpellInfo)* spell, size_t effect, ulong caster
     import dmangos.world.spells.auras : enableAuraEffect, makeAura;
     import dmangos.world.spells.ids : SpellEffect;
 
-    auto aura = makeAura(spell, caster, level, remaining, false, values);
+    auto aura = makeAura(spell, caster, level, remaining, No.positive, values);
     aura.effects = 0;
     foreach (i, kind; spell.effect)
         if (kind == SpellEffect.persistentAreaAura && !damagingGroundEffect(*spell, i)

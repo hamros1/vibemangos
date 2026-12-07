@@ -6,6 +6,8 @@
  */
 module dmangos.world.gm.waypoint;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.world.gm.call;
 import dmangos.world.data.worlddata : WorldData;
 import dmangos.world.data.database : WorldDatabase;
@@ -27,7 +29,7 @@ enum uint maxWaypointPoint = 0xFF_FFFF;
 /// after a message otherwise.
 Creature waypointTarget(GmCall gm)
 {
-    auto creature = gm.self.selectedCreature(true);
+    auto creature = gm.self.selectedCreature(Yes.showError);
     if (creature is null)
         return null;
     const guid = creature.spawn.guid;

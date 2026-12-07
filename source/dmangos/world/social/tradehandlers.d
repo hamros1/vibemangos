@@ -16,6 +16,8 @@
  */
 module dmangos.world.social.tradehandlers;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.protocol.packet : ClientGuid;
 
 import dmangos.protocol.trade : ClientClearTradeItem, ClientSetTradeGold, ClientSetTradeItem;
@@ -194,7 +196,7 @@ package(dmangos.world):
     }
 
     /// The trade ends, the other told (and this player if `tellMe`).
-    package(dmangos.world) void cancelTrade(bool tellMe, TradeStatus status = TradeStatus.tradeCanceled)
+    package(dmangos.world) void cancelTrade(Flag!"tellMe" tellMe, TradeStatus status = TradeStatus.tradeCanceled)
     {
         if (tradeSide is null)
             return;
@@ -290,21 +292,21 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_BUSY_TRADE, WorldState.inWorld)
     void handleBusyTrade()
     {
-        cancelTrade(true, TradeStatus.busy);
+        cancelTrade(Yes.tellMe, TradeStatus.busy);
     }
 
     /// ditto
     @Handles(Opcode.CMSG_IGNORE_TRADE, WorldState.inWorld)
     void handleIgnoreTrade()
     {
-        cancelTrade(true, TradeStatus.ignoreYou);
+        cancelTrade(Yes.tellMe, TradeStatus.ignoreYou);
     }
 
     /// This player cancels the trade.
     @Handles(Opcode.CMSG_CANCEL_TRADE, WorldState.inWorld)
     void handleCancelTrade()
     {
-        cancelTrade(true);
+        cancelTrade(Yes.tellMe);
     }
 
     /// An item of this player's in a trade slot.
@@ -459,8 +461,8 @@ package(dmangos.world):
         partner.castTradeSpell(this);
         tradeSide = null;
         partner.tradeSide = null;
-        me.flushInventory(true);
-        partner.me.flushInventory(true);
+        me.flushInventory(Yes.moneyChanged);
+        partner.me.flushInventory(Yes.moneyChanged);
         info!"%s: '%s' traded %s items and %s copper for %s items and %s copper with '%s'"(me.remoteAddress,
             me.state.name, myItems.length, mine.money, hisItems.length, his.money, partner.me.state.name);
         partner.sendTradeStatus(TradeStatus.tradeComplete);

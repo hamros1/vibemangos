@@ -8,6 +8,8 @@
  */
 module dmangos.world.spells.damage;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.cluster.protocol : AreaDamage, PartyHeal;
 import dmangos.world.spells.caster : Caster;
 import dmangos.world.combat : Fighter, Immunities;
@@ -800,10 +802,10 @@ uint spellHeal(ref Caster caster, const(SpellInfo)* spell, UnitRef target, int v
     case UnitKind.none:
         break;
     case UnitKind.player:
-        p.auras.procAuras(spellProcFlags(*spell, true, false), target, hit);
+        p.auras.procAuras(spellProcFlags(*spell, Yes.positive, No.victim), target, hit);
         break;
     case UnitKind.creature:
-        caster.ai.procAuras(spellProcFlags(*spell, true, false), target, hit); // a pet's
+        caster.ai.procAuras(spellProcFlags(*spell, Yes.positive, No.victim), target, hit); // a pet's
         break;
     }
     // Its threat, less by the healer's talents (Healing Grace, Subtlety, Improved Tranquility), on those fighting the
@@ -1025,7 +1027,7 @@ void healMaxHealth(ref Caster caster, const(SpellInfo)* spell, UnitRef target)
         flushUnit(caster, target);
     const hit = ProcHit(spell, ProcEx.normalHit, amount, 0, true);
     if (p !is null)
-        p.auras.procAuras(spellProcFlags(*spell, true, false), target, hit);
+        p.auras.procAuras(spellProcFlags(*spell, Yes.positive, No.victim), target, hit);
     else
-        caster.ai.procAuras(spellProcFlags(*spell, true, false), target, hit);
+        caster.ai.procAuras(spellProcFlags(*spell, Yes.positive, No.victim), target, hit);
 }

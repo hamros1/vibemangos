@@ -5,6 +5,8 @@
  */
 module dmangos.world.tests.worldspelltests;
 
+import std.typecons : Flag, No, Yes;
+
 version (unittest):
 
 import core.time : msecs;
@@ -95,7 +97,7 @@ unittest
 
     assert(chews(10) == [], "not eating");
     auto session = eater.session.character;
-    session.auras.add(makeAura(food, session.state.guid, 10, 60_000, true, [10, 0, 0]));
+    session.auras.add(makeAura(food, session.state.guid, 10, 60_000, Yes.positive, [10, 0, 0]));
     assert(chews(5) == [406], "it chews at the heartbeat");
     assert(chews(10) == [406, 406], "every five seconds");
 }
@@ -155,7 +157,7 @@ unittest
     auto statue = creatureBeside(context, 4857, 90104);
     enum uint stone = UnitFlags.immuneToPlayer | UnitFlags.immuneToNpc | UnitFlags.uninteractible;
     assert(!statue.values.hasAnyFlag!UNIT_FIELD_FLAGS(stone));
-    statue.ai.castFor(map, 10255, statue.guid, true);
+    statue.ai.castFor(map, 10255, statue.guid, Yes.triggered);
     assert(statue.auras.find(10255) !is null);
     assert((statue.values.unitFlags & stone) == stone && statue.scriptRooted, "stone");
     map.unit(statue.guid).auraRemovedBy(10255);
@@ -179,10 +181,10 @@ unittest
     hero.read();
     auto session = hero.session.character;
     auto jammalan = creatureBeside(context, 5710, 90105);
-    session.auras.add(makeAura(hex, jammalan.guid, 54, 10_000, false, [0, 0, 0]));
+    session.auras.add(makeAura(hex, jammalan.guid, 54, 10_000, No.positive, [0, 0, 0]));
     session.auras.removeAura(session.state.auras.find(12479));
     assert(!session.hasAuraOf(12480), "taken off: no curse");
-    session.auras.add(makeAura(hex, jammalan.guid, 54, 10_000, false, [0, 0, 0]));
+    session.auras.add(makeAura(hex, jammalan.guid, 54, 10_000, No.positive, [0, 0, 0]));
     foreach (_; 0 .. 11)
     {
         now += 1000.msecs;
@@ -269,7 +271,7 @@ unittest
 
     second(); // the session's clock starts
     v.setPower(Power.mana, top);
-    session.auras.add(makeAura(mark, kazzak.guid, 63, 60_000, false, [40, 0, 0]));
+    session.auras.add(makeAura(mark, kazzak.guid, 63, 60_000, No.positive, [40, 0, 0]));
 
     second();
     assert(v.power(Power.mana) < top, "drained");
@@ -317,7 +319,7 @@ unittest
     outrunner.ai.damageTaken(netted, 200);
     outrunner.ai.damageTaken(other, 150);
 
-    assert(outrunner.ai.castFor(map, 6533, netted.combatGuid, true) == ActionResult.ok);
+    assert(outrunner.ai.castFor(map, 6533, netted.combatGuid, Yes.triggered) == ActionResult.ok);
     assert(netted.hasAuraOf(6533), "Net still roots its target");
     assert(netted.hasAuraOf(11920), "Net triggers Net Guard");
     assert(outrunner.ai.threatOf(netted.combatGuid) == 100, "Net halves the victim's threat");
@@ -340,11 +342,11 @@ unittest
     auto guardian = creatureBeside(context, 16384, 90108);
     ref v = hero.session.character.state.values;
     const health = v.health;
-    guardian.ai.castFor(map, 28265, hero.session.state.guid, true);
+    guardian.ai.castFor(map, 28265, hero.session.state.guid, Yes.triggered);
     assert(v.health < health, "without its script it strikes");
     v.setHealth(health);
     context.worldData.spellScriptNames[28265] = "spell_scourge_strike";
-    guardian.ai.castFor(map, 28265, hero.session.state.guid, true);
+    guardian.ai.castFor(map, 28265, hero.session.state.guid, Yes.triggered);
     assert(v.health == health, "a player passed over");
 }
 
@@ -385,7 +387,7 @@ unittest
     session.spells.castSpell(tribute, SpellTargets(TargetFlags.self, 0), true, 0);
     assert(session.hasAuraOf(24105), "a human's blessing");
 
-    session.auras.add(makeAura(bronze, session.state.guid, 63, 60_000, false, [0, 0, 0]));
+    session.auras.add(makeAura(bronze, session.state.guid, 63, 60_000, No.positive, [0, 0, 0]));
     session.spells.castSpell(sand, SpellTargets(TargetFlags.self, 0), true, 0);
     assert(!session.hasAuraOf(23170), "the affliction gone");
 }
@@ -411,7 +413,7 @@ private bool tribalDeathBuffsItsClan()
     auto avenger = creatureBeside(context, 3925, 90902);
     auto unrelated = creatureBeside(context, 3923, 90903);
     dying.takeDamage(uint.max);
-    dying.ai.castFor(context.map(mapEasternKingdoms), death.id, dying.guid, true);
+    dying.ai.castFor(context.map(mapEasternKingdoms), death.id, dying.guid, Yes.triggered);
     return avenger.auras.find(8602) !is null && unrelated.auras.find(8602) is null;
 }
 

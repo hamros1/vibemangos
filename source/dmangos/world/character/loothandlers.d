@@ -9,6 +9,8 @@
  */
 module dmangos.world.character.loothandlers;
 
+import std.typecons : Flag, No, Yes;
+
 
 import dmangos.world.core.money : Copper;
 import dmangos.world.core.context : WorldContext;
@@ -158,7 +160,7 @@ package(dmangos.world) void bindCreatureLoot(MapWorld world, Map map, Creature c
                 loot.changed();
                 return world.settleWrites();
             };
-            loot.storeReward = (Looter looter, imported!"dmangos.world.character.loot".LootItem item, bool sendError) {
+            loot.storeReward = (Looter looter, imported!"dmangos.world.character.loot".LootItem item, Flag!"sendError" sendError) {
                 auto player = cast(Character) looter;
                 return player.looting.storeLootItem(item.itemId, item.count, item.randomPropertyId, sendError,
                     pocketCheckpoint: () => world.deadCreatures.checkpointPickpocket(creature, item, looter.looterGuid));
@@ -173,7 +175,7 @@ package(dmangos.world) void bindCreatureLoot(MapWorld world, Map map, Creature c
             world.deadCreatures.saveCorpseLoot(creature);
             return world.settleWrites();
         };
-        loot.storeReward = (Looter looter, imported!"dmangos.world.character.loot".LootItem item, bool sendError) {
+        loot.storeReward = (Looter looter, imported!"dmangos.world.character.loot".LootItem item, Flag!"sendError" sendError) {
             auto player = cast(Character) looter;
             return player.looting.storeLootItem(item.itemId, item.count, item.randomPropertyId, sendError,
                 corpseCheckpoint: () => world.deadCreatures.checkpointCorpse(creature, item, looter.looterGuid));
@@ -375,7 +377,7 @@ package(dmangos.world):
             loot.fill(template_, env.worldData.loot, env.worldData.items, me.map.random, &meets, &allowed);
             foreach (it; loot.items)
                 if (me.state.guid in it.allowed)
-                    storeLoot(it.itemId, it.count, it.randomPropertyId, true);
+                    storeLoot(it.itemId, it.count, it.randomPropertyId, Yes.sendError);
             return true;
         }
         else
@@ -427,7 +429,7 @@ package(dmangos.world):
                 loot.beforeRelease = (Looter looter) {
                     foreach (it; loot.items)
                         if (it.slotTypeFor(looter.looterGuid, loot) != LootSlotType.none)
-                            looter.storeLoot(it.itemId, it.count, it.randomPropertyId, true);
+                            looter.storeLoot(it.itemId, it.count, it.randomPropertyId, Yes.sendError);
                     loot.items = null; // what did not fit is lost
                 };
             else
@@ -444,7 +446,7 @@ package(dmangos.world):
                     }
                     else
                         me.state.inventory.destroy(still.bagSlot, still.slot);
-                    me.flushInventory(true);
+                    me.flushInventory(Yes.moneyChanged);
                 }
             };
             itemLoots[guid] = loot;
@@ -595,7 +597,7 @@ package(dmangos.world):
                 && (!item.condition || target.npcs.conditionMet(item.condition)))
             {
                 item.blocked = false;
-                return loot.notifyMasterAwardError(loot.sendItem(target, item, false));
+                return loot.notifyMasterAwardError(loot.sendItem(target, item, No.sendError));
             }
             return sendLootError(request.loot, LootError.masterOther);
         }
@@ -899,7 +901,7 @@ package(dmangos.world):
     // -----------------------------------------------------------------------
 
     /// See `Looter.storeLoot`: the item stored, everyone in the group told.
-    public uint storeLoot(uint entry, uint count, int randomPropertyId, bool sendError)
+    public uint storeLoot(uint entry, uint count, int randomPropertyId, Flag!"sendError" sendError)
     {
         return storeLootItem(entry, count, randomPropertyId, sendError);
     }
@@ -939,7 +941,7 @@ package(dmangos.world):
             group.broadcast(imported!"dmangos.protocol.packet".packet(pushed));
         else
             me.send(pushed);
-        me.flushInventory(false, checkpoint is null ? imported!"dmangos.world.data.database".InstanceChestRecord.init
+        me.flushInventory(No.moneyChanged, checkpoint is null ? imported!"dmangos.world.data.database".InstanceChestRecord.init
             : checkpoint(), award, corpse: corpseCheckpoint is null
                 ? imported!"dmangos.world.data.database".InstanceCorpseRecord.init : corpseCheckpoint(),
             pocket: pocketCheckpoint is null ? imported!"dmangos.world.data.database".PickpocketRecord.init : pocketCheckpoint());
@@ -950,7 +952,7 @@ package(dmangos.world):
     public void receiveMoney(uint copper)
     {
         me.state.receive(Copper(copper));
-        me.flushInventory(true);
+        me.flushInventory(Yes.moneyChanged);
     }
 
     /// 2.4.3: the player passes on every roll, for this session (the cores' `m_PassOnGroupLoot`).
@@ -1013,7 +1015,7 @@ package(dmangos.world):
 
         loot.fill(template_, env.worldData.loot, env.worldData.items, me.map.random, &meets, &allowed);
         foreach (it; loot.items)
-            storeLoot(it.itemId, it.count, it.randomPropertyId, true);
+            storeLoot(it.itemId, it.count, it.randomPropertyId, Yes.sendError);
     }
 
     /// See `Looter.lootWindow`: the player starts looting (`UNIT_FLAG_LOOTING`), or stops.
@@ -1684,7 +1686,7 @@ unittest
     context.worldData.loot.item.add(itemJerky, lootRow(itemSword, 100, 0, 1, 1, 0)); // the "clam" holds a sword
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     auto me = cast(Player) anduin.session.state;
-    anduin.session.character.storeLoot(itemJerky, 1, 0, false);
+    anduin.session.character.storeLoot(itemJerky, 1, 0, No.sendError);
     anduin.read();
     Item clam;
     foreach (item; me.inventory.all())

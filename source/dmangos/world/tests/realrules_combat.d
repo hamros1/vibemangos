@@ -7,6 +7,8 @@
  */
 module dmangos.world.tests.realrules_combat;
 
+import std.typecons : Flag, No, Yes;
+
 version (unittest):
 
 import core.time : msecs, seconds;
@@ -139,7 +141,7 @@ unittest
     int[3] values;
     foreach (i; 0 .. 3)
         values[i] = effectValue(*song, i, 60, 0);
-    me.auras.add(makeAura(song, me.state.guid, 60, 3_600_000, true, values));
+    me.auras.add(makeAura(song, me.state.guid, 60, 3_600_000, Yes.positive, values));
     assert(me.state.auras.find(15366) !is null, "Songflower Serenade on");
     me.state.movement.position.orientation = 0;
     auto rag = spawnNear(w, who, 1840);

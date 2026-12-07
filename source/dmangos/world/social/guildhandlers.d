@@ -8,6 +8,8 @@
  */
 module dmangos.world.social.guildhandlers;
 
+import std.typecons : Flag, No, Yes;
+
 
 import dmangos.world.core.money : Copper;
 
@@ -1126,7 +1128,7 @@ final class Guilding
         if (!me.state.canAfford(Copper(tabardCost)))
             return emblemResult(notEnoughMoney);
         me.state.pay(Copper(tabardCost));
-        me.flushInventory(true);
+        me.flushInventory(Yes.moneyChanged);
         g.emblem = emblem;
         env.worldDatabase.saveGuild(g.record);
         emblemResult(success);

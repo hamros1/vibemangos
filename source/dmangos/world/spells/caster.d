@@ -9,6 +9,8 @@
  */
 module dmangos.world.spells.caster;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.world.spells.auras : AuraSet;
 import dmangos.world.character : Character;
 import dmangos.world.combat : Fighter;
@@ -175,7 +177,7 @@ struct Caster
         final switch (kind)
         {
         case UnitKind.none: return;
-        case UnitKind.player: return map.sendToWatchers(character, opcode, body_, true);
+        case UnitKind.player: return map.sendToWatchers(character, opcode, body_, Yes.includeSelf);
         case UnitKind.creature: return map.sendToObservers(creature.guid, opcode, body_);
         }
     }

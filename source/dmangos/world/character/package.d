@@ -15,6 +15,8 @@
  */
 module dmangos.world.character;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.world.spells.ids;
 
 import dmangos.world.combat.honor : Honor;
@@ -207,7 +209,7 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
     Looting looting; /// loot windows, rolls, kill rewards and items stored from loot (`dmangos.world.character.loothandlers`)
 
     // `Looter`: what loot asks of the player, done by its looting part.
-    uint storeLoot(uint item, uint count, int randomPropertyId, bool sendError)
+    uint storeLoot(uint item, uint count, int randomPropertyId, Flag!"sendError" sendError)
     {
         return looting.storeLoot(item, count, randomPropertyId, sendError);
     }
@@ -335,7 +337,7 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
         reputations = new Reputations(this, context);
         achievements = new imported!"dmangos.world.character.achievements".Achievements(env, () => state,
             (imported!"dmangos.protocol.packet".Packet p) => deliver(p),
-            (imported!"dmangos.protocol.packet".Packet p) { if (map !is null) map.sendToWatchers(this, p, true); },
+            (imported!"dmangos.protocol.packet".Packet p) { if (map !is null) map.sendToWatchers(this, p, Yes.includeSelf); },
             &achievementReward);
         auctioneer = new Auctioneer(this, context, context.postOffice, context, &ids.nextMailId);
         mailbox = new Mailbox(this, context, context.postOffice, &ids.nextMailId);
@@ -1037,7 +1039,7 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
         {
             const school = spells.channelSpell.casting.school;
             stopped = spells.channelSpell.id;
-            spells.endChannel(true);
+            spells.endChannel(Yes.cancelled);
             spells.lockOutSchool(school, lockMs);
         }
         return stopped;
@@ -1211,7 +1213,7 @@ private:
 
     /// The selected player on this map, oneself if nothing is selected; null (with an error message if
     /// `showError`) if the selection is not a player here.
-    package(dmangos.world) Character selectedCharacter(bool showError)
+    package(dmangos.world) Character selectedCharacter(Flag!"showError" showError)
     {
         const guid = state.values.get!UNIT_FIELD_TARGET;
         if (guid == 0)
@@ -1227,7 +1229,7 @@ private:
     }
 
     /// The selected creature, or null (with an error message if `showError`).
-    package(dmangos.world) Creature selectedCreature(bool showError)
+    package(dmangos.world) Creature selectedCreature(Flag!"showError" showError)
     {
         const guid = state.values.get!UNIT_FIELD_TARGET;
         Creature creature;
@@ -1249,9 +1251,9 @@ private:
      * update carries it all: new and changed items, then the player's fields that point at them, then
      * the items gone.
      */
-    package(dmangos.world) void flushInventory(bool moneyChanged = false,
+    package(dmangos.world) void flushInventory(Flag!"moneyChanged" moneyChanged = No.moneyChanged,
         const imported!"dmangos.world.data.database".InstanceChestRecord chest = imported!"dmangos.world.data.database".InstanceChestRecord.init,
-        const imported!"dmangos.world.data.database".LootAwardKey award = imported!"dmangos.world.data.database".LootAwardKey.init, bool alreadySaved = false,
+        const imported!"dmangos.world.data.database".LootAwardKey award = imported!"dmangos.world.data.database".LootAwardKey.init, Flag!"alreadySaved" alreadySaved = No.alreadySaved,
         const imported!"dmangos.world.data.database".InstanceCorpseRecord corpse = imported!"dmangos.world.data.database".InstanceCorpseRecord.init,
         const imported!"dmangos.world.data.database".PickpocketRecord pocket = imported!"dmangos.world.data.database".PickpocketRecord.init)
     {
@@ -1956,7 +1958,7 @@ unittest
     context.worldData.spells.byId[soulstone] = testSpell(soulstone, 6, ImplicitTarget.caster, 0);
     context.worldData.spells.edit(soulstone).casting.applyAuraName[0] = AuraType.dummy;
     context.worldData.spells.byId[rise] = testSpell(rise, 94, ImplicitTarget.caster, 20);
-    anduin.session.character.auras.add(makeAura(soulstone in context.worldData.spells.byId, me.guid, 1, -1, true, [0, 0, 0]));
+    anduin.session.character.auras.add(makeAura(soulstone in context.worldData.spells.byId, me.guid, 1, -1, Yes.positive, [0, 0, 0]));
 
     anduin.session.character.sufferDamage(UnitRef.init, 1_000_000, Blow.spell());
     assert(me.deathState != DeathState.alive && me.values.get!PLAYER_SELF_RES_SPELL == rise, "offered its way back");

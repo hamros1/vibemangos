@@ -6,6 +6,8 @@
  */
 module dmangos.world.session.scripthost;
 
+import std.typecons : Flag, No, Yes;
+
 /// See the module documentation.
 final class ScriptHooks
 {
@@ -345,7 +347,7 @@ final class ScriptHooks
         {
             if (auto other = sessionHere(who))
             {
-                other.pvp.updatePvP(true);
+                other.pvp.updatePvP(Yes.state);
                 other.flushPlayerChanges();
             }
         }
@@ -479,7 +481,7 @@ final class ScriptHooks
             return result == SpellCastResult.ok ? ActionResult.ok : ActionResult.notAllowed;
         }
         if (auto creature = me.map.creatureAt(caster.guid))
-            return creature.ai.castFor(me.map, spellId, target.guid, triggered);
+            return creature.ai.castFor(me.map, spellId, target.guid, triggered ? Yes.triggered : No.triggered);
         return ActionResult.notHere;
     }
 
@@ -502,7 +504,7 @@ final class ScriptHooks
             me.state.values.setHealth(amount >= health ? 0 : health - amount);
             me.flushPlayerChanges();
             if (amount >= health)
-                me.death.playerDied(false);
+                me.death.playerDied(No.byCreature);
             return ActionResult.ok;
         }
         if (auto other = sessionHere(target))
@@ -537,7 +539,7 @@ final class ScriptHooks
         who.state.modifyPower(cast(Power) power, amount);
         if (amount > 0)
             me.map.sendToWatchers(me, energizeLog(target.guid, me.state.guid, hostSpellId(),
-                cast(Power) power, amount), true);
+                cast(Power) power, amount), Yes.includeSelf);
         who.flushPlayerChanges();
         return ActionResult.ok;
     }

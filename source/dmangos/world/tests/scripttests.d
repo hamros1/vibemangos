@@ -5,6 +5,8 @@
  */
 module dmangos.world.tests.scripttests;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.world.spells.ids;
 
 version (unittest):
@@ -615,7 +617,7 @@ unittest
     victim.values.setHealth(10_000u);
 
     // Rank 1's 7 a tick, as spell_template has it: the half points the first ticks lose come back at the last.
-    auto aura = makeAura((980 in context.worldData.spells.byId), warlock.session.state.guid, 10, 24_000, false, [7, 0, 0]);
+    auto aura = makeAura((980 in context.worldData.spells.byId), warlock.session.state.guid, 10, 24_000, No.positive, [7, 0, 0]);
     uint[] dealt;
     foreach (tick; 1 .. 13)
     {
@@ -698,7 +700,7 @@ unittest
     auto human = humanClient.session.character;
     human.state.values.setMaxHealth(7u);
     human.state.values.setHealth(7u);
-    human.auras.add(makeAura(pvpOwner.worldData.spells.spell(agonyId), guid, 20, duration, false, [7, 0, 0]));
+    human.auras.add(makeAura(pvpOwner.worldData.spells.spell(agonyId), guid, 20, duration, No.positive, [7, 0, 0]));
     KillShare[] shares;
     source.cluster.killShareElsewhere = (ushort node, const ref KillShare share) {
         assert(node == 2 && share.target == guid);
@@ -772,7 +774,7 @@ unittest
     proc.casting.procCharges = 2;
     proc.triggerSpell[0] = procBuff;
     destination.worldData.spells.byId[procAura] = proc;
-    auto procEffect = makeAura(destination.worldData.spells.spell(procAura), guid, 20, -1, true, [0, 0, 0]);
+    auto procEffect = makeAura(destination.worldData.spells.spell(procAura), guid, 20, -1, Yes.positive, [0, 0, 0]);
     moved.auras.add(procEffect);
     moved.state.values.setMaxHealth(100u);
     moved.state.values.setHealth(50u);
@@ -788,8 +790,8 @@ unittest
     destination.map(map.id).replicaCreated(1, cellKeyAt(drained.position.x, drained.position.y), drained.guid,
         encodeState(drained, 0));
     bool isNew;
-    drained.receiveAura(makeAura(source.worldData.spells.spell(leechLife), guid, 20, period, false, [20, 0, 0]), map, isNew);
-    drained.receiveAura(makeAura(source.worldData.spells.spell(leechMana), guid, 20, period, false, [12, 0, 0]), map, isNew);
+    drained.receiveAura(makeAura(source.worldData.spells.spell(leechLife), guid, 20, period, No.positive, [20, 0, 0]), map, isNew);
+    drained.receiveAura(makeAura(source.worldData.spells.spell(leechMana), guid, 20, period, No.positive, [12, 0, 0]), map, isNew);
     PeriodicResult[] ticks;
     source.cluster.sendPeriodicResult = (ushort node, const ref PeriodicResult tick) {
         assert(node == 2);
@@ -849,7 +851,7 @@ unittest
     defend.casting.procFlags = ProcFlag.takeHarmfulPeriodic;
     source.worldData.spells.byId[procBuff] = buff;
     source.worldData.spells.byId[procAura] = defend;
-    auto victimProc = makeAura(source.worldData.spells.spell(procAura), drained.guid, 20, -1, true, [0, 0, 0]);
+    auto victimProc = makeAura(source.worldData.spells.spell(procAura), drained.guid, 20, -1, Yes.positive, [0, 0, 0]);
     drained.receiveAura(victimProc, map, isNew);
     drained.ai.bind(map);
     const casterCell = cellKeyAt(moved.state.position.x, moved.state.position.y);
@@ -870,7 +872,7 @@ unittest
     destination.remoteSpells.periodicResultArrived(1, ticks[2]);
     destination.remoteSpells.periodicResultArrived(1, ticks[2]);
     assert(moved.state.values.health == 70);
-    moved.spells.endChannel(true);
+    moved.spells.endChannel(Yes.cancelled);
     assert(drained.auras.find(channelled) is null);
     map.replicaCreated(2, casterCell, guid, encodePlayerState(moved.state, 0));
     drained.updateAuras(map, period);
@@ -1522,7 +1524,7 @@ unittest
         return n;
     }
     const before = trainers();
-    assert(caller.ai.castFor(map, 99_001, hero.session.state.guid, true) == ActionResult.ok);
+    assert(caller.ai.castFor(map, 99_001, hero.session.state.guid, Yes.triggered) == ActionResult.ok);
     assert(trainers() == before + 1, "the event's script ran");
 }
 
@@ -1557,7 +1559,7 @@ unittest
     }
     const before = trainers();
     bool isNew;
-    marked.auras.apply(makeAura(99_002 in context.worldData.spells.byId, 7, 10, 100, false, [0, 0, 0]), marked.values, isNew);
+    marked.auras.apply(makeAura(99_002 in context.worldData.spells.byId, 7, 10, 100, No.positive, [0, 0, 0]), marked.values, isNew);
     marked.updateAuras(map, 50);
     assert(trainers() == before, "still on");
     marked.updateAuras(map, 100);
@@ -1680,9 +1682,9 @@ unittest
     auto session = client.session.character;
     client.session.gatewayHome = SimulationOwner(4, 1);
     const sapphiron = 0xF130_0000_0000_0100UL | (ulong(15_989) << 24);
-    session.auras.add(makeAura(context.worldData.spells.spell(Sapphiron.icebolt), sapphiron, 63, 25_000, false, [0, 0, 0]));
-    session.auras.add(makeAura(context.worldData.spells.spell(Sapphiron.iceboltImmunity), 7, 60, 27_000, true, [127, 0, 0]));
-    session.auras.add(makeAura(context.worldData.spells.spell(Sapphiron.lifeDrain), sapphiron, 63, 12_000, false, [100, 0, 0]));
+    session.auras.add(makeAura(context.worldData.spells.spell(Sapphiron.icebolt), sapphiron, 63, 25_000, No.positive, [0, 0, 0]));
+    session.auras.add(makeAura(context.worldData.spells.spell(Sapphiron.iceboltImmunity), 7, 60, 27_000, Yes.positive, [127, 0, 0]));
+    session.auras.add(makeAura(context.worldData.spells.spell(Sapphiron.lifeDrain), sapphiron, 63, 12_000, No.positive, [100, 0, 0]));
     assert(db.loadPlayerSummons(7).length, "the freeze was not checkpointed as it came");
     const saved = session.auras.encounterAuraRecoveryState();
     foreach (spell; [Sapphiron.icebolt, Sapphiron.iceboltImmunity, Sapphiron.lifeDrain])
@@ -1729,8 +1731,8 @@ unittest
     auto session = client.session.character;
     client.session.gatewayHome = SimulationOwner(4, 1);
     const kelthuzad = 0xF130_0000_0000_0100UL | (ulong(15_990) << 24);
-    session.auras.add(makeAura(context.worldData.spells.spell(Kelthuzad.frostBlast), kelthuzad, 63, 4_000, false, [0, 0, 0]));
-    session.auras.add(makeAura(context.worldData.spells.spell(Kelthuzad.manaDetonation), kelthuzad, 63, 5_000, false,
+    session.auras.add(makeAura(context.worldData.spells.spell(Kelthuzad.frostBlast), kelthuzad, 63, 4_000, No.positive, [0, 0, 0]));
+    session.auras.add(makeAura(context.worldData.spells.spell(Kelthuzad.manaDetonation), kelthuzad, 63, 5_000, No.positive,
         [0, 0, 0]));
     assert(db.loadPlayerSummons(7).length, "the blast was not checkpointed as it came");
     const saved = session.auras.encounterAuraRecoveryState();
@@ -1775,7 +1777,7 @@ unittest
     client.session.gatewayHome = SimulationOwner(4, 1);
     const thane = 0xF130_0000_0000_0100UL | (ulong(16_064) << 24);
     foreach (_; 0 .. 3)
-        session.auras.add(makeAura(context.worldData.spells.spell(markOfKorthazz), thane, 63, 75_000, false, [0, 0, 0]));
+        session.auras.add(makeAura(context.worldData.spells.spell(markOfKorthazz), thane, 63, 75_000, No.positive, [0, 0, 0]));
     assert(session.state.auras.find(markOfKorthazz).stacks == 3);
     assert(db.loadPlayerSummons(7).length, "the mark was not checkpointed as it stacked");
     const saved = session.auras.encounterAuraRecoveryState();

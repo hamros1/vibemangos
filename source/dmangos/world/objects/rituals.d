@@ -18,6 +18,8 @@
  */
 module dmangos.world.objects.rituals;
 
+import std.typecons : Flag, No, Yes;
+
 /// `MAX_PLAYER_SUMMON_DELAY`: how long a summons may be accepted, in seconds.
 enum uint summonAcceptSeconds = 2 * 60;
 
@@ -348,7 +350,7 @@ final class Rituals
         if (go.ritualUsers.length >= r.participants)
             completeRitual(go, r, owner);
         else if (owner !is null)
-            owner.pets.checkpointSummons(true);
+            owner.pets.checkpointSummons(Yes.immediate);
     }
 
     private void pruneRitualChannels(GameObject go)
@@ -389,7 +391,7 @@ final class Rituals
             if (auto user = players.onlinePlayer(guid))
             {
                 if (user.map is me.map && user.rituals.channelsRitualAt(go.guid))
-                    user.spells.endChannel(false);
+                    user.spells.endChannel(No.cancelled);
             }
             else if (owner !is null)
                 owner.rituals.sendRitualAction(PartySummon.Action.finishRitual, guid, go.guid);
@@ -442,7 +444,7 @@ final class Rituals
         if (offer.action == PartySummon.Action.finishRitual)
         {
             if (offer.portal && me.map.id == offer.map && me.map.instanceId == offer.instance && channelsRitualAt(offer.portal))
-                me.spells.endChannel(false);
+                me.spells.endChannel(No.cancelled);
             return;
         }
         enum uint evilTwin = 23445;

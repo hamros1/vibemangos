@@ -9,6 +9,8 @@
  */
 module dmangos.world.creatures.ai;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.protocol.combat : attackStartPacket, attackStopPacket, attackerStateUpdate;
 import dmangos.world.core.map : Map;
 
@@ -360,7 +362,7 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
     private void reportDamage(ulong attacker, uint damage)
     {
         if (damage && channelSpell !is null && (channelSpell.casting.channelInterruptFlags & 0x02))
-            finishCreatureChannel(true);
+            finishCreatureChannel(Yes.cancelled);
         if (damage)
             triggerCombatTimer();
         if (behaviour)
@@ -1268,7 +1270,7 @@ private:
         }
         if (!underwater)
         {
-            const ground = map.groundHeight(x, y, other.position.z + 2, false);
+            const ground = map.groundHeight(x, y, other.position.z + 2, No.swim);
             if (ground > -100_000)
                 destination.z = ground;
         }

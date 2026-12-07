@@ -24,6 +24,8 @@
  */
 module dmangos.world.creatures.petauras;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.world.data.clientdata : ClientData;
 
 /// The passive spells of a family's pets (`CreatureFamily.dbc`'s skill lines, the spells `SkillLineAbility.dbc` has a
@@ -190,7 +192,7 @@ final class PetAuras
                 values[j] = effectMod(spell, j, effectValue(*spell, j, level, uniform01(me.map.random)), pet);
         const ms = duration(*spell, env.clientData, level);
         bool isNew;
-        auto aura = pet.auras.apply(makeAura(spell, pet.guid, level, ms, true, values), pet.values, isNew);
+        auto aura = pet.auras.apply(makeAura(spell, pet.guid, level, ms, Yes.positive, values), pet.values, isNew);
         if (me.map.findObject(pet.guid) is pet) // (not while it is being made)
             me.map.flushObjectChanges(pet);
         return aura;
@@ -304,7 +306,7 @@ final class PetAuras
                             continue;
                         me.auras.removeAura(had); // its amounts changed (its owner's talents)
                     }
-                    auto copy = makeAura(source.spell, pet.guid, source.casterLevel, -1, true, source.amount);
+                    auto copy = makeAura(source.spell, pet.guid, source.casterLevel, -1, Yes.positive, source.amount);
                     copy.effects &= areaEffects(source.spell);
                     me.auras.add(copy);
                 }
@@ -332,7 +334,7 @@ final class PetAuras
                             continue;
                         pet.loseAura(had, me.map);
                     }
-                    auto copy = makeAura(source.spell, me.state.guid, source.casterLevel, -1, true, source.amount);
+                    auto copy = makeAura(source.spell, me.state.guid, source.casterLevel, -1, Yes.positive, source.amount);
                     copy.effects &= areaEffects(source.spell);
                     bool isNew;
                     pet.auras.apply(copy, pet.values, isNew);

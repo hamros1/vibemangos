@@ -5,6 +5,8 @@
  */
 module dmangos.world.tests.classspelltests;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.world.spells.ids;
 
 version (unittest):
@@ -421,7 +423,7 @@ unittest
     auto stun = a.spell(90101, SpellEffect.applyAura, ImplicitTarget.enemy);
     a.auraEffect(stun, 0, AuraType.modStun, ImplicitTarget.enemy);
     bool isNew;
-    a.foe.auras.apply(makeAura(stun, a.player.guid, 60, -1, false, [0, 0, 0]), a.foe.values, isNew);
+    a.foe.auras.apply(makeAura(stun, a.player.guid, 60, -1, No.positive, [0, 0, 0]), a.foe.values, isNew);
     import std.format : format; const j = judged(); assert(j.canFind!(d => d == 93 || d == 186), format!"whole against a stunned target (a crit twice): %s"(j));
 }
 
@@ -576,7 +578,7 @@ unittest
     improved.itemType[0] = 0x40000;
     improved.casting.spellFamilyName = 5;
     improved.attributes |= 0x40; // passive
-    a.me.auras.add(makeAura(improved, a.player.guid, 60, -1, true, [10, 0, 0]));
+    a.me.auras.add(makeAura(improved, a.player.guid, 60, -1, Yes.positive, [10, 0, 0]));
     a.tick(1600);
     a.cast_(1454);
     assert(a.player.values.power(Power.mana) == 20 + 22, "a tenth more");
@@ -604,8 +606,8 @@ unittest
         casting.school = 2;
     auto sure = a.spell(90100, SpellEffect.applyAura, ImplicitTarget.caster); // every spell crits
     a.auraEffect(sure, 0, AuraType.modSpellCritChance, ImplicitTarget.caster, 100);
-    a.me.auras.add(makeAura(ignite, a.player.guid, 60, -1, true, [0, 0, 0]));
-    a.me.auras.add(makeAura(sure, a.player.guid, 60, -1, true, [100, 0, 0]));
+    a.me.auras.add(makeAura(ignite, a.player.guid, 60, -1, Yes.positive, [0, 0, 0]));
+    a.me.auras.add(makeAura(sure, a.player.guid, 60, -1, Yes.positive, [100, 0, 0]));
     foreach (attempt; 0 .. 30)
     {
         a.tick(2000);
@@ -946,7 +948,7 @@ unittest
         casting.spellFamilyName = 3;
         casting.spellFamilyFlags = 0x1;
     }
-    a.me.auras.add(makeAura(frostbite, a.player.guid, 60, -1, true, [100, 0, 0]));
+    a.me.auras.add(makeAura(frostbite, a.player.guid, 60, -1, Yes.positive, [100, 0, 0]));
     foreach (attempt; 0 .. 10)
     {
         a.tick(2000);
@@ -1036,8 +1038,8 @@ unittest
         miscValue[0] = Power.mana;
     auto sure = a.spell(90100, SpellEffect.applyAura, ImplicitTarget.caster);
     a.auraEffect(sure, 0, AuraType.modSpellCritChance, ImplicitTarget.caster, 100);
-    a.me.auras.add(makeAura(illumination, a.player.guid, 60, -1, true, [0, 0, 0]));
-    a.me.auras.add(makeAura(sure, a.player.guid, 60, -1, true, [100, 0, 0]));
+    a.me.auras.add(makeAura(illumination, a.player.guid, 60, -1, Yes.positive, [0, 0, 0]));
+    a.me.auras.add(makeAura(sure, a.player.guid, 60, -1, Yes.positive, [100, 0, 0]));
     a.tick(2000);
     a.player.values.setMaxPower(Power.mana, 1000u);
     a.player.values.setPower(Power.mana, 500u);
@@ -1236,7 +1238,7 @@ unittest
     assert(struck() == 2, "of the weapon's own damage");
     auto power = a.spell(90102, SpellEffect.applyAura, ImplicitTarget.caster); // 100 holy spell power
     a.auraEffect(power, 0, AuraType.modDamageDone, ImplicitTarget.caster, 100, 2);
-    a.me.auras.add(makeAura(power, a.player.guid, 60, -1, true, [100, 0, 0]));
+    a.me.auras.add(makeAura(power, a.player.guid, 60, -1, Yes.positive, [100, 0, 0]));
     // Blizzard's coefficient of rank 1's damage (25742): 0.029, 0.1 less the level 1 penalty; 100 power, 2 more.
     imported!"dmangos.world.data.clientdata".SpellCoefficient[3] row;
     row[0] = imported!"dmangos.world.data.clientdata".SpellCoefficient(true, SpellEffect.schoolDamage, 0, 0.029f);
@@ -1266,7 +1268,7 @@ unittest
     unstable.casting.stackAmount = 12;
     unstable.casting.durationIndex = 1;
     foreach (_; 0 .. 3)
-        a.me.auras.add(makeAura(unstable, a.player.guid, 60, 10_000, true, [17, 0, 0]));
+        a.me.auras.add(makeAura(unstable, a.player.guid, 60, 10_000, Yes.positive, [17, 0, 0]));
     assert(a.player.auras.find(24659).stacks == 3);
     a.cast_(1463);
     assert(a.player.auras.find(1463).amount[0] == 120, "no spell power");
@@ -1287,7 +1289,7 @@ unittest
         casting.spellFamilyFlags = 0x40;
     }
     foreach (_; 0 .. 3)
-        a.me.auras.add(makeAura(way, a.player.guid, 60, 10_000, true, [6, 0, 0]));
+        a.me.auras.add(makeAura(way, a.player.guid, 60, 10_000, Yes.positive, [6, 0, 0]));
     a.player.values.setMaxHealth(1000u);
     a.player.values.setHealth(500u);
     a.cast_(331);

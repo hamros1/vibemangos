@@ -17,6 +17,8 @@
  */
 module dmangos.world.spells.aurahandlers;
 
+import std.typecons : Flag, No, Yes;
+
 
 import dmangos.world.spells.ids;
 
@@ -217,7 +219,7 @@ package(dmangos.world):
         }
         if (aura is null)
         {
-            aura = makeAura(spell, renewal.source, renewal.level, -1, true, renewal.values);
+            aura = makeAura(spell, renewal.source, renewal.level, -1, Yes.positive, renewal.values);
             aura.effects = cast(ubyte) effects;
             add(aura);
         }
@@ -364,7 +366,7 @@ package(dmangos.world):
                     m.auras.receivedAreaAuras.remove(key);
                     if (m.state.auras.find(aura.spell.id) is null)
                     {
-                        auto granted = makeAura(aura.spell, src.guid, aura.casterLevel, -1, true, aura.amount);
+                        auto granted = makeAura(aura.spell, src.guid, aura.casterLevel, -1, Yes.positive, aura.amount);
                         granted.effects = cast(ubyte) effects;
                         m.auras.add(granted);
                     }
@@ -478,7 +480,7 @@ package(dmangos.world):
                 reply(hit[0], hit[1], 0, 1);
                 continue;
             }
-            me.map.sendToWatchers(me, damageShieldLog(me.state.guid, attacker.combatGuid, hit[0], hit[1]), true);
+            me.map.sendToWatchers(me, damageShieldLog(me.state.guid, attacker.combatGuid, hit[0], hit[1]), Yes.includeSelf);
             dealDamage(me.unit, attacker, hit[0], Blow.spell());
         }
     }
@@ -922,7 +924,7 @@ package(dmangos.world):
                 if (apply && me.spells.generic.active && me.spells.generic.spell.casting.preventionType == 1)
                     me.spells.interruptCast(SpellCastResult.interrupted);
                 if (apply && me.spells.channelSpell !is null && me.spells.channelSpell.casting.preventionType == 1)
-                    me.spells.endChannel(true);
+                    me.spells.endChannel(Yes.cancelled);
                 break;
             case AuraType.modPacify:
                 crowdControlChanged(apply, false);
@@ -1189,7 +1191,7 @@ package(dmangos.world):
         {
             me.spells.interruptCast(SpellCastResult.interrupted);
             if (me.spells.channelSpell !is null)
-                me.spells.endChannel(true);
+                me.spells.endChannel(Yes.cancelled);
         }
     }
 
@@ -1259,7 +1261,7 @@ package(dmangos.world):
     private void checkpointEncounterAura(const Aura aura)
     {
         if (!loadingSavedAuras && me.connection.gatewayHome.node && recoverableEncounterAura(aura.spell.id))
-            me.pets.checkpointSummons(true);
+            me.pets.checkpointSummons(Yes.immediate);
     }
 
     package(dmangos.world) const(ubyte)[] encounterAuraRecoveryState()
@@ -1330,7 +1332,7 @@ package(dmangos.world):
             if (recovered && recoverableEncounterAura(row.spell))
                 continue; // the gateway checkpoint also records dispels since the last periodic save
             auto aura = makeAura(spell, row.caster, me.state.level, row.maxDuration,
-                Aura.savedPositive(*spell, row.effectMask), row.amount);
+                Aura.savedPositive(*spell, row.effectMask) ? Yes.positive : No.positive, row.amount);
             ubyte groundEffects;
             foreach (i, effect; spell.effect)
                 if (effect == SpellEffect.persistentAreaAura && (row.effectMask & (1 << i)))
@@ -1452,7 +1454,7 @@ package(dmangos.world):
         }
         // A raid checkpoint can save this health before the next tick. Keep the remaining ticks with it.
         if (savedTick && me.state.alive)
-            me.pets.checkpointSummons(true);
+            me.pets.checkpointSummons(Yes.immediate);
         // Crowd control breaking early (`SPELL_ATTR_HEARTBEAT_RESIST`).
         foreach (aura; heartbeats)
         {
@@ -1485,7 +1487,7 @@ package(dmangos.world):
         {
             if (aura.maxDuration > 0 && aura.duration <= 0 && aura.has(AuraType.feignDeath) && me.effects.feigningDeath
                 && me.state.deathState == DeathState.alive)
-                return me.death.playerDied(false);
+                return me.death.playerDied(No.byCreature);
             removeAura(aura, true);
         }
         if (ticks.length || drink > 0)
@@ -1780,7 +1782,7 @@ package(dmangos.world):
     package(dmangos.world) void tellAround(ulong target, Opcode opcode, const(ubyte)[] body_)
     {
         if (target == me.state.guid)
-            return me.map.sendToWatchers(me, opcode, body_, true);
+            return me.map.sendToWatchers(me, opcode, body_, Yes.includeSelf);
         me.map.sendToObservers(target, opcode, body_);
         if (!me.map.seesObject(me.state.guid, target))
             me.deliver(opcode, body_);
@@ -1934,7 +1936,7 @@ unittest
         context.worldData.spells.edit(devotion).miscValue[0] = 1 << 1; // holy
         import dmangos.world.spells.auras : makeAura;
 
-        auto bonus = makeAura((devotion in context.worldData.spells.byId), me.guid, 60, -1, true, [30, 0, 0]);
+        auto bonus = makeAura((devotion in context.worldData.spells.byId), me.guid, 60, -1, Yes.positive, [30, 0, 0]);
         bonus.passive = true;
         anduin.session.character.auras.add(bonus);
         now += 2.seconds;
@@ -2030,7 +2032,7 @@ unittest
         byId.edit(manaShield).casting.multipleValue[0] = 2;
     }
     auto me = cast(Player) jaina.session.state;
-    session.auras.add(makeAura(shield in context.worldData.spells.byId, me.guid, 1, -1, true, [50, 0, 0]));
+    session.auras.add(makeAura(shield in context.worldData.spells.byId, me.guid, 1, -1, Yes.positive, [50, 0, 0]));
     uint damage = 30;
     assert(session.auras.absorbIncoming(4, damage) == 30 && damage == 0, "fire, all of it");
     damage = 30;
@@ -2038,7 +2040,7 @@ unittest
     assert(!me.auras.has(AuraType.schoolAbsorb), "used up: gone");
 
     // A mana shield: 2 mana a point; with 30 mana it takes 15.
-    session.auras.add(makeAura(manaShield in context.worldData.spells.byId, me.guid, 1, -1, true, [100, 0, 0]));
+    session.auras.add(makeAura(manaShield in context.worldData.spells.byId, me.guid, 1, -1, Yes.positive, [100, 0, 0]));
     me.values.setPower(0, 30u);
     damage = 40;
     assert(session.auras.absorbIncoming(0, damage) == 15 && damage == 25 && me.values.power(0) == 0);
@@ -2114,7 +2116,7 @@ unittest
     auto client = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     auto session = client.session.character;
     client.session.gatewayHome = SimulationOwner(4, 1);
-    auto aura = makeAura(context.worldData.spells.spell(blue), 123, 60, 600_000, false, [10, 0, 0]);
+    auto aura = makeAura(context.worldData.spells.spell(blue), 123, 60, 600_000, No.positive, [10, 0, 0]);
     assert(session.auras.add(aura) && db.loadPlayerSummons(7).length, "the newly applied debuff was checkpointed");
     session.auras.saveAuras();
     assert(db.loadAuras(7).length == 1);
@@ -2145,8 +2147,8 @@ unittest
     auto client = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     auto session = client.session.character;
     assert(session.state.phaseMask == 1, "the normal world's");
-    auto inSecond = makeAura(context.worldData.spells.spell(second), session.state.guid, 60, -1, true, [0, 0, 0]);
-    auto inThird = makeAura(context.worldData.spells.spell(third), session.state.guid, 60, -1, true, [0, 0, 0]);
+    auto inSecond = makeAura(context.worldData.spells.spell(second), session.state.guid, 60, -1, Yes.positive, [0, 0, 0]);
+    auto inThird = makeAura(context.worldData.spells.spell(third), session.state.guid, 60, -1, Yes.positive, [0, 0, 0]);
     assert(session.auras.add(inSecond) && session.state.phaseMask == 2, "the aura's phase only");
     assert(session.auras.add(inThird) && session.state.phaseMask == (2 | 4), "both auras' phases");
     session.auras.removeAura(inSecond);

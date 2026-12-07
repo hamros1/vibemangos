@@ -3,6 +3,8 @@
  */
 module dmangos.world.social.chathandlers;
 
+import std.typecons : Flag, No, Yes;
+
 final class Chat
 {
     import dmangos.protocol.chat : ClientEmote;
@@ -80,7 +82,7 @@ final class Chat
             return;
         me.auras.interrupt(AuraInterrupt.animCancels);
         const emote = imported!"dmangos.protocol.packet".packet(ServerEmote(request.emote, me.state.guid));
-        me.map.sendToWatchers(me, emote, true);
+        me.map.sendToWatchers(me, emote, Yes.includeSelf);
     }
 
     /**
@@ -414,7 +416,7 @@ final class Chat
                     me.flushPlayerChanges();
                 }
                 else
-                    me.map.sendToWatchers(me, imported!"dmangos.protocol.packet".packet(ServerEmote(emote, me.state.guid)), true);
+                    me.map.sendToWatchers(me, imported!"dmangos.protocol.packet".packet(ServerEmote(emote, me.state.guid)), Yes.includeSelf);
             }
 
         // "<player> waves at <target>." for everyone within the text emote range.

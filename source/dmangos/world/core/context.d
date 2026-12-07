@@ -14,6 +14,8 @@
  */
 module dmangos.world.core.context;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.cluster.protocol : PartyQuest;
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.cluster.services : ServiceHost, ServiceKind;
@@ -1470,7 +1472,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             if (trap.type == GameObjectType.trap && trap.owner)
                 if (auto session = onlinePlayer(trap.owner))
                     if (session.currentMap is map)
-                        session.pets.checkpointSummons(true, trap.guid);
+                        session.pets.checkpointSummons(Yes.immediate, trap.guid);
         objectGone(map, object);
     }
 
@@ -1651,7 +1653,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         if (owner)
             if (auto session = onlinePlayer(owner))
                 if (session.currentMap is map)
-                    session.pets.checkpointSummons(true, creature.guid);
+                    session.pets.checkpointSummons(Yes.immediate, creature.guid);
     }
 
     /// The script of dungeon copy `id`; null if it has none here.
@@ -3792,11 +3794,11 @@ unittest
     creature.values.setHealth(1u);
     object.useDoorOrButton(oldMap);
     bool added;
-    auto healAura = makeAura(oldOwner.spellInfo(heal), 7, 60, 1000, true, [10, 0, 0]);
+    auto healAura = makeAura(oldOwner.spellInfo(heal), 7, 60, 1000, Yes.positive, [10, 0, 0]);
     healAura.periodTimer[0] = 125;
     creature.receiveAura(healAura, oldMap, added);
     const normalRun = creature.speeds[MoveType.run];
-    creature.receiveAura(makeAura(oldOwner.spellInfo(slow), 8, 60, 750, false, [-50, 0, 0]), oldMap, added);
+    creature.receiveAura(makeAura(oldOwner.spellInfo(slow), 8, 60, 750, No.positive, [-50, 0, 0]), oldMap, added);
     creature.refreshAuraMovement(oldMap);
     assert(creature.speeds[MoveType.run] == normalRun * 0.5f);
 

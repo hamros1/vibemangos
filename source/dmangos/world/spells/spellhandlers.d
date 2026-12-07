@@ -17,6 +17,8 @@
  */
 module dmangos.world.spells.spellhandlers;
 
+import std.typecons : Flag, No, Yes;
+
 
 import dmangos.world.spells.ids;
 
@@ -1051,7 +1053,7 @@ package(dmangos.world):
             if (spell.casting.startRecoveryCategory == gcdCategory && spell.casting.startRecoveryTime)
                 gcdReadyAt = env.now() + globalCooldownMs(spell).msecs;
             me.map.sendToWatchers(me, spellStartPacket(me.state.guid, spell.id,
-                cast(uint) c.timer, targets, castCount, c.castItemGuid), true);
+                cast(uint) c.timer, targets, castCount, c.castItemGuid), Yes.includeSelf);
         }
         if (isNextMeleeSwingSpell(*spell))
         {
@@ -1061,7 +1063,7 @@ package(dmangos.world):
         if (c.timer <= 0)
             return go(c);
         generic = c;
-        me.pets.checkpointSummons(true);
+        me.pets.checkpointSummons(Yes.immediate);
         return SpellCastResult.ok;
     }
 
@@ -1117,7 +1119,7 @@ package(dmangos.world):
             }
             pendingHits = still;
             // A failed checkpoint holds only the landing back: the channel and the cast still count this tick.
-            if (due.length && !me.pets.checkpointSummons(true))
+            if (due.length && !me.pets.checkpointSummons(Yes.immediate))
             {
                 foreach (ref hit; due)
                     hit.left = 1000;
@@ -1171,7 +1173,7 @@ package(dmangos.world):
         if (channelSpell !is null)
             payChannelCost(channelElapsed);
         if (channelSpell !is null && (channelTimer -= channelElapsed) <= 0)
-            endChannel(false);
+            endChannel(No.cancelled);
         if (!generic.active)
             return;
         generic.timer -= cast(int) elapsed.total!"msecs";
@@ -1179,7 +1181,7 @@ package(dmangos.world):
             return;
         auto c = generic;
         generic.active = false;
-        if (!me.pets.checkpointSummons(true))
+        if (!me.pets.checkpointSummons(Yes.immediate))
         {
             generic = c;
             generic.timer = 1000;
@@ -1255,7 +1257,7 @@ package(dmangos.world):
             me.deliver(imported!"dmangos.protocol.spell".channelUpdate(me.state.guid, cast(uint) channelTimer));
         }
         else if (flags & channelDamage)
-            endChannel(true);
+            endChannel(Yes.cancelled);
     }
 
     /// The channel's auras on its target (and on the player) last `delay` milliseconds less, as it does.
@@ -1287,9 +1289,9 @@ package(dmangos.world):
             return;
         const id = generic.spell.id;
         generic.active = false;
-        me.pets.checkpointSummons(true);
+        me.pets.checkpointSummons(Yes.immediate);
         foreach (packet; spellFailurePackets(me.state.guid, id, reason))
-            me.map.sendToWatchers(me, packet, true);
+            me.map.sendToWatchers(me, packet, Yes.includeSelf);
         deliverCastResult(id, reason);
     }
 
@@ -1305,7 +1307,7 @@ package(dmangos.world):
         if (ms <= 0)
             return;
         if (channelSpell !is null)
-            endChannel(true);
+            endChannel(Yes.cancelled);
         channelSpell = spell;
         channelCreditPeer = 0;
         followingNamedCreature = remoteSpells.namedCreatureChannel(spell) != noEffect;
@@ -1323,7 +1325,7 @@ package(dmangos.world):
         me.rituals.ritualChannelOwner = me.rituals.currentRitualOwner();
         if ((bobber && bobber == channelTarget) || (persistentAreas.length && spell.hasEffect(SpellEffect.persistentAreaAura))
             || activeRecoveryChannelAura() !is null || me.rituals.ritualChannelOwner)
-            me.pets.checkpointSummons(true);
+            me.pets.checkpointSummons(Yes.immediate);
         showChannelStart();
         // Mind Vision (`SPELL_AURA_BIND_SIGHT`): the player sees through the channel's target while it lasts.
         import dmangos.world.spells.ids : AuraType;
@@ -1333,7 +1335,7 @@ package(dmangos.world):
                     && channelTarget != me.state.guid)
                 seeFrom(channelTarget);
         if (cameraChannel())
-            me.pets.checkpointSummons(true);
+            me.pets.checkpointSummons(Yes.immediate);
     }
 
     private void showChannelStart()
@@ -1394,7 +1396,7 @@ package(dmangos.world):
         {
             // Region handoffs briefly remove a replica before replacing it with the new owner's.
             if ((missingNamedChannelTarget += diff) >= 1000)
-                endChannel(true);
+                endChannel(Yes.cancelled);
             return;
         }
         missingNamedChannelTarget = 0;
@@ -1403,7 +1405,7 @@ package(dmangos.world):
             + target.fighter.combatReach;
         if (!target.alive || at.distanceSq(from) > reach * reach
             || !me.map.inLineOfSight(from, at))
-            return endChannel(true);
+            return endChannel(Yes.cancelled);
         const ushort peer = target.replica is null ? 0 : target.replica.owner;
         if (peer == namedChannelPeer)
             return;
@@ -1434,7 +1436,7 @@ package(dmangos.world):
                 const health = me.state.values.health;
                 if (health <= perSecond)
                 {
-                    endChannel(true);
+                    endChannel(Yes.cancelled);
                     break;
                 }
                 me.state.values.setHealth(health - perSecond);
@@ -1491,7 +1493,7 @@ package(dmangos.world):
      * The channel ends, at its time or cut short (`cancelled`: moving,
      * `CMSG_CANCEL_CHANNELLING`, another cast), when its auras on the target go with it.
      */
-    package(dmangos.world) void endChannel(bool cancelled)
+    package(dmangos.world) void endChannel(Flag!"cancelled" cancelled)
     {
         if (channelSpell is null)
             return;
@@ -1500,7 +1502,7 @@ package(dmangos.world):
         channelSpell = null;
         me.rituals.ritualChannelOwner = 0;
         if (checkpointedChannel)
-            me.pets.checkpointSummons(true);
+            me.pets.checkpointSummons(Yes.immediate);
         const canCredit = !followingNamedCreature || namedChannelConfirmed;
         followingNamedCreature = false;
         namedChannelConfirmed = false;
@@ -1546,7 +1548,7 @@ package(dmangos.world):
                     if (aura.caster == me.state.guid)
                         me.auras.removeAura(aura);
             foreach (packet; spellFailurePackets(me.state.guid, spell.id, SpellCastResult.interrupted))
-                me.map.sendToWatchers(me, packet, true);
+                me.map.sendToWatchers(me, packet, Yes.includeSelf);
         }
         if (bobber && !bobberLooted)
             removeBobber();
@@ -1566,7 +1568,7 @@ package(dmangos.world):
             const count = persistentAreas.length;
             endPersistentAreas(caster, persistentAreas, spell);
             if (count != persistentAreas.length)
-                me.pets.checkpointSummons(true);
+                me.pets.checkpointSummons(Yes.immediate);
         }
         // Far Sight, Eagle Eye, Mind Vision: the camera comes back, the spot goes.
         seeFrom(0);
@@ -1584,7 +1586,7 @@ package(dmangos.world):
     void handleCancelChanneling(const ClientSpellId request)
     {
         if (channelSpell !is null && channelSpell.id == request.id)
-            endChannel(true);
+            endChannel(Yes.cancelled);
     }
 
     /**
@@ -1697,7 +1699,7 @@ package(dmangos.world):
         if (!bobberLooted && bobberAge >= bobberGone)
         {
             me.deliver(imported!"dmangos.protocol.gameobject".fishNotHooked());
-            endChannel(false);
+            endChannel(No.cancelled);
         }
     }
 
@@ -1720,7 +1722,7 @@ package(dmangos.world):
         const count = persistentAreas.length;
         dmangos.world.spells.persistentareas.makePersistentArea(caster, persistentAreas, spell, i, targets, value);
         if (count != persistentAreas.length)
-            me.pets.checkpointSummons(true);
+            me.pets.checkpointSummons(Yes.immediate);
     }
 
 
@@ -1735,7 +1737,7 @@ package(dmangos.world):
         const count = persistentAreas.length;
         dmangos.world.spells.persistentareas.updatePersistentAreas(caster, persistentAreas, diff);
         if (count != persistentAreas.length)
-            me.pets.checkpointSummons(true);
+            me.pets.checkpointSummons(Yes.immediate);
     }
 
 
@@ -1775,7 +1777,7 @@ package(dmangos.world):
         bobber = 0;
         bobberLooted = false;
         if (!departing)
-            me.pets.checkpointSummons(true, removed);
+            me.pets.checkpointSummons(Yes.immediate, removed);
     }
 
     /**
@@ -1796,9 +1798,9 @@ package(dmangos.world):
         if (bobberAge < bobberBite)
         {
             me.deliver(imported!"dmangos.protocol.gameobject".fishNotHooked());
-            return endChannel(false);
+            return endChannel(No.cancelled);
         }
-        if (!me.pets.checkpointSummons(true, go.guid))
+        if (!me.pets.checkpointSummons(Yes.immediate, go.guid))
             return;
         bool allowsCatch(ulong guid, const LootItem item)
         {
@@ -1821,7 +1823,7 @@ package(dmangos.world):
             if (junk is null)
             {
                 me.deliver(imported!"dmangos.protocol.gameobject".fishEscaped());
-                return endChannel(false);
+                return endChannel(No.cancelled);
             }
             auto loot = me.objects.makeLoot(go);
             loot.fill(junk, env.worldData.loot, env.worldData.items, me.map.random, (uint c) => me.npcs.conditionMet(c),
@@ -1829,7 +1831,7 @@ package(dmangos.world):
             loot.lootedForAll = () { removeBobber(); };
             go.loot = loot;
             bobberLooted = true;
-            endChannel(false);
+            endChannel(No.cancelled);
             loot.showContentTo(me);
             return;
         }
@@ -1865,7 +1867,7 @@ package(dmangos.world):
             };
             hole.loot = fromHole;
             bobberLooted = true;
-            endChannel(false);
+            endChannel(No.cancelled);
             fromHole.showContentTo(me);
             return;
         }
@@ -1885,7 +1887,7 @@ package(dmangos.world):
         loot.lootedForAll = () { removeBobber(); };
         go.loot = loot;
         bobberLooted = true;
-        endChannel(false);
+        endChannel(No.cancelled);
         loot.showContentTo(me);
     }
 
@@ -1901,7 +1903,7 @@ package(dmangos.world):
             const flags = channelSpell.casting.channelInterruptFlags;
             if (((movementFlags & moving) && (flags & channelMove))
                 || ((movementFlags & (MovementFlags.turnLeft | MovementFlags.turnRight)) && (flags & channelTurn)))
-                endChannel(true);
+                endChannel(Yes.cancelled);
         }
         if (generic.active && (movementFlags & moving) && (generic.spell.casting.interruptFlags & interruptMovement))
             interruptCast(SpellCastResult.interrupted);
@@ -1918,14 +1920,14 @@ package(dmangos.world):
         me.auras.areaOnLeave();
         if (generic.active)
             interruptCast(SpellCastResult.interrupted);
-        endChannel(true);
+        endChannel(Yes.cancelled);
         endGroundCasts();
         me.effects.removeTraps();
         if (leavingMap && (remoteSpells.discardReplicaImpacts(me.state.guid) || pendingHits.length))
         {
             pendingHits = null;
             missileSpends = null;
-            me.pets.checkpointSummons(true);
+            me.pets.checkpointSummons(Yes.immediate);
         }
         nextSwing.active = false;
     }
@@ -1934,7 +1936,7 @@ package(dmangos.world):
     private void endGroundCasts()
     {
         if (channelSpell !is null && channelSpell.hasEffect(SpellEffect.persistentAreaAura))
-            endChannel(true);
+            endChannel(Yes.cancelled);
         if (persistentAreas.length)
         {
             import dmangos.world.spells.caster : Caster;
@@ -1942,7 +1944,7 @@ package(dmangos.world):
 
             auto caster = Caster.of(me);
             endPersistentAreas(caster, persistentAreas);
-            me.pets.checkpointSummons(true);
+            me.pets.checkpointSummons(Yes.immediate);
         }
     }
 
@@ -2353,7 +2355,7 @@ package(dmangos.world):
             readCameraRecovery(state, elapsed);
         if (generic.active)
             me.map.sendToWatchers(me, spellStartPacket(me.state.guid, generic.spell.id,
-                cast(uint) max(0, generic.timer), generic.targets), true);
+                cast(uint) max(0, generic.timer), generic.targets), Yes.includeSelf);
     }
 
     private void readCameraRecovery(ref ByteReader state, int elapsed)
@@ -3296,7 +3298,7 @@ package(dmangos.world):
                 if (!c.triggered)
                 {
                     foreach (packet; spellFailurePackets(me.state.guid, spell.id, result))
-                        me.map.sendToWatchers(me, packet, true);
+                        me.map.sendToWatchers(me, packet, Yes.includeSelf);
                     deliverCastResult(spell.id, result, spell);
                 }
                 return result;
@@ -3682,7 +3684,7 @@ package(dmangos.world):
                         if (!c.triggered)
                         {
                             foreach (packet; spellFailurePackets(me.state.guid, spell.id, SpellCastResult.error))
-                                me.map.sendToWatchers(me, packet, true);
+                                me.map.sendToWatchers(me, packet, Yes.includeSelf);
                             deliverCastResult(spell.id, SpellCastResult.error, spell);
                         }
                         return SpellCastResult.error;
@@ -3743,7 +3745,7 @@ package(dmangos.world):
                 displayTargets.dest = [objectDestination.x, objectDestination.y, objectDestination.z];
             }
             me.map.sendToWatchers(me, spellGoPacket(me.state.guid, spell.id, displayedResults, displayTargets,
-                c.castItemGuid, castCount), true);
+                c.castItemGuid, castCount), Yes.includeSelf);
             me.classRules.spellCastScript(spell, c.targets.unit ? c.targets.unit : me.state.guid); // `OnCast`
             // A hostile spell landed on another player (a duel, world PvP): what that ends (`HOSTILE_ACTION`).
             foreach (r; results)
@@ -3756,7 +3758,7 @@ package(dmangos.world):
                 if (r.miss != SpellMissInfo.none)
                 {
                     me.map.sendToWatchers(me, spellMissLog(spell.id, me.state.guid, r.guid, r.miss),
-                        true);
+                        Yes.includeSelf);
                     if (auto creature = cast(Creature) me.map.findObject(r.guid))
                         spellAttacked(creature, 0);
                     // A player too: "failed hostile spell hits count as attack made against target" (CMaNGOS's
@@ -3847,7 +3849,7 @@ package(dmangos.world):
                         namedCreature: true, channelled: true);
                     auto remote = RemoteAreaDamage(recipient.replica.owner, hit);
                     if (!sendRolledReplicaEffect(spell, c, remote))
-                        endChannel(true);
+                        endChannel(Yes.cancelled);
                 }
                 else if (recipient.creature !is null && channelSpell is spell)
                 {
@@ -3857,7 +3859,7 @@ package(dmangos.world):
                         namedChannelConfirmed = true;
                     }
                     else
-                        endChannel(true);
+                        endChannel(Yes.cancelled);
                 }
                 else if (drain !is null && channelSpell is spell)
                     castProcAtReplica(spell, drain, c.custom, true);
@@ -3901,7 +3903,7 @@ package(dmangos.world):
                             if (!first)
                                 first = u;
                         }
-                me.auras.procAuras(spellProcFlags(*spell, !harmful, false), first, ProcHit(spell, ProcEx.castEnd, 0, 0, harmful));
+                me.auras.procAuras(spellProcFlags(*spell, harmful ? No.positive : Yes.positive, No.victim), first, ProcHit(spell, ProcEx.castEnd, 0, 0, harmful));
             }
             // A missile's that change what it does where it lands (Elemental Mastery's crit) are spent as it lands; the
             // others (Presence of Mind's cast time) now.
@@ -3956,7 +3958,7 @@ package(dmangos.world):
             harmlessHitProcs(spell, landed);
             me.flushPlayerChanges();
             if (pendingHits.length > pendingBefore)
-                me.pets.checkpointSummons(true);
+                me.pets.checkpointSummons(Yes.immediate);
         }
     }
 
@@ -4228,7 +4230,7 @@ package(dmangos.world):
         {
             if (!creature.alive)
                 return;
-            me.map.sendToWatchers(me, killLog, true);
+            me.map.sendToWatchers(me, killLog, Yes.includeSelf);
             const given = me.petAuras.sacrificed(spell, creature); // Demonic Sacrifice (dmangos.world.creatures.petauras)
             spellAttacked(creature, creature.values.health);
             if (given)
@@ -4239,7 +4241,7 @@ package(dmangos.world):
         auto other = target == me.state.guid ? me : me.melee.playerOnMap(target);
         if (other is null || other.state.deathState != DeathState.alive)
             return;
-        me.map.sendToWatchers(me, killLog, true);
+        me.map.sendToWatchers(me, killLog, Yes.includeSelf);
         {
             import dmangos.world.combat.unit : Blow, dealDamage;
 
@@ -5368,7 +5370,7 @@ package(dmangos.world):
         uint total = damage > 0 ? cast(uint) damage : 0;
         const absorbed = victim.absorb(school, total);
         me.map.sendToWatchers(me, nonMeleeDamageLog(target: victim.combatGuid, attacker: me.state.guid,
-            spell.id, total, school, absorbed, 0, false, blocked, crit), true);
+            spell.id, total, school, absorbed, 0, false, blocked, crit), Yes.includeSelf);
         me.melee.enterCombatFor(me.melee.combatLinger);
         final switch (victim.kind)
         {
@@ -5406,7 +5408,7 @@ package(dmangos.world):
             auto victim = me.map.unit(guid);
             if (!victim || !victim.alive || !me.classRules.hostileTo(victim))
                 continue;
-            me.auras.procAuras(spellProcFlags(*spell, false, false), victim, ProcHit(spell, ProcEx.normalHit, 0, 0, false));
+            me.auras.procAuras(spellProcFlags(*spell, No.positive, No.victim), victim, ProcHit(spell, ProcEx.normalHit, 0, 0, false));
         }
     }
 
@@ -5419,7 +5421,7 @@ package(dmangos.world):
         if (!victim || !victim.alive)
             return;
         const hit = ProcHit(spell, crit ? ProcEx.criticalHit : ProcEx.normalHit, damage, hand, damage != 0);
-        const flags = spellProcFlags(*spell, false, false);
+        const flags = spellProcFlags(*spell, No.positive, No.victim);
         me.auras.procAuras(flags, victim, hit);
         if (victim.alive)
             me.classRules.victimAuraProcs(victim, flags, hit);
@@ -5444,7 +5446,7 @@ package(dmangos.world):
             auto other = target == me.state.guid ? me.unit : me.map.unit(target);
             if (target != me.state.guid && other && me.classRules.hostileTo(other))
                 continue; // a harmful one's: `harmlessHitProcs`
-            me.auras.procAuras(spellProcFlags(*spell, true, false), other, ProcHit(spell, ProcEx.normalHit, 0, 0, false));
+            me.auras.procAuras(spellProcFlags(*spell, Yes.positive, No.victim), other, ProcHit(spell, ProcEx.normalHit, 0, 0, false));
         }
     }
 
@@ -5751,7 +5753,7 @@ unittest
         targets[guid] = target;
     }
     auto protectedTarget = targets[9].session.character;
-    protectedTarget.auras.add(makeAura(protection in owner.worldData.spells.byId, 9, 20, -1, true, [-50, 0, 0]));
+    protectedTarget.auras.add(makeAura(protection in owner.worldData.spells.byId, 9, 20, -1, Yes.positive, [-50, 0, 0]));
     caster.read();
 
     AreaDamage[] requests, replies;
@@ -5780,7 +5782,7 @@ unittest
 
     targets[11].write(Opcode.CMSG_TOGGLE_PVP, [ubyte(0)]);
     targets[11].session.character.pvp.update(pvpFlagMs);
-    targets[12].session.character.auras.add(makeAura(shield in owner.worldData.spells.byId, 12, 20, -1, true, [0, 0, 0]));
+    targets[12].session.character.auras.add(makeAura(shield in owner.worldData.spells.byId, 12, 20, -1, Yes.positive, [0, 0, 0]));
     auto moving = cast(Player) targets[13].session.state;
     moving.movement.position = Position(center.x + 40, center.y, center.z);
     owner.map(0).relocated(targets[13].session.character);
@@ -5974,7 +5976,7 @@ unittest
             owner.map(0).relocated(second.session.character);
         }
         if (scenario == Scenario.immune)
-            third.session.character.auras.add(makeAura(shield in owner.worldData.spells.byId, 10, 40, -1, true, [0, 0, 0]));
+            third.session.character.auras.add(makeAura(shield in owner.worldData.spells.byId, 10, 40, -1, Yes.positive, [0, 0, 0]));
         foreach (ref hit; requests)
         {
             owner.remoteSpells.areaDamageArrived(1, hit);
@@ -6117,7 +6119,7 @@ unittest
         (cast(Player) alternate.session.state).values.setMaxHealth(100u);
         auto stranger = recipient(12, "Nazgrel", 9, 2, false);
         auto remoteStranger = recipient(13, "Rexxar", 17, 1, true);
-        second.session.character.auras.add(makeAura(reduced in owner.worldData.spells.byId, 9, 40, -1, false, [-50, 0, 0]));
+        second.session.character.auras.add(makeAura(reduced in owner.worldData.spells.byId, 9, 40, -1, No.positive, [-50, 0, 0]));
         caster.read();
 
         PartyHeal[] requests, replies;
@@ -6334,7 +6336,7 @@ unittest
     now += castMs.msecs;
     caster.session.update(castMs.msecs);
     assert(heals.length == 1 && healer.values.power(Power.mana) == mana - cost);
-    caster.session.character.auras.add(makeAura(healProc in origin.worldData.spells.byId, 7, 20, -1, true, [0, 0, 0]));
+    caster.session.character.auras.add(makeAura(healProc in origin.worldData.spells.byId, 7, 20, -1, Yes.positive, [0, 0, 0]));
     owner.remoteSpells.partyHealArrived(1, heals[0]);
     owner.remoteSpells.partyHealArrived(1, heals[0]);
     assert(receipts.length == 1 && healed.values.health == 100u);
@@ -6361,9 +6363,9 @@ unittest
         return peer == 1;
     };
     owner.cluster.killShareElsewhere = (ushort node, const ref KillShare share) { assert(node == 1); shares ~= share; };
-    caster.session.character.auras.add(makeAura(echo in origin.worldData.spells.byId, 7, 20, -1, true, [0, 0, 0]));
+    caster.session.character.auras.add(makeAura(echo in origin.worldData.spells.byId, 7, 20, -1, Yes.positive, [0, 0, 0]));
     bool added;
-    mob.receiveAura(makeAura(retaliation in owner.worldData.spells.byId, mob.guid, 20, -1, true, [0, 0, 0]),
+    mob.receiveAura(makeAura(retaliation in owner.worldData.spells.byId, mob.guid, 20, -1, Yes.positive, [0, 0, 0]),
         owner.map(0), added);
     ByteWriter attack;
     attack.put(blast);
@@ -6486,8 +6488,8 @@ unittest
             origin.map(0).replicaCreated(2, cellKeyAt(p.x, p.y), player.guid, encodePlayerState(player, 0));
         }
     }
-    caster.session.character.auras.add(makeAura(healerAura in origin.worldData.spells.byId, healer.guid, 1, -1, true, [50, 0, 0]));
-    remote.session.character.auras.add(makeAura(reduced in owner.worldData.spells.byId, other.guid, 1, -1, false, [-50, 0, 0]));
+    caster.session.character.auras.add(makeAura(healerAura in origin.worldData.spells.byId, healer.guid, 1, -1, Yes.positive, [50, 0, 0]));
+    remote.session.character.auras.add(makeAura(reduced in owner.worldData.spells.byId, other.guid, 1, -1, No.positive, [-50, 0, 0]));
     remote.write(Opcode.CMSG_TOGGLE_PVP, [ubyte(1)]);
     caster.read();
 
@@ -7371,7 +7373,7 @@ unittest
         context.worldData.spells.edit(fire).casting.school = 2;
         context.worldData.spells.edit(fire).casting.dmgClass = DamageClass.none;
         context.worldData.spells.edit(fire).attributesEx2 |= 0x20000000; // no crit
-        auto aura = makeAura((power in context.worldData.spells.byId), me.guid, 1, -1, true, [35, 0, 0]);
+        auto aura = makeAura((power in context.worldData.spells.byId), me.guid, 1, -1, Yes.positive, [35, 0, 0]);
         aura.passive = true;
         anduin.session.character.auras.add(aura);
         keeper.values.setLevel(me.values.level); // no resist from levels
@@ -7385,7 +7387,7 @@ unittest
         context.worldData.spells.edit(healing).casting.applyAuraName[0] = AuraType.modHealingDone;
         context.worldData.spells.byId[mend] = testSpell(mend, 10, ImplicitTarget.caster, 20);
         context.worldData.spells.edit(mend).attributesEx2 |= 0x20000000; // no crit
-        auto healAura = makeAura((healing in context.worldData.spells.byId), me.guid, 1, -1, true, [35, 0, 0]);
+        auto healAura = makeAura((healing in context.worldData.spells.byId), me.guid, 1, -1, Yes.positive, [35, 0, 0]);
         healAura.passive = true;
         anduin.session.character.auras.add(healAura);
         me.values.setMaxHealth(500u);
@@ -7421,7 +7423,7 @@ unittest
         context.worldData.spells.edit(smite).attributesEx2 |= 0x20000000; // no crit
         context.worldData.items.edit(itemSword).details.spells[0].id = smite;
         context.worldData.items.edit(itemSword).details.spells[0].trigger = 2; // chance on hit
-        anduin.session.character.storeLoot(itemSword, 1, 0, false);
+        anduin.session.character.storeLoot(itemSword, 1, 0, No.sendError);
         anduin.read();
         ubyte slot;
         foreach (s; ubyte(23) .. ubyte(39))
@@ -7642,7 +7644,7 @@ unittest
     mage.read();
     auto me = cast(Player) mage.session.state;
     bool isNew;
-    me.auras.apply(makeAura((29103 in context.worldData.spells.byId), me.guid, 10, -1, true, [-50, 0, 0]), me.values, isNew);
+    me.auras.apply(makeAura((29103 in context.worldData.spells.byId), me.guid, 10, -1, Yes.positive, [-50, 0, 0]), me.values, isNew);
     me.values.setMana(1000u);
     assert(mage.session.character.spells.castSpell((29101 in context.worldData.spells.byId), SpellTargets(TargetFlags.self, 0), false, 0)
         == SpellCastResult.ok);
@@ -7654,7 +7656,7 @@ unittest
 
     // With a charge (Clearcasting): spent by the first spell it changes, not by one it does not; then gone.
     me.auras.remove(me.auras.find(29103), me.values);
-    auto charged = makeAura((29103 in context.worldData.spells.byId), me.guid, 10, -1, true, [-50, 0, 0]);
+    auto charged = makeAura((29103 in context.worldData.spells.byId), me.guid, 10, -1, Yes.positive, [-50, 0, 0]);
     charged.charges = 1;
     me.auras.apply(charged, me.values, isNew);
     now += 2.seconds;
@@ -7732,14 +7734,14 @@ unittest
     d.damage = 5;
     d.outcome = MeleeHitOutcome.normal;
 
-    session.auras.add(makeAura(thorns in context.worldData.spells.byId, me.guid, 1, -1, true, [3, 0, 0]));
+    session.auras.add(makeAura(thorns in context.worldData.spells.byId, me.guid, 1, -1, Yes.positive, [3, 0, 0]));
     session.sufferDamage(attacker, 5, Blow.swing(d));
     assert(keeper.values.health == 497, "thorns");
     d.outcome = MeleeHitOutcome.miss;
     session.sufferDamage(attacker, 0, Blow.swing(d));
     assert(keeper.values.health == 497, "a miss: nothing");
 
-    session.auras.add(makeAura(shield in context.worldData.spells.byId, me.guid, 1, -1, true, [0, 0, 0]));
+    session.auras.add(makeAura(shield in context.worldData.spells.byId, me.guid, 1, -1, Yes.positive, [0, 0, 0]));
     d.outcome = MeleeHitOutcome.normal;
     session.sufferDamage(attacker, 5, Blow.swing(d));
     assert(keeper.values.health == 497 - 3 - 10, "thorns and the shield's bolt");
@@ -7759,7 +7761,7 @@ unittest
         casting.procFlags = 0x10000;
         casting.procChance = 100;
     }
-    session.auras.add(makeAura(echo in context.worldData.spells.byId, me.guid, 1, -1, true, [0, 0, 0]));
+    session.auras.add(makeAura(echo in context.worldData.spells.byId, me.guid, 1, -1, Yes.positive, [0, 0, 0]));
     const before = keeper.values.health;
     session.spells.castTriggeredAt(bolt, keeper.guid);
     assert(keeper.values.health == before - 20, "two bolts, not more");
@@ -7801,9 +7803,9 @@ unittest
         byId.edit(removeCurse).miscValue[0] = 2;
     }
     const(SpellInfo)* s(uint id) { return id in context.worldData.spells.byId; }
-    session.auras.add(makeAura(s(hex), 1, 1, -1, false, [1, 0, 0]));
-    session.auras.add(makeAura(s(blessing), me.guid, 1, -1, true, [1, 0, 0]));
-    session.auras.add(makeAura(s(curse), 1, 1, -1, false, [1, 0, 0]));
+    session.auras.add(makeAura(s(hex), 1, 1, -1, No.positive, [1, 0, 0]));
+    session.auras.add(makeAura(s(blessing), me.guid, 1, -1, Yes.positive, [1, 0, 0]));
+    session.auras.add(makeAura(s(curse), 1, 1, -1, No.positive, [1, 0, 0]));
     anduin.read();
     session.spells.dispelEffect(s(dispelMagic), 0, me.guid, 2);
     assert(me.auras.find(hex) is null && me.auras.find(blessing) !is null && me.auras.find(curse) !is null,
@@ -7814,8 +7816,8 @@ unittest
 
     // A creature it may attack: its harmful magic stays, its helpful magic is purged.
     auto keeper = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
-    keeper.auras.list ~= makeAura(s(hex), 1, 1, -1, false, [1, 0, 0]);
-    keeper.auras.list ~= makeAura(s(blessing), keeper.guid, 1, -1, true, [1, 0, 0]);
+    keeper.auras.list ~= makeAura(s(hex), 1, 1, -1, No.positive, [1, 0, 0]);
+    keeper.auras.list ~= makeAura(s(blessing), keeper.guid, 1, -1, Yes.positive, [1, 0, 0]);
     session.spells.dispelEffect(s(dispelMagic), 0, keeper.guid, 2);
     assert(keeper.auras.find(hex) !is null && keeper.auras.find(blessing) is null);
 }
@@ -7917,7 +7919,7 @@ unittest
         casting.procFlags = 0x40;
         casting.procChance = 100;
     }
-    session.auras.add(makeAura(hawk in context.worldData.spells.byId, me.guid, 1, -1, true, [0, 0, 0]));
+    session.auras.add(makeAura(hawk in context.worldData.spells.byId, me.guid, 1, -1, Yes.positive, [0, 0, 0]));
     session.spells.castSpell(shot in context.worldData.spells.byId, SpellTargets(TargetFlags.unit, keeper.guid), false, 0);
     session.spells.updateAutoRepeat(100.msecs);
     session.spells.updateAutoRepeat(2100.msecs); // the weapon's time, which a restart does not cut short
@@ -7969,8 +7971,8 @@ unittest
     import dmangos.world.core.defines : inventorySlotBag0;
     import dmangos.world.session.packets : ClientItemPos;
 
-    rexxar.session.character.storeLoot(itemBow, 1, 0, false);
-    rexxar.session.character.storeLoot(itemArrow, 20, 0, false);
+    rexxar.session.character.storeLoot(itemBow, 1, 0, No.sendError);
+    rexxar.session.character.storeLoot(itemArrow, 20, 0, No.sendError);
     rexxar.read();
     ubyte slot;
     foreach (s; ubyte(23) .. ubyte(39))
@@ -8181,8 +8183,8 @@ unittest
     auto session = thrall.session.character;
     auto me = cast(Player) session.state;
     me.spells ~= passive;
-    session.auras.add(makeAura(improved in context.worldData.spells.byId, me.guid, 1, -1, true, [-600_000, 0, 0]));
-    session.storeLoot(ankh, 2, 0, false);
+    session.auras.add(makeAura(improved in context.worldData.spells.byId, me.guid, 1, -1, Yes.positive, [-600_000, 0, 0]));
+    session.storeLoot(ankh, 2, 0, No.sendError);
     thrall.read();
 
     session.sufferDamage(UnitRef.init, 1_000_000, Blow.spell());
@@ -8318,7 +8320,7 @@ unittest
         byId.edit(fire).casting.dmgClass = DamageClass.none;
         byId.edit(fire).attributesEx2 |= 0x20000000; // no crit
     }
-    auto aura = makeAura((power in context.worldData.spells.byId), anduin.session.state.guid, 1, -1, true, [35, 0, 0]);
+    auto aura = makeAura((power in context.worldData.spells.byId), anduin.session.state.guid, 1, -1, Yes.positive, [35, 0, 0]);
     aura.passive = true;
     anduin.session.character.auras.add(aura);
     j.values.setMaxHealth(500u);
@@ -8443,7 +8445,7 @@ unittest
     rogue.read();
     auto me = cast(Player) rogue.session.state;
     bool isNew;
-    me.auras.apply(makeAura((1784 in context.worldData.spells.byId), me.guid, 10, -1, true, [0, 0, 0]), me.values, isNew);
+    me.auras.apply(makeAura((1784 in context.worldData.spells.byId), me.guid, 10, -1, Yes.positive, [0, 0, 0]), me.values, isNew);
     assert(rogue.session.character.spells.castSpell((921 in context.worldData.spells.byId), SpellTargets(TargetFlags.self, 0), false, 0)
         == SpellCastResult.ok);
     assert(me.auras.find(1784) !is null, "still stealthed");
@@ -8484,7 +8486,7 @@ unittest
     auto me = cast(Player) mage.session.state;
     assert(mage.session.character.spells.castSpell(spell, SpellTargets(TargetFlags.self, 0), false, 0) == SpellCastResult.ok);
     bool isNew;
-    auto aura = me.auras.apply(makeAura(spell, me.guid, 10, -1, true, [0, 0, 0]), me.values, isNew);
+    auto aura = me.auras.apply(makeAura(spell, me.guid, 10, -1, Yes.positive, [0, 0, 0]), me.values, isNew);
     now += 600.seconds;
     assert(!mage.session.character.spells.spellIsReady(12043), "held while its aura lasts");
     mage.read();
@@ -8524,7 +8526,7 @@ unittest
     auto mage = loggedIn(context, db, 7, "Jaina", Position(-8949.95f, -132.49f, 83.53f), AccountLevel.player);
     mage.read();
     auto session = mage.session.character;
-    session.auras.add(makeAura((29103 in context.worldData.spells.byId), 7, 10, -1, true, [-10, 0, 0]));
+    session.auras.add(makeAura((29103 in context.worldData.spells.byId), 7, 10, -1, Yes.positive, [-10, 0, 0]));
     ubyte[][] mods;
     foreach (p; mage.read())
         if (p.opcode == Opcode.SMSG_SET_PCT_SPELL_MODIFIER)
@@ -8609,10 +8611,10 @@ unittest
     auto keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
     assert(map.seesObject(7, keeper.guid));
     bool isNew;
-    keeper.auras.apply(makeAura((90071 in context.worldData.spells.byId), 0, 60, -1, true, [300, 0, 0]), keeper.values, isNew);
+    keeper.auras.apply(makeAura((90071 in context.worldData.spells.byId), 0, 60, -1, Yes.positive, [300, 0, 0]), keeper.values, isNew);
     map.refreshVisibility(session);
     assert(!map.seesObject(7, keeper.guid), "invisible: gone from the player's sight");
-    session.auras.add(makeAura((90072 in context.worldData.spells.byId), 7, 60, 60_000, true, [300, 0, 0]));
+    session.auras.add(makeAura((90072 in context.worldData.spells.byId), 7, 60, 60_000, Yes.positive, [300, 0, 0]));
     assert(map.seesObject(7, keeper.guid), "seen through it");
 }
 

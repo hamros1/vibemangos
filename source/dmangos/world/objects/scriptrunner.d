@@ -5,6 +5,8 @@
  */
 module dmangos.world.objects.scriptrunner;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType, GoLootState;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.events.wareffort : WarEffort, WarEffortHost;
@@ -202,7 +204,7 @@ final class ObjectScripts
                 return;
             foreach (who; map.near(go.position, range))
                 if (auto session = context.trapTarget(go, who))
-                    session.auras.add(makeAura(spell, go.guid, level, lasts, false, amounts));
+                    session.auras.add(makeAura(spell, go.guid, level, lasts, No.positive, amounts));
         }
 
         void hostDoor(bool open)
@@ -449,7 +451,7 @@ final class ObjectScripts
             import dmangos.world.spells.casting : SpellCastResult, SpellTargets, TargetFlags;
 
             if (auto creature = map.creatureAt(caster.guid))
-                return creature.ai.castFor(map, spell, target.guid, true);
+                return creature.ai.castFor(map, spell, target.guid, Yes.triggered);
             auto session = context.onlinePlayer(caster.guid);
             if (session is null || session.state is null || session.currentMap !is map)
                 return ActionResult.notHere;

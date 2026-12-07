@@ -9,6 +9,8 @@
  */
 module dmangos.world.spells.effects;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.world.character.durability : durabilityDamageEffect;
 import dmangos.world.spells.caster : Caster;
 import dmangos.world.combat : MeleeDamage;
@@ -758,7 +760,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
             const distance = (back ? -1 : 1) * radius(*spell, i, context.clientData);
             at.x += distance * cos(at.orientation);
             at.y += distance * sin(at.orientation);
-            const floor = map.groundHeight(at.x, at.y, at.z + 2, false);
+            const floor = map.groundHeight(at.x, at.y, at.z + 2, No.swim);
             if (floor > invalidHeight)
                 at.z = floor;
         }

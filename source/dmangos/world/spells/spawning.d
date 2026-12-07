@@ -5,6 +5,8 @@
  */
 module dmangos.world.spells.spawning;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.world.spells.caster : Caster;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.spells.casting : SpellTargets;
@@ -87,7 +89,7 @@ private Position wildObjectDestination(ref Caster caster, const ref SpellTargets
         at = Position(targets.dest[0], targets.dest[1], targets.dest[2], me.orientation);
     else
     {
-        const ground = caster.map.groundHeight(at.x, at.y, me.z + 2, false);
+        const ground = caster.map.groundHeight(at.x, at.y, me.z + 2, No.swim);
         if (ground > -100_000 && (ground - at.z) ^^ 2 < 25)
             at.z = ground;
     }
@@ -132,7 +134,7 @@ imported!"dmangos.world.creatures.creature".Creature summonTotem(ref Caster cast
     const angle = slot != uint.max ? PI / 4 - slot * PI / 2 : 0;
     const o = me.orientation + angle;
     auto at = Position(me.x + 2 * cos(o), me.y + 2 * sin(o), me.z, me.orientation);
-    const ground = map.groundHeight(at.x, at.y, at.z + 2, false);
+    const ground = map.groundHeight(at.x, at.y, at.z + 2, No.swim);
     if (ground > -100_000 && (ground - at.z) ^^ 2 < 25)
         at.z = ground;
     const level = caster.level;
@@ -173,7 +175,7 @@ imported!"dmangos.world.creatures.creature".Creature summonTotem(ref Caster cast
                     amounts[j] = caster.character !is null // (Enhancing Totems)
                         ? caster.character.spells.effectMod(info, j, effectValue(*info, j, level, 0))
                         : effectValue(*info, j, level, 0);
-                auto aura = makeAura(info, totem.guid, level, -1, true, amounts);
+                auto aura = makeAura(info, totem.guid, level, -1, Yes.positive, amounts);
                 // Its first tick: sooner by the owner's talents (Improved Fire Totems: Fire Nova Totem's nova).
                 foreach (j; 0 .. 3)
                     if (aura.period[j] > 0)

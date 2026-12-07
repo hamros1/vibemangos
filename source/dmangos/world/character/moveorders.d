@@ -24,6 +24,8 @@
  */
 module dmangos.world.character.moveorders;
 
+import std.typecons : No, Yes;
+
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.world.spells.auras : AuraSet;
 import dmangos.world.objects.movement : baseMoveSpeed, MovementInfo, MoveType;
@@ -115,7 +117,7 @@ unittest
         s.effect[0] = SpellEffect.applyAura;
         s.casting.applyAuraName[0] = type;
         spells ~= s;
-        auras.list ~= makeAura(&spells[$ - 1], 1, 60, -1, amount > 0, [amount, 0, 0]);
+        auras.list ~= makeAura(&spells[$ - 1], 1, 60, -1, (amount > 0) ? Yes.positive : No.positive, [amount, 0, 0]);
     }
 
     spells.reserve(16); // the auras point into it
@@ -437,7 +439,7 @@ unittest
     }
     auto aura(uint spell, int amount, int second = 0)
     {
-        return makeAura(context.worldData.spells.spell(spell), 7, 1, -1, amount >= 0, [amount, second, 0]);
+        return makeAura(context.worldData.spells.spell(spell), 7, 1, -1, (amount >= 0) ? Yes.positive : No.positive, [amount, second, 0]);
     }
 
     // [order counter, speed] of each speed order of `opcode`.

@@ -15,6 +15,8 @@
  */
 module dmangos.world.instances.warsong;
 
+import std.typecons : Flag, No, Yes;
+
 import core.time : Duration, seconds;
 
 import dmangos.bytes : ByteWriter;
@@ -130,9 +132,9 @@ final class WarsongRules : BattlegroundRules
 
     override void started(Battleground copy)
     {
-        copy.spawnEvent(eventSpiritGuides, 0, true);
-        copy.spawnEvent(eventFlagAlliance, 0, true);
-        copy.spawnEvent(eventFlagHorde, 0, true);
+        copy.spawnEvent(eventSpiritGuides, 0, Yes.spawn);
+        copy.spawnEvent(eventFlagAlliance, 0, Yes.spawn);
+        copy.spawnEvent(eventFlagHorde, 0, Yes.spawn);
         copy.graveyardTeams[graveyardMainAlliance] = teamAllianceLink;
         copy.graveyardTeams[graveyardMainHorde] = teamHordeLink;
         copy.graveyardTeams[graveyardFlagRoomAlliance] = teamInvalidLink;
@@ -265,7 +267,7 @@ private:
         if (copy.status != BattlegroundStatus.inProgress || copy.worldStates.get(flagStates[other], 0) != flagOnBase
             || respawning[other] || !copy.memberAlive(who))
             return;
-        copy.spawnEvent(other, 0, false);
+        copy.spawnEvent(other, 0, No.spawn);
         carrier[other] = who;
         copy.setWorldState(flagStates[other], flagOnPlayer);
         copy.setWorldState(hudStates[team], iconVisible);
@@ -298,7 +300,7 @@ private:
             if (copy.worldStates.get(flagStates[other], 0) != flagOnGround)
                 return;
             removeDropped(copy, other);
-            copy.spawnEvent(other, 0, false);
+            copy.spawnEvent(other, 0, No.spawn);
             carrier[other] = who;
             copy.setWorldState(flagStates[other], flagOnPlayer);
             copy.setWorldState(hudStates[team], iconVisible);
@@ -383,8 +385,8 @@ private:
         copy.setWorldState(captureStates[team], captures);
         copy.setWorldState(flagStates[team], flagOnBase);
         copy.setWorldState(hudStates[team], iconInvisible);
-        copy.spawnEvent(eventFlagAlliance, 0, false);
-        copy.spawnEvent(eventFlagHorde, 0, false);
+        copy.spawnEvent(eventFlagAlliance, 0, No.spawn);
+        copy.spawnEvent(eventFlagHorde, 0, No.spawn);
         copy.message(stringCaptured[other], sideChat(team), who);
         copy.addScore(who, scoreCaptures);
         if (captures >= maxCaptures)
@@ -408,12 +410,12 @@ private:
     void respawnAtBase(Battleground copy, ubyte side, bool afterCapture)
     {
         copy.setWorldState(flagStates[side], flagOnBase);
-        copy.spawnEvent(side, 0, true);
+        copy.spawnEvent(side, 0, Yes.spawn);
         respawning[side] = false;
         if (afterCapture)
         {
-            copy.spawnEvent(eventFlagAlliance, 0, true);
-            copy.spawnEvent(eventFlagHorde, 0, true);
+            copy.spawnEvent(eventFlagAlliance, 0, Yes.spawn);
+            copy.spawnEvent(eventFlagHorde, 0, Yes.spawn);
             copy.message(stringPlaced, ChatType.CHAT_MSG_BG_SYSTEM_NEUTRAL);
             copy.playSound(soundFlagsBack);
         }

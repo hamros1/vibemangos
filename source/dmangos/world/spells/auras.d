@@ -11,6 +11,8 @@
  */
 module dmangos.world.spells.auras;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.world.spells.tooltipeffects : hiddenEffectsOf;
 import dmangos.world.spells.ids;
@@ -1138,7 +1140,7 @@ struct AuraSet
 }
 
 /// An aura of `spell`: its effects' amounts and periods, from `effectValue`s already rolled.
-Aura makeAura(const(SpellInfo)* spell, ulong caster, uint casterLevel, int durationMs, bool positive,
+Aura makeAura(const(SpellInfo)* spell, ulong caster, uint casterLevel, int durationMs, Flag!"positive" positive,
     const int[3] values)
 {
     auto aura = new Aura;
@@ -1204,8 +1206,8 @@ unittest
 
     AuraSet set;
     bool isNew;
-    auto rend = set.apply(makeAura(&dot, 1, 10, 9000, false, [5, 0, 0]), values, isNew);
-    auto intellect = set.apply(makeAura(&buff, 1, 10, 60_000, true, [2, 0, 0]), values, isNew);
+    auto rend = set.apply(makeAura(&dot, 1, 10, 9000, No.positive, [5, 0, 0]), values, isNew);
+    auto intellect = set.apply(makeAura(&buff, 1, 10, 60_000, Yes.positive, [2, 0, 0]), values, isNew);
     assert(isNew && rend.slot == 32 && intellect.slot == 0, "negative from 32, positive from 0");
     assert(values.get!UNIT_FIELD_AURA(32) == 772 && values.get!UNIT_FIELD_AURA(0) == 1459);
     assert((values.get!UNIT_FIELD_AURAFLAGS(0) & 0xF) == (auraFlagPositive | auraFlagCancelable));
@@ -1224,7 +1226,7 @@ unittest
     assert(values.get!UNIT_FIELD_AURA(32) == 0 && set.list.length == 1);
 
     // The same spell from the same caster refreshes.
-    set.apply(makeAura(&buff, 1, 10, 60_000, true, [2, 0, 0]), values, isNew);
+    set.apply(makeAura(&buff, 1, 10, 60_000, Yes.positive, [2, 0, 0]), values, isNew);
     assert(!isNew && set.list.length == 1);
 }
 
@@ -1249,9 +1251,9 @@ unittest
     auto hidden = UpdateValues(TypeId.unit), seeing = UpdateValues(TypeId.unit);
     AuraSet target, viewer;
     bool isNew;
-    target.apply(makeAura(&spells[0], 1, 60, 60_000, true, [300, 0, 0]), hidden, isNew);
-    viewer.apply(makeAura(&spells[1], 2, 60, 60_000, true, [100, 0, 0]), seeing, isNew);
-    viewer.apply(makeAura(&spells[2], 2, 60, 60_000, true, [200, 0, 0]), seeing, isNew);
+    target.apply(makeAura(&spells[0], 1, 60, 60_000, Yes.positive, [300, 0, 0]), hidden, isNew);
+    viewer.apply(makeAura(&spells[1], 2, 60, 60_000, Yes.positive, [100, 0, 0]), seeing, isNew);
+    viewer.apply(makeAura(&spells[2], 2, 60, 60_000, Yes.positive, [200, 0, 0]), seeing, isNew);
     bool sees()
     {
         Fighter v, t;
@@ -1262,7 +1264,7 @@ unittest
         return bySight;
     }
     assert(!sees(), "100 and 200 do not add up to Greater Invisibility's 300");
-    viewer.apply(makeAura(&spells[3], 2, 60, 60_000, true, [300, 0, 0]), seeing, isNew);
+    viewer.apply(makeAura(&spells[3], 2, 60, 60_000, Yes.positive, [300, 0, 0]), seeing, isNew);
     assert(sees(), "Detect Greater Invisibility's 300 does");
 }
 
@@ -1284,8 +1286,8 @@ unittest
     any.casting.applyAuraName[0] = AuraType.modCritPercent;
     AuraSet set;
     bool isNew;
-    set.apply(makeAura(&axes, 1, 10, -1, true, [5, 0, 0]), values, isNew);
-    set.apply(makeAura(&any, 1, 10, -1, true, [1, 0, 0]), values, isNew);
+    set.apply(makeAura(&axes, 1, 10, -1, Yes.positive, [5, 0, 0]), values, isNew);
+    set.apply(makeAura(&any, 1, 10, -1, Yes.positive, [1, 0, 0]), values, isNew);
     assert(set.totalForWeapon(AuraType.modCritPercent, 0) == 6, "an axe in hand");
     assert(set.totalForWeapon(AuraType.modCritPercent, 7) == 1, "a sword: only the general one");
     assert(set.totalForWeapon(AuraType.modCritPercent, -1) == 1, "no weapon");
@@ -1320,9 +1322,9 @@ unittest
     twoHanded.equippedItemSubClassMask = 1 << 8;
     AuraSet set;
     bool isNew;
-    set.apply(makeAura(&defiance, 1, 10, -1, true, [15, 0, 0]), values, isNew);
-    set.apply(makeAura(&stance, 1, 10, -1, true, [-10, 10, 0]), values, isNew);
-    set.apply(makeAura(&twoHanded, 1, 10, -1, true, [5, 0, 0]), values, isNew);
+    set.apply(makeAura(&defiance, 1, 10, -1, Yes.positive, [15, 0, 0]), values, isNew);
+    set.apply(makeAura(&stance, 1, 10, -1, Yes.positive, [-10, 10, 0]), values, isNew);
+    set.apply(makeAura(&twoHanded, 1, 10, -1, Yes.positive, [5, 0, 0]), values, isNew);
     assert(isClose(set.multiplier(AuraType.modThreat), 1.15f * 1.1f), "they multiply");
 
     const m = DamageMods.of(set, (ubyte slot) => slot == 15 ? 8 : -1, (AttackType) => 0u);
@@ -1351,13 +1353,13 @@ unittest
 
     AuraSet set;
     bool isNew;
-    set.apply(makeAura(&sliceAndDice, 1, 10, 9000, true, [20, 0, 0]), values, isNew);
+    set.apply(makeAura(&sliceAndDice, 1, 10, 9000, Yes.positive, [20, 0, 0]), values, isNew);
     assert(isClose(set.attackTimeFactor(0), 100.0f / 120) && isClose(set.attackTimeFactor(1), 100.0f / 120));
     assert(set.attackTimeFactor(2) == 1, "not ranged");
-    set.apply(makeAura(&thunderClap, 2, 10, 10_000, false, [-10, 0, 0]), values, isNew);
+    set.apply(makeAura(&thunderClap, 2, 10, 10_000, No.positive, [-10, 0, 0]), values, isNew);
     assert(isClose(set.attackTimeFactor(0), 100.0f / 120 * 1.1f) && isClose(set.attackTimeFactor(1), 100.0f / 120),
         "a slow of the main hand only");
-    set.apply(makeAura(&rapidFire, 1, 10, 15_000, true, [40, 0, 0]), values, isNew);
+    set.apply(makeAura(&rapidFire, 1, 10, 15_000, Yes.positive, [40, 0, 0]), values, isNew);
     assert(isClose(set.attackTimeFactor(2), 100.0f / 140));
 }
 
@@ -1375,7 +1377,7 @@ unittest
     AuraSet set;
     bool isNew;
     assert(set.castTimeFactor() == 1);
-    set.apply(makeAura(&tongues, 1, 10, 30_000, false, [-50, 0, 0]), values, isNew);
+    set.apply(makeAura(&tongues, 1, 10, 30_000, No.positive, [-50, 0, 0]), values, isNew);
     assert(isClose(set.castTimeFactor(), 1.5f));
 }
 
@@ -1391,7 +1393,7 @@ unittest
     root.casting.applyAuraName[0] = AuraType.modRoot;
     AuraSet set;
     bool isNew;
-    auto aura = set.apply(makeAura(&root, 1, 10, 8000, false, [0, 0, 0]), values, isNew);
+    auto aura = set.apply(makeAura(&root, 1, 10, 8000, No.positive, [0, 0, 0]), values, isNew);
     aura.setHeartbeatResist(5, 8000);
     assert(aura.heartbeatChance == 5 && aura.heartbeatInterval == 4000);
     AuraTick[] ticks;
@@ -1444,23 +1446,23 @@ unittest
 
     AuraSet set;
     bool isNew;
-    auto first = set.apply(makeAura(&sunder, 1, 60, 30_000, false, [-450, 0, 0]), values, isNew);
-    set.apply(makeAura(&sunder, 1, 60, 30_000, false, [-450, 0, 0]), values, isNew);
-    auto shared_ = set.apply(makeAura(&sunder, 2, 60, 30_000, false, [-450, 0, 0]), values, isNew);
+    auto first = set.apply(makeAura(&sunder, 1, 60, 30_000, No.positive, [-450, 0, 0]), values, isNew);
+    set.apply(makeAura(&sunder, 1, 60, 30_000, No.positive, [-450, 0, 0]), values, isNew);
+    auto shared_ = set.apply(makeAura(&sunder, 2, 60, 30_000, No.positive, [-450, 0, 0]), values, isNew);
     assert(!isNew && shared_ is first && first.stacks == 3 && first.caster == 2, "one stack, the newest caster's");
     assert(set.total(AuraType.modResistance) == -1350);
 
-    set.apply(makeAura(&corruption, 1, 60, 18_000, false, [100, 0, 0]), values, isNew);
-    set.apply(makeAura(&corruption, 2, 60, 18_000, false, [100, 0, 0]), values, isNew);
+    set.apply(makeAura(&corruption, 1, 60, 18_000, No.positive, [100, 0, 0]), values, isNew);
+    set.apply(makeAura(&corruption, 2, 60, 18_000, No.positive, [100, 0, 0]), values, isNew);
     assert(isNew && set.total(AuraType.periodicDamage) == 200, "each warlock's");
     assert(set.has(AuraType.periodicDamage) && set.has(AuraType.periodicDamage, 5));
     assert(!set.has(AuraType.periodicDamage, 4), "the aura type and family must match the same aura");
 
-    auto one = makeAura(&fortitude, 1, 60, 1_800_000, true, [54, 0, 0]);
+    auto one = makeAura(&fortitude, 1, 60, 1_800_000, Yes.positive, [54, 0, 0]);
     set.apply(one, values, isNew);
-    auto other = makeAura(&fortitude, 2, 60, 1_800_000, true, [54, 0, 0]);
+    auto other = makeAura(&fortitude, 2, 60, 1_800_000, Yes.positive, [54, 0, 0]);
     assert(set.displacedBy(other, values) is one, "the second priest's takes its place");
-    assert(set.displacedBy(makeAura(&corruption, 3, 60, 18_000, false, [100, 0, 0]), values) is null);
+    assert(set.displacedBy(makeAura(&corruption, 3, 60, 18_000, No.positive, [100, 0, 0]), values) is null);
 }
 
 /// Detect Magic uses a public unit flag. Keep it while any revealing aura is active.
@@ -1477,8 +1479,8 @@ unittest
     detect.casting.applyAuraName[0] = AuraType.aurasVisible;
     AuraSet set;
     bool isNew;
-    auto first = set.apply(makeAura(&detect, 1, 60, 120_000, false, [0, 0, 0]), values, isNew);
-    auto second = set.apply(makeAura(&detect, 2, 60, 120_000, false, [0, 0, 0]), values, isNew);
+    auto first = set.apply(makeAura(&detect, 1, 60, 120_000, No.positive, [0, 0, 0]), values, isNew);
+    auto second = set.apply(makeAura(&detect, 2, 60, 120_000, No.positive, [0, 0, 0]), values, isNew);
     assert(values.unitFlags == (UnitFlags.pvp | UnitFlags.aurasVisible));
     set.remove(first, values);
     assert(values.unitFlags & UnitFlags.aurasVisible);

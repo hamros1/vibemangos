@@ -4,6 +4,8 @@
  */
 module dmangos.world.gm.commands;
 
+import std.typecons : Flag, No, Yes;
+
 public import std.typecons : Nullable; // handler parameters may be `Nullable`
 
 import dmangos.world.gm.commandtable;
@@ -464,7 +466,7 @@ package(dmangos.world):
         const selected = me.state.values.get!UNIT_FIELD_TARGET;
         if (selected != 0)
         {
-            if (auto player = me.selectedCharacter(false))
+            if (auto player = me.selectedCharacter(No.showError))
                 on = " on " ~ player.state.name;
             else
                 on = format!" on %#x"(selected);
@@ -726,7 +728,7 @@ package(dmangos.world):
             const stored = slot == UNIT_FIELD_STAT1 ? value / 2 : value; // the agility row stores half the value
         else
             const stored = value;
-        if (auto target = me.selectedCharacter(false))
+        if (auto target = me.selectedCharacter(No.showError))
         {
             const name = target.state.name;
             me.gmLog(format!("used modify field value: %s, " ~ logFormat ~ " on %s")(fieldName, value, name));
@@ -737,7 +739,7 @@ package(dmangos.world):
                 target.state.values.setSlot(maxSlot, raw(maximum));
             target.flushPlayerChanges();
         }
-        else if (auto creature = me.selectedCreature(false))
+        else if (auto creature = me.selectedCreature(No.showError))
         {
             if (!(slot < UNIT_END && maxSlot < UNIT_END))
                 return false;

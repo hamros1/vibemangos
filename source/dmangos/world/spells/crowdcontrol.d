@@ -10,6 +10,8 @@
  */
 module dmangos.world.spells.crowdcontrol;
 
+import std.typecons : Flag, No, Yes;
+
 /// See the module documentation.
 final class CrowdControl
 {
@@ -284,7 +286,7 @@ final class CrowdControl
     {
         if (!controlledWalk.finalized)
             me.map.sendToWatchers(me, monsterStop(me.state.guid, me.state.position,
-                controlledWalkId), true);
+                controlledWalkId), Yes.includeSelf);
         controlledWalk = MoveSpline.init;
     }
 
@@ -347,7 +349,7 @@ final class CrowdControl
         controlledWalk = MoveSpline(path, run ? SplineFlags.runMode : SplineFlags.none,
             speed > 0 ? speed : 2.5f, ++controlledWalkId);
         controlledRelocate = 500;
-        me.map.sendToWatchers(me, monsterMove(me.state.guid, controlledWalk), true);
+        me.map.sendToWatchers(me, monsterMove(me.state.guid, controlledWalk), Yes.includeSelf);
     }
 }
 
@@ -389,7 +391,7 @@ unittest
     auto session = priest.session.character;
     auto me = cast(Player) priest.session.state;
     session.currentMap.testGroundHeight = (float x, float y, float z) => 83.53f;
-    auto fear = makeAura((8122 in context.worldData.spells.byId), 0, 10, 8000, false, [0, 0, 0]);
+    auto fear = makeAura((8122 in context.worldData.spells.byId), 0, 10, 8000, No.positive, [0, 0, 0]);
     session.auras.add(fear);
     assert(me.values.unitFlags & UnitFlags.fleeing, "fleeing on its flags");
     assert(session.spells.castSpell((90001 in context.worldData.spells.byId), SpellTargets(TargetFlags.self, 0), false, 0)
@@ -404,7 +406,7 @@ unittest
     priest.session.update(1000.msecs);
     assert(me.position.x != start.x || me.position.y != start.y, "the server moves it");
 
-    auto cower = makeAura((90002 in context.worldData.spells.byId), 0, 10, 4000, false, [0, 0, 0]);
+    auto cower = makeAura((90002 in context.worldData.spells.byId), 0, 10, 4000, No.positive, [0, 0, 0]);
     session.auras.add(cower);
     const stoppedAt = me.position;
     priest.session.update(1000.msecs);
@@ -419,7 +421,7 @@ unittest
     steady.effect[0] = SpellEffect.applyAura;
     steady.casting.applyAuraName[0] = AuraType.preventsFleeing;
     context.worldData.spells.byId[90003] = steady;
-    auto held = makeAura((90003 in context.worldData.spells.byId), 0, 10, 4000, true, [0, 0, 0]);
+    auto held = makeAura((90003 in context.worldData.spells.byId), 0, 10, 4000, Yes.positive, [0, 0, 0]);
     session.auras.add(held);
     assert(!(me.values.unitFlags & UnitFlags.fleeing), "not fleeing while it cannot");
     session.auras.removeAura(held);
@@ -447,13 +449,13 @@ unittest
     map.testPaths = (Vector3 start, Vector3 end) => null; // loaded terrain while movement tiles load
     Vector3 from = Vector3(720.224f, 732.896f, -29.7667f);
     Vector3 to = Vector3(725.224f, 741.5563f, -33.7533f);
-    from.z = map.groundHeight(from.x, from.y, from.z, false);
-    to.z = map.groundHeight(to.x, to.y, to.z, false);
+    from.z = map.groundHeight(from.x, from.y, from.z, No.swim);
+    to.z = map.groundHeight(to.x, to.y, to.z, No.swim);
     bool straightPathBuried;
     foreach (sample; 1 .. 20)
     {
         const at = from + (to - from) * (sample / 20.0f);
-        straightPathBuried |= map.groundHeight(at.x, at.y, at.z, false) > at.z + 0.15f;
+        straightPathBuried |= map.groundHeight(at.x, at.y, at.z, No.swim) > at.z + 0.15f;
     }
     assert(straightPathBuried);
     const path = map.controlledGroundPath(from, to);
@@ -461,7 +463,7 @@ unittest
     foreach (i; 1 .. path.length)
     {
         const at = (path[i - 1] + path[i]) * 0.5f;
-        assert(abs(map.groundHeight(at.x, at.y, at.z, false) - at.z) < 0.15f,
+        assert(abs(map.groundHeight(at.x, at.y, at.z, No.swim) - at.z) < 0.15f,
             "every short segment stays on the Arathi Basin slope");
     }
 }

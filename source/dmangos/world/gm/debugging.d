@@ -6,6 +6,8 @@
  */
 module dmangos.world.gm.debugging;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.world.gm.call;
 import dmangos.world.social.grouphandlers : Grouping;
 import dmangos.world.character : PlayerDirectory;
@@ -124,7 +126,7 @@ Result handleAiMoveCommand(GmCall gm, float x, float y, float z)
 {
     if (!gm.clientData.isValidMapCoord(gm.map.id, x, y, z))
         return Result.syntax;
-    if (auto creature = gm.self.selectedCreature(true))
+    if (auto creature = gm.self.selectedCreature(Yes.showError))
         gm.npcWalkTo(creature, Position(x, y, z));
     return Result.done;
 }
@@ -263,7 +265,7 @@ Result handleCollisionTestLineOfSightCommand(GmCall gm)
 {
     const guid = gm.self.state.values.get!UNIT_FIELD_TARGET;
     Position at;
-    if (auto creature = gm.self.selectedCreature(false))
+    if (auto creature = gm.self.selectedCreature(No.showError))
         at = creature.position;
     else if (auto who = guid ? gm.map.find(guid) : null)
         at = who.state.position;
@@ -306,7 +308,7 @@ Result handleSendItemPushResultCommand(GmCall gm, uint itemId, uint count = 0, u
 /// `.debug face`: the creature's facing, in degrees, changed here only (the clients are not told).
 Result handleFaceCommand(GmCall gm, uint degrees = 0)
 {
-    if (auto creature = gm.self.selectedCreature(true))
+    if (auto creature = gm.self.selectedCreature(Yes.showError))
         creature.movement.position.orientation = degrees / (360 / 6.28f);
     return Result.done;
 }
@@ -395,7 +397,7 @@ Result handleGetBytesCommand(GmCall gm, uint slot)
 bool movementTest(imported!"dmangos.protocol.movement".MoveOrder order, Character gm, string what,
     bool failWithoutSelection)
 {
-    auto target = gm.selectedCharacter(true);
+    auto target = gm.selectedCharacter(Yes.showError);
     if (target is null)
     {
         gm.redSystemMessage("No character selected.");

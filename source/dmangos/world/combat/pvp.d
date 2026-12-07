@@ -19,6 +19,8 @@
  */
 module dmangos.world.combat.pvp;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.protocol.combat : ClientTogglePvP;
 
 /// The PvP flag's and the contested flag's timers, in milliseconds.
@@ -134,7 +136,7 @@ final class PvP
         const desired = request.on.isNull ? !hasPlayerFlag(PlayerFlagsPvP.desired) : request.on.get != 0;
         setPlayerFlag(PlayerFlagsPvP.desired, desired);
         if (desired)
-            updatePvP(true);
+            updatePvP(Yes.state);
         me.flushPlayerChanges();
     }
 
@@ -206,7 +208,7 @@ final class PvP
      * Flagged now, for 5 minutes more (`state`); or, the timer run out (or
      * `overriding`), unflagged.
      */
-    void updatePvP(bool state, bool overriding = false)
+    void updatePvP(Flag!"state" state, Flag!"overriding" overriding = No.overriding)
     {
         if (!state || overriding)
         {
@@ -252,7 +254,7 @@ final class PvP
         if (!pvpInCombat && pvpContestedTimer > 0)
             pvpContestedTimer = pvpContestedTimer > diff ? pvpContestedTimer - diff : 0;
         const before = me.state.values.unitFlags, beforeFlags = me.state.values.get!PLAYER_FLAGS;
-        updatePvP(false);
+        updatePvP(No.state);
         updatePvPContested(false);
         if (before != me.state.values.unitFlags || beforeFlags != me.state.values.get!PLAYER_FLAGS)
             me.flushPlayerChanges();
@@ -308,7 +310,7 @@ final class PvP
             }
         pvpEnforcedArea = enforcedPvPZone(entry.team, entry.flags, alliance, env.settings.gameType, enemyStart);
         if (pvpEnforcedArea)
-            updatePvP(true);
+            updatePvP(Yes.state);
         // 2.4.3: a sanctuary (Shattrath, `AREA_FLAG_SANCTUARY`) takes the PvP and free-for-all flags off, and marks the
         // player one no player attacks (`PLAYER_FLAGS_SANCTUARY`; CMaNGOS-tbc `Player::UpdateZone`)
         static if (imported!"dmangos.clientversion".isTbc)
@@ -318,7 +320,7 @@ final class PvP
             setPlayerFlag(PlayerFlagsPvP.sanctuary, sanctuary);
             if (sanctuary)
             {
-                updatePvP(false, true);
+                updatePvP(No.state, Yes.overriding);
                 setPlayerFlag(PlayerFlagsPvP.freeForAll, false);
             }
         }
@@ -366,7 +368,7 @@ final class PvP
         if (attackerFlagged)
         {
             pvpInCombat = true;
-            updatePvP(true);
+            updatePvP(Yes.state);
         }
     }
 
@@ -377,7 +379,7 @@ final class PvP
 
         me.auras.interrupt(AuraInterrupt.pvpActiveCancels);
         pvpInCombat = true;
-        updatePvP(true);
+        updatePvP(Yes.state);
         updatePvPContested(true);
         me.flushPlayerChanges();
     }
@@ -401,7 +403,7 @@ final class PvP
             return;
         if (fighting)
             pvpInCombat = true;
-        updatePvP(true);
+        updatePvP(Yes.state);
         if (contested)
             updatePvPContested(true);
     }

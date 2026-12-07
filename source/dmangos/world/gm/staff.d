@@ -6,6 +6,8 @@
  */
 module dmangos.world.gm.staff;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.world.gm.call;
 import dmangos.world.social.grouphandlers : Grouping;
 import dmangos.world.character : PlayerDirectory;
@@ -297,7 +299,7 @@ Result handleGetSkillsInfoCommand(GmCall gm)
 Result handleRemoveSkillCommand(GmCall gm, uint skill)
 {
     gm.info(format!"Removing skill line %d"(skill));
-    auto target = gm.self.selectedCharacter(true);
+    auto target = gm.self.selectedCharacter(Yes.showError);
     if (target is null || target.state.skillValue(skill)[1] == 0)
     {
         gm.fail(format!"Player doesn't have skill line %d"(skill));

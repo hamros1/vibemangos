@@ -13,6 +13,8 @@
  */
 module dmangos.world.character.taxihandlers;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.protocol.taxi : ClientActivateTaxi, ClientActivateTaxiExpress;
 
 import dmangos.world.creatures.creature : Npc;
@@ -199,7 +201,7 @@ final class Taxi
             return sendTaxiReply(TaxiReply.notEnoughMoney);
 
         me.melee.stop(false);
-        me.trading.cancelTrade(true);
+        me.trading.cancelTrade(Yes.tellMe);
         me.state.pay(Copper(flight.cost));
         sendTaxiReply(TaxiReply.ok);
         takeOff(flight, display);
@@ -258,7 +260,7 @@ final class Taxi
         const mountTemplate = mountCreature in env.worldData.creatureTemplates;
         const display = mountTemplate is null ? 0 : chooseDisplay(*mountTemplate, me.map.random);
         me.melee.stop(false);
-        me.trading.cancelTrade(true);
+        me.trading.cancelTrade(Yes.tellMe);
         sendTaxiReply(TaxiReply.ok);
         takeOff(flight, display);
         info!"%s: '%s' flies by a spell along path %s from node %s to %s (%s ms)"(me.remoteAddress, me.state.name,
@@ -285,7 +287,7 @@ final class Taxi
         taxiRelocate = 0;
         taxiSavedPoint = -1;
         noteFlightPoint();
-        me.map.sendToWatchers(me, monsterMove(me.state.guid, taxiSpline), true);
+        me.map.sendToWatchers(me, monsterMove(me.state.guid, taxiSpline), Yes.includeSelf);
     }
 
     // `player.data.taxiPath`, what a save writes, follows the flight: the path point ahead of the player.

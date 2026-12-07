@@ -6,6 +6,8 @@
  */
 module dmangos.world.gm.help;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.world.gm.call;
 import dmangos.world.social.grouphandlers : Grouping;
 import dmangos.world.character : PlayerDirectory;
@@ -60,7 +62,7 @@ Result handleStartCommand(GmCall gm, WorldData worldData, string raceName = null
 {
     static immutable string[12] races = ["", "human", "orc", "dwarf", "nightelf", "undead", "tauren", "gnome",
         "troll", "", "bloodelf", "draenei"];
-    auto target = gm.self.selectedCharacter(false);
+    auto target = gm.self.selectedCharacter(No.showError);
     if (target is null || raceName.length == 2)
         return Result.syntax;
     uint raceId;
@@ -136,8 +138,8 @@ Result handleNetworkStatusCommand(GmCall gm)
 /// `.dismount`: the selected player or creature (oneself without a selection) dismounted.
 Result handleDismountCommand(GmCall gm)
 {
-    auto target = gm.self.selectedCharacter(false);
-    auto creature = target is null ? gm.self.selectedCreature(false) : null;
+    auto target = gm.self.selectedCharacter(No.showError);
+    auto creature = target is null ? gm.self.selectedCreature(No.showError) : null;
     if (target is null && creature is null)
     {
         gm.fail("No target found.");

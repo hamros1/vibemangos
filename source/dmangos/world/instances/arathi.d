@@ -16,6 +16,8 @@
  */
 module dmangos.world.instances.arathi;
 
+import std.typecons : Flag, No, Yes;
+
 import core.time : Duration, msecs, seconds;
 
 import dmangos.world.instances.battleground;
@@ -159,7 +161,7 @@ final class ArathiRules : BattlegroundRules
             {
                 bannerLeft[n] -= elapsed;
                 if (bannerLeft[n] <= Duration.zero)
-                    copy.spawnEvent(n, bannerStatus[n], true);
+                    copy.spawnEvent(n, bannerStatus[n], Yes.spawn);
             }
             if (captureLeft[n] > Duration.zero)
             {

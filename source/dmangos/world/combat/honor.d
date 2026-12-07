@@ -20,6 +20,8 @@
  */
 module dmangos.world.combat.honor;
 
+import std.typecons : Flag, No, Yes;
+
 
 import std.datetime.date : Date, DayOfWeek;
 import dmangos.world.objects.movement : Position;
@@ -818,7 +820,7 @@ final class Honor
         import std.format : format;
 
         const amount = cast(uint) arcEmuAtol(args);
-        auto plr = me.selectedCharacter(true);
+        auto plr = me.selectedCharacter(Yes.showError);
         if (plr is null)
             return true;
         me.blueSystemMessage(format!"Adding %u honor to player %s."(amount, plr.state.name));
@@ -833,7 +835,7 @@ final class Honor
         import std.format : format;
 
         const amount = cast(uint) arcEmuAtol(args);
-        auto plr = me.selectedCharacter(true);
+        auto plr = me.selectedCharacter(Yes.showError);
         if (plr is null)
             return true;
         me.blueSystemMessage(format!"Adding %u kills to player %s."(amount, plr.state.name));

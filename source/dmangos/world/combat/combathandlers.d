@@ -10,6 +10,8 @@
  */
 module dmangos.world.combat.combathandlers;
 
+import std.typecons : Flag, No, Yes;
+
 
 /// See the module documentation.
 final class Melee
@@ -130,7 +132,7 @@ final class Melee
         if (swing && (blow.melee.hitInfo & HitInfo.criticalHit))
         {
             enum uint emoteWoundCritical = 34; // EMOTE_ONESHOT_WOUNDCRITICAL
-            me.map.sendToWatchers(me, imported!"dmangos.protocol.packet".packet(imported!"dmangos.protocol.chat".ServerEmote(emoteWoundCritical, me.state.guid)), true);
+            me.map.sendToWatchers(me, imported!"dmangos.protocol.packet".packet(imported!"dmangos.protocol.chat".ServerEmote(emoteWoundCritical, me.state.guid)), Yes.includeSelf);
         }
         if (!blow.suppressCombat)
             enterCombatFor(combatLinger);
@@ -184,7 +186,7 @@ final class Melee
             // a battleground (`Unit::DealDamage`: `!responsiblePlayer && !InBattleGround()`).
             const byPlayerSide = blow.remotePlayer != 0 || attacker.kind == UnitKind.player || (attacker.kind == UnitKind.creature
                 && (attacker.creature.petOwner || attacker.creature.totemOwner || attacker.creature.guardianOwner));
-            me.death.playerDied(!byPlayerSide && me.battlefield.current() is null);
+            me.death.playerDied(!byPlayerSide && me.battlefield.current() is null ? Yes.byCreature : No.byCreature);
         }
     }
 
@@ -227,7 +229,7 @@ package(dmangos.world):
      */
     void playerKilled()
     {
-        me.death.playerDied(true);
+        me.death.playerDied(Yes.byCreature);
     }
     package(dmangos.world) ulong attacking;       // the creature attacked
     bool meleeAttacking;           // swinging in melee (the client was sent `SMSG_ATTACKSTART`)
@@ -254,7 +256,7 @@ package(dmangos.world):
                 if (!canAttackNow(relatingNow, other.melee.relatingNow, env.clientData,
                     groups.sameGroup(me.state.guid, other.state.guid)))
                     return me.map.sendToWatchers(me, attackStopPacket(me.state.guid, other.state.guid,
-                        false), true);
+                        false), Yes.includeSelf);
                 attackPlayer(other);
                 lastSwingError = SwingError.none;
                 return;
@@ -266,7 +268,7 @@ package(dmangos.world):
         if (!canAttackNow(relatingNow, relatingOf(enemy), env.clientData))
         {
             // Stop the attack state at the client.
-            me.map.sendToWatchers(me, attackStopPacket(me.state.guid, enemy.guid, false), true);
+            me.map.sendToWatchers(me, attackStopPacket(me.state.guid, enemy.guid, false), Yes.includeSelf);
             return;
         }
         attack(enemy);
@@ -282,7 +284,7 @@ package(dmangos.world):
         const meleeOn = meleeAttacking && attacking != 0;
         stop(true);
         if (!meleeOn)
-            me.map.sendToWatchers(me, attackStopPacket(me.state.guid, 0, false), true);
+            me.map.sendToWatchers(me, attackStopPacket(me.state.guid, 0, false), Yes.includeSelf);
     }
 
     /// The client draws or sheathes its weapons.
@@ -347,7 +349,7 @@ package(dmangos.world):
             return;
         me.auras.interrupt(0x00001000); // AURA_INTERRUPT_FLAG_ATTACKING
         meleeAttacking = true;
-        me.map.sendToWatchers(me, attackStartPacket(me.state.guid, victim), true);
+        me.map.sendToWatchers(me, attackStartPacket(me.state.guid, victim), Yes.includeSelf);
     }
 
     /// Attacks a player (a duel's opponent) in melee.
@@ -411,7 +413,7 @@ package(dmangos.world):
         auto d = calculateMeleeDamage(attacker, other.state.fighter, type, me.map.random);
         if ((d.absorbed = other.auras.absorbIncoming(d.school, d.damage, me.state.guid)) != 0)
             d.hitInfo |= HitInfo.absorb;
-        me.map.sendToWatchers(me, attackerStateUpdate(d), true);
+        me.map.sendToWatchers(me, attackerStateUpdate(d), Yes.includeSelf);
         enterCombatFor(combatLinger);
         if (me.state.powerType == Power.rage && type != AttackType.ranged)
             me.state.modifyPower(Power.rage, swingRage(d, type));
@@ -453,7 +455,7 @@ package(dmangos.world):
         if (meleeAttacking)
         {
             meleeAttacking = false;
-            me.map.sendToWatchers(me, attackStopPacket(me.state.guid, attacking, false), true);
+            me.map.sendToWatchers(me, attackStopPacket(me.state.guid, attacking, false), Yes.includeSelf);
         }
         if (attacking)
         {
@@ -711,7 +713,7 @@ package(dmangos.world):
         auto d = calculateMeleeDamage(attacker, target.fighter, type, me.map.random);
         if ((d.absorbed = target.absorb(d.school, d.damage, me.state.guid)) != 0)
             d.hitInfo |= HitInfo.absorb;
-        me.map.sendToWatchers(me, attackerStateUpdate(d), true);
+        me.map.sendToWatchers(me, attackerStateUpdate(d), Yes.includeSelf);
 
         // In combat from the first swing, until a while after the last.
         enterCombatFor(combatLinger);
@@ -1356,9 +1358,9 @@ unittest
         spell.miscValue[0] = 1; // physical
         owner.worldData.spells.byId[id] = spell;
     }
-    victim.auras.add(makeAura(hitChance in owner.worldData.spells.byId, playerGuid, 20, -1, true, [100, 0, 0]));
-    victim.auras.add(makeAura(shield in owner.worldData.spells.byId, playerGuid, 20, -1, true, [7, 0, 0]));
-    victim.auras.add(makeAura(thorns in owner.worldData.spells.byId, playerGuid, 20, -1, true, [9, 0, 0]));
+    victim.auras.add(makeAura(hitChance in owner.worldData.spells.byId, playerGuid, 20, -1, Yes.positive, [100, 0, 0]));
+    victim.auras.add(makeAura(shield in owner.worldData.spells.byId, playerGuid, 20, -1, Yes.positive, [7, 0, 0]));
+    victim.auras.add(makeAura(thorns in owner.worldData.spells.byId, playerGuid, 20, -1, Yes.positive, [9, 0, 0]));
     victim.state.values.setMaxHealth(100u);
     victim.state.values.setHealth(100u);
     victim.state.stats.resistances[0] = 1000;
@@ -1552,7 +1554,7 @@ unittest
             retaliation.casting.procCharges = 4;
         }
         owner.worldData.spells.byId[id] = retaliation;
-        victim.auras.add(makeAura(id in owner.worldData.spells.byId, playerGuid, 20, -1, true, [amount, 0, 0]));
+        victim.auras.add(makeAura(id in owner.worldData.spells.byId, playerGuid, 20, -1, Yes.positive, [amount, 0, 0]));
     }
     creature.values.setMaxHealth(500u);
     creature.values.setHealth(500u);

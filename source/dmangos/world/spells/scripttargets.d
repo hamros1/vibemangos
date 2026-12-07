@@ -1,6 +1,8 @@
 /// Select the creatures and game objects named by spell_script_target.
 module dmangos.world.spells.scripttargets;
 
+import std.typecons : Flag, No, Yes;
+
 import std.algorithm.comparison : max;
 import std.algorithm.searching : canFind;
 import dmangos.world.data.clientdata : ClientData;
@@ -988,7 +990,7 @@ unittest
         return true;
     };
     bool added;
-    target.receiveAura(makeAura(owner.worldData.spells.spell(mend), 900, 1, 3000, true, [10, 0, 0]), to, added);
+    target.receiveAura(makeAura(owner.worldData.spells.spell(mend), 900, 1, 3000, Yes.positive, [10, 0, 0]), to, added);
     ByteWriter castPacket;
     castPacket.put(mend);
     SpellTargets(TargetFlags.self, 0).write(castPacket);

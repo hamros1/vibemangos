@@ -19,6 +19,8 @@
  */
 module dmangos.world.tests.realspellsweep;
 
+import std.typecons : Flag, No, Yes;
+
 version (unittest):
 
 import core.time : msecs;
@@ -555,10 +557,10 @@ private struct Sweeper
         // Reagents, tools, a spell focus beside it.
         foreach (i, reagent; s.reagents)
             if (reagent > 0)
-                me.storeLoot(reagent, max(1, s.casting.reagentCount[i]), 0, false);
+                me.storeLoot(reagent, max(1, s.casting.reagentCount[i]), 0, No.sendError);
         foreach (tool; s.casting.totems)
             if (tool)
-                me.storeLoot(tool, 1, 0, false);
+                me.storeLoot(tool, 1, 0, No.sendError);
         if (s.casting.requiresSpellFocus)
         {
             if (const entry = choices.focusObject(s.casting.requiresSpellFocus))
@@ -1060,7 +1062,7 @@ private struct Sweeper
         auto player = me.state;
         auto map = w.context.map(0);
         enum float bankX = -9083, bankY = 537;
-        const bank = Position(bankX, bankY, map.groundHeight(bankX, bankY, 88.5f, false), 0);
+        const bank = Position(bankX, bankY, map.groundHeight(bankX, bankY, 88.5f, No.swim), 0);
         if (bank.z <= invalidHeight)
             return Outcome(false, "the fishing fixture requires the extracted terrain near Stormwind");
         if (!me.travel.teleportTo(0, bank, null, uint.max, true))
@@ -1206,7 +1208,7 @@ private struct Sweeper
             // Its skill (a weapon's), as a character who trained it has.
             if (const skill = itemSkill(entry in choices.data.items))
                 me.state.setSkill(skill, 300, 300);
-            me.storeLoot(entry, 1, 0, false);
+            me.storeLoot(entry, 1, 0, No.sendError);
             foreach (ubyte slot; 23 .. 39)
                 if (const item = me.state.inventory[inventorySlotBag0, slot])
                     if (item.entry == entry)
@@ -1237,7 +1239,7 @@ private struct Sweeper
         const ammo = choices.wearable(projectile, 1 << kind, me.state.classId, me.state.race);
         if (!ammo.length)
             return;
-        me.storeLoot(ammo[0], 200, 0, false);
+        me.storeLoot(ammo[0], 200, 0, No.sendError);
         me.state.values.set!PLAYER_AMMO_ID(ammo[0]);
         hero.read();
     }
@@ -1285,7 +1287,7 @@ private void putAura(Character me, UnitRef unit, const(SpellInfo)* spell)
     import dmangos.world.spells.auras : makeAura;
     import dmangos.world.spells.casting : effectValue;
 
-    const positive = !harms(*spell);
+    const positive = harms(*spell) ? No.positive : Yes.positive;
     auto aura = makeAura(spell, me.state.guid, 60, 60_000, positive,
         [effectValue(*spell, 0, 60, 0), effectValue(*spell, 1, 60, 0), effectValue(*spell, 2, 60, 0)]);
     if (unit.kind == imported!"dmangos.world.combat.unit".UnitKind.player)

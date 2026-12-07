@@ -10,6 +10,8 @@
  */
 module dmangos.world.spells.auraapplication;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.protocol.combat : dispelLog, periodicAuraLog;
 import dmangos.world.spells.auras : Aura, AuraType;
 import dmangos.world.spells.caster : Caster;
@@ -97,7 +99,7 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
 
     Aura made(int lasts)
     {
-        auto aura = hastened(makeAura(spell, caster.guid, caster.level, lasts, !hostile, a.values), p, spell);
+        auto aura = hastened(makeAura(spell, caster.guid, caster.level, lasts, hostile ? No.positive : Yes.positive, a.values), p, spell);
         aura.detachedChannel = detached;
         if (aura.charges) // (`SPELLMOD_CHARGES`: Improved Shield Block)
             aura.charges = caster.spellMod(SpellModOp.charges, spell, aura.charges);
@@ -820,7 +822,7 @@ void spellsteal(ref Caster caster, const(SpellInfo)* spell, UnitRef target, int 
     foreach (aura; stolen)
     {
         const left = aura.duration < 0 || aura.duration > mostMs ? mostMs : aura.duration;
-        auto copy = makeAura(aura.spell, caster.guid, caster.level, left, true, aura.amount);
+        auto copy = makeAura(aura.spell, caster.guid, caster.level, left, Yes.positive, aura.amount);
         copy.effects = aura.effects;
         loseAuraOf(caster.map, target, aura);
         final switch (caster.kind)

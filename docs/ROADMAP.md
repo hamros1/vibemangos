@@ -29,7 +29,7 @@
      effects, module and class names matching; `map.d`, `context.d`, `database.d`, `battleground.d` (4,000–5,000
      each) split along their parts; the long scenario `unittest`s of a split module moved into `world/tests/` (19% of
      all lines are unittest blocks); module length ratcheted.
-  4. **Arguments that say what they are:** bare `true`/`false` arguments (98 calls, `saveSpell(guid, spell, true,
+  4. **(Begun 2026-12-07: 16 functions, `tools/harness/bools-lint.py` counts the rest.) Arguments that say what they are:** bare `true`/`false` arguments (98 calls, `saveSpell(guid, spell, true,
      false)`) made `Flag!"..."` or small enums, counted.
   5. **Named numbers:** spell ids written as numbers in engine code (245) moved to `dmangos.world.spells.ids`; item
      classes, proficiency kinds and the like enums; typed field accessors taking away most of the 3,559 `cast(...)`.

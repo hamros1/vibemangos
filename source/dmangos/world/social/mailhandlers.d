@@ -14,6 +14,8 @@
  */
 module dmangos.world.social.mailhandlers;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.protocol.packet : ClientGuid;
 
 import dmangos.protocol.mail : ClientItemTextQuery, ClientMailAction, ClientSendMail;
@@ -197,7 +199,7 @@ package(dmangos.world):
             record.bag = 0;
             env.worldDatabase.saveLooseItem(record, receiver);
         }
-        me.flushInventory(true);
+        me.flushInventory(Yes.moneyChanged);
         // Anniversary realms deliver mail between characters on the same account immediately.
         const delay = items.length && raceAccount[1] != me.account.id ? env.settings.mailDeliveryDelay : 0;
         postMail(mail, delay);
@@ -264,7 +266,7 @@ package(dmangos.world):
         me.state.receive(Copper(mail.money));
         mail.money = 0;
         env.worldDatabase.updateMail(*mail);
-        me.flushInventory(true);
+        me.flushInventory(Yes.moneyChanged);
     }
 
     /// The player takes a letter's item: into the bags; cash on delivery paid, and mailed to the sender.
@@ -316,7 +318,7 @@ package(dmangos.world):
         me.state.inventory.store(dest, item);
         mail.items = mail.items.remove(which);
         env.worldDatabase.updateMail(*mail);
-        me.flushInventory(true);
+        me.flushInventory(Yes.moneyChanged);
         sendMailResult(request.id, MailAction.itemTaken, MailError.ok, 0, named, count);
     }
 

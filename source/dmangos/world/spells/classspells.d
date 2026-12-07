@@ -36,6 +36,8 @@
  */
 module dmangos.world.spells.classspells;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.world.spells.aurastate;
 import dmangos.world.combat : MeleeDamage, MeleeHitOutcome;
 import dmangos.world.core.defines : PlayerClass;
@@ -1891,7 +1893,7 @@ final class ClassRules
                 me.auras.removeAura(other);
         me.state.values.setHealth(0u);
         me.flushPlayerChanges();
-        me.death.playerDied(false);
+        me.death.playerDied(No.byCreature);
     }
 
     // -----------------------------------------------------------------------
@@ -1972,7 +1974,7 @@ final class ClassRules
             {
                 const rank = me.state.auras.find(improvedRank2) !is null ? 2 : me.state.auras.find(improvedRank1) !is null
                     ? 1 : 0;
-                me.storeLoot(row[1 + rank], 1, 0, false);
+                me.storeLoot(row[1 + rank], 1, 0, No.sendError);
                 return true;
             }
         return false;

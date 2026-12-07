@@ -12,6 +12,8 @@
  */
 module dmangos.world.instances.arena;
 
+import std.typecons : Flag, No, Yes;
+
 import core.time : Duration, MonoTime;
 
 import dmangos.world.instances.battleground : Battleground, BattlegroundRules, Side, Winner;
@@ -73,7 +75,7 @@ final class ArenaRules : BattlegroundRules
         {
             sinceStart += elapsed;
             if (sinceStart >= shadowSightAfter)
-                copy.spawnEvent(eventShadowSight, 0, true);
+                copy.spawnEvent(eventShadowSight, 0, Yes.spawn);
         }
         const w = winnerNow(copy);
         if (w != Winner.none || bothGone(copy))

@@ -37,6 +37,8 @@
  */
 module dmangos.world.core.map;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.vmap.math : Vector3;
 import core.time : Duration, MonoTime, msecs, seconds, usecs;
 import std.algorithm.searching : canFind;
@@ -2101,7 +2103,7 @@ final class Map : MotionWorld
     }
 
     /// See `MotionWorld.groundHeight`.
-    float groundHeight(float x, float y, float z, bool swim)
+    float groundHeight(float x, float y, float z, Flag!"swim" swim)
     {
         import std.math : abs, isFinite;
 
@@ -2168,7 +2170,7 @@ final class Map : MotionWorld
                     start.y + (corner.y - start.y) * along, last.z);
                 if (terrain !is null)
                 {
-                    next.z = groundHeight(next.x, next.y, last.z, false);
+                    next.z = groundHeight(next.x, next.y, last.z, No.swim);
                     if (!(next.z > invalidHeightValue && abs(next.z - last.z) <= maxHeightChange))
                         return path;
                 }
@@ -2396,8 +2398,8 @@ final class Map : MotionWorld
         if (terrain is null)
             return null;
         auto floorFrom = from, floorTo = to;
-        floorFrom.z = groundHeight(from.x, from.y, from.z, true);
-        floorTo.z = groundHeight(to.x, to.y, to.z, true);
+        floorFrom.z = groundHeight(from.x, from.y, from.z, Yes.swim);
+        floorTo.z = groundHeight(to.x, to.y, to.z, Yes.swim);
         if (!(floorFrom.z > invalidHeightValue && floorTo.z > invalidHeightValue))
             return null;
         auto route = terrain.pathBetween(floorFrom, floorTo, requireComplete: true);
@@ -2494,7 +2496,7 @@ final class Map : MotionWorld
         {
             const fraction = float(step) / steps;
             auto p = Vector3(from.x + dx * fraction, from.y + dy * fraction, last.z);
-            const ground = groundHeight(p.x, p.y, last.z + 2, false);
+            const ground = groundHeight(p.x, p.y, last.z + 2, No.swim);
             const surface = waterSurface(p);
             const wet = surface > invalidHeightValue && surface >= ground;
             onWater |= wet;
@@ -3040,13 +3042,13 @@ final class Map : MotionWorld
     }
 
     /// Delivers a packet to every player that sees `from`, and to `from` itself if `includeSelf`.
-    void sendToWatchers(Inhabitant from, const imported!"dmangos.protocol.packet".Packet packet, bool includeSelf = false)
+    void sendToWatchers(Inhabitant from, const imported!"dmangos.protocol.packet".Packet packet, Flag!"includeSelf" includeSelf = No.includeSelf)
     {
         sendToWatchers(from, packet.opcode, packet.body_, includeSelf);
     }
 
     /// ditto
-    void sendToWatchers(Inhabitant from, Opcode opcode, const(ubyte)[] body_, bool includeSelf = false)
+    void sendToWatchers(Inhabitant from, Opcode opcode, const(ubyte)[] body_, Flag!"includeSelf" includeSelf = No.includeSelf)
     {
         const slot = slotFor(from.state.guid);
         if (slot != uint.max && at(slot).replicatedTo.length)
@@ -3958,7 +3960,7 @@ unittest
     invisibility.effect[0] = SpellEffect.applyAura;
     invisibility.casting.applyAuraName[0] = AuraType.modInvisibility;
     bool isNew;
-    alice.player.auras.apply(makeAura(&invisibility, alice.player.guid, 60, -1, true, [100, 0, 0]),
+    alice.player.auras.apply(makeAura(&invisibility, alice.player.guid, 60, -1, Yes.positive, [100, 0, 0]),
         alice.player.values, isNew);
     map.refreshVisibility(alice);
     assert(!map.seeEachOther(2, 1) && map.seeEachOther(1, 2), "bob does not see her; she sees him");

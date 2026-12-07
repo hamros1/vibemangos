@@ -6,6 +6,8 @@
  */
 module dmangos.world.gm.targets;
 
+import std.typecons : Flag, No, Yes;
+
 public import dmangos.cluster.protocol : GmRemoteOp; // a cluster message's field
 
 import dmangos.world.social.chatstyle : ChatColor, colored, systemChatText;
@@ -189,7 +191,7 @@ final class GmTargets
         if (me.state.deathState != DeathState.alive)
             return;
         me.state.values.setHealth(0u);
-        me.death.playerDied(false);
+        me.death.playerDied(No.byCreature);
         me.blueSystemMessage(format!"%s killed you with a GM command."(gmName));
     }
 
@@ -199,7 +201,7 @@ final class GmTargets
         if (me.state.deathState != DeathState.alive)
             return gm.red(format!"Player %s is already dead."(name));
         me.state.values.setHealth(0u);
-        me.death.playerDied(false);
+        me.death.playerDied(No.byCreature);
         me.blueSystemMessage(format!"You were killed by %s with a GM command."(gmName));
         gm.green(format!"Killed player %s."(name));
     }

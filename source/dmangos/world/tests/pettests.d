@@ -6,6 +6,8 @@
  */
 module dmangos.world.tests.pettests;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.world.core.money : Copper;
 
 version (unittest)
@@ -427,7 +429,7 @@ unittest
         context.worldData.spells.byId[mark] = testSpell(mark, 6, 1, 0);
         context.worldData.spells.edit(mark).casting.applyAuraName[0] = AuraType.modResistance;
         bool isNew;
-        pet.auras.apply(makeAura(mark in context.worldData.spells.byId, pet.guid, 1, 300_000, true, [10, 0, 0]),
+        pet.auras.apply(makeAura(mark in context.worldData.spells.byId, pet.guid, 1, 300_000, Yes.positive, [10, 0, 0]),
             pet.values, isNew);
         pet.ai.petCooldowns[bite] = 30_000;
     }
@@ -1130,7 +1132,7 @@ unittest
     assert(gul.read().length == 0, "not ready: nothing said");
 
     // Mounted: the pet's bar greyed out; off the mount, its own mode again.
-    session.auras.add(makeAura(context.worldData.spells.spell(horse), session.state.guid, 1, -1, true, [0, 0, 0]));
+    session.auras.add(makeAura(context.worldData.spells.spell(horse), session.state.guid, 1, -1, Yes.positive, [0, 0, 0]));
     auto mode = ByteReader(bodyOf(gul.read(), Opcode.SMSG_PET_MODE));
     assert(mode.read!ulong == pet.guid && mode.read!uint == petModeDisableActions);
     session.mounting.dismount();
@@ -1232,7 +1234,7 @@ unittest
     auto caster = context.summonCreature(map, boar, Position(-8945, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     auto neighbour = context.summonCreature(map, boar, Position(-8944, -130, 83.53f, 0), TempSpawnType.dead, 0, 0);
     const petHealth = pet.values.health, neighbourHealth = neighbour.values.health;
-    assert(caster.ai.castFor(map, nova, caster.guid, true) == ActionResult.ok);
+    assert(caster.ai.castFor(map, nova, caster.guid, Yes.triggered) == ActionResult.ok);
     assert(pet.values.health < petHealth, "the pet struck");
     assert(neighbour.values.health == neighbourHealth, "its friend not");
 }
@@ -1290,7 +1292,7 @@ unittest
     const cx = caster.position.x - me.x, cy = caster.position.y - me.y;
     assert(cx * cx + cy * cy > 3.2f * 3.2f, "Rexxar out of its area");
     const petHealth = pet.values.health, playerHealth = session.state.values.health;
-    assert(caster.ai.castFor(map, torch, session.state.guid, true) == ActionResult.ok);
+    assert(caster.ai.castFor(map, torch, session.state.guid, Yes.triggered) == ActionResult.ok);
     assert(pet.values.health < petHealth, "the pet beside it struck");
     assert(session.state.values.health == playerHealth, "the player it was cast at, five yards off, not");
 }
@@ -1347,7 +1349,7 @@ unittest
     const cx = caster.position.x - me.x, cy = caster.position.y - me.y;
     assert(cx * cx + cy * cy > 3.2f * 3.2f, "Rexxar out of its area");
     const petHealth = pet.values.health, playerHealth = session.state.values.health;
-    assert(caster.ai.castFor(map, torch, session.state.guid, true) == ActionResult.ok);
+    assert(caster.ai.castFor(map, torch, session.state.guid, Yes.triggered) == ActionResult.ok);
     assert(pet.values.health < petHealth, "the pet beside it struck");
     assert(session.state.values.health == playerHealth, "the player it was cast at, five yards off, not");
 }
@@ -1382,7 +1384,7 @@ unittest
     auto caster = context.summonCreature(map, wolf, Position(-8945, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     auto launcher = context.summonCreature(map, boar, Position(-8941, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     assert(caster !is null && launcher !is null);
-    assert(caster.ai.castFor(map, launch, caster.guid, true) == ActionResult.ok);
+    assert(caster.ai.castFor(map, launch, caster.guid, Yes.triggered) == ActionResult.ok);
     bool atLauncher, beforeCaster;
     foreach (o; map.objectsNear(caster.position, 30))
         if (auto go = cast(GameObject) o)
@@ -1420,7 +1422,7 @@ unittest
     context.worldData.spells.byId[call] = spell;
     auto caster = context.summonCreature(map, wolf, Position(-8945, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     assert(caster !is null);
-    assert(caster.ai.castFor(map, call, caster.guid, true) == ActionResult.ok);
+    assert(caster.ai.castFor(map, call, caster.guid, Yes.triggered) == ActionResult.ok);
     Creature summoned;
     foreach (o; map.objectsNear(caster.position, 10))
         if (auto c = cast(Creature) o)
@@ -1465,7 +1467,7 @@ unittest
     auto boar_ = context.summonCreature(map, boar, Position(-8945, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     assert(boar_ !is null);
     bool added;
-    boar_.receiveAura(makeAura(context.worldData.spells.spell(ward), boar_.guid, 10, -1, true, [100, 0, 0]), map, added);
+    boar_.receiveAura(makeAura(context.worldData.spells.spell(ward), boar_.guid, 10, -1, Yes.positive, [100, 0, 0]), map, added);
     const myHealth = me.state.values.health, itsHealth = boar_.values.health;
     me.spells.castSpell(context.worldData.spells.spell(bolt), SpellTargets(TargetFlags.unit, boar_.guid), true, 0);
     assert(boar_.values.health == itsHealth, "the boar not struck");
@@ -1497,7 +1499,7 @@ unittest
     bonus.casting.applyAuraName[0] = AuraType.modCriticalThreat;
     bonus.miscValue[0] = 0x7F; // every school
     context.worldData.spells.byId[plagueheart] = bonus;
-    me.auras.add(makeAura(context.worldData.spells.spell(plagueheart), me.state.guid, 60, -1, true, [-25, 0, 0]));
+    me.auras.add(makeAura(context.worldData.spells.spell(plagueheart), me.state.guid, 60, -1, Yes.positive, [-25, 0, 0]));
     uint threatOf(bool crit)
     {
         auto boar_ = context.summonCreature(map, boar, Position(-8945, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
@@ -1548,7 +1550,7 @@ unittest
         return 100_000 - boar_.values.health;
     }
     const plain = struck();
-    me.auras.add(makeAura(context.worldData.spells.spell(mightstone), me.state.guid, 60, -1, true, [100, 0, 0]));
+    me.auras.add(makeAura(context.worldData.spells.spell(mightstone), me.state.guid, 60, -1, Yes.positive, [100, 0, 0]));
     const against = struck();
     assert(plain >= 30 && plain <= 45, format!"the bolt alone: %s"(plain));
     assert(against >= 130, format!"its bonus against the boar's type added: %s"(against));
@@ -1585,8 +1587,8 @@ unittest
     const armorBefore = boar_.values.get!UNIT_FIELD_RESISTANCES(0), damageBefore = boar_.values.get!UNIT_FIELD_MAXDAMAGE;
     assert(armorBefore > 100 && damageBefore > 0, "a boar with armor to lose and blows to weaken");
     bool added;
-    auto a = boar_.receiveAura(makeAura(context.worldData.spells.spell(sunder), 0, 60, -1, false, [-100, 0, 0]), map, added);
-    auto b = boar_.receiveAura(makeAura(context.worldData.spells.spell(shout), 0, 60, -1, false, [-140, 0, 0]), map, added);
+    auto a = boar_.receiveAura(makeAura(context.worldData.spells.spell(sunder), 0, 60, -1, No.positive, [-100, 0, 0]), map, added);
+    auto b = boar_.receiveAura(makeAura(context.worldData.spells.spell(shout), 0, 60, -1, No.positive, [-140, 0, 0]), map, added);
     assert(boar_.values.get!UNIT_FIELD_RESISTANCES(0) == armorBefore - 100, "less armor");
     assert(boar_.values.get!UNIT_FIELD_MAXDAMAGE < damageBefore, "weaker blows");
     // Saved sundered and made again (a crash, a migration), its Sunder back with it: sundered once, not twice.
@@ -1598,7 +1600,7 @@ unittest
         auto again = context.summonCreature(map, boar, Position(-8946, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
         auto r = ByteReader(w.data);
         again.loadState(r, 0);
-        again.receiveAura(makeAura(context.worldData.spells.spell(sunder), 0, 60, -1, false, [-100, 0, 0]), map, added);
+        again.receiveAura(makeAura(context.worldData.spells.spell(sunder), 0, 60, -1, No.positive, [-100, 0, 0]), map, added);
         assert(again.values.get!UNIT_FIELD_RESISTANCES(0) == armorBefore - 100, "sundered once after a restore");
     }
     boar_.loseAura(a, map);
@@ -1607,7 +1609,7 @@ unittest
         "both back as they go");
     // A field set by other means (a GM's `.modify`, a script) stays under an aura that comes and goes.
     boar_.values.set!UNIT_FIELD_MAXDAMAGE(5.0f);
-    auto c = boar_.receiveAura(makeAura(context.worldData.spells.spell(shout), 0, 60, -1, false, [-140, 0, 0]), map, added);
+    auto c = boar_.receiveAura(makeAura(context.worldData.spells.spell(shout), 0, 60, -1, No.positive, [-140, 0, 0]), map, added);
     boar_.loseAura(c, map);
     assert(boar_.values.get!UNIT_FIELD_MAXDAMAGE == 5.0f, "its set damage kept");
 }
@@ -1651,7 +1653,7 @@ unittest
     context.worldData.spells.byId[command] = spell;
     auto caster = context.summonCreature(map, boar, Position(-8945, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     auto friend = context.summonCreature(map, boar, Position(-8944, -130, 83.53f, 0), TempSpawnType.dead, 0, 0);
-    assert(caster.ai.castFor(map, command, caster.guid, true) == ActionResult.ok);
+    assert(caster.ai.castFor(map, command, caster.guid, Yes.triggered) == ActionResult.ok);
     assert(caster.auras.find(command) !is null && friend.auras.find(command) !is null, "itself and its friend");
     assert(pet.auras.find(command) is null, "not its enemy's pet");
 }
@@ -1686,7 +1688,7 @@ unittest
     context.worldData.spells.byId[lightning] = spell;
     auto caster = context.summonCreature(map, boar, Position(-8945, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     const heroHealth = session.state.values.health, petHealth = pet.values.health;
-    assert(caster.ai.castFor(map, lightning, session.state.guid, true) == ActionResult.ok);
+    assert(caster.ai.castFor(map, lightning, session.state.guid, Yes.triggered) == ActionResult.ok);
     assert(session.state.values.health < heroHealth, "the player struck");
     assert(pet.values.health < petHealth, "and the pet the chain jumped to");
 }

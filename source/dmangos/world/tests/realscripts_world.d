@@ -12,6 +12,8 @@
  */
 module dmangos.world.tests.realscripts_world;
 
+import std.typecons : Flag, No, Yes;
+
 version (unittest):
 
 import core.time : msecs, seconds;
@@ -333,7 +335,7 @@ string runEscort(const EscortCase c, bool leave, out long ms, bool only = false)
         {
             enum uint flute = 11445, purified = 4442;
             s.hero.questStatus[purified] = QuestStatus(purified, QuestState.none, true);
-            s.heroes[0].session.character.storeLoot(flute, 1, 0, false);
+            s.heroes[0].session.character.storeLoot(flute, 1, 0, No.sendError);
             const result = s.useCarriedItem(flute, SpellTargets(TargetFlags.self));
             if (!s.runUntil(() => s.find(c.entry) !is null, 10.seconds))
                 return format!"the flute did not summon Arei (cast result %s)"(result);
@@ -424,7 +426,7 @@ string runEscort(const EscortCase c, bool leave, out long ms, bool only = false)
         }
         const followerItem = followerItems.get(c.entry, 0);
         if (followerItem && !s.hero.inventory.count(followerItem))
-            s.heroes[0].session.character.storeLoot(followerItem, 1, 0, false);
+            s.heroes[0].session.character.storeLoot(followerItem, 1, 0, No.sendError);
         const end = data.escortPaths.get(c.entry, null);
         float nearest = float.infinity;
         bool[ulong] used;

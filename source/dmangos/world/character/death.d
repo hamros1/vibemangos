@@ -17,6 +17,8 @@
  */
 module dmangos.world.character.death;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.world.data.clientdata : ClientData, Team, WorldSafeLocsEntry;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.data.worlddata : graveyardLinkKey, WorldData;
@@ -260,7 +262,7 @@ package(dmangos.world):
         return entry !is null && (entry.isDungeon || entry.isBattleground);
     }
 
-    package(dmangos.world) void playerDied(bool byCreature)
+    package(dmangos.world) void playerDied(Flag!"byCreature" byCreature)
     {
         info!"%s: '%s' died"(me.remoteAddress, me.state.name);
         // A way back of its own (a Soulstone, Reincarnation): the client offers it while it lies dead.
@@ -270,7 +272,7 @@ package(dmangos.world):
         me.zonePvp.died(); // Silithyst falls where its carrier does
         me.auras.removeOnDeath();
         me.state.setDrunk(0); // death sobers (`SetDeathState`)
-        me.trading.cancelTrade(true);
+        me.trading.cancelTrade(Yes.tellMe);
         me.melee.stop(false);
         if (byCreature)
         {
@@ -873,7 +875,7 @@ unittest
         oldOwner.clock = newOwner.clock = () => now;
         const fell = Position(-8949.95f, -132.49f, 83.53f, 1.97f);
         auto client = loggedIn(oldOwner, db, 7, "Anduin", fell);
-        client.session.character.death.playerDied(false);
+        client.session.character.death.playerDied(No.byCreature);
         (cast(Player) client.session.state).values.set!PLAYER_SELF_RES_SPELL(2584u);
         const body = makeGuid(HighGuid.corpse, 7);
         if (released)

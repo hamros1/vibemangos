@@ -13,6 +13,8 @@
  */
 module dmangos.world.character.durability;
 
+import std.typecons : Flag, No, Yes;
+
 /// An item's durability after losing `points` (negative: mended): between none and `max`.
 uint durabilityAfter(uint now, uint max, int points) pure nothrow @nogc @safe
 {
@@ -80,14 +82,14 @@ private void forEachWornOrCarried(Character me, bool inventory, scope void deleg
 package void durabilityLossAll(Character me, double percent, bool inventory)
 {
     me.forEachWornOrCarried(inventory, (Item item) { me.durabilityLoss(item, percent); });
-    me.flushInventory(true);
+    me.flushInventory(Yes.moneyChanged);
 }
 
 /// What it wears (and with `inventory` what it carries) loses `points` of durability.
 package void durabilityPointsLossAll(Character me, int points, bool inventory)
 {
     me.forEachWornOrCarried(inventory, (Item item) { me.durabilityPointsLoss(item, points); });
-    me.flushInventory(true);
+    me.flushInventory(Yes.moneyChanged);
 }
 
 /**
@@ -106,7 +108,7 @@ package(dmangos.world) void durabilityDamageEffect(Character me, const(imported!
     {
         if (!percent)
             me.map.sendToWatchers(me, executeLog(caster, spell.id,
-                cast(uint) spell.effect[i], executeTarget(me.state.guid, entry, value)), true);
+                cast(uint) spell.effect[i], executeTarget(me.state.guid, entry, value)), Yes.includeSelf);
     }
 
     if (slot < 0)

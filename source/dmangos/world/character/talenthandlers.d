@@ -11,6 +11,8 @@
  */
 module dmangos.world.character.talenthandlers;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.protocol.spell : ClientLearnTalent;
 
 import dmangos.world.core.money : Copper;
@@ -329,7 +331,7 @@ package(dmangos.world):
             }
         if (!any)
             return;
-        auto aura = makeAura(spell, me.state.guid, me.state.level, -1, true, values);
+        auto aura = makeAura(spell, me.state.guid, me.state.level, -1, Yes.positive, values);
         aura.passive = true;
         me.auras.add(aura);
     }
@@ -415,7 +417,7 @@ package(dmangos.world):
                 }
             if (!any)
                 continue;
-            auto aura = makeAura(spell, me.state.guid, me.state.level, -1, true, values);
+            auto aura = makeAura(spell, me.state.guid, me.state.level, -1, Yes.positive, values);
             aura.passive = true;
             me.auras.add(aura);
             equipSpells[id] = count;
@@ -458,7 +460,7 @@ package(dmangos.world):
                 me.auras.removeAura(on);
             if (wanted && (on is null || on.amount != values))
             {
-                auto aura = makeAura(spell, me.state.guid, me.state.level, -1, true, values);
+                auto aura = makeAura(spell, me.state.guid, me.state.level, -1, Yes.positive, values);
                 aura.passive = true;
                 me.auras.add(aura);
             }
@@ -522,7 +524,7 @@ package(dmangos.world):
                     }
                 if (!any)
                     continue;
-                auto aura = makeAura(spell, me.state.guid, me.state.level, -1, true, values);
+                auto aura = makeAura(spell, me.state.guid, me.state.level, -1, Yes.positive, values);
                 aura.passive = true;
                 me.auras.add(aura);
             }
@@ -645,7 +647,7 @@ unittest
     context.worldData.items.edit(itemSword).details.spells[0].trigger = 1; // on equip
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     auto me = cast(Player) anduin.session.state;
-    anduin.session.character.storeLoot(itemSword, 1, 0, false);
+    anduin.session.character.storeLoot(itemSword, 1, 0, No.sendError);
     anduin.read();
     ubyte slot;
     foreach (s; ubyte(23) .. ubyte(39))

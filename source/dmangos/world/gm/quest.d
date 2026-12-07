@@ -10,6 +10,8 @@
  */
 module dmangos.world.gm.quest;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.world.gm.call;
 import dmangos.world.data.worlddata : WorldData;
 import dmangos.world.data.database : WorldDatabase;
@@ -53,7 +55,7 @@ Result handleQuestLoadCommand(GmCall gm, WorldData worldData, WorldDatabase data
 /// The selected player, else the GM itself ("Targeting yourself.").
 auto questTarget(GmCall gm)
 {
-    auto target = gm.self.selectedCharacter(true);
+    auto target = gm.self.selectedCharacter(Yes.showError);
     if (target is null)
     {
         target = gm.self;
@@ -133,7 +135,7 @@ Result handleQuestStartCommand(GmCall gm, uint questId = 0)
     {
         gm.log(format!"started quest %u [%s] for player %s"(quest.id, quest.title, target.state.name));
         target.quests.add(*quest); // its source item with it
-        target.flushInventory(true);
+        target.flushInventory(Yes.moneyChanged);
         target.flushPlayerChanges();
         gm.ok("Quest has been added to the player's quest log.");
     }
@@ -534,7 +536,7 @@ void gmDropQuest(Character gm, const ref Quest quest)
     progress.status = QuestState.none;
     progress.changed = true;
     gm.quests.save();
-    gm.flushInventory(true);
+    gm.flushInventory(Yes.moneyChanged);
     gm.flushPlayerChanges();
 }
 

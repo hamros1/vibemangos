@@ -35,6 +35,8 @@
  */
 module dmangos.world.character.environment;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.bytes : ByteWriter;
 import dmangos.world.objects.movement : MovementInfo;
 import dmangos.world.session.opcodes : Opcode;
@@ -770,7 +772,7 @@ final class Surroundings
             || (env.now() >= nextEnvironmentCheckpoint && activeEnvironmentTimers())))
         {
             nextEnvironmentCheckpoint = env.now() + 1.seconds;
-            me.pets.checkpointSummons(changed || pulsed, 0, true);
+            me.pets.checkpointSummons((changed || pulsed) ? Yes.immediate : No.immediate, 0, Yes.savePosition);
         }
         sendMirrorTimers();
     }
@@ -887,7 +889,7 @@ final class Surroundings
             damage = resisted >= cast(int) damage ? 0 : cast(uint)(damage - resisted);
             absorbed = me.auras.absorbIncoming(school, damage);
         }
-        me.map.sendToWatchers(me, environmentalDamageLog(me.state.guid, type, damage, absorbed, resisted), true);
+        me.map.sendToWatchers(me, environmentalDamageLog(me.state.guid, type, damage, absorbed, resisted), Yes.includeSelf);
         if (me.state.values.getByte!UNIT_FIELD_BYTES_1(0) != 0) // any damage but a tick stands one up
         {
             me.state.values.setByte!UNIT_FIELD_BYTES_1(0, 0);
@@ -911,7 +913,7 @@ final class Surroundings
             // Dying costs a tenth of what it wears but killed by a player or by itself (WoWWiki "Death", 2006-07: the
             // exceptions PvP and "self-inflicted death"; a ghost dying of fatigue loses it too): drowning, fatigue and
             // lava cost it as a fall does (docs/FORMULAS.md "Durability"). Not a fall through the world.
-            me.death.playerDied(type != EnvironmentalDamage.fallToVoid);
+            me.death.playerDied(type != EnvironmentalDamage.fallToVoid ? Yes.byCreature : No.byCreature);
         }
         return damage;
     }
@@ -923,7 +925,7 @@ final class Surroundings
         if (fallingAtCheckpoint)
         {
             fallingAtCheckpoint = false;
-            me.pets.checkpointSummons(true);
+            me.pets.checkpointSummons(Yes.immediate);
         }
     }
 
@@ -960,7 +962,7 @@ final class Surroundings
         if (changed || (falling && now >= nextFallCheckpoint))
         {
             nextFallCheckpoint = now + 1.seconds;
-            me.pets.checkpointSummons(true);
+            me.pets.checkpointSummons(Yes.immediate);
         }
     }
 
@@ -1122,7 +1124,7 @@ unittest
         byId[slowFall] = testSpell(slowFall, 6, 1, 0);
         byId.edit(slowFall).casting.applyAuraName[0] = AuraType.featherFall;
     }
-    auto waterBreathing = makeAura(context.worldData.spells.spell(breathing), 7, 1, -1, true, [0, 0, 0]);
+    auto waterBreathing = makeAura(context.worldData.spells.spell(breathing), 7, 1, -1, Yes.positive, [0, 0, 0]);
     me.auras.add(waterBreathing);
     move(Opcode.MSG_MOVE_HEARTBEAT, at(50, 90));
     foreach (_; 0 .. 70)
@@ -1167,7 +1169,7 @@ unittest
 
     // Slow Fall: ordered, and no damage; when it ends the next fall starts where the player is.
     player.values.setHealth(10_000u);
-    auto slow = makeAura(context.worldData.spells.spell(slowFall), 7, 1, -1, true, [0, 0, 0]);
+    auto slow = makeAura(context.worldData.spells.spell(slowFall), 7, 1, -1, Yes.positive, [0, 0, 0]);
     me.auras.add(slow);
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_MOVE_FEATHER_FALL));
     move(Opcode.MSG_MOVE_JUMP, at(100, 110));

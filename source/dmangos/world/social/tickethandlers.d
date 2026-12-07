@@ -3,6 +3,8 @@
  */
 module dmangos.world.social.tickethandlers;
 
+import std.typecons : Flag, No, Yes;
+
 final class Tickets
 {
     import dmangos.log : info;
@@ -35,7 +37,7 @@ final class Tickets
     }
 
     /// Says `text` in the GM channel (`gm_client_channel`): to everyone in it, or (`toAll` false) to this player only.
-    package(dmangos.world) void ticketChannelSay(string text, bool toAll)
+    package(dmangos.world) void ticketChannelSay(string text, Flag!"toAll" toAll)
     {
         import dmangos.world.social.channelservice : ChannelOp;
 
@@ -116,7 +118,7 @@ final class Tickets
         if (!t.id)
             return;
         ticketResult(imported!"dmangos.protocol.ticket".TicketAnswer.created, createSuccess);
-        ticketChannelSay(format!"GmTicket:1:%s:%s:%s"(t.id, t.level, t.name), true);
+        ticketChannelSay(format!"GmTicket:1:%s:%s:%s"(t.id, t.level, t.name), Yes.toAll);
     }
 
     /// The player changes its ticket's words; the GM channel hears of it ("GmTicket:7:id").
@@ -130,7 +132,7 @@ final class Tickets
             return ticketResult(imported!"dmangos.protocol.ticket".TicketAnswer.textUpdated, updateError);
         env.worldDatabase.updateTicketText(t.id, request.text, env.unixTime);
         ticketResult(imported!"dmangos.protocol.ticket".TicketAnswer.textUpdated, updateSuccess);
-        ticketChannelSay(format!"GmTicket:7:%s"(t.id), true);
+        ticketChannelSay(format!"GmTicket:7:%s"(t.id), Yes.toAll);
     }
 
     /// The player takes its ticket back; the GM channel hears of it ("GmTicket:6:id").
@@ -145,7 +147,7 @@ final class Tickets
             env.worldDatabase.closeTicket(t.id);
         ticketResult(imported!"dmangos.protocol.ticket".TicketAnswer.deleted, ticketDeleted);
         if (had)
-            ticketChannelSay(format!"GmTicket:6:%s"(t.id), true);
+            ticketChannelSay(format!"GmTicket:6:%s"(t.id), Yes.toAll);
     }
 
     /// The client asks for the player's ticket: its words, and how long it has waited.

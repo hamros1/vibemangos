@@ -10,6 +10,8 @@
  */
 module dmangos.world.spells.effecthandlers;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.world.objects.movement : Position;
 
 /// `BASE_CHARGE_SPEED`: yards a second of a charge whose spell has no speed of its own.
@@ -257,7 +259,7 @@ final class SpellEffects
             if (other.spells.generic.active && other.spells.generic.targets.unit == me.state.guid)
                 other.spells.interruptCast(SpellCastResult.interrupted);
             if (other.spells.channelSpell !is null && other.spells.channelTarget == me.state.guid)
-                other.spells.endChannel(true);
+                other.spells.endChannel(Yes.cancelled);
             if (inFlight)
             {
                 import std.algorithm.iteration : filter;
@@ -580,7 +582,7 @@ final class SpellEffects
             const speed = spell.casting.speed > 0 ? spell.casting.speed : baseChargeSpeed;
             auto spline = MoveSpline(path, SplineFlags.runMode | SplineFlags.finalAngle, speed, nextSplineId(),
                 end.orientation);
-            me.map.sendToWatchers(me, monsterMove(me.state.guid, spline), true);
+            me.map.sendToWatchers(me, monsterMove(me.state.guid, spline), Yes.includeSelf);
         }
         arriveAt(end);
         if (victim.kind == UnitKind.creature)
@@ -635,7 +637,7 @@ final class SpellEffects
         auto at = me.state.position;
         at.x += 10 * cos(at.orientation);
         at.y += 10 * sin(at.orientation);
-        const ground = me.map.groundHeight(at.x, at.y, at.z + 5, false);
+        const ground = me.map.groundHeight(at.x, at.y, at.z + 5, No.swim);
         import dmangos.world.core.terrain : invalidHeight;
 
         if (ground > invalidHeight)
@@ -815,7 +817,7 @@ final class SpellEffects
         const ms = me.spells.modDuration(spell, duration(*spell, env.clientData, me.state.level));
         trapSlots[slot] = go.guid;
         trapTimes[slot] = ms > 0 ? ms : int.max;
-        me.pets.checkpointSummons(true);
+        me.pets.checkpointSummons(Yes.immediate);
     }
 
     /// The trap of `slot` goes (if any).
@@ -864,7 +866,7 @@ final class SpellEffects
             const oldReady = go.trapReadyAt;
             const oldUses = go.trapUses;
             const spent = go.springTrapCharge(env.unixTime);
-            if (!me.pets.checkpointSummons(true, spent ? guid : 0))
+            if (!me.pets.checkpointSummons(Yes.immediate, spent ? guid : 0))
             {
                 go.trapReadyAt = oldReady;
                 go.trapUses = oldUses;
@@ -1198,8 +1200,8 @@ unittest
     s = a.spell(escape, SpellEffect.dispelMechanic, ImplicitTarget.caster, 10);
     s.miscValue[0] = mechanicRoot;
     auto session = a.hero.session.character;
-    session.auras.add(makeAura((net in a.context.worldData.spells.byId), a.keeper.guid, 60, 10_000, false, [0, 0, 0]));
-    session.auras.add(makeAura((buff in a.context.worldData.spells.byId), a.me.guid, 60, 10_000, true, [5, 0, 0]));
+    session.auras.add(makeAura((net in a.context.worldData.spells.byId), a.keeper.guid, 60, 10_000, No.positive, [0, 0, 0]));
+    session.auras.add(makeAura((buff in a.context.worldData.spells.byId), a.me.guid, 60, 10_000, Yes.positive, [5, 0, 0]));
     a.cast_(escape);
     assert(a.me.auras.find(net) is null && a.me.auras.find(buff) !is null);
 }
@@ -1346,7 +1348,7 @@ unittest
     detection.casting.applyAuraName[0] = AuraType.modStealthDetect;
     detection.miscValue[0] = 1;
     bool isNew;
-    rogue.state.auras.apply(makeAura(detection, rogue.state.guid, 1, -1, true, [70, 0, 0]),
+    rogue.state.auras.apply(makeAura(detection, rogue.state.guid, 1, -1, Yes.positive, [70, 0, 0]),
         rogue.state.values, isNew);
     assert(a.map.seesTrap(rogue.state, first, at));
 
@@ -1577,16 +1579,16 @@ unittest
     bloodrage.id = 29131;
     bloodrage.casting.applyAuraName[0] = AuraType.interruptRegen;
     auto session = a.hero.session.character;
-    session.auras.add(makeAura(&duringCombat, me.guid, 60, -1, true, [30, 0, 0]));
+    session.auras.add(makeAura(&duringCombat, me.guid, 60, -1, Yes.positive, [30, 0, 0]));
     assert(isClose(me.healthRegenPerFiveSeconds(1, true), base * 0.3f, 1e-6), "30% kept in combat");
-    session.auras.add(makeAura(&regen, me.guid, 60, -1, true, [100, 0, 0]));
+    session.auras.add(makeAura(&regen, me.guid, 60, -1, Yes.positive, [100, 0, 0]));
     assert(isClose(me.healthRegenPerFiveSeconds(1, false), base * 2), "twice as fast out of combat");
-    session.auras.add(makeAura(&armor, me.guid, 60, -1, true, [3, 0, 0]));
+    session.auras.add(makeAura(&armor, me.guid, 60, -1, Yes.positive, [3, 0, 0]));
     assert(isClose(me.healthRegenPerFiveSeconds(1, true), base * 0.3f + 3, 1e-6), "and 3 per five seconds always");
-    session.auras.add(makeAura(&innervate, me.guid, 60, -1, true, [100, 0, 0]));
+    session.auras.add(makeAura(&innervate, me.guid, 60, -1, Yes.positive, [100, 0, 0]));
     assert(me.powerRegenFactor(Power.energy) == 2 && me.powerRegenFactor(Power.mana) == 1);
     assert(!me.regenInterrupted);
-    session.auras.add(makeAura(&bloodrage, me.guid, 60, -1, true, [0, 0, 0]));
+    session.auras.add(makeAura(&bloodrage, me.guid, 60, -1, Yes.positive, [0, 0, 0]));
     assert(me.regenInterrupted, "Bloodrage: no regeneration as out of combat");
 }
 

@@ -13,6 +13,8 @@
  */
 module dmangos.world.instances.battleground;
 
+import std.typecons : Flag, No, Yes;
+
 
 import core.time : Duration, MonoTime, minutes, msecs, seconds;
 
@@ -1362,7 +1364,7 @@ final class Battleground
         auto map = maps.existingMap(mapId, instance);
         if (map is null)
             return 0;
-        const ground = map.groundHeight(x, y, z + 10, false);
+        const ground = map.groundHeight(x, y, z + 10, No.swim);
         auto made = context.summonCreature(map, entry, Position(x, y, ground > -100_000 ? ground : z, o),
             TempSpawnType.dead, 0, 0);
         return made is null ? 0 : made.guid;
@@ -1388,7 +1390,7 @@ final class Battleground
         {
             import dmangos.scripting.api : ActionResult;
 
-            if (c.ai.castFor(map, spell, c.guid, true) == ActionResult.ok)
+            if (c.ai.castFor(map, spell, c.guid, Yes.triggered) == ActionResult.ok)
                 ++cast_;
         }
         return cast_;
@@ -1539,7 +1541,7 @@ final class Battleground
      * The spawns of the pair (`event1`, `event2`) come (an event shows one `event2` at a
      * time: the one before goes) or go.
      */
-    void spawnEvent(ubyte event1, ubyte event2, bool spawn)
+    void spawnEvent(ubyte event1, ubyte event2, Flag!"spawn" spawn)
     {
         if (spawn)
         {
@@ -2694,7 +2696,7 @@ final class Battlefield
                 context.settleWrites(); // recovery must be able to find the character on this map
             }
             copy.arrived(me.state, sideOf(battleground_.team)); // its world states went with the map's packets
-            me.pvp.updatePvP(true);
+            me.pvp.updatePvP(Yes.state);
             me.flushPlayerChanges();
             joinTeamRaid(copy);
         }
@@ -2779,7 +2781,7 @@ final class Battlefield
                 // A login on another node can send an empty world-state packet before this handoff.
                 if (migrated)
                     sendInitWorldStates(me.state.zone);
-                me.pvp.updatePvP(true);
+                me.pvp.updatePvP(Yes.state);
                 me.flushPlayerChanges();
                 copy.rules.playerRestored(copy, me.state.guid);
                 // A gateway's login packets cannot see the temporary raid on the shared match host.
@@ -2991,7 +2993,7 @@ final class Battlefield
         if (delivered !is null)
         {
             me.bags.sendNewItem(delivered, carried, true, true);
-            me.flushInventory(alreadySaved: true);
+            me.flushInventory(alreadySaved: Yes.alreadySaved);
         }
         if (payment.mail.id)
             me.deliver(imported!"dmangos.protocol.mail".receivedMail());
@@ -3652,9 +3654,9 @@ unittest
 
     assert(find(90008) !is null && find(90008).goState == goStateReady, "the door is there, closed");
     assert(find(90000) is null, "the flag is not spawned before its event");
-    copy.spawnEvent(0, 0, true);
+    copy.spawnEvent(0, 0, Yes.spawn);
     assert(find(90000) !is null, "spawned with its event");
-    copy.spawnEvent(0, 0, false);
+    copy.spawnEvent(0, 0, No.spawn);
     assert(find(90000) is null, "and gone with it");
     copy.start();
     assert(find(90008).goState == goStateActive, "the doors open at the start");
@@ -3688,7 +3690,7 @@ unittest
 
         auto dead = context.onlinePlayer(8), looter = context.onlinePlayer(7);
         dead.state.values.setHealth(0u);
-        dead.death.playerDied(false);
+        dead.death.playerDied(No.byCreature);
         assert(dead.state.values.unitFlags & UnitFlags.skinnable, "marked for his insignia");
         thrall.read();
         anduin.read();

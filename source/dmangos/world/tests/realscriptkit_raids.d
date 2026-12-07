@@ -13,6 +13,8 @@
  */
 module dmangos.world.tests.realscriptkit_raids;
 
+import std.typecons : Flag, No, Yes;
+
 version (unittest):
 
 import core.time : Duration, msecs, seconds;
@@ -625,7 +627,7 @@ final class Scene
     {
         import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
-        heroes[0].session.character.storeLoot(entry, 1, 0, false);
+        heroes[0].session.character.storeLoot(entry, 1, 0, No.sendError);
         listen();
         auto targets = SpellTargets(TargetFlags.gameObject);
         targets.gameObject = go.guid;
@@ -774,7 +776,7 @@ final class Scene
         // What the quest asks to be handed over (Grark's Thorium Shackles), as the chain before it gave.
         foreach (k, item; q.reqItemId)
             if (item && q.reqItemCount[k])
-                me.storeLoot(item, q.reqItemCount[k], 0, false);
+                me.storeLoot(item, q.reqItemCount[k], 0, No.sendError);
         ByteWriter accept;
         accept.put(giver.guid);
         accept.put(quest);

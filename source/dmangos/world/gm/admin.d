@@ -6,6 +6,8 @@
  */
 module dmangos.world.gm.admin;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.world.gm.call;
 import dmangos.world.social.grouphandlers : Grouping;
 import dmangos.world.character : PlayerDirectory;
@@ -87,7 +89,7 @@ Result handleRemovePetSpellCommand(GmCall gm, uint spell)
 /// The selected player's pet learns (`teach`) or forgets a spell.
 bool petSpellCommand(GmCall gm, uint spell, bool teach)
 {
-    auto target = gm.self.selectedCharacter(false);
+    auto target = gm.self.selectedCharacter(No.showError);
     if (target is null)
         return false;
     if (target.pets.ownPet is null)
@@ -224,7 +226,7 @@ Result handlePlayerInfoCommand(GmCall gm, PlayerDirectory players, Rest name = R
 {
     if (name.length < 2) // a name has two letters at least
     {
-        if (auto target = gm.self.selectedCharacter(true))
+        if (auto target = gm.self.selectedCharacter(Yes.showError))
             target.asGmTarget.describeTo(gm.sink);
         return Result.done;
     }
@@ -753,7 +755,7 @@ Result handleGlobalPlaySoundCommand(GmCall gm, uint sound)
 Result handleClearCooldownsCommand(GmCall gm)
 {
     const guid = cast(uint) gm.self.state.values.get!UNIT_FIELD_TARGET;
-    auto target = gm.self.selectedCharacter(true);
+    auto target = gm.self.selectedCharacter(Yes.showError);
     if (target is null)
     {
         target = gm.self;
@@ -974,7 +976,7 @@ Result handleCastAllCommand(GmCall gm, WorldData worldData, PlayerDirectory play
 /// `.npc respawn`: the selected corpse gone now, the creature back a second later.
 Result handleCreatureRespawnCommand(GmCall gm)
 {
-    auto corpse = gm.self.selectedCreature(false);
+    auto corpse = gm.self.selectedCreature(No.showError);
     if (corpse is null || corpse.alive || corpse.spawn.guid == 0)
     {
         gm.fail("You must select a creature's corpse with a valid CreatureSpawn point.");
@@ -1084,7 +1086,7 @@ Result handleAddItemSetCommand(GmCall gm, WorldData worldData, uint setId = 0)
         gm.fail("You must specify a setid.");
         return Result.done;
     }
-    auto target = gm.self.selectedCharacter(true);
+    auto target = gm.self.selectedCharacter(Yes.showError);
     if (target is null)
     {
         gm.fail("Unable to select character.");
@@ -1681,7 +1683,7 @@ unittest
         assert(context.worldData.creatureTemplates[creatureInnkeeper].scale == 2.0f);
     }
 
-    anduin.session.character.auras.add(makeAura((sickness in context.worldData.spells.byId), victim.guid, 1, 600_000, false, [-75, 0, 0]));
+    anduin.session.character.auras.add(makeAura((sickness in context.worldData.spells.byId), victim.guid, 1, 600_000, No.positive, [-75, 0, 0]));
     assert(victim.auras.find(sickness) !is null);
     gm.write(Opcode.CMSG_SET_SELECTION, ClientGuid(victim.guid));
     gm.say(".removesickness");
@@ -1800,7 +1802,7 @@ private string titled(const(imported!"dmangos.world.data.clientdata".CharTitlesE
 /// `.character settitle <title>` (2.4.3): the selected player knows the title (id or name), and shows it.
 Result handleSetTitleCommand(GmCall gm, Rest text)
 {
-    auto target = gm.self.selectedCharacter(true);
+    auto target = gm.self.selectedCharacter(Yes.showError);
     if (target is null || text.length == 0)
         return (text.length != 0) ? Result.done : Result.syntax;
     auto title = gm.self.titleNamed(text);
@@ -1821,7 +1823,7 @@ Result handleSetTitleCommand(GmCall gm, Rest text)
 /// `.character removetitle <title>` (2.4.3): the selected player no longer knows the title.
 Result handleRemoveTitleCommand(GmCall gm, Rest text)
 {
-    auto target = gm.self.selectedCharacter(true);
+    auto target = gm.self.selectedCharacter(Yes.showError);
     if (target is null || text.length == 0)
         return (text.length != 0) ? Result.done : Result.syntax;
     auto title = gm.self.titleNamed(text);

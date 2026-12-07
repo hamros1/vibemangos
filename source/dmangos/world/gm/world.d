@@ -6,6 +6,8 @@
  */
 module dmangos.world.gm.world;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.world.gm.call;
 import dmangos.world.social.grouphandlers : Grouping;
 import dmangos.world.social.group : Groups;
@@ -56,7 +58,7 @@ Result handleSaveAllCommand(GmCall gm, PlayerDirectory players)
 }
 
 /// The game object selected, if it is still on the map; null (after a message if `showError`) if not.
-GameObject selectedGameObject(Character gm, bool showError)
+GameObject selectedGameObject(Character gm, Flag!"showError" showError)
 {
     auto go = gm.selectedGo ? cast(GameObject) gm.map.findObject(gm.selectedGo) : null;
     if (go is null && showError)
@@ -192,7 +194,7 @@ Result handleGameObjectSelectCommand(GmCall gm, string mode = null)
     if (mode.length && mode[0] == '1' && seen.length)
     {
         // The one after the selected (or the first): `.gobject select 1` steps through them.
-        auto current = gm.self.selectedGameObject(false);
+        auto current = gm.self.selectedGameObject(No.showError);
         const index = seen.countUntil!(go => go is current);
         if (current is null)
             chosen = seen[0];
@@ -580,7 +582,7 @@ void npcWalkTo(GmCall gm, Creature creature, Position at)
 /// `.character resetreputation`: every standing of the selected player back to its start.
 Result handleResetReputationCommand(GmCall gm)
 {
-    auto target = gm.self.selectedCharacter(false);
+    auto target = gm.self.selectedCharacter(No.showError);
     if (target is null)
     {
         gm.fail("Select a player or yourself first.");
@@ -634,8 +636,8 @@ Result handleMountCommand(GmCall gm, uint modelId = 0)
         gm.fail("No model specified");
         return Result.done;
     }
-    auto target = gm.self.selectedCharacter(false);
-    auto creature = target is null ? gm.self.selectedCreature(false) : null;
+    auto target = gm.self.selectedCharacter(No.showError);
+    auto creature = target is null ? gm.self.selectedCreature(No.showError) : null;
     if (target is null && creature is null)
     {
         gm.fail("No target found.");
@@ -736,9 +738,9 @@ Result handleReviveByNameCommand(GmCall gm, PlayerDirectory players, Rest name =
 /// The cast commands' target: the selected player, else the selected creature; null after a message.
 Object castTarget(GmCall gm)
 {
-    if (auto character = gm.self.selectedCharacter(false))
+    if (auto character = gm.self.selectedCharacter(No.showError))
         return character;
-    if (auto creature = gm.self.selectedCreature(false))
+    if (auto creature = gm.self.selectedCreature(No.showError))
         return creature;
     gm.fail("Must select a char or creature.");
     return null;
@@ -890,7 +892,7 @@ Result handleGuildCreateCommand(GmCall gm, Guilds guilds, Rest name = Rest.init)
 /// `.invincible`: creatures leave the selected player (or the GM) alone, or no longer.
 Result handleInvincibleCommand(GmCall gm)
 {
-    auto target = gm.self.selectedCharacter(true);
+    auto target = gm.self.selectedCharacter(Yes.showError);
     if (target is null)
     {
         gm.fail("Select a player or yourself first.");
@@ -926,17 +928,17 @@ Result handleNpcFlagCommand(GmCall gm, uint flags)
 /// `.npc say` and `.npc yell`: the selected creature (or player) says it.
 bool monsterChat(GmCall gm, string text, bool yell)
 {
-    if (auto creature = gm.self.selectedCreature(false))
+    if (auto creature = gm.self.selectedCreature(No.showError))
     {
         const range = yell ? gm.self.env.settings.listenRangeYell : gm.self.env.settings.listenRangeSay;
         const type = yell ? ChatType.CHAT_MSG_MONSTER_YELL : ChatType.CHAT_MSG_MONSTER_SAY;
         gm.self.map.sendInRange(creature.position, range, monsterChatPacket(type, creature.guid, creature.template_.name, text));
         return true;
     }
-    if (auto speaker = gm.self.selectedCharacter(false))
+    if (auto speaker = gm.self.selectedCharacter(No.showError))
     {
         speaker.map.sendToWatchers(speaker, chatPacket(yell ? ChatType.CHAT_MSG_YELL : ChatType.CHAT_MSG_SAY,
-            Language.LANG_UNIVERSAL, speaker.state.guid, text), true);
+            Language.LANG_UNIVERSAL, speaker.state.guid, text), Yes.includeSelf);
         return true;
     }
     gm.fail("Please select a creature or player before using this command.");

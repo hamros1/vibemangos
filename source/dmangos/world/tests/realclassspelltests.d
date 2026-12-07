@@ -5,6 +5,8 @@
  */
 module dmangos.world.tests.realclassspelltests;
 
+import std.typecons : Flag, No, Yes;
+
 version (unittest):
 
 import core.time : Duration, msecs, seconds;
@@ -55,7 +57,7 @@ private void giveAura(ref RealWorld w, ref TestClient who, uint id, int amount =
 {
     auto me = who.session.character;
     foreach (_; 0 .. stacks)
-        me.auras.add(makeAura(w.context.worldData.spells.spell(id), me.state.guid, 60, -1, true, [amount, 0, 0]));
+        me.auras.add(makeAura(w.context.worldData.spells.spell(id), me.state.guid, 60, -1, Yes.positive, [amount, 0, 0]));
 }
 
 /// Ice Barrier (11426) and Frost Ward (6143) share every frost spell's flag (0x80000) with Ice Armor (7302): they are
@@ -244,7 +246,7 @@ unittest
         const hogger = w.enemy(mage, 448);
         bool isNew;
         auto target = creatureOf(w, hogger);
-        target.auras.apply(makeAura(w.context.worldData.spells.spell(20186), 99, 60, 10_000, false, [0, 0, 0]),
+        target.auras.apply(makeAura(w.context.worldData.spells.spell(20186), 99, 60, 10_000, No.positive, [0, 0, 0]),
             target.values, isNew);
         mage.read();
         w.castAt(mage, 2136, hogger);
@@ -342,7 +344,7 @@ unittest
     foreach (relic; [27855u, 27859u])
     {
         const s = spells.spell(relic);
-        me.state.auras.apply(makeAura(s, me.state.guid, 60, -1, true, [s.basePoints[0] + 1, 0, 0]), me.state.values,
+        me.state.auras.apply(makeAura(s, me.state.guid, 60, -1, Yes.positive, [s.basePoints[0] + 1, 0, 0]), me.state.values,
             isNew);
     }
     assert(relicBonus(caster, spells.spell(8004), true) == 80, "Lesser Healing Wave: Totem of Life's");
@@ -391,7 +393,7 @@ unittest
     {
         // Its drain on the creature, as a cast leaves it (a channel the creature's blows would cut short).
         bool isNew;
-        target.auras.apply(makeAura(drain, me.state.guid, 60, 5000, false, [10, 0, 0]), target.values, isNew);
+        target.auras.apply(makeAura(drain, me.state.guid, 60, 5000, No.positive, [10, 0, 0]), target.values, isNew);
         target.values.setHealth(target.values.maxHealth);
         me.state.values.setHealth(me.state.values.maxHealth);
         foreach (_; 0 .. 6)

@@ -10,6 +10,8 @@
  */
 module dmangos.world.combat.duelhandlers;
 
+import std.typecons : Flag, No, Yes;
+
 /// How a duel ended.
 enum DuelEnd : ubyte
 {
@@ -229,7 +231,7 @@ package(dmangos.world):
     void beg()
     {
         enum uint emoteBeg = 20;
-        me.map.sendToWatchers(me, imported!"dmangos.protocol.packet".packet(imported!"dmangos.protocol.chat".ServerEmote(emoteBeg, me.state.guid)), true);
+        me.map.sendToWatchers(me, imported!"dmangos.protocol.packet".packet(imported!"dmangos.protocol.chat".ServerEmote(emoteBeg, me.state.guid)), Yes.includeSelf);
     }
 
     /**
@@ -264,7 +266,7 @@ package(dmangos.world):
         if (how != DuelEnd.interrupted && other !is null)
         {
             me.map.sendToWatchers(me, imported!"dmangos.protocol.duel".duelWinner(how != DuelEnd.won, other.me.state.name,
-                me.state.name), true);
+                me.state.name), Yes.includeSelf);
             info!"%s: '%s' %s a duel with '%s'"(me.remoteAddress, me.state.name, how == DuelEnd.won ? "lost" : "fled",
                 other.me.state.name);
         }

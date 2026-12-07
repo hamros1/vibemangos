@@ -6,6 +6,8 @@
  */
 module dmangos.world.spells.modifiers;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.world.spells.ids;
 
 import dmangos.world.spells.auras : Aura, AuraType;
@@ -102,14 +104,14 @@ unittest
     improved.miscValue[0] = SpellModOp.castingTime;
     improved.itemType[0] = 1;
     improved.casting.spellFamilyName = 3;
-    auto talent = makeAura(&improved, 1, 60, -1, true, [-200, 0, 0]);
+    auto talent = makeAura(&improved, 1, 60, -1, Yes.positive, [-200, 0, 0]);
     auto clearcasting = SpellInfo(12536); // a percent off the cost of every mage spell (of the mask)
     clearcasting.effect[0] = SpellEffect.applyAura;
     clearcasting.casting.applyAuraName[0] = AuraType.addPctModifier;
     clearcasting.miscValue[0] = SpellModOp.cost;
     clearcasting.itemType[0] = 0xFFFFFFFF;
     clearcasting.casting.spellFamilyName = 3;
-    auto cheaper = makeAura(&clearcasting, 1, 60, -1, true, [-50, 0, 0]);
+    auto cheaper = makeAura(&clearcasting, 1, 60, -1, Yes.positive, [-50, 0, 0]);
 
     const(Aura)[] auras = [talent, cheaper];
     assert(applySpellMod(auras, SpellModOp.castingTime, fireball, 3500) == 3300);

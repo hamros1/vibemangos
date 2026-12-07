@@ -1,6 +1,8 @@
 /// The six imprisoned wing commanders, their escape, supplies, beacons and air strikes.
 module dmangos.world.instances.alteracair;
 
+import std.typecons : Flag, No, Yes;
+
 import core.time : Duration, minutes, seconds;
 import dmangos.frozen : StaticMap;
 import dmangos.world.instances.alteracassaults : ValleyChoice, ValleyOrder;
@@ -319,7 +321,7 @@ mixin template ValleyAir()
                     if (target.session !is null && target.alive && canAttack(flyer.ai.relatingOf, target.relating, copy.context.client))
                     {
                         static immutable uint[] spells = [22088, 15285, 21188];
-                        flyer.ai.castFor(map, spells[p.attacks++ % spells.length], target.combatGuid, true);
+                        flyer.ai.castFor(map, spells[p.attacks++ % spells.length], target.combatGuid, Yes.triggered);
                         break;
                     }
             }

@@ -5,6 +5,8 @@
  */
 module dmangos.world.spells.summons;
 
+import std.typecons : Flag, No, Yes;
+
 import std.random : Random;
 import dmangos.world.creatures.creature : Creature, CreatureSpawn, TempSpawn, TempSpawnType;
 import dmangos.world.core.idsource : IdSource;
@@ -104,7 +106,7 @@ final class Summons
             return false;
         const angle = uniform01(*random) * 2 * PI;
         at = Position(from.x + 2 * cos(angle), from.y + 2 * sin(angle), from.z, from.orientation);
-        const ground = map.groundHeight(at.x, at.y, from.z + 2, false);
+        const ground = map.groundHeight(at.x, at.y, from.z + 2, No.swim);
         if (ground > -100_000)
             at.z = ground;
         return true;

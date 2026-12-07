@@ -5,6 +5,8 @@
  */
 module dmangos.world.creatures.factory;
 
+import std.typecons : Flag, No, Yes;
+
 import std.random : Random;
 import dmangos.scripting.registry : ScriptRuntime;
 import dmangos.world.core.terrain : Terrain;
@@ -273,7 +275,7 @@ final class CreatureFactory
             return;
         bool isNew;
         creature.auras.apply(makeAura(spell, creature.guid, creature.values.get!(dmangos.world.objects.updatefields.UNIT_FIELD_LEVEL),
-            -1, true, amounts), creature.values, isNew);
+            -1, Yes.positive, amounts), creature.values, isNew);
         creature.values.clearChanges();
     }
 }

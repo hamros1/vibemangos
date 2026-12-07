@@ -6,6 +6,8 @@
  */
 module dmangos.world.spells.remotespells;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.protocol.combat : attackerStateUpdate, damageShieldLog;
 import dmangos.bytes : ByteReader, ByteWriter;
 import core.time : Duration, minutes, MonoTime, msecs, seconds;
@@ -370,7 +372,7 @@ final class RemoteSpells
             trigger.values.setFactionTemplate(proto.faction);
             // The invisible proxy is spawning an environmental hazard that can hit players and NPCs.
             trigger.values.removeFlags!UNIT_FIELD_FLAGS(UnitFlags.immuneToPlayer | UnitFlags.immuneToNpc);
-            if (trigger.ai.castFor(map_, spell.id, trigger.guid, true) != ActionResult.ok)
+            if (trigger.ai.castFor(map_, spell.id, trigger.guid, Yes.triggered) != ActionResult.ok)
                 return false;
         }
         if (proto.extraFlags & 1)
@@ -599,7 +601,7 @@ final class RemoteSpells
     {
         replicaSpellImpacts ~= impact;
         if (auto caster = context.onlinePlayer(impact.hit.caster))
-            caster.pets.checkpointSummons(true);
+            caster.pets.checkpointSummons(Yes.immediate);
     }
 
     package bool sendReplicaSpellImpact(Map map_, ushort peer, AreaDamage hit, bool projectile = false)
@@ -636,7 +638,7 @@ final class RemoteSpells
             bool retire()
             {
                 replicaSpellImpacts[i].retired = true;
-                if (caster is null || caster.pets.checkpointSummons(true))
+                if (caster is null || caster.pets.checkpointSummons(Yes.immediate))
                     return true;
                 replicaSpellImpacts[i].retired = false;
                 replicaSpellImpacts[i].due = now + 1.seconds;
@@ -681,7 +683,7 @@ final class RemoteSpells
             const retry = replicaSpellImpacts[i].retired;
             replicaSpellImpacts[i] = impact;
             if (retry && caster !is null)
-                caster.pets.checkpointSummons(true);
+                caster.pets.checkpointSummons(Yes.immediate);
         }
         replicaSpellImpacts = replicaSpellImpacts.remove!(impact => impact.retired, SwapStrategy.stable);
     }
@@ -805,7 +807,7 @@ final class RemoteSpells
                 hit.hitInfo |= HitInfo.absorb;
             const packet = attackerStateUpdate(hit);
             if (victim.kind == UnitKind.player)
-                map_.sendToWatchers(victim.session, packet, true);
+                map_.sendToWatchers(victim.session, packet, Yes.includeSelf);
             else
                 map_.sendToObservers(request.target, packet);
             blow = Blow.swing(hit);
@@ -1216,7 +1218,7 @@ final class RemoteSpells
                 const hit = ProcHit(spell, result.critical ? ProcEx.criticalHit : ProcEx.normalHit, result.damage);
                 const flags = message.groundTick
                     ? imported!"dmangos.world.spells.aurahandlers".ProcFlag.takeHarmfulPeriodic
-                    : spellProcFlags(*spell, false, true);
+                    : spellProcFlags(*spell, No.positive, Yes.victim);
                 if (victim.kind == UnitKind.player)
                     victim.session.auras.procAuras(flags, caster, hit);
                 else
@@ -1673,8 +1675,8 @@ final class RemoteSpells
                 return;
             if (message.miss && caster.spells.channelActiveAt(spell, message.target))
             {
-                map_.sendToWatchers(caster, spellMissLog(message.spell, message.caster, message.target, cast(SpellMissInfo) message.miss), true);
-                caster.spells.endChannel(true);
+                map_.sendToWatchers(caster, spellMissLog(message.spell, message.caster, message.target, cast(SpellMissInfo) message.miss), Yes.includeSelf);
+                caster.spells.endChannel(Yes.cancelled);
             }
             else if (message.namedCreature && !message.miss)
                 caster.spells.remoteChannelAccepted(spell, message.target, peer);
@@ -1689,9 +1691,9 @@ final class RemoteSpells
         if (!message.miss && (message.triggered || message.namedCreature || message.playerProjectile)
             && message.effect < spell.effect.length
             && spell.effect[message.effect] == SpellEffect.heal)
-            return map_.sendToWatchers(caster, healLog(message.target, message.caster, message.spell, message.damage, message.critical), true);
+            return map_.sendToWatchers(caster, healLog(message.target, message.caster, message.spell, message.damage, message.critical), Yes.includeSelf);
         if (message.miss)
-            return map_.sendToWatchers(caster, spellMissLog(message.spell, message.caster, message.target, cast(SpellMissInfo) message.miss), true);
+            return map_.sendToWatchers(caster, spellMissLog(message.spell, message.caster, message.target, cast(SpellMissInfo) message.miss), Yes.includeSelf);
         if (message.playerProjectile && message.effect < spell.effect.length
             && spell.effect[message.effect] == SpellEffect.applyAura)
             return;
@@ -1710,7 +1712,7 @@ final class RemoteSpells
             && message.targetLevel > grayLevel(caster.state.level))
             caster.auras.procAuras(ProcFlag.kill, UnitRef.init);
         map_.sendToWatchers(caster, nonMeleeDamageLog(message.target, message.caster, message.spell, message.damage, spell.casting.school,
-                message.absorbed, message.resisted, false, 0, message.critical), true);
+                message.absorbed, message.resisted, false, 0, message.critical), Yes.includeSelf);
         if (message.groundTick)
         {
             foreach (ref benefit; message.benefits)
@@ -1729,7 +1731,7 @@ final class RemoteSpells
         if (!message.triggered && !message.suppressProcs && !message.killed)
             if (auto other = spellImpactTarget(map_, peer, message.target))
             {
-                caster.auras.procAuras(spellProcFlags(*spell, false, false), other,
+                caster.auras.procAuras(spellProcFlags(*spell, No.positive, No.victim), other,
                     ProcHit(spell, message.critical ? ProcEx.criticalHit : ProcEx.normalHit, message.damage,
                         0, message.damage != 0));
                 foreach (ref benefit; message.benefits)
@@ -1975,13 +1977,13 @@ final class RemoteSpells
         if (message.causedThreat && caster.state.alive)
             caster.melee.enterCombatFor(imported!"dmangos.world.combat.combathandlers".Melee.combatLinger);
         caster.flushPlayerChanges();
-        caster.currentMap.sendToWatchers(caster, healLog(message.target, message.caster, message.spell, message.amount, message.critical), true);
+        caster.currentMap.sendToWatchers(caster, healLog(message.target, message.caster, message.spell, message.amount, message.critical), Yes.includeSelf);
         if (message.suppressProcs)
             return;
         if (const spell = env.worldData.spells.spell(message.spell))
             if (auto copy = cast(Replica) caster.currentMap.findObject(message.target))
                 if (copy.owner == peer)
-                    caster.auras.procAuras(spellProcFlags(*spell, true, false), UnitRef.observed(copy, caster.currentMap),
+                    caster.auras.procAuras(spellProcFlags(*spell, Yes.positive, No.victim), UnitRef.observed(copy, caster.currentMap),
                         ProcHit(spell, message.critical ? ProcEx.criticalHit : ProcEx.normalHit, message.amount,
                             0, message.amount != 0));
     }
@@ -2104,7 +2106,7 @@ final class RemoteSpells
         import dmangos.world.spells.auras : AuraType, makeAura;
         import dmangos.world.combat.unit : UnitKind;
 
-        auto aura = makeAura(spell, message.caster, message.casterLevel, lasts, !hostile, message.auraValues);
+        auto aura = makeAura(spell, message.caster, message.casterLevel, lasts, hostile ? No.positive : Yes.positive, message.auraValues);
         aura.effects = effects;
         aura.detachedChannel = message.triggered;
         aura.channelToken = message.channelToken;

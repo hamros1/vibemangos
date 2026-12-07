@@ -13,6 +13,8 @@
  */
 module dmangos.world.character.itemhandlers;
 
+import std.typecons : Flag, No, Yes;
+
 
 import dmangos.world.core.money : Copper;
 
@@ -560,7 +562,7 @@ package(dmangos.world):
             return me.send(ServerBuyBankSlotResult(bankSlotInsufficientFunds));
         me.inventory.bankBagSlots = cast(ubyte) slot;
         me.state.pay(Copper(price.price));
-        me.flushInventory(true);
+        me.flushInventory(Yes.moneyChanged);
     }
 
     // -----------------------------------------------------------------------
@@ -610,7 +612,7 @@ package(dmangos.world):
             me.inventory.addToBuyback(item, money, me.secondsInWorld);
         }
         me.state.receive(Copper(money));
-        me.flushInventory(true);
+        me.flushInventory(Yes.moneyChanged);
     }
 
     /// Buys back an item sold.
@@ -633,7 +635,7 @@ package(dmangos.world):
         me.state.pay(price);
         me.inventory.removeFromBuyback(request.slot, false);
         me.inventory.store(dest, item);
-        me.flushInventory(true);
+        me.flushInventory(Yes.moneyChanged);
     }
 
     /// Buys into the first place that holds it.
@@ -835,7 +837,7 @@ package(dmangos.world):
         else
             return sendEquipError(InventoryResult.itemDoesntGoToSlot);
         if (item is null)
-            return me.flushInventory(true);
+            return me.flushInventory(Yes.moneyChanged);
 
         used = true;
         if (extended !is null)
@@ -848,7 +850,7 @@ package(dmangos.world):
             : vendor.takeVendorItems(entry, ware.maxCount, ware.incrTime, proto.buyCount, totalCount, now);
         me.send(ServerBuyItem(vendor.guid, cast(uint) vendorSlot + 1, ware.maxCount > 0 ? left : uint.max, totalCount));
         sendNewItem(item, totalCount, true, false);
-        me.flushInventory(true);
+        me.flushInventory(Yes.moneyChanged);
     }
 
     // -----------------------------------------------------------------------
@@ -954,7 +956,7 @@ package(dmangos.world):
             if (price.arenaPoints)
                 honor.modifyArenaCurrency(price.arenaPoints);
             honor.update();
-            me.flushInventory(true);
+            me.flushInventory(Yes.moneyChanged);
         }
     }
 
@@ -983,7 +985,7 @@ package(dmangos.world):
         if (repairFromGuild)
             guildBank.repairsPaid(repairedFromGuild);
         repairFromGuild = false;
-        me.flushInventory(true);
+        me.flushInventory(Yes.moneyChanged);
     }
 
     // 2.4.3: this repair is paid from the guild bank (`CMSG_REPAIR_ITEM`'s last byte), and what it has paid so far.

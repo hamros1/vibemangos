@@ -5,6 +5,8 @@
  */
 module dmangos.world.cluster.creatureloans;
 
+import std.typecons : Flag, No, Yes;
+
 import core.time : MonoTime, seconds;
 import dmangos.cluster.regions : Region, RegionState;
 import dmangos.world.creatures.creature : Creature, CreatureSpawn;
@@ -107,7 +109,7 @@ final class CreatureLoans
         }
         const bundle = map_.releaseCreatureLoan(guid, r.next, (MapObject object) {
             if (!r.next)
-                (cast(Creature) object).ai.finishCreatureChannel(true);
+                (cast(Creature) object).ai.finishCreatureChannel(Yes.cancelled);
             return context.migrants.saveMigrant(object);
         });
         if (!bundle.length && r.id !in localCreatureLoans)

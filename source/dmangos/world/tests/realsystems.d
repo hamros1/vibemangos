@@ -5,6 +5,8 @@
  */
 module dmangos.world.tests.realsystems;
 
+import std.typecons : Flag, No, Yes;
+
 version (unittest):
 
 import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
@@ -142,7 +144,7 @@ unittest
     auto c = w.character(30, "Mograine", classPaladin, 60, [202]); // Two-Handed Swords
     auto me = c.session.character;
     me.state.setSkill(55, 300, 300); // ditto, the skill
-    me.storeLoot(ashbringer, 1, 0, false);
+    me.storeLoot(ashbringer, 1, 0, No.sendError);
     c.read();
     ubyte slot;
     foreach (ubyte s; 23 .. 39)
@@ -350,7 +352,7 @@ unittest
         use(0);
         use(10);
         assert(altar.ritualUsers.length == 9 && !rules.lordCalled[side], "repeated click or opposing faction counted");
-        raiders[0].session.character.spells.endChannel(true);
+        raiders[0].session.character.spells.endChannel(Yes.cancelled);
         use(9);
         assert(altar.ritualUsers.length == 9 && !rules.lordCalled[side], "cancelled participant counted");
         use(0);

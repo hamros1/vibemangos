@@ -6,6 +6,8 @@
  */
 module dmangos.world.gm.ticket;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.world.gm.call;
 import dmangos.world.character : PlayerDirectory;
 import dmangos.world.data.database : WorldDatabase;
@@ -61,7 +63,7 @@ bool findTicket(GmCall gm, uint id, out TicketRecord ticket, bool closedToo = fa
 {
     if (gm.ticketById(id, ticket) && (closedToo || !ticket.closed))
         return true;
-    gm.self.tickets.ticketChannelSay("GmTicket:0:Ticket not found.", false);
+    gm.self.tickets.ticketChannelSay("GmTicket:0:Ticket not found.", No.toAll);
     return false;
 }
 
@@ -76,7 +78,7 @@ Result handleGmTicketListCommand(GmCall gm, WorldDatabase database, PlayerDirect
 {
     if (gm.settings.gmClientChannel.length == 0)
         return Result.syntax;
-    gm.self.tickets.ticketChannelSay("GmTicket:2", false);
+    gm.self.tickets.ticketChannelSay("GmTicket:2", No.toAll);
     foreach (const ref ticket; database.tickets(false))
     {
         auto author = gm.ticketAuthor(ticket);
@@ -95,7 +97,7 @@ Result handleGmTicketListCommand(GmCall gm, WorldDatabase database, PlayerDirect
         gm.self.tickets.ticketChannelSay(format!"GmTicket:3:%s:%s:%s:%s:%s:%s"(ticket.id,
             author is null ? ticket.level : author.state.level, author is null ? 0 : 1, assigned,
             author is null ? ticket.name : author.state.name, gm.self.ticketDesk.comments.get(ticket.id, "")),
-            false);
+            No.toAll);
     }
     return Result.done;
 }
@@ -117,7 +119,7 @@ Result handleGmTicketGetByIdCommand(GmCall gm, Rest args = Rest.init)
     {
         if (i + 1 == lines.length && line.length == 0)
             break;
-        gm.self.tickets.ticketChannelSay(format!"GmTicket:%s:%s:%s"(i == 0 ? 4 : 5, ticket.id, line), false);
+        gm.self.tickets.ticketChannelSay(format!"GmTicket:%s:%s:%s"(i == 0 ? 4 : 5, ticket.id, line), No.toAll);
     }
     return Result.done;
 }
@@ -136,11 +138,11 @@ Result handleGmTicketRemoveByIdCommand(GmCall gm, WorldDatabase database, Rest a
     const assigned = gm.self.ticketDesk.assignedTo.get(ticket.id, 0);
     if (assigned != 0 && assigned != gm.guid && !gm.self.allowsStaff("staff.admin"))
     {
-        gm.self.tickets.ticketChannelSay("GmTicket:0:Ticket is assigned to another GM.", false);
+        gm.self.tickets.ticketChannelSay("GmTicket:0:Ticket is assigned to another GM.", No.toAll);
         return Result.done;
     }
     auto author = gm.ticketAuthor(ticket);
-    gm.self.tickets.ticketChannelSay(format!"GmTicket:6:%s"(ticket.id), true);
+    gm.self.tickets.ticketChannelSay(format!"GmTicket:6:%s"(ticket.id), Yes.toAll);
     database.closeTicket(ticket.id);
     if (author !is null)
         author.ticketRemoved();
@@ -172,34 +174,34 @@ Result handleGmTicketAssignToCommand(GmCall gm, PlayerDirectory players, Rest ar
     Character assignee = words.length == 1 ? gm.self : players.onlinePlayer(words[1]);
     if (assignee is null)
     {
-        gm.self.tickets.ticketChannelSay("GmTicket:0:Player not found.", false);
+        gm.self.tickets.ticketChannelSay("GmTicket:0:Player not found.", No.toAll);
         return Result.done;
     }
     if (assignee.state is null)
     {
-        gm.self.tickets.ticketChannelSay("GmTicket:0:Player isn't online.", false);
+        gm.self.tickets.ticketChannelSay("GmTicket:0:Player isn't online.", No.toAll);
         return Result.done;
     }
     if (!assignee.isStaff)
     {
-        gm.self.tickets.ticketChannelSay("GmTicket:0:Player is not a GM.", false);
+        gm.self.tickets.ticketChannelSay("GmTicket:0:Player is not a GM.", No.toAll);
         return Result.done;
     }
     const assigned = gm.self.ticketDesk.assignedTo.get(ticket.id, 0);
     if (assigned == assignee.state.guid)
     {
-        gm.self.tickets.ticketChannelSay("GmTicket:0:Ticket already assigned to this GM.", false);
+        gm.self.tickets.ticketChannelSay("GmTicket:0:Ticket already assigned to this GM.", No.toAll);
         return Result.done;
     }
     if (assigned != 0 && assigned != gm.guid)
         if (auto holder = players.onlinePlayer(assigned))
             if (holder.state !is null && !gm.self.allowsStaff("staff.admin"))
             {
-                gm.self.tickets.ticketChannelSay("GmTicket:0:Ticket already assigned to another GM.", false);
+                gm.self.tickets.ticketChannelSay("GmTicket:0:Ticket already assigned to another GM.", No.toAll);
                 return Result.done;
             }
     gm.self.ticketDesk.assignedTo[ticket.id] = assignee.state.guid;
-    gm.self.tickets.ticketChannelSay(format!"GmTicket:8:%s:%s"(ticket.id, assignee.state.name), true);
+    gm.self.tickets.ticketChannelSay(format!"GmTicket:8:%s:%s"(ticket.id, assignee.state.name), Yes.toAll);
     return Result.done;
 }
 
@@ -217,18 +219,18 @@ Result handleGmTicketReleaseCommand(GmCall gm, PlayerDirectory players, Rest arg
     const assigned = gm.self.ticketDesk.assignedTo.get(ticket.id, 0);
     if (assigned == 0)
     {
-        gm.self.tickets.ticketChannelSay("GmTicket:0:Ticket not assigned to a GM.", false);
+        gm.self.tickets.ticketChannelSay("GmTicket:0:Ticket not assigned to a GM.", No.toAll);
         return Result.done;
     }
     auto holder = players.onlinePlayer(assigned);
     if (!gm.self.allowsStaff("staff.admin") && holder !is null && holder.state !is null
         && holder.allowsStaff("staff.admin"))
     {
-        gm.self.tickets.ticketChannelSay("GmTicket:0:You can not release tickets from admins.", false);
+        gm.self.tickets.ticketChannelSay("GmTicket:0:You can not release tickets from admins.", No.toAll);
         return Result.done;
     }
     gm.self.ticketDesk.assignedTo.remove(ticket.id);
-    gm.self.tickets.ticketChannelSay(format!"GmTicket:9:%s"(ticket.id), true);
+    gm.self.tickets.ticketChannelSay(format!"GmTicket:9:%s"(ticket.id), Yes.toAll);
     return Result.done;
 }
 
@@ -250,11 +252,11 @@ Result handleGmTicketCommentCommand(GmCall gm, Rest args = Rest.init)
     const assigned = gm.self.ticketDesk.assignedTo.get(ticket.id, 0);
     if (assigned != 0 && assigned != gm.guid && !gm.self.allowsStaff("staff.admin"))
     {
-        gm.self.tickets.ticketChannelSay("GmTicket:0:Ticket is assigned to another GM.", false);
+        gm.self.tickets.ticketChannelSay("GmTicket:0:Ticket is assigned to another GM.", No.toAll);
         return Result.done;
     }
     gm.self.ticketDesk.comments[ticket.id] = comment;
-    gm.self.tickets.ticketChannelSay(format!"GmTicket:10:%s:%s:%s"(ticket.id, gm.name, comment), true);
+    gm.self.tickets.ticketChannelSay(format!"GmTicket:10:%s:%s:%s"(ticket.id, gm.name, comment), Yes.toAll);
     return Result.done;
 }
 
@@ -273,7 +275,7 @@ Result handleGmTicketDeletePermanentCommand(GmCall gm, WorldDatabase database, R
     if (!ticket.closed)
     {
         author = gm.ticketAuthor(ticket);
-        gm.self.tickets.ticketChannelSay(format!"GmTicket:6:%s"(ticket.id), true);
+        gm.self.tickets.ticketChannelSay(format!"GmTicket:6:%s"(ticket.id), Yes.toAll);
         database.closeTicket(ticket.id);
     }
     database.deleteTicket(ticket.id);

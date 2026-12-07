@@ -14,6 +14,8 @@
  */
 module dmangos.world.creatures.pethandlers;
 
+import std.typecons : Flag, No, Yes;
+
 
 import dmangos.world.core.money : Copper;
 
@@ -283,7 +285,7 @@ final class Pets
         const angle = at.orientation + petFollowAngle;
         auto spot = Position(at.x + petFollowDistance * cos(angle), at.y + petFollowDistance * sin(angle), at.z,
             at.orientation);
-        const ground = me.map.groundHeight(spot.x, spot.y, at.z + 2, false);
+        const ground = me.map.groundHeight(spot.x, spot.y, at.z + 2, No.swim);
         if (ground > -100_000)
             spot.z = ground;
         return spot;
@@ -547,7 +549,7 @@ final class Pets
             if (spell is null || row.remaining == 0)
                 continue;
             auto aura = makeAura(spell, row.caster, pet_.values.level, row.maxDuration,
-                Aura.savedPositive(*spell, row.effectMask), row.amount);
+                Aura.savedPositive(*spell, row.effectMask) ? Yes.positive : No.positive, row.amount);
             aura.duration = row.remaining;
             if (row.charges)
                 aura.charges = row.charges;
@@ -1357,7 +1359,7 @@ final class Pets
     package(dmangos.world) void releaseCharmForHandoff()
     {
         if (me.spells.channelSpell !is null && me.spells.channelSpell.id == charmSpell)
-            me.spells.endChannel(true);
+            me.spells.endChannel(Yes.cancelled);
         endCharm();
     }
 
@@ -1670,7 +1672,7 @@ final class Pets
             me.guardians.removeGuardians(me.state is null || me.state.alive); // at its death, only those not fighting
             unsummonTotems();
             if (me.state !is null && me.map !is null)
-                checkpointSummons(true);
+                checkpointSummons(Yes.immediate);
         }
         if (pet_ !is null)
             unsummon(PetSlot.current);
@@ -1748,18 +1750,18 @@ final class Pets
 
         if (me.map.findObject(pet.guid) !is null && !me.map.isReplica(pet.guid))
         {
-            me.spells.endChannel(true);
+            me.spells.endChannel(Yes.cancelled);
             return true; // the original GUID is already authoritative here
         }
         if (!load(record, false, 0, pet))
             return false;
-        auto aura = makeAura(me.spells.channelSpell, me.state.guid, me.state.level, pet.maxDuration, true, pet.amount);
+        auto aura = makeAura(me.spells.channelSpell, me.state.guid, me.state.level, pet.maxDuration, Yes.positive, pet.amount);
         aura.duration = pet.remaining;
         bool added;
         if (pet_.receiveAura(aura, me.map, added) !is null)
             takeCharm(pet_, me.spells.channelSpell, true);
         else
-            me.spells.endChannel(true);
+            me.spells.endChannel(Yes.cancelled);
         return true;
     }
 
@@ -1839,7 +1841,7 @@ final class Pets
     }
 
     /// Save transient effects for this gateway login. A pending removal is still on the map during its callback.
-    package(dmangos.world) bool checkpointSummons(bool immediate = false, ulong removed = 0, bool savePosition = false)
+    package(dmangos.world) bool checkpointSummons(Flag!"immediate" immediate = No.immediate, ulong removed = 0, Flag!"savePosition" savePosition = No.savePosition)
     {
         import dmangos.world.instances.scripthost : toHex;
 
@@ -2055,7 +2057,7 @@ final class Pets
                 break;
             }
         if (handoff.guid && me.spells.channelSpell !is null && me.spells.channelSpell.id == spellEyesOfTheBeast)
-            me.spells.endChannel(true);
+            me.spells.endChannel(Yes.cancelled);
     }
 
     // -----------------------------------------------------------------------
@@ -2323,7 +2325,7 @@ final class Pets
         }
         else
             loneTotem = totem.guid;
-        checkpointSummons(true);
+        checkpointSummons(Yes.immediate);
     }
 
     /// 2.4.3: the player right-clicks a totem away (CMaNGOS-tbc `HandleTotemDestroyed`).

@@ -9,6 +9,8 @@
  */
 module dmangos.world.tests.realspelltests;
 
+import std.typecons : Flag, No, Yes;
+
 version (unittest):
 
 import core.time : MonoTime, msecs, seconds;
@@ -321,7 +323,7 @@ unittest
     }
 
     enum uint channel = 15735, missile = 15736;
-    assert(invoker.ai.castFor(map, channel, target.combatGuid, false) == ActionResult.ok);
+    assert(invoker.ai.castFor(map, channel, target.combatGuid, No.triggered) == ActionResult.ok);
     assert(invoker.values.get!UNIT_CHANNEL_SPELL == channel && invoker.values.get!UNIT_FIELD_CHANNEL_OBJECT == target.combatGuid);
     invoker.tick(map, 1000);
     assert(pulses(missile, target.combatGuid) == 1);
@@ -331,7 +333,7 @@ unittest
     assert(pulses(missile, target.combatGuid) == 1);
     invoker.ai.interruptedBySpell(3000);
     assert(!invoker.ai.castingNow && !invoker.values.get!UNIT_CHANNEL_SPELL && !invoker.auras.find(channel));
-    assert(invoker.ai.castFor(map, channel, target.combatGuid, false) != ActionResult.ok, "Arcane school locked out");
+    assert(invoker.ai.castFor(map, channel, target.combatGuid, No.triggered) != ActionResult.ok, "Arcane school locked out");
     invoker.tick(map, 5000);
     assert(pulses(missile, target.combatGuid) == 0);
     assert(target.health < targetHealth && decoy.health == decoyHealth);
@@ -340,7 +342,7 @@ unittest
     foreach (variant; [15735u, 15790u, 22272u])
     {
         invoker.values.setMana(invoker.values.maxMana);
-        assert(invoker.ai.castFor(map, variant, target.combatGuid, false) == ActionResult.ok);
+        assert(invoker.ai.castFor(map, variant, target.combatGuid, No.triggered) == ActionResult.ok);
         invoker.tick(map, 7000); // A coarse tick must stop at the end of the channel.
         const child = w.context.worldData.spells.spell(variant).triggerSpell[0];
         const count = pulses(child, target.combatGuid);
@@ -463,7 +465,7 @@ unittest
     const origin = Position(-8950, -132, 83.53f), at = Position(origin.x + 3, origin.y, origin.z);
     auto client = loggedIn(source.context, source.db, 7, "Anduin", origin);
     enum uint thermometer = 12472, targetEntry = 10541;
-    client.session.character.storeLoot(thermometer, 1, 0, false);
+    client.session.character.storeLoot(thermometer, 1, 0, No.sendError);
     client.read();
     auto player = cast(Player) client.session.state;
     auto item = player.inventory[inventorySlotBag0, backpackSlot(player, thermometer)];
@@ -590,7 +592,7 @@ unittest
     };
 
     auto client = loggedIn(source, database, 7, "Anduin", origin, AccountLevel.player, raceHuman, 0, 60);
-    client.session.character.storeLoot(compound, 1, 0, false);
+    client.session.character.storeLoot(compound, 1, 0, No.sendError);
     client.read();
     const player = client.session.state;
     const spell = source.spellInfo(19250);
@@ -894,7 +896,7 @@ unittest
         assert(shard.auras.find(buttress, cultist.guid) is visual && visual.duration == namedVisualLifetimeMs);
     }
     assert(renewals >= 4 && applications == 1);
-    cultist.ai.finishCreatureChannel(true);
+    cultist.ai.finishCreatureChannel(Yes.cancelled);
     assert(interruptions == 1 && shard.auras.find(buttress, cultist.guid) is null);
 
     assert(cultist.ai.scriptCast(buttress, cultist.guid, castTriggered));
@@ -1159,7 +1161,7 @@ unittest
     from.replicaCreated(2, cell, ally.state.guid, encodePlayerState(ally.state, 0));
 
     enum uint windfury = 8512, related = 1783, flametongue = 124, axe = 37;
-    ally.storeLoot(axe, 1, 0, false);
+    ally.storeLoot(axe, 1, 0, No.sendError);
     warrior.write(Opcode.CMSG_AUTOEQUIP_ITEM, ClientItemPos(inventorySlotBag0, backpackSlot(ally.state, axe)));
     auto weapon = ally.state.inventory.equipped(equipmentSlotMainhand);
     assert(weapon !is null && weapon.entry == axe);
@@ -1720,7 +1722,7 @@ unittest
         auto from = source.context.map(0), to = owner.context.map(0), destination = successor.context.map(0);
         auto hero = loggedIn(source.context, source.db, 112, "Keepsake", origin, AccountLevel.player, raceHuman, 0, 60);
         auto player = cast(Player) hero.session.state;
-        hero.session.character.storeLoot(keepsake, 1, 0, false);
+        hero.session.character.storeLoot(keepsake, 1, 0, No.sendError);
         auto boss = owner.context.summonCreature(to, ras, at, TempSpawnType.manual, 0, 0);
         assert(boss !is null);
         from.replicaCreated(owner.context.nodeId, cell, boss.guid, encodeState(boss, 0));
@@ -1851,7 +1853,7 @@ unittest
         auto client = loggedIn(source.context, source.db, 112, "Keeper", origin, AccountLevel.player, raceHuman, 0, 60,
             (ref CharacterData c) { c.map = 1; });
         auto hero = client.session.character;
-        hero.storeLoot(orb, 1, 0, false);
+        hero.storeLoot(orb, 1, 0, No.sendError);
         const slot = backpackSlot(hero.state, orb);
         auto item = hero.state.inventory[inventorySlotBag0, slot];
         assert(item !is null);
@@ -2058,7 +2060,7 @@ unittest
         auto client = loggedIn(source.context, source.db, 112, "Keeper", origin, AccountLevel.player,
             raceHuman, 0, 60, (ref CharacterData c) { c.classId = 9; });
         auto hero = client.session.character;
-        hero.storeLoot(item, 1, 0, false);
+        hero.storeLoot(item, 1, 0, No.sendError);
         auto creature = owner.context.summonCreature(to, doomguard, at, TempSpawnType.manual, 0, 0);
         from.replicaCreated(2, targetCell, creature.guid, encodeState(creature, 0));
         assert(source.context.remoteSpells.namedCreatureChannel(source.context.spellInfo(prison)) == 1, "the real prison row routes");
@@ -2215,8 +2217,8 @@ unittest
     enum uint majorHealing = 13446, swiftness = 2459, speed = 2379;
     auto hero = w.character(3, "Drinker", classWarriorId, 60, []);
     auto me = cast(Player) hero.session.state;
-    hero.session.character.storeLoot(majorHealing, 1, 0, false);
-    hero.session.character.storeLoot(swiftness, 1, 0, false);
+    hero.session.character.storeLoot(majorHealing, 1, 0, No.sendError);
+    hero.session.character.storeLoot(swiftness, 1, 0, No.sendError);
     me.values.setHealth(1u); // hurt: the potion has something to heal
     hero.read();
     void use(uint entry)
@@ -2253,8 +2255,8 @@ unittest
     enum uint pickLock = 1804, junkbox = 16885, lockpicking = 633;
     auto rogue = w.character(4, "Picker", classRogueId, 60, [pickLock]);
     auto me = cast(Player) rogue.session.state;
-    rogue.session.character.storeLoot(junkbox, 1, 0, false);
-    rogue.session.character.storeLoot(5060, 1, 0, false); // Thieves' Tools, its Totem1
+    rogue.session.character.storeLoot(junkbox, 1, 0, No.sendError);
+    rogue.session.character.storeLoot(5060, 1, 0, No.sendError); // Thieves' Tools, its Totem1
     rogue.read();
     SpellTargets t;
     t.mask = TargetFlags.item;
@@ -2292,7 +2294,7 @@ unittest
         const info = w.context.worldData.spells.spell(id);
         assert(info !is null);
         bool isNew;
-        set.apply(makeAura(info, 1, 60, 60_000, true, [effectValue(*info, 0, 60, 0), 0, 0]), values, isNew);
+        set.apply(makeAura(info, 1, 60, 60_000, Yes.positive, [effectValue(*info, 0, 60, 0), 0, 0]), values, isNew);
     }
     put(hidden, hiddenValues, 10228);
     put(seeing, seeingValues, 132);
@@ -2328,7 +2330,7 @@ private void wield(ref TestClient who, uint entry)
     import dmangos.world.session.packets : ClientItemPos;
 
     auto me = who.session.character;
-    me.storeLoot(entry, 1, 0, false);
+    me.storeLoot(entry, 1, 0, No.sendError);
     foreach (ubyte s; 23 .. 39)
         if (const item = me.state.inventory[inventorySlotBag0, s])
             if (item.entry == entry)
@@ -2358,7 +2360,7 @@ unittest
     auto me = thrall.session.character;
     me.talents.applyPassive(w.context.worldData.spells.spell(improved));
     assert(me.state.auras.find(improved) !is null, "the talent's aura");
-    me.storeLoot(ankh, 1, 0, false);
+    me.storeLoot(ankh, 1, 0, No.sendError);
     thrall.read();
     me.sufferDamage(UnitRef.init, 1_000_000, Blow.spell());
     assert(me.state.values.get!PLAYER_SELF_RES_SPELL == reincarnation, "offered");
@@ -2386,8 +2388,8 @@ unittest
     enum uint spine = 1703, balm = 1970;
     auto user = w.character(4, "Brann", classWarriorId, 60, []);
     auto me = user.session.character;
-    me.storeLoot(spine, 1, 0, false);
-    me.storeLoot(balm, 1, 0, false);
+    me.storeLoot(spine, 1, 0, No.sendError);
+    me.storeLoot(balm, 1, 0, No.sendError);
     user.read();
     ubyte slotOf(uint entry)
     {
@@ -2560,7 +2562,7 @@ unittest
     auto pet = hunter.pets.ownPet;
     assert(pet !is null);
     enum uint roastedQuail = 8952; // item level 55: the best a level 60 pet takes (35,000)
-    hunter.storeLoot(roastedQuail, 1, 0, false);
+    hunter.storeLoot(roastedQuail, 1, 0, No.sendError);
     ulong food;
     foreach (item; hunter.state.inventory.all())
         if (item.proto.entry == roastedQuail)

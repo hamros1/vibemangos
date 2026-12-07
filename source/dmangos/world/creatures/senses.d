@@ -10,6 +10,8 @@
  */
 module dmangos.world.creatures.senses;
 
+import std.typecons : Flag, No, Yes;
+
 /// See the module documentation.
 mixin template CreatureEvents()
 {
@@ -535,9 +537,9 @@ unittest
         s.effect[0] = imported!"dmangos.world.spells.ids".SpellEffect.applyAura; return s; }();
     static immutable thrash = () { SpellInfo s = {id: 3417}; return s; }();
     bool isNew;
-    keeper.auras.apply(makeAura(&corruption, anduin.session.state.guid, 60, 18_000, false, [10, 0, 0]),
+    keeper.auras.apply(makeAura(&corruption, anduin.session.state.guid, 60, 18_000, No.positive, [10, 0, 0]),
         keeper.values, isNew);
-    keeper.auras.apply(makeAura(&thrash, keeper.guid, 60, -1, true, [0, 0, 0]), keeper.values, isNew);
+    keeper.auras.apply(makeAura(&thrash, keeper.guid, 60, -1, Yes.positive, [0, 0, 0]), keeper.values, isNew);
     // It stands; the player walks 40 yards off: once its pursuit time is out (11 s at its level), the victim got away.
     keeper.ai.scriptCombatMovement(false);
     anduin.write(Opcode.CMSG_ATTACKSTOP, null);

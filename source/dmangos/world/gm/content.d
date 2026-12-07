@@ -6,6 +6,8 @@
  */
 module dmangos.world.gm.content;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.world.gm.call;
 import dmangos.world.data.worlddata : WorldData;
 import dmangos.world.data.database : WorldDatabase;
@@ -24,7 +26,7 @@ import dmangos.world.data.worlddata : SpellListEntry;
 /// The selected creature if it is a saved spawn; null after a message otherwise.
 Creature selectedSavedSpawn(GmCall gm)
 {
-    auto creature = gm.self.selectedCreature(true);
+    auto creature = gm.self.selectedCreature(Yes.showError);
     if (creature !is null && (!creature.spawnId || creature.spawnId >= temporaryCounterStart
         || creature.petOwner))
     {
@@ -390,7 +392,7 @@ Result handleDebugScriptCommand(GmCall gm)
     }
 
     bool any;
-    if (auto creature = gm.self.selectedCreature(false))
+    if (auto creature = gm.self.selectedCreature(No.showError))
     {
         if (const lines = creature.ai.inspectScript())
         {

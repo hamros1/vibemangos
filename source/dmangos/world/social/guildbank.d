@@ -10,6 +10,8 @@
  */
 module dmangos.world.social.guildbank;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.world.data.database : GuildBankEventRecord, GuildBankItemRecord, GuildMemberRecord, GuildRankRecord;
 import dmangos.world.social.guild : Guild, GuildRank, GuildRight;
 import std.algorithm.mutation : swap;
@@ -246,7 +248,7 @@ final class GuildBanking
     /// The purse changed: written.
     private void savePurse()
     {
-        me.flushInventory(true);
+        me.flushInventory(Yes.moneyChanged);
     }
 
     private @property uint minutes()

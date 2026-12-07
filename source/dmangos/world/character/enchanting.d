@@ -18,6 +18,8 @@
  */
 module dmangos.world.character.enchanting;
 
+import std.typecons : Flag, No, Yes;
+
 /// The chance in a thousand that crafting a recipe raises its skill: by the skill against the recipe's
 /// yellow (`minValue`) and grey (`maxValue`) levels, (grey - skill) / (grey - yellow) between the two.
 int craftSkillChance(uint skill, uint grey, uint yellow) pure nothrow @nogc @safe
@@ -145,7 +147,7 @@ final class Enchanting
         const fits = gemsFitSockets(target);
         if (fits != fitted) // (the client works out itself whether the bonus shows)
             setEnchantment(target, EnchantmentSlot.socketBonus, fits ? target.proto.details.socketBonus : 0, 0);
-        me.flushInventory(true);
+        me.flushInventory(Yes.moneyChanged);
     }
 
     /// 3.3.5a: the colours a prismatic socket takes (red, yellow and blue: any gem but a meta gem).

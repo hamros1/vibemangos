@@ -20,6 +20,8 @@
  */
 module dmangos.world.instances.eyeofthestorm;
 
+import std.typecons : Flag, No, Yes;
+
 import core.time : Duration, msecs, seconds;
 
 import dmangos.world.instances.battleground;
@@ -173,14 +175,14 @@ final class EyeRules : BattlegroundRules
             foreach (k; 0 .. 3)
                 copy.setWorldState(towerStates[n][k], k == 2);
             copy.graveyardTeams[towerGraveyards[n]] = teamInvalidLink;
-            copy.spawnEvent(n, 2, true);
+            copy.spawnEvent(n, 2, Yes.spawn);
         }
     }
 
     override void started(Battleground copy)
     {
         flag = FlagState.middle;
-        copy.spawnEvent(eventFlag, flagMiddle, true);
+        copy.spawnEvent(eventFlag, flagMiddle, Yes.spawn);
         copy.setWorldState(stateFlagReady, 1);
     }
 
@@ -226,7 +228,7 @@ final class EyeRules : BattlegroundRules
             removeDropped(copy);
         }
         else
-            copy.spawnEvent(eventFlag, flagMiddle, false);
+            copy.spawnEvent(eventFlag, flagMiddle, No.spawn);
         flag = FlagState.carried;
         carrier = who;
         copy.setWorldState(stateFlagReady, 0);
@@ -403,7 +405,7 @@ private:
         owner[n] = side;
         setTowerStates(copy, n);
         copy.graveyardTeams[towerGraveyards[n]] = side == 0 ? teamAllianceLink : teamHordeLink;
-        copy.spawnEvent(n, side, true);
+        copy.spawnEvent(n, side, Yes.spawn);
         copy.message(stringTaken[n][side], sideChat(side));
         copy.playSound(soundCaptured[side]);
     }
@@ -414,7 +416,7 @@ private:
         owner[n] = 2;
         setTowerStates(copy, n);
         copy.graveyardTeams[towerGraveyards[n]] = teamInvalidLink;
-        copy.spawnEvent(n, 2, true);
+        copy.spawnEvent(n, 2, Yes.spawn);
         copy.message(stringTaken[n][side] + stringLostOffset, sideChat(side));
     }
 
@@ -439,7 +441,7 @@ private:
         copy.message(stringCaptured[side], sideChat(side), who);
         flag = FlagState.returning;
         flagLeft = flagReturnTime;
-        copy.spawnEvent(eventFlag, n, true);
+        copy.spawnEvent(eventFlag, n, Yes.spawn);
         if (const held = heldBy(side))
             gain(copy, side, flagPoints[held - 1]);
     }
@@ -472,7 +474,7 @@ private:
         removeDropped(copy);
         flag = FlagState.middle;
         flagLeft = Duration.zero;
-        copy.spawnEvent(eventFlag, flagMiddle, true);
+        copy.spawnEvent(eventFlag, flagMiddle, Yes.spawn);
         copy.setWorldState(stateFlagReady, 1);
         if (said)
         {

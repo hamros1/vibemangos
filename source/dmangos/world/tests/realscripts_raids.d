@@ -13,6 +13,8 @@
  */
 module dmangos.world.tests.realscripts_raids;
 
+import std.typecons : Flag, No, Yes;
+
 version (unittest):
 
 import core.time : msecs, seconds;
@@ -313,7 +315,7 @@ unittest
     auto s = new Scene(409, Position(spawn.x + 24, spawn.y, spawn.z), [classWarrior, classMage]);
     auto magmadar = s.the(magmadarEntry);
     s.moveHero(1, Position(spawn.x + 40, spawn.y, spawn.z));
-    assert(magmadar.ai.castFor(s.map, lavaBomb, s.hero.guid, true) == ActionResult.ok);
+    assert(magmadar.ai.castFor(s.map, lavaBomb, s.hero.guid, Yes.triggered) == ActionResult.ok);
     const fires = s.objects(firePatch);
     assert(fires.length == 1 && Scene.distance(fires[0].position, s.hero.position) < 0.1f);
     s.godlike = false;
@@ -2906,7 +2908,7 @@ unittest
     auto eggs = s.objects(175124);
     assert(eggs.length);
     auto hatcher = s.summon(10683, eggs[0].position);
-    assert(hatcher.ai.castFor(s.map, 15746, hatcher.guid, true) == ActionResult.ok);
+    assert(hatcher.ai.castFor(s.map, 15746, hatcher.guid, Yes.triggered) == ActionResult.ok);
     auto spawners = s.objects(175622);
     assert(spawners.length == 1 && s.objects(175124).length == eggs.length - 1);
     assert(Scene.distance(spawners[0].position, eggs[0].position) < 1);
@@ -2930,7 +2932,7 @@ unittest
     auto boss = s.the(15348);
     s.moveHero(1, Position(origin.x + 10, origin.y, origin.z));
     s.run(100.msecs);
-    assert(boss.ai.castFor(s.map, 26524, boss.guid, true) == ActionResult.ok);
+    assert(boss.ai.castFor(s.map, 26524, boss.guid, Yes.triggered) == ActionResult.ok);
     auto traps = s.objects(180647);
     assert(traps.length == 1, "one Sand Trap per cast");
     const at = traps[0].position;
@@ -2963,7 +2965,7 @@ unittest
             s.hero(k).values.setMaxHealth(100_000);
             s.hero(k).values.setHealth(100_000);
         }
-        assert(wave.ai.castFor(s.map, cast(uint)(30116 + i), wave.guid, true) == ActionResult.ok);
+        assert(wave.ai.castFor(s.map, cast(uint)(30116 + i), wave.guid, Yes.triggered) == ActionResult.ok);
         foreach (k; 0 .. tiles.length)
             assert((s.hero(k).values.health == 100_000) == (i == k),
                 format!"wave %s section %s health %s"(i, k, s.hero(k).values.health));
@@ -2992,7 +2994,7 @@ unittest
     chow.values.setMaxHealth(4_000);
     chow.values.setHealth(3_000);
     const before = bystander.values.health;
-    assert(gluth.ai.castFor(s.map, 28374, gluth.guid, true) == ActionResult.ok);
+    assert(gluth.ai.castFor(s.map, 28374, gluth.guid, Yes.triggered) == ActionResult.ok);
     assert(s.hero(0).values.health == 500,
         format!"Decimate left player at %s HP"(s.hero(0).values.health));
     assert(s.hero(1).values.health == 400);
@@ -3041,7 +3043,7 @@ unittest
         s.hero(k).values.setMaxHealth(200_000);
         s.hero(k).values.setHealth(200_000);
     }
-    assert(sap.ai.castFor(s.map, 28524, sap.guid, true) == ActionResult.ok);
+    assert(sap.ai.castFor(s.map, 28524, sap.guid, Yes.triggered) == ActionResult.ok);
     assert(s.hero(0).values.health == 200_000);
     assert(s.hero(1).values.health < 200_000, "exposed player took no damage from the primary breath");
 }
@@ -3381,7 +3383,7 @@ unittest
     auto priest = s.heroes[0].session.character;
     priest.spells.castTriggeredAt(10912, worshipper.guid);
     assert(priest.pets.charmed is worshipper && worshipper.petData.knows(28732));
-    assert(widow.ai.castFor(s.map, 28798, widow.guid, true) == ActionResult.ok);
+    assert(widow.ai.castFor(s.map, 28798, widow.guid, Yes.triggered) == ActionResult.ok);
     assert(widow.auras.find(28798) !is null);
     orderControlled(s, worshipper, 28732, worshipper.guid);
     s.run(2.seconds);
@@ -3425,7 +3427,7 @@ unittest
     s.run(1.seconds);
     const tank = kt.ai.currentVictim;
     const faction = s.hero(0).values.factionTemplate;
-    assert(tank != 0 && kt.ai.castFor(s.map, 28408, kt.guid, true) == ActionResult.ok);
+    assert(tank != 0 && kt.ai.castFor(s.map, 28408, kt.guid, Yes.triggered) == ActionResult.ok);
     size_t[] chained;
     size_t free;
     foreach (k; 0 .. s.heroes.length)
@@ -3696,8 +3698,8 @@ unittest
     const warrior = s.hero(0).guid, mage = s.hero(1).guid;
     const manaBefore = s.hero(1).values.power(Power.mana);
     assert(manaBefore > 0, "the mage has no mana");
-    assert(kt.ai.castFor(s.map, Kelthuzad.frostBlast, warrior, true) == ActionResult.ok, "no Frost Blast");
-    assert(kt.ai.castFor(s.map, Kelthuzad.manaDetonation, mage, true) == ActionResult.ok, "no Detonate Mana");
+    assert(kt.ai.castFor(s.map, Kelthuzad.frostBlast, warrior, Yes.triggered) == ActionResult.ok, "no Frost Blast");
+    assert(kt.ai.castFor(s.map, Kelthuzad.manaDetonation, mage, Yes.triggered) == ActionResult.ok, "no Detonate Mana");
     s.run(5500.msecs);
     assert(s.castCount(blastDamage, kt.guid) >= 3, format!"the Frost Blast struck %s times\n%s"(
         s.castCount(blastDamage, kt.guid), s.seen()));
@@ -3706,7 +3708,7 @@ unittest
     assert(manaAfter <= manaBefore / 2 + manaBefore / 10, format!"the mage's mana %s after the detonation, %s before"(
         manaAfter, manaBefore));
 
-    assert(kt.ai.castFor(s.map, Kelthuzad.shadowFissure, warrior, true) == ActionResult.ok, "no Shadow Fissure");
+    assert(kt.ai.castFor(s.map, Kelthuzad.shadowFissure, warrior, Yes.triggered) == ActionResult.ok, "no Shadow Fissure");
     s.run(200.msecs);
     auto fissures = s.all(npcShadowFissure);
     assert(fissures.length == 1, format!"%s Shadow Fissures"(fissures.length));
@@ -3754,7 +3756,7 @@ unittest
     uint hp(size_t i) { return s.hero(i).values.health; }
     const full = hp(0), mana = s.hero(0).values.power(Power.mana);
     auto kt = s.the(npcKelthuzad);
-    assert(kt.ai.castFor(s.map, Kelthuzad.manaDetonation, mage, true) == ActionResult.ok);
+    assert(kt.ai.castFor(s.map, Kelthuzad.manaDetonation, mage, Yes.triggered) == ActionResult.ok);
     s.run(5100.msecs);
     assert(s.castCount(DetonateManaKelthuzad.detonation, mage) == 1);
     assert(s.hero(0).values.power(Power.mana) < mana);
@@ -3764,7 +3766,7 @@ unittest
     auto target = s.heroes[1].session;
     target.gatewayHome = SimulationOwner(4, 1);
     const guid = s.hero(1).data.guid, before = hp(1);
-    assert(kt.ai.castFor(s.map, Kelthuzad.frostBlast, guid, true) == ActionResult.ok);
+    assert(kt.ai.castFor(s.map, Kelthuzad.frostBlast, guid, Yes.triggered) == ActionResult.ok);
     const start = s.hero(1).auras.find(Kelthuzad.frostBlast).duration;
     foreach (tick; 1 .. 3)
     {
@@ -3824,7 +3826,7 @@ unittest
     const shackled = guardians[0].guid;
     s.castTriggered(5, shackle, shackled);
     assert(guardians[0].auras.find(shackle) !is null, "the guardian not shackled");
-    assert(kt.ai.castFor(s.map, chains, kt.guid, true) == ActionResult.ok);
+    assert(kt.ai.castFor(s.map, chains, kt.guid, Yes.triggered) == ActionResult.ok);
     const chainedAt = s.elapsedMs;
     size_t[] chained;
     foreach (k; 0 .. s.heroes.length)
@@ -4294,9 +4296,9 @@ unittest
     s.stayWithin = 40;
     s.engage(jindo);
     s.run(1.seconds);
-    assert(jindo.ai.castFor(s.map, delusions, s.hero(1).guid, true) == ActionResult.ok, "no Delusions of Jin'do");
-    assert(jindo.ai.castFor(s.map, healingWard, jindo.guid, true) == ActionResult.ok, "no Powerful Healing Ward");
-    assert(jindo.ai.castFor(s.map, brainWash, jindo.guid, true) == ActionResult.ok, "no Brain Wash Totem");
+    assert(jindo.ai.castFor(s.map, delusions, s.hero(1).guid, Yes.triggered) == ActionResult.ok, "no Delusions of Jin'do");
+    assert(jindo.ai.castFor(s.map, healingWard, jindo.guid, Yes.triggered) == ActionResult.ok, "no Powerful Healing Ward");
+    assert(jindo.ai.castFor(s.map, brainWash, jindo.guid, Yes.triggered) == ActionResult.ok, "no Brain Wash Totem");
     s.run(1.seconds);
     ulong[uint] kept;
     foreach (entry; [npcShadeOfJindo, npcPowerfulHealingWard, npcBrainWashTotem])

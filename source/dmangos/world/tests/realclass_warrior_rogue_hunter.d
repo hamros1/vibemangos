@@ -5,6 +5,8 @@
  */
 module dmangos.world.tests.realclass_warrior_rogue_hunter;
 
+import std.typecons : Flag, No, Yes;
+
 version (unittest):
 
 import core.time : Duration, msecs, seconds;
@@ -78,7 +80,7 @@ private Aura giveAura(ref RealWorld w, ref TestClient who, uint id, int amount =
         values[i] = effectValue(*spell, i, 60, 0);
     if (amount != int.min)
         values[0] = amount;
-    auto aura = makeAura(spell, me.state.guid, 60, -1, true, values);
+    auto aura = makeAura(spell, me.state.guid, 60, -1, Yes.positive, values);
     aura.passive = spell.isPassive;
     me.auras.add(aura);
     return me.state.auras.find(id);
@@ -113,7 +115,7 @@ private void equip(ref TestClient who, uint entry)
     foreach (skill; [43u, 44, 54, 55, 160, 172, 173, 229, 45, 46, 226, 162, 95])
         me.state.setSkill(skill, 300, 300);
     me.state.refreshChances(me.env.worldData);
-    me.storeLoot(entry, 1, 0, false);
+    me.storeLoot(entry, 1, 0, No.sendError);
     foreach (ubyte s; 23 .. 39)
         if (const item = me.state.inventory[inventorySlotBag0, s])
             if (item.entry == entry)
@@ -1284,7 +1286,7 @@ unittest
     void giveShield(int amount)
     {
         bool isNew;
-        first.auras.apply(makeAura(spellOf(w, shield), first.guid, 60, 30_000, true, [amount, 0, 0]), first.values, isNew);
+        first.auras.apply(makeAura(spellOf(w, shield), first.guid, 60, 30_000, Yes.positive, [amount, 0, 0]), first.values, isNew);
     }
 
     const originalHealth = first.values.health;
@@ -2028,7 +2030,7 @@ private TestClient hunter(ref RealWorld w, uint guid, const(uint)[] spells)
     equip(who, wornShortsword);
     equip(who, wornShortbow);
     foreach (_; 0 .. 5)
-        who.session.character.storeLoot(roughArrow, 200, 0, false);
+        who.session.character.storeLoot(roughArrow, 200, 0, No.sendError);
     who.session.character.state.data.ammoId = roughArrow; // (what the stats put back in PLAYER_AMMO_ID)
     who.session.character.state.values.set!PLAYER_AMMO_ID(roughArrow);
     who.read();

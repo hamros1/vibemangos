@@ -11,6 +11,8 @@
  */
 module dmangos.world.character.reputationhandlers;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.protocol.reputation : ClientFactionFlag, ClientSetWatchedFaction;
 
 /// See the module documentation.
@@ -505,7 +507,7 @@ unittest
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     auto me = anduin.session.character;
     anduin.read();
-    auto aura = makeAura(context.worldData.spells.spell(disguise), me.state.guid, 1, -1, true,
+    auto aura = makeAura(context.worldData.spells.spell(disguise), me.state.guid, 1, -1, Yes.positive,
         [int(ReputationRank.friendly), 0, 0]);
     me.auras.add(aura);
     auto r = ByteReader(bodyOf(anduin.read(), Opcode.SMSG_SET_FORCED_REACTIONS));

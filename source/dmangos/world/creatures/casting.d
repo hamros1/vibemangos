@@ -15,6 +15,8 @@
  */
 module dmangos.world.creatures.casting;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.world.spells.ids;
 import dmangos.world.combat : MeleeDamage, MeleeHitOutcome, VictimState;
 import dmangos.world.spells.casting : isNextMeleeSwingSpell, SpellMissInfo;
@@ -402,7 +404,7 @@ mixin template CreatureCasting()
         return true;
     }
 
-    package(dmangos.world) void finishCreatureChannel(bool cancelled)
+    package(dmangos.world) void finishCreatureChannel(Flag!"cancelled" cancelled)
     {
         import dmangos.cluster.protocol : AreaDamage;
         import dmangos.world.core.context : WorldContext;
@@ -461,7 +463,7 @@ mixin template CreatureCasting()
     package(dmangos.world) void namedCreatureChannelRejected(ulong sequence)
     {
         if (sequence && sequence == namedChannelSequence)
-            finishCreatureChannel(true);
+            finishCreatureChannel(Yes.cancelled);
     }
 
     private void updateCreatureChannel(int diff)
@@ -478,15 +480,15 @@ mixin template CreatureCasting()
         if (!target)
         {
             if ((missingChannelTarget += diff) >= 1000 || (!permanent && channelTimer <= 0))
-                finishCreatureChannel(true);
+                finishCreatureChannel(Yes.cancelled);
             return;
         }
         missingChannelTarget = 0;
         if (!canMaintainCreatureChannel(spell, target, namedChannelSequence != 0)
             || (!namedChannelSequence && channelTimer > 0 && me.auras.find(spell.id, me.guid) is null))
-            finishCreatureChannel(true);
+            finishCreatureChannel(Yes.cancelled);
         else if (!permanent && channelTimer <= 0)
-            finishCreatureChannel(false);
+            finishCreatureChannel(No.cancelled);
         else if (permanent)
         {
             const newPeer = target.replica is null ? 0 : target.replica.owner;
@@ -525,7 +527,7 @@ mixin template CreatureCasting()
                 aura.duration = namedVisualLifetimeMs;
         }
         else
-            finishCreatureChannel(true);
+            finishCreatureChannel(Yes.cancelled);
     }
 
     private bool canMaintainCreatureChannel(const(SpellInfo)* spell, UnitRef target, bool named)
@@ -576,7 +578,7 @@ mixin template CreatureCasting()
         if (auto target = spellTarget(me.values.get!UNIT_FIELD_CHANNEL_OBJECT))
         {
             if (!canMaintainCreatureChannel(spell, target, false))
-                return finishCreatureChannel(true);
+                return finishCreatureChannel(Yes.cancelled);
             if (channelRule(spell.id).facesTaunter)
             {
                 const taunter = tauntedBy();
@@ -700,7 +702,7 @@ mixin template CreatureCasting()
             auto map = world_;
             if (creature is null || creature.ai is null || map is null)
                 return refuse(SpellCastResult.badTargets);
-            return creature.ai.castFor(map, spell.id, target, true) == ActionResult.ok
+            return creature.ai.castFor(map, spell.id, target, Yes.triggered) == ActionResult.ok
                 || refuse(creature.ai.castRefusal);
         }
         const namedEffect = selectableNamedCreatureEffect(spell);
@@ -764,7 +766,7 @@ mixin template CreatureCasting()
         if (casting_ !is null && !(flags & castBesideCurrent))
             interruptCast();
         if (channelSpell !is null && (flags & castInterruptPrevious))
-            finishCreatureChannel(true);
+            finishCreatureChannel(Yes.cancelled);
         if (!triggered && isNextMeleeSwingSpell(*spell))
         {
             nextSwing = spell;
@@ -894,7 +896,7 @@ mixin template CreatureCasting()
         if (lockMs > 0 && current.casting.school < schoolLockMs.length)
             schoolLockMs[current.casting.school] = lockMs;
         if (channelSpell !is null)
-            return finishCreatureChannel(true);
+            return finishCreatureChannel(Yes.cancelled);
         if (world_ !is null)
             foreach (packet; spellFailurePackets(me.guid, casting_.id, SpellCastResult.interrupted))
                 world_.sendToObservers(me.guid, packet);
@@ -1472,7 +1474,7 @@ mixin template CreatureCasting()
                 if (!sendCreatureTargetSpell(context, spell, channelTarget, false, auraAbsent, cast(int) i, me.position,
                         namedCreatureRange(*spell, lore.clientData), true, namedChannelSequence))
                 {
-                    finishCreatureChannel(true);
+                    finishCreatureChannel(Yes.cancelled);
                     return false;
                 }
                 s.remoteNamed ~= channelTarget.combatGuid;
@@ -1798,7 +1800,7 @@ mixin template CreatureCasting()
                     }
                 }
                 else
-                    finishCreatureChannel(true);
+                    finishCreatureChannel(Yes.cancelled);
             }
             if (me.alive && behaviour && scripts_.handles!CreatureCastFinished(behaviour))
                 raiseScript(CreatureCastFinished(spell.id, EntityRef(target)));
@@ -1814,7 +1816,7 @@ mixin template CreatureCasting()
         auto previous = trapOrigin;
         trapOrigin = at;
         scope(exit) trapOrigin = previous;
-        castFor(map,spell,target,true);
+        castFor(map,spell,target,Yes.triggered);
     }
 
     private bool sendCreatureAreaEffects(const(SpellInfo)* spell, ulong target, bool triggered, bool auraAbsent)
@@ -1980,7 +1982,7 @@ mixin template CreatureCasting()
     {
         import dmangos.world.spells.procs : procExOfSwing, ProcHit, spellProcFlags;
 
-        procAuras(spellProcFlags(*spell, false, false), target, ProcHit(spell, procExOfSwing(outcome), damage, 0,
+        procAuras(spellProcFlags(*spell, No.positive, No.victim), target, ProcHit(spell, procExOfSwing(outcome), damage, 0,
             damage != 0));
     }
 
@@ -2015,7 +2017,7 @@ mixin template CreatureCasting()
         import dmangos.world.spells.procs : ProcEx, ProcHit, spellProcFlags;
 
         if (victim.alive)
-            procAuras(spellProcFlags(*spell, false, false), victim, ProcHit(spell, crit ? ProcEx.criticalHit
+            procAuras(spellProcFlags(*spell, No.positive, No.victim), victim, ProcHit(spell, crit ? ProcEx.criticalHit
                 : ProcEx.normalHit, damage, 0, damage != 0));
         if (victim.alive)
             return;
@@ -2166,7 +2168,7 @@ mixin template CreatureCasting()
         sendingBack = true;
         scope (exit)
             sendingBack = false;
-        castFor(map, spell.id, caster, true);
+        castFor(map, spell.id, caster, Yes.triggered);
     }
 
     /// The spell on its next swing, instead of the swing (`true`): its weapon damage.
@@ -2293,7 +2295,7 @@ mixin template CreatureCasting()
             ? angleTo(from, me.position) + uniform(-0.6f, 0.6f, world_.random) : uniform(0.0f, 2 * PI, world_.random);
         const distance = feared ? 10.0f : uniform(3.0f, 6.0f, world_.random);
         const x = me.position.x + distance * cos(angle), y = me.position.y + distance * sin(angle);
-        auto z = world_.groundHeight(x, y, me.position.z + 2, false);
+        auto z = world_.groundHeight(x, y, me.position.z + 2, No.swim);
         if (!(z > -100_000))
             z = me.position.z;
         Vector3[] points = [Vector3(0, 0, 0), Vector3(x, y, z)];
@@ -2348,7 +2350,7 @@ mixin template CreatureCasting()
         import std.math : cos, sin;
 
         const x = me.position.x + 12 * cos(angle), y = me.position.y + 12 * sin(angle);
-        auto z = world_.groundHeight(x, y, me.position.z + 2, false);
+        auto z = world_.groundHeight(x, y, me.position.z + 2, No.swim);
         if (!(z > -100_000))
             z = me.position.z;
         Vector3[] points = [Vector3(0, 0, 0), Vector3(x, y, z)];

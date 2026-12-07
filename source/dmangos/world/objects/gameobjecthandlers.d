@@ -14,6 +14,8 @@
  */
 module dmangos.world.objects.gameobjecthandlers;
 
+import std.typecons : Flag;
+
 import dmangos.world.spells.ids;
 import dmangos.world.core.context : WorldContext;
 import dmangos.world.objects.gameobject : GameObject;
@@ -33,7 +35,7 @@ package(dmangos.world) void bindChestLoot(WorldContext context, Map map, GameObj
     loot.clock = () => context.unixTime;
     if (context.objectRespawns.canCheckpointChest(chest))
     {
-        loot.storeReward = (Looter looter, imported!"dmangos.world.character.loot".LootItem item, bool sendError) {
+        loot.storeReward = (Looter looter, imported!"dmangos.world.character.loot".LootItem item, Flag!"sendError" sendError) {
             auto player = cast(Character) looter;
             return player.looting.storeLootItem(item.itemId, item.count, item.randomPropertyId, sendError,
                 () => context.objectRespawns.checkpointReward(map, chest, item, looter.looterGuid));

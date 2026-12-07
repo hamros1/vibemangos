@@ -12,6 +12,8 @@
  */
 module dmangos.world.session.inworld;
 
+import std.typecons : Flag, No, Yes;
+
 
     import dmangos.world.objects.movement : baseMoveSpeed, MovementFlags, MovementInfo, MoveType, movingOrTurning, Position;
     import dmangos.world.creatures.creature : Creature;
@@ -270,9 +272,9 @@ private:
         looting.releaseLootOnLeave();
         spells.spellsOnLeave();
         if (how == Leaving.farTeleport)
-            trading.cancelTrade(true);
+            trading.cancelTrade(Yes.tellMe);
         else
-            trading.cancelTrade(false, TradeStatus.targetLogout);
+            trading.cancelTrade(No.tellMe, TradeStatus.targetLogout);
         dueling.end(DuelEnd.fled);
         pets.onLeave();
         spells.dismissCompanion();
@@ -515,13 +517,13 @@ private:
         if (context.databaseStalled)
             return false;
         dueling.end(DuelEnd.fled); // a forced move (such as draining) ends it for both players
-        trading.cancelTrade(true);
+        trading.cancelTrade(Yes.tellMe);
         const petControl = pets.prepareHandoff(action.teleportMap == uint.max);
         flushPlayerChanges();
         const progress = state.progress(secondsInWorld());
         env.worldDatabase.saveProgress(progress);
         if (spells.channelSpell !is null && !petControl.guid && !spells.carriesChannelOnHandoff())
-            spells.endChannel(true);
+            spells.endChannel(Yes.cancelled);
         crowdControl.releaseNpcCharm();
         gmActions.savePlayerDetails();
         pets.checkpointSummons();

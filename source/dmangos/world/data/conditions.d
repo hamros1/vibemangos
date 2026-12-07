@@ -10,6 +10,8 @@
  */
 module dmangos.world.data.conditions;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.world.spells.ids;
 
 import dmangos.log;
@@ -399,7 +401,7 @@ unittest
     spell.id = 1234;
     spell.effect[0] = SpellEffect.applyAura;
     bool isNew;
-    player.auras.apply(makeAura(spell, 1, 10, 60_000, true, [1, 0, 0]), player.values, isNew);
+    player.auras.apply(makeAura(spell, 1, 10, 60_000, Yes.positive, [1, 0, 0]), player.values, isNew);
     assert(conditions.satisfied(7, subject, client), "the aura is on");
 }
 

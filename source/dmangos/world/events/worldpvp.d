@@ -30,6 +30,8 @@
  */
 module dmangos.world.events.worldpvp;
 
+import std.typecons : Flag, No, Yes;
+
 import core.time : Duration, seconds;
 
 import dmangos.cluster.services : Call, Service, ServiceKind;
@@ -1709,7 +1711,7 @@ final class ZonePvp
         const carrying = me.state.auras.find(spellSilithyst) !is null;
         if (carrying)
         {
-            me.pvp.updatePvP(true);
+            me.pvp.updatePvP(Yes.state);
             me.flushPlayerChanges();
         }
         else if (carriedSilithyst && me.state.zone == zoneSilithus)
@@ -1810,7 +1812,7 @@ final class ZonePvp
             if (me.state.auras.find(spellSilithyst) is null)
                 return true;
             carriedSilithyst = true;
-            me.pvp.updatePvP(true);
+            me.pvp.updatePvP(Yes.state);
             me.flushPlayerChanges();
             return false; // the goober's own use follows: it is used up
         }

@@ -25,6 +25,8 @@
  */
 module dmangos.world.tests.realnpcsweep;
 
+import std.typecons : Flag, No, Yes;
+
 version (unittest):
 
 import core.time : msecs;
@@ -341,7 +343,7 @@ private final class NpcSweeper
         this.verbose = verbose;
         auto map = w.context.map(0);
         spot = Position(spotX, spotY, 0);
-        spot.z = map.groundHeight(spotX, spotY, 1000, false);
+        spot.z = map.groundHeight(spotX, spotY, 1000, No.swim);
         if (spot.z < -1000)
             spot.z = 0;
     }
@@ -1198,7 +1200,7 @@ private final class NpcSweeper
             hardy.id = uint.max - 1;
             hardy.effect[0] = SpellEffect.applyAura;
             hardy.casting.applyAuraName[0] = AuraType.modIncreaseHealth;
-            client.session.character.auras.add(makeAura(&hardy, guid, level, -1, true, [500_000, 0, 0]));
+            client.session.character.auras.add(makeAura(&hardy, guid, level, -1, Yes.positive, [500_000, 0, 0]));
         }
         me.values.setHealth(me.values.maxHealth);
         client.read();
@@ -1250,7 +1252,7 @@ private void putAura(UnitRef unit, const(SpellInfo)* spell, ulong caster)
     import dmangos.world.spells.casting : effectValue;
     import dmangos.world.combat.unit : UnitKind;
 
-    auto aura = makeAura(spell, caster, 60, 60_000, !harms(*spell),
+    auto aura = makeAura(spell, caster, 60, 60_000, harms(*spell) ? No.positive : Yes.positive,
         [effectValue(*spell, 0, 60, 0), effectValue(*spell, 1, 60, 0), effectValue(*spell, 2, 60, 0)]);
     if (unit.kind == UnitKind.player)
         unit.session.auras.add(aura);

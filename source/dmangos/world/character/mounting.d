@@ -14,6 +14,8 @@
  */
 module dmangos.world.character.mounting;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.world.spells.casting : SpellCastResult;
 
 /// `SPELL_ATTR_ALLOW_WHILE_MOUNTED`: a spell a mounted player may cast (the mount's own dismount, Argent Dawn).
@@ -205,7 +207,7 @@ unittest
     map.addObject(loot);
     map.addObject(box);
     anduin.read();
-    me.auras.add(makeAura(context.worldData.spells.spell(horse), me.state.guid, 1, -1, true, [0, 0, 0]));
+    me.auras.add(makeAura(context.worldData.spells.spell(horse), me.state.guid, 1, -1, Yes.positive, [0, 0, 0]));
     assert(me.mounting.mounted && me.state.values.get!UNIT_FIELD_MOUNTDISPLAYID != 0);
     anduin.read();
     ubyte[] castAt(uint spell)

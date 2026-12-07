@@ -5,6 +5,8 @@
  */
 module dmangos.world.tests.realclass_pets;
 
+import std.typecons : Flag, No, Yes;
+
 version (unittest):
 
 import core.time : Duration, msecs, seconds;
@@ -237,7 +239,7 @@ private void equip(ref TestClient who, uint entry)
     foreach (skill; [45u, 46, 226]) // bows, guns, crossbows
         me.state.setSkill(skill, 300, 300);
     me.state.refreshChances(me.env.worldData);
-    me.storeLoot(entry, 1, 0, false);
+    me.storeLoot(entry, 1, 0, No.sendError);
     foreach (ubyte s; 23 .. 39)
         if (const item = me.state.inventory[inventorySlotBag0, s])
             if (item.entry == entry)
@@ -854,7 +856,7 @@ unittest
             talent(w, hunter, 19573);
         auto beast = tamed(w, hunter);
         bool isNew;
-        beast.auras.apply(makeAura(spellOf(w, poison), 0x1234, 60, 60_000, false, [1, 0, 0]), beast.values, isNew);
+        beast.auras.apply(makeAura(spellOf(w, poison), 0x1234, 60, 60_000, No.positive, [1, 0, 0]), beast.values, isNew);
         const most = beast.values.maxHealth;
         beast.values.setHealth(most / 2);
         w.now += 2.seconds;
@@ -884,7 +886,7 @@ unittest
             import dmangos.world.session.packets : ClientSetAmmo;
 
             enum uint roughArrow = 2512;
-            hunter.session.character.storeLoot(roughArrow, 200, 0, false);
+            hunter.session.character.storeLoot(roughArrow, 200, 0, No.sendError);
             hunter.write(Opcode.CMSG_SET_AMMO, ClientSetAmmo(roughArrow));
             hunter.read();
         }

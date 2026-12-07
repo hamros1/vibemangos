@@ -8,6 +8,8 @@
  */
 module dmangos.world.gm.travel;
 
+import std.typecons : Flag, No, Yes;
+
 import std.format : format;
 import std.math : cos, sin;
 
@@ -113,7 +115,7 @@ Result handleGoObjectEntryCommand(GmCall gm, WorldData worldData, uint entry)
 /// `.go xyz <x> <y> [z]`: to coordinates on the current map (without a height: the ground's there).
 Result handleGoXyzCommand(GmCall gm, float x, float y, Nullable!float z)
 {
-    const height = z.isNull ? gm.map.groundHeight(x, y, gm.position.z + 500, false) : z.get;
+    const height = z.isNull ? gm.map.groundHeight(x, y, gm.position.z + 500, No.swim) : z.get;
     gm.gmTeleport(gm.mapId, Position(x, y, height, gm.position.orientation));
     return Result.done;
 }

@@ -11,6 +11,8 @@
  */
 module dmangos.world.creatures.pet;
 
+import std.typecons : Flag, No, Yes;
+
 import std.array : split;
 import std.conv : to, ConvException;
 import std.random : uniform;
@@ -803,9 +805,9 @@ unittest
     AuraSet auras;
     bool isNew;
     assert(withAuras(base, auras).health == 1000, "nothing without auras");
-    auras.apply(makeAura(&health, 1, 60, -1, true, [15, 0, 0]), values, isNew);
-    auras.apply(makeAura(&armor, 1, 60, -1, true, [30, 0, 0]), values, isNew);
-    auras.apply(makeAura(&stamina, 1, 60, -1, true, [5, 0, 0]), values, isNew);
+    auras.apply(makeAura(&health, 1, 60, -1, Yes.positive, [15, 0, 0]), values, isNew);
+    auras.apply(makeAura(&armor, 1, 60, -1, Yes.positive, [30, 0, 0]), values, isNew);
+    auras.apply(makeAura(&stamina, 1, 60, -1, Yes.positive, [5, 0, 0]), values, isNew);
     const s = withAuras(base, auras);
     assert(s.health == cast(uint)((1000 + 5 * 10) * 1.15f + 0.5f) && s.armor == 260 && s.stats[2] == 35 && s.mana == 500);
 }

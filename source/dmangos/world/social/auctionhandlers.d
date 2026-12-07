@@ -11,6 +11,8 @@
  */
 module dmangos.world.social.auctionhandlers;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.protocol.packet : ClientGuid;
 
 import dmangos.protocol.auction : ClientAuctionListBidderItems, ClientAuctionListItems, ClientAuctionListOwnerItems,
@@ -156,7 +158,7 @@ final class Auctioneer
             env.unixTime + auctionDuration(seconds, env.settings.auctionRates), deposit.amount);
         if (whole)
             me.state.inventory.destroy(item.bagSlot, item.slot);
-        me.flushInventory(true);
+        me.flushInventory(Yes.moneyChanged);
         record.bag = 0;
         env.worldDatabase.saveLooseItem(record, me.state.lowGuid);
         env.worldDatabase.insertAuction(a);
@@ -459,8 +461,8 @@ unittest
     auto seller = cast(Player) anduin.session.state, first = cast(Player) jaina.session.state,
         second = cast(Player) varian.session.state;
     seller.receive(Copper(1000));
-    anduin.session.character.storeLoot(itemSword, 1, 0, false);
-    jaina.session.character.storeLoot(itemJerky, 1, 0, false);
+    anduin.session.character.storeLoot(itemSword, 1, 0, No.sendError);
+    jaina.session.character.storeLoot(itemJerky, 1, 0, No.sendError);
     first.receive(Copper(1000));
     second.receive(Copper(1000));
     foreach (c; [&anduin, &jaina, &varian])

@@ -30,6 +30,8 @@
  */
 module dmangos.world.gm.call;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.world.character : Character;
 import dmangos.world.creatures.creature : Creature;
 
@@ -313,15 +315,15 @@ package(dmangos.world):
         case Target.none:
             return Read.ok;
         case Target.player: // ("Select a player first.")
-            targetPlayer = typedBy.selectedCharacter(true);
+            targetPlayer = typedBy.selectedCharacter(Yes.showError);
             return targetPlayer !is null ? Read.ok : Read.answered;
         case Target.playerOrSelf: // ("Targeting yourself." without a selection; a wrong one is said, then oneself)
-            targetPlayer = typedBy.selectedCharacter(true);
+            targetPlayer = typedBy.selectedCharacter(Yes.showError);
             if (targetPlayer is null)
                 targetPlayer = typedBy;
             return Read.ok;
         case Target.otherPlayer:
-            targetPlayer = typedBy.selectedCharacter(false);
+            targetPlayer = typedBy.selectedCharacter(No.showError);
             if (targetPlayer is null || targetPlayer is typedBy)
             {
                 fail("Select another player.");
@@ -330,15 +332,15 @@ package(dmangos.world):
             }
             return Read.ok;
         case Target.guildMember:
-            targetPlayer = typedBy.selectedCharacter(true);
+            targetPlayer = typedBy.selectedCharacter(Yes.showError);
             if (targetPlayer !is null && targetPlayer.guild.current() is null)
                 targetPlayer = null; // (the command's help is shown, as before)
             return targetPlayer !is null ? Read.ok : Read.syntax;
         case Target.creature: // ("Select a creature first.")
-            targetCreature = typedBy.selectedCreature(true);
+            targetCreature = typedBy.selectedCreature(Yes.showError);
             return targetCreature !is null ? Read.ok : Read.answered;
         case Target.gameObject: // ("Select a game object first.")
-            targetObject = imported!"dmangos.world.gm.world".selectedGameObject(typedBy, true);
+            targetObject = imported!"dmangos.world.gm.world".selectedGameObject(typedBy, Yes.showError);
             return targetObject !is null ? Read.ok : Read.answered;
         }
     }

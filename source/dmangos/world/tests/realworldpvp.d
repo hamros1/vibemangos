@@ -5,6 +5,8 @@
  */
 module dmangos.world.tests.realworldpvp;
 
+import std.typecons : Flag, No, Yes;
+
 version (unittest):
 
 import core.time : seconds;
@@ -336,7 +338,7 @@ unittest
     dusty.movement.position = Position(-7135, 780, 7.3f, 0);
     me(h).objects.use(other[0]);
     assert(h.has(spellSilithyst));
-    me(h).death.playerDied(false);
+    me(h).death.playerDied(No.byCreature);
     assert(!h.has(spellSilithyst));
     auto mounds = w.objects(silithusMap, dusty.position, 6, silithystMound);
     assert(mounds.length == 1, "a mound where it fell");
