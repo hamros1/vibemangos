@@ -859,7 +859,7 @@ package(dmangos.world):
             completeQuest(id);
         if (quest.srcSpell)
             if (const spell = env.worldData.spells.spell(quest.srcSpell))
-                me.spells.castSpell(spell, SpellTargets(TargetFlags.self, me.state.guid), true, 0);
+                me.spells.castSpell(spell, SpellTargets(TargetFlags.self, me.state.guid), Yes.triggered, 0);
         me.flushPlayerChanges();
     }
 
@@ -1216,7 +1216,7 @@ package(dmangos.world):
         const spellId = quest.rewSpellCast ? quest.rewSpellCast : quest.rewSpell;
         if (spellId)
             if (const spell = env.worldData.spells.spell(spellId))
-                me.spells.castSpell(spell, SpellTargets(TargetFlags.self, me.state.guid), true, 0);
+                me.spells.castSpell(spell, SpellTargets(TargetFlags.self, me.state.guid), Yes.triggered, 0);
         me.flushInventory(Yes.moneyChanged);
         save();
         info!"%s: '%s' turned in quest %s (%s xp)"(me.remoteAddress, me.state.name, quest.id, xp);

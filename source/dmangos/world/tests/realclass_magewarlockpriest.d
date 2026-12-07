@@ -615,7 +615,7 @@ private SpellCastResult castAtSpot(ref RealWorld w, ref TestClient who, uint spe
     SpellTargets t;
     t.mask = TargetFlags.destLocation;
     t.dest = [at.x, at.y, at.z];
-    return who.session.character.spells.castSpell(spellOf(w, spell), t, false, 0);
+    return who.session.character.spells.castSpell(spellOf(w, spell), t, No.triggered, 0);
 }
 
 /**

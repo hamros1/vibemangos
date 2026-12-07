@@ -581,7 +581,7 @@ package(dmangos.world):
             scope (exit)
                 tradeSpellCompleting = false;
             me.itemUse.usingItemGuid = tradeSide.spellItem;
-            me.spells.castSpell(spell, tradeSpellTargets(partner), false, tradeSide.spellItemEntry);
+            me.spells.castSpell(spell, tradeSpellTargets(partner), No.triggered, tradeSide.spellItemEntry);
             me.itemUse.usingItemGuid = 0;
         }
     }

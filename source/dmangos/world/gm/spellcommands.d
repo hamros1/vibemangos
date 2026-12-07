@@ -8,6 +8,8 @@
  */
 module dmangos.world.gm.spellcommands;
 
+import std.typecons : Flag, No, Yes;
+
 import std.format : format;
 
 import dmangos.world.character : PlayerDirectory;
@@ -28,7 +30,7 @@ Result handleAuraCommand(GmCall gm, WorldData worldData, uint spellId)
         return Result.done;
     }
     auto target = gm.target;
-    target.spells.castSpell(spell, SpellTargets(TargetFlags.self, target.state.guid), true, 0);
+    target.spells.castSpell(spell, SpellTargets(TargetFlags.self, target.state.guid), Yes.triggered, 0);
     gm.ok(format!"%s has %s (%s) now."(target.state.name, spell.casting.name, spellId));
     if (!gm.onSelf)
         gm.log(format!"applied aura %s to %s"(spellId, target.state.name));
@@ -107,7 +109,7 @@ Result handleFreezeCommand(GmCall gm, WorldData worldData)
     const spell = worldData.spells.spell(spellGmFreeze);
     if (spell is null)
         return Result.done;
-    target.spells.castSpell(spell, SpellTargets(TargetFlags.self, target.state.guid), true, 0);
+    target.spells.castSpell(spell, SpellTargets(TargetFlags.self, target.state.guid), Yes.triggered, 0);
     gm.ok(format!"%s is frozen."(target.state.name));
     target.redSystemMessage(format!"%s froze you."(gm.name));
     gm.log(format!"froze %s"(target.state.name));

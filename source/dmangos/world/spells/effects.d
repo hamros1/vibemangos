@@ -317,7 +317,7 @@ private void applyTbcEffect(ref Caster caster, const(SpellInfo)* spell, size_t i
             if (auto who = playerAt(target))
             {
                 import dmangos.world.spells.casting : SpellTargets, TargetFlags;
-                who.spells.castSpell(triggered, SpellTargets(TargetFlags.self, target), true, 0);
+                who.spells.castSpell(triggered, SpellTargets(TargetFlags.self, target), Yes.triggered, 0);
             }
             else if (auto other = map.creatureAt(target))
                 if (other.alive && other.ai !is null)
@@ -823,7 +823,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         if (const triggered = context.worldData.spells.spell(spell.triggerSpell[i]))
         {
             if (p !is null)
-                p.spells.castSpell(triggered, c.targets, true, 0);
+                p.spells.castSpell(triggered, c.targets, Yes.triggered, 0);
             else
                 caster.castTriggered(triggered, target);
         }

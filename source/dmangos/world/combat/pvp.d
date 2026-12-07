@@ -332,7 +332,7 @@ final class PvP
             pvpArrivedFar = false;
             if (pvpEnforcedArea)
                 if (const spell = env.worldData.spells.spell(spellHonorlessTarget))
-                    me.spells.castSpell(spell, SpellTargets(TargetFlags.self, 0), true, 0);
+                    me.spells.castSpell(spell, SpellTargets(TargetFlags.self, 0), Yes.triggered, 0);
         }
     }
 

@@ -480,7 +480,7 @@ final class ScriptHooks
         {
             const self = !target || target.guid == me.state.guid;
             const result = me.spells.castSpell(spell, SpellTargets(self ? TargetFlags.self : TargetFlags.unit,
-                self ? me.state.guid : target.guid), triggered, 0);
+                self ? me.state.guid : target.guid), triggered ? Yes.triggered : No.triggered, 0);
             return result == SpellCastResult.ok ? ActionResult.ok : ActionResult.notAllowed;
         }
         if (auto creature = me.map.creatureAt(caster.guid))

@@ -6,6 +6,8 @@
  */
 module dmangos.world.tests.realrules_world;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.world.objects.movement : Position;
 import dmangos.world.spells.casting : SpellCastResult;
 
@@ -207,7 +209,7 @@ unittest
 
         auto seeker = orc.session.character;
         seeker.spells.castSpell(w.context.worldData.spells.spell(detectLesser), SpellTargets(TargetFlags.self,
-            seeker.state.guid), true, 0); // a warlock's, given to the orc
+            seeker.state.guid), Yes.triggered, 0); // a warlock's, given to the orc
     }
     settle();
     assert(orc.session.character.state.auras.find(detectLesser) !is null, "no Detect Lesser Invisibility");
@@ -234,7 +236,7 @@ unittest
     auto it = cast(Creature) map.findObject(w.enemy(rogue, lookout));
     it.tick(map, 100);
     auto me = rogue.session.character;
-    me.spells.castSpell(w.context.worldData.spells.spell(stealth), SpellTargets(TargetFlags.self, me.state.guid), true, 0);
+    me.spells.castSpell(w.context.worldData.spells.spell(stealth), SpellTargets(TargetFlags.self, me.state.guid), Yes.triggered, 0);
     assert(me.state.auras.find(stealth) !is null, "not stealthed");
     rogue.read();
     const facing = it.position.orientation;

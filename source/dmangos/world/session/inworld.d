@@ -421,12 +421,13 @@ private:
                     if (action.namedCreature)
                     {
                         if (spells.resumeNamedScriptCast(spell, action.namedCreature))
-                            spells.castSpell(spell, action.castTargets, false, 0);
+                            spells.castSpell(spell, action.castTargets, No.triggered, 0);
                         return;
                     }
-                    const playerHandoff = imported!"dmangos.world.objects".isPlayerGuid(action.spellTarget)
+                    const handoff = imported!"dmangos.world.objects".isPlayerGuid(action.spellTarget)
                         && spells.isPlayerHandoffSpell(*spell);
-                    spells.castSpell(spell, SpellTargets(TargetFlags.unit, action.spellTarget), false, 0, playerHandoff);
+                    spells.castSpell(spell, SpellTargets(TargetFlags.unit, action.spellTarget), No.triggered, 0,
+                        handoff ? Yes.playerHandoff : No.playerHandoff);
                 }
         if (action.loot)
             looting.handleLoot(ClientGuid(action.loot));
@@ -439,7 +440,7 @@ private:
                     SpellTargets t;
                     t.mask = TargetFlags.gameObject;
                     t.gameObject = action.castObject;
-                    spells.castSpell(spell, t, false, 0);
+                    spells.castSpell(spell, t, No.triggered, 0);
                 }
         if (action.useItem)
             spells.useInventoryItem(state.inventory.byGuid(action.useItem), action.castTargets, false, action.namedCreature);

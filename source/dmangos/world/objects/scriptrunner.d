@@ -462,7 +462,7 @@ final class ObjectScripts
                 return ActionResult.failed;
             const self = !target || target.guid == caster.guid;
             const result = session.spells.castSpell(info, SpellTargets(self ? TargetFlags.self : TargetFlags.unit,
-                self ? caster.guid : target.guid), true, 0);
+                self ? caster.guid : target.guid), Yes.triggered, 0);
             return result == SpellCastResult.ok ? ActionResult.ok : ActionResult.notAllowed;
         }
     }

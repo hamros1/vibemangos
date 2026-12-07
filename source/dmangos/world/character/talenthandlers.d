@@ -302,7 +302,7 @@ package(dmangos.world):
         {
             import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
-            me.spells.castSpell(visual, SpellTargets(TargetFlags.self, me.state.guid), true, 0);
+            me.spells.castSpell(visual, SpellTargets(TargetFlags.self, me.state.guid), Yes.triggered, 0);
         }
         me.flushPlayerChanges();
     }

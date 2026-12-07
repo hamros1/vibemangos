@@ -456,7 +456,7 @@ final class ClassRules
         pendingCustom = custom;
         scope (exit)
             pendingCustom = CustomValues.init;
-        return me.spells.castSpell(spell, targets, true, 0);
+        return me.spells.castSpell(spell, targets, Yes.triggered, 0);
     }
 
     /// ditto, by id, at a unit (0: itself).

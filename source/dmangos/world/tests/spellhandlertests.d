@@ -1263,26 +1263,26 @@ unittest
         }
         auto session = anduin.session.character;
         assert(session.spells.castSpell((finisher in context.worldData.spells.byId), SpellTargets(TargetFlags.unit, keeper.guid),
-            false, 0) == SpellCastResult.casterAuraState, "none yet (a warrior is told of Overpower's state)");
+            No.triggered, 0) == SpellCastResult.casterAuraState, "none yet (a warrior is told of Overpower's state)");
         foreach (_; 0 .. 40)
         {
             if (session.spells.combo.points >= 2)
                 break;
             now += 2.seconds;
-            session.spells.castSpell((builder in context.worldData.spells.byId), SpellTargets(TargetFlags.unit, keeper.guid), false, 0);
+            session.spells.castSpell((builder in context.worldData.spells.byId), SpellTargets(TargetFlags.unit, keeper.guid), No.triggered, 0);
         }
         assert(session.spells.combo.points == 2 && session.spells.combo.target == keeper.guid);
         static if (!isTbc) // (2.4.3 sends them in their own packet)
             assert(me.values.getByte!PLAYER_FIELD_BYTES(1) == 2 && me.values.get!PLAYER__FIELD_COMBO_TARGET == keeper.guid,
                 "the client sees them");
         foreach (_; 0 .. 10)
-            session.spells.castSpell((builder in context.worldData.spells.byId), SpellTargets(TargetFlags.unit, keeper.guid), false, 0);
+            session.spells.castSpell((builder in context.worldData.spells.byId), SpellTargets(TargetFlags.unit, keeper.guid), No.triggered, 0);
         assert(session.spells.combo.points <= 5);
         const pointsBefore = session.spells.combo.points;
         const before = keeper.values.health;
         now += 2.seconds;
         assert(session.spells.castSpell((finisher in context.worldData.spells.byId), SpellTargets(TargetFlags.unit, keeper.guid),
-            false, 0) == SpellCastResult.ok);
+            No.triggered, 0) == SpellCastResult.ok);
         const dealt = before - keeper.values.health;
         if (session.spells.combo.points == 0)
             assert(dealt > 10 && dealt >= (10 + 50 * pointsBefore) / 4, "a hit: more a point (a partial resist at most 75%), and they are spent");
@@ -1950,9 +1950,9 @@ unittest
 
     auto hero = loggedIn(context, db, 7, "Varian", Position(-8949.95f, -132.49f, 83.53f), AccountLevel.administrator);
     hero.read();
-    assert(hero.session.character.spells.castSpell(spell, SpellTargets(TargetFlags.self, 0), false, 0) == SpellCastResult.ok);
+    assert(hero.session.character.spells.castSpell(spell, SpellTargets(TargetFlags.self, 0), No.triggered, 0) == SpellCastResult.ok);
     now += 2.seconds; // past the global cooldown
-    assert(hero.session.character.spells.castSpell(spell, SpellTargets(TargetFlags.self, 0), false, 0) == SpellCastResult.notReady);
+    assert(hero.session.character.spells.castSpell(spell, SpellTargets(TargetFlags.self, 0), No.triggered, 0) == SpellCastResult.notReady);
     hero.write(Opcode.CMSG_LOGOUT_REQUEST, null);
     hero.read();
     assert(db.loadCooldowns(7).length == 1, "saved");
@@ -1968,9 +1968,9 @@ unittest
         }
     assert(shown.length == 1 && shown[0].spell == 29100 && shown[0].spellMs > 40_000 && shown[0].spellMs <= 50_000,
         "the client is told: about 48 s left");
-    assert(hero.session.character.spells.castSpell(spell, SpellTargets(TargetFlags.self, 0), false, 0) == SpellCastResult.notReady);
+    assert(hero.session.character.spells.castSpell(spell, SpellTargets(TargetFlags.self, 0), No.triggered, 0) == SpellCastResult.notReady);
     now += 50.seconds;
-    assert(hero.session.character.spells.castSpell(spell, SpellTargets(TargetFlags.self, 0), false, 0) == SpellCastResult.ok, "over");
+    assert(hero.session.character.spells.castSpell(spell, SpellTargets(TargetFlags.self, 0), No.triggered, 0) == SpellCastResult.ok, "over");
 }
 
 /// Talents' spell modifiers in a cast: a percent off the cost of the spells of its mask, not others'.
@@ -2018,11 +2018,11 @@ unittest
     bool isNew;
     me.auras.apply(makeAura((29103 in context.worldData.spells.byId), me.guid, 10, -1, Yes.positive, [-50, 0, 0]), me.values, isNew);
     me.values.setMana(1000u);
-    assert(mage.session.character.spells.castSpell((29101 in context.worldData.spells.byId), SpellTargets(TargetFlags.self, 0), false, 0)
+    assert(mage.session.character.spells.castSpell((29101 in context.worldData.spells.byId), SpellTargets(TargetFlags.self, 0), No.triggered, 0)
         == SpellCastResult.ok);
     assert(me.values.mana == 950, "half the cost");
     now += 2.seconds;
-    assert(mage.session.character.spells.castSpell((29102 in context.worldData.spells.byId), SpellTargets(TargetFlags.self, 0), false, 0)
+    assert(mage.session.character.spells.castSpell((29102 in context.worldData.spells.byId), SpellTargets(TargetFlags.self, 0), No.triggered, 0)
         == SpellCastResult.ok);
     assert(me.values.mana == 850, "not of its mask: the whole cost");
 
@@ -2032,16 +2032,16 @@ unittest
     charged.charges = 1;
     me.auras.apply(charged, me.values, isNew);
     now += 2.seconds;
-    assert(mage.session.character.spells.castSpell((29102 in context.worldData.spells.byId), SpellTargets(TargetFlags.self, 0), false, 0)
+    assert(mage.session.character.spells.castSpell((29102 in context.worldData.spells.byId), SpellTargets(TargetFlags.self, 0), No.triggered, 0)
         == SpellCastResult.ok);
     assert(me.auras.find(29103) !is null, "not spent by a spell it did not change");
     now += 2.seconds;
-    assert(mage.session.character.spells.castSpell((29101 in context.worldData.spells.byId), SpellTargets(TargetFlags.self, 0), false, 0)
+    assert(mage.session.character.spells.castSpell((29101 in context.worldData.spells.byId), SpellTargets(TargetFlags.self, 0), No.triggered, 0)
         == SpellCastResult.ok);
     assert(me.values.mana == 700, "half the cost, once");
     assert(me.auras.find(29103) is null, "its charge spent: gone");
     now += 2.seconds;
-    assert(mage.session.character.spells.castSpell((29101 in context.worldData.spells.byId), SpellTargets(TargetFlags.self, 0), false, 0)
+    assert(mage.session.character.spells.castSpell((29101 in context.worldData.spells.byId), SpellTargets(TargetFlags.self, 0), No.triggered, 0)
         == SpellCastResult.ok);
     assert(me.values.mana == 600, "the whole cost again");
 }
@@ -2262,7 +2262,7 @@ unittest
     me.values.set!UNIT_FIELD_TARGET(keeper.guid);
     me.values.set!UNIT_FIELD_RANGEDATTACKTIME(2000u);
 
-    session.spells.castSpell(shot in context.worldData.spells.byId, SpellTargets(TargetFlags.unit, keeper.guid), false, 0);
+    session.spells.castSpell(shot in context.worldData.spells.byId, SpellTargets(TargetFlags.unit, keeper.guid), No.triggered, 0);
     assert(keeper.values.health == 500, "not at once");
     session.spells.autoRepeat.update(100.msecs); // the wind-up starts
     session.spells.autoRepeat.update(600.msecs);
@@ -2292,7 +2292,7 @@ unittest
         casting.procChance = 100;
     }
     session.auras.add(makeAura(hawk in context.worldData.spells.byId, me.guid, 1, -1, Yes.positive, [0, 0, 0]));
-    session.spells.castSpell(shot in context.worldData.spells.byId, SpellTargets(TargetFlags.unit, keeper.guid), false, 0);
+    session.spells.castSpell(shot in context.worldData.spells.byId, SpellTargets(TargetFlags.unit, keeper.guid), No.triggered, 0);
     session.spells.autoRepeat.update(100.msecs);
     session.spells.autoRepeat.update(2100.msecs); // the weapon's time, which a restart does not cut short
     assert(keeper.values.health == 480 - 10 - 5, "the shot and its proc");
@@ -2362,7 +2362,7 @@ unittest
     me.values.set!UNIT_FIELD_TARGET(keeper.guid);
     me.values.set!UNIT_FIELD_RANGEDATTACKTIME(2000u);
     const arrows = me.inventory.count(itemArrow);
-    session.spells.castSpell(shot in context.worldData.spells.byId, SpellTargets(TargetFlags.unit, keeper.guid), false, 0);
+    session.spells.castSpell(shot in context.worldData.spells.byId, SpellTargets(TargetFlags.unit, keeper.guid), No.triggered, 0);
     session.spells.autoRepeat.update(100.msecs);
     session.spells.autoRepeat.update(600.msecs);
     assert(me.inventory.count(itemArrow) == arrows - 1, "an arrow a shot");
@@ -2483,14 +2483,14 @@ unittest
     me.spells ~= [missiles, aimed, frostbolt];
 
     const self = SpellTargets(TargetFlags.self, me.guid);
-    assert(session.spells.castSpell(missiles in context.worldData.spells.byId, self, false, 0) == SpellCastResult.ok);
+    assert(session.spells.castSpell(missiles in context.worldData.spells.byId, self, No.triggered, 0) == SpellCastResult.ok);
     assert(me.values.get!UNIT_CHANNEL_SPELL == missiles, "channelling");
     session.castInterruptedBy(0, 4000);
     assert(me.values.get!UNIT_CHANNEL_SPELL == 0, "the channel interrupted");
-    assert(session.spells.castSpell(missiles in context.worldData.spells.byId, self, false, 0) == SpellCastResult.notReady,
+    assert(session.spells.castSpell(missiles in context.worldData.spells.byId, self, No.triggered, 0) == SpellCastResult.notReady,
         "arcane locked out");
     now += 4001.msecs;
-    assert(session.spells.castSpell(aimed in context.worldData.spells.byId, self, false, 0) == SpellCastResult.ok);
+    assert(session.spells.castSpell(aimed in context.worldData.spells.byId, self, No.triggered, 0) == SpellCastResult.ok);
     session.castInterruptedBy(0, 4000);
     assert(session.castingSpell, "Aimed Shot goes on");
     {
@@ -2501,7 +2501,7 @@ unittest
         jaina.write(Opcode.CMSG_CANCEL_CAST, w.data);
     }
     assert(!session.castingSpell);
-    assert(session.spells.castSpell(frostbolt in context.worldData.spells.byId, self, false, 0) == SpellCastResult.ok);
+    assert(session.spells.castSpell(frostbolt in context.worldData.spells.byId, self, No.triggered, 0) == SpellCastResult.ok);
     session.castInterruptedBy(0, 4000);
     assert(!session.castingSpell, "Frostbolt interrupted");
 }
@@ -2597,10 +2597,10 @@ unittest
     const cost = me.stats.baseHealth / 5, health = me.values.health;
     assert(cost > 0 && health > cost);
     const self = SpellTargets(TargetFlags.self, me.guid);
-    assert(session.spells.castSpell(bloodrage in context.worldData.spells.byId, self, false, 0) == SpellCastResult.ok);
+    assert(session.spells.castSpell(bloodrage in context.worldData.spells.byId, self, No.triggered, 0) == SpellCastResult.ok);
     assert(me.values.health == health - cost, "a fifth of the base health");
     me.values.setHealth(cost);
-    assert(session.spells.castSpell(bloodrage in context.worldData.spells.byId, self, false, 0)
+    assert(session.spells.castSpell(bloodrage in context.worldData.spells.byId, self, No.triggered, 0)
         == SpellCastResult.casterAuraState);
 }
 
@@ -2646,7 +2646,7 @@ unittest
     me.spells ~= funnel;
     const health = me.values.health;
     assert(health > 30);
-    assert(session.spells.castSpell(funnel in context.worldData.spells.byId, SpellTargets(TargetFlags.self, me.guid), false, 0)
+    assert(session.spells.castSpell(funnel in context.worldData.spells.byId, SpellTargets(TargetFlags.self, me.guid), No.triggered, 0)
         == SpellCastResult.ok);
     assert(me.values.health == health - 11 && me.values.get!UNIT_CHANNEL_SPELL == funnel);
     foreach (_; 0 .. 3)
@@ -2818,11 +2818,11 @@ unittest
     auto me = cast(PlayerState) rogue.session.state;
     bool isNew;
     me.auras.apply(makeAura((1784 in context.worldData.spells.byId), me.guid, 10, -1, Yes.positive, [0, 0, 0]), me.values, isNew);
-    assert(rogue.session.character.spells.castSpell((921 in context.worldData.spells.byId), SpellTargets(TargetFlags.self, 0), false, 0)
+    assert(rogue.session.character.spells.castSpell((921 in context.worldData.spells.byId), SpellTargets(TargetFlags.self, 0), No.triggered, 0)
         == SpellCastResult.ok);
     assert(me.auras.find(1784) !is null, "still stealthed");
     now += 2.seconds;
-    assert(rogue.session.character.spells.castSpell((29104 in context.worldData.spells.byId), SpellTargets(TargetFlags.self, 0), false, 0)
+    assert(rogue.session.character.spells.castSpell((29104 in context.worldData.spells.byId), SpellTargets(TargetFlags.self, 0), No.triggered, 0)
         == SpellCastResult.ok);
     assert(me.auras.find(1784) is null, "another cast ends it");
 }
@@ -2856,7 +2856,7 @@ unittest
     auto mage = loggedIn(context, db, 7, "Jaina", Position(-8949.95f, -132.49f, 83.53f), AccountLevel.player);
     mage.read();
     auto me = cast(PlayerState) mage.session.state;
-    assert(mage.session.character.spells.castSpell(spell, SpellTargets(TargetFlags.self, 0), false, 0) == SpellCastResult.ok);
+    assert(mage.session.character.spells.castSpell(spell, SpellTargets(TargetFlags.self, 0), No.triggered, 0) == SpellCastResult.ok);
     bool isNew;
     auto aura = me.auras.apply(makeAura(spell, me.guid, 10, -1, Yes.positive, [0, 0, 0]), me.values, isNew);
     now += 600.seconds;
@@ -2937,7 +2937,7 @@ unittest
     auto priest = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f), AccountLevel.player);
     priest.read();
     auto session = priest.session.character;
-    assert(session.spells.castSpell((2050 in context.worldData.spells.byId), SpellTargets(TargetFlags.self, 0), false, 0)
+    assert(session.spells.castSpell((2050 in context.worldData.spells.byId), SpellTargets(TargetFlags.self, 0), No.triggered, 0)
         == SpellCastResult.ok);
     priest.session.update(1500.msecs); // half way
     priest.read();
@@ -3072,11 +3072,11 @@ unittest
     bool leased;
     context.database = new FencedDatabase(db, () => leased);
     const mana = me.state.values.power(Power.mana);
-    assert(me.spells.castSpell(context.worldData.spells.spell(picnic), SpellTargets(TargetFlags.self, 0), false, 0)
+    assert(me.spells.castSpell(context.worldData.spells.spell(picnic), SpellTargets(TargetFlags.self, 0), No.triggered, 0)
         == SpellCastResult.error, "the placement could not be saved");
     assert(me.state.values.power(Power.mana) == mana, "its mana kept");
     leased = true;
-    assert(me.spells.castSpell(context.worldData.spells.spell(picnic), SpellTargets(TargetFlags.self, 0), false, 0)
+    assert(me.spells.castSpell(context.worldData.spells.spell(picnic), SpellTargets(TargetFlags.self, 0), No.triggered, 0)
         == SpellCastResult.ok, "and no cooldown started");
     assert(me.state.values.power(Power.mana) == mana - 10, "paid once saved");
 }

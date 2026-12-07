@@ -1766,7 +1766,7 @@ private void imbue(ref RealWorld w, ref TestClient who, uint spell)
     targets.mask = TargetFlags.item;
     targets.item = mainHand(who);
     refresh(w, who);
-    const r = who.session.character.spells.castSpell(spellOf(w, spell), targets, false, 0);
+    const r = who.session.character.spells.castSpell(spellOf(w, spell), targets, No.triggered, 0);
     assert(r == SpellCastResult.ok, format!"%s: %s"(spell, r));
     pass(w, who, 4000.msecs);
 }
@@ -3018,7 +3018,7 @@ unittest
     SpellTargets at;
     at.mask = 0x40; // a place
     at.dest = [me.state.position.x + 20, me.state.position.y, me.state.position.z];
-    const r = me.spells.castSpell(spellOf(w, 6196), at, false, 0);
+    const r = me.spells.castSpell(spellOf(w, 6196), at, No.triggered, 0);
     assert(r == SpellCastResult.ok, format!"Far Sight: %s"(r));
     foreach (_; 0 .. 3)
         pass(w, who, 1000.msecs);

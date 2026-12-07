@@ -985,7 +985,7 @@ final class Pets
     package(dmangos.world) void tameBeastChannelDone(ulong target)
     {
         if (const spell = env.worldData.spells.spell(spellTameBeastDone))
-            me.spells.castSpell(spell, SpellTargets(TargetFlags.unit, target), true, 0);
+            me.spells.castSpell(spell, SpellTargets(TargetFlags.unit, target), Yes.triggered, 0);
     }
 
     /// Creates a normal hunter pet from the template without consuming a world spawn.

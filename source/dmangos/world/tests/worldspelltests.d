@@ -125,7 +125,7 @@ unittest
     auto guard = creatureBeside(context, 1501, 90101, 14);
     assert(!guard.ai.inCombat);
     auto session = miner.session.character;
-    session.spells.castSpell(opening, SpellTargets(TargetFlags.self, 0), true, 0);
+    session.spells.castSpell(opening, SpellTargets(TargetFlags.self, 0), Yes.triggered, 0);
     assert(guard.ai.inCombat && guard.ai.threatOf(session.state.guid) >= 0, "the enemy near comes");
 }
 
@@ -140,8 +140,8 @@ unittest
     auto session = druid.session.character;
     auto wrong = creatureBeside(context, 7808, 90102); // a wildkin
     auto treant = creatureBeside(context, 7584, 90103);
-    assert(session.spells.castSpell(vessel, SpellTargets(TargetFlags.unit, wrong.guid), true, 0) == SpellCastResult.badTargets);
-    assert(session.spells.castSpell(vessel, SpellTargets(TargetFlags.unit, treant.guid), true, 0) == SpellCastResult.ok);
+    assert(session.spells.castSpell(vessel, SpellTargets(TargetFlags.unit, wrong.guid), Yes.triggered, 0) == SpellCastResult.badTargets);
+    assert(session.spells.castSpell(vessel, SpellTargets(TargetFlags.unit, treant.guid), Yes.triggered, 0) == SpellCastResult.ok);
 }
 
 /// Stoned (`spell_stoned`): under its stone skin a statue can be neither fought nor spoken to and stands still;
@@ -210,7 +210,7 @@ unittest
     auto session = hero.session.character;
     ref v = session.state.values;
     const own = v.get!UNIT_FIELD_NATIVEDISPLAYID;
-    session.spells.castSpell(trap, SpellTargets(TargetFlags.self, 0), true, 0);
+    session.spells.castSpell(trap, SpellTargets(TargetFlags.self, 0), Yes.triggered, 0);
     uint taken;
     foreach (shape; Wondervolt.transformations)
         if (session.hasAuraOf(shape))
@@ -236,7 +236,7 @@ unittest
     ref v = session.state.values;
     v.set!UNIT_FIELD_NATIVEDISPLAYID(49u); // a human man
     v.set!UNIT_FIELD_DISPLAYID(49u);
-    session.spells.castSpell(orb, SpellTargets(TargetFlags.self, 0), true, 0);
+    session.spells.castSpell(orb, SpellTargets(TargetFlags.self, 0), Yes.triggered, 0);
     assert(v.get!UNIT_FIELD_DISPLAYID == 10137);
     session.auras.removeAura(session.state.auras.find(16739));
     assert(v.get!UNIT_FIELD_DISPLAYID == 49);
@@ -375,21 +375,21 @@ unittest
     auto hero = loggedIn(context, db, 7, "Varian", here, AccountLevel.player, raceHuman, mapEasternKingdoms, 20);
     hero.read();
     auto session = hero.session.character;
-    session.spells.castSpell(fish, SpellTargets(TargetFlags.self, 0), true, 0);
+    session.spells.castSpell(fish, SpellTargets(TargetFlags.self, 0), Yes.triggered, 0);
     size_t surprises;
     foreach (surprise; DeviateFish.surprises)
         surprises += session.hasAuraOf(surprise);
     assert(surprises == 1, "one surprise");
 
     const man = session.state.values.getByte!UNIT_FIELD_BYTES_0(2) == 0;
-    session.spells.castSpell(costume, SpellTargets(TargetFlags.self, 0), true, 0);
+    session.spells.castSpell(costume, SpellTargets(TargetFlags.self, 0), Yes.triggered, 0);
     assert(session.hasAuraOf(man ? 24708 : 24709) && !session.hasAuraOf(man ? 24709 : 24708), "its own sex's pirate");
 
-    session.spells.castSpell(tribute, SpellTargets(TargetFlags.self, 0), true, 0);
+    session.spells.castSpell(tribute, SpellTargets(TargetFlags.self, 0), Yes.triggered, 0);
     assert(session.hasAuraOf(24105), "a human's blessing");
 
     session.auras.add(makeAura(bronze, session.state.guid, 63, 60_000, No.positive, [0, 0, 0]));
-    session.spells.castSpell(sand, SpellTargets(TargetFlags.self, 0), true, 0);
+    session.spells.castSpell(sand, SpellTargets(TargetFlags.self, 0), Yes.triggered, 0);
     assert(!session.hasAuraOf(23170), "the affliction gone");
 }
 
@@ -439,7 +439,7 @@ private bool silithidEggRollsItsSummons()
     context.worldData.spells.byId[egg.id] = egg;
     auto session = player.session.character;
     foreach (_; 0 .. 24)
-        session.spells.castSpell(egg.id in context.worldData.spells.byId, SpellTargets(TargetFlags.self, 0), true, 0);
+        session.spells.castSpell(egg.id in context.worldData.spells.byId, SpellTargets(TargetFlags.self, 0), Yes.triggered, 0);
 
     uint commonCount, rareCount;
     foreach (creature; map.creaturesNear(here, 20))
@@ -474,7 +474,7 @@ private bool fireworkStartsAtItsLauncher()
     spell.miscValue = [1, rocket, 0];
     context.worldData.spells.byId[spell.id] = spell;
     context.worldData.spellScriptObjects[spell.id] = [SpellScriptObject(launcher, 0)];
-    player.session.character.spells.castSpell(spell.id in context.worldData.spells.byId, SpellTargets(TargetFlags.self, 0), true, 0);
+    player.session.character.spells.castSpell(spell.id in context.worldData.spells.byId, SpellTargets(TargetFlags.self, 0), Yes.triggered, 0);
     foreach (creature; map.creaturesNear(object.position, 1))
         if (creature.spawn.entry == rocket)
             return true;

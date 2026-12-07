@@ -337,7 +337,7 @@ unittest
     anduin.read();
     Creature cast_(bool triggered = false)
     {
-        me.spells.castSpell(context.worldData.spells.spell(summon), SpellTargets(TargetFlags.self, 0), triggered, 0);
+        me.spells.castSpell(context.worldData.spells.spell(summon), SpellTargets(TargetFlags.self, 0), triggered ? Yes.triggered : No.triggered, 0);
         auto out_ = me.guardians.ownGuardians();
         return out_.length ? out_[0] : null;
     }
@@ -369,7 +369,7 @@ unittest
     assert(me.guardians.ownGuardians().length == 0 && map.findObject(g.guid) is null);
 
     // A wild object: beside the caster, no one's.
-    me.spells.castSpell(context.worldData.spells.spell(picnic), SpellTargets(TargetFlags.self, 0), false, 0);
+    me.spells.castSpell(context.worldData.spells.spell(picnic), SpellTargets(TargetFlags.self, 0), No.triggered, 0);
     GameObject found;
     map.forEachObject((MapObject o) {
         if (auto go = cast(GameObject) o)

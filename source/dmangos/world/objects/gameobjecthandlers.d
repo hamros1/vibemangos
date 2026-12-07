@@ -14,6 +14,8 @@
  */
 module dmangos.world.objects.gameobjecthandlers;
 
+import std.typecons : Flag, No, Yes;
+
 import std.typecons : Flag;
 
 import dmangos.world.spells.ids;
@@ -485,7 +487,7 @@ final class ObjectUse
         // The spell it casts on its user.
         if (spellId)
             if (const spell = env.worldData.spells.spell(spellId))
-                me.spells.castSpell(spell, SpellTargets(TargetFlags.unit, me.state.guid), true, 0);
+                me.spells.castSpell(spell, SpellTargets(TargetFlags.unit, me.state.guid), Yes.triggered, 0);
     }
 
     /// 2.4.3: whether `go`, a meeting stone, summons the selected group mate: both within its levels (1.12's: never).

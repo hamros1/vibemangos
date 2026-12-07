@@ -1473,7 +1473,7 @@ unittest
     bool added;
     boar_.receiveAura(makeAura(context.worldData.spells.spell(ward), boar_.guid, 10, -1, Yes.positive, [100, 0, 0]), map, added);
     const myHealth = me.state.values.health, itsHealth = boar_.values.health;
-    me.spells.castSpell(context.worldData.spells.spell(bolt), SpellTargets(TargetFlags.unit, boar_.guid), true, 0);
+    me.spells.castSpell(context.worldData.spells.spell(bolt), SpellTargets(TargetFlags.unit, boar_.guid), Yes.triggered, 0);
     assert(boar_.values.health == itsHealth, "the boar not struck");
     assert(me.state.values.health < myHealth, "the bolt back at Rexxar");
 }
@@ -1550,7 +1550,7 @@ unittest
         auto boar_ = context.summonCreature(map, boar, Position(-8945, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
         boar_.values.setMaxHealth(100_000u);
         boar_.values.setHealth(100_000u);
-        me.spells.castSpell(context.worldData.spells.spell(bolt), SpellTargets(TargetFlags.unit, boar_.guid), true, 0);
+        me.spells.castSpell(context.worldData.spells.spell(bolt), SpellTargets(TargetFlags.unit, boar_.guid), Yes.triggered, 0);
         return 100_000 - boar_.values.health;
     }
     const plain = struck();

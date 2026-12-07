@@ -635,7 +635,7 @@ final class SpellEffects
         if (me.spells.cooldowns.ready(hearthstoneSpell) && me.state.inventory.count(hearthstoneItem) > 0)
             if (const hearth = env.worldData.spells.spell(hearthstoneSpell))
             {
-                me.spells.castSpell(hearth, SpellTargets(TargetFlags.self, me.state.guid), true, 0);
+                me.spells.castSpell(hearth, SpellTargets(TargetFlags.self, me.state.guid), Yes.triggered, 0);
                 return;
             }
         auto at = me.state.position;
@@ -905,7 +905,7 @@ final class SpellEffects
         auto targets = SpellTargets(cast(TargetMask)(TargetFlags.unit | TargetFlags.sourceLocation | TargetFlags.destLocation),
             victim);
         targets.source = targets.dest = [go.position.x, go.position.y, go.position.z];
-        me.spells.castSpell(spell, targets, true, 0);
+        me.spells.castSpell(spell, targets, Yes.triggered, 0);
     }
 }
 
@@ -1296,7 +1296,7 @@ unittest
     spot.y += 5;
     auto targets = SpellTargets(TargetFlags.destLocation, 0);
     targets.dest = [spot.x, spot.y, spot.z];
-    a.hero.session.character.spells.castSpell((distract in a.context.worldData.spells.byId), targets, true, 0);
+    a.hero.session.character.spells.castSpell((distract in a.context.worldData.spells.byId), targets, Yes.triggered, 0);
     assert(cast(DistractMovement) a.keeper.generator !is null && !a.keeper.ai.inCombat);
     assert(abs(a.keeper.position.orientation - atan2(5.0f, 0.0f)) < 0.01f, "facing the spot");
     a.tick(5100);

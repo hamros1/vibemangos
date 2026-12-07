@@ -206,7 +206,7 @@ struct Caster
         case UnitKind.none: return;
         case UnitKind.player:
             character.spells.castSpell(spell, SpellTargets(target ? TargetFlags.unit : TargetFlags.self,
-                target ? target : character.state.guid), true, 0);
+                target ? target : character.state.guid), Yes.triggered, 0);
             return;
         case UnitKind.creature:
             ai.castSpell(spell, target, castTriggered);

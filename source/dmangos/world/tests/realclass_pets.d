@@ -64,7 +64,7 @@ private void passSteps(ref RealWorld w, ref TestClient who, Duration elapsed)
 private Creature warlockWith(ref RealWorld w, ref TestClient who, uint summon)
 {
     auto me = who.session.character;
-    me.spells.castSpell(spellOf(w, summon), SpellTargets(TargetFlags.self, 0), true, 0);
+    me.spells.castSpell(spellOf(w, summon), SpellTargets(TargetFlags.self, 0), Yes.triggered, 0);
     who.read();
     auto pet = me.pets.ownPet;
     assert(pet !is null && pet.alive, format!"no demon of %s"(summon));

@@ -453,12 +453,12 @@ unittest
     auto v = &(cast(PlayerState) warlock.session.state).values;
     v.setMana(0u);
     const health = v.health;
-    warlock.session.character.spells.castSpell((1454 in context.worldData.spells.byId), SpellTargets(TargetFlags.self, 0), true, 0);
+    warlock.session.character.spells.castSpell((1454 in context.worldData.spells.byId), SpellTargets(TargetFlags.self, 0), Yes.triggered, 0);
     const paid = health - v.health;
     assert(paid >= 20 && v.mana == paid, "health into as much mana");
 
     v.setHealth(5u);
-    warlock.session.character.spells.castSpell((1454 in context.worldData.spells.byId), SpellTargets(TargetFlags.self, 0), true, 0);
+    warlock.session.character.spells.castSpell((1454 in context.worldData.spells.byId), SpellTargets(TargetFlags.self, 0), Yes.triggered, 0);
     assert(v.health == 5, "not to death");
 }
 
@@ -864,7 +864,7 @@ unittest
         return true;
     };
     assert(moved.spells.castSpell(destination.worldData.spells.spell(channelled), SpellTargets(TargetFlags.unit, drained.guid),
-        false, 0) == SpellCastResult.ok);
+        No.triggered, 0) == SpellCastResult.ok);
     auto drainAura = drained.auras.find(channelled);
     assert(drainAura !is null && drainAura.stacks == 1 && drainAura.amount[0] == 20);
     drained.updateAuras(map, period);

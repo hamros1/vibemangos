@@ -133,7 +133,7 @@ struct RealWorld
     {
         const info = context.worldData.spells.spell(spell);
         assert(info !is null, "no such spell in the world database");
-        return who.session.character.spells.castSpell(info, SpellTargets(TargetFlags.unit, target), false, 0);
+        return who.session.character.spells.castSpell(info, SpellTargets(TargetFlags.unit, target), No.triggered, 0);
     }
 
     /// Casts `spell` (from the real data) on oneself.
@@ -141,7 +141,7 @@ struct RealWorld
     {
         const info = context.worldData.spells.spell(spell);
         assert(info !is null, "no such spell in the world database");
-        return who.session.character.spells.castSpell(info, SpellTargets(TargetFlags.self, 0), false, 0);
+        return who.session.character.spells.castSpell(info, SpellTargets(TargetFlags.self, 0), No.triggered, 0);
     }
 }
 
@@ -2263,12 +2263,12 @@ unittest
     t.item = me.inventory[inventorySlotBag0, backpackSlot(me, junkbox)].fullGuid;
     const info = w.context.worldData.spells.spell(pickLock);
     me.setSkill(lockpicking, 10, 300);
-    assert(rogue.session.character.spells.castSpell(info, t, false, 0) == SpellCastResult.lowCastLevel, "10 against 250");
+    assert(rogue.session.character.spells.castSpell(info, t, No.triggered, 0) == SpellCastResult.lowCastLevel, "10 against 250");
     me.setSkill(lockpicking, 300, 300);
     {
         import std.format : format;
 
-        const r = rogue.session.character.spells.castSpell(info, t, false, 0);
+        const r = rogue.session.character.spells.castSpell(info, t, No.triggered, 0);
         assert(r == SpellCastResult.ok, format!"300 against 250: %s"(r));
     }
 }
@@ -2623,7 +2623,7 @@ unittest
     w.context.update(w.now);
 
     const launch = w.context.spellInfo(26291);
-    assert(session.spells.castSpell(launch, SpellTargets(TargetFlags.self, 0), true, 0) == SpellCastResult.ok);
+    assert(session.spells.castSpell(launch, SpellTargets(TargetFlags.self, 0), Yes.triggered, 0) == SpellCastResult.ok);
     bool atLauncher;
     foreach (helper; map.creaturesNear(launcher.position, 1))
         if (helper.spawn.entry == 15879)

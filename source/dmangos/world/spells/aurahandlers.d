@@ -512,12 +512,12 @@ package(dmangos.world):
         {
             auto at = SpellTargets(TargetFlags.destLocation);
             at.dest = [spot.position.x, spot.position.y, spot.position.z];
-            me.spells.castSpell(spell, at, true, 0);
+            me.spells.castSpell(spell, at, Yes.triggered, 0);
         }
         else if (auto replica = cast(Replica) found)
             me.spells.castProcAtReplica(spell, replica, CustomValues.init);
         else
-            me.spells.castSpell(spell, SpellTargets(TargetFlags.unit, channelled), true, 0);
+            me.spells.castSpell(spell, SpellTargets(TargetFlags.unit, channelled), Yes.triggered, 0);
     }
 
     /// A transform's model on (`apply`), or the newest left's (`auraEffects`).
@@ -656,7 +656,7 @@ package(dmangos.world):
                 {
                     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
-                    me.spells.castSpell(down, SpellTargets(TargetFlags.self, me.state.guid), true, 0);
+                    me.spells.castSpell(down, SpellTargets(TargetFlags.self, me.state.guid), Yes.triggered, 0);
                 }
         checkpointEncounterAura(aura);
         static if (isTbc)
@@ -1537,7 +1537,7 @@ package(dmangos.world):
             if (channelled && channelled != me.state.guid)
                 castAtChannelled(spell, channelled);
             else
-                me.spells.castSpell(spell, SpellTargets(TargetFlags.self, me.state.guid), true, 0);
+                me.spells.castSpell(spell, SpellTargets(TargetFlags.self, me.state.guid), Yes.triggered, 0);
         }
     }
 
@@ -2200,7 +2200,7 @@ unittest
     auto me = anduin.session.character;
     const innkeeper = makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn);
     auto keeper = cast(Creature) context.map(0).findObject(innkeeper);
-    me.spells.castSpell(context.worldData.spells.spell(roots), SpellTargets(TargetFlags.unit, innkeeper), true, 0);
+    me.spells.castSpell(context.worldData.spells.spell(roots), SpellTargets(TargetFlags.unit, innkeeper), Yes.triggered, 0);
     auto aura = keeper.auras.find(roots);
     assert(aura !is null && aura.heartbeatChance > 0, "the chance to miss it, kept");
     aura.duration = 8000;

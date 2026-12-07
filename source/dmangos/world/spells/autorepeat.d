@@ -4,6 +4,8 @@
  */
 module dmangos.world.spells.autorepeat;
 
+import std.typecons : Flag, No, Yes;
+
 import core.time : Duration;
 import dmangos.protocol.spell : cancelAutoRepeat;
 import dmangos.world.character : Character;
@@ -130,7 +132,7 @@ final class AutoRepeat
             repeating = null;
             return;
         }
-        spells.castSpell(spell, targets, true, 0);
+        spells.castSpell(spell, targets, Yes.triggered, 0);
         spells.takeAmmo(spell);
         // A ranged attack that went: the target's auras that proc on it if a player (the shooter's procced as it
         // struck: `spellHitProcs`).

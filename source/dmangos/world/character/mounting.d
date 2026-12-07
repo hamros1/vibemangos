@@ -228,7 +228,7 @@ unittest
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_SPELL_GO), "allowed while mounted");
     assert(me.mounting.mounted, "the server does not dismount for a cast");
     // A triggered one is never refused.
-    assert(me.spells.castSpell(context.worldData.spells.spell(bolt), SpellTargets(TargetFlags.self, 0), true, 0)
+    assert(me.spells.castSpell(context.worldData.spells.spell(bolt), SpellTargets(TargetFlags.self, 0), Yes.triggered, 0)
         == SpellCastResult.ok);
     anduin.read();
 

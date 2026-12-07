@@ -1,5 +1,7 @@
 /// Sethekk Halls with the original build 8606 spells and database placements.
 module dmangos.world.tests.realrules_sethekk;
+
+import std.typecons : Flag, No, Yes;
 version (ClientTbc):
 
 import dmangos.scripting.api : ObjectFlag, UnitFlag;
@@ -111,7 +113,7 @@ private void spellBomb(WorldData d, ClientData c, bool heroic)
     patient.values.setHealth(500_000u);
     priest.state.values.setMaxMana(5000u);
     priest.state.values.setMana(5000u);
-    assert(priest.spells.castSpell(p.world.spellInfo(2050), SpellTargets(TargetFlags.unit, patient.guid), false, 0)
+    assert(priest.spells.castSpell(p.world.spellInfo(2050), SpellTargets(TargetFlags.unit, patient.guid), No.triggered, 0)
         == SpellCastResult.ok);
     p.waitUntil(() => p.log.damageEvents.get(40305, 0) > 0, 5, "casting with Spell Bomb burns its owner's mana and health");
     assert(priest.state.values.mana < 3100);
@@ -128,7 +130,7 @@ private void spellBomb(WorldData d, ClientData c, bool heroic)
             priest.state.auras.list.length);
     }
     p.waitUntil(() => !priest.state.auras.find(40305), 3, "the first Power Burn stun wears off");
-    assert(priest.spells.castSpell(p.world.spellInfo(2050), SpellTargets(TargetFlags.unit, patient.guid), false, 0)
+    assert(priest.spells.castSpell(p.world.spellInfo(2050), SpellTargets(TargetFlags.unit, patient.guid), No.triggered, 0)
         == SpellCastResult.ok);
     p.waitUntil(() => p.log.damageEvents.get(40305, 0) > first, 3, "a second heal triggers the same Spell Bomb");
     assert(priest.state.values.mana < 1200);

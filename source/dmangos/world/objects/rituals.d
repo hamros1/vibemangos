@@ -345,7 +345,7 @@ final class Rituals
             return;
         go.ritualUsers ~= me.state.guid;
         if (const anim = r.animSpell ? env.worldData.spells.spell(r.animSpell) : null)
-            me.spells.castSpell(anim, SpellTargets(TargetFlags.self, 0), false, 0);
+            me.spells.castSpell(anim, SpellTargets(TargetFlags.self, 0), No.triggered, 0);
         else if (const ritual = env.worldData.spells.spell(go.ritualSpell))
         {
             me.spells.channelObject = go.guid; // the ritual's channel alone, without its effects (`TRIGGERED_CHANNEL_ONLY`)
@@ -412,7 +412,7 @@ final class Rituals
                 if (spell.hasEffect(SpellEffect.summonPlayer) && !me.map.unit(target))
                     caster.rituals.summonPlayerEffect(target);
                 else
-                    caster.spells.castSpell(spell, SpellTargets(TargetFlags.unit, target), true, 0);
+                    caster.spells.castSpell(spell, SpellTargets(TargetFlags.unit, target), Yes.triggered, 0);
             }
     }
 

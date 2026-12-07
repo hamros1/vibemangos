@@ -690,7 +690,7 @@ Result handleKillCommand(GmCall gm, WorldData worldData, Groups groups)
     const spell = worldData.spells.spell(deathTouch);
     if (spell is null)
         return Result.syntax;
-    gm.self.spells.castSpell(spell, SpellTargets(TargetFlags.unit, creature.guid), true, 0);
+    gm.self.spells.castSpell(spell, SpellTargets(TargetFlags.unit, creature.guid), Yes.triggered, 0);
     return Result.done;
 }
 
@@ -792,7 +792,7 @@ Result handleCastSpellCommand(GmCall gm, Rest args = Rest.init)
     if (spell is null)
         return (id != 0) ? Result.done : Result.syntax; // no number at all: the usage too
     gm.info(format!"Casting spell %d on target."(id));
-    gm.self.spells.castSpell(spell, SpellTargets(TargetFlags.unit, gm.guidOf(target)), false, 0);
+    gm.self.spells.castSpell(spell, SpellTargets(TargetFlags.unit, gm.guidOf(target)), No.triggered, 0);
     gm.logCast("casted spell", id, target, target is gm.self);
     return Result.done;
 }
@@ -833,7 +833,7 @@ Result handleCastSelfCommand(GmCall gm, Rest args = Rest.init)
         return (id != 0) ? Result.done : Result.syntax; // no number at all: the usage too
     gm.info(format!"Target is casting spell %d on himself."(id));
     if (auto character = cast(Character) target)
-        character.spells.castSpell(spell, SpellTargets(TargetFlags.unit, character.state.guid), false, 0);
+        character.spells.castSpell(spell, SpellTargets(TargetFlags.unit, character.state.guid), No.triggered, 0);
     else if (auto creature = cast(Creature) target)
         creature.ai.castFromCommand(spell, gm.map);
     gm.logCast("used castself with spell", id, target, target is gm.self);

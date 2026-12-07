@@ -8,6 +8,8 @@
  */
 module dmangos.world.tests.realscripts_dungeons;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.content.gnomeregan : Gnomeregan;
 import dmangos.content.shadowfang : ShadowfangKeep;
 import dmangos.content.wailingcaverns : WailingCaverns;
@@ -632,7 +634,7 @@ unittest
     const info = d.w.context.worldData.spells.spell(command);
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
-    d.party[0].session.character.spells.castSpell(info, SpellTargets(TargetFlags.unit, pet.guid), true, 0);
+    d.party[0].session.character.spells.castSpell(info, SpellTargets(TargetFlags.unit, pet.guid), Yes.triggered, 0);
     d.run(10.seconds);
     assert(spawnedTubers() > before, format!"a tuber dug up (%s before)"(before));
 }

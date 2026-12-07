@@ -297,7 +297,7 @@ unittest
     // None for an Honorless Target, one of one's own side, or one grey to the killer.
     if (const spell = context.worldData.spells.spell(spellHonorlessTarget))
     {
-        human.spells.castSpell(spell, SpellTargets(TargetFlags.self, 0), true, 0);
+        human.spells.castSpell(spell, SpellTargets(TargetFlags.self, 0), Yes.triggered, 0);
         orc.honor.playerKilledByMe(human);
         assert(!thrall.read().canFind!(p => p.opcode == Opcode.SMSG_PVP_CREDIT), "honorless");
     }

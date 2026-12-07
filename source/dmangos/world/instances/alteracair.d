@@ -249,7 +249,7 @@ mixin template ValleyAir()
                         SpellTargets targets;
                         targets.mask = TargetFlags.gameObject;
                         targets.gameObject = go.guid;
-                        who.spells.castSpell(spell, targets, false, 0);
+                        who.spells.castSpell(spell, targets, No.triggered, 0);
                     }
                 return true;
             }

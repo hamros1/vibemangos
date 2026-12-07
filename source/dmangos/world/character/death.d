@@ -470,7 +470,7 @@ package(dmangos.world):
         const spell = env.worldData.spells.spell(resurrectionSickness);
         if (spell is null)
             return;
-        me.spells.castSpell(spell, SpellTargets(TargetFlags.self, me.state.guid), true, 0);
+        me.spells.castSpell(spell, SpellTargets(TargetFlags.self, me.state.guid), Yes.triggered, 0);
         if (level < start + 9)
             if (auto aura = me.state.auras.find(resurrectionSickness))
             {

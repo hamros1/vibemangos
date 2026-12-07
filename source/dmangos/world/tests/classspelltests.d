@@ -132,7 +132,7 @@ private final class Arena
     SpellCastResult cast_(uint id, ulong target = 0)
     {
         return me.spells.castSpell(id in context.worldData.spells.byId, target ? SpellTargets(TargetFlags.unit, target)
-            : SpellTargets(TargetFlags.self, player.guid), false, 0);
+            : SpellTargets(TargetFlags.self, player.guid), No.triggered, 0);
     }
 
     /// Time passes for the player and the map.

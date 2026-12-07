@@ -314,7 +314,7 @@ package(dmangos.world):
                         result == SpellCastResult.ok ? SpellCastResult.badTargets : result, spell);
                     return;
                 }
-            castSpell(spell, targets, false, 0);
+            castSpell(spell, targets, No.triggered, 0);
             return;
         }
         // The client may name its current selection even though an area cast is centered on the caster.
@@ -326,7 +326,7 @@ package(dmangos.world):
                     return handoffPlayerSpell(spell, targets, replica);
                 if (remoteLeechTarget(spell, targets.unit) !is null)
                 {
-                    castSpell(spell, targets, false, 0);
+                    castSpell(spell, targets, No.triggered, 0);
                     return;
                 }
                 if (me.actAtReplica(targets.unit, ArrivalAction(0, id, targets.unit)))
@@ -338,7 +338,7 @@ package(dmangos.world):
         if (const named = namedScriptHandoffTarget(spell, targets))
             if (me.actAtReplica(named, ArrivalAction(spell: id, namedCreature: named, castTargets: targets)))
                 return;
-        castSpell(spell, targets, false, 0);
+        castSpell(spell, targets, No.triggered, 0);
     }
 
     import dmangos.cluster.protocol : MindVisionTarget;
@@ -684,7 +684,7 @@ package(dmangos.world):
         }
         me.itemUse.usingItemGuid = item.fullGuid; // its charges are taken when the cast goes
         scope (exit) me.itemUse.usingItemGuid = 0;
-        castSpell(spell, actual, false, proto.entry);
+        castSpell(spell, actual, No.triggered, proto.entry);
     }
 
     private static ulong explicitItemTarget(const ref SpellInfo spell, const ref SpellTargets targets)
@@ -775,7 +775,7 @@ package(dmangos.world):
         const spell = env.worldData.spells.spell(spellId);
         if (spell is null || me.state is null)
             return;
-        castSpell(spell, SpellTargets(TargetFlags.unit, target ? target : me.state.guid), true, 0);
+        castSpell(spell, SpellTargets(TargetFlags.unit, target ? target : me.state.guid), Yes.triggered, 0);
     }
 
     /**
@@ -861,8 +861,13 @@ package(dmangos.world):
         autoRepeat.repeating = null;
     }
 
-    package(dmangos.world) SpellCastResult castSpell(const(SpellInfo)* spell, SpellTargets targets, bool triggered, uint itemEntry,
-        bool playerHandoff = false)
+    /**
+     * Casts `spell` at `targets`, from the item `itemEntry` (0: none). A triggered cast (one a proc, an aura or another
+     * spell makes) skips the caster's checks and costs. `playerHandoff`: the cast followed its player target across
+     * nodes (the caster arrived on this node to cast it).
+     */
+    package(dmangos.world) SpellCastResult castSpell(const(SpellInfo)* spell, SpellTargets targets,
+        Flag!"triggered" triggered, uint itemEntry, Flag!"playerHandoff" playerHandoff = No.playerHandoff)
     {
         // Auto Shot and the like: from now on, at each of their times.
         if (!triggered && AutoRepeat.repeats(spell))
@@ -3780,7 +3785,7 @@ package(dmangos.world):
             spellAttacked(creature, creature.values.health);
             if (given)
                 if (const aura = env.worldData.spells.spell(given))
-                    castSpell(aura, SpellTargets(TargetFlags.self, me.state.guid), true, 0);
+                    castSpell(aura, SpellTargets(TargetFlags.self, me.state.guid), Yes.triggered, 0);
             return;
         }
         auto other = target == me.state.guid ? me : me.melee.playerOnMap(target);

@@ -535,7 +535,7 @@ private struct Sweeper
 
             const form = cast(ubyte)(bsf(s.stances) + 1);
             if (const shift = form in choices.formSpell)
-                me.spells.castSpell(context.worldData.spells.spell(*shift), SpellTargets(TargetFlags.self, 0), true, 0);
+                me.spells.castSpell(context.worldData.spells.spell(*shift), SpellTargets(TargetFlags.self, 0), Yes.triggered, 0);
             if (player.values.getByte!(imported!"dmangos.world.objects.updatefields".shapeshiftFormField)(imported!"dmangos.world.objects.updatefields".shapeshiftFormByte) != form)
                 problem(format!"no form %s"(form));
         }
@@ -544,7 +544,7 @@ private struct Sweeper
         {
             const stealth = classId == 11 ? "Prowl" : "Stealth";
             if (const id = stealth in choices.firstRankByName)
-                me.spells.castSpell(context.worldData.spells.spell(*id), SpellTargets(TargetFlags.self, 0), true, 0);
+                me.spells.castSpell(context.worldData.spells.spell(*id), SpellTargets(TargetFlags.self, 0), Yes.triggered, 0);
         }
         // What it needs worn: its weapon (or shield), a weapon in the main hand, ammunition.
         enum uint requiresMainHand = 0x400;
@@ -635,7 +635,7 @@ private struct Sweeper
         if (const first = s.casting.name in prerequisites)
             if (const id = *first in choices.firstRankByName)
                 me.spells.castSpell(context.worldData.spells.spell(*id), SpellTargets(TargetFlags.unit, enemy ? enemy : friend),
-                    true, 0);
+                    Yes.triggered, 0);
         // Its combo points; the states it needs (the client asks them; the server keeps them).
         if (ComboPoints.usedBy(*s))
             me.spells.combo.add(enemy, 5);
@@ -791,7 +791,7 @@ private struct Sweeper
             result = pet.petData.knows(sw.id) ? SpellCastResult.ok : SpellCastResult.notKnown;
         }
         else
-            result = me.spells.castSpell(s, targets, sw.triggered, 0);
+            result = me.spells.castSpell(s, targets, sw.triggered ? Yes.triggered : No.triggered, 0);
         if (result != SpellCastResult.ok)
         {
             problems ~= format!"refused: %s"(result);
@@ -1174,7 +1174,7 @@ private struct Sweeper
         auto context = w.context;
         auto map = context.map(0);
         if (classId == 9)
-            me.spells.castSpell(context.worldData.spells.spell(summonImp), SpellTargets(TargetFlags.self, 0), true, 0);
+            me.spells.castSpell(context.worldData.spells.spell(summonImp), SpellTargets(TargetFlags.self, 0), Yes.triggered, 0);
         else if (classId == 3)
         {
             import dmangos.world.creatures.pethandlers : spellTameBeast;

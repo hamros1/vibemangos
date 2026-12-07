@@ -187,13 +187,13 @@ final class CrowdControl
                 attack = spell;
         }
         if (heal !is null && me.map.unitOf(master).healthPercent < 100
-            && me.spells.castSpell(heal, SpellTargets(TargetFlags.unit, master.guid), false, 0) == SpellCastResult.ok)
+            && me.spells.castSpell(heal, SpellTargets(TargetFlags.unit, master.guid), No.triggered, 0) == SpellCastResult.ok)
             return;
         if (!enemy)
             return;
         auto to = enemy.position;
         me.state.movement.position.orientation = atan2(to.y - at.y, to.x - at.x);
-        if (attack !is null && me.spells.castSpell(attack, SpellTargets(TargetFlags.unit, enemy.combatGuid), false, 0) == SpellCastResult.ok)
+        if (attack !is null && me.spells.castSpell(attack, SpellTargets(TargetFlags.unit, enemy.combatGuid), No.triggered, 0) == SpellCastResult.ok)
             return;
         if (me.melee.attacking != enemy.combatGuid)
             me.melee.attackPlayer(enemy.session);
@@ -396,7 +396,7 @@ unittest
     auto fear = makeAura((8122 in context.worldData.spells.byId), 0, 10, 8000, No.positive, [0, 0, 0]);
     session.auras.add(fear);
     assert(me.values.unitFlags & UnitFlags.fleeing, "fleeing on its flags");
-    assert(session.spells.castSpell((90001 in context.worldData.spells.byId), SpellTargets(TargetFlags.self, 0), false, 0)
+    assert(session.spells.castSpell((90001 in context.worldData.spells.byId), SpellTargets(TargetFlags.self, 0), No.triggered, 0)
         == SpellCastResult.fleeing, "no casting while feared");
     priest.read();
     priest.session.update(100.msecs);
