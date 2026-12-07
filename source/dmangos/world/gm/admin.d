@@ -153,7 +153,7 @@ Result handleModifyLevelCommand(GmCall gm, uint level = 0)
 /// `.modify gender [0|1]`: the selected player's gender, and its model with it; toggled if none is given.
 Result handleGenderChangeCommand(GmCall gm, PlayerDirectory players, Nullable!int requested)
 {
-    auto found = players.onlinePlayer(gm.self.state.values.get!UNIT_FIELD_TARGET);
+    auto found = players.onlinePlayer(gm.selection);
     if (found is null)
     {
         gm.fail("Select a player first.");
@@ -269,7 +269,7 @@ Result handleReviveCommand(GmCall gm)
 /// The selected player, on this map, or null after "Invalid target.".
 Character selectedPlayerUnit(GmCall gm)
 {
-    auto target = cast(Character) gm.map.find(gm.self.state.values.get!UNIT_FIELD_TARGET);
+    auto target = cast(Character) gm.map.find(gm.selection);
     if (target is null)
         gm.fail("Invalid target.");
     return target;
@@ -762,7 +762,7 @@ Result handleGlobalPlaySoundCommand(GmCall gm, uint sound)
 /// `.clearcooldowns`: the cooldowns of the selected player's (or the GM's) class spells cleared.
 Result handleClearCooldownsCommand(GmCall gm)
 {
-    const guid = cast(uint) gm.self.state.values.get!UNIT_FIELD_TARGET;
+    const guid = cast(uint) gm.selection;
     auto target = gm.selectedPlayer(Yes.showError);
     if (target is null)
     {

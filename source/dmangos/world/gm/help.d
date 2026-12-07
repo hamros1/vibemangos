@@ -23,7 +23,7 @@ import std.uni : toLower;
 import dmangos.world.gm.commands : ChatColor, Rest, trimSpaces;
 import dmangos.world.core.context : PresenceFlags;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.objects.updatefields : UNIT_FIELD_MOUNTDISPLAYID, UNIT_FIELD_TARGET;
+import dmangos.world.objects.updatefields : UNIT_FIELD_MOUNTDISPLAYID;
 import dmangos.world.gm.commands : Commands;
 import dmangos.world.core.remoteplayers : RemotePlayers;
 import dmangos.world.core.sessions : Sessions;
@@ -213,7 +213,7 @@ Result handleGmListCommand(GmCall gm, RemotePlayers remotePlayers, PlayerDirecto
 /// `.debug rangecheck`: the distances to the selected unit.
 Result handleRangeCheckCommand(GmCall gm)
 {
-    const guid = gm.self.state.values.get!UNIT_FIELD_TARGET;
+    const guid = gm.selection;
     gm.say("=== RANGE CHECK ===");
     if (guid == 0)
     {

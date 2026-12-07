@@ -49,7 +49,7 @@ bool instanceElsewhere(GmCall gm, uint id, GmRemoteOp op, ulong target = 0)
     if (host == 0 || host == gm.self.env.node)
         return false;
     auto request = gm.remoteRequest(op, target);
-    request.gmCanKickGms = gm.self.allowsStaff("staff.admin");
+    request.gmCanKickGms = gm.allows("staff.admin");
     request.instance = id;
     gm.self.context.cluster.gmRemote(host, request);
     return true;
@@ -83,7 +83,7 @@ Result handleResetInstanceCommand(GmCall gm, uint instanceId = 0)
     auto target = gm.target;
     if (!gm.instanceElsewhere(instanceId, GmRemoteOp.instanceReset, target.state.guid))
         resetInstanceHere(gm.self.context, instanceId, target.state.guid, target.state.name,
-            gm.self.allowsStaff("staff.admin"), gm.sink);
+            gm.allows("staff.admin"), gm.sink);
     gm.log(format!"used reset instance command on %s, instance %u,"(target.state.name, instanceId));
     return Result.done;
 }

@@ -79,7 +79,7 @@ float distanceToObject(GmCall gm, GameObject go)
 /// The selected creature, or null after "No selection." or "Select a creature first.".
 Creature selectionAsCreature(GmCall gm)
 {
-    const guid = gm.self.state.values.get!UNIT_FIELD_TARGET;
+    const guid = gm.selection;
     if (guid == 0)
     {
         gm.fail("No selection.");
@@ -176,7 +176,7 @@ Result handleNpcSelectCommand(GmCall gm)
         gm.fail("No inrange creatures found.");
         return Result.done;
     }
-    gm.self.state.values.set!UNIT_FIELD_TARGET(nearest.guid);
+    gm.select(nearest.guid);
     gm.self.flushPlayerChanges();
     gm.ok(format!"Set selection to %s (%s)"(nearest.guid,
         nearest.template_ is null ? "Unknown" : nearest.template_.name));
@@ -670,7 +670,7 @@ Result handleMountCommand(GmCall gm, uint modelId = 0)
 Result handleKillCommand(GmCall gm, WorldData worldData, Groups groups)
 {
     enum uint deathTouch = 5;
-    const guid = gm.self.state.values.get!UNIT_FIELD_TARGET;
+    const guid = gm.selection;
     if (auto target = cast(Character) gm.map.find(guid))
     {
         gm.log("used kill command on PLAYER " ~ target.state.name);
@@ -914,7 +914,7 @@ Result handleInvincibleCommand(GmCall gm)
 @needs(Target.creature)
 Result handleNpcFlagCommand(GmCall gm, uint flags)
 {
-    if (gm.self.state.values.get!UNIT_FIELD_TARGET == 0)
+    if (gm.selection == 0)
     {
         gm.fail("No selection.");
         return Result.done;

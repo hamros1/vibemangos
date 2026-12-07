@@ -65,7 +65,7 @@ struct SelectedUnit
 SelectedUnit selectedUnit(GmCall gm)
 {
     SelectedUnit unit;
-    const guid = gm.self.state.values.get!UNIT_FIELD_TARGET;
+    const guid = gm.selection;
     if (guid == 0)
         unit.player = gm.self;
     else
@@ -83,7 +83,7 @@ SelectedUnit selectedUnit(GmCall gm)
 /// "Select a player or creature first." if the selection is not on the map.
 bool selectedPosition(GmCall gm, out Position at)
 {
-    const guid = gm.self.state.values.get!UNIT_FIELD_TARGET;
+    const guid = gm.selection;
     at = gm.position;
     if (guid == 0)
         return true;
@@ -214,7 +214,7 @@ Result handleCalcThreatCommand(GmCall gm, WorldData worldData, uint damage, uint
 /// `.debug threatList`: the selected creature's threat entries for units on the map.
 Result handleThreatListCommand(GmCall gm)
 {
-    const guid = gm.self.state.values.get!UNIT_FIELD_TARGET;
+    const guid = gm.selection;
     auto target = cast(Creature) gm.map.findObject(guid);
     if (target is null || target.ai is null)
     {
@@ -232,7 +232,7 @@ Result handleThreatListCommand(GmCall gm)
 /// `.debug aggro`: the selected creature's aggro range against the player.
 Result handleAggroRangeCommand(GmCall gm)
 {
-    const guid = gm.self.state.values.get!UNIT_FIELD_TARGET;
+    const guid = gm.selection;
     auto creature = guid ? cast(Creature) gm.map.findObject(guid) : null;
     if (creature is null || creature.ai is null)
     {
@@ -266,7 +266,7 @@ Result handleDebugInFrontCommand(GmCall gm)
 /// `.debug los`: line of sight to the selection, from the ground, 2 and 5 yards up.
 Result handleCollisionTestLineOfSightCommand(GmCall gm)
 {
-    const guid = gm.self.state.values.get!UNIT_FIELD_TARGET;
+    const guid = gm.selection;
     Position at;
     if (auto creature = gm.selectedCreature(No.showError))
         at = creature.position;
@@ -487,7 +487,7 @@ Result handleModifyValueCommand(GmCall gm, ushort field, uint value)
 /// `.debug getUint32Value`: an update field of the selected player or creature (not oneself by default).
 Result handleGetUint32ValueCommand(GmCall gm, uint index)
 {
-    const guid = gm.self.state.values.get!UNIT_FIELD_TARGET;
+    const guid = gm.selection;
     SelectedUnit unit;
     unit.player = cast(Character) gm.map.find(guid);
     if (unit.player is null)

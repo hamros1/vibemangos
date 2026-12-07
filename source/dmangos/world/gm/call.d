@@ -223,6 +223,35 @@ final class GmCall
         return dmangos.world.gm.world.selectedGameObject(typedBy, showError);
     }
 
+    /// The guid the player who typed the command has selected (`UNIT_FIELD_TARGET`); 0: nothing.
+    @property ulong selection()
+    {
+        import dmangos.world.objects.updatefields : UNIT_FIELD_TARGET;
+
+        return typedBy.state.values.get!UNIT_FIELD_TARGET;
+    }
+
+    /// Selects `guid` for the player who typed the command, as clicking it would.
+    void select(ulong guid)
+    {
+        import dmangos.world.objects.updatefields : UNIT_FIELD_TARGET;
+
+        typedBy.state.values.set!UNIT_FIELD_TARGET(guid);
+    }
+
+    /// Whether the player who typed the command holds the staff permission `permission` (`"staff.admin"`, ...).
+    bool allows(string permission)
+    {
+        return typedBy.allowsStaff(permission);
+    }
+
+    /// Says `text` in the GM channel (`gm_client_channel`): to everyone in it, or (`toAll` no) to the player who typed
+    /// the command only.
+    void ticketChannelSay(string text, Flag!"toAll" toAll)
+    {
+        typedBy.tickets.ticketChannelSay(text, toAll);
+    }
+
     /// The time the command runs, in Unix seconds.
     @property long unixTime()
     {
@@ -415,10 +444,11 @@ struct GmServices
     import dmangos.world.core.remoteplayers : RemotePlayers;
     import dmangos.world.core.sessions : Sessions;
     import dmangos.world.gm.spawnediting : SpawnEditor;
+    import dmangos.world.gm.ticketdesk : TicketDesk;
 
     /// The types given.
     alias Types = AliasSeq!(EventCalendar, Groups, Guilds, IdSource, LoginDatabase, PlayerDirectory, RemotePlayers,
-        Sessions, SpawnEditor, WorldData, WorldDatabase);
+        Sessions, SpawnEditor, TicketDesk, WorldData, WorldDatabase);
 
     /// The service of type `T` for a command typed by `typedBy`.
     static T get(T)(Character typedBy)
@@ -445,6 +475,8 @@ struct GmServices
             return typedBy.context.sessions;
         else static if (is(T == RemotePlayers))
             return typedBy.context.remotePlayers;
+        else static if (is(T == TicketDesk))
+            return typedBy.ticketDesk;
         else
             static assert(0, T.stringof ~ " is not a service a command can take (GmServices)");
     }

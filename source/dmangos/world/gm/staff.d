@@ -26,7 +26,7 @@ import dmangos.world.gm.targets : GmRemoteOp;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.core.names : normalizedName;
 import dmangos.world.character.player : PlayerFlags;
-import dmangos.world.objects.updatefields : PLAYER_FIELD_COINAGE, UNIT_FIELD_TARGET, UNIT_NPC_EMOTESTATE;
+import dmangos.world.objects.updatefields : PLAYER_FIELD_COINAGE, UNIT_NPC_EMOTESTATE;
 import dmangos.clientversion : isTbc;
 
 /// A chat link to an item, in 1.12's link format.
@@ -43,7 +43,7 @@ string announcement(GmCall gm, string message, bool onScreen)
     string text = colored(announcementTint(config.announceTagColor), "[" ~ config.announceTag ~ "]");
     if (config.announceGmAdminTag)
     {
-        const badge = gm.self.allowsStaff("staff.admin") ? "<Admin>" : gm.self.allowsStaff("staff.access") ? "<GM>" : "";
+        const badge = gm.allows("staff.admin") ? "<Admin>" : gm.allows("staff.access") ? "<GM>" : "";
         if (badge.length)
             text ~= colored(announcementTint(config.announceGmTagColor), badge);
     }
@@ -117,7 +117,7 @@ bool setGmMode(GmCall gm, bool enabled)
 /// `.gps`: the position of the selected player or creature, or one's own.
 Result handleGpsCommand(GmCall gm)
 {
-    const guid = gm.self.state.values.get!UNIT_FIELD_TARGET;
+    const guid = gm.selection;
     const mapId = gm.mapId;
     Position at = gm.position;
     uint zone = gm.self.state.zone;
@@ -148,7 +148,7 @@ Result handleKickCommand(GmCall gm, PlayerDirectory players, string name, Rest r
     {
         auto target = Grouping.sessionOf(found);
         gm.log(format!"Kicked player %s from the server for %s"(target.state.name, reason));
-        target.asGmTarget.kickedBy(gm.sink, gm.name, gm.self.allowsStaff("staff.admin"), reason);
+        target.asGmTarget.kickedBy(gm.sink, gm.name, gm.allows("staff.admin"), reason);
         return Result.done;
     }
     const remote = players.remotePlayer(name);

@@ -26,7 +26,7 @@ import dmangos.world.creatures.creature : Creature;
 import dmangos.world.creatures.npchandlers : NpcFlag;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.character.quests : Quest, QuestState, maxQuestLogSize, questXp;
-import dmangos.world.objects.updatefields : PLAYER_QUEST_LOG_1_1, UNIT_FIELD_TARGET, UNIT_NPC_FLAGS;
+import dmangos.world.objects.updatefields : PLAYER_QUEST_LOG_1_1, UNIT_NPC_FLAGS;
 import dmangos.protocol.quest : questComplete, questLogFull;
 import dmangos.world.character.quests : questLogField;
 import dmangos.world.social.chatstyle : itemLinkZeros;
@@ -276,7 +276,7 @@ Result handleQuestListCommand(GmCall gm, WorldData worldData, uint questGiver = 
 {
     if (questGiver == 0)
     {
-        const guid = gm.self.state.values.get!UNIT_FIELD_TARGET;
+        const guid = gm.selection;
         if (guid == 0)
         {
             gm.fail("You must target an npc or specify an id.");
@@ -349,7 +349,7 @@ bool questRelationCommand(GmCall gm, uint questId, bool start, bool add)
     import std.algorithm.mutation : remove;
     import std.algorithm.searching : countUntil;
 
-    const guid = gm.self.state.values.get!UNIT_FIELD_TARGET;
+    const guid = gm.selection;
     auto creature = guid ? cast(Creature) gm.map.findObject(guid) : null;
     if (creature is null)
     {
