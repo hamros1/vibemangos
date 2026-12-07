@@ -145,7 +145,7 @@ world/events/wareffort.d 1
 world/events/worldpvp.d 1
 world/gm/access.d 2
 world/gm/actions.d 2
-world/gm/admin.d 8
+world/gm/admin.d 6
 world/gm/arena.d 1
 world/gm/bancommands.d 3
 world/gm/commands.d 1

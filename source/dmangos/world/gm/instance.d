@@ -38,9 +38,9 @@ GmRemote remoteRequest(GmCall gm, GmRemoteOp op, ulong target)
  * In a cluster, the copy `id` is another node's (its dungeon's host): the command goes there and
  * its answer comes back. False if this node hosts it, or it is nobody's (no such instance).
  */
-bool instanceElsewhere(GmCall gm, uint id, GmRemoteOp op, ulong target = 0)
+bool instanceElsewhere(GmCall gm, WorldContext context, uint id, GmRemoteOp op, ulong target = 0)
 {
-    if (gm.self.context.cluster.gmRemote is null || instanceHere(gm.self.context, id))
+    if (context.cluster.gmRemote is null || instanceHere(context, id))
         return false;
     const mapId = gm.database.instanceMapOf(id);
     if (mapId == uint.max)
@@ -51,7 +51,7 @@ bool instanceElsewhere(GmCall gm, uint id, GmRemoteOp op, ulong target = 0)
     auto request = gm.remoteRequest(op, target);
     request.gmCanKickGms = gm.allows("staff.admin");
     request.instance = id;
-    gm.self.context.cluster.gmRemote(host, request);
+    context.cluster.gmRemote(host, request);
     return true;
 }
 
@@ -81,7 +81,7 @@ Result handleResetInstanceCommand(GmCall gm, WorldContext context, uint instance
     if (instanceId == 0)
         return Result.syntax;
     auto target = gm.target;
-    if (!gm.instanceElsewhere(instanceId, GmRemoteOp.instanceReset, target.state.guid))
+    if (!gm.instanceElsewhere(context, instanceId, GmRemoteOp.instanceReset, target.state.guid))
         resetInstanceHere(context, instanceId, target.state.guid, target.state.name,
             gm.allows("staff.admin"), gm.sink);
     gm.log(format!"used reset instance command on %s, instance %u,"(target.state.name, instanceId));
@@ -93,7 +93,7 @@ Result handleShutdownInstanceCommand(GmCall gm, WorldContext context, uint insta
 {
     if (instanceId == 0)
         return Result.syntax;
-    if (!gm.instanceElsewhere(instanceId, GmRemoteOp.instanceShutdown))
+    if (!gm.instanceElsewhere(context, instanceId, GmRemoteOp.instanceShutdown))
         shutdownInstanceHere(context, instanceId, gm.sink);
     gm.log(format!"used shutdown instance command on instance %u,"(instanceId));
     return Result.done;
@@ -111,7 +111,7 @@ Result handleGetInstanceInfoCommand(GmCall gm, WorldContext context, uint instan
         if (instanceId == 0)
             return Result.syntax;
     }
-    if (given && gm.instanceElsewhere(instanceId, GmRemoteOp.instanceInfo))
+    if (given && gm.instanceElsewhere(context, instanceId, GmRemoteOp.instanceInfo))
         return Result.done;
     if (context.instanceState(instanceId) is null)
     {

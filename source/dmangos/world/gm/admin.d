@@ -664,7 +664,7 @@ Result handleDbReloadCommand(GmCall gm, WorldContext context, WorldData worldDat
 }
 
 /// Announces a shutdown or restart `delay` seconds away and starts it; the world update counts it down.
-void startShutdown(GmCall gm, uint delay, bool restart)
+void startShutdown(GmCall gm, WorldContext context, uint delay, Flag!"restart" restart)
 {
     const what = restart ? "restart" : "shutdown";
     gm.announce(colored(ChatColor.sky, format!"%s scheduled a server %s in %u seconds."(gm.name, what,
@@ -673,21 +673,21 @@ void startShutdown(GmCall gm, uint delay, bool restart)
     ShutdownTimer timer;
     timer.at = gm.now + delay.seconds;
     timer.restart = restart;
-    gm.self.context.shutdown = timer;
+    context.shutdown = timer;
     warning!"'%s' ordered a %s in %s seconds"(gm.name, what, delay);
 }
 
 /// `.server shutdown [seconds]`: by default in the 5 seconds its help promises.
-Result handleShutdownCommand(GmCall gm, uint delay = 5)
+Result handleShutdownCommand(GmCall gm, WorldContext context, uint delay = 5)
 {
-    gm.startShutdown(delay, false);
+    gm.startShutdown(context, delay, No.restart);
     return Result.done;
 }
 
 /// `.server restart [seconds]`.
-Result handleShutdownRestartCommand(GmCall gm, uint delay = 5)
+Result handleShutdownRestartCommand(GmCall gm, WorldContext context, uint delay = 5)
 {
-    gm.startShutdown(delay, true);
+    gm.startShutdown(context, delay, Yes.restart);
     return Result.done;
 }
 
