@@ -1452,7 +1452,6 @@ mixin template CreatureCasting()
         }
     }
 
-    /// Who each effect reaches: the named creatures and objects its spell names, the channel's target, or its own targets; false if a channel's remote target could not be sent its part.
     /**
      * A channel's target for effect `i`: here, the target itself (unless its script excludes the effect); simulated
      * by another node, the channel's first effect is sent there. False only when that send fails, when the channel
@@ -1483,6 +1482,7 @@ mixin template CreatureCasting()
         }
     }
 
+    /// Who each effect reaches: the named creatures and objects its spell names, the channel's target, or its own targets; false if a channel's remote target could not be sent its part.
     private bool pickTargets(ref CreatureGo s)
     {
         import dmangos.world.spells.damage : databaseSpellEffect, namedCreatureShape;
@@ -2056,7 +2056,6 @@ mixin template CreatureCasting()
         applyAura(caster, spell, i, guid == me.guid ? world_.unitOf(me) : world_.unit(guid), effects, detached);
     }
 
-    /// `SPELL_EFFECT_HEAL` on itself or a friend.
     /**
      * `SPELL_EFFECT_SUMMON`, `_SUMMON_WILD`, `_SUMMON_GUARDIAN`: the creature of the effect's misc value (several for
      * a wild summon's value, at most five) beside the caster, for the spell's duration, fighting its victim. A spell

@@ -276,7 +276,6 @@ private void visitNamedCreatures(Map map, Position center, float reach, const(ui
                         consider(UnitRef.observed(copy, map), copy.fields.get!OBJECT_FIELD_ENTRY);
 }
 
-/// Players and creatures cast a recorded animation on the nearest eligible game object.
 /**
  * The units of an area, any caster's: the players and then the creatures on `map` within `r` yards of `center` (and,
  * for a cone, in the cone of `coneDegrees` the caster at `coneFrom` faces), not `excluded`, that `takes` (who the

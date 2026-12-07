@@ -1303,7 +1303,6 @@ private:
     private int[] spellListTimers; /// each spell's time until it is ready; empty out of a fight
     private uint spellListChosen;  /// its script's list instead of its template's (raid scripts); 0: its template's
 
-    /// Its script's spell list from now (0: its template's again); the list's timers start afresh.
     /**
      * `unit`'s value of a unit condition's variable (`UnitCondition`), tested against `tested`; false: one not known
      * here, so its test holds. Known: 12 health percent, 13 mana percent, 17, 20 and 76 an aura of the spell tested
@@ -1382,6 +1381,7 @@ private:
         return !counted || (e.anyEnemyCount ? any : all);
     }
 
+    /// Its script's spell list from now (0: its template's again); the list's timers start afresh.
     package void chooseSpellList(uint id)
     {
         if (id == spellListChosen)
@@ -1792,7 +1792,6 @@ private:
         map.flushCreature(me);
     }
 
-    /// Regeneration: a third of its health every five seconds out of combat.
     /**
      * Every five seconds (CMaNGOS's `Creature::RegenerateAll`): out of combat a third of its health and of its mana;
      * in combat no health, and a twentieth of its mana unless it spent mana in the last five seconds (CMaNGOS's

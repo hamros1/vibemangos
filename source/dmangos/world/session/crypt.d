@@ -94,7 +94,6 @@ struct Arc4
     }
 }
 
-/// RC4 against the cipher's known answer (RFC 6229's key 0x0102030405, its stream's first bytes, and at 1024).
 /**
  * The client's half (the load generator's bots, the tests): encrypts its headers and decrypts the server's, byte by
  * byte, as they come (a 3.3.5a server header is 4 or 5 bytes, its first byte saying which: `serverHeaderSize`).
@@ -198,6 +197,7 @@ void readServerHeader(const(ubyte)[] header, out size_t bodyLength, out ushort o
     }
 }
 
+/// RC4 against the cipher's known answer (RFC 6229's key 0x0102030405, its stream's first bytes, and at 1024).
 @safe unittest
 {
     const ubyte[5] key = [1, 2, 3, 4, 5];

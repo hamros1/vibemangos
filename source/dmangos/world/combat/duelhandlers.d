@@ -80,7 +80,6 @@ package(dmangos.world):
         return other is null || other.dueling.duel is null || other.state is null ? null : other.dueling;
     }
 
-    /// Whether this player is in a duel that has begun with `guid`.
     /**
      * `side`'s pet and guardians carry its duel (its team and flag) for the relations, so that they fight its opponent
      * and are fought by it as `side` is (audit 2026-12-01, R12).
@@ -104,6 +103,7 @@ package(dmangos.world):
         }
     }
 
+    /// Whether this player is in a duel that has begun with `guid`.
     package(dmangos.world) bool duelingWith(ulong guid)
     {
         return duel !is null && duel.startTime != 0 && duel.opponent == guid;

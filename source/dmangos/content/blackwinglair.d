@@ -1905,9 +1905,6 @@ struct Nefarian
     }
 }
 
-/// The week's Chromaggus breaths and Nefarian's drakonids (`event_weekly_chromatic_selection`), and Razorgore
-/// possessed through the Orb of Domination (`event_razorgore_possess`): the copy's script takes them
-/// (`EventHappened`); the events' own scripts let them through to it.
 /**
  * Spawn Drakonid (22659), the tick of a drakonid spawner's Drakonid Spawner (22653, every five seconds): the spawner
  * calls a drakonid of its colour (CMaNGOS's `Spell::EffectDummy` case: the spawners' EventAI casts only the chromatic
@@ -1933,6 +1930,9 @@ struct SpawnDrakonid
     }
 }
 
+/// The week's Chromaggus breaths and Nefarian's drakonids (`event_weekly_chromatic_selection`), and Razorgore
+/// possessed through the Orb of Domination (`event_razorgore_possess`): the copy's script takes them
+/// (`EventHappened`); the events' own scripts let them through to it.
 @scriptedEvent("event_weekly_chromatic_selection", "event_razorgore_possess")
 struct BlackwingLairEvent
 {

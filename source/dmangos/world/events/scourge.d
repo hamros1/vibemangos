@@ -236,7 +236,6 @@ struct InvasionHost
     }
 }
 
-/// Three camps per ship, multiple ships per zone, stale deliveries after restarts and successive defenses.
 /**
  * The Scourge invasion as this node follows it (`WorldContext.invasionHere`): its service made where the cluster
  * places it, the state it last told, and the layout of its camps here.
@@ -310,6 +309,7 @@ final class InvasionFollower
     }
 }
 
+/// Three camps per ship, multiple ships per zone, stale deliveries after restarts and successive defenses.
 unittest
 {
     import dmangos.plaindata : decode, encode;

@@ -166,7 +166,6 @@ struct WeatherHost
     }
 }
 
-/// Workers share a zone's weather, and a clean service handoff preserves its next change.
 /**
  * The realm's weather as one node knows it: the last state heard for each zone. The weather service
  * (`WeatherHost`, on one node of the cluster) decides the weather; a node hosting it asks it directly, any other
@@ -264,6 +263,7 @@ struct ZoneWeather
     }
 }
 
+/// Workers share a zone's weather, and a clean service handoff preserves its next change.
 unittest
 {
     import core.time : msecs;

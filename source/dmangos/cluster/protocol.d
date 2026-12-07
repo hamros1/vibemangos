@@ -1401,7 +1401,6 @@ unittest
 // What the compiler checks about the protocol
 // ---------------------------------------------------------------------------------------------------
 
-/// The protocol's message structs: those with an `enum type` naming their `MessageType`.
 /**
  * On a message struct: received, it goes to the replication handler's method named as its `MessageType` member
  * (`KillShare`, of `MessageType.killShare`: `killShare(peer, message)`), if the node has one; nothing else.
@@ -1414,6 +1413,7 @@ struct ToReplication
 /// The replication handler's method for `S` (see `ToReplication`).
 enum replicationMethod(S) = imported!"std.conv".to!string(S.type);
 
+/// The protocol's message structs: those with an `enum type` naming their `MessageType`.
 package(dmangos.cluster) template messageStructs()
 {
     import std.meta : AliasSeq;

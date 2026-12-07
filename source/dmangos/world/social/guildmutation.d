@@ -61,7 +61,6 @@ struct GuildMutation
     Guilds guilds;          /// read and change these
 }
 
-/// Workers can change different guild fields and recheck permissions with a stale local view.
 /**
  * Guild changes on a cluster member, one at a time across the cluster: a guild command runs inside `commit`, on the
  * guilds as the database has them now and writing through the change's transaction; what it would tell others
@@ -252,6 +251,7 @@ struct GuildWriter
     }
 }
 
+/// Workers can change different guild fields and recheck permissions with a stale local view.
 unittest
 {
     import dmangos.bytes : ByteWriter;

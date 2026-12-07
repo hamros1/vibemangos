@@ -100,7 +100,6 @@ struct WorldCatalogJournal
     }
 }
 
-/// Workers refresh saved GM edits without a peer message or a restart.
 /**
  * What a node has loaded of the world catalogs: every five seconds (on a cluster member) the journal's versions are
  * read, and a catalog another node's staff changed is loaded again (`WorldCatalogJournal`).
@@ -187,6 +186,7 @@ struct CatalogFollower
     }
 }
 
+/// Workers refresh saved GM edits without a peer message or a restart.
 unittest
 {
     import core.time : MonoTime, seconds;

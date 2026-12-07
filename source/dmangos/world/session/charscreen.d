@@ -400,7 +400,6 @@ mixin template CharacterLogin()
     import dmangos.world.character.playercreate : CharacterBuilder, KnownAbilities;
     import dmangos.world.session : GatewayRecoveryCheckpoints;
 
-    /// Enters the world as `character`, which the connection loaded and checked.
     /**
      * The ships and zeppelins of the player's map, each in a packet marked as a transport's, before the
      * player's own create block: the order and the mark the 1.12 client is sent them in by other servers
@@ -418,6 +417,7 @@ mixin template CharacterLogin()
             }
     }
 
+    /// Enters the world as `character`, which the connection loaded and checked.
     package(dmangos.world) void enterWorldAtLogin(CharacterData character, scope const(GatewayRecoveryCheckpoints)* checkpoints = null)
     {
         const recovered = checkpoints !is null;

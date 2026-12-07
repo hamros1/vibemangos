@@ -21,6 +21,7 @@ import dmangos.world.combat.unit : UnitRef;
 import dmangos.world.data.worlddata : SpellScriptObject, SpellTarget, WorldData;
 import dmangos.world.spells.scripttargets;
 
+/// Players and creatures cast a recorded animation on the nearest eligible game object.
 unittest
 {
     import dmangos.bytes : ByteReader, ByteWriter, floatBits;

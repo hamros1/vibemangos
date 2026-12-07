@@ -413,7 +413,6 @@ HonorTally tallyHonor(const(HonorPoint)[] points, uint today, uint weekBegin, ui
     return t;
 }
 
-/// Honor on the player's side: `Character` mixes it in.
 /**
  * 3.3.5a's honor for a kill: the killer's level times 1.55 for the share, and no spread (below).
  * 2.4.3's honor for a player of `victimLevel` killed by one of `killerLevel`: the victim's level above the killer's
@@ -449,6 +448,7 @@ float tbcHonorableKillPoints(uint killerLevel, uint victimLevel, uint groupSize,
     }
 }
 
+/// Honor on the player's side: a part of `Character`.
 final class Honor
 {
     import dmangos.protocol.packet : ClientGuid;

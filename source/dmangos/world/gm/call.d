@@ -16,17 +16,15 @@
  * ---
  *
  * - `gm` answers the player who typed the command (`ok`, `fail`, `info`, `say`) and writes the GM log (`log`).
- * - The `@needs` tag says what the command acts on. The dispatcher finds it before the command runs and puts it in
- *   `gm.target` (a player), `gm.creature` or `gm.object`. If it is missing, the command does not run: the player is
- *   told what to select (a guild member missing shows the command's help).
+ * - The `@needs` tag says what the command acts on: a player (`gm.target`), a creature (`gm.creature`) or a game
+ *   object (`gm.object`). It is found when the command first reads it, after the typed words were read. If it is
+ *   missing, the command stops there: the player is told what to select (a guild member missing shows the
+ *   command's help).
  * - The services a command uses are its parameters (`Guilds guilds` above). The dispatcher passes them in
  *   (`GmServices`), so the signature shows everything the command touches. The other parameters are read from the
  *   words typed after the command, as before (`ChatCommands.invoke`).
  * - It returns `Result.done` when it answered (a refusal it explained too), or `Result.syntax` to show the command's
  *   help.
- *
- * Commands move to this form one module at a time; until then the old form, `bool handle...(Character gm, ...)`,
- * still works (docs/ROADMAP.md, step 6).
  */
 module dmangos.world.gm.call;
 

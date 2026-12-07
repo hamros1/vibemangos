@@ -479,7 +479,6 @@ final class SpellData
         return id in learnSkills;
     }
 
-    /// A rank without a `spell_threat` row of its own takes its nearest lower rank's (CMaNGOS's `FillHigherRanks`).
     /**
      * The warrior abilities' threat as measured on Classic Era (Magey's classic-warrior wiki, "Threat Mechanics": its
      * table of the ranks a level 60 uses, "Threat" a bonus added and "Multiplier" one on the damage), in place of the
@@ -497,6 +496,7 @@ final class SpellData
             }
     }
 
+    /// A rank without a `spell_threat` row of its own takes its nearest lower rank's (CMaNGOS's `FillHigherRanks`).
     void fillThreatRanks()
     {
         uint[] ids;

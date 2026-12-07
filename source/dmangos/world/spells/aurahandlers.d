@@ -1047,12 +1047,6 @@ package(dmangos.world):
                 sendSpellMod(type, bit, op, spellModTotal(type, op, bit));
     }
 
-    /// Every modifier total the player has, for a client logging in or arriving after a far teleport.
-    /**
-     * 3.3.5a: the player's phases, from its phase auras (each one's misc value its phase bits; none: the normal
-     * world's, 1). When they change, the client is told (it shows only its phases' world states) and what the
-     * player sees is worked out again.
-     */
     /// What the player sees changes: it sees through invisibility, or (3.3.5a) its phases changed.
     private void sightChanged(AuraType type)
     {
@@ -1147,6 +1141,11 @@ package(dmangos.world):
         return !r.condition || conditionMet(r.condition);
     }
 
+    /**
+     * 3.3.5a: the player's phases, from its phase auras (each one's misc value its phase bits; none: the normal
+     * world's, 1). When they change, the client is told (it shows only its phases' world states) and what the
+     * player sees is worked out again.
+     */
     package(dmangos.world) void phasesChanged()
     {
         uint phases;
@@ -1173,6 +1172,7 @@ package(dmangos.world):
                 me.deliver(phaseShiftChange(me.state.phaseMask));
     }
 
+    /// Every modifier total the player has, for a client logging in or arriving after a far teleport.
     package(dmangos.world) void sendAllSpellMods()
     {
         foreach (type; [AuraType.addFlatModifier, AuraType.addPctModifier])

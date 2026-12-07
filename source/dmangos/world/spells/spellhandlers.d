@@ -4036,7 +4036,6 @@ package(dmangos.world):
         return spellHitBonus + spellMod(SpellModOp.resistMissChance, spell, 0);
     }
 
-    /// The crit chance of `spell`: this player's (`spellCrit`) and the spell's modifiers.
     /**
      * The crit chance of `spell` at `victim` (`Unit::RollSpellCritOutcome`): a melee or ranged ability's is its
      * weapon's, a spell's the spell crit; and what the class rules add (Shatter).
@@ -4064,6 +4063,7 @@ package(dmangos.world):
         return Caster.of(me).critDamage(spell, damage, victimType);
     }
 
+    /// The spell crit chance of `spell`: this player's (`spellCrit`), the spell's modifiers and the auras'.
     package(dmangos.world) float spellCritOf(const(SpellInfo)* spell)
     {
         import dmangos.world.spells.auras : AuraType;

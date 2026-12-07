@@ -29,9 +29,8 @@ unittest
     assert(!hasStringAbbr("gm", "gmon"));
 }
 
-/// Distinct method names for the compile-time dispatch switch.
 /**
- * The function that runs the command action named `name` in the catalog: `bool name(Character gm, arguments...)` in
+ * The function that runs the command action named `name` in the catalog: `Result name(GmCall gm, arguments...)` in
  * one of the command modules, `gm` the player who typed it. The arguments are read from the typed words by their
  * types (`ChatCommands.invoke`).
  */
