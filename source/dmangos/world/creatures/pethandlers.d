@@ -1367,8 +1367,8 @@ final class Pets
     /// Release control while both the player and the native creature are still here.
     package(dmangos.world) void releaseCharmForHandoff()
     {
-        if (me.spells.channelSpell !is null && me.spells.channelSpell.id == charmSpell)
-            me.spells.endChannel(Yes.cancelled);
+        if (me.spells.channel.spell !is null && me.spells.channel.spell.id == charmSpell)
+            me.spells.channel.end(Yes.cancelled);
         endCharm();
     }
 
@@ -1690,8 +1690,8 @@ final class Pets
     package(dmangos.world) PetPossessionHandoff prepareHandoff(bool sameMap)
     {
         if (sameMap && pet_ !is null && pet_ is charmed_ && pet_.alive && possessing
-            && petState().type == PetType.hunter && me.spells.channelSpell !is null
-            && me.spells.channelSpell.id == spellEyesOfTheBeast && me.spells.channelTarget == pet_.guid && me.spells.channelTimer > 0)
+            && petState().type == PetType.hunter && me.spells.channel.spell !is null
+            && me.spells.channel.spell.id == spellEyesOfTheBeast && me.spells.channel.target == pet_.guid && me.spells.channel.timer > 0)
             if (auto aura = pet_.auras.find(spellEyesOfTheBeast, me.state.guid))
                 if (aura.duration > 0)
                 {
@@ -1748,8 +1748,8 @@ final class Pets
         const counter = counterOf(pet.guid);
         return pet.guid && pet.map == me.map.id && pet.instance == me.map.instanceId && record.type == PetType.hunter
             && record.health && counter >= temporaryCounterStart && pet.guid == makePetGuid(record.id, counter)
-            && me.spells.channelSpell !is null && me.spells.channelSpell.id == spellEyesOfTheBeast && me.spells.channelTarget == pet.guid
-            && me.spells.channelTimer > 0 && pet.remaining > 0 && pet.maxDuration >= pet.remaining
+            && me.spells.channel.spell !is null && me.spells.channel.spell.id == spellEyesOfTheBeast && me.spells.channel.target == pet.guid
+            && me.spells.channel.timer > 0 && pet.remaining > 0 && pet.maxDuration >= pet.remaining
             && env.clientData.isValidMapCoord(me.map.id, at.x, at.y, at.z, at.orientation);
     }
 
@@ -1759,18 +1759,18 @@ final class Pets
 
         if (me.map.findObject(pet.guid) !is null && !me.map.isReplica(pet.guid))
         {
-            me.spells.endChannel(Yes.cancelled);
+            me.spells.channel.end(Yes.cancelled);
             return true; // the original GUID is already authoritative here
         }
         if (!load(record, false, 0, pet))
             return false;
-        auto aura = makeAura(me.spells.channelSpell, me.state.guid, me.state.level, pet.maxDuration, Yes.positive, pet.amount);
+        auto aura = makeAura(me.spells.channel.spell, me.state.guid, me.state.level, pet.maxDuration, Yes.positive, pet.amount);
         aura.duration = pet.remaining;
         bool added;
         if (pet_.receiveAura(aura, me.map, added) !is null)
-            takeCharm(pet_, me.spells.channelSpell, possess: true);
+            takeCharm(pet_, me.spells.channel.spell, possess: true);
         else
-            me.spells.endChannel(Yes.cancelled);
+            me.spells.channel.end(Yes.cancelled);
         return true;
     }
 
@@ -2065,8 +2065,8 @@ final class Pets
                     load(r);
                 break;
             }
-        if (handoff.guid && me.spells.channelSpell !is null && me.spells.channelSpell.id == spellEyesOfTheBeast)
-            me.spells.endChannel(Yes.cancelled);
+        if (handoff.guid && me.spells.channel.spell !is null && me.spells.channel.spell.id == spellEyesOfTheBeast)
+            me.spells.channel.end(Yes.cancelled);
     }
 
     // -----------------------------------------------------------------------

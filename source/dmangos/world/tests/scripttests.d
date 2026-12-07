@@ -873,7 +873,7 @@ unittest
     destination.remoteSpells.periodicResultArrived(1, ticks[2]);
     destination.remoteSpells.periodicResultArrived(1, ticks[2]);
     assert(moved.state.values.health == 70);
-    moved.spells.endChannel(Yes.cancelled);
+    moved.spells.channel.end(Yes.cancelled);
     assert(drained.auras.find(channelled) is null);
     map.replicaCreated(2, casterCell, guid, encodePlayerState(moved.state, 0));
     drained.updateAuras(map, period);

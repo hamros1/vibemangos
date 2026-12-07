@@ -80,6 +80,7 @@ world/spells/auraapplication.d 4
 world/spells/aurahandlers.d 5
 world/spells/auras.d 2
 world/spells/caster.d 1
+world/spells/channel.d 1
 world/spells/classspells.d 3
 world/spells/crowdcontrol.d 1
 world/spells/damage.d 5
@@ -89,7 +90,7 @@ world/spells/persistentareas.d 1
 world/spells/remotespells.d 9
 world/spells/scriptactions.d 1
 world/spells/spawning.d 1
-world/spells/spellhandlers.d 7
+world/spells/spellhandlers.d 6
 world/tests/pettests.d 2
 world/tests/realclass_paladin_shaman_druid.d 1
 world/tests/realnpcsweep.d 4

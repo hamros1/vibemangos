@@ -353,7 +353,7 @@ unittest
         use(0);
         use(10);
         assert(altar.ritualUsers.length == 9 && !rules.lordCalled[side], "repeated click or opposing faction counted");
-        raiders[0].session.character.spells.endChannel(Yes.cancelled);
+        raiders[0].session.character.spells.channel.end(Yes.cancelled);
         use(9);
         assert(altar.ritualUsers.length == 9 && !rules.lordCalled[side], "cancelled participant counted");
         use(0);

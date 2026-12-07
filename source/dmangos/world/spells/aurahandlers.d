@@ -938,8 +938,8 @@ package(dmangos.world):
                 crowdControlChanged(apply, No.stopsCasting);
                 if (apply && me.spells.generic.active && me.spells.generic.spell.casting.preventionType == 1)
                     me.spells.interruptCast(SpellCastResult.interrupted);
-                if (apply && me.spells.channelSpell !is null && me.spells.channelSpell.casting.preventionType == 1)
-                    me.spells.endChannel(Yes.cancelled);
+                if (apply && me.spells.channel.spell !is null && me.spells.channel.spell.casting.preventionType == 1)
+                    me.spells.channel.end(Yes.cancelled);
                 break;
             case AuraType.modPacify:
                 crowdControlChanged(apply, No.stopsCasting);
@@ -1205,8 +1205,8 @@ package(dmangos.world):
         if (apply && stopsCasting)
         {
             me.spells.interruptCast(SpellCastResult.interrupted);
-            if (me.spells.channelSpell !is null)
-                me.spells.endChannel(Yes.cancelled);
+            if (me.spells.channel.spell !is null)
+                me.spells.channel.end(Yes.cancelled);
         }
     }
 
@@ -1387,7 +1387,7 @@ package(dmangos.world):
         enum uint channeled = 0x04, selfChanneled = 0x40;
         if (row.caster != me.state.guid || !(spell.attributesEx & (channeled | selfChanneled)))
             return false;
-        if (me.spells.channelSpell !is null && me.spells.channelSpell.id == spell.id)
+        if (me.spells.channel.spell !is null && me.spells.channel.spell.id == spell.id)
             return false;
         foreach (i, effect; spell.effect)
             if (effect == SpellEffect.persistentAreaAura && (row.effectMask & (1 << i)))
@@ -1533,7 +1533,7 @@ package(dmangos.world):
         if (const spell = env.worldData.spells.spell(aura.spell.triggerSpell[i]))
         {
             // A channel's ticks (Arcane Missiles' missiles) go at what it is channelled at.
-            const channelled = aura.caster == me.state.guid ? me.spells.channelledAt(aura.spell) : 0;
+            const channelled = aura.caster == me.state.guid ? me.spells.channel.targetOf(aura.spell) : 0;
             if (channelled && channelled != me.state.guid)
                 castAtChannelled(spell, channelled);
             else

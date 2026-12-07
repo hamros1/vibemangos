@@ -523,8 +523,8 @@ private:
         flushPlayerChanges();
         const progress = state.progress(secondsInWorld());
         env.worldDatabase.saveProgress(progress);
-        if (spells.channelSpell !is null && !petControl.guid && !spells.carriesChannelOnHandoff())
-            spells.endChannel(Yes.cancelled);
+        if (spells.channel.spell !is null && !petControl.guid && !spells.carriesChannelOnHandoff())
+            spells.channel.end(Yes.cancelled);
         crowdControl.releaseNpcCharm();
         gmActions.savePlayerDetails();
         pets.checkpointSummons();

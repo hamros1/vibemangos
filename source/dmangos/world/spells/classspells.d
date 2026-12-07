@@ -854,7 +854,7 @@ final class ClassRules
             // as its own channel flags say; the corpse was found before the cast (`edibleCorpseNear`).
             if (castCustom(cannibalizing, me.state.guid) == SpellCastResult.ok)
                 if (const channel = env.worldData.spells.spell(cannibalizing))
-                    me.spells.startChannel(channel, me.state.guid);
+                    me.spells.channel.start(channel, me.state.guid);
             return true;
         case bloodFury:
             castCustom(bloodFuryWound, me.state.guid);

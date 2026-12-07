@@ -2325,8 +2325,8 @@ unittest
     kobold.die(w.context.map(0), w.context.unixTime);
     const most = me.state.values.maxHealth;
     assert(w.cast_(who, cannibalize) == SpellCastResult.ok, "a humanoid's corpse in reach");
-    assert(me.state.auras.find(cannibalizing) !is null && me.spells.channelSpell !is null
-        && me.spells.channelSpell.id == cannibalizing, "its channel");
+    assert(me.state.auras.find(cannibalizing) !is null && me.spells.channel.spell !is null
+        && me.spells.channel.spell.id == cannibalizing, "its channel");
     me.state.values.setHealth(most / 2); // (hurt before: a blow now would end the channel)
     pass(w, who, 2100.msecs);
     assert(me.state.values.health >= most / 2 + most * 7 / 100, "7% back in 2 sec");

@@ -1574,7 +1574,7 @@ final class RemoteSpells
             || message.effect >= spell.effect.length || message.target == message.caster)
             return;
         if (spell.isChannelled && !message.detached
-            && source.spells.channelledAt(spell) != message.target)
+            && source.spells.channel.targetOf(spell) != message.target)
             return;
         foreach (ref benefit; message.benefits)
             source.classRules.applySpellBenefit(benefit);
@@ -1682,15 +1682,15 @@ final class RemoteSpells
         auto map_ = caster.currentMap;
         if (message.channelled)
         {
-            if (message.namedCreature && !caster.spells.namedChannelActiveAt(spell, message.target, message.channelToken))
+            if (message.namedCreature && !caster.spells.channel.namedActiveAt(spell, message.target, message.channelToken))
                 return;
-            if (message.miss && caster.spells.channelActiveAt(spell, message.target))
+            if (message.miss && caster.spells.channel.activeAt(spell, message.target))
             {
                 map_.sendToWatchers(caster, spellMissLog(message.spell, message.caster, message.target, cast(SpellMissInfo) message.miss), Yes.includeSelf);
-                caster.spells.endChannel(Yes.cancelled);
+                caster.spells.channel.end(Yes.cancelled);
             }
             else if (message.namedCreature && !message.miss)
-                caster.spells.remoteChannelAccepted(spell, message.target, peer);
+                caster.spells.channel.remoteAccepted(spell, message.target, peer);
             return;
         }
         if (message.namedCreature && !message.miss && message.effect < spell.effect.length)

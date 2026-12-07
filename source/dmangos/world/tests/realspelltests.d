@@ -1992,7 +1992,7 @@ unittest
     client.session.update(castTime(*spell, source.context.clientData, 60).msecs);
     assert(hunter.pets.charmed is pet && hunter.pets.activeMover == pet.guid);
     assert(hunter.state.values.get!UNIT_CHANNEL_SPELL == eyes && hunter.state.values.get!PLAYER_FARSIGHT == pet.guid);
-    assert(hunter.spells.channelledAt(spell) == pet.guid, format!"channel target %s, pet %s"(hunter.spells.channelledAt(spell), pet.guid));
+    assert(hunter.spells.channel.targetOf(spell) == pet.guid, format!"channel target %s, pet %s"(hunter.spells.channel.targetOf(spell), pet.guid));
 
     auto motion = pet.movement;
     motion.position.x += 70;

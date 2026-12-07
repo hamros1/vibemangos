@@ -38,6 +38,7 @@ import dmangos.world.spells.cooldowns : SpellCooldowns;
 import dmangos.world.spells.fishing : Fishing;
 import dmangos.world.spells.autorepeat : AutoRepeat;
 import dmangos.world.spells.targeting : SpellJump, SpellTargeting;
+import dmangos.world.spells.channel : SpellChannel;
 import dmangos.world.spells.casting : missileFlightMs, rangeFlags;
 import dmangos.world.spells.effects : SpellCast;
 
@@ -73,7 +74,7 @@ final class Spells
     private Groups groups;
     private IdSource ids;
     private PlayerDirectory players;
-    private RemoteSpells remoteSpells;
+    package(dmangos.world.spells) RemoteSpells remoteSpells;
     private ScriptWorld scripting;
     private ScriptRuntime scripts;
 
@@ -107,6 +108,7 @@ final class Spells
         this.cooldowns = new SpellCooldowns(me, this, env, &context.settleWrites);
         this.autoRepeat = new AutoRepeat(me, this);
         this.targeting = new SpellTargeting(me, this, env, groups, scripts, players, cluster);
+        this.channel = new SpellChannel(me, this, env, ids);
         this.fishing = new Fishing(me, this, env, ids, fleet);
     }
 
@@ -219,9 +221,6 @@ package(dmangos.world):
         Used[] used;
     }
 
-    package(dmangos.world) const(SpellInfo)* channelSpell;  // the spell being channelled, if any
-    package(dmangos.world) ulong channelObject;             // an object the channel is at (a fishing bobber)
-    bool channelFailed;              // an effect of the spell failed (not fishable): no channel
     package(dmangos.world) PersistentArea[] persistentAreas; // this caster's spots of persistent area auras
     package(dmangos.world) PendingHit[] pendingHits;         // missiles on their way: their effects when they arrive
     MissileSpend[] missileSpends;     // casts whose charged modifiers wait for their missiles to land
@@ -254,8 +253,6 @@ package(dmangos.world):
         Aura[] hadAtStart;
         bool triggered;
     }
-    package(dmangos.world) ulong channelTarget;             // ... at whom
-    package(dmangos.world) int channelTimer;                // ... for so many more milliseconds
     package(dmangos.world) Casting nextSwing;               // the spell waiting for the next main-hand swing, if any
     MonoTime gcdReadyAt;             // when category 133's global cooldown ends
     /// 2.4.3: the client's number for its latest cast (`CMSG_CAST_SPELL`, `CMSG_USE_ITEM`), echoed in the result.
@@ -481,7 +478,7 @@ package(dmangos.world):
             result = SpellCastResult.affectingCombat;
         else if (me.taxi.flying)
             result = SpellCastResult.notOnTaxi;
-        else if (channelSpell !is null || nextSwing.active || autoRepeat.repeating !is null || pendingHits.length
+        else if (channel.spell !is null || nextSwing.active || autoRepeat.repeating !is null || pendingHits.length
             || persistentAreas.length)
             result = SpellCastResult.spellInProgress;
         else
@@ -711,7 +708,7 @@ package(dmangos.world):
     private ulong namedScriptHandoffTarget(const(SpellInfo)* spell, const ref SpellTargets targets)
     {
         if (context.playerRelay is null || (targets.mask != TargetFlags.self && spell.id != dominionOfSoul)
-            || generic.active || channelSpell !is null)
+            || generic.active || channel.spell !is null)
             return 0;
         if (cluster.sendAreaDamage !is null && (remoteSpells.namedCreatureRouting(spell) != noEffect
                 || remoteSpells.namedCreatureChannel(spell) != noEffect))
@@ -802,6 +799,8 @@ package(dmangos.world):
 
     /// Whom its spells pick beyond the explicit target (`dmangos.world.spells.targeting`).
     package(dmangos.world) SpellTargeting targeting;
+    /// The spell it channels, if any.
+    package(dmangos.world) SpellChannel channel;
 
     /// The player `target` if this player may fight it now; null if not (`SpellTargeting.enemyPlayer`).
     package(dmangos.world) typeof(me) enemyPlayer(ulong target) => targeting.enemyPlayer(target);
@@ -946,7 +945,7 @@ package(dmangos.world):
         return copy !is null && (copy.fields.type == TypeId.player || copy.fields.type == TypeId.unit) ? copy : null;
     }
 
-    private Replica remoteChannelTarget(const(SpellInfo)* spell, ulong target)
+    package(dmangos.world.spells) Replica remoteChannelTarget(const(SpellInfo)* spell, ulong target)
     {
         if (remoteSpells.namedCreatureChannel(spell) != noEffect)
         {
@@ -1036,13 +1035,7 @@ package(dmangos.world):
             if (due.length)
                 me.flushPlayerChanges();
         }
-        const channelElapsed = cast(int) elapsed.total!"msecs";
-        if (channelSpell !is null && followingNamedCreature)
-            followNamedChannelTarget(channelElapsed);
-        if (channelSpell !is null)
-            payChannelCost(channelElapsed);
-        if (channelSpell !is null && (channelTimer -= channelElapsed) <= 0)
-            endChannel(No.cancelled);
+        channel.tick(cast(int) elapsed.total!"msecs");
         if (!generic.active)
             return;
         generic.timer -= cast(int) elapsed.total!"msecs";
@@ -1109,47 +1102,26 @@ package(dmangos.world):
                 me.deliver(spellDelayed(me.state.guid, cast(uint) delay));
             }
         }
-        if (channelSpell is null)
+        if (channel.spell is null)
             return;
-        const flags = channelSpell.casting.channelInterruptFlags;
+        const flags = channel.spell.casting.channelInterruptFlags;
         if (!periodic && (flags & channelDamageDuration))
         {
-            if (bySelf || resisted(channelSpell))
+            if (bySelf || resisted(channel.spell))
                 return;
             int delay = nextDelay();
-            if (channelTimer < delay)
-                delay = channelTimer;
-            channelTimer -= delay;
-            shortenChannelAuras(delay);
+            if (channel.timer < delay)
+                delay = channel.timer;
+            channel.timer -= delay;
+            channel.shortenAuras(delay);
             if (activeRecoveryChannelAura() !is null)
                 me.pets.checkpointSummons();
-            me.deliver(imported!"dmangos.protocol.spell".channelUpdate(me.state.guid, cast(uint) channelTimer));
+            me.deliver(imported!"dmangos.protocol.spell".channelUpdate(me.state.guid, cast(uint) channel.timer));
         }
         else if (flags & channelDamage)
-            endChannel(Yes.cancelled);
+            channel.end(Yes.cancelled);
     }
 
-    /// The channel's auras on its target (and on the player) last `delay` milliseconds less, as it does.
-    private void shortenChannelAuras(int delay)
-    {
-        const spell = channelSpell;
-        if (auto copy = remoteChannelTarget(spell, channelTarget))
-            return updateReplicaChannel(spell, copy, max(1, channelTimer), namedChannelSequence);
-        if (auto creature = cast(Creature) me.map.findObject(channelTarget))
-        {
-            if (auto aura = creature.auras.find(spell.id, me.state.guid))
-                if (aura.duration > 0 && (!namedChannelSequence || aura.channelToken == namedChannelSequence))
-                    aura.duration = aura.duration > delay ? aura.duration - delay : 1;
-        }
-        else if (auto other = channelTarget == me.state.guid ? me : me.melee.playerOnMap(channelTarget))
-            if (other.state !is null)
-                    if (auto aura = other.state.auras.find(spell.id, me.state.guid))
-                    if (aura.duration > 0)
-                    {
-                        aura.duration = aura.duration > delay ? aura.duration - delay : 1;
-                        other.auras.sendDuration(aura);
-                    }
-    }
 
     /// The cast in progress stops; the player and everyone around are told.
     package(dmangos.world) void interruptCast(SpellCastResult reason)
@@ -1164,157 +1136,14 @@ package(dmangos.world):
         deliverCastResult(id, reason);
     }
 
-    /**
-     * A channelled spell (`SPELL_ATTR_EX_IS_CHANNELED`, `_IS_SELF_CHANNELED`)
-     * goes on for its duration: `MSG_CHANNEL_START`, and the caster's channel fields for everyone.
-     */
-    package(dmangos.world) void startChannel(const(SpellInfo)* spell, ulong target)
-    {
-        import dmangos.world.spells.casting : duration;
 
-        const ms = modDuration(spell, duration(*spell, env.clientData, me.state.level));
-        if (ms <= 0)
-            return;
-        if (channelSpell !is null)
-            endChannel(Yes.cancelled);
-        channelSpell = spell;
-        channelCreditPeer = 0;
-        followingNamedCreature = remoteSpells.namedCreatureChannel(spell) != noEffect;
-        namedChannelSequence = followingNamedCreature ? ids.nextGameplaySequence() : 0;
-        namedChannelConfirmed = false;
-        namedChannelPeer = 0;
-        missingNamedChannelTarget = 0;
-        // Eyes of the Beast also applies an aura to the hunter. The channel follows the pet it controls.
-        if (spell.id == spellEyesOfTheBeast && me.pets.charmed !is null && me.pets.charmed is me.pets.ownPet)
-            target = me.pets.charmed.guid;
-        channelTarget = channelObject ? channelObject : target ? target : me.state.guid;
-        channelObject = 0;
-        channelTimer = ms;
-        channelCostTimer = 1000;
-        me.rituals.ritualChannelOwner = me.rituals.currentRitualOwner();
-        if ((fishing.bobber && fishing.bobber == channelTarget) || (persistentAreas.length && spell.hasEffect(SpellEffect.persistentAreaAura))
-            || activeRecoveryChannelAura() !is null || me.rituals.ritualChannelOwner)
-            me.pets.checkpointSummons(Yes.immediate);
-        showChannelStart();
-        // Mind Vision (`SPELL_AURA_BIND_SIGHT`): the player sees through the channel's target while it lasts.
-        import dmangos.world.spells.ids : AuraType;
 
-        foreach (j; 0 .. 3)
-            if (spell.effect[j] == SpellEffect.applyAura && spell.casting.applyAuraName[j] == AuraType.bindSight
-                    && channelTarget != me.state.guid)
-                seeFrom(channelTarget);
-        if (cameraChannel())
-            me.pets.checkpointSummons(Yes.immediate);
-    }
 
-    package(dmangos.world) void showChannelStart()
-    {
-        me.deliver(channelStart(me.state.guid, channelSpell.id, cast(uint) channelTimer));
-        me.state.values.set!UNIT_CHANNEL_SPELL(channelSpell.id);
-        me.state.values.set!UNIT_FIELD_CHANNEL_OBJECT(channelTarget);
-        me.flushPlayerChanges();
-    }
 
-    package(dmangos.world) int channelCostTimer; // ms to the channel's next second's cost
 
-    /**
-     * What this player channels (or last channelled) `spell` at; 0 if it is not that channel's. A channel's last
-     * tick comes as it ends (Arcane Missiles' third missile): its target is still known.
-     */
-    package(dmangos.world) ulong channelledAt(const(SpellInfo)* spell)
-    {
-        return spell !is null && (channelSpell is spell || lastChannelSpell is spell) ? channelTarget : 0;
-    }
 
-    package bool channelActiveAt(const(SpellInfo)* spell, ulong target)
-    {
-        return channelSpell is spell && channelTarget == target;
-    }
 
-    package void remoteChannelAccepted(const(SpellInfo)* spell, ulong target, ushort peer)
-    {
-        if (channelActiveAt(spell, target) && namedChannelPeer == peer)
-        {
-            channelCreditPeer = peer;
-            namedChannelConfirmed = true;
-        }
-    }
 
-    package bool namedChannelActiveAt(const(SpellInfo)* spell, ulong target, ulong sequence)
-    {
-        return sequence && sequence == namedChannelSequence && channelActiveAt(spell, target);
-    }
-
-    private ushort channelCreditPeer;
-    private ulong namedChannelSequence;
-    private bool followingNamedCreature;
-    private bool namedChannelConfirmed;
-    private ushort namedChannelPeer;
-    private int missingNamedChannelTarget;
-    private const(SpellInfo)* lastChannelSpell; // the channel that ended last (`channelledAt`)
-
-    private void followNamedChannelTarget(int diff)
-    {
-        import dmangos.world.spells.scripttargets : namedCreatureRange;
-
-        auto target = me.map.unit(channelTarget);
-        if (!target)
-            if (auto copy = remoteChannelTarget(channelSpell, channelTarget))
-                target = UnitRef.observed(copy, me.map);
-        if (!target)
-        {
-            // Region handoffs briefly remove a replica before replacing it with the new owner's.
-            if ((missingNamedChannelTarget += diff) >= 1000)
-                endChannel(Yes.cancelled);
-            return;
-        }
-        missingNamedChannelTarget = 0;
-        const at = target.position, from = me.state.position;
-        const reach = namedCreatureRange(*channelSpell, env.clientData) + me.state.fighter.combatReach
-            + target.fighter.combatReach;
-        if (!target.alive || at.distanceSq(from) > reach * reach
-            || !me.map.inLineOfSight(from, at))
-            return endChannel(Yes.cancelled);
-        const ushort peer = target.replica is null ? 0 : target.replica.owner;
-        if (peer == namedChannelPeer)
-            return;
-        namedChannelPeer = peer;
-        channelCreditPeer = 0;
-        namedChannelConfirmed = false;
-        if (target.replica !is null)
-            updateReplicaChannel(channelSpell, target.replica, channelTimer, namedChannelSequence);
-        else if (target.creature !is null)
-            if (auto aura = target.creature.auras.find(channelSpell.id, me.state.guid))
-                namedChannelConfirmed = aura.channelToken == namedChannelSequence;
-    }
-
-    /**
-     * A channel's cost each second (`ManaPerSecond`: Health Funnel's health), the caster's; one that costs health
-     * the caster has no more of ends (CMaNGOS's `SpellAuraHolder::UpdateHolder`).
-     */
-    private void payChannelCost(int ms)
-    {
-        const spell = channelSpell;
-        const perSecond = cast(int)(spell.casting.manaPerSecond + spell.casting.manaPerSecondPerLevel * me.state.level);
-        if (perSecond <= 0)
-            return;
-        for (channelCostTimer -= ms; channelCostTimer <= 0; channelCostTimer += 1000)
-        {
-            if (spell.casting.powerType == powerHealth)
-            {
-                const health = me.state.values.health;
-                if (health <= perSecond)
-                {
-                    endChannel(Yes.cancelled);
-                    break;
-                }
-                me.state.values.setHealth(health - perSecond);
-            }
-            else if (knownPower(spell.casting.powerType))
-                me.state.modifyPower(cast(Power) spell.casting.powerType, -perSecond);
-        }
-        me.flushPlayerChanges();
-    }
 
     /// Far Sight's spot (`SPELL_EFFECT_ADD_FARSIGHT`): a dynamic object at the spell's destination, seen from
     /// until the channel ends (it is the channel's object).
@@ -1331,7 +1160,7 @@ package(dmangos.world):
             radius(*spell, i, env.clientData), at);
         me.map.addObject(spot);
         farSightSpot = spot.guid;
-        channelObject = spot.guid;
+        channel.object = spot.guid;
         seeFrom(spot.guid);
     }
 
@@ -1351,111 +1180,20 @@ package(dmangos.world):
         me.flushPlayerChanges();
     }
 
-    private void removeFarSightSpot()
+    package(dmangos.world.spells) void removeFarSightSpot()
     {
         if (farSightSpot && me.map !is null)
             me.map.removeObject(farSightSpot);
         farSightSpot = 0;
     }
 
-    /**
-     * The channel ends, at its time or cut short (`cancelled`: moving,
-     * `CMSG_CANCEL_CHANNELLING`, another cast), when its auras on the target go with it.
-     */
-    package(dmangos.world) void endChannel(Flag!"cancelled" cancelled)
-    {
-        if (channelSpell is null)
-            return;
-        const spell = channelSpell;
-        const checkpointedChannel = activeRecoveryChannelAura() !is null || me.rituals.ritualChannelOwner || cameraChannel();
-        channelSpell = null;
-        me.rituals.ritualChannelOwner = 0;
-        if (checkpointedChannel)
-            me.pets.checkpointSummons(Yes.immediate);
-        const canCredit = !followingNamedCreature || namedChannelConfirmed;
-        followingNamedCreature = false;
-        namedChannelConfirmed = false;
-        const creditPeer = channelCreditPeer;
-        channelCreditPeer = 0;
-        const channelToken = namedChannelSequence;
-        namedChannelSequence = 0;
-        lastChannelSpell = cancelled ? null : spell;
-        // At its end, a creature it charms is let go (a charmed creature's own time does not run: Mind Control's);
-        // its other auras end as their time does (the last tick of Arcane Missiles, of Drain Life, with them).
-        if (!cancelled)
-            if (auto creature = cast(Creature) me.map.findObject(channelTarget))
-                if (creature is me.pets.charmed)
-                    if (auto aura = creature.auras.find(spell.id))
-                        if (aura.caster == me.state.guid)
-                        {
-                            creature.loseAura(aura, me.map);
-                            me.map.flushCreature(creature);
-                        }
-        if (cancelled)
-        {
-            if (auto copy = remoteChannelTarget(spell, channelTarget))
-                updateReplicaChannel(spell, copy, 0, channelToken);
-            if (auto creature = cast(Creature) me.map.findObject(channelTarget))
-            {
-                if (auto aura = creature.auras.find(spell.id, me.state.guid))
-                    if (!channelToken || aura.channelToken == channelToken)
-                    {
-                        creature.loseAura(aura, me.map);
-                        me.map.flushCreature(creature);
-                    }
-            }
-            else if (channelTarget == me.state.guid)
-            {
-                if (auto aura = me.state.auras.find(spell.id))
-                    me.auras.removeAura(aura);
-            }
-            else if (auto other = me.map.unit(channelTarget))
-                other.auraRemovedBy(spell.id);
-            // Its effects on the caster (Arcane Missiles' trigger, Mind Control's) go with it.
-            if (channelTarget != me.state.guid)
-                if (auto aura = me.state.auras.find(spell.id))
-                    if (aura.caster == me.state.guid)
-                        me.auras.removeAura(aura);
-            foreach (packet; spellFailurePackets(me.state.guid, spell.id, SpellCastResult.interrupted))
-                me.map.sendToWatchers(me, packet, Yes.includeSelf);
-        }
-        if (fishing.bobber && !fishing.bobberLooted)
-            fishing.removeBobber();
-        me.rituals.closeRitualPortal(); // a ritual's portal goes with its caster's channel
-        // Tame Beast's twenty seconds are up: the beast is tamed.
-        if (!cancelled && spell.id == spellTameBeast)
-            me.pets.tameBeastChannelDone(channelTarget);
-        if (!cancelled && channelTarget && canCredit)
-            me.quests.rewardPlayerAndGroupAtCast(channelTarget, spell.id, creditPeer); // a channel at a quest's creature or object
-        // A channel cancelled: its spots go with it.
-        if (cancelled && persistentAreas.length)
-        {
-            import dmangos.world.spells.caster : Caster;
-            import dmangos.world.spells.persistentareas : endPersistentAreas;
-
-            auto caster = Caster.of(me);
-            const count = persistentAreas.length;
-            endPersistentAreas(caster, persistentAreas, spell);
-            if (count != persistentAreas.length)
-                me.pets.checkpointSummons(Yes.immediate);
-        }
-        // Far Sight, Eagle Eye, Mind Vision: the camera comes back, the spot goes.
-        seeFrom(0);
-        removeFarSightSpot();
-        me.deliver(imported!"dmangos.protocol.spell".channelUpdate(me.state.guid, 0));
-        me.state.values.set!UNIT_CHANNEL_SPELL(0u);
-        me.state.values.set!UNIT_FIELD_CHANNEL_OBJECT(0UL);
-        me.flushPlayerChanges();
-        if (!cancelled && channelToken)
-            remoteSpells.completeNamedChannel(me.map, me.map.unit(me.state.guid), channelTarget, spell, channelToken);
-    }
 
     /// The client stops channelling.
     @Handles(Opcode.CMSG_CANCEL_CHANNELLING, WorldState.inWorld)
     void handleCancelChanneling(const ClientSpellId request)
     {
-        if (channelSpell !is null && channelSpell.id == request.id)
-            endChannel(Yes.cancelled);
+        if (channel.spell !is null && channel.spell.id == request.id)
+            channel.end(Yes.cancelled);
     }
 
     /**
@@ -1541,12 +1279,12 @@ package(dmangos.world):
             | MovementFlags.strafeRight | MovementFlags.jumping | MovementFlags.fallingFar;
         // A channel ends when the player moves (or turns), if its `ChannelInterruptFlags` say so.
         enum uint channelMove = 0x08, channelTurn = 0x10; // AURA_INTERRUPT_FLAG_MOVE, _TURNING
-        if (channelSpell !is null)
+        if (channel.spell !is null)
         {
-            const flags = channelSpell.casting.channelInterruptFlags;
+            const flags = channel.spell.casting.channelInterruptFlags;
             if (((movementFlags & moving) && (flags & channelMove))
                 || ((movementFlags & (MovementFlags.turnLeft | MovementFlags.turnRight)) && (flags & channelTurn)))
-                endChannel(Yes.cancelled);
+                channel.end(Yes.cancelled);
         }
         if (generic.active && (movementFlags & moving) && (generic.spell.casting.interruptFlags & interruptMovement))
             interruptCast(SpellCastResult.interrupted);
@@ -1563,7 +1301,7 @@ package(dmangos.world):
         me.auras.areaOnLeave();
         if (generic.active)
             interruptCast(SpellCastResult.interrupted);
-        endChannel(Yes.cancelled);
+        channel.end(Yes.cancelled);
         endGroundCasts();
         me.effects.removeTraps();
         if (leavingMap && (remoteSpells.discardReplicaImpacts(me.state.guid) || pendingHits.length))
@@ -1578,8 +1316,8 @@ package(dmangos.world):
     /// Ground casts end when the caster leaves this map or logs out.
     private void endGroundCasts()
     {
-        if (channelSpell !is null && channelSpell.hasEffect(SpellEffect.persistentAreaAura))
-            endChannel(Yes.cancelled);
+        if (channel.spell !is null && channel.spell.hasEffect(SpellEffect.persistentAreaAura))
+            channel.end(Yes.cancelled);
         if (persistentAreas.length)
         {
             import dmangos.world.spells.caster : Caster;
@@ -1602,9 +1340,9 @@ package(dmangos.world):
     {
         import std.algorithm.searching : canFind;
 
-        return channelSpell !is null && channelTarget && me.state.values.get!PLAYER_FARSIGHT == channelTarget
-            && (farSightSpot == channelTarget || channelSpell.hasEffect(SpellEffect.bindSight)
-                || channelSpell.casting.applyAuraName[].canFind(AuraType.bindSight));
+        return channel.spell !is null && channel.target && me.state.values.get!PLAYER_FARSIGHT == channel.target
+            && (farSightSpot == channel.target || channel.spell.hasEffect(SpellEffect.bindSight)
+                || channel.spell.casting.applyAuraName[].canFind(AuraType.bindSight));
     }
 
     package(dmangos.world) CameraHandoff takeCameraHandoff()
@@ -1621,7 +1359,7 @@ package(dmangos.world):
             return CameraHandoff.init;
         bool watching;
         const at = me.map.eyeOf(me, watching);
-        return watching ? CameraHandoff(channelTarget, at, farSightSpot != 0) : CameraHandoff.init;
+        return watching ? CameraHandoff(channel.target, at, farSightSpot != 0) : CameraHandoff.init;
     }
 
     package(dmangos.world) void restoreCameraHandoff(ref ByteReader reader)
@@ -1633,7 +1371,7 @@ package(dmangos.world):
 
         const camera = deserialize!CameraHandoff(reader);
         const at = camera.at;
-        if (!camera.guid || channelSpell is null || camera.guid != channelTarget
+        if (!camera.guid || channel.spell is null || camera.guid != channel.target
             || !env.clientData.isValidMapCoord(me.map.id, at.x, at.y, at.z, at.orientation))
             return;
         if (camera.owned)
@@ -1641,11 +1379,11 @@ package(dmangos.world):
             const counter = counterOf(camera.guid);
             if (highGuidOf(camera.guid) != HighGuid.dynamicObject || counter < temporaryCounterStart)
                 return;
-            foreach (effect, command; channelSpell.effect)
+            foreach (effect, command; channel.spell.effect)
                 if (command == SpellEffect.addFarsight)
                 {
-                    auto spot = new DynamicObject(counter, me.state.guid, channelSpell.id, effect,
-                        radius(*channelSpell, effect, env.clientData), at);
+                    auto spot = new DynamicObject(counter, me.state.guid, channel.spell.id, effect,
+                        radius(*channel.spell, effect, env.clientData), at);
                     me.map.addObject(spot);
                     farSightSpot = spot.guid;
                     seeFrom(spot.guid);
@@ -1663,20 +1401,20 @@ package(dmangos.world):
         import std.algorithm.comparison : among;
         import std.algorithm.searching : any;
 
-        if (channelSpell is null || channelSpell.casting.applyAuraName[].any!(a =>
+        if (channel.spell is null || channel.spell.casting.applyAuraName[].any!(a =>
             a.among(AuraType.modCharm, AuraType.modPossess, AuraType.modPossessPet)))
             return false;
-        if (followingNamedCreature || me.rituals.carriesRitualChannel() || cameraChannel())
+        if (channel.followingNamedCreature || me.rituals.carriesRitualChannel() || cameraChannel())
             return true;
-        if (channelSpell.hasEffect(SpellEffect.persistentAreaAura))
+        if (channel.spell.hasEffect(SpellEffect.persistentAreaAura))
             return persistentAreas.length != 0;
-        if (fishing.bobber && channelTarget == fishing.bobber && !fishing.bobberLooted)
+        if (fishing.bobber && channel.target == fishing.bobber && !fishing.bobberLooted)
             if (auto go = me.map.gameObjectAt(fishing.bobber))
                 return go.owner == me.state.guid;
-        if (me.state.values.get!PLAYER_FARSIGHT || channelSpell.hasEffect(SpellEffect.bindSight)
-            || !highGuidOf(channelTarget).among(HighGuid.player, HighGuid.unit, HighGuid.pet))
+        if (me.state.values.get!PLAYER_FARSIGHT || channel.spell.hasEffect(SpellEffect.bindSight)
+            || !highGuidOf(channel.target).among(HighGuid.player, HighGuid.unit, HighGuid.pet))
             return false;
-        return !channelSpell.casting.applyAuraName[].any!(a => a == AuraType.bindSight);
+        return !channel.spell.casting.applyAuraName[].any!(a => a == AuraType.bindSight);
     }
 
     package(dmangos.world) const(ubyte)[] groundRecoveryState()
@@ -1684,17 +1422,17 @@ package(dmangos.world):
         import dmangos.world.spells.persistentareas : writeGroundAreas;
         import std.algorithm.searching : any;
 
-        const channel = channelSpell !is null && persistentAreas.any!(area => area.spell is channelSpell);
+        const groundChannel = channel.spell !is null && persistentAreas.any!(area => area.spell is channel.spell);
         ByteWriter state;
         state.put(me.map.id);
         state.put(me.map.instanceId);
         state.put(fleet.transportNow());
-        state.put(channel ? channelSpell.id : 0u);
-        if (channel)
+        state.put(groundChannel ? channel.spell.id : 0u);
+        if (groundChannel)
         {
-            state.put(channelTarget);
-            state.put(channelTimer);
-            state.put(channelCostTimer);
+            state.put(channel.target);
+            state.put(channel.timer);
+            state.put(channel.costTimer);
         }
         writeGroundAreas(persistentAreas, state);
         return state.data;
@@ -1721,15 +1459,15 @@ package(dmangos.world):
         }
         auto caster = Caster.of(me);
         persistentAreas = readGroundAreas(caster, state, elapsed);
-        if (remaining > 0 && channelSpell is null)
+        if (remaining > 0 && channel.spell is null)
             if (const spell = env.spellInfo(id))
                 if (persistentAreas.any!(area => area.spell is spell))
                 {
-                    channelSpell = spell;
-                    channelTarget = target;
-                    channelTimer = remaining;
-                    channelCostTimer = elapsed < nextCost ? nextCost - elapsed : 1000 - (elapsed - nextCost) % 1000;
-                    showChannelStart();
+                    channel.spell = spell;
+                    channel.target = target;
+                    channel.timer = remaining;
+                    channel.costTimer = elapsed < nextCost ? nextCost - elapsed : 1000 - (elapsed - nextCost) % 1000;
+                    channel.show();
                 }
     }
 
@@ -1737,7 +1475,7 @@ package(dmangos.world):
     {
         import dmangos.world.spells.persistentareas : detachGroundAreas, writeGroundAreas;
 
-        const active = channelSpell !is null;
+        const active = channel.spell !is null;
         if (!persistentAreas.length && !active)
         {
             writer.put(0u);
@@ -1746,19 +1484,19 @@ package(dmangos.world):
         ByteWriter state;
         state.put(me.map.id);
         state.put(me.map.instanceId);
-        state.put(active ? channelSpell.id : 0u);
+        state.put(active ? channel.spell.id : 0u);
         if (active)
         {
-            state.put(channelTarget);
-            state.put(channelTimer);
-            state.put(channelCostTimer);
+            state.put(channel.target);
+            state.put(channel.timer);
+            state.put(channel.costTimer);
             state.put(pushbacks);
-            state.put(namedChannelSequence);
-            if (namedChannelSequence)
+            state.put(channel.namedSequence);
+            if (channel.namedSequence)
             {
-                state.put(namedChannelPeer);
-                state.put(namedChannelConfirmed);
-                state.put(channelCreditPeer);
+                state.put(channel.namedPeer);
+                state.put(channel.namedConfirmed);
+                state.put(channel.creditPeer);
             }
         }
         writeGroundAreas(persistentAreas, state);
@@ -1778,33 +1516,33 @@ package(dmangos.world):
             return;
         if (const id = state.read!uint)
         {
-            channelSpell = env.spellInfo(id);
-            channelTarget = state.read!ulong;
-            channelTimer = state.read!int;
-            channelCostTimer = state.read!int;
+            channel.spell = env.spellInfo(id);
+            channel.target = state.read!ulong;
+            channel.timer = state.read!int;
+            channel.costTimer = state.read!int;
             pushbacks = state.read!uint;
-            namedChannelSequence = state.read!ulong;
-            followingNamedCreature = namedChannelSequence != 0;
-            if (followingNamedCreature)
+            channel.namedSequence = state.read!ulong;
+            channel.followingNamedCreature = channel.namedSequence != 0;
+            if (channel.followingNamedCreature)
             {
-                namedChannelPeer = state.read!ushort;
-                namedChannelConfirmed = state.read!bool;
-                channelCreditPeer = state.read!ushort;
+                channel.namedPeer = state.read!ushort;
+                channel.namedConfirmed = state.read!bool;
+                channel.creditPeer = state.read!ushort;
             }
         }
         auto caster = Caster.of(me);
         persistentAreas = readGroundAreas(caster, state);
         if (!state.empty)
             me.rituals.ritualChannelOwner = state.read!ulong;
-        if (channelSpell !is null)
+        if (channel.spell !is null)
         {
-            me.state.values.set!UNIT_CHANNEL_SPELL(channelSpell.id);
-            me.state.values.set!UNIT_FIELD_CHANNEL_OBJECT(channelTarget);
+            me.state.values.set!UNIT_CHANNEL_SPELL(channel.spell.id);
+            me.state.values.set!UNIT_FIELD_CHANNEL_OBJECT(channel.target);
             me.flushPlayerChanges();
-            if (followingNamedCreature && namedChannelPeer)
-                me.map.holdCasterReplica(me.state.guid, namedChannelPeer, cast(uint) channelTimer + 5_000, refresh: true);
-            else if (auto target = cast(Replica) me.map.findObject(channelTarget))
-                me.map.holdCasterReplica(me.state.guid, target.owner, cast(uint) channelTimer + 5_000, refresh: true);
+            if (channel.followingNamedCreature && channel.namedPeer)
+                me.map.holdCasterReplica(me.state.guid, channel.namedPeer, cast(uint) channel.timer + 5_000, refresh: true);
+            else if (auto target = cast(Replica) me.map.findObject(channel.target))
+                me.map.holdCasterReplica(me.state.guid, target.owner, cast(uint) channel.timer + 5_000, refresh: true);
         }
     }
 
@@ -1861,9 +1599,9 @@ package(dmangos.world):
         state.put(aura !is null);
         if (aura !is null)
         {
-            state.put(channelTarget);
-            state.put(channelTimer);
-            state.put(channelCostTimer);
+            state.put(channel.target);
+            state.put(channel.timer);
+            state.put(channel.costTimer);
             state.put(pushbacks);
             aura.saveState(state);
         }
@@ -1873,9 +1611,9 @@ package(dmangos.world):
         const camera = cameraHandoffState();
         if (camera.guid)
         {
-            state.put(channelSpell.id);
-            state.put(channelTimer);
-            state.put(channelCostTimer);
+            state.put(channel.spell.id);
+            state.put(channel.timer);
+            state.put(channel.costTimer);
             state.put(pushbacks);
             state.put(camera.guid);
             serialize(state, camera);
@@ -1911,29 +1649,29 @@ package(dmangos.world):
         const nextCost = state.read!int;
         const delays = state.read!uint;
         const target = state.read!ulong;
-        if (spell is null || !target || remaining <= 0 || channelSpell !is null)
+        if (spell is null || !target || remaining <= 0 || channel.spell !is null)
             return;
-        channelSpell = spell;
-        channelTarget = target;
+        channel.spell = spell;
+        channel.target = target;
         restoreCameraHandoff(state);
         if (!cameraChannel())
         {
-            channelSpell = null;
+            channel.spell = null;
             return;
         }
-        channelTimer = remaining;
-        channelCostTimer = elapsed < nextCost ? nextCost - elapsed : 1000 - (elapsed - nextCost) % 1000;
+        channel.timer = remaining;
+        channel.costTimer = elapsed < nextCost ? nextCost - elapsed : 1000 - (elapsed - nextCost) % 1000;
         pushbacks = delays;
-        showChannelStart();
+        channel.show();
     }
 
     private void writeRitualRecovery(ref ByteWriter state)
     {
         state.put(me.rituals.ritualChannelOwner);
-        state.put(channelSpell.id);
-        state.put(channelTarget);
-        state.put(channelTimer);
-        state.put(channelCostTimer);
+        state.put(channel.spell.id);
+        state.put(channel.target);
+        state.put(channel.timer);
+        state.put(channel.costTimer);
         state.put(pushbacks);
         state.putBytes(me.rituals.ritualPortalState());
     }
@@ -1946,20 +1684,20 @@ package(dmangos.world):
         const remaining = state.read!int - elapsed;
         const nextCost = state.read!int;
         const delays = state.read!uint;
-        if (!owner || spell is null || !target || remaining <= 0 || channelSpell !is null)
+        if (!owner || spell is null || !target || remaining <= 0 || channel.spell !is null)
             return;
-        channelSpell = spell;
-        channelTarget = target;
+        channel.spell = spell;
+        channel.target = target;
         if (owner == me.state.guid && !me.rituals.restoreRitualPortal(state))
         {
-            channelSpell = null;
+            channel.spell = null;
             return;
         }
         me.rituals.ritualChannelOwner = owner;
-        channelTimer = remaining;
-        channelCostTimer = elapsed < nextCost ? nextCost - elapsed : 1000 - (elapsed - nextCost) % 1000;
+        channel.timer = remaining;
+        channel.costTimer = elapsed < nextCost ? nextCost - elapsed : 1000 - (elapsed - nextCost) % 1000;
         pushbacks = delays;
-        showChannelStart();
+        channel.show();
     }
 
     /// Channels whose timed effect runs on the caster can recover their periodic aura with the cast.
@@ -1980,9 +1718,9 @@ package(dmangos.world):
 
     package(dmangos.world) Aura activeRecoveryChannelAura()
     {
-        if (channelSpell is null || !recoverableChannelAura(*channelSpell))
+        if (channel.spell is null || !recoverableChannelAura(*channel.spell))
             return null;
-        return me.state.auras.find(channelSpell.id, me.state.guid);
+        return me.state.auras.find(channel.spell.id, me.state.guid);
     }
 
     private void restorePeriodicChannel(ref ByteReader state, int elapsed)
@@ -1992,7 +1730,7 @@ package(dmangos.world):
         const nextCost = state.read!int;
         const delays = state.read!uint;
         auto aura = Aura.loadState(state, &env.spellInfo);
-        if (remaining <= 0 || aura.duration <= elapsed || channelSpell !is null || aura.spell is null
+        if (remaining <= 0 || aura.duration <= elapsed || channel.spell !is null || aura.spell is null
             || aura.caster != me.state.guid || !recoverableChannelAura(*aura.spell))
             return;
         aura.duration -= elapsed;
@@ -2004,17 +1742,17 @@ package(dmangos.world):
             }
         // The checkpointed slot may hold another aura's icon by now: the aura takes a free one as it is applied.
         aura.slot = noSlot;
-        channelSpell = aura.spell;
-        channelTarget = target;
-        channelTimer = remaining;
-        channelCostTimer = elapsed < nextCost ? nextCost - elapsed : 1000 - (elapsed - nextCost) % 1000;
+        channel.spell = aura.spell;
+        channel.target = target;
+        channel.timer = remaining;
+        channel.costTimer = elapsed < nextCost ? nextCost - elapsed : 1000 - (elapsed - nextCost) % 1000;
         pushbacks = delays;
         if (!me.auras.add(aura))
         {
-            channelSpell = null;
+            channel.spell = null;
             return;
         }
-        showChannelStart();
+        channel.show();
     }
 
     private CastHandoff snapshotCast(const ref Casting c)
@@ -3383,41 +3121,41 @@ package(dmangos.world):
         {
             // A channelled spell goes on (`SPELL_ATTR_EX_IS_CHANNELED`, `_IS_SELF_CHANNELED`).
             enum uint channeled = 0x04, selfChanneled = 0x40;
-            if ((spell.attributesEx & (channeled | selfChanneled)) && !c.triggered && !channelFailed)
+            if ((spell.attributesEx & (channeled | selfChanneled)) && !c.triggered && !channel.failed)
             {
-                startChannel(spell, recipient ? recipient.combatGuid : c.targets.unit ? c.targets.unit
+                channel.start(spell, recipient ? recipient.combatGuid : c.targets.unit ? c.targets.unit
                     : results.length ? results[0].guid : 0); // (what it is
                     // aimed at: Arcane Missiles' aura is on its caster)
-                if (paid > 0 && spell.casting.powerType == Power.mana && channelSpell is spell)
-                    me.state.manaSpent(channelTimer); // the five-second rule: as long as the channel, if longer
-                if (recipient.replica !is null && channelSpell is spell)
+                if (paid > 0 && spell.casting.powerType == Power.mana && channel.spell is spell)
+                    me.state.manaSpent(channel.timer); // the five-second rule: as long as the channel, if longer
+                if (recipient.replica !is null && channel.spell is spell)
                 {
                     const at = me.state.position;
-                    namedChannelPeer = recipient.replica.owner;
+                    channel.namedPeer = recipient.replica.owner;
                     const first = remoteSpells.namedCreatureEffectFor(spell, namedChannel, recipientEntry);
-                    auto hit = AreaDamage(channelToken: namedChannelSequence, caster: me.state.guid,
+                    auto hit = AreaDamage(channelToken: channel.namedSequence, caster: me.state.guid,
                         target: recipient.combatGuid, spell: spell.id,
                         effect: cast(ubyte) first, map: me.map.id, instance: me.map.instanceId,
                         x: at.x, y: at.y, z: at.z, radius: namedCreatureRange(*spell, env.clientData),
                         namedCreature: true, channelled: true);
                     auto remote = RemoteAreaDamage(recipient.replica.owner, hit);
                     if (!sendRolledReplicaEffect(spell, c, remote))
-                        endChannel(Yes.cancelled);
+                        channel.end(Yes.cancelled);
                 }
-                else if (recipient.creature !is null && channelSpell is spell)
+                else if (recipient.creature !is null && channel.spell is spell)
                 {
                     if (auto aura = recipient.creature.auras.find(spell.id, me.state.guid))
                     {
-                        aura.channelToken = namedChannelSequence;
-                        namedChannelConfirmed = true;
+                        aura.channelToken = channel.namedSequence;
+                        channel.namedConfirmed = true;
                     }
                     else
-                        endChannel(Yes.cancelled);
+                        channel.end(Yes.cancelled);
                 }
-                else if (drain !is null && channelSpell is spell)
+                else if (drain !is null && channel.spell is spell)
                     castProcAtReplica(spell, drain, c.custom, channelled: true);
             }
-            channelFailed = false;
+            channel.failed = false;
         }
     }
 
@@ -3657,7 +3395,7 @@ package(dmangos.world):
         }
     }
 
-    private void updateReplicaChannel(const(SpellInfo)* spell, Replica target, int remaining, ulong namedToken)
+    package(dmangos.world.spells) void updateReplicaChannel(const(SpellInfo)* spell, Replica target, int remaining, ulong namedToken)
     {
         auto hit = AreaDamage(caster: me.state.guid, target: target.guid, spell: spell.id, map: me.map.id,
             instance: me.map.instanceId, namedCreature: namedToken != 0, channelled: true,

@@ -80,7 +80,7 @@ final class Fishing
         if (!me.map.waterAt(x, y, at.z + 1, level))
         {
             spells.deliverCastResult(spell.id, SpellCastResult.notFishable);
-            spells.channelFailed = true;
+            spells.channel.failed = true;
             return;
         }
         if (bobber)
@@ -94,7 +94,7 @@ final class Fishing
         go.values.set!GAMEOBJECT_LEVEL(me.state.level);
         me.map.addObject(go);
         bobber = go.guid;
-        spells.channelObject = go.guid;
+        spells.channel.object = go.guid;
         bobberAge = 0;
         bobberLooted = false;
         static immutable int[4] lastSeconds = [3, 7, 13, 17];
@@ -120,7 +120,7 @@ final class Fishing
         if (!bobberLooted && bobberAge >= bobberGone)
         {
             me.deliver(fishNotHooked());
-            spells.endChannel(No.cancelled);
+            spells.channel.end(No.cancelled);
         }
     }
 
@@ -164,7 +164,7 @@ final class Fishing
         if (bobberAge < bobberBite)
         {
             me.deliver(fishNotHooked());
-            return spells.endChannel(No.cancelled);
+            return spells.channel.end(No.cancelled);
         }
         if (!me.pets.checkpointSummons(Yes.immediate, go.guid))
             return;
@@ -189,7 +189,7 @@ final class Fishing
             if (junk is null)
             {
                 me.deliver(fishEscaped());
-                return spells.endChannel(No.cancelled);
+                return spells.channel.end(No.cancelled);
             }
             auto loot = me.objects.makeLoot(go);
             loot.fill(junk, env.worldData.loot, env.worldData.items, me.map.random, (uint c) => me.npcs.conditionMet(c),
@@ -197,7 +197,7 @@ final class Fishing
             loot.lootedForAll = () { removeBobber(); };
             go.loot = loot;
             bobberLooted = true;
-            spells.endChannel(No.cancelled);
+            spells.channel.end(No.cancelled);
             loot.showContentTo(me);
             return;
         }
@@ -233,7 +233,7 @@ final class Fishing
             };
             hole.loot = fromHole;
             bobberLooted = true;
-            spells.endChannel(No.cancelled);
+            spells.channel.end(No.cancelled);
             fromHole.showContentTo(me);
             return;
         }
@@ -253,7 +253,7 @@ final class Fishing
         loot.lootedForAll = () { removeBobber(); };
         go.loot = loot;
         bobberLooted = true;
-        spells.endChannel(No.cancelled);
+        spells.channel.end(No.cancelled);
         loot.showContentTo(me);
     }
 
@@ -263,7 +263,7 @@ final class Fishing
         import dmangos.serialization : serialize;
 
         auto go = me.map.gameObjectAt(bobber);
-        if (go is null || go.owner != me.state.guid || bobberLooted || spells.channelSpell is null || spells.channelTarget != bobber)
+        if (go is null || go.owner != me.state.guid || bobberLooted || spells.channel.spell is null || spells.channel.target != bobber)
             return null;
         ByteWriter state;
         serialize(state, go.spawn);
@@ -287,8 +287,8 @@ final class Fishing
     package(dmangos.world) void restoreHandoff(ref ByteReader reader)
     {
         auto state = ByteReader(reader.readBytes(reader.read!uint));
-        if (spells.channelSpell !is null)
-            restoreState(state, spells.channelTarget);
+        if (spells.channel.spell !is null)
+            restoreState(state, spells.channel.target);
     }
 
     /// The bobber and its channel, saved for the player's recovery after this node is lost.
@@ -301,9 +301,9 @@ final class Fishing
         state.put(me.map.id);
         state.put(me.map.instanceId);
         state.put(fleet.transportNow());
-        state.put(spells.channelSpell.id);
-        state.put(spells.channelTarget);
-        state.put(spells.channelTimer);
+        state.put(spells.channel.spell.id);
+        state.put(spells.channel.target);
+        state.put(spells.channel.timer);
         state.putBytes(bobberState);
         return state.data;
     }
@@ -319,13 +319,13 @@ final class Fishing
         const spell = env.spellInfo(state.read!uint);
         const target = state.read!ulong;
         const remaining = state.read!int - elapsed;
-        if (spell is null || spells.channelSpell !is null || remaining <= 0 || !restoreState(state, target, elapsed))
+        if (spell is null || spells.channel.spell !is null || remaining <= 0 || !restoreState(state, target, elapsed))
             return;
-        spells.channelSpell = spell;
-        spells.channelTarget = target;
-        spells.channelTimer = remaining;
-        spells.channelCostTimer = 1000;
-        spells.showChannelStart();
+        spells.channel.spell = spell;
+        spells.channel.target = target;
+        spells.channel.timer = remaining;
+        spells.channel.costTimer = 1000;
+        spells.channel.show();
     }
 
     private bool restoreState(ref ByteReader state, ulong target, int elapsed = 0)

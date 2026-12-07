@@ -262,8 +262,8 @@ final class SpellEffects
                 continue;
             if (other.spells.generic.active && other.spells.generic.targets.unit == me.state.guid)
                 other.spells.interruptCast(SpellCastResult.interrupted);
-            if (other.spells.channelSpell !is null && other.spells.channelTarget == me.state.guid)
-                other.spells.endChannel(Yes.cancelled);
+            if (other.spells.channel.spell !is null && other.spells.channel.target == me.state.guid)
+                other.spells.channel.end(Yes.cancelled);
             if (inFlight)
             {
                 import std.algorithm.iteration : filter;
