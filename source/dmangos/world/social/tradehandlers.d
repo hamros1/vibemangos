@@ -628,7 +628,7 @@ package(dmangos.world):
         {
             ItemPosCount[] dest;
             ubyte bagSlot;
-            if (me.state.inventory.canStore(nullBag, nullSlot, dest, item, false, bagSlot) == InventoryResult.ok)
+            if (me.state.inventory.canStore(nullBag, nullSlot, dest, item, No.swap, bagSlot) == InventoryResult.ok)
                 me.state.inventory.store(dest, item);
         }
     }

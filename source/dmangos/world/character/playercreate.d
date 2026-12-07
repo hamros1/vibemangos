@@ -1211,7 +1211,7 @@ private:
             if (item is null)
                 continue;
             ushort dest;
-            if (inventory.canEquip(nullSlot, dest, item, false) == InventoryResult.ok)
+            if (inventory.canEquip(nullSlot, dest, item, No.swap) == InventoryResult.ok)
             {
                 inventory.remove(inventorySlotBag0, i);
                 inventory.equip(dest, item);
@@ -1219,7 +1219,7 @@ private:
             }
             ItemPosCount[] storeDest;
             ubyte bagSlot;
-            if (inventory.canStore(nullBag, nullSlot, storeDest, item, false, bagSlot) == InventoryResult.ok)
+            if (inventory.canStore(nullBag, nullSlot, storeDest, item, No.swap, bagSlot) == InventoryResult.ok)
             {
                 inventory.remove(inventorySlotBag0, i);
                 item = inventory.store(storeDest, item);
@@ -1233,7 +1233,7 @@ private:
         while (amount > 0)
         {
             ushort dest;
-            if (inventory.canEquipNew(nullSlot, dest, entry, false) != InventoryResult.ok)
+            if (inventory.canEquipNew(nullSlot, dest, entry, No.swap) != InventoryResult.ok)
                 break;
             inventory.equipNew(dest, entry);
             inventory.autoUnequipOffhand();

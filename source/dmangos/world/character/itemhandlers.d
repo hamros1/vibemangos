@@ -286,7 +286,7 @@ package(dmangos.world):
         if (source is null)
             return;
         ushort dest;
-        if (const result = me.inventory.canEquip(nullSlot, dest, source, !source.isBag))
+        if (const result = me.inventory.canEquip(nullSlot, dest, source, source.isBag ? No.swap : Yes.swap))
             return sendEquipError(result, source);
         const src = source.pos;
         if (dest == src)
@@ -303,7 +303,7 @@ package(dmangos.world):
         {
             // What is worn goes where the new item was: that slot, that bag, or anywhere.
             const wornBag = worn.bagSlot, wornSlot = worn.slot;
-            if (const result = me.inventory.canUnequip(dest, !source.isBag))
+            if (const result = me.inventory.canUnequip(dest, source.isBag ? No.swap : Yes.swap))
                 return sendEquipError(result, worn);
             ItemPosCount[] storeDest;
             ushort equipDest;
@@ -316,17 +316,17 @@ package(dmangos.world):
                 foreach (attempt; tries)
                 {
                     storeDest = null;
-                    result = isInventoryPos(src) ? me.inventory.canStore(attempt[0], attempt[1], storeDest, worn, true, bagSlot)
-                        : me.inventory.canBank(attempt[0], attempt[1], storeDest, worn, true, bagSlot);
+                    result = isInventoryPos(src) ? me.inventory.canStore(attempt[0], attempt[1], storeDest, worn, Yes.swap, bagSlot)
+                        : me.inventory.canBank(attempt[0], attempt[1], storeDest, worn, Yes.swap, bagSlot);
                     if (result == InventoryResult.ok)
                         break;
                 }
             }
             else if (isEquipmentPos(src))
             {
-                result = me.inventory.canEquip(request.slot, equipDest, worn, true);
+                result = me.inventory.canEquip(request.slot, equipDest, worn, Yes.swap);
                 if (result == InventoryResult.ok)
-                    result = me.inventory.canUnequip(equipDest, true);
+                    result = me.inventory.canUnequip(equipDest, Yes.swap);
             }
             if (result != InventoryResult.ok)
                 return sendEquipError(result, worn, source, bagSlot);
@@ -351,7 +351,7 @@ package(dmangos.world):
     {
         const pos = itemPos(request.bag, request.slot);
         if (isEquipmentPos(pos) || isBagPos(pos))
-            if (const result = me.inventory.canUnequip(pos, false))
+            if (const result = me.inventory.canUnequip(pos, No.swap))
                 return sendEquipError(result, me.inventory[pos]);
         auto item = me.inventory[request.bag, request.slot];
         if (item is null)
@@ -379,11 +379,11 @@ package(dmangos.world):
             return sendEquipError(InventoryResult.itemDoesntGoToSlot);
         const src = item.pos;
         if (isEquipmentPos(src) || isBagPos(src))
-            if (const result = me.inventory.canUnequip(src, !isBagPos(src)))
+            if (const result = me.inventory.canUnequip(src, isBagPos(src) ? No.swap : Yes.swap))
                 return sendEquipError(result, item);
         ItemPosCount[] dest;
         ubyte bagSlot;
-        if (const result = me.inventory.canStore(request.dstBag, nullSlot, dest, item, false, bagSlot))
+        if (const result = me.inventory.canStore(request.dstBag, nullSlot, dest, item, No.swap, bagSlot))
             return sendEquipError(result, item, null, bagSlot);
         if (dest.length == 1 && dest[0].pos == src) // already there
             return sendEquipError(InventoryResult.none, item);
@@ -482,8 +482,8 @@ package(dmangos.world):
                     continue;
                 ItemPosCount[] dest;
                 ubyte bagSlot;
-                if (me.inventory.canUnequip(worn.pos, true) != InventoryResult.ok
-                    || me.inventory.canStore(nullBag, nullSlot, dest, worn, false, bagSlot) != InventoryResult.ok)
+                if (me.inventory.canUnequip(worn.pos, Yes.swap) != InventoryResult.ok
+                    || me.inventory.canStore(nullBag, nullSlot, dest, worn, No.swap, bagSlot) != InventoryResult.ok)
                 {
                     result = bagsFull;
                     continue;
@@ -505,7 +505,7 @@ package(dmangos.world):
             return;
         ItemPosCount[] dest;
         ubyte bagSlot;
-        if (const result = me.inventory.canBank(nullBag, nullSlot, dest, item, false, bagSlot))
+        if (const result = me.inventory.canBank(nullBag, nullSlot, dest, item, No.swap, bagSlot))
             return sendEquipError(result, item, null, bagSlot);
         if (dest.length == 1 && dest[0].pos == item.pos)
             return sendEquipError(InventoryResult.none, item);
@@ -524,8 +524,8 @@ package(dmangos.world):
         ItemPosCount[] dest;
         ubyte bagSlot;
         const result = isBankPos(request.bag, request.slot)
-            ? me.inventory.canStore(nullBag, nullSlot, dest, item, false, bagSlot)
-            : me.inventory.canBank(nullBag, nullSlot, dest, item, false, bagSlot);
+            ? me.inventory.canStore(nullBag, nullSlot, dest, item, No.swap, bagSlot)
+            : me.inventory.canBank(nullBag, nullSlot, dest, item, No.swap, bagSlot);
         if (result != InventoryResult.ok)
             return sendEquipError(result, item, null, bagSlot);
         me.inventory.remove(request.bag, request.slot);
@@ -638,7 +638,7 @@ package(dmangos.world):
             return sendBuyError(BuyResult.notEnoughMoney, vendor, request.slot);
         ItemPosCount[] dest;
         ubyte bagSlot;
-        if (const result = me.inventory.canStore(nullBag, nullSlot, dest, item, false, bagSlot))
+        if (const result = me.inventory.canStore(nullBag, nullSlot, dest, item, No.swap, bagSlot))
             return sendEquipError(result, item, null, bagSlot);
         me.state.pay(price);
         me.inventory.removeFromBuyback(request.slot, false);
@@ -835,7 +835,7 @@ package(dmangos.world):
             if (totalCount != 1)
                 return sendEquipError(InventoryResult.itemCantBeEquipped);
             ushort dest;
-            if (const result = me.inventory.canEquipNew(slot, dest, entry, false))
+            if (const result = me.inventory.canEquipNew(slot, dest, entry, No.swap))
                 return sendEquipError(EquipError(result, null, null, 0, entry));
             me.state.pay(price);
             item = me.inventory.equipNew(dest, entry);

@@ -576,7 +576,7 @@ final class GuildBanking
         auto taken = Item.load(there.item, proto, player.guid);
         ItemPosCount[] dest;
         ubyte bagSlot;
-        if (const refused = player.inventory.canStore(r.bag, r.bagSlot, dest, taken, true, bagSlot))
+        if (const refused = player.inventory.canStore(r.bag, r.bagSlot, dest, taken, Yes.swap, bagSlot))
             return equipError(refused);
         const takenEntry = there.item.entry, takenCount = there.item.count;
         const putEntry = mine.entry, putCount = mine.count;
@@ -697,7 +697,7 @@ final class GuildBanking
         ItemPosCount[] dest;
         ubyte bagSlot;
         const bag = r.autoStore ? nullBag : r.bag, slot = r.autoStore ? nullSlot : r.bagSlot;
-        if (const refused = player.inventory.canStore(bag, slot, dest, item, false, bagSlot))
+        if (const refused = player.inventory.canStore(bag, slot, dest, item, No.swap, bagSlot))
             return equipError(refused);
         const whole = count == there.item.count;
         const bankGuid = there.item.guid, entry = there.item.entry, tab = r.tab, bankSlot = r.slot;

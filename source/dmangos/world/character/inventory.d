@@ -22,6 +22,7 @@
 module dmangos.world.character.inventory;
 
 import std.algorithm.comparison : min;
+import std.typecons : Flag, No, Yes;
 import std.algorithm.mutation : remove;
 import std.algorithm.searching : canFind, countUntil;
 import std.conv : ConvException, to;
@@ -1170,7 +1171,7 @@ final class Inventory
 
     /// The slot to wear the item in: `slot` if viable (and free, unless swapping), else a free viable
     /// one, else with `swap` the first viable; `nullSlot` if none.
-    ubyte findEquipSlot(const(ItemTemplate)* proto, ubyte slot, bool swap) const
+    ubyte findEquipSlot(const(ItemTemplate)* proto, ubyte slot, Flag!"swap" swap) const
     {
         ubyte[4] viable;
         if (!viableEquipSlots(proto, viable))
@@ -1247,11 +1248,11 @@ final class Inventory
         uint* noSpace = null) const
     {
         ubyte bagSlot;
-        return canStore(bag, slot, dest, entry, count, null, false, bagSlot, noSpace);
+        return canStore(bag, slot, dest, entry, count, null, No.swap, bagSlot, noSpace);
     }
 
     /// Where the item would go, carried.
-    InventoryResult canStore(ubyte bag, ubyte slot, ref ItemPosCount[] dest, const Item item, bool swap,
+    InventoryResult canStore(ubyte bag, ubyte slot, ref ItemPosCount[] dest, const Item item, Flag!"swap" swap,
         ref ubyte bagSlot) const
     {
         if (item is null)
@@ -1264,7 +1265,7 @@ final class Inventory
      * carried: in `bag` and `slot` if given, else onto stacks first, then special bags, then anywhere.
      */
     InventoryResult canStore(ubyte bag, ubyte slot, ref ItemPosCount[] dest, uint entry, uint count,
-        const Item source, bool swap, ref ubyte bagSlot, uint* noSpace) const
+        const Item source, Flag!"swap" swap, ref ubyte bagSlot, uint* noSpace) const
     {
         const proto = entry in world.items;
         InventoryResult fail(InventoryResult result, uint left)
@@ -1326,72 +1327,72 @@ final class Inventory
             {
                 if (bag == inventorySlotBag0)
                 {
-                    if (finished(storeInSlots(keyringSlotStart, keyringSlotEnd, dest, proto, count, true, source,
+                    if (finished(storeInSlots(keyringSlotStart, keyringSlotEnd, dest, proto, count, Yes.merge, source,
                         bag, slot), outcome))
                         return outcome;
-                    if (finished(storeInSlots(inventorySlotItemStart, inventorySlotItemEnd, dest, proto, count, true,
+                    if (finished(storeInSlots(inventorySlotItemStart, inventorySlotItemEnd, dest, proto, count, Yes.merge,
                         source, bag, slot), outcome))
                         return outcome;
                 }
                 else
                 {
-                    if (finished(storeInBagAny(bag, dest, proto, count, true, source, slot, bagSlot), outcome))
+                    if (finished(storeInBagAny(bag, dest, proto, count, Yes.merge, source, slot, bagSlot), outcome))
                         return outcome;
                 }
             }
             if (bag == inventorySlotBag0)
             {
                 if (inBagFamily(proto.bagFamily, bagFamilyKeys))
-                    if (finished(storeInSlots(keyringSlotStart, keyringEnd, dest, proto, count, false, source, bag,
+                    if (finished(storeInSlots(keyringSlotStart, keyringEnd, dest, proto, count, No.merge, source, bag,
                         slot), outcome))
                         return outcome;
-                if (finished(storeInSlots(inventorySlotItemStart, inventorySlotItemEnd, dest, proto, count, false,
+                if (finished(storeInSlots(inventorySlotItemStart, inventorySlotItemEnd, dest, proto, count, No.merge,
                     source, bag, slot), outcome))
                     return outcome;
             }
             else
             {
-                if (finished(storeInBagAny(bag, dest, proto, count, false, source, slot, bagSlot), outcome))
+                if (finished(storeInBagAny(bag, dest, proto, count, No.merge, source, slot, bagSlot), outcome))
                     return outcome;
             }
         }
 
         if (proto.stackable > 1)
         {
-            if (finished(storeInSlots(keyringSlotStart, keyringSlotEnd, dest, proto, count, true, source, bag, slot),
+            if (finished(storeInSlots(keyringSlotStart, keyringSlotEnd, dest, proto, count, Yes.merge, source, bag, slot),
                 outcome))
                 return outcome;
-            if (finished(storeInSlots(inventorySlotItemStart, inventorySlotItemEnd, dest, proto, count, true, source,
+            if (finished(storeInSlots(inventorySlotItemStart, inventorySlotItemEnd, dest, proto, count, Yes.merge, source,
                 bag, slot), outcome))
                 return outcome;
             if (proto.bagFamily)
                 foreach (ubyte i; inventorySlotBagStart .. inventorySlotBagEnd)
-                    if (filledBag(storeInBag(i, dest, proto, count, true, false, source, bag, slot, bagSlot), outcome))
+                    if (filledBag(storeInBag(i, dest, proto, count, Yes.merge, No.generalBag, source, bag, slot, bagSlot), outcome))
                         return outcome;
             foreach (ubyte i; inventorySlotBagStart .. inventorySlotBagEnd)
-                if (filledBag(storeInBag(i, dest, proto, count, true, true, source, bag, slot, bagSlot), outcome))
+                if (filledBag(storeInBag(i, dest, proto, count, Yes.merge, Yes.generalBag, source, bag, slot, bagSlot), outcome))
                     return outcome;
         }
 
         if (proto.bagFamily)
         {
             if (inBagFamily(proto.bagFamily, bagFamilyKeys))
-                if (finished(storeInSlots(keyringSlotStart, keyringEnd, dest, proto, count, false, source, bag, slot),
+                if (finished(storeInSlots(keyringSlotStart, keyringEnd, dest, proto, count, No.merge, source, bag, slot),
                     outcome))
                     return outcome;
             foreach (ubyte i; inventorySlotBagStart .. inventorySlotBagEnd)
-                if (filledBag(storeInBag(i, dest, proto, count, false, false, source, bag, slot, bagSlot), outcome))
+                if (filledBag(storeInBag(i, dest, proto, count, No.merge, No.generalBag, source, bag, slot, bagSlot), outcome))
                     return outcome;
         }
 
         if (source !is null && source.isBag && !source.isEmpty)
             return InventoryResult.nonEmptyBagOverOtherBag;
 
-        if (finished(storeInSlots(inventorySlotItemStart, inventorySlotItemEnd, dest, proto, count, false, source,
+        if (finished(storeInSlots(inventorySlotItemStart, inventorySlotItemEnd, dest, proto, count, No.merge, source,
             bag, slot), outcome))
             return outcome;
         foreach (ubyte i; inventorySlotBagStart .. inventorySlotBagEnd)
-            if (filledBag(storeInBag(i, dest, proto, count, false, true, source, bag, slot, bagSlot), outcome))
+            if (filledBag(storeInBag(i, dest, proto, count, No.merge, Yes.generalBag, source, bag, slot, bagSlot), outcome))
                 return outcome;
         return fail(InventoryResult.inventoryFull, count + noSimilar);
     }
@@ -1405,24 +1406,24 @@ final class Inventory
     {
         if (!inBagFamily(proto.bagFamily, bagFamilyCurrencyTokens))
             return InventoryResult.ok;
-        const merged = storeInSlots(currencyTokenSlotStart, currencyTokenSlotEnd, dest, proto, count, true, source, bag,
+        const merged = storeInSlots(currencyTokenSlotStart, currencyTokenSlotEnd, dest, proto, count, Yes.merge, source, bag,
             slot);
         if (merged != InventoryResult.ok || count == 0)
             return merged;
-        return storeInSlots(currencyTokenSlotStart, currencyTokenSlotEnd, dest, proto, count, false, source, bag, slot);
+        return storeInSlots(currencyTokenSlotStart, currencyTokenSlotEnd, dest, proto, count, No.merge, source, bag, slot);
     }
 
     /// Bag `bag`'s room for the item: its kind's bag first, else any.
     private InventoryResult storeInBagAny(ubyte bag, ref ItemPosCount[] dest, const(ItemTemplate)* proto,
-        ref uint count, bool merge, const Item source, ubyte slot, ref ubyte bagSlot) const
+        ref uint count, Flag!"merge" merge, const Item source, ubyte slot, ref ubyte bagSlot) const
     {
-        const result = storeInBag(bag, dest, proto, count, merge, false, source, nullBag, slot, bagSlot);
+        const result = storeInBag(bag, dest, proto, count, merge, No.generalBag, source, nullBag, slot, bagSlot);
         return result == InventoryResult.ok ? result
-            : storeInBag(bag, dest, proto, count, merge, true, source, nullBag, slot, bagSlot);
+            : storeInBag(bag, dest, proto, count, merge, Yes.generalBag, source, nullBag, slot, bagSlot);
     }
 
     /// Where the item would go in the bank.
-    InventoryResult canBank(ubyte bag, ubyte slot, ref ItemPosCount[] dest, const Item item, bool swap,
+    InventoryResult canBank(ubyte bag, ubyte slot, ref ItemPosCount[] dest, const Item item, Flag!"swap" swap,
         ref ubyte bagSlot, bool notLoading = true) const
     {
         if (item is null)
@@ -1469,30 +1470,30 @@ final class Inventory
             {
                 if (bag == inventorySlotBag0)
                 {
-                    if (done(storeInSlots(bankSlotItemStart, bankSlotItemEnd, dest, proto, count, true, item, bag,
+                    if (done(storeInSlots(bankSlotItemStart, bankSlotItemEnd, dest, proto, count, Yes.merge, item, bag,
                         slot), outcome))
                         return outcome;
                 }
                 else
                 {
-                    auto result = storeInBag(bag, dest, proto, count, true, false, item, nullBag, slot, bagSlot);
+                    auto result = storeInBag(bag, dest, proto, count, Yes.merge, No.generalBag, item, nullBag, slot, bagSlot);
                     if (result != InventoryResult.ok)
-                        result = storeInBag(bag, dest, proto, count, true, true, item, nullBag, slot, bagSlot);
+                        result = storeInBag(bag, dest, proto, count, Yes.merge, Yes.generalBag, item, nullBag, slot, bagSlot);
                     if (done(result, outcome))
                         return outcome;
                 }
             }
             if (bag == inventorySlotBag0)
             {
-                if (done(storeInSlots(bankSlotItemStart, bankSlotItemEnd, dest, proto, count, false, item, bag, slot),
+                if (done(storeInSlots(bankSlotItemStart, bankSlotItemEnd, dest, proto, count, No.merge, item, bag, slot),
                     outcome))
                     return outcome;
             }
             else
             {
-                auto result = storeInBag(bag, dest, proto, count, false, false, item, nullBag, slot, bagSlot);
+                auto result = storeInBag(bag, dest, proto, count, No.merge, No.generalBag, item, nullBag, slot, bagSlot);
                 if (result != InventoryResult.ok)
-                    result = storeInBag(bag, dest, proto, count, false, true, item, nullBag, slot, bagSlot);
+                    result = storeInBag(bag, dest, proto, count, No.merge, Yes.generalBag, item, nullBag, slot, bagSlot);
                 if (done(result, outcome))
                     return outcome;
             }
@@ -1500,34 +1501,34 @@ final class Inventory
 
         if (proto.stackable > 1)
         {
-            if (done(storeInSlots(bankSlotItemStart, bankSlotItemEnd, dest, proto, count, true, item, bag, slot),
+            if (done(storeInSlots(bankSlotItemStart, bankSlotItemEnd, dest, proto, count, Yes.merge, item, bag, slot),
                 outcome))
                 return outcome;
             if (proto.bagFamily)
                 foreach (ubyte i; bankBagSlotStart .. bankBagSlotEnd)
-                    if (filledBag(storeInBag(i, dest, proto, count, true, false, item, bag, slot, bagSlot)))
+                    if (filledBag(storeInBag(i, dest, proto, count, Yes.merge, No.generalBag, item, bag, slot, bagSlot)))
                         return InventoryResult.ok;
             foreach (ubyte i; bankBagSlotStart .. bankBagSlotEnd)
-                if (filledBag(storeInBag(i, dest, proto, count, true, true, item, bag, slot, bagSlot)))
+                if (filledBag(storeInBag(i, dest, proto, count, Yes.merge, Yes.generalBag, item, bag, slot, bagSlot)))
                     return InventoryResult.ok;
         }
 
         if (proto.bagFamily)
             foreach (ubyte i; bankBagSlotStart .. bankBagSlotEnd)
-                if (filledBag(storeInBag(i, dest, proto, count, false, false, item, bag, slot, bagSlot)))
+                if (filledBag(storeInBag(i, dest, proto, count, No.merge, No.generalBag, item, bag, slot, bagSlot)))
                     return InventoryResult.ok;
 
-        if (done(storeInSlots(bankSlotItemStart, bankSlotItemEnd, dest, proto, count, false, item, bag, slot),
+        if (done(storeInSlots(bankSlotItemStart, bankSlotItemEnd, dest, proto, count, No.merge, item, bag, slot),
             outcome))
             return outcome;
         foreach (ubyte i; bankBagSlotStart .. bankBagSlotEnd)
-            if (filledBag(storeInBag(i, dest, proto, count, false, true, item, bag, slot, bagSlot)))
+            if (filledBag(storeInBag(i, dest, proto, count, No.merge, Yes.generalBag, item, bag, slot, bagSlot)))
                 return InventoryResult.ok;
         return InventoryResult.bankFull;
     }
 
     /// `canEquip` for a new item of `entry`, checked with a throw-away item (which takes a guid).
-    InventoryResult canEquipNew(ubyte slot, out ushort dest, uint entry, bool swap)
+    InventoryResult canEquipNew(ubyte slot, out ushort dest, uint entry, Flag!"swap" swap)
     {
         auto probe = create(entry, 1);
         if (probe is null)
@@ -1535,8 +1536,8 @@ final class Inventory
         return canEquip(slot, dest, probe, swap);
     }
 
-    /// Where the item would be worn. `directAction`: the player does it.
-    InventoryResult canEquip(ubyte slot, out ushort dest, const Item item, bool swap, bool directAction = true) const
+    /// Where the item would be worn, the player putting it on.
+    InventoryResult canEquip(ubyte slot, out ushort dest, const Item item, Flag!"swap" swap) const
     {
         if (item is null)
             return swap ? InventoryResult.itemsCantBeSwapped : InventoryResult.itemNotFound;
@@ -1545,13 +1546,13 @@ final class Inventory
             return InventoryResult.dontOwnThatItem;
         if (const result = canTakeMoreSimilar(item.entry, item.count, item))
             return result;
-        if (directAction && !canChangeEquipStateInCombat(proto) && owner.inCombat)
+        if (!canChangeEquipStateInCombat(proto) && owner.inCombat)
             return InventoryResult.notInCombat;
 
         const eslot = findEquipSlot(proto, slot, swap);
         if (eslot == nullSlot)
             return InventoryResult.itemCantBeEquipped;
-        if (const result = canUse(item, directAction))
+        if (const result = canUse(item))
             return result;
         if (!swap && slots[eslot] !is null)
             return InventoryResult.noEquipmentSlotAvailable;
@@ -1593,9 +1594,8 @@ final class Inventory
             {
                 ItemPosCount[] offDest;
                 ubyte bagSlot;
-                if (!directAction
-                    || canUnequip(itemPos(inventorySlotBag0, equipmentSlotOffhand), false) != InventoryResult.ok
-                    || canStore(nullBag, nullSlot, offDest, offhand, false, bagSlot) != InventoryResult.ok)
+                if (canUnequip(itemPos(inventorySlotBag0, equipmentSlotOffhand), No.swap) != InventoryResult.ok
+                    || canStore(nullBag, nullSlot, offDest, offhand, No.swap, bagSlot) != InventoryResult.ok)
                     return swap ? InventoryResult.itemsCantBeSwapped : InventoryResult.inventoryFull;
             }
         }
@@ -1616,7 +1616,7 @@ final class Inventory
     }
 
     /// Whether what is at `pos` (worn or a bag) may be taken off.
-    InventoryResult canUnequip(ushort pos, bool swap) const
+    InventoryResult canUnequip(ushort pos, Flag!"swap" swap) const
     {
         if (!isEquipmentPos(pos) && !isBagPos(pos))
             return InventoryResult.ok;
@@ -1767,7 +1767,7 @@ final class Inventory
         foreach (ubyte i; 0 .. inventorySlotBagEnd)
             if (auto item = slots[i])
                 if (item.entry == entry && (!unequipCheck || item.count > count
-                    || canUnequip(itemPos(inventorySlotBag0, i), false) == InventoryResult.ok))
+                    || canUnequip(itemPos(inventorySlotBag0, i), No.swap) == InventoryResult.ok))
                     if (take(item))
                         return 0;
         if (inBank)
@@ -1807,8 +1807,8 @@ final class Inventory
         if (isInventoryPos(dst) || isBankPos(dst))
         {
             ItemPosCount[] dest;
-            const result = isInventoryPos(dst) ? canStore(dstBag, dstSlot, dest, copy, false, bagSlot)
-                : canBank(dstBag, dstSlot, dest, copy, false, bagSlot);
+            const result = isInventoryPos(dst) ? canStore(dstBag, dstSlot, dest, copy, No.swap, bagSlot)
+                : canBank(dstBag, dstSlot, dest, copy, No.swap, bagSlot);
             if (result != InventoryResult.ok)
             {
                 source.count = source.count + count;
@@ -1820,7 +1820,7 @@ final class Inventory
         else if (isEquipmentPos(dst))
         {
             ushort dest;
-            if (const result = canEquip(dstSlot, dest, copy, false))
+            if (const result = canEquip(dstSlot, dest, copy, No.swap))
             {
                 source.count = source.count + count;
                 return EquipError(result, source);
@@ -1849,7 +1849,7 @@ final class Inventory
 
         if (isEquipmentPos(src) || isBagPos(src))
             if (const result = canUnequip(src, !isBagPos(src) || isBagPos(dst)
-                || (target !is null && target.isBag && target.isEmpty)))
+                || (target !is null && target.isBag && target.isEmpty) ? Yes.swap : No.swap))
                 return EquipError(result, source, target);
         // A bag into itself, or a bag's own slot into it.
         if (isBagPos(src) && srcSlot == dstBag)
@@ -1857,7 +1857,7 @@ final class Inventory
         if (isBagPos(dst) && cast(ubyte) dst == srcBag)
             return EquipError(InventoryResult.nonEmptyBagOverOtherBag, target, source);
         if (target !is null && (isEquipmentPos(dst) || isBagPos(dst)))
-            if (const result = canUnequip(dst, !isBagPos(dst) || isBagPos(src) || (source.isBag && source.isEmpty)))
+            if (const result = canUnequip(dst, !isBagPos(dst) || isBagPos(src) || (source.isBag && source.isEmpty) ? Yes.swap : No.swap))
                 return EquipError(result, source, target);
 
         if (target is null)
@@ -1875,8 +1875,8 @@ final class Inventory
         {
             ItemPosCount[] dest;
             ubyte bagSlot;
-            const result = isInventoryPos(dst) ? canStore(dstBag, dstSlot, dest, source, false, bagSlot)
-                : canBank(dstBag, dstSlot, dest, source, false, bagSlot);
+            const result = isInventoryPos(dst) ? canStore(dstBag, dstSlot, dest, source, No.swap, bagSlot)
+                : canBank(dstBag, dstSlot, dest, source, No.swap, bagSlot);
             if (result != InventoryResult.ok)
                 return EquipError(result, source, null, bagSlot);
             remove(cast(ubyte)(src >> 8), cast(ubyte) src);
@@ -1885,7 +1885,7 @@ final class Inventory
         else if (isEquipmentPos(dst))
         {
             ushort dest;
-            if (const result = canEquip(dstSlot, dest, source, false))
+            if (const result = canEquip(dstSlot, dest, source, No.swap))
                 return EquipError(result, source);
             remove(cast(ubyte)(src >> 8), cast(ubyte) src);
             equip(dest, source);
@@ -1914,9 +1914,9 @@ final class Inventory
                 dest ~= ItemPosCount(dst, source.count);
         }
         else if (isInventoryPos(dst))
-            result = canStore(dstBag, dstSlot, dest, source, false, bagSlot);
+            result = canStore(dstBag, dstSlot, dest, source, No.swap, bagSlot);
         else if (isBankPos(dst))
-            result = canBank(dstBag, dstSlot, dest, source, false, bagSlot);
+            result = canBank(dstBag, dstSlot, dest, source, No.swap, bagSlot);
         else
             return true; // nowhere it can go: nothing happens
 
@@ -1949,13 +1949,13 @@ final class Inventory
     {
         const bag = cast(ubyte)(pos >> 8), slot = cast(ubyte) pos;
         if (isInventoryPos(pos))
-            return canStore(bag, slot, placement.stored, item, true, bagSlot);
+            return canStore(bag, slot, placement.stored, item, Yes.swap, bagSlot);
         if (isBankPos(pos))
-            return canBank(bag, slot, placement.stored, item, true, bagSlot);
+            return canBank(bag, slot, placement.stored, item, Yes.swap, bagSlot);
         if (isEquipmentPos(pos))
         {
-            const result = canEquip(slot, placement.worn, item, true);
-            return result == InventoryResult.ok ? canUnequip(placement.worn, true) : result;
+            const result = canEquip(slot, placement.worn, item, Yes.swap);
+            return result == InventoryResult.ok ? canUnequip(placement.worn, Yes.swap) : result;
         }
         return InventoryResult.cantDoRightNow;
     }
@@ -2045,7 +2045,7 @@ final class Inventory
             return;
         ItemPosCount[] dest;
         ubyte bagSlot;
-        if (canStore(bag, nullSlot, dest, offhand, false, bagSlot) == InventoryResult.ok)
+        if (canStore(bag, nullSlot, dest, offhand, No.swap, bagSlot) == InventoryResult.ok)
         {
             remove(inventorySlotBag0, equipmentSlotOffhand);
             store(dest, offhand);
@@ -2412,7 +2412,7 @@ private:
 
     /// Where `count` of the item would go at one given position, bag 0 or in a bag.
     InventoryResult storeInSpecificSlot(ubyte bag, ubyte slot, ref ItemPosCount[] dest, const(ItemTemplate)* proto,
-        ref uint count, bool swap, const Item source, ref ubyte bagSlot) const
+        ref uint count, Flag!"swap" swap, const Item source, ref ubyte bagSlot) const
     {
         const(Item) other = this[bag, slot] is source ? null : this[bag, slot];
         uint needSpace;
@@ -2463,9 +2463,9 @@ private:
         return InventoryResult.ok;
     }
 
-    /// Onto stacks (`merge`) or into free slots of an equipped bag.
+    /// Onto stacks (`merge`) or into free slots of an equipped bag: a general one (`generalBag`) or a special one.
     InventoryResult storeInBag(ubyte bag, ref ItemPosCount[] dest, const(ItemTemplate)* proto, ref uint count,
-        bool merge, bool nonSpecialized, const Item source, ubyte skipBag, ubyte skipSlot, ref ubyte bagSlot) const
+        Flag!"merge" merge, Flag!"generalBag" generalBag, const Item source, ubyte skipBag, ubyte skipSlot, ref ubyte bagSlot) const
     {
         if (bag == skipBag)
         {
@@ -2479,7 +2479,7 @@ private:
             return InventoryResult.intBagError;
         }
         const bagProto = container.proto;
-        if (nonSpecialized != (bagProto.itemClass == ItemClass.container && bagProto.subClass == itemSubclassContainer)
+        if (generalBag != (bagProto.itemClass == ItemClass.container && bagProto.subClass == itemSubclassContainer)
             || !itemCanGoIntoBag(proto, bagProto))
         {
             bagSlot = bag;
@@ -2497,7 +2497,7 @@ private:
 
     /// Onto stacks (`merge`) or into free slots among the owner's slots `begin` to `end`.
     InventoryResult storeInSlots(ubyte begin, ubyte end, ref ItemPosCount[] dest, const(ItemTemplate)* proto,
-        ref uint count, bool merge, const Item source, ubyte skipBag, ubyte skipSlot) const
+        ref uint count, Flag!"merge" merge, const Item source, ubyte skipBag, ubyte skipSlot) const
     {
         foreach (ubyte j; begin .. end)
         {
@@ -2613,7 +2613,7 @@ unittest
     auto quiver = inventory.create(itemQuiver, 1);
     assert(quiver.isBag && quiver.contents.length == 6);
     ushort equipDest;
-    assert(inventory.canEquip(nullSlot, equipDest, quiver, false) == InventoryResult.ok);
+    assert(inventory.canEquip(nullSlot, equipDest, quiver, No.swap) == InventoryResult.ok);
     assert(equipDest == itemPos(bag0, inventorySlotBagStart));
     inventory.equip(equipDest, quiver);
     dest = null;
@@ -2636,7 +2636,7 @@ unittest
     assert(noSpace == 13 && dest == [ItemPosCount(itemPos(bag0, 24), 17)]);
 
     // A bag with something in it cannot be taken off; an item limit is kept.
-    assert(inventory.canUnequip(quiver.pos, false) == InventoryResult.canOnlyDoWithEmptyBags);
+    assert(inventory.canUnequip(quiver.pos, No.swap) == InventoryResult.canOnlyDoWithEmptyBags);
     world.items.edit(itemHearthstone).maxCount = 1;
     world.items.edit(itemHearthstone).stackable = 1;
     assert(inventory.canTakeMoreSimilar(itemHearthstone, 1, null) == InventoryResult.ok);
@@ -2652,7 +2652,7 @@ unittest
     enum ubyte bag0 = inventorySlotBag0;
 
     ushort dest;
-    assert(inventory.canEquipNew(nullSlot, dest, itemSword, false) == InventoryResult.ok);
+    assert(inventory.canEquipNew(nullSlot, dest, itemSword, No.swap) == InventoryResult.ok);
     assert(dest == itemPos(bag0, equipmentSlotMainhand));
     auto sword = inventory.equipNew(dest, itemSword);
     assert(inventory.equipped(equipmentSlotMainhand) is sword && inventory.equipmentChanged);
@@ -2660,8 +2660,8 @@ unittest
 
     // A staff wants the main hand: taken, unless swapping.
     auto staff = inventory.create(itemStaff, 1);
-    assert(inventory.canEquip(nullSlot, dest, staff, false) == InventoryResult.itemCantBeEquipped);
-    assert(inventory.canEquip(nullSlot, dest, staff, true) == InventoryResult.ok);
+    assert(inventory.canEquip(nullSlot, dest, staff, No.swap) == InventoryResult.itemCantBeEquipped);
+    assert(inventory.canEquip(nullSlot, dest, staff, Yes.swap) == InventoryResult.ok);
     inventory.store([ItemPosCount(itemPos(bag0, 30), 1)], staff);
 
     // Dragging the staff onto the main hand trades places with the sword.
@@ -2713,17 +2713,17 @@ unittest
     // To the bank: the first bank slot. A bank bag slot must be bought first.
     ItemPosCount[] dest;
     ubyte bagSlot;
-    assert(inventory.canBank(nullBag, nullSlot, dest, jerky, false, bagSlot) == InventoryResult.ok);
+    assert(inventory.canBank(nullBag, nullSlot, dest, jerky, No.swap, bagSlot) == InventoryResult.ok);
     assert(dest == [ItemPosCount(itemPos(bag0, bankSlotItemStart), 10)]);
     inventory.remove(bag0, 23);
     inventory.store(dest, jerky);
     auto quiver = inventory.create(itemQuiver, 1);
     dest = null;
-    assert(inventory.canBank(bag0, bankBagSlotStart, dest, quiver, false, bagSlot)
+    assert(inventory.canBank(bag0, bankBagSlotStart, dest, quiver, No.swap, bagSlot)
         == InventoryResult.mustPurchaseThatBagSlot);
     inventory.bankBagSlots = 1;
     dest = null;
-    assert(inventory.canBank(bag0, bankBagSlotStart, dest, quiver, false, bagSlot) == InventoryResult.ok);
+    assert(inventory.canBank(bag0, bankBagSlotStart, dest, quiver, No.swap, bagSlot) == InventoryResult.ok);
     const moved = inventory.takeChanges();
     assert(moved.length == 1 && moved[0].state == ItemState.changed && moved[0].record.slot == bankSlotItemStart);
 

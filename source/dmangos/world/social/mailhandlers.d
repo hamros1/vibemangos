@@ -298,7 +298,7 @@ package(dmangos.world):
         auto item = Item.load(record.get, proto, me.state.guid);
         ItemPosCount[] dest;
         ubyte bagSlot;
-        const result = me.state.inventory.canStore(nullBag, nullSlot, dest, item, false, bagSlot);
+        const result = me.state.inventory.canStore(nullBag, nullSlot, dest, item, No.swap, bagSlot);
         if (result != InventoryResult.ok)
             return sendMailResult(request.id, MailAction.itemTaken, MailError.equipError, result);
         if (mail.cod)
