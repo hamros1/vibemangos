@@ -53,6 +53,7 @@ world/social/package.d 3 deliver isStaff state
 world/social/tickethandlers.d 3 deliver remoteAddress state
 world/social/tradehandlers.d 11 actAtReplica deliver flushInventory itemUse loggingOut map melee remoteAddress spells state taxi
 world/spells/aurahandlers.d 27 battlefield classRules connection crowdControl death deliver dueling effects flushPlayerChanges gmActions map melee mounting moveOrders petAuras pets physicalClasses procs remoteSpells reputations scriptHooks send spells state surroundings talents unit
+world/spells/autorepeat.d 4 deliver melee state unit
 world/spells/classspells.d 12 auras death flushPlayerChanges map melee petAuras pets physicalClasses scriptHooks spells state storeLoot
 world/spells/combopoints.d 4 auras deliver flushPlayerChanges state
 world/spells/cooldowns.d 6 connection deliver gmSession itemUse savedUnread state

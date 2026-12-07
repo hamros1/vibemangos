@@ -262,4 +262,41 @@ final class SpellCooldowns
             checkpoint();
         me.deliver(cooldownEvent(spell.id, me.state.guid));
     }
+
+    /// Whether `spell` is off its cooldown: its own, and its category's (Ice Block's, the Hearthstone's).
+    package(dmangos.world) bool ready(uint spell)
+    {
+        const now = env.now();
+        if (auto at = spell in spellReadyAt)
+            if (now < *at)
+                return false;
+        if (const info = env.worldData.spells.spell(spell))
+            if (info.category)
+                if (auto at = info.category in categoryReadyAt)
+                    if (now < *at)
+                        return false;
+        return true;
+    }
+
+    /// Until when each school is locked out (by an interrupt).
+    package(dmangos.world) MonoTime[7] schoolLockedUntil;
+
+    /**
+     * Interrupted: the school of the cast that was going is locked for `ms` (the interrupt's duration); the
+     * client sees its spells of the school cooling down (`SMSG_SPELL_COOLDOWN`).
+     */
+    package(dmangos.world) void lockOutSchool(uint school, int ms)
+    {
+        import dmangos.protocol.spell : spellCooldown, SpellLockout;
+
+        if (school >= schoolLockedUntil.length || ms <= 0)
+            return;
+        schoolLockedUntil[school] = env.now() + ms.msecs;
+        SpellLockout[] locked;
+        foreach (id; me.state.spells)
+            if (const s = env.worldData.spells.spell(id))
+                if (s.casting.school == school && !s.isPassive)
+                    locked ~= SpellLockout(id, cast(uint) ms);
+        me.deliver(spellCooldown(me.state.guid, locked));
+    }
 }

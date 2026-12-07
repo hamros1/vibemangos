@@ -506,7 +506,7 @@ unittest
     a.cast_(2136);
     a.tick(1600);
     a.cast_(11958);
-    assert(!a.me.spells.spellIsReady(122) && !a.me.spells.spellIsReady(2136) && !a.me.spells.spellIsReady(11958));
+    assert(!a.me.spells.cooldowns.ready(122) && !a.me.spells.cooldowns.ready(2136) && !a.me.spells.cooldowns.ready(11958));
     a.tick(1600);
     a.hero.read();
     a.cast_(12472);
@@ -516,7 +516,7 @@ unittest
             cleared ~= ByteReader(p.body_).read!uint;
     import std.algorithm.searching : canFind;
     assert(cleared.canFind(122) && cleared.canFind(11958) && !cleared.canFind(2136), "the client told, frost only");
-    assert(a.me.spells.spellIsReady(122) && a.me.spells.spellIsReady(11958) && !a.me.spells.spellIsReady(2136), "frost only");
+    assert(a.me.spells.cooldowns.ready(122) && a.me.spells.cooldowns.ready(11958) && !a.me.spells.cooldowns.ready(2136), "frost only");
 }
 
 /// Preparation (`spell_preparation`): the rogue's other abilities are ready again.
@@ -543,9 +543,9 @@ unittest
     a.tick(1600);
     a.cast_(2094);
     a.tick(1600);
-    assert(!a.me.spells.spellIsReady(1856) && !a.me.spells.spellIsReady(2094));
+    assert(!a.me.spells.cooldowns.ready(1856) && !a.me.spells.cooldowns.ready(2094));
     a.cast_(14185);
-    assert(a.me.spells.spellIsReady(1856) && a.me.spells.spellIsReady(2094) && !a.me.spells.spellIsReady(14185), "all but itself");
+    assert(a.me.spells.cooldowns.ready(1856) && a.me.spells.cooldowns.ready(2094) && !a.me.spells.cooldowns.ready(14185), "all but itself");
 }
 
 /**
@@ -1188,7 +1188,7 @@ unittest
     a.context.worldData.spellScriptNames[1856] = "spell_vanish";
     a.cast_(1785);
     a.me.auras.removeAura(a.player.auras.find(1785));
-    assert(!a.me.spells.spellIsReady(1785));
+    assert(!a.me.spells.cooldowns.ready(1785));
     a.tick(1600);
     a.cast_(1856);
     assert(a.hasAura(1785) && !a.hasAura(1784), "stealthed by rank 2");

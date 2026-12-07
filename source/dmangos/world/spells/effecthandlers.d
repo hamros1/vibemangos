@@ -337,7 +337,7 @@ final class SpellEffects
                 }
         if (me.spells.generic.active)
             me.spells.interruptCast(SpellCastResult.interrupted);
-        me.spells.stopAutoRepeat();
+        me.spells.autoRepeat.stop();
         if (uniform01(me.map.random) * 100 < resist)
         {
             me.deliver(feignDeathResisted());
@@ -632,7 +632,7 @@ final class SpellEffects
             return;
         if (me.state.deathState == DeathState.ghost)
             return me.death.repopAtGraveyard();
-        if (me.spells.spellIsReady(hearthstoneSpell) && me.state.inventory.count(hearthstoneItem) > 0)
+        if (me.spells.cooldowns.ready(hearthstoneSpell) && me.state.inventory.count(hearthstoneItem) > 0)
             if (const hearth = env.worldData.spells.spell(hearthstoneSpell))
             {
                 me.spells.castSpell(hearth, SpellTargets(TargetFlags.self, me.state.guid), true, 0);

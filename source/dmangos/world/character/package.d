@@ -1050,14 +1050,14 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant
             const school = spells.generic.spell.casting.school;
             stopped = spells.generic.spell.id;
             spells.interruptCast(SpellCastResult.interrupted);
-            spells.lockOutSchool(school, lockMs);
+            spells.cooldowns.lockOutSchool(school, lockMs);
         }
         if (spells.channelSpell !is null && isInterruptible(*spells.channelSpell))
         {
             const school = spells.channelSpell.casting.school;
             stopped = spells.channelSpell.id;
             spells.endChannel(Yes.cancelled);
-            spells.lockOutSchool(school, lockMs);
+            spells.cooldowns.lockOutSchool(school, lockMs);
         }
         return stopped;
     }

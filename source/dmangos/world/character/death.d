@@ -530,7 +530,7 @@ package(dmangos.world):
         }
         if (spell)
             return spell;
-        if (me.state.knowsSpell(reincarnationPassive) && me.spells.spellIsReady(reincarnation)
+        if (me.state.knowsSpell(reincarnationPassive) && me.spells.cooldowns.ready(reincarnation)
                 && me.state.inventory.count(ankh) > 0)
             return reincarnation;
         return 0;

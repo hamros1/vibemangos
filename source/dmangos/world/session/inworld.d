@@ -870,7 +870,7 @@ private:
             return;
         enchanting.update(elapsed);
         itemUse.updateItemDurations(elapsed);
-        spells.updateAutoRepeat(elapsed);
+        spells.autoRepeat.update(elapsed);
         auras.updateArea(elapsed);
         pets.updateTotems();
         pets.updateTotemEnchants();

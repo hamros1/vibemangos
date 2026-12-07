@@ -517,10 +517,10 @@ unittest
     auto rogue = w.character(24, "Garona", PlayerClass.rogue, 60, [5277, 14185]);
     auto me = rogue.session.character;
     assert(w.cast_(rogue, 5277) == SpellCastResult.ok);
-    assert(!me.spells.spellIsReady(5277));
+    assert(!me.spells.cooldowns.ready(5277));
     w.now += 2.seconds;
     assert(w.cast_(rogue, 14185) == SpellCastResult.ok);
-    assert(me.spells.spellIsReady(5277), "Evasion ready");
+    assert(me.spells.cooldowns.ready(5277), "Evasion ready");
 }
 
 /// Enrage (5229) in Dire Bear Form (9634) takes 16% of the armor, not Bear Form's 27%: on 25503's second effect, the

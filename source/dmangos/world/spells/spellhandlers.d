@@ -37,6 +37,7 @@ import dmangos.world.spells.auras : noSlot;
 import dmangos.world.spells.combopoints : ComboPoints;
 import dmangos.world.spells.cooldowns : SpellCooldowns;
 import dmangos.world.spells.fishing : Fishing;
+import dmangos.world.spells.autorepeat : AutoRepeat;
 import dmangos.world.spells.casting : rangeFlags;
 import dmangos.world.spells.effects : SpellCast;
 
@@ -104,6 +105,7 @@ final class Spells
         this.scripts = scripts;
         this.combo = new ComboPoints(me);
         this.cooldowns = new SpellCooldowns(me, this, env, &context.settleWrites);
+        this.autoRepeat = new AutoRepeat(me, this);
         this.fishing = new Fishing(me, this, env, ids, fleet);
     }
 
@@ -436,7 +438,7 @@ package(dmangos.world):
     {
         import std.algorithm.comparison : among;
 
-        if (spell.isChannelled || isNextMeleeSwingSpell(spell) || autoRepeats(&spell))
+        if (spell.isChannelled || isNextMeleeSwingSpell(spell) || AutoRepeat.repeats(&spell))
             return false;
         bool friendly, hostile;
         foreach (i, effect; spell.effect)
@@ -480,7 +482,7 @@ package(dmangos.world):
             result = SpellCastResult.affectingCombat;
         else if (me.taxi.flying)
             result = SpellCastResult.notOnTaxi;
-        else if (channelSpell !is null || nextSwing.active || autoRepeat !is null || pendingHits.length
+        else if (channelSpell !is null || nextSwing.active || autoRepeat.repeating !is null || pendingHits.length
             || persistentAreas.length)
             result = SpellCastResult.spellInProgress;
         else
@@ -796,10 +798,8 @@ package(dmangos.world):
     // Auto-repeating spells (Auto Shot, a wand's Shoot)
     // -----------------------------------------------------------------------
 
-    private const(SpellInfo)* autoRepeat; /// the spell shot again and again; null if none
-    private int autoRepeatMs;             /// until the next shot
-    private enum AutoRepeatPhase { cycling, starting, moving, retrying }
-    private AutoRepeatPhase autoRepeatPhase;
+    /// The spell shot again and again (`dmangos.world.spells.autorepeat`).
+    package(dmangos.world) AutoRepeat autoRepeat;
 
     /**
      * What a shot of `spell` (a spell of the ranged slot, `SPELL_ATTR_RANGED`) uses up: with a bow, gun or
@@ -831,14 +831,14 @@ package(dmangos.world):
     }
 
     /// Whether the player has what a shot of `spell` uses up.
-    private bool hasAmmoFor(const(SpellInfo)* spell)
+    package(dmangos.world) bool hasAmmoFor(const(SpellInfo)* spell)
     {
         uint entry;
         return !ammoFor(spell, entry) || (entry != 0 && me.state.inventory.count(entry) > 0);
     }
 
     /// A shot of `spell` uses up its ammunition (or thrown weapon).
-    private void takeAmmo(const(SpellInfo)* spell)
+    package(dmangos.world) void takeAmmo(const(SpellInfo)* spell)
     {
         uint entry;
         if (ammoFor(spell, entry) && entry)
@@ -856,169 +856,19 @@ package(dmangos.world):
         }
     }
 
-    /// Whether `spell` is off its cooldown: its own, and its category's (Ice Block's, the Hearthstone's).
-    package(dmangos.world) bool spellIsReady(uint spell)
-    {
-        const now = env.now();
-        if (auto at = spell in cooldowns.spellReadyAt)
-            if (now < *at)
-                return false;
-        if (const info = env.worldData.spells.spell(spell))
-            if (info.category)
-                if (auto at = info.category in cooldowns.categoryReadyAt)
-                    if (now < *at)
-                        return false;
-        return true;
-    }
-
-    /// Starts `spell`'s cooldown (its recovery time), as casting it does.
-    private MonoTime[7] schoolLockedUntil; /// each school's lockout (an interrupt's), till then
-
-    /**
-     * Interrupted: the school of the cast that was going is locked for `ms` (the interrupt's duration); the
-     * client sees its spells of the school cooling down (`SMSG_SPELL_COOLDOWN`).
-     */
-    package(dmangos.world) void lockOutSchool(uint school, int ms)
-    {
-        import core.time : msecs;
-        import dmangos.protocol.spell : spellCooldown, SpellLockout;
-
-        if (school >= schoolLockedUntil.length || ms <= 0)
-            return;
-        schoolLockedUntil[school] = env.now() + ms.msecs;
-        SpellLockout[] locked;
-        foreach (id; me.state.spells)
-            if (const s = env.worldData.spells.spell(id))
-                if (s.casting.school == school && !s.isPassive)
-                    locked ~= SpellLockout(id, cast(uint) ms);
-        me.deliver(spellCooldown(me.state.guid, locked));
-    }
-
-    /// An auto-repeating spell (`SPELL_ATTR_EX2_AUTOREPEAT_FLAG`) cast by the client.
-    static bool autoRepeats(const(SpellInfo)* spell) pure nothrow @nogc @safe
-    {
-        enum uint spellAttrEx2AutoRepeat = 0x20;
-        return (spell.attributesEx2 & spellAttrEx2AutoRepeat) != 0;
-    }
-
-    /// Starts shooting `spell` again and again at the player's target (the first shot after half a second).
-    private SpellCastResult startAutoRepeat(const(SpellInfo)* spell, SpellTargets targets)
-    {
-        const result = checkCast(spell, targets, false, 0, false);
-        if (result != SpellCastResult.ok)
-        {
-            deliverCastResult(spell.id, result, spell);
-            return result;
-        }
-        if (autoRepeat !is spell || autoRepeatPhase == AutoRepeatPhase.cycling)
-            autoRepeatPhase = AutoRepeatPhase.starting;
-        autoRepeat = spell;
-        return SpellCastResult.ok;
-    }
-
-    /// The server stops the shooting: the client is told (`SMSG_CANCEL_AUTO_REPEAT`), or its button stays lit.
-    package void stopAutoRepeat()
-    {
-        if (autoRepeat is null)
-            return;
-        autoRepeat = null;
-        me.deliver(cancelAutoRepeat());
-    }
-
     /// The client stops shooting.
     @Handles(Opcode.CMSG_CANCEL_AUTO_REPEAT_SPELL, WorldState.inWorld)
     void handleCancelAutoRepeat()
     {
-        autoRepeat = null;
-    }
-
-    /**
-     * Each tick: the auto-repeating spell shoots at the player's current target whenever its time comes
-     * (the ranged weapon's attack time). If movement blocks the shot when due, retry every half
-     * second. Wands cancel on movement. A failed cast check also ends the repeat.
-     */
-    package(dmangos.world) void updateAutoRepeat(Duration elapsed)
-    {
-        if (autoRepeat is null || me.state is null)
-            return;
-        enum uint movingCancels = 0x08; // AURA_INTERRUPT_FLAG_MOVING
-        enum int windUpMs = 500, retryMs = 500;
-        import dmangos.world.objects.movement : MovementFlags;
-
-        enum uint moving = MovementFlags.forward | MovementFlags.backward | MovementFlags.strafeLeft
-            | MovementFlags.strafeRight | MovementFlags.fallingFar; // not just turning
-        const elapsedMs = cast(int) elapsed.total!"msecs";
-        if (me.state.movement.flags & moving)
-        {
-            if (autoRepeat.casting.channelInterruptFlags & movingCancels)
-                return stopAutoRepeat();
-            autoRepeatMs -= elapsedMs;
-            if (autoRepeatMs <= 0)
-            {
-                // Keep the next retry aligned with the original due time even when a tick spans it.
-                autoRepeatMs = retryMs + autoRepeatMs % retryMs;
-                autoRepeatPhase = AutoRepeatPhase.retrying;
-            }
-            else if (autoRepeatPhase != AutoRepeatPhase.retrying)
-                autoRepeatPhase = AutoRepeatPhase.moving;
-            return;
-        }
-
-        if (autoRepeatPhase == AutoRepeatPhase.starting || autoRepeatPhase == AutoRepeatPhase.moving)
-        {
-            // A stop before the first retry lets the wind-up overlap the remaining weapon time.
-            if (autoRepeatPhase == AutoRepeatPhase.moving)
-                autoRepeatMs -= elapsedMs;
-            if (autoRepeatMs < windUpMs)
-                autoRepeatMs = windUpMs;
-            autoRepeatPhase = AutoRepeatPhase.cycling;
-            return;
-        }
-        autoRepeatMs -= elapsedMs;
-        if (autoRepeatMs > 0)
-            return;
-        if (autoRepeatPhase == AutoRepeatPhase.retrying)
-        {
-            autoRepeatPhase = AutoRepeatPhase.cycling;
-            autoRepeatMs = windUpMs;
-            return;
-        }
-        const target = me.state.values.get!UNIT_FIELD_TARGET;
-        if (!target)
-            return stopAutoRepeat();
-        auto targets = SpellTargets(TargetFlags.unit, target);
-        const result = checkCast(autoRepeat, targets, false, 0, false);
-        if (result != SpellCastResult.ok)
-        {
-            deliverCastResult(autoRepeat.id, result, autoRepeat);
-            return stopAutoRepeat();
-        }
-        const spell = autoRepeat;
-        if (!hasAmmoFor(spell))
-        {
-            deliverCastResult(spell.id, SpellCastResult.noAmmo, spell);
-            autoRepeat = null;
-            return;
-        }
-        castSpell(spell, targets, true, 0);
-        takeAmmo(spell);
-        // A ranged attack that went: the target's auras that proc on it if a player (the shooter's procced as it
-        // struck: `spellHitProcs`).
-        {
-            import dmangos.world.spells.aurahandlers : ProcFlag;
-
-            if (auto other = me.melee.playerOnMap(target))
-                other.auras.procAuras(ProcFlag.takeRangedAttack, me.unit);
-        }
-        autoRepeatMs = cast(int) me.state.values.get!UNIT_FIELD_RANGEDATTACKTIME + cast(int) spell.recoveryTime;
+        autoRepeat.repeating = null;
     }
 
     package(dmangos.world) SpellCastResult castSpell(const(SpellInfo)* spell, SpellTargets targets, bool triggered, uint itemEntry,
         bool playerHandoff = false)
     {
         // Auto Shot and the like: from now on, at each of their times.
-        if (!triggered && autoRepeats(spell))
-            return startAutoRepeat(spell, targets);
+        if (!triggered && AutoRepeat.repeats(spell))
+            return autoRepeat.start(spell, targets);
         if (targets.mask == TargetFlags.self)
             targets.unit = me.state.guid;
         auto drain = !triggered ? remoteLeechTarget(spell, targets.unit) : null;
@@ -1966,7 +1816,7 @@ package(dmangos.world):
 
         const now = env.now();
         writer.put(cast(int) max(0L, (gcdReadyAt - now).total!"msecs"));
-        foreach (deadline; schoolLockedUntil)
+        foreach (deadline; cooldowns.schoolLockedUntil)
             writer.put(cast(int) max(0L, (deadline - now).total!"msecs"));
         ubyte[] state;
         if (generic.active)
@@ -1984,7 +1834,7 @@ package(dmangos.world):
 
         const now = env.now();
         gcdReadyAt = now + (reader.read!int - elapsed).msecs;
-        foreach (ref deadline; schoolLockedUntil)
+        foreach (ref deadline; cooldowns.schoolLockedUntil)
             deadline = now + (reader.read!int - elapsed).msecs;
         auto state = reader.readBytes(reader.read!uint);
         if (!state.length)
@@ -2413,8 +2263,8 @@ package(dmangos.world):
                 return SpellCastResult.notReady;
             // Its school locked out by an interrupt: only a spell that silence stops (`PreventionType`), not
             // Arcane Shot or a Serpent Sting (`WorldObject::IsSpellReady`).
-            if (spell.casting.preventionType == 1 && spell.casting.school < schoolLockedUntil.length
-                    && schoolLockedUntil[spell.casting.school] > now && !me.gmSession.cooldownCheat)
+            if (spell.casting.preventionType == 1 && spell.casting.school < cooldowns.schoolLockedUntil.length
+                    && cooldowns.schoolLockedUntil[spell.casting.school] > now && !me.gmSession.cooldownCheat)
                 return SpellCastResult.notReady;
             if ((spell.attributes & spellAttrNotInCombat) && me.melee.inCombat)
                 return SpellCastResult.affectingCombat;
@@ -3357,7 +3207,7 @@ package(dmangos.world):
             // The ammunition (or the thrown weapon) goes once the hits are rolled, as CMaNGOS's `Spell::cast` takes
             // it after `FillTargetMap`: the last throwing knife is thrown with the skill of the hand that held it.
             // An auto-repeating shot's is taken as it shoots.
-            if (!c.triggered && c.castItemEntry == 0 && !autoRepeats(spell))
+            if (!c.triggered && c.castItemEntry == 0 && !AutoRepeat.repeats(spell))
             {
                 takeAmmo(spell);
                 me.flushInventory();
@@ -3579,7 +3429,7 @@ package(dmangos.world):
                         if (creature.alive && creature.ai !is null)
                             creature.ai.spellHitBy(me.state.guid, spell.id, 1u << spell.casting.school, me.map);
             // Quest objectives for a spell cast at a creature or game object (`ReqSpellCast`), a channel's when it ends.
-            if (!(spell.attributesEx & (channeled | selfChanneled)) && !autoRepeats(spell) && !isNextMeleeSwingSpell(*spell))
+            if (!(spell.attributesEx & (channeled | selfChanneled)) && !AutoRepeat.repeats(spell) && !isNextMeleeSwingSpell(*spell))
                 foreach (r; results)
                     if (r.miss == SpellMissInfo.none)
                         me.quests.rewardPlayerAndGroupAtCast(r.guid, spell.id);
@@ -3627,7 +3477,7 @@ package(dmangos.world):
             if (spell.attributes & cancelsAutoAttack)
             {
                 if (spell.casting.dmgClass == DamageClass.ranged)
-                    stopAutoRepeat();
+                    autoRepeat.stop();
                 me.melee.stop(false);
             }
             if (combo.spending)

@@ -359,9 +359,9 @@ unittest
     topUp(who);
     assert(w.castAt(who, 10199, target) == SpellCastResult.ok);
     w.now += 6400.msecs;
-    assert(!me.spells.spellIsReady(10199), "not yet at 6.4 sec");
+    assert(!me.spells.cooldowns.ready(10199), "not yet at 6.4 sec");
     w.now += 200.msecs;
-    assert(me.spells.spellIsReady(10199), "ready at 6.6 sec");
+    assert(me.spells.cooldowns.ready(10199), "ready at 6.6 sec");
 }
 
 /// Frost Channeling rank 3 (12519): Frostbolt rank 10 (10181) costs 15% less mana; Arcane Power (12042) 30% more.

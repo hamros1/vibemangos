@@ -615,9 +615,9 @@ unittest
         assert(r == SpellCastResult.ok, format!"Taunt: %s"(r));
     }
     w.now += 7900.msecs;
-    assert(!me.spells.spellIsReady(355), "Taunt not ready before 8 sec");
+    assert(!me.spells.cooldowns.ready(355), "Taunt not ready before 8 sec");
     w.now += 200.msecs;
-    assert(me.spells.spellIsReady(355), "Taunt ready at 8 sec, not 10");
+    assert(me.spells.cooldowns.ready(355), "Taunt ready at 8 sec, not 10");
     assert(w.cast_(who, 871) == SpellCastResult.ok);
     assert(me.state.auras.find(871).maxDuration == 15_000, "Shield Wall: 15 sec");
     w.now += 2.seconds;
@@ -1938,7 +1938,7 @@ unittest
     assert(me.state.auras.find(stealth).amount[1] == plain + 15, format!"%s, %s"(plain, me.state.auras.find(stealth).amount[1]));
     me.auras.removeAura(me.state.auras.find(stealth));
     w.now += 5100.msecs;
-    assert(me.spells.spellIsReady(stealth), "ready 5 sec after, not 10");
+    assert(me.spells.cooldowns.ready(stealth), "ready 5 sec after, not 10");
 
     // Improved Poisons.
     foreach (r, rank; [0u, 14117])

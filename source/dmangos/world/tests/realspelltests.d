@@ -2155,14 +2155,14 @@ unittest
         import std.format : format;
         assert(r == SpellCastResult.ok, format!"Ice Block refused: %s"(r));
     }
-    assert(!me.spells.spellIsReady(iceBlock), "Ice Block cooling down");
+    assert(!me.spells.cooldowns.ready(iceBlock), "Ice Block cooling down");
     // Out of the block (it stuns its mage: no Cold Snap inside it), past the global cooldown.
     if (auto aura = me.state.auras.find(iceBlock))
         me.auras.removeAura(aura);
     w.now += 2.seconds;
     mage.read();
     assert(w.cast_(mage, coldSnap) == SpellCastResult.ok);
-    assert(me.spells.spellIsReady(iceBlock), "Cold Snap made Ice Block ready");
+    assert(me.spells.cooldowns.ready(iceBlock), "Cold Snap made Ice Block ready");
     assert(mage.read().canFind!(p => p.opcode == Opcode.SMSG_CLEAR_COOLDOWN), "the client told");
 }
 
@@ -2177,7 +2177,7 @@ unittest
     auto me = mage.session.character;
     assert(w.cast_(mage, presenceOfMind) == SpellCastResult.ok);
     assert(me.state.auras.find(presenceOfMind) !is null, "its aura on");
-    assert(!me.spells.spellIsReady(presenceOfMind), "held while its aura lasts");
+    assert(!me.spells.cooldowns.ready(presenceOfMind), "held while its aura lasts");
     mage.read();
     w.now += 2.seconds;
     // Its charge spent by the next spell with a cast time: the aura goes, the cooldown starts.
@@ -2186,7 +2186,7 @@ unittest
     assert(w.castAt(mage, frostbolt, kobold) == SpellCastResult.ok);
     assert(me.state.auras.find(presenceOfMind) is null, "spent by Frostbolt");
     assert(mage.read().canFind!(p => p.opcode == Opcode.SMSG_COOLDOWN_EVENT), "the client's cooldown starts");
-    assert(!me.spells.spellIsReady(presenceOfMind));
+    assert(!me.spells.cooldowns.ready(presenceOfMind));
 }
 
 /// The first backpack slot holding item `entry`.
@@ -2366,11 +2366,11 @@ unittest
     assert(me.state.values.get!PLAYER_SELF_RES_SPELL == reincarnation, "offered");
     thrall.write(Opcode.CMSG_SELF_RES, null);
     assert(me.state.deathState == DeathState.alive, "back");
-    assert(!me.spells.spellIsReady(reincarnation), "its category's cooldown started");
+    assert(!me.spells.cooldowns.ready(reincarnation), "its category's cooldown started");
     w.now += 39 * 60.seconds;
-    assert(!me.spells.spellIsReady(reincarnation), "forty minutes with the talent");
+    assert(!me.spells.cooldowns.ready(reincarnation), "forty minutes with the talent");
     w.now += 2 * 60.seconds;
-    assert(me.spells.spellIsReady(reincarnation), "not the hour: the talent's rank 2 counts");
+    assert(me.spells.cooldowns.ready(reincarnation), "not the hour: the talent's rank 2 counts");
 }
 
 /**

@@ -2264,15 +2264,15 @@ unittest
 
     session.spells.castSpell(shot in context.worldData.spells.byId, SpellTargets(TargetFlags.unit, keeper.guid), false, 0);
     assert(keeper.values.health == 500, "not at once");
-    session.spells.updateAutoRepeat(100.msecs); // the wind-up starts
-    session.spells.updateAutoRepeat(600.msecs);
+    session.spells.autoRepeat.update(100.msecs); // the wind-up starts
+    session.spells.autoRepeat.update(600.msecs);
     assert(keeper.values.health == 490, "the first shot");
-    session.spells.updateAutoRepeat(1000.msecs);
+    session.spells.autoRepeat.update(1000.msecs);
     assert(keeper.values.health == 490, "not yet");
-    session.spells.updateAutoRepeat(1100.msecs);
+    session.spells.autoRepeat.update(1100.msecs);
     assert(keeper.values.health == 480, "the second, a weapon's time later");
     anduin.write(Opcode.CMSG_CANCEL_AUTO_REPEAT_SPELL, null);
-    session.spells.updateAutoRepeat(5000.msecs);
+    session.spells.autoRepeat.update(5000.msecs);
     assert(keeper.values.health == 480, "stopped");
 
     // An aura that procs on a ranged attack: each shot brings its bolt.
@@ -2293,8 +2293,8 @@ unittest
     }
     session.auras.add(makeAura(hawk in context.worldData.spells.byId, me.guid, 1, -1, Yes.positive, [0, 0, 0]));
     session.spells.castSpell(shot in context.worldData.spells.byId, SpellTargets(TargetFlags.unit, keeper.guid), false, 0);
-    session.spells.updateAutoRepeat(100.msecs);
-    session.spells.updateAutoRepeat(2100.msecs); // the weapon's time, which a restart does not cut short
+    session.spells.autoRepeat.update(100.msecs);
+    session.spells.autoRepeat.update(2100.msecs); // the weapon's time, which a restart does not cut short
     assert(keeper.values.health == 480 - 10 - 5, "the shot and its proc");
 }
 
@@ -2363,16 +2363,16 @@ unittest
     me.values.set!UNIT_FIELD_RANGEDATTACKTIME(2000u);
     const arrows = me.inventory.count(itemArrow);
     session.spells.castSpell(shot in context.worldData.spells.byId, SpellTargets(TargetFlags.unit, keeper.guid), false, 0);
-    session.spells.updateAutoRepeat(100.msecs);
-    session.spells.updateAutoRepeat(600.msecs);
+    session.spells.autoRepeat.update(100.msecs);
+    session.spells.autoRepeat.update(600.msecs);
     assert(me.inventory.count(itemArrow) == arrows - 1, "an arrow a shot");
 
     me.inventory.destroyCount(itemArrow, arrows - 1);
     rexxar.read();
-    session.spells.updateAutoRepeat(2100.msecs);
+    session.spells.autoRepeat.update(2100.msecs);
     assert(opcodesOf(rexxar.read()).canFind(Opcode.SMSG_CAST_RESULT), "no ammo");
     const health = keeper.values.health;
-    session.spells.updateAutoRepeat(5000.msecs);
+    session.spells.autoRepeat.update(5000.msecs);
     assert(keeper.values.health == health, "stopped");
 }
 
@@ -2419,14 +2419,14 @@ unittest
         return r.length >= 6 && r[4] == 2 ? r[5] : 0;
     }
 
-    session.spells.lockOutSchool(2, 4000);
+    session.spells.cooldowns.lockOutSchool(2, 4000);
     const shown = bodyOf(jaina.read(), Opcode.SMSG_SPELL_COOLDOWN);
     assert(shown.length == 8 + 8, "its fire spell, cooling down");
     assert(castReason(fire) == SpellCastResult.notReady, "fire locked out");
     assert(castReason(frost) != SpellCastResult.notReady, "frost not");
     now += 4001.msecs;
     assert(castReason(fire) != SpellCastResult.notReady, "the lockout over");
-    session.spells.lockOutSchool(6, 4000);
+    session.spells.cooldowns.lockOutSchool(6, 4000);
     jaina.read();
     now += 2000.msecs; // past the global cooldown
     assert(castReason(arcaneShot) != SpellCastResult.notReady, "Arcane Shot is not a spell an interrupt locks out");
@@ -2563,11 +2563,11 @@ unittest
     assert(me.values.get!PLAYER_SELF_RES_SPELL == reincarnation, "offered");
     thrall.write(Opcode.CMSG_SELF_RES, null);
     assert(me.deathState == DeathState.alive && me.inventory.count(ankh) == 1);
-    assert(!session.spells.spellIsReady(reincarnation), "its category's cooldown");
+    assert(!session.spells.cooldowns.ready(reincarnation), "its category's cooldown");
     now += 49.minutes;
-    assert(!session.spells.spellIsReady(reincarnation), "fifty minutes with the talent");
+    assert(!session.spells.cooldowns.ready(reincarnation), "fifty minutes with the talent");
     now += 2.minutes;
-    assert(session.spells.spellIsReady(reincarnation));
+    assert(session.spells.cooldowns.ready(reincarnation));
 }
 
 /**
@@ -2860,7 +2860,7 @@ unittest
     bool isNew;
     auto aura = me.auras.apply(makeAura(spell, me.guid, 10, -1, Yes.positive, [0, 0, 0]), me.values, isNew);
     now += 600.seconds;
-    assert(!mage.session.character.spells.spellIsReady(12043), "held while its aura lasts");
+    assert(!mage.session.character.spells.cooldowns.ready(12043), "held while its aura lasts");
     mage.read();
     mage.session.character.auras.removeAura(aura);
     bool told;
@@ -2868,9 +2868,9 @@ unittest
         told |= p.opcode == Opcode.SMSG_COOLDOWN_EVENT;
     assert(told, "the client's cooldown starts");
     now += 170.seconds;
-    assert(!mage.session.character.spells.spellIsReady(12043), "three minutes from the aura's end");
+    assert(!mage.session.character.spells.cooldowns.ready(12043), "three minutes from the aura's end");
     now += 11.seconds;
-    assert(mage.session.character.spells.spellIsReady(12043));
+    assert(mage.session.character.spells.cooldowns.ready(12043));
 }
 
 /// A talent's modifier tells the client its new total for each bit of its mask (`SMSG_SET_PCT_SPELL_MODIFIER`).

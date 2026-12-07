@@ -266,7 +266,7 @@ private long observe(ref RealWorld w, ref TestClient who, const ref ModClaim c)
         assert(r == SpellCastResult.ok, format!"%s: %s cast: %s"(c.name, c.spell, r));
         // Tenths of a second until it is ready again.
         long waited;
-        while (!me.spells.spellIsReady(c.spell) && waited < 72_000)
+        while (!me.spells.cooldowns.ready(c.spell) && waited < 72_000)
         {
             w.now += 100.msecs;
             ++waited;
@@ -488,11 +488,11 @@ unittest
             format!"%s: a crit: %s, not %s to %s half again"(spell, healed, range[0], range[1]));
         assert(me.state.auras.find(divineFavor) is null, "the favor spent");
         assert(back == spellOf(w, spell).casting.manaCost, format!"%s: Illumination: %s back"(spell, back));
-        assert(!me.spells.spellIsReady(divineFavor), "two minutes");
+        assert(!me.spells.cooldowns.ready(divineFavor), "two minutes");
         w.now += 112.seconds;
-        assert(!me.spells.spellIsReady(divineFavor));
+        assert(!me.spells.cooldowns.ready(divineFavor));
         w.now += 10.seconds;
-        assert(me.spells.spellIsReady(divineFavor));
+        assert(me.spells.cooldowns.ready(divineFavor));
         cast(void) mana;
     }
     // Illumination rank 1: a fifth of the crits.
@@ -1469,7 +1469,7 @@ unittest
             refresh(w, who);
             creatureOf(w, hogger).values.setHealth(creatureOf(w, hogger).values.maxHealth);
             assert(w.cast_(who, elementalMastery) == SpellCastResult.ok);
-            assert(!me.spells.spellIsReady(elementalMastery));
+            assert(!me.spells.cooldowns.ready(elementalMastery));
             w.now += 2.seconds;
             const mana = me.state.values.power(Power.mana);
             assert(w.castAt(who, lightningBolt, hogger) == SpellCastResult.ok);
@@ -1537,7 +1537,7 @@ unittest
         assert(w.cast_(who, healingWave) == SpellCastResult.ok);
         assert(spellLogs(who, Opcode.SMSG_SPELLHEALLOG).length == 1, "instant");
         assert(me.state.auras.find(16188) is null, "spent");
-        assert(!me.spells.spellIsReady(16188));
+        assert(!me.spells.cooldowns.ready(16188));
     }
     foreach (rank, talent; [29062u, 29064, 29065])
     {
@@ -1732,7 +1732,7 @@ unittest
             break;
     }
     assert(storm !is null && storm.charges == 2 && storm.amount[1] == 20 && storm.duration <= 12_000, storm is null ? "no storm" : format!"%s %s %s"(storm.charges, storm.amount, storm.duration));
-    assert(!me.spells.spellIsReady(17364));
+    assert(!me.spells.cooldowns.ready(17364));
     storm.duration = 120_000; // (its charges are what is tested here, not its 12 seconds)
     uint landed;
     foreach (bolt; 0 .. 8) // (a bolt may miss)

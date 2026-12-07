@@ -868,7 +868,7 @@ private struct Sweeper
                 if (s.miscValue[i] > 0 && !summonSeen[i])
                     summonSeen[i] = summonsObject(s.effect[i]) ? objectNear(map, placeBefore, s.miscValue[i])
                         : summonsCreature(s.effect[i]) && summoned(map, placeBefore, s.miscValue[i]);
-            coolingDown |= !me.spells.spellIsReady(sw.id);
+            coolingDown |= !me.spells.cooldowns.ready(sw.id);
             comboAdded |= me.spells.combo.points > comboBefore;
         }
 
@@ -1041,7 +1041,7 @@ private struct Sweeper
                     me.auras.removeAura(aura);
                     if (!hero.read().canFind!(p => p.opcode == Opcode.SMSG_COOLDOWN_EVENT))
                         problem("its aura gone, no SMSG_COOLDOWN_EVENT");
-                    if (me.spells.spellIsReady(sw.id))
+                    if (me.spells.cooldowns.ready(sw.id))
                         problem("its aura gone, no cooldown");
                 }
         }

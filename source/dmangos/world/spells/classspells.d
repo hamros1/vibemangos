@@ -1319,7 +1319,7 @@ final class ClassRules
                 continue;
             if (schoolMask && !(schoolMask & (1u << spell.casting.school)))
                 continue;
-            if ((spell.recoveryTime == 0 && spell.categoryRecoveryTime == 0) || me.spells.spellIsReady(id))
+            if ((spell.recoveryTime == 0 && spell.categoryRecoveryTime == 0) || me.spells.cooldowns.ready(id))
                 continue;
             me.spells.cooldowns.clear(id);
             ++ended;
@@ -2772,7 +2772,7 @@ final class ClassRules
         }
         if (!best)
             return ActionResult.failed;
-        if (resetCooldown && !me.spells.spellIsReady(best))
+        if (resetCooldown && !me.spells.cooldowns.ready(best))
             me.spells.cooldowns.clear(best);
         return castCustom(best, me.state.guid) == SpellCastResult.ok ? ActionResult.ok : ActionResult.notAllowed;
     }
