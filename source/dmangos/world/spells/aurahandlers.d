@@ -649,7 +649,7 @@ package(dmangos.world):
         me.state.auras.remove(aura, me.state.values);
         auraEffects(aura, false);
         if (aura.caster == me.state.guid)
-            me.spells.cooldownEvent(aura.spell); // Presence of Mind's cooldown starts now
+            me.spells.cooldowns.eventEnded(aura.spell); // Presence of Mind's cooldown starts now
         static if (isWotlk) // (still flying when the warning ran out: set down)
             if (expired && (aura.spell.id == restrictedFlightDalaran || aura.spell.id == restrictedFlightWintergrasp))
                 if (const down = env.worldData.spells.spell(parachute))
@@ -1372,7 +1372,7 @@ package(dmangos.world):
             // Its own Presence of Mind still on: the spell held in use again, its cooldown to start as it ends.
             enum uint cooldownOnEvent = 0x02000000; // SPELL_ATTR_COOLDOWN_ON_EVENT
             if (row.caster == me.state.guid && (spell.attributes & cooldownOnEvent))
-                me.spells.holdForCooldownEvent(spell);
+                me.spells.cooldowns.holdForEvent(spell);
         }
     }
 

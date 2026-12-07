@@ -156,7 +156,7 @@ Result handleCooldownCheatCommand(GmCall gm, Nullable!OnOff state)
     return (gm.toggleCheat(state, "No cooldowns", (Character c) => &c.gmSession.cooldownCheat,
         (Character c) {
             foreach (spell; c.state.spells)
-                c.spells.clearCooldownFor(spell);
+                c.spells.cooldowns.clear(spell);
         })) ? Result.done : Result.syntax;
 }
 

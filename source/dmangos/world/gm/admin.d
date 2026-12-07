@@ -777,7 +777,7 @@ Result handleClearCooldownsCommand(GmCall gm)
     if (classId >= classNames.length || classNames[classId].length == 0)
         return Result.done;
     foreach (line; treeLines[classId])
-        target.spells.clearCooldownsOnLine(line, guid);
+        target.spells.cooldowns.clearOnLine(line, guid);
     gm.info(format!"Cleared all %s cooldowns."(classNames[classId]));
     return Result.done;
 }

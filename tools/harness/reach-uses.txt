@@ -55,8 +55,9 @@ world/social/tradehandlers.d 11 actAtReplica deliver flushInventory itemUse logg
 world/spells/aurahandlers.d 27 battlefield classRules connection crowdControl death deliver dueling effects flushPlayerChanges gmActions map melee mounting moveOrders petAuras pets physicalClasses procs remoteSpells reputations scriptHooks send spells state surroundings talents unit
 world/spells/classspells.d 12 auras death flushPlayerChanges map melee petAuras pets physicalClasses scriptHooks spells state storeLoot
 world/spells/combopoints.d 4 auras deliver flushPlayerChanges state
+world/spells/cooldowns.d 6 connection deliver gmSession itemUse savedUnread state
 world/spells/crowdcontrol.d 8 auras castingSpell deliver map melee movement spells state
 world/spells/effecthandlers.d 14 auras death deliver flushPlayerChanges map melee movement pets pvp spells state taxi travel unit
 world/spells/physicalclasses.d 5 auras classRules map spells state
 world/spells/procs.d 6 auras classRules effects map spells state
-world/spells/spellhandlers.d 38 actAtOwner actAtReplica auras bags cancelPendingPlayerSpell classRules connection crowdControl death deliver dueling effects flushInventory flushPlayerChanges gmSession hasPendingPlayerSpell itemUse looting map melee mounting npcs objects petAuras pets physicalClasses professions pvp quests remoteAddress rituals savedUnread scriptHooks state taxi trading travel unit
+world/spells/spellhandlers.d 36 actAtOwner actAtReplica auras bags cancelPendingPlayerSpell classRules crowdControl death deliver dueling effects flushInventory flushPlayerChanges gmSession hasPendingPlayerSpell itemUse looting map melee mounting npcs objects petAuras pets physicalClasses professions pvp quests remoteAddress rituals scriptHooks state taxi trading travel unit

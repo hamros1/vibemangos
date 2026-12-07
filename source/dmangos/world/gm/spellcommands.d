@@ -77,7 +77,7 @@ Result handleListAurasCommand(GmCall gm)
 Result handleClearCooldownCommand(GmCall gm, uint spellId)
 {
     auto target = gm.target;
-    target.spells.clearCooldownFor(spellId);
+    target.spells.cooldowns.clear(spellId);
     gm.ok(format!"Cleared the cooldown of spell %s for %s."(spellId, target.state.name));
     return Result.done;
 }

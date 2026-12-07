@@ -267,7 +267,7 @@ final class ItemUse
         bool started;
         scope (exit)
             if (started)
-                me.spells.checkpointCooldowns(); // a gateway's player keeps it through a worker crash, as a cast's
+                me.spells.cooldowns.checkpoint(); // a gateway's player keeps it through a worker crash, as a cast's
         foreach (item; items)
         {
             if (item.proto is null || (item.proto.flags & noEquipCooldown) || !item.isEquipped)
@@ -281,16 +281,16 @@ final class ItemUse
                     continue;
                 // `Player::AddCooldown` with a forced duration: the spell's 30 s, its category's own time, and
                 // nothing if either is still running.
-                const running = (spell.id in me.spells.spellReadyAt && me.spells.spellReadyAt[spell.id] > now)
-                    || (spell.category && spell.category in me.spells.categoryReadyAt && me.spells.categoryReadyAt[spell.category] > now);
+                const running = (spell.id in me.spells.cooldowns.spellReadyAt && me.spells.cooldowns.spellReadyAt[spell.id] > now)
+                    || (spell.category && spell.category in me.spells.cooldowns.categoryReadyAt && me.spells.cooldowns.categoryReadyAt[spell.category] > now);
                 if (!running && !me.gmSession.cooldownCheat)
                 {
-                    me.spells.spellReadyAt[spell.id] = now + 30.seconds;
+                    me.spells.cooldowns.spellReadyAt[spell.id] = now + 30.seconds;
                     const categoryMs = spell.category ? spell.categoryRecoveryTime : 0;
                     if (categoryMs)
-                        me.spells.categoryReadyAt[spell.category] = now + (cast(long) categoryMs).msecs;
-                    me.spells.cooldownCategory[spell.id] = categoryMs ? spell.category : 0;
-                    me.spells.cooldownItem[spell.id] = 0;
+                        me.spells.cooldowns.categoryReadyAt[spell.category] = now + (cast(long) categoryMs).msecs;
+                    me.spells.cooldowns.categoryOf[spell.id] = categoryMs ? spell.category : 0;
+                    me.spells.cooldowns.itemOf[spell.id] = 0;
                     started = true;
                 }
                 me.deliver(itemCooldown(item.fullGuid, use.id));

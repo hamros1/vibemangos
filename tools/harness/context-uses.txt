@@ -70,4 +70,4 @@ world/spells/effects.d 8 clientData onlinePlayer remoteSpells scriptedEvent star
 world/spells/persistentareas.d 7 canWrite clientData cluster nextGameplaySequence nextTemporaryCounter node worldData
 world/spells/remotespells.d 15 applyTargetSpellScript cluster existingMap fleet groups killShareArrived objectScripts onlinePlayer remoteKillRecipient remotePlayers remoteSpells scripts spellScriptTargets summonCreature summonWildGameObject
 world/spells/spawning.d 5 clientData groups placeWildGameObject summonCreature worldData
-world/spells/spellhandlers.d 5 playerRelay settleWrites spellScriptTargets summonCreature summonWildGameObject
+world/spells/spellhandlers.d 4 playerRelay spellScriptTargets summonCreature summonWildGameObject | wiring settleWrites

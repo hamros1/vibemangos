@@ -1307,9 +1307,9 @@ final class ClassRules
     {
         // The spells cooling down by their own time or their category's (Ice Block has only a category's).
         bool[uint] cooling;
-        foreach (id; me.spells.spellReadyAt.keys)
+        foreach (id; me.spells.cooldowns.spellReadyAt.keys)
             cooling[id] = true;
-        foreach (id; me.spells.cooldownCategory.keys)
+        foreach (id; me.spells.cooldowns.categoryOf.keys)
             cooling[id] = true;
         uint ended;
         foreach (id; cooling.keys)
@@ -1321,7 +1321,7 @@ final class ClassRules
                 continue;
             if ((spell.recoveryTime == 0 && spell.categoryRecoveryTime == 0) || me.spells.spellIsReady(id))
                 continue;
-            me.spells.clearCooldownFor(id);
+            me.spells.cooldowns.clear(id);
             ++ended;
         }
         return ended;
@@ -2773,7 +2773,7 @@ final class ClassRules
         if (!best)
             return ActionResult.failed;
         if (resetCooldown && !me.spells.spellIsReady(best))
-            me.spells.clearCooldownFor(best);
+            me.spells.cooldowns.clear(best);
         return castCustom(best, me.state.guid) == SpellCastResult.ok ? ActionResult.ok : ActionResult.notAllowed;
     }
 

@@ -185,7 +185,7 @@ unittest
     const packets = opcodesOf(caster.read());
     assert(packets.count(Opcode.SMSG_SPELLNONMELEEDAMAGELOG) == 2 && packets.count(Opcode.SMSG_SPELLLOGMISS) == 1);
     assert(packets.count(Opcode.SMSG_PVP_CREDIT) == 1, "remote kill attribution is credited once");
-    assert(caster.session.character.spells.initialCooldowns().length == 1);
+    assert(caster.session.character.spells.cooldowns.running().length == 1);
     caster.write(Opcode.CMSG_CAST_SPELL, request.data);
     assert(bodyOf(caster.read(), Opcode.SMSG_CAST_RESULT) == castResultPacket(blast, SpellCastResult.notReady).body_);
     assert(mage.values.power(Power.mana) == mana - cost && requests.length == 5);
@@ -915,7 +915,7 @@ unittest
     assert(opcodesOf(logged).count(Opcode.SMSG_SPELLHEALLOG) == 1);
     assert(bodyOf(logged, Opcode.SMSG_SPELLHEALLOG) == healLog(9, 7, heal, 15, false).body_);
     assert(caster.session.character.pvp.isPvP, "helping a flagged member flags the caster only after the heal lands");
-    const cooldowns = caster.session.character.spells.initialCooldowns();
+    const cooldowns = caster.session.character.spells.cooldowns.running();
     assert(cooldowns.length == 1 && cooldowns[0].spell == heal);
     caster.write(Opcode.CMSG_CAST_SPELL, request.data);
     assert(bodyOf(caster.read(), Opcode.SMSG_CAST_RESULT) == castResultPacket(heal, SpellCastResult.notReady).body_);
@@ -1165,7 +1165,7 @@ unittest
         if (slow !is null)
             assert(!slow.positive && slow.amount[0] == -30);
         assert(relay.remote.state.values.power(Power.mana) == (succeeded ? mana - cost : mana));
-        const cooldowns = relay.remote.character.spells.initialCooldowns();
+        const cooldowns = relay.remote.character.spells.cooldowns.running();
         assert(cooldowns.length == (succeeded ? 1 : 0));
         if (succeeded)
         {
@@ -3103,9 +3103,9 @@ unittest
     auto me = client.session.character;
     assert(!me.connection.gatewayHome.node, "connected straight to this worker");
 
-    me.spells.startCooldown(context.worldData.spells.spell(quick));
+    me.spells.cooldowns.start(context.worldData.spells.spell(quick));
     assert(!db.loadCooldowns(7).length, "a short cooldown waits for the periodic save");
-    me.spells.startCooldown(context.worldData.spells.spell(transmute));
+    me.spells.cooldowns.start(context.worldData.spells.spell(transmute));
     const saved = db.loadCooldowns(7);
     assert(saved.length == 2, "the long one is saved at once, with what else runs");
     foreach (row; saved)

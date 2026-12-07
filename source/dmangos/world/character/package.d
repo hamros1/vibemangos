@@ -804,7 +804,7 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant
         import core.time : minutes;
 
         if (state !is null)
-            spells.clearCooldownsUpTo(15.minutes);
+            spells.cooldowns.clearUpTo(15.minutes);
     }
 
     /// A spell its battleground casts on it (a quest's credit).

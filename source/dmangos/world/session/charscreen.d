@@ -613,7 +613,7 @@ mixin template CharacterLogin()
                 dungeons.instances.get(instanceId, dungeons.InstanceState.init).heroic ? 1 : 0));
         ServerInitialSpells known;
         known.spells = state.spells.map!(id => InitialSpell(cast(typeof(InitialSpell.spell)) id)).array; // (3.3.5a: 32 bits)
-        known.cooldowns = spells.initialCooldowns();
+        known.cooldowns = spells.cooldowns.running();
         send(known);
         static if (imported!"dmangos.clientversion".isTbc)
             deliver(imported!"dmangos.protocol.login".unlearnSpells());

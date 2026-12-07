@@ -551,7 +551,7 @@ package(dmangos.world):
             if (reagent > 0 && spell.casting.reagentCount[i])
                 me.state.inventory.destroyCount(reagent, spell.casting.reagentCount[i]);
         me.flushInventory();
-        me.spells.startCooldown(spell);
+        me.spells.cooldowns.start(spell);
         // Its effect at once: the dead cannot cast, and the spell is nothing but the way back.
         import std.random : uniform01;
         import dmangos.world.spells.casting : effectValue;

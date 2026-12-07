@@ -35,6 +35,7 @@ import dmangos.world.data.clientdata : isContinentMap;
 import dmangos.world.objects.updatefields : shapeshiftFormByte, shapeshiftFormField;
 import dmangos.world.spells.auras : noSlot;
 import dmangos.world.spells.combopoints : ComboPoints;
+import dmangos.world.spells.cooldowns : SpellCooldowns;
 import dmangos.world.spells.casting : rangeFlags;
 import dmangos.world.spells.effects : SpellCast;
 
@@ -90,6 +91,7 @@ final class Spells
     {
         this.me = me;
         this.combo = new ComboPoints(me);
+        this.cooldowns = new SpellCooldowns(me, this, env, &context.settleWrites);
         this.cluster = cluster;
         this.context = context;
         this.deadCreatures = deadCreatures;
@@ -253,10 +255,6 @@ package(dmangos.world):
     package(dmangos.world) ulong channelTarget;             // ... at whom
     package(dmangos.world) int channelTimer;                // ... for so many more milliseconds
     package(dmangos.world) Casting nextSwing;               // the spell waiting for the next main-hand swing, if any
-    package(dmangos.world) MonoTime[uint] spellReadyAt;     // when each spell's cooldown ends
-    package(dmangos.world) MonoTime[uint] categoryReadyAt;  // ... and by category
-    package(dmangos.world) uint[uint] cooldownCategory;     // spell -> the category its cooldown started (to save and show it)
-    package(dmangos.world) uint[uint] cooldownItem;         // spell -> the item it was cast from
     MonoTime gcdReadyAt;             // when category 133's global cooldown ends
     /// 2.4.3: the client's number for its latest cast (`CMSG_CAST_SPELL`, `CMSG_USE_ITEM`), echoed in the result.
     package(dmangos.world) ubyte castCount;
@@ -863,12 +861,12 @@ package(dmangos.world):
     package(dmangos.world) bool spellIsReady(uint spell)
     {
         const now = env.now();
-        if (auto at = spell in spellReadyAt)
+        if (auto at = spell in cooldowns.spellReadyAt)
             if (now < *at)
                 return false;
         if (const info = env.worldData.spells.spell(spell))
             if (info.category)
-                if (auto at = info.category in categoryReadyAt)
+                if (auto at = info.category in cooldowns.categoryReadyAt)
                     if (now < *at)
                         return false;
         return true;
@@ -895,14 +893,6 @@ package(dmangos.world):
                 if (s.casting.school == school && !s.isPassive)
                     locked ~= SpellLockout(id, cast(uint) ms);
         me.deliver(spellCooldown(me.state.guid, locked));
-    }
-
-    /// The cooldowns of `spell`, not cast from an item, start now: its own and its category's (Reincarnation has
-    /// only its category's hour), with the talents' (Improved Reincarnation).
-    package(dmangos.world) void startCooldown(const(SpellInfo)* spell)
-    {
-        if (startCooldown(spell, 0, env.now()))
-            checkpointCooldowns();
     }
 
     /// An auto-repeating spell (`SPELL_ATTR_EX2_AUTOREPEAT_FLAG`) cast by the client.
@@ -2720,13 +2710,13 @@ package(dmangos.world):
             if (generic.active)
                 return SpellCastResult.spellInProgress;
             if (!me.gmSession.cooldownCheat)
-                if (const at = spell.id in spellReadyAt)
+                if (const at = spell.id in cooldowns.spellReadyAt)
                     if (*at > now)
                         return SpellCastResult.notReady;
             // The category of a cast from an item is the item's if it names one (a Swiftness Potion's is the
             // healing potions' 4, though its spell has none: `Player::IsSpellReady` with the item).
             if (const category = me.itemUse.cooldownCategoryOf(spell, itemEntry))
-                if (const at = category in categoryReadyAt)
+                if (const at = category in cooldowns.categoryReadyAt)
                     if (*at > now && !me.gmSession.cooldownCheat)
                         return SpellCastResult.notReady;
             if (spell.casting.startRecoveryCategory == 133 && gcdReadyAt > now && !me.gmSession.cooldownCheat)
@@ -3335,11 +3325,11 @@ package(dmangos.world):
             enum uint cooldownOnEvent = 0x02000000;
             if (spell.attributes & cooldownOnEvent && !me.gmSession.cooldownCheat)
             {
-                eventCooldowns[spell.id] = c.castItemEntry;
-                spellReadyAt[spell.id] = MonoTime.max;
+                cooldowns.heldForEvent[spell.id] = c.castItemEntry;
+                cooldowns.spellReadyAt[spell.id] = MonoTime.max;
             }
             else
-                cooldownStarted = startCooldown(spell, c.castItemEntry, now);
+                cooldownStarted = cooldowns.start(spell, c.castItemEntry, now);
             // The power and reagents taken, and an item used up (`spellcharges` -1: one use).
             if (c.castItemEntry == 0)
             {
@@ -3727,7 +3717,7 @@ package(dmangos.world):
                 if (!(spell.attributesEx2 & notAnAction))
                     me.auras.interruptOnCast(AuraInterrupt.actionLate, spell); // what a cast ends as it completes
                 if (cooldownStarted)
-                    checkpointCooldowns();
+                    cooldowns.checkpoint();
             }
             if (!c.triggered)
                 deliverCastResult(spell.id, SpellCastResult.ok);
@@ -4266,131 +4256,6 @@ package(dmangos.world):
         }
     }
 
-    /// The cooldowns still running, saved, with when they end (Unix time).
-    package(dmangos.world) void saveCooldowns()
-    {
-        import dmangos.world.data.database : CooldownRecord;
-
-        const now = env.now(), unixNow = env.unixTime;
-        CooldownRecord[] rows;
-        foreach (spellId, category; cooldownCategory)
-        {
-            if (spellId in eventCooldowns)
-                continue;
-            CooldownRecord r;
-            r.spell = spellId;
-            r.item = cooldownItem.get(spellId, 0);
-            if (const at = spellId in spellReadyAt)
-                if (*at > now)
-                    r.spellExpires = unixNow + (*at - now).total!"seconds" + 1;
-            if (category)
-                if (const at = category in categoryReadyAt)
-                    if (*at > now)
-                    {
-                        r.category = category;
-                        r.categoryExpires = unixNow + (*at - now).total!"seconds" + 1;
-                    }
-            if (r.spellExpires || r.categoryExpires)
-                rows ~= r;
-        }
-        env.worldDatabase.saveCooldowns(me.state.lowGuid, rows);
-    }
-
-    /// The saved cooldowns that have not ended yet, loaded.
-    package(dmangos.world) void loadCooldowns()
-    {
-        const now = env.now(), unixNow = env.unixTime;
-        foreach (r; env.worldDatabase.loadCooldowns(me.state.lowGuid))
-        {
-            if (r.spellExpires > unixNow)
-                spellReadyAt[r.spell] = now + (r.spellExpires - unixNow).seconds;
-            if (r.category && r.categoryExpires > unixNow)
-                categoryReadyAt[r.category] = now + (r.categoryExpires - unixNow).seconds;
-            if (r.spellExpires > unixNow || (r.category && r.categoryExpires > unixNow))
-            {
-                cooldownCategory[r.spell] = r.categoryExpires > unixNow ? r.category : 0;
-                cooldownItem[r.spell] = r.item;
-            }
-        }
-    }
-
-    /// The cooldowns running, as `SMSG_INITIAL_SPELLS` lists them.
-    package(dmangos.world) InitialCooldown[] initialCooldowns()
-    {
-        const now = env.now();
-        InitialCooldown[] list;
-        foreach (spellId, category; cooldownCategory)
-        {
-            const spellLeft = spellId in spellReadyAt ? spellReadyAt[spellId] - now : Duration.zero;
-            const categoryLeft = category && category in categoryReadyAt ? categoryReadyAt[category] - now
-                : Duration.zero;
-            if (spellLeft <= Duration.zero && categoryLeft <= Duration.zero)
-                continue;
-            InitialCooldown entry;
-            entry.spell = cast(ushort) spellId;
-            entry.item = cast(ushort) cooldownItem.get(spellId, 0);
-            entry.category = cast(ushort) category;
-            // In the initial spell list a category's cooldown is in the second number, the spell's in the first.
-            if (categoryLeft > Duration.zero)
-                entry.categoryMs = cast(uint) categoryLeft.total!"msecs";
-            else
-                entry.spellMs = cast(uint) spellLeft.total!"msecs";
-            list ~= entry;
-        }
-        // Held in use until an aura ends (CMaNGOS's permanent cooldown: 1, and the category's high bit).
-        foreach (spellId, item; eventCooldowns)
-        {
-            InitialCooldown entry;
-            entry.spell = cast(ushort) spellId;
-            entry.item = cast(ushort) item;
-            if (const info = env.worldData.spells.spell(spellId))
-                entry.category = cast(ushort) me.itemUse.cooldownCategoryOf(info, item);
-            entry.spellMs = 1;
-            entry.categoryMs = 0x80000000;
-            list ~= entry;
-        }
-        return list;
-    }
-
-    /// A spell's cooldown cleared: `SMSG_CLEAR_COOLDOWN`, and the spell ready again.
-    package(dmangos.world) void clearCooldownFor(uint spell)
-    {
-        bool changed = spellReadyAt.remove(spell);
-        // The category it started (an item's own, as a potion's), else the spell's.
-        if (const category = cooldownCategory.get(spell, 0))
-            changed |= categoryReadyAt.remove(category);
-        if (const info = env.worldData.spells.spell(spell))
-            if (info.category)
-                changed |= categoryReadyAt.remove(info.category);
-        if (changed)
-            checkpointCooldowns();
-        me.deliver(clearCooldown(spell, me.state.guid));
-    }
-
-    /// The cooldowns of spells whose own cooldown and category's are both at most `longest` cleared (2.4.3's arena entry:
-    /// 15 minutes).
-    package(dmangos.world) void clearCooldownsUpTo(Duration longest)
-    {
-        const ms = longest.total!"msecs";
-        foreach (spell; spellReadyAt.keys)
-            if (const info = env.worldData.spells.spell(spell))
-                if (info.recoveryTime <= ms && info.categoryRecoveryTime <= ms)
-                    clearCooldownFor(spell);
-    }
-
-    /// Clears the cooldowns of the spells known of a skill line, but `calledFrom`.
-    package(dmangos.world) void clearCooldownsOnLine(uint skillLine, uint calledFrom)
-    {
-        foreach (spell; me.state.spells.dup)
-        {
-            if (spell == calledFrom)
-                continue;
-            const abilities = env.clientData.abilitiesForSpell(spell);
-            if (abilities.length && abilities[0].skillId == skillLine)
-                clearCooldownFor(spell);
-        }
-    }
-
     /// A duration with the modifiers (an aura's that lasts until cancelled stays so).
     package(dmangos.world) int modDuration(const(SpellInfo)* spell, int ms)
     {
@@ -4416,92 +4281,11 @@ package(dmangos.world):
         return 1;
     }
 
-    /// The cooldowns of a cast of `spell` (from the item `itemEntry`, 0: none) start at `now`: the item's, else the spell's.
-    package(dmangos.world) bool startCooldown(const(SpellInfo)* spell, uint itemEntry, MonoTime now)
-    {
-        int recovery = spell.recoveryTime, categoryRecovery = spell.categoryRecoveryTime;
-        const category = me.itemUse.cooldownCategoryOf(spell, itemEntry);
-        if (itemEntry)
-            if (const proto = itemEntry in env.worldData.items)
-                foreach (i, ref use; proto.details.spells)
-                    if (use.id == spell.id)
-                    {
-                        if (use.cooldown >= 0)
-                            recovery = use.cooldown;
-                        if (use.categoryCooldown >= 0)
-                            categoryRecovery = use.categoryCooldown;
-                        break;
-                    }
-        recovery = spellMod(SpellModOp.cooldown, spell, recovery);
-        categoryRecovery = spellMod(SpellModOp.cooldown, spell, categoryRecovery);
-        if (me.gmSession.cooldownCheat || (recovery <= 0 && (!category || categoryRecovery <= 0)))
-            return false;
-        if (recovery > 0)
-            spellReadyAt[spell.id] = now + recovery.msecs;
-        if (category && categoryRecovery > 0)
-            categoryReadyAt[category] = now + categoryRecovery.msecs;
-        cooldownCategory[spell.id] = category && categoryRecovery > 0 ? category : 0;
-        cooldownItem[spell.id] = itemEntry;
-        longestStarted = max(recovery, category ? categoryRecovery : 0);
-        return true;
-    }
-
-    /// The longest cooldown, in milliseconds, the last `startCooldown` started.
-    private int longestStarted;
-
-    /// A cooldown at least this long is saved as it starts, for every player (`checkpointCooldowns`).
-    enum int savedCooldownMs = 60_000;
-
-    /**
-     * Saves the cooldowns now. A gateway's player's are saved at every change, and settled: its worker can be lost
-     * while the client stays. Any other player's are saved when a long cooldown starts (a transmute's day, a
-     * hearthstone's hour), queued right after what the cast wrote (its reagents, its item): a crash before the next
-     * periodic save does not hand the cooldown back while what it made stays.
-     */
-    package(dmangos.world) void checkpointCooldowns()
-    {
-        if (!env.canWrite() || me.savedUnread)
-            return;
-        if (me.connection.gatewayHome.node)
-        {
-            saveCooldowns();
-            context.settleWrites();
-        }
-        else if (longestStarted >= savedCooldownMs)
-            saveCooldowns();
-        longestStarted = 0;
-    }
-
     /// The combo points this player has built (`dmangos.world.spells.combopoints`).
     package(dmangos.world) ComboPoints combo;
+    /// The cooldowns running and saved (`dmangos.world.spells.cooldowns`).
+    package(dmangos.world) SpellCooldowns cooldowns;
 
-    /// `spell` held in use until its aura ends (`cooldownEvent`), as after a login with the aura on.
-    package void holdForCooldownEvent(const(SpellInfo)* spell)
-    {
-        if (spell.id !in eventCooldowns)
-            eventCooldowns[spell.id] = 0;
-        spellReadyAt[spell.id] = MonoTime.max;
-    }
-
-    /// The spells whose cooldown waits for their aura to end, with the item each was cast from.
-    private uint[uint] eventCooldowns;
-
-    /**
-     * The aura of a spell whose cooldown starts on an event ended: its cooldown starts now, and the client's
-     * (`SMSG_COOLDOWN_EVENT`, CMaNGOS's `SendCooldownEvent`).
-     */
-    package void cooldownEvent(const(SpellInfo)* spell)
-    {
-        const item = spell.id in eventCooldowns;
-        if (item is null)
-            return;
-        const itemEntry = *item;
-        eventCooldowns.remove(spell.id);
-        spellReadyAt.remove(spell.id);
-        if (startCooldown(spell, itemEntry, env.now()))
-            checkpointCooldowns();
-        me.deliver(imported!"dmangos.protocol.spell".cooldownEvent(spell.id, me.state.guid));
-    }
 
     /**
      * The threat `spell_threat` gives `spell` beyond its damage (CMaNGOS's `Spell::HandleThreatSpells`): its flat
