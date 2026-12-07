@@ -32,6 +32,8 @@
  */
 module dmangos.world.character.playercreate;
 
+import std.typecons : Flag, No, Yes;
+
 import std.algorithm.comparison : max;
 import std.algorithm.mutation : remove;
 import std.algorithm.searching : canFind;
@@ -482,13 +484,15 @@ final class CharacterBuilder : InventoryOwner
         // _LoadSpells
         foreach (saved; savedSpells)
             if (client.talentSpellPos(saved.spell) !is null)
-                addSpell(saved.spell, saved.active, false, false, saved.disabled);
+                addSpell(saved.spell, saved.active ? Yes.active : No.active, No.learning, No.dependent,
+                    saved.disabled ? Yes.disabled : No.disabled);
         foreach (id; skillOrder.dup)
             if (const skill = id in skills)
                 updateSkillTrainedSpells(id, skill.value);
         foreach (saved; savedSpells)
             if (client.talentSpellPos(saved.spell) is null)
-                addSpell(saved.spell, saved.active, false, false, saved.disabled);
+                addSpell(saved.spell, saved.active ? Yes.active : No.active, No.learning, No.dependent,
+                    saved.disabled ? Yes.disabled : No.disabled);
 
         learnDefaultSpells(*info);
         result = abilities();
@@ -504,7 +508,7 @@ final class CharacterBuilder : InventoryOwner
     {
         loading = false;
         inWorld = true;
-        learnSpell(id, false);
+        learnSpell(id, No.dependent);
 
         LearnResult result;
         result.abilities = abilities();
@@ -633,21 +637,21 @@ private:
     void learnDefaultSpells(const ref PlayerInfo info)
     {
         foreach (spell; info.spells)
-            addSpell(spell, true, true, true, false);
+            addSpell(spell, Yes.active, Yes.learning, Yes.dependent, No.disabled);
     }
 
-    void learnSpell(uint id, bool dependent)
+    void learnSpell(uint id, Flag!"dependent" dependent)
     {
         const existing = id in spells;
         const disabled = existing ? existing.disabled : false;
         const active = disabled ? existing.active : true;
-        if (addSpell(id, active, true, dependent, false) && inWorld)
+        if (addSpell(id, active ? Yes.active : No.active, Yes.learning, dependent, No.disabled) && inWorld)
             events ~= LearnEvent(LearnEvent.Kind.learned, id);
         if (disabled)
             foreach (next; world.spells.nextInChain(id))
                 if (auto spell = next in spells)
                     if (spell.disabled)
-                        learnSpell(next, false);
+                        learnSpell(next, No.dependent);
     }
 
     /// The next rank of a spell in the spell book, 0 if none.
@@ -709,7 +713,7 @@ private:
             switch (spell.effect[i])
             {
             case SpellEffect.learnSpell:
-                learnSpell(spell.triggerSpell[i], false);
+                learnSpell(spell.triggerSpell[i], No.dependent);
                 break;
             case SpellEffect.skillStep:
                 const step = spell.simpleValue(i);
@@ -725,7 +729,16 @@ private:
         }
     }
 
-    bool addSpell(uint id, bool active, bool learning, bool dependent, bool disabled)
+    /**
+     * Adds spell `id` to the spell book, or changes how it is held. True if it is usable now and did not replace a
+     * lower rank: then the caller tells the client of a new spell.
+     * - `active`: shown and castable (a lower rank whose next rank is known is held inactive);
+     * - `learning`: learned now, so saved as new (not loaded with the character);
+     * - `dependent`: learned through another spell or a skill, and forgotten with it;
+     * - `disabled`: held but not usable.
+     */
+    bool addSpell(uint id, Flag!"active" active, Flag!"learning" learning, Flag!"dependent" dependent,
+        Flag!"disabled" disabled)
     {
         const spell = world.spells.spell(id);
         if (spell is null)
@@ -747,7 +760,7 @@ private:
             bool dependentSet;
             if (const nextId = spellBookSuccessor(id))
                 if (hasSpell(nextId))
-                    active = false;
+                    active = No.active;
 
             if (existing.state != SpellState.removed && existing.active == active && existing.dependent == dependent
                 && existing.disabled == disabled)
@@ -822,7 +835,7 @@ private:
                     }
                 }
                 if (!talent)
-                    addSpell(prev, active, true, true, disabled);
+                    addSpell(prev, active, Yes.learning, Yes.dependent, disabled);
             }
 
             auto created = PlayerSpell(state, active, dependent, disabled);
@@ -882,9 +895,9 @@ private:
             if (!node.autoLearned)
             {
                 if (inWorld && node.active)
-                    learnSpell(node.spell, true); // told, as a spell learned in the world
+                    learnSpell(node.spell, Yes.dependent); // told, as a spell learned in the world
                 else
-                    addSpell(node.spell, node.active, true, true, false);
+                    addSpell(node.spell, node.active ? Yes.active : No.active, Yes.learning, Yes.dependent, No.disabled);
             }
 
         return active && !disabled && !supercededOld;
@@ -1093,13 +1106,13 @@ private:
                 if (const training = world.spells.learnedSkill(ability.spellId))
                     if (training.skill == id && training.effect == SpellEffect.skill && training.step < step
                         && !hasSpell(ability.spellId))
-                        addSpell(ability.spellId, true, true, true, false);
+                        addSpell(ability.spellId, Yes.active, Yes.learning, Yes.dependent, No.disabled);
                 continue;
             }
             if (currentValue < ability.reqSkillValue)
                 removeSpell(ability.spellId);
             else
-                addSpell(ability.spellId, true, true, true, false);
+                addSpell(ability.spellId, Yes.active, Yes.learning, Yes.dependent, No.disabled);
         }
     }
 

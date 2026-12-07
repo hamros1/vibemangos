@@ -96,7 +96,7 @@ world/character/mounting.d 1
 world/character/moveorders.d 11
 world/character/package.d 1
 world/character/player.d 1
-world/character/playercreate.d 31
+world/character/playercreate.d 4
 world/character/professions.d 6
 world/character/questhandlers.d 42
 world/character/reputation.d 9
