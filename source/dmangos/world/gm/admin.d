@@ -1016,7 +1016,7 @@ Result handleWhisperBlockCommand(GmCall gm)
 /// The guid and name of the player named `name`, on this node or another; false after "Player not found.".
 bool findPlayerAnywhere(GmCall gm, string name, out ulong guid, out string found)
 {
-    if (auto online = gm.self.players.onlinePlayer(name))
+    if (auto online = gm.onlinePlayer(name))
     {
         guid = online.state.guid;
         found = online.state.name;
@@ -1118,7 +1118,7 @@ Result handleAddItemSetCommand(GmCall gm, WorldData worldData, uint setId = 0)
     foreach (entry; entries)
         if (target.gmActions.giveItem(entry, 1) == 0)
         {
-            gm.self.sendNotification("No free slots left!");
+            gm.notify("No free slots left!");
             return Result.done;
         }
     gm.ok(format!"Added set to inventory complete. Time: %u ms"(msecsSince(started)));

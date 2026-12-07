@@ -226,7 +226,7 @@ Result handleThreatListCommand(GmCall gm)
     foreach (who, amount; target.ai.threatList)
         if (amount && gm.map.find(who) !is null)
             text ~= format!"guid: %s | threat: %s| threat after mod: %s\n"(who, amount, amount);
-    gm.self.sendMultilineMessage(text);
+    gm.sayLines(text);
     return Result.done;
 }
 
@@ -541,7 +541,7 @@ Result handleRecallListCommand(GmCall gm)
         if (i % 5 == 4)
             text ~= "\n";
     }
-    gm.self.sendMultilineMessage(text);
+    gm.sayLines(text);
     return Result.done;
 }
 

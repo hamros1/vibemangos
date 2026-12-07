@@ -71,7 +71,7 @@ bool findTicket(GmCall gm, uint id, out TicketRecord ticket, bool closedToo = fa
 /// The online session of the ticket's author; null if offline.
 Character ticketAuthor(GmCall gm, const ref TicketRecord ticket)
 {
-    return gm.self.players.onlinePlayer(cast(ulong) ticket.player);
+    return gm.onlinePlayer(cast(ulong) ticket.player);
 }
 
 /// `.gmTicket list`: every open ticket, a line each, to this GM.

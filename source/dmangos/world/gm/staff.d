@@ -175,7 +175,7 @@ Result handleAddInvItemCommand(GmCall gm, WorldData worldData, uint itemId, uint
     // Gives `count`, in as many stacks as it takes, not one stack capped at the item's maximum.
     if (target.gmActions.giveItem(itemId, count == 0 ? 1 : count) == 0)
     {
-        gm.self.sendNotification("No free slots were found in your inventory!");
+        gm.notify("No free slots were found in your inventory!");
         return Result.done;
     }
     gm.ok(format!"Adding item %s (id: %d) to %s's inventory."(gm.itemLink(itemId), itemId,

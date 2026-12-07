@@ -379,6 +379,30 @@ final class GmCall
         return typedBy.env.node;
     }
 
+    /// The player on this node with this guid (or name, any case); null if there is none here.
+    Character onlinePlayer(ulong guid)
+    {
+        return typedBy.players.onlinePlayer(guid);
+    }
+
+    /// ditto
+    Character onlinePlayer(string name)
+    {
+        return typedBy.players.onlinePlayer(name);
+    }
+
+    /// `text` to the player who typed the command, a plain line of chat per line of it.
+    void sayLines(string text)
+    {
+        typedBy.sendMultilineMessage(text);
+    }
+
+    /// `text` in the middle of the screen of the player who typed the command.
+    void notify(string text)
+    {
+        typedBy.sendNotification(text);
+    }
+
     /// The zone the player who typed the command is in.
     @property uint zone()
     {
