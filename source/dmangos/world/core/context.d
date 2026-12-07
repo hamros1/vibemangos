@@ -1073,8 +1073,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     /// Character creation settings from the configuration.
     @property CreationSettings creationSettings() const
     {
-        return CreationSettings(config.startPlayerLevel, config.startGmLevel, config.startPlayerMoney,
-            config.maxPrimaryTradeSkill, config.tradeSkillGmIgnoreMaxPrimary);
+        return CreationSettings.of(config);
     }
 
     /// Character deletion settings from the configuration.

@@ -54,6 +54,7 @@ import dmangos.world.spells;
 import dmangos.world.character.stats : healthBonusFromStamina, manaBonusFromIntellect;
 import dmangos.world.objects.updatefields : maxPlayerSkills, TypeId;
 import dmangos.world.data.worlddata;
+import dmangos.world.core.config : WorldConfig;
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -102,6 +103,26 @@ struct CreationSettings
     uint startPlayerMoney = 0;          /// `start_player_money`
     uint maxPrimaryTradeSkill = 2;      /// `max_primary_trade_skill`
     uint gmIgnoreMaxPrimarySkills = 4;  /// the account level from which the limit is 10
+
+    /// The settings the configuration gives.
+    static CreationSettings of(const ref WorldConfig config) pure nothrow @nogc @safe
+    {
+        return CreationSettings(config.startPlayerLevel, config.startGmLevel, config.startPlayerMoney,
+            config.maxPrimaryTradeSkill, config.tradeSkillGmIgnoreMaxPrimary);
+    }
+}
+
+/**
+ * Whether spell `id` is the first rank of a primary profession: its second effect teaches a skill line of the
+ * profession category, and it is rank 1. Learning one takes a free profession slot; forgetting it gives one back.
+ */
+bool isPrimaryProfessionFirstRank(const WorldData world, const ClientData client, uint id)
+{
+    const spell = world.spells.spell(id);
+    if (spell is null || spell.effect[1] != SpellEffect.skill)
+        return false;
+    const skillLine = client.skillLines.lookup(cast(uint) spell.miscValue[1]);
+    return skillLine !is null && skillLine.categoryId == SkillCategory.profession && world.spells.rank(id) == 1;
 }
 
 /// One item of a new character, as `item_instance` and `character_inventory` store it.
@@ -876,7 +897,7 @@ private:
                 return false;
         }
 
-        if (freePrimaryProfessions && isPrimaryProfessionFirstRank(id))
+        if (freePrimaryProfessions && .isPrimaryProfessionFirstRank(world, client, id))
             --freePrimaryProfessions;
 
         if (talentPos !is null && spell.hasEffect(SpellEffect.learnSpell))
@@ -901,16 +922,6 @@ private:
             }
 
         return active && !disabled && !supercededOld;
-    }
-
-    /// Whether `id` is the first rank of a primary profession.
-    bool isPrimaryProfessionFirstRank(uint id) const
-    {
-        const spell = world.spells.spell(id);
-        if (spell is null || spell.effect[1] != SpellEffect.skill)
-            return false;
-        const skillLine = client.skillLines.lookup(cast(uint) spell.miscValue[1]);
-        return skillLine !is null && skillLine.categoryId == SkillCategory.profession && world.spells.rank(id) == 1;
     }
 
     void removeSpell(uint id)

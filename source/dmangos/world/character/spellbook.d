@@ -16,29 +16,37 @@ import dmangos.protocol.packet : packet;
 final class Spellbook
 {
     import dmangos.world.character.player : PlayerState;
-    import dmangos.world.character.playercreate : CreationSettings;
+    import dmangos.world.character.playercreate : CreationSettings, isPrimaryProfessionFirstRank;
+    import dmangos.world.core.idsource : IdSource;
     import dmangos.world.core.online : OnlinePlayer;
     import dmangos.world.core.worldenvironment : WorldEnvironment;
 
     private OnlinePlayer me;
-    private PlayerState delegate() player;              // the player's record (while in the world)
+    private PlayerState delegate() player; // the player's record (while in the world)
     private WorldEnvironment env;
-    private CreationSettings delegate() settings;  // the world's character creation settings
-    private uint delegate() nextItemGuid;         // (a lesson's builder can make items)
-    private void delegate() flush;                 // the player's changed fields sent
-    private bool delegate(uint) primaryProfession; // whether a spell is a primary profession's first rank
+    private IdSource ids;                  // (a lesson's builder can make items)
+    private void delegate() flush;         // the player's changed fields sent
 
     ///
-    this(OnlinePlayer me, PlayerState delegate() player, WorldEnvironment env, CreationSettings delegate() settings,
-        uint delegate() nextItemGuid, void delegate() flush, bool delegate(uint) primaryProfession)
+    this(OnlinePlayer me, PlayerState delegate() player, WorldEnvironment env, IdSource ids, void delegate() flush)
     {
         this.me = me;
         this.player = player;
         this.env = env;
-        this.settings = settings;
-        this.nextItemGuid = nextItemGuid;
+        this.ids = ids;
         this.flush = flush;
-        this.primaryProfession = primaryProfession;
+    }
+
+    // Whether `spell` is a primary profession's first rank (it takes a free profession slot).
+    private bool primaryProfession(uint spell)
+    {
+        return isPrimaryProfessionFirstRank(env.worldData, env.clientData, spell);
+    }
+
+    // The world's character creation settings (a lesson's builder reads the profession limit).
+    private CreationSettings settings()
+    {
+        return CreationSettings.of(env.settings);
     }
 
     import dmangos.world.character.playercreate : NewSkill, NewSpell;
@@ -109,7 +117,7 @@ package(dmangos.world):
         foreach (skill; p.skillList)
             currentSkills ~= NewSkill(skill[0], skill[1], skill[2]);
         KnownAbilities loaded;
-        auto builder = new CharacterBuilder(env.worldData, env.clientData, settings(), nextItemGuid);
+        auto builder = new CharacterBuilder(env.worldData, env.clientData, settings(), &ids.nextItemGuid);
         if (!builder.loadAbilities(p.data.race, p.data.classId, p.data.level, me.security, currentSkills,
             p.data.spells, loaded))
             return;

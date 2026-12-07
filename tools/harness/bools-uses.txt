@@ -130,7 +130,7 @@ world/creatures/eventai.d 8
 world/creatures/factory.d 1
 world/creatures/linking.d 1
 world/creatures/motion.d 6
-world/creatures/npchandlers.d 11
+world/creatures/npchandlers.d 10
 world/creatures/petai.d 2
 world/creatures/pethandlers.d 23
 world/creatures/scripthost.d 9

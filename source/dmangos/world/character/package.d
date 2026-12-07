@@ -392,9 +392,7 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant
         chat = new Chat(this, cluster, context, env, groups, players);
         asGmTarget = new GmTargets(this, cluster, context, players);
         gmActions = new GmActions(this, context, env, groups, talents);
-        spellbook = new Spellbook(this, () => state, env,
-            () => context.creationSettings, &context.nextItemGuid, () => flushPlayerChanges(),
-            (uint spell) => npcs.isPrimaryProfessionFirstRank(spell));
+        spellbook = new Spellbook(this, () => state, env, ids, () => flushPlayerChanges());
         commands = new Commands(this, env);
         honor = new Honor(this, env, groups, players);
         guild = new Guilding(this, cluster, context, env, ids, players);

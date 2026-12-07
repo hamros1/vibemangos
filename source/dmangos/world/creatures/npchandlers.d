@@ -126,7 +126,8 @@ final class NpcServices
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets;
     import dmangos.world.character.player : HomeBind;
-    import dmangos.world.character.playercreate : CharacterBuilder, KnownAbilities, LearnEvent, NewSkill;
+    import dmangos.world.character.playercreate : CharacterBuilder, isPrimaryProfessionFirstRank, KnownAbilities, LearnEvent,
+        NewSkill;
     import dmangos.world.spells : SpellEffect;
     import dmangos.world.objects.updatefields;
     import dmangos.world.data.worlddata : ItemTemplate;
@@ -799,12 +800,6 @@ package(dmangos.world):
         return primary || (!primaryOnly && (skill == skillFishing || skill == skillCooking || skill == skillFirstAid));
     }
 
-    /// Whether the spell is the first rank of a primary profession.
-    bool isPrimaryProfessionFirstRank(uint id)
-    {
-        return isProfessionSpell(id, true) && env.worldData.spells.rank(id) == 1;
-    }
-
     /// How a trainer's spell shows for the player: known (gray), learnable (green), or not yet (red).
     TrainerSpellState trainerSpellState(const ref TrainerSpell trainerSpell, uint requiredLevel)
     {
@@ -826,7 +821,7 @@ package(dmangos.world):
                 return TrainerSpellState.red;
         if (!isProfessionSpell(learned, true))
             return TrainerSpellState.green;
-        if (isPrimaryProfessionFirstRank(learned) && me.state.values.get!PLAYER_CHARACTER_POINTS2 == 0)
+        if (isPrimaryProfessionFirstRank(env.worldData, env.clientData, learned) && me.state.values.get!PLAYER_CHARACTER_POINTS2 == 0)
             return TrainerSpellState.greenDisabled;
         return TrainerSpellState.green;
     }
@@ -867,7 +862,7 @@ package(dmangos.world):
             sent.spell = trainerSpell.spell;
             sent.state = state == TrainerSpellState.greenDisabled ? TrainerSpellState.green : state;
             sent.cost = cast(uint) floor(trainerSpell.cost * discount); // the reputation's discount
-            sent.primaryProfessionFirstRank = isPrimaryProfessionFirstRank(triggerSpell) ? 1 : 0;
+            sent.primaryProfessionFirstRank = isPrimaryProfessionFirstRank(env.worldData, env.clientData, triggerSpell) ? 1 : 0;
             sent.requiredLevel = cast(ubyte) requiredLevel;
             sent.requiredSkill = trainerSpell.reqSkill;
             sent.requiredSkillValue = trainerSpell.reqSkillValue;
