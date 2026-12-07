@@ -57,17 +57,17 @@ bool instanceElsewhere(GmCall gm, uint id, GmRemoteOp op, ulong target = 0)
 
 /// `.instance resetall`: the selected player's empty, non-persistent copies reset, on every node.
 @needs(Target.player)
-Result handleResetAllInstancesCommand(GmCall gm, RemotePlayers remotePlayers)
+Result handleResetAllInstancesCommand(GmCall gm, WorldContext context, RemotePlayers remotePlayers)
 {
     auto target = gm.target;
     gm.say(format!"Trying to reset all instances of player %s..."(target.state.name));
-    resetAllHere(gm.self.context, target.state.guid);
+    resetAllHere(context, target.state.guid);
     // In a cluster each dungeon's host resets its own copies.
-    if (gm.self.context.cluster.gmRemote !is null)
+    if (context.cluster.gmRemote !is null)
     {
         const request = gm.remoteRequest(GmRemoteOp.instanceResetAll, target.state.guid);
         foreach (node; remotePlayers.otherNodes())
-            gm.self.context.cluster.gmRemote(node, request);
+            context.cluster.gmRemote(node, request);
     }
     gm.say("...done");
     gm.log(format!"used reset all instances command on %s,"(target.state.name));
@@ -76,31 +76,31 @@ Result handleResetAllInstancesCommand(GmCall gm, RemotePlayers remotePlayers)
 
 /// `.instance reset`: one copy taken from the selected player, where its dungeon is hosted.
 @needs(Target.player)
-Result handleResetInstanceCommand(GmCall gm, uint instanceId = 0)
+Result handleResetInstanceCommand(GmCall gm, WorldContext context, uint instanceId = 0)
 {
     if (instanceId == 0)
         return Result.syntax;
     auto target = gm.target;
     if (!gm.instanceElsewhere(instanceId, GmRemoteOp.instanceReset, target.state.guid))
-        resetInstanceHere(gm.self.context, instanceId, target.state.guid, target.state.name,
+        resetInstanceHere(context, instanceId, target.state.guid, target.state.name,
             gm.allows("staff.admin"), gm.sink);
     gm.log(format!"used reset instance command on %s, instance %u,"(target.state.name, instanceId));
     return Result.done;
 }
 
 /// `.instance shutdown`: a copy emptied and unloaded, where its dungeon is hosted.
-Result handleShutdownInstanceCommand(GmCall gm, uint instanceId = 0)
+Result handleShutdownInstanceCommand(GmCall gm, WorldContext context, uint instanceId = 0)
 {
     if (instanceId == 0)
         return Result.syntax;
     if (!gm.instanceElsewhere(instanceId, GmRemoteOp.instanceShutdown))
-        shutdownInstanceHere(gm.self.context, instanceId, gm.sink);
+        shutdownInstanceHere(context, instanceId, gm.sink);
     gm.log(format!"used shutdown instance command on instance %u,"(instanceId));
     return Result.done;
 }
 
 /// `.instance info`: a copy by id, or the one the GM is in.
-Result handleGetInstanceInfoCommand(GmCall gm, uint instanceId = 0)
+Result handleGetInstanceInfoCommand(GmCall gm, WorldContext context, uint instanceId = 0)
 {
     if (gm.self.state is null)
         return Result.syntax;
@@ -113,14 +113,14 @@ Result handleGetInstanceInfoCommand(GmCall gm, uint instanceId = 0)
     }
     if (given && gm.instanceElsewhere(instanceId, GmRemoteOp.instanceInfo))
         return Result.done;
-    if (gm.self.context.instanceState(instanceId) is null)
+    if (context.instanceState(instanceId) is null)
     {
         if (!given)
             return Result.syntax;
         gm.fail(format!"Instance with id %u not found."(instanceId));
         return Result.done;
     }
-    describeInstance(gm.self.context, instanceId, gm.sink);
+    describeInstance(context, instanceId, gm.sink);
     return Result.done;
 }
 
@@ -139,12 +139,12 @@ Result handleExitInstanceCommand(GmCall gm)
 
 /// `.character showinstances`: the selected player's binds, with each copy's state.
 @needs(Target.player)
-Result handleShowInstancesCommand(GmCall gm, WorldDatabase database)
+Result handleShowInstancesCommand(GmCall gm, WorldContext context, WorldDatabase database)
 {
     auto target = gm.target;
     gm.say("Persistent instances for " ~ colored(ChatColor.cyan, target.state.name));
     auto binds = gm.self.dungeons.bindsOf(target.state.guid).dup;
-    if (gm.self.context.cluster.gmRemote !is null)
+    if (context.cluster.gmRemote !is null)
         foreach (mapId, id; database.instanceBindsOf(cast(uint) target.state.guid))
             if (mapId !in binds)
                 binds[mapId] = id;
@@ -154,16 +154,16 @@ Result handleShowInstancesCommand(GmCall gm, WorldDatabase database)
         const host = gm.self.dungeons.dungeonHost(mapId);
         auto copy = gm.self.dungeons.instanceMap(id);
         string status;
-        if (gm.self.context.cluster.gmRemote !is null && host != gm.self.env.node)
+        if (context.cluster.gmRemote !is null && host != gm.self.env.node)
             status = colored(ChatColor.cyan, format!"Node %s"(host));
-        else if (gm.self.context.instanceState(id) is null)
+        else if (context.instanceState(id) is null)
             status = colored(ChatColor.red, "Expired");
         else if (copy is null || !copy.population)
             status = colored(ChatColor.softRed, copy is null ? "Shut down" : "Idle");
         else
             status = colored(ChatColor.green, "In use");
         gm.say(format!"%s  ·  %s  ·  %s  ·  %s"(colored(ChatColor.cyan, format!"%s"(id)),
-            colored(ChatColor.cyan, mapName(gm.self.context, mapId)), mapTypeString(gm.self.context, mapId), status));
+            colored(ChatColor.cyan, mapName(context, mapId)), mapTypeString(context, mapId), status));
     }
     if (!binds.length)
         gm.say("This player has no persistent instance binds.");

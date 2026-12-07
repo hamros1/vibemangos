@@ -17,6 +17,7 @@ import dmangos.world.character : Character;
 import dmangos.world.gm.commands;
 import dmangos.world.social.arenateam : ArenaTeam, ArenaTeams, arenaStartRating, isArenaType;
 import dmangos.world.social.arenaresults : distributeArenaPoints;
+import dmangos.world.core.context : WorldContext;
 
 /// The teams as this node holds them now (inside a change: the change's).
 private ArenaTeams teams(Character gm)
@@ -264,9 +265,9 @@ Result handleArenaListCommand(GmCall gm)
 }
 
 /// `.arena points`: the week's arena points paid now (as on the weekly maintenance), the teams' weeks begun again.
-Result handleArenaPointsCommand(GmCall gm)
+Result handleArenaPointsCommand(GmCall gm, WorldContext context)
 {
-    distributeArenaPoints(gm.self.context);
+    distributeArenaPoints(context);
     gm.log("paid the week's arena points");
     gm.ok("The week's arena points are paid.");
     return Result.done;

@@ -36,6 +36,7 @@ import dmangos.world.spells : SpellInfo;
 import dmangos.world.objects.updatefields;
 import dmangos.world.core.remoteplayers : RemotePlayers;
 import dmangos.world.gm.spawnediting : SpawnEditor;
+import dmangos.world.core.context : WorldContext;
 
 
 
@@ -858,7 +859,7 @@ Result handleInvisibleCommand(GmCall gm)
 
 /// `.guild create <name>`: a guild of the selected player, who leads it alone.
 @needs(Target.player)
-Result handleGuildCreateCommand(GmCall gm, Guilds guilds, Rest name = Rest.init)
+Result handleGuildCreateCommand(GmCall gm, WorldContext context, Guilds guilds, Rest name = Rest.init)
 {
     import std.ascii : isAlpha;
 
@@ -887,7 +888,7 @@ Result handleGuildCreateCommand(GmCall gm, Guilds guilds, Rest name = Rest.init)
         return Result.done;
     }
     target.gmFoundGuild(name);
-    gm.self.context.guildFieldsHere();
+    context.guildFieldsHere();
     gm.ok("Guild created");
     return Result.done;
 }

@@ -27,6 +27,7 @@ import dmangos.world.objects.updatefields : UNIT_FIELD_MOUNTDISPLAYID;
 import dmangos.world.gm.commands : Commands;
 import dmangos.world.core.remoteplayers : RemotePlayers;
 import dmangos.world.core.sessions : Sessions;
+import dmangos.world.core.context : WorldContext;
 
 /// `.help [command]`: a command's syntax and description, or a group's actions.
 Result handleHelpCommand(GmCall gm, Rest command = Rest.init)
@@ -106,7 +107,7 @@ Result handleStartCommand(GmCall gm, WorldData worldData, string raceName = null
 }
 
 /// `.server info`: players and staff online (in a cluster, on every node), uptime and latency.
-Result handleInfoCommand(GmCall gm, RemotePlayers remotePlayers, PlayerDirectory players)
+Result handleInfoCommand(GmCall gm, WorldContext context, RemotePlayers remotePlayers, PlayerDirectory players)
 {
     uint staff, count;
     ulong latency;
@@ -121,7 +122,7 @@ Result handleInfoCommand(GmCall gm, RemotePlayers remotePlayers, PlayerDirectory
     foreach (ref remote; elsewhere)
         if (remote.entry.flags & PresenceFlags.staff)
             ++staff;
-    const uptime = gm.unixTime - gm.self.context.startTime;
+    const uptime = gm.unixTime - context.startTime;
     gm.ok("dmangos  ·  Server status");
     gm.say(format!"%s players online  ·  %s staff  ·  Uptime %sd %02d:%02d:%02d"
         (count + elsewhere.length, staff, uptime / 86_400, uptime / 3600 % 24, uptime / 60 % 60, uptime % 60));

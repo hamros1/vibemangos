@@ -470,10 +470,11 @@ struct GmServices
     import dmangos.world.core.sessions : Sessions;
     import dmangos.world.gm.spawnediting : SpawnEditor;
     import dmangos.world.gm.ticketdesk : TicketDesk;
+    import dmangos.world.core.context : WorldContext;
 
     /// The types given.
     alias Types = AliasSeq!(EventCalendar, Groups, Guilds, IdSource, LoginDatabase, PlayerDirectory, RemotePlayers,
-        Sessions, SpawnEditor, TicketDesk, WorldData, WorldDatabase);
+        Sessions, SpawnEditor, TicketDesk, WorldContext, WorldData, WorldDatabase);
 
     /// The service of type `T` for a command typed by `typedBy`.
     static T get(T)(Character typedBy)
@@ -502,6 +503,8 @@ struct GmServices
             return typedBy.context.remotePlayers;
         else static if (is(T == TicketDesk))
             return typedBy.ticketDesk;
+        else static if (is(T == WorldContext)) // the whole world: instance resets, the configuration, a shutdown
+            return typedBy.context;
         else
             static assert(0, T.stringof ~ " is not a service a command can take (GmServices)");
     }

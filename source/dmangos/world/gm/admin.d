@@ -80,6 +80,7 @@ import dmangos.world.objects.updatefields;
 import dmangos.world.core.remoteplayers : RemotePlayers;
 import dmangos.world.gm.spawnediting : SpawnEditor;
 import dmangos.auth.database : LoginDatabase;
+import dmangos.world.core.context : WorldContext;
 
 /// `.pet addspell <spell>`: the selected player's pet learns a spell.
 Result handleAddPetSpellCommand(GmCall gm, uint spell)
@@ -597,7 +598,7 @@ Result handleAccountUnbanCommand(GmCall gm, LoginDatabase logins, string name)
 // -----------------------------------------------------------------------
 
 /// `.server setmotd <message>`: the message of the day.
-Result handleSetMotdCommand(GmCall gm, Rest motd = Rest.init)
+Result handleSetMotdCommand(GmCall gm, WorldContext context, Rest motd = Rest.init)
 {
     if (motd.length < 2)
     {
@@ -605,26 +606,26 @@ Result handleSetMotdCommand(GmCall gm, Rest motd = Rest.init)
         return Result.done;
     }
     gm.ok("Motd has been set to: " ~ motd);
-    gm.self.context.config.motd = motd;
+    context.config.motd = motd;
     gm.log("Set MOTD to " ~ motd);
     return Result.done;
 }
 
 /// `.server rehash`: the configuration file read again.
-Result handleRehashCommand(GmCall gm)
+Result handleRehashCommand(GmCall gm, WorldContext context)
 {
     import dmangos.world.core.config : loadWorldConfig;
 
     const message = format!"%s is rehashing config file."(gm.name);
     gm.announceOnScreen(message);
     gm.announce(message);
-    if (gm.self.context.configPath.length == 0)
+    if (context.configPath.length == 0)
         return Result.done;
     try
     {
         // Settings read when the server starts (databases, port, ...) keep their values until a restart.
-        gm.self.context.config = loadWorldConfig(gm.self.context.configPath);
-        info!"configuration %s read again"(gm.self.context.configPath);
+        context.config = loadWorldConfig(context.configPath);
+        info!"configuration %s read again"(context.configPath);
     }
     catch (Exception e)
         error!"cannot read the configuration again: %s"(e.msg);
@@ -632,11 +633,11 @@ Result handleRehashCommand(GmCall gm)
 }
 
 /// `.server reloadtable <table>`: a table this server keeps in memory read again (the teleports).
-Result handleDbReloadCommand(GmCall gm, WorldData worldData, WorldDatabase database, string table)
+Result handleDbReloadCommand(GmCall gm, WorldContext context, WorldData worldData, WorldDatabase database, string table)
 {
     import dmangos.world.data.worldcatalog : WorldCatalog, WorldCatalogKey;
 
-    gm.self.context.settleWrites(); // what the GM commands wrote (spawns, vendors, ...) is read back
+    context.settleWrites(); // what the GM commands wrote (spawns, vendors, ...) is read back
     if (table.length < 3)
         return Result.syntax;
     const started = MonoTime.currTime;
@@ -686,13 +687,13 @@ Result handleShutdownRestartCommand(GmCall gm, uint delay = 5)
 }
 
 /// `.server cancelshutdown`: the shutdown or restart under way called off.
-Result handleCancelShutdownCommand(GmCall gm)
+Result handleCancelShutdownCommand(GmCall gm, WorldContext context)
 {
-    if (gm.self.context.shutdown.isNull)
+    if (context.shutdown.isNull)
         return Result.syntax;
     gm.announce(colored(ChatColor.sky, format!"%s cancelled the server %s."(gm.name,
-        gm.self.context.shutdown.get.restart ? "restart" : "shutdown")));
-    gm.self.context.shutdown.nullify();
+        context.shutdown.get.restart ? "restart" : "shutdown")));
+    context.shutdown.nullify();
     return Result.done;
 }
 
@@ -982,7 +983,7 @@ Result handleCastAllCommand(GmCall gm, WorldData worldData, PlayerDirectory play
 }
 
 /// `.npc respawn`: the selected corpse gone now, the creature back a second later.
-Result handleCreatureRespawnCommand(GmCall gm)
+Result handleCreatureRespawnCommand(GmCall gm, WorldContext context)
 {
     auto corpse = gm.selectedCreature(No.showError);
     if (corpse is null || corpse.alive || corpse.spawn.guid == 0)
@@ -994,7 +995,7 @@ Result handleCreatureRespawnCommand(GmCall gm)
         corpse.spawn.entry, gm.map.id, corpse.spawn.guid);
     gm.info(line);
     gm.log("Respawned" ~ line["Respawning".length .. $]);
-    gm.self.context.respawnSoon(corpse, gm.map);
+    context.respawnSoon(corpse, gm.map);
     return Result.done;
 }
 
