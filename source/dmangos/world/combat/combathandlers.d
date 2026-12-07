@@ -287,7 +287,7 @@ package(dmangos.world):
         if (me.crowdControl.charmed)
             return;
         const meleeOn = meleeAttacking && attacking != 0;
-        stop(true);
+        stop(Yes.clientInitiated);
         if (!meleeOn)
             me.map.sendToWatchers(me, attackStopPacket(me.state.guid, 0, false), Yes.includeSelf);
     }
@@ -329,7 +329,7 @@ package(dmangos.world):
                 meleeAttackStart(victim);
                 return true;
             }
-            stop(false, true);
+            stop(No.clientInitiated, Yes.targetSwitch);
         }
         attacking = victim.guid;
         victim.attackers[me.state.guid] = true;
@@ -363,7 +363,7 @@ package(dmangos.world):
         if (!me.state.alive || me.mounting.mounted)
             return;
         if (attacking && attacking != other.state.guid)
-            stop(false, true);
+            stop(No.clientInitiated, Yes.targetSwitch);
         attacking = other.state.guid;
         if (me.state.fighter.dualWield)
             attackTimer[AttackType.offHand] = me.state.stats.attackTime[AttackType.offHand] / 2;
@@ -451,7 +451,8 @@ package(dmangos.world):
      * Stops attacking. Unless the client asked, it is told to stop swinging
      * (`SMSG_CANCEL_COMBAT`); `targetSwitch` is set when another target follows at once.
      */
-    package(dmangos.world) void stop(bool clientInitiated, bool targetSwitch = false)
+    package(dmangos.world) void stop(Flag!"clientInitiated" clientInitiated,
+        Flag!"targetSwitch" targetSwitch = No.targetSwitch)
     {
         if (me.state is null)
             return;
@@ -496,7 +497,7 @@ package(dmangos.world):
     /// For `.combatstop`: out of combat at once, its swing stopped, the creatures fighting it no longer counted.
     package(dmangos.world) void leaveCombatNow()
     {
-        stop(false);
+        stop(No.clientInitiated);
         threatenedBy = null;
         combatUntil = env.now();
         if (me.state.values.hasAnyFlag!UNIT_FIELD_FLAGS(UnitFlags.inCombat))
@@ -557,7 +558,7 @@ package(dmangos.world):
             error = SwingError.targetNotAlive;
         else if (!canAttack(relatingNow, other.melee.relatingNow, env.clientData,
             groups.sameGroup(me.state.guid, other.state.guid)))
-            return stop(false); // the duel is over
+            return stop(No.clientInitiated); // the duel is over
         else
         {
             if (attackTimer[AttackType.mainHand] == 0)
@@ -603,7 +604,7 @@ package(dmangos.world):
         {
             auto other = playerOnMap(attacking);
             if (other is null)
-                return stop(false);
+                return stop(No.clientInitiated);
             return updateMeleeAgainstPlayer(other);
         }
         const self = me.state.fighter;
@@ -874,8 +875,8 @@ package(dmangos.world):
         foreach (guid, _; victim.attackers)
             if (auto other = playerOnMap(guid))
                 if (other !is me)
-                    other.melee.stop(false);
-        stop(false);
+                    other.melee.stop(No.clientInitiated);
+        stop(No.clientInitiated);
         if (victim.petOwner)
         {
             // Another's pet (a kill by a spell or a GM): dead for its owner, no reward.

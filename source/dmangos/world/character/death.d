@@ -279,7 +279,7 @@ package(dmangos.world):
         me.auras.removeOnDeath();
         me.state.setDrunk(0); // death sobers (`SetDeathState`)
         me.trading.cancelTrade(Yes.tellMe);
-        me.melee.stop(false);
+        me.melee.stop(No.clientInitiated);
         if (byCreature)
         {
             durabilityLossAll(me, 0.10, false);

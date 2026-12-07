@@ -224,7 +224,7 @@ final class SpellEffects
      */
     package(dmangos.world) void leaveAllFights()
     {
-        me.melee.stop(false);
+        me.melee.stop(No.clientInitiated);
         foreach (guid; me.melee.threatenedBy.keys)
             if (auto creature = livingCreature(guid))
                 creature.ai.forget(me.state.guid, me.map);
@@ -341,7 +341,7 @@ final class SpellEffects
         if (uniform01(me.map.random) * 100 < resist)
         {
             me.deliver(feignDeathResisted());
-            me.melee.stop(false);
+            me.melee.stop(No.clientInitiated);
             return;
         }
         feigningDeath = true;

@@ -3478,7 +3478,7 @@ package(dmangos.world):
             {
                 if (spell.casting.dmgClass == DamageClass.ranged)
                     autoRepeat.stop();
-                me.melee.stop(false);
+                me.melee.stop(No.clientInitiated);
             }
             if (combo.spending)
             {

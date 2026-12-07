@@ -2096,7 +2096,7 @@ final class Pets
                 if (buttonAction(request.data) == CommandState.attack)
                     possessedAttack(request.targetGuid);
                 else
-                    possessedPlayer.melee.stop(false);
+                    possessedPlayer.melee.stop(No.clientInitiated);
             }
             return;
         }

@@ -181,8 +181,8 @@ package(dmangos.world):
             return;
         if (duel.startTime)
         {
-            me.melee.stop(false);
-            other.me.melee.stop(false);
+            me.melee.stop(No.clientInitiated);
+            other.me.melee.stop(No.clientInitiated);
             beg();
             return end(DuelEnd.won);
         }
@@ -245,9 +245,9 @@ package(dmangos.world):
     {
         auto other = opponent();
         me.state.values.setHealth(1u);
-        me.melee.stop(false);
+        me.melee.stop(No.clientInitiated);
         if (other !is null)
-            other.me.melee.stop(false);
+            other.me.melee.stop(No.clientInitiated);
         beg();
         end(DuelEnd.won);
     }

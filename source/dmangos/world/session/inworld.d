@@ -314,7 +314,7 @@ private:
             warning!"%s: '%s' left the world (%s); '%s' NOT saved: this node may no longer write (cluster lease lapsed)"(
                 remoteAddress, account.username, why, state.name);
         if (melee.attacking)
-            melee.stop(false);
+            melee.stop(No.clientInitiated);
         grouping.leaveGroupsOnLogout(loggingOut);
         if (authoritative)
             context.channelCommand(this, ChannelOp.leaveAll, null);

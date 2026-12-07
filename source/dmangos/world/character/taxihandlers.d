@@ -202,7 +202,7 @@ final class Taxi
         if (!me.state.canAfford(Copper(flight.cost)))
             return sendTaxiReply(TaxiReply.notEnoughMoney);
 
-        me.melee.stop(false);
+        me.melee.stop(No.clientInitiated);
         me.trading.cancelTrade(Yes.tellMe);
         me.state.pay(Copper(flight.cost));
         sendTaxiReply(TaxiReply.ok);
@@ -261,7 +261,7 @@ final class Taxi
         const mountCreature = taxiMountCreature(start, env.clientData.teamForRace(me.state.race));
         const mountTemplate = mountCreature in env.worldData.creatureTemplates;
         const display = mountTemplate is null ? 0 : chooseDisplay(*mountTemplate, me.map.random);
-        me.melee.stop(false);
+        me.melee.stop(No.clientInitiated);
         me.trading.cancelTrade(Yes.tellMe);
         sendTaxiReply(TaxiReply.ok);
         takeOff(flight, display);

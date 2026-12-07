@@ -76,7 +76,7 @@ final class CrowdControl
         me.state.values.set!UNIT_FIELD_CHARMEDBY(possessor);
         me.state.values.setFactionTemplate(faction);
         me.spells.interruptCast(SpellCastResult.interrupted);
-        me.melee.stop(false);
+        me.melee.stop(No.clientInitiated);
         stopControlledWalk();
         if (!controlLost)
             loseControl();
@@ -92,7 +92,7 @@ final class CrowdControl
         playerPossessor = 0;
         me.state.values.set!UNIT_FIELD_CHARMEDBY(0UL);
         me.state.values.setFactionTemplate(factionBeforeCharm);
-        me.melee.stop(false);
+        me.melee.stop(No.clientInitiated);
         if (controlLost)
             regainControl();
     }
@@ -113,7 +113,7 @@ final class CrowdControl
             me.state.values.set!UNIT_FIELD_CHARMEDBY(npcCharmer);
             me.state.values.setFactionTemplate(caster.values.factionTemplate);
             me.spells.interruptCast(SpellCastResult.interrupted);
-            me.melee.stop(false);
+            me.melee.stop(No.clientInitiated);
             if (!controlLost)
                 loseControl();
             charmDecision = 0;
@@ -123,7 +123,7 @@ final class CrowdControl
             npcCharmer = 0;
             me.state.values.set!UNIT_FIELD_CHARMEDBY(0UL);
             me.state.values.setFactionTemplate(factionBeforeCharm);
-            me.melee.stop(false);
+            me.melee.stop(No.clientInitiated);
             me.spells.interruptCast(SpellCastResult.interrupted);
             if (controlLost)
                 regainControl();
@@ -269,7 +269,7 @@ final class CrowdControl
     private void loseControl()
     {
         controlLost = true;
-        me.melee.stop(false);
+        me.melee.stop(No.clientInitiated);
         sendClientControl(false);
     }
 

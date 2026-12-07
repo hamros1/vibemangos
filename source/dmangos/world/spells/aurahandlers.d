@@ -944,7 +944,7 @@ package(dmangos.world):
             case AuraType.modPacify:
                 crowdControlChanged(apply, false);
                 if (apply)
-                    me.melee.stop(false);
+                    me.melee.stop(No.clientInitiated);
                 break;
             case AuraType.modDisarm:
                 crowdControlChanged(apply, false);

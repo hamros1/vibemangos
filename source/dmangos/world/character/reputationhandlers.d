@@ -343,7 +343,7 @@ package(dmangos.world):
         }
 
         if (me.melee.attacking && ofFaction(cast(Creature) me.map.findObject(me.melee.attacking)))
-            me.melee.stop(false);
+            me.melee.stop(No.clientInitiated);
         foreach (guid; me.melee.threateners)
             if (auto c = cast(Creature) me.map.findObject(guid))
                 if (ofFaction(c) && c.ai !is null)
