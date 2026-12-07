@@ -31,7 +31,7 @@ world/events/wareffort.d 4 calendar map online services
 world/events/weatherservice.d 5 clock online services unixTime worldData | wiring worldData
 world/events/worldpvp.d 6 existingMap map onlinePlayers services startScript worldPvpSpawnsChanged
 world/gm/actions.d 2 templateLetter toEveryone
-world/gm/admin.d 8 accounts config configPath creationSettings respawnSoon sessions settleWrites shutdown
+world/gm/admin.d 6 config configPath creationSettings respawnSoon settleWrites shutdown
 world/gm/call.d 4 guilds postOffice remotePlayers sessions
 world/gm/help.d 1 startTime
 world/gm/instance.d 6 clock cluster config dungeons instanceState onlinePlayers

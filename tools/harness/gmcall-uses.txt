@@ -1,6 +1,6 @@
 # Per module: GM commands still taking `Character gm`, and reaches through `gm.self` (tools/harness/gmcall-lint.py): only ever lowered.
 world/gm/access.d 0 1
-world/gm/admin.d 0 24
+world/gm/admin.d 0 21
 world/gm/arena.d 0 17
 world/gm/cheat.d 0 3
 world/gm/content.d 0 5

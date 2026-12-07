@@ -81,6 +81,7 @@ import dmangos.world.objects.updatefields;
 import dmangos.world.core.remoteplayers : RemotePlayers;
 import dmangos.world.gm.spawnediting : SpawnEditor;
 import dmangos.auth.database : LoginDatabase;
+import dmangos.world.core.sessions : Sessions;
 import dmangos.world.core.context : WorldContext;
 
 /// `.pet addspell <spell>`: the selected player's pet learns a spell.
@@ -312,21 +313,22 @@ bool rootSelectedPlayer(GmCall gm, bool root)
 
 /// The connection of the account named `name` (in the world or at the character screen), in any case, or
 /// null.
-WorldSession connectionOfAccountName(GmCall gm, string name)
+WorldSession connectionOfAccountName(LoginDatabase logins, Sessions sessions, string name)
 {
-    const found = gm.self.context.accounts.findAccount(name);
-    return found.isNull ? null : gm.self.context.sessions.sessionOf(found.get.id);
+    const found = logins.findAccount(name);
+    return found.isNull ? null : sessions.sessionOf(found.get.id);
 }
 
 /// ditto: its character, if it is in the world here.
-Character sessionOfAccountName(GmCall gm, string name)
+Character sessionOfAccountName(LoginDatabase logins, Sessions sessions, string name)
 {
-    auto connection = gm.connectionOfAccountName(name);
+    auto connection = connectionOfAccountName(logins, sessions, name);
     return connection is null ? null : connection.character;
 }
 
 /// `.account mute <account> <duration>`: the account cannot speak until then.
-Result handleAccountMuteCommand(GmCall gm, LoginDatabase logins, WorldDatabase database, string name, string duration)
+Result handleAccountMuteCommand(GmCall gm, LoginDatabase logins, Sessions sessions, WorldDatabase database, string name,
+    string duration)
 {
     const period = parseDuration(duration);
     if (period <= 0)
@@ -339,7 +341,7 @@ Result handleAccountMuteCommand(GmCall gm, LoginDatabase logins, WorldDatabase d
     gm.ok(format!"Account '%s' has been muted until %s. The change will be effective immediately."(
         name, text));
     gm.log(format!"muted account %s until %s"(name, text));
-    if (auto session = gm.sessionOfAccountName(name))
+    if (auto session = sessionOfAccountName(logins, sessions, name))
     {
         session.account.muteTime = until;
         session.systemMessage(format!("Your voice has been muted until %s by a GM. Until this time, you will not "
@@ -349,14 +351,14 @@ Result handleAccountMuteCommand(GmCall gm, LoginDatabase logins, WorldDatabase d
 }
 
 /// `.account unmute <account>`.
-Result handleAccountUnmuteCommand(GmCall gm, LoginDatabase logins, WorldDatabase database, string name)
+Result handleAccountUnmuteCommand(GmCall gm, LoginDatabase logins, Sessions sessions, WorldDatabase database, string name)
 {
     const found = logins.findAccount(name);
     if (!found.isNull)
         database.setMuteTime(found.get.id, 0);
     gm.ok(format!"Account '%s' has been unmuted."(name));
     gm.log("unmuted account " ~ name);
-    if (auto session = gm.sessionOfAccountName(name))
+    if (auto session = sessionOfAccountName(logins, sessions, name))
     {
         session.account.muteTime = 0;
         session.systemMessage("Your voice has restored. You may speak again.");
@@ -378,19 +380,19 @@ void disconnectSession(GmCall gm, WorldSession connection)
 }
 
 /// Disconnects every session from `ip`.
-void disconnectUsersWithIP(GmCall gm, string ip)
+void disconnectUsersWithIP(GmCall gm, Sessions sessions, string ip)
 {
-    auto sessions = gm.self.context.sessions.sessionsFrom(ip);
-    foreach (session; sessions)
+    auto from = sessions.sessionsFrom(ip);
+    foreach (session; from)
         gm.disconnectSession(session);
-    if (sessions.length == 0)
+    if (from.length == 0)
         gm.fail(format!"There is nobody online with ip [%s]"(ip));
 }
 
 /// Disconnects the session of the account named `account`.
-void disconnectUsersWithAccount(GmCall gm, string account)
+void disconnectUsersWithAccount(GmCall gm, LoginDatabase logins, Sessions sessions, string account)
 {
-    if (auto connection = gm.connectionOfAccountName(account))
+    if (auto connection = connectionOfAccountName(logins, sessions, account))
         gm.disconnectSession(connection);
     else
         gm.fail(format!"There is nobody online with account [%s]"(account));
@@ -413,27 +415,27 @@ Result handleKillByPlayerCommand(GmCall gm, PlayerDirectory players, Rest name =
 }
 
 /// `.kick byaccount <account>`: the account's session closed.
-Result handleKillBySessionCommand(GmCall gm, Rest account = Rest.init)
+Result handleKillBySessionCommand(GmCall gm, LoginDatabase logins, Sessions sessions, Rest account = Rest.init)
 {
     if (account.length < 2)
     {
         gm.fail("A player's name is required.");
         return Result.done;
     }
-    gm.disconnectUsersWithAccount(account);
+    gm.disconnectUsersWithAccount(logins, sessions, account);
     gm.log("disconnected player with account " ~ account);
     return Result.done;
 }
 
 /// `.kick byip <address>`: every session from the address closed.
-Result handleKillByIpCommand(GmCall gm, Rest ip = Rest.init)
+Result handleKillByIpCommand(GmCall gm, Sessions sessions, Rest ip = Rest.init)
 {
     if (ip.length < 2)
     {
         gm.fail("An IP is required.");
         return Result.done;
     }
-    gm.disconnectUsersWithIP(ip);
+    gm.disconnectUsersWithIP(sessions, ip);
     gm.log("disconnected players with IP " ~ ip);
     return Result.done;
 }
@@ -452,7 +454,8 @@ string withPrefixLength(GmCall gm, string ip)
 }
 
 /// `.ban ip <address[/bits]> <duration> [reason]`: the address banned, and its sessions closed.
-Result handleIpBanCommand(GmCall gm, LoginDatabase logins, string ip, string duration, Rest reason = Rest.init)
+Result handleIpBanCommand(GmCall gm, LoginDatabase logins, Sessions sessions, string ip, string duration,
+    Rest reason = Rest.init)
 {
     const period = parseDuration(duration);
     if (period < 1)
@@ -467,7 +470,7 @@ Result handleIpBanCommand(GmCall gm, LoginDatabase logins, string ip, string dur
     gm.ok(format!"Adding [%s] to IP ban table, expires %s.Reason is :%s"(range, expires, reason));
     const address = range[0 .. range.indexOf('/')];
     logins.banIp(range.endsWith("/32") ? address : range, period, gm.name, reason);
-    gm.disconnectUsersWithIP(address);
+    gm.disconnectUsersWithIP(sessions, address);
     gm.log(format!"banned ip address %s, expires %s"(range, expires));
     return Result.done;
 }
@@ -535,7 +538,8 @@ bool outranksAccount(GmCall gm, uint accountId)
 }
 
 /// `.ban account <account> <duration> [reason]`: banned (for ever with a zero duration), and disconnected.
-Result handleAccountBannedCommand(GmCall gm, LoginDatabase logins, string name, string duration, Rest reason = Rest.init)
+Result handleAccountBannedCommand(GmCall gm, LoginDatabase logins, Sessions sessions, string name, string duration,
+    Rest reason = Rest.init)
 {
     const period = parseDuration(duration);
     if (period < 0)
@@ -551,7 +555,7 @@ Result handleAccountBannedCommand(GmCall gm, LoginDatabase logins, string name, 
     const until = period ? dateTimeString(gm.unixTime + period) : "";
     gm.ok(format!("Account '%s' has been banned %s%s for reason : %s. The change will be effective "
         ~ "immediately.")(name, period ? "until " : "forever", until, reason));
-    gm.disconnectUsersWithAccount(name);
+    gm.disconnectUsersWithAccount(logins, sessions, name);
     gm.log(format!"banned account %s %s"(name, period ? "until " ~ until : "permanently"));
     return Result.done;
 }
