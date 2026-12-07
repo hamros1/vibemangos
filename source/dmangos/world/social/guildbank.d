@@ -15,6 +15,9 @@ import std.typecons : Flag, No, Yes;
 import dmangos.world.data.database : GuildBankEventRecord, GuildBankItemRecord, GuildMemberRecord, GuildRankRecord;
 import dmangos.world.social.guild : Guild, GuildRank, GuildRight;
 import std.algorithm.mutation : swap;
+import dmangos.protocol.guild : guildBankLog, guildBankMoneyLeft, guildBankTabText;
+import dmangos.protocol.item : inventoryChangeFailure;
+import dmangos.world.character : Character;
 
 /// The tabs a guild bank may have, and the slots of each.
 enum ubyte bankTabCount = 6, bankSlotCount = 98;
@@ -225,10 +228,10 @@ final class GuildBanking
     // What it uses of the player and the world, handed at construction.
     private WorldEnvironment env;
     private Guilding guild;
-    private imported!"dmangos.world.character".Character me; // its player and map read at use: both change
+    private Character me; // its player and map read at use: both change
 
     ///
-    this(WorldEnvironment env, Guilding guild, imported!"dmangos.world.character".Character me)
+    this(WorldEnvironment env, Guilding guild, Character me)
     {
         this.env = env;
         this.guild = guild;
@@ -387,7 +390,7 @@ final class GuildBanking
     {
         GuildMemberRecord* m;
         if (auto g = mine(m))
-            deliver(imported!"dmangos.protocol.guild".guildBankMoneyLeft(moneyLeft(g, *m, minutes)));
+            deliver(guildBankMoneyLeft(moneyLeft(g, *m, minutes)));
     }
 
     @Handles(Opcode.CMSG_GUILD_BANKER_ACTIVATE, WorldState.inWorld)
@@ -410,7 +413,7 @@ final class GuildBanking
         auto g = mine(m);
         if (g is null || !nearVault(request.vault) || request.tab >= g.bankTabs.length)
             return;
-        deliver(imported!"dmangos.protocol.guild".guildBankMoneyLeft(moneyLeft(g, *m, minutes)));
+        deliver(guildBankMoneyLeft(moneyLeft(g, *m, minutes)));
         sendTab(g, *m, request.tab);
     }
 
@@ -491,7 +494,7 @@ final class GuildBanking
         savePurse();
         logMoney(g, GuildBankEventType.withdrawMoney, request.money);
         guild.guildChanged(g);
-        deliver(imported!"dmangos.protocol.guild".guildBankMoneyLeft(moneyLeft(g, *m, minutes)));
+        deliver(guildBankMoneyLeft(moneyLeft(g, *m, minutes)));
         sendTabs(g, *m);
         sendTab(g, *m, 0);
         broadcastMoney(g, *m);
@@ -594,7 +597,7 @@ final class GuildBanking
 
     private void equipError(imported!"dmangos.world.character.inventory".InventoryResult result)
     {
-        deliver(imported!"dmangos.protocol.packet".packet(imported!"dmangos.protocol.item".inventoryChangeFailure(
+        deliver(imported!"dmangos.protocol.packet".packet(inventoryChangeFailure(
             result, false, 0, 0, 0, 0)));
     }
 
@@ -832,7 +835,7 @@ final class GuildBanking
             logMoney(g, GuildBankEventType.repairMoney, total);
             guild.guildChanged(g);
         }
-        deliver(imported!"dmangos.protocol.guild".guildBankMoneyLeft(moneyLeft(g, *m, minutes)));
+        deliver(guildBankMoneyLeft(moneyLeft(g, *m, minutes)));
     }
 
     @Handles(Opcode.MSG_GUILD_BANK_LOG_QUERY, WorldState.inWorld)
@@ -842,7 +845,7 @@ final class GuildBanking
         auto g = mine(m);
         if (g is null || (request.tab >= g.bankTabs.length && request.tab != moneyLogTab))
             return;
-        deliver(imported!"dmangos.protocol.guild".guildBankLog(request.tab, g.bankEvents, env.unixTime));
+        deliver(guildBankLog(request.tab, g.bankEvents, env.unixTime));
     }
 
     @Handles(Opcode.MSG_QUERY_GUILD_BANK_TEXT, WorldState.inWorld)
@@ -851,7 +854,7 @@ final class GuildBanking
         GuildMemberRecord* m;
         auto g = mine(m);
         if (g !is null && request.tab < g.bankTabs.length)
-            deliver(imported!"dmangos.protocol.guild".guildBankTabText(request.tab, g.bankTabs[request.tab].text));
+            deliver(guildBankTabText(request.tab, g.bankTabs[request.tab].text));
     }
 
     /// A tab's text, by a rank whose rights on it say so; every member online sees it.
@@ -866,7 +869,7 @@ final class GuildBanking
         g.bankTabs[request.tab].text = request.text;
         env.worldDatabase.saveGuildBankTab(g.id, g.bankTabs[request.tab]);
         guild.guildChanged(g);
-        guild.guildBroadcast(g, imported!"dmangos.protocol.guild".guildBankTabText(request.tab, request.text));
+        guild.guildBroadcast(g, guildBankTabText(request.tab, request.text));
     }
 }
 

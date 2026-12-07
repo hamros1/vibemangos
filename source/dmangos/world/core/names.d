@@ -29,8 +29,8 @@ enum CharNameResult : ubyte
     CHAR_NAME_THREE_CONSECUTIVE = isWotlk ? 0x62 : isTbc ? 0x55 : 0x4C,
 }
 
-private enum isTbc = imported!"dmangos.clientversion".isTbc;
-private enum isWotlk = imported!"dmangos.clientversion".isWotlk;
+import dmangos.clientversion : isTbc;
+import dmangos.clientversion : isWotlk;
 
 /**
  * `normalizePlayerName`: first letter upper case, the rest lower case.

@@ -24,6 +24,7 @@ import dmangos.world.session.crypt : ClientHeaderCrypt, readServerHeader, server
 import dmangos.world.objects.movement : MovementFlags, MovementInfo, Position;
 import dmangos.world.session.opcodes : AuthResponse, CharacterResponse, Opcode;
 import dmangos.world.session.packets : ClientAuthSession, ClientCharCreate, ClientPlayerLogin;
+import dmangos.clientversion : clientBuild, isTbc, isWotlk;
 
 /// How bots move once in the world.
 enum Behaviour
@@ -279,7 +280,7 @@ private:
                 return;
             {
                 auto challenge = ByteReader(body_);
-                static if (imported!"dmangos.clientversion".isWotlk)
+                static if (isWotlk)
                     challenge.read!uint; // 3.3.5a: the proof of work's zero bits, before the seed
                 authenticate(challenge.read!uint);
             }
@@ -288,7 +289,7 @@ private:
         case Opcode.SMSG_AUTH_RESPONSE:
             if (body_.length == 0 || body_[0] != AuthResponse.AUTH_OK)
                 return fail(body_.length && body_[0] == AuthResponse.AUTH_WAIT_QUEUE ? "queued" : "authentication refused");
-            static if (imported!"dmangos.clientversion".isTbc) // as the 2.4.3 client does, first
+            static if (isTbc) // as the 2.4.3 client does, first
                 send(Opcode.CMSG_REALM_SPLIT, [ubyte(0xFF), 0xFF, 0xFF, 0xFF]);
             send(Opcode.CMSG_CHAR_ENUM, null);
             state_ = State.enumerated;
@@ -339,12 +340,12 @@ private:
             nextChat = now + (plan.chatEvery > Duration.zero ? randomInterval(plan.chatEvery) : Duration.zero);
             nextPing = now + uniform(0, 30_000, rng).msecs;
             // As a 2.4.3 client does, it asks about an item it sees (by its entry alone: the Worn Shortsword).
-            static if (imported!"dmangos.clientversion".isTbc)
+            static if (isTbc)
             {
                 send(Opcode.CMSG_ITEM_QUERY_SINGLE, [ubyte(25), 0, 0, 0]);
                 // And casts Battle Stance (2457), as its first cast (1), at itself (a 32-bit mask, 0): 3.3.5a's cast
                 // number first, then the spell and the cast flags (0).
-                static if (imported!"dmangos.clientversion".isWotlk)
+                static if (isWotlk)
                     send(Opcode.CMSG_CAST_SPELL, [ubyte(1), 0x99, 0x09, 0, 0, 0, 0, 0, 0, 0]);
                 else
                     send(Opcode.CMSG_CAST_SPELL, [ubyte(0x99), 0x09, 0, 0, 1, 0, 0, 0, 0]);
@@ -352,7 +353,7 @@ private:
             break;
         case Opcode.SMSG_CAST_RESULT:
             // 2.4.3 is told only of a failure: its own cast refused is a cast misread.
-            static if (imported!"dmangos.clientversion".isTbc)
+            static if (isTbc)
                 return fail(imported!"std.format".format!"cast refused (%(%02x %))"(body_));
             else
                 break;
@@ -377,7 +378,7 @@ private:
             const counter = r.read!uint;
             const info = MovementInfo.read(r);
             ByteWriter ack;
-            static if (imported!"dmangos.clientversion".isWotlk)
+            static if (isWotlk)
                 ack.putPackedGuid(guid); // 3.3.5a: every mover's guid packed
             else
                 ack.put(guid);
@@ -396,12 +397,12 @@ private:
     /// mistake); the others' not looked at.
     void readUpdate(bool compressed, const(ubyte)[] body_)
     {
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             if (const why = misreadUpdate(compressed, body_))
                 fail("update object misread: " ~ why);
     }
 
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     /**
      * Why the 3.3.5a client would misread update packet `body_` (null if it reads it to the end), by its readers in
      * the decompilation (baaronz/decomp): `Packet_SMSG_UPDATE_OBJECT` and `ObjectUpdateFirstPass`, `CreateObject`,
@@ -522,7 +523,7 @@ private:
         import std.bitmanip : nativeToLittleEndian;
 
         ClientAuthSession request;
-        request.build = imported!"dmangos.clientversion".clientBuild; // the build's client
+        request.build = clientBuild; // the build's client
         request.account = account;
         request.clientSeed = uniform!uint(rng);
         const uint zero = 0;
@@ -560,7 +561,7 @@ private:
         info.time = clockMs;
         info.position = at;
         ByteWriter w;
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             w.putPackedGuid(self); // 3.3.5a: the mover first (`ClientMove`)
         info.write(w);
         send(opcode, w.data);

@@ -23,6 +23,7 @@ import dmangos.world.cluster.replication : Replicable;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.objects;
 import dmangos.world.objects.updatefields;
+import dmangos.world.character.loot : LootItem;
 
 /// Game object types the server treats specially.
 enum GameObjectType : uint
@@ -889,7 +890,7 @@ final class GameObject : Replicable, Moving, PerViewer
 
     /// Its fields and pending door, goober or trap state, for its next owner (docs/CLUSTER.md).
     void saveState(ref ByteWriter w, uint now, long expires = 0,
-        const imported!"dmangos.world.character.loot".LootItem claimed = null, ulong looter = 0) const
+        const LootItem claimed = null, ulong looter = 0) const
     {
         w.put(cast(ushort) values.length);
         foreach (slot; 0 .. values.length)

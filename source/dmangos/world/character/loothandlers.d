@@ -19,6 +19,12 @@ import dmangos.world.creatures.creature : Creature;
 import dmangos.world.character.loot : Loot, LootRule;
 import dmangos.world.core.map : Map;
 import dmangos.world.session.opcodes : Opcode;
+import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.protocol.client : ClientOptOutOfLoot;
+import dmangos.protocol.loot : lootList;
+import dmangos.world.character.corpse : Corpse;
+import dmangos.world.data.clientdata : Team;
+import dmangos.world.data.database : InstanceChestRecord, InstanceCorpseRecord, PickpocketRecord;
 
 /// Supply cluster delivery on the map that currently owns this loot.
 package(dmangos.world) void bindLootDelivery(MapWorld world, Map map, Loot loot, bool rolls, bool master)
@@ -280,7 +286,7 @@ package(dmangos.world):
 
         if (auto creature = cast(Creature) me.map.findObject(guid))
             return creature.loot;
-        if (auto bones = cast(imported!"dmangos.world.character.corpse".Corpse) me.map.findObject(guid))
+        if (auto bones = cast(Corpse) me.map.findObject(guid))
             return bones.loot;
         if (auto go = cast(GameObject) me.map.findObject(guid))
             return go.loot;
@@ -356,7 +362,7 @@ package(dmangos.world):
      */
     package(dmangos.world) bool storeSpellLoot(uint spellId)
     {
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
         {
             const template_ = env.worldData.loot.spell[spellId];
             if (template_ is null)
@@ -472,7 +478,7 @@ package(dmangos.world):
         if (me.state.values.getByte!UNIT_FIELD_BYTES_1(0) != 0)
             return sendLootError(request.guid, LootError.notStanding);
         // Bones whose insignia this player took (`removedInsignia`).
-        if (auto bones = cast(imported!"dmangos.world.character.corpse".Corpse) me.map.findObject(request.guid))
+        if (auto bones = cast(Corpse) me.map.findObject(request.guid))
         {
             const a = me.state.position, b = bones.position;
             if (a.distanceSq(b) > 10.0f ^^ 2)
@@ -609,7 +615,7 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_LOOT_ROLL, WorldState.inWorld)
     void handleLootRoll(const ClientLootRoll request)
     {
-        if (request.vote > (imported!"dmangos.clientversion".isWotlk ? RollVote.disenchant : RollVote.greed))
+        if (request.vote > (isWotlk ? RollVote.disenchant : RollVote.greed))
             return;
         if (auto loot = lootOf(request.loot))
         {
@@ -917,10 +923,10 @@ package(dmangos.world):
     }
 
     package(dmangos.world) uint storeLootItem(uint entry, uint count, int randomPropertyId, bool sendError,
-        scope imported!"dmangos.world.data.database".InstanceChestRecord delegate() checkpoint = null,
+        scope InstanceChestRecord delegate() checkpoint = null,
         const LootAwardKey award = LootAwardKey.init,
-        scope imported!"dmangos.world.data.database".InstanceCorpseRecord delegate() corpseCheckpoint = null,
-        scope imported!"dmangos.world.data.database".PickpocketRecord delegate() pocketCheckpoint = null)
+        scope InstanceCorpseRecord delegate() corpseCheckpoint = null,
+        scope PickpocketRecord delegate() pocketCheckpoint = null)
     {
         ItemPosCount[] dest;
         const result = me.state.inventory.canStoreNew(nullBag, nullSlot, dest, entry, count);
@@ -935,16 +941,16 @@ package(dmangos.world):
             return InventoryResult.itemNotFound;
         auto pushed = ServerItemPushResult(me.state.guid, 0, 0, 1, item.bagSlot, item.count == count ? item.slot
             : uint.max, item.entry, 0, cast(int) item.values[ITEM_FIELD_RANDOM_PROPERTIES_ID], count);
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             pushed.countHeld = me.state.inventory.count(item.entry);
         if (auto group = groups.of(me.state.guid))
             group.broadcast(imported!"dmangos.protocol.packet".packet(pushed));
         else
             me.send(pushed);
-        me.flushInventory(No.moneyChanged, checkpoint is null ? imported!"dmangos.world.data.database".InstanceChestRecord.init
+        me.flushInventory(No.moneyChanged, checkpoint is null ? InstanceChestRecord.init
             : checkpoint(), award, corpse: corpseCheckpoint is null
-                ? imported!"dmangos.world.data.database".InstanceCorpseRecord.init : corpseCheckpoint(),
-            pocket: pocketCheckpoint is null ? imported!"dmangos.world.data.database".PickpocketRecord.init : pocketCheckpoint());
+                ? InstanceCorpseRecord.init : corpseCheckpoint(),
+            pocket: pocketCheckpoint is null ? PickpocketRecord.init : pocketCheckpoint());
         return InventoryResult.ok;
     }
 
@@ -960,9 +966,9 @@ package(dmangos.world):
 
     /// 2.4.3's "Pass on Loot" (`CMSG_OPT_OUT_OF_LOOT`: whether, a uint).
     @Handles(Opcode.CMSG_OPT_OUT_OF_LOOT, WorldState.inWorld)
-    void handleOptOutOfLoot(const imported!"dmangos.protocol.client".ClientOptOutOfLoot request)
+    void handleOptOutOfLoot(const ClientOptOutOfLoot request)
     {
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             passOnLoot = request.optOut != 0;
     }
 
@@ -1092,7 +1098,7 @@ package(dmangos.world) void rewardCreatureKillFor(MapWorld world, Map map, Creat
 private void creditKill(imported!"dmangos.world.character".Character player, uint entry, ulong victim, bool heroic)
 {
     player.quests.killedMonster(entry, victim);
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         player.achievements.killed(entry, heroic);
 }
 
@@ -1263,7 +1269,7 @@ package void prepareBodyLootFor(MapWorld world, Map map, Creature victim, ulong 
                 if (proto.flags2)
                     if (auto owner = world.onlinePlayer(guid))
                         if (!proto.sideAllows(world.clientData.teamForRace(owner.state.race)
-                                == imported!"dmangos.world.data.clientdata".Team.alliance))
+                                == Team.alliance))
                             return false;
             if (item.quest)
             {
@@ -1406,11 +1412,11 @@ package void setLootRightsFor(MapWorld world, Map map, ulong tapper, Loot loot, 
 /// 2.4.3: a group's corpse tells its looters who loots it (`SMSG_LOOT_LIST`); not free for all, nor one looter's.
 private void announceLooters(Loot loot)
 {
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
     {
         if (loot.rule == LootRule.freeForAll || loot.rule == LootRule.notGroup || loot.find is null)
             return;
-        const packet = imported!"dmangos.protocol.loot".lootList(loot.target,
+        const packet = lootList(loot.target,
             loot.rule == LootRule.masterLoot ? loot.masterLooter : 0, loot.currentLooter);
         foreach (guid; loot.owners.byKey)
             if (auto looter = loot.find(guid))

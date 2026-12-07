@@ -15,6 +15,8 @@ import dmangos.world.core.map : Map;
 import dmangos.world.events.scourge : InvasionFollower;
 import dmangos.world.events.wareffort : WarEffortFollower;
 import dmangos.world.core.worldenvironment : WorldEnvironment;
+import dmangos.log : warning;
+import dmangos.mysql : DatabaseException;
 
 /// See the module documentation.
 final class WorldConditions
@@ -78,8 +80,8 @@ final class WorldConditions
         nextOutdoorWorldStatePoll = now + 1.seconds;
         try
             readOutdoorWorldStates();
-        catch (imported!"dmangos.mysql".DatabaseException error)
-            imported!"dmangos.log".warning!"outdoor world states: could not refresh persisted values: %s"(error.msg);
+        catch (DatabaseException error)
+            warning!"outdoor world states: could not refresh persisted values: %s"(error.msg);
     }
 
     /// World state `id` as `where` shows it.

@@ -11,6 +11,9 @@
 module dmangos.world.combat.duelhandlers;
 
 import std.typecons : Flag, No, Yes;
+import dmangos.protocol.chat : ServerEmote;
+import dmangos.protocol.duel : duelComplete, duelCountdown, duelInBounds, duelOutOfBounds, duelRequested, duelWinner;
+import dmangos.protocol.packet : packet;
 
 /// How a duel ended.
 enum DuelEnd : ubyte
@@ -135,7 +138,7 @@ package(dmangos.world):
             arbiter = flag.guid;
             me.map.addObject(flag);
         }
-        const requested = imported!"dmangos.protocol.duel".duelRequested(arbiter, me.state.guid);
+        const requested = duelRequested(arbiter, me.state.guid);
         me.deliver(requested);
         other.deliver(requested);
         foreach (pair; [[me, other], [other, me]])
@@ -164,7 +167,7 @@ package(dmangos.world):
             return;
         const now = env.unixTime;
         duel.startTimer = other.duel.startTimer = now;
-        const countdown = imported!"dmangos.protocol.duel".duelCountdown(3000);
+        const countdown = duelCountdown(3000);
         me.deliver(countdown);
         other.me.deliver(countdown);
     }
@@ -215,13 +218,13 @@ package(dmangos.world):
             if (d2 > 50 ^^ 2)
             {
                 duel.outOfBound = now;
-                me.deliver(imported!"dmangos.protocol.duel".duelOutOfBounds());
+                me.deliver(duelOutOfBounds());
             }
         }
         else if (d2 <= 40 ^^ 2)
         {
             duel.outOfBound = 0;
-            me.deliver(imported!"dmangos.protocol.duel".duelInBounds());
+            me.deliver(duelInBounds());
         }
         else if (now >= duel.outOfBound + 10)
             end(DuelEnd.fled);
@@ -231,7 +234,7 @@ package(dmangos.world):
     void beg()
     {
         enum uint emoteBeg = 20;
-        me.map.sendToWatchers(me, imported!"dmangos.protocol.packet".packet(imported!"dmangos.protocol.chat".ServerEmote(emoteBeg, me.state.guid)), Yes.includeSelf);
+        me.map.sendToWatchers(me, packet(ServerEmote(emoteBeg, me.state.guid)), Yes.includeSelf);
     }
 
     /**
@@ -259,13 +262,13 @@ package(dmangos.world):
         if (duel is null)
             return;
         auto other = opponent();
-        const complete = imported!"dmangos.protocol.duel".duelComplete(how != DuelEnd.interrupted);
+        const complete = duelComplete(how != DuelEnd.interrupted);
         me.deliver(complete);
         if (other !is null)
             other.me.deliver(complete);
         if (how != DuelEnd.interrupted && other !is null)
         {
-            me.map.sendToWatchers(me, imported!"dmangos.protocol.duel".duelWinner(how != DuelEnd.won, other.me.state.name,
+            me.map.sendToWatchers(me, duelWinner(how != DuelEnd.won, other.me.state.name,
                 me.state.name), Yes.includeSelf);
             info!"%s: '%s' %s a duel with '%s'"(me.remoteAddress, me.state.name, how == DuelEnd.won ? "lost" : "fled",
                 other.me.state.name);

@@ -11,6 +11,11 @@
 module dmangos.world.combat.combathandlers;
 
 import std.typecons : Flag, No, Yes;
+import dmangos.clientversion : isTbc;
+import dmangos.protocol.chat : ServerEmote;
+import dmangos.protocol.combat : cancelCombat;
+import dmangos.world.combat.unit : playerDeathAuras;
+import dmangos.world.spells.modifiers : SpellModOp;
 
 
 /// See the module documentation.
@@ -132,7 +137,7 @@ final class Melee
         if (swing && (blow.melee.hitInfo & HitInfo.criticalHit))
         {
             enum uint emoteWoundCritical = 34; // EMOTE_ONESHOT_WOUNDCRITICAL
-            me.map.sendToWatchers(me, imported!"dmangos.protocol.packet".packet(imported!"dmangos.protocol.chat".ServerEmote(emoteWoundCritical, me.state.guid)), Yes.includeSelf);
+            me.map.sendToWatchers(me, imported!"dmangos.protocol.packet".packet(ServerEmote(emoteWoundCritical, me.state.guid)), Yes.includeSelf);
         }
         if (!blow.suppressCombat)
             enterCombatFor(combatLinger);
@@ -161,7 +166,7 @@ final class Melee
             group.updatePlayerOutOfRange(me, GroupUpdate.currentHealth | GroupUpdate.currentPower);
         if (died)
         {
-            imported!"dmangos.world.combat.unit".playerDeathAuras(me, me.map); // a Soul Shard, Improved Drain Soul
+            playerDeathAuras(me, me.map); // a Soul Shard, Improved Drain Soul
             // The player died: honor to the player who killed (or whose pet did), and its group.
             typeof(me) killer;
             if (attacker.kind == UnitKind.player)
@@ -390,7 +395,7 @@ package(dmangos.world):
             const average = (me.state.stats.damage[type].min + me.state.stats.damage[type].max) / 2;
             return rageReward(me.state.level, cast(uint) average, true) * 3 / 4;
         }
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
         {
             import dmangos.world.combat : rageSpeedFactor;
             // (and `MOD_RAGE_FROM_DAMAGE_DEALT`, 213, more of it: Unbridled Wrath's kin; CMaNGOS-tbc `RewardRage`)
@@ -451,7 +456,7 @@ package(dmangos.world):
         if (me.state is null)
             return;
         if (!clientInitiated)
-            me.deliver(imported!"dmangos.protocol.combat".cancelCombat()); // the client stops swinging
+            me.deliver(cancelCombat()); // the client stops swinging
         if (meleeAttacking)
         {
             meleeAttacking = false;
@@ -724,7 +729,7 @@ package(dmangos.world):
         if (d.hitInfo & HitInfo.criticalHit)
         {
             enum uint emoteWoundCritical = 34; // EMOTE_ONESHOT_WOUNDCRITICAL
-            me.map.sendToObservers(victim.guid, imported!"dmangos.protocol.packet".packet(imported!"dmangos.protocol.chat".ServerEmote(emoteWoundCritical, victim.guid)));
+            me.map.sendToObservers(victim.guid, imported!"dmangos.protocol.packet".packet(ServerEmote(emoteWoundCritical, victim.guid)));
         }
         // Rage from weapon damage dealt, then the damage.
         if (me.state.powerType == Power.rage && type != AttackType.ranged)
@@ -806,7 +811,7 @@ package(dmangos.world):
                         chance = speed * (type == AttackType.offHand ? 1.6f : 1.8f) / 1000.0f;
                     // Its spell's chance modifiers (`SPELLMOD_CHANCE_OF_SUCCESS`: Improved Poisons' "increases the
                     // chance to apply poisons to your target by 10%").
-                    chance = me.spells.spellMod(imported!"dmangos.world.spells.modifiers".SpellModOp.chanceOfSuccess, env.worldData.spells.spell(effect.arg), chance);
+                    chance = me.spells.spellMod(SpellModOp.chanceOfSuccess, env.worldData.spells.spell(effect.arg), chance);
                     if (uniform01(me.map.random) * 100 < chance)
                         procs ~= effect.arg;
                 }

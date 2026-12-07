@@ -19,6 +19,8 @@ import std.format : format;
 import dmangos.cluster.protocol : GmRemote;
 import dmangos.world.gm.commands;
 import dmangos.world.gm.targets : GmRemoteOp;
+import dmangos.world.core.worldenvironment : WorldEnvironment;
+import dmangos.world.instances.dungeons : Dungeons;
 
 
 /// A request from this GM to another node, about `target`.
@@ -148,7 +150,7 @@ Result handleShowInstancesCommand(GmCall gm, WorldDatabase database)
                 binds[mapId] = id;
     foreach (key, id; binds)
     {
-        const mapId = key & ~imported!"dmangos.world.instances.dungeons".Dungeons.heroicBind; // (2.4.3: a heroic copy's bind has its bit)
+        const mapId = key & ~Dungeons.heroicBind; // (2.4.3: a heroic copy's bind has its bit)
         const host = gm.self.dungeons.dungeonHost(mapId);
         auto copy = gm.self.dungeons.instanceMap(id);
         string status;
@@ -186,7 +188,6 @@ bool exitInstance(Character gm)
 // The commands' work on the node hosting the copy (the GM's, or in a cluster its dungeon's host)
 // ---------------------------------------------------------------------------
 
-import std.format : format;
 import dmangos.world.core.context : WorldContext;
 import dmangos.world.gm.targets : GmSink;
 
@@ -197,7 +198,7 @@ bool instanceHere(WorldContext context, uint id)
 }
 
 /// The kind of a map, as `.instance info` names it: raid, dungeon ("Non-Raid"), battleground ("PvP") or continent.
-string mapTypeString(imported!"dmangos.world.core.worldenvironment".WorldEnvironment env, uint mapId)
+string mapTypeString(WorldEnvironment env, uint mapId)
 {
     const entry = env.clientData.maps.lookup(mapId);
     if (entry is null)
@@ -212,7 +213,7 @@ string mapTypeString(imported!"dmangos.world.core.worldenvironment".WorldEnviron
 }
 
 /// The map's name from `Map.dbc` (its id if unknown), as the commands show it.
-string mapName(imported!"dmangos.world.core.worldenvironment".WorldEnvironment env, uint mapId)
+string mapName(WorldEnvironment env, uint mapId)
 {
     const entry = env.clientData.maps.lookup(mapId);
     return entry is null ? format!"%s"(mapId) : entry.name[0];
@@ -278,7 +279,7 @@ void resetInstanceHere(WorldContext context, uint id, ulong who, string name, bo
     if (state is null)
         return sink.red(format!"There's no instance with id %u."(id));
     const binds = context.dungeons.bindsOf(who);
-    const key = imported!"dmangos.world.instances.dungeons".Dungeons.bindKey(state.mapId, state.heroic);
+    const key = Dungeons.bindKey(state.mapId, state.heroic);
     const bound = key in binds;
     if (state.resetAt) // persistent
     {

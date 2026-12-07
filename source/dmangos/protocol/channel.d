@@ -12,6 +12,7 @@ import dmangos.protocol.packet : Packet, ServerPacket;
 import dmangos.serialization;
 import dmangos.world.session.crypt : HeaderCrypt, serverHeaderLength;
 import dmangos.world.session.opcodes;
+import dmangos.world.social.channel : ChatNotify;
 import dmangos.world.session.packets; // the other groups' types, while they move
 
 // ---------------------------------------------------------------------------
@@ -25,7 +26,7 @@ struct ClientChannelPassword
     @CString string password;
 }
 
-private enum isTbc = imported!"dmangos.clientversion".isTbc;
+import dmangos.clientversion : isTbc;
 
 /// `CMSG_JOIN_CHANNEL`: 2.4.3's starts with the channel's `ChatChannels.dbc` id (0: a custom one) and two bytes
 /// (CMaNGOS-tbc and OregonCore `HandleJoinChannelOpcode`).
@@ -66,7 +67,7 @@ struct ClientChannelTarget
  * `SMSG_CHANNEL_NOTIFY`: the code, the channel's name, then each extra value: a guid (`ulong`), a name (`string`),
  * or a number.
  */
-Packet channelNotify(Args...)(imported!"dmangos.world.social.channel".ChatNotify type, string channel, Args extra)
+Packet channelNotify(Args...)(ChatNotify type, string channel, Args extra)
 {
     ByteWriter w;
     w.put(cast(ubyte) type);

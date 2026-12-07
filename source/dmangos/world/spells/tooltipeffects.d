@@ -7,6 +7,7 @@
 module dmangos.world.spells.tooltipeffects;
 
 import dmangos.world.spells.auras : AuraType;
+import dmangos.clientversion : isTbc;
 
 /// An aura's effect only its tooltip gives.
 struct HiddenEffect
@@ -55,7 +56,7 @@ static immutable SacrificeEffect[] sacrificeEffects = [
     SacrificeEffect(18788, 1860, 18790, "Voidwalker: Restores 3% of total Health every 4 sec."),
     SacrificeEffect(18788, 1863, 18791, "Succubus: Increases your Shadow damage by 15%."),
     SacrificeEffect(18788, 417, 18792, "Felhunter: Restores 2% of total Mana every 4 sec."),
-] ~ (imported!"dmangos.clientversion".isTbc ? [
+] ~ (isTbc ? [
     // 2.4.3's tooltip: "Felguard: Increases your Shadow damage by $35701s1% and restores $35701s3% of total mana every
     // $35701t3 sec." (the Felguard: Summon Felguard's, 30146, entry)
     SacrificeEffect(18788, 17252, 35701, "Felguard: Increases your Shadow damage and restores mana."),

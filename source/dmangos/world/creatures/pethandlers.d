@@ -18,6 +18,15 @@ import std.typecons : Flag, No, Yes;
 
 
 import dmangos.world.core.money : Copper;
+import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.protocol.combat : aiReaction;
+import dmangos.protocol.packet : ClientByte;
+import dmangos.protocol.pet : noPetSpellsPacket, petActionFeedback, petBroken, petNameInvalid, petNameQueryResponse, petSpellsPacket, petTameFailure, petUnlearnConfirm, stableListPacket, stableResult, totemCreated;
+import dmangos.protocol.spell : petCastFailed;
+import dmangos.world.combat.duelhandlers : Dueling;
+import dmangos.world.combat.relations : mirrorPvpByte;
+import dmangos.world.creatures.creature : CreatureTemplate;
+import dmangos.world.session : GatewayRecoveryCheckpoints;
 
 /// `CLASS_HUNTER`, `CLASS_WARLOCK`
 enum ubyte classHunter = 3, classWarlock = 9;
@@ -38,7 +47,7 @@ enum uint unitFlagPetRename = 0x10, unitFlagPetAbandon = 0x20;
 
 /// `UNIT_BYTE2_FLAG_SUPPORTABLE | UNIT_BYTE2_FLAG_AURAS`
 /// (2.4.3 reads this byte as the debuff limit: a player's pet takes the player-controlled one, 0x28)
-enum ubyte petByte2Flags = imported!"dmangos.clientversion".isTbc ? 0x28 : 0x08 | 0x10;
+enum ubyte petByte2Flags = isTbc ? 0x28 : 0x08 | 0x10;
 
 /// A hunter pet's happiness: its most, and a tamed beast's.
 enum uint maxHappiness = 1_050_000, tamedHappiness = 166_500;
@@ -112,7 +121,7 @@ enum uint spellAttrExDismissPetFirst = 0x0000_0001;
 enum uint creatureTypeBeast = 1, typeFlagTameable = 0x01;
 
 /// Whether a creature can be tamed: a beast of a family, marked tameable.
-bool isTameable(const ref imported!"dmangos.world.creatures.creature".CreatureTemplate t) pure nothrow @nogc @safe
+bool isTameable(const ref CreatureTemplate t) pure nothrow @nogc @safe
 {
     return t.creatureType == creatureTypeBeast && t.family != 0 && (t.typeFlags & typeFlagTameable);
 }
@@ -370,8 +379,8 @@ final class Pets
         if (state.type == PetType.hunter)
             flags |= state.renamed ? unitFlagPetAbandon : unitFlagPetRename | unitFlagPetAbandon;
         v.set!UNIT_FIELD_FLAGS(flags);
-        v.setByte!UNIT_FIELD_BYTES_2(1, imported!"dmangos.clientversion".isWotlk ? 0 : petByte2Flags);
-        imported!"dmangos.world.combat.relations".mirrorPvpByte(v, me.state.values.get!PLAYER_FLAGS);
+        v.setByte!UNIT_FIELD_BYTES_2(1, isWotlk ? 0 : petByte2Flags);
+        mirrorPvpByte(v, me.state.values.get!PLAYER_FLAGS);
         v.set!UNIT_FIELD_SUMMONEDBY(me.state.guid);
         // And made by it, as vmangos sets it (and as totems have it here): the 1.12 client showed an attack
         // cursor over a pet without it.
@@ -412,7 +421,7 @@ final class Pets
         me.map.addObject(creature);
         me.map.wake(creature.guid);
         pet_ = creature;
-        imported!"dmangos.world.combat.duelhandlers".Dueling.duelToCreatures(me); // its owner's duel, if one is on
+        Dueling.duelToCreatures(me); // its owner's duel, if one is on
         // What only its owner sees, now that it is there.
         if (state.type == PetType.hunter)
         {
@@ -422,7 +431,7 @@ final class Pets
         }
         else
             v.set!UNIT_FIELD_PETNEXTLEVELEXP(1000u);
-        static if (!imported!"dmangos.clientversion".isWotlk) // (3.3.5a has no training points)
+        static if (!isWotlk) // (3.3.5a has no training points)
 
             v.set!UNIT_TRAINING_POINTS(shownTrainingPoints(state));
         me.map.flushObjectChanges(creature);
@@ -600,7 +609,7 @@ final class Pets
         {
             me.state.values.set!UNIT_FIELD_SUMMON(0UL);
             me.flushPlayerChanges();
-            me.deliver(imported!"dmangos.protocol.pet".noPetSpellsPacket());
+            me.deliver(noPetSpellsPacket());
         }
     }
 
@@ -615,20 +624,20 @@ final class Pets
         PetCooldown[] cooldowns;
         foreach (spell, ms; pet_.ai.petCooldowns)
             cooldowns ~= PetCooldown(spell, ms > 0 ? ms : 0, 0, 0);
-        me.deliver(imported!"dmangos.protocol.pet".petSpellsPacket(pet_.guid, pet_.ai.react, state.command, state.bar,
+        me.deliver(petSpellsPacket(pet_.guid, pet_.ai.react, state.command, state.bar,
             state.spells, cooldowns));
     }
 
     /// `SMSG_PET_TAME_FAILURE`
     private void sendTameFailure(PetTameFailure reason)
     {
-        me.deliver(imported!"dmangos.protocol.pet".petTameFailure(cast(ubyte) reason));
+        me.deliver(petTameFailure(cast(ubyte) reason));
     }
 
     /// `SMSG_PET_ACTION_FEEDBACK`
     private void sendFeedback(PetFeedback feedback)
     {
-        me.deliver(imported!"dmangos.protocol.pet".petActionFeedback(cast(ubyte) feedback));
+        me.deliver(petActionFeedback(cast(ubyte) feedback));
     }
 
     /// The pet out learns (or forgets) `spell` (a game master's doing); its bar is sent again and it is saved.
@@ -824,7 +833,7 @@ final class Pets
                 replaces = known.spell;
             }
         state.learn(spell, info.isPassive, isAutocastable(*info), replaces);
-        static if (!imported!"dmangos.clientversion".isWotlk) // (3.3.5a has no training points)
+        static if (!isWotlk) // (3.3.5a has no training points)
 
             pet_.values.set!UNIT_TRAINING_POINTS(shownTrainingPoints(state));
         me.map.flushObjectChanges(pet_);
@@ -1026,7 +1035,7 @@ final class Pets
             return sendTameFailure(PetTameFailure.notTameable);
         // 3.3.5a: an exotic beast (`CREATURE_TYPE_FLAG_TAMEABLE_EXOTIC`, the devilsaurs, the core hounds, the spirit
         // beasts) only with the Beast Mastery talent's 53270 (patch 3.0.2)
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             if ((beast.template_.typeFlags & 0x1_0000) && me.state.auras.find(53_270) is null && !gm)
                 return sendTameFailure(PetTameFailure.cantControlExotic);
         if (pet_ !is null)
@@ -1082,7 +1091,7 @@ final class Pets
         }
         // 2.4.3: a pet summon with a duration (Water Elemental 45 s, Shadowfiend 15 s: SummonProperties' pets, given
         // as SUMMON_PET) is a new pet for that long, never saved
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
         {
             import dmangos.world.spells.casting : duration;
 
@@ -1208,7 +1217,7 @@ final class Pets
         me.deliver(clientControlUpdate(victim.state.guid, true));
         me.spells.seeFrom(victim.state.guid);
         auto bar = ActionBar.initial();
-        me.deliver(imported!"dmangos.protocol.pet".petSpellsPacket(victim.state.guid, ReactState.passive,
+        me.deliver(petSpellsPacket(victim.state.guid, ReactState.passive,
             CommandState.follow, bar, null, null));
     }
 
@@ -1225,7 +1234,7 @@ final class Pets
         me.spells.seeFrom(0);
         me.state.values.set!UNIT_FIELD_CHARM(0UL);
         me.flushPlayerChanges();
-        me.deliver(imported!"dmangos.protocol.pet".noPetSpellsPacket());
+        me.deliver(noPetSpellsPacket());
         if (victim.state is null)
             return;
         victim.crowdControl.possessionEnded();
@@ -1300,7 +1309,7 @@ final class Pets
             creature.values.set!UNIT_FIELD_FLAGS((charmedFlags & ~UnitFlags.pvp) | UnitFlags.playerControlled
                 | (me.state.values.unitFlags & UnitFlags.pvp));
             creature.controllerPlayerFlags = me.state.values.get!PLAYER_FLAGS;
-            imported!"dmangos.world.combat.relations".mirrorPvpByte(creature.values, creature.controllerPlayerFlags);
+            mirrorPvpByte(creature.values, creature.controllerPlayerFlags);
             creature.ai.react = ReactState.defensive;
             pet_ = creature;
         }
@@ -1342,7 +1351,7 @@ final class Pets
             if (creature.ai !is null)
                 creature.ai.react = charmedReaction;
             pet_ = null;
-            me.deliver(imported!"dmangos.protocol.pet".noPetSpellsPacket());
+            me.deliver(noPetSpellsPacket());
             if (charmSpell && creature.alive && creature.ai !is null
                 && imported!"dmangos.world.combat.relations".canAttack(creature.ai.relatingOf(), me.melee.relatingNow(), env.clientData))
                 creature.ai.attackedBy(me.unit, me.map); // it remembers who held it
@@ -1410,7 +1419,7 @@ final class Pets
         pet_ = null;
         me.state.values.set!UNIT_FIELD_SUMMON(0UL);
         me.flushPlayerChanges();
-        me.deliver(imported!"dmangos.protocol.pet".noPetSpellsPacket());
+        me.deliver(noPetSpellsPacket());
     }
 
     /// The owner attacks or is attacked: the pet joins its owner's fight against `enemy`.
@@ -1475,7 +1484,7 @@ final class Pets
             // Each level brings training points: its loyalty level less one.
             auto st = petState();
             st.trainingPoints += cast(int)(st.loyalty > 0 ? st.loyalty - 1 : 0);
-            static if (!imported!"dmangos.clientversion".isWotlk) // (3.3.5a has no training points)
+            static if (!isWotlk) // (3.3.5a has no training points)
 
                 v.set!UNIT_TRAINING_POINTS(shownTrainingPoints(st));
             next = xpForLevel(level);
@@ -1507,7 +1516,7 @@ final class Pets
             happinessTimerMs += 7500;
             const loyalty = petState().loyalty < 7 ? petState().loyalty : 6;
             // (3.3.5a, with no loyalty: 670 a time, the cores' estimate: TrinityCore's `Pet::LoseHappiness`)
-            int loss = imported!"dmangos.clientversion".isWotlk ? 670 : (140 >> loyalty) * 125;
+            int loss = isWotlk ? 670 : (140 >> loyalty) * 125;
             if (pet_.ai !is null && pet_.ai.inCombat)
                 loss = loss * 3 / 2;
             const now = pet_.values.power(4);
@@ -1541,7 +1550,7 @@ final class Pets
     package(dmangos.world) void modifyLoyalty(int change)
     {
         // Patch 3.0.2: "Loyalty, Training Points and the hunter Beast Training button no longer exist".
-        if (imported!"dmangos.clientversion".isWotlk)
+        if (isWotlk)
             return;
         auto state = petState();
         if (state is null || state.type != PetType.hunter)
@@ -1570,7 +1579,7 @@ final class Pets
                 {
                 case 0:
                     imported!"dmangos.log".info!"%s: '%s''s pet ran away"(me.remoteAddress, me.state.name);
-                    me.deliver(imported!"dmangos.protocol.pet".petBroken());
+                    me.deliver(petBroken());
                     state.loyaltyPoints = 0;
                     return unsummon(0, true);
                 case 1:
@@ -1598,7 +1607,7 @@ final class Pets
         }
         else
             return;
-        static if (!imported!"dmangos.clientversion".isWotlk) // (3.3.5a has no training points)
+        static if (!isWotlk) // (3.3.5a has no training points)
 
             pet_.values.set!UNIT_TRAINING_POINTS(shownTrainingPoints(state));
         me.map.flushObjectChanges(pet_);
@@ -1897,7 +1906,7 @@ final class Pets
         return true;
     }
 
-    package(dmangos.world) void openSummonCheckpoint(scope const(imported!"dmangos.world.session".GatewayRecoveryCheckpoints)* checkpoints)
+    package(dmangos.world) void openSummonCheckpoint(scope const(GatewayRecoveryCheckpoints)* checkpoints)
     {
         import dmangos.log : warning;
         import dmangos.world.instances.scripthost : fromHex;
@@ -2126,7 +2135,7 @@ final class Pets
                     pet.ai.petStopAttack(me.map);
                     pet.ai.petAttack(target, me.map);
                     // The pet reacts with hostility.
-                    me.deliver(imported!"dmangos.protocol.combat".aiReaction(pet.guid, 2)); // AI_REACTION_HOSTILE
+                    me.deliver(aiReaction(pet.guid, 2)); // AI_REACTION_HOSTILE
                 }
                 break;
             }
@@ -2169,10 +2178,10 @@ final class Pets
         if (result == PetSpellOrder.started)
             castSpell(spell);
         if (result != PetSpellOrder.refused)
-            me.deliver(imported!"dmangos.protocol.combat".aiReaction(pet.guid, 2)); // AI_REACTION_HOSTILE
+            me.deliver(aiReaction(pet.guid, 2)); // AI_REACTION_HOSTILE
         else // why not, to the owner (`Spell::SendCastResult` of a pet's cast; 2.4.3 has its own opcode, no cast count)
         {
-            me.deliver(imported!"dmangos.protocol.spell".petCastFailed(spell, pet.ai.castRefusal, info));
+            me.deliver(petCastFailed(spell, pet.ai.castRefusal, info));
         }
     }
 
@@ -2268,8 +2277,8 @@ final class Pets
         auto creature = me.map.creatureAt(request.guid);
         auto state = creature is null ? null : creature.petData;
         if (state is null || state.number != request.number)
-            return me.deliver(imported!"dmangos.protocol.pet".petNameQueryResponse(request.number, null, 0));
-        me.deliver(imported!"dmangos.protocol.pet".petNameQueryResponse(request.number, state.name,
+            return me.deliver(petNameQueryResponse(request.number, null, 0));
+        me.deliver(petNameQueryResponse(request.number, state.name,
             creature.values.get!UNIT_FIELD_PET_NAME_TIMESTAMP));
     }
 
@@ -2286,7 +2295,7 @@ final class Pets
         if (state.type != PetType.hunter)
             return;
         if (!validPetName(request.name) || (toLowerName(request.name) in env.worldData.reservedNames) !is null)
-            return me.deliver(imported!"dmangos.protocol.pet".petNameInvalid(request.name));
+            return me.deliver(petNameInvalid(request.name));
         state.name = request.name;
         state.renamed = true;
         pet.values.removeFlags!UNIT_FIELD_FLAGS(unitFlagPetRename);
@@ -2314,12 +2323,12 @@ final class Pets
         if (slot != uint.max)
         {
             totems[slot] = totem.guid;
-            static if (imported!"dmangos.clientversion".isTbc) // the totem bar
+            static if (isTbc) // the totem bar
             {
                 import dmangos.world.spells.casting : duration;
 
                 const ms = me.spells.modDuration(spell, duration(*spell, env.clientData, me.state.level));
-                me.deliver(imported!"dmangos.protocol.pet".totemCreated(cast(ubyte) slot, totem.guid,
+                me.deliver(totemCreated(cast(ubyte) slot, totem.guid,
                     ms > 0 ? ms : 0, spell.id));
             }
         }
@@ -2330,7 +2339,7 @@ final class Pets
 
     /// 2.4.3: the player right-clicks a totem away (CMaNGOS-tbc `HandleTotemDestroyed`).
     @Handles(Opcode.CMSG_TOTEM_DESTROYED, WorldState.inWorld)
-    void handleTotemDestroyed(const imported!"dmangos.protocol.packet".ClientByte request)
+    void handleTotemDestroyed(const ClientByte request)
     {
         unsummonTotem(request.value);
     }
@@ -2551,7 +2560,7 @@ final class Pets
     {
         if (!mayUntrain())
             return;
-        me.deliver(imported!"dmangos.protocol.pet".petUnlearnConfirm(pet_.guid, untrainCost()));
+        me.deliver(petUnlearnConfirm(pet_.guid, untrainCost()));
     }
 
     /**
@@ -2575,7 +2584,7 @@ final class Pets
                 if (!info.isPassive)
                     state.unlearn(s.spell);
         state.trainingPoints = cast(int)(pet.values.level * (state.loyalty > 0 ? state.loyalty - 1 : 0));
-        static if (!imported!"dmangos.clientversion".isWotlk) // (3.3.5a has no training points)
+        static if (!isWotlk) // (3.3.5a has no training points)
 
             pet.values.set!UNIT_TRAINING_POINTS(shownTrainingPoints(state));
         me.map.flushObjectChanges(pet);
@@ -2645,7 +2654,7 @@ final class Pets
     /// `SMSG_STABLE_RESULT`
     private void sendStableResult(StableResult result)
     {
-        me.deliver(imported!"dmangos.protocol.pet".stableResult(cast(ubyte) result));
+        me.deliver(stableResult(cast(ubyte) result));
     }
 
     /// The stable list: the pet out (or those set aside), then the stabled ones.
@@ -2665,7 +2674,7 @@ final class Pets
         foreach (ref r; rows)
             if (r.slot >= PetSlot.firstStable && r.slot <= PetSlot.lastStable)
                 list ~= StableEntry(r.id, r.entry, r.level, r.name, r.loyalty, cast(ubyte)(r.slot + 1));
-        me.deliver(imported!"dmangos.protocol.pet".stableListPacket(npc, stableSlots, list));
+        me.deliver(stableListPacket(npc, stableSlots, list));
     }
 
     /// The client asks for the stable list.

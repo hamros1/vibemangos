@@ -6,6 +6,9 @@
 module dmangos.world.tests.realclass_pets;
 
 import std.typecons : Flag, No, Yes;
+import dmangos.clientversion : isTbc;
+import dmangos.world.creatures.ai : ReactState;
+import dmangos.world.spells.casting : SpellCastResult;
 
 version (unittest):
 
@@ -126,7 +129,7 @@ private bool petCasts(ref RealWorld w, Creature pet, uint spell, ulong target)
 /// An ordered Bite starts the approach, then spends focus when the pet reaches its target.
 unittest
 {
-    if (imported!"dmangos.clientversion".isTbc || !haveRealData())
+    if (isTbc || !haveRealData())
         return;
     import dmangos.protocol.pet : ClientPetAction;
     import dmangos.world.creatures.pet : ActiveState, CommandState, actionButton;
@@ -164,7 +167,7 @@ unittest
 /// Dash and Dive are self-buffs used on the approach when enabled, and Charge keeps its own path.
 unittest
 {
-    if (imported!"dmangos.clientversion".isTbc || !haveRealData())
+    if (isTbc || !haveRealData())
         return;
     enum dash = 23099u, dive = 23145u, charge = 7371u; // rank 1 casts in Spell.dbc
     foreach (id; [dash, dive, charge])
@@ -499,7 +502,7 @@ unittest
         invisible[with_] = succubus.auras.find(lesserInvisibility).maxDuration;
         succubus.loseAura(succubus.auras.find(lesserInvisibility), w.context.map(0));
         auto kobold = foe(w, warlock);
-        succubus.ai.react = imported!"dmangos.world.creatures.ai".ReactState.passive; // (her blows would wake it)
+        succubus.ai.react = ReactState.passive; // (her blows would wake it)
         foreach (_; 0 .. 400)
         {
             if (!succubus.ai.castingNow)
@@ -616,7 +619,7 @@ unittest
     auto me = warlock.session.character;
     auto voidwalker = warlockWith(w, warlock, summonVoidwalker);
     w.now += 2.seconds;
-    assert(w.castAt(warlock, soulLink, voidwalker.guid) == imported!"dmangos.world.spells.casting".SpellCastResult.ok);
+    assert(w.castAt(warlock, soulLink, voidwalker.guid) == SpellCastResult.ok);
     assert(voidwalker.auras.find(linked) !is null && me.state.auras.find(linked) !is null, "both linked");
     assert(isClose(me.state.damageMods.school[5], 1.03f) && isClose(voidwalker.fighter.damageDone[0], 1.03f), "3% more");
     const petHealth = voidwalker.values.health;
@@ -650,7 +653,7 @@ unittest
         auto me = warlock.session.character;
         auto demon = warlockWith(w, warlock, row[0]);
         w.now += 2.seconds;
-        assert(w.castAt(warlock, demonicSacrifice, demon.guid) == imported!"dmangos.world.spells.casting".SpellCastResult.ok);
+        assert(w.castAt(warlock, demonicSacrifice, demon.guid) == SpellCastResult.ok);
         assert(!demon.alive, "the demon sacrificed");
         auto aura = me.state.auras.find(row[1]);
         assert(aura !is null && aura.maxDuration == 30 * 60 * 1000, format!"its effect %s, 30 minutes"(row[1]));
@@ -786,7 +789,7 @@ unittest
     auto beast = tamed(w, hunter);
     auto kobold = foe(w, hunter);
     w.now += 2.seconds;
-    assert(w.castAt(hunter, intimidation, beast.guid) == imported!"dmangos.world.spells.casting".SpellCastResult.ok);
+    assert(w.castAt(hunter, intimidation, beast.guid) == SpellCastResult.ok);
     assert(beast.auras.find(intimidation) !is null, "on the pet");
     beast.ai.petAttack(w.context.map(0).unitOf(kobold), w.context.map(0));
     foreach (_; 0 .. 100)
@@ -860,7 +863,7 @@ unittest
         const most = beast.values.maxHealth;
         beast.values.setHealth(most / 2);
         w.now += 2.seconds;
-        assert(w.castAt(hunter, mendPet, beast.guid) == imported!"dmangos.world.spells.casting".SpellCastResult.ok);
+        assert(w.castAt(hunter, mendPet, beast.guid) == SpellCastResult.ok);
         foreach (_; 0 .. 60)
             pass(w, hunter, 100.msecs);
         assert(beast.values.health > most / 2, "Mend Pet heals");
@@ -892,7 +895,7 @@ unittest
         }
         auto kobold = foe(w, hunter);
         kobold.movement.position.x += 12; // beyond the bow's least range
-        imported!"dmangos.world.spells.casting".SpellCastResult[] results;
+        SpellCastResult[] results;
         foreach (_; 0 .. 20)
         {
             w.now += 2.seconds;
@@ -954,7 +957,7 @@ unittest
     auto w = RealWorld.make();
     auto hunter = w.character(12, "Brann", classHunter, 60, [], raceDwarf);
     auto pet = tamed(w, hunter);
-    pet.ai.react = imported!"dmangos.world.creatures.ai".ReactState.defensive;
+    pet.ai.react = ReactState.defensive;
     auto orc = w.character(13, "Grunt", classWarlock, 60, [], raceOrc);
     flagBoth(hunter, orc);
     assert(pet.ai.currentVictim == 0);
@@ -998,7 +1001,7 @@ unittest
     auto w = RealWorld.make();
     auto hunter = w.character(16, "Brann", classHunter, 60, [], raceDwarf);
     auto pet = tamed(w, hunter);
-    pet.ai.react = imported!"dmangos.world.creatures.ai".ReactState.passive; // (no melee of its own: the stomp alone)
+    pet.ai.react = ReactState.passive; // (no melee of its own: the stomp alone)
     auto kobold = w.context.summonCreature(w.context.map(0), 6, pet.position, TempSpawnType.manual, 0, 0); // a kobold
     kobold.values.setMaxHealth(1_000_000u);
     kobold.values.setHealth(1_000_000u);
@@ -1064,7 +1067,7 @@ unittest
     me.state.values.setHealth(me.state.values.maxHealth - 100);
     shaman.session.character.state.values.setPower(0, 10_000u);
     w.now += 2.seconds;
-    assert(w.castAt(shaman, chainHeal, me.state.guid) == imported!"dmangos.world.spells.casting".SpellCastResult.ok);
+    assert(w.castAt(shaman, chainHeal, me.state.guid) == SpellCastResult.ok);
     pass(w, shaman, 3.seconds);
     assert(imp.values.health > 1, "the imp healed by the jump");
 }

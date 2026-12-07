@@ -7,6 +7,7 @@ module dmangos.protocol.worldstate;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.session.opcodes : Opcode;
+import dmangos.clientversion : isTbc;
 
 /// `SMSG_UPDATE_WORLD_STATE`: world state `state` is `value` now.
 Packet updateWorldState(uint state, uint value)
@@ -23,7 +24,7 @@ Packet initWorldStates(uint map, uint zone, const(uint[2])[] states, uint area =
     ByteWriter w;
     w.put(map);
     w.put(zone);
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         w.put(area);
     w.put(cast(ushort) states.length);
     foreach (s; states)
@@ -71,12 +72,12 @@ Packet weather(uint type, float grade, uint sound)
     ByteWriter w;
     // 2.4.3 sends the weather's state, from its type and grade, and no sound (CMaNGOS-tbc and OregonCore
     // `Weather::GetWeatherState`, `SendWeatherUpdateToPlayer`).
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         w.put(weatherState(type, grade));
     else
         w.put(type);
     w.put(grade);
-    static if (!imported!"dmangos.clientversion".isTbc)
+    static if (!isTbc)
         w.put(sound);
     w.put(ubyte(0)); // 0: a smooth change
     return Packet(Opcode.SMSG_WEATHER, w.data);

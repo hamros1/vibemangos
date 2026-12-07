@@ -10,6 +10,7 @@ import dmangos.bytes;
 import dmangos.protocol.packet : Packet, ServerPacket;
 import dmangos.serialization;
 import dmangos.world.session.opcodes;
+import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.session.packets; // the other groups' types
 
 /// `CMSG_NAME_QUERY`
@@ -22,7 +23,7 @@ struct ClientNameQuery
 struct ServerNameQueryResponse
 {
     mixin ServerPacket!(Opcode.SMSG_NAME_QUERY_RESPONSE);
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     {
         // 3.3.5a: the guid packed, then whether it was found (0), then the rest with race, gender and class a byte
         // each (TrinityCore 3.3.5's `QueryPlayerNameResponse`; the client named the player unknown otherwise)
@@ -43,7 +44,7 @@ struct ServerNameQueryResponse
         uint gender;
         uint classId;
     }
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         ubyte declined; /// 2.4.3: whether five declined forms of the name follow (none here)
 
     /// The player `guid`, its name, realm (empty: this realm), race, gender and class.
@@ -62,7 +63,7 @@ struct ServerNameQueryResponse
 struct ClientItemQuerySingle
 {
     uint entry;
-    static if (!imported!"dmangos.clientversion".isTbc)
+    static if (!isTbc)
         ulong guid; /// (1.12's: 2.4.3 asks by the entry alone)
 }
 
@@ -99,7 +100,7 @@ struct ServerQueryTimeResponse
 {
     mixin ServerPacket!(Opcode.SMSG_QUERY_TIME_RESPONSE);
     uint unixTime;
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         uint secondsToDailyReset; /// (the client's `Packet_SMSG_QUERY_TIME_RESPONSE`)
 }
 
@@ -109,7 +110,7 @@ struct ServerPlayedTime
     mixin ServerPacket!(Opcode.SMSG_PLAYED_TIME);
     uint total;
     uint level;
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         ubyte show; /// the request's: whether the client prints it (`Packet_SMSG_PLAYED_TIME`)
 }
 

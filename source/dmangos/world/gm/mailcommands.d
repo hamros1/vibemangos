@@ -13,6 +13,7 @@ import dmangos.world.core.idsource : IdSource;
 import dmangos.world.data.database : MailRecord, WorldDatabase;
 import dmangos.world.gm.call;
 import dmangos.world.gm.commands;
+import dmangos.world.data.database : MailItem;
 
 /// A letter from the game master to `receiver`, with `body` (if any), sent now.
 private MailRecord letter(GmCall gm, IdSource ids, WorldDatabase database, uint receiver, string subject,
@@ -62,7 +63,7 @@ Result handleSendItemsCommand(GmCall gm, IdSource ids, WorldDatabase database, N
         const record = made.record;
         database.saveLooseItem(record, to.lowGuid);
         auto mail = letter(gm, ids, database, to.lowGuid, proto.details.name, "");
-        mail.items ~= imported!"dmangos.world.data.database".MailItem(record.guid, record.entry);
+        mail.items ~= MailItem(record.guid, record.entry);
         gm.self.mailbox.postMail(mail, 0);
         left -= here;
         ++letters;

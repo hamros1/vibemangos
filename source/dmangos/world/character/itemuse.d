@@ -26,6 +26,8 @@
  */
 module dmangos.world.character.itemuse;
 
+import dmangos.protocol.item : itemCooldown, itemTimeUpdate;
+
 /// Charges after one use: one nearer 0, from either side (`Spell::TakeCastItem`).
 int chargesAfterUse(int charges) pure nothrow @nogc @safe
 {
@@ -291,7 +293,7 @@ final class ItemUse
                     me.spells.cooldownItem[spell.id] = 0;
                     started = true;
                 }
-                me.deliver(imported!"dmangos.protocol.item".itemCooldown(item.fullGuid, use.id));
+                me.deliver(itemCooldown(item.fullGuid, use.id));
             }
         }
     }
@@ -303,7 +305,7 @@ final class ItemUse
     /// `SMSG_ITEM_TIME_UPDATE`: the seconds a timed item has left.
     private void sendItemTime(const Item item)
     {
-        me.deliver(imported!"dmangos.protocol.item".itemTimeUpdate(item.fullGuid, item.values[ITEM_FIELD_DURATION]));
+        me.deliver(itemTimeUpdate(item.fullGuid, item.values[ITEM_FIELD_DURATION]));
     }
 
     /**

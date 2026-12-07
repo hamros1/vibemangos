@@ -17,6 +17,7 @@ import dmangos.world.spells.ids;
 import dmangos.log;
 import dmangos.world.data.clientdata : ClientData, Team;
 import dmangos.world.character.player : PlayerState;
+import dmangos.world.data.clientdata : teamFaction;
 
 /// What a condition checks: the `conditions.type` column's values.
 enum ConditionType : int
@@ -225,7 +226,7 @@ private:
             return (player.zone == c.value1 || player.area == c.value1) == (c.value2 == 0);
         case team:
             const playerTeam = client.teamForRace(player.race);
-            return imported!"dmangos.world.data.clientdata".teamFaction(playerTeam) == c.value1;
+            return teamFaction(playerTeam) == c.value1;
         case skill:
             const value = player.skillValue(c.value1);
             return value[1] != 0 && value[0] >= c.value2;

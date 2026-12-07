@@ -25,6 +25,11 @@ import std.typecons : Flag, No, Yes;
 
 import std.datetime.date : Date, DayOfWeek;
 import dmangos.world.objects.movement : Position;
+import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.protocol.battleground : inspectHonorStats, pvpCredit;
+import dmangos.protocol.login : titleEarned;
+import dmangos.protocol.packet : ClientWord;
+import dmangos.world.spells.ids : AuraType;
 
 // ---------------------------------------------------------------------------------------------------
 // Days
@@ -213,9 +218,9 @@ uint killsWorthOfHonor(uint kills, uint level) pure nothrow @nogc @safe
 {
     import std.math : ceil, exp, round;
 
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         return cast(uint) ceil(kills * level * 1.55f);
-    else static if (imported!"dmangos.clientversion".isTbc)
+    else static if (isTbc)
         return cast(uint) ceil(kills * (-0.53177f + 0.59357f * exp((level + 23.54042f) / 26.07859f)));
     else
         return kills * cast(uint) round(rankOneHonorAt(level));
@@ -424,7 +429,7 @@ float tbcHonorableKillPoints(uint killerLevel, uint victimLevel, uint groupSize,
     if (victimLevel <= grey)
         return 0;
     const share = killerLevel == grey ? 1.0f : float(victimLevel - grey) / (killerLevel - grey);
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     {
         // 3.3.5a: the killer's level times 1.55, rounded up, with no spread (TrinityCore 3.3.5 `Player::RewardHonor`,
         // `hk_honor_at_level_f`)
@@ -545,11 +550,11 @@ final class Honor
             honorStored.storedRating = left > 0 ? left : 0;
         }
         // 2.4.3: honor is points to spend, at most 75,000 (CMaNGOS-tbc `ModifyHonorPoints`)
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             if (type != HonorType.dishonorable)
                 modifyHonorCurrency(cast(int) honor);
         honorPoints ~= HonorPoint(r, false);
-        me.deliver(imported!"dmangos.protocol.battleground".pvpCredit(
+        me.deliver(pvpCredit(
             type == HonorType.dishonorable ? cast(uint)(-cast(int) honor) : cast(uint) honor, victimGuid, victimRank));
         update();
     }
@@ -566,7 +571,7 @@ final class Honor
     /// accrue up of 5,000 Arena points"); 3.3.5a's 10,000 (season 5's, as Wrath Classic restored it).
     package(dmangos.world) void modifyArenaCurrency(int by)
     {
-        enum long arenaCap = imported!"dmangos.clientversion".isWotlk ? 10_000 : 5_000;
+        enum long arenaCap = isWotlk ? 10_000 : 5_000;
         const now = cast(long) honorStored.arenaCurrency + by;
         honorStored.arenaCurrency = cast(uint)(now < 0 ? 0 : now > arenaCap ? arenaCap : now);
     }
@@ -577,7 +582,7 @@ final class Honor
     package(dmangos.world) @property uint arenaCurrency() const { return honorStored.arenaCurrency; }
 
     /// The titles' bits there are: 2.4.3's 64; 3.3.5a's 192 (`PLAYER__FIELD_KNOWN_TITLES`' six words).
-    enum uint titleBits = imported!"dmangos.clientversion".isWotlk ? 192 : 64;
+    enum uint titleBits = isWotlk ? 192 : 64;
 
     /// Whether the title of bit `bitIndex` is known.
     package(dmangos.world) bool knowsTitle(uint bitIndex) const
@@ -603,7 +608,7 @@ final class Honor
         if (bitIndex == 0 || bitIndex >= titleBits || knowsTitle(bitIndex))
             return;
         setTitleBit(bitIndex, true);
-        me.deliver(imported!"dmangos.protocol.login".titleEarned(bitIndex, true));
+        me.deliver(titleEarned(bitIndex, true));
         update();
     }
 
@@ -615,7 +620,7 @@ final class Honor
         setTitleBit(bitIndex, false);
         if (honorStored.chosenTitle == bitIndex)
             honorStored.chosenTitle = 0;
-        me.deliver(imported!"dmangos.protocol.login".titleEarned(bitIndex, false));
+        me.deliver(titleEarned(bitIndex, false));
         update();
         return true;
     }
@@ -637,7 +642,7 @@ final class Honor
 
     /// 2.4.3: the player shows a title it knows (by its bit; -1 or 0: none) (CMaNGOS-tbc `HandleSetTitleOpcode`).
     @Handles(Opcode.CMSG_SET_TITLE, WorldState.inWorld)
-    void handleSetTitle(const imported!"dmangos.protocol.packet".ClientWord request)
+    void handleSetTitle(const ClientWord request)
     {
         const bit = cast(int) request.value;
         honorStored.chosenTitle = bit > 0 && knowsTitle(bit) ? bit : 0;
@@ -671,8 +676,8 @@ final class Honor
         // Patch 2.4.0: "Players that have the resurrection sickness debuff will be worth no honor."
         enum uint resurrectionSickness = 15007;
         const noCredit = me.state.auras.find(spellHonorlessTarget) !is null
-            || me.state.auras.has(imported!"dmangos.world.spells.ids".AuraType.noPvpCredit)
-            || (imported!"dmangos.clientversion".isTbc && me.state.auras.find(resurrectionSickness) !is null);
+            || me.state.auras.has(AuraType.noPvpCredit)
+            || (isTbc && me.state.auras.find(resurrectionSickness) !is null);
         return HonorVictim(me.state.guid, me.state.level, me.state.race, honorRank.rank, honorRank.visualRank,
             noCredit, me.state.position);
     }
@@ -684,7 +689,7 @@ final class Honor
             return;
         if (isGray(me.state.level, victim.level))
             return;
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             const points = tbcHonorableKillPoints(me.state.level, victim.level, groupSize, me.map.random);
         else
             const points = honorableKillPoints(me.state.level, victim.level, victim.visualRank,
@@ -767,7 +772,7 @@ final class Honor
         if (honorRank_.visualRank > 0 && honorRank_.rank > honorStored.highestRank)
             honorStored.highestRank = honorRank_.rank;
         ref v = me.state.values;
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
         {
             // 2.4.3 has no weekly ranks: its fields show the kills and the honor of today and yesterday, and the
             // lifetime's kills, and the honor and arena points to spend.
@@ -784,7 +789,7 @@ final class Honor
             if (const bit = rankTitleBit(cast(ubyte) honorStored.highestRank, horde))
                 honorStored.knownTitles |= 1UL << bit;
             v.set!PLAYER__FIELD_KNOWN_TITLES(honorStored.knownTitles);
-            static if (imported!"dmangos.clientversion".isWotlk)
+            static if (isWotlk)
                 foreach (k, more; honorStored.moreTitles)
                     v.set!PLAYER__FIELD_KNOWN_TITLES(k + 1, more);
             v.set!PLAYER_CHOSEN_TITLE(honorStored.chosenTitle);
@@ -870,7 +875,7 @@ final class Honor
             return true;
         }
         me.blueSystemMessage(format!"Building packet with Rank %u, Points %u, GUID %016X."(rank, points, guid));
-        me.deliver(imported!"dmangos.protocol.battleground".pvpCredit(points, guid, rank));
+        me.deliver(pvpCredit(points, guid, rank));
         return true;
     }
 
@@ -903,7 +908,7 @@ final class Honor
             return;
         if (other !is me && canAttack(me.melee.relatingNow(), other.melee.relatingNow(), env.clientData))
             return;
-        me.deliver(imported!"dmangos.protocol.battleground".inspectHonorStats(request.guid, other.state.values,
+        me.deliver(inspectHonorStats(request.guid, other.state.values,
             cast(ubyte) rankInfo(cast(ubyte) other.honor.honorStored.highestRank).visualRank));
     }
 }

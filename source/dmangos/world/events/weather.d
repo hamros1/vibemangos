@@ -7,6 +7,7 @@
 module dmangos.world.events.weather;
 
 import std.random : Random, uniform, uniform01;
+import dmangos.protocol.packet : Packet;
 
 /// The kinds of weather.
 enum WeatherType : uint
@@ -137,7 +138,7 @@ struct Weather
     }
 
     /// `SMSG_WEATHER`: type, grade, sound, and a smooth change.
-    imported!"dmangos.protocol.packet".Packet packet()
+    Packet packet()
     {
         normalize();
         return weatherPacket(type, grade, sound);
@@ -145,13 +146,13 @@ struct Weather
 }
 
 /// `SMSG_WEATHER` of `type` at `grade` with `sound`.
-imported!"dmangos.protocol.packet".Packet weatherPacket(WeatherType type, float grade, uint sound)
+Packet weatherPacket(WeatherType type, float grade, uint sound)
 {
     return imported!"dmangos.protocol.worldstate".weather(uint(type), grade, sound);
 }
 
 /// Fine weather (no sound): what a zone without weather shows.
-imported!"dmangos.protocol.packet".Packet fineWeatherPacket()
+Packet fineWeatherPacket()
 {
     return weatherPacket(WeatherType.fine, 0, 0);
 }

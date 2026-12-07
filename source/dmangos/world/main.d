@@ -33,6 +33,8 @@ import dmangos.world.data.database : MySqlWorldDatabase;
 import dmangos.world.core.realm : RealmRegistration;
 import dmangos.world.session : WorldSession;
 import dmangos.world.data.worlddata : WorldData;
+import dmangos.mysql : DatabaseException;
+import dmangos.world.data.clientdata : isContinentMap;
 
 private enum usage = "dmangos world server for 1.12.x clients, on CMaNGOS databases
 
@@ -607,7 +609,7 @@ private int run(WorldConfig config, string configPath, Battlegroup pool = null, 
                             cluster.pinMaps(battlegroupMaps, config.battlegroupNodeAt(slot));
                         }
                     }
-                    catch (imported!"dmangos.mysql".DatabaseException e)
+                    catch (DatabaseException e)
                         warning!"battlegroup %s: cannot read shared placement: %s"(config.battlegroup, e.msg);
                 }
                 bridge.tick();
@@ -780,7 +782,7 @@ private CoordinatorSetup coordinatorSetup(uint regionCount, WorldData data, Clie
     setup.ids = context;
     size_t split;
     foreach (ref r; setup.regions)
-        split += imported!"dmangos.world.data.clientdata".isContinentMap(r.map);
+        split += isContinentMap(r.map);
     info!"cluster: the world is divided into %s regions (%s of them on the continents)"(setup.regions.length, split);
     foreach (ref r; setup.regions)
         if (setup.cost[r.id])

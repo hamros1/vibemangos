@@ -27,12 +27,23 @@ import dmangos.world.character : Character;
 import dmangos.world.spells.ids : ImplicitTarget, SpellEffect, noEffect;
 import dmangos.cluster.protocol : MindVisionTarget, TotemWeaponEnchant;
 import dmangos.world.core.context : WorldContext;
+import dmangos.cluster.protocol : PartyAreaAura, RemoteSpellBenefit;
+import dmangos.world.character.loothandlers : rewardCreatureKillFor;
+import dmangos.world.combat.combathandlers : Melee;
+import dmangos.world.core.idsource : IdSource;
+import dmangos.world.core.scriptworld : ScriptWorld;
+import dmangos.world.creatures.ai : assistThreat;
+import dmangos.world.objects : isPlayerGuid;
+import dmangos.world.spells.aurahandlers : raidAreaAura;
+import dmangos.world.spells.auras : Aura;
+import dmangos.world.spells.classspells : ClassRules;
+import dmangos.world.spells.damage : crystalPrison;
 
 /// See the module documentation.
 final class RemoteSpells
 {
-    private imported!"dmangos.world.core.idsource".IdSource ids; /// the world context's role (docs/ARCHITECTURE.md, "Dependencies")
-    private imported!"dmangos.world.core.scriptworld".ScriptWorld scripting; /// the world context's role (docs/ARCHITECTURE.md, "Dependencies")
+    private IdSource ids; /// the world context's role (docs/ARCHITECTURE.md, "Dependencies")
+    private ScriptWorld scripting; /// the world context's role (docs/ARCHITECTURE.md, "Dependencies")
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
@@ -1047,7 +1058,7 @@ final class RemoteSpells
                 || distance > message.radius + origin.combatReach + victim.fighter.combatReach
                 || !map_.inLineOfSight(caster.position, victim.position))
                 return replyCreatureCast(peer, message, SpellMissInfo.evade);
-            const capture = spell.id == imported!"dmangos.world.spells.damage".crystalPrison;
+            const capture = spell.id == crystalPrison;
             if (capture && !hostile)
                 return replyCreatureCast(peer, message, SpellMissInfo.evade);
             return remoteProcEffect(peer, message, spell, victim, !message.namedCreature || capture,
@@ -1223,7 +1234,7 @@ final class RemoteSpells
                     victim.session.auras.procAuras(flags, caster, hit);
                 else
                     victim.creature.ai.procAuras(flags, caster, hit);
-                result.benefits = imported!"dmangos.world.spells.classspells".ClassRules.benefitsFromVictim(victim, message.caster, flags >> 1, hit);
+                result.benefits = ClassRules.benefitsFromVictim(victim, message.caster, flags >> 1, hit);
             }
             if (message.namedCreature)
             {
@@ -1447,7 +1458,7 @@ final class RemoteSpells
             return false;
         if (blow.remotePlayer && creature !is null && !creature.petOwner)
         {
-            imported!"dmangos.world.character.loothandlers".rewardCreatureKillFor(context, victim.map, creature, creature.lootRecipient);
+            rewardCreatureKillFor(context, victim.map, creature, creature.lootRecipient);
             scripting.startScript(DbScriptType.creatureDeath, creature.template_.entry, victim.map, creature.guid,
                 blow.remotePlayer);
         }
@@ -1455,7 +1466,7 @@ final class RemoteSpells
     }
 
     /// A damage aura keeps the player who applied it as its source after their handoff.
-    package(dmangos.world) void dealRemotePeriodicDamage(UnitRef victim, imported!"dmangos.world.spells.auras".Aura aura, uint damage,
+    package(dmangos.world) void dealRemotePeriodicDamage(UnitRef victim, Aura aura, uint damage,
         size_t effect = 0, uint drained = 0)
     {
         import dmangos.world.core.defines : UnitFlags;
@@ -1480,7 +1491,7 @@ final class RemoteSpells
         const loss = health > victim.health ? health - victim.health : 0;
         if (drained > loss)
             drained = loss;
-        imported!"dmangos.cluster.protocol".RemoteSpellBenefit[] benefits;
+        RemoteSpellBenefit[] benefits;
         if (!killed && damage)
         {
             const hit = ProcHit(aura.spell, ProcEx.normalHit, damage);
@@ -1492,7 +1503,7 @@ final class RemoteSpells
                 else if (victim.creature.ai !is null)
                     victim.creature.ai.procAuras(ProcFlag.takeHarmfulPeriodic, source, hit);
             }
-            benefits = imported!"dmangos.world.spells.classspells".ClassRules.benefitsFromVictim(victim, aura.caster, ProcFlag.dealHarmfulPeriodic, hit);
+            benefits = ClassRules.benefitsFromVictim(victim, aura.caster, ProcFlag.dealHarmfulPeriodic, hit);
         }
         reportPeriodicResult(victim, aura, effect, damage, drained, benefits);
         if (!killed || victim.kind != UnitKind.player)
@@ -1515,8 +1526,8 @@ final class RemoteSpells
 
     package ulong[ushort] lastPeriodicResult;
 
-    package void reportPeriodicResult(UnitRef victim, imported!"dmangos.world.spells.auras".Aura aura, size_t effect,
-        uint damage, uint drained, imported!"dmangos.cluster.protocol".RemoteSpellBenefit[] benefits = null)
+    package void reportPeriodicResult(UnitRef victim, Aura aura, size_t effect,
+        uint damage, uint drained, RemoteSpellBenefit[] benefits = null)
     {
         if ((!damage && !drained) || !env.canWrite())
             return;
@@ -1659,7 +1670,7 @@ final class RemoteSpells
             return;
         }
         if ((message.triggered || message.creatureCast || message.groundTick || message.namedCreature)
-            && !imported!"dmangos.world.objects".isPlayerGuid(message.caster))
+            && !isPlayerGuid(message.caster))
             return creatureProcLanded(peer, message);
         auto caster = context.onlinePlayer(message.caster);
         if (caster is null || caster.state is null || caster.transferring
@@ -1699,13 +1710,13 @@ final class RemoteSpells
             return;
         if (caster.state.alive)
         {
-            caster.melee.enterCombatFor(imported!"dmangos.world.combat.combathandlers".Melee.combatLinger);
+            caster.melee.enterCombatFor(Melee.combatLinger);
             if (message.targetPvP)
                 caster.pvp.attackedFlaggedPlayer();
             if (peer && message.damage && !message.groundTick)
                 caster.itemUse.wearOnHit();
         }
-        if (peer && message.killed && imported!"dmangos.world.objects".isPlayerGuid(message.target))
+        if (peer && message.killed && isPlayerGuid(message.target))
             caster.honor.playerKilledByMe(HonorVictim(message.target, message.targetLevel, message.targetRace,
                 message.targetRank, message.targetVisualRank, message.honorless, Position(message.x, message.y, message.z)));
         else if (peer && !message.triggered && !message.suppressProcs && message.killed
@@ -1805,7 +1816,7 @@ final class RemoteSpells
             && (wholeRaid || group.subGroupOf(controller) == group.subGroupOf(recipient));
     }
 
-    void partyAreaAuraArrived(ushort peer, const ref imported!"dmangos.cluster.protocol".PartyAreaAura renewal)
+    void partyAreaAuraArrived(ushort peer, const ref PartyAreaAura renewal)
     {
         import dmangos.world.cluster.replication : Replica;
         import dmangos.world.objects.updatefields : TypeId, UNIT_FIELD_HEALTH, UNIT_FIELD_SUMMONEDBY;
@@ -1813,7 +1824,7 @@ final class RemoteSpells
         const spell = env.worldData.spells.spell(renewal.spell);
         if (!peer || !env.canWrite() || spell is null
                 || !sameAuraSubgroup(renewal.controller, renewal.target, renewal.group,
-                    imported!"dmangos.world.spells.aurahandlers".raidAreaAura(spell)))
+                    raidAreaAura(spell)))
             return;
         auto member = context.onlinePlayer(renewal.target);
         if (member is null || member.state is null || !member.state.alive || member.transferring)
@@ -1948,7 +1959,7 @@ final class RemoteSpells
             {
                 const helper = copy.playerRelations(env.clientData);
                 const threat = cast(uint) max(0, restored * message.threatFactor + message.threatFlat);
-                result.causedThreat = imported!"dmangos.world.creatures.ai".assistThreat(target.currentMap, target.melee.threateners,
+                result.causedThreat = assistThreat(target.currentMap, target.melee.threateners,
                     UnitRef.observed(copy, target.currentMap), threat, *spell, &helper);
             }
         result.landed = true;
@@ -1975,7 +1986,7 @@ final class RemoteSpells
             return;
         caster.pvp.pvpAssisted(message.pvp, message.contested, message.inPvPCombat);
         if (message.causedThreat && caster.state.alive)
-            caster.melee.enterCombatFor(imported!"dmangos.world.combat.combathandlers".Melee.combatLinger);
+            caster.melee.enterCombatFor(Melee.combatLinger);
         caster.flushPlayerChanges();
         caster.currentMap.sendToWatchers(caster, healLog(message.target, message.caster, message.spell, message.amount, message.critical), Yes.includeSelf);
         if (message.suppressProcs)
@@ -2001,7 +2012,7 @@ final class RemoteSpells
             return context.remoteSpells.replyCreatureCast(peer, message, SpellMissInfo.immune);
         if (hostile && !message.alwaysHits)
         {
-            const player = imported!"dmangos.world.objects".isPlayerGuid(message.caster);
+            const player = isPlayerGuid(message.caster);
             const caster = Fighter(guid: message.caster, player: player, playerControlled: player, level: message.casterLevel);
             const miss = rollSpellHit(caster, target, *spell, victim.resistance(school), message.hitBonus, victim.map.random());
             if (miss)
@@ -2054,7 +2065,7 @@ final class RemoteSpells
         }
         if (hostile && !message.alwaysHits)
         {
-            const isPlayer = imported!"dmangos.world.objects".isPlayerGuid(message.caster);
+            const isPlayer = isPlayerGuid(message.caster);
             const caster = Fighter(guid: message.caster, player: isPlayer, playerControlled: isPlayer,
                 level: message.casterLevel);
             if (school >= 7)
@@ -2065,7 +2076,7 @@ final class RemoteSpells
                 return context.remoteSpells.replyCreatureCast(peer, message, missed);
         }
         int lasts = message.auraMs;
-        if (hostile && lasts > 0 && imported!"dmangos.world.objects".isPlayerGuid(message.caster)
+        if (hostile && lasts > 0 && isPlayerGuid(message.caster)
             && victim.kind == UnitKind.player)
         {
             lasts = victim.session.auras.diminishedDuration(spell, lasts);
@@ -2079,7 +2090,7 @@ final class RemoteSpells
         if (!effects)
             return context.remoteSpells.replyCreatureCast(peer, message, SpellMissInfo.immune);
         installRemoteAura(victim, message, spell, hostile, casterPvP, lasts, effects);
-        if (message.namedCreature && spell.id == imported!"dmangos.world.spells.damage".crystalPrison
+        if (message.namedCreature && spell.id == crystalPrison
             && victim.kind == UnitKind.creature && !victim.creature.petOwner && message.amount > 0)
         {
             auto ai = victim.creature.ai;

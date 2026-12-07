@@ -14,6 +14,8 @@ module dmangos.world.character.reputationhandlers;
 import std.typecons : Flag, No, Yes;
 
 import dmangos.protocol.reputation : ClientFactionFlag, ClientSetWatchedFaction;
+import dmangos.clientversion : isTbc;
+import dmangos.protocol.packet : Packet;
 
 /// See the module documentation.
 final class Reputations
@@ -66,7 +68,7 @@ final class Reputations
     }
 
     /// The whole list, as `SMSG_INITIALIZE_FACTIONS`.
-    package imported!"dmangos.protocol.packet".Packet initialReputations()
+    package Packet initialReputations()
     {
         import dmangos.protocol.reputation : FactionLine, initializeFactions;
 
@@ -243,7 +245,7 @@ final class Reputations
         if (t is null || !t.faction || me.state.reputation is null)
             return 1;
         const rank = me.state.reputation.rankWith(t.faction);
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             return rank <= ReputationRank.neutral ? 1 : 1 - 0.05f * (rank - ReputationRank.neutral);
         else
             return rank >= ReputationRank.honored ? 0.9f : 1;

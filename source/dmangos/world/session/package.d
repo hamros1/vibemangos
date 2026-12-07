@@ -54,6 +54,9 @@ import dmangos.world.character.player : CharacterData, DeathState, PlayerState, 
 import dmangos.world.session.opcodes;
 import dmangos.world.session.packets;
 import dmangos.world.character : Character;
+import dmangos.protocol.packet : Packet;
+import dmangos.world.core.idsource : IdSource;
+import dmangos.world.core.worldenvironment : WorldEnvironment;
 
 /// Where a session is in the protocol.
 enum WorldState
@@ -83,7 +86,7 @@ package(dmangos.world) struct GatewayRecoveryCheckpoints
 /// See the module documentation.
 final class WorldSession : NetSession, ReusesOutput, BoundedOutput
 {
-    private imported!"dmangos.world.core.idsource".IdSource ids; /// the world context's role (docs/ARCHITECTURE.md, "Dependencies")
+    private IdSource ids; /// the world context's role (docs/ARCHITECTURE.md, "Dependencies")
     /// See `BoundedOutput`: `max_pending_output_kb`.
     @property size_t outputLimit() const
     {
@@ -288,7 +291,7 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput
         WorldContext context;
         /// What the session runs on (docs/ARCHITECTURE.md, "Dependencies"): its character-screen handlers read the
         /// data, settings, time and database through it.
-        imported!"dmangos.world.core.worldenvironment".WorldEnvironment env;
+        WorldEnvironment env;
         string remoteAddress;
         WorldState state_ = WorldState.awaitingAuth;
         bool finishing;
@@ -690,7 +693,7 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput
     }
 
     /// Frames a packet another player's session (or the map) sends to this client.
-    void deliver(const imported!"dmangos.protocol.packet".Packet packet)
+    void deliver(const Packet packet)
     {
         deliver(packet.opcode, packet.body_);
     }

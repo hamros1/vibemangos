@@ -19,6 +19,12 @@ import std.typecons : Flag, No, Yes;
 
 
 import dmangos.world.core.money : Copper;
+import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.protocol.quest : ClientQuestPoiQuery, questPoiResponse, questPushResult, questsCompleted;
+import dmangos.protocol.spell : talentsInfo;
+import dmangos.world.combat.honor : Honor, HonorType;
+import dmangos.world.core.defines : deathKnight;
+import dmangos.world.data.database : MailItem;
 
 /// A quest giver as the dialogs need it: a creature's or a game object's guid and quests.
 struct QuestGiver
@@ -59,7 +65,7 @@ final class QuestLog
     private ScriptRuntime scripts;
 
     ///
-    private imported!"dmangos.world.combat.honor".Honor honor; /// 2.4.3's titles a quest gives
+    private Honor honor; /// 2.4.3's titles a quest gives
 
     this(Character me,
          WorldContext context,
@@ -69,7 +75,7 @@ final class QuestLog
          PlayerDirectory players,
          ScriptWorld scripting,
          ScriptRuntime scripts,
-         imported!"dmangos.world.combat.honor".Honor honor)
+         Honor honor)
     {
         this.honor = honor;
         this.me = me;
@@ -327,7 +333,7 @@ package(dmangos.world):
     /// 2.4.3: the dailies done today in `PLAYER_FIELD_DAILY_QUESTS_1` (the client's quest log greys them).
     package(dmangos.world) void showDailies()
     {
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
         {
             const today = dailyDay(env.unixTime);
             uint i;
@@ -597,13 +603,13 @@ package(dmangos.world):
         return true;
     }
 
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
     /// 2.4.3's and 3.3.5a's client asks for every mark in sight (as it logs in, and as its quests change).
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     {
         /// 3.3.5a: the map areas of quests in the log (`quest_poi`), 25 at most as the client asks.
         @Handles(Opcode.CMSG_QUEST_POI_QUERY, WorldState.inWorld)
-        void handleQuestPoiQuery(const imported!"dmangos.protocol.quest".ClientQuestPoiQuery request)
+        void handleQuestPoiQuery(const ClientQuestPoiQuery request)
         {
             import std.algorithm.comparison : min;
             import dmangos.world.data.worlddata : QuestPoi;
@@ -614,7 +620,7 @@ package(dmangos.world):
                 const pois = quest in env.worldData.questPois;
                 return pois is null ? null : *pois;
             }
-            me.deliver(imported!"dmangos.protocol.quest".questPoiResponse(
+            me.deliver(questPoiResponse(
                 request.quests[0 .. min($, maxAsked)], &poisOf));
         }
 
@@ -622,7 +628,7 @@ package(dmangos.world):
         @Handles(Opcode.CMSG_QUERY_QUESTS_COMPLETED, WorldState.inWorld)
         void handleQueryQuestsCompleted()
         {
-            me.deliver(imported!"dmangos.protocol.quest".questsCompleted(me.state.questsRewarded()));
+            me.deliver(questsCompleted(me.state.questsRewarded()));
         }
     }
 
@@ -680,7 +686,7 @@ package(dmangos.world):
         item.quest = quest.id;
         item.icon = icon;
         item.level = quest.levelFor(me.state.level);
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
         {
             item.flags = quest.questFlags;
             item.repeatable = quest.repeatable;
@@ -733,7 +739,7 @@ package(dmangos.world):
     {
         import dmangos.world.combat.honor : killsWorthOfHonor;
 
-        static if (imported!"dmangos.clientversion".isTbc && !imported!"dmangos.clientversion".isWotlk)
+        static if (isTbc && !isWotlk)
             return quest.rewHonorableKills ? killsWorthOfHonor(quest.rewHonorableKills, me.state.level) : 0;
         else
             return 0;
@@ -1128,7 +1134,7 @@ package(dmangos.world):
                 {
                     const record = item.record;
                     env.worldDatabase.saveLooseItem(record, me.state.lowGuid);
-                    m.items ~= imported!"dmangos.world.data.database".MailItem(record.guid, record.entry);
+                    m.items ~= MailItem(record.guid, record.entry);
                     break; // a letter holds one item
                 }
         }
@@ -1189,21 +1195,21 @@ package(dmangos.world):
         if (quest.charTitleId) // (2.4.3: a title, `CharTitles.dbc`'s)
             if (const title = env.clientData.charTitles.lookup(quest.charTitleId))
                 honor.learnTitle(title.bitIndex);
-        static if (imported!"dmangos.clientversion".isWotlk) // (a Death Knight's talent points)
-            if (quest.rewTalents && me.state.classId == imported!"dmangos.world.core.defines".deathKnight)
+        static if (isWotlk) // (a Death Knight's talent points)
+            if (quest.rewTalents && me.state.classId == deathKnight)
             {
                 me.state.values.set!PLAYER_CHARACTER_POINTS1(me.state.values.get!PLAYER_CHARACTER_POINTS1
                     + quest.rewTalents);
                 import dmangos.world.character.talenthandlers : glyphsOf, talentRanks;
 
-                me.deliver(imported!"dmangos.protocol.spell".talentsInfo( // its talent frame's points
+                me.deliver(talentsInfo( // its talent frame's points
                     me.state.values.get!PLAYER_CHARACTER_POINTS1, talentRanks(env.clientData, me.state),
                     glyphsOf(me.state)));
             }
         // 2.4.3: honor, its honorable kills' worth at the player's level (CMaNGOS-tbc `RewardQuest`)
         const honorGiven = honorOf(quest);
         if (honorGiven)
-            honor.addPoints(honorGiven, imported!"dmangos.world.combat.honor".HonorType.honorable);
+            honor.addPoints(honorGiven, HonorType.honorable);
         me.deliver(questComplete(quest.id, me.state.level < env.settings.maxPlayerLevel ? xp : 0u,
             cast(uint)(quest.rewOrReqMoney + maxLevelMoney), quest.rewItemId[], quest.rewItemCount[], honorGiven));
         // `RewSpellCast` is cast on the player; else `RewSpell`.
@@ -1363,7 +1369,7 @@ package(dmangos.world):
 
     private void questShareResponse(ulong sharer, QuestShare result)
     {
-        const pushed = imported!"dmangos.protocol.quest".questPushResult(me.state.guid, cast(ubyte) result);
+        const pushed = questPushResult(me.state.guid, cast(ubyte) result);
         context.deliverTo(sharer, pushed.opcode, pushed.body_);
     }
 
@@ -1464,7 +1470,7 @@ package(dmangos.world):
             return true;
         // 3.3.5a: its "Raid (10)" and "Raid (25)" types (QuestInfo.dbc 88, 89), and a quest flagged for raids
         // (`QUEST_FLAGS_RAID` 0x40: TrinityCore's; Victory in Wintergrasp, the battleground quests)
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             if (quest.type == 88 || quest.type == 89 || (quest.questFlags & 0x40))
                 return true;
         auto group = groups.of(me.state.guid);

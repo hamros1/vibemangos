@@ -27,6 +27,7 @@ module dmangos.world.creatures.petauras;
 import std.typecons : Flag, No, Yes;
 
 import dmangos.world.data.clientdata : ClientData;
+import dmangos.clientversion : isTbc;
 
 /// The passive spells of a family's pets (`CreatureFamily.dbc`'s skill lines, the spells `SkillLineAbility.dbc` has a
 /// pet learn as it gets the skill), as `isPassive` says of each.
@@ -212,7 +213,7 @@ final class PetAuras
     /// 2.4.3: the pet's share of this player's stats (`dmangos.world.creatures.pet.ownerShare`), shown again if it changed.
     private void refreshOwnerShare(Creature pet)
     {
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
         {
             import dmangos.world.creatures.pet : ownerShare, OwnerStats;
             import dmangos.world.objects.updatefields : PLAYER_FIELD_MOD_DAMAGE_DONE_NEG, PLAYER_FIELD_MOD_DAMAGE_DONE_POS;

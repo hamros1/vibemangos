@@ -10,6 +10,8 @@ import dmangos.protocol.packet : Packet;
 import dmangos.world.data.database : GuildRecord;
 import dmangos.world.social.guild : GuildCommand, GuildError, GuildEvent, maxRanks;
 import dmangos.world.session.opcodes : Opcode;
+import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.world.data.database : GuildBankEventRecord, GuildEventRecord;
 
 /// `SMSG_GUILD_COMMAND_RESULT`: `command` on `text` came to `result`.
 Packet guildCommandResult(GuildCommand command, string text, GuildError result)
@@ -52,7 +54,7 @@ Packet guildInfo(string name, uint day, uint month, uint year, uint members, uin
 {
     ByteWriter w;
     w.putCString(name);
-    static if (imported!"dmangos.clientversion".isWotlk) // one packed date (the client's `WowTime`); the weekday and time of day are not shown
+    static if (isWotlk) // one packed date (the client's `WowTime`); the weekday and time of day are not shown
         w.put((year - 2000) << 24 | (month - 1) << 20 | (day - 1) << 14);
     else
     {
@@ -93,7 +95,7 @@ Packet guildRoster(string motd, string info, const(uint)[] rankRights, const(Ros
         w.put(rights);
         // 2.4.3: the rank's gold a day from the guild bank, and each of its six tabs' rights and items a day
         // (CMaNGOS-tbc and OregonCore `Guild::Roster`)
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
         {
             foreach (word; i < rankBank.length ? rankBank[i] : (uint[13]).init)
                 w.put(word);
@@ -107,7 +109,7 @@ Packet guildRoster(string motd, string info, const(uint)[] rankRights, const(Ros
         w.put(m.rank);
         w.put(m.level);
         w.put(m.classId);
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             w.put(m.gender);
         w.put(m.zone);
         if (!m.online)
@@ -145,7 +147,7 @@ Packet petitionShowList(ulong npc, uint charter, uint displayId, uint cost, uint
     w.put(charter);
     w.put(displayId);
     w.put(cost);
-    w.put(uint(imported!"dmangos.clientversion".isTbc ? 0 : 1)); // (2.4.3's guild charter: 0, CMaNGOS-tbc and OregonCore)
+    w.put(uint(isTbc ? 0 : 1)); // (2.4.3's guild charter: 0, CMaNGOS-tbc and OregonCore)
     w.put(signsNeeded);
     return Packet(Opcode.SMSG_PETITION_SHOWLIST, w.data);
 }
@@ -179,7 +181,7 @@ Packet petitionQueryResponse(uint charterLow, ulong owner, string name, uint sig
     w.put(ubyte(0));
     // 2.4.3: the signatures needed twice, then 0, and at the end whether it is an arena team's (CMaNGOS-tbc and
     // OregonCore `SendPetitionQueryOpcode`)
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     {
         // the client's `CGPetition::Unpack` (baaronz/decomp): then deadline, issue, guild, classes, races, a u16,
         // the levels, the choices and ten empty texts, an id and the kind
@@ -198,7 +200,7 @@ Packet petitionQueryResponse(uint charterLow, ulong owner, string name, uint sig
     }
     else
     {
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
     {
         w.put(signsNeeded);
         w.put(signsNeeded);
@@ -215,7 +217,7 @@ Packet petitionQueryResponse(uint charterLow, ulong owner, string name, uint sig
     w.put(ushort(0));
     foreach (_; 0 .. 4)
         w.put(uint(0));
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         w.put(uint(arenaType != 0)); // 0: a guild's, 1: an arena team's
     return Packet(Opcode.SMSG_PETITION_QUERY_RESPONSE, w.data);
     }
@@ -301,7 +303,7 @@ struct ClientPetitionBuy
     {
         import dmangos.bytes : ByteReader;
 
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
         {
             // 3.3.5a: a text, seven words, a half word, three words, ten texts, then the index (the client's
             // `CGPetition::Pack`, baaronz/decomp)
@@ -338,7 +340,7 @@ struct ClientPetitionQuery
 /// `CMSG_OFFER_PETITION`
 struct ClientOfferPetition
 {
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         uint unknown; /// 2.4.3 (CMaNGOS-tbc and OregonCore `HandleOfferPetitionOpcode`)
     ulong charter;
     ulong target;
@@ -350,7 +352,7 @@ struct ClientGuildRank
     uint id;
     uint rights;
     @CString string name;
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
     {
         uint bankMoneyPerDay;  /// 2.4.3: the gold (copper) a day from the bank
         uint[12] tabs;         /// ditto: each tab's rights, then its items a day
@@ -450,7 +452,7 @@ struct ClientSaveGuildEmblem
  * (not for a joining or a leaving), the new rank (a promotion's or a demotion's) and its age in seconds (the 3.3.5a
  * client's `Packet_MSG_GUILD_EVENT_LOG_QUERY`, baaronz/decomp; CMaNGOS-tbc's `DisplayGuildEventLog` alike).
  */
-Packet guildEventLog(const(imported!"dmangos.world.data.database".GuildEventRecord)[] events, long now)
+Packet guildEventLog(const(GuildEventRecord)[] events, long now)
 {
     import dmangos.world.social.guild : GuildEventLogType, guildEventLogMax;
 
@@ -548,12 +550,12 @@ Packet guildBankList(ulong money, ubyte tab, uint slotsLeft, const(string[2])[] 
         w.put(item is null ? 0u : item.entry);
         if (item is null)
             continue;
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             w.put(uint(0)); // its flags
         w.put(item.randomProperty);
         if (item.randomProperty)
             w.put(item.suffixFactor);
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             w.put(uint(item.count));
         else
             w.put(item.count);
@@ -584,7 +586,7 @@ Packet guildBankTabText(ubyte tab, string text)
 }
 
 /// `MSG_GUILD_BANK_LOG_QUERY`: tab `tab`'s log (6: the gold's), its lines' ages counted from `now` (Unix time).
-Packet guildBankLog(ubyte tab, const(imported!"dmangos.world.data.database".GuildBankEventRecord)[] events, long now)
+Packet guildBankLog(ubyte tab, const(GuildBankEventRecord)[] events, long now)
 {
     enum ubyte moveItem = 3, moveItem2 = 7, moneyTab = 6;
     ByteWriter w;
@@ -602,7 +604,7 @@ Packet guildBankLog(ubyte tab, const(imported!"dmangos.world.data.database".Guil
             w.put(e.itemOrMoney);
             if (tab != moneyTab)
             {
-                static if (imported!"dmangos.clientversion".isWotlk)
+                static if (isWotlk)
                     w.put(uint(e.count));
                 else
                     w.put(e.count);

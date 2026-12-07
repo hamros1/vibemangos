@@ -2,6 +2,7 @@
 module dmangos.world.social.guildmutation;
 
 import dmangos.world.session.opcodes : Opcode;
+import dmangos.clientversion : isTbc;
 
 package(dmangos.world) bool mutatesGuild(Opcode opcode)
 {
@@ -40,7 +41,7 @@ package(dmangos.world) bool mutatesGuild(Opcode opcode)
     case Opcode.CMSG_ARENA_TEAM_LEADER:
         return true;
     case Opcode.CMSG_REPAIR_ITEM: // 2.4.3's may be paid from the guild bank's gold
-        return imported!"dmangos.clientversion".isTbc;
+        return isTbc;
     default:
         return false;
     }

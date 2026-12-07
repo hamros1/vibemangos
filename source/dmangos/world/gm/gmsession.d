@@ -3,6 +3,9 @@
  */
 module dmangos.world.gm.gmsession;
 
+import dmangos.world.objects.movement : Position;
+import dmangos.world.session : GatewayRecoveryCheckpoints;
+
 
 final class GmSession
 {
@@ -22,7 +25,7 @@ final class GmSession
     /// ditto
     package(dmangos.world) uint returnMap;
     /// ditto
-    package(dmangos.world) imported!"dmangos.world.objects.movement".Position returnAt;
+    package(dmangos.world) Position returnAt;
     package(dmangos.world) bool triggerpassCheat;    // `.cheat triggerpass`: area triggers pass
     package(dmangos.world) bool cooldownCheat;       // `.cheat cooldown`: no cooldowns
     package(dmangos.world) bool castTimeCheat;       // `.cheat casttime`: every cast instant
@@ -167,7 +170,7 @@ final class GmSession
      * as the account's staff role allows them now. Before the player is shown: the GM flag and `.invisible` are part
      * of what others see. Any other login starts without, and the first tick writes that.
      */
-    package(dmangos.world) void restoreGmSession(scope const(imported!"dmangos.world.session".GatewayRecoveryCheckpoints)* checkpoints)
+    package(dmangos.world) void restoreGmSession(scope const(GatewayRecoveryCheckpoints)* checkpoints)
     {
         import dmangos.world.instances.scripthost : fromHex;
 

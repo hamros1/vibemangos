@@ -19,6 +19,9 @@ import dmangos.world.spells.casting : SpellTargets;
 import dmangos.world.spells.ids;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
+import dmangos.clientversion : isWotlk;
+import dmangos.world.character : Character;
+import dmangos.world.spells.classspells : CustomValues;
 
 /// A chance below 100 consumes one roll, regardless of how many targets the effect reaches.
 package(dmangos.world) bool rollEffectChance(ref imported!"std.random".Random rng, ubyte percent)
@@ -39,7 +42,7 @@ struct SpellCast
     ubyte persistentDone; /// effects done once a cast, not once a target (a persistent area, a summon)
     ulong castItemGuid;   /// ... that very item, whose charges it takes (`dmangos.world.character.itemuse`)
     int castTime;         /// its whole cast time (pushback adds back at most up to it); last: built by position
-    imported!"dmangos.world.spells.classspells".CustomValues custom; /// its own effect amounts (`castCustom`)
+    CustomValues custom; /// its own effect amounts (`castCustom`)
     /// Each target's aura effects (bits): each target's aura has only those at it (CMaNGOS's holder per
     /// target), so Arcane Missiles' trigger stays on the caster and its dummy on the enemy.
     ubyte[ulong] auraEffects;
@@ -275,17 +278,17 @@ private void applyTbcEffect(ref Caster caster, const(SpellInfo)* spell, size_t i
                 who.quests.scriptKillCredit(cast(uint) spell.miscValue[i], 0);
         break;
     case SpellEffect.applyGlyph: // 3.3.5a's: the glyph of the misc value in the socket the item's use named
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             if (p !is null && spell.miscValue[i] > 0)
                 p.talents.applyGlyph(cast(uint) spell.miscValue[i], p.spells.glyphSlot);
         break;
     case SpellEffect.talentSpecCount: // 3.3.5a's: one talent group or two (`TalentGroups`)
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             if (p !is null)
                 p.talents.setTalentGroups(value);
         break;
     case SpellEffect.talentSpecSelect: // 3.3.5a's: the first or the second talent group in use
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             if (p !is null && value > 0)
                 p.talents.activateTalentGroup(value - 1);
         break;
@@ -318,7 +321,7 @@ private void applyTbcEffect(ref Caster caster, const(SpellInfo)* spell, size_t i
             }
             else if (auto other = map.creatureAt(target))
                 if (other.alive && other.ai !is null)
-                    imported!"dmangos.world.spells.caster".Caster.of(other, map, caster.lore).castTriggered(triggered, target);
+                    Caster.of(other, map, caster.lore).castTriggered(triggered, target);
         }
         break;
     case SpellEffect.killCreditGroup: // 2.4.3: the target player's and its group's kill credit of the misc value
@@ -426,10 +429,10 @@ private void pullTowards(ref Caster caster, const(SpellInfo)* spell, size_t i, u
  * 3.3.5a's Mirror Image (its summons wild by their `SummonProperties`): the mage's images are its guardians, following
  * and fighting for it, and it clones itself onto each ("Clone Me!", aura 247: its looks). Whether it was one.
  */
-private bool mirrorImages(imported!"dmangos.world.character".Character p, const(SpellInfo)* spell, size_t i, int value,
+private bool mirrorImages(Character p, const(SpellInfo)* spell, size_t i, int value,
     ref SpellCast c)
 {
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     {
         enum uint mirrorImage = 31_216, cloneMe = 45_204;
         if (spell.miscValue[i] != mirrorImage)

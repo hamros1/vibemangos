@@ -22,6 +22,9 @@ module dmangos.world.combat.pvp;
 import std.typecons : Flag, No, Yes;
 
 import dmangos.protocol.combat : ClientTogglePvP;
+import dmangos.clientversion : isTbc;
+import dmangos.world.creatures.creature : Creature;
+import dmangos.world.social.group : Groups;
 
 /// The PvP flag's and the contested flag's timers, in milliseconds.
 enum int pvpFlagMs = 300_000, pvpContestedMs = 30_000;
@@ -102,10 +105,10 @@ final class PvP
 
     private WorldEnvironment env;
 
-    private imported!"dmangos.world.social.group".Groups groups;
+    private Groups groups;
 
     ///
-    this(Character me, WorldEnvironment env, imported!"dmangos.world.social.group".Groups groups)
+    this(Character me, WorldEnvironment env, Groups groups)
     {
         this.me = me;
         this.env = env;
@@ -187,7 +190,7 @@ final class PvP
     {
         const on = isPvP;
         const playerFlags = me.state.values.get!PLAYER_FLAGS;
-        void carry(imported!"dmangos.world.creatures.creature".Creature creature)
+        void carry(Creature creature)
         {
             const flags = creature.values.unitFlags;
             const byte2 = creature.values.getByte!UNIT_FIELD_BYTES_2(1);
@@ -313,7 +316,7 @@ final class PvP
             updatePvP(Yes.state);
         // 2.4.3: a sanctuary (Shattrath, `AREA_FLAG_SANCTUARY`) takes the PvP and free-for-all flags off, and marks the
         // player one no player attacks (`PLAYER_FLAGS_SANCTUARY`; CMaNGOS-tbc `Player::UpdateZone`)
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
         {
             enum uint areaFlagSanctuary = 0x800;
             const sanctuary = (entry.flags & areaFlagSanctuary) != 0;

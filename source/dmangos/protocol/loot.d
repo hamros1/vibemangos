@@ -9,6 +9,7 @@ import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.character.loot : ClientLootType, LootError, LootSlotType, lootRollSeconds, RollVote;
 import dmangos.world.session.opcodes : Opcode;
+import dmangos.clientversion : isWotlk;
 
 /// An item a looter sees in the loot window (`lootResponse`).
 struct LootShown
@@ -92,7 +93,7 @@ Packet lootMoneyNotify(uint copper, bool sole = false)
 {
     ByteWriter w;
     w.put(copper);
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         w.put(ubyte(sole));
     return Packet(Opcode.SMSG_LOOT_MONEY_NOTIFY, w.data);
 }
@@ -115,17 +116,17 @@ Packet lootStartRoll(ulong target, ubyte slot, uint item, int randomProperty, ui
 {
     ByteWriter w;
     w.put(target);
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         w.put(map);
     w.put(uint(slot));
     w.put(item);
     w.put(suffixFactor); // (2.4.3: a random suffix's factor)
     w.put(randomProperty);
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         w.put(count);
     w.put(ms);
     // The choices: pass, need, greed; 3.3.5a's disenchant (0x08) for one who may (2.4.3: 0x0F, as the cores send)
-    w.put(ubyte(imported!"dmangos.clientversion".isWotlk ? 0x07 | (disenchant ? 0x08 : 0) : 0x0F));
+    w.put(ubyte(isWotlk ? 0x07 | (disenchant ? 0x08 : 0) : 0x0F));
     return Packet(Opcode.SMSG_LOOT_START_ROLL, w.data);
 }
 
@@ -153,7 +154,7 @@ Packet lootAllPassed(ulong target, ubyte slot, uint item, int randomProperty, ui
     w.put(target);
     w.put(uint(slot));
     w.put(item);
-    static if (imported!"dmangos.clientversion".isWotlk) // the other way round (`LootRollAllPassed`)
+    static if (isWotlk) // the other way round (`LootRollAllPassed`)
     {
         w.put(randomProperty);
         w.put(suffixFactor);

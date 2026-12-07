@@ -12,6 +12,8 @@
 module dmangos.world.spells.tbcspells;
 
 import dmangos.mysql.connection : Row;
+import dmangos.clientversion : isWotlk;
+import dmangos.world.spells.ids : wotlkEffect;
 
 /// A Spell.dbc column: where it is, and how it is read.
 struct SpellColumn
@@ -42,7 +44,7 @@ private struct ColumnTable
 shared static this()
 {
     ColumnTable t;
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         wotlkColumns(t);
     else
         tbcColumns(t);
@@ -195,7 +197,7 @@ private void tbcColumns(ref ColumnTable t)
 }
 
 /// The fields of this build's Spell.dbc: 2.4.3's (or 3.3.5a's, 234).
-enum uint tbcSpellFields = imported!"dmangos.clientversion".isWotlk ? 234 : 216;
+enum uint tbcSpellFields = isWotlk ? 234 : 216;
 
 /// The column names a `SELECT a, b, ... FROM spell_template` query reads, in order.
 string[] queryColumns(string query) pure @safe
@@ -280,7 +282,7 @@ Row[] spellDbcRows(const(ubyte)[] data, string query, const(ubyte)[] summonPrope
         }
     }
     // (3.3.5a's effect column is 71: its MiscValueB is at 113 as 2.4.3's)
-    enum uint effectColumn = imported!"dmangos.clientversion".isWotlk ? 71 : 65, miscValueBColumn = 113,
+    enum uint effectColumn = isWotlk ? 71 : 65, miscValueBColumn = 113,
         summonEffect = 28;
     Row[] rows;
     rows.reserve(count);
@@ -294,9 +296,9 @@ Row[] spellDbcRows(const(ubyte)[] data, string query, const(ubyte)[] summonPrope
                 if (const legacy = word(data, at + (miscValueBColumn + i - effectColumn) * 4) in summonEffects)
                     if (*legacy)
                         return *legacy;
-            static if (imported!"dmangos.clientversion".isWotlk) // (its reused numbers, before the summons')
+            static if (isWotlk) // (its reused numbers, before the summons')
                 if (i >= effectColumn && i < effectColumn + 3)
-                    return imported!"dmangos.world.spells.ids".wotlkEffect(value);
+                    return wotlkEffect(value);
             return value;
         }
         auto values = new string[plan.length];

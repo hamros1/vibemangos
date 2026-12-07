@@ -9,6 +9,8 @@
 module dmangos.world.social;
 
 import dmangos.protocol.social : ClientPlayerName;
+import dmangos.clientversion : isTbc;
+import dmangos.protocol.social : ClientAddFriend, contactList;
 
 
 /// `SocialFlag`
@@ -137,8 +139,8 @@ final class Contacts
             if (flags & SocialFlag.ignored)
                 ignored ~= guid;
         }
-        static if (imported!"dmangos.clientversion".isTbc)
-            me.deliver(imported!"dmangos.protocol.social".contactList(friends, ignored)); // one list in 2.4.3
+        static if (isTbc)
+            me.deliver(contactList(friends, ignored)); // one list in 2.4.3
         else
         {
             me.deliver(friendList(friends));
@@ -183,7 +185,7 @@ final class Contacts
 
     /// The player adds a friend: by name, of the player's faction (unless allowed), not itself, not twice.
     @Handles(Opcode.CMSG_ADD_FRIEND, WorldState.inWorld)
-    void handleAddFriend(const imported!"dmangos.protocol.social".ClientAddFriend request)
+    void handleAddFriend(const ClientAddFriend request)
     {
         import dmangos.world.objects : HighGuid, makeGuid;
         import dmangos.world.core.names : normalizedName;
@@ -205,7 +207,7 @@ final class Contacts
             return me.deliver(friendStatus(FriendsResult.listFull, guid));
         setSocial(guid, cast(ubyte)(social.get(guid, 0) | SocialFlag.friend));
         string note;
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             setNote(guid, note = clipped(request.note));
         const state = friendInfo(guid);
         me.deliver(friendStatus(state.status != FriendStatus.offline
@@ -216,7 +218,7 @@ final class Contacts
     @Handles(Opcode.CMSG_SET_CONTACT_NOTES, WorldState.inWorld)
     void handleSetContactNotes(const imported!"dmangos.protocol.social".ClientSetContactNotes request)
     {
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             if (befriends(request.guid))
                 setNote(request.guid, clipped(request.note));
     }
@@ -373,7 +375,7 @@ unittest
     {
         ByteWriter w;
         w.putCString(n);
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             w.putCString("tank");
         return w.data.dup;
     }
@@ -389,7 +391,7 @@ unittest
     anduin.write(Opcode.CMSG_ADD_FRIEND, friend("jaina"));
     assert(statusResult(&anduin) == FriendsResult.addedOnline);
     assert(db.loadSocial(7).length == 1, "saved");
-    static if (imported!"dmangos.clientversion".isTbc) // 2.4.3's note, kept and rewritten
+    static if (isTbc) // 2.4.3's note, kept and rewritten
     {
         import dmangos.protocol.social : ClientSetContactNotes;
 

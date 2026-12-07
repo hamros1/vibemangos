@@ -8,6 +8,7 @@ import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.social : FriendInfo, FriendsResult, FriendStatus;
+import dmangos.clientversion : isTbc;
 
 /// `SMSG_FRIEND_STATUS`: `result` about `guid` (with its state when it is online).
 Packet friendStatus(FriendsResult result, ulong guid, const FriendInfo info = FriendInfo.init, string note = "")
@@ -16,7 +17,7 @@ Packet friendStatus(FriendsResult result, ulong guid, const FriendInfo info = Fr
     w.put(cast(ubyte) result);
     w.put(guid);
     // 2.4.3: a friend just added has its note (CMaNGOS-tbc and OregonCore `SendFriendStatus`)
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         if (result == FriendsResult.addedOnline || result == FriendsResult.addedOffline)
             w.putCString(note);
     if (result == FriendsResult.addedOnline || result == FriendsResult.online)
@@ -93,7 +94,7 @@ Packet whoList(const(WhoShown)[] shown, uint matches)
         w.put(p.level);
         w.put(p.classId);
         w.put(p.race);
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             w.put(p.gender); // 2.4.3 (CMaNGOS-tbc and OregonCore `HandleWhoOpcode`)
         w.put(p.zone);
     }
@@ -110,7 +111,7 @@ struct ClientPlayerName
 struct ClientAddFriend
 {
     @CString string name;
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         @CString string note; ///
 }
 

@@ -9,6 +9,7 @@ import dmangos.log;
 import dmangos.mysql : MySqlConnection;
 import dmangos.world.data.conditions : Condition, conditionQuery, Conditions;
 import dmangos.world.spells : SpellData, SpellEffect;
+import dmangos.clientversion : isTbc;
 
 /// A `gossip_menu` row: the text a menu shows when its condition holds.
 struct GossipMenuText
@@ -301,7 +302,7 @@ TrainerSpell trainerLesson(const SpellData spells, uint spellId, uint cost, uint
 {
     enum uint targetNone = 0, targetUnitCaster = 1;
     const spell = spells.spell(spellId);
-    if (spell is null || (!imported!"dmangos.clientversion".isTbc && spell.effect[0] != SpellEffect.learnSpell))
+    if (spell is null || (!isTbc && spell.effect[0] != SpellEffect.learnSpell))
         return TrainerSpell.init;
     uint learned = spellId;
     foreach (i; 0 .. 3)
@@ -326,7 +327,7 @@ private enum trainerQuery(string key) = "SELECT " ~ key ~ ", spell_id, cost_copp
 
 /// ditto, a vendor table's
 private enum vendorQuery(string key) = "SELECT " ~ key ~ ", item_id, max_count, restock_seconds, slot, condition_id"
-    ~ (imported!"dmangos.clientversion".isTbc ? ", extended_cost" : ", 0") ~ " FROM ";
+    ~ (isTbc ? ", extended_cost" : ", 0") ~ " FROM ";
 
 private struct VendorRow
 {

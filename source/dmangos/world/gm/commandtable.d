@@ -2,6 +2,7 @@
 module dmangos.world.gm.commandtable;
 
 import dmangos.world.objects.updatefields;
+import dmangos.clientversion : isTbc;
 
 /// Who may run an action.
 struct CommandPermission
@@ -157,7 +158,7 @@ immutable ChatCommand[] debugCommandTable = [
     action("sendpacket", permit("debug.use"), "handlePacketCheckCommand", "notification", "Send a test notification to your own client.", "packet"),
     action("sqlquery", permit("debug.use"), "handleDatabaseCheckCommand", "<npc|object> <spawn-id>", "Read a saved spawn’s placement from the world database.", "database"),
     action("rangecheck", permit("debug.use"), "handleRangeCheckCommand", "", "Show distance and combat reach against the selected unit."),
-    imported!"dmangos.clientversion".isTbc
+    isTbc
         ? action("setallratings", permit("debug.use"), "handleSetAllRatingsCommand", "<rating>", "Add a rating to every combat rating of the selected player.", "ratings")
         : unavailable("setallratings", permit("debug.use"), "Combat ratings are unavailable in this client."),
     action("testlos", permit("debug.use"), "handleCollisionTestLineOfSightCommand", "", "Check line of sight to the selected unit.", "los"),
@@ -294,11 +295,11 @@ immutable ChatCommand[] cheatCommandTable = [
     action("casttime", permit("testing.cheats"), "handleCastTimeCheatCommand", "[on|off]", "Toggle instant casts."),
     action("power", permit("testing.cheats"), "handlePowerCheatCommand", "[on|off]", "Toggle free spell casts."),
     action("god", permit("testing.cheats"), "handleGodModeCommand", "[on|off]", "Toggle damage immunity."),
-    imported!"dmangos.clientversion".isTbc
+    isTbc
         ? action("fly", permit("testing.cheats"), "handleFlyCheatCommand", "[on|off]", "Toggle flying anywhere.")
         : unavailable("fly", permit("testing.cheats"), "Player flight is unavailable in this client."),
     action("explore", permit("testing.cheats"), "handleExploreCheatCommand", "<on|off>", "Reveal or clear map exploration."),
-    imported!"dmangos.clientversion".isTbc
+    isTbc
         ? action("flyspeed", permit("testing.cheats"), "handleFlySpeedCheatCommand", "<speed>", "Set the flight speed (0: normal).")
         : unavailable("flyspeed", permit("testing.cheats"), "Player flight is unavailable in this client."),
     action("stack", permit("testing.cheats"), "handleAuraStackCommand", "<spell-id> <stacks>", "Set the stack count of an active aura on a player."),
@@ -412,13 +413,13 @@ immutable ChatCommand[] characterCommandTable = [
     action("rename", permit("character.modify"), "handleRenameCommand", "<old-name> <new-name>", "Rename a character."),
     action("forcerename", permit("character.modify"), "handleForceRenameCommand", "<name>", "Require a character to take a new name at login."),
     action("repairitems", permit("world.creatures"), "handleRepairItemsCommand", "", "Repair the selected player's equipment.", "repair"),
-    imported!"dmangos.clientversion".isTbc
+    isTbc
         ? action("settitle", permit("character.modify"), "handleSetTitleCommand", "<title>", "Give the selected player a title and show it.")
         : unavailable("settitle", permit("character.modify"), "Custom character titles are unavailable in this client."),
-    imported!"dmangos.clientversion".isTbc
+    isTbc
         ? action("removetitle", permit("character.modify"), "handleRemoveTitleCommand", "<title>", "Remove a title from the selected player.")
         : unavailable("removetitle", permit("character.modify"), "Character titles are unavailable in this client."),
-    imported!"dmangos.clientversion".isTbc
+    isTbc
         ? action("titles", permit("character.modify"), "handleShowTitlesCommand", "", "List the selected player's titles.")
         : unavailable("titles", permit("character.modify"), "Character titles are unavailable in this client."),
 ];
@@ -431,7 +432,7 @@ immutable ChatCommand[] lookupCommandTable = [
     action("area", permit("support.lookup"), "handleLookupAreaCommand", "<search>", "Search zones and areas by name."),
     action("map", permit("support.lookup"), "handleLookupMapCommand", "<search>", "Search maps by name."),
     action("taxinode", permit("support.lookup"), "handleLookupTaxiNodeCommand", "<search>", "Search flight nodes by name."),
-    imported!"dmangos.clientversion".isTbc
+    isTbc
         ? action("title", permit("support.lookup"), "handleLookupTitleCommand", "<search>", "Search character titles by name.")
         : unavailable("title", permit("support.lookup"), "Character titles are unavailable in this client."),
     action("spell", permit("support.lookup"), "handleLookupSpellCommand", "<search>", "Search spells by name."),
@@ -476,7 +477,7 @@ immutable ChatCommand[] instanceCommandTable = [
 ];
 
 immutable ChatCommand[] arenaCommandTable = () {
-  static if (imported!"dmangos.clientversion".isTbc) // 2.4.3's arena commands (`dmangos.world.gm.arena`)
+  static if (isTbc) // 2.4.3's arena commands (`dmangos.world.gm.arena`)
     return [
     action("testing", permit("battleground.manage"), "handleArenaTestingCommand", "<on|off>", "Make every arena match one against one, for testing."),
     action("join", permit("battleground.manage"), "handleArenaJoinCommand", "<2|3|5> [rated]", "Queue for an arena without a battlemaster."),

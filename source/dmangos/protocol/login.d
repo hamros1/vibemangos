@@ -12,6 +12,8 @@ import dmangos.protocol.packet : Packet, ServerPacket;
 import dmangos.serialization;
 import dmangos.world.session.crypt : HeaderCrypt, serverHeaderLength;
 import dmangos.world.session.opcodes;
+import dmangos.clientversion : isWotlk;
+import dmangos.protocol.achievement : allAchievementData;
 import dmangos.world.session.packets; // the other groups' types, while they move
 
 // ---------------------------------------------------------------------------
@@ -78,7 +80,7 @@ struct ServerLoginSetTimeSpeed
     mixin ServerPacket!(Opcode.SMSG_LOGIN_SETTIMESPEED);
     uint gameTime;              /// the game time, packed into the client's date bit fields
     float speed = 0.01666667f;  /// game minutes per real second, as the client expects
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         uint timeZoneHours; /// 3.3.5a: and the hours of its time zone; without it the client drops the packet as
                             /// malformed and never sets its game time (`Packet_SMSG_LOGIN_SETTIMESPEED`, baaronz/decomp)
 }
@@ -125,7 +127,7 @@ Packet[] wotlkLoginExtras(uint cacheVersion, uint raidDifficulty = 0, bool inGro
     ByteWriter cache;
     cache.put(cacheVersion);
     if (achievements.opcode != Opcode.SMSG_ALL_ACHIEVEMENT_DATA)
-        achievements = imported!"dmangos.protocol.achievement".allAchievementData(0, null, null);
+        achievements = allAchievementData(0, null, null);
     return [achievements, .raidDifficulty(raidDifficulty, inGroup), Packet(Opcode.SMSG_CLIENTCACHE_VERSION, cache.data)];
 }
 

@@ -7,6 +7,7 @@
 module dmangos.world.gm.targets;
 
 import std.typecons : Flag, No, Yes;
+import dmangos.world.gm.admin : playedText, summonRequest;
 
 public import dmangos.cluster.protocol : GmRemoteOp; // a cluster message's field
 
@@ -169,7 +170,7 @@ final class GmTargets
             try
                 zone = order.text.to!uint;
             catch (ConvException) {}
-            return imported!"dmangos.world.gm.admin".summonRequest(me, order.gm, zone, order.map, at);
+            return summonRequest(me, order.gm, zone, order.map, at);
         }
     }
 
@@ -297,8 +298,8 @@ final class GmTargets
         gm.green(format!"%s is a %s %s %s"(data.name, female ? "Female" : "Male",
             races[data.race < races.length ? data.race : 0],
             classes[data.classId < classes.length ? data.classId : 0]));
-        gm.blue(format!"%s has played %s at me level"(pronoun, imported!"dmangos.world.gm.admin".playedText(progress.levelTime)));
-        gm.blue(format!"and %s overall"(imported!"dmangos.world.gm.admin".playedText(progress.totalTime)));
+        gm.blue(format!"%s has played %s at me level"(pronoun, playedText(progress.levelTime)));
+        gm.blue(format!"and %s overall"(playedText(progress.totalTime)));
         gm.blue(format!"%s is connecting from account '%s'[%u] with permissions '%s'"(pronoun, me.account.username,
             me.account.id, me.staffRoles));
         gm.blue(format!"%s uses %s (build %u)"(pronoun, "WoW", me.build));

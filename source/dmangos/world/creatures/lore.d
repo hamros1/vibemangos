@@ -30,6 +30,7 @@ import dmangos.world.events.wareffort : WarEffortFollower;
 import dmangos.world.data.worlddata : SpellListEntry;
 import dmangos.cluster.services : ServiceHost;
 import dmangos.world.core.worldenvironment : WorldEnvironment;
+import dmangos.world.creatures.motion : WaypointNode;
 
 /// See the module documentation.
 interface CreatureLore : WorldEnvironment, IdSource
@@ -46,7 +47,7 @@ interface CreatureLore : WorldEnvironment, IdSource
     VirtualItem virtualItem(uint entry); /// how item `entry` shows in a creature's hand
     float creatureBaseDamage(uint level, uint unitClass); /// a creature's base damage at `level`
     const(Waypoint)[] escortPath(uint entry); /// an escort's path
-    const(imported!"dmangos.world.creatures.motion".WaypointNode)[] creaturePath(uint entry, uint guid, uint pathId = 0); /// ditto
+    const(WaypointNode)[] creaturePath(uint entry, uint guid, uint pathId = 0); /// ditto
     uint[2] zoneAndAreaAt(uint map, Position at); /// the zone and area at `at`
     bool conditionMet(uint id, ulong player); /// whether condition `id` holds for `player`
     bool worldStateExpressionMet(Map map, uint expression); /// whether a world state expression holds on `map`

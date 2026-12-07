@@ -32,6 +32,10 @@ import dmangos.cluster.protocol : GroupMemberState, GroupState;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.character.player : PlayerState;
 import dmangos.world.objects.updatefields;
+import dmangos.clientversion : isTbc;
+import dmangos.protocol.group : emptyGroupList, groupDestroyed, groupSetLeader, groupUninvite, raidTargetList, raidTargetUpdate;
+import dmangos.protocol.login : dungeonDifficulty;
+import dmangos.protocol.packet : Packet;
 
 enum uint maxGroupSize = 5;  /// members of a party, or of a raid's sub-group
 enum uint maxRaidSize = 40;  /// members of a raid
@@ -78,7 +82,6 @@ enum MemberStatus : ubyte
 
 /// What an `SMSG_PARTY_MEMBER_STATS` carries (2.4.3 has no negative auras' bit, so the pet's come down one: CMaNGOS-tbc
 /// `GroupUpdateFlags`).
-private enum isTbc = imported!"dmangos.clientversion".isTbc;
 /// ditto
 enum GroupUpdate : uint
 {
@@ -139,7 +142,7 @@ interface GroupDirectory
     /// Sends a packet to a player online on any node; false if it is not online.
     bool deliverTo(ulong guid, Opcode opcode, const(ubyte)[] body_);
     /// ditto: a packet of `dmangos.protocol`.
-    final bool deliverTo(ulong guid, const imported!"dmangos.protocol.packet".Packet packet)
+    final bool deliverTo(ulong guid, const Packet packet)
     {
         return deliverTo(guid, packet.opcode, packet.body_);
     }
@@ -383,7 +386,7 @@ final class Group
         lootMethod = LootMethod.groupLoot;
         lootThreshold = 2;
         looter = leader;
-        static if (imported!"dmangos.clientversion".isTbc) // the leader's own difficulty (CMaNGOS-tbc `Group::Create`)
+        static if (isTbc) // the leader's own difficulty (CMaNGOS-tbc `Group::Create`)
             if (owner.database !is null)
             {
                 difficulty = owner.database.loadDungeonDifficulty(cast(uint) leader);
@@ -441,12 +444,12 @@ final class Group
         }
         const leaderChanged = removeSlot(guid);
         if (method == RemoveMethod.kick)
-            owner.directory.deliverTo(guid, imported!"dmangos.protocol.group".groupUninvite());
+            owner.directory.deliverTo(guid, groupUninvite());
         sendEmptyList(guid);
         if (auto player = owner.directory.local(guid))
             player.groupChanged();
         if (leaderChanged)
-            broadcast(imported!"dmangos.protocol.group".groupSetLeader(leaderName));
+            broadcast(groupSetLeader(leaderName));
         sendUpdate();
         return slots.length;
     }
@@ -458,7 +461,7 @@ final class Group
         if (i < 0)
             return;
         setLeader(guid);
-        broadcast(imported!"dmangos.protocol.group".groupSetLeader(slots[i].name));
+        broadcast(groupSetLeader(slots[i].name));
         sendUpdate();
     }
 
@@ -471,7 +474,7 @@ final class Group
         {
             owner.memberOf.remove(slot.guid);
             if (!hideDestroy)
-                owner.directory.deliverTo(slot.guid, imported!"dmangos.protocol.group".groupDestroyed());
+                owner.directory.deliverTo(slot.guid, groupDestroyed());
             sendEmptyList(slot.guid);
             if (auto player = owner.directory.local(slot.guid))
                 player.groupChanged();
@@ -559,7 +562,7 @@ final class Group
     {
         difficulty = to;
         save();
-        broadcast(imported!"dmangos.protocol.login".dungeonDifficulty(to, true));
+        broadcast(dungeonDifficulty(to, true));
         sendUpdate();
     }
 
@@ -582,14 +585,14 @@ final class Group
                 if (other == target)
                     setTargetIcon(i, 0, setter);
         targetIcons[icon] = target;
-        broadcast(imported!"dmangos.protocol.group".raidTargetUpdate(icon, target, setter));
+        broadcast(raidTargetUpdate(icon, target, setter));
         changed();
     }
 
     /// Sends the target icons to member `to`.
     void sendTargetIconList(ulong to)
     {
-        owner.directory.deliverTo(to, imported!"dmangos.protocol.group".raidTargetList(targetIcons));
+        owner.directory.deliverTo(to, raidTargetList(targetIcons));
     }
 
     // -----------------------------------------------------------------------
@@ -628,7 +631,7 @@ final class Group
      * A packet to every member online, or those of one sub-group, except
      * `except`.
      */
-    void broadcast(const imported!"dmangos.protocol.packet".Packet packet, int subGroup = -1, ulong except = 0)
+    void broadcast(const Packet packet, int subGroup = -1, ulong except = 0)
     {
         broadcast(packet.opcode, packet.body_, subGroup, except);
     }
@@ -698,7 +701,7 @@ private:
     /// 2.4.3: `guid`'s main tank (0x02) and main assist (0x04) flags.
     ubyte rolesOf(ulong guid) const
     {
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             return cast(ubyte)((guid && guid == mainTank ? 0x02 : 0) | (guid && guid == mainAssistant ? 0x04 : 0));
         else
             return 0;
@@ -805,7 +808,7 @@ private:
 
     void sendEmptyList(ulong guid)
     {
-        owner.directory.deliverTo(guid, imported!"dmangos.protocol.group".emptyGroupList());
+        owner.directory.deliverTo(guid, emptyGroupList());
     }
 
     /// A created group changed: other nodes' mirrors follow.
@@ -1195,7 +1198,7 @@ version (unittest)
 
         @property const(PlayerState) state() const { return player; }
         void deliver(Opcode opcode, const(ubyte)[] body_) { received ~= opcode; bodies ~= body_.dup; }
-        void deliver(const imported!"dmangos.protocol.packet".Packet packet) { deliver(packet.opcode, packet.body_); }
+        void deliver(const Packet packet) { deliver(packet.opcode, packet.body_); }
         UpdateData appearanceFor(const Inhabitant viewer, uint serverTime) const
         {
             return player.createForOthers(serverTime, false);

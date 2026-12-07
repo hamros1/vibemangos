@@ -11,6 +11,7 @@ import dmangos.protocol.packet : Packet, ServerPacket;
 import dmangos.serialization;
 import dmangos.world.session.opcodes;
 import dmangos.world.social.auctionhouse : AuctionAction, AuctionError, AuctionRecord;
+import dmangos.clientversion : isTbc, isWotlk;
 
 /// `SMSG_AUCTION_COMMAND_RESULT`: how an auction command went.
 Packet auctionCommandResult(uint id, AuctionAction action, AuctionError error, uint inventoryError = 0,
@@ -39,7 +40,7 @@ Packet auctionHello(ulong guid, uint house)
     ByteWriter w;
     w.put(guid);
     w.put(house);
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         w.put(ubyte(1)); // 3.3.5a: open (without it the window does not: the client's `Packet_MSG_AUCTION_HELLO`)
     return Packet(Opcode.MSG_AUCTION_HELLO, w.data);
 }
@@ -59,8 +60,8 @@ private void writeAuctionLine(ref ByteWriter w, const ref AuctionRecord a, long 
     w.put(a.itemEntry);
     // 2.4.3: the six enchantments shown (permanent, temporary, three sockets, the sockets' bonus), each with its time
     // and charges; a flags word after the charges (CMaNGOS-tbc and OregonCore `BuildAuctionInfo`)
-    static if (imported!"dmangos.clientversion".isTbc)
-        foreach (_; 0 .. (imported!"dmangos.clientversion".isWotlk ? 7 : 6) * 3) // (3.3.5a's seventh: the prismatic socket's)
+    static if (isTbc)
+        foreach (_; 0 .. (isWotlk ? 7 : 6) * 3) // (3.3.5a's seventh: the prismatic socket's)
             w.put(0u);
     else
         w.put(0u); // permanent enchantment
@@ -68,7 +69,7 @@ private void writeAuctionLine(ref ByteWriter w, const ref AuctionRecord a, long 
     w.put(0u); // suffix factor
     w.put(a.itemCount);
     w.put(0u); // charges
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         w.put(0u); // flags
     w.put(ulong(a.owner));
     w.put(a.startBid);
@@ -88,7 +89,7 @@ Packet auctionListResult(AuctionList list, const(AuctionRecord)[] shown, uint to
     foreach (ref a; shown)
         writeAuctionLine(w, a, now);
     w.put(total);
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         w.put(300u); // 2.4.3 (2.3.0's): the delay before a full search may be asked again (CMaNGOS-tbc)
     static immutable Opcode[AuctionList.max + 1] opcodes = [Opcode.SMSG_AUCTION_LIST_RESULT,
         Opcode.SMSG_AUCTION_OWNER_LIST_RESULT, Opcode.SMSG_AUCTION_BIDDER_LIST_RESULT];
@@ -119,7 +120,7 @@ Packet ownerNotification(const ref AuctionRecord a, bool sold, float mailDelay =
     w.put(sold ? 0UL : ulong(a.bidder));
     w.put(a.itemEntry);
     w.put(a.randomPropertyId);
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         w.put(mailDelay); // seconds until a sale's mail comes
     return Packet(Opcode.SMSG_AUCTION_OWNER_NOTIFICATION, w.data);
 }
@@ -143,7 +144,7 @@ unittest
 struct ClientAuctionSellItem
 {
     ulong auctioneer;
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     {
         /// 3.3.5a: the items (several stacks of one item sold as one: only the first is taken here) and their counts
         /// (the client's `CGAuctionHouse::SellNextItem`)
@@ -155,7 +156,7 @@ struct ClientAuctionSellItem
     uint buyout;
     uint minutes;
 
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     {
         /// The item sold: the first stack's (none: 0).
         @property ulong itemGuid() const

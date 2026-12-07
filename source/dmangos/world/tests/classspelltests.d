@@ -8,6 +8,11 @@ module dmangos.world.tests.classspelltests;
 import std.typecons : Flag, No, Yes;
 
 import dmangos.world.spells.ids;
+import dmangos.world.combat : AttackType;
+import dmangos.world.creatures.ai : ReactState;
+import dmangos.world.data.clientdata : SpellCoefficient;
+import dmangos.world.session.packets : ClientGuid;
+import dmangos.world.spells : SpellChainNode;
 
 version (unittest):
 
@@ -340,7 +345,7 @@ unittest
     a.hero.read();
     foreach (attempt; 0 .. 30)
     {
-        a.me.melee.swing(a.foe, imported!"dmangos.world.combat".AttackType.mainHand);
+        a.me.melee.swing(a.foe, AttackType.mainHand);
         if (a.damageLogs().canFind!(l => l[0] == 25741 && l[1] > 0))
             break;
         assert(attempt < 29, "a swing lands");
@@ -401,7 +406,7 @@ unittest
         casting.dmgClass = DamageClass.melee;
     }
     // (the foe does not fight back: the judgements are what is tested, not the paladin's health)
-    a.foe.ai.react = imported!"dmangos.world.creatures.ai".ReactState.passive;
+    a.foe.ai.react = ReactState.passive;
     a.foe.ai.scriptMelee(false);
     uint[] judged()
     {
@@ -891,7 +896,7 @@ unittest
     windfury.implicitTargetA[1] = ImplicitTarget.caster;
     windfury.baseDice[1] = 1;
     windfury.casting.durationIndex = 1;
-    a.hero.write(Opcode.CMSG_ATTACKSWING, imported!"dmangos.world.session.packets".ClientGuid(a.foe.guid));
+    a.hero.write(Opcode.CMSG_ATTACKSWING, ClientGuid(a.foe.guid));
     a.tick(10);
     a.cast_(8233);
     assert(a.hasAura(8233), "its attack power");
@@ -1076,8 +1081,8 @@ unittest
         a.auraEffect(fortitude, 0, AuraType.modStat, ImplicitTarget.friend, 3, 2);
         fortitude.casting.durationIndex = 4;
     }
-    a.context.worldData.spells.chains[1243] = imported!"dmangos.world.spells".SpellChainNode(0, 1243, 1, 0);
-    a.context.worldData.spells.chains[1244] = imported!"dmangos.world.spells".SpellChainNode(1243, 1243, 2, 0);
+    a.context.worldData.spells.chains[1243] = SpellChainNode(0, 1243, 1, 0);
+    a.context.worldData.spells.chains[1244] = SpellChainNode(1243, 1243, 2, 0);
     a.cast_(1243);
     a.tick(1600);
     a.cast_(1244);
@@ -1176,8 +1181,8 @@ unittest
         stealth.casting.durationIndex = 4;
         stealth.recoveryTime = 10_000;
     }
-    a.context.worldData.spells.chains[1784] = imported!"dmangos.world.spells".SpellChainNode(0, 1784, 1, 0);
-    a.context.worldData.spells.chains[1785] = imported!"dmangos.world.spells".SpellChainNode(1784, 1784, 2, 0);
+    a.context.worldData.spells.chains[1784] = SpellChainNode(0, 1784, 1, 0);
+    a.context.worldData.spells.chains[1785] = SpellChainNode(1784, 1784, 2, 0);
     a.player.spells ~= [1784u, 1785u];
     a.spell(1856, SpellEffect.dummy, ImplicitTarget.caster);
     a.context.worldData.spellScriptNames[1856] = "spell_vanish";
@@ -1227,7 +1232,7 @@ unittest
             a.player.values.set!UNIT_FIELD_MINDAMAGE(300.0f);
             a.player.values.set!UNIT_FIELD_MAXDAMAGE(400.0f);
             a.hero.read();
-            a.me.melee.swing(a.foe, imported!"dmangos.world.combat".AttackType.mainHand);
+            a.me.melee.swing(a.foe, AttackType.mainHand);
             foreach (l; a.damageLogs())
                 if (l[0] == 25742)
                     return l[1];
@@ -1240,8 +1245,8 @@ unittest
     a.auraEffect(power, 0, AuraType.modDamageDone, ImplicitTarget.caster, 100, 2);
     a.me.auras.add(makeAura(power, a.player.guid, 60, -1, Yes.positive, [100, 0, 0]));
     // Blizzard's coefficient of rank 1's damage (25742): 0.029, 0.1 less the level 1 penalty; 100 power, 2 more.
-    imported!"dmangos.world.data.clientdata".SpellCoefficient[3] row;
-    row[0] = imported!"dmangos.world.data.clientdata".SpellCoefficient(true, SpellEffect.schoolDamage, 0, 0.029f);
+    SpellCoefficient[3] row;
+    row[0] = SpellCoefficient(true, SpellEffect.schoolDamage, 0, 0.029f);
     a.context.client.spellCoefficients[25742] = row;
     assert(struck() == 2 + 2, "a level 1 spell's share of the spell power, and only once");
 }
@@ -1365,7 +1370,7 @@ unittest
     {
         if (!a.hasAura(12292)) // (its strikes may miss, and its charges run out)
             a.cast_(12292);
-        a.me.melee.swing(a.foe, imported!"dmangos.world.combat".AttackType.mainHand);
+        a.me.melee.swing(a.foe, AttackType.mainHand);
         if (second.values.health < 10_000)
             break;
     }
@@ -1472,7 +1477,7 @@ unittest
     uint[2][] logs;
     foreach (attempt; 0 .. 60)
     {
-        a.me.melee.swing(a.foe, imported!"dmangos.world.combat".AttackType.mainHand);
+        a.me.melee.swing(a.foe, AttackType.mainHand);
         logs = a.damageLogs();
         if (logs.canFind!(l => l[0] == 20424))
             break;

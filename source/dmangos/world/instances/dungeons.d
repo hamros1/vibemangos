@@ -21,6 +21,8 @@ import dmangos.world.data.database : DungeonFightCheckpoint, InstanceChestRecord
 import dmangos.world.core.map : Map, MapObject;
 import dmangos.world.data.worlddata : PoolMember;
 import dmangos.world.core.context : WorldContext;
+import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.world.instances.battleground : Battleground;
 
 /// See the module documentation.
 final class Dungeons
@@ -82,7 +84,7 @@ final class Dungeons
         // 3.3.5a: a raid's 25-player copy is its "heroic" one: its `spawnMask` 2, its second template, its own bind.
         // Its heroic raids (10 and 25: 2 and 3) are played as their normal's: a heroic raid's own templates are not
         // kept (TrinityCore 3.3.5's `GetDownscaledMapDifficultyData` falls back alike where a map lacks one).
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             if (entry.isRaid)
                 return (raidDifficultyOf(player) & 1) && env.clientData.mapDifficultyPlayers(mapId, 1) != 0;
         return entry.supportsHeroic && difficultyOf(player) != 0;
@@ -92,7 +94,7 @@ final class Dungeons
     /// their heroic; 2.4.3 and 1.12: 0).
     ubyte raidDifficultyOf(ulong player)
     {
-        static if (!imported!"dmangos.clientversion".isWotlk)
+        static if (!isWotlk)
             return 0;
         else
         {
@@ -108,7 +110,7 @@ final class Dungeons
      */
     uint maxPlayersOf(uint mapId, uint instance)
     {
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             if (const state = instance in instances)
                 if (state.heroic)
                     if (const entry = env.clientData.maps.lookup(mapId))
@@ -123,7 +125,7 @@ final class Dungeons
     /// 2.4.3: the dungeon difficulty `player` has: its group's, else its own choice (0 normal, 1 heroic; 1.12: 0).
     ubyte difficultyOf(ulong player)
     {
-        static if (!imported!"dmangos.clientversion".isTbc)
+        static if (!isTbc)
             return 0;
         else
         {
@@ -333,7 +335,7 @@ final class Dungeons
     uint raidResetDays(uint mapId) const
     {
         // 2.4.3's client has them: a raid's, a heroic dungeon's (one a day) (CMaNGOS-tbc `MapEntry`).
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             if (const entry = context.client.maps.lookup(mapId))
                 if (const seconds = entry.resetTimeRaid ? entry.resetTimeRaid : entry.resetTimeHeroic)
                     return seconds / 86_400 ? seconds / 86_400 : 1;
@@ -549,7 +551,7 @@ final class Dungeons
     package(dmangos.world) bool copyArriving;
 
     /// The same object and match data used for a clean handoff, captured without releasing the live map.
-    package const(ubyte)[] snapshotBattleground(imported!"dmangos.world.instances.battleground".Battleground copy)
+    package const(ubyte)[] snapshotBattleground(Battleground copy)
     {
         import dmangos.world.instances.battlegroundstate : BattlegroundState;
         import dmangos.world.cluster.migration : encodeBundle;

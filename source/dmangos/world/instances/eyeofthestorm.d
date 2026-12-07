@@ -27,12 +27,16 @@ import core.time : Duration, msecs, seconds;
 import dmangos.world.instances.battleground;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.session.opcodes : ChatType;
+import dmangos.clientversion : isWotlk;
+import dmangos.protocol.battleground : PlayerPositions;
+import dmangos.world.character : Character;
+import dmangos.world.instances.battlegroundstate : BattlegroundState;
 
 /// The towers, in the order of their events.
 enum size_t towerCount = 4;
 
 /// Victory (2,000; 3.3.5a 1,600).
-enum uint maxResources = imported!"dmangos.clientversion".isWotlk ? 1600 : 2000;
+enum uint maxResources = isWotlk ? 1600 : 2000;
 
 /// The resources' tick, and its points for one to four towers.
 enum Duration tickInterval = 2.seconds;
@@ -155,7 +159,7 @@ final class EyeRules : BattlegroundRules
     Duration flagLeft;     /// until it is back in the middle
     private ubyte[ulong] barShown; /// the tower whose bar a player sees (its number + 1)
 
-    override void transferState(ref imported!"dmangos.world.instances.battlegroundstate".BattlegroundState state)
+    override void transferState(ref BattlegroundState state)
     {
         state.transfer(owner, bar, sinceTick, towardsHonor, flag, carrier, dropped, flagLeft);
     }
@@ -222,7 +226,7 @@ final class EyeRules : BattlegroundRules
             return true;
         if (entry == goFlagDropped)
         {
-            auto c = cast(imported!"dmangos.world.character".Character) copy.memberSession(who);
+            auto c = cast(Character) copy.memberSession(who);
             if (c !is null && c.state !is null && c.state.auras.find(spellRecentlyDropped) !is null)
                 return true;
             removeDropped(copy);
@@ -262,7 +266,7 @@ final class EyeRules : BattlegroundRules
             copy.removeAuraOf(guid, spellFlag);
         else if (!copy.memberAlive(guid))
             dropFlagOf(copy, guid);
-        else if (auto c = cast(imported!"dmangos.world.character".Character) copy.memberSession(guid))
+        else if (auto c = cast(Character) copy.memberSession(guid))
             if (c.state !is null && c.state.auras.find(spellFlag) is null)
                 copy.castOn(guid, spellFlag);
     }
@@ -305,7 +309,7 @@ final class EyeRules : BattlegroundRules
     }
 
     /// The carrier's flag, as `playerPositions` shows it to both sides.
-    override imported!"dmangos.protocol.battleground".PlayerPositions playerPositions(Battleground copy, Side team)
+    override PlayerPositions playerPositions(Battleground copy, Side team)
     {
         import dmangos.protocol.battleground : PositionMark;
 

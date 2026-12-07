@@ -13,6 +13,7 @@ import std.math : atan2, PI;
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.vmap.math : Vector3;
 import dmangos.world.objects.movement : jumpGravity, Position;
+import dmangos.clientversion : isWotlk;
 
 /// The spline flags of `SMSG_MONSTER_MOVE`.
 enum SplineFlags : uint
@@ -38,7 +39,7 @@ enum SplineFlags : uint
  */
 uint wireSplineFlags(uint flags) pure nothrow @nogc @safe
 {
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     {
         static immutable uint[2][8] map = [[SplineFlags.done, 0x100], [SplineFlags.falling, 0x200],
             [SplineFlags.flying, 0x2000], [SplineFlags.finalPoint, 0x8000], [SplineFlags.finalTarget, 0x10000],

@@ -24,6 +24,7 @@ import dmangos.world.gm.commands : ChatColor, Rest, trimSpaces;
 import dmangos.world.core.context : PresenceFlags;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.objects.updatefields : UNIT_FIELD_MOUNTDISPLAYID, UNIT_FIELD_TARGET;
+import dmangos.world.gm.commands : Commands;
 
 /// `.help [command]`: a command's syntax and description, or a group's actions.
 Result handleHelpCommand(GmCall gm, Rest command = Rest.init)
@@ -45,9 +46,9 @@ bool browseCommands(GmCall gm, string query, bool help)
     string args = query;
     const match = gm.self.commands.readCommand(args, help);
     if (!query.length)
-        gm.self.commands.showCommandList(imported!"dmangos.world.gm.commands".Commands.CommandMatch.init);
+        gm.self.commands.showCommandList(Commands.CommandMatch.init);
     else if (match.row is null && !help)
-        gm.self.commands.showCommandList(imported!"dmangos.world.gm.commands".Commands.CommandMatch.init, query);
+        gm.self.commands.showCommandList(Commands.CommandMatch.init, query);
     else if (match.row is null || trimSpaces(args).length)
         gm.self.commands.unknownCommand();
     else if (match.row.children.length)

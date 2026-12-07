@@ -16,6 +16,7 @@ module dmangos.world.social.arenateam;
 import std.uni : toLower;
 
 import dmangos.world.data.database : ArenaTeamMemberRecord, ArenaTeamRecord;
+import dmangos.clientversion : isWotlk;
 
 /// The three team sizes, and the slot (0..2) a player keeps each in (`ArenaTeam::GetSlotByType`).
 enum ubyte[3] arenaTypes = [2, 3, 5];
@@ -43,7 +44,7 @@ uint maxMembers(uint type) pure nothrow @nogc @safe
 
 /// A new team's rating, and a new member's: 1500 in seasons 1 to 4; 0 from season 6 (3.3.5a's: TrinityCore 3.3.5's
 /// default, the cores' estimate)
-enum uint arenaStartRating = imported!"dmangos.clientversion".isWotlk ? 0 : 1500;
+enum uint arenaStartRating = isWotlk ? 0 : 1500;
 
 /// The charters of each size (by slot): the item, its price (copper), the signatures it needs.
 enum uint[3] arenaCharters = [23560, 23561, 23562];
@@ -57,7 +58,7 @@ uint signaturesNeeded(uint type) pure nothrow @nogc @safe
 }
 
 /// The level a player must be to buy, sign or join (the level cap: CMaNGOS-tbc `CONFIG_UINT32_MAX_PLAYER_LEVEL`).
-enum uint arenaLevel = imported!"dmangos.clientversion".isWotlk ? 80 : 70;
+enum uint arenaLevel = isWotlk ? 80 : 70;
 
 /// The command a `SMSG_ARENA_TEAM_COMMAND_RESULT` answers (`ArenaTeamCommandTypes`).
 enum ArenaTeamCommand : uint
@@ -106,7 +107,7 @@ enum ArenaTeamEvent : ubyte
 enum ArenaTeamInfo : uint
 {
     id = 0,
-    member = imported!"dmangos.clientversion".isWotlk ? 2 : 1, /// 0: its captain; 1: a member (the client hides the captain's buttons)
+    member = isWotlk ? 2 : 1, /// 0: its captain; 1: a member (the client hides the captain's buttons)
     gamesWeek = member + 1,
     gamesSeason = member + 2,
     winsSeason = member + 3,
@@ -115,7 +116,7 @@ enum ArenaTeamInfo : uint
 
 /// The fields of each slot.
 /// (3.3.5a's second is the team's size: `Ui/ArenaTeamInfo.cpp`, baaronz/decomp.)
-enum uint arenaTeamInfoFields = imported!"dmangos.clientversion".isWotlk ? 7 : 6;
+enum uint arenaTeamInfoFields = isWotlk ? 7 : 6;
 
 /**
  * The chance of a team (or a member) rated `own` beating one rated `enemy`: Elo's, on a scale of 400
@@ -135,7 +136,7 @@ int ratingWon(uint own, uint enemy) pure nothrow @nogc @safe
 
     // 3.3.5a: K 48 below 1000, falling to 24 at 1300, 24 above; rounded up (TrinityCore 3.3.5 `GetRatingMod` with
     // its default modifiers: the cores' estimate)
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     {
         const k = own < 1000 ? 48.0 : own < 1300 ? 24.0 + 24.0 * (1300.0 - own) / 300.0 : 24.0;
         return cast(int) ceil(k * (1.0 - chanceAgainst(own, enemy)));
@@ -149,7 +150,7 @@ int ratingLost(uint own, uint enemy) pure nothrow @nogc @safe
 {
     import std.math : ceil;
 
-    enum double k = imported!"dmangos.clientversion".isWotlk ? 24.0 : 32.0; // (3.3.5a's: the cores' estimate)
+    enum double k = isWotlk ? 24.0 : 32.0; // (3.3.5a's: the cores' estimate)
     return cast(int) ceil(-k * chanceAgainst(own, enemy));
 }
 
@@ -170,7 +171,7 @@ uint arenaPoints(uint type, uint team, uint personal) pure nothrow @nogc @safe
 
     const rating = personal + 150 < team ? personal : team;
     // (3.3.5a, season 6 on: at most 1500 earns 1500's 344, TrinityCore 3.3.5 `GetPoints`)
-    enum bool floorAt1500 = imported!"dmangos.clientversion".isWotlk;
+    enum bool floorAt1500 = isWotlk;
     double points = rating <= 1500 ? (floorAt1500 ? 344.0 : rating * 0.22 + 14.0)
         : 1511.26 / (1.0 + 1639.28 * exp(-0.00412 * rating));
     if (type == 2)
@@ -243,7 +244,7 @@ final class ArenaTeam
         if (auto m = member(guid))
         {
             fields[0] = record.id;
-            static if (imported!"dmangos.clientversion".isWotlk)
+            static if (isWotlk)
                 fields[1] = record.type;
             fields[ArenaTeamInfo.member .. $] = [guid == record.captain ? 0 : 1, m.gamesWeek, m.gamesSeason,
                 m.winsSeason, m.personalRating];

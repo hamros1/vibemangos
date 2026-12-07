@@ -12,7 +12,8 @@ import dmangos.world.session.packets : GossipQuestItem;
 import dmangos.world.character.quests : Quest, questFlagHiddenRewards, questObjectives, questRewardChoices, questRewards;
 import dmangos.world.data.worlddata : QuestPoi;
 
-private enum isTbc = imported!"dmangos.clientversion".isTbc;
+import dmangos.clientversion : isTbc;
+import dmangos.clientversion : isWotlk;
 
 /// The display id of an item, for the reward and request lists (0 if unknown).
 alias DisplayOf = uint delegate(uint item);
@@ -39,7 +40,7 @@ Packet questgiverStatus(ulong giver, uint status)
 {
     ByteWriter w;
     w.put(giver);
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         w.put(wotlkQuestMark(status));
     else static if (isTbc)
         w.put(cast(ubyte) status); // 2.4.3: a byte (CMaNGOS-tbc and OregonCore `SendQuestGiverStatus`)
@@ -64,7 +65,7 @@ Packet questgiverStatusMultiple(const(QuestMark)[] marks)
     foreach (mark; marks)
     {
         w.put(mark.giver);
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             w.put(wotlkQuestMark(mark.status));
         else
             w.put(cast(ubyte) mark.status);
@@ -75,7 +76,7 @@ Packet questgiverStatusMultiple(const(QuestMark)[] marks)
 unittest
 {
     // (3.3.5a's mark 10 for "a reward"; 2.4.3's its own 8)
-    enum ubyte reward = imported!"dmangos.clientversion".isWotlk ? 10 : 8;
+    enum ubyte reward = isWotlk ? 10 : 8;
     assert(questgiverStatusMultiple([QuestMark(7, 8)]).body_ == [1, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, reward]);
 }
 
@@ -97,7 +98,7 @@ Packet questgiverQuestList(ulong giver, string greeting, uint emoteDelay, uint e
         w.put(item.quest);
         w.put(item.icon);
         w.put(cast(uint) item.level);
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
         {
             w.put(item.flags);
             w.put(item.repeatable);
@@ -143,7 +144,7 @@ private void putWotlkRewardTail(ref ByteWriter w, const ref Quest quest)
         w.put(v);
 }
 
-static if (imported!"dmangos.clientversion".isWotlk)
+static if (isWotlk)
 {
     /**
      * 3.3.5a's quest dialogs, as the client reads them (baaronz/decomp `OnQuestGiverQuestDetails`,
@@ -315,7 +316,7 @@ static if (imported!"dmangos.clientversion".isWotlk)
 Packet questDetails(const ref Quest quest, ulong giver, bool activateAccept, scope DisplayOf displayOf,
     uint honor = 0)
 {
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         return wotlkQuestDetails(quest, giver, activateAccept, displayOf);
     else
     {
@@ -374,7 +375,7 @@ Packet questRequestItems(const ref Quest quest, ulong giver, bool completable, b
     w.put(completable ? quest.completeEmoteDelay : quest.incompleteEmoteDelay);
     w.put(completable ? quest.completeEmote : quest.incompleteEmote);
     w.put(uint(closeOnCancel));
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         w.put(quest.questFlags); // 3.3.5a: the quest's flags (`OnQuestGiverRequestItems`; without it a crash)
     static if (isTbc)
         w.put(quest.suggestedPlayers); // 2.4.3 (CMaNGOS-tbc `SendQuestGiverRequestItems`)
@@ -400,7 +401,7 @@ Packet questRequestItems(const ref Quest quest, ulong giver, bool completable, b
 Packet questOfferReward(const ref Quest quest, ulong giver, bool enableNext, scope DisplayOf displayOf,
     uint honor = 0)
 {
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         return wotlkOfferReward(quest, giver, enableNext, displayOf);
     else
     {
@@ -444,7 +445,7 @@ Packet questOfferReward(const ref Quest quest, ulong giver, bool enableNext, sco
 /// `SMSG_QUEST_QUERY_RESPONSE`: the quest as the log shows it.
 Packet questQueryResponse(const ref Quest quest, uint honor = 0)
 {
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         return wotlkQuestQueryResponse(quest);
     else
     {
@@ -545,7 +546,7 @@ Packet questComplete(uint quest, uint xp, uint money, const(uint)[] itemIds = nu
 {
     ByteWriter w;
     w.put(quest);
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     {
         // 3.3.5a: the experience, money, honor, bonus talents and arena points; no items (the client's
         // `OnQuestGiverQuestComplete`, baaronz/decomp)

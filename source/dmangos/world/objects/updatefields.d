@@ -20,6 +20,8 @@
  */
 module dmangos.world.objects.updatefields;
 
+import dmangos.clientversion : isTbc, isWotlk;
+
 /// `TypeMask`, sent in `OBJECT_FIELD_TYPE`.
 enum TypeMask : uint
 {
@@ -91,9 +93,9 @@ struct UpdateField
 }
 
 /// The field table of this build's client (`dmangos.clientversion`); see the module documentation.
-static if (imported!"dmangos.clientversion".isWotlk)
+static if (isWotlk)
     alias updateFields = wotlkUpdateFields;
-else static if (imported!"dmangos.clientversion".isTbc)
+else static if (isTbc)
     alias updateFields = tbcUpdateFields;
 else
     alias updateFields = classicUpdateFields;
@@ -1319,7 +1321,7 @@ UpdateField fieldAt(TypeId type, ushort offset) pure nothrow @safe
     return UpdateField.init;
 }
 
-static if (imported!"dmangos.clientversion".isWotlk)
+static if (isWotlk)
 {
     /// Slots per equipment entry in the `PLAYER_VISIBLE_ITEM_*` block: 3.3.5a's entry, then its enchantments.
     enum ushort visibleItemStride = PLAYER_VISIBLE_ITEM_2_ENTRYID - PLAYER_VISIBLE_ITEM_1_ENTRYID;
@@ -1341,7 +1343,7 @@ enum maxPlayerSkills = fieldAt(TypeId.player, PLAYER_SKILL_INFO_1_1).size / 3;
 
 /// Inventory positions of bag 0 the player's fields have a guid for: equipment to keyring (3.3.5a's currency tokens,
 /// after the keyring, not among them).
-static if (imported!"dmangos.clientversion".isWotlk)
+static if (isWotlk)
     enum playerInventorySlots = (PLAYER_FIELD_CURRENCYTOKEN_SLOT_1 - PLAYER_FIELD_INV_SLOT_HEAD) / 2;
 else
     enum playerInventorySlots = (PLAYER_FARSIGHT - PLAYER_FIELD_INV_SLOT_HEAD) / 2;
@@ -1350,7 +1352,7 @@ else
 enum maxBagSize = fieldAt(TypeId.container, CONTAINER_FIELD_SLOT_1).size / 2;
 
 // The layout, cross-checked against the client's known field counts and offsets.
-static if (!imported!"dmangos.clientversion".isTbc)
+static if (!isTbc)
 {
     static assert(updateFields.length == 324, "CMaNGOS's g_updateFieldsData has 324 entries");
     static assert(fieldCount!(TypeId.player) == PLAYER_END && fieldCount!(TypeId.unit) == UNIT_END);
@@ -1369,7 +1371,7 @@ static if (!imported!"dmangos.clientversion".isTbc)
     static assert(fieldVisibility!(TypeId.player)[UNIT_FIELD_HEALTH] == Visibility.dynamic, "a percentage for strangers");
     static assert(fieldVisibility!(TypeId.player)[PLAYER_FIELD_COINAGE] == Visibility.private_);
 }
-else static if (imported!"dmangos.clientversion".isWotlk)
+else static if (isWotlk)
 {
     // The ends of 3.3.5a's blocks (TrinityCore 3.3.5's UpdateFields.h agrees), from the decompilation's layouts.
     static assert(fieldCount!(TypeId.player) == PLAYER_END && fieldCount!(TypeId.unit) == UNIT_END);
@@ -1392,8 +1394,8 @@ else
  * the form in `UNIT_FIELD_BYTES_1`'s byte 2 and the vis flags in its byte 3; 2.4.3 moved the form to
  * `UNIT_FIELD_BYTES_2`'s byte 3 and the vis flags to `UNIT_FIELD_BYTES_1`'s byte 2 (CMaNGOS-tbc `Unit.h`).
  */
-enum shapeshiftFormField = imported!"dmangos.clientversion".isTbc ? UNIT_FIELD_BYTES_2 : UNIT_FIELD_BYTES_1;
+enum shapeshiftFormField = isTbc ? UNIT_FIELD_BYTES_2 : UNIT_FIELD_BYTES_1;
 /// ditto
-enum ubyte shapeshiftFormByte = imported!"dmangos.clientversion".isTbc ? 3 : 2;
+enum ubyte shapeshiftFormByte = isTbc ? 3 : 2;
 /// ditto
-enum ubyte visFlagsByte = imported!"dmangos.clientversion".isTbc ? 2 : 3;
+enum ubyte visFlagsByte = isTbc ? 2 : 3;

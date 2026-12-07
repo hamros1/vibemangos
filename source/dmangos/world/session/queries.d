@@ -11,6 +11,9 @@ import dmangos.world.objects.gameobject : GameObjectTemplate;
 import dmangos.world.session.opcodes : ChatType, Language;
 import dmangos.world.spells : SpellData;
 import dmangos.world.data.worlddata : ItemTemplate;
+import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.protocol.item : putItemStatsAndDamage;
+import dmangos.protocol.packet : Packet;
 
 /// The body of `SMSG_ITEM_QUERY_SINGLE_RESPONSE` for `item`.
 ubyte[] itemQueryResponse(uint entry, const ItemTemplate* item, const SpellData spells)
@@ -26,7 +29,7 @@ ubyte[] itemQueryResponse(uint entry, const ItemTemplate* item, const SpellData 
     w.put(entry);
     w.put(item.itemClass);
     w.put(item.itemClass == ItemClass.consumable ? 0u : item.subClass);
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         w.put(uint.max); // 2.4.3 (2.0.3's): -1, as CMaNGOS-tbc and OregonCore send it
     w.putCString(d.name);
     w.put(ubyte(0)); // the other three names are always empty
@@ -35,7 +38,7 @@ ubyte[] itemQueryResponse(uint entry, const ItemTemplate* item, const SpellData 
     w.put(item.displayId);
     w.put(d.quality);
     w.put(item.flags);
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         w.put(item.flags2); // 3.3.5a: the second flags (the client's `ItemStats_C::Unpack`, baaronz/decomp)
     w.put(d.buyPrice);
     w.put(d.sellPrice);
@@ -54,7 +57,7 @@ ubyte[] itemQueryResponse(uint entry, const ItemTemplate* item, const SpellData 
     w.put(item.maxCount);
     w.put(item.stackable);
     w.put(item.containerSlots);
-    imported!"dmangos.protocol.item".putItemStatsAndDamage(w, *d, item.scalingDistribution, item.scalingValue);
+    putItemStatsAndDamage(w, *d, item.scalingDistribution, item.scalingValue);
     w.put(d.armor);
     foreach (resistance; d.resistances)
         w.put(resistance);
@@ -101,7 +104,7 @@ ubyte[] itemQueryResponse(uint entry, const ItemTemplate* item, const SpellData 
     w.put(d.material);
     w.put(d.sheath);
     w.put(item.randomProperty);
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         w.put(item.randomSuffix); // its random suffixes (`item_enchantment_template`)
     w.put(d.block);
     w.put(d.itemSet);
@@ -109,7 +112,7 @@ ubyte[] itemQueryResponse(uint entry, const ItemTemplate* item, const SpellData 
     w.put(d.area);
     w.put(d.map);
     w.put(item.bagFamily);
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
     {
         // 2.4.3's: the totem category, three sockets (colour, content), their bonus, the gem's properties, the
         // disenchanting skill (-1: none), the armor damage modifier, the duration.
@@ -124,7 +127,7 @@ ubyte[] itemQueryResponse(uint entry, const ItemTemplate* item, const SpellData 
         w.put(d.requiredDisenchantSkill);
         w.put(d.armorDamageModifier);
         w.put(item.duration);
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
         {
             w.put(item.limitCategory); // 3.3.5a: its limit category
             w.put(item.holiday); // ... and holiday
@@ -149,13 +152,13 @@ ubyte[] creatureQueryResponse(uint entry, const(CreatureTemplate)* t) pure @safe
     w.put(ubyte(0));
     w.put(ubyte(0)); // the other three names
     w.putCString(t.subName);
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         w.putCString(t.iconName); // 2.4.3: the cursor's icon name
     w.put(t.typeFlags);
     w.put(t.creatureType);
     w.put(t.family);
     w.put(t.rank);
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     {
         // 3.3.5a: two kill credits where 2.4.3 has a word and the pet's spell data; after the leader its six quest
         // items and its movement (TrinityCore 3.3.5's `QueryCreatureResponse`): none of them kept here
@@ -167,7 +170,7 @@ ubyte[] creatureQueryResponse(uint entry, const(CreatureTemplate)* t) pure @safe
         w.put(uint(0));
         w.put(t.petSpellDataId);
     }
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
     {
         // 2.4.3: its four models, the health and power multipliers, whether it leads its race (CMaNGOS-tbc and
         // OregonCore `HandleCreatureQueryOpcode`)
@@ -176,7 +179,7 @@ ubyte[] creatureQueryResponse(uint entry, const(CreatureTemplate)* t) pure @safe
         w.put(t.healthMultiplier);
         w.put(t.powerMultiplier);
         w.put(cast(ubyte) t.racialLeader);
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             foreach (_; 0 .. 6 + 1)
                 w.put(uint(0));
     }
@@ -205,16 +208,16 @@ ubyte[] gameObjectQueryResponse(uint entry, const(GameObjectTemplate)* t) pure @
     w.put(ubyte(0));
     w.put(ubyte(0)); // the other three names
     w.putCString(t.iconName); // the cursor's icon name (classic-db has none)
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
     {
         w.putCString(t.castBarCaption); // 2.4.3: the cast bar's caption, and another text (CMaNGOS-tbc and OregonCore)
         w.putCString("");
     }
     foreach (value; t.data)
         w.put(value);
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         w.put(t.size); // 2.4.3: its size
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         foreach (_; 0 .. 6)
             w.put(uint(0)); // its quest items (`GameObjectStats::Unpack`, baaronz/decomp): not imported
     return w.data.dup;
@@ -235,7 +238,7 @@ struct ClientChat
         ClientChat chat;
         chat.type = cast(ChatType) reader.read!uint;
         chat.language = cast(Language) reader.read!uint;
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             if (chat.type == ChatType.CHAT_MSG_PARTY_LEADER)
                 chat.type = ChatType.CHAT_MSG_PARTY; // (who leads is the server's to say)
         if (chat.type == ChatType.CHAT_MSG_WHISPER)
@@ -342,7 +345,7 @@ struct WhoEntry
  * and strings as parts, in any case (`areaName` gives a zone's name for the strings). At most 49 are
  * listed; the count of matches is capped at `maxReturns` (0: no cap).
  */
-imported!"dmangos.protocol.packet".Packet whoList(const ref ClientWho request, const(WhoEntry)[] candidates, uint viewerTeam, uint viewerSecurity,
+Packet whoList(const ref ClientWho request, const(WhoEntry)[] candidates, uint viewerTeam, uint viewerSecurity,
     bool twoSide, uint gmLevel, uint maxReturns, scope string delegate(uint zone) areaName)
 {
     import std.algorithm.searching : canFind;
@@ -402,7 +405,7 @@ unittest
     all.levelMax = 100;
     all.raceMask = all.classMask = uint.max;
     string zoneName(uint zone) { return zone == 1637 ? "Orgrimmar" : "Durotar"; }
-    uint shown(const imported!"dmangos.protocol.packet".Packet p) { auto r = ByteReader(p.body_); return r.read!uint; }
+    uint shown(const Packet p) { auto r = ByteReader(p.body_); return r.read!uint; }
 
     // A horde player: horde only, and no GM above level 2 (with the setting at 2).
     assert(shown(whoList(all, everyone, 67, 0, false, 2, 49, &zoneName)) == 2);

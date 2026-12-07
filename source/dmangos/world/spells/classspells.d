@@ -43,6 +43,8 @@ import dmangos.world.combat : MeleeDamage, MeleeHitOutcome;
 import dmangos.world.core.defines : PlayerClass;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
+import dmangos.clientversion : isWotlk;
+import dmangos.world.cluster.replication : Replica;
 
 /// `SpellFamilyName`.
 enum SpellFamily : uint
@@ -89,8 +91,7 @@ bool ofFamily(const(SpellInfo)* spell, SpellFamily family, ulong mask = 0) pure 
     return spell.casting.spellFamilyName == family && (mask == 0 || (spell.casting.spellFamilyFlags & mask) != 0);
 }
 
-private enum isTbc = imported!"dmangos.clientversion".isTbc;
-private enum isWotlk = imported!"dmangos.clientversion".isWotlk;
+import dmangos.clientversion : isTbc;
 
 /// `IsSealSpell`: a paladin's seal (every seal has one of these family flags, and no other paladin spell; 2.4.3's
 /// Seal of Blood has 0x40000000000: TBC-DB's `spell_group` 5).
@@ -868,7 +869,7 @@ final class ClassRules
      * 150% where one may fly (else 100%), at 300 280% or, for one who has a 310% flyer, 310% (TrinityCore 3.3.5
      * `spell_gen_mount`: the cores' estimate). Its other mounts go first. False if `spell` is none of them.
      */
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     private bool scalingMount(const(SpellInfo)* spell)
     {
         // Each: the mount, then its mounts of none, 60%, 100%, 150%, 280% and 310% (0: none of that speed).
@@ -955,7 +956,7 @@ final class ClassRules
                 }
                 return true;
             }
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
         {
             if (spell.effect[i] == SpellEffect.scriptEffect && scalingMount(spell))
                 return true;
@@ -1025,7 +1026,7 @@ final class ClassRules
         case SpellFamily.shaman:
             return flametongue(spell, target, value);
         case SpellFamily.deathKnight:
-            return imported!"dmangos.clientversion".isWotlk && deathKnightDummy(spell, i, target, value);
+            return isWotlk && deathKnightDummy(spell, i, target, value);
         default:
             return false;
         }
@@ -1796,7 +1797,7 @@ final class ClassRules
     }
 
     private void castAreaTickTrigger(uint spellId, ulong target,
-        imported!"dmangos.world.cluster.replication".Replica replica)
+        Replica replica)
     {
         if (replica is null)
             castCustom(spellId, target);
@@ -1987,7 +1988,7 @@ final class ClassRules
      * (a Dummy Trigger on damage over time) is this, not a cast of its own.
      */
     private void pyroclasm(const(SpellInfo)* spell, ulong target,
-        imported!"dmangos.world.cluster.replication".Replica replica = null)
+        Replica replica = null)
     {
         import dmangos.world.spells.casting : castTime, duration;
 

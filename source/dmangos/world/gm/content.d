@@ -21,6 +21,7 @@ import dmangos.world.creatures.creature : Creature;
 import dmangos.world.creatures.linking : CreatureLink, LinkFlag;
 import dmangos.world.objects : HighGuid, highGuidOf, counterOf, temporaryCounterStart;
 import dmangos.world.data.worlddata : SpellListEntry;
+import dmangos.protocol.worldstate : notification;
 
 
 /// The selected creature if it is a saved spawn; null after a message otherwise.
@@ -334,7 +335,7 @@ Result handlePacketCheckCommand(GmCall gm, string kind)
 
     if (kind != "notification")
         return Result.syntax;
-    gm.self.deliver(imported!"dmangos.protocol.worldstate".notification("Client notification test."));
+    gm.self.deliver(notification("Client notification test."));
     return Result.done;
 }
 

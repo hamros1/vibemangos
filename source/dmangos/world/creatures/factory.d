@@ -15,6 +15,7 @@ import dmangos.world.creatures.lore : CreatureLore;
 import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.data.worlddata : EventCreature, SpawnDataTemplate, WorldData;
 import dmangos.world.events.gameevents : EventCalendar;
+import dmangos.clientversion : isTbc;
 
 /// See the module documentation.
 final class CreatureFactory
@@ -125,7 +126,7 @@ final class CreatureFactory
             parts.hasClassStats = true;
             // 2.4.3: the template's expansion's row (The Burning Crusade's, 1), or none (-1), and only one with health
             // and damage (CMaNGOS-tbc `ObjectMgr::GetCreatureClassLvlStats`).
-            static if (imported!"dmangos.clientversion".isTbc)
+            static if (isTbc)
             {
                 if (t.expansion == 1)
                 {

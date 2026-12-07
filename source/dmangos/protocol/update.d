@@ -20,6 +20,8 @@ import dmangos.world.objects.updatefields : Visibility;
 import dmangos.vmap.math : putVector;
 import dmangos.world.objects.spline : MoveSpline, SplineFlags;
 import std.zlib : compress;
+import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.world.objects.spline : wireSplineFlags;
 
 /// `SMSG_UPDATE_OBJECT`; the body is built by `dmangos.world.objects.UpdateData`.
 struct ServerUpdateObject
@@ -86,7 +88,7 @@ unittest
     assert(createLowGuidWord(4, false, 7) == 0x08 && createLowGuidWord(5, false, 0xF110_0000_0000_0007) == 7);
 }
 
-static if (imported!"dmangos.clientversion".isWotlk)
+static if (isWotlk)
 {
     /**
      * 3.3.5a's `SMSG_AURA_UPDATE_ALL` (every aura the unit shows; the client clears the others) or `SMSG_AURA_UPDATE`
@@ -141,7 +143,7 @@ struct MovementBlock
      */
     void write(ref ByteWriter writer, ulong guid = 0, ubyte typeId = 0, ulong packedRotation = 0) const
     {
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
         {
             enum ubyte lowGuidFlag = 0x08, highGuidFlag = 0x10;
             enum ushort rotationFlag = 0x200; // 3.3.5a: a game object's packed rotation (`CClientObjCreate::Get`)
@@ -151,7 +153,7 @@ struct MovementBlock
                 wire |= highGuidFlag;
             if ((flags & UpdateFlags.all) && !(flags & UpdateFlags.living))
                 wire |= lowGuidFlag;
-            static if (imported!"dmangos.clientversion".isWotlk)
+            static if (isWotlk)
             {
                 enum ubyte gameObjectType = 5;
                 if (typeId == gameObjectType)
@@ -178,7 +180,7 @@ struct MovementBlock
             living.write(writer);
             foreach (type; createBlockSpeedOrder)
                 writer.put(speeds[type]);
-            static if (imported!"dmangos.clientversion".isWotlk)
+            static if (isWotlk)
                 writer.put(pitchRate); // 3.3.5a's ninth (`CClientMoveUpdate`'s reader)
             if (walking)
                 writeSplineCreate(writer, *spline);
@@ -190,7 +192,7 @@ struct MovementBlock
             writer.put(position.z);
             writer.put(position.orientation);
         }
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
         {
             if (wire & lowGuidFlag)
                 writer.put(createLowGuidWord(typeId, (flags & UpdateFlags.self) != 0, guid));
@@ -206,7 +208,7 @@ struct MovementBlock
         }
         if (flags & UpdateFlags.transport)
             writer.put(transportTime);
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             if (wire & rotationFlag)
                 writer.put(packedRotation);
     }
@@ -272,7 +274,7 @@ void writeValues(ref ByteWriter writer, const ref UpdateValues values, const(uin
 void writeSplineCreate(ref ByteWriter w, const ref MoveSpline spline)
 in (spline.showable, "a create block shows a walk under way only")
 {
-    w.put(imported!"dmangos.world.objects.spline".wireSplineFlags(spline.flags));
+    w.put(wireSplineFlags(spline.flags));
     if (spline.flags & SplineFlags.finalAngle)
         w.put(spline.facingAngle);
     w.put(spline.timePassed);
@@ -281,7 +283,7 @@ in (spline.showable, "a create block shows a walk under way only")
     // 3.3.5a: its duration's two factors, the vertical acceleration and the effect's start, then the points as they
     // are (a linear path), then the spline's mode, before the destination (the client's `CMoveSpline` reader,
     // baaronz/decomp; the mode byte, read in the client's engine, as TrinityCore 3.3.5's `WriteCreate`).
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     {
         w.put(1.0f);
         w.put(1.0f);
@@ -330,7 +332,7 @@ struct UpdateData
         blocks.put(cast(ubyte) type);
         blocks.putPackedGuid(guid);
         blocks.put(cast(ubyte) values.type);
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
         {
             // A game object's rotation: kept past the client's fields, sent packed in the movement part.
             import dmangos.world.objects.updatefields : GAMEOBJECT_ROTATION, TypeId;
@@ -350,7 +352,7 @@ struct UpdateData
             movement.write(blocks, guid, cast(ubyte) values.type);
         writeValues(blocks, values, values.createMask(seen), adjust);
         ++count;
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             if (!values.shownAuras.empty)
                 after ~= auraUpdate(guid, values, true);
         if (highGuidOf(guid) == HighGuid.moTransport)
@@ -364,7 +366,7 @@ struct UpdateData
         blocks.putPackedGuid(guid);
         writeValues(blocks, values, values.changesSeen(seen), adjust);
         ++count;
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             if (values.shownAuras.hasChanges)
                 after ~= auraUpdate(guid, values, false);
     }
@@ -419,7 +421,7 @@ struct UpdateData
         // Whether a block creates a transport: the 1.12 client sets a ship up from such a packet (as vmangos and
         // CMaNGOS send it); with 0, it crashed a few seconds after showing a zeppelin.
         // (3.3.5a's has no such byte: its count, then the blocks: the client's `Packet_SMSG_UPDATE_OBJECT`.)
-        static if (!imported!"dmangos.clientversion".isWotlk)
+        static if (!isWotlk)
             body_.put(ubyte(hasTransport ? 1 : 0));
         if (forgotten.length)
         {

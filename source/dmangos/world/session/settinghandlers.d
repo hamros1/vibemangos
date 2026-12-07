@@ -3,6 +3,8 @@
  */
 module dmangos.world.session.settinghandlers;
 
+import dmangos.protocol.client : updateAccountData;
+
 final class ClientSettings
 {
     import dmangos.protocol.session : ClientRequestAccountData, ClientUpdateAccountData;
@@ -70,7 +72,7 @@ final class ClientSettings
         const perCharacter = perCharacterData(request.type);
         const owner = perCharacter ? cast(uint) me.state.guid : me.account.id;
         const data = env.worldDatabase.accountData(perCharacter, owner, request.type);
-        me.deliver(imported!"dmangos.protocol.client".updateAccountData(request.type, data,
+        me.deliver(updateAccountData(request.type, data,
             perCharacter ? me.state.guid : 0, env.worldDatabase.accountDataTimes(perCharacter, owner)[request.type]));
     }
 

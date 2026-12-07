@@ -10,6 +10,7 @@ import dmangos.bytes;
 import dmangos.protocol.packet : Packet, ServerPacket;
 import dmangos.serialization;
 import dmangos.world.session.opcodes;
+import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.session.packets; // the other groups' types
 
 /// One lockout in the Raid Info panel: a raid's, or (2.4.3) a heroic copy's.
@@ -32,7 +33,7 @@ Packet raidInstanceInfo(const RaidLockout[] lockouts)
     w.put(cast(uint) lockouts.length);
     foreach (i, l; lockouts)
     {
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
         {
             w.put(l.map);
             w.put(uint(l.heroic ? 1 : 0));
@@ -46,7 +47,7 @@ Packet raidInstanceInfo(const RaidLockout[] lockouts)
             w.put(l.map);
             w.put(l.secondsLeft);
             w.put(l.instance);
-            static if (imported!"dmangos.clientversion".isTbc)
+            static if (isTbc)
                 w.put(cast(uint) i);
         }
     }
@@ -56,9 +57,9 @@ Packet raidInstanceInfo(const RaidLockout[] lockouts)
 unittest
 {
     const p = raidInstanceInfo([RaidLockout(409, 7, 3600)]);
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         enum size = 4 + 4 + 4 + 8 + 1 + 1 + 4;
-    else static if (imported!"dmangos.clientversion".isTbc)
+    else static if (isTbc)
         enum size = 4 + 16;
     else
         enum size = 4 + 12;

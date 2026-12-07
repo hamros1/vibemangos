@@ -11,6 +11,7 @@
 module dmangos.world.session.crypt;
 
 import dmangos.crypto.srp6 : sessionKeyLength;
+import dmangos.clientversion : isWotlk;
 
 /// 2.4.3's header key: the HMAC-SHA1 of the session key under this seed (CMaNGOS-tbc `AuthCrypt::Init`).
 immutable ubyte[16] tbcHeaderSeed = [0x38, 0xA7, 0x83, 0x15, 0xF8, 0x92, 0x25, 0x30, 0x71, 0x98, 0x67, 0xB1, 0x8C,
@@ -41,7 +42,7 @@ enum serverHeaderLength = 4;
 
 /// 3.3.5a: a server header's longest, for a packet over 0x7FFF bytes (its size three bytes, the first's high bit set:
 /// the 3.3.5a client's `WowConnection` reads it so, baaronz/decomp; TrinityCore's `ServerPktHeader` agrees).
-enum maxServerHeaderLength = imported!"dmangos.clientversion".isWotlk ? 5 : 4;
+enum maxServerHeaderLength = isWotlk ? 5 : 4;
 
 /// 3.3.5a's header keys: the server's stream is RC4 keyed by the HMAC-SHA1 of the session key under the first, the
 /// client's under the second, each with its first 1024 bytes dropped (the 3.3.5a client's
@@ -103,13 +104,13 @@ struct ClientHeaderCrypt
     private const(ubyte)[] key_;
     private CipherState sending, receiving;
     private bool enabled;
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         private Arc4 sendStream, receiveStream;
 
     /// Starts with the session key `K`, as `HeaderCrypt.initialize` does on the server's side.
     void initialize(in ubyte[sessionKeyLength] sessionKey) @safe
     {
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
         {
             import std.digest.hmac : hmac;
             import std.digest.sha : SHA1;
@@ -129,7 +130,7 @@ struct ClientHeaderCrypt
     {
         if (!enabled)
             return;
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             sendStream.apply(header);
         else
             sending.encrypt(header, key_);
@@ -140,7 +141,7 @@ struct ClientHeaderCrypt
     {
         if (!enabled)
             return;
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             receiveStream.apply(bytes);
         else
             receiving.decrypt(bytes, key_);
@@ -150,7 +151,7 @@ struct ClientHeaderCrypt
 /// A server header's length, from its first (decrypted) byte: 3.3.5a's is 5 bytes when that byte's high bit is set.
 size_t serverHeaderSize(ubyte first) pure nothrow @nogc @safe
 {
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         return first & 0x80 ? maxServerHeaderLength : serverHeaderLength;
     else
         return serverHeaderLength;
@@ -252,7 +253,7 @@ struct HeaderCrypt
     private size_t keyLength;
     private CipherState sending, receiving;
     private bool enabled;
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         private Arc4 sendStream, receiveStream; // 3.3.5a's
 
     /// Whether headers are being encrypted (from the auth response onwards).
@@ -264,7 +265,7 @@ struct HeaderCrypt
     /// Starts encrypting with the session key `K`: with this build's header key of it (`headerKey`).
     void initialize(in ubyte[sessionKeyLength] sessionKey) @safe
     {
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
         {
             import std.digest.hmac : hmac;
             import std.digest.sha : SHA1;
@@ -294,7 +295,7 @@ struct HeaderCrypt
     void encryptHeader(scope ubyte[] header) pure nothrow @nogc @safe
     in (header.length == serverHeaderLength || header.length == maxServerHeaderLength)
     {
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
         {
             if (enabled)
                 sendStream.apply(header);
@@ -307,7 +308,7 @@ struct HeaderCrypt
     void decryptHeader(scope ubyte[] header) pure nothrow @nogc @safe
     in (header.length == clientHeaderLength)
     {
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
         {
             if (enabled)
                 receiveStream.apply(header);

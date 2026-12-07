@@ -12,6 +12,7 @@ import dmangos.world.data.database : ArenaTeamRecord;
 import dmangos.world.social.arenateam : ArenaTeamCommand, ArenaTeamError, ArenaTeamEvent, arenaCharterCosts,
     arenaCharters, arenaTypes, signaturesNeeded;
 import dmangos.world.session.opcodes : Opcode;
+import dmangos.clientversion : isWotlk;
 
 /// `SMSG_ARENA_TEAM_COMMAND_RESULT`: `command` on team `team` and player `player` came to `error`.
 Packet arenaTeamCommandResult(ArenaTeamCommand command, string team, string player, ArenaTeamError error)
@@ -55,7 +56,7 @@ Packet arenaTeamRoster(const ref ArenaTeamRecord team, const(ulong)[] guids, con
 {
     ByteWriter w;
     w.put(team.id);
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         w.put(ubyte(0)); // 3.3.5a: whether each member's matchmaking ratings follow (no); without it the client
                          // reads the count as some 33 million (`Packet_SMSG_ARENA_TEAM_ROSTER`, baaronz/decomp)
     w.put(cast(uint) team.members.length);
@@ -136,7 +137,7 @@ Packet arenaCharterList(ulong npc, uint displayId)
         w.put(arenaCharters[i]);
         w.put(displayId);
         w.put(arenaCharterCosts[i]);
-        w.put(uint(imported!"dmangos.clientversion".isWotlk ? 1 : type)); // (3.3.5a: 1 marks an arena charter, `OnPetitionShowList`)
+        w.put(uint(isWotlk ? 1 : type)); // (3.3.5a: 1 marks an arena charter, `OnPetitionShowList`)
         w.put(uint(type));
     }
     return Packet(Opcode.SMSG_PETITION_SHOWLIST, w.data);

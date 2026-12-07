@@ -8,6 +8,7 @@ import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.social.tradehandlers : TradeStatus;
+import dmangos.clientversion : isTbc;
 
 /// `SMSG_TRADE_STATUS`: the trade's state; with `trader` when it begins, the result when the window closes.
 Packet tradeStatus(TradeStatus status, ulong trader = 0, uint result = 0, bool targetResult = false)
@@ -16,7 +17,7 @@ Packet tradeStatus(TradeStatus status, ulong trader = 0, uint result = 0, bool t
     w.put(cast(uint) status);
     if (status == TradeStatus.beginTrade)
         w.put(trader);
-    else if (imported!"dmangos.clientversion".isTbc && status == TradeStatus.openWindow)
+    else if (isTbc && status == TradeStatus.openWindow)
         w.put(0u); // 2.4.3 (2.4.0's): the trade's id (CMaNGOS-tbc and OregonCore `SendTradeStatus`)
     else if (status == TradeStatus.closeWindow)
     {
@@ -49,7 +50,7 @@ Packet tradeStatusExtended(bool traderSide, uint slots, uint money, uint spell, 
 {
     ByteWriter w;
     w.put(ubyte(traderSide));
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         w.put(0u); // 2.4.3: the trade's id (CMaNGOS-tbc and OregonCore `SendUpdateTrade`)
     w.put(slots);
     w.put(slots);
@@ -64,7 +65,7 @@ Packet tradeStatusExtended(bool traderSide, uint slots, uint money, uint spell, 
         w.put(uint(item.wrapped)); // (the 3.3.5a client's `Packet_SMSG_TRADE_STATUS_EXTENDED`, baaronz/decomp)
         w.put(item.giftCreator);
         w.put(item.enchantment);
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             foreach (gem; item.gems)
                 w.put(gem); // 2.4.3: its three sockets' gems
         w.put(item.creator);

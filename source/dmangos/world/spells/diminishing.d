@@ -17,6 +17,7 @@ module dmangos.world.spells.diminishing;
 import core.time : MonoTime, msecs, seconds;
 
 import dmangos.world.spells : SpellInfo;
+import dmangos.clientversion : isTbc, isWotlk;
 
 /// A diminishing returns category: auras of one diminish each other.
 enum DrCategory : ubyte
@@ -86,9 +87,9 @@ DrCategory drCategory(const ref SpellInfo spell) pure nothrow @nogc @safe
 {
     import std.algorithm.searching : canFind;
 
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         return wotlkDrCategory(spell);
-    else static if (imported!"dmangos.clientversion".isTbc)
+    else static if (isTbc)
         return tbcDrCategory(spell);
     else
     {
@@ -343,7 +344,7 @@ DrCategory wotlkDrCategory(const ref SpellInfo spell) pure nothrow @nogc @safe
  */
 int pvpCapOf(const ref SpellInfo spell) pure nothrow @nogc @safe
 {
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     {
         enum uint familyWarlock = 5, familyHunter = 9, familyPaladin = 10;
         const flags = spell.casting.spellFamilyFlags;
@@ -390,11 +391,11 @@ bool cappedInPvp(DrCategory category) pure nothrow @nogc @safe
     // (3.3.5a: not Dragon's Breath, Charge, Scatter Shot, the silences or the disarms; Cyclone, the opening stuns,
     // Entrapment and the horrors: TrinityCore 3.3.5's limited groups)
     with (DrCategory)
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             return category.among(controlledStun, triggerStun, openingStun, cyclone, sleep, immobilize, triggerRoot,
                 fear, charm, knockoutPolymorphSapped, banish, entrapment, deathCoil, limitOnly) != 0;
         else
-            return imported!"dmangos.clientversion".isTbc && category.among(controlledStun, triggerStun, kidneyShot,
+            return isTbc && category.among(controlledStun, triggerStun, kidneyShot,
                 sleep, immobilize, triggerRoot, fear, charm, knockoutPolymorphSapped, freezingTrap, blindCyclone,
                 banish, limitOnly, dragonsBreath) != 0;
 }

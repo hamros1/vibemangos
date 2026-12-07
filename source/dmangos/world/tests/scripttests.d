@@ -8,6 +8,7 @@ module dmangos.world.tests.scripttests;
 import std.typecons : Flag, No, Yes;
 
 import dmangos.world.spells.ids;
+import dmangos.cluster.protocol : ScriptQuestCredit;
 
 version (unittest):
 
@@ -1593,7 +1594,7 @@ unittest
         override bool advanceOutdoorScript(uint realm, ushort origin, ulong sequence, uint cursor, bool finished,
             const(OutdoorQuestUpdate)[] updates, const(QuestActorCheckpoint)[] summons,
             const(OutdoorScriptCheckpoint)[] relays, const(OutdoorSummonRequest)[] forwards,
-            const(OutdoorWorldState)[] worldStates, const(imported!"dmangos.cluster.protocol".ScriptQuestCredit)[] credits)
+            const(OutdoorWorldState)[] worldStates, const(ScriptQuestCredit)[] credits)
         {
             const advanced = inner.advanceOutdoorScript(realm, origin, sequence, cursor, finished, updates, summons,
                 relays, forwards, worldStates, credits);

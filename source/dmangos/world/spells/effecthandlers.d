@@ -13,6 +13,10 @@ module dmangos.world.spells.effecthandlers;
 import std.typecons : Flag, No, Yes;
 
 import dmangos.world.objects.movement : Position;
+import dmangos.protocol.gameobject : gameObjectSpawnAnim;
+import dmangos.protocol.spell : feignDeathResisted;
+import dmangos.world.combat.unit : SwingRetaliationReply;
+import dmangos.world.spells.casting : TargetMask;
 
 /// `BASE_CHARGE_SPEED`: yards a second of a charge whose spell has no speed of its own.
 enum float baseChargeSpeed = 27;
@@ -336,7 +340,7 @@ final class SpellEffects
         me.spells.stopAutoRepeat();
         if (uniform01(me.map.random) * 100 < resist)
         {
-            me.deliver(imported!"dmangos.protocol.spell".feignDeathResisted());
+            me.deliver(feignDeathResisted());
             me.melee.stop(false);
             return;
         }
@@ -471,7 +475,7 @@ final class SpellEffects
      * used (CMaNGOS's `HandleProcTriggerDamageAuraProc`).
      */
     package(dmangos.world) void blockDamageProcs(UnitRef attacker,
-        scope imported!"dmangos.world.combat.unit".SwingRetaliationReply reply = null)
+        scope SwingRetaliationReply reply = null)
     {
         import std.random : uniform01;
         import dmangos.world.spells.aurahandlers : ProcFlag;
@@ -813,7 +817,7 @@ final class SpellEffects
         go.values.set!OBJECT_FIELD_CREATED_BY(me.state.guid);
         go.values.set!GAMEOBJECT_LEVEL(me.state.level);
         me.map.addObject(go);
-        me.map.sendToObservers(go.guid, imported!"dmangos.protocol.gameobject".gameObjectSpawnAnim(go.guid));
+        me.map.sendToObservers(go.guid, gameObjectSpawnAnim(go.guid));
         const ms = me.spells.modDuration(spell, duration(*spell, env.clientData, me.state.level));
         trapSlots[slot] = go.guid;
         trapTimes[slot] = ms > 0 ? ms : int.max;
@@ -898,7 +902,7 @@ final class SpellEffects
         const spell = env.worldData.spells.spell(spellId);
         if (spell is null)
             return;
-        auto targets = SpellTargets(cast(imported!"dmangos.world.spells.casting".TargetMask)(TargetFlags.unit | TargetFlags.sourceLocation | TargetFlags.destLocation),
+        auto targets = SpellTargets(cast(TargetMask)(TargetFlags.unit | TargetFlags.sourceLocation | TargetFlags.destLocation),
             victim);
         targets.source = targets.dest = [go.position.x, go.position.y, go.position.z];
         me.spells.castSpell(spell, targets, true, 0);

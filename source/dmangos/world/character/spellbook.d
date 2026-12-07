@@ -10,6 +10,8 @@
  */
 module dmangos.world.character.spellbook;
 
+import dmangos.protocol.packet : packet;
+
 /// See the module documentation.
 final class Spellbook
 {
@@ -44,7 +46,7 @@ final class Spellbook
 
     private void send(T)(auto ref const T message)
     {
-        me.deliver(imported!"dmangos.protocol.packet".packet(message));
+        me.deliver(packet(message));
     }
 
 package(dmangos.world):

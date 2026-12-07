@@ -12,6 +12,7 @@ import core.time : MonoTime;
 import std.math : isFinite;
 
 import dmangos.bytes;
+import dmangos.clientversion : isTbc, isWotlk;
 
 /// The movement flags (only the ones that change the packet layout or matter here).
 /// Their values are 1.12's or, in the 2.4.3 build, 2.4.3's (`tbc`: CMaNGOS-tbc's `MovementFlags`): several moved.
@@ -45,8 +46,8 @@ enum MovementFlags : uint
     flying = tbc ? 0x02000000 : 0, /// adds the pitch, as swimming does
 }
 
-private enum bool tbc = imported!"dmangos.clientversion".isTbc;
-private enum bool wotlk = imported!"dmangos.clientversion".isWotlk;
+private enum bool tbc = isTbc;
+private enum bool wotlk = isWotlk;
 
 /**
  * 3.3.5a's second movement flags (16 bits), the ones that change the packet (the 3.3.5a client's `CMovementStatus`

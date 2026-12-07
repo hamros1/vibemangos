@@ -7,6 +7,12 @@
  */
 module dmangos.world.gm.actions;
 
+import dmangos.clientversion : isWotlk;
+import dmangos.protocol.movement : MoveOrder, movementOrder;
+import dmangos.protocol.packet : Packet;
+import dmangos.world.character.records : SaveOccasion;
+import dmangos.world.character.talenthandlers : Talents;
+
 /// See the module documentation.
 final class GmActions
 {
@@ -23,11 +29,11 @@ final class GmActions
     private WorldContext context;
     private WorldEnvironment env;
     private Groups groups;
-    private imported!"dmangos.world.character.talenthandlers".Talents talents; // the player's (3.3.5a: told of a level)
+    private Talents talents; // the player's (3.3.5a: told of a level)
 
     ///
     this(Character me, WorldContext context, WorldEnvironment env, Groups groups,
-        imported!"dmangos.world.character.talenthandlers".Talents talents)
+        Talents talents)
     {
         this.me = me;
         this.context = context;
@@ -58,7 +64,7 @@ package(dmangos.world):
         if (changed)
             levelRewardLetter(level);
         me.flushPlayerChanges();
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             talents.sendTalentsInfo(); // the points the level brought (3.3.5a's frame reads them only there)
         me.pets.ownerLevelChanged();
         if (auto group = groups.of(me.state.guid))
@@ -104,9 +110,9 @@ package(dmangos.world):
     }
 
     /// An order that only names the player: root, unroot, water walk, land walk.
-    package(dmangos.world) void sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder order)
+    package(dmangos.world) void sendMovementOrder(MoveOrder order)
     {
-        me.deliver(imported!"dmangos.protocol.movement".movementOrder(order, me.state.guid, me.moveOrders.counter++));
+        me.deliver(movementOrder(order, me.state.guid, me.moveOrders.counter++));
     }
 
     /// A skill's value and maximum set, and its row saved; a maximum of 0 removes the skill.
@@ -172,7 +178,7 @@ package(dmangos.world):
         me.gmSession.checkpointGmSession(true);
         if (me.savedUnread)
             return; // what is in memory lacks records it could not read: the saved ones stay (`readSaved`)
-        me.saveRecords(imported!"dmangos.world.character.records".SaveOccasion.periodic);
+        me.saveRecords(SaveOccasion.periodic);
     }
 
     /// A system message to everyone in the world.
@@ -201,7 +207,7 @@ package(dmangos.world):
     }
 
     /// ditto, a packet of `dmangos.protocol`
-    package void toEveryone(const imported!"dmangos.protocol.packet".Packet packet)
+    package void toEveryone(const Packet packet)
     {
         context.toEveryone(packet);
     }

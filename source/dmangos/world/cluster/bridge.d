@@ -24,6 +24,14 @@ import dmangos.world.core.context : PlayerRelay, WorldContext;
 import dmangos.world.cluster.replication : Replicator;
 import dmangos.world.character : Character;
 import dmangos.world.session : WorldSession, WorldState;
+import dmangos.cluster.services : ServiceHost;
+import dmangos.world.character : PlayerDirectory;
+import dmangos.world.cluster.hooks : ClusterHooks;
+import dmangos.world.core.map : MapDirectory;
+import dmangos.world.core.worldenvironment : WorldEnvironment;
+import dmangos.world.instances.dungeons : Dungeons;
+import dmangos.world.social.grouprelay : GroupRelay;
+import dmangos.world.spells.remotespells : RemoteSpells;
 
 /// See the module documentation. Also relays players simulated away from their client.
 final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerHandler
@@ -34,15 +42,15 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     private ClusterNode node;
     private WorldContext context;
     // What it uses of the world beside its context, taken from it once (docs/ARCHITECTURE.md, "Dependencies").
-    private imported!"dmangos.world.core.worldenvironment".WorldEnvironment env;
-    private imported!"dmangos.world.core.map".MapDirectory maps;
-    private imported!"dmangos.world.character".PlayerDirectory players;
-    private imported!"dmangos.world.cluster.hooks".ClusterHooks cluster;
-    private imported!"dmangos.world.social.group".Groups groups;
-    private imported!"dmangos.world.social.grouprelay".GroupRelay groupRelay;
-    private imported!"dmangos.world.spells.remotespells".RemoteSpells remoteSpells;
-    private imported!"dmangos.cluster.services".ServiceHost services;
-    private imported!"dmangos.world.instances.dungeons".Dungeons dungeons;
+    private WorldEnvironment env;
+    private MapDirectory maps;
+    private PlayerDirectory players;
+    private ClusterHooks cluster;
+    private Groups groups;
+    private GroupRelay groupRelay;
+    private RemoteSpells remoteSpells;
+    private ServiceHost services;
+    private Dungeons dungeons;
     private typeof(WorldContext.init.groupService) groupService;
     private WorldSession[uint] remote;         // owner: sessions whose client is on another node, by account
     private MonoTime[WorldSession] releaseAt;  // home: sessions whose owner was lost, released after its lease

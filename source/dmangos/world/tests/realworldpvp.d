@@ -6,6 +6,8 @@
 module dmangos.world.tests.realworldpvp;
 
 import std.typecons : Flag, No, Yes;
+import dmangos.world.creatures.dbscripts : DbScriptType;
+import dmangos.world.session.packets : ClientAreaTrigger;
 
 version (unittest):
 
@@ -145,7 +147,7 @@ unittest
             assert(spawned, t.name);
         }
         // The captures' scripts: Eastwall's squads (a leader and four), Plaguewood's flight master.
-        alias Event = imported!"dmangos.world.creatures.dbscripts".DbScriptType;
+        alias Event = DbScriptType;
         foreach (team; 0 .. 2)
         {
             assert(dbScripts.steps(Event.event, towers[Tower.eastwall].capturedEvent[team]).length == 5);
@@ -316,7 +318,7 @@ unittest
     auto dusty = cast(PlayerState) h.session.state;
     const allianceCamp = w.context.client.areaTriggers.lookup(turnInTriggers[PvpTeam.alliance]);
     dusty.movement.position = Position(allianceCamp.x, allianceCamp.y, allianceCamp.z, 0);
-    h.write(Opcode.CMSG_AREATRIGGER, imported!"dmangos.world.session.packets".ClientAreaTrigger(turnInTriggers[PvpTeam.alliance]));
+    h.write(Opcode.CMSG_AREATRIGGER, ClientAreaTrigger(turnInTriggers[PvpTeam.alliance]));
     assert(h.has(spellSilithyst));
 
     // Its own: turned in.
@@ -325,7 +327,7 @@ unittest
     dusty.movement.position = Position(camp.x, camp.y, camp.z, 0);
     told(a);
     h.read();
-    h.write(Opcode.CMSG_AREATRIGGER, imported!"dmangos.world.session.packets".ClientAreaTrigger(turnInTriggers[PvpTeam.horde]));
+    h.write(Opcode.CMSG_AREATRIGGER, ClientAreaTrigger(turnInTriggers[PvpTeam.horde]));
     assert(!h.has(spellSilithyst) && h.has(spellTracesOfSilithyst));
     assert(dusty.reputation.standingWith(factionCenarionCircle) == reputation + silithystReputation);
     assert(told(h).honor == 198, "a bonus honor unit at 60");
@@ -363,7 +365,7 @@ unittest
     w.context.services.local!WorldPvpHost().start(); // told
     me(a).battlefield.castHere(spellSilithyst);
     assert(a.has(spellSilithyst));
-    a.write(Opcode.CMSG_AREATRIGGER, imported!"dmangos.world.session.packets".ClientAreaTrigger(turnInTriggers[PvpTeam.alliance]));
+    a.write(Opcode.CMSG_AREATRIGGER, ClientAreaTrigger(turnInTriggers[PvpTeam.alliance]));
     assert(w.context.worldPvp.state.silithus.favored == Holder.alliance);
     assert(w.context.worldPvp.state.silithus.collected == [0, 0], "a new race");
     assert(told(h).states.get(stateSilithystCollected[PvpTeam.horde], 99) == 0);
@@ -394,7 +396,7 @@ unittest
     void turnIn()
     {
         me(a).battlefield.castHere(spellSilithyst);
-        a.write(Opcode.CMSG_AREATRIGGER, imported!"dmangos.world.session.packets".ClientAreaTrigger(turnInTriggers[PvpTeam.alliance]));
+        a.write(Opcode.CMSG_AREATRIGGER, ClientAreaTrigger(turnInTriggers[PvpTeam.alliance]));
     }
 
     w.served.silithus.collected = [48, 0];

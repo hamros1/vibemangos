@@ -25,6 +25,10 @@ import std.typecons : Flag, No, Yes;
 import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.core.map : Map;
 import dmangos.world.objects.movement : Position;
+import dmangos.clientversion : isWotlk;
+import dmangos.world.combat.duelhandlers : Dueling;
+import dmangos.world.combat.relations : mirrorPvpByte;
+import dmangos.world.core.map : MapObject;
 /// `UNIT_BYTE2_FLAG_SUPPORTABLE | UNIT_BYTE2_FLAG_UNK5`: a guardian's misc flags (healable, its debuffs as a pet's).
 enum ubyte guardianMiscFlags = 0x08 | 0x20;
 
@@ -224,14 +228,14 @@ final class Guardians
         v.set!UNIT_CREATED_BY_SPELL(spell is null ? 0 : spell.id);
         v.set!UNIT_FIELD_SUMMONEDBY(me.state.guid);
         v.set!UNIT_FIELD_CREATEDBY(me.state.guid);
-        v.setByte!UNIT_FIELD_BYTES_2(1, imported!"dmangos.clientversion".isWotlk ? 0 : guardianMiscFlags);
-        imported!"dmangos.world.combat.relations".mirrorPvpByte(v, me.state.values.get!PLAYER_FLAGS);
+        v.setByte!UNIT_FIELD_BYTES_2(1, isWotlk ? 0 : guardianMiscFlags);
+        mirrorPvpByte(v, me.state.values.get!PLAYER_FLAGS);
         g.guardianOwner = me.state.guid;
         g.controllerPlayerFlags = me.state.values.get!PLAYER_FLAGS;
         g.generator = new FollowMovement(me.state.guid, guardianFollowDistance, guardianFollowAngle);
         me.map.flushObjectChanges(g);
         guardians_ ~= g.guid;
-        imported!"dmangos.world.combat.duelhandlers".Dueling.duelToCreatures(me); // its owner's duel, if one is on
+        Dueling.duelToCreatures(me); // its owner's duel, if one is on
         return true;
     }
 
@@ -367,7 +371,7 @@ unittest
     // A wild object: beside the caster, no one's.
     me.spells.castSpell(context.worldData.spells.spell(picnic), SpellTargets(TargetFlags.self, 0), false, 0);
     GameObject found;
-    map.forEachObject((imported!"dmangos.world.core.map".MapObject o) {
+    map.forEachObject((MapObject o) {
         if (auto go = cast(GameObject) o)
             if (go.template_.entry == blanket)
                 found = go;

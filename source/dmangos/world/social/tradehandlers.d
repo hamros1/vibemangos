@@ -23,6 +23,11 @@ import dmangos.protocol.packet : ClientGuid;
 import dmangos.protocol.trade : ClientClearTradeItem, ClientSetTradeGold, ClientSetTradeItem;
 
 import dmangos.world.core.money : Copper;
+import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.protocol.item : enchantmentLog;
+import dmangos.protocol.trade : tradeStatus;
+import dmangos.world.character.enchantments : EnchantmentSlot;
+import dmangos.world.spells : SpellInfo;
 
 /// The trade statuses the client knows (`SMSG_TRADE_STATUS`).
 enum TradeStatus : uint
@@ -117,7 +122,7 @@ package(dmangos.world):
     /// Sends `SMSG_TRADE_STATUS`.
     void sendTradeStatus(TradeStatus status, ulong trader = 0, uint result = 0, bool targetResult = false)
     {
-        me.deliver(imported!"dmangos.protocol.trade".tradeStatus(status, trader, result, targetResult));
+        me.deliver(tradeStatus(status, trader, result, targetResult));
     }
 
     /// The item at `guid` in this player's inventory; null if it is not there.
@@ -171,10 +176,10 @@ package(dmangos.world):
                     item.durability);
                 shown[i].wrapped = item.values.hasAnyFlag!ITEM_FIELD_FLAGS(wrappedFlag);
                 shown[i].suffixFactor = cast(uint) item.values.get!ITEM_FIELD_PROPERTY_SEED;
-                static if (imported!"dmangos.clientversion".isTbc)
+                static if (isTbc)
                     foreach (g; 0 .. 3)
                         shown[i].gems[g] = item.enchantment(
-                            imported!"dmangos.world.character.enchantments".EnchantmentSlot.socket0 + g);
+                            EnchantmentSlot.socket0 + g);
             }
         // the spell to be cast on the non-traded slot's item
         me.deliver(tradeStatusExtended(traderSide, tradeSlotCount, side.money, side.spell, shown[]));
@@ -495,7 +500,7 @@ package(dmangos.world):
      * slot; remembered for when the trade goes through (`dontReport`: nothing cast now).
      */
     package(dmangos.world) imported!"dmangos.world.spells.casting".SpellCastResult tradeSpellCheck(
-        const(imported!"dmangos.world.spells".SpellInfo)* spell, const ref imported!"dmangos.world.spells.casting".SpellTargets targets,
+        const(SpellInfo)* spell, const ref imported!"dmangos.world.spells.casting".SpellTargets targets,
         uint castItemEntry)
     {
         import dmangos.world.spells.casting : SpellCastResult;
@@ -508,7 +513,7 @@ package(dmangos.world):
             return SpellCastResult.itemNotReady;
         // 2.4.3: an enchant for one's own items only, a ring's (`SPELL_ATTR_EX2_ENCHANT_OWN_ITEM_ONLY`, 0x2000, or its
         // enchantment's soulbound flag, 1: both in 2.4.3's client data; CMaNGOS-tbc `CheckItems`)
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
         {
             import dmangos.world.spells.ids : SpellEffect;
 
@@ -591,10 +596,10 @@ package(dmangos.world):
         if (owner is null)
             return;
         owner.enchanting.enchantItem(targets.item, enchantment, temporary, durationSeconds, prismatic);
-        static if (imported!"dmangos.clientversion".isWotlk) // the combat log's line, for both
+        static if (isWotlk) // the combat log's line, for both
             if (auto item = owner.state.inventory.byGuid(targets.item))
             {
-                const log = imported!"dmangos.protocol.item".enchantmentLog(owner.state.guid, me.state.guid,
+                const log = enchantmentLog(owner.state.guid, me.state.guid,
                     item.entry, enchantment);
                 me.deliver(log);
                 if (owner !is me)

@@ -11,6 +11,9 @@
  */
 module dmangos.world.social.groupservice;
 
+import dmangos.protocol.group : meetingStoneComplete, meetingStoneInProgress;
+import dmangos.protocol.lfg : lfgUpdate;
+
 public import dmangos.cluster.protocol : GroupOp; // a cluster message's field
 
 import dmangos.cluster.protocol : GroupCommand;
@@ -505,7 +508,7 @@ final class GroupService
                 (StillLooking s) {
                     if (auto group = groups.byId.get(s.group, null))
                         foreach (ref m; group.members)
-                            directory.deliverTo(m.guid, imported!"dmangos.protocol.group".meetingStoneInProgress());
+                            directory.deliverTo(m.guid, meetingStoneInProgress());
                 });
     }
 
@@ -611,7 +614,7 @@ private:
         case GroupOp.meetingStoneLeave: case GroupOp.meetingStoneInfo: case GroupOp.partyAssignment:
             return;
         }
-        const status = imported!"dmangos.protocol.lfg".lfgUpdate(e.queued, e.lookingForGroup, e.lookingForMore,
+        const status = lfgUpdate(e.queued, e.lookingForGroup, e.lookingForMore,
             e.more.data);
         lookingForGroup.forgetIfIdle(c.guid);
         checkpoint(true);
@@ -694,7 +697,7 @@ private:
     /// 2.4.3: `SMSG_LFG_UPDATE` to the player of entry `e`.
     void tellLookingForGroup(const ref LfgEntry e)
     {
-        const status = imported!"dmangos.protocol.lfg".lfgUpdate(e.queued, e.lookingForGroup, e.lookingForMore,
+        const status = lfgUpdate(e.queued, e.lookingForGroup, e.lookingForMore,
             e.more.data);
         directory.deliverTo(e.guid, status.opcode, status.body_);
     }
@@ -790,7 +793,7 @@ private:
     void completed(Group group)
     {
         foreach (ref m; group.members)
-            directory.deliverTo(m.guid, imported!"dmangos.protocol.group".meetingStoneComplete());
+            directory.deliverTo(m.guid, meetingStoneComplete());
         broadcast(group, ServerMeetingStoneSetQueue(0, QueueStatus.none));
     }
 

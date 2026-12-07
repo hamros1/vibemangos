@@ -12,6 +12,7 @@ import dmangos.protocol.packet : Packet, ServerPacket;
 import dmangos.serialization;
 import dmangos.world.session.crypt : HeaderCrypt, serverHeaderLength;
 import dmangos.world.session.opcodes;
+import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.session.packets; // the other groups' types, while they move
 
 // ---------------------------------------------------------------------------
@@ -41,7 +42,7 @@ struct ClientSplitItem
     ubyte srcSlot;
     ubyte dstBag;
     ubyte dstSlot;
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         uint count; /// (3.3.5a's ammo stacks to 1,000: TrinityCore's ItemPackets.h)
     else
         ubyte count;
@@ -74,7 +75,7 @@ struct ClientDestroyItem
 {
     ubyte bag;
     ubyte slot;
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         uint count; /// 0: all of it (3.3.5a: four bytes)
     else
     {
@@ -94,7 +95,7 @@ struct ClientSellItem
 {
     ulong vendor;
     ulong item;
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         uint count; /// 0: all of it (3.3.5a: four bytes)
     else
         ubyte count; /// ditto
@@ -112,7 +113,7 @@ struct ClientBuyItem
 {
     ulong vendor;
     uint item;
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     {
         uint vendorSlot; /// 3.3.5a: the item's place in the vendor's list, then the count, 32 bits
         uint count;      /// (TrinityCore 3.3.5's `BuyItem::Read`)
@@ -129,7 +130,7 @@ struct ClientBuyItemInSlot
 {
     ulong vendor;
     uint item;
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     {
         uint vendorSlot; /// 3.3.5a: as `ClientBuyItem`'s; its count 32 bits
         ulong bag;
@@ -149,7 +150,7 @@ struct ClientRepairItem
 {
     ulong npc;
     ulong item;
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         ubyte guildBank; /// 2.4.3 (2.3.2): paid from the guild bank's gold
 }
 
@@ -172,7 +173,7 @@ ServerInventoryChangeFailure inventoryChangeFailure(ubyte result, bool levelErro
     packet.result = result;
     // 3.3.5a: "none" is 83 (59 is "cannot be disenchanted"), and the level comes last (TrinityCore 3.3.5
     // `InventoryResult`, `InventoryChangeFailure::Write`).
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     {
         enum ubyte noneBefore = 59, noneNow = 83;
         if (result == noneBefore)
@@ -181,12 +182,12 @@ ServerInventoryChangeFailure inventoryChangeFailure(ubyte result, bool levelErro
     if (result == 0)
         return packet;
     ByteWriter details;
-    if (levelError && !imported!"dmangos.clientversion".isWotlk)
+    if (levelError && !isWotlk)
         details.put(requiredLevel);
     details.put(item);
     details.put(other);
     details.put(bagSlot);
-    if (levelError && imported!"dmangos.clientversion".isWotlk)
+    if (levelError && isWotlk)
         details.put(requiredLevel);
     packet.details = details.data.dup;
     return packet;
@@ -248,7 +249,7 @@ struct ServerItemPushResult
     uint suffixFactor;
     int randomPropertyId;
     uint count;
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         uint countHeld; /// 2.4.3: how many the player now has (CMaNGOS-tbc `Player::SendNewItem`)
 }
 
@@ -402,7 +403,7 @@ struct ClientReadItem
 void putItemStatsAndDamage(Details)(ref ByteWriter w, const ref Details d, uint scalingDistribution = 0,
     uint scalingValue = 0) pure @safe
 {
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     {
         uint statCount;
         foreach (stat; d.stats)

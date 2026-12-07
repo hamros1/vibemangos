@@ -23,6 +23,9 @@ import dmangos.bytes : ByteWriter;
 import dmangos.world.instances.battleground;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.session.opcodes : ChatType;
+import dmangos.protocol.battleground : PlayerPositions;
+import dmangos.world.character : Character;
+import dmangos.world.instances.battlegroundstate : BattlegroundState;
 
 /// `BG_WS_MAX_TEAM_SCORE`, `BG_WS_FLAG_RESPAWN_TIME`, `BG_WS_FLAG_DROP_TIME`
 enum uint maxCaptures = 3;
@@ -110,7 +113,7 @@ final class WarsongRules : BattlegroundRules
     bool[2] respawning;       /// side i's flag is back after a capture ...
     Duration[2] respawnLeft;  /// ... in this long
 
-    override void transferState(ref imported!"dmangos.world.instances.battlegroundstate".BattlegroundState state)
+    override void transferState(ref BattlegroundState state)
     {
         state.transfer(carrier, dropped, dropLeft, respawning, respawnLeft);
     }
@@ -240,7 +243,7 @@ final class WarsongRules : BattlegroundRules
     }
 
     /// The side's players, and the carrier of its own flag (the enemy who holds it).
-    override imported!"dmangos.protocol.battleground".PlayerPositions playerPositions(Battleground copy, Side team)
+    override PlayerPositions playerPositions(Battleground copy, Side team)
     {
         import dmangos.protocol.battleground : PositionMark;
 
@@ -320,7 +323,7 @@ private:
 
     public override void playerRestored(Battleground copy, ulong guid)
     {
-        auto who = cast(imported!"dmangos.world.character".Character) copy.memberSession(guid);
+        auto who = cast(Character) copy.memberSession(guid);
         if (who is null || who.state is null)
             return;
         foreach (ubyte side; 0 .. 2)

@@ -8,6 +8,7 @@ import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.serialization : CString;
 import dmangos.world.session.opcodes : Opcode;
+import dmangos.clientversion : isTbc, isWotlk;
 
 /// Which ticket answer.
 enum TicketAnswer : ubyte
@@ -42,7 +43,7 @@ Packet ticketText(uint result, uint id, string text, float days)
 {
     ByteWriter w;
     w.put(result);
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         w.put(id);
     w.putCString(text);
     w.put(ubyte(0));   // its category
@@ -73,7 +74,7 @@ struct ClientBug
 /// `CMSG_GMTICKET_CREATE`: where the player is, and the text.
 struct ClientTicketCreate
 {
-    static if (!imported!"dmangos.clientversion".isTbc)
+    static if (!isTbc)
         ubyte category; /// (2.4.3 has none; a chat log follows its text: CMaNGOS-tbc `HandleGMTicketCreateOpcode`)
     uint map;
     float x, y, z;

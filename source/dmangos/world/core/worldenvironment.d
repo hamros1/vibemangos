@@ -13,6 +13,7 @@ import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.core.config : WorldConfig;
 import dmangos.world.data.database : WorldDatabase;
 import dmangos.world.data.worlddata : WorldData;
+import dmangos.world.spells : SpellInfo;
 
 /// See the module documentation.
 interface WorldEnvironment
@@ -42,7 +43,7 @@ interface WorldEnvironment
     bool canWrite();
 
     /// A spell of the world's data, or null.
-    const(imported!"dmangos.world.spells".SpellInfo)* spellInfo(uint id);
+    const(SpellInfo)* spellInfo(uint id);
 
     /// The world and character database (the fenced one once a lease is lost).
     WorldDatabase worldDatabase();

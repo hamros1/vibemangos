@@ -5,6 +5,8 @@
  */
 module dmangos.world.tests.questruletests;
 
+import dmangos.world.character.quests : questLogField;
+
 version (unittest):
 
 import core.time : MonoTime, msecs, seconds;
@@ -169,7 +171,7 @@ unittest
     ByteWriter w;
     ubyte slot;
     foreach (ubyte i; 0 .. 20)
-        if (me.values[imported!"dmangos.world.character.quests".questLogField(i, 0)] == cast_.id)
+        if (me.values[questLogField(i, 0)] == cast_.id)
             slot = i;
     w.put(slot);
     client.write(Opcode.CMSG_QUESTLOG_REMOVE_QUEST, w.data);

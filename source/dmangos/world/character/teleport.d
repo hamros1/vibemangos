@@ -21,6 +21,12 @@
  */
 module dmangos.world.character.teleport;
 
+import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.protocol.instance : raidInstanceMessage;
+import dmangos.protocol.movement : teleportAck, teleportSeen;
+import dmangos.protocol.teleport : transferAbortedDifficulty;
+import dmangos.world.data.clientdata : MapType;
+
 /// A far teleport aboard a ship crossing to another map: the ship, its entry (the loading screen names it) and where
 /// on it the player stands (the new world's coordinates are those).
 struct ShipCrossing
@@ -380,10 +386,10 @@ package(dmangos.world):
         me.state.movement.position = destination;
         MovementInfo order = me.state.movement;
         order.time = env.serverTime();
-        me.deliver(imported!"dmangos.protocol.movement".teleportAck(me.state.guid, me.moveOrders.counter++, order));
+        me.deliver(teleportAck(me.state.guid, me.moveOrders.counter++, order));
 
         // The others see the jump; then visibility at the new place.
-        me.map.sendToWatchers(me, imported!"dmangos.protocol.movement".teleportSeen(me.state.guid, order));
+        me.map.sendToWatchers(me, teleportSeen(me.state.guid, order));
         me.map.relocated(me);
         // The pet comes along.
         if (me.pets.ownPet !is null && me.pets.ownPet.alive)
@@ -455,13 +461,13 @@ package(dmangos.world):
         }
         // 2.4.3's heroic difficulty: only in The Burning Crusade's dungeons, at 70, with a heroic key and its own
         // quest (CMaNGOS-tbc `Player::GetAreaTriggerLockStatus`).
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
         {
-            const heroic = mapEntry.mapType == imported!"dmangos.world.data.clientdata".MapType.instance
+            const heroic = mapEntry.mapType == MapType.instance
                 && dungeons.difficultyOf(me.state.guid) != 0;
             // 3.3.5a: Northrend's dungeons too, at 80 (TrinityCore 3.3.5's `access_requirement`: 70 for The Burning
             // Crusade's heroics, 80 for Wrath's)
-            enum uint lastExpansion = imported!"dmangos.clientversion".isWotlk ? 2 : 1;
+            enum uint lastExpansion = isWotlk ? 2 : 1;
             if (heroic && (mapEntry.expansion == 0 || mapEntry.expansion > lastExpansion))
                 return AreaLockStatus.missingDifficulty;
             const heroicLevel = mapEntry.expansion == 2 ? 80u : 70u;
@@ -524,7 +530,7 @@ package(dmangos.world):
         switch (status)
         {
         case AreaLockStatus.missingDifficulty, AreaLockStatus.missingHeroicKey:
-            me.deliver(imported!"dmangos.protocol.teleport".transferAbortedDifficulty(trigger.targetMap,
+            me.deliver(transferAbortedDifficulty(trigger.targetMap,
                 cast(ubyte) dungeons.difficultyOf(me.state.guid)));
             break;
         case AreaLockStatus.tooLowLevel:
@@ -583,7 +589,7 @@ package(dmangos.world):
     private void sendRaidMessage(long left)
     {
         const kind = left > 3600 ? 4 : left > 900 ? 1 : left > 300 ? 2 : 3;
-        me.deliver(imported!"dmangos.protocol.instance".raidInstanceMessage(kind, me.state.mapId,
+        me.deliver(raidInstanceMessage(kind, me.state.mapId,
             cast(uint)(left > 0 ? left : 0)));
     }
 

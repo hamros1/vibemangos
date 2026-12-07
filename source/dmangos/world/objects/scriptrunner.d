@@ -15,11 +15,13 @@ import dmangos.world.core.map : Map;
 import dmangos.world.creatures.npcdata : BroadcastText;
 import dmangos.scripting.api : ActionResult, EntityRef, GameObjectHost, Location, QuestProgress, Waypoint;
 import dmangos.world.core.context : WorldContext;
+import dmangos.world.core.map : GameObjectOnMap;
+import dmangos.world.core.scriptworld : ScriptWorld;
 
 /// See the module documentation.
 final class ObjectScripts
 {
-    private imported!"dmangos.world.core.scriptworld".ScriptWorld scripting; /// the world context's role (docs/ARCHITECTURE.md, "Dependencies")
+    private ScriptWorld scripting; /// the world context's role (docs/ARCHITECTURE.md, "Dependencies")
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
@@ -79,7 +81,7 @@ final class ObjectScripts
     }
 
 
-    package(dmangos.world) bool[imported!"dmangos.world.core.map".GameObjectOnMap] tickingObjects;
+    package(dmangos.world) bool[GameObjectOnMap] tickingObjects;
     package(dmangos.world) GameObjectArrival[] objectArrivals; // scripted game objects put in the world, for `Spawned`
 
     package(dmangos.world) static struct GameObjectArrival
@@ -111,7 +113,7 @@ final class ObjectScripts
     package(dmangos.world) void noteTickingObject(GameObject go, Map map)
     {
         if (go.behaviour && context.scripts.busy(go.behaviour))
-            tickingObjects[imported!"dmangos.world.core.map".GameObjectOnMap(map, go.guid)] = true;
+            tickingObjects[GameObjectOnMap(map, go.guid)] = true;
     }
 
     /// A player accepted quest `quest` from game object `go`: its script hears of it.

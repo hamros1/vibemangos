@@ -21,6 +21,21 @@ import std.typecons : Flag, No, Yes;
 
 
 import dmangos.world.spells.ids;
+import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.cluster.protocol : QuestLootCheck;
+import dmangos.protocol.gameobject : fishEscaped, fishNotHooked;
+import dmangos.protocol.loot : lootError;
+import dmangos.protocol.spell : ClientCancelCast, cancelAutoRepeat, channelStart, clearCooldown, instakillLog, spellDelayed, updateComboPoints;
+import dmangos.world.character.loot : LootError;
+import dmangos.world.character.stats : CombatRating;
+import dmangos.world.character.talenthandlers : glyphRefusal;
+import dmangos.world.core.defines : runicPower;
+import dmangos.world.creatures.pethandlers : spellEyesOfTheBeast, spellTameBeast;
+import dmangos.world.data.clientdata : isContinentMap;
+import dmangos.world.objects.updatefields : shapeshiftFormByte, shapeshiftFormField;
+import dmangos.world.spells.auras : noSlot;
+import dmangos.world.spells.casting : rangeFlags;
+import dmangos.world.spells.effects : SpellCast;
 
 /// See the module documentation.
 final class Spells
@@ -121,7 +136,7 @@ final class Spells
 
 package(dmangos.world):
     /// A spell being cast or waiting for the next swing (`dmangos.world.spells.effects`).
-    alias Casting = imported!"dmangos.world.spells.effects".SpellCast;
+    alias Casting = SpellCast;
 
     /// A missile's effect on its target, due when it arrives.
     static struct PendingHit
@@ -247,7 +262,7 @@ package(dmangos.world):
     /// `SMSG_CAST_RESULT` for this player's cast: 2.4.3's client is told only of a failure, with its cast's number.
     package(dmangos.world) void deliverCastResult(uint spell, SpellCastResult result, const SpellInfo* info = null)
     {
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             if (result == SpellCastResult.ok)
                 return;
         // The reagent the player lacks, not merely the spell's first.
@@ -270,7 +285,7 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_CAST_SPELL, WorldState.inWorld)
     void handleCastSpell(const ClientCastSpell request)
     {
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             castCount = request.castCount;
         if (me.crowdControl.charmed)
             return;
@@ -507,7 +522,7 @@ package(dmangos.world):
 
     /// The client cancels the cast in progress.
     @Handles(Opcode.CMSG_CANCEL_CAST, WorldState.inWorld)
-    void handleCancelCast(const imported!"dmangos.protocol.spell".ClientCancelCast request)
+    void handleCancelCast(const ClientCancelCast request)
     {
         if (me.crowdControl.charmed)
             return;
@@ -528,9 +543,9 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_USE_ITEM, WorldState.inWorld)
     void handleUseItem(const ClientUseItem request)
     {
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             castCount = request.castCount;
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             glyphSlot = request.glyphSlot; // (3.3.5a: the socket a glyph's effect 74 goes in)
         if (me.crowdControl.charmed)
             return;
@@ -658,9 +673,9 @@ package(dmangos.world):
             return deliverCastResult(spell.id, SpellCastResult.dontReport, spell);
         if (!me.itemUse.hasChargesLeft(item))
             return deliverCastResult(spell.id, SpellCastResult.noChargesRemain, spell);
-        static if (imported!"dmangos.clientversion".isWotlk) // (a glyph: its socket)
+        static if (isWotlk) // (a glyph: its socket)
         {
-            const refusal = imported!"dmangos.world.character.talenthandlers".glyphRefusal(env.clientData, me.state,
+            const refusal = glyphRefusal(env.clientData, me.state,
                 spell, glyphSlot);
             if (refusal != SpellCastResult.ok)
             {
@@ -916,7 +931,7 @@ package(dmangos.world):
         if (autoRepeat is null)
             return;
         autoRepeat = null;
-        me.deliver(imported!"dmangos.protocol.spell".cancelAutoRepeat());
+        me.deliver(cancelAutoRepeat());
     }
 
     /// The client stops shooting.
@@ -1237,7 +1252,7 @@ package(dmangos.world):
                 generic.timer += delay;
                 if (delay)
                     me.pets.checkpointSummons();
-                me.deliver(imported!"dmangos.protocol.spell".spellDelayed(me.state.guid, cast(uint) delay));
+                me.deliver(spellDelayed(me.state.guid, cast(uint) delay));
             }
         }
         if (channelSpell is null)
@@ -1316,7 +1331,7 @@ package(dmangos.world):
         namedChannelPeer = 0;
         missingNamedChannelTarget = 0;
         // Eyes of the Beast also applies an aura to the hunter. The channel follows the pet it controls.
-        if (spell.id == imported!"dmangos.world.creatures.pethandlers".spellEyesOfTheBeast && me.pets.charmed !is null && me.pets.charmed is me.pets.ownPet)
+        if (spell.id == spellEyesOfTheBeast && me.pets.charmed !is null && me.pets.charmed is me.pets.ownPet)
             target = me.pets.charmed.guid;
         channelTarget = channelObject ? channelObject : target ? target : me.state.guid;
         channelObject = 0;
@@ -1340,7 +1355,7 @@ package(dmangos.world):
 
     private void showChannelStart()
     {
-        me.deliver(imported!"dmangos.protocol.spell".channelStart(me.state.guid, channelSpell.id, cast(uint) channelTimer));
+        me.deliver(channelStart(me.state.guid, channelSpell.id, cast(uint) channelTimer));
         me.state.values.set!UNIT_CHANNEL_SPELL(channelSpell.id);
         me.state.values.set!UNIT_FIELD_CHANNEL_OBJECT(channelTarget);
         me.flushPlayerChanges();
@@ -1554,7 +1569,7 @@ package(dmangos.world):
             removeBobber();
         me.rituals.closeRitualPortal(); // a ritual's portal goes with its caster's channel
         // Tame Beast's twenty seconds are up: the beast is tamed.
-        if (!cancelled && spell.id == imported!"dmangos.world.creatures.pethandlers".spellTameBeast)
+        if (!cancelled && spell.id == spellTameBeast)
             me.pets.tameBeastChannelDone(channelTarget);
         if (!cancelled && channelTarget && canCredit)
             me.quests.rewardPlayerAndGroupAtCast(channelTarget, spell.id, creditPeer); // a channel at a quest's creature or object
@@ -1698,7 +1713,7 @@ package(dmangos.world):
         }
         if (!bobberLooted && bobberAge >= bobberGone)
         {
-            me.deliver(imported!"dmangos.protocol.gameobject".fishNotHooked());
+            me.deliver(fishNotHooked());
             endChannel(No.cancelled);
         }
     }
@@ -1797,7 +1812,7 @@ package(dmangos.world):
             return;
         if (bobberAge < bobberBite)
         {
-            me.deliver(imported!"dmangos.protocol.gameobject".fishNotHooked());
+            me.deliver(fishNotHooked());
             return endChannel(No.cancelled);
         }
         if (!me.pets.checkpointSummons(Yes.immediate, go.guid))
@@ -1822,7 +1837,7 @@ package(dmangos.world):
                 ? env.worldData.loot.fishing[0] : null;
             if (junk is null)
             {
-                me.deliver(imported!"dmangos.protocol.gameobject".fishEscaped());
+                me.deliver(fishEscaped());
                 return endChannel(No.cancelled);
             }
             auto loot = me.objects.makeLoot(go);
@@ -2457,7 +2472,7 @@ package(dmangos.world):
                 aura.periodTimer[i] = next > 0 ? next : period - (-next % period);
             }
         // The checkpointed slot may hold another aura's icon by now: the aura takes a free one as it is applied.
-        aura.slot = imported!"dmangos.world.spells.auras".noSlot;
+        aura.slot = noSlot;
         channelSpell = aura.spell;
         channelTarget = target;
         channelTimer = remaining;
@@ -2867,7 +2882,7 @@ package(dmangos.world):
             requiresMainHand = 0x400,                                                  // AttributesEx3
         }
         // Its form: a stance (or Stealth, Shadowform) is cast as unshifted; Cat or Bear Form are not.
-        const form = me.state.values.getByte!(imported!"dmangos.world.objects.updatefields".shapeshiftFormField)(imported!"dmangos.world.objects.updatefields".shapeshiftFormByte);
+        const form = me.state.values.getByte!(shapeshiftFormField)(shapeshiftFormByte);
         const formMask = form ? 1u << (form - 1) : 0;
         if (formMask & spell.casting.stancesNot)
             return SpellCastResult.notShapeshift;
@@ -3008,8 +3023,8 @@ package(dmangos.world):
         {
             if (env.unixTime < creature.pocketsRestockAt)
             {
-                return me.deliver(imported!"dmangos.protocol.loot".lootError(creature.guid,
-                    cast(imported!"dmangos.world.character.loot".LootError) lootErrorAlreadyPickpocketed));
+                return me.deliver(lootError(creature.guid,
+                    cast(LootError) lootErrorAlreadyPickpocketed));
             }
             creature.loot = null;
             creature.pocketsEmptied = false;
@@ -3177,7 +3192,7 @@ package(dmangos.world):
             | MovementFlags.jumping;
         bool runs(uint flags) { return (flags & running) && !(flags & MovementFlags.walkMode); }
         const inRange = spellRangeResult(*spell, r[0], r[1], distance, me.state.values.get!UNIT_FIELD_COMBATREACH, reach,
-            imported!"dmangos.world.spells.casting".rangeFlags(*spell, env.clientData),
+            rangeFlags(*spell, env.clientData),
             runs(me.state.movement.flags) && runs(targetMoves), targetIsPlayer);
         if (inRange != SpellCastResult.ok)
             return inRange;
@@ -3341,11 +3356,11 @@ package(dmangos.world):
                     if (spell.casting.powerType == Power.mana)
                         me.state.manaSpent(); // the five-second rule
                 }
-                static if (imported!"dmangos.clientversion".isWotlk) // a Death Knight's rune spell: its runic power
+                static if (isWotlk) // a Death Knight's rune spell: its runic power
                     if (spell.casting.runeCostId)
                         if (const runes = env.clientData.spellRuneCosts.lookup(spell.casting.runeCostId))
                             if (runes.runicPowerGain)
-                                me.state.modifyPower(cast(Power) imported!"dmangos.world.core.defines".runicPower,
+                                me.state.modifyPower(cast(Power) runicPower,
                                     cast(int) runes.runicPowerGain);
                 foreach (i, reagent; spell.reagents)
                     if (reagent > 0 && spell.casting.reagentCount[i])
@@ -4225,7 +4240,7 @@ package(dmangos.world):
     /// An instant kill: `SMSG_SPELLINSTAKILLLOG` around, and damage of all the target's health.
     package void instakill(const(SpellInfo)* spell, ulong target)
     {
-        const killLog = imported!"dmangos.protocol.spell".instakillLog(target, spell.id, me.state.guid);
+        const killLog = instakillLog(target, spell.id, me.state.guid);
         if (auto creature = cast(Creature) me.map.findObject(target))
         {
             if (!creature.alive)
@@ -4347,7 +4362,7 @@ package(dmangos.world):
                 changed |= categoryReadyAt.remove(info.category);
         if (changed)
             checkpointCooldowns();
-        me.deliver(imported!"dmangos.protocol.spell".clearCooldown(spell, me.state.guid));
+        me.deliver(clearCooldown(spell, me.state.guid));
     }
 
     /// The cooldowns of spells whose own cooldown and category's are both at most `longest` cleared (2.4.3's arena entry:
@@ -4393,7 +4408,7 @@ package(dmangos.world):
     package(dmangos.world) float hasteOnDuration(const(SpellInfo)* spell)
     {
         enum uint hasteAffectsPeriodic = 0x2000;
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             if (spell.casting.attributesEx5 & hasteAffectsPeriodic)
                 return me.state.castSpeedFactor();
         return 1;
@@ -4520,8 +4535,8 @@ package(dmangos.world):
 
     private void sendComboPoints()
     {
-        static if (imported!"dmangos.clientversion".isTbc)
-            me.deliver(imported!"dmangos.protocol.spell".updateComboPoints(comboTarget, comboPoints));
+        static if (isTbc)
+            me.deliver(updateComboPoints(comboTarget, comboPoints));
         else
         {
             me.state.values.set!PLAYER__FIELD_COMBO_TARGET(comboTarget);
@@ -4756,7 +4771,7 @@ package(dmangos.world):
 
         // (2.4.3's rating, and `MOD_INCREASES_SPELL_PCT_TO_HIT`, 199: Elemental Precision, Arcane Focus's kin)
         return me.state.auras.total(AuraType.modSpellHitChance) + me.state.auras.total(AuraType.modIncreasesSpellPctToHit)
-            + me.state.ratingBonus(imported!"dmangos.world.character.stats".CombatRating.hitSpell);
+            + me.state.ratingBonus(CombatRating.hitSpell);
     }
 
     /// ditto, for `spell`: and its modifiers' (`SPELLMOD_RESIST_MISS_CHANCE`: Arcane Focus, Suppression, Shadow Focus).
@@ -4985,12 +5000,12 @@ package(dmangos.world):
             return SpellCastResult.incorrectArea;
         // 2.4.3: a flying mount or Flight Form (`SPELL_ATTR_EX4_ONLY_FLYING_AREAS`) only where The Burning Crusade's
         // continent is (CMaNGOS-tbc `GetSpellAllowedInLocationError`: the zone's content map, of addon 1, a continent)
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             if ((spell.casting.attributesEx4 & onlyFlyingAreas) && !flyingAllowedHere())
                 return SpellCastResult.requiresArea;
         // 3.3.5a: and not in an area flagged no-fly (0x20000000: Dalaran's city, Wintergrasp; the flag's meaning, the
         // cores' estimate). Who flies in is warned and set down there (`Restricted Flight Area`), not grounded at once.
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             if (spell.casting.attributesEx4 & onlyFlyingAreas)
                 if (const area = env.clientData.areas.lookup(me.state.area))
                     if (area.flags & 0x2000_0000)
@@ -5006,11 +5021,11 @@ package(dmangos.world):
     private int globalCooldownMs(const(SpellInfo)* spell)
     {
         // (3.3.5a's `SPELLMOD_GLOBAL_COOLDOWN`, 21: Cat Form's Feline Grace, 1.12's old casting time op)
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             const base = spellMod(SpellModOp.globalCooldown, spell, cast(int) spell.casting.startRecoveryTime);
         else
             const base = cast(int) spell.casting.startRecoveryTime;
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             if (spell.casting.dmgClass == DamageClass.magic)
             {
                 const hasted = cast(int)(base * me.state.castSpeedFactor());
@@ -5028,13 +5043,13 @@ package(dmangos.world):
         const where = env.clientData.contentMap(me.state.mapId, me.state.zone);
         const entry = env.clientData.maps.lookup(where);
         // 3.3.5a: Northrend only with Cold Weather Flying (54197) (patch 3.0.2; TrinityCore 3.3.5 `IsKnowHowFlyIn`)
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
         {
             enum uint northrend = 571, coldWeatherFlying = 54_197;
             if (where == northrend && !me.state.knowsSpell(coldWeatherFlying))
                 return false;
         }
-        return entry !is null && entry.expansion >= 1 && imported!"dmangos.world.data.clientdata".isContinentMap(where);
+        return entry !is null && entry.expansion >= 1 && isContinentMap(where);
     }
 
     /**
@@ -5349,7 +5364,7 @@ package(dmangos.world):
             import dmangos.world.combat : damageFactor;
 
             damage *= damageFactor(mine, it, type, school);
-            static if (imported!"dmangos.clientversion".isTbc && !imported!"dmangos.clientversion".isWotlk) // Mangle
+            static if (isTbc && !isWotlk) // Mangle
                 damage *= victim.auraSet is null ? 1 : victim.auraSet.mangleFactor(*spell);
             if (school < 7 && it.damageTakenFlat[school])
                 damage = max(0.0f, damage + it.damageTakenFlat[school] * it.damageTaken[school]);
@@ -5542,7 +5557,7 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_GET_MIRRORIMAGE_DATA, WorldState.inWorld)
     void handleMirrorImageData(const imported!"dmangos.world.session.packets".ClientGuid request)
     {
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
         {
             import dmangos.protocol.mirrorimage : MirrorLooks, mirroredSlots, mirrorImageData;
             import dmangos.world.character.charenum : PlayerFlags;
@@ -6347,7 +6362,7 @@ unittest
 
     origin.groups.of(7).removeMember(8, RemoveMethod.leave);
     owner.groups.of(7).removeMember(8, RemoveMethod.leave);
-    owner.cluster.sendQuestLootCheck = (ushort peer, const ref imported!"dmangos.cluster.protocol".QuestLootCheck check) => peer == 1;
+    owner.cluster.sendQuestLootCheck = (ushort peer, const ref QuestLootCheck check) => peer == 1;
     AreaDamage[] hits, replies, counterattacks;
     KillShare[] shares;
     origin.cluster.sendAreaDamage = (ushort peer, const ref AreaDamage value) {
@@ -6900,7 +6915,7 @@ unittest
             session.spells.castSpell((builder in context.worldData.spells.byId), SpellTargets(TargetFlags.unit, keeper.guid), false, 0);
         }
         assert(session.spells.comboPoints == 2 && session.spells.comboTarget == keeper.guid);
-        static if (!imported!"dmangos.clientversion".isTbc) // (2.4.3 sends them in their own packet)
+        static if (!isTbc) // (2.4.3 sends them in their own packet)
             assert(me.values.getByte!PLAYER_FIELD_BYTES(1) == 2 && me.values.get!PLAYER__FIELD_COMBO_TARGET == keeper.guid,
                 "the client sees them");
         foreach (_; 0 .. 10)

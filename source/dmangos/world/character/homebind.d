@@ -13,6 +13,10 @@
  */
 module dmangos.world.character.homebind;
 
+import dmangos.protocol.instance : instanceReset, instanceResetFailed;
+import dmangos.world.instances.dungeons : Dungeons;
+import dmangos.world.social.group : Groups;
+
 /// `ERR_RAID_GROUP_NONE`: the countdown's own error code (the others are the raid frame's).
 enum uint raidGroupNone = 0;
 
@@ -38,12 +42,12 @@ final class Homebind
 
     private WorldEnvironment env;
 
-    private imported!"dmangos.world.social.group".Groups groups;
+    private Groups groups;
 
-    private imported!"dmangos.world.instances.dungeons".Dungeons dungeons;
+    private Dungeons dungeons;
 
     ///
-    this(Character me, WorldEnvironment env, imported!"dmangos.world.social.group".Groups groups, imported!"dmangos.world.instances.dungeons".Dungeons dungeons)
+    this(Character me, WorldEnvironment env, Groups groups, Dungeons dungeons)
     {
         this.me = me;
         this.env = env;
@@ -107,12 +111,12 @@ final class Homebind
         dungeons.resetDungeonsOf(me.state.guid, reset, busy);
         foreach (mapId; reset)
         {
-            me.deliver(imported!"dmangos.protocol.instance".instanceReset(mapId));
+            me.deliver(instanceReset(mapId));
         }
         foreach (mapId; busy)
         {
             enum uint playersInside = 0;
-            me.deliver(imported!"dmangos.protocol.instance".instanceResetFailed(playersInside, mapId));
+            me.deliver(instanceResetFailed(playersInside, mapId));
         }
     }
 

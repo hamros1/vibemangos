@@ -8,6 +8,9 @@
  */
 module dmangos.world.spells;
 
+import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.world.spells.tooltipmasks : fixAffectMasks;
+
 public import dmangos.world.spells.ids : AuraType, DamageClass, ImplicitTarget, SpellEffect;
 
 import dmangos.frozen : StaticMap;
@@ -242,7 +245,7 @@ enum spellQuery = "SELECT id, attributes, attributes_ex, attributes_ex_2, stance
     ~ "FROM spell_override";
 
 /// A spell's school index from its mask (Spell.dbc's reader does it itself: `tbcspells`).
-private enum schoolColumn = imported!"dmangos.clientversion".isTbc ? "school_mask" : "CAST(LOG2(school_mask) AS UNSIGNED)";
+private enum schoolColumn = isTbc ? "school_mask" : "CAST(LOG2(school_mask) AS UNSIGNED)";
 /// `spell_template`'s casting columns, in `SpellCastRow` order.
 enum spellCastQuery = "SELECT id, spell_name, " ~ schoolColumn ~ ", dispel, mechanic, attributes_ex_3, stances_not, targets, "
     ~ "target_creature_type, requires_spell_focus, target_aura_state, casting_time_index, interrupt_flags, aura_interrupt_flags, "
@@ -260,18 +263,18 @@ enum spellCastQuery = "SELECT id, spell_name, " ~ schoolColumn ~ ", dispel, mech
     ~ "spell_family_flags, max_affected_targets, damage_class, prevention_type, damage_multiplier_1, damage_multiplier_2, "
     ~ "damage_multiplier_3, effect_mechanic_1, effect_mechanic_2, effect_mechanic_3, totem_1, totem_2, attributes_serverside, attributes_ex_4"
     // (2.4.3's Spell.dbc has a second misc value: a summon's properties, a stat's spell power's stat; 1.12's none)
-    ~ (imported!"dmangos.clientversion".isTbc ? ", effect_misc_value_b_1, effect_misc_value_b_2, effect_misc_value_b_3" : ", 0, 0, 0")
-    ~ (imported!"dmangos.clientversion".isTbc ? ", totem_category_1, totem_category_2" : ", 0, 0")
-    ~ (imported!"dmangos.clientversion".isTbc
+    ~ (isTbc ? ", effect_misc_value_b_1, effect_misc_value_b_2, effect_misc_value_b_3" : ", 0, 0, 0")
+    ~ (isTbc ? ", totem_category_1, totem_category_2" : ", 0, 0")
+    ~ (isTbc
         ? ", attributes_ex_5, attributes_ex_6, caster_aura_state_not, target_aura_state_not" : ", 0, 0, 0, 0")
     // (3.3.5a's Spell.dbc: the class masks, the third family word, the coefficients, the aura spells; 2.4.3's has none)
-    ~ (imported!"dmangos.clientversion".isTbc
+    ~ (isTbc
         ? ", spell_family_flags_3, effect_class_mask_1, effect_class_mask_2, effect_class_mask_3, effect_class_mask_3rd_1, "
             ~ "effect_class_mask_3rd_2, effect_class_mask_3rd_3, effect_bonus_multiplier_1, effect_bonus_multiplier_2, "
             ~ "effect_bonus_multiplier_3, caster_aura_spell, target_aura_spell, exclude_caster_aura_spell, "
             ~ "exclude_target_aura_spell"
         : ", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0")
-    ~ (imported!"dmangos.clientversion".isTbc ? ", rune_cost_id" : ", 0") // (2.4.3: none)
+    ~ (isTbc ? ", rune_cost_id" : ", 0") // (2.4.3: none)
     ~ " FROM spell_override";
 
 /// One row of `spellCastQuery` (flat, for `Row.as`).
@@ -520,7 +523,7 @@ final class SpellData
     static SpellData load(MySqlConnection world, const ClientData client)
     {
         auto data = new SpellData;
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
         {
             // 2.4.3's spells are the client's (`dmangos.world.spells.tbcspells`): the same rows, from Spell.dbc.
             import std.file : read;
@@ -553,7 +556,7 @@ final class SpellData
         foreach (row; world.query!"SELECT spell_id, effect_id, spell_family_mask FROM spell_affect"())
             if (auto spell = data.byId.edit(row.get!uint(0)))
                 if (row.get!uint(1) < 3 && !spell.casting.affectMask3[row.get!uint(1)]
-                        && !(imported!"dmangos.clientversion".isWotlk && spell.casting.affectMask[row.get!uint(1)]))
+                        && !(isWotlk && spell.casting.affectMask[row.get!uint(1)]))
                     spell.casting.affectMask[row.get!uint(1)] = row.get!ulong(2);
         foreach (ref fix; affectMaskFixes)
             if (auto spell = data.byId.edit(fix.spell))
@@ -576,7 +579,7 @@ final class SpellData
         if (auto shot = data.byId.edit(12198))
             if (shot.effect[0] == SpellEffect.dummy && shot.implicitTargetA[0] == ImplicitTarget.caster)
                 shot.implicitTargetA[0] = ImplicitTarget.unit;
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             data.mapTbcTargets();
         const unknown = data.forgetUnknownIds();
         if (unknown)
@@ -620,9 +623,9 @@ final class SpellData
                     s.implicitTargetA[i] = ImplicitTarget.enemy;
                 // 3.3.5a's cones: the enemies' (`TARGET_UNIT_CONE_ENEMY_104`: Cone of Cold, Dragon's Breath, Typhoon;
                 // 2.4.3 gave the same spells 24) and a script's (110, 2.4.3's 60)
-                else if (imported!"dmangos.clientversion".isWotlk && s.implicitTargetA[i] == 104)
+                else if (isWotlk && s.implicitTargetA[i] == 104)
                     s.implicitTargetA[i] = ImplicitTarget.enemiesInCone;
-                else if (imported!"dmangos.clientversion".isWotlk && s.implicitTargetA[i] == 110)
+                else if (isWotlk && s.implicitTargetA[i] == 110)
                     s.implicitTargetA[i] = ImplicitTarget.enumUnitsScriptInCone60;
                 else if (s.implicitTargetA[i] == locationChannelTargetDest)
                 {
@@ -668,7 +671,7 @@ final class SpellData
         buildChains(client, chainRows);
         buildLearnSpells(client, learnRows);
         spreadAffectMasks();
-        imported!"dmangos.world.spells.tooltipmasks".fixAffectMasks(this);
+        fixAffectMasks(this);
     }
 
 private:

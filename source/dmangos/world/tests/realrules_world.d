@@ -6,6 +6,9 @@
  */
 module dmangos.world.tests.realrules_world;
 
+import dmangos.world.objects.movement : Position;
+import dmangos.world.spells.casting : SpellCastResult;
+
 version (unittest):
 
 import core.time : minutes;
@@ -106,7 +109,7 @@ unittest
         const trigger = w.context.worldData.mapEntranceTrigger(mapId, w.context.client);
         assert(trigger !is null);
         c.read();
-        const went = me.travel.teleportTo(mapId, imported!"dmangos.world.objects.movement".Position(trigger.x, trigger.y, trigger.z,
+        const went = me.travel.teleportTo(mapId, Position(trigger.x, trigger.y, trigger.z,
             trigger.orientation));
         bool aborted;
         foreach (p; c.read())
@@ -194,7 +197,7 @@ unittest
     const hider = human.session.character.state.guid;
     settle();
     assert(map.knownTo(orc.session.character.state.guid).canFind(hider), "the orc does not see the human at all");
-    assert(w.cast_(human, lesserInvisibility) == imported!"dmangos.world.spells.casting".SpellCastResult.ok);
+    assert(w.cast_(human, lesserInvisibility) == SpellCastResult.ok);
     settle();
     assert(human.session.character.state.auras.find(lesserInvisibility) !is null, "not invisible");
     assert(!map.knownTo(orc.session.character.state.guid).canFind(hider), "the orc sees the invisible human");

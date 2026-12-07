@@ -23,6 +23,30 @@ import dmangos.world.core.worldenvironment : WorldEnvironment;
 import dmangos.world.core.idsource : IdSource;
 import dmangos.world.core.scriptworld : ScriptWorld;
 import dmangos.world.core.writebehind : Writer;
+import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.protocol.packet : Packet;
+import dmangos.scripting.api : Spawned;
+import dmangos.world.character.corpse : Corpse;
+import dmangos.world.cluster.hooks : ClusterHooks;
+import dmangos.world.cluster.servicecheckpoint : RealmServiceCheckpoint;
+import dmangos.world.core.remoteplayers : RemotePlayers;
+import dmangos.world.core.scriptcredits : ScriptCredits;
+import dmangos.world.core.sessions : Sessions;
+import dmangos.world.core.spawner : Spawner;
+import dmangos.world.creatures.creature : virtualItemOf;
+import dmangos.world.creatures.factory : CreatureFactory;
+import dmangos.world.data.database : ArenaForfeitRecord, MailItem;
+import dmangos.world.data.scriptlookup : ScriptLookup;
+import dmangos.world.data.worldconditions : WorldConditions;
+import dmangos.world.data.worlddata : SpawnDataTemplate;
+import dmangos.world.gm.ticketdesk : TicketDesk;
+import dmangos.world.instances.battleground : Side;
+import dmangos.world.objects : isPlayerGuid;
+import dmangos.world.objects.factory : GameObjectFactory;
+import dmangos.world.objects.spawnindex : SpawnIndex;
+import dmangos.world.objects.traps : Traps;
+import dmangos.world.social.arenaresults : ArenaResults;
+import dmangos.world.spells.summons : Summons;
 static import dmangos.world.objects.updatefields;
 import core.time : Duration, minutes, MonoTime, msecs, seconds;
 
@@ -86,7 +110,7 @@ import dmangos.world.social.groupservice : groupCommand, GroupOp, GroupService;
 import dmangos.cluster.protocol : AreaDamage, CreatureLoan, CreatureSwing, GameObjectSpell, GmRemote, GroupCommand, GroupLootRoll,
     KillShare, LootCoinShare, PartyHeal, PeriodicResult, QuestLootCheck, ScriptSignal, SwingRetaliation;
 import dmangos.world.character.loot : Loot, LootItem, maxLootItems;
-import dmangos.world.core.map : Inhabitant, Map, MapObject, MapSettings, VisibilityFacts;
+import dmangos.world.core.map : Inhabitant, MapObject, MapSettings, VisibilityFacts;
 import dmangos.world.core.online : OnlinePlayer;
 import dmangos.world.character : Character, PlayerDirectory;
 import dmangos.world.character.player : PlayerState;
@@ -241,10 +265,10 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
 {
     /// How this node reaches the others of its cluster: each hook null when it runs alone (set by world/main.d;
     /// `dmangos.world.cluster.hooks`).
-    private imported!"dmangos.world.cluster.hooks".ClusterHooks cluster_;
+    private ClusterHooks cluster_;
     /// ditto: its getter (a role, `MapWorld`, names it)
-    @property imported!"dmangos.world.cluster.hooks".ClusterHooks cluster() { return cluster_; }
-    @property const(imported!"dmangos.world.cluster.hooks".ClusterHooks) cluster() const { return cluster_; } /// ditto
+    @property ClusterHooks cluster() { return cluster_; }
+    @property const(ClusterHooks) cluster() const { return cluster_; } /// ditto
 
     // `WorldEnvironment`: what a part runs on (its accessors read the fields below as they are now).
     WorldData worldData() { return worldData_; }
@@ -419,7 +443,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     GuidCounters next;
 
     /// The sessions authenticated on this node (`dmangos.world.core.sessions`).
-    imported!"dmangos.world.core.sessions".Sessions sessions;
+    Sessions sessions;
 
     /// The maps that have players on them, by map id.
     package(dmangos.world) Map[uint] maps;
@@ -451,10 +475,10 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
 
 
     /// The players other nodes simulate, and where one was last heard of (`dmangos.world.core.remoteplayers`).
-    imported!"dmangos.world.core.remoteplayers".RemotePlayers remotePlayers;
+    RemotePlayers remotePlayers;
 
     /// Quest credit scripts on other nodes gave players here (`dmangos.world.core.scriptcredits`).
-    imported!"dmangos.world.core.scriptcredits".ScriptCredits scriptCredits;
+    ScriptCredits scriptCredits;
 
 
 
@@ -597,7 +621,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         }
         if (share.entry)
             return player.looting.killShared(share);
-        if (imported!"dmangos.world.objects".isPlayerGuid(share.victim) && share.victim != share.target)
+        if (isPlayerGuid(share.victim) && share.victim != share.target)
             player.honor.playerKilledByMe(HonorVictim(share.victim, share.level, share.race, share.rank, share.visualRank,
                 share.honorless, Position(share.x, share.y, share.z)), share.map, share.instance);
     }
@@ -645,13 +669,13 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     package(dmangos.world) Random spawnRandom;
 
     /// Makes creatures from their spawns, and other entries or levels of them (`dmangos.world.creatures.factory`).
-    imported!"dmangos.world.creatures.factory".CreatureFactory creatureFactory;
+    CreatureFactory creatureFactory;
 
     /// Makes game objects from their spawns (`dmangos.world.objects.factory`).
-    imported!"dmangos.world.objects.factory".GameObjectFactory objectFactory;
+    GameObjectFactory objectFactory;
 
     /// Which spawns of a cell come up as it loads (`dmangos.world.core.spawner`).
-    imported!"dmangos.world.core.spawner".Spawner spawner;
+    Spawner spawner;
 
     /// The time source sessions use (ping pacing); tests replace it.
     MonoTime delegate() clock;
@@ -668,12 +692,12 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         LoginDatabase accounts = null, Battlegroup sharedBattles = null)
     in (database !is null && data !is null && client !is null)
     {
-        cluster_ = new imported!"dmangos.world.cluster.hooks".ClusterHooks;
+        cluster_ = new ClusterHooks;
         cluster_.lookingForGroupListedHere = &lookingForGroupListed;
-        sessions = new imported!"dmangos.world.core.sessions".Sessions(cluster_, () => writer);
-        remotePlayers = new imported!"dmangos.world.core.remoteplayers".RemotePlayers;
-        scriptCredits = new imported!"dmangos.world.core.scriptcredits".ScriptCredits(this, this, &settleWrites);
-        tickets = new imported!"dmangos.world.gm.ticketdesk".TicketDesk;
+        sessions = new Sessions(cluster_, () => writer);
+        remotePlayers = new RemotePlayers;
+        scriptCredits = new ScriptCredits(this, this, &settleWrites);
+        tickets = new TicketDesk;
         objectRespawns_ = new ObjectRespawns(this);
         objectScripts_ = new ObjectScripts(this);
         groupRelay_ = new GroupRelay(this);
@@ -709,7 +733,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             updateCompression = config.compression;
         }
         this.spawnRandom = Random(unpredictableSeed);
-        summons = new imported!"dmangos.world.spells.summons".Summons(this, this,
+        summons = new Summons(this, this,
             (const(CreatureSpawn)* spawn, uint pet, bool heroic) => creatureFactory.make(spawn, pet, heroic), &instanceScript, &spawnRandom,
             (scope const ref GameObjectSpawn spawn) => objectFactory.make(spawn), &scriptedGameObjects);
         {
@@ -724,7 +748,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         // (the database as it is at each write: cluster fencing replaces it after this)
         this.groups_ = new Groups(() => this.database, this, next.group, config.battlegroup.length ? config.realmId : 0);
         groupService = new GroupService(this, this, this, groups,
-            (ServiceKind kind) => imported!"dmangos.world.cluster.servicecheckpoint".RealmServiceCheckpoint(this, kind));
+            (ServiceKind kind) => RealmServiceCheckpoint(this, kind));
         groupService.listingChanged = &lookingForGroupListedAnywhere;
         deadCreatures.respawnAt = database.loadCreatureRespawns();
         creaturePools = new CreaturePools(() => this.database, config.realmId, data, deadCreatures.respawnAt);
@@ -737,14 +761,14 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         guilds.arenaTeams.load(database.loadArenaTeams());
         scripts_ = ScriptRuntime.of!scriptModules();
         loadTunables();
-        creatureFactory = new imported!"dmangos.world.creatures.factory".CreatureFactory(data, client, calendar, scripts_,
+        creatureFactory = new CreatureFactory(data, client, calendar, scripts_,
             this, &spawnRandom, &terrain);
-        objectFactory = new imported!"dmangos.world.objects.factory".GameObjectFactory(data, fleet_, this, scripts_,
+        objectFactory = new GameObjectFactory(data, fleet_, this, scripts_,
             () => worldPvp);
-        spawner = new imported!"dmangos.world.core.spawner".Spawner(data, this, this, creatureFactory, objectFactory, loans_,
+        spawner = new Spawner(data, this, this, creatureFactory, objectFactory, loans_,
             deadCreatures_, recovery, objectRespawns_, creaturePools, calendar, dungeons, links_);
-        scriptLookup = new imported!"dmangos.world.data.scriptlookup".ScriptLookup(this, scripts_);
-        spawns = new imported!"dmangos.world.objects.spawnindex".SpawnIndex(this);
+        scriptLookup = new ScriptLookup(this, scripts_);
+        spawns = new SpawnIndex(this);
         reportScripts();
         signalSequence = ulong(startUnixTime) << 20; // above what an earlier run of this node sent
         dungeons.loadInstances();
@@ -754,8 +778,8 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         services.provide!LootTurnHost((const(ubyte)[]) => LootTurnHost(groups, this));
         provideBattlegroundQueue();
         battlegrounds = new Battlegrounds(this);
-        traps = new imported!"dmangos.world.objects.traps".Traps(this, battlegrounds, objectScripts_);
-        conditions = new imported!"dmangos.world.data.worldconditions".WorldConditions(this, battlegrounds, dungeons, calendar,
+        traps = new Traps(this, battlegrounds, objectScripts_);
+        conditions = new WorldConditions(this, battlegrounds, dungeons, calendar,
             warEffortHere, invasionHere, &instanceScript);
         if (config.cluster.enabled && !config.cluster.gateway)
             conditions.readOutdoorWorldStates();
@@ -951,14 +975,14 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             foreach (lootItem; loot.items)
                 if (auto proto = lootItem.itemId in worldData.items)
                 {
-                    enum maxItems = imported!"dmangos.clientversion".isTbc ? 12 : 1; // a letter's (2.4.3: twelve)
+                    enum maxItems = isTbc ? 12 : 1; // a letter's (2.4.3: twelve)
                     if (mail.items.length >= maxItems)
                         break;
                     auto item = new Item(nextItemGuid(), proto, playerGuid(guid));
                     item.count = lootItem.count ? lootItem.count : 1;
                     const record = item.record;
                     database.saveLooseItem(record, guid);
-                    mail.items ~= imported!"dmangos.world.data.database".MailItem(record.guid, record.entry);
+                    mail.items ~= MailItem(record.guid, record.entry);
                 }
         }
         postOffice.postMail(mail, 0);
@@ -976,7 +1000,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     // -----------------------------------------------------------------------
 
     /// The world's side of the conditions (`dmangos.world.data.worldconditions`).
-    imported!"dmangos.world.data.worldconditions".WorldConditions conditions;
+    WorldConditions conditions;
 
     package(dmangos.world) bool mapConditionMet(Map where, uint id) { return conditions.mapConditionMet(where, id); } ///
     int conditionMapWorldState(Map where, uint id) { return conditions.mapWorldState(where, id); } ///
@@ -1029,7 +1053,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
 
     /// 2.4.3: a rated match's forfeit written to `realm`'s database (its team's).
     package(dmangos.world) static void publishForfeit(WorldContext realm,
-        const imported!"dmangos.world.data.database".ArenaForfeitRecord f)
+        const ArenaForfeitRecord f)
     {
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
@@ -1067,7 +1091,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         services.provide!BattlegroundQueueHost((const(ubyte)[] state) =>
             BattlegroundQueueHost(battlegroup is null ? newBattlegroundQueue() : battlegroup.queue, state,
                 battlegroup is null || battlegroup.context is this, this));
-        static if (imported!"dmangos.clientversion".isTbc && !imported!"dmangos.clientversion".isWotlk)
+        static if (isTbc && !isWotlk)
             cluster_.arenaTeamQueued = &queryArenaTeamQueued;
     }
 
@@ -1157,7 +1181,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     // -----------------------------------------------------------------------
 
     /// What the ticket system keeps beside the table (`dmangos.world.gm.ticketdesk`).
-    imported!"dmangos.world.gm.ticketdesk".TicketDesk tickets;
+    TicketDesk tickets;
 
     /// Unix time, moving with `clock` (so tests that replace the clock move it too).
     long unixTime()
@@ -1458,7 +1482,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     void objectArrived(Map map, MapObject object)
     {
         if (auto go = cast(GameObject) object)
-            if (go.behaviour && scripts.handles!(imported!"dmangos.scripting.api".Spawned)(go.behaviour))
+            if (go.behaviour && scripts.handles!(Spawned)(go.behaviour))
                 objectScripts.objectArrivals ~= objectScripts.GameObjectArrival(go, map);
     }
 
@@ -1822,7 +1846,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
 
 
     /// See `MapWorld.spawnDataFor` (`CreatureFactory.spawnDataFor`).
-    const(imported!"dmangos.world.data.worlddata".SpawnDataTemplate)* spawnDataFor(uint guid) const
+    const(SpawnDataTemplate)* spawnDataFor(uint guid) const
     {
         return creatureFactory.spawnDataFor(guid);
     }
@@ -1890,7 +1914,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
 
 
     /// Where each spawn is in the world data (`dmangos.world.objects.spawnindex`).
-    imported!"dmangos.world.objects.spawnindex".SpawnIndex spawns;
+    SpawnIndex spawns;
     package(dmangos.world) @property ref size_t[uint] spawnIndex() { return spawns.creatures; } /// See `SpawnIndex`.
     package(dmangos.world) @property ref size_t[uint] gameObjectSpawnIndex() { return spawns.gameObjects; } /// ditto
     private uint initialCreatureSpawn, initialGameObjectSpawn;
@@ -2018,7 +2042,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
      * A packet for every player in the world, on every node; with
      * `staffOnly`, only for staff announcement recipients.
      */
-    void toEveryone(const imported!"dmangos.protocol.packet".Packet packet, bool staffOnly = 0)
+    void toEveryone(const Packet packet, bool staffOnly = 0)
     {
         toEveryone(packet.opcode, packet.body_, staffOnly);
     }
@@ -2072,7 +2096,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     private LyingBones[] bones_;
 
     /// `bones` were left on `where`: they go in an hour (`removeExpiredBones`).
-    package(dmangos.world) void bonesLeft(Map where, imported!"dmangos.world.character.corpse".Corpse bones)
+    package(dmangos.world) void bonesLeft(Map where, Corpse bones)
     {
         import dmangos.world.character.corpse : bonesLifetime;
 
@@ -2113,7 +2137,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     }
 
     /// Summoned creatures and pets' creatures (`dmangos.world.spells.summons`).
-    imported!"dmangos.world.spells.summons".Summons summons;
+    Summons summons;
 
     /// See `Summons.summonCreature`.
     Creature summonCreature(Map map, uint entry, Position at, TempSpawnType type, uint durationMs, ulong summoner)
@@ -2215,7 +2239,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
 
 
     /// The traps players step near (`dmangos.world.objects.traps`).
-    imported!"dmangos.world.objects.traps".Traps traps;
+    Traps traps;
 
     void trapSprung(Map map, Inhabitant who, GameObject trap) { traps.sprung(map, who, trap); } /// See `Traps`.
     package(dmangos.world) Character trapTarget(GameObject trap, Inhabitant who) { return traps.target(trap, who); } /// ditto
@@ -2239,7 +2263,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     /// What a creature holding item `entry` shows (nothing for 0 or an unknown item).
     VirtualItem virtualItem(uint entry)
     {
-        return imported!"dmangos.world.creatures.creature".virtualItemOf(entry, worldData.items, client);
+        return virtualItemOf(entry, worldData.items, client);
     }
 
     /// The server's scripts, and the script of spell `id` (no handle if none serves it).
@@ -2249,7 +2273,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     }
 
     /// The scripts of spells, area triggers, scripted events and items (`dmangos.world.data.scriptlookup`).
-    imported!"dmangos.world.data.scriptlookup".ScriptLookup scriptLookup;
+    ScriptLookup scriptLookup;
 
     ScriptHandle spellScript(uint id) { return scriptLookup.spellScript(id); } /// See `ScriptLookup`.
     ScriptHandle areaTriggerScript(uint id) { return scriptLookup.areaTriggerScript(id); } /// ditto
@@ -2297,7 +2321,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     /// On a cluster member, guild changes made one at a time across the cluster (`GuildWriter`).
     GuildWriter guildWriter;
     /// 2.4.3: rated arena results applied to this realm's teams.
-    imported!"dmangos.world.social.arenaresults".ArenaResults arenaResults;
+    ArenaResults arenaResults;
 
     /// A guild's packet for its members online here whose rank has `right` (0: all).
     void guildToMembersHere(uint guild, Opcode opcode, const(ubyte)[] body_, uint right)
@@ -3027,7 +3051,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         weather.poll(now);
         catalogs.poll(this, now);
         guildWriter.poll(this, now);
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             arenaResults.poll(this, now);
         addPendingNavigation();
         checkHonorWeek(now);
@@ -3639,7 +3663,7 @@ unittest
     copy.activeEvents[9] = 2;
     from.dungeons.instances[instance].dead[64] = true;
     from.dungeons.instances[instance].usedUp[65] = true;
-    copy.members[42] = Battleground.Member(imported!"dmangos.world.instances.battleground".Side.alliance, now - 4.seconds, 6);
+    copy.members[42] = Battleground.Member(Side.alliance, now - 4.seconds, 6);
     copy.awaitingResurrection[42] = 123;
     auto rules = cast(WarsongRules) copy.rules;
     rules.dropped[0] = ground.guid;

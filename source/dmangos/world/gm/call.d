@@ -34,6 +34,13 @@ import std.typecons : Flag, No, Yes;
 
 import dmangos.world.character : Character;
 import dmangos.world.creatures.creature : Creature;
+import dmangos.world.core.config : WorldConfig;
+import dmangos.world.core.map : Map;
+import dmangos.world.data.clientdata : ClientData;
+import dmangos.world.gm.targets : GmRemoteOp, GmSink;
+import dmangos.world.gm.world : selectedGameObject;
+import dmangos.world.objects.gameobject : GameObject;
+import dmangos.world.objects.movement : Position;
 
 /// How a command ended. (Not numbers 0 and 1, so that it never passes for a `bool`: a `return Result.done;` left in
 /// a delegate that returns one does not compile.)
@@ -114,7 +121,7 @@ final class GmCall
     private bool looked;
     private Character targetPlayer;
     private Creature targetCreature;
-    private imported!"dmangos.world.objects.gameobject".GameObject targetObject;
+    private GameObject targetObject;
 
     /// A call by `typedBy`, answered in its chat, before its target is found.
     this(Character typedBy)
@@ -176,7 +183,7 @@ final class GmCall
     }
 
     /// The game object the command acts on (`@needs(Target.gameObject)`).
-    @property imported!"dmangos.world.objects.gameobject".GameObject object()
+    @property GameObject object()
     {
         look();
         assert(targetObject !is null, "the command has no `@needs(Target.gameObject)`");
@@ -204,7 +211,7 @@ final class GmCall
     }
 
     /// The client's tables (read-only, so not a service parameter: those are passed as they are).
-    @property const(imported!"dmangos.world.data.clientdata".ClientData) clientData()
+    @property const(ClientData) clientData()
     {
         return typedBy.env.clientData;
     }
@@ -220,20 +227,20 @@ final class GmCall
      * runs there on that player (`dmangos.world.gm.targets`), its answers coming back here. False if no other node
      * has the player.
      */
-    bool sendElsewhere(string name, imported!"dmangos.world.gm.targets".GmRemoteOp op, string text = null)
+    bool sendElsewhere(string name, GmRemoteOp op, string text = null)
     {
         return typedBy.asGmTarget.gmElsewhere(name, op, text);
     }
 
     /// Sends `op` to every other node, for its players (`.saveall`, a mass summon): how many it went to (0 without a
     /// cluster).
-    size_t sendEverywhere(imported!"dmangos.world.gm.targets".GmRemoteOp op, string text = null)
+    size_t sendEverywhere(GmRemoteOp op, string text = null)
     {
         return typedBy.asGmTarget.gmEverywhere(op, text);
     }
 
     /// Where a player acted on (here or on another node) sends its answers for whoever typed the command.
-    @property imported!"dmangos.world.gm.targets".GmSink sink()
+    @property GmSink sink()
     {
         return typedBy.asGmTarget.gmSink;
     }
@@ -245,7 +252,7 @@ final class GmCall
     }
 
     /// Where the player who typed the command stands (to spawn, measure or teleport from).
-    @property imported!"dmangos.world.objects.movement".Position position()
+    @property Position position()
     {
         return typedBy.state.position;
     }
@@ -257,7 +264,7 @@ final class GmCall
     }
 
     /// ditto
-    @property imported!"dmangos.world.core.map".Map map()
+    @property Map map()
     {
         return typedBy.map;
     }
@@ -269,7 +276,7 @@ final class GmCall
     }
 
     /// The server's settings (read-only).
-    ref const(imported!"dmangos.world.core.config".WorldConfig) settings()
+    ref const(WorldConfig) settings()
     {
         return typedBy.env.settings;
     }
@@ -340,7 +347,7 @@ package(dmangos.world):
             targetCreature = typedBy.selectedCreature(Yes.showError);
             return targetCreature !is null ? Read.ok : Read.answered;
         case Target.gameObject: // ("Select a game object first.")
-            targetObject = imported!"dmangos.world.gm.world".selectedGameObject(typedBy, Yes.showError);
+            targetObject = selectedGameObject(typedBy, Yes.showError);
             return targetObject !is null ? Read.ok : Read.answered;
         }
     }

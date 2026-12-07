@@ -30,6 +30,8 @@ import dmangos.world.character.reputation : ReputationRecord;
 import dmangos.world.social.auctionhouse : AuctionRecord;
 import dmangos.world.character.quests : QuestState, QuestStatus;
 import dmangos.world.data.worlddata : CreateAction;
+import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.world.data.database : QuestActorCheckpoint, checkpointedServices;
 
 /// Who a character belongs to.
 struct CharacterOwner
@@ -525,7 +527,7 @@ final class CharacterStatements
                 ~ "TimeStamp FROM guild_eventlog WHERE guildid = ? ORDER BY TimeStamp DESC, LogGuid DESC LIMIT 100")(id))
             g.events ~= GuildEventRecord(row.get!uint(0), cast(ubyte) row.get!uint(1), row.get!uint(2), row.get!uint(3),
                 cast(ubyte) row.get!uint(4), row.get!long(5));
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             loadGuildBank(g);
         return nullable(g);
     }
@@ -599,7 +601,7 @@ final class CharacterStatements
     /// See `WorldDatabase.saveGuildBankItem`.
     void saveGuildBankItem(uint guild, const ref GuildBankItemRecord b)
     {
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             characters.transaction({
                 saveLooseItem(b.item, 0);
                 characters.execute!("REPLACE INTO guild_bank_item (guildid, TabId, SlotId, item_guid, item_entry) "
@@ -610,7 +612,7 @@ final class CharacterStatements
     /// See `WorldDatabase.deleteGuildBankItem`.
     void deleteGuildBankItem(uint guild, ubyte tab, ubyte slot)
     {
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             characters.execute!"DELETE FROM guild_bank_item WHERE guildid = ? AND TabId = ? AND SlotId = ?"(guild,
                 tab, slot);
     }
@@ -705,7 +707,7 @@ final class CharacterStatements
             ~ "PRIMARY KEY (id)) ENGINE=InnoDB")();
         characters.execute!("INSERT IGNORE INTO dmangos_guild_revision (id, revision, last_guild) "
             ~ "SELECT 1, 1, IFNULL(MAX(guildid), 0) FROM guild")();
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             characters.execute!("ALTER TABLE dmangos_guild_revision ADD COLUMN IF NOT EXISTS "
                 ~ "last_arena_team INT UNSIGNED NOT NULL DEFAULT 0")();
         guildRevisionReady = true;
@@ -742,21 +744,21 @@ final class CharacterStatements
         characters.execute!("REPLACE INTO guild (guildid, name, leaderguid, EmblemStyle, EmblemColor, BorderStyle, "
             ~ "BorderColor, BackgroundColor, info, motd, createdate) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")(g.id,
             g.name, g.leader, g.emblem[0], g.emblem[1], g.emblem[2], g.emblem[3], g.emblem[4], g.info, g.motd, g.created);
-        static if (imported!"dmangos.clientversion".isTbc) // (the row replaced: its bank's gold written again)
+        static if (isTbc) // (the row replaced: its bank's gold written again)
             saveGuildBankMoney(g.id, g.bankMoney);
     }
 
     /// See `WorldDatabase.saveGuildBankMoney`.
     void saveGuildBankMoney(uint guild, ulong money)
     {
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             characters.execute!"UPDATE guild SET BankMoney = ? WHERE guildid = ?"(money, guild);
     }
 
     /// See `WorldDatabase.saveGuildBankTab`.
     void saveGuildBankTab(uint guild, const ref GuildBankTabRecord tab)
     {
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             characters.execute!("REPLACE INTO guild_bank_tab (guildid, TabId, TabName, TabIcon, TabText) "
                 ~ "VALUES (?, ?, ?, ?, ?)")(guild, tab.id, tab.name, tab.icon, tab.text);
     }
@@ -764,7 +766,7 @@ final class CharacterStatements
     /// See `WorldDatabase.saveGuildMemberBank`.
     void saveGuildMemberBank(uint guild, uint member, const ref GuildMemberBank b)
     {
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             characters.execute!("UPDATE guild_member SET BankResetTimeMoney = ?, BankRemMoney = ?, BankResetTimeTab0 = ?, "
                 ~ "BankRemSlotsTab0 = ?, BankResetTimeTab1 = ?, BankRemSlotsTab1 = ?, BankResetTimeTab2 = ?, "
                 ~ "BankRemSlotsTab2 = ?, BankResetTimeTab3 = ?, BankRemSlotsTab3 = ?, BankResetTimeTab4 = ?, "
@@ -777,7 +779,7 @@ final class CharacterStatements
     /// See `WorldDatabase.saveGuildBankEvent`.
     void saveGuildBankEvent(uint guild, const ref GuildBankEventRecord e)
     {
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             characters.transaction({
                 characters.execute!"DELETE FROM guild_bank_eventlog WHERE guildid = ? AND LogGuid = ? AND TabId = ?"(
                     guild, e.logGuid, e.tab);
@@ -795,7 +797,7 @@ final class CharacterStatements
             foreach (ref r; ranks)
                 characters.execute!"INSERT INTO guild_rank (guildid, rid, rname, rights) VALUES (?, ?, ?, ?)"(guild,
                     r.id, r.name, r.rights);
-            static if (imported!"dmangos.clientversion".isTbc) // the bank's, by rank
+            static if (isTbc) // the bank's, by rank
             {
                 characters.execute!"DELETE FROM guild_bank_right WHERE guildid = ?"(guild);
                 foreach (ref r; ranks)
@@ -845,10 +847,10 @@ final class CharacterStatements
             characters.execute!"DELETE FROM guild_rank WHERE guildid = ?"(guild);
             characters.execute!"DELETE FROM guild_member WHERE guildid = ?"(guild);
             characters.execute!"DELETE FROM guild_eventlog WHERE guildid = ?"(guild);
-            static if (imported!"dmangos.clientversion".isTbc)
+            static if (isTbc)
                 characters.execute!("DELETE i FROM item_instance i JOIN guild_bank_item b ON b.item_guid = i.guid "
                     ~ "WHERE b.guildid = ?")(guild);
-            static if (imported!"dmangos.clientversion".isTbc)
+            static if (isTbc)
                 static foreach (table; ["guild_bank_tab", "guild_bank_right", "guild_bank_eventlog", "guild_bank_item"])
                     characters.execute!("DELETE FROM " ~ table ~ " WHERE guildid = ?")(guild);
         });
@@ -857,7 +859,7 @@ final class CharacterStatements
     /// See `WorldDatabase.loadPetition`.
     Nullable!PetitionRecord loadPetition(uint petition)
     {
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             const rows = characters.query!"SELECT ownerguid, name, type FROM petition WHERE petitionguid = ?"(petition);
         else
             const rows = characters.query!"SELECT ownerguid, name FROM petition WHERE petitionguid = ?"(petition);
@@ -867,7 +869,7 @@ final class CharacterStatements
         p.petition = petition;
         p.owner = rows[0].get!uint(0);
         p.name = rows[0].get!string(1);
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             p.type = rows[0].get!uint(2);
         foreach (row; characters.query!"SELECT playerguid FROM petition_sign WHERE petitionguid = ?"(petition))
             p.signers ~= row.get!uint(0);
@@ -878,7 +880,7 @@ final class CharacterStatements
     void createPetition(uint owner, uint petition, string name, uint type)
     {
         characters.transaction({
-            static if (imported!"dmangos.clientversion".isTbc)
+            static if (isTbc)
             {
                 foreach (row; characters.query!"SELECT petitionguid FROM petition WHERE ownerguid = ? AND type = ?"(owner,
                         type))
@@ -934,7 +936,7 @@ final class CharacterStatements
     void deletePetitionsOf(uint player, uint type)
     {
         characters.transaction({
-            static if (imported!"dmangos.clientversion".isTbc)
+            static if (isTbc)
             {
                 foreach (row; characters.query!"SELECT petitionguid FROM petition WHERE ownerguid = ? AND type = ?"(player,
                         type))
@@ -957,7 +959,7 @@ final class CharacterStatements
     ArenaTeamRecord[] loadArenaTeams()
     {
         ArenaTeamRecord[] teams;
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             foreach (row; characters.query!"SELECT arenateamid FROM arena_team"())
             {
                 auto t = loadArenaTeam(row.get!uint(0));
@@ -970,7 +972,7 @@ final class CharacterStatements
     /// See `WorldDatabase.loadArenaTeam`.
     Nullable!ArenaTeamRecord loadArenaTeam(uint id)
     {
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
         {
             const rows = characters.query!("SELECT t.arenateamid, t.name, t.captainguid, t.type, t.BackgroundColor, "
                 ~ "t.EmblemStyle, t.EmblemColor, t.BorderStyle, t.BorderColor, IFNULL(s.rating, 0), "
@@ -1009,7 +1011,7 @@ final class CharacterStatements
     {
         prepareGuildRevision();
         uint next;
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             characters.transaction({
                 const rows = characters.query!("SELECT last_arena_team FROM dmangos_guild_revision WHERE id = 1 "
                     ~ "FOR UPDATE WAIT 1")();
@@ -1023,7 +1025,7 @@ final class CharacterStatements
     /// See `WorldDatabase.saveArenaTeam`.
     void saveArenaTeam(const ref ArenaTeamRecord t)
     {
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             characters.transaction({
                 characters.execute!("REPLACE INTO arena_team (arenateamid, name, captainguid, type, BackgroundColor, "
                     ~ "EmblemStyle, EmblemColor, BorderStyle, BorderColor) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")(t.id,
@@ -1037,7 +1039,7 @@ final class CharacterStatements
     /// See `WorldDatabase.saveArenaTeamMember`.
     void saveArenaTeamMember(uint team, const ref ArenaTeamMemberRecord m)
     {
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             characters.execute!("REPLACE INTO arena_team_member (arenateamid, guid, played_week, wons_week, "
                 ~ "played_season, wons_season, personal_rating) VALUES (?, ?, ?, ?, ?, ?, ?)")(team, m.guid, m.gamesWeek,
                 m.winsWeek, m.gamesSeason, m.winsSeason, m.personalRating);
@@ -1046,7 +1048,7 @@ final class CharacterStatements
     /// See `WorldDatabase.deleteArenaTeamMember`.
     void deleteArenaTeamMember(uint team, uint member)
     {
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             characters.execute!"DELETE FROM arena_team_member WHERE arenateamid = ? AND guid = ?"(team, member);
     }
 
@@ -1148,7 +1150,7 @@ final class CharacterStatements
     /// See `WorldDatabase.deleteArenaTeam`.
     void deleteArenaTeam(uint team)
     {
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             characters.transaction({
                 static foreach (table; ["arena_team", "arena_team_stats", "arena_team_member"])
                     characters.execute!("DELETE FROM " ~ table ~ " WHERE arenateamid = ?")(team);
@@ -1189,7 +1191,7 @@ final class CharacterStatements
     {
         characters.execute!("ALTER TABLE character_social ADD COLUMN IF NOT EXISTS "
             ~ "note VARCHAR(48) NOT NULL DEFAULT ''")();
-        static if (imported!"dmangos.clientversion".isWotlk) // 3.3.5a's raid difficulty: a player's, a group's
+        static if (isWotlk) // 3.3.5a's raid difficulty: a player's, a group's
         {
             characters.execute!("ALTER TABLE characters ADD COLUMN IF NOT EXISTS "
                 ~ "raid_difficulty TINYINT UNSIGNED NOT NULL DEFAULT 0")();
@@ -1384,14 +1386,14 @@ final class CharacterStatements
         HonorRecord found;
         const columns = characters.query!("SELECT honor_highest_rank, honor_standing, stored_honor_rating, "
             ~ "stored_dishonorable_kills, stored_honorable_kills"
-            ~ (imported!"dmangos.clientversion".isTbc ? ", honor_currency, arena_currency, known_titles, chosen_title" : ", 0, 0, 0, 0")
+            ~ (isTbc ? ", honor_currency, arena_currency, known_titles, chosen_title" : ", 0, 0, 0, 0")
             ~ " FROM characters WHERE guid = ?")(player);
         if (columns.length)
         {
             const r = columns[0];
             found.columns = HonorColumns(r.get!uint(0), r.get!uint(1), r.get!float(2), r.get!int(3), r.get!int(4),
                 r.get!uint(5), r.get!uint(6), r.get!ulong(7), r.get!uint(8));
-            static if (imported!"dmangos.clientversion".isWotlk)
+            static if (isWotlk)
                 foreach (more; characters.query!"SELECT known_titles_2, known_titles_3 FROM characters WHERE guid = ?"(
                         player))
                     found.columns.moreTitles = [more.get!ulong(0), more.get!ulong(1)];
@@ -1458,11 +1460,11 @@ final class CharacterStatements
             characters.execute!("UPDATE characters SET honor_highest_rank = ?, honor_standing = ?, stored_honor_rating = ?, "
                 ~ "stored_dishonorable_kills = ?, stored_honorable_kills = ? WHERE guid = ?")(c.highestRank, c.standing,
                 c.storedRating, c.storedDishonorableKills, c.storedHonorableKills, player);
-            static if (imported!"dmangos.clientversion".isTbc)
+            static if (isTbc)
                 characters.execute!("UPDATE characters SET honor_currency = ?, arena_currency = ?, known_titles = ?, "
                     ~ "chosen_title = ? WHERE guid = ?")(c.honorCurrency, c.arenaCurrency, c.knownTitles, c.chosenTitle,
                     player);
-            static if (imported!"dmangos.clientversion".isWotlk)
+            static if (isWotlk)
                 characters.execute!"UPDATE characters SET known_titles_2 = ?, known_titles_3 = ? WHERE guid = ?"(
                     c.moreTitles[0], c.moreTitles[1], player);
             foreach (ref p; added)
@@ -1769,7 +1771,7 @@ final class CharacterStatements
         prepareInstanceCorpses();
         InstanceRecords all;
         foreach (row; characters.query!("SELECT id, map, resettime, IFNULL(data, ''), "
-                ~ (imported!"dmangos.clientversion".isTbc ? "difficulty" : "0") ~ " FROM instance")())
+                ~ (isTbc ? "difficulty" : "0") ~ " FROM instance")())
             all.instances ~= InstanceRecord(row.get!uint(0), row.get!uint(1), row.get!long(2), row.get!string(3),
                 cast(ubyte) row.get!uint(4));
         foreach (row; characters.query!"SELECT guid, instance, permanent FROM character_instance"())
@@ -1792,7 +1794,7 @@ final class CharacterStatements
     /// See `WorldDatabase.saveInstance`.
     void saveInstance(uint id, uint map, long resetTime, ubyte difficulty)
     {
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             characters.execute!("REPLACE INTO instance (id, map, resettime, encountersMask, data, difficulty) "
                 ~ "VALUES (?, ?, ?, 0, '', ?)")(id, map, resetTime, difficulty);
         else
@@ -1803,7 +1805,7 @@ final class CharacterStatements
     /// See `WorldDatabase.loadDungeonDifficulty`.
     ubyte loadDungeonDifficulty(uint player)
     {
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
         {
             const rows = characters.query!"SELECT dungeon_difficulty FROM characters WHERE guid = ?"(player);
             return rows.length ? cast(ubyte) rows[0].get!uint(0) : 0;
@@ -1815,14 +1817,14 @@ final class CharacterStatements
     /// See `WorldDatabase.saveDungeonDifficulty`.
     void saveDungeonDifficulty(uint player, ubyte difficulty)
     {
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             characters.execute!"UPDATE characters SET dungeon_difficulty = ? WHERE guid = ?"(difficulty, player);
     }
 
     /// See `WorldDatabase.loadRaidDifficulty`.
     ubyte loadRaidDifficulty(uint player)
     {
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
         {
             const rows = characters.query!"SELECT raid_difficulty FROM characters WHERE guid = ?"(player);
             return rows.length ? cast(ubyte) rows[0].get!uint(0) : 0;
@@ -1834,7 +1836,7 @@ final class CharacterStatements
     /// See `WorldDatabase.saveRaidDifficulty`.
     void saveRaidDifficulty(uint player, ubyte difficulty)
     {
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             characters.execute!"UPDATE characters SET raid_difficulty = ? WHERE guid = ?"(difficulty, player);
     }
 
@@ -1977,7 +1979,7 @@ final class CharacterStatements
             ~ "state MEDIUMTEXT CHARACTER SET ascii NOT NULL, PRIMARY KEY (realm, actor)) ENGINE=InnoDB")();
     }
 
-    imported!"dmangos.world.data.database".QuestActorCheckpoint[] loadQuestActors(uint realm)
+    QuestActorCheckpoint[] loadQuestActors(uint realm)
     {
         import dmangos.world.data.database : QuestActorCheckpoint;
 
@@ -1989,7 +1991,7 @@ final class CharacterStatements
         return actors;
     }
 
-    void saveQuestActor(uint realm, const imported!"dmangos.world.data.database".QuestActorCheckpoint actor)
+    void saveQuestActor(uint realm, const QuestActorCheckpoint actor)
     {
         characters.execute!("REPLACE INTO dmangos_quest_actor (realm, actor, map, home, player, saved_at, state) "
             ~ "VALUES (?, ?, ?, ?, ?, ?, ?)")(realm, actor.actor, actor.map, actor.home, actor.player, actor.savedAt, actor.state);
@@ -2643,7 +2645,7 @@ final class CharacterStatements
             static assert(false, "unexpected checkpoint service");
     }
 
-    private alias checkpointed = imported!"dmangos.world.data.database".checkpointedServices;
+    private alias checkpointed = checkpointedServices;
 
     private void prepareServiceCheckpoints(ServiceKind kind)()
     {
@@ -3130,9 +3132,9 @@ final class CharacterStatements
             else
                 groups ~= GroupRecord(row.get!uint(0), 0, 0, 0, 0, 0, 0, (ulong[8]).init, false, null, [member]);
         }
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             foreach (row; characters.query!("SELECT groupId, difficulty, "
-                    ~ (imported!"dmangos.clientversion".isWotlk ? "raid_difficulty" : "0") ~ " FROM `groups`")())
+                    ~ (isWotlk ? "raid_difficulty" : "0") ~ " FROM `groups`")())
                 if (auto at = row.get!uint(0) in position)
                 {
                     groups[*at].difficulty = cast(ubyte) row.get!uint(1);
@@ -3343,9 +3345,9 @@ final class CharacterStatements
                 ~ "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")(g.id, g.leader, g.mainTank,
                 g.mainAssistant, g.lootMethod, g.looter, g.lootThreshold, g.icons[0], g.icons[1], g.icons[2],
                 g.icons[3], g.icons[4], g.icons[5], g.icons[6], g.icons[7], g.isRaid ? 1 : 0);
-            static if (imported!"dmangos.clientversion".isTbc)
+            static if (isTbc)
                 characters.execute!"UPDATE `groups` SET difficulty = ? WHERE groupId = ?"(g.difficulty, g.id);
-            static if (imported!"dmangos.clientversion".isWotlk)
+            static if (isWotlk)
                 characters.execute!"UPDATE `groups` SET raid_difficulty = ? WHERE groupId = ?"(g.raidDifficulty, g.id);
         });
     }
@@ -3356,9 +3358,9 @@ final class CharacterStatements
         characters.execute!("UPDATE `groups` SET leaderGuid = ?, mainTank = ?, mainAssistant = ?, lootMethod = ?, "
             ~ "looterGuid = ?, lootThreshold = ?, isRaid = ? WHERE groupId = ?")(g.leader, g.mainTank, g.mainAssistant,
             g.lootMethod, g.looter, g.lootThreshold, g.isRaid ? 1 : 0, g.id);
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             characters.execute!"UPDATE `groups` SET difficulty = ? WHERE groupId = ?"(g.difficulty, g.id);
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             characters.execute!"UPDATE `groups` SET raid_difficulty = ? WHERE groupId = ?"(g.raidDifficulty, g.id);
     }
 

@@ -11,6 +11,7 @@ import dmangos.world.spells.caster : Caster;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.spells.casting : SpellTargets;
 import dmangos.world.spells : SpellInfo;
+import dmangos.world.creatures.creature : Creature;
 
 /**
  * `SPELL_EFFECT_SUMMON_OBJECT_WILD` (and a creature's `TRANS_DOOR`): game object `spell.miscValue[i]` at the
@@ -111,7 +112,7 @@ private uint wildObjectDuration(ref Caster caster, const(SpellInfo)* spell)
  * spell's aura on itself, whence it reaches its owner's party (`dmangos.world.spells.aurahandlers`); one whose spell takes
  * time casts it at its owner's enemies (`totemsAct`). Returns it; null if it could not be made.
  */
-imported!"dmangos.world.creatures.creature".Creature summonTotem(ref Caster caster, const(SpellInfo)* spell, size_t i,
+Creature summonTotem(ref Caster caster, const(SpellInfo)* spell, size_t i,
     int value, uint slot)
 {
     import std.algorithm.comparison : max;
@@ -193,7 +194,7 @@ imported!"dmangos.world.creatures.creature".Creature summonTotem(ref Caster cast
  * Each tick: each active totem of `owner`'s (one whose spell takes time to cast: Searing Totem) casts its spell at
  * the nearest enemy within range. A player's totem only helps fights its owner or group has already joined.
  */
-void totemsAct(ref Caster owner, imported!"dmangos.world.creatures.creature".Creature[] totems)
+void totemsAct(ref Caster owner, Creature[] totems)
 {
     import std.algorithm.searching : any;
     import dmangos.world.spells.casting : range;

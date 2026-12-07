@@ -7,6 +7,7 @@ import dmangos.log : warning;
 import dmangos.mysql : DatabaseException;
 import dmangos.world.data.database : GameObjectPoolPlacement, GameObjectPoolState, WorldDatabase;
 import dmangos.world.data.worlddata : PoolChooser, PoolMember, WorldData;
+import dmangos.world.data.clientdata : isContinentMap;
 
 package(dmangos.world) final class GameObjectPools
 {
@@ -31,7 +32,7 @@ package(dmangos.world) final class GameObjectPools
             return;
         bool[uint] onContinent;
         foreach (ref spawn; world.gameObjectSpawns)
-            if (imported!"dmangos.world.data.clientdata".isContinentMap(spawn.map) && spawn.respawnSeconds >= 0)
+            if (isContinentMap(spawn.map) && spawn.respawnSeconds >= 0)
                 onContinent[spawn.guid] = true;
         foreach (pool, members; chooser.gameObjectPools())
             if (members.all!(spawn => spawn in onContinent))

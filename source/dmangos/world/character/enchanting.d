@@ -19,6 +19,10 @@
 module dmangos.world.character.enchanting;
 
 import std.typecons : Flag, No, Yes;
+import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.protocol.item : ClientSocketGems, inventoryChangeFailure, itemEnchantTimeUpdate;
+import dmangos.protocol.packet : ClientWord, packet;
+import dmangos.world.gm.actions : GmActions;
 
 /// The chance in a thousand that crafting a recipe raises its skill: by the skill against the recipe's
 /// yellow (`minValue`) and grey (`maxValue`) levels, (grey - skill) / (grey - yellow) between the two.
@@ -69,7 +73,7 @@ final class Enchanting
     /// 2.4.3: a worn item's temporary enchantment (a poison, an oil) removed (CMaNGOS-tbc
     /// `HandleCancelTempEnchantmentOpcode`).
     @Handles(Opcode.CMSG_CANCEL_TEMP_ENCHANTMENT, WorldState.inWorld)
-    void handleCancelTempEnchantment(const imported!"dmangos.protocol.packet".ClientWord request)
+    void handleCancelTempEnchantment(const ClientWord request)
     {
         import dmangos.world.core.defines : equipmentSlotEnd;
 
@@ -90,7 +94,7 @@ final class Enchanting
      * (`PlayerState.computeDerived`).
      */
     @Handles(Opcode.CMSG_SOCKET_GEMS, WorldState.inWorld)
-    void handleSocketGems(const imported!"dmangos.protocol.item".ClientSocketGems request)
+    void handleSocketGems(const ClientSocketGems request)
     {
         import dmangos.world.character.enchantments : metaSocketColor;
         import dmangos.world.character.inventory : InventoryResult;
@@ -126,15 +130,15 @@ final class Enchanting
                 foreach (j; 0 .. 3)
                     if (j != i && (gems[j] !is null ? gems[j].entry == gems[i].entry
                             : target.enchantment(EnchantmentSlot.socket0 + j) == enchantments[i]))
-                        return me.deliver(imported!"dmangos.protocol.packet".packet(
-                            imported!"dmangos.protocol.item".inventoryChangeFailure(
+                        return me.deliver(packet(
+                            inventoryChangeFailure(
                             InventoryResult.itemUniqueEquippableSocketed, false, 0, target.fullGuid, 0, 0)));
         // ... and not worn in another item (CMaNGOS-tbc `CanEquipUniqueItem`)
         foreach (i; 0 .. 3)
             if (enchantments[i] && enchantments[i] in env.worldData.uniqueGemEnchantments && target.isEquipped
                 && me.state.inventory.gemWorn(enchantments[i], target.slot))
-                return me.deliver(imported!"dmangos.protocol.packet".packet(
-                    imported!"dmangos.protocol.item".inventoryChangeFailure(
+                return me.deliver(packet(
+                    inventoryChangeFailure(
                     InventoryResult.itemUniqueEquippableSocketed, false, 0, target.fullGuid, 0, 0)));
         const fitted = gemsFitSockets(target);
         foreach (i; 0 .. 3)
@@ -160,7 +164,7 @@ final class Enchanting
      */
     private size_t prismaticSocketOf(const Item item)
     {
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
         {
             const id = item.enchantment(EnchantmentSlot.prismatic);
             if (!id || id !in env.worldData.prismaticEnchantments)
@@ -202,7 +206,7 @@ final class Enchanting
         auto item = me.state.inventory.byGuid(itemGuid);
         if (item is null || enchantment == 0 || enchantment !in env.worldData.enchantmentEffects)
             return;
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             if (prismatic) // 3.3.5a's effect 156: the extra socket's slot
                 return setEnchantment(item, EnchantmentSlot.prismatic, enchantment, 0);
         if (temporary)
@@ -248,7 +252,7 @@ final class Enchanting
     /// `SMSG_ITEM_ENCHANT_TIME_UPDATE`: the time a temporary enchantment has left, in seconds.
     void sendEnchantTime(const Item item, size_t slot, uint secondsLeft)
     {
-        me.deliver(imported!"dmangos.protocol.item".itemEnchantTimeUpdate(item.fullGuid, cast(uint) slot, secondsLeft, me.state.guid));
+        me.deliver(itemEnchantTimeUpdate(item.fullGuid, cast(uint) slot, secondsLeft, me.state.guid));
     }
 
     /// At login: the temporary enchantments the items came with, from their saved durations.
@@ -349,7 +353,7 @@ final class Enchanting
 
         enum uint mechanicDiscovery = 28;
         const spell = env.worldData.spells.spell(crafted);
-        if (!imported!"dmangos.clientversion".isTbc || spell is null || spell.casting.mechanic != mechanicDiscovery
+        if (!isTbc || spell is null || spell.casting.mechanic != mechanicDiscovery
                 || env.worldData.skillDiscoveries.length == 0)
             return 0; // (1.12 has none: discoveries came with 2.0)
         bool fromThisCraft;
@@ -377,7 +381,7 @@ final class Enchanting
 
     /// A craft `spell` makes `value` of `item` ("You create"; `craftedCount`), through `actions`: made, it may
     /// teach a discovery, and its skill may rise.
-    package(dmangos.world) void craft(uint spell, uint item, int value, imported!"dmangos.world.gm.actions".GmActions actions)
+    package(dmangos.world) void craft(uint spell, uint item, int value, GmActions actions)
     {
         if (!actions.giveItem(item, craftedCount(spell, value), true, true, creator: me.state.guid))
             return;
@@ -395,7 +399,7 @@ final class Enchanting
         import std.random : rndGen, uniform, uniform01;
 
         uint count = value > 0 ? value : 1;
-        static if (imported!"dmangos.clientversion".isTbc) // (the specializations came with 2.0)
+        static if (isTbc) // (the specializations came with 2.0)
         {
             if (auto extra = spell in env.worldData.skillExtraItems)
                 if (extra.maxCount && me.state.knowsSpell(extra.specialization)

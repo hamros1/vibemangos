@@ -10,10 +10,11 @@ import dmangos.bytes;
 import dmangos.protocol.packet : Packet, ServerPacket;
 import dmangos.serialization;
 import dmangos.world.session.opcodes;
+import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.session.packets; // the other groups' types
 
 /// Reputation list entries (64 in 1.12, 128 in 2.4.3: CMaNGOS-tbc `SendInitialReputations`).
-enum reputationListSize = imported!"dmangos.clientversion".isTbc ? 128 : 64;
+enum reputationListSize = isTbc ? 128 : 64;
 
 /// One faction of `SMSG_INITIALIZE_FACTIONS`.
 struct FactionState
@@ -69,9 +70,9 @@ struct StandingChange
 Packet factionStanding(const(StandingChange)[] changes)
 {
     ByteWriter w;
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         w.put(0.0f); // 2.4.3: the refer-a-friend bonus (CMaNGOS-tbc and OregonCore `ReputationMgr::SendState`)
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         w.put(ubyte(0)); // 3.3.5a: whether to show the reputation effect (the client's `OnSetFactionStanding`)
     w.put(cast(uint) changes.length);
     foreach (c; changes)

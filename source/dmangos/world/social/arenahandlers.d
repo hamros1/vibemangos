@@ -12,6 +12,10 @@
 module dmangos.world.social.arenahandlers;
 
 import dmangos.world.social.arenateam;
+import dmangos.clientversion : isTbc;
+import dmangos.world.core.context : WorldContext;
+import dmangos.world.core.names : isValidGuildName;
+import dmangos.world.gm.call : GmCall;
 
 /// See the module documentation.
 final class ArenaTeaming
@@ -96,7 +100,7 @@ final class ArenaTeaming
     /// The team fields of this player's three slots, from the teams it is in now (the caller sends them).
     public void refreshFields()
     {
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
         {
             import dmangos.world.objects.updatefields : PLAYER_FIELD_ARENA_TEAM_INFO_1_1;
 
@@ -174,7 +178,7 @@ final class ArenaTeaming
     /// Whether `name` would do for a team (as a guild's: `isValidGuildName`).
     package(dmangos.world) static bool validName(string name)
     {
-        return imported!"dmangos.world.core.names".isValidGuildName(name);
+        return isValidGuildName(name);
     }
 
     /// Whether `name` is taken (told).
@@ -734,7 +738,7 @@ unittest
 }
 
 version (unittest)
-private void checkQueuedRoster(imported!"dmangos.world.core.context".WorldContext world, ArenaTeam team,
+private void checkQueuedRoster(WorldContext world, ArenaTeam team,
     ArenaTeaming member, imported!"dmangos.world.tests.testclient".TestClient* anduin,
     imported!"dmangos.world.tests.testclient".TestClient* jaina)
 {
@@ -784,7 +788,7 @@ private void checkQueuedRoster(imported!"dmangos.world.core.context".WorldContex
     captain.handleDisband(ClientArenaTeamId(team.id));
     expectLocked(jaina);
 
-    auto gm = new imported!"dmangos.world.gm.call".GmCall(jaina.session.character);
+    auto gm = new GmCall(jaina.session.character);
     handleArenaRemoveMemberCommand(gm, team.name, Rest("Varian"));
     completeQuery();
     assert(bodyOf(jaina.read(), Opcode.SMSG_MESSAGECHAT).length);

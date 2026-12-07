@@ -8,6 +8,7 @@ import std.typecons : Nullable, nullable;
 import dmangos.world.data.database : CharacterRecord;
 import dmangos.world.session.packets : CharacterEntry, characterListEquipmentSlots, EquipmentDisplay;
 import dmangos.world.data.worlddata : ItemTemplate, PlayerInfo, WorldData;
+import dmangos.clientversion : isTbc, isWotlk;
 
 /// `characters.playerFlags` bits that the character screen shows (`PlayerFlags`).
 enum PlayerFlags : uint
@@ -60,7 +61,7 @@ Nullable!CharacterEntry buildCharacterEntry(const ref CharacterRecord record, co
     const firstLogin = (record.atLogin & AtLoginFlags.firstLogin) != 0;
     // A character that has never entered the world is listed at level 0, which 1.12's and 2.4.3's clients show as 1;
     // 3.3.5a's shows the 0, so it is sent its level.
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         entry.level = record.level;
     else
         entry.level = firstLogin && record.level == 1 ? 0 : record.level;
@@ -103,7 +104,7 @@ Nullable!CharacterEntry buildCharacterEntry(const ref CharacterRecord record, co
             entry.equipment[slot] = EquipmentDisplay(display.displayId, display.inventoryType);
             // 2.4.3: its permanent enchantment's glow (CMaNGOS-tbc `BuildEnumData`: the enchantment's visual), the
             // cache's low half
-            static if (imported!"dmangos.clientversion".isTbc)
+            static if (isTbc)
                 entry.equipment[slot].enchantAura = data.enchantmentVisuals.get(enchantments[slot] & 0xFFFF, 0);
         }
     return nullable(entry);
@@ -161,7 +162,7 @@ unittest
     const entry = buildCharacterEntry(warrior, data).get;
     assert(entry.guid == 7 && entry.name == "Anduin");
     assert(entry.skin == 1 && entry.face == 2 && entry.hairStyle == 3 && entry.hairColor == 4 && entry.facialHair == 5);
-    assert(entry.level == (imported!"dmangos.clientversion".isWotlk ? 1 : 0) && entry.firstLogin == 1,
+    assert(entry.level == (isWotlk ? 1 : 0) && entry.firstLogin == 1,
         "an unplayed level-1 character is listed at level 0 (3.3.5a: 1)");
     assert(entry.flags == CharacterFlags.hideHelm);
     assert(entry.equipment[3] == EquipmentDisplay(9891, 4));

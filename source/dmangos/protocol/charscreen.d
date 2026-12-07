@@ -12,6 +12,7 @@ import dmangos.protocol.packet : Packet, ServerPacket;
 import dmangos.serialization;
 import dmangos.world.session.crypt : HeaderCrypt, serverHeaderLength;
 import dmangos.world.session.opcodes;
+import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.session.packets; // the other groups' types, while they move
 
 // ---------------------------------------------------------------------------
@@ -20,7 +21,7 @@ import dmangos.world.session.packets; // the other groups' types, while they mov
 
 /// Number of equipment entries in a character list entry: the equipment slots and the first bag slot (1.12, 2.4.3);
 /// 3.3.5a's every bag slot too, 23 (the 3.3.5a client's `RealmConnection::HandleCharEnum`, baaronz/decomp).
-enum characterListEquipmentSlots = imported!"dmangos.clientversion".isWotlk ? 23 : 20;
+enum characterListEquipmentSlots = isWotlk ? 23 : 20;
 
 /// The most characters a 1.12 client accepts in its list.
 enum maxCharactersPerRealm = 10;
@@ -31,11 +32,11 @@ struct EquipmentDisplay
     uint displayId;
     ubyte inventoryType;
     /// 2.4.3: the glow of its permanent enchantment (`SpellItemEnchantment`'s visual; CMaNGOS-tbc `BuildEnumData`)
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         uint enchantAura;
 }
 
-static assert(wireSize!EquipmentDisplay == (imported!"dmangos.clientversion".isTbc ? 9 : 5));
+static assert(wireSize!EquipmentDisplay == (isTbc ? 9 : 5));
 
 /// One character in `SMSG_CHAR_ENUM`.
 struct CharacterEntry
@@ -58,7 +59,7 @@ struct CharacterEntry
     float z = 0;
     uint guildId;
     uint flags;          /// `CharacterFlags`
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         uint customizationFlags; /// 3.3.5a (the client's `HandleCharEnum`): a customization, faction or race change
                                  /// asked for at login (none: 0)
     ubyte firstLogin;

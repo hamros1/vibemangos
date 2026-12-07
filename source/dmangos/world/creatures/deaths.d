@@ -19,6 +19,7 @@ import dmangos.world.core.map : Map, MapObject;
 import dmangos.world.objects : HighGuid, makeGuid;
 import dmangos.world.data.worlddata : PoolMember;
 import dmangos.world.core.context : WorldContext;
+import dmangos.clientversion : isTbc;
 
 /// See the module documentation.
 final class DeadCreatures
@@ -76,7 +77,7 @@ final class DeadCreatures
                             instanceDeathDeadline(*state, creature));
                     }
                     context.recovery.discardDungeonFight(creature.instanceId, guid);
-                    static if (imported!"dmangos.clientversion".isTbc) // a heroic copy's first boss: locked
+                    static if (isTbc) // a heroic copy's first boss: locked
                     {
                         import dmangos.world.creatures.creature : CreatureExtraFlag;
 

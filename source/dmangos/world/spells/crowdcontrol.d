@@ -11,6 +11,8 @@
 module dmangos.world.spells.crowdcontrol;
 
 import std.typecons : Flag, No, Yes;
+import dmangos.protocol.movement : clientControlUpdate;
+import dmangos.world.character.player : DeathState;
 
 /// See the module documentation.
 final class CrowdControl
@@ -220,7 +222,7 @@ final class CrowdControl
         // Curse of Recklessness (`PREVENTS_FLEEING`) keeps a feared player in control (`HandlePreventFleeing`).
         const feared = me.state.auras.feared;
         const confused = me.state.auras.has(AuraType.modConfuse);
-        if ((!feared && !confused && !npcCharmer) || me.state.deathState != imported!"dmangos.world.character.player".DeathState.alive)
+        if ((!feared && !confused && !npcCharmer) || me.state.deathState != DeathState.alive)
         {
             if (controlLost)
                 regainControl();
@@ -292,7 +294,7 @@ final class CrowdControl
 
     private void sendClientControl(bool enabled)
     {
-        me.deliver(imported!"dmangos.protocol.movement".clientControlUpdate(me.state.guid, enabled));
+        me.deliver(clientControlUpdate(me.state.guid, enabled));
     }
 
     /**

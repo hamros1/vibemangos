@@ -21,6 +21,8 @@ import dmangos.protocol.packet : ClientGuid;
 import dmangos.protocol.mail : ClientItemTextQuery, ClientMailAction, ClientSendMail;
 
 import dmangos.world.core.money : Copper;
+import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.protocol.mail : ClientMailTakeItem, itemTextByItem, itemTextQueryResponse, queryNextMailTime;
 
 /// What a mail result answers (`SMSG_SEND_MAIL_RESULT`).
 enum MailAction : uint
@@ -59,7 +61,7 @@ enum uint mailBodyItem = 8383;
 enum uint postage = 30;
 
 /// 2.4.3: the most items a letter carries.
-enum maxMailItems = imported!"dmangos.clientversion".isTbc ? 12 : 1;
+enum maxMailItems = isTbc ? 12 : 1;
 
 /// The most money a letter can carry: what a purse can hold (`Copper.max`).
 enum uint maxMailMoney = int.max;
@@ -136,7 +138,7 @@ package(dmangos.world):
         string receiverName = request.receiver;
         const subject = request.subject, body = request.body_;
         ulong[] itemGuids; // 2.4.3's letter carries up to 12
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
         {
             foreach (ref attached; request.items)
                 itemGuids ~= attached.guid;
@@ -247,7 +249,7 @@ package(dmangos.world):
             }
             shown ~= MailShown(m.id, m.messageType, m.sender, m.subject, m.itemTextId, uint(m.stationery), items,
                 m.money, m.cod, m.checked, cast(float)(m.expireTime - now) / (24 * 60 * 60), m.templateId);
-            static if (imported!"dmangos.clientversion".isWotlk) // 3.3.5a shows the body in the list
+            static if (isWotlk) // 3.3.5a shows the body in the list
                 shown[$ - 1].body_ = m.itemTextId ? env.worldDatabase.itemText(m.itemTextId) : "";
         }
         me.deliver(mailList(shown));
@@ -271,7 +273,7 @@ package(dmangos.world):
 
     /// The player takes a letter's item: into the bags; cash on delivery paid, and mailed to the sender.
     @Handles(Opcode.CMSG_MAIL_TAKE_ITEM, WorldState.inWorld)
-    void handleMailTakeItem(const imported!"dmangos.protocol.mail".ClientMailTakeItem request)
+    void handleMailTakeItem(const ClientMailTakeItem request)
     {
         import std.algorithm.mutation : remove;
 
@@ -280,7 +282,7 @@ package(dmangos.world):
         auto mail = deliveredMail(request.id);
         // Which: 2.4.3 names it; 1.12's letter has one.
         size_t which = 0;
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             if (mail !is null)
                 while (which < mail.items.length && mail.items[which].guid != request.item)
                     which++;
@@ -314,7 +316,7 @@ package(dmangos.world):
         // 2.4.3 and 3.3.5a: the taken item named by its low guid, which the client finds in the letter by
         // (`CGMailInfo::RemoveItem`, baaronz/decomp; CMaNGOS-tbc `HandleMailTakeItem`); 1.12 its entry.
         const count = item.count;
-        const named = imported!"dmangos.clientversion".isTbc ? takenGuid : item.entry;
+        const named = isTbc ? takenGuid : item.entry;
         me.state.inventory.store(dest, item);
         mail.items = mail.items.remove(which);
         env.worldDatabase.updateMail(*mail);
@@ -333,7 +335,7 @@ package(dmangos.world):
             // "if you read the mail, it'll only last for 3 days" (WoWWiki "Mail", 2006-11; docs/FORMULAS.md "Mail").
             // 2.4.3 keeps it its 30 days (2.1.3; CMaNGOS-tbc `HandleMailMarkAsRead` leaves its expiry alone).
             enum long readLasts = 3 * 24 * 60 * 60;
-            static if (!imported!"dmangos.clientversion".isTbc)
+            static if (!isTbc)
                 if (!(mail.checked & mailRead) && mail.expireTime > env.unixTime + readLasts)
                     mail.expireTime = env.unixTime + readLasts;
             mail.checked |= mailRead;
@@ -412,17 +414,17 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_ITEM_TEXT_QUERY, WorldState.inWorld)
     void handleItemTextQuery(const ClientItemTextQuery request)
     {
-        static if (imported!"dmangos.clientversion".isWotlk) // asked for by the letter (one of the player's own)
+        static if (isWotlk) // asked for by the letter (one of the player's own)
         {
             auto letter = me.state.inventory.byGuid(request.item);
             const textId = letter is null ? 0 : letter.textId;
             const text = textId ? env.worldDatabase.itemText(textId) : null;
-            me.deliver(imported!"dmangos.protocol.mail".itemTextByItem(request.item, textId != 0, text));
+            me.deliver(itemTextByItem(request.item, textId != 0, text));
         }
         else
         {
             const text = env.worldDatabase.itemText(request.textId);
-            me.deliver(imported!"dmangos.protocol.mail".itemTextQueryResponse(request.textId, text));
+            me.deliver(itemTextQueryResponse(request.textId, text));
         }
     }
 
@@ -435,7 +437,7 @@ package(dmangos.world):
         foreach (ref m; env.worldDatabase.loadMail(me.state.lowGuid))
             if (m.deliverTime <= now && !(m.checked & mailRead))
                 unread = true;
-        me.deliver(imported!"dmangos.protocol.mail".queryNextMailTime(unread));
+        me.deliver(queryNextMailTime(unread));
     }
 }
 
@@ -556,7 +558,7 @@ unittest
     {
         // 2.4.3 names the item taken
         auto take = onMail(ids[0]);
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
         {
             ByteWriter which;
             which.put(db.mails[ids[0]].items[0].guid);

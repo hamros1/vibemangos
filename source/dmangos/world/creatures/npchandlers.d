@@ -16,7 +16,12 @@
 module dmangos.world.creatures.npchandlers;
 
 /// Bits of `UNIT_NPC_FLAGS`: the services an NPC offers (2.4.3 moved 12 of them: CMaNGOS-tbc and OregonCore `NPCFlags`).
-private enum isTbc = imported!"dmangos.clientversion".isTbc;
+import dmangos.clientversion : isTbc;
+import dmangos.clientversion : isWotlk;
+import dmangos.protocol.npc : capEntries, spiritHealerConfirm;
+import dmangos.world.character.player : PlayerFlags;
+import dmangos.world.combat.relations : Relating;
+import dmangos.world.data.clientdata : Team;
 /// ditto
 enum NpcFlag : uint
 {
@@ -156,7 +161,7 @@ package(dmangos.world):
     }
 
     /// ditto, for a unit as the relations see it.
-    package(dmangos.world) auto reactionsWith(const imported!"dmangos.world.combat.relations".Relating other)
+    package(dmangos.world) auto reactionsWith(const Relating other)
     {
         return me.reputations.reactionsWith(other);
     }
@@ -397,7 +402,7 @@ package(dmangos.world):
             return creature.npcTemplate.trainerType == TrainerType.classes
                 && creature.npcTemplate.trainerClass == me.state.classId && me.state.level >= 10;
         case GossipOption.learnDualSpec: // 3.3.5a: and a second talent group, not had yet
-            static if (imported!"dmangos.clientversion".isWotlk)
+            static if (isWotlk)
                 return creature.npcTemplate.trainerType == TrainerType.classes
                     && creature.npcTemplate.trainerClass == me.state.classId && me.talents.mayBuyDualSpec();
             else
@@ -417,7 +422,7 @@ package(dmangos.world):
         foreach (i, ref item; gossipItems)
             message.items ~= GossipMessageItem(index: cast(uint) i, icon: cast(ubyte) item.icon, coded: item.coded, message: item.message);
         message.quests = me.quests.questMenu.dup;
-        imported!"dmangos.protocol.npc".capEntries(message);
+        capEntries(message);
         me.send(message);
     }
 
@@ -452,7 +457,7 @@ package(dmangos.world):
         foreach (i, ref item; gossipItems)
             message.items ~= GossipMessageItem(index: cast(uint) i, icon: cast(ubyte) item.icon, coded: item.coded, message: item.message);
         message.quests = me.quests.questMenu.dup;
-        imported!"dmangos.protocol.npc".capEntries(message);
+        capEntries(message);
         me.send(message);
     }
 
@@ -538,7 +543,7 @@ package(dmangos.world):
             break;
         case GossipOption.learnDualSpec:
             closeGossip();
-            static if (imported!"dmangos.clientversion".isWotlk)
+            static if (isWotlk)
                 me.talents.buyDualSpec();
             break;
         case GossipOption.petitioner:
@@ -581,7 +586,7 @@ package(dmangos.world):
             closeGossip();
             if (me.state.deathState == DeathState.alive)
                 break;
-            me.deliver(imported!"dmangos.protocol.npc".spiritHealerConfirm(creature.guid)); // the client asks
+            me.deliver(spiritHealerConfirm(creature.guid)); // the client asks
             break;
         }
         case GossipOption.spiritGuide:
@@ -852,7 +857,7 @@ package(dmangos.world):
             const requiredLevel = trainerRequiredLevel(trainerSpell, fitLevel);
             const state = trainerSpellState(trainerSpell, requiredLevel);
             // 2.4.3's lists name the spell learned (`trainerLesson`); 1.12's the teaching spell, whose trigger it is.
-            static if (imported!"dmangos.clientversion".isTbc)
+            static if (isTbc)
                 const triggerSpell = trainerSpell.learnedSpell;
             else
                 const triggerSpell = spellData.spell(trainerSpell.spell).triggerSpell[0];
@@ -868,7 +873,7 @@ package(dmangos.world):
             sent.requiredSkillValue = trainerSpell.reqSkillValue;
             // The chain's previous rank and the spell it requires: 1.12 names the required first, 2.4.3 the rank
             // (CMaNGOS-tbc `SendTrainerSpellHelper`; a profession's rank, learned by a cast, names neither there).
-            static if (imported!"dmangos.clientversion".isTbc)
+            static if (isTbc)
             {
                 const byChain = chain !is null && trainerSpell.learnedSpell == trainerSpell.spell;
                 sent.requiredSpells[0] = trainerSpell.reqAbility[0] ? trainerSpell.reqAbility[0]
@@ -952,8 +957,8 @@ package(dmangos.world):
             return false;
         if (!(proto.allowableRace & raceMask))
             return false;
-        if (!proto.sideAllows(env.clientData.teamForRace(me.state.race) == imported!"dmangos.world.data.clientdata".Team.alliance)
-                && !me.state.hasFlag(imported!"dmangos.world.character.player".PlayerFlags.gm))
+        if (!proto.sideAllows(env.clientData.teamForRace(me.state.race) == Team.alliance)
+                && !me.state.hasFlag(PlayerFlags.gm))
             return false;
         if (!proto.requiredReputationFaction && proto.requiredReputationRank > rankNeutral)
             return false;
@@ -967,7 +972,7 @@ package(dmangos.world):
     {
         import dmangos.world.creatures.creature : NpcStandIn;
 
-        enum maxVendorItems = imported!"dmangos.clientversion".isTbc ? 150 : 128; // the most items a vendor list holds
+        enum maxVendorItems = isTbc ? 150 : 128; // the most items a vendor list holds
         const request = ++vendorListRequest;
         auto vendor = interactable(guid, NpcFlag.vendor);
         if (vendor is null)
@@ -1002,7 +1007,7 @@ package(dmangos.world):
             }
             list.items ~= VendorListItem(cast(uint) i + 1, vendorItem.item, proto.displayId, available,
                 cast(uint) floor(proto.details.buyPrice * discount), proto.maxDurability, proto.buyCount);
-            static if (imported!"dmangos.clientversion".isTbc)
+            static if (isTbc)
                 list.items[$ - 1].extendedCost = vendorItem.extendedCost;
             if (list.items.length >= maxVendorItems)
                 break;

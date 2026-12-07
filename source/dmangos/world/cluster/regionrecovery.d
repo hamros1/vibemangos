@@ -21,6 +21,7 @@ import dmangos.world.core.map : Map, MapObject;
 import dmangos.world.character : Character;
 import dmangos.world.data.worlddata : PoolMember;
 import dmangos.world.core.context : WorldContext;
+import dmangos.world.core.map : GameObjectOnMap;
 
 /// See the module documentation.
 final class RegionRecoverer
@@ -563,7 +564,7 @@ final class RegionRecoverer
 
     package(dmangos.world) void checkpointOutdoorScriptObject(Map map, GameObject go, bool immediate = false)
     {
-        const expires = context.scriptedGameObjects.get(imported!"dmangos.world.core.map".GameObjectOnMap(map, go.guid), 0L);
+        const expires = context.scriptedGameObjects.get(GameObjectOnMap(map, go.guid), 0L);
         const state = outdoorObjectCheckpoint(map, go, expires);
         if (state.actor)
             saveOutdoorScriptActor(state, immediate);
@@ -655,7 +656,7 @@ final class RegionRecoverer
                         }
                         else if (object.lootState == GoLootState.ready)
                         {
-                            if (imported!"dmangos.world.core.map".GameObjectOnMap(where, object.guid) in context.scriptedGameObjects)
+                            if (GameObjectOnMap(where, object.guid) in context.scriptedGameObjects)
                                 checkpointOutdoorScriptObject(where, object);
                             else
                             {

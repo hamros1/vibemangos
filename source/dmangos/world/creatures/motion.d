@@ -36,6 +36,8 @@ import dmangos.world.objects.movement : MovementFlags, MoveType, Position;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.protocol.movement : monsterMove, monsterStop;
 import dmangos.world.objects.spline;
+import dmangos.protocol.chat : ServerEmote;
+import dmangos.protocol.packet : Packet;
 
 /// The kinds of movement, as far as the database uses them.
 enum MotionType : uint
@@ -174,7 +176,7 @@ interface MotionWorld
     void sendToObservers(ulong guid, Opcode opcode, const(ubyte)[] body_);
 
     /// ditto, a packet of `dmangos.protocol`
-    void sendToObservers(ulong guid, const imported!"dmangos.protocol.packet".Packet packet);
+    void sendToObservers(ulong guid, const Packet packet);
 
     /// Sends changes in a creature's public fields to those who can see it.
     void flushCreature(Creature creature);
@@ -550,7 +552,7 @@ private:
         }
         if (node.emote)
         {
-            world.sendToObservers(creature.guid, imported!"dmangos.protocol.packet".packet(imported!"dmangos.protocol.chat".ServerEmote(node.emote, creature.guid)));
+            world.sendToObservers(creature.guid, imported!"dmangos.protocol.packet".packet(ServerEmote(node.emote, creature.guid)));
         }
         if (node.scriptId)
             world.waypointScript(creature, node.scriptId);
@@ -1334,7 +1336,7 @@ version (unittest)
             return true;
         }
         void sendToObservers(ulong, Opcode opcode, const(ubyte)[] body_) { sent ~= opcode; bodies ~= body_; }
-        void sendToObservers(ulong guid, const imported!"dmangos.protocol.packet".Packet packet) { sendToObservers(guid, packet.opcode, packet.body_); }
+        void sendToObservers(ulong guid, const Packet packet) { sendToObservers(guid, packet.opcode, packet.body_); }
         void flushCreature(Creature creature) {}
         ref Random random() { return rng; }
         uint[] scripts;

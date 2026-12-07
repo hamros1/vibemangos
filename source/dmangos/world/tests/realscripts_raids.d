@@ -14,6 +14,9 @@
 module dmangos.world.tests.realscripts_raids;
 
 import std.typecons : Flag, No, Yes;
+import dmangos.world.creatures.creature : TempSpawnType;
+import dmangos.world.creatures.npchandlers : NpcFlag;
+import dmangos.world.data.worlddata : WorldData;
 
 version (unittest):
 
@@ -125,11 +128,11 @@ Position spawnOf(uint map, uint entry)
 }
 
 /// The world data the real-data tests run on.
-const(imported!"dmangos.world.data.worlddata".WorldData) realData()
+const(WorldData) realData()
 {
     import dmangos.world.tests.realspelltests : RealWorld;
 
-    static imported!"std.typecons".Rebindable!(const(imported!"dmangos.world.data.worlddata".WorldData)) cached;
+    static imported!"std.typecons".Rebindable!(const(WorldData)) cached;
     if (cached is null)
         cached = RealWorld.make().context.worldData;
     return cached;
@@ -1153,7 +1156,7 @@ unittest
 {
     if (!haveRealData())
         return;
-    enum : uint { andorovEntry = 15471, rajaxxEntry = 15341, gossipFlag = 1, vendorFlag = imported!"dmangos.world.creatures.npchandlers".NpcFlag.vendor }
+    enum : uint { andorovEntry = 15471, rajaxxEntry = 15341, gossipFlag = 1, vendorFlag = NpcFlag.vendor }
     static immutable uint[9] armies = [15385, 15388, 15386, 15390, 15389, 15392, 15391, 15387, 15344];
     auto s = new Scene(509, Position(-8822, 1630, 21), [classWarrior, classMage]);
     s.run(1.seconds);
@@ -1212,7 +1215,7 @@ unittest
     import dmangos.scripting.api : EncounterState;
     import dmangos.content.ruinsofahnqiraj;
 
-    enum uint gossipFlag = 1, vendorFlag = imported!"dmangos.world.creatures.npchandlers".NpcFlag.vendor;
+    enum uint gossipFlag = 1, vendorFlag = NpcFlag.vendor;
     static immutable uint[9] armies = [15385, 15388, 15386, 15390, 15389, 15392, 15391, 15387, 15344];
     const fightsAt = Position(-8940.45f, 1550.69f, 21.616f); // where Andorov fights the army
     auto s = new Scene(509, Position(-8822, 1630, 21), [classWarrior, classMage], cluster: true);
@@ -4253,7 +4256,7 @@ unittest
     {
         Creature[] called;
         foreach (c; s.all(npcBatRider))
-            if (c.summon.type != imported!"dmangos.world.creatures.creature".TempSpawnType.none)
+            if (c.summon.type != TempSpawnType.none)
                 called ~= c;
         return called;
     }

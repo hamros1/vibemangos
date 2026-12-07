@@ -16,6 +16,11 @@ import std.typecons : Flag, No, Yes;
 import dmangos.protocol.spell : ClientLearnTalent;
 
 import dmangos.world.core.money : Copper;
+import dmangos.clientversion : isWotlk;
+import dmangos.protocol.spell : ClientLearnPreviewTalents, ClientRemoveGlyph, talentWipeConfirm;
+import dmangos.world.character.talentgroups : TalentGroups;
+import dmangos.world.data.clientdata : ClientData;
+import dmangos.world.objects.updatefields : shapeshiftFormByte, shapeshiftFormField;
 
 /// See the module documentation.
 final class Talents
@@ -118,22 +123,22 @@ package(dmangos.world):
         me.flushPlayerChanges();
         info!"%s: '%s' learned talent %s rank %s (spell %s)"(me.remoteAddress, me.state.name, request.talentId,
             request.rank + 1, spellId);
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             sendTalentsInfo();
     }
 
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     {
         /// 3.3.5a's talent frame, learned from its preview: each rank in turn, as `CMSG_LEARN_TALENT`'s.
         @Handles(Opcode.CMSG_LEARN_PREVIEW_TALENTS, WorldState.inWorld)
-        void handleLearnPreviewTalents(const imported!"dmangos.protocol.spell".ClientLearnPreviewTalents request)
+        void handleLearnPreviewTalents(const ClientLearnPreviewTalents request)
         {
             foreach (t; request.talents)
                 handleLearnTalent(t);
             sendTalentsInfo(); // (also when none was learned: the frame drops its preview)
         }
 
-        mixin imported!"dmangos.world.character.talentgroups".TalentGroups;
+        mixin TalentGroups;
 
         /// `SMSG_TALENTS_INFO`: the highest rank known of each talent, and the points left (and the other talent
         /// group's, `TalentGroups`).
@@ -176,7 +181,7 @@ package(dmangos.world):
 
         /// 3.3.5a: the player takes the glyph out of `slot` (`CMSG_REMOVE_GLYPH`).
         @Handles(Opcode.CMSG_REMOVE_GLYPH, WorldState.inWorld)
-        void handleRemoveGlyph(const imported!"dmangos.protocol.spell".ClientRemoveGlyph request)
+        void handleRemoveGlyph(const ClientRemoveGlyph request)
         {
             const slot = request.slot;
             if (slot < 6 && me.state.values.get!PLAYER_FIELD_GLYPHS_1(slot))
@@ -217,7 +222,7 @@ package(dmangos.world):
                     }
         me.state.values.set!PLAYER_CHARACTER_POINTS1(me.state.talentPointsEarned(me.state.level, env.worldData));
         me.flushPlayerChanges();
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             sendTalentsInfo();
     }
 
@@ -273,7 +278,7 @@ package(dmangos.world):
 
         void refuse()
         {
-            me.deliver(imported!"dmangos.protocol.spell".talentWipeConfirm(0, 0));
+            me.deliver(talentWipeConfirm(0, 0));
         }
 
         auto trainer = me.npcs.interactable(request.guid, NpcFlag.trainer);
@@ -305,7 +310,7 @@ package(dmangos.world):
     /// The trainer's "unlearn talents" option: the price, for the client to ask the player.
     package(dmangos.world) void offerTalentWipe(ulong trainer)
     {
-        me.deliver(imported!"dmangos.protocol.spell".talentWipeConfirm(trainer, talentResetCost()));
+        me.deliver(talentWipeConfirm(trainer, talentResetCost()));
     }
 
     /// A passive spell's aura effects on the player for good (no slot, never ending).
@@ -452,7 +457,7 @@ package(dmangos.world):
         import dmangos.world.objects.updatefields : UNIT_FIELD_BYTES_1;
 
         enum uint applyAura = 6;
-        const form = me.state.values.getByte!(imported!"dmangos.world.objects.updatefields".shapeshiftFormField)(imported!"dmangos.world.objects.updatefields".shapeshiftFormByte);
+        const form = me.state.values.getByte!(shapeshiftFormField)(shapeshiftFormByte);
         void set(const(SpellInfo)* spell, bool wanted, int[3] values)
         {
             auto on = me.state.auras.find(spell.id);
@@ -688,7 +693,7 @@ unittest
 
 /// 3.3.5a: the highest rank `who` knows of each talent (its own, or another's to inspect), as `TalentRank`s of
 /// `dmangos.protocol.spell` (`auto`: that module may be mid-import here).
-auto talentRanks(const imported!"dmangos.world.data.clientdata".ClientData client,
+auto talentRanks(const ClientData client,
     const imported!"dmangos.world.character.player".PlayerState who)
 {
     import dmangos.protocol.spell : TalentRank;
@@ -710,7 +715,7 @@ auto talentRanks(const imported!"dmangos.world.data.clientdata".ClientData clien
 ushort[6] glyphsOf(const imported!"dmangos.world.character.player".PlayerState who)
 {
     ushort[6] glyphs;
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     {
         import dmangos.world.objects.updatefields : PLAYER_FIELD_GLYPHS_1;
 
@@ -726,14 +731,14 @@ ushort[6] glyphsOf(const imported!"dmangos.world.character.player".PlayerState w
  * `Spell::CheckCast`, `EffectApplyGlyph`); `ok` if it may (and for a spell that is no glyph).
  */
 auto glyphRefusal(
-    const imported!"dmangos.world.data.clientdata".ClientData client,
+    const ClientData client,
     const imported!"dmangos.world.character.player".PlayerState who, const(imported!"dmangos.world.spells".SpellInfo)* spell,
     uint slot)
 {
     import dmangos.world.spells.casting : SpellCastResult;
     import dmangos.world.spells.ids : SpellEffect;
 
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     {
         import dmangos.world.objects.updatefields : PLAYER_FIELD_GLYPH_SLOTS_1, PLAYER_FIELD_GLYPHS_1,
             PLAYER_GLYPHS_ENABLED;

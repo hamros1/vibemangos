@@ -10,11 +10,12 @@ import dmangos.world.objects.movement : Position;
 import dmangos.world.core.grid : cellKeyAt;
 import dmangos.world.core.map : Map;
 import dmangos.world.core.context : WorldContext;
+import dmangos.world.core.idsource : IdSource;
 
 /// See the module documentation.
 final class SpawnEditor
 {
-    private imported!"dmangos.world.core.idsource".IdSource ids; /// the world context's role (docs/ARCHITECTURE.md, "Dependencies")
+    private IdSource ids; /// the world context's role (docs/ARCHITECTURE.md, "Dependencies")
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 

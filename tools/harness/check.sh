@@ -83,6 +83,8 @@ stage "Update fields read raw by their constant, against tools/harness/fields-us
 python3 "$REPO/tools/harness/fields-lint.py" || { echo "FAIL: raw update-field uses changed (docs/ROADMAP.md, \"Names that say what they are\")"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 stage "Bare true/false arguments, against tools/harness/bools-uses.txt"
 python3 "$REPO/tools/harness/bools-lint.py" || { echo "FAIL: bare bool arguments changed (docs/ROADMAP.md, readability step 4)"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
+stage "Inline imports (imported!), against tools/harness/imported-uses.txt"
+python3 "$REPO/tools/harness/imported-lint.py" || { echo "FAIL: inline imports changed (docs/ROADMAP.md, \"Names that say what they are\")"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 stage "no server opcode sent outside dmangos.protocol; its writers against tools/harness/protocol-uses.txt"
 python3 "$REPO/tools/harness/protocol-lint.py" || { echo "FAIL: the packets built outside dmangos.protocol changed (docs/PROTOCOL.md, \"The packet rule\")"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 stage "functions over 120 lines, against tools/harness/length-uses.txt"

@@ -21,6 +21,10 @@ import dmangos.protocol.auction : ClientAuctionListBidderItems, ClientAuctionLis
 import dmangos.world.core.money : Copper;
 import dmangos.world.character.inventory : ItemRecord;
 import dmangos.world.social.auctionhouse : AuctionRecord;
+import dmangos.clientversion : isWotlk;
+import dmangos.protocol.auction : AuctionList, auctionCommandResult, auctionHello, auctionListResult, ownerNotification, removedNotification;
+import dmangos.world.social.group : GroupDirectory;
+import dmangos.world.social.postoffice : PostOffice;
 
 /// See the module documentation.
 final class Auctioneer
@@ -34,14 +38,14 @@ final class Auctioneer
 
     private WorldEnvironment env;
 
-    private imported!"dmangos.world.social.postoffice".PostOffice postOffice;
+    private PostOffice postOffice;
 
-    private imported!"dmangos.world.social.group".GroupDirectory directory;
+    private GroupDirectory directory;
 
     private uint delegate() nextMailId;
 
     ///
-    this(Character me, WorldEnvironment env, imported!"dmangos.world.social.postoffice".PostOffice postOffice, imported!"dmangos.world.social.group".GroupDirectory directory, uint delegate() nextMailId)
+    this(Character me, WorldEnvironment env, PostOffice postOffice, GroupDirectory directory, uint delegate() nextMailId)
     {
         this.me = me;
         this.env = env;
@@ -90,7 +94,7 @@ final class Auctioneer
     void sendAuctionResult(uint id, AuctionAction action, AuctionError error, uint inventoryError = 0,
         const(AuctionRecord)* auction = null)
     {
-        me.deliver(imported!"dmangos.protocol.auction".auctionCommandResult(id, action, error, inventoryError, auction));
+        me.deliver(auctionCommandResult(id, action, error, inventoryError, auction));
     }
 
     /// The player talks to an auctioneer: the auction window, with its house.
@@ -106,7 +110,7 @@ final class Auctioneer
         const house = auctionHouseOf(guid);
         if (house is null)
             return;
-        me.deliver(imported!"dmangos.protocol.auction".auctionHello(guid, house.houseId));
+        me.deliver(auctionHello(guid, house.houseId));
     }
 
     /// The player puts an item up for auction.
@@ -137,7 +141,7 @@ final class Auctioneer
         // 3.3.5a: one auction of the counts asked of each stack listed (the client's "stack size" and "number of
         // stacks": one message a stack sold, gathered from as many as it takes; TrinityCore 3.3.5
         // `HandleAuctionSellItem`)
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
         {
             const total = stacksOffered(request, item.entry);
             if (!total || total > (proto.stackable ? proto.stackable : 1)) // (one stack goes up: no more than it holds)
@@ -171,7 +175,7 @@ final class Auctioneer
     /// once; 0 if one is not.
     private uint stacksOffered(const ref ClientAuctionSellItem request, uint entry)
     {
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
         {
             uint total;
             foreach (k, ref stack; request.stacks)
@@ -192,11 +196,11 @@ final class Auctioneer
     }
 
     /// 3.3.5a: a new stack of `total` like `first`, its counts taken off the stacks of `request`: what goes up.
-    private imported!"dmangos.world.character.inventory".ItemRecord takeStacks(const ref ClientAuctionSellItem request,
+    private ItemRecord takeStacks(const ref ClientAuctionSellItem request,
         imported!"dmangos.world.character.inventory".Item first, uint total)
     {
         auto copy = me.state.inventory.cloneOf(first, total);
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             foreach (ref stack; request.stacks)
                 if (auto item = me.trading.itemByGuid(stack.itemGuid))
                 {
@@ -285,7 +289,7 @@ final class Auctioneer
         if (a.bidder)
         {
             // The bidder is told, and gets the bid back by mail.
-            directory.deliverTo(a.bidder, imported!"dmangos.protocol.auction".removedNotification(a));
+            directory.deliverTo(a.bidder, removedNotification(a));
             postOffice.auctionMail(a.bidder, a, AuctionMail.cancelledToBidder, a.bid, false);
         }
         me.state.pay(cut);
@@ -295,14 +299,14 @@ final class Auctioneer
     }
 
     /// The auctions' lines from `listFrom` on (50 at most): the count shown, the lines, and the total.
-    void sendAuctionList(imported!"dmangos.protocol.auction".AuctionList list, const(AuctionRecord)[] auctions,
+    void sendAuctionList(AuctionList list, const(AuctionRecord)[] auctions,
         uint listFrom)
     {
         const(AuctionRecord)[] shown;
         foreach (i, ref a; auctions)
             if (i >= listFrom && shown.length < auctionPageSize)
                 shown ~= a;
-        me.deliver(imported!"dmangos.protocol.auction".auctionListResult(list, shown, cast(uint) auctions.length, env.unixTime));
+        me.deliver(auctionListResult(list, shown, cast(uint) auctions.length, env.unixTime));
     }
 
     /// The list of the player's own auctions.
@@ -317,7 +321,7 @@ final class Auctioneer
         foreach (ref a; linkedAuctions(house.houseId))
             if (a.owner == me.state.lowGuid)
                 mine ~= a;
-        sendAuctionList(imported!"dmangos.protocol.auction".AuctionList.owner, mine, listFrom);
+        sendAuctionList(AuctionList.owner, mine, listFrom);
     }
 
     /// The auctions this player bid on (the outbid ones asked for first).
@@ -345,7 +349,7 @@ final class Auctioneer
                 shown ~= a;
             ++total;
         }
-        me.deliver(imported!"dmangos.protocol.auction".auctionListResult(imported!"dmangos.protocol.auction".AuctionList.bidder, shown, total, env.unixTime));
+        me.deliver(auctionListResult(AuctionList.bidder, shown, total, env.unixTime));
     }
 
     /// The search.
@@ -382,7 +386,7 @@ final class Auctioneer
                 continue;
             found ~= a;
         }
-        sendAuctionList(imported!"dmangos.protocol.auction".AuctionList.search, found, listFrom);
+        sendAuctionList(AuctionList.search, found, listFrom);
     }
 }
 
@@ -406,10 +410,10 @@ package AuctionRecord auctionListing(uint id, uint house, uint owner, const ref 
 }
 
 /// The seller sees an ordinary bid from a player or from the auction bot.
-package void announceAuctionBid(imported!"dmangos.world.social.group".GroupDirectory directory,
+package void announceAuctionBid(GroupDirectory directory,
     const ref AuctionRecord auction)
 {
-    directory.deliverTo(auction.owner, imported!"dmangos.protocol.auction".ownerNotification(auction, false));
+    directory.deliverTo(auction.owner, ownerNotification(auction, false));
 }
 
 // ---------------------------------------------------------------------------

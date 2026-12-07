@@ -12,11 +12,12 @@ import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.spells.auras : Aura, AuraType;
 import dmangos.world.combat : MeleeDamage;
 import dmangos.world.character.environment : EnvironmentalDamage;
+import dmangos.clientversion : isTbc, isWotlk;
 
 /// A damage line's school as the client reads it: 1.12 its index, 2.4.3 its mask (CMaNGOS-tbc and OregonCore).
 uint schoolOnWire(uint school) pure nothrow @nogc @safe
 {
-    return imported!"dmangos.clientversion".isTbc ? 1u << school : school;
+    return isTbc ? 1u << school : school;
 }
 
 /**
@@ -55,7 +56,7 @@ unittest
 /// `SMSG_ATTACKERSTATEUPDATE`: one damage line, no debug block.
 Packet attackerStateUpdate(const ref MeleeDamage d)
 {
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         return wotlkAttackerStateUpdate(d);
     else
         return classicAttackerStateUpdate(d);
@@ -160,10 +161,10 @@ Packet damageShieldLog(ulong victim, ulong attacker, uint damage, uint school, u
     ByteWriter w;
     w.put(victim);
     w.put(attacker);
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         w.put(spell); // 2.4.3: the shield's spell (CMaNGOS-tbc and OregonCore)
     w.put(damage);
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         w.put(0u); // overkill, none told
     w.put(schoolOnWire(school));
     return Packet(Opcode.SMSG_SPELLDAMAGESHIELD, w.data);
@@ -211,7 +212,7 @@ Packet dispelLog(ulong target, ulong caster, const(uint)[] spells, uint dispelli
     ByteWriter w;
     w.putPackedGuid(target);
     w.putPackedGuid(caster);
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
     {
         w.put(dispelling);
         w.put(ubyte(0));
@@ -220,7 +221,7 @@ Packet dispelLog(ulong target, ulong caster, const(uint)[] spells, uint dispelli
     foreach (spell; spells)
     {
         w.put(spell);
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             w.put(ubyte(0));
     }
     return Packet(Opcode.SMSG_SPELLDISPELLOG, w.data);
@@ -244,17 +245,17 @@ Packet periodicAuraLog(ulong target, const Aura aura, size_t i, uint amount, uin
     {
     case AuraType.periodicDamage, AuraType.periodicDamagePercent: // (89 read as damage: the 3.3.5a client's
         w.put(amount);                                           // `HandlePeriodicAuraLog`, baaronz/decomp)
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             w.put(0u); // overkill, none told
         w.put(schoolOnWire(aura.spell.casting.school));
         w.put(absorbed);
         w.put(0);
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             w.put(ubyte(0)); // not critical
         break;
     case AuraType.periodicHeal, AuraType.obsModHealth:
         w.put(amount);
-        static if (imported!"dmangos.clientversion".isWotlk) // overhealing, absorbed; not critical
+        static if (isWotlk) // overhealing, absorbed; not critical
         {
             w.put(0u);
             w.put(0u);

@@ -41,6 +41,7 @@ import dmangos.bytes : ByteWriter;
 import dmangos.world.objects.movement : MovementInfo;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.core.terrain : LiquidData, LiquidStatus;
+import dmangos.protocol.environment : startMirrorTimer, stopMirrorTimer;
 
 /// Where a player is relative to liquids (CMaNGOS `EnvironmentFlags`).
 enum EnvironmentFlags : uint
@@ -836,14 +837,14 @@ final class Surroundings
             case MirrorTimerStatus.unchanged:
                 break;
             case MirrorTimerStatus.fullUpdate:
-                me.deliver(imported!"dmangos.protocol.environment".startMirrorTimer(timer));
+                me.deliver(startMirrorTimer(timer));
                 break;
             case MirrorTimerStatus.statusUpdate:
                 // A pause is sent as a whole start too: the client's own pause handler is broken (CMaNGOS).
                 if (timer.active)
-                    me.deliver(imported!"dmangos.protocol.environment".startMirrorTimer(timer));
+                    me.deliver(startMirrorTimer(timer));
                 else
-                    me.deliver(imported!"dmangos.protocol.environment".stopMirrorTimer(timer.type));
+                    me.deliver(stopMirrorTimer(timer.type));
                 break;
             }
         }

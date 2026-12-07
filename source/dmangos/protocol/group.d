@@ -19,6 +19,7 @@ import dmangos.world.social.group : GroupUpdate, MemberStatus, targetIconCount;
 import dmangos.world.social.meetingstone : JoinFailure, QueueStatus;
 import dmangos.world.character.player : PlayerState;
 import dmangos.world.objects.updatefields;
+import dmangos.clientversion : isTbc, isWotlk;
 
 // ---------------------------------------------------------------------------
 // Groups
@@ -53,7 +54,7 @@ struct ServerPartyCommandResult
     PartyOperation operation;
     @CString string member;
     PartyResult result;
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         uint cooldown; /// a dungeon finder's
 }
 
@@ -67,10 +68,10 @@ struct ClientGroupName
 struct ServerGroupInvite
 {
     mixin ServerPacket!(Opcode.SMSG_GROUP_INVITE);
-    static if (imported!"dmangos.clientversion".isWotlk) // (the client's `Packet_SMSG_GROUP_INVITE`)
+    static if (isWotlk) // (the client's `Packet_SMSG_GROUP_INVITE`)
         ubyte canAccept = 1;
     @CString string inviter;
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     {
         uint dungeonType;
         ubyte dungeons; /// how many follow
@@ -174,9 +175,8 @@ struct ServerRandomRoll
     ulong guid;
 }
 
-private enum isTbc = imported!"dmangos.clientversion".isTbc;
 // 3.3.5a's health (and a pet's) is four bytes (decomp `Packet_HandlePartyMemberStats`), 1.12's and 2.4.3's two.
-private alias HealthWord = imported!"std.traits".Select!(imported!"dmangos.clientversion".isWotlk, uint, ushort);
+private alias HealthWord = imported!"std.traits".Select!(isWotlk, uint, ushort);
 // 2.4.3: the status is two bytes, an aura mask eight (with a flags byte after each aura's id).
 static if (isTbc)
 {
@@ -259,7 +259,7 @@ Packet partyMemberStats(const PlayerState player, uint mask, ubyte status)
 Packet partyMemberStatsFull(ulong guid, const PlayerState player, ubyte status)
 {
     ByteWriter w;
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         w.put(ubyte(0)); // 3.3.5a: whether it is for the arena frames (the client's `Packet_HandlePartyMemberStats`)
     w.putPackedGuid(guid);
     if (player is null)
@@ -331,7 +331,7 @@ private uint nextGroupListSequence() @safe
 /// `SMSG_GROUP_LIST`: the group as one member sees it (everyone but itself).
 Packet groupList(const ref GroupListView v)
 {
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         return wotlkGroupList(v);
     else
         return classicGroupList(v);
@@ -420,7 +420,7 @@ private Packet classicGroupList(const ref GroupListView v)
 /// `SMSG_GROUP_LIST` of no group: the client's group frame empties.
 Packet emptyGroupList()
 {
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     {
         // 3.3.5a's: a kind of 0x10, no sub-group, flags or roles, no group, an update number, no members, no leader
         // (TrinityCore 3.3.5 `Group::RemoveMember`)
@@ -464,7 +464,7 @@ Packet raidTargetUpdate(ubyte icon, ulong target, ulong setter = 0)
 {
     ByteWriter w;
     w.put(ubyte(0)); // one change
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         w.put(setter); // 3.3.5a: who set it; without it the client reads past the end and hangs in its loop
                        // (`Packet_MSG_RAID_TARGET_UPDATE`, baaronz/decomp)
     w.put(icon);
@@ -490,7 +490,7 @@ Packet raidTargetList(const ulong[targetIconCount] icons)
 Packet raidReadyCheck(ulong asker = 0)
 {
     // 2.4.3 names who asks (CMaNGOS-tbc `HandleRaidReadyCheckOpcode`)
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
     {
         ByteWriter w;
         w.put(asker);
@@ -506,7 +506,7 @@ Packet raidReadyCheckAnswer(ulong member, ubyte state)
     ByteWriter w;
     w.put(member);
     w.put(state);
-    return Packet(imported!"dmangos.clientversion".isTbc ? Opcode.MSG_RAID_READY_CHECK_CONFIRM : Opcode.MSG_RAID_READY_CHECK, w.data);
+    return Packet(isTbc ? Opcode.MSG_RAID_READY_CHECK_CONFIRM : Opcode.MSG_RAID_READY_CHECK, w.data);
 }
 
 /// ditto: 2.4.3's leader's client ends the check, and the group is told

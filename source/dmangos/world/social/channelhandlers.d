@@ -5,6 +5,9 @@
  */
 module dmangos.world.social.channelhandlers;
 
+import dmangos.clientversion : isTbc;
+import dmangos.protocol.channel : ClientJoinChannel, ClientLeaveChannel, channelNotify;
+
 /// See the module documentation.
 final class Channels
 {
@@ -45,13 +48,13 @@ package(dmangos.world):
             channel = channel[0 .. 128];
         if (password.length > 128)
         {
-            me.deliver(imported!"dmangos.protocol.channel".channelNotify(ChatNotify.wrongPassword, channel));
+            me.deliver(channelNotify(ChatNotify.wrongPassword, channel));
             return false;
         }
         // Chat links and colours ('|') are for game masters.
         if (!me.isStaff && channel.canFind('|'))
         {
-            me.deliver(imported!"dmangos.protocol.channel".channelNotify(ChatNotify.invalidName, channel));
+            me.deliver(channelNotify(ChatNotify.invalidName, channel));
             return false;
         }
         return true;
@@ -64,7 +67,7 @@ package(dmangos.world):
     }
 
     @Handles(Opcode.CMSG_JOIN_CHANNEL, WorldState.inWorld)
-    void handleJoinChannel(const imported!"dmangos.protocol.channel".ClientJoinChannel request)
+    void handleJoinChannel(const ClientJoinChannel request)
     {
         string name = request.channel;
         if (name.length == 0 || !checkChannelName(name, request.password))
@@ -77,7 +80,7 @@ package(dmangos.world):
     }
 
     @Handles(Opcode.CMSG_LEAVE_CHANNEL, WorldState.inWorld)
-    void handleLeaveChannel(const imported!"dmangos.protocol.channel".ClientLeaveChannel request)
+    void handleLeaveChannel(const ClientLeaveChannel request)
     {
         if (request.channel.length)
             channelCommand(ChannelOp.leave, request.channel);
@@ -101,7 +104,7 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_GET_CHANNEL_MEMBER_COUNT, WorldState.inWorld)
     void handleGetChannelMemberCount(const ClientChannelName request)
     {
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             if (request.channel.length)
                 channelCommand(ChannelOp.memberCount, request.channel);
     }

@@ -12,6 +12,8 @@
  */
 module dmangos.world.social.channelservice;
 
+import dmangos.protocol.packet : Packet;
+
 public import dmangos.cluster.protocol : ChannelOp; // a cluster message's field
 
 import dmangos.cluster.protocol : ChannelCommand;
@@ -400,7 +402,7 @@ private final class Member : ChannelMember
             context.cluster.deliverRemote(node, guid_, cast(ushort) opcode, body_);
     }
 
-    void deliver(const imported!"dmangos.protocol.packet".Packet packet) { deliver(packet.opcode, packet.body_); }
+    void deliver(const Packet packet) { deliver(packet.opcode, packet.body_); }
 }
 
 // ---------------------------------------------------------------------------

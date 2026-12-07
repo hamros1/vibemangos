@@ -17,6 +17,8 @@ import dmangos.world.objects.movement : Position;
 import dmangos.world.spells.casting : SpellTargets;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.combat.unit : UnitRef;
+import dmangos.bytes : ByteReader;
+import dmangos.world.core.map : Map;
 
 /// Persistent effects that strike directly on each area tick.
 bool damagingGroundEffect(const ref SpellInfo spell, size_t effect)
@@ -149,7 +151,7 @@ package(dmangos.world) void writeGroundAreas(const(PersistentArea)[] areas, ref 
 }
 
 /// Remove the old caster's objects while their effects continue under the new owner.
-package(dmangos.world) void detachGroundAreas(imported!"dmangos.world.core.map".Map map, ref PersistentArea[] areas)
+package(dmangos.world) void detachGroundAreas(Map map, ref PersistentArea[] areas)
 {
     foreach (ref area; areas)
         map.removeObject(area.spot.guid);
@@ -157,7 +159,7 @@ package(dmangos.world) void detachGroundAreas(imported!"dmangos.world.core.map".
 }
 
 /// Recreate ground objects with their original GUID, duration and next tick time.
-package(dmangos.world) PersistentArea[] readGroundAreas(ref Caster caster, ref imported!"dmangos.bytes".ByteReader reader,
+package(dmangos.world) PersistentArea[] readGroundAreas(ref Caster caster, ref ByteReader reader,
     int elapsed = 0)
 {
     import dmangos.serialization : deserialize;

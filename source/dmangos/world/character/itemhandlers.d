@@ -17,6 +17,14 @@ import std.typecons : Flag, No, Yes;
 
 
 import dmangos.world.core.money : Copper;
+import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.protocol.item : ClientEquipmentSetDelete, ClientEquipmentSetSave, ClientEquipmentSetUse, ServerEquipmentSetSaved, ServerEquipmentSetUseResult, ServerItemRefundInfo;
+import dmangos.protocol.packet : ClientGuid;
+import dmangos.world.character.store : ItemRefundRecord;
+import dmangos.world.combat.honor : Honor;
+import dmangos.world.data.clientdata : ItemExtendedCostEntry;
+import dmangos.world.data.database : MailItem;
+import dmangos.world.social.guildbank : GuildBanking;
 
 /// See the module documentation.
 final class Bags
@@ -34,12 +42,12 @@ final class Bags
     private ClusterHooks cluster;
     private WorldContext context;
     private WorldEnvironment env;
-    private imported!"dmangos.world.combat.honor".Honor honor; /// 2.4.3's currencies, for extended costs
-    private imported!"dmangos.world.social.guildbank".GuildBanking guildBank; /// 2.4.3's repairs from it
+    private Honor honor; /// 2.4.3's currencies, for extended costs
+    private GuildBanking guildBank; /// 2.4.3's repairs from it
 
     ///
     this(Character me, ClusterHooks cluster, WorldContext context, WorldEnvironment env,
-        imported!"dmangos.world.combat.honor".Honor honor, imported!"dmangos.world.social.guildbank".GuildBanking guildBank)
+        Honor honor, GuildBanking guildBank)
     {
         this.guildBank = guildBank;
         this.me = me;
@@ -114,7 +122,7 @@ package(dmangos.world):
         auto pushed = ServerItemPushResult(me.state.guid, received, created, showInChat, item.bagSlot,
             item.count == count ? item.slot : uint.max, item.entry, 0,
             cast(int) item.values[ITEM_FIELD_RANDOM_PROPERTIES_ID], count);
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             pushed.countHeld = me.state.inventory.count(item.entry);
         me.send(pushed);
     }
@@ -143,7 +151,7 @@ package(dmangos.world):
             mail.receiver = me.state.lowGuid;
             mail.subject = env.worldData.serverStrings.get(stringNotEquipped, "");
             mail.checked = mailCopied;
-            mail.items ~= imported!"dmangos.world.data.database".MailItem(record.guid, record.entry);
+            mail.items ~= MailItem(record.guid, record.entry);
             context.postOffice.postMail(mail, 0);
             info!"%s: '%s' had no room for item %s (guid %s); it was mailed"(me.remoteAddress, me.state.name,
                 record.entry, record.guid);
@@ -384,7 +392,7 @@ package(dmangos.world):
         me.flushInventory();
     }
 
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     {
         /// 3.3.5a: the equipment manager's list, at login (`SMSG_EQUIPMENT_SET_LIST`).
         package(dmangos.world) void sendEquipmentSets()
@@ -407,7 +415,7 @@ package(dmangos.world):
         /// 3.3.5a: a set saved, new or changed: kept at its index, its guid sent back (TrinityCore 3.3.5
         /// `HandleEquipmentSetSave`: ten sets, a name; the cores' checks).
         @Handles(Opcode.CMSG_EQUIPMENT_SET_SAVE, WorldState.inWorld)
-        void handleEquipmentSetSave(const imported!"dmangos.protocol.item".ClientEquipmentSetSave request)
+        void handleEquipmentSetSave(const ClientEquipmentSetSave request)
         {
             import dmangos.world.character.store : EquipmentSetRecord;
 
@@ -428,12 +436,12 @@ package(dmangos.world):
                 record.items[slot] = guid == 1 ? 1 : worn !is null && worn.fullGuid == guid ? guid : 0;
             }
             env.worldDatabase.saveEquipmentSet(me.state.lowGuid, record);
-            me.send(imported!"dmangos.protocol.item".ServerEquipmentSetSaved(set.index, equipmentSetGuid(set.index)));
+            me.send(ServerEquipmentSetSaved(set.index, equipmentSetGuid(set.index)));
         }
 
         /// 3.3.5a: a set deleted.
         @Handles(Opcode.CMSG_DELETEEQUIPMENT_SET, WorldState.inWorld)
-        void handleEquipmentSetDelete(const imported!"dmangos.protocol.item".ClientEquipmentSetDelete request)
+        void handleEquipmentSetDelete(const ClientEquipmentSetDelete request)
         {
             const index = cast(uint)(request.guid & 0xFFFF_FFFF) - 1;
             if (request.guid >> 32 != me.state.lowGuid || index >= 10)
@@ -448,7 +456,7 @@ package(dmangos.world):
          * 3.3.5 `HandleEquipmentSetUse`).
          */
         @Handles(Opcode.CMSG_EQUIPMENT_SET_USE, WorldState.inWorld)
-        void handleEquipmentSetUse(const imported!"dmangos.protocol.item".ClientEquipmentSetUse request)
+        void handleEquipmentSetUse(const ClientEquipmentSetUse request)
         {
             enum ubyte bagsFull = 4;
             ubyte result;
@@ -484,7 +492,7 @@ package(dmangos.world):
                 me.inventory.store(dest, worn);
             }
             me.flushInventory();
-            me.send(imported!"dmangos.protocol.item".ServerEquipmentSetUseResult(result));
+            me.send(ServerEquipmentSetUseResult(result));
         }
     }
 
@@ -679,7 +687,7 @@ package(dmangos.world):
     }
 
     /// 2.4.3: why the player cannot pay `cost` for `count` (`InventoryResult.ok`: it can).
-    private InventoryResult extendedCostRefusal(const ref imported!"dmangos.world.data.clientdata".ItemExtendedCostEntry cost,
+    private InventoryResult extendedCostRefusal(const ref ItemExtendedCostEntry cost,
         uint count)
     {
         if (cost.honor * count > honor.honorCurrency)
@@ -689,7 +697,7 @@ package(dmangos.world):
         foreach (k; 0 .. 5)
             if (cost.items[k] && me.state.inventory.count(cost.items[k]) < cost.counts[k] * count)
                 return InventoryResult.vendorMissingTurnins;
-        static if (imported!"dmangos.clientversion".isWotlk) // (3.3.5a: the teams of its bracket and above)
+        static if (isWotlk) // (3.3.5a: the teams of its bracket and above)
             const fromSlot = cost.arenaSlot;
         else
             const fromSlot = 0;
@@ -702,7 +710,7 @@ package(dmangos.world):
     /// from its team fields.
     private uint bestPersonalRating(uint fromSlot = 0)
     {
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
         {
             import dmangos.world.objects.updatefields : PLAYER_FIELD_ARENA_TEAM_INFO_1_1;
             import dmangos.world.social.arenateam : ArenaTeamInfo, arenaTeamInfoFields;
@@ -723,7 +731,7 @@ package(dmangos.world):
     }
 
     /// 2.4.3: `cost` paid for `count`: the honor, the arena points and the items taken.
-    private void payExtendedCost(const ref imported!"dmangos.world.data.clientdata".ItemExtendedCostEntry cost, uint count)
+    private void payExtendedCost(const ref ItemExtendedCostEntry cost, uint count)
     {
         if (cost.honor)
             honor.modifyHonorCurrency(-cast(int)(cost.honor * count));
@@ -843,7 +851,7 @@ package(dmangos.world):
         if (extended !is null)
         {
             payExtendedCost(*extended, count);
-            static if (imported!"dmangos.clientversion".isWotlk)
+            static if (isWotlk)
                 recordRefund(item, price, ware.extendedCost);
         }
         const left = reserved.held ? reserved.left
@@ -859,7 +867,7 @@ package(dmangos.world):
     // rules are TrinityCore 3.3.5's (`Player::RefundItem`): the cores' estimate.
     // -----------------------------------------------------------------------
 
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     {
         private enum uint itemFlagPurchaseRecord = 0x1000, itemFieldFlagRefundable = 0x1000;
         private enum uint refundSeconds = 2 * 3600;
@@ -882,7 +890,7 @@ package(dmangos.world):
         }
 
         /// Its purchase, if it is still refundable to this player; else its flag goes (expired, or traded).
-        private bool refundOf(Item item, out imported!"dmangos.world.character.store".ItemRefundRecord record,
+        private bool refundOf(Item item, out ItemRefundRecord record,
             out imported!"dmangos.protocol.item".RefundPrice price)
         {
             import dmangos.world.objects.updatefields : ITEM_FIELD_FLAGS;
@@ -911,23 +919,23 @@ package(dmangos.world):
 
         /// What a refundable item was bought for (its tooltip, the refund dialog).
         @Handles(Opcode.CMSG_ITEM_REFUND_INFO, WorldState.inWorld)
-        void handleItemRefundInfo(const imported!"dmangos.protocol.packet".ClientGuid request)
+        void handleItemRefundInfo(const ClientGuid request)
         {
-            imported!"dmangos.world.character.store".ItemRefundRecord record;
+            ItemRefundRecord record;
             imported!"dmangos.protocol.item".RefundPrice price;
             if (auto item = me.state.inventory.byGuid(request.guid))
                 if (refundOf(item, record, price))
-                    me.send(imported!"dmangos.protocol.item".ServerItemRefundInfo(item.fullGuid, price, 0,
+                    me.send(ServerItemRefundInfo(item.fullGuid, price, 0,
                         playedNow() - record.playedAtPurchase));
         }
 
         /// The item given back for its price: its money, honor, arena points and items, if they fit.
         @Handles(Opcode.CMSG_ITEM_REFUND, WorldState.inWorld)
-        void handleItemRefund(const imported!"dmangos.protocol.packet".ClientGuid request)
+        void handleItemRefund(const ClientGuid request)
         {
             import dmangos.protocol.item : RefundPrice, ServerItemRefunded, ServerItemRefundRefused;
 
-            imported!"dmangos.world.character.store".ItemRefundRecord record;
+            ItemRefundRecord record;
             RefundPrice price;
             auto item = me.state.inventory.byGuid(request.guid);
             if (item is null || !refundOf(item, record, price))
@@ -972,7 +980,7 @@ package(dmangos.world):
         if (npc is null)
             return;
         const discount = me.reputations.repairDiscount(npc.npcValues.factionTemplate);
-        static if (imported!"dmangos.clientversion".isTbc) // 2.4.3: from the guild bank's gold
+        static if (isTbc) // 2.4.3: from the guild bank's gold
             repairFromGuild = request.guildBank != 0;
         repairedFromGuild = 0;
         if (request.item)

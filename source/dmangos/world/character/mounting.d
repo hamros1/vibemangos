@@ -17,6 +17,9 @@ module dmangos.world.character.mounting;
 import std.typecons : Flag, No, Yes;
 
 import dmangos.world.spells.casting : SpellCastResult;
+import dmangos.protocol.pet : petMode;
+import dmangos.world.objects.gameobject : GameObject;
+import dmangos.world.spells : SpellInfo;
 
 /// `SPELL_ATTR_ALLOW_WHILE_MOUNTED`: a spell a mounted player may cast (the mount's own dismount, Argent Dawn).
 enum uint spellAttrAllowWhileMounted = 0x01000000;
@@ -117,7 +120,7 @@ final class Mounting
     }
 
     /// Why this player may not cast `spell` mounted; `ok` if it may.
-    package(dmangos.world) SpellCastResult mountedCastRefusal(const(imported!"dmangos.world.spells".SpellInfo)* spell, bool triggered)
+    package(dmangos.world) SpellCastResult mountedCastRefusal(const(SpellInfo)* spell, bool triggered)
     {
         const onTaxi = me.state.values.hasAnyFlag!UNIT_FIELD_FLAGS(UnitFlags.taxiFlight);
         return mountedCastError(mounted, onTaxi, triggered, spell.isPassive, spell.attributes);
@@ -134,7 +137,7 @@ final class Mounting
     }
 
     /// Using `go` by hand: off the mount first, unless it is usable mounted (`GameObject::Use`, not for traps).
-    package(dmangos.world) void dismountToUse(const imported!"dmangos.world.objects.gameobject".GameObject go)
+    package(dmangos.world) void dismountToUse(const GameObject go)
     {
         import dmangos.world.objects.gameobject : GameObjectType;
 
@@ -159,7 +162,7 @@ final class Mounting
         auto pet = me.pets.ownPet;
         if (pet is null || pet.petData is null || pet.ai is null)
             return;
-        me.deliver(imported!"dmangos.protocol.pet".petMode(pet.guid,
+        me.deliver(petMode(pet.guid,
             apply ? petModeDisableActions : uint(pet.ai.react) | uint(pet.petData.command) * 0x100));
     }
 }

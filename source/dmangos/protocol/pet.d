@@ -12,6 +12,7 @@ import dmangos.world.spells.casting : SpellTargets;
 import dmangos.world.creatures.ai : ReactState;
 import dmangos.world.data.database : PetSpellRecord;
 import dmangos.world.creatures.pet : ActionBar, actionButton, CommandState, PetCooldown, StableEntry;
+import dmangos.clientversion : isTbc, isWotlk;
 
 /**
  * `SMSG_PET_SPELLS`: the pet, its react and command states, the ten
@@ -23,7 +24,7 @@ Packet petSpellsPacket(ulong pet, ReactState react, CommandState command, const 
 {
     ByteWriter w;
     w.put(pet);
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         w.put(ushort(0)); // 3.3.5a: the pet's family (for its talents: none told) (the client's `Packet_SMSG_PET_SPELLS`)
     w.put(0u);
     w.put(cast(ubyte) react);
@@ -37,7 +38,7 @@ Packet petSpellsPacket(ulong pet, ReactState react, CommandState command, const 
     w.put(cast(ubyte) cooldowns.length);
     foreach (c; cooldowns)
     {
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             w.put(uint(c.spell)); // (3.3.5a's ids are 32 bits)
         else
             w.put(cast(ushort) c.spell);
@@ -70,7 +71,7 @@ Packet petNameQueryResponse(uint number, string name, uint timestamp)
     }
     w.putCString(name);
     w.put(timestamp);
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         w.put(ubyte(0)); // 2.4.3: no declined forms of the name (CMaNGOS-tbc and OregonCore)
     return Packet(Opcode.SMSG_PET_NAME_QUERY_RESPONSE, w.data);
 }
@@ -88,7 +89,7 @@ Packet stableListPacket(ulong npc, uint slotsBought, const(StableEntry)[] pets)
         w.put(p.entry);
         w.put(p.level);
         w.putCString(p.name);
-        static if (!imported!"dmangos.clientversion".isWotlk) // (3.3.5a's pets have none: `Ui/StableInfo.cpp`, baaronz/decomp)
+        static if (!isWotlk) // (3.3.5a's pets have none: `Ui/StableInfo.cpp`, baaronz/decomp)
             w.put(p.loyalty);
         w.put(p.slot);
     }
@@ -117,7 +118,7 @@ Packet petBroken()
 /// declined forms (CMaNGOS-tbc `SendPetNameInvalid`).
 Packet petNameInvalid(string name = null)
 {
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
     {
         ByteWriter w;
         w.put(1u);
@@ -158,7 +159,7 @@ Packet petSpellCooldown(ulong pet, uint spell, uint recoveryMs)
 {
     ByteWriter w;
     w.put(pet);
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         w.put(ubyte(1)); // 2.4.3: the flags (a pet's: the global cooldown too, CMaNGOS-tbc `Creature::AddCooldown`)
     w.put(spell);
     w.put(recoveryMs);
@@ -191,10 +192,10 @@ struct ClientPetRename
 struct ClientPetCastSpell
 {
     ulong guid;
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         ubyte castCount; /// 3.3.5a: the cast's number, then the spell and the cast flags (TrinityCore 3.3.5)
     uint spell;
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         ubyte castFlags;
     SpellTargets targets;
 }

@@ -8,6 +8,8 @@
 module dmangos.world.tests.realclass_magewarlockpriest;
 
 import std.typecons : Flag, No, Yes;
+import dmangos.world.spells.ids : SpellEffect;
+import dmangos.world.spells.spellhandlers : Spells;
 
 version (unittest):
 
@@ -745,8 +747,8 @@ unittest
     auto chill = auraOn(w, target, 12579);
     assert(chill !is null && chill.stacks == 5, format!"five stacks: %s"(chill is null ? 0 : chill.stacks));
     auto c = creatureOf(w, target);
-    assert(imported!"dmangos.world.spells.spellhandlers".Spells.spellCritTaken(c.auras, 4) == 10, "frost: 10%");
-    assert(imported!"dmangos.world.spells.spellhandlers".Spells.spellCritTaken(c.auras, 2) == 0, "fire: none");
+    assert(Spells.spellCritTaken(c.auras, 4) == 10, "frost: 10%");
+    assert(Spells.spellCritTaken(c.auras, 2) == 0, "fire: none");
     // A second mage adds to the same debuff: still five stacks, still 10% (a raid needs one such mage).
     auto other = w.character(1025, "Shiver", mage, 60, [116]);
     learn(w, other, 28595);
@@ -761,7 +763,7 @@ unittest
     foreach (ref a; c.auras.list)
         chills += a.spell !is null && a.spell.id == 12579;
     assert(chills == 1, format!"one Winter's Chill for both mages: %s"(chills));
-    assert(imported!"dmangos.world.spells.spellhandlers".Spells.spellCritTaken(c.auras, 4) == 10, "frost: still 10%");
+    assert(Spells.spellCritTaken(c.auras, 4) == 10, "frost: still 10%");
 }
 
 /// Frostbite (5% a rank): a chill (Frostbolt's) may freeze its target (12494) for 5 sec.
@@ -2087,7 +2089,7 @@ unittest
     foreach (k, rank; [11094u, 13043, 11189, 28332])
     {
         const s = spellOf(w, rank);
-        const i = s.effect[0] == imported!"dmangos.world.spells.ids".SpellEffect.dummy ? 0 : 1;
+        const i = s.effect[0] == SpellEffect.dummy ? 0 : 1;
         assert(rolls(w, rank, i)[0] == [10, 20, 10, 20][k], "10% a rank to reflect");
     }
 }

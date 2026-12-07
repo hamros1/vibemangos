@@ -23,6 +23,7 @@ import core.time : Duration, msecs, seconds;
 import dmangos.world.instances.battleground;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.session.opcodes : ChatType;
+import dmangos.world.instances.battlegroundstate : BattlegroundState;
 
 /// The bases (`ABNodes`): their battleground event numbers.
 enum ubyte nodeStables = 0, nodeBlacksmith = 1, nodeFarm = 2, nodeLumberMill = 3, nodeGoldMine = 4;
@@ -116,7 +117,7 @@ final class ArathiRules : BattlegroundRules
     /// Whether a player may open a banner (`CanUseBattleGroundObject`): alive; tests stand in for it.
     bool delegate(ulong) alive;
 
-    override void transferState(ref imported!"dmangos.world.instances.battlegroundstate".BattlegroundState state)
+    override void transferState(ref BattlegroundState state)
     {
         state.transfer(status, previous, captureLeft, bannerLeft, bannerStatus, icon, sinceTick,
             towardsHonor, towardsReputation, warned);

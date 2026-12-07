@@ -6,6 +6,7 @@
 module dmangos.world.tests.realclassspelltests;
 
 import std.typecons : Flag, No, Yes;
+import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
 
 version (unittest):
 
@@ -298,7 +299,7 @@ unittest
     assert(!me.spells.itemTargetAllowed(9618, owlbeast), "not at a live owlbeast");
     assert(!me.spells.itemTargetAllowed(9618, hogger) && !me.spells.itemTargetAllowed(9618, 0), "nor at another, nor at none");
     assert(me.spells.itemTargetAllowed(6948, hogger) && me.spells.itemTargetAllowed(6948, 0), "an item no row names: anything");
-    creatureOf(w, owlbeast).values.set!(imported!"dmangos.world.objects.updatefields".UNIT_FIELD_HEALTH)(0u); // slain
+    creatureOf(w, owlbeast).values.set!(UNIT_FIELD_HEALTH)(0u); // slain
     assert(me.spells.itemTargetAllowed(9618, owlbeast), "at a slain one");
 }
 

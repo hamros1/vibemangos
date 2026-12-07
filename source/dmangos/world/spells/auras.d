@@ -16,6 +16,8 @@ import std.typecons : Flag, No, Yes;
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.world.spells.tooltipeffects : hiddenEffectsOf;
 import dmangos.world.spells.ids;
+import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.world.objects.updatefields : visFlagsByte;
 
 public import dmangos.world.spells.ids : AuraType;
 
@@ -26,8 +28,8 @@ import dmangos.world.objects.updatefields;
 
 /// Visible aura slots, and how many of them are for positive auras.
 /// (2.4.3: 56, 40 of them positive: CMaNGOS-tbc and OregonCore `MAX_AURAS`, `MAX_POSITIVE_AURAS`)
-enum uint maxAuras = imported!"dmangos.clientversion".isTbc ? 56 : 48,
-    maxPositiveAuras = imported!"dmangos.clientversion".isTbc ? 40 : 32;
+enum uint maxAuras = isTbc ? 56 : 48,
+    maxPositiveAuras = isTbc ? 40 : 32;
 /// No visible slot.
 enum ubyte noSlot = 0xFF;
 
@@ -550,7 +552,7 @@ struct AuraSet
     /// Whether no aura holds slot `s`: 1.12's and 2.4.3's fields say; 3.3.5a's have no auras, the list does.
     private bool slotFree(const ref UpdateValues values, size_t s) const
     {
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
         {
             foreach (existing; list)
                 if (existing.slot == s)
@@ -563,12 +565,12 @@ struct AuraSet
 
     private static void clearSlot(ref UpdateValues values, uint slot)
     {
-        static if (imported!"dmangos.clientversion".isWotlk) // 3.3.5a: no aura fields
+        static if (isWotlk) // 3.3.5a: no aura fields
             values.showAura(slot, imported!"dmangos.world.objects.shownauras".ShownAura.init);
         else
         {
         values.set!UNIT_FIELD_AURA(slot, 0u);
-        setBits!UNIT_FIELD_AURAFLAGS(values, slot, imported!"dmangos.clientversion".isTbc ? 8 : 4, 0);
+        setBits!UNIT_FIELD_AURAFLAGS(values, slot, isTbc ? 8 : 4, 0);
         setBits!UNIT_FIELD_AURALEVELS(values, slot, 8, 0);
         setBits!UNIT_FIELD_AURAAPPLICATIONS(values, slot, 8, 0);
         }
@@ -593,7 +595,7 @@ struct AuraSet
         }
 
         // (2.4.3 shows every unit's auras, and its 0x08000000 is "mounted": CMaNGOS-tbc and OregonCore `Unit.h`.)
-        if (!imported!"dmangos.clientversion".isTbc && aura.has(AuraType.aurasVisible))
+        if (!isTbc && aura.has(AuraType.aurasVisible))
         {
             import dmangos.world.core.defines : UnitFlags;
 
@@ -607,8 +609,8 @@ struct AuraSet
             dynamicFlag(dynDead, AuraType.feignDeath);
         if (aura.has(AuraType.untrackable))
         {
-            const vis = values.getByte!UNIT_FIELD_BYTES_1(imported!"dmangos.world.objects.updatefields".visFlagsByte);
-            values.setByte!UNIT_FIELD_BYTES_1(imported!"dmangos.world.objects.updatefields".visFlagsByte, cast(ubyte)(has(AuraType.untrackable) ? vis | visUntrackable
+            const vis = values.getByte!UNIT_FIELD_BYTES_1(visFlagsByte);
+            values.setByte!UNIT_FIELD_BYTES_1(visFlagsByte, cast(ubyte)(has(AuraType.untrackable) ? vis | visUntrackable
                 : vis & ~visUntrackable));
         }
         foreach (i; 0 .. 3)
@@ -620,7 +622,7 @@ struct AuraSet
             }
     }
 
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     /// 3.3.5a: how the client is shown the aura. A spell that stacks shows its stack, another its charges (TrinityCore
     /// 3.3.5 `AuraApplication::BuildUpdatePacket`, `_InitFlags`).
     private static imported!"dmangos.world.objects.shownauras".ShownAura shownAs(const Aura aura,
@@ -648,7 +650,7 @@ struct AuraSet
     /// One of the aura's charges went: 3.3.5a shows how many are left.
     void showCharges(const Aura aura, ref UpdateValues values)
     {
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             if (aura.charges)
                 writeSlot(aura, values);
     }
@@ -658,7 +660,7 @@ struct AuraSet
     {
         if (aura.slot == noSlot)
             return;
-        static if (imported!"dmangos.clientversion".isWotlk) // 3.3.5a: no aura fields
+        static if (isWotlk) // 3.3.5a: no aura fields
             values.showAura(aura.slot, shownAs(aura, values));
         else
         {
@@ -666,7 +668,7 @@ struct AuraSet
         uint flags = aura.positive ? auraFlagPositive : auraFlagNegative;
         if (aura.positive && !(aura.spell.attributes & spellAttrNoAuraCancel))
             flags |= auraFlagCancelable;
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
         {
             // 2.4.3: a byte a slot: its effects (a bit each), whether the unit cast it on itself (`AFLAG_NOT_CASTER`,
             // 0x08), whether it may be cancelled (0x10) (CMaNGOS-tbc `SpellAuraHolder::SetAuraFlag`)
@@ -1178,7 +1180,7 @@ package(dmangos.world) void enableAuraEffect(Aura aura, size_t i, int value)
             AuraType.periodicManaLeech, AuraType.periodicHealthFunnel:
         break;
     case AuraType.periodicDummy: // just those whose tick is written: 2.4.3's Aspect of the Viper
-        if (!(imported!"dmangos.clientversion".isTbc && !imported!"dmangos.clientversion".isWotlk && aura.spell.id == 34_074))
+        if (!(isTbc && !isWotlk && aura.spell.id == 34_074))
             period = 0;
         break;
     default:

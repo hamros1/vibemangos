@@ -9,6 +9,10 @@ module dmangos.world.tests.pettests;
 import std.typecons : Flag, No, Yes;
 
 import dmangos.world.core.money : Copper;
+import dmangos.protocol.pet : noPetSpellsPacket;
+import dmangos.world.character : Character;
+import dmangos.world.core.context : WorldContext;
+import dmangos.world.objects : makeGuid;
 
 version (unittest)
 {
@@ -58,7 +62,7 @@ version (unittest)
     }
 
     /// The pet tables and creatures the tests need, and factions: players' and monsters' (14), enemies.
-    void addPetData(TestClient* client, imported!"dmangos.world.core.context".WorldContext context)
+    void addPetData(TestClient* client, WorldContext context)
     {
         auto data = context.worldData;
         data.creatureTemplates[imp] = petTemplate(imp, "Imp", false);
@@ -214,7 +218,7 @@ unittest
         gul.write(Opcode.CMSG_PET_ACTION, w.data);
     }
     assert(session.pets.ownPet is null && map.findObject(pet.guid) is null);
-    assert(bodyOf(gul.read(), Opcode.SMSG_PET_SPELLS) == imported!"dmangos.protocol.pet".noPetSpellsPacket().body_);
+    assert(bodyOf(gul.read(), Opcode.SMSG_PET_SPELLS) == noPetSpellsPacket().body_);
     rows = db.loadPets(7);
     assert(rows.length == 1 && rows[0].slot == PetSlot.notInSlot);
 
@@ -365,7 +369,7 @@ unittest
     (cast() session.state).data.level = 1;
 
     // At a stable master: a slot bought, the pet stabled, then taken out again.
-    auto keeper = cast(Creature) map.findObject(imported!"dmangos.world.objects".makeGuid(HighGuid.unit,
+    auto keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit,
         creatureInnkeeper, innkeeperSpawn));
     keeper.values.addFlags!UNIT_NPC_FLAGS(0x2000);
     (cast() session.state).receive(Copper(10_000));
@@ -1697,9 +1701,9 @@ unittest
  * `owner` (and `controlled`) Horde, `enemy` Alliance, enemies of each other: the test data gives every race one
  * faction template, and a flagged ally is no target for a pet (audit 2026-12-01, R12).
  */
-private void apart(imported!"dmangos.world.core.context".WorldContext context,
-    imported!"dmangos.world.character".Character owner, imported!"dmangos.world.creatures.creature".Creature controlled,
-    imported!"dmangos.world.character".Character enemy)
+private void apart(WorldContext context,
+    Character owner, imported!"dmangos.world.creatures.creature".Creature controlled,
+    Character enemy)
 {
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : factionTemplateFormat;

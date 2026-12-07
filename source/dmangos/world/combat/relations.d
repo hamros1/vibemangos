@@ -13,6 +13,7 @@ module dmangos.world.combat.relations;
 import dmangos.world.data.clientdata : ClientData, FactionEntry, FactionTemplateEntry;
 import dmangos.world.core.defines : UnitFlags;
 import dmangos.world.character.reputation : Reputation;
+import dmangos.clientversion : isTbc, isWotlk;
 
 /// How one unit stands to another, or a player to a faction: hated to exalted.
 enum ReputationRank : ubyte
@@ -103,7 +104,7 @@ enum ubyte pvpByteMask = 0x01 | 0x04 | 0x08;
 /// other bits kept.
 void mirrorPvpByte(V)(ref V v, uint playerFlags)
 {
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     {
         import dmangos.world.objects.updatefields : UNIT_FIELD_BYTES_2, UNIT_FIELD_FLAGS;
 
@@ -286,7 +287,7 @@ bool canAttack(const Relating self, const Relating unit, const ClientData client
             if (self.duelTeam && unit.duelTeam && self.duelArbiter == unit.duelArbiter)
                 return self.duelTeam != unit.duelTeam;
             // (2.4.3: a sanctuary's players, or their pets, attack none and are attacked by none, but in a duel)
-            if (imported!"dmangos.clientversion".isTbc && self.hasControllingPlayer && unit.hasControllingPlayer
+            if (isTbc && self.hasControllingPlayer && unit.hasControllingPlayer
                     && ((self.playerFlags | unit.playerFlags) & PlayerFlagsPvP.sanctuary))
                 return false;
             if (isFriend(self, unit, client, sameGroup))

@@ -31,6 +31,9 @@ import dmangos.world.session.opcodes;
 import dmangos.world.session.packets;
 import dmangos.world.objects.updatefields;
 import dmangos.world.data.worlddata : GameTele;
+import dmangos.protocol.combat : aiReaction;
+import dmangos.protocol.item : debugItemPushResult;
+import dmangos.protocol.movement : MoveOrder;
 
 /// The selected unit, or oneself without a selection.
 struct SelectedUnit
@@ -289,7 +292,7 @@ Result handleCollisionTestLineOfSightCommand(GmCall gm)
 Result handleShowReactionCommand(GmCall gm, uint reaction)
 {
     auto creature = gm.creature;
-    gm.self.deliver(imported!"dmangos.protocol.combat".aiReaction(creature.guid, reaction));
+    gm.self.deliver(aiReaction(creature.guid, reaction));
     gm.say(format!"Sent Reaction of %s to %s"(reaction, cast(uint) creature.guid));
     return Result.done;
 }
@@ -300,7 +303,7 @@ Result handleSendItemPushResultCommand(GmCall gm, uint itemId, uint count = 0, u
 {
     if (itemId == 0)
         return Result.syntax;
-    gm.self.deliver(imported!"dmangos.protocol.item".debugItemPushResult(gm.guid, type, count, unk1, itemId, unk2,
+    gm.self.deliver(debugItemPushResult(gm.guid, type, count, unk1, itemId, unk2,
         unk3, unk4));
     return Result.done;
 }
@@ -394,7 +397,7 @@ Result handleGetBytesCommand(GmCall gm, uint slot)
 }
 
 /// The four movement tests: an order to the selected player, then "... Test Ran.".
-bool movementTest(imported!"dmangos.protocol.movement".MoveOrder order, Character gm, string what,
+bool movementTest(MoveOrder order, Character gm, string what,
     bool failWithoutSelection)
 {
     auto target = gm.selectedCharacter(Yes.showError);
@@ -411,25 +414,25 @@ bool movementTest(imported!"dmangos.protocol.movement".MoveOrder order, Characte
 /// `.debug unroot`.
 Result handleDebugUnrootCommand(GmCall gm)
 {
-    return (movementTest(imported!"dmangos.protocol.movement".MoveOrder.unroot, gm.self, "UnRoot", true)) ? Result.done : Result.syntax;
+    return (movementTest(MoveOrder.unroot, gm.self, "UnRoot", true)) ? Result.done : Result.syntax;
 }
 
 /// `.debug root`.
 Result handleDebugRootCommand(GmCall gm)
 {
-    return (movementTest(imported!"dmangos.protocol.movement".MoveOrder.root, gm.self, "Root", false)) ? Result.done : Result.syntax;
+    return (movementTest(MoveOrder.root, gm.self, "Root", false)) ? Result.done : Result.syntax;
 }
 
 /// `.debug landwalk`.
 Result handleDebugLandWalkCommand(GmCall gm)
 {
-    return (movementTest(imported!"dmangos.protocol.movement".MoveOrder.landWalk, gm.self, "Land Walk", true)) ? Result.done : Result.syntax;
+    return (movementTest(MoveOrder.landWalk, gm.self, "Land Walk", true)) ? Result.done : Result.syntax;
 }
 
 /// `.debug waterwalk`.
 Result handleDebugWaterWalkCommand(GmCall gm)
 {
-    return (movementTest(imported!"dmangos.protocol.movement".MoveOrder.waterWalk, gm.self, "Water Walk", true)) ? Result.done : Result.syntax;
+    return (movementTest(MoveOrder.waterWalk, gm.self, "Water Walk", true)) ? Result.done : Result.syntax;
 }
 
 /// `.debug knockback`: the player knocked back the way it faces (5 by default, or for 0).

@@ -15,6 +15,8 @@ import dmangos.world.data.database : DungeonFightCheckpoint, InstanceChestRecord
     QuestActorCheckpoint, WorldDatabase;
 import dmangos.world.data.worlddata : EventCreature, EventMail, PoolMember, Ship, SpawnGroupCondition, SpellListEntry, WorldData;
 import dmangos.world.core.context : WorldContext;
+import dmangos.world.character.loot : LootItem;
+import dmangos.world.core.map : GameObjectOnMap;
 
 /// See the module documentation.
 final class ObjectRespawns
@@ -55,7 +57,7 @@ final class ObjectRespawns
             return false;
         if (go.spawn.respawnSeconds < 0)
             return context.recovery.durableScriptedSpawn(go.spawn, *go.template_)
-                && imported!"dmangos.world.core.map".GameObjectOnMap(context.existingMap(go.spawn.map), go.guid) in context.scriptedGameObjects;
+                && GameObjectOnMap(context.existingMap(go.spawn.map), go.guid) in context.scriptedGameObjects;
         return gameObjectPools.manages(go.spawn.guid)
             || env.worldData.pools is null || !env.worldData.pools.inPool(PoolMember.Kind.gameObject, go.spawn.guid);
     }
@@ -76,7 +78,7 @@ final class ObjectRespawns
     }
 
     package InstanceChestRecord checkpointReward(Map map, GameObject go,
-        const imported!"dmangos.world.character.loot".LootItem claimed = null, ulong looter = 0)
+        const LootItem claimed = null, ulong looter = 0)
     {
         import dmangos.bytes : ByteWriter;
         import dmangos.world.instances.scripthost : toHex;
@@ -85,7 +87,7 @@ final class ObjectRespawns
         {
             import std.algorithm.comparison : min;
 
-            const visibleUntil = context.scriptedGameObjects.get(imported!"dmangos.world.core.map".GameObjectOnMap(map, go.guid), long.max);
+            const visibleUntil = context.scriptedGameObjects.get(GameObjectOnMap(map, go.guid), long.max);
             ByteWriter w;
             go.saveState(w, context.fleet.transportNow(), 0, claimed, looter);
             const previous = outdoorChests.get(go.spawn.guid, InstanceChestRecord.init);
@@ -99,7 +101,7 @@ final class ObjectRespawns
         if (state is null)
             return InstanceChestRecord.init;
         const now = env.unixTime;
-        const visibleUntil = context.scriptedGameObjects.get(imported!"dmangos.world.core.map".GameObjectOnMap(map, go.guid), long.max);
+        const visibleUntil = context.scriptedGameObjects.get(GameObjectOnMap(map, go.guid), long.max);
         const openedUntil = now + (go.despawnTimer + 999) / 1000;
         const previous = state.chests.get(go.spawn.guid, InstanceChestRecord.init);
         ByteWriter w;
@@ -135,7 +137,7 @@ final class ObjectRespawns
             return false;
         if (!reward.loot.length)
         {
-            context.scriptedGameObjects[imported!"dmangos.world.core.map".GameObjectOnMap(context.dungeons.instanceMaps[go.instanceId], go.guid)] = reward.expiresAt;
+            context.scriptedGameObjects[GameObjectOnMap(context.dungeons.instanceMaps[go.instanceId], go.guid)] = reward.expiresAt;
             return true;
         }
         auto r = ByteReader(fromHex(reward.loot));

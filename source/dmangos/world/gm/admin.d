@@ -19,6 +19,10 @@ import dmangos.world.gm.staff : itemLink, skillName;
 import dmangos.world.session : WorldSession;
 
 import core.time : MonoTime;
+import dmangos.clientversion : isTbc;
+import dmangos.protocol.movement : MoveOrder;
+import dmangos.protocol.worldstate : playSound;
+import dmangos.world.data.clientdata : CharTitlesEntry;
 
 /// The number `text` starts with, read as `atoi` reads it (at most nine digits); 0 if none.
 package uint numberAtStart(const(char)[] text) pure nothrow @nogc @safe
@@ -48,7 +52,7 @@ package long msecsSince(MonoTime started)
     return (MonoTime.currTime - started).total!"msecs";
 }
 
-import core.time : MonoTime, seconds;
+import core.time : seconds;
 import std.algorithm.comparison : clamp, min;
 import std.algorithm.searching : canFind, endsWith, findSplitBefore;
 import std.algorithm.sorting : sort;
@@ -243,7 +247,7 @@ Result handlePlayerInfoCommand(GmCall gm, PlayerDirectory players, Rest name = R
 Result handleReviveCommand(GmCall gm)
 {
     auto target = gm.target;
-    target.gmActions.sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.unroot);
+    target.gmActions.sendMovementOrder(MoveOrder.unroot);
     if (target.state.deathState != DeathState.alive)
     {
         target.death.bringBack(1);
@@ -291,9 +295,9 @@ bool rootSelectedPlayer(GmCall gm, bool root)
     target.blueSystemMessage(format!"You have been %s by %s."(done, gm.self.state.name));
     gm.log(format!"%s player %s"(done, target.state.name));
     if (root)
-        target.gmActions.sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.root);
+        target.gmActions.sendMovementOrder(MoveOrder.root);
     else
-        target.gmActions.sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.unroot);
+        target.gmActions.sendMovementOrder(MoveOrder.unroot);
     return true;
 }
 
@@ -741,7 +745,7 @@ Result handleGlobalPlaySoundCommand(GmCall gm, uint sound)
 {
     if (sound == 0)
         return Result.syntax;
-    gm.self.gmActions.toEveryone(imported!"dmangos.protocol.worldstate".playSound(sound));
+    gm.self.gmActions.toEveryone(playSound(sound));
     gm.info(format!"Broadcasted sound %u to server."(sound));
     gm.log(format!"used play all command soundid %u"(sound));
     return Result.done;
@@ -850,7 +854,7 @@ Result handleIncreaseWeaponSkillCommand(GmCall gm, uint times = 1)
     if (current[1] == 0)
     {
         gm.say("The player does not know this skill. Adding it now.");
-        target.gmActions.applySkill(skill, 1, imported!"dmangos.clientversion".isTbc ? 375 : 300); // (2.4.3's professions reach 375)
+        target.gmActions.applySkill(skill, 1, isTbc ? 375 : 300); // (2.4.3's professions reach 375)
     }
     else // up to the maximum
         target.gmActions.applySkill(skill, cast(ushort) min(current[0] + times, current[1]), current[1]);
@@ -1773,7 +1777,7 @@ unittest
 // -----------------------------------------------------------------------
 
 /// The title `text` names (`CharTitles.dbc`: its id, or a part of its name); null after saying none does.
-private const(imported!"dmangos.world.data.clientdata".CharTitlesEntry)* titleNamed(Character gm, string text)
+private const(CharTitlesEntry)* titleNamed(Character gm, string text)
 {
     import std.conv : ConvException, to;
 
@@ -1792,7 +1796,7 @@ private const(imported!"dmangos.world.data.clientdata".CharTitlesEntry)* titleNa
 }
 
 /// A title as its owner `name` shows it ("Private %s": "Private Anduin").
-private string titled(const(imported!"dmangos.world.data.clientdata".CharTitlesEntry)* title, string name)
+private string titled(const(CharTitlesEntry)* title, string name)
 {
     import std.array : replace;
 

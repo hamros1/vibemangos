@@ -4,6 +4,8 @@
 module dmangos.world.social.chathandlers;
 
 import std.typecons : Flag, No, Yes;
+import dmangos.clientversion : isWotlk;
+import dmangos.protocol.packet : packet;
 
 final class Chat
 {
@@ -81,7 +83,7 @@ final class Chat
         if (me.state.deathState != DeathState.alive || (request.emote != emoteNone && request.emote != emoteWave))
             return;
         me.auras.interrupt(AuraInterrupt.animCancels);
-        const emote = imported!"dmangos.protocol.packet".packet(ServerEmote(request.emote, me.state.guid));
+        const emote = packet(ServerEmote(request.emote, me.state.guid));
         me.map.sendToWatchers(me, emote, Yes.includeSelf);
     }
 
@@ -218,7 +220,7 @@ final class Chat
             break;
         case ChatType.CHAT_MSG_PARTY:
             if (auto group = groups.of(me.state.guid))
-                group.broadcast(chatPacket(imported!"dmangos.clientversion".isWotlk && group.isLeader(me.state.guid)
+                group.broadcast(chatPacket(isWotlk && group.isLeader(me.state.guid)
                     ? ChatType.CHAT_MSG_PARTY_LEADER : chat.type, language, me.state.guid, chat.text,
                     me.state.chatTag), group.subGroupOf(me.state.guid));
             break;
@@ -416,7 +418,7 @@ final class Chat
                     me.flushPlayerChanges();
                 }
                 else
-                    me.map.sendToWatchers(me, imported!"dmangos.protocol.packet".packet(ServerEmote(emote, me.state.guid)), Yes.includeSelf);
+                    me.map.sendToWatchers(me, packet(ServerEmote(emote, me.state.guid)), Yes.includeSelf);
             }
 
         // "<player> waves at <target>." for everyone within the text emote range.

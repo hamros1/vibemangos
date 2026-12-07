@@ -15,6 +15,7 @@ import std.format : format;
 import dmangos.json;
 import dmangos.log : LogLevel;
 import dmangos.protocol.grunt : supportedBuilds, versionName;
+import dmangos.log : warning;
 
 /// What an automatic wrong-password ban applies to (`WrongPass.BanType`).
 enum WrongPassBanTarget
@@ -90,7 +91,7 @@ AuthConfig loadConfig(string path)
     const json = parseJSON(readText(path));
     auto config = fromJson!AuthConfig(json);
     foreach (key; unknownKeys!AuthConfig(json))
-        imported!"dmangos.log".warning!"%s: '%s' is not a setting (misspelt?): ignored"(path, key);
+        warning!"%s: '%s' is not a setting (misspelt?): ignored"(path, key);
     config.validate();
     return config;
 }

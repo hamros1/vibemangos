@@ -12,6 +12,7 @@ import dmangos.protocol.packet : Packet, ServerPacket;
 import dmangos.serialization;
 import dmangos.world.session.crypt : HeaderCrypt, serverHeaderLength;
 import dmangos.world.session.opcodes;
+import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.session.packets; // the other groups' types, while they move
 
 // ---------------------------------------------------------------------------
@@ -29,7 +30,7 @@ struct ClientNpcGuid
 struct ClientGossipSelectOption
 {
     ulong guid;
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         uint menuId; /// 2.4.3: the menu's id, as `SMSG_GOSSIP_MESSAGE` gave it
     uint option;
     @Remainder ubyte[] code;
@@ -41,10 +42,10 @@ struct GossipMessageItem
     uint index;
     ubyte icon;
     ubyte coded;           /// the client asks for a code before selecting it
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         uint boxMoney;     /// 2.4.3 (2.0.3's): money it costs, asked in a box (CMaNGOS-tbc `SendGossipMenu`)
     @CString string message;
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         @CString string boxMessage; /// 2.4.3: the box's text
 }
 
@@ -54,7 +55,7 @@ struct GossipQuestItem
     uint quest;
     uint icon;
     int level;
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     {
         uint flags;       /// 3.3.5a: the quest's flags, then whether it is repeatable, before the title (the client's
         ubyte repeatable; /// `Packet_SMSG_GOSSIP_MESSAGE` and `OnQuestGiverQuestList`, baaronz/decomp)
@@ -67,7 +68,7 @@ struct ServerGossipMessage
 {
     mixin ServerPacket!(Opcode.SMSG_GOSSIP_MESSAGE);
     ulong guid;
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         uint menuId;       /// 2.4.3 (2.4.0's): the menu's id
     uint textId;
     @LengthPrefix!uint GossipMessageItem[] items;
@@ -207,7 +208,7 @@ struct VendorListItem
     uint price;
     uint maxDurability;
     uint buyCount;
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         uint extendedCost; /// 2.4.3: what it costs besides money (CMaNGOS-tbc `SendListInventory`)
 }
 

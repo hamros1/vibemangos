@@ -18,8 +18,8 @@
   `spell(id)`/`edit(id)`; the world's data `worldData` (done 2026-12-06: `WorldContext.data` gone) and the context `context` only (done 2026-12-06 for fields: 16 `world`, `host`, `lore`), (done 2026-12-07) a map `map` (133 parameters
   and locals); (done 2026-12-07) accessors for the update fields game code reads (`health`, `mana`, `power`, `level`,
   `factionTemplate`, `unitFlags`, `addFlags!F`...: raw `get!`/`set!` 3,275 → 1,359), the rest counted
-  (`tools/harness/fields-lint.py`); (done 2026-12-07) `Player` → `PlayerState`; `imported!` only where an
-  import cycle needs it.
+  (`tools/harness/fields-lint.py`); (done 2026-12-07) `Player` → `PlayerState`; (done 2026-12-07) `imported!` only where an
+  import cycle needs it (2,226 → 364, `tools/harness/imported-lint.py`).
   Then, for a reader without help (each ratcheted where it can be counted):
   1. **Comments in full sentences:** doc comments that drop verbs and lean on "its", "ditto", "the cores'" rewritten
      in each file a rename step touches, and a style note in `docs/DEVELOPING.md` (commit messages too).

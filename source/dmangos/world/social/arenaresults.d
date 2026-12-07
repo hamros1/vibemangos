@@ -13,6 +13,7 @@ import core.time : MonoTime, seconds;
 import dmangos.world.data.database : ArenaResultRecord;
 import dmangos.world.social.arenateam;
 import dmangos.world.social.guildmutation : GuildMutation;
+import dmangos.protocol.arena : arenaTeamStats;
 
 /// What a result does to `team`: its rating, games, wins and rank; its players' (the caller saves them).
 void applyResult(ArenaTeam team, const ref ArenaResultRecord r, ArenaTeams all)
@@ -119,7 +120,7 @@ struct ArenaResults
                 if (auto member = team.member(p))
                     m.database.saveArenaTeamMember(team.id, *member);
             world.guildWriter.arenaTeamChanged(world, team.id);
-            const stats = imported!"dmangos.protocol.arena".arenaTeamStats(team.record);
+            const stats = arenaTeamStats(team.record);
             uint[] members;
             foreach (ref member; team.members)
                 members ~= member.guid;

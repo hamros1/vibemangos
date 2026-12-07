@@ -31,6 +31,15 @@ import dmangos.world.core.online : OnlinePlayer;
 import dmangos.world.session.opcodes : ChatType, Language, Opcode;
 import dmangos.world.session.packets : ServerNameQueryResponse;
 import dmangos.world.character.player : PlayerState;
+import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.protocol.arena : arenaNoTeam;
+import dmangos.protocol.battleground : ClientBattlemasterJoinArena, PlayerPositions, areaSpiritHealerTime, battlefieldStatus, battlegroundPlayerJoined, battlegroundPlayerLeft, battlegroundPlayerPositions, groupJoinedBattleground, pvpCredit;
+import dmangos.protocol.mail : receivedMail;
+import dmangos.protocol.worldstate : notification, updateWorldState;
+import dmangos.world.core.map : MapDirectory;
+import dmangos.world.instances.arena : ArenaRules, arenaFifteenSeconds;
+import dmangos.world.instances.eyeofthestorm : EyeRules;
+import dmangos.world.instances.participant : BattlegroundParticipant, BattlegroundResults;
 
 /// Deserter: no queueing for 15 minutes.
 enum uint spellDeserter = 26013;
@@ -44,11 +53,11 @@ enum Duration startDelay = 2.minutes, endDelay = 2.minutes, offlineLimit = 300.s
 /// `mangos_string`: each battleground's "begins in 1 minute", "in 30 seconds" and "begin!" (by type).
 immutable uint[3][battlegroundTypeCount] countdownStrings = () { // (2.4.3's arenas: one minute, thirty seconds, begun; 703 at 15 s)
     uint[3][battlegroundTypeCount] table;
-    static if (imported!"dmangos.clientversion".isWotlk) // (and Strand of the Ancients, Dalaran Sewers, Ring of Valor)
+    static if (isWotlk) // (and Strand of the Ancients, Dalaran Sewers, Ring of Valor)
         table = [[0, 0, 0], [784, 785, 786], [602, 603, 604],
         [661, 662, 663], [701, 702, 704], [701, 702, 704], [0, 0, 0], [636, 637, 638], [701, 702, 704], [0, 0, 0],
         [701, 702, 704], [701, 702, 704]];
-    else static if (imported!"dmangos.clientversion".isTbc)
+    else static if (isTbc)
         table = [[0, 0, 0], [784, 785, 786], [602, 603, 604],
         [661, 662, 663], [701, 702, 704], [701, 702, 704], [0, 0, 0], [636, 637, 638], [701, 702, 704]];
     else
@@ -102,7 +111,7 @@ enum int joinedDeserter = -2;
 /// The number of extra scoreboard columns of each battleground.
 immutable uint[battlegroundTypeCount] extraScores = () {
     uint[battlegroundTypeCount] table;
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         table = [0, 7, 2, 2, 0, 0, 0, 1, 0, 0, 0, 0][0 .. battlegroundTypeCount];
     else
         table = [0, 7, 2, 2];
@@ -133,7 +142,7 @@ enum Duration prematureFinish = 5.minutes;
 /// The mark of honor spells of each battleground: a win's three marks, a loss's one.
 immutable uint[2][battlegroundTypeCount] markSpells = () { // (2.4.3's arenas give none)
     uint[2][battlegroundTypeCount] table;
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         table = [[0, 0], [24955, 24954], [24951, 24950], [24953, 24952],
         [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]][0 .. battlegroundTypeCount];
     else
@@ -153,7 +162,7 @@ uint bonusHonor(uint units, const ref BattlegroundTemplate t, uint level) pure n
     return killsWorthOfHonor(units, bracketLevels(t, bracketOf(t, level))[1]);
 }
 
-static if (!imported!"dmangos.clientversion".isTbc) unittest
+static if (!isTbc) unittest
 {
     BattlegroundTemplate warsong = {minLevel: 10, maxLevel: 60}, alterac = {minLevel: 51, maxLevel: 60};
     assert(bonusHonor(1, warsong, 10) == 24 && bonusHonor(1, warsong, 19) == 24 && bonusHonor(1, warsong, 25) == 41);
@@ -161,7 +170,7 @@ static if (!imported!"dmangos.clientversion".isTbc) unittest
     assert(bonusHonor(4, alterac, 51) == 792, "the general: 4 units, Alterac Valley's one bracket at 198");
 }
 
-static if (imported!"dmangos.clientversion".isTbc && !imported!"dmangos.clientversion".isWotlk) unittest
+static if (isTbc && !isWotlk) unittest
 {
     BattlegroundTemplate warsong = {minLevel: 10, maxLevel: 70};
     assert(bonusHonor(1, warsong, 70) == 21 && bonusHonor(2, warsong, 70) == 42, "a capture at 70: 2 units");
@@ -219,7 +228,7 @@ class BattlegroundRules
     void ending(Battleground copy, Winner winner) {}
 
     /// What a player of `team` sees on the minimap (`MSG_BATTLEGROUND_PLAYER_POSITIONS`): nobody.
-    imported!"dmangos.protocol.battleground".PlayerPositions playerPositions(Battleground copy, Side team)
+    PlayerPositions playerPositions(Battleground copy, Side team)
     {
         return typeof(return).init;
     }
@@ -300,7 +309,7 @@ final class Battleground
     /// 2.4.3: whether member `guid` is 'Inactive' (and so earns no honor or marks).
     private bool inactive(ulong guid)
     {
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             if (auto c = participant(guid))
                 return c.battlegroundHasAura(spellInactive);
         return false;
@@ -311,7 +320,7 @@ final class Battleground
     bool[ulong] inTeamRaid; /// ditto
 
     package WorldContext context;
-    private imported!"dmangos.world.core.map".MapDirectory maps; /// the world context's roles (docs/ARCHITECTURE.md)
+    private MapDirectory maps; /// the world context's roles (docs/ARCHITECTURE.md)
     private imported!"dmangos.world.core.idsource".IdSource ids; /// ditto
     private imported!"dmangos.world.character".PlayerDirectory players; /// ditto
     package(dmangos.world) @property bool crossRealm() const
@@ -330,17 +339,17 @@ final class Battleground
 
     /// Member `guid` as the match acts on it (`BattlegroundParticipant`): a member of this copy, in the world here (on
     /// a battlegroup, by its realm-qualified GUID); null if not.
-    package(dmangos.world) imported!"dmangos.world.instances.participant".BattlegroundParticipant participant(ulong guid)
+    package(dmangos.world) BattlegroundParticipant participant(ulong guid)
     {
         if (guid !in members)
             return null;
-        return cast(imported!"dmangos.world.instances.participant".BattlegroundParticipant) memberSession(guid);
+        return cast(BattlegroundParticipant) memberSession(guid);
     }
 
     /// ditto, only while it is not offline (`onlinePlayerOf`).
-    imported!"dmangos.world.instances.participant".BattlegroundParticipant participantOnline(ulong guid)
+    BattlegroundParticipant participantOnline(ulong guid)
     {
-        return cast(imported!"dmangos.world.instances.participant".BattlegroundParticipant) onlinePlayerOf(guid);
+        return cast(BattlegroundParticipant) onlinePlayerOf(guid);
     }
 
     /// The 1.12 client derives its foreign nameplate, chat and scoreboard labels from the separate realm field.
@@ -550,7 +559,7 @@ final class Battleground
     /// 2.4.3: the queue says what arena match this copy is: its rules told, the teams' names looked up.
     package(dmangos.world) void matchKnown(const BattlegroundQueue.ArenaMatch m)
     {
-        auto arena = cast(imported!"dmangos.world.instances.arena".ArenaRules) rules;
+        auto arena = cast(ArenaRules) rules;
         if (arena is null || !m.arenaType)
             return;
         arena.match = m;
@@ -573,7 +582,7 @@ final class Battleground
         import dmangos.mysql : DatabaseException;
         import dmangos.world.data.database : ArenaResultRecord;
 
-        auto arena = cast(imported!"dmangos.world.instances.arena".ArenaRules) rules;
+        auto arena = cast(ArenaRules) rules;
         auto home = realmContext(arena.match.realms[side]);
         if (home is null)
             return;
@@ -637,7 +646,7 @@ final class Battleground
         members[guid] = Member(team, identity: identity);
         joinOrder_ ~= guid;
         rules.playerArrived(this, guid);
-        toTeam(team, imported!"dmangos.protocol.battleground".battlegroundPlayerJoined(guid), guid);
+        toTeam(team, battlegroundPlayerJoined(guid), guid);
         if (status == BattlegroundStatus.waitLeave)
             if (auto who = memberSession(guid))
                 who.deliver(scoreboard());
@@ -687,7 +696,7 @@ final class Battleground
             if (i >= 0)
                 joinOrder_ = joinOrder_.remove(i);
         }
-        toTeam(team, imported!"dmangos.protocol.battleground".battlegroundPlayerLeft(guid), guid);
+        toTeam(team, battlegroundPlayerLeft(guid), guid);
         context.services.call!(BattlegroundQueueHost.left)(BattlegroundLeft(instance, guid, team));
     }
 
@@ -755,7 +764,7 @@ final class Battleground
             if (said < 3 && startLeft <= 15.seconds && isArena(type))
             {
                 said = 3;
-                message(imported!"dmangos.world.instances.arena".arenaFifteenSeconds, ChatType.CHAT_MSG_BG_SYSTEM_NEUTRAL);
+                message(arenaFifteenSeconds, ChatType.CHAT_MSG_BG_SYSTEM_NEUTRAL);
             }
             if (startLeft <= Duration.zero)
                 start();
@@ -855,10 +864,10 @@ final class Battleground
             winner == Winner.alliance ? "the Alliance" : winner == Winner.horde ? "the Horde" : "nobody");
     }
 
-    private void showFinalBoard(OnlinePlayer who, const imported!"dmangos.protocol.packet".Packet board)
+    private void showFinalBoard(OnlinePlayer who, const Packet board)
     {
         who.deliver(board);
-        who.deliver(imported!"dmangos.protocol.battleground".battlefieldStatus(0, type, 0,
+        who.deliver(battlefieldStatus(0, type, 0,
             BattlegroundStatus.inProgress, cast(uint) endLeft.total!"msecs", sinceMs));
     }
 
@@ -1003,7 +1012,7 @@ final class Battleground
     }
 
     /// Where the results go, by realm id: the battlegroup's realms, or this realm alone.
-    private imported!"dmangos.world.instances.participant".BattlegroundResults results()
+    private BattlegroundResults results()
     {
         if (context.battlegroup !is null)
             return context.battlegroup;
@@ -1066,7 +1075,7 @@ final class Battleground
                     }
                 }
             }
-            static if (imported!"dmangos.clientversion".isWotlk)
+            static if (isWotlk)
                 killExperience(dead, credited);
         }
         rules.playerKilled(this, victim: victim, killer: killer);
@@ -1255,7 +1264,7 @@ final class Battleground
     package(dmangos.world) void objectiveChanged() { checkpointDirty = true; }
 
     /// The scoreboard (`MSG_PVP_LOG_DATA`).
-    imported!"dmangos.protocol.packet".Packet scoreboard()
+    Packet scoreboard()
     {
         import dmangos.protocol.battleground : pvpLogData, ScoreRow;
         import dmangos.protocol.packet : ClientGuid;
@@ -1270,7 +1279,7 @@ final class Battleground
             rows ~= ScoreRow(guid, rank, m.killingBlows, m.honorableKills, m.deaths, m.bonusHonor,
                 m.extra[0 .. extraScores[type]].dup, cast(ubyte) m.team);
         }
-        if (auto arena = cast(imported!"dmangos.world.instances.arena".ArenaRules) rules)
+        if (auto arena = cast(ArenaRules) rules)
         {
             const header = arena.scoreHeader();
             return pvpLogData(over, winner, rows, &header);
@@ -1327,7 +1336,7 @@ final class Battleground
         if (const text = id in env.worldData.serverStrings)
             if (auto who = onlinePlayerOf(guid))
             {
-                who.deliver(imported!"dmangos.protocol.worldstate".notification(*text));
+                who.deliver(notification(*text));
             }
     }
 
@@ -1597,7 +1606,7 @@ final class Battleground
         checkpointDirty = true;
         if (status == BattlegroundStatus.none)
             return;
-        toAll(imported!"dmangos.protocol.worldstate".updateWorldState(id, value));
+        toAll(updateWorldState(id, value));
     }
 
     // --- messages ---
@@ -1645,7 +1654,7 @@ final class Battleground
     }
 
     /// A packet to every player in it (not those logged out).
-    void toAll(const imported!"dmangos.protocol.packet".Packet packet)
+    void toAll(const Packet packet)
     {
         toAll(packet.opcode, packet.body_);
     }
@@ -1660,7 +1669,7 @@ final class Battleground
     }
 
     /// A packet to the players of `team`, but `except`.
-    void toTeam(Side team, const imported!"dmangos.protocol.packet".Packet packet, ulong except = 0)
+    void toTeam(Side team, const Packet packet, ulong except = 0)
     {
         toTeam(team, packet.opcode, packet.body_, except);
     }
@@ -2077,7 +2086,7 @@ final class Battlegrounds
     {
         WorldContext context;
         imported!"dmangos.world.core.worldenvironment".WorldEnvironment env; // its roles (docs/ARCHITECTURE.md)
-        imported!"dmangos.world.core.map".MapDirectory maps; // ditto
+        MapDirectory maps; // ditto
         imported!"dmangos.world.character".PlayerDirectory players; // ditto
         Battleground[uint] copies;
         MonoTime[uint] mapRecoveryDue;
@@ -2116,7 +2125,7 @@ final class Battlegrounds
         auto copy = copies[instance] = new Battleground(context, instance, type, rulesFor(type));
         if (durable)
             queueChanged(copy, BattlegroundStatus.waitJoin);
-        if (auto arena = cast(imported!"dmangos.world.instances.arena".ArenaRules) copy.rules)
+        if (auto arena = cast(ArenaRules) copy.rules)
             context.services.call!(BattlegroundQueueHost.arenaMatch)(BattlegroundInstance(instance),
                 (BattlegroundQueue.ArenaMatch m) { copy.matchKnown(m); });
         return copy;
@@ -2167,14 +2176,14 @@ final class Battlegrounds
 
             return new AlteracRules;
         }
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
         {
         case BattlegroundType.eyeOfTheStorm:
-            return new imported!"dmangos.world.instances.eyeofthestorm".EyeRules;
+            return new EyeRules;
         }
         case BattlegroundType.nagrandArena, BattlegroundType.bladesEdgeArena, BattlegroundType.ruinsOfLordaeron,
             BattlegroundType.dalaranSewers, BattlegroundType.ringOfValor:
-            return new imported!"dmangos.world.instances.arena".ArenaRules;
+            return new ArenaRules;
         default:
             return new BattlegroundRules;
         }
@@ -2539,7 +2548,7 @@ final class Battlefield
     /// `SMSG_GROUP_JOINED_BATTLEGROUND`
     private void sendGroupJoinedBattleground(int result)
     {
-        me.deliver(imported!"dmangos.protocol.battleground".groupJoinedBattleground(result));
+        me.deliver(groupJoinedBattleground(result));
     }
 
     /// The battlemaster's list of copies (by the queue, which knows them).
@@ -2566,7 +2575,7 @@ final class Battlefield
             return true;
         if (tell)
             if (const text = stringLevelRequirement in env.worldData.serverStrings)
-                me.deliver(imported!"dmangos.protocol.worldstate".notification(*text));
+                me.deliver(notification(*text));
         return false;
     }
 
@@ -2996,7 +3005,7 @@ final class Battlefield
             me.flushInventory(alreadySaved: Yes.alreadySaved);
         }
         if (payment.mail.id)
-            me.deliver(imported!"dmangos.protocol.mail".receivedMail());
+            me.deliver(receivedMail());
         if (draft !is null)
         {
             me.state.reputation = draft;
@@ -3007,7 +3016,7 @@ final class Battlefield
         if (reward.honor)
         {
             me.honor.load();
-            me.deliver(imported!"dmangos.protocol.battleground".pvpCredit(reward.honor, 0, 0));
+            me.deliver(pvpCredit(reward.honor, 0, 0));
             me.flushPlayerChanges();
         }
         return true;
@@ -3054,7 +3063,7 @@ final class Battlefield
     {
         if (auto copy = current())
         {
-            me.deliver(imported!"dmangos.protocol.battleground".areaSpiritHealerTime(guide, cast(uint) copy.untilSpiritHeal.total!"msecs"));
+            me.deliver(areaSpiritHealerTime(guide, cast(uint) copy.untilSpiritHeal.total!"msecs"));
         }
     }
 
@@ -3110,7 +3119,7 @@ final class Battlefield
      * 3.3.5a: the arena season under way (3191) and the one before (3901), which its PvP frame names: season 8, the
      * last of 3.3.5 (TrinityCore 3.3.5's default `Arena.ArenaSeason.ID`, the cores' estimate). None before 3.3.5a.
      */
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         private static immutable uint[2][] arenaSeasonStates = [[3191, 8], [3901, 7]];
     else
         private static immutable uint[2][] arenaSeasonStates = [];
@@ -3240,7 +3249,7 @@ package(dmangos.world):
      * as a group, or (`rated`) as the group's arena team of that size (CMaNGOS-tbc `HandleBattlemasterJoinArena`).
      */
     @Handles(Opcode.CMSG_BATTLEMASTER_JOIN_ARENA, WorldState.inWorld)
-    void handleBattlemasterJoinArena(const imported!"dmangos.protocol.battleground".ClientBattlemasterJoinArena request)
+    void handleBattlemasterJoinArena(const ClientBattlemasterJoinArena request)
     {
         import dmangos.world.social.arenateam : arenaTypes;
 
@@ -3304,7 +3313,7 @@ package(dmangos.world):
             return refuse(tooLarge);
         auto team = rated && arenaTeams !is null ? arenaTeams.teamOf(slot) : null;
         if (rated && team is null)
-            return me.deliver(imported!"dmangos.protocol.arena".arenaNoTeam(arenaType));
+            return me.deliver(arenaNoTeam(arenaType));
         ulong[] guids;
         ushort[] nodes;
         ulong personal;
@@ -3366,7 +3375,7 @@ package(dmangos.world):
             enter = false;
         }
         const asked = me.state.guid;
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             const arenaType = request.arenaType;
         else
             const arenaType = ubyte(0);
@@ -3398,7 +3407,7 @@ package(dmangos.world):
     void handleLeaveBattlefield(const ClientLeaveBattlefield request)
     {
         // (2.4.3's names the battleground's type in a guid-sized word's bits 16 to 47; only the current one is left)
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             const mapId = me.state.mapId;
         else
             const mapId = request.mapId.get(me.state.mapId);
@@ -3431,7 +3440,7 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_REPORT_PVP_AFK, WorldState.inWorld)
     void handleReportPvpAfk(const ClientGuid request)
     {
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             if (auto copy = current())
                 copy.reportAfk(me.state.guid, request.guid);
     }
@@ -3448,7 +3457,7 @@ package(dmangos.world):
     void handleBattlegroundPlayerPositions()
     {
         if (auto copy = current())
-            me.deliver(imported!"dmangos.protocol.battleground".battlegroundPlayerPositions(copy.rules.playerPositions(copy, sideOf(battleground_.team))));
+            me.deliver(battlegroundPlayerPositions(copy.rules.playerPositions(copy, sideOf(battleground_.team))));
     }
 }
 
@@ -4090,7 +4099,7 @@ unittest
 }
 
 /// A realm outside a battlegroup publishing its own battlegrounds' results (`BattlegroundResults`): only to itself.
-private final class OwnRealmResults : imported!"dmangos.world.instances.participant".BattlegroundResults
+private final class OwnRealmResults : BattlegroundResults
 {
     import dmangos.world.data.database : BattlegroundReward, PvpStatsBattleground, PvpStatsPlayer, WorldDatabase;
 

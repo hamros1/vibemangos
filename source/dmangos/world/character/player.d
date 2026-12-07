@@ -28,6 +28,12 @@ import dmangos.world.objects;
 import dmangos.world.session.opcodes : ChatTag;
 import dmangos.world.session.packets : ServerLevelUpInfo;
 import dmangos.world.core.defines;
+import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.world.character.enchantments : EnchantmentEffect;
+import dmangos.world.character.stats : CombatRating;
+import dmangos.world.combat : creatureTypes;
+import dmangos.world.core.defines : deathKnight, runicPower, taxiMaskSize;
+import dmangos.world.objects.updatefields : shapeshiftFormByte, shapeshiftFormField;
 public import dmangos.world.character.inventory : ItemRecord, parseNumbers;
 import dmangos.world.character.inventory : Inventory, InventoryOwner, Item;
 public import dmangos.world.core.money : Copper; // the purse is Copper
@@ -98,7 +104,7 @@ struct CharacterData
     uint drunk;                  /// `drunk`: how drunk, 0 .. 0xFFFF (`PlayerState.drunk`)
     bool logoutResting;          /// `is_logout_resting`: logged out in an inn or a city
     long deathExpireTime;        /// `death_expire_time`: deaths until then make the corpse wait longer
-    uint[imported!"dmangos.world.core.defines".taxiMaskSize] taxiMask; /// `taximask`: the flight masters' nodes it knows, a bit each
+    uint[taxiMaskSize] taxiMask; /// `taximask`: the flight masters' nodes it knows, a bit each
     string taxiPath;             /// `taxi_path`: a flight under way (`dmangos.world.character.taxi.taxiPathText`)
 }
 
@@ -187,7 +193,7 @@ private enum float defaultBoundingRadius = 0.388999998569489f, defaultCombatReac
 
 /// The enchantment slots whose effects a worn item gives: 1.12's permanent, temporary and random property's (3 to 5);
 /// 2.4.3's also its sockets (2 to 4), their bonus (5) and its random property's or suffix's (6 to 10).
-package static immutable size_t[] wornEnchantSlots = imported!"dmangos.clientversion".isTbc
+package static immutable size_t[] wornEnchantSlots = isTbc
     ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] : [0, 1, 3, 4, 5];
 
 final class PlayerState : InventoryOwner
@@ -648,7 +654,7 @@ final class PlayerState : InventoryOwner
         auto text = appender!string;
         foreach (ubyte slot; 0 .. equipmentSlotEnd)
         {
-            static if (imported!"dmangos.clientversion".isWotlk) // (its halves are the two enchantments already)
+            static if (isWotlk) // (its halves are the two enchantments already)
             {
                 const block = PLAYER_VISIBLE_ITEM_1_ENTRYID + slot * visibleItemStride;
                 text.formattedWrite!"%s %s "(values[block], values[block + 1]);
@@ -697,7 +703,7 @@ final class PlayerState : InventoryOwner
     {
         // 2.4.3: the client's paper doll's formula, the first 50 spirit at one ratio and the rest at another, a
         // two-second tick (CMaNGOS-tbc `OCTRegenHPPerSpirit`, "Formula from PaperDollFrame script")
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             if (gameTables.loaded)
             {
                 import dmangos.world.data.clientdata : GameTables;
@@ -715,7 +721,7 @@ final class PlayerState : InventoryOwner
      */
     float ratingBonus(CombatRating cr) const
     {
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
         {
             if (!gameTables.loaded || stats.ratings[cr] <= 0)
                 return 0;
@@ -739,7 +745,7 @@ final class PlayerState : InventoryOwner
     uint ratingPoints(CombatRating cr) const
     {
         const bonus = ratingBonus(cr);
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             return bonus > 0.5f ? cast(uint)(bonus - 0.5f) : 0;
         else
             return cast(uint) bonus;
@@ -771,7 +777,7 @@ final class PlayerState : InventoryOwner
             f.expertise = expertisePoints(equipmentSlotMainhand) * 0.25f;
             f.offHandExpertise = expertisePoints(equipmentSlotOffhand) * 0.25f;
             f.resilience = [ratingBonus(critTakenMelee), ratingBonus(critTakenRanged), ratingBonus(critTakenSpell)];
-            static if (imported!"dmangos.clientversion".isWotlk) // its rating's, and its auras' for the weapon in hand
+            static if (isWotlk) // its rating's, and its auras' for the weapon in hand
             {
                 const weapon = inventory.equipped(equipmentSlotMainhand);
                 f.armorPenetration = ratingBonus(armorPenetration) + auras.totalForWeapon(AuraType.modArmorPenetrationPct,
@@ -784,8 +790,8 @@ final class PlayerState : InventoryOwner
      * 2.4.3: an item's enchantment `effects` with a random suffix's amounts: an effect of none takes its suffix's
      * percent of the item's factor (`ITEM_FIELD_PROPERTY_SEED`; CMaNGOS-tbc `Player::ApplyEnchantment`).
      */
-    private static imported!"dmangos.world.character.enchantments".EnchantmentEffect[3] suffixScaled(const Item item,
-        const(imported!"dmangos.world.character.enchantments".EnchantmentEffect)[3] effects, const WorldData world)
+    private static EnchantmentEffect[3] suffixScaled(const Item item,
+        const(EnchantmentEffect)[3] effects, const WorldData world)
     {
         typeof(return) scaled = effects;
         const property = cast(int) item.values[ITEM_FIELD_RANDOM_PROPERTIES_ID];
@@ -834,7 +840,7 @@ final class PlayerState : InventoryOwner
 
     /// How much more health a player regenerates not standing: a third (WoWWiki "Health regeneration": "increased by
     /// 33% while sitting").
-    enum float sittingHealthRegen = imported!"dmangos.clientversion".isTbc ? 1.5f : 4.0f / 3; // (2.4.3: half again, CMaNGOS-tbc `RegenerateHealth`)
+    enum float sittingHealthRegen = isTbc ? 1.5f : 4.0f / 3; // (2.4.3: half again, CMaNGOS-tbc `RegenerateHealth`)
 
     /// Milliseconds left of the five-second rule: after mana is spent, spirit regenerates none of it (`manaSpent`).
     uint spiritPaused;
@@ -867,7 +873,7 @@ final class PlayerState : InventoryOwner
         const spirit = float(values.get!UNIT_FIELD_STAT0(Stat.spirit));
         // 2.4.3 (2.4.0's): the square root of intellect times spirit times the class's ratio, a second (CMaNGOS-tbc
         // `Player::UpdateManaRegen`, `OCTRegenMPPerSpirit`)
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             if (gameTables.loaded)
             {
                 import std.math : sqrt;
@@ -972,7 +978,7 @@ final class PlayerState : InventoryOwner
             healthRegenProgress = 0;
         changed |= addPower(Power.mana, cast(int)(manaRegenPerSecond() * manaRate * (milliseconds / 1000)));
         spiritPaused = spiritPaused > milliseconds ? spiritPaused - milliseconds : 0;
-        static if (!imported!"dmangos.clientversion".isWotlk) // (3.3.5a's: `regeneratePowerSmoothly`)
+        static if (!isWotlk) // (3.3.5a's: `regeneratePowerSmoothly`)
         {
             changed |= addPower(Power.energy, cast(int)((milliseconds / 100) * energyRate * powerRegenFactor(Power.energy)));
             if (!inCombat)
@@ -1004,8 +1010,8 @@ final class PlayerState : InventoryOwner
                 / 1000, rageFraction);
             // A Death Knight's runic power: 1.5 a second lost (15 tenths; TrinityCore 3.3.5's 30 each two seconds,
             // the cores' estimate)
-            if (data.classId == imported!"dmangos.world.core.defines".deathKnight)
-                changed |= regenerateFraction(cast(Power) imported!"dmangos.world.core.defines".runicPower,
+            if (data.classId == deathKnight)
+                changed |= regenerateFraction(cast(Power) runicPower,
                     -15.0 * milliseconds / 1000, runicFraction);
         }
         return changed;
@@ -1448,7 +1454,7 @@ private:
     package uint[4] wornGemCounts(const WorldData world)
     {
         uint[4] counts;
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             foreach (ubyte slot; 0 .. equipmentSlotEnd)
                 if (const item = inventory.equipped(slot))
                     if (item.durability != 0 || item.maxDurability == 0)
@@ -1467,7 +1473,7 @@ private:
         input.race = data.race;
         input.classId = data.classId;
         input.level = data.level;
-        input.form = values.getByte!(imported!"dmangos.world.objects.updatefields".shapeshiftFormField)(imported!"dmangos.world.objects.updatefields".shapeshiftFormByte);
+        input.form = values.getByte!(shapeshiftFormField)(shapeshiftFormByte);
         input.levelStats = world.levelStats(data.race, data.classId, data.level);
         input.classStats = world.classStats(data.classId, data.level);
         const disarmed = values.hasAnyFlag!UNIT_FIELD_FLAGS(UnitFlags.disarmed);
@@ -1535,11 +1541,11 @@ private:
         }
         input.auras.armorPerAttackPower = auras.total(AuraType.modAttackPowerOfArmor);
         input.auras.rangedAttackPowerTotal = auras.multiplier(AuraType.modRangedAttackPowerPct);
-        static if (imported!"dmangos.clientversion".isTbc) // 2.4.3's `MOD_RATING`: its ratings a bit each in its misc value
+        static if (isTbc) // 2.4.3's `MOD_RATING`: its ratings a bit each in its misc value
             foreach (cr; 0 .. combatRatings)
                 input.auras.ratings[cr] = auras.totalByMiscMask(AuraType.modRating, 1 << cr) + gmRatingBonus;
         stats = computeStats(input);
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
         {
             // `MOD_RATING_FROM_STAT` (220): its ratings (a bit each in its misc value) gain a percent of the stat
             // its second misc value names (CMaNGOS-tbc `Player::UpdateRating`)
@@ -1619,7 +1625,7 @@ private:
             // Its attack power against a creature type, as damage a blow at its speed (CMaNGOS's
             // `MeleeDamageBonusDone`: AP / 14 a second), and its flat damage against one.
             if (auras.list.length)
-                foreach (t; 1 .. imported!"dmangos.world.combat".creatureTypes)
+                foreach (t; 1 .. creatureTypes)
                 {
                     const typeMask = 1 << (t - 1);
                     const ap = auras.totalByMiscMask(type == AttackType.ranged ? AuraType.modRangedAttackPowerVersus
@@ -1639,7 +1645,7 @@ private:
         const ignored = -auras.totalByMiscMask(AuraType.modTargetResistance, 1); // (its physical part: armor)
         f.armorIgnored = ignored > 0 ? ignored : 0;
         f.hitBonus = auras.total(AuraType.modHitChance); // `MOD_HIT_CHANCE`: fewer misses
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             tbcRatingsInto(f);
         f.dualWield = dualWield && weaponFor(equipmentSlotOffhand) !is null; // `hasOffhandWeaponForAttack`
         const defense = skillNow(skillDefense);
@@ -1711,7 +1717,7 @@ private:
         ChanceInputs c;
         c.classId = data.classId;
         c.level = data.level;
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             if (world.gameTables.loaded)
             {
                 import dmangos.world.data.clientdata : GameTables;
@@ -1742,7 +1748,7 @@ private:
             if (shield.durability != 0 || shield.maxDurability == 0)
                 c.shieldBlock = shield.proto.details.block;
         c.flatBlock = auras.total(AuraType.modShieldBlockvalue);
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             c.flatBlock = max(0, c.flatBlock + stats.blockValue);
         // What auras (talents, buffs) add to the chances; crit only those for the weapon in hand.
         int subClassOf(ubyte slot)
@@ -1764,7 +1770,7 @@ private:
             c.auraParry += ratingBonus(parry);
             c.auraBlock += ratingBonus(block);
             c.defenseSkill += ratingPoints(defenseSkill);
-            static if (imported!"dmangos.clientversion".isWotlk)
+            static if (isWotlk)
             {
                 c.dodgeFromRating = ratingBonus(dodge);
                 c.parryFromRating = ratingBonus(parry);
@@ -1782,7 +1788,7 @@ private:
      * major at 30, a minor at 50, a minor at 70, a major at 80 (patch 3.0.2; the bits as TrinityCore 3.3.5's
      * `InitGlyphsForLevel` sets them, the cores' estimate).
      */
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     private void setGlyphSlots(const ClientData client)
     {
         foreach (ref slot; client.glyphSlots.rows)
@@ -1819,7 +1825,7 @@ private:
         v.set!UNIT_FIELD_NATIVEDISPLAYID(displayId);
         const model = displayId in world.models;
         v.set!UNIT_FIELD_BOUNDINGRADIUS(model is null ? defaultBoundingRadius : model.boundingRadius);
-        static if (imported!"dmangos.clientversion".isWotlk) // (3.3.5a: how high a hovering unit floats; 1 by default)
+        static if (isWotlk) // (3.3.5a: how high a hovering unit floats; 1 by default)
             v.set!(imported!"dmangos.world.objects.updatefields".UNIT_FIELD_HOVERHEIGHT)(1.0f);
         v.set!UNIT_FIELD_COMBATREACH(model is null ? defaultCombatReach : model.combatReach);
 
@@ -1829,7 +1835,7 @@ private:
         if (powerType == Power.rage || powerType == Power.mana)
             v.setByte!UNIT_FIELD_BYTES_1(1, 0xEE); // UNIT_BYTES_1_OFFSET_PET_LOYALTY
         // (3.3.5a reads this byte as PvP, free-for-all and sanctuary: `mirrorPvpByte`)
-        v.setByte!UNIT_FIELD_BYTES_2(1, imported!"dmangos.clientversion".isWotlk ? 0 : unitByte2FlagSupportable | unitByte2FlagUnk5);
+        v.setByte!UNIT_FIELD_BYTES_2(1, isWotlk ? 0 : unitByte2FlagSupportable | unitByte2FlagUnk5);
         v.set!UNIT_FIELD_FLAGS(unitFlagPlayerControlled);
         v.set!UNIT_MOD_CAST_SPEED(1.0f);
 
@@ -1846,10 +1852,10 @@ private:
         v.setByte!PLAYER_FIELD_BYTES(2, data.actionBars);
         v.set!PLAYER_XP(data.xp);
         v.set!PLAYER_NEXT_LEVEL_XP(world.xpForLevel(data.level));
-        static if (imported!"dmangos.clientversion".isTbc)
-            v.set!PLAYER_FIELD_MAX_LEVEL(imported!"dmangos.clientversion".isWotlk ? 80u : 70u); // the level the client
+        static if (isTbc)
+            v.set!PLAYER_FIELD_MAX_LEVEL(isWotlk ? 80u : 70u); // the level the client
                                                     // shows as the last (the expansion's: 70 in 2.4.3, 80 in 3.3.5a)
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             setGlyphSlots(client);
         v.set!PLAYER_FIELD_COINAGE(data.money);
         v.set!PLAYER_AMMO_ID(data.ammoId);
@@ -1861,7 +1867,7 @@ private:
     /// Damage by school and healing for the expansion character sheets.
     package(dmangos.world) void setSpellBonusFields()
     {
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
         {
             import dmangos.world.spells.power : damagePower, healingPower;
 
@@ -1875,7 +1881,7 @@ private:
             values.set!PLAYER_FIELD_MOD_TARGET_PHYSICAL_RESISTANCE(
                 auras.totalByMiscMask(AuraType.modTargetResistance, physical));
         }
-        static if (imported!"dmangos.clientversion".isTbc && !imported!"dmangos.clientversion".isWotlk)
+        static if (isTbc && !isWotlk)
         {
             // The sheet's mana a second, not casting and casting: spirit's (with its auras), and mana per five
             // seconds; casting, of spirit's the share `MOD_MANA_REGEN_INTERRUPT` keeps (CMaNGOS-tbc `UpdateManaRegen`).
@@ -1885,7 +1891,7 @@ private:
             values.set!PLAYER_FIELD_MOD_MANA_REGEN(perFive + spirit);
             values.set!PLAYER_FIELD_MOD_MANA_REGEN_INTERRUPT(perFive + spirit * kept / 100.0f);
         }
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             setPowerRegenFields();
     }
 
@@ -1895,13 +1901,13 @@ private:
      * after its own cast; the others in combat), with `UNIT_FLAG2_REGENERATE_POWER` (0x800) on: the client's
      * `CGUnit_C::DoPowerRegen` (baaronz/decomp). The rates are `regenerate`'s and `regeneratePowerSmoothly`'s.
      */
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     private void setPowerRegenFields()
     {
         import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS_2, UNIT_FIELD_POWER_REGEN_FLAT_MODIFIER,
             UNIT_FIELD_POWER_REGEN_INTERRUPTED_FLAT_MODIFIER;
 
-        enum uint regeneratePower = 0x800, runicPower = imported!"dmangos.world.core.defines".runicPower;
+        enum uint regeneratePower = 0x800, runicPower = runicPower;
         values.addFlags!UNIT_FIELD_FLAGS_2(regeneratePower);
         const perFive = (auras.totalByMisc(AuraType.modPowerRegen, Power.mana) + stats.manaPer5) / 5.0f;
         const spirit = spiritManaPerSecond() * powerRegenFactor(Power.mana);
@@ -1911,7 +1917,7 @@ private:
         interrupted[Power.mana] = perFive + spirit * kept / 100.0f;
         rates[Power.energy] = interrupted[Power.energy] = 10 * powerRegenFactor(Power.energy);
         rates[Power.rage] = -12.5f * powerRegenFactor(Power.rage); // out of combat only
-        if (data.classId == imported!"dmangos.world.core.defines".deathKnight)
+        if (data.classId == deathKnight)
             rates[runicPower] = -15; // tenths, out of combat only
         foreach (i; 0 .. rates.length)
         {
@@ -1931,12 +1937,12 @@ private:
             v.setMaxPower(i, stats.maxPower[i]);
             v.setPower(i, min(power[i], stats.maxPower[i]));
         }
-        static if (imported!"dmangos.clientversion".isWotlk)
-            if (data.classId == imported!"dmangos.world.core.defines".deathKnight)
+        static if (isWotlk)
+            if (data.classId == deathKnight)
             {
                 // Its six runes (power 5: their count, as TrinityCore 3.3.5 keeps it at 8, the cores' estimate) and
                 // 100 runic power (1000 tenths), which empties out of combat.
-                enum uint runes = 5, runicPower = imported!"dmangos.world.core.defines".runicPower;
+                enum uint runes = 5, runicPower = runicPower;
                 v.setMaxPower(runes, 8);
                 v.setPower(runes, 8);
                 v.setMaxPower(runicPower, 1000);
@@ -1949,7 +1955,7 @@ private:
         foreach (i; 0 .. 5)
         {
             v.set!UNIT_FIELD_STAT0(i, cast(int) stats.stats[i]);
-            static if (imported!"dmangos.clientversion".isTbc) // (2.4.3: the unit's, every unit's)
+            static if (isTbc) // (2.4.3: the unit's, every unit's)
             {
                 v.set!UNIT_FIELD_POSSTAT0(i, cast(int) stats.positiveBonus[i]);
                 v.set!UNIT_FIELD_NEGSTAT0(i, cast(int) stats.negativeBonus[i]);
@@ -1982,14 +1988,14 @@ private:
         v.set!PLAYER_CRIT_PERCENTAGE(chances.critShown);
         v.set!PLAYER_RANGED_CRIT_PERCENTAGE(chances.rangedCritShown);
         v.set!PLAYER_DODGE_PERCENTAGE(chances.dodgeShown);
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
         {
             v.set!PLAYER_EXPERTISE(expertisePoints(equipmentSlotMainhand));
             v.set!PLAYER_OFFHAND_EXPERTISE(expertisePoints(equipmentSlotOffhand));
         }
         v.set!PLAYER_PARRY_PERCENTAGE(chances.parryShown);
         v.set!PLAYER_BLOCK_PERCENTAGE(chances.blockShown);
-        static if (imported!"dmangos.clientversion".isTbc) // 2.4.3's character sheet (CMaNGOS-tbc `UpdateAllSpellCritChances`)
+        static if (isTbc) // 2.4.3's character sheet (CMaNGOS-tbc `UpdateAllSpellCritChances`)
         {
             v.set!PLAYER_OFFHAND_CRIT_PERCENTAGE(chances.critShown);
             v.set!PLAYER_SHIELD_BLOCK(chances.shieldBlock);
@@ -2013,7 +2019,7 @@ private:
         const intellect = values.get!UNIT_FIELD_STAT0(Stat.intellect);
         // 2.4.3: the client's tables, the class's base and intellect times the ratio (CMaNGOS-tbc
         // `GetSpellCritFromIntellect`)
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
         {
             import dmangos.world.data.clientdata : GameTables;
             const tables = &gameTables;
@@ -2021,7 +2027,7 @@ private:
             if (tables.loaded && classId >= 1 && classId <= tables.spellCritBase.length)
                 return (tables.spellCritBase[classId - 1]
                     + intellect * GameTables.of(tables.spellCrit, classId, data.level)) * 100
-                    + ratingBonus(imported!"dmangos.world.character.stats".CombatRating.critSpell);
+                    + ratingBonus(CombatRating.critSpell);
         }
         return row[0] + intellect / (row[1] + row[2] * data.level);
     }
@@ -2056,8 +2062,8 @@ private:
     public uint talentPointsEarned(uint level, const WorldData world) const
     {
         uint fromQuests;
-        static if (imported!"dmangos.clientversion".isWotlk)
-            if (data.classId == imported!"dmangos.world.core.defines".deathKnight)
+        static if (isWotlk)
+            if (data.classId == deathKnight)
                 foreach (id; questsRewarded())
                     if (const quest = world.quests.quest(id))
                         fromQuests += quest.rewTalents;
@@ -2106,7 +2112,7 @@ package uint talentPointsForLevel(uint level, ubyte classId = 0, uint questTalen
 {
     import dmangos.world.core.defines : deathKnight, deathKnightLevel;
 
-    if (imported!"dmangos.clientversion".isWotlk && classId == deathKnight)
+    if (isWotlk && classId == deathKnight)
         return (level > deathKnightLevel ? level - deathKnightLevel : 0) + questTalents;
     return level < 10 ? 0 : level - 9;
 }
@@ -2114,7 +2120,7 @@ package uint talentPointsForLevel(uint level, ubyte classId = 0, uint questTalen
 unittest
 {
     assert(talentPointsForLevel(55) == 46 && talentPointsForLevel(9) == 0);
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         assert(talentPointsForLevel(58, 6, 10) == 13 && talentPointsForLevel(55, 6) == 0);
 }
 

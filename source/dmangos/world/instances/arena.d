@@ -18,6 +18,7 @@ import core.time : Duration, MonoTime;
 
 import dmangos.world.instances.battleground : Battleground, BattlegroundRules, Side, Winner;
 import dmangos.world.instances.bgqueue : BattlegroundQueue, BattlegroundStatus;
+import dmangos.protocol.battleground : ArenaScoreHeader;
 
 /// `Arena Preparation`: until the doors open.
 enum uint spellArenaPreparation = 32727;
@@ -144,7 +145,7 @@ final class ArenaRules : BattlegroundRules
     }
 
     /// The scoreboard's arena part: each side's team's name, its rating before and after.
-    imported!"dmangos.protocol.battleground".ArenaScoreHeader scoreHeader() const
+    ArenaScoreHeader scoreHeader() const
     {
         import dmangos.world.social.arenateam : movedRating;
 

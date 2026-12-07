@@ -3,6 +3,18 @@
  */
 module dmangos.world.session.queryhandlers;
 
+import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.protocol.achievement : ClientQueryInspectAchievements;
+import dmangos.protocol.item : readItemOk;
+import dmangos.protocol.login : calendarEmpty, calendarPendingNone, uiTime;
+import dmangos.protocol.packet : Packet;
+import dmangos.protocol.query : ClientPlayedTime, itemNameQueryResponse;
+import dmangos.protocol.unit : inspect, inspectTalent;
+import dmangos.world.character.quests : secondsToDailyReset;
+import dmangos.world.character.talenthandlers : glyphsOf, talentRanks;
+import dmangos.world.data.clientdata : TalentEntry;
+import dmangos.world.session.charscreen : gameTimeBits;
+
 final class Queries
 {
     import dmangos.protocol.item : ClientReadItem;
@@ -64,7 +76,7 @@ final class Queries
         auto item = me.state.inventory[request.bag, request.slot];
         if (item is null || item.proto is null || item.proto.details.pageText == 0)
             return me.bags.sendEquipError(InventoryResult.itemNotFound);
-        me.deliver(imported!"dmangos.protocol.item".readItemOk(item.fullGuid));
+        me.deliver(readItemOk(item.fullGuid));
     }
 
     @Handles(Opcode.CMSG_ITEM_QUERY_SINGLE, WorldState.inWorld)
@@ -88,44 +100,44 @@ final class Queries
             request.entry in env.worldData.gameObjectTemplates)));
     }
 
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         /// 3.3.5a's calendar asks how many invitations wait: none (there is no calendar yet).
         @Handles(Opcode.CMSG_CALENDAR_GET_NUM_PENDING, WorldState.inWorld)
         void handleCalendarPending()
         {
-            me.deliver(imported!"dmangos.protocol.login".calendarPendingNone());
+            me.deliver(calendarPendingNone());
         }
 
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         /// 3.3.5a's calendar opened: an empty one (no events, lockouts or holidays yet), on the server's date.
         @Handles(Opcode.CMSG_CALENDAR_GET_CALENDAR, WorldState.inWorld)
         void handleCalendarGet()
         {
-            me.deliver(imported!"dmangos.protocol.login".calendarEmpty(cast(uint) env.unixTime,
-                imported!"dmangos.world.session.charscreen".gameTimeBits()));
+            me.deliver(calendarEmpty(cast(uint) env.unixTime,
+                gameTimeBits()));
         }
 
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         /// 3.3.5a: a timer world state asks the server's time.
         @Handles(Opcode.CMSG_UI_TIME_REQUEST, WorldState.inWorld)
         void handleUiTimeRequest()
         {
-            me.deliver(imported!"dmangos.protocol.login".uiTime(cast(uint) env.unixTime));
+            me.deliver(uiTime(cast(uint) env.unixTime));
         }
 
     @Handles(Opcode.CMSG_QUERY_TIME, WorldState.inWorld)
     void handleQueryTime()
     {
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             me.send(ServerQueryTimeResponse(cast(uint) env.unixTime,
-                imported!"dmangos.world.character.quests".secondsToDailyReset(env.unixTime)));
+                secondsToDailyReset(env.unixTime)));
         else
             me.send(ServerQueryTimeResponse(cast(uint) env.unixTime));
     }
 
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         @Handles(Opcode.CMSG_PLAYED_TIME, WorldState.inWorld)
-        void handlePlayedTime(const imported!"dmangos.protocol.query".ClientPlayedTime request)
+        void handlePlayedTime(const ClientPlayedTime request)
         {
             const progress = me.state.progress(me.secondsInWorld());
             me.send(ServerPlayedTime(progress.totalTime, progress.levelTime, request.show));
@@ -145,16 +157,16 @@ final class Queries
         const item = request.entry in env.worldData.items;
         if (item is null)
             return;
-        me.deliver(imported!"dmangos.protocol.query".itemNameQueryResponse(request.entry, item.details.name,
+        me.deliver(itemNameQueryResponse(request.entry, item.details.name,
             cast(uint) item.inventoryType));
     }
 
     /// 3.3.5a: the inspect frame's achievements of a player here (`SMSG_RESPOND_INSPECT_ACHIEVEMENTS`).
     @Handles(Opcode.CMSG_QUERY_INSPECT_ACHIEVEMENTS, WorldState.inWorld)
-    void handleQueryInspectAchievements(const imported!"dmangos.protocol.achievement".ClientQueryInspectAchievements
+    void handleQueryInspectAchievements(const ClientQueryInspectAchievements
         request)
     {
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
         {
             import dmangos.protocol.achievement : CriterionProgress, EarnedAchievement, inspectAchievements;
 
@@ -181,21 +193,21 @@ final class Queries
         if (a.distanceSq(b) > 28.0f ^^ 2)
             return;
         // 2.4.3: anyone not hostile, the other faction's too in a sanctuary (the cores' `CanAttack` only)
-        if ((!imported!"dmangos.clientversion".isTbc
+        if ((!isTbc
                 && env.clientData.teamForRace(me.state.race) != env.clientData.teamForRace(other.state.race))
             || (other !is me && canAttack(me.melee.relatingNow(), other.melee.relatingNow(), env.clientData)))
             return;
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             me.deliver(wotlkInspect(request.guid, other));
-        else static if (imported!"dmangos.clientversion".isTbc)
-            me.deliver(imported!"dmangos.protocol.unit".inspectTalent(request.guid, inspectTalentBits(other)));
+        else static if (isTbc)
+            me.deliver(inspectTalent(request.guid, inspectTalentBits(other)));
         else
-            me.deliver(imported!"dmangos.protocol.unit".inspect(request.guid));
+            me.deliver(inspect(request.guid));
     }
 
     /// 3.3.5a's inspect: `other`'s talents, and its worn items with their enchantments and gems.
-    static if (imported!"dmangos.clientversion".isWotlk)
-    private imported!"dmangos.protocol.packet".Packet wotlkInspect(ulong guid, Character other)
+    static if (isWotlk)
+    private Packet wotlkInspect(ulong guid, Character other)
     {
         import dmangos.protocol.spell : InspectItem, wotlkInspectTalent;
         import dmangos.world.objects.updatefields : ITEM_FIELD_CREATOR, ITEM_FIELD_PROPERTY_SEED,
@@ -213,8 +225,8 @@ final class Queries
                 items[slot].seed = cast(uint) item.values.get!ITEM_FIELD_PROPERTY_SEED;
             }
         return wotlkInspectTalent(guid, other.state.values.get!PLAYER_CHARACTER_POINTS1,
-            imported!"dmangos.world.character.talenthandlers".talentRanks(env.clientData, other.state),
-            imported!"dmangos.world.character.talenthandlers".glyphsOf(other.state), items);
+            talentRanks(env.clientData, other.state),
+            glyphsOf(other.state), items);
     }
 
     /**
@@ -235,7 +247,7 @@ final class Queries
         uint position;
         foreach (tab; tabs)
         {
-            const(imported!"dmangos.world.data.clientdata".TalentEntry)*[] talents;
+            const(TalentEntry)*[] talents;
             foreach (ref t; env.clientData.talents.rows)
                 if (tab && t.talentTab == tab)
                     talents ~= &t;

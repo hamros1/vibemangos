@@ -26,6 +26,8 @@ import dmangos.world.combat.relations : Relating;
 import dmangos.world.spells.ids : DamageClass;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
+import dmangos.clientversion : isWotlk;
+import dmangos.protocol.packet : Packet;
 
 /// See the module documentation.
 struct Caster
@@ -166,7 +168,7 @@ struct Caster
     }
 
     /// A packet for those who see it (a player's own client too).
-    void sendAround(const imported!"dmangos.protocol.packet".Packet packet)
+    void sendAround(const Packet packet)
     {
         sendAround(packet.opcode, packet.body_);
     }
@@ -406,7 +408,7 @@ struct Caster
         if (school >= 7)
             return 0;
         int modifier = auras.totalByMiscMask(AuraType.modTargetResistance, 1 << school);
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             if (kind == UnitKind.player && school != 0)
                 modifier -= character.state.stats.spellPenetration;
         return modifier;
@@ -503,7 +505,7 @@ struct Caster
     }
 
     /// A log about `target` (it or another unit) for everyone who sees `target`, and for a player caster itself.
-    void tellAround(ulong target, const imported!"dmangos.protocol.packet".Packet packet)
+    void tellAround(ulong target, const Packet packet)
     {
         tellAround(target, packet.opcode, packet.body_);
     }

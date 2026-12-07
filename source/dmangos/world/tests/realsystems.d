@@ -6,6 +6,7 @@
 module dmangos.world.tests.realsystems;
 
 import std.typecons : Flag, No, Yes;
+import dmangos.world.instances.battleground : Battleground, Side;
 
 version (unittest):
 
@@ -248,7 +249,7 @@ unittest
     const vanndar = copy.summonAt(npcVanndar, 722.43f, -10.998f, 50.70f, 0);
     assert(vanndar);
     copy.testing = true;
-    copy.members[7] = imported!"dmangos.world.instances.battleground".Battleground.Member(imported!"dmangos.world.instances.battleground".Side.alliance);
+    copy.members[7] = Battleground.Member(Side.alliance);
     copy.start();
     foreach (_; 0 .. 25)
         rules.questRewarded(copy, 7, questsScraps[ownerAlliance][0]);

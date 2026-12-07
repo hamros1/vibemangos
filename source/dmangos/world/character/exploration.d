@@ -11,6 +11,9 @@
  */
 module dmangos.world.character.exploration;
 
+import dmangos.clientversion : isTbc;
+import dmangos.protocol.experience : killXpGain;
+
 /// See the module documentation.
 final class Explorer
 {
@@ -283,7 +286,7 @@ package(dmangos.world):
         if (level >= maxLevel)
             return;
         // 2.4.3's `MOD_XP_PCT` (200): that much more, or less (CMaNGOS-tbc `Player::GiveXP`)
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             if (const percent = me.state.auras.total(imported!"dmangos.world.spells.ids".AuraType.modXpPct))
                 xp = cast(uint)(xp * (100 + percent) / 100.0f);
         // Rested bonus: a kill gives as much again from the rested pool, while it lasts.
@@ -298,7 +301,7 @@ package(dmangos.world):
         if (victim)
         {
             // The experience log for a kill: the victim, the whole gain, the gain without the rest, the group's rate.
-            me.deliver(imported!"dmangos.protocol.experience".killXpGain(victim, xp + rested, xp, groupRate));
+            me.deliver(killXpGain(victim, xp + rested, xp, groupRate));
         }
         else
             me.send(ServerLogXpGain(0, xp));

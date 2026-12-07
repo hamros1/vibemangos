@@ -8,6 +8,8 @@ import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.session.opcodes : Opcode;
+import dmangos.clientversion : isWotlk;
+import dmangos.world.core.defines : taxiMaskSize;
 
 /// `SMSG_TAXINODE_STATUS`: whether the player knows flight master `npc`'s node.
 Packet taxiNodeStatus(ulong npc, bool known)
@@ -25,7 +27,7 @@ Packet newTaxiPath()
 }
 
 /// `SMSG_SHOWTAXINODES`: the map at flight master `npc`, at node `node`, with the nodes known (`mask`, a bit each).
-Packet showTaxiNodes(ulong npc, uint node, const uint[imported!"dmangos.world.core.defines".taxiMaskSize] mask)
+Packet showTaxiNodes(ulong npc, uint node, const uint[taxiMaskSize] mask)
 {
     ByteWriter w;
     w.put(1u);
@@ -55,7 +57,7 @@ struct ClientActivateTaxi
 struct ClientActivateTaxiExpress
 {
     ulong flightMaster;
-    static if (!imported!"dmangos.clientversion".isWotlk)
+    static if (!isWotlk)
         uint totalCost; /// the client's (3.3.5a sends none: TrinityCore 3.3.5 `HandleActivateTaxiExpressOpcode`)
     @LengthPrefix!uint uint[] nodes;
 }

@@ -23,6 +23,13 @@ import dmangos.world.combat.relations : Relating;
 import dmangos.world.character : Character;
 import dmangos.world.spells : SpellInfo;
 import dmangos.scripting.api : MenuOption, QuestProgress;
+import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.protocol.packet : Packet;
+import dmangos.world.data.clientdata : ClientData;
+import dmangos.world.objects : UpdateValues;
+import dmangos.world.objects.movement : Position;
+import dmangos.world.spells.auraapplication : periodicTick;
+import dmangos.world.spells.classspells : seedBurstOf;
 
 /// What a unit is.
 enum UnitKind : ubyte
@@ -123,7 +130,7 @@ struct UnitRef
     }
 
     /// Where it is: what `fighter.position` says, without building a `Fighter`.
-    @property imported!"dmangos.world.objects.movement".Position position() const
+    @property Position position() const
     {
         final switch (kind)
         {
@@ -187,19 +194,19 @@ struct UnitRef
     bool hasAuraOf(uint spell)
     {
         import dmangos.world.spells.auras : maxAuras;
-        static if (!imported!"dmangos.clientversion".isWotlk)
+        static if (!isWotlk)
             import dmangos.world.objects.updatefields : UNIT_FIELD_AURA;
 
         final switch (kind)
         {
         case UnitKind.none:
             // Another node's unit: its fields name its auras (3.3.5a: its list).
-            static if (!imported!"dmangos.clientversion".isWotlk)
+            static if (!isWotlk)
                 if (replica !is null)
                     foreach (slot; 0 .. maxAuras)
                         if (replica.fieldsOf.get!UNIT_FIELD_AURA(slot) == spell)
                             return true;
-            static if (imported!"dmangos.clientversion".isWotlk)
+            static if (isWotlk)
                 if (replica !is null)
                     foreach (slot; 0 .. maxAuras)
                         if (replica.fieldsOf.shownAuras[slot].spell == spell)
@@ -222,7 +229,7 @@ struct UnitRef
     }
 
     /// ditto
-    @property imported!"dmangos.world.objects".UpdateValues* fields()
+    @property UpdateValues* fields()
     {
         final switch (kind)
         {
@@ -289,7 +296,7 @@ struct UnitRef
             if (creature.ai is null)
                 return;
             auto caster = creature.ai.spellCaster(map);
-            imported!"dmangos.world.spells.auraapplication".periodicTick(caster, target, aura, effect);
+            periodicTick(caster, target, aura, effect);
             return;
         }
     }
@@ -394,7 +401,7 @@ struct UnitRef
                 aura.amount[i] -= take;
                 damage -= take;
                 absorbed += take;
-                static if (imported!"dmangos.clientversion".isTbc)
+                static if (isTbc)
                     if (attacker && kind == UnitKind.player && type == AuraType.schoolAbsorb)
                         reflectiveShield(aura, take, attacker);
                 if (aura.amount[i] <= 0)
@@ -499,7 +506,7 @@ struct UnitRef
     }
 
     /// ditto, a packet of `dmangos.protocol`
-    void tell(const imported!"dmangos.protocol.packet".Packet packet)
+    void tell(const Packet packet)
     {
         tell(packet.opcode, packet.body_);
     }
@@ -554,7 +561,7 @@ struct UnitRef
 }
 
 /// Use observed fields for a remote unit, including its melee controller's player flags when visible.
-package(dmangos.world) Relating combatRelations(UnitRef unit, const imported!"dmangos.world.data.clientdata".ClientData client)
+package(dmangos.world) Relating combatRelations(UnitRef unit, const ClientData client)
 {
     import dmangos.world.cluster.replication : Replica;
     import dmangos.world.objects.updatefields : TypeId;
@@ -619,7 +626,7 @@ void dealDamage(UnitRef attacker, UnitRef victim, uint damage, const Blow blow)
         swingReactions(attacker, victim, blow.melee);
     }
     // 2.4.3: a crit lets its striker use what needs one (Rampage, Kill Command)
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         if (attacker.kind == UnitKind.player && attacker != victim
                 && ((blow.kind == BlowKind.melee && blow.melee.outcome == MeleeHitOutcome.crit)
                     || (blow.kind == BlowKind.spell && blow.crit)))
@@ -712,9 +719,9 @@ private void creatureDamaged(UnitRef attacker, UnitRef victim, uint damage, cons
         foreach (aura; creature.auras.interruptedBy(AuraInterrupt.damage))
             if (creature.auras.list.canFind!(a => a is aura))
                 creature.loseAura(aura, map);
-        static if (imported!"dmangos.clientversion".isTbc) // a player's Seed of Corruption, its damage counted
+        static if (isTbc) // a player's Seed of Corruption, its damage counted
             foreach (aura; creature.auras.list.dup)
-                if (imported!"dmangos.world.spells.classspells".seedBurstOf(aura.spell.id))
+                if (seedBurstOf(aura.spell.id))
                     if (auto by = map.unit(aura.caster))
                         if (by.kind == UnitKind.player && (aura.amount[1] -= damage) <= 0)
                         {

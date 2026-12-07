@@ -21,6 +21,11 @@ import dmangos.world.core.context : WorldContext;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.character.loot : Loot, Looter;
 import dmangos.world.core.map : Map;
+import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.protocol.gameobject : ClientAlterAppearance, enableBarberShop, gameObjectPageText;
+import dmangos.protocol.npc : capEntries;
+import dmangos.protocol.packet : packet;
+import dmangos.world.data.clientdata : BarberShopStyleEntry;
 
 /// Bind the chest's loot to the map that owns it, including when it changed owners.
 package(dmangos.world) void bindChestLoot(WorldContext context, Map map, GameObject chest, Loot loot)
@@ -440,7 +445,7 @@ final class ObjectUse
                 scripting.scriptedEvent(event, me.map, me.state.guid, go.guid);
             if (t.page) // show the page
             {
-                me.deliver(imported!"dmangos.protocol.gameobject".gameObjectPageText(go.guid));
+                me.deliver(gameObjectPageText(go.guid));
             }
             // A quest objective: only while the quest it is for is under way.
             const questId = t.quest;
@@ -471,7 +476,7 @@ final class ObjectUse
         case GameObjectType.camera:
             if (const cinematic = go.template_.camera.cinematic)
             {
-                me.deliver(imported!"dmangos.protocol.packet".packet(ServerTriggerCinematic(cinematic)));
+                me.deliver(packet(ServerTriggerCinematic(cinematic)));
             }
             return;
         default:
@@ -486,7 +491,7 @@ final class ObjectUse
     /// 2.4.3: whether `go`, a meeting stone, summons the selected group mate: both within its levels (1.12's: never).
     private bool meetingStoneSummons(GameObject go)
     {
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
         {
             import dmangos.world.objects.updatefields : UNIT_FIELD_TARGET;
 
@@ -519,7 +524,7 @@ final class ObjectUse
     {
         if (go.type == GameObjectType.barberChair)
         {
-            static if (imported!"dmangos.clientversion".isWotlk)
+            static if (isWotlk)
                 sitInBarberChair(go);
             return;
         }
@@ -532,7 +537,7 @@ final class ObjectUse
         me.travel.teleportTo(me.state.mapId, Position(seat[0], seat[1], at.z, at.orientation)); // a teleport on the same map
         const state = cast(ubyte)(standStateSitLowChair + t.chair.height);
         me.state.values.setByte!UNIT_FIELD_BYTES_1(0, state);
-        me.deliver(imported!"dmangos.protocol.packet".packet(ServerStandStateUpdate(state)));
+        me.deliver(packet(ServerStandStateUpdate(state)));
         me.flushPlayerChanges();
     }
 
@@ -551,13 +556,13 @@ final class ObjectUse
         me.travel.teleportTo(me.state.mapId, Position(at.x, at.y, at.z, at.orientation)); // a teleport on the same map
         const state = cast(ubyte)(standStateSitLowChair + go.template_.chair.slots); // (data0: the height)
         me.state.values.setByte!UNIT_FIELD_BYTES_1(0, state);
-        me.deliver(imported!"dmangos.protocol.packet".packet(ServerStandStateUpdate(state)));
+        me.deliver(packet(ServerStandStateUpdate(state)));
         me.flushPlayerChanges();
         barberChair = go.guid;
-        me.deliver(imported!"dmangos.protocol.gameobject".enableBarberShop());
+        me.deliver(enableBarberShop());
     }
 
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         /**
          * 3.3.5a's barber shop: the styles bought (`BarberShopStyle.dbc`, of the player's race and sex) at their price,
          * as the client works it out (baaronz/decomp `CGBarberShop::GetTotalCost`): the level's price
@@ -565,7 +570,7 @@ final class ObjectUse
          * the facial hair's and skin colour's shares beside. Bought in the chair it sat in, it stands up.
          */
         @Handles(Opcode.CMSG_ALTER_APPEARANCE, WorldState.inWorld)
-        void handleAlterAppearance(const imported!"dmangos.protocol.gameobject".ClientAlterAppearance request)
+        void handleAlterAppearance(const ClientAlterAppearance request)
         {
             import dmangos.protocol.gameobject : barberShopResult;
             import dmangos.world.core.money : Copper;
@@ -574,7 +579,7 @@ final class ObjectUse
                 resultNotSitting = 2;
             enum ubyte standStateStand = 0;
             const p = me.state;
-            const(imported!"dmangos.world.data.clientdata".BarberShopStyleEntry)* style(uint id, uint type)
+            const(BarberShopStyleEntry)* style(uint id, uint type)
             {
                 const s = env.clientData.barberShopStyles.lookup(id);
                 return s !is null && s.type == type && s.race == p.data.race && s.sex == p.data.gender ? s : null;
@@ -611,7 +616,7 @@ final class ObjectUse
             env.worldDatabase.saveAppearance(p.data.guid, newBytes, newBytes2);
             me.deliver(barberShopResult(resultBought));
             me.state.values.setByte!UNIT_FIELD_BYTES_1(0, standStateStand);
-            me.deliver(imported!"dmangos.protocol.packet".packet(ServerStandStateUpdate(standStateStand)));
+            me.deliver(packet(ServerStandStateUpdate(standStateStand)));
             barberChair = 0;
             me.flushPlayerChanges();
         }
@@ -802,7 +807,7 @@ final class ObjectUse
         foreach (i, ref item; me.npcs.gossipItems)
             message.items ~= GossipMessageItem(index: cast(uint) i, icon: cast(ubyte) item.icon, coded: item.coded, message: item.message);
         message.quests = me.quests.questMenu.dup;
-        imported!"dmangos.protocol.npc".capEntries(message);
+        capEntries(message);
         me.send(message);
     }
 

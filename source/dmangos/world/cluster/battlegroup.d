@@ -9,6 +9,9 @@ import dmangos.world.core.context : WorldContext;
 import dmangos.world.social.group : GroupDirectory, Groups, memberStatus;
 import dmangos.world.core.online : OnlinePlayer;
 import dmangos.world.session.opcodes : Opcode;
+import dmangos.world.data.database : WorldDatabase;
+import dmangos.world.instances.battleground : Side;
+import dmangos.world.instances.participant : BattlegroundResults;
 
 enum uint battlegroupInstance = 0x8000_0000;
 
@@ -18,7 +21,7 @@ ulong realmPlayerGuid(uint realm, uint local) pure nothrow @nogc @safe
     return local ? (cast(ulong) realm << 32 | local) : 0;
 }
 
-final class Battlegroup : GroupDirectory, imported!"dmangos.world.instances.participant".BattlegroundResults
+final class Battlegroup : GroupDirectory, BattlegroundResults
 {
     private WorldContext[uint] realms;
     Groups raids;
@@ -36,7 +39,7 @@ final class Battlegroup : GroupDirectory, imported!"dmangos.world.instances.part
         if (context is null)
         {
             context = realm;
-            raids = new Groups(cast(imported!"dmangos.world.data.database".WorldDatabase) null, this, battlegroupInstance);
+            raids = new Groups(cast(WorldDatabase) null, this, battlegroupInstance);
             queue = realm.newBattlegroundQueue();
             auto allocate = queue.newInstanceId;
             queue.newInstanceId = (out uint instance) {
@@ -365,7 +368,7 @@ unittest
     assert(bodyOf(left.read(), Opcode.SMSG_NAME_QUERY_RESPONSE).length == 0);
     assert(pool.member(copyId, scout) is null && a.groups.of(l) is null && b.groups.of(scout) is null);
     match.start();
-    match.rewardHonorToTeam(1, imported!"dmangos.world.instances.battleground".Side.alliance);
+    match.rewardHonorToTeam(1, Side.alliance);
     match.end(Winner.alliance);
     const leftHonor = match.members[l].bonusHonor, rightHonor = match.members[r].bonusHonor;
     assert(leftHonor != rightHonor, "the Alliance's player earned the bonus, and won");
@@ -450,7 +453,7 @@ unittest
     auto match = alliance.context.battlegrounds.find(id);
     assert(match.members.length == 2);
     match.start();
-    match.rewardHonorToTeam(2, imported!"dmangos.world.instances.battleground".Side.alliance);
+    match.rewardHonorToTeam(2, Side.alliance);
     alliance.context.cluster.battlegroundMapEpoch = (uint) => 1UL;
     horde.context.cluster.battlegroundMapEpoch = (uint) => 1UL;
     match.end(Winner.alliance);

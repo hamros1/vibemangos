@@ -9,6 +9,7 @@ module dmangos.world.character.taxi;
 import dmangos.vmap.math : Vector3;
 import dmangos.world.data.clientdata : ClientData, Team, TaxiNodesEntry;
 import dmangos.world.objects.movement : Position;
+import dmangos.world.core.defines : taxiMaskSize;
 
 /// How fast a player flies, in yards a second.
 enum float flightSpeed = 32;
@@ -32,17 +33,17 @@ enum TaxiReply : uint
 }
 
 /// Whether the mask has node `id`.
-bool knowsNode(const uint[imported!"dmangos.world.core.defines".taxiMaskSize] mask, uint id) pure nothrow @nogc @safe
+bool knowsNode(const uint[taxiMaskSize] mask, uint id) pure nothrow @nogc @safe
 {
-    if (id == 0 || id > imported!"dmangos.world.core.defines".taxiMaskSize * 32)
+    if (id == 0 || id > taxiMaskSize * 32)
         return false;
     return (mask[(id - 1) / 32] & (1u << ((id - 1) % 32))) != 0;
 }
 
 /// Adds node `id` to the mask: true if it was not known.
-bool learnNode(ref uint[imported!"dmangos.world.core.defines".taxiMaskSize] mask, uint id) pure nothrow @nogc @safe
+bool learnNode(ref uint[taxiMaskSize] mask, uint id) pure nothrow @nogc @safe
 {
-    if (id == 0 || id > imported!"dmangos.world.core.defines".taxiMaskSize * 32 || knowsNode(mask, id))
+    if (id == 0 || id > taxiMaskSize * 32 || knowsNode(mask, id))
         return false;
     mask[(id - 1) / 32] |= 1u << ((id - 1) % 32);
     return true;
@@ -264,7 +265,7 @@ unittest
 
     assert(nearestTaxiNode(client, Position(90, 5, 0), 0, Team.alliance) == 5);
     assert(nearestTaxiNode(client, Position(90, 5, 0), 0, Team.horde) == 0, "no Horde mounts here");
-    uint[imported!"dmangos.world.core.defines".taxiMaskSize] mask;
+    uint[taxiMaskSize] mask;
     assert(learnNode(mask, 5) && !learnNode(mask, 5) && knowsNode(mask, 5) && mask[0] == 0x10);
 
     TaxiFlight f;

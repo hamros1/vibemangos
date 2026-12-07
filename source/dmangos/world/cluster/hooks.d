@@ -10,6 +10,8 @@ import dmangos.cluster.protocol;
 import dmangos.cluster.regions : Region;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.session.whisper : WhisperFrom;
+import dmangos.cluster.protocol : LookingForGroupListed, PartyAreaAura, ScriptQuestCredit;
+import dmangos.world.character : Character;
 
 /// See the module documentation.
 final class ClusterHooks
@@ -72,7 +74,7 @@ final class ClusterHooks
     bool delegate(ushort) gatewayReachable; /// whether a gateway can receive a saved handoff
     bool delegate(ushort) nodeReachable;    /// whether a node can receive a player moving to it (a link that stays)
 
-    void delegate(imported!"dmangos.world.character".Character, bool) announcePresence;
+    void delegate(Character, bool) announcePresence;
 
     /**
      * Reserves limited vendor stock on the creature's node, or reads it when `wanted` is zero.
@@ -102,7 +104,7 @@ final class ClusterHooks
 
     bool delegate(ushort, const ref PartyHeal) sendPartyHeal;
 
-    bool delegate(ushort, const ref imported!"dmangos.cluster.protocol".PartyAreaAura) sendPartyAreaAura;
+    bool delegate(ushort, const ref PartyAreaAura) sendPartyAreaAura;
 
     bool delegate(ushort, const ref TotemWeaponEnchant) sendTotemWeaponEnchant;
 
@@ -117,11 +119,11 @@ final class ClusterHooks
     void delegate(ushort, const ref PeriodicResult) sendPeriodicResult;
 
     /// A database script's quest credit for a player another node simulates (`ScriptQuestCredit`).
-    void delegate(ushort node, const ref imported!"dmangos.cluster.protocol".ScriptQuestCredit credit)
+    void delegate(ushort node, const ref ScriptQuestCredit credit)
         scriptQuestCreditElsewhere;
 
     /// 2.4.3: whether a player another node simulates is listed in the Looking For Group tool.
-    void delegate(ushort node, const ref imported!"dmangos.cluster.protocol".LookingForGroupListed listed)
+    void delegate(ushort node, const ref LookingForGroupListed listed)
         lookingForGroupListedElsewhere;
     /// ditto, arrived here: what this node does with it (`WorldContext.lookingForGroupListed`)
     void delegate(ulong player, bool listed) lookingForGroupListedHere;

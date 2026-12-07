@@ -6,6 +6,7 @@ import dmangos.log : warning;
 import dmangos.mysql : DatabaseException;
 import dmangos.world.data.database : CreaturePoolState, InstanceCorpseRecord, WorldDatabase;
 import dmangos.world.data.worlddata : PoolChooser, PoolMember, WorldData;
+import dmangos.world.data.clientdata : isContinentMap;
 
 package(dmangos.world) final class CreaturePools
 {
@@ -33,7 +34,7 @@ package(dmangos.world) final class CreaturePools
 
         bool[uint] onContinent;
         foreach (ref spawn; world.creatureSpawns)
-            if (imported!"dmangos.world.data.clientdata".isContinentMap(spawn.map))
+            if (isContinentMap(spawn.map))
                 onContinent[spawn.guid] = true;
         foreach (pool, members; chooser.singleCreaturePools())
             if (members.all!(guid => guid in onContinent))

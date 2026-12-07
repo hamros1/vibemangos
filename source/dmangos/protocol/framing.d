@@ -12,6 +12,7 @@ import dmangos.protocol.packet : ServerPacket;
 import dmangos.serialization;
 import dmangos.world.session.crypt : HeaderCrypt, maxServerHeaderLength, serverHeaderLength;
 import dmangos.world.session.opcodes;
+import dmangos.clientversion : isWotlk;
 import dmangos.world.session.packets; // the other groups' types, while they move
 
 // ---------------------------------------------------------------------------
@@ -26,7 +27,7 @@ import dmangos.world.session.packets; // the other groups' types, while they mov
 ubyte[] frameHeader(return ref ubyte[maxServerHeaderLength] buffer, Opcode opcode, size_t bodyLength)
 {
     const size = bodyLength + 2;
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         if (size > 0x7FFF)
         {
             enforce!PacketException(size <= 0x7FFFFF, "packet too large");

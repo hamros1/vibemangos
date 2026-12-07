@@ -7,6 +7,7 @@
 module dmangos.world.spells.casting;
 
 import dmangos.world.spells.ids;
+import dmangos.clientversion : isTbc, isWotlk;
 
 public import dmangos.world.spells.ids : ImplicitTarget, DamageClass;
 
@@ -17,8 +18,6 @@ import dmangos.world.combat : Fighter;
 
 /// `SpellCastResult` (1.12's values, and 2.4.3's: CMaNGOS-tbc `SpellDefines.h`, which inserted 24); `ok` is never sent as
 /// a failure.
-private enum isTbc = imported!"dmangos.clientversion".isTbc;
-private enum isWotlk = imported!"dmangos.clientversion".isWotlk;
 
 /// (3.3.5a renumbered every reason: its client's `SPELL_FAILED_*`, baaronz/decomp Magic/Types.h; training points and
 /// too many skills are gone, its "unknown" instead.)
@@ -140,7 +139,7 @@ enum TargetFlags : ushort
 
 /// 2.4.3's target mask is 32 bits, and has `TARGET_FLAG_UNIT_MINIPET` (a companion, by its guid) (CMaNGOS-tbc
 /// `SpellCastTargets`).
-alias TargetMask = MaskOf!(imported!"dmangos.clientversion".isTbc);
+alias TargetMask = MaskOf!(isTbc);
 private template MaskOf(bool tbc)
 {
     static if (tbc)
@@ -397,7 +396,7 @@ float bonusCoefficient(const ref SpellInfo spell, size_t i, const ClientData cli
     // 2.4.3: a lower rank gets less: its last level (the next rank's, less one) and 6 over the caster's, at most whole
     // (2.x's downranking rule; the factor is the cores' estimate: CMaNGOS-tbc `CalculateLevelPenalty`.
     // OregonCore takes the rank's first level; TrinityCore 3.3.5 has none, nor does 3.3.5a here)
-    static if (imported!"dmangos.clientversion".isTbc && !imported!"dmangos.clientversion".isWotlk)
+    static if (isTbc && !isWotlk)
         const downrank = spell.spellLevel > 0 && spell.spellLevel < spell.casting.maxLevel && level > 0
             ? min(1.0f, (spell.casting.maxLevel + 6.0f) / level) : 1.0f;
     else
@@ -411,7 +410,7 @@ float bonusCoefficient(const ref SpellInfo spell, size_t i, const ClientData cli
     const penalty = spell.spellLevel > 0 && spell.spellLevel < 20 ? 1.0f - (20.0f - spell.spellLevel) * 0.0375f : 1.0f;
     // 3.3.5a's Spell.dbc carries each effect's own (`EffectBonusMultiplier`, a tick's for one over time: Greater Heal
     // 1.611, Shadow Bolt 0.857); none there, none at all
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         return spell.casting.bonusMultiplier[i] > 0 ? spell.casting.bonusMultiplier[i] * penalty : 0;
     else
     switch (spell.effect[i])

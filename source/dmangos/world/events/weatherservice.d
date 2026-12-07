@@ -7,6 +7,7 @@ import dmangos.cluster.services : Call, Service, ServiceKind;
 import dmangos.world.core.context : WorldContext;
 import dmangos.world.cluster.servicecheckpoint : RealmServiceCheckpoint;
 import dmangos.world.events.weather : Weather, WeatherType, seasonOf, weatherChangeInterval;
+import dmangos.protocol.packet : Packet;
 
 struct WeatherWatch
 {
@@ -19,7 +20,7 @@ struct WeatherNotice
     WeatherType type;
     float grade = 0;
 
-    imported!"dmangos.protocol.packet".Packet packet() const
+    Packet packet() const
     {
         Weather weather;
         weather.type = type;
@@ -190,7 +191,7 @@ struct ZoneWeather
     }
 
     /// `SMSG_WEATHER`'s body for a player entering `zone`. Asks the service if this node has not heard yet.
-    imported!"dmangos.protocol.packet".Packet packetFor(uint zone)
+    Packet packetFor(uint zone)
     {
         import dmangos.world.events.weather : fineWeatherPacket;
 

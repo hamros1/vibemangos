@@ -20,6 +20,8 @@ import dmangos.protocol.taxi : ClientActivateTaxi, ClientActivateTaxiExpress;
 import dmangos.world.creatures.creature : Npc;
 import dmangos.world.core.map : MapObject;
 import dmangos.world.core.money : Copper;
+import dmangos.protocol.taxi : activateTaxiReply, newTaxiPath, showTaxiNodes, taxiNodeStatus;
+import dmangos.world.objects.updatefields : shapeshiftFormByte, shapeshiftFormField;
 
 /// See the module documentation.
 /// The NPC a map object stands for (`WorldContext.npcFor`).
@@ -90,7 +92,7 @@ final class Taxi
         const node = taxiNodeOf(npc);
         if (node == 0)
             return;
-        me.deliver(imported!"dmangos.protocol.taxi".taxiNodeStatus(request.guid, knowsNode(me.state.data.taxiMask, node)));
+        me.deliver(taxiNodeStatus(request.guid, knowsNode(me.state.data.taxiMask, node)));
     }
 
     /// The player talks to a flight master: a new node learned, or the map of the known ones.
@@ -106,19 +108,19 @@ final class Taxi
         // A node not known yet: learned, and the client told.
         if (learnNode(me.state.data.taxiMask, node))
         {
-            me.deliver(imported!"dmangos.protocol.taxi".newTaxiPath());
-            me.deliver(imported!"dmangos.protocol.taxi".taxiNodeStatus(request.guid, true));
+            me.deliver(newTaxiPath());
+            me.deliver(taxiNodeStatus(request.guid, true));
             info!"%s: '%s' learned flight node %s"(me.remoteAddress, me.state.name, node);
             return;
         }
         // The map of the known nodes.
-        me.deliver(imported!"dmangos.protocol.taxi".showTaxiNodes(request.guid, node, me.state.data.taxiMask));
+        me.deliver(showTaxiNodes(request.guid, node, me.state.data.taxiMask));
     }
 
     /// Tells the client whether its flight starts, or why not (`SMSG_ACTIVATETAXIREPLY`).
     void sendTaxiReply(TaxiReply reply)
     {
-        me.deliver(imported!"dmangos.protocol.taxi".activateTaxiReply(cast(uint) reply));
+        me.deliver(activateTaxiReply(cast(uint) reply));
     }
 
     /// The client asks for a flight to a node.
@@ -172,7 +174,7 @@ final class Taxi
             return sendTaxiReply(TaxiReply.alreadyMounted);
         // No flying in a shapeshift form, except the warrior's stances, Shadowform and Stealth.
         enum ubyte battleStance = 17, defensiveStance = 18, berserkerStance = 19, shadow = 28, stealth = 30;
-        const form = me.state.values.getByte!(imported!"dmangos.world.objects.updatefields".shapeshiftFormField)(imported!"dmangos.world.objects.updatefields".shapeshiftFormByte);
+        const form = me.state.values.getByte!(shapeshiftFormField)(shapeshiftFormByte);
         if (form && form != battleStance && form != defensiveStance && form != berserkerStance && form != shadow
             && form != stealth)
             return sendTaxiReply(TaxiReply.shapeshifted);
@@ -247,7 +249,7 @@ final class Taxi
             return false;
         }
         enum ubyte battleStance = 17, defensiveStance = 18, berserkerStance = 19, shadow = 28, stealth = 30;
-        const form = me.state.values.getByte!(imported!"dmangos.world.objects.updatefields".shapeshiftFormField)(imported!"dmangos.world.objects.updatefields".shapeshiftFormByte);
+        const form = me.state.values.getByte!(shapeshiftFormField)(shapeshiftFormByte);
         const keepsForm = !form || form == battleStance || form == defensiveStance || form == berserkerStance
             || form == shadow || form == stealth;
         foreach (aura; me.state.auras.list.dup)

@@ -15,11 +15,12 @@ import dmangos.cluster.protocol : AreaDamage, CreatureLoan, CreatureSwing, GameO
 import dmangos.world.character.loot : Loot, LootItem, maxLootItems;
 import dmangos.cluster.protocol : PartySummon;
 import dmangos.world.core.context : IdsExhausted, WorldContext;
+import dmangos.world.core.idsource : IdSource;
 
 /// See the module documentation.
 final class GroupRelay
 {
-    private imported!"dmangos.world.core.idsource".IdSource ids; /// the world context's role (docs/ARCHITECTURE.md, "Dependencies")
+    private IdSource ids; /// the world context's role (docs/ARCHITECTURE.md, "Dependencies")
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 

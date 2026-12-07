@@ -25,6 +25,8 @@
  */
 module dmangos.world.character.professions;
 
+import dmangos.clientversion : isTbc;
+
 /// Whether a picked lock resists this attempt (CMaNGOS `Spell::CheckCast`, open lock): the lock's level
 /// `required` above `roll`, a roll from 25 under to 37 over the skill `value`.
 bool lockResists(int required, int roll) pure nothrow @nogc @safe
@@ -230,14 +232,14 @@ final class Professions
         foreach (tool; spell.casting.totems)
             if (tool && me.state.inventory.count(tool) == 0)
                 return SpellCastResult.totems;
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             foreach (kind; spell.casting.totemCategories)
                 if (kind && !hasToolOfKind(kind))
                     return SpellCastResult.totemCategory;
         return SpellCastResult.ok;
     }
 
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
     {
         /// 2.4.3: whether an item in the bags is a tool of kind `kind` (`TotemCategory.dbc`) or a better one.
         private bool hasToolOfKind(uint kind)
@@ -274,7 +276,7 @@ final class Professions
                 if (item is null || !item.proto.details.disenchantId)
                     return SpellCastResult.cantBeDisenchanted;
                 // 2.4.3: its `RequiredDisenchantSkill` in enchanting (CMaNGOS-tbc `CheckItems`)
-                static if (imported!"dmangos.clientversion".isTbc)
+                static if (isTbc)
                     if (item.proto.details.requiredDisenchantSkill > 0
                             && me.state.skillValue(skillEnchanting)[0] < item.proto.details.requiredDisenchantSkill)
                         return SpellCastResult.lowCastLevel;
@@ -283,7 +285,7 @@ final class Professions
             case SpellEffect.enchantItem:
             {
                 // 2.4.3: no lower item level than the spell's own (the ring enchants' 35: CMaNGOS-tbc `CheckItems`)
-                static if (imported!"dmangos.clientversion".isTbc)
+                static if (isTbc)
                     if (auto item = me.trading.itemByGuid(targets.item))
                         if (item.proto.details.itemLevel < spell.casting.baseLevel)
                             return SpellCastResult.lowLevel;

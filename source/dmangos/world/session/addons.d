@@ -17,7 +17,7 @@ import std.exception : enforce;
 import dmangos.bytes;
 import dmangos.hex : hexLiteral;
 
-private enum isWotlk = imported!"dmangos.clientversion".isWotlk;
+import dmangos.clientversion : isWotlk;
 
 /// CRC of Blizzard's own signed addons.
 enum uint standardAddonCrc = 0x4C1C776D;

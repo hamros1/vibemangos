@@ -32,6 +32,7 @@ import dmangos.world.core.context : WorldContext;
 
 
 import dmangos.cluster.services : Call, Service, ServiceKind;
+import dmangos.protocol.worldstate : updateWorldState;
 
 /// The thirty resources counted, in the order of the counters (and of the saved text).
 enum AqResource : ubyte
@@ -586,7 +587,7 @@ final class WarEffortFollower
                 {
                     import dmangos.world.core.map : packetBody;
 
-                    player.deliver(imported!"dmangos.protocol.worldstate".updateWorldState(s[0], s[1]));
+                    player.deliver(updateWorldState(s[0], s[1]));
                 }
         }
     }

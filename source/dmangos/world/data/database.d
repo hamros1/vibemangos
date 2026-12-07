@@ -19,6 +19,9 @@ import dmangos.auth.accounts : canonicalAccountName, decodeBigNumberHex;
 import dmangos.world.character.store : CharacterOwner, CharacterStatements, DeleteOptions, EquipmentSetRecord,
     GuidCounters, ItemRefundRecord, NameInfo;
 import dmangos.world.character.store : AchievementRecords;
+import dmangos.clientversion : isTbc;
+import dmangos.world.creatures.linking : CreatureLink;
+import dmangos.world.spells : SpellData;
 public import dmangos.world.character.store : GroupMemberRecord, GroupRecord;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.creatures.motion : MotionType, WaypointNode;
@@ -1278,7 +1281,7 @@ interface WorldDatabase
 
     @Immediate @DatabaseWrite bool saveSpawnWaypoints(uint spawn, MotionType mode, const(WaypointNode)[] nodes);
 
-    @Immediate @DatabaseWrite bool saveGmSpawnLink(uint follower, const ref imported!"dmangos.world.creatures.linking".CreatureLink link);
+    @Immediate @DatabaseWrite bool saveGmSpawnLink(uint follower, const ref CreatureLink link);
     @Immediate @DatabaseWrite bool addGmNpcSpell(uint list, uint spell, int target, uint repeatMs);
     @Immediate @DatabaseWrite bool setGmTransportPeriod(uint entry, uint period);
 
@@ -1304,7 +1307,7 @@ interface WorldDatabase
 
     @Immediate @DatabaseWrite bool insertTrainerLesson(uint entry, uint spell, uint cost, ubyte requiredLevel);
     @DatabaseRead imported!"dmangos.world.creatures.npcdata".TrainerSpell[] loadTrainerLessons(uint entry,
-        const imported!"dmangos.world.spells".SpellData spells);
+        const SpellData spells);
     @DatabaseRead imported!"dmangos.world.character.quests".QuestData loadQuestCatalog();
     @Immediate @DatabaseWrite imported!"dmangos.world.character.quests".QuestData reloadQuestCatalog();
 
@@ -1972,7 +1975,7 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
         return saved;
     }
 
-    bool saveGmSpawnLink(uint follower, const ref imported!"dmangos.world.creatures.linking".CreatureLink link)
+    bool saveGmSpawnLink(uint follower, const ref CreatureLink link)
     {
         const leader = link.masterGuid;
         if (!follower || leader == follower)
@@ -2103,7 +2106,7 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
     }
 
     imported!"dmangos.world.creatures.npcdata".TrainerSpell[] loadTrainerLessons(uint entry,
-        const imported!"dmangos.world.spells".SpellData spells)
+        const SpellData spells)
     {
         import dmangos.world.creatures.npcdata : NpcData;
         return NpcData.loadTrainer(world, entry, spells);
@@ -2357,7 +2360,7 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
         return rows.length ? nullable(rows[0].get!float(0)) : Nullable!float.init;
     }
 
-    private enum modelColumns = imported!"dmangos.clientversion".isTbc ? ["display_id_1", "display_id_2", "display_id_3",
+    private enum modelColumns = isTbc ? ["display_id_1", "display_id_2", "display_id_3",
         "display_id_4"] : ["display_id_1", "display_id_2", "display_id_3", "display_id_4"];
 
     Nullable!(uint[5]) loadCreatureLook(uint entry)
@@ -4387,16 +4390,16 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
         return true;
     }
 
-    imported!"dmangos.world.creatures.linking".CreatureLink[uint] gmSpawnLinks;
+    CreatureLink[uint] gmSpawnLinks;
 
-    bool saveGmSpawnLink(uint follower, const ref imported!"dmangos.world.creatures.linking".CreatureLink link)
+    bool saveGmSpawnLink(uint follower, const ref CreatureLink link)
     {
         if (!follower || follower == link.masterGuid || follower !in creatureSpawnRows
             || (link.masterGuid && (link.masterGuid !in creatureSpawnRows
                 || creatureSpawnRows[link.masterGuid].map != creatureSpawnRows[follower].map)))
             return false;
         bool[uint] visited;
-        for (uint next = link.masterGuid; next; next = gmSpawnLinks.get(next, imported!"dmangos.world.creatures.linking".CreatureLink.init).masterGuid)
+        for (uint next = link.masterGuid; next; next = gmSpawnLinks.get(next, CreatureLink.init).masterGuid)
         {
             if (next == follower || next in visited)
                 return false;
@@ -4483,7 +4486,7 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
     }
 
     imported!"dmangos.world.creatures.npcdata".TrainerSpell[] loadTrainerLessons(uint entry,
-        const imported!"dmangos.world.spells".SpellData spells)
+        const SpellData spells)
     {
         import dmangos.world.creatures.npcdata : TrainerSpell, trainerLesson;
 

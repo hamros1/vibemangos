@@ -49,6 +49,10 @@ import dmangos.store : SlotBits, Store;
 
 import dmangos.serialization : serialize;
 import dmangos.bytes : ByteWriter;
+import dmangos.clientversion : isWotlk;
+import dmangos.protocol.packet : Packet;
+import dmangos.world.creatures.npchandlers : NpcFlag;
+import dmangos.world.objects.movement : Position;
 public import dmangos.world.core.grid : cellSize;
 import dmangos.world.core.grid : cellCoordinate, cellKey, cellKeyAt, noCell;
 import dmangos.world.creatures.ai : LinkEvent;
@@ -59,7 +63,6 @@ import dmangos.world.objects.gameobject : GameObject, GameObjectTemplate, GameOb
 import dmangos.world.objects.collision : GameObjectCollision;
 import dmangos.world.objects.elevators : DockRoute;
 import dmangos.world.creatures.motion : MotionWorld;
-import dmangos.world.objects.movement : Position;
 import dmangos.world.objects : counterOf, highGuidOf, makeGuid, maxUpdatePacketBytes, seenByEveryone, seenByOwner,
     UpdateData, UpdatePacket, UpdateValues;
 import dmangos.world.session.opcodes : Opcode;
@@ -106,7 +109,7 @@ interface Inhabitant
     void deliver(Opcode opcode, const(ubyte)[] body_);
 
     /// ditto, a packet of `dmangos.protocol`
-    void deliver(const imported!"dmangos.protocol.packet".Packet packet);
+    void deliver(const Packet packet);
 
     /// The create block `viewer` gets when this player comes into its sight.
     UpdateData appearanceFor(const Inhabitant viewer, uint serverTime) const;
@@ -238,7 +241,7 @@ bool seenOneWay(const PlayerState p, bool farSeeing)
 /// phase aura, the Bash'ir Phasing Device's, is not known to have hidden players).
 uint phasesOf(const PlayerState p)
 {
-    return imported!"dmangos.clientversion".isWotlk ? p.phaseMask : 1;
+    return isWotlk ? p.phaseMask : 1;
 }
 
 /// A player replica's `PlayerView`, from its fields.
@@ -954,7 +957,7 @@ final class Map : MotionWorld
         const listed = questSpawnKey(guid) in spawnPhaseMasks;
         if (listed)
             return *listed;
-        return imported!"dmangos.clientversion".isWotlk && worldSpawn(guid) ? 1 : uint.max;
+        return isWotlk && worldSpawn(guid) ? 1 : uint.max;
     }
 
     /// 3.3.5a: whether the creature `creature` and the player `unit` share a phase (anything else always does): a
@@ -1280,7 +1283,7 @@ final class Map : MotionWorld
     {
         if (!questSpawnVisible(who.state, object.guid))
             return false;
-        enum uint spiritHealer = imported!"dmangos.world.creatures.npchandlers".NpcFlag.spiritHealer, spiritGuide = imported!"dmangos.world.creatures.npchandlers".NpcFlag.spiritGuide;
+        enum uint spiritHealer = NpcFlag.spiritHealer, spiritGuide = NpcFlag.spiritGuide;
         if (concealedTraps.length && object.guid in concealedTraps)
             return seesTrap(who.state, object.guid, object.position);
         if (replica)
@@ -2307,7 +2310,7 @@ final class Map : MotionWorld
     }
 
     /// The zone at `p` by the terrain (0 without one: a test's map).
-    uint zoneAt(imported!"dmangos.world.objects.movement".Position p)
+    uint zoneAt(Position p)
     {
         return terrain is null ? 0 : terrain.zoneAndArea(p.x, p.y, p.z)[0];
     }
@@ -2530,7 +2533,7 @@ final class Map : MotionWorld
     }
 
     /// See `MotionWorld.sendToObservers`: the object's viewers, and the peers holding a replica of it.
-    void sendToObservers(ulong guid, const imported!"dmangos.protocol.packet".Packet packet)
+    void sendToObservers(ulong guid, const Packet packet)
     {
         sendToObservers(guid, packet.opcode, packet.body_);
     }
@@ -3042,7 +3045,7 @@ final class Map : MotionWorld
     }
 
     /// Delivers a packet to every player that sees `from`, and to `from` itself if `includeSelf`.
-    void sendToWatchers(Inhabitant from, const imported!"dmangos.protocol.packet".Packet packet, Flag!"includeSelf" includeSelf = No.includeSelf)
+    void sendToWatchers(Inhabitant from, const Packet packet, Flag!"includeSelf" includeSelf = No.includeSelf)
     {
         sendToWatchers(from, packet.opcode, packet.body_, includeSelf);
     }
@@ -3101,7 +3104,7 @@ final class Map : MotionWorld
      * Delivers a packet to every player within `range` yards of `center`, whether they see each other or
      * not, on this node and on every other with players near.
      */
-    void sendInRange(Position center, float range, const imported!"dmangos.protocol.packet".Packet packet)
+    void sendInRange(Position center, float range, const Packet packet)
     {
         sendInRange(center, range, packet.opcode, packet.body_);
     }
@@ -3879,7 +3882,7 @@ version (unittest)
             received ~= opcode;
         }
 
-        void deliver(const imported!"dmangos.protocol.packet".Packet packet) { deliver(packet.opcode, packet.body_); }
+        void deliver(const Packet packet) { deliver(packet.opcode, packet.body_); }
 
         void moveTo(float x, float y)
         {
@@ -4377,22 +4380,22 @@ unittest
     alice.player.phaseMask = 2;
     map.refreshVisibility(alice);
     assert(map.seesObject(1, object.guid), "seen once she is in its phase");
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         assert(!map.seesObject(1, normal.guid), "the normal world's spawn: not in her phase now");
     else
         assert(map.seesObject(1, normal.guid), "2.4.3's phase shows its spawns and hides nothing of the world");
     assert(map.seesObject(1, summoned.guid), "a summon is not the world database's: still seen");
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         assert(map.seesObject(1, bob.player.guid) && map.seesObject(2, alice.player.guid), "they share phase 2");
     bob.player.phaseMask = 1;
     map.refreshVisibility(bob);
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         assert(!map.seesObject(1, bob.player.guid) && !map.seesObject(2, alice.player.guid), "no phase shared");
     alice.player.phaseMask = 1;
     map.refreshVisibility(alice);
     assert(!map.seesObject(1, object.guid), "and gone when she leaves it");
     assert(map.seesObject(1, normal.guid), "the normal world's again");
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         assert(map.seesObject(1, bob.player.guid) && map.seesObject(2, alice.player.guid), "seen again");
 }
 

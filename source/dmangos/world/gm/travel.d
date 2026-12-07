@@ -18,6 +18,8 @@ import dmangos.world.data.worlddata : WorldData;
 import dmangos.world.gm.call;
 import dmangos.world.gm.commands;
 import dmangos.world.objects.movement : Position;
+import dmangos.world.creatures.creature : CreatureSpawn;
+import dmangos.world.objects.gameobject : GameObjectSpawn;
 
 /// The game master teleported to `at` on map `map`, where it was kept for `.go back`.
 package(dmangos.world) bool gmTeleport(GmCall gm, uint map, Position at)
@@ -51,7 +53,7 @@ Result handleGoCreatureCommand(GmCall gm, WorldData worldData, uint spawn)
 /// `.go npc <entry>`: to the nearest spawn of a creature entry (on this map first).
 Result handleGoCreatureEntryCommand(GmCall gm, WorldData worldData, uint entry)
 {
-    const(imported!"dmangos.world.creatures.creature".CreatureSpawn)* best;
+    const(CreatureSpawn)* best;
     float bestDistance = float.max;
     foreach (ref s; worldData.creatureSpawns)
         if (s.entry == entry)
@@ -90,7 +92,7 @@ Result handleGoObjectCommand(GmCall gm, WorldData worldData, uint spawn)
 /// `.go gobject <entry>`: to the nearest spawn of a game object entry (on this map first).
 Result handleGoObjectEntryCommand(GmCall gm, WorldData worldData, uint entry)
 {
-    const(imported!"dmangos.world.objects.gameobject".GameObjectSpawn)* best;
+    const(GameObjectSpawn)* best;
     float bestDistance = float.max;
     foreach (ref s; worldData.gameObjectSpawns)
         if (s.entry == entry)

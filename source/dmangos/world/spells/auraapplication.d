@@ -18,6 +18,12 @@ import dmangos.world.spells.caster : Caster;
 import dmangos.world.spells.ids;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
+import dmangos.clientversion : isTbc;
+import dmangos.protocol.combat : dispelFailed, spellStealLog;
+import dmangos.world.core.map : Map;
+import dmangos.world.core.mapworld : MapWorld;
+import dmangos.world.creatures.ai : assistThreat;
+import dmangos.world.creatures.creature : Creature;
 
 /// Whether effect `j` of `spell` is an aura effect among `effects` (bits; 0: all).
 bool isAuraEffect(const(SpellInfo)* spell, size_t j, ubyte effects = 0) pure nothrow @nogc @safe
@@ -209,7 +215,7 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
         if (hostile && p !is null)
             p.physicalClasses.scorpidStingLanded(given, target); // Improved Scorpid Sting (dmangos.world.spells.physicalclasses)
         if (!hostile && !self) // a buff on one fighting: those it fights fight its caster too
-            imported!"dmangos.world.creatures.ai".assistThreat(map, who.melee.threateners, caster.unit, 0, *spell);
+            assistThreat(map, who.melee.threateners, caster.unit, 0, *spell);
         return;
     }
     }
@@ -243,7 +249,7 @@ private uint stacksAtRange(ref Caster caster, UnitRef target, uint spell)
  * creature (its first), kept in the aura's amount for the creature to show while it has it (`Creature.refreshLook`;
  * CMaNGOS's `HandleAuraTransform`); a pink pig for a creature not in the data.
  */
-private void transformLook(ref Caster caster, Aura aura, imported!"dmangos.world.core.map".Map map)
+private void transformLook(ref Caster caster, Aura aura, Map map)
 {
     import dmangos.world.creatures.creature : chooseDisplay;
 
@@ -270,7 +276,7 @@ void periodicLog(ref Caster caster, ulong target, const Aura aura, size_t i, uin
 }
 
 /// The target's node resolves a player's damage tick when the caster is no longer on this map.
-package(dmangos.world) void remotePeriodicCreatureTick(imported!"dmangos.world.core.mapworld".MapWorld context, UnitRef victim,
+package(dmangos.world) void remotePeriodicCreatureTick(MapWorld context, UnitRef victim,
     Aura aura, size_t i)
 {
     import std.algorithm.comparison : max;
@@ -302,7 +308,7 @@ package(dmangos.world) void remotePeriodicCreatureTick(imported!"dmangos.world.c
     context.remoteSpells.dealRemotePeriodicDamage(victim, aura, damage, i);
 }
 
-package(dmangos.world) void remoteLeechTick(imported!"dmangos.world.core.mapworld".MapWorld context, UnitRef victim, Aura aura,
+package(dmangos.world) void remoteLeechTick(MapWorld context, UnitRef victim, Aura aura,
     size_t i, uint damage)
 {
     import std.algorithm.comparison : min;
@@ -322,7 +328,7 @@ package(dmangos.world) void remoteLeechTick(imported!"dmangos.world.core.mapworl
     context.remoteSpells.dealRemotePeriodicDamage(victim, aura, damage, i, min(damage, victim.health));
 }
 
-package(dmangos.world) void remoteManaLeechTick(imported!"dmangos.world.core.mapworld".MapWorld context, UnitRef victim, Aura aura,
+package(dmangos.world) void remoteManaLeechTick(MapWorld context, UnitRef victim, Aura aura,
     size_t i)
 {
     import std.algorithm.comparison : min;
@@ -460,7 +466,7 @@ private void creatureAuraPulse(ref Caster caster, Aura aura, size_t i)
  * tick does; a leech heals its caster, a mana leech gives it power. Its spell's script may make the tick another
  * amount (a player's).
  */
-void periodicTick(ref Caster caster, imported!"dmangos.world.creatures.creature".Creature target, Aura aura, size_t i)
+void periodicTick(ref Caster caster, Creature target, Aura aura, size_t i)
 {
     if (!target.alive || !caster)
         return;
@@ -644,7 +650,7 @@ void manaLeechTick(ref Caster caster, UnitRef victim, Aura aura, size_t i, uint 
 }
 
 /// `unit` loses `aura` (a dispel's, a cleanse's), whoever it is.
-void loseAuraOf(imported!"dmangos.world.core.map".Map map, UnitRef unit, Aura aura)
+void loseAuraOf(Map map, UnitRef unit, Aura aura)
 {
     final switch (unit.kind)
     {
@@ -670,7 +676,7 @@ int mechanicDuration(A)(const ref A auras, const(SpellInfo)* spell, size_t i, in
     import dmangos.world.spells.ids : AuraType;
 
     const mechanic = spell.casting.effectMechanic[i] ? spell.casting.effectMechanic[i] : spell.casting.mechanic;
-    if (!imported!"dmangos.clientversion".isTbc || !mechanic || ms <= 0)
+    if (!isTbc || !mechanic || ms <= 0)
         return ms;
     const together = auras.totalByMisc(AuraType.mechanicDurationMod, mechanic);
     int strongest;
@@ -737,9 +743,9 @@ void dispel(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef target
         }
         removed ~= picked;
     }
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         if (held.length)
-            caster.sendAround(imported!"dmangos.protocol.combat".dispelFailed(caster.guid, target.combatGuid, spell.id,
+            caster.sendAround(dispelFailed(caster.guid, target.combatGuid, spell.id,
                 held));
     if (removed.length == 0)
         return;
@@ -750,7 +756,7 @@ void dispel(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef target
     foreach (aura; removed)
     {
         loseAuraOf(caster.map, target, aura);
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             unstableAfflictionBacklash(caster, aura);
     }
 }
@@ -810,14 +816,14 @@ void spellsteal(ref Caster caster, const(SpellInfo)* spell, UnitRef target, int 
             held ~= picked.spell.id;
     }
     if (held.length)
-        caster.sendAround(imported!"dmangos.protocol.combat".dispelFailed(caster.guid, target.combatGuid, spell.id,
+        caster.sendAround(dispelFailed(caster.guid, target.combatGuid, spell.id,
             held));
     if (stolen.length == 0)
         return;
     uint[] spells;
     foreach (aura; stolen)
         spells ~= aura.spell.id;
-    caster.sendAround(imported!"dmangos.protocol.combat".spellStealLog(target.combatGuid, caster.guid, spell.id,
+    caster.sendAround(spellStealLog(target.combatGuid, caster.guid, spell.id,
         spells));
     foreach (aura; stolen)
     {

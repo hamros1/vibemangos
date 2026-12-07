@@ -20,6 +20,8 @@ import dmangos.vmap.math : putVector;
 import dmangos.world.objects.movement : MovementInfo, MoveType, Position;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.objects.spline : MonsterMoveType, MoveSpline, packXYZ, SplineFlags;
+import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.world.objects.spline : wireSplineFlags;
 
 /// The orders that only name the player and count, which its client acknowledges.
 enum MoveOrder : ubyte
@@ -62,7 +64,7 @@ private immutable Opcode[3][MoveType.max + 1] speedOpcodes = [
     [Opcode.SMSG_FORCE_SWIM_BACK_SPEED_CHANGE, Opcode.CMSG_FORCE_SWIM_BACK_SPEED_CHANGE_ACK,
         Opcode.MSG_MOVE_SET_SWIM_BACK_SPEED],
     [Opcode.SMSG_FORCE_TURN_RATE_CHANGE, Opcode.CMSG_FORCE_TURN_RATE_CHANGE_ACK, Opcode.MSG_MOVE_SET_TURN_RATE],
-] ~ (imported!"dmangos.clientversion".isTbc ? [ // 2.4.3's flying (`MoveType.flight`, `flightBack`)
+] ~ (isTbc ? [ // 2.4.3's flying (`MoveType.flight`, `flightBack`)
     [Opcode.SMSG_FORCE_FLIGHT_SPEED_CHANGE, Opcode.CMSG_FORCE_FLIGHT_SPEED_CHANGE_ACK, Opcode.MSG_MOVE_SET_FLIGHT_SPEED],
     [Opcode.SMSG_FORCE_FLIGHT_BACK_SPEED_CHANGE, Opcode.CMSG_FORCE_FLIGHT_BACK_SPEED_CHANGE_ACK,
         Opcode.MSG_MOVE_SET_FLIGHT_BACK_SPEED],
@@ -74,7 +76,7 @@ Packet forceSpeedChange(MoveType type, ulong guid, uint counter, float speed)
     ByteWriter w;
     w.putPackedGuid(guid);
     w.put(counter);
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         if (type == MoveType.run)
             w.put(ubyte(0)); // 2.4.3 (2.1.0's): before the run speed (CMaNGOS-tbc `SetSpeedRate`)
     w.put(speed);
@@ -217,7 +219,7 @@ in (type == MoveType.walk || type == MoveType.run || type == MoveType.swim || sp
 
 private bool splineFlight(MoveType type)
 {
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         return type == MoveType.flight;
     else
         return false;
@@ -232,7 +234,7 @@ in (spline.initialized)
 {
     ByteWriter w;
     w.putPackedGuid(guid);
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         w.put(ubyte(0)); // 3.3.5a: whether a vehicle's passenger left it of its own will (`HandleMonsterMovePacket`)
     const path = spline.path;
     putVector(w, path[0]);
@@ -244,7 +246,7 @@ in (spline.initialized)
     }
     else
         w.put(ubyte(MonsterMoveType.normal));
-    w.put(imported!"dmangos.world.objects.spline".wireSplineFlags((spline.flags & ~SplineFlags.noMonsterMove)
+    w.put(wireSplineFlags((spline.flags & ~SplineFlags.noMonsterMove)
         | SplineFlags.runMode));
     w.put(spline.duration);
 
@@ -261,7 +263,7 @@ in (spline.initialized)
     // to be checked on the real client); 2.4.3's from the path's middle, between its start and its destination (the
     // 3.3.5a client's `ReadPackedVector3` from `CGUnit_C::OnMonsterMove`, baaronz/decomp; CMaNGOS-tbc and OregonCore).
     const destination = path[$ - 2];
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         const base = (path[0] + destination) * 0.5f;
     else
         const base = destination;
@@ -271,7 +273,7 @@ in (spline.initialized)
         const offset = base - point;
         // (2.4.3 and 3.3.5a: every point, one at the middle too, whose offset is nothing: the client reads as many as
         // the count says; TrinityCore 3.3.5 `WriteLinearPath` drops none)
-        if (imported!"dmangos.clientversion".isTbc || offset.dot(offset) >= 0.5f)
+        if (isTbc || offset.dot(offset) >= 0.5f)
             offsets ~= packXYZ(offset.x, offset.y, offset.z);
     }
     w.put(cast(uint)(offsets.length + 1));
@@ -286,7 +288,7 @@ Packet monsterStop(ulong guid, Position at, uint splineId)
 {
     ByteWriter w;
     w.putPackedGuid(guid);
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         w.put(ubyte(0)); // (as `monsterMove`)
     w.put(at.x);
     w.put(at.y);
@@ -319,7 +321,7 @@ struct ServerKnockBack
 /// `CMSG_MOVE_NOT_ACTIVE_MOVER`: the unit the client stopped moving, and its last move.
 struct ClientNotActiveMover
 {
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         @PackedGuid ulong guid; /// 3.3.5a: packed (`ClientMove`)
     else
         ulong guid;
@@ -332,7 +334,7 @@ struct ClientNotActiveMover
  */
 struct ClientMove
 {
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         @PackedGuid ulong guid; /// 3.3.5a: the unit moved
     MovementInfo movement;
 }

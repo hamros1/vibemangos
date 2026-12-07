@@ -4,6 +4,8 @@
  */
 module dmangos.world.character.experience;
 
+import dmangos.cluster.protocol : KillShare;
+
 /**
  * The highest level that is grey (worth nothing) to a player of `level`: Wowpedia "Mob experience"'s table,
  * with level 60's 47 as 1.12 had it (the page: "changed from the previously known 47 to 51" in the Burning
@@ -61,7 +63,7 @@ float baseGain(uint level, uint mobLevel, uint expansion = 0) pure nothrow @nogc
 {
     // 2.4.3: The Burning Crusade's content adds 235, not 45 (CMaNGOS-tbc `BaseGain`, by the map's expansion); 3.3.5a's
     // Northrend 580 (TrinityCore's `BaseGain`; Wowpedia "Mob experience": the cores' estimate)
-    enum isTbc = imported!"dmangos.clientversion".isTbc, isWotlk = imported!"dmangos.clientversion".isWotlk;
+    import dmangos.clientversion : isTbc, isWotlk;
     const base = level * 5 + (isWotlk && expansion >= 2 ? 580 : isTbc && expansion >= 1 ? 235 : 45);
     if (mobLevel >= level)
     {
@@ -96,7 +98,7 @@ struct KillValue
  * `share`, a kill shared with a player on another node, carries what the kill of `value` is worth to the player's
  * hunter pet: of the pet's level, by `petShare` (`halved`: a group whose highest member is grey to it).
  */
-void withPetValue(ref imported!"dmangos.cluster.protocol".KillShare share, const KillValue value, float petShare,
+void withPetValue(ref KillShare share, const KillValue value, float petShare,
     bool halved) pure nothrow @nogc @safe
 {
     share.elite = value.elite;

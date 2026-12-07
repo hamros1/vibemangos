@@ -10,6 +10,7 @@ import dmangos.cluster.node : SessionHandler;
 import dmangos.world.cluster.hooks : ClusterHooks;
 import dmangos.world.session : WorldSession;
 import dmangos.world.core.writebehind : Writer;
+import dmangos.log : info;
 
 /// See the module documentation.
 final class Sessions : SessionHandler
@@ -134,7 +135,7 @@ final class Sessions : SessionHandler
             {
                 // A release waits a tick or two for its saves: only a longer wait is told.
                 if (MonoTime.currTime - release.left >= 500.msecs)
-                    imported!"dmangos.log".info!"account %s released now that its saves are written"(release.account);
+                    info!"account %s released now that its saves are written"(release.account);
                 cluster.releaseSession(release.account, release.serial);
             }
             else

@@ -9,6 +9,8 @@
  */
 module dmangos.world.core.defines;
 
+import dmangos.clientversion : isTbc, isWotlk;
+
 /// The player classes (`ChrClasses.dbc` ids).
 enum PlayerClass : ubyte
 {
@@ -48,7 +50,7 @@ enum ubyte runicPower = 6;
 /// Whether a spell's power type is one a player has: one of `Power`, or 3.3.5a's runic power.
 bool knownPower(uint type) pure nothrow @nogc @safe
 {
-    return type < maxPowers || (imported!"dmangos.clientversion".isWotlk && type == runicPower);
+    return type < maxPowers || (isWotlk && type == runicPower);
 }
 
 /// The primary stats, also the index of a stat in `UNIT_FIELD_STAT0..4`.
@@ -100,7 +102,7 @@ enum InventoryType : ubyte
 
 /// Number of explored-zone bit fields (`PLAYER_EXPLORED_ZONES_1` on).
 /// (3.3.5a uses all 128: its highest area bit is 3617, AreaTable.dbc.)
-enum exploredZonesSize = imported!"dmangos.clientversion".isWotlk ? 128 : 64;
+enum exploredZonesSize = isWotlk ? 128 : 64;
 
 /// The rest state, kept in the top byte of `playerBytes2`.
 enum RestState : ubyte
@@ -127,7 +129,6 @@ enum : ubyte
 enum ubyte inventorySlotBagStart = 19, inventorySlotBagEnd = 23;   ///
 enum ubyte inventorySlotItemStart = 23, inventorySlotItemEnd = 39; ///
 // 2.4.3: a bank of 28 and 7 bags, so buyback and the keyring (32) move (CMaNGOS-tbc `PlayerState.h`).
-private enum isTbc = imported!"dmangos.clientversion".isTbc;
 enum ubyte bankSlotItemStart = 39, bankSlotItemEnd = isTbc ? 67 : 63;                       ///
 enum ubyte bankBagSlotStart = bankSlotItemEnd, bankBagSlotEnd = isTbc ? 74 : 69;            ///
 enum ubyte buybackSlotStart = bankBagSlotEnd, buybackSlotEnd = buybackSlotStart + 12;       ///
@@ -135,16 +136,16 @@ enum ubyte keyringSlotStart = buybackSlotEnd, keyringSlotEnd = isTbc ? 118 : 97;
 /// 3.3.5a: 32 currency token slots after the keyring (TrinityCore 3.3.5 `CURRENCYTOKEN_SLOT_START`; the client's
 /// `PLAYER_FIELD_CURRENCYTOKEN_SLOT_1` follows the keyring's fields). None before.
 enum ubyte currencyTokenSlotStart = keyringSlotEnd,
-    currencyTokenSlotEnd = imported!"dmangos.clientversion".isWotlk ? 150 : keyringSlotEnd;
+    currencyTokenSlotEnd = isWotlk ? 150 : keyringSlotEnd;
 /// Bag 0's carried positions past the backpack: the keyring, then the currency tokens.
 enum ubyte carriedSlotEnd = currencyTokenSlotEnd;
 enum playerSlots = currencyTokenSlotEnd;                            /// positions of bag 0 creation uses
 
 /// Words of a character's flight-path mask, a bit a node (2.4.3: 16, CMaNGOS-tbc `TaxiMaskSize`).
-enum taxiMaskSize = imported!"dmangos.clientversion".isTbc ? 16 : 8;
+enum taxiMaskSize = isTbc ? 16 : 8;
 
 /// Number of action bar buttons: 120 in 1.12, 132 in 2.4.3 (CMaNGOS-tbc `MAX_ACTION_BUTTONS`).
-enum maxActionButtons = imported!"dmangos.clientversion".isWotlk ? 144 : imported!"dmangos.clientversion".isTbc ? 132 : 120;
+enum maxActionButtons = isWotlk ? 144 : isTbc ? 132 : 120;
 
 /// What an action button holds: a spell, a macro or an item.
 enum ActionButtonType : ubyte

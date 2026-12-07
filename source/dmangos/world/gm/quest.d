@@ -27,6 +27,9 @@ import dmangos.world.creatures.npchandlers : NpcFlag;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.character.quests : Quest, QuestState, maxQuestLogSize, questXp;
 import dmangos.world.objects.updatefields : PLAYER_QUEST_LOG_1_1, UNIT_FIELD_TARGET, UNIT_NPC_FLAGS;
+import dmangos.protocol.quest : questComplete, questLogFull;
+import dmangos.world.character.quests : questLogField;
+import dmangos.world.social.chatstyle : itemLinkZeros;
 
 
 /// `.quest load`: the quest catalog read again from the world database.
@@ -128,7 +131,7 @@ Result handleQuestStartCommand(GmCall gm, uint questId = 0)
         gm.fail("Player is currently on that quest.");
     else if (target.quests.questSlot(0) >= maxQuestLogSize)
     {
-        target.deliver(imported!"dmangos.protocol.quest".questLogFull());
+        target.deliver(questLogFull());
         gm.fail("Player's quest log is full.");
     }
     else
@@ -315,7 +318,7 @@ Result handleQuestListCommand(GmCall gm, WorldData worldData, uint questGiver = 
     {
         auto target = gm.questTarget();
         foreach (slot; 0 .. maxQuestLogSize)
-            if (const id = target.state.values[imported!"dmangos.world.character.quests".questLogField(slot, 0)])
+            if (const id = target.state.values[questLogField(slot, 0)])
                 if (!line(id))
                     break;
     }
@@ -506,7 +509,7 @@ void gmFinishQuest(Character gm, const ref Quest quest)
     const xp = questXp(quest, gm.state.level, gm.env.worldData.questXpTable);
     if (gm.state.level < gm.env.settings.maxPlayerLevel)
         gm.explorer.giveXP(xp);
-    gm.deliver(imported!"dmangos.protocol.quest".questComplete(quest.id,
+    gm.deliver(questComplete(quest.id,
         gm.state.level < gm.env.settings.maxPlayerLevel ? xp : 0u, 0u));
     const slot = gm.quests.questSlot(quest.id);
     if (slot < maxQuestLogSize)
@@ -633,7 +636,7 @@ unittest
     context.worldData.quests.quests[9600].rewChoiceItemId[0] = itemJerky;
     context.worldData.quests.quests[9600].rewChoiceItemCount[0] = 1;
     gm.say(".quest reward 9600");
-    const jerky = "|cff9d9d9d|Hitem:117" ~ imported!"dmangos.world.social.chatstyle".itemLinkZeros
+    const jerky = "|cff9d9d9d|Hitem:117" ~ itemLinkZeros
         ~ "|h[Tough Jerky]|h|r";
     assert(systemMessages(gm.read()) == ["Reward (117): " ~ jerky ~ "[x5]", "Reward choice (117): " ~ jerky]);
 

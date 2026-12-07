@@ -10,15 +10,17 @@ import dmangos.bytes;
 import dmangos.protocol.packet : Packet, ServerPacket;
 import dmangos.serialization;
 import dmangos.world.session.opcodes;
+import dmangos.clientversion : isWotlk;
+import dmangos.world.core.defines : maxActionButtons;
 import dmangos.world.session.packets; // the other groups' types
 
 /// `SMSG_ACTION_BUTTONS`: the packed buttons (120 in 1.12, 132 in 2.4.3).
 struct ServerActionButtons
 {
     mixin ServerPacket!(Opcode.SMSG_ACTION_BUTTONS);
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         ubyte mode = 1; /// 3.3.5a: 1, apply them (then 144: `Packet_SMSG_ACTION_BUTTONS`, baaronz/decomp)
-    uint[imported!"dmangos.world.core.defines".maxActionButtons] buttons;
+    uint[maxActionButtons] buttons;
 }
 
 /// `SMSG_TUTORIAL_FLAGS`: 256 bits, one per tutorial seen.
@@ -65,10 +67,10 @@ Packet updateAccountData(uint type, const(ubyte)[] data, ulong owner = 0, uint t
     import std.zlib : compress;
 
     ByteWriter w;
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         w.put(owner); // 3.3.5a: whose (the character's, for its own types), then the type and when it was saved
     w.put(type);
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         w.put(time);
     w.put(cast(uint) data.length);
     if (data.length)

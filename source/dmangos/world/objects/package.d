@@ -22,6 +22,7 @@ import std.algorithm.searching : all, any;
 import dmangos.bytes;
 import dmangos.world.objects.movement;
 import dmangos.world.objects.updatefields;
+import dmangos.clientversion : isTbc, isWotlk;
 
 /// The top 16 bits of a guid: what kind of object it is.
 enum HighGuid : ushort
@@ -34,7 +35,7 @@ enum HighGuid : ushort
     dynamicObject = 0xF100, /// a spell's spot on the ground (`dmangos.world.objects.dynobject`)
     corpse = 0xF101,        /// low guid: its player's
     /// ships and zeppelins: the high part and the entry (2.4.3: 0x1FC0, CMaNGOS-tbc `HIGHGUID_MO_TRANSPORT`)
-    moTransport = imported!"dmangos.clientversion".isTbc ? 0x1FC0 : 0x8000,
+    moTransport = isTbc ? 0x1FC0 : 0x8000,
 }
 
 /// First counter reserved for unsaved objects.
@@ -139,7 +140,7 @@ struct UpdateValues
     private TypeId type_;
     private uint[] slots;
     private uint[] changed; // one bit per slot
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     {
         import dmangos.world.objects.shownauras;
 
@@ -178,7 +179,7 @@ struct UpdateValues
     {
         if (slot < slots.length)
             writeSlot(slot, value);
-        else static if (imported!"dmangos.clientversion".isWotlk)
+        else static if (isWotlk)
         {
             shown.setWord(slot, value);
             markType();
@@ -490,7 +491,7 @@ struct UpdateValues
     void clearChanges() pure nothrow @nogc @safe
     {
         changed[] = 0;
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             shown.clearChanges();
     }
 
@@ -544,7 +545,7 @@ struct UpdateValues
         foreach (i, value; slots)
             if (value && (visibility[i] & seenByEveryone))
                 found ~= SlotValue(cast(ushort) i, value);
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             addAuraWords(found, false);
         return found;
     }
@@ -557,7 +558,7 @@ struct UpdateValues
         foreach (i, value; slots)
             if ((changed[i / 32] & (1u << (i % 32))) && (visibility[i] & seenByEveryone))
                 found ~= SlotValue(cast(ushort) i, value);
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             addAuraWords(found, true);
         return found;
     }
@@ -772,7 +773,7 @@ unittest
 }
 
 /// 3.3.5a's auras: shown with a create, told as they change, emptied, and carried to a replica.
-static if (imported!"dmangos.clientversion".isWotlk)
+static if (isWotlk)
 unittest
 {
     import dmangos.world.session.opcodes : Opcode;

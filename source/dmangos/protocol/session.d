@@ -12,6 +12,7 @@ import dmangos.protocol.packet : ServerPacket;
 import dmangos.serialization;
 import dmangos.world.session.crypt : HeaderCrypt, serverHeaderLength;
 import dmangos.world.session.opcodes;
+import dmangos.clientversion : expansionLevel, isTbc, isWotlk;
 import dmangos.world.session.packets; // the other groups' types, while they move
 
 // ---------------------------------------------------------------------------
@@ -22,11 +23,11 @@ import dmangos.world.session.packets; // the other groups' types, while they mov
 struct ServerAuthChallenge
 {
     mixin ServerPacket!(Opcode.SMSG_AUTH_CHALLENGE);
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         uint dosZeroBits = 1; /// 3.3.5a: a proof of work's zero bits, the seed, 8 words (the client's
                               /// `NetClient::HandleAuthChallenge`, baaronz/decomp; TrinityCore sends 1)
     uint serverSeed;
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         ubyte[32] dosChallenge; /// ditto: unused by the server
 }
 
@@ -36,11 +37,11 @@ struct ClientAuthSession
     uint build;
     uint serverId;                /// Unused by the client logic.
     @CString string account;
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         uint loginServerType;     /// 3.3.5a (the client's `RealmConnection::HandleAuthChallenge`): these four and
                                   /// the proof of work's answer
     uint clientSeed;
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     {
         uint regionId, battlegroupId, realmId;
         ulong dosResponse;
@@ -64,11 +65,11 @@ struct ServerAuthSuccess
     uint billingTimeRemaining;
     ubyte billingPlanFlags;
     uint billingTimeRested;
-    static if (imported!"dmangos.clientversion".isTbc)
-        ubyte expansion = imported!"dmangos.clientversion".expansionLevel; /// 2.4.3: the account's expansion
+    static if (isTbc)
+        ubyte expansion = expansionLevel; /// 2.4.3: the account's expansion
 }
 
-static assert(wireSize!ServerAuthSuccess == (imported!"dmangos.clientversion".isTbc ? 11 : 10));
+static assert(wireSize!ServerAuthSuccess == (isTbc ? 11 : 10));
 
 /// `SMSG_ADDON_INFO`; the body is built by `dmangos.world.session.addons`.
 struct ServerAddonInfo
@@ -125,7 +126,7 @@ struct ClientRequestAccountData
 struct ClientUpdateAccountData
 {
     uint type;
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         uint time; /// 3.3.5a: when the client saved them
     uint size;
     @Remainder ubyte[] data;

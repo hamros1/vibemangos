@@ -22,6 +22,12 @@ import std.typecons : Flag, No, Yes;
 import dmangos.world.data.clientdata : ClientData, Team, WorldSafeLocsEntry;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.data.worlddata : graveyardLinkKey, WorldData;
+import dmangos.clientversion : isTbc;
+import dmangos.protocol.death : corpseQuery, deathReleaseLocation, noCorpse, playerSkinned, resurrectRequest;
+import dmangos.protocol.item : durabilityDamageDeath;
+import dmangos.protocol.movement : MoveOrder;
+import dmangos.world.character.durability : durabilityLossAll;
+import dmangos.world.creatures.npchandlers : NpcFlag;
 
 /// Corpse reclaim delays: 30 s, then 60 and 120 for deaths close together; `deathExpireStep` apart.
 enum uint[3] corpseReclaimDelays = [30, 60, 120];
@@ -276,12 +282,12 @@ package(dmangos.world):
         me.melee.stop(false);
         if (byCreature)
         {
-            imported!"dmangos.world.character.durability".durabilityLossAll(me, 0.10, false);
-            me.deliver(imported!"dmangos.protocol.item".durabilityDamageDeath());
+            durabilityLossAll(me, 0.10, false);
+            me.deliver(durabilityDamageDeath());
         }
         me.state.values.setHealth(0u);
         me.state.deathState = DeathState.corpse;
-        me.gmActions.sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.root);
+        me.gmActions.sendMovementOrder(MoveOrder.root);
         me.state.values.set!UNIT_DYNAMIC_FLAGS(0u);
         // Released anyway after six minutes, but in a dungeon, a raid or a battleground: patch 1.11 "removed" the
         // release timers "from instances"; the 1.12.1 client counts down only with the release-timer bit
@@ -334,7 +340,7 @@ package(dmangos.world):
             corpse.map, corpse.ghostTime, cast(ubyte) corpse.type);
         env.worldDatabase.saveCorpse(record);
         me.state.values.setHealth(1u);
-        me.gmActions.sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.unroot);
+        me.gmActions.sendMovementOrder(MoveOrder.unroot);
         sendReclaimDelay();
         me.flushPlayerChanges();
         me.quests.failOnDeath(); // on release, as CMaNGOS confirms
@@ -366,9 +372,9 @@ package(dmangos.world):
         if (grave !is null)
         {
             me.travel.commandTeleport(grave.map, Position(grave.x, grave.y, grave.z, 0));
-            static if (imported!"dmangos.clientversion".isTbc)
+            static if (isTbc)
                 if (me.state.deathState != DeathState.alive)
-                    me.deliver(imported!"dmangos.protocol.death".deathReleaseLocation(grave.map, grave.x, grave.y,
+                    me.deliver(deathReleaseLocation(grave.map, grave.x, grave.y,
                         grave.z));
         }
         else
@@ -426,13 +432,13 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_SPIRIT_HEALER_ACTIVATE, WorldState.inWorld)
     void handleSpiritHealerActivate(const ClientGuid request)
     {
-        enum uint spiritHealer = imported!"dmangos.world.creatures.npchandlers".NpcFlag.spiritHealer;
+        enum uint spiritHealer = NpcFlag.spiritHealer;
         if (me.state.deathState != DeathState.ghost)
             return;
         if (me.npcs.interactable(request.guid, spiritHealer) is null)
             return;
         bringBack(0.5f);
-        imported!"dmangos.world.character.durability".durabilityLossAll(me, 0.25, true);
+        durabilityLossAll(me, 0.25, true);
         applyResurrectionSickness();
         // To the graveyard nearest the corpse, if that is another than the one nearest the ghost.
         const(WorldSafeLocsEntry)* corpseGrave, ghostGrave;
@@ -478,7 +484,7 @@ package(dmangos.world):
     void handleCorpseQuery()
     {
         if (corpse is null)
-            return me.deliver(imported!"dmangos.protocol.death".noCorpse());
+            return me.deliver(noCorpse());
         int mapId = corpse.map;
         float x = corpse.at.x, y = corpse.at.y, z = corpse.at.z;
         if (corpse.map != me.state.mapId)
@@ -491,7 +497,7 @@ package(dmangos.world):
                     z = context.terrain(entrance.map) is null ? 0 : context.terrain(entrance.map).heightStatic(x, y,
                         1000);
                 }
-        me.deliver(imported!"dmangos.protocol.death".corpseQuery(mapId, x, y, z, corpse.map));
+        me.deliver(corpseQuery(mapId, x, y, z, corpse.map));
     }
 
     /**
@@ -604,7 +610,7 @@ package(dmangos.world):
         resurrectAt = at;
         resurrectHealth = health;
         resurrectMana = mana;
-        me.deliver(imported!"dmangos.protocol.death".resurrectRequest(caster, casterName, waitForTimer));
+        me.deliver(resurrectRequest(caster, casterName, waitForTimer));
     }
 
     /**
@@ -678,7 +684,7 @@ package(dmangos.world):
         me.state.values.set!PLAYER_SELF_RES_SPELL(0u);
         deathTimer = 0;
         setGhost(false);
-        me.gmActions.sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.unroot);
+        me.gmActions.sendMovementOrder(MoveOrder.unroot);
         enum ubyte releaseTimer = 0x08;
         me.state.values.setByte!PLAYER_FIELD_BYTES(0, me.state.values.getByte!PLAYER_FIELD_BYTES(0) & ~releaseTimer);
         ref v = me.state.values;
@@ -751,7 +757,7 @@ package(dmangos.world):
         }
         if (corpse is null)
             return;
-        me.deliver(imported!"dmangos.protocol.death".playerSkinned(repop));
+        me.deliver(playerSkinned(repop));
         auto bones = spawnCorpseBones();
         if (bones is null || looter.map is null)
             return;

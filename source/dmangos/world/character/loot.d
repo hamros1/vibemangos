@@ -30,6 +30,8 @@ import dmangos.serialization : LengthPrefix;
 import dmangos.world.data.database : LootAwardKey, LootAwardResult;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.data.worlddata : ItemTemplate;
+import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.world.data.worlddata : suffixFactorOf;
 
 package(dmangos.world) LootAwardKey lootAwardKey(const ref GroupLootRoll award)
 {
@@ -216,7 +218,7 @@ enum LootSlotType : ubyte
 
 /// A blocked item's slot (locked, or under a roll): 2.4.3's `LOOT_SLOT_LOCKED` is 3, 1.12's 1 (CMaNGOS-tbc and
 /// CMaNGOS-classic `LootMgr.h`).
-enum LootSlotType lockedSlot = imported!"dmangos.clientversion".isTbc ? LootSlotType.reqs : LootSlotType.view;
+enum LootSlotType lockedSlot = isTbc ? LootSlotType.reqs : LootSlotType.view;
 
 /// `ClientLootType`
 enum ClientLootType : ubyte
@@ -281,7 +283,7 @@ interface Looter
     void deliver(Opcode opcode, const(ubyte)[] body_);
 
     /// ditto, a packet of `dmangos.protocol`
-    void deliver(const imported!"dmangos.protocol.packet".Packet packet);
+    void deliver(const Packet packet);
 
     /**
      * Stores `count` of `item` in its bags with the push result, or (with `sendError`) shows why not;
@@ -922,7 +924,7 @@ final class Loot
             else if (proto.randomSuffix) // (2.4.3's: as a negative id, with its factor)
             {
                 item.randomPropertyId = -cast(int) chooseRandomProperty(properties.get(proto.randomSuffix, null), random);
-                item.suffixFactor = imported!"dmangos.world.data.worlddata".suffixFactorOf(*proto, suffixPoints);
+                item.suffixFactor = suffixFactorOf(*proto, suffixPoints);
             }
         }
         if (!item.underThreshold)
@@ -1726,7 +1728,7 @@ final class LootRoll
         if (choice == RollVote.disenchant) // 3.3.5a's, by one here who may (`mayDisenchant`)
         {
             auto looter = loot.find(player);
-            if (!imported!"dmangos.clientversion".isWotlk || looter is null || !looter.mayDisenchant(item.itemId))
+            if (!isWotlk || looter is null || !looter.mayDisenchant(item.itemId))
                 return false;
         }
         v.vote = choice;
@@ -1876,7 +1878,7 @@ void grantLootCoinShare(Looter looter, uint copper)
 private void grantSoleCoins(Looter looter, uint copper)
 {
     looter.receiveMoney(copper);
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         looter.deliver(lootMoneyNotify(copper, true));
 }
 

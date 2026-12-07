@@ -22,6 +22,8 @@ import dmangos.world.character.player : PlayerState;
 import dmangos.world.combat.relations : Relating;
 import dmangos.world.objects.spline : MoveSpline;
 import dmangos.world.objects.updatefields : TypeId, UNIT_DYNAMIC_FLAGS;
+import dmangos.world.combat : Fighter;
+import dmangos.world.objects : isPlayerGuid;
 
 /// Sends replicas of a map's own objects to the nodes that want them.
 interface Replicator
@@ -286,7 +288,7 @@ final class Replica : Replicable, Moving, PerViewer
         if (!controller && (highGuidOf(guid_) == HighGuid.pet
             || values_.getByte!UNIT_FIELD_BYTES_2(1) == guardianMiscFlags))
             controller = values_.get!UNIT_FIELD_SUMMONEDBY;
-        return imported!"dmangos.world.objects".isPlayerGuid(controller) ? controller : 0;
+        return isPlayerGuid(controller) ? controller : 0;
     }
 
     @property Position position() const
@@ -306,7 +308,7 @@ final class Replica : Replicable, Moving, PerViewer
     }
 
     /// The public geometry of a replica. The owner supplies its actual combat stats.
-    package(dmangos.world) imported!"dmangos.world.combat".Fighter meleeGeometry() const
+    package(dmangos.world) Fighter meleeGeometry() const
     {
         import dmangos.world.objects.updatefields : UNIT_FIELD_COMBATREACH, UNIT_FIELD_HEALTH, UNIT_FIELD_LEVEL;
 
@@ -330,7 +332,7 @@ final class Replica : Replicable, Moving, PerViewer
             return Relating(values_.unitFlags,
                 client.factionTemplates.lookup(values_.factionTemplate),
                 alive: values_.health != 0,
-                playerOwned: imported!"dmangos.world.objects".isPlayerGuid(owner),
+                playerOwned: isPlayerGuid(owner),
                 controller: owner);
         const race = values_.getByte!UNIT_FIELD_BYTES_0(0);
         const classId = values_.getByte!UNIT_FIELD_BYTES_0(1);

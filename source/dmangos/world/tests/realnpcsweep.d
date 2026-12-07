@@ -26,6 +26,9 @@
 module dmangos.world.tests.realnpcsweep;
 
 import std.typecons : Flag, No, Yes;
+import dmangos.world.objects : HighGuid, highGuidOf;
+import dmangos.world.objects.dynobject : DynamicObject;
+import dmangos.world.spells.scripttargets : spellCone;
 
 version (unittest):
 
@@ -536,8 +539,8 @@ private final class NpcSweeper
         scope (exit)
         {
             foreach (o; map.objectsNear(spot, 120))
-                if (o.guid != me.state.guid && imported!"dmangos.world.objects".highGuidOf(o.guid)
-                        != imported!"dmangos.world.objects".HighGuid.player)
+                if (o.guid != me.state.guid && highGuidOf(o.guid)
+                        != HighGuid.player)
                     map.removeObject(o.guid);
             hero.write(Opcode.CMSG_LOGOUT_REQUEST, null);
         }
@@ -560,7 +563,7 @@ private final class NpcSweeper
         quiet(caster);
         caster.movement.position.orientation = facing;
         // A cone behind the caster (`spell_cone`'s negative angle: a dragon's Tail Sweep) is at the player behind it.
-        if (!moves && imported!"dmangos.world.spells.scripttargets".spellCone(data, sp.id) < 0)
+        if (!moves && spellCone(data, sp.id) < 0)
             caster.movement.position.orientation = facing + PI;
         // An enemy of the player for what harms it (one friendly to it is made a monster: as it would cast at its
         // enemies).
@@ -921,7 +924,7 @@ private final class NpcSweeper
                         displayChanged = true;
                 }
             foreach (o; map.objectsNear(spot, 60))
-                if (auto spotOf = cast(imported!"dmangos.world.objects.dynobject".DynamicObject) o)
+                if (auto spotOf = cast(DynamicObject) o)
                     areaSeen |= spotOf.values.get!DYNAMICOBJECT_SPELLID == sp.id;
         }
 

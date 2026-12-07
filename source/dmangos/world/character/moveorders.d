@@ -34,6 +34,9 @@ import dmangos.world.spells.ids : AuraType;
 
 import dmangos.protocol.movement : forceSpeedChange, MoveOrder, movementOrder, moveTypeOfAck, rootRelayOpcode,
     speedAckOpcodes, speedRelayOpcode;
+import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.protocol.movement : knockBackRelay, moveFlagRelay;
+import dmangos.world.objects.movement : SpellPullMotion;
 
 /**
  * A player's speed rate for `type` by its auras (CMaNGOS `Unit::UpdateSpeed`); `mounted`: it has a mount
@@ -65,7 +68,7 @@ float speedRate(MoveType type, const ref AuraSet auras, bool mounted)
     case MoveType.swim:
         main = auras.strongest(AuraType.modIncreaseSwimSpeed, true);
         break;
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
     {
     // 2.4.3: a flying mount's auras when mounted, flight form's otherwise (CMaNGOS-tbc `Unit::UpdateSpeed`)
     case MoveType.flight:
@@ -157,7 +160,7 @@ struct ClientMoveAck
     static ClientMoveAck read(ref ByteReader r)
     {
         ClientMoveAck ack;
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             ack.guid = r.readPackedGuid(); // 3.3.5a: packed (`CGUnit_C::BuildMovementUpdate`)
         else
             ack.guid = r.read!ulong;
@@ -222,7 +225,7 @@ final class MoveOrders
     private Character me;
 
     package(dmangos.world) uint counter; /// the number of the next movement order (its client acknowledges each, `MSG_MOVE_TELEPORT_ACK` among them)
-    package(dmangos.world) imported!"dmangos.world.objects.movement".SpellPullMotion spellPull; /// a spell's pull under way
+    package(dmangos.world) SpellPullMotion spellPull; /// a spell's pull under way
 
     ///
     this(Character me)
@@ -271,7 +274,7 @@ final class MoveOrders
         enum ubyte raceNightElf = 4;
         const mounted = me.state.values.get!UNIT_FIELD_MOUNTDISPLAYID != 0;
         const ghost = me.state.deathState == DeathState.ghost ? me.state.race == raceNightElf ? 1.5f : 1.25f : 1;
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             enum speedTypes = [MoveType.run, MoveType.runBack, MoveType.swim, MoveType.flight];
         else
             enum speedTypes = [MoveType.run, MoveType.runBack, MoveType.swim];
@@ -279,7 +282,7 @@ final class MoveOrders
         {
             auto speed = baseMoveSpeed[type] * speedRate(type, me.state.auras, mounted)
                 * (type == MoveType.runBack ? 1 : ghost);
-            static if (imported!"dmangos.clientversion".isTbc)
+            static if (isTbc)
                 if (type == MoveType.flight && flightSpeedCheat > 0)
                     speed = flightSpeedCheat;
             if (speed != me.state.speeds[type])
@@ -317,7 +320,7 @@ final class MoveOrders
         }
         // 2.4.3: flying, by the fly aura (flight form) or a flying mount's speed (CMaNGOS-tbc
         // `HandleAuraModIncreaseFlightSpeed`: `SetCanFly`)
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
         {
             const fly = flyCheat || me.state.auras.has(AuraType.fly)
                 || me.state.auras.has(AuraType.modFlightSpeedMounted);
@@ -382,7 +385,7 @@ final class MoveOrders
         launch.put(m.jumpSin);
         launch.put(m.jumpXySpeed);
         launch.put(m.jumpVelocity);
-        me.movement.relayMovement(imported!"dmangos.protocol.movement".knockBackRelay, ack.movement, launch.data);
+        me.movement.relayMovement(knockBackRelay, ack.movement, launch.data);
         me.movement.movedOn(ack.movement, Opcode.CMSG_MOVE_KNOCK_BACK_ACK);
     }
 
@@ -394,7 +397,7 @@ final class MoveOrders
         const ack = &answer.ack;
         if (ack.guid != me.state.guid || !me.movement.takeMovement(ack.movement, opcode))
             return;
-        me.movement.relayMovement(imported!"dmangos.protocol.movement".moveFlagRelay(opcode), ack.movement);
+        me.movement.relayMovement(moveFlagRelay(opcode), ack.movement);
         me.movement.movedOn(ack.movement, opcode);
     }
 }

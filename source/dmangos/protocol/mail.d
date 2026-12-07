@@ -8,6 +8,7 @@ import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.social.mailhandlers : MailAction, MailError;
 import dmangos.world.session.opcodes : Opcode;
+import dmangos.clientversion : isTbc, isWotlk;
 
 /// `SMSG_SEND_MAIL_RESULT`: how a mail action went.
 Packet sendMailResult(uint mailId, MailAction action, MailError error, uint equipError = 0, uint itemGuid = 0,
@@ -57,7 +58,7 @@ struct MailItemShown
 /// `SMSG_MAIL_LIST_RESULT`: the letters in the mailbox.
 Packet mailList(const(MailShown)[] letters)
 {
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     {
         // 3.3.5a: how many letters there are, then how many are listed (the client's `Packet_SMSG_MAIL_LIST_RESULT`)
         ByteWriter w;
@@ -75,7 +76,7 @@ private Packet classicMailList(const(MailShown)[] letters)
 {
     ByteWriter w;
     w.put(cast(ubyte) letters.length);
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         foreach (ref m; letters)
             writeTbcLetter(w, m);
     else
@@ -221,7 +222,7 @@ Packet queryNextMailTime(bool unread)
 {
     ByteWriter w;
     w.put(unread ? 0.0f : -86_400.0f);
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         w.put(0u); // 2.4.3: the senders of the mail waiting, up to three (none named here) (CMaNGOS-tbc)
     return Packet(Opcode.MSG_QUERY_NEXT_MAIL_TIME, w.data);
 }
@@ -250,14 +251,14 @@ struct ClientMailTakeItem
 {
     ulong mailbox;
     uint id; /// the mail's
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         uint item;
 }
 
 /// `CMSG_ITEM_TEXT_QUERY`
 struct ClientItemTextQuery
 {
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         ulong item; /// the letter's guid
     else
         uint textId;
@@ -272,7 +273,7 @@ struct ClientSendMail
     @CString @MaxLength(512 * 8) string body_;
     uint stationery;
     uint unused;
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         @LengthPrefix!ubyte MailAttachment[] items; /// 2.4.3: up to 12 (CMaNGOS-tbc `HandleSendMail`)
     else
         ulong item; /// 0: none

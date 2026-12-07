@@ -10,12 +10,14 @@
  */
 module dmangos.world.social.auctionhouse;
 
+import dmangos.clientversion : isTbc;
+
 
 /// The shortest auction: 2 hours; an auction lasts 1, 4 or 12 times as long. 2.4.3's: 12 hours, 1, 2 or 4 times
 /// (CMaNGOS-tbc `MIN_AUCTION_TIME`).
-enum uint minAuctionTime = (imported!"dmangos.clientversion".isTbc ? 12 : 2) * 60 * 60;
+enum uint minAuctionTime = (isTbc ? 12 : 2) * 60 * 60;
 /// ditto: the lengths an auction may have, in `minAuctionTime`s
-enum uint[3] auctionLengths = imported!"dmangos.clientversion".isTbc ? [1, 2, 4] : [1, 4, 12];
+enum uint[3] auctionLengths = isTbc ? [1, 2, 4] : [1, 4, 12];
 
 /// Auctions on one page of the client's list.
 enum uint auctionPageSize = 50;
@@ -61,7 +63,7 @@ struct AuctionHouseEntry
     uint cutPercent;
 }
 
-enum auctionHouseFormat = imported!"dmangos.clientversion".isTbc ? "niiixxxxxxxxxxxxxxxxx" : "niiixxxxxxxxx"; ///
+enum auctionHouseFormat = isTbc ? "niiixxxxxxxxxxxxxxxxx" : "niiixxxxxxxxx"; ///
 
 /// An `auction` row.
 struct AuctionRecord
@@ -125,7 +127,7 @@ uint auctionDeposit(const ref AuctionHouseEntry house, uint seconds, uint sellPr
 {
     const base = cast(ulong) sellPrice * count * house.depositPercent / 100;
     // (2.4.3 counts 12-hour spans, three times the 1.12's two-hour rate each: CMaNGOS-tbc `GetAuctionDeposit`)
-    ulong deposit = base * (seconds / minAuctionTime) * (imported!"dmangos.clientversion".isTbc ? 3 : 1);
+    ulong deposit = base * (seconds / minAuctionTime) * (isTbc ? 3 : 1);
     if (deposit < rates.depositMin)
         deposit = rates.depositMin;
     return cast(uint)(deposit * rates.deposit);

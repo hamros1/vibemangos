@@ -3,6 +3,10 @@
  */
 module dmangos.world.session.movementhandlers;
 
+import dmangos.clientversion : isTbc;
+import dmangos.protocol.movement : ClientMove, ClientNotActiveMover, heartbeat, movementRelay;
+import dmangos.protocol.unit : mountSpecialAnim;
+
 
 final class PlayerMovement
 {
@@ -57,7 +61,7 @@ final class PlayerMovement
     private MonoTime lastElevatorMotion;
 
     @Handles(movementOpcodes, WorldState.inWorld)
-    void handleMovement(const imported!"dmangos.protocol.movement".ClientMove move, Opcode opcode)
+    void handleMovement(const ClientMove move, Opcode opcode)
     {
         const movement = move.movement;
         // Possessing a creature or a player (Mind Control, Eyes of the Beast), the client moves it, not the player.
@@ -78,7 +82,7 @@ final class PlayerMovement
      * but not shown to others: their clients have no handler for it (CMaNGOS).
      */
     @Handles(Opcode.CMSG_MOVE_FALL_RESET, WorldState.inWorld)
-    void handleMoveFallReset(const imported!"dmangos.protocol.movement".ClientMove move)
+    void handleMoveFallReset(const ClientMove move)
     {
         const movement = move.movement;
         if (takeMovement(movement, Opcode.CMSG_MOVE_FALL_RESET))
@@ -177,7 +181,7 @@ final class PlayerMovement
                 victim.state.movement = movement;
                 MovementInfo relayed = movement;
                 relayed.time = me.serverTime();
-                const packet = imported!"dmangos.protocol.movement".movementRelay(opcode, victim.state.guid, relayed);
+                const packet = movementRelay(opcode, victim.state.guid, relayed);
                 me.map.sendToWatchers(victim, packet);
                 victim.deliver(packet);
                 me.map.relocated(victim);
@@ -193,7 +197,7 @@ final class PlayerMovement
         creature.movement.flags = movement.flags;
         MovementInfo relayed = movement;
         relayed.time = me.serverTime();
-        me.map.sendToObservers(creature.guid, imported!"dmangos.protocol.movement".movementRelay(opcode, creature.guid, relayed));
+        me.map.sendToObservers(creature.guid, movementRelay(opcode, creature.guid, relayed));
         me.map.objectRelocated(creature);
     }
 
@@ -202,7 +206,7 @@ final class PlayerMovement
      * client's `CGUnit_C::SetActiveMover`, baaronz/decomp; CMaNGOS-classic and -tbc keep it the same way).
      */
     @Handles(Opcode.CMSG_MOVE_NOT_ACTIVE_MOVER, WorldState.inWorld)
-    void handleMoveNotActiveMover(const imported!"dmangos.protocol.movement".ClientNotActiveMover request)
+    void handleMoveNotActiveMover(const ClientNotActiveMover request)
     {
         if (request.guid != me.state.guid)
             return;
@@ -221,7 +225,7 @@ final class PlayerMovement
     {
         MovementInfo relayed = movement;
         relayed.time = me.serverTime();
-        me.map.sendToWatchers(me, imported!"dmangos.protocol.movement".movementRelay(opcode, me.state.guid, relayed, extra));
+        me.map.sendToWatchers(me, movementRelay(opcode, me.state.guid, relayed, extra));
     }
 
     /// Move a passenger between client heartbeats using the same path as the elevator's mesh.
@@ -273,9 +277,9 @@ final class PlayerMovement
         if (now - lastElevatorMotion >= 250.msecs)
         {
             lastElevatorMotion = now;
-            relayMovement(imported!"dmangos.protocol.movement".heartbeat, *move);
+            relayMovement(heartbeat, *move);
         }
-        movedOn(*move, imported!"dmangos.protocol.movement".heartbeat);
+        movedOn(*move, heartbeat);
     }
 
     /// The second half of taking a move (see `takeMovement`): where the player is now, for the map, the group,
@@ -316,7 +320,7 @@ final class PlayerMovement
         const elapsed = (now - checkpointTime).total!"msecs" / 1000.0;
         // This window can include movement before entering or leaving water.
         auto fastest = max(me.state.speeds[MoveType.run], me.state.speeds[MoveType.swim]);
-        static if (imported!"dmangos.clientversion".isTbc) // (and in 2.4.3 flying)
+        static if (isTbc) // (and in 2.4.3 flying)
             fastest = max(fastest, me.state.speeds[MoveType.flight]);
         const allowed = fastest * env.settings.movementSpeedTolerance * elapsed + env.settings.movementSpeedSlack;
         const moved = distance2d(checkpoint, position);
@@ -354,7 +358,7 @@ final class PlayerMovement
     @Handles(Opcode.CMSG_MOUNTSPECIAL_ANIM, WorldState.inWorld)
     void handleMountSpecialAnim()
     {
-        me.map.sendToWatchers(me, imported!"dmangos.protocol.unit".mountSpecialAnim(me.state.guid));
+        me.map.sendToWatchers(me, mountSpecialAnim(me.state.guid));
     }
 
     @Handles(Opcode.CMSG_STANDSTATECHANGE, WorldState.inWorld)

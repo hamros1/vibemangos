@@ -32,6 +32,7 @@ import dmangos.world.core.defines;
 import dmangos.world.objects : HighGuid, makeGuid, UpdateData, UpdateValues;
 import dmangos.world.objects.updatefields;
 import dmangos.world.data.worlddata : ItemTemplate, WorldData;
+import dmangos.clientversion : isTbc, isWotlk;
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -68,7 +69,7 @@ private immutable uint[7] keyringSizeByLevel = [4, 4, 4, 4, 8, 12, 12];
 uint keyringSlotsAt(uint level, uint allSlots) pure nothrow @nogc @safe
 {
     // 2.4.3: all 32 at every level (CMaNGOS-tbc and OregonCore `GetMaxKeyringSize`).
-    if (imported!"dmangos.clientversion".isTbc)
+    if (isTbc)
         return allSlots;
     return level <= 60 ? keyringSizeByLevel[level / 10] : allSlots;
 }
@@ -255,7 +256,7 @@ bool isBagPos(ushort pos) pure nothrow @nogc @safe
  */
 bool inBagFamily(uint itemFamily, uint family) pure nothrow @nogc @safe
 {
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         return (itemFamily & (1u << (family - 1))) != 0;
     else
         return itemFamily == family;
@@ -274,9 +275,9 @@ bool itemCanGoIntoBag(const(ItemTemplate)* proto, const(ItemTemplate)* bag) pure
         case itemSubclassEnchantingContainer: return inBagFamily(proto.bagFamily, bagFamilyEnchantingSupp);
         case itemSubclassEngineeringContainer: return inBagFamily(proto.bagFamily, bagFamilyEngineeringSupp);
         // 2.4.3's gem, mining and leatherworking bags (`ITEM_SUBCLASS_GEM_CONTAINER`, ...; masks 0x200, 0x400, 0x8)
-        case 5: return imported!"dmangos.clientversion".isTbc && (proto.bagFamily & 0x200) != 0;
-        case 6: return imported!"dmangos.clientversion".isTbc && (proto.bagFamily & 0x400) != 0;
-        case 7: return imported!"dmangos.clientversion".isTbc && (proto.bagFamily & 0x8) != 0;
+        case 5: return isTbc && (proto.bagFamily & 0x200) != 0;
+        case 6: return isTbc && (proto.bagFamily & 0x400) != 0;
+        case 7: return isTbc && (proto.bagFamily & 0x8) != 0;
         default: return false;
         }
     }
@@ -366,13 +367,13 @@ final class Item
     ItemState state = ItemState.new_;
     private bool queued;            /// in the inventory's save queue
     private bool sent;              /// the client has its create block
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         private uint textId_;       // 3.3.5a: its text (a letter's), which has no field there
 
     /// Its text's id (`item_text`: a letter's body), 0 if none: 1.12's and 2.4.3's `ITEM_FIELD_ITEM_TEXT_ID`.
     @property uint textId() const
     {
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             return textId_;
         else
             return values.get!ITEM_FIELD_ITEM_TEXT_ID;
@@ -381,7 +382,7 @@ final class Item
     /// ditto
     @property void textId(uint id)
     {
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             textId_ = id;
         else
             values.set!ITEM_FIELD_ITEM_TEXT_ID(id);
@@ -398,7 +399,7 @@ final class Item
         values.set!ITEM_FIELD_RANDOM_PROPERTIES_ID(cast(uint) property);
         // 2.4.3: a random suffix (a negative id): its factor in `ITEM_FIELD_PROPERTY_SEED` and its enchantments in
         // the property slots from `suffix0` (CMaNGOS-tbc `Item::SetItemRandomProperties`)
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             if (property < 0)
             {
                 values.set!ITEM_FIELD_PROPERTY_SEED(world.suffixFactor(*proto));
@@ -658,7 +659,7 @@ package(dmangos) int[] savedEnchantments(string text) pure @safe
     import dmangos.world.character.enchantments : enchantmentSlots, fieldsPerSlot;
 
     auto numbers = parseNumbers(text, enchantmentSlots * fieldsPerSlot);
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     {
         enum size_t prismatic = 6 * fieldsPerSlot, oldCount = 11 * fieldsPerSlot;
         if (text.split.length == oldCount)
@@ -1314,7 +1315,7 @@ final class Inventory
             if (finished(storeInSpecificSlot(bag, slot, dest, proto, count, swap, source, bagSlot), outcome))
                 return outcome;
 
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             if ((bag == nullBag || bag == inventorySlotBag0)
                 && finished(storeToken(dest, proto, count, source, bag, slot), outcome))
                 return outcome;
@@ -1556,9 +1557,9 @@ final class Inventory
             return InventoryResult.noEquipmentSlotAvailable;
         // A unique-equipped item may be worn once (2.4.3 says so with its own error, and its unique gems too).
         if ((proto.flags & itemFlagUniqueEquippable) && hasEquipped(proto.entry, 1, swap ? eslot : nullSlot))
-            return imported!"dmangos.clientversion".isTbc ? InventoryResult.itemUniqueEquipable
+            return isTbc ? InventoryResult.itemUniqueEquipable
                 : InventoryResult.itemCantBeEquipped;
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             foreach (socket; 2 .. 5)
                 if (const gem = item.enchantment(socket))
                     if (gem in world.uniqueGemEnchantments && gemWorn(gem, swap ? eslot : nullSlot))
@@ -2318,7 +2319,7 @@ private:
     {
         slots[slot] = item;
         fields.set!PLAYER_FIELD_INV_SLOT_HEAD(slot, item.fullGuid);
-        static if (imported!"dmangos.clientversion".isWotlk) // its currency known from now on: the Currency tab's
+        static if (isWotlk) // its currency known from now on: the Currency tab's
             if (slot >= currencyTokenSlotStart && slot < currencyTokenSlotEnd)
                 if (const bit = item.entry in world.currencyBits)
                 {
@@ -2353,7 +2354,7 @@ private:
     {
         // 3.3.5a: the entry, then the permanent and temporary enchantments, a 16-bit half each (the decompilation's
         // `VisibleItem_C`; TrinityCore's `SetVisibleItemSlot`).
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
         {
             fields.set!PLAYER_VISIBLE_ITEM_1_ENTRYID(slot * visibleItemStride, item is null ? 0u : item.entry);
             fields.set!PLAYER_VISIBLE_ITEM_1_ENCHANTMENT(slot * visibleItemStride, item is null ? 0u
@@ -2374,7 +2375,7 @@ private:
         fields.set!PLAYER_VISIBLE_ITEM_1_PROPERTIES(block,
             item is null ? 0u : item.values[ITEM_FIELD_RANDOM_PROPERTIES_ID]);
         // 2.4.3: then its random suffix's factor (CMaNGOS-tbc `Player::SetVisibleItemSlot`'s `PROPERTIES + 1`)
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             fields.set!PLAYER_VISIBLE_ITEM_1_PAD(block, item is null ? 0u : item.values[ITEM_FIELD_PROPERTY_SEED]);
         }
     }

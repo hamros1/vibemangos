@@ -15,6 +15,7 @@ import dmangos.world.objects : HighGuid, highGuidOf, makeGuid, temporaryCounterS
 import dmangos.world.character.loot : Loot, LootItem, maxLootItems;
 import dmangos.world.core.map : Inhabitant, Map, MapObject, MapSettings, VisibilityFacts;
 import dmangos.world.core.context : WorldContext;
+import dmangos.world.core.map : GameObjectOnMap;
 
 
 /// What kind of object a migrant is.
@@ -164,7 +165,7 @@ final class MigrantKeeper
         long expires = expiresOverride;
         if (!gameObject.instanceId && !expires)
             if (auto active = context.existingMap(gameObject.spawn.map))
-                expires = context.scriptedGameObjects.get(imported!"dmangos.world.core.map".GameObjectOnMap(active, gameObject.guid), 0L);
+                expires = context.scriptedGameObjects.get(GameObjectOnMap(active, gameObject.guid), 0L);
         auto kind = MigrantKind.gameObject;
         if ((gameObject.instanceId || expires) && !gameObject.owner && gameObject.spawn.guid >= temporaryCounterStart)
         {
@@ -356,7 +357,7 @@ final class MigrantKeeper
         const at = go.carriedExpiry;
         if (at > env.unixTime)
         {
-            context.scriptedGameObjects[imported!"dmangos.world.core.map".GameObjectOnMap(destination, go.guid)] = at;
+            context.scriptedGameObjects[GameObjectOnMap(destination, go.guid)] = at;
             return true;
         }
         if (!at && !requiresExpiry)

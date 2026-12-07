@@ -45,6 +45,8 @@ import dmangos.log;
 import dmangos.world.data.clientdata;
 import dmangos.world.character.inventory;
 import dmangos.world.objects : HighGuid, makeGuid, UpdateValues;
+import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.world.character.enchantments : enchantmentSlots;
 public import dmangos.world.core.defines; // the inventory positions are part of this module's interface
 import dmangos.world.spells;
 import dmangos.world.character.stats : healthBonusFromStamina, manaBonusFromIntellect;
@@ -65,7 +67,7 @@ private enum : uint
 /// The number of 32-bit words in a taxi node mask.
 public import dmangos.world.core.defines : taxiMaskSize;
 /// The number of enchantment slots of an item.
-enum maxEnchantmentSlot = imported!"dmangos.world.character.enchantments".enchantmentSlots;
+enum maxEnchantmentSlot = enchantmentSlots;
 /// The `at_login` flag of a character that has never logged in.
 enum uint atLoginFirst = 0x20;
 
@@ -373,7 +375,7 @@ final class CharacterBuilder : InventoryOwner
         level = security >= AccountLevel.moderator ? settings.startGmLevel : settings.startPlayerLevel;
         import dmangos.world.core.defines : deathKnight, deathKnightLevel;
 
-        static if (imported!"dmangos.clientversion".isWotlk) // (patch 3.0.2: a Death Knight starts at 55)
+        static if (isWotlk) // (patch 3.0.2: a Death Knight starts at 55)
             if (req.classId == deathKnight && level < deathKnightLevel)
                 level = deathKnightLevel;
         result.level = level;
@@ -393,7 +395,7 @@ final class CharacterBuilder : InventoryOwner
             result.taxiMask[0] = raceEntry.startingTaxiMask;
         // 2.4.3's ChrRaces.dbc has no starting mask: the race's capital, its side's Outland hub (Honor Hold or
         // Thrallmar), and the Shattered Sun Staging Area (CMaNGOS-tbc `PlayerTaxi::InitTaxiNodesForLevel`)
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
         {
             import dmangos.world.character.taxi : learnNode;
             import dmangos.world.data.clientdata : Team;

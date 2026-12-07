@@ -17,6 +17,14 @@ import dmangos.world.objects.movement : Position;
 import dmangos.world.spells.ids;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
+import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.world.combat : resilienceCritFactor, resilienceReduced;
+import dmangos.world.creatures.ai : assistThreat;
+import dmangos.world.data.clientdata : ClientData;
+import dmangos.world.objects : isPlayerGuid;
+import dmangos.world.spells.auras : AuraSet;
+import dmangos.world.spells.classspells : ClassRules;
+import dmangos.world.spells.ids : AuraType;
 
 enum float spellJumpRadius = 10;
 
@@ -66,10 +74,10 @@ float directCoefficient(ref Caster caster, const(SpellInfo)* spell, bool heal)
  * A spell that crits for sure: 3.3.5a's Lava Burst at a target with the caster's Flame Shock ("If your Flame Shock is
  * on the target, Lava Burst will deal a critical strike": its tooltip).
  */
-private bool surelyCrits(const ref SpellInfo spell, const(imported!"dmangos.world.spells.auras".AuraSet)* victimAuras,
+private bool surelyCrits(const ref SpellInfo spell, const(AuraSet)* victimAuras,
     ulong caster)
 {
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     {
         enum uint shaman = 11;
         enum ulong flameShock = 0x1000_0000, lavaBurst = 0x1000_0000_0000; // (its second word's 0x1000)
@@ -183,13 +191,13 @@ uint spellDamage(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uin
     {
         damage = caster.damageFactors(damage, school, target);
         const victimAuras = victim.auraSet;
-        static if (imported!"dmangos.clientversion".isWotlk) // Haunt's, Noxious Stings' (aura 271); Mangle's (255)
+        static if (isWotlk) // Haunt's, Noxious Stings' (aura 271); Mangle's (255)
         {
             if (victimAuras !is null)
                 damage = cast(uint)(damage * victimAuras.fromCasterFactor(caster.guid, *spell)
                     * victimAuras.mechanicTakenFactor(*spell));
         }
-        else static if (imported!"dmangos.clientversion".isTbc) // (2.4.3's Mangle on a bleed)
+        else static if (isTbc) // (2.4.3's Mangle on a bleed)
         {
             if (victimAuras !is null)
                 damage = cast(uint)(damage * victimAuras.mangleFactor(*spell));
@@ -200,9 +208,9 @@ uint spellDamage(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uin
         const resilience = weapon ? 0 : target.resilience[2];
         // (3.3.5a: an effect over time may crit where the caster's `abilityPeriodicCrit` takes it: Shadowform's
         // Shadow Word: Pain and Vampiric Touch, Pandemic's Corruption; a spell's crit chance, for half again)
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             const periodicCrits = how.periodic && caster.unit.auraSet !is null
-                && caster.unit.auraSet.affecting(imported!"dmangos.world.spells.ids".AuraType.abilityPeriodicCrit, *spell);
+                && caster.unit.auraSet.affecting(AuraType.abilityPeriodicCrit, *spell);
         else
             enum periodicCrits = false;
         crit = (!how.periodic || periodicCrits) && !(spell.attributesEx2 & spellAttrEx2CantCrit)
@@ -212,10 +220,10 @@ uint spellDamage(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uin
         {
             // (2.4.3's `MOD_ATTACKER_SPELL_CRIT_DAMAGE`, 205: a spell's crit on the target that percent more, by school)
             const taken = victimAuras is null || weapon ? 0
-                : victimAuras.totalByMiscMask(imported!"dmangos.world.spells.ids".AuraType.modAttackerSpellCritDamage,
+                : victimAuras.totalByMiscMask(AuraType.modAttackerSpellCritDamage,
                     1 << school);
             damage = cast(uint)(caster.critDamage(spell, damage, target.creatureType)
-                * imported!"dmangos.world.combat".resilienceCritFactor(resilience) * (1 + taken / 100.0f));
+                * resilienceCritFactor(resilience) * (1 + taken / 100.0f));
         }
         if (school == 0)
             damage = cast(uint) armorReducedDamage(caster.level, armorAgainst(caster.fighter, target), damage);
@@ -546,7 +554,7 @@ package(dmangos.world) ImplicitTarget creatureAreaShape(const ref SpellInfo spel
 
 /// Creature spell range includes both units' combat reaches at its outer edge.
 bool creatureTargetInRange(const(SpellInfo)* spell, const imported!"dmangos.world.combat".Fighter caster,
-    const imported!"dmangos.world.combat".Fighter target, const imported!"dmangos.world.data.clientdata".ClientData client)
+    const imported!"dmangos.world.combat".Fighter target, const ClientData client)
 {
     import dmangos.world.spells.casting : range, SpellCastResult;
 
@@ -650,7 +658,7 @@ void rollRemoteAreaDamage(ref AreaDamage hit, const(SpellInfo)* spell, UnitRef v
     auto rng = &victim.map.random();
     if (!hit.groundTick && !hit.alwaysHits)
     {
-        const isPlayer = imported!"dmangos.world.objects".isPlayerGuid(hit.caster);
+        const isPlayer = isPlayerGuid(hit.caster);
         const caster = Fighter(guid: hit.caster, player: isPlayer, playerControlled: isPlayer, level: hit.casterLevel);
         hit.miss = rollSpellHit(caster, target, *spell, resistance, hit.hitBonus, *rng);
         if (hit.miss)
@@ -660,7 +668,7 @@ void rollRemoteAreaDamage(ref AreaDamage hit, const(SpellInfo)* spell, UnitRef v
         victim.hostileSpellLanded();
     target = victim.fighter;
     uint damage = cast(uint) max(0, (hit.amount + target.damageTakenFlat[school]) * target.damageTaken[school]);
-    const frozenBonus = imported!"dmangos.world.spells.classspells".ClassRules.frozenForSpellCrit(victim) ? hit.frozenCritBonus : 0;
+    const frozenBonus = ClassRules.frozenForSpellCrit(victim) ? hit.frozenCritBonus : 0;
     hit.critical = !hit.groundTick && !(spell.attributesEx2 & spellAttrEx2CantCrit)
         && uniform01(*rng) * 100 < hit.critChance + frozenBonus + spellCritTaken(*victim.auraSet, school);
     if (hit.critical)
@@ -813,7 +821,7 @@ uint spellHeal(ref Caster caster, const(SpellInfo)* spell, UnitRef target, int v
     if (target.kind == UnitKind.player)
     {
         const threat = caster.spellMod(SpellModOp.threat, spell, cast(int) healed);
-        imported!"dmangos.world.creatures.ai".assistThreat(caster.map, target.session.melee.threateners, caster.unit,
+        assistThreat(caster.map, target.session.melee.threateners, caster.unit,
             threat > 0 ? threat : 0, *spell);
     }
     return healed;
@@ -941,7 +949,7 @@ void powerBurn(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef vic
         return;
     }
     // (2.x's resilience: a burn of mana less)
-    const reduced = kind == Power.mana ? imported!"dmangos.world.combat".resilienceReduced(cast(uint) value,
+    const reduced = kind == Power.mana ? resilienceReduced(cast(uint) value,
         victim.fighter, spell.casting.dmgClass) : cast(uint) value;
     const burned = now < reduced ? now : reduced;
     changeUnitPower(caster, victim, cast(Power) kind, -cast(int) burned);
@@ -968,7 +976,7 @@ void powerDrain(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef vi
             || !unitPower(victim, cast(Power) kind, now))
         return;
     const power = cast(Power) kind;
-    const reduced = power == Power.mana ? imported!"dmangos.world.combat".resilienceReduced(cast(uint) value,
+    const reduced = power == Power.mana ? resilienceReduced(cast(uint) value,
         victim.fighter, spell.casting.dmgClass) : cast(uint) value; // (2.x's resilience)
     const drained = now < reduced ? now : reduced;
     changeUnitPower(caster, victim, power, -cast(int) drained);

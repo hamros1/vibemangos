@@ -14,6 +14,7 @@
 module dmangos.world.character.durability;
 
 import std.typecons : Flag, No, Yes;
+import dmangos.world.spells : SpellInfo;
 
 /// An item's durability after losing `points` (negative: mended): between none and `max`.
 uint durabilityAfter(uint now, uint max, int points) pure nothrow @nogc @safe
@@ -96,7 +97,7 @@ package void durabilityPointsLossAll(Character me, int points, bool inventory)
  * `SPELL_EFFECT_DURABILITY_DAMAGE` (`percent`: `_PCT`) of effect `i` of `spell` on this player: `value` points
  * (or percent) from the equipment slot of its misc value, or from all it wears (-1) or carries (-2).
  */
-package(dmangos.world) void durabilityDamageEffect(Character me, const(imported!"dmangos.world.spells".SpellInfo)* spell,
+package(dmangos.world) void durabilityDamageEffect(Character me, const(SpellInfo)* spell,
     size_t i, int value, bool percent, ulong caster)
 {
     import dmangos.world.session.opcodes : Opcode;

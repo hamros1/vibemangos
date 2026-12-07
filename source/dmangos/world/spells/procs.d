@@ -18,6 +18,7 @@ import std.typecons : Flag, No, Yes;
 import dmangos.world.spells.aurahandlers : ProcFlag;
 import dmangos.world.data.clientdata : ProcOptions;
 import dmangos.world.spells : familyFlagsMeet, SpellInfo, SpellProcEvent;
+import dmangos.clientversion : isTbc;
 
 /// How a hit that may set off procs landed (`ProcFlagsEx`).
 enum ProcEx : uint
@@ -451,7 +452,7 @@ final class Procs
         case AuraType.modMeleeHaste: // Blade Flurry, Flurry
             return me.classRules.hasteProc(aura, i, hit, other, casts);
         case AuraType.raidProcFromChargeWithValue: // Prayer of Mending: it heals, then jumps (its charges go with it)
-            static if (imported!"dmangos.clientversion".isTbc)
+            static if (isTbc)
                 me.classRules.prayerOfMending(aura);
             return false;
         default:

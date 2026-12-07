@@ -8,6 +8,12 @@
  */
 module dmangos.world.tests.realscripts_dungeons;
 
+import dmangos.content.gnomeregan : Gnomeregan;
+import dmangos.content.shadowfang : ShadowfangKeep;
+import dmangos.content.wailingcaverns : WailingCaverns;
+import dmangos.world.core.map : MapObject;
+import dmangos.world.creatures.creature : TempSpawnType;
+
 version (unittest):
 
 import core.time : minutes, msecs, seconds;
@@ -339,7 +345,7 @@ unittest
     assert(d.cast_(6421, ashcrombe) && d.heard(-1033001), "his spell\n" ~ d.story);
     d.run(8.seconds);
     assert(d.heard(-1033014), "he vanishes\n" ~ d.story);
-    assert(d.saved!(imported!"dmangos.content.shadowfang".ShadowfangKeep).courtyardOpen, "saved");
+    assert(d.saved!(ShadowfangKeep).courtyardOpen, "saved");
 }
 
 /**
@@ -474,7 +480,7 @@ unittest
         && d.summoned(mutanus) == 1, "the ritual\n" ~ d.story);
     foreach (line; [1256u, 1258, 1259, 1264, 1265, 1268, 1269, 1270])
         assert(d.heard(line), format!"line %s\n%s"(line, d.story));
-    assert(d.saved!(imported!"dmangos.content.wailingcaverns".WailingCaverns).naralexAwake, "saved");
+    assert(d.saved!(WailingCaverns).naralexAwake, "saved");
     d.run(25.seconds);
     assert(d.heard(1272) && d.heard(2103) && d.cast_(8153, disciple), "thanks, farewell, and away\n" ~ d.story);
 }
@@ -503,7 +509,7 @@ unittest
     d.run(2.seconds);
     // A Fanglord's EventAI sets its instance data (Serpentis's is field 3) as it fights: Naralex is not awake for it,
     // and after a crash the disciple still knows the four slain.
-    assert(!d.saved!(imported!"dmangos.content.wailingcaverns".WailingCaverns).naralexAwake, "Naralex woken early");
+    assert(!d.saved!(WailingCaverns).naralexAwake, "Naralex woken early");
     d.restartAfterCrash();
     him = d.spawned(disciple, 0, 15);
     d.talkTo(him);
@@ -615,7 +621,7 @@ unittest
     size_t spawnedTubers()
     {
         size_t n;
-        d.map.forEachObject((imported!"dmangos.world.core.map".MapObject o) {
+        d.map.forEachObject((MapObject o) {
             if (auto go = cast(GameObject) o)
                 n += go.template_.entry == tuber; // one not spawned is not on the map
         });
@@ -1243,7 +1249,7 @@ unittest
     d.run(60.seconds);
     // Trolls near Bly: sent up the steps.
     size_t near;
-    d.map.forEachObject((imported!"dmangos.world.core.map".MapObject o) {
+    d.map.forEachObject((MapObject o) {
         if (auto c = cast(Creature) o)
             if ([7787u, 7788, 7789, 8876, 8877].canFind(c.template_.entry) && c.alive)
             {
@@ -1326,7 +1332,7 @@ unittest
     ulong[] siege;
     foreach (entry; sandfury)
         foreach (c; d.all(entry))
-            if (c.summon.type != imported!"dmangos.world.creatures.creature".TempSpawnType.none)
+            if (c.summon.type != TempSpawnType.none)
                 siege ~= c.guid;
     assert(siege.length >= 20, format!"the Sandfury come: %s\n%s"(siege.length, d.story));
     d.run(2100.msecs);
@@ -1345,7 +1351,7 @@ unittest
         Creature last;
         foreach (entry; [7787u, 7788, 7789, 8876, 8877])
             foreach (c; d.all(entry))
-                if (last is null && c.summon.type != imported!"dmangos.world.creatures.creature".TempSpawnType.none
+                if (last is null && c.summon.type != TempSpawnType.none
                     && !c.ai.inCombat && distance(c.position, sergeant.position) > 25)
                     last = c;
                 else
@@ -1535,7 +1541,7 @@ unittest
     her = d.map.creatureAt(guid);
     assert(her !is null && her.alive && d.all(emi).length == 1, "the same Emi after the crash");
     assert(d.all(grubbis).length == 1 && d.find(grubbis).guid == him, format!"with the same Grubbis (%s of them, %s)\n%s"(
-        d.all(grubbis).length, d.saved!(imported!"dmangos.content.gnomeregan".Gnomeregan).grubbisFight, d.story));
+        d.all(grubbis).length, d.saved!(Gnomeregan).grubbisFight, d.story));
     d.kill(d.find(grubbis));
     // A crash in the half minute after his death, before her northern blast: she comes back and finishes her stand.
     d.run(3.seconds);

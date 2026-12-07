@@ -14,6 +14,9 @@ import std.format : format;
 import dmangos.cluster.config : ClusterConfig;
 import dmangos.json;
 import dmangos.log : LogLevel;
+import dmangos.clientversion : isWotlk;
+import dmangos.log : warning;
+import dmangos.world.social.auctionhouse : AuctionRates;
 
 /**
  * The stream a server's writes are numbered in (`WriteLedger`): one per realm and node. The characters the server
@@ -115,7 +118,7 @@ struct WorldConfig
     ushort port = 8085;                                         /// `WorldServerPort`
 
     /// Client builds this server accepts; written to `realmlist.realmbuilds` at start-up.
-    @JsonName("allowed_builds") ushort[] allowedBuilds = imported!"dmangos.clientversion".isWotlk ? [12340]
+    @JsonName("allowed_builds") ushort[] allowedBuilds = isWotlk ? [12340]
         : imported!"dmangos.clientversion".isTbc ? [8606] : [5875, 6005, 6141];
 
     /// `GameType`: realm type shown in the realm list (0 normal, 1 PvP, 4 normal, 6 RP, 8 RP-PvP).
@@ -172,7 +175,7 @@ struct WorldConfig
     @JsonName("auction_bot") AuctionBotConfig auctionBot;
 
     /// The auction rates above, as `dmangos.world.social.auctionhouse` takes them.
-    imported!"dmangos.world.social.auctionhouse".AuctionRates auctionRates() const pure nothrow @nogc @safe
+    AuctionRates auctionRates() const pure nothrow @nogc @safe
     {
         return typeof(return)(rateAuctionDeposit, rateAuctionCut, rateAuctionTime, auctionDepositMin);
     }
@@ -280,7 +283,7 @@ struct WorldConfig
     @JsonName("rate_reputation_lowlevel_kill") float rateReputationLowLevelKill = 0.2f;   /// ditto
     @JsonName("rate_reputation_lowlevel_quest") float rateReputationLowLevelQuest = 0.2f; /// ditto
     /// `MaxPlayerLevel`
-    @JsonName("max_player_level") uint maxPlayerLevel = imported!"dmangos.clientversion".isWotlk ? 80 : imported!"dmangos.clientversion".isTbc ? 70 : 60; // (2.4.3: 70; 3.3.5a: 80)
+    @JsonName("max_player_level") uint maxPlayerLevel = isWotlk ? 80 : imported!"dmangos.clientversion".isTbc ? 70 : 60; // (2.4.3: 70; 3.3.5a: 80)
     /// `StartPlayerLevel`
     @JsonName("start_player_level") uint startPlayerLevel = 1;
     /// `GM.StartLevel`, for moderator accounts and up.
@@ -388,7 +391,7 @@ WorldConfig loadWorldConfig(string path)
     const json = parseJSON(readText(path));
     auto config = fromJson!WorldConfig(json);
     foreach (key; unknownKeys!WorldConfig(json))
-        imported!"dmangos.log".warning!"%s: '%s' is not a setting (misspelt?): ignored"(path, key);
+        warning!"%s: '%s' is not a setting (misspelt?): ignored"(path, key);
     config.validate();
     return config;
 }

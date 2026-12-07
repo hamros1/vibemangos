@@ -12,6 +12,7 @@ import dmangos.protocol.packet : Packet, ServerPacket;
 import dmangos.serialization;
 import dmangos.world.session.crypt : HeaderCrypt, serverHeaderLength;
 import dmangos.world.session.opcodes;
+import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.session.packets; // the other groups' types, while they move
 
 // ---------------------------------------------------------------------------
@@ -88,7 +89,7 @@ struct ClientWorldTeleport
 /// `MSG_MOVE_TELEPORT_ACK` from the client: it has arrived at a near teleport's destination.
 struct ClientTeleportAck
 {
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         @PackedGuid ulong guid; /// 3.3.5a: packed, as every mover's guid (`CGUnit_C::BuildMovementUpdate`)
     else
         ulong guid;
@@ -109,7 +110,7 @@ struct ServerSummonRequest
 struct ClientSummonResponse
 {
     ulong summoner;
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         ubyte agree = 1; /// 2.4.3: 0 declines (CMaNGOS-tbc and OregonCore `HandleSummonResponseOpcode`)
 }
 
@@ -117,7 +118,7 @@ struct ClientSummonResponse
 /// `SendTransferAborted`; none of these reasons has its extra byte).
 Packet transferAborted(TransferAbortReason reason, uint map)
 {
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         return Packet(Opcode.SMSG_TRANSFER_ABORTED, (cast(const(ubyte)[]) [map]) ~ cast(ubyte) reason);
     else
         return Packet(Opcode.SMSG_TRANSFER_ABORTED, [cast(ubyte) reason]);

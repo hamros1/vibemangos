@@ -2,6 +2,7 @@
 module dmangos.world.social.chatstyle;
 
 import std.format : format;
+import dmangos.clientversion : isTbc, isWotlk;
 
 /// The client’s chat color escape sequences.
 enum ChatColor : string
@@ -61,8 +62,8 @@ string playerChatLink(string name)
 
 /// An item's link: 1.12's `item:id:enchant:suffix:unique`; 2.4.3's with four gems after the enchantment; 3.3.5a's
 /// with the linker's level after them (warcraft.wiki.gg "ItemString").
-enum string itemLinkZeros = imported!"dmangos.clientversion".isWotlk ? ":0:0:0:0:0:0:0:0"
-    : imported!"dmangos.clientversion".isTbc ? ":0:0:0:0:0:0:0" : ":0:0:0";
+enum string itemLinkZeros = isWotlk ? ":0:0:0:0:0:0:0:0"
+    : isTbc ? ":0:0:0:0:0:0:0" : ":0:0:0";
 
 string itemChatLink(uint entry, string name, uint quality)
 {
@@ -84,6 +85,6 @@ unittest
     assert(playerChatLink("Jaina") == "|Hplayer:Jaina|h[Jaina]|h");
     assert(itemChatLink(117, "Tough Jerky", 0) == "|cff9d9d9d|Hitem:117" ~ itemLinkZeros ~ "|h[Tough Jerky]|h|r");
     assert(itemChatLink(117, "Tough Jerky", uint.max) == "|cffffffff|Hitem:117" ~ itemLinkZeros ~ "|h[Tough Jerky]|h|r");
-    static if (!imported!"dmangos.clientversion".isTbc)
+    static if (!isTbc)
         assert(itemChatLink(117, "x", 0) == "|cff9d9d9d|Hitem:117:0:0:0|h[x]|h|r");
 }

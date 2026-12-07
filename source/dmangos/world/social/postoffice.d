@@ -8,6 +8,11 @@ module dmangos.world.social.postoffice;
 import core.time : MonoTime;
 import dmangos.world.social.auctionhouse;
 import dmangos.world.data.database : MailRecord;
+import dmangos.clientversion : isTbc;
+import dmangos.protocol.auction : bidderNotification, ownerNotification;
+import dmangos.protocol.mail : receivedMail;
+import dmangos.world.data.database : MailItem;
+import dmangos.world.social.auctionbot : AuctionBot;
 
 /// See the module documentation.
 final class PostOffice
@@ -19,8 +24,8 @@ final class PostOffice
     private WorldEnvironment env;
     private IdSource ids;
     private GroupDirectory players;
-    static if (!imported!"dmangos.clientversion".isTbc)
-        private imported!"dmangos.world.social.auctionbot".AuctionBot auctionBot;
+    static if (!isTbc)
+        private AuctionBot auctionBot;
 
     /// The post: what it runs on (`env`), where mail ids come from (`ids`), and how a player on any node is told
     /// (`players`).
@@ -29,8 +34,8 @@ final class PostOffice
         this.env = env;
         this.ids = ids;
         this.players = players;
-        static if (!imported!"dmangos.clientversion".isTbc)
-            auctionBot = new imported!"dmangos.world.social.auctionbot".AuctionBot(env, ids, players, this);
+        static if (!isTbc)
+            auctionBot = new AuctionBot(env, ids, players, this);
     }
 
     /**
@@ -44,7 +49,7 @@ final class PostOffice
         mail = addressMail(mail, delay);
         env.worldDatabase.sendMail(mail);
         if (delay == 0)
-            players.deliverTo(mail.receiver, imported!"dmangos.protocol.mail".receivedMail());
+            players.deliverTo(mail.receiver, receivedMail());
     }
 
     private MailRecord addressMail(MailRecord mail, uint delay)
@@ -63,7 +68,7 @@ final class PostOffice
     void auctionMail(uint receiver, const ref AuctionRecord a, AuctionMail what, uint money, bool withItem,
         string body = null)
     {
-        static if (!imported!"dmangos.clientversion".isTbc)
+        static if (!isTbc)
             if (auctionBot.owns(receiver))
             {
                 // The bot's: server gold and stock nobody should collect. Its item goes; its gold is not made.
@@ -79,7 +84,7 @@ final class PostOffice
         }
         if (withItem && a.itemGuid)
         {
-            m.items = [imported!"dmangos.world.data.database".MailItem(a.itemGuid, a.itemEntry)];
+            m.items = [MailItem(a.itemGuid, a.itemEntry)];
             auto item = env.worldDatabase.looseItem(a.itemGuid);
             if (!item.isNull)
                 env.worldDatabase.saveLooseItem(item.get, receiver); // now the receiver's
@@ -122,10 +127,10 @@ final class PostOffice
 
         const house = auctionHouse(a.houseId);
         const cut = house is null ? 0 : a.cut(*house, env.settings.rateAuctionCut);
-        players.deliverTo(a.owner, imported!"dmangos.protocol.auction".ownerNotification(a, true));
+        players.deliverTo(a.owner, ownerNotification(a, true));
         auctionMail(a.owner, a, AuctionMail.successful, a.bid + a.deposit - cut, false,
             format!"%16x:%s:%s:%s:%s"(a.bidder, a.bid, a.buyout, a.deposit, cut));
-        players.deliverTo(a.bidder, imported!"dmangos.protocol.auction".bidderNotification(a, true));
+        players.deliverTo(a.bidder, bidderNotification(a, true));
         auctionMail(a.bidder, a, AuctionMail.won, 0, true, format!"%16x:%s:%s"(a.owner, a.bid, a.buyout));
     }
 
@@ -134,7 +139,7 @@ final class PostOffice
     {
         import dmangos.world.session.opcodes : Opcode;
 
-        players.deliverTo(a.owner, imported!"dmangos.protocol.auction".ownerNotification(a, false));
+        players.deliverTo(a.owner, ownerNotification(a, false));
         auctionMail(a.owner, a, AuctionMail.expired, 0, true);
     }
 
@@ -155,12 +160,12 @@ final class PostOffice
     package void outbidRefundCommitted(const ref AuctionRecord old)
     {
         announceOutbid(old);
-        players.deliverTo(old.bidder, imported!"dmangos.protocol.mail".receivedMail());
+        players.deliverTo(old.bidder, receivedMail());
     }
 
     private void announceOutbid(const ref AuctionRecord old)
     {
-        players.deliverTo(old.bidder, imported!"dmangos.protocol.auction".bidderNotification(old, false));
+        players.deliverTo(old.bidder, bidderNotification(old, false));
     }
 
     /// The auctions over are settled (here only on the coordinator, or alone).
@@ -198,7 +203,7 @@ final class PostOffice
             lastMailCheck = now;
             settleOldMail();
         }
-        static if (!imported!"dmangos.clientversion".isTbc)
+        static if (!isTbc)
             auctionBot.update(now);
     }
 

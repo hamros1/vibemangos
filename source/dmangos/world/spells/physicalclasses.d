@@ -7,6 +7,10 @@
  */
 module dmangos.world.spells.physicalclasses;
 
+import dmangos.clientversion : isTbc;
+import dmangos.world.core.worldenvironment : WorldEnvironment;
+import dmangos.world.spells.procs : Procs;
+
 /// Unbridled Wrath's and Mace Specialization's ranks (warrior and rogue): their tooltips give a flat chance on a
 /// hit ("a 40% chance", "a 6% chance"), which their spells' `ProcChance` has; not a rate a minute.
 static immutable uint[] flatChanceProcs = [12322, 12999, 13000, 13001, 13002, 12284, 12701, 12702, 12703, 12704,
@@ -27,10 +31,10 @@ final class PhysicalClasses
     import dmangos.bytes;
 
     private Character me;
-    private imported!"dmangos.world.core.worldenvironment".WorldEnvironment env;
+    private WorldEnvironment env;
 
     ///
-    this(Character me, imported!"dmangos.world.core.worldenvironment".WorldEnvironment env)
+    this(Character me, WorldEnvironment env)
     {
         this.me = me;
         this.env = env;
@@ -66,7 +70,7 @@ final class PhysicalClasses
      * theirs, `casts` then whether `c` is still cast. Improved Sap's "return to stealth mode": the highest Stealth
      * known, its cooldown over (its trigger, 14093, is no stealth).
      */
-    package bool procTrigger(Aura aura, ref imported!"dmangos.world.spells.procs".Procs.ProcCast c, out bool casts)
+    package bool procTrigger(Aura aura, ref Procs.ProcCast c, out bool casts)
     {
         import dmangos.scripting.api : EntityRef;
 
@@ -203,7 +207,7 @@ final class PhysicalClasses
                     kept = (aura.misc(k) - 830) * 50; // rage in tenths
         // 2.4.3: Tactical Mastery and Stance Mastery are passives of no script: the first effects of every warrior
         // spell known of their icon (139), together (CMaNGOS-tbc `HandleAuraModShapeshift`)
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
         {
             enum uint warriorFamily = 4, masteryIcon = 139;
             foreach (id; me.state.spells)

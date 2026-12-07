@@ -13,6 +13,7 @@ import dmangos.world.character.enchantments : EnchantmentBonus;
 import std.algorithm.comparison : max, min;
 import std.math : round;
 import std.traits : EnumMembers;
+import dmangos.clientversion : isTbc, isWotlk;
 
 public import dmangos.world.core.defines : Power, Stat;
 import dmangos.world.core.defines;
@@ -60,7 +61,7 @@ enum CombatRating : ubyte
 }
 
 /// ditto: how many (3.3.5a's 25; 2.4.3's 24, without armor penetration)
-enum uint combatRatings = imported!"dmangos.clientversion".isWotlk ? CombatRating.max + 1 : CombatRating.max;
+enum uint combatRatings = isWotlk ? CombatRating.max + 1 : CombatRating.max;
 
 /**
  * An item's (or an enchantment's) stat of `type` adds `value` to the ratings it is (2.4.3's types 12 to 37:
@@ -94,13 +95,13 @@ void addItemRating(ref int[combatRatings] ratings, uint type, int value) pure no
     case 31:
         ratings[hitMelee] += value;
         ratings[hitRanged] += value;
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             ratings[hitSpell] += value;
         break;
     case 32:
         ratings[critMelee] += value;
         ratings[critRanged] += value;
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             ratings[critSpell] += value;
         break;
     case 33: ratings[hitTakenMelee] += value; ratings[hitTakenRanged] += value; ratings[hitTakenSpell] += value; break;
@@ -108,12 +109,12 @@ void addItemRating(ref int[combatRatings] ratings, uint type, int value) pure no
     case 36:
         ratings[hasteMelee] += value;
         ratings[hasteRanged] += value;
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             ratings[hasteSpell] += value;
         break;
     case 37: ratings[expertise] += value; break;
     case 44: // 3.3.5a's armor penetration rating
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             ratings[armorPenetration] += value;
         break;
     default: break;
@@ -370,7 +371,7 @@ out (result; result.maxHealth >= 1, "a living character has at least one health 
  */
 float feralAttackPower(const ref StatInputs input) pure nothrow @nogc @safe
 {
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     {
         enum ubyte cat = 1, bear = 5, direBear = 8, moonkin = 31;
         if (input.classId != PlayerClass.druid
@@ -427,10 +428,10 @@ private float meleeAttackPower(ubyte classId, uint level, const float[5] s, ubyt
     case PlayerClass.hunter:
         return l * 2 + s[Stat.strength] + s[Stat.agility] - 20;
     case PlayerClass.shaman: // (3.3.5a: strength and agility, as a rogue's: the cores' estimate, TrinityCore)
-        return l * 2 + s[Stat.strength] * (imported!"dmangos.clientversion".isWotlk ? 1 : 2)
-            + (imported!"dmangos.clientversion".isWotlk ? s[Stat.agility] : 0) - 20;
+        return l * 2 + s[Stat.strength] * (isWotlk ? 1 : 2)
+            + (isWotlk ? s[Stat.agility] : 0) - 20;
     case 6: // 3.3.5a's Death Knight: a warrior's (the cores' estimate, TrinityCore)
-        return imported!"dmangos.clientversion".isWotlk ? l * 3 + s[Stat.strength] * 2 - 20 : 0;
+        return isWotlk ? l * 3 + s[Stat.strength] * 2 - 20 : 0;
     case PlayerClass.mage:
     case PlayerClass.priest:
     case PlayerClass.warlock:
@@ -447,7 +448,7 @@ private float rangedAttackPower(ubyte classId, uint level, const float[5] s) pur
     {
     case PlayerClass.hunter:
         // Patch 2.0.1: "1 Agility will now grant 1 Ranged Attack Power" (1.12: 2)
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             return l * 2 + s[Stat.agility] - 10;
         else
             return l * 2 + s[Stat.agility] * 2 - 10;
@@ -712,7 +713,7 @@ MeleeChances meleeChances(const ChanceInputs input) pure nothrow @nogc @safe
     static immutable float[12] tbcBaseDodge = [0, 0.75f, 0.652f, -5.45f, -0.59f, 3.183f, 1.14f, 1.67f, 3.4575f, 2.011f,
         0, -1.87f];
     static immutable float[12] critToDodge = [0, 1.1f, 1, 1.6f, 2, 1, 1, 1, 1, 1, 0, 1.7f];
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     {
         // 3.3.5a: 3.2.0's agility a percent (15% more), its own bases; bonus agility, the ratings and the defense
         // rating diminish (TrinityCore 3.3.5 `GetDodgeFromAgility`, `UpdateDodgePercentage`: the cores' estimate)
@@ -741,7 +742,7 @@ MeleeChances meleeChances(const ChanceInputs input) pure nothrow @nogc @safe
     if (input.canParry)
     {
         r.parry = 5 + input.auraParry;
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             r.parry += diminished(input.classId, input.parryFromRating + input.defenseFromRating * 0.04f, true)
                 - input.parryFromRating - input.defenseFromRating * 0.04f;
         r.parryShown = clampPct(r.parry + defense);
@@ -755,15 +756,15 @@ MeleeChances meleeChances(const ChanceInputs input) pure nothrow @nogc @safe
     // 2.4.3 PaperDollFrame.lua gives 0.05 per strength, also observed on the July 2008 Armory
     // (docs/research/rules-second-pass.md). Borodin's Feb 2007 Shield Mastery report describes
     // multiplying the combined shield, item and strength value. The DBC tooltip omits the order.
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         const strengthBlock = input.strength * 0.5f - 10;
-    else static if (imported!"dmangos.clientversion".isTbc)
+    else static if (isTbc)
         const strengthBlock = input.strength / 20;
     else
         const strengthBlock = input.strength / 20 - 1;
     // 1.12: the percent auras on the shield's own block alone, as before; whether they take the rest too is not
     // known (docs/research/rules-second-pass.md, 353)
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         const shield = (cast(float) input.shieldBlock + input.flatBlock + strengthBlock) * input.shieldBlockPercent;
     else
         const shield = input.shieldBlock * input.shieldBlockPercent + input.flatBlock + strengthBlock;

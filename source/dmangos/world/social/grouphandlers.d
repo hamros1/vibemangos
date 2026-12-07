@@ -9,6 +9,11 @@
 module dmangos.world.social.grouphandlers;
 
 import dmangos.protocol.group : ClientRaidReadyCheck, ClientRaidTargetUpdate;
+import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.protocol.group : ClientPartyAssignment, partyMemberStatsFull, raidReadyCheck, raidReadyCheckAnswer, raidReadyCheckFinished;
+import dmangos.protocol.login : raidDifficulty;
+import dmangos.protocol.packet : ClientWord, packet;
+import dmangos.world.core.worldenvironment : WorldEnvironment;
 
 /// See the module documentation.
 final class Grouping
@@ -24,12 +29,12 @@ final class Grouping
     private WorldContext context;
     private Groups groups;
     private PlayerDirectory players;
-    private imported!"dmangos.world.core.worldenvironment".WorldEnvironment env;
+    private WorldEnvironment env;
     private imported!"dmangos.world.instances.dungeons".Dungeons dungeons; /// the binds Raid Info lists
 
     ///
     this(Character me, WorldContext context, Groups groups, PlayerDirectory players,
-        imported!"dmangos.world.core.worldenvironment".WorldEnvironment env,
+        WorldEnvironment env,
         imported!"dmangos.world.instances.dungeons".Dungeons dungeons)
     {
         this.dungeons = dungeons;
@@ -127,7 +132,7 @@ package(dmangos.world):
     void handleMinimapPing(const ClientMinimapPing request)
     {
         if (auto group = groups.of(me.state.guid))
-            group.broadcast(imported!"dmangos.protocol.packet".packet(ServerMinimapPing(me.state.guid, request.x, request.y)),
+            group.broadcast(packet(ServerMinimapPing(me.state.guid, request.x, request.y)),
                 -1, me.state.guid);
     }
 
@@ -136,7 +141,7 @@ package(dmangos.world):
     {
         if (request.minimum > request.maximum || request.maximum > 10_000)
             return;
-        const result = imported!"dmangos.protocol.packet".packet(ServerRandomRoll(request.minimum, request.maximum,
+        const result = packet(ServerRandomRoll(request.minimum, request.maximum,
             uniform!"[]"(request.minimum, request.maximum), me.state.guid));
         if (auto group = groups.of(me.state.guid))
             group.broadcast(result);
@@ -181,11 +186,11 @@ package(dmangos.world):
         groupCommand(GroupOp.assistant, request.guid, null, null, request.flag != 0);
     }
 
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
     {
         /// 2.4.3: the leader or an assistant names the raid's main tank or main assist (or clears it).
         @Handles(Opcode.MSG_PARTY_ASSIGNMENT, WorldState.inWorld)
-        void handlePartyAssignment(const imported!"dmangos.protocol.group".ClientPartyAssignment request)
+        void handlePartyAssignment(const ClientPartyAssignment request)
         {
             groupCommand(GroupOp.partyAssignment, request.guid, null, null, request.assignment, request.apply);
         }
@@ -201,13 +206,13 @@ package(dmangos.world):
         if (request.state.isNull)
         {
             if (group.isLeader(me.state.guid) || group.isAssistant(me.state.guid))
-                group.broadcast(imported!"dmangos.protocol.group".raidReadyCheck(me.state.guid));
+                group.broadcast(raidReadyCheck(me.state.guid));
             return;
         }
         const state = request.state.get;
-        const answer = imported!"dmangos.protocol.group".raidReadyCheckAnswer(me.state.guid, state);
+        const answer = raidReadyCheckAnswer(me.state.guid, state);
         // 2.4.3 tells the whole group; 1.12 the leader
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             group.broadcast(answer);
         else
             context.deliverTo(group.leader, answer.opcode, answer.body_);
@@ -217,10 +222,10 @@ package(dmangos.world):
     @Handles(Opcode.MSG_RAID_READY_CHECK_FINISHED, WorldState.inWorld)
     void handleRaidReadyCheckFinished()
     {
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             if (auto group = groups.of(me.state.guid))
                 if (group.isLeader(me.state.guid) || group.isAssistant(me.state.guid))
-                    group.broadcast(imported!"dmangos.protocol.group".raidReadyCheckFinished());
+                    group.broadcast(raidReadyCheckFinished());
     }
 
     /// A member's stats; one another node simulates is asked for them there.
@@ -235,7 +240,7 @@ package(dmangos.world):
         if (member is null && context.cluster.requestMemberStats !is null)
             if (auto remote = players.remotePlayer(request.guid))
                 return context.cluster.requestMemberStats(remote.node, me.state.guid, request.guid);
-        me.deliver(imported!"dmangos.protocol.group".partyMemberStatsFull(request.guid,
+        me.deliver(partyMemberStatsFull(request.guid,
             member is null ? null : member.state, memberStatus(member)));
     }
 
@@ -244,7 +249,7 @@ package(dmangos.world):
      * dungeon, heroic only at level 70; a group's by its leader only, for the whole group (each member told).
      */
     @Handles(Opcode.MSG_SET_DUNGEON_DIFFICULTY, WorldState.inWorld)
-    void handleSetDungeonDifficulty(const imported!"dmangos.protocol.packet".ClientWord request)
+    void handleSetDungeonDifficulty(const ClientWord request)
     {
         enum uint difficulties = 2, heroicLevel = 70;
         const mode = request.value;
@@ -266,9 +271,9 @@ package(dmangos.world):
      * 3.3.5a: the raid difficulty chosen (0 ten players, 1 twenty-five, 2 and 3 their heroic): never inside a
      * dungeon; a group's by its leader only, for the whole group (TrinityCore 3.3.5 `HandleSetRaidDifficultyOpcode`).
      */
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     @Handles(Opcode.MSG_SET_RAID_DIFFICULTY, WorldState.inWorld)
-    void handleSetRaidDifficulty(const imported!"dmangos.protocol.packet".ClientWord request)
+    void handleSetRaidDifficulty(const ClientWord request)
     {
         enum uint difficulties = 4;
         const mode = request.value;
@@ -285,7 +290,7 @@ package(dmangos.world):
         else
         {
             env.worldDatabase.saveRaidDifficulty(cast(uint) me.state.guid, cast(ubyte) mode);
-            me.deliver(imported!"dmangos.protocol.login".raidDifficulty(mode, false));
+            me.deliver(raidDifficulty(mode, false));
         }
     }
 
@@ -315,7 +320,7 @@ package(dmangos.world):
 
     // 2.4.3's Looking For Group tool (`dmangos.world.social.lookingforgroup`). Each request goes to the group service,
     // which keeps the realm's list. (3.3.5a uses these numbers for its Dungeon Finder: not handled there.)
-    static if (imported!"dmangos.clientversion".isTbc && !imported!"dmangos.clientversion".isWotlk)
+    static if (isTbc && !isWotlk)
     {
         import dmangos.protocol.lfg : ClientLfgComment, ClientLfgQuery, ClientSetLookingForGroup,
             ClientSetLookingForMore;

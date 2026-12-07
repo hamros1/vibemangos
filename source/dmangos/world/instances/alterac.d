@@ -45,6 +45,8 @@ import dmangos.world.creatures.creature : Creature;
 import dmangos.world.character : Character;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.session.opcodes : ChatType;
+import dmangos.clientversion : isTbc;
+import dmangos.world.instances.battlegroundstate : BattlegroundState;
 
 /// The nodes (`AVNodeIds`): graveyards 0 to 6, towers 7 to 14.
 enum ubyte nodeFirstAid = 0, nodeStormpikeGrave = 1, nodeStoneheartGrave = 2, nodeSnowfall = 3,
@@ -76,7 +78,7 @@ enum uint soundNearLoss = 8456;
 
 /// How long an assault takes; Snowfall's first, from neutral: five minutes each in 1.12 (patch 2.3.0: "Towers and
 /// Graveyards in Alterac Valley are now captured in 4 minutes (down from 5)"; docs/FORMULAS.md "Battlegrounds").
-enum Duration captureTime = (imported!"dmangos.clientversion".isTbc ? 4 : 5).minutes,
+enum Duration captureTime = (isTbc ? 4 : 5).minutes,
     snowfallFirstCapture = captureTime;
 /// A mine's tick, and how long a side holds it.
 enum Duration mineHeld = 20.minutes;
@@ -263,7 +265,7 @@ final class AlteracRules : BattlegroundRules
     bool[2] nearLossTold;
     Duration[2] mineTickLeft;
 
-    override void transferState(ref imported!"dmangos.world.instances.battlegroundstate".BattlegroundState state)
+    override void transferState(ref BattlegroundState state)
     {
         state.transfer(nodes, mineOwner, mineHeldLeft, homeTowers, captainDead, scraps, upgrades, warcryLeft,
             offerings, processions, lordCalled, reinforcements, nearLossTold, mineTickLeft);
@@ -301,7 +303,7 @@ final class AlteracRules : BattlegroundRules
             copy.activeEvents[e] = 0;
         foreach (ubyte i; 0 .. 8)
             copy.activeEvents[cast(ubyte)(eventMarshals + i)] = 0;
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             foreach (side; 0 .. 2)
             {
                 reinforcements[side] = reinforcementsAtStart;
@@ -316,7 +318,7 @@ final class AlteracRules : BattlegroundRules
      */
     void reinforce(Battleground copy, ubyte side, int points)
     {
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
         {
             import std.algorithm : max;
 
@@ -514,7 +516,7 @@ final class AlteracRules : BattlegroundRules
 
     override Winner prematureWinner(Battleground copy)
     {
-        static if (imported!"dmangos.clientversion".isTbc) // 2.4.3: the side with more reinforcements
+        static if (isTbc) // 2.4.3: the side with more reinforcements
             if (reinforcements[0] != reinforcements[1])
                 return reinforcements[0] > reinforcements[1] ? Winner.alliance : Winner.horde;
         // No reinforcements to compare in 1.12: the towers each side still has.
@@ -873,7 +875,7 @@ unittest
     auto copy = context.battlegrounds.open(778, BattlegroundType.alteracValley);
     auto rules = cast(AlteracRules) copy.rules;
     assert(rules !is null);
-    enum tbc = imported!"dmangos.clientversion".isTbc;
+    enum tbc = isTbc;
     static if (tbc)
         assert(copy.worldStates[3127] == 600 && copy.worldStates[3128] == 600, "2.4.3: 600 reinforcements a side");
     else

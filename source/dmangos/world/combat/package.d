@@ -15,6 +15,7 @@ import std.random : Random, uniform;
 
 import dmangos.bytes : ByteWriter;
 import dmangos.world.objects.movement : Position;
+import dmangos.clientversion : isTbc;
 public import dmangos.world.character.stats : AttackType;
 
 /// Flags of a swing in `SMSG_ATTACKERSTATEUPDATE`.
@@ -198,7 +199,7 @@ struct Fighter
         meleeTakenFlat = auras.total(AuraType.modMeleeDamageTaken);
         weaponTaken = [auras.multiplier(AuraType.modMeleeDamageTakenPct), auras.multiplier(AuraType.modRangedDamageTakenPct)];
         // 2.4.3's `MOD_ATTACKER_MELEE_CRIT_DAMAGE` (203), `_RANGED_` (204): its attackers' crits do that percent more
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             attackerCritDamage = [auras.total(AuraType.modAttackerMeleeCritDamage),
                 auras.total(AuraType.modAttackerRangedCritDamage)];
     }
@@ -746,7 +747,7 @@ float glanceChance(const Fighter attacker, const Fighter victim, AttackType type
     const difference = cappedSkillGap(attacker, victim, type);
     // 2.4.3: a point of the gap a percent, not two (2.1.0's "far rarer": CMaNGOS-tbc
     // `CalculateEffectiveGlanceChance`)
-    enum int perPoint = imported!"dmangos.clientversion".isTbc ? 1 : 2;
+    enum int perPoint = isTbc ? 1 : 2;
     float chance;
     // 3.3.5a: 6% and 1.2% a point, at most 40% (24% against a boss: TrinityCore 3.3.5 `Unit::RollMeleeOutcomeAgainst`,
     // the cores' estimate)
@@ -754,7 +755,7 @@ float glanceChance(const Fighter attacker, const Fighter victim, AttackType type
         return clamp100(difference * 1.2f + 6 > 40 ? 40 : difference * 1.2f + 6);
     // A wand class's base is its level below 30; 2.x's from 30 the others' 10 (the cores' estimate: CMaNGOS-tbc
     // `CalculateEffectiveGlanceChance`), 1.12's 30.
-    enum int wandBaseFrom30 = imported!"dmangos.clientversion".isTbc ? 10 : 30;
+    enum int wandBaseFrom30 = isTbc ? 10 : 30;
     if (attacker.player && isWandUser(attacker.classId))
         chance = (level < 30 ? level : wandBaseFrom30) + difference * perPoint;
     else
@@ -794,7 +795,7 @@ float critChance(const Fighter attacker, const Fighter victim, AttackType type) 
 /// cap it at 25%). 1 in 1.12. 3.3.5a: 2.2 times, at most 33% (that patch).
 float resilienceCritFactor(float resilience) pure nothrow @nogc @safe
 {
-    enum isWotlk = imported!"dmangos.clientversion".isWotlk;
+    import dmangos.clientversion : isWotlk;
     enum float factor = isWotlk ? 2.2f : 2, most = isWotlk ? 0.33f : 0.30f;
     const cut = factor * resilience / 100;
     return 1 - (cut > most ? most : cut);
@@ -981,7 +982,7 @@ float armorReducedDamage(uint attackerLevel, uint armor, float damage) pure noth
 {
     // 2.4.3: a level above 59 counts four and a half more (CMaNGOS-tbc `CalcArmorReducedDamage`; the wiki's
     // A / (A + 467.5 L - 22167.5))
-    const float level = imported!"dmangos.clientversion".isTbc && attackerLevel > 59 ? attackerLevel + 4.5f * (attackerLevel - 59) : attackerLevel;
+    const float level = isTbc && attackerLevel > 59 ? attackerLevel + 4.5f * (attackerLevel - 59) : attackerLevel;
     float reduction = 0.1f * armor / (8.5f * level + 40);
     reduction = reduction / (1.0f + reduction);
     if (reduction < 0)
@@ -1013,7 +1014,7 @@ uint weaponDamage(const Fighter attacker, AttackType type, ref Random rng) @safe
 uint glanceAmount(const Fighter attacker, const Fighter victim, AttackType type, uint damage, ref Random rng) @safe
 {
     // 2.0.1: by the attacker's skill at most five a level, as the chance
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
         const difference = cappedSkillGap(attacker, victim, type);
     else
         const difference = int(defenseSkillValue(victim, attacker)) - int(weaponSkillValue(attacker, type, victim));
@@ -1148,7 +1149,7 @@ uint rageReward(uint level, uint damage, bool dealt, uint speedFactor = 0) pure 
 {
     const conversion = cast(float)(0.0091107836 * level * level + 3.225598133 * level) + 4.2652911f;
     float rage = damage / conversion * (dealt ? 7.5f : 2.5f);
-    if (imported!"dmangos.clientversion".isTbc && dealt)
+    if (isTbc && dealt)
         rage = (rage + speedFactor) / 2;
     return cast(uint)(rage * 10);
 }

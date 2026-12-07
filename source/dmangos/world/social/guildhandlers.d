@@ -12,6 +12,13 @@ import std.typecons : Flag, No, Yes;
 
 
 import dmangos.world.core.money : Copper;
+import dmangos.clientversion : isTbc;
+import dmangos.protocol.arena : ClientPetitionRename, ClientTurnInPetition, arenaCharterList, petitionRenamed;
+import dmangos.protocol.guild : guildCommandResult, guildDecline, guildInfo, guildInvite, guildQueryResponse, petitionDecline, petitionQueryResponse, petitionShowList, petitionShowSignatures, petitionSignResults, saveGuildEmblem, tabardVendorActivate, turnInPetitionResults;
+import dmangos.protocol.packet : Packet;
+import dmangos.world.data.database : PetitionRecord;
+import dmangos.world.objects.updatefields : PLAYER_FIELD_COINAGE;
+import dmangos.world.social.arenahandlers : ArenaTeaming;
 
 /// The guild charter item, its cost (copper), the display id of its petition, and the signatures it needs.
 enum uint guildCharter = 5863, guildCharterCost = 1000, charterDisplayId = 16161, petitionSignsNeeded = 9;
@@ -84,7 +91,7 @@ final class Guilding
     private ulong guildInviter;    // ... and who
 
     /// 2.4.3's arena teams, whose charters are handled here too (set once both parts exist).
-    package(dmangos.world) imported!"dmangos.world.social.arenahandlers".ArenaTeaming arena;
+    package(dmangos.world) ArenaTeaming arena;
 
     /// The guilds and arena teams as this node holds them now (inside a change: the change's).
     package(dmangos.world) @property Guilds mirror()
@@ -137,7 +144,7 @@ final class Guilding
 
     package(dmangos.world) void result(GuildCommand command, string text, GuildError error)
     {
-        me.deliver(imported!"dmangos.protocol.guild".guildCommandResult(command, text, error));
+        me.deliver(guildCommandResult(command, text, error));
     }
 
     /// The guild and rank fields others see, from the guild this player is in now.
@@ -157,7 +164,7 @@ final class Guilding
      * A packet to the guild: to the members online here
      * whose rank has `right` (0: everyone), and in a cluster to those on the other nodes.
      */
-    package(dmangos.world) void guildBroadcast(Guild g, const imported!"dmangos.protocol.packet".Packet packet, uint right = 0)
+    package(dmangos.world) void guildBroadcast(Guild g, const Packet packet, uint right = 0)
     {
         guildBroadcast(g, packet.opcode, packet.body_, right);
     }
@@ -220,7 +227,7 @@ final class Guilding
     void handleGuildQuery(const ClientGuildQuery request)
     {
         if (auto g = mirror.find(request.id))
-            me.deliver(imported!"dmangos.protocol.guild".guildQueryResponse(g.record));
+            me.deliver(guildQueryResponse(g.record));
         else
             result(GuildCommand.create, "", GuildError.notInGuild);
     }
@@ -234,7 +241,7 @@ final class Guilding
         if (g is null)
             return result(GuildCommand.create, "", GuildError.notInGuild);
         const created = SysTime.fromUnixTime(g.created);
-        me.deliver(imported!"dmangos.protocol.guild".guildInfo(g.name, cast(uint) created.day, cast(uint) created.month, cast(uint) created.year,
+        me.deliver(guildInfo(g.name, cast(uint) created.day, cast(uint) created.month, cast(uint) created.year,
             cast(uint) g.members.length, g.accountCount));
     }
 
@@ -246,7 +253,7 @@ final class Guilding
     }
 
     /// The guild roster as this player sees it (officers' notes only with the right).
-    private imported!"dmangos.protocol.packet".Packet rosterOf(Guild g)
+    private Packet rosterOf(Guild g)
     {
         import dmangos.protocol.guild : guildRoster, RosterMember;
         import dmangos.world.objects : HighGuid, makeGuid;
@@ -405,8 +412,8 @@ final class Guilding
         if (npc is null)
             return;
         if (sellsArenaCharters(npc))
-            return me.deliver(imported!"dmangos.protocol.arena".arenaCharterList(request.guid, charterDisplayId));
-        me.deliver(imported!"dmangos.protocol.guild".petitionShowList(request.guid, guildCharter, charterDisplayId, guildCharterCost,
+            return me.deliver(arenaCharterList(request.guid, charterDisplayId));
+        me.deliver(petitionShowList(request.guid, guildCharter, charterDisplayId, guildCharterCost,
             petitionSignsNeeded));
     }
 
@@ -416,7 +423,7 @@ final class Guilding
         import dmangos.world.creatures.npchandlers : NpcFlag;
         import dmangos.world.objects.updatefields : UNIT_NPC_FLAGS;
 
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             return !npc.npcValues.hasAnyFlag!UNIT_NPC_FLAGS(NpcFlag.tabardDesigner);
         else
             return false;
@@ -474,7 +481,7 @@ final class Guilding
     }
 
     /// The signatures a charter needs, and the arena team size its query names (0: a guild's).
-    private static uint signaturesFor(const ref imported!"dmangos.world.data.database".PetitionRecord p)
+    private static uint signaturesFor(const ref PetitionRecord p)
     {
         import dmangos.world.social.arenateam : isArenaType, signaturesNeeded;
 
@@ -483,7 +490,7 @@ final class Guilding
 
     /// The player renames a charter it holds (`MSG_PETITION_RENAME`): to a name not taken.
     @Handles(Opcode.MSG_PETITION_RENAME, WorldState.inWorld)
-    void handlePetitionRename(const imported!"dmangos.protocol.arena".ClientPetitionRename request)
+    void handlePetitionRename(const ClientPetitionRename request)
     {
         import dmangos.world.objects : lowGuid;
         import dmangos.world.social.arenateam : isArenaType;
@@ -503,11 +510,11 @@ final class Guilding
         if (!imported!"dmangos.world.core.names".isValidGuildName(request.name))
             return result(GuildCommand.create, request.name, GuildError.nameInvalid);
         env.worldDatabase.renamePetition(lowGuid(request.charter), request.name);
-        me.deliver(imported!"dmangos.protocol.arena".petitionRenamed(request.charter, request.name));
+        me.deliver(petitionRenamed(request.charter, request.name));
     }
 
     /// The signatures of a charter, to this player or (an offer) to another.
-    private imported!"dmangos.protocol.packet".Packet signaturesPacket(ulong charter, ulong owner,
+    private Packet signaturesPacket(ulong charter, ulong owner,
         const(uint)[] signers)
     {
         import dmangos.world.objects : HighGuid, lowGuid, makeGuid;
@@ -515,7 +522,7 @@ final class Guilding
         ulong[] guids;
         foreach (s; signers)
             guids ~= ids.playerGuid(s);
-        return imported!"dmangos.protocol.guild".petitionShowSignatures(charter, owner, cast(uint) lowGuid(charter), guids);
+        return petitionShowSignatures(charter, owner, cast(uint) lowGuid(charter), guids);
     }
 
     @Handles(Opcode.CMSG_PETITION_SHOW_SIGNATURES, WorldState.inWorld)
@@ -538,7 +545,7 @@ final class Guilding
         const p = env.worldDatabase.loadPetition(lowGuid(request.charter));
         if (p.isNull)
             return;
-        me.deliver(imported!"dmangos.protocol.guild".petitionQueryResponse(cast(uint) lowGuid(request.charter),
+        me.deliver(petitionQueryResponse(cast(uint) lowGuid(request.charter),
             ids.playerGuid(p.get.owner), p.get.name, signaturesFor(p.get), p.get.type == guildPetitionType ? 0
             : p.get.type));
     }
@@ -577,7 +584,7 @@ final class Guilding
         const already = env.worldDatabase.accountSignedPetition(me.account.id, lowGuid(request.guid));
         if (!already)
             env.worldDatabase.signPetition(p.get.owner, lowGuid(request.guid), me.state.lowGuid, me.account.id);
-        const signed = imported!"dmangos.protocol.guild".petitionSignResults(request.guid, me.state.guid,
+        const signed = petitionSignResults(request.guid, me.state.guid,
             already ? petitionSignAlreadySigned : petitionSignOk);
         me.deliver(signed);
         if (auto ownerSession = players.onlinePlayer(owner))
@@ -594,7 +601,7 @@ final class Guilding
         if (p.isNull)
             return;
         if (auto owner = players.onlinePlayer(ids.playerGuid(p.get.owner)))
-            owner.deliver(imported!"dmangos.protocol.guild".petitionDecline(me.state.guid));
+            owner.deliver(petitionDecline(me.state.guid));
     }
 
     /// The charter shown to another player, to sign.
@@ -628,13 +635,13 @@ final class Guilding
 
     /// The charter turned in: with its nine signatures, the charter becomes the guild.
     @Handles(Opcode.CMSG_TURN_IN_PETITION, WorldState.inWorld)
-    void handleTurnInPetition(const imported!"dmangos.protocol.arena".ClientTurnInPetition turnIn)
+    void handleTurnInPetition(const ClientTurnInPetition turnIn)
     {
         import dmangos.world.objects : lowGuid;
 
         void turnResult(uint result)
         {
-            me.deliver(imported!"dmangos.protocol.guild".turnInPetitionResults(result));
+            me.deliver(turnInPetitionResults(result));
         }
 
         const request = ClientGuid(turnIn.charter);
@@ -730,7 +737,7 @@ final class Guilding
             return;
         invited = guild;
         guildInviter = inviter;
-        me.deliver(imported!"dmangos.protocol.guild".guildInvite(inviterName, guildName));
+        me.deliver(guildInvite(inviterName, guildName));
     }
 
     /// The invited player accepts: in at the lowest rank; everyone hears of it.
@@ -754,7 +761,7 @@ final class Guilding
     {
         if (invited)
         {
-            const declined = imported!"dmangos.protocol.guild".guildDecline(me.state.name);
+            const declined = guildDecline(me.state.name);
             if (auto inviter = players.onlinePlayer(guildInviter))
                 inviter.deliver(declined);
             else if (auto remote = players.remotePlayer(guildInviter))
@@ -932,7 +939,7 @@ final class Guilding
             return;
         g.ranks[request.id].name = request.name;
         g.ranks[request.id].rights = request.id == GuildRank.master ? GuildRight.all : request.rights;
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             setRankBank(g, request);
         rankListChanged(g);
     }
@@ -977,7 +984,7 @@ final class Guilding
      */
     private void setRankBank(Guild g, const ClientGuildRank request)
     {
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
         {
             import dmangos.world.social.guildbank : bankFullRights, unlimited;
 
@@ -1002,8 +1009,8 @@ final class Guilding
     private void rankListChanged(Guild g)
     {
         env.worldDatabase.saveGuildRanks(g.id, g.ranks);
-        me.deliver(imported!"dmangos.protocol.guild".guildQueryResponse(g.record));
-        guildBroadcast(g, imported!"dmangos.protocol.guild".guildQueryResponse(g.record));
+        me.deliver(guildQueryResponse(g.record));
+        guildBroadcast(g, guildQueryResponse(g.record));
         guildChanged(g);
     }
 
@@ -1101,7 +1108,7 @@ final class Guilding
 
         if (me.npcs.interactable(request.guid, NpcFlag.tabardDesigner) is null)
             return;
-        me.deliver(imported!"dmangos.protocol.guild".tabardVendorActivate(request.guid));
+        me.deliver(tabardVendorActivate(request.guid));
     }
 
     /// A new guild emblem: the guild master's, at a tabard designer, for 10 gold.
@@ -1113,7 +1120,7 @@ final class Guilding
         enum uint success = 0, noGuild = 2, notMaster = 3, notEnoughMoney = 4, invalidVendor = 5;
         void emblemResult(uint result)
         {
-            me.deliver(imported!"dmangos.protocol.guild".saveGuildEmblem(result));
+            me.deliver(saveGuildEmblem(result));
         }
 
         const vendor = request.vendor;
@@ -1132,7 +1139,7 @@ final class Guilding
         g.emblem = emblem;
         env.worldDatabase.saveGuild(g.record);
         emblemResult(success);
-        me.deliver(imported!"dmangos.protocol.guild".guildQueryResponse(g.record));
+        me.deliver(guildQueryResponse(g.record));
         guildChanged(g);
     }
 
@@ -1321,7 +1328,7 @@ unittest
     varian.read();
     jaina.read();
     auto me = cast(PlayerState) varian.session.state;
-    me.values.set!(imported!"dmangos.world.objects.updatefields".PLAYER_FIELD_COINAGE)(5000u); // exactly this much
+    me.values.set!(PLAYER_FIELD_COINAGE)(5000u); // exactly this much
 
     bool got(TestClient* c, Opcode opcode, out const(ubyte)[] body_)
     {

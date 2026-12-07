@@ -5,6 +5,8 @@
  */
 module dmangos.world.tests.testclient;
 
+import dmangos.world.core.worldenvironment : WorldEnvironment;
+
 version (unittest):
 
 // What every session test speaks: importing this module is enough to write one.
@@ -37,7 +39,7 @@ import dmangos.world.character.player : CharacterData;
 /// An in-memory link for a test that moves one player from its home to another node.
 final class TestPlayerRelay : PlayerRelay
 {
-    private imported!"dmangos.world.core.worldenvironment".WorldEnvironment env; /// the world context's role (docs/ARCHITECTURE.md, "Dependencies")
+    private WorldEnvironment env; /// the world context's role (docs/ARCHITECTURE.md, "Dependencies")
     WorldContext home, owner;
     WorldSession remote;
 

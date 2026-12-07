@@ -7,6 +7,9 @@
 module dmangos.world.session.scripthost;
 
 import std.typecons : Flag, No, Yes;
+import dmangos.world.core.map : Map;
+import dmangos.world.spells.auras : Aura;
+import dmangos.world.spells.modifiers : SpellModOp;
 
 /// See the module documentation.
 final class ScriptHooks
@@ -114,7 +117,7 @@ final class ScriptHooks
      * A periodic trigger of a creature's aura on this player ticks: its spell's script, if it has one, runs the tick
      * here (Detonate Mana, Frost Blast); true if it did (`SpellContext.consume`), and the trigger's own spell is not cast.
      */
-    package(dmangos.world) bool creatureAuraTick(imported!"dmangos.world.spells.auras".Aura aura, size_t i)
+    package(dmangos.world) bool creatureAuraTick(Aura aura, size_t i)
     {
         import dmangos.scripting.api : AuraTicked;
 
@@ -272,7 +275,7 @@ final class ScriptHooks
         int hostAffectingAuraTotal(EntityRef who, ubyte auraType) { return scriptSpell is null ? 0 : this.outer.me.classRules.affectingAuraTotal(who, scriptSpell, auraType); }
         int hostSpellPower(EntityRef who) { return scriptSpell is null || who.guid != me.state.guid ? 0 : cast(int) me.spells.spellDamageBonus(scriptSpell, scriptSpell.casting.school); }
         // Spell scripts of items, quests and the world (`dmangos.world.spells.scriptactions`):
-        private imported!"dmangos.world.core.map".Map scriptWorld() { return me.map; }
+        private Map scriptWorld() { return me.map; }
         import dmangos.world.spells.scriptactions : SpellScriptActions;
         mixin SpellScriptActions;
         void hostKillCreditAt(EntityRef who, uint entry) { this.outer.hostKillCredit(who, entry); }
@@ -500,7 +503,7 @@ final class ScriptHooks
             if (health == 0)
                 return ActionResult.notAllowed;
             if (scriptSpell !is null) // less by its cost modifiers (28830: "Reduces health cost of your Life Tap")
-                amount = me.spells.spellMod(imported!"dmangos.world.spells.modifiers".SpellModOp.cost, scriptSpell, amount);
+                amount = me.spells.spellMod(SpellModOp.cost, scriptSpell, amount);
             me.state.values.setHealth(amount >= health ? 0 : health - amount);
             me.flushPlayerChanges();
             if (amount >= health)

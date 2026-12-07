@@ -12,6 +12,7 @@ import dmangos.world.character : Character;
 import dmangos.world.data.worlddata : WorldData;
 import dmangos.world.gm.call;
 import dmangos.world.gm.commands : Rest;
+import dmangos.clientversion : isTbc;
 
 /// The spells `.learn all` teaches each class (by class id).
 immutable uint[][] classSpells = [
@@ -224,7 +225,7 @@ void learnAllSpells(Character target)
 // -----------------------------------------------------------------------
 
 /// The skill cap of a profession and of a language: 2.4.3's 375 (Master), 1.12's 300.
-private enum uint skillCap = imported!"dmangos.clientversion".isTbc ? 375 : 300;
+private enum uint skillCap = isTbc ? 375 : 300;
 
 /// Skill line `skill` taught to `target` at `value` (its cap too), with every spell of it its race and class may
 /// have (`SkillLineAbility.dbc`); how many spells were new.

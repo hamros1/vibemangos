@@ -13,6 +13,8 @@ module dmangos.world.social.guild;
 import std.uni : toLower;
 
 import dmangos.world.data.database : GuildEventRecord, GuildMemberRecord, GuildRankRecord, GuildRecord;
+import dmangos.clientversion : isTbc;
+import dmangos.world.social.arenateam : ArenaTeams;
 
 /// The fewest and the most ranks a guild has.
 enum uint minRanks = 5, maxRanks = 10;
@@ -45,7 +47,7 @@ enum GuildRight : uint
     editOfficerNote = 0x8040,
     modifyInfo = 0x10040,
     /// (2.4.3's leaves out 0x20000, which there locks the bank's gold: CMaNGOS-tbc `GR_RIGHT_ALL`)
-    all = imported!"dmangos.clientversion".isTbc ? 0xDF1FF : 0xFF1FF,
+    all = isTbc ? 0xDF1FF : 0xFF1FF,
 }
 
 /// The guild command a `SMSG_GUILD_COMMAND_RESULT` answers.
@@ -213,12 +215,12 @@ final class Guild
 final class Guilds
 {
     /// 2.4.3's arena teams, kept and changed with the guilds (`dmangos.world.social.arenateam`).
-    imported!"dmangos.world.social.arenateam".ArenaTeams arenaTeams;
+    ArenaTeams arenaTeams;
 
     ///
     this()
     {
-        arenaTeams = new imported!"dmangos.world.social.arenateam".ArenaTeams;
+        arenaTeams = new ArenaTeams;
     }
 
     private Guild[uint] byId;

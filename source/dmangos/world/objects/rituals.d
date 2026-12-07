@@ -19,6 +19,10 @@
 module dmangos.world.objects.rituals;
 
 import std.typecons : Flag, No, Yes;
+import dmangos.clientversion : isTbc;
+import dmangos.world.core.map : MapObject;
+import dmangos.world.gm.admin : acceptGmSummonOffer;
+import dmangos.world.session : GatewayRecoveryCheckpoints;
 
 /// `MAX_PLAYER_SUMMON_DELAY`: how long a summons may be accepted, in seconds.
 enum uint summonAcceptSeconds = 2 * 60;
@@ -149,7 +153,7 @@ final class Rituals
         summonPoint = deserialize!PartySummon(reader);
     }
 
-    package(dmangos.world) void openPartySummonCheckpoint(scope const(imported!"dmangos.world.session".GatewayRecoveryCheckpoints)* checkpoints)
+    package(dmangos.world) void openPartySummonCheckpoint(scope const(GatewayRecoveryCheckpoints)* checkpoints)
     {
         import dmangos.log : warning;
         import dmangos.serialization : deserialize;
@@ -494,10 +498,10 @@ final class Rituals
         import dmangos.mysql : DatabaseException;
         import dmangos.world.core.defines : UnitFlags;
 
-        if (imported!"dmangos.world.gm.admin".acceptGmSummonOffer(me))
+        if (acceptGmSummonOffer(me))
             return;
         const summoner = response.summoner;
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             if (!response.agree)
                 return;
         if (!me.state.alive || me.melee.inCombat)
@@ -596,7 +600,7 @@ unittest
     GameObject portalHere()
     {
         GameObject found;
-        map.forEachObject((imported!"dmangos.world.core.map".MapObject o) {
+        map.forEachObject((MapObject o) {
             if (auto go = cast(GameObject) o)
                 if (go.template_.entry == portalEntry)
                     found = go;

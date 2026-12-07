@@ -36,6 +36,9 @@ import dmangos.scripting.api : Location, Waypoint;
 import dmangos.world.objects : HighGuid, makeGuid, temporaryCounterStart;
 import dmangos.world.character.quests : AreaSpell, QuestData, QuestPhaseState, QuestSpawnPhase;
 import dmangos.world.spells : SpellData;
+import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.world.combat : Immunities;
+import dmangos.world.data.clientdata : GameTables;
 
 /// 3.3.5a's reward of an achievement (`achievement_reward`): its title (`CharTitles.dbc`), by side, and its letter:
 /// an item from creature `sender` with its subject and text, or a `MailTemplate.dbc` letter.
@@ -213,7 +216,7 @@ private enum string[2][] itemDetailColumns = () {
         ["min_money_loot", "minMoneyLoot"], ["max_money_loot", "maxMoneyLoot"],
         ["material", "material"], ["sheath", "sheath"], ["block", "block"], ["item_set", "itemSet"],
         ["area", "area"], ["map", "map"], ["disenchant_id", "disenchantId"], ["extra_flags", "extraFlags"]];
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
     {
         columns ~= ["totem_category", "totemCategory"];
         foreach (i; 0 .. 3)
@@ -234,7 +237,7 @@ private enum itemDetailQuery = () {
 }();
 
 static assert(itemDetailColumns.length == 6 + 20 + 15 + 7 + 3 + 25 + 16
-    + (imported!"dmangos.clientversion".isTbc ? 11 : 0));
+    + (isTbc ? 11 : 0));
 
 /// A `skill_discovery` row: recipe `spell` found, by `chance` percent, crafting `requiredSpell` (0: any discovery craft
 /// of the recipe's skill line).
@@ -385,17 +388,17 @@ struct GameTele
 enum areaTriggerTeleportQuery = "SELECT area_trigger_id, IFNULL(name, ''), required_level, required_item, required_item_2, "
     ~ "required_quest_id, target_map, target_x, target_y, target_z, target_orientation, "
     ~ "IFNULL(failed_text, ''), condition_id, "
-    ~ (imported!"dmangos.clientversion".isTbc ? "required_item_heroic, required_item_heroic_2, required_quest_id_heroic" : "0, 0, 0")
+    ~ (isTbc ? "required_item_heroic, required_item_heroic_2, required_quest_id_heroic" : "0, 0, 0")
     ~ " FROM area_trigger_teleport";
 
 /// The columns of `GameTele`.
 enum gameTeleQuery = "SELECT x, y, z, orientation, map, name FROM teleport_location ORDER BY id";
 
 package enum creatureSpawnQuery = "SELECT id, def_id, map, x, y, z, orientation, "
-    ~ "respawn_min_seconds, wander_distance, movement_type, respawn_max_seconds, " ~ (imported!"dmangos.clientversion".isTbc ? "spawn_mask" : "1")
+    ~ "respawn_min_seconds, wander_distance, movement_type, respawn_max_seconds, " ~ (isTbc ? "spawn_mask" : "1")
     ~ " FROM creature_spawn";
 package enum gameObjectSpawnQuery = "SELECT id, def_id, map, x, y, z, orientation, "
-    ~ "rotation_0, rotation_1, rotation_2, rotation_3, respawn_min_seconds, " ~ (imported!"dmangos.clientversion".isTbc ? "spawn_mask" : "1")
+    ~ "rotation_0, rotation_1, rotation_2, rotation_3, respawn_min_seconds, " ~ (isTbc ? "spawn_mask" : "1")
     ~ " FROM gameobject_spawn";
 
 package GameObjectSpawn gameObjectSpawnFromRow(const ref Row row)
@@ -634,7 +637,7 @@ final class WorldData
     uint[10][] questXpTable;
 
     /// 2.4.3's game tables, from the client data (`ClientData.tables`): what the players' stats read.
-    imported!"dmangos.world.data.clientdata".GameTables gameTables;
+    GameTables gameTables;
     /// 2.4.3: TBC-DB's `spell_group_spell`, a spell's groups, and `spell_group`'s rule of each (1: one of the group
     /// on a unit; 2: one from each caster): what stacks (CMaNGOS-tbc `SpellMgr::LoadSpellGroups`).
     uint[][uint] spellGroups;
@@ -682,7 +685,7 @@ final class WorldData
     /// (CMaNGOS's `IsTargetValidForItemUse`: the Muisek vessels, the Exiles' charms).
     uint[2][][uint] itemRequiredTargets;
     /// `creature_immunities` set 0, by entry: what a creature is immune to as it is made (`Creature.immunitySet`).
-    imported!"dmangos.world.combat".Immunities[uint] creatureImmunities;
+    Immunities[uint] creatureImmunities;
     uint[3][uint] creatureEquipment;                /// `creature_equip_template`: item entries, by id
     CreatureClassStats[uint] creatureClassStats;    /// by `classStatsKey`
     NpcData npcs;                                   /// gossip, texts, trainers, vendors
@@ -891,15 +894,15 @@ final class WorldData
     {
         auto data = new WorldData;
         data.gameTables = client.tables;
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             data.loadSpellGroups(world);
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             data.questXpTable = questXpOf(client);
         return data;
     }
 
     /// 3.3.5a: the client's quest experience (`QuestXP.dbc`), by quest level and difficulty.
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     private static uint[10][] questXpOf(const ClientData client)
     {
         auto table = new uint[10][](client.questXp.idLimit);
@@ -912,7 +915,7 @@ final class WorldData
     /// Every stack holds 1 to 255; 3.3.5a's hold more (1,000 arrows), and TrinityCore's int.max means no limit.
     private static void checkStackable(ref ItemTemplate item)
     {
-        enum uint most = imported!"dmangos.clientversion".isWotlk ? int.max : 255;
+        enum uint most = isWotlk ? int.max : 255;
         if (item.stackable != 0 && item.stackable <= most)
             return;
         const fixed = item.stackable == 0 ? 1 : most;
@@ -967,7 +970,7 @@ final class WorldData
             data.creatureFamilies[row.get!uint(0)] = cast(ubyte) row.get!int(1);
         data.loadKillCredits(world);
         data.loadSpellClicks(world);
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             foreach (row; world.query!"SELECT id, heroic_entry FROM creature_def WHERE heroic_entry <> 0"())
                 data.heroicEntries[row.get!uint(0)] = row.get!uint(1);
         foreach (row; world.query!"SELECT name FROM reserved_name"())
@@ -989,7 +992,7 @@ final class WorldData
                 row.get!uint(4));
         data.loadGmSpawnLinks(world);
         data.loadSpawns(world, client, spawnSeed);
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             fromWotlkClient(data, client);
         data.loadPhases(world);
         data.loadSkillDiscoveries(world);
@@ -1192,7 +1195,7 @@ final class WorldData
     {
         foreach (row; world.query!("SELECT level, class, base_health_expansion_0, base_mana, base_damage_expansion_0, "
             ~ "base_melee_attack_power, base_ranged_attack_power, base_armor, "
-            ~ (imported!"dmangos.clientversion".isTbc ? "base_health_expansion_1, base_damage_expansion_1" : "0, 0")
+            ~ (isTbc ? "base_health_expansion_1, base_damage_expansion_1" : "0, 0")
             ~ " FROM creature_class_level_stats")())
             creatureClassStats[classStatsKey(row.get!uint(0), row.get!uint(1))] = CreatureClassStats(row.get!uint(2),
                 row.get!uint(3), row.get!float(4), row.get!float(5), row.get!float(6), row.get!float(7),
@@ -1372,7 +1375,7 @@ final class WorldData
             if (row.get!uint(5))
                 scriptTextSounds[row.get!int(0)] = row.get!uint(5);
         }
-        foreach (row; world.query!("SELECT map, " ~ (imported!"dmangos.clientversion".isTbc ? "-1, 0, 0" : "ghost_entrance_map, ghost_entrance_x, ghost_entrance_y")
+        foreach (row; world.query!("SELECT map, " ~ (isTbc ? "-1, 0, 0" : "ghost_entrance_map, ghost_entrance_x, ghost_entrance_y")
             ~ ", max_players, reset_delay, mount_allowed FROM instance_template")()) // (2.4.3's: from Map.dbc, below)
         {
             if (row.get!uint(6))
@@ -1380,7 +1383,7 @@ final class WorldData
             if (row.get!uint(5))
                 instanceResetDays[row.get!uint(0)] = row.get!uint(5);
             ghostEntrances[row.get!uint(0)] = GhostEntrance(row.get!int(1), row.get!float(2), row.get!float(3));
-            static if (imported!"dmangos.clientversion".isTbc) // 2.4.3's own `Map.dbc` has them (CMaNGOS-tbc's source)
+            static if (isTbc) // 2.4.3's own `Map.dbc` has them (CMaNGOS-tbc's source)
                 if (const entry = client.maps.lookup(row.get!uint(0)))
                     ghostEntrances[row.get!uint(0)] = GhostEntrance(entry.ghostMap, entry.ghostX, entry.ghostY);
             if (row.get!uint(4))
@@ -1632,7 +1635,7 @@ final class WorldData
         }
         // Walking or running to each point: 3.3.5a's world has it (migration 0004).
         foreach (row; world.query!("SELECT path_id, point, x, y, z, orientation, wait_ms, script_id"
-            ~ (imported!"dmangos.clientversion".isWotlk ? ", gait" : ", 0") ~ " FROM waypoint_path")())
+            ~ (isWotlk ? ", gait" : ", 0") ~ " FROM waypoint_path")())
         {
             auto n = node(row, 1);
             const gait = row.get!uint(8);
@@ -1786,7 +1789,7 @@ final class WorldData
             if (e.condition)
                 if (const condition = client.enchantmentConditions.lookup(e.condition))
                     enchantmentConditions[e.id] = *condition;
-            static if (imported!"dmangos.clientversion".isWotlk)
+            static if (isWotlk)
                 if (e.requiredSkill || e.requiredLevel)
                     enchantmentRequirements[e.id] = [e.requiredSkill, e.requiredSkillValue, e.requiredLevel];
         }
@@ -1851,7 +1854,7 @@ final class WorldData
     /// 3.3.5a's `quest_poi` and `quest_poi_point`: each quest's areas on the world map, with their outlines.
     void loadQuestPois(MySqlConnection world)
     {
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
         {
             foreach (row; world.query!("SELECT quest_id, id, objective_index, map_id, world_map_area_id, floor, "
                     ~ "priority, flags FROM quest_poi ORDER BY quest_id, id")())
@@ -1868,7 +1871,7 @@ final class WorldData
     /// 3.3.5a's `achievement_reward`.
     void loadAchievementRewards(MySqlConnection world)
     {
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             foreach (row; world.query!("SELECT achievement_id, title_alliance, title_horde, item_id, sender, subject, "
                     ~ "IFNULL(body, ''), mail_template_id FROM achievement_reward")())
                 achievementRewards[row.get!uint(0)] = AchievementReward([row.get!uint(1), row.get!uint(2)],
@@ -1890,8 +1893,8 @@ final class WorldData
         enum string[2][] tables = [["creature", "creature"], ["reference", "reference"], ["gameobject", "gameObject"],
             ["item", "item"], ["fishing", "fishing"], ["skinning", "skinning"], ["pickpocketing", "pickpocketing"],
             ["mail", "mail"], ["disenchant", "disenchant"]]
-            ~ (imported!"dmangos.clientversion".isTbc ? [["prospecting", "prospecting"]] : [])
-            ~ (imported!"dmangos.clientversion".isWotlk ? [["milling", "milling"], ["spell", "spell"]] : []);
+            ~ (isTbc ? [["prospecting", "prospecting"]] : [])
+            ~ (isWotlk ? [["milling", "milling"], ["spell", "spell"]] : []);
         static foreach (table; tables)
             foreach (row; world.query!("SELECT " ~ lootColumns ~ " FROM loot WHERE source = '" ~ table[0] ~ "'")())
                 __traits(getMember, loot, table[1]).add(row.get!uint(0), lootRow(row.get!uint(1), row.get!float(2),
@@ -1907,7 +1910,7 @@ final class WorldData
                 spellTargets[row.id] = SpellTarget(row.map, Position(row.x, row.y, row.z, row.orientation));
         foreach (row; world.query!"SELECT area_trigger_id FROM area_trigger_tavern"())
             taverns[row.get!uint(0)] = true;
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
         {
             // 2.4.3: the client's Spell.dbc says it (`FacingCasterFlags`), as `spell_facing` copies it for 1.12.
             import std.file : read;
@@ -2199,8 +2202,8 @@ private enum itemTemplateQuery = "SELECT id, class, subclass, display_id, flags,
     ~ "stackable, container_slots, spell_charges_1, spell_charges_2, spell_charges_3, spell_charges_4, "
     ~ "spell_charges_5, spell_category_1, spell_category_2, spell_category_3, spell_category_4, spell_category_5, "
     ~ "bonding, random_property, max_durability, bag_family, duration, "
-    ~ (imported!"dmangos.clientversion".isTbc ? "random_suffix" : "0")
-    ~ (imported!"dmangos.clientversion".isWotlk
+    ~ (isTbc ? "random_suffix" : "0")
+    ~ (isWotlk
         ? ", flags_2, scaling_stat_distribution, scaling_stat_value, item_limit_category, holiday_id" : ", 0, 0, 0, 0, 0")
     ~ " FROM item_def";
 

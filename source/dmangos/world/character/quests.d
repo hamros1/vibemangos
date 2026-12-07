@@ -8,8 +8,10 @@
  */
 module dmangos.world.character.quests;
 
-private enum isTbc = imported!"dmangos.clientversion".isTbc;
-private enum isWotlk = imported!"dmangos.clientversion".isWotlk;
+import dmangos.clientversion : isTbc;
+import dmangos.clientversion : isWotlk;
+import dmangos.mysql : MySqlConnection;
+import dmangos.world.objects.updatefields : PLAYER_QUEST_LOG_1_1;
 
 /// Quests a quest log holds (2.4.3: 25, CMaNGOS-tbc `MAX_QUEST_LOG_SIZE`).
 enum uint maxQuestLogSize = isTbc ? 25 : 20;
@@ -42,7 +44,7 @@ uint questCounterShift(size_t i) pure nothrow @nogc @safe
 /// The update field of `slot`'s word `word` (`questSlotQuest`, ...).
 uint questLogField(uint slot, uint word) pure nothrow @nogc @safe
 {
-    return imported!"dmangos.world.objects.updatefields".PLAYER_QUEST_LOG_1_1 + questLogStride * slot + word;
+    return PLAYER_QUEST_LOG_1_1 + questLogStride * slot + word;
 }
 
 /// A quest's objectives, reward choices, rewards and reputation rewards, at most.
@@ -125,10 +127,10 @@ enum DialogStatus : ubyte
     chat = 2,
     incomplete = 3,
     rewardRep = 4,
-    availableRep = imported!"dmangos.clientversion".isTbc ? 5 : 4, /// 2.4.3's daily's blue "!" (1.12: none, as `rewardRep`)
-    available = imported!"dmangos.clientversion".isTbc ? 6 : 5,
-    rewardOld = imported!"dmangos.clientversion".isTbc ? 7 : 6, /// the yellow "?" without the minimap's dot
-    reward2 = imported!"dmangos.clientversion".isTbc ? 8 : 7,   /// the yellow "?" with it
+    availableRep = isTbc ? 5 : 4, /// 2.4.3's daily's blue "!" (1.12: none, as `rewardRep`)
+    available = isTbc ? 6 : 5,
+    rewardOld = isTbc ? 7 : 6, /// the yellow "?" without the minimap's dot
+    reward2 = isTbc ? 8 : 7,   /// the yellow "?" with it
 }
 
 /// Bits of the `QuestFlags` column.
@@ -293,7 +295,7 @@ struct Quest
     /// 3.3.5a: whether it is a weekly quest (`QUEST_FLAGS_WEEKLY`): once a week (`weeklyWeek`).
     @property bool weekly() const pure nothrow @nogc @safe
     {
-        return imported!"dmangos.clientversion".isWotlk && (questFlags & questFlagWeekly) != 0;
+        return isWotlk && (questFlags & questFlagWeekly) != 0;
     }
 
     /// It asks for items.
@@ -384,7 +386,7 @@ uint questXp(const ref Quest quest, uint playerLevel, const(uint[10])[] questXpT
 {
     import std.math : round;
 
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         if (quest.rewXpDifficulty)
         {
             const level = quest.levelFor(playerLevel);
@@ -397,7 +399,7 @@ uint questXp(const ref Quest quest, uint playerLevel, const(uint[10])[] questXpT
     // 2.4.3: a quest above 60 is worth less of its money at the cap: 1.2, 2.4, 3.6, 4.8, and 6.0 from 65
     // (CMaNGOS-tbc `Quest::XPValue`)
     static immutable double[5] outlandDivisors = [1.2, 2.4, 3.6, 4.8, 6.0];
-    const divisor = imported!"dmangos.clientversion".isTbc && qLevel > 60 ? outlandDivisors[qLevel >= 65 ? 4 : qLevel - 61] : 0.6;
+    const divisor = isTbc && qLevel > 60 ? outlandDivisors[qLevel >= 65 ? 4 : qLevel - 61] : 0.6;
     const full = round(quest.rewMoneyMaxLevel / divisor);
     if (playerLevel <= qLevel + 5)
         return cast(uint) full;
@@ -446,7 +448,7 @@ final class QuestData
     uint[][int] exclusiveGroups;   /// `ExclusiveGroup` -> its quests
 
     /// Loads a complete quest catalog before it replaces the version workers currently use.
-    static QuestData load(imported!"dmangos.mysql".MySqlConnection world)
+    static QuestData load(MySqlConnection world)
     {
         auto data = new QuestData;
         foreach (row; world.queryAs!(QuestRow, questQuery)())
@@ -534,10 +536,10 @@ enum questQuery = "SELECT id, method, zone_or_sort, min_level, max_level, quest_
     ~ "offer_reward_emote_delay_4, reward_reputation_faction_1, reward_reputation_faction_2, reward_reputation_faction_3, reward_reputation_faction_4, reward_reputation_faction_5, "
     ~ "reward_reputation_value_1, reward_reputation_value_2, reward_reputation_value_3, reward_reputation_value_4, reward_reputation_value_5, required_min_reputation_faction, "
     ~ "required_min_reputation_value, required_max_reputation_faction, required_max_reputation_value, start_script, complete_script, reward_mail_template_id, reward_mail_delay_seconds"
-    ~ (imported!"dmangos.clientversion".isTbc ? ", char_title_id" : ", 0")
-    ~ (imported!"dmangos.clientversion".isWotlk ? ", reward_xp_difficulty" : ", 0")
-    ~ (imported!"dmangos.clientversion".isTbc ? ", reward_honorable_kills, suggested_players" : ", 0, 0")
-    ~ (imported!"dmangos.clientversion".isWotlk ? ", reward_talents" : ", 0") ~ " FROM quest";
+    ~ (isTbc ? ", char_title_id" : ", 0")
+    ~ (isWotlk ? ", reward_xp_difficulty" : ", 0")
+    ~ (isTbc ? ", reward_honorable_kills, suggested_players" : ", 0, 0")
+    ~ (isWotlk ? ", reward_talents" : ", 0") ~ " FROM quest";
 
 /// One row of `questQuery`.
 struct QuestRow

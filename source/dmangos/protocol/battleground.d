@@ -13,8 +13,9 @@ import dmangos.world.instances.bgqueue : battlegroundMaps, BattlegroundStatus, B
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.instances.bgqueue : battlegroundWireId;
 
-private enum isTbc = imported!"dmangos.clientversion".isTbc;
-private enum isWotlk = imported!"dmangos.clientversion".isWotlk;
+import dmangos.clientversion : isTbc;
+import dmangos.clientversion : isWotlk;
+import dmangos.world.objects : UpdateValues;
 
 /**
  * `SMSG_BATTLEFIELD_STATUS`: queue slot `slot`'s state. `time1` and `time2`: waiting, the average wait and the time
@@ -280,13 +281,13 @@ unittest
 }
 
 /// `MSG_INSPECT_HONOR_STATS`: player `guid`'s honor, from its fields `v`, and its highest rank's `visualRank`.
-Packet inspectHonorStats(ulong guid, const ref imported!"dmangos.world.objects".UpdateValues v, ubyte visualRank)
+Packet inspectHonorStats(ulong guid, const ref UpdateValues v, ubyte visualRank)
 {
     import dmangos.world.objects.updatefields;
 
     ByteWriter w;
     w.put(guid);
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
     {
         // 2.4.3: the highest rank, today's and yesterday's kills, honor, and the lifetime's kills (CMaNGOS-tbc).
         w.put(visualRank);

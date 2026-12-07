@@ -15,6 +15,7 @@
 module dmangos.world.character.achievements;
 
 import dmangos.world.data.clientdata : AchievementCriteriaEntry, AchievementEntry, ClientData;
+import dmangos.clientversion : isWotlk;
 
 /// The criteria types tracked (the client's data's descriptions; see the module documentation).
 enum CriteriaType : uint
@@ -127,7 +128,7 @@ final class Achievements
     import dmangos.world.core.worldenvironment : WorldEnvironment;
 
     private WorldEnvironment env;
-    private static AchievementIndex[const(imported!"dmangos.world.data.clientdata".ClientData)] indexes;
+    private static AchievementIndex[const(ClientData)] indexes;
     private PlayerState delegate() playerOf;
     private void delegate(Packet) toSelf, toWatchers;
     private void delegate(uint) rewarded; // an achievement's reward given
@@ -159,7 +160,7 @@ final class Achievements
     }
 
     /// The index of `data`: one for each set of client data (per thread), so two worlds' data never share one.
-    private static AchievementIndex indexFor(const(imported!"dmangos.world.data.clientdata".ClientData) data)
+    private static AchievementIndex indexFor(const(ClientData) data)
     {
         if (auto found = data in indexes)
             return *found;
@@ -370,7 +371,7 @@ final class Achievements
             skillLineSpells[c.asset] = n;
             return n;
         case CriteriaType.honorableKills:
-            static if (imported!"dmangos.clientversion".isWotlk)
+            static if (isWotlk)
             {
                 import dmangos.world.objects.updatefields : PLAYER_FIELD_LIFETIME_HONORABLE_KILLS;
 

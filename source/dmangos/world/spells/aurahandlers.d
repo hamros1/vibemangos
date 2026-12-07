@@ -21,6 +21,21 @@ import std.typecons : Flag, No, Yes;
 
 
 import dmangos.world.spells.ids;
+import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.protocol.movement : MoveOrder;
+import dmangos.protocol.packet : Packet;
+import dmangos.protocol.spell : extraAuraInfo, spellModifier, updateAuraDuration;
+import dmangos.protocol.worldstate : phaseShiftChange;
+import dmangos.world.character.quests : AreaSpell;
+import dmangos.world.combat : resilienceReduced;
+import dmangos.world.combat.unit : SwingRetaliationReply, UnitKind;
+import dmangos.world.creatures.ai : assistThreat;
+import dmangos.world.objects : isPlayerGuid;
+import dmangos.world.objects.dynobject : DynamicObject;
+import dmangos.world.objects.updatefields : shapeshiftFormByte, shapeshiftFormField;
+import dmangos.world.spells.auraapplication : leechTick, manaLeechTick, remoteLeechTick, remoteManaLeechTick, triggerWithValue;
+import dmangos.world.spells.diminishing : DiminishingReturns;
+import dmangos.world.spells.procs : ProcHit;
 
 /// Whether `spell` has an area aura for the whole raid (3.3.5a's `SPELL_EFFECT_APPLY_AREA_AURA_RAID`).
 bool raidAreaAura(const(imported!"dmangos.world.spells".SpellInfo)* spell)
@@ -130,7 +145,7 @@ package(dmangos.world):
 
         auto caster = Caster.of(me);
         applyAura(caster, spell, i, me.map.unit(target), effects);
-        static if (imported!"dmangos.clientversion".isTbc && !imported!"dmangos.clientversion".isWotlk)
+        static if (isTbc && !isWotlk)
             if (me.state !is null && target != me.state.guid)
                 sendExtraAuraInfo(spell, target);
     }
@@ -145,7 +160,7 @@ package(dmangos.world):
         const aura = set.find(spell.id, me.state.guid);
         if (aura is null || aura.slot == noSlot || aura.passive)
             return;
-        me.deliver(imported!"dmangos.protocol.spell".extraAuraInfo(target, aura.slot, spell.id, aura.maxDuration,
+        me.deliver(extraAuraInfo(target, aura.slot, spell.id, aura.maxDuration,
             aura.duration));
     }
 
@@ -443,8 +458,8 @@ package(dmangos.world):
      * it, and `hit` tells how (the spell, a crit, a dodge): its auras that proc on it do what they do
      * (`dmangos.world.spells.procs`, `runProcs`). A spell cast by a proc does not set off procs itself.
      */
-    package(dmangos.world) void procAuras(uint flags, UnitRef other, imported!"dmangos.world.spells.procs".ProcHit hit
-        = imported!"dmangos.world.spells.procs".ProcHit.init)
+    package(dmangos.world) void procAuras(uint flags, UnitRef other, ProcHit hit
+        = ProcHit.init)
     {
         if (me.state is null || !me.state.alive || inProc)
             return;
@@ -459,7 +474,7 @@ package(dmangos.world):
      * amount, in its spell's school (`SMSG_SPELLDAMAGESHIELD`).
      */
     package(dmangos.world) void damageShields(UnitRef attacker,
-        scope imported!"dmangos.world.combat.unit".SwingRetaliationReply reply = null)
+        scope SwingRetaliationReply reply = null)
     {
         import dmangos.bytes : ByteWriter;
         import dmangos.world.combat.unit : Blow, dealDamage;
@@ -493,7 +508,7 @@ package(dmangos.world):
         import dmangos.world.cluster.replication : Replica;
 
         auto found = me.map.findObject(channelled);
-        if (auto spot = cast(imported!"dmangos.world.objects.dynobject".DynamicObject) found)
+        if (auto spot = cast(DynamicObject) found)
         {
             auto at = SpellTargets(TargetFlags.destLocation);
             at.dest = [spot.position.x, spot.position.y, spot.position.z];
@@ -527,7 +542,7 @@ package(dmangos.world):
     private void setMountDisplay(uint display)
     {
         me.state.values.set!UNIT_FIELD_MOUNTDISPLAYID(display);
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
         {
             enum uint unitFlagMount = 0x08000000;
             const unitFlags = me.state.values.unitFlags;
@@ -611,7 +626,7 @@ package(dmangos.world):
     }
 
     /// This player's diminishing returns on crowd control in PvP (`dmangos.world.spells.diminishing`).
-    private imported!"dmangos.world.spells.diminishing".DiminishingReturns diminishing;
+    private DiminishingReturns diminishing;
 
     /**
      * How long a hostile aura of `spell` lasting `ms`, cast by a player or a player's pet or totem, lasts on this
@@ -635,7 +650,7 @@ package(dmangos.world):
         auraEffects(aura, false);
         if (aura.caster == me.state.guid)
             me.spells.cooldownEvent(aura.spell); // Presence of Mind's cooldown starts now
-        static if (imported!"dmangos.clientversion".isWotlk) // (still flying when the warning ran out: set down)
+        static if (isWotlk) // (still flying when the warning ran out: set down)
             if (expired && (aura.spell.id == restrictedFlightDalaran || aura.spell.id == restrictedFlightWintergrasp))
                 if (const down = env.worldData.spells.spell(parachute))
                 {
@@ -644,7 +659,7 @@ package(dmangos.world):
                     me.spells.castSpell(down, SpellTargets(TargetFlags.self, me.state.guid), true, 0);
                 }
         checkpointEncounterAura(aura);
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             if (expired)
                 bloom(aura);
         me.flushPlayerChanges();
@@ -690,7 +705,7 @@ package(dmangos.world):
      */
     private void takeForm(ubyte form)
     {
-        me.state.values.setByte!(imported!"dmangos.world.objects.updatefields".shapeshiftFormField)(imported!"dmangos.world.objects.updatefields".shapeshiftFormByte, form);
+        me.state.values.setByte!(shapeshiftFormField)(shapeshiftFormByte, form);
         me.state.formCreatureType = 0;
         if (form)
             if (const entry = env.clientData.spellShapeshiftForms.lookup(form))
@@ -713,10 +728,10 @@ package(dmangos.world):
     {
         if (aura.slot == noSlot || aura.passive)
             return;
-        static if (imported!"dmangos.clientversion".isWotlk) // with the aura itself
+        static if (isWotlk) // with the aura itself
             me.state.auras.writeSlot(aura, me.state.values);
         else
-            me.deliver(imported!"dmangos.protocol.spell".updateAuraDuration(aura.slot, cast(uint) aura.duration));
+            me.deliver(updateAuraDuration(aura.slot, cast(uint) aura.duration));
     }
 
     /**
@@ -991,9 +1006,9 @@ package(dmangos.world):
         const flags = me.state.values.unitFlags;
         me.state.values.set!UNIT_FIELD_FLAGS(stunned ? flags | UnitFlags.stunned : flags & ~UnitFlags.stunned);
         if (rooted)
-            me.gmActions.sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.root);
+            me.gmActions.sendMovementOrder(MoveOrder.root);
         else if (me.state.deathState != DeathState.corpse)
-            me.gmActions.sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.unroot);
+            me.gmActions.sendMovementOrder(MoveOrder.unroot);
     }
 
     // -----------------------------------------------------------------------
@@ -1019,7 +1034,7 @@ package(dmangos.world):
 
     private void sendSpellMod(AuraType type, uint bit, int op, int value)
     {
-        me.deliver(imported!"dmangos.protocol.spell".spellModifier(type == AuraType.addFlatModifier, cast(ubyte) bit,
+        me.deliver(spellModifier(type == AuraType.addFlatModifier, cast(ubyte) bit,
             cast(ubyte) op, value));
     }
 
@@ -1057,7 +1072,7 @@ package(dmangos.world):
     {
         // 2.4.3: out of where one may fly (through the Dark Portal, by a portal, into a battleground), flying ends: a
         // flying mount, Flight Form (CMaNGOS-tbc `UpdateAreaDependentAuras` drops what the place now refuses)
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             if (me.state !is null && !me.spells.flyingAllowedHere())
             {
                 Aura[] grounded;
@@ -1102,7 +1117,7 @@ package(dmangos.world):
     }
 
     /// Whether the rule `r` holds for the player: its quests' progress, race, gender, other aura and condition.
-    private bool holds(const ref imported!"dmangos.world.character.quests".AreaSpell r,
+    private bool holds(const ref AreaSpell r,
         scope bool delegate(uint) conditionMet)
     {
         import dmangos.world.character.quests : questPhaseState;
@@ -1120,7 +1135,7 @@ package(dmangos.world):
             return false;
         // 3.3.5a: Dalaran's and Wintergrasp's "Restricted Flight Area" only for one flying there (TrinityCore 3.3.5
         // `SpellArea::IsFitToRequirements`: the cores' estimate)
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             if (r.spell == restrictedFlightDalaran || r.spell == restrictedFlightWintergrasp)
             {
                 bool flying;
@@ -1153,9 +1168,9 @@ package(dmangos.world):
     /// 3.3.5a: tells the client the player's phases (`SMSG_PHASE_SHIFT_CHANGE`), if not the normal world's.
     package(dmangos.world) void sendPhases(bool evenIfNormal = true)
     {
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             if (evenIfNormal || me.state.phaseMask != 1)
-                me.deliver(imported!"dmangos.protocol.worldstate".phaseShiftChange(me.state.phaseMask));
+                me.deliver(phaseShiftChange(me.state.phaseMask));
     }
 
     package(dmangos.world) void sendAllSpellMods()
@@ -1398,7 +1413,7 @@ package(dmangos.world):
             }
     }
 
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         /// 3.3.5a: the player's growth auras (`MOD_SCALE`) that it may cancel go: a positive one, not passive, without
         /// "can't cancel" (the cores' estimate, TrinityCore 3.3.5 `HandleCancelGrowthAuraOpcode`).
         @Handles(Opcode.CMSG_CANCEL_GROWTH_AURA, WorldState.inWorld)
@@ -1420,7 +1435,7 @@ package(dmangos.world):
         uint damage = amount;
         if (aura.spell.casting.school == 0 && !aura.spell.isBleed)
             damage = cast(uint) armorReducedDamage(aura.casterLevel, me.state.fighter.armor, damage);
-        return imported!"dmangos.world.combat".resilienceReduced(damage, me.state.fighter, aura.spell.casting.dmgClass);
+        return resilienceReduced(damage, me.state.fighter, aura.spell.casting.dmgClass);
     }
 
     /// The auras' time passes: their ticks, then those that ended; drink's mana.
@@ -1468,7 +1483,7 @@ package(dmangos.world):
         auto drink = float(me.state.auras.totalByMisc(AuraType.modPowerRegen, Power.mana) + me.state.stats.manaPer5);
         // 2.4.3's `MOD_MANA_REGEN_FROM_STAT` (219: Dreamstate, Unrelenting Storm): a percent of a stat, as mana in 5 s
         // (CMaNGOS-tbc `UpdateManaRegen`)
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             foreach (aura; me.state.auras.list)
                 foreach (k; 0 .. 3)
                     if ((aura.effects & (1 << k)) && aura.type(k) == AuraType.modManaRegenFromStat && aura.misc(k) >= 0
@@ -1537,7 +1552,7 @@ package(dmangos.world):
             if (by.alive && by.ai !is null)
             {
                 auto caster = Caster.of(by, me.map, context);
-                imported!"dmangos.world.spells.auraapplication".triggerWithValue(caster, me.unit, aura, i, amount);
+                triggerWithValue(caster, me.unit, aura, i, amount);
             }
     }
 
@@ -1571,7 +1586,7 @@ package(dmangos.world):
         else if (type == AuraType.periodicTriggerSpellWithValue) // 3.3.5a: Mind Flay's, Hand of Salvation's
         {
             auto caster = Caster.of(by);
-            imported!"dmangos.world.spells.auraapplication".triggerWithValue(caster, me.unit, aura, i, amount);
+            triggerWithValue(caster, me.unit, aura, i, amount);
         }
         else
             return false;
@@ -1587,7 +1602,7 @@ package(dmangos.world):
     {
         import dmangos.world.core.defines : Stat;
 
-        if (!(imported!"dmangos.clientversion".isTbc && !imported!"dmangos.clientversion".isWotlk) || aura.spell.id != 34_074)
+        if (!(isTbc && !isWotlk) || aura.spell.id != 34_074)
             return;
 
         ref v = me.state.values;
@@ -1641,8 +1656,8 @@ package(dmangos.world):
                 return;
             if (aura.type(i) == AuraType.periodicManaLeech)
             {
-                if (aura.caster != me.state.guid && imported!"dmangos.world.objects".isPlayerGuid(aura.caster))
-                    return imported!"dmangos.world.spells.auraapplication".remoteManaLeechTick(context, me.unit, aura, i);
+                if (aura.caster != me.state.guid && isPlayerGuid(aura.caster))
+                    return remoteManaLeechTick(context, me.unit, aura, i);
                 // A creature's, here: the tick any caster's is (design audit A5).
                 if (auto drainer = cast(Creature) me.map.findObject(aura.caster))
                     if (drainer.alive && drainer.ai !is null)
@@ -1650,7 +1665,7 @@ package(dmangos.world):
                         import dmangos.world.spells.caster : Caster;
 
                         auto by = Caster.of(drainer, me.map, context);
-                        return imported!"dmangos.world.spells.auraapplication".manaLeechTick(by, me.unit, aura, i, amount);
+                        return manaLeechTick(by, me.unit, aura, i, amount);
                     }
                 return creatureManaLeechTick(aura, i, amount);
             }
@@ -1665,8 +1680,8 @@ package(dmangos.world):
             uint damage = creatureTickTaken(aura, amount);
             auto attacker = me.map.unit(aura.caster);
             if (aura.type(i) == AuraType.periodicLeech && !attacker
-                && imported!"dmangos.world.objects".isPlayerGuid(aura.caster))
-                return imported!"dmangos.world.spells.auraapplication".remoteLeechTick(context, me.unit, aura, i, damage);
+                && isPlayerGuid(aura.caster))
+                return remoteLeechTick(context, me.unit, aura, i, damage);
             if (aura.type(i) == AuraType.periodicLeech)
             {
                 // A creature's drain, the creature here: the tick any caster's is (combat, threat, its procs, the heal
@@ -1677,7 +1692,7 @@ package(dmangos.world):
                         import dmangos.world.spells.caster : Caster;
 
                         auto by = Caster.of(drainer, me.map, context);
-                        return imported!"dmangos.world.spells.auraapplication".leechTick(by, me.unit, aura, i, damage);
+                        return leechTick(by, me.unit, aura, i, damage);
                     }
             }
             const absorbed = absorbIncoming(aura.spell.casting.school, damage);
@@ -1686,7 +1701,7 @@ package(dmangos.world):
             if (aura.type(i) != AuraType.periodicLeech)
             {
                 periodicLog(me.state.guid, aura, i, damage, 0, absorbed);
-                if (!attacker && imported!"dmangos.world.objects".isPlayerGuid(aura.caster))
+                if (!attacker && isPlayerGuid(aura.caster))
                     return me.remoteSpells.dealRemotePeriodicDamage(me.unit, aura, damage, i);
                 return dealDamage(attacker, me.unit, damage, Blow.periodic());
             }
@@ -1712,7 +1727,7 @@ package(dmangos.world):
         }
         if (aura.type(i) == AuraType.periodicHeal) // what the healer's class rules do at its ticks
             if (auto healer = me.map.unit(aura.caster))
-                if (healer.kind == imported!"dmangos.world.combat.unit".UnitKind.player)
+                if (healer.kind == UnitKind.player)
                     healer.session.classRules.classHealed(aura.spell, me.unit);
         const health = v.health, maxHealth = v.maxHealth;
         if (health >= maxHealth)
@@ -1726,9 +1741,9 @@ package(dmangos.world):
                 import dmangos.world.spells.modifiers : SpellModOp;
 
                 int threat = health + healed > maxHealth ? maxHealth - health : healed;
-                if (healer.kind == imported!"dmangos.world.combat.unit".UnitKind.player) // less by the healer's talents
+                if (healer.kind == UnitKind.player) // less by the healer's talents
                     threat = healer.session.spells.spellMod(SpellModOp.threat, aura.spell, threat);
-                imported!"dmangos.world.creatures.ai".assistThreat(me.map, me.melee.threateners, healer, threat > 0 ? threat : 0,
+                assistThreat(me.map, me.melee.threateners, healer, threat > 0 ? threat : 0,
                     *aura.spell);
             }
     }
@@ -1773,7 +1788,7 @@ package(dmangos.world):
     }
 
     /// A log about `target` (this player or another unit) for everyone who sees it, and for this player.
-    package(dmangos.world) void tellAround(ulong target, const imported!"dmangos.protocol.packet".Packet packet)
+    package(dmangos.world) void tellAround(ulong target, const Packet packet)
     {
         tellAround(target, packet.opcode, packet.body_);
     }

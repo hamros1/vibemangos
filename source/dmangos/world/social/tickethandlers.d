@@ -4,6 +4,7 @@
 module dmangos.world.social.tickethandlers;
 
 import std.typecons : Flag, No, Yes;
+import dmangos.protocol.ticket : TicketAnswer, complainResult, ticketText;
 
 final class Tickets
 {
@@ -63,7 +64,7 @@ final class Tickets
         return false;
     }
 
-    private void ticketResult(imported!"dmangos.protocol.ticket".TicketAnswer answer, uint result)
+    private void ticketResult(TicketAnswer answer, uint result)
     {
         me.deliver(imported!"dmangos.protocol.ticket".ticketResult(answer, result));
     }
@@ -82,7 +83,7 @@ final class Tickets
             const spammer = request.read!ulong;
             info!"%s reports %s spam from guid %s"(me.state.name, kind == 0 ? "mail" : "chat", spammer);
         }
-        me.deliver(imported!"dmangos.protocol.ticket".complainResult());
+        me.deliver(complainResult());
     }
 
     /// 2.4.3: a game master survey's answers (`CMSG_GMSURVEY_SUBMIT`): taken, kept nowhere (as the cores).
@@ -117,7 +118,7 @@ final class Tickets
         t.id = env.worldDatabase.addTicket(t);
         if (!t.id)
             return;
-        ticketResult(imported!"dmangos.protocol.ticket".TicketAnswer.created, createSuccess);
+        ticketResult(TicketAnswer.created, createSuccess);
         ticketChannelSay(format!"GmTicket:1:%s:%s:%s"(t.id, t.level, t.name), Yes.toAll);
     }
 
@@ -129,9 +130,9 @@ final class Tickets
         enum uint updateSuccess = 4, updateError = 5;
         TicketRecord t;
         if (!openTicket(cast(uint) me.state.guid, t))
-            return ticketResult(imported!"dmangos.protocol.ticket".TicketAnswer.textUpdated, updateError);
+            return ticketResult(TicketAnswer.textUpdated, updateError);
         env.worldDatabase.updateTicketText(t.id, request.text, env.unixTime);
-        ticketResult(imported!"dmangos.protocol.ticket".TicketAnswer.textUpdated, updateSuccess);
+        ticketResult(TicketAnswer.textUpdated, updateSuccess);
         ticketChannelSay(format!"GmTicket:7:%s"(t.id), Yes.toAll);
     }
 
@@ -145,7 +146,7 @@ final class Tickets
         const had = openTicket(cast(uint) me.state.guid, t);
         if (had)
             env.worldDatabase.closeTicket(t.id);
-        ticketResult(imported!"dmangos.protocol.ticket".TicketAnswer.deleted, ticketDeleted);
+        ticketResult(TicketAnswer.deleted, ticketDeleted);
         if (had)
             ticketChannelSay(format!"GmTicket:6:%s"(t.id), Yes.toAll);
     }
@@ -157,16 +158,16 @@ final class Tickets
         enum uint hasText = 6, noTicket = 10;
         TicketRecord t;
         if (!openTicket(cast(uint) me.state.guid, t))
-            return ticketResult(imported!"dmangos.protocol.ticket".TicketAnswer.got, noTicket);
+            return ticketResult(TicketAnswer.got, noTicket);
         const days = (env.unixTime - t.created) / 86_400.0f;
-        me.deliver(imported!"dmangos.protocol.ticket".ticketText(hasText, cast(uint) t.id, t.text, days));
+        me.deliver(ticketText(hasText, cast(uint) t.id, t.text, days));
     }
 
     /// The client asks whether tickets are taken (`.gmTicket toggle`).
     @Handles(Opcode.CMSG_GMTICKET_SYSTEMSTATUS, WorldState.inWorld)
     void handleTicketSystemStatus()
     {
-        ticketResult(imported!"dmangos.protocol.ticket".TicketAnswer.systemStatus, ticketDesk.on ? 1 : 0);
+        ticketResult(TicketAnswer.systemStatus, ticketDesk.on ? 1 : 0);
     }
 
     /// The client reports a bug or makes a suggestion: kept in `bugreport`.

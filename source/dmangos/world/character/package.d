@@ -105,6 +105,41 @@ import dmangos.world.session.opcodes;
 import dmangos.world.session.packets;
 
 import dmangos.world.session : Handles, WorldSession, WorldState;
+import dmangos.auth.database : LoginDatabase;
+import dmangos.clientversion : isWotlk;
+import dmangos.cluster.services : ServiceHost;
+import dmangos.protocol.packet : Packet;
+import dmangos.protocol.worldstate : notification;
+import dmangos.scripting.registry : ScriptRuntime;
+import dmangos.world.character.achievements : Achievements;
+import dmangos.world.character.corpse : Corpse;
+import dmangos.world.character.inventory : Inventory;
+import dmangos.world.character.records : SavedRecords;
+import dmangos.world.character.spellbook : Spellbook;
+import dmangos.world.cluster.hooks : ClusterHooks;
+import dmangos.world.combat.unit : UnitKind;
+import dmangos.world.core.context : RemotePlayer;
+import dmangos.world.core.idsource : IdSource;
+import dmangos.world.core.map : MapDirectory, deliverBuilt;
+import dmangos.world.core.scriptworld : ScriptWorld;
+import dmangos.world.core.worldenvironment : WorldEnvironment;
+import dmangos.world.creatures.deaths : DeadCreatures;
+import dmangos.world.data.database : InstanceChestRecord, InstanceCorpseRecord, LootAwardKey, PickpocketRecord;
+import dmangos.world.events.gameevents : EventCalendar;
+import dmangos.world.events.scourge : InvasionFollower;
+import dmangos.world.events.worldpvp : WorldPvpFollower;
+import dmangos.world.gm.spawnediting : SpawnEditor;
+import dmangos.world.gm.state : GmState;
+import dmangos.world.gm.ticketdesk : TicketDesk;
+import dmangos.world.instances.battleground : Battlegrounds;
+import dmangos.world.instances.dungeons : Dungeons;
+import dmangos.world.instances.participant : BattlegroundParticipant;
+import dmangos.world.objects.ships : Ships;
+import dmangos.world.social.arenahandlers : ArenaTeaming;
+import dmangos.world.social.group : Groups;
+import dmangos.world.social.grouprelay : GroupRelay;
+import dmangos.world.social.guildbank : GuildBanking;
+import dmangos.world.spells.remotespells : RemoteSpells;
 
 
 /**
@@ -126,13 +161,13 @@ interface PlayerDirectory
     void heardFrom(ulong guid, ushort node);
 
     /// Where another node says a player it simulates is (by guid, or by name), or null.
-    const(imported!"dmangos.world.core.context".RemotePlayer)* remotePlayer(ulong guid);
+    const(RemotePlayer)* remotePlayer(ulong guid);
     /// ditto
-    const(imported!"dmangos.world.core.context".RemotePlayer)* remotePlayer(string name);
+    const(RemotePlayer)* remotePlayer(string name);
 }
 
 /// See the module documentation.
-final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.participant".BattlegroundParticipant
+final class Character : OnlinePlayer, Looter, BattlegroundParticipant
 {
     import dmangos.world.combat.unit : BlowKind;
     /// The connection its client talks through (here, or relaying to its home node).
@@ -158,7 +193,7 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
     Guardians guardians; /// guardians and companions summoned (`dmangos.world.creatures.guardians`)
     Homebind homebind; /// the inn the hearthstone returns to (`dmangos.world.character.homebind`)
     /// 3.3.5a's achievements earned and their criteria (`dmangos.world.character.achievements`)
-    imported!"dmangos.world.character.achievements".Achievements achievements;
+    Achievements achievements;
     Professions professions; /// professions' skills and recipes (`dmangos.world.character.professions`)
     Enchanting enchanting; /// enchantments put on items (`dmangos.world.character.enchanting`)
     Contacts contacts; /// friends and ignored players (`dmangos.world.social`)
@@ -179,8 +214,8 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
     Battlefield battlefield; /// battlemasters, queues, the battleground it is in and its scoreboard (`dmangos.world.instances.battleground`)
     ZonePvp zonePvp; /// outdoor PvP objectives: Silithyst, the towers and their world states (`dmangos.world.events.worldpvp`)
     Guilding guild; /// the guild: invites, ranks, the roster, the charter and the tabard (`dmangos.world.social.guildhandlers`)
-    imported!"dmangos.world.social.guildbank".GuildBanking guildBank; /// 2.4.3's guild bank (`dmangos.world.social.guildbank`)
-    imported!"dmangos.world.social.arenahandlers".ArenaTeaming arenaTeams; /// 2.4.3's arena teams (`dmangos.world.social.arenahandlers`)
+    GuildBanking guildBank; /// 2.4.3's guild bank (`dmangos.world.social.guildbank`)
+    ArenaTeaming arenaTeams; /// 2.4.3's arena teams (`dmangos.world.social.arenahandlers`)
     ObjectUse objects; /// using game objects: chests, doors, chairs, meeting stones, locks and their loot (`dmangos.world.objects.gameobjecthandlers`)
     Travel travel; /// teleports near and far, the far teleport's arrival, ships and the loading screen (`dmangos.world.character.teleport`)
     Melee melee; /// melee from the player's side: auto-attack, the swing timers, its blows and their outcome (`dmangos.world.combat.combathandlers`)
@@ -197,7 +232,7 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
     Honor honor; /// honor: kills, points, ranks and their days (`dmangos.world.combat.honor`)
     Bags bags; /// the player's bags: moving, splitting, destroying and wrapping items, the bank, buying, selling and repairs (`dmangos.world.character.itemhandlers`)
     Commands commands; /// GM chat commands: matching, checking and running them, their help (`dmangos.world.gm.commands`)
-    imported!"dmangos.world.character.spellbook".Spellbook spellbook; /// spells learned and forgotten, by trainers, talents, effects, scripts and GM commands alike
+    Spellbook spellbook; /// spells learned and forgotten, by trainers, talents, effects, scripts and GM commands alike
     GmActions gmActions; /// what GM commands do to the player who typed them or names: levels, skills, items, spells, saves, world texts (`dmangos.world.gm.actions`)
     GmTargets asGmTarget; /// the player as a GM command's target: kicked, banned, summoned, revived, renamed (`dmangos.world.gm.targets`)
     Chat chat; /// chat: messages, emotes, whispers, being away, the who list (`dmangos.world.social.chathandlers`)
@@ -255,32 +290,32 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
         WorldContext context;
         /// What the player runs on (docs/ARCHITECTURE.md, "Dependencies"): its handlers read the data, settings,
         /// time and database through it, not through the whole `context`.
-        imported!"dmangos.world.core.worldenvironment".WorldEnvironment env;
+        WorldEnvironment env;
         PlayerDirectory players; /// the players, here and on other nodes (the world context's role)
-        imported!"dmangos.world.core.map".MapDirectory maps; /// the maps of this node (the world context's role)
-        imported!"dmangos.world.core.idsource".IdSource ids; /// where its new ids come from (the world context's role)
-        imported!"dmangos.world.events.gameevents".EventCalendar calendar; /// the game events, for `.event` (the context's)
-        imported!"dmangos.world.gm.spawnediting".SpawnEditor spawnEditor; /// the spawn editor, for `.npc` (the context's)
-        imported!"dmangos.auth.database".LoginDatabase logins; /// the login database, for `.ban` (the context's)
-        imported!"dmangos.world.core.scriptworld".ScriptWorld scripting; /// the scripts' side of the world (ditto)
-        imported!"dmangos.world.cluster.hooks".ClusterHooks cluster; /// how it reaches other nodes (null hooks alone)
-        imported!"dmangos.world.gm.ticketdesk".TicketDesk ticketDesk; /// what the GM ticket system keeps
-        imported!"dmangos.world.social.group".Groups groups; /// the world context's, given at construction
-        imported!"dmangos.world.spells.remotespells".RemoteSpells remoteSpells; /// the world context's, given at construction
-        imported!"dmangos.world.instances.dungeons".Dungeons dungeons; /// the world context's, given at construction
-        imported!"dmangos.cluster.services".ServiceHost services; /// the world context's, given at construction
-        imported!"dmangos.world.objects.ships".Ships fleet; /// the world context's, given at construction
-        imported!"dmangos.world.instances.battleground".Battlegrounds battlegrounds; /// the world context's, given at construction
-        imported!"dmangos.world.creatures.deaths".DeadCreatures deadCreatures; /// the world context's, given at construction
-        imported!"dmangos.world.social.grouprelay".GroupRelay groupRelay; /// the world context's, given at construction
-        imported!"dmangos.scripting.registry".ScriptRuntime scripts; /// the world context's, given at construction
-        imported!"dmangos.world.events.worldpvp".WorldPvpFollower worldPvp; /// the world context's, given at construction
-        imported!"dmangos.world.events.scourge".InvasionFollower invasionHere; /// the world context's, given at construction
+        MapDirectory maps; /// the maps of this node (the world context's role)
+        IdSource ids; /// where its new ids come from (the world context's role)
+        EventCalendar calendar; /// the game events, for `.event` (the context's)
+        SpawnEditor spawnEditor; /// the spawn editor, for `.npc` (the context's)
+        LoginDatabase logins; /// the login database, for `.ban` (the context's)
+        ScriptWorld scripting; /// the scripts' side of the world (ditto)
+        ClusterHooks cluster; /// how it reaches other nodes (null hooks alone)
+        TicketDesk ticketDesk; /// what the GM ticket system keeps
+        Groups groups; /// the world context's, given at construction
+        RemoteSpells remoteSpells; /// the world context's, given at construction
+        Dungeons dungeons; /// the world context's, given at construction
+        ServiceHost services; /// the world context's, given at construction
+        Ships fleet; /// the world context's, given at construction
+        Battlegrounds battlegrounds; /// the world context's, given at construction
+        DeadCreatures deadCreatures; /// the world context's, given at construction
+        GroupRelay groupRelay; /// the world context's, given at construction
+        ScriptRuntime scripts; /// the world context's, given at construction
+        WorldPvpFollower worldPvp; /// the world context's, given at construction
+        InvasionFollower invasionHere; /// the world context's, given at construction
         MonoTime migratedAt;     // when the player last moved between nodes
         PlayerState playerState_;     // its state (`state`), while in the world
         MonoTime enteredWorld;
 
-        imported!"dmangos.world.gm.state".GmState gmState; // what its commands keep between one and the next
+        GmState gmState; // what its commands keep between one and the next
 
         // The update tick: the 20-second logout, regeneration, rest, saving.
         bool loggingOut;
@@ -335,9 +370,9 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
         trading = new Trading(this, context, context);
         talents = new Talents(this, context);
         reputations = new Reputations(this, context);
-        achievements = new imported!"dmangos.world.character.achievements".Achievements(env, () => state,
-            (imported!"dmangos.protocol.packet".Packet p) => deliver(p),
-            (imported!"dmangos.protocol.packet".Packet p) { if (map !is null) map.sendToWatchers(this, p, Yes.includeSelf); },
+        achievements = new Achievements(env, () => state,
+            (Packet p) => deliver(p),
+            (Packet p) { if (map !is null) map.sendToWatchers(this, p, Yes.includeSelf); },
             &achievementReward);
         auctioneer = new Auctioneer(this, context, context.postOffice, context, &ids.nextMailId);
         mailbox = new Mailbox(this, context, context.postOffice, &ids.nextMailId);
@@ -357,14 +392,14 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
         chat = new Chat(this, cluster, context, env, groups, players);
         asGmTarget = new GmTargets(this, cluster, context, players);
         gmActions = new GmActions(this, context, env, groups, talents);
-        spellbook = new imported!"dmangos.world.character.spellbook".Spellbook(this, () => state, env,
+        spellbook = new Spellbook(this, () => state, env,
             () => context.creationSettings, &context.nextItemGuid, () => flushPlayerChanges(),
             (uint spell) => npcs.isPrimaryProfessionFirstRank(spell));
         commands = new Commands(this, env);
         honor = new Honor(this, env, groups, players);
         guild = new Guilding(this, cluster, context, env, ids, players);
-        guildBank = new imported!"dmangos.world.social.guildbank".GuildBanking(env, guild, this);
-        arenaTeams = new imported!"dmangos.world.social.arenahandlers".ArenaTeaming(env, guild, cluster, ids, players,
+        guildBank = new GuildBanking(env, guild, this);
+        arenaTeams = new ArenaTeaming(env, guild, cluster, ids, players,
             this);
         guild.arena = arenaTeams;
         bags = new Bags(this, cluster, context, env, honor, guildBank);
@@ -462,7 +497,7 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
     }
 
     /// ditto, a packet of `dmangos.protocol`
-    void deliver(const imported!"dmangos.protocol.packet".Packet packet)
+    void deliver(const Packet packet)
     {
         deliver(packet.opcode, packet.body_);
     }
@@ -538,7 +573,7 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
     }
 
     /// The player's body while it is dead and released (`Death`); null otherwise.
-    package(dmangos.world) const(imported!"dmangos.world.character.corpse".Corpse) ownCorpse() const
+    package(dmangos.world) const(Corpse) ownCorpse() const
     {
         return death.corpse;
     }
@@ -616,7 +651,7 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
         }
         if (damage && state !is null && state.alive) // a cast under way pushed back, a channel cut short
             spells.damagedWhileCasting(blow.kind == BlowKind.periodic,
-                attacker.kind == imported!"dmangos.world.combat.unit".UnitKind.player && attacker.session is this);
+                attacker.kind == UnitKind.player && attacker.session is this);
         // A swing that landed: its damage shields strike back. Its auras may proc on it, and on a dodge, a parry or a
         // block (those that ask for one: `dmangos.world.spells.procs`).
         if (blow.kind == BlowKind.melee && attacker && state !is null && state.alive
@@ -679,7 +714,7 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
     }
 
     /// ditto
-    void tell(const imported!"dmangos.protocol.packet".Packet packet)
+    void tell(const Packet packet)
     {
         deliver(packet.opcode, packet.body_);
     }
@@ -959,7 +994,7 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
     /// item with its sender's subject and text, or a `MailTemplate.dbc` letter).
     private void achievementReward(uint achievement)
     {
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
         {
             import dmangos.world.character.inventory : Item;
             import dmangos.world.data.clientdata : Team;
@@ -1241,7 +1276,7 @@ private:
     }
 
     /// The character's inventory (its player's).
-    package(dmangos.world) @property imported!"dmangos.world.character.inventory".Inventory inventory()
+    package(dmangos.world) @property Inventory inventory()
     {
         return state.inventory;
     }
@@ -1252,10 +1287,10 @@ private:
      * the items gone.
      */
     package(dmangos.world) void flushInventory(Flag!"moneyChanged" moneyChanged = No.moneyChanged,
-        const imported!"dmangos.world.data.database".InstanceChestRecord chest = imported!"dmangos.world.data.database".InstanceChestRecord.init,
-        const imported!"dmangos.world.data.database".LootAwardKey award = imported!"dmangos.world.data.database".LootAwardKey.init, Flag!"alreadySaved" alreadySaved = No.alreadySaved,
-        const imported!"dmangos.world.data.database".InstanceCorpseRecord corpse = imported!"dmangos.world.data.database".InstanceCorpseRecord.init,
-        const imported!"dmangos.world.data.database".PickpocketRecord pocket = imported!"dmangos.world.data.database".PickpocketRecord.init)
+        const InstanceChestRecord chest = InstanceChestRecord.init,
+        const LootAwardKey award = LootAwardKey.init, Flag!"alreadySaved" alreadySaved = No.alreadySaved,
+        const InstanceCorpseRecord corpse = InstanceCorpseRecord.init,
+        const PickpocketRecord pocket = PickpocketRecord.init)
     {
         import dmangos.world.objects.updatefields : PLAYER_BYTES_2;
 
@@ -1322,7 +1357,7 @@ private:
             const packet = built[view];
             if (packet.body_.length)
             {
-                imported!"dmangos.world.core.map".deliverBuilt(watcher, packet);
+                deliverBuilt(watcher, packet);
                 if (const faction = context.groupViewerFaction(state.guid, state.values, watcher.state))
                     if (state.values.slotChanged(UNIT_FIELD_FACTIONTEMPLATE))
                         deliverUpdate(watcher, state.groupView(view, faction));
@@ -1360,7 +1395,7 @@ private:
     /// A message in the middle of the screen.
     package(dmangos.world) void sendNotification(string text)
     {
-        deliver(imported!"dmangos.protocol.worldstate".notification(text));
+        deliver(notification(text));
     }
 
 
@@ -1369,7 +1404,7 @@ private:
     // -----------------------------------------------------------------------
 
     mixin CharacterLogin;
-    mixin imported!"dmangos.world.character.records".SavedRecords;
+    mixin SavedRecords;
     mixin InWorldHandlers;
     package(dmangos.world) GmAccess gmAccess;
 

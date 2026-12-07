@@ -8,6 +8,7 @@ import dmangos.world.session.opcodes : ChatType, Language, Opcode;
 import dmangos.world.core.context : WorldContext;
 
 import dmangos.cluster.services : Call, Service, ServiceKind;
+import dmangos.protocol.worldstate : updateWorldState;
 
 enum uint invasionSaveId = 3; // character database world_state
 enum long eventWindow = 21 * 86400;
@@ -305,7 +306,7 @@ final class InvasionFollower
             if (field[1] != previous[i][1])
                 foreach (player; context.online.values)
                     if (player.state !is null)
-                        player.deliver(imported!"dmangos.protocol.worldstate".updateWorldState(field[0], field[1]));
+                        player.deliver(updateWorldState(field[0], field[1]));
     }
 }
 

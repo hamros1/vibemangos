@@ -35,6 +35,12 @@ import dmangos.world.objects.spline : MoveSpline, SplineFlags;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.objects;
 import dmangos.world.objects.updatefields;
+import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.protocol.movement : splineSpeed;
+import dmangos.world.combat.relations : mirrorPvpByte;
+import dmangos.world.objects : isPlayerGuid;
+
+import dmangos.world.spells.auraapplication : remotePeriodicCreatureTick;
 
 /// `creature_template.ExtraFlags` (CMaNGOS's own column, `CREATURE_EXTRA_FLAG_*`): the bits the server reads.
 enum CreatureExtraFlag : uint
@@ -154,20 +160,20 @@ struct CreatureTemplate
 
 /// The `creature_template` query that fills `CreatureTemplate`.
 enum creatureTemplateQuery = "SELECT id, name, IFNULL(subname, ''), min_level, max_level, "
-    ~ (imported!"dmangos.clientversion".isTbc ? "display_id_1, display_id_2, display_id_3, display_id_4, " // (TBC-DB's names)
+    ~ (isTbc ? "display_id_1, display_id_2, display_id_3, display_id_4, " // (TBC-DB's names)
         : "display_id_1, display_id_2, display_id_3, display_id_4, ")
     ~ "faction, scale, family, creature_type, inhabit_type, racial_leader, npc_flags, unit_flags, "
     ~ "dynamic_flags, extra_flags, creature_type_flags, speed_walk, speed_run, class, rank, health_multiplier, "
     ~ "power_multiplier, min_level_health, max_level_health, min_level_mana, max_level_mana, melee_attack_time_ms, "
     ~ "ranged_attack_time_ms, pet_spell_data_id, movement_type, gossip_menu_id, equipment_template_id, "
-    ~ (imported!"dmangos.clientversion".isTbc ? "0, " : "civilian, ") // (2.4.3's has no `Civilian`: none is)
+    ~ (isTbc ? "0, " : "civilian, ") // (2.4.3's has no `Civilian`: none is)
     ~ "trainer_type, trainer_spell, trainer_class, trainer_race, trainer_template_id, vendor_template_id, "
     ~ "damage_multiplier, damage_variance, armor_multiplier, min_melee_damage, max_melee_damage, min_ranged_damage, max_ranged_damage, "
     ~ "armor, melee_attack_power, ranged_attack_power, damage_school, detection, pursuit, leash, experience_multiplier, "
     ~ "loot_id, loot_min_copper, loot_max_copper, skinning_loot_id, pickpocket_loot_id, static_flags_1, call_for_help, "
     ~ "resistance_holy, resistance_fire, resistance_nature, resistance_frost, resistance_shadow, resistance_arcane, "
     ~ "spell_list, mechanic_immune_mask, school_immune_mask, regenerate_stats"
-    ~ (imported!"dmangos.clientversion".isTbc ? ", expansion" : ", 0") ~ ", icon_name FROM creature_def";
+    ~ (isTbc ? ", expansion" : ", 0") ~ ", icon_name FROM creature_def";
 
 /// When a summoned creature goes (`none`: not a summon).
 enum TempSpawnType : ubyte
@@ -412,12 +418,12 @@ struct VirtualItem
 /// How item `entry` shows in a creature's hand: from the server's items (`items`), else (3.3.5a) from the client's
 /// own `Item.dbc`. No display: nothing.
 VirtualItem virtualItemOf(Items)(uint entry, const ref Items items,
-    const imported!"dmangos.world.data.clientdata".ClientData client)
+    const ClientData client)
 {
     if (const item = entry in items)
         return VirtualItem(item.displayId, cast(ubyte) item.itemClass, cast(ubyte) item.subClass,
             cast(ubyte) item.details.material, item.inventoryType, cast(ubyte) item.details.sheath, entry);
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         if (client !is null)
             if (const row = client.itemDbc.lookup(entry))
                 return VirtualItem(row.display, cast(ubyte) row.itemClass, cast(ubyte) row.subClass,
@@ -626,7 +632,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         if (factionTemplate !is null && (factionTemplate.flags & 0x800))
         {
             values.addFlags!UNIT_FIELD_FLAGS(UnitFlags.pvp);
-            imported!"dmangos.world.combat.relations".mirrorPvpByte(values, 0);
+            mirrorPvpByte(values, 0);
         }
         templateEquipment = parts.equipment;
         if (parts.addon !is null)
@@ -659,7 +665,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     {
         // 3.3.5a's field is the item's entry: the client looks up the rest (TrinityCore's `SetVirtualItem`; the
         // decompilation's `m_unitVirtualItemSlotId`).
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
         {
             values.set!UNIT_VIRTUAL_ITEM_SLOT_ID(slot, item.display ? item.entry : 0);
             heldClass[slot] = item.display ? item.itemClass : 0;
@@ -670,7 +676,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         values.set!UNIT_VIRTUAL_ITEM_SLOT_DISPLAY(slot, item.display);
         // 2.4.3 moved the material up a byte (the item's `Unk0` before it, none here) and the inventory type to the
         // second word, before the sheath (CMaNGOS-tbc `Creature::SetVirtualItem`).
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
         {
             values.set!UNIT_VIRTUAL_ITEM_INFO(2 * slot, item.display ? item.itemClass | uint(item.subClass) << 8
                 | uint(item.material) << 24 : 0);
@@ -686,7 +692,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         }
     }
 
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
         private ubyte[3] heldClass; // 3.3.5a: the item class of what it holds (its field has the entry alone)
 
     /**
@@ -982,7 +988,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         if (factor != auraSpeedFactor && factor > 0)
         {
             // (2.4.3: its swim and flight speeds too: the cores' estimate, TrinityCore 3.3.5's `Unit::UpdateSpeed`)
-            static if (imported!"dmangos.clientversion".isTbc)
+            static if (isTbc)
                 static immutable types = [MoveType.walk, MoveType.run, MoveType.swim, MoveType.flight];
             else
                 static immutable types = [MoveType.walk, MoveType.run];
@@ -990,7 +996,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
                 speeds[type] = speeds[type] / auraSpeedFactor * factor;
             auraSpeedFactor = factor;
             foreach (type; types)
-                world.sendToObservers(guid, imported!"dmangos.protocol.movement".splineSpeed(type, guid, speeds[type]));
+                world.sendToObservers(guid, splineSpeed(type, guid, speeds[type]));
         }
         // Its attack times by its haste and slows (Thunder Clap, Chilled): the template's, scaled; its casts too.
         {
@@ -1118,7 +1124,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         if (auto displaced = auras.displacedBy(aura, values)) // another's that may not stay
             loseAura(displaced, map);
         auto applied = auras.apply(aura, values, isNew, presetStacks);
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             if (isNew && applied.has(AuraType.mirrorImage))
                 mirrorCaster(applied, map);
         if (isNew && (applied.has(AuraType.transform) || applied.has(AuraType.mirrorImage)))
@@ -1161,7 +1167,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         values.set!UNIT_FIELD_DISPLAYID(model > 0 ? cast(uint) model : values.get!UNIT_FIELD_NATIVEDISPLAYID);
     }
 
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     {
         /// The unit whose looks it wears (aura 247's caster: a mage's Mirror Image), 0 for none.
         ulong mirrored() const
@@ -1262,12 +1268,12 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
             selfTick(map, tick.aura, tick.effect); // what heals or gives it power, whoever cast it
             if (auto caster = map.unit(tick.aura.caster)) // (and its caster's rules: Improved Mend Pet)
                 caster.auraTick(this, tick.aura, tick.effect);
-            else if (imported!"dmangos.world.objects".isPlayerGuid(tick.aura.caster)
+            else if (isPlayerGuid(tick.aura.caster)
                 && tick.aura.type(tick.effect).among(AuraType.periodicDamage, AuraType.periodicLeech, AuraType.periodicManaLeech))
             {
                 auto victim = map.unitOf(this);
                 if (victim.map.world !is null) // its caster left this map: the tick is resolved for it
-                    imported!"dmangos.world.spells.auraapplication".remotePeriodicCreatureTick(victim.map.world, victim, tick.aura,
+                    remotePeriodicCreatureTick(victim.map.world, victim, tick.aura,
                         tick.effect);
             }
         }
@@ -1334,7 +1340,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         default:
             return;
         }
-        map.sendToObservers(guid, imported!"dmangos.protocol.combat".periodicAuraLog(guid, aura, i, gained, power));
+        map.sendToObservers(guid, periodicAuraLog(guid, aura, i, gained, power));
         map.flushCreature(this);
     }
 
@@ -1465,7 +1471,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     bool hasOffhandWeapon() const
     {
         enum uint itemClassWeapon = 2;
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
             return canDualWield || heldClass[1] == itemClassWeapon;
         else
             return canDualWield || (values.get!UNIT_VIRTUAL_ITEM_INFO(2) & 0xFF) == itemClassWeapon;
@@ -1925,7 +1931,7 @@ private:
         values.set!UNIT_FIELD_DISPLAYID(display);
         values.set!UNIT_FIELD_NATIVEDISPLAYID(display);
         values.set!UNIT_FIELD_BOUNDINGRADIUS(parts.boundingRadius * scale);
-        static if (imported!"dmangos.clientversion".isWotlk) // (3.3.5a: how high a hovering unit floats; 1 by default)
+        static if (isWotlk) // (3.3.5a: how high a hovering unit floats; 1 by default)
             values.set!(imported!"dmangos.world.objects.updatefields".UNIT_FIELD_HOVERHEIGHT)(1.0f);
         values.set!UNIT_FIELD_COMBATREACH(parts.combatReach * scale);
         values.set!UNIT_MOD_CAST_SPEED(1.0f);

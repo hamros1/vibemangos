@@ -28,6 +28,9 @@ import dmangos.protocol.channel : channelNotify;
 import dmangos.world.data.clientdata : ChatChannelsEntry, ClientData, Team;
 import dmangos.world.session.opcodes : ChatType, Language, Opcode;
 import dmangos.protocol.chat : chatPacket;
+import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.protocol.channel : channelMemberCount;
+import dmangos.protocol.packet : Packet;
 
 /// The code of an `SMSG_CHANNEL_NOTIFY`: what happened, or why a request failed.
 enum ChatNotify : ubyte
@@ -124,7 +127,7 @@ interface ChannelMember
     void deliver(Opcode opcode, const(ubyte)[] body_);
 
     /// ditto, a packet of `dmangos.protocol`
-    void deliver(const imported!"dmangos.protocol.packet".Packet packet);
+    void deliver(const Packet packet);
 }
 
 /// Finds the players online, as members: by guid, or by name in any case; null if none.
@@ -237,7 +240,7 @@ final class Channel
             return notify(player, ChatNotify.wrongPassword);
         // 2.4.3: only a player listed in the Looking For Group tool, or staff (CHAT_NOT_IN_LFG_NOTICE). The client
         // joins it at login (ChatChannels.dbc's flag 1), so one not listed is told then.
-        static if (imported!"dmangos.clientversion".isTbc && !imported!"dmangos.clientversion".isWotlk)
+        static if (isTbc && !isWotlk)
             if (isLookingForGroup && !player.lookingForGroup && !player.moderatesAll)
                 return notify(player, ChatNotify.notInLookingForGroup);
 
@@ -247,7 +250,7 @@ final class Channel
         players[guid] = !isConstant && player.moderatesAll ? MemberFlags.moderator : MemberFlags.none;
         owner_.joined(guid, this);
         // 2.4.3: the flags a byte, then the channel's `ChatChannels.dbc` id (CMaNGOS-tbc `MakeYouJoined`)
-        static if (imported!"dmangos.clientversion".isTbc)
+        static if (isTbc)
             notify(player, ChatNotify.youJoined, cast(ubyte) flags, entry is null ? 0u : entry.channelId, uint(0));
         else
             notify(player, ChatNotify.youJoined, uint(flags), uint(0));
@@ -268,7 +271,7 @@ final class Channel
         if (tell)
         {
             // 2.4.3: the channel's id, and whether only suspended (CMaNGOS-tbc `MakeYouLeft`)
-            static if (imported!"dmangos.clientversion".isTbc)
+            static if (isTbc)
                 notify(player, ChatNotify.youLeft, entry is null ? 0u : entry.channelId, ubyte(0));
             else
                 notify(player, ChatNotify.youLeft);
@@ -400,7 +403,7 @@ final class Channel
     {
         import std.algorithm.searching : count;
 
-        player.deliver(imported!"dmangos.protocol.channel".channelMemberCount(name, flags,
+        player.deliver(channelMemberCount(name, flags,
             cast(uint) memberGuids.filter!(guid => owner_.directory.member(guid) !is null).count));
     }
 
@@ -555,7 +558,7 @@ private:
             sendToAll(channelNotify(ChatNotify.ownerChanged, name, guid));
     }
 
-    void sendToAll(const imported!"dmangos.protocol.packet".Packet packet)
+    void sendToAll(const Packet packet)
     {
         foreach (guid; memberGuids)
             if (auto member = owner_.directory.member(guid))
@@ -805,7 +808,7 @@ version (unittest)
         byte rank;
         @property byte pvpRank() const { return rank; }
         void deliver(Opcode opcode, const(ubyte)[] body_) { received ~= opcode; bodies ~= body_.dup; }
-        void deliver(const imported!"dmangos.protocol.packet".Packet packet) { deliver(packet.opcode, packet.body_); }
+        void deliver(const Packet packet) { deliver(packet.opcode, packet.body_); }
 
         Opcode[] take()
         {
@@ -933,7 +936,7 @@ unittest
 /// 2.4.3: only a player listed in the Looking For Group tool joins LookingForGroup, and one no longer listed leaves.
 unittest
 {
-    static if (imported!"dmangos.clientversion".isTbc && !imported!"dmangos.clientversion".isWotlk)
+    static if (isTbc && !isWotlk)
     {
         auto directory = new TestDirectory;
         auto channels = new Channels(directory, channelClientData(), ChannelSettings.init);

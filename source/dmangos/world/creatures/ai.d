@@ -13,6 +13,7 @@ import std.typecons : Flag, No, Yes;
 
 import dmangos.protocol.combat : attackStartPacket, attackStopPacket, attackerStateUpdate;
 import dmangos.world.core.map : Map;
+import dmangos.protocol.combat : aiReaction;
 
 /// What a creature's linked creatures react to (`Map.linked`).
 enum LinkEvent : ubyte { aggro, evade, despawn }
@@ -802,7 +803,7 @@ private:
             meleeAttacking = true;
             map.sendToObservers(me.guid, attackStartPacket(me.guid, guid));
         }
-        map.sendToObservers(me.guid, imported!"dmangos.protocol.combat".aiReaction(me.guid, aiReactionHostile));
+        map.sendToObservers(me.guid, aiReaction(me.guid, aiReactionHostile));
         addThreat(who, 0);
         if (!inCombat_)
         {
@@ -1085,7 +1086,7 @@ private:
             {
                 if (auto copy = meleeReplica(map, guid))
                 {
-                    auto target = UnitRef.observed(copy, cast(imported!"dmangos.world.core.map".Map) map);
+                    auto target = UnitRef.observed(copy, cast(Map) map);
                     if (target.alive && canAttack(relating, target.combatRelations(me.client), me.client))
                     {
                         remoteThreat[guid] = true;

@@ -37,6 +37,7 @@ module dmangos.world.creatures.eventai;
 import std.random : uniform;
 
 import dmangos.mysql : MySqlConnection;
+import dmangos.world.objects : makeGuid;
 
 /// The event types (`event_type`), the ones handled.
 enum EventType : ubyte
@@ -1505,7 +1506,7 @@ unittest
         eai.receivedEmote(it, 5, 101);
         assert(it.texts.length == 0, "condition 2 not met (the dummy meets only 1)");
         it.inFight = true;
-        eai.killed(it, imported!"dmangos.world.objects".makeGuid(imported!"dmangos.world.objects".HighGuid.unit, 6, 7));
+        eai.killed(it, makeGuid(imported!"dmangos.world.objects".HighGuid.unit, 6, 7));
         assert(it.texts.length == 0, "a creature killed: not for it");
         eai.killed(it, 9);
         assert(it.texts == [500], "a player killed");

@@ -8,6 +8,8 @@ import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.session.opcodes : ChatType, Language, Opcode;
+import dmangos.clientversion : isTbc;
+import dmangos.protocol.packet : packet;
 
 /**
  * `SMSG_MESSAGECHAT` for the message types a player sends, and the server's own (`CHAT_MSG_SYSTEM`, a
@@ -19,7 +21,7 @@ Packet chatPacket(ChatType type, Language language, ulong sender, string text, u
     ByteWriter w;
     w.put(cast(ubyte) type); // one byte here, though the client sends it as a uint32
     w.put(cast(uint) language);
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
     {
         // 2.4.3 (CMaNGOS-tbc `BuildChatPacket`): the sender and a word (2.1.0's) always; a channel's name; the
         // target (the speaker again for its own say, yell or party line, as 1.12 sends it), the text, the tag.
@@ -64,7 +66,7 @@ Packet monsterChatPacket(ChatType type, ulong sender, string name, string text,
     ByteWriter w;
     w.put(cast(ubyte) type);
     w.put(cast(uint) language);
-    static if (imported!"dmangos.clientversion".isTbc)
+    static if (isTbc)
     {
         // 2.4.3: the speaker and a word always; its name; the target, and a creature target's name (not kept here:
         // empty); the text, the tag (CMaNGOS-tbc `BuildChatPacket`).
@@ -175,7 +177,7 @@ struct ServerTextEmote
 /// `SMSG_TEXT_EMOTE`: `guid`'s text emote (`textEmote`, `emoteNum`) at the target named `target` ("" for none).
 Packet textEmote(ulong guid, uint emote, uint emoteNum, string target)
 {
-    return imported!"dmangos.protocol.packet".packet(ServerTextEmote(guid, emote, emoteNum,
+    return packet(ServerTextEmote(guid, emote, emoteNum,
         cast(uint) target.length + 1, target));
 }
 
