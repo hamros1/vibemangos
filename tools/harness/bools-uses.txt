@@ -3,7 +3,6 @@ auth/database.d 3
 bytes.d 1
 cluster/node.d 12
 cluster/quorum.d 4
-cluster/regions.d 1
 cluster/services.d 2
 content/arathi.d 1
 content/ashenvale.d 8
@@ -73,14 +72,13 @@ content/worldobjects.d 1
 content/worldspells.d 5
 content/zulfarrak.d 5
 content/zulgurub.d 72
-loadgen/main.d 5
+loadgen/main.d 3
 net/server.d 7
 protocol/update.d 4
 scripting/areas.d 3
 scripting/schedule.d 1
 scripting/sequences.d 1
 testrunner.d 2
-vmap/bih.d 6
 vmap/gameobjectmodels.d 1
 vmap/maptree.d 3
 vmap/model.d 1
@@ -163,7 +161,7 @@ world/instances/alterac.d 3
 world/instances/alteracair.d 5
 world/instances/alteracassaults.d 1
 world/instances/battleground.d 13
-world/instances/bgqueue.d 10
+world/instances/bgqueue.d 9
 world/instances/dungeons.d 14
 world/instances/eyeofthestorm.d 1
 world/instances/scripthost.d 2

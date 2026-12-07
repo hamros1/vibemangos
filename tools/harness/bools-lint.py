@@ -17,6 +17,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 RECORD = os.path.join(HERE, 'bools-uses.txt')
 # `(true)`, `(x, false)`, `(true, x)`: a literal standing as a whole argument, not after `name:`.
 ARG = re.compile(r'(?<=[(,])\s*(true|false)\s*(?=[,)])')
+# `while (true)`, `if (false)`: a condition, not an argument.
+CONDITION = re.compile(r'\b(while|if|for)\s*\(\s*$')
 
 
 def counts():
@@ -28,6 +30,8 @@ def counts():
             line_start = text.rfind('\n', 0, m.start()) + 1
             line = text[line_start:m.start()]
             if re.search(r'\b(assert|enforce)\s*\(', line):
+                continue
+            if CONDITION.search(text[max(0, m.start() - 40):m.start()]):
                 continue
             n += 1
         if n:
