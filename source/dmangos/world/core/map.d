@@ -2592,10 +2592,7 @@ final class Map : MotionWorld
     }
 
     /// Something happened to `source` that linked creatures follow (`dmangos.world.creatures.linking`): it was
-
     /// attacked by `enemy` (`LinkEvent.aggro`) or evades.
-
-    /// What linked creatures follow (`dmangos.world.creatures.linking`).
     void linked(Creature source, LinkEvent event, ulong enemy)
     {
         if (world !is null)
@@ -2644,9 +2641,7 @@ final class Map : MotionWorld
         });
     }
 
-    /// Whether nothing built stands between two points (at eye height).
-
-    /// Terrain and objects at eye height.
+    /// Whether nothing stands between two points at eye height: neither the terrain nor an object.
     bool inLineOfSight(Position a, Position b)
     {
         enum eyes = 2.0f;
@@ -2750,9 +2745,8 @@ final class Map : MotionWorld
             each(object);
     }
 
-    /// A dead creature's corpse has lasted its time: it goes, and comes back when its respawn time is up.
-
-    /// The world brings the creature back later.
+    /// A dead creature's corpse has lasted its time: it goes, and the world brings the creature back when its
+    /// respawn time is up.
     void corpseExpired(Creature creature)
     {
         removeObject(creature.guid);

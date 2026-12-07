@@ -124,7 +124,6 @@ unittest
     assert(caster.professions.checkSpellFocus(&spell) == SpellCastResult.requiresSpellFocus);
 }
 
-/// See the module documentation.
 
 /// 2.4.3: whether a tool of type `haveType` and mask `haveMask` does for one of type `wantType`, mask `wantMask`: the
 /// same type, and every bit of the wanted mask (the better rods hold the lesser ones' bits).

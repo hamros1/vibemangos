@@ -438,8 +438,6 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     @property Groups groups() { return groups_; }
     @property const(Groups) groups() const { return groups_; } /// ditto
 
-    /// The chat channels (on the coordinator; other nodes send it their players' commands).
-
     /// This node is shutting down cleanly (a drain): players visiting it move on at once.
     bool draining;
 
@@ -2382,7 +2380,6 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     }
 
     /// Whether the player `player` (a pet's owner for a pet) meets condition `id` (`conditions`); false if the
-
     /// player is not online here.
     bool conditionMet(uint id, ulong player)
     {
@@ -2415,7 +2412,6 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     }
 
     /// `defender`'s zone is under attack by `attacker` (a player, or a pet): the players of the other side
-
     /// on this node are told (`SMSG_ZONE_UNDER_ATTACK`; the client writes it in its defense channel).
     void zoneUnderAttack(Map map, Creature defender, ulong attacker)
     {
@@ -2455,7 +2451,6 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     }
 
     /// A creature of dungeon copy `instance` began fighting `enemy`, or (no enemy) gave its fight up:
-
     /// the copy's script hears of it (`CreatureEngaged`, `CreatureEvaded`).
     void dungeonFight(uint instance, EntityRef creature, EntityRef enemy)
     {

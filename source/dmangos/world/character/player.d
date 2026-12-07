@@ -189,7 +189,6 @@ private enum : uint
 
 private enum float defaultBoundingRadius = 0.388999998569489f, defaultCombatReach = 1.5f;
 
-/// See the module documentation.
 
 /// The enchantment slots whose effects a worn item gives: 1.12's permanent, temporary and random property's (3 to 5);
 /// 2.4.3's also its sockets (2 to 4), their bonus (5) and its random property's or suffix's (6 to 10).

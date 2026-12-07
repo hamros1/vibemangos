@@ -377,7 +377,6 @@ struct SpellLearnSkillNode
     uint effect;
 }
 
-/// See the module documentation.
 
 /// One ability's measured threat (`SpellData.applyMeasuredThreat`): a bonus, and a multiplier on its damage's.
 struct MeasuredThreat

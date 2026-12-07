@@ -1382,7 +1382,6 @@ unittest
     assert(!hasInArc(Position(0, 0, 0, PI / 2), Position(3, 0, 0), 2 * PI / 3), "to the side");
 }
 
-/// The packets.
 
 /**
  * The partial resist distribution, precalculated: for each

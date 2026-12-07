@@ -132,7 +132,6 @@ final class Summons
     }
 
     /// Summons a creature of `entry` at `at` (all zeros: near `summoner`), going as `type`
-
     /// (`TempSpawnType`) says after `durationMs`; null if it could not be made.
     Creature summon(Map map, uint entry, Position at, uint type, uint durationMs, ulong summoner)
     {

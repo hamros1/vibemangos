@@ -1793,7 +1793,6 @@ unittest
     assert(q.answerGiven == EncounterState.failed, "her fight, saved without her, stays under way: the gong refuses");
 }
 
-/// Mandokir's gaze: its player is told; gaining threat on him while it lasts, they are charged when it ends.
 
 /**
  * Hakkar's Blood Siphon (`spell_hakkar_blood_siphon`, 24324): each raider it reaches casts a siphon back at him
