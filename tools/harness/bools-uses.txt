@@ -1,7 +1,7 @@
 # Per module: literal true/false passed as a call argument (tools/harness/bools-lint.py): only ever lowered.
 auth/database.d 3
 bytes.d 1
-cluster/node.d 16
+cluster/node.d 12
 cluster/quorum.d 4
 cluster/regions.d 1
 cluster/services.d 2

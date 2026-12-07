@@ -2838,7 +2838,7 @@ unittest
     auto cluster = new TestCluster;
     auto coordinator = cluster.add(1, 9000, 1, CoordinatorSetup(regions.dup, cost.dup, new TestCounters));
     auto standbyCounters = new TestCounters;
-    auto standby = cluster.add(2, 9001, 1, CoordinatorSetup(regions.dup, cost.dup, standbyCounters), true);
+    auto standby = cluster.add(2, 9001, 1, CoordinatorSetup(regions.dup, cost.dup, standbyCounters), standby: true);
     auto member = cluster.add(3, 9002);
     bool promoted;
     standby.onPromoted = () { promoted = true; };
@@ -2894,7 +2894,7 @@ unittest
 
     auto cluster = new TestCluster;
     auto coordinator = cluster.add(1, 9000, 1, CoordinatorSetup(regions.dup, cost.dup, new TestCounters));
-    auto standby = cluster.add(2, 9001, 2, CoordinatorSetup(regions.dup, cost.dup, new TestCounters), true);
+    auto standby = cluster.add(2, 9001, 2, CoordinatorSetup(regions.dup, cost.dup, new TestCounters), standby: true);
     auto member = cluster.add(3, 9002);
     cluster.run(8000, coordinator, standby, member);
     assert(member.regions.coordinator == 1 && member.regions.ownedRegions.length);
@@ -2978,7 +2978,7 @@ unittest
     auto cluster = new TestCluster;
     auto coordinator = cluster.add(1, 9000, 1, CoordinatorSetup(regions.dup, cost.dup, new TestCounters));
     auto member = cluster.add(2, 9001);
-    auto gateway = cluster.add(3, 9002, 1, CoordinatorSetup.init, false, true);
+    auto gateway = cluster.add(3, 9002, 1, CoordinatorSetup.init, gateway: true);
     cluster.run(8000, coordinator, member, gateway);
     assert(gateway.regions.ownedRegions.length == 0, "a gateway simulates nothing");
     assert(coordinator.regions.ownedRegions.length + member.regions.ownedRegions.length == 4);
@@ -3007,7 +3007,7 @@ unittest
         Region(1, 0, CellRect(-256, -256, 0, 256), 3, 10, RegionState.granted),
         Region(2, 0, CellRect(0, -256, 256, 256), 1, 11, RegionState.granted)],
         [1u: 10UL, 2u: 10UL], new TestCounters));
-    auto gateway = cluster.add(2, 9001, 1, CoordinatorSetup.init, false, true);
+    auto gateway = cluster.add(2, 9001, 1, CoordinatorSetup.init, gateway: true);
     auto owner = cluster.add(3, 9002);
     auto db = newDatabase();
     WorldContext[ushort] worlds;
@@ -3150,7 +3150,7 @@ unittest
         Region(1, 0, CellRect(-256, -256, 0, 256), 3, 10, RegionState.granted),
         Region(2, 0, CellRect(0, -256, 256, 256), 1, 11, RegionState.granted)],
         [1u: 10UL, 2u: 10UL], new TestCounters));
-    auto gateway = cluster.add(2, 9001, 1, CoordinatorSetup.init, false, true);
+    auto gateway = cluster.add(2, 9001, 1, CoordinatorSetup.init, gateway: true);
     auto owner = cluster.add(3, 9002);
     auto db = newDatabase();
     WorldContext[ushort] worlds;
@@ -3259,8 +3259,8 @@ version (linux) unittest
     auto primary = voter(1, 9000);
     auto second = voter(2, 9001);
     auto third = voter(3, 9002);
-    auto isolatedWorker = cluster.add(4, 9003, 4, CoordinatorSetup.init, false, false, 9000, &configure);
-    auto gateway = cluster.add(5, 9004, 5, CoordinatorSetup.init, false, true, 9000, &configure);
+    auto isolatedWorker = cluster.add(4, 9003, 4, CoordinatorSetup.init, coordinatorPort: 9000, customize: &configure);
+    auto gateway = cluster.add(5, 9004, 5, CoordinatorSetup.init, gateway: true, coordinatorPort: 9000, customize: &configure);
     auto nodes = [primary, second, third, isolatedWorker, gateway];
     auto db = newDatabase();
     WorldContext[ushort] worlds;
@@ -3383,9 +3383,9 @@ unittest
             [1u: 10UL, 2u: 10UL], new TestCounters);
         auto primary = cluster.add(1, 9000, 1, setup);
         setup.ids = new TestCounters;
-        auto standby = cluster.add(2, 9001, 2, setup, true);
+        auto standby = cluster.add(2, 9001, 2, setup, standby: true);
         auto worker = cluster.add(3, 9002, 3);
-        auto gateway = cluster.add(4, 9003, 4, CoordinatorSetup.init, false, true);
+        auto gateway = cluster.add(4, 9003, 4, CoordinatorSetup.init, gateway: true);
         auto db = newDatabase();
         WorldContext[ushort] worlds;
         ClusterBridge[ushort] bridges;
@@ -3487,7 +3487,7 @@ unittest
         assert(restored !is null && restored.state.position == at && client.session is socket);
         assert(!opcodesOf(client.read()).canFind(Opcode.SMSG_LOGIN_VERIFY_WORLD));
 
-        auto stale = cluster.add(worker.id, 9002, worker.incarnation, CoordinatorSetup.init, false, false, 9001);
+        auto stale = cluster.add(worker.id, 9002, worker.incarnation, CoordinatorSetup.init, coordinatorPort: 9001);
         cluster.run(1000, standby, gateway, stale);
         assert(!standby.directory.mayAdmit(SimulationOwner(worker.id, worker.incarnation)));
         assert(stale.incarnation > worker.incarnation
@@ -3704,8 +3704,8 @@ unittest
         Region(1, 0, CellRect(-256, -256, 0, 256), 2, 10, RegionState.granted),
         Region(2, 0, CellRect(0, -256, 256, 256), 3, 11, RegionState.granted)],
         [1u: 10UL, 2u: 10UL], new TestCounters), false, false, 9000, &releaseAfter);
-    auto stalling = cluster.add(2, 9001, 1, CoordinatorSetup.init, false, false, 9000, &releaseAfter);
-    auto other = cluster.add(3, 9002, 1, CoordinatorSetup.init, false, false, 9000, &releaseAfter);
+    auto stalling = cluster.add(2, 9001, 1, CoordinatorSetup.init, coordinatorPort: 9000, customize: &releaseAfter);
+    auto other = cluster.add(3, 9002, 1, CoordinatorSetup.init, coordinatorPort: 9000, customize: &releaseAfter);
     uint[ushort] stalledMs; // what each node's heartbeats say of its database
     void reports(ClusterNode node)
     {
@@ -3810,7 +3810,7 @@ unittest
     {
         auto cluster = new TestCluster;
         auto coordinator = cluster.add(1, 9000, 1, CoordinatorSetup(regions.dup, cost.dup, new TestCounters));
-        auto standby = cluster.add(2, 9001, 1, CoordinatorSetup(regions.dup, cost.dup, new TestCounters), true);
+        auto standby = cluster.add(2, 9001, 1, CoordinatorSetup(regions.dup, cost.dup, new TestCounters), standby: true);
         auto player = cluster.add(3, 9002), other = cluster.add(4, 9003);
         auto playing = new Reclaiming, newLogin = new Reclaiming;
         playing.node = player;
@@ -3885,7 +3885,7 @@ unittest
     auto cluster = new TestCluster;
     auto coordinator = cluster.add(1, 9000, 1, CoordinatorSetup(regions.dup, cost.dup, new TestCounters));
     // Its own incarnation: a table from it replaces the old coordinator's (`RegionView.take`).
-    auto standby = cluster.add(2, 9001, 2, CoordinatorSetup(regions.dup, cost.dup, new TestCounters), true);
+    auto standby = cluster.add(2, 9001, 2, CoordinatorSetup(regions.dup, cost.dup, new TestCounters), standby: true);
     auto leaving = cluster.add(3, 9002), staying = cluster.add(4, 9003);
     const(ubyte)[][uint][ushort] received;
     void handsOver(ClusterNode node) // its own frame: each callback keeps its own node
@@ -4099,7 +4099,7 @@ unittest
 
     auto cluster = new TestCluster;
     auto coordinator = cluster.add(1, 9000, 1, CoordinatorSetup(regions.dup, cost.dup, new TestCounters));
-    auto standby = cluster.add(2, 9001, 2, CoordinatorSetup(regions.dup, cost.dup, new TestCounters), true);
+    auto standby = cluster.add(2, 9001, 2, CoordinatorSetup(regions.dup, cost.dup, new TestCounters), standby: true);
     auto leaving = cluster.add(3, 9002), staying = cluster.add(4, 9003);
     const(ubyte)[][uint][ushort] received;
     void handsOver(ClusterNode node)
