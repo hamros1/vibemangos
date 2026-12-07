@@ -300,7 +300,7 @@ final class StaticMapTree
     {
         const up = maxSearchDist < 0;
         float maxDist = abs(maxSearchDist);
-        if (!intersection(Ray(p, Vector3(0, 0, up ? 1 : -1)), maxDist, false, false))
+        if (!intersection(Ray(p, Vector3(0, 0, up ? 1 : -1)), maxDist, stopAtFirstHit: false, ignoreM2: false))
             return float.infinity;
         return up ? p.z + maxDist : p.z - maxDist;
     }

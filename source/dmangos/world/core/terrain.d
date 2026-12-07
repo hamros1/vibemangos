@@ -569,7 +569,7 @@ final class Terrain
     /// Docks link to a complete path on dry land.
     package Vector3[] groundPath(Vector3 from, Vector3 to)
     {
-        return movementPath(from, to, navFlag!(NavArea.ground), true);
+        return movementPath(from, to, navFlag!(NavArea.ground), requireComplete: true);
     }
 
     private Vector3[] movementPath(Vector3 from, Vector3 to, ushort flags, bool requireComplete)
@@ -731,7 +731,7 @@ final class Terrain
     LiquidStatus liquidStatus(float x, float y, float z, ubyte requiredType, out LiquidData data,
         float collisionHeight = 2.03128f)
     {
-        const ground = heightStatic(x, y, z, true, defaultWaterSearch);
+        const ground = heightStatic(x, y, z, useVmaps: true, defaultWaterSearch);
         float level, floor;
         uint type;
         tile(x, y);
@@ -1257,7 +1257,7 @@ unittest
     auto pointMover = new Creature(pointSpawn, &amphibianTemplate, 1, 1, parts, client);
     pointMover.speeds[MoveType.run] = 7;
     pointMover.speeds[MoveType.swim] = 4;
-    auto movement = new PointMovement(above, 0.5f, false, null);
+    auto movement = new PointMovement(above, 0.5f, walk: false, null);
     pointMover.generator = movement;
     map.addObject(pointMover);
     pointMover.tick(map, 1);
@@ -1301,7 +1301,7 @@ unittest
     const path = [WaypointNode(1, land.x, land.y, land.z, float.nan, 0, 101),
         WaypointNode(2, above.x, above.y, above.z, 1.5f, 10, 102),
         WaypointNode(3, bank.x, bank.y, bank.z, float.nan, 10, 103)];
-    walker.generator = new WaypointMovement(path, false);
+    walker.generator = new WaypointMovement(path, linear: false);
     map.addObject(walker);
     walker.tick(map, 1);
     assert(!walker.spline.finalized && walker.spline.finalDestination == land,
@@ -1311,7 +1311,7 @@ unittest
     assert(map.swimmableAt(walker.spline.finalDestination, walker.collisionHeight));
     ByteWriter saved;
     walker.generator.save(saved);
-    auto resumed = new WaypointMovement(path, false);
+    auto resumed = new WaypointMovement(path, linear: false);
     auto reader = ByteReader(saved.data);
     resumed.load(reader);
     walker.generator = resumed;

@@ -128,10 +128,10 @@ final class PostOffice
 
         const house = auctionHouse(a.houseId);
         const cut = house is null ? 0 : a.cut(*house, env.settings.rateAuctionCut);
-        players.deliverTo(a.owner, ownerNotification(a, true));
+        players.deliverTo(a.owner, ownerNotification(a, sold: true));
         auctionMail(a.owner, a, AuctionMail.successful, a.bid + a.deposit - cut, No.withItem,
             format!"%16x:%s:%s:%s:%s"(a.bidder, a.bid, a.buyout, a.deposit, cut));
-        players.deliverTo(a.bidder, bidderNotification(a, true));
+        players.deliverTo(a.bidder, bidderNotification(a, won: true));
         auctionMail(a.bidder, a, AuctionMail.won, 0, Yes.withItem, format!"%16x:%s:%s"(a.owner, a.bid, a.buyout));
     }
 
@@ -140,7 +140,7 @@ final class PostOffice
     {
         import dmangos.world.session.opcodes : Opcode;
 
-        players.deliverTo(a.owner, ownerNotification(a, false));
+        players.deliverTo(a.owner, ownerNotification(a, sold: false));
         auctionMail(a.owner, a, AuctionMail.expired, 0, Yes.withItem);
     }
 
@@ -166,7 +166,7 @@ final class PostOffice
 
     private void announceOutbid(const ref AuctionRecord old)
     {
-        players.deliverTo(old.bidder, bidderNotification(old, false));
+        players.deliverTo(old.bidder, bidderNotification(old, won: false));
     }
 
     /// The auctions over are settled (here only on the coordinator, or alone).

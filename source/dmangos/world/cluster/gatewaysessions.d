@@ -106,7 +106,7 @@ package mixin template GatewaySessions()
         else if (result.result == SessionRouteResult.denied && result.kind == SessionRouteKind.move)
         {
             // The source had finished its save and stopped before it requested this move.
-            finishGatewayRoute(result.account, false);
+            finishGatewayRoute(result.account, toCharacterScreen: false);
         }
         else if (result.kind == SessionRouteKind.recover
             && !route.ownerStopped && route.ownerTerm == node.messageTerm() && node.simulationOwner(route.owner.node) == route.owner)

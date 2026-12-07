@@ -562,7 +562,7 @@ package(dmangos.world):
         if (applied is null)
             return false;
         if (isNew)
-            auraEffects(applied, true);
+            auraEffects(applied, apply: true);
         else if (changesStats(applied)) // one more stack (Blessing of the Claw's health): the stats of its amounts again
             me.state.refreshEquipmentStats(env.worldData);
         checkpointEncounterAura(applied);
@@ -647,7 +647,7 @@ package(dmangos.world):
         if (!aura.positive) // a diminished one's 15 seconds count from its end, broken early or not
             diminishing.ended(imported!"dmangos.world.spells.diminishing".drCategory(*aura.spell), env.now());
         me.state.auras.remove(aura, me.state.values);
-        auraEffects(aura, false);
+        auraEffects(aura, apply: false);
         if (aura.caster == me.state.guid)
             me.spells.cooldowns.eventEnded(aura.spell); // Presence of Mind's cooldown starts now
         static if (isWotlk) // (still flying when the warning ran out: set down)
@@ -950,7 +950,7 @@ package(dmangos.world):
                 crowdControlChanged(apply, No.stopsCasting);
                 break;
             case AuraType.preventsFleeing: // a fear on it stops or starts fleeing
-                crowdControlChanged(false, No.stopsCasting);
+                crowdControlChanged(apply: false, No.stopsCasting);
                 break;
             default:
                 break;

@@ -492,7 +492,7 @@ mixin template PetBehaviour()
         if (moved(me.position, Position(destination.x, destination.y, destination.z), vertical) < 1
             || !me.spline.finalized)
             return;
-        launchHabitatPath(me, map, destination, underwater, false);
+        launchHabitatPath(me, map, destination, underwater, walk: false);
     }
 
     /// To its place beside its owner, setting off again when it moved on.
@@ -517,7 +517,7 @@ mixin template PetBehaviour()
             return;
         followedTo = owner;
         // As fast as its owner runs, to keep up.
-        launchFollowPath(me, map, destination, underwater, false, owner.orientation);
+        launchFollowPath(me, map, destination, underwater, walk: false, owner.orientation);
     }
 
     private static float abs(float v)

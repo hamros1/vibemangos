@@ -55,7 +55,7 @@ final class Tickets
     /// The player's open ticket, if any.
     private bool openTicket(uint playerLow, out TicketRecord ticket)
     {
-        foreach (t; env.worldDatabase.tickets(false))
+        foreach (t; env.worldDatabase.tickets(all: false))
             if (t.player == playerLow)
             {
                 ticket = t;

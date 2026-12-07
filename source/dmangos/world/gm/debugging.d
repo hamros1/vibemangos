@@ -415,25 +415,25 @@ bool movementTest(MoveOrder order, Character gm, string what,
 /// `.debug unroot`.
 Result handleDebugUnrootCommand(GmCall gm)
 {
-    return (movementTest(MoveOrder.unroot, gm.self, "UnRoot", true)) ? Result.done : Result.syntax;
+    return (movementTest(MoveOrder.unroot, gm.self, "UnRoot", failWithoutSelection: true)) ? Result.done : Result.syntax;
 }
 
 /// `.debug root`.
 Result handleDebugRootCommand(GmCall gm)
 {
-    return (movementTest(MoveOrder.root, gm.self, "Root", false)) ? Result.done : Result.syntax;
+    return (movementTest(MoveOrder.root, gm.self, "Root", failWithoutSelection: false)) ? Result.done : Result.syntax;
 }
 
 /// `.debug landwalk`.
 Result handleDebugLandWalkCommand(GmCall gm)
 {
-    return (movementTest(MoveOrder.landWalk, gm.self, "Land Walk", true)) ? Result.done : Result.syntax;
+    return (movementTest(MoveOrder.landWalk, gm.self, "Land Walk", failWithoutSelection: true)) ? Result.done : Result.syntax;
 }
 
 /// `.debug waterwalk`.
 Result handleDebugWaterWalkCommand(GmCall gm)
 {
-    return (movementTest(MoveOrder.waterWalk, gm.self, "Water Walk", true)) ? Result.done : Result.syntax;
+    return (movementTest(MoveOrder.waterWalk, gm.self, "Water Walk", failWithoutSelection: true)) ? Result.done : Result.syntax;
 }
 
 /// `.debug knockback`: the player knocked back the way it faces (5 by default, or for 0).

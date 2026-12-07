@@ -635,7 +635,7 @@ private:
         {
             const facing = dockLeg == DockRoute.complete && next.delay ? next.orientation : float.nan;
             pathDuration = int.max;
-            if (dock.length && launchSpline(creature, world, dock, walk, false, facing, float.nan))
+            if (dock.length && launchSpline(creature, world, dock, walk, swimming: false, facing, float.nan))
                 continueToWaypoint = dockLeg == DockRoute.approach;
             else
             {
@@ -668,7 +668,7 @@ private:
                 if (looped)
                     break;
                 looped = true;
-                if (!nodeAfter(after, true))
+                if (!nodeAfter(after, looped: true))
                     break;
             }
             const candidate = &path[after];
@@ -978,7 +978,7 @@ package MovementGenerator readMovement(ref ByteReader reader, const Creature cre
     }
     if (type == MotionType.random)
     {
-        auto wander = new WanderMovement(Vector3.init, 0, false);
+        auto wander = new WanderMovement(Vector3.init, 0, randomRun: false);
         wander.load(state);
         return wander;
     }
@@ -1049,7 +1049,7 @@ package HabitatStep launchHabitatPath(Creature creature, MotionWorld world, Vect
     if (creature.canSwim && !creature.flyingMovement && swimming != underwater)
         return HabitatStep(launchShoreLeg(creature, world, destination, walk), true);
     HabitatStep step;
-    step.duration = launchPath(creature, world, [Vector3.init, destination], walk, facing, true,
+    step.duration = launchPath(creature, world, [Vector3.init, destination], walk, facing, generatePath: true,
         float.nan, step.continues);
     return step;
 }
@@ -1108,7 +1108,7 @@ in (points.length > 1)
                 surface ~= point;
         }
         if (usedWater)
-            return launchSpline(creature, world, surface, walk, false, facing, speed);
+            return launchSpline(creature, world, surface, walk, swimming: false, facing, speed);
     }
     bool swimming;
     const riding = creature.ridingPlatform && !creature.flyingMovement;
@@ -1469,7 +1469,7 @@ unittest
 unittest
 {
     auto path = [WaypointNode(1, 0, 0, 0), WaypointNode(2, 5, 0, 0), WaypointNode(3, 10, 0, 0)];
-    auto linear = new WaypointMovement(path, true);
+    auto linear = new WaypointMovement(path, linear: true);
     size_t[] visited;
     foreach (_; 0 .. 6)
     {
@@ -1480,7 +1480,7 @@ unittest
     size_t node = 2;
     assert(!linear.nodeAfter(node, false) && linear.nodeAfter(node, true) && node == 1);
 
-    auto lone = new WaypointMovement(path[0 .. 1], false);
+    auto lone = new WaypointMovement(path[0 .. 1], linear: false);
     assert(lone.path[0].delay == 5000, "a lone point without a wait waits five seconds");
 }
 

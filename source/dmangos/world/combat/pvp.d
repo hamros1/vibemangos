@@ -224,7 +224,7 @@ final class PvP
         else
         {
             if (!isPvP)
-                setPvP(true);
+                setPvP(on: true);
             pvpTimer = pvpFlagMs;
         }
     }
@@ -243,7 +243,7 @@ final class PvP
         else
         {
             if (!isPvPContested)
-                setPlayerFlag(PlayerFlagsPvP.contested, true);
+                setPlayerFlag(PlayerFlagsPvP.contested, on: true);
             pvpContestedTimer = pvpContestedMs;
         }
     }
@@ -258,7 +258,7 @@ final class PvP
             pvpContestedTimer = pvpContestedTimer > diff ? pvpContestedTimer - diff : 0;
         const before = me.state.values.unitFlags, beforeFlags = me.state.values.get!PLAYER_FLAGS;
         updatePvP(No.state);
-        updatePvPContested(false);
+        updatePvPContested(state: false);
         if (before != me.state.values.unitFlags || beforeFlags != me.state.values.get!PLAYER_FLAGS)
             me.flushPlayerChanges();
     }
@@ -324,7 +324,7 @@ final class PvP
             if (sanctuary)
             {
                 updatePvP(No.state, Yes.overriding);
-                setPlayerFlag(PlayerFlagsPvP.freeForAll, false);
+                setPlayerFlag(PlayerFlagsPvP.freeForAll, on: false);
             }
         }
         if (pvpArrivedFar)
@@ -342,9 +342,9 @@ final class PvP
         const entry = env.clientData.areas.lookup(area);
         const arena = entry !is null && (entry.flags & areaFlagArena) && !me.state.gmTagOn;
         if (arena)
-            setPlayerFlag(PlayerFlagsPvP.freeForAll, true);
+            setPlayerFlag(PlayerFlagsPvP.freeForAll, on: true);
         else if (isFreeForAll && !isFreeForAllRealm(env.settings.gameType))
-            setPlayerFlag(PlayerFlagsPvP.freeForAll, false);
+            setPlayerFlag(PlayerFlagsPvP.freeForAll, on: false);
     }
 
     /// A teleport or a flight ended: the next zone check decides whether the player is honorless.
@@ -383,7 +383,7 @@ final class PvP
         me.auras.interrupt(AuraInterrupt.pvpActiveCancels);
         pvpInCombat = true;
         updatePvP(Yes.state);
-        updatePvPContested(true);
+        updatePvPContested(state: true);
         me.flushPlayerChanges();
     }
 
@@ -408,7 +408,7 @@ final class PvP
             pvpInCombat = true;
         updatePvP(Yes.state);
         if (contested)
-            updatePvPContested(true);
+            updatePvPContested(state: true);
     }
 }
 

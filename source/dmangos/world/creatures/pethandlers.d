@@ -1136,7 +1136,7 @@ final class Pets
         }
         timedLeftMs -= cast(int) elapsed.total!"msecs";
         if (timedLeftMs <= 0)
-            unsummon(PetSlot.notInSlot, false, false);
+            unsummon(PetSlot.notInSlot, deleted: false, save: false);
     }
 
     /// `SPELL_EFFECT_DISMISS_PET`: the living pet goes back, set aside.
@@ -1214,7 +1214,7 @@ final class Pets
         victim.flushPlayerChanges();
         me.flushPlayerChanges();
         activeMover = victim.state.guid;
-        me.deliver(clientControlUpdate(victim.state.guid, true));
+        me.deliver(clientControlUpdate(victim.state.guid, enabled: true));
         me.spells.seeFrom(victim.state.guid);
         auto bar = ActionBar.initial();
         me.deliver(petSpellsPacket(victim.state.guid, ReactState.passive,
@@ -1230,7 +1230,7 @@ final class Pets
         possessedPlayer = null;
         possessing = false;
         activeMover = 0;
-        me.deliver(clientControlUpdate(victim.state is null ? 0 : victim.state.guid, false));
+        me.deliver(clientControlUpdate(victim.state is null ? 0 : victim.state.guid, enabled: false));
         me.spells.seeFrom(0);
         me.state.values.set!UNIT_FIELD_CHARM(0UL);
         me.flushPlayerChanges();
@@ -1378,7 +1378,7 @@ final class Pets
         import dmangos.world.creatures.motion : stopMoving;
         stopMoving(creature, me.map);
         activeMover = creature.guid;
-        me.deliver(imported!"dmangos.protocol.movement".clientControlUpdate(creature.guid, true));
+        me.deliver(imported!"dmangos.protocol.movement".clientControlUpdate(creature.guid, enabled: true));
         me.spells.seeFrom(creature.guid);
     }
 
@@ -1386,7 +1386,7 @@ final class Pets
     private void possessEnds(Creature creature)
     {
         activeMover = 0;
-        me.deliver(imported!"dmangos.protocol.movement".clientControlUpdate(creature.guid, false));
+        me.deliver(imported!"dmangos.protocol.movement".clientControlUpdate(creature.guid, enabled: false));
         me.spells.seeFrom(0);
     }
 
@@ -1581,7 +1581,7 @@ final class Pets
                     imported!"dmangos.log".info!"%s: '%s''s pet ran away"(me.remoteAddress, me.state.name);
                     me.deliver(petBroken());
                     state.loyaltyPoints = 0;
-                    return unsummon(0, true);
+                    return unsummon(0, deleted: true);
                 case 1:
                     pet_.ai.react = ReactState.aggressive;
                     state.loyaltyPoints = 500;
@@ -1768,7 +1768,7 @@ final class Pets
         aura.duration = pet.remaining;
         bool added;
         if (pet_.receiveAura(aura, me.map, added) !is null)
-            takeCharm(pet_, me.spells.channelSpell, true);
+            takeCharm(pet_, me.spells.channelSpell, possess: true);
         else
             me.spells.endChannel(Yes.cancelled);
         return true;
@@ -1844,7 +1844,7 @@ final class Pets
         detachingSummons = true;
         scope(exit) detachingSummons = false;
         unsummonTotems();
-        me.guardians.removeGuardians(true);
+        me.guardians.removeGuardians(force: true);
         me.effects.removeTraps();
         return state;
     }
@@ -1933,11 +1933,11 @@ final class Pets
             if (state.read!ushort == home.node && state.read!ulong == home.incarnation && me.state.alive && !me.taxi.flying)
             {
                 if (version_ == 1)
-                    restorePlayerSummons(state, true);
+                    restorePlayerSummons(state, recovered: true);
                 else if (version_ >= 2 && version_ <= summonCheckpointVersion)
                 {
                     auto summons = ByteReader(state.readBytes(state.read!uint));
-                    restorePlayerSummons(summons, true);
+                    restorePlayerSummons(summons, recovered: true);
                     if (version_ == 2)
                         me.spells.fishing.restoreRecovery(state);
                     else
@@ -1975,7 +1975,7 @@ final class Pets
     {
         auto state = ByteReader(reader.readBytes(reader.read!uint));
         summonCheckpointExists = !state.empty;
-        restorePlayerSummons(state, false);
+        restorePlayerSummons(state, recovered: false);
     }
 
     private void restorePlayerSummons(ref ByteReader state, bool recovered)
@@ -2017,8 +2017,8 @@ final class Pets
                     creature.totemSpell = spell;
                     creature.totemActive = active;
                     creature.ai.react = ReactState.passive;
-                    creature.ai.scriptMelee(false);
-                    creature.ai.scriptCombatMovement(false);
+                    creature.ai.scriptMelee(on: false);
+                    creature.ai.scriptCombatMovement(on: false);
                     if (slot == loneTotemSlot)
                         loneTotem = creature.guid;
                     else
@@ -2614,7 +2614,7 @@ final class Pets
         if (pet is null)
             return;
         if (petState().type == PetType.hunter)
-            unsummon(0, true);
+            unsummon(0, deleted: true);
         else
             unsummon(PetSlot.notInSlot);
     }

@@ -346,7 +346,7 @@ final class MigrantKeeper
         if (auto go = cast(GameObject) restored)
         {
             go.instanceId = destination.instanceId;
-            if (!registerMigratedExpiry(go, destination, false))
+            if (!registerMigratedExpiry(go, destination, requiresExpiry: false))
                 return null;
         }
         bindMigrantLoot(restored, destination);

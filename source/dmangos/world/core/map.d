@@ -663,7 +663,7 @@ final class Map : MotionWorld
         clearInterest(slot);
         foreach (v; at(slot).viewers.dup)
             unsee(v, slot);
-        foreach (k; knownOf(slot, true) ~ knownOf(slot, false))
+        foreach (k; knownOf(slot, wantPlayers: true) ~ knownOf(slot, wantPlayers: false))
             unsee(slot, k);
         takeFromCell(slot);
         stopTicking(slot);
@@ -781,7 +781,7 @@ final class Map : MotionWorld
                     }
                     deliverBuilt(who, common);
                     if (object.fields.type == TypeId.player && object.fields.slotChanged(UNIT_FIELD_FACTIONTEMPLATE))
-                        personalizeGroupFaction(who, object, false);
+                        personalizeGroupFaction(who, object, reset: false);
                 }
             }
         }
@@ -811,11 +811,11 @@ final class Map : MotionWorld
             return;
         auto known = borrowList();
         scope (exit) giveBackList(known);
-        knownInto(slot, false, known);
+        knownInto(slot, wantPlayers: false, known);
         foreach (other; known)
             if (auto object = at(other).object)
                 if (at(other).replica && object.fields.type == TypeId.player)
-                    personalizeGroupFaction(who, object, true);
+                    personalizeGroupFaction(who, object, reset: true);
     }
 
     /**
@@ -830,7 +830,7 @@ final class Map : MotionWorld
         if (slot == uint.max)
             return;
         foreach (v; at(slot).viewers)
-            personalize(at(v).player, object, true);
+            personalize(at(v).player, object, always: true);
     }
 
     /// A corpse's personalized loot rights changed without any change to its public fields.
@@ -850,7 +850,7 @@ final class Map : MotionWorld
     private void personalize(Inhabitant who, MapObject object, bool always = false)
     {
         if (object.fields.type == TypeId.player)
-            personalizeGroupFaction(who, object, false);
+            personalizeGroupFaction(who, object, reset: false);
         auto personal = cast(PerViewer) object;
         if (personal is null || (!always && !personal.personalized))
             return;
@@ -892,7 +892,7 @@ final class Map : MotionWorld
     {
         if (cast(PerViewer) object is null || !seesObject(viewer, object.guid))
             return;
-        personalize(at(slotFor(viewer)).player, object, true);
+        personalize(at(slotFor(viewer)).player, object, always: true);
     }
 
     /// Whether the player's client has the object.
@@ -1423,7 +1423,7 @@ final class Map : MotionWorld
         const guid = who.state.guid;
         const slot = slotFor(guid);
         auto placeholder = new Replica(guid, next, encodePlayerState(who.state, serverTime()));
-        foreach (k; knownOf(slot, true) ~ knownOf(slot, false))
+        foreach (k; knownOf(slot, wantPlayers: true) ~ knownOf(slot, wantPlayers: false))
             unsee(slot, k);
         clearInterest(slot);
         releaseCasterReplicas(slot);
@@ -1510,7 +1510,7 @@ final class Map : MotionWorld
             }
 
         // Objects in sight.
-        foreach (o; objectSlotsNear(who.state.position, settings.visibilityDistance, true))
+        foreach (o; objectSlotsNear(who.state.position, settings.visibilityDistance, load: true))
         {
             auto object = at(o).object;
             if (!objectVisibleTo(o, object, who, at(o).replica))
@@ -1814,7 +1814,7 @@ final class Map : MotionWorld
             if (creature.ai !is null)
             {
                 if (creature.ai.inCombat)
-                    trackCreatureCombat(creature, true);
+                    trackCreatureCombat(creature, fighting: true);
                 creature.ai.resumeSpellHandoff(this);
             }
         if (auto go = cast(GameObject) object)
@@ -2088,7 +2088,7 @@ final class Map : MotionWorld
             if (testGroundHeight !is null)
                 return testGroundHeight(x, y, z);
         const floor = terrain is null ? invalidHeightValue
-            : terrain.heightStatic(x, y, z, true, swim ? defaultWaterSearch : defaultHeightSearch);
+            : terrain.heightStatic(x, y, z, useVmaps: true, swim ? defaultWaterSearch : defaultHeightSearch);
         if (swim || objectCollision is null)
             return floor;
         const deck = objectCollision.platformFloor(Vector3(x, y, z));
@@ -2171,7 +2171,7 @@ final class Map : MotionWorld
         version (unittest)
             if (testStaticGround !is null)
                 return testStaticGround(p, step);
-        return terrain !is null && abs(terrain.heightStatic(p.x, p.y, p.z + step, true, step * 2) - p.z) <= step;
+        return terrain !is null && abs(terrain.heightStatic(p.x, p.y, p.z + step, useVmaps: true, step * 2) - p.z) <= step;
     }
 
     /// See `MotionWorld.pathAtDock`. The points outside the platform need a nearby static floor.
@@ -2791,7 +2791,7 @@ final class Map : MotionWorld
         auto known = borrowList();
         scope (exit)
             giveBackList(known);
-        knownInto(slot, false, known);
+        knownInto(slot, wantPlayers: false, known);
         foreach (k; known)
         {
             if (who.state is null)
@@ -2984,7 +2984,7 @@ final class Map : MotionWorld
         foreach (peer; at(slot).replicatedTo)
             replicator.remove(peer, id, guid);
         at(slot).replicatedTo = null;
-        foreach (o; knownOf(slot, true))
+        foreach (o; knownOf(slot, wantPlayers: true))
             unsee(slot, o);
         foreach (v; at(slot).viewers.dup) // those who see it (not always those it sees: a ghost)
             if (at(v).player !is null)
@@ -3651,7 +3651,7 @@ private:
         auto knownPlayers = borrowList();
         scope (exit)
             giveBackList(knownPlayers);
-        knownInto(slot, true, knownPlayers);
+        knownInto(slot, wantPlayers: true, knownPlayers);
         void forgetMe(uint v)
         {
             unsee(v, slot);
@@ -3689,7 +3689,7 @@ private:
         auto nearObjects = borrowList();
         scope (exit)
             giveBackList(nearObjects);
-        objectSlotsInto(eye, settings.visibilityDistance, nearObjects, true);
+        objectSlotsInto(eye, settings.visibilityDistance, nearObjects, load: true);
         scope (exit)
             foreach (o; nearObjects)
                 objectsInSight.remove(o);
@@ -3723,7 +3723,7 @@ private:
         auto knownObjects = borrowList();
         scope (exit)
             giveBackList(knownObjects);
-        knownInto(slot, false, knownObjects);
+        knownInto(slot, wantPlayers: false, knownObjects);
         foreach (o; knownObjects)
             if (!objectsInSight[o])
             {

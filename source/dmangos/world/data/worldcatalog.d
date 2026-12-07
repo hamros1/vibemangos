@@ -135,10 +135,10 @@ struct CatalogFollower
                     world.worldData.npcs.vendors[key.entry] = world.database.loadVendorItems(key.entry);
                     break;
                 case WorldCatalog.questStarter:
-                    world.worldData.quests.creatureStarts[key.entry] = world.database.loadCreatureQuestRelations(true, key.entry);
+                    world.worldData.quests.creatureStarts[key.entry] = world.database.loadCreatureQuestRelations(start: true, key.entry);
                     break;
                 case WorldCatalog.questFinisher:
-                    world.worldData.quests.creatureEnds[key.entry] = world.database.loadCreatureQuestRelations(false, key.entry);
+                    world.worldData.quests.creatureEnds[key.entry] = world.database.loadCreatureQuestRelations(start: false, key.entry);
                     break;
                 case WorldCatalog.creatureScale:
                     const scale = world.database.loadCreatureScale(key.entry);
@@ -204,8 +204,8 @@ unittest
     const home = GameTele(-8949.95f, -132.49f, 83.53f, 0, 0, "CatalogTest");
     const npc = creatureInnkeeper;
     db.insertVendorItem(npc, itemJerky);
-    db.insertQuestRelation(true, npc, 788);
-    db.insertQuestRelation(false, npc, 789);
+    db.insertQuestRelation(start: true, npc, 788);
+    db.insertQuestRelation(start: false, npc, 789);
     db.updateCreatureScale(npc, 1.75f);
     db.addTeleport(home);
 
@@ -221,8 +221,8 @@ unittest
     }
 
     db.deleteVendorItem(npc, itemJerky);
-    db.deleteQuestRelation(true, npc, 788);
-    db.deleteQuestRelation(false, npc, 789);
+    db.deleteQuestRelation(start: true, npc, 788);
+    db.deleteQuestRelation(start: false, npc, 789);
     assert(db.deleteTeleport(home.name));
     auto restarted = newCreationContext(db, (ref WorldConfig c) { c.cluster.nodeId = 3; });
     now += 6.seconds;

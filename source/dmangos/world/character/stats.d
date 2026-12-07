@@ -666,7 +666,7 @@ float diminished(ubyte classId, float x, bool parry) pure nothrow @nogc @safe
 unittest
 {
     // A warrior with 30% dodge from rating and agility keeps 88.13·30 / (30 + 84.25): about 23.1%
-    const d = diminished(1, 30, false);
+    const d = diminished(1, 30, parry: false);
     assert(d > 23.0f && d < 23.2f);
     assert(diminished(5, 10, true) == 0, "a priest has no parry");
 }
@@ -696,7 +696,7 @@ MeleeChances meleeChances(const ChanceInputs input) pure nothrow @nogc @safe
     float clampPct(float v) { return v < 0 ? 0 : v > 100 ? 100 : v; }
     MeleeChances r;
     const cap = input.level * 5; // the highest skill at this level
-    const critRate = agilityPerPercent(input.classId, input.level, false);
+    const critRate = agilityPerPercent(input.classId, input.level, dodge: false);
     // 2.4.3: the client's tables, the base and agility times the ratio (CMaNGOS-tbc `GetMeleeCritFromAgility`)
     const agilityCrit = input.critPerAgility > 0 ? (input.critBase + input.agility * input.critPerAgility) * 100
         : critRate > 0 ? input.agility / critRate : 0;
@@ -707,7 +707,7 @@ MeleeChances meleeChances(const ChanceInputs input) pure nothrow @nogc @safe
     r.critShown = clampPct(r.crit + (int(input.mainHandSkill) - int(cap)) * 0.04f);
     r.rangedCritShown = clampPct(r.rangedCrit + (int(input.rangedSkill) - int(cap)) * 0.04f);
     const defense = (int(input.defenseSkill) - int(cap)) * 0.04f;
-    const dodgeRate = agilityPerPercent(input.classId, input.level, true);
+    const dodgeRate = agilityPerPercent(input.classId, input.level, dodge: true);
     // 2.4.3: a class's base dodge and its agility's crit ratio times a class factor (CMaNGOS-tbc
     // `UpdateDodgePercentage`, `GetDodgeFromAgility`)
     static immutable float[12] tbcBaseDodge = [0, 0.75f, 0.652f, -5.45f, -0.59f, 3.183f, 1.14f, 1.67f, 3.4575f, 2.011f,
@@ -728,7 +728,7 @@ MeleeChances meleeChances(const ChanceInputs input) pure nothrow @nogc @safe
             const baseAgility = input.baseAgility < input.agility ? input.baseAgility : input.agility;
             r.dodge = wotlkBaseDodge[input.classId] + baseAgility * perAgility + input.auraDodge - input.dodgeFromRating
                 - fromRating + diminished(input.classId,
-                    (input.agility - baseAgility) * perAgility + input.dodgeFromRating + fromRating, false);
+                    (input.agility - baseAgility) * perAgility + input.dodgeFromRating + fromRating, parry: false);
         }
     }
     else if (input.critPerAgility > 0 && input.classId < 12)
@@ -743,7 +743,7 @@ MeleeChances meleeChances(const ChanceInputs input) pure nothrow @nogc @safe
     {
         r.parry = 5 + input.auraParry;
         static if (isWotlk)
-            r.parry += diminished(input.classId, input.parryFromRating + input.defenseFromRating * 0.04f, true)
+            r.parry += diminished(input.classId, input.parryFromRating + input.defenseFromRating * 0.04f, parry: true)
                 - input.parryFromRating - input.defenseFromRating * 0.04f;
         r.parryShown = clampPct(r.parry + defense);
     }

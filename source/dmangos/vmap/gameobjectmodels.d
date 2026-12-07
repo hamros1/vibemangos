@@ -111,7 +111,7 @@ struct GameObjectShape
 
     bool intersects(const Ray ray, float distance) const
     {
-        return intersect(ray, distance, true);
+        return intersect(ray, distance, stopAtFirstHit: true);
     }
 
     /// Find the nearest hit up to `distance`, or stop at the first one for a line-of-sight check.

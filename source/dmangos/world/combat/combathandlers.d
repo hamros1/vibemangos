@@ -129,10 +129,10 @@ final class Melee
         {
             const d = &blow.melee;
             if (!swing && damage)
-                me.state.modifyPower(Power.rage, rageReward(me.state.level, damage, false));
+                me.state.modifyPower(Power.rage, rageReward(me.state.level, damage, dealt: false));
             else if (swing && d.cleanDamage && d.outcome != MeleeHitOutcome.dodge
                 && d.outcome != MeleeHitOutcome.parry && d.outcome != MeleeHitOutcome.miss)
-                me.state.modifyPower(Power.rage, rageReward(me.state.level, d.cleanDamage, false));
+                me.state.modifyPower(Power.rage, rageReward(me.state.level, d.cleanDamage, dealt: false));
         }
         if (swing && (blow.melee.hitInfo & HitInfo.criticalHit))
         {
@@ -142,10 +142,10 @@ final class Melee
         if (!blow.suppressCombat)
             enterCombatFor(combatLinger);
         if (swing && attacker.kind == UnitKind.creature)
-            updateCombatSkills(attacker.creature.template_.creatureType, AttackType.mainHand, true);
+            updateCombatSkills(attacker.creature.template_.creatureType, AttackType.mainHand, defence: true);
         else if (swing && attacker.replica !is null)
             if (const template_ = attacker.replica.fields.get!OBJECT_FIELD_ENTRY in env.worldData.creatureTemplates)
-                updateCombatSkills(template_.creatureType, AttackType.mainHand, true);
+                updateCombatSkills(template_.creatureType, AttackType.mainHand, defence: true);
         if (damage)
             me.auras.interrupt(0x2 | 0x01000000); // AURA_INTERRUPT_FLAG_DAMAGE, _NON_PERIODIC_DAMAGE
         const health = me.state.values.health;
@@ -393,18 +393,18 @@ package(dmangos.world):
         if (d.outcome == MeleeHitOutcome.dodge || d.outcome == MeleeHitOutcome.parry)
         {
             const average = (me.state.stats.damage[type].min + me.state.stats.damage[type].max) / 2;
-            return rageReward(me.state.level, cast(uint) average, true) * 3 / 4;
+            return rageReward(me.state.level, cast(uint) average, dealt: true) * 3 / 4;
         }
         static if (isTbc)
         {
             import dmangos.world.combat : rageSpeedFactor;
             // (and `MOD_RAGE_FROM_DAMAGE_DEALT`, 213, more of it: Unbridled Wrath's kin; CMaNGOS-tbc `RewardRage`)
             const more = 1 + me.state.auras.total(imported!"dmangos.world.spells.ids".AuraType.modRageFromDamageDealt) / 100.0f;
-            return cast(uint)(rageReward(me.state.level, d.damage, true, rageSpeedFactor(me.state.stats.attackTime[type],
+            return cast(uint)(rageReward(me.state.level, d.damage, dealt: true, rageSpeedFactor(me.state.stats.attackTime[type],
                 type == AttackType.offHand, d.outcome == MeleeHitOutcome.crit)) * more);
         }
         else
-            return rageReward(me.state.level, d.damage, true);
+            return rageReward(me.state.level, d.damage, dealt: true);
     }
 
     /// A melee swing at a player.
@@ -519,7 +519,7 @@ package(dmangos.world):
         }
         auto other = playerOnMap(target);
         if (other !is null && other !is me && other.state.alive
-            && canAttackNow(relatingNow, other.melee.relatingNow, env.clientData, false))
+            && canAttackNow(relatingNow, other.melee.relatingNow, env.clientData, sameGroup: false))
             attackPlayer(other);
     }
 
@@ -726,7 +726,7 @@ package(dmangos.world):
 
         if (d.targetState == VictimState.evades)
             return me.flushPlayerChanges();
-        updateCombatSkills(victim.template_.creatureType, type, false);
+        updateCombatSkills(victim.template_.creatureType, type, defence: false);
         if (d.hitInfo & HitInfo.criticalHit)
         {
             enum uint emoteWoundCritical = 34; // EMOTE_ONESHOT_WOUNDCRITICAL
@@ -1456,7 +1456,7 @@ unittest
     assert(creature.ai.castSpell(spell, playerGuid, 0) && creature.ai.castingNow);
     creature.ai.update(from, castMs - 1);
     assert(casts.length == 0 && creature.values.mana == 80);
-    creature.ai.crowdControlBegan(false);
+    creature.ai.crowdControlBegan(silenceOnly: false);
     creature.ai.update(from, 1);
     assert(!creature.ai.castingNow && casts.length == 0 && creature.values.mana == 80);
 

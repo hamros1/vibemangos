@@ -42,7 +42,7 @@ long leadingNumber(string text)
 /// The ticket `id` (closed ones too); false if none.
 bool ticketById(GmCall gm, uint id, out TicketRecord ticket)
 {
-    foreach (record; gm.database.tickets(true))
+    foreach (record; gm.database.tickets(all: true))
         if (record.id == id)
         {
             ticket = record;
@@ -80,7 +80,7 @@ Result handleGmTicketListCommand(GmCall gm, TicketDesk desk, WorldDatabase datab
     if (gm.settings.gmClientChannel.length == 0)
         return Result.syntax;
     gm.ticketChannelSay("GmTicket:2", No.toAll);
-    foreach (const ref ticket; database.tickets(false))
+    foreach (const ref ticket; database.tickets(all: false))
     {
         auto author = gm.ticketAuthor(ticket);
         string assigned;
@@ -270,7 +270,7 @@ Result handleGmTicketDeletePermanentCommand(GmCall gm, TicketDesk desk, WorldDat
     if (gm.settings.gmClientChannel.length == 0)
         return Result.syntax;
     TicketRecord ticket;
-    if (!gm.findTicket(id, ticket, true))
+    if (!gm.findTicket(id, ticket, closedToo: true))
         return Result.done;
     Character author;
     if (!ticket.closed)

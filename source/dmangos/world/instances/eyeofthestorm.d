@@ -467,7 +467,7 @@ private:
         flagLeft = flagReturnTime;
         dropped = copy.placeObjectAt(who, goFlagDropped);
         if (dropped == 0) // nowhere to put it (its carrier is not here): back in the middle
-            return flagBack(copy, false);
+            return flagBack(copy, said: false);
         copy.castOn(who, spellRecentlyDropped);
         copy.message(stringFlagDropped, ChatType.CHAT_MSG_BG_SYSTEM_NEUTRAL);
     }

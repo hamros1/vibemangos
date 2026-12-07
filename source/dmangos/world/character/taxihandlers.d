@@ -109,7 +109,7 @@ final class Taxi
         if (learnNode(me.state.data.taxiMask, node))
         {
             me.deliver(newTaxiPath());
-            me.deliver(taxiNodeStatus(request.guid, true));
+            me.deliver(taxiNodeStatus(request.guid, known: true));
             info!"%s: '%s' learned flight node %s"(me.remoteAddress, me.state.name, node);
             return;
         }

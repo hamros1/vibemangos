@@ -757,7 +757,7 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput
 package(dmangos.world):
     void handle(Opcode opcode, ref ByteReader reader)
     {
-        if (retiredOpcode(opcode, true))
+        if (retiredOpcode(opcode, fromClient: true))
             return; // (another message in this client, which this server does not handle: `retiredOpcode`)
         // `packet_log`: what the client sends too, marked "<" (as it is read: a copy of the reader).
         if (env.settings.packetLog.length && account.username.length)

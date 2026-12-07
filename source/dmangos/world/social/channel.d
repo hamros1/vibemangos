@@ -887,10 +887,10 @@ unittest
     assert(anduin.take() == [Opcode.SMSG_MESSAGECHAT] && jaina.take() == [Opcode.SMSG_MESSAGECHAT]);
 
     // Muting Jaina; then a ban, which also removes her.
-    club.setModeFlags(anduin, "Jaina", MemberFlags.muted, true);
+    club.setModeFlags(anduin, "Jaina", MemberFlags.muted, set: true);
     club.say(jaina, "hello", Language.LANG_COMMON, 0);
     assert(jaina.bodies[$ - 1][0] == ChatNotify.muted);
-    club.kickOrBan(anduin, "Jaina", true);
+    club.kickOrBan(anduin, "Jaina", ban: true);
     assert(!club.isOn(2) && channels.channelsOf(2).length == 0);
     club.join(jaina, "secret");
     assert(jaina.bodies[$ - 1][0] == ChatNotify.banned);

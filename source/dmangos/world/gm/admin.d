@@ -87,13 +87,13 @@ import dmangos.world.core.context : WorldContext;
 /// `.pet addspell <spell>`: the selected player's pet learns a spell.
 Result handleAddPetSpellCommand(GmCall gm, uint spell)
 {
-    return (gm.petSpellCommand(spell, true)) ? Result.done : Result.syntax;
+    return (gm.petSpellCommand(spell, teach: true)) ? Result.done : Result.syntax;
 }
 
 /// `.pet removespell <spell>`: the selected player's pet forgets a spell.
 Result handleRemovePetSpellCommand(GmCall gm, uint spell)
 {
-    return (gm.petSpellCommand(spell, false)) ? Result.done : Result.syntax;
+    return (gm.petSpellCommand(spell, teach: false)) ? Result.done : Result.syntax;
 }
 
 /// The selected player's pet learns (`teach`) or forgets a spell.
@@ -281,13 +281,13 @@ Character selectedPlayerUnit(GmCall gm)
 /// `.paralyze`: the selected player rooted.
 Result handleParalyzeCommand(GmCall gm)
 {
-    return (gm.rootSelectedPlayer(true)) ? Result.done : Result.syntax;
+    return (gm.rootSelectedPlayer(root: true)) ? Result.done : Result.syntax;
 }
 
 /// `.unparalyze`: the selected player free to move again.
 Result handleUnParalyzeCommand(GmCall gm)
 {
-    return (gm.rootSelectedPlayer(false)) ? Result.done : Result.syntax;
+    return (gm.rootSelectedPlayer(root: false)) ? Result.done : Result.syntax;
 }
 
 /// The selected player rooted (`root`) or unrooted, and told by whom.
@@ -1362,7 +1362,7 @@ Result handleSetStandingCommand(GmCall gm, uint faction, int standing)
     auto target = gm.target;
     gm.info(format!"Setting standing of %u to %d on %s."(faction, standing, target.state.name));
     if (target.state.reputation !is null)
-        target.reputations.modifyReputation(faction, standing - target.state.reputation.standingWith(faction), true);
+        target.reputations.modifyReputation(faction, standing - target.state.reputation.standingWith(faction), noSpillover: true);
     target.flushPlayerChanges();
     target.greenSystemMessage(format!"%s set your standing of faction %u to %d."(gm.name, faction,
         standing));

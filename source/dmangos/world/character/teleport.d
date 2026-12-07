@@ -1202,7 +1202,7 @@ unittest
     }
     const copy = a.dungeons.instanceFor(7, mapDeadmines);
     assert(copy && b.dungeons.instanceFor(7, mapDeadmines) == 0, "node 2 does not host it");
-    db.saveInstanceRespawn(false, 79999, copy, 0); // a creature killed there
+    db.saveInstanceRespawn(gameObject: false, 79999, copy, 0); // a creature killed there
 
     // A creature of the copy, loaded and hurt on node 1.
     import dmangos.scripting.api : Location;

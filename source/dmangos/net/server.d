@@ -803,10 +803,10 @@ unittest
     auto poller = Poller(1);
     poller.add(pair[0].handle, 7, false);
     assert(poller.wait(Duration.zero).length == 0, "nothing to read, writability not asked");
-    poller.watchWrite(pair[0].handle, 7, true);
+    poller.watchWrite(pair[0].handle, 7, write: true);
     auto ready = poller.wait(Duration.zero);
     assert(ready.length == 1 && ready[0].key == 7 && ready[0].writable && !ready[0].readable);
-    poller.watchWrite(pair[0].handle, 7, false);
+    poller.watchWrite(pair[0].handle, 7, write: false);
     pair[1].send(cast(const(ubyte)[]) "x");
     ready = poller.wait(10.msecs);
     assert(ready.length == 1 && ready[0].readable && !ready[0].writable);

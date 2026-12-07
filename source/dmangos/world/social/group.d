@@ -562,7 +562,7 @@ final class Group
     {
         difficulty = to;
         save();
-        broadcast(dungeonDifficulty(to, true));
+        broadcast(dungeonDifficulty(to, inGroup: true));
         sendUpdate();
     }
 
@@ -571,7 +571,7 @@ final class Group
     {
         raidDifficulty = to;
         save();
-        broadcast(imported!"dmangos.protocol.login".raidDifficulty(to, true));
+        broadcast(imported!"dmangos.protocol.login".raidDifficulty(to, inGroup: true));
         sendUpdate();
     }
 
@@ -1201,7 +1201,7 @@ version (unittest)
         void deliver(const Packet packet) { deliver(packet.opcode, packet.body_); }
         UpdateData appearanceFor(const Inhabitant viewer, uint serverTime) const
         {
-            return player.createForOthers(serverTime, false);
+            return player.createForOthers(serverTime, groupMate: false);
         }
 
         uint appearanceKind(const Inhabitant viewer) const
@@ -1325,14 +1325,14 @@ unittest
     group.addMember(3, "Varian");
     group.convertToRaid();
     assert(group.isRaid && db.groups[10].isRaid);
-    group.setAssistant(3, true);
+    group.setAssistant(3, state: true);
     group.changeSubGroup(3, 3);
     assert(group.isAssistant(3) && group.subGroupOf(3) == 3 && db.groups[10].members[2].subGroup == 3);
     // Varian the main tank, Jaina the main assist (saved); a stranger is not; clearing another's does nothing.
-    group.setAssignment(0, 3, true);
-    group.setAssignment(1, 2, true);
-    group.setAssignment(1, 99, true);
-    group.setAssignment(0, 2, false);
+    group.setAssignment(0, 3, apply: true);
+    group.setAssignment(1, 2, apply: true);
+    group.setAssignment(1, 99, apply: true);
+    group.setAssignment(0, 2, apply: false);
     assert(group.mainTank == 3 && group.mainAssistant == 2 && db.groups[10].mainTank == 3);
 
     // Kicking Varian; then Anduin leaves and two are too few: the group is disbanded.

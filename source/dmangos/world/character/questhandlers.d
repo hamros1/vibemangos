@@ -357,7 +357,7 @@ package(dmangos.world):
                     return false;
         }
 
-        return satisfyStatus(quest) && satisfyExclusiveGroup(quest) && satisfyClassRaceLevel(quest, true)
+        return satisfyStatus(quest) && satisfyExclusiveGroup(quest) && satisfyClassRaceLevel(quest, levelToo: true)
             && satisfyPrevious(quest) && me.reputations.satisfyQuestReputation(quest) && satisfyQuestTimed(quest)
             && inSeason(quest);
     }
@@ -417,7 +417,7 @@ package(dmangos.world):
     bool canSeeStartQuest(const ref Quest quest)
     {
         enum int highLevelHideDiff = 7; // levels above the player a quest is still shown
-        return satisfyClassRaceLevel(quest, false) && satisfyExclusiveGroup(quest) && satisfyPrevious(quest)
+        return satisfyClassRaceLevel(quest, levelToo: false) && satisfyExclusiveGroup(quest) && satisfyPrevious(quest)
             && me.reputations.satisfyQuestReputation(quest) && me.state.level + highLevelHideDiff >= quest.minLevel
             && me.state.level <= quest.maxLevel && inSeason(quest);
     }
@@ -711,10 +711,10 @@ package(dmangos.world):
             const item = questMenu[0];
             const quest = env.worldData.quests.quest(item.quest);
             if (item.icon == DialogStatus.rewardRep && !questRewarded(item.quest))
-                return sendRequestItems(*quest, giver.guid, canReward(*quest), true);
+                return sendRequestItems(*quest, giver.guid, canReward(*quest), closeOnCancel: true);
             if (item.icon == DialogStatus.incomplete)
-                return sendRequestItems(*quest, giver.guid, false, true);
-            return sendDetails(*quest, giver.guid, true);
+                return sendRequestItems(*quest, giver.guid, completable: false, closeOnCancel: true);
+            return sendDetails(*quest, giver.guid, activateAccept: true);
         }
         me.deliver(questgiverQuestList(giver.guid, greeting is null ? "" : greeting.text,
             greeting is null ? 0u : greeting.emoteDelay, greeting is null ? 0u : greeting.emote, questMenu));
@@ -755,7 +755,7 @@ package(dmangos.world):
     void sendRequestItems(const ref Quest quest, ulong giver, bool completable, bool closeOnCancel)
     {
         if (quest.requestItemsText.length == 0 || (quest.reqItemsCount == 0 && completable))
-            return sendOfferReward(quest, giver, true);
+            return sendOfferReward(quest, giver, enableNext: true);
         me.deliver(questRequestItems(quest, giver, completable, closeOnCancel, &itemDisplay));
     }
 
@@ -774,7 +774,7 @@ package(dmangos.world):
         const quest = env.worldData.quests.quest(request.id);
         if (!near || quest is null || !involves(giver, request.id))
             return me.deliver(imported!"dmangos.protocol.packet".packet(ServerGossipComplete()));
-        sendDetails(*quest, request.guid, true);
+        sendDetails(*quest, request.guid, activateAccept: true);
     }
 
     /// The client asks for the quest as the log shows it.
@@ -899,7 +899,7 @@ package(dmangos.world):
         q.changed = true;
         const slot = questSlot(id);
         if (slot < maxQuestLogSize)
-            setSlotState(slot, 1, true);
+            setSlotState(slot, 1, on: true);
         me.deliver(questUpdateComplete(id));
         // A flag quest (`QUEST_FLAGS_AUTO_REWARDED`) is turned in as soon as it is complete (CMaNGOS `CompleteQuest`).
         if (const quest = env.worldData.quests.quest(id))
@@ -928,7 +928,7 @@ package(dmangos.world):
             auto q = &statusOf(id);
             if (!q.explored)
             {
-                setSlotState(slot, 1, true);
+                setSlotState(slot, 1, on: true);
                 me.deliver(questUpdateComplete(id));
                 q.explored = true;
                 q.changed = true;
@@ -942,7 +942,7 @@ package(dmangos.world):
     /// A script's kill credit, sent.
     package(dmangos.world) void scriptKillCredit(uint entry, ulong guid, QuestStatus[uint]* proposed = null)
     {
-        creditCreatureOrGo(cast(int) entry, 0, guid, true, proposed);
+        creditCreatureOrGo(cast(int) entry, 0, guid, kill: true, proposed);
     }
 
     /// Kill credit of `entry` to this player and the members of its group on its map (2.4.3's
@@ -981,7 +981,7 @@ package(dmangos.world):
         }
         const slot = questSlot(id);
         if (slot < maxQuestLogSize)
-            setSlotState(slot, 2, true); // failed
+            setSlotState(slot, 2, on: true); // failed
         const quest = env.worldData.quests.quest(id);
         const timed = quest !is null && (quest.specialFlags & specialTimed);
         if (timed)
@@ -1015,7 +1015,7 @@ package(dmangos.world):
         q.changed = true;
         const slot = questSlot(id);
         if (slot < maxQuestLogSize)
-            setSlotState(slot, 1, false);
+            setSlotState(slot, 1, on: false);
     }
 
     /// The player turns to a quest's ender: what it asks for.
@@ -1027,7 +1027,7 @@ package(dmangos.world):
         const quest = env.worldData.quests.quest(request.id);
         if (!near || quest is null || !takesBack(giver, request.id))
             return;
-        sendRequestItems(*quest, request.guid, canReward(*quest), false);
+        sendRequestItems(*quest, request.guid, canReward(*quest), closeOnCancel: false);
     }
 
     /// The client asks for the rewards to choose from.
@@ -1043,7 +1043,7 @@ package(dmangos.world):
             completeQuest(request.id);
         if (questState(request.id) != QuestState.complete && !quest.autoComplete)
             return;
-        sendOfferReward(*quest, request.guid, true);
+        sendOfferReward(*quest, request.guid, enableNext: true);
     }
 
     /// The player chose a reward: the quest turned in; the next quest of the chain offered.
@@ -1058,7 +1058,7 @@ package(dmangos.world):
         if (!near || quest is null || !takesBack(giver, request.id))
             return;
         if (!canReward(*quest) || !roomForRewards(*quest, request.reward))
-            return sendOfferReward(*quest, request.guid, true);
+            return sendOfferReward(*quest, request.guid, enableNext: true);
         rewardQuest(*quest, request.reward);
         if (quest.rewMailTemplateId)
             sendMail(*quest, request.guid);
@@ -1084,7 +1084,7 @@ package(dmangos.world):
         if (quest.nextQuestInChain)
             if (const next = env.worldData.quests.quest(quest.nextQuestInChain))
                 if (gives(giver, next.id) && canTake(*next))
-                    sendDetails(*next, request.guid, true);
+                    sendDetails(*next, request.guid, activateAccept: true);
     }
 
     /// Whether there is room for the chosen item and the others.
@@ -1285,7 +1285,7 @@ package(dmangos.world):
                 && pending.quest == quest.id && pending.group == message.group)
             {
                 pending = PartyQuest.init;
-                acceptQuestFrom(message.sharer, quest.id, true, message.deadline);
+                acceptQuestFrom(message.sharer, quest.id, fromParty: true, message.deadline);
             }
             return;
         case PartyQuest.Action.escort:
@@ -1314,7 +1314,7 @@ package(dmangos.world):
             if (pending.sharer)
                 return questShareResponse(message.sharer, QuestShare.busy);
             pending = message;
-            sendDetails(*quest, message.sharer, true);
+            sendDetails(*quest, message.sharer, activateAccept: true);
             return;
         }
     }
@@ -1450,8 +1450,8 @@ package(dmangos.world):
         if (const credits = entry in env.worldData.killCredits)
             foreach (credit; *credits)
                 if (credit)
-                    creditCreatureOrGo(cast(int) credit, 0, guid, true);
-        creditCreatureOrGo(cast(int) entry, 0, guid, true);
+                    creditCreatureOrGo(cast(int) credit, 0, guid, kill: true);
+        creditCreatureOrGo(cast(int) entry, 0, guid, kill: true);
     }
 
     /**

@@ -1074,9 +1074,9 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         {
             enum uint stopsAll = UnitFlags.stunned | UnitFlags.fleeing | UnitFlags.confused;
             if ((flagged & stopsAll) & ~(flags & stopsAll))
-                ai.crowdControlBegan(false);
+                ai.crowdControlBegan(silenceOnly: false);
             else if ((flagged & UnitFlags.silenced) && !(flags & UnitFlags.silenced))
-                ai.crowdControlBegan(true);
+                ai.crowdControlBegan(silenceOnly: true);
         }
         if (flagged != flags)
         {
@@ -1229,7 +1229,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         if (auto aura = auras.find(spell, caster))
             if (aura.channelToken == token && !aura.detachedChannel && (aura.effects & (1u << effect)))
             {
-                loseAura(aura, map, true);
+                loseAura(aura, map, expired: true);
                 map.flushCreature(this);
                 return true;
             }
@@ -1293,7 +1293,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
                     const grace = aura.spell.id == crystalPrison ? 6_000 : 5_000;
                     expiredChannels ~= ExpiredChannel(aura.spell.id, now + grace, aura.caster, aura.channelToken);
                 }
-            loseAura(aura, map, true);
+            loseAura(aura, map, expired: true);
         }
         if (expired.length)
             map.flushCreature(this);
@@ -1810,7 +1810,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         w.put(pocketsRestockAt);
         w.put(loot !is null);
         if (loot !is null)
-            loot.saveHandoff(w, claimed, looter, true);
+            loot.saveHandoff(w, claimed, looter, withCoinPayout: true);
         const channel = ai.hasCreatureChannel;
         if (expiredChannels.length || channel)
         {
@@ -1900,7 +1900,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         pocketsEmptied = r.read!bool;
         pocketsRestockAt = r.read!long;
         if (r.read!bool)
-            loot = Loot.loadHandoff(guid, r, true);
+            loot = Loot.loadHandoff(guid, r, withCoinPayout: true);
         expiredChannels = null;
         if (!r.empty)
             foreach (_; 0 .. r.read!uint)

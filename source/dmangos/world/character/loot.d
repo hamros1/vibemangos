@@ -1111,7 +1111,7 @@ final class Loot
         else if (rule != LootRule.notGroup && !checked)
             groupCheck();
         looking[guid] = true;
-        looter.lootWindow(target, true);
+        looter.lootWindow(target, open: true);
         looter.deliver(contentFor(guid));
     }
 
@@ -1134,7 +1134,7 @@ final class Loot
     {
         looter.deliver(lootReleaseResponse(target));
         looking.remove(looter.looterGuid);
-        looter.lootWindow(target, false);
+        looter.lootWindow(target, open: false);
     }
 
     /// Closes every window open on the loot.
@@ -1410,7 +1410,7 @@ final class Loot
         if (guid in looking)
             sendReleaseFor(looter);
         else
-            looter.lootWindow(target, false);
+            looter.lootWindow(target, open: false);
         if (fake || lootedForEveryone())
         {
             sendReleaseForAll();
@@ -1440,7 +1440,7 @@ final class Loot
                     continue;
                 auto roll = new LootRoll(this, item);
                 rolls[item.slot] = roll;
-                if (roll.tryToStart(nowSeconds(), false))
+                if (roll.tryToStart(nowSeconds(), announce: false))
                     started ~= roll;
                 else
                     rolls.remove(item.slot);
@@ -1644,7 +1644,7 @@ final class LootRoll
         sendStartRoll();
         foreach (guid, vote; votes)
             if (vote.vote == RollVote.pass && loot.find(guid) !is null)
-                sendRoll(guid, 128, 128, true);
+                sendRoll(guid, 128, 128, autoPass: true);
     }
 
     private void toVoters(const Packet packet)
@@ -1879,7 +1879,7 @@ private void grantSoleCoins(Looter looter, uint copper)
 {
     looter.receiveMoney(copper);
     static if (isWotlk)
-        looter.deliver(lootMoneyNotify(copper, true));
+        looter.deliver(lootMoneyNotify(copper, sole: true));
 }
 
 package(dmangos.world) void tellLootCoinShare(Looter looter, uint copper)
@@ -1908,9 +1908,9 @@ unittest
     assert(loot.gold == 11 && looter.money == 0);
 
     ByteWriter writer;
-    loot.saveHandoff(writer, null, 0, true);
+    loot.saveHandoff(writer, null, 0, withCoinPayout: true);
     auto reader = ByteReader(writer.data);
-    auto moved = Loot.loadHandoff(loot.target, reader, true);
+    auto moved = Loot.loadHandoff(loot.target, reader, withCoinPayout: true);
     assert(reader.empty);
     moved.find = loot.find;
     moved.saveCoinPayout = (const ref CoinPayout plan) {

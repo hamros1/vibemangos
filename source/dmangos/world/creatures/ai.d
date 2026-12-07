@@ -295,7 +295,7 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
             const watcher = me.fighter;
             if (!detects(watcher, target, radius))
             {
-                if (behaviour && detects(watcher, target, radius, true))
+                if (behaviour && detects(watcher, target, radius, alert: true))
                     stealthAlert(who);
                 return;
             }
@@ -385,7 +385,7 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
         scope (exit) runningDeathEvent = false;
         world_ = map;
         if (map !is null)
-            map.trackCreatureCombat(me, false);
+            map.trackCreatureCombat(me, fighting: false);
         if (map !is null)
             interruptCast();
         casting_ = nextSwing = null;
@@ -968,7 +968,7 @@ private:
     {
         inCombat_ = true;
         if (auto meleeMap = remoteMeleeMap(map))
-            meleeMap.trackCreatureCombat(me, true);
+            meleeMap.trackCreatureCombat(me, fighting: true);
         combatStart = me.position;
         triggerCombatTimer();
         combatTick = combatManagerTick;
@@ -1424,7 +1424,7 @@ private:
 
                         const r = range(*info, lore.clientData)[1];
                         if (r > 5)
-                            scriptRangedMode(true, r - 2);
+                            scriptRangedMode(on: true, r - 2);
                     }
         }
         foreach (ref t; spellListTimers)
@@ -1628,7 +1628,7 @@ private:
         if (target.replica !is null)
         {
             if (auto meleeMap = remoteMeleeMap(map))
-                meleeMap.remoteCreatureSwing(me, target, 0, 0, 1, false, hand == AttackType.offHand);
+                meleeMap.remoteCreatureSwing(me, target, 0, 0, 1, secondary: false, hand == AttackType.offHand);
             return;
         }
         const self = me.fighter, other = target.fighter;
@@ -1672,7 +1672,7 @@ private:
     {
         const wasFighting = inCombat_;
         if (map !is null)
-            map.trackCreatureCombat(me, false);
+            map.trackCreatureCombat(me, fighting: false);
         world_ = map;
         spellListTimers = null; // its list's timers start again in its next fight
         if (rootedForFight)
@@ -1733,7 +1733,7 @@ private:
         const vertical = underwater || me.movement.has(MovementFlags.swimming);
         if (moved(me.position, Position(target.x, target.y, target.z), vertical) < 0.1f)
             return false;
-        const step = launchHabitatPath(me, map, target, underwater, false, home.orientation);
+        const step = launchHabitatPath(me, map, target, underwater, walk: false, home.orientation);
         evadingAcrossShore = step.continues;
         return step.duration != 0;
     }

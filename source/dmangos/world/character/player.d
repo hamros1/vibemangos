@@ -1184,7 +1184,7 @@ final class PlayerState : InventoryOwner
             const entry = client.skillLines.lookup(skill[0]);
             if (entry is null || skill[2] == 1)
                 continue;
-            const range = skillRangeType(entry, false);
+            const range = skillRangeType(entry, racial: false);
             if (range != SkillRange.level && range != SkillRange.mono)
                 continue;
             bool maximized;
@@ -2245,7 +2245,7 @@ unittest
     assert(p.createForOthers(1000, false).blockCount == 1 && p.groupView(Viewer.groupMate).blockCount == 1);
 
     // Flags and the chat tag.
-    p.setFlag(PlayerFlags.afk, true);
+    p.setFlag(PlayerFlags.afk, on: true);
     assert(p.hasFlag(PlayerFlags.afk) && p.chatTag == ChatTag.CHAT_TAG_AFK);
     p.gmTagOn = true;
     assert(p.chatTag == ChatTag.CHAT_TAG_GM && p.powerType == Power.rage);

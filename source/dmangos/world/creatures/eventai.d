@@ -947,11 +947,11 @@ final class EventAI
         {
             const target = targetOf(a.params[1], me, invoker);
             if (target)
-                me.scriptQuestEvent(a.params[0], target, false);
+                me.scriptQuestEvent(a.params[0], target, all: false);
             return target != 0;
         }
         case ActionType.questEventAll:
-            me.scriptQuestEvent(a.params[0], invoker, true);
+            me.scriptQuestEvent(a.params[0], invoker, all: true);
             return true;
         case ActionType.killedMonster:
         {
@@ -1016,10 +1016,10 @@ final class EventAI
             me.scriptCombatMovement(a.params[0] != 0);
             return true;
         case ActionType.setPhase:
-            changePhase(a.params[0], false);
+            changePhase(a.params[0], relative: false);
             return true;
         case ActionType.incPhase:
-            changePhase(a.params[0], true);
+            changePhase(a.params[0], relative: true);
             return true;
         case ActionType.evade:
             me.scriptEvade();

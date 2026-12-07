@@ -162,7 +162,7 @@ HonorRank rankOf(float rankPoints) pure nothrow @nogc @safe
             rank = 18;
         else
             rank = cast(ubyte)(cast(int)(rankPoints / 5000) + 5 + 1);
-        return rankInfo(rank, true);
+        return rankInfo(rank, positive: true);
     }
     const lost = -rankPoints;
     ubyte rank;
@@ -172,7 +172,7 @@ HonorRank rankOf(float rankPoints) pure nothrow @nogc @safe
         rank = 1;
     else
         rank = cast(ubyte)(4 - (cast(int)(lost / 5000) + 1));
-    return rankInfo(rank, false);
+    return rankInfo(rank, positive: false);
 }
 
 /// The rank bar: how far into its rank (0 to 255; negative ranks fill the other way).
@@ -607,8 +607,8 @@ final class Honor
     {
         if (bitIndex == 0 || bitIndex >= titleBits || knowsTitle(bitIndex))
             return;
-        setTitleBit(bitIndex, true);
-        me.deliver(titleEarned(bitIndex, true));
+        setTitleBit(bitIndex, known: true);
+        me.deliver(titleEarned(bitIndex, earned: true));
         update();
     }
 
@@ -617,10 +617,10 @@ final class Honor
     {
         if (bitIndex == 0 || !knowsTitle(bitIndex))
             return false;
-        setTitleBit(bitIndex, false);
+        setTitleBit(bitIndex, known: false);
         if (honorStored.chosenTitle == bitIndex)
             honorStored.chosenTitle = 0;
-        me.deliver(titleEarned(bitIndex, false));
+        me.deliver(titleEarned(bitIndex, earned: false));
         update();
         return true;
     }

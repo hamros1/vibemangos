@@ -74,7 +74,7 @@ final class DeadCreatures
                         copy.objectiveChanged();
                     else if (guid !in state.corpses)
                     {
-                        env.worldDatabase.saveInstanceRespawn(false, guid, creature.instanceId,
+                        env.worldDatabase.saveInstanceRespawn(gameObject: false, guid, creature.instanceId,
                             instanceDeathDeadline(*state, creature));
                     }
                     context.recovery.discardDungeonFight(creature.instanceId, guid);
@@ -143,7 +143,7 @@ final class DeadCreatures
             if (creature.summon.type != TempSpawnType.none)
                 env.worldDatabase.saveInstanceCorpse(record, 0);
             else if (context.creaturePools.manages(record.spawn))
-                context.creaturePools.dead(record.spawn, creature.respawnAt, false, record);
+                context.creaturePools.dead(record.spawn, creature.respawnAt, earlier: false, record);
             else
             {
                 respawnAt[record.spawn] = creature.respawnAt;
@@ -179,7 +179,7 @@ final class DeadCreatures
 
         ByteWriter state;
         auto loot = creature.loot;
-        loot.saveHandoff(state, claimed, looter, true);
+        loot.saveHandoff(state, claimed, looter, withCoinPayout: true);
         auto restock = creature.pocketsRestockAt;
         if (!restock && !loot.gold && loot.items.all!(item => item is claimed || !item.allowed.length))
             restock = env.unixTime + env.settings.creaturePickpocketRestockDelay;
@@ -197,7 +197,7 @@ final class DeadCreatures
         if (!record.spawn || (record.restockAt && record.restockAt <= env.unixTime))
             return;
         auto state = ByteReader(fromHex(record.loot));
-        creature.loot = Loot.loadHandoff(creature.guid, state, true);
+        creature.loot = Loot.loadHandoff(creature.guid, state, withCoinPayout: true);
         creature.pocketsRestockAt = record.restockAt;
         creature.pocketsEmptied = record.restockAt != 0;
         bindCreatureLoot(context, map, creature, creature.loot);
@@ -418,7 +418,7 @@ final class DeadCreatures
                     if (spawn is null || context.cantSpawnWhileBossDead(*spawn, state))
                     {
                         state.trashRespawns.remove(guid);
-                        env.worldDatabase.saveInstanceRespawn(false, guid, id, state.resetAt ? state.resetAt : now + 86_400);
+                        env.worldDatabase.saveInstanceRespawn(gameObject: false, guid, id, state.resetAt ? state.resetAt : now + 86_400);
                         continue;
                     }
                     const at = cellKeyAt(spawn.x, spawn.y);

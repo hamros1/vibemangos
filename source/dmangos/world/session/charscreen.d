@@ -77,7 +77,7 @@ private:
             if (request.type >= 8 || !((1u << request.type) & accountTypes))
                 return;
             deliver(imported!"dmangos.protocol.client".updateAccountData(request.type,
-                env.worldDatabase.accountData(false, account.id, request.type), 0,
+                env.worldDatabase.accountData(perCharacter: false, account.id, request.type), 0,
                 env.worldDatabase.accountDataTimes(false, account.id)[request.type]));
         }
 
@@ -100,7 +100,7 @@ private:
                 while (data.length && data[$ - 1] == 0)
                     data = data[0 .. $ - 1];
             }
-            env.worldDatabase.saveAccountData(false, account.id, request.type, env.unixTime, data);
+            env.worldDatabase.saveAccountData(perCharacter: false, account.id, request.type, env.unixTime, data);
         }
     }
 
@@ -437,7 +437,7 @@ mixin template CharacterLogin()
         instanceId_ = dungeons.instanceFor(state.guid, state.mapId); // a dungeon: its group's copy, or its own
         readRecords(RecordsRead.beforeMap);
         sendLoginPackets(recovered);
-        context.enterWorld(this, true); // after the player's own create block: now others see it, and it sees them
+        context.enterWorld(this, shipsShown: true); // after the player's own create block: now others see it, and it sees them
         env.worldDatabase.setOnline(guid, account.id, true, env.settings.realmId);
         movement.resetMovementCheck();
         surroundings.startFallAt(state.position.z);
@@ -446,7 +446,7 @@ mixin template CharacterLogin()
         if (auto group = groups.of(state.guid))
         {
             group.sendUpdateTo(state.guid);
-            group.updatePlayerOnlineStatus(this, true);
+            group.updatePlayerOnlineStatus(this, online: true);
         }
         updateLeaderFlag(); // as saved, or not
         death.onLogin();
@@ -464,7 +464,7 @@ mixin template CharacterLogin()
         if (savedUnread)
             return leaveIfUnread(); // back to the character screen, its records as saved
         if (!state.gmInvisible) // restored `.invisible`: its friends keep seeing it offline
-            contacts.announceToFriends(true);
+            contacts.announceToFriends(online: true);
         guild.login();
         // An interrupted battleground can send the character straight to another node.
         battlefield.battlegroundOnLogin();
@@ -618,7 +618,7 @@ mixin template CharacterLogin()
         static if (imported!"dmangos.clientversion".isTbc)
             deliver(imported!"dmangos.protocol.login".unlearnSpells());
         auras.sendAllSpellMods(); // the talents' modifiers, as the client adds them to its spells
-        auras.sendPhases(false); // 3.3.5a: its phases, if its auras put it in others than the normal world's
+        auras.sendPhases(evenIfNormal: false); // 3.3.5a: its phases, if its auras put it in others than the normal world's
         {
             ServerActionButtons buttons;
             buttons.buttons = state.actionButtons;

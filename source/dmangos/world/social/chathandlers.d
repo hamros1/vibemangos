@@ -379,15 +379,15 @@ final class Chat
         if (me.state.hasFlag(flag))
         {
             if (message.length == 0)
-                me.state.setFlag(flag, false);
+                me.state.setFlag(flag, on: false);
             else
                 me.state.autoReply = message;
         }
         else
         {
             me.state.autoReply = message.length ? message : defaultMessage;
-            me.state.setFlag(other, false);
-            me.state.setFlag(flag, true);
+            me.state.setFlag(other, on: false);
+            me.state.setFlag(flag, on: true);
         }
         me.flushPlayerChanges();
         if (auto group = groups.of(me.state.guid))

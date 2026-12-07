@@ -365,7 +365,7 @@ unittest
     assert(g.ai.inCombat && g.ai.currentVictim == innkeeper, "at its owner's enemy");
 
     // Off the map with its owner.
-    me.guardians.removeGuardians(true);
+    me.guardians.removeGuardians(force: true);
     assert(me.guardians.ownGuardians().length == 0 && map.findObject(g.guid) is null);
 
     // A wild object: beside the caster, no one's.

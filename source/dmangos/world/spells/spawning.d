@@ -161,8 +161,8 @@ Creature summonTotem(ref Caster caster, const(SpellInfo)* spell, size_t i,
         v.addFlags!UNIT_FIELD_FLAGS(UnitFlags.playerControlled);
     totem.totemOwner = caster.guid;
     totem.ai.react = ReactState.passive; // it stands and casts; it does not fight
-    totem.ai.scriptMelee(false);
-    totem.ai.scriptCombatMovement(false);
+    totem.ai.scriptMelee(on: false);
+    totem.ai.scriptCombatMovement(on: false);
     if (const s = entry in context.worldData.creatureControlSpells)
         if (const info = context.worldData.spells.spell((*s)[0]))
         {

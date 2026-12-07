@@ -665,7 +665,7 @@ final class BattlegroundQueue
                     slot = cast(int) j;
             tickets[p][slot] = Ticket(type, Stage.queued, 0, g, 0, arenaType);
             send(p, battlefieldStatus(slot, type, 0,
-                BattlegroundStatus.waitQueue, averageWait(type, team, g.bracket), 0, false, arenaOf(arenaType, 0, g)));
+                BattlegroundStatus.waitQueue, averageWait(type, team, g.bracket), 0, alliance: false, arenaOf(arenaType, 0, g)));
             if (asGroup)
                 send(p, groupJoinedBattleground(cast(int) battlegroundWireId(type)));
         }
@@ -787,12 +787,12 @@ final class BattlegroundQueue
             {
             case Stage.queued:
                 send(guid, battlefieldStatus(cast(uint) i, t.type, 0, BattlegroundStatus.waitQueue,
-                    averageWait(t.type, t.group.team, t.group.bracket), sinceMs(t.group.joined), false, arenaOf(t.arenaType, 0, t.group)));
+                    averageWait(t.type, t.group.team, t.group.bracket), sinceMs(t.group.joined), alliance: false, arenaOf(t.arenaType, 0, t.group)));
                 break;
             case Stage.invited:
                 const left = t.group.inviteEnds > now ? (t.group.inviteEnds - now).total!"msecs" : 0;
                 send(guid, battlefieldStatus(cast(uint) i, t.type, clientIdOf(t.instance),
-                    BattlegroundStatus.waitJoin, cast(uint) left, 0, false, arenaOf(t.arenaType, t.instance, t.group)));
+                    BattlegroundStatus.waitJoin, cast(uint) left, 0, alliance: false, arenaOf(t.arenaType, t.instance, t.group)));
                 break;
             case Stage.inside:
                 sendMatchStatus(guid, cast(uint) i, t);
@@ -990,7 +990,7 @@ final class BattlegroundQueue
                                 const slot = slotOf(p, g.type, g.arenaType);
                                 if (slot >= 0)
                                     send(p, battlefieldStatus(slot, g.type, clientIdOf(g.invitedTo),
-                                        BattlegroundStatus.waitJoin, cast(uint)(inviteTime - remindAfter).total!"msecs", 0, false, arenaOf(g.arenaType, g.invitedTo, g)));
+                                        BattlegroundStatus.waitJoin, cast(uint)(inviteTime - remindAfter).total!"msecs", 0, alliance: false, arenaOf(g.arenaType, g.invitedTo, g)));
                             }
                         }
                     }
@@ -1196,7 +1196,7 @@ private:
             tickets[p][slot].stage = Stage.invited;
             tickets[p][slot].instance = copy.instance;
             send(p, battlefieldStatus(slot, g.type, copy.clientId, BattlegroundStatus.waitJoin,
-                cast(uint) inviteTime.total!"msecs", 0, false, arenaOf(g.arenaType, copy.instance, g)));
+                cast(uint) inviteTime.total!"msecs", 0, alliance: false, arenaOf(g.arenaType, copy.instance, g)));
         }
     }
 

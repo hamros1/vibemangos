@@ -152,7 +152,7 @@ final class WarsongRules : BattlegroundRules
             {
                 respawnLeft[side] -= elapsed;
                 if (respawnLeft[side] <= Duration.zero)
-                    respawnAtBase(copy, side, true);
+                    respawnAtBase(copy, side, afterCapture: true);
             }
             else if (copy.worldStates.get(flagStates[side], 0) == flagOnGround && dropLeft[side] > Duration.zero)
             {
@@ -293,7 +293,7 @@ private:
                 return;
             removeDropped(copy, team);
             copy.setWorldState(hudStates[team], iconInvisible);
-            respawnAtBase(copy, team, false);
+            respawnAtBase(copy, team, afterCapture: false);
             copy.addScore(who, scoreReturns);
             copy.message(stringReturned[team], sideChat(team), who);
             copy.playSound(soundReturned);
@@ -360,7 +360,7 @@ private:
             dropped[side] = copy.placeObjectAt(who, droppedFlags[side]);
             if (dropped[side] == 0) // nowhere to put it (its carrier is not here): it goes home
             {
-                respawnAtBase(copy, side, false);
+                respawnAtBase(copy, side, afterCapture: false);
                 continue;
             }
             copy.message(stringDropped[side], sideChat(side), who);
@@ -428,7 +428,7 @@ private:
     void respawnDropped(Battleground copy, ubyte side)
     {
         removeDropped(copy, side);
-        respawnAtBase(copy, side, false);
+        respawnAtBase(copy, side, afterCapture: false);
         copy.message(stringPlacedOne[side], ChatType.CHAT_MSG_BG_SYSTEM_NEUTRAL);
         copy.playSound(soundFlagsBack);
     }

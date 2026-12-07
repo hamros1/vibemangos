@@ -538,7 +538,7 @@ Result handleNpcPossessCommand(GmCall gm)
         gm.fail("This creature cannot be possessed.");
         return Result.done;
     }
-    gm.self.pets.takeCharm(creature, null, true);
+    gm.self.pets.takeCharm(creature, null, possess: true);
     return Result.done;
 }
 
@@ -577,7 +577,7 @@ void npcWalkTo(GmCall gm, Creature creature, Position at)
     auto previous = creature.generator;
     if (auto point = cast(PointMovement) previous)
         previous = point.after;
-    auto move = new PointMovement(Vector3(at.x, at.y, at.z), at.orientation, true, previous);
+    auto move = new PointMovement(Vector3(at.x, at.y, at.z), at.orientation, walk: true, previous);
     creature.generator = move;
     move.initialize(creature, gm.map);
     gm.map.wake(creature.guid);
@@ -952,13 +952,13 @@ bool monsterChat(GmCall gm, string text, bool yell)
 /// `.npc say <text>`.
 Result handleMonsterSayCommand(GmCall gm, Rest text = Rest.init)
 {
-    return (gm.monsterChat(text, false)) ? Result.done : Result.syntax;
+    return (gm.monsterChat(text, yell: false)) ? Result.done : Result.syntax;
 }
 
 /// `.npc yell <text>`.
 Result handleMonsterYellCommand(GmCall gm, Rest text = Rest.init)
 {
-    return (gm.monsterChat(text, true)) ? Result.done : Result.syntax;
+    return (gm.monsterChat(text, yell: true)) ? Result.done : Result.syntax;
 }
 
 
@@ -1243,7 +1243,7 @@ unittest
         assert(node.spawnEditor.spawnGameObjectAt(node.map(0), chair.entry, at, true) !is null);
     }
     assert(db.creatureSpawnRows.length == 2 && db.gameObjectSpawnRows.length == 2);
-    auto transient = right.spawnEditor.spawnGameObjectAt(right.map(0), chair.entry, at, false);
+    auto transient = right.spawnEditor.spawnGameObjectAt(right.map(0), chair.entry, at, save: false);
     auto changed = cast(imported!"dmangos.world.objects.gameobject".GameObjectSpawn) transient.spawn;
     changed.y += 1;
     transient = right.spawnEditor.respawnGameObjectAs(right.map(0), transient, changed);

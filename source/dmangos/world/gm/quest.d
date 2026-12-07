@@ -455,7 +455,7 @@ Result handleQuestGiverCommand(GmCall gm, uint questId = 0)
 {
     if (questId == 0)
         return Result.syntax;
-    gm.questRelation(questId, true);
+    gm.questRelation(questId, starts: true);
     return Result.done;
 }
 
@@ -464,7 +464,7 @@ Result handleQuestFinisherCommand(GmCall gm, uint questId = 0)
 {
     if (questId == 0)
         return Result.syntax;
-    gm.questRelation(questId, false);
+    gm.questRelation(questId, starts: false);
     return Result.done;
 }
 

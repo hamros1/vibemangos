@@ -185,9 +185,9 @@ final class Reputation
         {
             // Falling to hostile is war (forced, and locked); rising to neutral is peace.
             if (newRank < ReputationRank.unfriendly && newRank < oldRank && oldRank > ReputationRank.hostile)
-                setAtWar(*state, true);
+                setAtWar(*state, on: true);
             else if (newRank > ReputationRank.unfriendly && newRank > oldRank && oldRank < ReputationRank.neutral)
-                setAtWarById(f.reputationListId, false);
+                setAtWarById(f.reputationListId, on: false);
         }
         return newRank > oldRank;
     }
@@ -283,13 +283,13 @@ final class Reputation
             if (row.flags & FactionFlag.visible)
                 makeVisible(*s);
             if (row.flags & FactionFlag.inactive)
-                setInactive(f.reputationListId, true);
+                setInactive(f.reputationListId, on: true);
             if (row.flags & FactionFlag.atWar)
-                setAtWar(*s, true);
+                setAtWar(*s, on: true);
             else if (s.flags & FactionFlag.visible)
-                setAtWar(*s, false);
+                setAtWar(*s, on: false);
             if (rankWith(f) <= ReputationRank.hostile)
-                setAtWar(*s, true);
+                setAtWar(*s, on: true);
             if (s.flags == row.flags)
                 s.needSend = s.needSave = false;
         }
@@ -343,7 +343,7 @@ unittest
     assert(rep.rankWith(stormwind) == ReputationRank.honored && rep.states[0].standing == 6000);
     assert(rep.made == [0], "now in the list");
     // Peace forced (0x10) keeps Stormwind out of war; the cap holds.
-    rep.setAtWarById(0, true);
+    rep.setAtWarById(0, on: true);
     assert(!rep.atWarWith(stormwind));
     rep.change(stormwind, 100_000, true, none);
     assert(rep.standingWith(stormwind) == reputationCap);

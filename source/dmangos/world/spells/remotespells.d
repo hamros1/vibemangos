@@ -579,7 +579,7 @@ final class RemoteSpells
             return false;
         if (hit.playerProjectile)
         {
-            if (!sendReplicaSpellImpact(map_, peer, hit, true))
+            if (!sendReplicaSpellImpact(map_, peer, hit, projectile: true))
                 queueReplicaSpellImpact(ReplicaSpellImpact(env.now(), hit, MonoTime.init, hit.redirectOwner));
             return true;
         }
@@ -1166,7 +1166,7 @@ final class RemoteSpells
                 || !map_.inLineOfSight(caster.position, victim.position))
                 return replyCreatureCast(peer, message, SpellMissInfo.evade);
             if (spell.effect[message.effect] == SpellEffect.applyAura)
-                return remoteProcEffect(peer, message, spell, victim, hostile, false);
+                return remoteProcEffect(peer, message, spell, victim, hostile, casterPvP: false);
         }
         else if (message.triggered)
         {
@@ -1245,7 +1245,7 @@ final class RemoteSpells
                     const immune = victim.fighter.immune;
                     effects = unblockedAuraEffects(*spell, effects, immune);
                     if (effects)
-                        installRemoteAura(victim, message, spell, true, attacker.hasFlag(UnitFlags.pvp), message.auraMs,
+                        installRemoteAura(victim, message, spell, hostile: true, attacker.hasFlag(UnitFlags.pvp), message.auraMs,
                             effects);
                 }
                 namedCreatureHit(victim, message, spell);
@@ -1340,14 +1340,14 @@ final class RemoteSpells
                 applyNamedChannelCompletion(caster, victim, spell, message.channelToken);
             return;
         case AreaDamage.ChannelUpdate.cancel:
-            updateRemoteChannelAura(victim, message, true);
+            updateRemoteChannelAura(victim, message, cancel: true);
             return;
         case AreaDamage.ChannelUpdate.shorten:
             const fields = caster.replica is null ? caster.fields : &caster.replica.fieldsOf();
             if (message.namedCreature && (fields.get!UNIT_CHANNEL_SPELL != message.spell
                 || fields.get!UNIT_FIELD_CHANNEL_OBJECT != message.target))
                 return;
-            if (updateRemoteChannelAura(victim, message, false) && message.namedCreature)
+            if (updateRemoteChannelAura(victim, message, cancel: false) && message.namedCreature)
                 replyCreatureCast(peer, message, SpellMissInfo.none);
             return;
         }

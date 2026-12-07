@@ -777,7 +777,7 @@ unittest
     // target, caster, spell, damage, overkill, school, absorbed, resisted, 2 bytes, blocked, the crit's bit, a byte
     assert(hit.length == 2 + 2 + 4 + 4 + 4 + 1 + 4 + 4 + 2 + 4 + 4 + 1);
     assert(hit[8 .. 17] == [100, 0, 0, 0, 0, 0, 0, 0, 4] && hit[17] == 3 && hit[21] == 4 && hit[27] == 6 && hit[31] == 2);
-    const heal = healLog(5, 7, 2050, 50, true).body_;
+    const heal = healLog(5, 7, 2050, 50, crit: true).body_;
     // target, caster, spell, amount, overhealing, absorbed, crit, a byte
     assert(heal.length == 2 + 2 + 4 + 4 + 4 + 4 + 1 + 1 && heal[8] == 50 && heal[20] == 1);
 }

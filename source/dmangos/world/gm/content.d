@@ -103,7 +103,7 @@ Result handleFormationAddCommand(GmCall gm, float distance = 3, float degrees = 
     }
     auto follower = gm.selectedSavedSpawn();
     return (follower is null || gm.saveNpcLink(follower, CreatureLink(gm.kept.formationLeader, 0, LinkFlag.follow, 0,
-        true, distance, cast(float)(degrees % 360 * PI / 180)))) ? Result.done : Result.syntax;
+        hasOffset: true, distance, cast(float)(degrees % 360 * PI / 180)))) ? Result.done : Result.syntax;
 }
 
 /// `.npc formation-remove`: the selected spawn's link cleared.

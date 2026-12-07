@@ -98,7 +98,7 @@ final class CreatureFactory
                 LiquidData liquid;
                 if (ground.swimmingVolume(Vector3(spawn.x, spawn.y, spawn.z), creature.collisionHeight, liquid))
                 {
-                    creature.setSwimming(true);
+                    creature.setSwimming(swimming: true);
                     creature.values.clearChanges();
                 }
             }

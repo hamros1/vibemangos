@@ -1235,7 +1235,7 @@ final class Inventory
         if (!limit)
             return InventoryResult.ok;
         const category = proto.limitCategory;
-        const current = countWhere((const Item item) => item.proto.limitCategory == category, true, skip);
+        const current = countWhere((const Item item) => item.proto.limitCategory == category, inBank: true, skip);
         if (current + count <= limit)
             return InventoryResult.ok;
         if (noSpace)
@@ -2122,7 +2122,7 @@ final class Inventory
             }
             slot = oldestSlot;
         }
-        removeFromBuyback(slot, true);
+        removeFromBuyback(slot, destroy: true);
         slots[slot] = item;
         unqueue(item);
         item.slot = slot;
@@ -2734,7 +2734,7 @@ unittest
     assert(fields.get!PLAYER_FIELD_BUYBACK_TIMESTAMP_1 == 100 + 30 * 3600);
     const sold = inventory.takeChanges();
     assert(sold.length == 1 && sold[0].state == ItemState.removed && shirt.state == ItemState.new_);
-    inventory.removeFromBuyback(buybackSlotStart, false);
+    inventory.removeFromBuyback(buybackSlotStart, destroy: false);
     inventory.store([ItemPosCount(itemPos(bag0, 24), 1)], shirt);
     const bought = inventory.takeChanges();
     assert(bought.length == 1 && bought[0].state == ItemState.new_ && fields.get!PLAYER_FIELD_BUYBACK_PRICE_1 == 0);

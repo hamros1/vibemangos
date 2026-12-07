@@ -471,7 +471,7 @@ struct AuraSet
         list ~= aura;
         ++changes;
         writeSlot(aura, values);
-        showOnFields(aura, true, values);
+        showOnFields(aura, applied: true, values);
         return aura;
     }
 
@@ -547,7 +547,7 @@ struct AuraSet
             clearSlot(values, aura.slot);
             aura.slot = noSlot;
         }
-        showOnFields(aura, false, values);
+        showOnFields(aura, applied: false, values);
     }
 
     /// Whether no aura holds slot `s`: 1.12's and 2.4.3's fields say; 3.3.5a's have no auras, the list does.

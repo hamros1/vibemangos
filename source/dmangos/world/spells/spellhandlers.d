@@ -551,7 +551,7 @@ package(dmangos.world):
             return;
         const bag = request.bag, slot = request.slot;
         auto targets = request.targets;
-        useInventoryItem(me.state.inventory[bag, slot], targets, true);
+        useInventoryItem(me.state.inventory[bag, slot], targets, handoff: true);
     }
 
     /// 3.3.5a: the glyph socket the last item used names (`ClientUseItem.glyphSlot`), for its effect 74.
@@ -657,7 +657,7 @@ package(dmangos.world):
         if (spell.id == dominionOfSoul)
         {
             // Dominion's possession and haste affect the same named dragon, even if the client sent no unit.
-            auto dragon = singleNamedScriptTarget(spell, false);
+            auto dragon = singleNamedScriptTarget(spell, acrossNodes: false);
             if (!dragon)
                 return deliverCastResult(spell.id, SpellCastResult.badTargets, spell);
             actual = SpellTargets(TargetFlags.unit, dragon.combatGuid);
@@ -716,13 +716,13 @@ package(dmangos.world):
         if (cluster.sendAreaDamage !is null && (remoteSpells.namedCreatureRouting(spell) != noEffect
                 || remoteSpells.namedCreatureChannel(spell) != noEffect))
             return 0;
-        auto chosen = singleNamedScriptTarget(spell, true);
+        auto chosen = singleNamedScriptTarget(spell, acrossNodes: true);
         return chosen.replica !is null && me.map.inLineOfSight(me.state.position, chosen.position) ? chosen.combatGuid : 0;
     }
 
     package(dmangos.world) bool resumeNamedScriptCast(const(SpellInfo)* spell, ulong target)
     {
-        auto chosen = singleNamedScriptTarget(spell, false);
+        auto chosen = singleNamedScriptTarget(spell, acrossNodes: false);
         if (chosen && chosen.combatGuid == target && me.map.inLineOfSight(me.state.position, chosen.position))
             return true;
         deliverCastResult(spell.id, SpellCastResult.badTargets, spell);
@@ -1802,9 +1802,9 @@ package(dmangos.world):
             me.state.values.set!UNIT_FIELD_CHANNEL_OBJECT(channelTarget);
             me.flushPlayerChanges();
             if (followingNamedCreature && namedChannelPeer)
-                me.map.holdCasterReplica(me.state.guid, namedChannelPeer, cast(uint) channelTimer + 5_000, true);
+                me.map.holdCasterReplica(me.state.guid, namedChannelPeer, cast(uint) channelTimer + 5_000, refresh: true);
             else if (auto target = cast(Replica) me.map.findObject(channelTarget))
-                me.map.holdCasterReplica(me.state.guid, target.owner, cast(uint) channelTimer + 5_000, true);
+                me.map.holdCasterReplica(me.state.guid, target.owner, cast(uint) channelTimer + 5_000, refresh: true);
         }
     }
 
@@ -1856,7 +1856,7 @@ package(dmangos.world):
         state.put(fleet.transportNow());
         writeCastHandoff(state);
         writeFlightHandoff(state);
-        remoteSpells.writeReplicaImpacts(me.state.guid, state, false);
+        remoteSpells.writeReplicaImpacts(me.state.guid, state, departing: false);
         auto aura = activeRecoveryChannelAura();
         state.put(aura !is null);
         if (aura !is null)
@@ -3147,7 +3147,7 @@ package(dmangos.world):
             }
             else if (a == ImplicitTarget.unitScriptNearCaster)
             {
-                const near = targeting.scriptTargetNear(spell, context.spellScriptTargets(spell.id, i), false).combatGuid;
+                const near = targeting.scriptTargetNear(spell, context.spellScriptTargets(spell.id, i), acrossNodes: false).combatGuid;
                 if (!near && context.spellScriptTargets(spell.id).length && !context.spellScriptTargets(spell.id, i).length)
                     return false;
                 targets = [near ? near : me.state.guid];
@@ -3415,7 +3415,7 @@ package(dmangos.world):
                         endChannel(Yes.cancelled);
                 }
                 else if (drain !is null && channelSpell is spell)
-                    castProcAtReplica(spell, drain, c.custom, true);
+                    castProcAtReplica(spell, drain, c.custom, channelled: true);
             }
             channelFailed = false;
         }
@@ -3985,7 +3985,7 @@ package(dmangos.world):
         Fighter victim;
         victim.player = true;
         victim.level = level;
-        const r = partiallyResisted(damage, resistance, me.state.level, victim, false,
+        const r = partiallyResisted(damage, resistance, me.state.level, victim, binary: false,
             uniform!"[]"(1u, 10000u, me.map.random));
         damage = r.damage;
         return r.resisted;
@@ -4093,7 +4093,7 @@ package(dmangos.world):
         const held = crowdControlRefusal(spell);
         if (held != SpellCastResult.ok)
             return held;
-        const riding = me.mounting.mountedCastRefusal(spell, false); // "You are mounted" (`dmangos.world.character.mounting`)
+        const riding = me.mounting.mountedCastRefusal(spell, triggered: false); // "You are mounted" (`dmangos.world.character.mounting`)
         if (riding != SpellCastResult.ok)
             return riding;
         if (spell.id == cannibalize && !edibleCorpseNear(range(*spell, env.clientData)[1]))
@@ -4339,7 +4339,7 @@ package(dmangos.world):
         case UnitKind.none:
             break;
         case UnitKind.creature:
-            spellAttacked(victim.creature, total, false, school);
+            spellAttacked(victim.creature, total, tick: false, school);
             break;
         case UnitKind.player:
             import dmangos.world.combat.unit : Blow, dealDamage;

@@ -279,7 +279,7 @@ final class Fishing
     {
         const state = handoffState();
         if (state.length)
-            removeBobber(true); // the destination sends the original bobber's create block
+            removeBobber(departing: true); // the destination sends the original bobber's create block
         return state;
     }
 

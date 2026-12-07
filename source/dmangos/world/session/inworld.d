@@ -318,14 +318,14 @@ private:
         grouping.leaveGroupsOnLogout(loggingOut);
         if (authoritative)
             context.channelCommand(this, ChannelOp.leaveAll, null);
-        contacts.announceToFriends(false);
+        contacts.announceToFriends(online: false);
         guild.logout();
         auto group = groups.of(state.guid);
         context.leaveWorld(this, leaving);
         // The others see the player offline; a party it left tells them itself (in a cluster, the
         // group here is a mirror that has not heard yet).
         if (group !is null && (group.isRaid || !loggingOut))
-            group.updatePlayerOnlineStatus(this, false);
+            group.updatePlayerOnlineStatus(this, online: false);
         state = null;
         travel.teleporting = Teleport.none;
         state_ = WorldState.characterScreen;
@@ -409,7 +409,7 @@ private:
         if (action.attack)
             melee.handleAttackSwing(ClientGuid(action.attack));
         if (action.tradeTarget)
-            trading.initiateTrade(action.tradeTarget, false);
+            trading.initiateTrade(action.tradeTarget, mayMigrate: false);
         if (action.noticedBy)
             if (auto creature = cast(Creature) map.findObject(action.noticedBy))
                 if (creature.ai !is null && creature.ai.mayNotice)
@@ -443,7 +443,7 @@ private:
                     spells.castSpell(spell, t, No.triggered, 0);
                 }
         if (action.useItem)
-            spells.useInventoryItem(state.inventory.byGuid(action.useItem), action.castTargets, false, action.namedCreature);
+            spells.useInventoryItem(state.inventory.byGuid(action.useItem), action.castTargets, handoff: false, action.namedCreature);
     }
 
     package(dmangos.world) bool hasPendingPlayerSpell()
@@ -676,7 +676,7 @@ private:
         else if (context.instanceState(instanceId_) is null)
             instanceId_ = dungeons.instanceFor(guid, character.map);
         refreshGmAccess();
-        this.state = makePlayer(character, false);
+        this.state = makePlayer(character, offlineRest: false);
         if (this.state.ownership <= carried.ownership)
             this.state.ownership = carried.ownership + 1; // a later owner than the one it came from
         this.state.movement = movement;
@@ -780,7 +780,7 @@ private:
         explorer.pendingZone = state.read!uint;
         chat.floodLines = state.read!uint;
         chat.floodTime = state.read!long;
-        gmSession.readGmSession(state, false); // as they were there, for this session
+        gmSession.readGmSession(state, allowedOnly: false); // as they were there, for this session
         // The old node wrote the gateway's checkpoint of them before the move; with none to keep, nothing is there.
         gmSessionKnown = gmSession.gmToggles() == 0 && gmSession.allowedWhispers.length == 0;
         gmSession.gmSessionWritten = null;
@@ -809,7 +809,7 @@ private:
             return completeLogout();
         logoutRequestedAt = env.now();
         loggingOut = true;
-        state.setLogoutStun(true);
+        state.setLogoutStun(on: true);
         deliver(imported!"dmangos.protocol.movement".movementOrder(imported!"dmangos.protocol.movement".MoveOrder.root, state.guid, moveOrders.counter++));
         flushPlayerChanges();
     }
@@ -821,7 +821,7 @@ private:
         if (!loggingOut)
             return;
         loggingOut = false;
-        state.setLogoutStun(false);
+        state.setLogoutStun(on: false);
         deliver(imported!"dmangos.protocol.movement".movementOrder(imported!"dmangos.protocol.movement".MoveOrder.unroot, state.guid, moveOrders.counter++));
         flushPlayerChanges();
     }
@@ -853,11 +853,11 @@ private:
         if (battlegroundCheckDue)
         {
             battlegroundCheckDue = false;
-            battlefield.battlegroundOnLogin(true);
+            battlefield.battlegroundOnLogin(migrated: true);
         }
         if (state is null)
             return;
-        gmSession.checkpointGmSession(false); // a toggle just set (by the GM or on the GM) is in the gateway's checkpoint
+        gmSession.checkpointGmSession(full: false); // a toggle just set (by the GM or on the GM) is in the gateway's checkpoint
         movement.updateElevatorPassenger();
         if (state is null)
             return;

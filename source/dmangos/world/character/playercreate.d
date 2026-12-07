@@ -986,7 +986,7 @@ private:
             ushort value, maxValue, step;
             if (const entry = client.skillLines.lookup(id))
             {
-                final switch (skillRangeType(entry, false))
+                final switch (skillRangeType(entry, racial: false))
                 {
                 case SkillRange.language:
                     value = maxValue = 300;

@@ -415,7 +415,7 @@ final class Linking
         if (f.pathId && cast(WaypointMovement) leader.generator is null && (leader.ai is null || !leader.ai.inCombat))
             if (const path = env.worldData.waypoints.path(f.pathId))
             {
-                leader.generator = new WaypointMovement(path, f.movementType == 4, f.pathId, true);
+                leader.generator = new WaypointMovement(path, f.movementType == 4, f.pathId, fromTable: true);
                 m.wake(leader.guid);
             }
         uint index;

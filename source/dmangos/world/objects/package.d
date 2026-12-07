@@ -546,7 +546,7 @@ struct UpdateValues
             if (value && (visibility[i] & seenByEveryone))
                 found ~= SlotValue(cast(ushort) i, value);
         static if (isWotlk)
-            addAuraWords(found, false);
+            addAuraWords(found, onlyChanged: false);
         return found;
     }
 
@@ -559,7 +559,7 @@ struct UpdateValues
             if ((changed[i / 32] & (1u << (i % 32))) && (visibility[i] & seenByEveryone))
                 found ~= SlotValue(cast(ushort) i, value);
         static if (isWotlk)
-            addAuraWords(found, true);
+            addAuraWords(found, onlyChanged: true);
         return found;
     }
 

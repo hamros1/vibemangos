@@ -895,13 +895,13 @@ final class Guilding
     @Handles(Opcode.CMSG_GUILD_PROMOTE, WorldState.inWorld)
     void handleGuildPromote(const ClientGuildName request)
     {
-        changeRank(true, request.name);
+        changeRank(promote: true, request.name);
     }
 
     @Handles(Opcode.CMSG_GUILD_DEMOTE, WorldState.inWorld)
     void handleGuildDemote(const ClientGuildName request)
     {
-        changeRank(false, request.name);
+        changeRank(promote: false, request.name);
     }
 
     @Handles(Opcode.CMSG_GUILD_LEADER, WorldState.inWorld)

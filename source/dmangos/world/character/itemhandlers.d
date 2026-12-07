@@ -642,7 +642,7 @@ package(dmangos.world):
         if (const result = me.inventory.canStore(nullBag, nullSlot, dest, item, No.swap, bagSlot))
             return sendEquipError(result, item, null, bagSlot);
         me.state.pay(price);
-        me.inventory.removeFromBuyback(request.slot, false);
+        me.inventory.removeFromBuyback(request.slot, destroy: false);
         me.inventory.store(dest, item);
         me.flushInventory(Yes.moneyChanged);
     }
@@ -987,10 +987,10 @@ package(dmangos.world):
         if (request.item)
         {
             if (auto item = me.inventory.byGuid(request.item))
-                durabilityRepair(item.pos, true, discount);
+                durabilityRepair(item.pos, cost: true, discount);
         }
         else
-            durabilityRepairAll(true, discount);
+            durabilityRepairAll(cost: true, discount);
         if (repairFromGuild)
             guildBank.repairsPaid(repairedFromGuild);
         repairFromGuild = false;

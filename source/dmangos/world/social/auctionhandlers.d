@@ -413,7 +413,7 @@ package AuctionRecord auctionListing(uint id, uint house, uint owner, const ref 
 package void announceAuctionBid(GroupDirectory directory,
     const ref AuctionRecord auction)
 {
-    directory.deliverTo(auction.owner, ownerNotification(auction, false));
+    directory.deliverTo(auction.owner, ownerNotification(auction, sold: false));
 }
 
 // ---------------------------------------------------------------------------

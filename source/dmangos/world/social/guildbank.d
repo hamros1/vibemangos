@@ -538,7 +538,7 @@ final class GuildBanking
             return;
         if (!(r.bag == nullBag && r.bagSlot == nullSlot) && !isInventoryPos(r.bag, r.bagSlot))
             return deliver(imported!"dmangos.protocol.packet".packet(imported!"dmangos.protocol.item"
-                .inventoryChangeFailure(InventoryResult.none, false, 0, 0, 0, 0)));
+                .inventoryChangeFailure(InventoryResult.none, levelError: false, 0, 0, 0, 0)));
         if (swapsWithBags(g, r))
             swapWithBags(g, *m, r);
         else if (r.toCharacter)
@@ -598,7 +598,7 @@ final class GuildBanking
     private void equipError(imported!"dmangos.world.character.inventory".InventoryResult result)
     {
         deliver(imported!"dmangos.protocol.packet".packet(inventoryChangeFailure(
-            result, false, 0, 0, 0, 0)));
+            result, levelError: false, 0, 0, 0, 0)));
     }
 
     /// The bags' item at `bag`, `slot` into the bank (all, or `split` of it): an empty slot (or tab `tab`'s first

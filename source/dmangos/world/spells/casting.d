@@ -722,7 +722,7 @@ float magicMissChance(const Fighter caster, const Fighter victim, const ref Spel
     // `CalculateSpellMissChance`: "unavoidable spell miss is at least 1%"), then its resists on top.
     import std.algorithm.comparison : clamp;
 
-    float chance = clamp(spellMissChance(caster.level, victim.level, victim.player, false) - hitBonus
+    float chance = clamp(spellMissChance(caster.level, victim.level, victim.player, bounded: false) - hitBonus
         - victim.attackerHit[2], 1.0f, 100.0f);
     // Resisted more often for its mechanic (a fear, a stun): the victim's `MOD_MECHANIC_RESISTANCE`.
     if (spell.casting.mechanic && spell.casting.mechanic < mechanics)

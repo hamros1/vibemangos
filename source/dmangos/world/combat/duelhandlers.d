@@ -300,8 +300,8 @@ package(dmangos.world):
  */
 unittest
 {
-    testDuel(false);
-    testDuel(true);
+    testDuel(crossNode: false);
+    testDuel(crossNode: true);
 }
 
 /// A player's duel with themselves is no duel: no request, no flag, no side.

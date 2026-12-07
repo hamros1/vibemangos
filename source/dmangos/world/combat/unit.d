@@ -728,7 +728,7 @@ private void creatureDamaged(UnitRef attacker, UnitRef victim, uint damage, cons
                         if (by.kind == UnitKind.player && (aura.amount[1] -= damage) <= 0)
                         {
                             creature.loseAura(aura, map);
-                            by.session.classRules.seedBurst(UnitRef.of(creature, map), aura.spell.id, false);
+                            by.session.classRules.seedBurst(UnitRef.of(creature, map), aura.spell.id, died: false);
                         }
         foreach (aura; creature.auras.list.dup)
         {

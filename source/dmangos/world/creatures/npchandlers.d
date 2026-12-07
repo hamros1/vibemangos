@@ -379,7 +379,7 @@ package(dmangos.world):
         case GossipOption.vendor:
             return vendorItems(creature).length > 0;
         case GossipOption.trainer:
-            return isTrainerOf(creature, false);
+            return isTrainerOf(creature, tell: false);
         case GossipOption.petitioner:
             return creature.npcValues.hasAnyFlag!UNIT_NPC_FLAGS(NpcFlag.petitioner);
         case GossipOption.tabardDesigner:
@@ -388,7 +388,7 @@ package(dmangos.world):
             // Whether the battlemaster would talk to the player, without telling why not.
         {
             const type = me.battlefield.battlemasterType(creature);
-            return type != BattlegroundType.none && me.battlefield.canTalkToBattlemaster(type, false);
+            return type != BattlegroundType.none && me.battlefield.canTalkToBattlemaster(type, tell: false);
         }
         case GossipOption.stablePet:
             // The stable master's option: for hunters.
@@ -558,7 +558,7 @@ package(dmangos.world):
         case GossipOption.battlefield:
         {
             const type = me.battlefield.battlemasterType(creature);
-            if (type == BattlegroundType.none || !me.battlefield.canTalkToBattlemaster(type, true))
+            if (type == BattlegroundType.none || !me.battlefield.canTalkToBattlemaster(type, tell: true))
             {
                 closeGossip();
                 break;
@@ -819,7 +819,7 @@ package(dmangos.world):
         foreach (required; trainerSpell.reqAbility)
             if (required && !me.state.hasSpell(required))
                 return TrainerSpellState.red;
-        if (!isProfessionSpell(learned, true))
+        if (!isProfessionSpell(learned, primaryOnly: true))
             return TrainerSpellState.green;
         if (isPrimaryProfessionFirstRank(env.worldData, env.clientData, learned) && me.state.values.get!PLAYER_CHARACTER_POINTS2 == 0)
             return TrainerSpellState.greenDisabled;
@@ -836,7 +836,7 @@ package(dmangos.world):
     void sendTrainerList(ulong guid)
     {
         auto trainer = interactable(guid, NpcFlag.trainer);
-        if (trainer is null || !isTrainerOf(trainer, true))
+        if (trainer is null || !isTrainerOf(trainer, tell: true))
             return;
         ServerTrainerList list;
         list.trainer = guid;
@@ -885,7 +885,7 @@ package(dmangos.world):
             }
             sent.requiredSpells[2] = trainerSpell.reqAbility[2];
             list.spells ~= sent;
-            if (isProfessionSpell(trainerSpell.learnedSpell, false))
+            if (isProfessionSpell(trainerSpell.learnedSpell, primaryOnly: false))
                 list.trainerType = TrainerType.tradeskills; // a list teaching professions shows as one
         }
         list.greeting = env.worldData.npcs.trainerGreetings.get(trainer.npcTemplate.entry,
@@ -898,7 +898,7 @@ package(dmangos.world):
     void handleTrainerBuySpell(const ClientTrainerBuySpell request)
     {
         auto trainer = interactable(request.trainer, NpcFlag.trainer);
-        if (trainer is null || !isTrainerOf(trainer, true))
+        if (trainer is null || !isTrainerOf(trainer, tell: true))
             return;
         const(TrainerSpell)* found;
         foreach (ref trainerSpell; trainerSpells(trainer))
@@ -1028,7 +1028,7 @@ package(dmangos.world):
                         return;
                     const replica = cast(NpcStandIn) current;
                     if (retry && (replica is null || replica.owner != owner))
-                        return sendListInventory(guid, false);
+                        return sendListInventory(guid, retry: false);
                     me.send(list);
                 });
         }

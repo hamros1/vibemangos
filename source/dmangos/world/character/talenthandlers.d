@@ -282,7 +282,7 @@ package(dmangos.world):
         }
 
         auto trainer = me.npcs.interactable(request.guid, NpcFlag.trainer);
-        if (trainer is null || !me.npcs.isTrainerOf(trainer, false))
+        if (trainer is null || !me.npcs.isTrainerOf(trainer, tell: false))
             return refuse();
         if (talentRanksKnown() == 0)
         {

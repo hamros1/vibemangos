@@ -132,14 +132,14 @@ final class Enchanting
                             : target.enchantment(EnchantmentSlot.socket0 + j) == enchantments[i]))
                         return me.deliver(packet(
                             inventoryChangeFailure(
-                            InventoryResult.itemUniqueEquippableSocketed, false, 0, target.fullGuid, 0, 0)));
+                            InventoryResult.itemUniqueEquippableSocketed, levelError: false, 0, target.fullGuid, 0, 0)));
         // ... and not worn in another item (CMaNGOS-tbc `CanEquipUniqueItem`)
         foreach (i; 0 .. 3)
             if (enchantments[i] && enchantments[i] in env.worldData.uniqueGemEnchantments && target.isEquipped
                 && me.state.inventory.gemWorn(enchantments[i], target.slot))
                 return me.deliver(packet(
                     inventoryChangeFailure(
-                    InventoryResult.itemUniqueEquippableSocketed, false, 0, target.fullGuid, 0, 0)));
+                    InventoryResult.itemUniqueEquippableSocketed, levelError: false, 0, target.fullGuid, 0, 0)));
         const fitted = gemsFitSockets(target);
         foreach (i; 0 .. 3)
             if (enchantments[i])

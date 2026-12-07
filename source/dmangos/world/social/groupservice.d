@@ -545,7 +545,7 @@ private:
                 return send(c.guid, ServerMeetingStoneJoinFailed(JoinFailure.raid));
             if (group.isFull)
                 return send(c.guid, ServerMeetingStoneJoinFailed(JoinFailure.partyFull));
-            return queueParty(group, c.number, team, true);
+            return queueParty(group, c.number, team, recordImmediately: true);
         }
         meetingStones.removePlayer(c.guid);
         meetingStones.players ~= QueuedPlayer(c.guid, c.name, cast(ubyte) c.number2, team, c.number);
@@ -958,7 +958,7 @@ unittest
             PresenceEntry(11, "Mira", 11, 1, 5, 20, 0, 12, 0, 0, "")];
         former.remotePlayers.presence(3, Yes.full, players, null);
         auto original = former.groupService;
-        original.startCoordinator(false);
+        original.startCoordinator(takeOver: false);
         ulong[] prompted;
         former.cluster.deliverRemote = (ushort node, ulong player, ushort opcode, const(ubyte)[]) {
             if (opcode == Opcode.SMSG_GROUP_INVITE)
@@ -990,7 +990,7 @@ unittest
         successor.cluster.regionOwnerAround = (uint, Position, float) => successor.nodeId;
         successor.remotePlayers.presence(3, Yes.full, players[0 .. 4], null);
         auto current = successor.groupService;
-        current.startCoordinator(true);
+        current.startCoordinator(takeOver: true);
         assert(current.meetingStones.player(10).area == deadmines && current.meetingStones.offline[0].guid == 11);
         assert(successor.groups.invitationOf(9) !is null);
         ushort[] packets;

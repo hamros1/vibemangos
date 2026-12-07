@@ -882,7 +882,7 @@ final class RegionView
     {
         import core.time : seconds;
 
-        auto own = new RegionView(3, false, 5.seconds);
+        auto own = new RegionView(3, authority: false, 5.seconds);
         assert(own.take(1795949334791, 140, null, 1));
         assert(!own.take(1795949334791, 139, null, 1), "the same coordinator's older table");
         assert(own.take(1795949334791, 134, null, 2), "another node's, at the same incarnation");
@@ -1197,7 +1197,7 @@ unittest
 {
     import core.time : seconds;
 
-    auto view = new RegionView(2, false, 5.seconds);
+    auto view = new RegionView(2, authority: false, 5.seconds);
     auto now = MonoTime.currTime;
     Region[] table = [Region(1, 0, CellRect(0, 0, 10, 10), 2, 100, RegionState.granted),
         Region(2, 0, CellRect(10, 0, 20, 10), 3, 101, RegionState.granted)];
@@ -1443,7 +1443,7 @@ unittest
     assert(moved, "the new half moves");
 
     // A node's view: the same grant with a smaller rectangle is no loss, and its owned rectangle follows.
-    auto view = new RegionView(hotNode, true, 5.seconds);
+    auto view = new RegionView(hotNode, authority: true, 5.seconds);
     view.take(7, 1, [Region(hot, 0, CellRect(0, 0, 64, 16), hotNode, epoch, RegionState.granted)]);
     Region[] gained, lost;
     view.refresh(now, gained, lost);
@@ -1480,7 +1480,7 @@ unittest
         "the lower id takes both, with its grant");
 
     // The node's view: region 2's going is no loss, and region 1's rectangle grows.
-    auto view = new RegionView(1, true, 5.seconds);
+    auto view = new RegionView(1, authority: true, 5.seconds);
     view.take(7, 1, [Region(1, 0, CellRect(0, 0, 32, 16), 1, epoch1, RegionState.granted),
         Region(2, 0, CellRect(32, 0, 64, 16), 1, 9, RegionState.granted)]);
     Region[] gained, lost;
@@ -1510,7 +1510,7 @@ unittest
     auto region = coordinator.regions[0];
     assert(region.owner == 1 && region.state == RegionState.granted);
 
-    auto view = new RegionView(1, true, 5.seconds);
+    auto view = new RegionView(1, authority: true, 5.seconds);
     bool hasSharedLease;
     view.allowMap = map => map != 489 || hasSharedLease;
     view.take(1, coordinator.version_, coordinator.regions.dup);
@@ -1596,7 +1596,7 @@ unittest
     import core.time : seconds;
 
     auto now = MonoTime.currTime;
-    auto a = new RegionView(2, false, 5.seconds), b = new RegionView(3, false, 5.seconds);
+    auto a = new RegionView(2, authority: false, 5.seconds), b = new RegionView(3, authority: false, 5.seconds);
     Region[] gained, lost;
     // The coordinator (incarnation 9 on node 1) grants it to A, then, A having released it, to B.
     assert(a.take(9, 1, [Region(1, 0, CellRect(0, 0, 10, 10), 2, 100, RegionState.granted)], 1));

@@ -183,6 +183,6 @@ unittest
     assert(worn.durability == 5 && carried.durability == 15, "half of its most, the main hand only");
 
     // The spirit healer's quarter: what is in the bag too (five points of twenty).
-    me.durabilityLossAll(0.25, true);
+    me.durabilityLossAll(0.25, inventory: true);
     assert(worn.durability == 0 && carried.durability == 10);
 }

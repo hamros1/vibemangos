@@ -190,7 +190,7 @@ final class Achievements
         counters = records.counters;
         moved = records.moved;
         loaded = true;
-        scan(false);
+        scan(announce: false);
     }
 
     /// `SMSG_ALL_ACHIEVEMENT_DATA`'s lists (or another's, for the inspect frame).
@@ -209,7 +209,7 @@ final class Achievements
         if (!loaded || sinceScan < scanMs)
             return;
         sinceScan = 0;
-        scan(true);
+        scan(announce: true);
     }
 
     /// A creature of `entry` killed with the player's credit, in a heroic (or 25-player) instance or not.

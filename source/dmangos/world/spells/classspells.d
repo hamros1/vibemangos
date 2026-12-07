@@ -1655,7 +1655,7 @@ final class ClassRules
         enum uint curseOfDoom = 603, doomEffect = 18662;
         static if (isTbc)
             if (seedBurstOf(aura.spell.id))
-                return seedBurst(UnitRef.of(target, me.map), aura.spell.id, true);
+                return seedBurst(UnitRef.of(target, me.map), aura.spell.id, died: true);
         if (aura.spell.id != curseOfDoom || me.state is null || !me.state.alive || uniform!"[]"(0, 100, me.map.random) <= 95)
             return;
         const effect = env.worldData.spells.spell(doomEffect);
@@ -1927,7 +1927,7 @@ final class ClassRules
         if (creature is null)
             return;
         possessedSummon = creature.guid;
-        me.pets.takeCharm(creature, spell, true);
+        me.pets.takeCharm(creature, spell, possess: true);
     }
 
     private ulong possessedSummon; // the creature of a `summonPossessedEffect`, while possessed
@@ -2040,7 +2040,7 @@ final class ClassRules
         if (victim.kind == UnitKind.creature)
             me.spells.spellDamage(aura.spell, victim.creature, damage, aura.spell.casting.school, false, -1, true); // (a tick's)
         else if (auto other = me.spells.enemyPlayer(victim.combatGuid))
-            me.spells.spellDamageToPlayer(aura.spell, other, damage, false);
+            me.spells.spellDamageToPlayer(aura.spell, other, damage, withBonus: false);
     }
 
     /**

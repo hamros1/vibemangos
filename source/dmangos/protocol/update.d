@@ -354,7 +354,7 @@ struct UpdateData
         ++count;
         static if (isWotlk)
             if (!values.shownAuras.empty)
-                after ~= auraUpdate(guid, values, true);
+                after ~= auraUpdate(guid, values, all: true);
         if (highGuidOf(guid) == HighGuid.moTransport)
             hasTransport = true;
     }
@@ -368,7 +368,7 @@ struct UpdateData
         ++count;
         static if (isWotlk)
             if (values.shownAuras.hasChanges)
-                after ~= auraUpdate(guid, values, false);
+                after ~= auraUpdate(guid, values, all: false);
     }
 
     /// A values block with the slots `which`, whether they changed or not.

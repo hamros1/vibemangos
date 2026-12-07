@@ -290,7 +290,7 @@ package(dmangos.world):
         else
         {
             env.worldDatabase.saveRaidDifficulty(cast(uint) me.state.guid, cast(ubyte) mode);
-            me.deliver(raidDifficulty(mode, false));
+            me.deliver(raidDifficulty(mode, inGroup: false));
         }
     }
 

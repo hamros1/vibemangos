@@ -601,7 +601,7 @@ final class GameObject : Replicable, Moving, PerViewer
     {
         if (lootState != GoLootState.ready)
             return;
-        switchDoorOrButton(true, alternative);
+        switchDoorOrButton(activate: true, alternative);
         lootState = GoLootState.activated;
         restoreTimer = restoreMs ? restoreMs : autoCloseMs;
         map.flushGameObject(this);
@@ -649,25 +649,25 @@ final class GameObject : Replicable, Moving, PerViewer
             if (!doorOrButton)
                 return false;
             if (action == GameObjectAction.openAndUnlock)
-                setLocked(false);
-            useOpenable(map, true, 0);
+                setLocked(locked: false);
+            useOpenable(map, open: true, 0);
             break;
         case GameObjectAction.destroy:
             if (!doorOrButton)
                 return false;
-            useDoorOrButton(map, 0, true);
+            useDoorOrButton(map, 0, alternative: true);
             break;
         case GameObjectAction.close, GameObjectAction.rebuild, GameObjectAction.closeAndLock:
             if (!doorOrButton)
                 return false;
             if (lootState == GoLootState.activated)
             {
-                switchDoorOrButton(false);
+                switchDoorOrButton(activate: false);
                 lootState = GoLootState.ready;
                 restoreTimer = 0;
             }
             if (action == GameObjectAction.closeAndLock)
-                setLocked(true);
+                setLocked(locked: true);
             break;
         default:
             return false;
@@ -739,7 +739,7 @@ final class GameObject : Replicable, Moving, PerViewer
                 if (restoreTimer > 0 && (restoreTimer -= diff) <= 0) // its time, or a script's
                 {
                     // back as it was
-                    switchDoorOrButton(false);
+                    switchDoorOrButton(activate: false);
                     lootState = GoLootState.justDeactivated;
                 }
                 break;
@@ -916,7 +916,7 @@ final class GameObject : Replicable, Moving, PerViewer
                 w.put(guid);
             w.put(loot !is null);
             if (loot !is null)
-                loot.saveHandoff(w, claimed, looter, true);
+                loot.saveHandoff(w, claimed, looter, withCoinPayout: true);
             return;
         }
         if (type == GameObjectType.door || type == GameObjectType.button
@@ -973,7 +973,7 @@ final class GameObject : Replicable, Moving, PerViewer
             foreach (_; 0 .. skilled)
                 skilledUp[r.read!ulong] = true;
             if (r.read!bool)
-                loot = Loot.loadHandoff(guid, r, true);
+                loot = Loot.loadHandoff(guid, r, withCoinPayout: true);
             return;
         }
         // The runtime tail is optional. Older senders and inactive spawns omit it.

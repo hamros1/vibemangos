@@ -197,7 +197,7 @@ package(dmangos.world):
                 side.tradeSide.accepted = false;
                 side.sendTradeStatus(TradeStatus.backToTrade);
             }
-        partner.sendUpdateTrade(true);
+        partner.sendUpdateTrade(traderSide: true);
     }
 
     /// The trade ends, the other told (and this player if `tellMe`).
@@ -219,7 +219,7 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_INITIATE_TRADE, WorldState.inWorld)
     void handleInitiateTrade(const ClientGuid request)
     {
-        initiateTrade(request.guid, true);
+        initiateTrade(request.guid, mayMigrate: true);
     }
 
     void initiateTrade(ulong target, bool mayMigrate)
@@ -438,14 +438,14 @@ package(dmangos.world):
         if (hisItems.length > freeSlots() + myItems.length)
         {
             partner.sendTradeStatus(TradeStatus.closeWindow, 0, InventoryResult.inventoryFull);
-            sendTradeStatus(TradeStatus.closeWindow, 0, InventoryResult.inventoryFull, true);
+            sendTradeStatus(TradeStatus.closeWindow, 0, InventoryResult.inventoryFull, targetResult: true);
             mine.accepted = his.accepted = false;
             return;
         }
         if (myItems.length > partner.freeSlots() + hisItems.length)
         {
             sendTradeStatus(TradeStatus.closeWindow, 0, InventoryResult.inventoryFull);
-            partner.sendTradeStatus(TradeStatus.closeWindow, 0, InventoryResult.inventoryFull, true);
+            partner.sendTradeStatus(TradeStatus.closeWindow, 0, InventoryResult.inventoryFull, targetResult: true);
             mine.accepted = his.accepted = false;
             return;
         }
@@ -491,8 +491,8 @@ package(dmangos.world):
         tradeSide.spellItemEntry = fromEntry;
         tradeSide.accepted = false;
         partner.tradeSide.accepted = false;
-        partner.sendUpdateTrade(true);
-        sendUpdateTrade(false);
+        partner.sendUpdateTrade(traderSide: true);
+        sendUpdateTrade(traderSide: false);
     }
 
     /**

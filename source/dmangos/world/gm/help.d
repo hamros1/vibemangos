@@ -32,13 +32,13 @@ import dmangos.world.core.context : WorldContext;
 /// `.help [command]`: a command's syntax and description, or a group's actions.
 Result handleHelpCommand(GmCall gm, Rest command = Rest.init)
 {
-    return (gm.browseCommands(command, true)) ? Result.done : Result.syntax;
+    return (gm.browseCommands(command, help: true)) ? Result.done : Result.syntax;
 }
 
 /// `.commands [prefix]`: the commands this player may use, or those starting with `filter`.
 Result handleCommandsCommand(GmCall gm, Rest filter = Rest.init)
 {
-    return (gm.browseCommands(filter, false)) ? Result.done : Result.syntax;
+    return (gm.browseCommands(filter, help: false)) ? Result.done : Result.syntax;
 }
 
 /// `.help` (`help`) or `.commands` for `query`, with or without its leading dot.

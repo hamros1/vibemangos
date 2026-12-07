@@ -105,13 +105,13 @@ Result handleScreenAnnounceCommand(GmCall gm, Rest message)
 /// `.gm on`.
 Result handleGmOnCommand(GmCall gm)
 {
-    return (gm.setGmMode(true)) ? Result.done : Result.syntax;
+    return (gm.setGmMode(enabled: true)) ? Result.done : Result.syntax;
 }
 
 /// `.gm off`.
 Result handleGmOffCommand(GmCall gm)
 {
-    return (gm.setGmMode(false)) ? Result.done : Result.syntax;
+    return (gm.setGmMode(enabled: false)) ? Result.done : Result.syntax;
 }
 
 /// The GM tag and flag on or off, and the player shown or hidden accordingly.

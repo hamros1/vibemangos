@@ -183,7 +183,7 @@ final class GmSession
             const home = me.connection.gatewayHome;
             if (state.read!ubyte == gmSessionVersion && state.read!ushort == home.node
                 && state.read!ulong == home.incarnation)
-                readGmSession(state, true);
+                readGmSession(state, allowedOnly: true);
         }
         catch (Exception error)
             warning!"%s: could not restore the GM toggles of '%s': %s"(me.remoteAddress, me.state.name, error.msg);

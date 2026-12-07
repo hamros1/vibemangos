@@ -236,7 +236,7 @@ package(dmangos.world):
             if (reader.read!bool)
                 corpse = new Corpse(me.state.lowGuid, reader);
             me.state.values.setHealth(1u);
-            setGhostAppearance(true);
+            setGhostAppearance(on: true);
         }
     }
 
@@ -274,7 +274,7 @@ package(dmangos.world):
         // A way back of its own (a Soulstone, Reincarnation): the client offers it while it lies dead.
         me.state.values.set!PLAYER_SELF_RES_SPELL(selfResurrectionSpell());
         me.pets.onLeave(); // the pet goes with its owner's death, and comes back with its life
-        me.spells.spellsOnLeave(false);
+        me.spells.spellsOnLeave(leavingMap: false);
         me.zonePvp.died(); // Silithyst falls where its carrier does
         me.auras.removeOnDeath();
         me.state.setDrunk(0); // death sobers (`SetDeathState`)
@@ -282,7 +282,7 @@ package(dmangos.world):
         me.melee.stop(No.clientInitiated);
         if (byCreature)
         {
-            durabilityLossAll(me, 0.10, false);
+            durabilityLossAll(me, 0.10, inventory: false);
             me.deliver(durabilityDamageDeath());
         }
         me.state.values.setHealth(0u);
@@ -323,7 +323,7 @@ package(dmangos.world):
     {
         deathTimer = 0;
         me.state.deathState = DeathState.ghost;
-        setGhost(true);
+        setGhost(on: true);
         corpse = new Corpse(me.state, CorpseType.resurrectablePve, env.unixTime);
         corpse.instanceId = me.instanceId_;
         // In a battleground the body's insignia may be taken (`removedInsignia`), from the corpse now.
@@ -438,7 +438,7 @@ package(dmangos.world):
         if (me.npcs.interactable(request.guid, spiritHealer) is null)
             return;
         bringBack(0.5f);
-        durabilityLossAll(me, 0.25, true);
+        durabilityLossAll(me, 0.25, inventory: true);
         applyResurrectionSickness();
         // To the graveyard nearest the corpse, if that is another than the one nearest the ghost.
         const(WorldSafeLocsEntry)* corpseGrave, ghostGrave;
@@ -683,7 +683,7 @@ package(dmangos.world):
         me.state.deathState = DeathState.alive;
         me.state.values.set!PLAYER_SELF_RES_SPELL(0u);
         deathTimer = 0;
-        setGhost(false);
+        setGhost(on: false);
         me.gmActions.sendMovementOrder(MoveOrder.unroot);
         enum ubyte releaseTimer = 0x08;
         me.state.values.setByte!PLAYER_FIELD_BYTES(0, me.state.values.getByte!PLAYER_FIELD_BYTES(0) & ~releaseTimer);
@@ -816,7 +816,7 @@ package(dmangos.world):
         else
             maps.map(c.map).addObject(corpse);
         me.state.values.setHealth(1u);
-        setGhost(true);
+        setGhost(on: true);
         sendReclaimDelay();
         me.flushPlayerChanges();
         me.map.refreshVisibility(me);

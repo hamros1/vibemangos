@@ -834,7 +834,7 @@ final class Battleground
             status = BattlegroundStatus.waitLeave;
             endLeft = endDelay;
         }
-        if (managed && !context.battlegrounds.saveCheckpoint(this, false))
+        if (managed && !context.battlegrounds.saveCheckpoint(this, retire: false))
             return;
         endingPending = false;
         setStatus(BattlegroundStatus.waitLeave);
@@ -1589,7 +1589,7 @@ final class Battleground
         });
         foreach (door; doors)
         {
-            door.setDoorOpen(true);
+            door.setDoorOpen(open: true);
             map.flushGameObject(door);
         }
     }
@@ -1794,7 +1794,7 @@ private:
             {
                 if (doorsOpen && event1 == eventDoors)
                     if (auto go = cast(GameObject) o)
-                        go.setDoorOpen(true);
+                        go.setDoorOpen(open: true);
                 map.addObject(o);
             }
     }
@@ -2244,7 +2244,7 @@ final class Battlegrounds
         foreach (copy; copies.values)
             if (copy.mapId !in mapsToRestore && (!durable || env.canWrite()))
                 copy.tick(elapsed);
-        flushCheckpoints(true);
+        flushCheckpoints(periodic: true);
     }
 
     package(dmangos.world) @property bool durable() const
@@ -2321,7 +2321,7 @@ final class Battlegrounds
         foreach (copy; copies)
             if (!copy.checkpointRetired && !copy.endingPending
                 && (copy.checkpointDirty || (periodic && now >= copy.nextCheckpoint)))
-                saveCheckpoint(copy, false);
+                saveCheckpoint(copy, retire: false);
     }
 
     private bool canCheckpoint(uint map)
@@ -2335,7 +2335,7 @@ final class Battlegrounds
             return true;
         if (copy.endingPending || !copy.publishFinalResult())
             return false;
-        return saveCheckpoint(copy, true);
+        return saveCheckpoint(copy, retire: true);
     }
 
     private bool saveCheckpoint(Battleground copy, bool retire)
@@ -2800,7 +2800,7 @@ final class Battlefield
                     if (auto raid = context.battlegroup.raids.of(me.state.guid))
                     {
                         me.groupChanged();
-                        raid.updatePlayerOnlineStatus(me, true);
+                        raid.updatePlayerOnlineStatus(me, online: true);
                     }
                 }
                 return;
@@ -3209,7 +3209,7 @@ package(dmangos.world):
         if (creature is null)
             return;
         const type = battlemasterType(creature);
-        if (type == BattlegroundType.none || !canTalkToBattlemaster(type, true))
+        if (type == BattlegroundType.none || !canTalkToBattlemaster(type, tell: true))
             return;
         sendList(request.guid, type);
     }
@@ -3963,7 +3963,7 @@ unittest
     auto varian = loggedIn(context, db, 7, "Varian", Position(-8949.95f, -132.49f, 83.53f));
     varian.read();
     const reward = BattlegroundReward(context.config.realmId, 1, 7, 999_999, 24, 1);
-    db.publishBattlegroundResult(reward.realm, reward.match, PvpStatsBattleground.init, null, [reward], false);
+    db.publishBattlegroundResult(reward.realm, reward.match, PvpStatsBattleground.init, null, [reward], keepStatistics: false);
     varian.session.character.battlefield.payReward(reward);
     assert(!db.pendingBattlegroundRewards().length, "paid, not pending again every second");
     assert(db.loadHonor(7).points.length == 1, "the honor is not withheld");
@@ -3996,7 +3996,7 @@ unittest
     varian.read();
     context.idPool = new IdPool(8); // no block has come
     const reward = BattlegroundReward(context.config.realmId, 1, 7, mark, 24, 1);
-    db.publishBattlegroundResult(reward.realm, reward.match, PvpStatsBattleground.init, null, [reward], false);
+    db.publishBattlegroundResult(reward.realm, reward.match, PvpStatsBattleground.init, null, [reward], keepStatistics: false);
     {
         import std.exception : assertThrown;
         import dmangos.world.core.context : IdsExhausted;
@@ -4080,7 +4080,7 @@ unittest
     auto successor = newCreationContext(db);
     successor.clock = () => now;
     successor.cluster.battlegroundMapEpoch = (uint map) => map == mapWarsongGulch ? 2UL : 0UL;
-    successor.battlegrounds.recoverMap(mapWarsongGulch, false);
+    successor.battlegrounds.recoverMap(mapWarsongGulch, transferred: false);
     auto restored = successor.battlegrounds.find(copy.instance);
     assert(restored !is null && restored.members[7].bonusHonor == scored, "the checkpoint's score");
     assert(!db.pendingBattlegroundEventRewards().length, "and no honor for the capture it does not record");

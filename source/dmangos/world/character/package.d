@@ -1292,7 +1292,7 @@ private:
         if (update.blockCount)
             sendUpdate(update);
         const changes = inventory.takeChanges();
-        flushPlayerChanges(false);
+        flushPlayerChanges(toSelf: false);
         if (chest.spawn)
             env.worldDatabase.saveChestAward(state.lowGuid, state.money.amount, state.values[PLAYER_BYTES_2], changes, chest);
         else if (corpse.spawn)

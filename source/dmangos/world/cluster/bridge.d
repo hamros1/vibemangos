@@ -170,7 +170,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
             foreach (session; due)
             {
                 releaseAt.remove(session);
-                session.ownerLeft(false);
+                session.ownerLeft(toCharacterScreen: false);
             }
         }
         foreach (map; context.allMaps)

@@ -207,12 +207,12 @@ final class Dungeons
         if (playerBinds.get(player, null).get(key, 0) != chosen)
         {
             playerBinds.require(player, null)[key] = chosen;
-            env.worldDatabase.saveInstanceBind(false, cast(uint) player, chosen, raid);
+            env.worldDatabase.saveInstanceBind(group: false, cast(uint) player, chosen, raid);
         }
         if (group !is null && groupBinds.get(group.leader, null).get(key, 0) !in instances)
         {
             groupBinds.require(group.leader, null)[key] = chosen;
-            env.worldDatabase.saveInstanceBind(true, cast(uint) group.leader, chosen, raid);
+            env.worldDatabase.saveInstanceBind(group: true, cast(uint) group.leader, chosen, raid);
         }
         return chosen;
     }
@@ -283,7 +283,7 @@ final class Dungeons
         if (!instance || instance !in instances || key in playerBinds.get(player, null) || battlegroundOfMap(mapId))
             return;
         playerBinds.require(player, null)[key] = instance;
-        env.worldDatabase.saveInstanceBind(false, cast(uint) player, instance, instances[instance].resetAt != 0);
+        env.worldDatabase.saveInstanceBind(group: false, cast(uint) player, instance, instances[instance].resetAt != 0);
     }
 
     /**
@@ -377,12 +377,12 @@ final class Dungeons
             return;
         state.resetAt = raidResetAt(state.mapId);
         env.worldDatabase.saveInstance(instance, state.mapId, state.resetAt, 1);
-        const key = bindKey(state.mapId, true);
+        const key = bindKey(state.mapId, heroic: true);
         foreach (inhabitant; there.playersNow())
         {
             const player = inhabitant.state.guid;
             playerBinds.require(player, null)[key] = instance;
-            env.worldDatabase.saveInstanceBind(false, cast(uint) player, instance, true);
+            env.worldDatabase.saveInstanceBind(group: false, cast(uint) player, instance, permanent: true);
         }
         info!"heroic instance %s of map %s locked till %s"(instance, state.mapId, state.resetAt);
     }
@@ -543,7 +543,7 @@ final class Dungeons
             info!"migration: instance %s of map %s leaves for node %s with %s objects"(id, mapId, next,
                 m is null ? 0 : before - (m.objectCount - m.replicaCount));
         }
-        context.saveDungeonScriptRuns(mapId, w, true);
+        context.saveDungeonScriptRuns(mapId, w, departing: true);
         w.putBytes(deadlines.data);
         return w.data;
     }
@@ -575,7 +575,7 @@ final class Dungeons
         auto stored = instances.get(copy.instance, InstanceState.init);
         state.writer = &w;
         state.transfer(stored.dead, stored.usedUp);
-        context.saveDungeonScriptRuns(copy.mapId, w, false, copy.instance);
+        context.saveDungeonScriptRuns(copy.mapId, w, departing: false, copy.instance);
         context.saveDungeonObjectDeadlines(copy.mapId, w, copy.instance);
         return w.data;
     }
@@ -660,7 +660,7 @@ final class Dungeons
             else if (auto go = cast(GameObject) object)
             {
                 if (copy !is null && go.spawn.battlegroundPowerUp
-                    && !copy.powerUpAvailable(go.spawn.guid, true))
+                    && !copy.powerUpAvailable(go.spawn.guid, fromCheckpoint: true))
                     return null;
                 go.instanceId = id;
             }
@@ -669,7 +669,7 @@ final class Dungeons
             return object;
         });
         if (context.recovery.ownsDungeonFights(m))
-            context.recovery.restoreDungeonFights(m, true);
+            context.recovery.restoreDungeonFights(m, clean: true);
         const restored = m.objectCount - m.replicaCount - before;
         if (copy !is null)
             copy.reconcilePowerUps(m);
@@ -951,7 +951,7 @@ final class Dungeons
             return null;
         }
         if (copy !is null && event !is null && (*event)[0] == 254 && copy.doorsOpen)
-            go.setDoorOpen(true);
+            go.setDoorOpen(open: true);
         return go;
     }
 
@@ -986,7 +986,7 @@ final class Dungeons
             {
                 // A raid copy outlives its emptiness until its reset (only its map goes); a dungeon's resets.
                 if (state.resetAt && time < state.resetAt)
-                    dropInstanceMap(id, true);
+                    dropInstanceMap(id, keep: true);
                 else
                     gone ~= id;
             }
@@ -1104,7 +1104,7 @@ final class Dungeons
         auto m = instanceMaps.get(id, null);
         if (m is null)
             return false;
-        dropInstanceMap(id, true);
+        dropInstanceMap(id, keep: true);
         return true;
     }
 }

@@ -775,7 +775,7 @@ final class ClusterNode : LinkOwner
     /// A new connection from another node (the cluster listener's session factory).
     NetSession accept(string remoteAddress)
     {
-        auto link = makeLink(false, remoteAddress, 0);
+        auto link = makeLink(dialed: false, remoteAddress, 0);
         handshaking ~= link;
         return link;
     }
@@ -832,7 +832,7 @@ final class ClusterNode : LinkOwner
             {
                 if (key == coordinatorKey && coordinatorId && coordinatorId in links)
                     continue;
-                dial.pending = makeLink(true, dial.address, dial.expected);
+                dial.pending = makeLink(dialed: true, dial.address, dial.expected);
                 handshaking ~= dial.pending;
                 string host;
                 ushort port;
@@ -1219,7 +1219,7 @@ final class ClusterNode : LinkOwner
     private void advanceTerm(ulong term, SimulationOwner leader)
     {
         if (auto former = linkTo(coordinatorId))
-            former.markCoordinator(false);
+            former.markCoordinator(present: false);
         coordinatorId = 0;
         coordinatorNow = own.coordinator = false;
         regions_.revokeLease();

@@ -477,11 +477,11 @@ unittest
     remote.replicaCreated(1, cellKeyAt(0, 0), door.guid, encodeState(door, 0));
     assert(!remote.inLineOfSight(a, b));
 
-    door.setDoorOpen(true);
+    door.setDoorOpen(open: true);
     assert(local.inLineOfSight(a, b), "opening affects collision immediately");
     remote.replicaValues(1, door.guid, encodeSlots(door.values.changedPublicSlots));
     assert(remote.inLineOfSight(a, b));
-    door.setDoorOpen(false);
+    door.setDoorOpen(open: false);
     remote.replicaValues(1, door.guid, encodeSlots(door.values.changedPublicSlots));
     assert(!remote.inLineOfSight(a, b), "the replicated close blocks sight again");
     remote.replicaRemoved(1, door.guid);
@@ -656,7 +656,7 @@ unittest
     passenger.speeds[MoveType.walk] = 2.5f;
     auto waypoints = new WaypointMovement(
         [WaypointNode(point: 1, x: start.x), WaypointNode(point: 2, x: deck.x),
-         WaypointNode(point: 3, x: upperDestination.x, z: upperDestination.z, delay: 5000)], false);
+         WaypointNode(point: 3, x: upperDestination.x, z: upperDestination.z, delay: 5000)], linear: false);
     passenger.generator = waypoints;
     lifts.addObject(passenger);
     bool tookCorner, waitedBelow, rodeUp, tookUpperPath;

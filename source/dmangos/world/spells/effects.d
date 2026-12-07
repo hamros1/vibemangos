@@ -303,7 +303,7 @@ private void applyTbcEffect(ref Caster caster, const(SpellInfo)* spell, size_t i
     case SpellEffect.enchantItemPrismatic: // 3.3.5a's: a socket added (the Eternal Belt Buckle; a blacksmith's)
         if (p is null)
             break;
-        p.trading.enchantTarget(targets, cast(uint) spell.miscValue[i], false, 0, true);
+        p.trading.enchantTarget(targets, cast(uint) spell.miscValue[i], temporary: false, 0, prismatic: true);
         p.enchanting.updateCraftSkill(spell.id);
         break;
     case SpellEffect.prospecting: // SPELL_EFFECT_PROSPECTING: the caster's ore
@@ -437,7 +437,7 @@ private bool mirrorImages(Character p, const(SpellInfo)* spell, size_t i, int va
         enum uint mirrorImage = 31_216, cloneMe = 45_204;
         if (spell.miscValue[i] != mirrorImage)
             return false;
-        p.guardians.summonGuardianEffect(spell, i, value, c.targets, true, c.castItemEntry, false);
+        p.guardians.summonGuardianEffect(spell, i, value, c.targets, triggered: true, c.castItemEntry, summonOne: false);
         foreach (g; p.guardians.ownGuardians())
             if (g.template_.entry == mirrorImage && !g.mirrored)
                 p.classRules.castCustom(cloneMe, g.guid);
@@ -784,12 +784,12 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         p.pets.feedPet(c.targets.item);
         break;
     case SpellEffect.enchantItem: // SPELL_EFFECT_ENCHANT_ITEM (at the trade window: the other's item)
-        p.trading.enchantTarget(c.targets, cast(uint) spell.miscValue[i], false, 0);
+        p.trading.enchantTarget(c.targets, cast(uint) spell.miscValue[i], temporary: false, 0);
         p.enchanting.updateCraftSkill(spell.id);
         break;
     case SpellEffect.enchantItemTemporary: // SPELL_EFFECT_ENCHANT_ITEM_TEMPORARY: a player's item; a creature's poison is nothing
         if (p !is null)
-            p.trading.enchantTarget(c.targets, cast(uint) spell.miscValue[i], true, value);
+            p.trading.enchantTarget(c.targets, cast(uint) spell.miscValue[i], temporary: true, value);
         break;
     case SpellEffect.portal: // SPELL_EFFECT_PORTAL: unused since 1.2 (CMaNGOS's `EffectUnused`)
     case SpellEffect.skillStep: // SPELL_EFFECT_SKILL_STEP: a creature's (Beast Tracking on itself) is nothing

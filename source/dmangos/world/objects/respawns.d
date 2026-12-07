@@ -203,7 +203,7 @@ final class ObjectRespawns
                 state.usedUp[go.spawn.guid] = true;
                 if (auto copy = context.battlegrounds.find(go.instanceId))
                     return copy.objectiveChanged();
-                env.worldDatabase.saveInstanceRespawn(true, go.spawn.guid, go.instanceId,
+                env.worldDatabase.saveInstanceRespawn(gameObject: true, go.spawn.guid, go.instanceId,
                     state.resetAt ? state.resetAt : env.unixTime + 86_400);
             }
             return;

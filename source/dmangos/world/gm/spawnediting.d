@@ -146,7 +146,7 @@ final class SpawnEditor
         if (!env.canWrite())
             return false;
         context.indexSpawns();
-        if (s.guid in context.spawnIndex && !eraseSavedSpawn(s.guid, false))
+        if (s.guid in context.spawnIndex && !eraseSavedSpawn(s.guid, gameObject: false))
             return false;
         if (auto cells = s.map in env.worldData.creatureCells)
             if (auto list = cellKeyAt(s.x, s.y) in *cells)
@@ -282,7 +282,7 @@ final class SpawnEditor
         if (!env.canWrite())
             return false;
         context.indexSpawns();
-        if (s.guid in context.gameObjectSpawnIndex && s.guid !in unsavedGameObjectSpawns && !eraseSavedSpawn(s.guid, true))
+        if (s.guid in context.gameObjectSpawnIndex && s.guid !in unsavedGameObjectSpawns && !eraseSavedSpawn(s.guid, gameObject: true))
             return false;
         if (auto cells = s.map in env.worldData.gameObjectCells)
             if (auto list = cellKeyAt(s.x, s.y) in *cells)

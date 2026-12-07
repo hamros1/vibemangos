@@ -802,7 +802,7 @@ final class RegionRecoverer
 
         const spawn = counterOf(actor.actor);
         if (highGuidOf(actor.actor) == HighGuid.gameObject || (!context.deadCreatures.awaitingRespawn(spawn) && spawn !in context.deadCreatures.outdoorCorpses))
-            return restoreQuestActor(where, actor, false, home => home == actor.home);
+            return restoreQuestActor(where, actor, nativeFight: false, home => home == actor.home);
         env.worldDatabase.deleteQuestActor(env.settings.realmId, actor.actor);
         return true;
     }

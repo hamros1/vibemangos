@@ -1787,7 +1787,7 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
         if (respawnAt)
             characterDb.transaction({
                 if (corpse.instance)
-                    statements.saveInstanceRespawn(false, corpse.spawn, corpse.instance, respawnAt);
+                    statements.saveInstanceRespawn(gameObject: false, corpse.spawn, corpse.instance, respawnAt);
                 else
                     statements.saveCreatureRespawn(corpse.spawn, respawnAt);
                 statements.saveInstanceCorpse(corpse);
@@ -3887,7 +3887,7 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
         if (respawnAt)
         {
             if (corpse.instance)
-                saveInstanceRespawn(false, corpse.spawn, corpse.instance, respawnAt);
+                saveInstanceRespawn(gameObject: false, corpse.spawn, corpse.instance, respawnAt);
             else
                 saveCreatureRespawn(corpse.spawn, respawnAt);
         }

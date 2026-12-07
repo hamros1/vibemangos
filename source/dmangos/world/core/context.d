@@ -809,7 +809,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         if (creaturePools.manages(guid))
         {
             if (creaturePools.waiting(guid))
-                creaturePools.dead(guid, unixTime, true);
+                creaturePools.dead(guid, unixTime, earlier: true);
             return;
         }
         if (auto at = guid in deadCreatures.respawnAt)
@@ -1146,7 +1146,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         {
             deadCreatures.restoreInstanceCorpses(created);
             if (recovery.ownsDungeonFights(created))
-                recovery.restoreDungeonFights(created, false);
+                recovery.restoreDungeonFights(created, clean: false);
         }
         return created;
     }
@@ -1313,12 +1313,12 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
                     };
                     script.captureScriptRuns = (const(uint)[] selected) {
                         ByteWriter work;
-                        saveDungeonScriptRuns(id, work, false, instance, selected);
+                        saveDungeonScriptRuns(id, work, departing: false, instance, selected);
                         return work.data;
                     };
                     script.restoreScriptRuns = (const(ubyte)[] saved) {
                         auto work = ByteReader(saved);
-                        restoreDungeonScriptRuns(id, work, true);
+                        restoreDungeonScriptRuns(id, work, cold: true);
                     };
                     script.startDatabaseEvent = (uint event, EntityRef source, EntityRef target) {
                         startScript(imported!"dmangos.world.creatures.dbscripts".DbScriptType.event, event,
@@ -2333,7 +2333,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
 
         // Back to its spawn point, walking, and then as it moves by itself (`MoveTargetedHome`).
         const home = c.spawn;
-        c.generator = new PointMovement(Vector3(home.x, home.y, home.z), home.orientation, true,
+        c.generator = new PointMovement(Vector3(home.x, home.y, home.z), home.orientation, walk: true,
             selectMovement(c, worldData.waypoints));
         c.generator.initialize(c, map);
         map.wake(c.guid);
@@ -2405,7 +2405,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     /// The waypoint path a creature of `entry` (spawn `guid`) walks by default; none if it has none.
     const(imported!"dmangos.world.creatures.motion".WaypointNode)[] creaturePath(uint entry, uint guid, uint pathId = 0)
     {
-        return worldData.waypoints is null ? null : worldData.waypoints.pathFor(entry, guid, pathId, false);
+        return worldData.waypoints is null ? null : worldData.waypoints.pathFor(entry, guid, pathId, fromTable: false);
     }
 
     /// `defender`'s zone is under attack by `attacker` (a player, or a pet): the players of the other side
@@ -2537,7 +2537,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             return;
         }
         if (creaturePools.manages(corpse.spawn.guid))
-            creaturePools.dead(corpse.spawn.guid, unixTime + 1, true);
+            creaturePools.dead(corpse.spawn.guid, unixTime + 1, earlier: true);
         else
         {
             deadCreatures.respawnAt[corpse.spawn.guid] = unixTime + 1;
@@ -2876,7 +2876,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     {
         if (dungeons.instances.length)
             dungeons.unloadEmptyInstances(now);
-        recovery.refreshQuestActors(true);
+        recovery.refreshQuestActors(retry: true);
         recovery.retryRegionRecovery();
         purgeExpiredOutdoorCorpses();
         if (config.cluster.enabled && !config.cluster.gateway)

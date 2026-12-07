@@ -69,7 +69,7 @@ package(dmangos.world):
             return false;
         p.spells ~= spell;
         send(ServerLearnedSpell(spell));
-        env.worldDatabase.saveSpell(p.data.guid, spell, true, false);
+        env.worldDatabase.saveSpell(p.data.guid, spell, active: true, disabled: false);
         p.recordSpellRow(NewSpell(spell, true, false));
         const free = p.values.get!PLAYER_CHARACTER_POINTS2;
         if (free && primaryProfession(spell))

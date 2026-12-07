@@ -173,7 +173,7 @@ private int runBattlegroup(string[] paths)
         const token = (cast(ulong) unpredictableSeed << 32) | unpredictableSeed | 1UL;
         electionDb = connect(first.loginDatabase, first.mysqlLibrary, "battlegroup lease");
         sharedLease = new BattlegroupHostLease(electionDb, first.battlegroup, identity, token,
-            first.battlegroupHostSlot, configs.length, () => realmClusterClock(true));
+            first.battlegroupHostSlot, configs.length, () => realmClusterClock(quorum: true));
     }
     int outcome;
     Fiber realmLoop(WorldConfig config, string path)
@@ -530,7 +530,7 @@ private int run(WorldConfig config, string configPath, Battlegroup pool = null, 
             context.groups.clear();
         }
         else
-            context.groupService.startCoordinator(false);
+            context.groupService.startCoordinator(takeOver: false);
         // Phase 7: the standby, become the coordinator, takes up the coordinator's part of the world server.
         cluster.onPromoted = () {
             import dmangos.cluster.services : ServiceKind;
@@ -538,7 +538,7 @@ private int run(WorldConfig config, string configPath, Battlegroup pool = null, 
             context.cluster.forwardGroup = null;
             context.groups.clear();        // the groups too, from the database the old coordinator kept them in
             context.groups.load(context.database.loadGroups());
-            context.groupService.startCoordinator(true);
+            context.groupService.startCoordinator(takeOver: true);
             context.services.start(ServiceKind.lootTurns);
             context.groups.changes = &bridge.groupChanged;
             context.groups.removed = &bridge.groupRemoved;

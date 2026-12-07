@@ -586,7 +586,7 @@ package(dmangos.world):
         if (auto loot = lootOf(request.guid))
             return loot.release(me);
         if (lootTarget == request.guid)
-            lootWindow(request.guid, false);
+            lootWindow(request.guid, open: false);
     }
 
     /// The master looter hands an item to a member who may have it.
@@ -1142,7 +1142,7 @@ package void rewardCreatureExperience(MapWorld world, Map map, Creature victim, 
                 const xp = killGain(owner.level, value);
                 auto share = KillShare(tapper, victim.guid, victim.template_.entry, value.level, xp, 1, 1);
                 if (xp) // as here: the pet only for a kill that gives its owner experience
-                    share.withPetValue(value, 1, false);
+                    share.withPetValue(value, 1, halved: false);
                 world.cluster.killShareElsewhere(owner.node, share);
             }
         }

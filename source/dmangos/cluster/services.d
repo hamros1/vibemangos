@@ -534,7 +534,7 @@ final class ServiceHost
             ubyte[] reply;
             auto then = p.then;
             const key = AnswerKey(p.kind, self, peerIncarnation is null ? 0 : peerIncarnation(self), sequence);
-            const status = answerCall(key, p.call, p.request, reply, false);
+            const status = answerCall(key, p.call, p.request, reply, remote: false);
             pending.remove(sequence);
             ++counts.local;
             if (status == ServiceStatus.ok && then !is null)
@@ -559,7 +559,7 @@ final class ServiceHost
         auto reply = ServiceReply(call.kind, call.sequence, ServiceStatus.ok, null);
         const key = AnswerKey(cast(ServiceKind) call.kind, call.origin,
             peerIncarnation is null ? 0 : peerIncarnation(from), call.sequence);
-        reply.status = answerCall(key, call.call, call.request, reply.reply, true);
+        reply.status = answerCall(key, call.call, call.request, reply.reply, remote: true);
         if (sendReply !is null)
             sendReply(from, reply);
     }

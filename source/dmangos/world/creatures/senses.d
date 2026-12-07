@@ -230,14 +230,14 @@ mixin template CreatureEvents()
             break;
         case 1:
             next = new WanderMovement(Vector3(me.position.x, me.position.y, me.position.z), param > 0 ? param : 0,
-                false);
+                randomRun: false);
             break;
         case 2:
         {
             const path = lore is null ? null : lore.creaturePath(me.spawn.entry, me.spawn.guid);
             if (path.length == 0)
                 return;
-            next = new WaypointMovement(path, false);
+            next = new WaypointMovement(path, linear: false);
             break;
         }
         default:
@@ -541,7 +541,7 @@ unittest
         keeper.values, isNew);
     keeper.auras.apply(makeAura(&thrash, keeper.guid, 60, -1, Yes.positive, [0, 0, 0]), keeper.values, isNew);
     // It stands; the player walks 40 yards off: once its pursuit time is out (11 s at its level), the victim got away.
-    keeper.ai.scriptCombatMovement(false);
+    keeper.ai.scriptCombatMovement(on: false);
     anduin.write(Opcode.CMSG_ATTACKSTOP, null);
     walkTo(anduin, Position(at.x + 40, at.y, at.z, at.orientation), &tick);
     assert(anduin.session.character.state.position.x > at.x + 39, "it walked away");
@@ -562,7 +562,7 @@ unittest
     guard.values.setHealth(5000u);
     guard.ai.attackedBy(anduin.session.character.unit, copy);
     assert(guard.ai.inCombat);
-    guard.ai.scriptCombatMovement(false);
+    guard.ai.scriptCombatMovement(on: false);
     anduin.write(Opcode.CMSG_ATTACKSTOP, null);
     walkTo(anduin, Position(-19 + 40, -383, 61, 0), &tick);
     assert(anduin.session.character.state.position.x > 20, "it walked away");

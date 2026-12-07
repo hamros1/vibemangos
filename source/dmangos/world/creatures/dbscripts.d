@@ -554,7 +554,7 @@ mixin template DbScriptRunner()
             if (actor.guid != message.actor || !actor.isCreature)
                 return;
             if (actor.creature !is null)
-                executeScriptCommand(type, step, region, source, target, true);
+                executeScriptCommand(type, step, region, source, target, conditionChecked: true);
             else if (!message.forwarded && actor.mirror.owner && actor.mirror.owner != peer
                 && actor.mirror.owner != nodeId && sendScriptCreatureStep !is null)
             {
@@ -859,7 +859,7 @@ mixin template DbScriptRunner()
                 if (row.cursor >= steps.length || fingerprint != outdoorScriptFingerprint(steps))
                 {
                     warning!"outdoor script %s changed while pending; discarding checkpoint"(id);
-                    database.advanceOutdoorScript(config.realmId, row.origin, row.sequence, row.cursor, true);
+                    database.advanceOutdoorScript(config.realmId, row.origin, row.sequence, row.cursor, finished: true);
                     continue;
                 }
                 map(row.map).loadCell(row.home);
@@ -1705,7 +1705,7 @@ mixin template DbScriptRunner()
         {
             if (planned is null)
                 return dispatchScriptCommand(type, step, map, source, target);
-            return executeScriptCommand(type, step, map, source, target, false, planned);
+            return executeScriptCommand(type, step, map, source, target, conditionChecked: false, planned);
         }
         bool stop;
         if (targets.length)
@@ -2212,7 +2212,7 @@ mixin template DbScriptRunner()
             }
         }
         if (auto object = summonWildGameObject(map, entry, at, duration))
-            recovery.checkpointOutdoorScriptObject(map, object, true);
+            recovery.checkpointOutdoorScriptObject(map, object, immediate: true);
     }
 
     bool usesOutdoorObjectQueue(Map map, uint entry, uint duration)
@@ -2317,7 +2317,7 @@ mixin template DbScriptRunner()
                 auto run = new ScriptRun(DbScriptType.relay, spawn.relay, map.id, 0, spawn.creature.guid, spawn.target, steps);
                 run.home = spawn.checkpoint.home;
                 run.anchor = spawn.creature.guid;
-                trackOutdoorScript(run, true);
+                trackOutdoorScript(run, force: true);
                 run.outdoorSaved = true;
                 spawn.relayRun = run;
                 planned.relayCheckpoints ~= outdoorScriptState(run, map);
@@ -2331,7 +2331,7 @@ mixin template DbScriptRunner()
             recovery.outdoorQuestActors[summon.creature.guid] = summon.checkpoint;
         summons.publishCreatureSummon(map, summon.creature);
         if (!summon.checkpoint.actor)
-            recovery.checkpointOutdoorCreature(summon.creature, true);
+            recovery.checkpointOutdoorCreature(summon.creature, immediate: true);
         if (summon.relayRun !is null)
             scriptRuns ~= summon.relayRun;
         else if (summon.relay)
@@ -2398,7 +2398,7 @@ mixin template DbScriptRunner()
         {
             auto at = Position(step.x, step.y, step.z, step.o);
             if (source.exists && summons.resolveCreatureSummonPosition(map, source.guid, at))
-                placeScriptCreature(map, step, at, source.guid, target.guid, type, 0, false, planned);
+                placeScriptCreature(map, step, at, source.guid, target.guid, type, 0, forwarded: false, planned);
             break;
         }
         case ScriptCommand.openDoor, ScriptCommand.closeDoor:
@@ -2815,7 +2815,7 @@ mixin template DbScriptRunner()
                     return map.sendToObservers(go.guid,
                         imported!"dmangos.protocol.gameobject".gameObjectAnimation(go.guid, step.datalong));
                 if (go.type == GameObjectType.door || go.type == GameObjectType.button)
-                    return scriptOpenable(map, go.guid, 0, true, planned);
+                    return scriptOpenable(map, go.guid, 0, open: true, planned);
                 if (go.type == GameObjectType.trap)
                     return map.triggerTimedTrap(go);
                 trace!"database script %s: activating game object type %s not handled"(step.id, go.type);
@@ -3015,7 +3015,7 @@ mixin template DbScriptRunner()
                 break;
             case MotionType.random:
                 creature.generator = new WanderMovement(Vector3(s.x, s.y, s.z),
-                    step.datalong2 ? float(step.datalong2) : s.wanderDistance, false);
+                    step.datalong2 ? float(step.datalong2) : s.wanderDistance, randomRun: false);
                 break;
             case MotionType.waypoint, MotionType.linearWaypoint:
                 const fromTable = (step.datalong3 & 2) != 0;
@@ -3147,7 +3147,7 @@ mixin template DbScriptRunner()
                 }
                 else if (run.home == noCell)
                     run.home = planned.parentHome;
-                trackOutdoorScript(run, true);
+                trackOutdoorScript(run, force: true);
                 run.outdoorSaved = true;
                 planned.relayCheckpoints ~= outdoorScriptState(run, map, remoteHome == noCell);
                 if (remoteHome == noCell)

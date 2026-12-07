@@ -278,7 +278,7 @@ struct MirrorTimer
     void setScale(int to) pure nothrow @nogc @safe
     {
         if (!to)
-            return setFrozen(true);
+            return setFrozen(state: true);
         if (active && to != scale)
             status = MirrorTimerStatus.fullUpdate;
         scale = to;
@@ -350,7 +350,7 @@ unittest
     assert(!fatigue.active);
     fatigue.setScale(-1);
     fatigue.start(60_000);
-    fatigue.setFrozen(true);
+    fatigue.setFrozen(state: true);
     assert(fatigue.fetchStatus == MirrorTimerStatus.statusUpdate);
     assert(fatigue.update(100_000) && fatigue.remaining == 60_000);
 }
@@ -539,7 +539,7 @@ final class Surroundings
         lastLiquid = state.liquid;
         mirrorTimers = state.timers;
         fallStart = state.fall;
-        refreshWaterBreathing(true);
+        refreshWaterBreathing(forceTimerUpdate: true);
     }
 
     private bool activeEnvironmentTimers() const
@@ -884,7 +884,7 @@ final class Surroundings
                 return 0;
             const resistance = cast(int) me.state.values.get!UNIT_FIELD_RESISTANCES(school);
             const level = me.state.level;
-            const share = rollPartialResist(effectiveResistPercent(resistance, level, level, false),
+            const share = rollPartialResist(effectiveResistPercent(resistance, level, level, victimCreature: false),
                 uniform!"[]"(1, 10_000, me.map.random));
             resisted = cast(int)(damage * share);
             damage = resisted >= cast(int) damage ? 0 : cast(uint)(damage - resisted);

@@ -36,7 +36,7 @@ Result handleBanListCommand(GmCall gm, LoginDatabase logins, Nullable!string whi
         gm.ok("Accounts banned");
         foreach (ref ban; logins.accountBansInForce())
         {
-            gm.info(banLine(ban, gm.unixTime, true));
+            gm.info(banLine(ban, gm.unixTime, showTarget: true));
             ++shown;
         }
     }
@@ -45,7 +45,7 @@ Result handleBanListCommand(GmCall gm, LoginDatabase logins, Nullable!string whi
         gm.ok("Addresses banned");
         foreach (ref ban; logins.ipBansInForce())
         {
-            gm.info(banLine(ban, gm.unixTime, true));
+            gm.info(banLine(ban, gm.unixTime, showTarget: true));
             ++shown;
         }
     }
@@ -81,7 +81,7 @@ Result handleBanInfoCommand(GmCall gm, LoginDatabase logins, WorldDatabase datab
     const bans = logins.accountBanHistory(account);
     gm.ok(format!"Bans of account %s"(accountName));
     foreach (ref ban; bans)
-        gm.info(banLine(ban, gm.unixTime, false));
+        gm.info(banLine(ban, gm.unixTime, showTarget: false));
     if (bans.length == 0)
         gm.say("None.");
     return Result.done;

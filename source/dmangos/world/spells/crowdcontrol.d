@@ -205,7 +205,7 @@ final class CrowdControl
         const distance = sqrt(best);
         const fraction = distance <= speed ? 1 : speed / distance;
         beginControlledWalk(Vector3(at.x + fraction * (to.x - at.x), at.y + fraction * (to.y - at.y),
-            at.z + fraction * (to.z - at.z)), true);
+            at.z + fraction * (to.z - at.z)), run: true);
     }
 
     /// Whether the client has control of its character (not feared, not disoriented).
@@ -270,7 +270,7 @@ final class CrowdControl
     {
         controlLost = true;
         me.melee.stop(No.clientInitiated);
-        sendClientControl(false);
+        sendClientControl(enabled: false);
     }
 
     /// The last fear or disorientation ended: the walk stops where it is, and the client has control again.
@@ -281,7 +281,7 @@ final class CrowdControl
         controlledRetry = 0;
         me.movement.resetMovementCheck();
         me.map.relocated(me);
-        sendClientControl(true);
+        sendClientControl(enabled: true);
     }
 
     private void stopControlledWalk()

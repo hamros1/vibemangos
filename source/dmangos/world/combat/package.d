@@ -1358,7 +1358,7 @@ unittest
     wolf.attackerCrit[0] = 0;
 
     // Rage: a level 1 warrior hitting for 10 gets 10 / 7.49 * 7.5 = 10.0 rage, 100 in the field.
-    const rage = rageReward(1, 10, true);
+    const rage = rageReward(1, 10, dealt: true);
     assert(rage >= 99 && rage <= 101);
 }
 
@@ -1538,7 +1538,7 @@ unittest
         [0, 2, 11, 33, 54], [1, 6, 24, 49, 20], [1, 18, 48, 26, 7], [11, 34, 40, 14, 1], [25, 55, 16, 3, 1]];
     foreach (i, resistance; [50, 100, 150, 200, 250])
     {
-        const percent = effectiveResistPercent(resistance, 50, 50, false);
+        const percent = effectiveResistPercent(resistance, 50, 50, victimCreature: false);
         assert(isClose(percent, 15.0f * (i + 1)));
         const row = partialResistRows[cast(size_t) round(percent)];
         assert(row == [blizzard[i][4] * 100, blizzard[i][3] * 100, blizzard[i][2] * 100, blizzard[i][1] * 100,
@@ -1601,7 +1601,7 @@ pure nothrow @nogc @safe unittest
     player.player = true;
     assert(partiallyResisted(100, 0, 60, wolf, false, 5000) == Resisted(100, 0), "no resistance: all lands");
     assert(partiallyResisted(100, 300, 60, wolf, true, 1) == Resisted(100, 0), "binary: never in part");
-    const half = partiallyResisted(100, 300, 60, player, false, 10000);
+    const half = partiallyResisted(100, 300, 60, player, binary: false, 10000);
     assert(half.damage + half.resisted == 100 && half.resisted > 0, "75% effective: a share resisted");
     // The level bonus is the creature's only: a level-63 creature resists more than a level-63 player.
     Fighter boss = wolf, champion = player;
@@ -1613,7 +1613,7 @@ pure nothrow @nogc @safe unittest
 {
     Fighter weak;
     weak.level = 10;
-    const more = partiallyResisted(100, -50, 60, weak, false, 5000);
+    const more = partiallyResisted(100, -50, 60, weak, binary: false, 5000);
     assert(more.damage >= 100 && more.resisted == 0, "a negative resistance adds");
 }
 

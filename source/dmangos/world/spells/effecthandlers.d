@@ -286,7 +286,7 @@ final class SpellEffects
         auto who = playerHere(target);
         if (who is null)
             return;
-        who.effects.interruptCastsAtMe(true);
+        who.effects.interruptCastsAtMe(inFlight: true);
         who.effects.leaveAllFights();
         if (spell.casting.spellFamilyName == familyRogue && (spell.casting.spellFamilyFlags & vanish))
             foreach (aura; who.state.auras.list.dup)
@@ -300,7 +300,7 @@ final class SpellEffects
     {
         if (me.state is null)
             return;
-        interruptCastsAtMe(true);
+        interruptCastsAtMe(inFlight: true);
         leaveAllFights();
     }
 
@@ -332,7 +332,7 @@ final class SpellEffects
             if (auto creature = livingCreature(guid))
                 if (!creature.petOwner)
                 {
-                    const chance = spellMissChance(me.state.level, creature.values.level, false);
+                    const chance = spellMissChance(me.state.level, creature.values.level, victimIsPlayer: false);
                     resist = chance > resist ? chance : resist;
                 }
         if (me.spells.generic.active)
@@ -345,7 +345,7 @@ final class SpellEffects
             return;
         }
         feigningDeath = true;
-        interruptCastsAtMe(false); // (CMaNGOS's `HandleFeignDeath`: those on their way still land)
+        interruptCastsAtMe(inFlight: false); // (CMaNGOS's `HandleFeignDeath`: those on their way still land)
         leaveAllFights();
     }
 
@@ -1563,7 +1563,7 @@ unittest
     auto a = new Arena;
     auto me = a.me;
     me.values.set!UNIT_FIELD_STAT0(Stat.spirit, 100u);
-    const base = me.healthRegenPerFiveSeconds(1, false);
+    const base = me.healthRegenPerFiveSeconds(1, inCombat: false);
     assert(base > 0 && me.healthRegenPerFiveSeconds(1, true) == 0, "none in combat");
     SpellInfo duringCombat, regen, armor, innervate, bloodrage;
     duringCombat.id = 96030;

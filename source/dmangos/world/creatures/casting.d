@@ -360,7 +360,7 @@ mixin template CreatureCasting()
             return; // Arcane Missiles launches from its restored periodic aura.
         namedChannelPeer = currentChannelPeer(map_, me.values.get!UNIT_FIELD_CHANNEL_OBJECT);
         map_.holdCasterReplica(me.guid, namedChannelPeer,
-            cast(uint) imported!"std.algorithm.comparison".max(channelTimer, 0) + 5_000, true);
+            cast(uint) imported!"std.algorithm.comparison".max(channelTimer, 0) + 5_000, refresh: true);
     }
 
     private ushort currentChannelPeer(imported!"dmangos.world.core.map".Map map_, ulong target)
@@ -500,7 +500,7 @@ mixin template CreatureCasting()
             const ushort peer = target.replica is null ? 0 : target.replica.owner;
             if (peer && peer != namedChannelPeer)
                 if (auto map = world_)
-                    map.holdCasterReplica(me.guid, peer, cast(uint) channelTimer + 5000, true);
+                    map.holdCasterReplica(me.guid, peer, cast(uint) channelTimer + 5000, refresh: true);
             namedChannelPeer = peer;
         }
     }
@@ -577,7 +577,7 @@ mixin template CreatureCasting()
         --missilePulsesRemaining;
         if (auto target = spellTarget(me.values.get!UNIT_FIELD_CHANNEL_OBJECT))
         {
-            if (!canMaintainCreatureChannel(spell, target, false))
+            if (!canMaintainCreatureChannel(spell, target, named: false))
                 return finishCreatureChannel(Yes.cancelled);
             if (channelRule(spell.id).facesTaunter)
             {
@@ -650,7 +650,7 @@ mixin template CreatureCasting()
 
     bool castSpell(const(SpellInfo)* spell, ulong target, uint flags, CustomValues custom = CustomValues.init)
     {
-        return prepareCast(spell, target, flags, custom, false);
+        return prepareCast(spell, target, flags, custom, selectedChannelTarget: false);
     }
 
     private bool prepareCast(const(SpellInfo)* spell, ulong target, uint flags, CustomValues custom,
@@ -1093,7 +1093,7 @@ mixin template CreatureCasting()
             if (auto primary = world_.unit(target))
             {
                 ulong[] targets;
-                foreach (other; swingTargets(primary, spell.casting.chainTarget[i], false))
+                foreach (other; swingTargets(primary, spell.casting.chainTarget[i], includeReplicas: false))
                     targets ~= other.combatGuid;
                 return targets;
             }
@@ -1396,7 +1396,7 @@ mixin template CreatureCasting()
                 else
                     channelTarget = nearestNamedCreature(world_, me.position, namedCreatureRange(*spell, lore.clientData),
                         context.remoteSpells.namedCreatureEntries(spell, channelEffect), me.guid, context.cluster.sendAreaDamage !is null);
-                if (!channelTarget || !beginCreatureChannel(spell, channelTarget, true))
+                if (!channelTarget || !beginCreatureChannel(spell, channelTarget, named: true))
                     return false;
                 const entry = namedCreatureEntry(channelTarget);
                 firstChannelEffect = context.remoteSpells.namedCreatureEffectFor(spell, channelEffect, entry);
@@ -1420,7 +1420,7 @@ mixin template CreatureCasting()
                 auto other = spellTarget(target);
                 if (!isMissileTarget(other)
                     || !creatureTargetInRange(spell, me.fighter, other.fighter, lore.clientData)
-                    || !beginCreatureChannel(spell, other, false))
+                    || !beginCreatureChannel(spell, other, named: false))
                     return false;
                 // The periodic aura is on the caster. Each missile routes to the target separately.
                 remotePrimary = other.replica !is null;
@@ -1470,8 +1470,8 @@ mixin template CreatureCasting()
             }
             else if (i == firstChannelEffect)
             {
-                if (!sendCreatureTargetSpell(context, spell, channelTarget, false, auraAbsent, cast(int) i, me.position,
-                        namedCreatureRange(*spell, lore.clientData), true, namedChannelSequence))
+                if (!sendCreatureTargetSpell(context, spell, channelTarget, triggered: false, auraAbsent, cast(int) i, me.position,
+                        namedCreatureRange(*spell, lore.clientData), namedCreature: true, namedChannelSequence))
                 {
                     finishCreatureChannel(Yes.cancelled);
                     return false;
@@ -1551,7 +1551,7 @@ mixin template CreatureCasting()
                             s.reached[i] ~= other.combatGuid;
                         else if (i == context.remoteSpells.namedCreatureEffectFor(spell, namedEffect, entry)
                             && sendCreatureTargetSpell(context, spell, other, !takeMana, auraAbsent,
-                                cast(int) i, namedCenter, namedRange, true))
+                                cast(int) i, namedCenter, namedRange, namedCreature: true))
                             s.remoteNamed ~= other.combatGuid;
                     }
                 }
@@ -1989,7 +1989,7 @@ mixin template CreatureCasting()
     package(dmangos.world) void remoteWeaponSpellFinished(const(SpellInfo)* spell, UnitRef target, MeleeHitOutcome outcome,
         uint damage, bool killed)
     {
-        remoteSpellDamageDealt(spell, target, false, damage, killed);
+        remoteSpellDamageDealt(spell, target, crit: false, damage, killed);
         weaponSpellProcs(spell, target, outcome, damage);
         if (script !is null && me.alive)
             script.spellHitTarget(this, target.combatGuid, spell.id, 1u << spell.casting.school);
@@ -2240,7 +2240,7 @@ mixin template CreatureCasting()
             nextSwing = null;
             return false;
         }
-        auto targets = swingTargets(primary, spell.casting.chainTarget[effect], true);
+        auto targets = swingTargets(primary, spell.casting.chainTarget[effect], includeReplicas: true);
         auto caster = spellCaster();
         const threat = caster.threatFactor(spell);
         ulong[] local;

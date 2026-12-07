@@ -372,7 +372,7 @@ Packet threatClear(ulong unit)
 
 unittest
 {
-    const update = threatUpdate(0x1, [0x2, 0x3], [500, 100], 0x2, true);
+    const update = threatUpdate(0x1, [0x2, 0x3], [500, 100], 0x2, victimChanged: true);
     assert(update.opcode == Opcode.SMSG_HIGHEST_THREAT_UPDATE && update.body_ == [1, 1, 1, 2, 2, 0, 0, 0, 1, 2, 0xF4,
         1, 0, 0, 1, 3, 100, 0, 0, 0]);
     assert(threatUpdate(0x1, null, null, 0, false).body_ == [1, 1, 0, 0, 0, 0]);

@@ -1151,9 +1151,9 @@ final class ClientData
     @DbcFile(isWotlk ? "Achievement" : "Achievement (3.3.5a's only)", required: false)
         DbcStore!(AchievementEntry, achievementFormat) achievements; /// 3.3.5a's
     @DbcFile(isWotlk ? "Achievement_Category" : "Achievement_Category (3.3.5a's only)",
-        false) DbcStore!(AchievementCategoryEntry, achievementCategoryFormat) achievementCategories; /// ditto
+        required: false) DbcStore!(AchievementCategoryEntry, achievementCategoryFormat) achievementCategories; /// ditto
     @DbcFile(isWotlk ? "Achievement_Criteria" : "Achievement_Criteria (3.3.5a's only)",
-        false) DbcStore!(AchievementCriteriaEntry, achievementCriteriaFormat) achievementCriteria; /// ditto
+        required: false) DbcStore!(AchievementCriteriaEntry, achievementCriteriaFormat) achievementCriteria; /// ditto
     @DbcFile(isWotlk ? "CurrencyTypes" : "CurrencyTypes (3.3.5a's only)", required: false)
         DbcStore!(CurrencyTypeEntry, currencyTypeFormat) currencyTypes; /// ditto
     @DbcFile(isWotlk ? "MapDifficulty" : "MapDifficulty (3.3.5a's only)", required: false)
@@ -1169,7 +1169,7 @@ final class ClientData
         DbcStore!(ItemExtendedCostEntry, itemExtendedCostFormat) itemExtendedCosts;
     /// ditto
     @DbcFile(isTbc ? "GameObjectDisplayInfo" : "GameObjectDisplayInfo (2.4.3's only)",
-        false) DbcStore!(GameObjectDisplayEntry, gameObjectDisplayFormat) gameObjectDisplays;
+        required: false) DbcStore!(GameObjectDisplayEntry, gameObjectDisplayFormat) gameObjectDisplays;
     @DbcFile("SpellItemEnchantment") DbcStore!(SpellItemEnchantmentEntry, spellItemEnchantmentFormat) spellItemEnchantments;
     @DbcFile("SpellCastTimes") DbcStore!(SpellCastTimesEntry, spellCastTimesFormat) spellCastTimes;
     @DbcFile("SpellDuration") DbcStore!(SpellDurationEntry, spellDurationFormat) spellDurations;

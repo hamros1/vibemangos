@@ -99,15 +99,15 @@ uint spellDamageBonus(ref Caster caster, const(SpellInfo)* spell, uint school)
 {
     if (school == 0 || school >= 7)
         return 0;
-    const done = caster.spellPower(1 << school) + relicBonus(caster, spell, false);
-    return done <= 0 ? 0 : cast(uint)(done * directCoefficient(caster, spell, false));
+    const done = caster.spellPower(1 << school) + relicBonus(caster, spell, heal: false);
+    return done <= 0 ? 0 : cast(uint)(done * directCoefficient(caster, spell, heal: false));
 }
 
 /// The healing bonus: the caster's healing power times its heal's coefficient.
 uint healingBonus(ref Caster caster, const(SpellInfo)* spell)
 {
-    const done = caster.healingPower() + relicBonus(caster, spell, true);
-    return done <= 0 ? 0 : cast(uint)(done * directCoefficient(caster, spell, true));
+    const done = caster.healingPower() + relicBonus(caster, spell, heal: true);
+    return done <= 0 ? 0 : cast(uint)(done * directCoefficient(caster, spell, heal: true));
 }
 
 /// The relics' spells whose aura adds to the spell power of the spells it affects (`spell_affect`, else its
@@ -230,7 +230,7 @@ uint spellDamage(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uin
         else if (school != 1 && !isBinarySpell(*spell)) // holy: no resistance; a binary spell: all or nothing
         {
             const r = partiallyResisted(damage, caster.targetResistance(victim.resistance(school), school), caster.level,
-                target, false, uniform!"[]"(1u, 10000u, map.random));
+                target, binary: false, uniform!"[]"(1u, 10000u, map.random));
             damage = r.damage;
             resisted = r.resisted;
         }
@@ -681,7 +681,7 @@ void rollRemoteAreaDamage(ref AreaDamage hit, const(SpellInfo)* spell, UnitRef v
     }
     else if (school > 1 && !isBinarySpell(*spell))
     {
-        const reduced = partiallyResisted(damage, resistance, hit.casterLevel, target, false,
+        const reduced = partiallyResisted(damage, resistance, hit.casterLevel, target, binary: false,
             uniform!"[]"(1u, 10000u, *rng));
         damage = reduced.damage;
         hit.resisted = reduced.resisted;
@@ -1029,7 +1029,7 @@ void healMaxHealth(ref Caster caster, const(SpellInfo)* spell, UnitRef target)
     auto p = caster.character;
     if (p !is null && target.kind == UnitKind.player && target.combatGuid != caster.guid)
         p.pvp.pvpAssisted(target.session);
-    caster.sendAround(healLog(target.combatGuid, caster.guid, spell.id, amount, false));
+    caster.sendAround(healLog(target.combatGuid, caster.guid, spell.id, amount, crit: false));
     if (target.kind == UnitKind.player)
         target.session.flushPlayerChanges();
     else
