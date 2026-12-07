@@ -433,7 +433,7 @@ unittest
     import dmangos.world.creatures.npchandlers : NpcFlag;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.opcodes;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields;
@@ -458,8 +458,8 @@ unittest
     auto varian = loggedIn(context, db, 9, "Varian", Position(-8949.5f, -133, 83.53f));
     auto keeper = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
     keeper.values.addFlags!UNIT_NPC_FLAGS(NpcFlag.auctioneer);
-    auto seller = cast(Player) anduin.session.state, first = cast(Player) jaina.session.state,
-        second = cast(Player) varian.session.state;
+    auto seller = cast(PlayerState) anduin.session.state, first = cast(PlayerState) jaina.session.state,
+        second = cast(PlayerState) varian.session.state;
     seller.receive(Copper(1000));
     anduin.session.character.storeLoot(itemSword, 1, 0, No.sendError);
     jaina.session.character.storeLoot(itemJerky, 1, 0, No.sendError);

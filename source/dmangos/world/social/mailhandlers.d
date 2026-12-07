@@ -458,7 +458,7 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.opcodes;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
 
@@ -470,7 +470,7 @@ unittest
     auto jaina = loggedIn(context, db, 8, "Jaina", Position(-8939, -140, 83));
     anduin.read();
     jaina.read();
-    auto a = cast(Player) anduin.session.state, j = cast(Player) jaina.session.state;
+    auto a = cast(PlayerState) anduin.session.state, j = cast(PlayerState) jaina.session.state;
     const mailbox = makeGuid(HighGuid.gameObject, 32349, 26880);
     assert(cast(GameObject) context.map(0).findObject(mailbox) !is null);
     ItemPosCount[] dest;
@@ -594,7 +594,7 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.opcodes;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
 
@@ -604,7 +604,7 @@ unittest
     auto jaina = loggedIn(context, db, 8, "Jaina", Position(-8939, -140, 83));
     anduin.read();
     jaina.read();
-    auto a = cast(Player) anduin.session.state, j = cast(Player) jaina.session.state;
+    auto a = cast(PlayerState) anduin.session.state, j = cast(PlayerState) jaina.session.state;
     const mailbox = makeGuid(HighGuid.gameObject, 32349, 26880);
     assert(cast(GameObject) context.map(0).findObject(mailbox) !is null);
     a.receive(Copper(100));

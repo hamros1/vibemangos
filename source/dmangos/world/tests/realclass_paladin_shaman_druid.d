@@ -99,9 +99,9 @@ private Aura giveAura(ref RealWorld w, ref TestClient who, uint id, int[3] amoun
 private ulong foe(ref RealWorld w, ref TestClient who, uint entry = 448, float distance = 2)
 {
     import dmangos.world.creatures.creature : TempSpawnType;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
 
-    auto me = cast(Player) who.session.state;
+    auto me = cast(PlayerState) who.session.state;
     me.movement.position.orientation = 0;
     auto at = me.position;
     at.x += distance;

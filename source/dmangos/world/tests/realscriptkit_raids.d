@@ -26,7 +26,7 @@ import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.core.map : Map;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.session.opcodes : ChatType, Opcode;
-import dmangos.world.character.player : Player;
+import dmangos.world.character.player : PlayerState;
 import dmangos.world.tests.realspelltests : RealWorld;
 import dmangos.world.tests.testclient : TestClient;
 import dmangos.world.combat.unit : Blow, dealDamage, UnitRef;
@@ -142,7 +142,7 @@ final class Scene
         run(500.msecs);
     }
 
-    Player hero(size_t k = 0)
+    PlayerState hero(size_t k = 0)
     {
         return heroes[k].session.character.state;
     }

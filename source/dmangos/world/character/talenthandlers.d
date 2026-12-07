@@ -549,7 +549,7 @@ unittest
     import dmangos.world.core.defines : Stat;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
@@ -574,7 +574,7 @@ unittest
     auto garrosh = loggedIn(context, db, 7, "Garrosh", Position(-8949.95f, -132.49f, 83.53f), AccountLevel.player,
         raceHuman, 0, 12);
     garrosh.read();
-    auto me = cast(Player) garrosh.session.state;
+    auto me = cast(PlayerState) garrosh.session.state;
     assert(me.values.get!PLAYER_CHARACTER_POINTS1 == 3);
     const strength = me.values.get!UNIT_FIELD_STAT0(Stat.strength);
 
@@ -631,7 +631,7 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets : ClientItemPos, ClientSwapInvItem;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
@@ -646,7 +646,7 @@ unittest
     context.worldData.items.edit(itemSword).details.spells[0].id = might;
     context.worldData.items.edit(itemSword).details.spells[0].trigger = 1; // on equip
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
-    auto me = cast(Player) anduin.session.state;
+    auto me = cast(PlayerState) anduin.session.state;
     anduin.session.character.storeLoot(itemSword, 1, 0, No.sendError);
     anduin.read();
     ubyte slot;
@@ -689,7 +689,7 @@ unittest
 /// 3.3.5a: the highest rank `who` knows of each talent (its own, or another's to inspect), as `TalentRank`s of
 /// `dmangos.protocol.spell` (`auto`: that module may be mid-import here).
 auto talentRanks(const imported!"dmangos.world.data.clientdata".ClientData client,
-    const imported!"dmangos.world.character.player".Player who)
+    const imported!"dmangos.world.character.player".PlayerState who)
 {
     import dmangos.protocol.spell : TalentRank;
     import dmangos.world.data.clientdata : maxTalentRank;
@@ -707,7 +707,7 @@ auto talentRanks(const imported!"dmangos.world.data.clientdata".ClientData clien
 }
 
 /// 3.3.5a: `who`'s glyphs, by slot, as the talent frame takes them.
-ushort[6] glyphsOf(const imported!"dmangos.world.character.player".Player who)
+ushort[6] glyphsOf(const imported!"dmangos.world.character.player".PlayerState who)
 {
     ushort[6] glyphs;
     static if (imported!"dmangos.clientversion".isWotlk)
@@ -727,7 +727,7 @@ ushort[6] glyphsOf(const imported!"dmangos.world.character.player".Player who)
  */
 auto glyphRefusal(
     const imported!"dmangos.world.data.clientdata".ClientData client,
-    const imported!"dmangos.world.character.player".Player who, const(imported!"dmangos.world.spells".SpellInfo)* spell,
+    const imported!"dmangos.world.character.player".PlayerState who, const(imported!"dmangos.world.spells".SpellInfo)* spell,
     uint slot)
 {
     import dmangos.world.spells.casting : SpellCastResult;

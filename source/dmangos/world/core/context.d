@@ -89,7 +89,7 @@ import dmangos.world.character.loot : Loot, LootItem, maxLootItems;
 import dmangos.world.core.map : Inhabitant, Map, MapObject, MapSettings, VisibilityFacts;
 import dmangos.world.core.online : OnlinePlayer;
 import dmangos.world.character : Character, PlayerDirectory;
-import dmangos.world.character.player : Player;
+import dmangos.world.character.player : PlayerState;
 import dmangos.world.character.playercreate : CreationSettings;
 import dmangos.world.spells.ids : ImplicitTarget, SpellEffect, noEffect;
 import dmangos.world.data.worlddata : EventCreature, EventMail, PoolMember, Ship, SpawnGroupCondition, SpellListEntry, WorldData;
@@ -1573,7 +1573,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     }
 
     /// Per-viewer faction for an opposite-faction party member. The authoritative faction never changes.
-    uint groupViewerFaction(ulong target, const ref UpdateValues fields, const Player viewer) const
+    uint groupViewerFaction(ulong target, const ref UpdateValues fields, const PlayerState viewer) const
     {
         import dmangos.world.objects.updatefields : UNIT_FIELD_BYTES_0, UNIT_FIELD_FACTIONTEMPLATE;
 
@@ -3956,7 +3956,7 @@ unittest
     import dmangos.world.core.grid : cellCoordinate;
     import dmangos.world.character.loot : lootRow;
     import dmangos.world.character.loothandlers : ClientLootSlot;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.character.playercreate : NewSpell, NewSkill;
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
     import dmangos.world.spells.spellhandlers : testSpell;
@@ -3998,7 +3998,7 @@ unittest
     auto oldMap = source.map(0), newMap = destination.map(0);
     auto chest = source.spawnEditor.spawnGameObjectAt(oldMap, template_.entry, at, true);
     assert(chest !is null);
-    auto character = cast(Player) client.session.state;
+    auto character = cast(PlayerState) client.session.state;
     ByteWriter open;
     open.put(gather);
     SpellTargets target;

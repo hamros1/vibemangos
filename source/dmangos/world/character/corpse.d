@@ -11,7 +11,7 @@ module dmangos.world.character.corpse;
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.objects;
-import dmangos.world.character.player : Player, PlayerFlags;
+import dmangos.world.character.player : PlayerState, PlayerFlags;
 import dmangos.world.cluster.replication : Replicable;
 import dmangos.world.objects.updatefields;
 
@@ -82,12 +82,12 @@ final class Corpse : Replicable
     }
 
     /// `player`'s body where it stands, looking like it.
-    this(const Player player, CorpseType type, long now)
+    this(const PlayerState player, CorpseType type, long now)
     {
         this(player, type, now, player.mapId, player.position);
     }
 
-    this(const Player player, CorpseType type, long now, uint mapId, Position position)
+    this(const PlayerState player, CorpseType type, long now, uint mapId, Position position)
     {
         enum uint flagUnk2 = 0x04, hideHelm = 0x08, hideCloak = 0x10;               // corpse flags
         enum uint playerHideHelm = 0x00000400, playerHideCloak = 0x00000800;      // player flags

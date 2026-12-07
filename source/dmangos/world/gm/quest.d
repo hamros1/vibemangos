@@ -554,7 +554,7 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets : ClientGuid;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.character.quests : Quest, QuestState;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
@@ -575,7 +575,7 @@ unittest
     gm.read();
     anduin.read();
     gm.write(Opcode.CMSG_SET_SELECTION, ClientGuid(anduin.session.state.guid));
-    const me = cast(Player) anduin.session.state;
+    const me = cast(PlayerState) anduin.session.state;
 
     gm.say(".quest status 9600");
     assert(systemMessages(gm.read()) == ["Player has not finished that quest."], "one status message");

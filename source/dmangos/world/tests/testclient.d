@@ -433,7 +433,7 @@ TestClient loggedIn(WorldContext context, MemoryWorldDatabase db, uint guid, str
 void assertSeesItself(ref TestClient client, string file = __FILE__, size_t line = __LINE__)
 {
     import std.format : format;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.objects.updatefields : PLAYER_END, TypeId, typeMaskOf, updateFields;
 
     string nameOf(size_t slot)
@@ -444,7 +444,7 @@ void assertSeesItself(ref TestClient client, string file = __FILE__, size_t line
         return format!"slot %s"(slot);
     }
 
-    auto me = cast(Player) client.session.state;
+    auto me = cast(PlayerState) client.session.state;
     foreach (slot; 0 .. size_t(PLAYER_END))
     {
         const server = me.values[slot], seen = client.view[me.guid, slot];

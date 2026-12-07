@@ -9,7 +9,7 @@ name that means something else is a bug in the name (docs/ROADMAP.md, "Names tha
 | Name | Type | What it is | Where |
 |---|---|---|---|
 | `character` | `Character` | A player in the world on this node, from login (or arrival from another node) to logout (or leaving for another node). It owns the player's parts (`spells`, `quests`, `grouping`, `mailbox`, ...) and dispatches the packets of a player in the world to them. | `world/character/package.d` |
-| `state` | `Player` | The player's saved state: its update fields (`values`), inventory, auras and its database row (`data`). `character.state`, `session.state`. The class will be renamed `PlayerState`. | `world/character/player.d` |
+| `state` | `PlayerState` | The player's saved state: its update fields (`values`), inventory, auras and its database row (`data`). `character.state`, `session.state`. | `world/character/player.d` |
 | `worldState` | `WorldState` | Where a connection is in the protocol: `awaitingAuth`, `characterScreen`, `inWorld`, `elsewhere` (simulated on another node), `closed`. Not the game's "world states" (the battleground scores the client shows), which are `setWorldState`. | `world/session/package.d` |
 | `session`, `connection` | `WorldSession` | The client's connection: socket, encryption, account, authentication and the character screen. A `Character`'s `connection`. | `world/session/package.d` |
 | `me` | `Character` | Inside a part of `Character` (`Mailbox`, `Spells`, ...): the character the part belongs to. | the parts, `world/character/`, `world/spells/`, ... |

@@ -14,14 +14,14 @@ import dmangos.world.creatures.motion : MotionWorld;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.objects : makeGuid, HighGuid, UpdateData, UpdateValues;
 import dmangos.world.session.opcodes : Opcode;
-import dmangos.world.character.player : CharacterData, Player;
+import dmangos.world.character.player : CharacterData, PlayerState;
 import dmangos.world.character.playercreate : CharacterBuilder, CreationSettings, KnownAbilities;
 import dmangos.world.tests.testdata;
 import dmangos.world.objects.updatefields : TypeId;
 
 final class Viewer : Inhabitant
 {
-    Player player;
+    PlayerState player;
     size_t received;
     this(uint guid, Position position)
     {
@@ -32,9 +32,9 @@ final class Viewer : Inhabitant
         KnownAbilities abilities;
         new CharacterBuilder(world, client, CreationSettings.init, () => 1u).loadAbilities(c.race, c.classId,
             c.level, AccountLevel.player, null, null, abilities);
-        player = new Player(c, abilities, world, client, testItemGuids());
+        player = new PlayerState(c, abilities, world, client, testItemGuids());
     }
-    @property const(Player) character() const { return player; }
+    @property const(PlayerState) character() const { return player; }
     UpdateData appearanceFor(const Inhabitant, uint t) const { return player.createForOthers(t, false); }
     uint appearanceKind(const Inhabitant) const { return 0; }
     void deliver(Opcode, const(ubyte)[]) { ++received; }

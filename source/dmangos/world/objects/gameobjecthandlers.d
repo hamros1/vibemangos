@@ -1009,7 +1009,7 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets : ClientGuid;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.character.quests : Quest, QuestState, QuestStatus, specialKillOrCast;
     import dmangos.world.spells.casting : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.protocol.spell : castResultPacket;
@@ -1073,7 +1073,7 @@ unittest
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f), AccountLevel.player,
         raceHuman, 0, 60);
     anduin.read();
-    auto me = cast(Player) anduin.session.state;
+    auto me = cast(PlayerState) anduin.session.state;
     me.spells ~= [gather, mine, opening];
     auto map = context.map(0);
     GameObject[3] gos;
@@ -1284,7 +1284,7 @@ unittest
     import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
@@ -1308,7 +1308,7 @@ unittest
 
     map.relocated(anduin.session.character);
     assert(!opcodesOf(anduin.read()).canFind(Opcode.SMSG_SPELL_GO), "five yards off: nothing");
-    (cast(Player) anduin.session.state).movement.position = Position(-8945.5f, -132, 83.53f);
+    (cast(PlayerState) anduin.session.state).movement.position = Position(-8945.5f, -132, 83.53f);
     map.relocated(anduin.session.character);
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_SPELL_GO), "sprung");
     assert(map.findObject(go.guid) is null && context.objectRespawns.gameObjectAwaitingRespawn(90020), "its one charge used");

@@ -80,7 +80,7 @@ struct HandoffCarried
     uint build;              /// its client's
     uint moveOrderCounter;   /// the next number of a movement order its client acknowledges
     float[MoveType.max + 1] speeds; /// `.modify speed` included
-    ulong ownership;         /// its ownership generation (`Player.ownership`) there
+    ulong ownership;         /// its ownership generation (`PlayerState.ownership`) there
 }
 
 mixin template InWorldHandlers()
@@ -1251,7 +1251,7 @@ unittest
 unittest
 {
     import core.time : Duration, MonoTime, seconds;
-    import dmangos.world.character.player : Player, PlayerFlags, RestType;
+    import dmangos.world.character.player : PlayerState, PlayerFlags, RestType;
     import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
@@ -1266,7 +1266,7 @@ unittest
 
     context.worldData.xpForNextLevel = [0, 400];
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(0, 0, 0));
-    auto me = cast(Player) anduin.session.state; // the test changes the player directly
+    auto me = cast(PlayerState) anduin.session.state; // the test changes the player directly
     tick(Duration.zero);
 
     // Health comes back, faster when sitting; rage drains.
@@ -1294,7 +1294,7 @@ unittest
 
     // An inn: resting, rested XP every 10 seconds, instant logout; walking out ends it.
     anduin = loggedIn(context, db, 7, "Anduin", Position(innPosition[0], innPosition[1], innPosition[2]));
-    me = cast(Player) anduin.session.state;
+    me = cast(PlayerState) anduin.session.state;
     anduin.write(Opcode.CMSG_AREATRIGGER, ClientAreaTrigger(triggerInn));
     assert(me.hasFlag(PlayerFlags.resting) && me.restType == RestType.tavern);
     tick(1.seconds);
@@ -1322,7 +1322,7 @@ unittest
 unittest
 {
     import core.time : Duration, MonoTime, seconds;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
 
     auto db = newDatabase();
     auto context = newCreationContext(db, (ref WorldConfig c) {
@@ -1332,7 +1332,7 @@ unittest
     auto now = MonoTime.currTime;
     context.clock = () => now;
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(0, 0, 0));
-    auto me = cast(Player) anduin.session.state;
+    auto me = cast(PlayerState) anduin.session.state;
     context.update(now);
     const progress = db.progressSaves.length;
     db.auraRows.remove(7); // a full save would write them again

@@ -1825,7 +1825,7 @@ unittest
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets : ClientStandStateChange;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.tests.testclient;
@@ -1867,7 +1867,7 @@ unittest
     }
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     anduin.read();
-    auto me = cast(Player) anduin.session.state;
+    auto me = cast(PlayerState) anduin.session.state;
     me.spells ~= [wits, meal, gash, haste];
 
     ubyte[] castAt(uint spell, ulong target)
@@ -1917,8 +1917,8 @@ unittest
     keeper.values.setMaxHealth(500u);
     keeper.values.setHealth(500u);
     keeper.values.setLevel(1u);
-    (cast(Player) me).values.setLevel(60u); // so that the spell is not resisted
-    (cast(Player) me).data.level = 60;
+    (cast(PlayerState) me).values.setLevel(60u); // so that the spell is not resisted
+    (cast(PlayerState) me).data.level = 60;
     now += 2.seconds;
     anduin.write(Opcode.CMSG_CAST_SPELL, castAt(gash, keeper.guid));
     assert(keeper.auras.list.length == 1 && keeper.values.get!UNIT_FIELD_AURA(32) == gash);
@@ -1944,7 +1944,7 @@ unittest
         foreach (_; 0 .. 10)
             tick(1000);
         assert(keeper.values.health == 485 - 3 * 11, "three ticks of 5 and 6");
-        anduin.session.character.auras.removeAura((cast(Player) me).auras.find(devotion));
+        anduin.session.character.auras.removeAura((cast(PlayerState) me).auras.find(devotion));
         anduin.read();
     }
 
@@ -1968,7 +1968,7 @@ unittest
     import dmangos.world.data.database : AuraRecord;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
@@ -1984,7 +1984,7 @@ unittest
     db.auraRows[7] = [AuraRecord(7, wits, 1, [2, 0, 0], [0, 0, 0], 60_000, 42_000, 1)];
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     anduin.read();
-    auto me = cast(Player) anduin.session.state;
+    auto me = cast(PlayerState) anduin.session.state;
     assert(me.auras.list.length == 1 && me.auras.list[0].duration == 42_000 && me.values.get!UNIT_FIELD_AURA(0) == wits);
     assert(me.auras.list[0].charges == 3, "old saves without charge counts use the spell default");
     me.auras.list[0].charges = 1;
@@ -1995,13 +1995,13 @@ unittest
     assert(db.auraRows[7].length == 1 && db.auraRows[7][0].remaining > 0, "saved again at logout");
     assert(db.auraRows[7][0].charges == 1);
     auto relog = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
-    assert((cast(Player) relog.session.state).auras.list[0].charges == 1);
+    assert((cast(PlayerState) relog.session.state).auras.list[0].charges == 1);
     auto destination = newCreationContext(db);
     destination.worldData.spells.byId[wits] = *context.worldData.spells.spell(wits);
     auto relay = new TestPlayerRelay(context, destination);
     context.cluster.regionOwnerAround = (uint, Position, float) => destination.nodeId;
     relog.session.update(5.seconds);
-    assert((cast(Player) relay.remote.state).auras.list[0].charges == 1);
+    assert((cast(PlayerState) relay.remote.state).auras.list[0].charges == 1);
 }
 
 /// Shields: a school absorb takes damage until used up, then goes; a mana shield pays mana for what it takes.
@@ -2009,7 +2009,7 @@ unittest
 {
     import dmangos.world.spells.auras : AuraType, makeAura;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
@@ -2031,7 +2031,7 @@ unittest
         byId.edit(manaShield).miscValue[0] = 1; // physical
         byId.edit(manaShield).casting.multipleValue[0] = 2;
     }
-    auto me = cast(Player) jaina.session.state;
+    auto me = cast(PlayerState) jaina.session.state;
     session.auras.add(makeAura(shield in context.worldData.spells.byId, me.guid, 1, -1, Yes.positive, [50, 0, 0]));
     uint damage = 30;
     assert(session.auras.absorbIncoming(4, damage) == 30 && damage == 0, "fire, all of it");
@@ -2058,7 +2058,7 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.session.packets : ClientGroupName;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.casting : ImplicitTarget;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.tests.testclient;
@@ -2079,8 +2079,8 @@ unittest
     context.worldData.spells.edit(devotion).casting.applyAuraName[0] = AuraType.modResistance;
     context.worldData.spells.edit(devotion).casting.radiusIndex[0] = 1;
     auto session = anduin.session.character;
-    auto her = cast(Player) jaina.session.state;
-    auto him = cast(Player) anduin.session.state;
+    auto her = cast(PlayerState) jaina.session.state;
+    auto him = cast(PlayerState) anduin.session.state;
     session.spells.castTriggeredAt(devotion, 0);
     assert(him.auras.find(devotion) !is null, "on the paladin");
     session.auras.updateArea(1000.msecs);

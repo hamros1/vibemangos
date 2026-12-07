@@ -9,7 +9,7 @@ version (unittest):
 
 import std.math : isClose;
 import dmangos.world.core.defines : PlayerClass, Stat;
-import dmangos.world.character.player : Player;
+import dmangos.world.character.player : PlayerState;
 import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
 import dmangos.world.objects.updatefields;
 
@@ -26,7 +26,7 @@ unittest
     uint tick(ubyte classId, uint guid, bool sitting)
     {
         auto c = w.character(guid, "Regen", classId, 60, []);
-        auto me = cast(Player) c.session.state;
+        auto me = cast(PlayerState) c.session.state;
         me.values.setHealth(1u);
         if (sitting)
             me.values.setByte!UNIT_FIELD_BYTES_1(0, 1);
@@ -34,12 +34,12 @@ unittest
         return me.values.health - 1;
     }
     auto warrior = w.character(1, "Spirited", PlayerClass.warrior, 60, []);
-    const spirit = float((cast(Player) warrior.session.state).values.get!UNIT_FIELD_STAT0(Stat.spirit));
+    const spirit = float((cast(PlayerState) warrior.session.state).values.get!UNIT_FIELD_STAT0(Stat.spirit));
     assert(spirit > 20, "the real level 60 stats");
     assert(tick(PlayerClass.warrior, 2, false) == cast(uint)(spirit * 0.8f + 6));
     assert(tick(PlayerClass.warrior, 3, true) == cast(uint)((spirit * 0.8f + 6) * 4 / 3), "sitting: a third more");
     auto rogue = w.character(4, "Sly", PlayerClass.rogue, 60, []);
-    const rogueSpirit = float((cast(Player) rogue.session.state).values.get!UNIT_FIELD_STAT0(Stat.spirit));
+    const rogueSpirit = float((cast(PlayerState) rogue.session.state).values.get!UNIT_FIELD_STAT0(Stat.spirit));
     assert(tick(PlayerClass.rogue, 5, false) == cast(uint)(rogueSpirit * 0.5f + 2));
 }
 
@@ -56,7 +56,7 @@ unittest
     void check(uint guid, uint spell, uint perFiveSeconds, bool inCombat)
     {
         auto c = w.character(guid, "Regen", PlayerClass.warlock, 60, [spell]);
-        auto me = cast(Player) c.session.state;
+        auto me = cast(PlayerState) c.session.state;
         assert(w.cast_(c, spell) == SpellCastResult.ok);
         assert(me.auras.find(spell) !is null);
         me.values.setHealth(1u);
@@ -130,7 +130,7 @@ unittest
     auto w = RealWorld.make();
     enum uint tranquility = 9862, moonfire = 8921;
     auto c = w.character(1, "Malfurion", PlayerClass.druid, 60, [tranquility, moonfire], raceNightElf);
-    auto me = cast(Player) c.session.state;
+    auto me = cast(PlayerState) c.session.state;
     const spirit = float(me.values.get!UNIT_FIELD_STAT0(Stat.spirit));
     assert(isClose(me.manaRegenPerSecond() * 2, spirit / 5 + 15), "mana a tick");
     assert(w.cast_(c, tranquility) == imported!"dmangos.world.spells.casting".SpellCastResult.ok);

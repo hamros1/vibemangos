@@ -25,7 +25,7 @@ import dmangos.world.tests.testclient;
 import dmangos.world.tests.testdata;
 import dmangos.world.objects.updatefields;
 import dmangos.scripting.api : ActionResult;
-import dmangos.world.character.player : Player;
+import dmangos.world.character.player : PlayerState;
 
 /// Mr. Smite's phases, by the real AI; his state goes with him to another node; it goes when he does.
 unittest
@@ -449,7 +449,7 @@ unittest
     const at = Position(-8949.95f, -132.49f, 83.53f);
     auto warlock = loggedIn(context, db, 7, "Varian", at, AccountLevel.player, raceOrc, mapEasternKingdoms, 10);
     warlock.read();
-    auto v = &(cast(Player) warlock.session.state).values;
+    auto v = &(cast(PlayerState) warlock.session.state).values;
     v.setMana(0u);
     const health = v.health;
     warlock.session.character.spells.castSpell((1454 in context.worldData.spells.byId), SpellTargets(TargetFlags.self, 0), true, 0);
@@ -1579,7 +1579,7 @@ unittest
         OutdoorWorldState, QuestActorCheckpoint, WorldDatabase;
     import dmangos.world.creatures.dbscripts : DbScriptStep, DbScriptType, ScriptCommand;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.character.quests : Quest, QuestState;
 
     static abstract class AnswerLost : WorldDatabase
@@ -1634,7 +1634,7 @@ unittest
     context.updateScripts(0);
     assert(db.loadOutdoorScripts(context.config.realmId).length == 1, "tracked outdoors");
     context.updateScripts(1000); // claimed and committed, but the answer is lost
-    const me = cast(Player) anduin.session.state;
+    const me = cast(PlayerState) anduin.session.state;
     assert(flaky.claims == 1 && me.questStatus[questId].status != QuestState.complete, "not applied yet");
     now += 2.seconds; // past the retry's second, whatever part of a second the clock had begun on
     context.updateScripts(0); // read back: the step is this run's

@@ -30,7 +30,7 @@ import dmangos.world.core.defines : PlayerClass;
 import dmangos.world.core.map : Map;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.session.opcodes : Opcode;
-import dmangos.world.character.player : Player;
+import dmangos.world.character.player : PlayerState;
 import dmangos.world.spells.casting : SpellCastResult, SpellTargets, TargetFlags;
 import dmangos.world.spells : SpellInfo, SpellProcEvent;
 import dmangos.world.tests.testclient;
@@ -46,7 +46,7 @@ private final class Arena
     MonoTime now;
     TestClient hero;
     Character me;
-    Player player;
+    PlayerState player;
     Map map;
     Creature foe;
 
@@ -71,7 +71,7 @@ private final class Arena
             raceHuman, mapEasternKingdoms, 60);
         hero.read();
         me = hero.session.character;
-        player = cast(Player) hero.session.state;
+        player = cast(PlayerState) hero.session.state;
         player.data.classId = classId;
         map = context.map(mapEasternKingdoms);
         // The creature an enemy of the player's.
@@ -1412,7 +1412,7 @@ unittest
     prayer.casting.durationIndex = 4;
     prayer.casting.radiusIndex[0] = 12;
     assert(a.cast_(21562, jaina.session.state.guid) == SpellCastResult.ok);
-    assert((cast(Player) jaina.session.state).auras.find(21562) !is null, "on her");
+    assert((cast(PlayerState) jaina.session.state).auras.find(21562) !is null, "on her");
     assert(!a.hasAura(21562), "not on the priest: no party of hers");
 }
 

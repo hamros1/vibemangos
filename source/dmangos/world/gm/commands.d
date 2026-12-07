@@ -835,9 +835,9 @@ unittest
 
     // Levels raise the caps of the skills that go with the level, not their values.
     {
-        import dmangos.world.character.player : Player;
+        import dmangos.world.character.player : PlayerState;
 
-        auto me = cast(Player) gm.session.state;
+        auto me = cast(PlayerState) gm.session.state;
         const swordsBefore = me.skillValue(skillSwords);
         gm.say(".levelup 4");
         gm.read();

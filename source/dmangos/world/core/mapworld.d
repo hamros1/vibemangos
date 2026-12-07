@@ -18,7 +18,7 @@ import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.core.map : Inhabitant, Map, MapObject;
 import dmangos.world.objects.respawns : ObjectRespawns;
 import dmangos.world.objects.scriptrunner : ObjectScripts;
-import dmangos.world.character.player : Player;
+import dmangos.world.character.player : PlayerState;
 import dmangos.world.spells.remotespells : RemoteSpells;
 import dmangos.world.cluster.replication : Replica;
 import dmangos.world.core.scriptworld : ScriptWorld;
@@ -54,7 +54,7 @@ interface MapWorld : WorldEnvironment, ScriptWorld, PlayerDirectory, IdSource
     bool lendsCreatures(const Map map) const; /// whether `map`'s creatures may be lent to another node.
     bool swingsRemotely(const Map map) const; /// whether swings on `map` may be resolved on another node.
     uint groupIdOf(ulong player); /// `player`'s group, 0 if none.
-    uint groupViewerFaction(ulong target, const ref UpdateValues fields, const Player viewer) const; /// faction shown.
+    uint groupViewerFaction(ulong target, const ref UpdateValues fields, const PlayerState viewer) const; /// faction shown.
     const(SpawnDataTemplate)* spawnDataFor(uint guid) const; /// spawn `guid`'s data template, or null.
     /// Where the kill of a creature by `guid` (not on `map_`) is credited: its node and level; node 0 if here.
     imported!"std.typecons".Tuple!(ushort, "node", uint, "level") remoteKillRecipient(ulong guid, Map map_);

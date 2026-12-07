@@ -335,7 +335,7 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.character.teleport : moveTo;
     import dmangos.world.core.terrain : pointAt;
     import dmangos.world.tests.testclient;
@@ -394,7 +394,7 @@ unittest
     assert(!opcodesOf(anduin.read()).canFind(Opcode.SMSG_EXPLORATION_EXPERIENCE) && me.values[PLAYER_XP] == 50);
 
     // Enough experience levels the player up, and the rest carries over.
-    (cast(Player) me).values.set!PLAYER_XP(390u); // the test changes the player directly
+    (cast(PlayerState) me).values.set!PLAYER_XP(390u); // the test changes the player directly
     anduin.session.character.explorer.giveXP(30);
     assert(me.data.level == 2 && me.values[PLAYER_XP] == 20);
 }
@@ -404,7 +404,7 @@ unittest
 {
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : mailTemplateFormat;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.tests.testclient;
     import dmangos.world.objects.updatefields : PLAYER_NEXT_LEVEL_XP, PLAYER_XP;
     import dmangos.world.data.worlddata : LevelRewardMail;
@@ -420,7 +420,7 @@ unittest
     context.worldData.levelRewardMails[3] = [LevelRewardMail(1u << (human - 1), 224, 4732)]; // TBC's: no such template
 
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
-    auto me = cast(Player) anduin.session.state;
+    auto me = cast(PlayerState) anduin.session.state;
     assert(me.data.race == human);
     anduin.read();
     me.values.set!PLAYER_XP(390u);

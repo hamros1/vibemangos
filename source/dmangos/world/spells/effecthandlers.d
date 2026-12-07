@@ -915,7 +915,7 @@ version (unittest)
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.core.map : Map;
     import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
     import dmangos.world.spells.ids;
     import dmangos.world.spells : SpellInfo;
@@ -935,7 +935,7 @@ version (unittest)
         WorldContext context;
         MonoTime now;
         TestClient hero;
-        Player me;
+        PlayerState me;
         Creature keeper;
         Map map;
 
@@ -964,7 +964,7 @@ version (unittest)
                 [[1u, 10_000, 0, 10_000]]), "SpellDuration.dbc");
             hero = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
             hero.read();
-            me = cast(Player) hero.session.state;
+            me = cast(PlayerState) hero.session.state;
             map = context.map(0);
             keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
             enum uint players = 1, monsters = 8;

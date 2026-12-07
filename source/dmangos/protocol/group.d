@@ -17,7 +17,7 @@ import dmangos.world.session.packets; // the other groups' types, while they mov
 import dmangos.protocol.packet : Packet;
 import dmangos.world.social.group : GroupUpdate, MemberStatus, targetIconCount;
 import dmangos.world.social.meetingstone : JoinFailure, QueueStatus;
-import dmangos.world.character.player : Player;
+import dmangos.world.character.player : PlayerState;
 import dmangos.world.objects.updatefields;
 
 // ---------------------------------------------------------------------------
@@ -193,7 +193,7 @@ else
  * `SMSG_PARTY_MEMBER_STATS` for the
  * fields in `mask`. Players have no pets or auras yet, so those parts are empty.
  */
-Packet partyMemberStats(const Player player, uint mask, ubyte status)
+Packet partyMemberStats(const PlayerState player, uint mask, ubyte status)
 {
     if (mask & GroupUpdate.powerType)
         mask |= GroupUpdate.currentPower | GroupUpdate.maxPower;
@@ -256,7 +256,7 @@ Packet partyMemberStats(const Player player, uint mask, ubyte status)
  * `SMSG_PARTY_MEMBER_STATS_FULL`: the answer to a request for a member's stats.
  * `player` is null for a member who is offline.
  */
-Packet partyMemberStatsFull(ulong guid, const Player player, ubyte status)
+Packet partyMemberStatsFull(ulong guid, const PlayerState player, ubyte status)
 {
     ByteWriter w;
     static if (imported!"dmangos.clientversion".isWotlk)

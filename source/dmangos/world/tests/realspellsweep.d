@@ -34,7 +34,7 @@ import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.core.defines : Power;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.session.opcodes : Opcode;
-import dmangos.world.character.player : Player;
+import dmangos.world.character.player : PlayerState;
 import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
 import dmangos.world.spells.casting : isNextMeleeSwingSpell, SpellCastResult, SpellTargets, TargetFlags;
 import dmangos.world.spells.ids : AuraType, ImplicitTarget, SpellEffect;
@@ -1262,7 +1262,7 @@ private UnitRef unitOf(Who who, Character me, imported!"dmangos.world.core.map".
 }
 
 /// The worn item of `itemClass` and one of the subclasses of `mask` (0: any); null if none.
-private imported!"dmangos.world.character.inventory".Item wornOf(Player player, int itemClass, int mask)
+private imported!"dmangos.world.character.inventory".Item wornOf(PlayerState player, int itemClass, int mask)
 {
     foreach (ubyte slot; 0 .. 19)
         if (auto item = player.inventory.equipped(slot))

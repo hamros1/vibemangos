@@ -8,7 +8,7 @@ module dmangos.world.tests.realrules_experience;
 version (unittest):
 
 import dmangos.world.creatures.creature : Creature, TempSpawnType;
-import dmangos.world.character.player : Player;
+import dmangos.world.character.player : PlayerState;
 import dmangos.world.tests.realspelltests : classWarriorId, haveRealData, RealWorld;
 import dmangos.world.tests.testclient;
 import dmangos.world.tests.testdata : raceOrc;
@@ -17,7 +17,7 @@ import dmangos.world.objects.updatefields;
 /// `entry` spawned two yards east of `who`.
 private Creature spawnNear(ref RealWorld w, ref TestClient who, uint entry)
 {
-    auto me = cast(Player) who.session.state;
+    auto me = cast(PlayerState) who.session.state;
     auto at = me.position;
     at.x += 2;
     auto creature = w.context.summonCreature(w.context.map(0), entry, at, TempSpawnType.manual, 0, 0);
@@ -36,7 +36,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto hunter = w.character(101, "Hoggerbane", classWarriorId, 11, []);
-    auto me = cast(Player) hunter.session.state;
+    auto me = cast(PlayerState) hunter.session.state;
     const before = me.values[PLAYER_XP];
     auto hogger = spawnNear(w, hunter, 448);
     hunter.session.character.looting.rewardAtKill(hogger);
@@ -54,7 +54,7 @@ unittest
         return;
     auto w = RealWorld.make();
     auto orc = w.character(102, "Sleeper", classWarriorId, 11, [], raceOrc);
-    auto me = cast(Player) orc.session.state;
+    auto me = cast(PlayerState) orc.session.state;
     const next = me.values[PLAYER_NEXT_LEVEL_XP];
     assert(next > 0);
     assert(me.computeRest(8 * 3600, 1) == next * 0.05f / 2, "a bubble each 8 hours");

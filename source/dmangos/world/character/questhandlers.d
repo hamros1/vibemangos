@@ -1820,7 +1820,7 @@ unittest
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets : ClientGuid, ClientNpcGuid;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.character.quests;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
@@ -1855,7 +1855,7 @@ unittest
 
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     anduin.read();
-    auto me = cast(Player) anduin.session.state;
+    auto me = cast(PlayerState) anduin.session.state;
     me.values.set!PLAYER_NEXT_LEVEL_XP(400u); // the test data has no experience table
     auto trainer = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureTrainer, trainerSpawn));
     trainer.values.addFlags!UNIT_NPC_FLAGS(0x2);
@@ -1942,7 +1942,7 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets : ClientGroupName;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.character.quests : Quest, QuestState, QuestStatus, questFlagSharable;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
@@ -1959,7 +1959,7 @@ unittest
     auto jaina = loggedIn(context, db, 8, "Jaina", Position(-8945, -132, 83.5f));
     anduin.write(Opcode.CMSG_GROUP_INVITE, ClientGroupName("jaina"));
     jaina.write(Opcode.CMSG_GROUP_ACCEPT, null);
-    auto me = cast(Player) anduin.session.state, her = cast(Player) jaina.session.state;
+    auto me = cast(PlayerState) anduin.session.state, her = cast(PlayerState) jaina.session.state;
     me.questStatus[9300] = QuestStatus(9300, QuestState.incomplete);
     anduin.read();
     jaina.read();
@@ -2012,7 +2012,7 @@ unittest
     import std.algorithm.searching : canFind;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.character.quests : Quest, QuestState, specialTimed;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
@@ -2028,7 +2028,7 @@ unittest
     context.worldData.quests.quests[9501] = other;
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     anduin.read();
-    auto me = cast(Player) anduin.session.state;
+    auto me = cast(PlayerState) anduin.session.state;
     const start = context.unixTime;
     anduin.session.character.quests.add(context.worldData.quests.quests[9500]);
     assert(me.values[imported!"dmangos.world.character.quests".questLogField(0, imported!"dmangos.world.character.quests".questSlotTimer)] == start + 60, "its end in the log");
@@ -2098,7 +2098,7 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets : ClientGroupName;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.character.quests : Quest, QuestState, QuestStatus, questFlagPartyAccept, questFlagSharable, specialTimed;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
@@ -2116,7 +2116,7 @@ unittest
     jaina.write(Opcode.CMSG_GROUP_ACCEPT, null);
     anduin.write(Opcode.CMSG_GROUP_INVITE, ClientGroupName("varian"));
     varian.write(Opcode.CMSG_GROUP_ACCEPT, null);
-    auto me = cast(Player) anduin.session.state, him = cast(Player) varian.session.state;
+    auto me = cast(PlayerState) anduin.session.state, him = cast(PlayerState) varian.session.state;
     me.questStatus[9310] = QuestStatus(9310, QuestState.incomplete);
     const deadline = context.unixTime + 300;
     me.questStatus[9310].timer = deadline;

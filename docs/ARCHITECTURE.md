@@ -190,9 +190,10 @@ A client's session is two objects:
   it also relays: the client's own node forwards what the client sends to the node simulating its
   character, and a node simulating a player whose client is elsewhere holds a connection without a
   socket (`homeNode`).
-* **`Character`** (`character.d`) is the player in the world: the `Player`, and every gameplay
-  handler group as a mixin. It exists from login (or arriving from another node) to logout (or
-  leaving for another node). The connection holds it as `playing` (`inWorld` from outside); the map,
+* **`Character`** (`world/character/package.d`) is the player in the world: its `PlayerState`
+  (`state`), and the parts that handle what the player does, each a class of its own (`spells`,
+  `quests`, `grouping`, ...). It exists from login (or arriving from another node) to logout (or
+  leaving for another node). The connection holds it (`session.character`); the map,
   the context's online players, groups and every other system know the `Character`. A packet the
   connection does not handle itself goes to its character (`Character.handlePacket`). A character
   reaches what is the connection's (the account, the protocol state, the address, sending a packet)
@@ -349,7 +350,7 @@ method is handled without anyone remembering to.
    (`CharacterBuilder.loadAbilities`). The characters database does not hold these; they are learned
    again at every login. That is why creation and login share the spell-learning code in
    `playercreate.d`.
-3. **Build** the `Player` (`player.d`): its `Inventory` with the item and bag objects (see
+3. **Build** the `PlayerState` (`player.d`): its `Inventory` with the item and bag objects (see
    "Items"), the derived stats (`stats.d`), and every update field.
 4. **Send** the login packets (the README lists the sequence). The update packet that creates the items and the
    player ends the client's loading screen.
@@ -379,7 +380,7 @@ values.set!UNIT_FIELD_STAT0(22.5f);              // compile error: stats are int
 `writeCreate` and `writeChanges` send only the fields the viewer may see (`seenBySelf`,
 `seenByGroup`, `seenByEveryone`, `seenByOwner`). A player looking
 at itself sees its private fields, a group mate the group-only fields and real health, anyone else
-the public fields with health in percent. `Player` names these three views `Viewer.self`,
+the public fields with health in percent. `PlayerState` names these three views `Viewer.self`,
 `groupMate` and `stranger`.
 
 ## Maps and visibility
@@ -396,7 +397,7 @@ copies (`dungeonGained`, `dungeonLost`). A session joins its map in
 online by guid and by name, for name queries and whispers.
 
 The map knows players through the `Inhabitant` interface, which `Character` implements:
-`character` (the `Player`), `deliver(opcode, body)` (frame and queue a packet) and
+`character` (the `PlayerState`), `deliver(opcode, body)` (frame and queue a packet) and
 `appearanceFor(viewer)` (the create block a viewer gets). A body is serialized once and framed per
 recipient, because each client's header encryption is different.
 
@@ -413,7 +414,7 @@ recipient, because each client's header encryption is different.
   unloads (`unloadIdleCells`, every 10 seconds), unless one of its creatures is fighting or away in
   a busy cell, or it holds a player's corpse. The dead keep their saved respawn times.
 * **Seeing is symmetric.** Within `visibility_distance` (100 yards), two players see each other.
-  When that starts, each gets the other's create block, built by `Player.createForOthers`: public
+  When that starts, each gets the other's create block, built by `PlayerState.createForOthers`: public
   fields only, and health in percent. When it ends, each gets an
   out-of-range block. When one leaves the world, the others get `SMSG_DESTROY_OBJECT`.
 * **Arriving.** A player's create block exists in two versions, a stranger's view and a group
@@ -463,7 +464,7 @@ that passed, whether one tick's or a whole sleep's.
 A character's `updateInWorld` keeps its periods in `IntervalTimer`s (`dmangos.timer`):
 
 * the 20-second logout (`loggingOut`), which completes the logout when it runs out;
-* regeneration every 2 seconds (`Player.regenerate`);
+* regeneration every 2 seconds (`PlayerState.regenerate`);
 * rest every second: leaving the inn's area trigger ends it, and every 10 seconds of resting adds
   rested XP; capitals rest by their `AreaTable` flag on zone updates;
 * the periodic save.
@@ -598,7 +599,7 @@ Three modules, split by what they depend on:
   (`rollMeleeOutcome`, one roll through miss, dodge, parry, block, glance, crit and crush, each chance
   from weapon and defense skills and levels), the damage (`calculateMeleeDamage`:
   weapon damage, armor, the outcome's effect), reach and facing, rage, and the packets. A `Fighter` is
-  a snapshot of a player (`Player.fighter`) or a creature (`Creature.fighter`): level, skills, damage,
+  a snapshot of a player (`PlayerState.fighter`) or a creature (`Creature.fighter`): level, skills, damage,
   chances, armor, position. The formulas never see a session or a map, so the tests drive them with
   hand-made fighters and fixed rolls.
 * `relations.d` decides who may attack or help whom, by the rules the client itself applies:
@@ -714,7 +715,7 @@ auras that trigger a spell on an event (`ProcFlag`), and a spell a proc casts se
 
 `quests.d` is the data: `Quest` (a `quest_template` row with what is derived from it on load), the
 starters and enders by creature entry, the exclusive groups, `questXp`, and a character's
-`QuestStatus`. A `Player` keeps its `questStatus` by quest; its quest log is the
+`QuestStatus`. A `PlayerState` keeps its `questStatus` by quest; its quest log is the
 `PLAYER_QUEST_LOG_*` fields (`loadQuestLog` at login and arrival). `questhandlers.d` is the
 session's side: who may take a quest and the dialog status, the quest giver packets, accepting,
 completing, rewarding, and the objectives (`killedMonster` from the kill's rewards,
@@ -807,7 +808,7 @@ for points and ranks.
 
 ## Reputation
 
-`reputation.d` is reputation without the session: a `Reputation` per player (`Player.reputation`,
+`reputation.d` is reputation without the session: a `Reputation` per player (`PlayerState.reputation`,
 made by `makePlayer` from `character_reputation`) holds each reputation-list faction's
 `FactionState` (standing above the race's and class's base, flags), and does the changes:
 `change` with spillover, war and peace on rank changes, visibility, the client's war and inactive
@@ -842,7 +843,7 @@ area, zone or map and `WorldSafeLocs.dbc`) and the reclaim delay as pure functio
 `DeathHandlers` session mixin: dying (`playerDied`, from a creature's swing), releasing
 (`buildPlayerRepop`, `repopAtGraveyard`), the ghost's look and speeds (`setGhost`, by hand until
 there are auras), reclaiming, the spirit healer, the corpse query, the six-minute release timer, and
-death at login and logout. A `Player.deathState` (alive, corpse, ghost) is the server's own; the
+death at login and logout. A `PlayerState.deathState` (alive, corpse, ghost) is the server's own; the
 client learns it from health 0 and `PLAYER_FLAGS_GHOST`, which is saved. `corpse.d`'s `Corpse` is
 a plain `MapObject` the map shows like any other (`Map.addObject`, `removeObject`); `Map.objectVisibleTo`
 hides spirit healers and guides from the living.
@@ -967,7 +968,7 @@ The checks (`canStore`, `canBank`, `canEquip`, `canUnequip`, `canUse`) only read
 (`store`, `equip`, `remove`, `destroy`, `split`, `swap`, the buyback slots) are applied by the
 caller once a check passes. What the rules ask about the owner (level, class, race,
 skills, spells, dual wield) comes through the `InventoryOwner` interface, which `CharacterBuilder`
-and `Player` both implement: character creation equips and stores its starting items with the same
+and `PlayerState` both implement: character creation equips and stores its starting items with the same
 rules a player in the world is held to.
 
 The inventory keeps two lists of what changed:
@@ -986,7 +987,7 @@ The inventory keeps two lists of what changed:
 `itemhandlers.d` (`ItemHandlers`) is the character's side: moving, splitting, equipping, destroying
 and banking items, ammo, bank bag slots, and the vendor's side: buying (limited stock is kept per
 creature), selling, buyback and repairs (`DurabilityCosts.dbc` and `DurabilityQuality.dbc`). After a
-change to what is worn, the player's stats are worked out again (`Player.refreshEquipmentStats`).
+change to what is worn, the player's stats are worked out again (`PlayerState.refreshEquipmentStats`).
 
 ## Teleports
 

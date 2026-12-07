@@ -4802,7 +4802,7 @@ package(dmangos.world):
             + me.state.auras.totalByMiscMask(AuraType.modSpellCritChanceSchool, 1 << spell.casting.school);
     }
 
-    /// The crit chance of this player's spells, from its intellect by class and level (`Player.spellCritFromIntellect`).
+    /// The crit chance of this player's spells, from its intellect by class and level (`PlayerState.spellCritFromIntellect`).
     float spellCrit()
     {
         return me.state.spellCritFromIntellect();
@@ -5667,7 +5667,7 @@ unittest
     import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.character.playercreate : NewSpell;
     import dmangos.world.combat.pvp : pvpFlagMs;
     import dmangos.world.cluster.replication : encodePlayerState;
@@ -5727,11 +5727,11 @@ unittest
         c.power[Power.mana] = 80;
         c.spells = [NewSpell(blast, true)];
     });
-    auto mage = cast(Player) caster.session.state;
+    auto mage = cast(PlayerState) caster.session.state;
     owner.map(0).replicaCreated(1, cellKeyAt(center.x, center.y), mage.guid, encodePlayerState(mage, 0));
     auto local_ = loggedIn(origin, db, 8, "Thrall", Position(center.x + 8, center.y, center.z),
         race: raceOrc, characterLevel: 20);
-    auto localPlayer = cast(Player) local_.session.state;
+    auto localPlayer = cast(PlayerState) local_.session.state;
     localPlayer.values.setMaxHealth(100u);
     localPlayer.values.setHealth(80u);
     local_.write(Opcode.CMSG_TOGGLE_PVP, [ubyte(1)]);
@@ -5744,7 +5744,7 @@ unittest
         const p = Position(center.x + distance, center.y, center.z);
         auto target = loggedIn(owner, db, guid, names[i], p, race: guid == 16 ? raceHuman : raceOrc,
             characterLevel: 20);
-        auto player = cast(Player) target.session.state;
+        auto player = cast(PlayerState) target.session.state;
         player.values.setMaxHealth(100u);
         player.values.setHealth(guid == 10 ? 20u : 80u);
         if (guid != 17)
@@ -5783,7 +5783,7 @@ unittest
     targets[11].write(Opcode.CMSG_TOGGLE_PVP, [ubyte(0)]);
     targets[11].session.character.pvp.update(pvpFlagMs);
     targets[12].session.character.auras.add(makeAura(shield in owner.worldData.spells.byId, 12, 20, -1, Yes.positive, [0, 0, 0]));
-    auto moving = cast(Player) targets[13].session.state;
+    auto moving = cast(PlayerState) targets[13].session.state;
     moving.movement.position = Position(center.x + 40, center.y, center.z);
     owner.map(0).relocated(targets[13].session.character);
     foreach (ref hit; requests)
@@ -5833,7 +5833,7 @@ unittest
     import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.character.playercreate : NewSpell;
     import dmangos.world.combat.pvp : pvpFlagMs;
     import dmangos.world.cluster.replication : encodePlayerState;
@@ -5905,7 +5905,7 @@ unittest
             c.power[Power.mana] = 80;
             c.spells = [NewSpell(chain, true)];
         });
-        auto mage = cast(Player) caster.session.state;
+        auto mage = cast(PlayerState) caster.session.state;
         mage.values.setPower(Power.mana, mage.values.maxPower(Power.mana));
         owner.map(0).replicaCreated(1, cellKeyAt(start.x, start.y), 7, encodePlayerState(mage, 0));
         TestClient target(uint guid, string name, float x, uint health, bool remote,
@@ -5913,7 +5913,7 @@ unittest
         {
             const p = Position(start.x + x, start.y, start.z);
             auto client = loggedIn(remote ? owner : origin, db, guid, name, p, race: race, characterLevel: 40);
-            auto player = cast(Player) client.session.state;
+            auto player = cast(PlayerState) client.session.state;
             player.values.setMaxHealth(300u);
             player.values.setHealth(health);
             if (flagged)
@@ -5966,7 +5966,7 @@ unittest
         go.read!ushort;
         assert(go.read!ubyte == 3 && go.read!ulong == 8 && go.read!ulong == 9 && go.read!ulong == 10);
 
-        auto moving = cast(Player) second.session.state;
+        auto moving = cast(PlayerState) second.session.state;
         const before = moving.position;
         if (scenario == Scenario.movedAndUnflagged)
         {
@@ -6031,7 +6031,7 @@ unittest
     import dmangos.world.social.group : RemoveMethod;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.character.playercreate : NewSpell;
     import dmangos.world.cluster.replication : encodePlayerState;
     import dmangos.world.spells.casting;
@@ -6096,7 +6096,7 @@ unittest
             c.power[Power.mana] = 80;
             c.spells = [NewSpell(chain, true)];
         });
-        auto healer = cast(Player) caster.session.state;
+        auto healer = cast(PlayerState) caster.session.state;
         healer.values.setMaxHealth(200u);
         healer.values.setHealth(150u);
         healer.values.setPower(Power.mana, healer.values.maxPower(Power.mana));
@@ -6104,7 +6104,7 @@ unittest
         {
             const p = Position(start.x + x, start.y, start.z);
             auto client = loggedIn(remote ? owner : origin, db, guid, name, p, characterLevel: 40);
-            auto player = cast(Player) client.session.state;
+            auto player = cast(PlayerState) client.session.state;
             player.values.setMaxHealth(200u);
             player.values.setHealth(health);
             if (remote)
@@ -6116,7 +6116,7 @@ unittest
         auto third = recipient(10, "Garrosh", 24, 45, !lastIsLocal);
         auto alternate = recipient(11, "Eitrigg", 15, 5, false);
         // Lower health percentage than either bounce recipient, but fewer missing hit points.
-        (cast(Player) alternate.session.state).values.setMaxHealth(100u);
+        (cast(PlayerState) alternate.session.state).values.setMaxHealth(100u);
         auto stranger = recipient(12, "Nazgrel", 9, 2, false);
         auto remoteStranger = recipient(13, "Rexxar", 17, 1, true);
         second.session.character.auras.add(makeAura(reduced in owner.worldData.spells.byId, 9, 40, -1, No.positive, [-50, 0, 0]));
@@ -6184,7 +6184,7 @@ unittest
         now += castMs.msecs;
         caster.session.update(castMs.msecs);
         assert(requests.length == 4 && requests[2].target == 9 && requests[3].target == 10);
-        auto moving = cast(Player) second.session.state;
+        auto moving = cast(PlayerState) second.session.state;
         const before = moving.position;
         moving.movement.position.x += 50;
         owner.map(0).relocated(second.session.character);
@@ -6217,7 +6217,7 @@ unittest
     import dmangos.world.social.group : RemoveMethod;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.character.playercreate : NewSpell;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
     import dmangos.world.spells.casting;
@@ -6292,8 +6292,8 @@ unittest
     });
     const near = Position(at.x + 6, at.y, at.z);
     auto target = loggedIn(owner, db, 8, "Jaina", near, characterLevel: 20);
-    auto healer = cast(Player) caster.session.state;
-    auto healed = cast(Player) target.session.state;
+    auto healer = cast(PlayerState) caster.session.state;
+    auto healed = cast(PlayerState) target.session.state;
     healer.values.setPower(Power.mana, healer.values.maxPower(Power.mana));
     healer.values.setMaxHealth(200u);
     healer.values.setHealth(200u);
@@ -6412,7 +6412,7 @@ unittest
     import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.character.playercreate : NewSpell;
     import dmangos.world.cluster.replication : encodePlayerState;
     import dmangos.world.spells.casting;
@@ -6474,12 +6474,12 @@ unittest
     auto distant = loggedIn(owner, db, 10, "Khadgar", far);
     auto moving = loggedIn(owner, db, 11, "Uther", near);
     auto otherSubgroup = loggedIn(owner, db, 12, "Medivh", near);
-    auto healer = cast(Player) caster.session.state;
-    auto other = cast(Player) remote.session.state;
+    auto healer = cast(PlayerState) caster.session.state;
+    auto other = cast(PlayerState) remote.session.state;
     foreach (session; [caster.session, local_.session, remote.session, distant.session, moving.session,
         otherSubgroup.session])
     {
-        auto player = cast(Player) session.state;
+        auto player = cast(PlayerState) session.state;
         player.values.setMaxHealth(100u);
         player.values.setHealth(20u);
         if (player.guid >= 9)
@@ -6521,7 +6521,7 @@ unittest
     assert(castResult.read!ulong == 7 && castResult.read!ulong == 8
         && castResult.read!ulong == 9 && castResult.read!ulong == 11);
 
-    auto movingPlayer = cast(Player) moving.session.state;
+    auto movingPlayer = cast(PlayerState) moving.session.state;
     movingPlayer.movement.position = far;
     owner.map(0).relocated(moving.session.character);
     owner.remoteSpells.partyHealArrived(1, requests[0]);
@@ -6568,7 +6568,7 @@ unittest
     import dmangos.world.core.defines : Power, UnitFlags;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.character.playercreate : NewSpell;
     import dmangos.world.combat.pvp : pvpFlagMs;
     import dmangos.world.combat.relations : PlayerFlagsPvP;
@@ -6682,15 +6682,15 @@ unittest
         auto target = loggedIn(owner, db, 8, "Jaina", targetAt, race: otherFaction ? raceOrc : raceHuman);
         if (scenario == Scenario.combat)
         {
-            auto me = cast(Player) caster.session.state;
+            auto me = cast(PlayerState) caster.session.state;
             me.values.addFlags!UNIT_FIELD_FLAGS(UnitFlags.inCombat);
         }
-        auto recipient = cast(Player) target.session.state;
+        auto recipient = cast(PlayerState) target.session.state;
         const startingHealth = hostile ? 40u : 10u;
         recipient.values.setHealth(startingHealth);
         if (scenario == Scenario.freeForAll)
         {
-            auto me = cast(Player) caster.session.state;
+            auto me = cast(PlayerState) caster.session.state;
             me.values.addFlags!PLAYER_FLAGS(PlayerFlagsPvP.freeForAll);
             recipient.values.addFlags!PLAYER_FLAGS(PlayerFlagsPvP.freeForAll);
         }
@@ -6822,7 +6822,7 @@ unittest
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets : ClientGuid, ClientTeleportAck;
-    import dmangos.world.character.player : HomeBind, Player;
+    import dmangos.world.character.player : HomeBind, PlayerState;
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
     import dmangos.world.character.teleport : moveTo;
     import dmangos.world.tests.testclient;
@@ -6853,7 +6853,7 @@ unittest
     }
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     anduin.read();
-    auto me = cast(Player) anduin.session.state;
+    auto me = cast(PlayerState) anduin.session.state;
     me.spells ~= [bolt, mend, strike];
     auto keeper = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
     // The innkeeper an enemy of 500 health.
@@ -7017,7 +7017,7 @@ unittest
     import dmangos.world.objects.movement : MovementInfo, Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.opcodes;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
@@ -7046,7 +7046,7 @@ unittest
         attributesEx = 0x04;
     }
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
-    auto me = cast(Player) anduin.session.state;
+    auto me = cast(PlayerState) anduin.session.state;
     me.spells ~= drain;
     anduin.read();
     auto keeper = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
@@ -7104,7 +7104,7 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets : ClientGuid;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
@@ -7134,7 +7134,7 @@ unittest
         name: "Fishing Bobber"};
     context.worldData.gameObjectTemplates[bobberEntry] = bobberTemplate;
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
-    auto me = cast(Player) anduin.session.state;
+    auto me = cast(PlayerState) anduin.session.state;
     me.spells ~= fishing;
     me.setSkill(356, 100, 150);
     context.worldData.fishingBaseSkill[me.data.zone] = 1;
@@ -7301,7 +7301,7 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.opcodes;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.casting : ImplicitTarget, SpellTargets, TargetFlags;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
@@ -7317,7 +7317,7 @@ unittest
     context.client.spellRadii = typeof(context.client.spellRadii).parse(buildDbc(spellRadiusFormat,
         [[1u, bits(10), 0, 0]]), "SpellRadius.dbc");
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
-    auto me = cast(Player) anduin.session.state;
+    auto me = cast(PlayerState) anduin.session.state;
     const humans = me.values.factionTemplate;
     enum uint players = 1, monsters = 8;
     context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
@@ -7468,7 +7468,7 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.opcodes;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.casting : ImplicitTarget, SpellTargets, TargetFlags;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
@@ -7488,7 +7488,7 @@ unittest
     context.client.spellDurations = typeof(context.client.spellDurations).parse(buildDbc(spellDurationFormat,
         [[1u, 3000, 0, 3000]]), "SpellDuration.dbc");
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
-    auto me = cast(Player) anduin.session.state;
+    auto me = cast(PlayerState) anduin.session.state;
     const humans = me.values.factionTemplate;
     context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
         [[humans, 1, 0, 1 | 2, 2, 8, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, 8, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]]),
@@ -7608,7 +7608,7 @@ unittest
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.spells.auras : makeAura;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.casting : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.world.spells.modifiers : SpellModOp;
     import dmangos.world.spells : SpellInfo;
@@ -7642,7 +7642,7 @@ unittest
 
     auto mage = loggedIn(context, db, 7, "Jaina", Position(-8949.95f, -132.49f, 83.53f), AccountLevel.player, raceOrc);
     mage.read();
-    auto me = cast(Player) mage.session.state;
+    auto me = cast(PlayerState) mage.session.state;
     bool isNew;
     me.auras.apply(makeAura((29103 in context.worldData.spells.byId), me.guid, 10, -1, Yes.positive, [-50, 0, 0]), me.values, isNew);
     me.values.setMana(1000u);
@@ -7686,7 +7686,7 @@ unittest
     import dmangos.world.spells.casting : ImplicitTarget;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
     import dmangos.world.combat.unit : Blow;
@@ -7719,7 +7719,7 @@ unittest
         byId.edit(shield).casting.procCharges = 2;
     }
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
-    auto me = cast(Player) anduin.session.state;
+    auto me = cast(PlayerState) anduin.session.state;
     anduin.read();
     auto session = anduin.session.character;
     auto keeper = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
@@ -7777,7 +7777,7 @@ unittest
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.casting : ImplicitTarget;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
@@ -7785,7 +7785,7 @@ unittest
     auto db = newDatabase();
     auto context = newCreationContext(db);
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
-    auto me = cast(Player) anduin.session.state;
+    auto me = cast(PlayerState) anduin.session.state;
     anduin.read();
     auto session = anduin.session.character;
     enum uint hex = 95800, blessing = 95801, curse = 95802, dispelMagic = 95803, removeCurse = 95804;
@@ -7856,7 +7856,7 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.casting : ImplicitTarget, SpellTargets, TargetFlags;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
@@ -7880,7 +7880,7 @@ unittest
         casting.dmgClass = DamageClass.none;
     }
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
-    auto me = cast(Player) anduin.session.state;
+    auto me = cast(PlayerState) anduin.session.state;
     me.spells ~= shot;
     anduin.read();
     auto session = anduin.session.character;
@@ -7937,7 +7937,7 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.casting : ImplicitTarget, SpellTargets, TargetFlags;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
@@ -7963,7 +7963,7 @@ unittest
     }
     auto rexxar = loggedIn(context, db, 7, "Rexxar", Position(-8949.95f, -132.49f, 83.53f, 1.97f), AccountLevel.player,
         raceOrc);
-    auto me = cast(Player) rexxar.session.state;
+    auto me = cast(PlayerState) rexxar.session.state;
     me.spells ~= shot;
     rexxar.read();
     import dmangos.world.core.defines : equipmentSlotRanged;
@@ -8010,7 +8010,7 @@ unittest
     import core.time : MonoTime, msecs;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.casting : ImplicitTarget, SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.world.tests.testclient;
 
@@ -8031,7 +8031,7 @@ unittest
     auto jaina = loggedIn(context, db, 7, "Jaina", Position(-8949.95f, -132.49f, 83.53f));
     jaina.read();
     auto session = jaina.session.character;
-    (cast(Player) session.state).spells ~= [fire, frost, arcaneShot];
+    (cast(PlayerState) session.state).spells ~= [fire, frost, arcaneShot];
     const self = SpellTargets(TargetFlags.self, 0);
 
     // What the client hears of casting `spell` at itself: its failure's reason, or 0.
@@ -8070,7 +8070,7 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : spellCastTimesFormat, spellDurationFormat;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.spells.casting : ImplicitTarget, SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.world.tests.testclient;
@@ -8107,7 +8107,7 @@ unittest
     auto jaina = loggedIn(context, db, 7, "Jaina", Position(-8949.95f, -132.49f, 83.53f));
     jaina.read();
     auto session = jaina.session.character;
-    auto me = cast(Player) session.state;
+    auto me = cast(PlayerState) session.state;
     me.spells ~= [missiles, aimed, frostbolt];
 
     const self = SpellTargets(TargetFlags.self, me.guid);
@@ -8144,7 +8144,7 @@ unittest
     import dmangos.world.spells.auras : AuraType, makeAura;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.character.player : DeathState, Player;
+    import dmangos.world.character.player : DeathState, PlayerState;
     import dmangos.world.spells.casting : ImplicitTarget;
     import dmangos.world.spells.modifiers : SpellModOp;
     import dmangos.world.tests.testclient;
@@ -8181,7 +8181,7 @@ unittest
     context.worldData.items.edit(ankh).entry = ankh;
     auto thrall = loggedIn(context, db, 7, "Thrall", Position(-8949.95f, -132.49f, 83.53f));
     auto session = thrall.session.character;
-    auto me = cast(Player) session.state;
+    auto me = cast(PlayerState) session.state;
     me.spells ~= passive;
     session.auras.add(makeAura(improved in context.worldData.spells.byId, me.guid, 1, -1, Yes.positive, [-600_000, 0, 0]));
     session.storeLoot(ankh, 2, 0, No.sendError);
@@ -8205,7 +8205,7 @@ unittest
 unittest
 {
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.casting : ImplicitTarget, powerHealth, SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.world.tests.testclient;
     import dmangos.world.objects.updatefields;
@@ -8220,7 +8220,7 @@ unittest
     auto varian = loggedIn(context, db, 7, "Varian", Position(-8949.95f, -132.49f, 83.53f));
     varian.read();
     auto session = varian.session.character;
-    auto me = cast(Player) session.state;
+    auto me = cast(PlayerState) session.state;
     me.spells ~= bloodrage;
     const cost = me.stats.baseHealth / 5, health = me.values.health;
     assert(cost > 0 && health > cost);
@@ -8242,7 +8242,7 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : spellDurationFormat;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.casting : ImplicitTarget, powerHealth, SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.world.tests.testclient;
     import dmangos.world.objects.updatefields;
@@ -8270,7 +8270,7 @@ unittest
     auto gul = loggedIn(context, db, 7, "Guldan", Position(-8949.95f, -132.49f, 83.53f));
     gul.read();
     auto session = gul.session.character;
-    auto me = cast(Player) session.state;
+    auto me = cast(PlayerState) session.state;
     me.spells ~= funnel;
     const health = me.values.health;
     assert(health > 30);
@@ -8295,7 +8295,7 @@ unittest
     import core.time : MonoTime;
     import dmangos.world.spells.auras : AuraType, makeAura;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.casting : ImplicitTarget;
     import dmangos.world.tests.testclient;
     import dmangos.world.objects.updatefields;
@@ -8308,7 +8308,7 @@ unittest
     auto jaina = loggedIn(context, db, 8, "Jaina", Position(-8948.0f, -132.49f, 83.53f, 3.14159f));
     anduin.read();
     jaina.read();
-    auto j = cast(Player) jaina.session.state;
+    auto j = cast(PlayerState) jaina.session.state;
     enum uint power = 95701, fire = 95702;
     with (context.worldData.spells)
     {
@@ -8334,7 +8334,7 @@ unittest
 {
     import core.time : MonoTime;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.casting : ImplicitTarget;
     import dmangos.world.tests.testclient;
     import dmangos.world.objects.updatefields;
@@ -8347,7 +8347,7 @@ unittest
     auto jaina = loggedIn(context, db, 8, "Jaina", Position(-8948.0f, -132.49f, 83.53f, 3.14159f));
     anduin.read();
     jaina.read();
-    auto a = cast(Player) anduin.session.state, j = cast(Player) jaina.session.state;
+    auto a = cast(PlayerState) anduin.session.state, j = cast(PlayerState) jaina.session.state;
     enum uint strike = 95703;
     context.worldData.spells.byId[strike] = testSpell(strike, 58, ImplicitTarget.enemy, 10);
     a.values.set!UNIT_FIELD_MINDAMAGE(20.0f);
@@ -8370,7 +8370,7 @@ unittest
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
@@ -8386,7 +8386,7 @@ unittest
     context.worldData.spells.edit(whistle).miscValue[0] = creatureTrainer; // the companion
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f), AccountLevel.gameMaster);
     anduin.read();
-    auto me = cast(Player) anduin.session.state;
+    auto me = cast(PlayerState) anduin.session.state;
     me.spells ~= whistle;
     void cast_()
     {
@@ -8416,7 +8416,7 @@ unittest
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.spells.auras : AuraInterrupt, makeAura;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.casting : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.tests.testclient;
@@ -8443,7 +8443,7 @@ unittest
 
     auto rogue = loggedIn(context, db, 7, "Valeera", Position(-8949.95f, -132.49f, 83.53f), AccountLevel.player);
     rogue.read();
-    auto me = cast(Player) rogue.session.state;
+    auto me = cast(PlayerState) rogue.session.state;
     bool isNew;
     me.auras.apply(makeAura((1784 in context.worldData.spells.byId), me.guid, 10, -1, Yes.positive, [0, 0, 0]), me.values, isNew);
     assert(rogue.session.character.spells.castSpell((921 in context.worldData.spells.byId), SpellTargets(TargetFlags.self, 0), false, 0)
@@ -8463,7 +8463,7 @@ unittest
     import dmangos.world.spells.auras : makeAura;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.casting : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.tests.testclient;
@@ -8483,7 +8483,7 @@ unittest
 
     auto mage = loggedIn(context, db, 7, "Jaina", Position(-8949.95f, -132.49f, 83.53f), AccountLevel.player);
     mage.read();
-    auto me = cast(Player) mage.session.state;
+    auto me = cast(PlayerState) mage.session.state;
     assert(mage.session.character.spells.castSpell(spell, SpellTargets(TargetFlags.self, 0), false, 0) == SpellCastResult.ok);
     bool isNew;
     auto aura = me.auras.apply(makeAura(spell, me.guid, 10, -1, Yes.positive, [0, 0, 0]), me.values, isNew);

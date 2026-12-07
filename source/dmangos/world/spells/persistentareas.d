@@ -468,7 +468,7 @@ unittest
     import dmangos.world.data.clientdata : chrRacesFormat, factionTemplateFormat, spellDurationFormat, spellRadiusFormat;
     import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.session.inworld : ArrivalAction;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.character.playercreate : NewSpell;
     import dmangos.world.cluster.replication : encodePlayerState;
     import dmangos.world.spells.casting : TargetFlags;
@@ -519,11 +519,11 @@ unittest
         c.spells = [NewSpell(rain, true), NewSpell(slow, true)];
     });
     auto target = loggedIn(oldOwner, db, 8, "Thrall", inside, race: raceOrc, characterLevel: 20);
-    auto victim = cast(Player) target.session.state;
+    auto victim = cast(PlayerState) target.session.state;
     const startingHealth = victim.values.maxHealth;
     victim.values.setHealth(startingHealth);
     target.write(Opcode.CMSG_TOGGLE_PVP, [ubyte(1)]);
-    auto source = cast(Player) caster.session.state;
+    auto source = cast(PlayerState) caster.session.state;
     oldOwner.map(0).replicaCreated(casterNode.nodeId, cellKeyAt(center.x, center.y), source.guid,
         encodePlayerState(source, 0));
     casterNode.map(0).replicaCreated(oldOwner.nodeId, cellKeyAt(inside.x, inside.y), victim.guid,
@@ -599,7 +599,7 @@ unittest
     assert(target.session.character.actAtReplica(source.guid, ArrivalAction.init));
     assert(db.progressSaves[$ - 1].health == startingHealth - 10);
     assert(relay.remote !is null && relay.remote.state !is null);
-    auto migrated = cast(Player) relay.remote.state;
+    auto migrated = cast(PlayerState) relay.remote.state;
     assert(migrated.values.health == startingHealth - 10, "handoff keeps damage already applied");
     foreach (_; 0 .. 2)
         oldOwner.remoteSpells.areaDamageArrived(casterNode.nodeId, requests[1]);

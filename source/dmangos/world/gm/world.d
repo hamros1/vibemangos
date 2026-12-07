@@ -979,7 +979,7 @@ unittest
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets : ClientGuid;
-    import dmangos.world.character.player : DeathState, Player;
+    import dmangos.world.character.player : DeathState, PlayerState;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.spells.ids : DamageClass;
     import dmangos.world.tests.testclient;
@@ -998,7 +998,7 @@ unittest
     anduin.read();
     auto map = context.map(0);
     auto keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
-    auto victim = cast(Player) anduin.session.state;
+    auto victim = cast(PlayerState) anduin.session.state;
 
     // Nothing selected.
     gm.say(".kill");
@@ -1008,7 +1008,7 @@ unittest
     gm.say(".npc select");
     {
         const said = systemMessages(gm.read());
-        const chosen = (cast(Player) gm.session.state).values.get!UNIT_FIELD_TARGET;
+        const chosen = (cast(PlayerState) gm.session.state).values.get!UNIT_FIELD_TARGET;
         assert(chosen != 0 && cast(Creature) map.findObject(chosen) !is null);
         assert(said.length == 1 && said[0].canFind("Set selection to "));
     }

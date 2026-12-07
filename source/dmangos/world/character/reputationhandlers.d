@@ -377,7 +377,7 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.opcodes;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.character.quests : Quest;
     import dmangos.world.combat.relations : ReputationRank;
     import dmangos.world.character.reputation : FactionFlag;
@@ -403,7 +403,7 @@ unittest
         [faction(guild, 3, 0, team), faction(team, 5, 0, 0)]), "Faction.dbc");
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     anduin.read();
-    auto me = cast(Player) anduin.session.state;
+    auto me = cast(PlayerState) anduin.session.state;
     auto keeper = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
     keeper.values.setLevel(1u);
     context.worldData.onKillReputation[creatureInnkeeper] = OnKillReputation([guild, 0], [ReputationRank.exalted, 0],
@@ -458,7 +458,7 @@ unittest
     import dmangos.world.data.clientdata : factionFormat, spellRangeFormat;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.spells.ids : ImplicitTarget, SpellEffect;
@@ -479,7 +479,7 @@ unittest
     context.worldData.spells.edit(favour).miscValue[0] = armorsmiths;
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     anduin.read();
-    auto me = cast(Player) anduin.session.state;
+    auto me = cast(PlayerState) anduin.session.state;
     me.spells ~= favour;
     ByteWriter w;
     w.put(favour);

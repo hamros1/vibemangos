@@ -1299,7 +1299,7 @@ unittest
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets : ClientGuid;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
 
@@ -1320,7 +1320,7 @@ unittest
     context.map(0).addObject(npc);
     varian.read();
     jaina.read();
-    auto me = cast(Player) varian.session.state;
+    auto me = cast(PlayerState) varian.session.state;
     me.values.set!(imported!"dmangos.world.objects.updatefields".PLAYER_FIELD_COINAGE)(5000u); // exactly this much
 
     bool got(TestClient* c, Opcode opcode, out const(ubyte)[] body_)

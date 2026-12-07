@@ -652,7 +652,7 @@ struct ReplicaCreate
     ulong cell;
     ulong guid;
     @LengthPrefix!uint ubyte[] state;
-    /// A player's ownership generation (`Player.ownership`); 0 for anything else: an earlier owner's create of it
+    /// A player's ownership generation (`PlayerState.ownership`); 0 for anything else: an earlier owner's create of it
     /// does not replace a later's replica (audit 2026-12-01, cluster finding 8).
     ulong ownership;
 }
@@ -804,7 +804,7 @@ struct PresenceEntry
     ubyte security;      /// staff rank for who-list visibility
     @LengthPrefix!ubyte string autoReply; /// while away or busy
     @LengthPrefix!uint string staffRoles; /// role names shown by `.gm list`
-    /// Its ownership generation (`Player.ownership`): news of it from an earlier owner is not taken over a later's.
+    /// Its ownership generation (`PlayerState.ownership`): news of it from an earlier owner is not taken over a later's.
     ulong ownership;
 }
 

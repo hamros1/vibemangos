@@ -123,12 +123,12 @@ final class Achievements
 {
     import dmangos.protocol.achievement : CriterionProgress, EarnedAchievement;
     import dmangos.protocol.packet : Packet;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.core.worldenvironment : WorldEnvironment;
 
     private WorldEnvironment env;
     private static AchievementIndex[const(imported!"dmangos.world.data.clientdata".ClientData)] indexes;
-    private Player delegate() playerOf;
+    private PlayerState delegate() playerOf;
     private void delegate(Packet) toSelf, toWatchers;
     private void delegate(uint) rewarded; // an achievement's reward given
     private uint[uint] earned;     /// achievement → unix time
@@ -143,7 +143,7 @@ final class Achievements
     enum uint scanMs = 5000;
 
     ///
-    this(WorldEnvironment env, Player delegate() playerOf, void delegate(Packet) toSelf,
+    this(WorldEnvironment env, PlayerState delegate() playerOf, void delegate(Packet) toSelf,
         void delegate(Packet) toWatchers, void delegate(uint) rewarded = null)
     {
         this.rewarded = rewarded;
@@ -328,7 +328,7 @@ final class Achievements
     }
 
     // What the player's state gives a criterion's counter.
-    private ulong stateOf(Player player, const(AchievementCriteriaEntry)* c)
+    private ulong stateOf(PlayerState player, const(AchievementCriteriaEntry)* c)
     {
         final switch (cast(CriteriaType) c.type)
         {
@@ -381,7 +381,7 @@ final class Achievements
         }
     }
 
-    private static bool questRewarded(Player player, uint quest)
+    private static bool questRewarded(PlayerState player, uint quest)
     {
         if (quest in player.data.rewardedQuests)
             return true;
@@ -391,7 +391,7 @@ final class Achievements
     }
 
     // The factions at exalted (42,000 standing and above).
-    private ulong exalted(Player player)
+    private ulong exalted(PlayerState player)
     {
         enum int exaltedStanding = 42_000;
         if (player.reputation is null)

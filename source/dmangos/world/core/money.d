@@ -6,7 +6,7 @@
  * amount from the client, the database or the game's data becomes money where it enters, and a `uint`
  * sum computed beforehand (which can wrap) does not compile where money is expected.
  *
- * A player's purse is `Player.money`; `Player.canAfford`, `Player.pay` and `Player.receive` change it. The
+ * A player's purse is `PlayerState.money`; `PlayerState.canAfford`, `PlayerState.pay` and `PlayerState.receive` change it. The
  * database and the wire keep the plain `uint` (`Copper.amount`).
  */
 module dmangos.world.core.money;

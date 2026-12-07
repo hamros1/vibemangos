@@ -18,7 +18,7 @@ import dmangos.world.creatures.motion : MotionWorld;
 import dmangos.world.objects.elevators : ElevatorMotion, ElevatorPath;
 import dmangos.world.objects.movement : MovementFlags, MovementInfo, MoveType, Position;
 import dmangos.world.objects;
-import dmangos.world.character.player : Player;
+import dmangos.world.character.player : PlayerState;
 import dmangos.world.combat.relations : Relating;
 import dmangos.world.objects.spline : MoveSpline;
 import dmangos.world.objects.updatefields : TypeId, UNIT_DYNAMIC_FLAGS;
@@ -27,7 +27,7 @@ import dmangos.world.objects.updatefields : TypeId, UNIT_DYNAMIC_FLAGS;
 interface Replicator
 {
     /// `peer` now holds a replica of `guid`, in cell `cell`, with this state (`encodeState`); a player's, its
-    /// ownership generation (`Player.ownership`; 0: none).
+    /// ownership generation (`PlayerState.ownership`; 0: none).
     void create(ushort peer, uint map, ulong cell, ulong guid, const(ubyte)[] state, ulong ownership);
 
     /// Fields of `guid` changed (`encodeSlots`).
@@ -125,7 +125,7 @@ private void putSlots(ref ByteWriter w, const(SlotValue)[] slots)
 }
 
 /// Public player fields followed by the server-only deficit used to rank Chain Heal targets.
-const(ubyte)[] encodePlayerSlots(const Player player, const(SlotValue)[] slots)
+const(ubyte)[] encodePlayerSlots(const PlayerState player, const(SlotValue)[] slots)
 {
     ByteWriter w;
     putSlots(w, slots);
@@ -175,7 +175,7 @@ const(ubyte)[] encodeState(Replicable object, uint serverTime)
 }
 
 /// What a replica of a player starts from (`encodeState` for a player: as a stranger sees it).
-const(ubyte)[] encodePlayerState(const Player player, uint serverTime)
+const(ubyte)[] encodePlayerState(const PlayerState player, uint serverTime)
 {
     ByteWriter w;
     w.put(cast(ubyte) TypeId.player);

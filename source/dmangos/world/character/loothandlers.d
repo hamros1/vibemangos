@@ -1677,7 +1677,7 @@ unittest
     import dmangos.world.character.loot : lootRow;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
 
@@ -1685,7 +1685,7 @@ unittest
     auto context = newCreationContext(db);
     context.worldData.loot.item.add(itemJerky, lootRow(itemSword, 100, 0, 1, 1, 0)); // the "clam" holds a sword
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
-    auto me = cast(Player) anduin.session.state;
+    auto me = cast(PlayerState) anduin.session.state;
     anduin.session.character.storeLoot(itemJerky, 1, 0, No.sendError);
     anduin.read();
     Item clam;
@@ -1714,7 +1714,7 @@ unittest
     import dmangos.cluster.protocol : KillShare;
     import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.session.packets : ClientGroupName;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.cluster.replication : encodePlayerState;
 
     auto db = newDatabase();
@@ -1731,7 +1731,7 @@ unittest
     assert(context.groups.of(9) !is null);
     // Varian goes to node 2 (leaves this node's world); its replica stays near.
     auto map = context.map(0);
-    const state = encodePlayerState(cast(Player) varian.session.state, 0);
+    const state = encodePlayerState(cast(PlayerState) varian.session.state, 0);
     context.leaveWorldForMigration(varian.session.character, 2);
     map.replicaCreated(owner: 2, cell: cellKeyAt(-8945, -132), guid: 9, state);
     assert(context.onlinePlayer(9) is null && map.findObject(9) !is null);

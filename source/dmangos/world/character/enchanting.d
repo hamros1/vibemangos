@@ -87,7 +87,7 @@ final class Enchanting
      * a meta gem only to a meta socket and no other gem to one, a unique gem once in the item; the gems' enchantments
      * set and one of each gem taken; the sockets' bonus set or cleared as the gems now fit their colours.
      * A unique gem is worn once (`Inventory.gemWorn`); a meta gem works while its condition holds
-     * (`Player.computeDerived`).
+     * (`PlayerState.computeDerived`).
      */
     @Handles(Opcode.CMSG_SOCKET_GEMS, WorldState.inWorld)
     void handleSocketGems(const imported!"dmangos.protocol.item".ClientSocketGems request)

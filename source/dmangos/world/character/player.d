@@ -2,7 +2,7 @@
  * A character in the world: what is loaded for it from the database, the
  * player and item objects built from it, and what logging out saves.
  *
- * On login `Player` fills the update fields from the character row, its
+ * On login `PlayerState` fills the update fields from the character row, its
  * inventory and skills, its level's base stats and its display ids, with
  * the derived numbers from `dmangos.world.character.stats`. The client draws the
  * character, its gear, bags, skills and spellbook from these fields and
@@ -95,7 +95,7 @@ struct CharacterData
     bool[uint] rewardedQuests;   /// `character_queststatus` rows with `rewarded` set
     float restBonus = 0;         /// `rest_bonus`: rested XP
     long logoutTime;             /// `logout_time`, Unix time
-    uint drunk;                  /// `drunk`: how drunk, 0 .. 0xFFFF (`Player.drunk`)
+    uint drunk;                  /// `drunk`: how drunk, 0 .. 0xFFFF (`PlayerState.drunk`)
     bool logoutResting;          /// `is_logout_resting`: logged out in an inn or a city
     long deathExpireTime;        /// `death_expire_time`: deaths until then make the corpse wait longer
     uint[imported!"dmangos.world.core.defines".taxiMaskSize] taxiMask; /// `taximask`: the flight masters' nodes it knows, a bit each
@@ -190,7 +190,7 @@ private enum float defaultBoundingRadius = 0.388999998569489f, defaultCombatReac
 package static immutable size_t[] wornEnchantSlots = imported!"dmangos.clientversion".isTbc
     ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] : [0, 1, 3, 4, 5];
 
-final class Player : InventoryOwner
+final class PlayerState : InventoryOwner
 {
     /// 2.4.3, for testing (`.debug setallratings`): added to every combat rating.
     int gmRatingBonus;
@@ -2170,7 +2170,7 @@ unittest
     KnownAbilities abilities;
     assert(new CharacterBuilder(world, client, CreationSettings.init, () => 1u).loadAbilities(c.race, c.classId,
         c.level, AccountLevel.player, c.skills, c.spells, abilities));
-    auto p = new Player(c, abilities, world, client, testItemGuids());
+    auto p = new PlayerState(c, abilities, world, client, testItemGuids());
     assert(p.guid == 7);
     const loaded = p.inventory.all();
     assert(loaded.length == 4, "the unknown, overflowing and doubled-up items are not loaded");
@@ -2266,7 +2266,7 @@ unittest
     auto context = newCreationContext(db);
     auto rexxar = loggedIn(context, db, 7, "Rexxar", Position(-8949.95f, -132.49f, 83.53f), AccountLevel.player,
         raceOrc); // a hunter: mana
-    auto me = cast(Player) rexxar.session.state;
+    auto me = cast(PlayerState) rexxar.session.state;
     const full = me.manaRegenPerSecond();
     assert(full > 0);
     me.manaSpent();

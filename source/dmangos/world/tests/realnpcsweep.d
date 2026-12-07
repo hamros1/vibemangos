@@ -1180,14 +1180,14 @@ private final class NpcSweeper
     private TestClient player(uint guid, ubyte classId, uint level, Position at)
     {
         import dmangos.auth.accounts : AccountLevel;
-        import dmangos.world.character.player : CharacterData, Player;
+        import dmangos.world.character.player : CharacterData, PlayerState;
         import dmangos.world.tests.testclient : loggedIn;
 
         auto clock = &w.now;
         w.context.clock = () => *clock;
         auto client = loggedIn(w.context, w.db, guid, format!"Npcsweep%s"(guid), at, AccountLevel.player, 1, 0, level,
             (ref CharacterData c) { c.classId = classId; });
-        auto me = cast(Player) client.session.state;
+        auto me = cast(PlayerState) client.session.state;
         foreach (power; 0 .. 5)
             me.values.setPower(power, me.values.maxPower(power));
         // Health enough to live through an elite's blow: a spell's aura after its damage (Mortal Strike's, War

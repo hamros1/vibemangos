@@ -3,7 +3,7 @@
  * player's simulation, apart from the connection its client talks through.
  *
  * A `Character` exists from login (or arriving from another node) until logout (or leaving for
- * another node). It holds the `Player` (`state`) and the parts that do what the player does in the
+ * another node). It holds the `PlayerState` (`state`) and the parts that do what the player does in the
  * world, each a class of its own with its state (`movement`, `spells`, `quests`, `grouping`, `mailbox`,
  * ...; a part names its character `me`).
  * Its `connection` (`dmangos.world.session.WorldSession`) holds the socket, the encryption, the
@@ -97,7 +97,7 @@ import dmangos.world.objects : UpdateData, UpdatePacket;
 import dmangos.world.core.map : deliverUpdate, Inhabitant, Map;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.core.online : OnlinePlayer;
-import dmangos.world.character.player : DeathState, Player, PlayerFlags, Viewer;
+import dmangos.world.character.player : DeathState, PlayerState, PlayerFlags, Viewer;
 import dmangos.protocol.chat : chatPacket;
 import dmangos.world.objects : HighGuid, highGuidOf;
 import dmangos.world.social.chatstyle : ChatColor, systemChatText;
@@ -277,7 +277,7 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
         imported!"dmangos.world.events.worldpvp".WorldPvpFollower worldPvp; /// the world context's, given at construction
         imported!"dmangos.world.events.scourge".InvasionFollower invasionHere; /// the world context's, given at construction
         MonoTime migratedAt;     // when the player last moved between nodes
-        Player playerState_;     // its state (`state`), while in the world
+        PlayerState playerState_;     // its state (`state`), while in the world
         MonoTime enteredWorld;
 
         imported!"dmangos.world.gm.state".GmState gmState; // what its commands keep between one and the next
@@ -503,20 +503,20 @@ final class Character : OnlinePlayer, Looter, imported!"dmangos.world.instances.
         return connection.home;
     }
 
-    /// Its state (its `Player`), if it is in the world.
-    @property const(Player) state() const
+    /// Its state (its `PlayerState`), if it is in the world.
+    @property const(PlayerState) state() const
     {
         return playerState_;
     }
 
     /// ditto, to change
-    @property Player state()
+    @property PlayerState state()
     {
         return playerState_;
     }
 
     /// Its state set (at login, in tests).
-    @property void state(Player p)
+    @property void state(PlayerState p)
     {
         playerState_ = p;
     }
@@ -1902,7 +1902,7 @@ unittest
     import dmangos.bytes : ByteWriter;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.character.player : DeathState, Player;
+    import dmangos.world.character.player : DeathState, PlayerState;
     import dmangos.world.spells.casting : ImplicitTarget;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.tests.testclient;
@@ -1916,7 +1916,7 @@ unittest
     auto jaina = loggedIn(context, db, 8, "Jaina", Position(-8947, -132.49f, 83.53f));
     anduin.read();
     jaina.read();
-    auto her = cast(Player) jaina.session.state;
+    auto her = cast(PlayerState) jaina.session.state;
     jaina.session.character.sufferDamage(UnitRef.init, 1_000_000, Blow.spell());
     assert(her.deathState != DeathState.alive);
     jaina.read();
@@ -1941,7 +1941,7 @@ unittest
     import dmangos.world.spells.auras : AuraType, makeAura;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.character.player : DeathState, Player;
+    import dmangos.world.character.player : DeathState, PlayerState;
     import dmangos.world.spells.casting : ImplicitTarget;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.tests.testclient;
@@ -1953,7 +1953,7 @@ unittest
     auto context = newCreationContext(db);
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     anduin.read();
-    auto me = cast(Player) anduin.session.state;
+    auto me = cast(PlayerState) anduin.session.state;
     enum uint soulstone = 20707, rise = 3026;
     context.worldData.spells.byId[soulstone] = testSpell(soulstone, 6, ImplicitTarget.caster, 0);
     context.worldData.spells.edit(soulstone).casting.applyAuraName[0] = AuraType.dummy;
@@ -1973,7 +1973,7 @@ unittest
 unittest
 {
     import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.spells.casting : SpellCastResult;
@@ -1984,7 +1984,7 @@ unittest
     auto w = RealWorld.make();
     auto hunter = w.character(1, "Rexxar", cast(ubyte) 1, 60, []);
     auto me = hunter.session.character;
-    auto player = cast(Player) hunter.session.state;
+    auto player = cast(PlayerState) hunter.session.state;
     enum uint mountainBoar = 1190, skinning = 393;
     auto boar = cast(Creature) w.context.map(0).findObject(w.enemy(hunter, mountainBoar));
     assert(boar.template_.skinningLootId, "the boar has a skin");
@@ -2013,7 +2013,7 @@ unittest
     import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn;
 
     import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.spells.casting : SpellCastResult;
@@ -2024,7 +2024,7 @@ unittest
     auto w = RealWorld.make();
     auto angler = w.character(1, "Nat", cast(ubyte) 1, 60, []);
     auto me = angler.session.character;
-    auto player = cast(Player) angler.session.state;
+    auto player = cast(PlayerState) angler.session.state;
     enum uint fishing = 356, bobberEntry = 35591;
     const t = bobberEntry in w.context.worldData.gameObjectTemplates;
     assert(t !is null, "the fishing bobber");

@@ -18,7 +18,7 @@ import std.math : abs, isClose, PI, sqrt;
 import dmangos.world.character : Character;
 import dmangos.world.combat;
 import dmangos.world.creatures.creature : Creature, TempSpawnType;
-import dmangos.world.character.player : Player;
+import dmangos.world.character.player : PlayerState;
 import dmangos.world.tests.realspelltests : classMageId, classWarriorId, haveRealData, RealWorld;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.tests.testclient;
@@ -27,7 +27,7 @@ import dmangos.world.tests.testdata : raceOrc;
 /// `entry` spawned two yards east of `who`, facing it.
 private Creature spawnNear(ref RealWorld w, ref TestClient who, uint entry)
 {
-    auto me = cast(Player) who.session.state;
+    auto me = cast(PlayerState) who.session.state;
     auto at = me.position;
     at.x += 2;
     at.orientation = PI;
@@ -49,7 +49,7 @@ private const(SpellInfo)* spellOf(ref RealWorld w, uint id)
 private void warriorAndBoss(ref RealWorld w, uint guid, out Fighter warrior, out Fighter boss)
 {
     auto who = w.character(guid, format!"Tank%s"(guid), classWarriorId, 60, []);
-    auto me = cast(Player) who.session.state;
+    auto me = cast(PlayerState) who.session.state;
     me.movement.position.orientation = 0; // east, at the boss
     auto rag = spawnNear(w, who, 1840);
     warrior = (cast(Character) who.session.character).state.fighter;

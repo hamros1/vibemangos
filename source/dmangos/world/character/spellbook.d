@@ -13,13 +13,13 @@ module dmangos.world.character.spellbook;
 /// See the module documentation.
 final class Spellbook
 {
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.character.playercreate : CreationSettings;
     import dmangos.world.core.online : OnlinePlayer;
     import dmangos.world.core.worldenvironment : WorldEnvironment;
 
     private OnlinePlayer me;
-    private Player delegate() player;              // the player's record (while in the world)
+    private PlayerState delegate() player;              // the player's record (while in the world)
     private WorldEnvironment env;
     private CreationSettings delegate() settings;  // the world's character creation settings
     private uint delegate() nextItemGuid;         // (a lesson's builder can make items)
@@ -27,7 +27,7 @@ final class Spellbook
     private bool delegate(uint) primaryProfession; // whether a spell is a primary profession's first rank
 
     ///
-    this(OnlinePlayer me, Player delegate() player, WorldEnvironment env, CreationSettings delegate() settings,
+    this(OnlinePlayer me, PlayerState delegate() player, WorldEnvironment env, CreationSettings delegate() settings,
         uint delegate() nextItemGuid, void delegate() flush, bool delegate(uint) primaryProfession)
     {
         this.me = me;

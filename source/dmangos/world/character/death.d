@@ -848,7 +848,7 @@ unittest
     import dmangos.world.core.map : Map;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.character.player : DeathState, Player;
+    import dmangos.world.character.player : DeathState, PlayerState;
     import dmangos.world.cluster.replication : Replicator;
     import dmangos.world.tests.testclient;
     import dmangos.world.objects.updatefields : PLAYER_SELF_RES_SPELL, UNIT_FIELD_HEALTH;
@@ -876,7 +876,7 @@ unittest
         const fell = Position(-8949.95f, -132.49f, 83.53f, 1.97f);
         auto client = loggedIn(oldOwner, db, 7, "Anduin", fell);
         client.session.character.death.playerDied(No.byCreature);
-        (cast(Player) client.session.state).values.set!PLAYER_SELF_RES_SPELL(2584u);
+        (cast(PlayerState) client.session.state).values.set!PLAYER_SELF_RES_SPELL(2584u);
         const body = makeGuid(HighGuid.corpse, 7);
         if (released)
             client.write(Opcode.CMSG_REPOP_REQUEST, null);

@@ -395,7 +395,7 @@ unittest
         goFlagLocked, goStateActiveAlternative, goStateReady;
     import dmangos.world.creatures.eventai : castTriggered;
     import dmangos.world.core.grid : cellKeyAt;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.character.quests : Quest, QuestState, QuestStatus, specialKillOrCast;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
     import dmangos.world.spells.spellhandlers : testSpell;
@@ -425,7 +425,7 @@ unittest
     spawn(7, excluded, 101);
 
     auto client = loggedIn(context, db, 7, "Anduin", origin);
-    auto player = cast(Player) client.session.state;
+    auto player = cast(PlayerState) client.session.state;
     player.spells ~= animation;
     ByteWriter packet;
     packet.put(animation);
@@ -616,7 +616,7 @@ unittest
     import dmangos.world.creatures.eventai : castTriggered;
     import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.session.inworld : ArrivalAction;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.cluster.replication : encodeState, Replicator;
     import dmangos.world.spells.casting : SpellMissInfo, SpellTargets, TargetFlags, spellAttrEx2CantCrit,
         spellAttrEx3AlwaysHit;
@@ -696,7 +696,7 @@ unittest
     }
 
     auto caster = loggedIn(source, db, 7, "Anduin", at);
-    auto player = cast(Player) caster.session.state;
+    auto player = cast(PlayerState) caster.session.state;
     player.spells ~= [ward, groupWard, groundWard];
     Creature npc(WorldContext context, uint id, uint entry, float dx)
     {
@@ -915,7 +915,7 @@ unittest
     import dmangos.world.data.clientdata : spellDurationFormat;
     import dmangos.world.creatures.creature : Creature, CreatureSpawn;
     import dmangos.world.core.grid : cellCoordinate, cellKeyAt;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.character.quests : Quest, QuestState, QuestStatus, specialKillOrCast;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
     import dmangos.world.spells.spellhandlers : testSpell;
@@ -948,7 +948,7 @@ unittest
         node.worldData.spellScriptTargetMasks[mend][creatureTrainer] = 0b001;
     }
     auto client = loggedIn(source, db, 7, "Anduin", origin);
-    auto player = cast(Player) client.session.state;
+    auto player = cast(PlayerState) client.session.state;
     player.spells ~= mend;
     auto from = source.map(0), to = owner.map(0);
     const row = CreatureSpawn(91025, creatureTrainer, 0, 102, origin.y, origin.z);
@@ -1249,7 +1249,7 @@ unittest
     import dmangos.world.creatures.dbscripts : DbScriptStep, DbScriptType, ScriptCommand, ScriptFlag;
     import dmangos.world.creatures.eventai : castTriggered;
     import dmangos.world.core.grid : cellKeyAt;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
     import dmangos.world.spells.casting : SpellMissInfo, spellAttrEx3AlwaysHit;
     import dmangos.world.spells.spellhandlers : testSpell;
@@ -1284,7 +1284,7 @@ unittest
 
     const at = Position(100, 100, 40);
     auto caster = loggedIn(source, db, 7, "Anduin", at);
-    auto player = cast(Player) caster.session.state;
+    auto player = cast(PlayerState) caster.session.state;
     player.spells ~= [scripted, casterOnly];
     const spawn = CreatureSpawn(91013, creatureInnkeeper, 0, at.x + 3, at.y, at.z);
     auto target = owner.creatureFactory.make(&spawn);

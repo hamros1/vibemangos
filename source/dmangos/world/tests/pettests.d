@@ -532,7 +532,7 @@ unittest
  */
 unittest
 {
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.casting : SpellCastResult;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.objects.updatefields : UNIT_TRAINING_POINTS;
@@ -564,7 +564,7 @@ unittest
     // Noted as taught by `teachBite`: the hunter learns it as the pet bites, sooner or later.
     context.worldData.spells.byId[teachBite] = testSpell(teachBite, 36, 5, 0);
     state.teachSpells = "97001 97002 0 0 0 0 0 0 ";
-    auto me = cast(Player) rexxar.session.state;
+    auto me = cast(PlayerState) rexxar.session.state;
     foreach (_; 0 .. 300)
     {
         session.pets.castSpell(bite);
@@ -995,7 +995,7 @@ unittest
     import dmangos.world.spells.auras : AuraType;
     import dmangos.world.data.clientdata : spellDurationFormat, spellRadiusFormat;
     import dmangos.world.creatures.creature : Creature;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.casting : ImplicitTarget;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.combat.unit : Blow, UnitRef;
@@ -1013,7 +1013,7 @@ unittest
     thrall.read();
     addPetData(&thrall, context);
     auto session = thrall.session.character;
-    auto me = cast(Player) thrall.session.state;
+    auto me = cast(PlayerState) thrall.session.state;
     enum uint totemEntry = 5873, totemAura = 97400, summon = 97401;
     auto t = petTemplate(totemEntry, "Stoneskin Totem", false);
     context.worldData.creatureTemplates[totemEntry] = t;
@@ -1047,7 +1047,7 @@ unittest
 unittest
 {
     import dmangos.bytes : ByteWriter;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.spellhandlers : testSpell;
 
     auto db = newDatabase();
@@ -1068,7 +1068,7 @@ unittest
         context.worldData.spells.byId[id] = testSpell(id, 2, 6, 10);
         session.pets.teach(id);
     }
-    auto me = cast(Player) rexxar.session.state;
+    auto me = cast(PlayerState) rexxar.session.state;
     me.receive(Copper(10_000));
     const money = me.money;
     rexxar.read();

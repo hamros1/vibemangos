@@ -363,7 +363,7 @@ unittest
     import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.casting : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.world.spells.ids : SpellEffect, ImplicitTarget;
     import dmangos.world.spells : SpellInfo;
@@ -389,7 +389,7 @@ unittest
     auto priest = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f), AccountLevel.player);
     priest.read();
     auto session = priest.session.character;
-    auto me = cast(Player) priest.session.state;
+    auto me = cast(PlayerState) priest.session.state;
     session.currentMap.testGroundHeight = (float x, float y, float z) => 83.53f;
     auto fear = makeAura((8122 in context.worldData.spells.byId), 0, 10, 8000, No.positive, [0, 0, 0]);
     session.auras.add(fear);

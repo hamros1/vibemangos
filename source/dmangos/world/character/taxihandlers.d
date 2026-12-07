@@ -437,7 +437,7 @@ unittest
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets : ClientGuid;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.character.taxi : knowsNode, learnNode;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
@@ -472,7 +472,7 @@ unittest
     context.client.buildIndexes();
 
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
-    auto me = cast(Player) anduin.session.state;
+    auto me = cast(PlayerState) anduin.session.state;
     me.receive(Copper(500));
     auto master = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureTrainer, trainerSpawn));
     master.values.addFlags!UNIT_NPC_FLAGS(NpcFlag.flightMaster);
@@ -537,7 +537,7 @@ unittest
     import dmangos.world.creatures.npchandlers : NpcFlag;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.opcodes;
-    import dmangos.world.character.player : CharacterData, Player;
+    import dmangos.world.character.player : CharacterData, PlayerState;
     import dmangos.world.character.taxi : learnNode;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
@@ -571,7 +571,7 @@ unittest
     context.client.buildIndexes();
 
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f), AccountLevel.gameMaster);
-    auto me = cast(Player) anduin.session.state;
+    auto me = cast(PlayerState) anduin.session.state;
     me.receive(Copper(500));
     learnNode(me.data.taxiMask, 2);
     learnNode(me.data.taxiMask, 5);
@@ -597,7 +597,7 @@ unittest
     // In again: flying on from there, mounted, for nothing.
     auto again = loggedIn(context, db, 7, "Anduin", saved.position, AccountLevel.gameMaster, raceHuman, 0, 1,
         (ref CharacterData c) { c.taxiPath = saved.taxiPath; c.money = 380; });
-    auto back = cast(Player) again.session.state;
+    auto back = cast(PlayerState) again.session.state;
     assert(again.session.character.taxi.flying && back.money == Copper(380));
     assert(back.values.get!UNIT_FIELD_MOUNTDISPLAYID != 0 && (back.values.unitFlags & UnitFlags.taxiFlight));
     const spline = again.session.character.taxi.taxiSpline; // sent as login ends (the login packets were read)

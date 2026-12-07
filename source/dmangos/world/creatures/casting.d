@@ -3115,7 +3115,7 @@ unittest
 
     // A bolt begun, and the player's interrupt (Pummel's effect): it stops.
     import dmangos.bytes : ByteWriter;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
     keeper.values.setMana(120u);
@@ -3124,7 +3124,7 @@ unittest
     context.worldData.spells.byId[pummel] = testSpell(pummel, 68, 6, 0);
     context.worldData.spells.edit(pummel).casting.dmgClass = DamageClass.none;
     context.worldData.spells.edit(pummel).casting.durationIndex = 1; // locks out for 6 s
-    (cast(Player) me).spells ~= pummel;
+    (cast(PlayerState) me).spells ~= pummel;
     ByteWriter w;
     w.put(pummel);
     SpellTargets(TargetFlags.unit, keeper.guid).write(w);

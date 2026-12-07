@@ -16,7 +16,7 @@ import dmangos.world.spells.ids;
 
 import dmangos.log;
 import dmangos.world.data.clientdata : ClientData, Team;
-import dmangos.world.character.player : Player;
+import dmangos.world.character.player : PlayerState;
 
 /// What a condition checks: the `conditions.type` column's values.
 enum ConditionType : int
@@ -85,7 +85,7 @@ private enum : uint
 /// Who a condition is checked for, and what is around the object that asks (a creature, for gossip).
 struct ConditionSubject
 {
-    const(Player) player;
+    const(PlayerState) player;
 
     /// Whether a living creature of this entry is within range yards of the source; null when there is no source.
     bool delegate(uint entry, float range) creatureInRange;
@@ -321,7 +321,7 @@ private:
     }
 
     /// `CONDITION_LEARNABLE_ABILITY`
-    static bool learnable(const ref Condition c, const Player player, const ClientData client)
+    static bool learnable(const ref Condition c, const PlayerState player, const ClientData client)
     {
         if (player.knowsSpell(c.value1) || (c.value2 && itemCountWithBank(player, c.value2) >= 1))
             return false;
@@ -339,12 +339,12 @@ private:
         return false;
     }
 
-    static uint itemCountWithBank(const Player player, uint entry)
+    static uint itemCountWithBank(const PlayerState player, uint entry)
     {
         return player.inventory.count(entry, true);
     }
 
-    static bool equipped(const Player player, uint entry)
+    static bool equipped(const PlayerState player, uint entry)
     {
         return player.inventory.hasEquipped(entry, 1);
     }
@@ -385,7 +385,7 @@ unittest
     c.classId = 1;
     c.level = 5;
     const KnownAbilities none;
-    auto player = new Player(c, none, testWorldData(client), client, testItemGuids());
+    auto player = new PlayerState(c, none, testWorldData(client), client, testItemGuids());
     const subject = ConditionSubject(player);
     assert(conditions.satisfied(0, subject, client) && !conditions.satisfied(99, subject, client));
     assert(!conditions.satisfied(1, subject, client) && conditions.satisfied(2, subject, client));

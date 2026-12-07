@@ -642,7 +642,7 @@ unittest
     import dmangos.world.character.inventory : InventoryResult, ItemPosCount;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
 
@@ -652,7 +652,7 @@ unittest
     auto jaina = loggedIn(context, db, 8, "Jaina", Position(-8945, -132, 83.5f));
     anduin.read();
     jaina.read();
-    auto a = cast(Player) anduin.session.state, j = cast(Player) jaina.session.state;
+    auto a = cast(PlayerState) anduin.session.state, j = cast(PlayerState) jaina.session.state;
     ItemPosCount[] dest;
     assert(a.inventory.canStoreNew(nullBag, nullSlot, dest, itemJerky, 5) == InventoryResult.ok);
     auto jerky = a.inventory.storeNew(dest, itemJerky);
@@ -735,7 +735,7 @@ unittest
     import dmangos.world.core.defines : inventorySlotBag0;
     import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.character.inventory : ItemRecord;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.cluster.replication : encodePlayerState;
     import dmangos.world.tests.testclient;
 
@@ -749,7 +749,7 @@ unittest
         setup: (ref c) { c.money = 100; c.items = [item]; });
     auto jaina = loggedIn(owner, db, 8, "Jaina", Position(-8945, -132, 83.5f),
         setup: (ref c) { c.money = 100; });
-    auto j = cast(Player) jaina.session.state;
+    auto j = cast(PlayerState) jaina.session.state;
     home.map(0).replicaCreated(owner.nodeId, cellKeyAt(j.position.x, j.position.y), j.guid, encodePlayerState(j, 0));
     owner.cluster.regionOwnerAround = (uint, Position, float) => ushort(1);
     db.itemRows[item.guid] = item;
@@ -771,7 +771,7 @@ unittest
     anduin.write(Opcode.CMSG_INITIATE_TRADE, target.data);
     assert(relay.remote !is null && anduin.session.character is null, "the requester moved");
     relay.remote.update(50.msecs);
-    auto a = cast(Player) relay.remote.state;
+    auto a = cast(PlayerState) relay.remote.state;
     assert(received(jaina, TradeStatus.beginTrade));
     now += 11.seconds;
     assert(relay.remote.character.migrationTarget() == 0 && jaina.session.character.migrationTarget() == 0);
@@ -822,7 +822,7 @@ unittest
     import dmangos.world.character.inventory : InventoryResult, ItemPosCount;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.casting : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.protocol.spell : castResultPacket;
     import dmangos.world.spells.spellhandlers : testSpell;
@@ -842,7 +842,7 @@ unittest
     context.worldData.spells.edit(enchantShirt).casting.reagentCount[0] = 1;
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     auto jaina = loggedIn(context, db, 8, "Jaina", Position(-8945, -132, 83.5f));
-    auto a = cast(Player) anduin.session.state, j = cast(Player) jaina.session.state;
+    auto a = cast(PlayerState) anduin.session.state, j = cast(PlayerState) jaina.session.state;
     a.spells ~= enchantShirt;
     ItemPosCount[] dest;
     assert(a.inventory.canStoreNew(nullBag, nullSlot, dest, itemJerky, 2) == InventoryResult.ok);

@@ -214,7 +214,7 @@ final class GuildBanking
     import dmangos.protocol.guild : ClientGuildBankBuyTab, ClientGuildBankerActivate, ClientGuildBankMoney,
         ClientGuildBankQueryTab, ClientGuildBankTab, ClientGuildBankUpdateTab, ClientSetGuildBankText;
     import dmangos.protocol.packet : Packet;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.core.money : Copper;
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     import dmangos.world.data.database : GuildBankTabRecord;
@@ -235,7 +235,7 @@ final class GuildBanking
         this.me = me;
     }
 
-    private @property Player player()
+    private @property PlayerState player()
     {
         return me.state;
     }

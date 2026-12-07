@@ -30,7 +30,7 @@ import dmangos.world.core.map : Map, MapObject;
 import dmangos.world.core.online : OnlinePlayer;
 import dmangos.world.session.opcodes : ChatType, Language, Opcode;
 import dmangos.world.session.packets : ServerNameQueryResponse;
-import dmangos.world.character.player : Player;
+import dmangos.world.character.player : PlayerState;
 
 /// Deserter: no queueing for 15 minutes.
 enum uint spellDeserter = 26013;
@@ -616,7 +616,7 @@ final class Battleground
      * A player of `team` came in (or came back after logging out). The
      * other players of its team are told; over already, it is shown the scoreboard.
      */
-    void arrived(const Player player, Side team)
+    void arrived(const PlayerState player, Side team)
     {
         import dmangos.log : info;
 

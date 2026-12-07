@@ -14,7 +14,7 @@ import dmangos.world.creatures.creature : Creature;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.objects : HighGuid, makeGuid;
 import dmangos.world.session.opcodes;
-import dmangos.world.character.player : Player;
+import dmangos.world.character.player : PlayerState;
 import dmangos.world.character.quests;
 import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 import dmangos.world.spells.spellhandlers : testSpell;
@@ -60,7 +60,7 @@ unittest
 
     auto client = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     auto session = client.session.character;
-    auto me = cast(Player) client.session.state;
+    auto me = cast(PlayerState) client.session.state;
     void done(uint id)
     {
         QuestStatus s;
@@ -117,7 +117,7 @@ unittest
 
     auto client = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     auto session = client.session.character;
-    auto me = cast(Player) client.session.state;
+    auto me = cast(PlayerState) client.session.state;
     me.spells ~= [sprinkle, finish];
     session.quests.add(*context.worldData.quests.quest(cast_.id));
     session.quests.add(*context.worldData.quests.quest(event.id));
@@ -203,7 +203,7 @@ unittest
     context.worldData.quests.link();
     auto client = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     auto session = client.session.character;
-    auto me = cast(Player) client.session.state;
+    auto me = cast(PlayerState) client.session.state;
     session.quests.add(*context.worldData.quests.quest(alive.id));
     session.quests.add(*context.worldData.quests.quest(any.id));
     client.read();
@@ -239,7 +239,7 @@ unittest
     context.worldData.quests.link();
     auto client = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     auto session = client.session.character;
-    auto me = cast(Player) client.session.state;
+    auto me = cast(PlayerState) client.session.state;
     session.quests.add(*context.worldData.quests.quest(party.id));
     session.quests.add(*context.worldData.quests.quest(raid.id));
     client.read();

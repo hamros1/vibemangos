@@ -50,7 +50,7 @@ import dmangos.world.session.crypt : clientHeaderLength, HeaderCrypt;
 import dmangos.world.data.database : PartySummonCheckpoint, WorldAccount;
 import dmangos.world.objects : UpdateData, UpdatePacket;
 import dmangos.world.core.map : deliverUpdate, Inhabitant, Map;
-import dmangos.world.character.player : CharacterData, DeathState, Player, PlayerFlags, Viewer;
+import dmangos.world.character.player : CharacterData, DeathState, PlayerState, PlayerFlags, Viewer;
 import dmangos.world.session.opcodes;
 import dmangos.world.session.packets;
 import dmangos.world.character : Character;
@@ -634,8 +634,8 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput
             }
     }
 
-    /// The state of the character being played, if any (its `Player`).
-    @property const(Player) state() const
+    /// The state of the character being played, if any (its `PlayerState`).
+    @property const(PlayerState) state() const
     {
         return playing is null ? null : playing.state;
     }
@@ -1557,7 +1557,7 @@ unittest
     auto context = newContext(db);
     auto gm = loggedIn(context, db, 8, "Keeper", Position(0, 0, 0), AccountLevel.player, raceOrc, 0, 1,
         (ref CharacterData c) { c.classId = 7; });
-    (cast(Player) gm.session.state).gmTagOn = true;
+    (cast(PlayerState) gm.session.state).gmTagOn = true;
     gm.read();
 
     Opcode[] back;

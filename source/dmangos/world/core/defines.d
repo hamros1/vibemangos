@@ -126,7 +126,7 @@ enum : ubyte
 
 enum ubyte inventorySlotBagStart = 19, inventorySlotBagEnd = 23;   ///
 enum ubyte inventorySlotItemStart = 23, inventorySlotItemEnd = 39; ///
-// 2.4.3: a bank of 28 and 7 bags, so buyback and the keyring (32) move (CMaNGOS-tbc `Player.h`).
+// 2.4.3: a bank of 28 and 7 bags, so buyback and the keyring (32) move (CMaNGOS-tbc `PlayerState.h`).
 private enum isTbc = imported!"dmangos.clientversion".isTbc;
 enum ubyte bankSlotItemStart = 39, bankSlotItemEnd = isTbc ? 67 : 63;                       ///
 enum ubyte bankBagSlotStart = bankSlotItemEnd, bankBagSlotEnd = isTbc ? 74 : 69;            ///

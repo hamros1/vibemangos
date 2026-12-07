@@ -2997,7 +2997,7 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.session.packets : ClientPing;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.session : WorldState;
     import dmangos.world.tests.testclient;
 
@@ -3089,7 +3089,7 @@ unittest
     assert(simulated !is null && originalSocket.owner == owner.id
         && worlds[coordinator.id].onlinePlayer(guid) is null);
 
-    auto oldPlayer = cast(Player) simulated.state;
+    auto oldPlayer = cast(PlayerState) simulated.state;
     oldPlayer.movement.position.x += 5;
     ticks(15500, coordinator, gateway, owner);
     const checkpoint = db.progressSaves[$ - 1].position;

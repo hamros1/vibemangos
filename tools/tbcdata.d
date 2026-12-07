@@ -107,7 +107,7 @@ private int checkClient(ClientData c)
 private void checkSpellBonusFields(const ClientData client, const imported!"dmangos.world.spells".SpellRow[uint] spells,
     const imported!"dmangos.world.spells".SpellCastRow[uint] casts)
 {
-    import dmangos.world.character.player : CharacterData, Player;
+    import dmangos.world.character.player : CharacterData, PlayerState;
     import dmangos.world.character.playercreate : KnownAbilities;
     import dmangos.world.core.defines : PlayerClass;
     import dmangos.world.data.worlddata : LevelStats, PlayerInfo, WorldData;
@@ -126,7 +126,7 @@ private void checkSpellBonusFields(const ClientData client, const imported!"dman
     info.levelStats = [LevelStats([210, 10, 10, 100, 200])];
     world.playerInfo[key] = info;
     KnownAbilities abilities;
-    auto player = new Player(character, abilities, world, client, () => 1u);
+    auto player = new PlayerState(character, abilities, world, client, () => 1u);
     uint[] talents = [14901, 33589, 30812, 7844]; // Spiritual Guidance, Lunar Guidance, Mental Quickness, Fire Power
     static if (imported!"dmangos.clientversion".isWotlk)
         talents ~= 47262; // Kindling Soul: 10% of spirit for fire and shadow

@@ -3265,7 +3265,7 @@ unittest
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.opcodes;
     import dmangos.world.character.quests : Quest, QuestState;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields;
@@ -3300,7 +3300,7 @@ unittest
     context.updateScripts(1);
     const said = opcodesOf(anduin.read());
     assert(said.canFind(Opcode.SMSG_MESSAGECHAT) && said.canFind(Opcode.SMSG_QUESTUPDATE_COMPLETE), "the yell, the place");
-    const me = cast(Player) anduin.session.state;
+    const me = cast(PlayerState) anduin.session.state;
     assert(me.questStatus[questId].status == QuestState.complete);
     context.updateScripts(2000);
     assert(context.runningScripts == 0, "stopped: no buddy near");

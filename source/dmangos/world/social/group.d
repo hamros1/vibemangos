@@ -30,7 +30,7 @@ import dmangos.world.objects : HighGuid, lowGuid, makeGuid;
 import dmangos.world.core.online : OnlinePlayer;
 import dmangos.cluster.protocol : GroupMemberState, GroupState;
 import dmangos.world.session.opcodes : Opcode;
-import dmangos.world.character.player : Player;
+import dmangos.world.character.player : PlayerState;
 import dmangos.world.objects.updatefields;
 
 enum uint maxGroupSize = 5;  /// members of a party, or of a raid's sub-group
@@ -1172,7 +1172,7 @@ version (unittest)
     {
         bool ignores(ulong) const { return false; }
         @property uint instanceId() const { return 0; }
-        Player player;
+        PlayerState player;
         Opcode[] received;
         const(ubyte)[][] bodies;
         uint groupChanges;
@@ -1190,10 +1190,10 @@ version (unittest)
             KnownAbilities abilities;
             new CharacterBuilder(world, client, CreationSettings.init, () => 1u).loadAbilities(c.race, c.classId,
                 c.level, AccountLevel.player, null, null, abilities);
-            player = new Player(c, abilities, world, client, testItemGuids());
+            player = new PlayerState(c, abilities, world, client, testItemGuids());
         }
 
-        @property const(Player) state() const { return player; }
+        @property const(PlayerState) state() const { return player; }
         void deliver(Opcode opcode, const(ubyte)[] body_) { received ~= opcode; bodies ~= body_.dup; }
         void deliver(const imported!"dmangos.protocol.packet".Packet packet) { deliver(packet.opcode, packet.body_); }
         UpdateData appearanceFor(const Inhabitant viewer, uint serverTime) const

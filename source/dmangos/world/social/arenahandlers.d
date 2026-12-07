@@ -20,7 +20,7 @@ final class ArenaTeaming
         arenaTeamEvent;
     import dmangos.protocol.packet : ClientGuid, Packet;
     import dmangos.world.character : Character, PlayerDirectory;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.cluster.hooks : ClusterHooks;
     import dmangos.world.core.idsource : IdSource;
     import dmangos.world.core.worldenvironment : WorldEnvironment;
@@ -52,7 +52,7 @@ final class ArenaTeaming
         this.me = me;
     }
 
-    private @property Player player()
+    private @property PlayerState player()
     {
         return me.state;
     }

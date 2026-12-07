@@ -335,7 +335,7 @@ private void testDuel(bool crossNode)
     import dmangos.world.cluster.replication : encodePlayerState;
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets : ClientGuid;
-    import dmangos.world.character.player : DeathState, Player;
+    import dmangos.world.character.player : DeathState, PlayerState;
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.tests.testclient;
@@ -367,7 +367,7 @@ private void testDuel(bool crossNode)
     auto jaina = loggedIn(context, db, 8, "Jaina", Position(-8948.0f, -132.49f, 83.53f, 3.14159f));
     anduin.read();
     jaina.read();
-    auto j = cast(Player) jaina.session.state;
+    auto j = cast(PlayerState) jaina.session.state;
     if (crossNode)
     {
         context.cluster.regionOwnerAround = (uint, Position, float) => ushort(1);
@@ -388,7 +388,7 @@ private void testDuel(bool crossNode)
         assert(challenger.character.migrationTarget() == 0, "a pending challenge pins the challenger");
         assert(jaina.session.character.migrationTarget() == 0, "a pending challenge pins the opponent");
     }
-    auto a = cast(Player) challenger.state;
+    auto a = cast(PlayerState) challenger.state;
     assert(opcodesOf(jaina.read()).canFind(Opcode.SMSG_DUEL_REQUESTED), "Jaina is challenged");
     const flag = a.values.get!PLAYER_DUEL_ARBITER;
     assert(flag != 0 && j.values.get!PLAYER_DUEL_ARBITER == flag);

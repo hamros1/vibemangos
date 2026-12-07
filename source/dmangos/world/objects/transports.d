@@ -495,7 +495,7 @@ unittest
     import dmangos.world.objects.movement : MovementFlags, Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
     import dmangos.world.data.worlddata : Ship;
@@ -564,7 +564,7 @@ unittest
     ashore.read();
 
     // Aboard, three yards along its deck: the client says so in a movement packet, as a real one does.
-    auto me = cast(Player) sailor.session.state;
+    auto me = cast(PlayerState) sailor.session.state;
     {
         import dmangos.bytes : ByteWriter;
 

@@ -64,7 +64,7 @@ import dmangos.world.objects : counterOf, highGuidOf, makeGuid, maxUpdatePacketB
     UpdateData, UpdatePacket, UpdateValues;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.session.packets : ServerDestroyObject;
-import dmangos.world.character.player : DeathState, Player;
+import dmangos.world.character.player : DeathState, PlayerState;
 import dmangos.world.character.quests : QuestSpawnPhase;
 import dmangos.world.objects.updatefields : GAMEOBJECT_FACING, GAMEOBJECT_STATE, TypeId, UNIT_FIELD_FACTIONTEMPLATE, UNIT_FIELD_FLAGS;
 import dmangos.world.cluster.migration : decodeBundle, encodeBundle, Migrant, MigrantKind;
@@ -99,8 +99,8 @@ interface MapDirectory
 
 interface Inhabitant
 {
-    /// The player's state (its `Player`: fields, inventory, auras, the database row).
-    @property const(Player) state() const;
+    /// The player's state (its `PlayerState`: fields, inventory, auras, the database row).
+    @property const(PlayerState) state() const;
 
     /// Frames and queues a packet for this player's client.
     void deliver(Opcode opcode, const(ubyte)[] body_);
@@ -128,7 +128,7 @@ struct PlayerView
     bool gmTag;   /// `.gm on` (`PlayerFlags.gm`)
     bool gmInvisible; /// `.invisible`
     bool stealthed;   /// under Stealth or Prowl (`MOD_STEALTH`), or invisible (`MOD_INVISIBILITY`): seen only if detected
-    uint phases = 1;  /// 3.3.5a: its phases (`Player.phaseMask`); two players see each other only if they share one
+    uint phases = 1;  /// 3.3.5a: its phases (`PlayerState.phaseMask`); two players see each other only if they share one
 }
 
 /// What the world knows of a viewer and a player it might see (`Map.visibilityFacts`).
@@ -208,7 +208,7 @@ unittest
 }
 
 /// A local player's `PlayerView`.
-PlayerView viewOf(const Player p)
+PlayerView viewOf(const PlayerState p)
 {
     import dmangos.world.character.player : PlayerFlags;
 
@@ -217,7 +217,7 @@ PlayerView viewOf(const Player p)
 }
 
 /// Under Stealth or Prowl (`MOD_STEALTH`), or invisible (`MOD_INVISIBILITY`): seen only by those who detect it.
-bool hiddenByAura(const Player p)
+bool hiddenByAura(const PlayerState p)
 {
     import dmangos.world.spells.ids : AuraType;
 
@@ -229,14 +229,14 @@ bool hiddenByAura(const Player p)
  * too (`farSeeing`: it sees from one place and is seen at another). Who sees such a player is not who it sees.
  * A phased one (3.3.5a) is seen alike both ways, but not by everyone: it is asked about like these.
  */
-bool seenOneWay(const Player p, bool farSeeing)
+bool seenOneWay(const PlayerState p, bool farSeeing)
 {
     return p.deathState == DeathState.ghost || p.gmInvisible || hiddenByAura(p) || farSeeing || phasesOf(p) != 1;
 }
 
-/// The phases players see each other by: 3.3.5a's (`Player.phaseMask`). Elsewhere the normal world's (2.4.3's one
+/// The phases players see each other by: 3.3.5a's (`PlayerState.phaseMask`). Elsewhere the normal world's (2.4.3's one
 /// phase aura, the Bash'ir Phasing Device's, is not known to have hidden players).
-uint phasesOf(const Player p)
+uint phasesOf(const PlayerState p)
 {
     return imported!"dmangos.clientversion".isWotlk ? p.phaseMask : 1;
 }
@@ -989,7 +989,7 @@ final class Map : MotionWorld
      * Whether `viewer` may see and use the spawn `guid`, even before a replica has arrived: its quest stages
      * (`quest_spawn_phase`) allow it, and (3.3.5a) it shares one of the spawn's phases.
      */
-    bool questSpawnVisible(const Player viewer, ulong guid) const
+    bool questSpawnVisible(const PlayerState viewer, ulong guid) const
     {
         if (spawnPhaseMasks.length && !(spawnPhases(guid) & viewer.phaseMask))
             return false;
@@ -1247,7 +1247,7 @@ final class Map : MotionWorld
     }
 
     /// The hunter and party see their own traps. Other players can detect one with the trap-specific aura modifiers.
-    bool seesTrap(const Player viewer, ulong guid, Position at) const
+    bool seesTrap(const PlayerState viewer, ulong guid, Position at) const
     {
         import dmangos.world.combat : Fighter, detects;
         import dmangos.world.character.player : PlayerFlags;
@@ -3300,7 +3300,7 @@ private:
         replicator.create(peer, id, e.cell, guid, state, ownershipOf(slot));
     }
 
-    /// A local player's ownership generation (`Player.ownership`) for its replicas; 0 for anything else.
+    /// A local player's ownership generation (`PlayerState.ownership`) for its replicas; 0 for anything else.
     private ulong ownershipOf(uint slot)
     {
         auto player = at(slot).player;
@@ -3836,7 +3836,7 @@ version (unittest)
     /// A player that records what it is sent.
     private final class Watcher : Inhabitant
     {
-        Player player;
+        PlayerState player;
         Opcode[] received;
 
         this(uint guid, Position position)
@@ -3852,10 +3852,10 @@ version (unittest)
             KnownAbilities abilities;
             new CharacterBuilder(world, client, CreationSettings.init, () => 1u).loadAbilities(c.race, c.classId,
                 c.level, AccountLevel.player, null, null, abilities);
-            player = new Player(c, abilities, world, client, testItemGuids());
+            player = new PlayerState(c, abilities, world, client, testItemGuids());
         }
 
-        @property const(Player) state() const
+        @property const(PlayerState) state() const
         {
             return player;
         }

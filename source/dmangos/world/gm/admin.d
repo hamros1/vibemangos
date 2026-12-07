@@ -1554,7 +1554,7 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets : ClientGuid;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
 
@@ -1569,7 +1569,7 @@ unittest
     gm.read();
     anduin.read();
     gm.write(Opcode.CMSG_SET_SELECTION, ClientGuid(anduin.session.state.guid));
-    const me = cast(Player) anduin.session.state;
+    const me = cast(PlayerState) anduin.session.state;
 
     gm.say(".character setstanding 72 1000");
     assert(systemMessages(gm.read()) == [ChatColor.sky ~ "Setting standing of 72 to 1000 on Anduin.|r"]);
@@ -1593,7 +1593,7 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets : ClientGuid;
-    import dmangos.world.character.player : Player;
+    import dmangos.world.character.player : PlayerState;
     import dmangos.world.character.playercreate : NewCharacter;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.tests.testclient;
@@ -1611,7 +1611,7 @@ unittest
     auto anduin = loggedIn(context, db, 8, "Anduin", Position(-8948, -132, 83.53f));
     gm.read();
     anduin.read();
-    auto victim = cast(Player) anduin.session.state;
+    auto victim = cast(PlayerState) anduin.session.state;
 
     gm.say(".admin castall 7");
     assert(systemMessages(gm.read()) == [ChatColor.softRed ~ "No spellid specified.|r"], "one figure is too short");
@@ -1621,7 +1621,7 @@ unittest
     assert(systemMessages(gm.read()) == [ChatColor.softRed ~ "Learn spell specified.|r"]);
     gm.say(".admin castall 95900");
     assert(systemMessages(gm.read()).canFind(ChatColor.sky ~ "Casted spell 95900 on all players!|r"));
-    assert(victim.auras.find(blessing) !is null && (cast(Player) gm.session.state).auras.find(blessing) !is null);
+    assert(victim.auras.find(blessing) !is null && (cast(PlayerState) gm.session.state).auras.find(blessing) !is null);
 
     // No weapon: unarmed (162), from 1 a step.
     gm.write(Opcode.CMSG_SET_SELECTION, ClientGuid(victim.guid));

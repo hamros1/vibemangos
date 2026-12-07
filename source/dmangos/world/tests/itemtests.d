@@ -17,7 +17,7 @@ import dmangos.world.character.loot : lootRow;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.session.opcodes;
 import dmangos.world.session.packets : ClientGuid, ClientItemPos;
-import dmangos.world.character.player : Player;
+import dmangos.world.character.player : PlayerState;
 import dmangos.world.spells.casting : SpellCastResult, SpellTargets, TargetFlags;
 import dmangos.world.spells.spellhandlers : testSpell;
 import dmangos.world.spells.ids : DamageClass;
@@ -50,7 +50,7 @@ private ubyte[] castAt(uint spell, SpellTargets targets)
 }
 
 /// The bag and slot of the first item of `entry` in the backpack.
-private ubyte backpackSlotOf(Player me, uint entry)
+private ubyte backpackSlotOf(PlayerState me, uint entry)
 {
     foreach (ubyte s; 23 .. 39)
         if (const item = me.inventory[inventorySlotBag0, s])
@@ -79,7 +79,7 @@ unittest
         casting.totems = [itemSword, 0];
     }
     auto smithy = loggedIn(context, db, 7, "Smithy", Position(-8949.95f, -132.49f, 83.53f));
-    auto me = cast(Player) smithy.session.state;
+    auto me = cast(PlayerState) smithy.session.state;
     me.spells ~= smith;
     smithy.read();
     const self = SpellTargets(TargetFlags.self, 0);
@@ -130,7 +130,7 @@ unittest
     context.worldData.loot.disenchant.add(dust, lootRow(itemJerky, 100, 0, 2, 2, 0)); // two "dusts"
 
     auto enchanter = loggedIn(context, db, 7, "Enchanter", Position(-8949.95f, -132.49f, 83.53f));
-    auto me = cast(Player) enchanter.session.state;
+    auto me = cast(PlayerState) enchanter.session.state;
     me.spells ~= disenchant;
     enchanter.session.character.storeLoot(itemSword, 1, 0, No.sendError);
     enchanter.session.character.storeLoot(itemShirt, 1, 0, No.sendError);
@@ -197,7 +197,7 @@ unittest
 
     auto rogue = loggedIn(context, db, 7, "Rogue", Position(-8949.95f, -132.49f, 83.53f), AccountLevel.player,
         raceHuman, 0, 60);
-    auto me = cast(Player) rogue.session.state;
+    auto me = cast(PlayerState) rogue.session.state;
     me.spells ~= pickLock;
     rogue.session.character.storeLoot(itemJerky, 1, 0, No.sendError);
     rogue.read();
@@ -268,7 +268,7 @@ unittest
     const at = Position(-8950, -132, 83.53f);
     auto client = loggedIn(source, db, 7, "Anduin", at);
     client.session.character.storeLoot(itemJerky, 1, 0, No.sendError);
-    auto player = cast(Player) client.session.state;
+    auto player = cast(PlayerState) client.session.state;
     auto item = player.inventory[inventorySlotBag0, backpackSlotOf(player, itemJerky)];
     const guid = item.fullGuid;
     db.loadable[7].items = [db.itemRows[item.guid]]; // the fixture records inventory writes separately from login data
@@ -287,7 +287,7 @@ unittest
     assert(cast(int) item.values.get!ITEM_FIELD_SPELL_CHARGES(0) == 2);
     relay.remote.update(50.msecs);
     const healed = target.values.health;
-    auto moved = (cast(Player) relay.remote.state).inventory.byGuid(guid);
+    auto moved = (cast(PlayerState) relay.remote.state).inventory.byGuid(guid);
     assert(moved !is null, "the item should arrive in the character's inventory");
     uint extra;
     const packets = client.read();
@@ -332,7 +332,7 @@ unittest
     }
 
     auto user = loggedIn(context, db, 7, "User", Position(-8949.95f, -132.49f, 83.53f));
-    auto me = cast(Player) user.session.state;
+    auto me = cast(PlayerState) user.session.state;
     user.session.character.storeLoot(gun, 1, 0, No.sendError);
     user.session.character.storeLoot(itemJerky, 3, 0, No.sendError);
     user.read();
@@ -378,7 +378,7 @@ unittest
         details.spells[0].trigger = 0;
     }
     auto wearer = loggedIn(context, db, 7, "Wearer", Position(-8949.95f, -132.49f, 83.53f));
-    auto me = cast(Player) wearer.session.state;
+    auto me = cast(PlayerState) wearer.session.state;
     if (me.inventory.equipped(3) !is null) // the starting shirt off first
         me.inventory.destroy(inventorySlotBag0, 3);
     wearer.session.character.storeLoot(itemShirt, 1, 0, No.sendError);
@@ -444,7 +444,7 @@ unittest
     potion(1322, 7396, 4, 0, -1, 1153, 120_000);            // Fishliver Oil
 
     auto user = loggedIn(context, db, 7, "Drinker", Position(-8949.95f, -132.49f, 83.53f));
-    auto me = cast(Player) user.session.state;
+    auto me = cast(PlayerState) user.session.state;
     foreach (entry; [13446, 2459, 5512, 1322])
         user.session.character.storeLoot(entry, 2, 0, No.sendError);
     user.read();
@@ -473,7 +473,7 @@ unittest
     context.clock = () => now;
     context.worldData.items.edit(itemSword).duration = 3;
     auto carrier = loggedIn(context, db, 7, "Carrier", Position(-8949.95f, -132.49f, 83.53f));
-    auto me = cast(Player) carrier.session.state;
+    auto me = cast(PlayerState) carrier.session.state;
     carrier.session.character.storeLoot(itemSword, 1, 0, No.sendError);
     carrier.read();
     auto sword = me.inventory[inventorySlotBag0, backpackSlotOf(me, itemSword)];

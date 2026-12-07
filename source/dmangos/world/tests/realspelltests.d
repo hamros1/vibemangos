@@ -22,7 +22,7 @@ import dmangos.world.core.context : WorldContext;
 import dmangos.world.data.database : MemoryWorldDatabase;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.session.opcodes : Opcode;
-import dmangos.world.character.player : CharacterData, Player;
+import dmangos.world.character.player : CharacterData, PlayerState;
 import dmangos.world.spells.casting : SpellCastResult, SpellTargets, TargetFlags;
 import dmangos.world.tests.testclient;
 import dmangos.world.tests.testdata : raceHuman, raceOrc;
@@ -100,7 +100,7 @@ struct RealWorld
         context.clock = () => *clock;
         auto client = loggedIn(context, db, guid, name, Position(-8835, 615, 93), AccountLevel.player, race, 0,
             level, (ref CharacterData c) { c.classId = classId; });
-        auto me = cast(Player) client.session.state;
+        auto me = cast(PlayerState) client.session.state;
         {
             import dmangos.world.objects.updatefields : UNIT_FIELD_MAXPOWER1, UNIT_FIELD_POWER1;
 
@@ -119,7 +119,7 @@ struct RealWorld
     {
         import dmangos.world.creatures.creature : TempSpawnType;
 
-        auto me = cast(Player) who.session.state;
+        auto me = cast(PlayerState) who.session.state;
         auto at = me.position;
         at.x += 2;
         auto creature = context.summonCreature(context.map(0), entry, at, TempSpawnType.manual, 0, 0);
@@ -232,7 +232,7 @@ unittest
     auto raider = w.character(112, "Raider", classMageId, 60, []);
     foreach (client; [tank, raider])
     {
-        auto player = cast(Player) client.session.state;
+        auto player = cast(PlayerState) client.session.state;
         player.values.setMaxHealth(100_000);
         player.values.setHealth(100_000);
     }
@@ -381,7 +381,7 @@ unittest
         auto from = source.context.map(0), to = owner.context.map(0);
         auto caster = source.context.summonCreature(from, 1835, origin, TempSpawnType.manual, 0, 0);
         auto target = loggedIn(owner.context, owner.db, 116, "Remotevictim", at, AccountLevel.player, raceHuman, 0, 38);
-        auto player = cast(Player) target.session.state;
+        auto player = cast(PlayerState) target.session.state;
         from.replicaCreated(2, targetCell, player.guid, encodePlayerState(player, 0));
         to.replicaCreated(1, originCell, caster.guid, encodeState(caster, 0));
         caster.ai.setScript(null, source.context.worldData.eventAi);
@@ -467,7 +467,7 @@ unittest
     enum uint thermometer = 12472, targetEntry = 10541;
     client.session.character.storeLoot(thermometer, 1, 0, No.sendError);
     client.read();
-    auto player = cast(Player) client.session.state;
+    auto player = cast(PlayerState) client.session.state;
     auto item = player.inventory[inventorySlotBag0, backpackSlot(player, thermometer)];
     assert(item !is null);
     source.db.loadable[7].items = [source.db.itemRows[item.guid]];
@@ -509,7 +509,7 @@ unittest
     auto relay = new TestPlayerRelay(source.context, owner.context);
     enum uint rain = 5740;
     auto client = source.character(7, "Anduin", 9, 30, [rain]);
-    auto caster = cast(Player) client.session.state;
+    auto caster = cast(PlayerState) client.session.state;
     const origin = caster.position, at = Position(origin.x + 3, origin.y, origin.z);
     auto from = source.context.map(0), to = owner.context.map(0);
     auto target = owner.context.summonCreature(to, 6, at, TempSpawnType.manual, 0, 0);
@@ -603,7 +603,7 @@ unittest
     const nearest = nearestNamedCreature(from, player.position, range, entries, 0, true);
     assert(nearest.replica !is null && nearest.combatGuid == targetGuid && nearest.replica.owner == 2,
         "the caster must see the remote structure");
-    auto item = player.inventory[inventorySlotBag0, backpackSlot(cast(Player) player, compound)];
+    auto item = player.inventory[inventorySlotBag0, backpackSlot(cast(PlayerState) player, compound)];
     assert(item !is null);
     database.loadable[7].items = [database.itemRows[item.guid]];
     ByteWriter use;
@@ -977,7 +977,7 @@ unittest
     auto relay = new TestPlayerRelay(source.context, owner.context);
     enum uint conjure = 5504, water = 5350, level = 30;
     auto client = source.character(7, "Jaina", classMageId, level, [conjure]);
-    auto player = cast(Player) client.session.state;
+    auto player = cast(PlayerState) client.session.state;
     source.db.loadable[7].power[0] = player.values.mana;
     auto from = source.context.map(0), to = owner.context.map(0);
     const at = player.position;
@@ -993,7 +993,7 @@ unittest
     assert(ms > 500 && player.inventory.count(water) == 0);
     client.session.update(500.msecs);
     assert(client.session.character.actAtReplica(nearby.guid, ArrivalAction.init));
-    auto moved = cast(Player) relay.remote.state;
+    auto moved = cast(PlayerState) relay.remote.state;
     relay.remote.update((ms - 501).msecs);
     assert(moved.inventory.count(water) == 0);
     relay.remote.update(1.msecs);
@@ -1721,7 +1721,7 @@ unittest
         source.context.clock = () => source.now;
         auto from = source.context.map(0), to = owner.context.map(0), destination = successor.context.map(0);
         auto hero = loggedIn(source.context, source.db, 112, "Keepsake", origin, AccountLevel.player, raceHuman, 0, 60);
-        auto player = cast(Player) hero.session.state;
+        auto player = cast(PlayerState) hero.session.state;
         hero.session.character.storeLoot(keepsake, 1, 0, No.sendError);
         auto boss = owner.context.summonCreature(to, ras, at, TempSpawnType.manual, 0, 0);
         assert(boss !is null);
@@ -2190,7 +2190,7 @@ unittest
 }
 
 /// The first backpack slot holding item `entry`.
-private ubyte backpackSlot(Player me, uint entry)
+private ubyte backpackSlot(PlayerState me, uint entry)
 {
     import dmangos.world.core.defines : inventorySlotBag0;
 
@@ -2216,7 +2216,7 @@ unittest
     auto w = RealWorld.make();
     enum uint majorHealing = 13446, swiftness = 2459, speed = 2379;
     auto hero = w.character(3, "Drinker", classWarriorId, 60, []);
-    auto me = cast(Player) hero.session.state;
+    auto me = cast(PlayerState) hero.session.state;
     hero.session.character.storeLoot(majorHealing, 1, 0, No.sendError);
     hero.session.character.storeLoot(swiftness, 1, 0, No.sendError);
     me.values.setHealth(1u); // hurt: the potion has something to heal
@@ -2254,7 +2254,7 @@ unittest
     auto w = RealWorld.make();
     enum uint pickLock = 1804, junkbox = 16885, lockpicking = 633;
     auto rogue = w.character(4, "Picker", classRogueId, 60, [pickLock]);
-    auto me = cast(Player) rogue.session.state;
+    auto me = cast(PlayerState) rogue.session.state;
     rogue.session.character.storeLoot(junkbox, 1, 0, No.sendError);
     rogue.session.character.storeLoot(5060, 1, 0, No.sendError); // Thieves' Tools, its Totem1
     rogue.read();

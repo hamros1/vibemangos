@@ -38,7 +38,7 @@ mixin template CharacterScreenHandlers()
     import dmangos.world.objects : lowGuid;
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets;
-    import dmangos.world.character.player : HomeBind, Player;
+    import dmangos.world.character.player : HomeBind, PlayerState;
     import dmangos.world.character.playercreate : CharacterBuilder, CreateRequest, KnownAbilities, NewCharacter,
         validateAppearance;
     import dmangos.world.data.worlddata : toLowerName;
@@ -396,7 +396,7 @@ mixin template CharacterLogin()
     import dmangos.world.session.charscreen : gameTimeBits, motdLines;
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets;
-    import dmangos.world.character.player : CharacterData, Player;
+    import dmangos.world.character.player : CharacterData, PlayerState;
     import dmangos.world.character.playercreate : CharacterBuilder, KnownAbilities;
     import dmangos.world.session : GatewayRecoveryCheckpoints;
 
@@ -493,14 +493,14 @@ mixin template CharacterLogin()
      * XP, with what the time offline earned if `offlineRest` (not for a player arriving from another
      * node, which was never offline).
      */
-    Player makePlayer(ref CharacterData character, bool offlineRest)
+    PlayerState makePlayer(ref CharacterData character, bool offlineRest)
     {
         KnownAbilities abilities;
         auto builder = new CharacterBuilder(env.worldData, env.clientData, context.creationSettings,
             &ids.nextItemGuid);
         builder.loadAbilities(character.race, character.classId, character.level, security, character.skills,
             character.spells, abilities);
-        auto made = new Player(character, abilities, env.worldData, env.clientData, &ids.nextItemGuid,
+        auto made = new PlayerState(character, abilities, env.worldData, env.clientData, &ids.nextItemGuid,
             ids.playerGuid(character.guid));
         made.ownership = cast(ulong) env.unixTime << 20; // a later login: later (a handoff raises it from there)
         if (allowsStaff("staff.support"))

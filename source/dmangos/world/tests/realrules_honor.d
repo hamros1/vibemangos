@@ -9,7 +9,7 @@ version (unittest):
 
 import dmangos.world.character : Character;
 import dmangos.world.creatures.creature : Creature, TempSpawnType;
-import dmangos.world.character.player : Player;
+import dmangos.world.character.player : PlayerState;
 import dmangos.world.tests.realspelltests : classWarriorId, haveRealData, RealWorld;
 import dmangos.world.tests.testclient;
 import dmangos.world.tests.testdata : raceOrc;
@@ -18,7 +18,7 @@ import dmangos.world.objects.updatefields;
 /// `entry` spawned two yards east of `who`.
 private Creature spawnNear(ref RealWorld w, ref TestClient who, uint entry)
 {
-    auto me = cast(Player) who.session.state;
+    auto me = cast(PlayerState) who.session.state;
     auto at = me.position;
     at.x += 2;
     auto creature = w.context.summonCreature(w.context.map(0), entry, at, TempSpawnType.manual, 0, 0);
@@ -78,7 +78,7 @@ unittest
     enum uint bootyBay = 21;
     auto w = RealWorld.make();
     auto orc = w.character(203, "Pirate", classWarriorId, 60, [], raceOrc);
-    auto me = cast(Player) orc.session.state;
+    auto me = cast(PlayerState) orc.session.state;
     const before = me.reputation.standingWith(bootyBay);
     orc.session.character.looting.rewardAtKill(spawnNear(w, orc, 2548));
     assert(me.reputation.standingWith(bootyBay) - before == 5);
@@ -102,7 +102,7 @@ unittest
     first.write(Opcode.CMSG_GROUP_INVITE, ClientGroupName("mate"));
     second.write(Opcode.CMSG_GROUP_ACCEPT, null);
     assert(w.context.groups.of(204) !is null && w.context.groups.of(204) is w.context.groups.of(205));
-    auto a = cast(Player) first.session.state, b = cast(Player) second.session.state;
+    auto a = cast(PlayerState) first.session.state, b = cast(PlayerState) second.session.state;
     const beforeA = a.reputation.standingWith(bootyBay), beforeB = b.reputation.standingWith(bootyBay);
     first.session.character.looting.rewardAtKill(spawnNear(w, first, 2548));
     assert(a.reputation.standingWith(bootyBay) - beforeA == 25);
