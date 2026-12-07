@@ -136,6 +136,7 @@ import dmangos.world.instances.dungeons : Dungeons;
 import dmangos.world.instances.participant : BattlegroundParticipant;
 import dmangos.world.objects.ships : Ships;
 import dmangos.world.social.arenahandlers : ArenaTeaming;
+import dmangos.world.social.arenarosters : ArenaRosters;
 import dmangos.world.social.group : Groups;
 import dmangos.world.social.grouprelay : GroupRelay;
 import dmangos.world.social.guildbank : GuildBanking;
@@ -399,7 +400,7 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant
         guild = new Guilding(this, cluster, context, env, ids, players);
         guildBank = new GuildBanking(env, guild, this);
         arenaTeams = new ArenaTeaming(env, guild, cluster, ids, players,
-            this);
+            new ArenaRosters(context, env, ids, players, cluster), this);
         guild.arena = arenaTeams;
         bags = new Bags(this, cluster, context, env, honor, guildBank);
         physicalClasses = new PhysicalClasses(this, env);

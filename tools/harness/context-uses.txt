@@ -55,6 +55,7 @@ world/session/charscreen.d 11 creationSettings databaseStalled deleteOptions ent
 world/session/inworld.d 10 channelCommand databaseStalled draining enterWorldMigrated incarnation instanceState leaveWorld leaveWorldForMigration playerRelay writer
 world/session/package.d 10 battlegrounds cluster config onlinePlayer playerRelay relayDisconnect relayToHome relayToOwner remotePlayer sessions
 world/session/scripthost.d 2 respawnObjectsNear summonCreature
+world/social/arenarosters.d 2 guildWriter guilds
 world/social/channelservice.d 4 cluster nodeId onlinePlayer remotePlayer
 world/social/chathandlers.d 2 channelCommand remotePlayers
 world/social/grouphandlers.d 4 battlegroup cluster deliverTo groupCommand

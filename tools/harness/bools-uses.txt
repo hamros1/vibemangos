@@ -178,7 +178,7 @@ world/session/charscreen.d 10
 world/session/inworld.d 12
 world/session/package.d 2
 world/session/scripthost.d 1
-world/social/arenahandlers.d 3
+world/social/arenahandlers.d 2
 world/social/auctionhandlers.d 1
 world/social/channelservice.d 2
 world/social/chathandlers.d 3

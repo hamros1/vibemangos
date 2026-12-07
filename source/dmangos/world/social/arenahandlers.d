@@ -16,7 +16,7 @@ import dmangos.clientversion : isTbc;
 import dmangos.world.core.context : WorldContext;
 import dmangos.world.core.names : isValidGuildName;
 import dmangos.world.gm.call : GmCall;
-import std.typecons : Flag;
+import dmangos.world.social.arenarosters : ArenaRosters;
 
 /// See the module documentation.
 final class ArenaTeaming
@@ -40,6 +40,7 @@ final class ArenaTeaming
     private ClusterHooks cluster;
     private IdSource ids;
     private PlayerDirectory players;
+    private ArenaRosters rosters;
     private imported!"dmangos.world.character".Character me; // its player and map read at use: both change
 
     private uint invited;   // the team that invited this player
@@ -47,8 +48,9 @@ final class ArenaTeaming
 
     ///
     this(WorldEnvironment env, Guilding guild, ClusterHooks cluster, IdSource ids, PlayerDirectory players,
-        imported!"dmangos.world.character".Character me)
+        ArenaRosters rosters, imported!"dmangos.world.character".Character me)
     {
+        this.rosters = rosters;
         this.env = env;
         this.guild = guild;
         this.cluster = cluster;
@@ -74,7 +76,7 @@ final class ArenaTeaming
 
     private ArenaTeams teams()
     {
-        return guild.mirror.arenaTeams;
+        return rosters.teams;
     }
 
     private void result(ArenaTeamCommand command, string team, string name, ArenaTeamError error)
@@ -119,25 +121,15 @@ final class ArenaTeaming
         }
     }
 
-    /// `packet` to player `guid`, here or on its node, once the change is committed.
-    private void tell(uint guid, const Packet packet)
-    {
-        const full = ids.playerGuid(guid);
-        guild.afterChange(() {
-            if (auto here = players.onlinePlayer(full))
-                here.deliver(packet);
-            else if (auto remote = players.remotePlayer(full))
-                if (cluster.deliverRemote !is null)
-                    cluster.deliverRemote(remote.node, full, cast(ushort) packet.opcode, packet.body_);
-        });
-    }
-
-    /// An event to every member of `team`.
     private void event(ArenaTeam team, ArenaTeamEvent ev, const(string)[] strings, ulong guid = 0)
     {
-        const packet = arenaTeamEvent(ev, strings, guid);
-        foreach (ref m; team.members)
-            tell(m.guid, packet);
+        rosters.event(team, ev, strings, guid);
+    }
+
+    // Player `low` joins `team` (this player under its name and class in the world, not its saved ones).
+    private bool addMember(ArenaTeam team, uint low)
+    {
+        return low == self ? rosters.addMember(team, low, player.name, player.classId) : rosters.addMember(team, low);
     }
 
     // -----------------------------------------------------------------------
@@ -300,112 +292,6 @@ final class ArenaTeaming
         return true;
     }
 
-    /// Member `low` out of `team`; the captain's leaving disbands it.
-    package(dmangos.world) void gmRemove(ArenaTeam team, uint low)
-    {
-        if (low == team.captain)
-            return disband(team, player.name);
-        removeMember(team, low);
-    }
-
-    /// `team` disbanded.
-    package(dmangos.world) void gmDisband(ArenaTeam team)
-    {
-        disband(team, player.name);
-    }
-
-    /// Member `low` made `team`'s captain.
-    package(dmangos.world) void gmSetCaptain(ArenaTeam team, uint low)
-    {
-        auto m = team.member(low);
-        if (m is null)
-            return;
-        const old = team.member(team.captain);
-        team.captain = low;
-        env.worldDatabase.saveArenaTeam(team.record);
-        guild.arenaTeamChanged(team.id);
-        event(team, ArenaTeamEvent.leaderChanged, [old is null ? "" : old.name, m.name, team.name]);
-    }
-
-    /// `team` renamed to `name` (free: told if not).
-    package(dmangos.world) bool gmRename(ArenaTeam team, string name)
-    {
-        if (nameTaken(name) || !validName(name))
-            return false;
-        teams.remove(team.id);
-        team.name = name;
-        teams.put(team);
-        env.worldDatabase.saveArenaTeam(team.record);
-        guild.arenaTeamChanged(team.id);
-        return true;
-    }
-
-    /// `team`'s rating set (its members' kept), its rank among its size worked out again.
-    package(dmangos.world) void gmSetRating(ArenaTeam team, uint rating, Flag!"members" members)
-    {
-        team.rating = rating;
-        team.rank = teams.rankOf(team.type, rating);
-        env.worldDatabase.saveArenaTeam(team.record);
-        if (members)
-            foreach (ref m; team.members)
-            {
-                m.personalRating = rating;
-                env.worldDatabase.saveArenaTeamMember(team.id, m);
-            }
-        guild.arenaTeamChanged(team.id);
-    }
-
-    /// Player `low` (here or not) joins `team`, rated as a new member; its charters and signatures of that size go.
-    private bool addMember(ArenaTeam team, uint low)
-    {
-        if (team.full || teams.of(low, team.slot) !is null)
-            return false;
-        ArenaTeamMemberRecord m;
-        m.guid = low;
-        m.personalRating = arenaStartRating;
-        const info = env.worldDatabase.nameInfo(low);
-        if (!info.isNull)
-        {
-            m.name = info.get.name;
-            m.classId = info.get.classId;
-        }
-        if (low == self)
-        {
-            m.name = player.name;
-            m.classId = player.classId;
-        }
-        team.members ~= m;
-        teams.memberJoined(team, low);
-        env.worldDatabase.saveArenaTeamMember(team.id, m);
-        env.worldDatabase.deletePetitionsOf(low, team.type);
-        guild.arenaTeamChanged(team.id);
-        return true;
-    }
-
-    /// Member `low` leaves `team` (told so, its fields cleared).
-    private void removeMember(ArenaTeam team, uint low)
-    {
-        import std.algorithm.iteration : filter;
-        import std.array : array;
-
-        tell(low, arenaTeamCommandResult(ArenaTeamCommand.quit, team.name, "", ArenaTeamError.none));
-        team.members = team.members.filter!(m => m.guid != low).array;
-        teams.memberLeft(team, low);
-        env.worldDatabase.deleteArenaTeamMember(team.id, low);
-        guild.arenaTeamChanged(team.id);
-    }
-
-    /// Disbands `team`, `by` its captain (told to all).
-    private void disband(ArenaTeam team, string by)
-    {
-        event(team, ArenaTeamEvent.disbanded, [by, team.name]);
-        foreach (m; team.members.dup)
-            removeMember(team, m.guid);
-        teams.remove(team.id);
-        env.worldDatabase.deleteArenaTeam(team.id);
-        guild.arenaTeamChanged(team.id);
-    }
-
     // -----------------------------------------------------------------------
     // Queries
     // -----------------------------------------------------------------------
@@ -563,24 +449,10 @@ final class ArenaTeaming
 
     /// Ask the queue host before changing a roster. A remote reply opens a fresh guild transaction and rechecks the
     /// roster and permissions with the current team.
-    package(dmangos.world) void changeRoster(uint id, void delegate(ArenaTeam team, bool queued) change)
+    private void changeRoster(uint id, void delegate(ArenaTeam team, bool queued) change)
     {
-        if (teams.find(id) is null)
-            return;
         const guid = player.guid;
-        void apply(bool queued)
-        {
-            if (players.onlinePlayer(guid) !is me)
-                return;
-            guild.commitChange({
-                if (auto t = teams.find(id))
-                    change(t, queued);
-            });
-        }
-        if (auto check = cluster.arenaTeamQueued)
-            check(id, &apply);
-        else
-            apply(false);
+        rosters.changeRoster(id, change, () => players.onlinePlayer(guid) is me);
     }
 
     private void rosterLocked()
@@ -601,9 +473,9 @@ final class ArenaTeaming
             {
                 if (t.members.length > 1)
                     return result(ArenaTeamCommand.quit, "", "", ArenaTeamError.leaderLeaveS);
-                return disband(t, player.name);
+                return rosters.disband(t, player.name);
             }
-            removeMember(t, self);
+            rosters.removeMember(t, self);
             event(t, ArenaTeamEvent.left, [player.name, t.name], player.guid);
         });
     }
@@ -623,7 +495,7 @@ final class ArenaTeaming
             if (m.guid == t.captain)
                 return result(ArenaTeamCommand.quit, "", "", ArenaTeamError.leaderLeaveS);
             const name = m.name;
-            removeMember(t, m.guid);
+            rosters.removeMember(t, m.guid);
             event(t, ArenaTeamEvent.removed, [name, t.name, player.name]);
         });
     }
@@ -637,7 +509,7 @@ final class ArenaTeaming
                 return;
             if (queued)
                 return rosterLocked();
-            disband(t, player.name);
+            rosters.disband(t, player.name);
         });
     }
 
@@ -658,7 +530,7 @@ final class ArenaTeaming
         const name = m.name;
         t.captain = m.guid;
         env.worldDatabase.saveArenaTeam(t.record);
-        guild.arenaTeamChanged(t.id);
+        rosters.changed(t.id);
         event(t, ArenaTeamEvent.leaderChanged, [player.name, name, t.name]);
     }
 }
@@ -790,10 +662,11 @@ private void checkQueuedRoster(WorldContext world, ArenaTeam team,
     expectLocked(jaina);
 
     auto gm = new GmCall(jaina.session.character);
-    handleArenaRemoveMemberCommand(gm, team.name, Rest("Varian"));
+    auto rosters = new ArenaRosters(world, world, world, world, world.cluster);
+    handleArenaRemoveMemberCommand(gm, rosters, team.name, Rest("Varian"));
     completeQuery();
     assert(bodyOf(jaina.read(), Opcode.SMSG_MESSAGECHAT).length);
-    handleArenaDisbandCommand(gm, Rest(team.name));
+    handleArenaDisbandCommand(gm, rosters, Rest(team.name));
     completeQuery();
     assert(bodyOf(jaina.read(), Opcode.SMSG_MESSAGECHAT).length);
     assert(team.members.length == 3 && world.database.loadArenaTeam(team.id).get.members.length == 3);

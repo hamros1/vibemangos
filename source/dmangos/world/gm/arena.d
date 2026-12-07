@@ -13,58 +13,48 @@ import dmangos.world.gm.call;
 
 import std.format : format;
 
-import dmangos.world.character : Character;
 import dmangos.world.gm.commands;
-import dmangos.world.social.arenateam : ArenaTeam, ArenaTeams, arenaStartRating, isArenaType;
+import dmangos.world.social.arenateam : ArenaTeam, arenaStartRating, isArenaType;
+import dmangos.world.social.arenarosters : ArenaRosters;
 import dmangos.world.social.arenaresults : distributeArenaPoints;
 import dmangos.world.core.context : WorldContext;
 import dmangos.cluster.services : ServiceHost;
 import std.typecons : No, Yes;
 
-/// The teams as this node holds them now (inside a change: the change's).
-private ArenaTeams teams(Character gm)
-{
-    return gm.guild.mirror.arenaTeams;
-}
-
 /// The team named by `text`: its id or its name (any case); null after saying none is.
-private ArenaTeam teamOf(Character gm, string text)
+private ArenaTeam teamOf(GmCall gm, ArenaRosters rosters, string text)
 {
-    import std.conv : ConvException, to;
-
-    ArenaTeam team;
-    try
-        team = gm.teams.find(text.to!uint);
-    catch (ConvException)
-        team = gm.teams.named(text);
+    auto team = rosters.named(text);
     if (team is null)
-        gm.redSystemMessage(format!"No arena team %s."(text));
+        gm.fail(format!"No arena team %s."(text));
     return team;
 }
 
 /// `change` on team `text` as a guild change; false if there is no such team.
-private bool changeTeam(GmCall gm, string text, scope void delegate(ArenaTeam) change)
+private bool changeTeam(GmCall gm, ArenaRosters rosters, string text, scope void delegate(ArenaTeam) change)
 {
-    if (gm.self.teamOf(text) is null)
+    if (gm.teamOf(rosters, text) is null)
         return true;
-    gm.self.guild.commitChange({
-        auto team = gm.self.teamOf(text);
-        if (team !is null)
+    rosters.commit({
+        if (auto team = rosters.named(text))
             change(team);
     });
     return true;
 }
 
 /// Roster removals must also respect the rated queue when made through a GM command.
-private bool changeRoster(Character gm, string text, void delegate(ArenaTeam) change)
+private bool changeRoster(GmCall gm, ArenaRosters rosters, string text, void delegate(ArenaTeam) change)
 {
-    if (auto team = gm.teamOf(text))
-        gm.arenaTeams.changeRoster(team.id, (ArenaTeam current, bool queued) {
+    if (auto team = gm.teamOf(rosters, text))
+    {
+        const guid = gm.guid;
+        rosters.changeRoster(team.id, (ArenaTeam current, bool queued) {
             if (queued)
-                gm.redSystemMessage("That arena team is queued.");
+                gm.fail("That arena team is queued.");
             else
                 change(current);
-        });
+        }, () => gm.isSelf(gm.onlinePlayer(guid)));
+    }
     return true;
 }
 
@@ -146,10 +136,10 @@ Result handleArenaCreateTeamCommand(GmCall gm, uint size, Rest name)
 
 /// `.arena addmember <team>`: the selected player (or oneself) joins the team, without an invitation.
 @needs(Target.player)
-Result handleArenaAddMemberCommand(GmCall gm, Rest team)
+Result handleArenaAddMemberCommand(GmCall gm, ArenaRosters rosters, Rest team)
 {
     auto target = gm.target;
-    return (gm.changeTeam(team, (ArenaTeam t) {
+    return (gm.changeTeam(rosters, team, (ArenaTeam t) {
         if (target.arenaTeams.gmJoin(t))
             gm.ok(format!"%s joined %s."(target.state.name, t.name));
         else
@@ -158,12 +148,12 @@ Result handleArenaAddMemberCommand(GmCall gm, Rest team)
 }
 
 /// `.arena removemember <team> <player>`: a member out (the captain: the team disbanded).
-Result handleArenaRemoveMemberCommand(GmCall gm, string team, Rest player)
+Result handleArenaRemoveMemberCommand(GmCall gm, ArenaRosters rosters, string team, Rest player)
 {
-    return (gm.self.changeRoster(team, (ArenaTeam t) {
+    return (gm.changeRoster(rosters, team, (ArenaTeam t) {
         if (auto m = t.memberNamed(player))
         {
-            gm.self.arenaTeams.gmRemove(t, m.guid);
+            rosters.remove(t, m.guid, gm.name);
             gm.ok(format!"%s removed from %s."(player, t.name));
         }
         else
@@ -172,12 +162,12 @@ Result handleArenaRemoveMemberCommand(GmCall gm, string team, Rest player)
 }
 
 /// `.arena setteamleader <team> <player>`: a member made captain.
-Result handleArenaSetTeamLeaderCommand(GmCall gm, string team, Rest player)
+Result handleArenaSetTeamLeaderCommand(GmCall gm, ArenaRosters rosters, string team, Rest player)
 {
-    return (gm.changeTeam(team, (ArenaTeam t) {
+    return (gm.changeTeam(rosters, team, (ArenaTeam t) {
         if (auto m = t.memberNamed(player))
         {
-            gm.self.arenaTeams.gmSetCaptain(t, m.guid);
+            rosters.setCaptain(t, m.guid);
             gm.ok(format!"%s is the captain of %s."(m.name, t.name));
         }
         else
@@ -186,48 +176,50 @@ Result handleArenaSetTeamLeaderCommand(GmCall gm, string team, Rest player)
 }
 
 /// `.arena rename <team> <name>`
-Result handleArenaRenameCommand(GmCall gm, string team, Rest name)
+Result handleArenaRenameCommand(GmCall gm, ArenaRosters rosters, string team, Rest name)
 {
     if (name.length == 0)
         return Result.syntax;
-    return (gm.changeTeam(team, (ArenaTeam t) {
+    return (gm.changeTeam(rosters, team, (ArenaTeam t) {
         const old = t.name;
-        if (gm.self.arenaTeams.gmRename(t, name))
+        if (rosters.rename(t, name))
             gm.ok(format!"%s is called %s now."(old, name));
+        else
+            gm.fail(format!"%s is taken, or will not do as a name."(name));
     })) ? Result.done : Result.syntax;
 }
 
 /// `.arena disband <team>`
-Result handleArenaDisbandCommand(GmCall gm, Rest team)
+Result handleArenaDisbandCommand(GmCall gm, ArenaRosters rosters, Rest team)
 {
-    return (gm.self.changeRoster(team, (ArenaTeam t) {
+    return (gm.changeRoster(rosters, team, (ArenaTeam t) {
         gm.log(format!"disbanded arena team %s '%s'"(t.id, t.name));
         gm.ok(format!"%s disbanded."(t.name));
-        gm.self.arenaTeams.gmDisband(t);
+        rosters.disband(t, gm.name);
     })) ? Result.done : Result.syntax;
 }
 
 /// `.arena setrating <team> <rating> [members]`: the team's rating (and with `members`, each member's).
-Result handleArenaSetRatingCommand(GmCall gm, string team, uint rating, Nullable!string members)
+Result handleArenaSetRatingCommand(GmCall gm, ArenaRosters rosters, string team, uint rating, Nullable!string members)
 {
     const all = !members.isNull && members.get == "members";
-    return (gm.changeTeam(team, (ArenaTeam t) {
-        gm.self.arenaTeams.gmSetRating(t, rating, all ? Yes.members : No.members);
+    return (gm.changeTeam(rosters, team, (ArenaTeam t) {
+        rosters.setRating(t, rating, all ? Yes.members : No.members);
         gm.ok(format!"%s is rated %s%s."(t.name, rating, all ? ", and so are its members" : ""));
     })) ? Result.done : Result.syntax;
 }
 
 /// `.arena resetallratings`: every team and member rated as new (1500), its season's and week's games forgotten.
-Result handleArenaResetAllRatingsCommand(GmCall gm)
+Result handleArenaResetAllRatingsCommand(GmCall gm, ArenaRosters rosters)
 {
     size_t count;
-    gm.self.guild.commitChange({
-        foreach (team; gm.self.teams.all)
+    rosters.commit({
+        foreach (team; rosters.teams.all)
         {
             team.gamesWeek = team.winsWeek = team.gamesSeason = team.winsSeason = 0;
             foreach (ref m; team.members)
                 m.gamesWeek = m.winsWeek = m.gamesSeason = m.winsSeason = 0;
-            gm.self.arenaTeams.gmSetRating(team, arenaStartRating, Yes.members);
+            rosters.setRating(team, arenaStartRating, Yes.members);
             ++count;
         }
     });
@@ -237,9 +229,9 @@ Result handleArenaResetAllRatingsCommand(GmCall gm)
 }
 
 /// `.arena info <team>`: a team's size, captain, rating, rank, games, and its members'.
-Result handleArenaInfoCommand(GmCall gm, Rest team)
+Result handleArenaInfoCommand(GmCall gm, ArenaRosters rosters, Rest team)
 {
-    auto t = gm.self.teamOf(team);
+    auto t = gm.teamOf(rosters, team);
     if (t is null)
         return Result.done;
     gm.ok(format!"%s (%sv%s, id %s): rating %s, rank %s; this week %s/%s, this season %s/%s won"(
@@ -252,11 +244,11 @@ Result handleArenaInfoCommand(GmCall gm, Rest team)
 }
 
 /// `.arena list`: every team, by size and rating.
-Result handleArenaListCommand(GmCall gm)
+Result handleArenaListCommand(GmCall gm, ArenaRosters rosters)
 {
     import std.algorithm.sorting : sort;
 
-    auto all = gm.self.teams.all;
+    auto all = rosters.teams.all;
     all.sort!((a, b) => a.type < b.type || (a.type == b.type && a.rating > b.rating));
     if (all.length == 0)
         gm.say("No arena teams.");
