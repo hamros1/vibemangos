@@ -55,13 +55,15 @@ with_build_lock() {
 db_running() { [ -f "$H/run/mariadb.pid" ] && kill -0 "$(cat "$H/run/mariadb.pid")" 2>/dev/null; }
 
 # 500 connections: chaos's parallel clusters reach the default 151 when other servers share this database.
+# The server outlives the script, so it is started without the script's lock descriptors (check.sh's lock on 8, a
+# world build's on 9): holding them, it would keep every later check and chaos run waiting.
 db_start() {
     db_running && { db_migrate; return; }
     mkdir -p "$H/run" "$H/logs"
     LD_LIBRARY_PATH="$(dirname "$MYSQL_LIB")" setsid "$MARIADB_ROOT/usr/sbin/mariadbd" --no-defaults \
         --basedir="$MARIADB_ROOT/usr" --datadir="$H/mariadb-data" --socket="$SOCK" \
         --pid-file="$H/run/mariadb.pid" --skip-networking --skip-grant-tables --max-connections=500 \
-        --lc-messages-dir="$MARIADB_ROOT/usr/share/mysql" >> "$H/logs/mariadb.log" 2>&1 < /dev/null &
+        --lc-messages-dir="$MARIADB_ROOT/usr/share/mysql" >> "$H/logs/mariadb.log" 2>&1 < /dev/null 8>&- 9>&- &
     for i in $(seq 120); do [ -S "$SOCK" ] && db_running && { db_migrate; return; }; sleep 0.25; done
     echo "the harness's MariaDB did not start; see $H/logs/mariadb.log" >&2
     return 1
