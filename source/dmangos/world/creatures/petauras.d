@@ -371,7 +371,7 @@ final class PetAuras
                 damage -= take;
                 split += take;
                 me.auras.tellAround(aura.caster, nonMeleeDamageLog(aura.caster,
-                    me.state.guid, aura.spell.id, take, school, 0, 0, false, 0, false));
+                    me.state.guid, aura.spell.id, take, school, 0, 0, No.periodic, 0, No.crit));
                 dealDamage(UnitRef.init, caster, take, Blow.spell(school));
             }
         return split;

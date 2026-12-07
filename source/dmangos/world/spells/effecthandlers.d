@@ -512,7 +512,7 @@ final class SpellEffects
                 else
                 {
                     me.auras.tellAround(attacker.combatGuid, nonMeleeDamageLog(
-                        attacker.combatGuid, me.state.guid, aura.spell.id, damage, school, 0, 0, false, 0, false));
+                        attacker.combatGuid, me.state.guid, aura.spell.id, damage, school, 0, 0, No.periodic, 0, No.crit));
                     dealDamage(me.unit, attacker, damage, blow);
                 }
                 if (aura.charges && --aura.charges == 0)
@@ -548,7 +548,7 @@ final class SpellEffects
                 damage -= take;
                 split += take;
                 me.auras.tellAround(caster.state.guid, nonMeleeDamageLog(caster.state.guid,
-                    me.state.guid, aura.spell.id, take, school, 0, 0, false, 0, false));
+                    me.state.guid, aura.spell.id, take, school, 0, 0, No.periodic, 0, No.crit));
                 dealDamage(UnitRef.init, caster.unit, take, Blow.spell(school));
             }
         return split;

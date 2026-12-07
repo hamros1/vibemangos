@@ -4,6 +4,8 @@
  */
 module dmangos.protocol.spell;
 
+import std.typecons : Flag, No, Yes;
+
 import dmangos.protocol.packet : ServerPacket;
 import dmangos.serialization;
 import dmangos.bytes;
@@ -204,7 +206,7 @@ Packet[] spellFailurePackets(ulong caster, uint spell, SpellCastResult result)
 
 /// `SMSG_SPELLNONMELEEDAMAGELOG`
 Packet nonMeleeDamageLog(ulong target, ulong attacker, uint spell, uint damage, uint school, uint absorb, int resist,
-    bool periodic, uint blocked, bool crit)
+    Flag!"periodic" periodic, uint blocked, Flag!"crit" crit)
 {
     enum uint hitTypeCrit = 0x02;
     ByteWriter w;

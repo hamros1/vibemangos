@@ -1709,7 +1709,7 @@ package(dmangos.world):
             import dmangos.protocol.spell : nonMeleeDamageLog;
 
             const school = aura.spell.casting.school;
-            tellAround(me.state.guid, nonMeleeDamageLog(me.state.guid, aura.caster, aura.spell.id, damage, school, absorbed, 0, true, 0, false));
+            tellAround(me.state.guid, nonMeleeDamageLog(me.state.guid, aura.caster, aura.spell.id, damage, school, absorbed, 0, Yes.periodic, 0, No.crit));
             const dealt = damage < v.health ? damage : v.health;
             dealDamage(attacker, me.unit, damage, Blow.periodic(school));
             if (auto drainer = cast(Creature) me.map.findObject(aura.caster))

@@ -322,7 +322,7 @@ package(dmangos.world) void remoteLeechTick(MapWorld context, UnitRef victim, Au
     const school = aura.spell.casting.school;
     const absorbed = victim.absorb(school, damage);
     const log = nonMeleeDamageLog(victim.combatGuid, aura.caster, aura.spell.id, damage, school, absorbed, 0,
-        true, 0, false);
+        Yes.periodic, 0, No.crit);
     if (victim.kind == UnitKind.player)
         victim.session.auras.tellAround(victim.combatGuid, log);
     else
@@ -575,7 +575,7 @@ void leechTick(ref Caster caster, UnitRef victim, Aura aura, size_t i, uint dama
     const health = victim.health;
     const dealt = damage < health ? damage : health;
     caster.tellAround(victim.combatGuid, nonMeleeDamageLog(victim.combatGuid,
-        caster.guid, aura.spell.id, damage, school, absorbed, 0, true, 0, false));
+        caster.guid, aura.spell.id, damage, school, absorbed, 0, Yes.periodic, 0, No.crit));
     caster.enteredCombat(damage);
     auto blow = Blow.periodic(school);
     if (victim.kind == UnitKind.creature)
@@ -608,7 +608,7 @@ void funnelTick(ref Caster caster, UnitRef beneficiary, Aura aura, size_t i, uin
     const health = victim.health;
     const dealt = amount < health ? amount : health;
     caster.tellAround(victim.combatGuid, nonMeleeDamageLog(victim.combatGuid,
-        caster.guid, aura.spell.id, amount, school, 0, 0, true, 0, false));
+        caster.guid, aura.spell.id, amount, school, 0, 0, Yes.periodic, 0, No.crit));
     dealDamage(victim, victim, dealt, Blow.periodic(school));
     const factor = aura.spell.casting.multipleValue[i] > 0 ? aura.spell.casting.multipleValue[i] : 1.0f;
     if (beneficiary.alive)

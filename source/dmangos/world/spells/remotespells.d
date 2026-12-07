@@ -911,7 +911,7 @@ final class RemoteSpells
             else
             {
                 map_.sendToObservers(reply.attacker, nonMeleeDamageLog(reply.target, reply.attacker, reply.spell, reply.damage, 0, reply.absorbed,
-                        0, false, 0, false));
+                        0, No.periodic, 0, No.crit));
                 if (target)
                     attacker.ai.remoteWeaponSpellFinished(spell, target, cast(MeleeHitOutcome) reply.outcome,
                         reply.damage, reply.killed);
@@ -925,7 +925,7 @@ final class RemoteSpells
                 continue;
             if (hit.spell)
                 map_.sendToObservers(reply.attacker, nonMeleeDamageLog(reply.attacker, reply.target, hit.spell, hit.damage, hit.school,
-                        0, 0, false, 0, false));
+                        0, 0, No.periodic, 0, No.crit));
             else
                 map_.sendToObservers(reply.attacker, damageShieldLog(reply.target, reply.attacker, hit.damage, hit.school));
             auto blow = Blow.spell(hit.spell ? hit.school : 0); // Thorns uses the same damage path as on one node.
@@ -1723,7 +1723,7 @@ final class RemoteSpells
             && message.targetLevel > grayLevel(caster.state.level))
             caster.auras.procAuras(ProcFlag.kill, UnitRef.init);
         map_.sendToWatchers(caster, nonMeleeDamageLog(message.target, message.caster, message.spell, message.damage, spell.casting.school,
-                message.absorbed, message.resisted, false, 0, message.critical), Yes.includeSelf);
+                message.absorbed, message.resisted, No.periodic, 0, message.critical ? Yes.crit : No.crit), Yes.includeSelf);
         if (message.groundTick)
         {
             foreach (ref benefit; message.benefits)
@@ -1800,7 +1800,7 @@ final class RemoteSpells
         {
             map_.sendToObservers(message.caster, nonMeleeDamageLog(message.target,
                 message.caster, message.spell, message.damage, spell.casting.school, message.absorbed,
-                message.resisted, false, 0, message.critical));
+                message.resisted, No.periodic, 0, message.critical ? Yes.crit : No.crit));
             if ((message.creatureCast || message.groundTick) && caster.alive && caster.ai !is null)
                 caster.ai.remoteSpellDamageDealt(spell, target, message.critical, message.damage,
                     message.killed);

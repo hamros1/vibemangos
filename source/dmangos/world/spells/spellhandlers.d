@@ -4641,7 +4641,7 @@ package(dmangos.world):
         uint total = damage > 0 ? cast(uint) damage : 0;
         const absorbed = victim.absorb(school, total);
         me.map.sendToWatchers(me, nonMeleeDamageLog(target: victim.combatGuid, attacker: me.state.guid,
-            spell.id, total, school, absorbed, 0, false, blocked, crit), Yes.includeSelf);
+            spell.id, total, school, absorbed, 0, No.periodic, blocked, crit ? Yes.crit : No.crit), Yes.includeSelf);
         me.melee.enterCombatFor(me.melee.combatLinger);
         final switch (victim.kind)
         {
