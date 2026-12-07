@@ -112,7 +112,7 @@ world/creatures/pethandlers.d 8
 world/creatures/scripthost.d 7
 world/data/clientdata.d 2
 world/data/conditions.d 1
-world/data/database.d 8
+world/data/database/memory.d 8
 world/data/worlddata.d 3
 world/events/scourgelayout.d 1
 world/events/wareffort.d 1

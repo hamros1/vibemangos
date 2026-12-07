@@ -24,7 +24,7 @@ name that means something else is a bug in the name (docs/ROADMAP.md, "Names tha
 | `map` | `Map` | One map (or one dungeon copy of it): its players and objects in cells, who sees whom, the packets that follow. | `world/core/map.d` |
 | `worldData` | `WorldData` | The static game data from the world database (creatures, items, quests, spawns, loot, ...), read once at start-up. | `world/data/worlddata.d` |
 | `clientData` | `ClientData` | The client's DBC tables (spells, areas, factions, ...) and their indexes. | `world/data/clientdata.d` |
-| `database` | `WorldDatabase` | Reads and writes of the characters database. `MemoryWorldDatabase` in tests. | `world/data/database.d` |
+| `database` | `WorldDatabase` | Reads and writes of the characters database. `MemoryWorldDatabase` in tests. | `world/data/database/` |
 | `settings` | `WorldConfig` | The server's configuration file, read-only to the game. | `world/core/config.d` |
 
 ## Objects and units

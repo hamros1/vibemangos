@@ -953,8 +953,10 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 
 * Projects: CMaNGOS
 
-## world/data/database.d
+## world/data/database/mysql.d
 
+* Split (2026-12-07) from `world/data/database.d` with `database/package.d` (the records and the interface) and
+  `database/memory.d` (the test database), which hold none of these.
 * Projects: ArcEmu, CMaNGOS
 * Files: `CharacterHandler.cpp`, `WorldSocket.cpp`
 * Functions: `AuctionEntry::SaveToDB`, `Corpse::DeleteFromDB`, `Corpse::SaveToDB`, `GameObject::SaveRespawnTime`, `Group::Create`, `Group::Disband`, `Group::_addMember`, `Group::_removeMember`, `GuildMgr::LoadGuilds`, `Item::SaveToDB`, `MailDraft::SendMailTo`, `MapPersistentState::SaveCreatureRespawnTime`, `ObjectMgr::AddGameTele`, `ObjectMgr::DeleteGameTele`, `ObjectMgr::LoadGroups`, `Pet::LoadPetFromDB`, `Player::LoadFromDB`, `Player::SaveItemToInventory`, `Player::SaveToDB`, `Player::SetHomebindToLocation`, `Player::_LoadAuras`, `Player::_LoadBGData`, `Player::_SaveAuras`, `Player::_SaveBGData`, `Player::_SaveInventory`, `Player::_SaveQuestStatus`, `Player::_SaveSkills`, `Player::_SaveSpells`, `ReputationMgr::SaveToDB`

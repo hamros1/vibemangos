@@ -40,7 +40,9 @@ world/creatures/procs.d 2
 world/creatures/scripthost.d 1
 world/creatures/senses.d 1
 world/creatures/threatdisplay.d 1
-world/data/database.d 14
+world/data/database/memory.d 5
+world/data/database/mysql.d 5
+world/data/database/package.d 4
 world/data/worlddata.d 2
 world/events/wareffort.d 1
 world/events/weather.d 1
