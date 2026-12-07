@@ -1924,7 +1924,7 @@ mixin template DbScriptRunner()
         {
             // Just turn round.
             if (creature.spline.finalized)
-                launch(creature, map, [Vector3(here.x, here.y, here.z), Vector3(here.x, here.y, here.z)], true, step.o);
+                launch(creature, map, [Vector3(here.x, here.y, here.z), Vector3(here.x, here.y, here.z)], Yes.walk, step.o);
             return;
         }
         if (step.dataFlags & ScriptFlag.commandAdditional)
@@ -3087,7 +3087,7 @@ mixin template DbScriptRunner()
             const from = creature.position, to = target.position;
             const facing = step.datalong ? creature.spawn.orientation : atan2(to.y - from.y, to.x - from.x);
             if (creature.spline.finalized
-                && launch(creature, map, [Vector3(from.x, from.y, from.z), Vector3(from.x, from.y, from.z)], true, facing))
+                && launch(creature, map, [Vector3(from.x, from.y, from.z), Vector3(from.x, from.y, from.z)], Yes.walk, facing))
                 map.wake(creature.guid);
             return;
         }

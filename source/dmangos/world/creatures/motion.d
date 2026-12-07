@@ -362,7 +362,7 @@ private:
             return false;
         allowedPositionZ(creature, world, end);
         const walk = randomRun ? uniform!"[]"(0, 99, world.random) >= 15 : true;
-        return launch(creature, world, [start, end], walk, float.nan, true) != 0;
+        return launch(creature, world, [start, end], walk ? Yes.walk : No.walk, float.nan, Yes.generatePath) != 0;
     }
 }
 
@@ -688,7 +688,7 @@ private:
         }
 
         const facing = !isNaN(next.orientation) && next.delay != 0 ? next.orientation : float.nan;
-        pathDuration = launch(creature, world, points, walk, facing);
+        pathDuration = launch(creature, world, points, walk ? Yes.walk : No.walk, facing);
         continueToWaypoint = !pathDuration;
         if (continueToWaypoint)
             nextMoveTime = 500;
@@ -1066,7 +1066,7 @@ package int launchShoreLeg(Creature creature, MotionWorld world, Vector3 destina
         return 0;
     }
     const speed = swimming ? creature.speeds[MoveType.swim] : float.nan;
-    return launch(creature, world, path, walk && !swimming, float.nan, false, speed);
+    return launch(creature, world, path, (walk && !swimming) ? Yes.walk : No.walk, float.nan, No.generatePath, speed);
 }
 
 /**
@@ -1075,8 +1075,8 @@ package int launchShoreLeg(Creature creature, MotionWorld world, Vector3 destina
  * looks at the end. With `generatePath`, a walk from one point to another goes round what is in the
  * way (`MotionWorld.pathBetween`). `speed` (yards a second, unless NaN: its own) is a charge's.
  */
-int launch(Creature creature, MotionWorld world, Vector3[] points, bool walk, float facing = float.nan,
-    bool generatePath = false, float speed = float.nan)
+int launch(Creature creature, MotionWorld world, Vector3[] points, Flag!"walk" walk, float facing = float.nan,
+    Flag!"generatePath" generatePath = No.generatePath, float speed = float.nan)
 {
     bool continues;
     return launchPath(creature, world, points, walk, facing, generatePath, speed, continues);
@@ -1489,7 +1489,7 @@ unittest
 {
     auto world = new TestWorld;
     auto creature = testCreature(CreatureSpawn(4, 103, 0, 0, 0, 0, 0));
-    assert(launch(creature, world, [Vector3(), Vector3(25, 0, 0)], false) == 3572, "running at 7 yards a second");
+    assert(launch(creature, world, [Vector3(), Vector3(25, 0, 0)], No.walk) == 3572, "running at 7 yards a second");
     assert(!creature.movement.has(MovementFlags.walkMode));
     creature.tick(world, 1000);
     interruptMoving(creature, world);
@@ -1559,15 +1559,15 @@ unittest
     auto creature = testCreature(CreatureSpawn(1, 100, 0, 0, 0, 0, 0));
     Vector3 corner = Vector3(5, 8, 0);
     world.paths = (Vector3 from, Vector3 to) => [from, corner, to];
-    launch(creature, world, [Vector3(0, 0, 0), Vector3(10, 0, 0)], true, float.nan, true);
+    launch(creature, world, [Vector3(0, 0, 0), Vector3(10, 0, 0)], Yes.walk, float.nan, Yes.generatePath);
     assert(creature.spline.path[0 .. 3] == [Vector3(0, 0, 0), corner, Vector3(10, 0, 0)], "round the corner");
 
     // Without a way (no movement maps there, or an end off them), straight; and only when asked.
     world.paths = (Vector3 from, Vector3 to) => cast(Vector3[]) null;
-    launch(creature, world, [Vector3(0, 0, 0), Vector3(10, 0, 0)], true, float.nan, true);
+    launch(creature, world, [Vector3(0, 0, 0), Vector3(10, 0, 0)], Yes.walk, float.nan, Yes.generatePath);
     assert(creature.spline.path.length == 3, "straight: the end, repeated");
     world.paths = (Vector3 from, Vector3 to) => [from, corner, to];
-    launch(creature, world, [Vector3(0, 0, 0), Vector3(10, 0, 0)], true);
+    launch(creature, world, [Vector3(0, 0, 0), Vector3(10, 0, 0)], Yes.walk);
     assert(creature.spline.path.length == 3, "a waypoint's walk is as drawn");
 }
 
@@ -1595,20 +1595,20 @@ unittest
     creature.tick(world, 1);
     assert(near(creature.speeds[MoveType.walk], walk / 2) && world.sent.canFind(Opcode.SMSG_SPLINE_SET_WALK_SPEED));
 
-    launch(creature, world, [Vector3(0, 0, 0), Vector3(60, 50, 0)], true);
+    launch(creature, world, [Vector3(0, 0, 0), Vector3(60, 50, 0)], Yes.walk);
     assert(!creature.spline.finalized);
     auto rootAura = creature.auras.apply(makeAura(&root, 1, 1, -1, No.positive, [0, 0, 0]), creature.values, isNew);
     world.sent = null;
     creature.tick(world, 1);
     assert(creature.spline.finalized && world.sent.canFind(Opcode.SMSG_SPLINE_MOVE_ROOT), "stopped where it was");
-    assert(launch(creature, world, [Vector3(0, 0, 0), Vector3(60, 50, 0)], true) == 0 && creature.spline.finalized);
+    assert(launch(creature, world, [Vector3(0, 0, 0), Vector3(60, 50, 0)], Yes.walk) == 0 && creature.spline.finalized);
 
     creature.auras.remove(rootAura, creature.values);
     creature.auras.remove(slowAura, creature.values);
     world.sent = null;
     creature.tick(world, 1);
     assert(world.sent.canFind(Opcode.SMSG_SPLINE_MOVE_UNROOT) && near(creature.speeds[MoveType.walk], walk));
-    assert(launch(creature, world, [Vector3(0, 0, 0), Vector3(60, 50, 0)], true) > 0, "free again");
+    assert(launch(creature, world, [Vector3(0, 0, 0), Vector3(60, 50, 0)], Yes.walk) > 0, "free again");
 }
 
 /// Path-type birds launch flying splines. Water-only creatures keep the swimming path.
@@ -1620,9 +1620,9 @@ unittest
     auto bird = testCreature(spawn, 0, 4);
     auto shark = testCreature(spawn, 0, 2);
     assert(bird.flyingMovement && !shark.flyingMovement && shark.waterOnly);
-    launch(bird, world, [Vector3.init, Vector3(60, 50, 40)], true);
+    launch(bird, world, [Vector3.init, Vector3(60, 50, 40)], Yes.walk);
     assert(bird.spline.flags & SplineFlags.flying);
-    launch(shark, world, [Vector3.init, Vector3(60, 50, 20)], true);
+    launch(shark, world, [Vector3.init, Vector3(60, 50, 20)], Yes.walk);
     assert(!(shark.spline.flags & SplineFlags.flying));
 }
 
@@ -1643,7 +1643,7 @@ unittest
     bool isNew;
     auto aura = creature.auras.apply(makeAura(&walk, 1, 1, -1, Yes.positive, [0, 0, 0]), creature.values, isNew);
     creature.tick(world, 1);
-    assert(launch(creature, world, [Vector3.init, Vector3(55, 50, 0)], true, float.nan, true) > 0);
+    assert(launch(creature, world, [Vector3.init, Vector3(55, 50, 0)], Yes.walk, float.nan, Yes.generatePath) > 0);
     assert(creature.spline.finalDestination == Vector3(55, 50, 10));
     creature.tick(world, 5000);
     creature.auras.remove(aura, creature.values);

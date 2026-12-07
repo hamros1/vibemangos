@@ -15,6 +15,8 @@
  */
 module dmangos.world.core.terrain;
 
+import std.typecons : Flag, No, Yes;
+
 import core.time : Duration, MonoTime;
 import dmangos.navigation : NavArea, NavMesh, navFlag, walkingFlags;
 import dmangos.vmap.math : Vector3;
@@ -1162,7 +1164,7 @@ unittest
         "a swimmer pursues a target directly above it at its swim speed");
     followSpline(fish, 999);
     assert(isClose(fish.position.z, 52.0f, 0, 0.01));
-    assert(!launch(fish, map, [from, isolated], true, float.nan, true) && fish.spline.finalized,
+    assert(!launch(fish, map, [from, isolated], Yes.walk, float.nan, Yes.generatePath) && fish.spline.finalized,
         "a blocked swim stops rather than walking straight");
 
     const surface = point(20, 20, 60);

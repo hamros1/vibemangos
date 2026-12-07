@@ -1919,7 +1919,7 @@ mixin template CreatureCasting()
         const speed = spell.casting.speed > 0 ? spell.casting.speed : baseChargeSpeed;
         if (end.distanceSq2d(me.position) >= 0.01f)
             launch(me, world_, [Vector3(me.position.x, me.position.y, me.position.z), Vector3(end.x, end.y, end.z)],
-                false, end.orientation, true, speed);
+                No.walk, end.orientation, Yes.generatePath, speed);
         attackStart(victim, world_);
         world_.wake(me.guid);
     }
@@ -2298,7 +2298,7 @@ mixin template CreatureCasting()
         if (!(z > -100_000))
             z = me.position.z;
         Vector3[] points = [Vector3(0, 0, 0), Vector3(x, y, z)];
-        launch(me, world_, points, !feared, float.nan, true);
+        launch(me, world_, points, feared ? No.walk : Yes.walk, float.nan, Yes.generatePath);
     }
 
     /// The fear or disorientation ended: it stops, and fights again.
@@ -2353,7 +2353,7 @@ mixin template CreatureCasting()
         if (!(z > -100_000))
             z = me.position.z;
         Vector3[] points = [Vector3(0, 0, 0), Vector3(x, y, z)];
-        launch(me, world_, points, false, float.nan, true);
+        launch(me, world_, points, No.walk, float.nan, Yes.generatePath);
     }
 
     // -----------------------------------------------------------------------
@@ -2655,7 +2655,7 @@ mixin template CreatureCasting()
             facing = atan2(at.y - me.position.y, at.x - me.position.x);
         }
         const p = me.position;
-        launch(me, world_, [Vector3(p.x, p.y, p.z), Vector3(p.x, p.y, p.z)], true, facing);
+        launch(me, world_, [Vector3(p.x, p.y, p.z), Vector3(p.x, p.y, p.z)], Yes.walk, facing);
     }
 
     /// ditto

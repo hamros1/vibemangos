@@ -709,7 +709,7 @@ private:
         stopMoving(me, map);
         const facing = angleTo(me.position, at);
         const p = me.position;
-        launch(me, map, [Vector3(p.x, p.y, p.z), Vector3(p.x, p.y, p.z)], true, facing);
+        launch(me, map, [Vector3(p.x, p.y, p.z), Vector3(p.x, p.y, p.z)], Yes.walk, facing);
         me.movement.position.orientation = facing;
         auto after = cast(DistractMovement) me.generator;
         me.generator = new DistractMovement(ms, after !is null ? after.after : me.generator);
@@ -1281,7 +1281,7 @@ private:
             victimReachable = launchShoreLeg(me, map, destination, chaseWalking) > 0;
             return;
         }
-        const duration = launch(me, map, [Vector3.init, destination], chaseWalking, float.nan, true);
+        const duration = launch(me, map, [Vector3.init, destination], chaseWalking ? Yes.walk : No.walk, float.nan, Yes.generatePath);
         if (!duration && underwater && !me.immobilized)
         {
             victimReachable = false;

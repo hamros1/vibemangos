@@ -571,10 +571,10 @@ unittest
     walker.speeds[MoveType.walk] = 2.5f;
     assert(remote.pathAtDock(Vector3(71, 0, 0), Vector3(73, 0, 0), 2.5f, route) == DockRoute.complete
         && route.length == 2);
-    assert(launch(walker, local, [Vector3(71, 0, 0), Vector3(73, 0, 0)], true, float.nan, true) > 0);
+    assert(launch(walker, local, [Vector3(71, 0, 0), Vector3(73, 0, 0)], Yes.walk, float.nan, Yes.generatePath) > 0);
     clock = 7700;
     assert(geometry.dockRoute(land, deck, 2.5f, &platformEdge, &clear, &noNav, route) == DockRoute.wait && !route.length);
-    assert(!launch(walker, local, [Vector3(71, 0, 0), Vector3(73, 0, 0)], true, float.nan, true)
+    assert(!launch(walker, local, [Vector3(71, 0, 0), Vector3(73, 0, 0)], Yes.walk, float.nan, Yes.generatePath)
         && walker.spline.finalized, "a route that cannot finish before the platform departs is held");
 
     clock = 0;
@@ -584,7 +584,7 @@ unittest
     clock = 8500;
     local.update(50.msecs);
     assert(walker.position.z == 4, "the creature follows the deck between docks");
-    assert(!launch(walker, local, [Vector3(71, 0, 4), Vector3(73, 0, 4)], true)
+    assert(!launch(walker, local, [Vector3(71, 0, 4), Vector3(73, 0, 4)], Yes.walk)
         && walker.ridingPlatform, "a waypoint cannot step off a moving deck");
 
     const home = cellKeyAt(walkerSpawn.x, walkerSpawn.y);
