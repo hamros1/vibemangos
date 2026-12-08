@@ -708,6 +708,8 @@ final class InstanceScript : InstanceHost
             found = cast(Creature) map.findObject(who.guid);
         if (found is null || found.ai is null || map is null)
             return null;
+        if (found.map is null)
+            found.heldBy(map); // loading with its cell: the map takes it in next
         found.ai.bind(map);
         return found;
     }
