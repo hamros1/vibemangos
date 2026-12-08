@@ -241,7 +241,7 @@ mixin template CreatureScripting()
     }
 
     /// A `Signal` from another script.
-    void signalled(EntityRef from, uint id, int value, Map map)
+    void signalled(EntityRef from, uint id, int value)
     {
         raiseScript(Signal(from, id, value));
         if (world_ !is null)
@@ -528,7 +528,7 @@ mixin template CreatureScripting()
             if (world_ !is null)
             {
                 if (auto other = world_.creatureAt(caster.guid))
-                    return other.ai.castFor(world_, spellId, target.guid, triggered ? Yes.triggered : No.triggered);
+                    return other.ai.castFor(spellId, target.guid, triggered ? Yes.triggered : No.triggered);
                 // A player its spell made cast one back (Blood Siphon's: the raider's blood into Hakkar), triggered.
                 auto unit = world_.unit(caster.guid);
                 if (unit.kind == imported!"dmangos.world.combat.unit".UnitKind.player && triggered)
@@ -634,13 +634,13 @@ mixin template CreatureScripting()
     }
 
     /// A spell script acts on it (`dmangos.world.spells.scriptactions`): through its own script's host, on `map`.
-    CreatureHost hostIn(Map map)
+    CreatureHost hostIn()
     {
         return this;
     }
 
     /// A spell script has it cast `spellId` at `target`.
-    ActionResult castFor(Map map, uint spellId, ulong target, Flag!"triggered" triggered)
+    ActionResult castFor(uint spellId, ulong target, Flag!"triggered" triggered)
     {
         return hostCast(spellId, EntityRef(target), triggered);
     }
@@ -665,12 +665,12 @@ mixin template CreatureScripting()
         auto other = world_.creatureAt(speaker.guid);
         if (other is null)
             return ActionResult.notHere;
-        other.ai.sayFor(world_, text, target.guid);
+        other.ai.sayFor(text, target.guid);
         return ActionResult.ok;
     }
 
     /// Another creature's script has it say `broadcast_text` `text`.
-    void sayFor(Map map, uint text, ulong target)
+    void sayFor(uint text, ulong target)
     {
         scriptText(text, target);
     }
@@ -701,15 +701,15 @@ mixin template CreatureScripting()
         auto other = world_ is null ? null : world_.creatureAt(creature.guid);
         if (other is null)
             return ActionResult.notHere;
-        other.ai.despawnFor(world_, delayMs);
+        other.ai.despawnFor(delayMs);
         return ActionResult.ok;
     }
 
     /// Another creature's script has it go in `delayMs`.
-    void despawnFor(Map map, uint delayMs)
+    void despawnFor(uint delayMs)
     {
         scriptDespawn(delayMs);
-        map.wake(me.guid);
+        me.map.wake(me.guid);
     }
 
     EntityRef hostRandomTarget()
@@ -868,7 +868,7 @@ mixin template CreatureScripting()
     // -----------------------------------------------------------------------
 
     /// A creature it summoned died: its script hears of it.
-    package void summonedDied(Map map, EntityRef summoned, EntityRef killer)
+    package void summonedDied(EntityRef summoned, EntityRef killer)
     {
         raiseScript(SummonedDied(summoned, killer));
         if (script !is null && world_ !is null) // `EVENT_T_SUMMONED_JUST_DIED`
@@ -879,7 +879,7 @@ mixin template CreatureScripting()
     }
 
     /// A creature it summoned went away alive, its time up: its script hears of it.
-    package void summonedGone(Map map, ulong summoned)
+    package void summonedGone(ulong summoned)
     {
         raiseScript(SummonedDied(EntityRef(summoned), EntityRef.init, true));
     }
@@ -1124,7 +1124,7 @@ mixin template CreatureScripting()
     }
 
     /// Something else's script (an area trigger's) has it say `script_texts` row `entry`.
-    ActionResult sayScriptFor(Map map, int entry, EntityRef target)
+    ActionResult sayScriptFor(int entry, EntityRef target)
     {
         return hostSay(entry, target);
     }
@@ -1195,7 +1195,7 @@ mixin template CreatureScripting()
         auto who = scriptCreature(caster);
         if (who is null)
             return ActionResult.notHere;
-        return who.ai.castFor(world_, spell, target.guid, triggered ? Yes.triggered : No.triggered);
+        return who.ai.castFor(spell, target.guid, triggered ? Yes.triggered : No.triggered);
     }
 
     ActionResult hostObjectUsable(EntityRef object, bool usable)

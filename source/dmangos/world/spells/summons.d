@@ -142,7 +142,7 @@ final class Summons
         if (summoned !is null && summoner) // its summoner's script hears of it (`EVENT_T_SUMMONED_UNIT`)
             if (auto by = map.creatureAt(summoner))
                 if (by.ai !is null)
-                    by.ai.summonedCreature(map, summoned);
+                    by.ai.summonedCreature(summoned);
         return summoned;
     }
 

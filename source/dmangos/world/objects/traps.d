@@ -54,7 +54,7 @@ final class Traps
                 || !canAttack(owner.ai.relatingOf, victim.relating, env.clientData))
                 return;
             const spent = trap.springTrapCharge(env.unixTime);
-            owner.ai.springTrap(map, spell, victim.combatGuid, trap.position);
+            owner.ai.springTrap(spell, victim.combatGuid, trap.position);
             if (spent)
                 map.gameObjectUsedUp(trap);
             return;

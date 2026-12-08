@@ -3107,7 +3107,7 @@ package(dmangos.world):
                 sendRolledReplicaEffect(spell, c, remote);
             foreach (creature; reflectedByCreatures)
                 if (creature.alive && creature.ai !is null)
-                    creature.ai.reflectBack(me.map, spell, me.state.guid);
+                    creature.ai.reflectBack(spell, me.state.guid);
         }
     }
 
@@ -3171,7 +3171,7 @@ package(dmangos.world):
                 if (r.miss == SpellMissInfo.none)
                     if (auto creature = cast(Creature) me.map.findObject(r.guid))
                         if (creature.alive && creature.ai !is null)
-                            creature.ai.spellHitBy(me.state.guid, spell.id, 1u << spell.casting.school, me.map);
+                            creature.ai.spellHitBy(me.state.guid, spell.id, 1u << spell.casting.school);
             // Quest objectives for a spell cast at a creature or game object (`ReqSpellCast`), a channel's when it ends.
             if (!(spell.attributesEx & (channeled | selfChanneled)) && !AutoRepeat.repeats(spell) && !isNextMeleeSwingSpell(*spell))
                 foreach (r; results)

@@ -1342,7 +1342,7 @@ final class WorldPvpFollower
         const at = silithusAnnouncerAt[team];
         foreach (c; map.creaturesNear(Position(at[0], at[1], at[2], 0), 10))
             if (c.template_.entry == silithusAnnouncers[team] && c.ai !is null)
-                return c.ai.sayFor(map, text, 0);
+                return c.ai.sayFor(text, 0);
     }
 
     /// Asks the service how it stands (a cluster node starting).

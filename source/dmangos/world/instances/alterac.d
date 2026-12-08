@@ -701,7 +701,7 @@ private:
             trail.altar = go.guid;
             foreach (c; map.creaturesNear(pos, 25))
                 if (c.alive && (c is leader || c.template_.entry == escorts[side]))
-                    c.ai.castFor(map, 11206, leader.guid, Yes.triggered);
+                    c.ai.castFor(11206, leader.guid, Yes.triggered);
         }
     }
 

@@ -416,7 +416,7 @@ final class ObjectScripts
             auto c = map.creatureAt(speaker.guid);
             if (c is null || c.ai is null)
                 return ActionResult.notHere;
-            c.ai.sayFor(map, text, target.guid);
+            c.ai.sayFor(text, target.guid);
             return ActionResult.ok;
         }
 
@@ -452,7 +452,7 @@ final class ObjectScripts
             import dmangos.world.spells.casting : SpellCastResult, SpellTargets, TargetFlags;
 
             if (auto creature = map.creatureAt(caster.guid))
-                return creature.ai.castFor(map, spell, target.guid, Yes.triggered);
+                return creature.ai.castFor(spell, target.guid, Yes.triggered);
             auto session = context.onlinePlayer(caster.guid);
             if (session is null || session.state is null || session.currentMap !is map)
                 return ActionResult.notHere;

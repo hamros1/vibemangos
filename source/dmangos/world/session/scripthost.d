@@ -284,7 +284,7 @@ final class ScriptHooks
             auto c = me.map is null ? null : me.map.creatureAt(speaker.guid);
             if (c is null || c.ai is null)
                 return ActionResult.notHere;
-            return c.ai.sayScriptFor(me.map, entry, target);
+            return c.ai.sayScriptFor(entry, target);
         }
 
 
@@ -319,7 +319,7 @@ final class ScriptHooks
                 return ActionResult.notHere;
             if (c.ai.inCombat)
                 return ActionResult.notAllowed;
-            c.ai.aiEventFrom(type, c, invoker.guid, me.map);
+            c.ai.aiEventFrom(type, c, invoker.guid);
             return ActionResult.ok;
         }
 
@@ -481,7 +481,7 @@ final class ScriptHooks
             return result == SpellCastResult.ok ? ActionResult.ok : ActionResult.notAllowed;
         }
         if (auto creature = me.map.creatureAt(caster.guid))
-            return creature.ai.castFor(me.map, spellId, target.guid, triggered ? Yes.triggered : No.triggered);
+            return creature.ai.castFor(spellId, target.guid, triggered ? Yes.triggered : No.triggered);
         return ActionResult.notHere;
     }
 

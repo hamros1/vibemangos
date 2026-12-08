@@ -323,7 +323,7 @@ unittest
     }
 
     enum uint channel = 15735, missile = 15736;
-    assert(invoker.ai.castFor(map, channel, target.combatGuid, No.triggered) == ActionResult.ok);
+    assert(invoker.ai.castFor(channel, target.combatGuid, No.triggered) == ActionResult.ok);
     assert(invoker.values.get!UNIT_CHANNEL_SPELL == channel && invoker.values.get!UNIT_FIELD_CHANNEL_OBJECT == target.combatGuid);
     invoker.tick(map, 1000);
     assert(pulses(missile, target.combatGuid) == 1);
@@ -333,7 +333,7 @@ unittest
     assert(pulses(missile, target.combatGuid) == 1);
     invoker.ai.interruptedBySpell(3000);
     assert(!invoker.ai.castingNow && !invoker.values.get!UNIT_CHANNEL_SPELL && !invoker.auras.find(channel));
-    assert(invoker.ai.castFor(map, channel, target.combatGuid, No.triggered) != ActionResult.ok, "Arcane school locked out");
+    assert(invoker.ai.castFor(channel, target.combatGuid, No.triggered) != ActionResult.ok, "Arcane school locked out");
     invoker.tick(map, 5000);
     assert(pulses(missile, target.combatGuid) == 0);
     assert(target.health < targetHealth && decoy.health == decoyHealth);
@@ -342,7 +342,7 @@ unittest
     foreach (variant; [15735u, 15790u, 22272u])
     {
         invoker.values.setMana(invoker.values.maxMana);
-        assert(invoker.ai.castFor(map, variant, target.combatGuid, No.triggered) == ActionResult.ok);
+        assert(invoker.ai.castFor(variant, target.combatGuid, No.triggered) == ActionResult.ok);
         invoker.tick(map, 7000); // A coarse tick must stop at the end of the channel.
         const child = w.context.worldData.spells.spell(variant).triggerSpell[0];
         const count = pulses(child, target.combatGuid);

@@ -91,6 +91,10 @@
      delegate fields) handed one small named interface instead (2026-12-08: `Spellbook`, `Achievements` with
      `AchievementHolder`, `Summons`; no constructor takes three delegates now).
   7. **A creature knows its map:** 115 functions take `Map world`, and callers must `ai.bind(map)` first. Chaos gate.
+     *Mostly done (2026-12-08):* `Creature.map` is the map that holds it or last held it (set by `Map.hold`, migration,
+     restore, and a script acting on a creature loading with its cell). `CreatureAI`'s 38 functions take no map, and
+     `ai.bind` is gone, and so are the map parameters of its mixed-in parts (casting, petai, scripthost, senses: 38
+     more). Left: three templates and `spellCaster`'s optional map in those parts, and `Creature`'s aura functions.
 
 ## Clustering
 

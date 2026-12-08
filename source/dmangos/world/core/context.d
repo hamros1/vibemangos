@@ -2142,7 +2142,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             return ActionResult.notHere;
         if (auto creature = map.creatureAt(to.guid))
         {
-            creature.ai.signalled(from, id, value, map);
+            creature.ai.signalled(from, id, value);
             return ActionResult.ok;
         }
         auto replica = cast(Replica) map.findObject(to.guid);
@@ -2260,7 +2260,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         if (map is null)
             return;
         if (auto creature = map.creatureAt(m.to))
-            return creature.ai.signalled(EntityRef(m.from), m.id, m.value, map);
+            return creature.ai.signalled(EntityRef(m.from), m.id, m.value);
         if (auto replica = cast(Replica) map.findObject(m.to))
             if (m.hops < 3 && cluster.signalElsewhere !is null && replica.owner != nodeId)
             {

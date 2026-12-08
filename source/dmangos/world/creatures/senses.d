@@ -292,7 +292,7 @@ mixin template CreatureEvents()
     }
 
     /// It summoned `summoned`: its script hears of it (`EVENT_T_SUMMONED_UNIT`).
-    void summonedCreature(Map map, Creature summoned)
+    void summonedCreature(Creature summoned)
     {
         if (script is null)
             return;
@@ -316,7 +316,7 @@ mixin template CreatureEvents()
      * `who` came into its sight while it has no victim: its script's events for those in its sight
      * (`EVENT_T_OOC_LOS`), hostile to it or not, as far as they ask and in line of sight.
      */
-    private void scriptSaw(UnitRef who, Map map)
+    private void scriptSaw(UnitRef who)
     {
         if (script is null || !script.watchesLineOfSight || victim || !me.alive || who.combatGuid == me.guid)
             return;
@@ -325,7 +325,7 @@ mixin template CreatureEvents()
         import std.math : sqrt;
 
         const d = sqrt(dx * dx + dy * dy + dz * dz);
-        if (d > 100 || !map.inLineOfSight(me.position, at))
+        if (d > 100 || !me.map.inLineOfSight(me.position, at))
             return;
         import dmangos.world.combat.unit : UnitKind;
 

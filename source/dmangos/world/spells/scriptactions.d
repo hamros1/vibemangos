@@ -15,7 +15,7 @@ CreatureHost creatureHost(Map map, EntityRef who)
     if (map is null || !who.isCreature)
         return null;
     auto c = map.creatureAt(who.guid);
-    return c is null || c.ai is null ? null : c.ai.hostIn(map);
+    return c is null || c.ai is null ? null : c.ai.hostIn();
 }
 
 /// `SMSG_PLAY_SPELL_VISUAL`: visual kit `kit` on `who`, for all who see it and a player itself.

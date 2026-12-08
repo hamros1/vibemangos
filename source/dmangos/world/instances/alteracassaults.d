@@ -97,7 +97,7 @@ mixin template ValleyAssaults()
         import dmangos.scripting.api : Reaction;
         import dmangos.world.objects.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
         auto map = handler.currentMap;
-        beast.ai.petStopAttack(map);
+        beast.ai.petStopAttack();
         beast.ai.dropThreat();
         beast.ai.hostSetFaction(handler.state.values.factionTemplate);
         beast.ai.hostReactState(Reaction.passive);
@@ -112,7 +112,7 @@ mixin template ValleyAssaults()
         {
             if (auto map = copy.context.existingMap(copy.mapId, copy.instance))
                 if (auto beast = map.creatureAt(*id))
-                    beast.ai.despawnFor(map, 0);
+                    beast.ai.despawnFor(0);
             capturedMount.remove(who);
         }
     }

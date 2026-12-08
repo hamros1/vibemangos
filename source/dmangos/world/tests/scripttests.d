@@ -1182,7 +1182,7 @@ unittest
     CreatureSpawn spawn = {guid: 90040, entry: TwiggyFlathead.twiggy, map: mapEasternKingdoms, x: at.x + 3, y: at.y, z: at.z};
     auto twiggy = context.creatureFactory.make(&spawn);
     map.addObject(twiggy);
-    twiggy.ai.signalled(EntityRef(hero.session.state.guid), TwiggyFlathead.signalStart, 0, map);
+    twiggy.ai.signalled(EntityRef(hero.session.state.guid), TwiggyFlathead.signalStart, 0);
     run(1500);
     Creature[] challengers;
     foreach (c; map.creaturesNear(Position(-1680, -4330, 2.79f), 30)) // the arena's places
@@ -1524,7 +1524,7 @@ unittest
         return n;
     }
     const before = trainers();
-    assert(caller.ai.castFor(map, 99_001, hero.session.state.guid, Yes.triggered) == ActionResult.ok);
+    assert(caller.ai.castFor(99_001, hero.session.state.guid, Yes.triggered) == ActionResult.ok);
     assert(trainers() == before + 1, "the event's script ran");
 }
 

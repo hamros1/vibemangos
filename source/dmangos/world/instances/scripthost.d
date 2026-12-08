@@ -666,13 +666,13 @@ final class InstanceScript : InstanceHost
                 {
                     if (creature.map is null && map !is null)
                         creature.heldBy(map); // the map takes it in next
-                    creature.ai.signalled(EntityRef.init, signal, value, map);
+                    creature.ai.signalled(EntityRef.init, signal, value);
                     return ActionResult.ok;
                 }
         auto creature = map is null ? null : cast(Creature) map.findObject(to.guid);
         if (creature is null)
             return ActionResult.notHere;
-        creature.ai.signalled(EntityRef.init, signal, value, map);
+        creature.ai.signalled(EntityRef.init, signal, value);
         return ActionResult.ok;
     }
 
@@ -787,7 +787,7 @@ final class InstanceScript : InstanceHost
         auto c = creatureOf(creature);
         if (c is null)
             return ActionResult.notHere;
-        c.ai.despawnFor(map, delayMs);
+        c.ai.despawnFor(delayMs);
         return ActionResult.ok;
     }
 

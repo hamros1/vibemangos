@@ -1402,7 +1402,7 @@ final class Battleground
         {
             import dmangos.scripting.api : ActionResult;
 
-            if (c.ai.castFor(map, spell, c.guid, Yes.triggered) == ActionResult.ok)
+            if (c.ai.castFor(spell, c.guid, Yes.triggered) == ActionResult.ok)
                 ++cast_;
         }
         return cast_;

@@ -413,7 +413,7 @@ unittest
     auto m = context.map(0);
     const keeperGuid = makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn);
     const bankerGuid = makeGuid(HighGuid.unit, creatureBanker, bankerSpawn);
-    (cast(Creature) m.findObject(keeperGuid)).ai.despawnFor(m, 0);
+    (cast(Creature) m.findObject(keeperGuid)).ai.despawnFor(0);
     now += 100.msecs;
     m.update(100.msecs);
     m.update(100.msecs);

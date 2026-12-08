@@ -671,7 +671,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     {
         addonAurasDue = false;
         if (ai !is null)
-            ai.castAddonAuras(map, addonAuras);
+            ai.castAddonAuras(addonAuras);
     }
 
     /// What it holds in `slot` (0 main hand, 1 off hand, 2 ranged); no display: nothing.
@@ -1227,7 +1227,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
             caster.auraEndedOn(map.unitOf(this), aura);
         if (ai is null)
             return;
-        ai.auraLost(aura.caster, aura.spell.id, map);
+        ai.auraLost(aura.caster, aura.spell.id);
         foreach (i; 0 .. 3)
             if (aura.effects & (1 << i))
                 ai.spellScriptEvent(aura.spell, AuraEnded(EntityRef(aura.caster), EntityRef(guid), cast(ubyte) i, expired),
@@ -1680,7 +1680,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
                 if (alive && summon.summoner)
                     if (auto summoner = combat.creatureAt(summon.summoner))
                         if (summoner.ai !is null)
-                            summoner.ai.summonedGone(combat, guid);
+                            summoner.ai.summonedGone(guid);
                 combat.corpseExpired(this); // its summoned time is up: it goes
             }
             return;

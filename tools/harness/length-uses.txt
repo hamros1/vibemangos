@@ -16,9 +16,9 @@ world/cluster/regionrecovery.d regionsChanged 122
 world/core/context.d (module) 3126
 world/core/context.d makeMap 148
 world/core/map.d (module) 3783
-world/creatures/casting.d (module) 3501
+world/creatures/casting.d (module) 3489
 world/creatures/casting.d prepareCast 140
-world/creatures/casting.d targetsFor 188
+world/creatures/casting.d targetsFor 187
 world/creatures/dbscripts.d (module) 3489
 world/creatures/eventai.d act 221
 world/creatures/pethandlers.d (module) 2866

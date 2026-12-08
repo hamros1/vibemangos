@@ -432,7 +432,7 @@ final class Chat
             targetName = creature.template_.name;
             // Its script hears it.
             if (creature.ai !is null && creature.alive)
-                creature.ai.receivedEmote(me.state.guid, request.textEmote, me.map);
+                creature.ai.receivedEmote(me.state.guid, request.textEmote);
         }
         const range = env.settings.listenRangeTextEmote;
         import dmangos.protocol.chat : textEmote;

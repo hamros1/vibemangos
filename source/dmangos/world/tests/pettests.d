@@ -402,7 +402,7 @@ unittest
     // Killed: a corpse a while, then set aside dead; Call Pet cannot bring it, Revive Pet does.
     import dmangos.world.spells.casting : SpellCastResult, SpellTargets;
 
-    pet.ai.petStopAttack(map);
+    pet.ai.petStopAttack();
     {
         import dmangos.world.combat.unit : Blow, dealDamage, UnitRef;
 
@@ -1238,7 +1238,7 @@ unittest
     auto caster = context.summonCreature(map, boar, Position(-8945, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     auto neighbour = context.summonCreature(map, boar, Position(-8944, -130, 83.53f, 0), TempSpawnType.dead, 0, 0);
     const petHealth = pet.values.health, neighbourHealth = neighbour.values.health;
-    assert(caster.ai.castFor(map, nova, caster.guid, Yes.triggered) == ActionResult.ok);
+    assert(caster.ai.castFor(nova, caster.guid, Yes.triggered) == ActionResult.ok);
     assert(pet.values.health < petHealth, "the pet struck");
     assert(neighbour.values.health == neighbourHealth, "its friend not");
 }
@@ -1296,7 +1296,7 @@ unittest
     const cx = caster.position.x - me.x, cy = caster.position.y - me.y;
     assert(cx * cx + cy * cy > 3.2f * 3.2f, "Rexxar out of its area");
     const petHealth = pet.values.health, playerHealth = session.state.values.health;
-    assert(caster.ai.castFor(map, torch, session.state.guid, Yes.triggered) == ActionResult.ok);
+    assert(caster.ai.castFor(torch, session.state.guid, Yes.triggered) == ActionResult.ok);
     assert(pet.values.health < petHealth, "the pet beside it struck");
     assert(session.state.values.health == playerHealth, "the player it was cast at, five yards off, not");
 }
@@ -1353,7 +1353,7 @@ unittest
     const cx = caster.position.x - me.x, cy = caster.position.y - me.y;
     assert(cx * cx + cy * cy > 3.2f * 3.2f, "Rexxar out of its area");
     const petHealth = pet.values.health, playerHealth = session.state.values.health;
-    assert(caster.ai.castFor(map, torch, session.state.guid, Yes.triggered) == ActionResult.ok);
+    assert(caster.ai.castFor(torch, session.state.guid, Yes.triggered) == ActionResult.ok);
     assert(pet.values.health < petHealth, "the pet beside it struck");
     assert(session.state.values.health == playerHealth, "the player it was cast at, five yards off, not");
 }
@@ -1388,7 +1388,7 @@ unittest
     auto caster = context.summonCreature(map, wolf, Position(-8945, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     auto launcher = context.summonCreature(map, boar, Position(-8941, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     assert(caster !is null && launcher !is null);
-    assert(caster.ai.castFor(map, launch, caster.guid, Yes.triggered) == ActionResult.ok);
+    assert(caster.ai.castFor(launch, caster.guid, Yes.triggered) == ActionResult.ok);
     bool atLauncher, beforeCaster;
     foreach (o; map.objectsNear(caster.position, 30))
         if (auto go = cast(GameObject) o)
@@ -1426,7 +1426,7 @@ unittest
     context.worldData.spells.byId[call] = spell;
     auto caster = context.summonCreature(map, wolf, Position(-8945, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     assert(caster !is null);
-    assert(caster.ai.castFor(map, call, caster.guid, Yes.triggered) == ActionResult.ok);
+    assert(caster.ai.castFor(call, caster.guid, Yes.triggered) == ActionResult.ok);
     Creature summoned;
     foreach (o; map.objectsNear(caster.position, 10))
         if (auto c = cast(Creature) o)
@@ -1657,7 +1657,7 @@ unittest
     context.worldData.spells.byId[command] = spell;
     auto caster = context.summonCreature(map, boar, Position(-8945, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     auto friend = context.summonCreature(map, boar, Position(-8944, -130, 83.53f, 0), TempSpawnType.dead, 0, 0);
-    assert(caster.ai.castFor(map, command, caster.guid, Yes.triggered) == ActionResult.ok);
+    assert(caster.ai.castFor(command, caster.guid, Yes.triggered) == ActionResult.ok);
     assert(caster.auras.find(command) !is null && friend.auras.find(command) !is null, "itself and its friend");
     assert(pet.auras.find(command) is null, "not its enemy's pet");
 }
@@ -1692,7 +1692,7 @@ unittest
     context.worldData.spells.byId[lightning] = spell;
     auto caster = context.summonCreature(map, boar, Position(-8945, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     const heroHealth = session.state.values.health, petHealth = pet.values.health;
-    assert(caster.ai.castFor(map, lightning, session.state.guid, Yes.triggered) == ActionResult.ok);
+    assert(caster.ai.castFor(lightning, session.state.guid, Yes.triggered) == ActionResult.ok);
     assert(session.state.values.health < heroHealth, "the player struck");
     assert(pet.values.health < petHealth, "and the pet the chain jumped to");
 }

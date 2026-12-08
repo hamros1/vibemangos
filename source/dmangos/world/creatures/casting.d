@@ -82,6 +82,9 @@ mixin template CreatureCasting()
 {
     import dmangos.world.creatures.lore : CreatureLore;
     import dmangos.world.core.map : Map;
+    import dmangos.world.spells.damage : SpellDamage, creatureAreaShape, creatureTargetInRange, databaseSpellEffect,
+        isCreatureTargetEffect, namedCreatureEffect, namedCreatureShape, namedVisualLifetimeMs, namedVisualRenewalMs,
+        permanentNamedCreatureVisual, spellDamage, spellJumpRadius, spellRangeResult;
     import dmangos.world.spells.ids;
     import std.math : PI, sqrt;
     import std.random : uniform, uniform01;
@@ -232,7 +235,7 @@ mixin template CreatureCasting()
     }
 
     /// A player's spell hit it (its script hears of it).
-    void spellHitBy(ulong caster, uint spell, uint schoolMask, Map map)
+    void spellHitBy(ulong caster, uint spell, uint schoolMask)
     {
         raiseScript(SpellHit(EntityRef(caster), spell, schoolMask));
         if (script is null)
@@ -240,7 +243,7 @@ mixin template CreatureCasting()
         script.spellHit(this, caster, spell, schoolMask);
     }
 
-    package(dmangos.world) void healedBy(uint spell, Map map)
+    package(dmangos.world) void healedBy(uint spell)
     {
         import dmangos.scripting.api : CreatureHealed;
 
@@ -251,7 +254,7 @@ mixin template CreatureCasting()
     }
 
     /// Its aura of `spell` from `caster` went (`Creature.loseAura`): its script hears of it.
-    void auraLost(ulong caster, uint spell, Map map)
+    void auraLost(ulong caster, uint spell)
     {
         // A charm's aura went: the charmer lets it go (`Unit::Uncharm`).
         if (me.petOwner == caster && caster)
@@ -260,7 +263,7 @@ mixin template CreatureCasting()
                 {
                     const kind = info.casting.applyAuraName[i];
                     if (kind == AuraType.modCharm || kind == AuraType.modPossess || kind == AuraType.modPossessPet)
-                        if (auto charmer = map.unit(caster))
+                        if (auto charmer = me.map.unit(caster))
                             if (charmer.kind == imported!"dmangos.world.combat.unit".UnitKind.player)
                                 charmer.session.pets.endCharm();
                 }
@@ -268,7 +271,7 @@ mixin template CreatureCasting()
     }
 
     /// A player's text emote at it.
-    void receivedEmote(ulong player, uint textEmote, Map map)
+    void receivedEmote(ulong player, uint textEmote)
     {
         import dmangos.scripting.api : EmoteReceived;
 
@@ -282,10 +285,10 @@ mixin template CreatureCasting()
     }
 
     /// `.castself` on a creature: it casts `spell` at itself.
-    void castFromCommand(const(SpellInfo)* spell, Map map)
+    void castFromCommand(const(SpellInfo)* spell)
     {
         castSpell(spell, me.guid, 0);
-        map.wake(me.guid);
+        me.map.wake(me.guid);
     }
 
     /// Whether it is casting a spell now.
@@ -377,7 +380,6 @@ mixin template CreatureCasting()
     {
         import dmangos.world.core.context : WorldContext;
         import dmangos.world.spells.casting : duration;
-        import dmangos.world.spells.damage : namedVisualRenewalMs, permanentNamedCreatureVisual;
 
         auto caster = spellCaster();
         const ms = caster.modDuration(spell, duration(*spell, lore.clientData, caster.level));
@@ -467,8 +469,6 @@ mixin template CreatureCasting()
 
     private void updateCreatureChannel(int diff)
     {
-        import dmangos.world.spells.damage : permanentNamedCreatureVisual;
-
         const spell = channelSpell;
         if (spell is null)
             return;
@@ -508,7 +508,6 @@ mixin template CreatureCasting()
     {
         import dmangos.cluster.protocol : AreaDamage;
         import dmangos.world.core.context : WorldContext;
-        import dmangos.world.spells.damage : namedVisualLifetimeMs, namedVisualRenewalMs;
 
         visualRenewalMs = namedVisualRenewalMs;
         namedChannelPeer = peer;
@@ -531,7 +530,6 @@ mixin template CreatureCasting()
 
     private bool canMaintainCreatureChannel(const(SpellInfo)* spell, UnitRef target, bool named)
     {
-        import dmangos.world.spells.damage : creatureTargetInRange;
         import dmangos.world.spells.scripttargets : namedCreatureRange;
 
         const at = target.position, from = me.position;
@@ -604,7 +602,6 @@ mixin template CreatureCasting()
     private size_t selectableNamedCreatureEffect(const(SpellInfo)* spell)
     {
         import dmangos.world.core.context : WorldContext;
-        import dmangos.world.spells.damage : databaseSpellEffect, namedCreatureEffect;
 
         if (auto context = lore)
             return context.remoteSpells.namedCreatureRouting(spell);
@@ -627,8 +624,9 @@ mixin template CreatureCasting()
      * channelling visual would hold it busy for good), as CMaNGOS's `LoadCreatureAddon` adds them. One it has already
      * (brought by a handoff) is left.
      */
-    package void castAddonAuras(Map map, const(uint)[] ids)
+    package void castAddonAuras(const(uint)[] ids)
     {
+        auto map = me.map;
         import dmangos.world.spells.auraapplication : applyAura;
         import dmangos.world.spells.ids : SpellEffect;
 
@@ -700,7 +698,7 @@ mixin template CreatureCasting()
             auto map = world_;
             if (creature is null || creature.ai is null || map is null)
                 return refuse(SpellCastResult.badTargets);
-            return creature.ai.castFor(map, spell.id, target, Yes.triggered) == ActionResult.ok
+            return creature.ai.castFor(spell.id, target, Yes.triggered) == ActionResult.ok
                 || refuse(creature.ai.castRefusal);
         }
         const namedEffect = selectableNamedCreatureEffect(spell);
@@ -985,7 +983,6 @@ mixin template CreatureCasting()
     private imported!"dmangos.world.spells.casting".SpellCastResult creatureRangeResult(const(SpellInfo)* spell,
         ulong target)
     {
-        import dmangos.world.spells.damage : spellRangeResult;
         import dmangos.world.spells.casting : SpellCastResult;
 
         if (target == me.guid)
@@ -1020,7 +1017,6 @@ mixin template CreatureCasting()
         UnitRef other, uint flags, bool triggered, bool selectedChannelTarget, bool missiles)
     {
         import dmangos.world.spells.casting : SpellCastResult;
-        import dmangos.world.spells.damage : creatureAreaShape, isCreatureTargetEffect;
 
         // Only a resurrection is for the dead (Mandokir's chained spirits' Revive).
         if (!other.alive && !spell.hasEffect(SpellEffect.resurrect) && !spell.hasEffect(SpellEffect.resurrectNew))
@@ -1083,7 +1079,6 @@ mixin template CreatureCasting()
     /// The implicit targets the creature resolves: the caster, enemies in an area or cone, or the target.
     private ulong[] targetsFor(const(SpellInfo)* spell, size_t i, ulong target)
     {
-        import dmangos.world.spells.damage : namedCreatureShape;
         import dmangos.world.spells.scripttargets : excludedAreaTarget;
 
         const a = spell.implicitTargetA[i], b = spell.casting.implicitTargetB[i];
@@ -1334,8 +1329,6 @@ mixin template CreatureCasting()
     private void go(const(SpellInfo)* spell, ulong target, bool takeMana, bool auraAbsent = false,
         ulong[] selectedWeaponTargets = null, CustomValues custom = CustomValues.init, bool selectedChannelTarget = false)
     {
-        import dmangos.world.spells.damage : permanentNamedCreatureVisual;
-
         CreatureGo s;
         s.spell = spell;
         s.target = target;
@@ -1409,7 +1402,6 @@ mixin template CreatureCasting()
     {
         import dmangos.protocol.spell : spellFailurePacket, spellFailurePackets;
         import dmangos.world.spells.casting : SpellCastResult;
-        import dmangos.world.spells.damage : creatureTargetInRange;
 
         with (s)
         {
@@ -1483,7 +1475,6 @@ mixin template CreatureCasting()
     /// Who each effect reaches: the named creatures and objects its spell names, the channel's target, or its own targets; false if a channel's remote target could not be sent its part.
     private bool pickTargets(ref CreatureGo s)
     {
-        import dmangos.world.spells.damage : databaseSpellEffect, namedCreatureShape;
         import dmangos.world.spells.effects : rollEffectChance;
         import dmangos.world.spells.scripttargets : namedCreatureCenter, spellCone, namedCreatureRadius,
             namedCreatureEntry, namedCreaturesInArea, nearestNamedCreature;
@@ -1660,7 +1651,7 @@ mixin template CreatureCasting()
                 if (r.miss == SpellMissInfo.none && r.guid != me.guid)
                     if (auto hit = world_.creatureAt(r.guid))
                         if (hit.ai !is null)
-                            hit.ai.spellHitBy(me.guid, spell.id, 1u << spell.casting.school, world_);
+                            hit.ai.spellHitBy(me.guid, spell.id, 1u << spell.casting.school);
             foreach (r; results)
                 if (r.miss != SpellMissInfo.none)
                     missed[r.guid] = true;
@@ -1779,7 +1770,6 @@ mixin template CreatureCasting()
     private void finishGo(ref CreatureGo s)
     {
         import dmangos.scripting.api : CreatureCastFinished;
-        import dmangos.world.spells.damage : namedVisualLifetimeMs, permanentNamedCreatureVisual;
 
         with (s)
         {
@@ -1809,19 +1799,19 @@ mixin template CreatureCasting()
     // Instant effects of a creature-owned trap originate at the trap, even if its owner moved.
     private imported!"std.typecons".Nullable!Position trapOrigin;
 
-    package(dmangos.world) void springTrap(Map map, uint spell, ulong target, Position at)
+    package(dmangos.world) void springTrap(uint spell, ulong target, Position at)
     {
+        auto map = me.map;
         auto previous = trapOrigin;
         trapOrigin = at;
         scope(exit) trapOrigin = previous;
-        castFor(map,spell,target,Yes.triggered);
+        castFor(spell,target,Yes.triggered);
     }
 
     private bool sendCreatureAreaEffects(const(SpellInfo)* spell, ulong target, bool triggered, bool auraAbsent)
     {
         import dmangos.world.core.context : WorldContext;
         import dmangos.world.cluster.replication : Replica;
-        import dmangos.world.spells.damage : creatureAreaShape;
         import dmangos.world.spells.scripttargets : excludedAreaTarget;
         import dmangos.world.combat.unit : combatRelations;
 
@@ -1910,7 +1900,7 @@ mixin template CreatureCasting()
             return;
         static if (!imported!"dmangos.clientversion".isTbc)
             if (me.petData !is null && me.petOwner && react != ReactState.passive)
-                petAttack(victim, world_);
+                petAttack(victim);
         const end = chargeEnd(world_, me.position, victim);
         const speed = spell.casting.speed > 0 ? spell.casting.speed : baseChargeSpeed;
         if (end.distanceSq2d(me.position) >= 0.01f)
@@ -1995,8 +1985,6 @@ mixin template CreatureCasting()
     /// A school's damage to `guid` (`dmangos.world.spells.damage.spellDamage`); -1: a weapon's, its roll made already.
     package void spellDamageTo(const(SpellInfo)* spell, ulong guid, uint damage, int school)
     {
-        import dmangos.world.spells.damage : spellDamage, SpellDamage;
-
         auto other = world_.unit(guid);
         if (!other)
             return;
@@ -2158,12 +2146,13 @@ mixin template CreatureCasting()
     private bool sendingBack;
 
     /// It sends a player's `spell` back at its caster (a reflect: Ward of the Eye, Spell Reflection), as its own cast.
-    package(dmangos.world) void reflectBack(Map map, const(SpellInfo)* spell, ulong caster)
+    package(dmangos.world) void reflectBack(const(SpellInfo)* spell, ulong caster)
     {
+        auto map = me.map;
         sendingBack = true;
         scope (exit)
             sendingBack = false;
-        castFor(map, spell.id, caster, Yes.triggered);
+        castFor(spell.id, caster, Yes.triggered);
     }
 
     /// The spell on its next swing, instead of the swing (`true`): its weapon damage.
@@ -2188,7 +2177,6 @@ mixin template CreatureCasting()
         import std.algorithm.sorting : sort;
         import dmangos.world.combat : creatureSwingInReach;
         import dmangos.world.cluster.replication : Replica;
-        import dmangos.world.spells.damage : spellJumpRadius;
         import dmangos.world.combat.unit : UnitKind, combatRelations;
 
         if (cap <= 1)
@@ -2736,11 +2724,11 @@ mixin template CreatureCasting()
     {
         foreach (other; world_.creaturesNear(me.position, radius))
             if (other !is me && other.alive && other.ai !is null && !isEnemy(relating, other.ai.relating, me.client))
-                other.ai.aiEventFrom(type, me, invoker, world_);
+                other.ai.aiEventFrom(type, me, invoker);
     }
 
     /// Another creature's AI event, for its script.
-    void aiEventFrom(uint type, Creature sender, ulong invoker, Map map)
+    void aiEventFrom(uint type, Creature sender, ulong invoker)
     {
         if (script is null)
             return;

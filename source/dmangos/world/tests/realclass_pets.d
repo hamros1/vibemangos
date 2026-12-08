@@ -123,7 +123,7 @@ private bool petCasts(ref RealWorld w, Creature pet, uint spell, ulong target)
     pet.ai.petCooldowns = null;
     pet.ai.petCategoryCooldowns = null;
     pet.values.setPower(0, pet.values.maxPower(0));
-    return pet.ai.petCastByCommand(spellOf(w, spell), target, w.context.map(0)) == PetSpellOrder.started;
+    return pet.ai.petCastByCommand(spellOf(w, spell), target) == PetSpellOrder.started;
 }
 
 /// An ordered Bite starts the approach, then spends focus when the pet reaches its target.
@@ -148,10 +148,10 @@ unittest
     assert(pet.ai.currentVictim == target.guid, "an ordered Bite beyond melee range starts the attack");
     assert(bite !in pet.ai.petCooldowns && pet.values.power(2) == focus);
     auto map = w.context.map(0);
-    pet.ai.petUpdate(map, 1);
+    pet.ai.petUpdate(1);
     assert(bite !in pet.ai.petCooldowns);
     target.movement.position.x = pet.position.x + 2;
-    pet.ai.petUpdate(map, 1);
+    pet.ai.petUpdate(1);
     assert(bite in pet.ai.petCooldowns && pet.values.power(2) < focus);
 
     pet.ai.petCooldowns = null;
@@ -160,7 +160,7 @@ unittest
     hunter.write(Opcode.CMSG_PET_ACTION, ClientPetAction(pet.guid, actionButton(bite, ActiveState.disabled), target.guid));
     hunter.write(Opcode.CMSG_PET_ACTION, ClientPetAction(pet.guid, actionButton(CommandState.follow, ActiveState.command), 0));
     target.movement.position.x = pet.position.x + 2;
-    pet.ai.petUpdate(map, 1);
+    pet.ai.petUpdate(1);
     assert(!pet.ai.currentVictim && bite !in pet.ai.petCooldowns, "Follow cancels the queued opener");
 }
 
@@ -181,14 +181,14 @@ unittest
         target.movement.position.x += 18;
         pet.petData.learn(id, false, true);
         pet.values.setPower(2, pet.values.maxPower(2));
-        pet.ai.petAttack(map.unitOf(target), map);
-        pet.ai.petUpdate(map, 1);
+        pet.ai.petAttack(map.unitOf(target));
+        pet.ai.petUpdate(1);
         assert(id in pet.ai.petCooldowns, format!"pet used opener %s while approaching"(id));
         if (id == charge)
         {
             const chargePath = pet.spline.id;
             assert(pet.spline.showable && pet.spline.duration < 1000, "Charge launches its rush");
-            pet.ai.petUpdate(map, 1);
+            pet.ai.petUpdate(1);
             assert(pet.spline.id == chargePath, "chase does not replace the Charge path");
         }
         else
@@ -744,7 +744,7 @@ unittest
             talent(w, hunter, 19625);
         auto beast = tamed(w, hunter);
         auto kobold = foe(w, hunter);
-        beast.ai.petAttack(w.context.map(0).unitOf(kobold), w.context.map(0));
+        beast.ai.petAttack(w.context.map(0).unitOf(kobold));
         uint crits, swings;
         bool frenzied;
         foreach (_; 0 .. 1200) // two minutes
@@ -791,7 +791,7 @@ unittest
     w.now += 2.seconds;
     assert(w.castAt(hunter, intimidation, beast.guid) == SpellCastResult.ok);
     assert(beast.auras.find(intimidation) !is null, "on the pet");
-    beast.ai.petAttack(w.context.map(0).unitOf(kobold), w.context.map(0));
+    beast.ai.petAttack(w.context.map(0).unitOf(kobold));
     foreach (_; 0 .. 100)
     {
         pass(w, hunter, 100.msecs);

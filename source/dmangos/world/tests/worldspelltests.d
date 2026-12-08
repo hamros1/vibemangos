@@ -158,7 +158,7 @@ unittest
     auto statue = creatureBeside(context, 4857, 90104);
     enum uint stone = UnitFlags.immuneToPlayer | UnitFlags.immuneToNpc | UnitFlags.uninteractible;
     assert(!statue.values.hasAnyFlag!UNIT_FIELD_FLAGS(stone));
-    statue.ai.castFor(map, 10255, statue.guid, Yes.triggered);
+    statue.ai.castFor(10255, statue.guid, Yes.triggered);
     assert(statue.auras.find(10255) !is null);
     assert((statue.values.unitFlags & stone) == stone && statue.scriptRooted, "stone");
     map.unit(statue.guid).auraRemovedBy(10255);
@@ -320,7 +320,7 @@ unittest
     outrunner.ai.damageTaken(netted, 200);
     outrunner.ai.damageTaken(other, 150);
 
-    assert(outrunner.ai.castFor(map, 6533, netted.combatGuid, Yes.triggered) == ActionResult.ok);
+    assert(outrunner.ai.castFor(6533, netted.combatGuid, Yes.triggered) == ActionResult.ok);
     assert(netted.hasAuraOf(6533), "Net still roots its target");
     assert(netted.hasAuraOf(11920), "Net triggers Net Guard");
     assert(outrunner.ai.threatOf(netted.combatGuid) == 100, "Net halves the victim's threat");
@@ -343,11 +343,11 @@ unittest
     auto guardian = creatureBeside(context, 16384, 90108);
     ref v = hero.session.character.state.values;
     const health = v.health;
-    guardian.ai.castFor(map, 28265, hero.session.state.guid, Yes.triggered);
+    guardian.ai.castFor(28265, hero.session.state.guid, Yes.triggered);
     assert(v.health < health, "without its script it strikes");
     v.setHealth(health);
     context.worldData.spellScriptNames[28265] = "spell_scourge_strike";
-    guardian.ai.castFor(map, 28265, hero.session.state.guid, Yes.triggered);
+    guardian.ai.castFor(28265, hero.session.state.guid, Yes.triggered);
     assert(v.health == health, "a player passed over");
 }
 
@@ -414,7 +414,7 @@ private bool tribalDeathBuffsItsClan()
     auto avenger = creatureBeside(context, 3925, 90902);
     auto unrelated = creatureBeside(context, 3923, 90903);
     dying.takeDamage(uint.max);
-    dying.ai.castFor(context.map(mapEasternKingdoms), death.id, dying.guid, Yes.triggered);
+    dying.ai.castFor(death.id, dying.guid, Yes.triggered);
     return avenger.auras.find(8602) !is null && unrelated.auras.find(8602) is null;
 }
 

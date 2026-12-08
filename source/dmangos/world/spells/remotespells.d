@@ -383,7 +383,7 @@ final class RemoteSpells
             trigger.values.setFactionTemplate(proto.faction);
             // The invisible proxy is spawning an environmental hazard that can hit players and NPCs.
             trigger.values.removeFlags!UNIT_FIELD_FLAGS(UnitFlags.immuneToPlayer | UnitFlags.immuneToNpc);
-            if (trigger.ai.castFor(map_, spell.id, trigger.guid, Yes.triggered) != ActionResult.ok)
+            if (trigger.ai.castFor(spell.id, trigger.guid, Yes.triggered) != ActionResult.ok)
                 return false;
         }
         if (proto.extraFlags & 1)
@@ -832,7 +832,7 @@ final class RemoteSpells
             if (!result.spellMiss)
             {
                 if (victim.kind == UnitKind.creature)
-                    victim.creature.ai.spellHitBy(request.attacker, spell.id, 1u << spell.casting.school, map_);
+                    victim.creature.ai.spellHitBy(request.attacker, spell.id, 1u << spell.casting.school);
                 victim.hostileSpellLanded();
                 const current = victim.fighter;
                 hit.damage = creatureWeaponSpellDamage(spell.effect[weaponEffect], hit.damage, request.spellValue,
@@ -1409,7 +1409,7 @@ final class RemoteSpells
             }
         }
         else
-            creature.ai.spellHitBy(caster.combatGuid, child.id, 1u << child.casting.school, victim.map);
+            creature.ai.spellHitBy(caster.combatGuid, child.id, 1u << child.casting.school);
     }
 
     package void replyCreatureCast(ushort peer, const ref AreaDamage message,
@@ -1629,7 +1629,7 @@ final class RemoteSpells
     package static void namedCreatureHit(UnitRef victim, const ref AreaDamage message, const(SpellInfo)* spell)
     {
         if (victim.creature.alive)
-            victim.creature.ai.spellHitBy(message.caster, spell.id, 1u << spell.casting.school, victim.map);
+            victim.creature.ai.spellHitBy(message.caster, spell.id, 1u << spell.casting.school);
     }
 
     package void areaDamageLanded(ushort peer, const ref AreaDamage message)

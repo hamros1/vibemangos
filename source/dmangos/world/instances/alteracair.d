@@ -185,7 +185,7 @@ mixin template ValleyAir()
                 if (objective.x && launchPatrol(copy, wing.flyer, npc.position, objective))
                 {
                     r.state = FlightState.departed;
-                    npc.ai.despawnFor(who.currentMap, 0);
+                    npc.ai.despawnFor(0);
                 }
                 break;
             default: return;
@@ -204,7 +204,7 @@ mixin template ValleyAir()
         auto c = copy.context.summonCreature(map, entry, from, TempSpawnType.dead, 0, 0);
         if (c is null)
             return false;
-        c.ai.hostIn(map);
+        c.ai.hostIn();
         c.ai.hostFlying(true);
         c.ai.hostCombatMovement(false);
         c.ai.hostMoveTo(Location(center.x,center.y,center.z,0), 0, true);
@@ -321,7 +321,7 @@ mixin template ValleyAir()
                     if (target.session !is null && target.alive && canAttack(flyer.ai.relatingOf, target.relating, copy.context.clientData))
                     {
                         static immutable uint[] spells = [22088, 15285, 21188];
-                        flyer.ai.castFor(map, spells[p.attacks++ % spells.length], target.combatGuid, Yes.triggered);
+                        flyer.ai.castFor(spells[p.attacks++ % spells.length], target.combatGuid, Yes.triggered);
                         break;
                     }
             }

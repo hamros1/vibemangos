@@ -834,7 +834,7 @@ Result handleCastSelfCommand(GmCall gm, Rest args = Rest.init)
     if (auto character = cast(Character) target)
         character.spells.castSpell(spell, SpellTargets(TargetFlags.unit, character.state.guid), No.triggered, 0);
     else if (auto creature = cast(Creature) target)
-        creature.ai.castFromCommand(spell, gm.map);
+        creature.ai.castFromCommand(spell);
     gm.logCast("used castself with spell", id, target);
     return Result.done;
 }

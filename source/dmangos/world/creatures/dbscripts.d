@@ -3042,7 +3042,7 @@ mixin template DbScriptRunner()
             if (step.datalong2)
                 creature.ai.scriptThrowAiEvent(step.datalong, step.datalong2, target.guid);
             else if (target.creature !is null && target.creature.ai !is null)
-                target.creature.ai.aiEventFrom(step.datalong, creature, target.guid, map);
+                target.creature.ai.aiEventFrom(step.datalong, creature, target.guid);
             return;
         }
     }
@@ -3319,7 +3319,7 @@ unittest
     auto events = [greeted];
     keeper.ai.setScript(events, context.worldData.eventAi);
     anduin.read();
-    keeper.ai.receivedEmote(me.guid, wave, map);
+    keeper.ai.receivedEmote(me.guid, wave);
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_QUESTUPDATE_ADD_KILL), "the credit");
     assert(me.questStatus[credit].status == QuestState.complete);
     context.updateScripts(0);
@@ -3335,10 +3335,10 @@ unittest
     keeper.ai.setScript([phased], context.worldData.eventAi);
     assert(context.startScript(DbScriptType.relay, phaseRelay, map, keeper.guid, me.guid));
     context.updateScripts(0);
-    keeper.ai.receivedEmote(me.guid, wave, map);
+    keeper.ai.receivedEmote(me.guid, wave);
     assert(keeper.values.getByte!UNIT_FIELD_BYTES_1(0) == 1);
     context.updateScripts(100);
-    keeper.ai.receivedEmote(me.guid, wave, map);
+    keeper.ai.receivedEmote(me.guid, wave);
     assert(keeper.values.getByte!UNIT_FIELD_BYTES_1(0) == 4, "the phase-three rule fires after both relay steps");
     keeper.ai.scriptStandState(1);
 
@@ -3391,7 +3391,7 @@ unittest
         auto hearing = [heard];
         trainer.ai.setScript(hearing, context.worldData.eventAi);
         anduin.read();
-        keeper.ai.receivedEmote(me.guid, wave + 2, map);
+        keeper.ai.receivedEmote(me.guid, wave + 2);
         bool answered;
         foreach (packet; anduin.read())
             if (packet.opcode == Opcode.SMSG_EMOTE && packet.body_.length >= 12)
@@ -3437,7 +3437,7 @@ unittest
     auto summoning = [called];
     keeper.ai.setScript(summoning, context.worldData.eventAi);
     const before = map.creaturesNear(keeper.position, 10).length;
-    keeper.ai.receivedEmote(me.guid, wave + 1, map);
+    keeper.ai.receivedEmote(me.guid, wave + 1);
     Creature summoned;
     foreach (near; map.creaturesNear(keeper.position, 10))
         if (near.summon.type != TempSpawnType.none)
@@ -3457,7 +3457,7 @@ unittest
     changed.actions[2] = EventAiAction(ActionType.setSheath, [1, 0, 0]);
     auto looks = [changed];
     keeper.ai.setScript(looks, context.worldData.eventAi);
-    keeper.ai.receivedEmote(me.guid, wave + 2, map);
+    keeper.ai.receivedEmote(me.guid, wave + 2);
     assert(keeper.values.get!UNIT_FIELD_DISPLAYID == 1234 && keeper.values.get!UNIT_FIELD_MOUNTDISPLAYID == 555
         && keeper.values.getByte!UNIT_FIELD_BYTES_2(0) == 1, "its new look");
     // Held in place, a unit field set, threat wiped from everyone.
@@ -3467,7 +3467,7 @@ unittest
     held.actions[2] = EventAiAction(ActionType.threatAllPct, [-100, 0, 0]);
     auto holding = [held];
     keeper.ai.setScript(holding, context.worldData.eventAi);
-    keeper.ai.receivedEmote(me.guid, wave + 4, map);
+    keeper.ai.receivedEmote(me.guid, wave + 4);
     assert(keeper.immobilized && keeper.values.get!UNIT_NPC_EMOTESTATE == 69, "held, and its emote state set");
 
     // It becomes another creature: the banker's entry, keeping its guid.
@@ -3476,7 +3476,7 @@ unittest
     becomes.actions[0] = EventAiAction(ActionType.updateTemplate, [creatureBanker, 0, 0]);
     auto becoming = [becomes];
     keeper.ai.setScript(becoming, context.worldData.eventAi);
-    keeper.ai.receivedEmote(me.guid, wave + 5, map);
+    keeper.ai.receivedEmote(me.guid, wave + 5);
     assert(keeper.template_.entry == creatureBanker && keeper.values.get!OBJECT_FIELD_ENTRY == creatureBanker
         && keeper.guid == keeperGuid && keeper.alive, "a banker now");
 
@@ -3484,6 +3484,6 @@ unittest
     ended.actions[0] = EventAiAction(ActionType.die, [0, 0, 0]);
     auto ending = [ended];
     keeper.ai.setScript(ending, context.worldData.eventAi);
-    keeper.ai.receivedEmote(me.guid, wave + 3, map);
+    keeper.ai.receivedEmote(me.guid, wave + 3);
     assert(!keeper.alive, "it died");
 }

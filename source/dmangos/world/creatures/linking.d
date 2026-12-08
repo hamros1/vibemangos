@@ -219,11 +219,11 @@ final class Linking
                 break;
             case LinkEvent.despawn:
                 if (links[i].flags & LinkFlag.despawnOnDespawn)
-                    slave.ai.despawnFor(m, 0);
+                    slave.ai.despawnFor(0);
                 break;
             case LinkEvent.evade:
                 if (links[i].flags & LinkFlag.despawnOnEvade)
-                    slave.ai.despawnFor(m, 0);
+                    slave.ai.despawnFor(0);
                 else if (links[i].flags & LinkFlag.evadeOnEvade)
                     slave.ai.evadeWithLinked();
                 break;
@@ -289,7 +289,7 @@ final class Linking
             if (!slave.alive && (links[i].flags & LinkFlag.respawnOnRespawn))
                 respawnLinked(m, slave);
             else if (slave.alive && (links[i].flags & LinkFlag.despawnOnRespawn) && slave.ai !is null)
-                slave.ai.despawnFor(m, 0);
+                slave.ai.despawnFor(0);
         }
         respawnLinkedSpawns(m, master, LinkFlag.respawnOnRespawn);
     }
@@ -325,7 +325,7 @@ final class Linking
                 m.creatureDeath(slave);
             }
             else if ((links[i].flags & LinkFlag.despawnOnDeath) && slave.ai !is null)
-                slave.ai.despawnFor(m, 0);
+                slave.ai.despawnFor(0);
         }
     }
 

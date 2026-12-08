@@ -2008,7 +2008,7 @@ unittest
     auto map = w.context.map(0);
     auto playerTotem = summoned(w, who, searingTotem);
     auto creature = creatureOf(w, foe(w, who, 448, 12));
-    assert(creature.ai.castFor(map, searingTotem, creature.guid, Yes.triggered) == ActionResult.ok);
+    assert(creature.ai.castFor(searingTotem, creature.guid, Yes.triggered) == ActionResult.ok);
     Creature creatureTotem;
     foreach (c; map.creaturesNear(creature.position, 5))
         if (c.totemOwner == creature.guid)

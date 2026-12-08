@@ -599,7 +599,7 @@ final class Pets
         else if (save)
             write(slot);
         if (pet_.ai !is null && pet_.alive)
-            pet_.ai.petStopAttack(me.map);
+            pet_.ai.petStopAttack();
         if (me.map.findObject(pet_.guid) is pet_)
             me.map.removeObject(pet_.guid);
         pet_ = null;
@@ -1062,7 +1062,7 @@ final class Pets
         // The beast goes, to come back after its respawn time; whoever it fought (the hunter, as it tamed it)
         // is no longer in combat with it.
         beast.ai.dropThreat();
-        beast.ai.petStopAttack(me.map);
+        beast.ai.petStopAttack();
         me.map.corpseExpired(beast);
         auto creature = bring(state, entry, model, level, 0, ReactState.defensive, 0, 0);
         if (creature is null)
@@ -1282,7 +1282,7 @@ final class Pets
             charmedFlags = creature.values.unitFlags;
             charmedReaction = creature.ai.react;
             creature.ai.dropThreat();
-            creature.ai.petStopAttack(me.map);
+            creature.ai.petStopAttack();
             auto state = new PetState;
             state.type = PetType.guardian; // never saved: `write` keeps no charm
             state.owner = me.state.guid;
@@ -1342,7 +1342,7 @@ final class Pets
                 && pet_ is creature)
         {
             if (creature.ai !is null && creature.alive)
-                creature.ai.petStopAttack(me.map);
+                creature.ai.petStopAttack();
             creature.petOwner = 0;
             creature.petData = null;
             creature.values.setFactionTemplate(charmedFaction);
@@ -1429,9 +1429,9 @@ final class Pets
         if (pet_ is null || !pet_.alive || petState().command == CommandState.stay)
             return;
         if (auto other = me.map.unit(enemy))
-            pet_.ai.petAssist(other, me.map);
+            pet_.ai.petAssist(other);
         else if (auto creature = me.map.creatureAt(enemy))
-            pet_.ai.petAssist(me.map.unitOf(creature), me.map);
+            pet_.ai.petAssist(me.map.unitOf(creature));
     }
 
     /**
@@ -1587,7 +1587,7 @@ final class Pets
                     state.loyaltyPoints = 500;
                     break;
                 case 2:
-                    pet_.ai.petStopAttack(me.map);
+                    pet_.ai.petStopAttack();
                     pet_.ai.react = ReactState.passive;
                     state.command = CommandState.stay;
                     state.hasStay = false;
@@ -2113,12 +2113,12 @@ final class Pets
             switch (action)
             {
             case CommandState.stay:
-                pet.ai.petStopAttack(me.map);
+                pet.ai.petStopAttack();
                 state.command = CommandState.stay;
                 state.hasStay = false;
                 break;
             case CommandState.follow:
-                pet.ai.petStopAttack(me.map);
+                pet.ai.petStopAttack();
                 state.command = CommandState.follow;
                 state.hasStay = false;
                 break;
@@ -2132,8 +2132,8 @@ final class Pets
                     return sendFeedback(PetFeedback.cantAttackTarget);
                 if (pet.ai.currentVictim != target.combatGuid)
                 {
-                    pet.ai.petStopAttack(me.map);
-                    pet.ai.petAttack(target, me.map);
+                    pet.ai.petStopAttack();
+                    pet.ai.petAttack(target);
                     // The pet reacts with hostility.
                     me.deliver(aiReaction(pet.guid, 2)); // AI_REACTION_HOSTILE
                 }
@@ -2152,7 +2152,7 @@ final class Pets
             if (action > ReactState.aggressive)
                 return;
             if (action == ReactState.passive)
-                pet.ai.petStopAttack(me.map);
+                pet.ai.petStopAttack();
             pet.ai.react = cast(ReactState) action;
             break;
         case ActiveState.disabled, ActiveState.passive, ActiveState.enabled:
@@ -2174,7 +2174,7 @@ final class Pets
             return;
         if (!pet.ai.petSpellReady(info))
             return; // not ready: nothing said (`HandlePetCastSpellOpcode`)
-        const result = pet.ai.petCastByCommand(info, target, me.map);
+        const result = pet.ai.petCastByCommand(info, target);
         if (result == PetSpellOrder.started)
             castSpell(spell);
         if (result != PetSpellOrder.refused)
@@ -2603,7 +2603,7 @@ final class Pets
         auto pet = ownNamed(request.guid);
         if (pet is null || !pet.alive || pet.ai is null)
             return;
-        pet.ai.petStopAttack(me.map);
+        pet.ai.petStopAttack();
     }
 
     /// The client abandons the pet: a beast is let go for good; a demon goes back.
