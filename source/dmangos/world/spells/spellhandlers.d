@@ -858,7 +858,7 @@ package(dmangos.world):
 
             const weapon = me.state.inventory.equipped(equipmentSlotRanged);
             if (weapon !is null && weapon.proto.inventoryType == InventoryType.thrown && weapon.proto.stackable <= 1)
-                me.itemUse.loseDurability(equipmentSlotRanged, 1);
+                me.durability.slotLoss(equipmentSlotRanged, 1);
         }
     }
 

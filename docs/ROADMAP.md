@@ -27,13 +27,19 @@
   2. **(Done 2026-12-07.) A glossary** (`docs/GLOSSARY.md`): the core objects once renamed (`Character`, `state`, `worldState`,
      `context`, `worldData`, `map`, `session`, `me` in scripts) and where each lives.
   3. **(Begun 2026-12-07: the scenario tests of spellhandlers.d, context.d, map.d and loothandlers.d in
-     `world/tests/`; modules over 2,500 lines ratcheted in `tools/harness/length-lint.py`.) Modules a reader can hold:** `spellhandlers.d` (8,739 lines, class `Spells`) split into checking, casting and
+     `world/tests/`; modules over 2,500 lines ratcheted in `tools/harness/length-lint.py`. 2026-12-08: `database.d`
+     a package (`database/`: the interface, `mysql.d`, `memory.d`); `Battlefield` its own module; `SpellTargeting`
+     and `SpellChannel` out of `Spells`, now 4,353 lines. Left over 2,500: `node.d`, whose long tests read its
+     private state; `map.d` and `context.d`, one class each, which step 6 narrows.) Modules a reader can hold:** `spellhandlers.d` (8,739 lines, class `Spells`) split into checking, casting and
      effects, module and class names matching; `map.d`, `context.d`, `database.d`, `battleground.d` (4,000–5,000
      each) split along their parts; the long scenario `unittest`s of a split module moved into `world/tests/` (19% of
      all lines are unittest blocks); module length ratcheted.
-  4. **(Begun 2026-12-07: 16 functions, `tools/harness/bools-lint.py` counts the rest.) Arguments that say what they are:** bare `true`/`false` arguments (98 calls, `saveSpell(guid, spell, true,
+  4. **(Begun 2026-12-07: 16 functions, `tools/harness/bools-lint.py` counts the rest. 2026-12-08: 446 calls given
+     named arguments, `crit: true`, where the declaration's `bool` parameter is unambiguous; 1,344 left, mostly
+     tests, content scripts and struct literals.) Arguments that say what they are:** bare `true`/`false` arguments (98 calls, `saveSpell(guid, spell, true,
      false)`) made `Flag!"..."` or small enums, counted.
-  5. **Named numbers:** spell ids written as numbers in engine code (245) moved to `dmangos.world.spells.ids`; item
+  5. **(Mostly done 2026-12-08: engine code compares no spell id or item class as a bare number; the casts
+     remain.) Named numbers:** spell ids written as numbers in engine code (245) moved to `dmangos.world.spells.ids`; item
      classes, proficiency kinds and the like enums; typed field accessors taking away most of the 3,559 `cast(...)`.
 - **Narrow what code is handed, and give state its right owner (one refactor).** `Character` and `WorldContext`
   serve as service locators: a caller enters through a narrow-looking API, gets the whole player or world back, and
@@ -72,7 +78,8 @@
      The player's three names: `OnlinePlayer` split into a few small roles (replies, access, lifecycle, perhaps
      identity), each user taking only the ones it calls, `OnlinePlayer` kept as their sum while users move;
      `Player`'s changes that carry a rule written in more than one place (money, reputation, quest status) made
-     operations of one owner, as `Spellbook` is for spells (plain fields stay fields); last, the rename (`Player` the
+     operations of one owner (money done 2026-12-08: `PlayerState.canAfford`/`pay`/`receive` everywhere but the
+     loot-coin redemption, which sets the database's sum), as `Spellbook` is for spells (plain fields stay fields); last, the rename (`Player` the
      state, `Character` the logged-in player, `Inhabitant.character` a `Player`: e.g. `PlayerState` and
      `PlayerSession`), when fewer modules hold the types.
      Chains like `me.player.data.level` (3,110 `me.player.` in the world code): parts handed the state, not
@@ -81,7 +88,8 @@
      a field, counted by `tools/harness/state-lint.py` (only lowered); raw `values.get!`/`set!` inside a few owners.
      Also (2026-12-06): `Character` built from real parts a reader can open, not mixins (125 names from 3 mixins
      defined in other files); a part taking several delegates (`Spellbook`'s `flush`, `nextItemGuid`, ...; 178
-     delegate fields) handed one small named interface instead.
+     delegate fields) handed one small named interface instead (2026-12-08: `Spellbook`, `Achievements` with
+     `AchievementHolder`, `Summons`; no constructor takes three delegates now).
   7. **A creature knows its map:** 115 functions take `Map world`, and callers must `ai.bind(map)` first. Chaos gate.
 
 ## Clustering

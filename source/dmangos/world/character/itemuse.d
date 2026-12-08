@@ -20,9 +20,9 @@
  *   the time left (`SMSG_ITEM_TIME_UPDATE`) at login and when such an item comes into the inventory; the
  *   field counts down each second, and is saved every half minute and when the character is saved
  *   (`Player::UpdateItemDuration`, `Item::UpdateDuration`).)
- * $(LI Wear: each blow dealt or taken has a 0.5% chance to take a point of durability from a random worn item
- *   (`Unit::DealDamage`); a thrown weapon that does not stack loses one a throw.)
  * )
+ *
+ * Wear is `dmangos.world.character.durability`'s.
  */
 module dmangos.world.character.itemuse;
 
@@ -201,55 +201,6 @@ final class ItemUse
     // -----------------------------------------------------------------------
     // Wear
     // -----------------------------------------------------------------------
-
-    /**
-     * Damage dealt or taken: a chance in two hundred (`DurabilityLossChance.Damage`, 0.5%) that a worn item of a
-     * random equipment slot loses a point of durability; broken, its stats go (CMaNGOS `Unit::DealDamage`,
-     * `Player::DurabilityPointLossForEquipSlot`). A melee blow the player deals (`meleeDealt`) does not wear the
-     * ranged weapon: patch 1.3.0 fixed "melee weapon abilities ... causing durability damage to ranged weapons"
-     * (docs/research/rules-verification.md, 661).
-     */
-    package(dmangos.world) void wearOnHit(bool meleeDealt = false)
-    {
-        import std.random : uniform, uniform01;
-        import dmangos.world.core.defines : equipmentSlotEnd;
-
-        enum float chancePercent = 0.5f;
-        if (me.state is null || uniform01(me.map.random) * 100 >= chancePercent)
-            return;
-        loseDurability(wornSlot(meleeDealt, uniform(0, equipmentSlotEnd - (meleeDealt ? 1 : 0), me.map.random)), 1);
-    }
-
-    /// The equipment slot a wear roll `drawn` (0 .. the slots, less the ranged one for a melee blow dealt) picks.
-    package static ubyte wornSlot(bool meleeDealt, uint drawn) pure nothrow @nogc @safe
-    {
-        import dmangos.world.core.defines : equipmentSlotRanged;
-
-        return cast(ubyte)(meleeDealt && drawn >= equipmentSlotRanged ? drawn + 1 : drawn);
-    }
-
-    unittest
-    {
-        import dmangos.world.core.defines : equipmentSlotEnd, equipmentSlotRanged;
-
-        foreach (uint drawn; 0 .. equipmentSlotEnd - 1)
-            assert(wornSlot(true, drawn) != equipmentSlotRanged && wornSlot(true, drawn) < equipmentSlotEnd);
-        assert(wornSlot(false, equipmentSlotRanged) == equipmentSlotRanged, "taken, or a ranged blow: any slot");
-    }
-
-    /// The worn item in `slot` loses `points` of durability (not below 0); broken, its stats go.
-    package(dmangos.world) void loseDurability(ubyte slot, uint points)
-    {
-        auto item = me.state.inventory[inventorySlotBag0, slot];
-        if (item is null || !item.maxDurability || !item.durability)
-            return;
-        const now = item.durability > points ? item.durability - points : 0;
-        item.values.set!ITEM_FIELD_DURABILITY(now);
-        if (now == 0)
-            me.state.inventory.equipmentChanged = true; // broken: its stats go
-        me.state.inventory.setState(item, ItemState.changed);
-        me.flushInventory();
-    }
 
     // -----------------------------------------------------------------------
     // The equip cooldown

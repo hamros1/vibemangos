@@ -1,11 +1,12 @@
 # The Character members each part reaches: only ever lowered. `module N members | wiring members` (tools/harness/deps.py)
-world/character/death.d 20 auras battlefield deliver explorer flushInventory flushPlayerChanges gmActions instanceId_ map melee moveOrders npcs pets quests remoteAddress spells state trading travel zonePvp
+world/character/death.d 21 auras battlefield deliver durability explorer flushInventory flushPlayerChanges gmActions instanceId_ map melee moveOrders npcs pets quests remoteAddress spells state trading travel zonePvp
+world/character/durability.d 3 flushInventory map state
 world/character/enchanting.d 5 deliver flushInventory objects spellbook state
 world/character/environment.d 13 auras battlefield connection death deliver effects flushPlayerChanges gmSession map pets spells state taxi
 world/character/exploration.d 8 battlefield deliver flushPlayerChanges gmActions pvp send state surroundings
 world/character/homebind.d 4 deliver instanceId state travel
 world/character/itemhandlers.d 10 flushInventory flushPlayerChanges inventory npcs remoteAddress reputations secondsInWorld send spells state
-world/character/itemuse.d 7 deliver flushInventory gmSession map melee spells state
+world/character/itemuse.d 6 deliver flushInventory gmSession melee spells state
 world/character/loothandlers.d 16 actAtReplica auras bags deliver explorer flushInventory flushPlayerChanges map npcs pets quests reputations send state trading transferring
 world/character/mounting.d 4 auras deliver pets state
 world/character/moveorders.d 5 deliver movement remoteAddress state surroundings
@@ -63,5 +64,5 @@ world/spells/effecthandlers.d 14 auras death deliver flushPlayerChanges map mele
 world/spells/fishing.d 7 deliver map npcs objects pets quests state
 world/spells/physicalclasses.d 5 auras classRules map spells state
 world/spells/procs.d 6 auras classRules effects map spells state
-world/spells/spellhandlers.d 36 actAtOwner actAtReplica auras bags cancelPendingPlayerSpell classRules crowdControl death deliver dueling effects flushInventory flushPlayerChanges gmSession hasPendingPlayerSpell itemUse looting map melee mounting npcs objects petAuras pets physicalClasses professions pvp quests remoteAddress rituals scriptHooks state taxi trading travel unit
+world/spells/spellhandlers.d 37 actAtOwner actAtReplica auras bags cancelPendingPlayerSpell classRules crowdControl death deliver dueling durability effects flushInventory flushPlayerChanges gmSession hasPendingPlayerSpell itemUse looting map melee mounting npcs objects petAuras pets physicalClasses professions pvp quests remoteAddress rituals scriptHooks state taxi trading travel unit
 world/spells/targeting.d 4 dueling map melee state

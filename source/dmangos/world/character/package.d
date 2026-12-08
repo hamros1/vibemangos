@@ -112,6 +112,7 @@ import dmangos.protocol.packet : Packet;
 import dmangos.protocol.worldstate : notification;
 import dmangos.scripting.registry : ScriptRuntime;
 import dmangos.world.character.achievements : AchievementHolder, Achievements;
+import dmangos.world.character.durability : Durability;
 import dmangos.world.character.corpse : Corpse;
 import dmangos.world.character.inventory : Inventory;
 import dmangos.world.character.records : SavedRecords;
@@ -183,7 +184,8 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
     Surroundings surroundings; /// the player in its surroundings: water, lava and slime, falls, the breath and fatigue bars
     MoveOrders moveOrders; /// the server's movement orders: speeds, roots, knockbacks and the client's acknowledgements
     Procs procs; /// what the player's auras proc on: a swing, a spell, a hit taken
-    ItemUse itemUse; /// using items: their spells, cooldowns, wear
+    ItemUse itemUse; /// using items: their spells and cooldowns
+    Durability durability; /// wear: by blows, death and spells
     Explorer explorer; /// zones and areas: exploration XP, the zone's weather, PvP and channels as the player moves
     Grouping grouping; /// the group packets: invites, leaders, loot methods, raids, ready checks
     Rituals rituals; /// summoning rituals: the portal, its clickers and the summoned (`dmangos.world.objects.rituals`)
@@ -377,6 +379,7 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
         moveOrders = new MoveOrders(this);
         procs = new Procs(this, context);
         itemUse = new ItemUse(this, context);
+        durability = new Durability(this);
         explorer = new Explorer(this, context, context, groups, () => auras.updateAreaSpells(&npcs.conditionMet));
         grouping = new Grouping(this, context, groups, players, env, dungeons);
         death = new Death(this, context, dungeons, env, groups, ids, maps);

@@ -26,7 +26,6 @@ import dmangos.clientversion : isTbc;
 import dmangos.protocol.death : corpseQuery, deathReleaseLocation, noCorpse, playerSkinned, resurrectRequest;
 import dmangos.protocol.item : durabilityDamageDeath;
 import dmangos.protocol.movement : MoveOrder;
-import dmangos.world.character.durability : durabilityLossAll;
 import dmangos.world.creatures.npchandlers : NpcFlag;
 
 /// Corpse reclaim delays: 30 s, then 60 and 120 for deaths close together; `deathExpireStep` apart.
@@ -282,7 +281,7 @@ package(dmangos.world):
         me.melee.stop(No.clientInitiated);
         if (byCreature)
         {
-            durabilityLossAll(me, 0.10, inventory: false);
+            me.durability.lossAll(0.10, No.inventory);
             me.deliver(durabilityDamageDeath());
         }
         me.state.values.setHealth(0u);
@@ -438,7 +437,7 @@ package(dmangos.world):
         if (me.npcs.interactable(request.guid, spiritHealer) is null)
             return;
         bringBack(0.5f);
-        durabilityLossAll(me, 0.25, inventory: true);
+        me.durability.lossAll(0.25, Yes.inventory);
         applyResurrectionSickness();
         // To the graveyard nearest the corpse, if that is another than the one nearest the ghost.
         const(WorldSafeLocsEntry)* corpseGrave, ghostGrave;

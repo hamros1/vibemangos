@@ -10,7 +10,7 @@ world/character/environment.d 3
 world/character/exploration.d 3
 world/character/inventory.d 77
 world/character/itemhandlers.d 10
-world/character/itemuse.d 6
+world/character/itemuse.d 5
 world/character/loothandlers.d 6
 world/character/mounting.d 1
 world/character/moveorders.d 1
