@@ -26,7 +26,7 @@ world/data/conditions.d evaluate 132
 world/data/worlddata.d (module) 2793
 world/data/worlddata.d loadSpawns 248
 world/instances/battlefield.d payBattleground 144
-world/instances/battleground.d (module) 3106
+world/instances/battleground.d (module) 2755
 world/main.d run 509
 world/objects/transports.d generatePath 154
 world/social/groupservice.d run 141

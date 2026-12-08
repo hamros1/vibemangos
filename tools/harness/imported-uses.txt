@@ -53,7 +53,8 @@ world/instances/alteracair.d 1
 world/instances/alteracassaults.d 1
 world/instances/arena.d 1
 world/instances/battlefield.d 3
-world/instances/battleground.d 10
+world/instances/battleground.d 8
+world/instances/battlegrounds.d 2
 world/instances/bgqueue.d 1
 world/instances/dungeons.d 1
 world/instances/eyeofthestorm.d 1

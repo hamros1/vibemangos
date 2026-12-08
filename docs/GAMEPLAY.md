@@ -656,7 +656,7 @@ See the [roadmap](ROADMAP.md) for open work, the [spell audit](SPELLS.md) for sp
   enemies flagged for PvP). A blow that would kill leaves 1 health and loses the duel (the loser
   begs); 50 yards from the flag for 10 seconds flees it; declining, logging out or teleporting
   ends it; everyone around hears who won, and the debuffs each put on the other go.
-* **Battlegrounds** (`bgqueue.d`, `battleground.d`, `warsong.d`, `arathi.d`): Warsong Gulch, Arathi Basin and Alterac Valley.
+* **Battlegrounds** (`bgqueue.d`, `battleground.d` and `battlegrounds.d` (the copies this node runs), `warsong.d`, `arathi.d`): Warsong Gulch, Arathi Basin and Alterac Valley.
   * **Queueing:** at a battlemaster, alone or as a group, in brackets of ten levels; up to three
     queues at once; invitations last 80 seconds. The queues are a cluster service.
   * **A copy of the battleground** is made when enough of both sides wait, and runs on the node

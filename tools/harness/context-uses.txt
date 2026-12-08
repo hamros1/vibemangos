@@ -42,7 +42,8 @@ world/instances/alterac.d 4 existingMap map summonWildGameObject worldData
 world/instances/alteracair.d 6 clientData existingMap map summonCreature summonWildGameObject worldData
 world/instances/alteracassaults.d 3 existingMap map worldData
 world/instances/battlefield.d 3 battlegroup settleWrites warEffortHere
-world/instances/battleground.d 17 battlegroundQueue battlegrounds battlegroup calendar clock closeBattlegroundMap cluster creatureFactory dungeons gameObjectSpawnOf groups nodeId objectFactory services spawner summonCreature worldData | wiring calendar
+world/instances/battleground.d 13 battlegroundQueue battlegrounds battlegroup calendar clock gameObjectSpawnOf groups nodeId objectFactory services spawner summonCreature worldData | wiring calendar
+world/instances/battlegrounds.d 7 battlegroup closeBattlegroundMap cluster creatureFactory dungeons objectFactory services
 world/instances/bgqueue.d 2 canWrite cluster | wiring battlegroup config
 world/instances/dungeons.d 35 battlegrounds calendar cantSpawnWhileBossDead clientData cluster creatureFactory creatureSpawnOf deadCreatures existingMap groups instanceScripts links loans map mapConditionMet maps migrants objectFactory objectGone objectRespawns raise recovery respawnInCopy restoreDungeonObjectDeadlines restoreDungeonScriptRuns saveDungeonObjectDeadlines saveDungeonScriptRuns scripts settleWrites spawnIndex spawner summonsMade takeId worldData worldStateExpressionMet
 world/instances/scripthost.d 2 summon worldData
