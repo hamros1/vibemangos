@@ -16,14 +16,14 @@ world/cluster/regionrecovery.d regionsChanged 122
 world/core/context.d (module) 3151
 world/core/context.d makeMap 148
 world/core/map.d (module) 3630
-world/creatures/casting.d (module) 3486
+world/creatures/casting.d (module) 3490
 world/creatures/casting.d prepareCast 140
 world/creatures/casting.d targetsFor 187
 world/creatures/dbscripts.d (module) 3501
 world/creatures/eventai.d act 221
 world/creatures/pethandlers.d (module) 2866
 world/data/conditions.d evaluate 132
-world/data/worlddata.d (module) 2793
+world/data/worlddata.d (module) 2796
 world/data/worlddata.d loadSpawns 248
 world/instances/battlefield.d payBattleground 144
 world/instances/battleground.d (module) 2755
@@ -38,5 +38,5 @@ world/spells/classspells.d (module) 2793
 world/spells/effects.d applyEffect 576
 world/spells/remotespells.d applyAreaDamage 296
 world/spells/remotespells.d creatureSwingArrived 136
-world/spells/spellhandlers.d (module) 3825
+world/spells/spellhandlers.d (module) 3827
 world/spells/spellhandlers.d targetsOf 150

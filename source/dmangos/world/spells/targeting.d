@@ -94,7 +94,8 @@ final class SpellTargeting
         import dmangos.world.spells.scripttargets : namedCreatureRange, nearestNamedCreature;
 
         return nearestNamedCreature(me.map, me.state.position, namedCreatureRange(*spell, env.clientData),
-            entries, 0, acrossNodes, (ulong guid) => me.map.questSpawnVisible(me.state, guid));
+            entries, 0, acrossNodes, (ulong guid) => me.map.questSpawnVisible(me.state, guid),
+            env.worldData.spellScriptDeadTargets.get(spell.id, null));
     }
 
     /**

@@ -2169,7 +2169,8 @@ package(dmangos.world):
             if (namedShape == ImplicitTarget.unitScriptNearCaster)
             {
                 namedCenter = me.state.position;
-                if (auto near = nearestNamedCreature(me.map, namedCenter, namedRange, entries, 0, routeNamed, &questVisible))
+                if (auto near = nearestNamedCreature(me.map, namedCenter, namedRange, entries, 0, routeNamed, &questVisible,
+                    env.worldData.spellScriptDeadTargets.get(spell.id, null)))
                     scripted = [near];
             }
             else if (namedShape != ImplicitTarget.none)
@@ -2178,7 +2179,8 @@ package(dmangos.world):
                     me.state.position, spell.id in env.worldData.spellTargets, &c.targets, namedCenter);
                 if (hasNamedCenter)
                     scripted = namedCreaturesInArea(me.map, namedCenter, namedRange, entries, routeNamed,
-                        spell.casting.maxAffectedTargets, namedShape, spellCone(env.worldData, spell.id), &questVisible);
+                        spell.casting.maxAffectedTargets, namedShape, spellCone(env.worldData, spell.id), &questVisible,
+                        env.worldData.spellScriptDeadTargets.get(spell.id, null));
             }
             namedDestination = namedShape == ImplicitTarget.enumUnitsScriptAoeAtDestLoc && hasNamedCenter;
         }

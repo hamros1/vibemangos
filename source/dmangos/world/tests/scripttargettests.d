@@ -977,3 +977,33 @@ unittest
     castFromPlayer(scripted);
     assert(requests.length == 2 && source.dbScripts.runningScripts == 0, "a missing named creature leaves no script to run");
 }
+
+// A spell meant for a corpse (`spell_script_target` type 2) finds the dead creatures of its entry, and only those; a
+// spell meant for the living passes over them.
+unittest
+{
+    import dmangos.world.creatures.creature : CreatureSpawn;
+    import dmangos.world.spells.scripttargets : nearestNamedCreature;
+    import dmangos.world.tests.testclient;
+
+    auto db = newDatabase();
+    auto context = newCreationContext(db);
+    auto map = context.map(0);
+    const at = Position(100, 100, 40);
+    const near = CreatureSpawn(91021, creatureInnkeeper, 0, at.x + 3, at.y, at.z);
+    const far = CreatureSpawn(91022, creatureInnkeeper, 0, at.x + 6, at.y, at.z);
+    auto living = context.creatureFactory.make(&near), corpse = context.creatureFactory.make(&far);
+    map.addObject(living);
+    map.addObject(corpse);
+    corpse.values.setHealth(0u); // dead
+    corpse.die(map, context.unixTime);
+    const(uint)[] entries = [creatureInnkeeper];
+    const bool[uint] dead = [creatureInnkeeper: true];
+
+    assert(nearestNamedCreature(map, at, 20, entries, 0, false).combatGuid == living.guid);
+    assert(nearestNamedCreature(map, at, 20, entries, 0, false, null, dead).combatGuid == corpse.guid);
+    living.values.setHealth(0u);
+    living.die(map, context.unixTime);
+    assert(!nearestNamedCreature(map, at, 20, entries, 0, false));
+    assert(nearestNamedCreature(map, at, 20, entries, 0, false, null, dead).combatGuid == living.guid);
+}

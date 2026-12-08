@@ -209,12 +209,13 @@ package(dmangos.world) uint namedCreatureEntry(UnitRef candidate)
 
 /// Select across the caster's owned and observed creatures, sharing any target limit between them.
 package(dmangos.world) UnitRef[] namedCreaturesInArea(Map map, Position center, float reach, const(uint)[] entries,
-    bool acrossNodes, uint maxTargets, ImplicitTarget shape, int cone, scope bool delegate(ulong) visible = null)
+    bool acrossNodes, uint maxTargets, ImplicitTarget shape, int cone, scope bool delegate(ulong) visible = null,
+    const(bool[uint]) dead = null)
 {
     import std.algorithm.sorting : sort;
 
     UnitRef[] targets;
-    visitNamedCreatures(map, center, reach, entries, 0, acrossNodes, (UnitRef candidate, float) {
+    visitNamedCreatures(map, center, reach, entries, dead, 0, acrossNodes, (UnitRef candidate, float) {
         if ((visible is null || visible(candidate.combatGuid))
             && (shape != ImplicitTarget.enumUnitsScriptInCone60 || inSpellCone(center, candidate.position, cone)))
             targets ~= candidate;
@@ -232,11 +233,11 @@ package(dmangos.world) UnitRef[] namedCreaturesInArea(Map map, Position center, 
 
 /// Compare owned and observed creatures by distance, with a stable tie break.
 package(dmangos.world) UnitRef nearestNamedCreature(Map map, Position center, float reach, const(uint)[] entries,
-    ulong caster, bool acrossNodes, scope bool delegate(ulong) visible = null)
+    ulong caster, bool acrossNodes, scope bool delegate(ulong) visible = null, const(bool[uint]) dead = null)
 {
     UnitRef nearest;
     float best = reach ^^ 2;
-    visitNamedCreatures(map, center, reach, entries, caster, acrossNodes, (UnitRef candidate, float dist) {
+    visitNamedCreatures(map, center, reach, entries, dead, caster, acrossNodes, (UnitRef candidate, float dist) {
         if ((visible is null || visible(candidate.combatGuid))
             && (dist < best || (dist == best && (!nearest || candidate.combatGuid < nearest.combatGuid))))
         {
@@ -252,8 +253,10 @@ private float distanceSquared(Position a, Position b)
     return a.distanceSq(b);
 }
 
-private void visitNamedCreatures(Map map, Position center, float reach, const(uint)[] entries, ulong exclude,
-    bool acrossNodes, scope void delegate(UnitRef, float) visit)
+/// The creatures of `entries` within `reach` of `center`: living ones, but dead ones of the entries in `dead` (a spell
+/// meant for a corpse, `spell_script_target` type 2).
+private void visitNamedCreatures(Map map, Position center, float reach, const(uint)[] entries, const(bool[uint]) dead,
+    ulong exclude, bool acrossNodes, scope void delegate(UnitRef, float) visit)
 {
     import std.math : isFinite;
     import dmangos.world.cluster.replication : Replica;
@@ -264,7 +267,7 @@ private void visitNamedCreatures(Map map, Position center, float reach, const(ui
     const limit = reach ^^ 2;
     void consider(UnitRef candidate, uint entry)
     {
-        if (candidate.combatGuid == exclude || !candidate.alive || !entries.canFind(entry))
+        if (candidate.combatGuid == exclude || !entries.canFind(entry) || candidate.alive == ((entry in dead) !is null))
             return;
         const dist = distanceSquared(candidate.position, center);
         if (dist <= limit)

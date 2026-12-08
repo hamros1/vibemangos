@@ -664,6 +664,7 @@ final class WorldData
     /// `spell_script_target` (type 1, living creatures): the creatures of these entries a spell's
     /// `TARGET_UNIT_SCRIPT_NEAR_CASTER` means, by spell.
     uint[][uint] spellScriptTargets;
+    bool[uint][uint] spellScriptDeadTargets; /// of those, the entries meant dead (type 2: a corpse), by spell
     uint[uint][uint] spellScriptTargetMasks; /// excluded effects by spell and creature entry
     SpellScriptObject[][uint] spellScriptObjects; /// named game objects and their excluded effects, by spell
     bool[uint] taverns;                     /// `areatrigger_tavern`: the inns' area triggers
@@ -1928,9 +1929,11 @@ final class WorldData
                     spellFacing[row.get!uint(0)] = true;
         loadSpellCones(world);
         foreach (row; world.select!(SpellScriptTargetRow, "FROM spell_script_target"))
-            if (row.type == 1)
+            if (row.type == 1 || row.type == 2)
             {
                 spellScriptTargets[row.entry] ~= row.targetEntry;
+                if (row.type == 2)
+                    spellScriptDeadTargets[row.entry][row.targetEntry] = true;
                 if (row.inverseEffectMask)
                     spellScriptTargetMasks[row.entry][row.targetEntry] = row.inverseEffectMask;
             }

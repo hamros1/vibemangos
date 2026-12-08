@@ -1228,7 +1228,7 @@ mixin template CreatureCasting()
             import dmangos.world.spells.scripttargets : namedCreatureRange, nearestNamedCreature;
 
             if (auto other = nearestNamedCreature(world_, me.position, namedCreatureRange(*spell, lore.clientData),
-                named, me.guid, false))
+                named, me.guid, false, null, lore.worldData.spellScriptDeadTargets.get(spell.id, null)))
                 return [other.combatGuid];
         }
         // Its master (`TARGET_UNIT_CASTER_MASTER`: a voidwalker's Sacrifice shields its warlock).
@@ -1386,7 +1386,8 @@ mixin template CreatureCasting()
                 }
                 else
                     channelTarget = nearestNamedCreature(world_, me.position, namedCreatureRange(*spell, lore.clientData),
-                        context.remoteSpells.namedCreatureEntries(spell, channelEffect), me.guid, context.cluster.sendAreaDamage !is null);
+                        context.remoteSpells.namedCreatureEntries(spell, channelEffect), me.guid,
+                        context.cluster.sendAreaDamage !is null, null, lore.worldData.spellScriptDeadTargets.get(spell.id, null));
                 if (!channelTarget || !beginCreatureChannel(spell, channelTarget, named: true))
                     return false;
                 const entry = namedCreatureEntry(channelTarget);
@@ -1498,10 +1499,12 @@ mixin template CreatureCasting()
                 if (hasNamedCenter)
                     named = namedCreaturesInArea(world_, namedCenter, namedRange, namedEntries, routeNamed,
                         spell.casting.maxAffectedTargets, namedShape,
-                        spellCone(context is null ? null : context.worldData, spell.id));
+                        spellCone(context is null ? null : context.worldData, spell.id), null,
+                        lore.worldData.spellScriptDeadTargets.get(spell.id, null));
             }
             else if (namedShape == ImplicitTarget.unitScriptNearCaster)
-                if (auto nearest = nearestNamedCreature(world_, me.position, namedRange, namedEntries, me.guid, routeNamed))
+                if (auto nearest = nearestNamedCreature(world_, me.position, namedRange, namedEntries, me.guid, routeNamed,
+                    null, lore.worldData.spellScriptDeadTargets.get(spell.id, null)))
                     named = [nearest];
             const rule = lore.scriptRuntime.rule(spell.id);
             foreach (i; 0 .. 3)
@@ -1716,7 +1719,8 @@ mixin template CreatureCasting()
                     Position at;
                     // A location can be anchored to the caster itself when named (a firework helper).
                     if (const entries = lore.spellScriptTargets(spell.id, i))
-                        if (auto nearest = nearestNamedCreature(world_, me.position, reach, entries, 0, false))
+                        if (auto nearest = nearestNamedCreature(world_, me.position, reach, entries, 0, false, null,
+                            lore.worldData.spellScriptDeadTargets.get(spell.id, null)))
                         {
                             at = nearest.position;
                             found = true;
