@@ -16,6 +16,7 @@ import dmangos.protocol.chat : chatPacket;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.instances.bgqueue;
 import dmangos.world.character.store : NameInfo;
+import dmangos.world.character : AlreadySaved, InventorySave;
 import dmangos.world.data.database : BattlegroundReward, PvpStatsBattleground, PvpStatsPlayer;
 import dmangos.world.core.context : WorldContext;
 import dmangos.world.objects.gameobject : GameObject;
@@ -603,7 +604,7 @@ final class Battlefield
         if (delivered !is null)
         {
             me.bags.sendNewItem(delivered, carried, Yes.received, Yes.created);
-            me.flushInventory(alreadySaved: Yes.alreadySaved);
+            me.flushInventory(InventorySave(AlreadySaved()));
         }
         if (payment.mail.id)
             me.deliver(receivedMail());

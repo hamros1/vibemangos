@@ -77,7 +77,7 @@
      `LoreData`, `LorePlayers`, `LoreDeeds`, `LoreScripts` and `LoreSystems`, no user narrowed yet: its users are
      the AI's mixins, sharing one field, and the spells through `Caster.lore`; `WorldEnvironment` is 11 members); instance chests remembered by the instance's
      owner, not written by respawns; durability a part (done 2026-12-08); inventory flushing one coordinator whose saving is a
-     `SumType`; travel's far teleport owned in one place (found done: `dmangos.world.character.teleport`).
+     `SumType` (2026-12-08: `InventorySave`, flushed by `Character.flushInventory`); travel's far teleport owned in one place (found done: `dmangos.world.character.teleport`).
      The player's three names: `OnlinePlayer` split into a few small roles (replies, access, lifecycle, perhaps
      identity), each user taking only the ones it calls, `OnlinePlayer` kept as their sum while users move;
      `Player`'s changes that carry a rule written in more than one place (money, reputation, quest status) made

@@ -22,6 +22,7 @@ import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.client : ClientOptOutOfLoot;
 import dmangos.protocol.loot : lootList;
 import dmangos.world.character.corpse : Corpse;
+import dmangos.world.character : InventorySave, PlainSave;
 import dmangos.world.data.clientdata : Team;
 import dmangos.world.data.database : InstanceChestRecord, InstanceCorpseRecord, PickpocketRecord;
 
@@ -956,10 +957,12 @@ package(dmangos.world):
             group.broadcast(imported!"dmangos.protocol.packet".packet(pushed));
         else
             me.send(pushed);
-        me.flushInventory(No.moneyChanged, checkpoint is null ? InstanceChestRecord.init
-            : checkpoint(), award, corpse: corpseCheckpoint is null
-                ? InstanceCorpseRecord.init : corpseCheckpoint(),
-            pocket: pocketCheckpoint is null ? PickpocketRecord.init : pocketCheckpoint());
+        // Saved with the first of these it came from: an instance chest, a corpse, a pickpocketed creature, a roll.
+        const chest = checkpoint is null ? InstanceChestRecord.init : checkpoint();
+        const corpse = corpseCheckpoint is null ? InstanceCorpseRecord.init : corpseCheckpoint();
+        const pocket = pocketCheckpoint is null ? PickpocketRecord.init : pocketCheckpoint();
+        me.flushInventory(chest.spawn ? InventorySave(chest) : corpse.spawn ? InventorySave(corpse)
+            : pocket.spawn ? InventorySave(pocket) : award.token ? InventorySave(award) : InventorySave(PlainSave()));
         return InventoryResult.ok;
     }
 

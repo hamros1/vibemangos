@@ -126,6 +126,26 @@ import dmangos.world.core.scriptworld : ScriptWorld;
 import dmangos.world.core.worldenvironment : WorldEnvironment;
 import dmangos.world.creatures.deaths : DeadCreatures;
 import dmangos.world.data.database : InstanceChestRecord, InstanceCorpseRecord, LootAwardKey, PickpocketRecord;
+import std.sumtype : match, SumType;
+
+/// A flush that saves the inventory and money on their own (`saveInventory`): only if something changed.
+struct PlainSave
+{
+    Flag!"moneyChanged" moneyChanged; /// the money changed (saved even with no item changed)
+}
+
+/// A flush whose changes were saved already, with what caused them (a battleground's reward).
+struct AlreadySaved
+{
+}
+
+/**
+ * How `Character.flushInventory` saves what it sends: on their own, already saved, or in one transaction with what
+ * they came from (an instance chest's award, a corpse's, a pickpocketed creature's, a loot roll's award), so a
+ * crash cannot keep the one without the other.
+ */
+alias InventorySave = SumType!(PlainSave, AlreadySaved, InstanceChestRecord, InstanceCorpseRecord, PickpocketRecord,
+    LootAwardKey);
 import dmangos.world.events.gameevents : EventCalendar;
 import dmangos.world.events.scourge : InvasionFollower;
 import dmangos.world.events.worldpvp : WorldPvpFollower;
@@ -1268,11 +1288,13 @@ private:
      * update carries it all: new and changed items, then the player's fields that point at them, then
      * the items gone.
      */
-    package(dmangos.world) void flushInventory(Flag!"moneyChanged" moneyChanged = No.moneyChanged,
-        const InstanceChestRecord chest = InstanceChestRecord.init,
-        const LootAwardKey award = LootAwardKey.init, Flag!"alreadySaved" alreadySaved = No.alreadySaved,
-        const InstanceCorpseRecord corpse = InstanceCorpseRecord.init,
-        const PickpocketRecord pocket = PickpocketRecord.init)
+    package(dmangos.world) void flushInventory(Flag!"moneyChanged" moneyChanged = No.moneyChanged)
+    {
+        flushInventory(InventorySave(PlainSave(moneyChanged)));
+    }
+
+    /// ditto
+    package(dmangos.world) void flushInventory(InventorySave save)
     {
         import dmangos.world.objects.updatefields : PLAYER_BYTES_2;
 
@@ -1296,18 +1318,18 @@ private:
             sendUpdate(update);
         const changes = inventory.takeChanges();
         flushPlayerChanges(toSelf: false);
-        if (chest.spawn)
-            env.worldDatabase.saveChestAward(state.lowGuid, state.money.amount, state.values[PLAYER_BYTES_2], changes, chest);
-        else if (corpse.spawn)
-            env.worldDatabase.saveCorpseAward(state.lowGuid, state.money.amount, state.values[PLAYER_BYTES_2], changes, corpse);
-        else if (pocket.spawn)
-            env.worldDatabase.savePickpocketAward(state.lowGuid, state.money.amount, state.values[PLAYER_BYTES_2], changes,
-                pocket);
-        else if (award.token)
-            env.worldDatabase.saveLootAward(award, 0, env.unixTime, state.money.amount, state.values[PLAYER_BYTES_2],
-                changes);
-        else if (!alreadySaved && (changes.length || moneyChanged))
-            env.worldDatabase.saveInventory(state.lowGuid, state.money.amount, state.values[PLAYER_BYTES_2], changes);
+        auto db = env.worldDatabase;
+        const money = state.money.amount, bytes2 = state.values[PLAYER_BYTES_2];
+        save.match!(
+            (PlainSave plain) {
+                if (changes.length || plain.moneyChanged)
+                    db.saveInventory(state.lowGuid, money, bytes2, changes);
+            },
+            (AlreadySaved _) {},
+            (InstanceChestRecord chest) => db.saveChestAward(state.lowGuid, money, bytes2, changes, chest),
+            (InstanceCorpseRecord corpse) => db.saveCorpseAward(state.lowGuid, money, bytes2, changes, corpse),
+            (PickpocketRecord pocket) => db.savePickpocketAward(state.lowGuid, money, bytes2, changes, pocket),
+            (LootAwardKey award) => db.saveLootAward(award, 0, env.unixTime, money, bytes2, changes));
         bags.mailItemsAway();
     }
 
