@@ -23,6 +23,7 @@ import dmangos.world.data.clientdata : ClientData, Team, WorldSafeLocsEntry;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.data.worlddata : graveyardLinkKey, WorldData;
 import dmangos.clientversion : isTbc;
+import dmangos.world.character : tellDrunkenState;
 import dmangos.protocol.death : corpseQuery, deathReleaseLocation, noCorpse, playerSkinned, resurrectRequest;
 import dmangos.protocol.item : durabilityDamageDeath;
 import dmangos.protocol.movement : MoveOrder;
@@ -276,7 +277,9 @@ package(dmangos.world):
         me.spells.spellsOnLeave(leavingMap: false);
         me.zonePvp.died(); // Silithyst falls where its carrier does
         me.auras.removeOnDeath();
+        const drunkenBefore = me.state.drunkenState;
         me.state.setDrunk(0); // death sobers (`SetDeathState`)
+        tellDrunkenState(me, drunkenBefore);
         me.trading.cancelTrade(Yes.tellMe);
         me.melee.stop(No.clientInitiated);
         if (byCreature)

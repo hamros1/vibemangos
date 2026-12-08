@@ -19,7 +19,7 @@ import dmangos.world.spells.ids;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
 import dmangos.clientversion : isWotlk;
-import dmangos.world.character : Character;
+import dmangos.world.character : Character, tellDrunkenState;
 import dmangos.world.spells.classspells : CustomValues;
 
 /// A chance below 100 consumes one roll, regardless of how many targets the effect reaches.
@@ -797,7 +797,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     {
         auto who = p !is null && target == caster.guid ? p : playerAt(target);
         if (who !is null && who.state !is null && value > 0)
-            who.state.setDrunk(who.state.drunk + value * 256);
+            inebriate(who, value, c.castItemEntry);
         break;
     }
     case SpellEffect.sendTaxi: // SPELL_EFFECT_SEND_TAXI: the target player flies the misc value's taxi path, free
@@ -1028,4 +1028,12 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         assert(0, "not done by any caster: `doneBy` returned before the switch");
     }
     }
+}
+
+/// `who` drinks `points` more, 256 each (`EffectInebriate`), from `item` if one; 2.4.3 says so when it crosses a state.
+private void inebriate(Character who, int points, uint item)
+{
+    const drunkenBefore = who.state.drunkenState;
+    who.state.setDrunk(who.state.drunk + points * 256);
+    tellDrunkenState(who, drunkenBefore, item);
 }

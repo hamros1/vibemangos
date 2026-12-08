@@ -121,3 +121,12 @@ Packet raidGroupOnly(uint msLeft, uint error = 0)
     w.put(error);
     return Packet(Opcode.SMSG_RAID_GROUP_ONLY, w.data);
 }
+
+/// 2.4.3: the player is now saved to the instance it is in (`SMSG_INSTANCE_SAVE_CREATED` 0: the client's
+/// `INSTANCE_SAVED`, baaronz/decomp `Packet_SMSG_INSTANCE_SAVE_CREATED`; OregonCore sends it on a permanent bind).
+Packet instanceSaveCreated()
+{
+    ByteWriter w;
+    w.put(0u);
+    return Packet(Opcode.SMSG_INSTANCE_SAVE_CREATED, w.data);
+}

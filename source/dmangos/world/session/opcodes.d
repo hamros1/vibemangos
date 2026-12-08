@@ -561,6 +561,7 @@ enum Opcode : uint
     SMSG_SPIRIT_HEALER_CONFIRM = 0x222,
     SMSG_INIT_WORLD_STATES = 0x2C2,
     SMSG_UPDATE_WORLD_STATE = 0x2C3,
+    SMSG_INSTANCE_SAVE_CREATED = 0x2CB, /// (2.4.3's) "You are now saved to this instance"
     SMSG_RAID_INSTANCE_INFO = 0x2CC,
     SMSG_RAID_INSTANCE_MESSAGE = 0x2FA,
     CMSG_REQUEST_RAID_INFO = 0x2CD,
@@ -715,6 +716,7 @@ enum Opcode : uint
     CMSG_GMSURVEY_SUBMIT = 0x32A, /// (2.4.3's) a game master survey's answers
     CMSG_COMPLAIN = isWotlk ? 0x3C7 : 0x3C6,       /// (2.4.3's) a spammer reported
     SMSG_COMPLAIN_RESULT = isWotlk ? 0x3C8 : 0x3C7, /// (2.4.3's) ditto: received
+    SMSG_CROSSED_INEBRIATION_THRESHOLD = isWotlk ? 0x3C1 : 0x3C0, /// (2.4.3's) "You feel tipsy", "X looks drunk"
     SMSG_MOTD = 0x33D,            /// (2.4.3's) the message of the day
     SMSG_INSPECT_TALENT = isWotlk ? 0x3F4 : 0x3F3, /// (2.4.3's) a player inspected, with its talents
     CMSG_TOTEM_DESTROYED = isWotlk ? 0x414 : 0x413,         /// (2.4.3's) a totem right-clicked away, by its slot

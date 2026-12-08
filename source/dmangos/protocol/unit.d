@@ -32,6 +32,20 @@ struct ClientSetSelection
 }
 
 /// `SMSG_MOUNTSPECIAL_ANIM`: player `guid`'s mount rears up.
+/**
+ * 2.4.3: the player `guid` became sober, tipsy, drunk or smashed (`state` 0 to 3), from item `item` if one: the
+ * chat says so to it and those around (OregonCore `Player::SetDrunkValue`; the client's
+ * `Packet_SMSG_CROSSED_INEBRIATION_THRESHOLD`, baaronz/decomp).
+ */
+Packet crossedInebriationThreshold(ulong guid, uint state, uint item)
+{
+    ByteWriter w;
+    w.put(guid);
+    w.put(state);
+    w.put(item);
+    return Packet(Opcode.SMSG_CROSSED_INEBRIATION_THRESHOLD, w.data);
+}
+
 Packet mountSpecialAnim(ulong guid)
 {
     ByteWriter w;

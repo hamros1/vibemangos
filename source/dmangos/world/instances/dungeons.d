@@ -16,6 +16,7 @@ import dmangos.world.objects : HighGuid, makeGuid, temporaryCounterStart;
 import dmangos.world.instances.bgqueue : battlegroundOfMap;
 import dmangos.scripting.api : EntityRef;
 import dmangos.world.instances.scripthost : InstanceScript;
+import dmangos.protocol.instance : instanceSaveCreated;
 import dmangos.world.data.database : DungeonFightCheckpoint, InstanceChestRecord, InstanceCorpseRecord, PickpocketRecord,
     QuestActorCheckpoint, WorldDatabase;
 import dmangos.world.core.map : Map, MapObject;
@@ -383,6 +384,7 @@ final class Dungeons
             const player = inhabitant.state.guid;
             playerBinds.require(player, null)[key] = instance;
             env.worldDatabase.saveInstanceBind(group: false, cast(uint) player, instance, permanent: true);
+            inhabitant.deliver(instanceSaveCreated()); // "You are now saved to this instance"
         }
         info!"heroic instance %s of map %s locked till %s"(instance, state.mapId, state.resetAt);
     }

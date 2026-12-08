@@ -106,7 +106,8 @@ import dmangos.world.session.packets;
 
 import dmangos.world.session : Handles, WorldSession, WorldState;
 import dmangos.auth.database : LoginDatabase;
-import dmangos.clientversion : isWotlk;
+import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.protocol.unit : crossedInebriationThreshold;
 import dmangos.cluster.services : ServiceHost;
 import dmangos.protocol.packet : Packet;
 import dmangos.protocol.worldstate : notification;
@@ -1427,3 +1428,11 @@ private:
 
 }
 
+/// 2.4.3: tells `me` and those around that its drunken state is no longer `was` (`PlayerState.drunkenState`), from
+/// `item` if one.
+package(dmangos.world) void tellDrunkenState(Character me, uint was, uint item = 0)
+{
+    static if (isTbc)
+        if (me.state.drunkenState != was)
+            me.toSelfAndWatchers(crossedInebriationThreshold(me.state.guid, me.state.drunkenState, item));
+}

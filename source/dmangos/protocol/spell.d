@@ -102,9 +102,9 @@ Packet petCastFailed(uint spell, SpellCastResult result, const SpellInfo* info =
  * `OnSpellGo`, baaronz/decomp; CMaNGOS-classic writes the item there too).
  */
 /**
- * 3.3.5a: the projectile a ranged spell shows (cast flag 0x20): its display id and inventory type, the ammo's or a
- * thrown weapon's own (baaronz/decomp `Spell_C` reads them after the targets and calls `UpdateAmmoModel`). None:
- * no flag.
+ * 2.4.3 and 3.3.5a: the projectile a ranged spell shows (cast flag 0x20): its display id and inventory type, the
+ * ammo's or a thrown weapon's own (OregonCore `WriteAmmoToPacket`; baaronz/decomp `Spell_C` reads them after the
+ * targets and calls `UpdateAmmoModel`). None: no flag.
  */
 struct SpellAmmo
 {
@@ -132,11 +132,11 @@ Packet spellStartPacket(ulong caster, uint spell, uint castTimeMs, const ref Spe
         w.put(spell);
         static if (isTbc)
             w.put(castCount);
-        w.put(castFlagUnknown2);
+        w.put(cast(typeof(castFlagUnknown2))(castFlagUnknown2 | (ammo.displayId ? castFlagAmmo : 0)));
     }
     w.put(castTimeMs);
     targets.write(w);
-    static if (isWotlk)
+    static if (isTbc)
         if (ammo.displayId)
         {
             w.put(ammo.displayId);
@@ -161,7 +161,7 @@ Packet spellGoPacket(ulong caster, uint spell, const(TargetResult)[] results, co
     else
     {
         w.put(spell);
-        w.put(castFlagUnknown9);
+        w.put(cast(typeof(castFlagUnknown9))(castFlagUnknown9 | (ammo.displayId ? castFlagAmmo : 0)));
     }
     static if (isTbc)
     {
@@ -191,8 +191,8 @@ Packet spellGoPacket(ulong caster, uint spell, const(TargetResult)[] results, co
         w.patch(offset, count);
     }
     targets.write(w);
-    static if (isWotlk)
-        if (ammo.displayId) // (before the location's byte: TrinityCore 3.3.5's `SendSpellGo`)
+    static if (isTbc)
+        if (ammo.displayId) // (after the targets; 3.3.5a: before the location byte; OregonCore `SendSpellGo`)
         {
             w.put(ammo.displayId);
             w.put(ammo.inventoryType);

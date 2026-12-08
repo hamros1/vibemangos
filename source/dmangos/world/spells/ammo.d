@@ -4,7 +4,7 @@
  */
 module dmangos.world.spells.ammo;
 
-import dmangos.clientversion : isWotlk;
+import dmangos.clientversion : isTbc;
 import dmangos.protocol.spell : SpellAmmo;
 import dmangos.world.character : Character;
 import dmangos.world.core.defines : equipmentSlotRanged, InventoryType;
@@ -40,12 +40,13 @@ bool ammoFor(Character me, const(SpellInfo)* spell, out uint entry)
 }
 
 /**
- * 3.3.5a: the projectile a shot of `spell` shows: a thrown weapon's own, else the ammunition's (as `ammoFor`); none
- * for a spell not of the ranged slot, and in 1.12 and 2.4.3 (TrinityCore 3.3.5's `WriteAmmoToPacket`).
+ * 2.4.3 and 3.3.5a: the projectile a shot of `spell` shows: a thrown weapon's own, else the ammunition's (as
+ * `ammoFor`); none for a spell not of the ranged slot, and in 1.12 (OregonCore and TrinityCore 3.3.5
+ * `WriteAmmoToPacket`).
  */
 SpellAmmo ammoShown(Character me, const WorldData world, const(SpellInfo)* spell)
 {
-    static if (isWotlk)
+    static if (isTbc)
     {
         if (!spell.usesRangedSlot)
             return SpellAmmo.init;

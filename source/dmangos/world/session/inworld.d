@@ -878,7 +878,9 @@ private:
         pets.updateMood(elapsed);
         pets.updateTimedPet(elapsed);
         taxi.update(cast(int) elapsed.total!"msecs");
+        const drunkenBefore = state.drunkenState;
         state.soberUp(cast(int) elapsed.total!"msecs");
+        tellDrunkenState(this, drunkenBefore);
         crowdControl.updateCrowdControl(cast(int) elapsed.total!"msecs");
         classRules.updateReactives(cast(int) elapsed.total!"msecs");
         quests.updateTimed();

@@ -1050,6 +1050,12 @@ final class PlayerState : InventoryOwner
     package(dmangos.world) ushort drunk;
     private int drunkMs; // since it last wore off by a step
 
+    /// Its drunken state: 0 sober, 1 tipsy, 2 drunk, 3 smashed (`GetDrunkenstateByValue`).
+    @property uint drunkenState() const pure nothrow @nogc @safe
+    {
+        return drunk >= 23_000 ? 3 : drunk >= 12_800 ? 2 : (drunk & 0xFFFE) ? 1 : 0;
+    }
+
     /// Sets how drunk it is (`SetDrunkValue`).
     package(dmangos.world) void setDrunk(uint value)
     {
