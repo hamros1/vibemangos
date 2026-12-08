@@ -2066,7 +2066,7 @@ final class Map : MotionWorld
     }
 
     /// The home cell of a world object that moves when this node releases its region.
-    package ulong migrantHome(ulong guid)
+    package(dmangos.world) ulong migrantHome(ulong guid)
     {
         const slot = slotFor(guid);
         if (slot == uint.max || at(slot).replica)

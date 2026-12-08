@@ -1631,20 +1631,20 @@ unittest
     context.database = flaky;
 
     assert(context.startScript(DbScriptType.relay, relay, map, keeper.guid, anduin.session.state.guid));
-    context.updateScripts(0);
+    context.dbScripts.updateScripts(0);
     assert(db.loadOutdoorScripts(context.config.realmId).length == 1, "tracked outdoors");
-    context.updateScripts(1000); // claimed and committed, but the answer is lost
+    context.dbScripts.updateScripts(1000); // claimed and committed, but the answer is lost
     const me = cast(PlayerState) anduin.session.state;
     assert(flaky.claims == 1 && me.questStatus[questId].status != QuestState.complete, "not applied yet");
     now += 2.seconds; // past the retry's second, whatever part of a second the clock had begun on
-    context.updateScripts(0); // read back: the step is this run's
+    context.dbScripts.updateScripts(0); // read back: the step is this run's
     assert(me.questStatus[questId].status == QuestState.complete, "the committed credit reaches the player");
     assert(flaky.claims == 1, "not claimed twice");
-    assert(context.runningScripts == 1, "the run goes on");
+    assert(context.dbScripts.runningScripts == 1, "the run goes on");
     anduin.read();
-    context.updateScripts(2000);
+    context.dbScripts.updateScripts(2000);
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_EMOTE), "its next step runs");
-    assert(context.runningScripts == 0 && db.loadOutdoorScripts(context.config.realmId).length == 0);
+    assert(context.dbScripts.runningScripts == 0 && db.loadOutdoorScripts(context.config.realmId).length == 0);
 }
 
 // ---------------------------------------------------------------------------

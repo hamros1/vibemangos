@@ -482,11 +482,11 @@ unittest
     use.put(ubyte(1));
     SpellTargets(TargetFlags.self).write(use);
     client.write(Opcode.CMSG_USE_ITEM, use.data);
-    assert(relay.remote !is null && source.context.runningScripts == 0 && owner.context.runningScripts == 0,
+    assert(relay.remote !is null && source.context.dbScripts.runningScripts == 0 && owner.context.dbScripts.runningScripts == 0,
         "move to the thermometer's target before casting");
     relay.remote.update(50.msecs);
     relay.remote.update(10.seconds);
-    assert(source.context.runningScripts == 0 && owner.context.runningScripts == 1,
+    assert(source.context.dbScripts.runningScripts == 0 && owner.context.dbScripts.runningScripts == 1,
         "the target owner starts the original database script once");
 }
 
@@ -583,10 +583,10 @@ unittest
     from.replicaCreated(2, targetCell, focus.guid, encodeState(focus, 0));
     from.replicaCreated(2, targetCell, target.guid, encodeState(target, 0));
     ScriptGameObject[] commands;
-    owner.sendScriptGameObject = (ushort peer, const ref ScriptGameObject request) {
+    owner.dbScripts.sendScriptGameObject = (ushort peer, const ref ScriptGameObject request) {
         assert(peer == 1);
         commands ~= request;
-        source.scriptGameObjectArrived(2, request);
+        source.dbScripts.scriptGameObjectArrived(2, request);
         return true;
     };
 
@@ -611,16 +611,16 @@ unittest
     use.put(ubyte(1));
     SpellTargets(TargetFlags.self).write(use);
     client.write(Opcode.CMSG_USE_ITEM, use.data);
-    assert(relay.remote !is null && !source.runningScripts && !owner.runningScripts,
+    assert(relay.remote !is null && !source.dbScripts.runningScripts && !owner.dbScripts.runningScripts,
         "the item must move to the original target before casting");
     relay.remote.update(50.msecs);
     relay.remote.update(10.seconds);
-    assert(owner.runningScripts == 1 && !source.runningScripts);
+    assert(owner.dbScripts.runningScripts == 1 && !source.dbScripts.runningScripts);
     assert(commands.length == 1 && commands[0].action == ScriptGameObject.Action.summon && commands[0].entry == charge);
     assert(!from.gameObjectAt(nearFire) && !from.gameObjectAt(farFire) && !to.gameObjectAt(nearFire));
-    owner.updateScripts(0);
+    owner.dbScripts.updateScripts(0);
     assert(to.gameObjectAt(focusGuid) is null, "the real script despawns the original focus");
-    owner.updateScripts(1000);
+    owner.dbScripts.updateScripts(1000);
     assert(to.gameObjectAt(nearFire) !is null && from.gameObjectAt(farFire) !is null);
     assert(commands.length == 2 && commands[$ - 1].action == ScriptGameObject.Action.respawn
         && commands[$ - 1].target == farFire);
@@ -665,19 +665,19 @@ unittest
     const actorAt = Position(at.x + 2 * cellSize, at.y, at.z);
     auto actor = source.context.summonCreature(from, 6, actorAt, TempSpawnType.manual, 0, 0);
     uint commands;
-    source.context.sendScriptGameObject = (ushort peer, const ref ScriptGameObject request) {
+    source.context.dbScripts.sendScriptGameObject = (ushort peer, const ref ScriptGameObject request) {
         assert(peer == 2 && request.target == guid && request.action == ScriptGameObject.Action.close
             && request.delay == 76);
         ++commands;
-        owner.context.scriptGameObjectArrived(1, request);
-        owner.context.scriptGameObjectArrived(1, request);
+        owner.context.dbScripts.scriptGameObjectArrived(1, request);
+        owner.context.dbScripts.scriptGameObjectArrived(1, request);
         return true;
     };
 
     assert(source.context.startScript(DbScriptType.event, closeGate, from, actor.guid, 0));
-    source.context.updateScripts(1_999);
+    source.context.dbScripts.updateScripts(1_999);
     assert(gate.goState == goStateActive && commands == 0);
-    source.context.updateScripts(1);
+    source.context.dbScripts.updateScripts(1);
     assert(gate.goState == goStateReady && commands == 1 && from.gameObjectAt(guid) is null);
     gate.tick(to, 75_999);
     assert(gate.goState == goStateReady);
@@ -725,16 +725,16 @@ unittest
     const speaker = makeGuid(HighGuid.unit, demitrian, spawn);
     assert(from.creatureAt(speaker) !is null);
     ScriptCreatureStep sent;
-    source.context.sendScriptCreatureStep = (ushort peer, const ref ScriptCreatureStep request) {
+    source.context.dbScripts.sendScriptCreatureStep = (ushort peer, const ref ScriptCreatureStep request) {
         assert(peer == 2 && request.source == speaker && !sent.sequence);
         sent = request;
-        owner.context.scriptCreatureStepArrived(1, request);
-        owner.context.scriptCreatureStepArrived(1, request);
+        owner.context.dbScripts.scriptCreatureStepArrived(1, request);
+        owner.context.dbScripts.scriptCreatureStepArrived(1, request);
         return true;
     };
 
     assert(source.context.startScript(DbScriptType.questEnd, quest, from, speaker, 0));
-    source.context.updateScripts(0);
+    source.context.dbScripts.updateScripts(0);
     auto to = owner.context.map(kalimdor);
     assert(sent.sequence && !from.creaturesNear(at, 1).length);
     auto summons = to.creaturesNear(at, 1);
@@ -813,15 +813,15 @@ unittest
     observer.read();
 
     ScriptCreatureStep[] routed;
-    source.context.sendScriptCreatureStep = (ushort peer, const ref ScriptCreatureStep message) {
+    source.context.dbScripts.sendScriptCreatureStep = (ushort peer, const ref ScriptCreatureStep message) {
         assert(peer == 2 && message.actor == wytula.guid && message.script == 1428);
         routed ~= message;
-        owner.context.scriptCreatureStepArrived(1, message);
-        owner.context.scriptCreatureStepArrived(1, message);
+        owner.context.dbScripts.scriptCreatureStepArrived(1, message);
+        owner.context.dbScripts.scriptCreatureStepArrived(1, message);
         return true;
     };
     assert(source.context.startScript(DbScriptType.event, 1428, from, warlock.guid, 0));
-    source.context.updateScripts(2000);
+    source.context.dbScripts.updateScripts(2000);
     assert(routed.length == 2, "Wytula's flag removal and emote go to its owner");
     assert(!(magaz.values.get!UNIT_NPC_FLAGS & 2) && !(wytula.values.get!UNIT_NPC_FLAGS & 2));
     uint bows;
@@ -833,7 +833,7 @@ unittest
                 ++bows;
         }
     assert(bows == 1, "a repeated delivery cannot replay the remote ritual emote");
-    source.context.updateScripts(3000);
+    source.context.dbScripts.updateScripts(3000);
     assert(routed.length == 3, "the remote acolyte also runs its channel cast");
     bool visual;
     foreach (object; to.objectsNear(at, 10))
@@ -1755,7 +1755,7 @@ unittest
             boss.updateAuras(1);
             assert(!boss.auras.find(boon, player.guid), "the aura expires on the target's own clock");
         }
-        assert(owner.context.runningScripts == 0, "the target's timer cannot start the relay");
+        assert(owner.context.dbScripts.runningScripts == 0, "the target's timer cannot start the relay");
         if (casterMoves)
         {
             successor.context.database = source.db;
@@ -1776,7 +1776,7 @@ unittest
             };
             relay.remote.update(1.msecs);
             successor.context.update(source.now);
-            assert(completions == 1 && owner.context.runningScripts == 1 && !successor.context.runningScripts);
+            assert(completions == 1 && owner.context.dbScripts.runningScripts == 1 && !successor.context.dbScripts.runningScripts);
             continue;
         }
         const bundle = to.migrateOut(key => key == cell, 3, &owner.context.migrants.saveMigrant);
@@ -1794,24 +1794,24 @@ unittest
             hero.session.update(100.msecs);
             moved.updateAuras(100);
             source.context.update(source.now);
-            assert(!completions && !moved.auras.find(boon, player.guid) && !successor.context.runningScripts);
+            assert(!completions && !moved.auras.find(boon, player.guid) && !successor.context.dbScripts.runningScripts);
             assert(moved.values.factionTemplate == oldFaction);
             continue;
         }
 
         hero.session.update(1.msecs);
         source.context.update(source.now);
-        assert(!player.values.get!UNIT_CHANNEL_SPELL && completions == 1 && !owner.context.runningScripts,
+        assert(!player.values.get!UNIT_CHANNEL_SPELL && completions == 1 && !owner.context.dbScripts.runningScripts,
             "the former owner cannot apply the completion");
         from.replicaCreated(3, cell, boss.guid, encodeState(moved, 0));
         source.now += 50.msecs;
         source.context.update(source.now);
-        assert(completions == 2 && successor.context.runningScripts == 1,
+        assert(completions == 2 && successor.context.dbScripts.runningScripts == 1,
             "only the current owner starts the real EventAI relay");
         delivered.sequence = source.context.nextGameplaySequence();
         successor.context.remoteSpells.areaDamageArrived(1, delivered);
-        assert(successor.context.runningScripts == 1, "a replay cannot start the relay again");
-        successor.context.updateScripts(1);
+        assert(successor.context.dbScripts.runningScripts == 1, "a replay cannot start the relay again");
+        successor.context.dbScripts.updateScripts(1);
         assert(moved.values.factionTemplate == 7, "the actual relay changes Ras's faction");
     }
 }

@@ -31,7 +31,7 @@ world/core/map.d 2
 world/creatures/ai.d 1
 world/creatures/casting.d 6
 world/creatures/creature.d 4
-world/creatures/dbscripts.d 12
+world/creatures/dbscripts.d 13
 world/creatures/deaths.d 2
 world/creatures/eventai.d 2
 world/creatures/motion.d 9

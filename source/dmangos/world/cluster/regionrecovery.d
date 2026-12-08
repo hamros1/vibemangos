@@ -104,7 +104,7 @@ final class RegionRecoverer
                 auto timers = takeRegionRespawns(r);
                 if (auto m = r.map in context.maps)
                 {
-                    timers ~= context.takeRegionScriptRuns(*m, r);
+                    timers ~= context.dbScripts.takeRegionScriptRuns(*m, r);
                     if (r.next) // moving to another node: its objects and timers go along
                     {
                         const before = m.objectCount - m.replicaCount;
@@ -159,7 +159,7 @@ final class RegionRecoverer
         if (!recoveryRead)
             holdRegionRecovery(gained, arriving);
         queueQuestActorRecovery(gained, arriving);
-        context.restoreOutdoorScripts(gained);
+        context.dbScripts.restoreOutdoorScripts(gained);
         bool[uint] looked;
         foreach (ref r; gained)
             if (r.map !in looked)
@@ -565,7 +565,7 @@ final class RegionRecoverer
 
     package(dmangos.world) void checkpointOutdoorScriptObject(Map map, GameObject go, bool immediate = false)
     {
-        const expires = context.scriptedGameObjects.get(GameObjectOnMap(map, go.guid), 0L);
+        const expires = context.dbScripts.scriptedGameObjects.get(GameObjectOnMap(map, go.guid), 0L);
         const state = outdoorObjectCheckpoint(map, go, expires);
         if (state.actor)
             saveOutdoorScriptActor(state, immediate);
@@ -657,7 +657,7 @@ final class RegionRecoverer
                         }
                         else if (object.lootState == GoLootState.ready)
                         {
-                            if (GameObjectOnMap(where, object.guid) in context.scriptedGameObjects)
+                            if (GameObjectOnMap(where, object.guid) in context.dbScripts.scriptedGameObjects)
                                 checkpointOutdoorScriptObject(where, object);
                             else
                             {
@@ -674,7 +674,7 @@ final class RegionRecoverer
         import dmangos.world.objects : counterOf;
         import std.algorithm.comparison : among;
 
-        if (!context.savedOpenableToggle(actor.state))
+        if (!context.dbScripts.savedOpenableToggle(actor.state))
             return false;
         const guid = actor.actor;
         const counter = counterOf(guid);
@@ -768,7 +768,7 @@ final class RegionRecoverer
             const clean = grants.any!(grant => grant.clean && questActorRegion(grant.region, actor.map, actor.home));
             if (!clean && openable)
             {
-                context.restoreOutdoorOpenable(where, actor);
+                context.dbScripts.restoreOutdoorOpenable(where, actor);
                 continue;
             }
             if ((where.creatureAt(actor.actor) !is null || where.gameObjectAt(actor.actor) !is null)
@@ -1196,7 +1196,7 @@ final class RegionRecoverer
         if (migrant.kind == MigrantKind.scriptRun)
         {
             if (region.rect.containsKey(migrant.home))
-                context.restoreRegionScriptRun(destination.id, migrant);
+                context.dbScripts.restoreRegionScriptRun(destination.id, migrant);
             return null;
         }
         const creature = migrant.kind == MigrantKind.creatureRespawn;

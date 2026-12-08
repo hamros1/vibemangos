@@ -2017,7 +2017,7 @@ final class RemoteSpells
             if (miss)
                 return context.remoteSpells.replyCreatureCast(peer, message, miss);
         }
-        context.applyTargetSpellScript(spell.id, victim.map, message.caster, message.target);
+        context.dbScripts.applyTargetSpellScript(spell.id, victim.map, message.caster, message.target);
         if (victim.map.creatureAt(message.target) is victim.creature)
             context.remoteSpells.namedCreatureHit(victim, message, spell);
         context.remoteSpells.replyCreatureCast(peer, message, SpellMissInfo.none);

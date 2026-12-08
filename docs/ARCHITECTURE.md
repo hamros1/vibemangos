@@ -626,8 +626,8 @@ Three modules, split by what they depend on:
 * `dynobject.d` is a dynamic object: the spot of a persistent area aura as the clients see it; the
   caster's session (`spellhandlers.d`) ticks the aura's damage in it and removes it.
 * `dbscripts.d` runs database scripts: the `dbscripts_on_*` steps
-  (`DbScriptData`, by table and script id, in delay and priority order) and `DbScriptRunner`, a mixin
-  of `WorldContext` that keeps the scripts under way (`startScript`; quest, gossip and game object
+  (`DbScriptData`, by table and script id, in delay and priority order) and `DbScripts`, a part
+  of `WorldContext` (`dbScripts`) that keeps the scripts under way (`startScript`; quest, gossip and game object
   handlers start them), runs each step when its delay is reached in the world's tick, resolves its
   sources, targets and buddies on the map, and carries out its command through the creature's AI
   (texts, emotes, casts), the player's session (quest credit, casts) or the map (flags, game objects).

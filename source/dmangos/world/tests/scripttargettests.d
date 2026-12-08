@@ -964,7 +964,7 @@ unittest
     assert(aura.caster == target.guid && aura.stacks == 1, "the creature cast the step on itself once");
     castFromPlayer(casterOnly);
     assert(requests.length == 1, "an action that needs the caster stays on the caster's node");
-    source.updateScripts(0);
+    source.dbScripts.updateScripts(0);
     assert(player.auras.find(buff), "the caster can still run its own steps");
 
     assert(npc.ai.spellCaster());
@@ -975,5 +975,5 @@ unittest
     assert(aura && aura.caster == target.guid && aura.stacks == 2 && replies.length == 2);
     source.map(0).replicaRemoved(2, target.guid);
     castFromPlayer(scripted);
-    assert(requests.length == 2 && source.runningScripts == 0, "a missing named creature leaves no script to run");
+    assert(requests.length == 2 && source.dbScripts.runningScripts == 0, "a missing named creature leaves no script to run");
 }

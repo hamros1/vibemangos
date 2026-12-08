@@ -904,7 +904,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
 
     void scriptGameObject(ushort peer, const ref ScriptGameObject message)
     {
-        context.scriptGameObjectArrived(peer, message);
+        context.dbScripts.scriptGameObjectArrived(peer, message);
     }
 
     bool sendPartySummon(ushort peer, const ref PartySummon message)
@@ -924,7 +924,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
 
     void scriptCreatureStep(ushort peer, const ref ScriptCreatureStep message)
     {
-        context.scriptCreatureStepArrived(peer, message);
+        context.dbScripts.scriptCreatureStepArrived(peer, message);
     }
 
     bool sendTotemWeaponEnchant(ushort peer, const ref TotemWeaponEnchant message)

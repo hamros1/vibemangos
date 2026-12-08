@@ -25,7 +25,7 @@ world/combat/honor.d 1
 world/combat/package.d 5
 world/combat/unit.d 2
 world/core/config.d 2
-world/core/context.d 6
+world/core/context.d 9
 world/core/map.d 3
 world/core/mapworld.d 1
 world/core/writebehind.d 4

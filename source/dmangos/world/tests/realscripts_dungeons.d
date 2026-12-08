@@ -3019,7 +3019,7 @@ unittest
         d.choose(herald, 0); // ask to see it
         if (run == 0)
         {
-            assert(d.w.context.runningScripts > 0 && d.loadedObject(tribute) is null, "the tribute request is queued");
+            assert(d.w.context.dbScripts.runningScripts > 0 && d.loadedObject(tribute) is null, "the tribute request is queued");
             d.handoff();
             assert(!(d.find(mizzle).values.get!UNIT_NPC_FLAGS & 1), "Mizzle removed gossip while preparing the chest");
             d.handoff(); // after disabling gossip, before the delayed step enables it again

@@ -13,13 +13,13 @@ world/character/loothandlers.d rewardCreatureExperience 132
 world/character/playercreate.d addSpell 161
 world/character/store.d (module) 3841
 world/cluster/regionrecovery.d regionsChanged 122
-world/core/context.d (module) 3123
+world/core/context.d (module) 3151
 world/core/context.d makeMap 148
 world/core/map.d (module) 3630
 world/creatures/casting.d (module) 3486
 world/creatures/casting.d prepareCast 140
 world/creatures/casting.d targetsFor 187
-world/creatures/dbscripts.d (module) 3489
+world/creatures/dbscripts.d (module) 3501
 world/creatures/eventai.d act 221
 world/creatures/pethandlers.d (module) 2866
 world/data/conditions.d evaluate 132

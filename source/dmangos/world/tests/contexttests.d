@@ -315,7 +315,7 @@ unittest
     auto keeper = cast(Creature) m.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
     assert(keeper !is null && keeper.spline.finalized);
     assert(context.startScript(DbScriptType.relay, relay, m, keeper.guid, 0));
-    context.updateScripts(0);
+    context.dbScripts.updateScripts(0);
     assert(cast(WaypointMovement) keeper.generator !is null, "it walks the path");
     assert(!keeper.spline.finalized, "and is on its way at once");
 }
@@ -616,10 +616,10 @@ unittest
     assert(newMap.gameObjectAt(focus.guid) is movedFocus);
     movedFocus.tick(newMap, 150);
     assert(newMap.gameObjectAt(focus.guid) is null);
-    to.scriptedGameObjectsDue();
+    to.dbScripts.scriptedGameObjectsDue();
     assert(newMap.gameObjectAt(summon.guid) !is null);
     now += 6.seconds;
-    to.scriptedGameObjectsDue();
+    to.dbScripts.scriptedGameObjectsDue();
     assert(newMap.gameObjectAt(summon.guid) is null);
 }
 
@@ -1724,7 +1724,7 @@ unittest
     assert(keeper !is null);
     assert(scripted.startScript(DbScriptType.relay, relay, map, keeper.guid, player));
     assert(scripted.startScript(DbScriptType.relay, explore, map, keeper.guid, player));
-    scripted.updateScripts(0);
+    scripted.dbScripts.updateScripts(0);
     assert(sent.length == 2 && to == [2, 2] && sent[0].player == player && sent[1].player == player);
     assert(sent[0].kind == ScriptQuestCredit.Kind.kill && sent[0].quest == credited);
     assert(sent[1].kind == ScriptQuestCredit.Kind.explored && sent[1].quest == area);
@@ -1743,9 +1743,9 @@ unittest
     enum delayed = relay + 2;
     scripted.worldData.dbScripts.add(DbScriptType.relay, DbScriptStep(delayed, 1000, 0, ScriptCommand.killCredit, credited));
     assert(scripted.startScript(DbScriptType.relay, delayed, map, keeper.guid, player));
-    scripted.updateScripts(0);
+    scripted.dbScripts.updateScripts(0);
     assert(db.loadOutdoorScripts(scripted.config.realmId).length == 1);
-    scripted.updateScripts(1000);
+    scripted.dbScripts.updateScripts(1000);
     assert(!db.loadOutdoorScripts(scripted.config.realmId).length);
     const pending = db.pendingScriptQuestCredits(scripted.config.realmId);
     assert(pending.length == 1 && sent.length == 3 && sent[2] == pending[0]);

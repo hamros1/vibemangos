@@ -1115,10 +1115,10 @@ unittest
         context.worldData.dbScripts.add(DbScriptType.relay, open);
         context.worldData.dbScripts.add(DbScriptType.relay, again);
         context.startScript(DbScriptType.relay, 600, map, me.guid, 0);
-        context.updateScripts(0);
+        context.dbScripts.updateScripts(0);
         assert(gos[0].goState == goStateActive);
         map.update(10.msecs); // ticking from the next update on
-        context.updateScripts(100);
+        context.dbScripts.updateScripts(100);
         map.update(19_000.msecs);
         assert(gos[0].goState == goStateActive, "open for its 20 seconds");
         map.update(1500.msecs);

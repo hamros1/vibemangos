@@ -366,9 +366,36 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     /// The dungeon copies this node hosts and the binds to them (`dmangos.world.instances.dungeons`).
     Dungeons dungeons;
 
-    import dmangos.world.creatures.dbscripts : DbScriptRunner;
+    import dmangos.world.creatures.dbscripts : DbScripts;
 
-    mixin DbScriptRunner; // `dbscripts_on_*` under way
+    /// The database scripts (`dbscripts_on_*`) under way (`dmangos.world.creatures.dbscripts`).
+    DbScripts dbScripts;
+
+    /// See `DbScripts.startScript`.
+    bool startScript(imported!"dmangos.world.creatures.dbscripts".DbScriptType type, uint id, Map map, ulong source,
+        ulong target, imported!"dmangos.world.creatures.dbscripts".ScriptUnique unique
+            = imported!"dmangos.world.creatures.dbscripts".ScriptUnique.no)
+    {
+        return dbScripts.startScript(type, id, map, source, target, unique);
+    }
+
+    /// See `DbScripts.placeWildGameObject`.
+    void placeWildGameObject(Map map, uint entry, Position at, uint duration, ushort from = 0, bool forwarded = false)
+    {
+        dbScripts.placeWildGameObject(map, entry, at, duration, from, forwarded);
+    }
+
+    /// See `DbScripts.usesOutdoorObjectQueue`.
+    bool usesOutdoorObjectQueue(Map map, uint entry, uint duration)
+    {
+        return dbScripts.usesOutdoorObjectQueue(map, entry, duration);
+    }
+
+    /// See `DbScripts.queueOutdoorObject`.
+    bool queueOutdoorObject(Map map, uint entry, Position at, uint duration)
+    {
+        return dbScripts.queueOutdoorObject(map, entry, at, duration);
+    }
 
     import dmangos.world.events.weatherservice : WeatherHost, WeatherNotice, ZoneWeather;
 
@@ -645,6 +672,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         sessions = new Sessions(cluster_, () => writer);
         remotePlayers = new RemotePlayers;
         scriptCredits = new ScriptCredits(this, this, &settleWrites);
+        dbScripts = new DbScripts(this);
         tickets = new TicketDesk;
         objectRespawns_ = new ObjectRespawns(this);
         objectScripts_ = new ObjectScripts(this);
@@ -710,7 +738,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             this, &spawnRandom, &terrain);
         objectFactory = new GameObjectFactory(data, fleet_, this, scripts_,
             () => worldPvp);
-        summons = new Summons(this, this, this, creatureFactory, objectFactory, &spawnRandom, &scriptedGameObjects);
+        summons = new Summons(this, this, this, creatureFactory, objectFactory, &spawnRandom, &dbScripts.scriptedGameObjects);
         spawner = new Spawner(data, this, this, creatureFactory, objectFactory, loans_,
             deadCreatures_, recovery, objectRespawns_, creaturePools, calendar, dungeons, links_);
         scriptLookup = new ScriptLookup(this, scripts_);
@@ -1280,7 +1308,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
                         }
                         if (auto go = cast(GameObject) object)
                         {
-                            const expires = scriptedGameObjects.get(GameObjectOnMap(created, go.guid), 0L);
+                            const expires = dbScripts.scriptedGameObjects.get(GameObjectOnMap(created, go.guid), 0L);
                             auto migrant = migrants.saveMigratingObject(go, No.departing, expiresOverride: expires);
                             migrant.home = cellKeyAt(go.spawn.x, go.spawn.y);
                             return migrant;
@@ -1310,12 +1338,12 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
                     };
                     script.captureScriptRuns = (const(uint)[] selected) {
                         ByteWriter work;
-                        saveDungeonScriptRuns(id, work, departing: false, instance, selected);
+                        dbScripts.saveDungeonScriptRuns(id, work, departing: false, instance, selected);
                         return work.data;
                     };
                     script.restoreScriptRuns = (const(ubyte)[] saved) {
                         auto work = ByteReader(saved);
-                        restoreDungeonScriptRuns(id, work, cold: true);
+                        dbScripts.restoreDungeonScriptRuns(id, work, cold: true);
                     };
                     script.startDatabaseEvent = (uint event, EntityRef source, EntityRef target) {
                         startScript(imported!"dmangos.world.creatures.dbscripts".DbScriptType.event, event,
@@ -1570,7 +1598,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             }
             auto key = GameObjectOnMap(map, go.guid);
             objectScripts.tickingObjects.remove(key);
-            scriptedGameObjects.remove(key);
+            dbScripts.scriptedGameObjects.remove(key);
             scripts.destroy(go.behaviour);
         }
     }
@@ -2296,7 +2324,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         foreach (ref spawn; worldData.gameObjectSpawns)
             if (spawn.entry == entry && spawn.map == map.id)
             {
-                scriptSpawnGameObject(map, spawn.guid, null, seconds);
+                dbScripts.scriptSpawnGameObject(map, spawn.guid, null, seconds);
                 return true;
             }
         return false;
@@ -2501,7 +2529,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
                 && (range <= 0 || (spawn.x - near.x) ^^ 2 + (spawn.y - near.y) ^^ 2 + (spawn.z - near.z) ^^ 2 <= range * range)
                 && map.findObject(makeGuid(HighGuid.gameObject, spawn.entry, spawn.guid)) is null)
             {
-                scriptSpawnGameObject(map, spawn.guid, null, despawnSeconds);
+                dbScripts.scriptSpawnGameObject(map, spawn.guid, null, despawnSeconds);
                 count += map.findObject(makeGuid(HighGuid.gameObject, spawn.entry, spawn.guid)) !is null;
             }
         return count;
@@ -2878,7 +2906,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         purgeExpiredOutdoorCorpses();
         if (config.cluster.enabled && !config.cluster.gateway)
             conditions.pollOutdoorWorldStates(now);
-        updateScripts(cast(uint) elapsed.total!"msecs");
+        dbScripts.updateScripts(cast(uint) elapsed.total!"msecs");
         recovery.updateOutdoorScriptActors();
         recovery.updateDungeonFights();
         foreach (script; instanceScripts) // the dungeon scripts' own timers
@@ -2915,7 +2943,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         }
         fleet.updateShips();
         links.linkFollowers();
-        scriptedGameObjectsDue();
+        dbScripts.scriptedGameObjectsDue();
         deadCreatures.respawnDue(now);
         if (cluster.forwardGroup is null) // by one node
             postOffice.update(now);

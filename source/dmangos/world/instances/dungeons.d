@@ -501,7 +501,7 @@ final class Dungeons
 
         ByteWriter w;
         ByteWriter deadlines;
-        context.saveDungeonObjectDeadlines(mapId, deadlines); // before migrateOut removes the local objects and their timers
+        context.dbScripts.saveDungeonObjectDeadlines(mapId, deadlines); // before migrateOut removes the local objects and their timers
         uint[] ids;
         foreach (id, m; instanceMaps)
             if (instances.get(id, InstanceState.init).mapId == mapId && m.instanceId == id)
@@ -543,7 +543,7 @@ final class Dungeons
             info!"migration: instance %s of map %s leaves for node %s with %s objects"(id, mapId, next,
                 m is null ? 0 : before - (m.objectCount - m.replicaCount));
         }
-        context.saveDungeonScriptRuns(mapId, w, departing: true);
+        context.dbScripts.saveDungeonScriptRuns(mapId, w, departing: true);
         w.putBytes(deadlines.data);
         return w.data;
     }
@@ -575,8 +575,8 @@ final class Dungeons
         auto stored = instances.get(copy.instance, InstanceState.init);
         state.writer = &w;
         state.transfer(stored.dead, stored.usedUp);
-        context.saveDungeonScriptRuns(copy.mapId, w, departing: false, copy.instance);
-        context.saveDungeonObjectDeadlines(copy.mapId, w, copy.instance);
+        context.dbScripts.saveDungeonScriptRuns(copy.mapId, w, departing: false, copy.instance);
+        context.dbScripts.saveDungeonObjectDeadlines(copy.mapId, w, copy.instance);
         return w.data;
     }
 
@@ -595,8 +595,8 @@ final class Dungeons
         copy.transferPause(matchState);
         instances[id] = stored;
         restoreDungeonCopy(mapId, id, bundle);
-        context.restoreDungeonScriptRuns(mapId, r);
-        context.restoreDungeonObjectDeadlines(mapId, r);
+        context.dbScripts.restoreDungeonScriptRuns(mapId, r);
+        context.dbScripts.restoreDungeonObjectDeadlines(mapId, r);
         copy.recoveredAfterCrash();
     }
 
@@ -635,8 +635,8 @@ final class Dungeons
         }
         if (!r.empty) // older owners sent only the copy/object pairs
         {
-            context.restoreDungeonScriptRuns(mapId, r);
-            context.restoreDungeonObjectDeadlines(mapId, r);
+            context.dbScripts.restoreDungeonScriptRuns(mapId, r);
+            context.dbScripts.restoreDungeonObjectDeadlines(mapId, r);
         }
     }
 

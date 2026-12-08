@@ -1100,13 +1100,13 @@ unittest
         context.worldData.npcs.menus[100][0] = GossipMenuText(100, 1001, 7001, 0);
         DbScriptStep emote = {id: 7001, delay: 5000, command: ScriptCommand.emote, dataint: [1, 0, 0, 0]};
         context.worldData.dbScripts.add(DbScriptType.gossip, emote);
-        const before = context.runningScripts;
+        const before = context.dbScripts.runningScripts;
         anduin.write(Opcode.CMSG_GOSSIP_HELLO, ClientNpcGuid(trainer));
         assert(packet!ServerGossipMessage(anduin.read()).textId == 1001);
-        assert(context.runningScripts == before + 1, "the menu's script runs");
+        assert(context.dbScripts.runningScripts == before + 1, "the menu's script runs");
         anduin.write(Opcode.CMSG_GOSSIP_HELLO, ClientNpcGuid(trainer));
         anduin.read();
-        assert(context.runningScripts == before + 1, "not again while it runs for the trainer");
+        assert(context.dbScripts.runningScripts == before + 1, "not again while it runs for the trainer");
     }
 }
 

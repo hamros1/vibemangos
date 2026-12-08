@@ -68,7 +68,7 @@ interface LoreDeeds
     Creature summon(Map map, uint entry, Position at, uint type, uint durationMs, ulong summoner); /// ditto
     bool summonSpot(uint id, out Position at, out uint seconds); /// a `creature_ai_summons` row
     GameObject summonCreatureTrap(Map map, Creature owner, uint entry, Position at, uint seconds); /// a creature's trap
-    /// A wild game object placed by a spell or script (`DbScriptRunner.placeWildGameObject`).
+    /// A wild game object placed by a spell or script (`DbScripts.placeWildGameObject`).
     void placeWildGameObject(Map map, uint entry, Position at, uint duration, ushort from = 0, bool forwarded = false);
     /// Whether such an object waits in the outdoor queue (a cluster: its cell's owner places it), and queues one.
     bool usesOutdoorObjectQueue(Map map, uint entry, uint duration);
