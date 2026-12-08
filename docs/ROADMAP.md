@@ -72,7 +72,8 @@
      themselves and many forget), module by module from `guild.d`, the old form allowed until the last moves; the parts reaching most of `Character`
      (`spellhandlers.d`, `teleport.d`, `aurahandlers.d`, `pethandlers.d`, ...) are handed their parts; the world
      context's heaviest users (`battleground.d`, `bridge.d`) their services; `MapWorld`, `CreatureLore` and
-     `WorldEnvironment` split into small interfaces their users own (2026-12-08: `CreatureLore` is the sum of
+     `WorldEnvironment` split into small interfaces their users own (2026-12-08: `MapWorld` is the sum of `MapNews`,
+     `MapQuestions` and `MapSystems`; `CreatureLore` of
      `LoreData`, `LorePlayers`, `LoreDeeds`, `LoreScripts` and `LoreSystems`, no user narrowed yet: its users are
      the AI's mixins, sharing one field, and the spells through `Caster.lore`; `WorldEnvironment` is 11 members); instance chests remembered by the instance's
      owner, not written by respawns; durability a part (done 2026-12-08); inventory flushing one coordinator whose saving is a

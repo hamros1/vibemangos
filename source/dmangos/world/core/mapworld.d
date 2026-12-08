@@ -26,17 +26,9 @@ import dmangos.world.objects : UpdateValues;
 import dmangos.world.data.worlddata : SpawnDataTemplate;
 import dmangos.world.core.worldenvironment : WorldEnvironment;
 
-/**
- * What a map tells its world of, and asks it (`Map.world`): objects arriving and leaving, deaths, traps sprung,
- * checkpoints, the creatures it lends and the swings it sends elsewhere, and the subsystems that act on them. The
- * role a map holds instead of the whole world context (docs/ARCHITECTURE.md, "Dependencies"); `WorldContext`
- * implements it.
- */
-interface MapWorld : WorldEnvironment, ScriptWorld, PlayerDirectory, IdSource
+/// What happens on a map, told to its world by the map where it happens. (A part of `MapWorld`.)
+interface MapNews
 {
-    /// Waits for this node's writes to reach its database; false if one was refused or they do not get through soon.
-    bool settleWrites();
-    // What happens on a map, told by the map where it happens.
     void objectArrived(Map map, MapObject object); /// `object` came onto `map`.
     void objectLeft(Map map, MapObject object); /// `object` left `map`.
     void playerAdded(Map map, Inhabitant who); /// a player was added to `map`.
@@ -47,8 +39,13 @@ interface MapWorld : WorldEnvironment, ScriptWorld, PlayerDirectory, IdSource
     void checkpointCreatureFight(Map map, Creature creature); /// `creature`'s fight is worth a checkpoint.
     void replicaNoticing(Inhabitant who, Replica replica); /// `replica` (another node's) came into `who`'s sight.
     void startRelay(int id, Map map, ulong source, ulong target); /// start the relay script `id`.
+}
 
-    // What a map asks.
+/// What a map asks its world. (A part of `MapWorld`.)
+interface MapQuestions
+{
+    /// Waits for this node's writes to reach its database; false if one was refused or they do not get through soon.
+    bool settleWrites();
     bool battlegroundPaused(Map map); /// whether `map`'s battleground is paused.
     bool keepsIdleObjectLoaded(Map map, MapObject object); /// whether `object` stays loaded with no one near.
     bool lendsCreatures(const Map map) const; /// whether `map`'s creatures may be lent to another node.
@@ -58,8 +55,11 @@ interface MapWorld : WorldEnvironment, ScriptWorld, PlayerDirectory, IdSource
     const(SpawnDataTemplate)* spawnDataFor(uint guid) const; /// spawn `guid`'s data template, or null.
     /// Where the kill of a creature by `guid` (not on `map_`) is credited: its node and level; node 0 if here.
     imported!"std.typecons".Tuple!(ushort, "node", uint, "level") remoteKillRecipient(ulong guid, Map map_);
+}
 
-    // The subsystems that act on what happens on maps.
+/// The subsystems that act on what happens on maps. (A part of `MapWorld`.)
+interface MapSystems
+{
     @property ScriptRuntime scripts(); ///
     @property DeadCreatures deadCreatures(); ///
     @property Linking links(); ///
@@ -71,4 +71,14 @@ interface MapWorld : WorldEnvironment, ScriptWorld, PlayerDirectory, IdSource
     @property GroupRelay groupRelay(); ///
     @property ServiceHost services(); /// the cluster services this node hosts and calls
     @property ClusterHooks cluster(); /// how this node reaches the others (null hooks alone)
+}
+
+/**
+ * What a map tells its world of, and asks it (`Map.world`): objects arriving and leaving, deaths, traps sprung,
+ * checkpoints, the creatures it lends and the swings it sends elsewhere, and the subsystems that act on them. The
+ * role a map holds instead of the whole world context (docs/ARCHITECTURE.md, "Dependencies"); `WorldContext`
+ * implements it.
+ */
+interface MapWorld : WorldEnvironment, ScriptWorld, PlayerDirectory, IdSource, MapNews, MapQuestions, MapSystems
+{
 }
