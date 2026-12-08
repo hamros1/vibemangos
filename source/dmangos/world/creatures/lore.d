@@ -32,10 +32,9 @@ import dmangos.cluster.services : ServiceHost;
 import dmangos.world.core.worldenvironment : WorldEnvironment;
 import dmangos.world.creatures.motion : WaypointNode;
 
-/// See the module documentation.
-interface CreatureLore : WorldEnvironment, IdSource
+/// The data a creature casts, talks and moves by. (A part of `CreatureLore`.)
+interface LoreData
 {
-    // The data it casts, talks and moves by.
     const(SpellListEntry)[] spellList(uint id); /// spell list `id`'s spells (`creature_spell_list`)
     const(uint)[] spellScriptTargets(uint spell, size_t effect = size_t.max); /// `spell_script_target`'s entries
     uint scriptTargetExclusions(uint spell, uint entry) const; /// the effects of `spell` passing over `entry`
@@ -51,14 +50,20 @@ interface CreatureLore : WorldEnvironment, IdSource
     uint[2] zoneAndAreaAt(uint map, Position at); /// the zone and area at `at`
     bool conditionMet(uint id, ulong player); /// whether condition `id` holds for `player`
     bool worldStateExpressionMet(Map map, uint expression); /// whether a world state expression holds on `map`
+}
 
-    // The players.
+/// The players, as a creature meets them. (A part of `CreatureLore`.)
+interface LorePlayers
+{
     Character onlinePlayer(ulong guid); /// a player this node simulates, or null
     Character onlinePlayer(string name); /// ditto
     bool sameGroup(ulong a, ulong b); /// whether two players are in one group
     void teleportBySpell(ulong guid, uint spell); /// a spell's teleport of player `guid`
+}
 
-    // What it does in the world.
+/// What a creature does in the world: it summons, places, changes and sends home. (A part of `CreatureLore`.)
+interface LoreDeeds
+{
     Creature summonCreature(Map map, uint entry, Position at, TempSpawnType type, uint durationMs, ulong summoner);
     Creature summon(Map map, uint entry, Position at, uint type, uint durationMs, ulong summoner); /// ditto
     bool summonSpot(uint id, out Position at, out uint seconds); /// a `creature_ai_summons` row
@@ -74,8 +79,11 @@ interface CreatureLore : WorldEnvironment, IdSource
     void sendCreatureHome(Map map, Creature c); /// `c` goes home (evades)
     void zoneUnderAttack(Map map, Creature defender, ulong attacker); /// `defender`'s zone hears it attacked
     void dungeonFight(uint instance, EntityRef creature, EntityRef enemy); /// a fight in a dungeon copy
+}
 
-    // Its scripts, and the others'.
+/// Its scripts, and the others': spell scripts, database scripts, signals. (A part of `CreatureLore`.)
+interface LoreScripts
+{
     ScriptHandle spellScript(uint id); /// the script of spell `id`; no handle if none serves it
     @property ScriptRuntime scriptRuntime(); /// the server's scripts
     /// Starts the database script `id` of `type` on `map`; false if there is none.
@@ -87,8 +95,11 @@ interface CreatureLore : WorldEnvironment, IdSource
     void signalDungeon(uint instance, EntityRef from, uint id, int value); /// ... to a dungeon copy's script
     void signalWorldMap(Map map, EntityRef from, uint id, int value); /// ... to a map's scripts
     int askDungeon(uint instance, EntityRef from, uint id); /// a dungeon copy's script's answer
+}
 
-    // The subsystems its spells and scripts reach.
+/// The subsystems its spells and scripts reach. (A part of `CreatureLore`.)
+interface LoreSystems
+{
     @property ClusterHooks cluster(); /// how this node reaches the others (null hooks alone)
     @property Ships fleet(); /// the ships and zeppelins
     @property Groups groups(); /// the groups
@@ -98,4 +109,9 @@ interface CreatureLore : WorldEnvironment, IdSource
     @property ServiceHost services(); /// the cluster services this node hosts and calls
     @property InvasionFollower invasionHere(); /// the Scourge invasion, as this node follows it
     @property WarEffortFollower warEffortHere(); /// the Ahn'Qiraj war effort, as this node follows it
+}
+
+/// See the module documentation: all a creature's spells and scripts reach, as its parts.
+interface CreatureLore : WorldEnvironment, IdSource, LoreData, LorePlayers, LoreDeeds, LoreScripts, LoreSystems
+{
 }

@@ -72,14 +72,17 @@
      themselves and many forget), module by module from `guild.d`, the old form allowed until the last moves; the parts reaching most of `Character`
      (`spellhandlers.d`, `teleport.d`, `aurahandlers.d`, `pethandlers.d`, ...) are handed their parts; the world
      context's heaviest users (`battleground.d`, `bridge.d`) their services; `MapWorld`, `CreatureLore` and
-     `WorldEnvironment` split into small interfaces their users own; instance chests remembered by the instance's
-     owner, not written by respawns; durability a part; inventory flushing one coordinator whose saving is a
-     `SumType`; travel's far teleport owned in one place.
+     `WorldEnvironment` split into small interfaces their users own (2026-12-08: `CreatureLore` is the sum of
+     `LoreData`, `LorePlayers`, `LoreDeeds`, `LoreScripts` and `LoreSystems`, no user narrowed yet: its users are
+     the AI's mixins, sharing one field, and the spells through `Caster.lore`; `WorldEnvironment` is 11 members); instance chests remembered by the instance's
+     owner, not written by respawns; durability a part (done 2026-12-08); inventory flushing one coordinator whose saving is a
+     `SumType`; travel's far teleport owned in one place (found done: `dmangos.world.character.teleport`).
      The player's three names: `OnlinePlayer` split into a few small roles (replies, access, lifecycle, perhaps
      identity), each user taking only the ones it calls, `OnlinePlayer` kept as their sum while users move;
      `Player`'s changes that carry a rule written in more than one place (money, reputation, quest status) made
      operations of one owner (money done 2026-12-08: `PlayerState.canAfford`/`pay`/`receive` everywhere but the
-     loot-coin redemption, which sets the database's sum), as `Spellbook` is for spells (plain fields stay fields); last, the rename (`Player` the
+     loot-coin redemption, which sets the database's sum; reputation and quest status found already owned, by
+     `Reputations.modifyReputation` and the quest part: outside tests nothing else writes them), as `Spellbook` is for spells (plain fields stay fields); last, the rename (`Player` the
      state, `Character` the logged-in player, `Inhabitant.character` a `Player`: e.g. `PlayerState` and
      `PlayerSession`), when fewer modules hold the types.
      Chains like `me.player.data.level` (3,110 `me.player.` in the world code): parts handed the state, not
@@ -91,10 +94,10 @@
      delegate fields) handed one small named interface instead (2026-12-08: `Spellbook`, `Achievements` with
      `AchievementHolder`, `Summons`; no constructor takes three delegates now).
   7. **A creature knows its map:** 115 functions take `Map world`, and callers must `ai.bind(map)` first. Chaos gate.
-     *Mostly done (2026-12-08):* `Creature.map` is the map that holds it or last held it (set by `Map.hold`, migration,
+     *Done (2026-12-08):* `Creature.map` is the map that holds it or last held it (set by `Map.hold`, migration,
      restore, and a script acting on a creature loading with its cell). `CreatureAI`'s 38 functions take no map, and
      `ai.bind` is gone, and so are the map parameters of its mixed-in parts (casting, petai, scripthost, senses) and
-     of `Creature`'s aura functions. *Done (2026-12-08).* A `Map` parameter left in creatures/ is the world a
+     of `Creature`'s aura functions. A `Map` parameter left in creatures/ is the world a
      function acts on (db scripts, lore, deaths), not a creature's own.
 
 ## Clustering
