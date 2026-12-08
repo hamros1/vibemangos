@@ -20,6 +20,7 @@ import dmangos.world.social.meetingstone : JoinFailure, QueueStatus;
 import dmangos.world.character.player : PlayerState;
 import dmangos.world.objects.updatefields;
 import dmangos.clientversion : isTbc, isWotlk;
+import std.traits : Select;
 
 // ---------------------------------------------------------------------------
 // Groups
@@ -176,7 +177,7 @@ struct ServerRandomRoll
 }
 
 // 3.3.5a's health (and a pet's) is four bytes (decomp `Packet_HandlePartyMemberStats`), 1.12's and 2.4.3's two.
-private alias HealthWord = imported!"std.traits".Select!(isWotlk, uint, ushort);
+private alias HealthWord = Select!(isWotlk, uint, ushort);
 // 2.4.3: the status is two bytes, an aura mask eight (with a flags byte after each aura's id).
 static if (isTbc)
 {
@@ -189,11 +190,69 @@ else
     private alias AuraMask = uint;
 }
 
+/// 2.4.3 and 3.3.5a: the aura slots a party frame shows (2.4.3's 56 aura fields; 3.3.5a's first 64 shown auras, as the
+/// client keeps them: `CGPartyMemberState.m_auras`, baaronz/decomp `PartyFrame.h`). 1.12: none (not yet sent).
+enum size_t partyAuraSlots = isWotlk ? 64 : isTbc ? 56 : 0;
+
+/// One of those: its spell and flags; empty: spell 0.
+struct PartyAura
+{
+    uint spell;
+    ubyte flags;
+}
+
+/// The auras `player` shows in those slots.
+PartyAura[partyAuraSlots] partyAuras(const PlayerState player)
+{
+    PartyAura[partyAuraSlots] auras;
+    foreach (i, ref a; auras)
+    {
+        static if (isWotlk)
+        {
+            const shown = player.values.shownAuras[i];
+            a = PartyAura(shown.spell, shown.flags);
+        }
+        else
+            a = PartyAura(player.values.auraSpell(i), 1); // (the flags byte OregonCore sends)
+    }
+    return auras;
+}
+
+// The aura part: the slots in `slots`, each its spell (2.4.3: two bytes; 3.3.5a: four) and flags (OregonCore and
+// TrinityCore 3.3.5 `BuildPartyMemberStatsChangedPacket`; the client's `Packet_HandlePartyMemberStats`). 1.12: an
+// empty mask.
+private void putPartyAuras(ref ByteWriter w, const PlayerState player, ulong slots)
+{
+    static if (isTbc)
+    {
+        w.put(slots);
+        const auras = partyAuras(player);
+        foreach (i, a; auras)
+            if (slots & (1UL << i))
+            {
+                w.put(cast(Select!(isWotlk, uint, ushort)) a.spell);
+                w.put(a.flags);
+            }
+    }
+    else
+        w.put(AuraMask(0));
+}
+
+/// The slots of `player`'s auras that hold one (a full update's).
+ulong partyAuraSlotsHeld(const PlayerState player)
+{
+    ulong held;
+    foreach (i, a; partyAuras(player))
+        if (a.spell)
+            held |= 1UL << i;
+    return held;
+}
+
 /**
- * `SMSG_PARTY_MEMBER_STATS` for the
- * fields in `mask`. Players have no pets or auras yet, so those parts are empty.
+ * `SMSG_PARTY_MEMBER_STATS` for the fields in `mask`; of the auras, the slots in `auraSlots` (as they are now: an
+ * emptied one with spell 0). Players' pets are not sent yet, so those parts are empty.
  */
-Packet partyMemberStats(const PlayerState player, uint mask, ubyte status)
+Packet partyMemberStats(const PlayerState player, uint mask, ubyte status, ulong auraSlots = 0)
 {
     if (mask & GroupUpdate.powerType)
         mask |= GroupUpdate.currentPower | GroupUpdate.maxPower;
@@ -226,7 +285,7 @@ Packet partyMemberStats(const PlayerState player, uint mask, ubyte status)
         w.put(cast(short) player.position.y);
     }
     if (mask & GroupUpdate.auras)
-        w.put(AuraMask(0));
+        putPartyAuras(w, player, (mask & GroupUpdate.full) == GroupUpdate.full ? partyAuraSlotsHeld(player) : auraSlots);
     if (mask & GroupUpdate.negativeAuras)
         w.put(ushort(0));
     if (mask & GroupUpdate.petGuid)
@@ -281,7 +340,7 @@ Packet partyMemberStatsFull(ulong guid, const PlayerState player, ubyte status)
     w.put(cast(ushort) player.data.zone);
     w.put(cast(short) player.position.x);
     w.put(cast(short) player.position.y);
-    w.put(AuraMask(0)); // the auras
+    putPartyAuras(w, player, partyAuraSlotsHeld(player)); // the auras
     static if (!isTbc)
         w.put(ushort(0)); // negative auras
     w.put(ubyte(0));  // a member without a pet ends with an empty pet name and aura mask

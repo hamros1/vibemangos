@@ -29,7 +29,7 @@ world/combat/combathandlers.d 7
 world/combat/duelhandlers.d 16
 world/combat/honor.d 20
 world/combat/pvp.d 14
-world/combat/unit.d 3
+world/combat/unit.d 2
 world/core/context.d 1
 world/core/map.d 10
 world/creatures/ai.d 10

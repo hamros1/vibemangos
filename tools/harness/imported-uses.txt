@@ -3,7 +3,6 @@ cluster/protocol.d 2
 content/areatriggers.d 2
 content/kalimdortesting.d 1
 loadgen/bot.d 1
-protocol/group.d 1
 protocol/spell.d 1
 world/character/death.d 2
 world/character/experience.d 2

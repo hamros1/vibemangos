@@ -363,6 +363,13 @@ struct UpdateValues
     // A unit's fields game code reads most, by name (a creature's, a pet's or a player's values)
     // -----------------------------------------------------------------------
 
+    static if (!isWotlk)
+        /// 1.12 and 2.4.3: the spell of the aura it shows in slot `slot` (its aura fields); 0: none.
+        uint auraSpell(size_t slot) const
+        {
+            return get!UNIT_FIELD_AURA(slot);
+        }
+
     /// The unit's health, and its most.
     @property uint health() const
     {

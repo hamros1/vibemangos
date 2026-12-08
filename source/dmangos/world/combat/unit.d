@@ -206,7 +206,7 @@ struct UnitRef
             static if (!isWotlk)
                 if (replica !is null)
                     foreach (slot; 0 .. maxAuras)
-                        if (replica.fieldsOf.get!UNIT_FIELD_AURA(slot) == spell)
+                        if (replica.fieldsOf.auraSpell(slot) == spell)
                             return true;
             static if (isWotlk)
                 if (replica !is null)

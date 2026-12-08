@@ -33,6 +33,7 @@ import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.character.player : PlayerState;
 import dmangos.world.objects.updatefields;
 import dmangos.clientversion : isTbc;
+import dmangos.protocol.group : PartyAura, partyAuraSlots, partyAuras;
 import dmangos.protocol.group : emptyGroupList, groupDestroyed, groupSetLeader, groupUninvite, raidTargetList, raidTargetUpdate;
 import dmangos.protocol.login : dungeonDifficulty;
 import dmangos.protocol.packet : Packet;
@@ -180,6 +181,8 @@ final class Group
     ulong[targetIconCount] targetIcons;
     ubyte difficulty;             /// 2.4.3: its dungeon difficulty (0 normal, 1 heroic), its leader's choice
     ubyte raidDifficulty;         /// 3.3.5a: its raid difficulty (0 ten players, 1 twenty-five), ditto
+    /// 2.4.3 and 3.3.5a: each member's auras as its out-of-range members were last told (`updateAurasOutOfRange`).
+    private PartyAura[partyAuraSlots][ulong] aurasTold;
 
     /// Chooses an eligible member in party order and advances to the next eligible member.
     ulong takeLootTurn(const(ulong)[] eligible, const(ulong)[] order = null)
@@ -648,15 +651,38 @@ final class Group
      * Member stats to the members that do not see `player`; those
      * who see it get its fields instead.
      */
-    void updatePlayerOutOfRange(OnlinePlayer player, uint mask)
+    void updatePlayerOutOfRange(OnlinePlayer player, uint mask, ulong auraSlots = 0)
     {
         if (mask == GroupUpdate.none)
             return;
         const guid = player.state.guid;
-        const stats = imported!"dmangos.protocol.group".partyMemberStats(player.state, mask, memberStatus(player));
+        const stats = imported!"dmangos.protocol.group".partyMemberStats(player.state, mask, memberStatus(player),
+            auraSlots);
         foreach (ref slot; slots)
             if (slot.guid != guid && !owner.directory.seeEachOther(slot.guid, guid))
                 owner.directory.deliverTo(slot.guid, stats);
+    }
+
+    /**
+     * 2.4.3 and 3.3.5a: tells the members that do not see `player` of its auras that changed since they were last
+     * told (an emptied slot with spell 0), so their party frames show its buffs and debuffs (OregonCore's aura update
+     * mask). Called at each regeneration tick.
+     */
+    void updateAurasOutOfRange(OnlinePlayer player)
+    {
+        static if (isTbc)
+        {
+            const guid = player.state.guid, now = partyAuras(player.state);
+            const told = guid in aurasTold;
+            ulong changed;
+            foreach (i, a; now)
+                if (told is null ? a.spell != 0 : a != (*told)[i])
+                    changed |= 1UL << i;
+            if (!changed)
+                return;
+            aurasTold[guid] = now;
+            updatePlayerOutOfRange(player, GroupUpdate.auras, changed);
+        }
     }
 
     /// A member logged in or out.
@@ -718,6 +744,7 @@ private:
         import std.algorithm.mutation : remove;
 
         owner.memberOf.remove(guid);
+        aurasTold.remove(guid);
         slots = slots.remove!(s => s.guid == guid);
         if (mainTank == guid)
             mainTank = 0;
