@@ -582,14 +582,13 @@ mixin template CharacterLogin()
         send(ServerSetProficiency(2, state.proficiency[0])); // ITEM_CLASS_WEAPON
         send(ServerSetProficiency(4, state.proficiency[1])); // ITEM_CLASS_ARMOR
 
-        // The race's intro, the first time; not for GMs (as the GM system requires).
+        // The intro, the first time (the race's; 3.3.5a: the Death Knight's own); not for GMs (as the GM system requires).
         if (!recovered && c.cinematic == 0)
         {
             state.data.cinematic = 1;
-            if (!allowsStaff("staff.game_master"))
-                if (const race = env.clientData.races.lookup(c.race))
-                    if (race.cinematicSequence)
-                        send(ServerTriggerCinematic(race.cinematicSequence));
+            const sequence = env.clientData.introCinematic(c.race, c.classId);
+            if (sequence && !allowsStaff("staff.game_master"))
+                send(ServerTriggerCinematic(sequence));
         }
 
         // The map's ships and zeppelins first, then into the map: the client creates its items and itself, and
@@ -658,6 +657,7 @@ mixin template CharacterLogin()
         contacts.sendSocialLists();
         battlefield.sendInitWorldStates(state.zone);
         deliver(context.weather.packetFor(state.zone));
+        homebind.tellResettable();
     }
 }
 

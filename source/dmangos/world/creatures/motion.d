@@ -34,7 +34,8 @@ import dmangos.world.creatures.creature : Creature, CreatureSpawn;
 import dmangos.world.objects.elevators : DockRoute;
 import dmangos.world.objects.movement : MovementFlags, MoveType, Position;
 import dmangos.world.session.opcodes : Opcode;
-import dmangos.protocol.movement : monsterMove, monsterStop;
+import dmangos.protocol.movement : SplineMode, monsterMove, monsterStop, splineMode;
+import dmangos.clientversion : isWotlk;
 import dmangos.world.objects.spline;
 import dmangos.protocol.chat : ServerEmote;
 import dmangos.protocol.packet : Packet;
@@ -1185,6 +1186,11 @@ private int launchSpline(Creature creature, MotionWorld world, const(Vector3)[] 
         return 0; // it cannot move (rooted or stunned)
     creature.leavePlatform(world);
     auto move = &creature.movement;
+    // 3.3.5a's splines carry no run flag: the client's run mode changes by its own packet (baaronz/decomp
+    // `CGUnit_C` spline packets: `OnSetRunMode`), or a walker that turns to run keeps its walk.
+    static if (isWotlk)
+        if (walk != move.has(MovementFlags.walkMode))
+            world.sendToObservers(creature.guid, splineMode(walk ? SplineMode.walkMode : SplineMode.runMode, creature.guid));
     if (walk)
         move.flags |= MovementFlags.walkMode;
     else

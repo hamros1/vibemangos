@@ -127,7 +127,7 @@ private void putRewardItems(ref ByteWriter w, const(uint)[] ids, const(uint)[] c
 
 /**
  * 3.3.5a's reward tail (the details, the offer, the quest query): the title, talents, arena points and the
- * reputations, five faction ids, five value ids (none: the value itself is the override) and five overrides
+ * reputations (`putWotlkReputations`)
  * (TrinityCore 3.3.5's `QuestGiverQuestDetails`, `QuestGiverOfferRewardMessage`, `QueryQuestInfoResponse`).
  */
 private void putWotlkRewardTail(ref ByteWriter w, const ref Quest quest)
@@ -136,12 +136,23 @@ private void putWotlkRewardTail(ref ByteWriter w, const ref Quest quest)
     w.put(0u); // talents
     w.put(0u); // arena points
     w.put(0u); // the reputation flags
+    putWotlkReputations(w, quest);
+}
+
+/**
+ * 3.3.5a's five reputation rewards: the factions, the value ids, the overrides. The client shows one only if its value
+ * id names a `QuestFactionReward.dbc` amount (the id's sign picks the row), and then takes the override, in hundredths,
+ * if any (baaronz/decomp `CGQuestInfo::ProcessQuestLogRewardFactions`). Ours are whole points: id 1 (or -1 for a
+ * loss), and the points in hundredths.
+ */
+private void putWotlkReputations(ref ByteWriter w, const ref Quest quest)
+{
     foreach (f; quest.rewRepFaction)
         w.put(f);
-    foreach (_; quest.rewRepValue)
-        w.put(0);
     foreach (v; quest.rewRepValue)
-        w.put(v);
+        w.put(v > 0 ? 1 : v < 0 ? -1 : 0);
+    foreach (v; quest.rewRepValue)
+        w.put(v * 100);
 }
 
 static if (isWotlk)
@@ -277,12 +288,7 @@ static if (isWotlk)
             w.put(hidden ? 0u : quest.rewChoiceItemId[i]);
             w.put(hidden ? 0u : quest.rewChoiceItemCount[i]);
         }
-        foreach (f; quest.rewRepFaction)
-            w.put(f);
-        foreach (_; quest.rewRepValue)
-            w.put(0);
-        foreach (v; quest.rewRepValue)
-            w.put(v);
+        putWotlkReputations(w, quest);
         w.put(quest.pointMapId);
         w.put(quest.pointX);
         w.put(quest.pointY);

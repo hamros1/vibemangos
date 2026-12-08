@@ -1009,23 +1009,9 @@ final class Dungeons
     {
         import dmangos.log : info;
 
-        uint[uint]* binds;
-        if (auto group = context.groups.of(player))
-        {
-            if (group.leader != player)
-                return;
-            binds = group.leader in groupBinds;
-        }
-        else
-            binds = player in playerBinds;
-        if (binds is null)
-            return;
-        foreach (key, id; (*binds).dup)
+        foreach (key, id; resettable(player))
         {
             const mapId = key & ~heroicBind;
-            const entry = env.clientData.maps.lookup(mapId);
-            if (entry is null || entry.isRaid || !hostsDungeon(mapId) || instanceResetAt(id)) // (a locked heroic copy too)
-                continue;
             if (auto m = instanceMaps.get(id, null))
                 if (m.population > 0)
                 {
@@ -1036,6 +1022,41 @@ final class Dungeons
             resetInstance(id);
             reset ~= mapId;
         }
+    }
+
+    /// Whether the player has a dungeon it may reset (`resetDungeonsOf`): the client offers the reset then.
+    bool ownsResettable(ulong player)
+    {
+        return resettable(player).length > 0;
+    }
+
+    /**
+     * The copies the player may reset, by bind (its map, and `heroicBind`): alone, its own; as a group's leader, the
+     * group's; each copy of a dungeon (not a raid) hosted here and without a reset time of its own (a locked heroic
+     * copy has one).
+     */
+    private uint[uint] resettable(ulong player)
+    {
+        uint[uint]* binds;
+        if (auto group = context.groups.of(player))
+        {
+            if (group.leader != player)
+                return null;
+            binds = group.leader in groupBinds;
+        }
+        else
+            binds = player in playerBinds;
+        if (binds is null)
+            return null;
+        uint[uint] found;
+        foreach (key, id; *binds)
+        {
+            const mapId = key & ~heroicBind;
+            const entry = env.clientData.maps.lookup(mapId);
+            if (entry !is null && !entry.isRaid && hostsDungeon(mapId) && !instanceResetAt(id))
+                found[key] = id;
+        }
+        return found;
     }
 
     /// An instance gone for good: its map, state, saved rows and binds.

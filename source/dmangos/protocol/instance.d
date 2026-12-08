@@ -85,6 +85,25 @@ Packet instanceReset(uint map)
     return Packet(Opcode.SMSG_INSTANCE_RESET, w.data);
 }
 
+/**
+ * `SMSG_UPDATE_INSTANCE_OWNERSHIP`: whether the player has dungeons it may reset. With a dungeon it left
+ * (`lastInstance`), the client offers "Reset all instances" (baaronz/decomp `CGGameUI::CanResetInstance`).
+ */
+Packet instanceOwnership(bool owns)
+{
+    ByteWriter w;
+    w.put(uint(owns));
+    return Packet(Opcode.SMSG_UPDATE_INSTANCE_OWNERSHIP, w.data);
+}
+
+/// `SMSG_UPDATE_LAST_INSTANCE`: the dungeon the player just left (the client keeps it if it has no reset time).
+Packet lastInstance(uint map)
+{
+    ByteWriter w;
+    w.put(map);
+    return Packet(Opcode.SMSG_UPDATE_LAST_INSTANCE, w.data);
+}
+
 /// `SMSG_INSTANCE_RESET_FAILED`: the copy of `map` could not be reset (`reason`: 0, players inside).
 Packet instanceResetFailed(uint reason, uint map)
 {

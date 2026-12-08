@@ -7,7 +7,7 @@ module dmangos.world.objects.shownauras;
 
 import core.time : MonoTime;
 
-enum size_t shownAuraSlots = 56; /// as `dmangos.world.spells.auras.maxAuras`
+enum size_t shownAuraSlots = 255; /// as `dmangos.world.spells.auras.maxAuras`: any byte but 0xFF (no slot)
 enum ushort firstAuraWord = 0x8000; /// the number of the first slot's first word
 enum size_t wordsPerAura = 6; /// spell; flags, level and stack; caster (2); longest and remaining time
 
@@ -65,8 +65,8 @@ long nowMs() nothrow @nogc @safe
 /// A unit's.
 struct ShownAuras
 {
-    private ShownAura[] slots; // none until the first
-    private ulong changed;
+    private ShownAura[] slots; // up to the highest slot used; none until the first
+    private ulong[(shownAuraSlots + 63) / 64] changed;
 
     ///
     bool empty() const pure nothrow @nogc @safe
@@ -87,9 +87,9 @@ struct ShownAuras
     void set(size_t i, ShownAura aura) nothrow @safe
     in (i < shownAuraSlots)
     {
-        own();
+        own(i);
         slots[i] = aura;
-        changed |= 1UL << i;
+        changed[i / 64] |= 1UL << i % 64;
     }
 
     /// Word `number` (from `firstAuraWord`) of a replica becomes `value`; another number is ignored.
@@ -97,34 +97,37 @@ struct ShownAuras
     {
         if (number < firstAuraWord || number >= firstAuraWord + shownAuraSlots * wordsPerAura)
             return;
-        own();
-        const at = number - firstAuraWord;
-        slots[at / wordsPerAura].setWord(at % wordsPerAura, value);
-        changed |= 1UL << at / wordsPerAura;
+        const at = number - firstAuraWord, i = at / wordsPerAura;
+        own(i);
+        slots[i].setWord(at % wordsPerAura, value);
+        changed[i / 64] |= 1UL << i % 64;
     }
 
     /// Whether slot `i` changed since `clearChanges`.
     bool slotChanged(size_t i) const pure nothrow @nogc @safe
     {
-        return (changed >> i & 1) != 0;
+        return i < shownAuraSlots && (changed[i / 64] >> i % 64 & 1) != 0;
     }
 
     ///
     @property bool hasChanges() const pure nothrow @nogc @safe
     {
-        return changed != 0;
+        foreach (word; changed)
+            if (word)
+                return true;
+        return false;
     }
 
     ///
     void clearChanges() pure nothrow @nogc @safe
     {
-        changed = 0;
+        changed[] = 0;
     }
 
-    private void own() pure nothrow @safe
+    private void own(size_t i) pure nothrow @safe
     {
-        if (slots is null)
-            slots = new ShownAura[shownAuraSlots];
+        if (i >= slots.length)
+            slots.length = i + 1;
     }
 }
 
@@ -138,6 +141,10 @@ unittest
         b.setWord(firstAuraWord + 3 * wordsPerAura + i, word);
     assert(b[3].spell == 1243 && b[3].flags == 0x31 && b[3].level == 60 && b[3].stack == 1);
     assert(b[3].caster == 0xF130_0000_0000_0007 && b[3].longest == 60_000);
+    // A raid boss's 200th debuff (3.3.5a: any slot up to 254).
+    a.clearChanges();
+    a.set(200, ShownAura(1243));
+    assert(a.slotChanged(200) && !a.slotChanged(3) && a[200].spell == 1243 && a[254].spell == 0);
     assert(b[3].remaining > 29_000 && b[3].remaining <= 30_000);
     b.setWord(5, 1);
     b.set(3, ShownAura.init);

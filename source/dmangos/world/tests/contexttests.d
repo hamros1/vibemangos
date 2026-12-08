@@ -1597,6 +1597,49 @@ unittest
     assert(back !is null && back.alive && !context.dungeons.deadInInstance(m.instanceId, 90080), "the add came back");
 }
 
+// "Reset all instances": the client offers it once told the player owns a dungeon to reset and which it left
+// (`SMSG_UPDATE_INSTANCE_OWNERSHIP`, `SMSG_UPDATE_LAST_INSTANCE`); after the reset, it owns none.
+unittest
+{
+    import std.algorithm.searching : canFind;
+    import std.format : format;
+    import dmangos.bytes : ByteReader;
+    import dmangos.world.objects.movement : Position;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
+    import dmangos.auth.accounts : AccountLevel;
+
+    auto db = newDatabase();
+    auto context = newCreationContext(db);
+    const outside = Position(deadminesEntrance[0], deadminesEntrance[1], deadminesEntrance[2]);
+    auto hero = loggedIn(context, db, 7, "Varian", outside, AccountLevel.administrator, raceHuman, mapEasternKingdoms, 60);
+    hero.read();
+    uint value(ServerPacketRead[] packets, Opcode opcode)
+    {
+        foreach_reverse (p; packets)
+            if (p.opcode == opcode)
+                return ByteReader(p.body_).read!uint;
+        assert(false, "not sent");
+    }
+
+    hero.say(".worldport 36 -18 -381 61");
+    hero.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
+    auto inside = hero.read();
+    assert(value(inside, Opcode.SMSG_UPDATE_INSTANCE_OWNERSHIP) == 1, "bound to its copy");
+    assert(!inside.canFind!(p => p.opcode == Opcode.SMSG_UPDATE_LAST_INSTANCE), "it left no dungeon");
+
+    hero.say(format!".worldport 0 %s %s %s"(outside.x, outside.y, outside.z));
+    hero.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
+    auto out_ = hero.read();
+    assert(value(out_, Opcode.SMSG_UPDATE_INSTANCE_OWNERSHIP) == 1);
+    assert(value(out_, Opcode.SMSG_UPDATE_LAST_INSTANCE) == mapDeadmines, "the dungeon it left");
+
+    hero.write(Opcode.CMSG_RESET_INSTANCES, null);
+    auto reset = hero.read();
+    assert(value(reset, Opcode.SMSG_INSTANCE_RESET) == mapDeadmines);
+    assert(value(reset, Opcode.SMSG_UPDATE_INSTANCE_OWNERSHIP) == 0, "none left to reset");
+}
+
 // A helper that died on the node that borrowed it keeps its corpse and loot when that node loses the loan without a
 // clean release (its lease lapsed, or the quorum's term changed) and gives it back with nothing in hand: the
 // helper's home reads the death back from the database instead of losing the corpse.

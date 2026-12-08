@@ -188,6 +188,18 @@ struct ClientAuctionPlaceBid
     uint price; /// the bid, or the buyout
 }
 
+/**
+ * 3.3.5a's `SMSG_AUCTION_LIST_PENDING_SALES`: the sold auctions whose money is still in the post. None: a sale's money
+ * is mailed when it sells. The client asks with the owner's list and shows that list only once both are answered
+ * (baaronz/decomp `CGAuctionHouse`, `Packet_SMSG_AUCTION_LIST_PENDING_SALES`: two queries pending).
+ */
+Packet auctionPendingSales()
+{
+    ByteWriter w;
+    w.put(0u); // count
+    return Packet(Opcode.SMSG_AUCTION_LIST_PENDING_SALES, w.data);
+}
+
 /// `CMSG_AUCTION_LIST_OWNER_ITEMS`
 struct ClientAuctionListOwnerItems
 {

@@ -415,6 +415,8 @@ enum Opcode : uint
     CMSG_RESET_INSTANCES = 0x31D,
     SMSG_INSTANCE_RESET = 0x31E,
     SMSG_INSTANCE_RESET_FAILED = 0x31F,
+    SMSG_UPDATE_LAST_INSTANCE = 0x320,
+    SMSG_UPDATE_INSTANCE_OWNERSHIP = 0x32B,
     CMSG_SELF_RES = 0x2B3,
     SMSG_FEIGN_DEATH_RESISTED = 0x2B4,
     CMSG_CANCEL_AUTO_REPEAT_SPELL = 0x26D,
@@ -436,6 +438,8 @@ enum Opcode : uint
     SMSG_SPLINE_MOVE_UNSET_HOVER = 0x308,
     SMSG_SPLINE_MOVE_WATER_WALK = 0x309,
     SMSG_SPLINE_MOVE_LAND_WALK = 0x30A,
+    SMSG_SPLINE_MOVE_SET_RUN_MODE = 0x30D,  /// 3.3.5a: a creature runs (its spline has no run flag there)
+    SMSG_SPLINE_MOVE_SET_WALK_MODE = 0x30E, /// ditto: walks
     SMSG_SPLINE_MOVE_ROOT = 0x31A,
     SMSG_DISPEL_FAILED = 0x262,
     SMSG_SPELLDISPELLOG = 0x27B,
@@ -757,6 +761,8 @@ enum Opcode : uint
     SMSG_THREAT_CLEAR = 0x485,          /// ditto: emptied
     CMSG_REMOVE_GLYPH = 0x48A,
     CMSG_DISMISS_CRITTER = 0x48D, /// 3.3.5a's: the companion sent away from its portrait
+    CMSG_AUCTION_LIST_PENDING_SALES = 0x48F, /// 3.3.5a's: the owner's sold auctions whose money is on its way
+    SMSG_AUCTION_LIST_PENDING_SALES = 0x490, /// ditto: the answer
     CMSG_GET_MIRRORIMAGE_DATA = 0x401, /// 3.3.5a's: a mirror image's looks asked for
     SMSG_MIRRORIMAGE_DATA = 0x402,     /// ditto: the answer
     SMSG_EQUIPMENT_SET_SAVED = 0x137,  /// 3.3.5a: a set's index and guid (1.12's `SMSG_UPDATE_AURA_DURATION`, which 3.3.5a's

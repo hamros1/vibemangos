@@ -13,7 +13,7 @@
  */
 module dmangos.world.character.homebind;
 
-import dmangos.protocol.instance : instanceReset, instanceResetFailed;
+import dmangos.protocol.instance : instanceOwnership, instanceReset, instanceResetFailed, lastInstance;
 import dmangos.world.instances.dungeons : Dungeons;
 import dmangos.world.social.group : Groups;
 
@@ -64,6 +64,7 @@ final class Homebind
 
     private bool instanceValid = true; /// welcome in the copy it is in (`m_InstanceValid`)
     private int homebindTimer;         /// the countdown under way, in milliseconds; 0: none
+    private uint mapShown = uint.max;  /// the map it was on when last told of its dungeons (`tellResettable`)
 
     /// Whether the player is welcome in the copy it is in: false while it waits to be sent out, having left the group
     /// the copy belongs to (`instanceValidityOnGroupChange`).
@@ -101,6 +102,21 @@ final class Homebind
     }
 
     /**
+     * On entering the world and each arrival: whether the player has dungeons to reset, and the dungeon it just left;
+     * with both, the client's portrait menu offers "Reset all instances".
+     */
+    package(dmangos.world) void tellResettable()
+    {
+        const here = me.state.mapId;
+        me.deliver(instanceOwnership(dungeons.ownsResettable(me.state.guid)));
+        if (mapShown != uint.max && mapShown != here)
+            if (const entry = env.clientData.maps.lookup(mapShown))
+                if (entry.isDungeon)
+                    me.deliver(lastInstance(mapShown));
+        mapShown = here;
+    }
+
+    /**
      * The client resets the player's dungeons (alone, or its group's as the leader): `SMSG_INSTANCE_RESET`
      * for each reset, `SMSG_INSTANCE_RESET_FAILED` (players still inside) for each that is not.
      */
@@ -113,6 +129,8 @@ final class Homebind
         {
             me.deliver(instanceReset(mapId));
         }
+        if (reset.length)
+            me.deliver(instanceOwnership(dungeons.ownsResettable(me.state.guid)));
         foreach (mapId; busy)
         {
             enum uint playersInside = 0;

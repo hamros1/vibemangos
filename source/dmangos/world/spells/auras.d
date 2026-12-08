@@ -28,8 +28,13 @@ import dmangos.world.objects.updatefields;
 
 /// Visible aura slots, and how many of them are for positive auras.
 /// (2.4.3: 56, 40 of them positive: CMaNGOS-tbc and OregonCore `MAX_AURAS`, `MAX_POSITIVE_AURAS`)
-enum uint maxAuras = isTbc ? 56 : 48,
-    maxPositiveAuras = isTbc ? 40 : 32;
+/// (3.3.5a: 255, the client's slot a byte and 0xFF none, `CGUnit_C::OnAuraUpdate`; one range for both kinds)
+enum uint maxAuras = isWotlk ? 255 : isTbc ? 56 : 48,
+    maxPositiveAuras = isWotlk ? 0 : isTbc ? 40 : 32;
+/// Whether buffs and debuffs share one range of slots (3.3.5a: the first free slot, TrinityCore 3.3.5 `_slot`).
+enum bool sharedAuraSlots = isWotlk;
+/// How many debuffs a unit can have (3.3.5a: no cap but the slots; earlier, the debuff slots).
+enum uint maxDebuffs = sharedAuraSlots ? maxAuras : maxAuras - maxPositiveAuras;
 /// No visible slot.
 enum ubyte noSlot = 0xFF;
 
@@ -399,7 +404,7 @@ struct AuraSet
             if (aura.slot != noSlot && aura.slot >= maxAuras)
                 continue;
             if (aura.spell !is null && (aura.positive || aura.passive ||
-                ((aura.slot != noSlot || hiddenTargetDebuff(*aura.spell)) && debuffs < maxAuras - maxPositiveAuras)))
+                ((aura.slot != noSlot || hiddenTargetDebuff(*aura.spell)) && debuffs < maxDebuffs)))
             {
                 if (!aura.positive && !aura.passive)
                     ++debuffs;
@@ -449,13 +454,14 @@ struct AuraSet
             uint debuffs;
             foreach (existing; list)
                 debuffs += !existing.positive && !existing.passive;
-            if (debuffs >= maxAuras - maxPositiveAuras)
+            if (debuffs >= maxDebuffs)
                 return null;
         }
         isNew = true;
         if (!aura.passive && !hidden)
         {
-            const from = aura.positive ? 0 : maxPositiveAuras, to = aura.positive ? maxPositiveAuras : maxAuras;
+            const from = sharedAuraSlots || aura.positive ? 0 : maxPositiveAuras,
+                to = !sharedAuraSlots && aura.positive ? maxPositiveAuras : maxAuras;
             foreach (s; from .. to)
                 if (slotFree(values, s))
                 {
@@ -504,7 +510,7 @@ struct AuraSet
         }
         // Periodic damage can replace a peer. Crowd control and Sunder Armor can
         // also displace it. Prefer the oldest eligible effect in application order.
-        if (!aura.positive && periodic !is null && debuffs >= maxAuras - maxPositiveAuras)
+        if (!aura.positive && periodic !is null && debuffs >= maxDebuffs)
         {
             const sunder = aura.spell.casting.spellFamilyName == 4 && (aura.spell.casting.spellFamilyFlags & 0x4000);
             if (ordinaryDot(aura) || sunder || aura.has(AuraType.modFear) || aura.has(AuraType.modConfuse)

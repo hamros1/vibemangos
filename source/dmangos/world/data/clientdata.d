@@ -100,9 +100,11 @@ struct ChrClassesEntry
     uint powerType;
     string[8] name;
     uint spellFamily;
+    static if (isWotlk)
+        uint cinematicSequence; /// 3.3.5a's: the class's own intro, played in place of the race's (the Death Knight's 165)
 }
 
-enum chrClassesFormat = isWotlk ? "nxixssssssssxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxixxx"
+enum chrClassesFormat = isWotlk ? "nxixssssssssxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxixix"
     : isTbc ? "nxixssssssssxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxix" : "nxxixssssssssxxix"; ///
 
 ///
@@ -1198,6 +1200,19 @@ final class ClientData
     string directory;
     GameTables tables; /// 2.4.3's game tables (none in 1.12's data)
     int[uint] virtualMapByZone; /// 2.4.3: a zone whose content is another map's (`WorldMapAreaEntry.virtualMap`)
+
+    /// The intro played at a character's first login: its race's (`ChrRaces.dbc`); 3.3.5a: its class's if it has one
+    /// (`ChrClasses.dbc`: the Death Knight's 165). 0: none.
+    uint introCinematic(uint race, uint classId) const
+    {
+        static if (isWotlk)
+            if (const class_ = classes.lookup(classId))
+                if (class_.cinematicSequence)
+                    return class_.cinematicSequence;
+        if (const entry = races.lookup(race))
+            return entry.cinematicSequence;
+        return 0;
+    }
 
     /// The map whose content `zone` of `map` is (CMaNGOS-tbc `GetVirtualMapForMapAndZone`): its own, but for 2.4.3's
     /// Blood Elf and Draenei lands on map 530, which are Azeroth's.

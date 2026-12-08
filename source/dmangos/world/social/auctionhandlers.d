@@ -22,7 +22,8 @@ import dmangos.world.core.money : Copper;
 import dmangos.world.character.inventory : ItemRecord;
 import dmangos.world.social.auctionhouse : AuctionRecord;
 import dmangos.clientversion : isWotlk;
-import dmangos.protocol.auction : AuctionList, auctionCommandResult, auctionHello, auctionListResult, ownerNotification, removedNotification;
+import dmangos.protocol.auction : AuctionList, auctionCommandResult, auctionHello, auctionListResult, auctionPendingSales,
+    ownerNotification, removedNotification;
 import dmangos.world.social.group : GroupDirectory;
 import dmangos.world.social.postoffice : PostOffice;
 
@@ -322,6 +323,14 @@ final class Auctioneer
             if (a.owner == me.state.lowGuid)
                 mine ~= a;
         sendAuctionList(AuctionList.owner, mine, listFrom);
+    }
+
+    /// 3.3.5a: the sold auctions whose money is on its way, asked for with the player's own (none: see the packet).
+    @Handles(Opcode.CMSG_AUCTION_LIST_PENDING_SALES, WorldState.inWorld)
+    void handleAuctionListPendingSales(const ClientGuid request)
+    {
+        if (auctionHouseOf(request.guid) !is null)
+            me.deliver(auctionPendingSales());
     }
 
     /// The auctions this player bid on (the outbid ones asked for first).
