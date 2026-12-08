@@ -230,12 +230,13 @@ package(dmangos.world):
         import dmangos.protocol.mail : mailList, MailItemShown, MailShown;
 
         MailShown[] shown;
+        size_t total;
         foreach (ref m; env.worldDatabase.loadMail(me.state.lowGuid))
         {
-            if (shown.length >= 50)
-                break;
             if (m.deliverTime > now)
                 continue;
+            if (++total > 50)
+                continue; // counted, not listed
             MailItemShown[] items;
             foreach (ref carried; m.items)
             {
@@ -245,14 +246,14 @@ package(dmangos.world):
                 const proto = item.get.entry in env.worldData.items;
                 items ~= MailItemShown(carried.guid, item.get.entry, cast(uint) item.get.randomPropertyId,
                     proto is null || item.get.randomPropertyId >= 0 ? 0u : env.worldData.suffixFactor(*proto),
-                    cast(ubyte) item.get.count, proto is null ? 0u : proto.maxDurability, item.get.durability);
+                    item.get.count, proto is null ? 0u : proto.maxDurability, item.get.durability);
             }
             shown ~= MailShown(m.id, m.messageType, m.sender, m.subject, m.itemTextId, uint(m.stationery), items,
                 m.money, m.cod, m.checked, cast(float)(m.expireTime - now) / (24 * 60 * 60), m.templateId);
             static if (isWotlk) // 3.3.5a shows the body in the list
                 shown[$ - 1].body_ = m.itemTextId ? env.worldDatabase.itemText(m.itemTextId) : "";
         }
-        me.deliver(mailList(shown));
+        me.deliver(mailList(shown, total));
     }
 
     /// The player takes a letter's money.

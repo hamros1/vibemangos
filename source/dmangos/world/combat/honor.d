@@ -567,13 +567,10 @@ final class Honor
         honorStored.honorCurrency = cast(uint)(now < 0 ? 0 : now > honorCap ? honorCap : now);
     }
 
-    /// ditto, arena points: at most 5,000 (Blizzard's "Honor System Updates for Burning Crusade Classic": "You can
-    /// accrue up of 5,000 Arena points"); 3.3.5a's 10,000 (season 5's, as Wrath Classic restored it).
+    /// ditto, arena points (`withinArenaCap`)
     package(dmangos.world) void modifyArenaCurrency(int by)
     {
-        enum long arenaCap = isWotlk ? 10_000 : 5_000;
-        const now = cast(long) honorStored.arenaCurrency + by;
-        honorStored.arenaCurrency = cast(uint)(now < 0 ? 0 : now > arenaCap ? arenaCap : now);
+        honorStored.arenaCurrency = withinArenaCap(cast(long) honorStored.arenaCurrency + by);
     }
 
     /// ditto: what the player has
@@ -769,8 +766,10 @@ final class Honor
             cast(uint) honorStored.storedDishonorableKills);
         const rp = rankPoints;
         honorRank_ = rankOf(rp);
-        if (honorRank_.visualRank > 0 && honorRank_.rank > honorStored.highestRank)
-            honorStored.highestRank = honorRank_.rank;
+        // 2.0.1 ended the ranks: a rank earned before stays a title (`rankTitleBit`), none is earned after.
+        static if (!isTbc)
+            if (honorRank_.visualRank > 0 && honorRank_.rank > honorStored.highestRank)
+                honorStored.highestRank = honorRank_.rank;
         ref v = me.state.values;
         static if (isTbc)
         {
@@ -911,4 +910,21 @@ final class Honor
         me.deliver(inspectHonorStats(request.guid, other.state.values,
             cast(ubyte) rankInfo(cast(ubyte) other.honor.honorStored.highestRank).visualRank));
     }
+}
+
+/**
+ * Arena points held, within 0 and the cap, however they come (a payout, a purchase, a quest): 5,000 (Blizzard's
+ * "Honor System Updates for Burning Crusade Classic": "You can accrue up of 5,000 Arena points"); 3.3.5a's 10,000
+ * (season 5's, as Wrath Classic restored it).
+ */
+uint withinArenaCap(long points) pure nothrow @nogc @safe
+{
+    enum long arenaCap = isWotlk ? 10_000 : 5_000;
+    return cast(uint)(points < 0 ? 0 : points > arenaCap ? arenaCap : points);
+}
+
+unittest
+{
+    assert(withinArenaCap(-5) == 0 && withinArenaCap(1200) == 1200);
+    assert(withinArenaCap(1_000_000) == (isWotlk ? 10_000 : 5_000));
 }

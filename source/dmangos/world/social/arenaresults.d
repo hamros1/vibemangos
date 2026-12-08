@@ -226,6 +226,7 @@ unittest
 void distributeArenaPoints(imported!"dmangos.world.core.context".WorldContext world)
 {
     import dmangos.log : info;
+    import dmangos.world.combat.honor : withinArenaCap;
 
     size_t paid;
     world.guildWriter.commit(world, (ref GuildMutation m) {
@@ -233,7 +234,7 @@ void distributeArenaPoints(imported!"dmangos.world.core.context".WorldContext wo
         foreach (guid, points; weekPoints(teams))
         {
             auto honor = m.database.loadHonor(guid).columns;
-            honor.arenaCurrency += points;
+            honor.arenaCurrency = withinArenaCap(cast(long) honor.arenaCurrency + points); // over the cap: lost
             m.database.saveHonor(guid, honor, null);
             ++paid;
         }

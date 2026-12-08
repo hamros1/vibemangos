@@ -51,18 +51,19 @@ struct MailItemShown
     uint entry;
     uint randomPropertyId;
     uint suffixFactor; /// 2.4.3: its random suffix's factor
-    ubyte count;
+    uint count;        /// (1.12 and 2.4.3 send it as a byte; 3.3.5a as a word)
     uint maxDurability, durability;
 }
 
-/// `SMSG_MAIL_LIST_RESULT`: the letters in the mailbox.
-Packet mailList(const(MailShown)[] letters)
+/// `SMSG_MAIL_LIST_RESULT`: the letters in the mailbox (`total`: how many there are, the listed ones and the rest).
+Packet mailList(const(MailShown)[] letters, size_t total)
 {
     static if (isWotlk)
     {
-        // 3.3.5a: how many letters there are, then how many are listed (the client's `Packet_SMSG_MAIL_LIST_RESULT`)
+        // 3.3.5a: how many letters there are, then how many are listed (the client's `Packet_SMSG_MAIL_LIST_RESULT`;
+        // with more than are listed it shows how many more)
         ByteWriter w;
-        w.put(cast(uint) letters.length);
+        w.put(cast(uint) total);
         w.put(cast(ubyte) letters.length);
         foreach (ref m; letters)
             writeWotlkLetter(w, m);
@@ -97,7 +98,7 @@ private Packet classicMailList(const(MailShown)[] letters)
         w.put(0u); // permanent enchantment
         w.put(item.randomPropertyId);
         w.put(item.suffixFactor);
-        w.put(item.count);
+        w.put(cast(ubyte) item.count);
         w.put(0u); // charges
         w.put(item.maxDurability);
         w.put(item.durability);
@@ -142,7 +143,7 @@ private void writeTbcLetter(ref ByteWriter w, const ref MailShown m)
             l.put(0u);
         l.put(item.randomPropertyId);
         l.put(item.suffixFactor);
-        l.put(item.count);
+        l.put(cast(ubyte) item.count);
         l.put(0u); // charges
         l.put(item.maxDurability);
         l.put(item.durability);

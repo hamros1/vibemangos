@@ -150,6 +150,12 @@ long dailyDay(long unixTime) pure nothrow @nogc @safe
 
 private enum long dailyResetHour = 6;
 
+/// When daily day `day` (`dailyDay`) begins, in Unix time.
+long dailyDayStart(long day) pure nothrow @nogc @safe
+{
+    return day * 86_400 + dailyResetHour * 3600;
+}
+
 /// The seconds from `unixTime` until the next day of daily quests begins.
 uint secondsToDailyReset(long unixTime) pure nothrow @nogc @safe
 {

@@ -149,6 +149,8 @@ bool runHonorMaintenance(WorldContext context)
     }
     size_t weeks, ranked;
     db.clearHonorStandings(); // last week's places, given below
+    // 2.4.3: no weekly ranks (patch 2.0.1 replaced them with honor points to spend; the ranks earned became titles).
+    static if (!isTbc)
     for (uint week = from; dateOfHonorDay(week) < dateOfHonorDay(thisWeek); week = honorDayPlus(week, 7))
     {
         ++weeks;
