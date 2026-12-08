@@ -100,7 +100,8 @@ world/combat/duelhandlers.d 2
 world/combat/honor.d 2
 world/combat/unit.d 1
 world/core/context.d 4
-world/core/map.d 4
+world/core/map.d 3
+world/core/water.d 1
 world/core/writebehind.d 3
 world/creatures/ai.d 6
 world/creatures/casting.d 12
