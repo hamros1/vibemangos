@@ -2077,6 +2077,10 @@ final class Map : MotionWorld
         return cast(GameObject) object is null ? noCell : at(slot).home;
     }
 
+    // -----------------------------------------------------------------------
+    // Terrain, paths and water (`dmangos.world.core.water`)
+    // -----------------------------------------------------------------------
+
     /// The terrain with its buildings, or null (the GM commands' collision queries).
     @property Terrain collision()
     {
@@ -2318,6 +2322,10 @@ final class Map : MotionWorld
     {
         return waters.waterOrGroundLevel(x, y, z, groundZ, minWaterDeep);
     }
+
+    // -----------------------------------------------------------------------
+    // Finding units and objects; telling those who observe them
+    // -----------------------------------------------------------------------
 
     /// See `MotionWorld.sendToObservers`: the object's viewers, and the peers holding a replica of it.
     void sendToObservers(ulong guid, const Packet packet)
@@ -2719,6 +2727,10 @@ final class Map : MotionWorld
         return slot == uint.max ? null : at(slot).player;
     }
 
+    // -----------------------------------------------------------------------
+    // Players joining and leaving the map; telling those who watch or are in range
+    // -----------------------------------------------------------------------
+
     /// Puts a player on the map, and introduces it to everyone in sight.
     void add(Inhabitant who, bool shipsShown = false)
     in (find(who.state.guid) is null, "a player is on a map once")
@@ -2939,6 +2951,10 @@ final class Map : MotionWorld
     }
 
 private:
+    // -----------------------------------------------------------------------
+    // Ticking and sleeping
+    // -----------------------------------------------------------------------
+
     /**
      * Puts the object in the tick. One woken from a sleep (by its time, or by something giving it
      * something to do) keeps its last tick time, so its next tick counts the whole sleep; one that was
@@ -3011,6 +3027,10 @@ private:
         ticking.assumeSafeAppend();
         e.tickIndex = notTicking;
     }
+
+    // -----------------------------------------------------------------------
+    // Replicas this node sends other nodes, and casters' replicas it holds
+    // -----------------------------------------------------------------------
 
     /// Replicas of an own object for every peer that wants its cell and has none; removals for those that do not.
     void replicate(uint slot, ulong cell)
@@ -3183,6 +3203,10 @@ private:
         auto replica = cast(Replica) at(slot).object;
         return replica.owner == owner ? replica : null;
     }
+
+    // -----------------------------------------------------------------------
+    // Interest, sight and visibility
+    // -----------------------------------------------------------------------
 
     /// The cells a local player or fighting creature is near now; the map's interest follows.
     void updateInterest(uint slot, Position position)

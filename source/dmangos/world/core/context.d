@@ -766,7 +766,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     }
 
     // -----------------------------------------------------------------------
-    // Linked creatures (`dmangos.world.creatures.linking`)
+    // Spawns in dungeon copies, and when one may come back (a boss dead, a reroll); mail templates
     // -----------------------------------------------------------------------
 
     /// The spawn of creature spawn guid `guid`; null if unknown.
@@ -930,7 +930,8 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     bool conditionWorldScript(uint id, uint expected) { return conditions.worldScript(id, expected); } ///
 
     // -----------------------------------------------------------------------
-    // World PvP: the Eastern Plaguelands' towers, Silithus's Silithyst (`dmangos.world.events.worldpvp`)
+    // World PvP (`dmangos.world.events.worldpvp`), the battleground queue, and the services characters use:
+    // channels, the GM log, creation and deletion settings
     // -----------------------------------------------------------------------
 
     /// World PvP as this node follows it: the state it last heard, and what it does with it.
@@ -1081,11 +1082,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     }
 
     // -----------------------------------------------------------------------
-    // Ships and zeppelins (`dmangos.world.objects.transports`)
-    // -----------------------------------------------------------------------
-
-    // -----------------------------------------------------------------------
-    // GM tickets (`gm_tickets`)
+    // GM tickets (`gm_tickets`); the clock; the maps, made when first needed, and their terrain
     // -----------------------------------------------------------------------
 
     /// What the ticket system keeps beside the table (`dmangos.world.gm.ticketdesk`).
@@ -1794,7 +1791,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     }
 
     // -----------------------------------------------------------------------
-    // Migration (docs/CLUSTER.md)
+    // The spawns' indexes; players entering and leaving the world, and who is online (across the cluster)
     // -----------------------------------------------------------------------
 
     /// Where each spawn is in the world data (`dmangos.world.objects.spawnindex`).
@@ -1938,7 +1935,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     }
 
     // -----------------------------------------------------------------------
-    // Dead creatures and their respawning
+    // Summons, temporary creatures and bones; what a creature noticed
     // -----------------------------------------------------------------------
 
     package(dmangos.world) uint summonsMade; // standalone counters
@@ -2084,7 +2081,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     }
 
     // -----------------------------------------------------------------------
-    // Spawns made and deleted by GMs (`.npc spawn`, `.gobject spawn`, the deletes)
+    // Traps; scripts' texts, the script runtime and its lookups; signals to creatures
     // -----------------------------------------------------------------------
 
     /// The traps players step near (`dmangos.world.objects.traps`).
@@ -2162,7 +2159,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     }
 
     // -----------------------------------------------------------------------
-    // Guilds across the node (and, through these, the cluster)
+    // Guilds and arena teams across the node; script signals, and what creatures' scripts ask of the world
     // -----------------------------------------------------------------------
 
     import dmangos.world.social.guildmutation : GuildWriter;
