@@ -293,6 +293,7 @@ final class MigrantKeeper
                 return null;
             restored.summon = summon;
             loadMigrantCreature(restored, destination.instanceId, now, state);
+            restored.heldBy(destination); // its restorer may drive it before the map takes it in
             if (transit > 0)
                 restored.summon.update(restored, transit);
             bindMigrantLoot(restored, destination);
@@ -349,6 +350,8 @@ final class MigrantKeeper
             if (!registerMigratedExpiry(go, destination, requiresExpiry: false))
                 return null;
         }
+        if (auto creature = cast(Creature) restored)
+            creature.heldBy(destination); // its restorer may drive it before the map takes it in
         bindMigrantLoot(restored, destination);
         return restored;
     }
