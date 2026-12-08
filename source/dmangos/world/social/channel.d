@@ -29,7 +29,7 @@ import dmangos.world.data.clientdata : ChatChannelsEntry, ClientData, Team;
 import dmangos.world.session.opcodes : ChatType, Language, Opcode;
 import dmangos.protocol.chat : chatPacket;
 import dmangos.clientversion : isTbc, isWotlk;
-import dmangos.protocol.channel : channelMemberCount;
+import dmangos.protocol.channel : channelMemberCount, userListJoined, userListLeft;
 import dmangos.protocol.packet : Packet;
 import std.typecons : Flag, No, Yes;
 
@@ -255,6 +255,9 @@ final class Channel
             notify(player, ChatNotify.youJoined, cast(ubyte) flags, entry is null ? 0u : entry.channelId, uint(0));
         else
             notify(player, ChatNotify.youJoined, uint(flags), uint(0));
+        static if (isTbc) // the members' panes (a built-in channel's: not the joiner's, told it joined)
+            sendToAll(userListJoined(isConstant, guid, cast(ubyte) players[guid], cast(ubyte) flags,
+                cast(uint) players.length, name), isConstant ? guid : 0);
         if (!isConstant && ownerGuid == 0)
             setOwner(guid, players.length > 1);
     }
@@ -282,6 +285,8 @@ final class Channel
         owner_.left(guid, this);
         if (announcements)
             sendToAll(channelNotify(ChatNotify.left, name, guid));
+        static if (isTbc)
+            sendToAll(userListLeft(guid, cast(ubyte) flags, cast(uint) players.length, name));
         if (wasOwner && !isConstant)
             setOwner(selectNewOwner(), players.length > 1);
     }
@@ -559,11 +564,12 @@ private:
             sendToAll(channelNotify(ChatNotify.ownerChanged, name, guid));
     }
 
-    void sendToAll(const Packet packet)
+    void sendToAll(const Packet packet, ulong except = 0)
     {
         foreach (guid; memberGuids)
-            if (auto member = owner_.directory.member(guid))
-                member.deliver(packet);
+            if (guid != except)
+                if (auto member = owner_.directory.member(guid))
+                    member.deliver(packet);
     }
 }
 

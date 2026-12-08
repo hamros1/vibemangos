@@ -307,7 +307,14 @@ final class Auctioneer
         foreach (i, ref a; auctions)
             if (i >= listFrom && shown.length < auctionPageSize)
                 shown ~= a;
-        me.deliver(auctionListResult(list, shown, cast(uint) auctions.length, env.unixTime));
+        me.deliver(auctionListResult(list, shown, cast(uint) auctions.length, env.unixTime, &suffixFactorOf));
+    }
+
+    /// An auctioned item's suffix factor: its template's, for a random suffix ("of the Tiger"); else 0 (as mail).
+    private uint suffixFactorOf(const ref AuctionRecord a)
+    {
+        const proto = a.itemEntry in env.worldData.items;
+        return proto is null || a.randomPropertyId >= 0 ? 0 : env.worldData.suffixFactor(*proto);
     }
 
     /// The list of the player's own auctions.
@@ -358,7 +365,7 @@ final class Auctioneer
                 shown ~= a;
             ++total;
         }
-        me.deliver(auctionListResult(AuctionList.bidder, shown, total, env.unixTime));
+        me.deliver(auctionListResult(AuctionList.bidder, shown, total, env.unixTime, &suffixFactorOf));
     }
 
     /// The search.

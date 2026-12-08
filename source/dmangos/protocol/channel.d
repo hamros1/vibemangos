@@ -104,6 +104,40 @@ unittest
     assert(channelMemberCount("x", 0x18, 3).body_ == ['x', 0, 0x18, 3, 0, 0, 0]);
 }
 
+/**
+ * 2.4.3: a member joined the channel `name` (its `flags`; built-in: `SMSG_USERLIST_ADD`, else `SMSG_USERLIST_UPDATE`),
+ * with its `memberFlags`, and the channel now has `count`: the chat pane's member list follows it live (OregonCore
+ * and TrinityCore 3.3.5 `Channel::JoinNotify`; the client's `CGChat::OnUserListAdded`, baaronz/decomp).
+ */
+Packet userListJoined(bool builtIn, ulong guid, ubyte memberFlags, ubyte flags, uint count, string name)
+{
+    ByteWriter w;
+    w.put(guid);
+    w.put(memberFlags);
+    w.put(flags);
+    w.put(count);
+    w.putCString(name);
+    return Packet(builtIn ? Opcode.SMSG_USERLIST_ADD : Opcode.SMSG_USERLIST_UPDATE, w.data);
+}
+
+/// 2.4.3: a member left the channel `name` (`SMSG_USERLIST_REMOVE`; as `userListJoined`, without the member's flags).
+Packet userListLeft(ulong guid, ubyte flags, uint count, string name)
+{
+    ByteWriter w;
+    w.put(guid);
+    w.put(flags);
+    w.put(count);
+    w.putCString(name);
+    return Packet(Opcode.SMSG_USERLIST_REMOVE, w.data);
+}
+
+unittest
+{
+    assert(userListLeft(7, 0x18, 2, "x").body_ == [7, 0, 0, 0, 0, 0, 0, 0, 0x18, 2, 0, 0, 0, 'x', 0]);
+    const joined = userListJoined(false, 7, 1, 0x18, 2, "x");
+    assert(joined.opcode == Opcode.SMSG_USERLIST_UPDATE && joined.body_[8 .. 10] == [1, 0x18]);
+}
+
 /// `SMSG_CHANNEL_LIST`: the channel `name` (its `flags`) and its members.
 Packet channelList(string name, ubyte flags, const(ChannelListed)[] members)
 {

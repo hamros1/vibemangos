@@ -54,7 +54,7 @@ enum AuctionList : ubyte
 }
 
 /// One auction line, its time left counted from `now`.
-private void writeAuctionLine(ref ByteWriter w, const ref AuctionRecord a, long now)
+private void writeAuctionLine(ref ByteWriter w, const ref AuctionRecord a, long now, uint suffixFactor)
 {
     w.put(a.id);
     w.put(a.itemEntry);
@@ -66,7 +66,7 @@ private void writeAuctionLine(ref ByteWriter w, const ref AuctionRecord a, long 
     else
         w.put(0u); // permanent enchantment
     w.put(a.randomPropertyId);
-    w.put(0u); // suffix factor
+    w.put(suffixFactor); // what a suffix ("of the Tiger") multiplies its stats by (OregonCore `BuildAuctionInfo`)
     w.put(a.itemCount);
     w.put(0u); // charges
     static if (isTbc)
@@ -81,13 +81,14 @@ private void writeAuctionLine(ref ByteWriter w, const ref AuctionRecord a, long 
 }
 
 /// `SMSG_AUCTION_LIST_RESULT`, `SMSG_AUCTION_OWNER_LIST_RESULT`, `SMSG_AUCTION_BIDDER_LIST_RESULT`: the auctions
-/// shown, and how many there are in all.
-Packet auctionListResult(AuctionList list, const(AuctionRecord)[] shown, uint total, long now)
+/// shown, and how many there are in all; `suffixFactorOf` gives an item's suffix factor (none: 0).
+Packet auctionListResult(AuctionList list, const(AuctionRecord)[] shown, uint total, long now,
+    scope uint delegate(const ref AuctionRecord) suffixFactorOf = null)
 {
     ByteWriter w;
     w.put(cast(uint) shown.length);
     foreach (ref a; shown)
-        writeAuctionLine(w, a, now);
+        writeAuctionLine(w, a, now, suffixFactorOf is null ? 0 : suffixFactorOf(a));
     w.put(total);
     static if (isTbc)
         w.put(300u); // 2.4.3 (2.3.0's): the delay before a full search may be asked again (CMaNGOS-tbc)

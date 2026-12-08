@@ -356,7 +356,7 @@ Packet questDetails(const ref Quest quest, ulong giver, bool activateAccept, sco
     static if (isTbc)
     {
         w.put(quest.rewSpellCast);
-        w.put(0u); // 2.4.3: the title rewarded
+        w.put(quest.charTitleId); // 2.4.3: the title rewarded (OregonCore `GossipDef.cpp`)
     }
     uint emotes;
     foreach (e; quest.detailsEmote)
@@ -447,7 +447,7 @@ Packet questOfferReward(const ref Quest quest, ulong giver, bool enableNext, sco
     w.put(quest.rewSpell);
     w.put(quest.rewSpellCast);
     static if (isTbc)
-        w.put(0u);    // the title rewarded
+        w.put(quest.charTitleId); // the title rewarded
     return Packet(Opcode.SMSG_QUESTGIVER_OFFER_REWARD, w.data);
     }
 }
@@ -484,7 +484,7 @@ Packet questQueryResponse(const ref Quest quest, uint honor = 0)
     w.put(quest.srcItemId);
     w.put(quest.questFlags);
     static if (isTbc)
-        w.put(0u); // the title rewarded
+        w.put(quest.charTitleId); // the title rewarded
     foreach (i; 0 .. questRewards)
     {
         w.put(hidden ? 0u : quest.rewItemId[i]);

@@ -464,6 +464,9 @@ enum Opcode : uint
     CMSG_LOOT_MASTER_GIVE = 0x2A3,
     SMSG_LOOT_MASTER_LIST = 0x2A4,
     SMSG_LOOT_LIST = isWotlk ? 0x3F9 : 0x3F8, /// (2.4.3's) a corpse's looters
+    SMSG_USERLIST_ADD = isWotlk ? 0x3F0 : 0x3EF,    /// (2.4.3's) one joined a built-in channel: its member list
+    SMSG_USERLIST_REMOVE = isWotlk ? 0x3F1 : 0x3F0, /// (2.4.3's) one left a channel
+    SMSG_USERLIST_UPDATE = isWotlk ? 0x3F2 : 0x3F1, /// (2.4.3's) one joined a player's channel
     SMSG_SET_FORCED_REACTIONS = 0x2A5,
     SMSG_RAID_GROUP_ONLY = 0x286,
     CMSG_GOSSIP_HELLO = 0x17B,
