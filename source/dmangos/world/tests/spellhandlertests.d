@@ -1823,6 +1823,30 @@ unittest
         const poisoned = keeper.values.health;
         anduin.session.character.melee.castItemCombatSpells(anduin.session.character.map.unitOf(keeper), AttackType.mainHand);
         assert(keeper.values.health == poisoned - 25, "the enchantment's proc");
+
+        // A higher rank's proc (no amount, no rate of its own) takes its first rank's rate: Frostbrand Weapon
+        // ranks 2 to 5, whose rate is listed for rank 1 only. At 1,000,000 a minute it always procs; the
+        // weapon's own chance (its speed times 1.8) would land only a few in a hundred.
+        import dmangos.world.spells : SpellChainNode;
+
+        enum uint brand = 95608, frostbrand = 9002; // `smite` as its rank 2
+        context.worldData.spells.chains[brand] = SpellChainNode(0, brand, 1, 0);
+        context.worldData.spells.chains[smite] = SpellChainNode(brand, brand, 2, 0);
+        context.worldData.enchantProcRates[brand] = 1_000_000;
+        context.worldData.items.edit(itemSword).details.delay = 2600; // the rate is a minute's, at its speed
+        context.worldData.enchantmentEffects[frostbrand] = [EnchantmentEffect(EnchantmentType.combatSpell, 0, smite),
+            EnchantmentEffect.init, EnchantmentEffect.init];
+        anduin.session.character.enchanting.enchantItem(sword.fullGuid, frostbrand, true, 1800);
+        anduin.read();
+        foreach (swing; 0 .. 5)
+        {
+            const before = keeper.values.health;
+            if (before <= 25)
+                break;
+            anduin.session.character.melee.castItemCombatSpells(anduin.session.character.map.unitOf(keeper),
+                AttackType.mainHand);
+            assert(keeper.values.health == before - 25, "the first rank's rate");
+        }
     }
 }
 

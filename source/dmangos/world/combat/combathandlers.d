@@ -754,7 +754,7 @@ package(dmangos.world):
      * (speed * rate / 600 percent) or else the spell's own chance.
      *
      * Then the swinging weapon's enchantments of the combat-spell kind (poisons, Crusader, Fiery Weapon):
-     * each by its procs a minute (`spell_proc_item_enchant`) at the weapon's speed, else the enchantment's
+     * each by its procs a minute (`spell_proc_item_enchant`, its spell's or its first rank's) at the weapon's speed, else the enchantment's
      * amount as a percent, else the weapon's normal chance (its speed in seconds times 1.8, 1.6 off hand).
      * Each spell picks its own targets: a buff lands on the player, a poison on the victim.
      */
@@ -804,7 +804,13 @@ package(dmangos.world):
                         continue;
                     const speed = item.proto.details.delay;
                     float chance;
-                    if (const ppm = effect.arg in env.worldData.enchantProcRates)
+                    // A rate is listed for a proc's first rank and holds for its others: Frostbrand Weapon's ranks
+                    // differ only in damage (warcraft.wiki.gg "Frostbrand Weapon"), but only rank 1 is listed.
+                    const node = effect.arg in env.worldData.spells.chains;
+                    auto ppm = effect.arg in env.worldData.enchantProcRates;
+                    if (ppm is null && node !is null)
+                        ppm = node.first in env.worldData.enchantProcRates;
+                    if (ppm !is null)
                         chance = speed * *ppm / 600.0f;
                     else if (effect.amount)
                         chance = effect.amount;
