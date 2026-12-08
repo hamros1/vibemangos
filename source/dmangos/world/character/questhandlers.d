@@ -745,10 +745,16 @@ package(dmangos.world):
             return 0;
     }
 
+    /// The experience its window shows (3.3.5a's): what the quest gives at the player's level; none at the cap.
+    private uint xpShown(const ref Quest quest)
+    {
+        return me.state.level < env.settings.maxPlayerLevel ? questXp(quest, me.state.level, env.worldData.questXpTable) : 0;
+    }
+
     /// A quest's details, with the accept button if `activateAccept`.
     void sendDetails(const ref Quest quest, ulong giver, bool activateAccept)
     {
-        me.deliver(questDetails(quest, giver, activateAccept, &itemDisplay, honorOf(quest)));
+        me.deliver(questDetails(quest, giver, activateAccept, &itemDisplay, honorOf(quest), xpShown(quest)));
     }
 
     /// What the ender asks for (or, with nothing to ask for, the reward at once).
@@ -762,7 +768,7 @@ package(dmangos.world):
     /// The reward the ender offers.
     void sendOfferReward(const ref Quest quest, ulong giver, bool enableNext)
     {
-        me.deliver(questOfferReward(quest, giver, enableNext, &itemDisplay, honorOf(quest)));
+        me.deliver(questOfferReward(quest, giver, enableNext, &itemDisplay, honorOf(quest), xpShown(quest)));
     }
 
     /// The client asks for a quest's details from a giver that has it.

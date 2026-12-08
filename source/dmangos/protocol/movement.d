@@ -189,6 +189,8 @@ enum SplineMode : ubyte
     unhover,
     runMode,  /// 3.3.5a's: the client animates its splines as runs (`OnSetRunMode`)
     walkMode, /// ditto: as walks
+    startSwim, /// 3.3.5a's: as swims (`OnSplineStartSwim`)
+    stopSwim,  /// ditto: no longer
 }
 
 private immutable Opcode[SplineMode.max + 1] splineModeOpcodes = [
@@ -196,6 +198,7 @@ private immutable Opcode[SplineMode.max + 1] splineModeOpcodes = [
     Opcode.SMSG_SPLINE_MOVE_LAND_WALK, Opcode.SMSG_SPLINE_MOVE_FEATHER_FALL, Opcode.SMSG_SPLINE_MOVE_NORMAL_FALL,
     Opcode.SMSG_SPLINE_MOVE_SET_HOVER, Opcode.SMSG_SPLINE_MOVE_UNSET_HOVER,
     Opcode.SMSG_SPLINE_MOVE_SET_RUN_MODE, Opcode.SMSG_SPLINE_MOVE_SET_WALK_MODE,
+    Opcode.SMSG_SPLINE_MOVE_START_SWIM, Opcode.SMSG_SPLINE_MOVE_STOP_SWIM,
 ];
 
 /// `SMSG_SPLINE_MOVE_*`: creature `guid` is in `mode` now.

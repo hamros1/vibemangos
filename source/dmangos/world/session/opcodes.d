@@ -438,6 +438,8 @@ enum Opcode : uint
     SMSG_SPLINE_MOVE_UNSET_HOVER = 0x308,
     SMSG_SPLINE_MOVE_WATER_WALK = 0x309,
     SMSG_SPLINE_MOVE_LAND_WALK = 0x30A,
+    SMSG_SPLINE_MOVE_START_SWIM = 0x30B,    /// 3.3.5a: a creature swims (its spline animates as a swim)
+    SMSG_SPLINE_MOVE_STOP_SWIM = 0x30C,     /// ditto: no longer
     SMSG_SPLINE_MOVE_SET_RUN_MODE = 0x30D,  /// 3.3.5a: a creature runs (its spline has no run flag there)
     SMSG_SPLINE_MOVE_SET_WALK_MODE = 0x30E, /// ditto: walks
     SMSG_SPLINE_MOVE_ROOT = 0x31A,
@@ -748,6 +750,14 @@ enum Opcode : uint
     CMSG_CALENDAR_GET_CALENDAR = 0x429, /// 3.3.5a's: the calendar opened
     SMSG_CALENDAR_SEND_CALENDAR = 0x436, /// ditto: what it shows
     CMSG_CALENDAR_GET_NUM_PENDING = 0x447,
+    CMSG_CALENDAR_ADD_EVENT = 0x42D,     /// 3.3.5a's: an event made (refused: no calendar yet)
+    CMSG_CALENDAR_COPY_EVENT = 0x430,    /// ditto: copied
+    CMSG_CALENDAR_EVENT_INVITE = 0x431,  /// ditto: someone invited
+    SMSG_CALENDAR_COMMAND_RESULT = 0x43D, /// ditto: how a calendar command went
+    CMSG_LFG_JOIN = 0x35C,                       /// 3.3.5a's Dungeon Finder (2.4.3's `CMSG_LFG_SET_AUTOJOIN`): refused
+    CMSG_LFD_PLAYER_LOCK_INFO_REQUEST = 0x36E,   /// ditto: the frame opened (2.4.3's `SMSG_LFG_UPDATE_LFG`'s number)
+    CMSG_LFD_PARTY_LOCK_INFO_REQUEST = 0x371,    /// ditto: for the group
+    SMSG_LFG_DISABLED = 0x398,                   /// ditto: the Dungeon Finder is off
     SMSG_CALENDAR_SEND_NUM_PENDING = 0x448,
     SMSG_PHASE_SHIFT_CHANGE = 0x47C, /// 3.3.5a: the player's phases (one bit each)
     SMSG_ACHIEVEMENT_EARNED = 0x468,           /// 3.3.5a's: a player earned an achievement
@@ -982,9 +992,10 @@ bool uniqueValues(E, aliases...)()
 }
 
 static assert(uniqueValues!(Opcode, isTbc ? "" : "SMSG_INSTANCE_DIFFICULTY",
-    "CMSG_SET_CONTACT_NOTES", "SMSG_EQUIPMENT_SET_SAVED")(), "two opcodes share a value");
+    "CMSG_SET_CONTACT_NOTES", "SMSG_EQUIPMENT_SET_SAVED", "CMSG_LFG_JOIN", "CMSG_LFD_PLAYER_LOCK_INFO_REQUEST")(),
+    "two opcodes share a value");
 // (1.12 has no instance difficulty: its number is 1.12's defense message's; 2.4.3's contact notes take 1.12's ignore
-// list's, which 2.4.3 replaced by the contact list)
+// list's, which 2.4.3 replaced by the contact list; 3.3.5a's Dungeon Finder takes 2.4.3's LFG numbers)
 static assert(uniqueValues!(CharacterResponse, "CHAR_DELETE_FAILED_GUILD_LEADER",
     isWotlk ? "" : "CHAR_CREATE_LEVEL_REQUIREMENT",
     isWotlk ? "" : "CHAR_CREATE_UNIQUE_CLASS_LIMIT")(),

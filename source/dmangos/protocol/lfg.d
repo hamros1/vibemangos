@@ -128,3 +128,12 @@ unittest
     assert(lfgUpdate(true, false, true, 0x0100_0006).body_ == [1, 0, 1, 6, 0, 0, 1]);
     assert(lfgUpdate(false, true, false, 0).body_ == [0, 1, 0]);
 }
+
+/**
+ * 3.3.5a's `SMSG_LFG_DISABLED`, empty: the Dungeon Finder is off; the client clears its state and says "This system
+ * is currently disabled" (baaronz/decomp `LFGPacketHandler`), where without an answer its frame waited.
+ */
+Packet lfgDisabled()
+{
+    return Packet(Opcode.SMSG_LFG_DISABLED, null);
+}

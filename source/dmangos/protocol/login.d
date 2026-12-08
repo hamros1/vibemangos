@@ -131,6 +131,20 @@ Packet[] wotlkLoginExtras(uint cacheVersion, uint raidDifficulty = 0, bool inGro
     return [achievements, .raidDifficulty(raidDifficulty, inGroup), Packet(Opcode.SMSG_CLIENTCACHE_VERSION, cache.data)];
 }
 
+/**
+ * 3.3.5a's `SMSG_CALENDAR_COMMAND_RESULT` refusing a calendar command: "This system is currently disabled" (result 24;
+ * the command, the event's and a player's names, and the result: baaronz/decomp `Packet_SMSG_CALENDAR_COMMAND_RESULT`).
+ */
+Packet calendarDisabled()
+{
+    ByteWriter w;
+    w.put(0u);         // the command
+    w.putCString("");  // the event's name
+    w.putCString("");  // a player's
+    w.put(24u);        // ERR_SYSTEM_DISABLED
+    return Packet(Opcode.SMSG_CALENDAR_COMMAND_RESULT, w.data);
+}
+
 /// 3.3.5a's `SMSG_CALENDAR_SEND_NUM_PENDING`: no calendar invitations wait (there is no calendar yet).
 Packet calendarPendingNone()
 {

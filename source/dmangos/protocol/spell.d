@@ -101,8 +101,21 @@ Packet petCastFailed(uint spell, SpellCastResult result, const SpellInfo* info =
  * (`castItem`), or the caster: the client starts the item's cooldown, not the spell's, from it (the 3.3.5a client's
  * `OnSpellGo`, baaronz/decomp; CMaNGOS-classic writes the item there too).
  */
+/**
+ * 3.3.5a: the projectile a ranged spell shows (cast flag 0x20): its display id and inventory type, the ammo's or a
+ * thrown weapon's own (baaronz/decomp `Spell_C` reads them after the targets and calls `UpdateAmmoModel`). None:
+ * no flag.
+ */
+struct SpellAmmo
+{
+    uint displayId;
+    uint inventoryType;
+}
+
+private enum uint castFlagAmmo = 0x20;
+
 Packet spellStartPacket(ulong caster, uint spell, uint castTimeMs, const ref SpellTargets targets, ubyte castCount = 0,
-    ulong castItem = 0)
+    ulong castItem = 0, SpellAmmo ammo = SpellAmmo.init)
 {
     ByteWriter w;
     w.putPackedGuid(castItem ? castItem : caster);
@@ -112,7 +125,7 @@ Packet spellStartPacket(ulong caster, uint spell, uint castTimeMs, const ref Spe
         // 3.3.5a: the cast's number before the spell, the flags 32 bits (the client's `OnSpellStartPacket`)
         w.put(castCount);
         w.put(spell);
-        w.put(uint(castFlagUnknown2));
+        w.put(uint(castFlagUnknown2) | (ammo.displayId ? castFlagAmmo : 0));
     }
     else
     {
@@ -123,12 +136,18 @@ Packet spellStartPacket(ulong caster, uint spell, uint castTimeMs, const ref Spe
     }
     w.put(castTimeMs);
     targets.write(w);
+    static if (isWotlk)
+        if (ammo.displayId)
+        {
+            w.put(ammo.displayId);
+            w.put(ammo.inventoryType);
+        }
     return Packet(Opcode.SMSG_SPELL_START, w.data.dup);
 }
 
 /// `SMSG_SPELL_GO`: who was hit, who missed (and how), and the targets.
 Packet spellGoPacket(ulong caster, uint spell, const(TargetResult)[] results, const ref SpellTargets targets,
-    ulong castItem = 0, ubyte castCount = 0)
+    ulong castItem = 0, ubyte castCount = 0, SpellAmmo ammo = SpellAmmo.init)
 {
     ByteWriter w;
     w.putPackedGuid(castItem ? castItem : caster); // (the item cast from: `spellStartPacket`)
@@ -137,7 +156,7 @@ Packet spellGoPacket(ulong caster, uint spell, const(TargetResult)[] results, co
     {
         w.put(castCount); // (as `spellStartPacket`)
         w.put(spell);
-        w.put(uint(castFlagUnknown9));
+        w.put(uint(castFlagUnknown9) | (ammo.displayId ? castFlagAmmo : 0));
     }
     else
     {
@@ -172,6 +191,12 @@ Packet spellGoPacket(ulong caster, uint spell, const(TargetResult)[] results, co
         w.patch(offset, count);
     }
     targets.write(w);
+    static if (isWotlk)
+        if (ammo.displayId) // (before the location's byte: TrinityCore 3.3.5's `SendSpellGo`)
+        {
+            w.put(ammo.displayId);
+            w.put(ammo.inventoryType);
+        }
     static if (isWotlk)
         if (targets.mask & imported!"dmangos.world.spells.casting".TargetFlags.destLocation)
             w.put(ubyte(0)); // 3.3.5a: a byte after a location target (TrinityCore 3.3.5's `SendSpellGo`)

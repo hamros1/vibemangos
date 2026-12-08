@@ -163,7 +163,8 @@ static if (isWotlk)
      * launched byte, the quest's flags, the suggested players, the experience and the reward tail; counts the client
      * bounds its arrays by, so a short packet is a crash.
      */
-    private Packet wotlkQuestDetails(const ref Quest quest, ulong giver, bool autoLaunched, scope DisplayOf displayOf)
+    private Packet wotlkQuestDetails(const ref Quest quest, ulong giver, bool autoLaunched, scope DisplayOf displayOf,
+        uint honor, uint xp)
     {
         ByteWriter w;
         w.put(giver);
@@ -174,7 +175,7 @@ static if (isWotlk)
         w.putCString(quest.objectives);
         w.put(ubyte(autoLaunched));
         w.put(quest.questFlags);
-        w.put(0u); // the players suggested
+        w.put(quest.suggestedPlayers);
         w.put(ubyte(0)); // start cheat
         if (quest.questFlags & questFlagHiddenRewards)
         {
@@ -188,9 +189,9 @@ static if (isWotlk)
             putRewardItems(w, quest.rewItemId[], quest.rewItemCount[], displayOf);
             w.put(cast(uint) quest.rewOrReqMoney);
         }
-        w.put(0u);   // the experience (shown)
-        w.put(0u);   // honor
-        w.put(0.0f); // the honor multiplier
+        w.put(xp);
+        w.put(honor);
+        w.put(0.0f); // the honor multiplier (ours is in `honor`)
         w.put(quest.rewSpell);
         w.put(quest.rewSpellCast);
         putWotlkRewardTail(w, quest);
@@ -208,7 +209,8 @@ static if (isWotlk)
     }
 
     /// ditto
-    private Packet wotlkOfferReward(const ref Quest quest, ulong giver, bool autoLaunched, scope DisplayOf displayOf)
+    private Packet wotlkOfferReward(const ref Quest quest, ulong giver, bool autoLaunched, scope DisplayOf displayOf,
+        uint honor, uint xp)
     {
         ByteWriter w;
         w.put(giver);
@@ -217,7 +219,7 @@ static if (isWotlk)
         w.putCString(quest.offerRewardText);
         w.put(ubyte(autoLaunched));
         w.put(quest.questFlags);
-        w.put(0u); // the players suggested
+        w.put(quest.suggestedPlayers);
         uint emotes;
         foreach (e; quest.offerRewardEmote)
         {
@@ -234,9 +236,9 @@ static if (isWotlk)
         putRewardItems(w, quest.rewChoiceItemId[], quest.rewChoiceItemCount[], displayOf);
         putRewardItems(w, quest.rewItemId[], quest.rewItemCount[], displayOf);
         w.put(cast(uint) quest.rewOrReqMoney);
-        w.put(0u);   // the experience (shown)
-        w.put(0u);   // honor
-        w.put(0.0f); // the honor multiplier
+        w.put(xp);
+        w.put(honor);
+        w.put(0.0f); // the honor multiplier (ours is in `honor`)
         w.put(0u);   // (read, not used)
         w.put(quest.rewSpell);
         w.put(quest.rewSpellCast);
@@ -258,13 +260,13 @@ static if (isWotlk)
         w.put(quest.minLevel);
         w.put(cast(uint) quest.zoneOrSort);
         w.put(quest.type);
-        w.put(0u); // the players suggested
+        w.put(quest.suggestedPlayers);
         w.put(quest.repObjectiveFaction);
         w.put(quest.repObjectiveValue);
         w.put(0u);
         w.put(0u); // (the other side's objective faction and value)
         w.put(quest.nextQuestInChain);
-        w.put(0u); // the experience difficulty
+        w.put(quest.rewXpDifficulty);
         w.put(hidden ? 0u : cast(uint) quest.rewOrReqMoney);
         w.put(quest.rewMoneyMaxLevel);
         w.put(quest.rewSpell);
@@ -319,11 +321,12 @@ static if (isWotlk)
 }
 
 /// `SMSG_QUESTGIVER_QUEST_DETAILS`: a quest's details, with the accept button if `activateAccept`.
+/// (`honor`, `xp`: what it gives this player; 1.12's window shows neither, 2.4.3's honor alone.)
 Packet questDetails(const ref Quest quest, ulong giver, bool activateAccept, scope DisplayOf displayOf,
-    uint honor = 0)
+    uint honor = 0, uint xp = 0)
 {
     static if (isWotlk)
-        return wotlkQuestDetails(quest, giver, activateAccept, displayOf);
+        return wotlkQuestDetails(quest, giver, activateAccept, displayOf, honor, xp);
     else
     {
     ByteWriter w;
@@ -404,11 +407,12 @@ Packet questRequestItems(const ref Quest quest, ulong giver, bool completable, b
 }
 
 /// `SMSG_QUESTGIVER_OFFER_REWARD`: the reward the ender offers.
+/// (`honor`, `xp`: as `questDetails`'s.)
 Packet questOfferReward(const ref Quest quest, ulong giver, bool enableNext, scope DisplayOf displayOf,
-    uint honor = 0)
+    uint honor = 0, uint xp = 0)
 {
     static if (isWotlk)
-        return wotlkOfferReward(quest, giver, enableNext, displayOf);
+        return wotlkOfferReward(quest, giver, enableNext, displayOf, honor, xp);
     else
     {
     ByteWriter w;

@@ -25,7 +25,9 @@ import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.cluster.protocol : QuestLootCheck;
 import dmangos.protocol.gameobject : fishEscaped, fishNotHooked;
 import dmangos.protocol.loot : lootError;
-import dmangos.protocol.spell : ClientCancelCast, cancelAutoRepeat, channelStart, clearCooldown, instakillLog, spellDelayed;
+import dmangos.world.spells.ammo : ammoFor, ammoShown;
+import dmangos.protocol.spell : ClientCancelCast, cancelAutoRepeat, channelStart, clearCooldown, instakillLog,
+    spellDelayed;
 import dmangos.world.character.loot : LootError;
 import dmangos.world.character.stats : CombatRating;
 import dmangos.world.character.talenthandlers : glyphRefusal;
@@ -811,47 +813,18 @@ package(dmangos.world):
     /// Whether this player may hurt the creature with an area or chained spell (`SpellTargeting.spellEnemy`).
     package(dmangos.world) bool spellEnemy(Creature creature) => targeting.spellEnemy(creature);
 
-    /**
-     * What a shot of `spell` (a spell of the ranged slot, `SPELL_ATTR_RANGED`) uses up: with a bow, gun or
-     * crossbow, one of the ammunition set (`PLAYER_AMMO_ID`); with a thrown weapon that stacks, one of it.
-     * False if it uses nothing.
-     */
-    private bool ammoFor(const(SpellInfo)* spell, out uint entry)
-    {
-        import dmangos.world.core.defines : equipmentSlotRanged, InventoryType;
-
-        enum uint itemClassWeapon = 2, bow = 2, gun = 3, crossbow = 18;
-        if (!spell.usesRangedSlot)
-            return false;
-        const weapon = me.state.inventory.equipped(equipmentSlotRanged);
-        if (weapon is null || weapon.proto is null)
-            return false;
-        if (weapon.proto.inventoryType == InventoryType.thrown)
-        {
-            if (weapon.proto.stackable <= 1)
-                return false; // one that does not stack is not used up (it would wear instead)
-            entry = weapon.proto.entry;
-            return true;
-        }
-        const sub = weapon.proto.subClass;
-        if (weapon.proto.itemClass != itemClassWeapon || (sub != bow && sub != gun && sub != crossbow))
-            return false;
-        entry = me.state.values.get!PLAYER_AMMO_ID;
-        return true;
-    }
-
     /// Whether the player has what a shot of `spell` uses up.
     package(dmangos.world) bool hasAmmoFor(const(SpellInfo)* spell)
     {
         uint entry;
-        return !ammoFor(spell, entry) || (entry != 0 && me.state.inventory.count(entry) > 0);
+        return !ammoFor(me, spell, entry) || (entry != 0 && me.state.inventory.count(entry) > 0);
     }
 
     /// A shot of `spell` uses up its ammunition (or thrown weapon).
     package(dmangos.world) void takeAmmo(const(SpellInfo)* spell)
     {
         uint entry;
-        if (ammoFor(spell, entry) && entry)
+        if (ammoFor(me, spell, entry) && entry)
         {
             me.state.inventory.destroyCount(entry, 1);
             me.flushInventory();
@@ -925,7 +898,7 @@ package(dmangos.world):
             if (spell.casting.startRecoveryCategory == gcdCategory && spell.casting.startRecoveryTime)
                 gcdReadyAt = env.now() + globalCooldownMs(spell).msecs;
             me.map.sendToWatchers(me, spellStartPacket(me.state.guid, spell.id,
-                cast(uint) c.timer, targets, castCount, c.castItemGuid), Yes.includeSelf);
+                cast(uint) c.timer, targets, castCount, c.castItemGuid, ammoShown(me, env.worldData, spell)), Yes.includeSelf);
         }
         if (isNextMeleeSwingSpell(*spell))
         {
@@ -2536,7 +2509,7 @@ package(dmangos.world):
                 displayTargets.dest = [objectDestination.x, objectDestination.y, objectDestination.z];
             }
             me.map.sendToWatchers(me, spellGoPacket(me.state.guid, spell.id, displayedResults, displayTargets,
-                c.castItemGuid, castCount), Yes.includeSelf);
+                c.castItemGuid, castCount, ammoShown(me, env.worldData, spell)), Yes.includeSelf);
             me.classRules.spellCastScript(spell, c.targets.unit ? c.targets.unit : me.state.guid); // `OnCast`
             // A hostile spell landed on another player (a duel, world PvP): what that ends (`HOSTILE_ACTION`).
             foreach (r; results)

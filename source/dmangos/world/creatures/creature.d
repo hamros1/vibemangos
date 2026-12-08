@@ -36,7 +36,7 @@ import dmangos.world.spells : SpellInfo;
 import dmangos.world.objects;
 import dmangos.world.objects.updatefields;
 import dmangos.clientversion : isTbc, isWotlk;
-import dmangos.protocol.movement : splineSpeed;
+import dmangos.protocol.movement : SplineMode, splineMode, splineSpeed;
 import dmangos.world.combat.relations : mirrorPvpByte;
 import dmangos.world.objects : isPlayerGuid;
 
@@ -973,8 +973,14 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         lastSwimProbe = point;
         const surface = movement.has(MovementFlags.waterWalking) ? world.waterSurface(point) : -200_000;
         const onSurface = surface > -200_000 && at.z >= surface - 0.15f;
-        if (setSwimming(!onSurface && world.swimmableAt(point, collisionHeight)))
+        const swims = !onSurface && world.swimmableAt(point, collisionHeight);
+        if (setSwimming(swims))
+        {
             world.flushCreature(this);
+            // 3.3.5a: and its splines swim, or no longer (baaronz/decomp `CGUnit_C` spline packets)
+            static if (isWotlk)
+                world.sendToObservers(guid, splineMode(swims ? SplineMode.startSwim : SplineMode.stopSwim, guid));
+        }
     }
 
     /// Rooted or stunned (or held by its script): it does not move.

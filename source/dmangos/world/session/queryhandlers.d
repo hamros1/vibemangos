@@ -6,7 +6,8 @@ module dmangos.world.session.queryhandlers;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.achievement : ClientQueryInspectAchievements;
 import dmangos.protocol.item : readItemOk;
-import dmangos.protocol.login : calendarEmpty, calendarPendingNone, uiTime;
+import dmangos.protocol.login : calendarDisabled, calendarEmpty, calendarPendingNone, uiTime;
+import dmangos.protocol.lfg : lfgDisabled;
 import dmangos.protocol.packet : Packet;
 import dmangos.protocol.query : ClientPlayedTime, itemNameQueryResponse;
 import dmangos.protocol.unit : inspect, inspectTalent;
@@ -115,6 +116,24 @@ final class Queries
         {
             me.deliver(calendarEmpty(cast(uint) env.unixTime,
                 gameTimeBits()));
+        }
+
+    static if (isWotlk)
+        /// 3.3.5a's calendar: making, copying or inviting to an event is refused, so the client says why.
+        @Handles([Opcode.CMSG_CALENDAR_ADD_EVENT, Opcode.CMSG_CALENDAR_COPY_EVENT, Opcode.CMSG_CALENDAR_EVENT_INVITE],
+            WorldState.inWorld)
+        void handleCalendarCommand()
+        {
+            me.deliver(calendarDisabled());
+        }
+
+    static if (isWotlk)
+        /// 3.3.5a's Dungeon Finder: off (there is none yet). Its frame's questions and a join are answered so.
+        @Handles([Opcode.CMSG_LFG_JOIN, Opcode.CMSG_LFD_PLAYER_LOCK_INFO_REQUEST, Opcode.CMSG_LFD_PARTY_LOCK_INFO_REQUEST],
+            WorldState.inWorld)
+        void handleDungeonFinder()
+        {
+            me.deliver(lfgDisabled());
         }
 
     static if (isWotlk)
