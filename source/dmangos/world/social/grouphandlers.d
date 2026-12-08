@@ -14,6 +14,7 @@ import dmangos.protocol.group : ClientPartyAssignment, partyMemberStatsFull, rai
 import dmangos.protocol.login : raidDifficulty;
 import dmangos.protocol.packet : ClientWord, packet;
 import dmangos.world.core.worldenvironment : WorldEnvironment;
+import dmangos.world.core.online : PartyPet;
 
 /// See the module documentation.
 final class Grouping
@@ -241,7 +242,7 @@ package(dmangos.world):
             if (auto remote = players.remotePlayer(request.guid))
                 return context.cluster.requestMemberStats(remote.node, me.state.guid, request.guid);
         me.deliver(partyMemberStatsFull(request.guid,
-            member is null ? null : member.state, memberStatus(member)));
+            member is null ? null : member.state, memberStatus(member), member is null ? PartyPet.init : member.partyPet));
     }
 
     /**

@@ -727,10 +727,12 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     void memberStatsRequest(ushort peer, const ref MemberStatsRequest m)
     {
         import dmangos.protocol.group : partyMemberStatsFull;
+        import dmangos.world.core.online : PartyPet;
         import dmangos.world.social.group : memberStatus;
 
         auto member = players.onlinePlayer(m.member);
-        const stats = partyMemberStatsFull(m.member, member is null ? null : member.state, memberStatus(member));
+        const stats = partyMemberStatsFull(m.member, member is null ? null : member.state, memberStatus(member),
+            member is null ? PartyPet.init : member.partyPet);
         node.sendTo(peer, DeliverTo(m.requester, cast(ushort) stats.opcode, stats.body_.dup));
     }
 

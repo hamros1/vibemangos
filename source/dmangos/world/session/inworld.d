@@ -894,7 +894,7 @@ private:
         {
             const ms = cast(uint) regenTimer.takeAll().total!"msecs";
             if (auto group = groups.of(state.guid))
-                group.updateAurasOutOfRange(this);
+                group.updateFramesOutOfRange(this);
             // Only the living regenerate.
             if (state.deathState == DeathState.alive && state.regenerate(ms, config.rateHealth, config.rateMana, config.rateRageLoss, config.rateEnergy,
                     melee.inCombat))

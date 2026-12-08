@@ -18,6 +18,8 @@ import dmangos.protocol.packet : Packet;
 import dmangos.world.social.group : GroupUpdate, MemberStatus, targetIconCount;
 import dmangos.world.social.meetingstone : JoinFailure, QueueStatus;
 import dmangos.world.character.player : PlayerState;
+import dmangos.world.core.online : PartyPet;
+import dmangos.world.objects : UpdateValues;
 import dmangos.world.objects.updatefields;
 import dmangos.clientversion : isTbc, isWotlk;
 import std.traits : Select;
@@ -201,19 +203,19 @@ struct PartyAura
     ubyte flags;
 }
 
-/// The auras `player` shows in those slots.
-PartyAura[partyAuraSlots] partyAuras(const PlayerState player)
+/// The auras a unit (its `values`) shows in those slots.
+PartyAura[partyAuraSlots] partyAuras(const ref UpdateValues values)
 {
     PartyAura[partyAuraSlots] auras;
     foreach (i, ref a; auras)
     {
         static if (isWotlk)
         {
-            const shown = player.values.shownAuras[i];
+            const shown = values.shownAuras[i];
             a = PartyAura(shown.spell, shown.flags);
         }
         else
-            a = PartyAura(player.values.auraSpell(i), 1); // (the flags byte OregonCore sends)
+            a = PartyAura(values.auraSpell(i), 1); // (the flags byte OregonCore sends)
     }
     return auras;
 }
@@ -221,12 +223,12 @@ PartyAura[partyAuraSlots] partyAuras(const PlayerState player)
 // The aura part: the slots in `slots`, each its spell (2.4.3: two bytes; 3.3.5a: four) and flags (OregonCore and
 // TrinityCore 3.3.5 `BuildPartyMemberStatsChangedPacket`; the client's `Packet_HandlePartyMemberStats`). 1.12: an
 // empty mask.
-private void putPartyAuras(ref ByteWriter w, const PlayerState player, ulong slots)
+private void putPartyAuras(ref ByteWriter w, const ref UpdateValues values, ulong slots)
 {
     static if (isTbc)
     {
         w.put(slots);
-        const auras = partyAuras(player);
+        const auras = partyAuras(values);
         foreach (i, a; auras)
             if (slots & (1UL << i))
             {
@@ -238,11 +240,11 @@ private void putPartyAuras(ref ByteWriter w, const PlayerState player, ulong slo
         w.put(AuraMask(0));
 }
 
-/// The slots of `player`'s auras that hold one (a full update's).
-ulong partyAuraSlotsHeld(const PlayerState player)
+/// The slots of `auras` that hold one (a full update's).
+ulong partyAuraSlotsHeld(const PartyAura[partyAuraSlots] auras)
 {
     ulong held;
-    foreach (i, a; partyAuras(player))
+    foreach (i, a; auras)
         if (a.spell)
             held |= 1UL << i;
     return held;
@@ -250,9 +252,10 @@ ulong partyAuraSlotsHeld(const PlayerState player)
 
 /**
  * `SMSG_PARTY_MEMBER_STATS` for the fields in `mask`; of the auras, the slots in `auraSlots` (as they are now: an
- * emptied one with spell 0). Players' pets are not sent yet, so those parts are empty.
+ * emptied one with spell 0); of its `pet`'s, those in `petAuraSlots`. With every field, every aura held.
  */
-Packet partyMemberStats(const PlayerState player, uint mask, ubyte status, ulong auraSlots = 0)
+Packet partyMemberStats(const PlayerState player, uint mask, ubyte status, ulong auraSlots = 0,
+    PartyPet pet = PartyPet.init, ulong petAuraSlots = 0)
 {
     if (mask & GroupUpdate.powerType)
         mask |= GroupUpdate.currentPower | GroupUpdate.maxPower;
@@ -284,38 +287,54 @@ Packet partyMemberStats(const PlayerState player, uint mask, ubyte status, ulong
         w.put(cast(short) player.position.x);
         w.put(cast(short) player.position.y);
     }
+    const full = (mask & GroupUpdate.full) == GroupUpdate.full;
     if (mask & GroupUpdate.auras)
-        putPartyAuras(w, player, (mask & GroupUpdate.full) == GroupUpdate.full ? partyAuraSlotsHeld(player) : auraSlots);
+        putPartyAuras(w, player.values, full ? partyAuraSlotsHeld(partyAuras(player.values)) : auraSlots);
     if (mask & GroupUpdate.negativeAuras)
         w.put(ushort(0));
+    putPartyPet(w, mask, pet, full && pet.values !is null ? partyAuraSlotsHeld(partyAuras(*pet.values)) : petAuraSlots);
+    return Packet(Opcode.SMSG_PARTY_MEMBER_STATS, w.data.dup);
+}
+
+// The pet's parts that `mask` names (2.4.3 and 3.3.5a: its guid, name, model, health, power and auras, the slots in
+// `auraSlots`; OregonCore and TrinityCore 3.3.5 `BuildPartyMemberStatsChangedPacket`). No pet: a guid of 0, an empty
+// name, zeros and no auras.
+private void putPartyPet(ref ByteWriter w, uint mask, PartyPet pet, ulong auraSlots)
+{
+    const has = pet.values !is null;
+    const power = has ? pet.values.powerType : 0;
     if (mask & GroupUpdate.petGuid)
-        w.put(ulong(0));
+        w.put(has ? pet.guid : 0UL);
     if (mask & GroupUpdate.petName)
-        w.put(ubyte(0));
+        w.putCString(has ? pet.name : "");
     if (mask & GroupUpdate.petModel)
-        w.put(ushort(0));
+        w.put(cast(ushort)(has ? pet.values.displayId : 0));
     if (mask & GroupUpdate.petCurrentHealth)
-        w.put(HealthWord(0));
+        w.put(cast(HealthWord)(has ? pet.values.health : 0));
     if (mask & GroupUpdate.petMaxHealth)
-        w.put(HealthWord(0));
+        w.put(cast(HealthWord)(has ? pet.values.maxHealth : 0));
     if (mask & GroupUpdate.petPowerType)
-        w.put(ubyte(0));
+        w.put(cast(ubyte) power);
     if (mask & GroupUpdate.petCurrentPower)
-        w.put(ushort(0));
+        w.put(cast(ushort)(has ? pet.values.power(power) : 0));
     if (mask & GroupUpdate.petMaxPower)
-        w.put(ushort(0));
+        w.put(cast(ushort)(has ? pet.values.maxPower(power) : 0));
     if (mask & GroupUpdate.petAuras)
-        w.put(AuraMask(0));
+    {
+        if (has)
+            putPartyAuras(w, *pet.values, auraSlots);
+        else
+            w.put(AuraMask(0));
+    }
     if (mask & GroupUpdate.petNegativeAuras)
         w.put(ushort(0));
-    return Packet(Opcode.SMSG_PARTY_MEMBER_STATS, w.data.dup);
 }
 
 /**
  * `SMSG_PARTY_MEMBER_STATS_FULL`: the answer to a request for a member's stats.
  * `player` is null for a member who is offline.
  */
-Packet partyMemberStatsFull(ulong guid, const PlayerState player, ubyte status)
+Packet partyMemberStatsFull(ulong guid, const PlayerState player, ubyte status, PartyPet pet = PartyPet.init)
 {
     ByteWriter w;
     static if (isWotlk)
@@ -328,8 +347,11 @@ Packet partyMemberStatsFull(ulong guid, const PlayerState player, ubyte status)
         return Packet(Opcode.SMSG_PARTY_MEMBER_STATS_FULL, w.data.dup);
     }
     const power = player.powerType;
-    // (2.4.3's names the empty pet name and aura mask it ends with: CMaNGOS-tbc `BuildPartyMemberStatsChangedPacket`)
-    w.put(uint(GroupUpdate.full & ~GroupUpdate.pet | (isTbc ? GroupUpdate.petName | GroupUpdate.petAuras : 0)));
+    // A pet's parts (2.4.3 and 3.3.5a); without one, 2.4.3's names the empty pet name and aura mask it ends with
+    // (CMaNGOS-tbc `BuildPartyMemberStatsChangedPacket`)
+    const withPet = isTbc && pet.values !is null;
+    w.put(uint(withPet ? GroupUpdate.full
+        : GroupUpdate.full & ~GroupUpdate.pet | (isTbc ? GroupUpdate.petName | GroupUpdate.petAuras : 0)));
     w.put(cast(StatusWord) status);
     w.put(cast(HealthWord) player.values.health);
     w.put(cast(HealthWord) player.values.maxHealth);
@@ -340,11 +362,16 @@ Packet partyMemberStatsFull(ulong guid, const PlayerState player, ubyte status)
     w.put(cast(ushort) player.data.zone);
     w.put(cast(short) player.position.x);
     w.put(cast(short) player.position.y);
-    putPartyAuras(w, player, partyAuraSlotsHeld(player)); // the auras
+    putPartyAuras(w, player.values, partyAuraSlotsHeld(partyAuras(player.values))); // the auras
     static if (!isTbc)
         w.put(ushort(0)); // negative auras
-    w.put(ubyte(0));  // a member without a pet ends with an empty pet name and aura mask
-    w.put(AuraMask(0));
+    if (withPet)
+        putPartyPet(w, GroupUpdate.pet, pet, partyAuraSlotsHeld(partyAuras(*pet.values)));
+    else
+    {
+        w.put(ubyte(0));  // a member without a pet ends with an empty pet name and aura mask
+        w.put(AuraMask(0));
+    }
     return Packet(Opcode.SMSG_PARTY_MEMBER_STATS_FULL, w.data.dup);
 }
 

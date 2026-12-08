@@ -12,6 +12,15 @@ import core.time : Duration;
 
 import dmangos.auth.accounts : AccountLevel;
 import dmangos.world.core.map : Inhabitant;
+import dmangos.world.objects : UpdateValues;
+
+/// What a party frame shows of a player's own pet (`OnlinePlayer.partyPet`); none: `values` null.
+struct PartyPet
+{
+    ulong guid;
+    string name;
+    const(UpdateValues)* values; /// its health, power, model and auras
+}
 
 /// A player in the world, as other players' actions reach it.
 interface OnlinePlayer : Inhabitant
@@ -39,6 +48,9 @@ interface OnlinePlayer : Inhabitant
      * what the players around it see of its health may have to change.
      */
     void groupChanged();
+
+    /// The player's own pet, as its party's frames show it; none: `PartyPet.init`.
+    PartyPet partyPet();
 
     /// One tick of the world update for the player and its session: `elapsed` since the last.
     void update(Duration elapsed);

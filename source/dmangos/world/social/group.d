@@ -26,8 +26,8 @@ import dmangos.bytes : ByteWriter;
 import dmangos.log;
 import dmangos.world.data.database : GroupMemberRecord, GroupRecord, WorldDatabase;
 import dmangos.world.core.defines : Power;
-import dmangos.world.objects : HighGuid, lowGuid, makeGuid;
-import dmangos.world.core.online : OnlinePlayer;
+import dmangos.world.objects : HighGuid, UpdateValues, lowGuid, makeGuid;
+import dmangos.world.core.online : OnlinePlayer, PartyPet;
 import dmangos.cluster.protocol : GroupMemberState, GroupState;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.character.player : PlayerState;
@@ -118,6 +118,38 @@ private enum : uint
     playerFlagsDnd = 0x04,
 }
 
+/// 2.4.3 and 3.3.5a: a member's party frame as told (`Group.updateFramesOutOfRange`): its auras, and its pet's guid,
+/// health, most health, power, most power and auras.
+private struct FrameTold
+{
+    PartyAura[partyAuraSlots] auras, petAuras;
+    ulong pet;
+    uint[4] petStats;
+
+    static FrameTold of(const ref UpdateValues values, PartyPet pet)
+    {
+        FrameTold told;
+        told.auras = partyAuras(values);
+        if (pet.values is null)
+            return told;
+        told.pet = pet.guid;
+        told.petAuras = partyAuras(*pet.values);
+        const power = pet.values.powerType;
+        told.petStats = [pet.values.health, pet.values.maxHealth, pet.values.power(power), pet.values.maxPower(power)];
+        return told;
+    }
+}
+
+/// The slots whose aura differs between `before` and `now`.
+private ulong changedSlots(const PartyAura[partyAuraSlots] before, const PartyAura[partyAuraSlots] now)
+{
+    ulong changed;
+    foreach (i; 0 .. partyAuraSlots)
+        if (before[i] != now[i])
+            changed |= 1UL << i;
+    return changed;
+}
+
 /// A member's status flags: online, away, busy, between maps. There is no PvP or death yet.
 ubyte memberStatus(const OnlinePlayer member)
 {
@@ -181,8 +213,8 @@ final class Group
     ulong[targetIconCount] targetIcons;
     ubyte difficulty;             /// 2.4.3: its dungeon difficulty (0 normal, 1 heroic), its leader's choice
     ubyte raidDifficulty;         /// 3.3.5a: its raid difficulty (0 ten players, 1 twenty-five), ditto
-    /// 2.4.3 and 3.3.5a: each member's auras as its out-of-range members were last told (`updateAurasOutOfRange`).
-    private PartyAura[partyAuraSlots][ulong] aurasTold;
+    /// 2.4.3 and 3.3.5a: each member's frame as its out-of-range members were last told (`updateFramesOutOfRange`).
+    private FrameTold[ulong] framesTold;
 
     /// Chooses an eligible member in party order and advances to the next eligible member.
     ulong takeLootTurn(const(ulong)[] eligible, const(ulong)[] order = null)
@@ -651,37 +683,55 @@ final class Group
      * Member stats to the members that do not see `player`; those
      * who see it get its fields instead.
      */
-    void updatePlayerOutOfRange(OnlinePlayer player, uint mask, ulong auraSlots = 0)
+    void updatePlayerOutOfRange(OnlinePlayer player, uint mask, ulong auraSlots = 0, ulong petAuraSlots = 0)
     {
         if (mask == GroupUpdate.none)
             return;
         const guid = player.state.guid;
         const stats = imported!"dmangos.protocol.group".partyMemberStats(player.state, mask, memberStatus(player),
-            auraSlots);
+            auraSlots, player.partyPet, petAuraSlots);
         foreach (ref slot; slots)
             if (slot.guid != guid && !owner.directory.seeEachOther(slot.guid, guid))
                 owner.directory.deliverTo(slot.guid, stats);
     }
 
     /**
-     * 2.4.3 and 3.3.5a: tells the members that do not see `player` of its auras that changed since they were last
-     * told (an emptied slot with spell 0), so their party frames show its buffs and debuffs (OregonCore's aura update
-     * mask). Called at each regeneration tick.
+     * 2.4.3 and 3.3.5a: tells the members that do not see `player` what changed in its party frame since they were
+     * last told: its auras' slots (an emptied one with spell 0); its pet, whole when it is another or gone; the pet's
+     * health, power and auras (OregonCore's aura update mask and pet flags). Called at each regeneration tick.
      */
-    void updateAurasOutOfRange(OnlinePlayer player)
+    void updateFramesOutOfRange(OnlinePlayer player)
     {
         static if (isTbc)
         {
-            const guid = player.state.guid, now = partyAuras(player.state);
-            const told = guid in aurasTold;
-            ulong changed;
-            foreach (i, a; now)
-                if (told is null ? a.spell != 0 : a != (*told)[i])
-                    changed |= 1UL << i;
-            if (!changed)
+            const guid = player.state.guid, pet = player.partyPet;
+            const now = FrameTold.of(player.state.values, pet);
+            const before = framesTold.get(guid, FrameTold.init);
+            uint mask;
+            const auraSlots = changedSlots(before.auras, now.auras);
+            if (auraSlots)
+                mask |= GroupUpdate.auras;
+            ulong petSlots;
+            if (now.pet != before.pet)
+            {
+                mask |= GroupUpdate.pet;
+                petSlots = changedSlots(FrameTold.init.petAuras, now.petAuras);
+            }
+            else if (now.pet)
+            {
+                static immutable uint[4] statFlags = [GroupUpdate.petCurrentHealth, GroupUpdate.petMaxHealth,
+                    GroupUpdate.petCurrentPower, GroupUpdate.petMaxPower];
+                foreach (i, flag; statFlags)
+                    if (now.petStats[i] != before.petStats[i])
+                        mask |= flag;
+                petSlots = changedSlots(before.petAuras, now.petAuras);
+                if (petSlots)
+                    mask |= GroupUpdate.petAuras;
+            }
+            if (!mask)
                 return;
-            aurasTold[guid] = now;
-            updatePlayerOutOfRange(player, GroupUpdate.auras, changed);
+            framesTold[guid] = now;
+            updatePlayerOutOfRange(player, mask, auraSlots, petSlots);
         }
     }
 
@@ -744,7 +794,7 @@ private:
         import std.algorithm.mutation : remove;
 
         owner.memberOf.remove(guid);
-        aurasTold.remove(guid);
+        framesTold.remove(guid);
         slots = slots.remove!(s => s.guid == guid);
         if (mainTank == guid)
             mainTank = 0;
@@ -1202,6 +1252,7 @@ version (unittest)
     {
         bool ignores(ulong) const { return false; }
         @property uint instanceId() const { return 0; }
+        PartyPet partyPet() { return PartyPet.init; }
         PlayerState player;
         Opcode[] received;
         const(ubyte)[][] bodies;

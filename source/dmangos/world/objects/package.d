@@ -370,6 +370,18 @@ struct UpdateValues
             return get!UNIT_FIELD_AURA(slot);
         }
 
+    /// The model a unit shows.
+    @property uint displayId() const
+    {
+        return get!UNIT_FIELD_DISPLAYID;
+    }
+
+    /// The power a unit uses (`Power`).
+    @property ubyte powerType() const
+    {
+        return getByte!UNIT_FIELD_BYTES_0(3);
+    }
+
     /// The unit's health, and its most.
     @property uint health() const
     {

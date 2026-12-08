@@ -96,7 +96,7 @@ import dmangos.world.data.database : WorldAccount;
 import dmangos.world.objects : UpdateData, UpdatePacket;
 import dmangos.world.core.map : deliverUpdate, Inhabitant, Map;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.core.online : OnlinePlayer;
+import dmangos.world.core.online : OnlinePlayer, PartyPet;
 import dmangos.world.character.player : DeathState, PlayerState, PlayerFlags, Viewer;
 import dmangos.protocol.chat : chatPacket;
 import dmangos.world.objects : HighGuid, highGuidOf;
@@ -1144,6 +1144,15 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
     }
 
     /// The group changed: the leader flag, and the health the players around see and are seen with.
+    /// `OnlinePlayer.partyPet`: its own pet (`pets.ownPet`).
+    PartyPet partyPet()
+    {
+        auto pet = pets.ownPet;
+        if (pet is null)
+            return typeof(return).init;
+        return typeof(return)(pet.guid, pet.petData is null ? pet.template_.name : pet.petData.name, &pet.values);
+    }
+
     void groupChanged()
     {
         if (state is null)
