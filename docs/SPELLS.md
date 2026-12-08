@@ -76,7 +76,8 @@ movement), the code branches on the target's `UnitRef`, not on the caster.
 |---|---|
 | `caster.d` | `Caster`: the caster abstraction and its hooks |
 | `spells/effects.d` | the effect stage: `applyEffect`, the one `final switch` over `SpellEffect` for every caster, and the effects that need no more than a caster and units (damage, heals, power, auras, threat, interrupts, dispels, summons, movement, teleports, ...) |
-| `spellhandlers.d` | the player's side of the stages that stay its own: the opcodes, `checkCast`, cooldowns, `go`'s costs and client packets; it calls the shared stages |
+| `spellhandlers.d` | the player's side of the stages that stay its own: the opcodes, cooldowns, `go`'s costs and client packets; it calls the shared stages |
+| `checks.d` | `SpellChecks`, a part of `Spells`: whether the player may cast a spell, and at what (`checkCast`, `checkCastAttributes`, `checkTarget`) |
 | `creatures/casting.d` | the creature's side: its cast flags and checks, cast time, mana, its script's notifications; it calls the shared stages |
 | `effecthandlers.d`, `aurahandlers.d`, `classspells.d`, `physicalclasses.d`, `procs.d` | what is a player's own: its auras' effects on its stats, its class rules, its proc engine's class hooks |
 

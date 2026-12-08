@@ -7,7 +7,8 @@
  * interrupts most), then goes: its cooldowns start, its power and reagents are taken, the hit is
  * rolled against each hostile target, everyone around sees it (`SMSG_SPELL_GO`) and the effects
  * happen. Spells "on next swing" (Heroic Strike) wait for the next main-hand swing and replace it.
- * Items with an on-use spell (food, drink, the hearthstone) cast it.
+ * Items with an on-use spell (food, drink, the hearthstone) cast it. The checks are `SpellChecks`'
+ * (`dmangos.world.spells.checks`, `Spells.checks`).
  *
  * The effects done here: school damage, weapon damage (with bonus and percentage), heals,
  * energize, teleports (home bind), creating items, learning spells, triggering spells and the rest
@@ -39,6 +40,7 @@ import dmangos.world.spells.fishing : Fishing;
 import dmangos.world.spells.autorepeat : AutoRepeat;
 import dmangos.world.spells.targeting : SpellJump, SpellTargeting;
 import dmangos.world.spells.channel : SpellChannel;
+import dmangos.world.spells.checks : SpellChecks;
 import dmangos.world.spells.casting : missileFlightMs, rangeFlags;
 import dmangos.world.spells.effects : SpellCast;
 
@@ -71,12 +73,12 @@ final class Spells
     private DeadCreatures deadCreatures;
     private WorldEnvironment env;
     private Ships fleet;
-    private Groups groups;
+    package(dmangos.world.spells) Groups groups;
     private IdSource ids;
     private PlayerDirectory players;
     package(dmangos.world.spells) RemoteSpells remoteSpells;
     private ScriptWorld scripting;
-    private ScriptRuntime scripts;
+    package(dmangos.world.spells) ScriptRuntime scripts;
 
     ///
     this(Character me,
@@ -109,6 +111,7 @@ final class Spells
         this.autoRepeat = new AutoRepeat(me, this);
         this.targeting = new SpellTargeting(me, this, env, groups, scripts, players, cluster);
         this.channel = new SpellChannel(me, this, env, ids);
+        this.checks = new SpellChecks(me, this, env);
         this.fishing = new Fishing(me, this, env, ids, fleet);
     }
 
@@ -304,7 +307,7 @@ package(dmangos.world):
                 if (replica.fields.type == TypeId.player && players.onlinePlayer(targets.unit) is null)
                 {
                     const result = me.dueling.duel is null && !me.melee.inCombat && !me.taxi.flying
-                        ? checkCast(spell, targets, No.triggered, 0, Yes.starting, replica) : SpellCastResult.badTargets;
+                        ? checks.checkCast(spell, targets, No.triggered, 0, Yes.starting, replica) : SpellCastResult.badTargets;
                     if (result == SpellCastResult.ok
                         && me.actAtReplica(targets.unit, ArrivalAction(0, id, targets.unit)))
                         return;
@@ -391,7 +394,7 @@ package(dmangos.world):
             if (target.fields.type == TypeId.player && target.position.isFinite)
             {
                 const targets = SpellTargets(TargetFlags.unit, message.target);
-                result = checkCast(spell, targets, No.triggered, 0, Yes.starting, target);
+                result = checks.checkCast(spell, targets, No.triggered, 0, Yes.starting, target);
                 if (result == SpellCastResult.ok)
                 {
                     if (me.actAtOwner(peer, message.target, ArrivalAction(spell: asked.spell, spellTarget: message.target)))
@@ -483,7 +486,7 @@ package(dmangos.world):
             result = SpellCastResult.spellInProgress;
         else
         {
-            result = checkCast(spell, targets, No.triggered, 0, Yes.starting, replica, Yes.playerHandoff);
+            result = checks.checkCast(spell, targets, No.triggered, 0, Yes.starting, replica, Yes.playerHandoff);
             if (result == SpellCastResult.ok)
             {
                 if (me.actAtReplica(targets.unit, ArrivalAction(0, spell.id, targets.unit)))
@@ -641,7 +644,7 @@ package(dmangos.world):
             const target = spell.id == dominionOfSoul ? 0 : explicitItemTarget(*spell, targets);
             if (auto replica = cast(Replica) me.map.findObject(target))
                 if (replica.fieldsOf.type != TypeId.player || (!me.melee.inCombat && !me.taxi.flying && isPlayerHandoffSpell(*spell)
-                    && checkCast(spell, targets, No.triggered, proto.entry, Yes.starting, replica, Yes.playerHandoff) == SpellCastResult.ok))
+                    && checks.checkCast(spell, targets, No.triggered, proto.entry, Yes.starting, replica, Yes.playerHandoff) == SpellCastResult.ok))
                     if (me.actAtReplica(target, ArrivalAction(useItem: item.fullGuid, castTargets: targets)))
                         return;
         }
@@ -788,7 +791,7 @@ package(dmangos.world):
         castTriggeredAt(spellId, me.state is null ? 0 : me.state.guid);
     }
 
-    private bool forcedOnSelf; // `castForcedOnSelf`: its harmful spell may be at the player itself
+    package(dmangos.world.spells) bool forcedOnSelf; // `castForcedOnSelf`: its harmful spell may be at the player itself
 
     // -----------------------------------------------------------------------
     // Auto-repeating spells (Auto Shot, a wand's Shoot)
@@ -801,6 +804,7 @@ package(dmangos.world):
     package(dmangos.world) SpellTargeting targeting;
     /// The spell it channels, if any.
     package(dmangos.world) SpellChannel channel;
+    package(dmangos.world) SpellChecks checks; /// whether it may cast a spell, and at what
 
     /// The player `target` if this player may fight it now; null if not (`SpellTargeting.enemyPlayer`).
     package(dmangos.world) typeof(me) enemyPlayer(ulong target) => targeting.enemyPlayer(target);
@@ -883,7 +887,7 @@ package(dmangos.world):
         if (targets.mask == TargetFlags.self)
             targets.unit = me.state.guid;
         auto drain = !triggered ? remoteLeechTarget(spell, targets.unit) : null;
-        const result = checkCast(spell, targets, triggered, itemEntry, Yes.starting, drain,
+        const result = checks.checkCast(spell, targets, triggered, itemEntry, Yes.starting, drain,
             (playerHandoff || drain !is null) ? Yes.playerHandoff : No.playerHandoff);
         if (result != SpellCastResult.ok)
         {
@@ -1862,379 +1866,10 @@ package(dmangos.world):
         nextSwing.active = false;
         if (c.targets.unit == 0 || c.targets.unit == me.state.guid)
             c.targets.unit = victim;
-        if (checkCast(c.spell, c.targets, Yes.triggered, 0, No.starting) != SpellCastResult.ok)
+        if (checks.checkCast(c.spell, c.targets, Yes.triggered, 0, No.starting) != SpellCastResult.ok)
             return false;
         go(c);
         return true;
-    }
-
-    /**
-     * Whether the cast may go, and if not, why. `start`: also what only matters
-     * when it starts (cooldowns, a cast in progress, standing, moving).
-     */
-    /**
-     * What its caster needs of itself (`CasterAuraState`: Revenge, Riposte, Mongoose Bite after a block, a dodge or a
-     * parry) and of its target (`TargetAuraState`: Execute under a fifth of its health). 2.4.3 also what neither may
-     * have (`CasterAuraStateNot`: no Stealth under Faerie Fire, no Divine Shield under Forbearance, no Ice Block under
-     * Hypothermia; `TargetAuraStateNot`: no Power Word: Shield on a Weakened Soul).
-     */
-    private SpellCastResult auraStateRefusal(const(SpellInfo)* spell, const ref SpellTargets targets, bool triggered)
-    {
-        import dmangos.world.spells.aurastate : AuraState;
-
-        if (!triggered && spell.casterAuraState && !me.classRules.hasAuraState(cast(AuraState) spell.casterAuraState))
-            return SpellCastResult.casterAuraState;
-        if (spell.casting.casterAuraStateNot && me.classRules.hasAuraState(cast(AuraState) spell.casting.casterAuraStateNot))
-            return SpellCastResult.casterAuraState;
-        if (targets.unit && (spell.casting.targetAuraState || spell.casting.targetAuraStateNot))
-            if (auto other = targets.unit == me.state.guid ? me.unit : me.map.unit(targets.unit))
-            {
-                if (!triggered && spell.casting.targetAuraState && targets.unit != me.state.guid
-                        && !me.classRules.unitHoldsAuraState(other, cast(AuraState) spell.casting.targetAuraState))
-                    return SpellCastResult.targetAuraState;
-                if (spell.casting.targetAuraStateNot
-                        && me.classRules.unitHoldsAuraState(other, cast(AuraState) spell.casting.targetAuraStateNot))
-                    return SpellCastResult.targetAuraState;
-            }
-        return auraSpellRefusal(spell, targets, triggered);
-    }
-
-    /**
-     * 3.3.5a's own auras a spell asks of (`CasterAuraSpell`, `TargetAuraSpell`) or forbids to (`ExcludeCasterAuraSpell`,
-     * `ExcludeTargetAuraSpell`) its caster and its target: Rune Strike after a dodge or a parry (56817), no Avenging
-     * Wrath or Divine Shield under Forbearance (61988, 25771), no Ice Block under Hypothermia (41425). 0 in 1.12 and
-     * 2.4.3. Refused as an aura state is (TrinityCore's `Spell::CheckCast`: the cores' estimate of the result).
-     */
-    private SpellCastResult auraSpellRefusal(const(SpellInfo)* spell, const ref SpellTargets targets, bool triggered)
-    {
-        const needs = spell.casting.auraSpells;
-        if (!needs[0] && !needs[1] && !needs[2] && !needs[3])
-            return SpellCastResult.ok;
-        auto self = me.unit;
-        if (!triggered && needs[0] && !self.hasAuraOf(needs[0]))
-            return SpellCastResult.casterAuraState;
-        if (needs[2] && self.hasAuraOf(needs[2]))
-            return SpellCastResult.casterAuraState;
-        if (targets.unit && (needs[1] || needs[3]))
-            if (auto other = targets.unit == me.state.guid ? self : me.map.unit(targets.unit))
-            {
-                if (!triggered && needs[1] && !other.hasAuraOf(needs[1]))
-                    return SpellCastResult.targetAuraState;
-                if (needs[3] && other.hasAuraOf(needs[3]))
-                    return SpellCastResult.targetAuraState;
-            }
-        return SpellCastResult.ok;
-    }
-
-    /**
-     * Whether the player wears an item of the spell's class and subclass, not broken:
-     * a weapon in the hands or the ranged slot; armour anywhere worn (a shield in the off hand).
-     */
-    bool hasItemFitToSpell(const(SpellInfo)* spell)
-    {
-        import dmangos.world.core.defines : equipmentSlotHead, equipmentSlotMainhand, equipmentSlotOffhand,
-            equipmentSlotRanged, equipmentSlotTabard, ItemClass;
-
-        bool fits(ubyte slot)
-        {
-            const item = me.state.inventory.equipped(slot);
-            if (item is null || item.proto is null || (item.maxDurability && item.durability == 0))
-                return false;
-            return item.proto.itemClass == spell.equippedItemClass
-                && (spell.equippedItemSubClassMask == 0 || (spell.equippedItemSubClassMask & (1 << item.proto.subClass)));
-        }
-
-        if (spell.equippedItemClass == ItemClass.weapon)
-        {
-            foreach (slot; [equipmentSlotMainhand, equipmentSlotOffhand, equipmentSlotRanged])
-                if (fits(cast(ubyte) slot))
-                    return true;
-            return false;
-        }
-        if (spell.equippedItemClass == ItemClass.armor)
-        {
-            foreach (slot; equipmentSlotHead .. equipmentSlotTabard)
-                if (fits(cast(ubyte) slot))
-                    return true;
-            return false;
-        }
-        return true;
-    }
-
-    /**
-     * Whether `spell` may be cast at `targets` (from the item `itemEntry`, 0: none): `SpellCastResult.ok`, else why not.
-     * `starting`: the cast begins, so what only a beginning cast checks is checked too (a cast in progress, the
-     * cooldowns, the pet); the cast is checked again, without it, as it completes. `targetReplica`: the target, when
-     * another node simulates it.
-     */
-    package(dmangos.world) SpellCastResult checkCast(const(SpellInfo)* spell, const ref SpellTargets targets,
-        Flag!"triggered" triggered, uint itemEntry, Flag!"starting" starting, const(Replica) targetReplica = null,
-        Flag!"playerHandoff" playerHandoff = No.playerHandoff)
-    {
-        enum uint castableWhileSitting = 0x08000000; // SPELL_ATTR_CASTABLE_WHILE_SITTING
-        const now = env.now();
-        const preflight = playerHandoff && targetReplica !is null;
-        // A finishing move needs combo points on its target (Slice and Dice, cast on oneself: on anyone).
-        if (!triggered && ComboPoints.usedBy(*spell)
-                && (combo.points == 0 || (targets.unit && targets.unit != me.state.guid && targets.unit != combo.target)))
-            return me.state.classId == 1 ? SpellCastResult.casterAuraState : SpellCastResult.noComboPoints; // a warrior's Overpower
-        const stateRefused = auraStateRefusal(spell, targets, triggered);
-        if (stateRefused != SpellCastResult.ok)
-            return stateRefused;
-        if (me.state.deathState != DeathState.alive && !(spell.attributes & spellAttrCastableWhileDead))
-            return me.state.deathState == DeathState.ghost ? SpellCastResult.notWhileGhost : SpellCastResult.casterDead;
-        if (!triggered)
-        {
-            const refused = casterRefusal(spell);
-            if (refused != SpellCastResult.ok)
-                return refused;
-        }
-        if (starting && !triggered)
-        {
-            if (generic.active)
-                return SpellCastResult.spellInProgress;
-            if (!me.gmSession.cooldownCheat)
-                if (const at = spell.id in cooldowns.spellReadyAt)
-                    if (*at > now)
-                        return SpellCastResult.notReady;
-            // The category of a cast from an item is the item's if it names one (a Swiftness Potion's is the
-            // healing potions' 4, though its spell has none: `Player::IsSpellReady` with the item).
-            if (const category = me.itemUse.cooldownCategoryOf(spell, itemEntry))
-                if (const at = category in cooldowns.categoryReadyAt)
-                    if (*at > now && !me.gmSession.cooldownCheat)
-                        return SpellCastResult.notReady;
-            if (spell.casting.startRecoveryCategory == 133 && gcdReadyAt > now && !me.gmSession.cooldownCheat)
-                return SpellCastResult.notReady;
-            // Its school locked out by an interrupt: only a spell that silence stops (`PreventionType`), not
-            // Arcane Shot or a Serpent Sting (`WorldObject::IsSpellReady`).
-            if (spell.casting.preventionType == 1 && spell.casting.school < cooldowns.schoolLockedUntil.length
-                    && cooldowns.schoolLockedUntil[spell.casting.school] > now && !me.gmSession.cooldownCheat)
-                return SpellCastResult.notReady;
-            if ((spell.attributes & spellAttrNotInCombat) && me.melee.inCombat)
-                return SpellCastResult.affectingCombat;
-            if (me.state.values.getByte!UNIT_FIELD_BYTES_1(0) != 0 && !(spell.attributes & castableWhileSitting))
-                return SpellCastResult.notStanding;
-            // The item the spell needs worn (a fishing pole, a ranged weapon to shoot).
-            if (spell.equippedItemClass >= 0 && !hasItemFitToSpell(spell))
-                return SpellCastResult.equippedItemClass;
-            const attributeResult = checkCastAttributes(spell, targets);
-            if (attributeResult != SpellCastResult.ok)
-                return attributeResult;
-        }
-        if (starting && !triggered)
-        {
-            const petResult = me.pets.castCheck(spell, targets);
-            if (petResult != SpellCastResult.ok)
-                return petResult;
-        }
-        // The target the effects need (a triggered spell's at any range: the range check is not for it).
-        const result = checkTarget(spell, targets, triggered, targetReplica, playerHandoff);
-        if (result != SpellCastResult.ok)
-            return result;
-        if (!triggered && !preflight)
-        {
-            const classResult = me.classRules.castCheck(spell, targets); // `dmangos.world.spells.classspells`
-            if (classResult != SpellCastResult.ok)
-                return classResult;
-        }
-        if (spell.hasEffect(SpellEffect.pickpocket))
-            if (auto victim = cast(Creature) me.map.findObject(targets.unit))
-                if (!victim.template_.pickpocketLootId)
-                    return SpellCastResult.targetNoPockets;
-        if (spell.hasEffect(SpellEffect.skinning))
-        {
-            const skinResult = checkSkinning(targets.unit);
-            if (skinResult != SpellCastResult.ok)
-                return skinResult;
-        }
-        // A game object: near, free, its lock opened.
-        const goResult = me.objects.checkTarget(spell, targets, itemEntry);
-        if (goResult != SpellCastResult.ok)
-            return goResult;
-        // An item: disenchanted, its lock picked (`dmangos.world.character.professions`).
-        const itemResult = me.professions.checkItemTarget(spell, targets, itemEntry, starting);
-        if (itemResult != SpellCastResult.ok)
-            return itemResult;
-        // Its spell focus near (an anvil, a forge, a fire), then reagents, then tools in the bags.
-        const focusResult = checkSpellFocusAndNamedObject(spell);
-        if (focusResult != SpellCastResult.ok)
-            return focusResult;
-        if (!triggered && itemEntry == 0)
-        {
-            const cost = costOf(*spell);
-            // Health as the power (Bloodrage, Health Funnel): more than it costs, or `CASTER_AURASTATE`.
-            if (spell.casting.powerType == powerHealth)
-            {
-                if (cost > 0 && me.state.values.health <= cost)
-                    return SpellCastResult.casterAuraState;
-            }
-            else if (cost > 0 && (!knownPower(spell.casting.powerType)
-                    || me.state.values.power(cast(Power) spell.casting.powerType) < cost))
-                return SpellCastResult.noPower;
-            foreach (i, reagent; spell.reagents)
-                if (reagent > 0 && me.state.inventory.count(reagent) < spell.casting.reagentCount[i])
-                    return SpellCastResult.reagents;
-            if (!hasAmmoFor(spell))
-                return SpellCastResult.noAmmo;
-        }
-        if (!triggered)
-        {
-            const toolResult = me.professions.checkTools(spell);
-            if (toolResult != SpellCastResult.ok)
-                return toolResult;
-        }
-        // The spell's script needs the authoritative target and runs on its node after the handoff.
-        if (preflight)
-            return SpellCastResult.ok;
-        // Last, the spell's script may refuse it (CMaNGOS's `OnCheckCast`): a capture's creature, a camera's turtle.
-        {
-            import dmangos.scripting.api : CastChecked, CastRefusal, EntityRef;
-
-            CastRefusal refusal;
-            if (me.scriptHooks.spellEvent(spell, CastChecked(EntityRef(me.state.guid), EntityRef(targets.unit)), refusal))
-                return cast(SpellCastResult) refusal;
-        }
-        // At the trade window's "will not be traded" item: kept for the trade's end (`dmangos.world.social.tradehandlers`).
-        if (targets.mask & TargetFlags.tradeItem)
-            return me.trading.tradeSpellCheck(spell, targets, itemEntry);
-        return SpellCastResult.ok;
-    }
-
-    /**
-     * What the caster's state refuses (CMaNGOS's `CheckCasterAuras`): nothing while stunned, feared or disoriented,
-     * no silence-type spell silenced, no pacify-type ability pacified; but a spell that frees from it (Will of the
-     * Forsaken, Escape Artist, the insignia: an immunity to a mechanic, or its dispel) may be cast.
-     */
-    SpellCastResult crowdControlRefusal(const(SpellInfo)* spell)
-    {
-        enum uint states = UnitFlags.stunned | UnitFlags.silenced | UnitFlags.pacified | UnitFlags.fleeing
-            | UnitFlags.confused;
-        const flags = me.state.values.unitFlags;
-        if (!(flags & states))
-            return SpellCastResult.ok;
-        foreach (i; 0 .. 3)
-            if (spell.effect[i] == SpellEffect.dispelMechanic
-                    || (spell.effect[i] == SpellEffect.applyAura
-                        && (spell.casting.applyAuraName[i] == AuraType.mechanicImmunity
-                            || spell.casting.applyAuraName[i] == AuraType.mechanicImmunityMask)))
-                return SpellCastResult.ok;
-        import dmangos.world.spells.casting : preventionPacify, preventionSilence;
-
-        // 2.4.3's AttributesEx5: usable while stunned (0x8: Barkskin), feared (0x20000), confused (0x40000) (the PvP
-        // trinket has all three; CMaNGOS-tbc's names)
-        enum uint usableStunned = 0x8, usableFeared = 0x20000, usableConfused = 0x40000;
-        const ex5 = spell.casting.attributesEx5;
-        if ((flags & UnitFlags.stunned) && !(ex5 & usableStunned))
-            return SpellCastResult.stunned;
-        if ((flags & UnitFlags.silenced) && spell.casting.preventionType == preventionSilence)
-            return SpellCastResult.silenced;
-        if ((flags & UnitFlags.pacified) && spell.casting.preventionType == preventionPacify)
-            return SpellCastResult.pacified;
-        if ((flags & UnitFlags.fleeing) && !(ex5 & usableFeared))
-            return SpellCastResult.fleeing;
-        if ((flags & UnitFlags.confused) && !(ex5 & usableConfused))
-            return SpellCastResult.confused;
-        return SpellCastResult.ok;
-    }
-
-    /**
-     * What a spell's attributes ask of the caster and its target as the cast starts (CMaNGOS's `Spell::CheckCast`
-     * and `GetErrorAtShapeshiftedCast`): its form, outdoors, stealth, a weapon in the main hand; behind the
-     * target (Backstab), facing it, a target out of combat (Sap).
-     */
-    SpellCastResult checkCastAttributes(const(SpellInfo)* spell, const ref SpellTargets targets)
-    {
-        import dmangos.world.data.clientdata : actsAsShapeshifted;
-        import dmangos.world.combat : hasInArc;
-        import dmangos.world.core.defines : equipmentSlotMainhand;
-        import dmangos.world.character.player : PlayerFlags;
-
-        enum : uint
-        {
-            isAbility = 0x10, onlyOutdoors = 0x8000, notShapeshift = 0x10000, onlyStealthed = 0x20000,
-            doNotSheath = 0x40000, cancelsAutoAttack = 0x100000,                       // Attributes
-            initiatesCombat = 0x200, onlyPeacefulTargets = 0x100,                      // AttributesEx
-            allowWhileNotShapeshifted = 0x00080000, initiateCombatPostCast = 0x100000, // AttributesEx2
-            requiresMainHand = 0x400,                                                  // AttributesEx3
-        }
-        // Its form: a stance (or Stealth, Shadowform) is cast as unshifted; Cat or Bear Form are not.
-        const form = me.state.values.getByte!(shapeshiftFormField)(shapeshiftFormByte);
-        const formMask = form ? 1u << (form - 1) : 0;
-        if (formMask & spell.casting.stancesNot)
-            return SpellCastResult.notShapeshift;
-        if (!(formMask & spell.stances))
-        {
-            if (actsAsShapeshifted(env.clientData, form))
-            {
-                if (spell.attributes & notShapeshift)
-                    return SpellCastResult.notShapeshift;
-                if (spell.stances)
-                    return SpellCastResult.onlyShapeshift;
-            }
-            else if (spell.stances && !(spell.attributesEx2 & allowWhileNotShapeshifted))
-                return SpellCastResult.onlyShapeshift;
-        }
-        if ((spell.attributes & onlyOutdoors) && !me.state.hasFlag(PlayerFlags.gm))
-            if (auto terrain = me.map.collision)
-                if (terrain.hasVmaps)
-                {
-                    const p = me.state.position;
-                    if (!terrain.isOutdoors(p.x, p.y, p.z + 2.0f))
-                        return SpellCastResult.onlyOutdoors;
-                }
-        if ((spell.attributes & onlyStealthed) && !me.state.auras.has(AuraType.modStealth))
-            return SpellCastResult.onlyStealthed;
-        if (spell.casting.attributesEx3 & requiresMainHand)
-        {
-            const weapon = me.state.inventory.equipped(equipmentSlotMainhand);
-            if (weapon is null || weapon.proto.itemClass != ItemClass.weapon || weapon.durability == 0 && weapon.maxDurability
-                    || (me.state.values.unitFlags & UnitFlags.disarmed))
-                return SpellCastResult.equippedItemClassMainhand;
-        }
-        // Its target: where it stands to the caster, and whether it fights.
-        if (targets.unit == 0 || targets.unit == me.state.guid)
-            return SpellCastResult.ok;
-        auto other = me.map.unit(targets.unit);
-        if (!other)
-            return SpellCastResult.ok;
-        const here = me.state.position, it = other.position;
-        enum ulong pounce = 0x20000;
-        enum uint familyDruid = 7;
-        if ((spell.attributesEx & initiatesCombat) && (spell.attributesEx2 & initiateCombatPostCast)
-                && !(spell.casting.spellFamilyName == familyDruid && (spell.casting.spellFamilyFlags & pounce)))
-            if (hasInArc(it, here) || !hasInArc(here, it)) // seen by it, or not facing it: not at its back
-                return SpellCastResult.notBehind;
-        if (spell.attributes == (isAbility | notShapeshift | doNotSheath | cancelsAutoAttack) && !hasInArc(here, it))
-            return SpellCastResult.notInfront; // Gouge
-        if ((spell.id in env.worldData.spellFacing) && !hasInArc(here, it))
-            return SpellCastResult.unitNotInfront;
-        if ((spell.attributesEx & onlyPeacefulTargets) && (other.unitFlags & UnitFlags.inCombat))
-            return SpellCastResult.targetAffectingCombat; // Sap, Distract
-        return SpellCastResult.ok;
-    }
-
-    /**
-     * Whether `target` may be skinned by this player: a creature, dead, looted, with its skin on, and
-     * the player's skill high enough for its level (`professions.skinningSkillFor`).
-     */
-    SpellCastResult checkSkinning(ulong target)
-    {
-        import dmangos.world.character.professions : skinningSkillFor;
-
-        auto creature = cast(Creature) me.map.findObject(target);
-        if (creature is null)
-            return SpellCastResult.badTargets;
-        if (creature.alive)
-            return SpellCastResult.targetNotDead;
-        if (!creature.skinnable)
-            return SpellCastResult.targetUnskinnable;
-        if (creature.loot !is null)
-            return SpellCastResult.targetNotLooted;
-        const value = cast(int) me.state.skillValue(creature.skinningSkill)[0];
-        const level = cast(int) creature.values.level;
-        if (skinningSkillFor(level) > value)
-            return SpellCastResult.lowCastLevel;
-        return SpellCastResult.ok;
     }
 
     /**
@@ -2351,132 +1986,6 @@ package(dmangos.world):
         return max(0, cost);
     }
 
-    /// Whether the effects' implicit targets have what they need: an enemy, a friend, any unit, in range and sight.
-    SpellCastResult checkTarget(const(SpellInfo)* spell, const ref SpellTargets targets, bool triggered = false,
-        const(Replica) targetReplica = null, bool playerHandoff = false)
-    {
-        bool needsEnemy, needsUnit;
-        foreach (i; 0 .. 3)
-        {
-            if (spell.effect[i] == 0)
-                continue;
-            const a = spell.implicitTargetA[i];
-            if (a == ImplicitTarget.enemy)
-                needsEnemy = true;
-            else if (a == ImplicitTarget.unit || a == ImplicitTarget.friend || a == ImplicitTarget.unitRaid
-                    || a == ImplicitTarget.unitFriendChainHeal)
-                needsUnit = true;
-        }
-        if (!needsEnemy && !needsUnit)
-            return SpellCastResult.ok;
-        // A resurrection: at a dead player (or its corpse, which stands for it), never the living.
-        const raising = spell.hasEffect(SpellEffect.resurrect) || spell.hasEffect(SpellEffect.resurrectNew);
-        ulong unitTarget = targets.unit;
-        bool atCorpse;
-        Position corpseAt;
-        if (raising && !unitTarget && targets.corpse)
-        {
-            import dmangos.world.character.corpse : Corpse;
-
-            if (auto corpse = cast(Corpse) me.map.findObject(targets.corpse))
-            {
-                unitTarget = corpse.values.get!CORPSE_FIELD_OWNER;
-                atCorpse = true;
-                corpseAt = corpse.position;
-            }
-        }
-        const guid = unitTarget ? unitTarget : me.state.guid;
-        if (guid == me.state.guid)
-            return needsEnemy && !forcedOnSelf ? SpellCastResult.badTargets : SpellCastResult.ok;
-        if (!me.map.questSpawnVisible(me.state, guid))
-            return SpellCastResult.badTargets;
-        auto creature = cast(Creature) me.map.findObject(guid);
-        Position at;
-        float reach;
-        uint targetMoves; // its movement flags (the range's leeway when both run)
-        bool targetIsPlayer;
-        if (creature !is null)
-        {
-            if (playerHandoff)
-                return SpellCastResult.badTargets;
-            if (!creature.alive && !spell.hasEffect(SpellEffect.skinning))
-                return SpellCastResult.targetsDead;
-            if (needsEnemy && !canAttack(me.melee.relatingNow(), creature.ai.relatingOf(), env.clientData))
-                return SpellCastResult.targetFriendly;
-            at = creature.position;
-            reach = creature.values.get!UNIT_FIELD_COMBATREACH;
-            targetMoves = creature.movement.flags;
-        }
-        else if (auto other = me.melee.playerOnMap(guid))
-        {
-            if (playerHandoff)
-            {
-                if (other.transferring)
-                    return SpellCastResult.badTargets;
-                if (!needsEnemy && !isFriend(me.melee.relatingNow(), other.melee.relatingNow(), env.clientData,
-                    groups.sameGroup(me.state.guid, other.state.guid)))
-                    return SpellCastResult.targetEnemy;
-            }
-            if (needsEnemy && !canAttack(me.melee.relatingNow(), other.melee.relatingNow(), env.clientData,
-                groups.sameGroup(me.state.guid, other.state.guid)))
-                return SpellCastResult.targetFriendly;
-            if (raising)
-            {
-                if (other.state.deathState == DeathState.alive)
-                    return SpellCastResult.targetNotDead;
-            }
-            else if (other.state.deathState != DeathState.alive)
-                return SpellCastResult.targetsDead;
-            at = atCorpse ? corpseAt : other.state.position;
-            reach = other.state.values.get!UNIT_FIELD_COMBATREACH;
-            targetMoves = other.state.movement.flags;
-            targetIsPlayer = true;
-        }
-        else if (targetReplica !is null)
-        {
-            const fields = &targetReplica.fieldsOf();
-            if (!fields.health)
-                return playerHandoff ? SpellCastResult.targetsDead : SpellCastResult.badTargets;
-            if (playerHandoff)
-            {
-                const other = targetReplica.playerRelations(env.clientData);
-                if (needsEnemy && !canAttack(me.melee.relatingNow(), other, env.clientData,
-                    groups.sameGroup(me.state.guid, targetReplica.guid)))
-                    return SpellCastResult.targetFriendly;
-                if (!needsEnemy && !isFriend(me.melee.relatingNow(), other, env.clientData,
-                    groups.sameGroup(me.state.guid, guid)))
-                    return SpellCastResult.targetEnemy;
-            }
-            else if (fields.get!PLAYER_DUEL_ARBITER)
-                return SpellCastResult.badTargets;
-            at = targetReplica.position;
-            reach = fields.get!UNIT_FIELD_COMBATREACH;
-        }
-        else
-            return SpellCastResult.badTargets;
-        if (triggered)
-            return SpellCastResult.ok;
-        // Within the spell's range, reaches included, and in line of sight.
-        auto r = range(*spell, env.clientData);
-        r[1] = spellMod(SpellModOp.range, spell, r[1]);
-        const p = me.state.position;
-        const distance = (p.distanceSq(at)) ^^ 0.5f;
-        import dmangos.world.spells.damage : spellRangeResult;
-
-        // Both running (moving, not walking: the client's `Spell_C_GetMinMaxRange`), the maximum is longer.
-        enum uint running = MovementFlags.forward | MovementFlags.strafeLeft | MovementFlags.strafeRight
-            | MovementFlags.jumping;
-        bool runs(uint flags) { return (flags & running) && !(flags & MovementFlags.walkMode); }
-        const inRange = spellRangeResult(*spell, r[0], r[1], distance, me.state.values.get!UNIT_FIELD_COMBATREACH, reach,
-            rangeFlags(*spell, env.clientData),
-            runs(me.state.movement.flags) && runs(targetMoves), targetIsPlayer);
-        if (inRange != SpellCastResult.ok)
-            return inRange;
-        if (!me.map.inLineOfSight(p, at))
-            return SpellCastResult.lineOfSight;
-        return SpellCastResult.ok;
-    }
-
     /// What a cast keeps between the phases of `go` (each phase's own notes say what it fills).
     private static struct GoState
     {
@@ -2575,7 +2084,7 @@ package(dmangos.world):
             recipientEntry = recipient ? namedCreatureEntry(recipient) : 0;
             channelExclusions = recipient ? scripting.scriptTargetExclusions(spell.id, recipientEntry) : 0;
             remoteChannel = recipient.replica is null ? drain : recipient.replica;
-            auto result = checkCast(spell, c.targets, c.triggered ? Yes.triggered : No.triggered, c.castItemEntry, No.starting, drain,
+            auto result = checks.checkCast(spell, c.targets, c.triggered ? Yes.triggered : No.triggered, c.castItemEntry, No.starting, drain,
                 (c.playerHandoff || drain !is null) ? Yes.playerHandoff : No.playerHandoff);
             if (result == SpellCastResult.ok && namedChannel != noEffect)
             {
@@ -2651,16 +2160,7 @@ package(dmangos.world):
     /// Whether a target is seen by this player (a quest's spawn may not be).
     private bool questVisible(ulong guid) { return me.map.questSpawnVisible(me.state, guid); }
 
-    private SpellCastResult checkSpellFocusAndNamedObject(const(SpellInfo)* spell)
-    {
-        const result = me.professions.checkSpellFocus(spell);
-        if (result != SpellCastResult.ok || !scripts.rule(spell.id).summonAtNamedObject)
-            return result;
-        Position at;
-        return namedSummonDestination(spell, at) ? SpellCastResult.ok : SpellCastResult.requiresSpellFocus;
-    }
-
-    private bool namedSummonDestination(const(SpellInfo)* spell, out Position at)
+    package(dmangos.world.spells) bool namedSummonDestination(const(SpellInfo)* spell, out Position at)
     {
         foreach (i; 0 .. 3)
         {
@@ -3825,10 +3325,10 @@ package(dmangos.world):
     /// Whether this player may help `guid` with a spell: a unit here it may not attack.
     /// What refuses a cast the caster begins for what it is now: held (`crowdControlRefusal`), mounted, Cannibalize
     /// with no corpse near; `SpellCastResult.ok` if nothing does.
-    private SpellCastResult casterRefusal(const(SpellInfo)* spell)
+    package(dmangos.world.spells) SpellCastResult casterRefusal(const(SpellInfo)* spell)
     {
         enum uint cannibalize = 20577;
-        const held = crowdControlRefusal(spell);
+        const held = checks.crowdControlRefusal(spell);
         if (held != SpellCastResult.ok)
             return held;
         const riding = me.mounting.mountedCastRefusal(spell, triggered: false); // "You are mounted" (`dmangos.world.character.mounting`)

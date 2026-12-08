@@ -56,6 +56,7 @@ world/social/tradehandlers.d 11 actAtReplica deliver flushInventory itemUse logg
 world/spells/aurahandlers.d 27 battlefield classRules connection crowdControl death deliver dueling effects flushPlayerChanges gmActions map melee mounting moveOrders petAuras pets physicalClasses procs remoteSpells reputations scriptHooks send spells state surroundings talents unit
 world/spells/autorepeat.d 4 deliver melee state unit
 world/spells/channel.d 9 auras deliver flushPlayerChanges map melee pets quests rituals state
+world/spells/checks.d 12 classRules gmSession itemUse map melee objects pets professions scriptHooks state trading unit
 world/spells/classspells.d 12 auras death flushPlayerChanges map melee petAuras pets physicalClasses scriptHooks spells state storeLoot
 world/spells/combopoints.d 4 auras deliver flushPlayerChanges state
 world/spells/cooldowns.d 6 connection deliver gmSession itemUse savedUnread state
@@ -64,5 +65,5 @@ world/spells/effecthandlers.d 14 auras death deliver flushPlayerChanges map mele
 world/spells/fishing.d 7 deliver map npcs objects pets quests state
 world/spells/physicalclasses.d 5 auras classRules map spells state
 world/spells/procs.d 6 auras classRules effects map spells state
-world/spells/spellhandlers.d 37 actAtOwner actAtReplica auras bags cancelPendingPlayerSpell classRules crowdControl death deliver dueling durability effects flushInventory flushPlayerChanges gmSession hasPendingPlayerSpell itemUse looting map melee mounting npcs objects petAuras pets physicalClasses professions pvp quests remoteAddress rituals scriptHooks state taxi trading travel unit
+world/spells/spellhandlers.d 36 actAtOwner actAtReplica auras bags cancelPendingPlayerSpell classRules crowdControl death deliver dueling durability effects flushInventory flushPlayerChanges gmSession hasPendingPlayerSpell itemUse looting map melee mounting npcs objects petAuras pets physicalClasses pvp quests remoteAddress rituals scriptHooks state taxi trading travel unit
 world/spells/targeting.d 4 dueling map melee state

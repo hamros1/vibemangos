@@ -72,6 +72,7 @@ world/spells/aurahandlers.d 9
 world/spells/auras.d 9
 world/spells/autorepeat.d 2
 world/spells/channel.d 4
+world/spells/checks.d 6
 world/spells/classspells.d 10
 world/spells/combopoints.d 1
 world/spells/crowdcontrol.d 4
@@ -84,7 +85,7 @@ world/spells/remotespells.d 9
 world/spells/scriptactions.d 1
 world/spells/scripttargets.d 4
 world/spells/spawning.d 3
-world/spells/spellhandlers.d 25
+world/spells/spellhandlers.d 19
 world/spells/summons.d 2
 world/tests/classspelltests.d 1
 world/tests/realclass_warrior_rogue_hunter.d 1

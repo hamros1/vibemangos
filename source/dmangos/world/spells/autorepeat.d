@@ -43,7 +43,7 @@ final class AutoRepeat
     /// Starts shooting `spell` again and again at the player's target (the first shot after half a second).
     package(dmangos.world) SpellCastResult start(const(SpellInfo)* spell, SpellTargets targets)
     {
-        const result = spells.checkCast(spell, targets, No.triggered, 0, No.starting);
+        const result = spells.checks.checkCast(spell, targets, No.triggered, 0, No.starting);
         if (result != SpellCastResult.ok)
         {
             spells.deliverCastResult(spell.id, result, spell);
@@ -119,7 +119,7 @@ final class AutoRepeat
         if (!target)
             return stop();
         auto targets = SpellTargets(TargetFlags.unit, target);
-        const result = spells.checkCast(repeating, targets, No.triggered, 0, No.starting);
+        const result = spells.checks.checkCast(repeating, targets, No.triggered, 0, No.starting);
         if (result != SpellCastResult.ok)
         {
             spells.deliverCastResult(repeating.id, result, repeating);

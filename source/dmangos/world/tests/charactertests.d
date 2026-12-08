@@ -393,16 +393,16 @@ unittest
     auto victim = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
     victim.values.setLevel(1u);
     auto me = anduin.session.character;
-    assert(me.spells.checkSkinning(victim.guid) == SpellCastResult.targetNotDead);
+    assert(me.spells.checks.checkSkinning(victim.guid) == SpellCastResult.targetNotDead);
     victim.values.setHealth(0u);
     me.looting.prepareBodyLoot(victim);
     assert(victim.skinnable, "nothing to loot, a skin to take: skinnable at once");
-    assert(me.spells.checkSkinning(victim.guid) == SpellCastResult.lowCastLevel, "a level 1 creature asks for skill 1");
+    assert(me.spells.checks.checkSkinning(victim.guid) == SpellCastResult.lowCastLevel, "a level 1 creature asks for skill 1");
     me.state.setSkill(393, 1, 75);
-    assert(me.spells.checkSkinning(victim.guid) == SpellCastResult.ok);
+    assert(me.spells.checks.checkSkinning(victim.guid) == SpellCastResult.ok);
     me.spells.skinCreature(victim.guid);
     assert(!victim.skinnable && victim.loot !is null && victim.skinned);
-    assert(me.spells.checkSkinning(victim.guid) == SpellCastResult.targetUnskinnable, "once only");
+    assert(me.spells.checks.checkSkinning(victim.guid) == SpellCastResult.targetUnskinnable, "once only");
     bool shown;
     foreach (p; anduin.read())
         shown = shown || p.opcode == Opcode.SMSG_LOOT_RESPONSE;
@@ -739,9 +739,9 @@ unittest
     {
         boar.values.setLevel(level);
         player.setSkill(skinning, cast(ushort)(skill - 1), 300);
-        assert(me.spells.checkSkinning(boar.guid) == SpellCastResult.lowCastLevel, "one short");
+        assert(me.spells.checks.checkSkinning(boar.guid) == SpellCastResult.lowCastLevel, "one short");
         player.setSkill(skinning, skill, 300);
-        assert(me.spells.checkSkinning(boar.guid) == SpellCastResult.ok);
+        assert(me.spells.checks.checkSkinning(boar.guid) == SpellCastResult.ok);
     }
     needs(10, 1);
     needs(15, 50);
