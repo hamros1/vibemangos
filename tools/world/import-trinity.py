@@ -1676,11 +1676,37 @@ def travel(db, source, target):
         {'safe_location_id': 't.ID', 'ghost_location': 't.GhostZone', 'link_kind': '0', 'faction': 't.Faction'},
         f'{source}.graveyard_zone t', f'(t.ID, t.GhostZone) NOT IN '
         f'(SELECT safe_location_id, ghost_location FROM {target}.graveyard_zone WHERE link_kind = 0)')
+    # Where teleport spells send (TrinityCore's by spell and effect; ours by spell: its first effect's).
+    add(db, source, target, 'spell_target_position',
+        {'spell_id': 't.ID', 'target_map': 't.MapID', 'target_x': 't.PositionX', 'target_y': 't.PositionY',
+         'target_z': 't.PositionZ', 'target_orientation': 't.Orientation'},
+        f'{source}.spell_target_position t JOIN (SELECT ID, MIN(EffectIndex) AS first FROM {source}.spell_target_position '
+        f'GROUP BY ID) f ON f.ID = t.ID AND f.first = t.EffectIndex',
+        f't.ID NOT IN (SELECT spell_id FROM {target}.spell_target_position)')
     # Instances: the server takes their ghost entrances from Map.dbc; their caps and resets from the client too.
     add(db, source, target, 'instance_template',
         {'map': 't.map', 'max_players': '0', 'reset_delay': '0', 'ghost_entrance_map': '0', 'script_name': "''",
          'ghost_entrance_x': '0', 'mount_allowed': 't.allowMount', 'ghost_entrance_y': '0'},
         f'{source}.instance_template t', f't.map NOT IN (SELECT map FROM {target}.instance_template)')
+
+
+def spell_targets(db, source, target):
+    """The creatures and objects a spell aims at (`spell_script_target`), for spells TARGET has none for: TrinityCore
+    keeps them as conditions of source 13 (a spell's implicit target; its group the effects) on the object's entry
+    (31: type 3 a creature, 5 a game object). Ours: type 1 a living creature, 2 a dead one (with a negated 36, alive),
+    0 a game object; the effects a row leaves out (`inverse_effect_mask`) are those its groups do not name."""
+    add(db, source, target, 'spell_script_target',
+        {'spell_id': 'x.spell', 'type': 'x.kind', 'target_id': 'x.entry', 'inverse_effect_mask': '7 & ~x.effects'},
+        f'(SELECT c.SourceEntry AS spell, c.ConditionValue2 AS entry, BIT_OR(c.SourceGroup) AS effects, '
+        f'IF(c.ConditionValue1 = 5, 0, IF(MAX(d.SourceEntry) IS NULL, 1, 2)) AS kind '
+        f'FROM {source}.conditions c LEFT JOIN {source}.conditions d ON d.SourceTypeOrReferenceId = 13 '
+        f'AND d.SourceEntry = c.SourceEntry AND d.SourceGroup = c.SourceGroup AND d.ElseGroup = c.ElseGroup '
+        f'AND d.ConditionTypeOrReference = 36 AND d.NegativeCondition = 1 '
+        f'WHERE c.SourceTypeOrReferenceId = 13 AND c.ConditionTypeOrReference = 31 AND c.NegativeCondition = 0 '
+        f'AND c.ConditionTarget = 0 AND c.ConditionValue1 IN (3, 5) AND c.ConditionValue2 > 0 AND c.ConditionValue3 = 0 '
+        f'GROUP BY c.SourceEntry, c.ConditionValue1, c.ConditionValue2) x',
+        f'x.spell NOT IN (SELECT spell_id FROM {target}.spell_script_target)',
+        'spell_script_target (conditions of source 13)')
 
 
 def travel_only(args):
@@ -1720,6 +1746,7 @@ def fill_only(args):
     difficulty_entries(db, source, target)
     achievement_rewards(db, source, target)
     dalaran_sewers(db, source, target)
+    spell_targets(db, source, target)
 
 
 def behavior_only(args):
@@ -1844,6 +1871,7 @@ def main():
     difficulty_entries(db, source, target)
     achievement_rewards(db, source, target)
     dalaran_sewers(db, source, target)
+    spell_targets(db, source, target)
     travel(db, source, target)
     behavior(db, source, target)
     levels(db, source, target)
