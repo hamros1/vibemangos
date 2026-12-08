@@ -21,6 +21,7 @@ import dmangos.protocol.packet : ClientGuid;
 import dmangos.protocol.mail : ClientItemTextQuery, ClientMailAction, ClientSendMail;
 
 import dmangos.world.core.money : Copper;
+import dmangos.world.character.inventory : savedEnchantments;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.mail : ClientMailTakeItem, itemTextByItem, itemTextQueryResponse, queryNextMailTime;
 
@@ -246,7 +247,8 @@ package(dmangos.world):
                 const proto = item.get.entry in env.worldData.items;
                 items ~= MailItemShown(carried.guid, item.get.entry, cast(uint) item.get.randomPropertyId,
                     proto is null || item.get.randomPropertyId >= 0 ? 0u : env.worldData.suffixFactor(*proto),
-                    item.get.count, proto is null ? 0u : proto.maxDurability, item.get.durability);
+                    item.get.count, proto is null ? 0u : proto.maxDurability, item.get.durability,
+                    savedEnchantments(item.get.enchantments));
             }
             shown ~= MailShown(m.id, m.messageType, m.sender, m.subject, m.itemTextId, uint(m.stationery), items,
                 m.money, m.cod, m.checked, cast(float)(m.expireTime - now) / (24 * 60 * 60), m.templateId);

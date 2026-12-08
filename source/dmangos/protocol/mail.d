@@ -53,6 +53,21 @@ struct MailItemShown
     uint suffixFactor; /// 2.4.3: its random suffix's factor
     uint count;        /// (1.12 and 2.4.3 send it as a byte; 3.3.5a as a word)
     uint maxDurability, durability;
+    /// Its enchantments as kept (`savedEnchantments`): id, time and charges a slot, the permanent one's first, then the
+    /// temporary one's, the three sockets', their bonus' and 3.3.5a's prismatic socket's: as the list shows them.
+    const(int)[] enchantments;
+
+    /// Field `i` of those, 0 past the last kept.
+    uint enchantmentField(size_t i) const pure nothrow @nogc @safe
+    {
+        return i < enchantments.length ? cast(uint) enchantments[i] : 0;
+    }
+}
+
+unittest
+{
+    const item = MailItemShown(enchantments: [2564, 0, 0, 0, 0, 0, 2734]);
+    assert(item.enchantmentField(0) == 2564 && item.enchantmentField(6) == 2734 && item.enchantmentField(20) == 0);
 }
 
 /// `SMSG_MAIL_LIST_RESULT`: the letters in the mailbox (`total`: how many there are, the listed ones and the rest).
@@ -95,7 +110,7 @@ private Packet classicMailList(const(MailShown)[] letters)
         w.put(0u);
         w.put(m.stationery);
         w.put(item.entry);
-        w.put(0u); // permanent enchantment
+        w.put(item.enchantmentField(0)); // permanent enchantment
         w.put(item.randomPropertyId);
         w.put(item.suffixFactor);
         w.put(cast(ubyte) item.count);
@@ -113,7 +128,7 @@ private Packet classicMailList(const(MailShown)[] letters)
 
 /**
  * A letter as 2.4.3 lists it (CMaNGOS-tbc `HandleGetMailList`): its size first; the sender; the money, text and
- * flags before the subject; then its items, each with the six enchantments shown (none kept here).
+ * flags before the subject; then its items, each with the six enchantments shown.
  */
 private void writeTbcLetter(ref ByteWriter w, const ref MailShown m)
 {
@@ -139,8 +154,8 @@ private void writeTbcLetter(ref ByteWriter w, const ref MailShown m)
         l.put(cast(ubyte) k); // its place in the letter
         l.put(item.guid);
         l.put(item.entry);
-        foreach (_; 0 .. 6 * 3)
-            l.put(0u);
+        foreach (i; 0 .. 6 * 3)
+            l.put(item.enchantmentField(i));
         l.put(item.randomPropertyId);
         l.put(item.suffixFactor);
         l.put(cast(ubyte) item.count);
@@ -181,8 +196,8 @@ private void writeWotlkLetter(ref ByteWriter w, const ref MailShown m)
         l.put(cast(ubyte) k); // its place in the letter
         l.put(item.guid);
         l.put(item.entry);
-        foreach (_; 0 .. 7 * 3)
-            l.put(0u);
+        foreach (i; 0 .. 7 * 3)
+            l.put(item.enchantmentField(i));
         l.put(item.randomPropertyId);
         l.put(item.suffixFactor);
         l.put(uint(item.count));
