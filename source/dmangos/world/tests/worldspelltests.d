@@ -292,7 +292,7 @@ unittest
     hero.read();
     auto map = context.map(mapEasternKingdoms);
     auto boss = creatureBeside(context, 11583, 90106);
-    boss.ai.attackedBy(hero.session.character.unit, map);
+    boss.ai.attackedBy(hero.session.character.unit);
     boss.ai.damageTaken(hero.session.character.unit, 100);
     const guid = hero.session.state.guid;
     const before = boss.ai.threatOf(guid);
@@ -316,7 +316,7 @@ unittest
     auto outrunner = map.creatureAt(w.enemy(tank, 485));
     auto netted = tank.session.character.unit;
     auto other = raider.session.character.unit;
-    outrunner.ai.attackedBy(netted, map);
+    outrunner.ai.attackedBy(netted);
     outrunner.ai.damageTaken(netted, 200);
     outrunner.ai.damageTaken(other, 150);
 

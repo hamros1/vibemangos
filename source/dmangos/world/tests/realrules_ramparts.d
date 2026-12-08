@@ -36,7 +36,7 @@ private void omor(WorldData data, ClientData client, bool heroic)
     const hound = EntityRef(party.mobs(17540)[0].guid);
     auto copy = party.world.instanceScript(party.map.instanceId);
     assert(copy.keepsCheckpoint(hound));
-    boss.ai.evadeWithLinked(party.map);
+    boss.ai.evadeWithLinked();
     assert(!copy.keepsCheckpoint(hound) && copy.ask(EntityRef.init, 17308) == EncounterState.failed);
 }
 

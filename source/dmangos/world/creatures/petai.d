@@ -88,14 +88,13 @@ mixin template PetBehaviour()
     /// Attacks `who`, chasing it (or casting from afar, the imp).
     void petAttack(UnitRef who, Map map)
     {
-        world_ = map;
         if (!me.alive || !who || who.combatGuid == me.guid)
             return;
         if (victim == who.combatGuid)
             return;
         cancelPetOpener(map);
         if (victim)
-            meleeStop(map);
+            meleeStop();
         victim = who.combatGuid;
         missingVictim = 0;
         me.values.set!UNIT_FIELD_TARGET(victim);
@@ -117,10 +116,9 @@ mixin template PetBehaviour()
     /// It stops fighting and goes back to its owner (or its place).
     void petStopAttack(Map map)
     {
-        world_ = map;
         interruptCast();
         cancelPetOpener(map);
-        meleeStop(map);
+        meleeStop();
         victim = 0;
         missingVictim = 0;
         inCombat_ = false;
@@ -144,7 +142,6 @@ mixin template PetBehaviour()
     /// The pet's tick: its fight, its spells, following or staying.
     void petUpdate(Map map, int diff)
     {
-        world_ = map;
         attackTimer = attackTimer > diff ? attackTimer - diff : 0;
         foreach (spell; petCooldowns.keys)
             if ((petCooldowns[spell] -= diff) <= 0)
@@ -153,7 +150,7 @@ mixin template PetBehaviour()
             if ((petCategoryCooldowns[category] -= diff) <= 0)
                 petCategoryCooldowns.remove(category);
         updateCasting(diff);
-        regenerateFocus(map, diff); // (in combat too: the rest of `regenerate` is out of it)
+        regenerateFocus(diff); // (in combat too: the rest of `regenerate` is out of it)
         // Finishing a cast can release possession (the last Black Dragon Egg).
         if (!me.alive || me.petData is null)
             return;
@@ -163,15 +160,15 @@ mixin template PetBehaviour()
         {
             orderedOpener = 0;
             if (victim && casting_ is null)
-                if (auto target = combatTarget(map, victim))
+                if (auto target = combatTarget(victim))
                     if (target.alive && canAttack(relating, target.combatRelations(me.client), me.client))
-                        meleeAttackIfReady(target, map);
+                        meleeAttackIfReady(target);
             return;
         }
         if (victim)
         {
-            auto target = combatTarget(map, victim);
-            if (!target && remoteMeleeMap(map) !is null && (missingVictim += diff) < 2000)
+            auto target = combatTarget(victim);
+            if (!target && remoteMeleeMap() !is null && (missingVictim += diff) < 2000)
                 return;
             if (!target || !target.alive || target.untouchable
                 || !canAttack(relating, target.combatRelations(me.client), me.client))
@@ -183,7 +180,7 @@ mixin template PetBehaviour()
         }
         if (petCharging())
             return;
-        regenerate(map, diff);
+        regenerate(diff);
         if (react == ReactState.aggressive && pet.command != CommandState.stay && (lookTimer -= diff) <= 0)
         {
             lookTimer = 1000;
@@ -226,9 +223,9 @@ mixin template PetBehaviour()
             orderedOpener = 0;
         if (casting_ !is null || petCharging())
             return;
-        chase(target, map);
+        chase(target);
         if (!orderedOpener)
-            meleeAttackIfReady(target, map);
+            meleeAttackIfReady(target);
     }
 
     private bool petCharging() const
@@ -281,7 +278,6 @@ mixin template PetBehaviour()
      */
     PetSpellOrder petCastByCommand(const(SpellInfo)* info, ulong target, Map map)
     {
-        world_ = map;
         if (info is null || !petSpellReady(info) || !me.alive)
             return PetSpellOrder.refused;
         static if (!imported!"dmangos.clientversion".isTbc)

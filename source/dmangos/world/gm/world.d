@@ -556,7 +556,6 @@ Result handleNpcReturnCommand(GmCall gm)
     auto creature = gm.creature;
     if (creature.ai !is null && creature.ai.inCombat)
     {
-        creature.ai.bind(gm.map);
         creature.ai.scriptEvade();
     }
     else

@@ -413,7 +413,7 @@ private:
         if (action.noticedBy)
             if (auto creature = cast(Creature) map.findObject(action.noticedBy))
                 if (creature.ai !is null && creature.ai.mayNotice)
-                    creature.ai.moveInLineOfSight(unit, map);
+                    creature.ai.moveInLineOfSight(unit);
         if (action.spell)
             if (const spell = env.worldData.spells.spell(action.spell))
                 if (state.knowsSpell(action.spell))

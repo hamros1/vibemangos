@@ -206,7 +206,7 @@ Result handleAiTestNextCommand(GmCall gm)
         return Result.done;
     }
     const row = gm.kept.testSpells[gm.kept.nextTestSpell];
-    if (!creature.ai.testCombatSpell(gm.map, row))
+    if (!creature.ai.testCombatSpell(row))
     {
         gm.fail(format!"Spell %s did not start. Check its target, range, and casting state."(row.spell));
         return Result.done;

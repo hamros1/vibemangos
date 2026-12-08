@@ -2367,8 +2367,6 @@ mixin template DbScriptRunner()
         if (!conditionChecked && step.conditionId && !scriptConditionMet(map, step.conditionId, player))
             return false;
         auto creature = source.creature;
-        if (planned is null && creature !is null && creature.ai !is null)
-            creature.ai.bind(map);
         auto call = ScriptCall(type, &step, map, source, target, player, creature, planned);
         switch (step.command)
         {
@@ -2904,7 +2902,6 @@ mixin template DbScriptRunner()
             auto who = target.creature !is null ? target.creature : creature;
             if (who !is null && who.ai !is null)
             {
-                who.ai.bind(map);
                 who.ai.scriptDespawn(step.datalong);
                 map.wake(who.guid);
             }

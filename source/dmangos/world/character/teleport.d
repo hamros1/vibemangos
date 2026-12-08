@@ -1220,7 +1220,6 @@ unittest
     hurt.instanceId = copy;
     hurt.values.setHealth(7u);
     inCopy.addObject(hurt);
-    hurt.ai.bind(inCopy);
     hurt.ai.hostWalkPath(1);
     auto opponentSpawn = defias;
     opponentSpawn.guid += 2;
@@ -1230,7 +1229,7 @@ unittest
     auto opponent = a.creatureFactory.make(&opponentSpawn);
     opponent.instanceId = copy;
     inCopy.addObject(opponent);
-    hurt.ai.attackedBy(inCopy.unit(opponent.guid), inCopy);
+    hurt.ai.attackedBy(inCopy.unit(opponent.guid));
     assert(hurt.ai.inCombat, "the route was suspended by combat");
     hurt.ai.hostMoveNow(Location(-24, -384, 61), 82, true);
     assert(cast(PointMovement) hurt.generator !is null && !hurt.spline.finalized);

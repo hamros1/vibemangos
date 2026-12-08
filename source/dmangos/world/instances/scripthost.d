@@ -664,6 +664,8 @@ final class InstanceScript : InstanceHost
             if (object.guid == to.guid)
                 if (auto creature = cast(Creature) object)
                 {
+                    if (creature.map is null && map !is null)
+                        creature.heldBy(map); // the map takes it in next
                     creature.ai.signalled(EntityRef.init, signal, value, map);
                     return ActionResult.ok;
                 }
@@ -710,7 +712,6 @@ final class InstanceScript : InstanceHost
             return null;
         if (found.map is null)
             found.heldBy(map); // loading with its cell: the map takes it in next
-        found.ai.bind(map);
         return found;
     }
 
@@ -724,7 +725,6 @@ final class InstanceScript : InstanceHost
             return EntityRef.init;
         if (attack)
         {
-            made.ai.bind(map);
             made.ai.hostAttackBy(EntityRef(made.guid), attack);
         }
         return EntityRef(made.guid);

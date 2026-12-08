@@ -104,9 +104,14 @@ mixin template CreatureCasting()
     import dmangos.scripting.api : AuraRemoved, EntityRef, KilledUnit, SpellHit;
     import dmangos.world.core.context : WorldContext;
 
+    // The map it acts on: the one that holds it (`Creature.map`).
+    private @property Map world_()
+    {
+        return me.map;
+    }
+
     private
     {
-        Map world_;            // the map, while the AI acts
         EventAI script;                // its `creature_ai_scripts`; null if it has none
         CreatureLore lore;
         const(SpellInfo)* casting_;    // the spell being cast
@@ -229,7 +234,6 @@ mixin template CreatureCasting()
     /// A player's spell hit it (its script hears of it).
     void spellHitBy(ulong caster, uint spell, uint schoolMask, Map map)
     {
-        world_ = map;
         raiseScript(SpellHit(EntityRef(caster), spell, schoolMask));
         if (script is null)
             return;
@@ -242,7 +246,6 @@ mixin template CreatureCasting()
 
         if (behaviour && scripts_.handles!CreatureHealed(behaviour))
         {
-            world_ = map;
             raiseScript(CreatureHealed(spell));
         }
     }
@@ -250,7 +253,6 @@ mixin template CreatureCasting()
     /// Its aura of `spell` from `caster` went (`Creature.loseAura`): its script hears of it.
     void auraLost(ulong caster, uint spell, Map map)
     {
-        world_ = map;
         // A charm's aura went: the charmer lets it go (`Unit::Uncharm`).
         if (me.petOwner == caster && caster)
             if (const info = lore.spellInfo(spell))
@@ -272,7 +274,6 @@ mixin template CreatureCasting()
 
         if (behaviour) // its script hears of it
         {
-            world_ = map;
             raiseScript(EmoteReceived(EntityRef(player), textEmote));
         }
         if (script is null)
@@ -283,7 +284,6 @@ mixin template CreatureCasting()
     /// `.castself` on a creature: it casts `spell` at itself.
     void castFromCommand(const(SpellInfo)* spell, Map map)
     {
-        world_ = map;
         castSpell(spell, me.guid, 0);
         map.wake(me.guid);
     }
@@ -345,7 +345,6 @@ mixin template CreatureCasting()
         import dmangos.bytes : ByteReader;
         import dmangos.world.spells.persistentareas : readGroundAreas;
 
-        world_ = map_;
         if (groundHandoff_.length)
         {
             auto reader = ByteReader(groundHandoff_);
@@ -635,7 +634,6 @@ mixin template CreatureCasting()
 
         if (lore is null || map is null)
             return;
-        world_ = map;
         auto caster = spellCaster(map);
         foreach (id; ids)
             if (me.auras.find(id) is null)
@@ -770,7 +768,7 @@ mixin template CreatureCasting()
         if (!triggered && isNextMeleeSwingSpell(*spell))
         {
             nextSwing = spell;
-            if (remoteMeleeMap(world_) !is null)
+            if (remoteMeleeMap() !is null)
                 restoringThreat = combatHandoffGraceMs;
             return true;
         }
@@ -833,7 +831,7 @@ mixin template CreatureCasting()
             return;
         if (castTarget != me.guid)
         {
-            auto other = castAtSelectedChannelTarget ? spellTarget(castTarget) : combatTarget(world_, castTarget);
+            auto other = castAtSelectedChannelTarget ? spellTarget(castTarget) : combatTarget(castTarget);
             auto friend = !other ? world_.creatureAt(castTarget) : null;
             if ((!other || !other.alive) && (friend is null || !friend.alive))
                 return interruptCast();
@@ -1060,7 +1058,7 @@ mixin template CreatureCasting()
         import dmangos.world.core.context : WorldContext;
         import dmangos.world.cluster.replication : Replica;
 
-        if (auto visible = combatTarget(world_, guid))
+        if (auto visible = combatTarget(guid))
             return visible;
         if (auto map = world_)
             if (auto context = lore)
@@ -1868,8 +1866,6 @@ mixin template CreatureCasting()
         import dmangos.world.spells.caster : Caster;
         import dmangos.world.core.context : WorldContext;
 
-        if (map !is null)
-            world_ = map;
         return Caster.of(me, world_, lore);
     }
 
@@ -1920,7 +1916,7 @@ mixin template CreatureCasting()
         if (end.distanceSq2d(me.position) >= 0.01f)
             launch(me, world_, [Vector3(me.position.x, me.position.y, me.position.z), Vector3(end.x, end.y, end.z)],
                 No.walk, end.orientation, Yes.generatePath, speed);
-        attackStart(victim, world_);
+        attackStart(victim);
         world_.wake(me.guid);
     }
 
@@ -2154,7 +2150,7 @@ mixin template CreatureCasting()
             summoned.ai.hostMelee(false);
         }
         if (victim && !(summoned.values.unitFlags & UnitFlags.uninteractible))
-            summoned.ai.attackStart(victim, world_);
+            summoned.ai.attackStart(victim);
     }
 
 
@@ -2178,7 +2174,7 @@ mixin template CreatureCasting()
         auto spell = nextSwing;
         const effect = nextWeaponSwingEffect(*spell);
         if (effect >= 0)
-            if (auto map = remoteMeleeMap(world_))
+            if (auto map = remoteMeleeMap())
                 return distributedWeaponSwing(spell, effect, target, map);
         if (target.replica !is null)
             return false;
@@ -2335,7 +2331,7 @@ mixin template CreatureCasting()
             {
                 critterFleeing = false;
                 if (me.alive && inCombat_)
-                    enterEvadeMode(world_);
+                    enterEvadeMode();
             }
             return;
         }
@@ -2504,7 +2500,7 @@ mixin template CreatureCasting()
 
         meleeEnabled = on;
         if (!on)
-            meleeStop(world_);
+            meleeStop();
         else if (inCombat_ && victim && !meleeAttacking && world_ !is null)
         {
             meleeAttacking = true;
@@ -2584,7 +2580,7 @@ mixin template CreatureCasting()
             return;
         foreach (p; world_.playersNear(me.position, 10_000))
             if (p.alive)
-                attackedBy(p, world_);
+                attackedBy(p);
     }
 
     /// ditto: its dungeon copy's script gets a signal of id `field` with `value` (the instance data).
@@ -2731,7 +2727,7 @@ mixin template CreatureCasting()
             return false;
         if (target)
             if (auto victim = world_.unit(target))
-                summoned.ai.attackStart(victim, world_);
+                summoned.ai.attackStart(victim);
         return true;
     }
 
@@ -2748,7 +2744,6 @@ mixin template CreatureCasting()
     {
         if (script is null)
             return;
-        world_ = map;
         script.aiEventReceived(this, type, sender.guid, sender.template_.entry, invoker);
     }
 
@@ -2937,21 +2932,21 @@ mixin template CreatureCasting()
         foreach (other; world_.creaturesNear(me.position, radius))
             if (other !is me && other.ai !is null && other.ai.canAssistAgainst(me, enemy) && other.ai.answersCallsForHelp
                     && world_.inLineOfSight(me.position, other.position))
-                other.ai.joinFightAgainst(enemy, world_);
+                other.ai.joinFightAgainst(enemy);
     }
 
     /// ditto
     void scriptEvade()
     {
         if (inCombat_)
-            enterEvadeMode(world_);
+            enterEvadeMode();
     }
 
     /// ditto
     void scriptAttack(ulong target)
     {
         if (auto other = world_.unit(target))
-            attackStart(other, world_);
+            attackStart(other);
     }
 
     /// ditto: it stops where it is, or chases again.
@@ -3143,7 +3138,7 @@ unittest
     trainer.factionTemplate = keeper.factionTemplate;
     trainer.values.setMaxHealth(500u);
     trainer.values.setHealth(100u);
-    trainer.ai.attackedBy(anduin.session.character.unit, map);
+    trainer.ai.attackedBy(anduin.session.character.unit);
     enum uint mendOther = 95012;
     context.worldData.spells.byId[mendOther] = testSpell(mendOther, 10, 21, 200);
     context.worldData.spells.edit(mendOther).attributesEx2 = 0x20000000; // SPELL_ATTR_EX2_CANT_CRIT: exactly 200
@@ -3273,7 +3268,7 @@ unittest
     keeper.factionTemplate = context.clientData.factionTemplates.lookup(monsterSide);
     banker.factionTemplate = context.clientData.factionTemplates.lookup(playerSide); // as a pet would be
 
-    keeper.ai.moveInLineOfSight(map.unit(banker.guid), map); // as the map does: the AI learns its world
+    keeper.ai.moveInLineOfSight(map.unit(banker.guid)); // as the map does: the AI learns its world
     keeper.ai.auraOn(rot in context.worldData.spells.byId, 0, banker.guid);
     auto debuff = banker.auras.find(rot);
     assert(debuff !is null && !debuff.positive, "on an enemy creature: a debuff, in a negative slot");
@@ -3324,7 +3319,7 @@ unittest
         0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
     keeper.factionTemplate = context.clientData.factionTemplates.lookup(14);
     keeper.values.setLevel(1u); // the player's level: the usual chances to miss and dodge
-    keeper.ai.moveInLineOfSight(map.unit(anduin.session.state.guid), map);
+    keeper.ai.moveInLineOfSight(map.unit(anduin.session.state.guid));
 
     enum tries = 400;
     size_t told, went;
@@ -3380,12 +3375,12 @@ unittest
     me.values.setMaxHealth(5000u);
     me.values.setHealth(5000u);
 
-    keeper.ai.moveInLineOfSight(map.unit(me.guid), map);
+    keeper.ai.moveInLineOfSight(map.unit(me.guid));
     auto custom = CustomValues.first(321);
     custom.alwaysHits = true;
     assert(keeper.ai.castSpell(bolt in context.worldData.spells.byId, me.guid, 0, custom));
     const before = me.values.health;
-    keeper.ai.update(map, 1600);
+    keeper.ai.update(1600);
     const taken = before - me.values.health;
     assert(taken >= 100, "the custom 321 (less what is resisted), not the spell's 10 (and a swing)");
 }

@@ -551,7 +551,6 @@ private final class NpcSweeper
             return NpcOutcome(false, format!"no caster: creature %s not summoned"(entry));
         void quiet(Creature c)
         {
-            c.ai.bind(map);
             c.ai.setScript(null, data.eventAi);
             c.ai.releaseBehaviour(); // its script's own casts not mixed with the sweep's
             c.ai.scriptReactState(0);

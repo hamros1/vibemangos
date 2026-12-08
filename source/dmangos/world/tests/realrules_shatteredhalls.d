@@ -72,7 +72,7 @@ private void kargath(WorldData data, ClientData client, bool heroic)
         leftCenter |= boss.position.distanceSq(Position(231, -84, 5)) > 36;
         return leftCenter && party.log.damageEvents.get(30739, 0) > 0;
     }, 25, "Blade Dance moves across the cage and damages the party");
-    boss.ai.evadeWithLinked(party.map);
+    boss.ai.evadeWithLinked();
     assert(party.world.askDungeon(party.map.instanceId, EntityRef.init, 16808) == EncounterState.failed);
 }
 
@@ -89,7 +89,7 @@ private void convertWipe(WorldData data, ClientData client)
     party.tick();
     party.hit(converts[1], 1);
     // Drop the party's combat with the converts while the warlock is still watching.
-    foreach (c; converts[1 .. $]) c.ai.evadeWithLinked(party.map);
+    foreach (c; converts[1 .. $]) c.ai.evadeWithLinked();
     assert(!boss.ai.inCombat);
     assert(party.map.unit(converts[0].guid).alive, "a wipe during the introduction restores the four converts");
 }

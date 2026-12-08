@@ -214,8 +214,6 @@ mixin template CreatureScripting()
     {
         if (!behaviour)
             return false;
-        if (map !is null)
-            world_ = map;
         auto context = CreatureContext(this);
         if (!spawnRaised)
         {
@@ -245,8 +243,6 @@ mixin template CreatureScripting()
     /// A `Signal` from another script.
     void signalled(EntityRef from, uint id, int value, Map map)
     {
-        if (map !is null)
-            world_ = map;
         raiseScript(Signal(from, id, value));
         if (world_ !is null)
             world_.wake(me.guid);
@@ -292,7 +288,7 @@ mixin template CreatureScripting()
             return false;
         UnitCondition test;
         test.variable[0] = variable, test.op[0] = op, test.value[0] = value;
-        return test.holds((v, t, out x) => conditionVariable(world_, unit, v, t, x));
+        return test.holds((v, t, out x) => conditionVariable(unit, v, t, x));
     }
 
     uint hostEnemiesMeeting(uint variable, uint op, int value)
@@ -306,7 +302,7 @@ mixin template CreatureScripting()
         uint n;
         foreach (guid; threat.byKey)
             if (auto unit = world_.unit(guid))
-                if (unit.alive && test.holds((v, t, out x) => conditionVariable(world_, unit, v, t, x)))
+                if (unit.alive && test.holds((v, t, out x) => conditionVariable(unit, v, t, x)))
                     ++n;
         return n;
     }
@@ -421,7 +417,7 @@ mixin template CreatureScripting()
             return EntityRef.init;
         if (attack)
             if (auto victim = world_.unit(attack.guid))
-                summoned.ai.attackStart(victim, world_);
+                summoned.ai.attackStart(victim);
         return EntityRef(summoned.guid);
     }
 
@@ -491,7 +487,6 @@ mixin template CreatureScripting()
         auto handle = lore.spellScript(spell.id);
         if (!handle)
             return;
-        world_ = map;
         auto outer = scriptSpell;
         scriptSpell = spell;
         scope (exit)
@@ -641,14 +636,12 @@ mixin template CreatureScripting()
     /// A spell script acts on it (`dmangos.world.spells.scriptactions`): through its own script's host, on `map`.
     CreatureHost hostIn(Map map)
     {
-        world_ = map;
         return this;
     }
 
     /// A spell script has it cast `spellId` at `target`.
     ActionResult castFor(Map map, uint spellId, ulong target, Flag!"triggered" triggered)
     {
-        world_ = map;
         return hostCast(spellId, EntityRef(target), triggered);
     }
 
@@ -679,7 +672,6 @@ mixin template CreatureScripting()
     /// Another creature's script has it say `broadcast_text` `text`.
     void sayFor(Map map, uint text, ulong target)
     {
-        world_ = map;
         scriptText(text, target);
     }
 
@@ -716,7 +708,6 @@ mixin template CreatureScripting()
     /// Another creature's script has it go in `delayMs`.
     void despawnFor(Map map, uint delayMs)
     {
-        world_ = map;
         scriptDespawn(delayMs);
         map.wake(me.guid);
     }
@@ -879,8 +870,6 @@ mixin template CreatureScripting()
     /// A creature it summoned died: its script hears of it.
     package void summonedDied(Map map, EntityRef summoned, EntityRef killer)
     {
-        if (map !is null)
-            world_ = map;
         raiseScript(SummonedDied(summoned, killer));
         if (script !is null && world_ !is null) // `EVENT_T_SUMMONED_JUST_DIED`
             if (auto c = world_.creatureAt(summoned.guid))
@@ -892,8 +881,6 @@ mixin template CreatureScripting()
     /// A creature it summoned went away alive, its time up: its script hears of it.
     package void summonedGone(Map map, ulong summoned)
     {
-        if (map !is null)
-            world_ = map;
         raiseScript(SummonedDied(EntityRef(summoned), EntityRef.init, true));
     }
 
@@ -905,7 +892,6 @@ mixin template CreatureScripting()
         auto orderer = world_.creatureAt(orderedBy);
         if (orderer is null || orderer.ai is null)
             return;
-        orderer.ai.world_ = world_;
         orderer.ai.raiseScript(SummonedArrived(EntityRef(me.guid), point));
         world_.wake(orderedBy);
     }
@@ -965,7 +951,7 @@ mixin template CreatureScripting()
         {
             if (!me.alive)
                 return ActionResult.notAllowed;
-            attackStart(victim_, world_);
+            attackStart(victim_);
             return ActionResult.ok;
         }
         auto other = world_.creatureAt(attacker.guid);
@@ -973,7 +959,7 @@ mixin template CreatureScripting()
             return ActionResult.notHere;
         if (!other.alive)
             return ActionResult.notAllowed;
-        other.ai.attackStart(victim_, world_);
+        other.ai.attackStart(victim_);
         return ActionResult.ok;
     }
 
@@ -991,7 +977,6 @@ mixin template CreatureScripting()
             return ActionResult.notHere;
         if (!other.alive)
             return ActionResult.notAllowed;
-        other.ai.world_ = world_;
         other.ai.moveOrdered(at, point, run, other.summon.summoner == me.guid ? me.guid : 0);
         return ActionResult.ok;
     }
@@ -1116,7 +1101,6 @@ mixin template CreatureScripting()
         auto other = world_ is null ? null : world_.creatureAt(speaker.guid);
         if (other is null || other.ai is null)
             return ActionResult.notHere;
-        other.ai.world_ = world_;
         return other.ai.hostSay(entry, target);
     }
 
@@ -1142,7 +1126,6 @@ mixin template CreatureScripting()
     /// Something else's script (an area trigger's) has it say `script_texts` row `entry`.
     ActionResult sayScriptFor(Map map, int entry, EntityRef target)
     {
-        world_ = map;
         return hostSay(entry, target);
     }
 
@@ -1158,8 +1141,6 @@ mixin template CreatureScripting()
         if (world_ is null)
             return null;
         auto other = world_.creatureAt(who.guid);
-        if (other !is null && other.ai !is null)
-            other.ai.bind(world_);
         return other;
     }
 

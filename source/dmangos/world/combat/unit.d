@@ -685,7 +685,7 @@ private void creatureDamaged(UnitRef attacker, UnitRef victim, uint damage, cons
         return;
     if (attacker)
     {
-        creature.ai.attackedBy(attacker, map);
+        creature.ai.attackedBy(attacker);
         flaggedPetAttacked(attacker, creature, map);
         // A player's threat by its auras for the school (`MOD_THREAT`: Defiance, Subtlety).
         float threat = 1;
@@ -706,7 +706,7 @@ private void creatureDamaged(UnitRef attacker, UnitRef victim, uint damage, cons
         creature.ai.damageTaken(attacker, damage, threat * blow.threat);
     }
     else if (blow.remotePlayer && creature.ai !is null)
-        creature.ai.remoteDamageTaken(blow.remotePlayer, damage, blow.threat, map);
+        creature.ai.remoteDamageTaken(blow.remotePlayer, damage, blow.threat);
     map.wake(creature.guid);
     if (damage == 0)
         return;
@@ -753,7 +753,6 @@ private void creatureDamaged(UnitRef attacker, UnitRef victim, uint damage, cons
         import dmangos.world.spells.aurahandlers : ProcFlag;
         import dmangos.world.spells.procs : ProcEx, ProcHit, procExOfSwing;
 
-        creature.ai.bind(map);
         if (blow.kind == BlowKind.melee)
             creature.ai.procAuras(ProcFlag.takeMeleeSwing, attacker, ProcHit(null, procExOfSwing(blow.melee.outcome),
                 damage, cast(ubyte) blow.melee.type, true));

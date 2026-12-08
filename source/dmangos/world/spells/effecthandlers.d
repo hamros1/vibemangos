@@ -207,7 +207,7 @@ final class SpellEffects
         const had = creature.ai.threatOf(me.state.guid);
         if (amount > 0)
         {
-            creature.ai.attackedBy(me.unit, me.map);
+            creature.ai.attackedBy(me.unit);
             creature.ai.addThreat(me.unit, amount);
         }
         else if (had > 0)
@@ -1059,7 +1059,7 @@ unittest
     auto other = loggedIn(a.context, a.db, 8, "Varian", Position(-8950.5f, -131.5f, 83.53f, 1.97f));
     other.read();
     auto varian = other.session.character;
-    a.keeper.ai.attackedBy(varian.unit, a.map);
+    a.keeper.ai.attackedBy(varian.unit);
     a.keeper.ai.addThreat(varian.unit, 1000);
     a.keeper.ai.addThreat(a.hero.session.character.unit, 10);
     enum uint growl = 96003;
@@ -1252,7 +1252,7 @@ unittest
     auto s = a.spell(fade, SpellEffect.applyAura, ImplicitTarget.caster, -100);
     s.casting.applyAuraName[0] = AuraType.modTotalThreat;
     s.casting.durationIndex = 1;
-    a.keeper.ai.attackedBy(session.unit, a.map);
+    a.keeper.ai.attackedBy(session.unit);
     a.keeper.ai.addThreat(session.unit, 300);
     a.cast_(fade);
     assert(a.keeper.ai.threatOf(a.me.guid) == 200);
@@ -1627,7 +1627,7 @@ unittest
     s = a.spell(intervention, SpellEffect.applyAura, ImplicitTarget.caster, 0);
     s.casting.applyAuraName[0] = AuraType.modUnattackable;
     s.casting.durationIndex = 1;
-    a.keeper.ai.attackedBy(a.hero.session.character.unit, a.map);
+    a.keeper.ai.attackedBy(a.hero.session.character.unit);
     a.cast_(hidden);
     a.cast_(intervention);
     assert(a.me.values.getByte!PLAYER_FIELD_BYTES(0) & 0x02);

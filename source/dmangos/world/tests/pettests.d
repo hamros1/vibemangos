@@ -730,7 +730,7 @@ unittest
     command.put(guid);
     rexxar.write(Opcode.CMSG_PET_ACTION, command.data);
     assert(pet.ai.currentVictim == guid);
-    pet.ai.update(here, 50);
+    pet.ai.update(50);
     assert(swings.length == 1 && swings[0].destination == first.nodeId);
     oldRegion.random.seed(20_261_121);
     first.remoteSpells.creatureSwingArrived(home.nodeId, swings[0]);
@@ -739,7 +739,7 @@ unittest
     assert(target.ai.threatOf(pet.guid) == 8 && target.ai.threatOf(playerGuid) == 0
         && target.ai.currentVictim == pet.guid && target.lootRecipient == playerGuid);
 
-    pet.ai.update(here, 2000);
+    pet.ai.update(2000);
     assert(swings.length == 2 && swings[1].destination == first.nodeId);
     const bundle = oldRegion.releaseCreatureLoan(guid, second.nodeId, &first.migrants.saveMigrant);
     assert(bundle.length && oldRegion.isReplica(guid));
@@ -754,11 +754,11 @@ unittest
     assert(arrived.values.health == 8 && replies.length == 1);
 
     here.replicaRemoved(first.nodeId, guid);
-    pet.ai.update(here, 100);
+    pet.ai.update(100);
     assert(pet.ai.currentVictim == guid && swings.length == 2);
     here.replicaCreated(second.nodeId, cell, guid, encodeState(arrived, 0));
     home.remoteSpells.creatureSwingArrived(first.nodeId, replies[0]); // the already accepted first swing can still reply
-    pet.ai.update(here, 2000);
+    pet.ai.update(2000);
     assert(swings.length == 3 && swings[2].destination == second.nodeId);
     newRegion.random.seed(20_261_121);
     second.remoteSpells.creatureSwingArrived(home.nodeId, swings[2]);
@@ -782,14 +782,14 @@ unittest
     command.put(actionButton(CommandState.attack, ActiveState.command));
     command.put(enemy);
     rexxar.write(Opcode.CMSG_PET_ACTION, command.data);
-    pet.ai.update(here, 2000);
+    pet.ai.update(2000);
     assert(swings.length == 4 && swings[3].target == enemy);
     second.remoteSpells.creatureSwingArrived(home.nodeId, swings[3]);
     assert(defender.state.values.health == 100 && replies.length == 2);
 
     defender.state.values.set!UNIT_FIELD_FLAGS(flags | UnitFlags.pvp);
     defender.state.values.setByte!UNIT_FIELD_BYTES_1(0, 1);
-    pet.ai.update(here, 2000);
+    pet.ai.update(2000);
     assert(swings.length == 5);
     newRegion.random.seed(20_261_121);
     second.remoteSpells.creatureSwingArrived(home.nodeId, swings[4]);
@@ -902,7 +902,7 @@ unittest
         else
             player.pets.assistAgainst(guid);
         assert(attacker.ai.currentVictim == guid);
-        attacker.ai.update(here, 50);
+        attacker.ai.update(50);
         assert(swings.length == 1 && swings[0].controller == controller && swings[0].destination == first.nodeId);
         oldRegion.random.seed(20_261_121);
         first.remoteSpells.creatureSwingArrived(home.nodeId, swings[0]);
@@ -910,7 +910,7 @@ unittest
         assert(target.values.health == 16 && replies.length == 1);
         assert(target.ai.currentVictim == attacker.guid && target.ai.threatOf(attacker.guid) == 8
             && target.ai.threatOf(controller) == 0 && target.lootRecipient == controller);
-        target.ai.update(oldRegion, 50);
+        target.ai.update(50);
         assert(counters.length == 1 && counters[0].controller == 0 && counters[0].target == attacker.guid);
         here.random.seed(20_261_121);
         const beforeCounter = attacker.values.health;
@@ -918,7 +918,7 @@ unittest
         home.remoteSpells.creatureSwingArrived(first.nodeId, counters[0]);
         assert(counterReplies.length == 1 && attacker.values.health < beforeCounter);
 
-        attacker.ai.update(here, 2000);
+        attacker.ai.update(2000);
         assert(swings.length == 2);
         const bundle = oldRegion.migrateOut((ulong key) => key == cell, second.nodeId, &first.migrants.saveMigrant);
         assert(oldRegion.isReplica(guid));
@@ -931,16 +931,16 @@ unittest
         assert(arrived.values.health == 16 && replies.length == 1);
 
         here.replicaRemoved(first.nodeId, guid);
-        attacker.ai.update(here, 100);
+        attacker.ai.update(100);
         assert(attacker.ai.currentVictim == guid && swings.length == 2);
         here.replicaCreated(second.nodeId, cell, guid, encodeState(arrived, 0));
-        attacker.ai.update(here, 2000);
+        attacker.ai.update(2000);
         assert(swings.length == 3 && swings[2].destination == second.nodeId);
         newRegion.random.seed(20_261_121);
         second.remoteSpells.creatureSwingArrived(home.nodeId, swings[2]);
         second.remoteSpells.creatureSwingArrived(home.nodeId, swings[2]);
         assert(arrived.values.health == 8 && replies.length == 2);
-        attacker.ai.update(here, 2000);
+        attacker.ai.update(2000);
         assert(swings.length == 4);
         newRegion.random.seed(20_261_121);
         second.remoteSpells.creatureSwingArrived(home.nodeId, swings[3]);
@@ -958,10 +958,10 @@ unittest
         {
             // The replica of the last target is still alive on the attacker's node.
             here.replicaRemoved(second.nodeId, guid);
-            attacker.ai.update(here, 2100);
+            attacker.ai.update(2100);
             player.pets.assistAgainst(enemyGuid);
         }
-        attacker.ai.update(here, 2000);
+        attacker.ai.update(2000);
         assert(swings.length == 5 && swings[4].target == enemyGuid);
         if (charm)
         {

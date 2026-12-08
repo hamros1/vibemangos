@@ -310,12 +310,12 @@ unittest
     assert(beast.values.maxPower(2) == 100);
     beast.values.setPower(2, 50u);
     auto map = w.context.map(0);
-    beast.ai.regenerateFocus(map, 3999);
+    beast.ai.regenerateFocus(3999);
     assert(beast.values.power(2) == 50, "not before 4 s");
-    beast.ai.regenerateFocus(map, 1);
+    beast.ai.regenerateFocus(1);
     assert(beast.values.power(2) == 74, "24 at 4 s");
     foreach (_; 0 .. 3)
-        beast.ai.regenerateFocus(map, 4000);
+        beast.ai.regenerateFocus(4000);
     assert(beast.values.power(2) == 100, "no more than 100");
     const claw = w.context.worldData.spells.spell(16827);
     assert(claw !is null && claw.casting.powerType == 2 && claw.casting.manaCost == 25, "Claw costs 25 focus");

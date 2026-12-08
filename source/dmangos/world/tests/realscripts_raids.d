@@ -1849,8 +1849,8 @@ unittest
     assert(s.doorOpen(goTwinsEnterDoor), "the door in shut before their fight");
     s.pressing = false;
     // Pulled, not struck: no blow lands before the crash.
-    nilash.ai.attackedBy(s.heroUnit(0), s.map);
-    lor.ai.attackedBy(s.heroUnit(1), s.map);
+    nilash.ai.attackedBy(s.heroUnit(0));
+    lor.ai.attackedBy(s.heroUnit(1));
     s.run(1.seconds);
     assert(s.ask(Aq40Encounter.twins) == EncounterState.inProgress && !s.doorOpen(goTwinsEnterDoor),
         "their fight not under way, or the door in open");
@@ -3405,7 +3405,7 @@ unittest
     auto priest = s.heroes[0].session.character;
     priest.spells.castTriggeredAt(10912, student.guid);
     assert(priest.pets.charmed is student && student.petData.knows(29060) && student.petData.knows(29061));
-    instructor.ai.attackedBy(s.heroUnit, s.map);
+    instructor.ai.attackedBy(s.heroUnit);
     orderControlled(s, student, 29061, student.guid);
     assert(student.auras.find(29061) !is null);
     orderControlled(s, student, 29060, instructor.guid);

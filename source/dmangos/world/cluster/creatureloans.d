@@ -184,7 +184,7 @@ final class CreatureLoans
         if (!r.creature.returning && bundle.length)
             if (auto helper = map_.creatureAt(guid))
                 if (helper.ai !is null)
-                    helper.ai.answerRemoteAssistance(map_.creatureAt(r.creature.caller), map_.unit(r.creature.enemy), map_);
+                    helper.ai.answerRemoteAssistance(map_.creatureAt(r.creature.caller), map_.unit(r.creature.enemy));
     }
 
     package bool restoreLoanCorpse(Map where, const ref CreatureSpawn spawn)

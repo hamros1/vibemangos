@@ -248,7 +248,7 @@ unittest
         at.y += yards * sin(facing);
         me.travel.teleportTo(0, at, null, 0, Yes.checked);
         rogue.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.state.guid, 0, 0));
-        it.ai.moveInLineOfSight(map.unit(me.state.guid), map);
+        it.ai.moveInLineOfSight(map.unit(me.state.guid));
         foreach (p; rogue.read())
             if (p.opcode == Opcode.SMSG_MESSAGECHAT && !it.ai.inCombat) // its alert, not an aggro line
                 alerted = true;
@@ -287,9 +287,9 @@ unittest
     at.y += 3 * sin(at.orientation);
     me.travel.teleportTo(0, at, null, 0, Yes.checked);
     walker.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.state.guid, 0, 0));
-    it.ai.moveInLineOfSight(map.unit(me.state.guid), map);
+    it.ai.moveInLineOfSight(map.unit(me.state.guid));
     assert(!it.ai.inCombat, "a creature of another phase noticed the player");
     me.state.phaseMask = 1 | 2;
-    it.ai.moveInLineOfSight(map.unit(me.state.guid), map);
+    it.ai.moveInLineOfSight(map.unit(me.state.guid));
     assert(it.ai.inCombat, "the player shares its phase now, three yards in front of it");
 }

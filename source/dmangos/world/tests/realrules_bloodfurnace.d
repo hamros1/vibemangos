@@ -118,7 +118,7 @@ private void prisonWipe(WorldData data, ClientData client)
     party.world.objectScripts.gameObjectUsed(lever, party.map, party.players[0].character.state.guid);
     party.hit(wave[0], wave[0].values.health);
     party.tick();
-    wave[1].ai.evadeWithLinked(party.map);
+    wave[1].ai.evadeWithLinked();
     party.tick();
     assert(cell.goState != goStateActive, "a wipe closes the cell");
     assert(party.world.askDungeon(party.map.instanceId, EntityRef.init, 17380) == EncounterState.failed);

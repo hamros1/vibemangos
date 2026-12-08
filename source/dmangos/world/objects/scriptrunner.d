@@ -262,7 +262,6 @@ final class ObjectScripts
                 return ActionResult.notHere;
             if (c.ai.inCombat)
                 return ActionResult.notAllowed;
-            c.ai.bind(map);
             c.ai.hostMoveTo(at, point, run);
             map.wake(c.guid);
             return ActionResult.ok;
@@ -406,7 +405,7 @@ final class ObjectScripts
                 return EntityRef.init;
             if (attack)
                 if (auto victim = map.unit(attack.guid))
-                    summoned.ai.attackedBy(victim, map);
+                    summoned.ai.attackedBy(victim);
             return EntityRef(summoned.guid);
         }
 

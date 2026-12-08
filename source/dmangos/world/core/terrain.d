@@ -1158,7 +1158,7 @@ unittest
     fish.speeds[MoveType.swim] = 4;
     map.addObject(fish);
     map.addObject(prey);
-    fish.ai.attackedBy(UnitRef.of(prey, map), map);
+    fish.ai.attackedBy(UnitRef.of(prey, map));
     fish.tick(map, 1);
     assert(fish.spline.finalDestination == above && fish.spline.duration == 2001,
         "a swimmer pursues a target directly above it at its swim speed");
@@ -1194,7 +1194,7 @@ unittest
     amphibian.speeds[MoveType.swim] = 4;
     map.addObject(amphibian);
     prey.movement.position = Position(above.x, above.y, above.z);
-    amphibian.ai.attackedBy(UnitRef.of(prey, map), map);
+    amphibian.ai.attackedBy(UnitRef.of(prey, map));
     amphibian.tick(map, 1);
     const wetShore = amphibian.spline.finalDestination;
     assert(!amphibian.spline.finalized && !amphibian.fighter.swimming && map.swimmableAt(wetShore, amphibian.collisionHeight),
@@ -1277,12 +1277,12 @@ unittest
     evader.speeds[MoveType.swim] = 4;
     map.addObject(evader);
     prey.movement.position = Position(above.x, above.y, above.z);
-    evader.ai.attackedBy(UnitRef.of(prey, map), map);
+    evader.ai.attackedBy(UnitRef.of(prey, map));
     evader.tick(map, 1);
     followSpline(evader, evader.spline.duration + 1);
     evader.tick(map, 1);
     followSpline(evader, evader.spline.duration + 1);
-    evader.ai.evadeWithLinked(map);
+    evader.ai.evadeWithLinked();
     assert(evader.ai.evading && evader.fighter.swimming && !evader.spline.finalized);
     followSpline(evader, evader.spline.duration + 1);
     evader.tick(map, 1);

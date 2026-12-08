@@ -684,7 +684,7 @@ unittest
     mob.values.set!UNIT_FIELD_RESISTANCES(school, 0u);
     mob.values.setMaxHealth(100u);
     mob.values.setHealth(50u);
-    mob.ai.attackedBy(target.session.character.unit, owner.map(0));
+    mob.ai.attackedBy(target.session.character.unit);
     origin.map(0).replicaCreated(2, cellKeyAt(mob.position.x, mob.position.y), mob.guid, encodeState(mob, 0));
 
     PartyHeal[] heals, receipts;

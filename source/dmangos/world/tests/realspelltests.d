@@ -239,7 +239,7 @@ unittest
     auto map = w.context.map(0);
     auto firewalker = map.creatureAt(w.enemy(tank, 11666));
     auto tankUnit = map.unit(tank.session.state.guid), raiderUnit = map.unit(raider.session.state.guid);
-    firewalker.ai.attackedBy(tankUnit, map);
+    firewalker.ai.attackedBy(tankUnit);
     firewalker.ai.addThreat(tankUnit, 1000);
     firewalker.ai.addThreat(raiderUnit, 1);
     auto blossom = w.context.worldData.spells.spell(19636);
@@ -264,7 +264,7 @@ unittest
     auto map = w.context.map(0);
     auto baron = map.creatureAt(w.enemy(raider, 10440));
     auto player = raider.session.character;
-    baron.ai.update(map, 1000);
+    baron.ai.update(1000);
     assert(baron.auras.find(17467) !is null, "the real idle EventAI rule supplies Unholy Aura");
     assert(!baron.ai.inCombat && !player.melee.inCombat);
     const health = player.unit.health;
@@ -293,7 +293,7 @@ unittest
     auto invoker = map.creatureAt(w.enemy(first, 1835));
     auto target = map.unit(first.session.state.guid), decoy = map.unit(second.session.state.guid);
     invoker.ai.setScript(null, w.context.worldData.eventAi); // isolate the tested cast from the Invoker's recast timer
-    invoker.ai.attackedBy(target, map);
+    invoker.ai.attackedBy(target);
     invoker.ai.scriptMelee(false);
     invoker.ai.scriptCombatMovement(false);
     const targetHealth = target.health, decoyHealth = decoy.health;
@@ -385,7 +385,6 @@ unittest
         from.replicaCreated(2, targetCell, player.guid, encodePlayerState(player, 0));
         to.replicaCreated(1, originCell, caster.guid, encodeState(caster, 0));
         caster.ai.setScript(null, source.context.worldData.eventAi);
-        caster.ai.bind(from);
 
         uint impacts;
         ushort expectedOwner = 1;
@@ -884,7 +883,7 @@ unittest
         return true;
     };
 
-    cultist.ai.update(from, 50); // the real Cultist Engineer's Spawned script starts the channel
+    cultist.ai.update(50); // the real Cultist Engineer's Spawned script starts the channel
     assert(cultist.values.get!UNIT_CHANNEL_SPELL == buttress
         && cultist.values.get!UNIT_FIELD_CHANNEL_OBJECT == shard.guid);
     auto visual = shard.auras.find(buttress, cultist.guid);
@@ -892,7 +891,7 @@ unittest
     foreach (_; 0 .. 4)
     {
         shard.updateAuras(to, 1_000);
-        cultist.ai.update(from, 1_000);
+        cultist.ai.update(1_000);
         assert(shard.auras.find(buttress, cultist.guid) is visual && visual.duration == namedVisualLifetimeMs);
     }
     assert(renewals >= 4 && applications == 1);
@@ -925,7 +924,6 @@ unittest
     const at = Position(-8950, -132, 83.53f);
     auto from = source.context.map(0), to = owner.context.map(0);
     auto caster = source.context.summonCreature(from, 1835, at, TempSpawnType.manual, 0, 0);
-    caster.ai.bind(from);
     const targets = SpellTargets.init;
     caster.ai.makePersistentArea(source.context.spellInfo(5740), 0, targets, 25);
     const heal = source.context.spellInfo(5187);
@@ -1347,7 +1345,6 @@ unittest
         auto player = client.session.state;
         map.replicaCreated(home.context.nodeId, cellKeyAt(at.x, at.y), guid, encodePlayerState(player, 0));
         caster.ai.setScript(null, source.context.worldData.eventAi);
-        caster.ai.bind(map);
         source.context.cluster.sendAreaDamage = (ushort, const ref AreaDamage) {
             assert(false, "the missile must resolve at the player's new authority");
         };
@@ -1549,10 +1546,10 @@ unittest
         caster.ai.setScript(rule[0 .. 1], data);
         auto attacker = loggedIn(source.context, source.db, 110, "Engineer", origin);
         const attackerGuid = attacker.session.state.guid;
-        caster.ai.attackedBy(from.unit(attackerGuid), from);
+        caster.ai.attackedBy(from.unit(attackerGuid));
         caster.ai.scriptMelee(false);
         caster.ai.scriptCombatMovement(false);
-        decoy.ai.attackedBy(from.unit(attackerGuid), from);
+        decoy.ai.attackedBy(from.unit(attackerGuid));
         target.values.setMaxHealth(5000);
         target.values.setHealth(5000);
         from.replicaCreated(2, cell, target.guid, encodeState(target, 0));
@@ -1575,13 +1572,13 @@ unittest
             return true;
         };
         for (int elapsed; elapsed < 29_000; elapsed += 500)
-            caster.ai.update(from, 500);
+            caster.ai.update(500);
         assert(!applications, "the rule does not fire on a healthy replica");
         target.values.setHealth(3000);
         from.replicaCreated(2, cell, target.guid, encodeState(target, 0));
-        caster.ai.update(from, 500);
+        caster.ai.update(500);
         assert(!applications, "the rule ignores a wounded replica outside combat");
-        target.ai.remoteDamageTaken(attackerGuid, 1, 1.0f, to);
+        target.ai.remoteDamageTaken(attackerGuid, 1, 1.0f);
         from.replicaCreated(2, cell, target.guid, encodeState(target, 0));
         assert(caster.ai.inCombat && target.ai.inCombat, "the technician and the wounded tank are fighting");
         bool selected;
@@ -1590,7 +1587,7 @@ unittest
 
         // Both alternatives in the real random-action row run through EventAI.
         rndGen.seed(testCase == 0 ? 1 : 2);
-        caster.ai.update(from, 500);
+        caster.ai.update(500);
         assert(applications == 1 && caster.values.get!UNIT_CHANNEL_SPELL == expectedSpell,
             format!"expected %s, channeling %s, applications %s, cast result %s"(expectedSpell,
                 caster.values.get!UNIT_CHANNEL_SPELL, applications, caster.ai.castRefusal));
@@ -1610,7 +1607,7 @@ unittest
         else
             assert(period > 0 && aura.amount[0] > 0);
         target.updateAuras(to, beforeHandoff);
-        caster.ai.update(from, beforeHandoff);
+        caster.ai.update(beforeHandoff);
         const remaining = aura.duration;
 
         const x = cellCoordinate(at.x), y = cellCoordinate(at.y);
@@ -1625,10 +1622,10 @@ unittest
         assert(migrated.values.get!OBJECT_FIELD_SCALE_X == scale);
 
         from.replicaRemoved(2, target.guid);
-        caster.ai.update(from, 50);
+        caster.ai.update(50);
         assert(caster.values.get!UNIT_CHANNEL_SPELL == expectedSpell);
         from.replicaCreated(3, cell, target.guid, encodeState(migrated, 0));
-        caster.ai.update(from, 50);
+        caster.ai.update(50);
         assert(destination.isReplica(caster.guid), "the channel publishes its caster to the new owner");
         assert(applications == 1, "ownership change preserves the aura without applying it again");
 
@@ -1668,9 +1665,9 @@ unittest
             movedCaster.ai.setScript(null, data);
             to.replicaCreated(3, cell, migrated.guid, encodeState(migrated, 0));
             to.replicaCreated(1, casterCell, attackerGuid, encodePlayerState(attacker.session.state, 0));
-            movedCaster.ai.update(to, remaining / 2);
+            movedCaster.ai.update(remaining / 2);
             assert(movedCaster.ai.castingNow);
-            movedCaster.ai.update(to, remaining - remaining / 2);
+            movedCaster.ai.update(remaining - remaining / 2);
             migrated.updateAuras(destination, remaining);
             assert(interruptions == 0);
         }

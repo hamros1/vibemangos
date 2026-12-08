@@ -29,7 +29,7 @@ private void syth(WorldData d, ClientData c, bool heroic)
     assert(p.heard(17733), "Syth announces the elemental wave");
     p.hit(boss, hp / 4 + 1);
     wave(2);
-    boss.ai.evadeWithLinked(p.map);
+    boss.ai.evadeWithLinked();
     wave(0);
 }
 
@@ -106,7 +106,6 @@ private void spellBomb(WorldData d, ClientData c, bool heroic)
     p.world.scriptedEvent(14797, p.map, priest.state.guid, 0);
     p.waitUntil(() => p.mobs(23035).length == 1, 5, "Anzu is present");
     auto boss = p.mobs(23035)[0];
-    boss.ai.bind(p.map);
     assert(boss.ai.scriptCast(40303, priest.state.guid, castTriggered));
     p.waitUntil(() => priest.state.auras.find(40303) !is null, 2, "Spell Bomb lands");
     auto patient = priest.state;

@@ -674,7 +674,6 @@ final class Map : MotionWorld
             --replicaCount_;
         if (at(slot).player !is null)
             dropValue(players, slot);
-        if (auto creature = cast(Creature) at(slot).object) creature.releasedBy(this);
         slotOf.remove(at(slot).guid);
         entities.remove(entities.refOf(slot));
     }
@@ -2794,7 +2793,7 @@ final class Map : MotionWorld
             {
                 if (creature.ai !is null && creature.ai.mayNotice
                     && distanceSquared(creature.position, atNow) < noticeDistance ^^ 2)
-                    creature.ai.moveInLineOfSight(combatant, this);
+                    creature.ai.moveInLineOfSight(combatant);
             }
             else if (auto go = cast(GameObject) object)
             {
@@ -2835,7 +2834,7 @@ final class Map : MotionWorld
             foreach (other; creaturesNear(creature.position, noticeDistance))
                 if (other !is creature && !other.petOwner && other.ai !is null && other.ai.mayNotice
                         && !other.ai.inCombat && !other.ai.evading)
-                    other.ai.moveInLineOfSight(pet, this);
+                    other.ai.moveInLineOfSight(pet);
             return;
         }
         // A creature a script set apart (an escortee on another faction, a summoned ambusher) is noticed by the
@@ -2846,7 +2845,7 @@ final class Map : MotionWorld
             foreach (other; creaturesNear(creature.position, noticeDistance))
                 if (other !is creature && !other.petOwner && other.ai !is null && !other.ai.inCombat && !other.ai.evading
                         && other.ai.mayNotice)
-                    other.ai.moveInLineOfSight(moving, this);
+                    other.ai.moveInLineOfSight(moving);
         }
         if (creature.ai is null || creature.ai.inCombat || creature.ai.evading || !creature.ai.mayNotice)
             return;
@@ -2854,7 +2853,7 @@ final class Map : MotionWorld
         foreach (p; playerSlotsNear(creature.position, noticeDistance))
             if (at(p).known[slot])
                 if (auto combatant = unitOf(at(p).player))
-                    creature.ai.moveInLineOfSight(combatant, this);
+                    creature.ai.moveInLineOfSight(combatant);
     }
 
     /**

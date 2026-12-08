@@ -225,7 +225,7 @@ final class Linking
                 if (links[i].flags & LinkFlag.despawnOnEvade)
                     slave.ai.despawnFor(m, 0);
                 else if (links[i].flags & LinkFlag.evadeOnEvade)
-                    slave.ai.evadeWithLinked(m);
+                    slave.ai.evadeWithLinked();
                 break;
             }
         }
@@ -300,7 +300,7 @@ final class Linking
         auto who = m.unit(enemy);
         if (who.kind == UnitKind.none)
             return;
-        c.ai.joinLinkedFight(who, m);
+        c.ai.joinLinkedFight(who);
     }
 
     /// `master` dies: its slaves that die or go with it do.

@@ -39,7 +39,7 @@ private void mennu(WorldData data, ClientData client, bool heroic)
     auto stone = party.mobs(18177)[0];
     party.hit(stone, stone.values.health);
     party.waitUntil(() => !boss.auras.find(31986), 2, "destroying Stoneskin removes its protection");
-    boss.ai.evadeWithLinked(party.map);
+    boss.ai.evadeWithLinked();
     party.tick();
     assert(party.mobs(20208).length == 0, "Mennu's wards leave on a wipe");
 }

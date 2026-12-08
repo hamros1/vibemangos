@@ -4220,7 +4220,6 @@ package(dmangos.world):
         critter.values.set!UNIT_CREATED_BY_SPELL(spell.id);
         critter.values.addFlags!UNIT_FIELD_FLAGS(UnitFlags.immuneToPlayer
             | UnitFlags.immuneToNpc);
-        critter.ai.bind(me.map);
         critter.ai.hostReactState(Reaction.passive);
         critter.ai.hostFollow(EntityRef(me.state.guid), 2, PI / 2);
         me.map.flushCreature(critter);

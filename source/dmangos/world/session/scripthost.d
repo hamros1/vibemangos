@@ -576,7 +576,7 @@ final class ScriptHooks
             return EntityRef.init;
         if (attack)
             if (auto victim = sessionHere(attack))
-                summoned.ai.attackedBy(victim.unit, me.map);
+                summoned.ai.attackedBy(victim.unit);
         return EntityRef(summoned.guid);
     }
 

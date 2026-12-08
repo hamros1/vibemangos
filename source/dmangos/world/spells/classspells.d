@@ -954,7 +954,6 @@ final class ClassRules
                 if (pet !is null && pet.alive && pet.ai !is null)
                 {
                     const victim = pet.ai.currentVictim ? pet.ai.currentVictim : targetGuid;
-                    pet.ai.bind(me.map);
                     pet.ai.castSpell(env.worldData.spells.spell(killCommandPetAttack), victim, castTriggered);
                 }
                 return true;
@@ -1063,7 +1062,6 @@ final class ClassRules
             else if (target.kind == UnitKind.creature)
                 if (const jump = env.worldData.spells.spell(deathGripJump))
                 {
-                    target.creature.ai.bind(me.map);
                     target.creature.ai.chargeAt(jump, me.map.unit(me.state.guid));
                 }
             return true;
@@ -2721,7 +2719,6 @@ final class ClassRules
             auto creature = caster.isCreature && me.map !is null ? me.map.creatureAt(caster.guid) : null;
             if (creature is null || creature.ai is null || !creature.alive)
                 return ActionResult.notHere;
-            creature.ai.bind(me.map);
             return creature.ai.castSpell(env.worldData.spells.spell(spellId), target.guid, castTriggered,
                 CustomValues(values, which)) ? ActionResult.ok : ActionResult.notAllowed;
         }

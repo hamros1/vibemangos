@@ -92,7 +92,7 @@ private void steamrigger(WorldData d, ClientData c, bool heroic)
     assert(healer !is null);
     p.hit(healer, 1);
     p.waitUntil(() => !boss.auras.find(repair, healer.guid), 1, "hitting a mechanic breaks its channel");
-    boss.ai.evadeWithLinked(p.map);
+    boss.ai.evadeWithLinked();
     p.waitUntil(() => summonedWorkers() == 0, 4, "a wipe clears the summoned repair crew");
 }
 

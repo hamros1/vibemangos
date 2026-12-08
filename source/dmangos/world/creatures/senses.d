@@ -296,7 +296,6 @@ mixin template CreatureEvents()
     {
         if (script is null)
             return;
-        world_ = map;
         script.summoned(this, summoned.guid, summoned.template_.entry);
     }
 
@@ -560,7 +559,7 @@ unittest
     assert(guard !is null && guard.ai.inDungeon && !keeper.ai.inDungeon);
     guard.values.setMaxHealth(5000u);
     guard.values.setHealth(5000u);
-    guard.ai.attackedBy(anduin.session.character.unit, copy);
+    guard.ai.attackedBy(anduin.session.character.unit);
     assert(guard.ai.inCombat);
     guard.ai.scriptCombatMovement(on: false);
     anduin.write(Opcode.CMSG_ATTACKSTOP, null);
@@ -593,7 +592,7 @@ unittest
     auto keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
     keeper.values.setMaxHealth(5000u);
     keeper.values.setHealth(5000u);
-    keeper.ai.attackedBy(anduin.session.character.unit, map);
+    keeper.ai.attackedBy(anduin.session.character.unit);
     assert(keeper.ai.inCombat);
     const healer = jaina.session.state.guid, hurt = anduin.session.state.guid;
     assert(keeper.ai.threatOf(healer) == 0 && (healer in keeper.ai.threatList) is null);

@@ -1061,7 +1061,7 @@ final class Pets
         const entry = beast.template_.entry, model = beast.values.get!UNIT_FIELD_DISPLAYID;
         // The beast goes, to come back after its respawn time; whoever it fought (the hunter, as it tamed it)
         // is no longer in combat with it.
-        beast.ai.dropThreat(me.map);
+        beast.ai.dropThreat();
         beast.ai.petStopAttack(me.map);
         me.map.corpseExpired(beast);
         auto creature = bring(state, entry, model, level, 0, ReactState.defensive, 0, 0);
@@ -1281,7 +1281,7 @@ final class Pets
             charmedFaction = creature.values.factionTemplate;
             charmedFlags = creature.values.unitFlags;
             charmedReaction = creature.ai.react;
-            creature.ai.dropThreat(me.map);
+            creature.ai.dropThreat();
             creature.ai.petStopAttack(me.map);
             auto state = new PetState;
             state.type = PetType.guardian; // never saved: `write` keeps no charm
@@ -1354,7 +1354,7 @@ final class Pets
             me.deliver(noPetSpellsPacket());
             if (charmSpell && creature.alive && creature.ai !is null
                 && imported!"dmangos.world.combat.relations".canAttack(creature.ai.relatingOf(), me.melee.relatingNow(), env.clientData))
-                creature.ai.attackedBy(me.unit, me.map); // it remembers who held it
+                creature.ai.attackedBy(me.unit); // it remembers who held it
         }
         me.map.flushObjectChanges(creature);
         me.flushPlayerChanges();
@@ -2124,7 +2124,7 @@ final class Pets
                 break;
             case CommandState.attack:
             {
-                auto target = pet.ai.combatTarget(me.map, request.targetGuid);
+                auto target = pet.ai.combatTarget(request.targetGuid);
                 if (!target)
                     return sendFeedback(PetFeedback.nothingToAttack);
                 if (target.combatGuid == pet.guid || !target.alive

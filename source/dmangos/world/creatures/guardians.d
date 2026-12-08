@@ -276,10 +276,10 @@ final class Guardians
         {
             if (g.ai is null || g.ai.inCombat)
                 continue;
-            auto foe = g.ai.combatTarget(me.map, enemy);
+            auto foe = g.ai.combatTarget(enemy);
             if (foe.alive && (foe.replica is null
                 || canAttack(g.ai.relatingOf, foe.combatRelations(env.clientData), env.clientData)))
-                g.ai.attackedBy(foe, me.map); // out of a fight: it starts one (`AttackStart`)
+                g.ai.attackedBy(foe); // out of a fight: it starts one (`AttackStart`)
         }
     }
 

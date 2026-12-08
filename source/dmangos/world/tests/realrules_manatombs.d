@@ -58,7 +58,7 @@ private void shaffar(WorldData d, ClientData c, bool heroic)
         return true;
     }
     p.waitUntil(&allTransformed, 10, "the opening beacons finish their transformation");
-    boss.ai.evadeWithLinked(p.map);
+    boss.ai.evadeWithLinked();
     p.waitUntil(() {
         foreach (beacon; p.mobs(18431)) if (beacon.summon.summoner) return false;
         return !p.mobs(18430).length;

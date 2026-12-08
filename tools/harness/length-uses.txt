@@ -15,11 +15,11 @@ world/character/store.d (module) 3841
 world/cluster/regionrecovery.d regionsChanged 122
 world/core/context.d (module) 3126
 world/core/context.d makeMap 148
-world/core/map.d (module) 3784
-world/creatures/casting.d (module) 3506
+world/core/map.d (module) 3783
+world/creatures/casting.d (module) 3501
 world/creatures/casting.d prepareCast 140
 world/creatures/casting.d targetsFor 188
-world/creatures/dbscripts.d (module) 3492
+world/creatures/dbscripts.d (module) 3489
 world/creatures/eventai.d act 221
 world/creatures/pethandlers.d (module) 2866
 world/data/conditions.d evaluate 132
@@ -33,10 +33,10 @@ world/social/groupservice.d run 141
 world/spells/auraapplication.d applyAura 133
 world/spells/aurahandlers.d auraEffects 191
 world/spells/aurahandlers.d selfTick 124
-world/spells/classspells.d (module) 2796
+world/spells/classspells.d (module) 2793
 world/spells/effects.d applyEffect 576
 world/spells/remotespells.d applyAreaDamage 296
 world/spells/remotespells.d creatureSwingArrived 136
-world/spells/spellhandlers.d (module) 4353
+world/spells/spellhandlers.d (module) 4352
 world/spells/spellhandlers.d checkCast 127
 world/spells/spellhandlers.d targetsOf 150

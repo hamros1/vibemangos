@@ -22,7 +22,7 @@ private void hungarfen(WorldData data, ClientData client, bool heroic)
     p.hit(boss, health * 81 / 100);
     p.waitUntil(() => boss.auras.find(31673) !is null, 4, "Foul Spores roots Hungarfen at 20%");
     p.waitUntil(() => boss.values.health > health - health * 81 / 100, 5, "Foul Spores heals him");
-    boss.ai.evadeWithLinked(p.map);
+    boss.ai.evadeWithLinked();
     p.tick();
     assert(p.mobs(17990).length == 0, "a wipe clears the mushrooms");
 }

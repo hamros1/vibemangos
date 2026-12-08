@@ -893,7 +893,7 @@ final class RemoteSpells
         if (attacker is null || !attacker.alive || attacker.ai is null
             || attacker.meleeController != reply.controller || reply.sequence <= attacker.charmSequence)
             return;
-        auto target = attacker.ai.combatTarget(map_, reply.target);
+        auto target = attacker.ai.combatTarget(reply.target);
         if (reply.targetPvP && reply.controller)
             if (auto owner = context.onlinePlayer(reply.controller))
                 owner.pvp.attackedFlaggedPlayer();
@@ -1402,7 +1402,6 @@ final class RemoteSpells
         {
             import dmangos.world.creatures.eventai : castTriggered;
 
-            creature.ai.bind(victim.map);
             if (creature.ai.castSpell(env.spellInfo(crystalPrisonConjure), creature.guid, castTriggered))
             {
                 creature.ai.scriptDespawn(0);
@@ -2096,12 +2095,12 @@ final class RemoteSpells
             auto ai = victim.creature.ai;
             if (auto source = victim.map.unit(message.caster))
             {
-                ai.attackedBy(source, victim.map);
+                ai.attackedBy(source);
                 ai.addThreat(source, message.amount);
             }
             else if (auto mirror = cast(imported!"dmangos.world.cluster.replication".Replica) victim.map.findObject(message.caster))
             {
-                ai.attackedBy(UnitRef.observed(mirror, victim.map), victim.map);
+                ai.attackedBy(UnitRef.observed(mirror, victim.map));
                 ai.addRemoteThreat(message.caster, message.amount);
             }
             victim.map.wake(victim.creature.guid);

@@ -1066,7 +1066,7 @@ unittest
         if (offHand)
             creature.setVirtualItem(1, VirtualItem(display: 1, itemClass: 2)); // a weapon
         assert(creature.hasOffhandWeapon == offHand && creature.fighter.dualWield == offHand);
-        creature.ai.attackedBy(me.unit, map);
+        creature.ai.attackedBy(me.unit);
         anduin.read();
 
         long[] mainAt, offAt;
@@ -1205,7 +1205,7 @@ unittest
     creature.values.set!UNIT_FIELD_BASEATTACKTIME(2000u);
     creature.values.setMaxHealth(120u);
     creature.values.setHealth(120u);
-    creature.ai.attackedBy(previous.unit, from);
+    creature.ai.attackedBy(previous.unit);
     creature.ai.damageTaken(previous.unit, 42);
     assert(creature.ai.currentVictim == playerGuid && creature.ai.threatOf(playerGuid) == 42);
 
@@ -1231,7 +1231,7 @@ unittest
     weaponUser.values.set!UNIT_FIELD_BASEATTACKTIME(2000u);
     weaponUser.values.setMaxMana(80u);
     weaponUser.values.setMana(80u);
-    weaponUser.ai.attackedBy(previous.unit, from);
+    weaponUser.ai.attackedBy(previous.unit);
     assert(weaponUser.ai.castSpell(source.worldData.spells.spell(weaponSpell), playerGuid, 0));
     assert(weaponUser.values.mana == 80 && requests.length == 0, "only queued on the old owner");
 
@@ -1266,14 +1266,14 @@ unittest
     victim.state.values.setByte!UNIT_FIELD_BYTES_1(0, 1); // sitting lets the weapon roll crit deterministically
     client.read();
     from.replicaRemoved(owner.nodeId, playerGuid);
-    weaponUser.ai.update(from, 50);
+    weaponUser.ai.update(50);
     assert(weaponUser.ai.currentVictim == playerGuid && requests.length == 0);
     from.replicaCreated(owner.nodeId, targetCell, playerGuid, encodePlayerState(victim.state, 0));
     swingLinkUp = false;
-    weaponUser.ai.update(from, 50);
+    weaponUser.ai.update(50);
     assert(requests.length == 0 && weaponUser.values.mana == 80);
     swingLinkUp = true;
-    weaponUser.ai.update(from, 100);
+    weaponUser.ai.update(100);
     assert(requests.length == 1 && requests[0].spell == weaponSpell && requests[0].target == playerGuid
         && requests[0].destination == owner.nodeId);
     assert(weaponUser.values.mana == 80 - manaCost);
@@ -1296,7 +1296,7 @@ unittest
     auto log = ByteReader(bodyOf(logs, Opcode.SMSG_SPELLNONMELEEDAMAGELOG));
     assert(log.readPackedGuid() == playerGuid && log.readPackedGuid() == weaponUser.guid
         && log.read!uint == weaponSpell && log.read!uint == specialDamage);
-    weaponUser.ai.update(from, 2000);
+    weaponUser.ai.update(2000);
     assert(requests.length == 2 && requests[1].spell == 0 && weaponUser.values.mana == 80 - manaCost);
 
     // One Cleave hits an enemy on each node and ignores another eligible enemy past its two-target cap.
@@ -1324,7 +1324,7 @@ unittest
     from.random.seed(20_261_121);
     to.random.seed(20_261_121);
     assert(weaponUser.ai.castSpell(source.worldData.spells.spell(cleave), playerGuid, 0));
-    weaponUser.ai.update(from, 2000);
+    weaponUser.ai.update(2000);
     assert(requests.length == 3 && requests[2].spell == cleave && requests[2].target == playerGuid);
     assert(requests[2].secondary && weaponUser.values.mana == 80 - 2 * manaCost);
     owner.remoteSpells.creatureSwingArrived(1, requests[2]);
@@ -1345,7 +1345,7 @@ unittest
     victim.state.values.setByte!UNIT_FIELD_BYTES_1(0, 1);
     to.random.seed(20_261_121);
     client.read();
-    arrived.ai.update(to, 2000);
+    arrived.ai.update(2000);
     assert(arrived.values.mana == 80 - 3 * manaCost);
     const local = opcodesOf(client.read());
     assert(local.count(Opcode.SMSG_SPELL_GO) == 1 && local.count(Opcode.SMSG_SPELLNONMELEEDAMAGELOG) == 1
@@ -1375,7 +1375,7 @@ unittest
     const afterFirst = 100 - (damage - 7);
     client.read();
 
-    creature.ai.update(from, 50);
+    creature.ai.update(50);
     assert(requests.length == 1 && requests[0].target == playerGuid);
     assert(creature.ai.currentVictim == playerGuid && creature.ai.threatOf(playerGuid) == 42);
     const first = throughWire(requests[0]);
@@ -1391,9 +1391,9 @@ unittest
     source.remoteSpells.creatureSwingArrived(2, confirmation);
     assert(creature.values.health == 111, "Thorns struck the authoritative creature once");
 
-    creature.ai.update(from, 50);
+    creature.ai.update(50);
     assert(requests.length == 1, "the creature still sets the weapon timer");
-    creature.ai.update(from, 2000);
+    creature.ai.update(2000);
     assert(requests.length == 2);
     victim.state.movement.position.x += 20; // the sender still sees the old position
     owner.remoteSpells.creatureSwingArrived(1, requests[1]);
@@ -1402,7 +1402,7 @@ unittest
     assert(victim.state.values.health == afterFirst && replies.length == 1);
     assert(opcodesOf(client.read()).count(Opcode.SMSG_ATTACKERSTATEUPDATE) == 0);
 
-    creature.ai.update(from, 2000);
+    creature.ai.update(2000);
     assert(requests.length == 3);
     victim.state.values.setByte!UNIT_FIELD_BYTES_1(0, 1);
     owner.remoteSpells.creatureSwingArrived(1, requests[2]);
@@ -1454,14 +1454,14 @@ unittest
     const spell = source.worldData.spells.spell(smite);
 
     assert(creature.ai.castSpell(spell, playerGuid, 0) && creature.ai.castingNow);
-    creature.ai.update(from, castMs - 1);
+    creature.ai.update(castMs - 1);
     assert(casts.length == 0 && creature.values.mana == 80);
     creature.ai.crowdControlBegan(silenceOnly: false);
-    creature.ai.update(from, 1);
+    creature.ai.update(1);
     assert(!creature.ai.castingNow && casts.length == 0 && creature.values.mana == 80);
 
     assert(creature.ai.castSpell(spell, playerGuid, 0));
-    creature.ai.update(from, castMs);
+    creature.ai.update(castMs);
     assert(casts.length == 1 && creature.values.mana == 80 - cost);
     owner.remoteSpells.areaDamageArrived(1, casts[0]);
     owner.remoteSpells.areaDamageArrived(1, casts[0]);
@@ -1473,7 +1473,7 @@ unittest
     assert(opcodesOf(client.read()).count(Opcode.SMSG_SPELL_GO) == 1);
 
     assert(creature.ai.castSpell(spell, playerGuid, 0));
-    creature.ai.update(from, castMs);
+    creature.ai.update(castMs);
     assert(casts.length == 2);
     victim.state.movement.position.x += 30;
     owner.remoteSpells.areaDamageArrived(1, casts[1]);
@@ -1577,7 +1577,7 @@ unittest
         victim.state.chances.shieldBlock = 100;
         victim.state.damageMods.threat[holySchool] = 0.5f;
         to.random.seed(20_261_121);
-        creature.ai.update(from, 2000);
+        creature.ai.update(2000);
         const sent = throughWire(requests[$ - 1]);
         const replyCount = replies.length;
         client.read();
@@ -1611,7 +1611,7 @@ unittest
 
     victim.state.values.addFlags!UNIT_FIELD_FLAGS(UnitFlags.taxiFlight);
     victim.flushPlayerChanges();
-    creature.ai.update(from, 50);
+    creature.ai.update(50);
     assert(!creature.ai.inCombat);
     from.takeInterest(added, removed);
     assert(removed.canFind(targetCell), "evading releases the fight's interest");

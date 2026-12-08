@@ -58,7 +58,7 @@ unittest
     void hit(uint percent)
     {
         const damage = max * percent / 100;
-        smite.ai.attackedBy(hero.session.character.unit, map);
+        smite.ai.attackedBy(hero.session.character.unit);
         smite.ai.damageTaken(hero.session.character.unit, damage);
         smite.values.setHealth(smite.values.health - damage);
     }
@@ -67,11 +67,11 @@ unittest
     assert(smite.ai.inCombat && smite.values.getByte!UNIT_FIELD_BYTES_1(0) == 0);
     hit(10); // -> 60%: past two thirds: he stomps, and goes to his chest (none here: he kneels where he is) to rearm
     assert(smite.values.getByte!UNIT_FIELD_BYTES_1(0) == 0, "not before his stomp is done");
-    smite.ai.update(map, 2600);
+    smite.ai.update(2600);
     assert(smite.values.getByte!UNIT_FIELD_BYTES_1(0) == 8, "kneeling");
-    smite.ai.update(map, 1000);
+    smite.ai.update(1000);
     assert(smite.values.getByte!UNIT_FIELD_BYTES_1(0) == 8, "not yet");
-    smite.ai.update(map, 2100);
+    smite.ai.update(2100);
     const axe = context.worldData.items[MrSmite.axe].displayId;
     assert(smite.values.getByte!UNIT_FIELD_BYTES_1(0) == 0, "up again");
     assert(smite.values.get!UNIT_VIRTUAL_ITEM_SLOT_DISPLAY(0) == axe && smite.values.get!UNIT_VIRTUAL_ITEM_SLOT_DISPLAY(1) == axe);
@@ -99,12 +99,12 @@ unittest
     // Past one third there: his last change, the hammer (from phase two, so not the axes again).
     const movedMax = moved.values.maxHealth;
     moved.values.setHealth(movedMax * 40 / 100);
-    moved.ai.update(there, 1100); // back in the fight with his axes
+    moved.ai.update(1100); // back in the fight with his axes
     moved.ai.damageTaken(hero.session.character.unit, movedMax * 10 / 100);
     moved.values.setHealth(movedMax * 30 / 100);
-    moved.ai.update(there, 2600);
+    moved.ai.update(2600);
     assert(moved.values.getByte!UNIT_FIELD_BYTES_1(0) == 8, "the phase came along: the next change");
-    moved.ai.update(there, 3100);
+    moved.ai.update(3100);
     assert(moved.values.get!UNIT_VIRTUAL_ITEM_SLOT_DISPLAY(0) == elsewhere.worldData.items[MrSmite.hammer].displayId);
     assert(moved.values.get!UNIT_VIRTUAL_ITEM_SLOT_DISPLAY(1) == 0, "one two-handed hammer");
 
@@ -854,7 +854,6 @@ unittest
     source.worldData.spells.byId[procAura] = defend;
     auto victimProc = makeAura(source.worldData.spells.spell(procAura), drained.guid, 20, -1, Yes.positive, [0, 0, 0]);
     drained.receiveAura(victimProc, map, isNew);
-    drained.ai.bind(map);
     const casterCell = cellKeyAt(moved.state.position.x, moved.state.position.y);
     destination.cluster.sendAreaDamage = (ushort node, const ref AreaDamage hit) {
         assert(node == 1 && hit.channelled && hit.target == drained.guid);
@@ -911,7 +910,7 @@ unittest
     auto map = context.map(mapEasternKingdoms);
     auto boss = context.creatureFactory.make(&spawn);
     map.addObject(boss);
-    boss.ai.attackedBy(hero.session.character.unit, map);
+    boss.ai.attackedBy(hero.session.character.unit);
     boss.ai.damageTaken(hero.session.character.unit, 50);
     const guid = hero.session.state.guid;
     assert(boss.ai.threatOf(guid) > 0);
@@ -1427,7 +1426,7 @@ unittest
     auto theGate = cast(GameObject) map.findObject(makeDoorGuid(gateKirtonos, 90500));
     auto boss = cast(Creature) map.findObject(makeCreatureGuid(kirtonos, 90501));
     assert(theGate !is null && boss !is null);
-    boss.ai.attackedBy(hero.session.character.unit, map);
+    boss.ai.attackedBy(hero.session.character.unit);
     assert(boss.ai.inCombat && theGate.goState == 1, "the fight shuts the gate");
     // The fight given up (as `enterEvadeMode` tells it).
     import dmangos.scripting.api : EntityRef;

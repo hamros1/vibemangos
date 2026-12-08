@@ -98,7 +98,7 @@ mixin template ValleyAssaults()
         import dmangos.world.objects.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
         auto map = handler.currentMap;
         beast.ai.petStopAttack(map);
-        beast.ai.dropThreat(map);
+        beast.ai.dropThreat();
         beast.ai.hostSetFaction(handler.state.values.factionTemplate);
         beast.ai.hostReactState(Reaction.passive);
         capturedMount[handler.state.guid] = beast.guid;

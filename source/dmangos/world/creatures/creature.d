@@ -606,9 +606,10 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     int positionTimer;              /// milliseconds until the position follows the walk
     MovementGenerator generator;      /// how it moves on its own; idle unless set before its first tick
     private bool motionStarted;
-    private Map map_; // the map that holds it (`Map.hold`), null while none does
+    private Map map_; // the map that holds it (`Map.hold`), or last held it
 
-    /// The map that holds it now; null before a map takes it in and after it leaves.
+    /// The map that holds it now, or the one it left last (what it was doing as it left, a cast that killed it,
+    /// finishes there); null before any map takes it in.
     @property Map map()
     {
         return map_;
@@ -618,13 +619,6 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     package(dmangos.world) void heldBy(Map held)
     {
         map_ = held;
-    }
-
-    /// `Map`'s: map `released` let it go (a map that does not hold it any more changes nothing).
-    package(dmangos.world) void releasedBy(Map released)
-    {
-        if (map_ is released)
-            map_ = null;
     }
 
     /**
@@ -1636,7 +1630,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         values.set!UNIT_FIELD_TARGET(0UL);
         values.removeFlags!UNIT_FIELD_FLAGS(UnitFlags.inCombat);
         if (ai !is null)
-            ai.died(cast(Map) world);
+            ai.died();
     }
 
     private uint corpseLifetime() const
@@ -1732,8 +1726,8 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
             return;
         }
         if (ai !is null)
-            if (auto combat = cast(Map) world)
-                ai.update(combat, diff);
+            if (cast(Map) world !is null) // a map ticks it (a test's motion world does not fight)
+                ai.update(diff);
         followSpline(this, diff);
         generator.update(this, world, diff);
     }
