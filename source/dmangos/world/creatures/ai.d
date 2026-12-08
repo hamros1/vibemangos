@@ -129,7 +129,7 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
     mixin CreatureProcs;
     import dmangos.world.creatures.threatdisplay : ThreatDisplay;
 
-    mixin ThreatDisplay;
+    ThreatDisplay threatDisplay; // 3.3.5a's threat meter
 
     private
     {
@@ -170,6 +170,7 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
     this(Creature me)
     {
         this.me = me;
+        threatDisplay = new ThreatDisplay(me);
         react = defaultReaction;
         meleeEnabled = !(me.template_.staticFlags1 & staticFlagNoMeleeFlee); // `CreatureAI::CreatureAI`
     }
@@ -402,7 +403,7 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
             notifyRemoved(guid);
         threat = null;
         remoteThreat = null;
-        showThreat();
+        threatDisplay.show(threat, victim);
         // Its swing stops, as everyone watching is told (CMaNGOS's `CombatStop` for the dead).
         if (meleeAttacking && map !is null)
             map.sendToObservers(me.guid, attackStopPacket(me.guid, victim, Yes.dead));
@@ -765,7 +766,7 @@ private:
             notifyRemoved(guid);
         threat = null;
         remoteThreat = null;
-        showThreat();
+        threatDisplay.show(threat, victim);
     }
 
     void notifyRemoved(ulong guid)
@@ -1009,7 +1010,7 @@ private:
         if (combatTick < combatManagerTick)
             return;
         combatTick -= combatManagerTick;
-        showThreat();
+        threatDisplay.show(threat, victim);
         // The pursuit time is not looked at in dungeons (CMaNGOS: "disabled in instances").
         if (combatTimer == 0 && victim && !inDungeon)
             if (auto target = combatTarget(victim))
@@ -1701,7 +1702,7 @@ private:
             notifyRemoved(guid);
         threat = null;
         remoteThreat = null;
-        showThreat();
+        threatDisplay.show(threat, victim);
         victim = 0;
         inCombat_ = false;
         unreachableTimer = 0;

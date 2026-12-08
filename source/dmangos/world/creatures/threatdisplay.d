@@ -1,6 +1,6 @@
 /**
  * 3.3.5a's threat display: what a creature's threat list holds, for the client's threat meter and the target frame's
- * threat colours, mixed into `dmangos.world.creatures.ai.CreatureAI`. Every combat manager tick (1.2 s) the
+ * threat colours (`ThreatDisplay`, a part of `dmangos.world.creatures.ai.CreatureAI`). Every combat manager tick (1.2 s) the
  * observers are told what changed since the last: each unit's threat (`SMSG_THREAT_UPDATE`, or
  * `SMSG_HIGHEST_THREAT_UPDATE` when its victim changed), those gone (`SMSG_THREAT_REMOVE`), or the list emptied
  * (`SMSG_THREAT_CLEAR`) (baaronz/decomp `CGUnit_C::UpdateThreat` and the packet handlers beside it). Threat is sent
@@ -9,13 +9,23 @@
 module dmangos.world.creatures.threatdisplay;
 
 /// See the module documentation.
-mixin template ThreatDisplay()
+final class ThreatDisplay
 {
+    import dmangos.world.creatures.creature : Creature;
+
+    private Creature me;
     private float[ulong] threatShown; // what its observers were last told
     private ulong victimShown;
 
-    /// Tells its observers what changed in its threat list (3.3.5a; nothing in the others).
-    private void showThreat()
+    ///
+    this(Creature me)
+    {
+        this.me = me;
+    }
+
+    /// Tells its observers what changed in its threat list, `threat` with `victim` its target (3.3.5a; nothing in
+    /// the others).
+    void show(const float[ulong] threat, ulong victim)
     {
         auto map = me.map;
         static if (imported!"dmangos.clientversion".isWotlk)
