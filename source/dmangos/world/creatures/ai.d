@@ -591,6 +591,8 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
         if (map !is null && me.map !is null && map !is me.map)
             warning!"step 7: creature %s acts on map %s/%s but map %s/%s holds it"(me.guid, map.id, map.instanceId,
                 me.map.id, me.map.instanceId);
+        if (map !is null && me.map is null)
+            warning!"step 7b: creature %s acts on map %s/%s, held by none"(me.guid, map.id, map.instanceId);
         world_ = map;
     }
 
