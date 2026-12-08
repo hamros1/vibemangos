@@ -248,7 +248,7 @@ unittest
     {
         assert(firewalker.ai.castSpell(blossom, firewalker.guid, castTriggered));
         foreach (pulse; 0 .. 6)
-            firewalker.updateAuras(map, 1000);
+            firewalker.updateAuras(1000);
     }
     assert(tankUnit.health < 100_000 && raiderUnit.health < 100_000, "Fire Blossom pulses beyond the tank");
 }
@@ -269,7 +269,7 @@ unittest
     assert(!baron.ai.inCombat && !player.melee.inCombat);
     const health = player.unit.health;
     foreach (_; 0 .. 3)
-        baron.updateAuras(map, 2000);
+        baron.updateAuras(2000);
     assert(player.unit.health < health, "Unholy Aura damages nearby players");
     assert(!baron.ai.inCombat && !player.melee.inCombat, "the aura alone does not start combat");
 }
@@ -327,7 +327,7 @@ unittest
     assert(invoker.values.get!UNIT_CHANNEL_SPELL == channel && invoker.values.get!UNIT_FIELD_CHANNEL_OBJECT == target.combatGuid);
     invoker.tick(map, 1000);
     assert(pulses(missile, target.combatGuid) == 1);
-    invoker.ai.taunt(decoy, map);
+    invoker.ai.taunt(decoy);
     assert(invoker.values.get!UNIT_FIELD_CHANNEL_OBJECT == target.combatGuid);
     invoker.tick(map, 1000);
     assert(pulses(missile, target.combatGuid) == 1);
@@ -890,7 +890,7 @@ unittest
     assert(visual !is null && visual.duration == namedVisualLifetimeMs && applications == 1);
     foreach (_; 0 .. 4)
     {
-        shard.updateAuras(to, 1_000);
+        shard.updateAuras(1_000);
         cultist.ai.update(1_000);
         assert(shard.auras.find(buttress, cultist.guid) is visual && visual.duration == namedVisualLifetimeMs);
     }
@@ -900,7 +900,7 @@ unittest
 
     assert(cultist.ai.scriptCast(buttress, cultist.guid, castTriggered));
     assert(shard.auras.find(buttress, cultist.guid) !is null);
-    shard.updateAuras(to, namedVisualLifetimeMs + 1); // the caster's worker stopped renewing
+    shard.updateAuras(namedVisualLifetimeMs + 1); // the caster's worker stopped renewing
     assert(shard.auras.find(buttress, cultist.guid) is null);
 }
 
@@ -1606,7 +1606,7 @@ unittest
         }
         else
             assert(period > 0 && aura.amount[0] > 0);
-        target.updateAuras(to, beforeHandoff);
+        target.updateAuras(beforeHandoff);
         caster.ai.update(beforeHandoff);
         const remaining = aura.duration;
 
@@ -1654,9 +1654,9 @@ unittest
         assert(migrated.auras.find(expectedSpell, caster.guid) is movedAura && movedAura.duration == remaining);
         if (period > 0)
         {
-            migrated.updateAuras(destination, period - beforeHandoff - 1);
+            migrated.updateAuras(period - beforeHandoff - 1);
             assert(migrated.values.health == 3000, "the next tick waits for its original deadline");
-            migrated.updateAuras(destination, 1);
+            migrated.updateAuras(1);
             assert(migrated.values.health == 3000 + movedAura.amount[0]);
         }
         if (expectedSpell == supercharge)
@@ -1668,7 +1668,7 @@ unittest
             movedCaster.ai.update(remaining / 2);
             assert(movedCaster.ai.castingNow);
             movedCaster.ai.update(remaining - remaining / 2);
-            migrated.updateAuras(destination, remaining);
+            migrated.updateAuras(remaining);
             assert(interruptions == 0);
         }
         else
@@ -1681,7 +1681,7 @@ unittest
         if (expectedSpell == supercharge)
             assert(abs(migrated.values.get!OBJECT_FIELD_SCALE_X * 1.25f - scale) < 0.001f);
         const health = migrated.values.health;
-        migrated.updateAuras(destination, 4000);
+        migrated.updateAuras(4000);
         assert(migrated.values.health == health, "interruption stops future healing");
     }
 }
@@ -1748,11 +1748,11 @@ unittest
         assert(aura !is null && aura.channelToken && aura.duration == 20_000);
 
         hero.session.update(19_999.msecs);
-        boss.updateAuras(to, 19_999);
+        boss.updateAuras(19_999);
         assert(player.values.get!UNIT_CHANNEL_SPELL == boon && aura.duration == 1);
         if (!cancelled)
         {
-            boss.updateAuras(to, 1);
+            boss.updateAuras(1);
             assert(!boss.auras.find(boon, player.guid), "the aura expires on the target's own clock");
         }
         assert(owner.context.runningScripts == 0, "the target's timer cannot start the relay");
@@ -1792,7 +1792,7 @@ unittest
             stop.put(boon);
             hero.write(Opcode.CMSG_CANCEL_CHANNELLING, stop.data);
             hero.session.update(100.msecs);
-            moved.updateAuras(destination, 100);
+            moved.updateAuras(100);
             source.context.update(source.now);
             assert(!completions && !moved.auras.find(boon, player.guid) && !successor.context.runningScripts);
             assert(moved.values.factionTemplate == oldFaction);
@@ -2108,7 +2108,7 @@ unittest
         }
 
         client.session.update(17_999.msecs);
-        creature.updateAuras(to, 17_999);
+        creature.updateAuras(17_999);
         assert(!crystals() && aura.duration == 1);
         if (interrupt)
         {
@@ -2116,13 +2116,13 @@ unittest
             stop.put(prison);
             client.write(Opcode.CMSG_CANCEL_CHANNELLING, stop.data);
             client.session.update(100.msecs);
-            creature.updateAuras(to, 100);
+            creature.updateAuras(100);
             source.context.update(source.now);
             assert(!completion.sequence && !crystals() && creature.alive && !creature.auras.find(prison, caster));
             continue;
         }
 
-        creature.updateAuras(to, 1);
+        creature.updateAuras(1);
         client.session.update(1.msecs);
         source.now += 499.msecs;
         source.context.update(source.now);

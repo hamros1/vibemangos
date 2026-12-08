@@ -64,7 +64,7 @@ bool admitGroundDamage(UnitRef target, const(SpellInfo)* spell, ulong caster, ui
     if (target.kind == UnitKind.player)
         return target.session.auras.add(marker);
     bool added;
-    return target.creature.receiveAura(marker, target.map, added) !is null;
+    return target.creature.receiveAura(marker, added) !is null;
 }
 
 /// A remote ground aura is renewed without adding stacks or rerunning application effects.
@@ -91,7 +91,7 @@ bool refreshGroundAura(UnitRef victim, const(SpellInfo)* spell, size_t effect, u
     else
     {
         bool added;
-        victim.creature.receiveAura(aura, victim.map, added);
+        victim.creature.receiveAura(aura, added);
         victim.map.flushObjectChanges(victim.creature);
         return added;
     }
@@ -384,7 +384,7 @@ void updatePersistentAreas(ref Caster caster, ref PersistentArea[] areas, int di
                     break;
                 case UnitKind.creature:
                     bool isNew;
-                    unit.creature.receiveAura(aura, map, isNew);
+                    unit.creature.receiveAura(aura, isNew);
                     map.flushObjectChanges(unit.creature);
                     if (isNew) // an attack: it fights back
                     {
@@ -434,7 +434,7 @@ private void loseAreaAura(ref Caster caster, ulong guid, const(SpellInfo)* spell
     case UnitKind.creature:
         if (auto aura = unit.creature.auras.find(spell.id, caster.guid))
         {
-            unit.creature.loseAura(aura, caster.map);
+            unit.creature.loseAura(aura);
             caster.map.flushCreature(unit.creature);
         }
         return;

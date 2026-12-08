@@ -496,7 +496,7 @@ final class ClassRules
         case UnitKind.player:
             return unit.session.auras.removeAura(aura);
         case UnitKind.creature:
-            unit.creature.loseAura(aura, me.map);
+            unit.creature.loseAura(aura);
             me.map.flushObjectChanges(unit.creature);
             return;
         }

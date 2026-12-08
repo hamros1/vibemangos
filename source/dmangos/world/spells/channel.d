@@ -205,7 +205,7 @@ package(dmangos.world):
                     if (auto aura = creature.auras.find(ended.id))
                         if (aura.caster == me.state.guid)
                         {
-                            creature.loseAura(aura, me.map);
+                            creature.loseAura(aura);
                             me.map.flushCreature(creature);
                         }
         if (cancelled)
@@ -217,7 +217,7 @@ package(dmangos.world):
                 if (auto aura = creature.auras.find(ended.id, me.state.guid))
                     if (!channelToken || aura.channelToken == channelToken)
                     {
-                        creature.loseAura(aura, me.map);
+                        creature.loseAura(aura);
                         me.map.flushCreature(creature);
                     }
             }

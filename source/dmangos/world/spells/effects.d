@@ -855,7 +855,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         if (victim !is null && victim.alive && !victim.petOwner && victim.ai !is null
             && victim.ai.currentVictim != caster.guid)
         {
-            victim.ai.taunt(caster.unit, map);
+            victim.ai.taunt(caster.unit);
             logExecute(caster, spell, i, executeTarget(target));
         }
         break;

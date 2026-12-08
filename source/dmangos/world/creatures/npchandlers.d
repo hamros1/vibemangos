@@ -269,7 +269,7 @@ package(dmangos.world):
         {
             import dmangos.scripting.api : EntityRef, GossipHello;
 
-            if (scripted.ai.raiseFrom(me.map, GossipHello(EntityRef(me.state.guid))))
+            if (scripted.ai.raiseFrom(GossipHello(EntityRef(me.state.guid))))
                 return;
         }
         prepareGossipMenu(creature, creature.gossipMenu);
@@ -322,11 +322,11 @@ package(dmangos.world):
                 if (scriptGossipShown)
                 {
                     if (request.option < scriptGossipActions.length)
-                        scripted.ai.raiseFrom(me.map, GossipSelect(EntityRef(me.state.guid), 0, request.option,
+                        scripted.ai.raiseFrom(GossipSelect(EntityRef(me.state.guid), 0, request.option,
                             scriptGossipActions[request.option]));
                     return;
                 }
-                if (scripted.ai.raiseFrom(me.map, GossipSelect(EntityRef(me.state.guid), gossipMenuId, request.option)))
+                if (scripted.ai.raiseFrom(GossipSelect(EntityRef(me.state.guid), gossipMenuId, request.option)))
                     return;
             }
             onGossipSelect(creature, request.option);

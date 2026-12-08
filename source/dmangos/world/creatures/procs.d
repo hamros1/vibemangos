@@ -82,7 +82,7 @@ mixin template CreatureProcs()
         }
         foreach (aura; spent)
             if (me.auras.list.canFind!(a => a is aura))
-                me.loseAura(aura, world_);
+                me.loseAura(aura);
         foreach (c; casts)
             if (me.alive)
             {

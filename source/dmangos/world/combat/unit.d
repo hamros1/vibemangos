@@ -297,7 +297,7 @@ struct UnitRef
         case UnitKind.creature:
             if (creature.ai is null)
                 return;
-            auto caster = creature.ai.spellCaster(map);
+            auto caster = creature.ai.spellCaster();
             periodicTick(caster, target, aura, effect);
             return;
         }
@@ -333,7 +333,7 @@ struct UnitRef
         case UnitKind.creature:
             if (auto aura = creature.auras.find(spell))
             {
-                creature.loseAura(aura, map);
+                creature.loseAura(aura);
                 map.flushObjectChanges(creature);
             }
             return;
@@ -413,7 +413,7 @@ struct UnitRef
             if (kind == UnitKind.player)
                 session.auras.removeAura(aura);
             else
-                creature.loseAura(aura, map);
+                creature.loseAura(aura);
         if (absorbed && kind == UnitKind.creature)
             map.flushObjectChanges(creature);
         return absorbed;
@@ -711,7 +711,7 @@ private void creatureDamaged(UnitRef attacker, UnitRef victim, uint damage, cons
     if (damage == 0)
         return;
     foreach (aura; brokenByDamage(creature.auras, blow, map.random))
-        creature.loseAura(aura, map);
+        creature.loseAura(aura);
     // A blow of its school uses a charge of what adds to the damage it takes (Hemorrhage: "30 charges"); what any
     // damage ends ends (`AuraInterruptFlags` damage: Wyvern Sting's "Any damage will cancel the effect", Sap).
     {
@@ -720,14 +720,14 @@ private void creatureDamaged(UnitRef attacker, UnitRef victim, uint damage, cons
 
         foreach (aura; creature.auras.interruptedBy(AuraInterrupt.damage))
             if (creature.auras.list.canFind!(a => a is aura))
-                creature.loseAura(aura, map);
+                creature.loseAura(aura);
         static if (isTbc) // a player's Seed of Corruption, its damage counted
             foreach (aura; creature.auras.list.dup)
                 if (seedBurstOf(aura.spell.id))
                     if (auto by = map.unit(aura.caster))
                         if (by.kind == UnitKind.player && (aura.amount[1] -= damage) <= 0)
                         {
-                            creature.loseAura(aura, map);
+                            creature.loseAura(aura);
                             by.session.classRules.seedBurst(UnitRef.of(creature, map), aura.spell.id, died: false);
                         }
         foreach (aura; creature.auras.list.dup)
@@ -739,7 +739,7 @@ private void creatureDamaged(UnitRef attacker, UnitRef victim, uint damage, cons
                 counts |= (aura.effects & (1 << i)) && aura.type(i) == AuraType.modDamageTaken
                     && (aura.misc(i) & (1 << blow.school));
             if (counts && --aura.charges == 0)
-                creature.loseAura(aura, map);
+                creature.loseAura(aura);
         }
     }
     auto credited = creditedPlayer(attacker);

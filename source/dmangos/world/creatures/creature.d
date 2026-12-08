@@ -667,7 +667,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     immutable(uint)[] addonAuras;
     private bool addonAurasDue;
 
-    private void castAddonAuras(Map map)
+    private void castAddonAuras()
     {
         addonAurasDue = false;
         if (ai !is null)
@@ -1133,14 +1133,14 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
      * may not stay beside it goes, and it shows what it does to its look. Returns the aura it has now (the one it had,
      * one stack more: `isNew` false).
      */
-    Aura receiveAura(Aura aura, Map map, out bool isNew, uint presetStacks = 0)
+    Aura receiveAura(Aura aura, out bool isNew, uint presetStacks = 0)
     {
         if (auto displaced = auras.displacedBy(aura, values)) // another's that may not stay
-            loseAura(displaced, map);
+            loseAura(displaced);
         auto applied = auras.apply(aura, values, isNew, presetStacks);
         static if (isWotlk)
             if (isNew && applied.has(AuraType.mirrorImage))
-                mirrorCaster(applied, map);
+                mirrorCaster(applied);
         if (isNew && (applied.has(AuraType.transform) || applied.has(AuraType.mirrorImage)))
             refreshLook();
         refreshAuraStats(); // its armor, resistances and attack power at once (Sunder Armor's next blow)
@@ -1197,7 +1197,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
          * `SPELL_AURA_CLONE_CASTER` (247) on it: it wears its caster's model (in the aura's amount, as a transform's),
          * and `UNIT_FLAG2_MIRROR_IMAGE` (0x10) has the client ask for the rest (`CGUnit_C::RequestMirrorImageData`).
          */
-        private void mirrorCaster(Aura aura, Map map)
+        private void mirrorCaster(Aura aura)
         {
             import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS_2;
 
@@ -1215,7 +1215,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
 
     /// Its aura goes (it ran out, `expired`, was dispelled or cancelled, or a script took it away): its script, and
     /// its spell's, hear of it.
-    void loseAura(Aura aura, Map map, bool expired = false)
+    void loseAura(Aura aura, bool expired = false)
     {
         import dmangos.scripting.api : AuraEnded, EntityRef;
 
@@ -1230,20 +1230,18 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         ai.auraLost(aura.caster, aura.spell.id);
         foreach (i; 0 .. 3)
             if (aura.effects & (1 << i))
-                ai.spellScriptEvent(aura.spell, AuraEnded(EntityRef(aura.caster), EntityRef(guid), cast(ubyte) i, expired),
-                    map);
+                ai.spellScriptEvent(aura.spell, AuraEnded(EntityRef(aura.caster), EntityRef(guid), cast(ubyte) i, expired));
     }
 
     /// An aura can expire before the caster's completion reaches this creature's owner.
-    package(dmangos.world) bool consumeChannelCompletion(uint spell, ulong caster, ulong token, size_t effect, uint now,
-        Map map)
+    package(dmangos.world) bool consumeChannelCompletion(uint spell, ulong caster, ulong token, size_t effect, uint now)
     {
         import std.algorithm.mutation : remove;
 
         if (auto aura = auras.find(spell, caster))
             if (aura.channelToken == token && !aura.detachedChannel && (aura.effects & (1u << effect)))
             {
-                loseAura(aura, map, expired: true);
+                loseAura(aura, expired: true);
                 map.flushCreature(this);
                 return true;
             }
@@ -1257,7 +1255,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     }
 
     /// Its auras' time passes: their casters do what their ticks do; those that ended go.
-    void updateAuras(Map map, int diff)
+    void updateAuras(int diff)
     {
         import std.algorithm.mutation : remove;
         import std.algorithm.searching : canFind;
@@ -1279,7 +1277,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
                 && namedCreatureChannelEffect(*tick.aura.spell) != noEffect
                 && !channelAuraActive(map.unitOf(this), tick.aura, true))
                 continue;
-            selfTick(map, tick.aura, tick.effect); // what heals or gives it power, whoever cast it
+            selfTick(tick.aura, tick.effect); // what heals or gives it power, whoever cast it
             if (auto caster = map.unit(tick.aura.caster)) // (and its caster's rules: Improved Mend Pet)
                 caster.auraTick(this, tick.aura, tick.effect);
             else if (isPlayerGuid(tick.aura.caster)
@@ -1300,14 +1298,14 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
             const effect = aura.channelToken && !aura.detachedChannel
                 ? namedChannelTriggerEffect(*aura.spell) : noEffect;
             if (alive && ai !is null && effect != noEffect && (aura.effects & (1u << effect)))
-                if (auto context = ai.spellCaster(map).lore)
+                if (auto context = ai.spellCaster().lore)
                 {
                     const now = context.fleet.transportNow();
                     expiredChannels = expiredChannels.remove!(result => cast(int)(result.deadline - now) <= 0);
                     const grace = aura.spell.id == crystalPrison ? 6_000 : 5_000;
                     expiredChannels ~= ExpiredChannel(aura.spell.id, now + grace, aura.caster, aura.channelToken);
                 }
-            loseAura(aura, map, expired: true);
+            loseAura(aura, expired: true);
         }
         if (expired.length)
             map.flushCreature(this);
@@ -1319,7 +1317,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
      * `OBS_MOD_HEALTH` and `OBS_MOD_MANA` that share of its maximum, `PERIODIC_ENERGIZE` its amount of its power;
      * shown in the combat log (`SMSG_PERIODICAURALOG`). Damage is its caster's doing (`UnitRef.auraTick`).
      */
-    private void selfTick(Map map, Aura aura, size_t i)
+    private void selfTick(Aura aura, size_t i)
     {
         import dmangos.bytes : ByteWriter;
         import dmangos.world.session.opcodes : Opcode;
@@ -1687,7 +1685,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         }
         if (addonAurasDue && alive)
             if (auto combat = cast(Map) world)
-                castAddonAuras(combat);
+                castAddonAuras();
         if (!alive)
         {
             // A corpse: rolls on its loot end; when its time is up it goes.
@@ -1701,7 +1699,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         }
         if (auras.list.length)
             if (auto combat = cast(Map) world)
-                updateAuras(combat, diff);
+                updateAuras(diff);
         if (!alive)
             return;
         enum uint crowdControlFlags = UnitFlags.stunned | UnitFlags.fleeing | UnitFlags.confused | UnitFlags.silenced

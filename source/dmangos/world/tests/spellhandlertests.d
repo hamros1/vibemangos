@@ -737,8 +737,7 @@ unittest
     owner.cluster.killShareElsewhere = (ushort node, const ref KillShare share) { assert(node == 1); shares ~= share; };
     caster.session.character.auras.add(makeAura(echo in origin.worldData.spells.byId, 7, 20, -1, Yes.positive, [0, 0, 0]));
     bool added;
-    mob.receiveAura(makeAura(retaliation in owner.worldData.spells.byId, mob.guid, 20, -1, Yes.positive, [0, 0, 0]),
-        owner.map(0), added);
+    mob.receiveAura(makeAura(retaliation in owner.worldData.spells.byId, mob.guid, 20, -1, Yes.positive, [0, 0, 0]), added);
     ByteWriter attack;
     attack.put(blast);
     attack.put(cast(ushort) TargetFlags.unit);
@@ -3027,7 +3026,7 @@ unittest
     assert(keeper.values.factionTemplate == session.state.values.factionTemplate);
     assert(opcodesOf(warlock.read()).canFind(Opcode.SMSG_PET_SPELLS), "its pet bar");
 
-    keeper.loseAura(keeper.auras.find(1098), map);
+    keeper.loseAura(keeper.auras.find(1098));
     assert(session.pets.charmed is null && keeper.petOwner == 0 && keeper.petData is null, "its own again");
     assert(keeper.values.factionTemplate == ownFaction);
 }

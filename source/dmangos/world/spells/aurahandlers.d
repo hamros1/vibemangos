@@ -584,7 +584,7 @@ package(dmangos.world):
             if (auto caster = me.map.creatureAt(applied.caster))
                 if (caster.ai !is null)
                     caster.ai.spellScriptEvent(applied.spell, AuraStacked(EntityRef(caster.guid),
-                        EntityRef(me.state.guid), applied.stacks), me.map);
+                        EntityRef(me.state.guid), applied.stacks));
         }
         return true;
     }
@@ -2205,9 +2205,9 @@ unittest
     assert(aura !is null && aura.heartbeatChance > 0, "the chance to miss it, kept");
     aura.duration = 8000;
     aura.setHeartbeatResist(100, 8000); // certain, to see it break
-    keeper.updateAuras(context.map(0), 3000);
+    keeper.updateAuras(3000);
     assert(keeper.auras.find(roots) !is null);
-    keeper.updateAuras(context.map(0), 1500);
+    keeper.updateAuras(1500);
     assert(keeper.auras.find(roots) is null, "broken at the heartbeat");
 }
 

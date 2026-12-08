@@ -1329,7 +1329,7 @@ unittest
     assert(full.damage == 0 && full.absorbed > 0 && sweep.charges == 5, "a fully absorbed Heroic Strike spends no charge");
     assert(first.values.health == originalHealth && second.values.health == otherHealth);
 
-    first.loseAura(first.auras.find(shield), map);
+    first.loseAura(first.auras.find(shield));
     giveShield(10);
     auto partial = landedHeroicStrike();
     assert(partial.absorbed == 10 && partial.damage > 0 && sweep.charges == 4, "a partly absorbed strike spends one charge");

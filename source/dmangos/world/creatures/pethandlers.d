@@ -1361,7 +1361,7 @@ final class Pets
         // Its aura goes with the charm, whichever ended first.
         if (auto aura = creature.auras.find(charmSpell))
             if (aura.caster == me.state.guid)
-                creature.loseAura(aura, me.map);
+                creature.loseAura(aura);
     }
 
     /// Release control while both the player and the native creature are still here.
@@ -1767,7 +1767,7 @@ final class Pets
         auto aura = makeAura(me.spells.channel.spell, me.state.guid, me.state.level, pet.maxDuration, Yes.positive, pet.amount);
         aura.duration = pet.remaining;
         bool added;
-        if (pet_.receiveAura(aura, me.map, added) !is null)
+        if (pet_.receiveAura(aura, added) !is null)
             takeCharm(pet_, me.spells.channel.spell, possess: true);
         else
             me.spells.channel.end(Yes.cancelled);

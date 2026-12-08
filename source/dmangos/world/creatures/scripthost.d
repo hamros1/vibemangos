@@ -210,7 +210,7 @@ mixin template CreatureScripting()
 
     /// Raises `event` from outside its own moments (a player's gossip, a quest): its world as given.
     /// Whether the script consumed it (`CreatureContext.consume`).
-    bool raiseFrom(E)(Map map, const E event)
+    bool raiseFrom(E)(const E event)
     {
         if (!behaviour)
             return false;
@@ -477,12 +477,12 @@ mixin template CreatureScripting()
     }
 
     /// Spell scripts of items, quests and the world: `event` (an aura's) reaches `spell`'s script, if it has one,
-    /// with this creature its host, acting on `map`.
-    package(dmangos.world) void spellScriptEvent(E)(const(SpellInfo)* spell, const auto ref E event, Map map)
+    /// with this creature its host, acting on its map.
+    package(dmangos.world) void spellScriptEvent(E)(const(SpellInfo)* spell, const auto ref E event)
     {
         import dmangos.scripting.api : SpellContext;
 
-        if (lore is null || map is null)
+        if (lore is null || me.map is null)
             return;
         auto handle = lore.spellScript(spell.id);
         if (!handle)

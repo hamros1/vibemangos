@@ -183,7 +183,7 @@ final class PhysicalClasses
         {
             foreach (aura; creature.auras.list.dup)
                 if (aura.spell.id == staminaReduced && aura.caster == me.state.guid)
-                    creature.loseAura(aura, target.map);
+                    creature.loseAura(aura);
         }
         else if (auto session = target.session) // on a player as on a creature (audit 2026-12-01)
             foreach (aura; session.state.auras.list.dup)

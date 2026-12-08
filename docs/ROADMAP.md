@@ -93,8 +93,9 @@
   7. **A creature knows its map:** 115 functions take `Map world`, and callers must `ai.bind(map)` first. Chaos gate.
      *Mostly done (2026-12-08):* `Creature.map` is the map that holds it or last held it (set by `Map.hold`, migration,
      restore, and a script acting on a creature loading with its cell). `CreatureAI`'s 38 functions take no map, and
-     `ai.bind` is gone, and so are the map parameters of its mixed-in parts (casting, petai, scripthost, senses: 38
-     more). Left: three templates and `spellCaster`'s optional map in those parts, and `Creature`'s aura functions.
+     `ai.bind` is gone, and so are the map parameters of its mixed-in parts (casting, petai, scripthost, senses) and
+     of `Creature`'s aura functions. *Done (2026-12-08).* A `Map` parameter left in creatures/ is the world a
+     function acts on (db scripts, lore, deaths), not a creature's own.
 
 ## Clustering
 

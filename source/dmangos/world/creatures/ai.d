@@ -321,7 +321,6 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
     /// Hit (or swung at) by `attacker`; it fights back if it is not fighting yet.
     void attackedBy(UnitRef attacker)
     {
-        auto map = me.map;
         if (me.petOwner)
             return petAssist(attacker);
         if (!me.alive || evadingHome)
@@ -403,7 +402,7 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
             notifyRemoved(guid);
         threat = null;
         remoteThreat = null;
-        showThreat(map);
+        showThreat();
         // Its swing stops, as everyone watching is told (CMaNGOS's `CombatStop` for the dead).
         if (meleeAttacking && map !is null)
             map.sendToObservers(me.guid, attackStopPacket(me.guid, victim, Yes.dead));
@@ -643,7 +642,7 @@ private:
      * permanently" (docs/research/rules-followup.md, 4): with its target at 100 and another at 109, the taunter gets
      * 100, not 109. Its taunt aura, if any, then holds it there (`tauntedBy`). With no target, the highest threat.
      */
-    public void taunt(UnitRef who, Map map)
+    public void taunt(UnitRef who)
     {
         if (!me.alive || evadingHome || me.petOwner)
             return;
@@ -670,8 +669,9 @@ private:
      * player, which deletes its hostile references): out of the threat list, told so; with nobody left
      * it evades at its next update.
      */
-    public void forget(ulong guid, Map map)
+    public void forget(ulong guid)
     {
+        auto map = me.map;
         if ((guid in threat) is null)
             return;
         threat.remove(guid);
@@ -689,8 +689,9 @@ private:
      * Distracted (`SPELL_EFFECT_DISTRACT`: Distract): out of combat and able to react, it stops where it
      * is, faces `at`, and stands so for `ms` before it moves as it did (CMaNGOS's `MoveDistract`).
      */
-    public void distract(Position at, int ms, Map map)
+    public void distract(Position at, int ms)
     {
+        auto map = me.map;
         import dmangos.vmap.math : Vector3;
         import dmangos.world.creatures.motion : DistractMovement;
 
@@ -764,7 +765,7 @@ private:
             notifyRemoved(guid);
         threat = null;
         remoteThreat = null;
-        showThreat(me.map);
+        showThreat();
     }
 
     void notifyRemoved(ulong guid)
@@ -1008,7 +1009,7 @@ private:
         if (combatTick < combatManagerTick)
             return;
         combatTick -= combatManagerTick;
-        showThreat(me.map);
+        showThreat();
         // The pursuit time is not looked at in dungeons (CMaNGOS: "disabled in instances").
         if (combatTimer == 0 && victim && !inDungeon)
             if (auto target = combatTarget(victim))
@@ -1079,7 +1080,7 @@ private:
             }
             else if ((canSwingRemotely || guid in remoteThreat) && (victim || combatTimer > 0 || restoringThreat))
             {
-                if (auto copy = meleeReplica(map, guid))
+                if (auto copy = meleeReplica(guid))
                 {
                     auto target = UnitRef.observed(copy, cast(Map) map);
                     if (target.alive && canAttack(relating, target.combatRelations(me.client), me.client))
@@ -1138,8 +1139,9 @@ private:
             && (!relating.playerControlled || (me.meleeController && meleeEnabled)) ? map : null;
     }
 
-    private imported!"dmangos.world.cluster.replication".Replica meleeReplica(Map map, ulong guid)
+    private imported!"dmangos.world.cluster.replication".Replica meleeReplica(ulong guid)
     {
+        auto map = me.map;
         import dmangos.world.cluster.replication : Replica;
 
         if (map !is null)
@@ -1152,12 +1154,11 @@ private:
 
     package(dmangos.world) UnitRef combatTarget(ulong guid)
     {
-        auto map = me.map;
-        auto local = map.unit(guid);
+        auto local = me.map.unit(guid);
         if (local || !guid)
             return local;
         if (auto meleeMap = remoteMeleeMap())
-            if (auto copy = meleeReplica(map, guid))
+            if (auto copy = meleeReplica(guid))
                 return UnitRef.observed(copy, meleeMap);
         return UnitRef.init;
     }
@@ -1700,7 +1701,7 @@ private:
             notifyRemoved(guid);
         threat = null;
         remoteThreat = null;
-        showThreat(map);
+        showThreat();
         victim = 0;
         inCombat_ = false;
         unreachableTimer = 0;
@@ -1751,7 +1752,7 @@ private:
 
         foreach (aura; me.auras.list.dup)
             if (aura.spell !is null && removedOnEvade(*aura.spell))
-                me.loseAura(aura, me.map);
+                me.loseAura(aura);
     }
 
     /// Back home; it moves as before the fight.

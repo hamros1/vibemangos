@@ -139,7 +139,7 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
         auto aura = made(a.ms);
         transformLook(caster, aura, map);
         bool isNew;
-        auto applied = creature.receiveAura(aura, map, isNew, stacksAtRange(caster, target, spell.id));
+        auto applied = creature.receiveAura(aura, isNew, stacksAtRange(caster, target, spell.id));
         if (applied is null)
             return;
         if (p !is null)
@@ -184,7 +184,7 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
                 foreach (j; 0 .. 3)
                     if (applied.effects & (1 << j))
                         caster.ai.spellScriptEvent(spell, AuraApplied(EntityRef(caster.guid), EntityRef(creature.guid),
-                            cast(ubyte) j, a.values[j]), map);
+                            cast(ubyte) j, a.values[j]));
             }
         }
         if (hostile && creature.alive) // an enemy's aura is an attack (it fights back)
@@ -659,7 +659,7 @@ void loseAuraOf(Map map, UnitRef unit, Aura aura)
     case UnitKind.none:
         return;
     case UnitKind.creature:
-        unit.creature.loseAura(aura, map);
+        unit.creature.loseAura(aura);
         map.flushObjectChanges(unit.creature);
         return;
     case UnitKind.player:
@@ -842,7 +842,7 @@ void spellsteal(ref Caster caster, const(SpellInfo)* spell, UnitRef target, int 
             break;
         case UnitKind.creature:
             bool added;
-            caster.creature.receiveAura(copy, caster.map, added);
+            caster.creature.receiveAura(copy, added);
             caster.map.flushObjectChanges(caster.creature);
             break;
         }

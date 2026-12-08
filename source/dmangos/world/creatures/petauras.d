@@ -321,7 +321,7 @@ final class PetAuras
                 auto source = me.state.auras.find(aura.spell.id);
                 if (source is null || source.caster != me.state.guid || !alive || !near(aura.spell))
                 {
-                    pet.loseAura(aura, me.map);
+                    pet.loseAura(aura);
                     changed = true;
                 }
             }
@@ -333,7 +333,7 @@ final class PetAuras
                     {
                         if (had.caster != me.state.guid || had.amount == source.amount)
                             continue;
-                        pet.loseAura(had, me.map);
+                        pet.loseAura(had);
                     }
                     auto copy = makeAura(source.spell, me.state.guid, source.casterLevel, -1, Yes.positive, source.amount);
                     copy.effects &= areaEffects(source.spell);

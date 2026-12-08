@@ -2577,7 +2577,7 @@ unittest
     assert(st.ai.threatOf(s.hero(2).guid) == 250 && st.ai.hostVictim.guid == s.hero(2).guid,
         "the other player's existing threat still matters");
     assert(fe.ai.hostVictim.guid == s.hero(0).guid, "an uncontested tank can pick up the opposite add");
-    st.ai.taunt(s.heroUnit(1), s.map);
+    st.ai.taunt(s.heroUnit(1));
     assert(st.ai.hostVictim.guid == s.hero(1).guid && st.ai.threatOf(s.hero(1).guid) == 250,
         "the incoming tank can taunt off the backup");
 }

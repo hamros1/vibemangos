@@ -87,7 +87,7 @@ unittest
     const row = CreatureSpawn(91021, creatureTrainer, 0, origin.x, origin.y, origin.z);
     auto npc = context.creatureFactory.make(&row);
     map.addObject(npc);
-    assert(npc.ai.spellCaster(map));
+    assert(npc.ai.spellCaster());
     assert(npc.ai.castSpell(context.worldData.spells.spell(animation), npc.guid, castTriggered));
     checkAnimation();
 
@@ -388,7 +388,7 @@ unittest
     owner.remoteSpells.areaDamageArrived(1, wrongEntry);
     assert(!wrong.auras.find(ward) && results.length == 2 && results[1].miss == SpellMissInfo.evade);
 
-    assert(npcCaster.ai.spellCaster(from));
+    assert(npcCaster.ai.spellCaster());
     remote.values.setMaxHealth(100u);
     remote.values.setHealth(40u);
     assert(npcCaster.ai.castSpell(source.worldData.spells.spell(heal), npcCaster.guid, castTriggered));
@@ -601,7 +601,7 @@ unittest
     const healerSpawn = CreatureSpawn(91026, creatureInnkeeper, 0, origin.x, origin.y, origin.z);
     auto healer = source.creatureFactory.make(&healerSpawn);
     from.addObject(healer);
-    healer.ai.spellCaster(from);
+    healer.ai.spellCaster();
 
     Quest quest;
     quest.id = 55703;
@@ -629,7 +629,7 @@ unittest
         return true;
     };
     bool added;
-    target.receiveAura(makeAura(owner.worldData.spells.spell(mend), 900, 1, 3000, Yes.positive, [10, 0, 0]), to, added);
+    target.receiveAura(makeAura(owner.worldData.spells.spell(mend), 900, 1, 3000, Yes.positive, [10, 0, 0]), added);
     ByteWriter castPacket;
     castPacket.put(mend);
     SpellTargets(TargetFlags.self, 0).write(castPacket);
@@ -638,21 +638,21 @@ unittest
     assert(player.values.get!UNIT_FIELD_CHANNEL_OBJECT == target.guid, "the caster starts on its selected creature");
     assert(target.auras.find(mend, player.guid), "the selected creature's owner installs the aura");
     assert(target.auras.find(mend, player.guid).effects == 0b110);
-    target.updateAuras(to, 1000);
+    target.updateAuras(1000);
     assert(target.values.health == 30);
     ByteWriter cancel;
     cancel.put(mend);
     client.write(Opcode.CMSG_CANCEL_CHANNELLING, cancel.data);
     assert(!target.auras.find(mend, player.guid) && target.auras.find(mend, 900));
-    target.updateAuras(to, 2000);
+    target.updateAuras(2000);
     assert(target.values.health == 30 && player.questStatus[quest.id].mobCount[0] == 0);
 
     client.write(Opcode.CMSG_CAST_SPELL, castPacket.data);
-    target.updateAuras(to, 2000);
+    target.updateAuras(2000);
     client.session.update(3.seconds);
     assert(!player.values.get!UNIT_CHANNEL_SPELL);
     to.replicaCreated(1, cell, player.guid, encodePlayerState(player, 0));
-    target.updateAuras(to, 1000);
+    target.updateAuras(1000);
     assert(target.values.health == 60 && !target.auras.find(mend, player.guid));
     assert(player.questStatus[quest.id].mobCount[0] == 1, "only a confirmed channel completed naturally counts");
 
@@ -674,7 +674,7 @@ unittest
     assert(healer.ai.castSpell(source.worldData.spells.spell(mend), healer.guid, 0));
     assert(healer.values.get!UNIT_FIELD_CHANNEL_OBJECT == target.guid && target.auras.find(mend, healer.guid));
     assert(target.auras.find(mend, healer.guid).effects == 0b110);
-    target.updateAuras(to, 1000);
+    target.updateAuras(1000);
     assert(target.values.health == 70);
     healer.ai.interruptCast();
     assert(!target.auras.find(mend, healer.guid) && !healer.values.get!UNIT_CHANNEL_SPELL);
@@ -683,7 +683,7 @@ unittest
     client.write(Opcode.CMSG_CAST_SPELL, castPacket.data);
     const token = target.auras.find(mend, player.guid).channelToken;
     assert(token);
-    target.updateAuras(to, 1400);
+    target.updateAuras(1400);
     client.session.update(1400.msecs);
     assert(target.values.health == 80);
     auto successor = newCreationContext(db);
@@ -732,15 +732,15 @@ unittest
         spell: mend, map: 0, namedCreature: true, channelled: true, channelUpdate: true, channelToken: token - 1);
     successor.remoteSpells.areaDamageArrived(1, late);
     assert(migrated.auras.find(mend, player.guid), "a cancellation from an earlier cast leaves this aura in place");
-    migrated.updateAuras(destination, 599);
+    migrated.updateAuras(599);
     assert(migrated.values.health == 80, "ownership change preserves the pending tick");
-    migrated.updateAuras(destination, 1);
+    migrated.updateAuras(1);
     assert(migrated.values.health == 90 && target.values.health == 80);
     assert(to.creatureAt(target.guid) is null && applications == 0, "a rebind never applies a second aura");
     client.write(Opcode.CMSG_CANCEL_CHANNELLING, cancel.data);
     assert(interrupts == 1 && !migrated.auras.find(mend, player.guid) && !player.values.get!UNIT_CHANNEL_SPELL);
     assert(abs(migrated.values.get!OBJECT_FIELD_SCALE_X - baseScale) < 0.001f);
-    migrated.updateAuras(destination, 2000);
+    migrated.updateAuras(2000);
     assert(migrated.values.health == 90 && player.questStatus[quest.id].mobCount[0] == 1);
 
     client.write(Opcode.CMSG_CAST_SPELL, castPacket.data);
@@ -833,7 +833,7 @@ unittest
         replies ~= cast(AreaDamage) reply;
         return true;
     };
-    assert(caster.ai.spellCaster(source.map(0)));
+    assert(caster.ai.spellCaster());
     assert(caster.ai.castSpell(source.worldData.spells.spell(strike), caster.guid, castTriggered));
     assert(requests.length == 1 && requests[0].effect == 0 && requests[0].auraMs == 10_000);
     owner.remoteSpells.areaDamageArrived(1, requests[0]);
@@ -967,7 +967,7 @@ unittest
     source.updateScripts(0);
     assert(player.auras.find(buff), "the caster can still run its own steps");
 
-    assert(npc.ai.spellCaster(source.map(0)));
+    assert(npc.ai.spellCaster());
     assert(npc.ai.castSpell(source.worldData.spells.spell(scripted), npc.guid, castTriggered));
     assert(requests.length == 2 && requests[1].caster == npc.guid && requests[1].target == target.guid);
     owner.remoteSpells.areaDamageArrived(1, requests[1]);

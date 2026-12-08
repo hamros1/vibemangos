@@ -346,7 +346,7 @@ package(dmangos.world):
         foreach (guid; me.melee.threateners)
             if (auto c = cast(Creature) me.map.findObject(guid))
                 if (ofFaction(c) && c.ai !is null)
-                    c.ai.forget(me.state.guid, me.map);
+                    c.ai.forget(me.state.guid);
     }
 
     /// The player picks the faction shown on the experience bar.

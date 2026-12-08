@@ -661,9 +661,9 @@ unittest
     bool added;
     auto healAura = makeAura(oldOwner.spellInfo(heal), 7, 60, 1000, Yes.positive, [10, 0, 0]);
     healAura.periodTimer[0] = 125;
-    creature.receiveAura(healAura, oldMap, added);
+    creature.receiveAura(healAura, added);
     const normalRun = creature.speeds[MoveType.run];
-    creature.receiveAura(makeAura(oldOwner.spellInfo(slow), 8, 60, 750, No.positive, [-50, 0, 0]), oldMap, added);
+    creature.receiveAura(makeAura(oldOwner.spellInfo(slow), 8, 60, 750, No.positive, [-50, 0, 0]), added);
     creature.refreshAuraMovement(oldMap);
     assert(creature.speeds[MoveType.run] == normalRun * 0.5f);
 
@@ -692,11 +692,11 @@ unittest
     assert(restoredCreature.values.get!UNIT_FIELD_AURA(auraSlot) == heal);
     restoredCreature.refreshAuraMovement(newMap);
     assert(restoredCreature.speeds[MoveType.run] == normalRun * 0.5f, "the snare is applied only once");
-    restoredCreature.updateAuras(newMap, 124);
+    restoredCreature.updateAuras(124);
     assert(restoredCreature.values.health == 1);
-    restoredCreature.updateAuras(newMap, 1);
+    restoredCreature.updateAuras(1);
     assert(restoredCreature.values.health == 11, "the next tick heals on the destination");
-    restoredCreature.updateAuras(newMap, 875);
+    restoredCreature.updateAuras(875);
     restoredCreature.refreshAuraMovement(newMap);
     assert(restoredCreature.auras.find(heal, 7) is null && !restoredCreature.values.get!UNIT_FIELD_AURA(auraSlot));
     assert(restoredCreature.speeds[MoveType.run] == normalRun, "the snare expires on the destination");

@@ -1364,7 +1364,7 @@ final class RemoteSpells
                 victim.session.auras.removeAura(aura);
             else
             {
-                victim.creature.loseAura(aura, victim.map);
+                victim.creature.loseAura(aura);
                 victim.map.flushCreature(victim.creature);
             }
         }
@@ -1393,7 +1393,7 @@ final class RemoteSpells
             || !victim.map.inLineOfSight(from, to))
             return;
         if (!victim.creature.consumeChannelCompletion(spell.id, caster.combatGuid, token,
-                namedChannelTriggerEffect(*spell), context.fleet.transportNow(), victim.map))
+                namedChannelTriggerEffect(*spell), context.fleet.transportNow()))
             return;
         import dmangos.world.spells.damage : crystalPrisonCompletion, crystalPrisonConjure;
 
@@ -2135,7 +2135,7 @@ final class RemoteSpells
         else
         {
             bool added;
-            victim.creature.receiveAura(aura, victim.map, added);
+            victim.creature.receiveAura(aura, added);
             victim.map.flushObjectChanges(victim.creature);
         }
     }

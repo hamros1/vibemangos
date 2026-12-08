@@ -829,7 +829,7 @@ package(dmangos.world):
         {
             import dmangos.scripting.api : EntityRef, QuestAccepted;
 
-            creature.ai.raiseFrom(me.map, QuestAccepted(EntityRef(me.state.guid), id));
+            creature.ai.raiseFrom(QuestAccepted(EntityRef(me.state.guid), id));
         }
         // A game object giver's script too (the Crystalline Tear).
         else if (auto go = cast(imported!"dmangos.world.objects.gameobject".GameObject) me.map.findObject(giver.guid))
@@ -1073,7 +1073,7 @@ package(dmangos.world):
         {
             import dmangos.scripting.api : EntityRef, QuestRewarded;
 
-            creature.ai.raiseFrom(me.map, QuestRewarded(EntityRef(me.state.guid), request.id));
+            creature.ai.raiseFrom(QuestRewarded(EntityRef(me.state.guid), request.id));
         }
         else if (auto go = cast(imported!"dmangos.world.objects.gameobject".GameObject) me.map.findObject(request.guid))
         {

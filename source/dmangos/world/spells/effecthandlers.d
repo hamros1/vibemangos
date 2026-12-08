@@ -227,7 +227,7 @@ final class SpellEffects
         me.melee.stop(No.clientInitiated);
         foreach (guid; me.melee.threatenedBy.keys)
             if (auto creature = livingCreature(guid))
-                creature.ai.forget(me.state.guid, me.map);
+                creature.ai.forget(me.state.guid);
         me.melee.threatenedBy = null;
         me.melee.combatUntil = env.now();
         const flags = me.state.values.unitFlags;
@@ -715,7 +715,7 @@ final class SpellEffects
             return;
         const at = (targets.mask & TargetFlags.destLocation)
             ? Position(targets.dest[0], targets.dest[1], targets.dest[2]) : me.state.position;
-        creature.ai.distract(at, value * 1000, me.map);
+        creature.ai.distract(at, value * 1000);
         logExecute(spell, i, executeTarget(target));
     }
 

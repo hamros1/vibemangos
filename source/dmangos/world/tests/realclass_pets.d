@@ -500,7 +500,7 @@ unittest
         auto succubus = warlockWith(w, warlock, summonSuccubus);
         assert(petCasts(w, succubus, lesserInvisibility, succubus.guid));
         invisible[with_] = succubus.auras.find(lesserInvisibility).maxDuration;
-        succubus.loseAura(succubus.auras.find(lesserInvisibility), w.context.map(0));
+        succubus.loseAura(succubus.auras.find(lesserInvisibility));
         auto kobold = foe(w, warlock);
         succubus.ai.react = ReactState.passive; // (her blows would wake it)
         foreach (_; 0 .. 400)
@@ -914,7 +914,7 @@ unittest
         }
         assert(stamina !is null && stamina.amount[0] == sting.amount[0] * cast(int)(10 * rank) / 100,
             format!"rank %s: %s of %s"(rank, stamina is null ? 0 : stamina.amount[0], sting.amount[0]));
-        kobold.loseAura(sting, w.context.map(0));
+        kobold.loseAura(sting);
         assert(kobold.auras.find(staminaReduced) is null, "gone with the sting");
     }
 }

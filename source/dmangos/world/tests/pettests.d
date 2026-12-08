@@ -1471,7 +1471,7 @@ unittest
     auto boar_ = context.summonCreature(map, boar, Position(-8945, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     assert(boar_ !is null);
     bool added;
-    boar_.receiveAura(makeAura(context.worldData.spells.spell(ward), boar_.guid, 10, -1, Yes.positive, [100, 0, 0]), map, added);
+    boar_.receiveAura(makeAura(context.worldData.spells.spell(ward), boar_.guid, 10, -1, Yes.positive, [100, 0, 0]), added);
     const myHealth = me.state.values.health, itsHealth = boar_.values.health;
     me.spells.castSpell(context.worldData.spells.spell(bolt), SpellTargets(TargetFlags.unit, boar_.guid), Yes.triggered, 0);
     assert(boar_.values.health == itsHealth, "the boar not struck");
@@ -1591,8 +1591,8 @@ unittest
     const armorBefore = boar_.values.get!UNIT_FIELD_RESISTANCES(0), damageBefore = boar_.values.get!UNIT_FIELD_MAXDAMAGE;
     assert(armorBefore > 100 && damageBefore > 0, "a boar with armor to lose and blows to weaken");
     bool added;
-    auto a = boar_.receiveAura(makeAura(context.worldData.spells.spell(sunder), 0, 60, -1, No.positive, [-100, 0, 0]), map, added);
-    auto b = boar_.receiveAura(makeAura(context.worldData.spells.spell(shout), 0, 60, -1, No.positive, [-140, 0, 0]), map, added);
+    auto a = boar_.receiveAura(makeAura(context.worldData.spells.spell(sunder), 0, 60, -1, No.positive, [-100, 0, 0]), added);
+    auto b = boar_.receiveAura(makeAura(context.worldData.spells.spell(shout), 0, 60, -1, No.positive, [-140, 0, 0]), added);
     assert(boar_.values.get!UNIT_FIELD_RESISTANCES(0) == armorBefore - 100, "less armor");
     assert(boar_.values.get!UNIT_FIELD_MAXDAMAGE < damageBefore, "weaker blows");
     // Saved sundered and made again (a crash, a migration), its Sunder back with it: sundered once, not twice.
@@ -1604,17 +1604,17 @@ unittest
         auto again = context.summonCreature(map, boar, Position(-8946, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
         auto r = ByteReader(w.data);
         again.loadState(r, 0);
-        again.receiveAura(makeAura(context.worldData.spells.spell(sunder), 0, 60, -1, No.positive, [-100, 0, 0]), map, added);
+        again.receiveAura(makeAura(context.worldData.spells.spell(sunder), 0, 60, -1, No.positive, [-100, 0, 0]), added);
         assert(again.values.get!UNIT_FIELD_RESISTANCES(0) == armorBefore - 100, "sundered once after a restore");
     }
-    boar_.loseAura(a, map);
-    boar_.loseAura(b, map);
+    boar_.loseAura(a);
+    boar_.loseAura(b);
     assert(boar_.values.get!UNIT_FIELD_RESISTANCES(0) == armorBefore && boar_.values.get!UNIT_FIELD_MAXDAMAGE == damageBefore,
         "both back as they go");
     // A field set by other means (a GM's `.modify`, a script) stays under an aura that comes and goes.
     boar_.values.set!UNIT_FIELD_MAXDAMAGE(5.0f);
-    auto c = boar_.receiveAura(makeAura(context.worldData.spells.spell(shout), 0, 60, -1, No.positive, [-140, 0, 0]), map, added);
-    boar_.loseAura(c, map);
+    auto c = boar_.receiveAura(makeAura(context.worldData.spells.spell(shout), 0, 60, -1, No.positive, [-140, 0, 0]), added);
+    boar_.loseAura(c);
     assert(boar_.values.get!UNIT_FIELD_MAXDAMAGE == 5.0f, "its set damage kept");
 }
 

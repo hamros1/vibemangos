@@ -693,7 +693,7 @@ unittest
     auto caster = Caster.of(session);
     const spell = source.worldData.spells.spell(agonyId);
     applyAura(caster, spell, 0, map.unitOf(mob), 1);
-    mob.updateAuras(map, period);
+    mob.updateAuras(period);
     assert(mob.values.health == 81 && mob.lootRecipient == guid);
 
     auto humanClient = loggedIn(pvpOwner, db, 8, "Human", Position(500, 500, at.z), AccountLevel.player, raceHuman,
@@ -736,13 +736,13 @@ unittest
 
     source.remotePlayers.presence(2, Yes.full, [PresenceEntry(guid: guid, level: 20)], null);
     const threat = mob.ai.threatOf(guid);
-    mob.updateAuras(map, period);
+    mob.updateAuras(period);
     assert(mob.values.health == 78 && mob.ai.threatOf(guid) == threat + 6);
     foreach (tick; 3 .. 12)
-        mob.updateAuras(map, period);
+        mob.updateAuras(period);
     assert(mob.values.health == 11 && shares.length == 1);
-    mob.updateAuras(map, period); // the final tick still uses Curse of Agony's ramp
-    mob.updateAuras(map, period);
+    mob.updateAuras(period); // the final tick still uses Curse of Agony's ramp
+    mob.updateAuras(period);
     assert(!mob.alive && mob.lootRecipient == guid && mob.loot !is null && mob.loot.currentLooter == guid);
     assert(shares.length == 2 && shares[1].victim == mob.guid && shares[1].xp > 0 && !shares[1].forwarded);
     assert(moved.state.questStatus[quest.id].mobCount[0] == 1);
@@ -791,14 +791,14 @@ unittest
     destination.map(map.id).replicaCreated(1, cellKeyAt(drained.position.x, drained.position.y), drained.guid,
         encodeState(drained, 0));
     bool isNew;
-    drained.receiveAura(makeAura(source.worldData.spells.spell(leechLife), guid, 20, period, No.positive, [20, 0, 0]), map, isNew);
-    drained.receiveAura(makeAura(source.worldData.spells.spell(leechMana), guid, 20, period, No.positive, [12, 0, 0]), map, isNew);
+    drained.receiveAura(makeAura(source.worldData.spells.spell(leechLife), guid, 20, period, No.positive, [20, 0, 0]), isNew);
+    drained.receiveAura(makeAura(source.worldData.spells.spell(leechMana), guid, 20, period, No.positive, [12, 0, 0]), isNew);
     PeriodicResult[] ticks;
     source.cluster.sendPeriodicResult = (ushort node, const ref PeriodicResult tick) {
         assert(node == 2);
         ticks ~= cast(PeriodicResult) tick;
     };
-    drained.updateAuras(map, period);
+    drained.updateAuras(period);
     assert(drained.values.health == 40 && drained.values.power(Power.mana) == 0);
     assert(ticks.length == 2 && ticks[0].drained == 20 && ticks[1].drained == 6);
     foreach (tick; ticks)
@@ -853,7 +853,7 @@ unittest
     source.worldData.spells.byId[procBuff] = buff;
     source.worldData.spells.byId[procAura] = defend;
     auto victimProc = makeAura(source.worldData.spells.spell(procAura), drained.guid, 20, -1, Yes.positive, [0, 0, 0]);
-    drained.receiveAura(victimProc, map, isNew);
+    drained.receiveAura(victimProc, isNew);
     const casterCell = cellKeyAt(moved.state.position.x, moved.state.position.y);
     destination.cluster.sendAreaDamage = (ushort node, const ref AreaDamage hit) {
         assert(node == 1 && hit.channelled && hit.target == drained.guid);
@@ -866,7 +866,7 @@ unittest
         No.triggered, 0) == SpellCastResult.ok);
     auto drainAura = drained.auras.find(channelled);
     assert(drainAura !is null && drainAura.stacks == 1 && drainAura.amount[0] == 20);
-    drained.updateAuras(map, period);
+    drained.updateAuras(period);
     assert(ticks.length == 3 && ticks[2].drained == 20 && drained.values.health == 20);
     assert(victimProc.charges == 1 && drained.auras.find(procBuff) !is null);
     destination.remoteSpells.periodicResultArrived(1, ticks[2]);
@@ -875,7 +875,7 @@ unittest
     moved.spells.channel.end(Yes.cancelled);
     assert(drained.auras.find(channelled) is null);
     map.replicaCreated(2, casterCell, guid, encodePlayerState(moved.state, 0));
-    drained.updateAuras(map, period);
+    drained.updateAuras(period);
     assert(ticks.length == 3 && drained.values.health == 20 && victimProc.charges == 1);
 
     // A drain reported from a map the caster is no longer on (both hosted here) gives it no life.
@@ -1560,9 +1560,9 @@ unittest
     const before = trainers();
     bool isNew;
     marked.auras.apply(makeAura(99_002 in context.worldData.spells.byId, 7, 10, 100, No.positive, [0, 0, 0]), marked.values, isNew);
-    marked.updateAuras(map, 50);
+    marked.updateAuras(50);
     assert(trainers() == before, "still on");
-    marked.updateAuras(map, 100);
+    marked.updateAuras(100);
     assert(marked.auras.find(99_002) is null && trainers() == before + 1, "it ran out, and the script heard");
 }
 

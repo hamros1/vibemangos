@@ -433,14 +433,14 @@ mixin template CreatureCasting()
             {
                 if (auto aura = me.auras.find(spell.id, me.guid))
                     if (aura.duration > 0) // an expiring aura is removed by the tick that found it
-                        me.loseAura(aura, world_);
+                        me.loseAura(aura);
             }
             else if (auto target = world_.creatureAt(guid))
             {
                 if (auto aura = target.auras.find(spell.id, me.guid))
                     if (aura.channelToken == channelToken)
                     {
-                        target.loseAura(aura, world_);
+                        target.loseAura(aura);
                         world_.flushCreature(target);
                     }
             }
@@ -632,7 +632,7 @@ mixin template CreatureCasting()
 
         if (lore is null || map is null)
             return;
-        auto caster = spellCaster(map);
+        auto caster = spellCaster();
         foreach (id; ids)
             if (me.auras.find(id) is null)
                 if (const spell = lore.spellInfo(id))
@@ -803,7 +803,7 @@ mixin template CreatureCasting()
             stopMoving(me, world_);
         auto targets = targetsOf(target);
         world_.sendToObservers(me.guid, spellStartPacket(me.guid, spell.id, time, targets));
-        spellScriptEvent(spell, CastStarted(EntityRef(me.guid), EntityRef(target)), world_);
+        spellScriptEvent(spell, CastStarted(EntityRef(me.guid), EntityRef(target)));
     }
 
     /// The cast under way: it goes off when its time is up, or fails if its target is gone.
@@ -1801,7 +1801,6 @@ mixin template CreatureCasting()
 
     package(dmangos.world) void springTrap(uint spell, ulong target, Position at)
     {
-        auto map = me.map;
         auto previous = trapOrigin;
         trapOrigin = at;
         scope(exit) trapOrigin = previous;
@@ -1851,7 +1850,7 @@ mixin template CreatureCasting()
     }
     /// It as a spell's caster (`dmangos.world.spells.caster`): its map is the world's only `Map`, its lore the
     /// `WorldContext`.
-    package(dmangos.world) imported!"dmangos.world.spells.caster".Caster spellCaster(Map map = null)
+    package(dmangos.world) imported!"dmangos.world.spells.caster".Caster spellCaster()
     {
         import dmangos.world.spells.caster : Caster;
         import dmangos.world.core.context : WorldContext;
@@ -2148,7 +2147,6 @@ mixin template CreatureCasting()
     /// It sends a player's `spell` back at its caster (a reflect: Ward of the Eye, Spell Reflection), as its own cast.
     package(dmangos.world) void reflectBack(const(SpellInfo)* spell, ulong caster)
     {
-        auto map = me.map;
         sendingBack = true;
         scope (exit)
             sendingBack = false;
@@ -2164,7 +2162,7 @@ mixin template CreatureCasting()
         const effect = nextWeaponSwingEffect(*spell);
         if (effect >= 0)
             if (auto map = remoteMeleeMap())
-                return distributedWeaponSwing(spell, effect, target, map);
+                return distributedWeaponSwing(spell, effect, target);
         if (target.replica !is null)
             return false;
         nextSwing = null;
@@ -2214,8 +2212,7 @@ mixin template CreatureCasting()
         return [primary] ~ nearby;
     }
 
-    private bool distributedWeaponSwing(const(SpellInfo)* spell, size_t effect, UnitRef primary,
-        imported!"dmangos.world.core.map".Map map)
+    private bool distributedWeaponSwing(const(SpellInfo)* spell, size_t effect, UnitRef primary)
     {
         import dmangos.world.spells.modifiers : SpellModOp;
 
@@ -2232,7 +2229,7 @@ mixin template CreatureCasting()
             if (target.replica is null)
                 local ~= target.combatGuid;
         foreach (i, target; targets)
-            if (target.replica !is null && !map.remoteCreatureSwing(me, target, spell.id,
+            if (target.replica !is null && !me.map.remoteCreatureSwing(me, target, spell.id,
                 effectAmount(spell, effect), threat, i != 0 || local.length != 0) && i == 0)
             {
                 attackTimer = 100;
@@ -2503,7 +2500,7 @@ mixin template CreatureCasting()
         {
             if (auto aura = creature.auras.find(spell))
             {
-                creature.loseAura(aura, world_);
+                creature.loseAura(aura);
                 world_.flushCreature(creature);
             }
         }

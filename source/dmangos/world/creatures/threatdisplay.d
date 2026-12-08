@@ -15,8 +15,9 @@ mixin template ThreatDisplay()
     private ulong victimShown;
 
     /// Tells its observers what changed in its threat list (3.3.5a; nothing in the others).
-    private void showThreat(Map map)
+    private void showThreat()
     {
+        auto map = me.map;
         static if (imported!"dmangos.clientversion".isWotlk)
         {
             import std.algorithm.sorting : sort;
