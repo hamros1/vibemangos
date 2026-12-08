@@ -69,7 +69,8 @@ import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.session.packets : ServerDestroyObject;
 import dmangos.world.character.player : DeathState, PlayerState;
 import dmangos.world.character.quests : QuestSpawnPhase;
-import dmangos.world.objects.updatefields : GAMEOBJECT_FACING, GAMEOBJECT_STATE, TypeId, UNIT_FIELD_FACTIONTEMPLATE, UNIT_FIELD_FLAGS;
+import dmangos.world.objects.updatefields : GAMEOBJECT_FACING, GAMEOBJECT_LEVEL, GAMEOBJECT_STATE, OBJECT_FIELD_CREATED_BY,
+    PLAYER_FARSIGHT, TypeId, UNIT_FIELD_FACTIONTEMPLATE, UNIT_FIELD_FLAGS;
 import dmangos.world.cluster.migration : decodeBundle, encodeBundle, Migrant, MigrantKind;
 import dmangos.world.cluster.replication : decodeSlots, encodeMotion, encodePlayerSlots, encodePlayerState, encodeSlots, encodeState, Replica,
     Replicable, Replicator;
@@ -1215,8 +1216,6 @@ final class Map : MotionWorld
 
     private void indexTrap(ulong guid, const(GameObjectTemplate)* object, const ref UpdateValues fields)
     {
-        import dmangos.world.objects.updatefields : OBJECT_FIELD_CREATED_BY, GAMEOBJECT_LEVEL;
-
         if (object is null || object.type != GameObjectType.trap)
             return;
         const owner = fields.get!OBJECT_FIELD_CREATED_BY;
@@ -1812,6 +1811,7 @@ final class Map : MotionWorld
         }
         if (at(slot).mover !is null)
             startTicking(slot);
+        if (auto creature = cast(Creature) object) creature.heldBy(this);
         if (auto creature = cast(Creature) object)
             if (creature.ai !is null)
             {
@@ -3438,8 +3438,6 @@ private:
      */
     package(dmangos.world) Position eyeOf(Inhabitant who, out bool far)
     {
-        import dmangos.world.objects.updatefields : PLAYER_FARSIGHT;
-
         const target = who.state.values.get!PLAYER_FARSIGHT;
         far = false;
         if (target == 0 || target == who.state.guid)
@@ -3528,8 +3526,6 @@ private:
      */
     private Position updateEye(Inhabitant who, uint slot, out bool far, out bool symmetric)
     {
-        import dmangos.world.objects.updatefields : PLAYER_FARSIGHT;
-
         const guid = who.state.guid;
         at(slot).visibilityAt = who.state.position;
         const eye = eyeOf(who, far);
