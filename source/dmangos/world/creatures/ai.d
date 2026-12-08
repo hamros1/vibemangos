@@ -251,7 +251,7 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
      */
     void moveInLineOfSight(UnitRef who, Map map)
     {
-        world_ = map;
+        acting(map);
         if (behaviour && me.alive)
             unitInSight(who); // Eastern Kingdoms scripts
         scriptSaw(who, map);
@@ -321,7 +321,7 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
     /// Hit (or swung at) by `attacker`; it fights back if it is not fighting yet.
     void attackedBy(UnitRef attacker, Map map)
     {
-        world_ = map;
+        acting(map);
         if (me.petOwner)
             return petAssist(attacker, map);
         if (!me.alive || evadingHome)
@@ -348,7 +348,7 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
     {
         if (!me.alive || evadingHome || me.petOwner)
             return;
-        world_ = map;
+        acting(map);
         if (!inCombat_ && react != ReactState.passive)
         {
             enterCombat(map);
@@ -383,7 +383,7 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
     {
         runningDeathEvent = true;
         scope (exit) runningDeathEvent = false;
-        world_ = map;
+        acting(map);
         if (map !is null)
             map.trackCreatureCombat(me, fighting: false);
         if (map !is null)
@@ -425,7 +425,7 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
     {
         if (!me.alive)
             return;
-        world_ = map;
+        acting(map);
         // A forced despawn: gone, to come back after its respawn time.
         if (despawnTimer > 0 && (despawnTimer -= diff) <= 0)
         {
@@ -578,6 +578,19 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
     /// The world it acts in, for a script that drives it before it ticks.
     void bind(Map map)
     {
+        acting(map);
+    }
+
+    // The map it acts on from now. Step 7 of the refactor (docs/ROADMAP.md) gives a creature its map: until the
+    // map parameters go, a map handed in that is not the one holding it is logged, so the tests and the chaos runs
+    // show whether any caller ever does it.
+    private void acting(Map map)
+    {
+        import dmangos.log : warning;
+
+        if (map !is null && me.map !is null && map !is me.map)
+            warning!"step 7: creature %s acts on map %s/%s but map %s/%s holds it"(me.guid, map.id, map.instanceId,
+                me.map.id, me.map.instanceId);
         world_ = map;
     }
 
@@ -654,7 +667,7 @@ private:
     {
         if (!me.alive || evadingHome || me.petOwner)
             return;
-        world_ = map;
+        acting(map);
         const aggro = currentVictim && (currentVictim in threat) !is null ? threatOf(currentVictim) : highestThreat();
         const own = threatOf(who.combatGuid);
         addThreat(who, aggro > own ? aggro - own : 0);
@@ -687,7 +700,7 @@ private:
         notifyRemoved(guid, map);
         if (victim == guid && threat.length)
         {
-            world_ = map;
+            acting(map);
             if (auto next = map.unit(selectNextVictim(map)))
                 attackStart(next, map);
         }
@@ -705,7 +718,7 @@ private:
 
         if (!me.alive || inCombat_ || evadingHome || me.petOwner || me.immobilized || ms <= 0)
             return;
-        world_ = map;
+        acting(map);
         stopMoving(me, map);
         const facing = angleTo(me.position, at);
         const p = me.position;
@@ -810,7 +823,7 @@ private:
             enterCombat(map);
             helpCheckTimer = 2000; // ms before it first looks for allies to pull in
             callAssistance(who, map);
-            world_ = map;
+            acting(map);
             if (script !is null)
                 script.combatStarted(this, guid);
             raiseScript(EnteredCombat(EntityRef(guid)));
@@ -1484,7 +1497,7 @@ private:
     {
         if (lore is null || !me.alive)
             return false;
-        world_ = map;
+        acting(map);
         const target = spellListTarget(row.targetId, map);
         return target != 0 && castSpell(lore.spellInfo(row.spell), target, 0);
     }
@@ -1673,7 +1686,7 @@ private:
         const wasFighting = inCombat_;
         if (map !is null)
             map.trackCreatureCombat(me, fighting: false);
-        world_ = map;
+        acting(map);
         spellListTimers = null; // its list's timers start again in its next fight
         if (rootedForFight)
         {
@@ -1757,7 +1770,7 @@ private:
     {
         evadingHome = false;
         evadingAcrossShore = false;
-        world_ = map;
+        acting(map);
         if (script !is null)
             script.reachedHome(this);
         raiseScript(Reset());

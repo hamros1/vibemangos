@@ -606,6 +606,26 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     int positionTimer;              /// milliseconds until the position follows the walk
     MovementGenerator generator;      /// how it moves on its own; idle unless set before its first tick
     private bool motionStarted;
+    private Map map_; // the map that holds it (`Map.hold`), null while none does
+
+    /// The map that holds it now; null before a map takes it in and after it leaves.
+    @property Map map()
+    {
+        return map_;
+    }
+
+    /// `Map`'s: map `held` took it in.
+    package(dmangos.world) void heldBy(Map held)
+    {
+        map_ = held;
+    }
+
+    /// `Map`'s: map `released` let it go (a map that does not hold it any more changes nothing).
+    package(dmangos.world) void releasedBy(Map released)
+    {
+        if (map_ is released)
+            map_ = null;
+    }
 
     /**
      * A creature from a spawn: a level between the template's, a model among its models,

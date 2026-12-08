@@ -43,6 +43,7 @@ import dmangos.vmap.math : Vector3;
 import core.time : Duration, MonoTime, msecs, seconds, usecs;
 import std.algorithm.searching : canFind;
 import std.random : Random, unpredictableSeed;
+import std.math : abs, ceil, cos, isFinite, sin, sqrt;
 
 import dmangos.events : EventQueue;
 import dmangos.store : SlotBits, Store;
@@ -58,10 +59,9 @@ import dmangos.world.core.grid : cellCoordinate, cellKey, cellKeyAt, noCell;
 import dmangos.world.creatures.ai : LinkEvent;
 import dmangos.world.combat.unit : UnitRef;
 import dmangos.world.creatures.creature : Creature, TempSpawnType;
-import dmangos.world.objects.elevators : ElevatorPath;
 import dmangos.world.objects.gameobject : GameObject, GameObjectTemplate, GameObjectType, goStateReady;
 import dmangos.world.objects.collision : GameObjectCollision;
-import dmangos.world.objects.elevators : DockRoute;
+import dmangos.world.objects.elevators : DockRoute, ElevatorPath;
 import dmangos.world.creatures.motion : MotionWorld;
 import dmangos.world.objects : counterOf, highGuidOf, makeGuid, maxUpdatePacketBytes, seenByEveryone, seenByOwner,
     UpdateData, UpdatePacket, UpdateValues;
@@ -673,6 +673,7 @@ final class Map : MotionWorld
             --replicaCount_;
         if (at(slot).player !is null)
             dropValue(players, slot);
+        if (auto creature = cast(Creature) at(slot).object) creature.releasedBy(this);
         slotOf.remove(at(slot).guid);
         entities.remove(entities.refOf(slot));
     }
@@ -1138,6 +1139,7 @@ final class Map : MotionWorld
             startTicking(slot);
         if (auto go = cast(GameObject) object)
             indexTrap(go.guid, go.template_, go.values);
+        if (auto creature = cast(Creature) object) creature.heldBy(this);
         replicate(slot, cell);
         if (world !is null)
             world.objectArrived(this, object);
@@ -2082,8 +2084,6 @@ final class Map : MotionWorld
     /// See `MotionWorld.groundHeight`.
     float groundHeight(float x, float y, float z, Flag!"swim" swim)
     {
-        import std.math : abs, isFinite;
-
         version (unittest)
             if (testGroundHeight !is null)
                 return testGroundHeight(x, y, z);
@@ -2118,7 +2118,6 @@ final class Map : MotionWorld
     package(dmangos.world) Vector3[] controlledGroundPath(Vector3 from, Vector3 to)
     {
         import std.algorithm.comparison : min;
-        import std.math : abs, ceil, isFinite, sqrt;
 
         const distance = sqrt((to.x - from.x) ^^ 2 + (to.y - from.y) ^^ 2);
         if (!distance.isFinite || distance < 0.01f)
@@ -2166,8 +2165,6 @@ final class Map : MotionWorld
 
     private bool hasStaticGround(Vector3 p, float step)
     {
-        import std.math : abs;
-
         version (unittest)
             if (testStaticGround !is null)
                 return testStaticGround(p, step);
@@ -2215,7 +2212,6 @@ final class Map : MotionWorld
     /// A standing creature takes the platform under its feet as its support until it walks off.
     private void boardCreatureOnPlatform(Creature rider)
     {
-        import std.math : cos, sin;
         import dmangos.world.objects.movement : MovementFlags;
         import dmangos.world.objects.spline : wrapAngle;
         import dmangos.world.core.defines : UnitFlags;
@@ -2245,7 +2241,6 @@ final class Map : MotionWorld
 
     private void advancePlatformRider(Creature rider, int elapsedMs)
     {
-        import std.math : abs;
         import dmangos.world.objects.transports : passengerPosition;
 
         auto movement = &rider.movement;
@@ -2293,7 +2288,6 @@ final class Map : MotionWorld
     bool swimmingTarget(Vector3 at, float minimumDepth, out Vector3 submerged)
     {
         import std.algorithm.comparison : min;
-        import std.math : isFinite;
 
         if (terrain is null || !at.x.isFinite || !at.y.isFinite || !at.z.isFinite)
             return false;
@@ -2311,7 +2305,6 @@ final class Map : MotionWorld
     bool pathInWater(Vector3 from, Vector3 to, float minimumDepth, out Vector3[] route)
     {
         import std.algorithm.comparison : clamp, min;
-        import std.math : ceil, isFinite;
 
         LiquidData start, end;
         if (terrain is null || !terrain.swimmingVolume(from, minimumDepth, start)
@@ -2370,7 +2363,6 @@ final class Map : MotionWorld
     Vector3[] pathToShore(Vector3 from, Vector3 to, float minimumDepth, bool swimming)
     {
         import std.algorithm.comparison : max;
-        import std.math : ceil, isFinite;
 
         if (terrain is null)
             return null;
@@ -2455,7 +2447,6 @@ final class Map : MotionWorld
     bool pathOnWater(Vector3 from, Vector3 to, out Vector3[] route)
     {
         import std.algorithm.comparison : max;
-        import std.math : abs, ceil, isFinite, sqrt;
 
         enum float maxDistance = 200, clearance = 0.15f;
         const dx = to.x - from.x, dy = to.y - from.y;
