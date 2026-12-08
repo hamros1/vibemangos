@@ -94,6 +94,11 @@
      defined in other files); a part taking several delegates (`Spellbook`'s `flush`, `nextItemGuid`, ...; 178
      delegate fields) handed one small named interface instead (2026-12-08: `Spellbook`, `Achievements` with
      `AchievementHolder`, `Summons`; no constructor takes three delegates now).
+     Mixins (2026-12-08): `DbScriptRunner` is `WorldContext.dbScripts` and `ThreatDisplay` a part of the AI; they
+     owned their state. The AI's other mixins (`CreatureCasting`, `CreatureEvents`, the pet AI, the script host)
+     stay: they are one class's facets over one state (victim, threat, reaction, the cast under way), and together
+     implement its `Scripted` and `CreatureHost` interfaces; as parts they would need those fields widened and the
+     interfaces forwarded, more code for no less coupling.
   7. **A creature knows its map:** 115 functions take `Map world`, and callers must `ai.bind(map)` first. Chaos gate.
      *Done (2026-12-08):* `Creature.map` is the map that holds it or last held it (set by `Map.hold`, migration,
      restore, and a script acting on a creature loading with its cell). `CreatureAI`'s 38 functions take no map, and
