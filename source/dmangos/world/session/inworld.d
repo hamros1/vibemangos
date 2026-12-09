@@ -839,8 +839,10 @@ private:
     /// 3.3.5a's part of a tick: achievements scanned, a Death Knight's runes refreshing (the client counts them itself).
     private void updateWotlkTimers(uint elapsedMs)
     {
+        import dmangos.world.character.runes : tellConverted;
+
         achievements.update(elapsedMs);
-        state.runes.update(elapsedMs);
+        tellConverted(this, state.runes.update(elapsedMs)); // (a talent's death runes' time up)
     }
 
     /**

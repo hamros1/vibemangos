@@ -7,8 +7,10 @@
  * 3.3.5's `Spell::TakeRunePower`). A spell that misses its target gives no runic power, and its runes are ready
  * again in 1.5 seconds (TrinityCore's `RUNE_MISS_COOLDOWN`). Aura 249 (`SPELL_AURA_CONVERT_RUNE`: Blood Tap's, the
  * only one in 3.3.5a's data) makes ready runes death runes while it lasts, spent or not (TrinityCore's
- * `RestoreBaseRune` keeps a rune a live, non-passive aura converted). Left: the talents that make spent runes death
- * runes (Death Rune Mastery, Reaping, Blood of the North: procs in TrinityCore's `HandleAuraProc`).
+ * `RestoreBaseRune` keeps a rune a live, non-passive aura converted). The talents Reaping, Blood of the North and
+ * Death Rune Mastery (aura 226, a 30-second period) make the runes a strike just spent death runes (`runeTalentProc`);
+ * a passive aura's death rune turns back when spent on a hit, or as the period ends (TrinityCore's
+ * `HandlePeriodicDummyAuraTick`): 30 seconds after the aura's latest proc.
  */
 module dmangos.world.character.runes;
 
@@ -25,8 +27,9 @@ bool affordsRunes(P)(P player, const(SpellRuneCostEntry)* cost)
  * Spell cost `costId` (`SpellRuneCost.dbc`) paid by `player`: its runes spent and, unless `target` is among the
  * `results` missed, its runic power given; the runes spent, for the spell go.
  */
-SpellRunes payRuneCost(P, D, R)(P player, D clientData, uint costId, const R[] results, ulong target)
+SpellRunes payRuneCost(C, D, R)(C me, D clientData, uint costId, const R[] results, ulong target)
 {
+    auto player = me.state;
     import dmangos.world.spells.casting : SpellMissInfo;
     import std.algorithm.searching : any;
 
@@ -40,7 +43,7 @@ SpellRunes payRuneCost(P, D, R)(P player, D clientData, uint costId, const R[] r
     if (cost.runes != [0, 0, 0] && player.runes.canPay(cost.runes))
     {
         shown.shown = true;
-        player.runes.pay(cost.runes, shown.before, shown.after, missed);
+        tellConverted(me, player.runes.pay(cost.runes, shown.before, shown.after, missed));
         foreach (i, ref progress; shown.progress)
             progress = player.runes.progress(i);
     }
@@ -57,11 +60,53 @@ void convertRunesByAura(C, A)(C me, A aura, bool apply)
     import dmangos.world.spells.ids : AuraType;
 
     static if (isWotlk)
-    foreach (i; 0 .. 3)
-        if (aura.effects & (1 << i) && aura.type(i) == AuraType.convertRune)
-            foreach (rune; me.state.runes.convertByAura(aura.spell.id, cast(ubyte) aura.misc(i),
-                    cast(ubyte) aura.spell.casting.miscValueB[i], aura.amount[i] > 0 ? aura.amount[i] : 1, apply))
-                me.deliver(convertRune(rune, me.state.runes.type[rune]));
+    {
+        foreach (i; 0 .. 3)
+            if (apply && aura.effects & (1 << i) && aura.type(i) == AuraType.convertRune)
+                tellConverted(me, me.state.runes.convertByAura(aura.spell.id, cast(ubyte) aura.misc(i),
+                    cast(ubyte) aura.spell.casting.miscValueB[i], aura.amount[i] > 0 ? aura.amount[i] : 1));
+        if (!apply) // (Blood Tap's, a talent's)
+            tellConverted(me, me.state.runes.revert(aura.spell.id));
+    }
+}
+
+/// The client told of the runes of `mask` (a bit each) whose type changed (`SMSG_CONVERT_RUNE` each).
+void tellConverted(C)(C me, ubyte mask)
+{
+    import dmangos.protocol.spell : convertRune;
+
+    foreach (ubyte i; 0 .. Runes.count)
+        if (mask & (1 << i))
+            me.deliver(convertRune(i, me.state.runes.type[i]));
+}
+
+/**
+ * Aura 226 of a Death Knight's talent procced on `hit` (its chance rolled): Reaping and Blood of the North make the
+ * blood rune Blood Strike or Pestilence just spent a death rune, Death Rune Mastery the two others Death Strike or
+ * Obliterate did (TrinityCore 3.3.5's `HandleAuraProc` by icon, its `spell_proc` masks); none from a death rune spent.
+ * True if a rune changed.
+ */
+bool runeTalentProc(C, A, H)(C me, A aura, const ref H hit)
+{
+    import dmangos.clientversion : isWotlk;
+
+    static if (isWotlk)
+    {
+        import dmangos.world.spells.classspells : ofFamily, SpellFamily;
+
+        enum uint reapingIcon = 22, bloodOfTheNorthIcon = 3041, deathRuneMasteryIcon = 2622;
+        enum ulong bloodStrikePestilence = 0x0001_0000_0040_0000, deathStrikeObliterate = 0x0002_0000_0000_0010;
+        const icon = aura.spell.casting.spellIconId;
+        const mastery = icon == deathRuneMasteryIcon;
+        if (hit.spell is null || !(mastery || icon == reapingIcon || icon == bloodOfTheNorthIcon)
+                || !ofFamily(hit.spell, SpellFamily.deathKnight, mastery ? deathStrikeObliterate : bloodStrikePestilence))
+            return false;
+        const changed = me.state.runes.convertSpent(aura.spell.id, mastery, mastery ? 2 : 1);
+        tellConverted(me, changed);
+        return changed != 0;
+    }
+    else
+        return false;
 }
 
 /// A Death Knight's runes: each one's type and the milliseconds till it is ready.
@@ -76,6 +121,7 @@ struct Runes
     ubyte[count] base = [blood, blood, unholy, unholy, frost, frost]; /// each one's own type
     uint[count] leftMs;                  /// 0: ready
     uint[count] convertedBy;             /// the aura (its spell) that made a rune another type; 0: none
+    uint[count] revertMs;                /// a talent's death rune: till it turns back (0: kept while its aura lasts)
 
     /// The ready runes, a bit each (the spell packets' masks).
     ubyte readyMask() const
@@ -106,9 +152,11 @@ struct Runes
         return short_ <= ready(death);
     }
 
-    /// Spends a cost (`canPay` first): the ready runes before and after.
-    void pay(const uint[3] cost, out ubyte before, out ubyte after, bool missed = false)
+    /// Spends a cost (`canPay` first): the ready runes before and after; the talents' death runes spent on a hit
+    /// turned back (returned, a bit each).
+    ubyte pay(const uint[3] cost, out ubyte before, out ubyte after, bool missed = false)
     {
+        ubyte reverted;
         const spentMs = missed ? missedMs : refreshMs;
         before = readyMask();
         uint short_;
@@ -128,15 +176,28 @@ struct Runes
             {
                 leftMs[i] = spentMs;
                 --short_;
+                if (revertMs[i] && !missed)
+                    reverted |= turnBack(cast(ubyte) i);
             }
         after = readyMask();
+        return reverted;
     }
 
-    /// The refreshes go on by `elapsedMs`.
-    void update(uint elapsedMs)
+    /// The refreshes go on by `elapsedMs`; the talents' death runes whose time is up turn back (returned, a bit each).
+    ubyte update(uint elapsedMs)
     {
-        foreach (ref left; leftMs)
-            left = left > elapsedMs ? left - elapsedMs : 0;
+        ubyte reverted;
+        foreach (ubyte i; 0 .. count)
+        {
+            leftMs[i] = leftMs[i] > elapsedMs ? leftMs[i] - elapsedMs : 0;
+            if (revertMs[i])
+            {
+                revertMs[i] = revertMs[i] > elapsedMs ? revertMs[i] - elapsedMs : 0;
+                if (!revertMs[i])
+                    reverted |= turnBack(i);
+            }
+        }
+        return reverted;
     }
 
     /**
@@ -156,23 +217,60 @@ struct Runes
         return mask;
     }
 
-    /**
-     * Aura 249 of spell `aura`: on, up to `n` ready runes of type `from` made `to`; off, those it made turned back.
-     * The runes whose type changed (`SMSG_CONVERT_RUNE` each).
-     */
-    ubyte[] convertByAura(uint aura, ubyte from, ubyte to, uint n, bool apply)
+    /// Aura 249 of spell `aura`: up to `n` ready runes of type `from` made `to` (returned, a bit each).
+    ubyte convertByAura(uint aura, ubyte from, ubyte to, uint n)
     {
-        ubyte[] changed;
+        ubyte changed;
         foreach (ubyte i; 0 .. count)
-            if (apply ? n && type[i] == from && leftMs[i] == 0 && !convertedBy[i] : convertedBy[i] == aura)
+            if (n && type[i] == from && leftMs[i] == 0 && !convertedBy[i])
             {
-                type[i] = apply ? to : base[i];
-                convertedBy[i] = apply ? aura : 0;
-                changed ~= i;
-                if (apply)
-                    --n;
+                type[i] = to;
+                convertedBy[i] = aura;
+                changed |= 1 << i;
+                --n;
             }
         return changed;
+    }
+
+    /**
+     * A talent's proc (aura `aura`): up to `n` runes just spent (blood ones, or with `notBlood` the others; not death
+     * runes) made death runes for 30 seconds, and its earlier ones' time begun again (returned, a bit each).
+     */
+    ubyte convertSpent(uint aura, bool notBlood, uint n)
+    {
+        enum uint periodMs = 30_000;
+        ubyte changed;
+        foreach (ubyte i; 0 .. count)
+        {
+            if (convertedBy[i] == aura && revertMs[i])
+                revertMs[i] = periodMs;
+            else if (n && type[i] != death && (base[i] == blood) != notBlood && leftMs[i] == refreshMs)
+            {
+                type[i] = death;
+                convertedBy[i] = aura;
+                revertMs[i] = periodMs;
+                changed |= 1 << i;
+                --n;
+            }
+        }
+        return changed;
+    }
+
+    /// The runes aura `aura` made another type turned back (returned, a bit each).
+    ubyte revert(uint aura)
+    {
+        ubyte changed;
+        foreach (ubyte i; 0 .. count)
+            if (aura && convertedBy[i] == aura)
+                changed |= turnBack(i);
+        return changed;
+    }
+
+    private ubyte turnBack(ubyte i)
+    {
+        type[i] = base[i];
+        convertedBy[i] = revertMs[i] = 0;
+        return cast(ubyte)(1 << i);
     }
 
     private uint ready(ubyte t) const
@@ -203,10 +301,17 @@ unittest
     assert(r.readyMask == 0x3F);
     r.type[1] = Runes.blood;
     // Blood Tap: a ready blood rune made a death rune, kept one when spent, turned back when the aura goes
-    assert(r.convertByAura(45_529, Runes.blood, Runes.death, 1, true) == [0] && r.type[0] == Runes.death);
+    assert(r.convertByAura(45_529, Runes.blood, Runes.death, 1) == 1 && r.type[0] == Runes.death);
     r.pay([0, 0, 1], before, after, true); // missed: the frost rune back in 1.5 s
     assert(r.leftMs[4] == Runes.missedMs && r.progress(4) == 216);
     r.pay([1, 0, 0], before, after); // a blood rune, the death rune kept for a shortfall
     assert(r.type[0] == Runes.death && r.leftMs[1] == Runes.refreshMs);
-    assert(r.convertByAura(45_529, 0, 0, 0, false) == [0] && r.type[0] == Runes.blood);
+    assert(r.revert(45_529) == 1 && r.type[0] == Runes.blood);
+    // Death Rune Mastery: Obliterate's frost and unholy runes made death runes, turned back when spent or in 30 s
+    r = Runes.init;
+    r.pay([0, 1, 1], before, after);
+    assert(r.convertSpent(50_034, true, 2) == 0b10100 && r.type[2] == Runes.death && r.type[4] == Runes.death);
+    r.update(10_000);
+    assert(r.pay([1, 2, 0], before, after) == 0b100 && r.type[2] == Runes.unholy && r.type[4] == Runes.death);
+    assert(r.update(20_000) == 0b10000 && r.type[4] == Runes.frost);
 }

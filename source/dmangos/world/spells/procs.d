@@ -15,6 +15,7 @@ module dmangos.world.spells.procs;
 
 import std.typecons : Flag, No, Yes;
 
+import dmangos.world.character.runes : runeTalentProc;
 import dmangos.world.spells.aurahandlers : ProcFlag;
 import dmangos.world.data.clientdata : ProcOptions;
 import dmangos.world.spells : familyFlagsMeet, SpellInfo, SpellProcEvent;
@@ -445,6 +446,8 @@ final class Procs
             return true;
         case AuraType.dummy:
             return me.classRules.dummyProc(aura, i, hit, other, casts);
+        case AuraType.periodicDummy: // 3.3.5a: Reaping, Blood of the North, Death Rune Mastery
+            return runeTalentProc(me, aura, hit);
         case AuraType.overrideClassScripts:
             return me.classRules.scriptProc(aura, i, hit, other, casts);
         case AuraType.addFlatModifier, AuraType.addPctModifier: // their charges go as the spells they change are cast
