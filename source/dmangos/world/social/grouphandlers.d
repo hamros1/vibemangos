@@ -11,11 +11,13 @@ module dmangos.world.social.grouphandlers;
 import dmangos.protocol.group : ClientRaidReadyCheck, ClientRaidTargetUpdate;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.group : ClientPartyAssignment, partyMemberStatsFull, raidReadyCheck, raidReadyCheckAnswer, raidReadyCheckFinished;
+import dmangos.protocol.dungeonfinder : MemberLocks, lfgPartyInfo, lfgPlayerInfo;
 import dmangos.protocol.instance : RaidLockout;
 import dmangos.protocol.login : raidDifficulty;
 import dmangos.protocol.packet : ClientWord, packet;
 import dmangos.world.core.worldenvironment : WorldEnvironment;
 import dmangos.world.core.online : PartyPet;
+import dmangos.world.social.dungeonfinder : Seeker, locksOf, rewardsOf;
 
 /// See the module documentation.
 final class Grouping
@@ -405,6 +407,49 @@ package(dmangos.world):
         void handleClearAutoFill()
         {
             groupCommand(GroupOp.lfgSwitch, 0, null, null, 1, 0);
+        }
+    }
+
+    static if (isWotlk)
+    {
+        /// 3.3.5a's Dungeon Finder opened: the random dungeons' rewards and the dungeons the player may not join.
+        @Handles(Opcode.CMSG_LFD_PLAYER_LOCK_INFO_REQUEST, WorldState.inWorld)
+        void handlePlayerLockInfo()
+        {
+            const seeker = seekerOf(me);
+            me.deliver(lfgPlayerInfo(rewardsOf(seeker, env.clientData, env.worldData),
+                locksOf(seeker, env.clientData, env.worldData)));
+        }
+
+        /// ditto, for its group: the dungeons each other member may not join (those this node simulates).
+        @Handles(Opcode.CMSG_LFD_PARTY_LOCK_INFO_REQUEST, WorldState.inWorld)
+        void handlePartyLockInfo()
+        {
+            MemberLocks[] members;
+            if (auto group = groups.of(me.state.guid))
+                foreach (ref slot; group.members)
+                    if (slot.guid != me.state.guid)
+                        if (auto member = players.onlinePlayer(slot.guid))
+                        {
+                            const seeker = seekerOf(member);
+                            members ~= MemberLocks(slot.guid, locksOf(seeker, env.clientData, env.worldData));
+                        }
+            me.deliver(lfgPartyInfo(members));
+        }
+
+        /// What the Dungeon Finder asks of `player`.
+        private Seeker seekerOf(Character player)
+        {
+            Seeker seeker;
+            seeker.level = player.state.level;
+            seeker.team = env.clientData.teamForRace(player.state.race);
+            seeker.maxLevel = env.settings.maxPlayerLevel;
+            seeker.hasItem = (uint item) => player.state.hasItem(item);
+            seeker.questRewarded = (uint quest) => player.quests.questRewarded(quest);
+            seeker.doneToday = (uint quest) => player.quests.doneToday(quest);
+            seeker.savedToHeroic = (uint mapId) => (dungeons.bindKey(mapId, heroic: true)
+                in dungeons.bindsOf(player.state.guid)) !is null;
+            return seeker;
         }
     }
 }

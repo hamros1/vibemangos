@@ -517,6 +517,34 @@ struct MapDifficultyEntry
 
 enum mapDifficultyFormat = "nii" ~ "xxxxxxxxxxxxxxxxx" ~ "iix"; ///
 
+/// 3.3.5a's `LFGDungeons.dbc`: what the Dungeon Finder offers (baaronz/decomp `LfgDungeonsRec`): a dungeon of a type (1
+/// a dungeon, 2 a raid, 4 a zone, 5 a heroic dungeon, 6 a random dungeon), its levels, map and difficulty (0 normal,
+/// 1 heroic), its flags (`lfgListed`, `lfgSeasonal`), its faction (-1 both, 0 Horde, 1 Alliance) and expansion.
+struct LfgDungeonEntry
+{
+    uint id;
+    uint minLevel, maxLevel, targetLevel;
+    int mapId;
+    uint difficulty;
+    uint flags;
+    uint type;
+    int faction;
+    uint expansion;
+
+    /// Its slot, as the client names it: the id and the type (`CGLookingForGroup::UpdateRandomDungeons`).
+    uint slot() const pure nothrow @nogc @safe
+    {
+        return (id & 0xFF_FFFF) | (type << 24);
+    }
+}
+
+/// `LfgDungeonEntry.flags`: listed in the Dungeon Finder (`CGLookingForGroup::UpdateLFDEntries`).
+enum uint lfgListed = 0x2;
+/// ditto: a seasonal one, offered only while the server lists it (`IsRandomDungeonUnlocked`)
+enum uint lfgSeasonal = 0x4;
+
+enum lfgDungeonFormat = "n" ~ "xxxxxxxxxxxxxxxxx" ~ "iiixxiiiiixixx" ~ "xxxxxxxxxxxxxxxxx"; ///
+
 /// 3.3.5a's `GlyphProperties.dbc`: a glyph's passive spell and its kind (0 major, 1 minor).
 struct GlyphPropertiesEntry
 {
@@ -1245,6 +1273,8 @@ final class ClientData
         DbcStore!(CurrencyTypeEntry, currencyTypeFormat) currencyTypes; /// ditto
     @DbcFile(isWotlk ? "MapDifficulty" : "MapDifficulty (3.3.5a's only)", required: false)
         DbcStore!(MapDifficultyEntry, mapDifficultyFormat) mapDifficulties; /// ditto
+    @DbcFile(isWotlk ? "LFGDungeons" : "LFGDungeons (3.3.5a's only)", required: false)
+        DbcStore!(LfgDungeonEntry, lfgDungeonFormat) lfgDungeons; /// ditto
     @DbcFile(isWotlk ? "GlyphProperties" : "GlyphProperties (3.3.5a's only)", required: false)
         DbcStore!(GlyphPropertiesEntry, glyphPropertiesFormat) glyphProperties; /// ditto
     @DbcFile(isWotlk ? "GlyphSlot" : "GlyphSlot (3.3.5a's only)", required: false)

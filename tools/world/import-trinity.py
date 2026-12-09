@@ -1184,6 +1184,16 @@ def vehicle_accessories(db, source, target):
         f'AND t.CreatureID NOT IN (SELECT creature_def_id FROM {target}.vehicle_spell)')
 
 
+
+def dungeon_finder_rewards(db, source, target):
+    """TrinityCore's random dungeons' daily rewards (`lfg_dungeon_rewards`), those TARGET has none of, of quests it
+    has."""
+    add(db, source, target, 'dungeon_finder_reward',
+        {'dungeon_id': 't.dungeonId', 'max_level': 't.maxLevel', 'first_quest_id': 't.firstQuestId',
+         'other_quest_id': 't.otherQuestId'},
+        f'{source}.lfg_dungeon_rewards t', f't.dungeonId NOT IN (SELECT dungeon_id FROM {target}.dungeon_finder_reward) '
+        f'AND t.firstQuestId IN (SELECT id FROM {target}.quest)')
+
 # 3.3.5a's Dalaran Sewers (BattlemasterList 10, map 617): its gates (event 254, closed until the start) and its Shadow
 # Sight buffs (event 253), which TrinityCore spawns from its code (`BattlegroundDS::SetupBattleground`: the cores'
 # estimate): template, x, y, z, orientation, rotation, event.
@@ -1846,6 +1856,7 @@ def fill_only(args):
     achievement_rewards(db, source, target)
     achievement_conditions(db, source, target)
     vehicle_accessories(db, source, target)
+    dungeon_finder_rewards(db, source, target)
     dalaran_sewers(db, source, target)
     spell_targets(db, source, target)
     encounters(db, source, target)
@@ -1978,6 +1989,7 @@ def main():
     achievement_rewards(db, source, target)
     achievement_conditions(db, source, target)
     vehicle_accessories(db, source, target)
+    dungeon_finder_rewards(db, source, target)
     dalaran_sewers(db, source, target)
     spell_targets(db, source, target)
     encounters(db, source, target)

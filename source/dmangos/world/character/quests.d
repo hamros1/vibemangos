@@ -12,6 +12,7 @@ import dmangos.clientversion : isTbc;
 import dmangos.clientversion : isWotlk;
 import dmangos.mysql : MySqlConnection;
 import dmangos.world.objects.updatefields : PLAYER_QUEST_LOG_1_1;
+import dmangos.world.social.dungeonfinder : DungeonFinderData;
 
 /// Quests a quest log holds (2.4.3: 25, CMaNGOS-tbc `MAX_QUEST_LOG_SIZE`).
 enum uint maxQuestLogSize = isTbc ? 25 : 20;
@@ -439,6 +440,8 @@ struct QuestGreeting
 final class QuestData
 {
     Quest[uint] quests;
+    /// 3.3.5a's random dungeons' reward quests (`dungeon_finder_reward`)
+    DungeonFinderData dungeonFinder;
     uint[][uint] creatureStarts;   /// creature entry -> quests it gives (`creature_questrelation`)
     uint[][uint] gameObjectStarts; /// game object entry -> quests it gives (`gameobject_questrelation`)
     uint[][uint] gameObjectEnds;   /// ... and takes back (`gameobject_involvedrelation`)
@@ -457,6 +460,7 @@ final class QuestData
     static QuestData load(MySqlConnection world)
     {
         auto data = new QuestData;
+        data.dungeonFinder = DungeonFinderData.load(world);
         foreach (row; world.queryAs!(QuestRow, questQuery)())
             data.quests[row.id] = row.toQuest();
         foreach (row; world.query!"SELECT creature_def_id, quest_id FROM quest_starter_creature"())

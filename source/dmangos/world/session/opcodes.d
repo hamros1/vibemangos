@@ -763,6 +763,8 @@ enum Opcode : uint
     CMSG_LFD_PLAYER_LOCK_INFO_REQUEST = 0x36E,   /// ditto: the frame opened (2.4.3's `SMSG_LFG_UPDATE_LFG`'s number)
     CMSG_LFD_PARTY_LOCK_INFO_REQUEST = 0x371,    /// ditto: for the group
     SMSG_LFG_DISABLED = 0x398,                   /// ditto: the Dungeon Finder is off
+    SMSG_LFG_PLAYER_INFO = 0x36F,                /// ditto: the random dungeons' rewards and what the player may not join
+    SMSG_LFG_PARTY_INFO = 0x372,                 /// ditto: what each other member of the group may not join
     SMSG_CALENDAR_SEND_NUM_PENDING = 0x448,
     SMSG_PHASE_SHIFT_CHANGE = 0x47C, /// 3.3.5a: the player's phases (one bit each)
     SMSG_MONSTER_MOVE_TRANSPORT = 0x2AE,  /// 3.3.5a's: a unit's move in a transport's or vehicle's seat

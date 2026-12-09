@@ -118,9 +118,8 @@ final class Queries
         }
 
     static if (isWotlk)
-        /// 3.3.5a's Dungeon Finder: off (there is none yet). Its frame's questions and a join are answered so.
-        @Handles([Opcode.CMSG_LFG_JOIN, Opcode.CMSG_LFD_PLAYER_LOCK_INFO_REQUEST, Opcode.CMSG_LFD_PARTY_LOCK_INFO_REQUEST],
-            WorldState.inWorld)
+        /// 3.3.5a's Dungeon Finder: no queue yet, so a join is answered that it is off.
+        @Handles(Opcode.CMSG_LFG_JOIN, WorldState.inWorld)
         void handleDungeonFinder()
         {
             me.deliver(lfgDisabled());

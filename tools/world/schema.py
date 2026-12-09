@@ -145,6 +145,12 @@ TABLES = [
         dict(name='slot', sql='tinyint(3) unsigned', key=True, default=None, null=False, src=['Index']),
         dict(name='spell_id', sql='int(10) unsigned', key=False, default=None, null=False, src=['Spell']),
     ]),
+    dict(name='dungeon_finder_reward', upstream='trinity_lfg_dungeon_rewards', since=26, columns=[
+        dict(name='dungeon_id', sql='int(10) unsigned', key=True, default=None, null=False, src=['dungeonId']),
+        dict(name='max_level', sql='tinyint(3) unsigned', key=True, default=None, null=False, src=['maxLevel']),
+        dict(name='first_quest_id', sql='int(10) unsigned', key=False, default='0', null=False, src=['firstQuestId']),
+        dict(name='other_quest_id', sql='int(10) unsigned', key=False, default='0', null=False, src=['otherQuestId']),
+    ]),
     dict(name='quest_poi_point', upstream='trinity_quest_poi_points', since=19, columns=[
         dict(name='quest_id', sql='int(10) unsigned', key=True, default=None, null=False, src=['QuestID']),
         dict(name='poi_id', sql='int(10) unsigned', key=True, default=None, null=False, src=['Idx1']),

@@ -1,0 +1,241 @@
+/**
+ * 3.3.5a's Dungeon Finder: what a player may join, and what a random dungeon gives.
+ *
+ * The client lists the dungeons of `LFGDungeons.dbc` flagged `lfgListed`, and filters them by its own level and
+ * expansion (FrameXML LFDFrame.lua `LFDList_DefaultFilterFunction`); the server tells it which are closed to the
+ * player, and why (`SMSG_LFG_PLAYER_INFO`'s lock list), and what each random dungeon gives today. Its own rules here:
+ * a dungeon is closed outside its levels (`LFGDungeons.dbc`), without what its entrance asks (the level, item or
+ * quest of its `area_trigger_teleport`, as a player walking in is asked: `dmangos.world.character.teleport`), and in
+ * heroic difficulty while the player is saved to a heroic copy of it. A random dungeon's reward is its
+ * `dungeon_finder_reward` row's quest's for the player's level: the first quest's until one is done today, then the
+ * other's.
+ *
+ * Not yet: an expansion lock (every account has Wrath of the Lich King), item level locks (3.3.5a's data names none
+ * this world keeps), and seasonal dungeons (`lfgSeasonal`: offered only during their holiday).
+ */
+module dmangos.world.social.dungeonfinder;
+
+import dmangos.protocol.dungeonfinder : DungeonLock, DungeonReward, DungeonRewardItem, LockReason;
+import dmangos.world.character.quests : Quest, questXp;
+import dmangos.world.data.clientdata : ClientData, LfgDungeonEntry, lfgListed, lfgSeasonal, Team;
+import dmangos.world.data.worlddata : WorldData;
+
+/// The `LFGDungeons.dbc` type of a random dungeon.
+enum uint lfgRandomType = 6;
+
+/// A random dungeon's reward quests up to a level (a `dungeon_finder_reward` row).
+struct DungeonRewardQuests
+{
+    uint maxLevel;
+    uint firstQuest; /// the first finished one of the day's
+    uint otherQuest; /// each further one's (0: the first quest's again)
+}
+
+/// The random dungeons' rewards, by `LFGDungeons.dbc` id, in rising levels.
+struct DungeonFinderData
+{
+    DungeonRewardQuests[][uint] rewards;
+
+    /// Loads them from `world` (none before 3.3.5a).
+    static DungeonFinderData load(C)(C world)
+    {
+        import dmangos.clientversion : isWotlk;
+
+        DungeonFinderData data;
+        static if (isWotlk)
+            foreach (row; world.query!("SELECT dungeon_id, max_level, first_quest_id, other_quest_id "
+                    ~ "FROM dungeon_finder_reward ORDER BY dungeon_id, max_level")())
+                data.rewards.require(row.get!uint(0), null) ~= DungeonRewardQuests(row.get!uint(1), row.get!uint(2),
+                    row.get!uint(3));
+        return data;
+    }
+
+    /// The reward quests of random dungeon `dungeon` at `level`; null if none.
+    const(DungeonRewardQuests)* questsFor(uint dungeon, uint level) const
+    {
+        if (auto rows = dungeon in rewards)
+            foreach (ref row; *rows)
+                if (level <= row.maxLevel)
+                    return &row;
+        return null;
+    }
+}
+
+/// What the Dungeon Finder asks of the player looking: its level and side, and what it has done and holds.
+struct Seeker
+{
+    uint level;
+    Team team;
+    uint maxLevel;                                    /// the server's highest level (there, a reward's XP is money)
+    bool delegate(uint item) hasItem;
+    bool delegate(uint quest) questRewarded;
+    bool delegate(uint quest) doneToday;         /// a reward quest handed in today
+    bool delegate(uint mapId) savedToHeroic;     /// saved to a heroic copy of the map
+}
+
+/// Whether `dungeon` is one the Dungeon Finder offers this player's side (seasonal ones aside).
+private bool offered(const ref LfgDungeonEntry dungeon, Team team) pure nothrow @nogc @safe
+{
+    if (!(dungeon.flags & lfgListed) || (dungeon.flags & lfgSeasonal))
+        return false;
+    return dungeon.faction < 0 || dungeon.faction == (team == Team.alliance ? 1 : 0);
+}
+
+/// Why `dungeon` is closed to `seeker`; 0 if it is open.
+uint lockOf(const ref LfgDungeonEntry dungeon, const ref Seeker seeker, const ClientData client,
+    const WorldData world)
+{
+    if (seeker.level < dungeon.minLevel)
+        return LockReason.levelTooLow;
+    if (seeker.level > dungeon.maxLevel)
+        return LockReason.levelTooHigh;
+    if (dungeon.type == lfgRandomType || dungeon.mapId < 0)
+        return 0;
+    const heroic = dungeon.difficulty != 0;
+    if (heroic && seeker.savedToHeroic(dungeon.mapId))
+        return LockReason.raidLocked;
+    const trigger = world.mapEntranceTrigger(dungeon.mapId, client);
+    if (trigger is null)
+        return 0;
+    if (seeker.level < trigger.requiredLevel)
+        return LockReason.levelTooLow;
+    // either of two items will do, as at the entrance
+    const items = heroic ? [trigger.heroicKey, trigger.heroicKey2] : [trigger.requiredItem, trigger.requiredItem2];
+    if ((items[0] || items[1]) && !(items[0] && seeker.hasItem(items[0])) && !(items[1] && seeker.hasItem(items[1])))
+        return LockReason.missingItem;
+    const quest = heroic ? trigger.requiredQuestHeroic : trigger.requiredQuest;
+    if (quest && !seeker.questRewarded(quest))
+        return LockReason.questNotCompleted;
+    return 0;
+}
+
+/// The dungeons the Dungeon Finder offers that are closed to `seeker`, and why.
+DungeonLock[] locksOf(const ref Seeker seeker, const ClientData client, const WorldData world)
+{
+    DungeonLock[] locks;
+    foreach (ref dungeon; client.lfgDungeons.rows)
+        if (offered(dungeon, seeker.team))
+            if (const reason = lockOf(dungeon, seeker, client, world))
+                locks ~= DungeonLock(dungeon.slot, reason);
+    return locks;
+}
+
+/// What each random dungeon open to `seeker` gives it now.
+DungeonReward[] rewardsOf(const ref Seeker seeker, const ClientData client, const WorldData world)
+{
+    DungeonReward[] rewards;
+    foreach (ref dungeon; client.lfgDungeons.rows)
+    {
+        if (dungeon.type != lfgRandomType || !offered(dungeon, seeker.team) || lockOf(dungeon, seeker, client, world))
+            continue;
+        const quests = world.quests.dungeonFinder.questsFor(dungeon.id, seeker.level);
+        if (quests is null)
+            continue;
+        const done = seeker.doneToday(quests.firstQuest);
+        const questId = done && quests.otherQuest ? quests.otherQuest : quests.firstQuest;
+        const quest = questId in world.quests.quests;
+        if (quest is null)
+            continue;
+        rewards ~= rewardOf(dungeon.slot, done, *quest, seeker, world);
+    }
+    return rewards;
+}
+
+/// The reward of quest `quest` for random dungeon `slot`, as the frame shows it.
+private DungeonReward rewardOf(uint slot, bool done, const ref Quest quest, const ref Seeker seeker,
+    const WorldData world)
+{
+    DungeonReward reward;
+    reward.slot = slot;
+    reward.done = done;
+    // As handing the quest in pays: its money, and at the highest level its experience as money.
+    const atCap = seeker.level >= seeker.maxLevel;
+    reward.money = (quest.rewOrReqMoney > 0 ? quest.rewOrReqMoney : 0) + (atCap ? quest.rewMoneyMaxLevel : 0);
+    reward.xp = atCap ? 0 : questXp(quest, seeker.level, world.questXpTable);
+    DungeonRewardItem[] items;
+    foreach (i, item; quest.rewItemId)
+        if (item)
+            if (const template_ = item in world.items)
+                items ~= DungeonRewardItem(item, template_.displayId, quest.rewItemCount[i]);
+    reward.items = items;
+    return reward;
+}
+
+unittest
+{
+    import dmangos.dbc : buildDbc;
+    import dmangos.world.data.clientdata : areaTriggerFormat, lfgDungeonFormat;
+    import dmangos.world.data.worlddata : AreaTriggerTeleport, ItemTemplate;
+
+    // LFGDungeons.dbc: a random dungeon, a dungeon and its heroic, a seasonal one, and a zone.
+    static uint[] dungeon(uint id, uint min, uint max, int map, uint difficulty, uint flags, uint type)
+    {
+        auto record = new uint[lfgDungeonFormat.length];
+        record[0] = id;
+        record[18] = min;
+        record[19] = max;
+        record[23] = map;
+        record[24] = difficulty;
+        record[25] = flags;
+        record[26] = type;
+        record[27] = uint.max; // (-1) both sides
+        return record;
+    }
+    auto client = new ClientData;
+    client.lfgDungeons = typeof(client.lfgDungeons).parse(buildDbc(lfgDungeonFormat, [
+        dungeon(261, 69, 80, 0, 0, 3, lfgRandomType), dungeon(242, 68, 80, 574, 0, 3, 1),
+        dungeon(205, 80, 83, 574, 1, 3, 5), dungeon(285, 78, 83, 36, 0, 0xF, 1), dungeon(228, 68, 72, 571, 0, 0, 4)]),
+        "LFGDungeons.dbc");
+    // Its entrance (outside its map), whose heroic difficulty asks for a key.
+    client.areaTriggers = typeof(client.areaTriggers).parse(buildDbc(areaTriggerFormat, [[4, 571, 0, 0, 0, 0, 0, 0, 0,
+        0]]), "AreaTrigger.dbc");
+    auto world = new WorldData;
+    AreaTriggerTeleport trigger;
+    trigger.id = 4;
+    trigger.targetMap = 574;
+    trigger.heroicKey = 30637;
+    world.areaTriggers[4] = trigger;
+
+    bool hasKey, saved, firstDone;
+    Seeker seeker;
+    seeker.level = 75;
+    seeker.team = Team.horde;
+    seeker.maxLevel = 80;
+    seeker.hasItem = (uint item) => hasKey && item == 30637;
+    seeker.questRewarded = (uint quest) => false;
+    seeker.doneToday = (uint quest) => firstDone && quest == 24790;
+    seeker.savedToHeroic = (uint mapId) => saved && mapId == 574;
+
+    // At 75 the heroic is too high; the seasonal one and the zone are not the server's to say.
+    assert(locksOf(seeker, client, world) == [DungeonLock(205 | 5 << 24, LockReason.levelTooLow)]);
+    seeker.level = 80;
+    assert(locksOf(seeker, client, world) == [DungeonLock(205 | 5 << 24, LockReason.missingItem)]);
+    hasKey = true;
+    assert(locksOf(seeker, client, world) == []);
+    saved = true;
+    assert(locksOf(seeker, client, world) == [DungeonLock(205 | 5 << 24, LockReason.raidLocked)]);
+
+    // The random dungeon's reward: the first quest's, then, once done today, the other's.
+    world.quests.dungeonFinder.rewards[261] = [DungeonRewardQuests(80, 24790, 24791)];
+    Quest first, other;
+    first.id = 24790;
+    first.rewOrReqMoney = 148000;
+    first.rewMoneyMaxLevel = 198600;
+    first.rewItemId[0] = 47241;
+    first.rewItemCount[0] = 2;
+    other.id = 24791;
+    other.rewOrReqMoney = 74000;
+    world.quests.quests[24790] = first;
+    world.quests.quests[24791] = other;
+    ItemTemplate emblem;
+    emblem.entry = 47241;
+    emblem.displayId = 62992;
+    world.items[47241] = emblem;
+    auto rewards = rewardsOf(seeker, client, world);
+    assert(rewards.length == 1 && rewards[0].slot == (261 | 6 << 24) && !rewards[0].done);
+    assert(rewards[0].money == 148000 + 198600 && rewards[0].xp == 0); // at the highest level, experience as money
+    assert(rewards[0].items == [DungeonRewardItem(47241, 62992, 2)]);
+    firstDone = true;
+    rewards = rewardsOf(seeker, client, world);
+    assert(rewards[0].done && rewards[0].money == 74000 && rewards[0].items.length == 0);
+}
