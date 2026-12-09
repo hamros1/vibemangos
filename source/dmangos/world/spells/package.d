@@ -58,6 +58,11 @@ struct SpellInfo
     uint spellLevel;            /// `SpellLevel`: the level a trainer teaches it from
     SpellCastInfo casting;      /// what casting it needs (`dmangos.world.spells.casting`)
     ubyte circleSummons;        /// 2.4.3 summon effects placed on the circumference of their radius.
+    /// 3.3.5a: each effect's spell group of which only the highest counts on a unit (TrinityCore's stack rules 3, the
+    /// same effect, and 4), 0 for none; and its part of that group (an inner group), 0 for its own
+    /// (`dmangos.world.spells.spellgroups`).
+    ushort[3] highestOnlyGroup;
+    ushort[3] highestOnlyPart; /// ditto
 
     /// Channelled (`SPELL_ATTR_EX_CHANNELED_1` 0x04 or `_2` 0x40): it lasts while the caster keeps it up.
     bool isChannelled() const pure nothrow @nogc @safe

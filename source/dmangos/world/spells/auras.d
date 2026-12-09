@@ -753,15 +753,15 @@ struct AuraSet
             }
         }
     }
-    /// The sum of the amounts of every effect of `type`.
+    /// The sum of the amounts of every effect of `type` (of a 3.3.5a "highest only" group, its highest: `Capped`).
     int total(AuraType type) const
     {
-        int sum;
+        Capped!(int, "+") sum;
         foreach (aura; list)
             foreach (i; 0 .. 3)
                 if ((aura.effects & (1 << i)) && aura.type(i) == type)
-                    sum += aura.amount[i] * cast(int) aura.stacks;
-        return sum;
+                    sum.add(aura, i, aura.amount[i] * cast(int) aura.stacks);
+        return sum.result;
     }
 
     /**
@@ -772,7 +772,7 @@ struct AuraSet
     int totalForWeapon(AuraType type, int weaponSubClass, int mask = -1) const
     {
         enum int itemClassWeapon = 2;
-        int sum;
+        Capped!(int, "+") sum;
         foreach (aura; list)
         {
             const needs = aura.spell.equippedItemClass;
@@ -781,9 +781,9 @@ struct AuraSet
                 continue;
             foreach (i; 0 .. 3)
                 if ((aura.effects & (1 << i)) && aura.type(i) == type && (mask == -1 || (aura.misc(i) & mask)))
-                    sum += aura.amount[i] * cast(int) aura.stacks;
+                    sum.add(aura, i, aura.amount[i] * cast(int) aura.stacks);
         }
-        return sum;
+        return sum.result;
     }
 
     /**
@@ -794,7 +794,7 @@ struct AuraSet
     float multiplier(AuraType type, scope bool delegate(int misc) matches = null, int weaponSubClass = int.min) const
     {
         enum int itemClassWeapon = 2;
-        float product = 1;
+        Capped!(float, "*") product;
         foreach (aura; list)
         {
             if (weaponSubClass != int.min)
@@ -806,12 +806,12 @@ struct AuraSet
             }
             foreach (i; 0 .. 3)
                 if ((aura.effects & (1 << i)) && aura.type(i) == type && (matches is null || matches(aura.misc(i))))
-                    product *= (100.0f + aura.amount[i] * cast(int) aura.stacks) / 100.0f;
+                    product.add(aura, i, (100.0f + aura.amount[i] * cast(int) aura.stacks) / 100.0f);
             foreach (ref e; hiddenEffectsOf(aura.spell.id)) // what only its tooltip gives (Barkskin's)
                 if (e.type == type && (matches is null || matches(e.misc)))
-                    product *= (100.0f + e.amount) / 100.0f;
+                    product.add(null, 0, (100.0f + e.amount) / 100.0f);
         }
-        return product;
+        return product.result;
     }
 
     /**
@@ -938,12 +938,12 @@ struct AuraSet
     /// The sum of those whose misc value is `misc`.
     int totalByMisc(AuraType type, int misc) const
     {
-        int sum;
+        Capped!(int, "+") sum;
         foreach (aura; list)
             foreach (i; 0 .. 3)
                 if ((aura.effects & (1 << i)) && aura.type(i) == type && aura.misc(i) == misc)
-                    sum += aura.amount[i] * cast(int) aura.stacks;
-        return sum;
+                    sum.add(aura, i, aura.amount[i] * cast(int) aura.stacks);
+        return sum.result;
     }
 
     /// The greatest of those whose misc value is `misc` (0 if none).
@@ -964,12 +964,12 @@ struct AuraSet
     /// The sum of those whose misc value has a bit of `mask`.
     int totalByMiscMask(AuraType type, int mask) const
     {
-        int sum;
+        Capped!(int, "+") sum;
         foreach (aura; list)
             foreach (i; 0 .. 3)
                 if ((aura.effects & (1 << i)) && aura.type(i) == type && (aura.misc(i) & mask))
-                    sum += aura.amount[i] * cast(int) aura.stacks;
-        return sum;
+                    sum.add(aura, i, aura.amount[i] * cast(int) aura.stacks);
+        return sum.result;
     }
 
     /**
@@ -1501,4 +1501,97 @@ unittest
     assert(values.unitFlags & UnitFlags.aurasVisible);
     set.remove(second, values);
     assert(values.unitFlags == UnitFlags.pvp);
+}
+
+/**
+ * Amounts summed (`op` "+") or multiplied ("*"), where the effects of a 3.3.5a "highest only" group
+ * (`SpellInfo.highestOnlyGroup`: TrinityCore's stack rules 3 and 4) count only its part furthest from nothing:
+ * an aura's own effects, or an inner group's (`highestOnlyPart`), are one part (TrinityCore 3.3.5
+ * `AddSameEffectStackRuleSpellGroups`: the greatest absolute amount). A null aura is in no group.
+ */
+private struct Capped(T, string op)
+{
+    import std.typecons : Rebindable;
+
+    enum T none = op == "+" ? 0 : 1;
+    private static struct Part
+    {
+        ushort group, part;
+        Rebindable!(const Aura) own;
+        T value = none;
+    }
+
+    private T free = none;
+    private Part[8] parts;
+    private size_t n;
+
+    void add(const Aura aura, size_t i, T amount) @safe
+    {
+        const g = aura is null ? 0 : aura.spell.highestOnlyGroup[i];
+        if (!g)
+            return combine(free, amount);
+        const p = aura.spell.highestOnlyPart[i];
+        foreach (ref x; parts[0 .. n])
+            if (x.group == g && (p ? x.part == p : x.own is aura))
+                return combine(x.value, amount);
+        if (n == parts.length) // (more groups than fit: the rest count whole)
+            return combine(free, amount);
+        parts[n++] = Part(g, p, Rebindable!(const Aura)(p ? null : aura), mixin("none " ~ op ~ " amount"));
+    }
+
+    @property T result() const @safe
+    {
+        import std.math : abs;
+
+        T total = free;
+        foreach (i, ref x; parts[0 .. n])
+        {
+            bool seen;
+            foreach (ref y; parts[0 .. i])
+                seen |= y.group == x.group;
+            if (seen)
+                continue;
+            T best = none;
+            foreach (ref y; parts[i .. n])
+                if (y.group == x.group && abs(y.value - none) > abs(best - none))
+                    best = y.value;
+            combine(total, best);
+        }
+        return total;
+    }
+
+    private static void combine(ref T into, T amount) pure nothrow @nogc @safe
+    {
+        mixin("into " ~ op ~ "= amount;");
+    }
+}
+
+// 3.3.5a's "highest only" groups: Battle Shout and Blessing of Might (one group, rule 4) count the higher; an
+// aura of no group adds as always; two of an inner group without a rule both count (`Capped`).
+unittest
+{
+    import dmangos.world.objects.updatefields : TypeId;
+
+    auto values = UpdateValues(TypeId.unit);
+    SpellInfo shout, might, trueshot, innerA, innerB, other;
+    foreach (i, s; [&shout, &might, &trueshot, &innerA, &innerB, &other])
+    {
+        s.id = cast(uint) (100 + i);
+        s.effect[0] = SpellEffect.applyAura;
+        s.casting.applyAuraName[0] = AuraType.modAttackPower;
+    }
+    shout.highestOnlyGroup[0] = might.highestOnlyGroup[0] = 1;
+    innerA.highestOnlyGroup[0] = innerB.highestOnlyGroup[0] = 2;
+    innerA.highestOnlyPart[0] = innerB.highestOnlyPart[0] = 7;
+    trueshot.highestOnlyGroup[0] = 2; // its own part of group 2
+    AuraSet set;
+    bool isNew;
+    set.apply(makeAura(&shout, 1, 80, -1, Yes.positive, [548, 0, 0]), values, isNew);
+    set.apply(makeAura(&might, 2, 80, -1, Yes.positive, [550, 0, 0]), values, isNew);
+    set.apply(makeAura(&other, 3, 80, -1, Yes.positive, [10, 0, 0]), values, isNew);
+    assert(set.total(AuraType.modAttackPower) == 560, "Might's 550, not both, and the other's 10");
+    set.apply(makeAura(&innerA, 4, 80, -1, Yes.positive, [30, 0, 0]), values, isNew);
+    set.apply(makeAura(&innerB, 5, 80, -1, Yes.positive, [40, 0, 0]), values, isNew);
+    set.apply(makeAura(&trueshot, 6, 80, -1, Yes.positive, [60, 0, 0]), values, isNew);
+    assert(set.total(AuraType.modAttackPower) == 630, "the inner group's 70 over Trueshot's 60");
 }

@@ -42,6 +42,7 @@ import dmangos.world.spells.aurastate;
 import dmangos.world.combat : MeleeDamage, MeleeHitOutcome;
 import dmangos.world.core.defines : PlayerClass;
 import dmangos.world.spells : SpellInfo;
+import dmangos.world.spells.spellgroups : groupReplaces;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
 import dmangos.clientversion : isWotlk;
 import dmangos.world.cluster.replication : Replica;
@@ -1606,30 +1607,10 @@ final class ClassRules
         return replaced;
     }
 
-    /// 2.4.3: whether `other` goes for `aura` by a spell group they share: any caster's for a group of one a unit
-    /// (rule 1), the same caster's for one from each (rule 2). Not two of the same spell (a refresh).
+    /// 2.4.3 and 3.3.5a: whether `other` goes for `aura` by the spell groups they share (`groupReplaces`).
     private bool sharesSpellGroup(Aura aura, Aura other)
     {
-        const groups = &env.worldData.spellGroups;
-        if (groups.length == 0 || aura.spell.id == other.spell.id)
-            return false;
-        const(uint)[] groupsOf(uint id)
-        {
-            if (const g = id in *groups)
-                return *g;
-            if (const g = chainFirstRank(id) in *groups)
-                return *g;
-            return null;
-        }
-        foreach (a; groupsOf(aura.spell.id))
-            foreach (b; groupsOf(other.spell.id))
-                if (a == b)
-                {
-                    const rule = env.worldData.spellGroupRules.get(a, 0);
-                    if (rule == 1 || (rule == 2 && other.caster == aura.caster))
-                        return true;
-                }
-        return false;
+        return groupReplaces(env.worldData.spellGroups, aura, other, (uint id) => chainFirstRank(id));
     }
 
     /// The first rank of `id`'s chain (itself if it is the first); 0 if it is in none.

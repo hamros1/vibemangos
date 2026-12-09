@@ -36,6 +36,7 @@ import dmangos.scripting.api : Location, Waypoint;
 import dmangos.world.objects : HighGuid, makeGuid, temporaryCounterStart;
 import dmangos.world.character.quests : AreaSpell, QuestData, QuestPhaseState, QuestSpawnPhase;
 import dmangos.world.spells : SpellData;
+import dmangos.world.spells.spellgroups : SpellGroups, loadSpellGroups;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.combat : Immunities;
 import dmangos.world.core.defines : ItemClass;
@@ -638,11 +639,8 @@ final class WorldData
 
     /// 2.4.3's game tables, from the client data (`ClientData.tables`): what the players' stats read.
     GameTables gameTables;
-    /// 2.4.3: TBC-DB's `spell_group_spell`, a spell's groups, and `spell_group`'s rule of each (1: one of the group
-    /// on a unit; 2: one from each caster): what stacks (CMaNGOS-tbc `SpellMgr::LoadSpellGroups`).
-    uint[][uint] spellGroups;
-    /// ditto
-    ubyte[uint] spellGroupRules;
+    /// 2.4.3's and 3.3.5a's spell groups: what stacks (`dmangos.world.spells.spellgroups`).
+    SpellGroups spellGroups;
     enum holdsStaticData = true; // `dmangos.frozen.freezeAll` goes into it
 
     StaticMap!(uint, ItemTemplate) items;               /// by entry
@@ -878,16 +876,16 @@ final class WorldData
         return table[min(level, table.length) - 1];
     }
 
-    /// 2.4.3's spell groups (`spellGroups`); not group 21, "Alcohol Vanilla-only".
+    /// 2.4.3's and 3.3.5a's spell groups (`spellGroups`), after the spells; not group 21, "Alcohol Vanilla-only".
     private void loadSpellGroups(MySqlConnection world)
     {
-        enum uint vanillaOnly = 21;
+        uint[2][] groupRows;
+        int[2][] memberRows;
         foreach (row; world.query!"SELECT id, rule FROM spell_group"())
-            if (row.get!uint(0) != vanillaOnly)
-                spellGroupRules[row.get!uint(0)] = cast(ubyte) row.get!uint(1);
+            groupRows ~= [row.get!uint(0), row.get!uint(1)];
         foreach (row; world.query!"SELECT spell_group_id, spell_id FROM spell_group_spell"())
-            if (row.get!uint(0) in spellGroupRules)
-                spellGroups[row.get!uint(1)] ~= row.get!uint(0);
+            memberRows ~= [row.get!int(0), row.get!int(1)];
+        spellGroups = .loadSpellGroups(groupRows, memberRows, spells, [21]);
     }
 
     /// A new one with the client's game tables (`gameTables`), and 2.4.3's spell groups.
@@ -895,8 +893,9 @@ final class WorldData
     {
         auto data = new WorldData;
         data.gameTables = client.tables;
+        data.spells = SpellData.load(world, client);
         static if (isTbc)
-            data.loadSpellGroups(world);
+            data.loadSpellGroups(world); // after the spells: it tags them
         static if (isWotlk)
             data.questXpTable = questXpOf(client);
         return data;
@@ -927,7 +926,6 @@ final class WorldData
     static WorldData load(MySqlConnection world, const ClientData client, ulong spawnSeed = 0)
     {
         auto data = withTables(world, client);
-        data.spells = SpellData.load(world, client);
 
         foreach (row; world.queryAs!(ItemRow, itemTemplateQuery)())
         {

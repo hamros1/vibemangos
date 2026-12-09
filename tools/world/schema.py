@@ -1312,7 +1312,7 @@ TABLES = [
     ]),
     dict(name='spell_group_spell', upstream='spell_group_spell', columns=[
         dict(name='spell_group_id', sql='mediumint(8) unsigned', key=True, default='0', null=False, src=['Id']),
-        dict(name='spell_id', sql='int(10) unsigned', key=True, default=None, null=False, src=['SpellId']),
+        dict(name='spell_id', sql='int(11)', first='int(10) unsigned', key=True, default=None, null=False, src=['SpellId']),
     ]),
     dict(name='spell_learn_spell', upstream='spell_learn_spell', columns=[
         dict(name='spell_id', sql='smallint(5) unsigned', key=True, default='0', null=False, src=['entry']),

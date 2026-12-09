@@ -90,6 +90,8 @@ LISTS = {'creature': ('creature', 1), 'gameobject': ('gameobject', 4), 'item': (
          'pickpocketing': ('pickpocketing', 8), 'skinning': ('skinning', 11), 'reference': ('reference', 10),
          'prospecting': ('prospecting', 9), 'milling': ('milling', 7), 'spell': ('spell', 12), 'fishing': ('fishing', 3)}
 # The lists numbered by an item's (or a spell's, or a fishing zone's) own number, not past LOOT.
+# TrinityCore's spell groups, numbered past ours (TBC-DB's are 1 to 24).
+SPELL_GROUP = 10000
 OWN_NUMBERS = ('item', 'prospecting', 'milling', 'spell', 'fishing')
 
 
@@ -210,6 +212,23 @@ def loot(db, source, target):
     db.run(f"UPDATE {target}.item_def SET disenchant_id = 0 WHERE id IN (SELECT id FROM {target}.added_item) AND disenchant_id "
            f"NOT IN (SELECT loot_id FROM {target}.loot WHERE source = 'disenchant')")
     drop_broken_references(db, target)
+
+
+def spell_groups(db, source, target):
+    """3.0.2's buff and debuff categories (\"similar effects no longer stack\"): TrinityCore's `spell_group`, numbered
+    past SPELL_GROUP beside TBC-DB's (food, seals, blessings and their kin, which TrinityCore keeps in code), with
+    their rules (`spell_group_stack_rules`: 1 one a unit, 2 one a caster, 3 only the highest of the same effect
+    counts, 4 only the highest) and the groups they hold (a negative spell)."""
+    db.run(f'DELETE FROM {target}.spell_group_spell WHERE spell_group_id >= {SPELL_GROUP}')
+    db.run(f'DELETE FROM {target}.spell_group WHERE id >= {SPELL_GROUP}')
+    add(db, source, target, 'spell_group',
+        {'id': f'g.id + {SPELL_GROUP}', 'rule': 'IFNULL(r.stack_rule, 0)', 'name': f"CONCAT('TrinityCore 3.3.5 ', g.id)"},
+        f'(SELECT DISTINCT id FROM {source}.spell_group) g LEFT JOIN {source}.spell_group_stack_rules r '
+        f'ON r.group_id = g.id', '1', 'spell groups')
+    add(db, source, target, 'spell_group_spell',
+        {'spell_group_id': f'g.id + {SPELL_GROUP}',
+         'spell_id': f'IF(g.spell_id < 0, g.spell_id - {SPELL_GROUP}, g.spell_id)'},
+        f'{source}.spell_group g', '1', 'spell group members')
 
 
 def encounters(db, source, target):
@@ -1797,6 +1816,7 @@ def fill_only(args):
     dalaran_sewers(db, source, target)
     spell_targets(db, source, target)
     encounters(db, source, target)
+    spell_groups(db, source, target)
     fishing_zones(db, source, target)
 
 
@@ -1926,6 +1946,7 @@ def main():
     dalaran_sewers(db, source, target)
     spell_targets(db, source, target)
     encounters(db, source, target)
+    spell_groups(db, source, target)
     travel(db, source, target)
     behavior(db, source, target)
     levels(db, source, target)

@@ -23,7 +23,7 @@ world/creatures/dbscripts.d (module) 3501
 world/creatures/eventai.d act 221
 world/creatures/pethandlers.d (module) 2866
 world/data/conditions.d evaluate 132
-world/data/worlddata.d (module) 2796
+world/data/worlddata.d (module) 2794
 world/data/worlddata.d loadSpawns 248
 world/instances/battlefield.d payBattleground 144
 world/instances/battleground.d (module) 2755
@@ -34,7 +34,7 @@ world/spells/auraapplication.d applyAura 133
 world/spells/aurahandlers.d auraEffects 191
 world/spells/aurahandlers.d selfTick 124
 world/spells/checks.d checkCast 127
-world/spells/classspells.d (module) 2793
+world/spells/classspells.d (module) 2774
 world/spells/effects.d applyEffect 576
 world/spells/remotespells.d applyAreaDamage 296
 world/spells/remotespells.d creatureSwingArrived 136
