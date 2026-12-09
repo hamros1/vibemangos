@@ -14,7 +14,7 @@ import std.typecons : Flag, No, Yes;
 import dmangos.clientversion : isTbc;
 import dmangos.protocol.chat : ServerEmote;
 import dmangos.protocol.combat : cancelCombat;
-import dmangos.world.combat.unit : playerDeathAuras;
+import dmangos.world.combat.unit : intercepted, playerDeathAuras;
 import dmangos.world.spells.modifiers : SpellModOp;
 
 
@@ -413,6 +413,8 @@ package(dmangos.world):
         // A spell for the next swing (Heroic Strike) is cast instead of it, at a player as at a creature.
         if (type == AttackType.mainHand && me.spells.swingSpell(other.combatGuid))
             return;
+        if (auto warrior = intercepted(me.map, UnitRef.of(other)).session)
+            other = warrior; // (Intervene: the warrior takes it)
         auto attacker = me.state.fighter;
         attacker.queuedMeleeSpell = me.spells.nextSwing.active;
         auto d = calculateMeleeDamage(attacker, other.state.fighter, type, me.map.random);

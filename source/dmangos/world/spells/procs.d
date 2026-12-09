@@ -454,6 +454,8 @@ final class Procs
             return false;
         case AuraType.modMeleeHaste: // Blade Flurry, Flurry
             return me.classRules.hasteProc(aura, i, hit, other, casts);
+        case AuraType.reflectSpells: // Spell Reflection: its charge goes as it sends a spell back (`reflectsSpell`)
+            return false;
         case AuraType.raidProcFromChargeWithValue: // Prayer of Mending: it heals, then jumps (its charges go with it)
             static if (isTbc)
                 me.classRules.prayerOfMending(aura);

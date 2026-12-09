@@ -2421,7 +2421,7 @@ package(dmangos.world):
                 effectTargets[i] ~= target;
                 if (target !in missOf)
                 {
-                    missOf[target] = c.custom.alwaysHits ? SpellMissInfo.none : rollHit(*spell, target);
+                    missOf[target] = c.custom.alwaysHits ? SpellMissInfo.none : playerReflect(spell, target, rollHit(*spell, target));
                     // A creature's reflect sends it back at the player (Ward of the Eye, Spell Reflection: CMaNGOS's
                     // `GetReflectChance`), as the creature's own cast once this one is done.
                     if (missOf[target] == SpellMissInfo.none && target != me.state.guid)
@@ -2619,6 +2619,7 @@ package(dmangos.world):
             foreach (creature; reflectedByCreatures)
                 if (creature.alive && creature.ai !is null)
                     creature.ai.reflectBack(spell, me.state.guid);
+            reflectedByPlayers(spell, results);
         }
     }
 
@@ -2720,13 +2721,7 @@ package(dmangos.world):
             }
             else
                 spendChargedMods(spell, chargedAtStart, c.triggered);
-            // A rage or energy ability that missed, was dodged or parried costs a fifth (CMaNGOS's `Spell::finish`).
-            enum uint discountPowerOnMiss = 0x08000000; // SPELL_ATTR_EX_DISCOUNT_POWER_ON_MISS
-            if ((spell.attributesEx & discountPowerOnMiss) && paid > 0)
-                foreach (r; results)
-                    if (r.miss == SpellMissInfo.miss || r.miss == SpellMissInfo.dodge || r.miss == SpellMissInfo.parry
-                            || r.miss == SpellMissInfo.deflect)
-                        me.state.modifyPower(cast(Power) spell.casting.powerType, cast(int)(paid * 0.8f));
+            refundOnMiss(spell, results, paid);
             // What stops the caster's own attack (Gouge, Sap, Blind, Polymorph, Scatter Shot): its swings, its shots.
             enum uint cancelsAutoAttack = 0x00100000; // SPELL_ATTR_CANCELS_AUTO_ATTACK_COMBAT
             if (spell.attributes & cancelsAutoAttack)
@@ -3197,7 +3192,9 @@ package(dmangos.world):
                 chargedModsUsed ~= u; // another cast's, still going
                 continue;
             }
-            if (triggered || !hadAtStart.canFind!(a => a is u.aura) || !me.state.auras.list.canFind!(a => a is u.aura))
+            // (not a triggered cast's, but an Auto Shot's: Rapid Killing's "next Aimed Shot, Arcane Shot or Auto Shot")
+            if ((triggered && !AutoRepeat.repeats(spell)) || !hadAtStart.canFind!(a => a is u.aura)
+                    || !me.state.auras.list.canFind!(a => a is u.aura))
                 continue;
             if (u.aura.charges > 1)
                 --u.aura.charges;

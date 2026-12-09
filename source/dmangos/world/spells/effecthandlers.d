@@ -277,8 +277,8 @@ final class SpellEffects
 
     /**
      * `SPELL_EFFECT_SANCTUARY` (Vanish, Divine Intervention): the target leaves every fight, the enemies' spells
-     * at it stop, even those on their way; Vanish frees its rogue of what roots it as well (CMaNGOS's
-     * `EffectSanctuary`).
+     * at it stop, even those on their way; Vanish frees its rogue of what roots or slows it as well ("Also breaks
+     * movement impairing effects": its tooltip; its 18461 is in no Spell.dbc).
      */
     package void sanctuary(const(SpellInfo)* spell, size_t i, ulong target)
     {
@@ -290,9 +290,7 @@ final class SpellEffects
         who.effects.interruptCastsAtMe(inFlight: true);
         who.effects.leaveAllFights();
         if (spell.casting.spellFamilyName == familyRogue && (spell.casting.spellFamilyFlags & vanish))
-            foreach (aura; who.state.auras.list.dup)
-                if (aura.has(AuraType.modRoot))
-                    who.auras.removeAura(aura);
+            who.classRules.breakMovementImpairing();
         logExecute(spell, i, executeTarget(target));
     }
 
@@ -336,6 +334,9 @@ final class SpellEffects
                     const chance = spellMissChance(me.state.level, creature.values.level, victimIsPlayer: false);
                     resist = chance > resist ? chance : resist;
                 }
+        // Less by the spell's hit modifiers (Improved Feign Death: "Reduces the chance your Feign Death ability will
+        // be resisted by $s1%")
+        resist -= me.spells.spellMod(SpellModOp.resistMissChance, aura.spell, 0.0f);
         if (me.spells.generic.active)
             me.spells.interruptCast(SpellCastResult.interrupted);
         me.spells.autoRepeat.stop();

@@ -137,6 +137,7 @@ mixin template CastMath()
                             break;
                         }
                 }
+        damage *= me.classRules.dirtyDeedsFactor(victim);
         // The ability's damage modifiers (Aggression, Opportunity: "increases the damage of your Sinister Strike"),
         // then what the auras of both make of a blow of its school, as of a swing (Enrage's more, Hemorrhage's).
         const school = spell.casting.school;
@@ -212,5 +213,52 @@ mixin template CastMath()
             return targets.unit;
         auto self = Caster.of(me);
         return groundedAt(self, spell, targets.unit, castTime(*spell, env.clientData, me.state.level) + 1000);
+    }
+
+    /// `miss`, or a reflect where `target` is an enemy player whose Spell Reflection (or ward) sends `spell` back.
+    private SpellMissInfo playerReflect(const(SpellInfo)* spell, ulong target, SpellMissInfo miss)
+    {
+        if (miss == SpellMissInfo.none && target != me.state.guid)
+            if (auto other = enemyPlayer(target))
+                return other.classRules.reflectsSpell(spell) ? SpellMissInfo.reflect : miss;
+        return miss;
+    }
+
+    /// The enemy players that reflected `spell` (`playerReflect`) cast it back at this player.
+    private void reflectedByPlayers(const(SpellInfo)* spell, const(TargetResult)[] results)
+    {
+        foreach (r; results)
+            if (r.miss == SpellMissInfo.reflect)
+                if (auto other = enemyPlayer(r.guid))
+                    other.classRules.reflectBack(spell, me.state.guid);
+    }
+
+    /**
+     * What an ability that failed to hit (missed, dodged, parried) gives back of the power it `paid`: a rage or
+     * energy ability (`SPELL_ATTR_EX_DISCOUNT_POWER_ON_MISS`) four fifths (CMaNGOS's `Spell::finish`); 2.4.3's Quick
+     * Recovery (31244, 31245), "your finishing moves cost $s1% less Energy when they fail to hit" (its tooltip),
+     * that share of a finisher's.
+     */
+    private void refundOnMiss(const(SpellInfo)* spell, const(TargetResult)[] results, int paid)
+    {
+        import dmangos.world.spells.combopoints : ComboPoints;
+
+        enum uint discountPowerOnMiss = 0x08000000; // SPELL_ATTR_EX_DISCOUNT_POWER_ON_MISS
+        if (paid <= 0)
+            return;
+        bool failed;
+        foreach (r; results)
+            failed |= r.miss == SpellMissInfo.miss || r.miss == SpellMissInfo.dodge || r.miss == SpellMissInfo.parry
+                || r.miss == SpellMissInfo.deflect;
+        if (!failed)
+            return;
+        float back = spell.attributesEx & discountPowerOnMiss ? 0.8f : 0;
+        static if (isTbc && !isWotlk)
+            if (ComboPoints.usedBy(*spell))
+                foreach (aura; me.state.auras.list)
+                    if (aura.spell.id == 31_244 || aura.spell.id == 31_245)
+                        back = back > aura.amount[0] / 100.0f ? back : aura.amount[0] / 100.0f;
+        if (back > 0)
+            me.state.modifyPower(cast(Power) spell.casting.powerType, cast(int)(paid * back));
     }
 }

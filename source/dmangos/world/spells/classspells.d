@@ -909,9 +909,14 @@ final class ClassRules
                     return true;
                 }
         }
+        enum uint improvedSprintPurge = 30_918; // ("a $s1% chance to remove all Movement Impairing effects")
         static if (isTbc && !isWotlk)
-            if (shiv(spell, targetGuid))
+        {
+            if (spell.id == improvedSprintPurge)
+                breakMovementImpairing();
+            if (shiv(spell, targetGuid) || spell.id == improvedSprintPurge)
                 return true;
+        }
         switch (cast(SpellFamily) spell.casting.spellFamilyName)
         {
         case SpellFamily.mage:
@@ -1725,7 +1730,13 @@ final class ClassRules
                 if ((aura.effects & (1 << k)) && aura.type(k) == AuraType.reflectSpellsSchool
                         && (aura.misc(k) & (1 << spell.casting.school)))
                     chance += wardTalentChance(aura.spell);
-        return chance > 0 && uniform01(me.map.random) * 100 < chance;
+        if (chance <= 0 || uniform01(me.map.random) * 100 >= chance)
+            return false;
+        // Spell Reflection: "reflecting the next spell cast on you" (its tooltip): its charge spent
+        foreach (aura; me.state.auras.list.dup)
+            if (aura.has(AuraType.reflectSpells) && aura.charges && --aura.charges == 0)
+                me.auras.removeAura(aura);
+        return true;
     }
 
     /// The reflect chance a mage's talent gives `ward` (Fire Ward: Improved Fire Ward; Frost Ward: Frost Warding).
@@ -1746,7 +1757,7 @@ final class ClassRules
         return chance;
     }
 
-    /// A creature's `spell` came back off this player's ward: this player's now, at the creature (`caster`).
+    /// A `spell` came back off this player's ward or Spell Reflection: this player's now, at its caster (`caster`).
     package(dmangos.world) void reflectBack(const(SpellInfo)* spell, ulong caster)
     {
         castCustom(spell, SpellTargets(TargetFlags.unit, caster), CustomValues.init);

@@ -49,6 +49,9 @@ private static immutable MaskFix[] tbcMaskFixes = [
     // "Reduces the mana cost and chance targets resist your Frost and Fire spells": Ice Lance is a frost spell.
     MaskFix(29438, 0, mageIceLance, "Elemental Precision: Ice Lance's resist chance"),
     MaskFix(29438, 1, mageIceLance, "Elemental Precision: Ice Lance's mana"),
+    // "Increases the damage done by your Lightning Bolt, Chain Lightning and Shock spells": its third rank's damage
+    // over time mask is none, the others' Flame Shock's (0x10000000).
+    MaskFix(16035, 1, 0x10000000, "Concussion: Flame Shock's ticks at every rank"),
 ];
 
 /// Adds the flags of `maskFixes` to the ranks of each talent (built chains: `SpellData.build`).

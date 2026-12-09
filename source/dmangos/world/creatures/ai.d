@@ -40,7 +40,7 @@ import dmangos.scripting.registry : ScriptHandle, ScriptRuntime;
 import dmangos.scripting.api : ActionResult, MenuOption, QuestProgress, Waypoint, CreatureHost, Damaged, Died, EnteredCombat, EntityRef, Evaded, KilledUnit, Reset, UnitInSight;
 import dmangos.world.objects.updatefields;
 import dmangos.vmap.math : Vector3;
-import dmangos.world.combat.unit : combatRelations, UnitKind, UnitRef;
+import dmangos.world.combat.unit : combatRelations, intercepted, UnitKind, UnitRef;
 
 
 /// How far a creature's call for help reaches (yards), how long its allies take to come (ms), and
@@ -1634,6 +1634,7 @@ private:
                 meleeMap.remoteCreatureSwing(me, target, 0, 0, 1, secondary: false, hand == AttackType.offHand);
             return;
         }
+        target = intercepted(map, target); // (Intervene)
         const self = me.fighter, other = target.fighter;
         auto d = calculateMeleeDamage(self, other, hand, map.random);
         if ((d.absorbed = target.absorb(d.school, d.damage, me.guid)) != 0)

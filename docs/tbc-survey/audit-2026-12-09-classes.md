@@ -62,10 +62,18 @@ Totemic Mastery's radius on totem pulses, Searing Totem at enemy players, Ground
 totems' elementals, weapon procs and poisons on ability hits, Shiv, Cheat Death (no longer an absorb), Vigor's
 energy, Gouge's facing.
 
+Fixed in the fourth batch: Vanish and Improved Sprint breaking snares as well as roots, Surprise Attacks' finishers
+never dodged, Quick Recovery's energy back on a finisher that failed to hit, Dirty Deeds' damage below 35% health,
+Spell Reflection on players' spells (sent back, its charge spent only by a reflect), Intervene taking the next
+swing at its target, Improved Feign Death's resist, Auto Shot spending charged modifiers (Rapid Killing),
+Concussion's third rank on Flame Shock's ticks, the shaman's Dual Wield Specialization only while dual wielding.
+
 Left, no primary source found for the amount: Earth Shield's and the absorbs' spell power, Life Tap's spell
 power, Garrote's attack power, Cheating Death's resilience-based reduction, Shiv's energy by speed, Windfury's
 cooldown, Improved Weapon Totems, Moonkin Form's mana, Victory Rush's consumption, Pain Suppression's threat, Holy
-Shield's and Seal of Command's spell power, Berserker Rage, Fear's break chance. The Shadowfiend's 250% is the
+Shield's and Seal of Command's spell power, Berserker Rage, Fear's break chance, Lifebloom's bloom healing power
+(its tooltip: the target "heals themself"), Entrapment on Snake Trap (its effect only summons), Predatory
+Instincts' area damage, Arcane Potency's crit on a missile, Kill Command's owner modifiers. The Shadowfiend's 250% is the
 cores' figure.
 
 ## Warrior

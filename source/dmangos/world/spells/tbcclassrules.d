@@ -406,6 +406,36 @@ mixin template TbcClassRules()
 
     private MonoTime cheatDeathReady; // (once a minute)
 
+    /// What roots or slows this player goes (Vanish, Improved Sprint: "remove all Movement Impairing effects").
+    package(dmangos.world) void breakMovementImpairing()
+    {
+        foreach (aura; me.state.auras.list.dup)
+            if (aura.has(AuraType.modRoot) || (!aura.positive && aura.has(AuraType.modDecreaseSpeed)))
+                me.auras.removeAura(aura);
+    }
+
+    /**
+     * Dirty Deeds (override scripts 6427, 6428): "your special abilities cause 10% more damage against targets below
+     * 35% health" (its first rank's tooltip; 20% its second's): its factor on an ability's blow at `victim`.
+     */
+    package(dmangos.world) float dirtyDeedsFactor(UnitRef victim)
+    {
+        static if (!isWotlk)
+        {
+            if (!victim)
+                return 1;
+            const health = healthOf(victim);
+            if (ulong(health[0]) * 100 >= ulong(health[1]) * 35)
+                return 1;
+            foreach (aura; me.state.auras.list)
+                foreach (k; 0 .. 3)
+                    if ((aura.effects & (1 << k)) && aura.type(k) == AuraType.overrideClassScripts)
+                        if (aura.misc(k) == 6427 || aura.misc(k) == 6428)
+                            return aura.misc(k) == 6427 ? 1.1f : 1.2f;
+        }
+        return 1;
+    }
+
     /// 2.4.3: this player's `pet` dealt `damage` (`crit`: a crit).
     package(dmangos.world) void petStruck(Creature pet, uint damage, bool crit)
     {

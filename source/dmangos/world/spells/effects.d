@@ -97,8 +97,19 @@ imported!"dmangos.world.spells.casting".SpellMissInfo rollHit(ref Caster caster,
     if (!target || !target.alive || !caster.hostileTo(target))
         return SpellMissInfo.none;
     const school = spell.casting.school;
-    return rollSpellHit(caster.fighter, target.fighter, *spell, caster.targetResistance(target.resistance(school),
+    const miss = rollSpellHit(caster.fighter, target.fighter, *spell, caster.targetResistance(target.resistance(school),
         school), caster.hitBonus(spell), caster.map.random);
+    // `SPELL_AURA_IGNORE_COMBAT_RESULT` of a dodge (its misc 2: Surprise Attacks, "Your finishing moves can no longer
+    // be dodged"): a finisher's dodge lands.
+    import dmangos.world.spells.combopoints : ComboPoints;
+
+    if (miss == SpellMissInfo.dodge && ComboPoints.usedBy(*spell))
+        if (auto own = caster.unit.auraSet)
+            foreach (aura; own.list)
+                foreach (k; 0 .. 3)
+                    if ((aura.effects & (1 << k)) && aura.type(k) == AuraType.ignoreCombatResult && aura.misc(k) == 2)
+                        return SpellMissInfo.none;
+    return miss;
 }
 
 /// What a creature's cast does of what a player's does (the rest of the effects a player's does are its own yet).

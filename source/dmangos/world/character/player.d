@@ -1696,6 +1696,11 @@ private:
         static if (isTbc)
             tbcRatingsInto(f);
         f.dualWield = dualWield && weaponFor(equipmentSlotOffhand) !is null; // `hasOffhandWeaponForAttack`
+        static if (isTbc && !isWotlk) // the shaman's Dual Wield Specialization: "while dual wielding" only
+            if (!f.dualWield)
+                foreach (aura; auras.list)
+                    if (aura.spell.id == 30_816 || aura.spell.id == 30_818 || aura.spell.id == 30_819)
+                        f.hitBonus -= aura.amount[0];
         const defense = skillNow(skillDefense);
         f.defenseSkill = defense[0];
         f.defenseSkillMax = defense[1];
