@@ -3,9 +3,11 @@
  */
 module dmangos.world.session.movementhandlers;
 
-import dmangos.world.vehicles.vehicle : carryPassengers, dismissFromVehicle;
+import dmangos.world.vehicles.vehicle : carryPassengers, dismissFromVehicle, ejectPassenger, stepSeat, switchSeat;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.movement : ClientMove, ClientNotActiveMover, heartbeat, movementRelay;
+import dmangos.protocol.packet : ClientGuid;
+import std.typecons : Yes;
 import dmangos.protocol.unit : mountSpecialAnim;
 
 
@@ -219,11 +221,62 @@ final class PlayerMovement
 
     static if (isWotlk)
     {
+        import dmangos.protocol.movement : ClientChangeSeats, ClientSwitchSeat, vehicleMoveRelay;
+
         /// 3.3.5a: a passenger asks to leave its vehicle (`CGUnit_C::VehicleExit`, baaronz/decomp: an empty message).
         @Handles(Opcode.CMSG_REQUEST_VEHICLE_EXIT, WorldState.inWorld)
         void handleRequestVehicleExit()
         {
-            dismissFromVehicle(me);
+            dismissFromVehicle(me, Yes.asked);
+        }
+
+        /// 3.3.5a: the driver gets out (`CGPetInfo::PetDismiss`): the vehicle's last move, then out.
+        @Handles(Opcode.CMSG_DISMISS_CONTROLLED_VEHICLE, WorldState.inWorld)
+        void handleDismissControlledVehicle(const ClientMove move)
+        {
+            if (me.pets.activeMover && move.guid == me.pets.activeMover)
+                moveMover(move.movement, vehicleMoveRelay);
+            dismissFromVehicle(me, Yes.asked);
+        }
+
+        /// 3.3.5a: a passenger asks for the seat before its own, or after (empty messages: `CGUnit_C::VehiclePrevSeat`,
+        /// `VehicleNextSeat`).
+        @Handles(Opcode.CMSG_REQUEST_VEHICLE_PREV_SEAT, WorldState.inWorld)
+        void handleRequestVehiclePrevSeat()
+        {
+            stepSeat(me, -1);
+        }
+
+        /// ditto
+        @Handles(Opcode.CMSG_REQUEST_VEHICLE_NEXT_SEAT, WorldState.inWorld)
+        void handleRequestVehicleNextSeat()
+        {
+            stepSeat(me, 1);
+        }
+
+        /// 3.3.5a: a passenger asks for a seat it names, of the vehicle it rides.
+        @Handles(Opcode.CMSG_REQUEST_VEHICLE_SWITCH_SEAT, WorldState.inWorld)
+        void handleRequestVehicleSwitchSeat(const ClientSwitchSeat request)
+        {
+            if (request.vehicle == me.state.movement.transportGuid)
+                switchSeat(me, request.seat);
+        }
+
+        /// 3.3.5a: the driver moves to another seat: the vehicle's last move, then the seat.
+        @Handles(Opcode.CMSG_CHANGE_SEATS_ON_CONTROLLED_VEHICLE, WorldState.inWorld)
+        void handleChangeSeatsOnControlledVehicle(const ClientChangeSeats request)
+        {
+            if (me.pets.activeMover && request.guid == me.pets.activeMover)
+                moveMover(request.movement, vehicleMoveRelay);
+            if (request.vehicle == me.state.movement.transportGuid)
+                switchSeat(me, request.seat);
+        }
+
+        /// 3.3.5a: the driver puts a passenger out (`CVehicle_C::EjectPassenger`: its guid, unpacked).
+        @Handles(Opcode.CMSG_EJECT_PASSENGER, WorldState.inWorld)
+        void handleEjectPassenger(const ClientGuid request)
+        {
+            ejectPassenger(me, request.guid);
         }
     }
 

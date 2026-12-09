@@ -1317,8 +1317,8 @@ final class Pets
     }
 
     /// The charm ends (its aura went, the creature died, the player left): the creature is its own again and,
-    /// if it lives, turns on the player (CMaNGOS's `Unit::Uncharm`).
-    package(dmangos.world) void endCharm()
+    /// if it lives, turns on the player (CMaNGOS's `Unit::Uncharm`). `keepAura`: (3.3.5a) a driver changed seats.
+    package(dmangos.world) void endCharm(Flag!"keepAura" keepAura = No.keepAura)
     {
         if (possessedPlayer !is null)
             return endPlayerPossession();
@@ -1352,7 +1352,7 @@ final class Pets
         me.map.flushObjectChanges(creature);
         me.flushPlayerChanges();
         // Its aura goes with the charm, whichever ended first.
-        if (auto aura = creature.auras.find(charmSpell))
+        if (auto aura = keepAura ? null : creature.auras.find(charmSpell))
             if (aura.caster == me.state.guid)
                 creature.loseAura(aura);
     }

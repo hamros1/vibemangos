@@ -767,6 +767,12 @@ enum Opcode : uint
     SMSG_PHASE_SHIFT_CHANGE = 0x47C, /// 3.3.5a: the player's phases (one bit each)
     SMSG_MONSTER_MOVE_TRANSPORT = 0x2AE,  /// 3.3.5a's: a unit's move in a transport's or vehicle's seat
     CMSG_REQUEST_VEHICLE_EXIT = 0x476,    /// ditto: a passenger asks to leave its vehicle
+    CMSG_REQUEST_VEHICLE_PREV_SEAT = 0x477,   /// ditto: to move to the seat before its own
+    CMSG_REQUEST_VEHICLE_NEXT_SEAT = 0x478,   /// ditto: after
+    CMSG_REQUEST_VEHICLE_SWITCH_SEAT = 0x479, /// ditto: to a seat it names
+    CMSG_DISMISS_CONTROLLED_VEHICLE = 0x46D,  /// ditto: its driver gets out (a move of the vehicle)
+    CMSG_CHANGE_SEATS_ON_CONTROLLED_VEHICLE = 0x49B, /// ditto: its driver moves to another seat (ditto, then the seat)
+    CMSG_EJECT_PASSENGER = 0x4A9,             /// ditto: its driver puts a passenger out
     SMSG_ACHIEVEMENT_EARNED = 0x468,           /// 3.3.5a's: a player earned an achievement
     SMSG_CRITERIA_UPDATE = 0x46A,              /// ditto: a criterion's progress
     CMSG_QUERY_INSPECT_ACHIEVEMENTS = 0x46B,   /// ditto: another player's, for the inspect frame

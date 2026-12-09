@@ -364,3 +364,27 @@ struct ClientMove
         @PackedGuid ulong guid; /// 3.3.5a: the unit moved
     MovementInfo movement;
 }
+
+static if (isWotlk)
+{
+    /// 3.3.5a: how a driver's last move of its vehicle, sent with its getting out or changing seats, is shown to others.
+    enum Opcode vehicleMoveRelay = Opcode.MSG_MOVE_HEARTBEAT;
+
+    /// 3.3.5a's `CMSG_REQUEST_VEHICLE_SWITCH_SEAT`: a vehicle, and its seat asked for (`CGUnit_C::SwitchToVehicleSeat`,
+    /// baaronz/decomp).
+    struct ClientSwitchSeat
+    {
+        @PackedGuid ulong vehicle;
+        ubyte seat;
+    }
+
+    /// 3.3.5a's `CMSG_CHANGE_SEATS_ON_CONTROLLED_VEHICLE`: the driver's last move of its vehicle, then the vehicle and
+    /// seat it moves to (`CGUnit_C::SendMovementUpdate`).
+    struct ClientChangeSeats
+    {
+        @PackedGuid ulong guid;
+        MovementInfo movement;
+        @PackedGuid ulong vehicle;
+        ubyte seat;
+    }
+}
