@@ -10,17 +10,26 @@
  *
  * A ticket ends when its player or group leaves the queue (any member's leave ends its group's), when the group
  * changes (a member joins or goes, a new leader), when a member logs out, or when a player alone joins a group.
+ *
+ * Each second the queue is searched for tickets that make a group (`dmangos.world.social.dungeonmatch`); they are
+ * offered one of the dungeons open to them all, at random. When all accept, the largest of their groups takes the
+ * others in (a new group is made if they came alone, led by the first who offered to lead, else by the one who
+ * waited longest), and becomes the Dungeon Finder's group for the dungeon: set to its difficulty, each member in its
+ * role. Each member's node then takes it into the dungeon. One who declines, leaves or logs out, or does not answer
+ * in time, leaves the queue with its ticket; the others wait again.
  */
 module dmangos.world.social.dungeonfinderservice;
 
 import dmangos.cluster.protocol : GroupCommand, GroupOp;
-import dmangos.protocol.dungeonfinder : DungeonLock, JoinResult, lfgJoinResult, lfgQueueStatus, lfgRoleCheckUpdate,
-    lfgRoleChosen, lfgUpdateParty, lfgUpdatePlayer, MemberLocks, QueueState, QueueWait, RoleCheckMember,
-    RoleCheckState, UpdateType;
+import dmangos.protocol.dungeonfinder : DungeonLock, JoinResult, lfgJoinResult, lfgProposalUpdate, lfgQueueStatus,
+    lfgRoleCheckUpdate, lfgRoleChosen, lfgUpdateParty, lfgUpdatePlayer, MemberLocks, ProposalMemberView,
+    ProposalState, QueueState, QueueWait, RoleCheckMember, RoleCheckState, UpdateType;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.data.clientdata : LfgDungeonEntry;
+import dmangos.world.social.dungeonfinder : lfgRandomType;
+import dmangos.world.social.dungeonmatch : DungeonMatch, findMatch;
 import dmangos.world.social.dungeonqueue;
-import dmangos.world.social.group : Group, GroupDirectory, Groups;
+import dmangos.world.social.group : Group, GroupDirectory, Groups, RemoveMethod;
 import std.typecons : Flag, No, Yes;
 
 /// See the module documentation.
@@ -33,14 +42,27 @@ final class DungeonFinderService
     private GroupDirectory directory;
     private const(LfgDungeonEntry)[] rows;      /// `LFGDungeons.dbc`
     private bool delegate(ulong guid) online;  /// whether a player is online on any node
+    private string delegate(ulong guid) nameOf; /// a player's name, wherever it is online
+    /// Has player `guid`'s node take it into dungeon `dungeon` (its id), its group made.
+    private void delegate(ulong guid, uint dungeon) sendIn;
+    /// Which of `count` dungeons a match is offered (at random; tests choose).
+    size_t delegate(size_t count) pick;
 
     ///
-    this(Groups groups, GroupDirectory directory, const(LfgDungeonEntry)[] rows, bool delegate(ulong guid) online)
+    this(Groups groups, GroupDirectory directory, const(LfgDungeonEntry)[] rows, bool delegate(ulong guid) online,
+        string delegate(ulong guid) nameOf, void delegate(ulong guid, uint dungeon) sendIn)
     {
         this.groups = groups;
         this.directory = directory;
         this.rows = rows;
         this.online = online;
+        this.nameOf = nameOf;
+        this.sendIn = sendIn;
+        pick = (size_t count) {
+            import std.random : uniform;
+
+            return uniform(size_t(0), count);
+        };
     }
 
     /// A player's Dungeon Finder command.
@@ -54,6 +76,8 @@ final class DungeonFinderService
             return answer(c);
         case GroupOp.dungeonLeave:
             return leave(c.guid);
+        case GroupOp.dungeonProposal:
+            return answerProposal(c);
         default:
             return;
         }
@@ -66,7 +90,9 @@ final class DungeonFinderService
         if (t is null)
             return;
         const id = t.id;
-        if (t.group)
+        if (t.proposal)
+            failProposal(t.proposal, [id], UpdateType.proposalFailed, except: guid);
+        else if (t.group)
         {
             if (t.checking)
                 tellAll(*t, roleCheck(*t, RoleCheckState.aborted), guid);
@@ -75,12 +101,17 @@ final class DungeonFinderService
         queue.remove(id);
     }
 
-    /// `ms` passed: role checks that ran out of time fail, and tickets whose player or group changed end.
+    /// `ms` passed: role checks and proposals that ran out of time fail, tickets whose player or group changed end,
+    /// and tickets that make a group are offered a dungeon.
     void tick(long ms)
     {
-        foreach (id; queue.update(ms))
+        uint[] lateProposals;
+        foreach (id; queue.update(ms, lateProposals))
             if (auto t = queue.ticket(id))
                 fail(*t, RoleCheckState.missingRole, lfgJoinResult(JoinResult.roleCheckFailed, 3));
+        foreach (id; lateProposals)
+            if (auto p = queue.proposal(id))
+                failProposal(id, p.unanswered, UpdateType.proposalFailed);
         foreach (id; ticketIds())
         {
             auto t = queue.ticket(id);
@@ -90,7 +121,11 @@ final class DungeonFinderService
             if (!t.group)
             {
                 if (!online(first))
+                {
+                    if (t.proposal)
+                        failProposal(t.proposal, [id], UpdateType.proposalFailed);
                     queue.remove(id);
+                }
                 else if (groups.of(first) !is null)
                     end(*t, UpdateType.removed);
                 continue;
@@ -99,6 +134,7 @@ final class DungeonFinderService
             if (group is null || group.leader != first || !sameMembers(*t, group))
                 end(*t, UpdateType.removed);
         }
+        offerDungeons();
     }
 
 private:
@@ -223,10 +259,13 @@ private:
             end(*t, UpdateType.removed);
     }
 
-    // Ticket `t` ends: its players are told (`type`), and a role check under way is called off.
+    // Ticket `t` ends: its players are told (`type`), and a role check under way is called off; a proposal it is in
+    // fails.
     void end(ref DungeonTicket t, UpdateType type)
     {
         const id = t.id;
+        if (t.proposal)
+            return failProposal(t.proposal, [id], type);
         if (!t.group)
             send(t.members[0].guid, lfgUpdatePlayer(type, QueueState.init));
         else
@@ -269,8 +308,193 @@ private:
 
     static QueueState stateOf(const ref DungeonTicket t)
     {
-        return QueueState(joined: true, queued: !t.checking, noPartial: t.noPartial, achievements: t.achievements,
+        return QueueState(joined: true, queued: t.waiting, noPartial: t.noPartial, achievements: t.achievements,
             slots: t.asked, comment: t.comment);
+    }
+
+    // Every match the queue makes is offered its dungeon: its tickets wait no more, and their players are asked.
+    void offerDungeons()
+    {
+        DungeonMatch match;
+        while (findMatch(queue.tickets, match))
+        {
+            const id = queue.propose(match.dungeons[pick(match.dungeons.length)], match.members);
+            const p = queue.proposal(id);
+            foreach (ticketId; p.tickets)
+                if (const t = queue.ticket(ticketId))
+                    tellQueue(*t, UpdateType.proposalBegins);
+            tellProposal(*p, ProposalState.initiating);
+        }
+    }
+
+    // A player's answer to the dungeon offered.
+    void answerProposal(const ref GroupCommand c)
+    {
+        const t = queue.ticketOf(c.guid);
+        auto p = queue.proposal(c.number);
+        if (t is null || p is null || t.proposal != p.id)
+            return;
+        auto m = p.member(c.guid);
+        if (m is null || m.answered)
+            return;
+        m.answered = true;
+        m.accepted = c.number2 != 0;
+        if (!m.accepted)
+            return failProposal(p.id, [t.id], UpdateType.proposalDeclined);
+        if (!p.accepted)
+            return tellProposal(*p, ProposalState.initiating);
+        groupFound(p.id);
+    }
+
+    /**
+     * Proposal `id` fails: the tickets `out_` (of those who declined, left or did not answer) end as `why`, and the
+     * others wait again in their places. Its players see how it ended (but `except`, gone).
+     */
+    void failProposal(uint id, const(uint)[] out_, UpdateType why, ulong except = 0)
+    {
+        import std.algorithm.searching : canFind;
+
+        const p = queue.proposal(id);
+        if (p is null)
+            return;
+        const proposal = DungeonProposal(p.id, p.dungeon, p.members.dup, p.leftMs);
+        foreach (ref m; proposal.members)
+            if (m.guid != except)
+                send(m.guid, proposalUpdate(proposal, m.guid, ProposalState.failed));
+        queue.dropProposal(id);
+        foreach (ticketId; proposal.tickets)
+        {
+            auto t = queue.ticket(ticketId);
+            if (t is null)
+                continue;
+            if (out_.canFind(ticketId))
+            {
+                end(*t, why);
+                continue;
+            }
+            tellQueue(*t, UpdateType.proposalFailed); // (in the queue again: the client says the proposal failed)
+            sendStatus(*t);
+        }
+    }
+
+    // Every player of proposal `id` accepted: their group is made for its dungeon, and each is taken in.
+    void groupFound(uint id)
+    {
+        const p = queue.proposal(id);
+        const proposal = DungeonProposal(p.id, p.dungeon, p.members.dup, p.leftMs);
+        tellProposal(proposal, ProposalState.succeeded);
+        DungeonTicket[] tickets;
+        foreach (ticketId; proposal.tickets)
+            if (auto t = queue.ticket(ticketId))
+            {
+                tickets ~= *t;
+                if (t.group)
+                    tellAll(*t, lfgUpdateParty(UpdateType.groupFound, QueueState.init, lfgJoined: false));
+                else
+                    send(t.members[0].guid, lfgUpdatePlayer(UpdateType.groupFound, QueueState.init));
+            }
+        queue.dropProposal(id);
+        foreach (ref t; tickets)
+            queue.remove(t.id);
+        if (formGroup(proposal, tickets) is null)
+            return;
+        foreach (ref m; proposal.members)
+            if (sendIn !is null)
+                sendIn(m.guid, proposal.dungeon);
+    }
+
+    /**
+     * The group of `proposal`'s players: the largest of their groups, which takes the others in (out of theirs), or
+     * a new one; made the Dungeon Finder's group for the dungeon, in its difficulty, each member in its role.
+     */
+    Group formGroup(const ref DungeonProposal proposal, const(DungeonTicket)[] tickets)
+    {
+        const row = rowOf(proposal.dungeon);
+        if (row is null)
+            return null;
+        Group kept;
+        foreach (ref t; tickets)
+            if (auto group = t.group ? groups.byId.get(t.group, null) : null)
+                if (kept is null || group.members.length > kept.members.length)
+                    kept = group;
+        if (kept is null)
+        {
+            const leader = leaderOf(proposal, tickets);
+            kept = groups.newGroup();
+            if (!kept.addLeaderInvite(leader, nameOf(leader)))
+                return null;
+            kept.create();
+        }
+        ubyte[ulong] roles;
+        foreach (ref m; proposal.members)
+        {
+            roles[m.guid] = m.role;
+            if (kept.isMember(m.guid))
+                continue;
+            if (auto old = groups.of(m.guid))
+                old.removeMember(m.guid, RemoveMethod.leave);
+            kept.addMember(m.guid, nameOf(m.guid));
+        }
+        if (kept.difficulty != row.difficulty)
+            kept.setDifficulty(cast(ubyte) row.difficulty);
+        kept.formedForDungeon(row.slot, roles);
+        return kept;
+    }
+
+    // Who leads a new group: the first who offered to (the leader's role), else the one who waited longest.
+    static ulong leaderOf(const ref DungeonProposal proposal, const(DungeonTicket)[] tickets)
+    {
+        foreach (ref m; proposal.members)
+            foreach (ref t; tickets)
+                if (const seeker = t.member(m.guid))
+                    if (seeker.roles & DungeonRole.leader)
+                        return m.guid;
+        return proposal.members[0].guid;
+    }
+
+    // Proposal `p` as each of its players sees it now.
+    void tellProposal(const ref DungeonProposal p, ProposalState state)
+    {
+        foreach (ref m; p.members)
+            send(m.guid, proposalUpdate(p, m.guid, state));
+    }
+
+    // Proposal `p` as player `guid` sees it: the dungeon (the random one it asked for, if it did), its members.
+    Packet proposalUpdate(const ref DungeonProposal p, ulong guid, ProposalState state)
+    {
+        const mine = p.member(guid);
+        const t = mine is null ? null : queue.ticket(mine.ticket);
+        uint slot;
+        if (t !is null)
+            foreach (asked; t.asked)
+                if (asked >> 24 == lfgRandomType)
+                    slot = asked;
+        if (!slot)
+            if (const row = rowOf(p.dungeon))
+                slot = row.slot;
+        ProposalMemberView[] members;
+        foreach (ref m; p.members)
+            members ~= ProposalMemberView(m.role, isMe: m.guid == guid, inDungeon: false,
+                sameGroup: mine !is null && m.ticket == mine.ticket && t !is null && t.group != 0,
+                answered: m.answered, accepted: m.accepted);
+        return lfgProposalUpdate(slot, state, p.id, 0, silent: false, members);
+    }
+
+    // Ticket `t`'s players are told its queue state, as `type`.
+    void tellQueue(const ref DungeonTicket t, UpdateType type)
+    {
+        if (t.group)
+            tellAll(t, lfgUpdateParty(type, stateOf(t), lfgJoined: true));
+        else
+            send(t.members[0].guid, lfgUpdatePlayer(type, stateOf(t)));
+    }
+
+    const(LfgDungeonEntry)* rowOf(uint dungeon)
+    {
+        foreach (ref row; rows)
+            if (row.id == dungeon)
+                return &row;
+        return null;
     }
 
     // What a member's node refused it for, said of its group.
@@ -341,7 +565,8 @@ unittest
     keep.type = 1;
     keep.flags = lfgListed;
     keep.group = 4;
-    auto service = new DungeonFinderService(groups, directory, [random, keep], (ulong guid) => (guid in directory.players) !is null);
+    auto service = new DungeonFinderService(groups, directory, [random, keep],
+        (ulong guid) => (guid in directory.players) !is null, (ulong guid) => "", (ulong guid, uint dungeon) {});
     enum uint slot = 261 | lfgRandomType << 24;
 
     GroupCommand command(ulong guid, GroupOp op, ubyte roles, const(uint)[] asked = [slot], uint refusal = 0,
@@ -405,4 +630,91 @@ unittest
     service.run(command(1, GroupOp.dungeonJoin, DungeonRole.tank | DungeonRole.leader));
     service.run(command(2, GroupOp.dungeonRoles, DungeonRole.tank, null));
     assert(service.queue.tickets.length == 0);
+}
+
+/// Five who make a group are offered a dungeon. One who declines leaves the queue, and the others wait again; when all
+/// accept, the largest of their groups takes the others in, for the dungeon, and each is taken in.
+unittest
+{
+    import dmangos.world.data.clientdata : lfgListed;
+    import dmangos.world.data.database.memory : MemoryWorldDatabase;
+    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.world.social.group : FakeDirectory, FakePlayer;
+
+    auto directory = new FakeDirectory;
+    auto groups = new Groups(new MemoryWorldDatabase, directory, 10);
+    FakePlayer[7] players;
+    foreach (i; 1 .. 7)
+        directory.players[i] = players[i] = new FakePlayer(i, "P" ~ cast(char)('0' + i));
+    LfgDungeonEntry heroic;
+    heroic.id = 205;
+    heroic.type = 5;
+    heroic.difficulty = 1;
+    heroic.flags = lfgListed;
+    heroic.group = 5;
+    ulong[] takenIn;
+    auto service = new DungeonFinderService(groups, directory, [heroic],
+        (ulong guid) => (guid in directory.players) !is null, (ulong guid) => "P" ~ cast(char)('0' + guid),
+        (ulong guid, uint dungeon) { assert(dungeon == 205); takenIn ~= guid; });
+    service.pick = (size_t count) => count - 1;
+    enum uint slot = 205 | 5 << 24;
+    void ask(ulong guid, GroupOp op, ubyte roles)
+    {
+        service.run(GroupCommand(guid, "", 1, staff: false, op, 0, "", "", DungeonAsk(roles, 80).packed, 0,
+            dungeonNumbers(op == GroupOp.dungeonJoin ? [slot] : null, null)));
+    }
+    void answer(ulong guid, uint proposal, bool accept)
+    {
+        service.run(GroupCommand(guid, "", 1, staff: false, GroupOp.dungeonProposal, 0, "", "", proposal, accept));
+    }
+
+    // A party of a tank (who would lead) and one dealing damage; a healer and three dealing damage alone.
+    auto party = groups.newGroup();
+    assert(party.addLeaderInvite(1, "P1"));
+    party.create();
+    assert(party.addMember(2, "P2"));
+    ask(1, GroupOp.dungeonJoin, DungeonRole.tank | DungeonRole.leader);
+    ask(2, GroupOp.dungeonRoles, DungeonRole.damage);
+    ask(3, GroupOp.dungeonJoin, DungeonRole.healer);
+    foreach (guid; 4 .. 7)
+        ask(guid, GroupOp.dungeonJoin, DungeonRole.damage);
+    foreach (p; players[1 .. 7])
+        p.take();
+
+    // The party and the first three alone are offered the dungeon; the last waits.
+    service.tick(1000);
+    const first = service.queue.ticketOf(1).proposal;
+    assert(first && service.queue.proposal(first).members.length == 5 && service.queue.ticketOf(6).waiting);
+    assert(players[1].take() == [Opcode.SMSG_LFG_UPDATE_PARTY, Opcode.SMSG_LFG_PROPOSAL_UPDATE]);
+    assert(players[3].take() == [Opcode.SMSG_LFG_UPDATE_PLAYER, Opcode.SMSG_LFG_PROPOSAL_UPDATE]);
+    assert(players[6].take() == []);
+    // One declines: out of the queue; the others wait again, and are matched with the last.
+    answer(1, first, accept: true);
+    answer(4, first, accept: false);
+    assert(service.queue.ticketOf(4) is null && service.queue.proposal(first) is null);
+    assert(players[4].take()[$ - 2 .. $] == [Opcode.SMSG_LFG_PROPOSAL_UPDATE, Opcode.SMSG_LFG_UPDATE_PLAYER]);
+    assert(players[3].take()[$ - 3 .. $] == [Opcode.SMSG_LFG_PROPOSAL_UPDATE, Opcode.SMSG_LFG_UPDATE_PLAYER,
+        Opcode.SMSG_LFG_QUEUE_STATUS]);
+    service.tick(1000);
+    const second = service.queue.ticketOf(6).proposal;
+    assert(second && second != first);
+    // Not answering in time is declining.
+    service.tick(proposalTime);
+    assert(service.queue.tickets.length == 0, "nobody answered: all out");
+
+    // All accept: the party takes the others in, for the heroic dungeon, each in its role, and all are taken in.
+    ask(1, GroupOp.dungeonJoin, DungeonRole.tank | DungeonRole.leader);
+    ask(2, GroupOp.dungeonRoles, DungeonRole.damage);
+    ask(3, GroupOp.dungeonJoin, DungeonRole.healer);
+    ask(5, GroupOp.dungeonJoin, DungeonRole.damage);
+    ask(6, GroupOp.dungeonJoin, DungeonRole.damage);
+    service.tick(1000);
+    const third = service.queue.ticketOf(1).proposal;
+    foreach (guid; [1, 2, 3, 5, 6])
+        answer(guid, third, accept: true);
+    assert(service.queue.tickets.length == 0 && service.queue.proposals.length == 0);
+    assert(groups.of(6) is party && party.members.length == 5 && party.leader == 1);
+    assert(party.dungeonSlot == slot && party.difficulty == 1);
+    assert(party.members[2].dungeonRole == DungeonRole.healer && party.members[0].dungeonRole == DungeonRole.tank);
+    assert(takenIn == [1, 2, 3, 5, 6]);
 }

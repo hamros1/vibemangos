@@ -194,6 +194,7 @@ struct MemberSlot
     string name;
     ubyte subGroup;
     bool assistant;
+    ubyte dungeonRole; /// 3.3.5a: in a group the Dungeon Finder made, the role it took (`DungeonRole`)
 }
 
 /// See the module documentation.
@@ -213,6 +214,8 @@ final class Group
     ulong[targetIconCount] targetIcons;
     ubyte difficulty;             /// 2.4.3: its dungeon difficulty (0 normal, 1 heroic), its leader's choice
     ubyte raidDifficulty;         /// 3.3.5a: its raid difficulty (0 ten players, 1 twenty-five), ditto
+    uint dungeonSlot;             /// 3.3.5a: the dungeon the Dungeon Finder made it for (its slot; 0: none)
+    ubyte dungeonFlags;           /// ... and how that stands (0x2: done)
     /// 2.4.3 and 3.3.5a: each member's frame as its out-of-range members were last told (`updateFramesOutOfRange`).
     private FrameTold[ulong] framesTold;
 
@@ -527,6 +530,21 @@ final class Group
         leaderName = null;
     }
 
+    /// 3.3.5a: the Dungeon Finder made the group for dungeon `slot`, its members in `roles` (`DungeonRole`, by
+    /// guid): saved, and told.
+    void formedForDungeon(uint slot, const ubyte[ulong] roles)
+    {
+        dungeonSlot = slot;
+        dungeonFlags = 0;
+        foreach (ref member; slots)
+        {
+            member.dungeonRole = roles.get(member.guid, ubyte(0));
+            saveSlot(member);
+        }
+        save();
+        sendUpdate();
+    }
+
     /// Makes the party a raid.
     void convertToRaid()
     {
@@ -655,10 +673,10 @@ final class Group
         foreach (i, ref slot; slots)
             if (i != self)
                 others ~= GroupListMember(slot.name, slot.guid, owner.directory.statusOf(slot.guid), flagsOf(slot),
-                    rolesOf(slot.guid));
+                    rolesOf(slot.guid), slot.dungeonRole);
         const view = GroupListView(cast(ubyte) type, flagsOf(slots[self]), others, leader, slots.length > 1,
             cast(ubyte) lootMethod, lootMethod == LootMethod.masterLoot ? looter : 0UL, lootThreshold, difficulty,
-            rolesOf(guid), raidDifficulty);
+            rolesOf(guid), raidDifficulty, dungeonSlot, dungeonFlags, slots[self].dungeonRole);
         owner.directory.deliverTo(guid, groupList(view));
     }
 
@@ -760,6 +778,8 @@ final class Group
         r.isRaid = isRaid;
         r.difficulty = difficulty;
         r.raidDifficulty = raidDifficulty;
+        r.dungeonSlot = dungeonSlot;
+        r.dungeonFlags = dungeonFlags;
         return r;
     }
 
@@ -880,7 +900,7 @@ private:
     {
         if (owner.database !is null)
             owner.database.updateGroupMember(GroupMemberRecord(lowGuid(slot.guid), slot.name, slot.assistant,
-            slot.subGroup));
+            slot.subGroup, slot.dungeonRole));
     }
 
     void sendEmptyList(ulong guid)
@@ -983,6 +1003,8 @@ final class Groups
             group.targetIcons = r.icons;
             group.difficulty = r.difficulty;
             group.raidDifficulty = r.raidDifficulty;
+            group.dungeonSlot = r.dungeonSlot;
+            group.dungeonFlags = r.dungeonFlags;
             foreach (m; r.members)
             {
                 if (m.name is null)
@@ -992,7 +1014,7 @@ final class Groups
                     continue;
                 }
                 group.slots ~= MemberSlot(realmPlayerGuid(realmNamespace, m.guid), m.name,
-                    m.subGroup < maxRaidSubGroups ? m.subGroup : 0, m.assistant);
+                    m.subGroup < maxRaidSubGroups ? m.subGroup : 0, m.assistant, m.dungeonRole);
             }
             if (group.slots.length < Group.membersMinCount)
             {
@@ -1103,9 +1125,11 @@ final class Groups
         s.lootThreshold = g.lootThreshold;
         s.difficulty = g.difficulty;
         s.raidDifficulty = g.raidDifficulty;
+        s.dungeonSlot = g.dungeonSlot;
+        s.dungeonFlags = g.dungeonFlags;
         s.icons = g.targetIcons.dup;
         foreach (ref slot; g.slots)
-            s.members ~= GroupMemberState(slot.guid, slot.name, slot.subGroup, slot.assistant);
+            s.members ~= GroupMemberState(slot.guid, slot.name, slot.subGroup, slot.assistant, slot.dungeonRole);
         return s;
     }
 
@@ -1186,13 +1210,15 @@ final class Groups
             group.lootThreshold = s.lootThreshold;
             group.difficulty = s.difficulty;
             group.raidDifficulty = s.raidDifficulty;
+            group.dungeonSlot = s.dungeonSlot;
+            group.dungeonFlags = s.dungeonFlags;
             group.targetIcons[] = 0;
             foreach (i, icon; s.icons[0 .. s.icons.length < targetIconCount ? s.icons.length : targetIconCount])
                 group.targetIcons[i] = icon;
             group.slots = null;
             foreach (ref m; s.members[0 .. s.members.length < maxRaidSize ? s.members.length : maxRaidSize])
             {
-                group.slots ~= MemberSlot(m.guid, m.name, m.subGroup, m.assistant);
+                group.slots ~= MemberSlot(m.guid, m.name, m.subGroup, m.assistant, m.dungeonRole);
                 memberOf[m.guid] = group;
                 after ~= m.guid;
             }

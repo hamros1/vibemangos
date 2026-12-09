@@ -29,6 +29,13 @@ struct ClientLfgSetRoles
     ubyte roles;
 }
 
+/// `CMSG_LFG_PROPOSAL_RESULT`: a player's answer to the dungeon offered (`CGLookingForGroup::AcceptProposal`).
+struct ClientLfgProposalResult
+{
+    uint proposal;
+    ubyte accepted;
+}
+
 /// An item a dungeon's reward gives: the item, how it looks (its display), how many.
 struct DungeonRewardItem
 {
@@ -289,6 +296,53 @@ Packet lfgRoleChosen(ulong guid, bool accepted, uint roles)
     return Packet(Opcode.SMSG_LFG_ROLE_CHOSEN, w.data);
 }
 
+/// A proposal's state (`SMSG_LFG_PROPOSAL_UPDATE`'s): the client only hands it to the frame.
+enum ProposalState : ubyte
+{
+    initiating = 0,
+    failed = 1,
+    succeeded = 2,
+}
+
+/// A member of a proposal as one player sees it.
+struct ProposalMemberView
+{
+    uint roles;      /// the role it would take
+    bool isMe;
+    bool inDungeon;  /// already in the dungeon (a group that lost a member)
+    bool sameGroup;  /// in the player's own group
+    bool answered;
+    bool accepted;
+}
+
+/**
+ * `SMSG_LFG_PROPOSAL_UPDATE`: the dungeon offered (`slot`; a random dungeon's for those who asked for one), the
+ * proposal's state and id, the bosses already killed there, and its members (the client reads five at most). The
+ * client shows a new proposal unless `silent`; a member who answered without accepting ends it: the player's own
+ * answer "You declined", another of its group's "A member of your group declined".
+ */
+Packet lfgProposalUpdate(uint slot, ProposalState state, uint id, uint bossesKilled, bool silent,
+    const(ProposalMemberView)[] members)
+{
+    ByteWriter w;
+    w.put(slot);
+    w.put(cast(ubyte) state);
+    w.put(id);
+    w.put(bossesKilled);
+    w.put(ubyte(silent));
+    w.put(cast(ubyte) members.length);
+    foreach (ref m; members)
+    {
+        w.put(m.roles);
+        w.put(ubyte(m.isMe));
+        w.put(ubyte(m.inDungeon));
+        w.put(ubyte(m.sameGroup));
+        w.put(ubyte(m.answered));
+        w.put(ubyte(m.accepted));
+    }
+    return Packet(Opcode.SMSG_LFG_PROPOSAL_UPDATE, w.data);
+}
+
 /// The wait the queue tells: in seconds, -1 for not known.
 struct QueueWait
 {
@@ -351,6 +405,10 @@ unittest
     assert(lfgRoleCheckUpdate(RoleCheckState.inProgress, true, [261 | 6 << 24], [RoleCheckMember(2, true, 3, 80)])
         .body_ == [2, 0, 0, 0, 1, 1, 5, 1, 0, 6, 1, 2, 0, 0, 0, 0, 0, 0, 0, 1, 3, 0, 0, 0, 80]);
     assert(lfgRoleChosen(2, true, 8).body_ == [2, 0, 0, 0, 0, 0, 0, 0, 1, 8, 0, 0, 0]);
+    assert(lfgProposalUpdate(206 | 1 << 24, ProposalState.initiating, 3, 0, false,
+        [ProposalMemberView(8, isMe: true), ProposalMemberView(2, sameGroup: true, answered: true, accepted: true)])
+        .body_ == [206, 0, 0, 1, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 2, 8, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 1, 1,
+            1]);
     QueueWait wait;
     ubyte[] status = [5, 1, 0, 6];
     foreach (i; 0 .. 5 * 4)

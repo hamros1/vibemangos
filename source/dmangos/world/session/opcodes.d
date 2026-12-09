@@ -774,6 +774,8 @@ enum Opcode : uint
     SMSG_LFG_UPDATE_PLAYER = 0x367,              /// ditto: the player's queue state
     SMSG_LFG_UPDATE_PARTY = 0x368,               /// ditto: its group's
     SMSG_LFG_ROLE_CHOSEN = 0x2BB,                /// ditto: a member answered the role check
+    SMSG_LFG_PROPOSAL_UPDATE = 0x361,            /// ditto: a dungeon offered to a group found, and who accepted
+    CMSG_LFG_PROPOSAL_RESULT = 0x362,            /// ditto: a player accepts the dungeon offered, or declines it
     SMSG_CALENDAR_SEND_NUM_PENDING = 0x448,
     SMSG_PHASE_SHIFT_CHANGE = 0x47C, /// 3.3.5a: the player's phases (one bit each)
     SMSG_MONSTER_MOVE_TRANSPORT = 0x2AE,  /// 3.3.5a's: a unit's move in a transport's or vehicle's seat

@@ -26,7 +26,7 @@ import dmangos.serialization : deserialize, LengthPrefix, serialize;
 @safe: // the compiler checks every function here
 
 /// Changes whenever a message changes; nodes speaking another version are turned away.
-enum ushort protocolVersion = 148; // 3.3.5a: the Dungeon Finder's group commands (`GroupCommand.numbers`)
+enum ushort protocolVersion = 149; // 3.3.5a: the Dungeon Finder's groups (`GroupState.dungeonSlot`, roles)
 
 /// Size of a frame header.
 enum frameHeaderSize = 16;
@@ -107,6 +107,7 @@ enum MessageType : ushort
     groupCatalog = 68,
     scriptQuestCredit = 69,
     lookingForGroupListed = 70,
+    dungeonFinderEntry = 71,
 }
 
 /**
@@ -121,6 +122,19 @@ struct LookingForGroupListed
 
     ulong player;
     bool listed;
+}
+
+/**
+ * 3.3.5a: the Dungeon Finder made a player's group for a dungeon (its `LFGDungeons.dbc` id), from the coordinator to
+ * the node that simulates the player, which takes it in.
+ */
+@ToReplication
+struct DungeonFinderEntry
+{
+    enum type = MessageType.dungeonFinderEntry;
+
+    ulong player;
+    uint dungeon;
 }
 
 /**
@@ -933,6 +947,7 @@ enum GroupOp : ubyte
     dungeonJoin,     /// `number`: `DungeonAsk`; `number2`: a refusal (`JoinResult`, 0 none); `numbers`: `dungeonNumbers`
     dungeonLeave,    /// out of the queue
     dungeonRoles,    /// the role check answered: as `dungeonJoin` (`numbers` the locks alone)
+    dungeonProposal, /// the dungeon offered answered: `number` the proposal, `number2` 1 accepted
 }
 
 /// What a `GmRemote` does to its target.
@@ -999,6 +1014,7 @@ struct GroupMemberState
     @LengthPrefix!uint string name;
     ubyte subGroup;
     bool assistant;
+    ubyte dungeonRole; /// 3.3.5a's: the Dungeon Finder role it took
 }
 
 /// A group as the coordinator has it now, for the other nodes' mirrors; or that it is gone.
@@ -1020,6 +1036,8 @@ struct GroupState
     @LengthPrefix!uint GroupMemberState[] members;
     ubyte difficulty; /// 2.4.3's dungeon difficulty
     ubyte raidDifficulty; /// 3.3.5a's
+    uint dungeonSlot; /// 3.3.5a's: the dungeon the Dungeon Finder made it for
+    ubyte dungeonFlags; /// ditto
 }
 
 /// The coordinator has finished sending this peer its full set of groups.
@@ -1502,7 +1520,7 @@ private enum ulong protocolFingerprint = () {
 }();
 
 /// The protocol version whose messages `protocolFingerprint` was recorded for, and the fingerprint.
-private enum recordedVersion = 148, recordedFingerprint = 0x9c8c719e29d4ffdaUL;
+private enum recordedVersion = 149, recordedFingerprint = 0xf1a344237381f745UL;
 
 static assert(protocolVersion == recordedVersion && protocolFingerprint == recordedFingerprint,
     "the cluster messages (or protocolVersion) changed: if the messages changed, raise protocolVersion; then record "

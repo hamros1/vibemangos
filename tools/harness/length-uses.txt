@@ -11,7 +11,7 @@ world/character/inventory.d (module) 2769
 world/character/inventory.d canStore 128
 world/character/loothandlers.d rewardCreatureExperience 132
 world/character/playercreate.d addSpell 161
-world/character/store.d (module) 3841
+world/character/store.d (module) 3689
 world/cluster/regionrecovery.d regionsChanged 122
 world/core/context.d (module) 3151
 world/core/context.d makeMap 148
@@ -29,7 +29,7 @@ world/instances/battlefield.d payBattleground 144
 world/instances/battleground.d (module) 2755
 world/main.d run 509
 world/objects/transports.d generatePath 154
-world/social/groupservice.d run 141
+world/social/groupservice.d run 140
 world/spells/auraapplication.d applyAura 123
 world/spells/aurahandlers.d auraEffects 191
 world/spells/checks.d checkCast 127

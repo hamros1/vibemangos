@@ -382,6 +382,7 @@ struct GroupListMember
     ulong guid;
     ubyte status, flags;
     ubyte roles; /// 2.4.3: 0x02 the main tank, 0x04 the main assist (`MSG_PARTY_ASSIGNMENT`)
+    ubyte dungeonRole; /// 3.3.5a: the Dungeon Finder role it took
 }
 
 /// What `groupList` tells a member of its group.
@@ -397,6 +398,9 @@ struct GroupListView
     ubyte difficulty; /// 2.4.3's dungeon difficulty
     ubyte ownRoles;   /// as `GroupListMember.roles`
     ubyte raidDifficulty; /// 3.3.5a's: 0 ten players, 1 twenty-five
+    uint dungeonSlot;     /// 3.3.5a: the dungeon the Dungeon Finder made the group for (0: none)
+    ubyte dungeonFlags;   /// ... and how that stands (0x2: done; the client then offers no new members)
+    ubyte ownDungeonRole; /// as `GroupListMember.dungeonRole`
 }
 
 /**
@@ -424,19 +428,26 @@ Packet groupList(const ref GroupListView v)
 }
 
 /**
- * 3.3.5a's: the group's kind as flags (0x2 a raid), the player's sub-group, its flags (0x1 the assistant) and roles,
- * the group's guid and update number, then each member as 2.4.3's with its roles, the leader, and the loot rules with
- * the dungeon and raid difficulties (`Packet_SMSG_GROUP_LIST`, baaronz/decomp; TrinityCore 3.3.5
+ * 3.3.5a's: the group's kind as flags (0x2 a raid; 0x8 the Dungeon Finder's, with 0x4 its restrictions), the player's
+ * sub-group, its flags (0x1 the assistant), its Dungeon Finder role, for the Dungeon Finder's group the dungeon's
+ * state and slot, the group's guid and update number, then each member as 2.4.3's with its role, the leader, and the
+ * loot rules with the dungeon and raid difficulties (`Packet_SMSG_GROUP_LIST`, baaronz/decomp: the client keeps the
+ * slot for `IsPartyLFG` and `IsInLFGDungeon`, 0x4 for `HasLFGRestrictions`; TrinityCore 3.3.5
  * `Group::SendUpdateToPlayer`).
  */
 private Packet wotlkGroupList(const ref GroupListView v)
 {
-    enum ubyte raidFlag = 0x02;
+    enum ubyte raidFlag = 0x02, restrictedFlag = 0x04, dungeonFinderFlag = 0x08;
     ByteWriter w;
-    w.put(v.type == 1 ? raidFlag : ubyte(0));
+    w.put(cast(ubyte)((v.type == 1 ? raidFlag : 0) | (v.dungeonSlot ? restrictedFlag | dungeonFinderFlag : 0)));
     w.put(cast(ubyte)(v.ownFlags & 0x7F));
     w.put(cast(ubyte)((v.ownFlags & 0x80 ? 1 : 0) | v.ownRoles));
-    w.put(ubyte(0)); // no roles
+    w.put(v.ownDungeonRole);
+    if (v.dungeonSlot)
+    {
+        w.put(v.dungeonFlags);
+        w.put(v.dungeonSlot);
+    }
     w.put(0x1F50_0000_0000_0000UL | (v.leader & 0xFFFF_FFFF)); // HIGHGUID_GROUP's, by its leader
     w.put(nextGroupListSequence());
     w.put(cast(uint) v.others.length);
@@ -447,7 +458,7 @@ private Packet wotlkGroupList(const ref GroupListView v)
         w.put(m.status);
         w.put(cast(ubyte)(m.flags & 0x7F));
         w.put(cast(ubyte)((m.flags & 0x80 ? 1 : 0) | m.roles));
-        w.put(ubyte(0)); // no roles
+        w.put(m.dungeonRole);
     }
     w.put(v.leader);
     if (v.withLoot)

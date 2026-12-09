@@ -19,6 +19,7 @@ import dmangos.protocol.dungeonfinder : DungeonLock, DungeonReward, DungeonRewar
 import dmangos.world.character.quests : Quest, questXp;
 import dmangos.world.data.clientdata : ClientData, LfgDungeonEntry, lfgListed, lfgSeasonal, Team;
 import dmangos.world.data.worlddata : WorldData;
+import dmangos.world.character : Character;
 
 /// The `LFGDungeons.dbc` type of a random dungeon.
 enum uint lfgRandomType = 6;
@@ -82,6 +83,26 @@ private bool offered(const ref LfgDungeonEntry dungeon, Team team) pure nothrow 
 }
 
 /// Why `dungeon` is closed to `seeker`; 0 if it is open.
+/**
+ * 3.3.5a: the Dungeon Finder made `player`'s group for dungeon `dungeon` (its id): the player is taken to where the
+ * way in from outside leads (the dungeon's entrance trigger), unless it is dead. Its requirements were its locks,
+ * checked when it joined. False if it was not taken.
+ */
+bool enterDungeonFinderDungeon(Character player, uint dungeon, const ClientData client, const WorldData world)
+{
+    import dmangos.world.objects.movement : Position;
+    import std.typecons : Yes;
+
+    const row = client.lfgDungeons.lookup(dungeon);
+    if (row is null || row.mapId < 0 || !player.state.alive)
+        return false;
+    const trigger = world.mapEntranceTrigger(row.mapId, client);
+    if (trigger is null)
+        return false;
+    return player.travel.teleportTo(row.mapId, Position(trigger.x, trigger.y, trigger.z, trigger.orientation), null,
+        uint.max, Yes.checked);
+}
+
 uint lockOf(const ref LfgDungeonEntry dungeon, const ref Seeker seeker, const ClientData client,
     const WorldData world)
 {

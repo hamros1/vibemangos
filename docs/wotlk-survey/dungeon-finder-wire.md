@@ -68,6 +68,19 @@ u8 level.
 **`SMSG_LFG_PROPOSAL_UPDATE`**: u32 slot; u8 state; u32 proposal id; u32 bosses done (mask); u8 silent; u8 members
 (5 at most read); per member u32 roles, u8 is me, u8 in the dungeon, u8 in my group, u8 answered, u8 accepted.
 
+The client keeps one proposal. It shows a new id (`ShowProposal`) unless silent; a member who answered without
+accepting ends it ("You declined", or "A member of your group declined" for one marked in the player's group). It
+also ends when an `SMSG_LFG_UPDATE_PLAYER` (the player in no group) or `_PARTY` (in one) says the player left the
+queue or is queued again: with types 10 (and 1, 16 for a party) as a success, otherwise as a failure, saying "proposal
+failed" if still queued. The state byte is only handed to the frame. `CMSG_LFG_PROPOSAL_RESULT` goes at most three
+times in ten seconds (`CGLookingForGroup::AcceptProposal`).
+
+**`SMSG_GROUP_LIST`** (3.3.5a): the group type's 0x8 marks the Dungeon Finder's group, followed (after the player's
+roles byte) by u8 its state (0x2: done, so no "find more" offered) and u32 its dungeon's slot; 0x4 is
+`HasLFGRestrictions`. The client keeps the slot for `IsPartyLFG`, for `IsInLFGDungeon` (the map and difficulty
+match), and for offering to fill a group of fewer than five (`CanPartyLFGBackfill`). Each member's roles byte is its
+Dungeon Finder role (`Packet_SMSG_GROUP_LIST`, `Player_C.cpp`).
+
 **`SMSG_LFG_BOOT_PROPOSAL_UPDATE`**: u8 in progress; u8 I voted; u8 my vote; guid target; u32 total votes; u32
 boot votes; u32 seconds left; u32 votes needed; string reason.
 

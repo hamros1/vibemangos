@@ -31,6 +31,7 @@ import dmangos.world.social.auctionhouse : AuctionRecord;
 import dmangos.world.character.quests : QuestState, QuestStatus;
 import dmangos.world.data.worlddata : CreateAction;
 import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.world.character.groupstore : GroupStatements;
 import dmangos.world.data.database : QuestActorCheckpoint, checkpointedServices;
 
 /// Who a character belongs to.
@@ -114,6 +115,8 @@ struct GroupRecord
     GroupMemberRecord[] members;
     ubyte difficulty;           /// 2.4.3's `groups.difficulty`: its dungeon difficulty (0 normal, 1 heroic)
     ubyte raidDifficulty;       /// 3.3.5a's `groups.raid_difficulty`: 0 ten players, 1 twenty-five
+    uint dungeonSlot;           /// 3.3.5a's `groups.dungeon_slot`: the dungeon the Dungeon Finder made it for
+    ubyte dungeonFlags;         /// 3.3.5a's `groups.dungeon_flags`
 }
 
 /// A `group_member` row, with the member's name.
@@ -123,6 +126,7 @@ struct GroupMemberRecord
     string name;                /// null when the character no longer exists
     bool assistant;
     ubyte subGroup;
+    ubyte dungeonRole;          /// 3.3.5a's `group_member.dungeon_role`
 }
 
 private enum : uint
@@ -227,12 +231,16 @@ final class CharacterStatements
 {
     private MySqlConnection characters;
     private MySqlConnection login;
+    /// The group rows' statements (`dmangos.world.character.groupstore`), reached as its own.
+    GroupStatements groupRows;
+    alias groupRows this;
 
     ///
     this(MySqlConnection characters, MySqlConnection login)
     {
         this.characters = characters;
         this.login = login;
+        groupRows = new GroupStatements(characters);
     }
 
     /// The next free ids, for those creation and deletion allocate.
@@ -1197,6 +1205,11 @@ final class CharacterStatements
                 ~ "raid_difficulty TINYINT UNSIGNED NOT NULL DEFAULT 0")();
             characters.execute!("ALTER TABLE `groups` ADD COLUMN IF NOT EXISTS "
                 ~ "raid_difficulty TINYINT UNSIGNED NOT NULL DEFAULT 0")();
+            // the Dungeon Finder's groups: their dungeon (its slot), and the role each member took
+            characters.execute!("ALTER TABLE `groups` ADD COLUMN IF NOT EXISTS dungeon_slot INT UNSIGNED NOT NULL "
+                ~ "DEFAULT 0, ADD COLUMN IF NOT EXISTS dungeon_flags TINYINT UNSIGNED NOT NULL DEFAULT 0")();
+            characters.execute!("ALTER TABLE group_member ADD COLUMN IF NOT EXISTS "
+                ~ "dungeon_role TINYINT UNSIGNED NOT NULL DEFAULT 0")();
             // 3.3.5a's titles past bit 63 (`CharTitles.dbc` bit indexes to 191: `PLAYER__FIELD_KNOWN_TITLES`' six words)
             characters.execute!("ALTER TABLE characters ADD COLUMN IF NOT EXISTS known_titles_2 BIGINT UNSIGNED NOT NULL "
                 ~ "DEFAULT 0, ADD COLUMN IF NOT EXISTS known_titles_3 BIGINT UNSIGNED NOT NULL DEFAULT 0")();
@@ -3098,108 +3111,6 @@ final class CharacterStatements
             accountId);
     }
 
-    /// Every group with its members, and the names of both.
-    GroupRecord[] loadGroups()
-    {
-        GroupRecord[] groups;
-        size_t[uint] position;
-        foreach (row; characters.query!("SELECT g.groupId, g.leaderGuid, g.mainTank, g.mainAssistant, g.lootMethod, "
-            ~ "g.looterGuid, g.lootThreshold, g.icon1, g.icon2, g.icon3, g.icon4, g.icon5, g.icon6, g.icon7, g.icon8, "
-            ~ "g.isRaid, c.name FROM `groups` g LEFT JOIN characters c ON c.guid = g.leaderGuid ORDER BY g.groupId")())
-        {
-            GroupRecord g;
-            g.id = row.get!uint(0);
-            g.leader = row.get!uint(1);
-            g.mainTank = row.get!uint(2);
-            g.mainAssistant = row.get!uint(3);
-            g.lootMethod = cast(ubyte) row.get!uint(4);
-            g.looter = row.get!uint(5);
-            g.lootThreshold = cast(ubyte) row.get!uint(6);
-            foreach (i; 0 .. 8)
-                g.icons[i] = row.get!ulong(7 + i);
-            g.isRaid = row.get!uint(15) != 0;
-            g.leaderName = row.isNull(16) ? null : row.get!string(16);
-            position[g.id] = groups.length;
-            groups ~= g;
-        }
-        foreach (row; characters.query!("SELECT m.groupId, m.memberGuid, m.assistant, m.subgroup, c.name "
-            ~ "FROM group_member m LEFT JOIN characters c ON c.guid = m.memberGuid ORDER BY m.groupId")())
-        {
-            const member = GroupMemberRecord(row.get!uint(1), row.isNull(4) ? null : row.get!string(4),
-                row.get!uint(2) != 0, cast(ubyte) row.get!uint(3));
-            if (auto at = row.get!uint(0) in position)
-                groups[*at].members ~= member;
-            else
-                groups ~= GroupRecord(row.get!uint(0), 0, 0, 0, 0, 0, 0, (ulong[8]).init, false, null, [member]);
-        }
-        static if (isTbc)
-            foreach (row; characters.query!("SELECT groupId, difficulty, "
-                    ~ (isWotlk ? "raid_difficulty" : "0") ~ " FROM `groups`")())
-                if (auto at = row.get!uint(0) in position)
-                {
-                    groups[*at].difficulty = cast(ubyte) row.get!uint(1);
-                    groups[*at].raidDifficulty = cast(ubyte) row.get!uint(2);
-                }
-        return groups;
-    }
-
-    private bool groupLootTurnsReady;
-
-    private void prepareGroupLootTurns()
-    {
-        if (groupLootTurnsReady)
-            return;
-        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_group_loot_turn ("
-            ~ "id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, group_id INT UNSIGNED NOT NULL, "
-            ~ "node SMALLINT UNSIGNED NOT NULL, drop_token BIGINT UNSIGNED NOT NULL, assigned BIGINT UNSIGNED NOT NULL, "
-            ~ "next_looter BIGINT UNSIGNED NOT NULL, member_order VARCHAR(448) NOT NULL, recorded_at BIGINT NOT NULL, PRIMARY KEY (id), "
-            ~ "UNIQUE KEY drop_identity (group_id, node, drop_token), KEY group_order (group_id, id), "
-            ~ "KEY group_expiry (group_id, recorded_at)) ENGINE=InnoDB")();
-        groupLootTurnsReady = true;
-    }
-
-    GroupLootRotation loadGroupLootRotation(uint group, ushort node, ulong drop)
-    {
-        import dmangos.plaindata : decode;
-        import std.base64 : Base64;
-
-        prepareGroupLootTurns();
-        foreach (row; characters.query!("SELECT next_looter, assigned FROM dmangos_group_loot_turn "
-            ~ "WHERE group_id = ? AND node = ? AND drop_token = ?")(group, node, drop))
-            return GroupLootRotation(row.get!ulong(0), row.get!ulong(1));
-        foreach (row; characters.query!("SELECT next_looter, member_order FROM dmangos_group_loot_turn WHERE group_id = ? "
-            ~ "ORDER BY id DESC LIMIT 1")(group))
-        {
-            const(ubyte)[] bytes = Base64.decode(row.get!string(1));
-            ulong[] order;
-            decode(bytes, order);
-            return GroupLootRotation(row.get!ulong(0), 0, order);
-        }
-        return GroupLootRotation.init;
-    }
-
-    bool recordGroupLootRotation(uint group, ushort node, ulong drop, const ref GroupLootRotation turn, long now)
-    {
-        import dmangos.plaindata : encode;
-        import std.base64 : Base64;
-
-        prepareGroupLootTurns();
-        ubyte[] bytes;
-        encode(bytes, turn.order);
-        const order = Base64.encode(bytes).idup;
-        bool saved;
-        characters.transaction({
-            saved = characters.execute!("INSERT IGNORE INTO dmangos_group_loot_turn "
-                ~ "(group_id, node, drop_token, assigned, next_looter, member_order, recorded_at) "
-                ~ "SELECT groupId, ?, ?, ?, ?, ?, ? FROM `groups` WHERE groupId = ?")(
-                    node, drop, turn.assigned, turn.nextLooter, order, now, group) == 1;
-            if (saved)
-                characters.execute!("DELETE FROM dmangos_group_loot_turn WHERE group_id = ? AND recorded_at < ?")(
-                    group, now - 120);
-        });
-        return saved;
-    }
-
     private bool lootCoinsReady;
 
     private void prepareLootCoins()
@@ -3330,69 +3241,6 @@ final class CharacterStatements
                     now, key.token, key.loot, key.map, key.slot, key.player, lootAwardClaimed) == 1)
                 saveInventory(key.player, money, playerBytes2, changes);
         });
-    }
-
-    /// Saves a new group with its members.
-    void createGroup(const ref GroupRecord g)
-    {
-        prepareGroupLootTurns();
-        characters.transaction({
-            characters.execute!"DELETE FROM `groups` WHERE groupId = ?"(g.id);
-            characters.execute!"DELETE FROM group_member WHERE groupId = ?"(g.id);
-            characters.execute!"DELETE FROM dmangos_group_loot_turn WHERE group_id = ?"(g.id);
-            characters.execute!("INSERT INTO `groups` (groupId, leaderGuid, mainTank, mainAssistant, lootMethod, "
-                ~ "looterGuid, lootThreshold, icon1, icon2, icon3, icon4, icon5, icon6, icon7, icon8, isRaid) "
-                ~ "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")(g.id, g.leader, g.mainTank,
-                g.mainAssistant, g.lootMethod, g.looter, g.lootThreshold, g.icons[0], g.icons[1], g.icons[2],
-                g.icons[3], g.icons[4], g.icons[5], g.icons[6], g.icons[7], g.isRaid ? 1 : 0);
-            static if (isTbc)
-                characters.execute!"UPDATE `groups` SET difficulty = ? WHERE groupId = ?"(g.difficulty, g.id);
-            static if (isWotlk)
-                characters.execute!"UPDATE `groups` SET raid_difficulty = ? WHERE groupId = ?"(g.raidDifficulty, g.id);
-        });
-    }
-
-    /// The `groups` columns that change after creation (leader, raid, loot method, ...).
-    void updateGroup(const ref GroupRecord g)
-    {
-        characters.execute!("UPDATE `groups` SET leaderGuid = ?, mainTank = ?, mainAssistant = ?, lootMethod = ?, "
-            ~ "looterGuid = ?, lootThreshold = ?, isRaid = ? WHERE groupId = ?")(g.leader, g.mainTank, g.mainAssistant,
-            g.lootMethod, g.looter, g.lootThreshold, g.isRaid ? 1 : 0, g.id);
-        static if (isTbc)
-            characters.execute!"UPDATE `groups` SET difficulty = ? WHERE groupId = ?"(g.difficulty, g.id);
-        static if (isWotlk)
-            characters.execute!"UPDATE `groups` SET raid_difficulty = ? WHERE groupId = ?"(g.raidDifficulty, g.id);
-    }
-
-    /// Deletes a disbanded group and its members.
-    void deleteGroup(uint groupId)
-    {
-        prepareGroupLootTurns();
-        characters.transaction({
-            characters.execute!"DELETE FROM `groups` WHERE groupId = ?"(groupId);
-            characters.execute!"DELETE FROM group_member WHERE groupId = ?"(groupId);
-            characters.execute!"DELETE FROM dmangos_group_loot_turn WHERE group_id = ?"(groupId);
-        });
-    }
-
-    /// Adds a member to a group.
-    void addGroupMember(uint groupId, const GroupMemberRecord m)
-    {
-        characters.execute!"INSERT INTO group_member (groupId, memberGuid, assistant, subgroup) VALUES (?, ?, ?, ?)"(
-            groupId, m.guid, m.assistant ? 1 : 0, m.subGroup);
-    }
-
-    /// A member's assistant flag and subgroup.
-    void updateGroupMember(const GroupMemberRecord m)
-    {
-        characters.execute!"UPDATE group_member SET assistant = ?, subgroup = ? WHERE memberGuid = ?"(
-            m.assistant ? 1 : 0, m.subGroup, m.guid);
-    }
-
-    /// Removes a member from its group.
-    void removeGroupMember(uint guid)
-    {
-        characters.execute!"DELETE FROM group_member WHERE memberGuid = ?"(guid);
     }
 
     /// A character's name, race, gender and class, for a name query; null if there is no such character.

@@ -12,13 +12,14 @@
 module dmangos.world.social.groupservice;
 
 import std.typecons : Flag, No, Yes;
+import dmangos.clientversion : isWotlk;
 
 import dmangos.protocol.group : meetingStoneComplete, meetingStoneInProgress;
 import dmangos.protocol.lfg : lfgUpdate;
 
 public import dmangos.cluster.protocol : GroupOp; // a cluster message's field
 
-import dmangos.cluster.protocol : GroupCommand;
+import dmangos.cluster.protocol : DungeonFinderEntry, GroupCommand;
 import dmangos.cluster.services : Call, Service, ServiceKind;
 import dmangos.world.core.context : WorldContext;
 import dmangos.world.character : PlayerDirectory;
@@ -26,6 +27,7 @@ import dmangos.world.social.group;
 import dmangos.world.core.map : packetBody;
 import dmangos.world.social.meetingstone;
 import dmangos.world.social.lookingforgroup;
+import dmangos.world.social.dungeonfinder : enterDungeonFinderDungeon;
 import dmangos.world.social.dungeonfinderservice : DungeonFinderService;
 import dmangos.world.social.dungeonqueue : DungeonQueue;
 import core.time : Duration, MonoTime, msecs;
@@ -187,7 +189,7 @@ final class GroupService
         this.directory = directory;
         this.allGroups = allGroups;
         dungeonFinder = new DungeonFinderService(allGroups, directory,
-            env.clientData is null ? null : env.clientData.lfgDungeons.rows, &online);
+            env.clientData is null ? null : env.clientData.lfgDungeons.rows, &online, &nameOf, &enterDungeon);
     }
 
     /// Refresh the write revision on startup and restore the old coordinator's queues on promotion.
@@ -432,7 +434,7 @@ final class GroupService
         }
         case GroupOp.meetingStoneJoin, GroupOp.meetingStoneLeave, GroupOp.meetingStoneInfo, GroupOp.lfgWish,
             GroupOp.lfgMore, GroupOp.lfgComment, GroupOp.lfgClearWishes, GroupOp.lfgSwitch, GroupOp.lfgList,
-            GroupOp.dungeonJoin, GroupOp.dungeonLeave, GroupOp.dungeonRoles:
+            GroupOp.dungeonJoin, GroupOp.dungeonLeave, GroupOp.dungeonRoles, GroupOp.dungeonProposal:
             return queueCommand(c);
         case GroupOp.logout:
             // Logging out: invitations lapse; a party (not a raid) is left when logging out normally.
@@ -549,6 +551,29 @@ final class GroupService
     /// LookingForGroup channel's rule).
     void delegate(ulong guid, bool listed) listingChanged;
 
+    /// 3.3.5a: sends a `DungeonFinderEntry` to the node that simulates its player (a cluster's).
+    void delegate(ushort node, const ref DungeonFinderEntry entry) dungeonEntryElsewhere;
+
+    /// 3.3.5a: the Dungeon Finder made player `guid`'s group for dungeon `dungeon` (its id): its node takes it in.
+    void enterDungeon(ulong guid, uint dungeon)
+    {
+        if (players.onlinePlayer(guid) !is null)
+            return enterDungeonHere(guid, dungeon);
+        const remote = players.remotePlayer(guid);
+        if (remote is null || dungeonEntryElsewhere is null)
+            return;
+        const entry = DungeonFinderEntry(guid, dungeon);
+        dungeonEntryElsewhere(remote.node, entry);
+    }
+
+    /// ditto, for a player this node simulates (none: nothing).
+    void enterDungeonHere(ulong guid, uint dungeon)
+    {
+        static if (isWotlk)
+            if (auto who = players.onlinePlayer(guid))
+                enterDungeonFinderDungeon(who, dungeon, env.clientData, env.worldData);
+    }
+
 private:
     // At a stone: a party's leader queues its party; a player alone queues itself.
     /// The assistant flag, by the leader; 2.4.3's main tank and main assist, by the leader or an assistant (TrinityCore
@@ -599,7 +624,7 @@ private:
     /// A command for the meeting stones or the Looking For Group tool.
     void queueCommand(const ref GroupCommand c)
     {
-        if (c.op == GroupOp.dungeonJoin || c.op == GroupOp.dungeonLeave || c.op == GroupOp.dungeonRoles)
+        if (c.op >= GroupOp.dungeonJoin && c.op <= GroupOp.dungeonProposal)
             dungeonFinder.run(c);
         else if (c.op == GroupOp.meetingStoneJoin)
             meetingStoneJoin(c);
@@ -656,7 +681,7 @@ private:
         case GroupOp.targetIcon: case GroupOp.raidConvert: case GroupOp.changeSubGroup: case GroupOp.swapSubGroup:
         case GroupOp.assistant: case GroupOp.logout: case GroupOp.battlegroundAdd: case GroupOp.meetingStoneJoin:
         case GroupOp.meetingStoneLeave: case GroupOp.meetingStoneInfo: case GroupOp.partyAssignment:
-        case GroupOp.dungeonJoin: case GroupOp.dungeonLeave: case GroupOp.dungeonRoles:
+        case GroupOp.dungeonJoin: case GroupOp.dungeonLeave: case GroupOp.dungeonRoles: case GroupOp.dungeonProposal:
             return;
         }
         const status = lfgUpdate(e.queued, e.lookingForGroup, e.lookingForMore,

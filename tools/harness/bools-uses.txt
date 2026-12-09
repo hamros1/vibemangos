@@ -91,7 +91,7 @@ world/character/questhandlers.d 1
 world/character/reputation.d 3
 world/character/reputationhandlers.d 1
 world/character/spellbook.d 2
-world/character/store.d 8
+world/character/store.d 7
 world/character/teleport.d 1
 world/cluster/bridge.d 9
 world/cluster/replication.d 1

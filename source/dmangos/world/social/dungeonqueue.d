@@ -14,7 +14,13 @@
  * The queue is plain data with no world in it: the group service (`dmangos.world.social.groupservice`, on the
  * coordinator in a cluster) keeps it with its other queues, carries out what it decides, and tells the players.
  *
- * The role check's time is this server's choice: neither the client nor the period's sources give one.
+ * Tickets of one faction whose members together make a group of five, and who have a dungeon in common, are offered
+ * it (`dmangos.world.social.dungeonmatch`): a proposal, which every member accepts or declines. One who declines, or
+ * does not answer in time (`proposalTime`), leaves the queue with its ticket's other members; the other tickets wait
+ * again, in their places.
+ *
+ * The role check's and the proposal's times are this server's choice: neither the client nor the period's sources
+ * give one.
  */
 module dmangos.world.social.dungeonqueue;
 
@@ -55,6 +61,9 @@ enum ubyte tanksWanted = 1, healersWanted = 1, damageWanted = 3;
 
 /// How long a group's members have to answer its role check.
 enum long roleCheckTime = 60 * 1000;
+
+/// How long the players offered a dungeon have to accept it.
+enum long proposalTime = 45 * 1000;
 
 /**
  * Whether members of these roles can each take a different place in a group of five (one tank, one healer, three
@@ -153,8 +162,8 @@ bool mixesRandom(const(uint)[] asked) pure nothrow @nogc @safe
 }
 
 /// What a join or a role check's answer says of the player, packed in `GroupCommand.number`: its roles (bits 0-7),
-/// level (8-15), the join's two switches (16, 17), and whether it is on random dungeon cooldown (18: its node
-/// cannot tell whether its group asks for a random dungeon).
+/// level (8-15), the join's two switches (16, 17), whether it is on random dungeon cooldown (18: its node cannot
+/// tell whether its group asks for a random dungeon), and whether it is of the Horde (19).
 struct DungeonAsk
 {
     ubyte roles;
@@ -162,19 +171,20 @@ struct DungeonAsk
     bool noPartial;
     bool achievements;
     bool randomCooldown;
+    bool horde;
 
     /// Packed.
     uint packed() const pure nothrow @nogc @safe
     {
         return roles | uint(level) << 8 | uint(noPartial) << 16 | uint(achievements) << 17
-            | uint(randomCooldown) << 18;
+            | uint(randomCooldown) << 18 | uint(horde) << 19;
     }
 
     /// Unpacked.
     static DungeonAsk of(uint number) pure nothrow @nogc @safe
     {
         return DungeonAsk(cast(ubyte) number, cast(ubyte)(number >> 8), (number & 1 << 16) != 0,
-            (number & 1 << 17) != 0, (number & 1 << 18) != 0);
+            (number & 1 << 17) != 0, (number & 1 << 18) != 0, (number & 1 << 19) != 0);
     }
 }
 
@@ -233,6 +243,14 @@ struct DungeonTicket
     long checkLeftMs;        /// ... and has this long left
     long waitedMs;           /// in the queue this long (past its role check)
     uint[] dungeons;         /// what it waits for: dungeon ids open to every member
+    bool horde;              /// its faction's
+    uint proposal;           /// the proposal it is in (0: none)
+
+    /// Whether it waits to be matched: past its role check, in no proposal.
+    bool waiting() const pure nothrow @nogc @safe
+    {
+        return !checking && !proposal;
+    }
 
     /// The member with `guid`, or null.
     inout(DungeonSeeker)* member(ulong guid) inout pure nothrow @nogc
@@ -271,11 +289,70 @@ struct DungeonTicket
     }
 }
 
+/// A player offered a dungeon.
+struct ProposedMember
+{
+    ulong guid;
+    uint ticket;     /// its ticket's id
+    ubyte role;      /// the one role it would take (`DungeonRole`)
+    bool answered;
+    bool accepted;
+}
+
+/// A dungeon offered to the members of some tickets, who together make a group.
+struct DungeonProposal
+{
+    uint id;
+    uint dungeon;             /// its id in `LFGDungeons.dbc`
+    ProposedMember[] members; /// in their tickets' order
+    long leftMs;              /// to accept it
+
+    /// The member with `guid`, or null.
+    inout(ProposedMember)* member(ulong guid) inout pure nothrow @nogc
+    {
+        foreach (ref m; members)
+            if (m.guid == guid)
+                return &m;
+        return null;
+    }
+
+    /// Whether every member accepted.
+    bool accepted() const pure nothrow @nogc @safe
+    {
+        foreach (ref m; members)
+            if (!m.accepted)
+                return false;
+        return true;
+    }
+
+    /// The tickets with a member who has not answered.
+    uint[] unanswered() const pure nothrow @safe
+    {
+        uint[] ids;
+        foreach (ref m; members)
+            if (!m.answered && (!ids.length || ids[$ - 1] != m.ticket))
+                ids ~= m.ticket;
+        return ids;
+    }
+
+    /// The tickets in it, each once, in order.
+    uint[] tickets() const pure nothrow @safe
+    {
+        uint[] ids;
+        foreach (ref m; members)
+            if (!ids.length || ids[$ - 1] != m.ticket)
+                ids ~= m.ticket;
+        return ids;
+    }
+}
+
 /// See the module documentation.
 struct DungeonQueue
 {
     DungeonTicket[] tickets;
     uint nextId = 1;
+    DungeonProposal[] proposals;
+    uint nextProposal = 1;
 
     /// The ticket `guid` is in, or null.
     inout(DungeonTicket)* ticketOf(ulong guid) inout pure nothrow @nogc
@@ -318,8 +395,8 @@ struct DungeonQueue
     }
 
     /// `ms` passed: the tickets' waits grow; returns the role checks that ran out of time (still queued, for
-    /// the service to end).
-    uint[] update(long ms) pure nothrow @safe
+    /// the service to end), and `lateProposals` the proposals that did.
+    uint[] update(long ms, out uint[] lateProposals) pure nothrow @safe
     {
         uint[] expired;
         foreach (ref t; tickets)
@@ -331,7 +408,50 @@ struct DungeonQueue
             }
             else
                 t.waitedMs += ms;
+        foreach (ref p; proposals)
+        {
+            p.leftMs -= ms;
+            if (p.leftMs <= 0)
+                lateProposals ~= p.id;
+        }
         return expired;
+    }
+
+    /// The proposal with `id`, or null.
+    inout(DungeonProposal)* proposal(uint id) inout pure nothrow @nogc
+    {
+        foreach (ref p; proposals)
+            if (p.id == id)
+                return &p;
+        return null;
+    }
+
+    /// Dungeon `dungeon` offered to `members` (their tickets' members, in a role each), under a new id (returned):
+    /// their tickets wait no more.
+    uint propose(uint dungeon, ProposedMember[] members) pure nothrow
+    {
+        const id = nextProposal++;
+        if (nextProposal == 0)
+            nextProposal = 1;
+        proposals ~= DungeonProposal(id, dungeon, members, proposalTime);
+        foreach (ref m; members)
+            if (auto t = ticket(m.ticket))
+                t.proposal = id;
+        return id;
+    }
+
+    /// Proposal `id` taken out: the tickets still queued in it wait again.
+    void dropProposal(uint id) pure nothrow @safe
+    {
+        foreach (i, ref p; proposals)
+            if (p.id == id)
+            {
+                proposals = proposals[0 .. i] ~ proposals[i + 1 .. $];
+                break;
+            }
+        foreach (ref t; tickets)
+            if (t.proposal == id)
+                t.proposal = 0;
     }
 }
 
@@ -379,11 +499,17 @@ unittest
     const b = queue.add(party);
     assert(queue.ticketOf(9).id == b && queue.ticketOf(7).id == a && queue.ticketOf(1) is null);
     assert(!queue.ticket(b).allAnswered && queue.ticket(a).allAnswered);
-    assert(queue.update(roleCheckTime - 1) == [] && queue.ticket(a).waitedMs == roleCheckTime - 1);
-    assert(queue.update(1) == [b]);
+    uint[] late;
+    assert(queue.update(roleCheckTime - 1, late) == [] && queue.ticket(a).waitedMs == roleCheckTime - 1);
+    assert(queue.update(1, late) == [b] && late == []);
+    const offered = queue.propose(202, [ProposedMember(7, a, DungeonRole.damage)]);
+    assert(!queue.ticket(a).waiting && queue.proposal(offered).tickets == [a] && !queue.proposal(offered).accepted);
+    assert(queue.update(proposalTime, late) == [b] && late == [offered]);
+    queue.dropProposal(offered);
+    assert(queue.ticket(a).waiting && queue.proposal(offered) is null);
     assert(queue.remove(a) && !queue.remove(a) && queue.tickets.length == 1);
 
-    const ask = DungeonAsk(DungeonRole.tank | DungeonRole.leader, 80, true, false, true);
+    const ask = DungeonAsk(DungeonRole.tank | DungeonRole.leader, 80, true, false, true, true);
     assert(DungeonAsk.of(ask.packed) == ask);
     uint[] asked;
     DungeonLock[] locks;

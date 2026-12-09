@@ -165,6 +165,7 @@ interface ReplicationHandler
     void killShare(ushort peer, const ref KillShare message);
     void scriptQuestCredit(ushort peer, const ref ScriptQuestCredit message);
     void lookingForGroupListed(ushort peer, const ref LookingForGroupListed message);
+    void dungeonFinderEntry(ushort peer, const ref DungeonFinderEntry message);
     void groupLootRoll(ushort peer, const ref GroupLootRoll message);
     void lootCoinShare(ushort peer, const ref LootCoinShare message);
     void partyQuest(ushort peer, const ref PartyQuest message);
@@ -3948,8 +3949,7 @@ unittest
     auto coordinator = cluster.add(1, 9000, 1, CoordinatorSetup(regions.dup, cost.dup, new TestCounters));
     auto b = cluster.add(2, 9001);
     const(ubyte)[][uint] received;
-    b.onOwnership = (const(Region)[] gained, const(Region)[] lost, const(ubyte)[][uint] arriving,
-        ref ubyte[][uint]) {
+    b.onOwnership = (const(Region)[] gained, const(Region)[] lost, const(ubyte)[][uint] arriving, ref ubyte[][uint]) {
         foreach (id, objects; arriving)
             received[id] = objects;
     };

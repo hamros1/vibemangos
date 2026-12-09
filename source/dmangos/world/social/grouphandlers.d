@@ -11,8 +11,9 @@ module dmangos.world.social.grouphandlers;
 import dmangos.protocol.group : ClientRaidReadyCheck, ClientRaidTargetUpdate;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.group : ClientPartyAssignment, partyMemberStatsFull, raidReadyCheck, raidReadyCheckAnswer, raidReadyCheckFinished;
-import dmangos.protocol.dungeonfinder : ClientLfgJoin, ClientLfgSetRoles, DungeonLock, JoinResult, MemberLocks,
-    lfgPartyInfo, lfgPlayerInfo;
+import dmangos.protocol.dungeonfinder : ClientLfgJoin, ClientLfgProposalResult, ClientLfgSetRoles, DungeonLock,
+    JoinResult, MemberLocks, lfgPartyInfo, lfgPlayerInfo;
+import dmangos.world.data.clientdata : Team;
 import dmangos.protocol.instance : RaidLockout;
 import dmangos.protocol.login : raidDifficulty;
 import dmangos.protocol.packet : ClientWord, packet;
@@ -466,10 +467,18 @@ package(dmangos.world):
                 dungeonNumbers(null, myLocks()));
         }
 
+        /// An answer to the dungeon offered to a group found.
+        @Handles(Opcode.CMSG_LFG_PROPOSAL_RESULT, WorldState.inWorld)
+        void handleLfgProposalResult(const ClientLfgProposalResult answer)
+        {
+            groupCommand(GroupOp.dungeonProposal, 0, null, null, answer.proposal, answer.accepted != 0);
+        }
+
         private DungeonAsk askOf(ubyte roles, bool noPartial, bool achievements)
         {
             return DungeonAsk(roles, cast(ubyte) me.state.level, noPartial, achievements,
-                me.state.auras.find(spellDungeonCooldown) !is null);
+                me.state.auras.find(spellDungeonCooldown) !is null,
+                env.clientData.teamForRace(me.state.race) == Team.horde);
         }
 
         // What keeps the player out of any dungeon: Dungeon Deserter.

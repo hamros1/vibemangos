@@ -6,7 +6,7 @@
 module dmangos.world.cluster.bridge;
 
 import dmangos.cluster.protocol : AreaDamage, CreatureSwing, GameObjectSpell, GroupLootRoll, LootCoinShare, PartyHeal, PeriodicResult,
-    GroupCatalog, PartyAreaAura, PartyQuest, PartySummon, QuestLootCheck, ScriptCreatureStep, ScriptGameObject, ScriptQuestCredit, TotemWeaponEnchant, LookingForGroupListed;
+    GroupCatalog, PartyAreaAura, PartyQuest, PartySummon, QuestLootCheck, ScriptCreatureStep, ScriptGameObject, ScriptQuestCredit, TotemWeaponEnchant, LookingForGroupListed, DungeonFinderEntry;
 
 import core.time : Duration, MonoTime, msecs, seconds;
 
@@ -113,6 +113,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         services = context.services;
         dungeons = context.dungeons;
         groupService = context.groupService;
+        groupService.dungeonEntryElsewhere = &sendDungeonFinderEntry;
         cluster.gatewayReachable = (ushort home) => linkedOwner(home).node != 0;
         cluster.nodeReachable = (ushort target) => node.canSend(target);
         cluster.announcePresence = &announcePresence;
@@ -815,6 +816,18 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     {
         if (cluster.lookingForGroupListedHere !is null)
             cluster.lookingForGroupListedHere(m.player, m.listed);
+    }
+
+    /// For the context: the Dungeon Finder made the group of a player another node simulates.
+    void sendDungeonFinderEntry(ushort target, const ref DungeonFinderEntry entry)
+    {
+        node.sendTo(target, entry);
+    }
+
+    /// The coordinator's Dungeon Finder made the group of a player here.
+    void dungeonFinderEntry(ushort peer, const ref DungeonFinderEntry m)
+    {
+        groupService.enterDungeonHere(m.player, m.dungeon);
     }
 
     /// Another node's database script credits a player here.
