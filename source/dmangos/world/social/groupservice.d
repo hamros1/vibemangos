@@ -19,7 +19,7 @@ import dmangos.protocol.lfg : lfgUpdate;
 
 public import dmangos.cluster.protocol : GroupOp; // a cluster message's field
 
-import dmangos.cluster.protocol : DungeonFinderEntry, GroupCommand;
+import dmangos.cluster.protocol : DungeonFinderOrder, DungeonOrder, GroupCommand;
 import dmangos.cluster.services : Call, Service, ServiceKind;
 import dmangos.world.core.context : WorldContext;
 import dmangos.world.character : PlayerDirectory;
@@ -27,9 +27,9 @@ import dmangos.world.social.group;
 import dmangos.world.core.map : packetBody;
 import dmangos.world.social.meetingstone;
 import dmangos.world.social.lookingforgroup;
-import dmangos.world.social.dungeonfinder : enterDungeonFinderDungeon;
+import dmangos.world.social.dungeonfinder : carryOutDungeonOrder;
 import dmangos.world.social.dungeonfinderservice : DungeonFinderService;
-import dmangos.world.social.dungeonqueue : DungeonQueue;
+import dmangos.world.social.dungeonqueue : DungeonQueue, dungeonDone;
 import core.time : Duration, MonoTime, msecs;
 import dmangos.world.core.online : OnlinePlayer;
 import dmangos.world.session.opcodes : Opcode;
@@ -188,8 +188,9 @@ final class GroupService
         this.players = players;
         this.directory = directory;
         this.allGroups = allGroups;
+        allGroups.leavingDungeonGroup = &leavingDungeonGroup;
         dungeonFinder = new DungeonFinderService(allGroups, directory,
-            env.clientData is null ? null : env.clientData.lfgDungeons.rows, &online, &nameOf, &enterDungeon);
+            env.clientData is null ? null : env.clientData.lfgDungeons.rows, &online, &nameOf, &dungeonOrder);
     }
 
     /// Refresh the write revision on startup and restore the old coordinator's queues on promotion.
@@ -323,8 +324,7 @@ final class GroupService
                 return result(c, PartyOperation.PARTY_OP_INVITE, "", PartyResult.ERR_GROUP_FULL);
             if (!group.isCreated)
                 group.create();
-            group.addMember(c.guid, c.name);
-            return;
+            return cast(void) group.addMember(c.guid, c.name);
         case GroupOp.decline:
             auto group = groups.invitationOf(c.guid);
             if (group is null)
@@ -434,14 +434,15 @@ final class GroupService
         }
         case GroupOp.meetingStoneJoin, GroupOp.meetingStoneLeave, GroupOp.meetingStoneInfo, GroupOp.lfgWish,
             GroupOp.lfgMore, GroupOp.lfgComment, GroupOp.lfgClearWishes, GroupOp.lfgSwitch, GroupOp.lfgList,
-            GroupOp.dungeonJoin, GroupOp.dungeonLeave, GroupOp.dungeonRoles, GroupOp.dungeonProposal:
+            GroupOp.dungeonJoin, GroupOp.dungeonLeave, GroupOp.dungeonRoles, GroupOp.dungeonProposal,
+            GroupOp.dungeonDone, GroupOp.dungeonKickVote:
             return queueCommand(c);
         case GroupOp.logout:
             // Logging out: invitations lapse; a party (not a raid) is left when logging out normally.
             leaveQueues(c.guid);
             groups.uninvite(c.guid);
             auto group = groups.of(c.guid);
-            if (group !is null && !group.isRaid && c.number)
+            if (group !is null && !group.isRaid && !group.dungeonSlot && c.number) // (the Dungeon Finder's: kept)
                 group.removeMember(c.guid, RemoveMethod.leave);
             return;
         }
@@ -551,27 +552,36 @@ final class GroupService
     /// LookingForGroup channel's rule).
     void delegate(ulong guid, bool listed) listingChanged;
 
-    /// 3.3.5a: sends a `DungeonFinderEntry` to the node that simulates its player (a cluster's).
-    void delegate(ushort node, const ref DungeonFinderEntry entry) dungeonEntryElsewhere;
+    /// 3.3.5a: sends a `DungeonFinderOrder` to the node that simulates its player (a cluster's).
+    void delegate(ushort node, const ref DungeonFinderOrder entry) dungeonOrderElsewhere;
 
-    /// 3.3.5a: the Dungeon Finder made player `guid`'s group for dungeon `dungeon` (its id): its node takes it in.
-    void enterDungeon(ulong guid, uint dungeon)
+    /// 3.3.5a: what the Dungeon Finder has a player's node do (`DungeonFinderOrder`), wherever it is.
+    void dungeonOrder(const DungeonFinderOrder order)
     {
-        if (players.onlinePlayer(guid) !is null)
-            return enterDungeonHere(guid, dungeon);
-        const remote = players.remotePlayer(guid);
-        if (remote is null || dungeonEntryElsewhere is null)
-            return;
-        const entry = DungeonFinderEntry(guid, dungeon);
-        dungeonEntryElsewhere(remote.node, entry);
+        if (players.onlinePlayer(order.player) !is null)
+            return dungeonOrderHere(order);
+        const remote = players.remotePlayer(order.player);
+        if (remote !is null && dungeonOrderElsewhere !is null)
+            dungeonOrderElsewhere(remote.node, order);
+    }
+
+    /**
+     * 3.3.5a: member `guid` leaves a group the Dungeon Finder made, or is put out: its node takes it out of the
+     * dungeon, and one that left before the dungeon was done gets Dungeon Deserter.
+     */
+    void leavingDungeonGroup(const Group group, ulong guid, RemoveMethod method)
+    {
+        const deserted = method == RemoveMethod.leave && !(group.dungeonFlags & dungeonDone);
+        dungeonOrder(DungeonFinderOrder(guid, deserted ? DungeonOrder.deserted : DungeonOrder.removed,
+            group.dungeonSlot & 0xFF_FFFF));
     }
 
     /// ditto, for a player this node simulates (none: nothing).
-    void enterDungeonHere(ulong guid, uint dungeon)
+    void dungeonOrderHere(const ref DungeonFinderOrder order)
     {
         static if (isWotlk)
-            if (auto who = players.onlinePlayer(guid))
-                enterDungeonFinderDungeon(who, dungeon, env.clientData, env.worldData);
+            if (auto who = players.onlinePlayer(order.player))
+                carryOutDungeonOrder(who, order, env.clientData, env.worldData);
     }
 
 private:
@@ -624,7 +634,7 @@ private:
     /// A command for the meeting stones or the Looking For Group tool.
     void queueCommand(const ref GroupCommand c)
     {
-        if (c.op >= GroupOp.dungeonJoin && c.op <= GroupOp.dungeonProposal)
+        if (c.op >= GroupOp.dungeonJoin && c.op <= GroupOp.dungeonKickVote)
             dungeonFinder.run(c);
         else if (c.op == GroupOp.meetingStoneJoin)
             meetingStoneJoin(c);
@@ -682,6 +692,7 @@ private:
         case GroupOp.assistant: case GroupOp.logout: case GroupOp.battlegroundAdd: case GroupOp.meetingStoneJoin:
         case GroupOp.meetingStoneLeave: case GroupOp.meetingStoneInfo: case GroupOp.partyAssignment:
         case GroupOp.dungeonJoin: case GroupOp.dungeonLeave: case GroupOp.dungeonRoles: case GroupOp.dungeonProposal:
+        case GroupOp.dungeonDone: case GroupOp.dungeonKickVote:
             return;
         }
         const status = lfgUpdate(e.queued, e.lookingForGroup, e.lookingForMore,
@@ -983,9 +994,13 @@ private:
         return PartyResult.ERR_PARTY_RESULT_OK;
     }
 
-    /// The common part of the two uninvites: kick a member, or withdraw an invitation.
+    /// The common part of the two uninvites: kick a member, or withdraw an invitation. 3.3.5a: in the Dungeon
+    /// Finder's group, any member asks for a vote instead (`text2` its reason).
     void uninvite(const ref GroupCommand c, ulong guid, string name)
     {
+        if (auto group = allGroups.of(c.guid))
+            if (group.dungeonSlot && guid && group.isMember(guid))
+                return dungeonFinder.startKickVote(group, c.guid, guid, c.text2);
         const allowed = canUninvite(c);
         if (allowed != PartyResult.ERR_PARTY_RESULT_OK)
             return result(c, PartyOperation.PARTY_OP_LEAVE, "", allowed);

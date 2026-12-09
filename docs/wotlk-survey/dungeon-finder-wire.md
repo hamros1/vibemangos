@@ -95,12 +95,25 @@ the variable parts times the strangers.)
 **`SMSG_LFG_DISABLED`**: (empty) the client clears its Dungeon Finder state and says "This system is currently
 disabled."
 
+**`CMSG_GROUP_UNINVITE_GUID`** (3.3.5a): guid, then a string, the reason a Dungeon Finder group's vote shows
+(`CGPlayer_C::Uninvite`). **`CMSG_LFG_SET_BOOT_VOTE`**: u8 agrees. **`CMSG_LFG_TELEPORT`**: u8 out.
+
+The reward's u8 after the slots is read into `m_first` and not used again; the client prints the base and the
+variable (times the strangers) money and experience itself, and `GetLFGCompletionReward` shows the actual slot's
+dungeon. A boot update that is no longer in progress makes the client say whether the vote passed (boot votes
+against votes needed).
+
 ## Roles by class
 
 The client offers each class only its roles (`CGLookingForGroup.cpp` `s_classRoles`, by class id 1-11, the leader
 bit included): 0x0B, 0x0F, 0x09, 0x09, 0x0D, 0x0B, 0x0D, 0x09, 0x09, 0x00, 0x0F.
 
 ## Times and debuffs (3.3.5)
+
+The spells' own texts (3.3.5a Spell.dbc) say when each is given: Dungeon Deserter, "You abandoned a dungeon and must
+wait before using the Dungeon Finder again"; Dungeon Cooldown, "You recently queued for a random dungeon and must
+wait before using the Dungeon Finder again". The reward quests (`dungeon_finder_reward`) are repeatable, not daily:
+the first of the day is this server's own count (handed in today), as the frame's "done" says.
 
 Dungeon Deserter (71041) lasts 30 minutes, Dungeon Cooldown (71328) 15 (3.3.5a Spell.dbc; warcraft.wiki.gg Patch
 3.3.3: "has been increased to 30 minutes, up from 15 minutes"; "The cooldown for using the Random Dungeon option

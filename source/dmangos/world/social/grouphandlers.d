@@ -11,15 +11,24 @@ module dmangos.world.social.grouphandlers;
 import dmangos.protocol.group : ClientRaidReadyCheck, ClientRaidTargetUpdate;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.group : ClientPartyAssignment, partyMemberStatsFull, raidReadyCheck, raidReadyCheckAnswer, raidReadyCheckFinished;
-import dmangos.protocol.dungeonfinder : ClientLfgJoin, ClientLfgProposalResult, ClientLfgSetRoles, DungeonLock,
-    JoinResult, MemberLocks, lfgPartyInfo, lfgPlayerInfo;
+import dmangos.protocol.dungeonfinder : ClientLfgJoin, ClientLfgProposalResult, ClientLfgSetBootVote,
+    ClientLfgSetRoles, ClientLfgTeleport, DungeonLock, JoinResult, MemberLocks, lfgPartyInfo, lfgPlayerInfo,
+    lfgTeleportDenied, TeleportDenied;
 import dmangos.world.data.clientdata : Team;
+
+import dmangos.protocol.group : ClientUninviteGuid;
+import dmangos.protocol.packet : ClientGuid;
+import std.traits : Select;
+
+/// `CMSG_GROUP_UNINVITE_GUID`'s body: 3.3.5a's has a reason (a Dungeon Finder group's vote's).
+alias UninviteRequest = Select!(isWotlk, ClientUninviteGuid, ClientGuid);
 import dmangos.protocol.instance : RaidLockout;
 import dmangos.protocol.login : raidDifficulty;
 import dmangos.protocol.packet : ClientWord, packet;
 import dmangos.world.core.worldenvironment : WorldEnvironment;
 import dmangos.world.core.online : PartyPet;
-import dmangos.world.social.dungeonfinder : Seeker, locksOf, rewardsOf;
+import dmangos.world.social.dungeonfinder : enterDungeonFinderDungeon, leaveDungeonFinderDungeon, Seeker, locksOf,
+    rewardsOf;
 import dmangos.world.social.dungeonqueue : DungeonAsk, dungeonNumbers, rolesForClass, spellDungeonCooldown,
     spellDungeonDeserter;
 
@@ -105,9 +114,12 @@ package(dmangos.world):
     }
 
     @Handles(Opcode.CMSG_GROUP_UNINVITE_GUID, WorldState.inWorld)
-    void handleGroupUninviteGuid(const ClientGuid request)
+    void handleGroupUninviteGuid(const UninviteRequest request)
     {
-        groupCommand(GroupOp.uninviteGuid, request.guid);
+        static if (isWotlk)
+            groupCommand(GroupOp.uninviteGuid, request.guid, null, request.reason);
+        else
+            groupCommand(GroupOp.uninviteGuid, request.guid);
     }
 
     @Handles(Opcode.CMSG_GROUP_UNINVITE, WorldState.inWorld)
@@ -467,11 +479,36 @@ package(dmangos.world):
                 dungeonNumbers(null, myLocks()));
         }
 
+        /// A vote on putting a member out of its Dungeon Finder group.
+        @Handles(Opcode.CMSG_LFG_SET_BOOT_VOTE, WorldState.inWorld)
+        void handleLfgSetBootVote(const ClientLfgSetBootVote vote)
+        {
+            groupCommand(GroupOp.dungeonKickVote, 0, null, null, vote.agrees != 0);
+        }
+
         /// An answer to the dungeon offered to a group found.
         @Handles(Opcode.CMSG_LFG_PROPOSAL_RESULT, WorldState.inWorld)
         void handleLfgProposalResult(const ClientLfgProposalResult answer)
         {
             groupCommand(GroupOp.dungeonProposal, 0, null, null, answer.proposal, answer.accepted != 0);
+        }
+
+        /// Into the dungeon the Dungeon Finder made its group for, or out of it, back where it came from.
+        @Handles(Opcode.CMSG_LFG_TELEPORT, WorldState.inWorld)
+        void handleLfgTeleport(const ClientLfgTeleport request)
+        {
+            const group = groups.of(me.state.guid);
+            const row = group is null || !group.dungeonSlot ? null
+                : env.clientData.lfgDungeons.lookup(group.dungeonSlot & 0xFF_FFFF);
+            if (row is null)
+                return;
+            if (!me.state.alive)
+                return me.deliver(lfgTeleportDenied(TeleportDenied.dead));
+            const inside = me.state.mapId == row.mapId;
+            if (request.leaving && inside)
+                leaveDungeonFinderDungeon(me);
+            else if (!request.leaving && !inside && !enterDungeonFinderDungeon(me, row.id, env.clientData, env.worldData))
+                me.deliver(lfgTeleportDenied(TeleportDenied.invalidLocation));
         }
 
         private DungeonAsk askOf(ubyte roles, bool noPartial, bool achievements)

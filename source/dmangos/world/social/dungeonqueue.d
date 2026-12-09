@@ -62,6 +62,14 @@ enum ubyte tanksWanted = 1, healersWanted = 1, damageWanted = 3;
 /// How long a group's members have to answer its role check.
 enum long roleCheckTime = 60 * 1000;
 
+/// A vote to put a member out of a Dungeon Finder group: how many must agree, and in how long.
+enum uint kickVotesNeeded = 3;
+/// ditto
+enum long kickVoteTime = 60 * 1000;
+
+/// A Dungeon Finder group's state (`Group.dungeonFlags`, the client's): its dungeon is done.
+enum ubyte dungeonDone = 0x2;
+
 /// How long the players offered a dungeon have to accept it.
 enum long proposalTime = 45 * 1000;
 
@@ -346,6 +354,38 @@ struct DungeonProposal
     }
 }
 
+/// A vote in a Dungeon Finder group to put a member out (the members but it vote; the one who asked agrees).
+struct KickVote
+{
+    uint group;
+    ulong target;
+    string reason;
+    ulong[] voters;   /// who voted, in order
+    bool[] agreed;    /// ... and how
+    long leftMs;
+
+    /// The votes that agree.
+    uint agreeing() const pure nothrow @nogc @safe
+    {
+        uint count;
+        foreach (yes; agreed)
+            count += yes;
+        return count;
+    }
+
+    /// `guid`'s vote: whether it voted, and how.
+    bool voted(ulong guid, out bool agrees) const pure nothrow @nogc @safe
+    {
+        foreach (i, voter; voters)
+            if (voter == guid)
+            {
+                agrees = agreed[i];
+                return true;
+            }
+        return false;
+    }
+}
+
 /// See the module documentation.
 struct DungeonQueue
 {
@@ -353,6 +393,7 @@ struct DungeonQueue
     uint nextId = 1;
     DungeonProposal[] proposals;
     uint nextProposal = 1;
+    KickVote[] kickVotes; /// at most one a group
 
     /// The ticket `guid` is in, or null.
     inout(DungeonTicket)* ticketOf(ulong guid) inout pure nothrow @nogc

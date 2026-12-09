@@ -14,6 +14,7 @@ import std.typecons : Flag, No, Yes;
 import dmangos.world.core.money : Copper;
 import dmangos.world.core.context : WorldContext;
 import dmangos.world.core.mapworld : MapWorld;
+import dmangos.world.social.dungeonfinder : dungeonFinderKill;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.character.loot : Loot, LootRule;
 import dmangos.world.character.achievements : CountedOn;
@@ -1103,6 +1104,8 @@ package KillValue killValueAt(imported!"dmangos.world.core.worldenvironment".Wor
 package(dmangos.world) void rewardCreatureKillFor(MapWorld world, Map map, Creature victim, ulong tapper)
 {
     rewardCreatureExperience(world, map, victim, tapper);
+    static if (isWotlk) // (the last boss of a Dungeon Finder group's dungeon: its reward)
+        dungeonFinderKill(world, map, victim.template_.entry, tapper);
     prepareBodyLootFor(world, map, victim, tapper);
     map.flushObjectChanges(victim);
     map.refreshViewers(victim);

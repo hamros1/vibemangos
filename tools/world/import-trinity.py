@@ -238,6 +238,10 @@ def encounters(db, source, target):
         {'id': 't.entry', 'credit_type': 't.creditType', 'credit_entry': 't.creditEntry'},
         f'{source}.instance_encounters t', f't.entry NOT IN (SELECT id FROM {target}.instance_encounter)',
         'encounter credits')
+    db.run(f'UPDATE {target}.instance_encounter e JOIN {source}.instance_encounters t ON t.entry = e.id '
+           f'SET e.last_of_dungeon = t.lastEncounterDungeon WHERE e.last_of_dungeon <> t.lastEncounterDungeon')
+    last = db.value(f'SELECT COUNT(*) FROM {target}.instance_encounter WHERE last_of_dungeon <> 0')
+    print(f'encounters: {last} the last of a Dungeon Finder dungeon')
 
 
 def fishing_zones(db, source, target):

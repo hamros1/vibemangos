@@ -1147,7 +1147,9 @@ package(dmangos.world):
         context.postOffice.postMail(m, quest.rewMailDelaySecs);
     }
 
-    void rewardQuest(const ref Quest quest, uint reward)
+    /// Quest `quest` handed in, for its reward `reward` (of those to choose from). 3.3.5a: a Dungeon Finder's reward
+    /// quest (`dungeonFinder`) is handed in once a day (as a daily), and its reward told by the Dungeon Finder.
+    void rewardQuest(const ref Quest quest, uint reward, Flag!"dungeonFinder" dungeonFinder = No.dungeonFinder)
     {
         if (auto copy = me.battlefield.current())
             if (copy.paused)
@@ -1191,10 +1193,11 @@ package(dmangos.world):
         q.status = quest.repeatable || quest.daily || quest.weekly ? QuestState.none : QuestState.complete;
         q.rewarded = true;
         q.changed = true;
-        if (quest.daily) // (2.4.3: its day, `dailyDay`)
+        if (quest.daily || dungeonFinder) // (2.4.3: its day, `dailyDay`)
         {
             q.timer = dailyDay(env.unixTime);
-            showDailies();
+            if (quest.daily)
+                showDailies();
         }
         else if (quest.weekly) // (3.3.5a: its week)
             q.timer = imported!"dmangos.world.character.quests".weeklyWeek(env.unixTime);
@@ -1216,8 +1219,9 @@ package(dmangos.world):
         const honorGiven = honorOf(quest);
         if (honorGiven)
             honor.addPoints(honorGiven, HonorType.honorable);
-        me.deliver(questComplete(quest.id, me.state.level < env.settings.maxPlayerLevel ? xp : 0u,
-            cast(uint)(quest.rewOrReqMoney + maxLevelMoney), quest.rewItemId[], quest.rewItemCount[], honorGiven));
+        if (!dungeonFinder)
+            me.deliver(questComplete(quest.id, me.state.level < env.settings.maxPlayerLevel ? xp : 0u,
+                cast(uint)(quest.rewOrReqMoney + maxLevelMoney), quest.rewItemId[], quest.rewItemCount[], honorGiven));
         // `RewSpellCast` is cast on the player; else `RewSpell`.
         const spellId = quest.rewSpellCast ? quest.rewSpellCast : quest.rewSpell;
         if (spellId)

@@ -15,11 +15,13 @@
  */
 module dmangos.world.social.dungeonfinder;
 
-import dmangos.protocol.dungeonfinder : DungeonLock, DungeonReward, DungeonRewardItem, LockReason;
+import dmangos.protocol.dungeonfinder : DungeonLock, DungeonReward, DungeonRewardItem, LockReason, lfgPlayerReward;
 import dmangos.world.character.quests : Quest, questXp;
 import dmangos.world.data.clientdata : ClientData, LfgDungeonEntry, lfgListed, lfgSeasonal, Team;
 import dmangos.world.data.worlddata : WorldData;
 import dmangos.world.character : Character;
+import dmangos.cluster.protocol : DungeonFinderOrder, DungeonOrder;
+import dmangos.world.social.dungeonqueue : dungeonDone, spellDungeonCooldown, spellDungeonDeserter;
 
 /// The `LFGDungeons.dbc` type of a random dungeon.
 enum uint lfgRandomType = 6;
@@ -32,10 +34,13 @@ struct DungeonRewardQuests
     uint otherQuest; /// each further one's (0: the first quest's again)
 }
 
-/// The random dungeons' rewards, by `LFGDungeons.dbc` id, in rising levels.
+/// The random dungeons' rewards, by `LFGDungeons.dbc` id, in rising levels; and what finishes each dungeon.
 struct DungeonFinderData
 {
     DungeonRewardQuests[][uint] rewards;
+    /// The dungeons (ids) whose last encounter a creature's death is, by its kind (`instance_encounter`'s
+    /// `last_of_dungeon`, credited by a kill).
+    uint[][uint] finishedByKill;
 
     /// Loads them from `world` (none before 3.3.5a).
     static DungeonFinderData load(C)(C world)
@@ -48,6 +53,10 @@ struct DungeonFinderData
                     ~ "FROM dungeon_finder_reward ORDER BY dungeon_id, max_level")())
                 data.rewards.require(row.get!uint(0), null) ~= DungeonRewardQuests(row.get!uint(1), row.get!uint(2),
                     row.get!uint(3));
+        static if (isWotlk)
+            foreach (row; world.query!("SELECT credit_entry, last_of_dungeon FROM instance_encounter "
+                    ~ "WHERE credit_type = 0 AND last_of_dungeon <> 0")())
+                data.finishedByKill.require(row.get!uint(0), null) ~= row.get!uint(1);
         return data;
     }
 
@@ -83,6 +92,106 @@ private bool offered(const ref LfgDungeonEntry dungeon, Team team) pure nothrow 
 }
 
 /// Why `dungeon` is closed to `seeker`; 0 if it is open.
+/**
+ * 3.3.5a: what the Dungeon Finder decided for `player` (`DungeonFinderOrder`): into the dungeon its group was made
+ * for, with Dungeon Cooldown if it queued for a random dungeon (the spell's own text: "You recently queued for a
+ * random dungeon"); or, having left its group, out of the dungeon, with Dungeon Deserter if it left before the
+ * dungeon was done ("You abandoned a dungeon").
+ */
+void carryOutDungeonOrder(Character player, const ref DungeonFinderOrder order, const ClientData client,
+    const WorldData world)
+{
+    final switch (order.order)
+    {
+    case DungeonOrder.enter:
+        if (order.random)
+            castOnSelf(player, spellDungeonCooldown, world);
+        enterDungeonFinderDungeon(player, order.dungeon, client, world);
+        return;
+    case DungeonOrder.deserted:
+    case DungeonOrder.removed:
+        if (order.order == DungeonOrder.deserted)
+            castOnSelf(player, spellDungeonDeserter, world);
+        const row = client.lfgDungeons.lookup(order.dungeon);
+        if (row !is null && player.state.mapId == row.mapId)
+            player.travel.leaveInstance();
+        return;
+    }
+}
+
+/**
+ * 3.3.5a: a creature of kind `entry` died on `map`, `tapper`'s side's kill. If it is the last encounter of the
+ * dungeon the Dungeon Finder made the tapper's group for, the dungeon is done: each member here who queued for a
+ * random dungeon is given that dungeon's reward, and the coordinator marks the group done. (`MapWorld` and `Map`
+ * are the core's, not imported here: importing them makes a cycle through the Character.)
+ */
+void dungeonFinderKill(MapWorld, Map)(MapWorld world, Map map, uint entry, ulong tapper)
+{
+    import dmangos.cluster.protocol : GroupOp;
+    import std.algorithm.searching : canFind;
+
+    auto group = world.groups.of(tapper);
+    if (group is null || !group.dungeonSlot || (group.dungeonFlags & dungeonDone))
+        return;
+    const dungeon = group.dungeonSlot & 0xFF_FFFF;
+    const finishes = entry in world.worldData.quests.dungeonFinder.finishedByKill;
+    if (finishes is null || !(*finishes).canFind(dungeon))
+        return;
+    ulong here;
+    foreach (ref m; group.members)
+        if (auto player = world.onlinePlayer(m.guid))
+            if (player.map is map)
+            {
+                here = m.guid;
+                if (m.dungeonRandom)
+                    rewardDungeonDone(player, m.dungeonRandom, group.dungeonSlot, world.settings.maxPlayerLevel,
+                        world.clientData, world.worldData);
+            }
+    if (auto player = here ? world.onlinePlayer(here) : null)
+        player.grouping.groupCommand(GroupOp.dungeonDone, 0, null, null, dungeon);
+}
+
+/**
+ * 3.3.5a: `player` finished dungeon `actualSlot`, having queued for random dungeon `random` (its id): the random
+ * dungeon's reward quest for its level is handed in (the first of the day's, then the further one's), and the
+ * reward told (`maxLevel`: the server's highest level, where experience is paid as money).
+ */
+void rewardDungeonDone(Character player, uint random, uint actualSlot, uint maxLevel, const ClientData client,
+    const WorldData world)
+{
+    import std.typecons : Yes;
+
+    const row = client.lfgDungeons.lookup(random);
+    const quests = world.quests.dungeonFinder.questsFor(random, player.state.level);
+    if (row is null || quests is null)
+        return;
+    const done = player.quests.doneToday(quests.firstQuest);
+    const quest = (done && quests.otherQuest ? quests.otherQuest : quests.firstQuest) in world.quests.quests;
+    if (quest is null)
+        return;
+    Seeker seeker;
+    seeker.level = player.state.level;
+    seeker.maxLevel = maxLevel;
+    const reward = rewardOf(row.slot, done, *quest, seeker, world);
+    player.quests.rewardQuest(*quest, 0, Yes.dungeonFinder);
+    player.deliver(lfgPlayerReward(row.slot, actualSlot, reward));
+}
+
+/// 3.3.5a: `player` out of the Dungeon Finder's dungeon (as it went in, or else home).
+void leaveDungeonFinderDungeon(Character player)
+{
+    player.travel.leaveInstance();
+}
+
+private void castOnSelf(Character player, uint spellId, const WorldData world)
+{
+    import dmangos.world.spells.casting : SpellTargets, TargetFlags;
+    import std.typecons : Yes;
+
+    if (const spell = world.spells.spell(spellId))
+        player.spells.castSpell(spell, SpellTargets(TargetFlags.self, player.state.guid), Yes.triggered, 0);
+}
+
 /**
  * 3.3.5a: the Dungeon Finder made `player`'s group for dungeon `dungeon` (its id): the player is taken to where the
  * way in from outside leads (the dungeon's entrance trigger), unless it is dead. Its requirements were its locks,

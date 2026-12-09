@@ -36,6 +36,29 @@ struct ClientLfgProposalResult
     ubyte accepted;
 }
 
+/// `CMSG_LFG_TELEPORT`: into the dungeon the Dungeon Finder made the player's group for, or out of it.
+struct ClientLfgTeleport
+{
+    ubyte leaving;
+}
+
+/// Why a Dungeon Finder teleport was refused, as the client says it (`SMSG_LFG_TELEPORT_DENIED`).
+enum TeleportDenied : uint
+{
+    dead = 1,
+    falling = 2,
+    fatigued = 4,
+    invalidLocation = 6,
+}
+
+/// `SMSG_LFG_TELEPORT_DENIED`.
+Packet lfgTeleportDenied(TeleportDenied reason)
+{
+    ByteWriter w;
+    w.put(cast(uint) reason);
+    return Packet(Opcode.SMSG_LFG_TELEPORT_DENIED, w.data);
+}
+
 /// An item a dungeon's reward gives: the item, how it looks (its display), how many.
 struct DungeonRewardItem
 {
@@ -109,6 +132,67 @@ Packet lfgPlayerInfo(const(DungeonReward)[] rewards, const(DungeonLock)[] locks)
     }
     putLocks(w, locks);
     return Packet(Opcode.SMSG_LFG_PLAYER_INFO, w.data);
+}
+
+/**
+ * `SMSG_LFG_PLAYER_REWARD`: a random dungeon (`randomSlot`) done, in dungeon `actualSlot`, and its reward (whether
+ * today's first was done before, which the client keeps unread; the strangers, by whom the variable parts are
+ * multiplied). The client says the money and experience, and the completion frame shows the rest.
+ */
+Packet lfgPlayerReward(uint randomSlot, uint actualSlot, const ref DungeonReward reward, uint strangers = 0)
+{
+    ByteWriter w;
+    w.put(randomSlot);
+    w.put(actualSlot);
+    w.put(ubyte(reward.done));
+    w.put(strangers);
+    w.put(reward.money);
+    w.put(reward.xp);
+    w.put(reward.variableMoney);
+    w.put(reward.variableXp);
+    w.put(cast(ubyte) reward.items.length);
+    foreach (item; reward.items)
+    {
+        w.put(item.item);
+        w.put(item.display);
+        w.put(item.count);
+    }
+    return Packet(Opcode.SMSG_LFG_PLAYER_REWARD, w.data);
+}
+
+/// `CMSG_LFG_SET_BOOT_VOTE`: a member's vote on putting another out of the group.
+struct ClientLfgSetBootVote
+{
+    ubyte agrees;
+}
+
+/// A vote to put a member out of a Dungeon Finder group, as one member sees it.
+struct BootVoteView
+{
+    bool inProgress; /// over: the client says whether it passed (`agreeing` against `needed`)
+    bool voted;      /// this member voted ...
+    bool agrees;     /// ... this way
+    ulong target;
+    uint votes, agreeing;
+    uint secondsLeft;
+    uint needed;
+    string reason;
+}
+
+/// `SMSG_LFG_BOOT_PROPOSAL_UPDATE`.
+Packet lfgBootProposalUpdate(const ref BootVoteView v)
+{
+    ByteWriter w;
+    w.put(ubyte(v.inProgress));
+    w.put(ubyte(v.voted));
+    w.put(ubyte(v.agrees));
+    w.put(v.target);
+    w.put(v.votes);
+    w.put(v.agreeing);
+    w.put(v.secondsLeft);
+    w.put(v.needed);
+    w.putCString(v.reason);
+    return Packet(Opcode.SMSG_LFG_BOOT_PROPOSAL_UPDATE, w.data);
 }
 
 /// A group member's closed dungeons.
@@ -405,6 +489,14 @@ unittest
     assert(lfgRoleCheckUpdate(RoleCheckState.inProgress, true, [261 | 6 << 24], [RoleCheckMember(2, true, 3, 80)])
         .body_ == [2, 0, 0, 0, 1, 1, 5, 1, 0, 6, 1, 2, 0, 0, 0, 0, 0, 0, 0, 1, 3, 0, 0, 0, 80]);
     assert(lfgRoleChosen(2, true, 8).body_ == [2, 0, 0, 0, 0, 0, 0, 0, 1, 8, 0, 0, 0]);
+    assert(lfgTeleportDenied(TeleportDenied.dead).body_ == [1, 0, 0, 0]);
+    const vote = BootVoteView(inProgress: true, voted: true, agrees: true, target: 3, votes: 1, agreeing: 1,
+        secondsLeft: 60, needed: 3, reason: "afk");
+    assert(lfgBootProposalUpdate(vote).body_ == [1, 1, 1, 3, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 60, 0, 0,
+        0, 3, 0, 0, 0, 'a', 'f', 'k', 0]);
+    const reward = DungeonReward(261 | 6 << 24, done: true, money: 2, xp: 3, items: [DungeonRewardItem(4, 5, 1)]);
+    assert(lfgPlayerReward(261 | 6 << 24, 206 | 1 << 24, reward).body_ == [5, 1, 0, 6, 206, 0, 0, 1, 1, 0, 0, 0, 0,
+        2, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 4, 0, 0, 0, 5, 0, 0, 0, 1, 0, 0, 0]);
     assert(lfgProposalUpdate(206 | 1 << 24, ProposalState.initiating, 3, 0, false,
         [ProposalMemberView(8, isMe: true), ProposalMemberView(2, sameGroup: true, answered: true, accepted: true)])
         .body_ == [206, 0, 0, 1, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 2, 8, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 1, 1,

@@ -375,6 +375,14 @@ Packet partyMemberStatsFull(ulong guid, const PlayerState player, ubyte status, 
     return Packet(Opcode.SMSG_PARTY_MEMBER_STATS_FULL, w.data.dup);
 }
 
+/// `CMSG_GROUP_UNINVITE_GUID` (3.3.5a's): the member, and why (a Dungeon Finder group's vote's reason;
+/// `CGPlayer_C::Uninvite`, baaronz/decomp).
+struct ClientUninviteGuid
+{
+    ulong guid;
+    @CString string reason;
+}
+
 /// A member as `groupList` shows it.
 struct GroupListMember
 {

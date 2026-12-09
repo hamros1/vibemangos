@@ -650,6 +650,8 @@ TABLES = [
         dict(name='id', sql='int(10) unsigned', key=True, default=None, null=False, src=['entry']),
         dict(name='credit_type', sql='tinyint(3) unsigned', key=False, default='0', null=False, src=['creditType']),
         dict(name='credit_entry', sql='int(10) unsigned', key=False, default='0', null=False, src=['creditEntry']),
+        dict(name='last_of_dungeon', sql='smallint(5) unsigned', key=False, default='0', null=False,
+             src=['lastEncounterDungeon'], since=27),
     ]),
     dict(name='instance_template', upstream='instance_template', columns=[
         dict(name='map', sql='smallint(5) unsigned', key=True, default=None, null=False, src=['map']),

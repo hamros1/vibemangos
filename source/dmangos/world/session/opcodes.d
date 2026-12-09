@@ -776,6 +776,11 @@ enum Opcode : uint
     SMSG_LFG_ROLE_CHOSEN = 0x2BB,                /// ditto: a member answered the role check
     SMSG_LFG_PROPOSAL_UPDATE = 0x361,            /// ditto: a dungeon offered to a group found, and who accepted
     CMSG_LFG_PROPOSAL_RESULT = 0x362,            /// ditto: a player accepts the dungeon offered, or declines it
+    CMSG_LFG_TELEPORT = 0x370,                   /// ditto: into the group's dungeon, or out of it
+    SMSG_LFG_TELEPORT_DENIED = 0x200,            /// ditto: why not (2.4.3's `CMSG_SET_LOOKING_FOR_GROUP`'s number)
+    CMSG_LFG_SET_BOOT_VOTE = 0x36C,              /// ditto: a vote on putting a member out (2.4.3's `SMSG_LFG_UPDATE`'s)
+    SMSG_LFG_BOOT_PROPOSAL_UPDATE = 0x36D,       /// ditto: how that vote stands (2.4.3's `SMSG_LFG_UPDATE_LFM`'s)
+    SMSG_LFG_PLAYER_REWARD = 0x1FF,              /// ditto: a random dungeon done, and its reward (`MSG_LOOKING_FOR_GROUP`'s)
     SMSG_CALENDAR_SEND_NUM_PENDING = 0x448,
     SMSG_PHASE_SHIFT_CHANGE = 0x47C, /// 3.3.5a: the player's phases (one bit each)
     SMSG_MONSTER_MOVE_TRANSPORT = 0x2AE,  /// 3.3.5a's: a unit's move in a transport's or vehicle's seat
@@ -1023,7 +1028,8 @@ bool uniqueValues(E, aliases...)()
 static assert(uniqueValues!(Opcode, isTbc ? "" : "SMSG_INSTANCE_DIFFICULTY",
     "CMSG_SET_CONTACT_NOTES", "SMSG_EQUIPMENT_SET_SAVED", "CMSG_LFG_JOIN", "CMSG_LFD_PLAYER_LOCK_INFO_REQUEST",
     "CMSG_LFG_LEAVE", "SMSG_LFG_ROLE_CHECK_UPDATE", "SMSG_LFG_JOIN_RESULT", "SMSG_LFG_QUEUE_STATUS",
-    "SMSG_LFG_ROLE_CHOSEN")(),
+    "SMSG_LFG_ROLE_CHOSEN", "SMSG_LFG_TELEPORT_DENIED", "SMSG_LFG_PLAYER_REWARD", "CMSG_LFG_SET_BOOT_VOTE",
+    "SMSG_LFG_BOOT_PROPOSAL_UPDATE")(),
     "two opcodes share a value");
 // (1.12 has no instance difficulty: its number is 1.12's defense message's; 2.4.3's contact notes take 1.12's ignore
 // list's, which 2.4.3 replaced by the contact list; 3.3.5a's Dungeon Finder takes 2.4.3's LFG numbers)

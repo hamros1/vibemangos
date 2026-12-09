@@ -126,7 +126,7 @@ struct GroupMemberRecord
     string name;                /// null when the character no longer exists
     bool assistant;
     ubyte subGroup;
-    ubyte dungeonRole;          /// 3.3.5a's `group_member.dungeon_role`
+    ubyte dungeonRole; uint dungeonRandom; /// 3.3.5a's `group_member.dungeon_role`, `dungeon_random`
 }
 
 private enum : uint
@@ -1205,11 +1205,11 @@ final class CharacterStatements
                 ~ "raid_difficulty TINYINT UNSIGNED NOT NULL DEFAULT 0")();
             characters.execute!("ALTER TABLE `groups` ADD COLUMN IF NOT EXISTS "
                 ~ "raid_difficulty TINYINT UNSIGNED NOT NULL DEFAULT 0")();
-            // the Dungeon Finder's groups: their dungeon (its slot), and the role each member took
+            // the Dungeon Finder's groups: their dungeon (its slot); each member's role, and random dungeon (or 0)
             characters.execute!("ALTER TABLE `groups` ADD COLUMN IF NOT EXISTS dungeon_slot INT UNSIGNED NOT NULL "
                 ~ "DEFAULT 0, ADD COLUMN IF NOT EXISTS dungeon_flags TINYINT UNSIGNED NOT NULL DEFAULT 0")();
-            characters.execute!("ALTER TABLE group_member ADD COLUMN IF NOT EXISTS "
-                ~ "dungeon_role TINYINT UNSIGNED NOT NULL DEFAULT 0")();
+            characters.execute!("ALTER TABLE group_member ADD COLUMN IF NOT EXISTS dungeon_role TINYINT UNSIGNED NOT "
+                ~ "NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS dungeon_random INT UNSIGNED NOT NULL DEFAULT 0")();
             // 3.3.5a's titles past bit 63 (`CharTitles.dbc` bit indexes to 191: `PLAYER__FIELD_KNOWN_TITLES`' six words)
             characters.execute!("ALTER TABLE characters ADD COLUMN IF NOT EXISTS known_titles_2 BIGINT UNSIGNED NOT NULL "
                 ~ "DEFAULT 0, ADD COLUMN IF NOT EXISTS known_titles_3 BIGINT UNSIGNED NOT NULL DEFAULT 0")();

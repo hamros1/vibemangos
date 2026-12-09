@@ -195,6 +195,7 @@ struct MemberSlot
     ubyte subGroup;
     bool assistant;
     ubyte dungeonRole; /// 3.3.5a: in a group the Dungeon Finder made, the role it took (`DungeonRole`)
+    uint dungeonRandom; /// ... and the random dungeon it queued for (its id; 0: it chose the dungeon)
 }
 
 /// See the module documentation.
@@ -475,6 +476,8 @@ final class Group
      */
     size_t removeMember(ulong guid, RemoveMethod method)
     {
+        if (dungeonSlot && owner.leavingDungeonGroup !is null && isMember(guid))
+            owner.leavingDungeonGroup(this, guid, method);
         if (slots.length <= membersMinCount)
         {
             disband(true);
@@ -531,16 +534,28 @@ final class Group
     }
 
     /// 3.3.5a: the Dungeon Finder made the group for dungeon `slot`, its members in `roles` (`DungeonRole`, by
-    /// guid): saved, and told.
-    void formedForDungeon(uint slot, const ubyte[ulong] roles)
+    /// guid), from the random dungeons in `randoms` (ids, by guid; none: chosen): saved, and told.
+    void formedForDungeon(uint slot, const ubyte[ulong] roles, const uint[ulong] randoms)
     {
         dungeonSlot = slot;
         dungeonFlags = 0;
         foreach (ref member; slots)
         {
             member.dungeonRole = roles.get(member.guid, ubyte(0));
+            member.dungeonRandom = randoms.get(member.guid, 0u);
             saveSlot(member);
         }
+        save();
+        sendUpdate();
+    }
+
+    /// 3.3.5a: dungeon `dungeon` (its id), the one the Dungeon Finder made the group for, is done: saved, and told.
+    void dungeonFinished(uint dungeon)
+    {
+        enum ubyte done = 0x2; // (`dungeonDone`)
+        if (!dungeonSlot || (dungeonSlot & 0xFF_FFFF) != dungeon || (dungeonFlags & done))
+            return;
+        dungeonFlags |= done;
         save();
         sendUpdate();
     }
@@ -900,7 +915,7 @@ private:
     {
         if (owner.database !is null)
             owner.database.updateGroupMember(GroupMemberRecord(lowGuid(slot.guid), slot.name, slot.assistant,
-            slot.subGroup, slot.dungeonRole));
+            slot.subGroup, slot.dungeonRole, slot.dungeonRandom));
     }
 
     void sendEmptyList(ulong guid)
@@ -946,6 +961,8 @@ final class Groups
     /// In a cluster, on the coordinator: a group changed, or was disbanded (`stateOf`, for the mirrors).
     void delegate(const Group group) changes;
     void delegate(uint id) removed; /// ditto
+    /// 3.3.5a: member `guid` is leaving (or put out of) a group the Dungeon Finder made (`Group.dungeonSlot`).
+    void delegate(const Group group, ulong guid, RemoveMethod method) leavingDungeonGroup;
 
     ///
     /// The next group id.
@@ -1014,7 +1031,7 @@ final class Groups
                     continue;
                 }
                 group.slots ~= MemberSlot(realmPlayerGuid(realmNamespace, m.guid), m.name,
-                    m.subGroup < maxRaidSubGroups ? m.subGroup : 0, m.assistant, m.dungeonRole);
+                    m.subGroup < maxRaidSubGroups ? m.subGroup : 0, m.assistant, m.dungeonRole, m.dungeonRandom);
             }
             if (group.slots.length < Group.membersMinCount)
             {
@@ -1129,7 +1146,8 @@ final class Groups
         s.dungeonFlags = g.dungeonFlags;
         s.icons = g.targetIcons.dup;
         foreach (ref slot; g.slots)
-            s.members ~= GroupMemberState(slot.guid, slot.name, slot.subGroup, slot.assistant, slot.dungeonRole);
+            s.members ~= GroupMemberState(slot.guid, slot.name, slot.subGroup, slot.assistant, slot.dungeonRole,
+                slot.dungeonRandom);
         return s;
     }
 
@@ -1218,7 +1236,7 @@ final class Groups
             group.slots = null;
             foreach (ref m; s.members[0 .. s.members.length < maxRaidSize ? s.members.length : maxRaidSize])
             {
-                group.slots ~= MemberSlot(m.guid, m.name, m.subGroup, m.assistant, m.dungeonRole);
+                group.slots ~= MemberSlot(m.guid, m.name, m.subGroup, m.assistant, m.dungeonRole, m.dungeonRandom);
                 memberOf[m.guid] = group;
                 after ~= m.guid;
             }

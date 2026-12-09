@@ -16,7 +16,7 @@ import dmangos.world.gm.call;
 import dmangos.world.gm.commands;
 import dmangos.world.gm.staff : handleSummonCommand;
 import dmangos.world.social.group : Group, Groups;
-import dmangos.world.social.grouphandlers : Grouping;
+import dmangos.world.social.grouphandlers : Grouping, UninviteRequest;
 
 /// The target's group; null after saying there is none.
 private Group groupOf(GmCall gm, Groups groups)
@@ -116,7 +116,7 @@ Result handleGroupRemoveCommand(GmCall gm, Groups groups, PlayerDirectory player
                 if (m.guid == group.leader)
                     leader.grouping.handleGroupDisband();
                 else
-                    leader.grouping.handleGroupUninviteGuid(ClientGuid(m.guid));
+                    leader.grouping.handleGroupUninviteGuid(UninviteRequest(m.guid));
                 gm.ok(format!"Removed %s from the group."(m.name));
                 gm.log(format!"removed %s from the group of %s"(m.name, gm.target.state.name));
             }
@@ -168,7 +168,7 @@ Result handleGroupDisbandCommand(GmCall gm, Groups groups, PlayerDirectory playe
         if (m.guid != leaderGuid)
             others ~= m.guid;
     foreach (guid; others)
-        leader.grouping.handleGroupUninviteGuid(ClientGuid(guid));
+        leader.grouping.handleGroupUninviteGuid(UninviteRequest(guid));
     if (groups.of(leaderGuid) !is null)
         leader.grouping.handleGroupDisband();
     gm.ok(format!"Disbanded the group of %s."(gm.target.state.name));

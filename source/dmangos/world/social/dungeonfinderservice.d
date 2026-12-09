@@ -20,7 +20,7 @@
  */
 module dmangos.world.social.dungeonfinderservice;
 
-import dmangos.cluster.protocol : GroupCommand, GroupOp;
+import dmangos.cluster.protocol : DungeonFinderOrder, DungeonOrder, GroupCommand, GroupOp;
 import dmangos.protocol.dungeonfinder : DungeonLock, JoinResult, lfgJoinResult, lfgProposalUpdate, lfgQueueStatus,
     lfgRoleCheckUpdate, lfgRoleChosen, lfgUpdateParty, lfgUpdatePlayer, MemberLocks, ProposalMemberView,
     ProposalState, QueueState, QueueWait, RoleCheckMember, RoleCheckState, UpdateType;
@@ -43,21 +43,21 @@ final class DungeonFinderService
     private const(LfgDungeonEntry)[] rows;      /// `LFGDungeons.dbc`
     private bool delegate(ulong guid) online;  /// whether a player is online on any node
     private string delegate(ulong guid) nameOf; /// a player's name, wherever it is online
-    /// Has player `guid`'s node take it into dungeon `dungeon` (its id), its group made.
-    private void delegate(ulong guid, uint dungeon) sendIn;
+    /// Has a player's node do what the Dungeon Finder decided for it (take it in, its group made).
+    private void delegate(const DungeonFinderOrder order) order;
     /// Which of `count` dungeons a match is offered (at random; tests choose).
     size_t delegate(size_t count) pick;
 
     ///
     this(Groups groups, GroupDirectory directory, const(LfgDungeonEntry)[] rows, bool delegate(ulong guid) online,
-        string delegate(ulong guid) nameOf, void delegate(ulong guid, uint dungeon) sendIn)
+        string delegate(ulong guid) nameOf, void delegate(const DungeonFinderOrder order) order)
     {
         this.groups = groups;
         this.directory = directory;
         this.rows = rows;
         this.online = online;
         this.nameOf = nameOf;
-        this.sendIn = sendIn;
+        this.order = order;
         pick = (size_t count) {
             import std.random : uniform;
 
@@ -78,6 +78,12 @@ final class DungeonFinderService
             return leave(c.guid);
         case GroupOp.dungeonProposal:
             return answerProposal(c);
+        case GroupOp.dungeonDone:
+            if (auto group = groups.of(c.guid))
+                group.dungeonFinished(c.number);
+            return;
+        case GroupOp.dungeonKickVote:
+            return kickVote(c.guid, c.number != 0);
         default:
             return;
         }
@@ -135,6 +141,23 @@ final class DungeonFinderService
                 end(*t, UpdateType.removed);
         }
         offerDungeons();
+        foreach (ref vote; queue.kickVotes)
+            vote.leftMs -= ms;
+        foreach (group; kickVoteGroups())
+            settleKickVote(group);
+    }
+
+    /**
+     * 3.3.5a: in group `group`, the Dungeon Finder's, `asker` asks to put `target` out, for `reason`: the other members
+     * but the target vote, the asker agreeing; `kickVotesNeeded` must agree (fewer in a smaller group), within
+     * `kickVoteTime`. One vote a group at a time.
+     */
+    void startKickVote(Group group, ulong asker, ulong target, string reason)
+    {
+        if (asker == target || !group.isMember(target) || kickVoteOf(group.id) !is null || group.members.length < 3)
+            return;
+        queue.kickVotes ~= KickVote(group.id, target, reason, [asker], [true], kickVoteTime);
+        tellKickVote(*kickVoteOf(group.id), group, inProgress: true);
     }
 
 private:
@@ -312,6 +335,93 @@ private:
             slots: t.asked, comment: t.comment);
     }
 
+    // A member's vote on putting another out of its group.
+    void kickVote(ulong guid, bool agrees)
+    {
+        auto group = groups.of(guid);
+        auto vote = group is null ? null : kickVoteOf(group.id);
+        bool before;
+        if (vote is null || vote.target == guid || vote.voted(guid, before))
+            return;
+        vote.voters ~= guid;
+        vote.agreed ~= agrees;
+        settleKickVote(group.id);
+    }
+
+    // Group `id`'s vote, told as it stands; ended when enough agree (the member is put out), when it can no longer
+    // pass, or when its time is up.
+    void settleKickVote(uint id)
+    {
+        auto vote = kickVoteOf(id);
+        auto group = groups.byId.get(id, null);
+        if (vote is null)
+            return;
+        if (group is null || !group.isMember(vote.target))
+            return dropKickVote(id);
+        const needed = neededToKick(group);
+        const voters = group.members.length - 1;
+        const unanswered = voters > vote.voters.length ? voters - vote.voters.length : 0;
+        const passed = vote.agreeing >= needed;
+        const over = passed || vote.leftMs <= 0 || vote.agreeing + unanswered < needed;
+        tellKickVote(*vote, group, inProgress: !over);
+        if (!over)
+            return;
+        const target = vote.target;
+        dropKickVote(id);
+        if (passed)
+            group.removeMember(target, RemoveMethod.kick);
+    }
+
+    // Vote `vote` as each member but its target sees it.
+    void tellKickVote(const ref KickVote vote, const Group group, bool inProgress)
+    {
+        import dmangos.protocol.dungeonfinder : BootVoteView, lfgBootProposalUpdate;
+
+        foreach (ref m; group.members)
+            if (m.guid != vote.target)
+            {
+                BootVoteView view;
+                view.inProgress = inProgress;
+                view.voted = vote.voted(m.guid, view.agrees);
+                view.target = vote.target;
+                view.votes = cast(uint) vote.voters.length;
+                view.agreeing = vote.agreeing;
+                view.secondsLeft = vote.leftMs > 0 ? cast(uint)(vote.leftMs / 1000) : 0;
+                view.needed = neededToKick(group);
+                view.reason = vote.reason;
+                send(m.guid, lfgBootProposalUpdate(view));
+            }
+    }
+
+    static uint neededToKick(const Group group)
+    {
+        const voters = cast(uint) group.members.length - 1;
+        return voters < kickVotesNeeded ? voters : kickVotesNeeded;
+    }
+
+    KickVote* kickVoteOf(uint group)
+    {
+        foreach (ref vote; queue.kickVotes)
+            if (vote.group == group)
+                return &vote;
+        return null;
+    }
+
+    uint[] kickVoteGroups()
+    {
+        uint[] ids;
+        foreach (ref vote; queue.kickVotes)
+            ids ~= vote.group;
+        return ids;
+    }
+
+    void dropKickVote(uint group)
+    {
+        foreach (i, ref vote; queue.kickVotes)
+            if (vote.group == group)
+                return cast(void)(queue.kickVotes = queue.kickVotes[0 .. i] ~ queue.kickVotes[i + 1 .. $]);
+    }
+
     // Every match the queue makes is offered its dungeon: its tickets wait no more, and their players are asked.
     void offerDungeons()
     {
@@ -396,18 +506,24 @@ private:
         queue.dropProposal(id);
         foreach (ref t; tickets)
             queue.remove(t.id);
-        if (formGroup(proposal, tickets) is null)
+        uint[ulong] randoms;
+        foreach (ref t; tickets)
+            foreach (asked; t.asked)
+                if (asked >> 24 == lfgRandomType)
+                    foreach (ref m; t.members)
+                        randoms[m.guid] = asked & 0xFF_FFFF;
+        if (formGroup(proposal, tickets, randoms) is null)
             return;
         foreach (ref m; proposal.members)
-            if (sendIn !is null)
-                sendIn(m.guid, proposal.dungeon);
+            order(DungeonFinderOrder(m.guid, DungeonOrder.enter, proposal.dungeon, randoms.get(m.guid, 0u)));
     }
 
     /**
      * The group of `proposal`'s players: the largest of their groups, which takes the others in (out of theirs), or
-     * a new one; made the Dungeon Finder's group for the dungeon, in its difficulty, each member in its role.
+     * a new one; made the Dungeon Finder's group for the dungeon, in its difficulty, each member in its role (and
+     * with the random dungeon it queued for, from `randoms`).
      */
-    Group formGroup(const ref DungeonProposal proposal, const(DungeonTicket)[] tickets)
+    Group formGroup(const ref DungeonProposal proposal, const(DungeonTicket)[] tickets, const uint[ulong] randoms)
     {
         const row = rowOf(proposal.dungeon);
         if (row is null)
@@ -437,7 +553,7 @@ private:
         }
         if (kept.difficulty != row.difficulty)
             kept.setDifficulty(cast(ubyte) row.difficulty);
-        kept.formedForDungeon(row.slot, roles);
+        kept.formedForDungeon(row.slot, roles, randoms);
         return kept;
     }
 
@@ -566,7 +682,7 @@ unittest
     keep.flags = lfgListed;
     keep.group = 4;
     auto service = new DungeonFinderService(groups, directory, [random, keep],
-        (ulong guid) => (guid in directory.players) !is null, (ulong guid) => "", (ulong guid, uint dungeon) {});
+        (ulong guid) => (guid in directory.players) !is null, (ulong guid) => "", (const DungeonFinderOrder o) {});
     enum uint slot = 261 | lfgRandomType << 24;
 
     GroupCommand command(ulong guid, GroupOp op, ubyte roles, const(uint)[] asked = [slot], uint refusal = 0,
@@ -655,7 +771,10 @@ unittest
     ulong[] takenIn;
     auto service = new DungeonFinderService(groups, directory, [heroic],
         (ulong guid) => (guid in directory.players) !is null, (ulong guid) => "P" ~ cast(char)('0' + guid),
-        (ulong guid, uint dungeon) { assert(dungeon == 205); takenIn ~= guid; });
+        (const DungeonFinderOrder o) {
+            assert(o.order == DungeonOrder.enter && o.dungeon == 205 && o.random == 0);
+            takenIn ~= o.player;
+        });
     service.pick = (size_t count) => count - 1;
     enum uint slot = 205 | 5 << 24;
     void ask(ulong guid, GroupOp op, ubyte roles)
@@ -717,4 +836,23 @@ unittest
     assert(party.dungeonSlot == slot && party.difficulty == 1);
     assert(party.members[2].dungeonRole == DungeonRole.healer && party.members[0].dungeonRole == DungeonRole.tank);
     assert(takenIn == [1, 2, 3, 5, 6]);
+
+    // A vote to put one out: the asker agrees; two more of the four who vote must.
+    foreach (p; players[1 .. 7])
+        p.take();
+    service.startKickVote(party, 2, 6, "afk");
+    assert(players[1].take() == [Opcode.SMSG_LFG_BOOT_PROPOSAL_UPDATE] && players[6].take() == []);
+    service.run(GroupCommand(6, "", 1, staff: false, GroupOp.dungeonKickVote, 0, "", "", 0, 0)); // (not its own)
+    service.run(GroupCommand(1, "", 1, staff: false, GroupOp.dungeonKickVote, 0, "", "", 1, 0));
+    service.run(GroupCommand(1, "", 1, staff: false, GroupOp.dungeonKickVote, 0, "", "", 0, 0)); // (once)
+    assert(party.isMember(6));
+    service.run(GroupCommand(3, "", 1, staff: false, GroupOp.dungeonKickVote, 0, "", "", 1, 0));
+    assert(!party.isMember(6) && party.members.length == 4 && service.queue.kickVotes.length == 0);
+    // Of four, all three who vote must agree: one no, and it can no longer pass; another runs out of time.
+    service.startKickVote(party, 1, 5, "");
+    service.run(GroupCommand(2, "", 1, staff: false, GroupOp.dungeonKickVote, 0, "", "", 0, 0));
+    assert(service.queue.kickVotes.length == 0 && party.isMember(5));
+    service.startKickVote(party, 1, 5, "");
+    service.tick(kickVoteTime);
+    assert(service.queue.kickVotes.length == 0 && party.isMember(5));
 }

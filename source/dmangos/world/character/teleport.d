@@ -627,11 +627,7 @@ package(dmangos.world):
         }
         const left = at - env.unixTime;
         if (left <= 0)
-        {
-            const home = me.state.data.homeBind;
-            commandTeleport(home.map, Position(home.x, home.y, home.z, me.state.position.orientation));
-            return;
-        }
+            return cast(void) teleportHome();
         foreach (mark; [3600u, 900, 300, 60])
             if (left <= mark && mark < raidWarned)
             {
@@ -735,6 +731,21 @@ package(dmangos.world):
         if (teleporting != Teleport.none)
             return false;
         return teleportTo(mapId, destination, null, toInstance);
+    }
+
+    /// Out of its instance, back to where it was before it went in, or else home (the Dungeon Finder's way out).
+    package(dmangos.world) bool leaveInstance()
+    {
+        if (me.entryMap != uint.max)
+            return commandTeleport(me.entryMap, me.entryPoint);
+        return teleportHome();
+    }
+
+    // To the home bind.
+    private bool teleportHome()
+    {
+        const home = me.state.data.homeBind;
+        return commandTeleport(home.map, Position(home.x, home.y, home.z, me.state.position.orientation));
     }
 }
 

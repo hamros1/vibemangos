@@ -6,7 +6,7 @@
 module dmangos.world.cluster.bridge;
 
 import dmangos.cluster.protocol : AreaDamage, CreatureSwing, GameObjectSpell, GroupLootRoll, LootCoinShare, PartyHeal, PeriodicResult,
-    GroupCatalog, PartyAreaAura, PartyQuest, PartySummon, QuestLootCheck, ScriptCreatureStep, ScriptGameObject, ScriptQuestCredit, TotemWeaponEnchant, LookingForGroupListed, DungeonFinderEntry;
+    GroupCatalog, PartyAreaAura, PartyQuest, PartySummon, QuestLootCheck, ScriptCreatureStep, ScriptGameObject, ScriptQuestCredit, TotemWeaponEnchant, LookingForGroupListed, DungeonFinderOrder;
 
 import core.time : Duration, MonoTime, msecs, seconds;
 
@@ -113,7 +113,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         services = context.services;
         dungeons = context.dungeons;
         groupService = context.groupService;
-        groupService.dungeonEntryElsewhere = &sendDungeonFinderEntry;
+        groupService.dungeonOrderElsewhere = &sendDungeonFinderOrder;
         cluster.gatewayReachable = (ushort home) => linkedOwner(home).node != 0;
         cluster.nodeReachable = (ushort target) => node.canSend(target);
         cluster.announcePresence = &announcePresence;
@@ -819,15 +819,15 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     }
 
     /// For the context: the Dungeon Finder made the group of a player another node simulates.
-    void sendDungeonFinderEntry(ushort target, const ref DungeonFinderEntry entry)
+    void sendDungeonFinderOrder(ushort target, const ref DungeonFinderOrder entry)
     {
         node.sendTo(target, entry);
     }
 
     /// The coordinator's Dungeon Finder made the group of a player here.
-    void dungeonFinderEntry(ushort peer, const ref DungeonFinderEntry m)
+    void dungeonFinderOrder(ushort peer, const ref DungeonFinderOrder m)
     {
-        groupService.enterDungeonHere(m.player, m.dungeon);
+        groupService.dungeonOrderHere(m);
     }
 
     /// Another node's database script credits a player here.

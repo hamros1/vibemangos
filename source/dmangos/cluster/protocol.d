@@ -26,7 +26,7 @@ import dmangos.serialization : deserialize, LengthPrefix, serialize;
 @safe: // the compiler checks every function here
 
 /// Changes whenever a message changes; nodes speaking another version are turned away.
-enum ushort protocolVersion = 149; // 3.3.5a: the Dungeon Finder's groups (`GroupState.dungeonSlot`, roles)
+enum ushort protocolVersion = 150; // 3.3.5a: the Dungeon Finder's orders, rewards and kick votes (`DungeonFinderOrder`)
 
 /// Size of a frame header.
 enum frameHeaderSize = 16;
@@ -107,7 +107,7 @@ enum MessageType : ushort
     groupCatalog = 68,
     scriptQuestCredit = 69,
     lookingForGroupListed = 70,
-    dungeonFinderEntry = 71,
+    dungeonFinderOrder = 71,
 }
 
 /**
@@ -124,17 +124,27 @@ struct LookingForGroupListed
     bool listed;
 }
 
+/// What a `DungeonFinderOrder` has a player's node do.
+enum DungeonOrder : ubyte
+{
+    enter,    /// the Dungeon Finder made its group: into the dungeon (from a random dungeon's queue: Dungeon Cooldown)
+    deserted, /// it left its Dungeon Finder group before the dungeon was done: Dungeon Deserter, and out
+    removed,  /// it was put out of its Dungeon Finder group, or left it done: out of the dungeon
+}
+
 /**
- * 3.3.5a: the Dungeon Finder made a player's group for a dungeon (its `LFGDungeons.dbc` id), from the coordinator to
- * the node that simulates the player, which takes it in.
+ * 3.3.5a: what the Dungeon Finder (on the coordinator) has the node that simulates a player do for a dungeon (its
+ * `LFGDungeons.dbc` id), the player having queued for random dungeon `random` (0: none).
  */
 @ToReplication
-struct DungeonFinderEntry
+struct DungeonFinderOrder
 {
-    enum type = MessageType.dungeonFinderEntry;
+    enum type = MessageType.dungeonFinderOrder;
 
     ulong player;
+    DungeonOrder order;
     uint dungeon;
+    uint random;
 }
 
 /**
@@ -948,6 +958,8 @@ enum GroupOp : ubyte
     dungeonLeave,    /// out of the queue
     dungeonRoles,    /// the role check answered: as `dungeonJoin` (`numbers` the locks alone)
     dungeonProposal, /// the dungeon offered answered: `number` the proposal, `number2` 1 accepted
+    dungeonDone,     /// the dungeon (`number`, its id) of the player's Dungeon Finder group is done
+    dungeonKickVote, /// a vote on putting a member out of the player's Dungeon Finder group: `number` 1 agrees
 }
 
 /// What a `GmRemote` does to its target.
@@ -1015,6 +1027,7 @@ struct GroupMemberState
     ubyte subGroup;
     bool assistant;
     ubyte dungeonRole; /// 3.3.5a's: the Dungeon Finder role it took
+    uint dungeonRandom; /// ... and the random dungeon it queued for (0: none)
 }
 
 /// A group as the coordinator has it now, for the other nodes' mirrors; or that it is gone.
@@ -1520,7 +1533,7 @@ private enum ulong protocolFingerprint = () {
 }();
 
 /// The protocol version whose messages `protocolFingerprint` was recorded for, and the fingerprint.
-private enum recordedVersion = 149, recordedFingerprint = 0xf1a344237381f745UL;
+private enum recordedVersion = 150, recordedFingerprint = 0x4b5d7a302b98c028UL;
 
 static assert(protocolVersion == recordedVersion && protocolFingerprint == recordedFingerprint,
     "the cluster messages (or protocolVersion) changed: if the messages changed, raise protocolVersion; then record "

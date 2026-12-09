@@ -165,7 +165,7 @@ interface ReplicationHandler
     void killShare(ushort peer, const ref KillShare message);
     void scriptQuestCredit(ushort peer, const ref ScriptQuestCredit message);
     void lookingForGroupListed(ushort peer, const ref LookingForGroupListed message);
-    void dungeonFinderEntry(ushort peer, const ref DungeonFinderEntry message);
+    void dungeonFinderOrder(ushort peer, const ref DungeonFinderOrder message);
     void groupLootRoll(ushort peer, const ref GroupLootRoll message);
     void lootCoinShare(ushort peer, const ref LootCoinShare message);
     void partyQuest(ushort peer, const ref PartyQuest message);

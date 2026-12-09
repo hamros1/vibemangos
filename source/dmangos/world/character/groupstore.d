@@ -45,15 +45,16 @@ final class GroupStatements
             groups ~= g;
         }
         foreach (row; characters.query!("SELECT m.groupId, m.memberGuid, m.assistant, m.subgroup, c.name, "
-            ~ (isWotlk ? "m.dungeon_role" : "0") ~ " FROM group_member m LEFT JOIN characters c ON c.guid = m.memberGuid "
-            ~ "ORDER BY m.groupId")())
+            ~ (isWotlk ? "m.dungeon_role, m.dungeon_random" : "0, 0")
+            ~ " FROM group_member m LEFT JOIN characters c ON c.guid = m.memberGuid ORDER BY m.groupId")())
         {
             const member = GroupMemberRecord(row.get!uint(1), row.isNull(4) ? null : row.get!string(4),
-                row.get!uint(2) != 0, cast(ubyte) row.get!uint(3), cast(ubyte) row.get!uint(5));
+                row.get!uint(2) != 0, cast(ubyte) row.get!uint(3), cast(ubyte) row.get!uint(5), row.get!uint(6));
             if (auto at = row.get!uint(0) in position)
                 groups[*at].members ~= member;
             else
-                groups ~= GroupRecord(row.get!uint(0), 0, 0, 0, 0, 0, 0, (ulong[8]).init, isRaid: false, leaderName: null, members: [member]);
+                groups ~= GroupRecord(row.get!uint(0), 0, 0, 0, 0, 0, 0, (ulong[8]).init, isRaid: false,
+                    leaderName: null, members: [member]);
         }
         static if (isTbc)
             foreach (row; characters.query!("SELECT groupId, difficulty, "
@@ -175,8 +176,6 @@ final class GroupStatements
     {
         characters.execute!"INSERT INTO group_member (groupId, memberGuid, assistant, subgroup) VALUES (?, ?, ?, ?)"(
             groupId, m.guid, m.assistant ? 1 : 0, m.subGroup);
-        static if (isWotlk)
-            characters.execute!"UPDATE group_member SET dungeon_role = ? WHERE memberGuid = ?"(m.dungeonRole, m.guid);
     }
 
     /// A member's assistant flag and subgroup.
@@ -185,7 +184,8 @@ final class GroupStatements
         characters.execute!"UPDATE group_member SET assistant = ?, subgroup = ? WHERE memberGuid = ?"(
             m.assistant ? 1 : 0, m.subGroup, m.guid);
         static if (isWotlk)
-            characters.execute!"UPDATE group_member SET dungeon_role = ? WHERE memberGuid = ?"(m.dungeonRole, m.guid);
+            characters.execute!"UPDATE group_member SET dungeon_role = ?, dungeon_random = ? WHERE memberGuid = ?"(
+                m.dungeonRole, m.dungeonRandom, m.guid);
     }
 
     /// Removes a member from its group.
