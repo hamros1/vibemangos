@@ -633,7 +633,14 @@ void dealDamage(UnitRef attacker, UnitRef victim, uint damage, const Blow blow)
                 && ((blow.kind == BlowKind.melee && blow.melee.outcome == MeleeHitOutcome.crit)
                     || (blow.kind == BlowKind.spell && blow.crit)))
             attacker.session.classRules.landedCrit();
-    if (blow.kind == BlowKind.melee && blow.melee.targetState == VictimState.parry)
+    // 2.4.3: a hunter's pet's crit (Ferocious Inspiration)
+    static if (isTbc && !isWotlk)
+        if (attacker.kind == UnitKind.creature && attacker != victim && attacker.creature.petOwner
+                && ((blow.kind == BlowKind.melee && blow.melee.outcome == MeleeHitOutcome.crit)
+                    || (blow.kind == BlowKind.spell && blow.crit)))
+            if (auto owner = attacker.map.unit(attacker.creature.petOwner))
+                if (owner.kind == UnitKind.player)
+                    owner.session.classRules.petCrit(attacker.creature);
         final switch (victim.kind)
         {
         case UnitKind.none:

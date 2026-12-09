@@ -686,7 +686,7 @@ package(dmangos.world):
      * 2.4.3: Lifebloom ran its time: it blooms, healing its holder for its second effect's amount (33778, "Lifebloom";
      * the bloom is the holder's, as Earth Shield's heal: the cores' cast it as the druid's).
      */
-    private void bloom(const Aura aura)
+    package(dmangos.world) void bloom(const Aura aura)
     {
         import dmangos.world.spells.classspells : CustomValues;
 
@@ -1612,7 +1612,7 @@ package(dmangos.world):
             return;
         const missing = 1 - float(v.power(Power.mana)) / maxMana;
         const full = v.get!UNIT_FIELD_STAT0(Stat.intellect) * aura.amount[0] / 100.0f
-            + v.level * aura.amount[1] / 100.0f;
+            + v.level * aura.spell.simpleValue(1) / 100.0f; // (its second effect a dummy: no aura amount)
         const mana = cast(int)(full * missing * aura.period[i] / 5000);
         if (mana <= 0)
             return;
@@ -1626,7 +1626,7 @@ package(dmangos.world):
         if (me.state.deathState != DeathState.alive)
             return;
         ref v = me.state.values;
-        const amount = aura.amount[i] > 0 ? aura.amount[i] : 0;
+        const amount = aura.amount[i] > 0 ? aura.amount[i] * cast(int) aura.stacks : 0; // (one stack's amount)
         uint healed;
         switch (aura.type(i))
         {
@@ -1736,17 +1736,27 @@ package(dmangos.world):
         v.setHealth(health + healed > maxHealth ? maxHealth : health + healed);
         if (aura.type(i) != AuraType.modRegen) // food shows no log
             periodicLog(me.state.guid, aura, i, healed, 0);
-        if (aura.type(i) == AuraType.periodicHeal) // a heal over time angers as a heal does
-            if (auto healer = me.map.unit(aura.caster))
-            {
-                import dmangos.world.spells.modifiers : SpellModOp;
+        if (aura.type(i) == AuraType.periodicHeal)
+            healedOverTime(aura, health + healed > maxHealth ? maxHealth - health : healed);
+    }
 
-                int threat = health + healed > maxHealth ? maxHealth - health : healed;
-                if (healer.kind == UnitKind.player) // less by the healer's talents
-                    threat = healer.session.spells.spellMod(SpellModOp.threat, aura.spell, threat);
-                assistThreat(me.map, me.melee.threateners, healer, threat > 0 ? threat : 0,
-                    *aura.spell);
-            }
+    /**
+     * A heal over time's tick healed this player `effective`: it angers as a heal does (less by the healer's
+     * talents); another's is 2.4.3's Spiritual Attunement's to share.
+     */
+    private void healedOverTime(Aura aura, int effective)
+    {
+        import dmangos.world.spells.modifiers : SpellModOp;
+
+        if (aura.caster != me.state.guid)
+            me.classRules.healedByOther(effective);
+        if (auto healer = me.map.unit(aura.caster))
+        {
+            int threat = effective;
+            if (healer.kind == UnitKind.player)
+                threat = healer.session.spells.spellMod(SpellModOp.threat, aura.spell, threat);
+            assistThreat(me.map, me.melee.threateners, healer, threat > 0 ? threat : 0, *aura.spell);
+        }
     }
 
     /**

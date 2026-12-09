@@ -32,7 +32,8 @@ import dmangos.world.character.loot : LootError;
 import dmangos.world.character.runes : payRuneCost;
 import dmangos.world.character.stats : CombatRating;
 import dmangos.world.character.talenthandlers : glyphRefusal;
-import dmangos.world.core.defines : ItemClass, runicPower;
+import dmangos.world.core.defines : equipmentSlotMainhand, equipmentSlotOffhand, equipmentSlotRanged, InventoryType,
+    ItemClass, runicPower;
 import dmangos.world.creatures.pethandlers : spellEyesOfTheBeast, spellTameBeast;
 import dmangos.world.data.clientdata : isContinentMap;
 import dmangos.world.objects.updatefields : shapeshiftFormByte, shapeshiftFormField;
@@ -67,6 +68,9 @@ final class Spells
     import dmangos.world.spells.remotespells : RemoteSpells;
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
+    import dmangos.world.spells.castmath : CastMath;
+
+    mixin CastMath;
 
     private Character me;
 
@@ -130,7 +134,7 @@ final class Spells
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.cluster.protocol : AreaDamage, PartyHeal;
     import dmangos.log : info, warning;
-    import dmangos.world.combat : AttackType, armorAgainst, armorReducedDamage, creatureTypeHumanoid, blockChance, critChance, dodgeChance, missChance,
+    import dmangos.world.combat : AttackType, attackPowerAgainst, armorAgainst, armorReducedDamage, creatureTypeHumanoid, blockChance, critChance, dodgeChance, missChance,
         parryChance, weaponDamage;
     import dmangos.world.spells.auras : Aura, AuraInterrupt;
     import dmangos.world.session.inworld : ArrivalAction;
@@ -892,7 +896,7 @@ package(dmangos.world):
         if (!triggered)
         {
             c.timer = me.gmSession.castTimeCheat || me.trading.tradeSpellCompleting ? 0 : max(0, cast(int)(spellMod(SpellModOp.castingTime, spell,
-                castTime(*spell, env.clientData, me.state.level)) * me.state.castSpeedFactor()));
+                castTime(*spell, env.clientData, me.state.level)) * castHaste(spell)));
             c.castTime = c.timer;
             pushbacks = 0;
             enum uint gcdCategory = 133;
@@ -2361,10 +2365,38 @@ package(dmangos.world):
                     return false;
                 targets = [near ? near : me.state.guid];
             }
-            else
-                targets = [me.state.guid]; // other targets: not yet; the caster stands in
+            else // 61 (the Greater Blessings) its raid of the target's class; others not yet: the caster stands in
+                targets = a == ImplicitTarget.unitRaidAndClass ? classRaid(spell, i, c.targets.unit) : [me.state.guid];
         }
         return true;
+    }
+
+    /**
+     * `TARGET_UNIT_RAID_AND_CLASS` (61: the Greater Blessings): "all members of the raid or group that share the same
+     * class with the target" (their tooltips), within the effect's radius of the caster; the target alone outside one.
+     */
+    private ulong[] classRaid(const(SpellInfo)* spell, size_t i, ulong target)
+    {
+        import dmangos.world.spells.casting : radius;
+
+        if (!target)
+            target = me.state.guid;
+        const chosen = target == me.state.guid ? me.unit : me.map.unit(target);
+        if (!chosen || chosen.kind != UnitKind.player || chosen.session.state is null)
+            return [target];
+        const classId = chosen.session.state.classId;
+        auto group = groups.of(me.state.guid);
+        if (group is null || !group.isMember(target))
+            return [target];
+        const reach = radius(*spell, i, env.clientData);
+        const at = me.state.position;
+        ulong[] found;
+        foreach (ref slot; group.members)
+            if (auto member = me.map.find(slot.guid))
+                if (member.state.classId == classId && member.state.alive
+                        && (reach <= 0 || member.state.position.distanceSq(at) <= reach * reach))
+                    found ~= slot.guid;
+        return found.length ? found : [target];
     }
 
     /// Each of effect `i`'s `targets` (`go`): its hit rolled once (a creature's reflect too); a hostile area's on
@@ -2407,6 +2439,10 @@ package(dmangos.world):
                                 reflectedByCreatures ~= creature;
                             }
                         }
+                    if (missOf[target] == SpellMissInfo.immune) // (a player's ward used up: Fear Ward)
+                        if (auto other = me.map.unit(target))
+                            if (other.kind == UnitKind.player)
+                                other.session.classRules.spellResistedBy(spell, me.unit);
                     results ~= TargetResult(target, missOf[target]);
                 }
             }
@@ -3171,6 +3207,21 @@ package(dmangos.world):
         }
     }
 
+    /**
+     * `parent`'s trigger effect casts `triggered` at `targets`: its charged modifiers are `parent`'s, spent as that
+     * cast ends (Cold Blood on both of Mutilate's blows).
+     */
+    package(dmangos.world) void castTriggeredBy(const(SpellInfo)* parent, const(SpellInfo)* triggered,
+        const ref SpellTargets targets)
+    {
+        const outer = me.classRules.castingFor;
+        if (outer is null)
+            me.classRules.castingFor = parent;
+        scope (exit)
+            me.classRules.castingFor = outer;
+        castSpell(triggered, targets, Yes.triggered, 0);
+    }
+
     /// An effect's value with the modifiers of its own index and of all effects (and the class rules': Permafrost).
     package(dmangos.world) int effectMod(const(SpellInfo)* spell, size_t i, int value)
     {
@@ -3329,27 +3380,6 @@ package(dmangos.world):
         return SpellCastResult.ok;
     }
 
-    /**
-     * The global cooldown `spell` starts. Patch 2.4.0: "Spell haste now reduces the global cooldown on spells, down to
-     * a minimum of 1 second": a spell's (of the magic damage class, not a weapon's or an ability's) by the player's
-     * casting speed.
-     */
-    private int globalCooldownMs(const(SpellInfo)* spell)
-    {
-        // (3.3.5a's `SPELLMOD_GLOBAL_COOLDOWN`, 21: Cat Form's Feline Grace, 1.12's old casting time op)
-        static if (isWotlk)
-            const base = spellMod(SpellModOp.globalCooldown, spell, cast(int) spell.casting.startRecoveryTime);
-        else
-            const base = cast(int) spell.casting.startRecoveryTime;
-        static if (isTbc)
-            if (spell.casting.dmgClass == DamageClass.magic)
-            {
-                const hasted = cast(int)(base * me.state.castSpeedFactor());
-                return hasted < 1000 ? (base < 1000 ? base : 1000) : hasted;
-            }
-        return base;
-    }
-
     /// `SPELL_ATTR_EX4_ONLY_FLYING_AREAS`: a flying mount's, Flight Form's.
     package(dmangos.world) enum uint onlyFlyingAreas = 0x04000000;
 
@@ -3485,84 +3515,6 @@ package(dmangos.world):
         auto caster = Caster.of(me);
         return dmangos.world.spells.damage.spellDamage(caster, spell, me.map.unitOf(victim), damage, school,
             SpellDamage(withBonus, modOp, periodic));
-    }
-
-    /**
-     * Weapon damage: the weapon's damage, plus the effect's bonus (or times its percentage),
-     * less armor; a crit is double (the melee crit chance); a block takes off what the shield stops.
-     */
-    package(dmangos.world) void weaponSpellDamage(const(SpellInfo)* spell, size_t i, UnitRef victim, int value)
-    {
-        // Only the first weapon damage effect deals the damage; the others add to it.
-        foreach (j; 0 .. i)
-            if (isWeaponDamage(spell.effect[j]))
-                return;
-        const mine = me.state.fighter, it = victim.fighter;
-        const type = spell.casting.dmgClass == DamageClass.ranged || spell.usesRangedSlot
-            ? AttackType.ranged : AttackType.mainHand;
-        float damage = weaponDamage(mine, type, me.map.random);
-        // A ranged attack's attack power against a marked victim (Hunter's Mark: `RANGED_ATTACK_POWER_ATTACKER_BONUS`),
-        // at the weapon's speed as attack power counts (CMaNGOS's `MeleeDamageBonusDone`).
-        if (type == AttackType.ranged)
-            damage += me.effects.rangedAttackerBonus(victim) / 14.0f * me.state.stats.attackTime[AttackType.ranged] / 1000;
-        float percent = 100, fixed = 0;
-        foreach (j; i .. 3)
-        {
-            const v = j == i ? value : effectMod(spell, j, effectValue(*spell, j, me.state.level, uniform01(me.map.random)));
-            if (spell.effect[j] == SpellEffect.weaponPercentDamage)
-                percent = v;
-            else if (isWeaponDamage(spell.effect[j]))
-                fixed += v;
-        }
-        // The fixed bonus is by the weapon percentage too, but Ambush's by its own (`EffectWeaponDmg`).
-        const bonusFactor = me.classRules.weaponBonusFactor(spell);
-        damage = damage * percent / 100 + fixed * (bonusFactor ? bonusFactor : percent / 100);
-        // The ability's damage modifiers (Aggression, Opportunity: "increases the damage of your Sinister Strike"),
-        // then what the auras of both make of a blow of its school, as of a swing (Enrage's more, Hemorrhage's).
-        const school = spell.casting.school;
-        damage = spellMod(SpellModOp.damage, spell, damage);
-        {
-            import dmangos.world.combat : damageFactor;
-
-            damage *= damageFactor(mine, it, type, school);
-            static if (isTbc && !isWotlk) // Mangle
-                damage *= victim.auraSet is null ? 1 : victim.auraSet.mangleFactor(*spell);
-            if (school < 7 && it.damageTakenFlat[school])
-                damage = max(0.0f, damage + it.damageTakenFlat[school] * it.damageTaken[school]);
-        }
-        // Armor takes off a physical strike's, not a holy one's (Seal of Command's: its spell's school).
-        if (school == 0)
-            damage = armorReducedDamage(mine.level, armorAgainst(mine, it), damage);
-        // Its crit chance with the ability's modifiers (Improved Backstab, Cold Blood), its bonus with theirs (Impale).
-        bool crit;
-        if (uniform01(me.map.random) * 100 < critChanceOf(spell, victim))
-        {
-            crit = true;
-            damage = critDamage(spell, cast(uint) damage, it.creatureType);
-        }
-        uint blocked;
-        if (uniform01(me.map.random) * 100 < blockChance(it, mine, type))
-            blocked = 0; // creatures carry no shield values yet
-        uint total = damage > 0 ? cast(uint) damage : 0;
-        const absorbed = victim.absorb(school, total);
-        me.map.sendToWatchers(me, nonMeleeDamageLog(target: victim.combatGuid, attacker: me.state.guid,
-            spell.id, total, school, absorbed, 0, No.periodic, blocked, crit ? Yes.crit : No.crit), Yes.includeSelf);
-        me.melee.enterCombatFor(me.melee.combatLinger);
-        final switch (victim.kind)
-        {
-        case UnitKind.none:
-            break;
-        case UnitKind.creature:
-            spellAttacked(victim.creature, total, tick: false, school);
-            break;
-        case UnitKind.player:
-            import dmangos.world.combat.unit : Blow, dealDamage;
-
-            if (victim.alive)
-                dealDamage(me.unit, victim, total, Blow.spell(school, crit));
-            break;
-        }
-        spellHitProcs(spell, victim, crit, total, cast(ubyte) type);
     }
 
     /**

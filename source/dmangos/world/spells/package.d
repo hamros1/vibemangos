@@ -77,8 +77,9 @@ struct SpellInfo
      */
     bool isBleed() const pure nothrow @nogc @safe
     {
+        // (the spell's mechanic, or an effect's: 2.4.3's Rake and Lacerate name bleed on their damage over time only)
         enum uint mechanicBleed = 15;
-        return casting.mechanic == mechanicBleed;
+        return casting.mechanic == mechanicBleed || casting.effectMechanic[].canFind(mechanicBleed);
     }
 
     /// Takes the ranged slot's weapon (`SPELL_ATTR_USES_RANGED_SLOT`, 0x2: a wand's Shoot, a bow's shot).

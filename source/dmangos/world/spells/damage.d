@@ -828,6 +828,8 @@ uint spellHeal(ref Caster caster, const(SpellInfo)* spell, UnitRef target, int v
         const threat = caster.spellMod(SpellModOp.threat, spell, cast(int) healed);
         assistThreat(caster.map, target.session.melee.threateners, caster.unit,
             threat > 0 ? threat : 0, *spell);
+        if (!self && healed) // (Spiritual Attunement)
+            target.session.classRules.healedByOther(healed);
     }
     return healed;
 }

@@ -116,6 +116,7 @@ enum ExclusiveKind : ubyte
     sting,
     curse,
     mageArmor,
+    judgement, /// 2.4.3: "Only one Judgement per Paladin can be active at any one time" (each judgement's tooltip)
 }
 
 /// The exclusive kind of `spell`'s aura.
@@ -134,6 +135,10 @@ ExclusiveKind exclusiveKind(const(SpellInfo)* spell) pure nothrow @safe
             return ExclusiveKind.blessing;
         if (spell.hasEffect(SpellEffect.applyAreaAuraParty) || spell.hasEffect(SpellEffect.applyAreaAuraRaid))
             return ExclusiveKind.paladinAura;
+        // (2.4.3's judgements' debuffs: of Justice 0x100000, of Light and of Wisdom 0x80000, of the Crusader 0x20000000)
+        static if (isTbc && !isWotlk)
+            if ((spell.casting.spellFamilyFlags & 0x2018_0000) && spell.hasEffect(SpellEffect.applyAura))
+                return ExclusiveKind.judgement;
         return ExclusiveKind.none;
     case SpellFamily.hunter:
         if (spell.casting.dispel == dispelPoison)
@@ -252,6 +257,9 @@ final class ClassRules
     import dmangos.world.social.group : Groups;
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
+    import dmangos.world.spells.tbcclassrules : TbcClassRules;
+
+    mixin TbcClassRules;
 
     private Character me;
 
@@ -608,7 +616,7 @@ final class ClassRules
             return SpellCastResult.targetAuraState;
         // Curse of Doom (`spell_curse_of_doom`)
         enum uint curseOfDoom = 603;
-        if (spell.id == curseOfDoom && target.kind == UnitKind.player)
+        if ((spell.id == curseOfDoom || (isTbc && spell.id == 30_910)) && target.kind == UnitKind.player)
             return SpellCastResult.badTargets;
         // Power Infusion (`spell_power_infusion`): not with Arcane Power.
         enum uint powerInfusion = 10060, arcanePower = 12042;
@@ -630,12 +638,18 @@ final class ClassRules
                 if (!set.list.any!(a => (mask & (1u << a.spell.casting.dispel)) != 0))
                     return SpellCastResult.nothingToDispel;
             }
+        // Consume Magic: "Dispels one beneficial Magic effect from the caster ... The dispelled effect must be a priest
+        // spell" (its tooltip; its data only the mana)
+        if (spell.id == consumeMagic && consumableMagic() is null)
+            return SpellCastResult.nothingToDispel;
         // A helpful spell at someone immune to its mechanic (Weakened Soul, Forbearance: `IsImmuneToSpell`).
         if (target && !hostileTo(target) && spell.casting.mechanic
                 && target.fighter.immune.toMechanic(spell.casting.mechanic))
             return SpellCastResult.targetAuraState;
         return SpellCastResult.ok;
     }
+
+    private enum uint consumeMagic = 32_676;
 
     // -----------------------------------------------------------------------
     // Effects
@@ -721,6 +735,8 @@ final class ClassRules
                 return steadyShot(spell, targetGuid, damage);
             if (!isWotlk && ofFamily(spell, SpellFamily.rogue, 0x800000000) && i == 0)
                 return envenom(targetGuid, damage);
+            static if (!isWotlk)
+                damage += attackPowerTerm(spell);
             // Incinerate: "an additional $/4;s1 Fire damage if the target is affected by an Immolate spell" (its
             // tooltip: anyone's Immolate)
             if (ofFamily(spell, SpellFamily.warlock, 0x4000000000) && i == 0
@@ -734,108 +750,6 @@ final class ClassRules
             if (auto immolate = familyAuraOn(target, SpellFamily.warlock, 0x4, AuraType.periodicDamage, me.state.guid))
                 takeAuraFrom(target, immolate);
         }
-        return damage;
-    }
-
-    /**
-     * 2.4.3's judgements its data does not name (the seals' third effect names their proc's spell, or one 2.4.3
-     * lacks): Judgement of Vengeance (31804) "instantly causing $31804s1 Holy damage per application of Holy
-     * Vengeance"; Judgement of Blood (31898) "at the cost of health equal to 33% of the damage caused" (32220, of its
-     * damage as rolled, the cores' estimate of the cost's basis) (the seals' tooltips).
-     */
-    private int tbcJudgement(Aura seal, UnitRef target, int judged, ref CustomValues custom)
-    {
-        import std.algorithm.iteration : filter, map, sum;
-
-        if (seal.spell.id == sealOfVengeance)
-        {
-            auto set = aurasOf(target);
-            const stacks = set is null ? 0 : set.list.filter!(a => a.spell.id == holyVengeance
-                && a.caster == me.state.guid).map!(a => a.stacks ? a.stacks : 1).sum;
-            if (stacks == 0)
-                return 0;
-            const per = env.worldData.spells.spell(judgementOfVengeance);
-            custom = CustomValues.first(per is null ? 0 : per.simpleValue(0) * cast(int) stacks);
-            custom.alwaysHits = true;
-            return judgementOfVengeance;
-        }
-        if (seal.spell.id == sealOfBlood)
-        {
-            if (const blood = env.worldData.spells.spell(judgementOfBlood))
-                castCustom(judgementOfBloodCost, me.state.guid, CustomValues.first(blood.simpleValue(0) * 33 / 100));
-            return judgementOfBlood;
-        }
-        return judged;
-    }
-
-    /**
-     * 2.4.3's Envenom: "consumes your Deadly Poison doses on the target ... One dose is consumed for each combo point:
-     * 1 dose: ${$m2*1+$AP*0.03} damage" (its tooltip), the caster's own poison (CMaNGOS-tbc's test: family flag
-     * 0x10000, visual 5100).
-     */
-    private int envenom(ulong targetGuid, int perDose)
-    {
-        enum uint deadlyPoisonVisual = 5100;
-        auto target = me.map.unit(targetGuid);
-        auto set = aurasOf(target);
-        if (set is null)
-            return 0;
-        Aura poison;
-        foreach (aura; set.list)
-            if (ofFamily(aura.spell, SpellFamily.rogue, 0x10000) && aura.spell.casting.spellVisual == deadlyPoisonVisual
-                    && aura.caster == me.state.guid && aura.has(AuraType.periodicDamage))
-            {
-                poison = aura;
-                break;
-            }
-        if (poison is null)
-            return 0;
-        const combo = me.spells.combo.spending;
-        const doses = poison.stacks < combo ? poison.stacks : combo;
-        if (doses >= poison.stacks)
-            takeAuraFrom(target, poison);
-        else
-        {
-            poison.stacks -= doses;
-            final switch (target.kind)
-            {
-            case UnitKind.none:
-                break;
-            case UnitKind.player:
-                set.showCharges(poison, target.session.state.values);
-                target.session.flushPlayerChanges();
-                break;
-            case UnitKind.creature:
-                set.showCharges(poison, target.creature.values);
-                me.map.flushObjectChanges(target.creature);
-                break;
-            }
-        }
-        return cast(int)(perDose * doses + me.state.stats.attackPower * 0.03f * doses);
-    }
-
-    /**
-     * 2.4.3's Steady Shot: "base weapon damage plus ${$RAP*0.2+$m1}. Causes an additional $s2 against Dazed targets"
-     * (its tooltip). Dazed: a slow of icon 15 that no dispel takes (CMaNGOS-tbc's test).
-     */
-    private int steadyShot(const(SpellInfo)* spell, ulong targetGuid, int damage)
-    {
-        import dmangos.world.core.defines : equipmentSlotRanged;
-        import std.algorithm.searching : any;
-        import std.random : uniform;
-
-        if (const bow = me.state.inventory.equipped(equipmentSlotRanged))
-            if (bow.proto !is null && bow.proto.details.damage[0].max > 0)
-            {
-                const lo = bow.proto.details.damage[0].min, hi = bow.proto.details.damage[0].max;
-                damage += cast(int)(lo < hi ? uniform!"[]"(lo, hi, me.map.random) : hi);
-            }
-        damage += cast(int)(me.state.stats.rangedAttackPower * 0.2f);
-        enum uint dazedIcon = 15;
-        if (auto set = aurasOf(me.map.unit(targetGuid)))
-            if (set.list.any!(a => a.has(AuraType.modDecreaseSpeed) && a.spell.casting.spellIconId == dazedIcon
-                    && a.spell.casting.dispel == 0))
-                damage += spell.simpleValue(1);
         return damage;
     }
 
@@ -1287,7 +1201,12 @@ final class ClassRules
         {
             enum uint bestialWrath = 19574, theBeastWithin = 34692, beastWithinRage = 34471;
             if (spell.id == bestialWrath && me.state.auras.find(theBeastWithin))
+            {
                 castCustom(beastWithinRage, me.state.guid);
+                static if (!isWotlk) // ("you also go into a rage": its immunities too)
+                    foreach (id; bestialWrathImmunities)
+                        castCustom(id, me.state.guid);
+            }
         }
         static if (isTbc && !isWotlk) // (3.3.5a's Arcane Blast triggers it itself: its effect 64)
         {
@@ -1296,11 +1215,31 @@ final class ClassRules
                 castCustom(arcaneBlastStack, me.state.guid);
             if (hit.length)
                 lightningOverload(spell, hit[0]);
+            // Cloak of Shadows: "Instantly removes all existing harmful spell effects" (its tooltip; its trigger, 35729,
+            // is in no 2.4.3 Spell.dbc): the rogue's harmful auras of a magic school
+            if (spell.id == consumeMagic)
+                if (auto consumed = consumableMagic())
+                    me.auras.removeAura(consumed);
+            enum uint cloakOfShadows = 31_224;
+            if (spell.id == cloakOfShadows)
+                foreach (harmful; me.state.auras.list.dup)
+                    if (!harmful.positive && !harmful.passive && harmful.spell.casting.school != 0)
+                        me.auras.removeAura(harmful);
             // Hemorrhage and Mangle (Cat): "Awards 1 combo point" (their tooltips), which no effect of theirs does
             // (Mangle's names 34071, a Combo Point spell, nowhere)
             static immutable uint[] awardingOne = [16511, 17347, 17348, 26864, 33876, 33982, 33983];
             if (hit.length && awardingOne.canFind(spell.id))
                 me.spells.combo.add(hit[0], 1);
+            // Devastate: "Sunder the target's armor causing the Sunder Armor effect" (its tooltip; its first effect
+            // none): the warrior's best Sunder Armor, after its damage counted those on.
+            static immutable uint[] devastate = [20243, 30016, 30022], sunderArmor = [25225, 11597, 11596, 8380, 7405, 7386];
+            if (hit.length && devastate.canFind(spell.id))
+                foreach (rank; sunderArmor)
+                    if (me.state.knowsSpell(rank) || rank == sunderArmor[$ - 1])
+                    {
+                        castCustom(rank, hit[0]);
+                        break;
+                    }
         }
         if (hit.length)
         {
@@ -1466,6 +1405,19 @@ final class ClassRules
                 else if (ofFamily(spell, SpellFamily.rogue, 0x100000)) // Rupture
                     values[i] += me.state.stats.attackPower * (me.spells.combo.spending > 3 ? 3 : me.spells.combo.spending) / 100;
             }
+            static if (isTbc && !isWotlk)
+            {
+                if (type == AuraType.periodicDamage)
+                    values[i] += tickAttackPower(spell);
+                // Improved Hunter's Mark (scripts 5236 .. 5240): "Causes $s1% of your Hunter's Mark ability's base
+                // attack power to apply to melee attack power as well" (its tooltip)
+                if (type == AuraType.meleeAttackPowerAttackerBonus && chainFirstRank(spell.id) == huntersMark)
+                    foreach (aura; me.state.auras.list)
+                        foreach (k; 0 .. 3)
+                            if ((aura.effects & (1 << k)) && aura.type(k) == AuraType.overrideClassScripts
+                                    && aura.misc(k) >= 5236 && aura.misc(k) <= 5240)
+                                values[i] = spell.simpleValue(1) * aura.amount[k] / 100;
+            }
         }
     }
 
@@ -1533,7 +1485,29 @@ final class ClassRules
     {
         foreach (other; replacedBy(target.auras, aura))
             takeAuraFrom(me.map.unitOf(target), other);
+        // Bestial Wrath: "The beast ... cannot be stopped unless killed" (its tooltip): 2.4.3's immunities of its
+        // name (24395, 24396, 24397, 26592: charm, fear, polymorph; incapacitate, horror; root, snare; disorient)
+        static if (isTbc && !isWotlk)
+            if (aura.spell.id == 19_574)
+                foreach (id; bestialWrathImmunities)
+                    if (const immunity = env.worldData.spells.spell(id))
+                    {
+                        import dmangos.world.spells.auras : makeAura;
+
+                        bool isNew;
+                        target.auras.apply(makeAura(immunity, target.guid, target.values.level, aura.maxDuration,
+                            Yes.positive, [0, 0, 0]), target.values, isNew);
+                        me.map.flushObjectChanges(target);
+                    }
     }
+
+    private enum uint huntersMark = 1130;
+
+    /// Where each of its single-target spells (by first rank) last landed.
+    private ulong[uint] singleTargets;
+
+    /// 2.4.3's Bestial Wrath's (and The Beast Within's) immunities, which its cores cast with it.
+    private static immutable uint[] bestialWrathImmunities = [24395, 24396, 24397, 26592];
 
     /**
      * The auras of `set` that `aura`, just on, replaces (CMaNGOS's stacking rules for class spells): another of its
@@ -1590,10 +1564,12 @@ final class ClassRules
         static if (isTbc)
             if (seedBurstOf(aura.spell.id))
                 return seedBurst(UnitRef.of(target, me.map), aura.spell.id, died: true);
-        if (aura.spell.id != curseOfDoom || me.state is null || !me.state.alive || uniform!"[]"(0, 100, me.map.random) <= 95)
+        const doom = aura.spell.id == curseOfDoom || (isTbc && aura.spell.id == 30_910); // (2.4.3's rank 2 too)
+        if (!doom || me.state is null || !me.state.alive || uniform!"[]"(0, 100, me.map.random) <= 95)
             return;
         const effect = env.worldData.spells.spell(doomEffect);
-        if (effect is null || effect.effect[0] != SpellEffect.summonDemon || !effect.miscValue[0])
+        if (effect is null || (effect.effect[0] != SpellEffect.summonDemon && effect.effect[0] != SpellEffect.summon)
+                || !effect.miscValue[0])
             return;
         auto at = target.position;
         if (auto demon = context.summonCreature(me.map, cast(uint) effect.miscValue[0], at, TempSpawnType.timedOrDead,
@@ -1791,13 +1767,19 @@ final class ClassRules
         castCustom(spell, SpellTargets(TargetFlags.unit, caster), CustomValues.init);
     }
 
-    /// A creature's `spell` at this player was resisted whole: what procs on that (Magic Absorption).
+    /**
+     * `caster`'s `spell` at this player was resisted whole, or did nothing for its immunity: what procs on that
+     * (Magic Absorption's resist; `PROC_EX_IMMUNE`, Fear Ward's "The next Fear effect used against the target will
+     * fail, using up the ward").
+     */
     package(dmangos.world) void spellResistedBy(const(SpellInfo)* spell, UnitRef caster)
     {
         import dmangos.world.spells.aurahandlers : ProcFlag;
         import dmangos.world.spells.procs : ProcEx, ProcHit;
 
-        me.auras.procAuras(ProcFlag.takeHarmfulSpell, caster, ProcHit(spell, ProcEx.resist, 0, 0, false));
+        const immune = me.state.fighter.immune.toSpell(spell.casting.school, spell.casting.dispel, spell.casting.mechanic);
+        me.auras.procAuras(ProcFlag.takeHarmfulSpell, caster, ProcHit(spell, immune ? ProcEx.immune : ProcEx.resist, 0,
+            0, false));
     }
 
     // -----------------------------------------------------------------------
@@ -2051,6 +2033,9 @@ final class ClassRules
     {
         // The warrior's, rogue's and hunter's (dmangos.world.spells.physicalclasses): Improved Sap's stealth.
         bool casts;
+        static if (isTbc && !isWotlk)
+            if (!moltenArmorStruck(aura, hit))
+                return false;
         if (me.physicalClasses.procTrigger(aura, c, casts) || tbcProcTrigger(aura, i, other, c, casts))
             return casts;
         const spell = aura.spell;
@@ -2200,7 +2185,19 @@ final class ClassRules
             enum uint igniteBurn = 12654;
             if (!other || !(hit.procEx & ProcEx.criticalHit))
                 return false;
-            casts ~= Procs.ProcCast(igniteBurn, other.combatGuid, CustomValues.first(cast(int)(hit.damage * share / 100)));
+            // The burn's ticks still to come carry over into the new one (the earlier crit's share is not lost: the
+            // tooltip's "burn for an additional $s1%"), spread over its ticks.
+            int tick = cast(int)(hit.damage * share / 100);
+            if (auto set = aurasOf(other))
+                foreach (burning; set.list)
+                    if (burning.spell.id == igniteBurn && burning.caster == me.state.guid && burning.period[0] > 0)
+                    {
+                        const total = burning.maxDuration / burning.period[0];
+                        const left = (burning.duration + burning.period[0] - 1) / burning.period[0];
+                        if (total > 0)
+                            tick += burning.amount[0] * left / total;
+                    }
+            casts ~= Procs.ProcCast(igniteBurn, other.combatGuid, CustomValues.first(tick));
             return true;
         }
         // Combustion: each fire spell adds to the crit chance, a crit uses a charge; the last one ends it.
@@ -2302,165 +2299,8 @@ final class ClassRules
         return near[uniform(0, near.length, me.map.random)];
     }
 
-    /**
-     * Seal of Righteousness' damage on a swing of the main hand's weapon: its amount by the weapon's speed, in hundredths
-     * (the 1.12 tooltip's own expression: "$/87;s to $/25;s Holy damage", from 1.15 to 4.0 seconds a swing), and what
-     * Improved Seal of Righteousness adds. The spell power is the damage spell's own (Blizzard's coefficient of it,
-     * `bonusCoefficient`).
-     */
-    private int sealOfRighteousnessAmount(int amount, const(SpellInfo)* seal)
-    {
-        import dmangos.world.core.defines : equipmentSlotMainhand;
-
-        enum uint unarmed = 2000; // a fist's swing
-        const item = me.state.inventory.equipped(equipmentSlotMainhand);
-        const speed = (item is null || item.proto is null || !item.proto.details.delay ? unarmed
-            : item.proto.details.delay) / 1000.0f;
-        return cast(int)(amount * speed / 100 * (100 + improvedSealOfRighteousness()) / 100);
-    }
-
-    /**
-     * Improved Seal of Righteousness' percent: its data names Judgement of Righteousness (family flag 0x400) for both, but
-     * the seal's own swing damage (25713 and its ranks, of no family flags) is what its tooltip names first.
-     */
-    private int improvedSealOfRighteousness()
-    {
-        import dmangos.world.spells.procs : affectMaskOf;
-
-        enum ulong judgementOfRighteousness = 0x400;
-        int percent;
-        foreach (aura; me.state.auras.list)
-            foreach (k; 0 .. 3)
-                if ((aura.effects & (1 << k)) && aura.type(k) == AuraType.addPctModifier
-                        && aura.spell.casting.spellFamilyName == SpellFamily.paladin
-                        && affectMaskOf(aura.spell, k) == judgementOfRighteousness)
-                    percent += aura.amount[k];
-        return percent;
-    }
-
-    /// 2.4.3: Nightfall, a dummy aura there (1.12's override script `scriptProc`), gives Shadow Trance on a tick
-    /// (CMaNGOS-tbc `HandleDummyAuraProc`).
-    private bool tbcDummyProc(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref Procs.ProcCast[] casts)
-    {
-        static if (isTbc)
-        {
-            enum uint nightfall1 = 18094, nightfall2 = 18095, shadowTrance = 17941;
-            if ((aura.spell.id == nightfall1 || aura.spell.id == nightfall2) && other && other.alive)
-            {
-                casts ~= Procs.ProcCast(shadowTrance, me.state.guid);
-                return true;
-            }
-            // 2.4.3's Seal of Vengeance: "each melee attack a chance to cause $31803o1 Holy damage over $31803d"
-            // (its tooltip; 20 a minute, the cores' estimate: `spell_proc`) and Seal of Blood: "All melee attacks deal
-            // additional Holy damage equal to $31893s1% of normal weapon damage, but the Paladin loses health equal to
-            // $s2% of the total damage inflicted" (its tooltip; the cost of 35% of the swing's damage, our estimate).
-            static if (!isWotlk)
-            {
-                if (aura.spell.id == sealOfVengeance || aura.spell.id == sealOfBlood)
-                {
-                    if (i != 0 || !other || !other.alive)
-                        return i != 0;
-                    const blood = aura.spell.id == sealOfBlood;
-                    casts ~= Procs.ProcCast(blood ? sealOfBloodDamage : holyVengeance, other.combatGuid);
-                    const cost = blood ? cast(int)(hit.damage * 35 / 100 * aura.amount[1] / 100) : 0;
-                    if (cost > 0)
-                        casts ~= Procs.ProcCast(sealOfBloodCost, me.state.guid, CustomValues.first(cost));
-                    return true;
-                }
-            }
-            // 2.4.3's Soul Leech: "Gives your Shadow Bolt, Shadowburn, Soul Fire, Incinerate, Searing Pain and
-            // Conflagrate spells a $h% chance to return health equal to $s1% of the damage caused" (its tooltip):
-            // 30294's heal of it. (3.3.5a's adds Chaos Bolt and its mana: not this.)
-            static immutable uint[] soulLeech = [30293, 30295, 30296];
-            enum ulong soulLeechSpells = 0x1 | 0x80 | 0x100 | 0x200 | 0x40_0000_0000 | 0x80_0000_0000;
-            if (!isWotlk && soulLeech.canFind(aura.spell.id))
-            {
-                if (hit.spell is null || !ofFamily(hit.spell, SpellFamily.warlock, soulLeechSpells) || hit.damage == 0)
-                    return false;
-                casts ~= Procs.ProcCast(30294, me.state.guid,
-                    CustomValues.first(cast(int)(hit.damage * aura.amount[0] / 100)));
-                return true;
-            }
-            // 3.3.5a's Hot Streak: "Any time you score 2 non-periodic spell criticals in a row using Fireball, Fire
-            // Blast, Scorch, Living Bomb, or Frostfire Bolt, you have a $m1% chance" of 48108 (its tooltip; the
-            // spells are its effect's class mask): the crits in a row counted, a hit that is not one starts again.
-            static if (isWotlk)
-            {
-                static immutable uint[] hotStreak = [44_445, 44_446, 44_448];
-                if (hotStreak.canFind(aura.spell.id))
-                {
-                    if (i != 0 || hit.spell is null)
-                        return false;
-                    if (!(hit.procEx & ProcEx.criticalHit))
-                    {
-                        critsInARow = 0;
-                        return false;
-                    }
-                    if (++critsInARow < 2)
-                        return false;
-                    critsInARow = 0;
-                    if (uniform01(me.map.random) * 100 >= aura.amount[0])
-                        return false;
-                    casts ~= Procs.ProcCast(48_108, me.state.guid);
-                    return true;
-                }
-            }
-            // Thrill of the Hunt: "a $s1% chance to regain 40% of the mana cost of any shot when it critically hits"
-            // (its tooltip; the chance is its proc's): 34720 with the mana.
-            static immutable uint[] thrillOfTheHunt = [34497, 34498, 34499];
-            enum uint thrillMana = 34720;
-            if (thrillOfTheHunt.canFind(aura.spell.id))
-            {
-                if (hit.spell is null || !(hit.procEx & ProcEx.criticalHit))
-                    return false;
-                const cost = me.spells.costOf(*hit.spell);
-                if (cost <= 0)
-                    return false;
-                casts ~= Procs.ProcCast(thrillMana, me.state.guid, CustomValues.first(cost * 40 / 100));
-                return true;
-            }
-            // Earth Shield: a blow taken heals its holder for the shield's first amount, a charge a time (379, "Earth
-            // Shield"; its ranks 974, 32593, 32594). The heal is its holder's (the cores' cast it as the shaman's).
-            static immutable uint[] earthShield = [974, 32593, 32594];
-            enum uint earthShieldHeal = 379;
-            if (earthShield.canFind(aura.spell.id))
-            {
-                casts ~= Procs.ProcCast(earthShieldHeal, me.state.guid, CustomValues.first(aura.amount[0]));
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /// 2.4.3: Shadowguard's charge, whose trigger (28376) 2.4.3 has not, deals its rank's damage at once (the ranks,
-    /// with 2.4.3's seventh: `spell_shadowguard`); true if it was one (`casts`: whether it casts).
-    private bool tbcProcTrigger(Aura aura, size_t i, UnitRef other, ref Procs.ProcCast c, out bool casts)
-    {
-        static if (isTbc)
-        {
-            static immutable uint[2][] shadowguardDamage = [[18137, 28377], [19308, 28378], [19309, 28379],
-                [19310, 28380], [19311, 28381], [19312, 28382], [25477, 28385]];
-            // Shamanistic Rage: its blows' mana, "$s1% of your attack power" (its tooltip; 30824's own amount is none)
-            enum uint shamanisticRageMana = 30824;
-            if (aura.spell.triggerSpell[i] == shamanisticRageMana)
-            {
-                c = Procs.ProcCast(shamanisticRageMana, me.state.guid,
-                    CustomValues.first(me.state.stats.attackPower * aura.amount[0] / 100));
-                casts = true;
-                return true;
-            }
-            enum uint shadowguardCharge = 28376;
-            if (aura.spell.triggerSpell[i] == shadowguardCharge)
-            {
-                const damage = rankSpell(shadowguardDamage, aura.spell.id);
-                casts = damage && other;
-                if (casts)
-                    c = Procs.ProcCast(damage, other.combatGuid);
-                return true;
-            }
-        }
-        return false;
-    }
+    /// 18350, "Dummy Trigger": what 2.4.3's client names as the trigger of procs its server spells did.
+    private enum uint dummyTrigger = 18_350;
 
     /// An override class script aura procced: Nightfall's Shadow Trance on a Corruption or Drain Life tick.
     package bool scriptProc(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref Procs.ProcCast[] casts)
@@ -2474,6 +2314,15 @@ final class ClassRules
             casts ~= Procs.ProcCast(shadowTrance, me.state.guid);
             return true;
         }
+        // 2.4.3's Improved Blizzard (scripts 836, 988, 989, procced by Blizzard's hits): "Adds a chill effect to your
+        // Blizzard spell" (its tooltip: 12484, 12485, 12486 by rank)
+        static if (isTbc && !isWotlk)
+            foreach (k, script; [836, 988, 989])
+                if (aura.misc(i) == script)
+                {
+                    casts ~= Procs.ProcCast(12_484 + cast(uint) k, other.combatGuid);
+                    return true;
+                }
         return false;
     }
 
@@ -2559,69 +2408,6 @@ final class ClassRules
                     castCustom(second, target);
                 return;
             }
-    }
-
-    /**
-     * Seed of Corruption: "When the target takes $s2 total damage or dies, the seed will inflict $27285s1 Shadow
-     * damage to all other enemies within $27285a1 yards of the target" (its tooltip): its rank's explosion around
-     * `target` (its place, if it died), the target itself spared (`excludedAreaTarget`).
-     */
-    package(dmangos.world) void seedBurst(UnitRef target, uint seed, bool died)
-    {
-        const burst = seedBurstOf(seed);
-        const spell = burst ? env.worldData.spells.spell(burst) : null;
-        if (spell is null || !target || me.state is null || !me.state.alive)
-            return;
-        const at = target.position;
-        auto targets = SpellTargets(died ? TargetFlags.destLocation : TargetFlags.unit | TargetFlags.destLocation,
-            died ? 0 : target.combatGuid);
-        targets.dest = [at.x, at.y, at.z];
-        castCustom(spell, targets, CustomValues.init);
-    }
-
-    /**
-     * Prayer of Mending (2.4.3, 3.3.5a): "Places a spell on the target that heals them for $s1 the next time they
-     * take damage. When the heal occurs, Prayer of Mending jumps to a raid member within $41635a1 yards. Jumps up
-     * to $n times and lasts $41635d after each jump" (its tooltip): this player, struck with `aura` (41635) on it,
-     * is healed its amount (33110), and the aura goes on, a charge fewer, to a random member of its group or raid
-     * near it. (The jumps are cast by the one struck, so the priest's "one target at a time" is not kept past the
-     * first.)
-     */
-    package(dmangos.world) void prayerOfMending(Aura aura)
-    {
-        import std.algorithm.searching : canFind;
-        import std.random : uniform;
-
-        enum uint mendingHeal = 33_110, mending = 41_635;
-        const heal = aura.amount[0], left = aura.charges, by = aura.spell;
-        if (me.state.auras.list.canFind!(a => a is aura))
-            me.auras.removeAura(aura);
-        castCustom(mendingHeal, me.state.guid, CustomValues.first(heal));
-        if (left <= 1)
-            return;
-        import dmangos.world.spells.casting : radius;
-
-        const r = radius(*by, 0, env.clientData);
-        ulong[] near;
-        foreach (who; me.map.near(me.state.position, r))
-        {
-            const guid = who.state.guid;
-            if (guid != me.state.guid && who.state.alive && groups.sameGroup(me.state.guid, guid)
-                    && who.state.position.distanceSq(me.state.position) <= r * r)
-                near ~= guid;
-        }
-        if (near.length == 0)
-            return;
-        const next = near[uniform(0, near.length, me.map.random)];
-        castCustom(mending, next, CustomValues.first(heal));
-        if (auto unit = me.map.unit(next))
-            if (unit.kind == UnitKind.player && unit.session.state !is null)
-                foreach (a; unit.session.state.auras.list)
-                    if (a.spell.id == mending && a.caster == me.state.guid)
-                    {
-                        a.charges = cast(typeof(a.charges))(left - 1);
-                        unit.session.state.auras.showCharges(a, unit.session.state.values);
-                    }
     }
 
     /// 3.3.5a's Hot Streak: its spells' crits in a row.

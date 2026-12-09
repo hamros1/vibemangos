@@ -1086,12 +1086,13 @@ struct AuraSet
             || spell.casting.effectMechanic[1] == mechanicBleed || spell.casting.effectMechanic[2] == mechanicBleed;
         if (!bleed && !(spell.casting.spellFamilyName == druid && (spell.casting.spellFamilyFlags & shred)))
             return 1;
+        // (one Mangle counts, the greatest: a bear's and a cat's, or two druids', do not multiply)
         float factor = 1;
         foreach (aura; list)
             if (aura.spell.casting.spellFamilyName == druid && (aura.spell.casting.spellFamilyFlags & mangle))
                 foreach (i; 0 .. 3)
-                    if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.dummy)
-                        factor *= 1 + aura.amount[i] / 100.0f;
+                    if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.dummy && 1 + aura.amount[i] / 100.0f > factor)
+                        factor = 1 + aura.amount[i] / 100.0f;
         return factor;
     }
 

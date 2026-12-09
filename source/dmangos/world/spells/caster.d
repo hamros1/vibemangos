@@ -468,7 +468,10 @@ struct Caster
             if (periodic)
                 character.procs.tickProcs(victim, spell, damage);
             else
+            {
                 character.spells.spellHitProcs(spell, victim, crit, damage);
+                character.classRules.survivedSpellDamage(spell, damage); // (Shadow Word: Death's backlash)
+            }
             return;
         case UnitKind.creature:
             return ai.spellDamageDealt(spell, victim, crit, damage);

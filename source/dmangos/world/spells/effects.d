@@ -869,7 +869,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         if (const triggered = context.worldData.spells.spell(spell.triggerSpell[i]))
         {
             if (p !is null)
-                p.spells.castSpell(triggered, c.targets, Yes.triggered, 0);
+                p.spells.castTriggeredBy(spell, triggered, c.targets);
             else
                 caster.castTriggered(triggered, target);
         }

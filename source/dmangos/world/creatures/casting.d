@@ -1609,7 +1609,7 @@ mixin template CreatureCasting()
                                     miss = SpellMissInfo.reflect;
                                     reflectedBy ~= other;
                                 }
-                                else if (miss == SpellMissInfo.resist)
+                                else if (miss == SpellMissInfo.resist || miss == SpellMissInfo.immune) // (Fear Ward's)
                                     resistedBy ~= other;
                             }
                         }

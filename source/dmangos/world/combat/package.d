@@ -112,6 +112,7 @@ struct Fighter
     float hitBonus = 0;        /// percent less often missed (`MOD_HIT_CHANCE` auras; 2.4.3's hit rating)
     float expertise = 0;       /// 2.4.3: percent off its victims' dodge and parry (a quarter a point of expertise)
     float offHandExpertise = 0; /// 2.4.3: the off hand's (its weapon's own expertise auras)
+    float dodgedLess = 0;      /// 2.4.3: percent off its victims' dodge alone (Weapon Mastery's `MOD_COMBAT_RESULT_CHANCE`)
     float meleeHitRating = 0;  /// 2.4.3: percent less often missed in melee (melee hit rating)
     float rangedHitRating = 0; /// 2.4.3: percent less often missed at range (ranged hit rating)
     float[3] resilience = 0;   /// 2.4.3: percent less often crit, melee, ranged, spell (resilience: crits taken)
@@ -144,6 +145,10 @@ struct Fighter
     float[3] attackerCrit = 0, attackerHit = 0;
     int rangedTakenFlat;       /// `MOD_RANGED_DAMAGE_TAKEN` (Elune's Grace): added to each ranged blow against it
     int meleeTakenFlat;        /// `MOD_MELEE_DAMAGE_TAKEN` (Stoneskin): added to each melee blow against it
+    /// The attack power its attackers have against it, melee and ranged (`MELEE_ATTACK_POWER_ATTACKER_BONUS`,
+    /// `RANGED_..`: Hunter's Mark, Expose Weakness)
+    int[2] attackPowerTaken;
+    uint[3] swingMs;           /// a player's weapons' swing time (milliseconds), by attack type; 0: unknown
     float[2] weaponTaken = 1;  /// melee, ranged: what `MOD_MELEE_DAMAGE_TAKEN_PCT`, `_RANGED_` multiply those blows by
     /// Its invisibility by type (`MOD_INVISIBILITY`'s misc value: 0 general, ...), the levels summed, and what it
     /// sees through (`MOD_INVISIBILITY_DETECTION`): only the strongest of a type counts, as in Classic (CMaNGOS's
@@ -197,6 +202,8 @@ struct Fighter
             auras.total(AuraType.modAttackerSpellHitChance)];
         rangedTakenFlat = auras.total(AuraType.modRangedDamageTaken);
         meleeTakenFlat = auras.total(AuraType.modMeleeDamageTaken);
+        attackPowerTaken = [auras.total(AuraType.meleeAttackPowerAttackerBonus),
+            auras.total(AuraType.rangedAttackPowerAttackerBonus)];
         weaponTaken = [auras.multiplier(AuraType.modMeleeDamageTakenPct), auras.multiplier(AuraType.modRangedDamageTakenPct)];
         // 2.4.3's `MOD_ATTACKER_MELEE_CRIT_DAMAGE` (203), `_RANGED_` (204): its attackers' crits do that percent more
         static if (isTbc)
@@ -693,7 +700,17 @@ float dodgeChance(const Fighter victim, const Fighter attacker, AttackType type)
     if (victim.dodge < 0.005f)
         return 0;
     return clamp100(victim.dodge + skillGap(attacker, victim, type) * (isMob(victim) ? 0.1f : 0.04f)
-        - expertiseOf(attacker, type));
+        - expertiseOf(attacker, type) - attacker.dodgedLess);
+}
+
+/**
+ * The damage the attack power its victim's auras give its attackers adds to a blow (Hunter's Mark, Expose Weakness):
+ * a 14th of it a second of the weapon's swing, as attack power counts (a player's; a creature's not known).
+ */
+float attackPowerAgainst(const Fighter attacker, const Fighter victim, AttackType type) pure nothrow @nogc @safe
+{
+    const power = victim.attackPowerTaken[type == AttackType.ranged ? 1 : 0];
+    return power && attacker.swingMs[type] ? power / 14.0f * attacker.swingMs[type] / 1000 : 0;
 }
 
 /// 2.4.3: the attacker's expertise for an attack of `type`: its weapon's in that hand; none at range.
@@ -1064,7 +1081,8 @@ MeleeDamage calculateMeleeDamage(const Fighter attacker, const Fighter victim, A
         return d;
     }
     const versusFlat = victim.creatureType < creatureTypes ? attacker.damageVersusFlat[type][victim.creatureType] : 0;
-    float damage = (weaponDamage(attacker, type, rng) + versusFlat) * damageFactor(attacker, victim, type, d.school);
+    float damage = (weaponDamage(attacker, type, rng) + versusFlat + attackPowerAgainst(attacker, victim, type))
+        * damageFactor(attacker, victim, type, d.school);
     // The victim's auras of its melee or ranged blows (CMaNGOS's `MeleeDamageBonusTaken`): their flat part (Elune's
     // Grace, Stoneskin), then their percent.
     if (type == AttackType.ranged && victim.rangedTakenFlat)

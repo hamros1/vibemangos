@@ -170,6 +170,7 @@ struct StatInputs
     ubyte classId;
     uint level;
     ubyte form;          /// the shapeshift form (`UNIT_FIELD_BYTES_1`'s third byte; 0: none)
+    uint predatoryStrikes; /// 2.4.3: Predatory Strikes' share of the level as attack power (0, 50, 100, 150)
     LevelStats levelStats;
     ClassLevelStats classStats;
     const(ItemTemplate)*[equipmentSlotEnd] equipment; /// null where nothing is equipped
@@ -371,7 +372,16 @@ out (result; result.maxHealth >= 1, "a living character has at least one health 
  */
 float feralAttackPower(const ref StatInputs input) pure nothrow @nogc @safe
 {
-    static if (isWotlk)
+    // 2.4.3's Predatory Strikes: "Increases your melee attack power in Cat, Bear, Dire Bear and Moonkin Forms by $s1%
+    // of your level" (its tooltip; the spell its cores cast for it, 24868, is in no 2.4.3 Spell.dbc)
+    static if (isTbc && !isWotlk)
+    {
+        enum ubyte cat = 1, bear = 5, direBear = 8, moonkin = 31;
+        if (input.form != cat && input.form != bear && input.form != direBear && input.form != moonkin)
+            return 0;
+        return input.level * input.predatoryStrikes / 100.0f;
+    }
+    else static if (isWotlk)
     {
         enum ubyte cat = 1, bear = 5, direBear = 8, moonkin = 31;
         if (input.classId != PlayerClass.druid

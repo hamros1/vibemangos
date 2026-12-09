@@ -69,6 +69,8 @@ package(dmangos.world):
     {
         import dmangos.world.spells.aurastate : AuraState;
 
+        if (!offHandFor(spell)) // (as needed by a triggered cast too)
+            return SpellCastResult.equippedItemClass;
         if (!triggered && spell.casterAuraState && !me.classRules.hasAuraState(cast(AuraState) spell.casterAuraState))
             return SpellCastResult.casterAuraState;
         if (spell.casting.casterAuraStateNot && me.classRules.hasAuraState(cast(AuraState) spell.casting.casterAuraStateNot))
@@ -111,6 +113,22 @@ package(dmangos.world):
                     return SpellCastResult.targetAuraState;
             }
         return SpellCastResult.ok;
+    }
+
+    /**
+     * Whether `spell` may go for its off hand: one that needs a weapon there (`SPELL_ATTR_EX3_REQ_OFFHAND`: Whirlwind's
+     * 44949, Mutilate's), triggered too, only with one, usable (not a shield, nor a held-in-hand).
+     */
+    private bool offHandFor(const(SpellInfo)* spell)
+    {
+        import dmangos.world.core.defines : equipmentSlotOffhand, ItemClass;
+
+        enum uint requiresOffHand = 0x0100_0000;
+        if (!(spell.casting.attributesEx3 & requiresOffHand))
+            return true;
+        const item = me.state.inventory.equipped(equipmentSlotOffhand);
+        return item !is null && item.proto !is null && item.proto.itemClass == ItemClass.weapon
+            && !(item.maxDurability && item.durability == 0);
     }
 
     /**

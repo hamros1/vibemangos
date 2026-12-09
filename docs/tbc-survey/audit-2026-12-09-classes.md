@@ -30,6 +30,25 @@ and the warrior's Mace Specialization by rate a minute (the world database's rat
 of Subtlety's six seconds, Preparation's six abilities, Victory Rush's attack power, the warrior stance
 passives, Hemorrhage's and Mangle (Cat)'s combo point, Combat Potency's off-hand proc.
 
+Fixed in the second batch: bleeds by effect mechanic, periodic damage and heals by stacks and the caster's
+damage factors (Mangle the greatest, not the product), the 18350 dummy triggers (Rampage, Blazing Speed, Nature's
+Guardian, Leader of the Pack's heal), Spiritual Attunement, Shadow Word: Death's backlash, Predatory Strikes,
+Enrage's armor, Ardent Defender below 35% only, Improved Blizzard's chill, Ignite rolling its remainder, Cloak of
+Shadows' cleanse, Fear Ward used up, Aspect of the Viper's level term, Expose Weakness by Agility, Bestial
+Wrath's and The Beast Within's immunities, Seal of Righteousness' 2.4.3 formula and Improved Seal of
+Righteousness' mask, one judgement per paladin, the Greater Blessings' raid-and-class target, Anger
+Management's rage, Molten Armor melee only (Molten Shields: half the ranged and spell hits), Consume Magic's
+dispel, Curse of Doom rank 2, Weapon Mastery's dodge, Shield Slam's sure dispel, Prayer of Mending healing with the priest's power.
+
+Also in it: the attack power the tooltips add (Arcane Shot, Mongoose Bite, Rake, Explosive Trap; the ticks of Rake,
+Serpent Sting, Immolation Trap and Rend), Hunter's Mark's growth by ranged hits and Improved Hunter's Mark's melee
+share, attackers' attack power against a target on melee blows too (Expose Weakness, Hunter's Mark), Ferocious
+Inspiration, weapon abilities' crits on creatures counted (Rampage, Kill Command), Devastate's Sunder Armor and its
+damage by Sunders, normalized weapon damage, the off hand's blows (Whirlwind, Mutilate) only with a weapon there,
+Mutilate's half more against the poisoned and Cold Blood spent on it, spells of one target at a time (Polymorph,
+Fear, Banish...), Pain Suppression's dispel resistance, Lifebloom's bloom when dispelled, the global cooldown
+hastened for spells of no damage class paid in mana, shots' cast times by ranged haste and melee casts by none.
+
 ## Warrior
 - H1 stance passives 21156/7376/7381 never applied (formPassives druid only; aurahandlers.d:893) S
 - H2 Unbridled Wrath 12322.. & Mace Spec 12284.. (warrior+rogue) flat 100% chance: flatChanceProcs physicalclasses.d:16, procs.d:356 skip PPM S

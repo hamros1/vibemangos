@@ -14,12 +14,12 @@ import std.algorithm.searching : canFind;
 import std.typecons : Flag, No, Yes;
 
 import dmangos.protocol.combat : dispelLog, periodicAuraLog;
-import dmangos.world.spells.auras : Aura, AuraType;
+import dmangos.world.spells.auras : Aura, AuraSet, AuraType;
 import dmangos.world.spells.caster : Caster;
 import dmangos.world.spells.ids;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
-import dmangos.clientversion : isTbc;
+import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.combat : dispelFailed, spellStealLog;
 import dmangos.world.core.map : Map;
 import dmangos.world.core.mapworld : MapWorld;
@@ -153,7 +153,7 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
                 }
             if (isNew)
                 p.classRules.creatureAuraApplied(creature, applied); // the sting or curse it replaces
-            p.physicalClasses.scorpidStingLanded(applied, target); // Improved Scorpid Sting (dmangos.world.spells.physicalclasses)
+            landedBy(p, applied, target, self);
             map.flushObjectChanges(creature);
             foreach (j; 0 .. 3)
                 if (isAuraEffect(spell, j, effects))
@@ -214,13 +214,24 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
         if (given.positive && !hostile && !self && p !is null && spell.effect[i] == SpellEffect.applyAura
             && spell.implicitTargetA[i] == ImplicitTarget.friend)
             who.quests.outsideQuestAid(caster.guid);
-        if (hostile && p !is null)
-            p.physicalClasses.scorpidStingLanded(given, target); // Improved Scorpid Sting (dmangos.world.spells.physicalclasses)
+        if (p !is null)
+            landedBy(p, given, target, self);
         if (!hostile && !self) // a buff on one fighting: those it fights fight its caster too
             assistThreat(map, who.melee.threateners, caster.unit, 0, *spell);
         return;
     }
     }
+}
+
+/**
+ * Player `p`'s `aura` landed on `target`: Improved Scorpid Sting's (`dmangos.world.spells.physicalclasses`), and its
+ * spell's of one target at a time elsewhere ends (Polymorph).
+ */
+private void landedBy(P)(P p, Aura aura, UnitRef target, bool self)
+{
+    p.physicalClasses.scorpidStingLanded(aura, target);
+    if (!self)
+        p.classRules.singleTargetLanded(aura.spell, target.combatGuid);
 }
 
 /// Mind Control on a player: its caster's client takes it over (`Pets.takePlayerPossession`); true if it did.
@@ -434,6 +445,26 @@ private uint creaturePeriodicDamage(UnitRef victim, const(SpellInfo)* spell, uin
 }
 
 /**
+ * A damage over time's tick by the percents on the caster's damage and its victim's damage taken, as a direct
+ * hit's are (`Caster.damageFactors`: Shadowform, Curse of Shadow, Blood Frenzy; 2.4.3's Mangle on a bleed).
+ */
+private uint tickFactors(ref Caster caster, UnitRef victim, const(SpellInfo)* spell, uint amount)
+{
+    const school = spell.casting.school;
+    const fighter = victim.fighter;
+    uint damage = caster.damageFactors(amount, school, fighter);
+    if (const victimAuras = victim.auraSet)
+    {
+        static if (isWotlk)
+            damage = cast(uint)(damage * victimAuras.fromCasterFactor(caster.guid, *spell)
+                * victimAuras.mechanicTakenFactor(*spell));
+        else static if (isTbc)
+            damage = cast(uint)(damage * victimAuras.mangleFactor(*spell));
+    }
+    return damage;
+}
+
+/**
  * A creature's periodic trigger aura of its own pulsed: most are the client record's child cast at the caster's
  * target (`arcaneMissilesTick`). Those listed cast their child beside a cast under way, not cutting it short: Fire
  * Blossom and Dark Spin's shadow bolt at a random hostile player; Unholy Aura, Drakonid Spawner, Kel'Thuzad's channel
@@ -486,7 +517,8 @@ void periodicTick(ref Caster caster, UnitRef victim, Aura aura, size_t i)
 
     if (!victim || !victim.alive || !caster)
         return;
-    int scripted = aura.amount[i];
+    // (an amount is one stack's, as every total of an aura's: Lacerate's, Deadly Poison's tick by their stacks)
+    int scripted = aura.amount[i] * cast(int) aura.stacks;
     if (auto p = caster.character)
         if (aura.period[i] > 0 && aura.maxDuration > 0)
             scripted = p.scriptHooks.auraTick(aura.spell, i, victim.combatGuid, (aura.maxDuration - aura.duration) / aura.period[i],
@@ -500,8 +532,8 @@ void periodicTick(ref Caster caster, UnitRef victim, Aura aura, size_t i)
         break;
     case AuraType.periodicDamage, AuraType.periodicLeech:
         const school = aura.spell.casting.school;
-        uint damage = creaturePeriodicDamage(victim, aura.spell, caster.level, amount,
-            caster.targetResistance(victim.resistance(school), school));
+        uint damage = creaturePeriodicDamage(victim, aura.spell, caster.level, tickFactors(caster, victim, aura.spell,
+            amount), caster.targetResistance(victim.resistance(school), school));
         if (aura.type(i) == AuraType.periodicLeech)
             return leechTick(caster, victim, aura, i, damage);
         const absorbed = victim.kind == UnitKind.player ? victim.session.auras.absorbIncoming(school, damage) : 0;
@@ -706,10 +738,11 @@ void dispel(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef target
     enum uint dispelMagic = 1, dispelAll = 7;
     if (!target)
         return;
-    // Shield Slam: "a 50% chance of dispelling 1 magic effect on the target" (CMaNGOS's `EffectDispel`).
+    // Shield Slam: "a 50% chance of dispelling 1 magic effect on the target" (CMaNGOS's `EffectDispel`); 2.4.3's
+    // "dispels $s1 magic effect on the target" (its tooltip), always.
     enum uint familyWarrior = 4;
     enum ulong shieldSlam = 0x1_0000_0000;
-    if (spell.casting.spellFamilyName == familyWarrior && (spell.casting.spellFamilyFlags & shieldSlam)
+    if (!isTbc && spell.casting.spellFamilyName == familyWarrior && (spell.casting.spellFamilyFlags & shieldSlam)
             && uniform(0, 2, caster.map.random) == 0)
         return;
     auto auras = target.auraSet;
@@ -738,7 +771,7 @@ void dispel(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef target
         eligible = eligible.remove(at);
         // Its caster's chance that it holds (`SPELLMOD_RESIST_DISPEL_CHANCE`: Contagion, Vile Poisons, Improved
         // Stings, Sanctified Seals): the try is spent all the same.
-        if (resistsDispel(caster, picked))
+        if (resistsDispel(caster, picked) || heldByBearer(caster, *auras))
         {
             held ~= picked.spell.id;
             continue;
@@ -759,7 +792,12 @@ void dispel(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef target
     {
         loseAuraOf(caster.map, target, aura);
         static if (isTbc)
+        {
             unstableAfflictionBacklash(caster, aura);
+            // Lifebloom: "When Lifebloom completes its duration or is dispelled, the target instantly heals themself"
+            if (target.kind == UnitKind.player && target.alive)
+                target.session.auras.bloom(aura);
+        }
     }
 }
 
@@ -862,6 +900,23 @@ private bool resistsDispel(ref Caster caster, Aura aura)
         return false;
     const chance = owner.spellMod(SpellModOp.resistDispelChance, aura.spell, 0);
     return chance > 0 && uniform(0, 100, caster.map.random) < chance;
+}
+
+/**
+ * Whether the bearer of `auras` keeps one dispelled from it by its own resistance to dispels
+ * (`MOD_DISPEL_RESIST`, 235: Pain Suppression's "increases resistance to Dispel mechanics by $s2%", its tooltip).
+ */
+private bool heldByBearer(ref Caster caster, const ref AuraSet auras)
+{
+    static if (isTbc)
+    {
+        import std.random : uniform;
+
+        const chance = auras.total(AuraType.modDispelResist);
+        return chance > 0 && uniform(0, 100, caster.map.random) < chance;
+    }
+    else
+        return false;
 }
 
 /// Whether the aura is of mechanic `mechanic` (its spell's, or one of its effects').

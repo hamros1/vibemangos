@@ -1,0 +1,190 @@
+/**
+ * A player's weapon abilities' damage and its casts' haste, mixed into `dmangos.world.spells.spellhandlers.Spells`:
+ * a weapon damage effect's blow (its weapon's damage, normalized for an instant attack, its bonus, Devastate's per
+ * Sunder Armor, Mutilate's against the poisoned; the crit, the block), what a cast takes of its time (casting speed,
+ * 2.4.3's ranged speed for a shot) and the global cooldown. Its names resolve where it is mixed in.
+ */
+module dmangos.world.spells.castmath;
+
+/// ditto
+mixin template CastMath()
+{
+    /**
+     * The global cooldown `spell` starts. Patch 2.4.0: "Spell haste now reduces the global cooldown on spells, down to
+     * a minimum of 1 second": a spell's (not a weapon's or an ability's) by the player's casting speed.
+     */
+    private int globalCooldownMs(const(SpellInfo)* spell)
+    {
+        // (3.3.5a's `SPELLMOD_GLOBAL_COOLDOWN`, 21: Cat Form's Feline Grace, 1.12's old casting time op)
+        static if (isWotlk)
+            const base = spellMod(SpellModOp.globalCooldown, spell, cast(int) spell.casting.startRecoveryTime);
+        else
+            const base = cast(int) spell.casting.startRecoveryTime;
+        // (a spell: of the magic class, or of none paid in mana, Arcane Missiles, Evocation, a buff; not a rogue's or
+        // warrior's ability)
+        enum uint mana = 0;
+        static if (isTbc)
+            if (spell.casting.dmgClass == DamageClass.magic
+                    || (spell.casting.dmgClass == DamageClass.none && spell.casting.powerType == mana))
+            {
+                const hasted = cast(int)(base * me.state.castSpeedFactor());
+                return hasted < 1000 ? (base < 1000 ? base : 1000) : hasted;
+            }
+        return base;
+    }
+
+    /**
+     * 2.x: a normalized weapon ability's (`NORMALIZED_WEAPON_DMG`, 121: Mortal Strike, Mangle, Steady Shot...) attack
+     * power at the weapon kind's normalized speed, not its own (1.7 seconds a dagger, 2.4 another one-handed weapon,
+     * 3.3 a two-handed one, 2.8 a ranged weapon: the figures the cores and the game's guides share; no tooltip gives
+     * them), as the change to the swing's attack power.
+     */
+    private float normalizedSpeedTerm(const(SpellInfo)* spell, AttackType type)
+    {
+        static if (isTbc)
+        {
+            if (!spell.hasEffect(SpellEffect.normalizedWeaponDmg))
+                return 0;
+            enum uint dagger = 15;
+            const slot = type == AttackType.ranged ? equipmentSlotRanged
+                : type == AttackType.offHand ? equipmentSlotOffhand : equipmentSlotMainhand;
+            const weapon = me.state.inventory.equipped(slot);
+            if (weapon is null || weapon.proto is null || !weapon.proto.details.delay)
+                return 0;
+            const normal = type == AttackType.ranged ? 2.8f : weapon.proto.subClass == dagger ? 1.7f
+                : weapon.proto.inventoryType == InventoryType.twoHandWeapon ? 3.3f : 2.4f;
+            const power = type == AttackType.ranged ? me.state.stats.rangedAttackPower : me.state.stats.attackPower;
+            return power / 14.0f * (normal - weapon.proto.details.delay / 1000.0f);
+        }
+        else
+            return 0;
+    }
+
+    /// 2.4.3's Devastate (the warrior's family flag 0x4000 with a weapon percent): its bonus a Sunder Armor.
+    private static bool isDevastate(const(SpellInfo)* spell) pure nothrow @nogc @safe
+    {
+        return isTbc && !isWotlk && spell.casting.spellFamilyName == 4 && (spell.casting.spellFamilyFlags & 0x4000)
+            && spell.hasEffect(SpellEffect.weaponPercentDamage);
+    }
+
+    /**
+     * What a cast of `spell` takes of its time: a spell the player's casting speed; 2.4.3's ranged ability (Steady
+     * Shot, Aimed Shot, Multi-Shot) the ranged attack's speed, its weapon's swing as hasted; a melee one (Slam) none.
+     */
+    private float castHaste(const(SpellInfo)* spell)
+    {
+        static if (isTbc && !isWotlk)
+        {
+            if (spell.casting.dmgClass == DamageClass.melee)
+                return 1;
+            if (spell.casting.dmgClass == DamageClass.ranged)
+            {
+                const weapon = me.state.inventory.equipped(equipmentSlotRanged);
+                const delay = weapon is null || weapon.proto is null ? 0 : weapon.proto.details.delay;
+                const now = me.state.stats.attackTime[2];
+                return delay && now ? float(now) / delay : 1;
+            }
+        }
+        return me.state.castSpeedFactor();
+    }
+
+    /**
+     * Weapon damage: the weapon's damage, plus the effect's bonus (or times its percentage),
+     * less armor; a crit is double (the melee crit chance); a block takes off what the shield stops.
+     */
+    package(dmangos.world) void weaponSpellDamage(const(SpellInfo)* spell, size_t i, UnitRef victim, int value)
+    {
+        // Only the first weapon damage effect deals the damage; the others add to it.
+        foreach (j; 0 .. i)
+            if (isWeaponDamage(spell.effect[j]))
+                return;
+        const mine = me.state.fighter, it = victim.fighter;
+        enum uint requiresOffHand = 0x0100_0000; // SPELL_ATTR_EX3_REQ_OFFHAND: Whirlwind's off-hand blow
+        const type = spell.casting.dmgClass == DamageClass.ranged || spell.usesRangedSlot ? AttackType.ranged
+            : spell.casting.attributesEx3 & requiresOffHand ? AttackType.offHand : AttackType.mainHand;
+        float damage = weaponDamage(mine, type, me.map.random) + normalizedSpeedTerm(spell, type);
+        // A ranged attack's attack power against a marked victim (Hunter's Mark: `RANGED_ATTACK_POWER_ATTACKER_BONUS`),
+        // at the weapon's speed as attack power counts (CMaNGOS's `MeleeDamageBonusDone`).
+        if (type == AttackType.ranged)
+        {
+            damage += me.effects.rangedAttackerBonus(victim) / 14.0f * me.state.stats.attackTime[AttackType.ranged] / 1000;
+            me.classRules.markStruck(victim.combatGuid); // (Hunter's Mark's growth)
+        }
+        else // (its melee part: `MELEE_ATTACK_POWER_ATTACKER_BONUS`, Expose Weakness's, 2.4.3's Hunter's Mark's)
+            damage += attackPowerAgainst(mine, it, type);
+        float percent = 100, fixed = 0;
+        foreach (j; i .. 3)
+        {
+            const v = j == i ? value : effectMod(spell, j, effectValue(*spell, j, me.state.level, uniform01(me.map.random)));
+            if (spell.effect[j] == SpellEffect.weaponPercentDamage)
+                percent = v;
+            else if (isWeaponDamage(spell.effect[j]))
+                fixed += isDevastate(spell) ? v * me.classRules.sundersOn(victim) : v;
+        }
+        // The fixed bonus is by the weapon percentage too, but Ambush's by its own (`EffectWeaponDmg`).
+        const bonusFactor = me.classRules.weaponBonusFactor(spell);
+        damage = damage * percent / 100 + fixed * (bonusFactor ? bonusFactor : percent / 100);
+        // 2.4.3's Mutilate (its blows 0x200000000, 0x400000000): "Damage is increased by 50% against Poisoned targets"
+        static if (isTbc && !isWotlk)
+            if (spell.casting.spellFamilyName == 8 && (spell.casting.spellFamilyFlags & 0x6_0000_0000))
+                if (auto set = victim.auraSet)
+                {
+                    enum uint dispelPoison = 4;
+                    foreach (aura; set.list)
+                        if (aura.spell.casting.dispel == dispelPoison)
+                        {
+                            damage *= 1.5f;
+                            break;
+                        }
+                }
+        // The ability's damage modifiers (Aggression, Opportunity: "increases the damage of your Sinister Strike"),
+        // then what the auras of both make of a blow of its school, as of a swing (Enrage's more, Hemorrhage's).
+        const school = spell.casting.school;
+        damage = spellMod(SpellModOp.damage, spell, damage);
+        {
+            import dmangos.world.combat : damageFactor;
+
+            damage *= damageFactor(mine, it, type, school);
+            static if (isTbc && !isWotlk) // Mangle
+                damage *= victim.auraSet is null ? 1 : victim.auraSet.mangleFactor(*spell);
+            if (school < 7 && it.damageTakenFlat[school])
+                damage = max(0.0f, damage + it.damageTakenFlat[school] * it.damageTaken[school]);
+        }
+        // Armor takes off a physical strike's, not a holy one's (Seal of Command's: its spell's school).
+        if (school == 0)
+            damage = armorReducedDamage(mine.level, armorAgainst(mine, it), damage);
+        // Its crit chance with the ability's modifiers (Improved Backstab, Cold Blood), its bonus with theirs (Impale).
+        bool crit;
+        if (uniform01(me.map.random) * 100 < critChanceOf(spell, victim))
+        {
+            crit = true;
+            damage = critDamage(spell, cast(uint) damage, it.creatureType);
+        }
+        uint blocked;
+        if (uniform01(me.map.random) * 100 < blockChance(it, mine, type))
+            blocked = 0; // creatures carry no shield values yet
+        uint total = damage > 0 ? cast(uint) damage : 0;
+        const absorbed = victim.absorb(school, total);
+        me.map.sendToWatchers(me, nonMeleeDamageLog(target: victim.combatGuid, attacker: me.state.guid,
+            spell.id, total, school, absorbed, 0, No.periodic, blocked, crit ? Yes.crit : No.crit), Yes.includeSelf);
+        me.melee.enterCombatFor(me.melee.combatLinger);
+        final switch (victim.kind)
+        {
+        case UnitKind.none:
+            break;
+        case UnitKind.creature:
+            spellAttacked(victim.creature, total, tick: false, school);
+            static if (isTbc) // (a crit lets it use what needs one, as at a player: Rampage, Kill Command)
+                if (crit)
+                    me.classRules.landedCrit();
+            break;
+        case UnitKind.player:
+            import dmangos.world.combat.unit : Blow, dealDamage;
+
+            if (victim.alive)
+                dealDamage(me.unit, victim, total, Blow.spell(school, crit));
+            break;
+        }
+        spellHitProcs(spell, victim, crit, total, cast(ubyte) type);
+    }
+}

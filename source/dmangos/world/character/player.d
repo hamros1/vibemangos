@@ -800,6 +800,10 @@ final class PlayerState : InventoryOwner
             f.defenseSkill += ratingPoints(defenseSkill);
             f.expertise = expertisePoints(equipmentSlotMainhand) * 0.25f;
             f.offHandExpertise = expertisePoints(equipmentSlotOffhand) * 0.25f;
+            // Weapon Mastery: "Reduces the chance for your attacks to be dodged by $s1%" (its tooltip; its
+            // `MOD_COMBAT_RESULT_CHANCE` of a dodge, 2: -1 and -2)
+            enum int victimDodged = 2;
+            f.dodgedLess = -auras.totalByMisc(AuraType.modCombatResultChance, victimDodged);
             f.resilience = [ratingBonus(critTakenMelee), ratingBonus(critTakenRanged), ratingBonus(critTakenSpell)];
             static if (isWotlk) // its rating's, and its auras' for the weapon in hand
             {
@@ -1008,11 +1012,16 @@ final class PlayerState : InventoryOwner
             if (!inCombat)
                 changed |= addPower(Power.rage, -cast(int)((milliseconds / 200) * 2.5f * rageLoss
                     * powerRegenFactor(Power.rage)));
+            // Rage gained over time (`MOD_POWER_REGEN` of rage, its amount in tenths every five seconds): Anger
+            // Management's "Generates 1 rage per 3 seconds while in combat" (its tooltip; 17 tenths every five)
+            else if (const perFive = auras.totalByMisc(AuraType.modPowerRegen, Power.rage))
+                changed |= regenerateFraction(Power.rage, perFive * double(milliseconds) / 5000, rageGainFraction);
         }
         return changed;
     }
 
     private double energyFraction = 0, rageFraction = 0, runicFraction = 0; // `regeneratePowerSmoothly`'s parts
+    private double rageGainFraction = 0; // (rage over time's part of a point)
 
     /**
      * 3.3.5a's energy and rage over `milliseconds`, at every update: 10 energy a second, and out of combat 12.5 rage
@@ -1504,6 +1513,10 @@ private:
         input.classId = data.classId;
         input.level = data.level;
         input.form = values.getByte!(shapeshiftFormField)(shapeshiftFormByte);
+        static if (isTbc && !isWotlk)
+            foreach (rank; [[16972u, 50u], [16974u, 100u], [16975u, 150u]]) // (its ranks' `$s1`)
+                if (knowsSpell(rank[0]))
+                    input.predatoryStrikes = rank[1];
         input.levelStats = world.levelStats(data.race, data.classId, data.level);
         input.classStats = world.classStats(data.classId, data.level);
         const disarmed = values.hasAnyFlag!UNIT_FIELD_FLAGS(UnitFlags.disarmed);
@@ -1558,6 +1571,11 @@ private:
             input.auras.resistanceTotal[school] = auras.multiplier(AuraType.modResistancePct,
                 (int m) => (m & (1 << school)) != 0);
         }
+        // 2.4.3's Enrage (5229): "reduces base armor by 27% in Bear Form and 16% in Dire Bear Form" (its tooltip; the
+        // spell its cores cast for it, 25503, is in no 2.4.3 Spell.dbc): the items' armor
+        static if (isTbc && !isWotlk)
+            if (auras.find(5229) !is null && (input.form == 5 || input.form == 8))
+                input.auras.resistanceBase[0] *= input.form == 5 ? 0.73f : 0.84f;
         input.auras.healthTotal = auras.multiplier(AuraType.modIncreaseHealthPercent);
         input.auras.attackPowerTotal = auras.multiplier(AuraType.modAttackPowerPct);
         input.auras.offHandDamage = auras.multiplier(AuraType.modOffhandDamagePct);
@@ -1686,7 +1704,20 @@ private:
             && (shield.durability != 0 || shield.maxDurability == 0);
         f.shieldBlock = chances.shieldBlock;
         f.armor = stats.resistances[0] > 0 ? stats.resistances[0] : 0;
+        f.swingMs = stats.attackTime;
         damageMods.into(f);
+        // An aura needing its holder under 35% health (`CasterAuraState` 13: Ardent Defender's "When you have less
+        // than 35% health, all damage taken is reduced"): its damage taken only while it is
+        enum uint underThirtyFivePercent = 13;
+        if (values.health * 100 >= values.maxHealth * 35)
+            foreach (aura; auras.list)
+                if (aura.spell.casterAuraState == underThirtyFivePercent)
+                    foreach (i; 0 .. 3)
+                        if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.modDamagePercentTaken
+                                && aura.amount[i] > -100)
+                            foreach (s; 0 .. 7)
+                                if (aura.misc(i) & (1 << s))
+                                    f.damageTaken[s] /= (100.0f + aura.amount[i]) / 100.0f;
         f.stealthFrom(auras);
         if (auras.list.length)
         {
