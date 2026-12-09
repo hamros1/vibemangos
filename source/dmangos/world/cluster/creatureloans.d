@@ -5,6 +5,7 @@
  */
 module dmangos.world.cluster.creatureloans;
 
+import dmangos.world.objects : spawnGuid;
 import std.typecons : Flag, No, Yes;
 
 import core.time : MonoTime, seconds;
@@ -75,7 +76,7 @@ final class CreatureLoans
                 < ReputationRank.friendly || !map_.inLineOfSight(caller.position, replica.position))
                 continue;
             const row = loanSpawn(spawn, map_.id);
-            if (row !is null && loanGuid(row) == replica.guid)
+            if (row !is null && loanGuid(row) == spawnGuid(replica.guid))
                 context.cluster.sendCreatureLoan(CreatureLoan(CreatureLoan.Action.lend, spawn, map_.id, cellKeyAt(row.x, row.y),
                     caller.guid, enemy.combatGuid));
         }

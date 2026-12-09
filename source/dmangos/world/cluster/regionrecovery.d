@@ -12,7 +12,7 @@ import dmangos.world.creatures.creature : Creature, CreatureSpawn, TempSpawnType
 import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType;
 import dmangos.world.cluster.migration : Migrant, MigrantKind, encodeBundle;
 import dmangos.world.core.grid : cellKeyAt;
-import dmangos.world.objects : HighGuid, highGuidOf, makeGuid, temporaryCounterStart;
+import dmangos.world.objects : HighGuid, highGuidOf, isCreatureGuid, makeGuid, temporaryCounterStart;
 import dmangos.world.instances.bgqueue : battlegroundOfMap;
 import dmangos.scripting.api : EntityRef;
 import dmangos.world.data.database : DungeonFightCheckpoint, InstanceChestRecord, InstanceCorpseRecord, PickpocketRecord,
@@ -755,7 +755,7 @@ final class RegionRecoverer
                 continue;
             const spawn = counterOf(actor.actor);
             const openable = outdoorOpenableActor(actor);
-            const nativeFight = !actor.player && highGuidOf(actor.actor) == HighGuid.unit && spawn < temporaryCounterStart;
+            const nativeFight = !actor.player && isCreatureGuid(actor.actor) && spawn < temporaryCounterStart;
             if (highGuidOf(actor.actor) != HighGuid.gameObject
                 && ((actor.player && actor.savedAt + 300 <= env.unixTime) || context.deadCreatures.awaitingRespawn(spawn) || spawn in context.deadCreatures.outdoorCorpses
                 || (nativeFight && (context.loans.creatureOnLoan(spawn) || !context.calendar.creatureInEvents(spawn)
@@ -1013,7 +1013,7 @@ final class RegionRecoverer
         foreach (who; context.online.values)
             if (auto controller = cast(Character) who)
                 if (auto creature = controller.pets.charmed)
-                    if (highGuidOf(creature.guid) == HighGuid.unit && creature.spawn.map == region.map
+                    if (isCreatureGuid(creature.guid) && creature.spawn.map == region.map
                         && (wholeMap || region.rect.containsKey(cellKeyAt(creature.spawn.x, creature.spawn.y))))
                         controller.pets.releaseCharmForHandoff();
     }

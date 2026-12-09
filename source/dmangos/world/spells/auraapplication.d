@@ -10,6 +10,7 @@
  */
 module dmangos.world.spells.auraapplication;
 
+import dmangos.world.vehicles.vehicle : boardVehicle;
 import std.algorithm.searching : canFind;
 import std.typecons : Flag, No, Yes;
 
@@ -158,17 +159,7 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
             foreach (j; 0 .. 3)
                 if (isAuraEffect(spell, j, effects))
                     p.scriptHooks.auraApplied(spell, j, target.combatGuid, a.values[j]);
-            // A charm (Enslave Demon) or a possession (Mind Control, Eyes of the Beast): the creature is the player's.
-            foreach (j; 0 .. 3)
-                if (isAuraEffect(spell, j, effects))
-                {
-                    const kind = spell.casting.applyAuraName[j];
-                    if (kind == AuraType.modCharm || kind == AuraType.modPossess || kind == AuraType.modPossessPet)
-                    {
-                        p.pets.takeCharm(creature, spell, kind != AuraType.modCharm);
-                        break;
-                    }
-                }
+            takeOver(p, creature, spell, effects, a.values, applied);
             if (p.pets.charmed is creature)
                 return;
         }
@@ -232,6 +223,32 @@ private void landedBy(P)(P p, Aura aura, UnitRef target, bool self)
     p.physicalClasses.scorpidStingLanded(aura, target);
     if (!self)
         p.classRules.singleTargetLanded(aura.spell, target.combatGuid);
+}
+
+/**
+ * A charm (Enslave Demon) or a possession (Mind Control, Eyes of the Beast) player `p` landed on `creature`: the
+ * creature is the player's. Or (3.3.5a) aura 236: the player rides it, in the seat its amount less one names, or the
+ * aura goes.
+ */
+private void takeOver(P)(P p, Creature creature, const(SpellInfo)* spell, ubyte effects, const int[3] values,
+    Aura applied)
+{
+    foreach (j; 0 .. 3)
+        if (isAuraEffect(spell, j, effects))
+        {
+            const kind = spell.casting.applyAuraName[j];
+            if (kind == AuraType.modCharm || kind == AuraType.modPossess || kind == AuraType.modPossessPet)
+                return p.pets.takeCharm(creature, spell, kind != AuraType.modCharm);
+            if (kind == AuraType.controlVehicle)
+            {
+                if (!boardVehicle(p, creature, values[j] - 1))
+                {
+                    creature.loseAura(applied);
+                    creature.map.flushCreature(creature);
+                }
+                return;
+            }
+        }
 }
 
 /// Mind Control on a player: its caster's client takes it over (`Pets.takePlayerPossession`); true if it did.

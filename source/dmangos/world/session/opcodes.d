@@ -765,6 +765,8 @@ enum Opcode : uint
     SMSG_LFG_DISABLED = 0x398,                   /// ditto: the Dungeon Finder is off
     SMSG_CALENDAR_SEND_NUM_PENDING = 0x448,
     SMSG_PHASE_SHIFT_CHANGE = 0x47C, /// 3.3.5a: the player's phases (one bit each)
+    SMSG_MONSTER_MOVE_TRANSPORT = 0x2AE,  /// 3.3.5a's: a unit's move in a transport's or vehicle's seat
+    CMSG_REQUEST_VEHICLE_EXIT = 0x476,    /// ditto: a passenger asks to leave its vehicle
     SMSG_ACHIEVEMENT_EARNED = 0x468,           /// 3.3.5a's: a player earned an achievement
     SMSG_CRITERIA_UPDATE = 0x46A,              /// ditto: a criterion's progress
     CMSG_QUERY_INSPECT_ACHIEVEMENTS = 0x46B,   /// ditto: another player's, for the inspect frame

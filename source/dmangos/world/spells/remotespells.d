@@ -15,7 +15,7 @@ import dmangos.world.creatures.creature : Creature, CreatureParts, CreatureSpawn
 import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType, GoLootState;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.cluster.replication : Replica, Replicator;
-import dmangos.world.objects : HighGuid, highGuidOf, makeGuid, temporaryCounterStart, UpdateValues;
+import dmangos.world.objects : HighGuid, highGuidOf, isCreatureGuid, makeGuid, temporaryCounterStart, UpdateValues;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
 import dmangos.world.session.opcodes : ChatType, Language, Opcode;
 import dmangos.world.core.map : Map;
@@ -422,7 +422,7 @@ final class RemoteSpells
         lastGameObjectSpell[peer] = message.sequence;
         const high = highGuidOf(message.caster);
         const playerCast = high == HighGuid.player;
-        if (!message.caster || (!playerCast && high != HighGuid.unit && high != HighGuid.pet))
+        if (!message.caster || (!playerCast && !isCreatureGuid(message.caster) && high != HighGuid.pet))
             return;
         // An idle object owner may have no interest in the caster's cell. The casting node
         // checked the cast before sending it. Any locally known authority must agree.

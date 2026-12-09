@@ -32,6 +32,9 @@ enum HighGuid : ushort
     gameObject = 0xF110,
     unit = 0xF130,
     pet = 0xF140,
+    /// 3.3.5a: a creature that is a vehicle (`creature_def.vehicle_id`): the client seats a passenger only in a unit
+    /// whose guid is this kind's, or a player's (`CGUnit_C::VehiclePassengerOnUpdateTransport`, baaronz/decomp)
+    vehicle = 0xF150,
     dynamicObject = 0xF100, /// a spell's spot on the ground (`dmangos.world.objects.dynobject`)
     corpse = 0xF101,        /// low guid: its player's
     /// ships and zeppelins: the high part and the entry (2.4.3: 0x1FC0, CMaNGOS-tbc `HIGHGUID_MO_TRANSPORT`)
@@ -75,6 +78,26 @@ unittest
 HighGuid highGuidOf(ulong guid) pure nothrow @nogc @safe
 {
     return cast(HighGuid)(guid >> 48);
+}
+
+/// Whether `guid` names a creature of the world (a unit's, or a vehicle's), not a pet's.
+bool isCreatureGuid(ulong guid) pure nothrow @nogc @safe
+{
+    const high = highGuidOf(guid);
+    return high == HighGuid.unit || high == HighGuid.vehicle;
+}
+
+/// `guid` as its spawn's data names it: a vehicle's with a unit's high part, anything else's as it is.
+ulong spawnGuid(ulong guid) pure nothrow @nogc @safe
+{
+    return highGuidOf(guid) == HighGuid.vehicle ? (guid & 0xFFFF_FFFF_FFFF) | ulong(HighGuid.unit) << 48 : guid;
+}
+
+unittest
+{
+    const vehicle = makeGuid(HighGuid.vehicle, 27894, 5), unit = makeGuid(HighGuid.unit, 27894, 5);
+    assert(isCreatureGuid(vehicle) && isCreatureGuid(unit) && !isCreatureGuid(makePetGuid(1, 1)));
+    assert(spawnGuid(vehicle) == unit && spawnGuid(unit) == unit && spawnGuid(7) == 7);
 }
 
 /// The spawn's database guid in a creature's or game object's guid.

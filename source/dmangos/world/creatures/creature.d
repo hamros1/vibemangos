@@ -10,6 +10,7 @@
  */
 module dmangos.world.creatures.creature;
 
+import dmangos.world.vehicles.vehicle : Vehicle, vehicleAuraLost;
 import dmangos.protocol.combat : periodicAuraLog;
 import dmangos.world.creatures.pet : PetState;
 
@@ -596,7 +597,8 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     /// spell does to it beside its template's masks (Curse of Tongues' slowing, a taunt, a poison).
     imported!"dmangos.world.combat".Immunities immunitySet;
     bool spawnHover; /// its spawn's data has it hover (`SPAWN_FLAG_HOVER`), whatever its auras
-    uint vehicleId;  /// 3.3.5a: the vehicle it is (`Vehicle.dbc`, `creature_def.vehicle_id`); 0: not one
+    immutable uint vehicleId;  /// 3.3.5a: the vehicle it is (`Vehicle.dbc`, `creature_def.vehicle_id`); 0: not one
+    Vehicle seating; /// ditto: its seats and passengers, once one boards
     const CreatureSpawn spawn;
     MovementInfo movement;
     UpdateValues values;
@@ -627,13 +629,16 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
      * and the fields that follow. `display` is the chosen model; `level` the chosen level.
      */
     this(const ref CreatureSpawn spawn, const(CreatureTemplate)* template_, uint display, uint level,
-        const ref CreatureParts parts, const ClientData client, uint petNumber = 0)
+        const ref CreatureParts parts, const ClientData client, uint petNumber = 0, uint vehicleId = 0)
     in (template_ !is null) // A heroic spawn keeps its guid and uses its difficulty template.
     {
         this.spawn = spawn;
         this.template_ = template_;
-        // A pet's guid is `HIGHGUID_PET`'s, with its number where a creature has its entry.
-        guid_ = petNumber ? makePetGuid(petNumber, spawn.guid) : makeGuid(HighGuid.unit, spawn.entry, spawn.guid);
+        // A pet's guid is `HIGHGUID_PET`'s, with its number where a creature has its entry; (3.3.5a) a vehicle's is
+        // `HighGuid.vehicle`'s.
+        this.vehicleId = petNumber ? 0 : vehicleId;
+        guid_ = petNumber ? makePetGuid(petNumber, spawn.guid)
+            : makeGuid(this.vehicleId ? HighGuid.vehicle : HighGuid.unit, spawn.entry, spawn.guid);
         movement.position = Position(spawn.x, spawn.y, spawn.z, spawn.orientation);
         movement.flags = MovementFlags.walkMode; // it walks, not runs
         generator = idleMovement();
@@ -1232,6 +1237,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
             refreshLook();
         if (auto caster = map.unit(aura.caster)) // its caster's class rules (Wyvern Sting's poison as it wakes)
             caster.auraEndedOn(map.unitOf(this), aura);
+        vehicleAuraLost(this, aura); // (3.3.5a) the aura that seated its caster in it
         if (ai is null)
             return;
         ai.auraLost(aura.caster, aura.spell.id);

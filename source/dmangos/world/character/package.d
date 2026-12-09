@@ -99,7 +99,7 @@ import dmangos.world.objects.movement : Position;
 import dmangos.world.core.online : OnlinePlayer, PartyPet;
 import dmangos.world.character.player : DeathState, PlayerState, PlayerFlags, Viewer;
 import dmangos.protocol.chat : chatPacket;
-import dmangos.world.objects : HighGuid, highGuidOf;
+import dmangos.world.objects : HighGuid, highGuidOf, isCreatureGuid;
 import dmangos.world.social.chatstyle : ChatColor, systemChatText;
 import dmangos.world.session.opcodes;
 import dmangos.world.session.packets;
@@ -1296,7 +1296,7 @@ private:
     {
         const guid = state.values.get!UNIT_FIELD_TARGET;
         Creature creature;
-        if (highGuidOf(guid) == HighGuid.unit)
+        if (isCreatureGuid(guid))
             creature = cast(Creature) map.findObject(guid);
         if (creature is null && showError)
             redSystemMessage("Select a creature first.");

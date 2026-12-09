@@ -499,7 +499,7 @@ enum AuraType : uint
     n233 = 233,
     mechanicDurationModNotStack = 234,
     modDispelResist = 235,
-    n236 = 236,
+    controlVehicle = 236, /// 3.3.5a: its caster rides its target, a vehicle, in the seat its amount less one names
     modSpellDamageOfAttackPower = 237,
     modSpellHealingOfAttackPower = 238,
     modScale2 = 239,

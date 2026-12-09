@@ -64,8 +64,8 @@ import dmangos.world.objects.collision : GameObjectCollision;
 import dmangos.world.objects.elevators : DockRoute, ElevatorPath;
 import dmangos.world.core.water : MapWater;
 import dmangos.world.creatures.motion : MotionWorld;
-import dmangos.world.objects : counterOf, highGuidOf, makeGuid, maxUpdatePacketBytes, seenByEveryone, seenByOwner,
-    UpdateData, UpdatePacket, UpdateValues;
+import dmangos.world.objects : counterOf, highGuidOf, isCreatureGuid, makeGuid, maxUpdatePacketBytes, seenByEveryone,
+    seenByOwner, spawnGuid, UpdateData, UpdatePacket, UpdateValues;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.session.packets : ServerDestroyObject;
 import dmangos.world.character.player : DeathState, PlayerState;
@@ -521,7 +521,7 @@ final class Map : MotionWorld
     /// The slot of `guid`; `uint.max` if it is not here.
     private uint slotFor(ulong guid) const
     {
-        return slotOf.get(guid, uint.max);
+        return slotOf.get(spawnGuid(guid), uint.max); // (a vehicle's by its unit guid: its spawn's data names it so)
     }
 
     private ref Entity at(uint slot)
@@ -535,7 +535,7 @@ final class Map : MotionWorld
         e.idler = cast(Idler) e.object;
         const guid = e.guid; // read before `e` is moved into the store, which leaves it empty
         const slot = entities.add(imported!"std.algorithm.mutation".move(e)).slot;
-        slotOf[guid] = slot;
+        slotOf[spawnGuid(guid)] = slot;
         return slot;
     }
 
@@ -677,7 +677,7 @@ final class Map : MotionWorld
             --replicaCount_;
         if (at(slot).player !is null)
             dropValue(players, slot);
-        slotOf.remove(at(slot).guid);
+        slotOf.remove(spawnGuid(at(slot).guid));
         entities.remove(entities.refOf(slot));
     }
 
@@ -912,7 +912,7 @@ final class Map : MotionWorld
 
     private static ulong questSpawnKey(ulong guid) pure nothrow
     {
-        return makeGuid(highGuidOf(guid), counterOf(guid));
+        return makeGuid(highGuidOf(spawnGuid(guid)), counterOf(guid));
     }
 
     /// 3.3.5a: the spawns in phases other than the normal world's alone (world data shared like `questSpawnPhases`).
@@ -956,7 +956,7 @@ final class Map : MotionWorld
         import dmangos.world.objects : HighGuid, temporaryCounterStart;
 
         const high = highGuidOf(guid);
-        return (high == HighGuid.unit || high == HighGuid.gameObject) && counterOf(guid) < temporaryCounterStart;
+        return (isCreatureGuid(guid) || high == HighGuid.gameObject) && counterOf(guid) < temporaryCounterStart;
     }
 
     /// Whether `guid` is a spawn that only some players see (by quest stage or phase).
@@ -2633,7 +2633,7 @@ final class Map : MotionWorld
                 if (radius > 0 && world !is null && distanceSquared(go.position, atNow) <= radius * radius)
                     world.trapSprung(this, who, go);
             }
-            else if (world !is null && highGuidOf(at(k).guid) == HighGuid.unit)
+            else if (world !is null && isCreatureGuid(at(k).guid))
                 if (auto replica = cast(Replica) object)
                 {
                     // Another node's creature, alive and not fighting: would it notice the player?

@@ -1765,10 +1765,10 @@ final class DbScripts
     private ulong forwardedRelayHome(Map map, const ref ScriptThing source)
     {
         import dmangos.world.core.grid : cellKeyAt;
-        import dmangos.world.objects : counterOf, highGuidOf, HighGuid;
+        import dmangos.world.objects : counterOf, highGuidOf, HighGuid, isCreatureGuid;
 
         const counter = counterOf(source.guid);
-        if (highGuidOf(source.guid) != HighGuid.unit || counter >= temporaryCounterStart || context.cluster.regionOwnerAround is null)
+        if (!isCreatureGuid(source.guid) || counter >= temporaryCounterStart || context.cluster.regionOwnerAround is null)
             return noCell;
         const spawn = context.creatureSpawnOf(counter);
         if (spawn is null || spawn.map != map.id || context.loans.creatureOnLoan(counter)

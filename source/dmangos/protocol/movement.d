@@ -289,6 +289,26 @@ in (spline.initialized)
     return Packet(Opcode.SMSG_MONSTER_MOVE, w.data);
 }
 
+/**
+ * 3.3.5a's `SMSG_MONSTER_MOVE_TRANSPORT` for a stop: unit `guid` stands at `local` in seat `seat` of `transport` (a
+ * vehicle), its position relative to the vehicle's. The client seats it as it reads the move (`CGUnit_C::
+ * HandleMonsterMovePacket`: the transport and seat come before the rest of a monster move, `ForceSetTransport`).
+ */
+Packet monsterStopInSeat(ulong guid, ulong transport, ubyte seat, Position local, uint splineId)
+{
+    ByteWriter w;
+    w.putPackedGuid(guid);
+    w.putPackedGuid(transport);
+    w.put(seat);
+    w.put(ubyte(0)); // (as `monsterMove`)
+    w.put(local.x);
+    w.put(local.y);
+    w.put(local.z);
+    w.put(splineId);
+    w.put(ubyte(MonsterMoveType.stop));
+    return Packet(Opcode.SMSG_MONSTER_MOVE_TRANSPORT, w.data);
+}
+
 /// `SMSG_MONSTER_MOVE` for a stop: where it stands.
 Packet monsterStop(ulong guid, Position at, uint splineId)
 {

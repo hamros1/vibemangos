@@ -81,10 +81,10 @@ final class CreatureFactory
         const equipment = shape !is null && shape.equipment ? shape.equipment
             : spawnData !is null && spawnData.equipmentId != -1 ? cast(uint) spawnData.equipmentId : template_.equipmentTemplateId;
         auto parts = creatureParts(*template_, spawn.guid, display, level, equipment);
-        auto creature = new Creature(*spawn, template_, display, level, parts, client, petNumber);
+        const vehicleId = data.npcs is null ? 0 : data.npcs.vehicles.vehicleOf.get(spawn.entry, 0);
+        auto creature = new Creature(*spawn, template_, display, level, parts, client, petNumber, vehicleId);
         if (const set = spawn.entry in data.creatureImmunities)
             creature.immunitySet = *set;
-        creature.vehicleId = data.npcs is null ? 0 : data.npcs.vehicles.vehicleOf.get(spawn.entry, 0);
         if (spawnData !is null)
             applySpawnData(creature, *spawnData);
         if (shape !is null)

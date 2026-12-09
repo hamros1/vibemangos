@@ -567,8 +567,9 @@ package(dmangos.world):
     /**
      * The player clicked a creature with the spell-click flag (3.3.5a's vehicles, quest creatures): what `spell_click`
      * names for it is cast, by the player (`cast_flags` 1) or the creature, at the player (2) or the creature
-     * (TrinityCore 3.3.5 `HandleSpellClick`, `SpellClickInfo`: the cores' estimate). A vehicle's (aura 236) is left:
-     * there are no vehicles yet. (Its conditions and `user_type` are not checked.)
+     * (TrinityCore 3.3.5 `HandleSpellClick`, `SpellClickInfo`: the cores' estimate). A vehicle's (aura 236) the player
+     * casts at it, whatever its flags: the clicker rides the clicked (`dmangos.world.vehicles.vehicle`). (Its conditions
+     * and `user_type` are not checked.)
      */
     @Handles(Opcode.CMSG_SPELLCLICK, WorldState.inWorld)
     void handleSpellClick(const imported!"dmangos.world.session.packets".ClientGuid request)
@@ -591,10 +592,8 @@ package(dmangos.world):
             bool vehicle;
             foreach (aura; spell.casting.applyAuraName)
                 vehicle |= aura == controlVehicle;
-            if (vehicle)
-                continue;
-            const target = click[1] & atPlayer ? me.state.guid : npc.guid;
-            if (click[1] & playerCasts)
+            const target = click[1] & atPlayer && !vehicle ? me.state.guid : npc.guid;
+            if (click[1] & playerCasts || vehicle)
                 castTriggeredAt(spell.id, target);
             else if (auto creature = cast(Creature) me.map.findObject(npc.guid))
                 if (creature.ai !is null && creature.alive)
@@ -1378,7 +1377,7 @@ package(dmangos.world):
 
     package(dmangos.world) bool carriesChannelOnHandoff()
     {
-        import dmangos.world.objects : highGuidOf, HighGuid;
+        import dmangos.world.objects : highGuidOf, HighGuid, isCreatureGuid;
         import std.algorithm.comparison : among;
         import std.algorithm.searching : any;
 
@@ -1393,7 +1392,7 @@ package(dmangos.world):
             if (auto go = me.map.gameObjectAt(fishing.bobber))
                 return go.owner == me.state.guid;
         if (me.state.values.get!PLAYER_FARSIGHT || channel.spell.hasEffect(SpellEffect.bindSight)
-            || !highGuidOf(channel.target).among(HighGuid.player, HighGuid.unit, HighGuid.pet))
+            || !(highGuidOf(channel.target).among(HighGuid.player, HighGuid.pet) || isCreatureGuid(channel.target)))
             return false;
         return !channel.spell.casting.applyAuraName[].any!(a => a == AuraType.bindSight);
     }

@@ -86,6 +86,7 @@ struct HandoffCarried
 
 mixin template InWorldHandlers()
 {
+    import dmangos.world.vehicles.vehicle : dismissFromVehicle;
     import core.time : Duration;
     import dmangos.world.session.inworld : ArrivalAction, HandoffAccount, HandoffCarried, HandoffWrites, Leaving;
     import dmangos.world.character.records : Record, RecordsRead, SaveOccasion;
@@ -259,13 +260,14 @@ private:
 
     /**
      * What leaving its map ends, whichever way it leaves this node's world (design audit A8, C1): an NPC's charm
-     * (its charmer stays behind), a flight (it would arrive flying, on the taxi's mount), a Silithyst carried (it
+     * (its charmer stays behind), a vehicle ridden (3.3.5a), a flight (it would arrive flying, on the taxi's mount), a Silithyst carried (it
      * falls here), loot open, spells under way, a trade, a duel, the pet (which comes out again after a teleport)
      * and a companion (which does not). A move to another node (`migrateTo`) carries most of these instead.
      */
     package(dmangos.world) void leaveMap(Leaving how)
     {
         crowdControl.releaseNpcCharm();
+        dismissFromVehicle(this); // 3.3.5a: out of its vehicle
         taxi.onLeave();
         zonePvp.leaving();
         if (how == Leaving.loggingOut)

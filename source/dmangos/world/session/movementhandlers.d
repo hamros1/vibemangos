@@ -3,7 +3,8 @@
  */
 module dmangos.world.session.movementhandlers;
 
-import dmangos.clientversion : isTbc;
+import dmangos.world.vehicles.vehicle : dismissFromVehicle;
+import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.movement : ClientMove, ClientNotActiveMover, heartbeat, movementRelay;
 import dmangos.protocol.unit : mountSpecialAnim;
 
@@ -213,6 +214,16 @@ final class PlayerMovement
         const at = request.movement.position;
         if (env.clientData.isValidMapCoord(me.state.mapId, at.x, at.y, at.z, at.orientation))
             me.state.movement = request.movement;
+    }
+
+    static if (isWotlk)
+    {
+        /// 3.3.5a: a passenger asks to leave its vehicle (`CGUnit_C::VehicleExit`, baaronz/decomp: an empty message).
+        @Handles(Opcode.CMSG_REQUEST_VEHICLE_EXIT, WorldState.inWorld)
+        void handleRequestVehicleExit()
+        {
+            dismissFromVehicle(me);
+        }
     }
 
     /// The client says which unit it moves (as possession begins and ends): the server already knows.

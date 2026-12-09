@@ -17,6 +17,7 @@
  */
 module dmangos.world.character.death;
 
+import dmangos.world.vehicles.vehicle : dismissFromVehicle;
 import std.typecons : Flag, No, Yes;
 
 import dmangos.world.data.clientdata : ClientData, Team, WorldSafeLocsEntry;
@@ -276,6 +277,7 @@ package(dmangos.world):
         me.pets.onLeave(); // the pet goes with its owner's death, and comes back with its life
         me.spells.spellsOnLeave(leavingMap: false);
         me.zonePvp.died(); // Silithyst falls where its carrier does
+        dismissFromVehicle(me); // 3.3.5a: out of its vehicle
         me.auras.removeOnDeath();
         const drunkenBefore = me.state.drunkenState;
         me.state.setDrunk(0); // death sobers (`SetDeathState`)

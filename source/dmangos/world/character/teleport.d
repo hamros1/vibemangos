@@ -21,6 +21,7 @@
  */
 module dmangos.world.character.teleport;
 
+import dmangos.world.vehicles.vehicle : dismissFromVehicle;
 import std.typecons : Flag, No, Yes;
 
 import dmangos.clientversion : isTbc, isWotlk;
@@ -174,6 +175,7 @@ package(dmangos.world):
     {
         if (!mayGo(mapId, destination, trigger, toInstance, checked))
             return false;
+        dismissFromVehicle(me); // 3.3.5a: out of its vehicle first
         const mapEntry = env.clientData.maps.lookup(mapId);
         // Five new dungeon or raid copies an hour (`WorldContext.instanceLimitReached`), game masters aside.
         const entersCopy = dungeons.instanceable(mapId) && !mapEntry.isBattleground
