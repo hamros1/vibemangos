@@ -100,14 +100,16 @@ stage "the 3.3.5a world server compiles (dub configuration worldserver-wotlk: ve
 (cd "$REPO" && dmd -o- -verrors=0 -version=Have_dmangos -version=ClientWotlk -Isource -i=dmangos source/dmangos/world/main.d) \
     > "$H/wotlk-compile.log" 2>&1 || { grep -v Deprecation "$H/wotlk-compile.log" | head -20; echo "FAIL: the 3.3.5a world server does not compile"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 if [ -d "$TBC_CLIENT_DATA/dbc" ]; then
+    # The data loaders' compiles (about 10 GB each) take the build lock: beside the servers' builds and the test
+    # shards they ran the machine out of memory (2026-12-09: swap full, the gate killed twice).
     stage "the 2.4.3 client data loads with the 2.4.3 build's formats ($TBC_CLIENT_DATA)"
-    (cd "$REPO" && dmd -version=Have_dmangos -version=ClientTbc -Isource -i=dmangos tools/tbcdata.d thirdparty/build/libdmnav.a -L-lstdc++ -of="$H/tbcdata") \
+    (cd "$REPO" && with_build_lock dmd -version=Have_dmangos -version=ClientTbc -Isource -i=dmangos tools/tbcdata.d thirdparty/build/libdmnav.a -L-lstdc++ -of="$H/tbcdata") \
         > "$H/tbcdata.log" 2>&1 && "$H/tbcdata" "$TBC_CLIENT_DATA" >> "$H/tbcdata.log" 2>&1 \
         || { grep -v Deprecation "$H/tbcdata.log" | tail -20; echo "FAIL: the 2.4.3 data does not load"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 fi
 if [ -d "$WOTLK_CLIENT_DATA/dbc" ]; then
     stage "the 3.3.5a client data loads with the 3.3.5a build's formats ($WOTLK_CLIENT_DATA)"
-    (cd "$REPO" && dmd -version=Have_dmangos -version=ClientWotlk -Isource -i=dmangos tools/tbcdata.d thirdparty/build/libdmnav.a -L-lstdc++ -of="$H/wotlkdata") \
+    (cd "$REPO" && with_build_lock dmd -version=Have_dmangos -version=ClientWotlk -Isource -i=dmangos tools/tbcdata.d thirdparty/build/libdmnav.a -L-lstdc++ -of="$H/wotlkdata") \
         > "$H/wotlkdata.log" 2>&1 && "$H/wotlkdata" "$WOTLK_CLIENT_DATA" >> "$H/wotlkdata.log" 2>&1 \
         || { grep -v Deprecation "$H/wotlkdata.log" | tail -20; echo "FAIL: the 3.3.5a data does not load"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 fi
