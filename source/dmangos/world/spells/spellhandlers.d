@@ -26,9 +26,10 @@ import dmangos.cluster.protocol : QuestLootCheck;
 import dmangos.protocol.gameobject : fishEscaped, fishNotHooked;
 import dmangos.protocol.loot : lootError;
 import dmangos.world.spells.ammo : ammoFor, ammoShown;
-import dmangos.protocol.spell : ClientCancelCast, cancelAutoRepeat, channelStart, clearCooldown, instakillLog,
+import dmangos.protocol.spell : ClientCancelCast, cancelAutoRepeat, channelStart, clearCooldown, instakillLog, SpellRunes,
     spellDelayed;
 import dmangos.world.character.loot : LootError;
+import dmangos.world.character.runes : payRuneCost;
 import dmangos.world.character.stats : CombatRating;
 import dmangos.world.character.talenthandlers : glyphRefusal;
 import dmangos.world.core.defines : ItemClass, runicPower;
@@ -1979,6 +1980,7 @@ package(dmangos.world):
         MonoTime now;
         int paid; // the power it cost: most of it back for each target it missed (`DISCOUNT_POWER_ON_MISS`)
         bool cooldownStarted;
+        SpellRunes runesShown; // 3.3.5a: the runes it spent, for the spell go
         // An object-only spell whose placement is saved first (`commitWildObjectCast`) pays once it is saved: a
         // failed save leaves its cooldown, power, reagents and item untouched.
         bool wildObjectOnly;
@@ -2114,12 +2116,9 @@ package(dmangos.world):
                     if (spell.casting.powerType == Power.mana)
                         me.state.manaSpent(); // the five-second rule
                 }
-                static if (isWotlk) // a Death Knight's rune spell: its runic power
+                static if (isWotlk) // a Death Knight's rune spell: its runes, and the runic power it gives
                     if (spell.casting.runeCostId)
-                        if (const runes = env.clientData.spellRuneCosts.lookup(spell.casting.runeCostId))
-                            if (runes.runicPowerGain)
-                                me.state.modifyPower(cast(Power) runicPower,
-                                    cast(int) runes.runicPowerGain);
+                        runesShown = payRuneCost(me.state, env.clientData.spellRuneCosts.lookup(spell.casting.runeCostId));
                 foreach (i, reagent; spell.reagents)
                     if (reagent > 0 && spell.casting.reagentCount[i])
                         me.state.inventory.destroyCount(reagent, spell.casting.reagentCount[i]);
@@ -2511,7 +2510,7 @@ package(dmangos.world):
                 displayTargets.dest = [objectDestination.x, objectDestination.y, objectDestination.z];
             }
             me.map.sendToWatchers(me, spellGoPacket(me.state.guid, spell.id, displayedResults, displayTargets,
-                c.castItemGuid, castCount, ammoShown(me, env.worldData, spell)), Yes.includeSelf);
+                c.castItemGuid, castCount, ammoShown(me, env.worldData, spell), runesShown), Yes.includeSelf);
             me.classRules.spellCastScript(spell, c.targets.unit ? c.targets.unit : me.state.guid); // `OnCast`
             // A hostile spell landed on another player (a duel, world PvP): what that ends (`HOSTILE_ACTION`).
             foreach (r; results)

@@ -113,6 +113,19 @@ struct SpellAmmo
 }
 
 private enum uint castFlagAmmo = 0x20;
+private enum uint castFlagPowerLeft = 0x800, castFlagRuneList = 0x200000; // (3.3.5a's)
+
+/**
+ * 3.3.5a: the runes a Death Knight's cast spent, in its `SMSG_SPELL_GO` (cast flags 0x800 and 0x200000, which the
+ * client needs both of: baaronz/decomp `PendingSpellCast::OnSpellGo`): the ready runes before and after, a bit each,
+ * and each spent rune's refresh, out of 255.
+ */
+struct SpellRunes
+{
+    bool shown; ///
+    ubyte before, after; ///
+    ubyte[6] progress; ///
+}
 
 Packet spellStartPacket(ulong caster, uint spell, uint castTimeMs, const ref SpellTargets targets, ubyte castCount = 0,
     ulong castItem = 0, SpellAmmo ammo = SpellAmmo.init)
@@ -145,9 +158,17 @@ Packet spellStartPacket(ulong caster, uint spell, uint castTimeMs, const ref Spe
     return Packet(Opcode.SMSG_SPELL_START, w.data.dup);
 }
 
+/// 3.3.5a's `SMSG_ADD_RUNE_POWER`: runes made ready (a bit each), their refresh ended (`CGRuneInfo::AddRunePower`).
+Packet addRunePower(uint runes)
+{
+    ByteWriter w;
+    w.put(runes);
+    return Packet(Opcode.SMSG_ADD_RUNE_POWER, w.data.dup);
+}
+
 /// `SMSG_SPELL_GO`: who was hit, who missed (and how), and the targets.
 Packet spellGoPacket(ulong caster, uint spell, const(TargetResult)[] results, const ref SpellTargets targets,
-    ulong castItem = 0, ubyte castCount = 0, SpellAmmo ammo = SpellAmmo.init)
+    ulong castItem = 0, ubyte castCount = 0, SpellAmmo ammo = SpellAmmo.init, SpellRunes runes = SpellRunes.init)
 {
     ByteWriter w;
     w.putPackedGuid(castItem ? castItem : caster); // (the item cast from: `spellStartPacket`)
@@ -156,7 +177,8 @@ Packet spellGoPacket(ulong caster, uint spell, const(TargetResult)[] results, co
     {
         w.put(castCount); // (as `spellStartPacket`)
         w.put(spell);
-        w.put(uint(castFlagUnknown9) | (ammo.displayId ? castFlagAmmo : 0));
+        w.put(uint(castFlagUnknown9) | (ammo.displayId ? castFlagAmmo : 0)
+            | (runes.shown ? castFlagPowerLeft | castFlagRuneList : 0));
     }
     else
     {
@@ -191,6 +213,16 @@ Packet spellGoPacket(ulong caster, uint spell, const(TargetResult)[] results, co
         w.patch(offset, count);
     }
     targets.write(w);
+    static if (isWotlk)
+        if (runes.shown)
+        {
+            w.put(0u); // the power left: unread for a rune spell
+            w.put(runes.before);
+            w.put(runes.after);
+            foreach (i, progress; runes.progress)
+                if (runes.before & (1 << i) && !(runes.after & (1 << i)))
+                    w.put(progress);
+        }
     static if (isTbc)
         if (ammo.displayId) // (after the targets; 3.3.5a: before the location byte; OregonCore `SendSpellGo`)
         {

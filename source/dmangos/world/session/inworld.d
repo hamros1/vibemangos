@@ -12,6 +12,7 @@
  */
 module dmangos.world.session.inworld;
 
+import dmangos.clientversion : isWotlk;
 import std.typecons : Flag, No, Yes;
 
 
@@ -834,6 +835,14 @@ private:
         send(ServerLogoutComplete());
     }
 
+    static if (isWotlk)
+    /// 3.3.5a's part of a tick: achievements scanned, a Death Knight's runes refreshing (the client counts them itself).
+    private void updateWotlkTimers(uint elapsedMs)
+    {
+        achievements.update(elapsedMs);
+        state.runes.update(elapsedMs);
+    }
+
     /**
      * One tick: the logout countdown, regeneration every
      * two seconds, rest, breath and fatigue, the zone check every second, and the periodic save.
@@ -888,7 +897,7 @@ private:
         travel.updateRaidReset();
         homebind.update(cast(int) elapsed.total!"msecs");
         static if (imported!"dmangos.clientversion".isWotlk)
-            achievements.update(cast(uint) elapsed.total!"msecs");
+            updateWotlkTimers(cast(uint) elapsed.total!"msecs");
         dueling.update();
         pvp.update(cast(int) elapsed.total!"msecs");
         death.update(elapsed);

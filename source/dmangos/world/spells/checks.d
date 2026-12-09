@@ -12,6 +12,7 @@ import dmangos.world.spells.ids;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.core.defines : ItemClass;
 import dmangos.world.spells.combopoints : ComboPoints;
+import dmangos.world.character.runes : affordsRunes;
 
 /// See the module documentation.
 final class SpellChecks
@@ -36,6 +37,16 @@ final class SpellChecks
     private WorldEnvironment env;
 
     ///
+    // 3.3.5a: whether a Death Knight has its spell's runes ("Not enough runes": the rune power's `noPower`).
+    private bool hasRunesFor(const(SpellInfo)* spell)
+    {
+        static if (isWotlk)
+            return !spell.casting.runeCostId
+                || affordsRunes(me.state, env.clientData.spellRuneCosts.lookup(spell.casting.runeCostId));
+        else
+            return true;
+    }
+
     this(Character me, Spells spells, WorldEnvironment env)
     {
         this.me = me;
@@ -244,8 +255,8 @@ package(dmangos.world):
                 if (cost > 0 && me.state.values.health <= cost)
                     return SpellCastResult.casterAuraState;
             }
-            else if (cost > 0 && (!knownPower(spell.casting.powerType)
-                    || me.state.values.power(cast(Power) spell.casting.powerType) < cost))
+            else if ((cost > 0 && (!knownPower(spell.casting.powerType)
+                    || me.state.values.power(cast(Power) spell.casting.powerType) < cost)) || !hasRunesFor(spell))
                 return SpellCastResult.noPower;
             foreach (i, reagent; spell.reagents)
                 if (reagent > 0 && me.state.inventory.count(reagent) < spell.casting.reagentCount[i])

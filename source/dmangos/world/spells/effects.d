@@ -76,7 +76,7 @@ private enum SpellEffect[] notDoneByAny = [SpellEffect.portalTeleport, SpellEffe
     // 2.4.3's not done yet
     SpellEffect.playSound, SpellEffect.playMusic, SpellEffect.unlearnSpecialization,
     SpellEffect.callPet, SpellEffect.clearQuest,
-    SpellEffect.knockbackFromPosition, SpellEffect.pullTowardsDest, SpellEffect.n146, SpellEffect.n148,
+    SpellEffect.knockbackFromPosition, SpellEffect.pullTowardsDest, SpellEffect.n148,
     SpellEffect.chargeDest, SpellEffect.n150, SpellEffect.summonRafFriend, SpellEffect.createPet,
     // 3.3.5a's not done yet
     SpellEffect.discoverTaxi, SpellEffect.titanGrip,
@@ -236,6 +236,37 @@ private void createItemEffect(ref Caster caster, const(SpellInfo)* spell, size_t
             other.session.gmActions.giveItem(spell.itemType[i], value > 0 ? value : 1, Yes.received, Yes.created, creator: target);
 }
 
+static if (isWotlk)
+/**
+ * Effect 146: `value` refreshing runes of the misc value's type made ready, the client told (`SMSG_ADD_RUNE_POWER`).
+ * Blood Tap names a death rune, which here is a blood rune (no rune is made a death rune yet: see
+ * `dmangos.world.character.runes`); Empower Rune Weapon readies every rune ("immediately activating all your runes",
+ * its tooltip: its effects name blood and unholy only).
+ */
+private void activateRunes(Character p, const(SpellInfo)* spell, size_t i, int value)
+{
+    import dmangos.protocol.spell : addRunePower;
+    import dmangos.world.character.runes : Runes;
+
+    enum uint empowerRuneWeapon = 47568;
+    uint mask;
+    if (spell.id == empowerRuneWeapon)
+    {
+        if (i == 0)
+            foreach (ubyte t; Runes.blood .. Runes.death + 1)
+                mask |= p.state.runes.activate(t, Runes.count);
+    }
+    else
+    {
+        const type = cast(ubyte) spell.miscValue[i], n = value > 0 ? value : 1;
+        mask = p.state.runes.activate(type, n);
+        if (!mask && type == Runes.death)
+            mask = p.state.runes.activate(Runes.blood, n);
+    }
+    if (mask)
+        p.deliver(addRunePower(mask));
+}
+
 /// 2.4.3's and 3.3.5a's effects of `applyEffect` (none of 1.12's spells has them): a forced cast, the group's kill
 /// credit, a heal or energize by percent, a quest failed, prospecting, leaps; milling, a spell's loot, a prismatic socket.
 private void applyTbcEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong target, int value,
@@ -270,6 +301,11 @@ private void applyTbcEffect(ref Caster caster, const(SpellInfo)* spell, size_t i
     case SpellEffect.redirectThreat: // 2.4.3's: Misdirection's (3.3.5a: Tricks of the Trade's) threat to the target
         if (p !is null && target != caster.guid && map.unit(target)) // (a party member, or its pet)
             p.effects.redirectThreat(spell.id, target, value);
+        break;
+    case SpellEffect.activateRune: // 3.3.5a's: Blood Tap, Empower Rune Weapon
+        static if (isWotlk)
+            if (p !is null)
+                activateRunes(p, spell, i, value);
         break;
     case SpellEffect.killCredit: // 3.3.5a's SPELL_EFFECT_KILL_CREDIT: the target player's own kill credit of the misc value
         if (spell.miscValue[i] > 0)
@@ -814,7 +850,8 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     case SpellEffect.forceCast, SpellEffect.forceCastWithValue, SpellEffect.killCreditGroup, SpellEffect.healPct,
             SpellEffect.energizePct, SpellEffect.questFail, SpellEffect.prospecting, SpellEffect.leapBack,
             SpellEffect.milling, SpellEffect.createRandomItem, SpellEffect.enchantItemPrismatic, SpellEffect.killCredit,
-            SpellEffect.redirectThreat, SpellEffect.applyGlyph, SpellEffect.talentSpecCount, SpellEffect.talentSpecSelect:
+            SpellEffect.redirectThreat, SpellEffect.applyGlyph, SpellEffect.talentSpecCount,
+            SpellEffect.talentSpecSelect, SpellEffect.activateRune:
         applyTbcEffect(caster, spell, i, target, value, c.targets);
         break;
     case SpellEffect.triggerSpellWithValue, SpellEffect.triggerSpell2: // 2.4.3: as `triggerSpell`

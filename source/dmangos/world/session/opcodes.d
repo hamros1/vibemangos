@@ -774,6 +774,9 @@ enum Opcode : uint
     SMSG_THREAT_UPDATE = 0x483,         /// ditto: its threat list
     SMSG_THREAT_REMOVE = 0x484,         /// ditto: one unit off it
     SMSG_THREAT_CLEAR = 0x485,          /// ditto: emptied
+    SMSG_CONVERT_RUNE = 0x486,          /// 3.3.5a's: a rune's type changed (a death rune, and back)
+    SMSG_RESYNC_RUNES = 0x487,          /// ditto: every rune's type and refresh
+    SMSG_ADD_RUNE_POWER = 0x488,        /// ditto: runes made ready (Empower Rune Weapon, Blood Tap)
     CMSG_REMOVE_GLYPH = 0x48A,
     CMSG_DISMISS_CRITTER = 0x48D, /// 3.3.5a's: the companion sent away from its portrait
     CMSG_AUCTION_LIST_PENDING_SALES = 0x48F, /// 3.3.5a's: the owner's sold auctions whose money is on its way

@@ -370,6 +370,14 @@ struct UpdateValues
             return get!UNIT_FIELD_AURA(slot);
         }
 
+    /// 3.3.5a: a Death Knight's runes' refresh, of every type, in refreshes a second (`PLAYER_RUNE_REGEN_1`).
+    static if (isWotlk)
+    void setRuneRefreshRate(float perSecond)
+    {
+        foreach (type; 0 .. 4)
+            set!PLAYER_RUNE_REGEN_1(type, perSecond);
+    }
+
     /// Whether a player explored the area of explore flag `flag` (`PLAYER_EXPLORED_ZONES_1`'s bit; false past them).
     bool explored(uint flag) const
     {

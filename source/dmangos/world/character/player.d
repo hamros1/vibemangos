@@ -36,6 +36,7 @@ import dmangos.world.core.defines : deathKnight, runicPower, taxiMaskSize;
 import dmangos.world.objects.updatefields : shapeshiftFormByte, shapeshiftFormField;
 public import dmangos.world.character.inventory : ItemRecord, parseNumbers;
 import dmangos.world.character.inventory : Inventory, InventoryOwner, Item;
+import dmangos.world.character.runes : Runes;
 public import dmangos.world.core.money : Copper; // the purse is Copper
 import dmangos.world.character.playercreate : KnownAbilities, KnownSkill, NewSkill, NewSpell;
 import dmangos.world.spells : SpellEffect;
@@ -200,6 +201,8 @@ final class PlayerState : InventoryOwner
 {
     /// 2.4.3, for testing (`.debug setallratings`): added to every combat rating.
     int gmRatingBonus;
+    static if (isWotlk)
+        Runes runes; /// 3.3.5a: a Death Knight's runes
 
     CharacterData data;
     ulong guid;
@@ -1951,6 +1954,7 @@ private:
                 enum uint runes = 5, runicPower = runicPower;
                 v.setMaxPower(runes, 8);
                 v.setPower(runes, 8);
+                v.setRuneRefreshRate(1000.0f / Runes.refreshMs); // (the client's own timer)
                 v.setMaxPower(runicPower, 1000);
                 v.setPower(runicPower, min(v.power(runicPower), 1000));
             }

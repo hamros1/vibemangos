@@ -166,7 +166,7 @@ enum SpellEffect : uint
     applyAreaAuraOwner = 143, // SPELL_EFFECT_APPLY_AREA_AURA_OWNER
     knockbackFromPosition = 144, // SPELL_EFFECT_KNOCKBACK_FROM_POSITION
     pullTowardsDest = 145, // SPELL_EFFECT_PULL_TOWARDS_DEST
-    n146 = 146, // SPELL_EFFECT_146
+    activateRune = 146, // SPELL_EFFECT_ACTIVATE_RUNE (3.3.5a's)
     questFail = 147, // SPELL_EFFECT_QUEST_FAIL
     n148 = 148, // SPELL_EFFECT_148
     chargeDest = 149, // SPELL_EFFECT_CHARGE_DEST
