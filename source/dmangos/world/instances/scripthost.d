@@ -48,6 +48,7 @@ final class InstanceScript : InstanceHost
         int sinceSummonSave;
         const(uint)[] durableScripts;
         const(ubyte)[] pendingScriptRuns;
+        uint[uint] worldStates_; // what its script set (`InstanceContext.worldState`), in memory only
     }
 
     /// The copy's map, once it is made.
@@ -873,6 +874,30 @@ final class InstanceScript : InstanceHost
                     if (unit.alive && !unit.untouchable)
                         return EntityRef(unit.combatGuid);
         return EntityRef.init;
+    }
+
+    void hostWorldState(uint state, uint value)
+    {
+        import dmangos.protocol.worldstate : updateWorldState;
+
+        worldStates_[state] = value;
+        if (map !is null)
+            foreach (who; map.playersNow())
+                who.deliver(updateWorldState(state, value));
+    }
+
+    /// The world states its script set (`SMSG_INIT_WORLD_STATES`), by state. A script sets them again when
+    /// restored: they are not saved.
+    uint[2][] worldStates() const
+    {
+        import std.algorithm.sorting : sort;
+
+        auto ids = worldStates_.keys;
+        ids.sort();
+        uint[2][] states;
+        foreach (id; ids)
+            states ~= [id, worldStates_[id]];
+        return states;
     }
 
     void hostKillCreditAll(uint entry)

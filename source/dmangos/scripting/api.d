@@ -1265,6 +1265,7 @@ interface InstanceHost
     bool hostLocationOf(EntityRef who, out Location at);
     EntityRef hostAnyPlayer();
     void hostKillCreditAll(uint entry);
+    void hostWorldState(uint state, uint value);
     bool hostChangeEntry(EntityRef creature, uint entry);
     ActionResult hostDespawnObject(EntityRef object);
     bool hostRespawnObject(uint entry, uint seconds);
@@ -1530,6 +1531,10 @@ struct InstanceContext
 
     /// `KilledMonsterCredit` of `entry` for every player of the copy (whose quests want it).
     void killCreditAll(uint entry) { host.hostKillCreditAll(entry); }
+
+    /// World state `state` of the copy is `value` (`DoUpdateWorldState`: an event's frame, its counters), for
+    /// its players now and those who come in.
+    void worldState(uint state, uint value) { host.hostWorldState(state, value); }
 
     /// A creature of the copy becomes a creature of `entry` (Old Ironbark redeemed); false if it cannot.
     bool changeEntry(EntityRef creature, uint entry) { return host.hostChangeEntry(creature, entry); }

@@ -943,6 +943,13 @@ final class Dungeons
         return spawned;
     }
 
+    /// The world states dungeon copy `instance`'s script set (`SMSG_INIT_WORLD_STATES`); none for no copy or script.
+    package(dmangos.world) uint[2][] worldStatesOfCopy(uint instance)
+    {
+        auto script = context.instanceScripts.get(instance, null);
+        return script is null ? null : script.worldStates;
+    }
+
     package GameObject spawnGameObjectInCopy(uint mapId, uint instance, const ref GameObjectSpawn spawn)
     {
         if (auto script = context.instanceScripts.get(instance, null))
