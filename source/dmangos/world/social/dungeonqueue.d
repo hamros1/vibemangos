@@ -24,7 +24,7 @@
  */
 module dmangos.world.social.dungeonqueue;
 
-import dmangos.protocol.dungeonfinder : DungeonLock;
+import dmangos.protocol.dungeonfinder : DungeonLock, QueueWait;
 import dmangos.world.data.clientdata : LfgDungeonEntry, lfgListed, lfgSeasonal;
 import dmangos.world.social.dungeonfinder : lfgRandomType;
 
@@ -253,6 +253,7 @@ struct DungeonTicket
     uint[] dungeons;         /// what it waits for: dungeon ids open to every member
     bool horde;              /// its faction's
     uint proposal;           /// the proposal it is in (0: none)
+    bool backfill;           /// a Dungeon Finder group, its dungeon not done, asking for more for it
 
     /// Whether it waits to be matched: past its role check, in no proposal.
     bool waiting() const pure nothrow @nogc @safe
@@ -386,6 +387,91 @@ struct KickVote
     }
 }
 
+/**
+ * How long the queue keeps players waiting, our own estimate: for each dungeon as asked for (a random dungeon's
+ * id, or the first chosen), a running average of the waits of those found a group, by the role each got (a new
+ * wait weighs a quarter), and of them all. Unknown (-1) until someone of that role has been placed.
+ */
+struct WaitTimes
+{
+    /// A dungeon's: the tank's, healer's, damage's and everyone's, in seconds.
+    static struct Dungeon
+    {
+        uint id;
+        int[4] seconds = [-1, -1, -1, -1];
+    }
+
+    Dungeon[] dungeons; /// (plain data, kept with the queue)
+
+    /// One of `dungeon`'s waiting `waited` ms was placed in role `role` (`DungeonRole`).
+    void record(uint dungeon, ubyte role, long waited) pure nothrow @safe
+    {
+        auto at = indexOf(dungeon);
+        if (at == dungeons.length)
+            dungeons ~= Dungeon(dungeon);
+        const sample = cast(int)(waited / 1000);
+        foreach (i; [roleIndex(role), 3])
+            if (i < 4)
+            {
+                const time = dungeons[at].seconds[i];
+                dungeons[at].seconds[i] = time < 0 ? sample : (time * 3 + sample) / 4;
+            }
+    }
+
+    private size_t indexOf(uint dungeon) const pure nothrow @nogc @safe
+    {
+        foreach (i, ref d; dungeons)
+            if (d.id == dungeon)
+                return i;
+        return dungeons.length;
+    }
+
+    /// The wait for `dungeon` told to a ticket whose members offered `roles` (one alone) or still need `needs`
+    /// (tanks, healers, damage; a group): the quickest of one's roles, the slowest a group lacks.
+    QueueWait estimate(uint dungeon, ubyte roles, const ubyte[3] needs, bool alone) const pure nothrow @safe
+    {
+        QueueWait wait;
+        const at = indexOf(dungeon);
+        if (at == dungeons.length)
+            return wait;
+        const times = dungeons[at].seconds;
+        wait.tank = times[0];
+        wait.healer = times[1];
+        wait.damage = times[2];
+        wait.average = times[3];
+        foreach (i, role; [DungeonRole.tank, DungeonRole.healer, DungeonRole.damage])
+        {
+            const t = times[i];
+            if (t < 0 || (alone ? !(roles & role) : !needs[i]))
+                continue;
+            if (wait.mine < 0 || (alone ? t < wait.mine : t > wait.mine))
+                wait.mine = t;
+        }
+        return wait;
+    }
+
+    private static size_t roleIndex(ubyte role) pure nothrow @nogc @safe
+    {
+        return role & DungeonRole.tank ? 0 : role & DungeonRole.healer ? 1 : role & DungeonRole.damage ? 2 : 4;
+    }
+}
+
+unittest
+{
+    WaitTimes times;
+    ubyte[3] none;
+    assert(times.estimate(261, DungeonRole.damage, none, alone: true) == QueueWait.init);
+    times.record(261, DungeonRole.tank, 20_000);
+    times.record(261, DungeonRole.damage, 600_000);
+    times.record(261, DungeonRole.damage, 200_000);
+    const wait = times.estimate(261, DungeonRole.tank | DungeonRole.damage, none, alone: true);
+    assert(wait.tank == 20 && wait.healer == -1 && wait.damage == 500 && wait.mine == 20);
+    assert(wait.average == ((20 * 3 + 600) / 4 * 3 + 200) / 4);
+    // A group short of a tank and one dealing damage waits for the slower; one short of a healer, not known.
+    assert(times.estimate(261, 0, [1, 0, 1], alone: false).mine == 500);
+    assert(times.estimate(261, 0, [0, 1, 0], alone: false).mine == -1);
+}
+
 /// See the module documentation.
 struct DungeonQueue
 {
@@ -394,6 +480,7 @@ struct DungeonQueue
     DungeonProposal[] proposals;
     uint nextProposal = 1;
     KickVote[] kickVotes; /// at most one a group
+    WaitTimes waits;
 
     /// The ticket `guid` is in, or null.
     inout(DungeonTicket)* ticketOf(ulong guid) inout pure nothrow @nogc

@@ -41,6 +41,8 @@ struct DungeonFinderData
     /// The dungeons (ids) whose last encounter a creature's death is, by its kind (`instance_encounter`'s
     /// `last_of_dungeon`, credited by a kill).
     uint[][uint] finishedByKill;
+    /// ... and those whose last encounter is credited by a spell landing on the players (a script's, at its end).
+    uint[][uint] finishedBySpell;
 
     /// Loads them from `world` (none before 3.3.5a).
     static DungeonFinderData load(C)(C world)
@@ -54,9 +56,10 @@ struct DungeonFinderData
                 data.rewards.require(row.get!uint(0), null) ~= DungeonRewardQuests(row.get!uint(1), row.get!uint(2),
                     row.get!uint(3));
         static if (isWotlk)
-            foreach (row; world.query!("SELECT credit_entry, last_of_dungeon FROM instance_encounter "
-                    ~ "WHERE credit_type = 0 AND last_of_dungeon <> 0")())
-                data.finishedByKill.require(row.get!uint(0), null) ~= row.get!uint(1);
+            foreach (row; world.query!("SELECT credit_type, credit_entry, last_of_dungeon FROM instance_encounter "
+                    ~ "WHERE credit_type IN (0, 1) AND last_of_dungeon <> 0")())
+                (row.get!uint(0) ? data.finishedBySpell : data.finishedByKill).require(row.get!uint(1), null)
+                    ~= row.get!uint(2);
         return data;
     }
 
@@ -91,7 +94,6 @@ private bool offered(const ref LfgDungeonEntry dungeon, Team team) pure nothrow 
     return dungeon.faction < 0 || dungeon.faction == (team == Team.alliance ? 1 : 0);
 }
 
-/// Why `dungeon` is closed to `seeker`; 0 if it is open.
 /**
  * 3.3.5a: what the Dungeon Finder decided for `player` (`DungeonFinderOrder`): into the dungeon its group was made
  * for, with Dungeon Cooldown if it queued for a random dungeon (the spell's own text: "You recently queued for a
@@ -120,22 +122,39 @@ void carryOutDungeonOrder(Character player, const ref DungeonFinderOrder order, 
 }
 
 /**
- * 3.3.5a: a creature of kind `entry` died on `map`, `tapper`'s side's kill. If it is the last encounter of the
- * dungeon the Dungeon Finder made the tapper's group for, the dungeon is done: each member here who queued for a
- * random dungeon is given that dungeon's reward, and the coordinator marks the group done. (`MapWorld` and `Map`
- * are the core's, not imported here: importing them makes a cycle through the Character.)
+ * 3.3.5a: a creature of kind `entry` died on `map`, `tapper`'s side's kill; or spell `spell` landed on player
+ * `target` there. If that ends the last encounter of the dungeon the Dungeon Finder made their group for, the
+ * dungeon is done (`dungeonFinished`). (`MapWorld` and `Map` are the core's, not imported here: importing them makes
+ * a cycle through the Character.)
  */
 void dungeonFinderKill(MapWorld, Map)(MapWorld world, Map map, uint entry, ulong tapper)
+{
+    if (const finishes = entry in world.worldData.quests.dungeonFinder.finishedByKill)
+        dungeonFinished(world, map, *finishes, tapper);
+}
+
+/// ditto
+void dungeonFinderSpell(MapWorld, Map)(MapWorld world, Map map, uint spell, ulong target)
+{
+    if (const finishes = spell in world.worldData.quests.dungeonFinder.finishedBySpell)
+        dungeonFinished(world, map, *finishes, target);
+}
+
+/**
+ * The last encounter of dungeons `finishes` ended, for `member`'s group: if it is the dungeon the Dungeon Finder
+ * made the group for, each member here who queued for a random dungeon is given that dungeon's reward, and the
+ * coordinator marks the group done.
+ */
+private void dungeonFinished(MapWorld, Map)(MapWorld world, Map map, const(uint)[] finishes, ulong member)
 {
     import dmangos.cluster.protocol : GroupOp;
     import std.algorithm.searching : canFind;
 
-    auto group = world.groups.of(tapper);
+    auto group = world.groups.of(member);
     if (group is null || !group.dungeonSlot || (group.dungeonFlags & dungeonDone))
         return;
     const dungeon = group.dungeonSlot & 0xFF_FFFF;
-    const finishes = entry in world.worldData.quests.dungeonFinder.finishedByKill;
-    if (finishes is null || !(*finishes).canFind(dungeon))
+    if (!finishes.canFind(dungeon))
         return;
     ulong here;
     foreach (ref m; group.members)
@@ -212,6 +231,7 @@ bool enterDungeonFinderDungeon(Character player, uint dungeon, const ClientData 
         uint.max, Yes.checked);
 }
 
+/// Why `dungeon` is closed to `seeker`; 0 if it is open.
 uint lockOf(const ref LfgDungeonEntry dungeon, const ref Seeker seeker, const ClientData client,
     const WorldData world)
 {

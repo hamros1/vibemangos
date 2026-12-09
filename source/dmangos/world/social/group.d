@@ -537,12 +537,13 @@ final class Group
     /// guid), from the random dungeons in `randoms` (ids, by guid; none: chosen): saved, and told.
     void formedForDungeon(uint slot, const ubyte[ulong] roles, const uint[ulong] randoms)
     {
+        const more = slot == dungeonSlot && !(dungeonFlags & 0x2); // (more for the same dungeon: randoms kept)
         dungeonSlot = slot;
         dungeonFlags = 0;
         foreach (ref member; slots)
         {
             member.dungeonRole = roles.get(member.guid, ubyte(0));
-            member.dungeonRandom = randoms.get(member.guid, 0u);
+            member.dungeonRandom = randoms.get(member.guid, more ? member.dungeonRandom : 0u);
             saveSlot(member);
         }
         save();

@@ -30,7 +30,7 @@ import dmangos.world.core.online : PartyPet;
 import dmangos.world.social.dungeonfinder : enterDungeonFinderDungeon, leaveDungeonFinderDungeon, Seeker, locksOf,
     rewardsOf;
 import dmangos.world.social.dungeonqueue : DungeonAsk, dungeonNumbers, rolesForClass, spellDungeonCooldown,
-    spellDungeonDeserter;
+    spellDungeonDeserter, dungeonDone;
 
 /// See the module documentation.
 final class Grouping
@@ -530,6 +530,16 @@ package(dmangos.world):
             return locksOf(seeker, env.clientData, env.worldData);
         }
 
+        /// The map of the dungeon the Dungeon Finder made `guid`'s group for, while not done; else `uint.max`.
+        private uint ownDungeonMap(ulong guid)
+        {
+            const group = groups.of(guid);
+            if (group is null || !group.dungeonSlot || (group.dungeonFlags & dungeonDone))
+                return uint.max;
+            const row = env.clientData.lfgDungeons.lookup(group.dungeonSlot & 0xFF_FFFF);
+            return row is null || row.mapId < 0 ? uint.max : row.mapId;
+        }
+
         /// What the Dungeon Finder asks of `player`.
         private Seeker seekerOf(Character player)
         {
@@ -540,7 +550,9 @@ package(dmangos.world):
             seeker.hasItem = (uint item) => player.state.hasItem(item);
             seeker.questRewarded = (uint quest) => player.quests.questRewarded(quest);
             seeker.doneToday = (uint quest) => player.quests.doneToday(quest);
-            seeker.savedToHeroic = (uint mapId) => (dungeons.bindKey(mapId, heroic: true)
+            // (a group the Dungeon Finder made is not kept out of its own dungeon: asking for more for it)
+            const own = ownDungeonMap(player.state.guid);
+            seeker.savedToHeroic = (uint mapId) => mapId != own && (dungeons.bindKey(mapId, heroic: true)
                 in dungeons.bindsOf(player.state.guid)) !is null;
             return seeker;
         }

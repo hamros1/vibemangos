@@ -62,6 +62,16 @@ bool findMatch(const(DungeonTicket)[] tickets, out DungeonMatch match, size_t bu
     ubyte[] roles;
     size_t looked;
 
+    // A group already in its dungeon (a backfill) is one a match: not with another, nor with those who asked not
+    // to be sent into a dungeon under way.
+    bool underWayFits(const ref DungeonTicket t)
+    {
+        foreach (i; chosen)
+            if ((t.backfill && (tickets[i].backfill || tickets[i].noPartial)) || (t.noPartial && tickets[i].backfill))
+                return false;
+        return true;
+    }
+
     bool search(size_t from, const(uint)[] open)
     {
         if (roles.length == dungeonGroupSize)
@@ -82,7 +92,7 @@ bool findMatch(const(DungeonTicket)[] tickets, out DungeonMatch match, size_t bu
                 return false;
             const t = &tickets[i];
             if (!t.waiting || !t.members.length || roles.length + t.members.length > dungeonGroupSize
-                || (chosen.length && t.horde != tickets[chosen[0]].horde))
+                || (chosen.length && t.horde != tickets[chosen[0]].horde) || !underWayFits(*t))
                 continue;
             const both = chosen.length ? common(open, t.dungeons) : t.dungeons;
             if (!both.length)
@@ -158,4 +168,18 @@ unittest
     tickets[3].proposal = 1;
     assert(!findMatch(tickets, m));
     assert(!findMatch(tickets[0 .. 1], m) && !findMatch([], m));
+
+    // A group in its dungeon short of a healer: not with one who will not go into a dungeon under way, nor with
+    // another such group.
+    auto more = [ticket(1, [202], [tank, damage, damage, damage]), ticket(2, [202], [healer]),
+        ticket(3, [202], [healer])];
+    more[0].backfill = more[2].backfill = true;
+    more[1].noPartial = true;
+    assert(!findMatch(more, m));
+    more[1].noPartial = false;
+    assert(findMatch(more, m) && m.members[4] == ProposedMember(20, 2, healer));
+    more[1].proposal = 1;
+    more[2] = ticket(3, [202], [healer, damage]);
+    more[2].backfill = true;
+    assert(!findMatch(more, m));
 }

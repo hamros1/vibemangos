@@ -21,6 +21,7 @@ import dmangos.world.spells : SpellInfo;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
 import dmangos.clientversion : isWotlk;
 import dmangos.world.character : Character, tellDrunkenState;
+import dmangos.world.social.dungeonfinder : dungeonFinderSpell;
 import dmangos.world.spells.classspells : CustomValues;
 
 /// A chance below 100 consumes one roll, regardless of how many targets the effect reaches.
@@ -124,6 +125,8 @@ void countLanded(Map map, const(SpellInfo)* spell, const(TargetResult)[] results
     import dmangos.world.character.achievements : CountedOn, CriteriaType;
 
     static if (isWotlk)
+    {
+        ulong credited; // (a dungeon's last encounter credited by the spell: once a cast)
         foreach (r; results)
             if (r.miss == SpellMissInfo.none)
             {
@@ -131,9 +134,15 @@ void countLanded(Map map, const(SpellInfo)* spell, const(TargetResult)[] results
                 if (player !is null)
                     player.state.countAchievement(CriteriaType.castSpell2, spell.id, 1, CountedOn(target));
                 if (target && target.kind == UnitKind.player)
+                {
                     target.session.state.countAchievement(CriteriaType.beSpellTarget, spell.id, 1,
                         CountedOn(player is null ? caster : player.unit));
+                    credited = credited ? credited : r.guid;
+                }
             }
+        if (credited && map.world !is null)
+            dungeonFinderSpell(map.world, map, spell.id, credited);
+    }
 }
 
 /// What a creature's cast does of what a player's does (the rest of the effects a player's does are its own yet).

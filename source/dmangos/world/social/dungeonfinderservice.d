@@ -23,7 +23,7 @@ module dmangos.world.social.dungeonfinderservice;
 import dmangos.cluster.protocol : DungeonFinderOrder, DungeonOrder, GroupCommand, GroupOp;
 import dmangos.protocol.dungeonfinder : DungeonLock, JoinResult, lfgJoinResult, lfgProposalUpdate, lfgQueueStatus,
     lfgRoleCheckUpdate, lfgRoleChosen, lfgUpdateParty, lfgUpdatePlayer, MemberLocks, ProposalMemberView,
-    ProposalState, QueueState, QueueWait, RoleCheckMember, RoleCheckState, UpdateType;
+    ProposalState, QueueState, RoleCheckMember, RoleCheckState, UpdateType;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.data.clientdata : LfgDungeonEntry;
 import dmangos.world.social.dungeonfinder : lfgRandomType;
@@ -219,6 +219,13 @@ private:
             if (m.guid != c.guid)
                 t.members ~= DungeonSeeker(m.guid);
         }
+        if (group.dungeonSlot && !(group.dungeonFlags & dungeonDone))
+        {
+            // a group the Dungeon Finder made, short of a member: for its own dungeon alone, as the client offers
+            if (wanted != [group.dungeonSlot & 0xFF_FFFF])
+                return send(c.guid, lfgJoinResult(JoinResult.invalidSlot));
+            t.backfill = true;
+        }
         t.group = group.id;
         t.checking = true;
         t.checkLeftMs = roleCheckTime;
@@ -316,7 +323,7 @@ private:
     {
         ubyte[3] needs;
         rolesFill(t.roles, needs);
-        QueueWait wait; // (not yet known: no group has been made)
+        const wait = queue.waits.estimate(t.asked[0] & 0xFF_FFFF, t.members[0].roles, needs, alone: !t.group);
         const packet = lfgQueueStatus(t.asked[0], wait, needs[0], needs[1], needs[2], cast(uint)(t.waitedMs / 1000));
         tellAll(t, packet);
     }
@@ -505,17 +512,29 @@ private:
             }
         queue.dropProposal(id);
         foreach (ref t; tickets)
+        {
+            if (!t.backfill) // (a group already in its dungeon waits for one more, not to be placed)
+                foreach (ref m; proposal.members)
+                    if (m.ticket == t.id)
+                        queue.waits.record(t.asked[0] & 0xFF_FFFF, m.role, t.waitedMs);
             queue.remove(t.id);
+        }
         uint[ulong] randoms;
         foreach (ref t; tickets)
             foreach (asked; t.asked)
                 if (asked >> 24 == lfgRandomType)
                     foreach (ref m; t.members)
                         randoms[m.guid] = asked & 0xFF_FFFF;
+        bool[ulong] inside; // (a backfill's group: there already)
+        foreach (ref t; tickets)
+            if (t.backfill)
+                foreach (ref m; t.members)
+                    inside[m.guid] = true;
         if (formGroup(proposal, tickets, randoms) is null)
             return;
         foreach (ref m; proposal.members)
-            order(DungeonFinderOrder(m.guid, DungeonOrder.enter, proposal.dungeon, randoms.get(m.guid, 0u)));
+            if (m.guid !in inside)
+                order(DungeonFinderOrder(m.guid, DungeonOrder.enter, proposal.dungeon, randoms.get(m.guid, 0u)));
     }
 
     /**
@@ -531,7 +550,7 @@ private:
         Group kept;
         foreach (ref t; tickets)
             if (auto group = t.group ? groups.byId.get(t.group, null) : null)
-                if (kept is null || group.members.length > kept.members.length)
+                if (kept is null || t.backfill || (group.members.length > kept.members.length && !kept.dungeonSlot))
                     kept = group;
         if (kept is null)
         {
@@ -590,10 +609,17 @@ private:
                 slot = row.slot;
         ProposalMemberView[] members;
         foreach (ref m; p.members)
-            members ~= ProposalMemberView(m.role, isMe: m.guid == guid, inDungeon: false,
+            members ~= ProposalMemberView(m.role, isMe: m.guid == guid, inDungeon: backfills(m.ticket),
                 sameGroup: mine !is null && m.ticket == mine.ticket && t !is null && t.group != 0,
                 answered: m.answered, accepted: m.accepted);
         return lfgProposalUpdate(slot, state, p.id, 0, silent: false, members);
+    }
+
+    // Whether ticket `id` is a group's already in its dungeon.
+    bool backfills(uint id)
+    {
+        const t = queue.ticket(id);
+        return t !is null && t.backfill;
     }
 
     // Ticket `t`'s players are told its queue state, as `type`.
@@ -768,8 +794,11 @@ unittest
     heroic.difficulty = 1;
     heroic.flags = lfgListed;
     heroic.group = 5;
+    auto normal = heroic;
+    normal.id = 206;
+    normal.difficulty = 0;
     ulong[] takenIn;
-    auto service = new DungeonFinderService(groups, directory, [heroic],
+    auto service = new DungeonFinderService(groups, directory, [heroic, normal],
         (ulong guid) => (guid in directory.players) !is null, (ulong guid) => "P" ~ cast(char)('0' + guid),
         (const DungeonFinderOrder o) {
             assert(o.order == DungeonOrder.enter && o.dungeon == 205 && o.random == 0);
@@ -855,4 +884,24 @@ unittest
     service.startKickVote(party, 1, 5, "");
     service.tick(kickVoteTime);
     assert(service.queue.kickVotes.length == 0 && party.isMember(5));
+
+    // Short of one, the group asks for more for its dungeon (alone: another would be refused). Its members are in
+    // the dungeon, as the offer shows; only the one found is taken in, and the group stays as it was made.
+    service.run(GroupCommand(1, "", 1, staff: false, GroupOp.dungeonJoin, 0, "", "",
+        DungeonAsk(DungeonRole.tank, 80).packed, 0, dungeonNumbers([206 | 5 << 24], null)));
+    assert(service.queue.tickets.length == 0);
+    ask(1, GroupOp.dungeonJoin, DungeonRole.tank);
+    ask(2, GroupOp.dungeonRoles, DungeonRole.damage);
+    ask(3, GroupOp.dungeonRoles, DungeonRole.healer);
+    ask(5, GroupOp.dungeonRoles, DungeonRole.damage);
+    assert(service.queue.ticketOf(1).backfill);
+    ask(4, GroupOp.dungeonJoin, DungeonRole.damage);
+    service.tick(1000);
+    const fourth = service.queue.ticketOf(4).proposal;
+    assert(fourth && service.backfills(service.queue.ticketOf(1).id));
+    assert(!service.backfills(service.queue.ticketOf(4).id));
+    foreach (guid; [1, 2, 3, 5, 4])
+        answer(guid, fourth, accept: true);
+    assert(takenIn == [1, 2, 3, 5, 6, 4] && groups.of(4) is party && party.members.length == 5);
+    assert(party.dungeonSlot == slot && party.leader == 1);
 }
