@@ -8,8 +8,8 @@
 ///
 /// Pathaleon's spells are his imported spell list; his speech is broadcast text. 2.4.3's client has no Summon
 /// Nether Wraiths (35284, the list's), so he casts its three summons himself (35285, 35287, 35288: CMaNGOS's
-/// `SummonNetherWraiths`) on the list's timers; at Enrage the wraiths go (CMaNGOS: Suicide, 35301).
-/// Approximation: they are despawned, where Suicide kills them and each dies in a Detonation.
+/// `SummonNetherWraiths`) on the list's timers; at Enrage the wraiths die (CMaNGOS: Suicide, 35301), each in a
+/// Detonation.
 module dmangos.content.mechanar;
 
 import dmangos.scripting;
@@ -20,7 +20,7 @@ private enum : uint
     sepethrea = 19221, pathaleon = 19220, astromage = 19168, physician = 20990, centurion = 19510,
     engineer = 20988, netherbinder = 20059, destroyer = 19735, wraith = 21062,
 }
-private enum Tag pathaleonIntro = tag!"mechanar.pathaleon_intro";
+private enum Tag pathaleonIntro = tag!"mechanar.pathaleon_intro", suicide = tag!"mechanar.suicide";
 private enum uint etherealTeleport = 34427;
 
 private struct Arrival
@@ -194,7 +194,7 @@ struct Pathaleon
         {
             EntityRef[16] found;
             foreach (w; found[0 .. me.creaturesNearby(wraith, 100, found[])])
-                me.despawn(w);
+                me.signal(w, suicide); // 35301, an area instakill aimed at them: each dies, and detonates
             me.sayText(18725);
         }
     }
@@ -214,4 +214,10 @@ struct Pathaleon
 struct NetherWraith
 {
     void on(ref CreatureContext me, const ref Died e) { me.castSelf(35058, triggered: true); }
+
+    void on(ref CreatureContext me, const ref Signal e)
+    {
+        if (e.id == suicide)
+            me.die();
+    }
 }

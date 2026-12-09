@@ -25,12 +25,12 @@ private enum : uint
     sealSphere = 184802, podAlpha = 183961, podBeta = 183963, podDelta = 183964, podGamma = 183962, podOmega = 183965,
     trialOfTenacity = 10886, // heroic: "Trial of the Naaru: Tenacity", done as Skyriss dies
 }
-private enum Tag say = tag!"arcatraz.say", start = tag!"arcatraz.start",
+private enum Tag say = tag!"arcatraz.say", start = tag!"arcatraz.start", slain = tag!"arcatraz.slain",
     introduced = tag!"arcatraz.millhouse_introduced", won = tag!"arcatraz.won";
 private enum : uint
 {
     targetAlpha = 36856, targetBeta = 36854, targetDelta = 36857, targetGamma = 36858, targetOmega = 36852,
-    simpleTeleport = 12980, mindRend = 36859, quietSuicide = 3617, bubble = 36849,
+    simpleTeleport = 12980, mindRend = 36859, bubble = 36849,
 }
 
 /// Where each pod's prisoner stands (CMaNGOS-tbc `aSummonPosition`).
@@ -176,7 +176,7 @@ struct Arcatraz
         case Step.aggro:
             speak(copy, boss, 19113);
             copy.unitFlags(boss, UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: false);
-            copy.castSpell(warden, quietSuicide);
+            copy.signal(warden, slain); // Quiet Suicide (3617), a spell 2.4.3's client does not have
             use(copy, sealSphere);
             copy.attack(boss, copy.anyPlayer());
             break;
@@ -271,6 +271,8 @@ struct Mellichar
     {
         if (e.id == say)
             me.sayText(cast(uint) e.value);
+        else if (e.id == slain)
+            me.die();
     }
 }
 
