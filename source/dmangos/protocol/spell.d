@@ -166,6 +166,15 @@ Packet addRunePower(uint runes)
     return Packet(Opcode.SMSG_ADD_RUNE_POWER, w.data.dup);
 }
 
+/// 3.3.5a's `SMSG_CONVERT_RUNE`: rune `rune` (0-5) is now of `type` (3: death; `CGRuneInfo::ConvertRune`).
+Packet convertRune(ubyte rune, ubyte type)
+{
+    ByteWriter w;
+    w.put(rune);
+    w.put(type);
+    return Packet(Opcode.SMSG_CONVERT_RUNE, w.data.dup);
+}
+
 /// `SMSG_SPELL_GO`: who was hit, who missed (and how), and the targets.
 Packet spellGoPacket(ulong caster, uint spell, const(TargetResult)[] results, const ref SpellTargets targets,
     ulong castItem = 0, ubyte castCount = 0, SpellAmmo ammo = SpellAmmo.init, SpellRunes runes = SpellRunes.init)

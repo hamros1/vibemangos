@@ -512,7 +512,7 @@ enum AuraType : uint
     n246 = 246,
     mirrorImage = 247,
     modCombatResultChance = 248,
-    n249 = 249,
+    convertRune = 249, // SPELL_AURA_CONVERT_RUNE (3.3.5a's: Blood Tap)
     modIncreaseHealth2 = 250,
     modEnemyDodge = 251,
     n252 = 252,

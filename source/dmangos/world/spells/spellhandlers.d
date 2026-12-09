@@ -1980,7 +1980,7 @@ package(dmangos.world):
         MonoTime now;
         int paid; // the power it cost: most of it back for each target it missed (`DISCOUNT_POWER_ON_MISS`)
         bool cooldownStarted;
-        SpellRunes runesShown; // 3.3.5a: the runes it spent, for the spell go
+        SpellRunes runesShown; // ditto: the runes it spent, for the spell go
         // An object-only spell whose placement is saved first (`commitWildObjectCast`) pays once it is saved: a
         // failed save leaves its cooldown, power, reagents and item untouched.
         bool wildObjectOnly;
@@ -2116,9 +2116,6 @@ package(dmangos.world):
                     if (spell.casting.powerType == Power.mana)
                         me.state.manaSpent(); // the five-second rule
                 }
-                static if (isWotlk) // a Death Knight's rune spell: its runes, and the runic power it gives
-                    if (spell.casting.runeCostId)
-                        runesShown = payRuneCost(me.state, env.clientData.spellRuneCosts.lookup(spell.casting.runeCostId));
                 foreach (i, reagent; spell.reagents)
                     if (reagent > 0 && spell.casting.reagentCount[i])
                         me.state.inventory.destroyCount(reagent, spell.casting.reagentCount[i]);
@@ -2470,6 +2467,9 @@ package(dmangos.world):
         with (s)
         {
             enum uint notAnAction = 0x10000000; // SPELL_ATTR_EX2_NOT_AN_ACTION
+            static if (isWotlk) // a Death Knight's runes, once the hit is known (`dmangos.world.character.runes`)
+                if (!c.triggered && !wildObjectOnly && c.castItemEntry == 0 && spell.casting.runeCostId)
+                    runesShown = payRuneCost(me.state, env.clientData, spell.casting.runeCostId, results, c.targets.unit);
             if (!c.triggered)
             {
                 if (!(spell.attributesEx2 & notAnAction))

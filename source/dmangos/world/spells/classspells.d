@@ -45,6 +45,7 @@ import dmangos.world.spells : SpellInfo;
 import dmangos.world.spells.spellgroups : groupReplaces;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
 import dmangos.clientversion : isWotlk;
+import dmangos.world.character.runes : convertRunesByAura;
 import dmangos.world.cluster.replication : Replica;
 
 /// `SpellFamilyName`.
@@ -1543,6 +1544,7 @@ final class ClassRules
         if (apply)
             foreach (other; replacedBy(me.state.auras, aura))
                 me.auras.removeAura(other);
+        convertRunesByAura(me, aura, apply); // 3.3.5a: Blood Tap's death rune
         // 2.4.3's Second Wind: "Whenever you are struck by a Stun or Immobilize effect you will generate ... rage and
         // ...% of your total health" (its tooltip): its rank's 29841 or 29842, at another's stun or root.
         static if (isTbc)

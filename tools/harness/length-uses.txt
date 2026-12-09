@@ -34,7 +34,7 @@ world/spells/auraapplication.d applyAura 133
 world/spells/aurahandlers.d auraEffects 191
 world/spells/aurahandlers.d selfTick 124
 world/spells/checks.d checkCast 127
-world/spells/classspells.d (module) 2774
+world/spells/classspells.d (module) 2776
 world/spells/effects.d applyEffect 577
 world/spells/remotespells.d applyAreaDamage 296
 world/spells/remotespells.d creatureSwingArrived 136
