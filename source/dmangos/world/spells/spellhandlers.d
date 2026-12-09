@@ -2619,7 +2619,7 @@ package(dmangos.world):
             foreach (creature; reflectedByCreatures)
                 if (creature.alive && creature.ai !is null)
                     creature.ai.reflectBack(spell, me.state.guid);
-            reflectedByPlayers(spell, results);
+            resultsRolled(spell, results);
         }
     }
 

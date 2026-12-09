@@ -44,7 +44,20 @@ enum CriteriaType : uint
     useItem = 41,              /// an item used, its entry
     lootItem = 42,             /// an item looted, its entry; counted by the stack
     doEmote = 54,              /// a text emote, its id (`/hug`)
-    useGameObject = 68,        /// an object used, its entry          /// "Explore Dun Morogh": a WorldMapOverlay.dbc piece, one of its areas explored
+    useGameObject = 68,        /// an object used, its entry
+    beSpellTarget = 28,        /// a spell landed on the player, its id (TrinityCore's `BE_SPELL_TARGET`)
+    gainAura = 69,             /// an aura the player gained, its spell's id
+    fishInGameObject = 72,     /// a fishing pool fished, its entry
+    castSpell2 = 110,          /// a spell of the player's landed on a target, its id (one count a target)
+    // (Of the PvP types, those none of whose criteria has a TrinityCore `achievement_criteria_data` condition: won
+    // battlegrounds (1), killing blows (56), honorable kills (35), rated wins (37) and duels won (76) have some, not
+    // evaluated yet, and stay uncounted.)
+    completeBattleground = 15, /// a battleground (or arena) fought to its end, its map
+    winArena = 32,             /// a rated arena match won, its map
+    honorableKillAtArea = 31,  /// an honorable kill in an area, its id
+    honorableKillClass = 52,   /// ditto of a class, its id
+    honorableKillRace = 53,    /// ditto of a race, its id
+    loseDuel = 77,             /// a duel lost
 }
 
 /// Whether criteria of `type` count as things happen (a kill, an item used), not from the player's state at a scan.
@@ -53,7 +66,9 @@ bool countedAsTheyHappen(uint type) pure nothrow @nogc @safe
     with (CriteriaType)
         switch (type)
         {
-        case killCreature, castSpell, useItem, lootItem, doEmote, useGameObject:
+        case killCreature, castSpell, useItem, lootItem, doEmote, useGameObject, beSpellTarget, gainAura,
+                fishInGameObject, castSpell2, completeBattleground, winArena, honorableKillAtArea, honorableKillClass,
+                honorableKillRace, loseDuel:
             return true;
         default:
             return false;
@@ -386,7 +401,10 @@ final class Achievements
         final switch (cast(CriteriaType) c.type)
         {
         case CriteriaType.killCreature, CriteriaType.castSpell, CriteriaType.useItem, CriteriaType.lootItem,
-                CriteriaType.doEmote, CriteriaType.useGameObject:
+                CriteriaType.doEmote, CriteriaType.useGameObject, CriteriaType.beSpellTarget, CriteriaType.gainAura,
+                CriteriaType.fishInGameObject, CriteriaType.castSpell2, CriteriaType.completeBattleground,
+                CriteriaType.winArena, CriteriaType.honorableKillAtArea, CriteriaType.honorableKillClass,
+                CriteriaType.honorableKillRace, CriteriaType.loseDuel:
             return 0; // (counted as they happen)
         case CriteriaType.reachLevel:
             return player.level;

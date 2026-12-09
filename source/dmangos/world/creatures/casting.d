@@ -103,6 +103,7 @@ mixin template CreatureCasting()
     import dmangos.protocol.spell : healLog, spellMissLog, nonMeleeDamageLog, spellGoPacket, spellStartPacket;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.spells.spawning : groundedAt, ownersParty, totemRadius;
+    import dmangos.world.spells.effects : countLanded, rollHit;
     import dmangos.world.combat.unit : combatRelations;
     import dmangos.world.objects.updatefields;
     import dmangos.world.creatures.npcdata : BroadcastText;
@@ -1604,13 +1605,10 @@ mixin template CreatureCasting()
                         else
                         {
                             // As a player's spell is rolled (dmangos.world.spells.casting.rollSpellHit), whoever the target.
-                            import dmangos.world.spells.casting : rollSpellHit;
-
                             // A cast that ignores the roll (`alwaysHits`: `TRIGGERED_IGNORE_HIT_CALCULATION`) hits, as a
                             // player's does.
                             auto caster = spellCaster();
-                            miss = custom.alwaysHits ? SpellMissInfo.none
-                                : imported!"dmangos.world.spells.effects".rollHit(caster, spell, other);
+                            miss = custom.alwaysHits ? SpellMissInfo.none : rollHit(caster, spell, other);
                             // A player's ward may send it back (Fire Ward, Frost Ward); a whole resist is the player's
                             // to proc on (Magic Absorption).
                             if (other.kind == imported!"dmangos.world.combat.unit".UnitKind.player)
@@ -1629,6 +1627,7 @@ mixin template CreatureCasting()
             }
             foreach (other; reflectedBy)
                 other.session.classRules.reflectBack(spell, me.guid);
+            countLanded(world_, spell, results, null);
             foreach (other; resistedBy)
                 other.session.classRules.spellResistedBy(spell, world_.unit(me.guid));
         }

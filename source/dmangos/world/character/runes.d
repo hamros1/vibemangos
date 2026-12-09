@@ -52,7 +52,10 @@ SpellRunes payRuneCost(C, D, R)(C me, D clientData, uint costId, const R[] resul
     return shown;
 }
 
-/// Aura 249 of `aura` on or off player `me`: its runes made death runes, or turned back, and the client told (3.3.5a).
+/**
+ * `aura` on or off player `me` (3.3.5a): aura 249's runes made death runes, or turned back, and the client told; a
+ * presence's or a rune refresh aura's changes (`presenceChanged`, `refreshRates`).
+ */
 void convertRunesByAura(C, A)(C me, A aura, bool apply)
 {
     import dmangos.clientversion : isWotlk;
@@ -67,7 +70,71 @@ void convertRunesByAura(C, A)(C me, A aura, bool apply)
                     cast(ubyte) aura.spell.casting.miscValueB[i], aura.amount[i] > 0 ? aura.amount[i] : 1));
         if (!apply) // (Blood Tap's, a talent's)
             tellConverted(me, me.state.runes.revert(aura.spell.id));
+        presenceChanged(me, aura.spell.id);
+        foreach (i; 0 .. 3)
+            if (aura.effects & (1 << i) && aura.type(i) == AuraType.modPowerRegenPercent && aura.misc(i) == runePower)
+                return refreshRates(me);
     }
+}
+
+private enum uint runePower = 5; // (`POWER_RUNE`)
+
+/**
+ * Each rune type's refresh (`Runes.refreshOf`) by the player's auras 110 of rune power, the type their second misc
+ * value, each `amount`% shorter (TrinityCore 3.3.5's `GetRuneTypeBaseCooldown`: Improved Unholy Presence's "your
+ * runes finish their cooldowns $s2% faster"), and the client's refresh rates (`PLAYER_RUNE_REGEN_1`) with them.
+ */
+void refreshRates(C)(C me)
+{
+    import dmangos.world.spells.ids : AuraType;
+
+    float[3] factor = 1;
+    foreach (aura; me.state.auras.list)
+        foreach (i; 0 .. 3)
+            if (aura.effects & (1 << i) && aura.type(i) == AuraType.modPowerRegenPercent && aura.misc(i) == runePower)
+                if (aura.spell.casting.miscValueB[i] < 3)
+                    factor[aura.spell.casting.miscValueB[i]] *= 1 - aura.amount[i] / 100.0f;
+    foreach (t; 0 .. 3)
+    {
+        me.state.runes.refreshOf[t] = cast(uint)(Runes.refreshMs * (factor[t] > 0 ? factor[t] : 0.01f));
+        me.state.values.setRuneRefreshRate(t, 1000.0f / me.state.runes.refreshOf[t]);
+    }
+}
+
+/**
+ * A presence or Improved Unholy Presence (`spell`) on or off: Unholy Presence's movement speed (49772: "movement speed
+ * by $49772s1%", its tooltip) while in it, or with the talent in Blood or Frost Presence at its first value ("you
+ * retain $s1% increased movement speed from Unholy Presence"); and in Unholy Presence, the talent's faster runes
+ * (63622, each rune type's at its second value: "your runes finish their cooldowns $s2% faster in Unholy Presence").
+ * The two are cast anew, as the presence is now.
+ */
+void presenceChanged(C)(C me, uint spell)
+{
+    import std.algorithm.comparison : among;
+    import dmangos.world.spells.casting : effectValue;
+    import dmangos.world.spells.classspells : CustomValues;
+
+    enum uint bloodPresence = 48266, frostPresence = 48263, unholyPresence = 48265, unholySpeed = 49772,
+        fasterRunes = 63622, talentRank1 = 50391, talentRank2 = 50392;
+    if (!spell.among(bloodPresence, frostPresence, unholyPresence, talentRank1, talentRank2))
+        return;
+    foreach (aura; me.state.auras.list.dup)
+        if (aura.spell.id == unholySpeed || aura.spell.id == fasterRunes)
+            me.auras.removeAura(aura);
+    auto talent = me.state.auras.find(talentRank2);
+    talent = talent is null ? me.state.auras.find(talentRank1) : talent;
+    const guid = me.state.guid;
+    if (me.state.auras.find(unholyPresence) !is null)
+    {
+        me.classRules.castCustom(unholySpeed, guid);
+        if (talent !is null)
+        {
+            const faster = effectValue(*talent.spell, 1, me.state.level, 0);
+            me.classRules.castCustom(fasterRunes, guid, CustomValues([faster, faster, faster], 0b111));
+        }
+    }
+    else if (talent !is null && (me.state.auras.find(bloodPresence) || me.state.auras.find(frostPresence)))
+        me.classRules.castCustom(unholySpeed, guid, CustomValues.first(effectValue(*talent.spell, 0, me.state.level, 0)));
 }
 
 /// The client told of the runes of `mask` (a bit each) whose type changed (`SMSG_CONVERT_RUNE` each).
@@ -117,6 +184,9 @@ struct Runes
     enum uint missedMs = 1500;           /// a missed spell's runes' (`RUNE_MISS_COOLDOWN`)
     enum ubyte blood = 0, unholy = 1, frost = 2, death = 3; /// the types (`RuneType`)
 
+    /// Each base type's refresh, shorter by aura 110's rune part (`refreshRates`: Improved Unholy Presence).
+    uint[3] refreshOf = [refreshMs, refreshMs, refreshMs];
+
     ubyte[count] type = [blood, blood, unholy, unholy, frost, frost]; ///
     ubyte[count] base = [blood, blood, unholy, unholy, frost, frost]; /// each one's own type
     uint[count] leftMs;                  /// 0: ready
@@ -136,7 +206,8 @@ struct Runes
     /// How far rune `i`'s refresh is, out of 255 (the packets' byte: 255 ready).
     ubyte progress(size_t i) const
     {
-        return cast(ubyte)((refreshMs - (leftMs[i] > refreshMs ? refreshMs : leftMs[i])) * 255 / refreshMs);
+        const full = refreshOf[base[i]];
+        return cast(ubyte)((full - (leftMs[i] > full ? full : leftMs[i])) * 255 / full);
     }
 
     /// Whether a cost of blood, unholy and frost runes can be paid.
@@ -157,7 +228,6 @@ struct Runes
     ubyte pay(const uint[3] cost, out ubyte before, out ubyte after, bool missed = false)
     {
         ubyte reverted;
-        const spentMs = missed ? missedMs : refreshMs;
         before = readyMask();
         uint short_;
         foreach (t; 0 .. 3)
@@ -166,7 +236,7 @@ struct Runes
             foreach (i; 0 .. count)
                 if (need && type[i] == t && leftMs[i] == 0)
                 {
-                    leftMs[i] = spentMs;
+                    leftMs[i] = missed ? missedMs : refreshOf[base[i]];
                     --need;
                 }
             short_ += need;
@@ -174,7 +244,7 @@ struct Runes
         foreach (i; 0 .. count)
             if (short_ && type[i] == death && leftMs[i] == 0)
             {
-                leftMs[i] = spentMs;
+                leftMs[i] = missed ? missedMs : refreshOf[base[i]];
                 --short_;
                 if (revertMs[i] && !missed)
                     reverted |= turnBack(cast(ubyte) i);

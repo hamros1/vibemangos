@@ -29,7 +29,7 @@ world/core/map.d 3
 world/core/mapworld.d 1
 world/core/writebehind.d 4
 world/creatures/ai.d 3
-world/creatures/casting.d 35
+world/creatures/casting.d 34
 world/creatures/creature.d 6
 world/creatures/dbscripts.d 8
 world/creatures/motion.d 1
@@ -80,11 +80,12 @@ world/spells/auraapplication.d 4
 world/spells/aurahandlers.d 5
 world/spells/auras.d 2
 world/spells/caster.d 1
+world/spells/castmath.d 1
 world/spells/channel.d 1
 world/spells/classspells.d 3
 world/spells/crowdcontrol.d 1
 world/spells/damage.d 5
-world/spells/effects.d 2
+world/spells/effects.d 1
 world/spells/fishing.d 2
 world/spells/persistentareas.d 1
 world/spells/remotespells.d 9

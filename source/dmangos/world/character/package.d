@@ -796,11 +796,17 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
             battlefield.spiritHealedHere();
     }
 
-    /// Its battleground ended: alive again, its marks (`markSpell`). See `Battleground.end`.
-    void battlegroundEnded(uint markSpell)
+    /**
+     * Its battleground (or arena) on `map` ended: alive again, its marks (`markSpell`); on 3.3.5a, its
+     * achievements' (TrinityCore's `COMPLETE_BATTLEGROUND`, by the map, arenas too). See `Battleground.end`.
+     */
+    void battlegroundEnded(uint markSpell, uint map)
     {
-        if (state !is null)
-            battlefield.battlegroundEndedHere(markSpell);
+        if (state is null)
+            return;
+        battlefield.battlegroundEndedHere(markSpell);
+        static if (isWotlk)
+            state.countAchievement(CriteriaType.completeBattleground, map);
     }
 
     /// Bonus honor from its battleground; whether it counted.

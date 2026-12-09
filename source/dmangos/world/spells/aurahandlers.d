@@ -26,6 +26,7 @@ import dmangos.protocol.movement : MoveOrder;
 import dmangos.protocol.packet : Packet;
 import dmangos.protocol.spell : extraAuraInfo, spellModifier, updateAuraDuration;
 import dmangos.protocol.worldstate : phaseShiftChange;
+import dmangos.world.character.achievements : CriteriaType;
 import dmangos.world.character.quests : AreaSpell;
 import dmangos.world.combat : resilienceReduced;
 import dmangos.world.combat.unit : SwingRetaliationReply, UnitKind;
@@ -565,7 +566,11 @@ package(dmangos.world):
         if (applied is null)
             return false;
         if (isNew)
+        {
             auraEffects(applied, apply: true);
+            static if (isWotlk) // ("gain an aura": TrinityCore's `GAIN_AURA`, as it is applied)
+                me.state.countAchievement(CriteriaType.gainAura, applied.spell.id);
+        }
         else if (changesStats(applied)) // one more stack (Blessing of the Claw's health): the stats of its amounts again
             me.state.refreshEquipmentStats(env.worldData);
         checkpointEncounterAura(applied);

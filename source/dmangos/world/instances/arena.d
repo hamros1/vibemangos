@@ -19,6 +19,7 @@ import core.time : Duration, MonoTime;
 import dmangos.world.instances.battleground : Battleground, BattlegroundRules, Side, Winner;
 import dmangos.world.instances.bgqueue : BattlegroundQueue, BattlegroundStatus;
 import dmangos.protocol.battleground : ArenaScoreHeader;
+import dmangos.clientversion : isWotlk;
 
 /// `Arena Preparation`: until the doors open.
 enum uint spellArenaPreparation = 32727;
@@ -130,6 +131,16 @@ final class ArenaRules : BattlegroundRules
         foreach (Side side; [Side.alliance, Side.horde])
             copy.publishArenaResult(side, side == w, changes[side], match.ratings[side == w ? l : w],
                 participants(copy, side));
+        static if (isWotlk) // the winners' achievements: TrinityCore's `WIN_ARENA`, by the arena's map
+        {
+            import dmangos.world.character : Character;
+            import dmangos.world.character.achievements : CriteriaType;
+
+            foreach (guid, ref m; copy.members)
+                if (m.team == w)
+                    if (auto who = cast(Character) copy.participant(guid))
+                        who.state.countAchievement(CriteriaType.winArena, copy.mapId);
+        }
     }
 
     /// The players of `side` who fought: those still in it, and those who left it.

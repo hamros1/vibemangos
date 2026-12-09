@@ -14,7 +14,8 @@ import std.typecons : Flag, No, Yes;
 import dmangos.world.spells.caster : Caster;
 import dmangos.world.combat : MeleeDamage;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.spells.casting : SpellTargets;
+import dmangos.world.spells.casting : SpellMissInfo, SpellTargets, TargetResult;
+import dmangos.world.core.map : Map;
 import dmangos.world.spells.ids;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
@@ -90,9 +91,9 @@ private enum SpellEffect[] notDoneByAny = [SpellEffect.portalTeleport, SpellEffe
  * a buff) never missed; the caster's hit (`MOD_SPELL_HIT_CHANCE`, its modifiers) and the target's resistance as the
  * caster's spells meet it count.
  */
-imported!"dmangos.world.spells.casting".SpellMissInfo rollHit(ref Caster caster, const(SpellInfo)* spell, UnitRef target)
+SpellMissInfo rollHit(ref Caster caster, const(SpellInfo)* spell, UnitRef target)
 {
-    import dmangos.world.spells.casting : rollSpellHit, SpellMissInfo;
+    import dmangos.world.spells.casting : rollSpellHit;
 
     if (!target || !target.alive || !caster.hostileTo(target))
         return SpellMissInfo.none;
@@ -110,6 +111,27 @@ imported!"dmangos.world.spells.casting".SpellMissInfo rollHit(ref Caster caster,
                     if ((aura.effects & (1 << k)) && aura.type(k) == AuraType.ignoreCombatResult && aura.misc(k) == 2)
                         return SpellMissInfo.none;
     return miss;
+}
+
+/**
+ * 3.3.5a: `spell` (cast by `player`, or null: a creature) landed on the targets of `results` it did not miss: each
+ * counts for the caster's criteria of casting it at a target and a player's of being its target (TrinityCore's
+ * `CAST_SPELL2` and `BE_SPELL_TARGET`, as a spell hits a unit, the caster itself too).
+ */
+void countLanded(Map map, const(SpellInfo)* spell, const(TargetResult)[] results, Character player)
+{
+    import dmangos.world.character.achievements : CriteriaType;
+
+    static if (isWotlk)
+        foreach (r; results)
+            if (r.miss == SpellMissInfo.none)
+            {
+                if (player !is null)
+                    player.state.countAchievement(CriteriaType.castSpell2, spell.id);
+                if (auto other = map.unit(r.guid))
+                    if (other.kind == UnitKind.player)
+                        other.session.state.countAchievement(CriteriaType.beSpellTarget, spell.id);
+            }
 }
 
 /// What a creature's cast does of what a player's does (the rest of the effects a player's does are its own yet).

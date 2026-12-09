@@ -378,6 +378,13 @@ struct UpdateValues
             set!PLAYER_RUNE_REGEN_1(type, perSecond);
     }
 
+    /// ditto, of rune type `type`.
+    static if (isWotlk)
+    void setRuneRefreshRate(size_t type, float perSecond)
+    {
+        set!PLAYER_RUNE_REGEN_1(type, perSecond);
+    }
+
     /// Whether a player explored the area of explore flag `flag` (`PLAYER_EXPLORED_ZONES_1`'s bit; false past them).
     bool explored(uint flag) const
     {

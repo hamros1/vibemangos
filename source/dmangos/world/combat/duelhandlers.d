@@ -14,6 +14,8 @@ import std.typecons : Flag, No, Yes;
 import dmangos.protocol.chat : ServerEmote;
 import dmangos.protocol.duel : duelComplete, duelCountdown, duelInBounds, duelOutOfBounds, duelRequested, duelWinner;
 import dmangos.protocol.packet : packet;
+import dmangos.clientversion : isWotlk;
+import dmangos.world.character.achievements : CriteriaType;
 
 /// How a duel ended.
 enum DuelEnd : ubyte
@@ -272,6 +274,9 @@ package(dmangos.world):
                 me.state.name), Yes.includeSelf);
             info!"%s: '%s' %s a duel with '%s'"(me.remoteAddress, me.state.name, how == DuelEnd.won ? "lost" : "fled",
                 other.me.state.name);
+            static if (isWotlk) // achievements: TrinityCore's `LOSE_DUEL`, a duel lost (not fled)
+                if (how == DuelEnd.won)
+                    me.state.countAchievement(CriteriaType.loseDuel, 0);
         }
         if (me.map.findObject(duel.arbiter) !is null)
             me.map.removeObject(duel.arbiter);

@@ -8,7 +8,9 @@ import dmangos.bytes; // the readers and writers of the bobber's hand-off state
 import std.typecons : No, Yes;
 import dmangos.protocol.gameobject : fishEscaped, fishNotHooked;
 import dmangos.world.character : Character;
+import dmangos.world.character.achievements : CriteriaType;
 import dmangos.world.character.loot : LootItem;
+import dmangos.clientversion : isWotlk;
 import dmangos.world.core.idsource : IdSource;
 import dmangos.world.core.worldenvironment : WorldEnvironment;
 import dmangos.world.objects.gameobject : GameObject, GameObjectType;
@@ -232,6 +234,8 @@ final class Fishing
                 removeBobber();
             };
             hole.loot = fromHole;
+            static if (isWotlk) // ("Fish in a pool": TrinityCore's `FISH_IN_GAMEOBJECT`, as the pool's loot opens)
+                me.state.countAchievement(CriteriaType.fishInGameObject, hole.template_.entry);
             bobberLooted = true;
             spells.channel.end(No.cancelled);
             fromHole.showContentTo(me);

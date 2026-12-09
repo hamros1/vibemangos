@@ -109,6 +109,7 @@ struct HonorVictim
     byte visualRank;
     bool honorless;
     Position position;
+    ubyte classId; /// (0: not known, a kill told by another node)
 }
 
 /// 2.4.3: the bit of the title (`CharTitles.dbc`) that internal rank `highestRank` gives: Private to Grand Marshal
@@ -676,7 +677,7 @@ final class Honor
             || me.state.auras.has(AuraType.noPvpCredit)
             || (isTbc && me.state.auras.find(resurrectionSickness) !is null);
         return HonorVictim(me.state.guid, me.state.level, me.state.race, honorRank.rank, honorRank.visualRank,
-            noCredit, me.state.position);
+            noCredit, me.state.position, me.state.classId);
     }
 
     private void rewardForPlayer(const HonorVictim victim, uint groupSize)
@@ -692,6 +693,15 @@ final class Honor
             const points = honorableKillPoints(me.state.level, victim.level, victim.visualRank,
                 killsTodayOf(cast(uint) victim.guid), groupSize);
         addPoints(points, HonorType.honorable, 4, cast(uint) victim.guid, victim.guid, victim.rank);
+        static if (isWotlk) // achievements: TrinityCore's `HK_CLASS`, `HK_RACE`, `HONORABLE_KILL_AT_AREA`
+        {
+            import dmangos.world.character.achievements : CriteriaType;
+
+            if (victim.classId)
+                me.state.countAchievement(CriteriaType.honorableKillClass, victim.classId);
+            me.state.countAchievement(CriteriaType.honorableKillRace, victim.race);
+            me.state.countAchievement(CriteriaType.honorableKillAtArea, me.state.area);
+        }
     }
 
     /**

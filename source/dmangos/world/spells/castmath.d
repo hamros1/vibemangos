@@ -224,13 +224,18 @@ mixin template CastMath()
         return miss;
     }
 
-    /// The enemy players that reflected `spell` (`playerReflect`) cast it back at this player.
-    private void reflectedByPlayers(const(SpellInfo)* spell, const(TargetResult)[] results)
+    /**
+     * `spell`'s targets were rolled (`results`): the enemy players that reflected it (`playerReflect`) cast it back
+     * at this player; on 3.3.5a, each target it landed on counts for this player's criteria of casting it, and a
+     * player's of being its target (TrinityCore's `CAST_SPELL2` and `BE_SPELL_TARGET`, as a spell hits a unit).
+     */
+    private void resultsRolled(const(SpellInfo)* spell, const(TargetResult)[] results)
     {
         foreach (r; results)
             if (r.miss == SpellMissInfo.reflect)
                 if (auto other = enemyPlayer(r.guid))
                     other.classRules.reflectBack(spell, me.state.guid);
+        imported!"dmangos.world.spells.effects".countLanded(me.map, spell, results, me);
     }
 
     /**
