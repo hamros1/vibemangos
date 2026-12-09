@@ -74,12 +74,13 @@ world/spells/auras.d 9
 world/spells/autorepeat.d 2
 world/spells/channel.d 4
 world/spells/checks.d 6
-world/spells/classspells.d 10
+world/spells/classspells.d 9
 world/spells/combopoints.d 1
 world/spells/crowdcontrol.d 4
 world/spells/effecthandlers.d 8
 world/spells/effects.d 2
 world/spells/fishing.d 3
+world/spells/formpassives.d 1
 world/spells/persistentareas.d 1
 world/spells/power.d 2
 world/spells/remotespells.d 9

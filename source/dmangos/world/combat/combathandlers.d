@@ -442,7 +442,7 @@ package(dmangos.world):
         import dmangos.world.spells.procs : ProcHit, procExOfSwing;
 
         const hit = ProcHit(null, procExOfSwing(d.outcome), d.damage, cast(ubyte) hand);
-        me.auras.procAuras(ProcFlag.dealMeleeSwing, victim, hit);
+        me.auras.procAuras(ProcFlag.dealMeleeSwing | (hand == AttackType.offHand ? ProcFlag.dealOffHandHit : 0), victim, hit);
         if (victim.alive)
             me.classRules.victimAuraProcs(victim, ProcFlag.dealMeleeSwing, hit);
     }

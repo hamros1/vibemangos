@@ -1851,6 +1851,7 @@ interface SpellHost
     ActionResult hostSetPower(EntityRef who, ubyte power, int value);
     float hostDamageMultiplier(ubyte effect);
     uint hostResetCooldowns(EntityRef who, uint family, uint schoolMask, uint except);
+    uint hostResetCooldownsOf(EntityRef who, uint family, ulong familyMask, uint except);
     int hostEffectValue(ubyte effect);
     int hostAffectingAuraTotal(EntityRef who, ubyte auraType);
     int hostSpellPower(EntityRef who);
@@ -2059,6 +2060,12 @@ struct SpellContext
     uint resetCooldowns(EntityRef who, uint family, uint schoolMask = 0, uint except = 0)
     {
         return host.hostResetCooldowns(who, family, schoolMask, except);
+    }
+
+    /// As `resetCooldowns`, of the spells of `family` with a flag of `familyMask` (`SpellFamilyFlags`) only.
+    uint resetCooldownsOf(EntityRef who, uint family, ulong familyMask, uint except = 0)
+    {
+        return host.hostResetCooldownsOf(who, family, familyMask, except);
     }
 
     /// An amount of the spell's effect `effect`, rolled at its caster's level (`CalculateSpellEffectValue`).

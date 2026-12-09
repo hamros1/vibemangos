@@ -648,23 +648,35 @@ final class ClassRules
      */
     package int schoolDamage(const(SpellInfo)* spell, size_t i, ulong targetGuid, int damage)
     {
-        damage = schoolDamageByRule(spell, i, targetGuid, damage);
+        return schoolDamageByRule(spell, i, targetGuid, damage);
+    }
+
+    /**
+     * The class rules' factor on a school damage effect's whole damage, its spell power in: Ice Lance's "triple
+     * damage against Frozen targets", Molten Fury's "damage of all spells ... by $s1%" (their tooltips).
+     */
+    package float schoolDamageFactor(const(SpellInfo)* spell, ulong targetGuid)
+    {
+        float factor = 1;
         static if (isTbc)
         {
-            // Molten Fury (override scripts 4919, 4920): "Increases damage of all spells against targets with less
-            // than 20% health by $s1%" (its tooltip; 3.3.5a's: 35%)
+            auto target = me.map.unit(targetGuid);
+            if (!target)
+                return factor;
+            enum uint iceLanceIcon = 186; // (its family flag 0x20000 is Fire Blast's too)
+            if (ofFamily(spell, SpellFamily.mage, 0x20000) && spell.casting.spellIconId == iceLanceIcon
+                    && frozenForSpellCrit(target))
+                factor *= 3;
+            // Molten Fury (override scripts 4919, 4920): below 20% health (3.3.5a's: 35%)
             enum uint moltenFuryBelow = isWotlk ? 35 : 20;
-            foreach (aura; me.state.auras.list)
-                foreach (k; 0 .. 3)
-                    if ((aura.effects & (1 << k)) && aura.type(k) == AuraType.overrideClassScripts
-                            && (aura.misc(k) == 4919 || aura.misc(k) == 4920))
-                    {
-                        auto target = me.map.unit(targetGuid);
-                        if (target && target.alive && target.healthPercent < moltenFuryBelow)
-                            damage += damage * aura.amount[k] / 100;
-                    }
+            if (target.alive && target.healthPercent < moltenFuryBelow)
+                foreach (aura; me.state.auras.list)
+                    foreach (k; 0 .. 3)
+                        if ((aura.effects & (1 << k)) && aura.type(k) == AuraType.overrideClassScripts
+                                && (aura.misc(k) == 4919 || aura.misc(k) == 4920))
+                            factor *= 1 + aura.amount[k] / 100.0f;
         }
-        return damage;
+        return factor;
     }
 
     private int schoolDamageByRule(const(SpellInfo)* spell, size_t i, ulong targetGuid, int damage)
@@ -674,6 +686,10 @@ final class ClassRules
         // Bloodthirst
         // (2.4.3 gave Bloodthirst 0x40000000000 and Shield Slam 0x20000000000; 0x2000000 is Mortal Strike's there)
         if (ofFamily(spell, SpellFamily.warrior, isTbc ? 0x40000000000 : 0x2000000) && spell.casting.spellIconId == 38)
+            return damage * me.state.stats.attackPower / 100;
+        // Victory Rush: "${$AP*$m1/100} damage" (2.4.3's tooltip)
+        enum uint victoryRush = 34_428;
+        if (spell.id == victoryRush)
             return damage * me.state.stats.attackPower / 100;
         // Shield Slam (the same family flag): its damage and the shield's block value.
         if (ofFamily(spell, SpellFamily.warrior, isTbc ? 0x20000000000 : 0x2000000) && spell.casting.spellIconId == 413)
@@ -705,16 +721,11 @@ final class ClassRules
                 return steadyShot(spell, targetGuid, damage);
             if (!isWotlk && ofFamily(spell, SpellFamily.rogue, 0x800000000) && i == 0)
                 return envenom(targetGuid, damage);
-            // Ice Lance: "triple damage against Frozen targets" (its tooltip)
             // Incinerate: "an additional $/4;s1 Fire damage if the target is affected by an Immolate spell" (its
             // tooltip: anyone's Immolate)
             if (ofFamily(spell, SpellFamily.warlock, 0x4000000000) && i == 0
                     && familyAuraOn(me.map.unit(targetGuid), SpellFamily.warlock, 0x4, AuraType.periodicDamage) !is null)
                 return damage + damage / 4;
-            enum uint iceLanceIcon = 186; // (its family flag 0x20000 is Fire Blast's too)
-            if (ofFamily(spell, SpellFamily.mage, 0x20000) && spell.casting.spellIconId == iceLanceIcon)
-                if (unitHoldsAuraState(me.map.unit(targetGuid), AuraState.frozen))
-                    return damage * 3;
         }
         // Conflagrate
         if (ofFamily(spell, SpellFamily.warlock, 0x200))
@@ -984,7 +995,7 @@ final class ClassRules
             if (spell.id == coldSnap)
             {
                 // Every frost spell of the mage's with a cooldown is ready at once.
-                resetCooldowns(SpellFamily.mage, 1 << 4, 0);
+                resetCooldowns(SpellFamily.mage, 1 << 4, spell.id); // (not its own)
                 return true;
             }
             return false;
@@ -1191,86 +1202,12 @@ final class ClassRules
     // Druid: forms
     // -----------------------------------------------------------------------
 
-    /// A passive a class rule gives in some forms: its spell, whether it is had, its amounts, its forms (0: its `Stances`).
-    static struct FormPassive
+    /// The passives the class rules give in forms (`dmangos.world.spells.formpassives`).
+    package(dmangos.world) auto formPassives()
     {
-        uint spell;
-        bool known;
-        int[3] values;
-        uint forms;
-    }
+        import dmangos.world.spells.formpassives : formPassivesOf;
 
-    /**
-     * The passives a druid's talents give in its forms (their own spells are dummies), Moonkin Form's party aura and
-     * Bear Form's threat: Leader of the Pack's party aura
-     * (17007: 24932, 3% crit), Predatory Strikes' attack power (16972, 16974, 16975: 24868, by 50, 100, 150% of the
-     * druid's level; the tooltip: "Increases your melee attack power in Cat, Bear and Dire Bear Forms by 150% of your
-     * level").
-     */
-    package(dmangos.world) FormPassive[] formPassives()
-    {
-        if (me.state.classId != PlayerClass.druid)
-            return null;
-        enum uint leaderOfThePack = 17007, packAura = 24932, predatoryStrikesAttackPower = 24868, bearThreat = 21178;
-        enum uint bearForms = 1u << (5 - 1) | 1u << (8 - 1);
-        static immutable uint[] predatoryStrikes = [16972, 16974, 16975];
-        FormPassive[] passives;
-        if (const pack = env.worldData.spells.spell(packAura))
-            passives ~= FormPassive(packAura, me.state.knowsSpell(leaderOfThePack), [pack.simpleValue(0), 0, 0]);
-        int share;
-        foreach (rank; predatoryStrikes)
-            if (me.state.knowsSpell(rank))
-                if (const talent = env.worldData.spells.spell(rank))
-                    share = talent.simpleValue(0);
-        passives ~= FormPassive(predatoryStrikesAttackPower, share != 0,
-            [cast(int)(me.state.level * share / 100), 0, 0]);
-        // Heart of the Wild's forms (its tooltip: "while in Bear or Dire Bear Form your Stamina is increased by 20% and
-        // while in Cat Form your Strength"): its effects of no amount, 24899 and 24900, by the talent's.
-        static immutable uint[] heartOfTheWild = [17003, 17004, 17005, 17006, 24894];
-        enum uint heartBear = 24899, heartCat = 24900;
-        int heart;
-        foreach (rank; heartOfTheWild)
-            if (me.state.knowsSpell(rank))
-                if (const talent = env.worldData.spells.spell(rank))
-                    heart = talent.simpleValue(isTbc ? 1 : 0); // (2.4.3's form bonus is its second effect)
-        passives ~= FormPassive(heartBear, heart != 0, [heart, 0, 0]);
-        passives ~= FormPassive(heartCat, heart != 0, [heart, 0, 0]);
-        // Travel Form's speed (5419, of no `Stances`): Travel Form's.
-        enum uint travelSpeed = 5419;
-        if (const travel = env.worldData.spells.spell(travelSpeed))
-            passives ~= FormPassive(travelSpeed, me.state.knowsSpell(travelSpeed), [travel.simpleValue(0), 0, 0], 1u << (3 - 1));
-        // 2.4.3: Flight Form's and Swift Flight Form's speeds and their pacify (33948 and 34764, 40121 and 40122, of no
-        // `Stances` and taught by nothing: the forms' tooltips give "$33948s2%", "$40121s2%"), in forms 29 and 27.
-        static if (isTbc)
-        {
-            static immutable uint[2][2] flightPassives = [[33948, 34764], [40121, 40122]];
-            static immutable uint[2] flightForms = [33943, 40120];
-            static immutable ubyte[2] flightFormIds = [29, 27];
-            foreach (k; 0 .. 2)
-                foreach (passive; flightPassives[k])
-                    if (const p = env.worldData.spells.spell(passive))
-                        passives ~= FormPassive(passive, me.state.knowsSpell(flightForms[k]),
-                            [p.simpleValue(0), p.simpleValue(1), p.simpleValue(2)], 1u << (flightFormIds[k] - 1));
-        }
-        // Tree of Life: "you increase healing received by $5420s1% of your total Spirit for all party members within 45
-        // yards" (its tooltip): its party aura 34123, of the spirit as the form is taken, in form 2.
-        static if (isTbc)
-        {
-            enum uint treeOfLife = 33891, treeAura = 34123, treeShare = 5420;
-            import dmangos.world.core.defines : Stat;
-            if (const tree = env.worldData.spells.spell(treeShare))
-                passives ~= FormPassive(treeAura, me.state.knowsSpell(treeOfLife), [cast(int)(me.state.values.get!UNIT_FIELD_STAT0(
-                    Stat.spirit) * tree.simpleValue(0) / 100), 0, 0], 1u << (2 - 1));
-        }
-        // Moonkin Aura (24907: the party's 3% spell crit), which a druid learns with its Balance skill, not passive.
-        enum uint moonkinAura = 24907;
-        if (const aura = env.worldData.spells.spell(moonkinAura))
-            passives ~= FormPassive(moonkinAura, me.state.knowsSpell(moonkinAura), [aura.simpleValue(0), 0, 0]);
-        // Bear Form (Passive2)'s 30% more threat, of no `Stances`: the bear forms' (Feral Instinct adds to it).
-        if (const threat = env.worldData.spells.spell(bearThreat))
-            passives ~= FormPassive(bearThreat, me.state.knowsSpell(bearThreat), [me.spells.effectMod(threat, 0, threat.simpleValue(0)),
-                0, 0], bearForms);
-        return passives;
+        return formPassivesOf(me, env);
     }
 
     /**
@@ -1306,7 +1243,7 @@ final class ClassRules
      * The player's cooldowns end on its spells of `family` that have one (and of a school in `schoolMask`, if
      * given), but `except` (`Player::RemoveSomeCooldown`): Cold Snap, Preparation. How many ended.
      */
-    private uint resetCooldowns(uint family, uint schoolMask, uint except)
+    private uint resetCooldowns(uint family, uint schoolMask, uint except, ulong familyMask = 0)
     {
         // The spells cooling down by their own time or their category's (Ice Block has only a category's).
         bool[uint] cooling;
@@ -1321,6 +1258,8 @@ final class ClassRules
             if (spell is null || id == except || spell.casting.spellFamilyName != family)
                 continue;
             if (schoolMask && !(schoolMask & (1u << spell.casting.school)))
+                continue;
+            if (familyMask && !(spell.casting.spellFamilyFlags & familyMask))
                 continue;
             if ((spell.recoveryTime == 0 && spell.categoryRecoveryTime == 0) || me.spells.cooldowns.ready(id))
                 continue;
@@ -1357,6 +1296,11 @@ final class ClassRules
                 castCustom(arcaneBlastStack, me.state.guid);
             if (hit.length)
                 lightningOverload(spell, hit[0]);
+            // Hemorrhage and Mangle (Cat): "Awards 1 combo point" (their tooltips), which no effect of theirs does
+            // (Mangle's names 34071, a Combo Point spell, nowhere)
+            static immutable uint[] awardingOne = [16511, 17347, 17348, 26864, 33876, 33982, 33983];
+            if (hit.length && awardingOne.canFind(spell.id))
+                me.spells.combo.add(hit[0], 1);
         }
         if (hit.length)
         {
@@ -1533,8 +1477,9 @@ final class ClassRules
     {
         // Shadow Trance (Nightfall's): "the casting time of your next Shadow Bolt"; its data gives it no charge to be
         // spent by it, as Presence of Mind's has.
-        enum uint shadowTrance = 17941;
-        if (apply && aura.spell.id == shadowTrance && aura.charges == 0)
+        // Backlash's (34936) likewise: "your next Shadow Bolt or Incinerate".
+        enum uint shadowTrance = 17941, backlash = 34_936;
+        if (apply && (aura.spell.id == shadowTrance || aura.spell.id == backlash) && aura.charges == 0)
             aura.charges = 1;
         if (!apply)
         {
@@ -1562,7 +1507,15 @@ final class ClassRules
             if (!apply && ofFamily(aura.spell, SpellFamily.rogue, 0x400000) && aura.has(AuraType.modStealth))
                 foreach (rank; [31221u, 31222, 31223])
                     if (auto subtlety = me.state.auras.find(rank))
+                    {
+                        // (31665 lasts until taken; 31666 is its six seconds' timer)
                         castCustom(31665, me.state.guid, CustomValues.first(subtlety.amount[0]));
+                        castCustom(31666, me.state.guid);
+                    }
+        static if (isTbc)
+            if (!apply && aura.spell.id == 31666)
+                if (auto bonus = me.state.auras.find(31665))
+                    me.auras.removeAura(bonus);
         // Victory Rush, while Victorious is on: "within 20 sec after you kill an enemy that yields experience or honor"
         enum uint victorious = 32216;
         if (aura.spell.id == victorious)
@@ -1706,7 +1659,9 @@ final class ClassRules
                 return value;
             const i = effectOfAura(shortest.spell, AuraType.periodicHeal);
             const period = shortest.spell.casting.amplitude[i];
-            const ticks = period ? duration(*shortest.spell, env.clientData, shortest.casterLevel) / period : 0;
+            // The tooltip's "12 sec. of Rejuvenation or 18 sec. of Regrowth" (Regrowth's own lasts 21)
+            const consumed = ofFamily(shortest.spell, SpellFamily.druid, 0x40) ? 18_000 : 12_000;
+            const ticks = period ? consumed / period : 0;
             value += shortest.amount[i] * ticks;
             takeAuraFrom(target, shortest);
             return value;
@@ -2137,7 +2092,10 @@ final class ClassRules
             const healed = hit.spell is null ? null : illuminatedSpell(hit.spell);
             if (healed is null)
                 return false;
-            c = Procs.ProcCast(illuminationMana, me.state.guid, CustomValues.first(cast(int) healed.casting.manaCost));
+            // 1.12's whole base cost; from 2.0.1 the share its second effect gives ("$s2% of the base cost": 60%)
+            const share = isTbc && spell.simpleValue(1) > 0 ? spell.simpleValue(1) : 100;
+            c = Procs.ProcCast(illuminationMana, me.state.guid,
+                CustomValues.first(cast(int)(healed.casting.manaCost * share / 100)));
             return true;
         }
         // Blessed Recovery: a third of a share of the blow each tick.
@@ -2186,6 +2144,10 @@ final class ClassRules
         if (tbcDummyProc(aura, i, hit, other, casts))
             return true;
         const spell = aura.spell;
+        // Misdirection: "your next $n attacks": each of the hunter's attacks a charge
+        enum uint misdirection = 34_477;
+        if (spell.id == misdirection)
+            return true;
         // Sweeping Strikes: the blow again at another enemy near (Whirlwind's, and Execute's at one over a fifth of its
         // health, as a weapon strike); not its own strikes again.
         // (2.4.3's 12292 is Death Wish, its Sweeping Strikes 12328)
@@ -2757,6 +2719,11 @@ final class ClassRules
     uint hostResetCooldowns(EntityRef who, uint family, uint schoolMask, uint except)
     {
         return who.guid == me.state.guid ? resetCooldowns(family, schoolMask, except) : 0;
+    }
+
+    uint hostResetCooldownsOf(EntityRef who, uint family, ulong familyMask, uint except)
+    {
+        return who.guid == me.state.guid ? resetCooldowns(family, 0, except, familyMask) : 0;
     }
 
     /// The amounts of this player's auras of `auraType` that affect `spell` (`Aura::isAffectedOnSpell`).

@@ -53,6 +53,7 @@ struct SpellDamage
     bool periodic;         /// a tick (a persistent area's, a drain's): never crits, and sets off what a tick does
     bool weaponRolled;     /// a creature's weapon ability: its melee roll made it already (armor, crit)
     SpellBounce bounce;
+    float factor = 1;      /// the class rules' factor on the whole, spell power in (Ice Lance's, Molten Fury's)
 }
 
 /// `SPELL_ATTR_EX2_CANT_CRIT`.
@@ -182,6 +183,8 @@ uint spellDamage(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uin
     if (how.modOp >= 0 && !fixedAmount)
         damage = caster.spellMod(cast(SpellModOp) how.modOp, spell, damage);
     damage = how.bounce.scale(damage);
+    if (how.factor != 1)
+        damage = cast(uint)(damage * how.factor);
     const target = victim.fighter;
     bool crit;
     uint resisted;

@@ -3,6 +3,7 @@
  */
 module dmangos.content.spells;
 
+import dmangos.clientversion : isTbc;
 import dmangos.scripting;
 
 /**
@@ -71,7 +72,12 @@ struct Preparation
         if (e.effect != 0)
             return;
         it.consume();
-        it.resetCooldowns(e.caster, family, 0, self);
+        // 2.4.3's tooltip names its six: Evasion, Sprint, Vanish, Cold Blood, Shadowstep and Premeditation (1.12's:
+        // "all other Rogue abilities")
+        static if (isTbc)
+            it.resetCooldownsOf(e.caster, family, 0x260_0000_0860, self);
+        else
+            it.resetCooldowns(e.caster, family, 0, self);
     }
 }
 

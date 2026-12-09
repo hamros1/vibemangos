@@ -1,0 +1,118 @@
+/**
+ * The passives the class rules give in some forms, which no spell of the form's names: a 2.4.3 warrior's stances,
+ * a druid's talents' and forms'. Kept on and off with the form by
+ * `dmangos.world.character.talenthandlers.refreshFormBoundPassives`.
+ */
+module dmangos.world.spells.formpassives;
+
+import dmangos.clientversion : isTbc;
+import dmangos.world.character : Character;
+import dmangos.world.core.defines : PlayerClass;
+import dmangos.world.core.worldenvironment : WorldEnvironment;
+import dmangos.world.objects.updatefields : UNIT_FIELD_STAT0;
+
+/**
+ * From 2.0.1 a warrior's stance is only its form (71, 2457 and 2458 apply nothing else); what each does is a
+ * passive the form names nowhere (`SpellShapeshiftForm.dbc` gives forms 17-19 no spells): Battle Stance Passive
+ * (21156: 20% less threat), Defensive Stance Passive (7376: 10% less damage taken and done, 30% more threat),
+ * Berserker Stance Passive (7381: 3% crit, 10% more damage taken, 20% less threat). Each while its stance is held.
+ */
+private FormPassive[] stancePassives(Character me, WorldEnvironment env)
+{
+    static immutable uint[3][] stances = [[2457, 21156, 17], [71, 7376, 18], [2458, 7381, 19]];
+    FormPassive[] passives;
+    foreach (s; stances)
+        if (const passive = env.worldData.spells.spell(s[1]))
+            passives ~= FormPassive(s[1], me.state.knowsSpell(s[0]),
+                [passive.simpleValue(0), passive.simpleValue(1), passive.simpleValue(2)], 1u << (s[2] - 1));
+    return passives;
+}
+
+/// A passive a class rule gives in some forms: its spell, whether it is had, its amounts, its forms (0: its `Stances`).
+struct FormPassive
+{
+    uint spell;
+    bool known;
+    int[3] values;
+    uint forms;
+}
+
+/**
+ * The passives a druid's talents give in its forms (their own spells are dummies), Moonkin Form's party aura and
+ * Bear Form's threat: Leader of the Pack's party aura
+ * (17007: 24932, 3% crit), Predatory Strikes' attack power (16972, 16974, 16975: 24868, by 50, 100, 150% of the
+ * druid's level; the tooltip: "Increases your melee attack power in Cat, Bear and Dire Bear Forms by 150% of your
+ * level").
+ */
+package(dmangos.world) FormPassive[] formPassivesOf(Character me, WorldEnvironment env)
+{
+    static if (isTbc)
+        if (me.state.classId == PlayerClass.warrior)
+            return stancePassives(me, env);
+    if (me.state.classId != PlayerClass.druid)
+        return null;
+    enum uint leaderOfThePack = 17007, packAura = 24932, predatoryStrikesAttackPower = 24868, bearThreat = 21178;
+    enum uint bearForms = 1u << (5 - 1) | 1u << (8 - 1);
+    static immutable uint[] predatoryStrikes = [16972, 16974, 16975];
+    FormPassive[] passives;
+    if (const pack = env.worldData.spells.spell(packAura))
+        passives ~= FormPassive(packAura, me.state.knowsSpell(leaderOfThePack), [pack.simpleValue(0), 0, 0]);
+    int share;
+    foreach (rank; predatoryStrikes)
+        if (me.state.knowsSpell(rank))
+            if (const talent = env.worldData.spells.spell(rank))
+                share = talent.simpleValue(0);
+    passives ~= FormPassive(predatoryStrikesAttackPower, share != 0,
+        [cast(int)(me.state.level * share / 100), 0, 0]);
+    // Heart of the Wild's forms (its tooltip: "while in Bear or Dire Bear Form your Stamina is increased by 20% and
+    // while in Cat Form your Strength"): its effects of no amount, 24899 and 24900, by the talent's.
+    static immutable uint[] heartOfTheWild = [17003, 17004, 17005, 17006, 24894];
+    enum uint heartBear = 24899, heartCat = 24900;
+    int bear, cat;
+    foreach (rank; heartOfTheWild)
+        if (me.state.knowsSpell(rank))
+            if (const talent = env.worldData.spells.spell(rank))
+            {
+                // 2.4.3's tooltip: the bear's Stamina by `$s1%` (its Intellect's), the cat's attack power by `$s2%`
+                bear = talent.simpleValue(0);
+                cat = talent.simpleValue(isTbc ? 1 : 0);
+            }
+    passives ~= FormPassive(heartBear, bear != 0, [bear, 0, 0]);
+    passives ~= FormPassive(heartCat, cat != 0, [cat, 0, 0]);
+    // Travel Form's speed (5419, of no `Stances`): Travel Form's.
+    enum uint travelSpeed = 5419;
+    if (const travel = env.worldData.spells.spell(travelSpeed))
+        passives ~= FormPassive(travelSpeed, me.state.knowsSpell(travelSpeed), [travel.simpleValue(0), 0, 0], 1u << (3 - 1));
+    // 2.4.3: Flight Form's and Swift Flight Form's speeds and their pacify (33948 and 34764, 40121 and 40122, of no
+    // `Stances` and taught by nothing: the forms' tooltips give "$33948s2%", "$40121s2%"), in forms 29 and 27.
+    static if (isTbc)
+    {
+        static immutable uint[2][2] flightPassives = [[33948, 34764], [40121, 40122]];
+        static immutable uint[2] flightForms = [33943, 40120];
+        static immutable ubyte[2] flightFormIds = [29, 27];
+        foreach (k; 0 .. 2)
+            foreach (passive; flightPassives[k])
+                if (const p = env.worldData.spells.spell(passive))
+                    passives ~= FormPassive(passive, me.state.knowsSpell(flightForms[k]),
+                        [p.simpleValue(0), p.simpleValue(1), p.simpleValue(2)], 1u << (flightFormIds[k] - 1));
+    }
+    // Tree of Life: "you increase healing received by $5420s1% of your total Spirit for all party members within 45
+    // yards" (its tooltip): its party aura 34123, of the spirit as the form is taken, in form 2.
+    static if (isTbc)
+    {
+        enum uint treeOfLife = 33891, treeAura = 34123, treeShare = 5420;
+        import dmangos.world.core.defines : Stat;
+        if (const tree = env.worldData.spells.spell(treeShare))
+            passives ~= FormPassive(treeAura, me.state.knowsSpell(treeOfLife), [cast(int)(me.state.values.get!UNIT_FIELD_STAT0(
+                Stat.spirit) * tree.simpleValue(0) / 100), 0, 0], 1u << (2 - 1));
+    }
+    // Moonkin Aura (24907: the party's 3% spell crit), which a druid learns with its Balance skill, not passive.
+    enum uint moonkinAura = 24907;
+    if (const aura = env.worldData.spells.spell(moonkinAura))
+        passives ~= FormPassive(moonkinAura, me.state.knowsSpell(moonkinAura), [aura.simpleValue(0), 0, 0]);
+    // Bear Form (Passive2)'s 30% more threat, of no `Stances`: the bear forms' (Feral Instinct adds to it).
+    if (const threat = env.worldData.spells.spell(bearThreat))
+        passives ~= FormPassive(bearThreat, me.state.knowsSpell(bearThreat), [me.spells.effectMod(threat, 0, threat.simpleValue(0)),
+            0, 0], bearForms);
+    return passives;
+}

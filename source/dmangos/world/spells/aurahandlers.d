@@ -66,6 +66,7 @@ enum ProcFlag : uint
     takeHarmfulSpell = 0x20000, /// a damaging spell hit it
     dealHarmfulPeriodic = 0x40000, /// its damage over time ticked
     takeHarmfulPeriodic = 0x80000, /// a damage over time ticked on it
+    dealOffHandHit = 0x800000, /// 2.4.3's: its off-hand weapon hit (Combat Potency's only one)
 }
 
 final class PlayerAuras

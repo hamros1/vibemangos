@@ -11,10 +11,12 @@ import dmangos.clientversion : isTbc;
 import dmangos.world.core.worldenvironment : WorldEnvironment;
 import dmangos.world.spells.procs : Procs;
 
-/// Unbridled Wrath's and Mace Specialization's ranks (warrior and rogue): their tooltips give a flat chance on a
-/// hit ("a 40% chance", "a 6% chance"), which their spells' `ProcChance` has; not a rate a minute.
-static immutable uint[] flatChanceProcs = [12322, 12999, 13000, 13001, 13002, 12284, 12701, 12702, 12703, 12704,
-    13709, 13800, 13801, 13802, 13803];
+/// Unbridled Wrath's and Mace Specialization's ranks (warrior and rogue): their 1.12 tooltips give a flat chance on a
+/// hit ("a 40% chance", "a 6% chance"), which their spells' `ProcChance` has; not a rate a minute. From 2.0.1 the
+/// warrior's say only "a chance" (their `ProcChance` 100): a rate a minute, the world database's; the rogue's Mace
+/// Specialization keeps its flat `$h%`.
+static immutable uint[] flatChanceProcs = (isTbc ? null
+    : [12322u, 12999, 13000, 13001, 13002, 12284, 12701, 12702, 12703, 12704]) ~ [13709u, 13800, 13801, 13802, 13803];
 
 /// The proc flag of a hunter's trap going off (`PROC_FLAG` 0x200000: Entrapment's only one at rank 1).
 enum uint procOnTrapActivation = 0x200000;

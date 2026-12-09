@@ -300,7 +300,7 @@ private void applyTbcEffect(ref Caster caster, const(SpellInfo)* spell, size_t i
         break;
     case SpellEffect.redirectThreat: // 2.4.3's: Misdirection's (3.3.5a: Tricks of the Trade's) threat to the target
         if (p !is null && target != caster.guid && map.unit(target)) // (a party member, or its pet)
-            p.effects.redirectThreat(spell.id, target, value);
+            p.effects.redirectThreat(spell.id, target, value ? value : 100); // (2.4.3's Misdirection gives none: all)
         break;
     case SpellEffect.activateRune: // 3.3.5a's: Blood Tap, Empower Rune Weapon
         static if (isWotlk)
@@ -482,6 +482,16 @@ private bool mirrorImages(Character p, const(SpellInfo)* spell, size_t i, int va
         return false;
 }
 
+/// How a school damage effect's damage comes: its modifiers, its bounce, the class rules' factor on the whole.
+private auto schoolDamageHow(P)(P p, const(SpellInfo)* spell, size_t i, ulong target, uint bounce)
+{
+    import dmangos.world.spells.damage : SpellBounce, SpellDamage;
+    import dmangos.world.spells.modifiers : SpellModOp;
+
+    return SpellDamage(true, SpellModOp.damage, bounce: SpellBounce(spell.casting.dmgMultiplier[i], bounce),
+        factor: p !is null ? p.classRules.schoolDamageFactor(spell, target) : 1);
+}
+
 /**
  * Effect `i` of `c`'s spell, cast by `caster`, on `target` (a guid: a unit, or the caster, or a game object the
  * cast was aimed at), which it reached: what it does.
@@ -534,7 +544,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         if (p is null) // a creature's: its spell's script may set the amount (`EffectDamage`: Thundercrash)
             damage = ai.effectDamageScript(spell, i, target, damage);
         spellDamage(caster, spell, victim, damage > 0 ? damage : 0, spell.casting.school,
-            SpellDamage(true, SpellModOp.damage, bounce: SpellBounce(spell.casting.dmgMultiplier[i], bounce)));
+            schoolDamageHow(p, spell, i, target, bounce));
         break;
     }
     case SpellEffect.activateObject:

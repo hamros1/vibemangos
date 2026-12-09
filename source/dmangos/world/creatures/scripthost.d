@@ -607,6 +607,7 @@ mixin template CreatureScripting()
         ActionResult hostSetPower(EntityRef, ubyte, int) { return ActionResult.failed; }
         float hostDamageMultiplier(ubyte effect) { return scriptSpell is null || effect > 2 ? 1 : scriptSpell.casting.dmgMultiplier[effect]; }
         uint hostResetCooldowns(EntityRef, uint, uint, uint) { return 0; }
+        uint hostResetCooldownsOf(EntityRef, uint, ulong, uint) { return 0; }
         int hostEffectValue(ubyte effect)
         {
             import dmangos.world.spells.casting : effectValue;

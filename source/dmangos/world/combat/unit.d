@@ -429,7 +429,7 @@ struct UnitRef
         import dmangos.world.spells.classspells : CustomValues, ofFamily, SpellFamily;
 
         enum uint reflection = 33_619;
-        static immutable uint[] talent = [33_201, 33_202, 33_203];
+        static immutable uint[] talent = [33_201, 33_202, 33_203, 33_204, 33_205];
         if (!ofFamily(shield.spell, SpellFamily.priest, 0x1) || attacker == combatGuid)
             return;
         auto priest = map.unit(shield.caster);

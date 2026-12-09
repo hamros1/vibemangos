@@ -263,6 +263,7 @@ final class ScriptHooks
         ActionResult hostSetPower(EntityRef who, ubyte power, int value) { return this.outer.me.classRules.hostSetPower(who, power, value); }
         float hostDamageMultiplier(ubyte effect) { return scriptSpell is null || effect > 2 ? 1 : scriptSpell.casting.dmgMultiplier[effect]; }
         uint hostResetCooldowns(EntityRef who, uint family, uint schoolMask, uint except) { return this.outer.me.classRules.hostResetCooldowns(who, family, schoolMask, except); }
+        uint hostResetCooldownsOf(EntityRef who, uint family, ulong familyMask, uint except) { return this.outer.me.classRules.hostResetCooldownsOf(who, family, familyMask, except); }
         int hostEffectValue(ubyte effect)
         {
             import dmangos.world.spells.casting : effectValue;
