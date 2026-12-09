@@ -144,10 +144,11 @@ package(dmangos.world):
         return null;
     }
 
-    /// Whether an item may be traded: not bound, not an equipped or non-empty bag, not worn.
-    package bool canBeTraded(const Item item)
+    /// Whether an item may be traded: not bound (unless `bindingAllowed`: mail of an account-bound item to one's own
+    /// characters), not an equipped or non-empty bag, not worn.
+    package bool canBeTraded(const Item item, bool bindingAllowed = false)
     {
-        if (item.bound)
+        if (item.bound && !bindingAllowed)
             return false;
         if (item.isBag && (item.bagSlot == inventorySlotBag0 && item.slot < inventorySlotItemStart || !item.isEmpty))
             return false;

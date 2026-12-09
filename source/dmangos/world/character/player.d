@@ -40,6 +40,7 @@ public import dmangos.world.core.money : Copper; // the purse is Copper
 import dmangos.world.character.playercreate : KnownAbilities, KnownSkill, NewSkill, NewSpell;
 import dmangos.world.spells : SpellEffect;
 import dmangos.world.character.stats;
+import dmangos.world.character.heirlooms : scaledForLevel;
 import dmangos.world.spells.auras : AuraSet, AuraType;
 import dmangos.world.character.quests : QuestData, QuestStatus;
 import dmangos.world.character.reputation : Reputation;
@@ -1488,7 +1489,7 @@ private:
                 if ((item.durability != 0 || item.maxDurability == 0) // a broken item gives nothing
                         && !(disarmed && slot == equipmentSlotMainhand)) // nor a weapon taken (Disarm)
                 {
-                    input.equipment[slot] = item.proto;
+                    input.equipment[slot] = scaledForLevel(world.gameTables, item.proto, data.level); // (an heirloom)
                     // Its enchantments: the permanent, the temporary and the random property's (2.4.3's: its gems
                     // and their bonus too, the property's in 6 to 10).
                     const attack = slot == equipmentSlotMainhand ? 0 : slot == equipmentSlotOffhand ? 1

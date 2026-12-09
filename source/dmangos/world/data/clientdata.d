@@ -369,6 +369,35 @@ struct SpellDifficultyEntry
 
 enum spellDifficultyFormat = "niiii"; ///
 
+/// 3.3.5a's `ScalingStatDistribution.dbc`: an heirloom's stats (-1: none) and their shares (of 10,000), to a level.
+struct ScalingStatDistributionEntry
+{
+    uint id;
+    int[10] stats;
+    uint[10] shares;
+    uint maxLevel;
+}
+
+enum scalingStatDistributionFormat = "n" ~ "iiiiiiiiii" ~ "iiiiiiiiii" ~ "i"; ///
+
+/// 3.3.5a's `ScalingStatValues.dbc`, by level: the budgets, armor, damage per second and spell power an heirloom's
+/// `ScalingStatValue` mask picks from (TrinityCore 3.3.5's `ScalingStatValuesEntry` names them).
+struct ScalingStatValuesEntry
+{
+    uint id;
+    uint level;
+    uint[4] budget;        /// shoulder, trinket, one-handed weapon, ranged
+    uint[4] shoulderArmor; /// cloth, leather, mail, plate
+    uint[6] dps;           /// weapon one- and two-handed, caster's one- and two-handed, ranged, wand
+    uint spellPower;
+    uint primaryBudget;
+    uint tertiaryBudget;
+    uint cloakArmor;       /// cloth
+    uint[4] chestArmor;    /// cloth, leather, mail, plate
+}
+
+enum scalingStatValuesFormat = "n" ~ "i" ~ "iiii" ~ "iiii" ~ "iiiiii" ~ "iii" ~ "i" ~ "iiii"; ///
+
 /// 3.3.5a's `CurrencyTypes.dbc`: a currency's item, its category, and its bit in `PLAYER_FIELD_KNOWN_CURRENCIES` (from
 /// 1; the client's `CGCurrencyTypes::BuildDisplayList` lists the currencies whose bits are set).
 struct CurrencyTypeEntry
@@ -1160,6 +1189,10 @@ final class ClientData
         DbcStore!(BarberShopStyleEntry, barberShopStyleFormat) barberShopStyles; /// ditto
     @DbcFile(isWotlk ? "SpellRuneCost" : "SpellRuneCost (3.3.5a's only)", required: false)
         DbcStore!(SpellRuneCostEntry, spellRuneCostFormat) spellRuneCosts; /// ditto
+    @DbcFile(isWotlk ? "ScalingStatDistribution" : "ScalingStatDistribution (3.3.5a's only)", required: false)
+        DbcStore!(ScalingStatDistributionEntry, scalingStatDistributionFormat) scalingStatDistributions; /// ditto
+    @DbcFile(isWotlk ? "ScalingStatValues" : "ScalingStatValues (3.3.5a's only)", required: false)
+        DbcStore!(ScalingStatValuesEntry, scalingStatValuesFormat) scalingStatValues; /// ditto
     @DbcFile(isWotlk ? "SpellDifficulty" : "SpellDifficulty (3.3.5a's only)", required: false)
         DbcStore!(SpellDifficultyEntry, spellDifficultyFormat) spellDifficulties; /// ditto
     @DbcFile(isWotlk ? "Achievement" : "Achievement (3.3.5a's only)", required: false)
@@ -1267,6 +1300,8 @@ final class ClientData
         data.buildIndexes();
         static if (isTbc)
             data.tables = GameTables.load(dir);
+        data.tables.scalingDistributions = data.scalingStatDistributions.rows;
+        data.tables.scalingValues = data.scalingStatValues.rows;
         data.loadCoefficients(buildPath(dataDir, "coefficients.csv"));
         data.loadInstanceResets(buildPath(dataDir, "instance-resets.csv"));
         data.loadProcs(buildPath(dataDir, "procs.csv"));
@@ -1736,6 +1771,10 @@ struct GameTables
     /// gtNPCManaCostScaler: a creature's mana costs at each level, as a ratio (a spell of `spellLevel` scaled by the
     /// caster's level's over its own)
     const(float)[] npcManaCostScaler;
+    /// 3.3.5a's ScalingStatDistribution.dbc and ScalingStatValues.dbc rows: heirlooms' stats by level
+    /// (`dmangos.world.character.heirlooms`)
+    const(ScalingStatDistributionEntry)[] scalingDistributions;
+    const(ScalingStatValuesEntry)[] scalingValues; /// ditto
 
     /// A scaled spell's mana cost `cost` (made for `spellLevel`) for a creature of `level`; unchanged without both.
     int npcManaCost(int cost, uint spellLevel, uint level) const pure nothrow @nogc @safe
