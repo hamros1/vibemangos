@@ -7,7 +7,6 @@ import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.achievement : ClientQueryInspectAchievements;
 import dmangos.protocol.item : readItemOk;
 import dmangos.protocol.login : calendarDisabled, calendarPendingNone, uiTime;
-import dmangos.protocol.lfg : lfgDisabled;
 import dmangos.protocol.packet : Packet;
 import dmangos.protocol.query : ClientPlayedTime, itemNameQueryResponse;
 import dmangos.protocol.unit : inspect, inspectTalent;
@@ -115,14 +114,6 @@ final class Queries
         void handleCalendarCommand()
         {
             me.deliver(calendarDisabled());
-        }
-
-    static if (isWotlk)
-        /// 3.3.5a's Dungeon Finder: no queue yet, so a join is answered that it is off.
-        @Handles(Opcode.CMSG_LFG_JOIN, WorldState.inWorld)
-        void handleDungeonFinder()
-        {
-            me.deliver(lfgDisabled());
         }
 
     static if (isWotlk)

@@ -20,14 +20,15 @@ import dmangos.clientversion : isTbc, isWotlk;
  */
 /**
  * Whether this build's client gives `opcode` to another message (3.3.5a: the meeting stone's numbers are the raid
- * lock extension, the mailbox and others; `SMSG_SET_REST_START`
+ * lock extension, the mailbox and others (0x2BB, its join refusal's, is the Dungeon Finder's `SMSG_LFG_ROLE_CHOSEN`,
+ * which is sent); `SMSG_SET_REST_START`
  * a quest removed: TrinityCore 3.3.5's Opcodes.h, docs/wotlk-survey/). The session neither sends nor takes them.
  */
 bool retiredOpcode(uint opcode, bool fromClient = false) pure nothrow @nogc @safe
 {
     // (0x06B is 1.12's `SMSG_IGNORE_LIST`, and the client's `CMSG_SET_CONTACT_NOTES` in 2.4.3 and 3.3.5a: taken)
     static if (isWotlk)
-        return (opcode >= 0x292 && opcode <= 0x299) || opcode == 0x2BB || opcode == 0x147
+        return (opcode >= 0x292 && opcode <= 0x299) || opcode == 0x147
             || opcode == 0x214 || opcode == 0x21E || (opcode == 0x06B && !fromClient);
     else
         return false;
@@ -765,6 +766,14 @@ enum Opcode : uint
     SMSG_LFG_DISABLED = 0x398,                   /// ditto: the Dungeon Finder is off
     SMSG_LFG_PLAYER_INFO = 0x36F,                /// ditto: the random dungeons' rewards and what the player may not join
     SMSG_LFG_PARTY_INFO = 0x372,                 /// ditto: what each other member of the group may not join
+    CMSG_LFG_LEAVE = 0x35D,                      /// ditto: out of the queue (2.4.3's `CMSG_LFG_CLEAR_AUTOJOIN`'s number)
+    CMSG_LFG_SET_ROLES = 0x36A,                  /// ditto: a member's answer to its group's role check
+    SMSG_LFG_ROLE_CHECK_UPDATE = 0x363,          /// ditto: how the group's role check stands
+    SMSG_LFG_JOIN_RESULT = 0x364,                /// ditto: a join taken, or why not
+    SMSG_LFG_QUEUE_STATUS = 0x365,               /// ditto: how long the wait is, and what the group still needs
+    SMSG_LFG_UPDATE_PLAYER = 0x367,              /// ditto: the player's queue state
+    SMSG_LFG_UPDATE_PARTY = 0x368,               /// ditto: its group's
+    SMSG_LFG_ROLE_CHOSEN = 0x2BB,                /// ditto: a member answered the role check
     SMSG_CALENDAR_SEND_NUM_PENDING = 0x448,
     SMSG_PHASE_SHIFT_CHANGE = 0x47C, /// 3.3.5a: the player's phases (one bit each)
     SMSG_MONSTER_MOVE_TRANSPORT = 0x2AE,  /// 3.3.5a's: a unit's move in a transport's or vehicle's seat
@@ -1010,7 +1019,9 @@ bool uniqueValues(E, aliases...)()
 }
 
 static assert(uniqueValues!(Opcode, isTbc ? "" : "SMSG_INSTANCE_DIFFICULTY",
-    "CMSG_SET_CONTACT_NOTES", "SMSG_EQUIPMENT_SET_SAVED", "CMSG_LFG_JOIN", "CMSG_LFD_PLAYER_LOCK_INFO_REQUEST")(),
+    "CMSG_SET_CONTACT_NOTES", "SMSG_EQUIPMENT_SET_SAVED", "CMSG_LFG_JOIN", "CMSG_LFD_PLAYER_LOCK_INFO_REQUEST",
+    "CMSG_LFG_LEAVE", "SMSG_LFG_ROLE_CHECK_UPDATE", "SMSG_LFG_JOIN_RESULT", "SMSG_LFG_QUEUE_STATUS",
+    "SMSG_LFG_ROLE_CHOSEN")(),
     "two opcodes share a value");
 // (1.12 has no instance difficulty: its number is 1.12's defense message's; 2.4.3's contact notes take 1.12's ignore
 // list's, which 2.4.3 replaced by the contact list; 3.3.5a's Dungeon Finder takes 2.4.3's LFG numbers)

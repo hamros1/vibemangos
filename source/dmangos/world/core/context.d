@@ -2630,9 +2630,9 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
 
     /// A group command of `who`'s, run by the coordinator's groups (here, standalone or on it).
     void groupCommand(const OnlinePlayer who, GroupOp op, ulong target = 0, string text = null,
-        string text2 = null, uint number = 0, uint number2 = 0)
+        string text2 = null, uint number = 0, uint number2 = 0, const(uint)[] numbers = null)
     {
-        const command = .groupCommand(who, op, target, text, text2, number, number2);
+        const command = .groupCommand(who, op, target, text, text2, number, number2, numbers);
         if (cluster.forwardGroup !is null)
             cluster.forwardGroup(command);
         else

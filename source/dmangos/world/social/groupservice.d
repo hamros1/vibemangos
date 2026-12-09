@@ -26,6 +26,8 @@ import dmangos.world.social.group;
 import dmangos.world.core.map : packetBody;
 import dmangos.world.social.meetingstone;
 import dmangos.world.social.lookingforgroup;
+import dmangos.world.social.dungeonfinderservice : DungeonFinderService;
+import dmangos.world.social.dungeonqueue : DungeonQueue;
 import core.time : Duration, MonoTime, msecs;
 import dmangos.world.core.online : OnlinePlayer;
 import dmangos.world.session.opcodes : Opcode;
@@ -120,11 +122,11 @@ unittest
 
 /// `op` by `who`.
 GroupCommand groupCommand(const OnlinePlayer who, GroupOp op, ulong target = 0, string text = null,
-    string text2 = null, uint number = 0, uint number2 = 0)
+    string text2 = null, uint number = 0, uint number2 = 0, const(uint)[] numbers = null)
 {
     const p = who.state;
     return GroupCommand(p.guid, p.data.name, p.data.race, who.isStaff, op, target, text, text2, number,
-        number2);
+        number2, numbers.dup);
 }
 
 /// See the module documentation.
@@ -142,6 +144,8 @@ final class GroupService
     MeetingStoneQueue meetingStones;
     /// 2.4.3: who uses the Looking For Group tool (`dmangos.world.social.lookingforgroup`).
     LookingForGroupList lookingForGroup;
+    /// 3.3.5a: who waits in the Dungeon Finder (`dmangos.world.social.dungeonfinderservice`).
+    DungeonFinderService dungeonFinder;
     private long sinceMeetingStones; // milliseconds since the queue last moved
     private imported!"dmangos.world.cluster.servicecheckpoint".RealmServiceCheckpoint durable;
     private bool savesCoordinatorState, clearOldCheckpoint;
@@ -149,6 +153,15 @@ final class GroupService
     private MonoTime recoveredInvitesUntil;
 
     private static struct CoordinatorState
+    {
+        OpenGroupInvite[] invites;
+        MeetingStoneQueue stones;
+        LookingForGroupList lookingForGroup;
+        DungeonQueue dungeonQueue;
+    }
+
+    /// The state as saved before the Dungeon Finder, read when the new layout does not fit.
+    private static struct LfgCoordinatorState
     {
         OpenGroupInvite[] invites;
         MeetingStoneQueue stones;
@@ -173,6 +186,8 @@ final class GroupService
         this.players = players;
         this.directory = directory;
         this.allGroups = allGroups;
+        dungeonFinder = new DungeonFinderService(allGroups, directory,
+            env.clientData is null ? null : env.clientData.lfgDungeons.rows, &online);
     }
 
     /// Refresh the write revision on startup and restore the old coordinator's queues on promotion.
@@ -203,15 +218,28 @@ final class GroupService
             }
             catch (Exception)
             {
-                OlderCoordinatorState older;
-                bytes = saved;
-                decode(bytes, older);
-                state = CoordinatorState(older.invites, older.stones);
+                try
+                {
+                    LfgCoordinatorState lfg;
+                    bytes = saved;
+                    decode(bytes, lfg);
+                    if (bytes.length)
+                        throw new Exception("bytes left over");
+                    state = CoordinatorState(lfg.invites, lfg.stones, lfg.lookingForGroup);
+                }
+                catch (Exception)
+                {
+                    OlderCoordinatorState older;
+                    bytes = saved;
+                    decode(bytes, older);
+                    state = CoordinatorState(older.invites, older.stones);
+                }
             }
             foreach (ref invite; state.invites)
                 allGroups.restoreInvitation(invite);
             meetingStones = state.stones;
             lookingForGroup = state.lookingForGroup;
+            dungeonFinder.queue = state.dungeonQueue;
             lastSavedState = saved.dup;
             const cluster = env.settings.cluster;
             recoveredInvitesUntil = env.now() + (long(cluster.leaseMs) + cluster.failureTimeoutMs + 2000).msecs;
@@ -232,6 +260,7 @@ final class GroupService
         sinceMeetingStones = 0;
         meetingStones = MeetingStoneQueue.init;
         lookingForGroup = LookingForGroupList.init;
+        dungeonFinder.queue = DungeonQueue.init;
     }
 
     private ubyte[] saveCoordinatorState()
@@ -239,7 +268,8 @@ final class GroupService
         import dmangos.plaindata : encode;
 
         ubyte[] bytes;
-        const state = CoordinatorState(allGroups.openInvitations(), meetingStones, lookingForGroup);
+        const state = CoordinatorState(allGroups.openInvitations(), meetingStones, lookingForGroup,
+            dungeonFinder.queue);
         encode(bytes, state);
         return bytes;
     }
@@ -249,7 +279,7 @@ final class GroupService
         if (!savesCoordinatorState || !env.canWrite())
             return;
         const active = allGroups.invitedTo.length || meetingStones.players.length || meetingStones.parties.length
-            || meetingStones.offline.length || lookingForGroup.entries.length;
+            || meetingStones.offline.length || lookingForGroup.entries.length || dungeonFinder.queue.tickets.length;
         if (!active && !lastSavedState.length && !clearOldCheckpoint)
             return;
         ubyte[] state;
@@ -401,13 +431,12 @@ final class GroupService
             return;
         }
         case GroupOp.meetingStoneJoin, GroupOp.meetingStoneLeave, GroupOp.meetingStoneInfo, GroupOp.lfgWish,
-            GroupOp.lfgMore, GroupOp.lfgComment, GroupOp.lfgClearWishes, GroupOp.lfgSwitch, GroupOp.lfgList:
+            GroupOp.lfgMore, GroupOp.lfgComment, GroupOp.lfgClearWishes, GroupOp.lfgSwitch, GroupOp.lfgList,
+            GroupOp.dungeonJoin, GroupOp.dungeonLeave, GroupOp.dungeonRoles:
             return queueCommand(c);
         case GroupOp.logout:
-            // Logging out: invitations lapse; a party (not a raid) is left
-            // when logging out normally; a place in the meeting stone's queue is kept for the player's return.
-            meetingStones.setOffline(c.guid);
-            lookingForGroup.remove(c.guid); // (the tool's state is the session's: gone with it)
+            // Logging out: invitations lapse; a party (not a raid) is left when logging out normally.
+            leaveQueues(c.guid);
             groups.uninvite(c.guid);
             auto group = groups.of(c.guid);
             if (group !is null && !group.isRaid && c.number)
@@ -447,6 +476,8 @@ final class GroupService
                 group.updateOfflineLeader(env.unixTime, env.settings.offlineGroupLeaderDelay);
         if (env.canWrite())
             lookingForGroupMatch();
+        if (env.canWrite())
+            dungeonFinder.tick(ms);
         if (meetingStones.parties.length == 0 && meetingStones.players.length == 0)
             return;
         auto groups = allGroups;
@@ -568,7 +599,9 @@ private:
     /// A command for the meeting stones or the Looking For Group tool.
     void queueCommand(const ref GroupCommand c)
     {
-        if (c.op == GroupOp.meetingStoneJoin)
+        if (c.op == GroupOp.dungeonJoin || c.op == GroupOp.dungeonLeave || c.op == GroupOp.dungeonRoles)
+            dungeonFinder.run(c);
+        else if (c.op == GroupOp.meetingStoneJoin)
             meetingStoneJoin(c);
         else if (c.op == GroupOp.meetingStoneLeave)
             meetingStoneLeave(c);
@@ -576,6 +609,15 @@ private:
             meetingStoneInfo(c);
         else
             lookingForGroupCommand(c);
+    }
+
+    // A player logging out: its place in the meeting stone's queue is kept for its return; the Looking For Group
+    // tool's state (the session's) goes with it, as does a Dungeon Finder ticket.
+    void leaveQueues(ulong guid)
+    {
+        meetingStones.setOffline(guid);
+        lookingForGroup.remove(guid);
+        dungeonFinder.logout(guid);
     }
 
     /// 2.4.3: a Looking For Group command: a wish, the "more", the comment, a switch set; or the list asked for.
@@ -614,6 +656,7 @@ private:
         case GroupOp.targetIcon: case GroupOp.raidConvert: case GroupOp.changeSubGroup: case GroupOp.swapSubGroup:
         case GroupOp.assistant: case GroupOp.logout: case GroupOp.battlegroundAdd: case GroupOp.meetingStoneJoin:
         case GroupOp.meetingStoneLeave: case GroupOp.meetingStoneInfo: case GroupOp.partyAssignment:
+        case GroupOp.dungeonJoin: case GroupOp.dungeonLeave: case GroupOp.dungeonRoles:
             return;
         }
         const status = lfgUpdate(e.queued, e.lookingForGroup, e.lookingForMore,

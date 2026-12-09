@@ -11,13 +11,16 @@ module dmangos.world.social.grouphandlers;
 import dmangos.protocol.group : ClientRaidReadyCheck, ClientRaidTargetUpdate;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.group : ClientPartyAssignment, partyMemberStatsFull, raidReadyCheck, raidReadyCheckAnswer, raidReadyCheckFinished;
-import dmangos.protocol.dungeonfinder : MemberLocks, lfgPartyInfo, lfgPlayerInfo;
+import dmangos.protocol.dungeonfinder : ClientLfgJoin, ClientLfgSetRoles, DungeonLock, JoinResult, MemberLocks,
+    lfgPartyInfo, lfgPlayerInfo;
 import dmangos.protocol.instance : RaidLockout;
 import dmangos.protocol.login : raidDifficulty;
 import dmangos.protocol.packet : ClientWord, packet;
 import dmangos.world.core.worldenvironment : WorldEnvironment;
 import dmangos.world.core.online : PartyPet;
 import dmangos.world.social.dungeonfinder : Seeker, locksOf, rewardsOf;
+import dmangos.world.social.dungeonqueue : DungeonAsk, dungeonNumbers, rolesForClass, spellDungeonCooldown,
+    spellDungeonDeserter;
 
 /// See the module documentation.
 final class Grouping
@@ -74,9 +77,9 @@ package(dmangos.world):
 
     /// Runs a group command where the groups change (`GroupService`).
     void groupCommand(GroupOp op, ulong target = 0, string text = null, string text2 = null, uint number = 0,
-        uint number2 = 0)
+        uint number2 = 0, const(uint)[] numbers = null)
     {
-        context.groupCommand(me, op, target, text, text2, number, number2);
+        context.groupCommand(me, op, target, text, text2, number, number2, numbers);
     }
 
     @Handles(Opcode.CMSG_GROUP_INVITE, WorldState.inWorld)
@@ -435,6 +438,50 @@ package(dmangos.world):
                             members ~= MemberLocks(slot.guid, locksOf(seeker, env.clientData, env.worldData));
                         }
             me.deliver(lfgPartyInfo(members));
+        }
+
+        /// A join to the Dungeon Finder's queue, alone or for its group (whose members are then asked their roles).
+        @Handles(Opcode.CMSG_LFG_JOIN, WorldState.inWorld)
+        void handleLfgJoin(const ClientLfgJoin request)
+        {
+            const roles = rolesForClass(me.state.classId, request.roles);
+            groupCommand(GroupOp.dungeonJoin, 0, request.comment, null,
+                askOf(roles, request.noPartial != 0, request.achievements != 0).packed, refusal(),
+                dungeonNumbers(request.slots, myLocks()));
+        }
+
+        /// Out of the queue (for a group: the group's).
+        @Handles(Opcode.CMSG_LFG_LEAVE, WorldState.inWorld)
+        void handleLfgLeave()
+        {
+            groupCommand(GroupOp.dungeonLeave);
+        }
+
+        /// An answer to its group's role check (no role: it declines).
+        @Handles(Opcode.CMSG_LFG_SET_ROLES, WorldState.inWorld)
+        void handleLfgSetRoles(const ClientLfgSetRoles request)
+        {
+            const roles = rolesForClass(me.state.classId, request.roles);
+            groupCommand(GroupOp.dungeonRoles, 0, null, null, askOf(roles, noPartial: false, achievements: false).packed, refusal(),
+                dungeonNumbers(null, myLocks()));
+        }
+
+        private DungeonAsk askOf(ubyte roles, bool noPartial, bool achievements)
+        {
+            return DungeonAsk(roles, cast(ubyte) me.state.level, noPartial, achievements,
+                me.state.auras.find(spellDungeonCooldown) !is null);
+        }
+
+        // What keeps the player out of any dungeon: Dungeon Deserter.
+        private uint refusal()
+        {
+            return me.state.auras.find(spellDungeonDeserter) !is null ? JoinResult.deserterPlayer : JoinResult.ok;
+        }
+
+        private DungeonLock[] myLocks()
+        {
+            const seeker = seekerOf(me);
+            return locksOf(seeker, env.clientData, env.worldData);
         }
 
         /// What the Dungeon Finder asks of `player`.

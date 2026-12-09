@@ -8,7 +8,26 @@ module dmangos.protocol.dungeonfinder;
 
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
+import dmangos.serialization : CString, LengthPrefix;
 import dmangos.world.session.opcodes : Opcode;
+
+/// `CMSG_LFG_JOIN`: the roles (filtered by the client by class), two switches, the dungeons, and a comment
+/// (`CGLookingForGroup::Join`).
+struct ClientLfgJoin
+{
+    uint roles;
+    ubyte noPartial;
+    ubyte achievements;
+    @LengthPrefix!ubyte uint[] slots;
+    @LengthPrefix!ubyte ubyte[] unknown; /// three bytes, the client's `LFGInfo.m_roles` (meaning not read)
+    @CString string comment;
+}
+
+/// `CMSG_LFG_SET_ROLES`: a member's roles in its group's role check (none: it declines).
+struct ClientLfgSetRoles
+{
+    ubyte roles;
+}
 
 /// An item a dungeon's reward gives: the item, how it looks (its display), how many.
 struct DungeonRewardItem
@@ -105,6 +124,197 @@ Packet lfgPartyInfo(const(MemberLocks)[] members)
     return Packet(Opcode.SMSG_LFG_PARTY_INFO, w.data);
 }
 
+/// How a join went (`SMSG_LFG_JOIN_RESULT`'s result; the client's `s_joinResultErrors` says each).
+enum JoinResult : uint
+{
+    ok = 0,
+    roleCheckFailed = 1,     /// with reason 3: timed out; 4: the roles make no group
+    groupFull = 2,
+    internalError = 4,       /// (`ERR_LFG_NO_LFG_OBJECT`)
+    noSlotsPlayer = 5,       /// no dungeon the player may join
+    noSlotsParty = 6,        /// none the whole group may: the members' locks follow
+    mismatchedSlots = 7,     /// random and chosen dungeons mixed
+    membersNotPresent = 9,
+    invalidSlot = 11,
+    deserterPlayer = 12,
+    deserterParty = 13,
+    randomCooldownPlayer = 14,
+    randomCooldownParty = 15,
+    tooManyMembers = 16,
+}
+
+/// `SMSG_LFG_JOIN_RESULT`: how a join went; for `JoinResult.noSlotsParty`, each member's locks.
+Packet lfgJoinResult(JoinResult result, uint reason = 0, const(MemberLocks)[] members = null)
+{
+    ByteWriter w;
+    w.put(cast(uint) result);
+    w.put(reason);
+    if (result == JoinResult.noSlotsParty)
+    {
+        w.put(cast(ubyte) members.length);
+        foreach (ref member; members)
+        {
+            w.put(member.guid);
+            putLocks(w, member.locks);
+        }
+    }
+    return Packet(Opcode.SMSG_LFG_JOIN_RESULT, w.data);
+}
+
+/// Why the queue state changed (`SMSG_LFG_UPDATE_PLAYER` and `_PARTY`'s first byte). The client acts on three:
+/// a leave with `removed` or `memberOffline` says "You have left the queue"; `groupFound` ends a proposal as a
+/// success (for a group also `leaderUnknown`, `groupDisbanded`). The others are this server's names for the rest.
+enum UpdateType : ubyte
+{
+    none = 0,
+    leaderUnknown = 1,
+    roleCheckAborted = 4,
+    joined = 5,
+    roleCheckFailed = 6,
+    removed = 7,
+    proposalFailed = 8,
+    proposalDeclined = 9,
+    groupFound = 10,
+    addedToQueue = 12,
+    proposalBegins = 13,
+    status = 14,
+    memberOffline = 15,
+    groupDisbanded = 16,
+}
+
+/// The queue state the client keeps: in the Dungeon Finder (`joined`), waiting (`queued`), for which dungeons.
+struct QueueState
+{
+    bool joined;
+    bool queued;
+    bool noPartial;
+    bool achievements;
+    const(uint)[] slots;
+    string comment;
+}
+
+/// `SMSG_LFG_UPDATE_PLAYER`: a player's own queue state.
+Packet lfgUpdatePlayer(UpdateType type, const QueueState state)
+{
+    ByteWriter w;
+    w.put(cast(ubyte) type);
+    w.put(ubyte(state.joined));
+    if (state.joined)
+    {
+        w.put(ubyte(state.queued));
+        w.put(ubyte(state.noPartial));
+        w.put(ubyte(state.achievements));
+        putSlots(w, state.slots, state.comment);
+    }
+    return Packet(Opcode.SMSG_LFG_UPDATE_PLAYER, w.data);
+}
+
+/// `SMSG_LFG_UPDATE_PARTY`: its group's queue state (`lfgJoined`: past the role check).
+Packet lfgUpdateParty(UpdateType type, const QueueState state, bool lfgJoined)
+{
+    ByteWriter w;
+    w.put(cast(ubyte) type);
+    w.put(ubyte(state.joined));
+    if (state.joined)
+    {
+        w.put(ubyte(lfgJoined));
+        w.put(ubyte(state.queued));
+        w.put(ubyte(state.noPartial));
+        w.put(ubyte(state.achievements));
+        foreach (i; 0 .. 3)
+            w.put(ubyte(0)); // (the client's `LFGInfo.m_roles`)
+        putSlots(w, state.slots, state.comment);
+    }
+    return Packet(Opcode.SMSG_LFG_UPDATE_PARTY, w.data);
+}
+
+private void putSlots(ref ByteWriter w, const(uint)[] slots, string comment)
+{
+    w.put(cast(ubyte) slots.length);
+    foreach (slot; slots)
+        w.put(slot);
+    w.putCString(comment);
+}
+
+/// A role check's state as the client reads it: `inProgress` asks a member who has not answered; `aborted` says
+/// the check was called off; `noRole` (a member declined) ends it with a sound. The others only end it.
+enum RoleCheckState : uint
+{
+    none = 0,
+    finished = 1,
+    inProgress = 2,
+    missingRole = 3,
+    wrongRoles = 4,
+    aborted = 5,
+    noRole = 6,
+}
+
+/// A member in a role check.
+struct RoleCheckMember
+{
+    ulong guid;
+    bool confirmed;
+    uint roles;
+    ubyte level;
+}
+
+/// `SMSG_LFG_ROLE_CHECK_UPDATE`: how a group's role check stands (`beginning` on the first).
+Packet lfgRoleCheckUpdate(RoleCheckState state, bool beginning, const(uint)[] slots,
+    const(RoleCheckMember)[] members)
+{
+    ByteWriter w;
+    w.put(cast(uint) state);
+    w.put(ubyte(beginning));
+    w.put(cast(ubyte) slots.length);
+    foreach (slot; slots)
+        w.put(slot);
+    w.put(cast(ubyte) members.length);
+    foreach (ref member; members)
+    {
+        w.put(member.guid);
+        w.put(ubyte(member.confirmed));
+        w.put(member.roles);
+        w.put(member.level);
+    }
+    return Packet(Opcode.SMSG_LFG_ROLE_CHECK_UPDATE, w.data);
+}
+
+/// `SMSG_LFG_ROLE_CHOSEN`: member `guid` answered the role check (`accepted` false: it declined).
+Packet lfgRoleChosen(ulong guid, bool accepted, uint roles)
+{
+    ByteWriter w;
+    w.put(guid);
+    w.put(ubyte(accepted));
+    w.put(roles);
+    return Packet(Opcode.SMSG_LFG_ROLE_CHOSEN, w.data);
+}
+
+/// The wait the queue tells: in seconds, -1 for not known.
+struct QueueWait
+{
+    int average = -1;
+    int tank = -1, healer = -1, damage = -1;
+    int mine = -1;
+}
+
+/// `SMSG_LFG_QUEUE_STATUS`: the wait for `slot`, what the group still needs, and how long it has waited.
+Packet lfgQueueStatus(uint slot, const ref QueueWait wait, ubyte tanks, ubyte healers, ubyte damage,
+    uint secondsQueued)
+{
+    ByteWriter w;
+    w.put(slot);
+    w.put(wait.average);
+    w.put(wait.tank);
+    w.put(wait.healer);
+    w.put(wait.damage);
+    w.put(wait.mine);
+    w.put(tanks);
+    w.put(healers);
+    w.put(damage);
+    w.put(secondsQueued);
+    return Packet(Opcode.SMSG_LFG_QUEUE_STATUS, w.data);
+}
+
 unittest
 {
     static immutable items = [DungeonRewardItem(47241, 62992, 2)];
@@ -117,4 +327,34 @@ unittest
     assert(p.body_ == want);
     const q = lfgPartyInfo([MemberLocks(2, [DungeonLock(205 | 5 << 24, LockReason.raidLocked)])]);
     assert(q.body_ == [1, 2, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 205, 0, 0, 5, 6, 0, 0, 0]);
+}
+
+unittest
+{
+    import dmangos.bytes : ByteReader;
+    import dmangos.serialization : deserialize;
+
+    // A join as `CGLookingForGroup::Join` writes it: tank and damage, one random dungeon, no comment.
+    const(ubyte)[] join = [0x0A, 0, 0, 0, 0, 0, 1, 5, 1, 0, 6, 3, 0, 0, 0, 0];
+    auto reader = ByteReader(join);
+    const j = deserialize!ClientLfgJoin(reader);
+    assert(j.roles == 0x0A && j.slots == [261 | 6 << 24] && j.comment == "");
+
+    const state = QueueState(true, true, false, false, [261 | 6 << 24], "hi");
+    assert(lfgUpdatePlayer(UpdateType.joined, state).body_ == [5, 1, 1, 0, 0, 1, 5, 1, 0, 6, 'h', 'i', 0]);
+    assert(lfgUpdatePlayer(UpdateType.removed, QueueState.init).body_ == [7, 0]);
+    assert(lfgUpdateParty(UpdateType.joined, state, false).body_
+        == [5, 1, 0, 1, 0, 0, 0, 0, 0, 1, 5, 1, 0, 6, 'h', 'i', 0]);
+    assert(lfgJoinResult(JoinResult.deserterPlayer).body_ == [12, 0, 0, 0, 0, 0, 0, 0]);
+    assert(lfgJoinResult(JoinResult.noSlotsParty, 0, [MemberLocks(2, null)]).body_
+        == [6, 0, 0, 0, 0, 0, 0, 0, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    assert(lfgRoleCheckUpdate(RoleCheckState.inProgress, true, [261 | 6 << 24], [RoleCheckMember(2, true, 3, 80)])
+        .body_ == [2, 0, 0, 0, 1, 1, 5, 1, 0, 6, 1, 2, 0, 0, 0, 0, 0, 0, 0, 1, 3, 0, 0, 0, 80]);
+    assert(lfgRoleChosen(2, true, 8).body_ == [2, 0, 0, 0, 0, 0, 0, 0, 1, 8, 0, 0, 0]);
+    QueueWait wait;
+    ubyte[] status = [5, 1, 0, 6];
+    foreach (i; 0 .. 5 * 4)
+        status ~= 0xFF; // five waits, not known (-1)
+    status ~= [1, 1, 2, 30, 0, 0, 0];
+    assert(lfgQueueStatus(261 | 6 << 24, wait, 1, 1, 2, 30).body_ == status);
 }

@@ -519,7 +519,8 @@ enum mapDifficultyFormat = "nii" ~ "xxxxxxxxxxxxxxxxx" ~ "iix"; ///
 
 /// 3.3.5a's `LFGDungeons.dbc`: what the Dungeon Finder offers (baaronz/decomp `LfgDungeonsRec`): a dungeon of a type (1
 /// a dungeon, 2 a raid, 4 a zone, 5 a heroic dungeon, 6 a random dungeon), its levels, map and difficulty (0 normal,
-/// 1 heroic), its flags (`lfgListed`, `lfgSeasonal`), its faction (-1 both, 0 Horde, 1 Alliance) and expansion.
+/// 1 heroic), its flags (`lfgListed`, `lfgSeasonal`), its faction (-1 both, 0 Horde, 1 Alliance), expansion and
+/// group (`LfgDungeonsRec.m_groupID`).
 struct LfgDungeonEntry
 {
     uint id;
@@ -530,6 +531,7 @@ struct LfgDungeonEntry
     uint type;
     int faction;
     uint expansion;
+    uint group;      /// a random dungeon's dungeons are those of its group, type and difficulty
 
     /// Its slot, as the client names it: the id and the type (`CGLookingForGroup::UpdateRandomDungeons`).
     uint slot() const pure nothrow @nogc @safe
@@ -543,7 +545,7 @@ enum uint lfgListed = 0x2;
 /// ditto: a seasonal one, offered only while the server lists it (`IsRandomDungeonUnlocked`)
 enum uint lfgSeasonal = 0x4;
 
-enum lfgDungeonFormat = "n" ~ "xxxxxxxxxxxxxxxxx" ~ "iiixxiiiiixixx" ~ "xxxxxxxxxxxxxxxxx"; ///
+enum lfgDungeonFormat = "n" ~ "xxxxxxxxxxxxxxxxx" ~ "iiixxiiiiixixi" ~ "xxxxxxxxxxxxxxxxx"; ///
 
 /// 3.3.5a's `GlyphProperties.dbc`: a glyph's passive spell and its kind (0 major, 1 minor).
 struct GlyphPropertiesEntry

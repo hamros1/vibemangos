@@ -3,7 +3,9 @@
 From the 3.3.5a client's decompilation (baaronz/decomp: `WoW/Source/Ui/LFGInfo.cpp` `LFGPacketHandler`,
 `ParseBlackList`, `ParsePartyInfo`; `CGLookingForGroup.cpp`; `LFGInfo_Scripts.cpp`). Opcode numbers are TrinityCore
 3.3.5's Opcodes.h (`SMSG_LFG_PLAYER_INFO` 0x36F, `SMSG_LFG_PARTY_INFO` 0x372, `CMSG_LFD_PLAYER_LOCK_INFO_REQUEST`
-0x36E, `CMSG_LFD_PARTY_LOCK_INFO_REQUEST` 0x371, `CMSG_LFG_JOIN` 0x35C, `SMSG_LFG_DISABLED` 0x398). Integers are little-endian; "guid" is 8 bytes unpacked unless "packed"; strings end with a zero.
+0x36E, `CMSG_LFD_PARTY_LOCK_INFO_REQUEST` 0x371, `CMSG_LFG_JOIN` 0x35C, `CMSG_LFG_LEAVE` 0x35D, `CMSG_LFG_SET_ROLES`
+0x36A, `SMSG_LFG_ROLE_CHECK_UPDATE` 0x363, `SMSG_LFG_JOIN_RESULT` 0x364, `SMSG_LFG_QUEUE_STATUS` 0x365,
+`SMSG_LFG_UPDATE_PLAYER` 0x367, `SMSG_LFG_UPDATE_PARTY` 0x368, `SMSG_LFG_ROLE_CHOSEN` 0x2BB, `SMSG_LFG_DISABLED` 0x398). Integers are little-endian; "guid" is 8 bytes unpacked unless "packed"; strings end with a zero.
 
 A *slot* is a dungeon as the client names it: `LFGDungeons.dbc`'s id (bits 0-23) and its type (bits 24-31,
 `LFGDungeons.dbc`'s `TypeID`). Roles are bits: 1 leader, 2 tank, 4 healer, 8 damage.
@@ -79,3 +81,16 @@ the variable parts times the strangers.)
 
 **`SMSG_LFG_DISABLED`**: (empty) the client clears its Dungeon Finder state and says "This system is currently
 disabled."
+
+## Roles by class
+
+The client offers each class only its roles (`CGLookingForGroup.cpp` `s_classRoles`, by class id 1-11, the leader
+bit included): 0x0B, 0x0F, 0x09, 0x09, 0x0D, 0x0B, 0x0D, 0x09, 0x09, 0x00, 0x0F.
+
+## Times and debuffs (3.3.5)
+
+Dungeon Deserter (71041) lasts 30 minutes, Dungeon Cooldown (71328) 15 (3.3.5a Spell.dbc; warcraft.wiki.gg Patch
+3.3.3: "has been increased to 30 minutes, up from 15 minutes"; "The cooldown for using the Random Dungeon option
+remains 15 minutes"). Luck of the Draw (72221) is a flat 5% in 3.3 ("Previously gave a flat 5% bonus if you had at
+least one random player in the group", warcraft.wiki.gg Luck_of_the_Draw). The role check's and proposal's times,
+and the kick vote's, are stated nowhere found; this server's are its own.

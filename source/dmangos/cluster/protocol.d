@@ -26,7 +26,7 @@ import dmangos.serialization : deserialize, LengthPrefix, serialize;
 @safe: // the compiler checks every function here
 
 /// Changes whenever a message changes; nodes speaking another version are turned away.
-enum ushort protocolVersion = 147; // 3.3.5a: a replicated creature's vehicle (`MovementBlock.vehicleId`)
+enum ushort protocolVersion = 148; // 3.3.5a: the Dungeon Finder's group commands (`GroupCommand.numbers`)
 
 /// Size of a frame header.
 enum frameHeaderSize = 16;
@@ -929,6 +929,10 @@ enum GroupOp : ubyte
     lfgSwitch,       /// `number`: 0 auto join, 1 auto fill; `number2`: on (1) or off (0)
     lfgList,         /// the list for a wish: `number` its type, `number2` its entry
     partyAssignment, /// 2.4.3: `target` the raid's main tank (`number` 0) or main assist (1), set (`number2` 1) or not
+    // 3.3.5a's Dungeon Finder (`dmangos.world.social.dungeonfinderservice`)
+    dungeonJoin,     /// `number`: `DungeonAsk`; `number2`: a refusal (`JoinResult`, 0 none); `numbers`: `dungeonNumbers`
+    dungeonLeave,    /// out of the queue
+    dungeonRoles,    /// the role check answered: as `dungeonJoin` (`numbers` the locks alone)
 }
 
 /// What a `GmRemote` does to its target.
@@ -985,6 +989,7 @@ struct GroupCommand
     @LengthPrefix!uint string text2;
     uint number;
     uint number2;
+    @LengthPrefix!uint uint[] numbers; /// 3.3.5a's Dungeon Finder: the dungeons asked for, and the player's locks
 }
 
 /// One member of a `GroupState`.
@@ -1497,7 +1502,7 @@ private enum ulong protocolFingerprint = () {
 }();
 
 /// The protocol version whose messages `protocolFingerprint` was recorded for, and the fingerprint.
-private enum recordedVersion = 147, recordedFingerprint = 0x1fca010c005eeefeUL;
+private enum recordedVersion = 148, recordedFingerprint = 0x9c8c719e29d4ffdaUL;
 
 static assert(protocolVersion == recordedVersion && protocolFingerprint == recordedFingerprint,
     "the cluster messages (or protocolVersion) changed: if the messages changed, raise protocolVersion; then record "
