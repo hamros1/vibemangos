@@ -37,6 +37,7 @@ import dmangos.world.objects.updatefields : shapeshiftFormByte, shapeshiftFormFi
 public import dmangos.world.character.inventory : ItemRecord, parseNumbers;
 import dmangos.world.character.inventory : Inventory, InventoryOwner, Item;
 import dmangos.world.character.runes : Runes;
+import dmangos.world.character.achievements : CriteriaType;
 public import dmangos.world.core.money : Copper; // the purse is Copper
 import dmangos.world.character.playercreate : KnownAbilities, KnownSkill, NewSkill, NewSpell;
 import dmangos.world.spells : SpellEffect;
@@ -203,6 +204,26 @@ final class PlayerState : InventoryOwner
     int gmRatingBonus;
     static if (isWotlk)
         Runes runes; /// 3.3.5a: a Death Knight's runes
+    static if (isWotlk)
+    {
+        /// 3.3.5a: achievement criteria counted as things happen (`Achievements.counted`, handed over at login).
+        void delegate(CriteriaType type, uint asset, uint amount) achievementCounted;
+
+        /// ditto: `asset` counted for criteria of `type`.
+        void countAchievement(CriteriaType type, uint asset, uint amount = 1)
+        {
+            if (achievementCounted !is null)
+                achievementCounted(type, asset, amount);
+        }
+
+        /// ditto: a spell cast, from item `item` (0: none; TrinityCore's `Spell::_cast`).
+        void countCast(uint spell, uint item)
+        {
+            countAchievement(CriteriaType.castSpell, spell);
+            if (item)
+                countAchievement(CriteriaType.useItem, item);
+        }
+    }
 
     CharacterData data;
     ulong guid;

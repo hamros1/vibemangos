@@ -38,7 +38,26 @@ enum CriteriaType : uint
     honorableKills = 113,
     completeQuestsInZone = 11, /// "Loremaster of Dragonblight": quests done of a zone (`ZoneOrSort`)
     exploreArea = 43,
-    equipItem = 57,            /// "Equip the Sword of a Thousand Truths": worn now (it is earned on equipping)          /// "Explore Dun Morogh": a WorldMapOverlay.dbc piece, one of its areas explored
+    equipItem = 57,            /// "Equip the Sword of a Thousand Truths": worn now (it is earned on equipping)
+    // Counted as they happen (`counted`), not from the player's state:
+    castSpell = 29,            /// a spell cast (go), its id the asset
+    useItem = 41,              /// an item used, its entry
+    lootItem = 42,             /// an item looted, its entry; counted by the stack
+    doEmote = 54,              /// a text emote, its id (`/hug`)
+    useGameObject = 68,        /// an object used, its entry          /// "Explore Dun Morogh": a WorldMapOverlay.dbc piece, one of its areas explored
+}
+
+/// Whether criteria of `type` count as things happen (a kill, an item used), not from the player's state at a scan.
+bool countedAsTheyHappen(uint type) pure nothrow @nogc @safe
+{
+    with (CriteriaType)
+        switch (type)
+        {
+        case killCreature, castSpell, useItem, lootItem, doEmote, useGameObject:
+            return true;
+        default:
+            return false;
+        }
 }
 
 /// The achievement's flags (Achievement.dbc): a counter (statistic), realm firsts.
@@ -238,6 +257,23 @@ final class Achievements
         settle(touched, true);
     }
 
+    /**
+     * Something counted as it happens (`countedAsTheyHappen`: an item used, an object, an emote, a spell cast): the
+     * criteria of `type` for `asset` go up by `amount`. Criteria with more conditions (TrinityCore's
+     * `achievement_criteria_data`: a zone, a target, a script) count here without them.
+     */
+    void counted(CriteriaType type, uint asset, uint amount = 1)
+    {
+        if (!loaded)
+            return;
+        bool[uint] touched;
+        foreach (c; index.byType.get(type, null))
+            if (c.asset == asset && mayCount(c.achievement) && progress(c, counters.get(c.id, 0) + amount, announce: true))
+                touched[c.achievement] = true;
+        if (touched.length)
+            settle(touched, announce: true);
+    }
+
     /// Whether the player has earned `achievement`.
     bool has(uint achievement) const
     {
@@ -332,7 +368,7 @@ final class Achievements
         questsByZone = null;
         foreach (type, list; index.byType)
         {
-            if (type == CriteriaType.killCreature)
+            if (countedAsTheyHappen(type))
                 continue;
             foreach (c; list)
                 if (mayCount(c.achievement) && progress(c, stateOf(player, c), announce))
@@ -349,8 +385,9 @@ final class Achievements
     {
         final switch (cast(CriteriaType) c.type)
         {
-        case CriteriaType.killCreature:
-            return 0;
+        case CriteriaType.killCreature, CriteriaType.castSpell, CriteriaType.useItem, CriteriaType.lootItem,
+                CriteriaType.doEmote, CriteriaType.useGameObject:
+            return 0; // (counted as they happen)
         case CriteriaType.reachLevel:
             return player.level;
         case CriteriaType.reachSkillLevel:

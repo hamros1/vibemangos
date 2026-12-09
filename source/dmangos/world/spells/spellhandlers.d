@@ -2467,6 +2467,8 @@ package(dmangos.world):
         with (s)
         {
             enum uint notAnAction = 0x10000000; // SPELL_ATTR_EX2_NOT_AN_ACTION
+            static if (isWotlk) // achievements: the spell cast, the item it was cast from (TrinityCore's `Spell::_cast`)
+                me.state.countCast(spell.id, c.triggered ? 0 : c.castItemEntry);
             static if (isWotlk) // a Death Knight's runes, once the hit is known (`dmangos.world.character.runes`)
                 if (!c.triggered && !wildObjectOnly && c.castItemEntry == 0 && spell.casting.runeCostId)
                     runesShown = payRuneCost(me, env.clientData, spell.casting.runeCostId, results, c.targets.unit);

@@ -5,6 +5,7 @@ module dmangos.world.social.chathandlers;
 
 import std.typecons : Flag, No, Yes;
 import dmangos.clientversion : isWotlk;
+import dmangos.world.character.achievements : CriteriaType;
 import dmangos.protocol.packet : packet;
 
 final class Chat
@@ -404,6 +405,8 @@ final class Chat
         const textEntry = env.clientData.emotesText.lookup(request.textEmote);
         if (textEntry is null)
             return;
+        static if (isWotlk)
+            me.state.countAchievement(CriteriaType.doEmote, request.textEmote);
 
         // A one-shot animation, or a state that lasts until the player moves.
         const emote = textEntry.emote;

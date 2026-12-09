@@ -24,6 +24,7 @@ import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.character.loot : Loot, Looter;
 import dmangos.world.core.map : Map;
 import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.world.character.achievements : CriteriaType;
 import dmangos.protocol.gameobject : ClientAlterAppearance, enableBarberShop, gameObjectPageText;
 import dmangos.protocol.npc : capEntries;
 import dmangos.protocol.packet : packet;
@@ -322,6 +323,8 @@ final class ObjectUse
             return;
         if (!clientWouldUse(go))
             return;
+        static if (isWotlk)
+            me.state.countAchievement(CriteriaType.useGameObject, go.template_.entry);
         me.mounting.dismountToUse(go); // by hand, off the mount unless usable mounted (`dmangos.world.character.mounting`)
         import dmangos.world.instances.alterac : AlteracRules;
         if (auto copy = me.battlefield.current())

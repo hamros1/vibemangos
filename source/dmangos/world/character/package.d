@@ -112,7 +112,7 @@ import dmangos.cluster.services : ServiceHost;
 import dmangos.protocol.packet : Packet;
 import dmangos.protocol.worldstate : notification;
 import dmangos.scripting.registry : ScriptRuntime;
-import dmangos.world.character.achievements : AchievementHolder, Achievements;
+import dmangos.world.character.achievements : AchievementHolder, Achievements, CriteriaType;
 import dmangos.world.character.durability : Durability;
 import dmangos.world.character.corpse : Corpse;
 import dmangos.world.character.inventory : Inventory;
@@ -269,7 +269,11 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
     // `Looter`: what loot asks of the player, done by its looting part.
     uint storeLoot(uint item, uint count, int randomPropertyId, Flag!"sendError" sendError)
     {
-        return looting.storeLoot(item, count, randomPropertyId, sendError);
+        const result = looting.storeLoot(item, count, randomPropertyId, sendError);
+        static if (isWotlk) // achievements: an item looted, by the stack
+            if (result == 0)
+                state.countAchievement(CriteriaType.lootItem, item, count);
+        return result;
     }
 
     /// ditto
