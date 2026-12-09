@@ -14,6 +14,7 @@ static import dmangos.content.slavepens;
 static import dmangos.content.underbog;
 static import dmangos.content.steamvault;
 static import dmangos.content.manatombs;
+static import dmangos.content.mechanar;
 static import dmangos.content.auchenai;
 static import dmangos.content.sethekk;
 static import dmangos.content.shadowlabyrinth;
@@ -91,7 +92,7 @@ static import dmangos.content.wareffort; // the war effort
 /// Every module holding scripts.
 version (ClientTbc) private alias tbcInstances = AliasSeq!(dmangos.content.ramparts, dmangos.content.bloodfurnace,
     dmangos.content.shatteredhalls, dmangos.content.slavepens, dmangos.content.underbog, dmangos.content.steamvault, dmangos.content.manatombs, dmangos.content.auchenai, dmangos.content.sethekk,
-    dmangos.content.shadowlabyrinth, dmangos.content.tbcworld);
+    dmangos.content.shadowlabyrinth, dmangos.content.mechanar, dmangos.content.tbcworld);
 else private alias tbcInstances = AliasSeq!();
 
 alias scriptModules = AliasSeq!(tbcInstances, dmangos.content.scourgeinvasion, dmangos.content.deadmines, dmangos.content.westfall, dmangos.content.spells,
