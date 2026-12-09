@@ -36,6 +36,9 @@ enum CriteriaType : uint
     learnSkillLineSpells = 75, /// "Obtain 15 companion pets": spells known of a skill line
     learnSkillLineRecipes = 112, /// "Learn 25 cooking recipes": ditto, a profession's
     honorableKills = 113,
+    completeQuestsInZone = 11, /// "Loremaster of Dragonblight": quests done of a zone (`ZoneOrSort`)
+    exploreArea = 43,
+    equipItem = 57,            /// "Equip the Sword of a Thousand Truths": worn now (it is earned on equipping)          /// "Explore Dun Morogh": a WorldMapOverlay.dbc piece, one of its areas explored
 }
 
 /// The achievement's flags (Achievement.dbc): a counter (statistic), realm firsts.
@@ -155,6 +158,7 @@ final class Achievements
     private uint sinceScan;
     private size_t questCount; // (a scan's)
     private ulong[uint] skillLineSpells; // (a scan's: spells known by skill line)
+    private ulong[int] questsByZone; // (a scan's: quests done, by their zone; null till counted)
 
     /// The scan of the criteria the player's state decides, each so often.
     enum uint scanMs = 5000;
@@ -325,6 +329,7 @@ final class Achievements
         bool[uint] touched;
         questCount = questCount.max;
         skillLineSpells = null;
+        questsByZone = null;
         foreach (type, list; index.byType)
         {
             if (type == CriteriaType.killCreature)
@@ -381,6 +386,28 @@ final class Achievements
                     }
             skillLineSpells[c.asset] = n;
             return n;
+        case CriteriaType.completeQuestsInZone:
+            if (questsByZone is null)
+            {
+                questsByZone[0] = 0; // (counted)
+                foreach (id; player.questsRewarded())
+                    if (const q = env.worldData.quests.quest(id))
+                        ++questsByZone[q.zoneOrSort];
+            }
+            return questsByZone.get(cast(int) c.asset, 0);
+        case CriteriaType.equipItem:
+        {
+            import dmangos.world.core.defines : equipmentSlotEnd;
+
+            if (player.inventory !is null)
+                foreach (ubyte slot; 0 .. equipmentSlotEnd)
+                    if (const item = player.inventory.equipped(slot))
+                        if (item.proto !is null && item.proto.entry == c.asset)
+                            return 1;
+            return 0;
+        }
+        case CriteriaType.exploreArea:
+            return explored(player, c.asset) ? 1 : 0;
         case CriteriaType.honorableKills:
             static if (isWotlk)
             {
@@ -391,6 +418,23 @@ final class Achievements
             else
                 return 0;
         }
+    }
+
+    /**
+     * Whether the player explored an area of world map piece `overlay` (WorldMapOverlay.dbc), by the areas' explore
+     * flags (`PLAYER_EXPLORED_ZONES_1`'s bits: TrinityCore 3.3.5's `ACHIEVEMENT_CRITERIA_TYPE_EXPLORE_AREA`).
+     */
+    private bool explored(PlayerState player, uint overlay)
+    {
+        const piece = env.clientData.worldMapOverlays.lookup(overlay);
+        if (piece is null)
+            return false;
+        foreach (id; piece.areas)
+            if (id)
+                if (const area = env.clientData.areas.lookup(id))
+                    if (player.values.explored(area.exploreFlag))
+                        return true;
+        return false;
     }
 
     private static bool questRewarded(PlayerState player, uint quest)

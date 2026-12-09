@@ -359,6 +359,15 @@ struct SpellRuneCostEntry
 
 enum spellRuneCostFormat = "niiii"; ///
 
+/// 3.3.5a's `WorldMapOverlay.dbc`: a piece of the world map, and the areas whose exploring shows it (0: none).
+struct WorldMapOverlayEntry
+{
+    uint id;
+    uint[4] areas;
+}
+
+enum worldMapOverlayFormat = "nxiiii" ~ "xxxxxxxxxxx"; ///
+
 /// 3.3.5a's `SpellDifficulty.dbc`: one spell's ids by the copy's difficulty (10 or 5 normal, 25 normal or 5 heroic,
 /// 10 heroic, 25 heroic; 0 where it has none).
 struct SpellDifficultyEntry
@@ -1193,6 +1202,8 @@ final class ClientData
         DbcStore!(ScalingStatDistributionEntry, scalingStatDistributionFormat) scalingStatDistributions; /// ditto
     @DbcFile(isWotlk ? "ScalingStatValues" : "ScalingStatValues (3.3.5a's only)", required: false)
         DbcStore!(ScalingStatValuesEntry, scalingStatValuesFormat) scalingStatValues; /// ditto
+    @DbcFile(isWotlk ? "WorldMapOverlay" : "WorldMapOverlay (3.3.5a's only)", required: false)
+        DbcStore!(WorldMapOverlayEntry, worldMapOverlayFormat) worldMapOverlays; /// ditto
     @DbcFile(isWotlk ? "SpellDifficulty" : "SpellDifficulty (3.3.5a's only)", required: false)
         DbcStore!(SpellDifficultyEntry, spellDifficultyFormat) spellDifficulties; /// ditto
     @DbcFile(isWotlk ? "Achievement" : "Achievement (3.3.5a's only)", required: false)

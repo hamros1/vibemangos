@@ -370,6 +370,14 @@ struct UpdateValues
             return get!UNIT_FIELD_AURA(slot);
         }
 
+    /// Whether a player explored the area of explore flag `flag` (`PLAYER_EXPLORED_ZONES_1`'s bit; false past them).
+    bool explored(uint flag) const
+    {
+        import dmangos.world.core.defines : exploredZonesSize;
+
+        return flag / 32 < exploredZonesSize && (get!PLAYER_EXPLORED_ZONES_1(flag / 32) & (1u << (flag % 32))) != 0;
+    }
+
     /// The model a unit shows.
     @property uint displayId() const
     {
