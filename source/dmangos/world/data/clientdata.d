@@ -359,6 +359,16 @@ struct SpellRuneCostEntry
 
 enum spellRuneCostFormat = "niiii"; ///
 
+/// 3.3.5a's `SpellDifficulty.dbc`: one spell's ids by the copy's difficulty (10 or 5 normal, 25 normal or 5 heroic,
+/// 10 heroic, 25 heroic; 0 where it has none).
+struct SpellDifficultyEntry
+{
+    uint id;
+    uint[4] spells;
+}
+
+enum spellDifficultyFormat = "niiii"; ///
+
 /// 3.3.5a's `CurrencyTypes.dbc`: a currency's item, its category, and its bit in `PLAYER_FIELD_KNOWN_CURRENCIES` (from
 /// 1; the client's `CGCurrencyTypes::BuildDisplayList` lists the currencies whose bits are set).
 struct CurrencyTypeEntry
@@ -1150,6 +1160,8 @@ final class ClientData
         DbcStore!(BarberShopStyleEntry, barberShopStyleFormat) barberShopStyles; /// ditto
     @DbcFile(isWotlk ? "SpellRuneCost" : "SpellRuneCost (3.3.5a's only)", required: false)
         DbcStore!(SpellRuneCostEntry, spellRuneCostFormat) spellRuneCosts; /// ditto
+    @DbcFile(isWotlk ? "SpellDifficulty" : "SpellDifficulty (3.3.5a's only)", required: false)
+        DbcStore!(SpellDifficultyEntry, spellDifficultyFormat) spellDifficulties; /// ditto
     @DbcFile(isWotlk ? "Achievement" : "Achievement (3.3.5a's only)", required: false)
         DbcStore!(AchievementEntry, achievementFormat) achievements; /// 3.3.5a's
     @DbcFile(isWotlk ? "Achievement_Category" : "Achievement_Category (3.3.5a's only)",

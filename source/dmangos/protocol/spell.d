@@ -229,9 +229,10 @@ Packet[] spellFailurePackets(ulong caster, uint spell, SpellCastResult result)
         return [failure];
 }
 
-/// `SMSG_SPELLNONMELEEDAMAGELOG`
+/// `SMSG_SPELLNONMELEEDAMAGELOG`; `victimHealth` the target's health before the damage (3.3.5a tells what the damage
+/// had beyond it, the combat log's "(N overkill)", as TrinityCore 3.3.5 does).
 Packet nonMeleeDamageLog(ulong target, ulong attacker, uint spell, uint damage, uint school, uint absorb, int resist,
-    Flag!"periodic" periodic, uint blocked, Flag!"crit" crit)
+    Flag!"periodic" periodic, uint blocked, Flag!"crit" crit, uint victimHealth = uint.max)
 {
     enum uint hitTypeCrit = 0x02;
     ByteWriter w;
@@ -240,7 +241,7 @@ Packet nonMeleeDamageLog(ulong target, ulong attacker, uint spell, uint damage, 
     w.put(spell);
     w.put(damage);
     static if (isWotlk)
-        w.put(0u); // overkill, none told (`HandleSpellNonMeleeDamageLog`, baaronz/decomp)
+        w.put(damage > victimHealth ? damage - victimHealth : 0u); // overkill (`HandleSpellNonMeleeDamageLog`, baaronz/decomp)
     w.put(cast(ubyte) schoolOnWire(school));
     w.put(absorb);
     w.put(resist);

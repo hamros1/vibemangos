@@ -90,6 +90,7 @@ mixin template CreatureCasting()
     import std.random : uniform, uniform01;
     import dmangos.bytes : ByteWriter;
     import dmangos.world.spells.auras : makeAura;
+    import dmangos.world.spells.difficulty : forDifficulty;
     import dmangos.world.combat : AttackType, calculateMeleeDamage, hasInArc, MeleeDamage, MeleeHitOutcome;
     import dmangos.world.creatures.casting : creatureWeaponSpellDamage, isArcaneMissilesChannel, nextWeaponSwingEffect,
         weaponSpellMiss;
@@ -646,7 +647,7 @@ mixin template CreatureCasting()
 
     bool castSpell(const(SpellInfo)* spell, ulong target, uint flags, CustomValues custom = CustomValues.init)
     {
-        return prepareCast(spell, target, flags, custom, selectedChannelTarget: false);
+        return prepareCast(forDifficulty(lore, world_, spell), target, flags, custom, selectedChannelTarget: false);
     }
 
     private bool prepareCast(const(SpellInfo)* spell, ulong target, uint flags, CustomValues custom,
@@ -2797,7 +2798,7 @@ mixin template CreatureCasting()
     /// ditto
     bool scriptCast(uint spell, ulong target, uint flags, bool selectedChannelTarget = false)
     {
-        return prepareCast(lore is null ? null : lore.spellInfo(spell), target, flags, CustomValues.init,
+        return prepareCast(forDifficulty(lore, world_, lore is null ? null : lore.spellInfo(spell)), target, flags, CustomValues.init,
             selectedChannelTarget);
     }
 

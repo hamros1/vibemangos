@@ -17,6 +17,7 @@ import dmangos.world.instances.bgqueue : battlegroundOfMap;
 import dmangos.scripting.api : EntityRef;
 import dmangos.world.instances.scripthost : InstanceScript;
 import dmangos.protocol.instance : instanceSaveCreated;
+import dmangos.protocol.login : CalendarRaidReset, calendarRaidOrigin;
 import dmangos.world.data.database : DungeonFightCheckpoint, InstanceChestRecord, InstanceCorpseRecord, PickpocketRecord,
     QuestActorCheckpoint, WorldDatabase;
 import dmangos.world.core.map : Map, MapObject;
@@ -328,6 +329,21 @@ final class Dungeons
         raidResets_[mapId] = t2;
         env.worldDatabase.saveRaidReset(mapId, t2);
         return t2;
+    }
+
+    /// The raids' resets as the calendar shows them: each raid map's period, and where its next reset falls in it.
+    CalendarRaidReset[] raidResetSchedule()
+    {
+        CalendarRaidReset[] resets;
+        foreach (ref entry; context.clientData.maps.rows)
+            if (entry.isRaid)
+            {
+                const period = raidResetDays(entry.mapId) * 86_400L;
+                const next = raidResetAt(entry.mapId);
+                resets ~= CalendarRaidReset(entry.mapId, cast(uint) period,
+                    cast(uint) (((next - calendarRaidOrigin) % period + period) % period));
+            }
+        return resets;
     }
 
     /**

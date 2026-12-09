@@ -53,20 +53,22 @@ unittest
     assert(wotlkHitInfo(HitInfo.normalSwing2 | HitInfo.block | HitInfo.glancing, 10, 0) == 0x12002);
 }
 
-/// `SMSG_ATTACKERSTATEUPDATE`: one damage line, no debug block.
-Packet attackerStateUpdate(const ref MeleeDamage d)
+/// `SMSG_ATTACKERSTATEUPDATE`: one damage line, no debug block; `victimHealth` the victim's health before the blow
+/// (3.3.5a tells what the damage had beyond it).
+Packet attackerStateUpdate(const ref MeleeDamage d, uint victimHealth = uint.max)
 {
     static if (isWotlk)
-        return wotlkAttackerStateUpdate(d);
+        return wotlkAttackerStateUpdate(d, d.damage > victimHealth ? d.damage - victimHealth : 0);
     else
         return classicAttackerStateUpdate(d);
 }
 
 /**
- * 3.3.5a's: the overkill after the damage (none told), the absorbed and resisted amounts only with their hit-info
- * bits, the victim's state a byte, the blocked amount only with the block bit (`ATTACKROUNDINFO::Unpack`).
+ * 3.3.5a's: the overkill after the damage (the combat log's "(N overkill)": TrinityCore 3.3.5 takes the damage past
+ * the victim's health), the absorbed and resisted amounts only with their hit-info bits, the victim's state a byte,
+ * the blocked amount only with the block bit (`ATTACKROUNDINFO::Unpack`).
  */
-private Packet wotlkAttackerStateUpdate(const ref MeleeDamage d)
+private Packet wotlkAttackerStateUpdate(const ref MeleeDamage d, uint overkill)
 {
     enum uint absorbBits = 0x60, resistBits = 0x180, blockBit = 0x2000;
     const hitInfo = wotlkHitInfo(d.hitInfo, d.damage, d.absorbed) | (d.blocked ? blockBit : 0);
@@ -75,7 +77,7 @@ private Packet wotlkAttackerStateUpdate(const ref MeleeDamage d)
     w.putPackedGuid(d.attacker);
     w.putPackedGuid(d.target);
     w.put(d.damage);
-    w.put(uint(0)); // overkill
+    w.put(overkill);
     w.put(ubyte(1));
     w.put(schoolOnWire(d.school));
     w.put(float(d.damage));

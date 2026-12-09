@@ -237,7 +237,8 @@ uint spellDamage(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uin
     }
     const absorbed = victim.absorb(school, damage, caster.guid); // a player's shields
     caster.sendAround(nonMeleeDamageLog(target: victim.combatGuid,
-        attacker: caster.guid, spell.id, damage, school, absorbed, resisted, No.periodic, 0, crit ? Yes.crit : No.crit));
+        attacker: caster.guid, spell.id, damage, school, absorbed, resisted, No.periodic, 0, crit ? Yes.crit : No.crit,
+        victim.health));
     if (victim.alive)
     {
         auto blow = how.periodic ? Blow.periodic(school) : Blow.spell(school, crit);

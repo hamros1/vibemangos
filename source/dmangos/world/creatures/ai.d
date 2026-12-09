@@ -1638,7 +1638,7 @@ private:
         auto d = calculateMeleeDamage(self, other, hand, map.random);
         if ((d.absorbed = target.absorb(d.school, d.damage, me.guid)) != 0)
             d.hitInfo |= HitInfo.absorb;
-        map.sendToObservers(me.guid, attackerStateUpdate(d));
+        map.sendToObservers(me.guid, attackerStateUpdate(d, target.health));
         if (d.damage)
             triggerCombatTimer(); // direct damage either way
         target.meleeHitBy(me.guid, d);

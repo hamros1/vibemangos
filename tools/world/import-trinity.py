@@ -88,9 +88,9 @@ PLACED = {'def_id': 't.id', 'map': 't.map', 'spawn_mask': 't.spawnMask', 'x': 't
 # Our loot source: TrinityCore's table, and the kind of condition on its rows (ConditionMgr.h, CONDITION_SOURCE_TYPE).
 LISTS = {'creature': ('creature', 1), 'gameobject': ('gameobject', 4), 'item': ('item', 5), 'disenchant': ('disenchant', 2),
          'pickpocketing': ('pickpocketing', 8), 'skinning': ('skinning', 11), 'reference': ('reference', 10),
-         'prospecting': ('prospecting', 9), 'milling': ('milling', 7), 'spell': ('spell', 12)}
-# The lists numbered by an item's (or a spell's) own number, not past LOOT.
-OWN_NUMBERS = ('item', 'prospecting', 'milling', 'spell')
+         'prospecting': ('prospecting', 9), 'milling': ('milling', 7), 'spell': ('spell', 12), 'fishing': ('fishing', 3)}
+# The lists numbered by an item's (or a spell's, or a fishing zone's) own number, not past LOOT.
+OWN_NUMBERS = ('item', 'prospecting', 'milling', 'spell', 'fishing')
 
 
 def plain(name):
@@ -196,16 +196,36 @@ def loot(db, source, target):
                        f"(SELECT loot_id FROM {target}.loot WHERE source = 'prospecting')",
         'milling': f'SELECT Entry FROM {source}.milling_loot_template',
         'spell': f'SELECT Entry FROM {source}.spell_loot_template',
+        # Northrend's waters (TBC-DB's zones kept)
+        'fishing': f"SELECT Entry FROM {source}.fishing_loot_template WHERE Entry NOT IN "
+                   f"(SELECT loot_id FROM {target}.loot WHERE source = 'fishing')",
     }
     for ours in LISTS:
         add_loot(db, source, target, ours, used[ours])
     use_creature_loot(db, source, target, f'SELECT id FROM {target}.added_creature')
+    fishing_zones(db, source, target)
     db.run(f"UPDATE {target}.gameobject_def d SET d.data_1 = IF(d.data_1 + {LOOT} IN (SELECT loot_id FROM {target}.loot "
            f"WHERE source = 'gameobject'), d.data_1 + {LOOT}, 0) WHERE d.type IN (3, 25) AND d.data_1 > 0 "
            f'AND d.id IN (SELECT id FROM {target}.added_gameobject)')
     db.run(f"UPDATE {target}.item_def SET disenchant_id = 0 WHERE id IN (SELECT id FROM {target}.added_item) AND disenchant_id "
            f"NOT IN (SELECT loot_id FROM {target}.loot WHERE source = 'disenchant')")
     drop_broken_references(db, target)
+
+
+def encounters(db, source, target):
+    """What credits each of TrinityCore's dungeon encounters (DungeonEncounter.dbc) that TARGET has no row for: a
+    creature's death (0) or a spell's cast (1), as ours."""
+    add(db, source, target, 'instance_encounter',
+        {'id': 't.entry', 'credit_type': 't.creditType', 'credit_entry': 't.creditEntry'},
+        f'{source}.instance_encounters t', f't.entry NOT IN (SELECT id FROM {target}.instance_encounter)',
+        'encounter credits')
+
+
+def fishing_zones(db, source, target):
+    """The fishing skill each of TrinityCore's zones asks that TARGET has none for (Northrend's)."""
+    add(db, source, target, 'fishing_zone_skill', {'zone_id': 't.entry', 'required_skill': 't.skill'},
+        f'{source}.skill_fishing_base_level t',
+        f't.entry NOT IN (SELECT zone_id FROM {target}.fishing_zone_skill)', 'fishing zones')
 
 
 def drop_broken_references(db, target):
@@ -1438,7 +1458,7 @@ class Conditions:
 
 # The sources (TrinityCore's SourceTypeOrReferenceId) whose conditions come: the loot lists (LISTS), gossip menus'
 # texts (14) and options (15), quests to take (19), and wares (23).
-CONDITIONED = (1, 2, 4, 5, 7, 8, 9, 10, 11, 12, 14, 15, 19, 23)
+CONDITIONED = (1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 14, 15, 19, 23)
 
 
 def conditions(db, source, target, events):
@@ -1606,6 +1626,34 @@ def paths(db, source, target):
            f'WHERE c.id IN (SELECT creature_spawn_id FROM {target}.creature_spawn_waypoint)')
 
 
+def addons(db, source, target):
+    """How the placements and creature kinds added stand (`creature_addon`, `creature_template_addon`): mounted,
+    sitting or kneeling, weapons drawn, a lasting emote, and the auras they keep (quest states among them: feigned
+    death, the unseen, "Cosmetic" effects). Not 3.3.5a's animation tier or visibility flags, which ours lack."""
+    columns = {'mount': 'a.mount', 'stand_state': 'a.StandState', 'sheath_state': 'a.SheathState',
+               'emote': 'a.emote', 'auras': "NULLIF(TRIM(a.auras), '')"}
+    add(db, source, target, 'creature_spawn_addon', {'creature_spawn_id': 's.id', **columns},
+        f'{source}.creature_addon a JOIN {target}.added_spawn s ON s.guid = a.guid',
+        f's.id NOT IN (SELECT creature_spawn_id FROM {target}.creature_spawn_addon)', 'placement addons')
+    add(db, source, target, 'creature_def_addon', {'creature_def_id': 'a.entry', **columns},
+        f'{source}.creature_template_addon a',
+        f'a.entry IN (SELECT id FROM {target}.added_creature) '
+        f'AND a.entry NOT IN (SELECT creature_def_id FROM {target}.creature_def_addon)', 'creature kind addons')
+
+
+def formations(db, source, target):
+    """The patrol groups of the placements added (`creature_formations`): each member follows its leader where they
+    stand to each other at spawn (our follow link, 0x200), and joins its fights as TrinityCore's group AI says: the
+    members the leader's (its bit 1: our 0x1), the leader theirs (bit 2: our 0x2). The leader walks its own path."""
+    add(db, source, target, 'creature_spawn_link',
+        {'creature_spawn_id': 'm.id', 'master_creature_spawn_id': 'l.id',
+         'flags': '512 | IF(f.groupAI & 1, 1, 0) | IF(f.groupAI & 2, 2, 0)'},
+        f'{source}.creature_formations f JOIN {target}.added_spawn m ON m.guid = f.memberGUID '
+        f'JOIN {target}.added_spawn l ON l.guid = f.leaderGUID',
+        f'f.memberGUID <> f.leaderGUID AND m.id NOT IN (SELECT creature_spawn_id FROM {target}.creature_spawn_link)',
+        'formation members')
+
+
 def equipment(db, source, target):
     """The weapons of the creature kinds added: TrinityCore's first set of each (`creature_equip_template`, ID 1),
     as ours numbered EQUIPMENT plus the kind's id. Not yet: a placement's other set, or none
@@ -1732,8 +1780,9 @@ def fill_only(args):
            f'condition_id int unsigned NULL, PRIMARY KEY (source_type, source_group, source_entry)) '
            f'SELECT DISTINCT SourceTypeOrReferenceId AS source_type, SourceGroup AS source_group, '
            f'SourceEntry AS source_entry, NULL AS condition_id FROM {source}.conditions '
-           f'WHERE SourceTypeOrReferenceId IN (7, 9, 12) AND SourceId = 0')
-    for ours, table in (('prospecting', 'prospecting'), ('milling', 'milling'), ('spell', 'spell')):
+           f'WHERE SourceTypeOrReferenceId IN (3, 7, 9, 12) AND SourceId = 0')
+    for ours, table in (('prospecting', 'prospecting'), ('milling', 'milling'), ('spell', 'spell'),
+                        ('fishing', 'fishing')):
         add_loot(db, source, target, ours, f'SELECT Entry FROM {source}.{table}_loot_template WHERE Entry NOT IN '
                  f"(SELECT loot_id FROM {target}.loot WHERE source = '{ours}')")
     db.run(f'DROP TABLE {target}.trinity_condition')
@@ -1747,6 +1796,8 @@ def fill_only(args):
     achievement_rewards(db, source, target)
     dalaran_sewers(db, source, target)
     spell_targets(db, source, target)
+    encounters(db, source, target)
+    fishing_zones(db, source, target)
 
 
 def behavior_only(args):
@@ -1842,6 +1893,8 @@ def main():
              'movement_type': 'IF(t.MovementType = 1 AND t.wander_distance > 0, 1, 0)'},
             f'{source}.creature t JOIN {target}.added_spawn s ON s.guid = t.guid', '1')
         paths(db, source, target)
+        formations(db, source, target)
+        addons(db, source, target)
     if where['gameobject']:
         db.run(f'DROP TABLE IF EXISTS {target}.added_object')
         db.run(f'CREATE TABLE {target}.added_object (guid int unsigned PRIMARY KEY, id int unsigned) '
@@ -1872,6 +1925,7 @@ def main():
     achievement_rewards(db, source, target)
     dalaran_sewers(db, source, target)
     spell_targets(db, source, target)
+    encounters(db, source, target)
     travel(db, source, target)
     behavior(db, source, target)
     levels(db, source, target)

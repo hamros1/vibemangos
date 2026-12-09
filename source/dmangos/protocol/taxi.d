@@ -26,14 +26,19 @@ Packet newTaxiPath()
     return Packet(Opcode.SMSG_NEW_TAXI_PATH, null);
 }
 
-/// `SMSG_SHOWTAXINODES`: the map at flight master `npc`, at node `node`, with the nodes known (`mask`, a bit each).
+/**
+ * `SMSG_SHOWTAXINODES`: the map at flight master `npc`, at node `node`, with the nodes known (`mask`, a bit each).
+ * 3.3.5a's client reads as many 64-bit words as its highest node needs (`CGTaxiMap::InitializeGame`, baaronz/decomp:
+ * TaxiNodes.dbc's 440, so 7), which is 14 of ours; the rest of ours is kept, never sent.
+ */
 Packet showTaxiNodes(ulong npc, uint node, const uint[taxiMaskSize] mask)
 {
+    enum size_t sent = isWotlk ? 14 : taxiMaskSize;
     ByteWriter w;
     w.put(1u);
     w.put(npc);
     w.put(node);
-    foreach (value; mask)
+    foreach (value; mask[0 .. sent])
         w.put(value);
     return Packet(Opcode.SMSG_SHOWTAXINODES, w.data);
 }

@@ -14,6 +14,7 @@ import dmangos.world.session.crypt : HeaderCrypt, serverHeaderLength;
 import dmangos.world.session.opcodes;
 import dmangos.clientversion : isWotlk;
 import dmangos.protocol.achievement : allAchievementData;
+import dmangos.protocol.instance : RaidLockout;
 import dmangos.world.session.packets; // the other groups' types, while they move
 
 // ---------------------------------------------------------------------------
@@ -153,24 +154,61 @@ Packet calendarPendingNone()
     return Packet(Opcode.SMSG_CALENDAR_SEND_NUM_PENDING, w.data);
 }
 
-/**
- * 3.3.5a's `SMSG_CALENDAR_SEND_CALENDAR`, empty: no invitations, events, lockouts, raid resets or holidays; the server's
- * Unix time and its packed date, and the raids' base date (the client's `PH_SMSG_CALENDAR_SEND_CALENDAR`,
- * baaronz/decomp Calendar.cpp; the base date TrinityCore 3.3.5's constant, the cores' estimate).
- */
-Packet calendarEmpty(uint serverNow, uint packedDate)
+/// The calendar's raids' base date: the raid resets are told from it (TrinityCore 3.3.5's constant, the cores' estimate).
+enum uint calendarRaidOrigin = 1_135_753_200; // 2005-12-28 07:00
+
+/// A raid's resets on the calendar: every `periodSeconds`, the first `offsetSeconds` past `calendarRaidOrigin`.
+struct CalendarRaidReset
 {
-    enum uint raidOrigin = 1_135_753_200; // 2005-12-28 07:00
+    uint map;
+    uint periodSeconds;
+    uint offsetSeconds;
+}
+
+/**
+ * 3.3.5a's `SMSG_CALENDAR_SEND_CALENDAR`: no invitations or events; the server's Unix time and its packed date, the
+ * player's lockouts (map, difficulty, seconds left, instance id), the raids' base date and their resets (map, period,
+ * offset), and no holidays: the client keeps Holidays.dbc's then (the client's `PH_SMSG_CALENDAR_SEND_CALENDAR`,
+ * baaronz/decomp Calendar.cpp, clears its holidays only for a list).
+ */
+Packet calendar(uint serverNow, uint packedDate, const RaidLockout[] lockouts = null,
+    const CalendarRaidReset[] resets = null)
+{
     ByteWriter w;
     w.put(0u); // invitations
     w.put(0u); // events
     w.put(serverNow);
     w.put(packedDate);
-    w.put(0u); // lockouts
-    w.put(raidOrigin);
-    w.put(0u); // raid resets
+    w.put(cast(uint) lockouts.length);
+    foreach (l; lockouts)
+    {
+        w.put(l.map);
+        w.put(uint(l.heroic));
+        w.put(l.secondsLeft);
+        w.put(ulong(l.instance));
+    }
+    w.put(calendarRaidOrigin);
+    w.put(cast(uint) resets.length);
+    foreach (r; resets)
+    {
+        w.put(r.map);
+        w.put(r.periodSeconds);
+        w.put(r.offsetSeconds);
+    }
     w.put(0u); // holidays
     return Packet(Opcode.SMSG_CALENDAR_SEND_CALENDAR, w.data);
+}
+
+unittest
+{
+    import dmangos.bytes : ByteReader;
+
+    auto p = calendar(1000, 7, [RaidLockout(533, 42, 3600, true)], [CalendarRaidReset(533, 604_800, 3600)]);
+    auto r = ByteReader(p.body_);
+    assert(r.read!uint == 0 && r.read!uint == 0 && r.read!uint == 1000 && r.read!uint == 7);
+    assert(r.read!uint == 1 && r.read!uint == 533 && r.read!uint == 1 && r.read!uint == 3600 && r.read!ulong == 42);
+    assert(r.read!uint == calendarRaidOrigin && r.read!uint == 1);
+    assert(r.read!uint == 533 && r.read!uint == 604_800 && r.read!uint == 3600 && r.read!uint == 0 && r.empty);
 }
 
 /// 3.3.5a's `SMSG_UI_TIME`: the server's Unix time, which timer world states count from (decomp

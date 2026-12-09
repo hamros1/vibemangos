@@ -6,7 +6,7 @@ module dmangos.world.session.queryhandlers;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.achievement : ClientQueryInspectAchievements;
 import dmangos.protocol.item : readItemOk;
-import dmangos.protocol.login : calendarDisabled, calendarEmpty, calendarPendingNone, uiTime;
+import dmangos.protocol.login : calendarDisabled, calendarPendingNone, uiTime;
 import dmangos.protocol.lfg : lfgDisabled;
 import dmangos.protocol.packet : Packet;
 import dmangos.protocol.query : ClientPlayedTime, itemNameQueryResponse;
@@ -14,7 +14,6 @@ import dmangos.protocol.unit : inspect, inspectTalent;
 import dmangos.world.character.quests : secondsToDailyReset;
 import dmangos.world.character.talenthandlers : glyphsOf, talentRanks;
 import dmangos.world.data.clientdata : TalentEntry;
-import dmangos.world.session.charscreen : gameTimeBits;
 
 final class Queries
 {
@@ -107,15 +106,6 @@ final class Queries
         void handleCalendarPending()
         {
             me.deliver(calendarPendingNone());
-        }
-
-    static if (isWotlk)
-        /// 3.3.5a's calendar opened: an empty one (no events, lockouts or holidays yet), on the server's date.
-        @Handles(Opcode.CMSG_CALENDAR_GET_CALENDAR, WorldState.inWorld)
-        void handleCalendarGet()
-        {
-            me.deliver(calendarEmpty(cast(uint) env.unixTime,
-                gameTimeBits()));
         }
 
     static if (isWotlk)

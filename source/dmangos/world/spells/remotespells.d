@@ -816,7 +816,7 @@ final class RemoteSpells
         {
             if ((hit.absorbed = victim.absorb(hit.school, hit.damage)) != 0)
                 hit.hitInfo |= HitInfo.absorb;
-            const packet = attackerStateUpdate(hit);
+            const packet = attackerStateUpdate(hit, victim.health);
             if (victim.kind == UnitKind.player)
                 map_.sendToWatchers(victim.session, packet, Yes.includeSelf);
             else

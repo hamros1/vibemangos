@@ -11,6 +11,7 @@ module dmangos.world.social.grouphandlers;
 import dmangos.protocol.group : ClientRaidReadyCheck, ClientRaidTargetUpdate;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.group : ClientPartyAssignment, partyMemberStatsFull, raidReadyCheck, raidReadyCheckAnswer, raidReadyCheckFinished;
+import dmangos.protocol.instance : RaidLockout;
 import dmangos.protocol.login : raidDifficulty;
 import dmangos.protocol.packet : ClientWord, packet;
 import dmangos.world.core.worldenvironment : WorldEnvironment;
@@ -298,19 +299,36 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_REQUEST_RAID_INFO, WorldState.inWorld)
     void handleRequestRaidInfo()
     {
-        import dmangos.protocol.instance : RaidLockout, raidInstanceInfo;
+        import dmangos.protocol.instance : raidInstanceInfo;
+
+        me.deliver(raidInstanceInfo(lockouts()));
+    }
+
+    /// Its binds with a lockout: a raid's, a heroic copy's once locked (their reset time set).
+    private RaidLockout[] lockouts()
+    {
         import dmangos.world.instances.dungeons : Dungeons;
 
-        // Its binds with a lockout: a raid's, a heroic copy's once locked (their reset time set)
-        RaidLockout[] lockouts;
+        RaidLockout[] list;
         const now = env.unixTime;
         foreach (key, id; dungeons.bindsOf(me.state.guid))
             if (const state = id in dungeons.instances)
                 if (state.resetAt > now)
-                    lockouts ~= RaidLockout(key & ~Dungeons.heroicBind, id, cast(uint) (state.resetAt - now),
+                    list ~= RaidLockout(key & ~Dungeons.heroicBind, id, cast(uint) (state.resetAt - now),
                         (key & Dungeons.heroicBind) != 0);
-        me.deliver(raidInstanceInfo(lockouts));
+        return list;
     }
+
+    static if (isWotlk)
+        /// 3.3.5a's calendar opened: no events, but the player's lockouts and the raids' resets, on the server's date.
+        @Handles(Opcode.CMSG_CALENDAR_GET_CALENDAR, WorldState.inWorld)
+        void handleCalendarGet()
+        {
+            import dmangos.protocol.login : calendar;
+            import dmangos.world.session.charscreen : gameTimeBits;
+
+            me.deliver(calendar(cast(uint) env.unixTime, gameTimeBits(), lockouts(), dungeons.raidResetSchedule()));
+        }
 
     /// Logging out: invitations lapse; a party (not a raid) is left
     /// when logging out normally; the others see the player go offline.

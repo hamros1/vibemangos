@@ -418,7 +418,7 @@ package(dmangos.world):
         auto d = calculateMeleeDamage(attacker, other.state.fighter, type, me.map.random);
         if ((d.absorbed = other.auras.absorbIncoming(d.school, d.damage, me.state.guid)) != 0)
             d.hitInfo |= HitInfo.absorb;
-        me.map.sendToWatchers(me, attackerStateUpdate(d), Yes.includeSelf);
+        me.map.sendToWatchers(me, attackerStateUpdate(d, other.state.values.health), Yes.includeSelf);
         enterCombatFor(combatLinger);
         if (me.state.powerType == Power.rage && type != AttackType.ranged)
             me.state.modifyPower(Power.rage, swingRage(d, type));
@@ -719,7 +719,7 @@ package(dmangos.world):
         auto d = calculateMeleeDamage(attacker, target.fighter, type, me.map.random);
         if ((d.absorbed = target.absorb(d.school, d.damage, me.state.guid)) != 0)
             d.hitInfo |= HitInfo.absorb;
-        me.map.sendToWatchers(me, attackerStateUpdate(d), Yes.includeSelf);
+        me.map.sendToWatchers(me, attackerStateUpdate(d, target.health), Yes.includeSelf);
 
         // In combat from the first swing, until a while after the last.
         enterCombatFor(combatLinger);
