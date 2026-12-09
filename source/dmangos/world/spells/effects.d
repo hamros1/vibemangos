@@ -114,23 +114,25 @@ SpellMissInfo rollHit(ref Caster caster, const(SpellInfo)* spell, UnitRef target
 }
 
 /**
- * 3.3.5a: `spell` (cast by `player`, or null: a creature) landed on the targets of `results` it did not miss: each
+ * 3.3.5a: `spell` (cast by `player`, or null: creature `caster`) landed on the targets of `results` it did not miss: each
  * counts for the caster's criteria of casting it at a target and a player's of being its target (TrinityCore's
  * `CAST_SPELL2` and `BE_SPELL_TARGET`, as a spell hits a unit, the caster itself too).
  */
-void countLanded(Map map, const(SpellInfo)* spell, const(TargetResult)[] results, Character player)
+void countLanded(Map map, const(SpellInfo)* spell, const(TargetResult)[] results, Character player,
+    UnitRef caster = UnitRef.init)
 {
-    import dmangos.world.character.achievements : CriteriaType;
+    import dmangos.world.character.achievements : CountedOn, CriteriaType;
 
     static if (isWotlk)
         foreach (r; results)
             if (r.miss == SpellMissInfo.none)
             {
+                auto target = map.unit(r.guid);
                 if (player !is null)
-                    player.state.countAchievement(CriteriaType.castSpell2, spell.id);
-                if (auto other = map.unit(r.guid))
-                    if (other.kind == UnitKind.player)
-                        other.session.state.countAchievement(CriteriaType.beSpellTarget, spell.id);
+                    player.state.countAchievement(CriteriaType.castSpell2, spell.id, 1, CountedOn(target));
+                if (target && target.kind == UnitKind.player)
+                    target.session.state.countAchievement(CriteriaType.beSpellTarget, spell.id, 1,
+                        CountedOn(player is null ? caster : player.unit));
             }
 }
 

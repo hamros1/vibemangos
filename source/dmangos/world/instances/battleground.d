@@ -858,7 +858,7 @@ final class Battleground
             if (auto c = participant(guid))
             {
                 const won = winner != Winner.none && teamWins(m.team, winner);
-                c.battlegroundEnded(managed ? 0 : markSpells[type][won ? 0 : 1], mapId);
+                c.battlegroundEnded(managed ? 0 : markSpells[type][won ? 0 : 1], mapId, won);
             }
         if (winner == Winner.alliance)
             message(stringAllianceWins, ChatType.CHAT_MSG_BG_SYSTEM_NEUTRAL);

@@ -274,9 +274,12 @@ package(dmangos.world):
                 me.state.name), Yes.includeSelf);
             info!"%s: '%s' %s a duel with '%s'"(me.remoteAddress, me.state.name, how == DuelEnd.won ? "lost" : "fled",
                 other.me.state.name);
-            static if (isWotlk) // achievements: TrinityCore's `LOSE_DUEL`, a duel lost (not fled)
+            static if (isWotlk) // achievements: TrinityCore's `LOSE_DUEL` and the winner's `WIN_DUEL` (not fled)
                 if (how == DuelEnd.won)
+                {
                     me.state.countAchievement(CriteriaType.loseDuel, 0);
+                    other.me.state.countAchievement(CriteriaType.winDuel, 0);
+                }
         }
         if (me.map.findObject(duel.arbiter) !is null)
             me.map.removeObject(duel.arbiter);

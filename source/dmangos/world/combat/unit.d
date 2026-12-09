@@ -656,6 +656,7 @@ void dealDamage(UnitRef attacker, UnitRef victim, uint damage, const Blow blow)
                 victim.creature.ai.parried();
             break;
         }
+    countKillingBlow(attacker, victim, damage);
     final switch (victim.kind)
     {
     case UnitKind.none:
@@ -664,6 +665,30 @@ void dealDamage(UnitRef attacker, UnitRef victim, uint damage, const Blow blow)
         return victim.session.sufferDamage(attacker, damage, blow);
     case UnitKind.creature:
         return creatureDamaged(attacker, victim, damage, blow);
+    }
+}
+
+/**
+ * 3.3.5a: `damage` kills `victim`: a killing blow for the player behind `attacker` (itself, or its pet's owner), counted
+ * before the death so that the victim's auras still count (TrinityCore's `GET_KILLING_BLOWS`, in `Unit::Kill`); not
+ * a duel's last blow, which leaves its loser standing.
+ */
+private void countKillingBlow(UnitRef attacker, UnitRef victim, uint damage)
+{
+    static if (isWotlk)
+    {
+        import dmangos.world.character.achievements : CountedOn, CriteriaType;
+
+        auto fields = victim.fields;
+        if (!damage || !attacker || !victim.alive || fields is null || damage < fields.health)
+            return;
+        auto by = attacker.kind == UnitKind.creature && attacker.creature.petOwner
+            ? attacker.map.unit(attacker.creature.petOwner) : attacker;
+        if (!by || by.kind != UnitKind.player || by.session.state is null)
+            return;
+        if (victim.kind == UnitKind.player && by.session.dueling.duelingWith(victim.combatGuid))
+            return;
+        by.session.state.countAchievement(CriteriaType.killingBlows, 0, 1, CountedOn(victim));
     }
 }
 

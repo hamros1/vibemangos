@@ -122,6 +122,13 @@ TABLES = [
         dict(name='body', sql='text', key=False, default=None, null=True, src=['Body']),
         dict(name='mail_template_id', sql='int(10) unsigned', key=False, default='0', null=False, src=['MailTemplateID']),
     ]),
+    dict(name='achievement_criterion_condition', upstream='trinity_achievement_criteria_data', since=23, columns=[
+        dict(name='criterion_id', sql='int(11)', key=True, default=None, null=False, src=['criteria_id']),
+        dict(name='type', sql='tinyint(3) unsigned', key=True, default='0', null=False, src=['type']),
+        dict(name='value_1', sql='int(10) unsigned', key=False, default='0', null=False, src=['value1']),
+        dict(name='value_2', sql='int(10) unsigned', key=False, default='0', null=False, src=['value2']),
+        dict(name='script_name', sql='char(64)', key=False, default="''", null=False, src=['ScriptName']),
+    ]),
     dict(name='quest_poi_point', upstream='trinity_quest_poi_points', since=19, columns=[
         dict(name='quest_id', sql='int(10) unsigned', key=True, default=None, null=False, src=['QuestID']),
         dict(name='poi_id', sql='int(10) unsigned', key=True, default=None, null=False, src=['Idx1']),

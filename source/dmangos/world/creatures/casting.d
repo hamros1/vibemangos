@@ -1627,7 +1627,7 @@ mixin template CreatureCasting()
             }
             foreach (other; reflectedBy)
                 other.session.classRules.reflectBack(spell, me.guid);
-            countLanded(world_, spell, results, null);
+            countLanded(world_, spell, results, null, world_.unit(me.guid));
             foreach (other; resistedBy)
                 other.session.classRules.spellResistedBy(spell, world_.unit(me.guid));
         }

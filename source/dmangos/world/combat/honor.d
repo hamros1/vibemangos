@@ -693,14 +693,15 @@ final class Honor
             const points = honorableKillPoints(me.state.level, victim.level, victim.visualRank,
                 killsTodayOf(cast(uint) victim.guid), groupSize);
         addPoints(points, HonorType.honorable, 4, cast(uint) victim.guid, victim.guid, victim.rank);
-        static if (isWotlk) // achievements: TrinityCore's `HK_CLASS`, `HK_RACE`, `HONORABLE_KILL_AT_AREA`
+        static if (isWotlk) // achievements: TrinityCore's `HK_CLASS`, `HK_RACE`, `HONORABLE_KILL_AT_AREA`, `HONORABLE_KILL`
         {
-            import dmangos.world.character.achievements : CriteriaType;
+            import dmangos.world.character.achievements : CountedOn, CriteriaType;
 
             if (victim.classId)
                 me.state.countAchievement(CriteriaType.honorableKillClass, victim.classId);
             me.state.countAchievement(CriteriaType.honorableKillRace, victim.race);
             me.state.countAchievement(CriteriaType.honorableKillAtArea, me.state.area);
+            me.state.countAchievement(CriteriaType.honorableKill, 0, 1, CountedOn(me.map.unit(victim.guid)));
         }
     }
 

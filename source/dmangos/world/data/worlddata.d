@@ -21,6 +21,7 @@ import dmangos.world.creatures.pet : PetData;
 import dmangos.world.creatures.dbscripts : DbScriptData;
 import dmangos.world.data.worldstateexpression : WorldStateExpressions;
 import dmangos.world.character.reputation : Spillover;
+import dmangos.world.character.achievements : CriterionCondition, loadCriterionConditions;
 import dmangos.world.creatures.creature : CreatureAddon, CreatureClassStats, CreatureSpawn, CreatureTemplate, classStatsKey,
     creatureTemplateQuery, parseAddonAuras;
 import dmangos.world.objects.gameobject : GameObjectSpawn, GameObjectTemplate, GameObjectType;
@@ -757,6 +758,7 @@ final class WorldData
     uint[3][][uint] spellClicks;                    /// `spell_click`, by creature: spell, cast flags, user type
     QuestPoi[][uint] questPois;                     /// 3.3.5a's `quest_poi` with its points, by quest
     AchievementReward[uint] achievementRewards;     /// 3.3.5a's `achievement_reward`, by achievement
+    CriterionCondition[][uint] criterionConditions; /// 3.3.5a's `achievement_criterion_condition`, by criterion
     WaypointStore waypoints;                        /// `creature_movement` and `creature_movement_template`
     PoolChooser pools;                              /// `pool_*`: which pooled spawns are up now (null: none pooled)
     EventAiData eventAi;                            /// `creature_ai_scripts`, by creature entry
@@ -1882,6 +1884,7 @@ final class WorldData
     {
         loadQuestPois(world);
         loadAchievementRewards(world);
+        criterionConditions = loadCriterionConditions(world);
         foreach (row; world.query!"SELECT creature_def_id, spell_id, cast_flags, user_type FROM spell_click"())
             spellClicks.require(row.get!uint(0), null) ~= [row.get!uint(1), row.get!uint(2), row.get!uint(3)];
     }
@@ -2247,12 +2250,7 @@ unittest
 /// One member of a pool: a creature, a game object, or another pool.
 struct PoolMember
 {
-    enum Kind
-    {
-        creature,
-        gameObject,
-        pool,
-    }
+    enum Kind { creature, gameObject, pool } ///
 
     Kind kind;
     uint id;

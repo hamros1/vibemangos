@@ -37,7 +37,7 @@ import dmangos.world.objects.updatefields : shapeshiftFormByte, shapeshiftFormFi
 public import dmangos.world.character.inventory : ItemRecord, parseNumbers;
 import dmangos.world.character.inventory : Inventory, InventoryOwner, Item;
 import dmangos.world.character.runes : Runes;
-import dmangos.world.character.achievements : CriteriaType;
+import dmangos.world.character.achievements : CountedOn, CriteriaType;
 public import dmangos.world.core.money : Copper; // the purse is Copper
 import dmangos.world.character.playercreate : KnownAbilities, KnownSkill, NewSkill, NewSpell;
 import dmangos.world.spells : SpellEffect;
@@ -207,13 +207,13 @@ final class PlayerState : InventoryOwner
     static if (isWotlk)
     {
         /// 3.3.5a: achievement criteria counted as things happen (`Achievements.counted`, handed over at login).
-        void delegate(CriteriaType type, uint asset, uint amount) achievementCounted;
+        void delegate(CriteriaType type, uint asset, uint amount, CountedOn on) achievementCounted;
 
-        /// ditto: `asset` counted for criteria of `type`.
-        void countAchievement(CriteriaType type, uint asset, uint amount = 1)
+        /// ditto: `asset` counted for criteria of `type`, `on` a unit or with a value (for their conditions).
+        void countAchievement(CriteriaType type, uint asset, uint amount = 1, CountedOn on = CountedOn.init)
         {
             if (achievementCounted !is null)
-                achievementCounted(type, asset, amount);
+                achievementCounted(type, asset, amount, on);
         }
 
         /// ditto: a spell cast, from item `item` (0: none; TrinityCore's `Spell::_cast`).

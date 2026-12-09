@@ -16,8 +16,9 @@ interface BattlegroundParticipant
     /// Whether it has an aura of `spell` (Inactive, Idle).
     bool battlegroundHasAura(uint spell);
 
-    /// The battle on `map` ended: alive again, its marks (`markSpell`; 0: paid with the published result).
-    void battlegroundEnded(uint markSpell, uint map);
+    /// The battle on `map` ended, `won` or not: alive again, its marks (`markSpell`; 0: paid with the published
+    /// result).
+    void battlegroundEnded(uint markSpell, uint map, bool won);
 
     /// Bonus honor; whether it counted.
     bool battlegroundBonusHonor(uint honor);

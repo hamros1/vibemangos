@@ -16,6 +16,8 @@ import dmangos.world.core.context : WorldContext;
 import dmangos.world.core.mapworld : MapWorld;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.character.loot : Loot, LootRule;
+import dmangos.world.character.achievements : CountedOn;
+import dmangos.world.combat.unit : UnitRef;
 import dmangos.world.core.map : Map;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.clientversion : isTbc, isWotlk;
@@ -1111,7 +1113,7 @@ private void creditKill(imported!"dmangos.world.character".Character player, uin
 {
     player.quests.killedMonster(entry, victim);
     static if (isWotlk)
-        player.achievements.killed(entry, heroic);
+        player.achievements.killed(entry, heroic, CountedOn(player.map is null ? UnitRef.init : player.map.unit(victim)));
 }
 
 package void rewardCreatureExperience(MapWorld world, Map map, Creature victim, ulong tapper)

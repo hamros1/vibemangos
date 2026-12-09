@@ -1153,6 +1153,16 @@ def achievement_rewards(db, source, target):
         f'{source}.achievement_reward t', f't.ID NOT IN (SELECT achievement_id FROM {target}.achievement_reward)')
 
 
+
+def achievement_conditions(db, source, target):
+    """TrinityCore's achievement criteria conditions (`achievement_criteria_data`), those TARGET has none of."""
+    add(db, source, target, 'achievement_criterion_condition', {
+        'criterion_id': 't.criteria_id', 'type': 't.type', 'value_1': 't.value1', 'value_2': 't.value2',
+        'script_name': 't.ScriptName'},
+        f'{source}.achievement_criteria_data t', f't.criteria_id NOT IN '
+        f'(SELECT criterion_id FROM {target}.achievement_criterion_condition)')
+
+
 # 3.3.5a's Dalaran Sewers (BattlemasterList 10, map 617): its gates (event 254, closed until the start) and its Shadow
 # Sight buffs (event 253), which TrinityCore spawns from its code (`BattlegroundDS::SetupBattleground`: the cores'
 # estimate): template, x, y, z, orientation, rotation, event.
@@ -1813,6 +1823,7 @@ def fill_only(args):
     icon_names(db, source, target)
     difficulty_entries(db, source, target)
     achievement_rewards(db, source, target)
+    achievement_conditions(db, source, target)
     dalaran_sewers(db, source, target)
     spell_targets(db, source, target)
     encounters(db, source, target)
@@ -1943,6 +1954,7 @@ def main():
     icon_names(db, source, target)
     difficulty_entries(db, source, target)
     achievement_rewards(db, source, target)
+    achievement_conditions(db, source, target)
     dalaran_sewers(db, source, target)
     spell_targets(db, source, target)
     encounters(db, source, target)

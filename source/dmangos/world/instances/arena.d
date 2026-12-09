@@ -131,15 +131,21 @@ final class ArenaRules : BattlegroundRules
         foreach (Side side; [Side.alliance, Side.horde])
             copy.publishArenaResult(side, side == w, changes[side], match.ratings[side == w ? l : w],
                 participants(copy, side));
-        static if (isWotlk) // the winners' achievements: TrinityCore's `WIN_ARENA`, by the arena's map
+        static if (isWotlk) // the winners' achievements: TrinityCore's `WIN_ARENA`, by the arena's map, `WIN_RATED_ARENA`
         {
             import dmangos.world.character : Character;
-            import dmangos.world.character.achievements : CriteriaType;
+            import dmangos.world.character.achievements : CountedOn, CriteriaType;
+            import dmangos.world.combat.unit : UnitRef;
 
             foreach (guid, ref m; copy.members)
                 if (m.team == w)
                     if (auto who = cast(Character) copy.participant(guid))
+                    {
                         who.state.countAchievement(CriteriaType.winArena, copy.mapId);
+                        // (`WIN_RATED_ARENA`'s value: the team's rating; TrinityCore's, the player's own)
+                        who.state.countAchievement(CriteriaType.winRatedArena, 0, 1, CountedOn(UnitRef.init,
+                            match.ratings[w] ? match.ratings[w] : 1));
+                    }
         }
     }
 

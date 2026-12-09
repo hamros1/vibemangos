@@ -11,6 +11,13 @@
  * Not here yet: realm firsts (flags 0x100, 0x200); criteria with a start, fail or timer event; the other types.
  * A dungeon's or raid's kill counts in its heroic or 25-player category only there, in the others only not there
  * (the categories' names: "Lich King Heroic", "... 25-Player Raid").
+ *
+ * A criterion counts only while its conditions hold (TrinityCore's `achievement_criteria_data`, our
+ * `achievement_criterion_condition`, read as its `AchievementCriteriaData::Meets` reads them): the unit counted on
+ * (a creature's entry, a player's class, race, team, gender, health; its level, its auras), the player's auras, zone
+ * or area, map, class and race, the value counted (a rating), the map's difficulty and players. A condition of a
+ * kind not judged here (a script, a holiday, an instance's script, a battleground's score) leaves its criterion
+ * uncounted.
  */
 module dmangos.world.character.achievements;
 
@@ -18,6 +25,35 @@ import dmangos.world.data.clientdata : AchievementCriteriaEntry, AchievementEntr
 import dmangos.clientversion : isWotlk;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.character.player : PlayerState;
+import dmangos.world.combat.unit : UnitKind, UnitRef;
+import dmangos.world.core.map : Map;
+
+/// A condition on a criterion (`achievement_criterion_condition`): its kind (TrinityCore's
+/// `AchievementCriteriaDataType`) and two values.
+struct CriterionCondition
+{
+    ubyte type;           ///
+    uint value1, value2;  ///
+}
+
+/// 3.3.5a's `achievement_criterion_condition`, by criterion (none before 3.3.5a).
+CriterionCondition[][uint] loadCriterionConditions(C)(C world)
+{
+    CriterionCondition[][uint] conditions;
+    static if (isWotlk)
+        foreach (row; world.query!"SELECT criterion_id, type, value_1, value_2 FROM achievement_criterion_condition"())
+            conditions.require(row.get!uint(0), null) ~= CriterionCondition(cast(ubyte) row.get!uint(1),
+                row.get!uint(2), row.get!uint(3));
+    return conditions;
+}
+
+/// What a count is about, for its criterion's conditions: the unit it was at (a kill's, a spell's target) and the
+/// value it carries (a rated win's rating).
+struct CountedOn
+{
+    UnitRef target; ///
+    uint value;     ///
+}
 
 /// The criteria types tracked (the client's data's descriptions; see the module documentation).
 enum CriteriaType : uint
@@ -49,10 +85,12 @@ enum CriteriaType : uint
     gainAura = 69,             /// an aura the player gained, its spell's id
     fishInGameObject = 72,     /// a fishing pool fished, its entry
     castSpell2 = 110,          /// a spell of the player's landed on a target, its id (one count a target)
-    // (Of the PvP types, those none of whose criteria has a TrinityCore `achievement_criteria_data` condition: won
-    // battlegrounds (1), killing blows (56), honorable kills (35), rated wins (37) and duels won (76) have some, not
-    // evaluated yet, and stay uncounted.)
+    winBattleground = 1,       /// a battleground (or arena) won, its map
     completeBattleground = 15, /// a battleground (or arena) fought to its end, its map
+    winRatedArena = 37,        /// a rated arena match won (its value the rating)
+    honorableKill = 35,        /// an honorable kill (on its victim)
+    killingBlows = 56,         /// a killing blow (on its victim)
+    winDuel = 76,              /// a duel won
     winArena = 32,             /// a rated arena match won, its map
     honorableKillAtArea = 31,  /// an honorable kill in an area, its id
     honorableKillClass = 52,   /// ditto of a class, its id
@@ -68,7 +106,7 @@ bool countedAsTheyHappen(uint type) pure nothrow @nogc @safe
         {
         case killCreature, castSpell, useItem, lootItem, doEmote, useGameObject, beSpellTarget, gainAura,
                 fishInGameObject, castSpell2, completeBattleground, winArena, honorableKillAtArea, honorableKillClass,
-                honorableKillRace, loseDuel:
+                honorableKillRace, loseDuel, winBattleground, winRatedArena, honorableKill, killingBlows, winDuel:
             return true;
         default:
             return false;
@@ -172,6 +210,9 @@ interface AchievementHolder
 
     /// Achievement `id` earned: its reward given (3.3.5a: its title and its letter).
     void achievementRewarded(uint id);
+
+    /// The map the player is on (null when not in the world).
+    @property Map currentMap();
 }
 
 /// A player's achievements; see the module documentation.
@@ -251,7 +292,7 @@ final class Achievements
     }
 
     /// A creature of `entry` killed with the player's credit, in a heroic (or 25-player) instance or not.
-    void killed(uint entry, bool heroic)
+    void killed(uint entry, bool heroic, CountedOn on = CountedOn.init)
     {
         import std.algorithm.searching : canFind;
 
@@ -260,7 +301,7 @@ final class Achievements
         bool[uint] touched;
         foreach (c; index.byType.get(CriteriaType.killCreature, null))
         {
-            if (c.asset != entry || !mayCount(c.achievement))
+            if (c.asset != entry || !mayCount(c.achievement) || !meets(c, on))
                 continue;
             const a = env.clientData.achievements.lookup(c.achievement);
             if (a is null || (heroic && normalCategories.canFind(a.category))
@@ -277,13 +318,14 @@ final class Achievements
      * criteria of `type` for `asset` go up by `amount`. Criteria with more conditions (TrinityCore's
      * `achievement_criteria_data`: a zone, a target, a script) count here without them.
      */
-    void counted(CriteriaType type, uint asset, uint amount = 1)
+    void counted(CriteriaType type, uint asset, uint amount = 1, CountedOn on = CountedOn.init)
     {
         if (!loaded)
             return;
         bool[uint] touched;
         foreach (c; index.byType.get(type, null))
-            if (c.asset == asset && mayCount(c.achievement) && progress(c, counters.get(c.id, 0) + amount, announce: true))
+            if (c.asset == asset && mayCount(c.achievement) && meets(c, on)
+                    && progress(c, counters.get(c.id, 0) + amount, announce: true))
                 touched[c.achievement] = true;
         if (touched.length)
             settle(touched, announce: true);
@@ -307,6 +349,72 @@ final class Achievements
             return a !is null;
         const team = env.clientData.teamForRace(holder.state.race);
         return (a.faction == 0) == (team == Team.horde);
+    }
+
+    // Whether criterion `c`'s conditions hold for a count `on` (none: true).
+    private bool meets(const(AchievementCriteriaEntry)* c, CountedOn on)
+    {
+        if (const conditions = c.id in env.worldData.criterionConditions)
+            foreach (k; *conditions)
+                if (!meets(k, on))
+                    return false;
+        return true;
+    }
+
+    // ditto, one condition (TrinityCore's `AchievementCriteriaData::Meets`); a kind not judged here: false.
+    private bool meets(const CriterionCondition k, CountedOn on)
+    {
+        import dmangos.world.data.clientdata : Team;
+
+        auto player = holder.state;
+        auto target = on.target;
+        auto other = target && target.kind == UnitKind.player ? target.session.state : null;
+        switch (k.type)
+        {
+        case 0: // none
+            return true;
+        case 1: // the target a creature of this entry
+            return target && target.kind == UnitKind.creature && target.creature.template_.entry == k.value1;
+        case 2, 21: // the target's (the player's) class and race (0: any)
+            auto who = k.type == 2 ? other : player;
+            return who !is null && (!k.value1 || who.classId == k.value1) && (!k.value2 || who.race == k.value2);
+        case 3: // the target a player at no more than this share of its health
+            return other !is null && target.healthPercent <= k.value1;
+        case 5, 7: // the player's (the target's) aura of this spell, with this effect
+            auto set = k.type == 5 ? &player.auras : (target ? target.auraSet : null);
+            if (set !is null)
+                foreach (aura; set.list)
+                    if (aura.spell.id == k.value1 && (aura.effects & (1 << k.value2)))
+                        return true;
+            return false;
+        case 6: // the player in this zone or area
+            return player.zone == k.value1 || player.area == k.value1;
+        case 8: // the value counted against this one, by the comparison of `value2`
+            return k.value2 == 0 ? on.value == k.value1 : k.value2 == 1 ? on.value > k.value1
+                : k.value2 == 2 ? on.value < k.value1 : k.value2 == 3 ? on.value >= k.value1
+                : k.value2 == 4 && on.value <= k.value1;
+        case 9: // the target of this level or above
+            return target && target.fighter.level >= k.value1;
+        case 10: // the target a player of this gender
+            return other !is null && other.gender == k.value1;
+        case 12: // the map of this difficulty or above (a raid's size its own: 1 and 3 are 25-player)
+            auto map = holder.currentMap;
+            if (map is null)
+                return false;
+            const entry = env.clientData.maps.lookup(map.id);
+            if (entry !is null && entry.isRaid && (k.value1 == 1 || k.value1 == 3) != map.heroic)
+                return false;
+            return (map.heroic ? 1 : 0) >= k.value1;
+        case 13: // no more than this many players on the map
+            auto map = holder.currentMap;
+            return map !is null && map.playersNow().length <= k.value1;
+        case 14: // the target a player of this team (67 the Horde, 469 the Alliance)
+            return other !is null && (env.clientData.teamForRace(other.race) == Team.horde ? 67 : 469) == k.value1;
+        case 20: // the player on this map
+            return player.mapId == k.value1;
+        default: // a script, a holiday, an instance's script, a battleground's score...: not judged
+            return false;
+        }
     }
 
     // A criterion's counter set (never lowered); whether it moved.
@@ -386,7 +494,7 @@ final class Achievements
             if (countedAsTheyHappen(type))
                 continue;
             foreach (c; list)
-                if (mayCount(c.achievement) && progress(c, stateOf(player, c), announce))
+                if (mayCount(c.achievement) && meets(c, CountedOn.init) && progress(c, stateOf(player, c), announce))
                     touched[c.achievement] = true;
         }
         if (!announce) // at login, those met already but not yet earned
@@ -404,7 +512,8 @@ final class Achievements
                 CriteriaType.doEmote, CriteriaType.useGameObject, CriteriaType.beSpellTarget, CriteriaType.gainAura,
                 CriteriaType.fishInGameObject, CriteriaType.castSpell2, CriteriaType.completeBattleground,
                 CriteriaType.winArena, CriteriaType.honorableKillAtArea, CriteriaType.honorableKillClass,
-                CriteriaType.honorableKillRace, CriteriaType.loseDuel:
+                CriteriaType.honorableKillRace, CriteriaType.loseDuel, CriteriaType.winBattleground,
+                CriteriaType.winRatedArena, CriteriaType.honorableKill, CriteriaType.killingBlows, CriteriaType.winDuel:
             return 0; // (counted as they happen)
         case CriteriaType.reachLevel:
             return player.level;
