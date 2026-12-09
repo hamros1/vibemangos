@@ -1,12 +1,91 @@
 # dmangos
 
-A World of Warcraft 1.12.x server written in D. It supports client builds 5875 (1.12.1),
-6005 (1.12.2) and 6141 (1.12.3). The default setup runs two world server nodes that share
-one realm and its databases.
+A World of Warcraft server written in D, for three clients from one codebase:
+**1.12.x** (Classic), **2.4.3** (The Burning Crusade) and **3.3.5a** (Wrath of the Lich King).
 
-**Installing dmangos?** The [setup guide](docs/SETUP.md) takes you from a fresh checkout to
-your first login. Download the world database from [CMaNGOS Classic-DB on GitHub](https://github.com/cmangos/classic-db)
-and extract the client data from your own 1.12.x client.
+## Highlights
+
+- **Three clients, one codebase.** One build per client version: 1.12.1/1.12.2/1.12.3 (5875, 6005, 6141), 2.4.3 (8606)
+  and 3.3.5a (12340). One login server serves them all.
+- **One world, several processes.** The world is split into regions owned by different nodes. Players and creatures
+  cross between nodes with no loading screen, and a standby takes over if the coordinator dies.
+  [Clustering](docs/CLUSTER.md)
+- **Characters that survive crashes.** Each character's database rows have a single owner (fenced). Characters move
+  between nodes as snapshots and are saved often. Chaos tests kill nodes mid-play and check nothing is lost or duplicated.
+- **Rules from primary sources.** Formulas and behaviour come from client data, patch notes and client decompilation.
+  Other emulators are used to cross-check, not copied.
+- **Our own world database.** It has a versioned schema with migrations. Importers bring in CMaNGOS's Classic and
+  TBC databases and TrinityCore's for Northrend.
+- **A scripting API for content.** Bosses, dungeons, events and NPCs are D scripts against a stable API of about 1,300
+  declarations. [Scripting](docs/SCRIPTING.md)
+- **Checked on every change:**
+  - unit tests and tests on real client data;
+  - headless client bots that log in to each version;
+  - chaos runs;
+  - ratcheting lints (module length, raw update-field use, bare bool arguments, and more).
+
+## Where gameplay stands
+
+### 1.12.x: playable
+
+- **Characters:** every class and talent tree, professions, quests and reputations.
+- **Instances and PvP:**
+  - Every dungeon, with saved instance copies and raid lockouts.
+  - Raids: Molten Core, Onyxia, Blackwing Lair, Zul'Gurub, both Ahn'Qiraj raids and Naxxramas.
+  - Battlegrounds: Warsong Gulch, Arathi Basin and Alterac Valley, with the honor and rank system.
+- **World events:** the Scourge Invasion and the Ahn'Qiraj war effort.
+- **Social:** groups, raids, guilds, chat channels, mail, trade, the auction house (with an auction bot) and GM tickets.
+- **Open:** a few rule gaps tracked in the [rules audit](docs/RULES-AUDIT.md) and [spell coverage](docs/SPELLS.md).
+
+### 2.4.3: playable, content gaps
+
+- **Systems in place:**
+  - flying mounts;
+  - gems and sockets;
+  - heroic dungeons;
+  - arenas and arena teams;
+  - Eye of the Storm;
+  - daily quests;
+  - the TBC honor system.
+- **Protocol:** nearly complete (250 of the 270 client opcodes OregonCore handles).
+- **World data:** matches CMaNGOS-tbc row for row, with terrain for Outland and every instance.
+- **Scripted dungeons:**
+  - Hellfire Ramparts, the Blood Furnace and the Shattered Halls;
+  - the Slave Pens, the Underbog and the Steamvault;
+  - the Mana-Tombs, the Auchenai Crypts, the Sethekk Halls and the Shadow Labyrinth.
+- **Missing:**
+  - No TBC raid has scripts yet.
+  - The Arcatraz, the Black Morass and Old Hillsbrad can't be finished; the Mechanar is in progress.
+  - Scheduled game events (some dailies, Sun's Reach phases) and Halaa.
+- Details: [2.4.3 audit](docs/tbc-survey/audit-2026-12-08.md)
+
+### 3.3.5a: in progress
+
+- **Working:**
+  - login, characters, movement and the world from Classic and TBC;
+  - Death Knights' intro, runes and rune talents (the Ebon Hold quest line is not scripted yet);
+  - glyphs and dual talent specs;
+  - heirlooms;
+  - 3.0's buff and debuff stacking;
+  - heroic spell versions;
+  - achievements (many criteria types);
+  - a calendar showing lockouts and raid resets.
+- **Missing:**
+  - Northrend terrain;
+  - vehicles;
+  - the Dungeon Finder;
+  - Wintergrasp, Strand of the Ancients and Isle of Conquest;
+  - Wrath dungeon and raid scripts;
+  - hunter pet talents;
+  - most Death Knight ability scripts.
+- Details: [3.3.5a audit](docs/wotlk-survey/audit-2026-12-08.md)
+
+## Getting started
+
+The [setup guide](docs/SETUP.md) takes a fresh checkout to a first login on a 1.12 realm (a two-node cluster). It needs:
+
+- the [CMaNGOS Classic-DB](https://github.com/cmangos/classic-db) world database;
+- client data extracted from your own 1.12.x client.
 
 ## Using the server
 
@@ -28,7 +107,10 @@ and extract the client data from your own 1.12.x client.
 | Understand design and D conventions | [Design](docs/DESIGN.md) · [D conventions](docs/DLANG.md) |
 | Work on cluster services or gameplay scripts | [Cluster services](docs/SERVICES.md) · [Scripting](docs/SCRIPTING.md) |
 | Diagnose spell support or game rules | [Spell coverage](docs/SPELLS.md) · [Formulas](docs/FORMULAS.md) · [Rules audit](docs/RULES-AUDIT.md) |
+| Add or compare client versions | [Versions](docs/VERSIONS.md) · [Protocol](docs/PROTOCOL.md) |
 | Run or compare load tests | [Benchmarks](docs/BENCHMARKS.md) |
 
-The code is licensed under [AGPL-3.0-or-later](LICENSE). See [Notices](NOTICE.md) for third-party
-licenses and [Provenance](PROVENANCE.md) for the sources used by each module.
+## License
+
+The code is licensed under [AGPL-3.0-or-later](LICENSE). See [Notices](NOTICE.md) for third-party licenses and
+[Provenance](PROVENANCE.md) for the sources used by each module.
