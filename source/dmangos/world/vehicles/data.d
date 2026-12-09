@@ -14,7 +14,7 @@ struct VehicleAccessory
     byte seat;           /// its seat, an index of `Vehicle.dbc`'s eight
     uint entry;          /// the creature
     bool minion;         /// it is the vehicle's (a summon of it), not a creature of its own
-    ubyte summonType;    /// how it goes (TrinityCore's `TempSummonType`)
+    ubyte summonType;    /// how it goes (a `TempSpawnType`: the importer turns TrinityCore's `TempSummonType` into ours)
     uint summonTimerMs;  /// ditto, after how long
 }
 

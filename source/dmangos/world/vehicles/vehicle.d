@@ -274,32 +274,110 @@ private const(SpellInfo)* seatSpell(Character p, Creature vehicle)
     return null;
 }
 
-// Whether a passenger of `vehicle` has left it by other ways (the map, its seat), for `Vehicle.seatFor`.
+// Whether a passenger of `vehicle` (a player, a creature) has left it by other ways (the map, its seat), for
+// `Vehicle.seatFor`.
 private bool delegate(ulong) goneFrom(Creature vehicle)
 {
-    return (ulong guid) => !ridesVehicle(cast(Character) vehicle.map.find(guid), vehicle.guid);
+    return (ulong guid) {
+        import dmangos.world.objects.movement : MovementFlags;
+
+        if (auto player = cast(Character) vehicle.map.find(guid))
+            return !ridesVehicle(player, vehicle.guid);
+        auto creature = vehicle.map.creatureAt(guid);
+        return creature is null || !creature.alive || !creature.movement.has(MovementFlags.onTransport)
+            || creature.movement.transportGuid != vehicle.guid;
+    };
 }
 
-/// `vehicle` moved (its driver moved it): its passengers, in their seats, are where it is.
+/// `vehicle` moved (its driver moved it, or it walks or flies): its passengers, in their seats, are where it is.
 void carryPassengers(Creature vehicle)
 {
     static if (isWotlk)
     {
+        import dmangos.world.objects.movement : Position;
         import dmangos.world.objects.transports : passengerPosition;
 
-        if (vehicle.seating is null)
+        if (vehicle.seating is null || vehicle.map is null)
             return;
         const at = vehicle.position;
         foreach (guid; vehicle.seating.passengers)
+        {
+            auto creature = guid ? vehicle.map.creatureAt(guid) : null;
+            if (creature !is null && creature.movement.transportGuid == vehicle.guid)
+            {
+                const offset = creature.movement.transportOffset;
+                Position seat;
+                passengerPosition(at.x, at.y, at.z, at.orientation, offset.x, offset.y, offset.z, offset.orientation,
+                    seat.x, seat.y, seat.z, seat.orientation);
+                if (seat != creature.movement.position)
+                {
+                    creature.movement.position = seat;
+                    vehicle.map.objectRelocated(creature);
+                }
+                continue;
+            }
             if (auto rider = guid ? cast(Character) vehicle.map.find(guid) : null)
                 if (ridesVehicle(rider, vehicle.guid))
                 {
                     auto movement = &rider.state.movement;
                     const offset = movement.transportOffset;
+                    Position seat;
                     passengerPosition(at.x, at.y, at.z, at.orientation, offset.x, offset.y, offset.z, offset.orientation,
-                        movement.position.x, movement.position.y, movement.position.z, movement.position.orientation);
+                        seat.x, seat.y, seat.z, seat.orientation);
+                    if (seat == movement.position)
+                        continue;
+                    movement.position = seat;
                     vehicle.map.relocated(rider);
                 }
+        }
+    }
+}
+
+/**
+ * `vehicle`'s accessories (`vehicle_accessory`: a drake's rider, a siege engine's gunner) appear in their seats, as it
+ * first ticks after it spawns: summoned by it, held in place (they may still fight from their seats), shown seated
+ * (`SMSG_MONSTER_MOVE_TRANSPORT`). One whose seat is not free goes again.
+ */
+void seatAccessories(Creature vehicle)
+{
+    static if (isWotlk)
+    {
+        import dmangos.protocol.movement : monsterStopInSeat;
+        import dmangos.world.creatures.creature : TempSpawnType;
+        import dmangos.world.objects.movement : MovementFlags, Position;
+        import dmangos.world.objects.transports : passengerPosition;
+
+        vehicle.accessoriesSeated = true;
+        auto map = vehicle.map;
+        auto lore = map is null || vehicle.ai is null ? null : vehicle.ai.spellCaster().lore;
+        const list = lore is null ? null : vehicle.spawn.entry in lore.worldData.npcs.vehicles.accessories;
+        if (list is null)
+            return;
+        if (vehicle.seating is null)
+            vehicle.seating = new Vehicle(vehicle.client, vehicle.vehicleId);
+        const at = vehicle.position;
+        foreach (accessory; *list)
+        {
+            if (vehicle.seating.seatFor(accessory.seat, goneFrom(vehicle)) != accessory.seat)
+                continue;
+            auto passenger = lore.summonCreature(map, accessory.entry, at, cast(TempSpawnType) accessory.summonType,
+                accessory.summonTimerMs, vehicle.guid);
+            if (passenger is null)
+                continue;
+            const offset = vehicle.seating.seats[accessory.seat].offset;
+            vehicle.seating.passengers[accessory.seat] = passenger.guid;
+            passenger.scriptRooted = true;
+            auto movement = &passenger.movement;
+            movement.flags |= MovementFlags.onTransport;
+            movement.transportGuid = vehicle.guid;
+            movement.transportOffset = Position(offset[0], offset[1], offset[2], 0);
+            movement.transportSeat = cast(ubyte) accessory.seat;
+            passengerPosition(at.x, at.y, at.z, at.orientation, offset[0], offset[1], offset[2], 0, movement.position.x,
+                movement.position.y, movement.position.z, movement.position.orientation);
+            map.objectRelocated(passenger);
+            map.sendToObservers(passenger.guid, monsterStopInSeat(passenger.guid, vehicle.guid, cast(ubyte) accessory.seat,
+                movement.transportOffset, lore.serverTime()));
+        }
     }
 }
 

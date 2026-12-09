@@ -1164,12 +1164,18 @@ def achievement_conditions(db, source, target):
 
 
 
+# TrinityCore's `TempSummonType` (ObjectDefines.h) as ours (`TempSpawnType`, creatures/creature.d): timed or dead,
+# timed or corpse, timed, timed out of combat, corpse, corpse timed, dead, manual.
+SUMMON_TYPE = ('CASE t.summontype WHEN 1 THEN 6 WHEN 2 THEN 7 WHEN 3 THEN 4 WHEN 4 THEN 5 WHEN 5 THEN 2 WHEN 6 THEN 3 '
+               'WHEN 7 THEN 1 ELSE 0 END')
+
+
 def vehicle_accessories(db, source, target):
     """TrinityCore's vehicles' accessories (`vehicle_template_accessory`) and the spells on their bars
     (`creature_template_spell`), of the creatures TARGET has, those it has none of."""
     add(db, source, target, 'vehicle_accessory', {
         'creature_def_id': 't.entry', 'seat': 't.seat_id', 'accessory_creature_def_id': 't.accessory_entry',
-        'minion': 't.minion', 'summon_type': 't.summontype', 'summon_timer_ms': 't.summontimer',
+        'minion': 't.minion', 'summon_type': SUMMON_TYPE, 'summon_timer_ms': 't.summontimer',
         'description': 'LEFT(t.description, 255)'},
         f'{source}.vehicle_template_accessory t', f't.entry IN (SELECT id FROM {target}.creature_def) AND t.entry NOT IN '
         f'(SELECT creature_def_id FROM {target}.vehicle_accessory)')

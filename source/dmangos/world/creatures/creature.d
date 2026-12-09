@@ -10,7 +10,7 @@
  */
 module dmangos.world.creatures.creature;
 
-import dmangos.world.vehicles.vehicle : Vehicle, vehicleAuraLost;
+import dmangos.world.vehicles.vehicle : carryPassengers, seatAccessories, Vehicle, vehicleAuraLost;
 import dmangos.protocol.combat : periodicAuraLog;
 import dmangos.world.creatures.pet : PetState;
 
@@ -599,6 +599,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     bool spawnHover; /// its spawn's data has it hover (`SPAWN_FLAG_HOVER`), whatever its auras
     immutable uint vehicleId;  /// 3.3.5a: the vehicle it is (`Vehicle.dbc`, `creature_def.vehicle_id`); 0: not one
     Vehicle seating; /// ditto: its seats and passengers, once one boards
+    bool accessoriesSeated; /// ditto: its accessories (`vehicle_accessory`) came, on its first tick
     const CreatureSpawn spawn;
     MovementInfo movement;
     UpdateValues values;
@@ -1739,8 +1740,12 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         if (ai !is null)
             if (cast(Map) world !is null) // a map ticks it (a test's motion world does not fight)
                 ai.update(diff);
+        if (vehicleId && !accessoriesSeated)
+            seatAccessories(this);
         followSpline(this, diff);
         generator.update(this, world, diff);
+        if (seating !is null) // (3.3.5a) a vehicle walking or flying (a scripted flight): its passengers with it
+            carryPassengers(this);
     }
 
     /// Before replaying an outdoor escort or follower, allow its player to reconnect through the gateway.
