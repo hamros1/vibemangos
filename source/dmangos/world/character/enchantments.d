@@ -11,7 +11,7 @@
  * What an enchantment does (`SpellItemEnchantment.dbc`) is up to three effects. Worn, these count:
  * a stat (its `ITEM_MOD_*` type and amount), a resistance (school and amount) and weapon damage
  * (added to the weapon's). An equip spell is on the wearer while the item is worn, and a combat spell
- * may be cast when the weapon hits (`castItemCombatSpells`). Totems are not applied yet.
+ * may be cast when the weapon hits (`castItemCombatSpells`). A totem's is damage a second (Rockbiter Weapon).
  */
 module dmangos.world.character.enchantments;
 
@@ -104,8 +104,12 @@ struct EnchantmentBonus
     float[7] resistances = 0; /// armor, then holy .. arcane
     float[3] damage = 0;      /// weapon damage, by attack (main hand, off hand, ranged)
 
-    /// Adds enchantment `effects` of an item worn in attack slot `attack` (-1: not a weapon).
-    void add(const(EnchantmentEffect)[3] effects, int attack) pure nothrow @nogc @safe
+    /**
+     * Adds enchantment `effects` of an item worn in attack slot `attack` (-1: not a weapon), its swing `delayMs` long.
+     * A totem's (Rockbiter Weapon: "increasing its damage per second by $s2" (its tooltip)) is damage a second, so
+     * that times the swing's seconds.
+     */
+    void add(const(EnchantmentEffect)[3] effects, int attack, uint delayMs = 0) pure nothrow @nogc @safe
     {
         foreach (ref e; effects)
             final switch (e.type)
@@ -122,8 +126,11 @@ struct EnchantmentBonus
                 if (attack >= 0 && attack < 3)
                     damage[attack] += e.amount;
                 break;
-            case EnchantmentType.none, EnchantmentType.combatSpell, EnchantmentType.equipSpell,
-                    EnchantmentType.totem:
+            case EnchantmentType.totem: // (2.4.3's tooltip; 3.3.5a's not read)
+                if (isTbc && !isWotlk && attack >= 0 && attack < 3)
+                    damage[attack] += e.amount * delayMs / 1000.0f;
+                break;
+            case EnchantmentType.none, EnchantmentType.combatSpell, EnchantmentType.equipSpell:
                 break;
             }
     }
@@ -137,4 +144,6 @@ unittest
     assert(b.mods[4] == 5 && b.resistances[2] == 10 && b.damage[0] == 3);
     b.add([EnchantmentEffect(EnchantmentType.damage, 3, 0), EnchantmentEffect.init, EnchantmentEffect.init], -1);
     assert(b.damage[0] == 3, "damage only on a weapon");
+    b.add([EnchantmentEffect(EnchantmentType.totem, 10, 0), EnchantmentEffect.init, EnchantmentEffect.init], 1, 2600);
+    assert(b.damage[1] == (isTbc && !isWotlk ? 26 : 0), "a totem's damage a second, times the swing's seconds");
 }

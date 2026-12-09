@@ -10,8 +10,10 @@ import std.typecons : Flag, No, Yes;
 import dmangos.world.spells.caster : Caster;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.spells.casting : SpellTargets;
-import dmangos.world.spells : SpellInfo;
+import dmangos.world.spells : SpellEffect, SpellInfo;
 import dmangos.world.creatures.creature : Creature;
+import dmangos.world.core.map : Map;
+import dmangos.world.data.clientdata : ClientData;
 
 /**
  * `SPELL_EFFECT_SUMMON_OBJECT_WILD` (and a creature's `TRANS_DOOR`): game object `spell.miscValue[i]` at the
@@ -168,7 +170,7 @@ Creature summonTotem(ref Caster caster, const(SpellInfo)* spell, size_t i,
         {
             totem.totemSpell = (*s)[0];
             totem.totemActive = castTime(*info, context.clientData, level) > 0;
-            if (!totem.totemActive)
+            if (!totem.totemActive && !info.hasEffect(SpellEffect.summon))
             {
                 // Its aura on itself, whence it reaches the party.
                 int[3] amounts;
@@ -185,6 +187,18 @@ Creature summonTotem(ref Caster caster, const(SpellInfo)* spell, size_t i,
                 bool isNew;
                 totem.auras.apply(aura, totem.values, isNew);
             }
+            // An elemental totem's spell calls its elemental: "calls forth a greater fire elemental to rain
+            // destruction on the caster's enemies" (Fire Elemental Totem's tooltip; the Earth's "to protect the
+            // caster"): its owner's guardian at the totem, for the spell's time.
+            import dmangos.world.spells.casting : TargetFlags;
+
+            foreach (j; 0 .. 3)
+                if (info.effect[j] == SpellEffect.summon && caster.character !is null)
+                {
+                    auto there = SpellTargets(TargetFlags.destLocation, 0);
+                    there.dest = [totem.position.x, totem.position.y, totem.position.z];
+                    caster.character.guardians.summonGuardianEffect(info, j, 1, there, triggered: true, 0, summonOne: false);
+                }
         }
     map.flushObjectChanges(totem);
     return totem;
@@ -244,10 +258,94 @@ void totemsAct(ref Caster owner, Creature[] totems)
                     continue;
                 consider(map.unitOf(c));
             }
-        if (owner.kind == UnitKind.creature) // a creature's at the players it fights too
-            foreach (u; map.playersNear(totem.position, reach))
+        // At the players it may fight too: a creature's at those it fights, a player's (Searing Totem: "Summons a
+        // Searing Totem ... that repeatedly attacks an enemy within $3606r1 yards") at its owner's enemies it sees
+        foreach (u; map.playersNear(totem.position, reach))
+            if (owner.kind == UnitKind.creature || !u.fighter.stealthed)
                 consider(u);
         if (nearest)
             totem.ai.castSpell(info, nearest, 0);
     }
+}
+
+/**
+ * Grounding Totem: "will redirect one harmful spell cast on a nearby party member to itself, destroying the totem.
+ * Will not redirect area of effect spells" (8177's tooltip). Where `caster`'s `spell`, aimed at `target`, goes: to the
+ * totem whose `SPELL_AURA_SPELL_MAGNET` (8178, which it gives its party) `target` has, for a harmful magic spell of
+ * one target (the totem then stops giving it, and goes once the spell has reached it, `landsInMs` on); else `target`.
+ */
+ulong groundedAt(Caster caster, const(SpellInfo)* spell, ulong target, int landsInMs)
+{
+    import dmangos.world.spells.auraapplication : loseAuraOf;
+    import dmangos.world.spells.auras : AuraType;
+    import dmangos.world.spells.targeting : SpellTargeting;
+
+    enum uint magic = 1;
+    if (!target || target == caster.guid || spell.casting.dmgClass != magic)
+        return target;
+    foreach (i; 0 .. 3)
+        if (spell.effect[i] && (SpellTargeting.isAreaTargetKind(spell.implicitTargetA[i])
+                || SpellTargeting.isAreaTargetKind(spell.casting.implicitTargetB[i])))
+            return target;
+    auto victim = caster.map.unit(target);
+    if (!victim || !victim.alive || !caster.hostileTo(victim) || victim.auraSet is null)
+        return target;
+    foreach (magnet; victim.auraSet.list)
+        if (magnet.has(AuraType.spellMagnet))
+        {
+            auto totem = caster.map.creatureAt(magnet.caster);
+            if (totem is null || !totem.alive || !totem.totemOwner || totem.guid == caster.guid)
+                continue;
+            loseAuraOf(caster.map, victim, magnet);
+            foreach (own; totem.auras.list.dup) // its pulse and its party's magnet: no second spell
+                totem.loseAura(own);
+            if (totem.summon.timed)
+                totem.summon.timer = landsInMs + 500;
+            caster.map.wake(totem.guid);
+            return totem.guid;
+        }
+    return target;
+}
+
+/**
+ * The radius of effect `i` of `spell`, cast by `caster` on `map`: a player's totem's as its owner's talents make it
+ * (`SPELLMOD_RADIUS`: Totemic Mastery, "The radius of your totems that affect friendly targets is increased to 30
+ * yards").
+ */
+float totemRadius(Creature caster, Map map, const(SpellInfo)* spell, size_t i, const ClientData client)
+{
+    import dmangos.world.combat.unit : UnitKind;
+    import dmangos.world.spells.casting : radius;
+    import dmangos.world.spells.modifiers : SpellModOp;
+
+    const r = radius(*spell, i, client);
+    if (caster.totemOwner)
+        if (auto player = map.unit(caster.totemOwner))
+            if (player.kind == UnitKind.player && player.session !is null)
+                return player.session.spells.spellMod(SpellModOp.radius, spell, r);
+    return r;
+}
+
+/**
+ * Whether effect `i` of `spell`, cast by `caster` (a player's totem or pet) on `map`, is a party's
+ * (`TARGET_ALL_PARTY_AROUND_CASTER`, `TARGET_ALL_PARTY`): then `found` is its owner's party within the radius
+ * around it (Mana Tide, Tremor, Poison and Disease Cleansing Totems).
+ */
+bool ownersParty(Creature caster, Map map, const(SpellInfo)* spell, size_t i, const ClientData client,
+    out ulong[] found)
+{
+    import std.algorithm.comparison : among;
+    import dmangos.world.combat.unit : UnitKind;
+    import dmangos.world.spells.ids : ImplicitTarget;
+
+    alias T = ImplicitTarget;
+    const a = spell.implicitTargetA[i], b = spell.casting.implicitTargetB[i];
+    const owner = caster.totemOwner ? caster.totemOwner : caster.petOwner;
+    if (!owner || !(a.among(T.partyInRange, T.partyAroundSource) || b.among(T.partyInRange, T.partyAroundSource)))
+        return false;
+    auto player = map.unit(owner);
+    if (!player || player.kind != UnitKind.player || player.session is null)
+        return false;
+    found = player.session.classRules.partyAround(caster.position, totemRadius(caster, map, spell, i, client));
+    return true;
 }

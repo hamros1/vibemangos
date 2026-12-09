@@ -68,10 +68,10 @@ world/social/guildhandlers.d 3 guildToMembersHere guildWriter guilds
 world/social/package.d 1 cluster
 world/social/tickethandlers.d 1 channelCommand
 world/spells/auraapplication.d 6 canWrite onlinePlayer remoteKillRecipient remoteSpells scripts spellScript
-world/spells/classspells.d 1 summonCreature
 world/spells/effecthandlers.d 1 worldData | wiring clientData clock editClientData map
 world/spells/effects.d 8 clientData onlinePlayer remoteSpells scriptedEvent startScript summonCreature teleportBySpell worldData
 world/spells/persistentareas.d 7 canWrite clientData cluster nextGameplaySequence nextTemporaryCounter node worldData
 world/spells/remotespells.d 15 cluster dbScripts existingMap fleet groups killShareArrived objectScripts onlinePlayer remoteKillRecipient remotePlayers remoteSpells scripts spellScriptTargets summonCreature summonWildGameObject
 world/spells/spawning.d 5 clientData groups placeWildGameObject summonCreature worldData
 world/spells/spellhandlers.d 4 playerRelay spellScriptTargets summonCreature summonWildGameObject | wiring settleWrites
+world/spells/warlockrules.d 1 summonCreature

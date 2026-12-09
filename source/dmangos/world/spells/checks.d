@@ -11,10 +11,21 @@ import std.typecons : Flag, No, Yes;
 import dmangos.world.spells.ids;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.core.defines : ItemClass;
+import dmangos.world.spells : SpellInfo;
 import dmangos.world.spells.combopoints : ComboPoints;
 import dmangos.world.character.runes : affordsRunes;
 
 /// See the module documentation.
+/**
+ * Whether `spell`'s target must face its caster, as the caster faces it: Gouge's, "Target must be facing you" (its
+ * tooltip), whose attributes are its alone.
+ */
+bool targetFacesCaster(const ref SpellInfo spell) pure nothrow @nogc @safe
+{
+    enum uint isAbility = 0x10, notShapeshift = 0x10000, doNotSheath = 0x40000, cancelsAutoAttack = 0x100000;
+    return spell.attributes == (isAbility | notShapeshift | doNotSheath | cancelsAutoAttack);
+}
+
 final class SpellChecks
 {
     import dmangos.world.core.defines : UnitFlags;
@@ -409,8 +420,8 @@ package(dmangos.world):
                 && !(spell.casting.spellFamilyName == familyDruid && (spell.casting.spellFamilyFlags & pounce)))
             if (hasInArc(it, here) || !hasInArc(here, it)) // seen by it, or not facing it: not at its back
                 return SpellCastResult.notBehind;
-        if (spell.attributes == (isAbility | notShapeshift | doNotSheath | cancelsAutoAttack) && !hasInArc(here, it))
-            return SpellCastResult.notInfront; // Gouge
+        if (targetFacesCaster(*spell) && (!hasInArc(here, it) || !hasInArc(it, here)))
+            return SpellCastResult.notInfront;
         if ((spell.id in env.worldData.spellFacing) && !hasInArc(here, it))
             return SpellCastResult.unitNotInfront;
         if ((spell.attributesEx & onlyPeacefulTargets) && (other.unitFlags & UnitFlags.inCombat))

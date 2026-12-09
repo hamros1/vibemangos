@@ -49,6 +49,25 @@ Mutilate's half more against the poisoned and Cold Blood spent on it, spells of 
 Fear, Banish...), Pain Suppression's dispel resistance, Lifebloom's bloom when dispelled, the global cooldown
 hastened for spells of no damage class paid in mana, shots' cast times by ranged haste and melee casts by none.
 
+Fixed in the third batch: Sanctified Judgement's mana, Crusader Strike and melee hits refreshing the judgements,
+Blessed Life's halved damage, Holy Shield's damage factors and threat, Judgement of the Crusader's "up to" by the
+spell's coefficient, the Shadowfiend's mana and its attack at once, Invisibility's invisibility after its fade,
+Arcane Power's and Elemental Precision's Ice Lance, Spellsteal keeping a longer buff, Auto Shot held through a cast
+or channel, Demonic Knowledge by the demon's Stamina and Intellect, Seed of Corruption on players, Improved Drain
+Soul's mana, Soul Siphon by afflictions, Mana Feed, the Master Healthstone and the Soulwell's improved stones,
+Inferno's meteor, stun and enslaved Infernal, Devour Magic's heal, Soul Link and the pet auras on an enslaved
+demon, Rockbiter's damage a second, Flametongue Weapon by its proc's amount and the weapon's speed, Windfury
+Weapon's two attacks with its extra attack power, totems' party spells (Mana Tide, Tremor, the cleansing totems),
+Totemic Mastery's radius on totem pulses, Searing Totem at enemy players, Grounding Totem's redirect, the elemental
+totems' elementals, weapon procs and poisons on ability hits, Shiv, Cheat Death (no longer an absorb), Vigor's
+energy, Gouge's facing.
+
+Left, no primary source found for the amount: Earth Shield's and the absorbs' spell power, Life Tap's spell
+power, Garrote's attack power, Cheating Death's resilience-based reduction, Shiv's energy by speed, Windfury's
+cooldown, Improved Weapon Totems, Moonkin Form's mana, Victory Rush's consumption, Pain Suppression's threat, Holy
+Shield's and Seal of Command's spell power, Berserker Rage, Fear's break chance. The Shadowfiend's 250% is the
+cores' figure.
+
 ## Warrior
 - H1 stance passives 21156/7376/7381 never applied (formPassives druid only; aurahandlers.d:893) S
 - H2 Unbridled Wrath 12322.. & Mace Spec 12284.. (warrior+rogue) flat 100% chance: flatChanceProcs physicalclasses.d:16, procs.d:356 skip PPM S

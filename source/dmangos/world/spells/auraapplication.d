@@ -448,11 +448,15 @@ private uint creaturePeriodicDamage(UnitRef victim, const(SpellInfo)* spell, uin
  * A damage over time's tick by the percents on the caster's damage and its victim's damage taken, as a direct
  * hit's are (`Caster.damageFactors`: Shadowform, Curse of Shadow, Blood Frenzy; 2.4.3's Mangle on a bleed).
  */
-private uint tickFactors(ref Caster caster, UnitRef victim, const(SpellInfo)* spell, uint amount)
+private uint tickFactors(ref Caster caster, UnitRef victim, const(SpellInfo)* spell, size_t i, uint amount)
 {
+    import dmangos.world.spells.damage : flatTakenBy;
+
     const school = spell.casting.school;
-    const fighter = victim.fighter;
+    const fighter = flatTakenBy(victim.fighter, school, caster.coefficient(spell, i));
     uint damage = caster.damageFactors(amount, school, fighter);
+    if (auto p = caster.character) // (Soul Siphon's share more by the afflictions)
+        damage = cast(uint)(damage * p.classRules.soulSiphonFactor(spell, victim));
     if (const victimAuras = victim.auraSet)
     {
         static if (isWotlk)
@@ -533,7 +537,7 @@ void periodicTick(ref Caster caster, UnitRef victim, Aura aura, size_t i)
     case AuraType.periodicDamage, AuraType.periodicLeech:
         const school = aura.spell.casting.school;
         uint damage = creaturePeriodicDamage(victim, aura.spell, caster.level, tickFactors(caster, victim, aura.spell,
-            amount), caster.targetResistance(victim.resistance(school), school));
+            i, amount), caster.targetResistance(victim.resistance(school), school));
         if (aura.type(i) == AuraType.periodicLeech)
             return leechTick(caster, victim, aura, i, damage);
         const absorbed = victim.kind == UnitKind.player ? victim.session.auras.absorbIncoming(school, damage) : 0;
@@ -679,6 +683,9 @@ void manaLeechTick(ref Caster caster, UnitRef victim, Aura aura, size_t i, uint 
         return;
     changeUnitPower(caster, caster.unit, power, gain);
     caster.flush();
+    if (auto p = caster.character) // (Mana Feed's share of Drain Mana's)
+        if (power == Power.mana)
+            p.classRules.manaFeed(gain);
     if (victim.kind == UnitKind.creature && victim.creature.ai !is null)
         victim.creature.ai.addThreat(caster.unit, gain * 0.5f);
 }
@@ -788,6 +795,14 @@ void dispel(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef target
     foreach (aura; removed)
         spells ~= aura.spell.id;
     caster.sendAround(dispelLog(target.combatGuid, caster.guid, spells, spell.id));
+    // Devour Magic: "If an effect is devoured, the Felhunter will be healed for $19658s1" (its tooltip): its rank's
+    // heal on the felhunter
+    static immutable uint[2][] devours = [[19_505, 19_658], [19_731, 19_732], [19_734, 19_733], [19_736, 19_735],
+        [27_276, 27_278], [27_277, 27_279]];
+    foreach (ref devour; devours)
+        if (devour[0] == spell.id && caster.alive)
+            if (const heal = caster.lore.worldData.spells.spell(devour[1]))
+                caster.castTriggered(heal, caster.guid);
     foreach (aura; removed)
     {
         loseAuraOf(caster.map, target, aura);
@@ -850,7 +865,7 @@ void spellsteal(ref Caster caster, const(SpellInfo)* spell, UnitRef target, int 
         const at = uniform(0, eligible.length, caster.map.random);
         auto picked = eligible[at];
         eligible = eligible.remove(at);
-        if (!resistsDispel(caster, picked))
+        if (!resistsDispel(caster, picked) && !heldByBearer(caster, *auras))
             stolen ~= picked;
         else
             held ~= picked.spell.id;
@@ -871,6 +886,12 @@ void spellsteal(ref Caster caster, const(SpellInfo)* spell, UnitRef target, int 
         auto copy = makeAura(aura.spell, caster.guid, caster.level, left, Yes.positive, aura.amount);
         copy.effects = aura.effects;
         loseAuraOf(caster.map, target, aura);
+        // Patch 2.4.0: Spellsteal "will no longer overwrite a longer duration buff": the caster's own lasting longer
+        // stays (the target's is taken all the same)
+        if (auto own = caster.unit.auraSet)
+            if (auto mine = own.find(aura.spell.id))
+                if (mine.duration < 0 || mine.duration > left)
+                    continue;
         final switch (caster.kind)
         {
         case UnitKind.none:

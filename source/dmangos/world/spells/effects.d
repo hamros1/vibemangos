@@ -125,9 +125,8 @@ private enum SpellEffect[] creaturesDo = [SpellEffect.none, SpellEffect.schoolDa
     // 3.3.5a's
     SpellEffect.killCredit, SpellEffect.applyAreaAuraRaid, SpellEffect.createItem2, SpellEffect.applyAreaAuraOwner];
 
-/// What a player's cast does not do yet, though a creature's does (a warlock's Inferno summons by its own script; a
-/// skill step comes with the learning of a spell).
-private enum SpellEffect[] notDoneByPlayers = [SpellEffect.summonDemon, SpellEffect.skillStep];
+/// What a player's cast does not do yet, though a creature's does (a skill step comes with the learning of a spell).
+private enum SpellEffect[] notDoneByPlayers = [SpellEffect.skillStep];
 
 /// Whether a cast of `kind` does `effect` (the NPC sweep names what is not done by this).
 bool doneBy(UnitKind kind, const ref SpellInfo spell, size_t i) pure nothrow @nogc @safe
@@ -853,9 +852,9 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
             who.taxi.flyTaxiPath(cast(uint) spell.miscValue[i]);
         break;
     }
-    case SpellEffect.summonDemon: // SPELL_EFFECT_SUMMON_DEMON: a creature's (Inferno): its demons at the destination
+    case SpellEffect.summonDemon: // SPELL_EFFECT_SUMMON_DEMON: Inferno's: its demons at the destination
         if (c.tryMarkEffectDone(i))
-            ai.summonBySpell(spell, i, value, c.targets);
+            p !is null ? p.classRules.inferno(spell, i, c.targets) : ai.summonBySpell(spell, i, value, c.targets);
         break;
     case SpellEffect.forceCast, SpellEffect.forceCastWithValue, SpellEffect.killCreditGroup, SpellEffect.healPct,
             SpellEffect.energizePct, SpellEffect.questFail, SpellEffect.prospecting, SpellEffect.leapBack,

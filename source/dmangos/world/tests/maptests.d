@@ -1338,3 +1338,36 @@ unittest
     map.replicaCreated(2, cellKeyAt(0, 0), guid, encodeState(source, 0), 7); // a later owner
     assert((cast(Replica) map.findObject(guid)).owner == 2);
 }
+
+/// A critter (`NO_MELEE_FLEE`): it never swings; attacked by a player it runs for 30 seconds, then gives up the fight.
+unittest
+{
+    import core.time : MonoTime, msecs, seconds;
+    import dmangos.world.creatures.creature : Creature;
+    import dmangos.world.core.defines : UnitFlags;
+    import dmangos.world.objects : HighGuid, makeGuid;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
+
+    auto db = newDatabase();
+    auto context = newCreationContext(db);
+    context.worldData.creatureTemplates.edit(creatureInnkeeper).staticFlags1 = 0x00100000; // NO_MELEE_FLEE
+    auto now = MonoTime.currTime;
+    context.clock = () => now;
+    auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
+    anduin.read();
+    const innkeeper = makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn);
+    auto critter = cast(Creature) context.map(0).findObject(innkeeper);
+    assert(critter !is null);
+    anduin.write(Opcode.CMSG_ATTACKSWING, ClientGuid(innkeeper));
+    anduin.session.update(50.msecs);
+    assert(critter.ai.inCombat && critter.ai.fleeingAtLowHealth, "running");
+    assert(critter.values.unitFlags & UnitFlags.fleeing);
+    foreach (_; 0 .. 31)
+    {
+        now += 1.seconds;
+        context.map(0).update(1000.msecs);
+    }
+    assert(!critter.ai.fleeingAtLowHealth && !(critter.values.unitFlags & UnitFlags.fleeing));
+    assert(!critter.ai.inCombat || critter.ai.runningHome, "it gave up the fight");
+}

@@ -145,8 +145,12 @@ mixin template CastMath()
             import dmangos.world.combat : damageFactor;
 
             damage *= damageFactor(mine, it, type, school);
-            static if (isTbc && !isWotlk) // Mangle
+            static if (isTbc && !isWotlk) // Mangle; Blessed Life's half
+            {
                 damage *= victim.auraSet is null ? 1 : victim.auraSet.mangleFactor(*spell);
+                if (it.halvedChance > 0 && uniform01(me.map.random) * 100 < it.halvedChance)
+                    damage /= 2;
+            }
             if (school < 7 && it.damageTakenFlat[school])
                 damage = max(0.0f, damage + it.damageTakenFlat[school] * it.damageTaken[school]);
         }
@@ -182,9 +186,31 @@ mixin template CastMath()
             import dmangos.world.combat.unit : Blow, dealDamage;
 
             if (victim.alive)
-                dealDamage(me.unit, victim, total, Blow.spell(school, crit));
+            {
+                auto blow = Blow.spell(school, crit);
+                blow.by = spell;
+                dealDamage(me.unit, victim, total, blow);
+            }
             break;
         }
         spellHitProcs(spell, victim, crit, total, cast(ubyte) type);
+        // A weapon's chance on hit and its enchantments (poisons, Crusader, Flametongue) on an ability's hit, as on a
+        // swing's (Instant Poison: "Each strike has a 20% chance of poisoning the enemy")
+        me.melee.castItemCombatSpells(victim, type);
+    }
+
+    /**
+     * The unit this player's `spell` at `targets` goes to: a Grounding Totem's, for a cast not `triggered`
+     * (`dmangos.world.spells.spawning.groundedAt`); else its target's.
+     */
+    private ulong grounded(const(SpellInfo)* spell, const ref SpellTargets targets, bool triggered)
+    {
+        import dmangos.world.spells.caster : Caster;
+        import dmangos.world.spells.spawning : groundedAt;
+
+        if (triggered || !(targets.mask & TargetFlags.unit))
+            return targets.unit;
+        auto self = Caster.of(me);
+        return groundedAt(self, spell, targets.unit, castTime(*spell, env.clientData, me.state.level) + 1000);
     }
 }

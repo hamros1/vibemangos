@@ -791,6 +791,8 @@ package(dmangos.world):
             }
             if (!weaponSlot || slot != own)
                 continue;
+            static if (isTbc)
+                me.classRules.imbueStruck(item, type, victim); // (2.4.3's Flametongue and Windfury Weapon)
             import dmangos.world.character.enchantments : EnchantmentType, enchantmentSlots;
 
             foreach (e; 0 .. enchantmentSlots)

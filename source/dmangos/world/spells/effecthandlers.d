@@ -11,6 +11,7 @@
 module dmangos.world.spells.effecthandlers;
 
 import std.typecons : Flag, No, Yes;
+import dmangos.clientversion : isTbc;
 
 import dmangos.world.objects.movement : Position;
 import dmangos.protocol.gameobject : gameObjectSpawnAnim;
@@ -499,11 +500,16 @@ final class SpellEffects
                 if (uniform01(me.map.random) * 100 >= aura.spell.casting.procChance || !attacker.alive)
                     continue;
                 const school = aura.spell.casting.school;
-                const damage = cast(uint) aura.amount[i];
+                // (2.4.3: by its damage modifiers, Improved Holy Shield's, and the percents of its school's damage)
+                const fighter = attacker.fighter;
+                const damage = !isTbc ? cast(uint) aura.amount[i] : me.spells.spellDamageFactors(cast(uint) me.spells
+                    .spellMod(SpellModOp.damage, aura.spell, aura.amount[i]), school, fighter.creatureType,
+                    fighter.damageTaken, fighter.damageTakenFlat);
                 auto blow = Blow.spell(school);
-                // Holy Shield: its damage causes 20% more threat (its tooltip; spell_threat's flat 20 to 40 is not it).
+                // Holy Shield: its damage causes 20% more threat (1.12's tooltip; spell_threat's flat 20 to 40 is not
+                // it), 2.4.3's "35% additional threat".
                 if (ofFamily(aura.spell, SpellFamily.paladin) && aura.spell.casting.spellIconId == holyShieldIcon)
-                    blow.threat = 1.2f;
+                    blow.threat = isTbc ? 1.35f : 1.2f;
                 if (reply !is null)
                 {
                     const threat = school < 7 ? me.state.damageMods.threat[school] : 1;

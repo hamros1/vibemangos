@@ -1,0 +1,217 @@
+/**
+ * A warlock's rules of its own, mixed into `dmangos.world.spells.classspells.ClassRules`: its healthstones, Drain
+ * Soul's and Improved Drain Soul's procs at a death, Soul Siphon, Improved Drain Mana, Inferno's meteor and
+ * Infernal, Curse of Doom's Doomguard and Seed of Corruption's burst at a death, the Eye of Kilrogg's possession.
+ * Its names resolve where it is mixed in.
+ */
+module dmangos.world.spells.warlockrules;
+
+/// ditto
+mixin template WarlockRules()
+{
+    /**
+     * This player's aura (`aura`, on a creature now dead) procs on its death: Drain Soul's Soul Siphon (18371), its
+     * chance its spell's (none) and Improved Drain Soul's (`SPELLMOD_CHANCE_OF_SUCCESS`: 50%, 100%).
+     */
+    package(dmangos.world) void deathAuraProc(Aura aura)
+    {
+        import dmangos.world.spells.modifiers : SpellModOp;
+
+        foreach (i; 0 .. 3)
+            if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.procTriggerSpell && aura.spell.triggerSpell[i])
+            {
+                const chance = me.spells.spellMod(SpellModOp.chanceOfSuccess, aura.spell, cast(float) aura.spell.casting.procChance);
+                if (chance > 0 && uniform01(me.map.random) * 100 < chance)
+                    castCustom(aura.spell.triggerSpell[i], me.state.guid);
+            }
+        // 2.4.3's Improved Drain Soul: "Returns $s3% of your maximum mana if the target is killed by you while you
+        // drain its soul" (its tooltip; Drain Soul's own trigger none there): 18371's energize of that share
+        static if (isTbc && !isWotlk)
+            if (ofFamily(aura.spell, SpellFamily.warlock, 0x4000) && aura.caster == me.state.guid)
+                foreach (rank; [18372u, 18213])
+                    if (me.state.knowsSpell(rank))
+                        if (const talent = env.worldData.spells.spell(rank))
+                        {
+                            const mana = cast(int)(me.state.values.maxPower(Power.mana) * talent.simpleValue(2) / 100);
+                            castCustom(18_371, me.state.guid, CustomValues.first(mana));
+                            break;
+                        }
+    }
+
+    /**
+     * Soul Siphon (scripts 4992, 4993): "Increases the amount drained by your Drain Life spell by an additional $s1%
+     * for each Affliction effect on the target, up to a maximum of $s2% additional effect" (its tooltip): its factor
+     * on Drain Life's tick at `victim`, by this warlock's harmful spells there (1: none, or not Drain Life).
+     */
+    package(dmangos.world) float soulSiphonFactor(const(SpellInfo)* spell, UnitRef victim)
+    {
+        enum ulong drainLife = 0x8;
+        if (!ofFamily(spell, SpellFamily.warlock, drainLife))
+            return 1;
+        int each, most;
+        foreach (aura; me.state.auras.list)
+            foreach (k; 0 .. 3)
+                if ((aura.effects & (1 << k)) && aura.type(k) == AuraType.overrideClassScripts
+                        && (aura.misc(k) == 4992 || aura.misc(k) == 4993))
+                {
+                    each = aura.spell.simpleValue(0);
+                    most = aura.amount[k];
+                }
+        if (!each)
+            return 1;
+        int afflictions;
+        if (auto set = aurasOf(victim))
+            foreach (aura; set.list)
+                if (aura.caster == me.state.guid && !aura.positive
+                        && aura.spell.casting.spellFamilyName == SpellFamily.warlock)
+                    ++afflictions;
+        const percent = afflictions * each < most ? afflictions * each : most;
+        return 1 + percent / 100.0f;
+    }
+
+    /**
+     * Create Healthstone's script effect (its five sizes): the stone, or Improved Healthstone's (10%, 20%: "Increases
+     * the amount of Health restored by your Healthstone") of the same size, whose own spell heals that much more.
+     */
+    package(dmangos.world) bool createHealthstone(const(SpellInfo)* spell)
+    {
+        // The create spell, its stone, and the stones of Improved Healthstone's two ranks (the items heal 100, 110,
+        // 120; 250, 275, 300; 500, 550, 600; 800, 880, 960; 1200, 1320, 1440).
+        // (2.4.3's Master Healthstone, 22103, and its improved two last)
+        static immutable uint[4][] all = [[6201, 5512, 19004, 19005], [6202, 5511, 19006, 19007],
+            [5699, 5509, 19008, 19009], [11729, 5510, 19010, 19011], [11730, 9421, 19012, 19013],
+            [27230, 22103, 22104, 22105]];
+        const stones = isTbc ? all : all[0 .. $ - 1];
+        enum uint improvedRank1 = 18692, improvedRank2 = 18693;
+        foreach (ref row; stones)
+            if (row[0] == spell.id)
+            {
+                const rank = me.state.auras.find(improvedRank2) !is null ? 2 : me.state.auras.find(improvedRank1) !is null
+                    ? 1 : 0;
+                me.storeLoot(row[1 + rank], 1, 0, No.sendError);
+                return true;
+            }
+        return false;
+    }
+
+    /**
+     * Improved Drain Mana (override scripts 2028, 2029: 15%, 30%): a share of the mana Drain Mana drained from
+     * `victim` damages it.
+     */
+    package void manaDrained(UnitRef victim, Aura aura, uint drained)
+    {
+        if (!ofFamily(aura.spell, SpellFamily.warlock, 0x10) || !victim || !victim.alive || !drained)
+            return;
+        int share;
+        foreach (a; me.state.auras.list)
+            foreach (i; 0 .. 3)
+                if ((a.effects & (1 << i)) && a.type(i) == AuraType.overrideClassScripts)
+                    share = a.misc(i) == 2028 ? 15 : a.misc(i) == 2029 ? 30 : share;
+        if (!share)
+            return;
+        const damage = drained * share / 100;
+        if (victim.kind == UnitKind.creature)
+            me.spells.spellDamage(aura.spell, victim.creature, damage, aura.spell.casting.school, false, -1, true); // (a tick's)
+        else if (auto other = me.spells.enemyPlayer(victim.combatGuid))
+            me.spells.spellDamageToPlayer(aura.spell, other, damage, withBonus: false);
+    }
+
+    /**
+     * Inferno: "Summons a meteor from the Twisting Nether, causing $22699s1 Fire damage and stunning all enemy targets
+     * in the area for $20310d. An Infernal rises from the crater, under the command of the caster for $20882d. Once
+     * control is lost, the Infernal must be Enslaved to maintain control" (its tooltip): the demon of `spell`'s
+     * summon effect `i` at the destination, the warlock's hold on it (20882, Enslave Demon's charm for its time; its
+     * own faction's after), and its landing (22703: the fire and the stun around it, at the warlock's enemies).
+     */
+    package(dmangos.world) void inferno(const(SpellInfo)* spell, size_t i, const ref SpellTargets targets)
+    {
+        import dmangos.world.creatures.creature : TempSpawnType;
+        import dmangos.world.creatures.eventai : castTriggered;
+
+        enum uint landing = 22_703, control = 20_882;
+        const entry = cast(uint) spell.miscValue[i];
+        if (!entry || !(targets.mask & TargetFlags.destLocation) || me.state is null)
+            return;
+        const at = Position(targets.dest[0], targets.dest[1], targets.dest[2], me.state.position.orientation);
+        auto demon = context.summonCreature(me.map, entry, at, TempSpawnType.dead, 0, me.state.guid);
+        if (demon is null)
+            return;
+        castCustom(control, demon.guid);
+        if (const fall = env.worldData.spells.spell(landing))
+            if (demon.ai !is null)
+                demon.ai.castSpell(fall, demon.guid, castTriggered);
+    }
+
+    /**
+     * `target` died under this player's aura: under its Curse of Doom, one time in twenty the warlock's spell (18662,
+     * `spell_curse_of_doom`: "`urand(0, 100) > 95`") calls a Doomguard (11859) beside it, a demon of its own, at the
+     * warlock's level, for an hour or until slain (CMaNGOS's `EffectSummonDemon`).
+     */
+    package(dmangos.world) void creatureDiedWith(Creature target, Aura aura)
+    {
+        import std.random : uniform;
+        import dmangos.world.creatures.creature : TempSpawnType;
+
+        enum uint curseOfDoom = 603, doomEffect = 18662;
+        static if (isTbc)
+            if (seedBurstOf(aura.spell.id))
+                return seedBurst(UnitRef.of(target, me.map), aura.spell.id, died: true);
+        const doom = aura.spell.id == curseOfDoom || (isTbc && aura.spell.id == 30_910); // (2.4.3's rank 2 too)
+        if (!doom || me.state is null || !me.state.alive || uniform!"[]"(0, 100, me.map.random) <= 95)
+            return;
+        const effect = env.worldData.spells.spell(doomEffect);
+        if (effect is null || (effect.effect[0] != SpellEffect.summonDemon && effect.effect[0] != SpellEffect.summon)
+                || !effect.miscValue[0])
+            return;
+        auto at = target.position;
+        if (auto demon = context.summonCreature(me.map, cast(uint) effect.miscValue[0], at, TempSpawnType.timedOrDead,
+                3_600_000, me.state.guid))
+        {
+            import dmangos.world.objects.updatefields : UNIT_FIELD_LEVEL;
+
+            demon.values.setLevel(me.state.level);
+            me.map.flushCreature(demon);
+        }
+    }
+
+    /**
+     * `SPELL_EFFECT_SUMMON_POSSESSED` (Eye of Kilrogg: "Summons an Eye of Kilrogg and binds your vision to it"): the
+     * creature of its misc value, in front of the caster, for the spell's time, possessed (`takeCharm`: the player
+     * moves it and sees as it). The caster's aura of the spell (its dummy: "Controlling Eye of Kilrogg") lasts as
+     * long; as either ends, the other does and the creature goes (`possessedSummonEnded`).
+     */
+    package void summonPossessedEffect(const(SpellInfo)* spell, size_t i)
+    {
+        import std.math : cos, sin;
+        import dmangos.world.creatures.creature : TempSpawnType;
+        import dmangos.world.spells.casting : duration;
+
+        const entry = cast(uint) spell.miscValue[i];
+        const ms = me.spells.modDuration(spell, duration(*spell, env.clientData, me.state.level));
+        if (!entry || ms <= 0)
+            return;
+        auto at = me.state.position;
+        at.x += 2 * cos(at.orientation);
+        at.y += 2 * sin(at.orientation);
+        auto creature = context.summonCreature(me.map, entry, at, TempSpawnType.timedOrCorpse, ms, me.state.guid);
+        if (creature is null)
+            return;
+        possessedSummon = creature.guid;
+        me.pets.takeCharm(creature, spell, possess: true);
+    }
+
+    private ulong possessedSummon; // the creature of a `summonPossessedEffect`, while possessed
+
+    /// The possession of a summoned creature ends (its spell's aura went, or it died): the creature goes.
+    private void possessedSummonEnded(Aura aura)
+    {
+        if (!possessedSummon || !aura.spell.hasEffect(SpellEffect.summonPossessed))
+            return;
+        auto creature = cast(Creature) me.map.findObject(possessedSummon);
+        possessedSummon = 0;
+        if (creature !is null && me.pets.charmed is creature)
+            me.pets.endCharm();
+        if (creature !is null)
+            me.map.removeObject(creature.guid);
+    }
+}

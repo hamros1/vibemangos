@@ -113,6 +113,9 @@ struct Fighter
     float expertise = 0;       /// 2.4.3: percent off its victims' dodge and parry (a quarter a point of expertise)
     float offHandExpertise = 0; /// 2.4.3: the off hand's (its weapon's own expertise auras)
     float dodgedLess = 0;      /// 2.4.3: percent off its victims' dodge alone (Weapon Mastery's `MOD_COMBAT_RESULT_CHANCE`)
+    /// 2.4.3: the percent chance an attack at it does half (Blessed Life: "All attacks against you have a $h% chance
+    /// to cause half damage", its tooltip)
+    float halvedChance = 0;
     float meleeHitRating = 0;  /// 2.4.3: percent less often missed in melee (melee hit rating)
     float rangedHitRating = 0; /// 2.4.3: percent less often missed at range (ranged hit rating)
     float[3] resilience = 0;   /// 2.4.3: percent less often crit, melee, ranged, spell (resilience: crits taken)
@@ -1094,6 +1097,8 @@ MeleeDamage calculateMeleeDamage(const Fighter attacker, const Fighter victim, A
         damage = imported!"std.algorithm.comparison".max(0.0f, damage + victim.damageTakenFlat[d.school] * victim.damageTaken[d.school]);
     if (d.school == 0)
         damage = armorReducedDamage(attacker.level, armorAgainst(attacker, victim), damage);
+    if (victim.halvedChance > 0 && uniform(0.0f, 100.0f, rng) < victim.halvedChance) // (Blessed Life)
+        damage /= 2;
     d.damage = cast(uint) damage;
     d.cleanDamage = d.damage;
 

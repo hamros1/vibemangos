@@ -398,6 +398,18 @@ struct UpdateValues
         return getByte!UNIT_FIELD_BYTES_0(3);
     }
 
+    /// The unit's target (`UNIT_FIELD_TARGET`: what it has selected, or attacks); 0 if none.
+    @property ulong target() const
+    {
+        return get!UNIT_FIELD_TARGET;
+    }
+
+    /// The unit's stat `which` (`Stat`: strength 0 .. spirit 4).
+    int stat(uint which) const
+    {
+        return get!UNIT_FIELD_STAT0(which);
+    }
+
     /// The unit's health, and its most.
     @property uint health() const
     {

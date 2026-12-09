@@ -202,10 +202,227 @@ mixin template TbcClassRules()
     }
 
     /**
-     * 2.4.3: this hunter's `pet` crit: Ferocious Inspiration's "all party members have all damage increased by $s2%
-     * for $34456d" (its tooltip): 34456 on each member within its radius of the pet, the hunter too.
+     * Sanctified Judgement: "Gives your Judgement spell a $s1% chance to return 80% of the mana cost of the judged
+     * seal" (its tooltip): 31930's energize of that share.
      */
-    package(dmangos.world) void petCrit(Creature pet)
+    private void sanctifiedJudgement(const(SpellInfo)* seal)
+    {
+        import std.random : uniform;
+
+        static immutable uint[] sanctified = [31876, 31877, 31878];
+        enum uint manaBack = 31_930;
+        foreach (rank; sanctified)
+            if (me.state.knowsSpell(rank))
+                if (const talent = env.worldData.spells.spell(rank))
+                    if (uniform(0, 100, me.map.random) < talent.simpleValue(0))
+                    {
+                        const cost = cast(int)(seal.casting.manaCost
+                            + seal.casting.manaCostPercentage * me.state.stats.baseMana / 100);
+                        castCustom(manaBack, me.state.guid, CustomValues.first(cost * 80 / 100));
+                    }
+    }
+
+    /**
+     * 2.4.3: Crusader Strike "refreshes all Judgements on the target" (its tooltip): this paladin's there begin
+     * their time again.
+     */
+    private void refreshJudgements(ulong target)
+    {
+        auto unit = me.map.unit(target);
+        if (auto set = aurasOf(unit))
+            foreach (aura; set.list)
+                if (aura.caster == me.state.guid && exclusiveKind(aura.spell) == ExclusiveKind.judgement)
+                {
+                    aura.duration = aura.maxDuration;
+                    if (unit.kind == UnitKind.player) // its bearer's buff bar, and this paladin's target frame
+                        unit.session.auras.sendDuration(aura);
+                    me.auras.sendExtraAuraInfo(aura.spell, target);
+                }
+    }
+
+    /**
+     * An aura of this player's ran its time: 2.4.3's Invisibility, "Fades the caster to invisibility over 5 sec" (its
+     * tooltip), is the invisibility (32612) after its fade (35009, the fade's pulse, is in no Spell.dbc).
+     */
+    package(dmangos.world) void ranOut(const Aura aura)
+    {
+        enum uint invisibility = 66, invisible = 32_612;
+        static if (!isWotlk)
+            if (aura.spell.id == invisibility && aura.caster == me.state.guid && me.state.alive)
+                castCustom(invisible, me.state.guid);
+    }
+
+    /**
+     * Mana Feed: "When you gain mana from Drain Mana or Life Tap spells, your pet gains $s1% of the mana you gain"
+     * (its tooltip): 32553's energize of the pet by that share of `gained`.
+     */
+    package(dmangos.world) void manaFeed(int gained)
+    {
+        enum uint petMana = 32_553;
+        static if (!isWotlk)
+            foreach (rank; [30328u, 30327, 30326])
+                if (me.state.knowsSpell(rank))
+                {
+                    auto pet = me.pets.ownPet;
+                    const talent = env.worldData.spells.spell(rank);
+                    if (pet !is null && pet.alive && talent !is null && gained > 0)
+                        castCustom(petMana, pet.guid, CustomValues.first(gained * talent.simpleValue(0) / 100));
+                    return;
+                }
+    }
+
+    /**
+     * This player's `spell` brought `pet`: the Shadowfiend, "Creates a shadowy fiend to attack the target" (its
+     * tooltip), attacks the priest's target at once.
+     */
+    package(dmangos.world) void petBrought(const(SpellInfo)* spell, Creature pet)
+    {
+        import dmangos.world.combat.unit : combatRelations;
+
+        enum uint shadowfiend = 34_433;
+        if (spell.id != shadowfiend || pet is null || pet.ai is null)
+            return;
+        auto target = pet.ai.combatTarget(me.state.values.target);
+        if (target && target.alive && canAttack(pet.ai.relatingOf, target.combatRelations(env.clientData), env.clientData))
+            pet.ai.petAttack(target);
+    }
+
+    /**
+     * 2.4.3's Flametongue Weapon and Windfury Weapon on `item`, the weapon of attack `type` that hit `victim`: their
+     * enchantments' equip spells (10400 .., 33757 ..) are in no Spell.dbc, so their tooltips say what a hit does.
+     * Flametongue: "Each hit causes $/77;8026m1 to $/25;8026M1 additional Fire damage, based on the speed of the
+     * weapon" (its rank's proc's amount, a hundredth of it a second of the swing: a 1.3 to a 4.0 second weapon), dealt
+     * by Flametongue Attack (10444). Windfury: "Each hit has a 20% chance of dealing additional damage equal to two
+     * extra attacks with $33757s1 extra attack power" (its rank's passive's amount, at 14 a second of the swing), its
+     * attacks the main hand's (25504) or the off hand's (33750), which set off no Windfury themselves.
+     */
+    package(dmangos.world) void imbueStruck(const Item item, AttackType type, UnitRef victim)
+    {
+        import dmangos.world.character.enchantments : EnchantmentSlot;
+
+        // The enchantment of each rank, and the spell its tooltip names.
+        static immutable uint[2][] flametongues = [[5, 8026], [4, 8028], [3, 8029], [523, 10445], [1665, 16343],
+            [1666, 16344], [2634, 25488]];
+        static immutable uint[2][] windfuries = [[283, 33757], [284, 33756], [525, 33755], [1669, 33754], [2636, 33727]];
+        enum uint flametongueAttack = 10_444, windfuryMain = 25_504, windfuryOff = 33_750;
+        const enchant = item.enchantment(EnchantmentSlot.temporary);
+        const speed = item.proto.details.delay / 1000.0f;
+        if (!enchant || !victim || !victim.alive || isWotlk)
+            return;
+        foreach (ref f; flametongues)
+            if (f[0] == enchant)
+                if (const proc = env.worldData.spells.spell(f[1]))
+                    castCustom(flametongueAttack, victim.combatGuid,
+                        CustomValues.first(cast(int)(proc.simpleValue(0) * speed / 100)));
+        if (windfuryAttacking)
+            return;
+        foreach (ref w; windfuries)
+            if (w[0] == enchant && uniform01(me.map.random) * 100 < 20)
+                if (const passive = env.worldData.spells.spell(w[1]))
+                {
+                    windfuryAttacking = true;
+                    scope (exit)
+                        windfuryAttacking = false;
+                    const bonus = cast(int)(passive.simpleValue(0) / 14.0f * speed);
+                    foreach (_; 0 .. 2)
+                        if (victim.alive)
+                            castCustom(type == AttackType.offHand ? windfuryOff : windfuryMain, victim.combatGuid,
+                                CustomValues.first(bonus));
+                }
+    }
+
+    private bool windfuryAttacking; // (its attacks set off none)
+
+    /// This player and its party (in a raid, its subgroup) alive within `r` of `center`: a party spell of its totem.
+    package(dmangos.world) ulong[] partyAround(Position center, float r)
+    {
+        ulong[] found;
+        bool near(ulong guid)
+        {
+            auto who = me.map.find(guid);
+            return who !is null && who.state !is null && who.state.alive && who.state.position.distanceSq(center) <= r * r;
+        }
+        if (near(me.state.guid))
+            found ~= me.state.guid;
+        if (auto group = groups.of(me.state.guid))
+            foreach (ref slot; group.members)
+                if (slot.guid != me.state.guid && slot.subGroup == group.subGroupOf(me.state.guid) && near(slot.guid))
+                    found ~= slot.guid;
+        return found;
+    }
+
+    /**
+     * Shiv (5938): "Performs an instant off-hand weapon attack that automatically applies the poison from your
+     * off-hand weapon to the target. ... Awards 1 combo point" (its tooltip): the attack and its point (5940), then
+     * the off-hand's poisons, each sure (its enchantments' combat spells, not rolled). True if it was Shiv.
+     */
+    private bool shiv(const(SpellInfo)* spell, ulong target)
+    {
+        import dmangos.world.character.enchantments : EnchantmentType, enchantmentSlots;
+        import dmangos.world.core.defines : equipmentSlotOffhand;
+
+        enum uint shivDummy = 5938, shivAttack = 5940;
+        if (spell.id != shivDummy)
+            return false;
+        if (!target)
+            return true;
+        castCustom(shivAttack, target);
+        if (const item = me.state.inventory.equipped(equipmentSlotOffhand))
+            foreach (e; 0 .. enchantmentSlots)
+                if (const effects = item.enchantment(e) in env.worldData.enchantmentEffects)
+                    foreach (ref effect; *effects)
+                        if (effect.type == EnchantmentType.combatSpell && env.worldData.spells.spell(effect.arg) !is null)
+                            if (auto victim = me.map.unit(target))
+                                if (victim.alive)
+                                    castCustom(effect.arg, target);
+        return true;
+    }
+
+    /**
+     * Cheat Death (31228 .. 31230): "You have a $s1% chance that an attack which would otherwise kill you will
+     * instead reduce you to 10% of your maximum health. In addition, all damage taken will be reduced by up to 90%
+     * for $45182d (modified by resilience). This effect cannot occur more than once per minute" (its tooltip; its
+     * amount the chance): `damage` about to be taken, less if it would kill and the chance comes (Cheating Death,
+     * 45182, then on this rogue; its reduction is not applied, no source giving how resilience sets it).
+     */
+    package(dmangos.world) uint cheatDeath(uint damage)
+    {
+        import core.time : minutes;
+
+        const health = me.state.values.health, most = me.state.values.maxHealth;
+        if (damage < health || env.now() < cheatDeathReady)
+            return damage;
+        int chance;
+        foreach (aura; me.state.auras.list)
+            if (aura.spell.id >= 31_228 && aura.spell.id <= 31_230)
+                chance = aura.amount[0];
+        if (chance <= 0 || uniform01(me.map.random) * 100 >= chance)
+            return damage;
+        cheatDeathReady = env.now() + 1.minutes;
+        castCustom(45_182, me.state.guid);
+        const left = most / 10;
+        return health > left ? health - left : 0;
+    }
+
+    private MonoTime cheatDeathReady; // (once a minute)
+
+    /// 2.4.3: this player's `pet` dealt `damage` (`crit`: a crit).
+    package(dmangos.world) void petStruck(Creature pet, uint damage, bool crit)
+    {
+        // The Shadowfiend: "Caster receives mana when the Shadowfiend deals damage" (its tooltip, which gives no
+        // share): two and a half times the damage (41967, its proc, is in no Spell.dbc; the share is the cores')
+        enum uint shadowfiend = 19_668, manaLeech = 34_650;
+        if (pet.spawn.entry == shadowfiend)
+            castCustom(manaLeech, me.state.guid, CustomValues.first(cast(int)(damage * 5 / 2)));
+        if (crit)
+            ferociousInspiration(pet);
+    }
+
+    /**
+     * The hunter's `pet` crit: Ferocious Inspiration's "all party members have all damage increased by $s2% for
+     * $34456d" (its tooltip): 34456 on each member within its radius of the pet, the hunter too.
+     */
+    private void ferociousInspiration(Creature pet)
     {
         import dmangos.world.spells.auras : makeAura;
         import dmangos.world.spells.casting : duration, radius;
@@ -538,6 +755,22 @@ mixin template TbcClassRules()
             return false;
         casts = true;
         return true;
+    }
+
+    /**
+     * This player took `damage`: a player's Seed of Corruption on it counts it, as on a creature
+     * (`dmangos.world.combat.unit`), and bursts at its total.
+     */
+    package(dmangos.world) void seedStruck(uint damage)
+    {
+        foreach (aura; me.state.auras.list.dup)
+            if (seedBurstOf(aura.spell.id))
+                if (auto by = me.map.unit(aura.caster))
+                    if (by.kind == UnitKind.player && (aura.amount[1] -= damage) <= 0)
+                    {
+                        me.auras.removeAura(aura);
+                        by.session.classRules.seedBurst(UnitRef.of(me), aura.spell.id, died: false);
+                    }
     }
 
     /**

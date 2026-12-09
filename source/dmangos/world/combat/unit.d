@@ -65,6 +65,7 @@ struct Blow
     SwingRetaliationReply retaliate; /// sends defensive damage back to a remote attacker
     bool threatIncludesCaster; /// a prepared strike already includes the caster's school modifier
     bool suppressCombat; /// the blow alone does not put the recipient into combat
+    const(SpellInfo)* by; /// a spell's: its spell, for what procs on it (a school's Nether Protection)
 
     ///
     static Blow swing(const ref MeleeDamage d)
@@ -73,9 +74,11 @@ struct Blow
     }
 
     ///
-    static Blow spell(uint school = 0, bool crit = false)
+    static Blow spell(uint school = 0, bool crit = false, const(SpellInfo)* by = null)
     {
-        return Blow(BlowKind.spell, MeleeDamage.init, school, 1, crit);
+        auto blow = Blow(BlowKind.spell, MeleeDamage.init, school, 1, crit);
+        blow.by = by;
+        return blow;
     }
 
     ///
@@ -386,7 +389,8 @@ struct UnitRef
                         || !(aura.misc(i) & (1 << school)))
                     continue;
                 const type = aura.type(i);
-                if (type != AuraType.schoolAbsorb && type != AuraType.manaShield)
+                if ((type != AuraType.schoolAbsorb && type != AuraType.manaShield)
+                        || (isTbc && aura.spell.id >= 31_228 && aura.spell.id <= 31_230)) // (Cheat Death's: a chance)
                     continue;
                 uint take = min(damage, cast(uint) aura.amount[i]);
                 if (type == AuraType.manaShield)
@@ -633,14 +637,13 @@ void dealDamage(UnitRef attacker, UnitRef victim, uint damage, const Blow blow)
                 && ((blow.kind == BlowKind.melee && blow.melee.outcome == MeleeHitOutcome.crit)
                     || (blow.kind == BlowKind.spell && blow.crit)))
             attacker.session.classRules.landedCrit();
-    // 2.4.3: a hunter's pet's crit (Ferocious Inspiration)
+    // 2.4.3: a pet's blow, for its owner's class rules (Ferocious Inspiration's crit, the Shadowfiend's mana)
     static if (isTbc && !isWotlk)
-        if (attacker.kind == UnitKind.creature && attacker != victim && attacker.creature.petOwner
-                && ((blow.kind == BlowKind.melee && blow.melee.outcome == MeleeHitOutcome.crit)
-                    || (blow.kind == BlowKind.spell && blow.crit)))
+        if (attacker.kind == UnitKind.creature && attacker != victim && attacker.creature.petOwner && damage)
             if (auto owner = attacker.map.unit(attacker.creature.petOwner))
                 if (owner.kind == UnitKind.player)
-                    owner.session.classRules.petCrit(attacker.creature);
+                    owner.session.classRules.petStruck(attacker.creature, damage, (blow.kind == BlowKind.melee
+                        && blow.melee.outcome == MeleeHitOutcome.crit) || (blow.kind == BlowKind.spell && blow.crit));
         final switch (victim.kind)
         {
         case UnitKind.none:

@@ -152,7 +152,7 @@ package(dmangos.world):
     }
 
     /// 2.4.3: this player's aura of `spell` on the unit `target`: its time, for this player's target frame.
-    private void sendExtraAuraInfo(const(SpellInfo)* spell, ulong target)
+    package(dmangos.world) void sendExtraAuraInfo(const(SpellInfo)* spell, ulong target)
     {
         auto unit = me.map.unit(target);
         auto set = unit ? unit.auraSet : null;
@@ -447,6 +447,8 @@ package(dmangos.world):
         const absorbed = me.unit.absorbShields(school, damage, attacker); // (`attacker`: Reflective Shield's)
         me.effects.splitDamage(school, damage); // Blessing of Sacrifice: a share to its paladin
         me.petAuras.splitDamagePct(school, damage); // Soul Link: a share to the demon (`dmangos.world.creatures.petauras`)
+        static if (isTbc && !isWotlk)
+            damage = me.classRules.cheatDeath(damage);
         if (absorbed)
             me.flushPlayerChanges();
         return absorbed;
@@ -662,7 +664,10 @@ package(dmangos.world):
         checkpointEncounterAura(aura);
         static if (isTbc)
             if (expired)
+            {
                 bloom(aura);
+                me.classRules.ranOut(aura); // (Invisibility's fade)
+            }
         me.flushPlayerChanges();
         {
             import dmangos.scripting.api : AuraEnded, EntityRef;

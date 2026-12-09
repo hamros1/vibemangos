@@ -27,7 +27,7 @@ module dmangos.world.creatures.petauras;
 import std.typecons : Flag, No, Yes;
 
 import dmangos.world.data.clientdata : ClientData;
-import dmangos.clientversion : isTbc;
+import dmangos.clientversion : isTbc, isWotlk;
 
 /// The passive spells of a family's pets (`CreatureFamily.dbc`'s skill lines, the spells `SkillLineAbility.dbc` has a
 /// pet learn as it gets the skill), as `isPassive` says of each.
@@ -179,6 +179,23 @@ final class PetAuras
         updatePetAreaAuras();
     }
 
+    private enum uint demonicKnowledge = 35_696;
+
+    /**
+     * 2.4.3's Demonic Knowledge: "Increases your spell damage by an amount equal to $s1% of the total of your active
+     * demon's Stamina plus Intellect" (the talent's tooltip; its pet aura's own amount a flat 12).
+     */
+    private int demonicKnowledgeShare(Creature pet)
+    {
+        import dmangos.world.core.defines : Stat;
+
+        foreach (rank; [35693u, 35692, 35691])
+            if (me.state.knowsSpell(rank))
+                if (const talent = env.worldData.spells.spell(rank))
+                    return (pet.values.stat(Stat.stamina) + pet.values.stat(Stat.intellect)) * talent.simpleValue(0) / 100;
+        return 0;
+    }
+
     /// `pet` casts the aura of `spell` on itself at `level`, its owner's modifiers on its values.
     private Aura castOnPet(Creature pet, const(SpellInfo)* spell, uint level)
     {
@@ -191,6 +208,9 @@ final class PetAuras
                     || spell.effect[j] == SpellEffect.applyAreaAuraPet || spell.effect[j] == SpellEffect.applyAreaAuraRaid
                     || spell.effect[j] == SpellEffect.applyAreaAuraOwner)
                 values[j] = effectMod(spell, j, effectValue(*spell, j, level, uniform01(me.map.random)), pet);
+        static if (isTbc && !isWotlk)
+            if (spell.id == demonicKnowledge)
+                values[0] = demonicKnowledgeShare(pet);
         const ms = duration(*spell, env.clientData, level);
         bool isNew;
         auto aura = pet.auras.apply(makeAura(spell, pet.guid, level, ms, Yes.positive, values), pet.values, isNew);
@@ -275,7 +295,7 @@ final class PetAuras
         if (me.state is null)
             return;
         auto pet = me.pets.ownPet;
-        const petHere = pet !is null && pet !is me.pets.charmed_ && pet.alive && me.map.findObject(pet.guid) is pet;
+        const petHere = linkedPet(pet) && pet.alive && me.map.findObject(pet.guid) is pet;
         const alive = me.state.deathState == DeathState.alive;
         if (petHere && pet.petData !is null && petOutdoors(pet) != outdoorsWas)
             return refreshPassives(pet); // (which comes back here)
@@ -378,6 +398,18 @@ final class PetAuras
     }
 
     /**
+     * Whether `pet` (this player's pet) shares its pet auras: not a charmed creature, but 2.4.3's enslaved demon of a
+     * warlock (Soul Link: "taken by your Imp, Voidwalker, Succubus, Felhunter, Felguard, or enslaved demon instead").
+     */
+    private bool linkedPet(Creature pet)
+    {
+        enum uint demon = 3, warlock = 9;
+        if (pet is null || pet !is me.pets.charmed_)
+            return pet !is null;
+        return isTbc && !isWotlk && me.state.classId == warlock && pet.template_.creatureType == demon;
+    }
+
+    /**
      * A dummy effect of this player's spell at its pet that `spell_pet_auras` gives the pet an aura for (Soul Link:
      * "Lasts as long as the demon is active"): the pet casts it on itself. True if it was one.
      */
@@ -386,7 +418,7 @@ final class PetAuras
         import dmangos.world.objects.updatefields : UNIT_FIELD_LEVEL;
 
         auto pet = me.pets.ownPet;
-        if (pet is null || pet.guid != target || !pet.alive || pet is me.pets.charmed_)
+        if (!linkedPet(pet) || pet.guid != target || !pet.alive)
             return false;
         const id = env.worldData.pets.petAuraOf(spell.id, pet.template_.entry);
         if (!id)

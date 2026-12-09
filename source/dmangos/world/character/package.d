@@ -667,6 +667,7 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
 
             foreach (aura; brokenByDamage(state.auras, blow, map.random))
                 auras.removeAura(aura);
+            classRules.seedStruck(damage); // (2.4.3's Seed of Corruption on a player)
         }
         if (damage && state !is null && state.alive) // a cast under way pushed back, a channel cut short
             spells.damagedWhileCasting(blow.kind == BlowKind.periodic,
@@ -693,7 +694,7 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
         {
             import dmangos.world.spells.procs : ProcEx, ProcHit;
 
-            auras.procAuras(ProcFlag.takeHarmfulSpell, attacker, ProcHit(null, blow.crit ? ProcEx.criticalHit : ProcEx.normalHit,
+            auras.procAuras(ProcFlag.takeHarmfulSpell, attacker, ProcHit(blow.by, blow.crit ? ProcEx.criticalHit : ProcEx.normalHit,
                 damage));
         }
     }

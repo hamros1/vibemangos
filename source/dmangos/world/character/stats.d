@@ -220,7 +220,7 @@ struct AuraMods
     float attackPower = 0;       /// `MOD_ATTACK_POWER`
     float rangedAttackPower = 0; /// `MOD_RANGED_ATTACK_POWER`
     float health = 0;            /// `MOD_INCREASE_HEALTH`
-    float mana = 0;              /// `MOD_INCREASE_ENERGY` of mana
+    float[5] power = 0;          /// `MOD_INCREASE_ENERGY` by power (Vigor: "Increases your maximum Energy by $s1")
     // Multipliers (how percentages of one kind stack: `AuraSet.multiplier`).
     float[5] statTotal = 1;      /// `MOD_TOTAL_STAT_PERCENTAGE`: each stat's total
     float[7] resistanceBase = 1; /// `MOD_BASE_RESISTANCE_PCT`: armor and resistances from items
@@ -324,7 +324,7 @@ out (result; result.maxHealth >= 1, "a living character has at least one health 
             addStatBonus(result, cast(Stat) i, result.stats[i] * (input.auras.statTotal[i] - 1));
     }
     healthMod += input.auras.health;
-    manaMod += input.auras.mana;
+    manaMod += input.auras.power[Power.mana];
     armor += input.auras.resistances[0];
     foreach (i; 0 .. 6)
         resistance[i] += input.auras.resistances[i + 1];
@@ -336,7 +336,8 @@ out (result; result.maxHealth >= 1, "a living character has at least one health 
         result.maxPower[Power.mana] = cast(uint) max(round((manaMod + result.baseMana
             + manaBonusFromIntellect(result.stats[Stat.intellect])) * input.auras.powerTotal[Power.mana]), 0);
     result.maxPower[Power.rage] = cast(uint) round(1000 * input.auras.powerTotal[Power.rage]);
-    result.maxPower[Power.energy] = cast(uint) round(100 * input.auras.powerTotal[Power.energy]);
+    result.maxPower[Power.energy] = cast(uint) round((100 + input.auras.power[Power.energy])
+        * input.auras.powerTotal[Power.energy]);
 
     // Armor and resistances
     result.resistances[0] = cast(int)((armor + result.stats[Stat.agility] * 2

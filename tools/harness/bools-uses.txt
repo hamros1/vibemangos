@@ -147,7 +147,7 @@ world/social/guildmutation.d 2
 world/social/lookingforgroup.d 2
 world/spells/auraapplication.d 2
 world/spells/aurahandlers.d 4
-world/spells/classspells.d 3
+world/spells/classspells.d 1
 world/spells/damage.d 4
 world/spells/effecthandlers.d 1
 world/spells/effects.d 1
@@ -157,6 +157,7 @@ world/spells/physicalclasses.d 2
 world/spells/remotespells.d 2
 world/spells/spellhandlers.d 4
 world/spells/summons.d 2
+world/spells/warlockrules.d 2
 world/tests/maptests.d 1
 world/tests/pettests.d 3
 world/tests/realalterac.d 2

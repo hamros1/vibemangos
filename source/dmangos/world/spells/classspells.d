@@ -261,6 +261,10 @@ final class ClassRules
 
     mixin TbcClassRules;
 
+    import dmangos.world.spells.warlockrules : WarlockRules;
+
+    mixin WarlockRules;
+
     private Character me;
 
     // What it uses of the world, handed at construction.
@@ -283,9 +287,12 @@ final class ClassRules
     import dmangos.world.spells.aurastate;
     import dmangos.world.spells.auras : Aura, AuraSet, AuraType;
     import dmangos.world.spells.classspells;
+    import dmangos.world.character.inventory : Item;
+    import dmangos.world.objects.movement : Position;
+    import core.time : MonoTime;
     import dmangos.world.combat : AttackType, MeleeHitOutcome;
     import dmangos.world.creatures.creature : Creature;
-    import dmangos.world.core.defines : PlayerClass;
+    import dmangos.world.core.defines : PlayerClass, Power;
     import dmangos.world.spells.procs : ProcEx, ProcHit;
     import dmangos.world.combat.relations : canAttack;
     import dmangos.world.spells.casting : SpellCastResult, SpellMissInfo, SpellTargets, TargetFlags;
@@ -902,6 +909,9 @@ final class ClassRules
                     return true;
                 }
         }
+        static if (isTbc && !isWotlk)
+            if (shiv(spell, targetGuid))
+                return true;
         switch (cast(SpellFamily) spell.casting.spellFamilyName)
         {
         case SpellFamily.mage:
@@ -1049,7 +1059,10 @@ final class ClassRules
                 auto custom = CustomValues.init;
                 custom.alwaysHits = true;
                 static if (isTbc && !isWotlk)
+                {
                     judged = tbcJudgement(seal, target, judged, custom);
+                    sanctifiedJudgement(seal.spell);
+                }
                 me.auras.removeAura(seal);
                 if (judged > 1)
                     castCustom(cast(uint) judged, target.combatGuid, custom);
@@ -1215,11 +1228,11 @@ final class ClassRules
                 castCustom(arcaneBlastStack, me.state.guid);
             if (hit.length)
                 lightningOverload(spell, hit[0]);
-            // Cloak of Shadows: "Instantly removes all existing harmful spell effects" (its tooltip; its trigger, 35729,
-            // is in no 2.4.3 Spell.dbc): the rogue's harmful auras of a magic school
-            if (spell.id == consumeMagic)
+            if (spell.id == consumeMagic) // (the magic it consumes)
                 if (auto consumed = consumableMagic())
                     me.auras.removeAura(consumed);
+            // Cloak of Shadows: "Instantly removes all existing harmful spell effects" (its tooltip; its trigger, 35729,
+            // is in no 2.4.3 Spell.dbc): the rogue's harmful auras of a magic school
             enum uint cloakOfShadows = 31_224;
             if (spell.id == cloakOfShadows)
                 foreach (harmful; me.state.auras.list.dup)
@@ -1230,6 +1243,10 @@ final class ClassRules
             static immutable uint[] awardingOne = [16511, 17347, 17348, 26864, 33876, 33982, 33983];
             if (hit.length && awardingOne.canFind(spell.id))
                 me.spells.combo.add(hit[0], 1);
+            enum uint crusaderStrike = 35_395;
+            if (hit.length && spell.id == crusaderStrike) // (the judgements on the target refreshed)
+                refreshJudgements(hit[0]);
+            petBrought(spell, me.pets.ownPet); // (the Shadowfiend's attack)
             // Devastate: "Sunder the target's armor causing the Sunder Armor effect" (its tooltip; its first effect
             // none): the warrior's best Sunder Armor, after its damage counted those on.
             static immutable uint[] devastate = [20243, 30016, 30022], sunderArmor = [25225, 11597, 11596, 8380, 7405, 7386];
@@ -1551,38 +1568,6 @@ final class ClassRules
     }
 
     /**
-     * `target` died under this player's aura: under its Curse of Doom, one time in twenty the warlock's spell (18662,
-     * `spell_curse_of_doom`: "`urand(0, 100) > 95`") calls a Doomguard (11859) beside it, a demon of its own, at the
-     * warlock's level, for an hour or until slain (CMaNGOS's `EffectSummonDemon`).
-     */
-    package(dmangos.world) void creatureDiedWith(Creature target, Aura aura)
-    {
-        import std.random : uniform;
-        import dmangos.world.creatures.creature : TempSpawnType;
-
-        enum uint curseOfDoom = 603, doomEffect = 18662;
-        static if (isTbc)
-            if (seedBurstOf(aura.spell.id))
-                return seedBurst(UnitRef.of(target, me.map), aura.spell.id, died: true);
-        const doom = aura.spell.id == curseOfDoom || (isTbc && aura.spell.id == 30_910); // (2.4.3's rank 2 too)
-        if (!doom || me.state is null || !me.state.alive || uniform!"[]"(0, 100, me.map.random) <= 95)
-            return;
-        const effect = env.worldData.spells.spell(doomEffect);
-        if (effect is null || (effect.effect[0] != SpellEffect.summonDemon && effect.effect[0] != SpellEffect.summon)
-                || !effect.miscValue[0])
-            return;
-        auto at = target.position;
-        if (auto demon = context.summonCreature(me.map, cast(uint) effect.miscValue[0], at, TempSpawnType.timedOrDead,
-                3_600_000, me.state.guid))
-        {
-            import dmangos.world.objects.updatefields : UNIT_FIELD_LEVEL;
-
-            demon.values.setLevel(me.state.level);
-            me.map.flushCreature(demon);
-        }
-    }
-
-    /**
      * This player's aura on `target`, a creature or a player, ended: Wyvern Sting's sleep leaves its poison ("when the
      * target wakes up, the Sting causes ... Nature damage"), on a player as on a creature (audit 2026-12-01).
      */
@@ -1823,86 +1808,6 @@ final class ClassRules
     // -----------------------------------------------------------------------
 
     /**
-     * `SPELL_EFFECT_SUMMON_POSSESSED` (Eye of Kilrogg: "Summons an Eye of Kilrogg and binds your vision to it"): the
-     * creature of its misc value, in front of the caster, for the spell's time, possessed (`takeCharm`: the player
-     * moves it and sees as it). The caster's aura of the spell (its dummy: "Controlling Eye of Kilrogg") lasts as
-     * long; as either ends, the other does and the creature goes (`possessedSummonEnded`).
-     */
-    package void summonPossessedEffect(const(SpellInfo)* spell, size_t i)
-    {
-        import std.math : cos, sin;
-        import dmangos.world.creatures.creature : TempSpawnType;
-        import dmangos.world.spells.casting : duration;
-
-        const entry = cast(uint) spell.miscValue[i];
-        const ms = me.spells.modDuration(spell, duration(*spell, env.clientData, me.state.level));
-        if (!entry || ms <= 0)
-            return;
-        auto at = me.state.position;
-        at.x += 2 * cos(at.orientation);
-        at.y += 2 * sin(at.orientation);
-        auto creature = context.summonCreature(me.map, entry, at, TempSpawnType.timedOrCorpse, ms, me.state.guid);
-        if (creature is null)
-            return;
-        possessedSummon = creature.guid;
-        me.pets.takeCharm(creature, spell, possess: true);
-    }
-
-    private ulong possessedSummon; // the creature of a `summonPossessedEffect`, while possessed
-
-    /// The possession of a summoned creature ends (its spell's aura went, or it died): the creature goes.
-    private void possessedSummonEnded(Aura aura)
-    {
-        if (!possessedSummon || !aura.spell.hasEffect(SpellEffect.summonPossessed))
-            return;
-        auto creature = cast(Creature) me.map.findObject(possessedSummon);
-        possessedSummon = 0;
-        if (creature !is null && me.pets.charmed is creature)
-            me.pets.endCharm();
-        if (creature !is null)
-            me.map.removeObject(creature.guid);
-    }
-
-    /**
-     * This player's aura (`aura`, on a creature now dead) procs on its death: Drain Soul's Soul Siphon (18371), its
-     * chance its spell's (none) and Improved Drain Soul's (`SPELLMOD_CHANCE_OF_SUCCESS`: 50%, 100%).
-     */
-    package(dmangos.world) void deathAuraProc(Aura aura)
-    {
-        import dmangos.world.spells.modifiers : SpellModOp;
-
-        foreach (i; 0 .. 3)
-            if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.procTriggerSpell && aura.spell.triggerSpell[i])
-            {
-                const chance = me.spells.spellMod(SpellModOp.chanceOfSuccess, aura.spell, cast(float) aura.spell.casting.procChance);
-                if (chance > 0 && uniform01(me.map.random) * 100 < chance)
-                    castCustom(aura.spell.triggerSpell[i], me.state.guid);
-            }
-    }
-
-    /**
-     * Create Healthstone's script effect (its five sizes): the stone, or Improved Healthstone's (10%, 20%: "Increases
-     * the amount of Health restored by your Healthstone") of the same size, whose own spell heals that much more.
-     */
-    private bool createHealthstone(const(SpellInfo)* spell)
-    {
-        // The create spell, its stone, and the stones of Improved Healthstone's two ranks (the items heal 100, 110,
-        // 120; 250, 275, 300; 500, 550, 600; 800, 880, 960; 1200, 1320, 1440).
-        static immutable uint[4][] stones = [[6201, 5512, 19004, 19005], [6202, 5511, 19006, 19007],
-            [5699, 5509, 19008, 19009], [11729, 5510, 19010, 19011], [11730, 9421, 19012, 19013]];
-        enum uint improvedRank1 = 18692, improvedRank2 = 18693;
-        foreach (ref row; stones)
-            if (row[0] == spell.id)
-            {
-                const rank = me.state.auras.find(improvedRank2) !is null ? 2 : me.state.auras.find(improvedRank1) !is null
-                    ? 1 : 0;
-                me.storeLoot(row[1 + rank], 1, 0, No.sendError);
-                return true;
-            }
-        return false;
-    }
-
-    /**
      * Pyroclasm (override scripts 2188, 2189: "Gives your Rain of Fire, Hellfire, and Soul Fire spells a 13%" and "a
      * 26% chance to stun the target for 3 sec", 18093) at `target`: the spell's chance, shared by its ticks (Rain of
      * Fire's four, Hellfire's fifteen: their data's duration over their period), a Soul Fire's whole. Its data's proc
@@ -1937,28 +1842,6 @@ final class ClassRules
                     if (chance > 0 && uniform01(me.map.random) * 100 < chance)
                         castAreaTickTrigger(stun, target, replica);
                 }
-    }
-
-    /**
-     * Improved Drain Mana (override scripts 2028, 2029: 15%, 30%): a share of the mana Drain Mana drained from
-     * `victim` damages it.
-     */
-    package void manaDrained(UnitRef victim, Aura aura, uint drained)
-    {
-        if (!ofFamily(aura.spell, SpellFamily.warlock, 0x10) || !victim || !victim.alive || !drained)
-            return;
-        int share;
-        foreach (a; me.state.auras.list)
-            foreach (i; 0 .. 3)
-                if ((a.effects & (1 << i)) && a.type(i) == AuraType.overrideClassScripts)
-                    share = a.misc(i) == 2028 ? 15 : a.misc(i) == 2029 ? 30 : share;
-        if (!share)
-            return;
-        const damage = drained * share / 100;
-        if (victim.kind == UnitKind.creature)
-            me.spells.spellDamage(aura.spell, victim.creature, damage, aura.spell.casting.school, false, -1, true); // (a tick's)
-        else if (auto other = me.spells.enemyPlayer(victim.combatGuid))
-            me.spells.spellDamageToPlayer(aura.spell, other, damage, withBonus: false);
     }
 
     /**
@@ -2334,8 +2217,15 @@ final class ClassRules
      */
     package(dmangos.world) void victimAuraProcs(UnitRef victim, uint flags, const ref ProcHit hit)
     {
+        import dmangos.world.spells.aurahandlers : ProcFlag;
+        import dmangos.world.spells.procs : ProcEx;
+
         foreach (benefit; benefitsFromVictim(victim, me.state.guid, flags, hit))
             applySpellBenefit(benefit);
+        // 2.4.3's judgements: "Your melee strikes will refresh the spell's duration" (the seals' tooltips)
+        static if (isTbc && !isWotlk)
+            if ((flags & ProcFlag.dealMeleeSwing) && (hit.procEx & (ProcEx.normalHit | ProcEx.criticalHit)))
+                refreshJudgements(victim.combatGuid);
     }
 
     package static imported!"dmangos.cluster.protocol".RemoteSpellBenefit[] benefitsFromVictim(UnitRef victim,

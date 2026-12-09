@@ -862,8 +862,7 @@ package(dmangos.world):
         // Auto Shot and the like: from now on, at each of their times.
         if (!triggered && AutoRepeat.repeats(spell))
             return autoRepeat.start(spell, targets);
-        if (targets.mask == TargetFlags.self)
-            targets.unit = me.state.guid;
+        targets.unit = targets.mask == TargetFlags.self ? me.state.guid : grounded(spell, targets, triggered);
         auto drain = !triggered ? remoteLeechTarget(spell, targets.unit) : null;
         const result = checks.checkCast(spell, targets, triggered, itemEntry, Yes.starting, drain,
             (playerHandoff || drain !is null) ? Yes.playerHandoff : No.playerHandoff);

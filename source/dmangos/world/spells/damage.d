@@ -59,6 +59,19 @@ struct SpellDamage
 /// `SPELL_ATTR_EX2_CANT_CRIT`.
 enum uint spellAttrEx2CantCrit = 0x20000000;
 
+/**
+ * `victim` with its flat damage taken of `school` by `coefficient`, the share of the spell's power its hit has: 2.4.3's
+ * Judgement of the Crusader "increasing Holy damage taken by up to $21183s1" (the seal's tooltip), as spell power
+ * counts (a quick spell's or a tick's less).
+ */
+Fighter flatTakenBy(Fighter victim, uint school, float coefficient) pure nothrow @nogc @safe
+{
+    static if (isTbc && !isWotlk)
+        if (school < 7 && victim.damageTakenFlat[school] > 0 && coefficient >= 0 && coefficient < 1)
+            victim.damageTakenFlat[school] = cast(int)(victim.damageTakenFlat[school] * coefficient);
+    return victim;
+}
+
 /// The coefficient (`bonusCoefficient`) of `spell`'s direct damage effect (`heal`: its heal), its first.
 float directCoefficient(ref Caster caster, const(SpellInfo)* spell, bool heal)
 {
@@ -192,7 +205,8 @@ uint spellDamage(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uin
         damage = weaponRolledAmount(damage, school, target);
     else if (!fixedAmount)
     {
-        damage = caster.damageFactors(damage, school, target);
+        const taking = flatTakenBy(target, school, directCoefficient(caster, spell, heal: false));
+        damage = caster.damageFactors(damage, school, taking);
         const victimAuras = victim.auraSet;
         static if (isWotlk) // Haunt's, Noxious Stings' (aura 271); Mangle's (255)
         {
@@ -200,10 +214,12 @@ uint spellDamage(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uin
                 damage = cast(uint)(damage * victimAuras.fromCasterFactor(caster.guid, *spell)
                     * victimAuras.mechanicTakenFactor(*spell));
         }
-        else static if (isTbc) // (2.4.3's Mangle on a bleed)
+        else static if (isTbc) // (2.4.3's Mangle on a bleed; Blessed Life's half)
         {
             if (victimAuras !is null)
                 damage = cast(uint)(damage * victimAuras.mangleFactor(*spell));
+            if (target.halvedChance > 0 && uniform01(map.random) * 100 < target.halvedChance)
+                damage /= 2;
         }
         const weapon = Caster.weaponCrit(spell);
         const victimCrit = victimAuras is null || weapon ? 0 : spellCritTaken(*victimAuras, school); // Winter's Chill
@@ -245,6 +261,7 @@ uint spellDamage(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uin
     if (victim.alive)
     {
         auto blow = how.periodic ? Blow.periodic(school) : Blow.spell(school, crit);
+        blow.by = spell;
         enum uint unholyAuraPulse = 17466, baronRivendare = 10440;
         blow.suppressCombat = spell.id == unholyAuraPulse && caster.creature !is null
             && caster.creature.spawn.entry == baronRivendare && (spell.attributesEx2 & spellAttrEx2NoInitialThreat);
@@ -896,6 +913,10 @@ void energize(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef targ
     const power = cast(Power) spell.miscValue[i];
     changeUnitPower(caster, target, power, value);
     caster.sendAround(energizeLog(target.combatGuid, caster.guid, spell.id, power, value));
+    enum uint lifeTapMana = 31_818;
+    if (auto p = caster.character) // (Mana Feed's share of Life Tap's)
+        if (spell.id == lifeTapMana && power == Power.mana)
+            p.classRules.manaFeed(value);
 }
 
 /// The effect's multiplier (`EffectMultipleValue`) as the caster's talents make it (`SPELLMOD_MULTIPLE_VALUE`).

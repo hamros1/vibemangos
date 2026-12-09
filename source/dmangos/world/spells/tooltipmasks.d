@@ -6,6 +6,7 @@
  */
 module dmangos.world.spells.tooltipmasks;
 
+import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.spells : SpellData;
 
 /// Family flags `add` to effect `effect` of every rank of the talent whose first rank is `firstRank`.
@@ -20,6 +21,7 @@ struct MaskFix
 /// Mage fire damage spells' family flags: Fireball, Fire Blast, Flamestrike, Scorch, Pyroblast, Blast Wave.
 private enum ulong mageFireDamage = 0x1 | 0x2 | 0x4 | 0x10 | 0x400000 | 0x800000;
 private enum ulong mageBlastWave = 0x800000;
+private enum ulong mageIceLance = 0x20000; // (2.4.3)
 
 /// See the module documentation.
 static immutable MaskFix[] maskFixes = [
@@ -36,6 +38,17 @@ static immutable MaskFix[] maskFixes = [
     MaskFix(18271, 1, 0x200000000 | 0x4000, "Shadow Mastery: Curse of Doom's and Drain Soul's ticks"),
     // "your Affliction spells": every one but Drain Soul (Grim Reach's mask, of the same spells, has it).
     MaskFix(18174, 0, 0x4000, "Suppression: Drain Soul is an Affliction spell"),
+] ~ (isTbc && !isWotlk ? tbcMaskFixes : []);
+
+/// 2.4.3's: its Spell.dbc's masks against its tooltips.
+private static immutable MaskFix[] tbcMaskFixes = [
+    // "your spells deal $s1% more damage while costing $s2% more mana": Ice Lance (0x20000) is left out.
+    MaskFix(12042, 0, mageIceLance, "Arcane Power: Ice Lance's damage"),
+    MaskFix(12042, 1, mageIceLance, "Arcane Power: Ice Lance's mana"),
+    MaskFix(12042, 2, mageIceLance, "Arcane Power: Ice Lance's third modifier"),
+    // "Reduces the mana cost and chance targets resist your Frost and Fire spells": Ice Lance is a frost spell.
+    MaskFix(29438, 0, mageIceLance, "Elemental Precision: Ice Lance's resist chance"),
+    MaskFix(29438, 1, mageIceLance, "Elemental Precision: Ice Lance's mana"),
 ];
 
 /// Adds the flags of `maskFixes` to the ranks of each talent (built chains: `SpellData.build`).

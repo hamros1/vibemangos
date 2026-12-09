@@ -804,6 +804,10 @@ final class PlayerState : InventoryOwner
             // `MOD_COMBAT_RESULT_CHANCE` of a dodge, 2: -1 and -2)
             enum int victimDodged = 2;
             f.dodgedLess = -auras.totalByMisc(AuraType.modCombatResultChance, victimDodged);
+            static if (!isWotlk)
+                foreach (talent; auras.list) // Blessed Life's ranks: their proc chance (its 31934 is in no Spell.dbc)
+                    if (talent.spell.id >= 31828 && talent.spell.id <= 31830)
+                        f.halvedChance = talent.spell.casting.procChance;
             f.resilience = [ratingBonus(critTakenMelee), ratingBonus(critTakenRanged), ratingBonus(critTakenSpell)];
             static if (isWotlk) // its rating's, and its auras' for the weapon in hand
             {
@@ -1539,7 +1543,8 @@ private:
                                     continue;
                             if (!enchantmentRequirementsMet(item.enchantment(enchantSlot), world))
                                 continue;
-                            input.enchantments.add(suffixScaled(item, *effects, world), attack);
+                            input.enchantments.add(suffixScaled(item, *effects, world), attack,
+                                item.proto.details.delay);
                         }
                 }
         input.ammo = values[PLAYER_AMMO_ID] in world.items;
@@ -1558,7 +1563,8 @@ private:
         // (and 2.4.3's `MOD_INCREASE_MAX_HEALTH`, 230, and `MOD_INCREASE_HEALTH_2`, 250)
         input.auras.health = auras.total(AuraType.modIncreaseHealth) + auras.total(AuraType.modIncreaseMaxHealth)
             + auras.total(AuraType.modIncreaseHealth2);
-        input.auras.mana = auras.totalByMisc(AuraType.modIncreaseEnergy, 0);
+        foreach (int power; 0 .. 5)
+            input.auras.power[power] = auras.totalByMisc(AuraType.modIncreaseEnergy, power);
         foreach (int i; 0 .. 5)
         {
             input.auras.statTotal[i] = auras.multiplier(AuraType.modTotalStatPercentage, (int m) => m == i || m == -1);

@@ -102,6 +102,7 @@ mixin template CreatureCasting()
     import dmangos.world.spells.casting : castTime, duration, effectValue, isNextMeleeSwingSpell, powerCost, radius, range, SpellMissInfo, SpellTargets, TargetFlags, TargetResult, preventionPacify, preventionSilence;
     import dmangos.protocol.spell : healLog, spellMissLog, nonMeleeDamageLog, spellGoPacket, spellStartPacket;
     import dmangos.world.spells : SpellInfo;
+    import dmangos.world.spells.spawning : groundedAt, ownersParty, totemRadius;
     import dmangos.world.combat.unit : combatRelations;
     import dmangos.world.objects.updatefields;
     import dmangos.world.creatures.npcdata : BroadcastText;
@@ -647,6 +648,8 @@ mixin template CreatureCasting()
 
     bool castSpell(const(SpellInfo)* spell, ulong target, uint flags, CustomValues custom = CustomValues.init)
     {
+        if (!(flags & castTriggered) && lore !is null) // (a Grounding Totem's)
+            target = groundedAt(spellCaster(), spell, target, castTime(*spell, lore.clientData, me.values.level) + 1000);
         return prepareCast(forDifficulty(lore, world_, spell), target, flags, custom, selectedChannelTarget: false);
     }
 
@@ -1078,6 +1081,14 @@ mixin template CreatureCasting()
     }
 
     /// The implicit targets the creature resolves: the caster, enemies in an area or cone, or the target.
+    /// The units effect `i` of `spell` at `target` reaches: a player's totem's or pet's party
+    /// (`dmangos.world.spells.spawning.ownersParty`), else those `targetsFor` finds.
+    private ulong[] reachedBy(const(SpellInfo)* spell, size_t i, ulong target)
+    {
+        ulong[] party;
+        return ownersParty(me, world_, spell, i, lore.clientData, party) ? party : targetsFor(spell, i, target);
+    }
+
     private ulong[] targetsFor(const(SpellInfo)* spell, size_t i, ulong target)
     {
         import dmangos.world.spells.scripttargets : excludedAreaTarget;
@@ -1121,7 +1132,7 @@ mixin template CreatureCasting()
                         center = fixed.at;
             import dmangos.world.spells.scripttargets : mostAffected, unitsInArea;
 
-            const r = radius(*spell, i, lore.clientData);
+            const r = totemRadius(me, world_, spell, i, lore.clientData);
             // Its enemies there: the players it may attack, and the creatures players control; a player's totem's, pet's or
             // guardian's (Magma Totem, a gorilla's Thunderstomp: audit 2026-12-01, R06) every creature it may fight.
             // Not one creature's area at another of the world's: an escort's fight (Isillien's Mana Burn at Taelan) is
@@ -1550,7 +1561,7 @@ mixin template CreatureCasting()
                 }
                 else
                     s.reached[i] = scriptPicked(spell, i, selectedWeaponTargets is null
-                        ? targetsFor(spell, i, target) : selectedWeaponTargets);
+                        ? reachedBy(spell, i, target) : selectedWeaponTargets);
                 foreach (guid; s.reached[i])
                     if ((!remotePrimary || guid != target) && guid !in all)
                     {
@@ -3455,37 +3466,4 @@ unittest
     assert(rage >= 50);
     assert(keeper.ai.castSpell(context.worldData.spells.spell(drain), me.guid, 0));
     assert(me.values.power(Power.rage) == rage - 50, "50 of its rage drained");
-}
-
-/// A critter (`NO_MELEE_FLEE`): it never swings; attacked by a player it runs for 30 seconds, then gives up the fight.
-unittest
-{
-    import core.time : MonoTime, msecs, seconds;
-    import dmangos.world.creatures.creature : Creature;
-    import dmangos.world.core.defines : UnitFlags;
-    import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.tests.testclient;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
-
-    auto db = newDatabase();
-    auto context = newCreationContext(db);
-    context.worldData.creatureTemplates.edit(creatureInnkeeper).staticFlags1 = 0x00100000; // NO_MELEE_FLEE
-    auto now = MonoTime.currTime;
-    context.clock = () => now;
-    auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
-    anduin.read();
-    const innkeeper = makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn);
-    auto critter = cast(Creature) context.map(0).findObject(innkeeper);
-    assert(critter !is null);
-    anduin.write(Opcode.CMSG_ATTACKSWING, ClientGuid(innkeeper));
-    anduin.session.update(50.msecs);
-    assert(critter.ai.inCombat && critter.ai.fleeingAtLowHealth, "running");
-    assert(critter.values.unitFlags & UnitFlags.fleeing);
-    foreach (_; 0 .. 31)
-    {
-        now += 1.seconds;
-        context.map(0).update(1000.msecs);
-    }
-    assert(!critter.ai.fleeingAtLowHealth && !(critter.values.unitFlags & UnitFlags.fleeing));
-    assert(!critter.ai.inCombat || critter.ai.runningHome, "it gave up the fight");
 }

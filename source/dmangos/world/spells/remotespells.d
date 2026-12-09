@@ -1200,7 +1200,7 @@ final class RemoteSpells
         {
             const honor = victim.kind == UnitKind.player ? victim.session.honor.describeHonorVictim() : HonorVictim.init;
             auto blow = message.groundTick ? Blow.periodic(spell.casting.school)
-                : Blow.spell(spell.casting.school, result.critical);
+                : Blow.spell(spell.casting.school, result.critical, spell);
             if (peer)
                 blow.remotePlayer = attacker.player ? message.caster : caster.replica.meleeController;
             blow.remotePlayerPvP = attacker.hasFlag(UnitFlags.pvp);

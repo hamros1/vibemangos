@@ -29,6 +29,7 @@ import core.time : msecs;
 import std.algorithm.comparison : among, max, min;
 import std.algorithm.searching : canFind;
 import std.format : format;
+import std.math : PI;
 import dmangos.world.character : Character;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
 import dmangos.world.data.clientdata : ClientData;
@@ -41,6 +42,7 @@ import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
 import dmangos.world.spells.casting : isNextMeleeSwingSpell, SpellCastResult, SpellTargets, TargetFlags;
 import dmangos.world.spells.ids : AuraType, ImplicitTarget, SpellEffect;
 import dmangos.world.spells : SpellInfo;
+import dmangos.world.spells.checks : targetFacesCaster;
 import dmangos.world.tests.testclient : TestClient;
 import dmangos.world.combat.unit : UnitRef;
 import dmangos.world.objects.updatefields;
@@ -586,7 +588,8 @@ private struct Sweeper
             const distance = r[1] <= 5 ? 2.0f : r[0] > 0 ? (r[0] + r[1]) / 2 : min(3.0f, r[1] - 1);
             auto at = player.position;
             at.x += distance;
-            at.orientation = 0; // its back to the caster
+            // Its back to the caster; facing it for what must be faced (Gouge)
+            at.orientation = targetFacesCaster(*s) ? PI : 0;
             auto creature = context.summonCreature(map, entry, at, TempSpawnType.manual, 0, 0);
             spawned ~= creature;
             enemy = creature.guid;

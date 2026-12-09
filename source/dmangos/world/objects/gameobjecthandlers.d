@@ -470,7 +470,7 @@ final class ObjectUse
                 return;
             if (t.partyOnly && go.owner != me.state.guid && !groupedWith(go.owner))
                 return;
-            spellId = t.spell;
+            spellId = soulwellStone(go, t.spell);
             if (t.charges > 0 && ++go.casterUses >= t.charges)
             {
                 go.values.addFlags!GAMEOBJECT_FLAGS(goFlagLocked);
@@ -491,6 +491,24 @@ final class ObjectUse
         if (spellId)
             if (const spell = env.worldData.spells.spell(spellId))
                 me.spells.castSpell(spell, SpellTargets(TargetFlags.unit, me.state.guid), Yes.triggered, 0);
+    }
+
+    /**
+     * What `go`, a spell caster, casts for its `spell`: 2.4.3's Soulwell (34130), its warlock's Improved
+     * Healthstone's stones (34149, 34150), as Create Healthstone's are.
+     */
+    private uint soulwellStone(GameObject go, uint spell)
+    {
+        import dmangos.world.combat.unit : UnitKind;
+
+        enum uint soulwell = 34_130;
+        static if (isTbc)
+            if (spell == soulwell)
+                if (auto owner = me.map.unit(go.owner))
+                    if (owner.kind == UnitKind.player && owner.session.state !is null)
+                        return owner.session.state.auras.find(18693) ? 34_150
+                            : owner.session.state.auras.find(18692) ? 34_149 : spell;
+        return spell;
     }
 
     /// 2.4.3: whether `go`, a meeting stone, summons the selected group mate: both within its levels (1.12's: never).

@@ -109,6 +109,13 @@ final class AutoRepeat
         msToShot -= elapsedMs;
         if (msToShot > 0)
             return;
+        // A cast or a channel under way holds the shot until it is done (a shot is a cast as well, and one cast goes
+        // at a time: not in the middle of Steady Shot's or Aimed Shot's, nor of a channel)
+        if ((spells.generic.active && spells.generic.spell !is repeating) || spells.channel.spell !is null)
+        {
+            msToShot = 0;
+            return;
+        }
         if (phase == Phase.retrying)
         {
             phase = Phase.cycling;
