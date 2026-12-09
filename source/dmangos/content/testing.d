@@ -321,6 +321,11 @@ final class TestInstance : InstanceHost
     EntityRef hostAnyPlayer() { return players ? EntityRef(7) : EntityRef.init; }
     void hostKillCreditAll(uint entry) { did ~= format("credit %s", entry); }
     void hostWorldState(uint state, uint value) { did ~= format("world state %s %s", state, value); }
+    ActionResult hostSayText(EntityRef speaker, uint text, EntityRef)
+    {
+        did ~= format("text %s %s", speaker.entry, text);
+        return ActionResult.ok;
+    }
     bool hostChangeEntry(EntityRef c, uint entry) { did ~= format("become %s %s", c.entry, entry); return true; }
 
     ActionResult hostDespawnObject(EntityRef o) { did ~= format("despawn object %s", o.entry); return ActionResult.ok; }

@@ -627,6 +627,7 @@ dmangos.scripting.api.InstanceContext.respawnCreature function FS7dmangos9script
 dmangos.scripting.api.InstanceContext.respawnKilled function FkZv entry:k
 dmangos.scripting.api.InstanceContext.respawnObject function FkkZb entry:k seconds:k=0u
 dmangos.scripting.api.InstanceContext.say function FS7dmangos9scripting3api9EntityRefiQBiZEQBmQBhQBa12ActionResult speaker:S7dmangos9scripting3api9EntityRef entry:i target:S7dmangos9scripting3api9EntityRef=EntityRef(0LU)
+dmangos.scripting.api.InstanceContext.sayText function FS7dmangos9scripting3api9EntityRefkQBiZEQBmQBhQBa12ActionResult speaker:S7dmangos9scripting3api9EntityRef text:k target:S7dmangos9scripting3api9EntityRef=EntityRef(0LU)
 dmangos.scripting.api.InstanceContext.setFaction function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx12ActionResult creature:S7dmangos9scripting3api9EntityRef faction:k
 dmangos.scripting.api.InstanceContext.signal function FS7dmangos9scripting3api9EntityRefkiZEQBkQBfQy12ActionResult to:S7dmangos9scripting3api9EntityRef id:k value:i=0
 dmangos.scripting.api.InstanceContext.signalObjects function FkkiZv entry:k id:k value:i=0
@@ -671,6 +672,7 @@ dmangos.scripting.api.InstanceHost.hostRespawnCreature function FS7dmangos9scrip
 dmangos.scripting.api.InstanceHost.hostRespawnKilled function FkZv entry:k
 dmangos.scripting.api.InstanceHost.hostRespawnObject function FkkZb entry:k seconds:k
 dmangos.scripting.api.InstanceHost.hostSay function FS7dmangos9scripting3api9EntityRefiQBiZEQBmQBhQBa12ActionResult speaker:S7dmangos9scripting3api9EntityRef textEntry:i target:S7dmangos9scripting3api9EntityRef
+dmangos.scripting.api.InstanceHost.hostSayText function FS7dmangos9scripting3api9EntityRefkQBiZEQBmQBhQBa12ActionResult speaker:S7dmangos9scripting3api9EntityRef text:k target:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.InstanceHost.hostSetFaction function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx12ActionResult creature:S7dmangos9scripting3api9EntityRef faction:k
 dmangos.scripting.api.InstanceHost.hostSignal function FS7dmangos9scripting3api9EntityRefkiZEQBkQBfQy12ActionResult to:S7dmangos9scripting3api9EntityRef id:k value:i
 dmangos.scripting.api.InstanceHost.hostSignalObjects function FkkiZv entry:k id:k value:i

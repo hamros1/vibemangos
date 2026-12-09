@@ -1266,6 +1266,7 @@ interface InstanceHost
     EntityRef hostAnyPlayer();
     void hostKillCreditAll(uint entry);
     void hostWorldState(uint state, uint value);
+    ActionResult hostSayText(EntityRef speaker, uint text, EntityRef target);
     bool hostChangeEntry(EntityRef creature, uint entry);
     ActionResult hostDespawnObject(EntityRef object);
     bool hostRespawnObject(uint entry, uint seconds);
@@ -1535,6 +1536,12 @@ struct InstanceContext
     /// World state `state` of the copy is `value` (`DoUpdateWorldState`: an event's frame, its counters), for
     /// its players now and those who come in.
     void worldState(uint state, uint value) { host.hostWorldState(state, value); }
+
+    /// A creature of the copy says `broadcast_text` row `text` (its sound and emote too), at `target`.
+    ActionResult sayText(EntityRef speaker, uint text, EntityRef target = EntityRef.init)
+    {
+        return host.hostSayText(speaker, text, target);
+    }
 
     /// A creature of the copy becomes a creature of `entry` (Old Ironbark redeemed); false if it cannot.
     bool changeEntry(EntityRef creature, uint entry) { return host.hostChangeEntry(creature, entry); }

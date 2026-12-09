@@ -737,6 +737,12 @@ final class InstanceScript : InstanceHost
         return c is null ? ActionResult.notHere : c.ai.hostSay(textEntry, target);
     }
 
+    ActionResult hostSayText(EntityRef speaker, uint text, EntityRef target)
+    {
+        auto c = creatureOf(speaker);
+        return c is null ? ActionResult.notHere : c.ai.hostSayBroadcast(speaker, text, target);
+    }
+
     ActionResult hostCast(EntityRef caster, uint spell, EntityRef target, bool triggered)
     {
         if (caster.isPlayer && map !is null)
