@@ -17,7 +17,9 @@ import std.array : split;
 import std.conv : to, ConvException;
 import std.random : uniform;
 
-import dmangos.world.creatures.creature : CreatureClassStats, CreatureTemplate;
+import dmangos.world.creatures.creature : Creature, CreatureClassStats, CreatureTemplate;
+import dmangos.world.creatures.petai : isAutocastable;
+import dmangos.world.data.worlddata : WorldData;
 import dmangos.world.creatures.ai : ReactState;
 import dmangos.world.data.database : PetRecord, PetSpellRecord;
 import dmangos.world.objects.movement : Position;
@@ -207,6 +209,33 @@ struct ActionBar
             return initial();
         return bar;
     }
+}
+
+/**
+ * The spells on the bar of a creature `state` charms: (3.3.5a) a vehicle's (`vehicle_spell`) for its driver, else its
+ * control spells (`creature_def_spells`, set 0), else its AI's list (the possession bar and the AI's rotation can
+ * differ, notably in raids).
+ */
+void learnCharmBar(PetState state, const Creature creature, const WorldData data, Flag!"vehicle" vehicle)
+{
+    void learn(uint id)
+    {
+        if (const info = data.spells.spell(id))
+            state.learn(id, info.isPassive, isAutocastable(*info));
+    }
+
+    if (vehicle)
+    {
+        if (const bar = creature.template_.entry in data.npcs.vehicles.spells)
+            foreach (id; *bar)
+                learn(id);
+    }
+    else if (const bar = creature.spawn.entry in data.creatureControlSpells)
+        foreach (id; *bar)
+            learn(id);
+    else if (const list = creature.template_.spellList in data.creatureSpellLists)
+        foreach (entry; *list)
+            learn(entry.spell);
 }
 
 /// What a pet is beyond its creature: carried in `Creature.petData`.

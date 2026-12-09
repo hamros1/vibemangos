@@ -14,7 +14,10 @@ import dmangos.clientversion : isWotlk;
 import dmangos.world.character : Character;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.data.clientdata : ClientData, VehicleSeatEntry;
+import dmangos.world.spells : SpellInfo;
 import dmangos.world.spells.auras : Aura;
+
+private enum uint controlSeat = 0x800; // `VehicleSeat.dbc`'s flag: whoever sits there drives
 
 /// A vehicle's seats, and who sits in each.
 final class Vehicle
@@ -72,9 +75,10 @@ unittest
     assert(vehicle.seatFor(2, &gone) == 2 && vehicle.passengers[2] == 0);
 }
 
-/// Player `p` boards `vehicle`, in seat `wanted` (negative: any free one); false if it cannot (no seat free, not a
-/// vehicle). It leaves any vehicle it rides, and its mount, first.
-bool boardVehicle(Character p, Creature vehicle, int wanted)
+/// Player `p` boards `vehicle`, in seat `wanted` (negative: any free one), by `spell`'s aura; false if it cannot (no
+/// seat free, not a vehicle). It leaves any vehicle it rides, and its mount, first. In a control seat (`VehicleSeat.dbc`
+/// flag 0x800: the client shows the vehicle's bar there, `CVehiclePassenger_C::SetState`) it drives the vehicle.
+bool boardVehicle(Character p, Creature vehicle, int wanted, const(SpellInfo)* spell = null)
 {
     static if (isWotlk)
     {
@@ -109,6 +113,8 @@ bool boardVehicle(Character p, Creature vehicle, int wanted)
         map.relocated(p);
         map.sendToWatchers(p, monsterStopInSeat(p.state.guid, vehicle.guid, cast(ubyte) seat, movement.transportOffset,
             p.serverTime()), Yes.includeSelf);
+        if (vehicle.seating.seats[seat].flags & controlSeat)
+            p.pets.takeCharm(vehicle, spell, possess: true, vehicle: Yes.vehicle);
         return true;
     }
     else
@@ -141,6 +147,8 @@ void leaveVehicle(Character p)
         movement.position = at;
         p.map.relocated(p);
         p.map.sendToWatchers(p, monsterStop(p.state.guid, at, p.serverTime()), Yes.includeSelf);
+        if (vehicle !is null && p.pets.charmed is vehicle) // the driver: the vehicle is its own again
+            p.pets.endCharm();
     }
 }
 
@@ -164,6 +172,29 @@ void dismissFromVehicle(Character p)
                     p.map.flushCreature(vehicle);
                 }
         leaveVehicle(p);
+    }
+}
+
+/// `vehicle` moved (its driver moved it): its passengers, in their seats, are where it is.
+void carryPassengers(Creature vehicle)
+{
+    static if (isWotlk)
+    {
+        import dmangos.world.objects.transports : passengerPosition;
+
+        if (vehicle.seating is null)
+            return;
+        const at = vehicle.position;
+        foreach (guid; vehicle.seating.passengers)
+            if (auto rider = guid ? cast(Character) vehicle.map.find(guid) : null)
+                if (ridesVehicle(rider, vehicle.guid))
+                {
+                    auto movement = &rider.state.movement;
+                    const offset = movement.transportOffset;
+                    passengerPosition(at.x, at.y, at.z, at.orientation, offset.x, offset.y, offset.z, offset.orientation,
+                        movement.position.x, movement.position.y, movement.position.z, movement.position.orientation);
+                    vehicle.map.relocated(rider);
+                }
     }
 }
 

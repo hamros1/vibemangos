@@ -3,7 +3,7 @@
  */
 module dmangos.world.session.movementhandlers;
 
-import dmangos.world.vehicles.vehicle : dismissFromVehicle;
+import dmangos.world.vehicles.vehicle : carryPassengers, dismissFromVehicle;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.movement : ClientMove, ClientNotActiveMover, heartbeat, movementRelay;
 import dmangos.protocol.unit : mountSpecialAnim;
@@ -200,6 +200,7 @@ final class PlayerMovement
         relayed.time = me.serverTime();
         me.map.sendToObservers(creature.guid, movementRelay(opcode, creature.guid, relayed));
         me.map.objectRelocated(creature);
+        carryPassengers(creature); // (3.3.5a) a vehicle driven: its passengers with it
     }
 
     /**

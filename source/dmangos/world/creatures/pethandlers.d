@@ -1263,9 +1263,11 @@ final class Pets
      * `creature` is the player's for as long as `spell`'s aura lasts (CMaNGOS's `Unit::TakeCharmOf`): a pet the
      * player commands from a pet bar of the creature's own spells, of the player's faction, out of the fights it
      * was in; a pet out is set aside first. `possess` (`SPELL_AURA_MOD_POSSESS`, `MOD_POSSESS_PET`): the player
-     * also moves it and sees as it (`TakePossessOf`): the client's control and camera are on it.
+     * also moves it and sees as it (`TakePossessOf`): the client's control and camera are on it. `vehicle` (3.3.5a):
+     * the player drives it, and sees through the client's vehicle camera (`CVehiclePassenger_C::SetState`).
      */
-    package(dmangos.world) void takeCharm(Creature creature, const(SpellInfo)* spell, bool possess)
+    package(dmangos.world) void takeCharm(Creature creature, const(SpellInfo)* spell, bool possess,
+        Flag!"vehicle" vehicle = No.vehicle)
     {
         if (creature is null || !creature.alive || creature is charmed_)
             return;
@@ -1276,6 +1278,7 @@ final class Pets
             unsummon(PetSlot.current); // set aside, as CMaNGOS's `UnsummonPetTemporaryIfAny`
         charmSpell = spell is null ? 0 : spell.id; // GM possession creates no spell aura
         possessing = possess;
+        driving = vehicle;
         if (!ownPet)
         {
             charmedFaction = creature.values.factionTemplate;
@@ -1289,17 +1292,7 @@ final class Pets
             state.createdBySpell = charmSpell;
             state.name = creature.template_.name;
             state.bar = ActionBar.initial();
-            // The possession bar and AI rotation can contain different spells (notably in raids).
-            if (const bar = creature.spawn.entry in env.worldData.creatureControlSpells)
-            {
-                foreach (id; *bar)
-                    if (const info = env.worldData.spells.spell(id))
-                        state.learn(id, info.isPassive, isAutocastable(*info));
-            }
-            else if (const list = creature.template_.spellList in env.worldData.creatureSpellLists)
-                foreach (entry; *list)
-                    if (const info = env.worldData.spells.spell(entry.spell))
-                        state.learn(entry.spell, info.isPassive, isAutocastable(*info));
+            learnCharmBar(state, creature, env.worldData, vehicle);
             creature.petOwner = me.state.guid;
             creature.petData = state;
             creature.charmSequence = ids.nextGameplaySequence();
@@ -1379,7 +1372,8 @@ final class Pets
         stopMoving(creature, me.map);
         activeMover = creature.guid;
         me.deliver(imported!"dmangos.protocol.movement".clientControlUpdate(creature.guid, enabled: true));
-        me.spells.seeFrom(creature.guid);
+        if (!driving) // (a vehicle's driver sees through the client's vehicle camera)
+            me.spells.seeFrom(creature.guid);
     }
 
     /// ... and gives it back: the client moves the player again, and sees as it.
@@ -1387,11 +1381,15 @@ final class Pets
     {
         activeMover = 0;
         me.deliver(imported!"dmangos.protocol.movement".clientControlUpdate(creature.guid, enabled: false));
-        me.spells.seeFrom(0);
+        if (!driving)
+            me.spells.seeFrom(0);
+        driving = false;
     }
 
     /// The unit the client moves when it is not the player's own (a possessed creature); 0 for the player.
     package(dmangos.world) ulong activeMover;
+
+    private bool driving; // the charm is a vehicle the player drives (`takeCharm`)
 
     /// The pet died: a demon goes back at once; a beast lies dead a while, a third of its happiness lost (not in a battleground).
     public void ownDied()

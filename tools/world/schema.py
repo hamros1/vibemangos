@@ -140,6 +140,11 @@ TABLES = [
              src=['summontimer']),
         dict(name='description', sql='varchar(255)', key=False, default="''", null=False, src=['description']),
     ]),
+    dict(name='vehicle_spell', upstream='trinity_creature_template_spell', since=25, columns=[
+        dict(name='creature_def_id', sql='int(10) unsigned', key=True, default=None, null=False, src=['CreatureID']),
+        dict(name='slot', sql='tinyint(3) unsigned', key=True, default=None, null=False, src=['Index']),
+        dict(name='spell_id', sql='int(10) unsigned', key=False, default=None, null=False, src=['Spell']),
+    ]),
     dict(name='quest_poi_point', upstream='trinity_quest_poi_points', since=19, columns=[
         dict(name='quest_id', sql='int(10) unsigned', key=True, default=None, null=False, src=['QuestID']),
         dict(name='poi_id', sql='int(10) unsigned', key=True, default=None, null=False, src=['Idx1']),

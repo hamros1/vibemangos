@@ -21,7 +21,7 @@ world/creatures/casting.d prepareCast 140
 world/creatures/casting.d targetsFor 187
 world/creatures/dbscripts.d (module) 3501
 world/creatures/eventai.d act 221
-world/creatures/pethandlers.d (module) 2866
+world/creatures/pethandlers.d (module) 2864
 world/data/conditions.d evaluate 132
 world/data/worlddata.d (module) 2792
 world/data/worlddata.d loadSpawns 248

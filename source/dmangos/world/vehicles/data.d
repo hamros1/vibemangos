@@ -1,7 +1,8 @@
 /**
  * 3.3.5a's vehicles' world data: which `Vehicle.dbc` record a creature is (`creature_def.vehicle_id`, the cores'
  * `VehicleId`: the client's data has the records but not which creature is which), and the creatures a vehicle
- * carries in its seats as it appears (`vehicle_accessory`, TrinityCore's `vehicle_template_accessory`).
+ * carries in its seats as it appears (`vehicle_accessory`, TrinityCore's `vehicle_template_accessory`), and the
+ * spells on its bar for whoever drives it (`vehicle_spell`).
  */
 module dmangos.world.vehicles.data;
 
@@ -22,8 +23,9 @@ struct VehicleData
 {
     uint[uint] vehicleOf;                  /// the `Vehicle.dbc` record of a creature, by entry
     VehicleAccessory[][uint] accessories;  /// a vehicle's accessories, by its creature's entry
+    uint[][uint] spells;                   /// the spells on a vehicle's bar, by its creature's entry, in slot order
 
-    /// Loads both from `world` (none before 3.3.5a).
+    /// Loads them from `world` (none before 3.3.5a).
     static VehicleData load(C)(C world)
     {
         VehicleData data;
@@ -35,6 +37,8 @@ struct VehicleData
                     ~ "summon_timer_ms FROM vehicle_accessory")())
                 data.accessories.require(row.get!uint(0), null) ~= VehicleAccessory(cast(byte) row.get!int(1),
                     row.get!uint(2), row.get!uint(3) != 0, cast(ubyte) row.get!uint(4), row.get!uint(5));
+            foreach (row; world.query!"SELECT creature_def_id, spell_id FROM vehicle_spell ORDER BY creature_def_id, slot"())
+                data.spells.require(row.get!uint(0), null) ~= row.get!uint(1);
         }
         return data;
     }

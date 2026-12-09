@@ -1165,14 +1165,17 @@ def achievement_conditions(db, source, target):
 
 
 def vehicle_accessories(db, source, target):
-    """TrinityCore's vehicles' accessories (`vehicle_template_accessory`), of the creatures TARGET has, those it has
-    none of."""
+    """TrinityCore's vehicles' accessories (`vehicle_template_accessory`) and the spells on their bars
+    (`creature_template_spell`), of the creatures TARGET has, those it has none of."""
     add(db, source, target, 'vehicle_accessory', {
         'creature_def_id': 't.entry', 'seat': 't.seat_id', 'accessory_creature_def_id': 't.accessory_entry',
         'minion': 't.minion', 'summon_type': 't.summontype', 'summon_timer_ms': 't.summontimer',
         'description': 'LEFT(t.description, 255)'},
         f'{source}.vehicle_template_accessory t', f't.entry IN (SELECT id FROM {target}.creature_def) AND t.entry NOT IN '
         f'(SELECT creature_def_id FROM {target}.vehicle_accessory)')
+    add(db, source, target, 'vehicle_spell', {'creature_def_id': 't.CreatureID', 'slot': 't.`Index`', 'spell_id': 't.Spell'},
+        f'{source}.creature_template_spell t', f't.CreatureID IN (SELECT id FROM {target}.creature_def WHERE vehicle_id <> 0) '
+        f'AND t.CreatureID NOT IN (SELECT creature_def_id FROM {target}.vehicle_spell)')
 
 
 # 3.3.5a's Dalaran Sewers (BattlemasterList 10, map 617): its gates (event 254, closed until the start) and its Shadow

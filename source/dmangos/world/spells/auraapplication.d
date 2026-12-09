@@ -241,7 +241,7 @@ private void takeOver(P)(P p, Creature creature, const(SpellInfo)* spell, ubyte 
                 return p.pets.takeCharm(creature, spell, kind != AuraType.modCharm);
             if (kind == AuraType.controlVehicle)
             {
-                if (!boardVehicle(p, creature, values[j] - 1))
+                if (!boardVehicle(p, creature, values[j] - 1, spell))
                 {
                     creature.loseAura(applied);
                     creature.map.flushCreature(creature);
