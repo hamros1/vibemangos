@@ -5,6 +5,7 @@
  */
 module dmangos.world.creatures.npcdata;
 
+import dmangos.world.vehicles.data : VehicleData;
 import dmangos.log;
 import dmangos.mysql : MySqlConnection;
 import dmangos.world.data.conditions : Condition, conditionQuery, Conditions;
@@ -157,6 +158,7 @@ final class NpcData
     TrainerSpell[][uint] trainerTemplates;      /// `npc_trainer_template`, by template id
     VendorItem[][uint] vendors;                 /// `npc_vendor`, by creature entry
     VendorItem[][uint] vendorTemplates;         /// `npc_vendor_template`, by template id
+    VehicleData vehicles;                       /// 3.3.5a's: which creature is which vehicle, their accessories
     Conditions conditions;
 
     ///
@@ -193,6 +195,7 @@ final class NpcData
             data.broadcastTexts[row.get!uint(0)] = text;
         }
         data.loadTexts(world);
+        data.vehicles = VehicleData.load(world);
 
         foreach (row; world.query!"SELECT creature_spawn_id, npc_text_id FROM creature_spawn_gossip"())
             data.npcGossip[row.get!uint(0)] = row.get!uint(1);

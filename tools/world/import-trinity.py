@@ -72,7 +72,7 @@ CREATURE = {
     'ranged_attack_time_ms': 't.RangeAttackTime', 'damage_school': 't.dmgschool', 'loot_min_copper': 't.mingold',
     'loot_max_copper': 't.maxgold', 'mechanic_immune_mask': 't.mechanic_immune_mask',
     'school_immune_mask': 't.spell_school_immune_mask', 'movement_type': 'IF(t.MovementType = 1, 1, 0)',
-    'kill_credit_1': 't.KillCredit1', 'kill_credit_2': 't.KillCredit2',
+    'kill_credit_1': 't.KillCredit1', 'kill_credit_2': 't.KillCredit2', 'vehicle_id': 't.VehicleId',
     **{f'resistance_{name}': f'IFNULL((SELECT r.Resistance FROM {{source}}.creature_template_resistance r '
        f'WHERE r.CreatureID = t.entry AND r.School = {school}), 0)'
        for school, name in enumerate(('holy', 'fire', 'nature', 'frost', 'shadow', 'arcane'), 1)},
@@ -1163,6 +1163,18 @@ def achievement_conditions(db, source, target):
         f'(SELECT criterion_id FROM {target}.achievement_criterion_condition)')
 
 
+
+def vehicle_accessories(db, source, target):
+    """TrinityCore's vehicles' accessories (`vehicle_template_accessory`), of the creatures TARGET has, those it has
+    none of."""
+    add(db, source, target, 'vehicle_accessory', {
+        'creature_def_id': 't.entry', 'seat': 't.seat_id', 'accessory_creature_def_id': 't.accessory_entry',
+        'minion': 't.minion', 'summon_type': 't.summontype', 'summon_timer_ms': 't.summontimer',
+        'description': 'LEFT(t.description, 255)'},
+        f'{source}.vehicle_template_accessory t', f't.entry IN (SELECT id FROM {target}.creature_def) AND t.entry NOT IN '
+        f'(SELECT creature_def_id FROM {target}.vehicle_accessory)')
+
+
 # 3.3.5a's Dalaran Sewers (BattlemasterList 10, map 617): its gates (event 254, closed until the start) and its Shadow
 # Sight buffs (event 253), which TrinityCore spawns from its code (`BattlegroundDS::SetupBattleground`: the cores'
 # estimate): template, x, y, z, orientation, rotation, event.
@@ -1803,7 +1815,7 @@ def fill_only(args):
     source, target, client = args[0], args[1], args[3:]
     db = importlib.import_module('import').Db(client)
     db.run(f'UPDATE {target}.creature_def d JOIN {source}.creature_template t ON t.entry = d.id '
-           'SET d.kill_credit_1 = t.KillCredit1, d.kill_credit_2 = t.KillCredit2')
+           'SET d.kill_credit_1 = t.KillCredit1, d.kill_credit_2 = t.KillCredit2, d.vehicle_id = t.VehicleId')
     db.run(f'DROP TABLE IF EXISTS {target}.trinity_condition')
     db.run(f'CREATE TABLE {target}.trinity_condition (source_type int, source_group int, source_entry int, '
            f'condition_id int unsigned NULL, PRIMARY KEY (source_type, source_group, source_entry)) '
@@ -1824,6 +1836,7 @@ def fill_only(args):
     difficulty_entries(db, source, target)
     achievement_rewards(db, source, target)
     achievement_conditions(db, source, target)
+    vehicle_accessories(db, source, target)
     dalaran_sewers(db, source, target)
     spell_targets(db, source, target)
     encounters(db, source, target)
@@ -1955,6 +1968,7 @@ def main():
     difficulty_entries(db, source, target)
     achievement_rewards(db, source, target)
     achievement_conditions(db, source, target)
+    vehicle_accessories(db, source, target)
     dalaran_sewers(db, source, target)
     spell_targets(db, source, target)
     encounters(db, source, target)

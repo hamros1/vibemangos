@@ -133,6 +133,7 @@ struct MovementBlock
     Position position;   /// for `hasPosition` without `living`
     uint highGuid;       /// for `highGuid`
     uint transportTime;  /// for `transport`: the path's time (elevators)
+    uint vehicleId;      /// 3.3.5a: a vehicle's `Vehicle.dbc` record (0: not one), with its facing (`living`'s)
     const(MoveSpline)* spline; /// for `living` with `MovementFlags.splineEnabled`: the walk under way
 
     /**
@@ -156,8 +157,11 @@ struct MovementBlock
             static if (isWotlk)
             {
                 enum ubyte gameObjectType = 5;
+                enum ushort vehicleFlag = 0x80; // its vehicle and facing (`CClientObjCreate::Get`)
                 if (typeId == gameObjectType)
                     wire |= rotationFlag;
+                if (vehicleId)
+                    wire |= vehicleFlag;
                 writer.put(wire); // 3.3.5a's flags are 16 bits
             }
             else
@@ -209,9 +213,34 @@ struct MovementBlock
         if (flags & UpdateFlags.transport)
             writer.put(transportTime);
         static if (isWotlk)
+        {
+            if (vehicleId) // (after the transport's time, before the rotation: the client's order)
+            {
+                writer.put(vehicleId);
+                writer.put(info.position.orientation);
+            }
             if (wire & rotationFlag)
                 writer.put(packedRotation);
+        }
     }
+}
+
+/// 3.3.5a: a vehicle's create block names its `Vehicle.dbc` record and facing (flag 0x80), after the transport's time.
+static if (isWotlk) unittest
+{
+    MovementBlock block;
+    block.flags = UpdateFlags.hasPosition | UpdateFlags.transport;
+    block.position = Position(1, 2, 3, 0.5f);
+    block.info.position.orientation = 1.25f;
+    block.transportTime = 77;
+    block.vehicleId = 312;
+    ByteWriter w;
+    block.write(w);
+    auto r = ByteReader(w.data);
+    assert((r.read!ushort & 0x80) != 0, "the vehicle flag");
+    foreach (_; 0 .. 4)
+        r.read!float;
+    assert(r.read!uint == 77 && r.read!uint == 312 && r.read!float == 1.25f && r.remaining == 0);
 }
 
 /// 3.3.5a: the pitch rate a create block names (the client's base rate, radians a second).

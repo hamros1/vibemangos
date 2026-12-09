@@ -596,6 +596,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     /// spell does to it beside its template's masks (Curse of Tongues' slowing, a taunt, a poison).
     imported!"dmangos.world.combat".Immunities immunitySet;
     bool spawnHover; /// its spawn's data has it hover (`SPAWN_FLAG_HOVER`), whatever its auras
+    uint vehicleId;  /// 3.3.5a: the vehicle it is (`Vehicle.dbc`, `creature_def.vehicle_id`); 0: not one
     const CreatureSpawn spawn;
     MovementInfo movement;
     UpdateValues values;
@@ -1782,6 +1783,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         block.info.time = serverTime;
         block.speeds = speeds;
         block.spline = &spline;
+        block.vehicleId = vehicleId;
         return block;
     }
 

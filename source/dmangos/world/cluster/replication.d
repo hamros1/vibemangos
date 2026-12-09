@@ -77,6 +77,7 @@ const(ubyte)[] encodeMotion()(auto ref const MovementBlock block)
     }
     w.put(block.highGuid);
     w.put(block.transportTime);
+    w.put(block.vehicleId);
     return w.data;
 }
 
@@ -105,6 +106,7 @@ MovementBlock decodeMotion(const(ubyte)[] bytes, ref MoveSpline spline)
         block.position = Position(r.read!float, r.read!float, r.read!float, r.read!float);
     block.highGuid = r.read!uint;
     block.transportTime = r.read!uint;
+    block.vehicleId = r.read!uint;
     return block;
 }
 

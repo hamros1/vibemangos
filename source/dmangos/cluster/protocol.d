@@ -26,7 +26,7 @@ import dmangos.serialization : deserialize, LengthPrefix, serialize;
 @safe: // the compiler checks every function here
 
 /// Changes whenever a message changes; nodes speaking another version are turned away.
-enum ushort protocolVersion = 146; // 2.4.3: Hellfire Peninsula's towers in WorldPvp
+enum ushort protocolVersion = 147; // 3.3.5a: a replicated creature's vehicle (`MovementBlock.vehicleId`)
 
 /// Size of a frame header.
 enum frameHeaderSize = 16;
@@ -1497,7 +1497,7 @@ private enum ulong protocolFingerprint = () {
 }();
 
 /// The protocol version whose messages `protocolFingerprint` was recorded for, and the fingerprint.
-private enum recordedVersion = 146, recordedFingerprint = 0x1fca010c005eeefeUL;
+private enum recordedVersion = 147, recordedFingerprint = 0x1fca010c005eeefeUL;
 
 static assert(protocolVersion == recordedVersion && protocolFingerprint == recordedFingerprint,
     "the cluster messages (or protocolVersion) changed: if the messages changed, raise protocolVersion; then record "

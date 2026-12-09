@@ -359,6 +359,31 @@ struct SpellRuneCostEntry
 
 enum spellRuneCostFormat = "niiii"; ///
 
+/// 3.3.5a's `Vehicle.dbc`: a vehicle's seats (`VehicleSeat.dbc`, 0: none), its turning, and the powers its bar shows
+/// (the client's `VehicleRec`, baaronz/decomp).
+struct VehicleEntry
+{
+    uint id;
+    uint flags;
+    float turnSpeed, pitchSpeed, pitchMin, pitchMax;
+    uint[8] seats;
+    uint[3] powerDisplays;
+}
+
+enum vehicleFormat = "niffffiiiiiiii" ~ "xxxxxxxxxxxxxxxxxxxxxxx" ~ "iii"; ///
+
+/// 3.3.5a's `VehicleSeat.dbc`: a seat, its flags (who drives, who may leave) and where on its vehicle it is (the
+/// client's `VehicleSeatRec`).
+struct VehicleSeatEntry
+{
+    uint id;
+    uint flags;
+    float[3] offset;  /// its attachment's offset
+    uint flagsB;
+}
+
+enum vehicleSeatFormat = "nixfff" ~ "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" ~ "i" ~ "xxxxxxxxxxxx"; ///
+
 /// 3.3.5a's `WorldMapOverlay.dbc`: a piece of the world map, and the areas whose exploring shows it (0: none).
 struct WorldMapOverlayEntry
 {
@@ -1198,6 +1223,10 @@ final class ClientData
         DbcStore!(BarberShopStyleEntry, barberShopStyleFormat) barberShopStyles; /// ditto
     @DbcFile(isWotlk ? "SpellRuneCost" : "SpellRuneCost (3.3.5a's only)", required: false)
         DbcStore!(SpellRuneCostEntry, spellRuneCostFormat) spellRuneCosts; /// ditto
+    @DbcFile(isWotlk ? "Vehicle" : "Vehicle (3.3.5a's only)", required: false)
+        DbcStore!(VehicleEntry, vehicleFormat) vehicles; /// ditto
+    @DbcFile(isWotlk ? "VehicleSeat" : "VehicleSeat (3.3.5a's only)", required: false)
+        DbcStore!(VehicleSeatEntry, vehicleSeatFormat) vehicleSeats; /// ditto
     @DbcFile(isWotlk ? "ScalingStatDistribution" : "ScalingStatDistribution (3.3.5a's only)", required: false)
         DbcStore!(ScalingStatDistributionEntry, scalingStatDistributionFormat) scalingStatDistributions; /// ditto
     @DbcFile(isWotlk ? "ScalingStatValues" : "ScalingStatValues (3.3.5a's only)", required: false)

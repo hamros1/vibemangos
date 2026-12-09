@@ -129,6 +129,17 @@ TABLES = [
         dict(name='value_2', sql='int(10) unsigned', key=False, default='0', null=False, src=['value2']),
         dict(name='script_name', sql='char(64)', key=False, default="''", null=False, src=['ScriptName']),
     ]),
+    dict(name='vehicle_accessory', upstream='trinity_vehicle_template_accessory', since=24, columns=[
+        dict(name='creature_def_id', sql='int(10) unsigned', key=True, default=None, null=False, src=['entry']),
+        dict(name='seat', sql='tinyint(4)', key=True, default='0', null=False, src=['seat_id']),
+        dict(name='accessory_creature_def_id', sql='int(10) unsigned', key=False, default=None, null=False,
+             src=['accessory_entry']),
+        dict(name='minion', sql='tinyint(3) unsigned', key=False, default='0', null=False, src=['minion']),
+        dict(name='summon_type', sql='tinyint(3) unsigned', key=False, default='6', null=False, src=['summontype']),
+        dict(name='summon_timer_ms', sql='int(10) unsigned', key=False, default='30000', null=False,
+             src=['summontimer']),
+        dict(name='description', sql='varchar(255)', key=False, default="''", null=False, src=['description']),
+    ]),
     dict(name='quest_poi_point', upstream='trinity_quest_poi_points', since=19, columns=[
         dict(name='quest_id', sql='int(10) unsigned', key=True, default=None, null=False, src=['QuestID']),
         dict(name='poi_id', sql='int(10) unsigned', key=True, default=None, null=False, src=['Idx1']),
@@ -271,6 +282,9 @@ TABLES = [
              since=14),
         dict(name='icon_name', sql='varchar(100)', key=False, default="''", null=False, src=['IconName'],
              expr="IFNULL(`IconName`, '')", since=20),
+        # 3.3.5a: the `Vehicle.dbc` record it is (`VehicleId`).
+        dict(name='vehicle_id', sql='int(10) unsigned', key=False, default='0', null=False, src=['VehicleId'],
+             since=24),
     ]),
     dict(name='creature_def_addon', upstream='creature_template_addon', columns=[
         dict(name='creature_def_id', sql='mediumint(8) unsigned', key=True, default='0', null=False, src=['entry']),

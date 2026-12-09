@@ -1,0 +1,41 @@
+/**
+ * 3.3.5a's vehicles' world data: which `Vehicle.dbc` record a creature is (`creature_def.vehicle_id`, the cores'
+ * `VehicleId`: the client's data has the records but not which creature is which), and the creatures a vehicle
+ * carries in its seats as it appears (`vehicle_accessory`, TrinityCore's `vehicle_template_accessory`).
+ */
+module dmangos.world.vehicles.data;
+
+import dmangos.clientversion : isWotlk;
+
+/// A creature a vehicle carries in a seat as it appears.
+struct VehicleAccessory
+{
+    byte seat;           /// its seat, an index of `Vehicle.dbc`'s eight
+    uint entry;          /// the creature
+    bool minion;         /// it is the vehicle's (a summon of it), not a creature of its own
+    ubyte summonType;    /// how it goes (TrinityCore's `TempSummonType`)
+    uint summonTimerMs;  /// ditto, after how long
+}
+
+/// See the module documentation.
+struct VehicleData
+{
+    uint[uint] vehicleOf;                  /// the `Vehicle.dbc` record of a creature, by entry
+    VehicleAccessory[][uint] accessories;  /// a vehicle's accessories, by its creature's entry
+
+    /// Loads both from `world` (none before 3.3.5a).
+    static VehicleData load(C)(C world)
+    {
+        VehicleData data;
+        static if (isWotlk)
+        {
+            foreach (row; world.query!"SELECT id, vehicle_id FROM creature_def WHERE vehicle_id <> 0"())
+                data.vehicleOf[row.get!uint(0)] = row.get!uint(1);
+            foreach (row; world.query!("SELECT creature_def_id, seat, accessory_creature_def_id, minion, summon_type, "
+                    ~ "summon_timer_ms FROM vehicle_accessory")())
+                data.accessories.require(row.get!uint(0), null) ~= VehicleAccessory(cast(byte) row.get!int(1),
+                    row.get!uint(2), row.get!uint(3) != 0, cast(ubyte) row.get!uint(4), row.get!uint(5));
+        }
+        return data;
+    }
+}
