@@ -689,7 +689,7 @@ package(dmangos.world):
 
     /// 2.4.3: why the player cannot pay `cost` for `count` (`InventoryResult.ok`: it can).
     private InventoryResult extendedCostRefusal(const ref ItemExtendedCostEntry cost,
-        uint count)
+        uint count, ubyte inventoryType)
     {
         if (cost.honor * count > honor.honorCurrency)
             return InventoryResult.notEnoughHonorPoints;
@@ -702,7 +702,10 @@ package(dmangos.world):
             const fromSlot = cost.arenaSlot;
         else
             const fromSlot = 0;
-        if (cost.personalRating && bestPersonalRating(fromSlot) < cost.personalRating)
+        // (Burning Crusade Classic's rating by slot: `classic_changes.arena_rating_by_slot`)
+        const rating = cost.arenaPoints ? env.settings.classicChanges.arenaRatingFor(inventoryType, cost.personalRating)
+            : cost.personalRating;
+        if (rating && bestPersonalRating(fromSlot) < rating)
             return InventoryResult.personalArenaRatingTooLow;
         return InventoryResult.ok;
     }
@@ -783,7 +786,7 @@ package(dmangos.world):
         if (ware.extendedCost && extended is null)
             return sendBuyError(BuyResult.cantFindItem, vendor, vendorSlot);
         if (extended !is null)
-            if (const refused = extendedCostRefusal(*extended, count))
+            if (const refused = extendedCostRefusal(*extended, count, proto.inventoryType))
                 return sendEquipError(refused);
 
         const totalCount = proto.buyCount * count;

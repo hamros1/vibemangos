@@ -246,6 +246,7 @@ final class Looting
     private Groups groups;
     private MapDirectory maps;
     private PlayerDirectory players;
+    private Item lastLooted; /// the last item `storeLootItem` stored (raid loot trading)
     private long[] pickpockets; /// when it pickpocketed, in the last hour (`classic_changes.pickpockets_per_hour`)
 
     ///
@@ -989,6 +990,7 @@ package(dmangos.world):
         auto item = me.state.inventory.storeNew(dest, entry, randomPropertyId); // (a suffix's negative too)
         if (item is null)
             return InventoryResult.itemNotFound;
+        lastLooted = item;
         auto pushed = ServerItemPushResult(me.state.guid, 0, 0, 1, item.bagSlot, item.count == count ? item.slot
             : uint.max, item.entry, 0, cast(int) item.values[ITEM_FIELD_RANDOM_PROPERTIES_ID], count);
         static if (isTbc)
@@ -1004,6 +1006,27 @@ package(dmangos.world):
         me.flushInventory(chest.spawn ? InventorySave(chest) : corpse.spawn ? InventorySave(corpse)
             : pocket.spawn ? InventorySave(pocket) : award.token ? InventorySave(award) : InventorySave(PlainSave()));
         return InventoryResult.ok;
+    }
+
+    /// See `Looter.lootTradeable`: in a dungeon or raid, under `classic_changes.raid_loot_trading`, for two hours.
+    public void lootTradeable(uint entry, const(ulong)[] eligible)
+    {
+        import std.algorithm.iteration : filter;
+        import std.array : array;
+        import dmangos.world.character.inventory : bindWhenPickedUp;
+
+        enum long twoHours = 2 * 3600;
+        auto item = lastLooted;
+        lastLooted = null;
+        if (item is null || item.entry != entry || item.proto.bonding != bindWhenPickedUp
+            || !env.settings.classicChanges.raidLootTrading)
+            return;
+        const entry_ = env.clientData.maps.lookup(me.state.mapId);
+        if (entry_ is null || !entry_.isDungeon)
+            return;
+        const self = me.state.guid;
+        item.openLootTrade(env.unixTime + twoHours, eligible.filter!(guid => guid != self).array);
+        me.flushInventory();
     }
 
     /// See `Looter.receiveMoney`.

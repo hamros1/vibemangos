@@ -148,6 +148,8 @@ Every rule is off unless switched on. You can switch rules on one by one, or wit
 | `content_phase` | Burning Crusade Classic's phases, 1 to 5. What's not out yet can't be entered: SSC and TK from phase 2, Hyjal and the Black Temple from 3, Zul'Aman from 4, the Sunwell and Magisters' Terrace from 5. The heroic keys need no phase rule: our 2.4.3 data already sells them at Honored, as 2.5.4 did. The attunements that Classic dropped in later phases (Karazhan's key, SSC/TK, Hyjal/BT) aren't in our world's entry data, so every phase plays as if they were already dropped. | 2.4.3 |
 | `badge_catch_up` | Doom Lord Kazzak and Doomwalker drop this many Badges of Justice. The preset's 2 is our figure. The rest of Classic's catch-up is already in 2.4.3's own data: every raid boss drops badges, the world bosses' loot is Bind on Equip, and Primal Nether and Nether Vortex don't bind. | 2.4.3 |
 | `arena_item_bans` | In an arena, the items patch 2.5.3 barred can't be used and their procs don't fire: Mind Quickening Gem, Nigh Invulnerability Belt, Gnomish Net-o-Matic Projector, Dazzling Longsword, Silent Fang, Skull of Impending Doom. Using one gives "can't do that right now". | 2.4.3 |
+| `arena_rating_by_slot`, `arena_rating_shoulders`, `_weapons`, `_head`, `_chest`, `_legs`, `_other` | An item bought with arena points asks the personal rating of its slot instead of the data's own; 0 means none. Classic's Season 1 asked only shoulders (2000) and weapons (1850, later 1700); its Season 4 beta notes gave shoulders 2200, weapons 2050, head 1700, chest 1600, legs 1550. No preset sets these. The client's tooltip still shows its own data's requirement. | 2.4.3 |
+| `raid_loot_trading` | An item that binds on pickup, looted from a creature in a dungeon or raid by a group, may be traded for two hours to another member who could have looted it. Meanwhile the client sees it unbound, while the server still keeps it from mail, auction and the guild bank. A server restart ends the window. 3.3.5a's own loot-trading packets aren't used, so the 3.3.5a client shows no timer. | all |
 | `riding_skill_mount_speed` | Mounts run and fly as fast as the riding skill allows: 60/100% ground; 150/280% flying; a 310% mount keeps 310%. Flying mounts can be used, and run, where flying is not allowed, except in Dalaran's no-fly area and Wintergrasp. | 3.3.5a |
 
 An encounter ends when a boss dies, or when a boss that was fought resets. A boss is a dungeon or raid creature of boss rank, or one that binds the copy when killed. The encounter's own script is not asked.
@@ -157,6 +159,9 @@ Unlearning any profession now re-reckons the stats of what is worn. Without that
 Raid access (step 7 in the list above):
 - **Sunwell all open, ICC all wings open:** already so on our servers. No Sunwell or ICC encounter scripts exist, so nothing gates them.
 - **ToC Normal and Heroic sharing a lockout and switching:** waits for Trial of the Crusader's scripts. Without them, a heroic copy plays the same as a normal one.
+
+- **Onyxia at level 80:** already so on 3.3.5a. Her level-80 encounter is patch 3.2.2's own (she is level 83 in our world); Wrath Classic only delayed it to 3.4.2. The level-60 version through Zidormi isn't built: 3.3.5a has no data for it.
+- **ToC's shared lockout:** Blizzard's 3.4.2 notes give the rule. Normal and Heroic share a lockout and may be swapped within the same raid size, even boss by boss. 10 and 25 stay separate. The requirement to clear Normal before Heroic was removed, and our server never had it. Building the rule still waits for ToC's scripts.
 
 Not built, for lack of any definition:
 - "Outland buffs purged on entering an instance": no source names the buffs.

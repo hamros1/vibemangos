@@ -148,7 +148,13 @@ package(dmangos.world):
     /// characters), not an equipped or non-empty bag, not worn.
     package bool canBeTraded(const Item item, bool bindingAllowed = false)
     {
-        if (item.bound && !bindingAllowed)
+        return canBeTradedTo(cast(Item) item, 0, bindingAllowed);
+    }
+
+    /// ditto, in the trade window to `to` (raid loot trading: `Item.lootTradeOpen`)
+    package bool canBeTradedTo(Item item, ulong to, bool bindingAllowed = false)
+    {
+        if (item.bound && !bindingAllowed && !(to && item.lootTradeOpen(to, env.unixTime)))
             return false;
         if (item.isBag && (item.bagSlot == inventorySlotBag0 && item.slot < inventorySlotItemStart || !item.isEmpty))
             return false;
@@ -322,7 +328,8 @@ package(dmangos.world):
         if (tradeSide is null)
             return;
         auto item = request.tradeSlot < tradeSlotCount ? me.state.inventory[request.bag, request.slot] : null;
-        if (item is null || (request.tradeSlot != tradeSlotTradedCount && !canBeTraded(item)))
+        if (item is null || (request.tradeSlot != tradeSlotTradedCount
+                && !canBeTradedTo(item, tradePartner() is null ? 0 : tradePartner().me.state.guid)))
             return sendTradeStatus(TradeStatus.tradeCanceled);
         foreach (put; tradeSide.items)
             if (put == item.fullGuid)
@@ -417,13 +424,13 @@ package(dmangos.world):
         {
             if (auto item = itemByGuid(mine.items[i]))
             {
-                if (!canBeTraded(item))
+                if (!canBeTradedTo(item, partner.me.state.guid))
                     return sendTradeStatus(TradeStatus.tradeCanceled);
                 myItems ~= item;
             }
             if (auto item = partner.itemByGuid(his.items[i]))
             {
-                if (!partner.canBeTraded(item))
+                if (!partner.canBeTradedTo(item, me.state.guid))
                     return sendTradeStatus(TradeStatus.tradeCanceled);
                 hisItems ~= item;
             }
@@ -900,4 +907,31 @@ unittest
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_SPELL_GO));
     assert(a.inventory.count(itemJerky) == 1, "the reagent paid");
     assert(j.inventory.byGuid(shirt.fullGuid) is shirt && shirt.values.get!ITEM_FIELD_ENCHANTMENT(0) == enchantment);
+}
+
+/// Raid loot trading (`classic_changes.raid_loot_trading`): a looted item open for trade goes in the window to one who
+/// could have looted it, to no one else, and never by mail or auction; once its time is out, it is bound.
+unittest
+{
+    import dmangos.world.character.inventory : InventoryResult, ItemPosCount;
+    import dmangos.world.core.defines : nullBag, nullSlot;
+    import dmangos.world.objects.movement : Position;
+    import dmangos.world.tests.testclient : loggedIn, newCreationContext, newDatabase;
+    import dmangos.world.tests.testdata : itemSword;
+
+    auto db = newDatabase();
+    auto context = newCreationContext(db);
+    auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
+    auto me = anduin.session.character;
+    ItemPosCount[] dest;
+    assert(me.state.inventory.canStoreNew(nullBag, nullSlot, dest, itemSword, 1) == InventoryResult.ok);
+    auto sword = me.state.inventory.storeNew(dest, itemSword);
+    sword.bind();
+    enum ulong jaina = 8, thrall = 9;
+    assert(!me.trading.canBeTradedTo(sword, jaina), "bound");
+    sword.openLootTrade(context.unixTime + 7200, [jaina]);
+    assert(me.trading.canBeTradedTo(sword, jaina) && !me.trading.canBeTradedTo(sword, thrall));
+    assert(!me.trading.canBeTraded(sword), "not by mail or auction");
+    sword.tradeableUntil = context.unixTime - 1;
+    assert(!me.trading.canBeTradedTo(sword, jaina) && sword.bound && sword.tradeableUntil == 0, "its time is out");
 }

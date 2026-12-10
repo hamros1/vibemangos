@@ -294,6 +294,9 @@ interface Looter
     /// Money it took or was given its share of.
     void receiveMoney(uint copper);
 
+    /// The item of `entry` it just stored may go to `eligible` (raid loot trading: those who could have looted it).
+    void lootTradeable(uint entry, const(ulong)[] eligible);
+
     /// Whether it could use the item (need before greed offers need only then).
     bool canUseItem(uint item);
 
@@ -1181,6 +1184,8 @@ final class Loot
             return result;
         }
         notifyItemRemoved(item, looter);
+        if (!disenchanted && owners.length > 1)
+            looter.lootTradeable(item.itemId, owners.keys);
         if (item.freeForAll)
             item.allowed.remove(guid);
         else
@@ -1970,6 +1975,8 @@ version (unittest)
             stored ~= item;
             return 0;
         }
+
+        void lootTradeable(uint entry, const(ulong)[] eligible) {}
 
         void receiveMoney(uint copper)
         {

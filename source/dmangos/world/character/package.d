@@ -283,6 +283,12 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
     }
 
     /// ditto
+    void lootTradeable(uint entry, const(ulong)[] eligible)
+    {
+        looting.lootTradeable(entry, eligible);
+    }
+
+    /// ditto
     bool canUseItem(uint item)
     {
         return looting.canUseItem(item);

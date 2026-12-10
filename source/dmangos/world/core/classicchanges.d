@@ -183,6 +183,47 @@ struct ClassicChanges
         return arenaItemBans && arenaBannedItems[].canFind(item);
     }
 
+    /**
+     * 2.4.3: Burning Crusade Classic's personal arena rating by item slot. With `arena_rating_by_slot` on, an item
+     * bought with arena points asks the rating of its slot instead of `ItemExtendedCost.dbc`'s (0: none). Classic's
+     * Season 1 asked only shoulders (2000) and weapons (1850, later 1700); its Season 4 beta notes gave shoulders
+     * 2200, weapons 2050, head 1700, chest 1600, legs 1550. No preset sets them. The client's tooltip still shows
+     * its own data's rating.
+     */
+    @JsonName("arena_rating_by_slot") bool arenaRatingBySlot;
+    @JsonName("arena_rating_shoulders") uint arenaRatingShoulders; /// ditto
+    @JsonName("arena_rating_weapons") uint arenaRatingWeapons;     /// ditto
+    @JsonName("arena_rating_head") uint arenaRatingHead;           /// ditto
+    @JsonName("arena_rating_chest") uint arenaRatingChest;         /// ditto
+    @JsonName("arena_rating_legs") uint arenaRatingLegs;           /// ditto
+    @JsonName("arena_rating_other") uint arenaRatingOther;         /// ditto: every other slot
+
+    /// The personal rating an arena-point item of `inventoryType` asks (`arena_rating_*`); `dbcRating` without them.
+    uint arenaRatingFor(ubyte inventoryType, uint dbcRating) const
+    {
+        enum : ubyte { head = 1, shoulders = 3, chest = 5, legs = 7, weapon = 13, ranged = 15, twoHandWeapon = 17,
+            robe = 20, weaponMainhand = 21, weaponOffhand = 22, thrown = 25, rangedRight = 26 }
+        if (!arenaRatingBySlot)
+            return dbcRating;
+        switch (inventoryType)
+        {
+        case head: return arenaRatingHead;
+        case shoulders: return arenaRatingShoulders;
+        case chest, robe: return arenaRatingChest;
+        case legs: return arenaRatingLegs;
+        case weapon, ranged, twoHandWeapon, weaponMainhand, weaponOffhand, thrown, rangedRight:
+            return arenaRatingWeapons;
+        default: return arenaRatingOther;
+        }
+    }
+
+    /**
+     * Raid loot trading (Burning Crusade Classic; 3.3's own on Wrath Classic): an item that binds on pickup, looted
+     * from a creature in a dungeon or raid, may be traded for two hours to another who could have looted it. The
+     * client sees it unbound meanwhile; the server keeps it from mail, auction and the guild bank. A restart ends it.
+     */
+    @JsonName("raid_loot_trading") bool raidLootTrading;
+
     /// 3.3.5a: a mount runs and flies as fast as its rider's riding skill allows, and a flying mount runs where one
     /// may not fly but Dalaran and Wintergrasp (3.4.3).
     @JsonName("riding_skill_mount_speed") bool ridingSkillMountSpeed;
@@ -212,14 +253,14 @@ struct ClassicChanges
             raidWideBloodlust = true;
             goto case "tbc-classic";
         case "tbc-classic":
-            servicesChannel = dungeonEntryRules = professionRingEnchants = true;
+            servicesChannel = dungeonEntryRules = professionRingEnchants = raidLootTrading = true;
             badgeCatchUp = badgeCatchUp ? badgeCatchUp : 2;
             arenaItemBans = true;
             boostXpLevelGap = boostXpLevelGap ? boostXpLevelGap : 10;
             factionBalancePercent = factionBalancePercent ? factionBalancePercent : 60;
             return;
         case "wrath-classic":
-            servicesChannel = boostCrowdControlImmunity = true;
+            servicesChannel = boostCrowdControlImmunity = raidLootTrading = true;
             pickpocketsPerHour = pickpocketsPerHour ? pickpocketsPerHour : 300;
             boostXpLevelGap = boostXpLevelGap ? boostXpLevelGap : 10;
             factionBalancePercent = factionBalancePercent ? factionBalancePercent : 60;
@@ -247,10 +288,22 @@ struct ClassicChanges
             || encounterResetCooldownMinutes), "classic_changes: death_knight_without_level, account_mounts, "
             ~ "riding_skill_mount_speed and encounter_reset_cooldown_minutes are 3.3.5a's");
         enforce(badgeCatchUp <= 10 && (!badgeCatchUp || (isTbc && !isWotlk)), "classic_changes.badge_catch_up is 2.4.3's, 0 to 10");
+        enforce(!arenaRatingBySlot || (isTbc && !isWotlk), "classic_changes.arena_rating_by_slot is 2.4.3's");
         enforce(contentPhase <= 5 && (!contentPhase || (isTbc && !isWotlk)), "classic_changes.content_phase is 2.4.3's, 1 to 5");
         enforce(!(raidWideBloodlust || dungeonEntryRules || professionRingEnchants || arenaItemBans) || (isTbc && !isWotlk),
             "classic_changes: raid_wide_bloodlust, dungeon_entry_rules, profession_ring_enchants and arena_item_bans are 2.4.3's");
     }
+}
+
+unittest
+{
+    ClassicChanges rules;
+    assert(rules.arenaRatingFor(3, 1950) == 1950, "the data's own");
+    rules.arenaRatingBySlot = true;
+    rules.arenaRatingShoulders = 2000;
+    rules.arenaRatingWeapons = 1850;
+    assert(rules.arenaRatingFor(3, 1950) == 2000 && rules.arenaRatingFor(17, 0) == 1850);
+    assert(rules.arenaRatingFor(10, 1500) == 0, "the hands: none");
 }
 
 unittest
