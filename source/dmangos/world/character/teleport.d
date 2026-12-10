@@ -461,6 +461,33 @@ package(dmangos.world):
             me.send(ServerNewWorld(mapId, destination.x, destination.y, destination.z, destination.orientation));
     }
 
+    /// The account's attunements (`classic_changes.account_attunements`): what its characters finished and hold, at login.
+    private bool[uint] accountQuests, accountItems;
+
+    /// Reads the account's attunements, when the realm shares them (at login).
+    package(dmangos.world) void readAccountAttunements()
+    {
+        accountQuests = accountItems = null;
+        if (!env.settings.classicChanges.accountAttunements)
+            return;
+        foreach (quest; env.worldDatabase.accountRewardedQuests(me.state.accountId))
+            accountQuests[quest] = true;
+        foreach (item; env.worldDatabase.accountItems(me.state.accountId))
+            accountItems[item] = true;
+    }
+
+    /// Whether the player, or (`classic_changes.account_attunements`) another of its account's characters, has `item`.
+    private bool attunedBy(uint item)
+    {
+        return me.state.hasItem(item) || item in accountItems;
+    }
+
+    /// Whether the player, or another of its account's characters (ditto), finished `quest`.
+    private bool attunedByQuest(uint quest)
+    {
+        return quest in me.state.data.rewardedQuests || quest in accountQuests;
+    }
+
     /// Whether the player may pass an area trigger into a map, and if not, why (and the level, item or quest needed).
     AreaLockStatus lockStatus(const ref AreaTriggerTeleport trigger, const(MapEntry)* mapEntry, out uint requirement)
     {
@@ -505,27 +532,27 @@ package(dmangos.world):
         // Either of the two items will do; the first missing one is reported.
         if (trigger.requiredItem)
         {
-            if (!me.state.hasItem(trigger.requiredItem)
-                && (!trigger.requiredItem2 || !me.state.hasItem(trigger.requiredItem2)))
+            if (!attunedBy(trigger.requiredItem)
+                && (!trigger.requiredItem2 || !attunedBy(trigger.requiredItem2)))
             {
                 requirement = trigger.requiredItem;
                 return AreaLockStatus.missingItem;
             }
         }
-        else if (trigger.requiredItem2 && !me.state.hasItem(trigger.requiredItem2))
+        else if (trigger.requiredItem2 && !attunedBy(trigger.requiredItem2))
         {
             requirement = trigger.requiredItem2;
             return AreaLockStatus.missingItem;
         }
         if (heroic && (trigger.heroicKey || trigger.heroicKey2)
-            && !(trigger.heroicKey && me.state.hasItem(trigger.heroicKey))
-            && !(trigger.heroicKey2 && me.state.hasItem(trigger.heroicKey2)))
+            && !(trigger.heroicKey && attunedBy(trigger.heroicKey))
+            && !(trigger.heroicKey2 && attunedBy(trigger.heroicKey2)))
         {
             requirement = trigger.heroicKey ? trigger.heroicKey : trigger.heroicKey2;
             return AreaLockStatus.missingHeroicKey;
         }
         const quest = heroic ? trigger.requiredQuestHeroic : trigger.requiredQuest;
-        if (quest && quest !in me.state.data.rewardedQuests)
+        if (quest && !attunedByQuest(quest))
         {
             requirement = quest;
             return AreaLockStatus.questNotCompleted;

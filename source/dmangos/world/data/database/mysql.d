@@ -64,6 +64,26 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
         return spells;
     }
 
+    /// The quests the account's characters on this realm were rewarded for (ditto).
+    uint[] accountRewardedQuests(uint accountId)
+    {
+        uint[] quests;
+        foreach (row; characterDb.query!("SELECT DISTINCT q.quest FROM character_queststatus q JOIN characters c "
+            ~ "ON c.guid = q.guid WHERE c.account = ? AND q.rewarded <> 0")(accountId))
+            quests ~= row.get!uint(0);
+        return quests;
+    }
+
+    /// The items the account's characters on this realm hold, by entry (ditto).
+    uint[] accountItems(uint accountId)
+    {
+        uint[] items;
+        foreach (row; characterDb.query!("SELECT DISTINCT i.item_template FROM character_inventory i JOIN characters c "
+            ~ "ON c.guid = i.guid WHERE c.account = ?")(accountId))
+            items ~= row.get!uint(0);
+        return items;
+    }
+
     /// How many of this realm's characters of `level` and up are of each race (ditto).
     uint[ubyte] raceCounts(ubyte level)
     {

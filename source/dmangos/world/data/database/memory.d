@@ -2273,6 +2273,28 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
         return all.keys;
     }
 
+    uint[] accountRewardedQuests(uint accountId)
+    {
+        bool[uint] all;
+        foreach (record; characterLists.get(accountId, null))
+            foreach (quest, ref status; questRows.get(record.guid, null))
+                if (status.rewarded)
+                    all[quest] = true;
+        return all.keys;
+    }
+
+    uint[] accountItems(uint accountId)
+    {
+        bool[uint] owners, all;
+        foreach (record; characterLists.get(accountId, null))
+            owners[record.guid] = true;
+        foreach (guid, owner; itemOwners)
+            if (owner in owners)
+                if (const item = guid in itemRows)
+                    all[item.entry] = true;
+        return all.keys;
+    }
+
     uint[ubyte] raceCounts(ubyte level)
     {
         uint[ubyte] counts;

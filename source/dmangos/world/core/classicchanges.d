@@ -130,6 +130,12 @@ struct ClassicChanges
     /// 2.4.3: an enchanter's ring enchants work only while it is one (Burning Crusade Classic, as fan sites report it).
     @JsonName("profession_ring_enchants") bool professionRingEnchants;
 
+    /**
+     * An attunement any of the account's characters has is every one's (TBC Anniversary): an entry's quest, item or
+     * heroic key, as of login.
+     */
+    @JsonName("account_attunements") bool accountAttunements;
+
     /// 3.3.5a: a mount runs and flies as fast as its rider's riding skill allows, and a flying mount runs where one
     /// may not fly but Dalaran and Wintergrasp (3.4.3).
     @JsonName("riding_skill_mount_speed") bool ridingSkillMountSpeed;
@@ -154,6 +160,7 @@ struct ClassicChanges
         case "":
             return;
         case "tbc-anniversary":
+            accountAttunements = true;
             guildDethroneDays = guildDethroneDays ? guildDethroneDays : 90;
             raidWideBloodlust = true;
             goto case "tbc-classic";

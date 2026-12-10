@@ -1040,3 +1040,42 @@ unittest
         assert(db.auraRows[7] == [blessing], "and its saved auras stay as they were");
     }
 }
+
+// The Classic realms' account-wide attunements (`classic_changes.account_attunements`): another of the account's
+// characters' quest or item lets this one in, once read at login; without the rule, only its own.
+unittest
+{
+    import dmangos.world.character.inventory : ItemRecord;
+    import dmangos.world.character.quests : QuestStatus;
+    import dmangos.world.character.teleport : AreaLockStatus;
+    import dmangos.world.data.database : CharacterRecord;
+    import dmangos.world.data.worlddata : AreaTriggerTeleport;
+
+    enum uint moltenCore = 7848, drakefireAmulet = 16_309, alt = 99;
+    auto db = newDatabase();
+    auto context = newCreationContext(db);
+    auto anduin = loggedIn(context, db, 7, "Anduin", Position(0, 0, 0), characterLevel: 60);
+    auto me = anduin.session.character;
+    const account = me.state.accountId;
+    CharacterRecord other;
+    other.guid = alt;
+    db.characterLists[account] ~= other;
+    QuestStatus done = {quest: moltenCore, rewarded: true};
+    db.questRows[alt][moltenCore] = done;
+    ItemRecord amulet = {guid: 5000, entry: drakefireAmulet, count: 1};
+    db.itemRows[amulet.guid] = amulet;
+    db.itemOwners[amulet.guid] = alt;
+
+    AreaTriggerTeleport core, lair;
+    core.requiredQuest = moltenCore;
+    lair.requiredItem = drakefireAmulet;
+    const mapEntry = context.clientData.maps.lookup(0);
+    uint requirement;
+    me.travel.readAccountAttunements();
+    assert(me.travel.lockStatus(core, mapEntry, requirement) == AreaLockStatus.questNotCompleted, "its own only");
+    assert(me.travel.lockStatus(lair, mapEntry, requirement) == AreaLockStatus.missingItem);
+    context.config.classicChanges.accountAttunements = true;
+    me.travel.readAccountAttunements();
+    assert(me.travel.lockStatus(core, mapEntry, requirement) == AreaLockStatus.ok, "the alt's quest");
+    assert(me.travel.lockStatus(lair, mapEntry, requirement) == AreaLockStatus.ok, "the alt's amulet");
+}

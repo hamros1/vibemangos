@@ -482,6 +482,7 @@ mixin template CharacterLogin()
         readRecords(RecordsRead.inWorld, state.data.logoutTime > 0 ? env.unixTime - state.data.logoutTime : 0,
             recovered);
         state.professionRingEnchants = env.settings.classicChanges.professionRingEnchants;
+        travel.readAccountAttunements();
         state.inventory.equipmentChanged |= state.professionRingEnchants; // (its stats were reckoned without it)
         talents.applyPassiveSpells();
         spellbook.learnAccountCollection(); // (classic_changes.account_mounts)

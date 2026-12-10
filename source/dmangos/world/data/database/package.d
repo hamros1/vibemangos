@@ -841,6 +841,13 @@ interface WorldDatabase
     /// The spells the account's characters on this realm know (3.4.3's account-wide mounts and companions).
     @DatabaseRead uint[] accountSpells(uint accountId);
 
+    /// The quests the account's characters on this realm were rewarded for (the Classic realms' account-wide
+    /// attunements).
+    @DatabaseRead uint[] accountRewardedQuests(uint accountId);
+
+    /// The items the account's characters on this realm hold, worn, carried or banked, by entry (ditto).
+    @DatabaseRead uint[] accountItems(uint accountId);
+
     /// How many of this realm's characters of `level` and up are of each race (the faction balance restriction).
     @DatabaseRead uint[ubyte] raceCounts(ubyte level);
 

@@ -319,6 +319,7 @@ final class PlayerState : InventoryOwner
     @property string name() const pure nothrow @nogc @safe { return data.name; }
     /// The map it is on (as last saved, or set by a teleport).
     @property uint mapId() const pure nothrow @nogc @safe { return data.map; }
+    @property uint accountId() const pure nothrow @nogc @safe { return data.account; } /// its account's id
     /// The zone it is in.
     @property uint zone() const pure nothrow @nogc @safe { return data.zone; }
     /// Its GUID's low part: its `characters.guid` (`guid` is the whole GUID).
