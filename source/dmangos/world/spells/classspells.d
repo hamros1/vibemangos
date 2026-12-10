@@ -725,6 +725,7 @@ final class ClassRules
                         if ((aura.effects & (1 << k)) && aura.type(k) == AuraType.overrideClassScripts
                                 && (aura.misc(k) == 4919 || aura.misc(k) == 4920))
                             factor *= 1 + aura.amount[k] / 100.0f;
+            factor *= tormentTheWeak(spell, target); // (3.3.5a's: wotlkclassrules)
         }
         return factor;
     }
@@ -1709,6 +1710,7 @@ final class ClassRules
             else if (aura.spell.id == healingWay && ofFamily(spell, SpellFamily.shaman, 0x40)) // by its stacks (3 at most)
                 value = value * (aura.amount[0] * cast(int) aura.stacks + 100) / 100;
         }
+        value = testOfFaith(target, value); // (3.3.5a's: wotlkclassrules)
         return value;
     }
 
@@ -1939,7 +1941,8 @@ final class ClassRules
     /// The crit chance a class rule adds to `spell` against `target`: Shatter's against a frozen one.
     package float critBonus(const(SpellInfo)* spell, UnitRef target)
     {
-        return target && (frozenForSpellCrit(target) || fingersOfFrost(spell)) ? frozenTargetCritBonus(spell) : 0;
+        return improvedFlashHeal(spell, target) // (3.3.5a's: wotlkclassrules)
+            + (target && (frozenForSpellCrit(target) || fingersOfFrost(spell)) ? frozenTargetCritBonus(spell) : 0);
     }
 
     package float frozenTargetCritBonus(const(SpellInfo)* spell)

@@ -210,6 +210,28 @@ The owner asked for all of these to be fixed (2026-12-10). Fixed so far:
     - Chimera Shot refreshes the hunter's sting, with Serpent's 40% and Scorpid's disarm (once a minute).
     - Left: Viper's mana from Chimera Shot, Animal Handler, Improved Mend Pet's cleanse, Rapid Recuperation, Black
       Arrow's +6% as the caster's own.
+- **Talents ("Wrong" lists)**, rogue, priest and mage (first part).
+  - Rogue:
+    - Cut to the Chase refreshes Slice and Dice to its 5-point duration.
+    - Deadly Brew applies Crippling Poison.
+    - Prey on the Weak: 58670 while the target's health share is below the rogue's, checked by the talent's
+      2-second dummy tick.
+    - Overkill: 58427 while stealthed, and 20 s after.
+    - Preparation resets 3.3.5a's five abilities (without Premeditation), and with its glyph Blade Flurry, Dismantle
+      and Kick too.
+    - Already right since C3: Eviscerate's range and Rupture's attack power, from the tooltip formulas.
+    - Left: Master Poisoner's crit against poisoned targets. The combat model has no per-attacker, per-victim crit.
+  - Priest:
+    - Empowered Renew and Improved Devouring Plague: their share of the total at once (63544, 63675).
+    - Improved Mind Blast's Mind Trauma in Shadowform.
+    - Test of Faith on direct heals at or below 50% health. Ticks don't get it yet.
+    - Improved Flash Heal's crit at or below 50% health.
+    - Pain and Suffering refreshes Shadow Word: Pain.
+  - Mage:
+    - Shatter was already 17/34/50 (C3).
+    - Torment the Weak against slowed targets (aura 33).
+    - Burnout's extra mana on the crit of a spell with a direct effect.
+    - Left: Shattered Barrier (no hook where Ice Barrier breaks), Fiery Payback.
 
 ## Causes behind many findings
 

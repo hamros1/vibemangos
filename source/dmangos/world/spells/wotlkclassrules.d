@@ -265,30 +265,6 @@ mixin template WotlkClassRules()
                 CustomValues.first(cast(int)(hit.damage * aura.amount[0] / 100 / ticks)));
             return true;
         }
-        case 34_477, 57_934: // Misdirection, Tricks of the Trade: "your next damaging attack and all actions taken for
-        {                    // $35079d afterwards" (Tricks: $57933d, "all damage caused by the target is increased by
-            enum uint misdirected = 35_079, tricked = 59_628, tricksBonus = 57_933; // $57933s1%"): the follow-up
-            if (!hit.damage)                         // on this player (`SpellEffects.threatRedirect` reads it), this
-                return false;                        // aura's one charge spent
-            float share;
-            const ally = me.effects.threatRedirect(share);
-            casts ~= Procs.ProcCast(aura.spell.id == 34_477 ? misdirected : tricked, me.state.guid);
-            if (aura.spell.id == 57_934 && ally)
-                casts ~= Procs.ProcCast(tricksBonus, ally);
-            return true;
-        }
-        case 53_290, 53_291, 53_292: // Hunting Party: "your Arcane Shot, Explosive Shot and Steady Shot critical strikes
-        {                            // have a $h% chance to grant up to 10 party or raid members mana regeneration
-            enum ulong arcaneShot = 0x800, steadyShot = 0x1_0000_0000, explosiveShot = 0x8000_0000_0000_0000;
-            enum uint explosiveBlast = 0x200; // (its strikes', 53352: the third word)    // ..." (Replenishment)
-            if (i != 0 || !(hit.procEx & ProcEx.criticalHit) || hit.spell is null
-                    || hit.spell.casting.spellFamilyName != SpellFamily.hunter
-                    || (!ofFamily(hit.spell, SpellFamily.hunter, arcaneShot | steadyShot | explosiveShot)
-                        && !(hit.spell.casting.spellFamilyFlags3 & explosiveBlast)))
-                return false;
-            replenish();
-            return true;
-        }
         case 58_872, 58_874: // Damage Shield: "Whenever you take damage from or block a melee attack you cause damage
             enum uint shieldStrike = 59_653; // equal to $s1% of your block value"
             if (!other || other.combatGuid == me.state.guid || !me.state.chances.shieldBlock)
@@ -315,6 +291,90 @@ mixin template WotlkClassRules()
         case 31_801, 53_736, 31_892, 53_720, 20_154, 21_084: // the seals of Vengeance, Corruption, Blood, the Martyr,
                                                              // Righteousness
             return i == 0 && other && other.alive && sealStrike(aura, hit, other, casts);
+        default:
+            return wotlkTalentDummyProc(aura, i, hit, other, casts);
+        }
+    }
+
+    /// `wotlkDummyProc`'s hunter, rogue and mage talents (Misdirection, Hunting Party, Cut to the Chase, Deadly Brew,
+    /// Burnout); true if it was one of theirs.
+    private bool wotlkTalentDummyProc(Aura aura, size_t i, const ref ProcHit hit, UnitRef other,
+        ref Procs.ProcCast[] casts)
+    {
+        import dmangos.world.spells.procs : ProcEx;
+
+        switch (aura.spell.id)
+        {
+        case 34_477, 57_934: // Misdirection, Tricks of the Trade: "your next damaging attack and all actions taken for
+        {                    // $35079d afterwards" (Tricks: $57933d, "all damage caused by the target is increased by
+            enum uint misdirected = 35_079, tricked = 59_628, tricksBonus = 57_933; // $57933s1%"): the follow-up
+            if (!hit.damage)                         // on this player (`SpellEffects.threatRedirect` reads it), this
+                return false;                        // aura's one charge spent
+            float share;
+            const ally = me.effects.threatRedirect(share);
+            casts ~= Procs.ProcCast(aura.spell.id == 34_477 ? misdirected : tricked, me.state.guid);
+            if (aura.spell.id == 57_934 && ally)
+                casts ~= Procs.ProcCast(tricksBonus, ally);
+            return true;
+        }
+        case 53_290, 53_291, 53_292: // Hunting Party: "your Arcane Shot, Explosive Shot and Steady Shot critical strikes
+        {                            // have a $h% chance to grant up to 10 party or raid members mana regeneration
+            enum ulong arcaneShot = 0x800, steadyShot = 0x1_0000_0000, explosiveShot = 0x8000_0000_0000_0000;
+            enum uint explosiveBlast = 0x200; // (its strikes', 53352: the third word)    // ..." (Replenishment)
+            if (i != 0 || !(hit.procEx & ProcEx.criticalHit) || hit.spell is null
+                    || hit.spell.casting.spellFamilyName != SpellFamily.hunter
+                    || (!ofFamily(hit.spell, SpellFamily.hunter, arcaneShot | steadyShot | explosiveShot)
+                        && !(hit.spell.casting.spellFamilyFlags3 & explosiveBlast)))
+                return false;
+            replenish();
+            return true;
+        }
+        case 51_664, 51_665, 51_667, 51_668, 51_669: // Cut to the Chase: "Your Eviscerate and Envenom abilities have a
+        {                                            // $h% chance to refresh your Slice and Dice duration to its 5
+            import dmangos.world.spells.modifiers : SpellModOp; // combo point maximum"
+
+            enum ulong eviscerate = 0x2_0000, envenom = 0x8_0000_0000, sliceAndDice = 0x4_0000;
+            if (i != 0 || hit.spell is null || !ofFamily(hit.spell, SpellFamily.rogue, eviscerate | envenom))
+                return false;
+            foreach (slice; me.state.auras.list)
+                if (slice.caster == me.state.guid && ofFamily(slice.spell, SpellFamily.rogue, sliceAndDice))
+                    if (const entry = env.clientData.spellDurations.lookup(slice.spell.casting.durationIndex))
+                    {
+                        slice.duration = slice.maxDuration
+                            = me.spells.spellMod(SpellModOp.duration, slice.spell, entry.maximum);
+                        me.state.auras.writeSlot(slice, me.state.values);
+                        break;
+                    }
+            return true;
+        }
+        case 51_625, 51_626: // Deadly Brew: "When you apply Instant, Wound or Mind-Numbing poison to a target, you have
+        {                    // a $h% chance to apply Crippling poison" (3409, the poison's own)
+            import dmangos.world.spells : familyFlagsMeet;
+            import dmangos.world.spells.procs : affectMask3Of, affectMaskOf;
+
+            enum uint crippling = 3409;
+            if (i != 0 || !other || hit.spell is null || hit.spell.casting.spellFamilyName != SpellFamily.rogue
+                    || !familyFlagsMeet(hit.spell.casting, affectMaskOf(aura.spell, 0), affectMask3Of(aura.spell, 0)))
+                return false;
+            casts ~= Procs.ProcCast(crippling, other.combatGuid);
+            return true;
+        }
+        case 44_449, 44_469, 44_470, 44_471, 44_472: // Burnout: "your non-periodic spell criticals cost an additional
+        {                                            // $s2% of the spell's cost"
+            import dmangos.world.core.defines : Power;
+
+            enum uint powerMana = 0;
+            import std.algorithm.searching : canFind;
+
+            if (i != 1 || !(hit.procEx & ProcEx.criticalHit) || hit.spell is null
+                    || hit.spell.casting.powerType != powerMana // (a direct effect's crit: not a tick's)
+                    || !hit.spell.effect[].canFind!(e => e == SpellEffect.schoolDamage || e == SpellEffect.heal))
+                return false;
+            const extra = me.spells.costOf(*hit.spell) * aura.amount[1] / 100;
+            if (extra > 0)
+                me.state.modifyPower(Power.mana, -extra);
+            return true;
+        }
         default:
             return false;
         }
@@ -957,7 +1017,57 @@ mixin template WotlkClassRules()
     {
         divineStormHeal(spell);
         divinePurpose(spell, target);
+        periodicUpfront(spell, target);
+        mindTrauma(spell, target);
         return thassarian(spell, target);
+    }
+
+    /**
+     * Empowered Renew: "your Renew will instantly heal the target for $s2% of the total periodic effect"; Improved
+     * Devouring Plague: "when you cast Devouring Plague you instantly deal damage equal to $s2% of its total periodic
+     * effect" (their tooltips): 63544, 63675 for that share of the aura this cast put on `target`.
+     */
+    private void periodicUpfront(const(SpellInfo)* spell, ulong target)
+    {
+        enum ulong renew = 0x40, devouringPlague = 0x200_0000;
+        enum uint renewHeal = 63_544, plagueDamage = 63_675;
+        static immutable uint[] renewTalent = [63_534, 63_542, 63_543], plagueTalent = [63_625, 63_626, 63_627];
+        const isRenew = ofFamily(spell, SpellFamily.priest, renew);
+        if (!isRenew && !ofFamily(spell, SpellFamily.priest, devouringPlague))
+            return;
+        Aura talent;
+        foreach (rank; isRenew ? renewTalent : plagueTalent)
+            if ((talent = me.state.auras.find(rank)) !is null)
+                break;
+        auto set = aurasOf(me.map.unit(target));
+        if (talent is null || set is null)
+            return;
+        foreach (aura; set.list)
+            if (aura.spell is spell && aura.caster == me.state.guid && aura.period[0] > 0)
+            {
+                const total = cast(long) aura.amount[0] * (aura.maxDuration / aura.period[0]);
+                castCustom(isRenew ? renewHeal : plagueDamage, target,
+                    CustomValues.first(cast(int)(total * talent.amount[1] / 100)));
+                return;
+            }
+    }
+
+    /// Improved Mind Blast: "while in Shadowform your Mind Blast also has a $s2% chance to reduce all healing done to
+    /// the target by $48301s1% for $48301d" (its tooltip).
+    private void mindTrauma(const(SpellInfo)* spell, ulong target)
+    {
+        enum ulong mindBlast = 0x2000;
+        enum uint shadowform = 15_473, trauma = 48_301;
+        static immutable uint[] ranks = [15_273, 15_312, 15_313, 15_314, 15_316];
+        if (!ofFamily(spell, SpellFamily.priest, mindBlast) || !me.state.auras.find(shadowform))
+            return;
+        foreach (rank; ranks)
+            if (auto talent = me.state.auras.find(rank))
+            {
+                if (uniform01(me.map.random) * 100 < talent.spell.simpleValue(1)) // (a dummy effect: no aura amount)
+                    castCustom(trauma, target);
+                return;
+            }
     }
 
     /// Divine Purpose: "gives your Hand of Freedom spell a $s3% chance to remove any Stun effects on the target" (its
@@ -1023,13 +1133,24 @@ mixin template WotlkClassRules()
     {
         import core.time : minutes;
 
-        enum uint chimera = 53_209, serpentStrike = 53_353, scorpidDisarm = 53_359;
-        enum ulong serpent = 0x4000, scorpid = 0x8000;
-        if (spell.id != chimera || spell.effect[i] != SpellEffect.scriptEffect)
+        enum uint chimera = 53_209, serpentStrike = 53_353, scorpidDisarm = 53_359, painAndSuffering = 47_948;
+        enum ulong serpent = 0x4000, scorpid = 0x8000, shadowWordPain = 0x8000;
+        if ((spell.id != chimera && spell.id != painAndSuffering) || spell.effect[i] != SpellEffect.scriptEffect)
             return false;
         auto set = aurasOf(target);
         if (set is null)
             return true;
+        if (spell.id == painAndSuffering) // Pain and Suffering: "Your Mind Flay has a $h% chance to refresh the
+        {                                 // duration of your Shadow Word: Pain on the target" (its tooltip)
+            foreach (aura; set.list)
+                if (aura.caster == me.state.guid && ofFamily(aura.spell, SpellFamily.priest, shadowWordPain))
+                {
+                    aura.duration = aura.maxDuration;
+                    set.writeSlot(aura, *target.fields);
+                    break;
+                }
+            return true;
+        }
         foreach (aura; set.list)
             if (aura.caster == me.state.guid && ofFamily(aura.spell, SpellFamily.hunter, serpent | scorpid))
             {
@@ -1046,6 +1167,76 @@ mixin template WotlkClassRules()
                 break;
             }
         return true;
+    }
+
+    /// Overkill: "While stealthed, and for 20 seconds after breaking stealth, you regenerate $58427s1% additional
+    /// energy" (its tooltip): 58427 as stealth comes, its 20 seconds as it goes.
+    private void overkill(Aura aura, bool apply)
+    {
+        enum uint talent = 58_426, regen = 58_427;
+        enum int after = 20_000;
+        if (aura.spell.casting.spellFamilyName != SpellFamily.rogue || !aura.has(AuraType.modStealth)
+                || !me.state.auras.find(talent))
+            return;
+        auto had = me.state.auras.find(regen);
+        if (apply)
+        {
+            if (had)
+                me.auras.removeAura(had);
+            castCustom(regen, me.state.guid);
+        }
+        else if (had)
+        {
+            had.duration = had.maxDuration = after;
+            me.state.auras.writeSlot(had, me.state.values);
+        }
+    }
+
+    /// Torment the Weak: "Your Frostbolt, Fireball, Frostfire Bolt, Pyroblast, Arcane Missiles, Arcane Blast,
+    /// and Arcane Barrage abilities deal $s1% more damage to snared or slowed targets" (its tooltip; the spells its
+    /// class mask names), at a `target` under a movement slow.
+    package float tormentTheWeak(const(SpellInfo)* spell, UnitRef target)
+    {
+        import dmangos.world.spells : familyFlagsMeet;
+        import dmangos.world.spells.procs : affectMask3Of, affectMaskOf;
+
+        static immutable uint[] ranks = [29_447, 55_339, 55_340];
+        auto set = target.auraSet;
+        if (!isWotlk || set is null || spell.casting.spellFamilyName != SpellFamily.mage)
+            return 1;
+        foreach (rank; ranks)
+            if (auto talent = me.state.auras.find(rank))
+            {
+                if (!familyFlagsMeet(spell.casting, affectMaskOf(talent.spell, 0), affectMask3Of(talent.spell, 0)))
+                    return 1;
+                foreach (aura; set.list)
+                    if (aura.has(AuraType.modDecreaseSpeed))
+                        return 1 + talent.amount[0] / 100.0f;
+                return 1;
+            }
+        return 1;
+    }
+
+    /// Test of Faith: "Increases healing by $s1% on friendly targets at or below 50% health" (its tooltip): `value`
+    /// healed at `target` with it.
+    package int testOfFaith(UnitRef target, int value)
+    {
+        if (isWotlk && target.healthPercent <= 50)
+            foreach (rank; [47_558u, 47_559, 47_560])
+                if (auto faith = me.state.auras.find(rank))
+                    return value * (100 + faith.amount[0]) / 100;
+        return value;
+    }
+
+    /// Improved Flash Heal: "increases the critical effect chance of your Flash Heal by $s1% on friendly targets at or
+    /// below 50% health" (its tooltip): that chance for `spell` at `target` (0: none).
+    package float improvedFlashHeal(const(SpellInfo)* spell, UnitRef target)
+    {
+        if (isWotlk && target && ofFamily(spell, SpellFamily.priest, 0x800) && target.healthPercent <= 50)
+            foreach (rank; [63_504u, 63_505, 63_506])
+                if (auto talent = me.state.auras.find(rank))
+                    return talent.amount[0];
+        return 0;
     }
 
     /// The ticks of `spell`'s first effect over its duration (at least one).
@@ -1307,6 +1498,7 @@ mixin template WotlkClassRules()
      */
     private void wotlkAuraChanged(Aura aura, bool apply)
     {
+        overkill(aura, apply);
         enum uint killCommand = 34_026, petBonus = 58_914, vigilance = 50_720, vigilanceThreat = 59_665;
         enum uint vigilanceGuard = 68_066;
         enum charges = 3; // "${$34027M1*3}%"

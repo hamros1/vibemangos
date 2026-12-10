@@ -1209,7 +1209,8 @@ AuraType tickKind(const Aura aura, size_t i)
 /// Regeneration's rage to health, Hysteria's health lost, Chains of Ice's thaw, Killing Spree's assaults.
 bool ticksAsDummy(const(SpellInfo)* spell) pure nothrow @nogc @safe
 {
-    static immutable uint[] ticking = [53_301, 60_051, 60_052, 60_053, 22_842, 49_016, 45_524, 51_690];
+    static immutable uint[] ticking = [53_301, 60_051, 60_052, 60_053, 22_842, 49_016, 45_524, 51_690,
+        51_685, 51_686, 51_687, 51_688, 51_689]; // (Prey on the Weak's)
     foreach (id; ticking)
         if (isWotlk && spell.id == id)
             return true;

@@ -77,8 +77,13 @@ struct Preparation
             return;
         it.consume();
         // 2.4.3's tooltip names its six: Evasion, Sprint, Vanish, Cold Blood, Shadowstep and Premeditation (1.12's:
-        // "all other Rogue abilities")
-        static if (isTbc)
+        // "all other Rogue abilities"); 3.3.5a's five, without Premeditation, and its glyph's "also instantly resets the
+        // cooldown of Blade Flurry, Dismantle, and Kick" (56819)
+        enum uint glyph = 56_819;
+        enum ulong glyphed = 0x4000_0000 | 0x10_0000_0000_0000 | 0x10;
+        static if (isWotlk)
+            it.resetCooldownsOf(e.caster, family, 0x240_0000_0860 | (it.hasAura(e.caster, glyph) ? glyphed : 0), self);
+        else static if (isTbc)
             it.resetCooldownsOf(e.caster, family, 0x260_0000_0860, self);
         else
             it.resetCooldowns(e.caster, family, 0, self);

@@ -548,6 +548,20 @@ mixin template TbcClassRules()
             const heal = me.state.values.maxHealth * (taken / 10.0f) * aura.spell.simpleValue(1) / 1000.0f;
             castCustom(frenziedHeal, me.state.guid, CustomValues.first(cast(int) heal));
             break;
+        case 51_685, 51_686, 51_687, 51_688, 51_689: // Prey on the Weak: "Your critical strike damage is increased by
+        {                                            // $s1% when the target has less health than you (as a percentage
+            enum uint preyBonus = 58_670;            // of total health)": its 58670 while that holds
+            auto target = me.map.unit(me.state.values.target);
+            const weaker = target && target.alive && target.fields.maxHealth && me.state.values.maxHealth
+                && cast(long) target.fields.health * me.state.values.maxHealth
+                    < cast(long) me.state.values.health * target.fields.maxHealth;
+            auto bonus = me.state.auras.find(preyBonus);
+            if (weaker && bonus is null)
+                castCustom(preyBonus, me.state.guid, CustomValues.first(aura.amount[0]));
+            else if (!weaker && bonus !is null)
+                me.auras.removeAura(bonus);
+            break;
+        }
         case hysteria:
             const lost = cast(uint)(holder.fields.maxHealth * cast(long) aura.spell.simpleValue(1) / 100);
             if (lost)
