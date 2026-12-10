@@ -20,6 +20,7 @@ import dmangos.world.spells : SpellInfo;
 import dmangos.world.spells.casting;
 import dmangos.world.combat.relations : canAttack, isEnemy, isFriend;
 import dmangos.world.spells.spellhandlers : Spells;
+import dmangos.world.spells.tbcclassrules : deathPactMinion, isDeathPact;
 
 /// One jump of a chained spell: its target, where it stands, and the node it is on (0: this one).
 struct SpellJump
@@ -119,6 +120,11 @@ final class SpellTargeting
         const r = spells.spellMod(SpellModOp.radius, spell, radius(*spell, i, env.clientData));
         if (r <= 0)
             return null;
+        if (isDeathPact(spell)) // just the Death Knight's undead minion (3.3.5a), not its party
+        {
+            const minion = deathPactMinion(me.map, me.state.guid, me.state.position, r);
+            return minion ? [minion] : null;
+        }
         Position center = me.state.position;
         if ((kind == ImplicitTarget.enemiesAroundDest || kind == ImplicitTarget.friendsAroundDest)
             && (targets.mask & TargetFlags.destLocation))

@@ -257,7 +257,7 @@ final class ClassRules
     import dmangos.world.social.group : Groups;
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
-    import dmangos.world.spells.tbcclassrules : TbcClassRules;
+    import dmangos.world.spells.tbcclassrules : TbcClassRules, isDeathPact;
 
     mixin TbcClassRules;
 
@@ -619,6 +619,8 @@ final class ClassRules
         }
         if (isWotlk && !raiseDeadReady(spell)) // Raise Dead: a corpse near, or Corpse Dust
             return SpellCastResult.reagents;
+        if (isDeathPact(spell) && !deathPactMinion(me.state.position, deathPactReach(spell))) // its sacrifice
+            return SpellCastResult.noPet;
         // Swiftmend (`spell_swiftmend`)
         enum uint swiftmend = 18562;
         if (spell.id == swiftmend && familyAuraOn(target, SpellFamily.druid, 0x50, AuraType.periodicHeal) is null)
@@ -1392,6 +1394,7 @@ final class ClassRules
         import dmangos.world.spells.modifiers : affects, SpellModOp;
 
         static immutable uint[] slowTalents = [11175, 18310, 18288]; // (their first ranks)
+        value = deathPactHeal(spell, i, value);
         if (spell.casting.spellFamilyName != SpellFamily.mage && spell.casting.spellFamilyName != SpellFamily.warlock)
             return value;
         const slow = spell.casting.applyAuraName[i] == AuraType.modDecreaseSpeed;

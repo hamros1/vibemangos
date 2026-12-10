@@ -8,6 +8,10 @@
  */
 module dmangos.world.spells.tbcclassrules;
 
+import dmangos.world.core.map : Map;
+import dmangos.world.objects.movement : Position;
+import dmangos.world.spells : SpellInfo;
+
 /// ditto
 mixin template TbcClassRules()
 {
@@ -521,6 +525,32 @@ mixin template TbcClassRules()
                 foreach (disease; spread)
                     castCustom(disease, other.combatGuid);
         return true;
+    }
+
+    // Death Pact (3.3.5a): the free functions below.
+
+    /// Death Pact's heal, its third effect's amount a percent of the Death Knight's maximum health; any other the same.
+    private int deathPactHeal(const(SpellInfo)* spell, size_t i, int value)
+    {
+        if (!isDeathPact(spell) || spell.effect[i] != SpellEffect.heal)
+            return value;
+        return cast(int)(cast(long) healthOf(me.unit)[1] * value / 100);
+    }
+
+    /// Death Pact's sacrifice about this Death Knight within `r` (`dmangos.world.spells.tbcclassrules.deathPactMinion`).
+    private ulong deathPactMinion(Position center, float r)
+    {
+        static import dmangos.world.spells.tbcclassrules;
+
+        return dmangos.world.spells.tbcclassrules.deathPactMinion(me.map, me.state.guid, center, r);
+    }
+
+    /// How far Death Pact reaches for its minion: its instakill's radius.
+    private float deathPactReach(const(SpellInfo)* spell)
+    {
+        import dmangos.world.spells.casting : radius;
+
+        return radius(*spell, 1, env.clientData);
     }
 
     // 3.3.5a's Death Knight strikes that count its diseases (their family flags: the second word's above the first's).
@@ -1042,4 +1072,36 @@ mixin template TbcClassRules()
                         unit.session.state.auras.showCharges(a, unit.session.state.values);
                     }
     }
+}
+
+/// Whether `spell` is 3.3.5a's Death Pact: "Sacrifices an undead minion, healing the Death Knight for $s3% of its
+/// maximum health" (3.3.5a Spell.dbc; the Death Knight's family flag 0x80000).
+bool isDeathPact(const(SpellInfo)* spell)
+{
+    import dmangos.clientversion : isWotlk;
+
+    enum uint familyDeathKnight = 15;
+    enum ulong deathPactFlag = 0x8_0000;
+    return isWotlk && spell.casting.spellFamilyName == familyDeathKnight
+        && (spell.casting.spellFamilyFlags & deathPactFlag) != 0;
+}
+
+/// Death Pact's sacrifice: `owner`'s own undead minion (its pet ghoul, a guardian) alive nearest `center` within `r`
+/// on `map`; 0 if none.
+ulong deathPactMinion(Map map, ulong owner, Position center, float r)
+{
+    enum uint creatureTypeUndead = 6;
+    ulong nearest;
+    float best = float.infinity;
+    foreach (creature; map.creaturesNear(center, r))
+    {
+        const d = creature.position.distanceSq(center);
+        if (creature.alive && creature.meleeController == owner && d < best
+                && map.unitOf(creature).fighter.creatureType == creatureTypeUndead)
+        {
+            nearest = creature.guid;
+            best = d;
+        }
+    }
+    return nearest;
 }
