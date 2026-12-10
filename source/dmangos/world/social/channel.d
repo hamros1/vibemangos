@@ -142,7 +142,11 @@ interface MemberDirectory
 struct ChannelSettings
 {
     bool crossFaction;                                   /// `AllowTwoSide.Interaction.Channel`
+    bool servicesChannel;                                /// `classic_changes.services_channel`: it is the server's
 }
+
+/// The Classic realms' channel for offers of services, which every character joins at login.
+enum servicesChannelName = "Services";
 
 /// See the module documentation.
 final class Channel
@@ -159,6 +163,7 @@ final class Channel
         bool[ulong] bannedGuids;
         bool announcements;
         bool moderation;
+        bool serverRun; // the Services channel: no owner, no announcements, no notice of being in it already
     }
 
     private this(Channels owner, string name, const(ChatChannelsEntry)* entry)
@@ -178,7 +183,10 @@ final class Channel
         }
         else
         {
-            announcements = true;
+            import std.uni : sicmp;
+
+            serverRun = owner.settings.servicesChannel && sicmp(name, servicesChannelName) == 0;
+            announcements = !serverRun;
             flags = ChannelFlags.custom;
         }
     }
@@ -231,7 +239,7 @@ final class Channel
         const guid = player.guid;
         if (isOn(guid))
         {
-            if (!isConstant)
+            if (!isConstant && !serverRun) // (the Services channel: joined at login, then by the client's own list)
                 notify(player, ChatNotify.playerAlreadyMember, guid);
             return;
         }
@@ -258,7 +266,7 @@ final class Channel
         static if (isTbc) // the members' panes (a built-in channel's: not the joiner's, told it joined)
             sendToAll(userListJoined(isConstant, guid, cast(ubyte) players[guid], cast(ubyte) flags,
                 cast(uint) players.length, name), isConstant ? guid : 0);
-        if (!isConstant && ownerGuid == 0)
+        if (!isConstant && !serverRun && ownerGuid == 0)
             setOwner(guid, players.length > 1);
     }
 
@@ -859,6 +867,37 @@ version (unittest)
             strings), "ChatChannels.dbc");
         return client;
     }
+}
+
+/// The Services channel (`classic_changes.services_channel`) is the server's: no member owns or moderates it, none
+/// sets its password, joins are not announced, and joining it again (the client's own list, after the login's) is
+/// quiet. Without the rule it is a custom channel like any other.
+unittest
+{
+    import std.algorithm.searching : count;
+
+    auto directory = new TestDirectory;
+    auto channels = new Channels(directory, channelClientData(), ChannelSettings(false, true));
+    auto anduin = new TestMember(1, "Anduin"), jaina = new TestMember(2, "Jaina");
+    foreach (p; [anduin, jaina])
+        directory.players[p.guid] = p;
+
+    auto services = channels.getOrCreate("services");
+    services.join(anduin, "");
+    // (2.4.3 adds the members' panes, SMSG_USERLIST_*)
+    auto notices = (TestMember p) => p.take().count(Opcode.SMSG_CHANNEL_NOTIFY);
+    assert(notices(anduin) == 1, "you joined, no mode change");
+    assert(services.ownerOf == 0 && services.flagsOf(1) == MemberFlags.none);
+    services.join(jaina, "");
+    assert(notices(anduin) == 0 && notices(jaina) == 1, "not announced");
+    services.join(jaina, "");
+    assert(notices(jaina) == 0, "already in: quiet");
+    services.setPassword(anduin, "secret");
+    assert(anduin.bodies[0][0] == ChatNotify.notModerator);
+
+    auto custom = new Channels(directory, channelClientData(), ChannelSettings.init).getOrCreate("Services");
+    custom.join(anduin, "");
+    assert(custom.ownerOf == 1);
 }
 
 /// A custom channel: its first member owns it; joins, chat, moderation, kicks and bans.

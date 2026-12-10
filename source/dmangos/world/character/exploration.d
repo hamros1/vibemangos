@@ -12,6 +12,7 @@
 module dmangos.world.character.exploration;
 
 import dmangos.clientversion : isTbc;
+import dmangos.world.social.channel : servicesChannelName;
 import dmangos.protocol.experience : killXpGain;
 
 /// See the module documentation.
@@ -153,6 +154,13 @@ package(dmangos.world):
             updateZone(found[0], found[1]);
         else if (found[1] != me.state.area)
             updateArea(found[1]);
+    }
+
+    /// At login, under `classic_changes.services_channel`: the Services channel joined.
+    void joinServicesChannel()
+    {
+        if (env.settings.classicChanges.servicesChannel)
+            context.channelCommand(me, ChannelOp.join, servicesChannelName);
     }
 
     /**

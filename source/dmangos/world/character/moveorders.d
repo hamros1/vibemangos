@@ -42,8 +42,9 @@ import dmangos.world.objects.movement : SpellPullMotion;
  * A player's speed rate for `type` by its auras (CMaNGOS `Unit::UpdateSpeed`); `mounted`: it has a mount
  * (`UNIT_FIELD_MOUNTDISPLAYID`). The speed is the rate times `baseMoveSpeed`. Walking, swimming backwards and
  * turning are only ever 1 here: no aura changes them (CMaNGOS updates only run, run back and swim from auras).
+ * `ridingFloor`: the least a mount's own running and flying increase may be (`ridingSkillFloor`).
  */
-float speedRate(MoveType type, const ref AuraSet auras, bool mounted)
+float speedRate(MoveType type, const ref AuraSet auras, bool mounted, int[2] ridingFloor = [0, 0])
 {
     import std.algorithm.comparison : max;
 
@@ -54,7 +55,7 @@ float speedRate(MoveType type, const ref AuraSet auras, bool mounted)
     case MoveType.run:
         if (mounted)
         {
-            main = auras.strongestIncrease(AuraType.modIncreaseMountedSpeed);
+            main = max(auras.strongestIncrease(AuraType.modIncreaseMountedSpeed), ridingFloor[0]);
             stack = auras.multiplier(AuraType.modMountedSpeedAlways);
             nonStack = (100.0f + auras.strongestIncrease(AuraType.modMountedSpeedNotStack)) / 100.0f;
         }
@@ -75,6 +76,8 @@ float speedRate(MoveType type, const ref AuraSet auras, bool mounted)
         if (mounted)
         {
             main = auras.strongestIncrease(AuraType.modFlightSpeedMounted);
+            if (main) // (a flying mount)
+                main = max(main, ridingFloor[1]);
             stack = auras.multiplier(AuraType.modFlightSpeedMountedStacking);
             nonStack = (100.0f + auras.strongestIncrease(AuraType.modFlightSpeedMountedNotStacking)) / 100.0f;
         }
@@ -103,6 +106,25 @@ float speedRate(MoveType type, const ref AuraSet auras, bool mounted)
     if (const slow = auras.strongestDecrease(AuraType.modDecreaseSpeed))
         rate *= (100.0f + slow) / 100.0f;
     return max(rate, 0.01f);
+}
+
+/// The Riding skill (`SkillLine.dbc`).
+enum uint ridingSkill = 762;
+
+/**
+ * 3.4.3's "Mount speed and ability now scale with player riding skill" (`classic_changes.riding_skill_mount_speed`):
+ * the least increase, ground and flying, a mount gives at `skill` (Riding's ranks: Apprentice 75, 60%; Journeyman
+ * 150, 100%; Expert 225, 150% flying; Artisan 300, 280% flying). A mount's own greater one (310%) stays.
+ */
+int[2] ridingSkillFloor(uint skill) pure nothrow @nogc @safe
+{
+    return [skill >= 150 ? 100 : skill >= 75 ? 60 : 0, skill >= 300 ? 280 : skill >= 225 ? 150 : 0];
+}
+
+unittest
+{
+    assert(ridingSkillFloor(0) == [0, 0] && ridingSkillFloor(75) == [60, 0] && ridingSkillFloor(225) == [100, 150]);
+    assert(ridingSkillFloor(300) == [100, 280]);
 }
 
 unittest
@@ -227,10 +249,17 @@ final class MoveOrders
     package(dmangos.world) uint counter; /// the number of the next movement order (its client acknowledges each, `MSG_MOVE_TELEPORT_ACK` among them)
     package(dmangos.world) SpellPullMotion spellPull; /// a spell's pull under way
 
+    // Classic rules (`dmangos.world.core.classicchanges`): whether a flying mount only runs where the player is, and
+    // the least increases its riding skill gives a mount (`ridingSkillFloor`).
+    private bool delegate() flightGrounded;
+    private int[2] delegate() ridingFloor;
+
     ///
-    this(Character me)
+    this(Character me, bool delegate() flightGrounded = null, int[2] delegate() ridingFloor = null)
     {
         this.me = me;
+        this.flightGrounded = flightGrounded;
+        this.ridingFloor = ridingFloor;
     }
 
     import std.math : abs;
@@ -278,9 +307,10 @@ final class MoveOrders
             enum speedTypes = [MoveType.run, MoveType.runBack, MoveType.swim, MoveType.flight];
         else
             enum speedTypes = [MoveType.run, MoveType.runBack, MoveType.swim];
+        const int[2] floor = mounted && ridingFloor !is null ? ridingFloor() : [0, 0];
         foreach (type; speedTypes)
         {
-            auto speed = baseMoveSpeed[type] * speedRate(type, me.state.auras, mounted)
+            auto speed = baseMoveSpeed[type] * speedRate(type, me.state.auras, mounted, floor)
                 * (type == MoveType.runBack ? 1 : ghost);
             static if (isTbc)
                 if (type == MoveType.flight && flightSpeedCheat > 0)
@@ -322,8 +352,8 @@ final class MoveOrders
         // `HandleAuraModIncreaseFlightSpeed`: `SetCanFly`)
         static if (isTbc)
         {
-            const fly = flyCheat || me.state.auras.has(AuraType.fly)
-                || me.state.auras.has(AuraType.modFlightSpeedMounted);
+            const fly = flyCheat || ((me.state.auras.has(AuraType.fly)
+                || me.state.auras.has(AuraType.modFlightSpeedMounted)) && !(flightGrounded !is null && flightGrounded()));
             if (fly != flyable)
             {
                 flyable = fly;

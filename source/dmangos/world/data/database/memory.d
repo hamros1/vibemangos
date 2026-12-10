@@ -2264,6 +2264,25 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
         return all;
     }
 
+    uint[] accountSpells(uint accountId)
+    {
+        bool[uint] all;
+        foreach (record; characterLists.get(accountId, null))
+            foreach (spell, _; spellRows.get(record.guid, null))
+                all[spell] = true;
+        return all.keys;
+    }
+
+    uint[ubyte] raceCounts(ubyte level)
+    {
+        uint[ubyte] counts;
+        foreach (list; characterLists)
+            foreach (record; list)
+                if (record.level >= level)
+                    counts[record.race]++;
+        return counts;
+    }
+
     ubyte[] characterRaces(uint accountId)
     {
         import std.algorithm.iteration : map;

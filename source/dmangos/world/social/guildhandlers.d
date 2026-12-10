@@ -1170,6 +1170,49 @@ final class Guilding
             return;
         me.deliver(imported!"dmangos.protocol.guild".guildEvent(GuildEvent.motd, [g.motd]));
         guildEvent(g, GuildEvent.signedOn, [me.state.name], me.state.guid);
+        if (mayDethrone(g))
+            commitChange({
+                if (auto changed = current())
+                    if (mayDethrone(changed))
+                        dethrone(changed);
+            });
+    }
+
+    /**
+     * Whether this player takes over the guild at login (the Classic realms' guild master replacement,
+     * `classic_changes.guild_dethrone_days`): its master offline so many days, and no member but the master of a
+     * higher rank than this player's.
+     */
+    private bool mayDethrone(Guild g)
+    {
+        const days = env.settings.classicChanges.guildDethroneDays;
+        if (!days || g.leader == me.state.lowGuid)
+            return false;
+        auto leader = g.member(g.leader), self = g.member(me.state.lowGuid);
+        if (leader is null || self is null || !leader.logoutTime || env.unixTime - leader.logoutTime < days * 86_400L
+            || players.onlinePlayer(ids.playerGuid(g.leader)) !is null
+            || players.remotePlayer(ids.playerGuid(g.leader)) !is null)
+            return false;
+        foreach (ref m; g.members)
+            if (m.guid != g.leader && m.rank < self.rank)
+                return false;
+        return true;
+    }
+
+    /// This player becomes the guild's master; the master away becomes an officer.
+    private void dethrone(Guild g)
+    {
+        auto leader = g.member(g.leader), self = g.member(me.state.lowGuid);
+        info!"guild %s: '%s' replaced its master '%s', away since %s"(g.id, me.state.name, leader.name,
+            leader.logoutTime);
+        g.leader = self.guid;
+        self.rank = GuildRank.master;
+        leader.rank = GuildRank.officer;
+        env.worldDatabase.saveGuild(g.record);
+        env.worldDatabase.saveGuildMember(g.id, self.guid, self.rank, self.publicNote, self.officerNote);
+        env.worldDatabase.saveGuildMember(g.id, leader.guid, leader.rank, leader.publicNote, leader.officerNote);
+        guildEvent(g, GuildEvent.leaderChanged, [leader.name, self.name]);
+        guildChanged(g);
     }
 
     /// At logout: its members hear it signed off; its level and zone kept for the roster.
@@ -1291,6 +1334,58 @@ unittest
     // The master alone leaves: the guild is disbanded.
     anduin.write(Opcode.CMSG_GUILD_LEAVE, null);
     assert(context.guilds.count == 0 && db.loadGuild(g.id).isNull);
+}
+
+/**
+ * The Classic realms' guild master replacement (`classic_changes.guild_dethrone_days`): the guild's highest-ranked
+ * member to log in takes over from a master offline so many days, who becomes an officer; not sooner, and not one
+ * outranked by another member.
+ */
+unittest
+{
+    import dmangos.auth.accounts : AccountLevel;
+    import dmangos.bytes : ByteWriter;
+    import dmangos.world.core.config : WorldConfig;
+    import dmangos.world.objects.movement : Position;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.social.guild;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
+
+    auto db = newDatabase();
+    auto context = newCreationContext(db, (ref WorldConfig c) { c.classicChanges.guildDethroneDays = 90; });
+    const at = Position(-8949.95f, -132.49f, 83.53f);
+    auto anduin = loggedIn(context, db, 7, "Anduin", at, AccountLevel.administrator);
+    auto jaina = loggedIn(context, db, 8, "Jaina", at);
+    auto varian = loggedIn(context, db, 9, "Varian", at);
+
+    ubyte[] text(string s)
+    {
+        ByteWriter w;
+        w.putCString(s);
+        return w.data.dup;
+    }
+
+    anduin.write(Opcode.CMSG_GUILD_CREATE, text("Knights of Stormwind"));
+    auto g = context.guilds.named("knights of stormwind");
+    foreach (name, member; ["Jaina": &jaina, "Varian": &varian])
+    {
+        anduin.write(Opcode.CMSG_GUILD_INVITE, text(name));
+        member.write(Opcode.CMSG_GUILD_ACCEPT, null);
+    }
+    anduin.write(Opcode.CMSG_GUILD_PROMOTE, text("Jaina"));
+    assert(g.member(8).rank == GuildRank.member && g.member(9).rank == GuildRank.initiate);
+    anduin.write(Opcode.CMSG_LOGOUT_REQUEST, null);
+
+    g.member(7).logoutTime = context.unixTime - 89 * 86_400;
+    jaina.session.character.guild.login();
+    assert(g.leader == 7, "away 89 days");
+    g.member(7).logoutTime = context.unixTime - 90 * 86_400;
+    varian.session.character.guild.login();
+    assert(g.leader == 7, "Jaina outranks Varian");
+    jaina.session.character.guild.login();
+    assert(g.leader == 8 && g.member(8).rank == GuildRank.master && g.member(7).rank == GuildRank.officer);
+    assert(db.loadGuild(g.id).get.leader == 8, "saved");
 }
 
 /**

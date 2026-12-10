@@ -54,6 +54,25 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
     private bool deferringLogin;
     private void delegate()[] afterCommit;
 
+    /// The spells the account's characters on this realm know (Classic rules: `dmangos.world.core.classicchanges`).
+    uint[] accountSpells(uint accountId)
+    {
+        uint[] spells;
+        foreach (row; characterDb.query!("SELECT DISTINCT s.spell FROM character_spell s JOIN characters c "
+            ~ "ON c.guid = s.guid WHERE c.account = ?")(accountId))
+            spells ~= row.get!uint(0);
+        return spells;
+    }
+
+    /// How many of this realm's characters of `level` and up are of each race (ditto).
+    uint[ubyte] raceCounts(ubyte level)
+    {
+        uint[ubyte] counts;
+        foreach (row; characterDb.query!"SELECT race, COUNT(guid) FROM characters WHERE level >= ? GROUP BY race"(level))
+            counts[row.get!ubyte(0)] = row.get!uint(1);
+        return counts;
+    }
+
     ///
     this(MySqlConnection login, MySqlConnection characterDb, MySqlConnection world)
     in (login !is null && characterDb !is null && world !is null)

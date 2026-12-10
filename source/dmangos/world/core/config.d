@@ -16,6 +16,7 @@ import dmangos.json;
 import dmangos.log : LogLevel;
 import dmangos.clientversion : isWotlk;
 import dmangos.log : warning;
+import dmangos.world.core.classicchanges : ClassicChanges;
 import dmangos.world.social.auctionhouse : AuctionRates;
 
 /**
@@ -306,6 +307,8 @@ struct WorldConfig
     @JsonName("char_delete_min_level") uint charDeleteMinLevel = 0;
     /// `MailDeliveryDelay`, in seconds, for item mail between different accounts.
     @JsonName("mail_delivery_delay") uint mailDeliveryDelay = 3600;
+    /// The rules of Blizzard's Classic re-releases this realm plays by (`dmangos.world.core.classicchanges`).
+    @JsonName("classic_changes") ClassicChanges classicChanges;
 
     // -----------------------------------------------------------------------
     // The GM system's settings
@@ -350,6 +353,7 @@ struct WorldConfig
         enforce(realmId > 0, "realm_id must be at least 1");
         cluster.validate();
         auctionBot.validate();
+        classicChanges.validate();
         enforce(compression >= 1 && compression <= 9, "compression must be between 1 and 9");
         enforce(allowedBuilds.length > 0, "allowed_builds must list at least one build");
         foreach (build; allowedBuilds)
@@ -380,6 +384,7 @@ WorldConfig loadWorldConfig(string path)
     foreach (key; unknownKeys!WorldConfig(json))
         warning!"%s: '%s' is not a setting (misspelt?): ignored"(path, key);
     config.validate();
+    config.classicChanges.applyPreset();
     return config;
 }
 

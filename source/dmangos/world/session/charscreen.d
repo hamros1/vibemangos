@@ -148,6 +148,32 @@ private:
         return readGmAccess(env.worldDatabase, account.id).rank();
     }
 
+    /**
+     * Whether `race`'s faction takes a new character from this account: under the Classic realms' faction balance
+     * restriction (`classic_changes.faction_balance_percent`), not if it has more than that share of the realm's
+     * characters of level 10 and up, unless the account has one of that faction there already.
+     */
+    private bool factionOpen(ubyte race)
+    {
+        const percent = env.settings.classicChanges.factionBalancePercent;
+        if (!percent)
+            return true;
+        const team = env.clientData.teamForRace(race);
+        ulong ours, all;
+        foreach (other, count; env.worldDatabase.raceCounts(10))
+        {
+            all += count;
+            if (env.clientData.teamForRace(other) == team)
+                ours += count;
+        }
+        if (ours * 100 <= all * percent)
+            return true;
+        foreach (other; env.worldDatabase.characterRaces(account.id))
+            if (env.clientData.teamForRace(other) == team)
+                return true;
+        return false;
+    }
+
     /// Creates a character as the client asked; returns the result code for `SMSG_CHAR_CREATE`.
     ubyte createCharacter(const ref ClientCharCreate request)
     {
@@ -206,13 +232,15 @@ private:
                         return R.CHAR_CREATE_UNIQUE_CLASS_LIMIT;
                     levelMet |= other[1] >= deathKnightLevel;
                 }
-                if (!levelMet)
+                if (!levelMet && !config.classicChanges.deathKnightWithoutLevel)
                     return R.CHAR_CREATE_LEVEL_REQUIREMENT;
             }
 
         // GameType 1 (PvP), 8 (RP-PvP) and 16 (FFA PvP) are PvP realms.
         const pvpRealm = config.gameType == 1 || config.gameType == 8 || config.gameType == 16;
         const allowTwoSide = !pvpRealm || config.allowTwoSideAccounts || !isPlayer;
+        if (pvpRealm && isPlayer && !factionOpen(request.race))
+            return R.CHAR_CREATE_DISABLED;
         bool haveSameRace;
         if (!allowTwoSide || config.skipCinematics == 1)
         {
@@ -454,6 +482,7 @@ mixin template CharacterLogin()
         readRecords(RecordsRead.inWorld, state.data.logoutTime > 0 ? env.unixTime - state.data.logoutTime : 0,
             recovered);
         talents.applyPassiveSpells();
+        spellbook.learnAccountCollection(); // (classic_changes.account_mounts)
         pets.onArrival(); // the saved current pet comes back
         taxi.resumeSavedFlight(); // logged out in flight: it flies on
         rituals.openPartySummonCheckpoint(checkpoints);
@@ -466,6 +495,7 @@ mixin template CharacterLogin()
         if (!state.gmInvisible) // restored `.invisible`: its friends keep seeing it offline
             contacts.announceToFriends(online: true);
         guild.login();
+        explorer.joinServicesChannel();
         // An interrupted battleground can send the character straight to another node.
         battlefield.battlegroundOnLogin();
         if (state is null)
@@ -741,6 +771,32 @@ unittest
     assert(createCharacter(client, "anduin", raceHuman, classMage) == CharacterResponse.CHAR_CREATE_NAME_IN_USE);
     assert(createCharacter(client, "Jaina", raceHuman, classMage) == CharacterResponse.CHAR_CREATE_SUCCESS);
     assert(db.realmCounts[4] == 2 && db.tutorialRows.length == 1);
+}
+
+/// The Classic realms' faction balance restriction: a faction with too great a share of the realm's characters of
+/// level 10 and up takes no account new to it there; the other faction is open, and so is it to an account in it.
+unittest
+{
+    import dmangos.world.data.database : CharacterRecord;
+
+    auto db = newDatabase();
+    db.characterLists.remove(4);
+    CharacterRecord human, orc, young;
+    human.race = raceHuman;
+    human.level = orc.level = 10;
+    orc.race = young.race = raceOrc;
+    db.characterLists[77] = [human, human, human, orc, young, young, young]; // 3 of 4 at level 10 are Alliance
+    auto context = newCreationContext(db, (ref WorldConfig c) { c.classicChanges.factionBalancePercent = 60; });
+    auto client = TestClient(new WorldSession(context, "127.0.0.1"), testKey);
+    authenticate(client);
+
+    assert(createCharacter(client, "Anduin", raceHuman, classWarrior) == CharacterResponse.CHAR_CREATE_DISABLED);
+    db.characterLists[77] = [human, human, human, orc, orc];                 // 60%: not over
+    assert(createCharacter(client, "Anduin", raceHuman, classWarrior) == CharacterResponse.CHAR_CREATE_SUCCESS);
+    db.characterLists[77] = [human, human, human, human, orc];
+    db.characterLists[4] ~= human;                                           // (Anduin, for the memory store)
+    assert(createCharacter(client, "Jaina", raceHuman, classMage) == CharacterResponse.CHAR_CREATE_SUCCESS,
+        "the account has an Alliance character here");
 }
 
 /// Names, looks, limits and factions are checked.

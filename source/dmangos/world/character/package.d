@@ -86,7 +86,7 @@ import dmangos.scripting.api : MenuOption, QuestProgress;
 import dmangos.world.social.grouphandlers : Grouping;
 import dmangos.world.character.exploration : Explorer;
 import dmangos.world.character.environment : Surroundings;
-import dmangos.world.character.moveorders : MoveOrders;
+import dmangos.world.character.moveorders : MoveOrders, ridingSkill, ridingSkillFloor;
 import dmangos.world.session.inworld : InWorldHandlers;
 import dmangos.world.character.itemhandlers : Bags;
 import dmangos.world.creatures.npchandlers : NpcServices;
@@ -401,7 +401,9 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
         auctioneer = new Auctioneer(this, context, context.postOffice, context, &ids.nextMailId);
         mailbox = new Mailbox(this, context, context.postOffice, &ids.nextMailId);
         surroundings = new Surroundings(this, context, context, fleet, groups);
-        moveOrders = new MoveOrders(this);
+        moveOrders = new MoveOrders(this, () => env.settings.classicChanges.flyingMountsRun && !spells.flyingAllowedHere(),
+            () => env.settings.classicChanges.ridingSkillMountSpeed
+                ? ridingSkillFloor(state.skillValue(ridingSkill)[0]) : [0, 0]);
         procs = new Procs(this, context);
         itemUse = new ItemUse(this, context);
         durability = new Durability(this);

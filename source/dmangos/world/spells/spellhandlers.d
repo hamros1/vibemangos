@@ -3354,7 +3354,7 @@ package(dmangos.world):
         // 2.4.3: a flying mount or Flight Form (`SPELL_ATTR_EX4_ONLY_FLYING_AREAS`) only where The Burning Crusade's
         // continent is (CMaNGOS-tbc `GetSpellAllowedInLocationError`: the zone's content map, of addon 1, a continent)
         static if (isTbc)
-            if ((spell.casting.attributesEx4 & onlyFlyingAreas) && !flyingAllowedHere())
+            if ((spell.casting.attributesEx4 & onlyFlyingAreas) && !flyingAllowedHere() && !env.settings.classicChanges.flyingMountsRun)
                 return SpellCastResult.requiresArea;
         // 3.3.5a: and not in an area flagged no-fly (0x20000000: Dalaran's city, Wintergrasp; the flag's meaning, the
         // cores' estimate). Who flies in is warned and set down there (`Restricted Flight Area`), not grounded at once.

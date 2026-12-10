@@ -122,3 +122,20 @@ A raid rush over Classic, TBC and Wrath:
     - first DK per account
     - account-wide mounts on 3.3.5a
     - riding-skill speeds
+
+## Built (opt-in: `classic_changes` in the world configuration)
+
+Every rule is off unless switched on. You can switch rules on one by one, or with a `preset`:
+- `tbc-classic` and `tbc-anniversary` on 2.4.3
+- `wrath-classic` on 3.3.5a
+
+| Key | Rule | Client |
+|---|---|---|
+| `services_channel` | Every character joins "Services" at login. The server owns the channel: no owner, no password, joins not announced. | 1.12, 2.4.3, 3.3.5a |
+| `guild_dethrone_days` | The guild's highest-ranked member to log in takes over from a master who has been offline that many days; the old master becomes an officer. Presets use 90 (retail's figure). | all |
+| `faction_balance_percent` | On a PvP realm, a faction above this share of the realm's level 10+ characters takes no new character from an account without one of that faction there. Presets use 60 (our figure; Blizzard published none). | all |
+| `death_knight_without_level` | Death Knight creation without a level-55 character; still one per realm. | 3.3.5a |
+| `account_mounts` | At login, every mount and companion another character of the account knows on the realm, if this character's race and class may have it (class mounts excluded). | 3.3.5a |
+| `riding_skill_mount_speed` | Mounts run and fly as fast as the riding skill allows: 60/100% ground; 150/280% flying; a 310% mount keeps 310%. Flying mounts can be used, and run, where flying is not allowed, except in Dalaran's no-fly area and Wintergrasp. | 3.3.5a |
+
+Titansteel, Ebonweave, Moonshroud and Spellweave: neither the 3.3.5a client data nor our server has a cooldown for them (the original's was server-side). 3.4.3's "no cooldown, made anywhere" is therefore already how they behave. The original cooldown is a fidelity gap to close, with this rule kept as its switch.

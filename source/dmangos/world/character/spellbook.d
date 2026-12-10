@@ -10,7 +10,9 @@
  */
 module dmangos.world.character.spellbook;
 
+import dmangos.clientversion : isWotlk;
 import dmangos.protocol.packet : packet;
+import dmangos.world.data.clientdata : maskOf;
 
 /// See the module documentation.
 final class Spellbook
@@ -100,6 +102,37 @@ package(dmangos.world):
                 p.values.set!PLAYER_CHARACTER_POINTS2(free);
         }
         return true;
+    }
+
+    /**
+     * 3.4.3's account-wide mounts and companions (`classic_changes.account_mounts`): at login, every mount and
+     * companion (the Mounts and Companion Pets skill lines') another of the account's characters on the realm knows,
+     * that this one's race and class may have, is learned. (A faction's mounts are shared as they are: 3.3.5a has
+     * no other faction's look to give them.)
+     */
+    void learnAccountCollection()
+    {
+        static if (isWotlk)
+        {
+            enum mounts = 777, companions = 778; // (SkillLine.dbc)
+            if (!env.settings.classicChanges.accountMounts)
+                return;
+            auto p = player();
+            const race = maskOf(p.data.race), classId = maskOf(p.data.classId);
+            foreach (spell; env.worldDatabase.accountSpells(p.data.account))
+            {
+                // (a class's mount is in its class's line too: the Felsteed, the Deathcharger)
+                bool collected, barred;
+                foreach (ability; env.clientData.abilitiesForSpell(spell))
+                {
+                    collected |= ability.skillId == mounts || ability.skillId == companions;
+                    barred |= (ability.raceMask && !(ability.raceMask & race))
+                        || (ability.classMask && !(ability.classMask & classId));
+                }
+                if (collected && !barred)
+                    learn(spell);
+            }
+        }
     }
 
     /**
