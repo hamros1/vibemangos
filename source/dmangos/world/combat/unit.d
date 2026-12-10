@@ -392,6 +392,23 @@ struct UnitRef
                 if ((type != AuraType.schoolAbsorb && type != AuraType.manaShield)
                         || (isTbc && aura.spell.id >= 31_228 && aura.spell.id <= 31_230)) // (Cheat Death's: a chance)
                     continue;
+                static if (isWotlk)
+                    if (type == AuraType.schoolAbsorb)
+                    {
+                        import dmangos.world.spells.percentshields : PercentShield, percentShieldOf, percentShieldTake;
+
+                        const percent = percentShieldOf(aura.spell);
+                        if (percent != PercentShield.none)
+                        {
+                            bool used;
+                            const share = percentShieldTake(percent, this, aura, i, damage, used);
+                            damage -= share;
+                            absorbed += share;
+                            if (used)
+                                spent ~= aura;
+                            continue;
+                        }
+                    }
                 uint take = min(damage, cast(uint) aura.amount[i]);
                 if (type == AuraType.manaShield)
                 {

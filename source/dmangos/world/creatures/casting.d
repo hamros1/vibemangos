@@ -49,6 +49,9 @@ mixin template CreatureCasting()
     import dmangos.world.combat : AttackType, calculateMeleeDamage, hasInArc, MeleeDamage, MeleeHitOutcome;
     import std.typecons : Nullable;
     import dmangos.world.creatures.casting : isArcaneMissilesChannel;
+    import dmangos.world.spells.enemyareas : EnemyAreas;
+    import dmangos.world.spells.persistentareas : detachGroundAreas, endPersistentAreas, readGroundAreas,
+        updatePersistentAreas, writeGroundAreas;
     import dmangos.world.spells.damage : creatureWeaponSpellDamage, nextWeaponSwingEffect, weaponSpellMiss;
     import dmangos.world.creatures.eventai;
     import dmangos.world.creatures.motion : launch, stopMoving;
@@ -97,6 +100,7 @@ mixin template CreatureCasting()
     }
 
     bool deathPrevention;              /// damage leaves it at 1 health
+    package(dmangos.world) EnemyAreas enemyAreas; /// 3.3.5a's enemy area auras it holds
 
     /// What its casts and texts need of the world's data (every creature made in the world has it).
     void setLore(CreatureLore lore)
@@ -132,8 +136,6 @@ mixin template CreatureCasting()
 
     package void saveGroundHandoff(ref ByteWriter writer) const
     {
-        import dmangos.world.spells.persistentareas : writeGroundAreas;
-
         ByteWriter ground;
         if (persistentAreas_.length)
             writeGroundAreas(persistentAreas_, ground);
@@ -143,8 +145,6 @@ mixin template CreatureCasting()
 
     package(dmangos.world) void detachGroundHandoff()
     {
-        import dmangos.world.spells.persistentareas : detachGroundAreas;
-
         if (auto map_ = world_)
             detachGroundAreas(map_, persistentAreas_);
     }
@@ -305,7 +305,6 @@ mixin template CreatureCasting()
     package(dmangos.world) void resumeSpellHandoff(imported!"dmangos.world.core.map".Map map_)
     {
         import dmangos.bytes : ByteReader;
-        import dmangos.world.spells.persistentareas : readGroundAreas;
 
         if (groundHandoff_.length)
         {
@@ -587,7 +586,6 @@ mixin template CreatureCasting()
     {
         auto map = me.map;
         import dmangos.world.spells.auraapplication : applyAura;
-        import dmangos.world.spells.ids : SpellEffect;
 
         if (lore is null || map is null)
             return;
@@ -776,11 +774,11 @@ mixin template CreatureCasting()
                 t -= diff;
         if (totems_.length)
             updateTotems();
-        if (persistentAreas_.length)
+        if (persistentAreas_.length || enemyAreas.spells.length)
         {
-            import dmangos.world.spells.persistentareas : endPersistentAreas, updatePersistentAreas;
-
             auto caster = spellCaster();
+            if (me.alive) // (3.3.5a's: `dmangos.world.spells.enemyareas`)
+                enemyAreas.update(caster, diff);
             if (me.alive)
                 updatePersistentAreas(caster, persistentAreas_, diff);
             else // its spots go with it

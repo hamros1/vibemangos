@@ -9,6 +9,62 @@ module dmangos.world.spells.warlockrules;
 /// ditto
 mixin template WarlockRules()
 {
+    /// 3.3.5a: the whole damage of the burn the last Conflagrate took (its damage over time a share of it).
+    private int conflagrated;
+
+    /// This warlock's Immolate on a unit (the family's 0x4), or 3.3.5a's Shadowflame's burn (its third word's 0x2):
+    /// what Conflagrate needs and consumes.
+    private Aura immolationOn(UnitRef unit)
+    {
+        if (auto set = aurasOf(unit))
+            foreach (aura; set.list)
+                if (aura.caster == me.state.guid && aura.has(AuraType.periodicDamage) && (ofFamily(aura.spell,
+                        SpellFamily.warlock, 0x4) || (isWotlk && ofFamily(aura.spell, SpellFamily.warlock)
+                        && (aura.spell.casting.spellFamilyFlags3 & 0x2))))
+                    return aura;
+        return null;
+    }
+
+    /**
+     * Conflagrate's `damage` at `targetGuid`, as it takes the burn. 3.3.5a: "Consumes an Immolate or Shadowflame
+     * effect on the enemy target to instantly deal damage equal to $s2% of your Immolate or Shadowflame, and causes an
+     * additional $s3% damage over $d"; Glyph of Conflagrate (56235): "Causes" it, not consumed (its tooltip): of the
+     * burn's whole damage over its duration.
+     */
+    private int conflagrate(const(SpellInfo)* spell, ulong targetGuid, int damage)
+    {
+        enum uint glyphOfConflagrate = 56_235;
+        auto target = me.map.unit(targetGuid);
+        if (auto burn = immolationOn(target))
+        {
+            static if (isWotlk)
+            {
+                size_t k;
+                while (k < 2 && burn.type(k) != AuraType.periodicDamage)
+                    ++k;
+                conflagrated = burn.period[k] > 0
+                    ? burn.amount[k] * cast(int) burn.stacks * (burn.maxDuration / burn.period[k]) : 0;
+                damage = conflagrated * spell.simpleValue(1) / 100;
+                if (me.state.auras.find(glyphOfConflagrate) !is null)
+                    return damage;
+            }
+            takeAuraFrom(target, burn);
+        }
+        return damage;
+    }
+
+    /// 3.3.5a's Conflagrate's aura: "causes an additional $s3% damage over $d" (of the burn it took, a tick at a time).
+    private void conflagrateValues(const(SpellInfo)* spell, ref int[3] values)
+    {
+        import dmangos.world.spells.casting : duration;
+
+        if (isWotlk && isConflagrate(spell) && spell.casting.amplitude[1] > 0)
+        {
+            const ticks = duration(*spell, env.clientData, me.state.level) / cast(int) spell.casting.amplitude[1];
+            values[1] = ticks > 0 ? conflagrated * spell.simpleValue(2) / 100 / ticks : 0;
+        }
+    }
+
     /**
      * This player's aura (`aura`, on a creature now dead) procs on its death: Drain Soul's Soul Siphon (18371), its
      * chance its spell's (none) and Improved Drain Soul's (`SPELLMOD_CHANCE_OF_SUCCESS`: 50%, 100%).

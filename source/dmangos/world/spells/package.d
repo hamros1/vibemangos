@@ -449,7 +449,7 @@ final class SpellData
                 SpellEffect.applyAreaAuraEnemy, SpellEffect.applyAreaAuraOwner:
             const type = spell.casting.applyAuraName[e];
             return type == AuraType.periodicDamage || type == AuraType.periodicHeal || type == AuraType.periodicLeech
-                || type == AuraType.schoolAbsorb;
+                || type == AuraType.schoolAbsorb || type == AuraType.periodicDummy; // (Explosive Shot's blasts)
         default:
             return false;
         }

@@ -498,6 +498,92 @@ mixin template TbcClassRules()
     }
 
     /**
+     * 3.3.5a: a tick of this player's periodic dummy on `holder` (`dmangos.world.spells.auras.ticksAsDummy`), as its
+     * tooltip says:
+     * $(UL
+     * $(LI Explosive Shot: "The charge will blast the target every second": its blast (53352) for the aura's amount
+     *   (its formula's, `$RAP*0.14+$m1` to `$M1`).)
+     * $(LI Frenzied Regeneration: "Converts up to 10 rage per second into health ... Each point of rage is converted
+     *   into ${$m2/10}.1% of max health": by its heal (22845).)
+     * $(LI Hysteria: "causes them to lose health equal to $s2% of their maximum health every second".)
+     * $(LI Chains of Ice: "The target regains $s2% of their movement each second": its slow less by that, to none.)
+     * $(LI Killing Spree: "attacking an enemy every .5 secs with both weapons until 5 assaults are made, and
+     *   increasing all damage done by $61851s3%": an enemy within 10 yards each tick, at random, struck by 57841
+     *   (its off hand's, 57842, follows); 61851 at the first.))
+     */
+    package(dmangos.world) void periodicDummyTick(Aura aura, size_t i, UnitRef holder)
+    {
+        import dmangos.world.combat.unit : Blow, dealDamage;
+        import dmangos.world.core.defines : Power;
+
+        enum uint explosiveShot = 53_301, explosiveBlast = 53_352, frenziedRegeneration = 22_842, frenziedHeal = 22_845,
+            hysteria = 49_016, chainsOfIce = 45_524, killingSpree = 51_690, spreeStrike = 57_841, spreeDamage = 61_851;
+        if (!holder || !holder.alive)
+            return;
+        switch (chainFirstRank(aura.spell.id))
+        {
+        case explosiveShot:
+            castCustom(explosiveBlast, holder.combatGuid, CustomValues.first(aura.amount[i]));
+            break;
+        case frenziedRegeneration:
+            const rage = cast(int) me.state.values.power(Power.rage); // (in tenths)
+            const taken = rage < 100 ? rage : 100;
+            if (taken <= 0)
+                return;
+            me.state.values.setPower(Power.rage, rage - taken);
+            const heal = me.state.values.maxHealth * (taken / 10.0f) * aura.spell.simpleValue(1) / 1000.0f;
+            castCustom(frenziedHeal, me.state.guid, CustomValues.first(cast(int) heal));
+            break;
+        case hysteria:
+            const lost = cast(uint)(holder.fields.maxHealth * cast(long) aura.spell.simpleValue(1) / 100);
+            if (lost)
+                dealDamage(holder, holder, lost, Blow.periodic());
+            break;
+        case chainsOfIce:
+            enum thawed = 0;
+            const before = aura.amount[0];
+            const after = before + aura.spell.simpleValue(1);
+            aura.amount[0] = after < thawed ? after : thawed;
+            if (aura.amount[0] != before)
+                refreshSpeedOf(holder);
+            break;
+        case killingSpree:
+            if (aura.maxDuration - aura.duration < aura.period[i]) // (its first: at once)
+                castCustom(spreeDamage, me.state.guid);
+            UnitRef[] near = me.map.playersNear(me.state.position, 10);
+            foreach (creature; me.map.creaturesNear(me.state.position, 10))
+                near ~= me.map.unitOf(creature);
+            UnitRef[] enemies;
+            foreach (other; near)
+                if (other && other.alive && hostileTo(other))
+                    enemies ~= other;
+            if (enemies.length)
+            {
+                import std.random : uniform;
+
+                castCustom(spreeStrike, enemies[uniform(0, enemies.length, me.map.random)].combatGuid);
+            }
+            break;
+        default:
+            break;
+        }
+    }
+
+    /// A unit's speeds anew, after a slow of it changed (Chains of Ice's thaw).
+    private void refreshSpeedOf(UnitRef unit)
+    {
+        import dmangos.world.creatures.motion : MotionWorld;
+
+        if (unit.kind == UnitKind.creature)
+        {
+            if (auto motion = cast(MotionWorld) me.map)
+                unit.creature.refreshAuraMovement(motion);
+        }
+        else if (unit.kind == UnitKind.player)
+            unit.session.moveOrders.refreshSpeeds();
+    }
+
+    /**
      * Pestilence: "Spreads existing Blood Plague and Frost Fever infections from your target to all other enemies
      * within $a3 yards" (3.3.5a Spell.dbc; its third effect's radius): each of the two this Death Knight has on
      * `target` cast anew on every other enemy there.

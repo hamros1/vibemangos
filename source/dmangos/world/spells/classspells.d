@@ -96,10 +96,28 @@ bool ofFamily(const(SpellInfo)* spell, SpellFamily family, ulong mask = 0) pure 
 import dmangos.clientversion : isTbc;
 
 /// `IsSealSpell`: a paladin's seal (every seal has one of these family flags, and no other paladin spell; 2.4.3's
-/// Seal of Blood has 0x40000000000: TBC-DB's `spell_group` 5).
+/// Seal of Blood has 0x40000000000: TBC-DB's `spell_group` 5). 3.3.5a's (Spell.dbc): Righteousness' and Justice's
+/// 0x8000000, Command's 0x2000000; Light's, Wisdom's, Vengeance's and Corruption's, Blood's and the Martyr's in the
+/// second word (0x2000000, 0x4000000, 0x800, 0x400), the last two shared with their damage over time (Holy Vengeance,
+/// Blood Corruption): not those.
 bool isSeal(const(SpellInfo)* spell) pure nothrow @nogc @safe
 {
-    return ofFamily(spell, SpellFamily.paladin, 0x000000000A000200 | (isTbc ? 0x40000000000 : 0));
+    static if (isWotlk)
+    {
+        import dmangos.world.spells.auras : AuraType;
+
+        const first = spell.casting.applyAuraName[0]; // (an aura: not their strikes, nor the damage over time)
+        return ofFamily(spell, SpellFamily.paladin, 0x0600_0C00_0A00_0000) && first != 0
+            && first != AuraType.periodicDamage;
+    }
+    else
+        return ofFamily(spell, SpellFamily.paladin, 0x000000000A000200 | (isTbc ? 0x40000000000 : 0));
+}
+
+/// Conflagrate: 2.4.3's family flag 0x200; 3.3.5a's second word's 0x800000 (Spell.dbc).
+bool isConflagrate(const(SpellInfo)* spell) pure nothrow @nogc @safe
+{
+    return ofFamily(spell, SpellFamily.warlock, isWotlk ? 0x0080_0000_0000_0000 : 0x200);
 }
 
 /**
@@ -608,9 +626,8 @@ final class ClassRules
                 return SpellCastResult.cantCastOnTapped;
         }
         // Conflagrate
-        if (ofFamily(spell, SpellFamily.warlock, 0x200) && spell.hasEffect(SpellEffect.schoolDamage))
-            if (familyAuraOn(target, SpellFamily.warlock, 0x4, AuraType.periodicDamage, me.state.guid) is null)
-                return SpellCastResult.targetAuraState;
+        if (isConflagrate(spell) && spell.hasEffect(SpellEffect.schoolDamage) && immolationOn(target) is null)
+            return SpellCastResult.targetAuraState;
         // Hammer of Wrath (its visual: CMaNGOS's way of telling it)
         enum uint hammerOfWrathVisual = 7250;
         if (spell.casting.spellVisual == hammerOfWrathVisual && spell.hasEffect(SpellEffect.schoolDamage))
@@ -766,14 +783,7 @@ final class ClassRules
                     && familyAuraOn(me.map.unit(targetGuid), SpellFamily.warlock, 0x4, AuraType.periodicDamage) !is null)
                 return damage + damage / 4;
         }
-        // Conflagrate
-        if (ofFamily(spell, SpellFamily.warlock, 0x200))
-        {
-            auto target = me.map.unit(targetGuid);
-            if (auto immolate = familyAuraOn(target, SpellFamily.warlock, 0x4, AuraType.periodicDamage, me.state.guid))
-                takeAuraFrom(target, immolate);
-        }
-        return damage;
+        return isConflagrate(spell) ? conflagrate(spell, targetGuid, damage) : damage; // (warlockrules)
     }
 
     /**
@@ -1447,6 +1457,15 @@ final class ClassRules
     package void auraValues(const(SpellInfo)* spell, ref int[3] values)
     {
         me.physicalClasses.auraValues(spell, values); // Pathfinding (dmangos.world.spells.physicalclasses)
+        // 3.3.5a's Anti-Magic Shell: "up to a maximum of $s2% of the Death Knight's health" (`percentshields`)
+        static if (isWotlk)
+        {
+            import dmangos.world.spells.percentshields : PercentShield, antiMagicShellCap, percentShieldOf;
+
+            if (percentShieldOf(spell) == PercentShield.antiMagicShell)
+                values[1] = antiMagicShellCap(me.state.values.maxHealth, values[1]);
+        }
+        conflagrateValues(spell, values); // (warlockrules)
         foreach (i; 0 .. 3)
         {
             const type = spell.casting.applyAuraName[i];

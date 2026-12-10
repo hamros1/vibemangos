@@ -19,7 +19,7 @@ import dmangos.world.character.runes : runeTalentProc;
 import dmangos.world.spells.aurahandlers : ProcFlag;
 import dmangos.world.data.clientdata : ProcOptions;
 import dmangos.world.spells : familyFlagsMeet, SpellInfo, SpellProcEvent;
-import dmangos.clientversion : isTbc;
+import dmangos.clientversion : isTbc, isWotlk;
 
 /// How a hit that may set off procs landed (`ProcFlagsEx`).
 enum ProcEx : uint
@@ -331,7 +331,15 @@ final class Procs
         {
             if (aura.has(AuraType.procTriggerDamage)) // Holy Shield's kind: on a block, `blockDamageProcs`
                 continue;
-            const rule = procRule(aura.spell, env.worldData.spells.procEvent(aura.spell.id), env.clientData.procOptions);
+            auto rule = procRule(aura.spell, env.worldData.spells.procEvent(aura.spell.id), env.clientData.procOptions);
+            static if (isWotlk)
+            {
+                import dmangos.world.spells.wotlkprocs : wotlkProcRule;
+
+                const runes = &me.state.runes;
+                if (!wotlkProcRule(aura.spell, flags, hit, rule, runes.leftMs[0] && runes.leftMs[1]))
+                    continue;
+            }
             const event = rule.event;
             const auraFlags = rule.flags;
             if (trapActivationProcs.canFind(aura.spell.id) && !(flags & procOnTrapActivation))

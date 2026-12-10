@@ -1613,6 +1613,15 @@ package(dmangos.world):
     private void dummyTick(Aura aura, size_t i)
     {
         import dmangos.world.core.defines : Stat;
+        import dmangos.world.spells.auras : ticksAsDummy;
+
+        if (ticksAsDummy(aura.spell)) // 3.3.5a's: its caster's doing (`ClassRules.periodicDummyTick`)
+        {
+            auto by = aura.caster == me.state.guid ? me : players.onlinePlayer(aura.caster);
+            if (by !is null && by.map is me.map && by.state !is null)
+                by.classRules.periodicDummyTick(aura, i, me.unit);
+            return;
+        }
 
         if (!(isTbc && !isWotlk) || aura.spell.id != 34_074)
             return;

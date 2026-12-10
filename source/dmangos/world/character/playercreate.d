@@ -606,6 +606,11 @@ final class CharacterBuilder : InventoryOwner
         return dualWield;
     }
 
+    @property bool titansGrip() const
+    {
+        return false;
+    }
+
     @property bool alive() const
     {
         return true;

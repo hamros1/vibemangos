@@ -34,6 +34,44 @@ The owner asked for all of these to be fixed (2026-12-10). Fixed so far:
   - Life Tap is now a 3.3.5a rule for all eight ranks: $m1 + Spirit×1.5 health into ($m1 + spell power×0.5)×mult
     mana, where mult is Improved Life Tap's.
   - The old Execute scripts are 2.4.3-only.
+- **C4/C5** (periodic effects):
+  - Aura 227 (Mind Flay) keeps its period.
+  - Spells with "start periodic at apply" (AttributesEx5 0x200: Penance, Explosive Shot, Killing Spree) tick at
+    once, haste included.
+  - Periodic dummies that now tick (`auras.ticksAsDummy`, `ClassRules.periodicDummyTick`):
+    - Explosive Shot: its blast for the formula's amount.
+    - Frenzied Regeneration: up to 10 rage a second into health.
+    - Hysteria: its health cost.
+    - Chains of Ice: its slow thaws.
+    - Killing Spree: a random enemy within 10 yards each tick, and its damage buff.
+  - Astral Shift, Mirror Image and Prey on the Weak are left for the talent batches.
+- **C6** (family flags):
+  - `isSeal` knows 3.3.5a's seals, not their damage over time or strikes.
+  - Conflagrate uses 3.3.5a's flag and takes Immolate or Shadowflame. It deals $s2% of the burn's whole damage at
+    once and $s3% over its duration. Glyph of Conflagrate leaves the burn in place.
+- **C7** (percent absorbs, `spells/percentshields.d`):
+  - Anti-Magic Shell: 75% of spell damage, up to 50% of health, with a fifth of what it took back as runic power.
+  - Anti-Magic Zone: 75%, up to 10,000.
+  - Will of the Necropolis: the whole hit's share below 35%.
+  - Ardent Defender: the part of the hit below 35%. A killing blow is taken whole and the paladin healed by
+    defense, once every 2 minutes.
+  - The runic power amount and the defense scaling are TrinityCore 3.3.5's facts; the tooltips give neither.
+- **C8** (procs, `spells/wotlkprocs.d`):
+  - Killing Machine: 1-5 procs a minute by rank.
+  - Lock and Load: $s1% on Freezing Trap, Freezing Arrow or Frost Trap, $s2% on Immolation Trap, Explosive Trap
+    or Black Arrow ticks, with a 22-second cooldown.
+  - Blade Barrier: only while both Blood Runes are on cooldown.
+  - Entrapment: Frost Trap only (its 3.3.5a tooltip).
+  - Immolation Trap's 3.3.5a effect (flag 0x20000 in its third word) and Freezing Trap now count as traps going off.
+- **C9** (effects):
+  - Enemy area auras (`spells/enemyareas.d`): Totem of Wrath's debuff and the bosses' auras of that kind, renewed
+    every second on enemies in range.
+  - Titan's Grip: two-handed axes, maces and swords in either hand. The 10% damage penalty comes with the talent
+    batch.
+  - Feral Charge - Cat: leaps behind its target.
+  - Call of the Elements, Ancestors and Spirits: cast the known totems on their four totem-bar buttons, paying the
+    mana for all of them first.
+- **C10**: the rows carry 2.4.3 ids. The behaviours behind them are C3's, fixed with it.
 
 ## Causes behind many findings
 
@@ -49,6 +87,7 @@ The owner asked for all of these to be fixed (2026-12-10). Fixed so far:
 | C8 | **The 3.3.5a proc table lacks Death Knight rows and most new talents.** These proc at the DBC's chance (often 100), with no rate per minute or cooldown. | Killing Machine, Blade Barrier, Lock and Load. | procs.d:218-224 |
 | C9 | **Effects listed as "3.3.5a's not done yet".** | `jumpDest` (Feral Charge – Cat), `titanGrip`, `castButton` (Call of the Elements), `applyAreaAuraEnemy` (Totem of Wrath's debuff). | effects.d:98-108 |
 | C10 | **Script names in `spell_script` with no script behind them.** | spell_corruption, spell_unstable_affliction, spell_soul_leech, spell_blizzard, spell_shatter_mage, spell_fire_ward_mage, spell_kill_command, spell_sentry_totem. | content/spells.d has six spell scripts |
+| C11 | **Damage over time with no `EffectBonusMultiplier`** (found while fixing: Corruption, Shadow Word: Pain, Immolate's burn are 0 in Spell.dbc; their tooltips give no spell power). 3.3.5a takes spell power only from that column. | These get no spell power at all. | spells/casting.d:409-415 |
 
 ## Aura numbers with no handler
 

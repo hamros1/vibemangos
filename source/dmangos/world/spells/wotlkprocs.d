@@ -1,0 +1,69 @@
+/**
+ * 3.3.5a's talents whose procs the world database's rows do not give (docs/wotlk-survey/
+ * class-spells-audit-2026-12-10.md, C8): what their tooltips say, beside Spell.dbc's flags and 100% chance.
+ * $(UL
+ * $(LI Killing Machine (51123 to 51130): "Your melee attacks have a chance to ... Effect occurs more often than Killing
+ *   Machine (Rank n)": a rate a minute, its rank's (one to five; the rate from the class's official notes, the
+ *   tooltip names none).)
+ * $(LI Lock and Load (56342 to 56344): "a $s1% chance when you trap a target with Freezing Trap, Freezing Arrow or
+ *   Frost Trap and a $s2% chance when you deal periodic damage with your Immolation Trap, Explosive Trap or Black
+ *   Arrow ... This effect has a $56342s3 sec cooldown".)
+ * $(LI Blade Barrier (49182, 49500, 49501, 55225, 55226): "Whenever your Blood Runes are on cooldown": both.)
+ * $(LI Entrapment (19184, 19387, 19388): "When your Frost Trap or Snake Trap are triggered": not the others.))
+ * Immolation Trap's effect has its family flag in the third word (0x20000), Explosive Trap's in the first (0x4).
+ */
+module dmangos.world.spells.wotlkprocs;
+
+import dmangos.world.spells : SpellInfo;
+import dmangos.world.spells.procs : ProcHit, ProcRule;
+
+/**
+ * Narrows `rule` of the aura of `spell` for `flags` and `hit`; false: it does not proc on this.
+ * `bloodRunesCooling`: both of the player's blood runes refreshing.
+ */
+bool wotlkProcRule(const(SpellInfo)* spell, uint flags, const ref ProcHit hit, ref ProcRule rule,
+    bool bloodRunesCooling) pure nothrow @nogc @safe
+{
+    import dmangos.clientversion : isWotlk;
+    import dmangos.world.spells.classspells : ofFamily, SpellFamily;
+    import dmangos.world.spells.physicalclasses : procOnTrapActivation;
+
+    if (!isWotlk)
+        return true;
+    switch (spell.id)
+    {
+    case 51_123: rule.ppm = 1; break;
+    case 51_127: rule.ppm = 2; break;
+    case 51_128: rule.ppm = 3; break;
+    case 51_129: rule.ppm = 4; break;
+    case 51_130: rule.ppm = 5; break;
+    case 56_342, 56_343, 56_344:
+        enum ulong freezing = 0x8 | 0x10; // Freezing Trap's and Freezing Arrow's effects, Frost Trap's aura
+        enum ulong burning = 0x4 | 0x0800_0000_0000_0000; // Explosive Trap's effect, Black Arrow
+        enum uint burning3 = 0x2_0000; // Immolation Trap's effect
+        if (hit.spell is null)
+            return false;
+        if (flags & procOnTrapActivation)
+        {
+            if (!ofFamily(hit.spell, SpellFamily.hunter, freezing))
+                return false;
+            rule.chance = spell.simpleValue(0);
+        }
+        else if (ofFamily(hit.spell, SpellFamily.hunter, burning)
+                || (ofFamily(hit.spell, SpellFamily.hunter) && (hit.spell.casting.spellFamilyFlags3 & burning3)))
+            rule.chance = spell.simpleValue(1);
+        else
+            return false;
+        enum uint cooldownMs = 22_000; // "$56342s3 sec": rank 1's third value (Spell.dbc; the other ranks have none)
+        rule.cooldown = cooldownMs;
+        break;
+    case 49_182, 49_500, 49_501, 55_225, 55_226:
+        return bloodRunesCooling;
+    case 19_184, 19_387, 19_388:
+        enum ulong frostTrap = 0x10;
+        return hit.spell !is null && ofFamily(hit.spell, SpellFamily.hunter, frostTrap);
+    default:
+        break;
+    }
+    return true;
+}

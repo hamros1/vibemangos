@@ -95,17 +95,17 @@ private enum SpellEffect[] notDoneByAny = [SpellEffect.portalTeleport, SpellEffe
     SpellEffect.bindSight, SpellEffect.threatAll, SpellEffect.enchantHeldItem,
     SpellEffect.summonPhantasm,
     SpellEffect.spiritHeal, SpellEffect.skill, SpellEffect.teleportGraveyard, SpellEffect.n122,
-    SpellEffect.applyAreaAuraFriend, SpellEffect.applyAreaAuraEnemy,
+    SpellEffect.applyAreaAuraFriend,
     // 2.4.3's not done yet
     SpellEffect.playSound, SpellEffect.playMusic, SpellEffect.unlearnSpecialization,
     SpellEffect.callPet, SpellEffect.clearQuest,
     SpellEffect.knockbackFromPosition, SpellEffect.pullTowardsDest, SpellEffect.n148,
     SpellEffect.chargeDest, SpellEffect.n150, SpellEffect.summonRafFriend, SpellEffect.createPet,
     // 3.3.5a's not done yet
-    SpellEffect.discoverTaxi, SpellEffect.titanGrip,
+    SpellEffect.discoverTaxi,
     SpellEffect.allowRenamePet, SpellEffect.forceCast2,
-    SpellEffect.n163, SpellEffect.removeAura, SpellEffect.jump, SpellEffect.jumpDest,
-    SpellEffect.untrainTalents, SpellEffect.forceDeselect, SpellEffect.castButton];
+    SpellEffect.n163, SpellEffect.removeAura, SpellEffect.jump,
+    SpellEffect.untrainTalents, SpellEffect.forceDeselect];
 
 /**
  * The hit roll of `caster`'s `spell` at `target` (`rollSpellHit`): only an enemy is rolled against, a friend (a heal,
@@ -187,10 +187,12 @@ private enum SpellEffect[] creaturesDo = [SpellEffect.none, SpellEffect.schoolDa
     SpellEffect.sanctuary, SpellEffect.summonObjectSlot1, SpellEffect.summonObjectSlot2, SpellEffect.summonObjectSlot3,
     SpellEffect.summonObjectSlot4, SpellEffect.inebriate, SpellEffect.sendTaxi, SpellEffect.summonDemon,
     // 3.3.5a's
-    SpellEffect.killCredit, SpellEffect.applyAreaAuraRaid, SpellEffect.createItem2, SpellEffect.applyAreaAuraOwner];
+    SpellEffect.killCredit, SpellEffect.applyAreaAuraRaid, SpellEffect.createItem2, SpellEffect.applyAreaAuraOwner]
+    ~ (isWotlk ? [SpellEffect.applyAreaAuraEnemy] : []);
 
 /// What a player's cast does not do yet, though a creature's does (a skill step comes with the learning of a spell).
-private enum SpellEffect[] notDoneByPlayers = [SpellEffect.skillStep];
+private enum SpellEffect[] notDoneByPlayers = [SpellEffect.skillStep]
+    ~ (isWotlk ? [SpellEffect.applyAreaAuraEnemy] : []);
 
 /// Whether a cast of `kind` does `effect` (the NPC sweep names what is not done by this).
 bool doneBy(UnitKind kind, const ref SpellInfo spell, size_t i) pure nothrow @nogc @safe
@@ -452,8 +454,8 @@ private void applyTbcEffect(ref Caster caster, const(SpellInfo)* spell, size_t i
             if (spell.miscValue[i] > 0)
                 who.quests.failQuest(cast(uint) spell.miscValue[i]);
         break;
-    default:
-        break;
+    default: // 3.3.5a's enemy area aura, Feral Charge - Cat's leap, Call of the Elements, Titan's Grip
+        return wotlkEffect(caster, spell, i, target, targets);
     }
 }
 
@@ -553,6 +555,34 @@ private auto schoolDamageHow(P)(P p, const(SpellInfo)* spell, size_t i, ulong ta
 
     return SpellDamage(true, SpellModOp.damage, bounce: SpellBounce(spell.casting.dmgMultiplier[i], bounce),
         factor: p !is null ? p.classRules.schoolDamageFactor(spell, target) : 1);
+}
+
+/// 3.3.5a's own effects (`applyTbcEffect`'s): a creature's enemy area aura (`dmangos.world.spells.enemyareas`),
+/// Feral Charge - Cat's leap, Call of the Elements, Titan's Grip.
+private void wotlkEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong target,
+    const ref SpellTargets targets)
+{
+    auto p = caster.character;
+    switch (spell.effect[i])
+    {
+    case SpellEffect.applyAreaAuraEnemy: // SPELL_EFFECT_APPLY_AREA_AURA_ENEMY: a creature's, on its enemies near
+        caster.ai.enemyAreas.hold(spell); // (`dmangos.world.spells.enemyareas`)
+        break;
+    case SpellEffect.jumpDest: // SPELL_EFFECT_JUMP_DEST: a player's leap behind its target (Feral Charge - Cat), as a charge
+        enum targetBehind = 65; // TARGET_DEST_TARGET_BACK
+        if (p !is null && spell.implicitTargetA[i] == targetBehind && targets.unit)
+            p.effects.chargeEffect(spell, targets.unit, Yes.behind);
+        break;
+    case SpellEffect.castButton: // SPELL_EFFECT_CAST_BUTTON: Call of the Elements (`EffectHandlers.castButtons`)
+        p.effects.castButtons(spell, i);
+        break;
+    case SpellEffect.titanGrip: // SPELL_EFFECT_TITAN_GRIP: Titan's Grip, as learned (`Inventory.gripsInOneHand`)
+        if (p !is null && target == caster.guid)
+            p.state.titanGrip = true;
+        break;
+    default:
+        break;
+    }
 }
 
 /**
@@ -656,12 +686,9 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
             ai.summonBySpell(spell, i, value, c.targets);
         break;
     case SpellEffect.persistentAreaAura: // SPELL_EFFECT_PERSISTENT_AREA_AURA: a spot that hurts who stands in it, made once a cast
-        if (!c.tryMarkEffectDone(i))
-            break;
-        if (p !is null)
-            p.spells.makePersistentArea(spell, i, c.targets, value);
-        else
-            ai.makePersistentArea(spell, i, c.targets, value);
+        if (c.tryMarkEffectDone(i))
+            p !is null ? p.spells.makePersistentArea(spell, i, c.targets, value)
+                : ai.makePersistentArea(spell, i, c.targets, value);
         break;
     case SpellEffect.transDoor: // SPELL_EFFECT_TRANS_DOOR: an object the spell puts down (a fishing bobber, a ritual's portal)
         if (p is null) // a creature's: the object by it
@@ -924,7 +951,8 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
             SpellEffect.energizePct, SpellEffect.questFail, SpellEffect.prospecting, SpellEffect.leapBack,
             SpellEffect.milling, SpellEffect.createRandomItem, SpellEffect.enchantItemPrismatic, SpellEffect.killCredit,
             SpellEffect.redirectThreat, SpellEffect.applyGlyph, SpellEffect.talentSpecCount,
-            SpellEffect.talentSpecSelect, SpellEffect.activateRune:
+            SpellEffect.talentSpecSelect, SpellEffect.activateRune, SpellEffect.applyAreaAuraEnemy, SpellEffect.jumpDest,
+            SpellEffect.castButton, SpellEffect.titanGrip:
         applyTbcEffect(caster, spell, i, target, value, c.targets);
         break;
     case SpellEffect.triggerSpellWithValue, SpellEffect.triggerSpell2: // 2.4.3: as `triggerSpell`

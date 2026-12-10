@@ -571,7 +571,7 @@ final class SpellEffects
      * (`SMSG_MONSTER_MOVE` of the player, which its own client follows too), and the player is where it ends.
      * At an enemy it starts attacking (CMaNGOS's `EffectCharge`, `MoveCharge`).
      */
-    package void chargeEffect(const(SpellInfo)* spell, ulong target)
+    package void chargeEffect(const(SpellInfo)* spell, ulong target, Flag!"behind" behind = No.behind)
     {
         import dmangos.vmap.math : Vector3;
         import dmangos.world.creatures.motion : nextSplineId;
@@ -583,7 +583,15 @@ final class SpellEffects
         if (!victim || target == me.state.guid || !me.state.alive)
             return;
         const from = me.state.position;
-        const end = chargeEnd(me.map, from, victim);
+        Position end = chargeEnd(me.map, from, victim);
+        if (behind) // 3.3.5a's Feral Charge - Cat: "Causes you to leap behind an enemy" (`TARGET_DEST_TARGET_BACK`)
+        {
+            import std.math : cos, sin, PI;
+
+            enum gap = 1.5f;
+            const at = victim.position, back = at.orientation + PI;
+            end = Position(at.x + gap * cos(back), at.y + gap * sin(back), at.z, at.orientation);
+        }
         if (end.distanceSq2d(from) >= 0.01f)
         {
             auto path = me.map.pathBetween(Vector3(from.x, from.y, from.z), Vector3(end.x, end.y, end.z));
@@ -601,6 +609,46 @@ final class SpellEffects
         else if (auto other = playerHere(target))
             if (canAttack(me.melee.relatingNow(), other.melee.relatingNow(), env.clientData))
                 me.melee.attackPlayer(other);
+    }
+
+    /**
+     * 3.3.5a's `SPELL_EFFECT_CAST_BUTTON` (Call of the Elements, of the Ancestors, of the Spirits): "Simultaneously
+     * places up to 4 totems specified in the Totem Bar": the totem spells on its action buttons (132 and its misc
+     * value on, as many as its second), each one known, cast at once; their mana is paid together first, and none
+     * is cast without enough of it.
+     */
+    package void castButtons(const(SpellInfo)* spell, size_t i)
+    {
+        import dmangos.world.core.defines : maxActionButtons, Power;
+        import dmangos.world.spells.casting : SpellTargets, TargetFlags;
+        import dmangos.world.spells.ids : SpellEffect;
+
+        enum firstTotemButton = 132;
+        enum ubyte spellButton = 0; // (`ACTION_BUTTON_SPELL`: the packed button's high byte)
+        const first = firstTotemButton + spell.miscValue[i], last = first + spell.casting.miscValueB[i];
+        const(SpellInfo)*[] totems;
+        int mana;
+        foreach (b; first .. (last < maxActionButtons ? last : maxActionButtons))
+        {
+            const packed = me.state.actionButtons[b];
+            const id = packed & 0xFF_FFFF;
+            if (!id || (packed >> 24) != spellButton || !me.state.hasSpell(id))
+                continue;
+            if (auto totem = env.worldData.spells.spell(id))
+                foreach (j; 0 .. 3)
+                    if (totem.effect[j] >= SpellEffect.summonTotemSlot1 && totem.effect[j] <= SpellEffect.summonTotemSlot4)
+                    {
+                        totems ~= totem;
+                        mana += me.spells.costOf(*totem);
+                        break;
+                    }
+        }
+        const have = cast(int) me.state.values.power(Power.mana);
+        if (!totems.length || mana > have)
+            return;
+        me.state.values.setPower(Power.mana, have - mana);
+        foreach (totem; totems) // (as `ClassRules.castCustom` does)
+            me.spells.castSpell(totem, SpellTargets(TargetFlags.unit, me.state.guid), Yes.triggered, 0);
     }
 
     /// The server moved the player to `at` on its map (a charge): there for the map, and for its movement check.

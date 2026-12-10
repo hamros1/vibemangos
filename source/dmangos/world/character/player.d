@@ -255,6 +255,7 @@ final class PlayerState : InventoryOwner
     uint phaseMask = 1;                  /// 3.3.5a: the phases it is in, one bit each, from its phase auras (1: none)
     /// Whether the player can dual wield: a spell with `SPELL_EFFECT_DUAL_WIELD` is known.
     bool dualWield;
+    bool titanGrip; /// 3.3.5a's Titan's Grip: two-handed axes, maces and swords in one hand
     /// The area within `data.zone`; the zone itself where there is no map data.
     uint area;
     /// Uncredited health regeneration, in milliseconds times the health-per-five-seconds rate.
@@ -365,6 +366,11 @@ final class PlayerState : InventoryOwner
     @property bool dualWields() const
     {
         return dualWield;
+    }
+
+    @property bool titansGrip() const
+    {
+        return titanGrip;
     }
 
     /// Alive (not a corpse, not a ghost) with health: what `fighter.alive` says, without building a `Fighter`.
@@ -1465,7 +1471,7 @@ final class PlayerState : InventoryOwner
         const before = proficiency;
         spells = null;
         proficiency = [0, 0];
-        dualWield = false;
+        dualWield = titanGrip = false;
         setSpells(abilities, world, client);
         return proficiency != before;
     }
@@ -2160,6 +2166,8 @@ private:
             }
             if (info.hasEffect(SpellEffect.dualWield)) // the dual wield effect
                 dualWield = true;
+            if (info.hasEffect(SpellEffect.titanGrip)) // 3.3.5a's Titan's Grip
+                titanGrip = true;
         }
 
         // Free talent points: those the level earned less those spent.

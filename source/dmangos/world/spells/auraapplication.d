@@ -437,7 +437,11 @@ private Aura hastened(P)(Aura aura, P p, const(SpellInfo)* spell)
     if (haste != 1)
         foreach (j; 0 .. 3)
             if (aura.period[j] > 0)
-                aura.period[j] = aura.periodTimer[j] = cast(int)(aura.period[j] * haste);
+            {
+                const atOnce = aura.periodTimer[j] == 0; // (its first tick at once: `enableAuraEffect`)
+                aura.period[j] = cast(int)(aura.period[j] * haste);
+                aura.periodTimer[j] = atOnce ? 0 : aura.period[j];
+            }
     return aura;
 }
 
@@ -582,6 +586,10 @@ void periodicTick(ref Caster caster, UnitRef victim, Aura aura, size_t i)
         break;
     case AuraType.periodicTriggerSpellWithValue: // 3.3.5a's Mind Flay: its tick a spell of the aura's value
         triggerWithValue(caster, victim, aura, i, amount);
+        break;
+    case AuraType.periodicDummy: // 3.3.5a's ticking dummies (`auras.ticksAsDummy`)
+        if (auto p = caster.character)
+            p.classRules.periodicDummyTick(aura, i, victim);
         break;
     default:
         break;

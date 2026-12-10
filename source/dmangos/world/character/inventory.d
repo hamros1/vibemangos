@@ -34,6 +34,7 @@ import dmangos.world.objects : HighGuid, makeGuid, UpdateData, UpdateValues;
 import dmangos.world.objects.updatefields;
 import dmangos.world.data.worlddata : ItemTemplate, WorldData;
 import dmangos.clientversion : isTbc, isWotlk;
+public import dmangos.world.character.itempos;
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -188,66 +189,6 @@ enum SellResult : ubyte
     youDontOwnThatItem = 4,
     none = 5,
     onlyEmptyBag = 6,
-}
-
-// ---------------------------------------------------------------------------
-// Positions
-// ---------------------------------------------------------------------------
-
-/// A position from a bag and a slot.
-ushort itemPos(ubyte bag, ubyte slot) pure nothrow @nogc @safe
-{
-    return cast(ushort)(bag << 8 | slot);
-}
-
-/// The backpack, the equipped bags, the keyring, or "anywhere carried".
-bool isInventoryPos(ubyte bag, ubyte slot) pure nothrow @nogc @safe
-{
-    if (bag == inventorySlotBag0)
-        return slot == nullSlot || (slot >= inventorySlotItemStart && slot < inventorySlotItemEnd)
-            || (slot >= keyringSlotStart && slot < carriedSlotEnd);
-    return bag >= inventorySlotBagStart && bag < inventorySlotBagEnd;
-}
-
-/// ditto
-bool isInventoryPos(ushort pos) pure nothrow @nogc @safe
-{
-    return isInventoryPos(pos >> 8, pos & 0xFF);
-}
-
-/// Worn, or an equipped bag's slot.
-bool isEquipmentPos(ubyte bag, ubyte slot) pure nothrow @nogc @safe
-{
-    return bag == inventorySlotBag0 && (slot < equipmentSlotEnd
-        || (slot >= inventorySlotBagStart && slot < inventorySlotBagEnd));
-}
-
-/// ditto
-bool isEquipmentPos(ushort pos) pure nothrow @nogc @safe
-{
-    return isEquipmentPos(pos >> 8, pos & 0xFF);
-}
-
-/// The bank's slots, its bag slots, or a bank bag.
-bool isBankPos(ubyte bag, ubyte slot) pure nothrow @nogc @safe
-{
-    if (bag == inventorySlotBag0)
-        return (slot >= bankSlotItemStart && slot < bankSlotItemEnd) || (slot >= bankBagSlotStart && slot < bankBagSlotEnd);
-    return bag >= bankBagSlotStart && bag < bankBagSlotEnd;
-}
-
-/// ditto
-bool isBankPos(ushort pos) pure nothrow @nogc @safe
-{
-    return isBankPos(pos >> 8, pos & 0xFF);
-}
-
-/// A slot that holds a bag, carried or in the bank.
-bool isBagPos(ushort pos) pure nothrow @nogc @safe
-{
-    const bag = pos >> 8, slot = pos & 0xFF;
-    return bag == inventorySlotBag0 && ((slot >= inventorySlotBagStart && slot < inventorySlotBagEnd)
-        || (slot >= bankBagSlotStart && slot < bankBagSlotEnd));
 }
 
 /**
@@ -766,6 +707,9 @@ interface InventoryOwner
     ubyte reputationRank(uint faction) const;
     /// Whether the character can wield a weapon in each hand.
     @property bool dualWields() const;
+    /// 3.3.5a's Titan's Grip (`SPELL_EFFECT_TITAN_GRIP`): "Allows you to equip two-handed axes, maces and swords in
+    /// one hand" (`gripsInOneHand`).
+    @property bool titansGrip() const;
     ///
     @property bool alive() const;
     ///
@@ -937,11 +881,13 @@ final class Inventory
         return false;
     }
 
-    /// Whether a two-handed weapon is in the main hand.
+    /// Whether a two-handed weapon is in the main hand, one that leaves the off hand closed (not one held in one
+    /// hand by Titan's Grip).
     bool twoHandUsed() const
     {
         const main = slots[equipmentSlotMainhand];
-        return main !is null && main.proto.inventoryType == InventoryType.twoHandWeapon;
+        return main !is null && main.proto.inventoryType == InventoryType.twoHandWeapon
+            && !(owner.titansGrip && gripsInOneHand(main.proto));
     }
 
     /// Bank bag slots bought.
@@ -1144,7 +1090,7 @@ final class Inventory
         case cloak: viable[0] = equipmentSlotBack; break;
         case weapon, twoHandWeapon:
             viable[0] = equipmentSlotMainhand;
-            if (owner.dualWields)
+            if (owner.dualWields && (proto.inventoryType == weapon || (owner.titansGrip && gripsInOneHand(proto))))
                 viable[1] = equipmentSlotOffhand;
             break;
         case shield, weaponOffhand, holdable: viable[0] = equipmentSlotOffhand; break;
@@ -1189,8 +1135,8 @@ final class Inventory
             if (candidate == nullSlot || slots[candidate] !is null)
                 continue;
             // Not free: a one-hander into the off hand while wielding a two-hander, or a two-hander there.
-            if (candidate == equipmentSlotOffhand
-                && (twoHandUsed() || proto.inventoryType == InventoryType.twoHandWeapon))
+            if (candidate == equipmentSlotOffhand && (twoHandUsed()
+                    || (proto.inventoryType == InventoryType.twoHandWeapon && !(owner.titansGrip && gripsInOneHand(proto)))))
                 continue;
             return candidate;
         }
@@ -1581,16 +1527,19 @@ final class Inventory
                 if (!owner.dualWields)
                     return InventoryResult.cantDualWield;
             }
-            else if (type == InventoryType.twoHandWeapon)
+            else if (type == InventoryType.twoHandWeapon && !(owner.dualWields && owner.titansGrip
+                    && gripsInOneHand(proto)))
                 return InventoryResult.cantDualWield;
             if (twoHandUsed())
                 return InventoryResult.cantEquipWithTwoHanded;
         }
-        if (type == InventoryType.twoHandWeapon)
+        // (one Titan's Grip holds in one hand: as a one-hander, a shield or what is held beside it)
+        const gripped = owner.titansGrip && gripsInOneHand(proto);
+        if (type == InventoryType.twoHandWeapon && !(gripped && eslot == equipmentSlotOffhand))
         {
             if (eslot != equipmentSlotMainhand)
                 return InventoryResult.itemCantBeEquipped;
-            if (const offhand = slots[equipmentSlotOffhand])
+            if (const offhand = gripped ? null : slots[equipmentSlotOffhand])
             {
                 ItemPosCount[] offDest;
                 ubyte bagSlot;
@@ -2563,6 +2512,7 @@ version (unittest)
         bool hasSpell(uint spell) const { return false; }
         ubyte reputationRank(uint faction) const { return faction == 59 ? 5 : 3; } // honored with Thorium Brotherhood
         @property bool dualWields() const { return dualWield; }
+        @property bool titansGrip() const { return false; }
         @property bool alive() const { return true; }
         @property bool inCombat() const { return false; }
     }

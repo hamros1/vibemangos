@@ -7,7 +7,7 @@ extractor/assembler.d assembleVmaps 135
 extractor/maps.d convertAdt 224
 loadgen/main.d drive 128
 vmap/bih.d subdivide 149
-world/character/inventory.d (module) 2769
+world/character/inventory.d (module) 2719
 world/character/inventory.d canStore 128
 world/character/loothandlers.d rewardCreatureExperience 132
 world/character/playercreate.d addSpell 161
@@ -16,7 +16,7 @@ world/cluster/regionrecovery.d regionsChanged 122
 world/core/context.d (module) 3138
 world/core/context.d makeMap 148
 world/core/map.d (module) 3628
-world/creatures/casting.d (module) 3448
+world/creatures/casting.d (module) 3446
 world/creatures/casting.d prepareCast 140
 world/creatures/casting.d targetsFor 187
 world/creatures/dbscripts.d (module) 3501
@@ -33,7 +33,7 @@ world/social/groupservice.d run 140
 world/spells/auraapplication.d applyAura 123
 world/spells/aurahandlers.d auraEffects 191
 world/spells/checks.d checkCast 127
-world/spells/effects.d applyEffect 571
+world/spells/effects.d applyEffect 569
 world/spells/remotespells.d applyAreaDamage 296
 world/spells/remotespells.d creatureSwingArrived 136
 world/spells/spellhandlers.d (module) 3766

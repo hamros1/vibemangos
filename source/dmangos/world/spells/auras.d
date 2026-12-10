@@ -1194,6 +1194,17 @@ AuraType tickKind(const Aura aura, size_t i)
     return type;
 }
 
+/// 3.3.5a's periodic dummies the server ticks (`ClassRules.periodicDummyTick`): Explosive Shot's blasts, Frenzied
+/// Regeneration's rage to health, Hysteria's health lost, Chains of Ice's thaw, Killing Spree's assaults.
+bool ticksAsDummy(const(SpellInfo)* spell) pure nothrow @nogc @safe
+{
+    static immutable uint[] ticking = [53_301, 60_051, 60_052, 60_053, 22_842, 49_016, 45_524, 51_690];
+    foreach (id; ticking)
+        if (isWotlk && spell.id == id)
+            return true;
+    return false;
+}
+
 /// Initialize an effect included in this aura before it is applied.
 package(dmangos.world) void enableAuraEffect(Aura aura, size_t i, int value)
 {
@@ -1207,11 +1218,12 @@ package(dmangos.world) void enableAuraEffect(Aura aura, size_t i, int value)
         break;
     case AuraType.periodicDamage, AuraType.periodicHeal, AuraType.obsModHealth, AuraType.obsModMana,
             AuraType.periodicEnergize, AuraType.periodicTriggerSpell, AuraType.periodicLeech,
-            AuraType.periodicManaLeech, AuraType.periodicHealthFunnel:
+            AuraType.periodicManaLeech, AuraType.periodicHealthFunnel, AuraType.periodicTriggerSpellWithValue:
         break;
-    case AuraType.periodicDummy: // just those whose tick is written: 2.4.3's Aspect of the Viper, 3.3.5a's Death and Decay
+    case AuraType.periodicDummy: // just those whose tick is written: 2.4.3's Aspect of the Viper, 3.3.5a's Death and
+        // Decay and `ticksAsDummy`'s
         if (!(isTbc && !isWotlk && aura.spell.id == 34_074)
-                && tickKind(aura, i) != AuraType.periodicDamage)
+                && tickKind(aura, i) != AuraType.periodicDamage && !ticksAsDummy(aura.spell))
             period = 0;
         break;
     default:
@@ -1219,6 +1231,10 @@ package(dmangos.world) void enableAuraEffect(Aura aura, size_t i, int value)
         break;
     }
     aura.period[i] = aura.periodTimer[i] = period;
+    // 3.3.5a's "start periodic at apply" (`SPELL_ATTR_EX5_START_PERIODIC_AT_APPLY`, 0x200): the first tick at once
+    // (Penance's three bolts, Explosive Shot's first blast, Killing Spree's first assault)
+    if (isWotlk && period > 0 && (aura.spell.casting.attributesEx5 & 0x200))
+        aura.periodTimer[i] = 0;
 }
 
 unittest

@@ -142,8 +142,12 @@ final class PhysicalClasses
         import dmangos.world.spells.classspells : ofFamily;
         import dmangos.world.spells.procs : ProcEx, ProcHit;
 
-        enum ulong entrapping = 0x4 | 0x10; // Immolation and Explosive Trap's effects, Frost Trap's
-        if (!ofFamily(spell, SpellFamily.hunter, entrapping) || me.state.classId != PlayerClass.hunter)
+        // Immolation and Explosive Trap's effects, Frost Trap's; 3.3.5a's also Freezing Trap's and Freezing Arrow's (Lock
+        // and Load: `dmangos.world.spells.wotlkprocs`), its Immolation Trap's in the third word
+        enum ulong entrapping = 0x4 | 0x10 | (isWotlk ? 0x8 : 0);
+        enum uint entrapping3 = isWotlk ? 0x2_0000 : 0;
+        if (me.state.classId != PlayerClass.hunter || !ofFamily(spell, SpellFamily.hunter)
+                || !((spell.casting.spellFamilyFlags & entrapping) || (spell.casting.spellFamilyFlags3 & entrapping3)))
             return;
         foreach (target; landed)
             if (target != me.state.guid)
