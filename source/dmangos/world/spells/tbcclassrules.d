@@ -436,6 +436,93 @@ mixin template TbcClassRules()
         return 1;
     }
 
+    // Raise Dead's corpse dust (its tooltip: "you must supply Corpse Dust"), its ghouls (46585 a guardian; 52150 a pet,
+    // under Master of Ghouls 52143: "the Ghoul summoned by your Raise Dead spell is considered a pet").
+    private enum uint corpseDust = 37_201, guardianGhoul = 46_585, petGhoul = 52_150, masterOfGhouls = 52_143;
+
+    /**
+     * Where Raise Dead's ghoul rises (its script effect's radius about the Death Knight): "a humanoid corpse that
+     * yields experience or honor" (its tooltip): a dead humanoid creature not gray to it, or a dead enemy player;
+     * NaN if none.
+     */
+    private Position raiseDeadCorpse(const(SpellInfo)* spell)
+    {
+        import dmangos.world.character.experience : isGray;
+        import dmangos.world.spells.casting : radius;
+
+        enum uint humanoid = 7;
+        const reach = radius(*spell, 1, env.clientData), at = me.state.position;
+        foreach (creature; me.map.creaturesNear(at, reach))
+            if (!creature.alive && me.map.unitOf(creature).fighter.creatureType == humanoid
+                    && !isGray(me.state.level, creature.values.level))
+                return creature.position;
+        foreach (other; me.map.playersNear(at, reach))
+            if (other && !other.alive && other.combatGuid != me.state.guid && hostileTo(other))
+                return other.position;
+        return Position(float.nan);
+    }
+
+    /// Raise Dead may be cast: not Raise Dead, or a corpse near, or Corpse Dust in the bags (its tooltip).
+    private bool raiseDeadReady(const(SpellInfo)* spell)
+    {
+        import std.math : isNaN;
+
+        enum uint raiseDead = 46_584;
+        return spell.id != raiseDead || !raiseDeadCorpse(spell).x.isNaN || me.state.inventory.count(corpseDust) > 0;
+    }
+
+    /// Raise Dead's ghoul: at a corpse, or else for a Corpse Dust where the Death Knight stands.
+    private bool raiseGhoul(const(SpellInfo)* spell)
+    {
+        import std.math : isNaN;
+        import dmangos.world.spells.casting : SpellTargets, TargetFlags;
+
+        auto at = raiseDeadCorpse(spell);
+        if (at.x.isNaN)
+        {
+            if (me.state.inventory.destroyCount(corpseDust, 1) == 0)
+                return true;
+            at = me.state.position;
+        }
+        SpellTargets targets;
+        targets.mask = TargetFlags.destLocation;
+        targets.dest = [at.x, at.y, at.z];
+        const ghoul = env.worldData.spells.spell(me.state.auras.find(masterOfGhouls) !is null ? petGhoul : guardianGhoul);
+        if (ghoul !is null)
+            castCustom(ghoul, targets, CustomValues.init);
+        return true;
+    }
+
+    /**
+     * Pestilence: "Spreads existing Blood Plague and Frost Fever infections from your target to all other enemies
+     * within $a3 yards" (3.3.5a Spell.dbc; its third effect's radius): each of the two this Death Knight has on
+     * `target` cast anew on every other enemy there.
+     */
+    private bool pestilence(const(SpellInfo)* spell, UnitRef target)
+    {
+        import dmangos.world.spells.casting : radius;
+
+        enum uint bloodPlague = 55_078, frostFever = 55_095;
+        auto auras = aurasOf(target);
+        if (auras is null)
+            return true;
+        uint[] spread;
+        foreach (aura; auras.list)
+            if (aura.caster == me.state.guid && (aura.spell.id == bloodPlague || aura.spell.id == frostFever))
+                spread ~= aura.spell.id;
+        const reach = radius(*spell, 2, env.clientData);
+        if (spread.length == 0 || reach <= 0)
+            return true;
+        UnitRef[] others = me.map.playersNear(target.position, reach);
+        foreach (creature; me.map.creaturesNear(target.position, reach))
+            others ~= me.map.unitOf(creature);
+        foreach (other; others)
+            if (other && other.alive && other.combatGuid != target.combatGuid && hostileTo(other))
+                foreach (disease; spread)
+                    castCustom(disease, other.combatGuid);
+        return true;
+    }
+
     // 3.3.5a's Death Knight strikes that count its diseases (their family flags: the second word's above the first's).
     private enum ulong deathStrikeFlag = 0x10, bloodStrikeFlag = 0x40_0000, heartStrikeFlag = 0x100_0000,
         obliterateFlag = 0x2_0000_0000_0000, scourgeStrikeFlag = 0x800_0000_0000_0000;

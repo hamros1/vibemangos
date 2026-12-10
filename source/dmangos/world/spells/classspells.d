@@ -617,6 +617,8 @@ final class ClassRules
             if (health[0] > health[1] / 5)
                 return SpellCastResult.badTargets;
         }
+        if (isWotlk && !raiseDeadReady(spell)) // Raise Dead: a corpse near, or Corpse Dust
+            return SpellCastResult.reagents;
         // Swiftmend (`spell_swiftmend`)
         enum uint swiftmend = 18562;
         if (spell.id == swiftmend && familyAuraOn(target, SpellFamily.druid, 0x50, AuraType.periodicHeal) is null)
@@ -987,6 +989,14 @@ final class ClassRules
         enum ulong deathCoilFlag = 0x2000;
         enum uint deathCoilDamage = 47632, deathCoilHeal = 47633, deathGrip = 49576, deathGripJump = 49575,
             lichborne = 49039, creatureTypeUndead = 6;
+        enum uint raiseDead = 46_584, hungeringCold = 49_203, hungeringColdIce = 51_209;
+        if (spell.id == raiseDead)
+            return i != 1 || raiseGhoul(spell); // (its dummy names the pet ghoul: the script effect does it all)
+        if (spell.id == hungeringCold) // its dummy: the ice about the Death Knight
+        {
+            castCustom(hungeringColdIce, me.state.guid);
+            return true;
+        }
         if (!target || spell.effect[i] != SpellEffect.dummy)
             return false;
         enum ulong pestilenceFlag = 0x1_0000_0000_0000;
@@ -1021,36 +1031,6 @@ final class ClassRules
             if (target.fighter.creatureType == creatureTypeUndead || (auras !is null && auras.find(lichborne) !is null))
                 castCustom(deathCoilHeal, target.combatGuid, CustomValues([value * 3 / 2, 0, 0], 0b1));
         }
-        return true;
-    }
-
-    /**
-     * Pestilence: "Spreads existing Blood Plague and Frost Fever infections from your target to all other enemies
-     * within $a3 yards" (3.3.5a Spell.dbc; its third effect's radius): each of the two this Death Knight has on
-     * `target` cast anew on every other enemy there.
-     */
-    private bool pestilence(const(SpellInfo)* spell, UnitRef target)
-    {
-        import dmangos.world.spells.casting : radius;
-
-        enum uint bloodPlague = 55_078, frostFever = 55_095;
-        auto auras = aurasOf(target);
-        if (auras is null)
-            return true;
-        uint[] spread;
-        foreach (aura; auras.list)
-            if (aura.caster == me.state.guid && (aura.spell.id == bloodPlague || aura.spell.id == frostFever))
-                spread ~= aura.spell.id;
-        const reach = radius(*spell, 2, env.clientData);
-        if (spread.length == 0 || reach <= 0)
-            return true;
-        UnitRef[] others = me.map.playersNear(target.position, reach);
-        foreach (creature; me.map.creaturesNear(target.position, reach))
-            others ~= me.map.unitOf(creature);
-        foreach (other; others)
-            if (other && other.alive && other.combatGuid != target.combatGuid && hostileTo(other))
-                foreach (disease; spread)
-                    castCustom(disease, other.combatGuid);
         return true;
     }
 
