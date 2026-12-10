@@ -35,7 +35,9 @@ module dmangos.world.events.wintergrasp;
 
 import std.typecons : Flag;
 
-import dmangos.world.events.worldpvp : Holder, holderOf, PvpTeam, TowerState;
+import dmangos.clientversion : isWotlk;
+
+import dmangos.world.events.worldpvp : CaptureRules, Holder, holderOf, PvpTeam, TowerInfo, TowerState;
 
 /// The zone, and its map (Northrend).
 enum uint zoneWintergrasp = 4197, mapNorthrend = 571;
@@ -49,6 +51,12 @@ enum long battleSeconds = 30 * 60, peaceSeconds = 150 * 60, queueLead = 15 * 60,
 enum uint wintergraspSaveId = 4;
 /// The spells at the end of a battle: for those who fought on the winning side, and the losing.
 enum uint spellWintergraspVictory = 56902, spellWintergraspDefeat = 58494;
+/// "Victory in Wintergrasp" (the Alliance's, the Horde's: "Win a Wintergrasp battleground match ... You must have
+/// participated in the battle"), credited to the winners in it as an event (`quest` special flag 2).
+immutable uint[2] victoryQuests = [13_181, 13_183];
+/// What a promotion tells the player (`broadcast_text`): "You have reached Rank 1: Corporal", "Rank 2: First
+/// Lieutenant".
+enum uint textCorporal = 30_650, textFirstLieutenant = 30_651;
 
 /// The ranks of those in the battle (3.3.5a Spell.dbc): a Recruit on joining it; "Defeating 5 combatants ...
 /// promoted you to the rank of Corporal", "Defeating 10 combatants ... First Lieutenant". Each kill a stack.
@@ -580,6 +588,25 @@ unittest
     banners[2].holder = Holder.none;
     assert(wg.followWorkshopBanners(banners, No.anew) && wg.workshopHolder(2) == Holder.none);
     assert(!wg.followWorkshopBanners(banners, No.anew));
+}
+
+// --- the workshops' banners: world PvP's towers ---
+
+/// 3.3.5a: Wintergrasp's four workshops in the field, each its banner a capture point (190475 Sunken Ring's, 190487
+/// Broken Temple's, 194959 Eastspark's, 194962 Westspark's: an 80-yard radius, 60 to 120 s, superiority to 3 or 5,
+/// an 80% band, one bar, its capture events data 8 and 9). Taken only in battle; what the map shows of them is
+/// Wintergrasp's (`WintergraspState.buildingStates`), and a side's workshops set its vehicles.
+enum TowerInfo[] wintergraspWorkshopBanners = isWotlk ? [
+    wintergraspBanner("Eastspark Workshop", 194_959, 4398.08f, 2356.5f, 376.19f, 3, [21_565, 21_563]),
+    wintergraspBanner("Westspark Workshop", 194_962, 4390.78f, 3304.09f, 372.429f, 5, [21_562, 21_560]),
+    wintergraspBanner("Sunken Ring Workshop", 190_475, 4949.34f, 2432.59f, 320.177f, 3, [19_610, 19_609]),
+    wintergraspBanner("Broken Temple Workshop", 190_487, 4948.52f, 3342.34f, 376.875f, 5, [19_612, 19_611]),
+] : [];
+
+private TowerInfo wintergraspBanner(string name, uint point, float x, float y, float z, uint most, uint[2] events)
+{
+    return TowerInfo(name, point, x, y, z, [0, 0, 0, 0, 0, 0, 0], 0, events, [0, 0], zoneWintergrasp, mapNorthrend,
+        CaptureRules(80, 1, most, 60, 120, 80), [3501, 3502, 3508], [0, 0, 0], 0, [0, 0, 0], 0, [0, 0, 0]);
 }
 
 // --- what world PvP's service is told and asked of it, and how it keeps it ---

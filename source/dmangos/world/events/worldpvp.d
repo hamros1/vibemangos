@@ -41,6 +41,7 @@ import dmangos.protocol.worldstate : updateWorldState;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.data.clientdata : WorldSafeLocsEntry;
 import dmangos.world.spells.auraapplication : applyAura;
+import dmangos.world.events.outlandtowers;
 import dmangos.world.events.wintergrasp;
 
 /// A side, as an index.
@@ -153,70 +154,6 @@ immutable TowerInfo[towerCount] towers = [
     TowerInfo("Plaguewood Tower", 182_098, 2962.71f, -3042.31f, 154.789f, [2353, 2366, 2367, 2368, 2369, 2370, 2371],
         17_698, [10_701, 10_700], [13_629, 13_634]),
 ] ~ hellfireTowers ~ zangarmarshBeacons ~ spiritTowers ~ wintergraspWorkshopBanners;
-
-/// Hellfire Peninsula (2.4.3, map 530): The Overlook, the Stadium and Broken Hill. Their capture points (182174,
-/// 182173, 182175: the same rules but 240 and 600 seconds), their map states (`AreaPOI.dbc`: neutral, the Alliance's,
-/// the Horde's; the progressing and contested looks show the holder's), "Hellfire Fortifications"' credit (quests
-/// 10106, 10110), their capture events (data 8 and 9), their texts (`broadcast_text`), their banners ("Tower Banners,
-/// N/W/S") and their looks (`GameObjectArtKit.dbc`: `Hellfire_PVPFlags_{North,West,South}FortFlags{N,A,H}`).
-enum TowerInfo[] hellfireTowers = isTbc ? [
-    TowerInfo("The Overlook", 182_174, -184.889f, 3476.93f, 38.205f, [2482, 2480, 2481, 2480, 2481, 2480, 2481],
-        19_028, [11_396, 11_395], [14_841, 14_842], zoneHellfirePeninsula, 530, hellfireRules, hellfireBar, [0, 0, 0],
-        182_525, [63, 62, 61], 100),
-    TowerInfo("The Stadium", 182_173, -290.016f, 3702.42f, 56.6729f, [2472, 2471, 2470, 2471, 2470, 2471, 2470],
-        19_029, [11_388, 11_387], [14_843, 14_844], zoneHellfirePeninsula, 530, hellfireRules, hellfireBar, [0, 0, 0],
-        183_515, [69, 67, 68], 100),
-    TowerInfo("Broken Hill", 182_175, -471.462f, 3451.09f, 34.6432f, [2485, 2483, 2484, 2483, 2484, 2483, 2484],
-        19_032, [11_404, 11_403], [14_845, 14_846], zoneHellfirePeninsula, 530, hellfireRules, hellfireBar, [0, 0, 0],
-        183_514, [66, 65, 64], 100),
-] : [];
-
-/// Zangarmarsh (2.4.3): the East and the West Beacon. Their capture points (182522, 182523: a 60-yard radius, 300 to
-/// 600 s, an 80% neutral band, each its own bar), their map states (`AreaPOI.dbc`) and the frame's (`WorldStateUI.dbc`
-/// 153 to 158, by holder), their capture events (data 8 and 9); no quest credit, no text, no other banners.
-enum TowerInfo[] zangarmarshBeacons = isTbc ? [
-    TowerInfo("East Beacon", 182_522, 336.466f, 7340.26f, 41.4984f, [2646, 2644, 2645, 2644, 2645, 2644, 2645], 0,
-        [11_805, 11_804], [0, 0], zoneZangarmarsh, 530, beaconRules, [2527, 2528, 2529], [2560, 2558, 2559], 0,
-        [0, 0, 0], 0, [0, 0, 0]),
-    TowerInfo("West Beacon", 182_523, 303.243f, 6841.36f, 40.1245f, [2652, 2650, 2651, 2650, 2651, 2650, 2651], 0,
-        [11_807, 11_806], [0, 0], zoneZangarmarsh, 530, beaconRules, [2533, 2534, 2535], [2557, 2555, 2556], 0,
-        [0, 0, 0], 0, [0, 0, 0]),
-] : [];
-
-/// Terokkar Forest (2.4.3): the Bone Wastes' five spirit towers. Their capture points (183104, 183411 .. 183414: a
-/// 75-yard radius, superiority counted to 10, 60 to 120 s, an 80% neutral band, one bar), their map states
-/// (`AreaPOI.dbc`), their capture events (data 8 and 9) and texts (`broadcast_text` 18285, 18286); no credit, no banners.
-enum TowerInfo[] spiritTowers = isTbc ? [
-    spiritTower(183_104, -3081.65f, 5335.03f, 17.1853f, [2681, 2683, 2682], [12_226, 12_225]),
-    spiritTower(183_411, -2939.90f, 4788.73f, 18.9870f, [2686, 2684, 2685], [12_497, 12_496]),
-    spiritTower(183_412, -3174.94f, 4440.97f, 16.2281f, [2690, 2688, 2689], [12_486, 12_487]),
-    spiritTower(183_413, -3603.31f, 4529.15f, 20.9077f, [2696, 2694, 2695], [12_499, 12_498]),
-    spiritTower(183_414, -3812.37f, 4899.30f, 17.7249f, [2693, 2691, 2692], [12_501, 12_500]),
-] : [];
-
-/// 3.3.5a: Wintergrasp's four workshops in the field, each its banner a capture point (190475 Sunken Ring's, 190487
-/// Broken Temple's, 194959 Eastspark's, 194962 Westspark's: an 80-yard radius, 60 to 120 s, superiority to 3 or 5,
-/// an 80% band, one bar, its capture events data 8 and 9). Taken only in battle; what the map shows of them is
-/// Wintergrasp's (`WintergraspState.buildingStates`), and a side's workshops set its vehicles.
-enum TowerInfo[] wintergraspWorkshopBanners = isWotlk ? [
-    wintergraspBanner("Eastspark Workshop", 194_959, 4398.08f, 2356.5f, 376.19f, 3, [21_565, 21_563]),
-    wintergraspBanner("Westspark Workshop", 194_962, 4390.78f, 3304.09f, 372.429f, 5, [21_562, 21_560]),
-    wintergraspBanner("Sunken Ring Workshop", 190_475, 4949.34f, 2432.59f, 320.177f, 3, [19_610, 19_609]),
-    wintergraspBanner("Broken Temple Workshop", 190_487, 4948.52f, 3342.34f, 376.875f, 5, [19_612, 19_611]),
-] : [];
-
-private TowerInfo wintergraspBanner(string name, uint point, float x, float y, float z, uint most, uint[2] events)
-{
-    return TowerInfo(name, point, x, y, z, [0, 0, 0, 0, 0, 0, 0], 0, events, [0, 0], zoneWintergrasp, mapNorthrend,
-        CaptureRules(80, 1, most, 60, 120, 80), [3501, 3502, 3508], [0, 0, 0], 0, [0, 0, 0], 0, [0, 0, 0]);
-}
-
-private TowerInfo spiritTower(uint point, float x, float y, float z, uint[3] looks, uint[2] events)
-{
-    const n = looks[0], a = looks[1], h = looks[2];
-    return TowerInfo("Spirit Tower", point, x, y, z, [n, a, h, a, h, a, h], 0, events, [18_285, 18_286],
-        zoneTerokkarForest, 530, CaptureRules(75, 1, 10, 60, 120, 80), [2623, 2625, 2624], [0, 0, 0], 0, [0, 0, 0], 0);
-}
 
 /**
  * Terokkar's rules (warcraft.wiki.gg "Spirit Towers": a side that holds all five has them for six hours, then they
@@ -1510,6 +1447,9 @@ final class WorldPvpFollower
                 answerBy.remove(guid);
                 if (player.state.zone == zoneWintergrasp)
                     castOnSelf(player, side == now.defender ? spellWintergraspVictory : spellWintergraspDefeat);
+                if (player.state.zone == zoneWintergrasp && side == now.defender) // "Victory in Wintergrasp"
+                    foreach (quest; victoryQuests)
+                        player.questEventHappened(quest);
                 player.deliver(battlefieldEjected(wintergraspBattle, EjectReason.closed, battling: false,
                     relocated: false));
                 discharge(player);
@@ -1523,6 +1463,36 @@ final class WorldPvpFollower
         }
         if (began || ended)
             rebuildWintergrasp();
+        if (ended)
+            dismissSiegeVehicles();
+    }
+
+    /// The siege vehicles here, about the lake.
+    private Creature[] siegeVehiclesHere()
+    {
+        import std.algorithm.searching : canFind;
+        import dmangos.world.objects.movement : Position;
+
+        Creature[] found;
+        if (auto map = context.existingMap(mapNorthrend, 0))
+            foreach (c; map.creaturesNear(Position(4900, 2900, 400), 1100))
+                if (wintergraspVehicles[].canFind(c.template_.entry))
+                    found ~= c;
+        return found;
+    }
+
+    /// The battle over: its siege vehicles here go, their riders set down first.
+    private void dismissSiegeVehicles()
+    {
+        import dmangos.world.vehicles.vehicle : dismissFromVehicle, ridesVehicle;
+
+        foreach (vehicle; siegeVehiclesHere())
+        {
+            foreach (player; players)
+                if (ridesVehicle(player, vehicle.guid))
+                    dismissFromVehicle(player);
+            vehicle.ai.despawnFor(0);
+        }
     }
 
     // The keep's buildings' spawns here (by `wintergraspBuildings`), and the state each was last seen in.
@@ -1576,7 +1546,6 @@ final class WorldPvpFollower
     private void countWintergraspVehicles()
     {
         import dmangos.world.combat.unit : UnitKind;
-        import dmangos.world.objects.movement : Position;
 
         enum uint hordeGroup = 4; // `FACTION_MASK_HORDE` (FactionTemplate.dbc's groups: 2 the Alliance, 4 the Horde)
 
@@ -1586,24 +1555,23 @@ final class WorldPvpFollower
         PvpTeam outnumbered;
         uint tenacity;
         state.wintergrasp.tenacity(outnumbered, tenacity);
-        if (auto map = context.existingMap(mapNorthrend, 0))
-            foreach (c; map.creaturesNear(Position(4900, 2900, 400), 1100))
-                foreach (entry; wintergraspVehicles)
-                    if (c.template_.entry == entry && c.alive)
-                    {
-                        // its builder's side (its summoner), or else its faction's
-                        auto builder = c.summon.summoner ? map.unit(c.summon.summoner) : typeof(map.unit(0)).init;
-                        PvpTeam side;
-                        if (builder.kind == UnitKind.player && builder.replica is null && builder.session !is null)
-                            side = sideOf(builder.session);
-                        else if (const faction = env.clientData.factionTemplates.lookup(c.values.factionTemplate))
-                            side = (faction.groupMask | faction.friendGroupMask) & hordeGroup ? PvpTeam.horde
-                                : PvpTeam.alliance;
-                        else
-                            continue;
-                        ++counts[side];
-                        keepVehicleTenacity(c, side == outnumbered ? tenacity : 0);
-                    }
+        auto map = context.existingMap(mapNorthrend, 0);
+        foreach (c; siegeVehiclesHere())
+            if (c.alive)
+            {
+                // its builder's side (its summoner), or else its faction's
+                auto builder = c.summon.summoner ? map.unit(c.summon.summoner) : typeof(map.unit(0)).init;
+                PvpTeam side;
+                if (builder.kind == UnitKind.player && builder.replica is null && builder.session !is null)
+                    side = sideOf(builder.session);
+                else if (const faction = env.clientData.factionTemplates.lookup(c.values.factionTemplate))
+                    side = (faction.groupMask | faction.friendGroupMask) & hordeGroup ? PvpTeam.horde
+                        : PvpTeam.alliance;
+                else
+                    continue;
+                ++counts[side];
+                keepVehicleTenacity(c, side == outnumbered ? tenacity : 0);
+            }
         if (counts == vehiclesHere && sinceVehiclesCounted % 30)
             return;
         vehiclesHere = counts;
@@ -1658,8 +1626,23 @@ final class WorldPvpFollower
                 if (held.stacks < killsPerRank)
                     return castOnSelf(player, rank);
                 player.battlefield.removeAuraHere(rank);
-                return castOnSelf(player, next);
+                castOnSelf(player, next);
+                return promotionNotice(player, next == spellCorporal ? textCorporal : textFirstLieutenant);
             }
+    }
+
+    /// `text` (`broadcast_text`) to `player` alone, in the middle of its screen (a raid boss's whisper, as the zone's
+    /// stalker tells it of a promotion).
+    private void promotionNotice(Character player, uint text)
+    {
+        import dmangos.protocol.chat : monsterChatPacket;
+        import dmangos.world.creatures.npcdata : BroadcastText;
+        import dmangos.world.session.opcodes : ChatType, Language;
+
+        const said = env.worldData.npcs.broadcastTexts.get(text, BroadcastText.init);
+        if (said.maleText.length || said.femaleText.length)
+            player.deliver(monsterChatPacket(ChatType.CHAT_MSG_RAID_BOSS_WHISPER, 0, "", said.text(female: false),
+                Language.LANG_UNIVERSAL, player.state.guid));
     }
 
     /// Tenacity (and its honor) for one fighting on the outnumbered side, Tower Control by the southern towers: as the
