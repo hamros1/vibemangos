@@ -9,6 +9,7 @@
  */
 module dmangos.world.creatures.ai;
 
+import dmangos.world.instances.encounterend : encounterEnded, endsEncounter;
 import std.typecons : Flag, No, Yes;
 
 import dmangos.protocol.combat : attackStartPacket, attackStopPacket, attackerStateUpdate;
@@ -1721,6 +1722,8 @@ private:
         raiseScript(Evaded());
         if (wasFighting && lore !is null && me.instanceId)
             lore.dungeonFight(me.instanceId, EntityRef(me.guid), EntityRef.init);
+        if (wasFighting && endsEncounter(me)) // (a wipe, for the Classic rules)
+            encounterEnded(map);
         map.flushCreature(me);
         evadingHome = true;
         regenTimer = 0;

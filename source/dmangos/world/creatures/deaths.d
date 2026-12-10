@@ -12,6 +12,7 @@ import dmangos.world.cluster.migration : Migrant, encodeBundle;
 import dmangos.world.core.grid : cellKeyAt;
 import dmangos.world.objects : temporaryCounterStart;
 import dmangos.world.instances.bgqueue : battlegroundOfMap;
+import dmangos.world.instances.encounterend : encounterEnded, endsEncounter;
 import dmangos.world.data.database : DungeonFightCheckpoint, InstanceChestRecord, InstanceCorpseRecord, PickpocketRecord,
     QuestActorCheckpoint, WorldDatabase;
 import dmangos.world.character.loot : Loot, LootItem;
@@ -62,6 +63,8 @@ final class DeadCreatures
         import dmangos.scripting.api : CreatureDied, EntityRef;
 
         const summoned = creature.summon.type != TempSpawnType.none;
+        if (endsEncounter(creature)) // (a boss killed, for the Classic rules)
+            encounterEnded(creature.map);
         if (creature.instanceId)
         {
             // A script can flush a checkpoint in its death handler. Queue the spawn death first.

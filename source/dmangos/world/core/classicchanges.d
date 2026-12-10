@@ -10,6 +10,10 @@ import std.exception : enforce;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.json : JsonName;
 
+/// Bloodlust and Heroism (both versions' `Spell.dbc`); Sated, 3.3.5a's (`raid_wide_bloodlust` keeps it on 2.4.3 as a
+/// cooldown of this spell, which that client does not know).
+enum uint bloodlust = 2825, heroism = 32_182, sated = 57_724;
+
 /// The `classic_changes` object of the world configuration.
 struct ClassicChanges
 {
@@ -36,6 +40,19 @@ struct ClassicChanges
     @JsonName("death_knight_without_level") bool deathKnightWithoutLevel;
     /// 3.3.5a: the mounts and companions any of an account's characters on the realm has, every one has (3.4.3).
     @JsonName("account_mounts") bool accountMounts;
+    /**
+     * 2.4.3: Bloodlust and Heroism reach the whole raid within their reach, not the caster's party, and leave Sated:
+     * no other for 10 minutes, unless a boss is killed or wiped on first, which also readies them again (TBC
+     * Anniversary: "Heroism/Bloodlust is now raid-wide with a 10-minute Sated/Exhaustion debuff ... will only reset on
+     * boss kill and wipe"). 2.4.3's client has no Sated: it is kept here, unseen.
+     */
+    @JsonName("raid_wide_bloodlust") bool raidWideBloodlust;
+    /**
+     * 3.3.5a: minutes from which a spell's cooldown (its own or its category's) ends when a boss is killed or wiped
+     * on (Wrath Classic's "long cooldowns", 3.4.3's notes; Blizzard gives no figure: the presets' 3 is ours). 0: none.
+     */
+    @JsonName("encounter_reset_cooldown_minutes") uint encounterResetCooldownMinutes;
+
     /// 3.3.5a: a mount runs and flies as fast as its rider's riding skill allows, and a flying mount runs where one
     /// may not fly but Dalaran and Wintergrasp (3.4.3).
     @JsonName("riding_skill_mount_speed") bool ridingSkillMountSpeed;
@@ -44,6 +61,12 @@ struct ClassicChanges
     @property bool flyingMountsRun() const
     {
         return isWotlk && ridingSkillMountSpeed;
+    }
+
+    /// 2.4.3: whether `spell` is Bloodlust or Heroism under `raid_wide_bloodlust`.
+    bool raidWide(uint spell) const
+    {
+        return raidWideBloodlust && (spell == bloodlust || spell == heroism);
     }
 
     /// The rules switched on by `preset`, added.
@@ -55,6 +78,7 @@ struct ClassicChanges
             return;
         case "tbc-anniversary":
             guildDethroneDays = guildDethroneDays ? guildDethroneDays : 90;
+            raidWideBloodlust = true;
             goto case "tbc-classic";
         case "tbc-classic":
             servicesChannel = true;
@@ -64,6 +88,7 @@ struct ClassicChanges
             servicesChannel = true;
             factionBalancePercent = factionBalancePercent ? factionBalancePercent : 60;
             deathKnightWithoutLevel = accountMounts = ridingSkillMountSpeed = true;
+            encounterResetCooldownMinutes = encounterResetCooldownMinutes ? encounterResetCooldownMinutes : 3;
             return;
         default:
             assert(0); // (validate's)
@@ -78,8 +103,10 @@ struct ClassicChanges
             "classic_changes.preset must be \"tbc-classic\" or \"tbc-anniversary\" on 2.4.3, \"wrath-classic\" on 3.3.5a");
         enforce(factionBalancePercent == 0 || (factionBalancePercent > 50 && factionBalancePercent < 100),
             "classic_changes.faction_balance_percent must be 0 or between 51 and 99");
-        enforce(isWotlk || !(deathKnightWithoutLevel || accountMounts || ridingSkillMountSpeed),
-            "classic_changes: death_knight_without_level, account_mounts and riding_skill_mount_speed are 3.3.5a's");
+        enforce(isWotlk || !(deathKnightWithoutLevel || accountMounts || ridingSkillMountSpeed
+            || encounterResetCooldownMinutes), "classic_changes: death_knight_without_level, account_mounts, "
+            ~ "riding_skill_mount_speed and encounter_reset_cooldown_minutes are 3.3.5a's");
+        enforce(!raidWideBloodlust || (isTbc && !isWotlk), "classic_changes.raid_wide_bloodlust is 2.4.3's");
     }
 }
 

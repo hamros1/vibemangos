@@ -568,6 +568,7 @@ package(dmangos.world):
         if (isNew)
         {
             auraEffects(applied, apply: true);
+            me.spells.cooldowns.auraLanded(applied); // (Anniversary's Sated)
             static if (isWotlk) // ("gain an aura": TrinityCore's `GAIN_AURA`, as it is applied)
                 me.state.countAchievement(CriteriaType.gainAura, applied.spell.id, 1,
                     CountedOn(me.map.unit(applied.caster)));

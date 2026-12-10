@@ -196,15 +196,26 @@ final class SpellTargeting
             return mostAffected(me.map, found, spell.casting.maxAffectedTargets, targets.unit, center);
         }
         // The party (or every friend, here the party too) within the radius, itself included: in a raid, its own
-        // subgroup's (`Spell::SetTargetMap`'s party targets).
-        found ~= partyOf;
+        // subgroup's (`Spell::SetTargetMap`'s party targets). Anniversary's Bloodlust and Heroism: the whole raid's,
+        // but for one Sated by another's (`classic_changes.raid_wide_bloodlust`).
+        const raidWide = env.settings.classicChanges.raidWide(spell.id);
+        bool takes(ulong guid)
+        {
+            if (!raidWide)
+                return true;
+            auto other = players.onlinePlayer(guid);
+            return other is null || !other.spells.cooldowns.isSated()
+                || other.state.auras.find(spell.id, me.state.guid) !is null; // (this cast's other effects)
+        }
+        if (takes(partyOf))
+            found ~= partyOf;
         if (auto group = groups.of(partyOf))
         {
             const subGroup = group.subGroupOf(partyOf);
             foreach (ref slot; group.members)
-                if (slot.guid != partyOf && slot.subGroup == subGroup)
+                if (slot.guid != partyOf && (raidWide || slot.subGroup == subGroup))
                     if (auto member = me.map.find(slot.guid))
-                        if (within(member.state.position))
+                        if (within(member.state.position) && takes(slot.guid))
                             found ~= slot.guid;
         }
         return found;

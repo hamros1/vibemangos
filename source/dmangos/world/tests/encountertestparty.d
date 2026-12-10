@@ -64,7 +64,8 @@ class Party
     CombatLog log;
     bool keepAtFullHealth;
 
-    this(WorldData data, ClientData client, uint mapId, Position at, bool heroic = false, ubyte level = 70, ubyte thirdClass = 1)
+    this(WorldData data, ClientData client, uint mapId, Position at, bool heroic = false, ubyte level = 70, ubyte thirdClass = 1,
+        ubyte thirdRace = 1)
     {
         auto db = new MemoryWorldDatabase;
         world = new WorldContext(WorldConfig.init, db, data, client);
@@ -79,7 +80,7 @@ class Party
             CharacterData row;
             row.guid = row.account = i;
             row.name = ["First", "Second", "Third"][i-1];
-            row.race = 1;
+            row.race = i == 3 ? thirdRace : 1;
             row.classId = i == 3 ? thirdClass : 1;
             row.level = level;
             row.cinematic = 1;

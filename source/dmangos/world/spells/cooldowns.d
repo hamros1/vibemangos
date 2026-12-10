@@ -7,10 +7,13 @@ module dmangos.world.spells.cooldowns;
 
 import core.time : Duration, MonoTime, msecs, seconds;
 import std.algorithm.comparison : max;
+import dmangos.clientversion : isWotlk;
 import dmangos.protocol.spell : InitialCooldown, clearCooldown, cooldownEvent;
+import dmangos.world.core.classicchanges : bloodlust, ClassicChanges, heroism, sated;
 import dmangos.world.character : Character;
 import dmangos.world.core.worldenvironment : WorldEnvironment;
 import dmangos.world.spells : SpellInfo;
+import dmangos.world.spells.auras : Aura;
 import dmangos.world.spells.modifiers : SpellModOp;
 import dmangos.world.spells.spellhandlers : Spells;
 
@@ -96,7 +99,7 @@ final class SpellCooldowns
             const spellLeft = spellId in spellReadyAt ? spellReadyAt[spellId] - now : Duration.zero;
             const categoryLeft = category && category in categoryReadyAt ? categoryReadyAt[category] - now
                 : Duration.zero;
-            if (spellLeft <= Duration.zero && categoryLeft <= Duration.zero)
+            if ((spellLeft <= Duration.zero && categoryLeft <= Duration.zero) || (!isWotlk && spellId == sated))
                 continue;
             InitialCooldown entry;
             entry.spell = cast(ushort) spellId;
@@ -140,6 +143,58 @@ final class SpellCooldowns
         me.deliver(clearCooldown(spell, me.state.guid));
     }
 
+
+    /**
+     * 2.4.3 under `classic_changes.raid_wide_bloodlust`: Sated, held as a cooldown of 3.3.5a's Sated spell (saved
+     * with the others, never shown: this client does not know it). Bloodlust or Heroism landed starts it.
+     */
+    package(dmangos.world) void sate()
+    {
+        enum minutes = 10;
+        spellReadyAt[sated] = env.now() + (minutes * 60).seconds;
+        categoryOf[sated] = 0;
+        longestStarted = minutes * 60_000;
+        checkpoint();
+    }
+
+    /// An aura begun on the player: Bloodlust or Heroism Sates it (`sate`).
+    package(dmangos.world) void auraLanded(const Aura aura)
+    {
+        if (env.settings.classicChanges.raidWide(aura.spell.id))
+            sate();
+    }
+
+    /// Whether the player is Sated (`sate`).
+    package(dmangos.world) bool isSated()
+    {
+        const at = sated in spellReadyAt;
+        return at !is null && *at > env.now();
+    }
+
+    /**
+     * A boss killed or wiped on where the player is (`dmangos.world.instances.encounterend`): Sated ends, and
+     * Bloodlust and Heroism are ready again (`raid_wide_bloodlust`); 3.3.5a's cooldowns of at least
+     * `encounter_reset_cooldown_minutes` end (their own, or their category's).
+     */
+    package(dmangos.world) void encounterEnded(const ref ClassicChanges rules)
+    {
+        if (rules.raidWideBloodlust)
+        {
+            if (spellReadyAt.remove(sated))
+                checkpoint();
+            foreach (spell; [bloodlust, heroism])
+                if (spell in spellReadyAt)
+                    clear(spell);
+        }
+        if (const minutes = rules.encounterResetCooldownMinutes)
+        {
+            const ms = minutes * 60_000;
+            foreach (spell; spellReadyAt.keys)
+                if (const info = env.worldData.spells.spell(spell))
+                    if (spell !in heldForEvent && (info.recoveryTime >= ms || info.categoryRecoveryTime >= ms))
+                        clear(spell);
+        }
+    }
 
     /// The cooldowns of spells whose own cooldown and category's are both at most `longest` cleared (2.4.3's arena entry:
     /// 15 minutes).

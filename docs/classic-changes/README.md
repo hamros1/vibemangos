@@ -136,6 +136,10 @@ Every rule is off unless switched on. You can switch rules on one by one, or wit
 | `faction_balance_percent` | On a PvP realm, a faction above this share of the realm's level 10+ characters takes no new character from an account without one of that faction there. Presets use 60 (our figure; Blizzard published none). | all |
 | `death_knight_without_level` | Death Knight creation without a level-55 character; still one per realm. | 3.3.5a |
 | `account_mounts` | At login, every mount and companion another character of the account knows on the realm, if this character's race and class may have it (class mounts excluded). | 3.3.5a |
+| `raid_wide_bloodlust` | Bloodlust and Heroism reach the whole raid in range and leave a 10-minute Sated. A Sated player takes no other, until a boss is killed or wiped on; that also readies Bloodlust and Heroism again. 2.4.3 has no Sated spell, so the server keeps it unseen. | 2.4.3 |
+| `encounter_reset_cooldown_minutes` | When a boss is killed or wiped on, cooldowns of at least this many minutes (the spell's own or its category's) end. Blizzard confirms "long cooldowns" reset at encounter end but gives no figure; the preset's 3 minutes is ours. | 3.3.5a |
 | `riding_skill_mount_speed` | Mounts run and fly as fast as the riding skill allows: 60/100% ground; 150/280% flying; a 310% mount keeps 310%. Flying mounts can be used, and run, where flying is not allowed, except in Dalaran's no-fly area and Wintergrasp. | 3.3.5a |
+
+An encounter ends when a boss dies, or when a boss that was fought resets. A boss is a dungeon or raid creature of boss rank, or one that binds the copy when killed. The encounter's own script is not asked.
 
 Titansteel, Ebonweave, Moonshroud and Spellweave: neither the 3.3.5a client data nor our server has a cooldown for them (the original's was server-side). 3.4.3's "no cooldown, made anywhere" is therefore already how they behave. The original cooldown is a fidelity gap to close, with this rule kept as its switch.
