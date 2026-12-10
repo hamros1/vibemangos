@@ -1106,10 +1106,17 @@ def area_spells(db, source, target):
         'quest_start_states': quest_states('t.quest_start_status'), 'quest_end': 't.quest_end',
         'quest_end_states': quest_states('t.quest_end_status'), 'aura_spell': 't.aura_spell',
         'race_mask': 't.racemask', 'gender': 't.gender', 'automatic': 't.autocast'},
-        f'{source}.spell_area t', f't.spell NOT IN (SELECT spell FROM {target}.area_spell)')
+        f'{source}.spell_area t', f't.spell NOT IN (SELECT spell FROM {target}.area_spell)'
+        # (not Wintergrasp's workshops' phases, both sides' at once: world PvP gives each workshop's its holder's)
+        f' AND t.spell NOT IN ({WINTERGRASP_FACTORY_PHASES})')
+    db.run(f'DELETE FROM {target}.area_spell WHERE spell IN ({WINTERGRASP_FACTORY_PHASES})')
     essence_of_wintergrasp(db, target)
     wintergrasp_buildings(db, target)
     wintergrasp_engineers(db, target)
+
+
+# "Alliance/Horde Controls Factory Phase Shift": world PvP's to give (events/wintergrasp.d `factoryPhaseSpells`).
+WINTERGRASP_FACTORY_PHASES = '56617, 56618'
 
 
 # Wintergrasp's keep, its walls, gates and towers, the three southern towers, and the Titan Relic: where TrinityCore

@@ -38,7 +38,9 @@ import dmangos.cluster.services : Call, Service, ServiceKind;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.battleground : defenseMessage;
 import dmangos.protocol.worldstate : updateWorldState;
+import dmangos.world.creatures.creature : Creature;
 import dmangos.world.data.clientdata : WorldSafeLocsEntry;
+import dmangos.world.spells.auraapplication : applyAura;
 import dmangos.world.events.wintergrasp;
 
 /// A side, as an index.
@@ -533,27 +535,13 @@ struct WorldPvp
     }
 
     /// Whether `tower`'s slider may move: not a spirit tower while they are held.
-    /**
-     * 3.3.5a: Wintergrasp's workshops and their banners: `anew` (a battle begins), each banner at its holder's end;
-     * else each workshop's holder its banner's. Whether a workshop changed hands.
-     */
+    /// 3.3.5a: Wintergrasp's workshops and their banners (`followWorkshopBanners`); whether one changed hands.
     bool wintergraspWorkshops(Flag!"anew" anew) pure nothrow @safe
     {
-        bool changed;
         static if (isWotlk)
-            foreach (i; 0 .. wintergraspWorkshopBanners.length)
-            {
-                auto banner = &towers[Tower.wintergraspEastspark + i];
-                if (anew)
-                {
-                    const holder = wintergrasp.workshopHolder(i);
-                    *banner = TowerState(holder == Holder.alliance ? sliderAlliance : sliderHorde, holder, 0,
-                        banner.taken); // (set, not taken: no capture told)
-                }
-                else
-                    changed = wintergrasp.setWorkshop(i, banner.holder) || changed;
-            }
-        return changed;
+            return wintergrasp.followWorkshopBanners(towers[Tower.wintergraspEastspark .. $], anew);
+        else
+            return false;
     }
 
     bool capturable(size_t tower) const pure nothrow @nogc @safe
@@ -1595,6 +1583,9 @@ final class WorldPvpFollower
         if (!state.wintergrasp.battling || ++sinceVehiclesCounted % 5)
             return;
         uint[2] counts;
+        PvpTeam outnumbered;
+        uint tenacity;
+        state.wintergrasp.tenacity(outnumbered, tenacity);
         if (auto map = context.existingMap(mapNorthrend, 0))
             foreach (c; map.creaturesNear(Position(4900, 2900, 400), 1100))
                 foreach (entry; wintergraspVehicles)
@@ -1602,15 +1593,39 @@ final class WorldPvpFollower
                     {
                         // its builder's side (its summoner), or else its faction's
                         auto builder = c.summon.summoner ? map.unit(c.summon.summoner) : typeof(map.unit(0)).init;
+                        PvpTeam side;
                         if (builder.kind == UnitKind.player && builder.replica is null && builder.session !is null)
-                            ++counts[sideOf(builder.session) == PvpTeam.horde];
-                        else if (const side = env.clientData.factionTemplates.lookup(c.values.factionTemplate))
-                            ++counts[((side.groupMask | side.friendGroupMask) & hordeGroup) != 0];
+                            side = sideOf(builder.session);
+                        else if (const faction = env.clientData.factionTemplates.lookup(c.values.factionTemplate))
+                            side = (faction.groupMask | faction.friendGroupMask) & hordeGroup ? PvpTeam.horde
+                                : PvpTeam.alliance;
+                        else
+                            continue;
+                        ++counts[side];
+                        keepVehicleTenacity(c, side == outnumbered ? tenacity : 0);
                     }
         if (counts == vehiclesHere && sinceVehiclesCounted % 30)
             return;
         vehiclesHere = counts;
         context.services.call!(WorldPvpHost.wintergraspVehicles)(WintergraspVehicleReport(env.node, counts));
+    }
+
+    /// A siege vehicle's Tenacity (59911, "increasing your health") at `want` stacks, as its side's fighters'. Put on
+    /// it, not cast (the spell's target is the caster's pet: given as an aura, as TrinityCore's `SetAuraStack`).
+    private void keepVehicleTenacity(Creature vehicle, uint want)
+    {
+        auto held = vehicle.auras.find(spellVehicleTenacity);
+        if ((held is null ? 0 : held.stacks) == want)
+            return;
+        if (held !is null)
+            vehicle.loseAura(held);
+        auto map = vehicle.map;
+        const spell = env.worldData.spells.spell(spellVehicleTenacity);
+        if (spell is null || map is null)
+            return;
+        auto caster = vehicle.ai.spellCaster();
+        foreach (_; 0 .. want)
+            applyAura(caster, spell, 0, map.unitOf(vehicle), 0);
     }
 
     /// Each second in battle: a building here damaged or brought down since is told to the service.
@@ -1659,6 +1674,21 @@ final class WorldPvpFollower
         foreach (i, honor; tenacityHonor) // Great Honor from five stacks, Greater from ten, Greatest from fifteen
             keepStacks(player, honor, tenacity >= 5 * (i + 1) && (i + 1 == tenacityHonor.length || tenacity < 5 * (i + 2)));
         keepStacks(player, spellTowerControl, fighting ? state.wintergrasp.towerControl(side) : 0);
+        keepWintergraspPhases(player);
+    }
+
+    /// The keep's phase in the zone, the defenders'; a workshop's in its area, its holder's (none while contested).
+    private void keepWintergraspPhases(Character player)
+    {
+        const wg = &state.wintergrasp, inZone = player.state.zone == zoneWintergrasp;
+        foreach (team, spell; controlPhaseSpells)
+            keepStacks(player, spell, inZone && wg.defender == team);
+        Holder workshop;
+        foreach (i, area; workshopAreas)
+            if (inZone && player.state.area == area)
+                workshop = wg.workshopHolder(i);
+        foreach (team, spell; factoryPhaseSpells)
+            keepStacks(player, spell, workshop != Holder.none && teamOf(workshop) == team);
     }
 
     /// `player`'s aura of `spell` at `want` stacks (0: none).
@@ -1918,6 +1948,8 @@ final class WorldPvpFollower
         static if (isTbc)
             teams[twinSpireGraveyard] = state.twinSpire == Holder.alliance ? allianceTeamFaction
                 : state.twinSpire == Holder.horde ? hordeTeamFaction : 1;
+        static if (isWotlk)
+            state.wintergrasp.graveyardTeams(teams);
         return teams;
     }
 
@@ -2024,7 +2056,6 @@ final class WorldPvpFollower
     /// `team` lost `tower`: what its capture brought goes (where it is simulated).
     private void towerLost(Tower tower, PvpTeam team)
     {
-        import dmangos.world.creatures.creature : Creature;
         import dmangos.world.objects.movement : Position;
 
         static if (isTbc)

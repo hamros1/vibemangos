@@ -33,7 +33,9 @@
  */
 module dmangos.world.events.wintergrasp;
 
-import dmangos.world.events.worldpvp : Holder, holderOf, PvpTeam;
+import std.typecons : Flag;
+
+import dmangos.world.events.worldpvp : Holder, holderOf, PvpTeam, TowerState;
 
 /// The zone, and its map (Northrend).
 enum uint zoneWintergrasp = 4197, mapNorthrend = 571;
@@ -54,9 +56,29 @@ enum uint spellRecruit = 37795, spellCorporal = 33280, spellFirstLieutenant = 55
 /// The kills (stacks) a rank holds before the next kill promotes: five as a Recruit, five more as a Corporal.
 enum uint killsPerRank = 5;
 
+/// Its graveyards (`WorldSafeLocs.dbc`): the workshops', in the order of `workshopStates` ("Siege Factory (SE)",
+/// "(SW)", "(Defense NE)", "(Defense NW)"), and the fortress's (East, West). The starting areas' keep their factions.
+immutable uint[4] workshopGraveyards = [1333, 1334, 1329, 1330];
+/// ditto
+immutable uint[2] keepGraveyards = [1285, 1328];
+
+/**
+ * Its phases (3.3.5a Spell.dbc, `SPELL_AURA_PHASE`): in the zone, the defenders' control, "Horde Control Phase Shift"
+ * (55773, phases 1 and 64) or "Alliance Control Phase Shift" (55774, 1 and 128), the keep's people theirs; in a
+ * workshop's area (`AreaTable.dbc`, in the order of `workshopStates`) its holder's, "Horde Controls Factory Phase
+ * Shift" (56618, 16) or "Alliance Controls Factory Phase Shift" (56617, 32), its engineer and spirit guide theirs.
+ */
+immutable uint[2] controlPhaseSpells = [55774, 55773]; // by PvpTeam
+/// ditto
+immutable uint[2] factoryPhaseSpells = [56617, 56618];
+/// ditto
+immutable uint[4] workshopAreas = [4612, 4611, 4538, 4539];
+
 /// Tenacity (3.3.5a Spell.dbc: "Being outnumbered has increased your tenacity", 20 stacks at most), and the honor
 /// it brings from five stacks, ten, fifteen: Great, Greater, Greatest Honor.
 enum uint spellTenacity = 58549, maxTenacity = 20;
+/// ditto: a siege vehicle's (59911), its side's stacks.
+enum uint spellVehicleTenacity = 59911;
 immutable uint[3] tenacityHonor = [58555, 58556, 58557];
 /// Tower Control ("additional damage for each tower controlled", 3 stacks): the attackers' a stack for each southern
 /// tower standing, the defenders' one for each brought down.
@@ -194,6 +216,19 @@ struct WintergraspState
                 until = until - southTowersTime > now ? until - southTowersTime : now;
         }
         return true;
+    }
+
+    /// Whose its graveyards are (`closestGraveyard`'s `linkTeams`): the fortress's the defenders', a workshop's its
+    /// holder's, closed while nobody holds it.
+    void graveyardTeams(ref uint[uint] teams) const pure nothrow @safe
+    {
+        import dmangos.world.data.clientdata : allianceTeamFaction, hordeTeamFaction;
+
+        static immutable uint[3] byHolder = [1, allianceTeamFaction, hordeTeamFaction]; // (1: nobody's, closed)
+        foreach (id; keepGraveyards)
+            teams[id] = byHolder[holderOf(defender)];
+        foreach (i, id; workshopGraveyards)
+            teams[id] = byHolder[workshopHolder(i)];
     }
 
     /// Who holds workshop `index` (between battles: the defenders, all).
@@ -498,8 +533,53 @@ unittest
     assert(s.setWorkshop(2, Holder.alliance) && !s.setWorkshop(2, Holder.alliance));
     assert(s.vehicleCap(PvpTeam.alliance) == 12 && s.vehicleCap(PvpTeam.horde) == 12);
     assert(s.setWorkshop(3, Holder.none) && s.vehicleCap(PvpTeam.horde) == 8 && s.worldState(3700, value) && value == 1);
+    uint[uint] teams;
+    s.graveyardTeams(teams);
+    assert(teams[1330] == 1 && teams[1329] == 469 && teams[1333] == 469 && teams[1285] == 67);
     s.finish(PvpTeam.horde, peaceSeconds + 60);
     assert(s.vehicles == [0, 0] && s.workshopHolder(0) == Holder.horde);
+}
+
+/**
+ * The workshops and their banners (world PvP's towers, in the order of `workshopStates`): `anew` (a battle begins),
+ * each banner at its holder's end (its count of captures kept: set, not taken); else each workshop its banner's
+ * holder's. Whether a workshop changed hands.
+ */
+bool followWorkshopBanners(ref WintergraspState wg, TowerState[] banners, Flag!"anew" anew) pure nothrow @safe
+{
+    import dmangos.world.events.worldpvp : sliderAlliance, sliderHorde;
+
+    bool changed;
+    foreach (i, ref banner; banners)
+    {
+        if (!anew)
+        {
+            changed = wg.setWorkshop(i, banner.holder) || changed;
+            continue;
+        }
+        const holder = wg.workshopHolder(i);
+        banner = TowerState(holder == Holder.alliance ? sliderAlliance : sliderHorde, holder, 0, banner.taken);
+    }
+    return changed;
+}
+
+// A battle begins: the banners at their holders' ends; then a workshop follows its banner.
+unittest
+{
+    import std.typecons : No, Yes;
+
+    WintergraspState wg;
+    wg.defender = PvpTeam.alliance;
+    wg.advance(0);
+    wg.advance(peaceSeconds);
+    auto banners = new TowerState[workshopStates.length - southernWorkshops];
+    banners[0].taken = 3;
+    assert(!wg.followWorkshopBanners(banners, Yes.anew));
+    assert(banners[0].holder == Holder.horde && banners[0].slider == 0 && banners[0].taken == 3);
+    assert(banners[2].holder == Holder.alliance && banners[2].slider == 100);
+    banners[2].holder = Holder.none;
+    assert(wg.followWorkshopBanners(banners, No.anew) && wg.workshopHolder(2) == Holder.none);
+    assert(!wg.followWorkshopBanners(banners, No.anew));
 }
 
 // --- what world PvP's service is told and asked of it, and how it keeps it ---

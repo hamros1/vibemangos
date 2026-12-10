@@ -467,7 +467,7 @@ unittest
     const leaving = WintergraspLeave(5);
     host.wintergraspLeave(leaving);
     assert(host.state.wintergrasp.queued[PvpTeam.horde].length == 0 && kept.length);
-    const shown = 10 + wintergraspBuildings.length + workshopStates.length;
+    const shown = 10 + wintergraspBuildings.length + workshopStates.length + 3; // (and the workshops' capture bar)
     assert(host.state.worldStates(zoneWintergrasp, -1).length == (isWotlk ? shown : 0));
 
     // In battle: a building's state reported moves its world state; the relic is the attackers' once the vault's
