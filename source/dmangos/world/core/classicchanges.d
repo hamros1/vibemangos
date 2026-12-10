@@ -136,6 +136,32 @@ struct ClassicChanges
      */
     @JsonName("account_attunements") bool accountAttunements;
 
+    /**
+     * 2.4.3: Burning Crusade Classic's content phase, 1 to 5 (0: all open): what is not out yet may not be entered.
+     * Phase 2 opens Serpentshrine Cavern and Tempest Keep, 3 Hyjal and the Black Temple, 4 Zul'Aman, 5 the Sunwell
+     * and Magisters' Terrace.
+     */
+    @JsonName("content_phase") uint contentPhase;
+
+    /// Whether the content phase lets players into `map` (`content_phase`).
+    bool phaseOpens(uint map) const
+    {
+        enum uint serpentshrine = 548, theEye = 550, hyjal = 534, blackTemple = 564, zulAman = 568, sunwell = 580,
+            magistersTerrace = 585;
+        if (!contentPhase)
+            return true;
+        uint phase = 1;
+        switch (map)
+        {
+        case serpentshrine, theEye: phase = 2; break;
+        case hyjal, blackTemple: phase = 3; break;
+        case zulAman: phase = 4; break;
+        case sunwell, magistersTerrace: phase = 5; break;
+        default: break;
+        }
+        return contentPhase >= phase;
+    }
+
     /// 3.3.5a: a mount runs and flies as fast as its rider's riding skill allows, and a flying mount runs where one
     /// may not fly but Dalaran and Wintergrasp (3.4.3).
     @JsonName("riding_skill_mount_speed") bool ridingSkillMountSpeed;
@@ -197,9 +223,22 @@ struct ClassicChanges
         enforce(isWotlk || !(deathKnightWithoutLevel || accountMounts || ridingSkillMountSpeed
             || encounterResetCooldownMinutes), "classic_changes: death_knight_without_level, account_mounts, "
             ~ "riding_skill_mount_speed and encounter_reset_cooldown_minutes are 3.3.5a's");
+        enforce(contentPhase <= 5 && (!contentPhase || (isTbc && !isWotlk)), "classic_changes.content_phase is 2.4.3's, 1 to 5");
         enforce(!(raidWideBloodlust || dungeonEntryRules || professionRingEnchants) || (isTbc && !isWotlk),
             "classic_changes: raid_wide_bloodlust, dungeon_entry_rules and profession_ring_enchants are 2.4.3's");
     }
+}
+
+unittest
+{
+    ClassicChanges rules;
+    assert(rules.phaseOpens(580), "no phases: all open");
+    rules.contentPhase = 1;
+    assert(rules.phaseOpens(532) && !rules.phaseOpens(548) && !rules.phaseOpens(580));
+    rules.contentPhase = 3;
+    assert(rules.phaseOpens(564) && !rules.phaseOpens(568));
+    rules.contentPhase = 5;
+    assert(rules.phaseOpens(580) && rules.phaseOpens(585));
 }
 
 unittest

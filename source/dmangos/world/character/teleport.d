@@ -62,6 +62,7 @@ enum AreaLockStatus
     missingDifficulty, /// 2.4.3: heroic difficulty in a dungeon without one
     missingHeroicKey,  /// 2.4.3: no heroic key
     missingRiding,     /// 2.4.3 under `classic_changes.dungeon_entry_rules`: no Expert Riding
+    notOpenYet,        /// 2.4.3 under `classic_changes.content_phase`: a later phase's
 }
 
 /// See the module documentation.
@@ -566,7 +567,7 @@ package(dmangos.world):
 
     /**
      * 2.4.3 under `classic_changes.dungeon_entry_rules`: level 65 for the Shattered Halls and the Steamvault, Expert
-     * Riding (225) for the Botanica, the Mechanar and the Arcatraz.
+     * Riding (225) for the Botanica, the Mechanar and the Arcatraz; under `content_phase`, nothing of a later phase.
      */
     private AreaLockStatus classicDungeonEntry(uint map, out uint requirement)
     {
@@ -575,6 +576,8 @@ package(dmangos.world):
 
         enum uint shatteredHalls = 540, steamvault = 545, arcatraz = 552, botanica = 553, mechanar = 554;
         enum uint level = 65, expertRiding = 225;
+        if (!env.settings.classicChanges.phaseOpens(map))
+            return AreaLockStatus.notOpenYet;
         if (!env.settings.classicChanges.dungeonEntryRules || env.settings.instanceIgnoreLevel)
             return AreaLockStatus.ok;
         if (map.among(shatteredHalls, steamvault) && me.state.level < level)
@@ -605,6 +608,9 @@ package(dmangos.world):
             break;
         case AreaLockStatus.missingRiding:
             me.send(ServerAreaTriggerMessage("You must know Expert Riding to enter."));
+            break;
+        case AreaLockStatus.notOpenYet:
+            me.send(ServerAreaTriggerMessage("This instance is not open yet."));
             break;
         case AreaLockStatus.missingItem:
             const item = requirement in env.worldData.items;

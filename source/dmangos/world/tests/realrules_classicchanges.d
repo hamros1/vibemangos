@@ -107,6 +107,14 @@ private void dungeonEntry(WorldData data, ClientData client)
     party.world.config.classicChanges.dungeonEntryRules = true;
     assert(status(halls) == AreaLockStatus.tooLowLevel && requirement == 65);
     assert(status(mechanar) == AreaLockStatus.missingRiding);
+
+    // The content phase: Serpentshrine Cavern from phase 2.
+    AreaTriggerTeleport serpentshrine;
+    serpentshrine.targetMap = 548;
+    party.world.config.classicChanges.contentPhase = 1;
+    assert(status(serpentshrine) == AreaLockStatus.notOpenYet, "phase 1");
+    party.world.config.classicChanges.contentPhase = 2;
+    assert(status(serpentshrine) != AreaLockStatus.notOpenYet, "phase 2 (a raid: the party is no raid group)");
 }
 
 /**
