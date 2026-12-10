@@ -433,3 +433,68 @@ unittest
         return true;
     }(), "not saved with the character");
 }
+
+/// 3.3.5a: Wintergrasp's clock runs in the service, its queue answers, and its state is kept and read back.
+unittest
+{
+    import dmangos.clientversion : isWotlk;
+    import dmangos.world.events.wintergrasp;
+
+    long now = 1_000_000;
+    string kept;
+    WorldPvp[] told;
+    WorldPvpHost host;
+    host.clock = () => now;
+    host.keepWintergrasp = (string text) { kept = text; };
+    host.announce = (const ref WorldPvp w) { told ~= w.dup; };
+    static if (isWotlk)
+        host.tick(1.seconds);
+    else
+        host.state.wintergrasp.advance(now); // (its clock runs in 3.3.5a's alone)
+    assert(host.state.wintergrasp.until == now + peaceSeconds);
+    auto request = WintergraspQueueRequest(5, PvpTeam.horde);
+    assert(host.wintergraspQueue(request).result == Queued.closed);
+    now += peaceSeconds - queueLead;
+    host.state.wintergrasp.advance(now);
+    const reply = host.wintergraspQueue(request);
+    assert(reply.result == Queued.yes && reply.warmup && told[$ - 1].wintergrasp.queued[PvpTeam.horde] == [5]);
+    WintergraspState back;
+    restoreWintergrasp(kept, back);
+    assert(back == host.state.wintergrasp);
+    restoreWintergrasp("not ours", back);
+    restoreWintergrasp("2 !!!", back);
+    assert(back == host.state.wintergrasp);
+    const leaving = WintergraspLeave(5);
+    host.wintergraspLeave(leaving);
+    assert(host.state.wintergrasp.queued[PvpTeam.horde].length == 0 && kept.length);
+    const shown = 10 + wintergraspBuildings.length + workshopStates.length;
+    assert(host.state.worldStates(zoneWintergrasp, -1).length == (isWotlk ? shown : 0));
+
+    // In battle: a building's state reported moves its world state; the relic is the attackers' once the vault's
+    // gate is down, and only one queued on their side may take it.
+    import dmangos.world.objects.buildings : BuildingState;
+
+    host.clock = () => now;
+    host.state.wintergrasp.defender = PvpTeam.alliance;
+    now += queueLead;
+    host.state.wintergrasp.advance(now);
+    assert(host.state.wintergrasp.battling);
+    host.wintergraspQueue(request);
+    const relic = WintergraspRelicTaken(5, PvpTeam.horde), stranger = WintergraspRelicTaken(6, PvpTeam.horde);
+    host.wintergraspRelic(relic);
+    assert(host.state.wintergrasp.battling, "the vault's gate stands");
+    const vault = WintergraspBuildingReport(cast(uint) wintergraspBuildings.length - 1, BuildingState.destroyed);
+    host.wintergraspBuilding(vault);
+    assert(host.state.wintergrasp.relicOpen && told[$ - 1].wintergrasp.relicOpen);
+    host.wintergraspRelic(stranger);
+    assert(host.state.wintergrasp.battling, "not queued");
+    // Each node's siege vehicles summed; none once the battle is over.
+    const west = WintergraspVehicleReport(1, [3, 2]), east = WintergraspVehicleReport(2, [1, 0]);
+    host.wintergraspVehicles(west);
+    host.wintergraspVehicles(east);
+    assert(host.state.wintergrasp.vehicles == [4, 2] && told[$ - 1].wintergrasp.vehicles == [4, 2]);
+    host.wintergraspRelic(relic);
+    assert(!host.state.wintergrasp.battling && host.state.wintergrasp.defender == PvpTeam.horde);
+    host.wintergraspVehicles(west);
+    assert(host.state.wintergrasp.vehicles == [0, 0]);
+}

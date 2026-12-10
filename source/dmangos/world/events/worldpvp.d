@@ -96,10 +96,14 @@ enum Tower : ubyte
     spiritTower3,
     spiritTower4,
     spiritTower5,
+    wintergraspEastspark,   /// 3.3.5a: Wintergrasp's workshops' banners, in the order of `workshopStates`
+    wintergraspWestspark,
+    wintergraspSunkenRing,
+    wintergraspBrokenTemple,
 }
 
 /// How many (1.12: the Eastern Plaguelands' four).
-enum towerCount = isTbc ? 14 : 4;
+enum towerCount = isWotlk ? 18 : isTbc ? 14 : 4;
 
 /// What the zone map shows of a tower: one of its seven world states (`AreaPOI.dbc`'s descriptions) is 1.
 enum TowerLook : ubyte
@@ -146,7 +150,7 @@ immutable TowerInfo[towerCount] towers = [
         17_690, [10_691, 10_692], [13_631, 13_636]),
     TowerInfo("Plaguewood Tower", 182_098, 2962.71f, -3042.31f, 154.789f, [2353, 2366, 2367, 2368, 2369, 2370, 2371],
         17_698, [10_701, 10_700], [13_629, 13_634]),
-] ~ hellfireTowers ~ zangarmarshBeacons ~ spiritTowers;
+] ~ hellfireTowers ~ zangarmarshBeacons ~ spiritTowers ~ wintergraspWorkshopBanners;
 
 /// Hellfire Peninsula (2.4.3, map 530): The Overlook, the Stadium and Broken Hill. Their capture points (182174,
 /// 182173, 182175: the same rules but 240 and 600 seconds), their map states (`AreaPOI.dbc`: neutral, the Alliance's,
@@ -187,6 +191,23 @@ enum TowerInfo[] spiritTowers = isTbc ? [
     spiritTower(183_413, -3603.31f, 4529.15f, 20.9077f, [2696, 2694, 2695], [12_499, 12_498]),
     spiritTower(183_414, -3812.37f, 4899.30f, 17.7249f, [2693, 2691, 2692], [12_501, 12_500]),
 ] : [];
+
+/// 3.3.5a: Wintergrasp's four workshops in the field, each its banner a capture point (190475 Sunken Ring's, 190487
+/// Broken Temple's, 194959 Eastspark's, 194962 Westspark's: an 80-yard radius, 60 to 120 s, superiority to 3 or 5,
+/// an 80% band, one bar, its capture events data 8 and 9). Taken only in battle; what the map shows of them is
+/// Wintergrasp's (`WintergraspState.buildingStates`), and a side's workshops set its vehicles.
+enum TowerInfo[] wintergraspWorkshopBanners = isWotlk ? [
+    wintergraspBanner("Eastspark Workshop", 194_959, 4398.08f, 2356.5f, 376.19f, 3, [21_565, 21_563]),
+    wintergraspBanner("Westspark Workshop", 194_962, 4390.78f, 3304.09f, 372.429f, 5, [21_562, 21_560]),
+    wintergraspBanner("Sunken Ring Workshop", 190_475, 4949.34f, 2432.59f, 320.177f, 3, [19_610, 19_609]),
+    wintergraspBanner("Broken Temple Workshop", 190_487, 4948.52f, 3342.34f, 376.875f, 5, [19_612, 19_611]),
+] : [];
+
+private TowerInfo wintergraspBanner(string name, uint point, float x, float y, float z, uint most, uint[2] events)
+{
+    return TowerInfo(name, point, x, y, z, [0, 0, 0, 0, 0, 0, 0], 0, events, [0, 0], zoneWintergrasp, mapNorthrend,
+        CaptureRules(80, 1, most, 60, 120, 80), [3501, 3502, 3508], [0, 0, 0], 0, [0, 0, 0], 0, [0, 0, 0]);
+}
 
 private TowerInfo spiritTower(uint point, float x, float y, float z, uint[3] looks, uint[2] events)
 {
@@ -512,8 +533,33 @@ struct WorldPvp
     }
 
     /// Whether `tower`'s slider may move: not a spirit tower while they are held.
+    /**
+     * 3.3.5a: Wintergrasp's workshops and their banners: `anew` (a battle begins), each banner at its holder's end;
+     * else each workshop's holder its banner's. Whether a workshop changed hands.
+     */
+    bool wintergraspWorkshops(Flag!"anew" anew) pure nothrow @safe
+    {
+        bool changed;
+        static if (isWotlk)
+            foreach (i; 0 .. wintergraspWorkshopBanners.length)
+            {
+                auto banner = &towers[Tower.wintergraspEastspark + i];
+                if (anew)
+                {
+                    const holder = wintergrasp.workshopHolder(i);
+                    *banner = TowerState(holder == Holder.alliance ? sliderAlliance : sliderHorde, holder, 0,
+                        banner.taken); // (set, not taken: no capture told)
+                }
+                else
+                    changed = wintergrasp.setWorkshop(i, banner.holder) || changed;
+            }
+        return changed;
+    }
+
     bool capturable(size_t tower) const pure nothrow @nogc @safe
     {
+        if (.towers[tower].zone == zoneWintergrasp) // Wintergrasp's workshops: in battle
+            return wintergrasp.battling;
         return spiritLock == Holder.none || .towers[tower].zone != zoneTerokkarForest;
     }
 
@@ -719,7 +765,7 @@ struct WorldPvp
     {
         uint[2][] states;
         if (isWotlk && zone == zoneWintergrasp)
-            states ~= wintergrasp.worldStates();
+            states ~= wintergrasp.worldStates() ~ captureBars(zone, near);
         else if (zone == zoneEasternPlaguelands)
         {
             states ~= [stateTowersAlliance, held(PvpTeam.alliance)];
@@ -1023,68 +1069,6 @@ struct StandardPlanted
     PvpTeam team;
 }
 
-/// 3.3.5a: Wintergrasp's clock runs in the service, its queue answers, and its state is kept and read back.
-unittest
-{
-    long now = 1_000_000;
-    string kept;
-    WorldPvp[] told;
-    WorldPvpHost host;
-    host.clock = () => now;
-    host.keepWintergrasp = (string text) { kept = text; };
-    host.announce = (const ref WorldPvp w) { told ~= w.dup; };
-    static if (isWotlk)
-        host.tick(1.seconds);
-    else
-        host.state.wintergrasp.advance(now); // (its clock runs in 3.3.5a's alone)
-    assert(host.state.wintergrasp.until == now + peaceSeconds);
-    auto request = WintergraspQueueRequest(5, PvpTeam.horde);
-    assert(host.wintergraspQueue(request).result == Queued.closed);
-    now += peaceSeconds - queueLead;
-    host.state.wintergrasp.advance(now);
-    const reply = host.wintergraspQueue(request);
-    assert(reply.result == Queued.yes && reply.warmup && told[$ - 1].wintergrasp.queued[PvpTeam.horde] == [5]);
-    WintergraspState back;
-    restoreWintergrasp(kept, back);
-    assert(back == host.state.wintergrasp);
-    restoreWintergrasp("not ours", back);
-    restoreWintergrasp("2 !!!", back);
-    assert(back == host.state.wintergrasp);
-    const leaving = WintergraspLeave(5);
-    host.wintergraspLeave(leaving);
-    assert(host.state.wintergrasp.queued[PvpTeam.horde].length == 0 && kept.length);
-    const shown = 10 + wintergraspBuildings.length + workshopStates.length;
-    assert(host.state.worldStates(zoneWintergrasp, -1).length == (isWotlk ? shown : 0));
-
-    // In battle: a building's state reported moves its world state; the relic is the attackers' once the vault's
-    // gate is down, and only one queued on their side may take it.
-    import dmangos.world.objects.buildings : BuildingState;
-
-    host.clock = () => now;
-    host.state.wintergrasp.defender = PvpTeam.alliance;
-    now += queueLead;
-    host.state.wintergrasp.advance(now);
-    assert(host.state.wintergrasp.battling);
-    host.wintergraspQueue(request);
-    const relic = WintergraspRelicTaken(5, PvpTeam.horde), stranger = WintergraspRelicTaken(6, PvpTeam.horde);
-    host.wintergraspRelic(relic);
-    assert(host.state.wintergrasp.battling, "the vault's gate stands");
-    const vault = WintergraspBuildingReport(cast(uint) wintergraspBuildings.length - 1, BuildingState.destroyed);
-    host.wintergraspBuilding(vault);
-    assert(host.state.wintergrasp.relicOpen && told[$ - 1].wintergrasp.relicOpen);
-    host.wintergraspRelic(stranger);
-    assert(host.state.wintergrasp.battling, "not queued");
-    // Each node's siege vehicles summed; none once the battle is over.
-    const west = WintergraspVehicleReport(1, [3, 2]), east = WintergraspVehicleReport(2, [1, 0]);
-    host.wintergraspVehicles(west);
-    host.wintergraspVehicles(east);
-    assert(host.state.wintergrasp.vehicles == [4, 2] && told[$ - 1].wintergrasp.vehicles == [4, 2]);
-    host.wintergraspRelic(relic);
-    assert(!host.state.wintergrasp.battling && host.state.wintergrasp.defender == PvpTeam.horde);
-    host.wintergraspVehicles(west);
-    assert(host.state.wintergrasp.vehicles == [0, 0]);
-}
-
 /// Asking for the state as it stands.
 struct WorldPvpQuery
 {
@@ -1230,8 +1214,15 @@ struct WorldPvpHost
     void tick(Duration elapsed)
     {
         static if (isWotlk)
+        {
+            const wasBattling = state.wintergrasp.battling;
             if (clock !is null && state.wintergrasp.advance(clock()))
+            {
+                if (!wasBattling && state.wintergrasp.battling)
+                    state.wintergraspWorkshops(Yes.anew);
                 wintergraspChanged();
+            }
+        }
         foreach (node; reports.keys)
             if ((reports[node].age += elapsed) > presenceLifetime)
                 reports.remove(node);
@@ -1281,6 +1272,8 @@ struct WorldPvpHost
             changed = changed || t.holder != before.holder || t.look != before.look
                 || t.shownSlider != before.shownSlider;
         }
+        static if (isWotlk) // Wintergrasp's workshops follow their banners
+            changed = state.wintergraspWorkshops(No.anew) || changed;
         spiritCarry += seconds;
         const whole = cast(uint) spiritCarry;
         spiritCarry -= whole;
@@ -1654,6 +1647,32 @@ final class WorldPvpFollower
             }
     }
 
+    /// Tenacity (and its honor) for one fighting on the outnumbered side, Tower Control by the southern towers: as the
+    /// battle stands, on `player` if `fighting` for `side`, else gone.
+    private void keepWintergraspAuras(Character player, bool fighting, PvpTeam side)
+    {
+        PvpTeam outnumbered;
+        uint tenacity;
+        if (!fighting || !state.wintergrasp.tenacity(outnumbered, tenacity) || outnumbered != side)
+            tenacity = 0;
+        keepStacks(player, spellTenacity, tenacity);
+        foreach (i, honor; tenacityHonor) // Great Honor from five stacks, Greater from ten, Greatest from fifteen
+            keepStacks(player, honor, tenacity >= 5 * (i + 1) && (i + 1 == tenacityHonor.length || tenacity < 5 * (i + 2)));
+        keepStacks(player, spellTowerControl, fighting ? state.wintergrasp.towerControl(side) : 0);
+    }
+
+    /// `player`'s aura of `spell` at `want` stacks (0: none).
+    private void keepStacks(Character player, uint spell, uint want)
+    {
+        auto held = player.state.auras.find(spell);
+        if ((held is null ? 0 : held.stacks) == want)
+            return;
+        if (held !is null)
+            player.battlefield.removeAuraHere(spell);
+        foreach (_; 0 .. want)
+            castOnSelf(player, spell);
+    }
+
     /// `player` in the battle (asked in, or there when it begins): a Recruit, if it has no rank yet.
     private void enlist(Character player)
     {
@@ -1691,6 +1710,7 @@ final class WorldPvpFollower
         const guid = player.state.guid, now = env.unixTime;
         PvpTeam side;
         const queued = wg.isQueued(guid, side);
+        keepWintergraspAuras(player, queued && wg.battling && player.state.zone == zoneWintergrasp, side);
         if (const by = guid in answerBy)
             if (now >= *by)
             {

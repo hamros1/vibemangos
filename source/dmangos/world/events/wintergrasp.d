@@ -33,7 +33,7 @@
  */
 module dmangos.world.events.wintergrasp;
 
-import dmangos.world.events.worldpvp : PvpTeam;
+import dmangos.world.events.worldpvp : Holder, holderOf, PvpTeam;
 
 /// The zone, and its map (Northrend).
 enum uint zoneWintergrasp = 4197, mapNorthrend = 571;
@@ -53,6 +53,14 @@ enum uint spellWintergraspVictory = 56902, spellWintergraspDefeat = 58494;
 enum uint spellRecruit = 37795, spellCorporal = 33280, spellFirstLieutenant = 55629;
 /// The kills (stacks) a rank holds before the next kill promotes: five as a Recruit, five more as a Corporal.
 enum uint killsPerRank = 5;
+
+/// Tenacity (3.3.5a Spell.dbc: "Being outnumbered has increased your tenacity", 20 stacks at most), and the honor
+/// it brings from five stacks, ten, fifteen: Great, Greater, Greatest Honor.
+enum uint spellTenacity = 58549, maxTenacity = 20;
+immutable uint[3] tenacityHonor = [58555, 58556, 58557];
+/// Tower Control ("additional damage for each tower controlled", 3 stacks): the attackers' a stack for each southern
+/// tower standing, the defenders' one for each brought down.
+enum uint spellTowerControl = 62064;
 
 /// Its world states (WorldStateUI.dbc).
 enum WintergraspWorldState : uint
@@ -147,14 +155,14 @@ struct WintergraspState
     uint battle;         /// the battle to come or under way, counted (what an invitation is for)
     ulong[][2] queued;   /// by side: queued for it (once it begins: in it, or asked in)
     ubyte[] buildings;   /// by `wintergraspBuildings`: each one's `BuildingState` (none yet: all whole)
-    ubyte[] attackersWorkshops; /// by `workshopStates`: 1 for each the attackers hold (in battle)
+    ubyte[] workshopHolders; /// by `workshopStates`: each one's `Holder` in battle (its banner's; none: contested)
     uint[2] vehicles;    /// by side: its vehicles in the field (the nodes count them)
 
     /// A copy of its own (its queues too).
     WintergraspState dup() const pure nothrow @safe
     {
         WintergraspState copy = {defender, battling, queueing, until, battle, [queued[0].dup, queued[1].dup],
-            buildings.dup, attackersWorkshops.dup, vehicles};
+            buildings.dup, workshopHolders.dup, vehicles};
         return copy;
     }
 
@@ -188,11 +196,19 @@ struct WintergraspState
         return true;
     }
 
-    /// Whose workshop `index` is (between battles all the defenders').
-    PvpTeam workshopHolder(size_t index) const pure nothrow @nogc @safe
+    /// Who holds workshop `index` (between battles: the defenders, all).
+    Holder workshopHolder(size_t index) const pure nothrow @nogc @safe
     {
-        const attackers = battling && index < attackersWorkshops.length && attackersWorkshops[index];
-        return attackers ? cast(PvpTeam)(1 - defender) : defender;
+        return battling && index < workshopHolders.length ? cast(Holder) workshopHolders[index] : holderOf(defender);
+    }
+
+    /// Workshop `index`'s banner is now `holder`'s (in battle); whether that changed it.
+    bool setWorkshop(size_t index, Holder holder) pure nothrow @nogc @safe
+    {
+        if (!battling || index >= workshopHolders.length || workshopHolders[index] == holder)
+            return false;
+        workshopHolders[index] = holder;
+        return true;
     }
 
     /// How many vehicles `team` may have: four for each workshop it holds, in battle.
@@ -201,7 +217,7 @@ struct WintergraspState
         uint cap;
         if (battling)
             foreach (i; 0 .. workshopStates.length)
-                cap += workshopHolder(i) == team ? vehiclesPerWorkshop : 0;
+                cap += workshopHolder(i) == holderOf(team) ? vehiclesPerWorkshop : 0;
         return cap;
     }
 
@@ -209,6 +225,37 @@ struct WintergraspState
     bool mayBuild(PvpTeam team) const pure nothrow @nogc @safe
     {
         return battling && team <= PvpTeam.max && vehicles[team] < vehicleCap(team);
+    }
+
+    /**
+     * In battle, the side outnumbered and its Tenacity's stacks: four for each whole of the other side's number over
+     * its own, at most twenty (`(more / fewer - 1) * 4`, the ratio itself: TrinityCore divides the counts as integers
+     * first, so a side 1.9 times the other gives none). False for none.
+     */
+    bool tenacity(out PvpTeam team, out uint stacks) const pure nothrow @nogc @safe
+    {
+        const alliance = queued[PvpTeam.alliance].length, horde = queued[PvpTeam.horde].length;
+        if (!battling || !alliance || !horde || alliance == horde)
+            return false;
+        const fewer = alliance < horde ? alliance : horde, more = alliance < horde ? horde : alliance;
+        const raw = (cast(double) more / fewer - 1) * 4;
+        stacks = raw >= maxTenacity ? maxTenacity : cast(uint) raw;
+        team = alliance < horde ? PvpTeam.alliance : PvpTeam.horde;
+        return stacks > 0;
+    }
+
+    /// The Tower Control stacks of a player of `team` in battle (0: none).
+    uint towerControl(PvpTeam team) const pure nothrow @nogc @safe
+    {
+        import dmangos.world.objects.buildings : BuildingState;
+
+        if (!battling)
+            return 0;
+        uint down, standing;
+        foreach (i, b; wintergraspBuildings)
+            if (b.kind == BuildingKind.southTower)
+                (building(i) == BuildingState.destroyed ? down : standing) += 1;
+        return team == defender ? down : standing;
     }
 
     /// Whether the attackers may take the relic: in battle, the vault's gate down.
@@ -243,8 +290,9 @@ struct WintergraspState
             battling = queueing = true;
             until = now + battleSeconds;
             buildings = null; // all whole again
-            attackersWorkshops = new ubyte[workshopStates.length];
-            attackersWorkshops[0 .. southernWorkshops] = 1;
+            workshopHolders = new ubyte[workshopStates.length];
+            workshopHolders[] = holderOf(defender);
+            workshopHolders[0 .. southernWorkshops] = holderOf(cast(PvpTeam)(1 - defender));
             vehicles = [0, 0];
         }
         return true;
@@ -259,7 +307,7 @@ struct WintergraspState
         ++battle;
         queued = [null, null];
         buildings = null; // and rebuilt for the next
-        attackersWorkshops = null;
+        workshopHolders = null;
         vehicles = [0, 0];
     }
 
@@ -329,8 +377,8 @@ struct WintergraspState
             const state = building(i) == BuildingState.rebuilding ? BuildingState.intact : building(i);
             states ~= [b.worldState, (side == PvpTeam.horde ? 4 : 7) + state];
         }
-        foreach (i, id; workshopStates) // (a workshop: intact, its holder's)
-            states ~= [id, workshopHolder(i) == PvpTeam.horde ? 4u : 7u];
+        foreach (i, id; workshopStates) // (a workshop: intact, its holder's, or nobody's)
+            states ~= [id, [1u, 7u, 4u][workshopHolder(i)]];
         return states;
     }
 
@@ -402,6 +450,35 @@ unittest
     assert(s.worldState(3749, value) && value == 4 && s.worldState(3704, value) == true && value == 7);
 }
 
+// Tenacity: by the ratio of the sides in the battle; Tower Control: by the southern towers.
+unittest
+{
+    import dmangos.world.objects.buildings : BuildingState;
+
+    WintergraspState s;
+    s.defender = PvpTeam.alliance;
+    s.advance(0);
+    s.advance(peaceSeconds);
+    PvpTeam team;
+    uint stacks;
+    s.queued = [[1, 2, 3, 4, 5, 6, 7, 8, 9, 10], [11, 12, 13, 14, 15, 16, 17, 18, 19]];
+    assert(!s.tenacity(team, stacks), "ten to nine: none");
+    s.queued[PvpTeam.horde] = s.queued[PvpTeam.horde][0 .. 5];
+    assert(s.tenacity(team, stacks) && team == PvpTeam.horde && stacks == 4, "twice as many: four");
+    s.queued[PvpTeam.horde] = s.queued[PvpTeam.horde][0 .. 4];
+    assert(s.tenacity(team, stacks) && stacks == 6, "two and a half times: six (not four)");
+    s.queued[PvpTeam.horde] = s.queued[PvpTeam.horde][0 .. 1];
+    assert(s.tenacity(team, stacks) && stacks == maxTenacity);
+    assert(s.towerControl(PvpTeam.horde) == 3 && s.towerControl(PvpTeam.alliance) == 0);
+    foreach (i, b; wintergraspBuildings)
+        if (b.kind == BuildingKind.southTower)
+        {
+            s.buildingChanged(i, BuildingState.destroyed, peaceSeconds);
+            break;
+        }
+    assert(s.towerControl(PvpTeam.horde) == 2 && s.towerControl(PvpTeam.alliance) == 1);
+}
+
 // The workshops: in battle the attackers hold the two southern, and four vehicles a workshop.
 unittest
 {
@@ -417,8 +494,12 @@ unittest
     s.vehicles[PvpTeam.alliance] = 8;
     assert(!s.mayBuild(PvpTeam.alliance) && s.worldState(WintergraspWorldState.allianceVehicles, value) && value == 8);
     assert(s.mayBuild(PvpTeam.horde));
+    // A workshop's banner taken: the cap moves with it; contested, nobody's.
+    assert(s.setWorkshop(2, Holder.alliance) && !s.setWorkshop(2, Holder.alliance));
+    assert(s.vehicleCap(PvpTeam.alliance) == 12 && s.vehicleCap(PvpTeam.horde) == 12);
+    assert(s.setWorkshop(3, Holder.none) && s.vehicleCap(PvpTeam.horde) == 8 && s.worldState(3700, value) && value == 1);
     s.finish(PvpTeam.horde, peaceSeconds + 60);
-    assert(s.vehicles == [0, 0] && s.workshopHolder(0) == PvpTeam.horde);
+    assert(s.vehicles == [0, 0] && s.workshopHolder(0) == Holder.horde);
 }
 
 // --- what world PvP's service is told and asked of it, and how it keeps it ---
