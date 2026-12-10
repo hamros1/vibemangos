@@ -71,6 +71,30 @@ void shieldGone(M, U, A)(M map, U shielded, const A aura)
         caster.session.classRules.rapture(shielded);
 }
 
+/// Mark of Blood: "Whenever the marked enemy deals damage to a target, that target is healed for $49005s2% of its
+/// maximum health. Lasts for $49005d or up to $49005n hits" (its tooltip): `attacker`'s `damage` to `victim`, under a
+/// mark, heals it (61607, by the mark's death knight while here) and spends a hit of it.
+void markOfBlood(U)(U attacker, U victim, uint damage)
+{
+    import dmangos.world.combat.unit : UnitKind;
+    import dmangos.world.spells.auraapplication : loseAuraOf;
+
+    enum uint mark = 49_005;
+    auto set = attacker.auraSet;
+    if (!damage || set is null || !victim || !victim.alive || attacker == victim)
+        return;
+    foreach (aura; set.list)
+        if (aura.spell.id == mark)
+        {
+            auto knight = attacker.map.unit(aura.caster);
+            if (knight && knight.kind == UnitKind.player && knight.session.state !is null)
+                knight.session.classRules.markOfBloodHeal(victim);
+            if (aura.charges && --aura.charges == 0)
+                loseAuraOf(attacker.map, attacker, aura);
+            return;
+        }
+}
+
 /// Grace's (`SPELL_AURA_MOD_HEALING_RECEIVED`, 283: "increasing all healing received from the Priest by $47930s2%",
 /// three stacks at most): `value` healed on `target` by `caster`, with what its auras of that caster's add.
 int healingFromCaster(U)(U target, ulong caster, int value)
@@ -99,8 +123,10 @@ mixin template WotlkClassRules()
 
     private MonoTime packHealReady; /// Improved Leader of the Pack's heal: once in 6 seconds
     private MonoTime honorReady; /// Honor Among Thieves' combo point: once a second
-    private MonoTime sacredShieldReady;
-    private MonoTime raptureReady; /// Rapture: "once every $63853d" /// Sacred Shield's absorb on this player: once in 6 seconds
+    private MonoTime sacredShieldReady; /// Sacred Shield's absorb on this player: once in 6 seconds
+    private MonoTime raptureReady; /// Rapture: "once every $63853d"
+    private MonoTime[2] eclipseReady; /// Eclipse's Solar, Lunar: "each has a separate $s1 sec cooldown"
+    private MonoTime pactReady; /// Demonic Pact: "This effect has a $53646s2 sec cooldown"
 
     /**
      * Replenishment (57669) from this player: the 10 members of its group or raid here (itself among them) with the
@@ -186,6 +212,22 @@ mixin template WotlkClassRules()
                 return false;
             casts ~= Procs.ProcCast(aegis, other.combatGuid,
                 CustomValues.first(cast(int)(hit.damage * aura.amount[0] / 100)));
+            return true;
+        case 48_516, 48_521, 48_525: // Eclipse
+            return i == 0 && eclipse(aura, hit); // (its two dummies: one proc)
+        case 48_496, 48_499, 48_500: // Living Seed: "When you critically heal your target with Swiftmend, Regrowth,
+        {                            // Nourish or Healing Touch ... plant a Living Seed on the target for $s1% of the
+                                     // amount healed" (its dummy names no class mask: the four by their flags)
+            enum uint seed = 48_504;
+            enum ulong healingTouch = 0x20, regrowth = 0x40, swiftmend = 0x2_0000_0000, nourish = 0x200_0000_0000_0000;
+            if (!(hit.procEx & ProcEx.criticalHit) || !hit.damage || !other || hit.spell is null
+                    || !ofFamily(hit.spell, SpellFamily.druid, healingTouch | regrowth | swiftmend | nourish))
+                return false;
+            casts ~= Procs.ProcCast(seed, other.combatGuid, CustomValues.first(cast(int)(hit.damage * aura.amount[0] / 100)));
+            return true;
+        }
+        case 48_504: // its bloom: the seed's amount healed (48503)
+            casts ~= Procs.ProcCast(48_503, me.state.guid, CustomValues.first(aura.amount[0]));
             return true;
         case 53_601: // Sacred Shield: "Each time the target takes damage they gain a Sacred Shield ... They cannot gain
             return sacredShield(aura, casts); // this effect more than once every $s2 sec"
@@ -446,7 +488,7 @@ mixin template WotlkClassRules()
         }
         if (judge(spell, target) || readiness(spell))
             return true;
-        if (fireNova(spell))
+        if (fireNova(spell) || starfall(spell) || demonicEmpowerment(spell, target))
             return true;
         enum uint waterElemental = 31_687, elementalTimed = 70_907, elementalForever = 70_908, eternalWater = 70_937;
         if (spell.id == waterElemental) // "Summon a Water Elemental to fight for the caster$?(s70937)[][ for $70907d]"
@@ -708,6 +750,210 @@ mixin template WotlkClassRules()
             }
     }
 
+    /**
+     * Eclipse: "When you critically hit with Starfire, you have a $h1% chance of increasing damage done by Wrath by
+     * $48517s1%. When you critically hit with Wrath, you have a ${$h*0.6}% chance of increasing your critical strike
+     * chance with Starfire by $48518s1%. Each effect lasts $48518d and each has a separate $s1 sec cooldown. Both
+     * effects cannot occur simultaneously" (its tooltip; its proc chance `$h` rolled before this).
+     */
+    private bool eclipse(Aura aura, const ref ProcHit hit)
+    {
+        import core.time : seconds;
+
+        enum uint solar = 48_517, lunar = 48_518;
+        enum ulong wrath = 0x1, starfire = 0x4;
+        if (!(hit.procEx & ProcEx.criticalHit) || hit.spell is null)
+            return false;
+        const byStarfire = ofFamily(hit.spell, SpellFamily.druid, starfire);
+        if (!byStarfire && !ofFamily(hit.spell, SpellFamily.druid, wrath))
+            return false;
+        const k = byStarfire ? 0 : 1;
+        if (env.now() < eclipseReady[k] || me.state.auras.find(solar) || me.state.auras.find(lunar)
+                || (!byStarfire && uniform01(me.map.random) >= 0.6f))
+            return false;
+        eclipseReady[k] = env.now() + aura.spell.simpleValue(0).seconds;
+        castCustom(byStarfire ? solar : lunar, me.state.guid);
+        return true;
+    }
+
+    /**
+     * Starfall's each second (its rank's dummy, 50286 and on): "You summon a flurry of stars from the sky on all targets
+     * within $53198a yards of the caster, each dealing $53195s1 Arcane damage ... Maximum 20 stars. Lasts $53201d" (its
+     * tooltip): over its ten seconds two stars a second, each at an enemy there at random (our reading of the 20).
+     */
+    private bool starfall(const(SpellInfo)* spell)
+    {
+        import std.random : uniform;
+        import dmangos.world.spells.casting : radius;
+
+        static immutable uint[2][] stars = [[50_286, 50_288], [53_196, 53_191], [53_197, 53_194], [53_198, 53_195]];
+        foreach (ref s; stars)
+            if (s[0] == spell.id)
+            {
+                const reach = radius(*spell, 0, env.clientData);
+                UnitRef[] near = me.map.playersNear(me.state.position, reach);
+                foreach (creature; me.map.creaturesNear(me.state.position, reach))
+                    near ~= me.map.unitOf(creature);
+                UnitRef[] enemies;
+                foreach (other; near)
+                    if (other && other.alive && hostileTo(other))
+                        enemies ~= other;
+                foreach (n; 0 .. enemies.length ? 2 : 0)
+                    castCustom(s[1], enemies[uniform(0, enemies.length, me.map.random)].combatGuid);
+                return true;
+            }
+        return false;
+    }
+
+    /// Mark of Blood's heal of `healed` (`dmangos.world.spells.wotlkclassrules.markOfBlood`): 61607, its percent.
+    package(dmangos.world) void markOfBloodHeal(UnitRef healed)
+    {
+        enum uint markHeal = 61_607;
+        castCustom(markHeal, healed.combatGuid);
+    }
+
+    /**
+     * A proc of 3.3.5a's that casts other than its data says (`ClassRules.procTrigger`), into `c`; true if `aura` was
+     * one (`casts`: whether anything is cast). Blood Presence's (63611): "healing the Death Knight by $48266s2% of
+     * damage dealt. Only damage dealt to targets that grant experience or honor" (its tooltip; its trigger names a
+     * placeholder), 50475 for that share.
+     */
+    private bool wotlkProcTrigger(Aura aura, const ref ProcHit hit, UnitRef other, ref Procs.ProcCast c, ref bool casts)
+    {
+        import dmangos.world.character.experience : grayLevel;
+
+        enum uint bloodPresence = 63_611, bloodHeal = 50_475;
+        if (aura.spell.id != bloodPresence)
+            return false;
+        casts = hit.damage && other && other.combatGuid != me.state.guid
+            && (other.kind == UnitKind.player || other.fields.level > grayLevel(me.state.level));
+        if (casts)
+            c = Procs.ProcCast(bloodHeal, me.state.guid, CustomValues.first(cast(int)(hit.damage * aura.amount[1] / 100)));
+        return true;
+    }
+
+    /**
+     * Threat of Thassarian: "When dual-wielding, your Death Strikes, Obliterates, Plague Strikes, Rune Strikes, Blood
+     * Strikes and Frost Strikes have a $s1% chance to also deal damage with your offhand weapon" (its tooltip): each
+     * rank's off-hand twin at the target struck (needing a weapon there: its `SPELL_ATTR_EX3_REQ_OFFHAND`). True if
+     * `spell` was one of the strikes.
+     */
+    private bool thassarian(const(SpellInfo)* spell, ulong target)
+    {
+        import std.algorithm.searching : canFind;
+
+        static immutable uint[2][] twins = [[49_998, 66_188], [49_999, 66_950], [45_463, 66_951], [49_923, 66_952],
+            [49_924, 66_953], [49_020, 66_198], [51_423, 66_972], [51_424, 66_973], [51_425, 66_974], [45_462, 66_216],
+            [49_917, 66_988], [49_918, 66_989], [49_919, 66_990], [49_920, 66_991], [49_921, 66_992], [56_815, 66_217],
+            [45_902, 66_215], [49_926, 66_975], [49_927, 66_976], [49_928, 66_977], [49_929, 66_978], [49_930, 66_979],
+            [49_143, 66_196], [51_416, 66_958], [51_417, 66_959], [51_418, 66_960], [51_419, 66_961], [55_268, 66_962]];
+        static immutable uint[] talent = [65_661, 66_191, 66_192];
+        foreach (ref t; twins)
+            if (t[0] == spell.id)
+            {
+                foreach (aura; me.state.auras.list)
+                    if (talent.canFind(aura.spell.id))
+                    {
+                        if (uniform01(me.map.random) * 100 < aura.amount[0])
+                            castCustom(t[1], target);
+                        break;
+                    }
+                return true;
+            }
+        return false;
+    }
+
+    /**
+     * Crypt Fever: "Your diseases also cause Crypt Fever, which increases disease damage taken by the target by
+     * $50508s1%"; Ebon Plaguebringer: "Your Crypt Fever morphs into Ebon Plague" (their tooltips): at each tick of a
+     * disease of this death knight's, its rank's debuff on `victim` anew (lasting as the disease ticks on).
+     */
+    private void cryptFever(UnitRef victim, const ref ProcHit hit)
+    {
+        enum disease = 3;
+        static immutable uint[3] fever = [49_032, 49_631, 49_632], plaguebringer = [51_099, 51_160, 51_161];
+        static immutable uint[3] feverDebuff = [50_508, 50_509, 50_510], plagueDebuff = [51_726, 51_734, 51_735];
+        if (hit.spell is null || hit.spell.casting.dispel != disease || hit.spell.casting.spellFamilyName != SpellFamily.deathKnight
+                || !victim || !victim.alive)
+            return;
+        uint debuff;
+        foreach (k; 0 .. 3)
+            if (me.state.auras.find(fever[k]))
+                debuff = feverDebuff[k];
+        foreach (k; 0 .. 3)
+            if (debuff && me.state.auras.find(plaguebringer[k]))
+                debuff = plagueDebuff[k];
+        if (debuff)
+            castCustom(debuff, victim.combatGuid);
+    }
+
+    /// The 3.3.5a cast checks of these rules (`SpellCastResult.ok`: none fails): Raise Dead's corpse; Hunger for Blood:
+    /// "Requires a bleed effect to be active on the target"; Demonic Circle: Teleport, the circle it goes to.
+    private SpellCastResult wotlkCastCheck(const(SpellInfo)* spell, UnitRef target)
+    {
+        enum uint hungerForBlood = 51_662, circleTeleport = 48_020;
+        if (!raiseDeadReady(spell))
+            return SpellCastResult.reagents;
+        if (spell.id == hungerForBlood && !bleedingOn(target))
+            return SpellCastResult.targetAuraState;
+        if (spell.id == circleTeleport && me.map.findObject(me.effects.slotObject(0)) is null)
+            return SpellCastResult.badImplicitTargets;
+        return SpellCastResult.ok;
+    }
+
+    /**
+     * Demonic Empowerment: "Grants the Warlock's summoned demon Empowerment" (its tooltip, by demon): the demon casts
+     * its own on itself (54444 the Imp's, 54443 the Voidwalker's, 54435 the Succubus', 54509 the Felhunter's, 54508
+     * the Felguard's).
+     */
+    private bool demonicEmpowerment(const(SpellInfo)* spell, UnitRef target)
+    {
+        import dmangos.world.creatures.eventai : castTriggered;
+
+        enum uint empowerment = 47_193;
+        static immutable uint[2][] byDemon = [[416, 54_444], [1860, 54_443], [1863, 54_435], [417, 54_509],
+            [17_252, 54_508]];
+        if (spell.id != empowerment)
+            return false;
+        auto pet = me.pets.ownPet;
+        if (pet is null || !pet.alive || pet.ai is null)
+            return true;
+        foreach (ref d; byDemon)
+            if (d[0] == pet.template_.entry)
+                pet.ai.castSpell(env.worldData.spells.spell(d[1]), pet.guid, castTriggered);
+        return true;
+    }
+
+    /**
+     * Demonic Pact: "your pet's criticals apply the Demonic Pact effect to your party or raid members. Demonic Pact
+     * increases spell power by $s1% of your Spell Damage for $48090d. This effect has a $53646s2 sec cooldown" (its
+     * tooltip): the pet's aura 53646 at its critical hit (`pet`'s procs ask its owner's rules, this). True if
+     * `aura` was it (handled here, whatever came of it).
+     */
+    package(dmangos.world) bool demonicPact(Aura aura, bool critical)
+    {
+        import core.time : seconds;
+        import std.algorithm.searching : canFind;
+
+        enum uint petPact = 53_646, pact = 48_090;
+        static immutable uint[] talent = [47_236, 47_237, 47_238, 47_239, 47_240];
+        if (aura.spell.id != petPact)
+            return false;
+        if (!critical || env.now() < pactReady)
+            return true;
+        foreach (mine; me.state.auras.list)
+            if (talent.canFind(mine.spell.id) && mine.caster == me.state.guid)
+            {
+                enum fire = 1 << 2, shadow = 1 << 5;
+                const fireDamage = me.spells.spellPower(fire), shadowDamage = me.spells.spellPower(shadow);
+                const power = cast(int)((fireDamage > shadowDamage ? fireDamage : shadowDamage) * mine.amount[0] / 100);
+                pactReady = env.now() + aura.spell.simpleValue(1).seconds;
+                castCustom(pact, me.state.guid, CustomValues([power, power, 0], 0b11));
+                break;
+            }
+        return true;
+    }
+
     /// Whether `unit` bleeds (Hunger for Blood's need): an aura of the bleed mechanic on it.
     private bool bleedingOn(UnitRef unit)
     {
@@ -755,6 +1001,7 @@ mixin template WotlkClassRules()
     private void wotlkVictimProcs(UnitRef victim, const ref ProcHit hit)
     {
         enum ulong mindBlast = 0x2000;
+        cryptFever(victim, hit);
         if (hit.spell is null || !hit.damage || !ofFamily(hit.spell, SpellFamily.priest, mindBlast))
             return;
         if (auto set = aurasOf(victim))
@@ -775,6 +1022,9 @@ mixin template WotlkClassRules()
         enum charges = 3; // "${$34027M1*3}%"
         if (apply && aura.has(AuraType.openStable)) // Call Stabled Pet: the stable's list, by the player itself
             return me.pets.sendStableList(me.state.guid);
+        if (apply && aura.spell.id == 48_020) // Demonic Circle: Teleport: "Teleports you to your Demonic Circle and
+            if (auto circle = me.map.findObject(me.effects.slotObject(0))) // removes all snare effects" (its aura)
+                me.travel.commandTeleport(me.state.mapId, circle.position);
         enum uint clearcasting = 12_536, presenceOfMind = 12_043;
         if (apply && (aura.spell.id == clearcasting || aura.spell.id == presenceOfMind)) // Arcane Potency: "Increases
             foreach (rank; [[31_572u, 57_531], [31_571u, 57_529]]) // the critical strike chance of your next damaging
@@ -786,6 +1036,38 @@ mixin template WotlkClassRules()
         enum uint honorSignal = 52_916;
         if (apply && aura.spell.id == honorSignal)
             return honorAmongThieves();
+        enum uint savageRoar = 52_610, roarBonus = 62_071, instincts = 61_336, instinctsHealth = 50_322, seed = 48_504;
+        // Their effects, which no data of theirs names, while they last: Savage Roar's damage (62071), Survival
+        // Instincts' health, Frost Presence's "increasing Stamina by $61261s1%", Blood Presence's "healing the Death
+        // Knight by $50371s1% of damage dealt" (63611, `wotlkProcTrigger`).
+        static immutable uint[2][] companions = [[savageRoar, roarBonus], [instincts, instinctsHealth],
+            [48_263, 61_261], [48_266, 63_611]];
+        uint companion;
+        foreach (ref c; companions)
+            if (c[0] == aura.spell.id)
+                companion = c[1];
+        if (companion)
+        {
+            if (!apply)
+            {
+                if (auto gone = me.state.auras.find(companion))
+                    me.auras.removeAura(gone);
+                return;
+            }
+            // Survival Instincts: "grants you $s1% of your maximum health for $d ... After the effect expires, the
+            // health is lost": 50322's more maximum health and that much healed
+            const health = cast(int)(me.state.values.maxHealth * aura.amount[0] / 100);
+            castCustom(companion, me.state.guid, companion == instinctsHealth ? CustomValues.first(health) : CustomValues.init);
+            if (auto made = me.state.auras.find(companion)) // (Savage Roar's: as long as the finisher's by its points)
+            {
+                made.duration = aura.duration;
+                made.maxDuration = aura.maxDuration;
+                me.state.auras.writeSlot(made, me.state.values);
+            }
+            return;
+        }
+        if (apply && aura.spell.id == seed) // Living Seed: "will bloom when the target is next attacked": once
+            aura.charges = 1;
         enum uint tidalForce = 55_198, tidalStacks = 55_166;
         if (apply && aura.spell.id == tidalForce) // "Increases the critical effect chance ... by $55198s1%. Each
         {                                         // critical heal reduces the chance by 20%": 3 stacks of 55166's 20

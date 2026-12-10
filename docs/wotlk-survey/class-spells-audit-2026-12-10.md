@@ -130,6 +130,34 @@ The owner asked for all of these to be fixed (2026-12-10). Fixed so far:
   - Mage: Summon Water Elemental (permanent under its glyph). Fingers of Frost: the proc on chill effects, and two
     spells treated as against a frozen target (Shatter's crit, Ice Lance's triple damage). Arcane Potency.
     Incanter's Absorption.
+- **Broken core abilities**, second batch:
+  - Druid:
+    - Savage Roar's 62071, for as long as the finisher's points give.
+    - Survival Instincts' health, lost when it ends.
+    - Starfall: two stars a second at random enemies within its reach. Ten seconds, "Maximum 20 stars"; the two a
+      second is our reading of the 20.
+    - Eclipse: Solar after a Starfire crit at the talent's chance, Lunar after a Wrath crit at 0.6 of it. Each has
+      its own 30 seconds, and neither comes while the other lasts.
+    - Living Seed: planted by the four heals' crits, and blooms at the next blow to its holder.
+    - Tree of Life: 34123's own 6% and 5420's mana cost, instead of 2.4.3's Spirit formula.
+  - Warlock:
+    - Metamorphosis' passives in form 22: 54817, and 54879's crit reduction. 54879's aura 275 lets the warlock's
+      spells be cast in the form.
+    - Demonic Circle: Teleport goes to the circle, and fails without one. No range limit, since the tooltips name
+      none.
+    - Demonic Pact: the pet's 53646. Its crit gives the party 48090 for the talent's percent of the warlock's fire
+      or shadow power, once in 20 seconds.
+    - Demonic Empowerment: each demon's own.
+  - Death knight:
+    - Mark of Blood: each blow of the marked heals its victim 4% of its maximum health. Up to 20 blows; the heal
+      needs the death knight on the map.
+    - Threat of Thassarian: each strike's off-hand twin of the same rank, at the talent's chance.
+    - Frost Presence's 61261 (Stamina).
+    - Blood Presence's 63611: heals 4% of the damage dealt, only against targets that give experience or honor.
+    - Crypt Fever and Ebon Plague: renewed on the target at each tick of the death knight's diseases (from the first
+      tick, not the landing). Aura 284 adds its percent to disease damage taken; Ebon Plague's dummy adds the magic
+      share (`tooltipeffects`).
+  - Left: Raise Ally, which needs a player to control a ghoul. No such control exists here.
 
 ## Causes behind many findings
 

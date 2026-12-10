@@ -990,11 +990,12 @@ package(dmangos.world):
     {
         // The health Last Stand's aura grants (12976, `MOD_INCREASE_HEALTH`: "grants you 30% of your maximum hit
         // points... After the effect expires, the hit points are lost"): the health itself, not only its maximum.
-        enum uint lastStandHealth = 12976;
+        // 3.3.5a's Survival Instincts' (50322) alike.
+        enum uint lastStandHealth = 12976, instinctsHealth = 50_322;
         int granted;
         foreach (i; 0 .. 3)
             if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.modIncreaseHealth && me.map !is null
-                    && aura.spell.id == lastStandHealth)
+                    && (aura.spell.id == lastStandHealth || (isWotlk && aura.spell.id == instinctsHealth)))
                 granted += aura.amount[i];
         const healthBefore = cast(int) me.state.values.health;
         if (stats)

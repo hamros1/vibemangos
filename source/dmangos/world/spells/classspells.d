@@ -628,9 +628,7 @@ final class ClassRules
             if (!target.creature.tappedBy(me.state.guid, group is null ? 0 : group.id))
                 return SpellCastResult.cantCastOnTapped;
         }
-        // Conflagrate; 3.3.5a's Hunger for Blood: "Requires a bleed effect to be active on the target"
-        if ((isConflagrate(spell) && spell.hasEffect(SpellEffect.schoolDamage) && immolationOn(target) is null)
-                || (isWotlk && spell.id == 51_662 && !bleedingOn(target)))
+        if (isConflagrate(spell) && spell.hasEffect(SpellEffect.schoolDamage) && immolationOn(target) is null)
             return SpellCastResult.targetAuraState;
         // Hammer of Wrath (its visual: CMaNGOS's way of telling it)
         enum uint hammerOfWrathVisual = 7250;
@@ -642,8 +640,9 @@ final class ClassRules
             if (health[0] > health[1] / 5)
                 return SpellCastResult.badTargets;
         }
-        if (isWotlk && !raiseDeadReady(spell)) // Raise Dead: a corpse near, or Corpse Dust
-            return SpellCastResult.reagents;
+        const failed = isWotlk ? wotlkCastCheck(spell, target) : SpellCastResult.ok; // (Raise Dead's corpse, Demonic
+        if (failed != SpellCastResult.ok) // Circle's circle, ...: dmangos.world.spells.wotlkclassrules)
+            return failed;
         if (isDeathPact(spell) && !deathPactMinion(me.state.position, deathPactReach(spell))) // its sacrifice
             return SpellCastResult.noPet;
         // Swiftmend (`spell_swiftmend`)
@@ -1268,8 +1267,8 @@ final class ClassRules
                         castCustom(id, me.state.guid);
             }
         }
-        static if (isTbc)
-            if (hit.length)
+        static if (isTbc) // (3.3.5a's Threat of Thassarian: dmangos.world.spells.wotlkclassrules)
+            if (hit.length && !(isWotlk && thassarian(spell, hit[0])))
                 lightningOverload(spell, hit[0]);
         static if (isTbc && !isWotlk) // (3.3.5a's Arcane Blast triggers it itself: its effect 64)
         {
@@ -1990,7 +1989,8 @@ final class ClassRules
         static if (isTbc && !isWotlk)
             if (!moltenArmorStruck(aura, hit))
                 return false;
-        if (me.physicalClasses.procTrigger(aura, c, casts) || tbcProcTrigger(aura, i, other, c, casts))
+        if (me.physicalClasses.procTrigger(aura, c, casts) || tbcProcTrigger(aura, i, other, c, casts)
+                || (isWotlk && wotlkProcTrigger(aura, hit, other, c, casts)))
             return casts;
         const spell = aura.spell;
         enum uint pyroclasmFirst = 18096;

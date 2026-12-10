@@ -1063,7 +1063,10 @@ struct AuraSet
         float factor = 1;
         foreach (aura; list)
             foreach (i; 0 .. 3)
-                if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.modMechanicDamageTakenPercent)
+                if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.modDiseaseDamageTaken
+                        && spell.casting.dispel == 3) // (284, 3: a disease; Crypt Fever and Ebon Plague)
+                    factor *= 1 + aura.amount[i] / 100.0f;
+                else if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.modMechanicDamageTakenPercent)
                 {
                     const mechanic = aura.spell.miscValue[i];
                     if (mechanic && (spell.casting.mechanic == mechanic || spell.casting.effectMechanic[0] == mechanic

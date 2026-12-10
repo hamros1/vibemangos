@@ -5,7 +5,7 @@
  */
 module dmangos.world.spells.formpassives;
 
-import dmangos.clientversion : isTbc;
+import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.character : Character;
 import dmangos.world.core.defines : PlayerClass;
 import dmangos.world.core.worldenvironment : WorldEnvironment;
@@ -97,8 +97,25 @@ package(dmangos.world) FormPassive[] formPassivesOf(Character me, WorldEnvironme
                         [p.simpleValue(0), p.simpleValue(1), p.simpleValue(2)], 1u << (flightFormIds[k] - 1));
     }
     // Tree of Life: "you increase healing received by $5420s1% of your total Spirit for all party members within 45
-    // yards" (its tooltip): its party aura 34123, of the spirit as the form is taken, in form 2.
-    static if (isTbc)
+    // yards" (its tooltip): its party aura 34123, of the spirit as the form is taken, in form 2. 3.3.5a's: "increase
+    // healing received by $34123s1% for all party and raid members", 34123's own amount, and 5420's 20% less mana.
+    static if (isWotlk)
+    {
+        // Metamorphosis (form 22): its passives, which no spell names (54817: Demon Charge's and Immolation Aura's
+        // costs; 54879: "reduces the chance you'll be critically hit by melee attacks by $54879s1%", and the warlock's
+        // spells cast in it, `SPELL_AURA_MOD_IGNORE_SHAPESHIFT` over its whole family).
+        enum uint metamorphosis = 47_241;
+        foreach (passive; [54_817u, 54_879])
+            if (const p = env.worldData.spells.spell(passive))
+                passives ~= FormPassive(passive, me.state.knowsSpell(metamorphosis),
+                    [p.simpleValue(0), p.simpleValue(1), p.simpleValue(2)], 1u << (22 - 1));
+        enum uint treeOfLife = 33_891;
+        foreach (passive; [34_123u, 5420])
+            if (const p = env.worldData.spells.spell(passive))
+                passives ~= FormPassive(passive, me.state.knowsSpell(treeOfLife),
+                    [p.simpleValue(0), p.simpleValue(1), p.simpleValue(2)], 1u << (2 - 1));
+    }
+    else static if (isTbc)
     {
         enum uint treeOfLife = 33891, treeAura = 34123, treeShare = 5420;
         import dmangos.world.core.defines : Stat;

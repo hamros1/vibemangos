@@ -18,7 +18,8 @@ module dmangos.world.creatures.procs;
 mixin template CreatureProcs()
 {
     import dmangos.world.creatures.lore : CreatureLore;
-    import dmangos.world.spells.procs : effectProcsOn, procEventMatches, ProcHit;
+    import dmangos.clientversion : isWotlk;
+    import dmangos.world.spells.procs : effectProcsOn, procEventMatches, ProcEx, ProcHit;
 
     private bool inCreatureProc; // casting what its procs cast
 
@@ -64,7 +65,8 @@ mixin template CreatureProcs()
                 if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.procTriggerSpell
                         && effectProcsOn(aura.spell, i, event, hit))
                     effects |= 1 << i;
-            if (!effects)
+            if (!effects || (isWotlk && owner !is null // (Demonic Pact: dmangos.world.spells.wotlkclassrules)
+                    && owner.classRules.demonicPact(aura, (hit.procEx & ProcEx.criticalHit) != 0)))
                 continue;
             float chance = event !is null && event.customChance ? event.customChance : aura.spell.casting.procChance;
             if (owner !is null)

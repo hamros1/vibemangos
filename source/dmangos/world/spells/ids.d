@@ -547,7 +547,7 @@ enum AuraType : uint
     n281 = 281,
     n282 = 282,
     modHealingFromCaster = 283, /// 3.3.5a: more healing from its caster (Grace)
-    n284 = 284,
+    modDiseaseDamageTaken = 284, /// 3.3.5a: more damage from diseases (Crypt Fever: "increases disease damage taken")
     modAttackPowerOfArmor = 285, /// 3.3.5a: a point of attack power for so much armor (Bladed Armor)
     abilityPeriodicCrit = 286, /// 3.3.5a: the spells of its class mask's effects over time may crit (Shadowform, Pandemic)
     n287 = 287,

@@ -31,7 +31,7 @@ import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.objects : UpdateValues;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.spells.auraapplication : periodicTick;
-import dmangos.world.spells.wotlkclassrules : shieldGone;
+import dmangos.world.spells.wotlkclassrules : markOfBlood, shieldGone;
 import dmangos.world.spells.classspells : seedBurstOf;
 
 /// What a unit is.
@@ -682,6 +682,8 @@ void dealDamage(UnitRef attacker, UnitRef victim, uint damage, const Blow blow)
                 victim.creature.ai.parried();
             break;
         }
+    static if (isWotlk) // (dmangos.world.spells.wotlkclassrules)
+        markOfBlood(attacker, victim, damage);
     countKillingBlow(attacker, victim, damage);
     final switch (victim.kind)
     {

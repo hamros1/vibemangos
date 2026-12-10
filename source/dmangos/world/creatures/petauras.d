@@ -162,10 +162,14 @@ final class PetAuras
             if (const info = env.worldData.spells.spell(s.spell))
                 if (info.isPassive && info.hasEffect(SpellEffect.applyAura))
                     passives ~= s.spell;
-        foreach (aura; me.state.auras.list) // the owner's talents' (`spell_pet_auras`)
-            if (aura.caster == me.state.guid)
+        foreach (aura; me.state.auras.list) // the owner's talents' (`spell_pet_auras`; Demonic Pact's 53646: its
+            if (aura.caster == me.state.guid) // tooltip's $53646s2)
+            {
                 if (const given = env.worldData.pets.petAuraOf(aura.spell.id, pet.template_.entry))
                     passives ~= given;
+                else if (isWotlk && aura.spell.id >= 47_236 && aura.spell.id <= 47_240)
+                    passives ~= 53_646;
+            }
         const level = pet.values.level;
         outdoorsWas = petOutdoors(pet);
         foreach (id; passives)

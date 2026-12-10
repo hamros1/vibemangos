@@ -32,6 +32,10 @@ static immutable HiddenEffect[] hiddenEffects = [
     HiddenEffect(25899, AuraType.modDamagePercentTaken, 127, -3, "reducing damage taken from all sources by $s1%"),
     HiddenEffect(25899, AuraType.modTotalStatPercentage, 0, 10, "increasing strength and stamina by $s2%"),
     HiddenEffect(25899, AuraType.modTotalStatPercentage, 2, 10, "increasing strength and stamina by $s2%"),
+    // Ebon Plague by rank: its second effect a dummy ($s2 4, 9, 13)
+    HiddenEffect(51_726, AuraType.modDamagePercentTaken, 126, 4, "increases magic damage taken by $s2%"),
+    HiddenEffect(51_734, AuraType.modDamagePercentTaken, 126, 9, "increases magic damage taken by $s2%"),
+    HiddenEffect(51_735, AuraType.modDamagePercentTaken, 126, 13, "increases magic damage taken by $s2%"),
 ] : null);
 
 /// The hidden effects of `spell` (none for most: a scan of a short table).

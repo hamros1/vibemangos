@@ -881,6 +881,13 @@ final class SpellEffects
         me.pets.checkpointSummons(Yes.immediate);
     }
 
+    /// The game object this player put down in `slot` (`SPELL_EFFECT_SUMMON_OBJECT_SLOT1` .. 4: a trap, 3.3.5a's
+    /// Demonic Circle); 0 if none.
+    package(dmangos.world) ulong slotObject(size_t slot) const
+    {
+        return slot < trapSlots.length ? trapSlots[slot] : 0;
+    }
+
     /// The trap of `slot` goes (if any).
     private void removeTrap(size_t slot)
     {
