@@ -35,10 +35,11 @@ import std.typecons : Flag, No, Yes;
 import core.time : Duration, seconds;
 
 import dmangos.cluster.services : Call, Service, ServiceKind;
-import dmangos.clientversion : isTbc;
+import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.battleground : defenseMessage;
 import dmangos.protocol.worldstate : updateWorldState;
 import dmangos.world.data.clientdata : WorldSafeLocsEntry;
+import dmangos.world.events.wintergrasp;
 
 /// A side, as an index.
 enum PvpTeam : ubyte
@@ -501,6 +502,14 @@ struct WorldPvp
     Holder twinSpire; /// Twin Spire Ruins' holder (2.4.3)
     Holder spiritLock; /// the side that holds Terokkar's spirit towers for now (2.4.3)
     uint spiritLockLeft; /// ditto, its seconds left
+    WintergraspState wintergrasp; /// (3.3.5a)
+
+    /// A copy of its own.
+    WorldPvp dup() const pure nothrow @safe
+    {
+        WorldPvp copy = {towers, silithus, twinSpire, spiritLock, spiritLockLeft, wintergrasp.dup};
+        return copy;
+    }
 
     /// Whether `tower`'s slider may move: not a spirit tower while they are held.
     bool capturable(size_t tower) const pure nothrow @nogc @safe
@@ -709,7 +718,9 @@ struct WorldPvp
     uint[2][] worldStates(uint zone, int near) const pure @safe
     {
         uint[2][] states;
-        if (zone == zoneEasternPlaguelands)
+        if (isWotlk && zone == zoneWintergrasp)
+            states ~= wintergrasp.worldStates();
+        else if (zone == zoneEasternPlaguelands)
         {
             states ~= [stateTowersAlliance, held(PvpTeam.alliance)];
             states ~= [stateTowersHorde, held(PvpTeam.horde)];
@@ -1013,6 +1024,94 @@ struct StandardPlanted
 }
 
 /// Asking for the state as it stands.
+/// 3.3.5a: a player asks to queue for Wintergrasp's battle (its side).
+struct WintergraspQueueRequest
+{
+    ulong player;
+    PvpTeam team;
+}
+
+/// ditto: how it went, and whether the battle is yet to begin.
+struct WintergraspQueueReply
+{
+    Queued result;
+    bool warmup;
+}
+
+/// ditto: it leaves the queue, or the battle.
+struct WintergraspLeave
+{
+    ulong player;
+}
+
+/// Wintergrasp's state as its `world_state` row keeps it: "1 " and its bytes in Base64.
+string savedWintergrasp(const ref WintergraspState state)
+{
+    import std.base64 : Base64;
+    import dmangos.plaindata : encode;
+
+    ubyte[] bytes;
+    encode(bytes, state);
+    return "1 " ~ Base64.encode(bytes).idup;
+}
+
+/// ditto, read back; unchanged if the row is empty or not one of these.
+void restoreWintergrasp(string saved, ref WintergraspState state)
+{
+    import std.base64 : Base64;
+    import dmangos.plaindata : decode;
+
+    if (saved.length < 3 || saved[0 .. 2] != "1 ")
+        return;
+    try
+    {
+        const(ubyte)[] bytes = Base64.decode(saved[2 .. $]);
+        WintergraspState loaded;
+        decode(bytes, loaded);
+        if (!bytes.length && loaded.defender <= PvpTeam.max)
+            state = loaded;
+    }
+    catch (Exception error)
+    {
+        import dmangos.log : warning;
+
+        warning!"Wintergrasp: its saved state could not be read (%s); it starts anew"(error.msg);
+    }
+}
+
+/// 3.3.5a: Wintergrasp's clock runs in the service, its queue answers, and its state is kept and read back.
+unittest
+{
+    long now = 1_000_000;
+    string kept;
+    WorldPvp[] told;
+    WorldPvpHost host;
+    host.clock = () => now;
+    host.keepWintergrasp = (string text) { kept = text; };
+    host.announce = (const ref WorldPvp w) { told ~= w.dup; };
+    static if (isWotlk)
+        host.tick(1.seconds);
+    else
+        host.state.wintergrasp.advance(now); // (its clock runs in 3.3.5a's alone)
+    assert(host.state.wintergrasp.until == now + peaceSeconds);
+    auto request = WintergraspQueueRequest(5, PvpTeam.horde);
+    assert(host.wintergraspQueue(request).result == Queued.closed);
+    now += peaceSeconds - queueLead;
+    host.state.wintergrasp.advance(now);
+    const reply = host.wintergraspQueue(request);
+    assert(reply.result == Queued.yes && reply.warmup && told[$ - 1].wintergrasp.queued[PvpTeam.horde] == [5]);
+    WintergraspState back;
+    restoreWintergrasp(kept, back);
+    assert(back == host.state.wintergrasp);
+    restoreWintergrasp("not ours", back);
+    restoreWintergrasp("1 !!!", back);
+    assert(back == host.state.wintergrasp);
+    const leaving = WintergraspLeave(5);
+    host.wintergraspLeave(leaving);
+    assert(host.state.wintergrasp.queued[PvpTeam.horde].length == 0 && kept.length);
+    assert(host.state.worldStates(zoneWintergrasp, -1).length == (isWotlk ? 10 : 0));
+}
+
 struct WorldPvpQuery
 {
     ushort node;
@@ -1029,6 +1128,8 @@ struct WorldPvpHost
 {
     WorldPvp state;
     void delegate(const ref WorldPvp) announce;   /// tells every node
+    long delegate() clock;                        /// Unix time (3.3.5a: Wintergrasp's clock)
+    void delegate(string) keepWintergrasp;        /// saves Wintergrasp's state, which outlives a restart
 
     /// A node's report counts for this long, unless renewed (its node may have gone).
     enum presenceLifetime = 15.seconds;
@@ -1079,9 +1180,33 @@ struct WorldPvpHost
         return state;
     }
 
+    /// 3.3.5a: a player of level 75 or more asks to queue for Wintergrasp's battle.
+    @Call WintergraspQueueReply wintergraspQueue(const ref WintergraspQueueRequest r)
+    {
+        if (r.team > PvpTeam.max)
+            return WintergraspQueueReply(Queued.closed);
+        auto wintergrasp = &state.wintergrasp;
+        PvpTeam side;
+        const already = wintergrasp.isQueued(r.player, side);
+        const result = wintergrasp.join(r.player, r.team);
+        if (result == Queued.yes && !already)
+            wintergraspChanged();
+        return WintergraspQueueReply(result, !wintergrasp.battling);
+    }
+
+    /// ditto: it leaves the queue, or the battle.
+    @Call void wintergraspLeave(const ref WintergraspLeave l)
+    {
+        if (state.wintergrasp.leave(l.player))
+            wintergraspChanged();
+    }
+
     /// Once a second the sliders move by the players counted; and the state again, now and then.
     void tick(Duration elapsed)
     {
+        static if (isWotlk)
+            if (clock !is null && state.wintergrasp.advance(clock()))
+                wintergraspChanged();
         foreach (node; reports.keys)
             if ((reports[node].age += elapsed) > presenceLifetime)
                 reports.remove(node);
@@ -1131,6 +1256,14 @@ struct WorldPvpHost
         return state.spiritTowersPass(whole) || changed;
     }
 
+    /// Wintergrasp's state is kept, and told.
+    private void wintergraspChanged()
+    {
+        if (keepWintergrasp !is null)
+            keepWintergrasp(savedWintergrasp(state.wintergrasp));
+        tell();
+    }
+
     private void tell()
     {
         sinceAnnounced = Duration.zero;
@@ -1151,7 +1284,7 @@ unittest
         WorldPvpHost h;
         if (saved.length)
             decode(saved, h.state);
-        h.announce = (const ref WorldPvp w) { told ~= w; };
+        h.announce = (const ref WorldPvp w) { told ~= w.dup; };
         return h;
     }
 
@@ -1230,6 +1363,7 @@ version (unittest) private import core.time : msecs;
  */
 final class WorldPvpFollower
 {
+    import dmangos.world.character : Character;
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
@@ -1278,7 +1412,7 @@ final class WorldPvpFollower
     void heard(const ref WorldPvp now)
     {
         const before = state;
-        state = now;
+        state = now.dup;
         const first = !heardOnce;
         heardOnce = true;
         foreach (session; players)
@@ -1307,6 +1441,196 @@ final class WorldPvpFollower
         }
         if (!first)
             silithystNews(before.silithus, now.silithus);
+        static if (isWotlk)
+            if (!first)
+                wintergraspNews(before.wintergrasp, now.wintergrasp);
+    }
+
+    /// World PvP's service, on the node the cluster places it on: from the state it moved with, or anew (it was not
+    /// saved in 1.12: a restart began it again); 3.3.5a's Wintergrasp from its row, which outlives a restart.
+    package(dmangos.world) WorldPvpHost newHost(const(ubyte)[] moved)
+    {
+        import dmangos.plaindata : decode;
+
+        WorldPvpHost host;
+        if (moved.length)
+            decode(moved, host.state);
+        static if (isWotlk)
+        {
+            if (!host.state.wintergrasp.until)
+                restoreWintergrasp(env.worldDatabase.worldState(wintergraspSaveId), host.state.wintergrasp);
+            host.clock = () => env.unixTime;
+            host.keepWintergrasp = (string text) { env.worldDatabase.saveWorldState(wintergraspSaveId, text); };
+        }
+        host.announce = (const ref WorldPvp w) { context.services.announce!WorldPvpHost(w); };
+        return host;
+    }
+
+    // --- 3.3.5a: Wintergrasp, on this node ---
+
+    // The battle each player here was last asked to queue for; when an unanswered invitation in (or a stay unasked
+    // in the zone during a battle) runs out.
+    private uint[ulong] askedToQueue;
+    private long[ulong] answerBy, ejectAt;
+
+    /// Wintergrasp changed: who holds it decides the Essence in Northrend; the queue's opening asks those in the zone;
+    /// a battle's start asks those queued in and puts the others out; its end rewards those who fought.
+    private void wintergraspNews(const ref WintergraspState before, const ref WintergraspState now)
+    {
+        import dmangos.protocol.battlefieldmgr : battlefieldEjected, battlefieldEntryInvite, EjectReason;
+
+        const control = before.battling != now.battling || before.defender != now.defender;
+        const began = now.battling && !before.battling, ended = before.battling && !now.battling;
+        foreach (player; players)
+        {
+            const guid = player.state.guid;
+            if (control && player.state.mapId == mapNorthrend)
+                player.explorer.updateAreaSpells();
+            PvpTeam side;
+            if (began && now.isQueued(guid, side))
+            {
+                answerBy[guid] = env.unixTime + entrySeconds;
+                player.deliver(battlefieldEntryInvite(wintergraspBattle, zoneWintergrasp,
+                    cast(uint)(env.unixTime + entrySeconds)));
+            }
+            if (ended && before.isQueued(guid, side))
+            {
+                answerBy.remove(guid);
+                if (player.state.zone == zoneWintergrasp)
+                    castOnSelf(player, side == now.defender ? spellWintergraspVictory : spellWintergraspDefeat);
+                player.deliver(battlefieldEjected(wintergraspBattle, EjectReason.closed, battling: false,
+                    relocated: false));
+            }
+            wintergraspCheck(player);
+        }
+        if (ended)
+        {
+            ejectAt = null;
+            askedToQueue = null;
+        }
+    }
+
+    /// Each second for each player (`ZonePvp.check`), and on news: in Wintergrasp's zone while its queue is open, one
+    /// of level 75 or more is asked to queue (once a battle); in a battle, one there unasked, or whose invitation
+    /// in ran out unanswered, is put out (after ten seconds' warning).
+    package(dmangos.world) void wintergraspCheck(Character player)
+    {
+        import dmangos.protocol.battlefieldmgr : battlefieldEjectPending, battlefieldQueueInvite;
+
+        const wg = &state.wintergrasp;
+        const guid = player.state.guid, now = env.unixTime;
+        PvpTeam side;
+        const queued = wg.isQueued(guid, side);
+        if (const by = guid in answerBy)
+            if (now >= *by)
+            {
+                answerBy.remove(guid);
+                context.services.call!(WorldPvpHost.wintergraspLeave)(WintergraspLeave(guid));
+                if (player.state.zone == zoneWintergrasp)
+                    ejectFromWintergrasp(player);
+                return;
+            }
+        if (player.state.zone != zoneWintergrasp)
+            return cast(void) ejectAt.remove(guid);
+        if (wg.queueing && !queued && player.state.level >= wintergraspLevel
+            && askedToQueue.get(guid, 0) != wg.battle)
+        {
+            askedToQueue[guid] = wg.battle;
+            player.deliver(battlefieldQueueInvite(wintergraspBattle, !wg.battling));
+        }
+        if (!wg.battling || queued || player.isStaff)
+            return cast(void) ejectAt.remove(guid);
+        if (auto at = guid in ejectAt)
+        {
+            if (now >= *at)
+                ejectFromWintergrasp(player);
+            return;
+        }
+        ejectAt[guid] = now + 10;
+        player.deliver(battlefieldEjectPending(wintergraspBattle, remove: false));
+    }
+
+    /// `player` asks to queue for Wintergrasp's battle; it is told how that went.
+    package(dmangos.world) void queueForWintergrasp(Character player)
+    {
+        import dmangos.protocol.battlefieldmgr : battlefieldQueueResponse;
+
+        if (player.state.level < wintergraspLevel)
+            return;
+        const guid = player.state.guid;
+        context.services.call!(WorldPvpHost.wintergraspQueue)(WintergraspQueueRequest(guid, sideOf(player)),
+            (WintergraspQueueReply r) {
+                foreach (here; players)
+                    if (here.state.guid == guid)
+                        here.deliver(battlefieldQueueResponse(wintergraspBattle, zoneWintergrasp,
+                            r.result == Queued.yes, r.result == Queued.full, r.warmup));
+            });
+    }
+
+    /// `player` answered its invitation into the battle: in (taken to its side's place if elsewhere), or out of the
+    /// queue (and the zone).
+    package(dmangos.world) void answerWintergraspEntry(Character player, bool accepted)
+    {
+        import dmangos.protocol.battlefieldmgr : battlefieldEntered;
+        import dmangos.world.objects.movement : Position;
+
+        const guid = player.state.guid;
+        PvpTeam side;
+        if (!state.wintergrasp.battling || !state.wintergrasp.isQueued(guid, side) || (guid in answerBy) is null)
+            return;
+        answerBy.remove(guid);
+        if (!accepted)
+            return leaveWintergrasp(player);
+        const attacking = side != state.wintergrasp.defender;
+        player.deliver(battlefieldEntered(wintergraspBattle, invited: true, attacking: attacking,
+            clearedAway: false));
+        if (player.state.zone == zoneWintergrasp)
+            return;
+        const to = attacking ? attackersEnter[side] : defendersEnter;
+        player.travel.commandTeleport(mapNorthrend, Position(to[0], to[1], to[2], to[3]));
+    }
+
+    /// `player` leaves Wintergrasp's queue (or its battle, and then the zone).
+    package(dmangos.world) void leaveWintergrasp(Character player)
+    {
+        import dmangos.protocol.battlefieldmgr : battlefieldEjected, EjectReason;
+
+        const guid = player.state.guid;
+        answerBy.remove(guid);
+        context.services.call!(WorldPvpHost.wintergraspLeave)(WintergraspLeave(guid));
+        const battling = state.wintergrasp.battling;
+        player.deliver(battlefieldEjected(wintergraspBattle, EjectReason.left, battling, relocated: false));
+        if (battling && player.state.zone == zoneWintergrasp && !player.isStaff)
+            ejectFromWintergrasp(player);
+    }
+
+    // Out of the zone, to Icecrown just north of it.
+    private void ejectFromWintergrasp(Character player)
+    {
+        import dmangos.protocol.battlefieldmgr : battlefieldEjected, EjectReason;
+        import dmangos.world.objects.movement : Position;
+
+        ejectAt.remove(player.state.guid);
+        player.deliver(battlefieldEjected(wintergraspBattle, EjectReason.closed, state.wintergrasp.battling,
+            relocated: true));
+        player.travel.commandTeleport(mapNorthrend, Position(ejectedTo[0], ejectedTo[1], ejectedTo[2], ejectedTo[3]));
+    }
+
+    // A spell `player` casts on itself, triggered (a reward's).
+    private void castOnSelf(Character player, uint spellId)
+    {
+        import dmangos.world.spells.casting : SpellTargets, TargetFlags;
+
+        if (const spell = env.worldData.spells.spell(spellId))
+            player.spells.castSpell(spell, SpellTargets(TargetFlags.self, player.state.guid), Yes.triggered, 0);
+    }
+
+    // `player`'s side.
+    private PvpTeam sideOf(Character player)
+    {
+        import dmangos.world.data.clientdata : Team;
+
+        return env.clientData.teamForRace(player.state.race) == Team.horde ? PvpTeam.horde : PvpTeam.alliance;
     }
 
     /**
@@ -1676,6 +2000,12 @@ final class ZonePvp
 
     package(dmangos.world) int conditionWorldState(uint id)
     {
+        static if (isWotlk) // (who holds Wintergrasp: read all over Northrend)
+        {
+            uint value;
+            if (worldPvp.state.wintergrasp.worldState(id, value))
+                return cast(int) value;
+        }
         foreach (field; states(me.state.zone))
             if (field[0] == id)
                 return cast(int) field[1];
@@ -1695,6 +2025,8 @@ final class ZonePvp
 
         if (me.state is null)
             return;
+        static if (isWotlk)
+            worldPvp.wintergraspCheck(me);
         const p = me.state.position;
         const alive = me.state.deathState == DeathState.alive;
         const zone = me.state.zone;

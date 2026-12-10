@@ -820,6 +820,18 @@ enum Opcode : uint
     CMSG_EQUIPMENT_SET_SAVE = 0x4BD,
     CMSG_EQUIPMENT_SET_USE = 0x4D5,
     SMSG_EQUIPMENT_SET_USE_RESULT = 0x4D6,
+    // 3.3.5a's battlefield manager: Wintergrasp's queue and its way in (decomp BattlefieldInfo.cpp)
+    SMSG_BATTLEFIELD_MGR_ENTRY_INVITE = 0x4DE,          /// in now? (battle, area, until when)
+    CMSG_BATTLEFIELD_MGR_ENTRY_INVITE_RESPONSE = 0x4DF, /// ditto, answered
+    SMSG_BATTLEFIELD_MGR_ENTERED = 0x4E0,               /// in the battle
+    SMSG_BATTLEFIELD_MGR_QUEUE_INVITE = 0x4E1,          /// queue for the battle to come?
+    CMSG_BATTLEFIELD_MGR_QUEUE_INVITE_RESPONSE = 0x4E2, /// ditto, answered
+    CMSG_BATTLEFIELD_MGR_QUEUE_REQUEST = 0x4E3,         /// queue (a battlemaster's, the frame's)
+    SMSG_BATTLEFIELD_MGR_QUEUE_REQUEST_RESPONSE = 0x4E4, /// ditto: queued, or not
+    SMSG_BATTLEFIELD_MGR_EJECT_PENDING = 0x4E5,         /// out soon
+    SMSG_BATTLEFIELD_MGR_EJECTED = 0x4E6,               /// out of the battle (or its queue)
+    CMSG_BATTLEFIELD_MGR_EXIT_REQUEST = 0x4E7,          /// out of its queue
+    SMSG_BATTLEFIELD_MGR_STATE_CHANGE = 0x4E8,          /// the battle's state, from and to
     MSG_SET_RAID_DIFFICULTY = 0x4EB,
     CMSG_UI_TIME_REQUEST = 0x4F6, /// 3.3.5a: a timer world state (an arena's, Wintergrasp's) asks the server's time
     SMSG_UI_TIME = 0x4F7,         /// ditto: its Unix time

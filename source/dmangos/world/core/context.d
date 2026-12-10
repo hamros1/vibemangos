@@ -777,7 +777,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         services.recover = (ServiceKind kind) => kind == ServiceKind.warEffort ? warEffortHere.recovered() : null;
         services.listen!(WarEffortHost, WarEffort)(&warEffortHere.warEffortHeard); // before it starts: it tells as it does
         worldPvp = new WorldPvpFollower(this);
-        services.provide!WorldPvpHost(&newWorldPvpHost);
+        services.provide!WorldPvpHost(&worldPvp.newHost);
         services.listen!(WorldPvpHost, WorldPvp)(&worldPvp.heard);
         startAllServices();
     }
@@ -964,19 +964,6 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
 
     /// World PvP as this node follows it: the state it last heard, and what it does with it.
     WorldPvpFollower worldPvp;
-
-    /// World PvP's service, on the node the cluster places it on: from the state it moved with, or anew (it was not
-    /// saved in 1.12: a restart began it again).
-    private WorldPvpHost newWorldPvpHost(const(ubyte)[] moved)
-    {
-        import dmangos.plaindata : decode;
-
-        WorldPvpHost host;
-        if (moved.length)
-            decode(moved, host.state);
-        host.announce = (const ref WorldPvp w) { services.announce!WorldPvpHost(w); };
-        return host;
-    }
 
     /// The shrines world PvP brings and takes away: the spawns of loaded cells made to agree with it.
     void worldPvpSpawnsChanged()

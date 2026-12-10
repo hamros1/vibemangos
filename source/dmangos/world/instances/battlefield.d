@@ -26,6 +26,8 @@ import dmangos.world.session.opcodes : ChatType, Language, Opcode;
 import dmangos.world.session.packets : ServerNameQueryResponse;
 import dmangos.world.character.player : PlayerState;
 import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.protocol.battlefieldmgr : ClientBattlefieldMgrAnswer, ClientBattlefieldMgrBattle;
+import dmangos.world.events.wintergrasp : wintergraspBattle;
 import dmangos.protocol.arena : arenaNoTeam;
 import dmangos.protocol.battleground : ClientBattlemasterJoinArena, PlayerPositions, areaSpiritHealerTime, battlefieldStatus, battlegroundPlayerJoined, battlegroundPlayerLeft, battlegroundPlayerPositions, groupJoinedBattleground, pvpCredit;
 import dmangos.protocol.mail : receivedMail;
@@ -817,6 +819,41 @@ package(dmangos.world):
         if (type == BattlegroundType.none || !canTalkToBattlemaster(type, tell: true))
             return;
         sendList(request.guid, type);
+    }
+
+    static if (isWotlk)
+    {
+        /// 3.3.5a's battlefield manager: Wintergrasp's queue (`dmangos.world.events.wintergrasp`), asked for.
+        @Handles(Opcode.CMSG_BATTLEFIELD_MGR_QUEUE_REQUEST, WorldState.inWorld)
+        void handleBattlefieldMgrQueueRequest(const ClientBattlefieldMgrBattle request)
+        {
+            if (request.battle == wintergraspBattle)
+                worldPvp.queueForWintergrasp(me);
+        }
+
+        /// ditto, the invitation to it answered.
+        @Handles(Opcode.CMSG_BATTLEFIELD_MGR_QUEUE_INVITE_RESPONSE, WorldState.inWorld)
+        void handleBattlefieldMgrQueueInviteResponse(const ClientBattlefieldMgrAnswer answer)
+        {
+            if (answer.battle == wintergraspBattle && answer.accepted)
+                worldPvp.queueForWintergrasp(me);
+        }
+
+        /// ditto, the invitation into the battle answered.
+        @Handles(Opcode.CMSG_BATTLEFIELD_MGR_ENTRY_INVITE_RESPONSE, WorldState.inWorld)
+        void handleBattlefieldMgrEntryInviteResponse(const ClientBattlefieldMgrAnswer answer)
+        {
+            if (answer.battle == wintergraspBattle)
+                worldPvp.answerWintergraspEntry(me, answer.accepted != 0);
+        }
+
+        /// ditto, out of the queue (or the battle).
+        @Handles(Opcode.CMSG_BATTLEFIELD_MGR_EXIT_REQUEST, WorldState.inWorld)
+        void handleBattlefieldMgrExitRequest(const ClientBattlefieldMgrBattle request)
+        {
+            if (request.battle == wintergraspBattle)
+                worldPvp.leaveWintergrasp(me);
+        }
     }
 
     /// The list of copies, asked for by map (the player's own guid as the battlemaster's).

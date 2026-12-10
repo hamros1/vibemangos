@@ -1107,6 +1107,28 @@ def area_spells(db, source, target):
         'quest_end_states': quest_states('t.quest_end_status'), 'aura_spell': 't.aura_spell',
         'race_mask': 't.racemask', 'gender': 't.gender', 'automatic': 't.autocast'},
         f'{source}.spell_area t', f't.spell NOT IN (SELECT spell FROM {target}.area_spell)')
+    essence_of_wintergrasp(db, target)
+
+
+def essence_of_wintergrasp(db, target):
+    """Essence of Wintergrasp (57940, all over Northrend; 58045) is the side's that holds Wintergrasp, and not while
+    it is fought for (its text: the holders' reward; TrinityCore decides it in code). Here it is data: the world
+    states that say who holds it, shown only between battles (3803 the Alliance, 3802 the Horde; WorldStateUI.dbc),
+    and the player's side. Our own condition rows, 4197001 on. The Vault of Archavon's door takes the same."""
+    rows = [
+        (4197001, 42, 3803, 1, 1, 'Wintergrasp held by the Alliance, no battle'),
+        (4197002, 42, 3802, 1, 1, 'Wintergrasp held by the Horde, no battle'),
+        (4197003, -1, 4, 4197001, 0, 'Alliance Player AND Wintergrasp the Alliance\'s'),
+        (4197004, -1, 3, 4197002, 0, 'Horde Player AND Wintergrasp the Horde\'s'),
+        (4197005, -2, 4197003, 4197004, 0, 'Essence of Wintergrasp: the side that holds it'),
+    ]
+    for id, type, v1, v2, v3, comment in rows:
+        db.run(f'REPLACE INTO {target}.world_condition (id, type, value_1, value_2, value_3, value_4, flags, comment) '
+               f"VALUES ({id}, {type}, {v1}, {v2}, {v3}, 0, 0, '{comment}')")
+    db.run(f'UPDATE {target}.area_spell SET condition_id = 4197005 WHERE spell IN (57940, 58045)')
+    # The Vault of Archavon's way in (area trigger 5258) is the same side's, between battles (patch 3.0.2: "The
+    # controlling faction will also have access to a raid instance").
+    db.run(f'UPDATE {target}.area_trigger_teleport SET condition_id = 4197005 WHERE area_trigger_id = 5258')
 
 
 def spell_clicks(db, source, target):
