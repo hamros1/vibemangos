@@ -1,0 +1,284 @@
+# 3.3.5a class spells: behaviour against their tooltips (audit 2026-12-10)
+
+**Scope.** Every class spell of 3.3.5a (build 12340) that needs a rule from the server, checked against what the
+server does:
+- **How they were found:** 5,675 spells from the class skill lines (SkillLineAbility) and Talent.dbc, plus one level
+  of triggered spells. Of these, 1,418 rows have a dummy (3) or script (77) effect, a dummy (4) or periodic-dummy
+  (226) aura, or an effect or aura number the engine never handles.
+- **How they were judged:** each spell against its own Spell.dbc tooltip and aura text, and its values. Patch notes
+  came next where a tooltip gave no number. The decomp and TrinityCore were used only as a last resort, and each place
+  that does says so.
+- **Method:** a script first matched the client data against the engine's effect and aura handlers. Five read-only
+  passes then checked the spells, two classes each.
+- **What it rests on:** every finding comes from reading the code. None was seen in a game. Four headline findings
+  were re-checked by hand (Mind Flay, Slam, Conflagrate's flag, Earth Shield's ranks).
+- **Not counted:** the extraction also picks up mounts, professions and another class's spells through shared skill
+  lines. These were skipped.
+
+Paths are relative to `source/dmangos/world`.
+
+## Causes behind many findings
+
+| # | Cause | Effect | Where |
+|---|---|---|---|
+| C1 | **No attack power in any 3.3.5a spell damage or tick.** `attackPowerTerm` and `tickAttackPower` are compiled out of 3.3.5a, and `bonusCoefficient` reads only the DBC spell-power multiplier. | Every tooltip `$AP` or `$RAP` share is lost. This hits Serpent Sting, Arcane Shot, Kill Shot, Explosive Shot, Volley, Black Arrow, Envenom, Intercept, Revenge, Heroic Throw, Concussion Blow, Shockwave, the Judgements, Exorcism, Hammer of Wrath, Holy Wrath, Avenger's Shield, Seal of Righteousness and Seal of Light, Blood Plague and Frost Fever (under 10% of their damage), and Anti-Magic Zone. | spells/classspells.d:749-750, :1448; spells/casting.d:409-415 |
+| C2 | **Rank tables stop at 2.4.3.** | The level-80 ranks do nothing: Execute ranks 8-9, Holy Shock 6-7, Holy Nova 8-9, Lightning Shield 10-11, Earth Shield 4-5, Create Healthstone 7-8, Life Tap 57946. | classspells.d:195-207; tbcclassrules.d:887; warlockrules.d:81-84; `spell_script` rows |
+| C3 | **2.4.3 rules compiled out of 3.3.5a with nothing in their place.** | Shiv, Improved Sprint, Kill Command, Lightning Overload, Soul Leech, SW:Death backlash, Vampiric Touch's mana, Judgements of the Wise, Spiritual Attunement, Seal of Vengeance's proc, Improved Leader of the Pack, Improved Drain Soul, Quick Recovery, Steady Shot, Envenom. | `static if (isTbc && !isWotlk)` / `!isWotlk` throughout |
+| C4 | **Periodic dummy auras (226) never tick.** Only Death and Decay and 2.4.3's Aspect of the Viper do. | Explosive Shot, Killing Spree, Frenzied Regeneration, Hysteria, Chains of Ice's thaw, Astral Shift, Mirror Image, Prey on the Weak. | auras.d:1212-1216; aurahandlers.d:1613 |
+| C5 | **Aura 227 (periodic trigger with a value) gets no period.** Its tick is also aimed at the aura's holder. | Mind Flay deals no damage. | auras.d:1202-1221; aurahandlers.d:1584-1600 |
+| C6 | **Family flags moved in 3.3.5a, but rules still test 2.4.3's.** | Conflagrate (now word 1 `0x800000`) never consumes Immolate. `isSeal` misses Seals of Vengeance, Corruption, Light and Wisdom, so Judgement fails with them up. | classspells.d:102, :606-609, :757-762 |
+| C7 | **Absorb auras (69) absorb their raw amount as points.** | Anti-Magic Shell absorbs 75 points, then drops. The same goes for Anti-Magic Zone, Will of the Necropolis and Ardent Defender. | combat/unit.d:373-416 |
+| C8 | **The 3.3.5a proc table lacks Death Knight rows and most new talents.** These proc at the DBC's chance (often 100), with no rate per minute or cooldown. | Killing Machine, Blade Barrier, Lock and Load. | procs.d:218-224 |
+| C9 | **Effects listed as "3.3.5a's not done yet".** | `jumpDest` (Feral Charge – Cat), `titanGrip`, `castButton` (Call of the Elements), `applyAreaAuraEnemy` (Totem of Wrath's debuff). | effects.d:98-108 |
+| C10 | **Script names in `spell_script` with no script behind them.** | spell_corruption, spell_unstable_affliction, spell_soul_leech, spell_blizzard, spell_shatter_mage, spell_fire_ward_mage, spell_kill_command, spell_sentry_totem. | content/spells.d has six spell scripts |
+
+## Aura numbers with no handler
+
+| Aura | Needed by |
+|---|---|
+| 60 (pacify and silence; named, unhandled) | Hex, Dispersion |
+| 75 (forced language) | Curse of Tongues, Metamorphosis (cosmetic) |
+| 178 (debuff resistance) | Sacred Cleansing |
+| 195 (cannot be absorbed) | Chaos Bolt |
+| 229 (area damage taken) | Feint, Enveloping Shadows, Predatory Instincts |
+| 245 (harmful magic durations) | Mage Armor |
+| 246 (curse, disease and poison durations) | Pure of Heart, Master Poisoner |
+| 253 (critical block) | Critical Block |
+| 254 (off-hand and shield disarm) | Dismantle |
+| 256 (no reagent) | Decimation (Soul Fire with no shard) |
+| 262 (ignore a caster aura state) | Sudden Death, Taste for Blood, Juggernaut, Warbringer, Fingers of Frost |
+| 263 (abilities only) | Bladestorm, Killing Spree |
+| 267 (immune to harmful magic auras) | Anti-Magic Shell |
+| 272 (ignore melee reset) | Maelstrom Weapon (minor) |
+| 274 (no ammo used) | Wild Quiver, Lock and Load |
+| 275 (ignore shapeshift or stealth requirement) | Shadow Dance, Warbringer, Metamorphosis |
+| 278 (ranged disarm) | Disarm, Dismantle, Psychic Horror, Fiery Payback |
+| 279 (Mirror Image setup) | Mirror Image |
+| 283 (healing received from the caster) | Grace |
+| 284 (disease damage taken) | Crypt Fever, Ebon Plague |
+| 287 (deflect spells) | Deterrence |
+| 290 (critical chance; outside the enum) | Combat Expertise |
+| 292 (open the stable) | Call Stabled Pet |
+| 310 (pet's area damage taken; outside the enum) | Avoidance |
+| 50 (3.3.5a: critical healing amount; the enum still has 1.12's name) | Touched by the Light |
+
+Aura 271 (damage taken from the caster) is handled by its number, but not as a charge (Stormstrike's four charges).
+Black Arrow and Noxious Stings need it as the caster's own.
+
+## By class: broken (the main effect is missing)
+
+Each list is sorted by impact on a player. "Wrong" findings (a number or condition off, a part missing) follow under
+each class.
+
+**Warrior.**
+- **Broken:**
+  - Slam (all ranks; dummy only: no damage)
+  - Execute ranks 8-9 (no `spell_script` row)
+  - Sudden Death and Taste for Blood (262)
+  - Shattering Throw (script effect: no rule)
+  - Titan's Grip (C9)
+  - Vigilance (no rule: no damage reduction, threat transfer or Taunt reset)
+- **Wrong:**
+  - Execute ranks 1-7: no $AP×0.2, no 30-rage cap
+  - Charge gives no rage (its e1 dummy)
+  - Concussion Blow and Shockwave deal about 0 damage (their AP share is a dummy)
+  - Bloodthirst's heal: a flat 30, not 1% of maximum health
+  - Deep Wounds: 2.4.3's 20/40/60%, not 16/32/48%
+  - Warbringer and Juggernaut (262, 275)
+  - Damage Shield; Critical Block (253); Gag Order; Improved Spell Reflection; Unrelenting Assault
+  - Bladestorm doesn't lock other abilities (263); Disarm doesn't disarm the ranged weapon (278)
+
+**Paladin.**
+- **Broken:**
+  - Judgements of Justice and Wisdom (script effect: no rule)
+  - the Judgement debuffs (never applied; their heals and mana are flat)
+  - Seal of Righteousness (3.3.5a's amount is 0, so every hit adds 0)
+  - Seals of Vengeance and Corruption (no proc rule; not seals to `isSeal`; missing from the seal `spell_group`)
+  - Holy Shock ranks 6-7
+  - Blessing of Sanctuary (no rule; its dummy is even read as Blessing of Light's)
+  - Sacred Shield
+  - Beacon of Light
+- **Wrong:**
+  - Judgement of Light consumes the seal (2.4.3) and applies no debuff
+  - Seals of Light and Wisdom aren't `isSeal`; Seal of Light's heal is about 0 (C1)
+  - Ardent Defender: 7-20 absorbed once, no cheat-death
+  - Divine Storm's heal; Judgement of Command's stun condition (2.4.3) and AP
+  - Judgements of the Wise, Spiritual Attunement (C3)
+  - Heart of the Crusader; Righteous Vengeance; Sheath of Light's heal over time; Touched by the Light (aura 50)
+  - Combat Expertise (290); Pure of Heart (246); Sanctified Wrath; Divine Purpose; Sacred Cleansing (178)
+
+**Hunter.**
+- **Broken:**
+  - Explosive Shot (C4: no damage)
+  - Steady Shot (3.3.5a skips its rule: $m1 only, no weapon damage)
+  - Kill Command (C3)
+  - Readiness (no rule)
+  - Master's Call
+  - Call Stabled Pet (292)
+- **Wrong:**
+  - Serpent Sting and Volley lack their RAP share (C1)
+  - Black Arrow's +6% (271)
+  - Chimera Shot: the sting refresh and sting effects are missing
+  - Misdirection: redirects for its full 30 s, never 35079's next attack + 4 s
+  - Ferocious Inspiration's raid aura is never applied
+  - Improved Mend Pet's cleanse (its aura is now a dummy)
+  - Lock and Load: procs at 100% with no cooldown; no ammo saving (274)
+  - Deterrence doesn't deflect spells (287)
+  - Animal Handler; Kindred Spirits; Hunting Party; Invigoration; Rapid Recuperation's Rapid Killing half
+  - Focused Fire's crit half; Wild Quiver's ammo
+
+**Rogue.**
+- **Broken:**
+  - Shiv (C3: the energy is spent and nothing happens)
+  - Improved Sprint (C3)
+  - Shadow Dance (275: openers still need stealth)
+  - Killing Spree (C4, 263)
+  - Hunger for Blood
+  - Honor Among Thieves (no rule for 52916)
+- **Wrong:**
+  - Eviscerate adds AP×0.03 per point, not the tooltip's 0.03-0.07 range
+  - Rupture's AP per tick (0.01-0.03 against 0.015-0.0375)
+  - Envenom (C3: no AP, no dose consumption)
+  - Tricks of the Trade: no +15%; redirects for the full 30 s
+  - Feint and Enveloping Shadows (229)
+  - Cut to the Chase; Prey on the Weak; Deadly Brew; Overkill
+  - Master Poisoner: its 45176 is not in 3.3.5a; 246
+  - Dismantle (254, 278); Quick Recovery (C3)
+  - Preparation's mask also resets Premeditation; its glyph has no rule
+
+**Priest.**
+- **Broken:**
+  - Mind Flay (C5: no damage)
+  - Vampiric Embrace (3.3.5a's self-buff is never read)
+  - Shadow Word: Death's backlash (C3)
+  - Divine Aegis; Grace (283); Rapture
+  - Holy Nova ranks 8-9 heal nothing
+- **Wrong:**
+  - Penance: 2 bolts not 3 (AttributesEx5 0x200, "start periodic at apply", is read nowhere)
+  - Vampiric Touch: no Replenishment, no dispel damage
+  - Dispersion: no mana or snare removal; aura 60
+  - Divine Hymn and Hymn of Hope reach every friend, not 3
+  - Improved Mind Blast, Pain and Suffering, Test of Faith, Improved Flash Heal, Empowered Renew, Improved Devouring
+    Plague, Renewed Hope, Borrowed Time's spell power (Power Word: Shield may have no spell power at all: unverified)
+  - Shadow Affinity's mana; Improved Shadowform; Body and Soul's cleanse; Psychic Horror's ranged disarm
+
+**Shaman.**
+- **Broken:**
+  - Earth Shield ranks 4-5 (C2; no spell power on the heal)
+  - Lightning Shield ranks 10-11 (C2)
+  - Fire Nova (all ranks; the dummy hits `flametongue()` and returns false)
+  - Hex doesn't stop attacking or casting (aura 60)
+  - Lightning Overload (C3)
+  - Call of the Elements, Ancestors and Spirits (C9)
+  - Tidal Force; Totem of Wrath's debuff (C9); Astral Shift (C4)
+- **Wrong:**
+  - Stormstrike's bonus never spends its 4 charges
+  - Ancestral Awakening; Improved Water Shield; Static Shock; Lava Lash's Flametongue bonus
+  - Restorative Totems; Storm, Earth and Fire's root; Earthen Power; Frozen Power; Lava Flows; Blessing of the Eternals
+  - Sentry Totem's sight (C10)
+
+**Mage.**
+- **Broken:**
+  - Summon Water Elemental (its dummy never casts 70907/70908: no pet)
+  - Fingers of Frost (262)
+  - Arcane Potency; Incanter's Absorption
+- **Wrong:**
+  - Shatter: 2.4.3's 10/20/30, not 17/34/50
+  - Frost Warding: reflects, not negate-and-return-mana; Fire Ward gets nothing
+  - Mage Armor (245); Focus Magic's crit reward
+  - Mirror Image's images cast nothing
+  - Torment the Weak; Shattered Barrier; Burnout's mana cost; Fiery Payback's ranged disarm
+  - The 2.4.3 and 3.3.5a ranks of Blizzard, Arcane Missiles and Rain of Fire show a debuff icon on the target
+
+**Warlock.**
+- **Broken:**
+  - Conflagrate (C6: doesn't consume Immolate; a flat 60 a tick)
+  - Metamorphosis (its form refuses the warlock's own spells; its passives are never applied; 275)
+  - Life Tap rank 8 (C2), and every rank's formula (no Spirit term; spell power on the health side)
+  - Create Healthstone ranks 7-8 (C2)
+  - Demonic Circle
+  - Soul Leech (C3); Demonic Pact; Demonic Empowerment
+- **Wrong:**
+  - Drain Mana drains 3 a tick, not a percent of maximum mana
+  - Decimation: no health check; Soul Fire still uses a shard (256)
+  - Demonic Knowledge: a flat 12 (its share is 2.4.3-only)
+  - Haunt's return heal; Siphon Life; Everlasting Affliction; Fire and Brimstone
+  - Chaos Bolt is absorbable (195)
+  - Fel Synergy; Improved Demonic Tactics; Improved Fear; Improved Drain Soul (C3)
+  - Soul Siphon skips Drain Soul; Soul Link skips enslaved demons
+  - Avoidance (310)
+
+**Druid.**
+- **Broken:**
+  - Frenzied Regeneration (C4)
+  - Savage Roar (62071 never cast)
+  - Survival Instincts
+  - Starfall (50288 never cast)
+  - Feral Charge – Cat (C9: no leap)
+  - Eclipse; Living Seed
+  - Tree of Life's aura is harmful: 2.4.3's formula reads 3.3.5a's "-20% mana" as Spirit-scaled negative healing for the
+    party
+- **Wrong:**
+  - Ferocious Bite: 2.4.3's formula (all energy, 0.03 AP)
+  - Rip: 5 points capped at 4
+  - Predatory Strikes and Heart of the Wild: their 2.4.3 helper spells are not in 3.3.5a
+  - Improved Leader of the Pack (C3)
+  - Furor: 2.4.3's 40-energy roll
+  - Lifebloom: no mana back; it blooms on dispel only from players
+  - Wild Growth isn't capped at 5 and doesn't decline
+  - Nourish's +20%
+  - King of the Jungle, Rend and Tear, Improved Moonkin Form, Improved Faerie Fire, Improved Insect Swarm, Survival of
+    the Fittest's armor, Brambles, Predatory Instincts (229), Master Shapeshifter, Revitalize
+
+**Death Knight** (the work of 2026-12-10 checks out: the disease strikes, Pestilence, Raise Dead, Death Pact, Corpse
+Explosion, Hungering Cold, Army of the Dead, Death and Decay, Death Coil, the runes).
+- **Broken:**
+  - Blood Plague and Frost Fever without attack power (C1)
+  - Anti-Magic Shell (C7, 267, no runic power); Anti-Magic Zone (C7)
+  - Will of the Necropolis (C7)
+  - Mark of Blood
+  - Threat of Thassarian (no off-hand strikes)
+  - Blood Presence's heal; Frost Presence's stamina
+  - Raise Ally
+  - Crypt Fever and Ebon Plague (284; no raid debuff)
+- **Wrong:**
+  - Chains of Ice: no Frost Fever; no thaw (C4)
+  - Hysteria's self-damage (C4)
+  - Killing Machine and Blade Barrier proc too freely (C8)
+  - Icebound Fortitude's defense share
+  - Annihilation (Obliterate always consumes the diseases)
+  - Improved Blood and Frost Presence
+  - Sudden Doom, Necrosis, Blood-Caked Blade, Unholy Blight, Wandering Plague, Glacier Rot, Improved Icy Touch,
+    Vendetta, Butchery, Ravenous Dead, Merciless Combat, Tundra Stalker, Rage of Rivendare
+  - Dancing Rune Weapon's copies and Summon Gargoyle's strikes (unverified)
+  - Strangulate's interrupt; Death Grip's taunt (49560)
+  - Blood Boil's diseased bonus; the ghoul's Explode
+
+## Counts
+
+| Class | Spell groups checked | OK | Harmless | Problems |
+|---|---|---|---|---|
+| Warrior | 28 | 7 | 1 | 21 |
+| Paladin | 29 | 3 | 2 | 24 |
+| Hunter | 33 | 5 | 6 | 22 |
+| Rogue | 25 | 1 | 5 | 19 |
+| Priest | 28 | 3 | 2 | 23 (+3 outside the list) |
+| Shaman | 24 | 2 | 2 | 20 (+1) |
+| Mage | 24 | 6 | 6 | 13 (+1) |
+| Warlock | 37 | 8 | 4 | 25 (+1) |
+| Druid | 24 (+9 core) | 4 | 2 | 20 (+5) |
+| Death Knight | 51 | 15 | 8 | 28 (+8) |
+
+## Suggested order
+
+1. **The causes first,** since each fixes many spells at once:
+   - C1: attack power by each tooltip's share, as 3.3.5a's rule
+   - C2: rank tables taken from the client's own spell chains, not lists
+   - C5 and C4: aura 227's period, and ticking periodic-dummy auras through a per-spell tick rule
+   - C6: family flags per version
+   - C7: absorbs by percent with a cap
+2. **The broken core abilities:** Slam, Execute, Mind Flay, Steady Shot, Explosive Shot, Conflagrate, the seals and
+   Judgements, Water Elemental, Shiv, Fire Nova, Earth Shield and Lightning Shield, Life Tap, Healthstones,
+   Frenzied Regeneration, Savage Roar, Starfall, Anti-Magic Shell.
+3. **The unhandled auras,** by how many spells need each: 262, 275, 278, 229, 246, 60, 283, 284, 267.
+4. **Then the talents,** class by class.
