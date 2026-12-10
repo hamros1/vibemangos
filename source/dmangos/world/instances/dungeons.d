@@ -56,7 +56,11 @@ final class Dungeons
         bool[uint] dead;       /// creature spawns killed there
         bool[uint] usedUp;     /// game object spawns used up there
         string data;           /// its dungeon script's state (`instance.data`)
-        bool heroic;           /// 2.4.3: a heroic copy (`instance.difficulty` 1)
+        /// Its difficulty (`instance.difficulty`): 0 normal; 2.4.3, 1 a heroic copy; 3.3.5a, a raid's 1 twenty-five
+        /// players, 2 and 3 ten and twenty-five heroic.
+        ubyte difficulty;
+        /// Whether it is another copy than the normal (2.4.3: a heroic one; 3.3.5a: a raid's 25-player or heroic too).
+        @property bool heroic() const pure nothrow @nogc @safe { return difficulty != 0; }
         InstanceChestRecord[uint] chests; /// scripted reward loot, by spawn
         InstanceCorpseRecord[uint] corpses; /// unexpired defeated creatures, by spawn
         long[uint] trashRespawns;         /// Molten Core trash deadlines, by spawn
@@ -67,12 +71,30 @@ final class Dungeons
     package uint[uint][ulong] playerBinds;     // player guid -> bind key -> instance (`character_instance`)
     package uint[uint][ulong] groupBinds;      // group leader guid -> bind key -> instance (`group_instance`)
 
-    /// 2.4.3: a bind's key: its map, with `heroicBind` set for a heroic copy's (a map has a bind of each difficulty).
-    enum uint heroicBind = 0x8000_0000;
+    /// A bind's key: its map, with its difficulty in the top two bits (a map has a bind of each difficulty): 2.4.3's
+    /// heroic copy (and 3.3.5a's 25-player raid) `heroicBind`, 3.3.5a's heroic raids `heroicRaidBind` besides.
+    enum uint heroicBind = 0x8000_0000, heroicRaidBind = 0x4000_0000, difficultyBits = heroicBind | heroicRaidBind;
+    /// ditto
+    static uint bindKey(uint mapId, ubyte difficulty) pure nothrow @nogc @safe
+    {
+        return mapId | (difficulty & 1 ? heroicBind : 0) | (difficulty & 2 ? heroicRaidBind : 0);
+    }
     /// ditto
     static uint bindKey(uint mapId, bool heroic) pure nothrow @nogc @safe
     {
-        return heroic ? mapId | heroicBind : mapId;
+        return bindKey(mapId, ubyte(heroic));
+    }
+    /// The difficulty of the bind of `key`.
+    static ubyte bindDifficulty(uint key) pure nothrow @nogc @safe
+    {
+        return cast(ubyte)((key & heroicBind ? 1 : 0) | (key & heroicRaidBind ? 2 : 0));
+    }
+
+    unittest
+    {
+        foreach (ubyte d; 0 .. 4)
+            assert(bindDifficulty(bindKey(631, d)) == d && (bindKey(631, d) & ~difficultyBits) == 631);
+        assert(bindKey(555, true) == bindKey(555, ubyte(1)));
     }
 
     /**
@@ -81,16 +103,29 @@ final class Dungeons
      */
     bool heroicFor(ulong player, uint mapId)
     {
+        return difficultyFor(player, mapId) != 0;
+    }
+
+    /**
+     * The difficulty of the copy of `mapId` `player` goes into (`InstanceState.difficulty`). 3.3.5a: a raid's is its
+     * raid difficulty where the map has it (`MapDifficulty.dbc`: Icecrown Citadel's and the Trial of the Crusader's
+     * heroic ones), else the same size's normal, else ten players.
+     */
+    ubyte difficultyFor(ulong player, uint mapId)
+    {
         const entry = env.clientData.maps.lookup(mapId);
         if (entry is null)
-            return false;
-        // 3.3.5a: a raid's 25-player copy is its "heroic" one: its `spawnMask` 2, its second template, its own bind.
-        // Its heroic raids (10 and 25: 2 and 3) are played as their normal's: a heroic raid's own templates are not
-        // kept (TrinityCore 3.3.5's `GetDownscaledMapDifficultyData` falls back alike where a map lacks one).
+            return 0;
         static if (isWotlk)
             if (entry.isRaid)
-                return (raidDifficultyOf(player) & 1) && env.clientData.mapDifficultyPlayers(mapId, 1) != 0;
-        return entry.supportsHeroic && difficultyOf(player) != 0;
+            {
+                const chosen = raidDifficultyOf(player);
+                foreach (ubyte d; [chosen, cast(ubyte)(chosen & 1)])
+                    if (d && env.clientData.mapDifficultyPlayers(mapId, d) != 0)
+                        return d;
+                return 0;
+            }
+        return entry.supportsHeroic && difficultyOf(player) != 0 ? 1 : 0;
     }
 
     /// 3.3.5a: the raid difficulty `player` has: its group's, else its own (0 ten players, 1 twenty-five, 2 and 3
@@ -118,7 +153,7 @@ final class Dungeons
                 if (state.heroic)
                     if (const entry = env.clientData.maps.lookup(mapId))
                         if (entry.isRaid)
-                            if (const most = env.clientData.mapDifficultyPlayers(mapId, 1))
+                            if (const most = env.clientData.mapDifficultyPlayers(mapId, state.difficulty))
                                 return most;
         if (const most = mapId in env.worldData.instanceMaxPlayers)
             return *most;
@@ -182,7 +217,7 @@ final class Dungeons
         if (battlegroundOfMap(mapId))
             return env.worldDatabase.loadBattlegroundData(cast(uint) player).instance;
         auto group = context.groups.of(player);
-        const heroic = heroicFor(player, mapId), key = bindKey(mapId, heroic);
+        const difficulty = difficultyFor(player, mapId), key = bindKey(mapId, difficulty);
         // (a heroic copy locks out as a raid's does once its first boss dies: `lockHeroicCopy`)
         const raid = env.clientData.maps.lookup(mapId).isRaid;
         uint chosen = boundInstance(player, mapId);
@@ -202,9 +237,9 @@ final class Dungeons
         {
             const resetAt = raid ? raidResetAt(mapId) : 0;
             instances[chosen] = InstanceState(mapId, resetAt, env.unixTime);
-            instances[chosen].heroic = heroic;
-            env.worldDatabase.saveInstance(chosen, mapId, resetAt, heroic ? 1 : 0);
-            info!"instance %s of map %s made%s"(chosen, mapId, heroic ? " (heroic)" : "");
+            instances[chosen].difficulty = difficulty;
+            env.worldDatabase.saveInstance(chosen, mapId, resetAt, difficulty);
+            info!"instance %s of map %s made (difficulty %s)"(chosen, mapId, difficulty);
         }
         if (playerBinds.get(player, null).get(key, 0) != chosen)
         {
@@ -223,7 +258,7 @@ final class Dungeons
     /// group's, its own; 0 if a new one would be made.
     uint boundInstance(ulong player, uint mapId)
     {
-        const heroic = heroicFor(player, mapId), key = bindKey(mapId, heroic);
+        const difficulty = difficultyFor(player, mapId), heroic = difficulty != 0, key = bindKey(mapId, difficulty);
         const raid = env.clientData.maps.lookup(mapId).isRaid;
         auto group = context.groups.of(player);
         // its own lockout first: a raid's, a heroic copy's whose first boss died
@@ -281,7 +316,7 @@ final class Dungeons
      */
     void bindOnEntering(ulong player, uint mapId, uint instance)
     {
-        const key = instance in instances ? bindKey(mapId, instances[instance].heroic) : mapId;
+        const key = instance in instances ? bindKey(mapId, instances[instance].difficulty) : mapId;
         if (!instance || instance !in instances || key in playerBinds.get(player, null) || battlegroundOfMap(mapId))
             return;
         playerBinds.require(player, null)[key] = instance;
@@ -295,7 +330,7 @@ final class Dungeons
     bool lockedOutOfGroupRaid(ulong player, uint mapId)
     {
         const entry = env.clientData.maps.lookup(mapId);
-        const heroic = heroicFor(player, mapId), key = bindKey(mapId, heroic);
+        const difficulty = difficultyFor(player, mapId), heroic = difficulty != 0, key = bindKey(mapId, difficulty);
         if (entry is null || !(entry.isRaid || heroic) || !instanceable(mapId))
             return false;
         auto group = context.groups.of(player);
@@ -394,7 +429,7 @@ final class Dungeons
             return;
         state.resetAt = raidResetAt(state.mapId);
         env.worldDatabase.saveInstance(instance, state.mapId, state.resetAt, 1);
-        const key = bindKey(state.mapId, heroic: true);
+        const key = bindKey(state.mapId, state.difficulty);
         foreach (inhabitant; there.playersNow())
         {
             const player = inhabitant.state.guid;
@@ -430,7 +465,7 @@ final class Dungeons
             {
                 instances[r.id] = InstanceState(r.map, r.resetTime, env.unixTime);
                 instances[r.id].data = r.data;
-                instances[r.id].heroic = r.difficulty != 0;
+                instances[r.id].difficulty = cast(ubyte) r.difficulty;
                 context.raise(IdKind.instance, r.id + 1);
                 if (!env.settings.cluster.enabled) // its saved actors keep their GUIDs: the next summons count from above
                 {
@@ -444,9 +479,9 @@ final class Dungeons
                 if (which(state.mapId))
                 {
                     if (b.group)
-                        groupBinds.require(b.owner, null)[bindKey(state.mapId, state.heroic)] = b.instance;
+                        groupBinds.require(b.owner, null)[bindKey(state.mapId, state.difficulty)] = b.instance;
                     else
-                        playerBinds.require(b.owner, null)[bindKey(state.mapId, state.heroic)] = b.instance;
+                        playerBinds.require(b.owner, null)[bindKey(state.mapId, state.difficulty)] = b.instance;
                 }
         foreach (r; saved.respawns)
             if (auto state = r.instance in instances)
@@ -779,7 +814,7 @@ final class Dungeons
         {
             const spawn = context.creatureSpawnOf(spawnGuid);
             if (spawn is null || spawn.map != map.id || spawn.entry != entry
-                || !(spawn.spawnMask & (map.heroic ? 2 : 1)) || !map.cellLoaded(cellKeyAt(spawn.x, spawn.y))) return;
+                || !(spawn.spawnMask & (1 << map.difficulty)) || !map.cellLoaded(cellKeyAt(spawn.x, spawn.y))) return;
             auto current = map.creatureAt(makeGuid(HighGuid.unit, entry, spawnGuid));
             if (current is null || !current.alive) context.respawnInCopy(map, spawn, current);
             return;
@@ -907,10 +942,10 @@ final class Dungeons
                     continue;
                 if (context.cantSpawnWhileBossDead(env.worldData.creatureSpawns[index], state))
                     continue;
-                const heroic = state !is null && state.heroic; // (2.4.3: a heroic copy's spawns and templates)
-                if ((env.worldData.creatureSpawns[index].spawnMask & (heroic ? 2 : 1)) == 0)
+                const difficulty = state !is null ? state.difficulty : 0; // (its difficulty's spawns and templates)
+                if ((env.worldData.creatureSpawns[index].spawnMask & (1 << difficulty)) == 0)
                     continue;
-                if (auto creature = context.creatureFactory.make(&env.worldData.creatureSpawns[index], 0, heroic))
+                if (auto creature = context.creatureFactory.make(&env.worldData.creatureSpawns[index], 0, difficulty))
                 {
                     creature.instanceId = instance;
                     spawned ~= creature;
@@ -957,7 +992,7 @@ final class Dungeons
                 return null;
         const state = instance in instances;
         const reward = state is null ? null : spawn.guid in state.chests;
-        if ((spawn.spawnMask & (state !is null && state.heroic ? 2 : 1)) == 0) // (2.4.3: the copy's difficulty's)
+        if ((spawn.spawnMask & (1 << (state !is null ? state.difficulty : 0))) == 0) // (the copy's difficulty's)
             return null;
         if ((spawn.respawnSeconds < 0 && reward is null) || (state !is null && spawn.guid in state.usedUp)
             || !context.calendar.gameObjectInEvents(spawn.guid) || !groupSpawnAllowed(context.existingMap(mapId, instance), 1, spawn.guid))
@@ -1036,7 +1071,7 @@ final class Dungeons
 
         foreach (key, id; resettable(player))
         {
-            const mapId = key & ~heroicBind;
+            const mapId = key & ~difficultyBits;
             if (auto m = instanceMaps.get(id, null))
                 if (m.population > 0)
                 {
@@ -1076,7 +1111,7 @@ final class Dungeons
         uint[uint] found;
         foreach (key, id; *binds)
         {
-            const mapId = key & ~heroicBind;
+            const mapId = key & ~difficultyBits;
             const entry = env.clientData.maps.lookup(mapId);
             if (entry !is null && !entry.isRaid && hostsDungeon(mapId) && !instanceResetAt(id))
                 found[key] = id;

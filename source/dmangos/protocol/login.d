@@ -183,7 +183,7 @@ Packet calendar(uint serverNow, uint packedDate, const RaidLockout[] lockouts = 
     foreach (l; lockouts)
     {
         w.put(l.map);
-        w.put(uint(l.heroic));
+        w.put(uint(l.difficulty));
         w.put(l.secondsLeft);
         w.put(ulong(l.instance));
     }
@@ -203,7 +203,7 @@ unittest
 {
     import dmangos.bytes : ByteReader;
 
-    auto p = calendar(1000, 7, [RaidLockout(533, 42, 3600, true)], [CalendarRaidReset(533, 604_800, 3600)]);
+    auto p = calendar(1000, 7, [RaidLockout(533, 42, 3600, 1)], [CalendarRaidReset(533, 604_800, 3600)]);
     auto r = ByteReader(p.body_);
     assert(r.read!uint == 0 && r.read!uint == 0 && r.read!uint == 1000 && r.read!uint == 7);
     assert(r.read!uint == 1 && r.read!uint == 533 && r.read!uint == 1 && r.read!uint == 3600 && r.read!ulong == 42);

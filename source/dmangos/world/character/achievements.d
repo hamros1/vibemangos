@@ -402,9 +402,9 @@ final class Achievements
             if (map is null)
                 return false;
             const entry = env.clientData.maps.lookup(map.id);
-            if (entry !is null && entry.isRaid && (k.value1 == 1 || k.value1 == 3) != map.heroic)
+            if (entry !is null && entry.isRaid && (k.value1 & 1) != (map.difficulty & 1)) // (its size)
                 return false;
-            return (map.heroic ? 1 : 0) >= k.value1;
+            return map.difficulty >= k.value1;
         case 13: // no more than this many players on the map
             auto map = holder.currentMap;
             return map !is null && map.playersNow().length <= k.value1;

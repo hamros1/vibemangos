@@ -553,7 +553,7 @@ final class InstanceScript : InstanceHost
         if (context is null || map is null || spawnKilled is null)
             return false;
         bool found;
-        const mask = map.heroic ? 2 : 1;
+        const mask = 1 << map.difficulty;
         foreach (indices; context.worldData.creatureCells.get(map.id, null))
             foreach (i; indices)
             {

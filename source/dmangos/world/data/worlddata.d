@@ -647,7 +647,7 @@ final class WorldData
     StaticMap!(uint, ItemTemplate) items;               /// by entry
     ubyte[uint] creatureFamilies;           /// `creature_template.Family`, by entry; every creature is present
     ubyte[uint] currencyBits;               /// 3.3.5a: a currency item's known-currency bit (from 1), by item
-    uint[uint] heroicEntries;               /// 2.4.3's `creature_template.HeroicEntry`: a heroic copy's template, by entry
+    uint[uint][3] difficultyEntries;        /// a copy of difficulty 1 to 3's templates, by entry (2.4.3's `HeroicEntry`)
     PlayerInfo[ushort] playerInfo;          /// by `raceClassKey`
     ClassLevelStats[][uint] classLevelStats; /// by class, index = level - 1
     bool[dstring] reservedNames;            /// lower-cased
@@ -967,13 +967,13 @@ final class WorldData
             data.baseXp[row.get!uint(0)] = row.get!uint(1);
         foreach (row; world.query!"SELECT display_id, bounding_radius, combat_reach, gender FROM creature_model"())
             data.models[row.get!uint(0)] = ModelInfo(row.get!float(1), row.get!float(2), cast(ubyte) row.get!uint(3));
-        foreach (row; world.query!"SELECT id, family FROM creature_def"())
-            data.creatureFamilies[row.get!uint(0)] = cast(ubyte) row.get!int(1);
+        foreach (row; world.query!"SELECT id, family FROM creature_def"()) data.creatureFamilies[row.get!uint(0)] = cast(ubyte) row.get!int(1);
         data.loadKillCredits(world);
         data.loadSpellClicks(world);
         static if (isTbc)
-            foreach (row; world.query!"SELECT id, heroic_entry FROM creature_def WHERE heroic_entry <> 0"())
-                data.heroicEntries[row.get!uint(0)] = row.get!uint(1);
+            foreach (row; world.query!("SELECT id, heroic_entry, " ~ (isWotlk ? "heroic_10_entry, heroic_25_entry" : "0, 0")
+                    ~ " FROM creature_def WHERE heroic_entry <> 0" ~ (isWotlk ? " OR heroic_10_entry OR heroic_25_entry" : ""))())
+                foreach (k; 0 .. 3) if (const other = row.get!uint(1 + k)) data.difficultyEntries[k][row.get!uint(0)] = other;
         foreach (row; world.query!"SELECT name FROM reserved_name"())
             data.reservedNames[toLowerName(row.get!string(0))] = true;
 

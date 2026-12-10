@@ -29,16 +29,18 @@ private const(uint[4])* idsOf(const ClientData client, uint spell)
 }
 
 /**
- * `spell` as a creature on `map` casts it: in 3.3.5a a heroic dungeon's or a 25-player raid's creatures cast their
- * difficulty's id where `SpellDifficulty.dbc` has one (TrinityCore 3.3.5 `GetSpellForDifficultyFromSpell`). Heroic
- * raids are not told apart yet (audit W4); other versions, and normal copies, keep the spell.
+ * `spell` as a creature on `map` casts it: in 3.3.5a a heroic dungeon's, a 25-player raid's or a heroic raid's
+ * creatures cast their difficulty's id where `SpellDifficulty.dbc` has one, else the same size's normal one (a heroic
+ * raid's where its row has no heroic id); other versions, and normal copies, keep the spell.
  */
 const(SpellInfo)* forDifficulty(WorldEnvironment env, Map map, const(SpellInfo)* spell)
 {
     static if (isWotlk)
         if (spell !is null && env !is null && map !is null && map.heroic)
             if (const ids = idsOf(env.clientData, spell.id))
-                if (const other = (*ids)[1] ? env.worldData.spells.spell((*ids)[1]) : null)
-                    return other;
+                foreach (d; [map.difficulty, map.difficulty & 1])
+                    if (d && d < 4 && (*ids)[d])
+                        if (const other = env.worldData.spells.spell((*ids)[d]))
+                            return other;
     return spell;
 }

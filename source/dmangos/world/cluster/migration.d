@@ -214,7 +214,7 @@ final class MigrantKeeper
             if (at is null)
                 return null;
             auto creature = context.creatureFactory.make(&env.worldData.creatureSpawns[*at], 0,
-                context.dungeons.instances.get(instance, context.dungeons.InstanceState.init).heroic);
+                context.dungeons.instances.get(instance, context.dungeons.InstanceState.init).difficulty);
             if (creature is null)
                 return null;
             loadMigrantCreature(creature, instance, context.fleet.transportNow(), r);
@@ -288,7 +288,7 @@ final class MigrantKeeper
                 || !env.clientData.isValidMapCoord(spawn.map, spawn.x, spawn.y, spawn.z, spawn.orientation))
                 return null;
             auto restored = context.creatureFactory.make(&spawn, 0,
-                context.dungeons.instances.get(destination.instanceId, context.dungeons.InstanceState.init).heroic);
+                context.dungeons.instances.get(destination.instanceId, context.dungeons.InstanceState.init).difficulty);
             if (restored is null)
                 return null;
             restored.summon = summon;

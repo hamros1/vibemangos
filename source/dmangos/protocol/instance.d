@@ -19,7 +19,7 @@ struct RaidLockout
     uint map;
     uint instance;
     uint secondsLeft; /// till its reset
-    bool heroic;      /// 3.3.5a's difficulty
+    ubyte difficulty; /// 3.3.5a: its difficulty (a raid's 0 to 3)
 }
 
 /**
@@ -36,7 +36,7 @@ Packet raidInstanceInfo(const RaidLockout[] lockouts)
         static if (isWotlk)
         {
             w.put(l.map);
-            w.put(uint(l.heroic ? 1 : 0));
+            w.put(uint(l.difficulty));
             w.put(ulong(l.instance));
             w.put(ubyte(1)); // locked
             w.put(ubyte(0)); // not extended

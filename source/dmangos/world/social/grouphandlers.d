@@ -332,8 +332,8 @@ package(dmangos.world):
         foreach (key, id; dungeons.bindsOf(me.state.guid))
             if (const state = id in dungeons.instances)
                 if (state.resetAt > now)
-                    list ~= RaidLockout(key & ~Dungeons.heroicBind, id, cast(uint) (state.resetAt - now),
-                        (key & Dungeons.heroicBind) != 0);
+                    list ~= RaidLockout(key & ~Dungeons.difficultyBits, id, cast(uint) (state.resetAt - now),
+                        state.difficulty);
         return list;
     }
 

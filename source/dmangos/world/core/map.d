@@ -469,14 +469,12 @@ final class Map : MotionWorld
 
     /// The dungeon instance this map is (0: the map itself, a continent or a shared dungeon).
     uint instanceId;
-    /// 2.4.3: a heroic dungeon copy (its spawns of `spawnMask` 2, its creatures of their `HeroicEntry`).
-    bool heroic;
+    /// Its copy's difficulty (`Dungeons.InstanceState.difficulty`; 2.4.3: 1 heroic; 3.3.5a: a raid's 1 to 3 too).
+    ubyte difficulty;
+    @property bool heroic() const pure nothrow @nogc @safe { return difficulty != 0; } /// not the normal copy
 
-    /// 2.4.3: whether a spawn of `spawnMask` is on this map (its difficulty's bit; any spawn outside dungeon copies).
-    bool hasSpawnOf(ubyte spawnMask) const pure nothrow @nogc @safe
-    {
-        return !instanceId || (spawnMask & (heroic ? 2 : 1)) != 0;
-    }
+    /// Whether a spawn of `spawnMask` is on this map (its difficulty's bit; any spawn outside dungeon copies).
+    bool hasSpawnOf(ubyte spawnMask) const pure nothrow @nogc @safe { return !instanceId || (spawnMask & (1 << difficulty)) != 0; }
 
     ///
     this(uint id, MapSettings settings, uint delegate() serverTime, Spawner spawner = null, Terrain terrain = null,

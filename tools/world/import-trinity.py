@@ -1316,12 +1316,15 @@ def icon_names(db, source, target):
 
 
 def difficulty_entries(db, source, target):
-    """A creature's template in a dungeon's heroic copy or a raid's 25-player one: TrinityCore's `difficulty_entry_1`,
-    our `heroic_entry` (its 10- and 25-player heroic raids' second and third are not kept)."""
-    db.run(f'UPDATE {target}.creature_def d JOIN {source}.creature_template t ON t.entry = d.id '
-           f'SET d.heroic_entry = t.difficulty_entry_1 WHERE t.difficulty_entry_1 <> 0 AND d.heroic_entry = 0 '
-           f'AND t.difficulty_entry_1 IN (SELECT id FROM {target}.creature_def)')
-    print('creature_def: heroic and 25-player templates')
+    """A creature's template in each other difficulty: a dungeon's heroic copy or a raid's 25-player one
+    (TrinityCore's `difficulty_entry_1`, our `heroic_entry`), a raid's 10- and 25-player heroic copies (`_2`, `_3`:
+    `heroic_10_entry`, `heroic_25_entry`)."""
+    for theirs, ours in (('difficulty_entry_1', 'heroic_entry'), ('difficulty_entry_2', 'heroic_10_entry'),
+                         ('difficulty_entry_3', 'heroic_25_entry')):
+        db.run(f'UPDATE {target}.creature_def d JOIN {source}.creature_template t ON t.entry = d.id '
+               f'SET d.{ours} = t.{theirs} WHERE t.{theirs} <> 0 AND d.{ours} = 0 '
+               f'AND t.{theirs} IN (SELECT id FROM {target}.creature_def)')
+    print('creature_def: heroic, 25-player and heroic raid templates')
 
 
 def achievement_rewards(db, source, target):

@@ -609,7 +609,7 @@ mixin template CharacterLogin()
         send(ServerTutorialFlags(c.tutorials));
         static if (imported!"dmangos.clientversion".isTbc)
             deliver(imported!"dmangos.protocol.login".instanceDifficulty( // the map's: a heroic copy's 1
-                dungeons.instances.get(instanceId, dungeons.InstanceState.init).heroic ? 1 : 0));
+                dungeons.instances.get(instanceId, dungeons.InstanceState.init).difficulty));
         ServerInitialSpells known;
         known.spells = state.spells.map!(id => InitialSpell(cast(typeof(InitialSpell.spell)) id)).array; // (3.3.5a: 32 bits)
         known.cooldowns = spells.cooldowns.running();

@@ -44,9 +44,10 @@ final class CreatureFactory
     /**
      * A creature from its spawn: a level and model chosen, its addon, equipment
      * and model data looked up, and its movement generator; null if its template has no model.
-     * (2.4.3: `heroic`, in a heroic dungeon copy: of its `HeroicEntry` template, if it has one.)
+     * (`difficulty`, its copy's: of that difficulty's template, if it has one: 2.4.3's heroic dungeon copy's
+     * `HeroicEntry`; 3.3.5a's 25-player and heroic raids' too.)
      */
-    Creature make(const(CreatureSpawn)* spawn, uint petNumber = 0, bool heroic = false)
+    Creature make(const(CreatureSpawn)* spawn, uint petNumber = 0, ubyte difficulty = 0)
     {
         import dmangos.world.creatures.creature : chooseDisplay, chooseLevel;
         import dmangos.world.creatures.motion : selectMovement;
@@ -68,8 +69,8 @@ final class CreatureFactory
                         }
                         break;
                     }
-        // 2.4.3: in a heroic copy, its heroic template's level, health, damage, loot (its entry stays its own).
-        const heroicEntry = heroic ? data.heroicEntries.get(spawn.entry, 0) : 0;
+        // In a heroic copy, its difficulty's template's level, health, damage, loot (its entry stays its own).
+        const heroicEntry = difficultyEntry(data, spawn.entry, difficulty);
         const template_ = heroicEntry && heroicEntry in data.creatureTemplates ? heroicEntry in data.creatureTemplates
             : spawn.entry in data.creatureTemplates;
         // Its spawn's data (`creature_spawn_data`): a model, equipment, faction, flags of its own.
@@ -109,7 +110,7 @@ final class CreatureFactory
         if (const name = spawn.entry in data.creatureScriptNames)
             creature.ai.setBehaviour(scripts, *name);
         if (!creature.ai.scripted)
-            if (auto events = data.eventAi.eventsOf(spawn.entry, spawn.guid, heroic))
+            if (auto events = data.eventAi.eventsOf(spawn.entry, spawn.guid, difficulty != 0))
                 creature.ai.setScript(events, data.eventAi);
         return creature;
     }
@@ -280,4 +281,38 @@ final class CreatureFactory
             -1, Yes.positive, amounts), creature.values, isNew);
         creature.values.clearChanges();
     }
+}
+
+/**
+ * The template a creature of `entry` has in a copy of `difficulty` (`Map.difficulty`), 0 if its own: that
+ * difficulty's, else (3.3.5a: a heroic raid's with none, or no such template) the same size's normal one.
+ */
+uint difficultyEntry(const WorldData data, uint entry, ubyte difficulty)
+{
+    if (difficulty == 0 || difficulty > 3)
+        return 0;
+    if (const own = entry in data.difficultyEntries[difficulty - 1])
+        if (*own in data.creatureTemplates)
+            return *own;
+    return difficulty == 3 ? data.difficultyEntries[0].get(entry, 0) : 0;
+}
+
+unittest
+{
+    auto data = new WorldData;
+    foreach (entry; [100u, 101, 102, 103])
+    {
+        CreatureTemplate t;
+        t.entry = entry;
+        data.creatureTemplates[entry] = t;
+    }
+    data.difficultyEntries[0][100] = 101; // a 25-player raid's (2.4.3: a heroic dungeon's)
+    data.difficultyEntries[1][100] = 102; // a 10-player heroic raid's
+    assert(difficultyEntry(data, 100, 0) == 0 && difficultyEntry(data, 100, 1) == 101);
+    assert(difficultyEntry(data, 100, 2) == 102);
+    assert(difficultyEntry(data, 100, 3) == 101, "a 25-player heroic raid with none of its own: its 25-player normal's");
+    data.difficultyEntries[2][100] = 103;
+    assert(difficultyEntry(data, 100, 3) == 103);
+    data.difficultyEntries[1][100] = 999; // (no such template)
+    assert(difficultyEntry(data, 100, 2) == 0, "a 10-player heroic raid with none: its 10-player normal's, its own");
 }

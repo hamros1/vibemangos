@@ -397,7 +397,7 @@ final class DeadCreatures
             if (there is null || !there.cellLoaded(home) || !context.dungeons.groupSpawnAllowed(there, 0, spawn.guid)
                 || !there.hasSpawnOf(spawn.spawnMask))
                 continue;
-            if (auto creature = context.creatureFactory.make(spawn, 0, there.heroic))
+            if (auto creature = context.creatureFactory.make(spawn, 0, there.difficulty))
             {
                 there.addObject(creature);
                 context.links.linkedRespawn(there, creature);
@@ -472,7 +472,7 @@ final class DeadCreatures
             }
             if (there !is null && there.cellLoaded(home) && context.calendar.creatureInEvents(spawn.guid)
                 && context.dungeons.groupSpawnAllowed(there, 0, spawn.guid) && there.hasSpawnOf(spawn.spawnMask))
-                if (auto creature = context.creatureFactory.make(spawn, 0, there.heroic))
+                if (auto creature = context.creatureFactory.make(spawn, 0, there.difficulty))
                 {
                     there.addObject(creature);
                     context.links.linkedRespawn(there, creature);

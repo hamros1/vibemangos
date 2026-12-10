@@ -71,7 +71,7 @@ final class Summons
         const counter = ids.nextTemporaryCounter();
         CreatureSpawn spawn = {guid: counter, entry: entry, map: map.id, x: at.x, y: at.y, z: at.z,
             orientation: at.orientation};
-        auto creature = creatures.make(&spawn, 0, map.heroic); // (2.4.3: a heroic copy's of its heroic template)
+        auto creature = creatures.make(&spawn, 0, map.difficulty); // (its difficulty's template)
         if (creature is null)
             return null;
         creature.summon = TempSpawn(type, durationMs, durationMs, summoner);

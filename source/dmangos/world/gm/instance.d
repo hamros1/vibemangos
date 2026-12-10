@@ -150,7 +150,7 @@ Result handleShowInstancesCommand(GmCall gm, WorldContext context, WorldDatabase
                 binds[mapId] = id;
     foreach (key, id; binds)
     {
-        const mapId = key & ~Dungeons.heroicBind; // (2.4.3: a heroic copy's bind has its bit)
+        const mapId = key & ~Dungeons.difficultyBits; // (a bind's key has its difficulty's bits)
         const host = gm.self.dungeons.dungeonHost(mapId);
         auto copy = gm.self.dungeons.instanceMap(id);
         string status;
@@ -280,7 +280,7 @@ void resetInstanceHere(WorldContext context, uint id, ulong who, string name, bo
     if (state is null)
         return sink.red(format!"There's no instance with id %u."(id));
     const binds = context.dungeons.bindsOf(who);
-    const key = Dungeons.bindKey(state.mapId, state.heroic);
+    const key = Dungeons.bindKey(state.mapId, state.difficulty);
     const bound = key in binds;
     if (state.resetAt) // persistent
     {

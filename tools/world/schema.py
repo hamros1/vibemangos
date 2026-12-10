@@ -296,6 +296,11 @@ TABLES = [
         # 3.3.5a: the `Vehicle.dbc` record it is (`VehicleId`).
         dict(name='vehicle_id', sql='int(10) unsigned', key=False, default='0', null=False, src=['VehicleId'],
              since=24),
+        # 3.3.5a: its template in a raid's 10- and 25-player heroic copies (TrinityCore's `difficulty_entry_2`, `_3`).
+        dict(name='heroic_10_entry', sql='mediumint(8) unsigned', key=False, default='0', null=False,
+             src=['difficulty_entry_2'], since=28),
+        dict(name='heroic_25_entry', sql='mediumint(8) unsigned', key=False, default='0', null=False,
+             src=['difficulty_entry_3'], since=28),
     ]),
     dict(name='creature_def_addon', upstream='creature_template_addon', columns=[
         dict(name='creature_def_id', sql='mediumint(8) unsigned', key=True, default='0', null=False, src=['entry']),

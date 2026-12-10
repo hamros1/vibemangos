@@ -1153,7 +1153,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         if (instance !in dungeons.instances)
             dungeons.instances[instance] = dungeons.InstanceState(id, 0, unixTime);
         auto created = dungeons.instanceMaps[instance] = makeMap(id, instance);
-        created.heroic = dungeons.instances[instance].heroic;
+        created.difficulty = dungeons.instances[instance].difficulty;
         if (!dungeons.copyArriving)
         {
             deadCreatures.restoreInstanceCorpses(created);
