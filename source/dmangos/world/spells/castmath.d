@@ -261,7 +261,7 @@ mixin template CastMath()
         if (!failed)
             return;
         float back = spell.attributesEx & discountPowerOnMiss ? 0.8f : 0;
-        static if (isTbc && !isWotlk)
+        static if (isTbc) // (3.3.5a's: "refund $s1% of their Energy cost when they fail to hit", the same ranks)
             if (ComboPoints.usedBy(*spell))
                 foreach (aura; me.state.auras.list)
                     if (aura.spell.id == 31_244 || aura.spell.id == 31_245)

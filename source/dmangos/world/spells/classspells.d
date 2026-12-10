@@ -238,7 +238,8 @@ static immutable uint[2][] blessedRecoveryHeal = [[27811, 27813], [27815, 27817]
 /// Judgement of Command's damage, by rank (CMaNGOS's `spell_judgement_of_command`; spell_template gives them no family).
 static immutable uint[] judgementOfCommandDamage = [20467u, 20963, 20964, 20965, 20966] ~ (isTbc ? [27171u] : null);
 /// Shatter's override script numbers and the crit chance each adds against a frozen target (`spell_shatter_mage`).
-static immutable uint[2][] shatterCrit = [[849, 10], [910, 20], [911, 30], [912, 40], [913, 50]];
+static immutable uint[2][] shatterCrit = isWotlk ? [[849, 17], [910, 34], [911, 50]] // (3.3.5a's three ranks' tooltips)
+    : [[849, 10], [910, 20], [911, 30], [912, 40], [913, 50]];
 
 /// Spells the precast of another's leaves behind (`Spell::Prepare`'s `AddPrecastSpell`).
 enum : uint
@@ -284,8 +285,10 @@ final class ClassRules
     mixin TbcClassRules;
 
     import dmangos.world.spells.warlockrules : WarlockRules;
+    import dmangos.world.spells.wotlkclassrules : WotlkClassRules;
 
     mixin WarlockRules;
+    mixin WotlkClassRules;
 
     private Character me;
 
@@ -770,11 +773,10 @@ final class ClassRules
         }
         static if (isTbc)
         {
-            // (3.3.5a's Steady Shot is a tenth of the attack power and the ammo; its Envenom is other effects: not these)
-            if (!isWotlk && ofFamily(spell, SpellFamily.hunter, 0x100000000) && i == 0)
+            if (ofFamily(spell, SpellFamily.hunter, 0x100000000) && i == 0)
                 return steadyShot(spell, targetGuid, damage);
-            if (!isWotlk && ofFamily(spell, SpellFamily.rogue, 0x800000000) && i == 0)
-                return envenom(targetGuid, damage);
+            if (ofFamily(spell, SpellFamily.rogue, 0x800000000) && i == 0) // (3.3.5a's "($m1-1)+$AP*0.09" a dose)
+                return isWotlk ? envenom(targetGuid, spell.simpleValue(0) - 1, 0.09f) : envenom(targetGuid, damage, 0.03f);
             static if (!isWotlk)
                 damage += attackPowerTerm(spell);
             // Incinerate: "an additional $/4;s1 Fire damage if the target is affected by an Immolate spell" (its
@@ -936,7 +938,7 @@ final class ClassRules
                 }
         }
         enum uint improvedSprintPurge = 30_918; // ("a $s1% chance to remove all Movement Impairing effects")
-        static if (isTbc && !isWotlk)
+        static if (isTbc) // (3.3.5a's the same: 30918's dummy, Shiv's 5940 its strike and point)
         {
             if (spell.id == improvedSprintPurge)
                 breakMovementImpairing();
@@ -1265,13 +1267,14 @@ final class ClassRules
                         castCustom(id, me.state.guid);
             }
         }
+        static if (isTbc)
+            if (hit.length)
+                lightningOverload(spell, hit[0]);
         static if (isTbc && !isWotlk) // (3.3.5a's Arcane Blast triggers it itself: its effect 64)
         {
             enum uint arcaneBlast = 30451, arcaneBlastStack = 36032;
             if (spell.id == arcaneBlast)
                 castCustom(arcaneBlastStack, me.state.guid);
-            if (hit.length)
-                lightningOverload(spell, hit[0]);
             if (spell.id == consumeMagic) // (the magic it consumes)
                 if (auto consumed = consumableMagic())
                     me.auras.removeAura(consumed);
@@ -1513,6 +1516,8 @@ final class ClassRules
             foreach (other; replacedBy(me.state.auras, aura))
                 me.auras.removeAura(other);
         convertRunesByAura(me, aura, apply); // 3.3.5a: Blood Tap's death rune
+        if (isWotlk && apply)
+            wotlkAuraApplied(aura); // (Kill Command: dmangos.world.spells.wotlkclassrules)
         // 2.4.3's Second Wind: "Whenever you are struck by a Stun or Immobilize effect you will generate ... rage and
         // ...% of your total health" (its tooltip): its rank's 29841 or 29842, at another's stun or root.
         static if (isTbc)
@@ -1794,16 +1799,21 @@ final class ClassRules
         import dmangos.world.spells.casting : effectValue;
 
         static immutable uint[] improvedFireWard = [11094, 13043], frostWarding = [11189, 28332];
-        const(uint)[] ranks = ofFamily(ward, SpellFamily.mage, 0x8) ? improvedFireWard
-            : ofFamily(ward, SpellFamily.mage, 0x100) ? frostWarding : null;
-        int chance;
-        foreach (id; ranks)
-            if (me.state.knowsSpell(id))
-                if (const talent = env.worldData.spells.spell(id))
-                    foreach (i; 0 .. 3)
-                        if (talent.effect[i] == SpellEffect.dummy)
-                            chance = effectValue(*talent, i, me.state.level, 0);
-        return chance;
+        static if (isWotlk)
+            return moltenShieldsChance(ward); // (dmangos.world.spells.wotlkclassrules)
+        else
+        {
+            const(uint)[] ranks = ofFamily(ward, SpellFamily.mage, 0x8) ? improvedFireWard
+                : ofFamily(ward, SpellFamily.mage, 0x100) ? frostWarding : null;
+            int chance;
+            foreach (id; ranks)
+                if (me.state.knowsSpell(id))
+                    if (const talent = env.worldData.spells.spell(id))
+                        foreach (i; 0 .. 3)
+                            if (talent.effect[i] == SpellEffect.dummy)
+                                chance = effectValue(*talent, i, me.state.level, 0);
+            return chance;
+        }
     }
 
     /// A `spell` came back off this player's ward or Spell Reflection: this player's now, at its caster (`caster`).
@@ -2069,7 +2079,7 @@ final class ClassRules
      */
     package bool dummyProc(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref Procs.ProcCast[] casts)
     {
-        if (tbcDummyProc(aura, i, hit, other, casts))
+        if ((isWotlk && wotlkDummyProc(aura, i, hit, other, casts)) || tbcDummyProc(aura, i, hit, other, casts))
             return true;
         const spell = aura.spell;
         // Misdirection: "your next $n attacks": each of the hunter's attacks a charge
@@ -2282,6 +2292,8 @@ final class ClassRules
 
         foreach (benefit; benefitsFromVictim(victim, me.state.guid, flags, hit))
             applySpellBenefit(benefit);
+        static if (isWotlk) // (Vampiric Touch's Replenishment: dmangos.world.spells.wotlkclassrules)
+            wotlkVictimProcs(victim, hit);
         // 2.4.3's judgements: "Your melee strikes will refresh the spell's duration" (the seals' tooltips)
         static if (isTbc && !isWotlk)
             if ((flags & ProcFlag.dealMeleeSwing) && (hit.procEx & (ProcEx.normalHit | ProcEx.criticalHit)))
@@ -2331,17 +2343,19 @@ final class ClassRules
             ? CustomValues.first(benefit.amount) : CustomValues.init);
     }
 
-    /// 2.4.3's Lightning Overload's second spells: each Lightning Bolt and Chain Lightning rank's (the same rank,
-    /// half its amount, of 45284-45302).
-    private static immutable uint[2][] overloadSpells = [[403, 45_284], [529, 45_286], [548, 45_287], [915, 45_288],
-        [943, 45_289], [6041, 45_290], [10_391, 45_291], [10_392, 45_292], [15_207, 45_293], [15_208, 45_294],
-        [25_448, 45_295], [25_449, 45_296], [421, 45_297], [930, 45_298], [2860, 45_299], [10_605, 45_300],
-        [25_439, 45_301], [25_442, 45_302]];
+    /// Lightning Overload's second spells: each Lightning Bolt and Chain Lightning rank's (the same rank, half its
+    /// amount, of 45284-45302; 3.3.5a's new ranks' 49239, 49240, 49268, 49269: Spell.dbc's, those without a cost).
+    private static immutable uint[2][] overloadSpells = cast(uint[2][]) [[403, 45_284], [529, 45_286], [548, 45_287],
+        [915, 45_288], [943, 45_289], [6041, 45_290], [10_391, 45_291], [10_392, 45_292], [15_207, 45_293],
+        [15_208, 45_294], [25_448, 45_295], [25_449, 45_296], [421, 45_297], [930, 45_298], [2860, 45_299],
+        [10_605, 45_300], [25_439, 45_301], [25_442, 45_302]]
+        ~ (isWotlk ? cast(uint[2][]) [[49_237, 49_239], [49_238, 49_240], [49_270, 49_268], [49_271, 49_269]] : null);
 
     /**
      * 2.4.3's Lightning Overload: "Gives your Lightning Bolt and Chain Lightning spells a $s1% chance to cast a
      * second, similar spell on the same target at no additional cost that causes half damage and no threat" (its
-     * tooltip): a roll at each cast, the second at its first target.
+     * tooltip): a roll at each cast, the second at its first target. 3.3.5a's chance is the talent's proc chance
+     * ("$h%"), 2.4.3's its amount.
      */
     private void lightningOverload(const(SpellInfo)* spell, ulong target)
     {
@@ -2354,7 +2368,7 @@ final class ClassRules
         foreach (rank; talent)
             if (auto aura = me.state.auras.find(rank))
             {
-                if (uniform01(me.map.random) * 100 < aura.amount[0])
+                if (uniform01(me.map.random) * 100 < (isWotlk ? aura.spell.casting.procChance : aura.amount[0]))
                     castCustom(second, target);
                 return;
             }

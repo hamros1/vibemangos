@@ -82,7 +82,8 @@ mixin template WarlockRules()
             }
         // 2.4.3's Improved Drain Soul: "Returns $s3% of your maximum mana if the target is killed by you while you
         // drain its soul" (its tooltip; Drain Soul's own trigger none there): 18371's energize of that share
-        static if (isTbc && !isWotlk)
+        // (3.3.5a's the same: its ranks, Drain Soul's flag and the tooltip)
+        static if (isTbc)
             if (ofFamily(aura.spell, SpellFamily.warlock, 0x4000) && aura.caster == me.state.guid)
                 foreach (rank; [18372u, 18213])
                     if (me.state.knowsSpell(rank))

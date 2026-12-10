@@ -833,7 +833,7 @@ void dispel(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef target
         loseAuraOf(caster.map, target, aura);
         static if (isTbc)
         {
-            unstableAfflictionBacklash(caster, aura);
+            unstableAfflictionBacklash(caster, aura, target);
             // Lifebloom: "When Lifebloom completes its duration or is dispelled, the target instantly heals themself"
             if (target.kind == UnitKind.player && target.alive)
                 target.session.auras.bloom(aura);
@@ -843,14 +843,24 @@ void dispel(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef target
 
 /**
  * 2.4.3: Unstable Affliction dispelled "will cause $*9;s1 damage to the dispeller and silence them for $31117d" (its
- * tooltip): its warlock, a player here, casts 31117 at the dispeller (a creature's is left).
+ * tooltip): its warlock, a player here, casts 31117 at the dispeller (a creature's is left). 3.3.5a's Vampiric Touch
+ * too: "if the Vampiric Touch is dispelled it will cause $*8;s2 damage to the afflicted target" (64085, by its priest).
  */
-private void unstableAfflictionBacklash(ref Caster dispeller, const Aura aura)
+private void unstableAfflictionBacklash(ref Caster dispeller, const Aura aura, UnitRef afflicted)
 {
     import dmangos.world.spells.classspells : CustomValues;
 
-    enum uint familyWarlock = 5, backlash = 31117;
-    enum ulong unstableAffliction = 0x100_0000_0000;
+    enum uint familyWarlock = 5, backlash = 31117, familyPriest = 6, touchBacklash = 64_085;
+    enum ulong unstableAffliction = 0x100_0000_0000, vampiricTouch = 0x400_0000_0000;
+    static if (isWotlk)
+        if (aura.spell.casting.spellFamilyName == familyPriest && (aura.spell.casting.spellFamilyFlags & vampiricTouch))
+        {
+            auto priest = dispeller.map.unit(aura.caster);
+            if (priest.kind == UnitKind.player && priest.session.state !is null && aura.type(1) == AuraType.periodicDamage)
+                priest.session.classRules.castCustom(touchBacklash, afflicted.combatGuid,
+                    CustomValues.first(aura.amount[1] * 8));
+            return;
+        }
     if (aura.spell.casting.spellFamilyName != familyWarlock || !(aura.spell.casting.spellFamilyFlags & unstableAffliction))
         return;
     auto warlock = dispeller.map.unit(aura.caster);

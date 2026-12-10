@@ -57,6 +57,9 @@ bool wotlkProcRule(const(SpellInfo)* spell, uint flags, const ref ProcHit hit, r
         enum uint cooldownMs = 22_000; // "$56342s3 sec": rank 1's third value (Spell.dbc; the other ranks have none)
         rule.cooldown = cooldownMs;
         break;
+    case 31_801, 53_736: // Seals of Vengeance and Corruption: "causing attacks to apply" (each; the world database's
+        rule.ppm = 0;    // 20 a minute is 2.4.3's estimate)
+        break;
     case 49_182, 49_500, 49_501, 55_225, 55_226:
         return bloodRunesCooling;
     case 19_184, 19_387, 19_388:

@@ -71,7 +71,27 @@ The owner asked for all of these to be fixed (2026-12-10). Fixed so far:
   - Feral Charge - Cat: leaps behind its target.
   - Call of the Elements, Ancestors and Spirits: cast the known totems on their four totem-bar buttons, paying the
     mana for all of them first.
-- **C10**: the rows carry 2.4.3 ids. The behaviours behind them are C3's, fixed with it.
+- **C3** (2.4.3 rules missing from 3.3.5a). The 3.3.5a-only rules live in `spells/wotlkclassrules.d`:
+  - Now shared with 2.4.3, with 3.3.5a's new ranks where it has them: Shiv, Improved Sprint, Spiritual Attunement,
+    Shadow Word: Death's backlash, Improved Drain Soul, Quick Recovery.
+  - Lightning Overload: its 3.3.5a ranks, at the talent's proc chance.
+  - Envenom: ($m1-1) + AP×0.09 a dose. Steady Shot: the ammo's damage too; its RAP share comes from C1's formula.
+  - Soul Leech: 3.3.5a's flags (Conflagrate moved, Chaos Bolt added). Improved Soul Leech: $s1% mana to the
+    warlock and its demon, with a $s2% chance of Replenishment.
+  - Replenishment (57669): the 10 members of the group here with the least of their mana, 1% of maximum mana every
+    5 seconds. It comes from Judgements of the Wise, Vampiric Touch (on Mind Blast damage) and Improved Soul Leech.
+  - Judgements of the Wise: on a damaging judgement, Replenishment and $31930s1% of base mana.
+  - Vampiric Touch dispelled: 8 ticks' damage to its target (64085).
+  - Improved Leader of the Pack: on a crit, $s1% of health to the holder, once in 6 seconds. The druid also gets
+    $s2% of its mana.
+  - Seals of Vengeance and Corruption: every attack applies their damage over time ((0.013×SPH + 0.025×AP) a tick),
+    plus the weapon strike at 5 stacks. Seals of Blood and the Martyr: their strike and its health cost.
+  - Kill Command: three charges of 58914 on the pet. Each special attack gains 20% a charge and spends one.
+- **C10**: the rows carry 2.4.3 ids.
+  - Shatter: 3.3.5a's 17/34/50% for its three ranks.
+  - Fire Ward and Frost Ward reflect by Molten Shields' $s1%. Frost Warding no longer reflects.
+  - Soul Leech, Unstable Affliction, Blizzard and Kill Command are covered by C3 and the existing rules.
+  - Corruption and Sentry Totem have no 3.3.5a rule; they are left for the talent batches.
 
 ## Causes behind many findings
 

@@ -104,9 +104,9 @@ mixin template TbcClassRules()
     /**
      * 2.4.3's Envenom: "consumes your Deadly Poison doses on the target ... One dose is consumed for each combo point:
      * 1 dose: ${$m2*1+$AP*0.03} damage" (its tooltip), the caster's own poison (CMaNGOS-tbc's test: family flag
-     * 0x10000, visual 5100).
+     * 0x10000, visual 5100). 3.3.5a's: "1 dose: ${($m1-1)*1+$AP*0.09} damage" (`apPerDose` the share).
      */
-    private int envenom(ulong targetGuid, int perDose)
+    private int envenom(ulong targetGuid, int perDose, float apPerDose)
     {
         enum uint deadlyPoisonVisual = 5100;
         auto target = me.map.unit(targetGuid);
@@ -144,12 +144,14 @@ mixin template TbcClassRules()
                 break;
             }
         }
-        return cast(int)(perDose * doses + me.state.stats.attackPower * 0.03f * doses);
+        return cast(int)(perDose * doses + me.state.stats.attackPower * apPerDose * doses);
     }
 
     /**
      * 2.4.3's Steady Shot: "base weapon damage plus ${$RAP*0.2+$m1}. Causes an additional $s2 against Dazed targets"
-     * (its tooltip). Dazed: a slow of icon 15 that no dispel takes (CMaNGOS-tbc's test).
+     * (its tooltip). Dazed: a slow of icon 15 that no dispel takes (CMaNGOS-tbc's test). 3.3.5a's: "unmodified
+     * weapon damage, plus ammo, plus ${$RAP*0.1+$m1}": the last its tooltip's formula already (`amountByTooltip`),
+     * the ammo its damage a second over the bow's speed.
      */
     private int steadyShot(const(SpellInfo)* spell, ulong targetGuid, int damage)
     {
@@ -162,8 +164,20 @@ mixin template TbcClassRules()
             {
                 const lo = bow.proto.details.damage[0].min, hi = bow.proto.details.damage[0].max;
                 damage += cast(int)(lo < hi ? uniform!"[]"(lo, hi, me.map.random) : hi);
+                static if (isWotlk)
+                {
+                    import dmangos.world.character.stats : ammoDps;
+                    import dmangos.world.objects.updatefields : PLAYER_AMMO_ID;
+
+                    if (const ammo = me.state.values[PLAYER_AMMO_ID] in env.worldData.items)
+                    {
+                        const dps = ammoDps(bow.proto, ammo);
+                        damage += cast(int)((dps.min + dps.max) / 2 * bow.proto.details.delay / 1000.0f);
+                    }
+                }
             }
-        damage += cast(int)(me.state.stats.rangedAttackPower * 0.2f);
+        static if (!isWotlk)
+            damage += cast(int)(me.state.stats.rangedAttackPower * 0.2f);
         enum uint dazedIcon = 15;
         if (auto set = aurasOf(me.map.unit(targetGuid)))
             if (set.list.any!(a => a.has(AuraType.modDecreaseSpeed) && a.spell.casting.spellIconId == dazedIcon
@@ -920,14 +934,18 @@ mixin template TbcClassRules()
             // 2.4.3's Soul Leech: "Gives your Shadow Bolt, Shadowburn, Soul Fire, Incinerate, Searing Pain and
             // Conflagrate spells a $h% chance to return health equal to $s1% of the damage caused" (its tooltip):
             // 30294's heal of it. (3.3.5a's adds Chaos Bolt and its mana: not this.)
+            // 3.3.5a's: its Conflagrate's flag moved, Chaos Bolt's added; Improved Soul Leech's mana too.
             static immutable uint[] soulLeech = [30293, 30295, 30296];
-            enum ulong soulLeechSpells = 0x1 | 0x80 | 0x100 | 0x200 | 0x40_0000_0000 | 0x80_0000_0000;
-            if (!isWotlk && soulLeech.canFind(aura.spell.id))
+            enum ulong soulLeechSpells = 0x1 | 0x80 | 0x100 | 0x40_0000_0000 | 0x80_0000_0000
+                | (isWotlk ? 0x0082_0000_0000_0000 : 0x200);
+            if (soulLeech.canFind(aura.spell.id))
             {
                 if (hit.spell is null || !ofFamily(hit.spell, SpellFamily.warlock, soulLeechSpells) || hit.damage == 0)
                     return false;
                 casts ~= Procs.ProcCast(30294, me.state.guid,
                     CustomValues.first(cast(int)(hit.damage * aura.amount[0] / 100)));
+                static if (isWotlk)
+                    improvedSoulLeech(casts); // (dmangos.world.spells.wotlkclassrules)
                 return true;
             }
             // 3.3.5a's Hot Streak: "Any time you score 2 non-periodic spell criticals in a row using Fireball, Fire
@@ -1035,7 +1053,7 @@ mixin template TbcClassRules()
      */
     package(dmangos.world) void healedByOther(uint healed)
     {
-        static if (isTbc && !isWotlk)
+        static if (isTbc) // (3.3.5a's the same ranks and tooltip)
             foreach (rank; [31785u, 33776])
                 if (auto attunement = me.state.auras.find(rank))
                 {
@@ -1052,10 +1070,11 @@ mixin template TbcClassRules()
      */
     package(dmangos.world) void survivedSpellDamage(const(SpellInfo)* spell, uint damage)
     {
-        static if (isTbc && !isWotlk)
+        static if (isTbc) // (3.3.5a's ranks 3 and 4 too: 48157, 48158)
         {
             enum uint backlash = 32_409;
-            if (damage && (spell.id == 32_379 || spell.id == 32_996))
+            if (damage && (spell.id == 32_379 || spell.id == 32_996 || (isWotlk && (spell.id == 48_157
+                    || spell.id == 48_158))))
                 castCustom(backlash, me.state.guid, CustomValues.first(damage));
         }
     }
