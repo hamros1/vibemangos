@@ -218,7 +218,8 @@ static immutable uint[2][] holyShockHeal = [[20473, 25914], [20929, 25913], [209
 /// Ignite's ranks and the share of the crit it burns for a tick, in hundredths.
 static immutable uint[2][] igniteShare = [[11119, 4], [11120, 8], [12846, 12], [12847, 16], [12848, 20]];
 /// Deep Wounds' ranks and the share of the weapon's average damage it bleeds, in hundredths.
-static immutable uint[2][] deepWoundsShare = [[12834, 20], [12849, 40], [12867, 60]];
+static immutable uint[2][] deepWoundsShare = isWotlk // (3.3.5a's tooltips: "dealing 16% of your melee weapon's ...")
+    ? [[12834, 16], [12849, 32], [12867, 48]] : [[12834, 20], [12849, 40], [12867, 60]];
 /// Bloodthirst's ranks and the aura that heals on the next hits.
 static immutable uint[2][] bloodthirstAura = [[23881, 23885], [23892, 23886], [23893, 23887], [23894, 23888]] ~ (isTbc ? cast(uint[2][]) [[25251, 25252], [30335, 30339]] : null);
 /// Lightning Shield's ranks and the damage of a charge (`HandleProcTriggerSpellAuraProc`: the data's is no spell).
@@ -763,7 +764,7 @@ final class ClassRules
         }
         // Judgement of Command (`spell_judgement_of_command`): half, unless its target is stunned. Its damage spells
         // (what the judgement's dummy names) are of no family.
-        if (judgementOfCommandDamage.canFind(spell.id))
+        if (!isWotlk && judgementOfCommandDamage.canFind(spell.id)) // (3.3.5a's: its own formula, whole)
         {
             auto target = me.map.unit(targetGuid);
             if (auto set = aurasOf(target))
@@ -1267,8 +1268,8 @@ final class ClassRules
                         castCustom(id, me.state.guid);
             }
         }
-        static if (isTbc) // (3.3.5a's Threat of Thassarian: dmangos.world.spells.wotlkclassrules)
-            if (hit.length && !(isWotlk && thassarian(spell, hit[0])))
+        static if (isTbc) // (3.3.5a's Threat of Thassarian, Divine Storm, ...: dmangos.world.spells.wotlkclassrules)
+            if (hit.length && !(isWotlk && wotlkAfterEffects(spell, hit[0])))
                 lightningOverload(spell, hit[0]);
         static if (isTbc && !isWotlk) // (3.3.5a's Arcane Blast triggers it itself: its effect 64)
         {

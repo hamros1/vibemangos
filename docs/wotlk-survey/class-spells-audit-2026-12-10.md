@@ -182,6 +182,34 @@ The owner asked for all of these to be fixed (2026-12-10). Fixed so far:
     `UNIT_FIELD_FLAGS_2` disarm bits aren't sent yet.
   - **Left:** 75 (cosmetic language), 272 (Maelstrom's swing reset; minor), 279 (Mirror Image's look), 310 (pets'
     area damage), and 271 as a charge (Stormstrike).
+- **Talents ("Wrong" lists)**, warrior, paladin and hunter. Items fixed by the causes and batches above aren't
+  repeated here.
+  - Warrior:
+    - Charge gives its dummy's rage.
+    - Bloodthirst heals 1% of maximum health per hit, instead of its proc's flat 30.
+    - Deep Wounds: 16/32/48%.
+    - Damage Shield: the block value's share at the attacker (59653).
+    - Gag Order silences from Shield Bash and Heroic Throw.
+    - Unrelenting Assault: Overpower on a casting player.
+    - Left: Improved Spell Reflection's party reflect.
+  - Paladin:
+    - Heart of the Crusader's debuff on judging.
+    - Righteous Vengeance: 61840 for its share of a crit, split over its ticks.
+    - Sheath of Light: 54203 for its share of a critical heal.
+    - Divine Storm heals the three most hurt within 30 yards for 25% of its damage, split between them.
+    - Divine Purpose: Hand of Freedom's chance to break stuns.
+    - Judgement of Command no longer halves 3.3.5a's strike (2.4.3's rule).
+    - Ardent Defender is the C7 percent shield.
+    - Left: Sanctified Wrath. Its auras 194 and 269 have no handler.
+  - Hunter:
+    - Misdirection and Tricks of the Trade: the first damaging attack starts the follow-up (35079 for 4 s, 59628 for
+      6 s, plus 57933's +15% on the ally) and ends the original.
+    - Pet auras by tooltip (`talentPetAuras`): Ferocious Inspiration, Kindred Spirits, Invigoration (its mana at the
+      pet's critical special attack).
+    - Hunting Party gives Replenishment.
+    - Chimera Shot refreshes the hunter's sting, with Serpent's 40% and Scorpid's disarm (once a minute).
+    - Left: Viper's mana from Chimera Shot, Animal Handler, Improved Mend Pet's cleanse, Rapid Recuperation, Black
+      Arrow's +6% as the caster's own.
 
 ## Causes behind many findings
 

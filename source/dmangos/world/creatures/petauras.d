@@ -27,6 +27,7 @@ module dmangos.world.creatures.petauras;
 import std.typecons : Flag, No, Yes;
 
 import dmangos.world.data.clientdata : ClientData;
+import dmangos.world.spells.wotlkclassrules : talentPetAuras;
 import dmangos.clientversion : isTbc, isWotlk;
 
 /// The passive spells of a family's pets (`CreatureFamily.dbc`'s skill lines, the spells `SkillLineAbility.dbc` has a
@@ -162,13 +163,13 @@ final class PetAuras
             if (const info = env.worldData.spells.spell(s.spell))
                 if (info.isPassive && info.hasEffect(SpellEffect.applyAura))
                     passives ~= s.spell;
-        foreach (aura; me.state.auras.list) // the owner's talents' (`spell_pet_auras`; Demonic Pact's 53646: its
-            if (aura.caster == me.state.guid) // tooltip's $53646s2)
+        foreach (aura; me.state.auras.list) // the owner's talents' (`spell_pet_auras`; 3.3.5a's by their tooltips:
+            if (aura.caster == me.state.guid) // `dmangos.world.spells.wotlkclassrules.talentPetAuras`)
             {
                 if (const given = env.worldData.pets.petAuraOf(aura.spell.id, pet.template_.entry))
                     passives ~= given;
-                else if (isWotlk && aura.spell.id >= 47_236 && aura.spell.id <= 47_240)
-                    passives ~= 53_646;
+                else if (isWotlk)
+                    passives ~= talentPetAuras(aura.spell.id);
             }
         const level = pet.values.level;
         outdoorsWas = petOutdoors(pet);

@@ -65,8 +65,8 @@ mixin template CreatureProcs()
                 if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.procTriggerSpell
                         && effectProcsOn(aura.spell, i, event, hit))
                     effects |= 1 << i;
-            if (!effects || (isWotlk && owner !is null // (Demonic Pact: dmangos.world.spells.wotlkclassrules)
-                    && owner.classRules.demonicPact(aura, (hit.procEx & ProcEx.criticalHit) != 0)))
+            if (!effects || (isWotlk && owner !is null // (Demonic Pact, ...: dmangos.world.spells.wotlkclassrules)
+                    && owner.classRules.petAuraProc(aura, hit)))
                 continue;
             float chance = event !is null && event.customChance ? event.customChance : aura.spell.casting.procChance;
             if (owner !is null)
