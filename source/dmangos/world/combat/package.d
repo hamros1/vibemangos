@@ -116,6 +116,10 @@ struct Fighter
     /// 2.4.3: the percent chance an attack at it does half (Blessed Life: "All attacks against you have a $h% chance
     /// to cause half damage", its tooltip)
     float halvedChance = 0;
+    /// 3.3.5a: the percent chance a blow it blocks has twice its block (Critical Block: "Your successful blocks have a
+    /// $s1% chance to block double the normal amount")
+    float criticalBlockChance = 0;
+    float spellDeflectChance = 0; /// 3.3.5a: the percent chance a spell at it is deflected (Deterrence's 287)
     float meleeHitRating = 0;  /// 2.4.3: percent less often missed in melee (melee hit rating)
     float rangedHitRating = 0; /// 2.4.3: percent less often missed at range (ranged hit rating)
     float[3] resilience = 0;   /// 2.4.3: percent less often crit, melee, ranged, spell (resilience: crits taken)
@@ -1139,6 +1143,8 @@ MeleeDamage calculateMeleeDamage(const Fighter attacker, const Fighter victim, A
         d.hitInfo |= HitInfo.block;
         d.targetState = VictimState.normal;
         d.blocked = victim.shieldBlock;
+        if (victim.criticalBlockChance > 0 && uniform(0.0f, 100.0f, rng) < victim.criticalBlockChance)
+            d.blocked *= 2;
         if (d.blocked >= d.damage)
         {
             d.targetState = VictimState.blocks;

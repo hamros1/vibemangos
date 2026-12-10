@@ -908,7 +908,10 @@ SpellMissInfo rollSpellHit(Rng)(const Fighter caster, const Fighter victim, cons
         }
         return SpellMissInfo.none;
     }
-    return roll < magicMissChance(caster, victim, spell, resistance, hitBonus) ? SpellMissInfo.resist
+    if (roll < magicMissChance(caster, victim, spell, resistance, hitBonus))
+        return SpellMissInfo.resist;
+    // 3.3.5a's Deterrence: "grants a $s2% chance to deflect spells" (its 287)
+    return victim.spellDeflectChance > 0 && uniform01(rng) * 100 < victim.spellDeflectChance ? SpellMissInfo.deflect
         : SpellMissInfo.none;
 }
 

@@ -15,6 +15,30 @@ import dmangos.world.spells : SpellInfo;
 import dmangos.world.spells.combopoints : ComboPoints;
 import dmangos.world.character.runes : affordsRunes;
 
+/// 3.3.5a: whether an aura in `auras` lets `spell` go without its reagents (`SPELL_AURA_NO_REAGENT_USE`, 256: Decimation:
+/// "Soul Fires cast under the effect of Decimation cost no shard").
+bool reagentsKept(S)(const ref S auras, const(SpellInfo)* spell)
+{
+    foreach (aura; auras.list)
+        foreach (k; 0 .. 3)
+            if (maskAuraOver(aura, k, AuraType.noReagentUse, spell))
+                return true;
+    return false;
+}
+
+/// 3.3.5a: whether effect `k` of `aura` is of `type` over `spell`, by its class mask: the auras whose class mask names
+/// the spells they change (`SPELL_AURA_MOD_IGNORE_SHAPESHIFT`, `SPELL_AURA_ABILITY_IGNORE_AURASTATE`, Chaos Bolt's
+/// `SPELL_AURA_IGNORE_ABSORB`).
+bool maskAuraOver(A)(A aura, size_t k, AuraType type, const(SpellInfo)* spell)
+{
+    import dmangos.world.spells : familyFlagsMeet;
+    import dmangos.world.spells.procs : affectMask3Of, affectMaskOf;
+
+    return (aura.effects & (1 << k)) && aura.type(k) == type
+        && aura.spell.casting.spellFamilyName == spell.casting.spellFamilyName
+        && familyFlagsMeet(spell.casting, affectMaskOf(aura.spell, k), affectMask3Of(aura.spell, k));
+}
+
 /// See the module documentation.
 /**
  * Whether `spell`'s target must face its caster, as the caster faces it: Gouge's, "Target must be facing you" (its
@@ -82,14 +106,15 @@ package(dmangos.world):
 
         if (!offHandFor(spell)) // (as needed by a triggered cast too)
             return SpellCastResult.equippedItemClass;
-        if (!triggered && spell.casterAuraState && !me.classRules.hasAuraState(cast(AuraState) spell.casterAuraState))
+        const stateFree = isWotlk && freeing(spell, AuraType.ignoreAuraState) >= 0;
+        if (!triggered && spell.casterAuraState && !stateFree && !me.classRules.hasAuraState(cast(AuraState) spell.casterAuraState))
             return SpellCastResult.casterAuraState;
         if (spell.casting.casterAuraStateNot && me.classRules.hasAuraState(cast(AuraState) spell.casting.casterAuraStateNot))
             return SpellCastResult.casterAuraState;
         if (targets.unit && (spell.casting.targetAuraState || spell.casting.targetAuraStateNot))
             if (auto other = targets.unit == me.state.guid ? me.unit : me.map.unit(targets.unit))
             {
-                if (!triggered && spell.casting.targetAuraState && targets.unit != me.state.guid
+                if (!triggered && spell.casting.targetAuraState && targets.unit != me.state.guid && !stateFree
                         && !me.classRules.unitHoldsAuraState(other, cast(AuraState) spell.casting.targetAuraState))
                     return SpellCastResult.targetAuraState;
                 if (spell.casting.targetAuraStateNot
@@ -138,7 +163,7 @@ package(dmangos.world):
         if (!(spell.casting.attributesEx3 & requiresOffHand))
             return true;
         const item = me.state.inventory.equipped(equipmentSlotOffhand);
-        return item !is null && item.proto !is null && item.proto.itemClass == ItemClass.weapon
+        return !(isWotlk && me.state.auras.has(AuraType.modDisarmOffhand)) && item !is null && item.proto !is null && item.proto.itemClass == ItemClass.weapon
             && !(item.maxDurability && item.durability == 0);
     }
 
@@ -155,6 +180,9 @@ package(dmangos.world):
         {
             const item = me.state.inventory.equipped(slot);
             if (item is null || item.proto is null || (item.maxDurability && item.durability == 0))
+                return false;
+            if (isWotlk && ((slot == equipmentSlotOffhand && me.state.auras.has(AuraType.modDisarmOffhand))
+                    || (slot == equipmentSlotRanged && me.state.auras.has(AuraType.modDisarmRanged)))) // (taken: Dismantle)
                 return false;
             return item.proto.itemClass == spell.equippedItemClass
                 && (spell.equippedItemSubClassMask == 0 || (spell.equippedItemSubClassMask & (1 << item.proto.subClass)));
@@ -226,7 +254,7 @@ package(dmangos.world):
             if (spell.casting.preventionType == 1 && spell.casting.school < spells.cooldowns.schoolLockedUntil.length
                     && spells.cooldowns.schoolLockedUntil[spell.casting.school] > now && !me.gmSession.cooldownCheat)
                 return SpellCastResult.notReady;
-            if ((spell.attributes & spellAttrNotInCombat) && me.melee.inCombat)
+            if (combatForbids(spell))
                 return SpellCastResult.affectingCombat;
             if (me.state.values.getByte!UNIT_FIELD_BYTES_1(0) != 0 && !(spell.attributes & castableWhileSitting))
                 return SpellCastResult.notStanding;
@@ -287,7 +315,7 @@ package(dmangos.world):
             else if ((cost > 0 && (!knownPower(spell.casting.powerType)
                     || me.state.values.power(cast(Power) spell.casting.powerType) < cost)) || !hasRunesFor(spell))
                 return SpellCastResult.noPower;
-            foreach (i, reagent; spell.reagents)
+            foreach (i, reagent; reagentsKept(me.state.auras, spell) ? null : spell.reagents[]) // (Decimation's: none)
                 if (reagent > 0 && me.state.inventory.count(reagent) < spell.casting.reagentCount[i])
                     return SpellCastResult.reagents;
             if (!spells.hasAmmoFor(spell))
@@ -353,20 +381,25 @@ package(dmangos.world):
         return SpellCastResult.ok;
     }
 
-    /// 3.3.5a: whether an aura of this player's frees `spell` of its form (`SPELL_AURA_MOD_IGNORE_SHAPESHIFT`, by its
-    /// class mask: Shadow Dance's openers).
-    private bool freedOfForm(const(SpellInfo)* spell)
+    /// Whether being in combat forbids `spell` (`SPELL_ATTR_CANT_USED_IN_COMBAT`: Charge; 3.3.5a: not under an aura of
+    /// `SPELL_AURA_ABILITY_IGNORE_AURASTATE` of misc 1 over it, Juggernaut's and Warbringer's).
+    private bool combatForbids(const(SpellInfo)* spell)
     {
-        import dmangos.world.spells : familyFlagsMeet;
-        import dmangos.world.spells.procs : affectMask3Of, affectMaskOf;
+        return (spell.attributes & spellAttrNotInCombat) && me.melee.inCombat
+            && !(isWotlk && freeing(spell, AuraType.ignoreAuraState) == 1);
+    }
 
+    /// 3.3.5a: the misc value of an aura of this player's of `type` over `spell` (`freeing`; -1: none): of
+    /// `SPELL_AURA_MOD_IGNORE_SHAPESHIFT` frees it of its form (Shadow Dance's openers), of
+    /// `SPELL_AURA_ABILITY_IGNORE_AURASTATE` of its aura states (Sudden Death's Execute; misc 1: Juggernaut's Charge
+    /// in combat).
+    private int freeing(const(SpellInfo)* spell, AuraType type)
+    {
         foreach (aura; me.state.auras.list)
             foreach (k; 0 .. 3)
-                if ((aura.effects & (1 << k)) && aura.type(k) == AuraType.ignoreShapeshift
-                        && aura.spell.casting.spellFamilyName == spell.casting.spellFamilyName
-                        && familyFlagsMeet(spell.casting, affectMaskOf(aura.spell, k), affectMask3Of(aura.spell, k)))
-                    return true;
-        return false;
+                if (maskAuraOver(aura, k, type, spell))
+                    return aura.spell.miscValue[k];
+        return -1;
     }
 
     /**
@@ -394,7 +427,7 @@ package(dmangos.world):
         // regardless of being stealthed").
         const form = me.state.values.getByte!(shapeshiftFormField)(shapeshiftFormByte);
         const formMask = form ? 1u << (form - 1) : 0;
-        const formFree = isWotlk && freedOfForm(spell);
+        const formFree = isWotlk && freeing(spell, AuraType.ignoreShapeshift) >= 0;
         if (formMask & spell.casting.stancesNot)
             return SpellCastResult.notShapeshift;
         if (!formFree && !(formMask & spell.stances))

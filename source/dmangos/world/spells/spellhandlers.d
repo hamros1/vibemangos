@@ -25,7 +25,7 @@ import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.cluster.protocol : QuestLootCheck;
 import dmangos.protocol.gameobject : fishEscaped, fishNotHooked;
 import dmangos.protocol.loot : lootError;
-import dmangos.world.spells.ammo : ammoFor, ammoShown;
+import dmangos.world.spells.ammo : ammoFor, ammoKept, ammoShown;
 import dmangos.protocol.spell : ClientCancelCast, cancelAutoRepeat, channelStart, clearCooldown, instakillLog, SpellRunes,
     spellDelayed;
 import dmangos.world.character.loot : LootError;
@@ -44,7 +44,7 @@ import dmangos.world.spells.fishing : Fishing;
 import dmangos.world.spells.autorepeat : AutoRepeat;
 import dmangos.world.spells.targeting : SpellJump, SpellTargeting;
 import dmangos.world.spells.channel : SpellChannel;
-import dmangos.world.spells.checks : SpellChecks;
+import dmangos.world.spells.checks : reagentsKept, SpellChecks;
 import dmangos.world.spells.casting : missileFlightMs, rangeFlags;
 import dmangos.world.spells.effects : SpellCast;
 
@@ -828,7 +828,7 @@ package(dmangos.world):
     package(dmangos.world) void takeAmmo(const(SpellInfo)* spell)
     {
         uint entry;
-        if (ammoFor(me, spell, entry) && entry)
+        if (ammoFor(me, spell, entry) && entry && !ammoKept(me, spell))
         {
             me.state.inventory.destroyCount(entry, 1);
             me.flushInventory();
@@ -2119,7 +2119,7 @@ package(dmangos.world):
                         me.state.manaSpent(); // the five-second rule
                 }
                 foreach (i, reagent; spell.reagents)
-                    if (reagent > 0 && spell.casting.reagentCount[i])
+                    if (reagent > 0 && spell.casting.reagentCount[i] && !reagentsKept(me.state.auras, spell))
                         me.state.inventory.destroyCount(reagent, spell.casting.reagentCount[i]);
             }
             else
@@ -3326,7 +3326,7 @@ package(dmangos.world):
 
         // And what auras add: to every spell's crit, and to its school's.
         return spellCrit() + spellMod(SpellModOp.critChance, spell, 0) + me.state.auras.total(AuraType.modSpellCritChance)
-            + me.state.auras.totalByMiscMask(AuraType.modSpellCritChanceSchool, 1 << spell.casting.school);
+            + me.state.auras.total(AuraType.modCritChanceAll) + me.state.auras.totalByMiscMask(AuraType.modSpellCritChanceSchool, 1 << spell.casting.school);
     }
 
     /// The crit chance of this player's spells, from its intellect by class and level (`PlayerState.spellCritFromIntellect`).

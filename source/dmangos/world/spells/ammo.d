@@ -12,6 +12,20 @@ import dmangos.world.data.worlddata : WorldData;
 import dmangos.world.objects.updatefields : PLAYER_AMMO_ID;
 import dmangos.world.spells : SpellInfo;
 
+/// 3.3.5a: whether an aura of `me`'s keeps `spell`'s ammunition (`SPELL_AURA_NO_AMMO_USED`, 274, by its class mask:
+/// Lock and Load: "and do not consume ammo"; Wild Quiver's shot).
+bool ammoKept(Character me, const(SpellInfo)* spell)
+{
+    import dmangos.world.spells.checks : maskAuraOver;
+    import dmangos.world.spells.ids : AuraType;
+
+    foreach (aura; me.state.auras.list)
+        foreach (k; 0 .. 3)
+            if (maskAuraOver(aura, k, AuraType.noAmmoUsed, spell))
+                return true;
+    return false;
+}
+
 /**
  * What a shot of `spell` (a spell of the ranged slot, `SPELL_ATTR_RANGED`) uses up: with a bow, gun or
  * crossbow, one of the ammunition set (`PLAYER_AMMO_ID`); with a thrown weapon that stacks, one of it.

@@ -248,7 +248,10 @@ mixin template CastMath()
         refundOnMiss(spell, results, paid);
         static if (isWotlk)
             if (!triggered)
+            {
                 me.classRules.fingersOfFrostSpent(spell);
+                me.classRules.auraStateFreeSpent(spell);
+            }
     }
 
     /**

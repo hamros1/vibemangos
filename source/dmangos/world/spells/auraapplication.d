@@ -114,7 +114,7 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
     foreach (j; 0 .. i)
         if (isAuraEffect(spell, j, effects))
             return;
-    if (!target || !caster)
+    if (!target || !caster || (isWotlk && auraRefused(caster, target, spell))) // (Anti-Magic Shell, Sacred Cleansing)
         return;
     auto a = auraCast(caster, spell, effects);
     const self = target.combatGuid == caster.guid;
@@ -211,7 +211,7 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
         int lasts = hostile ? mechanicDuration(who.state.auras, spell, i, a.ms) : a.ms;
         if (hostile && (caster.kind == UnitKind.player || caster.fighter.playerControlled))
         {
-            lasts = who.auras.diminishedDuration(spell, a.ms);
+            lasts = who.auras.diminishedDuration(spell, lasts);
             if (lasts == 0 && a.ms > 0)
                 return; // immune for now
         }
@@ -749,25 +749,60 @@ void loseAuraOf(Map map, UnitRef unit, Aura aura)
 }
 
 /**
- * 2.4.3: an aura of `spell`'s effect `i` lasting `ms` on one with `auras`: its mechanic's `MECHANIC_DURATION_MOD`
- * (232, together) and `_NOT_STACK` (234, the strongest) make it shorter or longer (CMaNGOS-tbc
- * `Unit::CalculateAuraDuration`: Iron Will, Hardiness, the racials).
+ * 3.3.5a: whether `target` refuses a harmful aura of `spell` (`caster`'s, its enemy's): of a school its `SPELL_AURA_MOD_IMMUNE_AURA_APPLY_SCHOOL`
+ * names (267, Anti-Magic Shell: "prevents application of harmful magical effects"), or of a dispel type its
+ * `SPELL_AURA_MOD_DEBUFF_RESISTANCE` resists at its chance (178, Sacred Cleansing: "increase the target's
+ * resistance to Disease, Magic and Poison by $53659s1%").
+ */
+private bool auraRefused(ref Caster caster, UnitRef target, const(SpellInfo)* spell)
+{
+    import std.random : uniform01;
+
+    auto set = target.auraSet;
+    if (set is null || target.combatGuid == caster.guid || !caster.hostileTo(target))
+        return false;
+    foreach (aura; set.list)
+        foreach (k; 0 .. 3)
+            if (aura.effects & (1 << k))
+            {
+                if (aura.type(k) == AuraType.modImmuneAuraApplySchool && (aura.misc(k) & (1 << spell.casting.school)))
+                    return true;
+                if (aura.type(k) == AuraType.modDebuffResistance && spell.casting.dispel
+                        && aura.misc(k) == spell.casting.dispel && uniform01(caster.map.random) * 100 < aura.amount[k])
+                    return true;
+            }
+    return false;
+}
+
+/**
+ * 2.4.3: a harmful aura of `spell`'s effect `i` lasting `ms` on one with `auras`: its mechanic's
+ * `MECHANIC_DURATION_MOD` (232, together) and `_NOT_STACK` (234, the strongest) make it shorter or longer (CMaNGOS-tbc
+ * `Unit::CalculateAuraDuration`: Iron Will, Hardiness, the racials). 3.3.5a also by its dispel type (245, together:
+ * Mage Armor's "the duration of all harmful Magic effects used against you is reduced by $s3%"; 246, the strongest:
+ * Master Poisoner's poisons, Pure of Heart's curses, diseases and poisons).
  */
 int mechanicDuration(A)(const ref A auras, const(SpellInfo)* spell, size_t i, int ms)
 {
     import dmangos.world.spells.ids : AuraType;
 
     const mechanic = spell.casting.effectMechanic[i] ? spell.casting.effectMechanic[i] : spell.casting.mechanic;
-    if (!isTbc || !mechanic || ms <= 0)
+    const dispel = isWotlk ? spell.casting.dispel : 0;
+    if (!isTbc || (!mechanic && !dispel) || ms <= 0)
         return ms;
-    const together = auras.totalByMisc(AuraType.mechanicDurationMod, mechanic);
-    int strongest;
+    int together, strongest, strongestOfDispel;
+    if (mechanic)
+        together += auras.totalByMisc(AuraType.mechanicDurationMod, mechanic);
+    if (dispel)
+        together += auras.totalByMisc(AuraType.modAuraDurationByDispel, dispel);
     foreach (aura; auras.list)
         foreach (k; 0 .. 3)
-            if ((aura.effects & (1 << k)) && aura.type(k) == AuraType.mechanicDurationModNotStack
-                    && aura.misc(k) == mechanic && aura.amount[k] < strongest)
+            if ((aura.effects & (1 << k)) && aura.misc(k) && aura.misc(k) == mechanic && aura.amount[k] < strongest
+                    && aura.type(k) == AuraType.mechanicDurationModNotStack)
                 strongest = aura.amount[k];
-    const percent = 100 + together + strongest;
+            else if ((aura.effects & (1 << k)) && aura.misc(k) && aura.misc(k) == dispel
+                    && aura.amount[k] < strongestOfDispel && aura.type(k) == AuraType.modAuraDurationByDispelNotStack)
+                strongestOfDispel = aura.amount[k];
+    const percent = 100 + together + strongest + strongestOfDispel;
     return percent <= 0 ? 0 : cast(int)(cast(long) ms * percent / 100);
 }
 

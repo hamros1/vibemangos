@@ -708,6 +708,26 @@ mixin template WotlkClassRules()
             && familyFlagsMeet(spell.casting, affectMaskOf(fingers.spell, 0), affectMask3Of(fingers.spell, 0));
     }
 
+    /// A cast of `spell`, which an aura with charges of `SPELL_AURA_ABILITY_IGNORE_AURASTATE` frees of its aura state
+    /// (Sudden Death's, Taste for Blood's one): a charge of it spent.
+    package(dmangos.world) void auraStateFreeSpent(const(SpellInfo)* spell)
+    {
+        import dmangos.world.spells.checks : maskAuraOver;
+
+        if (!spell.casterAuraState && !spell.casting.targetAuraState)
+            return;
+        foreach (aura; me.state.auras.list)
+            foreach (k; 0 .. 3)
+                if (aura.charges && maskAuraOver(aura, k, AuraType.ignoreAuraState, spell))
+                {
+                    if (--aura.charges == 0)
+                        me.auras.removeAura(aura);
+                    else
+                        me.state.auras.showCharges(aura, me.state.values);
+                    return;
+                }
+    }
+
     /// "treats your next $44544s1 spells cast as if the target were Frozen": one of them cast (`spell`).
     package(dmangos.world) void fingersOfFrostSpent(const(SpellInfo)* spell)
     {
@@ -888,9 +908,19 @@ mixin template WotlkClassRules()
     }
 
     /// The 3.3.5a cast checks of these rules (`SpellCastResult.ok`: none fails): Raise Dead's corpse; Hunger for Blood:
-    /// "Requires a bleed effect to be active on the target"; Demonic Circle: Teleport, the circle it goes to.
+    /// "Requires a bleed effect to be active on the target"; Demonic Circle: Teleport, the circle it goes to;
+    /// `SPELL_AURA_ALLOW_ONLY_ABILITY` (263, Bladestorm: "you can move but cannot perform any other abilities"): no
+    /// class spell but its class mask's (items and potions, of no family, still).
     private SpellCastResult wotlkCastCheck(const(SpellInfo)* spell, UnitRef target)
     {
+        import dmangos.world.spells.checks : maskAuraOver;
+
+        if (spell.casting.spellFamilyName)
+            foreach (aura; me.state.auras.list)
+                foreach (k; 0 .. 3)
+                    if ((aura.effects & (1 << k)) && aura.type(k) == AuraType.allowOnlyAbility && aura.spell.id != spell.id
+                            && !maskAuraOver(aura, k, AuraType.allowOnlyAbility, spell))
+                        return SpellCastResult.spellInProgress;
         enum uint hungerForBlood = 51_662, circleTeleport = 48_020;
         if (!raiseDeadReady(spell))
             return SpellCastResult.reagents;

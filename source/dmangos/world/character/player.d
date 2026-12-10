@@ -817,6 +817,8 @@ final class PlayerState : InventoryOwner
             f.resilience = [ratingBonus(critTakenMelee), ratingBonus(critTakenRanged), ratingBonus(critTakenSpell)];
             static if (isWotlk) // its rating's, and its auras' for the weapon in hand
             {
+                f.criticalBlockChance = auras.total(AuraType.modBlockCritChance);
+                f.spellDeflectChance = auras.total(AuraType.deflectSpells);
                 const weapon = inventory.equipped(equipmentSlotMainhand);
                 f.armorPenetration = ratingBonus(armorPenetration) + auras.totalForWeapon(AuraType.modArmorPenetrationPct,
                     weapon is null || weapon.proto.itemClass != ItemClass.weapon ? -1 : cast(int) weapon.proto.subClass);
@@ -1530,11 +1532,15 @@ private:
         input.levelStats = world.levelStats(data.race, data.classId, data.level);
         input.classStats = world.classStats(data.classId, data.level);
         const disarmed = values.hasAnyFlag!UNIT_FIELD_FLAGS(UnitFlags.disarmed);
+        // 3.3.5a: the off hand's (and shield's) and the ranged weapon's taken too (Dismantle; Disarm's ranged)
+        const offDisarmed = isWotlk && auras.has(AuraType.modDisarmOffhand), rangedDisarmed = isWotlk
+            && auras.has(AuraType.modDisarmRanged);
         const gemCounts = wornGemCounts(world); // (2.4.3: a meta gem works while its condition holds)
         foreach (ubyte slot; 0 .. equipmentSlotEnd)
             if (const item = inventory.equipped(slot))
                 if ((item.durability != 0 || item.maxDurability == 0) // a broken item gives nothing
-                        && !(disarmed && slot == equipmentSlotMainhand)) // nor a weapon taken (Disarm)
+                        && !(disarmed && slot == equipmentSlotMainhand) // nor a weapon taken (Disarm)
+                        && !(offDisarmed && slot == equipmentSlotOffhand) && !(rangedDisarmed && slot == equipmentSlotRanged))
                 {
                     input.equipment[slot] = scaledForLevel(world.gameTables, item.proto, data.level); // (an heirloom)
                     // Its enchantments: the permanent, the temporary and the random property's (2.4.3's: its gems
@@ -1701,7 +1707,8 @@ private:
         f.hitBonus = auras.total(AuraType.modHitChance); // `MOD_HIT_CHANCE`: fewer misses
         static if (isTbc)
             tbcRatingsInto(f);
-        f.dualWield = dualWield && weaponFor(equipmentSlotOffhand) !is null; // `hasOffhandWeaponForAttack`
+        f.dualWield = dualWield && weaponFor(equipmentSlotOffhand) !is null // `hasOffhandWeaponForAttack`
+            && !(isWotlk && auras.has(AuraType.modDisarmOffhand)); // (3.3.5a's Dismantle)
         static if (isTbc && !isWotlk) // the shaman's Dual Wield Specialization: "while dual wielding" only
             if (!f.dualWield)
                 foreach (aura; auras.list)
@@ -1828,8 +1835,9 @@ private:
             const item = inventory.equipped(slot);
             return item is null || item.proto.itemClass != ItemClass.weapon ? -1 : cast(int) item.proto.subClass;
         }
-        c.auraCrit = auras.totalForWeapon(AuraType.modCritPercent, subClassOf(equipmentSlotMainhand));
-        c.auraRangedCrit = auras.totalForWeapon(AuraType.modCritPercent, subClassOf(equipmentSlotRanged));
+        const critAll = auras.total(AuraType.modCritChanceAll); // (3.3.5a's 290: Combat Expertise)
+        c.auraCrit = auras.totalForWeapon(AuraType.modCritPercent, subClassOf(equipmentSlotMainhand)) + critAll;
+        c.auraRangedCrit = auras.totalForWeapon(AuraType.modCritPercent, subClassOf(equipmentSlotRanged)) + critAll;
         c.auraDodge = auras.total(AuraType.modDodgePercent);
         c.auraParry = auras.total(AuraType.modParryPercent);
         c.auraBlock = auras.total(AuraType.modBlockPercent);
@@ -2072,7 +2080,8 @@ private:
         {
             v.set!PLAYER_OFFHAND_CRIT_PERCENTAGE(chances.critShown);
             v.set!PLAYER_SHIELD_BLOCK(chances.shieldBlock);
-            const spellBase = spellCritFromIntellect() + auras.total(AuraType.modSpellCritChance);
+            const spellBase = spellCritFromIntellect() + auras.total(AuraType.modSpellCritChance)
+                + auras.total(AuraType.modCritChanceAll);
             foreach (school; 0 .. 7)
                 v.set!PLAYER_SPELL_CRIT_PERCENTAGE1(school,
                     spellBase + auras.totalByMiscMask(AuraType.modSpellCritChanceSchool, 1 << school));

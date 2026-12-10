@@ -211,11 +211,11 @@ uint spellDamage(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uin
         const taking = flatTakenBy(target, school, directCoefficient(caster, spell, heal: false));
         damage = caster.damageFactors(damage, school, taking);
         const victimAuras = victim.auraSet;
-        static if (isWotlk) // Haunt's, Noxious Stings' (aura 271); Mangle's (255)
+        static if (isWotlk) // Haunt's, Noxious Stings' (aura 271); Mangle's (255); Feint's (229, at an area spell)
         {
             if (victimAuras !is null)
                 damage = cast(uint)(damage * victimAuras.fromCasterFactor(caster.guid, *spell)
-                    * victimAuras.mechanicTakenFactor(*spell));
+                    * victimAuras.mechanicTakenFactor(*spell) * (areaDamage(spell) ? areaTakenFactor(victim, school) : 1));
             if (!how.periodic) // (a pet's special attack under Kill Command: dmangos.world.spells.wotlkclassrules)
             {
                 import dmangos.world.spells.wotlkclassrules : killCommandFactor;
@@ -263,7 +263,7 @@ uint spellDamage(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uin
             resisted = r.resisted;
         }
     }
-    const absorbed = victim.absorb(school, damage, caster.guid); // a player's shields
+    const absorbed = isWotlk && unabsorbable(caster, spell) ? 0 : victim.absorb(school, damage, caster.guid); // shields
     caster.sendAround(nonMeleeDamageLog(target: victim.combatGuid,
         attacker: caster.guid, spell.id, damage, school, absorbed, resisted, No.periodic, 0, crit ? Yes.crit : No.crit,
         victim.health));
@@ -666,6 +666,27 @@ unittest
 }
 
 /// Resolve a remote hit using the recipient's current combat stats and auras.
+/// Whether `spell` deals its damage in an area (an effect of damage at targets picked around a point or in a cone).
+private bool areaDamage(const(SpellInfo)* spell)
+{
+    import dmangos.world.spells.targeting : SpellTargeting;
+
+    foreach (i; 0 .. 3)
+        if ((spell.effect[i] == SpellEffect.schoolDamage || spell.effect[i] == SpellEffect.weaponDamage)
+                && (SpellTargeting.isAreaTargetKind(spell.implicitTargetA[i])
+                    || SpellTargeting.isAreaTargetKind(spell.casting.implicitTargetB[i])))
+            return true;
+    return false;
+}
+
+/// 3.3.5a's `SPELL_AURA_MOD_AOE_DAMAGE_AVOIDANCE` (229) on `victim`: the factor on area damage of `school` (Feint:
+/// "reduces the damage you take from area of effect attacks by $s2%").
+private float areaTakenFactor(UnitRef victim, uint school)
+{
+    auto set = victim.auraSet;
+    return set is null ? 1 : set.multiplier(AuraType.modAoeDamageAvoidance, (int mask) => (mask & (1 << school)) != 0);
+}
+
 void rollRemoteAreaDamage(ref AreaDamage hit, const(SpellInfo)* spell, UnitRef victim)
 {
     import std.algorithm.comparison : max;
@@ -698,7 +719,8 @@ void rollRemoteAreaDamage(ref AreaDamage hit, const(SpellInfo)* spell, UnitRef v
     if (!hit.groundTick)
         victim.hostileSpellLanded();
     target = victim.fighter;
-    uint damage = cast(uint) max(0, (hit.amount + target.damageTakenFlat[school]) * target.damageTaken[school]);
+    uint damage = cast(uint) max(0, (hit.amount + target.damageTakenFlat[school]) * target.damageTaken[school]
+        * (isWotlk ? areaTakenFactor(victim, school) : 1));
     const frozenBonus = ClassRules.frozenForSpellCrit(victim) ? hit.frozenCritBonus : 0;
     hit.critical = !hit.groundTick && !(spell.attributesEx2 & spellAttrEx2CantCrit)
         && uniform01(*rng) * 100 < hit.critChance + frozenBonus + spellCritTaken(*victim.auraSet, school);
@@ -763,6 +785,21 @@ bool withinPartyHealRadius(const ref PartyHeal heal, Position target)
 }
 
 /// Roll the caster's part of a heal, before the recipient's own modifiers and health cap.
+/// 3.3.5a's `SPELL_AURA_IGNORE_ABSORB` (195): whether an aura of `caster`'s takes `spell` past every absorb (Chaos
+/// Bolt: "pierces through all absorption effects", its passive 58284).
+private bool unabsorbable(ref Caster caster, const(SpellInfo)* spell)
+{
+    import dmangos.world.spells.auras : AuraType;
+    import dmangos.world.spells.checks : maskAuraOver;
+
+    if (auto all = caster.auras)
+        foreach (aura; all.list)
+            foreach (k; 0 .. 3)
+                if (maskAuraOver(aura, k, AuraType.ignoreAbsorb, spell))
+                    return true;
+    return false;
+}
+
 uint rollHealing(ref Caster caster, const(SpellInfo)* spell, int value, out bool critical,
     SpellBounce bounce = SpellBounce.init)
 {
@@ -772,7 +809,10 @@ uint rollHealing(ref Caster caster, const(SpellInfo)* spell, int value, out bool
     value += healingBonus(caster, spell);
     value = cast(int)(value * caster.auras.multiplier(AuraType.modHealingDonePercent));
     critical = !(spell.attributesEx2 & spellAttrEx2CantCrit) && uniform01(caster.map.random) * 100 < caster.spellCritChance(spell);
-    const amount = critical ? value * 3 / 2 : value;
+    // 3.3.5a's `SPELL_AURA_MOD_CRITICAL_HEALING_AMOUNT` (50; 1.12's block skill): "increases the critical effect of
+    // your healing spells by $s2%" (Touched by the Light) on the crit's whole
+    enum criticalHealingAmount = cast(AuraType) 50;
+    const amount = !critical ? value : isWotlk ? value * 1.5f * caster.auras.multiplier(criticalHealingAmount) : value * 3 / 2;
     return bounce.scale(cast(uint) amount);
 }
 

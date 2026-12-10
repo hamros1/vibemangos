@@ -772,8 +772,9 @@ package(dmangos.world):
                     AuraType.modShieldBlockvalue, AuraType.modArmorPenetrationPct,
                     AuraType.modMeleeHaste, AuraType.modRangedHaste, AuraType.modAttackSpeed, AuraType.modRangedAmmoHaste,
                     AuraType.modResistanceExclusive, AuraType.modCastingSpeed, AuraType.modResistanceOfStatPercent,
-                    AuraType.modCritPercent, AuraType.modDodgePercent, AuraType.modParryPercent, AuraType.modBlockPercent:
-                case AuraType.modDisarm: // the weapon's damage
+                    AuraType.modCritPercent, AuraType.modDodgePercent, AuraType.modParryPercent, AuraType.modBlockPercent,
+                    AuraType.modCritChanceAll, AuraType.modBlockCritChance, AuraType.deflectSpells:
+                case AuraType.modDisarm, AuraType.modDisarmOffhand, AuraType.modDisarmRanged: // the weapon's damage
                     return true;
                 default:
                     break;

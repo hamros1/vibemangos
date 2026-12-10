@@ -158,6 +158,30 @@ The owner asked for all of these to be fixed (2026-12-10). Fixed so far:
       tick, not the landing). Aura 284 adds its percent to disease damage taken; Ebon Plague's dummy adds the magic
       share (`tooltipeffects`).
   - Left: Raise Ally, which needs a player to control a ghoul. No such control exists here.
+- **Unhandled auras**, first batch. 60, 275, 283, 284 and 292 came with the abilities above.
+  - **262:** spells in its class mask skip their caster and target aura-state checks. Sudden Death's Execute and
+    Taste for Blood's Overpower each spend its one charge. With misc 1 (Juggernaut, Warbringer) Charge also works in
+    combat.
+  - **263:** no class spell outside its class mask (Bladestorm, Killing Spree). Items and potions still work.
+  - **290:** adds its percent to melee, ranged and spell crit (Combat Expertise).
+  - **50:** multiplies the whole critical heal (Touched by the Light).
+  - **253:** chance to block twice the amount (Critical Block).
+  - **195:** spells in its class mask ignore absorbs (Chaos Bolt). Remote area hits aren't covered, but Chaos Bolt
+    isn't an area spell.
+  - **274:** shots in its class mask use no ammunition (Lock and Load, Wild Quiver).
+  - **256:** spells in its class mask need no reagents (Decimation's Soul Fire).
+  - **245 / 246:** harmful auras of the matching dispel type are shorter on the holder (Mage Armor, Master
+    Poisoner, Pure of Heart).
+    - Fixed alongside: the shortened duration used to be thrown away when diminishing returns applied.
+  - **267:** harmful auras of its schools don't land (Anti-Magic Shell).
+  - **178:** debuffs of its dispel type are resisted at its chance (Sacred Cleansing).
+  - **229:** less damage taken from area spells (Feint), from players' and creatures' area spells alike.
+  - **287:** chance to deflect magic spells (Deterrence).
+  - **254 / 278:** disarm the off hand (with the shield) or the ranged weapon (Dismantle, Disarm, Psychic Horror).
+    The weapon drops out of the stats, off-hand swings stop, and spells needing it fail. The client's
+    `UNIT_FIELD_FLAGS_2` disarm bits aren't sent yet.
+  - **Left:** 75 (cosmetic language), 272 (Maelstrom's swing reset; minor), 279 (Mirror Image's look), 310 (pets'
+    area damage), and 271 as a charge (Stormstrike).
 
 ## Causes behind many findings
 
