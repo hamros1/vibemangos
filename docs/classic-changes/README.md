@@ -1,0 +1,124 @@
+# What TBC Classic and Wrath Classic changed, and what we can take
+
+Two halves:
+- **Class and spell changes:** from the games' own tables, against our clients' DBC files, in this directory:
+  - `tbc-classic-2.5.4.md`
+  - `tbc-anniversary-2.5.6.md`
+  - `wrath-classic-3.4.5.md`
+  - `wrath-titan-3.80.2.md`
+
+  They are made by `tools/forever/diff.py` and `tools/forever/dbc2csv.py`.
+- **System and content rules:** below, from Blizzard's patch notes and the wikis, 2026-12-10. Items marked
+  "(uncertain)" rest on one fan source.
+
+Tags:
+- **server**: works on the unmodified 2.4.3 / 3.3.5a client.
+- **partial**: the server can do it, but the client's tooltip or UI won't match.
+- **client**: needs UI or art these clients lack.
+
+## Class and spell changes
+
+**TBC Classic and TBC Anniversary.** Few balance changes; the content was re-released, not redesigned:
+- **The cross-faction seals.** Alliance gets Seal of the Martyr and Horde gets Seal of Corruption, as new ids
+  (348700, 348704). **Server:** the other faction can be taught 2.4.3's own Seal of Blood (31892) or Seal of
+  Vengeance (31801) instead. The behaviour is the same and the client already knows the spells.
+- Spiritual Attunement is learned at 18 instead of 66.
+- The rest is mostly attribute-flag differences of the modern engine.
+
+**Wrath Classic 3.4.5.** Number changes on a few spells per class (druid, warlock and paladin the most) and a few new
+spells. Many "reworks" are the modern engine's format, not balance (see the note at the top of the survey).
+
+**Wrath Titan 3.80.2.** A real rebalance, with numbers in every class. Examples:
+- Enrage and Blood Frenzy doubled.
+- The Art of War 13/25%.
+- Last Stand on a 3-minute cooldown.
+- Sweeping Strikes 10 charges.
+
+It also has new talents, such as Retribution's Light's Verdict and Beseech the Light.
+- **Partial:** our 3.3.5a server reads spells from the client's Spell.dbc, so number changes need a server-side
+  override, and the tooltips keep the old values.
+- **Client:** new talents need a patched client, as for Forever.
+
+## System and content rules
+
+### TBC Classic (2.5.x) and TBC Anniversary (2.5.5/2.5.6)
+
+| Change | Tag |
+|---|---|
+| Content phases (P1 Kara/Gruul/Mag ... P5 Sunwell), attunements doable early | server |
+| Tuning "harder by default": later boss nerfs not applied | server |
+| Sunwell: no attunement, all six bosses from the start | server |
+| 2.5.4: no Hyjal/BT attunement, heroic keys at Honored | server |
+| Extra tier tokens from earlier tiers' bosses (2, then 3) | server |
+| Badge catch-up: Badges from Kazzak, Doomwalker, Kara/Gruul/Mag/SSC/TK; their loot BoE; Primal Nether / Nether Vortex not soulbound | server |
+| All heroic bosses may drop epic gems; epic JC designs at Indormi | server |
+| Seal of Blood / Vengeance for both factions (see above) | server |
+| Drums: Tinnitus debuff, one Leatherworker's drums per group (uncertain whether 2.4.3 has the spell) | server / partial |
+| No spell batching | server |
+| Outland buffs removed on entering an instance | server |
+| Profession-only enchants and gems stop working when the profession is dropped | server |
+| Level 65 for Shattered Halls and Steamvault; Expert Riding for Botanica, Mechanar, Arcatraz; level 70 for heroics | server |
+| Less XP with a large level gap in the group; harder-to-kite dungeon mobs (anti-boost) | server |
+| Arena: roster twice the bracket; banned items (Mind Quickening Gem, Nigh-Invulnerability Belt, ...) | server (partial: no tooltip) |
+| Season 4 personal-rating requirements per slot | server |
+| Same-faction battlegrounds (except Alterac Valley) | partial (faction faked in packets) |
+| Level-58 boost | server (a GM/service command) |
+| 2-hour trade of raid loot among eligible looters | partial on 2.4.3 (no timer tooltip; check the trade window) |
+| Limited-supply recipes unlimited; cooking/fishing dailies from launch | server |
+| **Anniversary:** account-wide attunements; alts' heroic keys at Friendly | server |
+| **Anniversary:** raid-wide Bloodlust/Heroism, Sated reset on kill or wipe | partial (tooltip says party) |
+| **Anniversary:** arena 1500 start with a weekly paid reset; rating only for shoulders/weapons; cheaper PvP gear; dampening | server (dampening partial: no icon) |
+| **Anniversary:** more Terocone nodes, faster respawn | server |
+| **Anniversary:** instant same-account mail (we already have it), Services channel, guild-leader dethrone, faction-balance lock | server |
+| Dual spec on 2.4.3 | partial (NPC, no UI) |
+| Buff-cap removal, Edit Mode, retail UI | client |
+
+### Wrath Classic (3.4.x)
+
+| Change | Tag |
+|---|---|
+| **Titan Rune dungeons** (Alpha/Beta/Gamma), started from a device at a heroic: enemies +30/40/70% damage and +100% up to +880% health by rune; per-dungeon rune affixes; tiered loot (Naxx-10/Ulduar-10/ToC-25 quality), Sidereal Essence, Defiler's Scourgestones, a role buff from a Warden | partial (newer spells and items need reused ids; Dungeon Finder needs reused dungeon entries) |
+| Emblem economy: heroics drop the previous tier's emblem, the daily the current; weekly raid quest 10 Frost + 5 Triumph; 10 and 25 drop the same emblem | server |
+| Naxxramas tuned up; Ulduar at its pre-nerf tuning | server |
+| Higher item levels for Ulduar and Conquest items and Season 6 | partial (the client's item cache) |
+| ToC: Normal and Heroic share a lockout and can be switched; no prerequisite for Grand Crusader | server (switching: partial, uncertain) |
+| ICC: all wings open; the 5% buff every 2 weeks up to 30%; easier Shadowfrost Shards | server |
+| Onyxia at 80, with Zidormi for the old one | server |
+| Cooldowns and Sated reset at an encounter's end (except Army, Lay on Hands, elementals, ...) | server |
+| First Death Knight per account without a level-55 character | server |
+| Arena without teams (personal rating only) | partial (the UI is team-based) |
+| Wintergrasp as a queued, instanced battle | partial (heavy) |
+| Anti-boost: XP penalty, slow- and CC-immune mobs when boosted, pickpocket cap | server |
+| Mount speed by riding skill; flying mounts on the ground; Titansteel and the cloth cooldowns removed; account-wide mounts and pets (taught at login) | server (partial: tooltips) |
+| Collections UI | client |
+
+### Wrath Titan Reforged (China, 3.80)
+
+A raid rush over Classic, TBC and Wrath:
+- One random raid each week, at a single 25-player difficulty, rescaled to 80.
+- Unified currency (Titanic Ember and Fragment).
+- World bosses whose loot scales with the number of players.
+- No resilience; faster levelling.
+
+| Change | Tag |
+|---|---|
+| Weekly raid rotation, dynamic world-boss loot, currency unification, XP rate | server |
+| Old raids rescaled to 80 | server (large) |
+| Redesigned tier sets, new currencies | client (partial with reused items) |
+
+## The most valuable for us
+
+1. Account-wide attunements and alts' heroic keys at Friendly (2.4.3).
+2. Titan Rune dungeons (3.3.5a).
+3. The emblem economy (Wrath) and badge catch-up (TBC).
+4. Encounter-end resets: raid-wide Bloodlust with Sated reset, cooldowns.
+5. Anti-boost and anti-bot rules.
+6. The arena rule package.
+7. Raid access and lockout rules (Sunwell, ICC, ToC).
+8. A phase framework, with attunements dropped in later phases.
+9. Loot trading on 2.4.3.
+10. The realm conveniences:
+    - Services channel, dethrone, faction lock
+    - first DK per account
+    - account-wide mounts on 3.3.5a
+    - riding-skill speeds
