@@ -884,7 +884,7 @@ mixin template TbcClassRules()
             }
             // Earth Shield: a blow taken heals its holder for the shield's first amount, a charge a time (379, "Earth
             // Shield"; its ranks 974, 32593, 32594). The heal is its holder's (the cores' cast it as the shaman's).
-            static immutable uint[] earthShield = [974, 32593, 32594];
+            static immutable uint[] earthShield = [974u, 32593, 32594] ~ (isWotlk ? [49283u, 49284] : null);
             enum uint earthShieldHeal = 379;
             if (earthShield.canFind(aura.spell.id))
             {

@@ -7,7 +7,7 @@
  */
 module dmangos.world.spells.physicalclasses;
 
-import dmangos.clientversion : isTbc;
+import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.core.worldenvironment : WorldEnvironment;
 import dmangos.world.spells.procs : Procs;
 
@@ -53,7 +53,7 @@ final class PhysicalClasses
 
     /**
      * A warrior's, rogue's or hunter's dummy effect: Last Stand ("temporarily grants you 30% of your maximum hit
-     * points": 12976 by that amount). True if it is one.
+     * points": 12976 by that amount); 3.3.5a's Execute (`execute`). True if it is one.
      */
     package bool physicalClassDummy(const(SpellInfo)* spell, size_t i, UnitRef target, int value)
     {
@@ -64,7 +64,39 @@ final class PhysicalClasses
             me.classRules.castCustom(lastStandHealth, me.state.guid, CustomValues.first(health));
             return true;
         }
-        return false;
+        static if (isWotlk)
+            return execute(spell, i, target, value);
+        else
+            return false;
+    }
+
+    /**
+     * 3.3.5a's Execute (its nine ranks: the warrior family's 0x20000000, its dummy): "causing ${$m1+$AP*0.2} damage
+     * and converting each extra point of rage into $*10;F1 additional damage (up to a maximum cost of 30 rage)", by
+     * its damage spell (20647); Sudden Death (29723, 29725, 29724): "you keep at least $s2 rage after using Execute"
+     * (their tooltips). The rage is spent as it is cast (its 2.4.3 script spends it as it lands).
+     */
+    private bool execute(const(SpellInfo)* spell, size_t i, UnitRef target, int value)
+    {
+        import dmangos.world.core.defines : Power;
+        import dmangos.world.spells.classspells : ofFamily;
+        import dmangos.world.spells.ids : SpellEffect;
+
+        enum uint executeDamage = 20647;
+        static immutable uint[] suddenDeath = [29723, 29725, 29724];
+        if (!ofFamily(spell, SpellFamily.warrior, 0x20000000) || spell.effect[i] != SpellEffect.dummy || !target)
+            return false;
+        const rage = cast(int) me.state.values.power(Power.rage); // (in tenths)
+        const extra = rage < 300 ? rage : 300;
+        const damage = value + me.state.stats.attackPower / 5 + cast(int)(extra * spell.casting.dmgMultiplier[i]);
+        int keep;
+        foreach (id; suddenDeath)
+            if (auto talent = me.state.auras.find(id))
+                keep = talent.spell.simpleValue(1) * 10;
+        const left = rage - extra;
+        me.state.modifyPower(Power.rage, (left < keep ? (rage < keep ? rage : keep) : left) - rage);
+        me.classRules.castCustom(executeDamage, target.combatGuid, CustomValues.first(damage));
+        return true;
     }
 
     /**

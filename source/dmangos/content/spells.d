@@ -3,7 +3,7 @@
  */
 module dmangos.content.spells;
 
-import dmangos.clientversion : isTbc;
+import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.scripting;
 
 /**
@@ -44,8 +44,11 @@ struct WarriorExecute
 
     void on(ref SpellContext it, const ref SpellCast e)
     {
-        const damage = it.effectValue(0) + cast(int)(it.power(e.caster, Power.rage) * it.damageMultiplier(0));
-        it.castCustom(e.caster, damageSpell, e.target, [damage, 0, 0]);
+        static if (!isWotlk) // (3.3.5a's is the server's: dmangos.world.spells.physicalclasses)
+        {
+            const damage = it.effectValue(0) + cast(int)(it.power(e.caster, Power.rage) * it.damageMultiplier(0));
+            it.castCustom(e.caster, damageSpell, e.target, [damage, 0, 0]);
+        }
     }
 }
 
@@ -55,8 +58,9 @@ struct WarriorExecuteDamage
 {
     void on(ref SpellContext it, const ref SpellLanded e)
     {
-        if (!e.missed)
-            it.setPower(e.caster, Power.rage, 0);
+        static if (!isWotlk)
+            if (!e.missed)
+                it.setPower(e.caster, Power.rage, 0);
     }
 }
 

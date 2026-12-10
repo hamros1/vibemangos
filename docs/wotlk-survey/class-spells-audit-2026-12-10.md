@@ -25,6 +25,15 @@ The owner asked for all of these to be fixed (2026-12-10). Fixed so far:
   the attack power in it (`spells/tooltipformula.d`). This covers 253 effects: shots, stings, poisons, finishing
   moves by combo point, judgements, diseases, Rend, Concussion Blow, Shockwave and others. The 2.4.3 attack-power
   rules no longer apply in 3.3.5a. Ferocious Bite now spends at most 30 extra energy, at $f1 + AP/410 a point.
+- **C2** (level-80 ranks):
+  - Rows added, each checked against Spell.dbc (same name and rank) and the item data: Holy Shock 6-7, Holy Nova
+    8-9, Lightning Shield 10-11, Earth Shield 4-5, and the Demonic and Fel Healthstones with their Improved
+    Healthstone variants.
+  - Execute is now a 3.3.5a rule for all nine ranks: $m1 + AP×0.2, plus at most 30 extra rage at F1 a tenth.
+    Sudden Death keeps its $s2 rage.
+  - Life Tap is now a 3.3.5a rule for all eight ranks: $m1 + Spirit×1.5 health into ($m1 + spell power×0.5)×mult
+    mana, where mult is Improved Life Tap's.
+  - The old Execute scripts are 2.4.3-only.
 
 ## Causes behind many findings
 

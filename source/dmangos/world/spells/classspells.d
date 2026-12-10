@@ -192,8 +192,11 @@ static immutable uint[2][] sealOfRighteousnessDamage = [[20154, 25742], [21084, 
 static immutable uint[2][] judgementOfLightHeal = [[20185, 20267], [20344, 20341], [20345, 20342], [20346, 20343]] ~ (isTbc ? cast(uint[2][]) [[27162, 27163]] : null);
 static immutable uint[2][] judgementOfWisdomMana = [[20186, 20268], [20354, 20352], [20355, 20353]] ~ (isTbc ? cast(uint[2][]) [[27164, 27165]] : null);
 /// Holy Shock's ranks: the blast at an enemy, the heal of a friend.
-static immutable uint[2][] holyShockHurt = [[20473, 25912], [20929, 25911], [20930, 25902]] ~ (isTbc ? cast(uint[2][]) [[27174, 27176], [33072, 33073]] : null);
-static immutable uint[2][] holyShockHeal = [[20473, 25914], [20929, 25913], [20930, 25903]] ~ (isTbc ? cast(uint[2][]) [[27174, 27175], [33072, 33074]] : null);
+/// (3.3.5a's ranks 6 and 7: the spells of the same name and rank, Spell.dbc)
+static immutable uint[2][] holyShockHurt = [[20473, 25912], [20929, 25911], [20930, 25902]] ~ (isTbc ? cast(uint[2][]) [[27174, 27176], [33072, 33073]] : null)
+    ~ (isWotlk ? cast(uint[2][]) [[48824, 48822], [48825, 48823]] : null);
+static immutable uint[2][] holyShockHeal = [[20473, 25914], [20929, 25913], [20930, 25903]] ~ (isTbc ? cast(uint[2][]) [[27174, 27175], [33072, 33074]] : null)
+    ~ (isWotlk ? cast(uint[2][]) [[48824, 48820], [48825, 48821]] : null);
 /// Ignite's ranks and the share of the crit it burns for a tick, in hundredths.
 static immutable uint[2][] igniteShare = [[11119, 4], [11120, 8], [12846, 12], [12847, 16], [12848, 20]];
 /// Deep Wounds' ranks and the share of the weapon's average damage it bleeds, in hundredths.
@@ -202,10 +205,11 @@ static immutable uint[2][] deepWoundsShare = [[12834, 20], [12849, 40], [12867, 
 static immutable uint[2][] bloodthirstAura = [[23881, 23885], [23892, 23886], [23893, 23887], [23894, 23888]] ~ (isTbc ? cast(uint[2][]) [[25251, 25252], [30335, 30339]] : null);
 /// Lightning Shield's ranks and the damage of a charge (`HandleProcTriggerSpellAuraProc`: the data's is no spell).
 static immutable uint[2][] lightningShieldDamage = [[324, 26364], [325, 26365], [905, 26366], [945, 26367],
-    [8134, 26369], [10431, 26370], [10432, 26363]] ~ (isTbc ? cast(uint[2][]) [[25469, 26371], [25472, 26372]] : null);
+    [8134, 26369], [10431, 26370], [10432, 26363]] ~ (isTbc ? cast(uint[2][]) [[25469, 26371], [25472, 26372]] : null)
+    ~ (isWotlk ? cast(uint[2][]) [[49280, 49278], [49281, 49279]] : null); // (3.3.5a's ranks 10 and 11)
 /// Holy Nova's ranks and its heal of the party (`Spell::Prepare`'s triggered spell).
 static immutable uint[2][] holyNovaHeal = [[15237, 23455], [15430, 23458], [15431, 23459], [27799, 27803],
-    [27800, 27804], [27801, 27805], [25331, 25329]];
+    [27800, 27804], [27801, 27805], [25331, 25329]] ~ (isWotlk ? cast(uint[2][]) [[48077, 48075], [48078, 48076]] : null);
 /// Touch of Weakness' ranks and its curse on the striker.
 static immutable uint[2][] touchOfWeaknessCurse = [[2652, 2943], [19261, 19249], [19262, 19251], [19264, 19252],
     [19265, 19253], [19266, 19254]] ~ (isTbc ? cast(uint[2][]) [[25461, 25460]] : null);
@@ -886,7 +890,7 @@ final class ClassRules
             return true;
         if (me.petAuras.petAuraDummy(spell, targetGuid)) // Soul Link (dmangos.world.creatures.petauras)
             return true;
-        if (racialDummy(spell, value))
+        if (racialDummy(spell, value) || (isWotlk && lifeTap(spell, i, value))) // (Life Tap: warlockrules)
             return true;
         // 2.4.3's Kill Command: "Give the command to kill, causing your pet to instantly attack for an additional
         // $34027s1 damage" (its tooltip): the pet casts 34027 at what it attacks, else the hunter's target.

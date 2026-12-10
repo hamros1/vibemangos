@@ -70,6 +70,35 @@ mixin template WarlockRules()
     }
 
     /**
+     * 3.3.5a's Life Tap (its eight ranks: the warlock family's 0x40000, its dummy): "Converts ${$m1+$SPI*1.5} health
+     * into ${$m1*$<mult>+$SPS*.5*$<mult>} mana", `mult` Improved Life Tap's (18182, 18183: "Increases the amount of
+     * Mana awarded by your Life Tap spell by $s1%") (its tooltip and variables). The health is a cost (less by its
+     * cost modifiers: no damage taken); a tap that would leave none does nothing. The mana by its own spell (31818).
+     */
+    package(dmangos.world) bool lifeTap(const(SpellInfo)* spell, size_t i, int value)
+    {
+        import dmangos.world.character.stats : Stat;
+        import dmangos.world.spells.modifiers : SpellModOp;
+
+        enum uint lifeTapMana = 31818;
+        static immutable uint[] improvedLifeTap = [18182, 18183];
+        if (!ofFamily(spell, SpellFamily.warlock, 0x40000) || spell.effect[i] != SpellEffect.dummy)
+            return false;
+        const health = me.spells.spellMod(SpellModOp.cost, spell,
+            cast(int)(value + me.state.stats.stats[Stat.spirit] * 1.5f));
+        if (health >= me.state.values.health)
+            return true;
+        me.state.values.setHealth(me.state.values.health - health);
+        float mult = 1;
+        foreach (id; improvedLifeTap)
+            if (auto talent = me.state.auras.find(id))
+                mult += talent.amount[0] / 100.0f;
+        const mana = cast(int)((value + me.spells.spellPower(1 << spell.casting.school) * 0.5f) * mult);
+        castCustom(lifeTapMana, me.state.guid, CustomValues.first(mana));
+        return true;
+    }
+
+    /**
      * Create Healthstone's script effect (its five sizes): the stone, or Improved Healthstone's (10%, 20%: "Increases
      * the amount of Health restored by your Healthstone") of the same size, whose own spell heals that much more.
      */
@@ -80,8 +109,9 @@ mixin template WarlockRules()
         // (2.4.3's Master Healthstone, 22103, and its improved two last)
         static immutable uint[4][] all = [[6201, 5512, 19004, 19005], [6202, 5511, 19006, 19007],
             [5699, 5509, 19008, 19009], [11729, 5510, 19010, 19011], [11730, 9421, 19012, 19013],
-            [27230, 22103, 22104, 22105]];
-        const stones = isTbc ? all : all[0 .. $ - 1];
+            [27230, 22103, 22104, 22105], [47871, 36889, 36890, 36891], [47878, 36892, 36893, 36894]];
+        // (3.3.5a's Demonic and Fel Healthstones last: 3500, 3850, 4200; 4280, 4708, 5136)
+        const stones = isWotlk ? all : isTbc ? all[0 .. $ - 2] : all[0 .. $ - 3];
         enum uint improvedRank1 = 18692, improvedRank2 = 18693;
         foreach (ref row; stones)
             if (row[0] == spell.id)
