@@ -334,26 +334,6 @@ struct HonorPoint
     }
 }
 
-/// C's `atol`: an optional sign and the digits after any spaces; 0 if none.
-long arcEmuAtol(string text) pure nothrow @safe
-{
-    size_t i;
-    while (i < text.length && (text[i] == ' ' || text[i] == '\t'))
-        ++i;
-    bool negative;
-    if (i < text.length && (text[i] == '-' || text[i] == '+'))
-        negative = text[i++] == '-';
-    long value;
-    while (i < text.length && text[i] >= '0' && text[i] <= '9')
-        value = value * 10 + (text[i++] - '0');
-    return negative ? -value : value;
-}
-
-unittest
-{
-    assert(arcEmuAtol("") == 0 && arcEmuAtol(" 42 more") == 42 && arcEmuAtol("-5") == -5 && arcEmuAtol("x1") == 0);
-}
-
 /// What `HonorHandlers.updateHonor` counts from the rows.
 struct HonorTally
 {
@@ -486,7 +466,6 @@ final class Honor
     import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.character.player : DeathState;
     import dmangos.world.creatures.creature : Creature;
-    import dmangos.world.gm.commands : nextWord, Rest;
     import dmangos.world.objects.updatefields;
 
     private
@@ -834,11 +813,10 @@ final class Honor
     // -----------------------------------------------------------------------
 
     /// `.honor addpoints`: honor added to the selected player (here this week's, with no victim).
-    bool handleAddHonorCommand(Rest args = Rest(""))
+    bool handleAddHonorCommand(uint amount)
     {
         import std.format : format;
 
-        const amount = cast(uint) arcEmuAtol(args);
         auto plr = me.selectedCharacter(Yes.showError);
         if (plr is null)
             return true;
@@ -849,11 +827,10 @@ final class Honor
     }
 
     /// `.honor addkills`: only the messages; no kills are added.
-    bool handleAddKillCommand(Rest args = Rest(""))
+    bool handleAddKillCommand(uint amount)
     {
         import std.format : format;
 
-        const amount = cast(uint) arcEmuAtol(args);
         auto plr = me.selectedCharacter(Yes.showError);
         if (plr is null)
             return true;
@@ -863,24 +840,10 @@ final class Honor
     }
 
     /// `.honor pvpcredit`: `SMSG_PVP_CREDIT` to oneself, for the selection, the points times ten.
-    bool handlePvpCreditCommand(Rest args = Rest(""))
+    bool handlePvpCreditCommand(uint rank, uint points)
     {
-        import std.conv : to;
         import std.format : format;
 
-        string rest = args;
-        const rankWord = nextWord(rest), pointsWord = nextWord(rest);
-        uint rank, points;
-        try
-        {
-            rank = rankWord.to!uint;
-            points = pointsWord.to!uint;
-        }
-        catch (Exception)
-        {
-            me.redSystemMessage("Command must be in format <rank> <points>.");
-            return true;
-        }
         points *= 10;
         const guid = me.state.values.get!UNIT_FIELD_TARGET;
         if (guid == 0)

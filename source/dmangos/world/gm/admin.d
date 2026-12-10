@@ -25,28 +25,6 @@ import dmangos.protocol.worldstate : playSound;
 import dmangos.world.data.clientdata : CharTitlesEntry;
 import dmangos.cluster.services : ServiceHost;
 
-/// The number `text` starts with, read as `atoi` reads it (at most nine digits); 0 if none.
-package uint numberAtStart(const(char)[] text) pure nothrow @nogc @safe
-{
-    import std.ascii : isDigit;
-
-    uint number;
-    foreach (c; text[0 .. text.length < 9 ? text.length : 9])
-    {
-        if (!c.isDigit)
-            break;
-        number = number * 10 + (c - '0');
-    }
-    return number;
-}
-
-///
-unittest
-{
-    assert(numberAtStart("95900 rest") == 95_900 && numberAtStart("x1") == 0 && numberAtStart("") == 0);
-    assert(numberAtStart("1234567890") == 123_456_789);
-}
-
 /// The milliseconds since `started`, for the commands that say how long they took.
 package long msecsSince(MonoTime started)
 {
@@ -67,7 +45,7 @@ import dmangos.world.gm.commands : ChatColor, colored, dateTimeString, durationS
     ctimeString, parseDuration, isIPv4Address, Nullable, Rest, secondsPerDay, secondsPerHour, secondsPerMinute;
 import dmangos.world.core.context : ShutdownTimer;
 import dmangos.world.data.database : LookupResult, LookupTable;
-import dmangos.world.gm.admin : msecsSince, numberAtStart;
+import dmangos.world.gm.admin : msecsSince;
 import dmangos.world.gm.targets : GmRemoteOp;
 import dmangos.world.core.map : packetBody;
 import dmangos.world.objects.movement : Position;
@@ -820,9 +798,8 @@ Result handleResetTalentsCommand(GmCall gm)
 
 /// `.admin dispelall [1]`: every player here loses its negative auras, and its positive ones too with a number
 /// other than 0.
-Result handleDispelAllCommand(GmCall gm, PlayerDirectory players, Rest args = Rest.init)
+Result handleDispelAllCommand(GmCall gm, PlayerDirectory players, uint positive = 0)
 {
-    const positive = numberAtStart(args);
     gm.log(format!"used dispelall command, pos %u"(positive));
     // The players of this node (those on another node of a cluster keep theirs).
     foreach (other; players.onlinePlayers)
@@ -956,14 +933,13 @@ Result handleRemoveResurrectionSicknessAuraCommand(GmCall gm)
 }
 
 /// `.admin castall <spell>`: every player here casts the spell on itself, triggered (not one that teaches).
-Result handleCastAllCommand(GmCall gm, WorldData worldData, PlayerDirectory players, Rest args = Rest.init)
+Result handleCastAllCommand(GmCall gm, WorldData worldData, PlayerDirectory players, uint spellId = 0)
 {
-    if (args.length < 2)
+    if (spellId == 0)
     {
         gm.fail("No spellid specified.");
         return Result.done;
     }
-    const spellId = numberAtStart(args);
     const spell = worldData.spells.spell(spellId);
     if (spell is null)
     {
@@ -1627,8 +1603,10 @@ unittest
     anduin.read();
     auto victim = cast(PlayerState) anduin.session.state;
 
-    gm.say(".admin castall 7");
-    assert(systemMessages(gm.read()) == [ChatColor.softRed ~ "No spellid specified.|r"], "one figure is too short");
+    gm.say(".admin castall");
+    assert(systemMessages(gm.read()) == [ChatColor.softRed ~ "No spellid specified.|r"]);
+    gm.say(".admin castall 7"); // (one figure is an id like any other)
+    assert(systemMessages(gm.read()) == [ChatColor.softRed ~ "Invalid spell specified.|r"]);
     gm.say(".admin castall 95999");
     assert(systemMessages(gm.read()) == [ChatColor.softRed ~ "Invalid spell specified.|r"]);
     gm.say(".admin castall 95901");

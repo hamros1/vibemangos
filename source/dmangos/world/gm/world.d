@@ -25,7 +25,7 @@ import std.format : format;
 import std.math : sqrt;
 import dmangos.world.gm.commands : ChatColor, colored, Rest;
 import dmangos.world.creatures.creature : Creature;
-import dmangos.world.gm.admin : msecsSince, numberAtStart;
+import dmangos.world.gm.admin : msecsSince;
 import dmangos.world.gm.targets : GmRemoteOp;
 import dmangos.world.character.inventory : ItemState;
 import dmangos.world.session.opcodes : ChatType, Language, Opcode;
@@ -749,10 +749,9 @@ Object castTarget(GmCall gm)
     return null;
 }
 
-/// The spell whose id `text` starts with (`numberAtStart`), and the id; null after "Invalid spell id!".
-const(SpellInfo)* spellNamed(GmCall gm, string text, out uint id)
+/// The spell `id`; null after "Invalid spell id!".
+const(SpellInfo)* spellNamed(GmCall gm, uint id)
 {
-    id = numberAtStart(text);
     const spell = gm.worldData.spells.spell(id);
     if (spell is null)
         gm.fail("Invalid spell id!");
@@ -781,15 +780,14 @@ void logCast(GmCall gm, string action, uint spellId, Object target)
 }
 
 /// `.debug castspell <spell>`: the GM casts a spell at the selected player or creature.
-Result handleCastSpellCommand(GmCall gm, Rest args = Rest.init)
+Result handleCastSpellCommand(GmCall gm, uint id)
 {
     auto target = gm.castTarget();
     if (target is null)
         return Result.done;
-    uint id;
-    const spell = gm.spellNamed(args, id);
+    const spell = gm.spellNamed(id);
     if (spell is null)
-        return (id != 0) ? Result.done : Result.syntax; // no number at all: the usage too
+        return Result.done;
     gm.info(format!"Casting spell %d on target."(id));
     gm.self.spells.castSpell(spell, SpellTargets(TargetFlags.unit, gm.guidOf(target)), No.triggered, 0);
     gm.logCast("casted spell", id, target);
@@ -798,7 +796,7 @@ Result handleCastSpellCommand(GmCall gm, Rest args = Rest.init)
 
 /// `.debug castspellne <spell>`: the look of a cast and nothing else, for this GM only (in the 1.12 client's
 /// layout).
-Result handleCastSpellPreviewCommand(GmCall gm, Rest args = Rest.init)
+Result handleCastSpellPreviewCommand(GmCall gm, uint id)
 {
     import dmangos.world.spells.casting : SpellMissInfo, TargetResult;
     import dmangos.protocol.spell : spellGoPacket, spellStartPacket;
@@ -806,10 +804,9 @@ Result handleCastSpellPreviewCommand(GmCall gm, Rest args = Rest.init)
     auto target = gm.castTarget();
     if (target is null)
         return Result.done;
-    uint id;
-    const spell = gm.spellNamed(args, id);
+    const spell = gm.spellNamed(id);
     if (spell is null)
-        return (id != 0) ? Result.done : Result.syntax; // no number at all: the usage too
+        return Result.done;
     gm.info(format!"Casting spell %d on target."(id));
     const guid = gm.guidOf(target);
     const targets = SpellTargets(TargetFlags.unit, guid);
@@ -821,15 +818,14 @@ Result handleCastSpellPreviewCommand(GmCall gm, Rest args = Rest.init)
 }
 
 /// `.debug castself <spell>`: the selected player or creature casts a spell at itself.
-Result handleCastSelfCommand(GmCall gm, Rest args = Rest.init)
+Result handleCastSelfCommand(GmCall gm, uint id)
 {
     auto target = gm.castTarget();
     if (target is null)
         return Result.done;
-    uint id;
-    const spell = gm.spellNamed(args, id);
+    const spell = gm.spellNamed(id);
     if (spell is null)
-        return (id != 0) ? Result.done : Result.syntax; // no number at all: the usage too
+        return Result.done;
     gm.info(format!"Target is casting spell %d on himself."(id));
     if (auto character = cast(Character) target)
         character.spells.castSpell(spell, SpellTargets(TargetFlags.unit, character.state.guid), No.triggered, 0);
@@ -851,7 +847,7 @@ Result handleInvisibleCommand(GmCall gm)
     gm.self.contacts.announceToFriends(!on);
     gm.map.refreshVisibility(gm.self);
     // Two spaces before ON or OFF, as players have always seen it.
-    gm.ok(format!("Invisibility and Invincibility are now  %s. You may have to leave and re-enter "
+    gm.ok(format!("Invisibility and Invincibility are now %s. You may have to leave and re-enter "
         ~ "this zone for changes to take effect.")(on ? "ON" : "OFF"));
     return Result.done;
 }

@@ -268,7 +268,7 @@ Generated from the command tables by `python3 tools/commands_doc.py`.
 | `.honor addkills <kills>` | Add honorable kills to the selected player. | `character.modify` |
 | `.honor addpoints <points>` | Add honor to the selected player. | `character.modify` |
 | `.honor globaldailyupdate` | Run the daily honor update for the realm. | `character.modify` |
-| `.honor pvpcredit <points> [rank]` | Send a test PvP credit notification. | `character.modify` |
+| `.honor pvpcredit <rank> <points>` | Send a test PvP credit notification. | `character.modify` |
 | `.honor singledailyupdate` | Run the daily honor update for the selected player. | `character.modify` |
 | `.instance exit` | Return to the instance entrance. | `character.modify` |
 | `.instance info [instance-id]` | Inspect an instance by ID, or the current instance. | `character.modify` |

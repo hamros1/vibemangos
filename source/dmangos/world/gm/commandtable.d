@@ -316,7 +316,7 @@ immutable ChatCommand[] honorCommandTable = [
     action("addkills", permit("character.modify"), "handleAddKillCommand", "<kills>", "Add honorable kills to the selected player."),
     action("globaldailyupdate", permit("character.modify"), "handleGlobalHonorDailyMaintenanceCommand", "", "Run the daily honor update for the realm."),
     action("singledailyupdate", permit("character.modify"), "handleNextDayCommand", "", "Run the daily honor update for the selected player."),
-    action("pvpcredit", permit("character.modify"), "handlePvpCreditCommand", "<points> [rank]", "Send a test PvP credit notification."),
+    action("pvpcredit", permit("character.modify"), "handlePvpCreditCommand", "<rank> <points>", "Send a test PvP credit notification."),
 ];
 
 immutable ChatCommand[] petCommandTable = [

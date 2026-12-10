@@ -22,23 +22,6 @@ import dmangos.world.data.database : TicketRecord;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.gm.ticketdesk : TicketDesk;
 
-/// Reads the numeric ticket prefix used by the legacy GM client.
-long leadingNumber(string text)
-{
-    import std.ascii : isDigit;
-
-    size_t i;
-    while (i < text.length && (text[i] == ' ' || text[i] == '\t'))
-        ++i;
-    bool negative;
-    if (i < text.length && (text[i] == '-' || text[i] == '+'))
-        negative = text[i++] == '-';
-    long value;
-    while (i < text.length && text[i].isDigit && value < uint.max)
-        value = value * 10 + (text[i++] - '0');
-    return negative ? -value : value;
-}
-
 /// The ticket `id` (closed ones too); false if none.
 bool ticketById(GmCall gm, uint id, out TicketRecord ticket)
 {
@@ -104,9 +87,8 @@ Result handleGmTicketListCommand(GmCall gm, TicketDesk desk, WorldDatabase datab
 }
 
 /// `.gmTicket get <id>`: the ticket's words, a line each, to this GM.
-Result handleGmTicketGetByIdCommand(GmCall gm, Rest args = Rest.init)
+Result handleGmTicketGetByIdCommand(GmCall gm, uint id = 0)
 {
-    const id = cast(uint) leadingNumber(args);
     if (!gm.ticketIdGiven(id))
         return Result.done;
     if (gm.settings.gmClientChannel.length == 0)
@@ -126,9 +108,8 @@ Result handleGmTicketGetByIdCommand(GmCall gm, Rest args = Rest.init)
 }
 
 /// `.gmTicket remove <id>`: the ticket is closed, the channel told, its author told.
-Result handleGmTicketRemoveByIdCommand(GmCall gm, TicketDesk desk, WorldDatabase database, Rest args = Rest.init)
+Result handleGmTicketRemoveByIdCommand(GmCall gm, TicketDesk desk, WorldDatabase database, uint id = 0)
 {
-    const id = cast(uint) leadingNumber(args);
     if (!gm.ticketIdGiven(id))
         return Result.done;
     if (gm.settings.gmClientChannel.length == 0)
@@ -159,12 +140,9 @@ package void ticketRemoved(Character gm)
 }
 
 /// `.gmTicket assign <id> [name]`: the ticket to a GM online (this one by default).
-Result handleGmTicketAssignToCommand(GmCall gm, TicketDesk desk, PlayerDirectory players, Rest args = Rest.init)
+Result handleGmTicketAssignToCommand(GmCall gm, TicketDesk desk, PlayerDirectory players, uint id,
+    string name = null)
 {
-    const words = args.text.split;
-    if (words.length < 1)
-        return Result.syntax;
-    const id = cast(uint) leadingNumber(words[0]);
     if (!gm.ticketIdGiven(id))
         return Result.done;
     if (gm.settings.gmClientChannel.length == 0)
@@ -172,7 +150,7 @@ Result handleGmTicketAssignToCommand(GmCall gm, TicketDesk desk, PlayerDirectory
     TicketRecord ticket;
     if (!gm.findTicket(id, ticket))
         return Result.done;
-    Character assignee = words.length == 1 ? gm.self : players.onlinePlayer(words[1]);
+    Character assignee = name is null ? gm.self : players.onlinePlayer(name);
     if (assignee is null)
     {
         gm.ticketChannelSay("GmTicket:0:Player not found.", No.toAll);
@@ -207,9 +185,8 @@ Result handleGmTicketAssignToCommand(GmCall gm, TicketDesk desk, PlayerDirectory
 }
 
 /// `.gmTicket release <id>`: the ticket no longer assigned.
-Result handleGmTicketReleaseCommand(GmCall gm, TicketDesk desk, PlayerDirectory players, Rest args = Rest.init)
+Result handleGmTicketReleaseCommand(GmCall gm, TicketDesk desk, PlayerDirectory players, uint id = 0)
 {
-    const id = cast(uint) leadingNumber(args);
     if (!gm.ticketIdGiven(id))
         return Result.done;
     if (gm.settings.gmClientChannel.length == 0)
@@ -236,13 +213,8 @@ Result handleGmTicketReleaseCommand(GmCall gm, TicketDesk desk, PlayerDirectory 
 }
 
 /// `.gmTicket comment <id> [comment]`: the ticket's comment set (none without one).
-Result handleGmTicketCommentCommand(GmCall gm, TicketDesk desk, Rest args = Rest.init)
+Result handleGmTicketCommentCommand(GmCall gm, TicketDesk desk, uint id = 0, Rest comment = Rest.init)
 {
-    import std.string : indexOf;
-
-    const space = args.text.indexOf(' ');
-    const comment = space < 0 ? "" : args.text[space + 1 .. $];
-    const id = cast(uint) leadingNumber(space < 0 ? args.text : args.text[0 .. space]);
     if (!gm.ticketIdGiven(id))
         return Result.done;
     if (gm.settings.gmClientChannel.length == 0)
@@ -256,15 +228,14 @@ Result handleGmTicketCommentCommand(GmCall gm, TicketDesk desk, Rest args = Rest
         gm.ticketChannelSay("GmTicket:0:Ticket is assigned to another GM.", No.toAll);
         return Result.done;
     }
-    desk.comments[ticket.id] = comment;
+    desk.comments[ticket.id] = comment.text;
     gm.ticketChannelSay(format!"GmTicket:10:%s:%s:%s"(ticket.id, gm.name, comment), Yes.toAll);
     return Result.done;
 }
 
 /// `.gmTicket deletepermanent <id>`: the ticket gone for good (closed first if it was open).
-Result handleGmTicketDeletePermanentCommand(GmCall gm, TicketDesk desk, WorldDatabase database, Rest args = Rest.init)
+Result handleGmTicketDeletePermanentCommand(GmCall gm, TicketDesk desk, WorldDatabase database, uint id = 0)
 {
-    const id = cast(uint) leadingNumber(args);
     if (!gm.ticketIdGiven(id))
         return Result.done;
     if (gm.settings.gmClientChannel.length == 0)
@@ -288,7 +259,7 @@ Result handleGmTicketDeletePermanentCommand(GmCall gm, TicketDesk desk, WorldDat
 }
 
 /// `.gmTicket toggle`: the ticket system on or off.
-Result handleGmTicketToggleTicketSystemStatusCommand(GmCall gm, TicketDesk desk, Rest args = Rest.init)
+Result handleGmTicketToggleTicketSystemStatusCommand(GmCall gm, TicketDesk desk)
 {
     desk.on = !desk.on;
     gm.ok(desk.on ? "TicketSystem enabled." : "TicketSystem disabled.");

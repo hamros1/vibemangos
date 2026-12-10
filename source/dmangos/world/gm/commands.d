@@ -819,13 +819,13 @@ unittest
     gm.say(".cheat fly");
     assert(systemMessages(gm.read()) == [ChatColor.softRed ~ "Player flight is unavailable in this client.|r"]);
 
-    // `.invisible`, both ways, in ArcEmu's words (its double space included).
+    // `.invisible`, on and then off.
     gm.say(".invisible");
-    assert(systemMessages(gm.read()) == [ChatColor.green ~ "Invisibility and Invincibility are now  ON. You may have "
+    assert(systemMessages(gm.read()) == [ChatColor.green ~ "Invisibility and Invincibility are now ON. You may have "
         ~ "to leave and re-enter this zone for changes to take effect.|r"]);
     assert(gm.session.state.gmInvisible && gm.session.character.untouchable);
     gm.say(".invisible");
-    assert(systemMessages(gm.read())[0].canFind("now  OFF."));
+    assert(systemMessages(gm.read())[0].canFind("now OFF."));
     assert(!gm.session.state.gmInvisible && !gm.session.character.untouchable);
 
     // A handler refusing its arguments shows the row's help.
