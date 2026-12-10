@@ -1579,7 +1579,7 @@ package(dmangos.world):
     {
         import dmangos.world.spells.caster : Caster;
 
-        const type = aura.type(i);
+        const type = tickKind(aura, i);
         const own = aura.caster == me.state.guid;
         if (own && type != AuraType.periodicDamage && type != AuraType.periodicTriggerSpellWithValue)
             return false;
@@ -1639,7 +1639,7 @@ package(dmangos.world):
         ref v = me.state.values;
         const amount = aura.amount[i] > 0 ? aura.amount[i] * cast(int) aura.stacks : 0; // (one stack's amount)
         uint healed;
-        switch (aura.type(i))
+        switch (tickKind(aura, i))
         {
         case AuraType.periodicHeal:
             healed = me.state.auras.healingTaken(amount, aura.spell.casting.school);

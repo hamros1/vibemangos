@@ -1178,6 +1178,22 @@ Aura makeAura(const(SpellInfo)* spell, ulong caster, uint casterLevel, int durat
     return aura;
 }
 
+/**
+ * The kind of tick effect `i` of `aura` makes: its own; but 3.3.5a's Death and Decay's periodic dummy (the Death
+ * Knight's family flag 0x20) ticks as damage over time, "$m1 Shadow damage every sec that targets remain in the
+ * area" (its tooltip).
+ */
+AuraType tickKind(const Aura aura, size_t i)
+{
+    enum uint familyDeathKnight = 15;
+    enum ulong deathAndDecay = 0x20;
+    const type = aura.type(i);
+    if (isWotlk && type == AuraType.periodicDummy && aura.spell.casting.spellFamilyName == familyDeathKnight
+            && (aura.spell.casting.spellFamilyFlags & deathAndDecay))
+        return AuraType.periodicDamage;
+    return type;
+}
+
 /// Initialize an effect included in this aura before it is applied.
 package(dmangos.world) void enableAuraEffect(Aura aura, size_t i, int value)
 {
@@ -1193,8 +1209,9 @@ package(dmangos.world) void enableAuraEffect(Aura aura, size_t i, int value)
             AuraType.periodicEnergize, AuraType.periodicTriggerSpell, AuraType.periodicLeech,
             AuraType.periodicManaLeech, AuraType.periodicHealthFunnel:
         break;
-    case AuraType.periodicDummy: // just those whose tick is written: 2.4.3's Aspect of the Viper
-        if (!(isTbc && !isWotlk && aura.spell.id == 34_074))
+    case AuraType.periodicDummy: // just those whose tick is written: 2.4.3's Aspect of the Viper, 3.3.5a's Death and Decay
+        if (!(isTbc && !isWotlk && aura.spell.id == 34_074)
+                && tickKind(aura, i) != AuraType.periodicDamage)
             period = 0;
         break;
     default:

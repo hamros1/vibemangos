@@ -15,7 +15,7 @@ import std.algorithm.searching : canFind;
 import std.typecons : Flag, No, Yes;
 
 import dmangos.protocol.combat : dispelLog, periodicAuraLog;
-import dmangos.world.spells.auras : Aura, AuraSet, AuraType;
+import dmangos.world.spells.auras : Aura, AuraSet, AuraType, tickKind;
 import dmangos.world.spells.caster : Caster;
 import dmangos.world.spells.ids;
 import dmangos.world.spells : SpellInfo;
@@ -545,7 +545,7 @@ void periodicTick(ref Caster caster, UnitRef victim, Aura aura, size_t i)
             scripted = p.scriptHooks.auraTick(aura.spell, i, victim.combatGuid, (aura.maxDuration - aura.duration) / aura.period[i],
                 aura.maxDuration / aura.period[i], aura.amount[i]);
     const amount = scripted > 0 ? cast(uint) scripted : 0;
-    switch (aura.type(i))
+    switch (tickKind(aura, i))
     {
     case AuraType.periodicHeal: // (the creature healed itself: `Creature.selfTick`) Improved Mend Pet
         if (auto p = caster.character)
