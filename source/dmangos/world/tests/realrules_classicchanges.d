@@ -153,8 +153,43 @@ private void ringEnchants(WorldData data, ClientData client)
     assert(me.enchantmentRequirementsMet(stats, data), "an enchanter");
 }
 
+/**
+ * Boosting (`boost_crowd_control_immunity`): a Ramparts creature tapped by a group of level 70s with a level 50
+ * ignores stuns; one tapped by a group without the gap, or without the rule, does not. And the pickpocket cap.
+ */
+private void boostedCreature(WorldData data, ClientData client)
+{
+    enum uint stun = 12;
+    bool stunImmune(Flag!"rule" rule, ubyte lowLevel)
+    {
+        auto party = new Party(data, client, 543, Position(-1181, 1453, 68), heroic: false, thirdLevel: lowLevel);
+        party.world.config.classicChanges.boostXpLevelGap = 10;
+        party.world.config.classicChanges.boostCrowdControlImmunity = rule;
+        auto me = party.players[0].character;
+        foreach (c; party.map.creaturesNear(me.state.position, 200))
+            if (c.alive && !(c.template_.mechanicImmuneMask & 1u << (stun - 1)))
+            {
+                me.looting.tapCreature(c);
+                return (c.fighter().immune.mechanics & 1u << (stun - 1)) != 0;
+            }
+        assert(false, "no creature to tap");
+    }
+
+    assert(!stunImmune(No.rule, 50), "2.4.3's own");
+    assert(stunImmune(Yes.rule, 50), "a boosting group's");
+    assert(!stunImmune(Yes.rule, 65), "a group within the gap");
+
+    auto party = new Party(data, client, 543, Position(-1181, 1453, 68));
+    party.world.config.classicChanges.pickpocketsPerHour = 2;
+    uint picked;
+    foreach (i; 0 .. 3)
+        party.players[0].character.looting.pickPocket(1, (ulong) { ++picked; });
+    assert(picked == 2, "the hourly cap");
+}
+
 void checkClassicChanges(WorldData data, ClientData client)
 {
+    boostedCreature(data, client);
     ringEnchants(data, client);
     boostedExperience(data, client);
     partyBloodlust(data, client);

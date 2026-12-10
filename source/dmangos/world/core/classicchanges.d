@@ -67,6 +67,33 @@ struct ClassicChanges
     @JsonName("boost_xp_level_gap") uint boostXpLevelGap;
     @JsonName("boost_xp_percent") uint boostXpPercent = 10; /// ditto
 
+    /**
+     * Dungeon boosting's other half (Wrath Classic, as players reported it; Blizzard gave no details): a dungeon
+     * creature tapped by a group `boost_xp_level_gap` levels apart or more ignores crowd control and slows.
+     */
+    @JsonName("boost_crowd_control_immunity") bool boostCrowdControlImmunity;
+
+    /// The mechanics a boosted creature ignores (`boost_crowd_control_immunity`), bit `mechanic - 1` each: charm,
+    /// disorient, fear, root, sleep, snare, stun, freeze, knockout, polymorph, banish, shackle, horror, daze, sap.
+    enum uint boostImmuneMechanics = () {
+        uint mask;
+        foreach (m; [1, 2, 5, 7, 10, 11, 12, 13, 14, 17, 18, 20, 24, 27, 30])
+            mask |= 1u << (m - 1);
+        return mask;
+    }();
+
+    /**
+     * Pickpocketing bots (Wrath Classic, as players reported it; Blizzard gave no figure): at most this many
+     * pickpockets an hour (a character's, since it logged in). 0: no cap.
+     */
+    @JsonName("pickpockets_per_hour") uint pickpocketsPerHour;
+
+    /// Whether a creature tapped by a group whose levels span `levelSpan` ignores crowd control and slows.
+    bool boostedCreature(uint levelSpan) const
+    {
+        return boostCrowdControlImmunity && boostXpLevelGap && levelSpan >= boostXpLevelGap;
+    }
+
     /// The share of its kill experience a member `below` levels under the group's highest keeps (`boost_xp_*`).
     float boostedXpShare(uint below) const
     {
@@ -109,7 +136,8 @@ struct ClassicChanges
             factionBalancePercent = factionBalancePercent ? factionBalancePercent : 60;
             return;
         case "wrath-classic":
-            servicesChannel = true;
+            servicesChannel = boostCrowdControlImmunity = true;
+            pickpocketsPerHour = pickpocketsPerHour ? pickpocketsPerHour : 300;
             boostXpLevelGap = boostXpLevelGap ? boostXpLevelGap : 10;
             factionBalancePercent = factionBalancePercent ? factionBalancePercent : 60;
             deathKnightWithoutLevel = accountMounts = ridingSkillMountSpeed = true;

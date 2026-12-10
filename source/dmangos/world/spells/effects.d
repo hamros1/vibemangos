@@ -790,7 +790,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         break;
     }
     case SpellEffect.pickpocket: // SPELL_EFFECT_PICKPOCKET
-        p.spells.pickPocket(target);
+        p.looting.pickPocket(target, &p.spells.pickPocket);
         break;
     case SpellEffect.skinning: // SPELL_EFFECT_SKINNING
         p.spells.skinCreature(target);

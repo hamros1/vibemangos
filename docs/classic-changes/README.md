@@ -141,6 +141,8 @@ Every rule is off unless switched on. You can switch rules on one by one, or wit
 | `dungeon_entry_rules` | Entry needs level 65 for the Shattered Halls and the Steamvault, and Expert Riding for the Botanica, the Mechanar and the Arcatraz. Only fan sites report this rule; Blizzard's notes don't mention it. | 2.4.3 |
 | `profession_ring_enchants` | The enchanter-only ring enchants (Striking, Spellpower, Healing Power, Stats) work only while the wearer knows Enchanting. Only fan sites report this rule. | 2.4.3 |
 | `boost_xp_level_gap`, `boost_xp_percent` | A group kill in a dungeon or raid gives a member this many levels or more below the group's highest member only `boost_xp_percent` of its share. Blizzard only said "greatly reduced", with no figures; the presets' gap of 10 levels and 10% are ours. | all |
+| `boost_crowd_control_immunity` | A dungeon creature tapped by a group whose levels are `boost_xp_level_gap` or more apart ignores crowd control and slows (charm, disorient, fear, root, sleep, snare, stun, freeze, knockout, polymorph, banish, shackle, horror, daze, sap) until it resets. The only source is players' reports; Blizzard gave no details. | all |
+| `pickpockets_per_hour` | At most this many pickpockets an hour per character, counted since login; beyond that the game answers "already pickpocketed". The Wrath preset's 300 is our figure; no number was ever published. | all |
 | `riding_skill_mount_speed` | Mounts run and fly as fast as the riding skill allows: 60/100% ground; 150/280% flying; a 310% mount keeps 310%. Flying mounts can be used, and run, where flying is not allowed, except in Dalaran's no-fly area and Wintergrasp. | 3.3.5a |
 
 An encounter ends when a boss dies, or when a boss that was fought resets. A boss is a dungeon or raid creature of boss rank, or one that binds the copy when killed. The encounter's own script is not asked.
@@ -149,6 +151,5 @@ Unlearning any profession now re-reckons the stats of what is worn. Without that
 
 Not built, for lack of any definition:
 - "Outland buffs purged on entering an instance": no source names the buffs.
-- Wrath Classic's boosting immunities and the pickpocket cap: one player's pre-launch list, with no numbers. These still come next, as settings.
 
 Titansteel, Ebonweave, Moonshroud and Spellweave: neither the 3.3.5a client data nor our server has a cooldown for them (the original's was server-side). 3.4.3's "no cooldown, made anywhere" is therefore already how they behave. The original cooldown is a fidelity gap to close, with this rule kept as its switch.

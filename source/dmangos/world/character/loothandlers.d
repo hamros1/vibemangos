@@ -10,7 +10,9 @@
 module dmangos.world.character.loothandlers;
 
 import std.typecons : Flag, No, Yes;
+import std.algorithm.comparison : max, min;
 
+import dmangos.world.core.classicchanges : ClassicChanges;
 import dmangos.world.core.money : Copper;
 import dmangos.world.core.context : WorldContext;
 import dmangos.world.core.mapworld : MapWorld;
@@ -244,6 +246,7 @@ final class Looting
     private Groups groups;
     private MapDirectory maps;
     private PlayerDirectory players;
+    private long[] pickpockets; /// when it pickpocketed, in the last hour (`classic_changes.pickpockets_per_hour`)
 
     ///
     this(Character me,
@@ -400,6 +403,24 @@ package(dmangos.world):
         }
         else
             return false;
+    }
+
+    /// Pickpockets `target` (`pick`), within the Classic realms' hourly cap (`classic_changes.pickpockets_per_hour`).
+    package(dmangos.world) void pickPocket(ulong target, void delegate(ulong) pick)
+    {
+        import std.algorithm.iteration : filter;
+        import std.array : array;
+
+        if (const cap = env.settings.classicChanges.pickpocketsPerHour)
+        {
+            const now = env.unixTime;
+            pickpockets = pickpockets.filter!(at => at > now - 3600).array;
+            enum ubyte lootErrorAlreadyPickpocketed = 15;
+            if (pickpockets.length >= cap)
+                return sendLootError(target, cast(LootError) lootErrorAlreadyPickpocketed);
+            pickpockets ~= now;
+        }
+        pick(target);
     }
 
     package void showItemLoot(Item item, ItemLootKind kind = ItemLootKind.contents)
@@ -808,6 +829,22 @@ package(dmangos.world):
             return;
         auto group = groups.of(me.state.guid);
         victim.setLootRecipient(me.state.guid, group is null ? 0 : group.id);
+        // A boosting group's dungeon creature ignores crowd control and slows (the Classic realms')
+        if (group is null || !env.settings.classicChanges.boostCrowdControlImmunity)
+            return;
+        const entry = env.clientData.maps.lookup(me.map.id);
+        if (entry is null || !entry.isDungeon)
+            return;
+        uint lowest = uint.max, highest;
+        foreach (ref slot; group.members)
+            if (auto member = players.onlinePlayer(slot.guid))
+                if (member.map is me.map)
+                {
+                    lowest = min(lowest, member.state.level);
+                    highest = max(highest, member.state.level);
+                }
+        if (highest >= lowest && env.settings.classicChanges.boostedCreature(highest - lowest))
+            victim.boostImmuneMask = ClassicChanges.boostImmuneMechanics;
     }
 
     /**

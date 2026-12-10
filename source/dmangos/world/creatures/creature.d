@@ -852,6 +852,8 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     {
         lootRecipient = player;
         lootGroupRecipient = player ? group : 0;
+        if (!player)
+            boostImmuneMask = 0;
         const flags = values.get!UNIT_DYNAMIC_FLAGS & ~(dynLootable | dynTapped);
         values.set!UNIT_DYNAMIC_FLAGS(player ? flags | dynTapped : flags);
     }
@@ -1399,6 +1401,9 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     /// Its skin was taken (cast at): the corpse goes once that loot is gone.
     bool skinned;
 
+    /// Mechanics it ignores while tapped by a boosting group (`classic_changes.boost_crowd_control_immunity`).
+    uint boostImmuneMask;
+
     /// Its pockets were emptied; they fill again at `pocketsRestockAt` (Unix time).
     bool pocketsEmptied;
     long pocketsRestockAt; /// ditto
@@ -1547,8 +1552,9 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
             }
             import dmangos.world.combat : Immunities;
 
-            if (auras.list.length || template_.mechanicImmuneMask || template_.schoolImmuneMask || immunitySet.any)
-                f.immune = Immunities.of(auras, template_.mechanicImmuneMask, template_.schoolImmuneMask, immunitySet);
+            const mechanics = template_.mechanicImmuneMask | boostImmuneMask;
+            if (auras.list.length || mechanics || template_.schoolImmuneMask || immunitySet.any)
+                f.immune = Immunities.of(auras, mechanics, template_.schoolImmuneMask, immunitySet);
             if (auras.list.length)
             {
                 f.attackerChancesFrom(auras);
