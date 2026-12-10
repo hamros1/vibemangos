@@ -36,6 +36,7 @@ module dmangos.world.events.wintergrasp;
 import std.typecons : Flag;
 
 import dmangos.clientversion : isWotlk;
+import dmangos.world.objects.movement : Position;
 
 import dmangos.world.events.worldpvp : CaptureRules, Holder, holderOf, PvpTeam, TowerInfo, TowerState;
 
@@ -63,6 +64,41 @@ enum uint textCorporal = 30_650, textFirstLieutenant = 30_651;
 enum uint spellRecruit = 37795, spellCorporal = 33280, spellFirstLieutenant = 55629;
 /// The kills (stacks) a rank holds before the next kill promotes: five as a Recruit, five more as a Corporal.
 enum uint killsPerRank = 5;
+
+/**
+ * Its cannons (Wintergrasp Tower Cannon, a vehicle): a battle's alone, summoned for it by an event script (import
+ * `wintergrasp_cannons`: the keep's walls' and towers', the southern towers'). One on a tower (within `cannonReach`)
+ * is that tower's and goes when it falls; the keep's are the defenders', the southern towers' the attackers'
+ * (`FactionTemplate.dbc` 1732 Alliance Generic, 1735 Horde Generic).
+ */
+enum uint cannonEntry = 28_366, cannonEvent = 4_197_200;
+/// ditto
+enum float cannonReach = 35;
+/// ditto
+immutable uint[2] sideFactions = [1732, 1735]; // by PvpTeam
+
+/**
+ * The side of a cannon at `cannon` (`at`: the buildings' places, by `wintergraspBuildings`; NaN: not known): a southern
+ * tower's the attackers', any other the defenders'. False if its tower has fallen (it goes).
+ */
+bool cannonSide(const ref WintergraspState wg, Position cannon, const(Position)[] at, out PvpTeam side) pure nothrow @safe
+{
+    import std.algorithm.comparison : among;
+    import dmangos.world.objects.buildings : BuildingState;
+
+    side = wg.defender;
+    foreach (i, b; at)
+        if (i < wintergraspBuildings.length
+            && wintergraspBuildings[i].kind.among(BuildingKind.keepTower, BuildingKind.southTower)
+            && (b.x - cannon.x) ^^ 2 + (b.y - cannon.y) ^^ 2 <= cannonReach ^^ 2)
+        {
+            if (wg.building(i) == BuildingState.destroyed)
+                return false;
+            if (wintergraspBuildings[i].kind == BuildingKind.southTower)
+                side = cast(PvpTeam)(1 - wg.defender);
+        }
+    return true;
+}
 
 /// Its graveyards (`WorldSafeLocs.dbc`): the workshops', in the order of `workshopStates` ("Siege Factory (SE)",
 /// "(SW)", "(Defense NE)", "(Defense NW)"), and the fortress's (East, West). The starting areas' keep their factions.
@@ -588,6 +624,28 @@ unittest
     banners[2].holder = Holder.none;
     assert(wg.followWorkshopBanners(banners, No.anew) && wg.workshopHolder(2) == Holder.none);
     assert(!wg.followWorkshopBanners(banners, No.anew));
+}
+
+// A cannon's side: the keep's the defenders', a southern tower's the attackers', a fallen tower's none.
+unittest
+{
+    import dmangos.world.objects.buildings : BuildingState;
+
+    WintergraspState wg;
+    wg.defender = PvpTeam.horde;
+    auto at = new Position[wintergraspBuildings.length];
+    at[] = Position(float.nan);
+    size_t south;
+    foreach (i, b; wintergraspBuildings)
+        if (b.kind == BuildingKind.southTower)
+            south = i;
+    at[south] = Position(4400, 2820, 405);
+    PvpTeam side;
+    assert(wg.cannonSide(Position(5391, 3060, 419), at, side) && side == PvpTeam.horde, "on the keep's walls");
+    assert(wg.cannonSide(Position(4420, 2840, 412), at, side) && side == PvpTeam.alliance, "on a southern tower");
+    wg.buildings = new ubyte[wintergraspBuildings.length];
+    wg.buildings[south] = BuildingState.destroyed;
+    assert(!wg.cannonSide(Position(4420, 2840, 412), at, side), "its tower fallen");
 }
 
 // --- the workshops' banners: world PvP's towers ---

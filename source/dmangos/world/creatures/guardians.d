@@ -136,7 +136,10 @@ final class Guardians
 
         const entry = cast(uint) spell.miscValue[i];
         const t = entry in env.worldData.creatureTemplates;
-        if (t is null || (summonOne && me.pets.ownPet !is null))
+        // (one summoned as a pet is, while none is out; not a vehicle: 3.3.5a's are summoned as vehicles,
+        // `SummonProperties.dbc` title 9, a siege engine built beside a hunter's pet)
+        const vehicle = env.worldData.npcs !is null && env.worldData.npcs.vehicles.vehicleOf.get(entry, 0);
+        if (t is null || (summonOne && !vehicle && me.pets.ownPet !is null))
             return;
         // Cast again: the ones of its entry go, and unless it may summon anew, that is all.
         if (!summonOne && !triggered)

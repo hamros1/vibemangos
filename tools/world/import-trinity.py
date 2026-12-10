@@ -1113,6 +1113,7 @@ def area_spells(db, source, target):
     essence_of_wintergrasp(db, target)
     wintergrasp_buildings(db, target)
     wintergrasp_engineers(db, target)
+    wintergrasp_cannons(db, target)
 
 
 # "Alliance/Horde Controls Factory Phase Shift": world PvP's to give (events/wintergrasp.d `factoryPhaseSpells`).
@@ -1190,6 +1191,62 @@ def wintergrasp_engineers(db, target):
                f"{spell}, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 'Wintergrasp: the player builds its vehicle')")
         db.run(f'UPDATE {target}.gossip_menu_option SET condition_id = {condition}, action_script_id = {script} '
                f'WHERE menu_id = {menu} AND id = {option}')
+
+
+# Wintergrasp's cannons (Wintergrasp Tower Cannon 28366, a vehicle): the keep's fifteen on its walls and two on each
+# of its four towers, and the southern towers' (TrinityCore 3.3.5 `WGTurret`, `TowerCannon`; its Shadowsight list
+# repeats Flamewatch's top cannon, kept once here as Flamewatch's). Its tower (0: the keep's walls), x, y, z, o. A battle
+# summons them (event script 4197200, started by world PvP) for its thirty minutes; world PvP gives each its side's
+# faction and takes away a fallen tower's and all at the end.
+WINTERGRASP_CANNONS = [
+    (0, 5391.19, 3060.8, 419.616, 1.69557),
+    (0, 5266.75, 2976.5, 421.067, 3.20354),
+    (0, 5234.86, 2948.8, 420.88, 1.61311),
+    (0, 5323.05, 2923.7, 421.645, 1.5817),
+    (0, 5363.82, 2923.87, 421.709, 1.60527),
+    (0, 5264.04, 2861.34, 421.587, 3.21142),
+    (0, 5264.68, 2819.78, 421.656, 3.15645),
+    (0, 5322.16, 2756.69, 421.646, 4.69978),
+    (0, 5363.78, 2756.77, 421.629, 4.78226),
+    (0, 5236.2, 2732.68, 421.649, 4.72336),
+    (0, 5265.02, 2704.63, 421.7, 3.12507),
+    (0, 5350.87, 2616.03, 421.243, 4.72729),
+    (0, 5390.95, 2615.5, 421.126, 4.6409),
+    (0, 5148.8, 2820.24, 421.621, 3.16043),
+    (0, 5147.98, 2861.93, 421.63, 3.18792),
+    (190221, 5255.88, 3047.63, 438.499, 3.13677),
+    (190221, 5280.9, 3071.32, 438.499, 1.62879),
+    (190373, 5138.59, 2935.16, 439.845, 3.11723),
+    (190373, 5163.06, 2959.52, 439.846, 1.47258),
+    (190377, 5163.84, 2723.74, 439.844, 1.3994),
+    (190377, 5139.69, 2747.4, 439.844, 3.17221),
+    (190378, 5278.21, 2607.23, 439.755, 4.71944),
+    (190378, 5255.01, 2631.98, 439.755, 3.15257),
+    (190356, 4537.380371, 3599.531738, 402.886993, 3.998462),
+    (190356, 4581.497559, 3604.087158, 402.886963, 5.651723),
+    (190356, 4581.895996, 3626.438477, 426.539062, 0.117806),
+    (190357, 4421.640137, 2799.935791, 412.63092, 5.459298),
+    (190357, 4420.263184, 2845.340332, 412.630951, 0.742197),
+    (190357, 4423.430664, 2822.762939, 436.283142, 6.223487),
+    (190357, 4397.825684, 2847.629639, 436.283325, 1.57943),
+    (190357, 4398.814941, 2797.266357, 436.283051, 4.703747),
+    (190358, 4448.138184, 1974.998779, 441.995911, 1.967238),
+    (190358, 4448.713379, 1955.148682, 441.995178, 0.380733),
+    (190358, 4469.448242, 1966.623779, 465.647217, 1.153573),
+    (190358, 4481.996582, 1933.658325, 465.647186, 5.873029),
+]
+WINTERGRASP_CANNON_EVENT = 4197200
+
+
+def wintergrasp_cannons(db, target):
+    """Wintergrasp's cannons: the event script that summons them for a battle (`WINTERGRASP_CANNONS`)."""
+    db.run(f"DELETE FROM {target}.db_script WHERE kind = 'event' AND id = {WINTERGRASP_CANNON_EVENT}")
+    for step, (tower, x, y, z, o) in enumerate(WINTERGRASP_CANNONS):
+        db.run(f"INSERT INTO {target}.db_script (kind, id, step, delay, priority, command, data_long_1, data_long_2, "
+               f"data_long_3, buddy_creature_def_id, search_radius, data_flags, data_int_1, data_int_2, data_int_3, "
+               f"data_int_4, x, y, z, orientation, condition_id, comment) VALUES ('event', {WINTERGRASP_CANNON_EVENT}, "
+               f"{step}, 0, 0, 10, 28366, 1800000, 0, 0, 0, 0, 0, 0, 0, 0, {x}, {y}, {z}, {o}, 0, "
+               f"'Wintergrasp: a cannon for the battle (tower {tower})')")
 
 
 def wintergrasp_buildings(db, target):

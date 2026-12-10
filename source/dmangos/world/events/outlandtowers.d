@@ -1,7 +1,8 @@
 /**
  * 2.4.3's world PvP towers in Outland: Hellfire Peninsula's three, Zangarmarsh's two beacons, Terokkar Forest's five
- * spirit towers (world PvP's `towers`, after the Eastern Plaguelands' four). Their rules are world PvP's
- * (events/worldpvp.d); the sources are given with each.
+ * spirit towers (world PvP's `towers`, after the Eastern Plaguelands' four), and the numbers of Terokkar's and
+ * Zangarmarsh's rules (the spirit towers' hold, Twin Spire Ruins). The rules are world PvP's (events/worldpvp.d); the
+ * sources are given with each.
  */
 module dmangos.world.events.outlandtowers;
 
@@ -54,3 +55,50 @@ private TowerInfo spiritTower(uint point, float x, float y, float z, uint[3] loo
     return TowerInfo("Spirit Tower", point, x, y, z, [n, a, h, a, h, a, h], 0, events, [18_285, 18_286],
         zoneTerokkarForest, 530, CaptureRules(75, 1, 10, 60, 120, 80), [2623, 2625, 2624], [0, 0, 0], 0, [0, 0, 0], 0);
 }
+
+/**
+ * Terokkar's rules (warcraft.wiki.gg "Spirit Towers": a side that holds all five has them for six hours, then they
+ * are neutral again): Blessing of Auchindoun meanwhile, in the forest and Auchindoun's dungeons (its tooltip: "Allows
+ * the capture of Spirit Shards", which drop there: Shadow Labyrinth, Auchenai Crypts, Sethekk Halls, Mana-Tombs). The
+ * texts when a side loses a tower (18288 the Alliance, 18287 the Horde). The frame (`WorldStateUI.dbc` 161, 162,
+ * 168, 169): the towers each side holds (while 2620), or the side that has them and the time left (hours, tens of
+ * minutes, minutes).
+ */
+enum uint zoneTerokkarForest = 3519;
+/// ditto
+enum uint terokkarLockSeconds = 6 * 60 * 60;
+/// ditto
+immutable uint[] auchindounZones = [3519, 3789, 3790, 3791, 3792];
+/// ditto
+enum uint spellBlessingOfAuchindoun = 33_377;
+/// ditto
+immutable uint[2] spiritTowerLostText = [18_288, 18_287];
+/// ditto
+enum uint stateSpiritCounts = 2620, stateSpiritAlliance = 2621, stateSpiritHorde = 2622, stateSpiritHours = 2509,
+    stateSpiritTens = 2512, stateSpiritMinutes = 2510;
+/// ditto
+immutable uint[2] stateSpiritLocked = [2767, 2768];
+
+/// The beacons' capture rules.
+enum CaptureRules beaconRules = CaptureRules(60, 1, 5, 300, 600, 80);
+
+/// Zangarmarsh's zone.
+enum uint zoneZangarmarsh = 3521;
+
+/**
+ * Twin Spire Ruins: a side that holds both beacons gets a battle standard from its field scout (`gossip_menu` 7724,
+ * 7722: `Battle Standard` 32430 the Alliance's, 32431 the Horde's) and plants it at the ruins' banner: the graveyard
+ * (`WorldSafeLocs.dbc` 969, "Zangarmarsh, PvP GY") is the side's, closed while nobody's, and the side's players in the
+ * zone have Twin Spire Blessing. Its banners show its holder (182529 nobody's, 182527 the Alliance's, 182528 the
+ * Horde's); the map shows it (`AreaPOI.dbc`: 2647 .. 2649 by holder) and whether each scout gives a standard (2655,
+ * 2658 the Alliance's and the Horde's when they do; 2656, 2657 when not).
+ */
+immutable uint[2] battleStandards = [32_430, 32_431];
+/// ditto
+enum uint twinSpireGraveyard = 969, spellTwinSpireBlessing = 33_779;
+/// ditto
+immutable uint[3] twinSpireBanners = [182_529, 182_527, 182_528];
+/// ditto
+immutable uint[3] stateTwinSpire = [2647, 2648, 2649];
+/// ditto
+immutable uint[2] stateScoutReady = [2655, 2658], stateScoutWaiting = [2656, 2657];
