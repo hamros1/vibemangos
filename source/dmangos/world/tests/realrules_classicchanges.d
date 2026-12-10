@@ -195,12 +195,45 @@ private void boostedCreature(WorldData data, ClientData client)
     assert(picked == 2, "the hourly cap");
 }
 
+/// Badge catch-up (`badge_catch_up`) on the real data: Kazzak's badges.
+/// It changes the data: last.
+private void badgeCatchUp(WorldData data)
+{
+    import std.algorithm.searching : canFind;
+    import dmangos.world.core.classicchanges : ClassicChanges;
+    import dmangos.world.data.classicdata : applyClassicData, badgeOfJustice, kazzak;
+
+    const kazzakLoot = data.creatureTemplates[kazzak].lootId;
+    assert(!data.loot.creature[kazzakLoot].entries.canFind!(e => e.item == badgeOfJustice), "2.4.3's own: no badges");
+    ClassicChanges rules;
+    rules.badgeCatchUp = 2;
+    applyClassicData(data, rules);
+    assert(data.loot.creature[kazzakLoot].entries.canFind!(e => e.item == badgeOfJustice && e.mincountOrRef == 2));
+}
+
+/// The arena bans (`arena_item_bans`): Nagrand Arena is an arena in 2.4.3's Map.dbc, Shattrath is not; the Mind
+/// Quickening Gem is barred there only with the rule.
+private void arenaBans(ClientData client)
+{
+    import dmangos.world.core.classicchanges : ClassicChanges;
+    import dmangos.world.data.clientdata : isArenaMap;
+
+    enum uint nagrandArena = 559, outland = 530, mindQuickeningGem = 19_339;
+    assert(isArenaMap(client, nagrandArena) && !isArenaMap(client, outland));
+    ClassicChanges rules;
+    assert(!rules.bannedInArena(mindQuickeningGem), "2.4.3's own");
+    rules.arenaItemBans = true;
+    assert(rules.bannedInArena(mindQuickeningGem) && !rules.bannedInArena(29_434));
+}
+
 void checkClassicChanges(WorldData data, ClientData client)
 {
+    arenaBans(client);
     boostedCreature(data, client);
     ringEnchants(data, client);
     boostedExperience(data, client);
     partyBloodlust(data, client);
     raidWideBloodlust(data, client);
     dungeonEntry(data, client);
+    badgeCatchUp(data);
 }

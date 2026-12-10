@@ -10,6 +10,7 @@
  */
 module dmangos.world.combat.combathandlers;
 
+import dmangos.world.data.clientdata : isArenaMap;
 import std.typecons : Flag, No, Yes;
 import dmangos.clientversion : isTbc;
 import dmangos.protocol.chat : ServerEmote;
@@ -773,6 +774,8 @@ package(dmangos.world):
         {
             const item = me.state.inventory.equipped(slot);
             if (item is null || item.proto is null || (item.maxDurability && item.durability == 0))
+                continue;
+            if (env.settings.classicChanges.bannedInArena(item.entry) && isArenaMap(env.clientData, me.map.id)) // (arena_item_bans)
                 continue;
             const weaponSlot = slot == equipmentSlotMainhand || slot == equipmentSlotOffhand || slot == equipmentSlotRanged;
             const own = type == AttackType.mainHand ? equipmentSlotMainhand

@@ -32,6 +32,7 @@ import dmangos.world.cluster.battlegrouplease : battlegroupMaps, BattlegroupHost
 import dmangos.world.data.database : MySqlWorldDatabase;
 import dmangos.world.core.realm : RealmRegistration;
 import dmangos.world.session : WorldSession;
+import dmangos.world.data.classicdata : applyClassicData;
 import dmangos.world.data.worlddata : WorldData;
 import dmangos.mysql : DatabaseException;
 import dmangos.world.data.clientdata : isContinentMap;
@@ -246,7 +247,7 @@ private int run(WorldConfig config, string configPath, Battlegroup pool = null, 
         const crc = crc32Of(config.cluster.name ~ "/" ~ to!string(config.realmId));
         spawnSeed = (ulong(crc[0]) | crc[1] << 8 | crc[2] << 16 | ulong(crc[3]) << 24) | 1;
     }
-    auto data = WorldData.load(world, client, spawnSeed);
+    auto data = applyClassicData(WorldData.load(world, client, spawnSeed), config.classicChanges); // (before frozen)
     {
         // Out of the collector's heap (docs/DESIGN.md, step 7): it no longer marks them at every collection.
         import dmangos.frozen : arenaPlaced, freezeAll;

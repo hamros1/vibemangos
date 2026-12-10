@@ -20,6 +20,10 @@ enum uint icecrownCitadel = 631;
 static immutable uint[6] hellscreamsWarsong = [73_816, 73_818, 73_819, 73_820, 73_821, 73_822];
 static immutable uint[6] strengthOfWrynn = [73_762, 73_824, 73_825, 73_826, 73_827, 73_828]; /// ditto
 
+/// The items Burning Crusade Classic made unusable in arenas (patch 2.5.3, January 2022): Mind Quickening Gem, Nigh
+/// Invulnerability Belt, Gnomish Net-o-Matic Projector, Dazzling Longsword, Silent Fang, Skull of Impending Doom.
+static immutable uint[6] arenaBannedItems = [19_339, 23_825, 10_720, 869, 13_953, 4984];
+
 /// The `classic_changes` object of the world configuration.
 struct ClassicChanges
 {
@@ -162,6 +166,23 @@ struct ClassicChanges
         return contentPhase >= phase;
     }
 
+    /**
+     * 2.4.3: Burning Crusade Classic's badge catch-up: Kazzak and Doomwalker drop this many Badges of Justice (0:
+     * none; the preset's 2 is ours; `dmangos.world.data.classicdata`).
+     */
+    @JsonName("badge_catch_up") uint badgeCatchUp;
+
+    /// 2.4.3: Burning Crusade Classic's arena bans (`arenaBannedItems`): not used, and their weapons' procs not, in arenas.
+    @JsonName("arena_item_bans") bool arenaItemBans;
+
+    /// Whether `item` is barred in an arena (`arena_item_bans`).
+    bool bannedInArena(uint item) const
+    {
+        import std.algorithm.searching : canFind;
+
+        return arenaItemBans && arenaBannedItems[].canFind(item);
+    }
+
     /// 3.3.5a: a mount runs and flies as fast as its rider's riding skill allows, and a flying mount runs where one
     /// may not fly but Dalaran and Wintergrasp (3.4.3).
     @JsonName("riding_skill_mount_speed") bool ridingSkillMountSpeed;
@@ -192,6 +213,8 @@ struct ClassicChanges
             goto case "tbc-classic";
         case "tbc-classic":
             servicesChannel = dungeonEntryRules = professionRingEnchants = true;
+            badgeCatchUp = badgeCatchUp ? badgeCatchUp : 2;
+            arenaItemBans = true;
             boostXpLevelGap = boostXpLevelGap ? boostXpLevelGap : 10;
             factionBalancePercent = factionBalancePercent ? factionBalancePercent : 60;
             return;
@@ -223,9 +246,10 @@ struct ClassicChanges
         enforce(isWotlk || !(deathKnightWithoutLevel || accountMounts || ridingSkillMountSpeed
             || encounterResetCooldownMinutes), "classic_changes: death_knight_without_level, account_mounts, "
             ~ "riding_skill_mount_speed and encounter_reset_cooldown_minutes are 3.3.5a's");
+        enforce(badgeCatchUp <= 10 && (!badgeCatchUp || (isTbc && !isWotlk)), "classic_changes.badge_catch_up is 2.4.3's, 0 to 10");
         enforce(contentPhase <= 5 && (!contentPhase || (isTbc && !isWotlk)), "classic_changes.content_phase is 2.4.3's, 1 to 5");
-        enforce(!(raidWideBloodlust || dungeonEntryRules || professionRingEnchants) || (isTbc && !isWotlk),
-            "classic_changes: raid_wide_bloodlust, dungeon_entry_rules and profession_ring_enchants are 2.4.3's");
+        enforce(!(raidWideBloodlust || dungeonEntryRules || professionRingEnchants || arenaItemBans) || (isTbc && !isWotlk),
+            "classic_changes: raid_wide_bloodlust, dungeon_entry_rules, profession_ring_enchants and arena_item_bans are 2.4.3's");
     }
 }
 

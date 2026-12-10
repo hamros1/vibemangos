@@ -1189,6 +1189,13 @@ bool isContinentMap(uint map) pure nothrow @nogc @safe
     return map == 0 || map == 1 || (isTbc && map == 530);
 }
 
+/// Whether `map` is an arena (`MAP_ARENA`: 2.4.3's and 3.3.5a's).
+bool isArenaMap(const ClientData client, uint map)
+{
+    const entry = client.maps.lookup(map);
+    return entry !is null && entry.mapType == MapType.arena;
+}
+
 final class ClientData
 {
     @DbcFile("CharSections") DbcStore!(CharSectionsEntry, charSectionsFormat) charSections;

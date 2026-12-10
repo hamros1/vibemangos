@@ -26,6 +26,7 @@
  */
 module dmangos.world.character.itemuse;
 
+import dmangos.world.data.clientdata : isArenaMap;
 import dmangos.protocol.item : itemCooldown, itemTimeUpdate;
 
 /// Charges after one use: one nearer 0, from either side (`Spell::TakeCastItem`).
@@ -109,6 +110,9 @@ final class ItemUse
             if (const active = env.worldData.npcs.conditions.holidayActive)
                 if (!active(item.proto.holiday))
                     return EquipError(InventoryResult.cantDoRightNow, item);
+        // Burning Crusade Classic's arena bans (`classic_changes.arena_item_bans`)
+        if (env.settings.classicChanges.bannedInArena(item.entry) && isArenaMap(env.clientData, me.state.mapId))
+            return EquipError(InventoryResult.cantDoRightNow, item);
         if (me.melee.inCombat)
             foreach (ref use; item.proto.details.spells)
                 if (const spell = env.worldData.spells.spell(use.id))
