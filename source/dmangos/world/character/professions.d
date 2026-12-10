@@ -195,6 +195,7 @@ final class Professions
         // profession's own rank spells too, which gives a primary profession's slot back (`unlearn`).
         foreach (ability; env.clientData.abilitiesForSkill(request.skill))
             me.spellbook.unlearn(ability.spellId);
+        me.state.inventory.equipmentChanged = true; // a profession's own enchants and gems: their stats go
         me.flushPlayerChanges();
     }
 

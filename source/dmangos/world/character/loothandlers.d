@@ -1119,6 +1119,14 @@ private void creditKill(imported!"dmangos.world.character".Character player, uin
         player.achievements.killed(entry, heroic, CountedOn(player.map is null ? UnitRef.init : player.map.unit(victim)));
 }
 
+/// The Classic realms' dungeon boosting (`classic_changes.boost_xp_level_gap`): the share of a kill's experience on
+/// `map` a member `below` levels under its group's highest keeps.
+private float boostedShare(MapWorld world, const Map map, uint below)
+{
+    const entry = world.clientData.maps.lookup(map.id);
+    return entry !is null && entry.isDungeon ? world.settings.classicChanges.boostedXpShare(below) : 1;
+}
+
 package void rewardCreatureExperience(MapWorld world, Map map, Creature victim, ulong tapper)
 {
     import dmangos.cluster.protocol : KillShare;
@@ -1220,7 +1228,7 @@ package void rewardCreatureExperience(MapWorld world, Map map, Creature victim, 
                 continue;
             const share = rate * m.level / sumLevel;
             const memberXp = highest is highestNotGray ? xp * share : xp * share * 0.5f + 1.0f;
-            m.xp = cast(uint) round(memberXp);
+            m.xp = cast(uint) round(memberXp * boostedShare(world, map, highest.level - m.level));
             m.rate = rate;
             m.share = share;
         }

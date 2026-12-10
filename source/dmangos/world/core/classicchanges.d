@@ -53,6 +53,29 @@ struct ClassicChanges
      */
     @JsonName("encounter_reset_cooldown_minutes") uint encounterResetCooldownMinutes;
 
+    /**
+     * 2.4.3: Burning Crusade Classic's dungeon entry: level 65 for the Shattered Halls and the Steamvault, Expert
+     * Riding for the Botanica, the Mechanar and the Arcatraz (as fan sites report it; Blizzard's notes do not say).
+     */
+    @JsonName("dungeon_entry_rules") bool dungeonEntryRules;
+
+    /**
+     * Dungeon boosting (Burning Crusade and Wrath Classic: experience "greatly reduced" with a large level gap in the
+     * group; Blizzard gave no figures): a group's kill in a dungeon or raid gives a member this many levels or more
+     * below the group's highest member near it `boost_xp_percent` of its share. 0: no such rule.
+     */
+    @JsonName("boost_xp_level_gap") uint boostXpLevelGap;
+    @JsonName("boost_xp_percent") uint boostXpPercent = 10; /// ditto
+
+    /// The share of its kill experience a member `below` levels under the group's highest keeps (`boost_xp_*`).
+    float boostedXpShare(uint below) const
+    {
+        return boostXpLevelGap && below >= boostXpLevelGap ? boostXpPercent / 100.0f : 1;
+    }
+
+    /// 2.4.3: an enchanter's ring enchants work only while it is one (Burning Crusade Classic, as fan sites report it).
+    @JsonName("profession_ring_enchants") bool professionRingEnchants;
+
     /// 3.3.5a: a mount runs and flies as fast as its rider's riding skill allows, and a flying mount runs where one
     /// may not fly but Dalaran and Wintergrasp (3.4.3).
     @JsonName("riding_skill_mount_speed") bool ridingSkillMountSpeed;
@@ -81,11 +104,13 @@ struct ClassicChanges
             raidWideBloodlust = true;
             goto case "tbc-classic";
         case "tbc-classic":
-            servicesChannel = true;
+            servicesChannel = dungeonEntryRules = professionRingEnchants = true;
+            boostXpLevelGap = boostXpLevelGap ? boostXpLevelGap : 10;
             factionBalancePercent = factionBalancePercent ? factionBalancePercent : 60;
             return;
         case "wrath-classic":
             servicesChannel = true;
+            boostXpLevelGap = boostXpLevelGap ? boostXpLevelGap : 10;
             factionBalancePercent = factionBalancePercent ? factionBalancePercent : 60;
             deathKnightWithoutLevel = accountMounts = ridingSkillMountSpeed = true;
             encounterResetCooldownMinutes = encounterResetCooldownMinutes ? encounterResetCooldownMinutes : 3;
@@ -101,13 +126,23 @@ struct ClassicChanges
         enforce(preset == "" || ((preset == "tbc-classic" || preset == "tbc-anniversary") && isTbc)
             || (preset == "wrath-classic" && isWotlk),
             "classic_changes.preset must be \"tbc-classic\" or \"tbc-anniversary\" on 2.4.3, \"wrath-classic\" on 3.3.5a");
+        enforce(boostXpPercent <= 100, "classic_changes.boost_xp_percent must be at most 100");
         enforce(factionBalancePercent == 0 || (factionBalancePercent > 50 && factionBalancePercent < 100),
             "classic_changes.faction_balance_percent must be 0 or between 51 and 99");
         enforce(isWotlk || !(deathKnightWithoutLevel || accountMounts || ridingSkillMountSpeed
             || encounterResetCooldownMinutes), "classic_changes: death_knight_without_level, account_mounts, "
             ~ "riding_skill_mount_speed and encounter_reset_cooldown_minutes are 3.3.5a's");
-        enforce(!raidWideBloodlust || (isTbc && !isWotlk), "classic_changes.raid_wide_bloodlust is 2.4.3's");
+        enforce(!(raidWideBloodlust || dungeonEntryRules || professionRingEnchants) || (isTbc && !isWotlk),
+            "classic_changes: raid_wide_bloodlust, dungeon_entry_rules and profession_ring_enchants are 2.4.3's");
     }
+}
+
+unittest
+{
+    ClassicChanges rules;
+    assert(rules.boostedXpShare(30) == 1, "off");
+    rules.boostXpLevelGap = 10;
+    assert(rules.boostedXpShare(9) == 1 && rules.boostedXpShare(10) == 0.1f);
 }
 
 unittest

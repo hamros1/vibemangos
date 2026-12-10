@@ -481,6 +481,8 @@ mixin template CharacterLogin()
         // Timed items that run in real time lose the time logged out.
         readRecords(RecordsRead.inWorld, state.data.logoutTime > 0 ? env.unixTime - state.data.logoutTime : 0,
             recovered);
+        state.professionRingEnchants = env.settings.classicChanges.professionRingEnchants;
+        state.inventory.equipmentChanged |= state.professionRingEnchants; // (its stats were reckoned without it)
         talents.applyPassiveSpells();
         spellbook.learnAccountCollection(); // (classic_changes.account_mounts)
         pets.onArrival(); // the saved current pet comes back

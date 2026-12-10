@@ -252,6 +252,7 @@ final class PlayerState : InventoryOwner
     uint formCreatureType;               /// the creature type its shapeshift form makes it (0: none, a humanoid)
     bool gmInvisible;                    /// `.invisible`: only game masters with their tag on (and its group) see it
     bool lookingForGroupListed;          /// 2.4.3: listed in the Looking For Group tool (the LookingForGroup channel)
+    bool professionRingEnchants;         /// 2.4.3: `classic_changes.profession_ring_enchants` (`enchantmentRequirementsMet`)
     uint phaseMask = 1;                  /// 3.3.5a: the phases it is in, one bit each, from its phase auras (1: none)
     /// Whether the player can dual wield: a spell with `SPELL_EFFECT_DUAL_WIELD` is known.
     bool dualWield;
@@ -1327,6 +1328,14 @@ final class PlayerState : InventoryOwner
     /// a jewelcrafter's own gems, an enchanter's ring enchants; TrinityCore 3.3.5 `ApplyEnchantment` skips it else).
     bool enchantmentRequirementsMet(uint id, const WorldData world) const
     {
+        // 2.4.3 under `classic_changes.profession_ring_enchants`: the enchanter's own ring enchants (Striking,
+        // Spellpower, Healing Power, Stats: 2928 to 2931) only while it is one (Burning Crusade Classic)
+        static if (isTbc && !isWotlk)
+        {
+            enum uint enchanting = 333, firstRingEnchant = 2928, lastRingEnchant = 2931;
+            if (professionRingEnchants && id >= firstRingEnchant && id <= lastRingEnchant)
+                return skillWithBonus(enchanting) > 0;
+        }
         if (const needs = id in world.enchantmentRequirements)
             return (!(*needs)[0] || skillWithBonus((*needs)[0]) >= (*needs)[1]) && data.level >= (*needs)[2];
         return true;

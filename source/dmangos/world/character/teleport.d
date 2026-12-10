@@ -61,6 +61,7 @@ enum AreaLockStatus
     unknownError,
     missingDifficulty, /// 2.4.3: heroic difficulty in a dungeon without one
     missingHeroicKey,  /// 2.4.3: no heroic key
+    missingRiding,     /// 2.4.3 under `classic_changes.dungeon_entry_rules`: no Expert Riding
 }
 
 /// See the module documentation.
@@ -472,6 +473,9 @@ package(dmangos.world):
             requirement = trigger.requiredLevel;
             return AreaLockStatus.tooLowLevel;
         }
+        const classicEntry = classicDungeonEntry(trigger.targetMap, requirement);
+        if (classicEntry != AreaLockStatus.ok)
+            return classicEntry;
         // 2.4.3's heroic difficulty: only in The Burning Crusade's dungeons, at 70, with a heroic key and its own
         // quest (CMaNGOS-tbc `Player::GetAreaTriggerLockStatus`).
         static if (isTbc)
@@ -533,6 +537,29 @@ package(dmangos.world):
         return AreaLockStatus.ok;
     }
 
+    /**
+     * 2.4.3 under `classic_changes.dungeon_entry_rules`: level 65 for the Shattered Halls and the Steamvault, Expert
+     * Riding (225) for the Botanica, the Mechanar and the Arcatraz.
+     */
+    private AreaLockStatus classicDungeonEntry(uint map, out uint requirement)
+    {
+        import std.algorithm.comparison : among;
+        import dmangos.world.character.moveorders : ridingSkill;
+
+        enum uint shatteredHalls = 540, steamvault = 545, arcatraz = 552, botanica = 553, mechanar = 554;
+        enum uint level = 65, expertRiding = 225;
+        if (!env.settings.classicChanges.dungeonEntryRules || env.settings.instanceIgnoreLevel)
+            return AreaLockStatus.ok;
+        if (map.among(shatteredHalls, steamvault) && me.state.level < level)
+        {
+            requirement = level;
+            return AreaLockStatus.tooLowLevel;
+        }
+        if (map.among(arcatraz, botanica, mechanar) && me.state.skillValue(ridingSkill)[0] < expertRiding)
+            return AreaLockStatus.missingRiding;
+        return AreaLockStatus.ok;
+    }
+
     /// Tells the player why it may not pass, in an area trigger message, for the reasons that have one.
     void sendLockStatus(const ref AreaTriggerTeleport trigger, AreaLockStatus status, uint requirement)
     {
@@ -548,6 +575,9 @@ package(dmangos.world):
             break;
         case AreaLockStatus.tooLowLevel:
             me.send(ServerAreaTriggerMessage(format!"You must be at least level %s to enter."(requirement)));
+            break;
+        case AreaLockStatus.missingRiding:
+            me.send(ServerAreaTriggerMessage("You must know Expert Riding to enter."));
             break;
         case AreaLockStatus.missingItem:
             const item = requirement in env.worldData.items;

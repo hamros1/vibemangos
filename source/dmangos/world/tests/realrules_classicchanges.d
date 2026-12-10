@@ -4,12 +4,13 @@ module dmangos.world.tests.realrules_classicchanges;
 
 version (ClientTbc):
 
-import std.typecons : Yes;
+import std.typecons : Flag, No, Yes;
 
 import dmangos.world.core.classicchanges : bloodlust;
 import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.data.worlddata : WorldData;
 import dmangos.world.objects.movement : Position;
+import dmangos.world.objects.updatefields : PLAYER_XP;
 import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 import dmangos.world.tests.encountertestparty : Party;
 
@@ -82,8 +83,81 @@ private void partyBloodlust(WorldData data, ClientData client)
     assert(!party.players[0].character.spells.cooldowns.isSated());
 }
 
+/**
+ * Burning Crusade Classic's dungeon entry (`dungeon_entry_rules`): the Shattered Halls at level 65, the Mechanar with
+ * Expert Riding; without the rule, as 2.4.3 had them.
+ */
+private void dungeonEntry(WorldData data, ClientData client)
+{
+    import dmangos.world.character.teleport : AreaLockStatus;
+    import dmangos.world.data.worlddata : AreaTriggerTeleport;
+
+    auto party = new Party(data, client, 543, Position(-1181, 1453, 68), heroic: false, level: 64);
+    auto me = party.players[0].character;
+    AreaTriggerTeleport halls, mechanar;
+    halls.targetMap = 540;
+    mechanar.targetMap = 554;
+    uint requirement;
+    AreaLockStatus status(ref AreaTriggerTeleport trigger)
+    {
+        return me.travel.lockStatus(trigger, party.world.clientData.maps.lookup(trigger.targetMap), requirement);
+    }
+
+    assert(status(halls) == AreaLockStatus.ok && status(mechanar) == AreaLockStatus.ok, "2.4.3's own");
+    party.world.config.classicChanges.dungeonEntryRules = true;
+    assert(status(halls) == AreaLockStatus.tooLowLevel && requirement == 65);
+    assert(status(mechanar) == AreaLockStatus.missingRiding);
+}
+
+/**
+ * Dungeon boosting (`boost_xp_level_gap`): a level 50 member of two level 62s' group gets a tenth of its share of a
+ * Ramparts kill; without the rule, all of it.
+ */
+private void boostedExperience(WorldData data, ClientData client)
+{
+    uint gained(Flag!"rule" rule)
+    {
+        auto party = new Party(data, client, 543, Position(-1181, 1453, 68), heroic: false, level: 62, thirdLevel: 50);
+        party.world.config.classicChanges.boostXpLevelGap = rule ? 10 : 0;
+        auto low = party.players[2].character;
+        const before = low.state.values[PLAYER_XP];
+        foreach (c; party.map.creaturesNear(low.state.position, 200))
+            if (c.alive && c.ai !is null && c.ai.behaviourName == "" && c.values.level >= 58)
+            {
+                party.hit(c, c.values.health);
+                party.tick();
+                break;
+            }
+        return low.state.values[PLAYER_XP] - before;
+    }
+
+    const alone = gained(No.rule), boosted = gained(Yes.rule);
+    import std.format : format;
+
+    assert(alone > 0, "a share of the kill");
+    assert(boosted * 10 >= alone * 8 / 10 && boosted * 10 <= alone * 12 / 10, // (two kills: the levels may differ)
+        format!"about a tenth of it: %s of %s"(boosted, alone));
+}
+
+/// An enchanter's ring enchant (`profession_ring_enchants`): +4 Stats (2931) works for a non-enchanter only
+/// without the rule, and for an enchanter with it.
+private void ringEnchants(WorldData data, ClientData client)
+{
+    enum uint stats = 2931, enchanting = 333;
+    auto party = new Party(data, client, 543, Position(-1181, 1453, 68));
+    auto me = party.players[0].character.state;
+    assert(me.enchantmentRequirementsMet(stats, data), "2.4.3's own");
+    me.professionRingEnchants = true;
+    assert(!me.enchantmentRequirementsMet(stats, data), "not an enchanter");
+    me.setSkill(enchanting, 1, 375);
+    assert(me.enchantmentRequirementsMet(stats, data), "an enchanter");
+}
+
 void checkClassicChanges(WorldData data, ClientData client)
 {
+    ringEnchants(data, client);
+    boostedExperience(data, client);
     partyBloodlust(data, client);
     raidWideBloodlust(data, client);
+    dungeonEntry(data, client);
 }
