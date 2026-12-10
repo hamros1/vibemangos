@@ -14,6 +14,12 @@ import dmangos.json : JsonName;
 /// cooldown of this spell, which that client does not know).
 enum uint bloodlust = 2825, heroism = 32_182, sated = 57_724;
 
+/// 3.3.5a's Icecrown Citadel buffs, 5% to 30% (Hellscream's Warsong for the Horde, Strength of Wrynn for the
+/// Alliance: damage, healing and health, `Spell.dbc`).
+enum uint icecrownCitadel = 631;
+static immutable uint[6] hellscreamsWarsong = [73_816, 73_818, 73_819, 73_820, 73_821, 73_822];
+static immutable uint[6] strengthOfWrynn = [73_762, 73_824, 73_825, 73_826, 73_827, 73_828]; /// ditto
+
 /// The `classic_changes` object of the world configuration.
 struct ClassicChanges
 {
@@ -88,6 +94,27 @@ struct ClassicChanges
      */
     @JsonName("pickpockets_per_hour") uint pickpocketsPerHour;
 
+    /**
+     * 3.3.5a: Icecrown Citadel's buff, in percent (5 to 30, by fives; 0: none). With `icecrown_buff_ramp_start` (Unix
+     * time) instead it grows as Wrath Classic's did: 5% from then, 5% more every two weeks, up to 30%.
+     */
+    @JsonName("icecrown_buff_percent") uint icecrownBuffPercent;
+    @JsonName("icecrown_buff_ramp_start") long icecrownBuffRampStart; /// ditto
+
+    /// The Icecrown Citadel buff's spell at `now` for the Horde or the Alliance; 0: none.
+    uint icecrownBuff(long now, bool horde) const
+    {
+        enum long twoWeeks = 14 * 86_400;
+        uint percent = icecrownBuffPercent;
+        if (icecrownBuffRampStart)
+            percent = now < icecrownBuffRampStart ? 0
+                : cast(uint) (5 * (1 + (now - icecrownBuffRampStart) / twoWeeks) < 30
+                    ? 5 * (1 + (now - icecrownBuffRampStart) / twoWeeks) : 30);
+        if (percent < 5)
+            return 0;
+        return (horde ? hellscreamsWarsong : strengthOfWrynn)[(percent > 30 ? 30 : percent) / 5 - 1];
+    }
+
     /// Whether a creature tapped by a group whose levels span `levelSpan` ignores crowd control and slows.
     bool boostedCreature(uint levelSpan) const
     {
@@ -154,6 +181,9 @@ struct ClassicChanges
         enforce(preset == "" || ((preset == "tbc-classic" || preset == "tbc-anniversary") && isTbc)
             || (preset == "wrath-classic" && isWotlk),
             "classic_changes.preset must be \"tbc-classic\" or \"tbc-anniversary\" on 2.4.3, \"wrath-classic\" on 3.3.5a");
+        enforce(!(icecrownBuffPercent || icecrownBuffRampStart) || isWotlk, "classic_changes.icecrown_buff_* are 3.3.5a's");
+        enforce(icecrownBuffPercent % 5 == 0 && icecrownBuffPercent <= 30,
+            "classic_changes.icecrown_buff_percent is 0 to 30, by fives");
         enforce(boostXpPercent <= 100, "classic_changes.boost_xp_percent must be at most 100");
         enforce(factionBalancePercent == 0 || (factionBalancePercent > 50 && factionBalancePercent < 100),
             "classic_changes.faction_balance_percent must be 0 or between 51 and 99");
@@ -163,6 +193,19 @@ struct ClassicChanges
         enforce(!(raidWideBloodlust || dungeonEntryRules || professionRingEnchants) || (isTbc && !isWotlk),
             "classic_changes: raid_wide_bloodlust, dungeon_entry_rules and profession_ring_enchants are 2.4.3's");
     }
+}
+
+unittest
+{
+    ClassicChanges rules;
+    assert(rules.icecrownBuff(0, horde: true) == 0, "off");
+    rules.icecrownBuffPercent = 30;
+    assert(rules.icecrownBuff(0, horde: true) == 73_822 && rules.icecrownBuff(0, horde: false) == 73_828);
+    rules.icecrownBuffRampStart = 1000;
+    assert(rules.icecrownBuff(999, horde: false) == 0, "not yet");
+    assert(rules.icecrownBuff(1000, horde: false) == 73_762, "5% at the start");
+    assert(rules.icecrownBuff(1000 + 14 * 86_400, horde: true) == 73_818, "10% two weeks on");
+    assert(rules.icecrownBuff(1000 + 400 * 86_400, horde: true) == 73_822, "30% at most");
 }
 
 unittest

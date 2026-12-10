@@ -1094,6 +1094,9 @@ package(dmangos.world):
             }
         if (me.state !is null && env.settings.classicChanges.flyingMountsRun) // (flying or not, by where it is now)
             me.moveOrders.refreshMovementAuras();
+        static if (isWotlk)
+            if (me.state !is null)
+                refreshIcecrownBuff();
         const rules = env.worldData.areaSpells;
         if (!env.worldData.areaBoundSpells.length || me.state is null)
             return;
@@ -1109,6 +1112,27 @@ package(dmangos.world):
             foreach (ref r; rules.get(place, null))
                 if (r.automatic && holds(r, conditionMet) && me.state.auras.find(r.spell) is null)
                     me.spells.castTriggeredAt(r.spell, 0);
+    }
+
+    /// 3.3.5a: Icecrown Citadel's buff (`classic_changes.icecrown_buff_*`) inside it, by the player's side; none out of it.
+    private void refreshIcecrownBuff()
+    {
+        import std.algorithm.searching : canFind;
+        import dmangos.world.core.classicchanges : hellscreamsWarsong, icecrownCitadel, strengthOfWrynn;
+        import dmangos.world.data.clientdata : Team;
+
+        const horde = env.clientData.teamForRace(me.state.race) == Team.horde;
+        const wanted = me.state.mapId == icecrownCitadel
+            ? env.settings.classicChanges.icecrownBuff(env.unixTime, horde) : 0;
+        Aura[] ending;
+        foreach (aura; me.state.auras.list)
+            if (aura.spell.id != wanted && (hellscreamsWarsong[].canFind(aura.spell.id)
+                    || strengthOfWrynn[].canFind(aura.spell.id)))
+                ending ~= aura;
+        foreach (aura; ending)
+            removeAura(aura);
+        if (wanted && me.state.auras.find(wanted) is null)
+            me.spells.castTriggeredAt(wanted, 0);
     }
 
     /// 3.3.5a's warnings to a flyer in a no-fly area; when one runs out, `parachute` sets the flyer down.

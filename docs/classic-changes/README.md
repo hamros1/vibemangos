@@ -143,11 +143,16 @@ Every rule is off unless switched on. You can switch rules on one by one, or wit
 | `boost_xp_level_gap`, `boost_xp_percent` | A group kill in a dungeon or raid gives a member this many levels or more below the group's highest member only `boost_xp_percent` of its share. Blizzard only said "greatly reduced", with no figures; the presets' gap of 10 levels and 10% are ours. | all |
 | `boost_crowd_control_immunity` | A dungeon creature tapped by a group whose levels are `boost_xp_level_gap` or more apart ignores crowd control and slows (charm, disorient, fear, root, sleep, snare, stun, freeze, knockout, polymorph, banish, shackle, horror, daze, sap) until it resets. The only source is players' reports; Blizzard gave no details. | all |
 | `pickpockets_per_hour` | At most this many pickpockets an hour per character, counted since login; beyond that the game answers "already pickpocketed". The Wrath preset's 300 is our figure; no number was ever published. | all |
+| `icecrown_buff_percent`, `icecrown_buff_ramp_start` | Inside Icecrown Citadel, Hellscream's Warsong (Horde) or Strength of Wrynn (Alliance) at 5% to 30%: 3.3.5a's own spells. With a ramp start (Unix time), the buff grows as on Wrath Classic: 5% from that day, then 5% more every two weeks, up to 30%. The preset leaves it off, because only the realm knows its start. | 3.3.5a |
 | `riding_skill_mount_speed` | Mounts run and fly as fast as the riding skill allows: 60/100% ground; 150/280% flying; a 310% mount keeps 310%. Flying mounts can be used, and run, where flying is not allowed, except in Dalaran's no-fly area and Wintergrasp. | 3.3.5a |
 
 An encounter ends when a boss dies, or when a boss that was fought resets. A boss is a dungeon or raid creature of boss rank, or one that binds the copy when killed. The encounter's own script is not asked.
 
 Unlearning any profession now re-reckons the stats of what is worn. Without that, an enchanter's or jewelcrafter's own enchants kept working until the next change of gear; this applies to 3.3.5a's own requirements too.
+
+Raid access (step 7 in the list above):
+- **Sunwell all open, ICC all wings open:** already so on our servers. No Sunwell or ICC encounter scripts exist, so nothing gates them.
+- **ToC Normal and Heroic sharing a lockout and switching:** waits for Trial of the Crusader's scripts. Without them, a heroic copy plays the same as a normal one.
 
 Not built, for lack of any definition:
 - "Outland buffs purged on entering an instance": no source names the buffs.
