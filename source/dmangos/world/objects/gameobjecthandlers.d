@@ -23,6 +23,7 @@ import dmangos.world.core.context : WorldContext;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.character.loot : Loot, Looter;
 import dmangos.world.core.map : Map;
+import dmangos.world.instances.titanrunes : titanRuneDeviceUsed;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.character.achievements : CriteriaType;
 import dmangos.protocol.gameobject : ClientAlterAppearance, enableBarberShop, gameObjectPageText;
@@ -438,6 +439,7 @@ final class ObjectUse
         case GameObjectType.goober:
         {
             const t = go.template_.goober;
+            titanRuneDeviceUsed(me, go); // (3.3.5a's Mysterious Device)
             go.activateGoober(me.map);
             me.map.wake(go.guid);
             if (const event = t.event) // the dungeon's script, the event's database script

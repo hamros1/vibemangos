@@ -16,6 +16,7 @@ import dmangos.world.core.classicchanges : ClassicChanges;
 import dmangos.world.core.money : Copper;
 import dmangos.world.core.context : WorldContext;
 import dmangos.world.core.mapworld : MapWorld;
+import dmangos.world.instances.titanrunes : titanRuneDrop;
 import dmangos.world.social.dungeonfinder : dungeonFinderKill;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.character.loot : Loot, LootRule;
@@ -1369,6 +1370,7 @@ package void prepareBodyLootFor(MapWorld world, Map map, Creature victim, ulong 
         }
 
         loot.fill(template_, world.worldData.loot, world.worldData.items, map.random, &meets, &allowed);
+        titanRuneDrop(world.worldData, map, victim, loot, &meets, &allowed); // (3.3.5a's Titan Rune dungeons)
     }
     loot.generateMoney(t.minLootGold, t.maxLootGold, map.random);
     if (!loot.lootedForEveryone() && victim.retainSummonedLootCorpse())

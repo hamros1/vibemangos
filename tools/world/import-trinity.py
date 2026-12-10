@@ -21,6 +21,7 @@ A creature's health, armor and damage come out as numbers, with `expansion` -1 (
 multiplies the attack power's part too (StatSystem.cpp, Creature::CalculateMinMaxDamage), which our multipliers do not.
 """
 import importlib
+import math
 import os
 import sys
 
@@ -1114,6 +1115,30 @@ def area_spells(db, source, target):
     wintergrasp_buildings(db, target)
     wintergrasp_engineers(db, target)
     wintergrasp_cannons(db, target)
+    titan_rune_devices(db, target)
+
+
+# The Wrath dungeons' ways in (area_trigger_teleport) at whose arrival a Mysterious Device stands (Gundrak's south).
+TITAN_RUNE_TRIGGERS = '4745, 4747, 4983, 4998, 5010, 5093, 5117, 5150, 5205, 5209, 5215, 5246, 5505, 5635, 5636, 5637'
+TITAN_RUNE_DEVICE = 4197300
+def titan_rune_devices(db, target):
+    """Wrath Classic's Mysterious Device (our 4197300, the Archivum Console's look; source/dmangos/world/instances/
+    titanrunes.d) four yards on from each Wrath dungeon's arrival, facing it, on heroic alone (spawn mask 2). It is a
+    goober of nothing of its own: the server's Titan Rune rule does the rest."""
+    db.run(f"REPLACE INTO {target}.gameobject_def (id, type, display_id, name, faction, flags, extra_flags, size) "
+           f"VALUES ({TITAN_RUNE_DEVICE}, 10, 8504, 'Mysterious Device', 0, 0, 0, 1.2)")
+    db.run(f'DELETE FROM {target}.gameobject_spawn WHERE def_id = {TITAN_RUNE_DEVICE}')
+    rows = db.run(f'SELECT target_map, target_x, target_y, target_z, target_orientation FROM '
+                  f'{target}.area_trigger_teleport WHERE area_trigger_id IN ({TITAN_RUNE_TRIGGERS})')
+    for row in rows:
+        m, x, y, z, o = int(row[0]), float(row[1]), float(row[2]), float(row[3]), float(row[4])
+        x, y, facing = x + 4 * math.cos(o), y + 4 * math.sin(o), (o + math.pi) % (2 * math.pi)
+        spawn = int(db.run(f'SELECT MAX(id) + 1 FROM {target}.gameobject_spawn')[0][0])
+        db.run(f'INSERT INTO {target}.gameobject_spawn (id, def_id, map, spawn_mask, x, y, z, orientation, rotation_0, '
+               f'rotation_1, rotation_2, rotation_3, respawn_min_seconds, respawn_max_seconds, phase_mask) VALUES '
+               f'({spawn}, {TITAN_RUNE_DEVICE}, {m}, 2, {x:.3f}, {y:.3f}, {z:.3f}, {facing:.5f}, 0, 0, '
+               f'{math.sin(facing / 2):.6f}, {math.cos(facing / 2):.6f}, 0, 0, 1)')
+    print(f'Titan Runes: {len(rows)} Mysterious Devices placed')
 
 
 # "Alliance/Horde Controls Factory Phase Shift": world PvP's to give (events/wintergrasp.d `factoryPhaseSpells`).
@@ -2046,6 +2071,7 @@ def fill_only(args):
     encounters(db, source, target)
     spell_groups(db, source, target)
     fishing_zones(db, source, target)
+    titan_rune_devices(db, target)
 
 
 def behavior_only(args):

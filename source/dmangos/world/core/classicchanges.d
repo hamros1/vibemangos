@@ -105,6 +105,29 @@ struct ClassicChanges
     @JsonName("icecrown_buff_percent") uint icecrownBuffPercent;
     @JsonName("icecrown_buff_ramp_start") long icecrownBuffRampStart; /// ditto
 
+    /**
+     * 3.3.5a: Wrath Classic's Titan Rune dungeons (`dmangos.world.instances.titanrunes`): the protocol a heroic's
+     * Mysterious Device begins (1 Alpha, 2 Beta; 0: none), once `titan_rune_players` (and all in the dungeon) have
+     * used it. Its creatures' health and damage rise by the percents (0: the protocol's, as players reported them:
+     * Alpha +100% health, +30% damage; Beta +40% damage, and +200% health, ours).
+     */
+    @JsonName("titan_rune_protocol") uint titanRuneProtocol;
+    @JsonName("titan_rune_players") uint titanRunePlayers = 5; /// ditto
+    @JsonName("titan_rune_health_percent") uint titanRuneHealthPercent; /// ditto
+    @JsonName("titan_rune_damage_percent") uint titanRuneDamagePercent; /// ditto
+
+    /// The protocol's health and damage, in percent more.
+    uint titanRuneHealth() const
+    {
+        return titanRuneHealthPercent ? titanRuneHealthPercent : titanRuneProtocol == 2 ? 200 : 100;
+    }
+
+    /// ditto
+    uint titanRuneDamage() const
+    {
+        return titanRuneDamagePercent ? titanRuneDamagePercent : titanRuneProtocol == 2 ? 40 : 30;
+    }
+
     /// The Icecrown Citadel buff's spell at `now` for the Horde or the Alliance; 0: none.
     uint icecrownBuff(long now, bool horde) const
     {
@@ -266,6 +289,7 @@ struct ClassicChanges
             factionBalancePercent = factionBalancePercent ? factionBalancePercent : 60;
             deathKnightWithoutLevel = accountMounts = ridingSkillMountSpeed = true;
             encounterResetCooldownMinutes = encounterResetCooldownMinutes ? encounterResetCooldownMinutes : 3;
+            titanRuneProtocol = titanRuneProtocol ? titanRuneProtocol : 2;
             return;
         default:
             assert(0); // (validate's)
@@ -287,6 +311,9 @@ struct ClassicChanges
         enforce(isWotlk || !(deathKnightWithoutLevel || accountMounts || ridingSkillMountSpeed
             || encounterResetCooldownMinutes), "classic_changes: death_knight_without_level, account_mounts, "
             ~ "riding_skill_mount_speed and encounter_reset_cooldown_minutes are 3.3.5a's");
+        enforce(titanRuneProtocol <= 2 && (!titanRuneProtocol || isWotlk) && titanRunePlayers >= 1 && titanRunePlayers <= 5
+            && titanRuneHealthPercent <= 1000 && titanRuneDamagePercent <= 1000,
+            "classic_changes.titan_rune_* are 3.3.5a's: protocol 0 to 2, players 1 to 5, percents up to 1000");
         enforce(badgeCatchUp <= 10 && (!badgeCatchUp || (isTbc && !isWotlk)), "classic_changes.badge_catch_up is 2.4.3's, 0 to 10");
         enforce(!arenaRatingBySlot || (isTbc && !isWotlk), "classic_changes.arena_rating_by_slot is 2.4.3's");
         enforce(contentPhase <= 5 && (!contentPhase || (isTbc && !isWotlk)), "classic_changes.content_phase is 2.4.3's, 1 to 5");

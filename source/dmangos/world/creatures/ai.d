@@ -10,6 +10,7 @@
 module dmangos.world.creatures.ai;
 
 import dmangos.world.instances.encounterend : encounterEnded, endsEncounter;
+import dmangos.world.instances.titanrunes : titanRuneFight;
 import std.typecons : Flag, No, Yes;
 
 import dmangos.protocol.combat : attackStartPacket, attackStopPacket, attackerStateUpdate;
@@ -968,6 +969,8 @@ private:
             meleeMap.trackCreatureCombat(me, fighting: true);
         combatStart = me.position;
         triggerCombatTimer();
+        if (lore !is null) // (3.3.5a: a Titan Rune dungeon's protocol)
+            titanRuneFight(me.map, me, &lore.spellInfo);
         combatTick = combatManagerTick;
         me.values.addFlags!UNIT_FIELD_FLAGS(UnitFlags.inCombat);
         if (outOfCombat is null)
