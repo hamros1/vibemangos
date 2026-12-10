@@ -17,6 +17,7 @@
  * $(LI Seal of Vengeance and of Corruption: "causing attacks to apply Holy Vengeance [Blood Corruption], which
  *   deals ${(0.013*$SPH+0.025*$AP)*5} additional Holy damage over $31803d ... Once stacked to $31803u times, each of
  *   the Paladin's attacks also deals $42463s1% weapon damage as additional Holy damage": each attack.)
+ * $(LI Seal of Righteousness: "granting each melee attack ${$MWS*(0.022*$AP+0.044*$SPH)} additional Holy damage".)
  * $(LI Seal of Blood and of the Martyr: "All melee attacks deal ${0.48*$mw} to ${0.48*$MW} additional Holy damage,
  *   but the Paladin loses health equal to $s2% of the total damage inflicted": the swing's 48% the estimate of it.)
  * $(LI Kill Command: "increasing your pet's damage done from special attacks by ${$34027M1*3}% ... Each special
@@ -54,12 +55,52 @@ float killCommandFactor(ref Caster caster)
     return factor;
 }
 
+/// A shield `aura` on `shielded` went, spent or dispelled: Rapture's mana, by its priest while here (a Power Word:
+/// Shield's: the priest's family's 0x1 on an absorb).
+void shieldGone(M, U, A)(M map, U shielded, const A aura)
+{
+    import dmangos.world.combat.unit : UnitKind;
+    import dmangos.world.spells.auras : AuraType;
+
+    enum uint priest = 6;
+    if (aura.spell.casting.spellFamilyName != priest || !(aura.spell.casting.spellFamilyFlags & 0x1)
+            || !aura.has(AuraType.schoolAbsorb))
+        return;
+    auto caster = map.unit(aura.caster);
+    if (caster && caster.kind == UnitKind.player && caster.session.state !is null)
+        caster.session.classRules.rapture(shielded);
+}
+
+/// Grace's (`SPELL_AURA_MOD_HEALING_RECEIVED`, 283: "increasing all healing received from the Priest by $47930s2%",
+/// three stacks at most): `value` healed on `target` by `caster`, with what its auras of that caster's add.
+int healingFromCaster(U)(U target, ulong caster, int value)
+{
+    import dmangos.world.spells.auras : AuraType;
+
+    auto set = target.auraSet;
+    if (set is null)
+        return value;
+    float factor = 1;
+    foreach (aura; set.list)
+        if (aura.caster == caster)
+            foreach (k; 0 .. 3)
+                if ((aura.effects & (1 << k)) && aura.type(k) == AuraType.modHealingFromCaster)
+                    factor *= (100 + aura.amount[k] * cast(int)(aura.stacks ? aura.stacks : 1)) / 100.0f;
+    return cast(int)(value * factor);
+}
+
 /// ditto
 mixin template WotlkClassRules()
 {
     import std.random : uniform01;
+    import dmangos.cluster.protocol : RemoteSpellBenefit;
+    import dmangos.world.spells.auraapplication : loseAuraOf;
+    import dmangos.world.spells.ids : ImplicitTarget;
 
     private MonoTime packHealReady; /// Improved Leader of the Pack's heal: once in 6 seconds
+    private MonoTime honorReady; /// Honor Among Thieves' combo point: once a second
+    private MonoTime sacredShieldReady;
+    private MonoTime raptureReady; /// Rapture: "once every $63853d" /// Sacred Shield's absorb on this player: once in 6 seconds
 
     /**
      * Replenishment (57669) from this player: the 10 members of its group or raid here (itself among them) with the
@@ -137,11 +178,147 @@ mixin template WotlkClassRules()
             if (i != 1 || !(hit.procEx & ProcEx.criticalHit) || env.now() < packHealReady)
                 return false;
             return leaderOfThePackHeal(aura, casts);
-        case 31_801, 53_736, 31_892, 53_720: // the seals of Vengeance, Corruption, Blood, the Martyr
+        case 15_286: // Vampiric Embrace: "healed for $15286s1% and other party members to be healed for $/5;15286s1% of
+            return vampiricEmbrace(aura, hit); // any single-target Shadow spell damage you deal"
+        case 47_509, 47_511, 47_515: // Divine Aegis: "Critical heals create a protective shield on the target,
+            enum uint aegis = 47_753;    // absorbing $s1% of the amount healed"
+            if (!(hit.procEx & ProcEx.criticalHit) || !hit.damage || !other)
+                return false;
+            casts ~= Procs.ProcCast(aegis, other.combatGuid,
+                CustomValues.first(cast(int)(hit.damage * aura.amount[0] / 100)));
+            return true;
+        case 53_601: // Sacred Shield: "Each time the target takes damage they gain a Sacred Shield ... They cannot gain
+            return sacredShield(aura, casts); // this effect more than once every $s2 sec"
+        case 20_911, 25_899: // Blessing of Sanctuary: "the target will gain $57319s1% of maximum displayed mana"
+            enum uint sanctuaryMana = 57_319;
+            if (!(hit.procEx & (ProcEx.block | ProcEx.parry | ProcEx.dodge)))
+                return false;
+            casts ~= Procs.ProcCast(sanctuaryMana, me.state.guid);
+            return true;
+        case 31_801, 53_736, 31_892, 53_720, 20_154, 21_084: // the seals of Vengeance, Corruption, Blood, the Martyr,
+                                                             // Righteousness
             return i == 0 && other && other.alive && sealStrike(aura, hit, other, casts);
         default:
             return false;
         }
+    }
+
+    /// Sacred Shield's absorb (58597) on this player, by its paladin while it is here (its spell power the
+    /// paladin's), at most once in 6 seconds ($53601s2).
+    private bool sacredShield(Aura aura, ref Procs.ProcCast[] casts)
+    {
+        import core.time : seconds;
+
+        enum uint absorb = 58_597;
+        if (env.now() < sacredShieldReady)
+            return false;
+        sacredShieldReady = env.now() + 6.seconds;
+        auto paladin = me.map.unit(aura.caster);
+        if (paladin && paladin.kind == UnitKind.player && paladin.session.state !is null)
+            paladin.session.classRules.castCustom(absorb, me.state.guid);
+        else
+            casts ~= Procs.ProcCast(absorb, me.state.guid);
+        return true;
+    }
+
+    /**
+     * Beacon of Light (53563): "Any heals you cast on party or raid members will also heal the Beacon for $s1% of the
+     * amount healed", those "within a 60 yard radius" of it: this paladin's heal of `amount` on `target` (not the
+     * Beacon itself) heals the member of its group or raid holding its Beacon as much again (53652). A critical
+     * one spends a stack of Tidal Force (`tidalForceSpent`).
+     */
+    package(dmangos.world) void healDone(const(SpellInfo)* spell, UnitRef target, uint amount, bool crit)
+    {
+        if (crit)
+            tidalForceSpent(spell);
+        enum uint beacon = 53_563, beaconHealing = 53_652;
+        enum float reach = 60;
+        if (!amount || !target || spell.id == beaconHealing || !me.state.knowsSpell(beacon))
+            return;
+        auto group = groups.of(me.state.guid);
+        ulong[] guids = [me.state.guid];
+        if (group)
+            foreach (ref slot; group.members)
+                if (slot.guid != me.state.guid)
+                    guids ~= slot.guid;
+        foreach (guid; guids)
+            if (auto who = me.map.find(guid))
+                if (who.state !is null && who.state.alive)
+                    foreach (held; who.state.auras.list)
+                        if (held.spell.id == beacon && held.caster == me.state.guid)
+                        {
+                            if (guid != target.combatGuid
+                                    && who.state.position.distanceSq(target.position) <= reach * reach)
+                                castCustom(beaconHealing, guid, CustomValues.first(cast(int) amount));
+                            return;
+                        }
+    }
+
+    /// Vampiric Embrace's heals of this priest's shadow `hit` at one target (`wotlkDummyProc`): 15290's, its party's
+    /// a fifth of its own.
+    private bool vampiricEmbrace(Aura aura, const ref ProcHit hit)
+    {
+        import std.algorithm.searching : canFind;
+
+        enum uint embraceHeal = 15_290, shadow = 5;
+        if (hit.spell is null || !hit.damage || hit.spell.casting.school != shadow
+                || !hit.spell.implicitTargetA[].canFind(ImplicitTarget.enemy))
+            return false;
+        const own = cast(int)(hit.damage * aura.amount[0] / 100);
+        castCustom(embraceHeal, me.state.guid, CustomValues([own / 5, own, 0], 0b11));
+        return true;
+    }
+
+    /**
+     * Rapture: "When your Power Word: Shield is completely absorbed or dispelled you are instantly energized with
+     * 2.5% [2, 1.5 by rank] of your total mana, and you have a $s2% chance to energize your shielded target with $s1%
+     * total mana, $/10;63653s1 rage, $63655s1 energy or $/10;63652s1 runic power. This effect can only occur once every
+     * $63853d" (its tooltip): this priest's shield on `shielded` went.
+     */
+    package(dmangos.world) void rapture(UnitRef shielded)
+    {
+        import core.time : seconds;
+        import dmangos.world.core.defines : Power, runicPower;
+
+        enum uint ownMana = 47_755, mana = 63_654, rage = 63_653, energy = 63_655, runic = 63_652;
+        static immutable uint[2][] ranks = [[47_537, 25], [47_536, 20], [47_535, 15]]; // tenths of a percent
+        if (env.now() < raptureReady)
+            return;
+        foreach (ref r; ranks)
+            if (auto talent = me.state.auras.find(r[0]))
+            {
+                raptureReady = env.now() + 12.seconds;
+                castCustom(ownMana, me.state.guid,
+                    CustomValues.first(cast(int)(me.state.values.maxPower(Power.mana) * r[1] / 1000)));
+                if (!shielded || shielded.kind != UnitKind.player || shielded.session.state is null
+                        || uniform01(me.map.random) * 100 >= talent.amount[1])
+                    return;
+                const type = cast(ubyte) shielded.session.state.powerType;
+                if (type == Power.mana)
+                    castCustom(mana, shielded.combatGuid, CustomValues.first(cast(int)(
+                        shielded.session.state.values.maxPower(Power.mana) * talent.amount[0] / 100)));
+                else if (type == Power.rage || type == Power.energy || type == runicPower)
+                    castCustom(type == Power.rage ? rage : type == Power.energy ? energy : runic, shielded.combatGuid);
+                return;
+            }
+    }
+
+    /// Tidal Force's stack spent by a critical heal of the spells it affects (`healDone`).
+    private void tidalForceSpent(const(SpellInfo)* spell)
+    {
+        import dmangos.world.spells : familyFlagsMeet;
+        import dmangos.world.spells.procs : affectMask3Of, affectMaskOf;
+
+        auto stacks = me.state.auras.find(55_166);
+        if (stacks is null || !familyFlagsMeet(spell.casting, affectMaskOf(stacks.spell, 0), affectMask3Of(stacks.spell, 0)))
+            return;
+        if (stacks.stacks > 1)
+        {
+            --stacks.stacks;
+            me.state.auras.writeSlot(stacks, me.state.values);
+        }
+        else
+            me.auras.removeAura(stacks);
     }
 
     /// Improved Leader of the Pack's heal on this player, and its druid's mana if it is the druid.
@@ -173,8 +350,15 @@ mixin template WotlkClassRules()
     /// A seal's blow at `other` (`wotlkDummyProc`).
     private bool sealStrike(Aura aura, const ref ProcHit hit, UnitRef other, ref Procs.ProcCast[] casts)
     {
-        enum uint vengeance = 31_801, corruption = 53_736, blood = 31_892, martyr = 53_720;
+        enum uint vengeance = 31_801, corruption = 53_736, blood = 31_892, martyr = 53_720, righteousStrike = 25_742;
         const id = aura.spell.id;
+        if (id == 20_154 || id == 21_084) // "granting each melee attack ${$MWS*(0.022*$AP+0.044*$SPH)} additional Holy
+        {                                 // damage" (its strike's own amount 0)
+            const speed = me.state.stats.attackTime[0] / 1000.0f;
+            const damage = speed * (0.022f * me.state.stats.attackPower + 0.044f * me.spells.spellPower(1 << 1));
+            casts ~= Procs.ProcCast(righteousStrike, other.combatGuid, CustomValues.first(cast(int) damage));
+            return true;
+        }
         if (id == blood || id == martyr)
         {
             enum uint bloodDamage = 31_893, martyrDamage = 53_719, bloodCost = 32_221, martyrCost = 53_718;
@@ -220,6 +404,353 @@ mixin template WotlkClassRules()
             }
     }
 
+    /**
+     * 3.3.5a's dummy and script effects of the warrior's (`ClassRules.dummyEffect`); true if `spell` was one:
+     * $(UL
+     * $(LI Slam: "Slams the opponent, causing weapon damage plus $s1": its strike (50782) for the rank's amount.)
+     * $(LI Shattering Throw (64380): "causing ${$64382m1+$AP*.50} damage ... reducing the armor on the target by
+     *   $64382s2% for $64382d or removing any invulnerabilities": those of mechanic 29 (Divine Shield, Ice Block,
+     *   Hand of Protection) go first, then 64382 lands.)
+     * $(LI Vigilance's 50725, procced on its holder struck: "each time they are hit by an attack your Taunt cooldown
+     *   is refreshed".))
+     */
+    private bool wotlkDummyEffect(const(SpellInfo)* spell, size_t i, UnitRef target, int value)
+    {
+        import dmangos.world.spells.auraapplication : ofMechanic;
+
+        enum uint slamStrike = 50_782, shatteringThrow = 64_380, shatteringBlow = 64_382, vigilanceTaunt = 50_725;
+        enum uint vigilance = 50_720, invulnerability = 29;
+        enum ulong slam = 0x20_0000;
+        static if (isWotlk)
+            if (spell.effect[i] == SpellEffect.scriptEffect && scalingMount(spell))
+                return true;
+        if (spell.effect[i] == SpellEffect.dummy && ofFamily(spell, SpellFamily.warrior, slam))
+        {
+            if (target)
+                castCustom(slamStrike, target.combatGuid, CustomValues.first(value));
+            return true;
+        }
+        if (spell.id == shatteringThrow)
+        {
+            if (!target)
+                return true;
+            Aura[] gone;
+            if (auto set = aurasOf(target))
+                foreach (aura; set.list)
+                    if (ofMechanic(aura, invulnerability))
+                        gone ~= aura;
+            foreach (aura; gone)
+                loseAuraOf(me.map, target, aura);
+            castCustom(shatteringBlow, target.combatGuid);
+            return true;
+        }
+        if (judge(spell, target) || readiness(spell))
+            return true;
+        if (fireNova(spell))
+            return true;
+        enum uint waterElemental = 31_687, elementalTimed = 70_907, elementalForever = 70_908, eternalWater = 70_937;
+        if (spell.id == waterElemental) // "Summon a Water Elemental to fight for the caster$?(s70937)[][ for $70907d]"
+        {
+            castCustom(me.state.auras.find(eternalWater) ? elementalForever : elementalTimed, me.state.guid);
+            return true;
+        }
+        enum uint hungerForBlood = 51_662, hungerEnrage = 63_848;
+        if (spell.id == hungerForBlood) // "Enrages you, increasing all damage caused by $63848s1%"
+        {
+            castCustom(hungerEnrage, me.state.guid);
+            return true;
+        }
+        enum uint mastersCall = 53_271, freedom = 54_216, petFreedom = 62_305;
+        if (spell.id == mastersCall) // "Your pet attempts to remove all root and movement impairing effects from itself
+        {                            // and its target, and causes your pet and its target to be immune ... for $54216d"
+            import dmangos.world.creatures.eventai : castTriggered;
+
+            auto pet = me.pets.ownPet;
+            if (i == 0 && pet !is null && pet.alive && pet.ai !is null)
+            {
+                pet.ai.castSpell(env.worldData.spells.spell(petFreedom), pet.guid, castTriggered);
+                if (target && target.combatGuid != pet.guid)
+                    pet.ai.castSpell(env.worldData.spells.spell(freedom), target.combatGuid, castTriggered);
+            }
+            return true;
+        }
+        if (spell.id == vigilanceTaunt)
+        {
+            if (auto guard = me.state.auras.find(vigilance))
+            {
+                auto warrior = me.map.unit(guard.caster);
+                if (warrior && warrior.kind == UnitKind.player && warrior.session.state !is null)
+                    warrior.session.classRules.tauntReady();
+            }
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * 3.3.5a's Judgements of Light, Wisdom and Justice: "Unleashes the energy of a Seal spell to judge an enemy for
+     * $20185d [its debuff] ... Refer to individual Seals for additional Judgement effect. Only one Judgement per
+     * Paladin can be active at any one time" (their tooltips): the seal stays; its own judgement strikes, by the
+     * seal's tooltip ("Unleashing this Seal's energy will ..."):
+     * $(UL
+     * $(LI Righteousness, Command: 20187's, 20467's own formula.)
+     * $(LI Vengeance, Corruption: "${1+0.22*$SPH+0.14*$AP} Holy damage ... increased by 10% for each application of
+     *   Holy Vengeance [Blood Corruption] on the target".)
+     * $(LI Blood, the Martyr: "${0.26*$mw+0.11*$AP+0.18*$SPH} ... at the cost of health equal to 33% of the damage
+     *   caused" (the weapon's 26% its effect's; the cost of its average, our estimate).)
+     * $(LI Light, Wisdom, Justice: 54158's "${1+0.25*$SPH+0.16*$AP} Holy damage".))
+     */
+    private bool judge(const(SpellInfo)* spell, UnitRef target)
+    {
+        static immutable uint[2][] debuffs = [[20_271, 20_185], [53_408, 20_186], [53_407, 20_184]];
+        uint debuff;
+        foreach (ref d; debuffs)
+            if (d[0] == spell.id)
+                debuff = d[1];
+        if (!debuff)
+            return false;
+        Aura seal;
+        foreach (aura; me.state.auras.list)
+            if (isSeal(aura.spell) && aura.caster == me.state.guid)
+                seal = aura;
+        if (!target || !target.alive || seal is null)
+            return true;
+        foreach (ref d; debuffs) // one Judgement of this paladin's on it
+            if (auto set = aurasOf(target))
+                foreach (aura; set.list)
+                    if (aura.spell.id == d[1] && aura.caster == me.state.guid)
+                    {
+                        loseAuraOf(me.map, target, aura);
+                        break;
+                    }
+        castCustom(debuff, target.combatGuid);
+        const sp = me.spells.spellPower(1 << 1), ap = me.state.stats.attackPower;
+        uint strike = 54_158;
+        int amount = cast(int)(1 + 0.25f * sp + 0.16f * ap); // (none: the strike's own formula)
+        switch (seal.spell.id)
+        {
+        case 20_154, 21_084:
+            strike = 20_187;
+            amount = 0;
+            break;
+        case 20_375:
+            strike = 20_467;
+            amount = 0;
+            break;
+        case 31_801, 53_736:
+            const dot = seal.spell.id == 31_801 ? 31_803 : 53_742;
+            uint stacks;
+            if (auto set = aurasOf(target))
+                foreach (aura; set.list)
+                    if (aura.spell.id == dot && aura.caster == me.state.guid)
+                        stacks = aura.stacks;
+            strike = seal.spell.id == 31_801 ? 31_804 : 53_733;
+            amount = cast(int)((1 + 0.22f * sp + 0.14f * ap) * (1 + 0.1f * stacks));
+            break;
+        case 31_892, 53_720:
+            const blood = seal.spell.id == 31_892;
+            strike = blood ? 31_898 : 53_726;
+            amount = cast(int)(0.11f * ap + 0.18f * sp);
+            const weapon = me.state.stats.damage[0];
+            const cost = cast(int)(((weapon.min + weapon.max) / 2 * 0.26f + amount) * 33 / 100);
+            if (cost > 0)
+                castCustom(blood ? 32_220 : 53_725, me.state.guid, CustomValues.first(cost));
+            break;
+        default:
+            break;
+        }
+        castCustom(strike, target.combatGuid, amount ? CustomValues.first(amount) : CustomValues.init);
+        return true;
+    }
+
+    /**
+     * 3.3.5a's Judgement of Light (20185) or of Wisdom (20186) on `victim`, struck by `caster` (`ClassRules
+     * .benefitsFromVictim`): "granting attacks made against the judged enemy a chance of healing the attacker for
+     * $20185s1% of their maximum health", "a chance to restore $20268s1% of the attacker's base mana" (their
+     * tooltips), 15 a minute by the attacker's swing (the players' measure; TrinityCore's data the same). Its share
+     * goes in `casts` (`judgementBenefit` turns it into the amount); true if `aura` was one of them.
+     */
+    package static bool judgementDebuff(Aura aura, UnitRef victim, ulong caster,
+        ref RemoteSpellBenefit[] casts)
+    {
+        enum uint light = 20_185, wisdom = 20_186, lightHeal = 20_267, wisdomMana = 20_268;
+        enum perMinute = 15;
+        if (aura.spell.id != light && aura.spell.id != wisdom)
+            return false;
+        auto attacker = victim.map.unit(caster);
+        const swing = attacker && attacker.kind == UnitKind.player && attacker.session.state !is null
+            ? attacker.session.state.stats.attackTime[0] : 2000;
+        if (uniform01(victim.map.random) * 100 >= perMinute * swing / 600.0f) // (its chance in percent)
+            return true;
+        casts ~= aura.spell.id == light ? RemoteSpellBenefit(lightHeal, aura.amount[0] ? aura.amount[0] : 2)
+            : RemoteSpellBenefit(wisdomMana, 2); // ($20268s1)
+        return true;
+    }
+
+    /// A Judgement of Light's or Wisdom's share for this player (`judgementDebuff`): its heal, its mana; true if it
+    /// was one.
+    private bool judgementBenefit(const ref RemoteSpellBenefit benefit)
+    {
+        import dmangos.world.core.defines : Power;
+
+        enum uint lightHeal = 20_267, wisdomMana = 20_268;
+        if (benefit.spell == lightHeal)
+            castCustom(lightHeal, me.state.guid, CustomValues.first(healthOf(me.unit)[1] * benefit.amount / 100));
+        else if (benefit.spell == wisdomMana)
+        {
+            if (me.state.values.maxPower(Power.mana))
+                castCustom(wisdomMana, me.state.guid,
+                    CustomValues.first(cast(int)(me.state.stats.baseMana * benefit.amount / 100)));
+        }
+        else
+            return false;
+        return true;
+    }
+
+    /**
+     * Readiness (23989): "When activated, this ability immediately finishes the cooldown on your other Hunter
+     * abilities" (2.4.3's tooltip); 3.3.5a's: "... except Bestial Wrath". True if `spell` was it.
+     */
+    package(dmangos.world) bool readiness(const(SpellInfo)* spell)
+    {
+        enum uint readinessSpell = 23_989, bestialWrath = 19_574;
+        if (spell.id != readinessSpell)
+            return false;
+        uint[] cooling;
+        foreach (id; me.spells.cooldowns.spellReadyAt.keys)
+            cooling ~= id;
+        foreach (id; me.spells.cooldowns.categoryOf.keys)
+            cooling ~= id;
+        foreach (id; cooling)
+        {
+            if (id == readinessSpell || (isWotlk && chainFirstRank(id) == bestialWrath) || me.spells.cooldowns.ready(id))
+                continue;
+            if (const other = env.worldData.spells.spell(id))
+                if (other.casting.spellFamilyName == SpellFamily.hunter)
+                    me.spells.cooldowns.clear(id);
+        }
+        return true;
+    }
+
+    /**
+     * 3.3.5a's Fire Nova: "Causes the shaman's active Fire totem to emit a wave of flames, inflicting $8349s1 Fire
+     * damage to enemies within $8349a1 yards of the totem" (its tooltip, each rank naming its wave): the totem in
+     * the fire slot casts it where it stands. True if `spell` was a rank.
+     */
+    private bool fireNova(const(SpellInfo)* spell)
+    {
+        import dmangos.world.creatures.eventai : castTriggered;
+
+        static immutable uint[2][] waves = [[1535, 8349], [8498, 8502], [8499, 8503], [11_314, 11_306],
+            [11_315, 11_307], [25_546, 25_535], [25_547, 25_537], [61_649, 61_650], [61_657, 61_654]];
+        foreach (ref w; waves)
+            if (w[0] == spell.id)
+            {
+                auto totem = me.map.unit(me.pets.totems[0]);
+                if (totem && totem.kind == UnitKind.creature && totem.alive && totem.creature.ai !is null)
+                    totem.creature.ai.castSpell(env.worldData.spells.spell(w[1]), totem.combatGuid, castTriggered);
+                return true;
+            }
+        return false;
+    }
+
+    /// Fingers of Frost's (44544, `SPELL_AURA_ABILITY_IGNORE_AURASTATE`): whether `spell` is cast "as if the target
+    /// were Frozen" (its class mask's spells).
+    package(dmangos.world) bool fingersOfFrost(const(SpellInfo)* spell)
+    {
+        import dmangos.world.spells : familyFlagsMeet;
+        import dmangos.world.spells.procs : affectMask3Of, affectMaskOf;
+
+        auto fingers = me.state.auras.find(44_544);
+        return fingers !is null && spell.casting.spellFamilyName == SpellFamily.mage
+            && familyFlagsMeet(spell.casting, affectMaskOf(fingers.spell, 0), affectMask3Of(fingers.spell, 0));
+    }
+
+    /// "treats your next $44544s1 spells cast as if the target were Frozen": one of them cast (`spell`).
+    package(dmangos.world) void fingersOfFrostSpent(const(SpellInfo)* spell)
+    {
+        enum uint fingersShown = 74_396;
+        if (!fingersOfFrost(spell))
+            return;
+        auto fingers = me.state.auras.find(44_544);
+        if (--fingers.amount[0] > 0)
+            return;
+        me.auras.removeAura(fingers);
+        if (auto shown = me.state.auras.find(fingersShown))
+            me.auras.removeAura(shown);
+    }
+
+    /**
+     * Incanter's Absorption: "When your Mana Shield, Frost Ward, Fire Ward, or Ice Barrier absorbs damage your spell
+     * damage is increased by $s1% of the amount absorbed for $44413d" (its tooltip): their `absorbed`, added to what
+     * is left of the last.
+     */
+    package(dmangos.world) void incantersAbsorption(uint absorbed)
+    {
+        import dmangos.world.spells.auras : makeAura;
+        import dmangos.world.spells.casting : duration;
+
+        enum uint empowered = 44_413;
+        foreach (rank; [44_396u, 44_395, 44_394])
+            if (auto talent = me.state.auras.find(rank))
+            {
+                int gain = cast(int)(absorbed * talent.amount[0] / 100);
+                if (auto last = me.state.auras.find(empowered))
+                {
+                    gain += last.amount[0];
+                    me.auras.removeAura(last);
+                }
+                const spell = env.worldData.spells.spell(empowered);
+                if (spell !is null && gain > 0)
+                    me.auras.add(makeAura(spell, me.state.guid, me.state.level,
+                        duration(*spell, env.clientData, me.state.level), Yes.positive, [gain, 0, 0]));
+                return;
+            }
+    }
+
+    /// Whether `unit` bleeds (Hunger for Blood's need): an aura of the bleed mechanic on it.
+    private bool bleedingOn(UnitRef unit)
+    {
+        if (auto set = aurasOf(unit))
+            foreach (aura; set.list)
+                if (aura.spell.isBleed)
+                    return true;
+        return false;
+    }
+
+    /**
+     * Honor Among Thieves: "When anyone in your group critically hits with a damage or healing spell or ability, you
+     * have a $s1% chance to gain a combo point on your current target. This effect cannot occur more than once every
+     * second" (its tooltip): its party aura's proc (52916) reached this rogue; 51699's combo point at its target.
+     */
+    private void honorAmongThieves()
+    {
+        import core.time : seconds;
+
+        enum uint comboPoint = 51_699;
+        if (env.now() < honorReady)
+            return;
+        foreach (rank; [51_701u, 51_700, 51_698])
+            if (auto talent = me.state.auras.find(rank))
+                if (talent.caster == me.state.guid)
+                {
+                    const target = me.state.values.target;
+                    if (!target || uniform01(me.map.random) * 100 >= talent.amount[0])
+                        return;
+                    honorReady = env.now() + 1.seconds;
+                    castCustom(comboPoint, target);
+                    return;
+                }
+    }
+
+    /// Taunt's cooldown ends (Vigilance's holder struck: `wotlkDummyEffect`).
+    package(dmangos.world) void tauntReady()
+    {
+        enum uint taunt = 355;
+        if (!me.spells.cooldowns.ready(taunt))
+            me.spells.cooldowns.clear(taunt);
+    }
+
     /// This player's spell `hit` struck `victim` (`ClassRules.victimAuraProcs`): Vampiric Touch's Replenishment.
     private void wotlkVictimProcs(UnitRef victim, const ref ProcHit hit)
     {
@@ -232,12 +763,55 @@ mixin template WotlkClassRules()
                     return replenish();
     }
 
-    /// An aura of this player's began (`ClassRules.auraChanged`): Kill Command's three charges on its pet.
-    private void wotlkAuraApplied(Aura aura)
+    /**
+     * An aura of this player's began (`apply`) or ended (`ClassRules.auraChanged`): Kill Command's three charges on its
+     * pet; Vigilance's on its holder: "reducing their damage taken by $s1% and transfers $<threat>% of the threat they
+     * cause to you" (68066's 3% less taken while it lasts, 59665's redirect of a tenth to its warrior).
+     */
+    private void wotlkAuraChanged(Aura aura, bool apply)
     {
-        enum uint killCommand = 34_026, petBonus = 58_914;
+        enum uint killCommand = 34_026, petBonus = 58_914, vigilance = 50_720, vigilanceThreat = 59_665;
+        enum uint vigilanceGuard = 68_066;
         enum charges = 3; // "${$34027M1*3}%"
-        if (aura.spell.id != killCommand)
+        if (apply && aura.has(AuraType.openStable)) // Call Stabled Pet: the stable's list, by the player itself
+            return me.pets.sendStableList(me.state.guid);
+        enum uint clearcasting = 12_536, presenceOfMind = 12_043;
+        if (apply && (aura.spell.id == clearcasting || aura.spell.id == presenceOfMind)) // Arcane Potency: "Increases
+            foreach (rank; [[31_572u, 57_531], [31_571u, 57_529]]) // the critical strike chance of your next damaging
+                if (me.state.auras.find(rank[0]))                  // spell by $s1% after gaining Clearcasting or
+                {                                                  // Presence of Mind"
+                    castCustom(rank[1], me.state.guid);
+                    return;
+                }
+        enum uint honorSignal = 52_916;
+        if (apply && aura.spell.id == honorSignal)
+            return honorAmongThieves();
+        enum uint tidalForce = 55_198, tidalStacks = 55_166;
+        if (apply && aura.spell.id == tidalForce) // "Increases the critical effect chance ... by $55198s1%. Each
+        {                                         // critical heal reduces the chance by 20%": 3 stacks of 55166's 20
+            castCustom(tidalStacks, me.state.guid);
+            if (auto stacks = me.state.auras.find(tidalStacks))
+            {
+                stacks.charges = 0; // (its stacks spent by the crits, not its charge by the first heal)
+                stacks.stacks = 3;
+                me.state.auras.writeSlot(stacks, me.state.values);
+            }
+            return;
+        }
+        if (aura.spell.id == vigilance)
+        {
+            if (!apply)
+                foreach (guard; me.state.auras.list)
+                    if (guard.spell.id == vigilanceGuard)
+                        return me.auras.removeAura(guard);
+            if (apply && aura.caster != me.state.guid)
+            {
+                castCustom(vigilanceGuard, me.state.guid);
+                castCustom(vigilanceThreat, aura.caster);
+            }
+            return;
+        }
+        if (aura.spell.id != killCommand || !apply)
             return;
         if (auto pet = me.pets.ownPet)
         {

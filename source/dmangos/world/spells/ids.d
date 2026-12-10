@@ -538,7 +538,7 @@ enum AuraType : uint
     n272 = 272,
     n273 = 273,
     n274 = 274,
-    n275 = 275,
+    ignoreShapeshift = 275, /// 3.3.5a: the spells of its class mask need no form (Shadow Dance: Stealth's)
     n276 = 276,
     n277 = 277,
     n278 = 278,
@@ -546,10 +546,16 @@ enum AuraType : uint
     modArmorPenetrationPct = 280, // 3.3.5a's SPELL_AURA_MOD_ARMOR_PENETRATION_PCT
     n281 = 281,
     n282 = 282,
-    n283 = 283,
+    modHealingFromCaster = 283, /// 3.3.5a: more healing from its caster (Grace)
     n284 = 284,
     modAttackPowerOfArmor = 285, /// 3.3.5a: a point of attack power for so much armor (Bladed Armor)
     abilityPeriodicCrit = 286, /// 3.3.5a: the spells of its class mask's effects over time may crit (Shadowform, Pandemic)
+    n287 = 287,
+    n288 = 288,
+    n289 = 289,
+    n290 = 290,
+    n291 = 291,
+    openStable = 292, /// 3.3.5a: the player's own stable, wherever it is (Call Stabled Pet)
 }
 
 /**

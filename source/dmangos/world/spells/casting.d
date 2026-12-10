@@ -390,6 +390,42 @@ int castTime(const ref SpellInfo spell, const ClientData client, uint level)
  * its duration over 15 seconds (at most whole) shared among its ticks; less for a spell learned before level 20
  * (3.75% a level). Nothing for anything else.
  */
+/**
+ * 3.3.5a: the spell power share of the effects whose `EffectBonusMultiplier` is 0 in the client's data (WotLK Classic's
+ * too: its server gave them by script), each as measured in 3.x (the players' measurements, WoWWiki's and Elitist
+ * Jerks' coefficient tables; TrinityCore 3.3.5's `spell_bonus_data` has the same, a check only). A tick's for an
+ * effect over time. Each by its family's flag, so every rank: (C11 of docs/wotlk-survey/class-spells-audit-2026-12-10.md)
+ * $(UL
+ * $(LI Corruption 0.2 a tick (1.2 over its six); Shadow Word: Pain 0.1829 (1.0974); Immolate's burn 0.13 (0.65);
+ *   Haunt 0.4793.)
+ * $(LI Power Word: Shield and Prayer of Mending's heal 0.8068; Ice Barrier and Mana Shield 0.8053; Fire Ward and
+ *   Frost Ward 0.1; Shadow Ward 0.3.))
+ */
+float scriptedCoefficient(const ref SpellInfo spell, size_t i)
+{
+    import dmangos.world.spells.auras : AuraType;
+
+    enum uint mage = 3, warlock = 5, priest = 6;
+    const family = spell.casting.spellFamilyName, flags = spell.casting.spellFamilyFlags;
+    const aura = spell.effect[i] == SpellEffect.applyAura ? spell.casting.applyAuraName[i] : 0;
+    const dot = aura == AuraType.periodicDamage, absorb = aura == AuraType.schoolAbsorb;
+    switch (family)
+    {
+    case warlock:
+        return dot && (flags & 0x2) ? 0.2f : dot && (flags & 0x4) ? 0.13f
+            : spell.effect[i] == SpellEffect.schoolDamage && (flags & 0x4_0000_0000_0000) ? 0.4793f
+            : absorb && (spell.casting.spellFamilyFlags3 & 0x40) ? 0.3f : 0;
+    case priest:
+        return dot && (flags & 0x8000) ? 0.1829f : absorb && (flags & 0x1) ? 0.8068f
+            : spell.effect[i] == SpellEffect.heal && (flags & 0x20_0000_0000) ? 0.8068f : 0;
+    case mage:
+        return absorb && (flags & 0x1_0000_0000) ? 0.8053f : aura == AuraType.manaShield && (flags & 0x8000) ? 0.8053f
+            : absorb && (flags & (0x8 | 0x100)) ? 0.1f : 0;
+    default:
+        return 0;
+    }
+}
+
 float bonusCoefficient(const ref SpellInfo spell, size_t i, const ClientData client, uint level)
 {
     import std.algorithm.comparison : min;
@@ -410,9 +446,10 @@ float bonusCoefficient(const ref SpellInfo spell, size_t i, const ClientData cli
     }
     const penalty = spell.spellLevel > 0 && spell.spellLevel < 20 ? 1.0f - (20.0f - spell.spellLevel) * 0.0375f : 1.0f;
     // 3.3.5a's Spell.dbc carries each effect's own (`EffectBonusMultiplier`, a tick's for one over time: Greater Heal
-    // 1.611, Shadow Bolt 0.857); none there, none at all
+    // 1.611, Shadow Bolt 0.857); none there, the few its server gave by script (`scriptedCoefficient`), else none
     static if (isWotlk)
-        return spell.casting.bonusMultiplier[i] > 0 ? spell.casting.bonusMultiplier[i] * penalty : 0;
+        return spell.casting.bonusMultiplier[i] > 0 ? spell.casting.bonusMultiplier[i] * penalty
+            : scriptedCoefficient(spell, i);
     else
     switch (spell.effect[i])
     {

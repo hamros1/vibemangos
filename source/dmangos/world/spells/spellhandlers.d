@@ -2720,7 +2720,7 @@ package(dmangos.world):
             }
             else
                 spendChargedMods(spell, chargedAtStart, c.triggered);
-            refundOnMiss(spell, results, paid);
+            castSpent(spell, results, paid, c.triggered);
             // What stops the caster's own attack (Gouge, Sap, Blind, Polymorph, Scatter Shot): its swings, its shots.
             enum uint cancelsAutoAttack = 0x00100000; // SPELL_ATTR_CANCELS_AUTO_ATTACK_COMBAT
             if (spell.attributes & cancelsAutoAttack)
@@ -2805,8 +2805,8 @@ package(dmangos.world):
         const versus = creatureType < creatureTypes ? me.state.damageMods.versus[creatureType] : 1;
         hit.amount = damage * me.state.damageMods.school[school] * versus;
         hit.threatFactor = me.state.damageMods.threat[school] * threatFactor(spell);
-        hit.critChance = spellCritOf(spell);
-        hit.frozenCritBonus = me.classRules.frozenTargetCritBonus(spell);
+        hit.frozenCritBonus = me.classRules.frozenTargetCritBonus(spell); // (Fingers of Frost: as if frozen)
+        hit.critChance = spellCritOf(spell) + (isWotlk && me.classRules.fingersOfFrost(spell) ? hit.frozenCritBonus : 0);
         hit.resistanceModifier = me.state.auras.totalByMiscMask(AuraType.modTargetResistance, 1 << school);
         hit.suppressProcs = c.custom.by !is null;
         hit.critBonusFlat = spellMod(SpellModOp.critDamageBonus, spell, 0.0f);

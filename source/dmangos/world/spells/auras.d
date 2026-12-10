@@ -1126,13 +1126,21 @@ struct AuraSet
             flags |= UnitFlags.fleeing;
         if (has(AuraType.modConfuse))
             flags |= UnitFlags.confused;
-        if (has(AuraType.modSilence))
+        const both = has(AuraType.modPacifySilence); // (Hex, Dispersion: `SPELL_AURA_MOD_PACIFY_SILENCE`)
+        if (both || has(AuraType.modSilence))
             flags |= UnitFlags.silenced;
-        if (has(AuraType.modPacify))
+        if (both || has(AuraType.modPacify))
             flags |= UnitFlags.pacified;
         if (has(AuraType.modDisarm))
             flags |= UnitFlags.disarmed;
         return flags;
+    }
+
+    /// 3.3.5a: whether the player's own stable is open to it, wherever it is (Call Stabled Pet's
+    /// `SPELL_AURA_OPEN_STABLE`: "The selected pet busts out of its stable to join you no matter where you are").
+    @property bool stableOpen() const
+    {
+        return has(AuraType.openStable);
     }
 
     /// The auras whose `AuraInterruptFlags` has any of `flags` (those the caller removes).

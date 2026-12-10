@@ -1,5 +1,5 @@
 /**
- * What a spell's 1.12.1 tooltip promises beyond its data: effects Blizzard's server added that the client's data has
+ * What a spell's tooltip promises beyond its data (1.12.1's; 3.3.5a's Blessing of Sanctuary): effects Blizzard's server added that the client's data has
  * no slot or row for. Each row is an aura's hidden effect, counted by the aura totals (`AuraSet.multiplier`,
  * `AuraSet.attackTimeFactor`) as if the data had it; it quotes the tooltip it comes from. Beside them: what a
  * sacrifice of a pet gives by the pet (`sacrificeEffects`). None comes from an emulator.
@@ -7,7 +7,7 @@
 module dmangos.world.spells.tooltipeffects;
 
 import dmangos.world.spells.auras : AuraType;
-import dmangos.clientversion : isTbc;
+import dmangos.clientversion : isTbc, isWotlk;
 
 /// An aura's effect only its tooltip gives.
 struct HiddenEffect
@@ -24,7 +24,15 @@ static immutable HiddenEffect[] hiddenEffects = [
     // Barkskin (22812): its data has the pushback immunity and the longer casts only.
     HiddenEffect(22812, AuraType.modDamagePercentTaken, 1, -20, "Physical damage taken is reduced by 20%."),
     HiddenEffect(22812, AuraType.modMeleeHaste, 0, -25, "melee combat is slowed by 25%."),
-];
+] ~ (isWotlk ? [
+    // 3.3.5a's Blessing of Sanctuary and its Greater: their one effect a dummy whose amounts are these ($s1 -3, $s2 10)
+    HiddenEffect(20911, AuraType.modDamagePercentTaken, 127, -3, "reducing damage taken from all sources by $s1%"),
+    HiddenEffect(20911, AuraType.modTotalStatPercentage, 0, 10, "increasing strength and stamina by $s2%"),
+    HiddenEffect(20911, AuraType.modTotalStatPercentage, 2, 10, "increasing strength and stamina by $s2%"),
+    HiddenEffect(25899, AuraType.modDamagePercentTaken, 127, -3, "reducing damage taken from all sources by $s1%"),
+    HiddenEffect(25899, AuraType.modTotalStatPercentage, 0, 10, "increasing strength and stamina by $s2%"),
+    HiddenEffect(25899, AuraType.modTotalStatPercentage, 2, 10, "increasing strength and stamina by $s2%"),
+] : null);
 
 /// The hidden effects of `spell` (none for most: a scan of a short table).
 const(HiddenEffect)[] hiddenEffectsOf(uint spell) pure nothrow @nogc @safe

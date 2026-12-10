@@ -31,6 +31,7 @@ import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.objects : UpdateValues;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.spells.auraapplication : periodicTick;
+import dmangos.world.spells.wotlkclassrules : shieldGone;
 import dmangos.world.spells.classspells : seedBurstOf;
 
 /// What a unit is.
@@ -380,7 +381,7 @@ struct UnitRef
         auto auras = auraSet;
         if (auras is null || damage == 0)
             return 0;
-        uint absorbed;
+        uint absorbed, wardsAbsorbed; // (3.3.5a's Incanter's Absorption: what a mage's own took)
         Aura[] spent;
         foreach (aura; auras.list)
             foreach (i; 0 .. 3)
@@ -424,6 +425,8 @@ struct UnitRef
                 aura.amount[i] -= take;
                 damage -= take;
                 absorbed += take;
+                if (isWotlk && aura.spell.casting.spellFamilyName == 3 && aura.caster == combatGuid)
+                    wardsAbsorbed += take;
                 static if (isTbc)
                     if (attacker && kind == UnitKind.player && type == AuraType.schoolAbsorb)
                         reflectiveShield(aura, take, attacker);
@@ -431,12 +434,18 @@ struct UnitRef
                     spent ~= aura;
             }
         foreach (aura; spent)
+        {
             if (kind == UnitKind.player)
                 session.auras.removeAura(aura);
             else
                 creature.loseAura(aura);
+            static if (isWotlk) // (Rapture: dmangos.world.spells.wotlkclassrules)
+                shieldGone(map, this, aura);
+        }
         if (absorbed && kind == UnitKind.creature)
             map.flushObjectChanges(creature);
+        if (isWotlk && wardsAbsorbed && kind == UnitKind.player)
+            session.classRules.incantersAbsorption(wardsAbsorbed);
         return absorbed;
     }
 

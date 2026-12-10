@@ -26,6 +26,7 @@ import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.objects : isPlayerGuid;
 import dmangos.world.spells.auras : AuraSet;
 import dmangos.world.spells.classspells : ClassRules;
+import dmangos.world.spells.wotlkclassrules : healingFromCaster;
 import dmangos.world.spells.ids : AuraType;
 
 enum float spellJumpRadius = 10;
@@ -821,6 +822,8 @@ uint spellHeal(ref Caster caster, const(SpellInfo)* spell, UnitRef target, int v
             p.pvp.pvpAssisted(target.session);
         if (p !is null)
             value = p.classRules.classHeal(spell, target, value); // Swiftmend, Blessing of Light, Healing Way
+        static if (isWotlk) // (Grace: dmangos.world.spells.wotlkclassrules)
+            value = healingFromCaster(target, caster.guid, value);
         rolled = rollHealing(caster, spell, value, crit, how.bounce);
     }
     uint healed;
@@ -841,6 +844,8 @@ uint spellHeal(ref Caster caster, const(SpellInfo)* spell, UnitRef target, int v
         break;
     case UnitKind.player:
         p.auras.procAuras(spellProcFlags(*spell, Yes.positive, No.victim), target, hit);
+        static if (isWotlk) // (Beacon of Light, Tidal Force: dmangos.world.spells.wotlkclassrules)
+            p.classRules.healDone(spell, target, amount, crit);
         break;
     case UnitKind.creature:
         caster.ai.procAuras(spellProcFlags(*spell, Yes.positive, No.victim), target, hit); // a pet's

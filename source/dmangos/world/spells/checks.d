@@ -353,6 +353,22 @@ package(dmangos.world):
         return SpellCastResult.ok;
     }
 
+    /// 3.3.5a: whether an aura of this player's frees `spell` of its form (`SPELL_AURA_MOD_IGNORE_SHAPESHIFT`, by its
+    /// class mask: Shadow Dance's openers).
+    private bool freedOfForm(const(SpellInfo)* spell)
+    {
+        import dmangos.world.spells : familyFlagsMeet;
+        import dmangos.world.spells.procs : affectMask3Of, affectMaskOf;
+
+        foreach (aura; me.state.auras.list)
+            foreach (k; 0 .. 3)
+                if ((aura.effects & (1 << k)) && aura.type(k) == AuraType.ignoreShapeshift
+                        && aura.spell.casting.spellFamilyName == spell.casting.spellFamilyName
+                        && familyFlagsMeet(spell.casting, affectMaskOf(aura.spell, k), affectMask3Of(aura.spell, k)))
+                    return true;
+        return false;
+    }
+
     /**
      * What a spell's attributes ask of the caster and its target as the cast starts (CMaNGOS's `Spell::CheckCast`
      * and `GetErrorAtShapeshiftedCast`): its form, outdoors, stealth, a weapon in the main hand; behind the
@@ -373,12 +389,15 @@ package(dmangos.world):
             allowWhileNotShapeshifted = 0x00080000, initiateCombatPostCast = 0x100000, // AttributesEx2
             requiresMainHand = 0x400,                                                  // AttributesEx3
         }
-        // Its form: a stance (or Stealth, Shadowform) is cast as unshifted; Cat or Bear Form are not.
+        // Its form: a stance (or Stealth, Shadowform) is cast as unshifted; Cat or Bear Form are not. 3.3.5a: none
+        // needed by the spells an aura frees of it (Shadow Dance: "allowing the use of Sap, Garrote, Ambush ...
+        // regardless of being stealthed").
         const form = me.state.values.getByte!(shapeshiftFormField)(shapeshiftFormByte);
         const formMask = form ? 1u << (form - 1) : 0;
+        const formFree = isWotlk && freedOfForm(spell);
         if (formMask & spell.casting.stancesNot)
             return SpellCastResult.notShapeshift;
-        if (!(formMask & spell.stances))
+        if (!formFree && !(formMask & spell.stances))
         {
             if (actsAsShapeshifted(env.clientData, form))
             {
@@ -398,7 +417,7 @@ package(dmangos.world):
                     if (!terrain.isOutdoors(p.x, p.y, p.z + 2.0f))
                         return SpellCastResult.onlyOutdoors;
                 }
-        if ((spell.attributes & onlyStealthed) && !me.state.auras.has(AuraType.modStealth))
+        if ((spell.attributes & onlyStealthed) && !formFree && !me.state.auras.has(AuraType.modStealth))
             return SpellCastResult.onlyStealthed;
         if (spell.casting.attributesEx3 & requiresMainHand)
         {

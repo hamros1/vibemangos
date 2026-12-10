@@ -16,7 +16,6 @@ module dmangos.world.creatures.pethandlers;
 
 import std.typecons : Flag, No, Yes;
 
-
 import dmangos.world.core.money : Copper;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.objects.movement : Position;
@@ -2651,10 +2650,11 @@ final class Pets
     // Stables
     // -----------------------------------------------------------------------
 
-    /// Whether `npc` is a stable master the player can talk to.
+    /// Whether `npc` is a stable master the player can talk to (3.3.5a: itself, under Call Stabled Pet's aura).
     private bool atStableMaster(ulong npc)
     {
-        return me.npcs.interactable(npc, NpcFlag.stableMaster) !is null;
+        return isWotlk && npc == me.state.guid ? me.state.auras.stableOpen
+            : me.npcs.interactable(npc, NpcFlag.stableMaster) !is null;
     }
 
     /// `SMSG_STABLE_RESULT`
@@ -2664,7 +2664,7 @@ final class Pets
     }
 
     /// The stable list: the pet out (or those set aside), then the stabled ones.
-    package void sendStableList(ulong npc)
+    package(dmangos.world) void sendStableList(ulong npc)
     {
         StableEntry[] list;
         auto state = petState();

@@ -953,8 +953,8 @@ package(dmangos.world):
                 if (apply && me.spells.channel.spell !is null && me.spells.channel.spell.casting.preventionType == 1)
                     me.spells.channel.end(Yes.cancelled);
                 break;
-            case AuraType.modPacify:
-                crowdControlChanged(apply, No.stopsCasting);
+            case AuraType.modPacify, AuraType.modPacifySilence: // (60, both: Hex's "cannot attack or cast spells")
+                crowdControlChanged(apply, aura.type(i) == AuraType.modPacify ? No.stopsCasting : Yes.stopsCasting);
                 if (apply)
                     me.melee.stop(No.clientInitiated);
                 break;

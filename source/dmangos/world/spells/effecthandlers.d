@@ -152,7 +152,9 @@ final class SpellEffects
         share = 0;
         if (!redirect.spell)
             return 0;
-        const followUp = redirect.spell == 34_477 ? 35_079 : redirect.spell == 57_934 ? 59_628 : 0;
+        // (Vigilance's 59665 is no aura: it lasts while its 50720 does)
+        const followUp = redirect.spell == 34_477 ? 35_079 : redirect.spell == 57_934 ? 59_628
+            : redirect.spell == 59_665 ? 50_720 : 0;
         if (me.state is null || (me.state.auras.find(redirect.spell) is null
                 && (!followUp || me.state.auras.find(followUp) is null)))
         {

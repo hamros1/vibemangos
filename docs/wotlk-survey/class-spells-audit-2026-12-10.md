@@ -92,6 +92,44 @@ The owner asked for all of these to be fixed (2026-12-10). Fixed so far:
   - Fire Ward and Frost Ward reflect by Molten Shields' $s1%. Frost Warding no longer reflects.
   - Soul Leech, Unstable Affliction, Blizzard and Kill Command are covered by C3 and the existing rules.
   - Corruption and Sentry Totem have no 3.3.5a rule; they are left for the talent batches.
+- **C11** (no spell power): the zeros are Blizzard's own. WotLK Classic's client data (3.4.0) has them too, so
+  their server gave these by script. 3.3.5a now gives them the shares players measured in 3.x (WoWWiki's and
+  Elitist Jerks' tables). TrinityCore 3.3.5's data agrees, as a check only. Used only where Spell.dbc has 0
+  (`casting.scriptedCoefficient`):
+  - Over time, a tick's share: Corruption 0.2, Shadow Word: Pain 0.1829, Immolate's burn 0.13.
+  - Direct: Haunt 0.4793, Prayer of Mending's heal 0.8068.
+  - Shields: Power Word: Shield 0.8068, Ice Barrier and Mana Shield 0.8053, Fire Ward and Frost Ward 0.1, Shadow
+    Ward 0.3.
+  - No shield took spell power before, in any version. 3.3.5a's do now (`auraCast`): healing power for the
+    priest's and paladin's, the school's spell power for the others. Sacred Shield gets Spell.dbc's 0.429 (TrinityCore
+    has 0.75; the client's data comes first).
+  - 2.4.3's shields still take no spell power. Blizzard's TBC Anniversary data has 0 for them as well. This is a
+    separate 2.4.3 finding.
+- **Broken core abilities**, first batch (`spells/wotlkclassrules.d` unless named):
+  - Warrior: Slam strikes (50782 for the rank's amount). Shattering Throw removes Divine Shield, Ice Block and
+    Hand of Protection (mechanic 29), then lands. Vigilance gives 3% less damage taken and a tenth of the holder's
+    threat to the warrior, and the holder being struck readies Taunt.
+  - Paladin:
+    - Judgements of Light, Wisdom and Justice keep the seal and apply their debuff, one per paladin. The seal's own
+      strike follows its tooltip.
+    - The Light and Wisdom debuffs heal 2% of health or give 2% of base mana, 15 times a minute by the attacker's
+      swing.
+    - Seal of Righteousness strikes for $MWS×(0.022 AP + 0.044 SPH).
+    - Blessing of Sanctuary: 3% less damage taken and +10% Strength and Stamina (`tooltipeffects`), and 2% mana on a
+      block, parry or dodge.
+    - Sacred Shield's absorb, once in 6 seconds, by the paladin. Beacon of Light copies the paladin's heals.
+    - The 2.4.3 Blessing of Light rule no longer reads Sanctuary.
+  - Hunter: Readiness (both versions; 3.3.5a keeps Bestial Wrath cooling). Master's Call frees the pet and its
+    target. Call Stabled Pet opens the stable anywhere (aura 292).
+  - Rogue: Shadow Dance lets its openers ignore stealth (aura 275). Hunger for Blood needs a bleed. Honor Among
+    Thieves gives a combo point at the talent's chance, once a second.
+  - Priest: Vampiric Embrace heals the priest and party from single-target shadow damage. Divine Aegis. Grace's
+    healing bonus (aura 283). Rapture's mana when Power Word: Shield breaks or is dispelled, once in 12 seconds.
+  - Shaman: Fire Nova by the fire totem. Hex, and any aura 60, both pacifies and silences. Tidal Force's three
+    stacks, one spent per critical heal.
+  - Mage: Summon Water Elemental (permanent under its glyph). Fingers of Frost: the proc on chill effects, and two
+    spells treated as against a frozen target (Shatter's crit, Ice Lance's triple damage). Arcane Potency.
+    Incanter's Absorption.
 
 ## Causes behind many findings
 

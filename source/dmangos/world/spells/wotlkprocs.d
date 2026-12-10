@@ -14,8 +14,29 @@
  */
 module dmangos.world.spells.wotlkprocs;
 
-import dmangos.world.spells : SpellInfo;
-import dmangos.world.spells.procs : ProcHit, ProcRule;
+import dmangos.world.spells : SpellInfo, SpellProcEvent;
+import dmangos.world.spells.procs : ProcEx, ProcHit, ProcRule;
+
+/// Blessing of Sanctuary's outcomes (`wotlkProcRule`): a block, a parry, a dodge.
+private immutable SpellProcEvent sanctuaryOutcomes = {procEx: ProcEx.block | ProcEx.parry | ProcEx.dodge};
+
+/// Whether `spell` is a chill effect (Fingers of Frost's): a frost spell that slows.
+private bool chills(const(SpellInfo)* spell) pure nothrow @nogc @safe
+{
+    import dmangos.world.spells.auras : AuraType;
+
+    enum uint frost = 4;
+    return spell.casting.school == frost && spell.casting.applyAuraName[].canFindValue(AuraType.modDecreaseSpeed);
+}
+
+/// Whether `values` has `value`.
+private bool canFindValue(T, V)(const(T)[] values, V value) pure nothrow @nogc @safe
+{
+    foreach (v; values)
+        if (v == value)
+            return true;
+    return false;
+}
 
 /**
  * Narrows `rule` of the aura of `spell` for `flags` and `hit`; false: it does not proc on this.
@@ -56,6 +77,12 @@ bool wotlkProcRule(const(SpellInfo)* spell, uint flags, const ref ProcHit hit, r
             return false;
         enum uint cooldownMs = 22_000; // "$56342s3 sec": rank 1's third value (Spell.dbc; the other ranks have none)
         rule.cooldown = cooldownMs;
+        break;
+    case 44_543, 44_545: // Fingers of Frost: "Gives your Chill effects a $s1% chance" (its proc chance 100 in the data)
+        rule.chance = spell.simpleValue(0);
+        return hit.spell !is null && chills(hit.spell);
+    case 20_911, 25_899: // Blessing of Sanctuary: "when the target blocks, parries, or dodges a melee attack" (the world
+        rule.event = &sanctuaryOutcomes; // database's row: 2.4.3's block only)
         break;
     case 31_801, 53_736: // Seals of Vengeance and Corruption: "causing attacks to apply" (each; the world database's
         rule.ppm = 0;    // 20 a minute is 2.4.3's estimate)

@@ -20,6 +20,7 @@ import dmangos.world.spells.caster : Caster;
 import dmangos.world.spells.ids;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
+import dmangos.world.spells.wotlkclassrules : shieldGone;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.combat : dispelFailed, spellStealLog;
 import dmangos.world.core.map : Map;
@@ -47,7 +48,8 @@ struct AuraCast
 /**
  * The amounts of `spell`'s aura effects among `effects` as `caster` casts them, and their duration: each rolled (or a
  * cast's own) with the caster's modifiers (`Caster.effectAmount`), its class rules' (Rip's and Rupture's attack
- * power), its spell power over time (each tick its coefficient's share), and `SPELLMOD_DOT` on damage over time.
+ * power), its spell power over time (each tick its coefficient's share), a 3.3.5a shield's, and `SPELLMOD_DOT` on
+ * damage over time.
  */
 AuraCast auraCast(ref Caster caster, const(SpellInfo)* spell, ubyte effects)
 {
@@ -59,7 +61,7 @@ AuraCast auraCast(ref Caster caster, const(SpellInfo)* spell, ubyte effects)
         if (isAuraEffect(spell, j, effects))
             a.values[j] = caster.effectAmount(spell, j);
     if (auto p = caster.character)
-        p.classRules.auraValues(spell, a.values); // Rip's and Rupture's attack power, Mana Shield's spell power
+        p.classRules.auraValues(spell, a.values); // Rip's and Rupture's attack power, Anti-Magic Shell's cap
     a.ms = caster.modDuration(spell, duration(*spell, caster.lore.clientData, caster.level));
     foreach (j; 0 .. 3)
         if (isAuraEffect(spell, j, effects) && spell.casting.amplitude[j] > 0 && a.ms > 0)
@@ -73,6 +75,20 @@ AuraCast auraCast(ref Caster caster, const(SpellInfo)* spell, ubyte effects)
             if (done > 0)
                 a.values[j] += cast(int)(done * caster.coefficient(spell, j));
         }
+    // 3.3.5a: a shield its spell power's share (`bonusCoefficient`: Sacred Shield's Spell.dbc, Power Word: Shield's
+    // and the mages' and warlocks' by script); a priest's or paladin's its healing power
+    static if (isWotlk)
+        foreach (j; 0 .. 3)
+            if (isAuraEffect(spell, j, effects) && (spell.casting.applyAuraName[j] == AuraType.schoolAbsorb
+                    || spell.casting.applyAuraName[j] == AuraType.manaShield))
+            {
+                enum uint paladin = 10, priest = 6;
+                const family = spell.casting.spellFamilyName;
+                const done = family == priest || family == paladin ? caster.healingPower()
+                    : spell.casting.school ? caster.spellPower(1 << spell.casting.school) : 0;
+                if (done > 0)
+                    a.values[j] += cast(int)(done * caster.coefficient(spell, j));
+            }
     foreach (j; 0 .. 3)
         if (isAuraEffect(spell, j, effects) && (spell.casting.applyAuraName[j] == AuraType.periodicDamage
                 || spell.casting.applyAuraName[j] == AuraType.periodicLeech))
@@ -831,6 +847,8 @@ void dispel(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef target
     foreach (aura; removed)
     {
         loseAuraOf(caster.map, target, aura);
+        static if (isWotlk) // (Rapture: dmangos.world.spells.wotlkclassrules)
+            shieldGone(caster.map, target, aura);
         static if (isTbc)
         {
             unstableAfflictionBacklash(caster, aura, target);

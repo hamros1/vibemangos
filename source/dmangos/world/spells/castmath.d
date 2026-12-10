@@ -241,6 +241,16 @@ mixin template CastMath()
         imported!"dmangos.world.spells.effects".countLanded(me.map, spell, results, me);
     }
 
+    /// A cast of `spell` done (not a triggered one's: `triggered`): what it gives back if it failed (`refundOnMiss`);
+    /// 3.3.5a's Fingers of Frost's charge it used (dmangos.world.spells.wotlkclassrules).
+    private void castSpent(const(SpellInfo)* spell, const(TargetResult)[] results, int paid, bool triggered)
+    {
+        refundOnMiss(spell, results, paid);
+        static if (isWotlk)
+            if (!triggered)
+                me.classRules.fingersOfFrostSpent(spell);
+    }
+
     /**
      * What an ability that failed to hit (missed, dodged, parried) gives back of the power it `paid`: a rage or
      * energy ability (`SPELL_ATTR_EX_DISCOUNT_POWER_ON_MISS`) four fifths (CMaNGOS's `Spell::finish`); 2.4.3's Quick

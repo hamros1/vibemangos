@@ -628,8 +628,9 @@ final class ClassRules
             if (!target.creature.tappedBy(me.state.guid, group is null ? 0 : group.id))
                 return SpellCastResult.cantCastOnTapped;
         }
-        // Conflagrate
-        if (isConflagrate(spell) && spell.hasEffect(SpellEffect.schoolDamage) && immolationOn(target) is null)
+        // Conflagrate; 3.3.5a's Hunger for Blood: "Requires a bleed effect to be active on the target"
+        if ((isConflagrate(spell) && spell.hasEffect(SpellEffect.schoolDamage) && immolationOn(target) is null)
+                || (isWotlk && spell.id == 51_662 && !bleedingOn(target)))
             return SpellCastResult.targetAuraState;
         // Hammer of Wrath (its visual: CMaNGOS's way of telling it)
         enum uint hammerOfWrathVisual = 7250;
@@ -714,7 +715,7 @@ final class ClassRules
                 return factor;
             enum uint iceLanceIcon = 186; // (its family flag 0x20000 is Fire Blast's too)
             if (ofFamily(spell, SpellFamily.mage, 0x20000) && spell.casting.spellIconId == iceLanceIcon
-                    && frozenForSpellCrit(target))
+                    && (frozenForSpellCrit(target) || fingersOfFrost(spell)))
                 factor *= 3;
             // Molten Fury (override scripts 4919, 4920): below 20% health (3.3.5a's: 35%)
             enum uint moltenFuryBelow = isWotlk ? 35 : 20;
@@ -902,7 +903,7 @@ final class ClassRules
             return true;
         if (me.petAuras.petAuraDummy(spell, targetGuid)) // Soul Link (dmangos.world.creatures.petauras)
             return true;
-        if (racialDummy(spell, value) || (isWotlk && lifeTap(spell, i, value))) // (Life Tap: warlockrules)
+        if (racialDummy(spell, value) || (isWotlk && lifeTap(spell, i, value)) || (isTbc && readiness(spell))) // (Life Tap, Readiness: the mixins)
             return true;
         // 2.4.3's Kill Command: "Give the command to kill, causing your pet to instantly attack for an additional
         // $34027s1 damage" (its tooltip): the pet casts 34027 at what it attacks, else the hunter's target.
@@ -922,7 +923,7 @@ final class ClassRules
             }
         static if (isWotlk)
         {
-            if (spell.effect[i] == SpellEffect.scriptEffect && scalingMount(spell))
+            if (wotlkDummyEffect(spell, i, target, value)) // (mounts, warrior, ...: dmangos.world.spells.wotlkclassrules)
                 return true;
             // 3.3.5a's Penance: "Launches a volley of holy light at the target, causing ... damage to an enemy, or
             // ... healing to an ally" (its tooltip): its rank's damage channel at an enemy, its heal channel else
@@ -1455,7 +1456,7 @@ final class ClassRules
 
     /**
      * The amounts of an aura of `spell` about to go on (`Aura` creation's class cases): Rip and Rupture take a share
-     * of the attack power for each combo point (at most four, and three); Mana Shield half the spell power.
+     * of the attack power for each combo point (at most four, and three); 3.3.5a's Anti-Magic Shell its cap.
      */
     package void auraValues(const(SpellInfo)* spell, ref int[3] values)
     {
@@ -1516,8 +1517,8 @@ final class ClassRules
             foreach (other; replacedBy(me.state.auras, aura))
                 me.auras.removeAura(other);
         convertRunesByAura(me, aura, apply); // 3.3.5a: Blood Tap's death rune
-        if (isWotlk && apply)
-            wotlkAuraApplied(aura); // (Kill Command: dmangos.world.spells.wotlkclassrules)
+        if (isWotlk)
+            wotlkAuraChanged(aura, apply); // (Kill Command, Vigilance: dmangos.world.spells.wotlkclassrules)
         // 2.4.3's Second Wind: "Whenever you are struck by a Stun or Immobilize effect you will generate ... rage and
         // ...% of your total health" (its tooltip): its rank's 29841 or 29842, at another's stun or root.
         static if (isTbc)
@@ -1691,8 +1692,8 @@ final class ClassRules
         foreach (aura; set.list)
         {
             // Blessing of Light: effect 0 for Holy Light's heal, 1 for Flash of Light's, as healing power ("up to"):
-            // the heal's share of it (Blizzard's coefficient).
-            if (ofFamily(aura.spell, SpellFamily.paladin, 0x10000000) && aura.has(AuraType.dummy))
+            // the heal's share of it (Blizzard's coefficient). (3.3.5a has none: its Sanctuary's flag is the same.)
+            if (!isWotlk && ofFamily(aura.spell, SpellFamily.paladin, 0x10000000) && aura.has(AuraType.dummy))
             {
                 // 19968 (19980..19982), 19993; 2.4.3's heal directly, Holy Light 0x80000000, Flash of Light 0x40000000
                 enum ulong holyLightHeal = isTbc ? 0x80000000 : 0x4000, flashOfLightHeal = isTbc ? 0x40000000 : 0x2000;
@@ -1938,7 +1939,7 @@ final class ClassRules
     /// The crit chance a class rule adds to `spell` against `target`: Shatter's against a frozen one.
     package float critBonus(const(SpellInfo)* spell, UnitRef target)
     {
-        return target && frozenForSpellCrit(target) ? frozenTargetCritBonus(spell) : 0;
+        return target && (frozenForSpellCrit(target) || fingersOfFrost(spell)) ? frozenTargetCritBonus(spell) : 0;
     }
 
     package float frozenTargetCritBonus(const(SpellInfo)* spell)
@@ -2319,7 +2320,7 @@ final class ClassRules
                 if (aura.caster == caster && ofFamily(aura.spell, SpellFamily.priest, vampiricTouchFamily)
                         && hit.spell !is null && hit.spell.casting.school == 5 && hit.damage)
                     casts ~= RemoteSpellBenefit(vampiricTouchMana, cast(int)(hit.damage * aura.amount[0] / 100));
-            if (!(aura.spell.casting.procFlags & taken))
+            if (!(aura.spell.casting.procFlags & taken) || (isWotlk && judgementDebuff(aura, victim, caster, casts)))
                 continue;
             if (aura.has(AuraType.procTriggerSpell))
             {
@@ -2339,6 +2340,8 @@ final class ClassRules
     package void applySpellBenefit(const ref imported!"dmangos.cluster.protocol".RemoteSpellBenefit benefit)
     {
         enum vampiricHeal = 15290;
+        if (isWotlk && judgementBenefit(benefit)) // (dmangos.world.spells.wotlkclassrules)
+            return;
         castCustom(benefit.spell, me.state.guid, benefit.spell == vampiricHeal || benefit.spell == vampiricTouchMana
             ? CustomValues.first(benefit.amount) : CustomValues.init);
     }
