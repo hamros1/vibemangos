@@ -527,6 +527,17 @@ struct MapDifficultyEntry
 
 enum mapDifficultyFormat = "nii" ~ "xxxxxxxxxxxxxxxxx" ~ "iix"; ///
 
+/// 3.3.5a's `DungeonEncounter.dbc`: an encounter of a map's difficulty, and its bit in a copy's encounters done.
+struct DungeonEncounterEntry
+{
+    uint id;
+    uint mapId;
+    uint difficulty;
+    uint bit;
+}
+
+enum dungeonEncounterFormat = "niixi" ~ "xxxxxxxxxxxxxxxxx" ~ "x"; ///
+
 /// 3.3.5a's `LFGDungeons.dbc`: what the Dungeon Finder offers (baaronz/decomp `LfgDungeonsRec`): a dungeon of a type (1
 /// a dungeon, 2 a raid, 4 a zone, 5 a heroic dungeon, 6 a random dungeon), its levels, map and difficulty (0 normal,
 /// 1 heroic), its flags (`lfgListed`, `lfgSeasonal`), its faction (-1 both, 0 Horde, 1 Alliance), expansion and
@@ -1287,6 +1298,8 @@ final class ClientData
         DbcStore!(CurrencyTypeEntry, currencyTypeFormat) currencyTypes; /// ditto
     @DbcFile(isWotlk ? "MapDifficulty" : "MapDifficulty (3.3.5a's only)", required: false)
         DbcStore!(MapDifficultyEntry, mapDifficultyFormat) mapDifficulties; /// ditto
+    @DbcFile(isWotlk ? "DungeonEncounter" : "DungeonEncounter (3.3.5a's only)", required: false)
+        DbcStore!(DungeonEncounterEntry, dungeonEncounterFormat) dungeonEncounters; /// ditto
     @DbcFile(isWotlk ? "LFGDungeons" : "LFGDungeons (3.3.5a's only)", required: false)
         DbcStore!(LfgDungeonEntry, lfgDungeonFormat) lfgDungeons; /// ditto
     @DbcFile(isWotlk ? "GlyphProperties" : "GlyphProperties (3.3.5a's only)", required: false)

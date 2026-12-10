@@ -25,7 +25,8 @@ import dmangos.world.vehicles.vehicle : dismissFromVehicle;
 import std.typecons : Flag, No, Yes;
 
 import dmangos.clientversion : isTbc, isWotlk;
-import dmangos.protocol.instance : raidInstanceMessage;
+import dmangos.protocol.instance : instanceLockWarning, instanceSaveCreated, raidInstanceMessage;
+import dmangos.protocol.packet : ClientByte;
 import dmangos.protocol.movement : teleportAck, teleportSeen;
 import dmangos.protocol.teleport : transferAbortedDifficulty;
 import dmangos.world.data.clientdata : MapType;
@@ -435,8 +436,15 @@ package(dmangos.world):
 
             battlegrounds.open(instance, battlegroundOfMap(mapId));
         }
+        lockAsked = 0;
         if (toInstance != uint.max && !me.allowsStaff("staff.game_master"))
-            dungeons.bindOnEntering(me.state.guid, mapId, instance);
+        {
+            // 3.3.5a: a copy others have won encounters in asks first (`handleInstanceLockResponse`).
+            if (dungeons.asksBeforeBinding(me.state.guid, mapId, instance))
+                lockAsked = instance;
+            else
+                dungeons.bindOnEntering(me.state.guid, mapId, instance);
+        }
         me.state.data.map = mapId;
         me.state.movement.position = destination;
         if (crossing !is null)
@@ -598,9 +606,18 @@ package(dmangos.world):
             cast(uint)(left > 0 ? left : 0)));
     }
 
-    /// In a raid copy: welcomed with the time to its reset as it arrives.
+    private uint lockAsked; /// 3.3.5a: the copy it was asked to be saved to (0: none), till ...
+    private long lockUntil; /// ... then (Unix time; 0 till it arrives), when it is
+
+    /// In a raid copy: welcomed with the time to its reset as it arrives (3.3.5a: asked first, if asked).
     private void raidArrived()
     {
+        enum uint lockSeconds = 60;
+        if (lockAsked && lockAsked == me.instanceId)
+        {
+            lockUntil = env.unixTime + lockSeconds;
+            me.deliver(instanceLockWarning(lockSeconds * 1000, dungeons.encountersDone(lockAsked), extending: false));
+        }
         const left = dungeons.instanceResetAt(me.instanceId) - env.unixTime;
         if (me.instanceId == 0 || dungeons.instanceResetAt(me.instanceId) == 0)
             return;
@@ -617,6 +634,10 @@ package(dmangos.world):
     {
         if (me.instanceId == 0 || teleporting != Teleport.none)
             return;
+        if (lockAsked && lockAsked != me.instanceId)
+            lockAsked = 0;
+        else if (lockAsked && lockUntil && env.unixTime >= lockUntil)
+            answerLock(accept: true); // (the time out: "You will be saved to this instance in ...")
         const at = dungeons.instanceResetAt(me.instanceId);
         if (at == 0)
             return;
@@ -731,6 +752,29 @@ package(dmangos.world):
         if (teleporting != Teleport.none)
             return false;
         return teleportTo(mapId, destination, null, toInstance);
+    }
+
+    /**
+     * 3.3.5a: the player answers the lock warning (`CMSG_INSTANCE_LOCK_RESPONSE`, `u8` accept): saved to the copy
+     * (`SMSG_INSTANCE_SAVE_CREATED`, which clears the client's lock timer: baaronz/decomp
+     * `Packet_SMSG_INSTANCE_SAVE_CREATED`), or out of it the way it came in.
+     */
+    static if (isWotlk)
+    @Handles(Opcode.CMSG_INSTANCE_LOCK_RESPONSE, WorldState.inWorld)
+    void handleInstanceLockResponse(const ClientByte answer)
+    {
+        if (lockAsked && lockAsked == me.instanceId && teleporting == Teleport.none)
+            answerLock(answer.value != 0);
+    }
+
+    private void answerLock(bool accept)
+    {
+        const copy = lockAsked;
+        lockAsked = 0;
+        if (!accept)
+            return cast(void) leaveInstance();
+        dungeons.bindOnEntering(me.state.guid, me.state.mapId, copy);
+        me.deliver(instanceSaveCreated());
     }
 
     /// Out of its instance, back to where it was before it went in, or else home (the Dungeon Finder's way out).

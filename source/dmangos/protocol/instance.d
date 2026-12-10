@@ -122,6 +122,28 @@ Packet raidGroupOnly(uint msLeft, uint error = 0)
     return Packet(Opcode.SMSG_RAID_GROUP_ONLY, w.data);
 }
 
+/**
+ * 3.3.5a `SMSG_INSTANCE_LOCK_WARNING_QUERY`: the player will be saved to the copy it came into, whose encounters
+ * `done` (a bit each, `DungeonEncounter.dbc`'s) were won by others, in `milliseconds` unless it leaves; `extending` a
+ * lock extension's (baaronz/decomp `Player_C.cpp`, its handler: `u32` time, `u32`, `u8`, to
+ * `CGGameUI::SetInstanceLockTime`).
+ */
+Packet instanceLockWarning(uint milliseconds, uint done, bool extending)
+{
+    ByteWriter w;
+    w.put(milliseconds);
+    w.put(done);
+    w.put(ubyte(extending));
+    return Packet(Opcode.SMSG_INSTANCE_LOCK_WARNING_QUERY, w.data);
+}
+
+unittest
+{
+    const p = instanceLockWarning(60_000, 0b101, extending: false);
+    assert(p.opcode == Opcode.SMSG_INSTANCE_LOCK_WARNING_QUERY);
+    assert(p.body_ == [0x60, 0xEA, 0, 0, 0b101, 0, 0, 0, 0]);
+}
+
 /// 2.4.3: the player is now saved to the instance it is in (`SMSG_INSTANCE_SAVE_CREATED` 0: the client's
 /// `INSTANCE_SAVED`, baaronz/decomp `Packet_SMSG_INSTANCE_SAVE_CREATED`; OregonCore sends it on a permanent bind).
 Packet instanceSaveCreated()

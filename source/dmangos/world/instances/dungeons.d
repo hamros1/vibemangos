@@ -797,6 +797,36 @@ final class Dungeons
         return false;
     }
 
+    /**
+     * 3.3.5a: the encounters done in copy `instance`, a bit each (`DungeonEncounter.dbc`'s): those credited by a
+     * creature's death whose creature died there.
+     */
+    uint encountersDone(uint instance)
+    {
+        uint mask;
+        static if (isWotlk)
+            if (const state = instance in instances)
+                if (const bosses = state.mapId in env.worldData.encounterCreatureById)
+                    foreach (ref row; env.clientData.dungeonEncounters.rows)
+                        if (row.mapId == state.mapId && row.bit < 32)
+                            if (const boss = row.id in *bosses)
+                                if (entryKilledInInstance(instance, *boss))
+                                    mask |= 1u << row.bit;
+        return mask;
+    }
+
+    /**
+     * 3.3.5a: whether `player`, come into copy `instance` of `mapId`, is asked before it is saved to it: a copy with a
+     * lockout (a raid's, a locked heroic dungeon's) with encounters done, to which it is not bound yet.
+     */
+    bool asksBeforeBinding(ulong player, uint mapId, uint instance)
+    {
+        const state = instance in instances;
+        if (!isWotlk || state is null || !state.resetAt || bindKey(mapId, state.difficulty) in playerBinds.get(player, null))
+            return false;
+        return encountersDone(instance) != 0;
+    }
+
     package(dmangos.world) bool entryKilledInInstance(uint instance, uint entry)
     {
         if (auto state = instance in instances)
