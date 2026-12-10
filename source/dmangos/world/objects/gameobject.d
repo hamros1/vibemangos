@@ -52,6 +52,7 @@ enum GameObjectType : uint
     fishingHole = 25,   /// a school of fish: a catch near it comes from it
     flagDrop = 26,      /// a battleground's flag on the ground
     barberChair = 32,   /// 3.3.5a's: sitting in it opens the barber shop; data0 its height, data1 its slots
+    destructibleBuilding = 33, /// 3.3.5a's: a siege's wall, tower or gate (`dmangos.world.objects.buildings`)
     guildBank = 34,     /// 2.4.3's guild vault
 }
 
@@ -492,6 +493,8 @@ final class GameObject : Replicable, Moving, PerViewer
     uint ritualSpell;            /// a summoning portal's: the spell that made it (`dmangos.world.objects.rituals`)
     ulong[] ritualUsers;         /// ... those who joined, the caster first
     ulong ritualTarget;          /// ... the player to summon
+    uint buildingHealth;         /// a destructible building's hits left (`dmangos.world.objects.buildings`)
+    ubyte buildingState;         /// ... its `BuildingState`
     /// Whether it is usable for `viewer`'s quests; null: for nobody.
     bool delegate(ulong viewer) activatesFor;
 
@@ -1038,7 +1041,9 @@ private:
         values.set!GAMEOBJECT_DISPLAYID(t.displayId);
         values.set!GAMEOBJECT_STATE(state);
         values.set!GAMEOBJECT_TYPE_ID(t.type);
-        values.set!GAMEOBJECT_ANIMPROGRESS(100u);
+        // a destructible building's health bar, whole (`dmangos.world.objects.buildings`)
+        buildingHealth = t.type == GameObjectType.destructibleBuilding ? t.data[0] + t.data[5] : 0;
+        values.set!GAMEOBJECT_ANIMPROGRESS(buildingHealth ? 255u : 100u);
     }
 }
 

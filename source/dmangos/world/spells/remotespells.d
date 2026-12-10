@@ -151,12 +151,12 @@ final class RemoteSpells
 
     package(dmangos.world) ImplicitTarget namedGameObjectRouting(const(SpellInfo)* spell, size_t effect)
     {
-        import dmangos.world.spells.scripttargets : namedGameObjectShape;
+        import dmangos.world.spells.scripttargets : buildingShape, namedGameObjectShape;
 
         const shape = namedGameObjectShape(*spell, effect);
         if (shape != ImplicitTarget.none && !scripting.spellScript(spell.id) && env.worldData.spellScriptObjects.get(spell.id, null).length)
             return shape;
-        return ImplicitTarget.none;
+        return buildingShape(*spell, effect); // a siege's: the buildings it reaches
     }
 
     package(dmangos.world) bool onlyNamedGameObjectEffects(const(SpellInfo)* spell)
@@ -198,13 +198,16 @@ final class RemoteSpells
     package(dmangos.world) ulong[] namedGameObjectTargets(Map map_, const(SpellInfo)* spell, size_t effect, ImplicitTarget shape,
         Position origin, out Position center, scope bool delegate(ulong) visible = null)
     {
-        import dmangos.world.spells.scripttargets : namedGameObjectsInArea, nearestNamedGameObject;
+        import dmangos.world.spells.scripttargets : buildingShape, buildingsInArea, namedGameObjectsInArea,
+            nearestNamedGameObject;
 
         float reach;
         if (!namedGameObjectGeometry(map_, spell, effect, shape, origin, center, reach))
             return null;
         const entries = env.worldData.spellScriptObjects.get(spell.id, null);
         const acrossNodes = context.cluster.sendGameObjectSpell !is null;
+        if (buildingShape(*spell, effect) != ImplicitTarget.none)
+            return buildingsInArea(map_, center, reach, env.clientData, acrossNodes, spell.casting.maxAffectedTargets);
         if (shape != ImplicitTarget.gameobjectScriptNearCaster)
             return namedGameObjectsInArea(map_, center, reach, effect, entries, acrossNodes, spell.casting.maxAffectedTargets,
                 visible);
@@ -274,8 +277,10 @@ final class RemoteSpells
     {
         import dmangos.protocol.gameobject : gameObjectAnimation;
         import dmangos.world.objects.gameobject : GameObjectAction;
-        import dmangos.world.spells.scripttargets : namedGameObjectAnimation, namedGameObjectEntry;
+        import dmangos.world.spells.scripttargets : buildingShape, namedGameObjectAnimation, namedGameObjectEntry;
 
+        if (buildingShape(*spell, effect) != ImplicitTarget.none)
+            return hitBuildingBySpell(map_, spell, effect, object, origin, casterGuid);
         if (!namedGameObjectEntry(env.worldData.spellScriptObjects.get(spell.id, null), effect, object.spawn.entry))
             return false;
         Position center;
@@ -445,6 +450,50 @@ final class RemoteSpells
             reply.reply = true;
             context.cluster.sendGameObjectSpell(peer, reply);
         }
+    }
+
+    /**
+     * A siege effect of `spell` at `object`, a building within its reach of `origin` (the client's measure, by the
+     * model's box): damage or repair by the effect's value, or the state its misc value names (whole at it); the
+     * blow told to the player behind it (`SMSG_DESTRUCTIBLE_BUILDING_DAMAGE`: its combat log), the new look shown,
+     * and the event a new state sets off run. False if it did not reach.
+     */
+    private bool hitBuildingBySpell(Map map_, const(SpellInfo)* spell, size_t effect, GameObject object, Position origin,
+        ulong casterGuid)
+    {
+        import std.algorithm.comparison : min;
+        import dmangos.protocol.gameobject : destructibleBuildingDamage;
+        import dmangos.world.objects.buildings : BuildingState, hitBuilding, setBuildingState, withinModel;
+        import dmangos.world.combat.unit : combatRelations;
+        import dmangos.world.spells.casting : effectValue, radius;
+
+        const reach = radius(*spell, effect, env.clientData);
+        const box = env.clientData.gameObjectDisplays.lookup(object.template_.displayId);
+        if (box !is null && !withinModel(*box, object.position, object.template_.size, origin, reach + 1))
+            return false;
+        bool changed;
+        uint event;
+        if (spell.effect[effect] == SpellEffect.gameObjectSetDestructionState)
+            event = setBuildingState(object, cast(BuildingState) min(spell.miscValue[effect], BuildingState.max),
+                env.clientData, setHealth: true);
+        else
+        {
+            const amount = effectValue(*spell, effect, 0, 0.5f);
+            if (amount <= 0)
+                return false;
+            const repair = spell.effect[effect] == SpellEffect.gameObjectRepair;
+            event = hitBuilding(object, repair ? amount : -amount, env.clientData, changed);
+            auto caster = map_.unit(casterGuid);
+            const player = caster.kind == UnitKind.none ? 0 : combatRelations(caster, env.clientData).controller;
+            auto who = player ? map_.unit(player) : UnitRef.init;
+            if (who.kind == UnitKind.player && who.replica is null && who.session !is null)
+                who.session.deliver(destructibleBuildingDamage(object.guid, casterGuid, player,
+                    repair ? -amount : amount, spell.id));
+        }
+        map_.flushGameObject(object);
+        if (event) // the battle's script, the event's database script
+            scripting.scriptedEvent(event, map_, casterGuid, object.guid);
+        return true;
     }
 
     package struct ReplicaSpellImpact

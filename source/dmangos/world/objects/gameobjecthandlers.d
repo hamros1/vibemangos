@@ -225,15 +225,9 @@ final class ObjectUse
         if (go.type != GameObjectType.fishingNode)
             if (const display = env.clientData.gameObjectDisplays.lookup(go.template_.displayId))
             {
-                import std.math : cos, sin;
+                import dmangos.world.objects.buildings : withinModel;
 
-                const reach = interactionDistance + more, scale = go.template_.size;
-                const dx = a.x - b.x, dy = a.y - b.y, o = b.orientation;
-                const local = [dx * cos(o) + dy * sin(o), -dx * sin(o) + dy * cos(o), a.z - b.z];
-                foreach (k; 0 .. 3)
-                    if (local[k] < display.boxMin[k] * scale - reach || local[k] > display.boxMax[k] * scale + reach)
-                        return false;
-                return true;
+                return withinModel(*display, b, go.template_.size, a, interactionDistance + more);
             }
         // A fishing bobber may be used from a hundred yards (the client's `MAX_OBJ_INTEREST_RADIUS`).
         const base = go.type == GameObjectType.fishingNode ? 100.0f : interactionDistance;

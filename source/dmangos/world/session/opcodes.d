@@ -37,6 +37,7 @@ bool retiredOpcode(uint opcode, bool fromClient = false) pure nothrow @nogc @saf
 enum Opcode : uint
 {
     CMSG_WORLD_TELEPORT = 0x008,
+    SMSG_DESTRUCTIBLE_BUILDING_DAMAGE = 0x032, /// 3.3.5a's: a building hit (the combat log)
     CMSG_CHAR_CREATE = 0x036,
     CMSG_CHAR_ENUM = 0x037,
     CMSG_CHAR_DELETE = 0x038,

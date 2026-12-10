@@ -384,6 +384,16 @@ struct VehicleSeatEntry
 
 enum vehicleSeatFormat = "nixfff" ~ "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" ~ "i" ~ "xxxxxxxxxxxx"; ///
 
+/// 3.3.5a's `DestructibleModelData.dbc`: the models a destructible building shows damaged, destroyed and being
+/// rebuilt (0: its own); its intact one is its template's.
+struct DestructibleModelEntry
+{
+    uint id;
+    uint damagedDisplay, destroyedDisplay, rebuildingDisplay;
+}
+
+enum destructibleModelFormat = "nxxixxxixxxixxxxxxx"; ///
+
 /// 3.3.5a's `WorldMapOverlay.dbc`: a piece of the world map, and the areas whose exploring shows it (0: none).
 struct WorldMapOverlayEntry
 {
@@ -1257,6 +1267,8 @@ final class ClientData
         DbcStore!(VehicleEntry, vehicleFormat) vehicles; /// ditto
     @DbcFile(isWotlk ? "VehicleSeat" : "VehicleSeat (3.3.5a's only)", required: false)
         DbcStore!(VehicleSeatEntry, vehicleSeatFormat) vehicleSeats; /// ditto
+    @DbcFile(isWotlk ? "DestructibleModelData" : "DestructibleModelData (3.3.5a's only)", required: false)
+        DbcStore!(DestructibleModelEntry, destructibleModelFormat) destructibleModels; /// ditto
     @DbcFile(isWotlk ? "ScalingStatDistribution" : "ScalingStatDistribution (3.3.5a's only)", required: false)
         DbcStore!(ScalingStatDistributionEntry, scalingStatDistributionFormat) scalingStatDistributions; /// ditto
     @DbcFile(isWotlk ? "ScalingStatValues" : "ScalingStatValues (3.3.5a's only)", required: false)

@@ -23,8 +23,13 @@
  *
  * Its state is part of world PvP's (`dmangos.world.events.worldpvp`): one truth in a cluster, moved by its service,
  * told to every node. This module is its rules; the nodes' part (the packets, the teleports) is the follower's.
- * Not yet: the keep's walls and towers, the workshops and their vehicles, the Titan Relic (so the attackers cannot
- * yet win), ranks and Tenacity.
+ *
+ * $(B The keep.) Its walls, gates and four towers are the defenders', the three towers to the south the attackers'
+ * (`wintergraspBuildings`): destructible buildings (`dmangos.world.objects.buildings`), whole again when a battle
+ * begins. Each shows on the map by a world state (AreaPOI.dbc: nine icons each, a side's intact, damaged and
+ * destroyed, the value 1 to 9). Should the defenders bring down all three southern towers, ten minutes come off the
+ * battle; once the vault's gate is down the attackers may take the Titan Relic inside, and the keep with it.
+ * Not yet: the workshops and their vehicles, ranks and Tenacity.
  */
 module dmangos.world.events.wintergrasp;
 
@@ -67,6 +72,46 @@ immutable float[4] defendersEnter = [5345, 2842, 410, 3.14f];
 immutable float[4][2] attackersEnter = [[5101.284f, 2186.564f, 373.549f, 3.812f], // the Alliance's
     [5025.857f, 3674.629f, 362.737f, 4.135f]];                                     // the Horde's
 
+/// What a building of the keep is.
+enum BuildingKind : ubyte
+{
+    wall,
+    keepTower,
+    southTower, /// the attackers'
+    gate,       /// the keep's
+    vaultGate,  /// the last, before the Titan Relic
+}
+
+/// A building of Wintergrasp: its game object entry, its world state (AreaPOI.dbc), what it is.
+struct WintergraspBuilding
+{
+    uint entry, worldState;
+    BuildingKind kind;
+}
+
+/// The keep's buildings and the southern towers (3.3.5a AreaPOI.dbc: their world states and places; the entries are
+/// TrinityCore 3.3.5's `WGGameObjectBuilding`, checked against the client's game object names).
+immutable WintergraspBuilding[] wintergraspBuildings = [
+    {190219, 3749, BuildingKind.wall}, {190220, 3750, BuildingKind.wall}, {191795, 3764, BuildingKind.wall},
+    {191796, 3772, BuildingKind.wall}, {191799, 3762, BuildingKind.wall}, {191800, 3766, BuildingKind.wall},
+    {191801, 3770, BuildingKind.wall}, {191802, 3751, BuildingKind.wall}, {191803, 3752, BuildingKind.wall},
+    {191804, 3767, BuildingKind.wall}, {191806, 3769, BuildingKind.wall}, {191807, 3759, BuildingKind.wall},
+    {191808, 3760, BuildingKind.wall}, {191809, 3761, BuildingKind.wall}, {190369, 3753, BuildingKind.wall},
+    {190370, 3758, BuildingKind.wall}, {190371, 3754, BuildingKind.wall}, {190372, 3757, BuildingKind.wall},
+    {190374, 3755, BuildingKind.wall}, {190376, 3756, BuildingKind.wall}, {191797, 3765, BuildingKind.wall},
+    {191798, 3771, BuildingKind.wall}, {191805, 3768, BuildingKind.wall},
+    {190221, 3711, BuildingKind.keepTower}, {190373, 3713, BuildingKind.keepTower},
+    {190377, 3714, BuildingKind.keepTower}, {190378, 3712, BuildingKind.keepTower},
+    {190356, 3704, BuildingKind.southTower}, {190357, 3705, BuildingKind.southTower},
+    {190358, 3706, BuildingKind.southTower},
+    {190375, 3763, BuildingKind.gate}, {191810, 3773, BuildingKind.vaultGate},
+];
+
+/// The Titan Relic: the attackers' to take once the vault's gate is down.
+enum uint titanRelic = 192829;
+/// What the three southern towers down take off the battle (seconds).
+enum long southTowersTime = 10 * 60;
+
 /// How a queue request went.
 enum Queued : ubyte
 {
@@ -84,12 +129,55 @@ struct WintergraspState
     long until;          /// when the battle ends (battling), else when the next begins (Unix time; 0: not yet set)
     uint battle;         /// the battle to come or under way, counted (what an invitation is for)
     ulong[][2] queued;   /// by side: queued for it (once it begins: in it, or asked in)
+    ubyte[] buildings;   /// by `wintergraspBuildings`: each one's `BuildingState` (none yet: all whole)
 
     /// A copy of its own (its queues too).
     WintergraspState dup() const pure nothrow @safe
     {
-        WintergraspState copy = {defender, battling, queueing, until, battle, [queued[0].dup, queued[1].dup]};
+        WintergraspState copy = {defender, battling, queueing, until, battle, [queued[0].dup, queued[1].dup],
+            buildings.dup};
         return copy;
+    }
+
+    /// Building `index`'s state (`BuildingState`).
+    ubyte building(size_t index) const pure nothrow @nogc @safe
+    {
+        return index < buildings.length ? buildings[index] : 0;
+    }
+
+    /**
+     * Building `index` is now in `state` (in battle; its node saw it): whether that changed anything. The third
+     * southern tower down takes ten minutes off the battle (not past `now`).
+     */
+    bool buildingChanged(size_t index, ubyte state, long now) pure nothrow @safe
+    {
+        import dmangos.world.objects.buildings : BuildingState;
+
+        if (!battling || index >= wintergraspBuildings.length || state > BuildingState.max || building(index) == state)
+            return false;
+        if (buildings.length < wintergraspBuildings.length)
+            buildings.length = wintergraspBuildings.length;
+        buildings[index] = state;
+        if (wintergraspBuildings[index].kind == BuildingKind.southTower && state == BuildingState.destroyed)
+        {
+            size_t down;
+            foreach (i, b; wintergraspBuildings)
+                down += b.kind == BuildingKind.southTower && building(i) == BuildingState.destroyed;
+            if (down == 3)
+                until = until - southTowersTime > now ? until - southTowersTime : now;
+        }
+        return true;
+    }
+
+    /// Whether the attackers may take the relic: in battle, the vault's gate down.
+    bool relicOpen() const pure nothrow @nogc @safe
+    {
+        import dmangos.world.objects.buildings : BuildingState;
+
+        foreach (i, b; wintergraspBuildings)
+            if (b.kind == BuildingKind.vaultGate)
+                return battling && building(i) == BuildingState.destroyed;
+        return false;
     }
 
     /// The clock at `now` (Unix time): the queue opens, a battle begins, or one ends held by its defenders; whether
@@ -112,6 +200,7 @@ struct WintergraspState
         {
             battling = queueing = true;
             until = now + battleSeconds;
+            buildings = null; // all whole again
         }
         return true;
     }
@@ -124,6 +213,7 @@ struct WintergraspState
         until = now + peaceSeconds;
         ++battle;
         queued = [null, null];
+        buildings = null; // and rebuilt for the next
     }
 
     /// `guid` of `team` asks to queue.
@@ -175,7 +265,23 @@ struct WintergraspState
             [S.hordeVehicles, 0], [S.hordeVehicleCap, 0], [S.allianceVehicles, 0], [S.allianceVehicleCap, 0],
             [S.peaceShown, !battling && until], [S.nextBattle, battling ? 0 : time],
             [S.hordeHolds, !battling && until && defender == PvpTeam.horde],
-            [S.allianceHolds, !battling && until && defender == PvpTeam.alliance]];
+            [S.allianceHolds, !battling && until && defender == PvpTeam.alliance]] ~ buildingStates();
+    }
+
+    /// The buildings' world states: the side whose it is (the keep the defenders', the southern towers the
+    /// attackers'), and how it stands (AreaPOI.dbc's nine icons: the Horde's 4 to 6, the Alliance's 7 to 9).
+    uint[2][] buildingStates() const pure nothrow @safe
+    {
+        import dmangos.world.objects.buildings : BuildingState;
+
+        uint[2][] states;
+        foreach (i, b; wintergraspBuildings)
+        {
+            const side = b.kind == BuildingKind.southTower ? cast(PvpTeam)(1 - defender) : defender;
+            const state = building(i) == BuildingState.rebuilding ? BuildingState.intact : building(i);
+            states ~= [b.worldState, (side == PvpTeam.horde ? 4 : 7) + state];
+        }
+        return states;
     }
 
     /// World state `id`'s value, if it is one of these (anywhere in Northrend: conditions read who holds it).
@@ -214,4 +320,34 @@ unittest
     assert(s.queued[PvpTeam.alliance].length == 0);
     s.finish(PvpTeam.horde, 5000);
     assert(s.worldState(WintergraspWorldState.hordeHolds, value) && value == 1 && s.until == 5000 + peaceSeconds);
+}
+
+unittest
+{
+    import dmangos.world.objects.buildings : BuildingState;
+
+    WintergraspState s;
+    s.defender = PvpTeam.alliance;
+    s.advance(0);
+    s.advance(peaceSeconds);
+    assert(s.battling && !s.relicOpen);
+    uint value;
+    assert(s.worldState(3749, value) && value == 7, "a wall: the Alliance's, intact");
+    assert(s.worldState(3704, value) && value == 4, "a southern tower: the Horde's");
+    assert(!s.buildingChanged(0, BuildingState.intact, peaceSeconds), "no change");
+    assert(s.buildingChanged(0, BuildingState.damaged, peaceSeconds) && s.worldState(3749, value) && value == 8);
+    // The southern towers: the third down takes ten minutes off.
+    const ends = s.until;
+    foreach (i, b; wintergraspBuildings)
+        if (b.kind == BuildingKind.southTower)
+            s.buildingChanged(i, BuildingState.destroyed, peaceSeconds + 60);
+    assert(s.until == ends - southTowersTime && s.worldState(3705, value) && value == 6);
+    foreach (i, b; wintergraspBuildings)
+        if (b.kind == BuildingKind.vaultGate)
+            s.buildingChanged(i, BuildingState.destroyed, peaceSeconds + 60);
+    assert(s.relicOpen);
+    s.finish(PvpTeam.horde, peaceSeconds + 120);
+    assert(!s.relicOpen && s.building(0) == BuildingState.intact);
+    assert(!s.buildingChanged(0, BuildingState.destroyed, peaceSeconds + 130), "not between battles");
+    assert(s.worldState(3749, value) && value == 4 && s.worldState(3704, value) == true && value == 7);
 }

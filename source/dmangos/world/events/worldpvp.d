@@ -1044,7 +1044,21 @@ struct WintergraspLeave
     ulong player;
 }
 
-/// Wintergrasp's state as its `world_state` row keeps it: "1 " and its bytes in Base64.
+/// ditto: building `index` of the keep (`wintergraspBuildings`) is now in `state` on the node that has it.
+struct WintergraspBuildingReport
+{
+    uint index;
+    ubyte state;
+}
+
+/// ditto: a player of `team` takes the Titan Relic.
+struct WintergraspRelicTaken
+{
+    ulong player;
+    PvpTeam team;
+}
+
+/// Wintergrasp's state as its `world_state` row keeps it: "2 " and its bytes in Base64 ("1 ", before its buildings: anew).
 string savedWintergrasp(const ref WintergraspState state)
 {
     import std.base64 : Base64;
@@ -1052,7 +1066,7 @@ string savedWintergrasp(const ref WintergraspState state)
 
     ubyte[] bytes;
     encode(bytes, state);
-    return "1 " ~ Base64.encode(bytes).idup;
+    return "2 " ~ Base64.encode(bytes).idup;
 }
 
 /// ditto, read back; unchanged if the row is empty or not one of these.
@@ -1061,7 +1075,7 @@ void restoreWintergrasp(string saved, ref WintergraspState state)
     import std.base64 : Base64;
     import dmangos.plaindata : decode;
 
-    if (saved.length < 3 || saved[0 .. 2] != "1 ")
+    if (saved.length < 3 || saved[0 .. 2] != "2 ")
         return;
     try
     {
@@ -1104,12 +1118,33 @@ unittest
     restoreWintergrasp(kept, back);
     assert(back == host.state.wintergrasp);
     restoreWintergrasp("not ours", back);
-    restoreWintergrasp("1 !!!", back);
+    restoreWintergrasp("2 !!!", back);
     assert(back == host.state.wintergrasp);
     const leaving = WintergraspLeave(5);
     host.wintergraspLeave(leaving);
     assert(host.state.wintergrasp.queued[PvpTeam.horde].length == 0 && kept.length);
-    assert(host.state.worldStates(zoneWintergrasp, -1).length == (isWotlk ? 10 : 0));
+    assert(host.state.worldStates(zoneWintergrasp, -1).length == (isWotlk ? 10 + wintergraspBuildings.length : 0));
+
+    // In battle: a building's state reported moves its world state; the relic is the attackers' once the vault's
+    // gate is down, and only one queued on their side may take it.
+    import dmangos.world.objects.buildings : BuildingState;
+
+    host.clock = () => now;
+    host.state.wintergrasp.defender = PvpTeam.alliance;
+    now += queueLead;
+    host.state.wintergrasp.advance(now);
+    assert(host.state.wintergrasp.battling);
+    host.wintergraspQueue(request);
+    const relic = WintergraspRelicTaken(5, PvpTeam.horde), stranger = WintergraspRelicTaken(6, PvpTeam.horde);
+    host.wintergraspRelic(relic);
+    assert(host.state.wintergrasp.battling, "the vault's gate stands");
+    const vault = WintergraspBuildingReport(cast(uint) wintergraspBuildings.length - 1, BuildingState.destroyed);
+    host.wintergraspBuilding(vault);
+    assert(host.state.wintergrasp.relicOpen && told[$ - 1].wintergrasp.relicOpen);
+    host.wintergraspRelic(stranger);
+    assert(host.state.wintergrasp.battling, "not queued");
+    host.wintergraspRelic(relic);
+    assert(!host.state.wintergrasp.battling && host.state.wintergrasp.defender == PvpTeam.horde);
 }
 
 struct WorldPvpQuery
@@ -1199,6 +1234,26 @@ struct WorldPvpHost
     {
         if (state.wintergrasp.leave(l.player))
             wintergraspChanged();
+    }
+
+    /// ditto: a building of its keep changed (its node saw it): the map shows it; the southern towers may shorten
+    /// the battle.
+    @Call void wintergraspBuilding(const ref WintergraspBuildingReport r)
+    {
+        if (clock !is null && state.wintergrasp.buildingChanged(r.index, r.state, clock()))
+            wintergraspChanged();
+    }
+
+    /// ditto: the Titan Relic taken: the attackers win the keep, if its vault's gate is down.
+    @Call void wintergraspRelic(const ref WintergraspRelicTaken t)
+    {
+        auto wintergrasp = &state.wintergrasp;
+        PvpTeam side;
+        if (clock is null || t.team > PvpTeam.max || t.team == wintergrasp.defender || !wintergrasp.relicOpen
+            || !wintergrasp.isQueued(t.player, side) || side != t.team)
+            return;
+        wintergrasp.finish(t.team, clock());
+        wintergraspChanged();
     }
 
     /// Once a second the sliders move by the players counted; and the state again, now and then.
@@ -1508,6 +1563,74 @@ final class WorldPvpFollower
             ejectAt = null;
             askedToQueue = null;
         }
+        if (began || ended)
+            rebuildWintergrasp();
+    }
+
+    // The keep's buildings' spawns here (by `wintergraspBuildings`), and the state each was last seen in.
+    private ulong[] buildingGuids;
+    private ubyte[] buildingSeen;
+
+    /// The keep's buildings this node has, found once: index and object.
+    private auto wintergraspBuildingsHere()
+    {
+        import dmangos.world.objects : HighGuid, makeGuid;
+        import dmangos.world.objects.gameobject : GameObject;
+
+        if (buildingGuids is null)
+        {
+            buildingGuids = new ulong[wintergraspBuildings.length];
+            buildingSeen = new ubyte[wintergraspBuildings.length];
+            foreach (ref spawn; env.worldData.gameObjectSpawns)
+                foreach (i, b; wintergraspBuildings)
+                    if (spawn.entry == b.entry && spawn.map == mapNorthrend)
+                        buildingGuids[i] = makeGuid(HighGuid.gameObject, spawn.entry, spawn.guid);
+        }
+        GameObject[] here = new GameObject[wintergraspBuildings.length];
+        if (auto map = context.existingMap(mapNorthrend, 0))
+            foreach (i, guid; buildingGuids)
+                if (guid)
+                    here[i] = map.gameObjectAt(guid);
+        return here;
+    }
+
+    /// A battle begins or ends: the keep's buildings here whole again.
+    private void rebuildWintergrasp()
+    {
+        import dmangos.world.objects.buildings : BuildingState, setBuildingState;
+
+        auto map = context.existingMap(mapNorthrend, 0);
+        foreach (i, building; wintergraspBuildingsHere())
+            if (building !is null)
+            {
+                setBuildingState(building, BuildingState.intact, env.clientData, setHealth: true);
+                buildingSeen[i] = BuildingState.intact;
+                map.flushGameObject(building);
+            }
+    }
+
+    /// Each second in battle: a building here damaged or brought down since is told to the service.
+    private void watchWintergraspBuildings()
+    {
+        if (!state.wintergrasp.battling)
+            return;
+        foreach (i, building; wintergraspBuildingsHere())
+            if (building !is null && building.buildingState != buildingSeen[i])
+            {
+                buildingSeen[i] = building.buildingState;
+                context.services.call!(WorldPvpHost.wintergraspBuilding)(
+                    WintergraspBuildingReport(cast(uint) i, building.buildingState));
+            }
+    }
+
+    /// A player takes the Titan Relic (its use): told to the service, which decides.
+    package(dmangos.world) void takeTitanRelic(Character player)
+    {
+        PvpTeam side;
+        if (!state.wintergrasp.relicOpen || !state.wintergrasp.isQueued(player.state.guid, side)
+            || side == state.wintergrasp.defender)
+            return;
+        context.services.call!(WorldPvpHost.wintergraspRelic)(WintergraspRelicTaken(player.state.guid, side));
     }
 
     /// Each second for each player (`ZonePvp.check`), and on news: in Wintergrasp's zone while its queue is open, one
@@ -1685,6 +1808,8 @@ final class WorldPvpFollower
             return;
         sinceCounted = Duration.zero;
         dressFlightMaster();
+        static if (isWotlk)
+            watchWintergraspBuildings();
         uint[towerCount * 2] counts;
         foreach (session; players)
             if (session.zonePvp.counted)
@@ -2140,6 +2265,12 @@ final class ZonePvp
     package(dmangos.world) bool objectUsed(imported!"dmangos.world.objects.gameobject".GameObject go)
     {
         const entry = go.spawn.entry;
+        static if (isWotlk)
+            if (entry == titanRelic)
+            {
+                worldPvp.takeTitanRelic(me);
+                return true;
+            }
         if (entry == silithystGeyser || entry == silithystMound)
         {
             if (me.state.zone != zoneSilithus || me.state.auras.find(spellSilithyst) !is null)

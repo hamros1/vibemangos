@@ -67,12 +67,62 @@ package ImplicitTarget namedGameObjectShape(const ref SpellInfo spell, size_t ef
     return ImplicitTarget.none;
 }
 
+/**
+ * The shape of 3.3.5a's siege effects (`SPELL_EFFECT_WMO_DAMAGE`, `_WMO_REPAIR`, `_WMO_CHANGE`): the destructible
+ * buildings around the caster or the spot it chose (3.3.5a Spell.dbc: an area of game objects, 51 or 52, in one of
+ * the effect's targets); none for another effect.
+ */
+package ImplicitTarget buildingShape(const ref SpellInfo spell, size_t effect) pure nothrow @nogc @safe
+{
+    import std.algorithm.comparison : among;
+
+    if (effect >= spell.effect.length || !spell.effect[effect].among(SpellEffect.gameObjectDamage,
+        SpellEffect.gameObjectRepair, SpellEffect.gameObjectSetDestructionState))
+        return ImplicitTarget.none;
+    foreach (target; [spell.casting.implicitTargetB[effect], spell.implicitTargetA[effect]])
+        if (target.among(ImplicitTarget.enumGameobjectsScriptAoeAtSrcLoc, ImplicitTarget.enumGameobjectsScriptAoeAtDestLoc))
+            return target;
+    return ImplicitTarget.none;
+}
+
 package bool namedGameObjectEntry(const(SpellScriptObject)[] entries, size_t effect, uint entry)
 {
     foreach (ref row; entries)
         if (row.entry == entry && !(row.inverseEffectMask & (1U << effect)))
             return true;
     return false;
+}
+
+/// The destructible buildings within `reach` of `center` (measured by their models' boxes, `withinModel`), nearest
+/// first, at most `maxTargets` (0: all); those of another node's region too if `acrossNodes`.
+package ulong[] buildingsInArea(Map map, Position center, float reach, const ClientData client, bool acrossNodes,
+    uint maxTargets)
+{
+    import std.algorithm.sorting : sort;
+    import std.math : isFinite;
+    import dmangos.world.cluster.replication : Replica;
+    import dmangos.world.objects.buildings : buildingReaches;
+
+    enum float largest = 60; // the half-width of the largest building's box (a keep's tower: 42 yards)
+    MapObject[] found;
+    if (!isFinite(reach) || reach <= 0 || client is null)
+        return null;
+    foreach (object; map.objectsNear(center, reach + largest))
+    {
+        if ((acrossNodes || (cast(Replica) object) is null)
+            && buildingReaches(object.fields, object.position, client, center, reach))
+            found ~= object;
+    }
+    found.sort!((a, b) {
+        const left = distanceSquared(center, a.position), right = distanceSquared(center, b.position);
+        return left < right || (left == right && a.guid < b.guid);
+    });
+    if (maxTargets && found.length > maxTargets)
+        found = found[0 .. maxTargets];
+    ulong[] targets;
+    foreach (object; found)
+        targets ~= object.guid;
+    return targets;
 }
 
 package(dmangos.world) MapObject nearestNamedGameObject(Map map, Position center, float reach, size_t effect,

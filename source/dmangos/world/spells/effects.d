@@ -84,8 +84,7 @@ private enum SpellEffect[] notDoneByAny = [SpellEffect.portalTeleport, SpellEffe
     SpellEffect.discoverTaxi, SpellEffect.titanGrip,
     SpellEffect.allowRenamePet, SpellEffect.forceCast2,
     SpellEffect.n163, SpellEffect.removeAura, SpellEffect.jump, SpellEffect.jumpDest,
-    SpellEffect.untrainTalents, SpellEffect.gameObjectDamage, SpellEffect.gameObjectRepair,
-    SpellEffect.gameObjectSetDestructionState, SpellEffect.forceDeselect, SpellEffect.castButton];
+    SpellEffect.untrainTalents, SpellEffect.forceDeselect, SpellEffect.castButton];
 
 /**
  * The hit roll of `caster`'s `spell` at `target` (`rollSpellHit`): only an enemy is rolled against, a friend (a heal,
@@ -590,7 +589,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
             schoolDamageHow(p, spell, i, target, bounce));
         break;
     }
-    case SpellEffect.activateObject:
+    case SpellEffect.activateObject, SpellEffect.gameObjectDamage, SpellEffect.gameObjectRepair, SpellEffect.gameObjectSetDestructionState:
         if (context !is null && map !is null)
             context.remoteSpells.activateNamedGameObject(caster.unit, spell, i, target, c.gameObjectOrigin, c.triggered);
         break;
