@@ -527,6 +527,49 @@ mixin template TbcClassRules()
         return true;
     }
 
+    /**
+     * Corpse Explosion (3.3.5a's talent, its five ranks): "Cause a corpse to explode for $s1 Shadow damage to all
+     * enemies within $50444A1 yards. Will use a nearby corpse if the target is not a corpse. Does not affect mechanical
+     * or elemental corpses": the target's, or the nearest within its second effect's radius; the explosion (50444) at
+     * it for its first amount, and the corpse gone.
+     */
+    private bool corpseExplosion(const(SpellInfo)* spell, size_t i, UnitRef target, int value)
+    {
+        import dmangos.world.creatures.creature : Creature;
+        import dmangos.world.spells.casting : radius, SpellTargets, TargetFlags;
+
+        enum uint explosion = 50_444, mechanical = 9, elemental = 4;
+        if (i != 0)
+            return true;
+        bool usable(Creature c)
+        {
+            const type = me.map.unitOf(c).fighter.creatureType;
+            return !c.alive && c.ai !is null && type != mechanical && type != elemental;
+        }
+
+        Creature corpse = target && target.kind == UnitKind.creature && usable(target.creature) ? target.creature : null;
+        if (corpse is null)
+        {
+            const center = target ? target.position : me.state.position;
+            float best = float.infinity;
+            foreach (c; me.map.creaturesNear(center, radius(*spell, 1, env.clientData)))
+                if (usable(c) && c.position.distanceSq(center) < best)
+                {
+                    corpse = c;
+                    best = c.position.distanceSq(center);
+                }
+        }
+        const blast = env.worldData.spells.spell(explosion);
+        if (corpse is null || blast is null)
+            return true;
+        SpellTargets targets;
+        targets.mask = TargetFlags.destLocation;
+        targets.dest = [corpse.position.x, corpse.position.y, corpse.position.z];
+        castCustom(blast, targets, CustomValues([value, 0, 0], 0b1));
+        corpse.ai.despawnFor(0);
+        return true;
+    }
+
     // Death Pact (3.3.5a): the free functions below.
 
     /// Death Pact's heal, its third effect's amount a percent of the Death Knight's maximum health; any other the same.

@@ -999,6 +999,8 @@ final class ClassRules
             castCustom(hungeringColdIce, me.state.guid);
             return true;
         }
+        if (spell.id == 49_158 || (spell.id >= 51_325 && spell.id <= 51_328)) // Corpse Explosion's ranks
+            return corpseExplosion(spell, i, target, value);
         if (!target || spell.effect[i] != SpellEffect.dummy)
             return false;
         enum ulong pestilenceFlag = 0x1_0000_0000_0000;
