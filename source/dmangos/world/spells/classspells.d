@@ -1396,7 +1396,7 @@ final class ClassRules
         import dmangos.world.spells.modifiers : affects, SpellModOp;
 
         static immutable uint[] slowTalents = [11175, 18310, 18288]; // (their first ranks)
-        value = deathPactHeal(spell, i, value);
+        value = armyOfTheDeadGuard(spell, i, deathPactHeal(spell, i, value));
         if (spell.casting.spellFamilyName != SpellFamily.mage && spell.casting.spellFamilyName != SpellFamily.warlock)
             return value;
         const slow = spell.casting.applyAuraName[i] == AuraType.modDecreaseSpeed;

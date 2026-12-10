@@ -570,6 +570,20 @@ mixin template TbcClassRules()
         return true;
     }
 
+    /**
+     * Army of the Dead's guard (3.3.5a): "While channelling Army of the Dead, the Death Knight takes less damage equal
+     * to its Dodge plus Parry chance" (its tooltip): its second effect's damage taken, -50 in its data, the Death
+     * Knight's own dodge and parry; any other effect the same.
+     */
+    private int armyOfTheDeadGuard(const(SpellInfo)* spell, size_t i, int value)
+    {
+        enum uint armyOfTheDead = 42_650;
+        if (!isWotlk || spell.id != armyOfTheDead || i != 1 || spell.casting.applyAuraName[1] != AuraType.modDamagePercentTaken)
+            return value;
+        const own = me.unit.fighter; // (its own chances, as its character sheet shows them)
+        return -cast(int)(own.dodge + own.parry);
+    }
+
     // Death Pact (3.3.5a): the free functions below.
 
     /// Death Pact's heal, its third effect's amount a percent of the Death Knight's maximum health; any other the same.
