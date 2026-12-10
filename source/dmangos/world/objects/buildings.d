@@ -32,6 +32,20 @@ enum BuildingState : ubyte
 /// The client's game object flags for a damaged and a destroyed building.
 enum uint goFlagDamaged = 0x200, goFlagDestroyed = 0x400;
 
+/// `GO_FLAG_NOT_SELECTABLE`: the client will not let it be clicked.
+enum uint goFlagNotSelectable = 0x10;
+
+/// `object` may be clicked (its flag cleared), or not. Whether that changed it.
+bool setSelectable(GameObject object, bool selectable)
+{
+    const flags = object.values.get!GAMEOBJECT_FLAGS;
+    const want = selectable ? flags & ~goFlagNotSelectable : flags | goFlagNotSelectable;
+    if (want == flags)
+        return false;
+    object.values.set!GAMEOBJECT_FLAGS(want);
+    return true;
+}
+
 /// What a building's template says (its data).
 struct BuildingRules
 {

@@ -180,6 +180,9 @@ immutable uint[4] workshopAreas = [4612, 4611, 4538, 4539];
 enum uint spellTenacity = 58549, maxTenacity = 20;
 /// ditto: a siege vehicle's (59911), its side's stacks.
 enum uint spellVehicleTenacity = 59911;
+/// A siege vehicle's side, shown (3.3.5a Spell.dbc "Alliance Flag" 14268, "Horde Flag" 14267; TrinityCore 3.3.5 puts
+/// them on its vehicles as they are built), by PvpTeam.
+immutable uint[2] vehicleFlags = [14_268, 14_267];
 immutable uint[3] tenacityHonor = [58555, 58556, 58557];
 /// Tower Control ("additional damage for each tower controlled", 3 stacks): the attackers' a stack for each southern
 /// tower standing, the defenders' one for each brought down.

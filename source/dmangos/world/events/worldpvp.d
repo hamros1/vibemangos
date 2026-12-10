@@ -1455,6 +1455,7 @@ final class WorldPvpFollower
 
     // The keep's buildings' spawns here (by `wintergraspBuildings`), and the state each was last seen in.
     private ulong[] buildingGuids;
+    private ulong relicGuid; // ... and the Titan Relic's
     private ubyte[] buildingSeen;
 
     /// The keep's buildings this node has, found once: index and object.
@@ -1471,6 +1472,8 @@ final class WorldPvpFollower
                 foreach (i, b; wintergraspBuildings)
                     if (spawn.entry == b.entry && spawn.map == mapNorthrend)
                         buildingGuids[i] = makeGuid(HighGuid.gameObject, spawn.entry, spawn.guid);
+                    else if (spawn.entry == titanRelic && spawn.map == mapNorthrend)
+                        relicGuid = makeGuid(HighGuid.gameObject, spawn.entry, spawn.guid);
         }
         GameObject[] here = new GameObject[wintergraspBuildings.length];
         if (auto map = context.existingMap(mapNorthrend, 0))
@@ -1478,6 +1481,18 @@ final class WorldPvpFollower
                 if (guid)
                     here[i] = map.gameObjectAt(guid);
         return here;
+    }
+
+    /// The Titan Relic here may be clicked only in battle with the vault's gate down (`wintergraspBuildingsHere`).
+    private void dressTitanRelic()
+    {
+        import dmangos.world.objects.buildings : setSelectable;
+
+        wintergraspBuildingsHere();
+        auto map = context.existingMap(mapNorthrend, 0);
+        auto relic = map is null || relicGuid == 0 ? null : map.gameObjectAt(relicGuid);
+        if (relic !is null && setSelectable(relic, state.wintergrasp.battling && state.wintergrasp.relicOpen))
+            map.flushGameObject(relic);
     }
 
     /// A battle begins or ends: the keep's buildings here whole again.
@@ -1528,7 +1543,9 @@ final class WorldPvpFollower
                 else
                     continue;
                 ++counts[side];
-                keepVehicleTenacity(c, side == outnumbered ? tenacity : 0);
+                keepCreatureStacks(c, spellVehicleTenacity, side == outnumbered ? tenacity : 0);
+                foreach (team, flag; vehicleFlags) // its side's banner over it
+                    keepCreatureStacks(c, flag, team == side);
             }
         if (counts == vehiclesHere && sinceVehiclesCounted % 30)
             return;
@@ -1536,17 +1553,17 @@ final class WorldPvpFollower
         context.services.call!(WorldPvpHost.wintergraspVehicles)(WintergraspVehicleReport(env.node, counts));
     }
 
-    /// A siege vehicle's Tenacity (59911, "increasing your health") at `want` stacks, as its side's fighters'. Put on
-    /// it, not cast (the spell's target is the caster's pet: given as an aura, as TrinityCore's `SetAuraStack`).
-    private void keepVehicleTenacity(Creature vehicle, uint want)
+    /// A siege vehicle's aura of `spellId` at `want` stacks (its Tenacity, its flag): put on it, not cast (Tenacity's
+    /// target is the caster's pet; as TrinityCore's `SetAuraStack`).
+    private void keepCreatureStacks(Creature vehicle, uint spellId, uint want)
     {
-        auto held = vehicle.auras.find(spellVehicleTenacity);
+        auto held = vehicle.auras.find(spellId);
         if ((held is null ? 0 : held.stacks) == want)
             return;
         if (held !is null)
             vehicle.loseAura(held);
         auto map = vehicle.map;
-        const spell = env.worldData.spells.spell(spellVehicleTenacity);
+        const spell = env.worldData.spells.spell(spellId);
         if (spell is null || map is null)
             return;
         auto caster = vehicle.ai.spellCaster();
@@ -1903,6 +1920,7 @@ final class WorldPvpFollower
         {
             watchWintergraspBuildings();
             countWintergraspVehicles();
+            dressTitanRelic();
         }
         uint[towerCount * 2] counts;
         foreach (session; players)
