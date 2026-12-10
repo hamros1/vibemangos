@@ -100,6 +100,63 @@ bool cannonSide(const ref WintergraspState wg, Position cannon, const(Position)[
     return true;
 }
 
+/**
+ * What it tells the zone (`broadcast_text`, a raid boss's emote, as TrinityCore 3.3.5's stalker; its towers by place:
+ * the keep's NW 190221, SW 190373, SE 190377, NE 190378, the western Shadowsight, southern Winter's Edge, eastern
+ * Flamewatch): a tower damaged, destroyed; a workshop attacked by a side, captured by it (by `workshopStates`, by
+ * PvpTeam); the battle about to begin and begun; the fortress defended, captured (by PvpTeam).
+ */
+immutable uint[3][] towerTexts = [ // entry, damaged, destroyed
+    [190_221, 31_232, 31_239], [190_373, 31_233, 31_238], [190_377, 31_234, 31_237], [190_378, 31_235, 31_236],
+    [190_356, 31_248, 31_249], [190_357, 31_247, 31_250], [190_358, 31_246, 31_251]];
+/// ditto
+immutable uint[2][2][4] workshopTexts = [ // attacked, captured
+    [[34_408, 34_409], [34_404, 34_406]], [[34_410, 34_411], [34_405, 34_407]],
+    [[33_059, 33_060], [30_938, 30_940]], [[33_061, 33_062], [30_939, 30_941]]];
+/// ditto
+enum uint textBattleSoon = 30_960, textBattleBegins = 30_961;
+/// ditto
+immutable uint[2] textDefended = [31_403, 31_405], textCaptured = [27_817, 27_816];
+
+/**
+ * What changed from `before` to `now` tells the zone, in order: the queue open, the battle begun or ended (the keep
+ * defended or captured), towers damaged or destroyed, workshops captured or (now nobody's) attacked by the other side.
+ */
+uint[] wintergraspTexts(const ref WintergraspState before, const ref WintergraspState now) pure nothrow @safe
+{
+    import dmangos.world.objects.buildings : BuildingState;
+
+    uint[] texts;
+    if (now.queueing && !now.battling && !before.queueing)
+        texts ~= textBattleSoon;
+    if (now.battling && !before.battling)
+        texts ~= textBattleBegins;
+    if (before.battling && !now.battling)
+        texts ~= (now.defender == before.defender ? textDefended : textCaptured)[now.defender];
+    if (!now.battling || !before.battling)
+        return texts;
+    foreach (i, b; wintergraspBuildings)
+        foreach (t; towerTexts)
+            if (t[0] == b.entry && now.building(i) != before.building(i))
+            {
+                if (now.building(i) == BuildingState.damaged)
+                    texts ~= t[1];
+                else if (now.building(i) == BuildingState.destroyed)
+                    texts ~= t[2];
+            }
+    foreach (i, ref text; workshopTexts)
+    {
+        const was = before.workshopHolder(i), holder = now.workshopHolder(i);
+        if (holder == was)
+            continue;
+        if (holder != Holder.none)
+            texts ~= text[1][holder == Holder.alliance ? PvpTeam.alliance : PvpTeam.horde];
+        else if (was != Holder.none) // (the side it was taken from is the one not attacking)
+            texts ~= text[0][was == Holder.alliance ? PvpTeam.horde : PvpTeam.alliance];
+    }
+    return texts;
+}
+
 /// Its graveyards (`WorldSafeLocs.dbc`): the workshops', in the order of `workshopStates` ("Siege Factory (SE)",
 /// "(SW)", "(Defense NE)", "(Defense NW)"), and the fortress's (East, West). The starting areas' keep their factions.
 immutable uint[4] workshopGraveyards = [1333, 1334, 1329, 1330];
@@ -646,6 +703,34 @@ unittest
     wg.buildings = new ubyte[wintergraspBuildings.length];
     wg.buildings[south] = BuildingState.destroyed;
     assert(!wg.cannonSide(Position(4420, 2840, 412), at, side), "its tower fallen");
+}
+
+// What the zone is told: the battle's turns, a tower's damage, a workshop's attack and capture.
+unittest
+{
+    import dmangos.world.objects.buildings : BuildingState;
+
+    WintergraspState before;
+    before.defender = PvpTeam.horde;
+    before.advance(0);
+    auto now = before.dup;
+    now.advance(peaceSeconds - queueLead);
+    assert(wintergraspTexts(before, now) == [textBattleSoon]);
+    before = now.dup;
+    now.advance(peaceSeconds);
+    assert(wintergraspTexts(before, now) == [textBattleBegins]);
+    before = now.dup;
+    foreach (i, b; wintergraspBuildings)
+        if (b.entry == 190_357) // Winter's Edge
+            now.buildingChanged(i, BuildingState.damaged, peaceSeconds);
+    now.setWorkshop(2, Holder.none); // the Sunken Ring, the Horde's: the Alliance attacks
+    assert(wintergraspTexts(before, now) == [31_247, 33_059]);
+    before = now.dup;
+    now.setWorkshop(2, Holder.alliance);
+    assert(wintergraspTexts(before, now) == [30_938]);
+    before = now.dup;
+    now.finish(PvpTeam.alliance, peaceSeconds + 60);
+    assert(wintergraspTexts(before, now) == [textCaptured[PvpTeam.alliance]]);
 }
 
 // --- the workshops' banners: world PvP's towers ---

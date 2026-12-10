@@ -41,6 +41,7 @@ import dmangos.protocol.worldstate : updateWorldState;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.data.clientdata : WorldSafeLocsEntry;
 import dmangos.world.spells.auraapplication : applyAura;
+import dmangos.world.session.opcodes : ChatType;
 import dmangos.world.events.outlandtowers;
 import dmangos.world.events.wintergrasp;
 
@@ -1381,6 +1382,10 @@ final class WorldPvpFollower
     {
         import dmangos.protocol.battlefieldmgr : battlefieldEjected, battlefieldEntryInvite, EjectReason;
 
+        foreach (text; wintergraspTexts(before, now))
+            foreach (player; players)
+                if (player.state.zone == zoneWintergrasp)
+                    wintergraspNotice(player, text, ChatType.CHAT_MSG_RAID_BOSS_EMOTE);
         const control = before.battling != now.battling || before.defender != now.defender;
         const began = now.battling && !before.battling, ended = before.battling && !now.battling;
         foreach (player; players)
@@ -1630,22 +1635,23 @@ final class WorldPvpFollower
                     return castOnSelf(player, rank);
                 player.battlefield.removeAuraHere(rank);
                 castOnSelf(player, next);
-                return promotionNotice(player, next == spellCorporal ? textCorporal : textFirstLieutenant);
+                return wintergraspNotice(player, next == spellCorporal ? textCorporal : textFirstLieutenant,
+                    ChatType.CHAT_MSG_RAID_BOSS_WHISPER);
             }
     }
 
-    /// `text` (`broadcast_text`) to `player` alone, in the middle of its screen (a raid boss's whisper, as the zone's
-    /// stalker tells it of a promotion).
-    private void promotionNotice(Character player, uint text)
+    /// `text` (`broadcast_text`) to `player`, in the middle of its screen, as the zone's stalker tells it: a raid
+    /// boss's emote (the battle's news) or whisper (its promotion).
+    private void wintergraspNotice(Character player, uint text, ChatType type)
     {
         import dmangos.protocol.chat : monsterChatPacket;
         import dmangos.world.creatures.npcdata : BroadcastText;
-        import dmangos.world.session.opcodes : ChatType, Language;
+        import dmangos.world.session.opcodes : Language;
 
         const said = env.worldData.npcs.broadcastTexts.get(text, BroadcastText.init);
         if (said.maleText.length || said.femaleText.length)
-            player.deliver(monsterChatPacket(ChatType.CHAT_MSG_RAID_BOSS_WHISPER, 0, "", said.text(female: false),
-                Language.LANG_UNIVERSAL, player.state.guid));
+            player.deliver(monsterChatPacket(type, 0, "", said.text(female: false), Language.LANG_UNIVERSAL,
+                type == ChatType.CHAT_MSG_RAID_BOSS_WHISPER ? player.state.guid : 0));
     }
 
     /// Tenacity (and its honor) for one fighting on the outnumbered side, Tower Control by the southern towers: as the
