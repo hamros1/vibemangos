@@ -436,6 +436,87 @@ mixin template TbcClassRules()
         return 1;
     }
 
+    // 3.3.5a's Death Knight strikes that count its diseases (their family flags: the second word's above the first's).
+    private enum ulong deathStrikeFlag = 0x10, bloodStrikeFlag = 0x40_0000, heartStrikeFlag = 0x100_0000,
+        obliterateFlag = 0x2_0000_0000_0000, scourgeStrikeFlag = 0x800_0000_0000_0000;
+
+    /// This Death Knight's diseases on `victim`: its auras there of the disease dispel type, a spell each (Blood
+    /// Plague, Frost Fever, Crypt Fever or Ebon Plague).
+    private Aura[] diseasesOn(UnitRef victim)
+    {
+        enum uint dispelDisease = 3;
+        Aura[] found;
+        if (auto set = aurasOf(victim))
+            foreach (aura; set.list)
+                if (aura.caster == me.state.guid && aura.spell.casting.dispel == dispelDisease)
+                {
+                    bool again;
+                    foreach (other; found)
+                        again = again || other.spell.id == aura.spell.id;
+                    if (!again)
+                        found ~= aura;
+                }
+        return found;
+    }
+
+    /**
+     * 3.3.5a: a Death Knight's strike by its diseases on `victim` (3.3.5a Spell.dbc tooltips, their third amount):
+     * Blood Strike's and Obliterate's "total damage increased by $m3/2% for each of your diseases on the target",
+     * Heart Strike's "$m3% additional damage for each of your diseases active on that target".
+     */
+    package(dmangos.world) float diseaseStrikeFactor(const(SpellInfo)* spell, UnitRef victim)
+    {
+        static if (isWotlk)
+        {
+            import dmangos.world.spells.casting : effectValue;
+
+            if (!victim || !ofFamily(spell, SpellFamily.deathKnight, bloodStrikeFlag | obliterateFlag | heartStrikeFlag))
+                return 1;
+            const third = effectValue(*spell, 2, me.state.level, 0);
+            const per = ofFamily(spell, SpellFamily.deathKnight, heartStrikeFlag) ? third : third / 2.0f;
+            return 1 + diseasesOn(victim).length * per / 100.0f;
+        }
+        else
+            return 1;
+    }
+
+    /**
+     * 3.3.5a: what a Death Knight's strike does once it has struck `victim` for `damage`, by its diseases there
+     * (3.3.5a Spell.dbc): Death Strike heals it "$F% of its maximum health for each of its diseases on the target" (its
+     * first effect's damage multiplier, 5; the heal 45470), Scourge Strike deals "an additional $s3% of the Physical
+     * damage done as Shadow damage" for each (70890), Obliterate "consumes the diseases".
+     */
+    package(dmangos.world) void diseaseStrikeLanded(const(SpellInfo)* spell, UnitRef victim, uint damage)
+    {
+        static if (isWotlk)
+        {
+            import dmangos.world.spells.casting : effectValue;
+
+            enum uint deathStrikeHeal = 45_470, scourgeStrikeShadow = 70_890;
+            if (!victim || spell.casting.spellFamilyName != SpellFamily.deathKnight)
+                return;
+            auto diseases = diseasesOn(victim);
+            if (diseases.length == 0)
+                return;
+            if (ofFamily(spell, SpellFamily.deathKnight, deathStrikeFlag))
+            {
+                const percent = spell.casting.dmgMultiplier[0] * diseases.length;
+                const heal = cast(int)(healthOf(me.unit)[1] * percent / 100);
+                if (heal > 0)
+                    castCustom(deathStrikeHeal, me.state.guid, CustomValues([heal, 0, 0], 0b1));
+            }
+            else if (ofFamily(spell, SpellFamily.deathKnight, scourgeStrikeFlag) && damage)
+            {
+                const shadow = cast(int)(damage * effectValue(*spell, 2, me.state.level, 0) / 100.0f * diseases.length);
+                if (shadow > 0 && victim.alive)
+                    castCustom(scourgeStrikeShadow, victim.combatGuid, CustomValues([shadow, 0, 0], 0b1));
+            }
+            else if (ofFamily(spell, SpellFamily.deathKnight, obliterateFlag))
+                foreach (disease; diseases)
+                    takeAuraFrom(victim, disease);
+        }
+    }
+
     /// 2.4.3: this player's `pet` dealt `damage` (`crit`: a crit).
     package(dmangos.world) void petStruck(Creature pet, uint damage, bool crit)
     {

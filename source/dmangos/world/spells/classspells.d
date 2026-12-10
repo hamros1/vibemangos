@@ -989,6 +989,9 @@ final class ClassRules
             lichborne = 49039, creatureTypeUndead = 6;
         if (!target || spell.effect[i] != SpellEffect.dummy)
             return false;
+        enum ulong pestilenceFlag = 0x1_0000_0000_0000;
+        if (i == 0 && ofFamily(spell, SpellFamily.deathKnight, pestilenceFlag))
+            return pestilence(spell, target);
         if (spell.id == deathGrip)
         {
             if (target.combatGuid == me.state.guid || !target.alive)
@@ -1018,6 +1021,36 @@ final class ClassRules
             if (target.fighter.creatureType == creatureTypeUndead || (auras !is null && auras.find(lichborne) !is null))
                 castCustom(deathCoilHeal, target.combatGuid, CustomValues([value * 3 / 2, 0, 0], 0b1));
         }
+        return true;
+    }
+
+    /**
+     * Pestilence: "Spreads existing Blood Plague and Frost Fever infections from your target to all other enemies
+     * within $a3 yards" (3.3.5a Spell.dbc; its third effect's radius): each of the two this Death Knight has on
+     * `target` cast anew on every other enemy there.
+     */
+    private bool pestilence(const(SpellInfo)* spell, UnitRef target)
+    {
+        import dmangos.world.spells.casting : radius;
+
+        enum uint bloodPlague = 55_078, frostFever = 55_095;
+        auto auras = aurasOf(target);
+        if (auras is null)
+            return true;
+        uint[] spread;
+        foreach (aura; auras.list)
+            if (aura.caster == me.state.guid && (aura.spell.id == bloodPlague || aura.spell.id == frostFever))
+                spread ~= aura.spell.id;
+        const reach = radius(*spell, 2, env.clientData);
+        if (spread.length == 0 || reach <= 0)
+            return true;
+        UnitRef[] others = me.map.playersNear(target.position, reach);
+        foreach (creature; me.map.creaturesNear(target.position, reach))
+            others ~= me.map.unitOf(creature);
+        foreach (other; others)
+            if (other && other.alive && other.combatGuid != target.combatGuid && hostileTo(other))
+                foreach (disease; spread)
+                    castCustom(disease, other.combatGuid);
         return true;
     }
 

@@ -137,7 +137,7 @@ mixin template CastMath()
                             break;
                         }
                 }
-        damage *= me.classRules.dirtyDeedsFactor(victim);
+        damage *= me.classRules.dirtyDeedsFactor(victim) * me.classRules.diseaseStrikeFactor(spell, victim);
         // The ability's damage modifiers (Aggression, Opportunity: "increases the damage of your Sinister Strike"),
         // then what the auras of both make of a blow of its school, as of a swing (Enrage's more, Hemorrhage's).
         const school = spell.casting.school;
@@ -195,6 +195,7 @@ mixin template CastMath()
             break;
         }
         spellHitProcs(spell, victim, crit, total, cast(ubyte) type);
+        me.classRules.diseaseStrikeLanded(spell, victim, total); // (3.3.5a: by the Death Knight's diseases there)
         // A weapon's chance on hit and its enchantments (poisons, Crusader, Flametongue) on an ability's hit, as on a
         // swing's (Instant Poison: "Each strike has a 20% chance of poisoning the enemy")
         me.melee.castItemCombatSpells(victim, type);
