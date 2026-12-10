@@ -786,7 +786,7 @@ final class RemoteSpells
         import std.math : isFinite;
         import dmangos.world.combat : AttackType, calculateMeleeDamage, creatureSwingInReach, HitInfo;
         import dmangos.protocol.combat : attackerStateUpdate;
-        import dmangos.world.creatures.casting : creatureWeaponSpellDamage, nextWeaponSwingEffect, weaponSpellMiss;
+        import dmangos.world.spells.damage : creatureWeaponSpellDamage, nextWeaponSwingEffect, weaponSpellMiss;
         import dmangos.world.core.defines : UnitFlags;
         import dmangos.world.combat.honor : HonorVictim;
         import dmangos.world.combat.relations : canAttackNow;

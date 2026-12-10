@@ -62,11 +62,32 @@ struct SpellCast
     }
 }
 
+/**
+ * A trigger effect: its spell, cast by the caster as triggered: a player's at what its cast was at; a creature's at
+ * its target, or a missile's (3.3.5a's `SPELL_EFFECT_TRIGGER_MISSILE`, a siege vehicle's shot) at the spot it was
+ * aimed at. (The missile's flight is not waited for: its spell is there at once.)
+ */
+private void triggerEffect(ref Caster caster, Character p, const(SpellInfo)* spell, size_t i, ulong target,
+    const ref SpellTargets targets)
+{
+    import dmangos.world.spells.casting : TargetFlags;
+
+    const triggered = caster.lore.worldData.spells.spell(spell.triggerSpell[i]);
+    if (triggered is null)
+        return;
+    if (p !is null)
+        p.spells.castTriggeredBy(spell, triggered, targets);
+    else if (spell.effect[i] == SpellEffect.triggerMissile && (targets.mask & TargetFlags.destLocation))
+        caster.castTriggeredAt(triggered, Position(targets.dest[0], targets.dest[1], targets.dest[2]));
+    else
+        caster.castTriggered(triggered, target);
+}
+
 /// The effects no caster's cast does yet (some, such as skills and proficiencies, are done when a spell is learned).
 private enum SpellEffect[] notDoneByAny = [SpellEffect.portalTeleport, SpellEffect.environmentalDamage,
     SpellEffect.bind, SpellEffect.ritualBase, SpellEffect.ritualSpecialize,
     SpellEffect.ritualActivatePortal, SpellEffect.dodge, SpellEffect.evade, SpellEffect.parry, SpellEffect.block,
-    SpellEffect.weapon, SpellEffect.defense, SpellEffect.triggerMissile, SpellEffect.summonChangeItem,
+    SpellEffect.weapon, SpellEffect.defense, SpellEffect.summonChangeItem,
     SpellEffect.spellDefense, SpellEffect.language,
     SpellEffect.addHonor, SpellEffect.tradeSkill, SpellEffect.stealth,
     SpellEffect.forceCriticalHit, SpellEffect.guaranteeHit, SpellEffect.proficiency, SpellEffect.healthFunnel,
@@ -907,14 +928,8 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         applyTbcEffect(caster, spell, i, target, value, c.targets);
         break;
     case SpellEffect.triggerSpellWithValue, SpellEffect.triggerSpell2: // 2.4.3: as `triggerSpell`
-    case SpellEffect.triggerSpell: // SPELL_EFFECT_TRIGGER_SPELL
-        if (const triggered = context.worldData.spells.spell(spell.triggerSpell[i]))
-        {
-            if (p !is null)
-                p.spells.castTriggeredBy(spell, triggered, c.targets);
-            else
-                caster.castTriggered(triggered, target);
-        }
+    case SpellEffect.triggerSpell, SpellEffect.triggerMissile: // SPELL_EFFECT_TRIGGER_SPELL, _TRIGGER_MISSILE
+        triggerEffect(caster, p, spell, i, target, c.targets);
         break;
     case SpellEffect.applyAura: // SPELL_EFFECT_APPLY_AURA
         if (p !is null)

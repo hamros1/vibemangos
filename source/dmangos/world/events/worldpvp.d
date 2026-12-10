@@ -1023,76 +1023,6 @@ struct StandardPlanted
     PvpTeam team;
 }
 
-/// Asking for the state as it stands.
-/// 3.3.5a: a player asks to queue for Wintergrasp's battle (its side).
-struct WintergraspQueueRequest
-{
-    ulong player;
-    PvpTeam team;
-}
-
-/// ditto: how it went, and whether the battle is yet to begin.
-struct WintergraspQueueReply
-{
-    Queued result;
-    bool warmup;
-}
-
-/// ditto: it leaves the queue, or the battle.
-struct WintergraspLeave
-{
-    ulong player;
-}
-
-/// ditto: building `index` of the keep (`wintergraspBuildings`) is now in `state` on the node that has it.
-struct WintergraspBuildingReport
-{
-    uint index;
-    ubyte state;
-}
-
-/// ditto: a player of `team` takes the Titan Relic.
-struct WintergraspRelicTaken
-{
-    ulong player;
-    PvpTeam team;
-}
-
-/// Wintergrasp's state as its `world_state` row keeps it: "2 " and its bytes in Base64 ("1 ", before its buildings: anew).
-string savedWintergrasp(const ref WintergraspState state)
-{
-    import std.base64 : Base64;
-    import dmangos.plaindata : encode;
-
-    ubyte[] bytes;
-    encode(bytes, state);
-    return "2 " ~ Base64.encode(bytes).idup;
-}
-
-/// ditto, read back; unchanged if the row is empty or not one of these.
-void restoreWintergrasp(string saved, ref WintergraspState state)
-{
-    import std.base64 : Base64;
-    import dmangos.plaindata : decode;
-
-    if (saved.length < 3 || saved[0 .. 2] != "2 ")
-        return;
-    try
-    {
-        const(ubyte)[] bytes = Base64.decode(saved[2 .. $]);
-        WintergraspState loaded;
-        decode(bytes, loaded);
-        if (!bytes.length && loaded.defender <= PvpTeam.max)
-            state = loaded;
-    }
-    catch (Exception error)
-    {
-        import dmangos.log : warning;
-
-        warning!"Wintergrasp: its saved state could not be read (%s); it starts anew"(error.msg);
-    }
-}
-
 /// 3.3.5a: Wintergrasp's clock runs in the service, its queue answers, and its state is kept and read back.
 unittest
 {
@@ -1123,7 +1053,8 @@ unittest
     const leaving = WintergraspLeave(5);
     host.wintergraspLeave(leaving);
     assert(host.state.wintergrasp.queued[PvpTeam.horde].length == 0 && kept.length);
-    assert(host.state.worldStates(zoneWintergrasp, -1).length == (isWotlk ? 10 + wintergraspBuildings.length : 0));
+    const shown = 10 + wintergraspBuildings.length + workshopStates.length;
+    assert(host.state.worldStates(zoneWintergrasp, -1).length == (isWotlk ? shown : 0));
 
     // In battle: a building's state reported moves its world state; the relic is the attackers' once the vault's
     // gate is down, and only one queued on their side may take it.
@@ -1143,10 +1074,18 @@ unittest
     assert(host.state.wintergrasp.relicOpen && told[$ - 1].wintergrasp.relicOpen);
     host.wintergraspRelic(stranger);
     assert(host.state.wintergrasp.battling, "not queued");
+    // Each node's siege vehicles summed; none once the battle is over.
+    const west = WintergraspVehicleReport(1, [3, 2]), east = WintergraspVehicleReport(2, [1, 0]);
+    host.wintergraspVehicles(west);
+    host.wintergraspVehicles(east);
+    assert(host.state.wintergrasp.vehicles == [4, 2] && told[$ - 1].wintergrasp.vehicles == [4, 2]);
     host.wintergraspRelic(relic);
     assert(!host.state.wintergrasp.battling && host.state.wintergrasp.defender == PvpTeam.horde);
+    host.wintergraspVehicles(west);
+    assert(host.state.wintergrasp.vehicles == [0, 0]);
 }
 
+/// Asking for the state as it stands.
 struct WorldPvpQuery
 {
     ushort node;
@@ -1244,6 +1183,37 @@ struct WorldPvpHost
             wintergraspChanged();
     }
 
+    /// ditto: a node's siege vehicles: the sides' counts are every node's summed (a node not heard from for a while
+    /// counts none).
+    @Call void wintergraspVehicles(const ref WintergraspVehicleReport r)
+    {
+        vehicleReports[r.node] = VehicleReport(r.counts, Duration.zero);
+        sumVehicles();
+    }
+
+    private struct VehicleReport
+    {
+        uint[2] counts;
+        Duration age;
+    }
+
+    private VehicleReport[ushort] vehicleReports;
+
+    private void sumVehicles()
+    {
+        uint[2] sum;
+        if (!state.wintergrasp.battling) // none between battles: the last battle's reports are done with
+            vehicleReports = null;
+        foreach (ref r; vehicleReports)
+            foreach (team; 0 .. 2)
+                sum[team] += r.counts[team];
+        if (sum != state.wintergrasp.vehicles)
+        {
+            state.wintergrasp.vehicles = sum;
+            tell();
+        }
+    }
+
     /// ditto: the Titan Relic taken: the attackers win the keep, if its vault's gate is down.
     @Call void wintergraspRelic(const ref WintergraspRelicTaken t)
     {
@@ -1265,6 +1235,12 @@ struct WorldPvpHost
         foreach (node; reports.keys)
             if ((reports[node].age += elapsed) > presenceLifetime)
                 reports.remove(node);
+        const reported = vehicleReports.length;
+        foreach (node; vehicleReports.keys)
+            if ((vehicleReports[node].age += elapsed) > presenceLifetime)
+                vehicleReports.remove(node);
+        if (vehicleReports.length != reported)
+            sumVehicles();
         sinceAnnounced += elapsed;
         sinceStep += elapsed;
         if (sinceStep >= 1.seconds)
@@ -1555,6 +1531,7 @@ final class WorldPvpFollower
                     castOnSelf(player, side == now.defender ? spellWintergraspVictory : spellWintergraspDefeat);
                 player.deliver(battlefieldEjected(wintergraspBattle, EjectReason.closed, battling: false,
                     relocated: false));
+                discharge(player);
             }
             wintergraspCheck(player);
         }
@@ -1609,6 +1586,40 @@ final class WorldPvpFollower
             }
     }
 
+    // The siege vehicles last counted here, by side; seconds since.
+    private uint[2] vehiclesHere;
+    private uint sinceVehiclesCounted;
+
+    /// Every five seconds in battle: this node's siege vehicles about the lake, by side (their faction's), told when
+    /// changed (and now and then, or the service forgets this node's).
+    private void countWintergraspVehicles()
+    {
+        import dmangos.world.combat.unit : UnitKind;
+        import dmangos.world.objects.movement : Position;
+
+        enum uint hordeGroup = 4; // `FACTION_MASK_HORDE` (FactionTemplate.dbc's groups: 2 the Alliance, 4 the Horde)
+
+        if (!state.wintergrasp.battling || ++sinceVehiclesCounted % 5)
+            return;
+        uint[2] counts;
+        if (auto map = context.existingMap(mapNorthrend, 0))
+            foreach (c; map.creaturesNear(Position(4900, 2900, 400), 1100))
+                foreach (entry; wintergraspVehicles)
+                    if (c.template_.entry == entry && c.alive)
+                    {
+                        // its builder's side (its summoner), or else its faction's
+                        auto builder = c.summon.summoner ? map.unit(c.summon.summoner) : typeof(map.unit(0)).init;
+                        if (builder.kind == UnitKind.player && builder.replica is null && builder.session !is null)
+                            ++counts[sideOf(builder.session) == PvpTeam.horde];
+                        else if (const side = env.clientData.factionTemplates.lookup(c.values.factionTemplate))
+                            ++counts[((side.groupMask | side.friendGroupMask) & hordeGroup) != 0];
+                    }
+        if (counts == vehiclesHere && sinceVehiclesCounted % 30)
+            return;
+        vehiclesHere = counts;
+        context.services.call!(WorldPvpHost.wintergraspVehicles)(WintergraspVehicleReport(env.node, counts));
+    }
+
     /// Each second in battle: a building here damaged or brought down since is told to the service.
     private void watchWintergraspBuildings()
     {
@@ -1621,6 +1632,42 @@ final class WorldPvpFollower
                 context.services.call!(WorldPvpHost.wintergraspBuilding)(
                     WintergraspBuildingReport(cast(uint) i, building.buildingState));
             }
+    }
+
+    /**
+     * An honorable kill credited to `player`: in Wintergrasp's battle, one in it moves up its rank's stacks, and the
+     * kill past a rank's five promotes it (a Recruit to Corporal, a Corporal to First Lieutenant).
+     */
+    package(dmangos.world) void wintergraspKill(Character player)
+    {
+        PvpTeam side;
+        if (!state.wintergrasp.battling || player.state.zone != zoneWintergrasp
+            || !state.wintergrasp.isQueued(player.state.guid, side))
+            return;
+        foreach (rank, next; [spellRecruit: spellCorporal, spellCorporal: spellFirstLieutenant])
+            if (auto held = player.state.auras.find(rank))
+            {
+                if (held.stacks < killsPerRank)
+                    return castOnSelf(player, rank);
+                player.battlefield.removeAuraHere(rank);
+                return castOnSelf(player, next);
+            }
+    }
+
+    /// `player` in the battle (asked in, or there when it begins): a Recruit, if it has no rank yet.
+    private void enlist(Character player)
+    {
+        foreach (rank; [spellRecruit, spellCorporal, spellFirstLieutenant])
+            if (player.state.auras.find(rank) !is null)
+                return;
+        castOnSelf(player, spellRecruit);
+    }
+
+    /// The battle over: the ranks go.
+    private void discharge(Character player)
+    {
+        foreach (rank; [spellRecruit, spellCorporal, spellFirstLieutenant])
+            player.battlefield.removeAuraHere(rank);
     }
 
     /// A player takes the Titan Relic (its use): told to the service, which decides.
@@ -1707,6 +1754,7 @@ final class WorldPvpFollower
         const attacking = side != state.wintergrasp.defender;
         player.deliver(battlefieldEntered(wintergraspBattle, invited: true, attacking: attacking,
             clearedAway: false));
+        enlist(player);
         if (player.state.zone == zoneWintergrasp)
             return;
         const to = attacking ? attackersEnter[side] : defendersEnter;
@@ -1723,6 +1771,7 @@ final class WorldPvpFollower
         context.services.call!(WorldPvpHost.wintergraspLeave)(WintergraspLeave(guid));
         const battling = state.wintergrasp.battling;
         player.deliver(battlefieldEjected(wintergraspBattle, EjectReason.left, battling, relocated: false));
+        discharge(player);
         if (battling && player.state.zone == zoneWintergrasp && !player.isStaff)
             ejectFromWintergrasp(player);
     }
@@ -1809,7 +1858,10 @@ final class WorldPvpFollower
         sinceCounted = Duration.zero;
         dressFlightMaster();
         static if (isWotlk)
+        {
             watchWintergraspBuildings();
+            countWintergraspVehicles();
+        }
         uint[towerCount * 2] counts;
         foreach (session; players)
             if (session.zonePvp.counted)
@@ -2148,6 +2200,9 @@ final class ZonePvp
         import dmangos.world.spells.ids : AuraType;
         import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
 
+        static if (isWotlk) // Wintergrasp's ranks: told of the player's kills
+            if (me.honor.honorableKilled is null)
+                me.honor.honorableKilled = () { worldPvp.wintergraspKill(me); };
         if (me.state is null)
             return;
         static if (isWotlk)
@@ -2307,9 +2362,12 @@ final class ZonePvp
     }
 
     /// `CONDITION_PVP_SCRIPT` (world PvP's own: in `zone`, side `team`, 0 the Alliance, 1 the Horde): Zangarmarsh's
-    /// asks whether the side's field scout gives a battle standard.
+    /// asks whether the side's field scout gives a battle standard; Wintergrasp's whether the side may build a vehicle.
     package(dmangos.world) bool conditionPvpScript(uint zone, uint team)
     {
+        static if (isWotlk) // Wintergrasp's: whether the side's engineers may build it a vehicle
+            if (zone == zoneWintergrasp)
+                return team <= PvpTeam.max && worldPvp.state.wintergrasp.mayBuild(cast(PvpTeam) team);
         return zone == zoneZangarmarsh && team <= PvpTeam.max && worldPvp.state.standardsGiven(cast(PvpTeam) team);
     }
 

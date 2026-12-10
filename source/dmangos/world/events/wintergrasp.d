@@ -48,6 +48,12 @@ enum uint wintergraspSaveId = 4;
 /// The spells at the end of a battle: for those who fought on the winning side, and the losing.
 enum uint spellWintergraspVictory = 56902, spellWintergraspDefeat = 58494;
 
+/// The ranks of those in the battle (3.3.5a Spell.dbc): a Recruit on joining it; "Defeating 5 combatants ...
+/// promoted you to the rank of Corporal", "Defeating 10 combatants ... First Lieutenant". Each kill a stack.
+enum uint spellRecruit = 37795, spellCorporal = 33280, spellFirstLieutenant = 55629;
+/// The kills (stacks) a rank holds before the next kill promotes: five as a Recruit, five more as a Corporal.
+enum uint killsPerRank = 5;
+
 /// Its world states (WorldStateUI.dbc).
 enum WintergraspWorldState : uint
 {
@@ -107,6 +113,17 @@ immutable WintergraspBuilding[] wintergraspBuildings = [
     {190375, 3763, BuildingKind.gate}, {191810, 3773, BuildingKind.vaultGate},
 ];
 
+/// The workshops, by their world states (AreaPOI.dbc: Eastspark, Westspark, Sunken Ring, Broken Temple; the keep's
+/// west and east): when a battle begins the two southern the attackers', the rest the defenders'.
+immutable uint[6] workshopStates = [3703, 3702, 3701, 3700, 3698, 3699];
+/// How many of the workshops are the attackers' when a battle begins (the first of `workshopStates`).
+enum size_t southernWorkshops = 2;
+/// The vehicles a side may have for each workshop it holds.
+enum uint vehiclesPerWorkshop = 4;
+/// The siege vehicles its workshops build (3.3.5a Spell.dbc, the Build spells' summons): Catapult, Demolisher, and
+/// the Alliance's and the Horde's Siege Engines.
+immutable uint[4] wintergraspVehicles = [27881, 28094, 28312, 32627];
+
 /// The Titan Relic: the attackers' to take once the vault's gate is down.
 enum uint titanRelic = 192829;
 /// What the three southern towers down take off the battle (seconds).
@@ -130,12 +147,14 @@ struct WintergraspState
     uint battle;         /// the battle to come or under way, counted (what an invitation is for)
     ulong[][2] queued;   /// by side: queued for it (once it begins: in it, or asked in)
     ubyte[] buildings;   /// by `wintergraspBuildings`: each one's `BuildingState` (none yet: all whole)
+    ubyte[] attackersWorkshops; /// by `workshopStates`: 1 for each the attackers hold (in battle)
+    uint[2] vehicles;    /// by side: its vehicles in the field (the nodes count them)
 
     /// A copy of its own (its queues too).
     WintergraspState dup() const pure nothrow @safe
     {
         WintergraspState copy = {defender, battling, queueing, until, battle, [queued[0].dup, queued[1].dup],
-            buildings.dup};
+            buildings.dup, attackersWorkshops.dup, vehicles};
         return copy;
     }
 
@@ -167,6 +186,29 @@ struct WintergraspState
                 until = until - southTowersTime > now ? until - southTowersTime : now;
         }
         return true;
+    }
+
+    /// Whose workshop `index` is (between battles all the defenders').
+    PvpTeam workshopHolder(size_t index) const pure nothrow @nogc @safe
+    {
+        const attackers = battling && index < attackersWorkshops.length && attackersWorkshops[index];
+        return attackers ? cast(PvpTeam)(1 - defender) : defender;
+    }
+
+    /// How many vehicles `team` may have: four for each workshop it holds, in battle.
+    uint vehicleCap(PvpTeam team) const pure nothrow @nogc @safe
+    {
+        uint cap;
+        if (battling)
+            foreach (i; 0 .. workshopStates.length)
+                cap += workshopHolder(i) == team ? vehiclesPerWorkshop : 0;
+        return cap;
+    }
+
+    /// Whether `team` may build a vehicle: in battle, under its cap (its engineers' offer).
+    bool mayBuild(PvpTeam team) const pure nothrow @nogc @safe
+    {
+        return battling && team <= PvpTeam.max && vehicles[team] < vehicleCap(team);
     }
 
     /// Whether the attackers may take the relic: in battle, the vault's gate down.
@@ -201,6 +243,9 @@ struct WintergraspState
             battling = queueing = true;
             until = now + battleSeconds;
             buildings = null; // all whole again
+            attackersWorkshops = new ubyte[workshopStates.length];
+            attackersWorkshops[0 .. southernWorkshops] = 1;
+            vehicles = [0, 0];
         }
         return true;
     }
@@ -214,6 +259,8 @@ struct WintergraspState
         ++battle;
         queued = [null, null];
         buildings = null; // and rebuilt for the next
+        attackersWorkshops = null;
+        vehicles = [0, 0];
     }
 
     /// `guid` of `team` asks to queue.
@@ -262,7 +309,8 @@ struct WintergraspState
         alias S = WintergraspWorldState;
         const time = cast(uint) until;
         return [[S.battleShown, battling], [S.battleEnds, battling ? time : 0],
-            [S.hordeVehicles, 0], [S.hordeVehicleCap, 0], [S.allianceVehicles, 0], [S.allianceVehicleCap, 0],
+            [S.hordeVehicles, vehicles[PvpTeam.horde]], [S.hordeVehicleCap, vehicleCap(PvpTeam.horde)],
+            [S.allianceVehicles, vehicles[PvpTeam.alliance]], [S.allianceVehicleCap, vehicleCap(PvpTeam.alliance)],
             [S.peaceShown, !battling && until], [S.nextBattle, battling ? 0 : time],
             [S.hordeHolds, !battling && until && defender == PvpTeam.horde],
             [S.allianceHolds, !battling && until && defender == PvpTeam.alliance]] ~ buildingStates();
@@ -281,6 +329,8 @@ struct WintergraspState
             const state = building(i) == BuildingState.rebuilding ? BuildingState.intact : building(i);
             states ~= [b.worldState, (side == PvpTeam.horde ? 4 : 7) + state];
         }
+        foreach (i, id; workshopStates) // (a workshop: intact, its holder's)
+            states ~= [id, workshopHolder(i) == PvpTeam.horde ? 4u : 7u];
         return states;
     }
 
@@ -350,4 +400,101 @@ unittest
     assert(!s.relicOpen && s.building(0) == BuildingState.intact);
     assert(!s.buildingChanged(0, BuildingState.destroyed, peaceSeconds + 130), "not between battles");
     assert(s.worldState(3749, value) && value == 4 && s.worldState(3704, value) == true && value == 7);
+}
+
+// The workshops: in battle the attackers hold the two southern, and four vehicles a workshop.
+unittest
+{
+    WintergraspState s;
+    s.defender = PvpTeam.horde;
+    assert(s.vehicleCap(PvpTeam.alliance) == 0 && !s.mayBuild(PvpTeam.alliance), "no battle");
+    s.advance(0);
+    s.advance(peaceSeconds);
+    assert(s.vehicleCap(PvpTeam.alliance) == 8 && s.vehicleCap(PvpTeam.horde) == 16);
+    uint value;
+    assert(s.worldState(3703, value) && value == 7 && s.worldState(3698, value) && value == 4);
+    assert(s.mayBuild(PvpTeam.alliance));
+    s.vehicles[PvpTeam.alliance] = 8;
+    assert(!s.mayBuild(PvpTeam.alliance) && s.worldState(WintergraspWorldState.allianceVehicles, value) && value == 8);
+    assert(s.mayBuild(PvpTeam.horde));
+    s.finish(PvpTeam.horde, peaceSeconds + 60);
+    assert(s.vehicles == [0, 0] && s.workshopHolder(0) == PvpTeam.horde);
+}
+
+// --- what world PvP's service is told and asked of it, and how it keeps it ---
+
+/// 3.3.5a: a player asks to queue for Wintergrasp's battle (its side).
+struct WintergraspQueueRequest
+{
+    ulong player;
+    PvpTeam team;
+}
+
+/// ditto: how it went, and whether the battle is yet to begin.
+struct WintergraspQueueReply
+{
+    Queued result;
+    bool warmup;
+}
+
+/// ditto: it leaves the queue, or the battle.
+struct WintergraspLeave
+{
+    ulong player;
+}
+
+/// ditto: building `index` of the keep (`wintergraspBuildings`) is now in `state` on the node that has it.
+struct WintergraspBuildingReport
+{
+    uint index;
+    ubyte state;
+}
+
+/// ditto: node `node`'s count of each side's siege vehicles in Wintergrasp.
+struct WintergraspVehicleReport
+{
+    ushort node;
+    uint[2] counts;
+}
+
+/// ditto: a player of `team` takes the Titan Relic.
+struct WintergraspRelicTaken
+{
+    ulong player;
+    PvpTeam team;
+}
+
+/// Wintergrasp's state as its `world_state` row keeps it: "2 " and its bytes in Base64 ("1 ", before its buildings: anew).
+string savedWintergrasp(const ref WintergraspState state)
+{
+    import std.base64 : Base64;
+    import dmangos.plaindata : encode;
+
+    ubyte[] bytes;
+    encode(bytes, state);
+    return "2 " ~ Base64.encode(bytes).idup;
+}
+
+/// ditto, read back; unchanged if the row is empty or not one of these.
+void restoreWintergrasp(string saved, ref WintergraspState state)
+{
+    import std.base64 : Base64;
+    import dmangos.plaindata : decode;
+
+    if (saved.length < 3 || saved[0 .. 2] != "2 ")
+        return;
+    try
+    {
+        const(ubyte)[] bytes = Base64.decode(saved[2 .. $]);
+        WintergraspState loaded;
+        decode(bytes, loaded);
+        if (!bytes.length && loaded.defender <= PvpTeam.max)
+            state = loaded;
+    }
+    catch (Exception error)
+    {
+        import dmangos.log : warning;
+
+        warning!"Wintergrasp: its saved state could not be read (%s); it starts anew"(error.msg);
+    }
 }

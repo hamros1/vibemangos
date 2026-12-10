@@ -29,7 +29,7 @@ world/core/map.d 3
 world/core/mapworld.d 1
 world/core/writebehind.d 4
 world/creatures/ai.d 3
-world/creatures/casting.d 34
+world/creatures/casting.d 33
 world/creatures/creature.d 6
 world/creatures/dbscripts.d 8
 world/creatures/motion.d 1

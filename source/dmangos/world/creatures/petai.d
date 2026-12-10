@@ -315,6 +315,16 @@ mixin template PetBehaviour()
         return PetSpellOrder.started;
     }
 
+    /// Its controller orders `info` at the spot `at` (3.3.5a: a vehicle's driver aiming its shot, the client's
+    /// destination); whether it began.
+    PetSpellOrder petCastAimed(const(SpellInfo)* info, Position at)
+    {
+        if (info is null || !petSpellReady(info) || !me.alive || !castAimed(info, at, triggered: false))
+            return PetSpellOrder.refused;
+        startPetCooldown(info);
+        return PetSpellOrder.started;
+    }
+
     private static bool isOrderedOpener(const ref SpellInfo info)
     {
         import std.algorithm.searching : canFind;

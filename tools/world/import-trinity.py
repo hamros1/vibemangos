@@ -1109,6 +1109,7 @@ def area_spells(db, source, target):
         f'{source}.spell_area t', f't.spell NOT IN (SELECT spell FROM {target}.area_spell)')
     essence_of_wintergrasp(db, target)
     wintergrasp_buildings(db, target)
+    wintergrasp_engineers(db, target)
 
 
 # Wintergrasp's keep, its walls, gates and towers, the three southern towers, and the Titan Relic: where TrinityCore
@@ -1149,6 +1150,39 @@ WINTERGRASP_BUILDINGS = [  # entry, x, y, z, orientation, rotation
     (191810, 5397.108, 2841.54, 425.9014, 3.141593, (0.0, 0.0, -1.0, 0.0)),
     (192829, 5440.379, 2840.493, 430.2816, -1.832595, (0.0, 0.0, -0.7933531, 0.6087617)),
 ]
+
+
+def wintergrasp_engineers(db, target):
+    """Wintergrasp's engineers (the Gnomish Engineer, the Alliance's; the Goblin Mechanic, the Horde's) build a vehicle
+    for one of rank in the battle while the side is under its cap: a Catapult for a Corporal or First Lieutenant, a
+    Demolisher or a Siege Engine for a First Lieutenant (the ranks: 3.3.5a Spell.dbc). Their options show by our own
+    conditions (the rank's aura; world PvP's `CONDITION_PVP_SCRIPT` on zone 4197, the side may build), and choosing
+    one has the player cast the Build spell (the summon at the workshop's Control Arms)."""
+    conditions = [
+        (4197010, 38, 4197, 0, 'Wintergrasp: the Alliance may build a vehicle'),
+        (4197011, 38, 4197, 1, 'Wintergrasp: the Horde may build a vehicle'),
+        (4197012, 1, 55629, 0, 'Wintergrasp: a First Lieutenant'),
+        (4197013, 1, 33280, 0, 'Wintergrasp: a Corporal'),
+        (4197014, -2, 4197012, 4197013, 'Wintergrasp: a Corporal or First Lieutenant'),
+        (4197015, -1, 4197014, 4197010, 'Wintergrasp: an Alliance Catapult'),
+        (4197016, -1, 4197012, 4197010, 'Wintergrasp: an Alliance Demolisher or Siege Engine'),
+        (4197017, -1, 4197014, 4197011, 'Wintergrasp: a Horde Catapult'),
+        (4197018, -1, 4197012, 4197011, 'Wintergrasp: a Horde Demolisher or Siege Engine'),
+    ]
+    for id, type, v1, v2, comment in conditions:
+        db.run(f'REPLACE INTO {target}.world_condition (id, type, value_1, value_2, value_3, value_4, flags, comment) '
+               f"VALUES ({id}, {type}, {v1}, {v2}, 0, 0, 0, '{comment}')")
+    # menu, option, condition, script, the Build spell
+    options = [(9923, 0, 4197015, 4197101, 56663), (9923, 1, 4197016, 4197102, 56575),
+               (9923, 2, 4197016, 4197103, 56661), (9904, 0, 4197017, 4197101, 56663),
+               (9904, 1, 4197018, 4197102, 56575), (9904, 2, 4197018, 4197104, 61408)]
+    for menu, option, condition, script, spell in options:
+        db.run(f"REPLACE INTO {target}.db_script (kind, id, step, delay, priority, command, data_long_1, data_long_2, "
+               f"data_long_3, buddy_creature_def_id, search_radius, data_flags, data_int_1, data_int_2, data_int_3, "
+               f"data_int_4, x, y, z, orientation, condition_id, comment) VALUES ('gossip', {script}, 0, 0, 0, 15, "
+               f"{spell}, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 'Wintergrasp: the player builds its vehicle')")
+        db.run(f'UPDATE {target}.gossip_menu_option SET condition_id = {condition}, action_script_id = {script} '
+               f'WHERE menu_id = {menu} AND id = {option}')
 
 
 def wintergrasp_buildings(db, target):

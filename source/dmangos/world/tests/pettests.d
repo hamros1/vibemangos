@@ -1718,3 +1718,48 @@ private void apart(WorldContext context,
     controlled.factionTemplate = context.clientData.factionTemplates.lookup(own);
     enemy.state.values.setFactionTemplate(allianceTemplate);
 }
+
+/**
+ * Mind Control on a player (the owner's choice: full possession): the caster's client moves the victim, which is of
+ * the caster's faction and refused its own moves; the possession ended, it is its own again where it was led.
+ */
+unittest
+{
+    import dmangos.world.character.teleport : moveTo;
+    import dmangos.world.objects.movement : Position;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_CHARM, UNIT_FIELD_CHARMEDBY, UNIT_FIELD_FACTIONTEMPLATE;
+    import dmangos.world.session.opcodes : Opcode;
+    import std.algorithm.searching : canFind;
+    import dmangos.world.tests.testclient;
+
+    auto db = newDatabase();
+    auto context = newCreationContext(db);
+    const at = Position(-8949.95f, -132.49f, 83.53f);
+    auto priest = loggedIn(context, db, 7, "Anduin", at);
+    auto victim = loggedIn(context, db, 8, "Garrosh", at);
+    priest.read();
+    victim.read();
+    auto caster = priest.session.character, held = victim.session.character;
+    held.state.values.setFactionTemplate(85u); // (an orc's)
+    caster.pets.takePlayerPossession(held, null);
+    assert(caster.pets.possessedPlayer is held && caster.pets.activeMover == held.state.guid);
+    assert(held.crowdControl.playerPossessor == caster.state.guid && held.crowdControl.charmed);
+    assert(held.state.values.get!UNIT_FIELD_CHARMEDBY == caster.state.guid
+        && caster.state.values.get!UNIT_FIELD_CHARM == held.state.guid);
+    assert(held.state.values.factionTemplate == caster.state.values.factionTemplate);
+    assert(opcodesOf(priest.read()).canFind(Opcode.SMSG_CLIENT_CONTROL_UPDATE), "the caster's client takes it");
+    assert(opcodesOf(victim.read()).canFind(Opcode.SMSG_CLIENT_CONTROL_UPDATE), "the victim's loses it");
+
+    // Its own client's move is refused; the caster's moves it.
+    const before = held.state.position;
+    victim.write(Opcode.MSG_MOVE_HEARTBEAT, moveTo(Position(before.x + 5, before.y, before.z)));
+    assert(held.state.position.x == before.x, "its own client moves nothing");
+    priest.write(Opcode.MSG_MOVE_HEARTBEAT, moveTo(Position(before.x + 8, before.y, before.z)));
+    assert(held.state.position.x == before.x + 8 && caster.state.position.x == at.x, "the caster's client moves it");
+
+    caster.pets.endCharm();
+    assert(caster.pets.possessedPlayer is null && caster.pets.activeMover == 0 && !held.crowdControl.charmed);
+    assert(held.state.values.factionTemplate == 85 && held.state.values.get!UNIT_FIELD_CHARMEDBY == 0);
+    victim.write(Opcode.MSG_MOVE_HEARTBEAT, moveTo(Position(before.x + 10, before.y, before.z)));
+    assert(held.state.position.x == before.x + 10, "its own again");
+}

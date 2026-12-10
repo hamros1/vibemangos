@@ -466,6 +466,8 @@ final class Honor
     private WorldEnvironment env;
     private Groups groups;
     private PlayerDirectory players;
+    /// Told of each honorable kill credited to this player (3.3.5a: Wintergrasp's ranks); null: none.
+    package(dmangos.world) void delegate() honorableKilled;
 
     ///
     this(Character me, WorldEnvironment env, Groups groups, PlayerDirectory players)
@@ -693,6 +695,8 @@ final class Honor
             const points = honorableKillPoints(me.state.level, victim.level, victim.visualRank,
                 killsTodayOf(cast(uint) victim.guid), groupSize);
         addPoints(points, HonorType.honorable, 4, cast(uint) victim.guid, victim.guid, victim.rank);
+        if (honorableKilled !is null)
+            honorableKilled();
         static if (isWotlk) // achievements: TrinityCore's `HK_CLASS`, `HK_RACE`, `HONORABLE_KILL_AT_AREA`, `HONORABLE_KILL`
         {
             import dmangos.world.character.achievements : CountedOn, CriteriaType;

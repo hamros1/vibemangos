@@ -32,51 +32,6 @@ package(dmangos.world) bool isArcaneMissilesChannel(const ref SpellInfo spell)
         && spell.casting.applyAuraName[0] == AuraType.periodicTriggerSpell && spell.casting.amplitude[0] > 0;
 }
 
-/// A next-swing spell with one weapon effect, aimed at one enemy or a chain of enemies.
-package(dmangos.world) int nextWeaponSwingEffect(const ref SpellInfo spell)
-{
-    import std.algorithm.comparison : among;
-
-    if (!isNextMeleeSwingSpell(spell))
-        return -1;
-    int weapon = -1;
-    foreach (i, effect; spell.effect)
-    {
-        if (effect == SpellEffect.none)
-            continue;
-        if (weapon >= 0 || !isWeaponDamage(effect)
-            || spell.implicitTargetA[i] != ImplicitTarget.enemy
-            || spell.casting.implicitTargetB[i] != ImplicitTarget.none)
-            return -1;
-        weapon = cast(int) i;
-    }
-    return weapon;
-}
-
-package(dmangos.world) SpellMissInfo weaponSpellMiss(const ref MeleeDamage hit)
-{
-    if (hit.targetState == VictimState.isImmune)
-        return SpellMissInfo.immune;
-    switch (hit.outcome)
-    {
-    case MeleeHitOutcome.miss: return SpellMissInfo.miss;
-    case MeleeHitOutcome.dodge: return SpellMissInfo.dodge;
-    case MeleeHitOutcome.parry: return SpellMissInfo.parry;
-    case MeleeHitOutcome.evade: return SpellMissInfo.evade;
-    default: return SpellMissInfo.none;
-    }
-}
-
-/// A creature's rolled weapon damage, plus the effect's bonus or as a percentage of the roll.
-package(dmangos.world) uint creatureWeaponSpellDamage(SpellEffect effect, uint damage, int value, uint level, uint armor)
-{
-    import dmangos.world.combat : armorReducedDamage;
-
-    if (effect == SpellEffect.weaponPercentDamage)
-        return cast(uint)(damage * (value > 0 ? value : 0) / 100.0f);
-    return damage + (value > 0 ? cast(uint) armorReducedDamage(level, armor, value) : 0);
-}
-
 /// See the module documentation.
 mixin template CreatureCasting()
 {
@@ -92,8 +47,9 @@ mixin template CreatureCasting()
     import dmangos.world.spells.auras : makeAura;
     import dmangos.world.spells.difficulty : forDifficulty;
     import dmangos.world.combat : AttackType, calculateMeleeDamage, hasInArc, MeleeDamage, MeleeHitOutcome;
-    import dmangos.world.creatures.casting : creatureWeaponSpellDamage, isArcaneMissilesChannel, nextWeaponSwingEffect,
-        weaponSpellMiss;
+    import std.typecons : Nullable;
+    import dmangos.world.creatures.casting : isArcaneMissilesChannel;
+    import dmangos.world.spells.damage : creatureWeaponSpellDamage, nextWeaponSwingEffect, weaponSpellMiss;
     import dmangos.world.creatures.eventai;
     import dmangos.world.creatures.motion : launch, stopMoving;
     import dmangos.world.session.opcodes : ChatType, Language, Opcode;
@@ -1118,7 +1074,7 @@ mixin template CreatureCasting()
             // Around its target, unless it is at its own place: itself, its source, or the destination at itself
             // (`TARGET_LOCATION_CASTER_DEST`: a creature's cast at a unit gives no destination, so CMaNGOS sets it
             // at the caster).
-            auto center = trapOrigin.isNull ? me.position : trapOrigin.get;
+            auto center = castCenter();
             if (area && !aroundItself && a != ImplicitTarget.casterSource && a != ImplicitTarget.caster
                     && a != ImplicitTarget.locationCasterDest && target != me.guid)
                 if (auto other = world_.unit(target))
@@ -1497,7 +1453,7 @@ mixin template CreatureCasting()
         {
             namedEffect = selectedWeaponTargets is null ? selectableNamedCreatureEffect(spell) : noEffect;
             namedEntries = context is null ? lore.spellScriptTargets(spell.id) : context.remoteSpells.namedCreatureEntries(spell, namedEffect);
-            objectOrigin = me.position;
+            objectOrigin = castCenter();
             namedShape = namedEffect != noEffect ? namedCreatureShape(*spell, namedEffect) : ImplicitTarget.none;
             namedRange = namedEffect != noEffect ? namedCreatureRadius(*spell, namedEffect, lore.clientData) : 0;
             routeNamed = context !is null && context.cluster.sendAreaDamage !is null;
@@ -1689,6 +1645,11 @@ mixin template CreatureCasting()
             c.active = true;
             c.weaponRolls = weaponRolls;
             c.gameObjectOrigin = objectOrigin;
+            if (!aimedAt.isNull) // the spot it was aimed at (a siege vehicle's shot): its destination
+            {
+                c.targets.mask |= TargetFlags.destLocation;
+                c.targets.dest = [aimedAt.get.x, aimedAt.get.y, aimedAt.get.z];
+            }
             foreach (i; 0 .. 3)
             {
                 if (spell.effect[i] == SpellEffect.applyAreaAuraParty || spell.effect[i] == SpellEffect.applyAreaAuraPet
@@ -1812,7 +1773,7 @@ mixin template CreatureCasting()
     }
 
     // Instant effects of a creature-owned trap originate at the trap, even if its owner moved.
-    private imported!"std.typecons".Nullable!Position trapOrigin;
+    private Nullable!Position trapOrigin;
 
     package(dmangos.world) void springTrap(uint spell, ulong target, Position at)
     {
@@ -1820,6 +1781,25 @@ mixin template CreatureCasting()
         trapOrigin = at;
         scope(exit) trapOrigin = previous;
         castFor(spell,target,Yes.triggered);
+    }
+
+    // A spot its cast is aimed at (a siege vehicle's shot, where it lands): the center of its areas, its destination.
+    private Nullable!Position aimedAt;
+
+    /// It casts `spell` aimed at `at` (its driver's aim, or the spot a missile of its lands): for an instant cast,
+    /// whose areas are about that spot. `triggered`: no cost, no cooldown. Whether it began.
+    package(dmangos.world) bool castAimed(const(SpellInfo)* spell, Position at, bool triggered)
+    {
+        auto previous = aimedAt;
+        aimedAt = at;
+        scope(exit) aimedAt = previous;
+        return castSpell(spell, 0, triggered ? castTriggered : 0);
+    }
+
+    /// Where its cast is about: a trap's place, the spot aimed at, or itself.
+    private Position castCenter()
+    {
+        return !trapOrigin.isNull ? trapOrigin.get : !aimedAt.isNull ? aimedAt.get : me.position;
     }
 
     private bool sendCreatureAreaEffects(const(SpellInfo)* spell, ulong target, bool triggered, bool auraAbsent)
@@ -1839,7 +1819,7 @@ mixin template CreatureCasting()
             const shape = creatureAreaShape(*spell, i);
             if (shape == ImplicitTarget.none)
                 continue;
-            auto at = trapOrigin.isNull ? me.position : trapOrigin.get;
+            auto at = castCenter();
             if (shape == ImplicitTarget.enemiesAroundDest)
                 if (auto primary = spellTarget(target))
                     at = primary.position;

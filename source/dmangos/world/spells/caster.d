@@ -195,6 +195,27 @@ struct Caster
         }
     }
 
+    /// It casts `spell` at the spot `at` as a triggered spell: where its missile lands (3.3.5a's
+    /// `SPELL_EFFECT_TRIGGER_MISSILE`: a siege vehicle's boulder, its spell's areas about that spot).
+    void castTriggeredAt(const(SpellInfo)* spell, Position at)
+    {
+        import dmangos.world.spells.casting : SpellTargets, TargetFlags;
+
+        final switch (kind)
+        {
+        case UnitKind.none: return;
+        case UnitKind.player:
+            SpellTargets targets;
+            targets.mask = TargetFlags.destLocation;
+            targets.dest = [at.x, at.y, at.z];
+            character.spells.castSpell(spell, targets, Yes.triggered, 0);
+            return;
+        case UnitKind.creature:
+            ai.castAimed(spell, at, triggered: true);
+            return;
+        }
+    }
+
     /// It casts `spell` at `target` as a triggered spell (no cost, no cast time): a trigger effect's, a proc's.
     void castTriggered(const(SpellInfo)* spell, ulong target)
     {

@@ -19,6 +19,8 @@ import dmangos.world.spells : SpellInfo;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.combat : resilienceCritFactor, resilienceReduced;
+import dmangos.world.combat : MeleeDamage, MeleeHitOutcome, VictimState;
+import dmangos.world.spells.casting : isNextMeleeSwingSpell, SpellMissInfo;
 import dmangos.world.creatures.ai : assistThreat;
 import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.objects : isPlayerGuid;
@@ -1066,4 +1068,49 @@ void healMaxHealth(ref Caster caster, const(SpellInfo)* spell, UnitRef target)
         p.auras.procAuras(spellProcFlags(*spell, Yes.positive, No.victim), target, hit);
     else
         caster.ai.procAuras(spellProcFlags(*spell, Yes.positive, No.victim), target, hit);
+}
+
+/// A next-swing spell with one weapon effect, aimed at one enemy or a chain of enemies.
+package(dmangos.world) int nextWeaponSwingEffect(const ref SpellInfo spell)
+{
+    import std.algorithm.comparison : among;
+
+    if (!isNextMeleeSwingSpell(spell))
+        return -1;
+    int weapon = -1;
+    foreach (i, effect; spell.effect)
+    {
+        if (effect == SpellEffect.none)
+            continue;
+        if (weapon >= 0 || !isWeaponDamage(effect)
+            || spell.implicitTargetA[i] != ImplicitTarget.enemy
+            || spell.casting.implicitTargetB[i] != ImplicitTarget.none)
+            return -1;
+        weapon = cast(int) i;
+    }
+    return weapon;
+}
+
+package(dmangos.world) SpellMissInfo weaponSpellMiss(const ref MeleeDamage hit)
+{
+    if (hit.targetState == VictimState.isImmune)
+        return SpellMissInfo.immune;
+    switch (hit.outcome)
+    {
+    case MeleeHitOutcome.miss: return SpellMissInfo.miss;
+    case MeleeHitOutcome.dodge: return SpellMissInfo.dodge;
+    case MeleeHitOutcome.parry: return SpellMissInfo.parry;
+    case MeleeHitOutcome.evade: return SpellMissInfo.evade;
+    default: return SpellMissInfo.none;
+    }
+}
+
+/// A creature's rolled weapon damage, plus the effect's bonus or as a percentage of the roll.
+package(dmangos.world) uint creatureWeaponSpellDamage(SpellEffect effect, uint damage, int value, uint level, uint armor)
+{
+    import dmangos.world.combat : armorReducedDamage;
+
+    if (effect == SpellEffect.weaponPercentDamage)
+        return cast(uint)(damage * (value > 0 ? value : 0) / 100.0f);
+    return damage + (value > 0 ? cast(uint) armorReducedDamage(level, armor, value) : 0);
 }
