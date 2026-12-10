@@ -17,6 +17,15 @@ server does:
 
 Paths are relative to `source/dmangos/world`.
 
+## Status
+
+The owner asked for all of these to be fixed (2026-12-10). Fixed so far:
+
+- **C1** (attack power): 3.3.5a takes an effect's amount from its own tooltip's formula, where that formula has
+  the attack power in it (`spells/tooltipformula.d`). This covers 253 effects: shots, stings, poisons, finishing
+  moves by combo point, judgements, diseases, Rend, Concussion Blow, Shockwave and others. The 2.4.3 attack-power
+  rules no longer apply in 3.3.5a. Ferocious Bite now spends at most 30 extra energy, at $f1 + AP/410 a point.
+
 ## Causes behind many findings
 
 | # | Cause | Effect | Where |

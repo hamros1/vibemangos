@@ -10,6 +10,7 @@ module dmangos.world.spells;
 
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.spells.tooltipmasks : fixAffectMasks;
+import dmangos.world.spells.tooltipformula : Binding;
 
 public import dmangos.world.spells.ids : AuraType, DamageClass, ImplicitTarget, SpellEffect;
 
@@ -421,6 +422,38 @@ final class SpellData
     private SpellLearnSpellNode[][uint] learnSpells;  // spell -> spells learned with it
     private SpellLearnSkillNode[uint] learnSkills;    // spell -> skill it teaches
     SpellProcEvent[uint] procEvents;                  /// `spell_proc_event`, by its (first rank's) spell
+    /// 3.3.5a: the formulas its tooltips give an effect's amount by (`dmangos.world.spells.tooltipformula`), by
+    /// `spell * 4 + effect`
+    StaticMap!(uint, Binding) formulas;
+
+    /// ditto, of one effect; null if none
+    const(Binding)* formula(uint spell, size_t effect) const
+    {
+        return spell * 4 + cast(uint) effect in formulas;
+    }
+
+    /// Whether effect `e` of spell `id` deals or heals an amount: a tooltip formula's place (its damage, a weapon
+    /// blow's bonus, a heal, a leech, a periodic one, an absorb).
+    bool dealsAmount(uint id, size_t e) const
+    {
+        const spell = id in byId;
+        if (spell is null || e > 2)
+            return false;
+        switch (spell.effect[e])
+        {
+        case SpellEffect.schoolDamage, SpellEffect.healthLeech, SpellEffect.heal, SpellEffect.weaponDamageNoschool,
+                SpellEffect.weaponDamage, SpellEffect.normalizedWeaponDmg:
+            return true;
+        case SpellEffect.applyAura, SpellEffect.persistentAreaAura, SpellEffect.applyAreaAuraParty,
+                SpellEffect.applyAreaAuraRaid, SpellEffect.applyAreaAuraPet, SpellEffect.applyAreaAuraFriend,
+                SpellEffect.applyAreaAuraEnemy, SpellEffect.applyAreaAuraOwner:
+            const type = spell.casting.applyAuraName[e];
+            return type == AuraType.periodicDamage || type == AuraType.periodicHeal || type == AuraType.periodicLeech
+                || type == AuraType.schoolAbsorb;
+        default:
+            return false;
+        }
+    }
 
     /// What the aura of `id` procs on (`spell_proc_event`, its rank's or its first rank's); null if the spell says.
     const(SpellProcEvent)* procEvent(uint id) const
@@ -596,6 +629,16 @@ final class SpellData
         LearnRow[] learnRows = world.queryAs!(LearnRow, "SELECT spell_id, learned_spell_id, active FROM spell_learn_spell")();
         data.build(client, chainRows, learnRows);
         data.fillThreatRanks();
+        static if (isWotlk)
+        {
+            import dmangos.world.spells.tooltipformula : loadFormulas;
+
+            size_t unread;
+            foreach (key, ref binding; loadFormulas(client.directory, (uint s, size_t e) => data.dealsAmount(s, e), unread))
+                data.formulas[key] = binding;
+            info!"%s spell effects take their amount by their tooltip's formula (%s formulas not read)"(
+                data.formulas.length, unread);
+        }
         info!"loaded %s spells, %s spell chain nodes, %s spell-learn links, %s spell-learn skills"(
             data.byId.length, data.chains.length, data.learnSpells.length, data.learnSkills.length);
         return data;

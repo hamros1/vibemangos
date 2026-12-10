@@ -9,6 +9,8 @@ module dmangos.world.spells.castmath;
 /// ditto
 mixin template CastMath()
 {
+    import dmangos.world.spells.tooltipformula : Binding;
+
     /**
      * The global cooldown `spell` starts. Patch 2.4.0: "Spell haste now reduces the global cooldown on spells, down to
      * a minimum of 1 second": a spell's (not a weapon's or an ability's) by the player's casting speed.
@@ -266,5 +268,117 @@ mixin template CastMath()
                         back = back > aura.amount[0] / 100.0f ? back : aura.amount[0] / 100.0f;
         if (back > 0)
             me.state.modifyPower(cast(Power) spell.casting.powerType, cast(int)(paid * back));
+    }
+
+    /**
+     * Effect `i` of `spell`'s amount (`rolled`) by its tooltip and a finishing move's combo points:
+     * $(UL
+     * $(LI 3.3.5a: by its tooltip's formula, where it has one with the attack power in it
+     *   (`dmangos.world.spells.tooltipformula`), not for a cast's own value (`custom`); a finishing move's line by its
+     *   combo points has their amount in it.)
+     * $(LI Else more for each combo point (`EffectPointsPerComboPoint`); 2.4.3's Eviscerate 3% of the attack power a
+     *   point too (CMaNGOS's `EffectSchoolDMG`).))
+     */
+    private int amountByTooltip(const(SpellInfo)* spell, size_t i, int rolled, bool custom)
+    {
+        import std.math : isNaN, lround;
+
+        static if (isWotlk)
+            if (!custom)
+                if (auto b = env.worldData.spells.formula(spell.id, i))
+                {
+                    const v = byFormula(*b, spell, i, rolled);
+                    if (!isNaN(v))
+                    {
+                        import std.algorithm.searching : any;
+
+                        rolled = cast(int) lround(v);
+                        if (combo.spending && b.comboLine.any)
+                            return rolled;
+                    }
+                }
+        if (!combo.spending)
+            return rolled;
+        rolled += cast(int)(spell.casting.pointsPerComboPoint[i] * combo.spending);
+        static if (!isWotlk)
+        {
+            enum ulong eviscerate = 0x00020000;
+            enum uint familyRogue = 8;
+            if (spell.effect[i] == SpellEffect.schoolDamage && spell.casting.spellFamilyName == familyRogue
+                    && (spell.casting.spellFamilyFlags & eviscerate))
+                rolled += cast(int)(me.state.stats.attackPower * combo.spending * 0.03f);
+        }
+        return rolled;
+    }
+
+    /**
+     * 3.3.5a: effect `i` of `spell`'s amount by its tooltip's formula (`b`), with this player's numbers: its spell
+     * power only where the effect has no spell power coefficient of its own (the cast adds it by that), and a weapon
+     * blow's without the weapon's damage (the blow has it). NaN: the formula reads what it cannot.
+     */
+    private double byFormula(const ref Binding b, const(SpellInfo)* spell, size_t i, int rolled)
+    {
+        import dmangos.world.spells.casting : duration, effectValue;
+        import dmangos.world.spells.ids : isWeaponDamage;
+        import dmangos.world.spells.tooltipformula : formulaAmount, Stat;
+
+        const client = env.clientData;
+        const level = me.state.level;
+        double values(uint id, char letter, size_t e)
+        {
+            const s = env.worldData.spells.spell(id);
+            if (s is null || e > 2)
+                return 0;
+            const ms = duration(*s, client, level);
+            switch (letter)
+            {
+            case 'm', 's': return effectValue(*s, e, level, 0);
+            case 'M': return effectValue(*s, e, level, 0.9999f);
+            case 'o': return s.casting.amplitude[e] ? effectValue(*s, e, level, 0) * (ms / s.casting.amplitude[e]) : 0;
+            case 'b': return s.casting.pointsPerComboPoint[e];
+            case 'f': return s.casting.dmgMultiplier[e];
+            case 'd': return ms / 1000.0;
+            case 't': return s.casting.amplitude[e] / 1000.0;
+            case 'u': return s.casting.stackAmount;
+            case 'h': return s.casting.procChance;
+            case 'n': return s.casting.procCharges;
+            default: return 0;
+            }
+        }
+        const weapon = isWeaponDamage(spell.effect[i]);
+        const type = spell.casting.applyAuraName[i];
+        const heal = spell.effect[i] == SpellEffect.heal || type == AuraType.periodicHeal;
+        const held = me.state.inventory.equipped(equipmentSlotMainhand);
+        const proto = held is null ? null : held.proto;
+        const speed = proto is null ? 0 : proto.details.delay / 1000.0;
+        double stats(Stat s)
+        {
+            const ap = me.state.stats.attackPower;
+            final switch (s)
+            {
+            case Stat.attackPower: return ap;
+            case Stat.rangedAttackPower: return me.state.stats.rangedAttackPower;
+            case Stat.spellPower:
+                return !weapon && spell.casting.bonusMultiplier[i] > 0 ? 0
+                    : heal ? healingPower() : spellPower(1 << spell.casting.school);
+            case Stat.weaponSpeed: return speed;
+            case Stat.weaponBaseMax: return weapon || proto is null ? 0 : proto.details.damage[0].max;
+            case Stat.weaponBaseMin: return weapon || proto is null ? 0 : proto.details.damage[0].min;
+            case Stat.weaponMax: return weapon || proto is null ? 0 : proto.details.damage[0].max + ap / 14.0 * speed;
+            case Stat.weaponMin: return weapon || proto is null ? 0 : proto.details.damage[0].min + ap / 14.0 * speed;
+            case Stat.hands: return proto !is null && proto.inventoryType == InventoryType.twoHandWeapon ? 2 : 1;
+            case Stat.level: return level;
+            case Stat.comboPoints: return 0;
+            }
+        }
+        const periodic = type == AuraType.periodicDamage || type == AuraType.periodicHeal || type == AuraType.periodicLeech;
+        const amplitude = spell.casting.amplitude[i];
+        const ticks = periodic && amplitude ? duration(*spell, client, level) / cast(int) amplitude : 0;
+        double percent = 0;
+        foreach (j; 0 .. 3)
+            if (weapon && spell.effect[j] == SpellEffect.weaponPercentDamage)
+                percent = effectValue(*spell, j, level, 0) / 100.0;
+        return formulaAmount(b, spell.id, i, rolled, combo.spending, uniform01(me.map.random), ticks > 0 ? ticks : 0,
+            percent, &values, &stats);
     }
 }

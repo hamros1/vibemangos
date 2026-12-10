@@ -709,12 +709,13 @@ final class ClassRules
         import dmangos.world.core.defines : Power;
 
         // Bloodthirst
-        // (2.4.3 gave Bloodthirst 0x40000000000 and Shield Slam 0x20000000000; 0x2000000 is Mortal Strike's there)
-        if (ofFamily(spell, SpellFamily.warrior, isTbc ? 0x40000000000 : 0x2000000) && spell.casting.spellIconId == 38)
+        // (2.4.3 gave Bloodthirst 0x40000000000 and Shield Slam 0x20000000000; 0x2000000 is Mortal Strike's there.
+        // 3.3.5a: both by their tooltips' formulas, `dmangos.world.spells.tooltipformula`)
+        if (!isWotlk && ofFamily(spell, SpellFamily.warrior, isTbc ? 0x40000000000 : 0x2000000) && spell.casting.spellIconId == 38)
             return damage * me.state.stats.attackPower / 100;
         // Victory Rush: "${$AP*$m1/100} damage" (2.4.3's tooltip)
         enum uint victoryRush = 34_428;
-        if (spell.id == victoryRush)
+        if (!isWotlk && spell.id == victoryRush)
             return damage * me.state.stats.attackPower / 100;
         // Shield Slam (the same family flag): its damage and the shield's block value.
         if (ofFamily(spell, SpellFamily.warrior, isTbc ? 0x20000000000 : 0x2000000) && spell.casting.spellIconId == 413)
@@ -723,10 +724,17 @@ final class ClassRules
         enum uint ferociousBiteVisual = 6587;
         if (ofFamily(spell, SpellFamily.druid, 0x800000) && spell.casting.spellVisual == ferociousBiteVisual)
         {
-            const energy = cast(int) me.state.values.power(Power.energy);
-            damage += cast(int)(energy * spell.casting.dmgMultiplier[i]);
+            int energy = cast(int) me.state.values.power(Power.energy);
+            // 3.3.5a: "converts each extra point of energy (up to a maximum of $s2 extra energy) into
+            // ${$f1+$AP/410}.1 additional damage" (its tooltip; the combo points' attack power is its formula's)
+            static if (isWotlk)
+            {
+                energy = energy < spell.simpleValue(1) ? energy : spell.simpleValue(1);
+                damage += cast(int)(energy * (spell.casting.dmgMultiplier[i] + me.state.stats.attackPower / 410.0f));
+            }
+            else
+                damage += cast(int)(energy * spell.casting.dmgMultiplier[i] + me.state.stats.attackPower * 0.03f * me.spells.combo.spending);
             me.state.modifyPower(Power.energy, -energy);
-            damage += cast(int)(me.state.stats.attackPower * 0.03f * me.spells.combo.spending);
             return damage;
         }
         // Judgement of Command (`spell_judgement_of_command`): half, unless its target is stunned. Its damage spells
@@ -1438,7 +1446,7 @@ final class ClassRules
         foreach (i; 0 .. 3)
         {
             const type = spell.casting.applyAuraName[i];
-            if (type == AuraType.periodicDamage && me.spells.combo.spending)
+            if (!isWotlk && type == AuraType.periodicDamage && me.spells.combo.spending) // (3.3.5a: their tooltips' formulas)
             {
                 if (ofFamily(spell, SpellFamily.druid, 0x800000)) // Rip
                     values[i] += me.state.stats.attackPower * (me.spells.combo.spending > 4 ? 4 : me.spells.combo.spending) / 100;

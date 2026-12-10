@@ -2967,23 +2967,14 @@ package(dmangos.world):
     }
 
     /**
-     * The amount of effect `i` of `spell` as this player casts it: the cast's own (`effectCustom`) or rolled, more
-     * for each combo point of a finishing move (`EffectPointsPerComboPoint`; Eviscerate 3% of the attack power a
-     * point too: CMaNGOS's `EffectSchoolDMG`), with its modifiers (`effectMod`).
+     * The amount of effect `i` of `spell` as this player casts it: the cast's own (`effectCustom`) or rolled, by its
+     * tooltip's formula and its combo points (`amountByTooltip`), with its modifiers (`effectMod`).
      */
     package int effectAmount(const(SpellInfo)* spell, size_t i)
     {
-        int base = me.classRules.effectCustom.has(i) ? me.classRules.effectCustom.values[i] : effectValue(*spell, i, me.state.level, uniform01(me.map.random));
-        if (combo.spending)
-        {
-            base += cast(int)(spell.casting.pointsPerComboPoint[i] * combo.spending);
-            enum ulong eviscerate = 0x00020000;
-            enum uint familyRogue = 8;
-            if (spell.effect[i] == SpellEffect.schoolDamage && spell.casting.spellFamilyName == familyRogue
-                    && (spell.casting.spellFamilyFlags & eviscerate))
-                base += cast(int)(me.state.stats.attackPower * combo.spending * 0.03f);
-        }
-        return effectMod(spell, i, base);
+        const custom = me.classRules.effectCustom.has(i);
+        const base = custom ? me.classRules.effectCustom.values[i] : effectValue(*spell, i, me.state.level, uniform01(me.map.random));
+        return effectMod(spell, i, amountByTooltip(spell, i, base, custom));
     }
 
     /**
