@@ -167,8 +167,9 @@ icons, 186 and 2218, which no other mage spell has):
   fly in half the time (`auraapplication.hastened`).
 
 - **Heating Up** (400624, Fire): a crit of Fireball, Frostfire Bolt, Fire Blast or Scorch grants a stack of its buff
-  (400625: 25% off Pyroblast's cast time a stack, up to three), and Fire Blast's damage one more. Its buff's proc
-  flags are cleared (`SERVER_FIELDS`), so its one charge goes with Pyroblast alone.
+  (400625: 25% off Pyroblast's cast time a stack, up to three), and Fire Blast's damage one more. Its one charge goes
+  with Pyroblast: a modifier's charge is spent by the spells it changes, never by its proc flags (as 1.12's
+  Presence of Mind's).
 
 The talents with no proc row of 1.12's (Missile Barrage, Fingers of Frost, Heating Up) see a cast's end as a proc
 too; their rules take a hit that landed alone, so each rolls once a cast.
