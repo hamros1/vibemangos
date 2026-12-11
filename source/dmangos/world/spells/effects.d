@@ -22,7 +22,7 @@ import dmangos.world.combat.unit : UnitKind, UnitRef;
 import dmangos.clientversion : isWotlk;
 import dmangos.world.character : Character, tellDrunkenState;
 import dmangos.world.social.dungeonfinder : dungeonFinderSpell;
-import dmangos.world.spells.classspells : CustomValues;
+import dmangos.world.spells.classspells : ClassRules, CustomValues;
 
 /// A chance below 100 consumes one roll, regardless of how many targets the effect reaches.
 package(dmangos.world) bool rollEffectChance(ref imported!"std.random".Random rng, ubyte percent)
@@ -547,14 +547,21 @@ private bool mirrorImages(Character p, const(SpellInfo)* spell, size_t i, int va
         return false;
 }
 
-/// How a school damage effect's damage comes: its modifiers, its bounce, the class rules' factor on the whole.
-private auto schoolDamageHow(P)(P p, const(SpellInfo)* spell, size_t i, ulong target, uint bounce)
+/// How a school damage effect's damage comes: its modifiers, its bounce, the class rules' factor on the whole (a
+/// Forever realm's Ice Lance's on a Frozen `victim`'s too).
+private auto schoolDamageHow(P)(P p, const(SpellInfo)* spell, size_t i, UnitRef victim, uint bounce)
 {
     import dmangos.world.spells.damage : SpellBounce, SpellDamage;
+    import dmangos.world.spells.foreverrules : iceLanceFactor;
     import dmangos.world.spells.modifiers : SpellModOp;
 
+    float factor = 1;
+    if (p !is null)
+        factor = p.classRules.schoolDamageFactor(spell, victim.combatGuid) * iceLanceFactor(p.env.clientData,
+            spell.casting.spellFamilyName, spell.casting.spellIconId, spell.simpleValue(1),
+            ClassRules.frozenForSpellCrit(victim));
     return SpellDamage(true, SpellModOp.damage, bounce: SpellBounce(spell.casting.dmgMultiplier[i], bounce),
-        factor: p !is null ? p.classRules.schoolDamageFactor(spell, target) : 1);
+        factor: factor);
 }
 
 /// 3.3.5a's own effects (`applyTbcEffect`'s): a creature's enemy area aura (`dmangos.world.spells.enemyareas`),
@@ -637,7 +644,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         if (p is null) // a creature's: its spell's script may set the amount (`EffectDamage`: Thundercrash)
             damage = ai.effectDamageScript(spell, i, target, damage);
         spellDamage(caster, spell, victim, damage > 0 ? damage : 0, spell.casting.school,
-            schoolDamageHow(p, spell, i, target, bounce));
+            schoolDamageHow(p, spell, i, victim, bounce));
         break;
     }
     case SpellEffect.activateObject, SpellEffect.gameObjectDamage, SpellEffect.gameObjectRepair, SpellEffect.gameObjectSetDestructionState:

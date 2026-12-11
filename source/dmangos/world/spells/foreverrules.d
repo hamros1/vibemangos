@@ -30,7 +30,13 @@
  *   ${$s1/1000} sec": its first effect's value (2000 to 10000 milliseconds; its proc is the modern engine's
  *   leaving combat), the player's rage held that long once out of combat.)
  * $(LI Anger Management (12296, Arms): "... and reduces Rage loss while out of combat by $s4%": its fourth effect,
- *   30 in Forever's SpellEffect, which 1.12's three effects cannot hold.))
+ *   30 in Forever's SpellEffect, which 1.12's three effects cannot hold.)
+ * $(LI Ice Lance (1312002, the mage's): "Deals $s2% increased damage to Frozen targets": its second effect's dummy
+ *   (300: four times the damage) on a target a frost spell roots or stuns, as 2.4.3's Ice Lance's frozen target is.)
+ * $(LI Arcane Wrath (1326079, the mage's): "This spell gains additional Spell Damage equal to $s2% of your maximum
+ *   Mana": its second effect's dummy, the caster's spell power more for it, before its coefficient.)
+ * Ice Lance and Arcane Wrath are no talents: their spells are the mage's (family 3) of their icons, which no other
+ * mage spell of the patch's has.)
  */
 module dmangos.world.spells.foreverrules;
 
@@ -63,6 +69,9 @@ enum uint lingeringRage = 1_323_964;
 
 /// Anger Management (1.12's id), and its fourth effect's percent less rage lost out of combat (Forever's data).
 enum uint angerManagement = 12_296, angerManagementRageKept = 30;
+
+/// Ice Lance's and Arcane Wrath's icons (`SpellIconID`), and the mage's spell family.
+enum uint iceLanceIcon = 186, arcaneWrathIcon = 2218, mageFamily = 3;
 
 /// The weapon subclasses (`ItemSubclassWeapon`).
 private enum : int
@@ -310,4 +319,40 @@ unittest
     assert(spearingStrikePercent(client, 34_427, 75, 1, 7, true) == 150, "a mounted humanoid");
     assert(spearingStrikePercent(client, 34_427, 75, 1, 7, false) == 75);
     assert(spearingStrikePercent(client, 12_294, 75, 1, giant, false) == 75, "no other spell's");
+}
+
+/// Whether `client` is a Forever realm's (`ClientData.foreverIds`).
+private bool isForever(const ClientData client)
+{
+    return client !is null && client.foreverIds.length > 0;
+}
+
+/// Ice Lance's factor on its damage (a spell of `family` and `icon`; `more`, its second effect's value) to a target
+/// `frozen` or not.
+float iceLanceFactor(const ClientData client, uint family, uint icon, int more, bool frozen)
+{
+    return frozen && family == mageFamily && icon == iceLanceIcon && isForever(client) ? 1 + more / 100.0f : 1;
+}
+
+/// Arcane Wrath's spell power more (a spell of `family` and `icon`; `percent`, its second effect's value) for a
+/// caster of `maxMana`.
+int arcaneWrathPower(const ClientData client, uint family, uint icon, int percent, uint maxMana)
+{
+    return family == mageFamily && icon == arcaneWrathIcon && isForever(client)
+        ? cast(int)(ulong(maxMana) * percent / 100) : 0;
+}
+
+// Ice Lance: four times its damage to a Frozen target, a Forever realm's alone; Arcane Wrath: 5% of 4000 mana.
+unittest
+{
+    auto client = new ClientData;
+    assert(iceLanceFactor(client, mageFamily, iceLanceIcon, 300, true) == 1, "not a Forever realm's");
+    assert(arcaneWrathPower(client, mageFamily, arcaneWrathIcon, 5, 4000) == 0);
+    client.foreverIds[weaponmaster] = 34_335;
+    assert(iceLanceFactor(client, mageFamily, iceLanceIcon, 300, true) == 4);
+    assert(iceLanceFactor(client, mageFamily, iceLanceIcon, 300, false) == 1);
+    assert(iceLanceFactor(client, 0, iceLanceIcon, 300, true) == 1, "Summon Ice Totem's icon");
+    assert(arcaneWrathPower(client, mageFamily, arcaneWrathIcon, 5, 4000) == 200);
+    assert(arcaneWrathPower(client, mageFamily, iceLanceIcon, 5, 4000) == 0);
+    assert(iceLanceFactor(null, mageFamily, iceLanceIcon, 300, true) == 1);
 }

@@ -116,7 +116,12 @@ uint spellDamageBonus(ref Caster caster, const(SpellInfo)* spell, uint school)
 {
     if (school == 0 || school >= 7)
         return 0;
-    const done = caster.spellPower(1 << school) + relicBonus(caster, spell, heal: false);
+    import dmangos.world.spells.foreverrules : arcaneWrathPower;
+
+    int done = caster.spellPower(1 << school) + relicBonus(caster, spell, heal: false);
+    if (auto p = caster.character) // (a Forever realm's Arcane Wrath: its share of the caster's mana)
+        done += arcaneWrathPower(p.env.clientData, spell.casting.spellFamilyName, spell.casting.spellIconId,
+            spell.simpleValue(1), p.state.values.maxPower(0));
     return done <= 0 ? 0 : cast(uint)(done * directCoefficient(caster, spell, heal: false));
 }
 

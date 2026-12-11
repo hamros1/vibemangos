@@ -144,6 +144,13 @@ The warrior's rules not yet built:
 - Improved Whirlwind's damage to the closest enemy; Gore Drinker's healing blows after its listed abilities;
   Blood Craze's trigger on a blow of more than $m2% of health.
 
+The mage's, so far (Ice Lance and Arcane Wrath are no talents: the rules know their spells as the mage's of their
+icons, 186 and 2218, which no other mage spell has):
+- **Ice Lance** (1312002): its second effect's dummy, 300% more damage, on a target that a frost spell roots or
+  stuns (Frost Nova, Freeze), as 2.4.3's Ice Lance's frozen target is.
+- **Arcane Wrath** (1326079): its second effect's dummy, 5% of the caster's maximum mana as spell power for it,
+  before its coefficient.
+
 ## How each part is converted
 
 - **Spell.dbc's layout.** The 173 fields are named in `tools/forever/spells.py`. The order comes from matching a spell
