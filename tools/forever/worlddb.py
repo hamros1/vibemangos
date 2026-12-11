@@ -102,10 +102,11 @@ def ground_area(record, before, by_id, dbc):
     return server
 
 
-# The spells whose dummies the server's Forever rules read (dmangos.world.spells.foreverrules), not 1.12's effect in
-# their slots: Hack and Slash's five ranks, on 1.12's Sword Specialization's ids, whose first effect is a dagger's crit,
-# not 1.12's proc of an extra attack.
-RULE_DUMMIES = frozenset(range(13960, 13965))
+# The spells that keep Forever's dummies, not 1.12's effect in their slots: those a Forever rule reads
+# (dmangos.world.spells.foreverrules), Hack and Slash's five ranks on 1.12's Sword Specialization's ids, whose first
+# effect is a dagger's crit, not 1.12's extra attack; and Improved Starfire's two, whose own second effect is the stun
+# proc 1.12's first was (both kept, Starfire stunned twice).
+RULE_DUMMIES = frozenset(list(range(13960, 13965)) + [16850, 34605])
 
 
 def kept_effects(record, before):

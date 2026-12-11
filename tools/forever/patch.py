@@ -200,8 +200,11 @@ SERVER_FIELDS = {1290261: {"ProcFlags": 0x14, "ProcChance": 100},
                  400589: {"ProcCharges": 1},
                  13960: {"ProcChance": 100, "EquippedItemSubClassMask": 0}}
 # Talents whose proc chance is an effect's value (the effect's index), each rank's own: Bloodthrill's "a $s1%
-# chance", Master of Defense's "a $m1% chance", Winter's Chill's "a $m2% chance" (their ProcChance is 100).
-CHANCE_FROM_EFFECT = {1289682: 0, 1310316: 0, 11180: 1}
+# chance", Master of Defense's "a $m1% chance", Winter's Chill's "a $m2% chance" (their ProcChance is 100). And those
+# whose proc is 1.12's (tools/forever/worlddb.py kept_effects) at Forever's ProcChance of 100, which fired every time:
+# Setup's "$m1% chance" (15% to 45%), Blood Frenzy's "$m1% chance" (50%), Improved Starfire's "$s2% chance" (its own
+# proc's), Reckoning's "$m1% chance after Blocking" (its 2.5 times after a crit is not yet built).
+CHANCE_FROM_EFFECT = {1289682: 0, 1310316: 0, 11180: 1, 13983: 0, 16958: 0, 16850: 1, 20177: 0}
 
 # The 1.12 client's packets name a spell in 16 bits in places (the spellbook at login, cooldowns, a superseded spell).
 LAST_ID = 0xFFFF

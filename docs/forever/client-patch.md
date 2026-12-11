@@ -182,6 +182,15 @@ The rogue's, so far:
   1.12's sword-only weapon and 1% proc chance (`SERVER_FIELDS`), and `worlddb.py` keeps its dummies, where it had put
   back 1.12's extra attack proc in the first slot (`RULE_DUMMIES`).
 
+Where `worlddb.py` puts 1.12's proc back for a dummy, the proc chance is Forever's, and Forever often moved the
+chance into an effect with a ProcChance of 100: Setup's combo point, Blood Frenzy's rage and Reckoning's extra
+attack came every time, and Improved Starfire stunned twice (1.12's proc put back beside its own). Their chances are
+now their effects' (`CHANCE_FROM_EFFECT`), and Improved Starfire keeps Forever's effects (`RULE_DUMMIES`). Still
+1.12's in what triggers them, against Forever's tooltips: Fire Power, Shatter, Enrage, Reckoning's crits, Blood
+Craze, Blessed Recovery, Improved Shadow Bolt, Nightfall, Soul Siphon, Thick Hide, Overgrowth, Illumination,
+Inspiration, Elemental Devastation, Relentless Strikes, Remorseless Attacks, Vindication, Pyroclasm; each class's
+rules take them in turn.
+
 The talents with no proc row of 1.12's (Missile Barrage, Fingers of Frost, Heating Up) see a cast's end as a proc
 too; their rules take a hit that landed alone, so each rolls once a cast.
 
