@@ -155,6 +155,15 @@ icons, 186 and 2218, which no other mage spell has):
   mask names none of the patch's spells, so the buff holds the mage's damage spells, as the tooltip's "your next
   spells": each is cast as if the target were Frozen (Ice Lance's damage, Shatter's crit) and spends one, a missile's
   as it lands (so Ice Lance's last charge still counts; 3.3.5a's Fingers of Frost spends the same way).
+- **Winter's Chill** (11180, Frost): its proc chance is its second effect (20% to 100%: `CHANCE_FROM_EFFECT`).
+  1.12's proc row takes every frost spell, so the rule takes Frostbolt and an Ice Lance under Fingers of Frost
+  alone. Its debuff (12579) is aura 271, 20% more damage a stack from the caster's Cone of Cold, which spends it as
+  it hits. Not yet built: its "additional $s3% of your spell damage" for that Cone of Cold.
+
+Aura 271, more damage taken from the aura's caster by the spells of its class mask, is 3.3.5a's
+`SPELL_AURA_MOD_DAMAGE_FROM_CASTER`: the server now reads it on 1.12 too (none of 1.12's own spells have it), so
+Forever's Hemorrhage (Rupture and Garrote) and Stormstrike have it as well. It counts by its stacks, which fixed
+3.3.5a's Shadow Embrace and Razorice, which had counted one stack.
 
 ## How each part is converted
 

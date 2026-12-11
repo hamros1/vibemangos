@@ -40,6 +40,12 @@
  *   a mage's spell that slows; the buff (400669) is cast with its first effect the talent's $m1, and holds that many
  *   of the mage's damage spells (its class mask names none of the patch's spells), each spending one
  *   (`ClassRules.fingersOfFrost`, as 3.3.5a's: Ice Lance's damage, Shatter's crit).)
+ * $(LI Winter's Chill (11180, Frost): "Gives your Frostbolt and Fingers of Frost empowered Ice Lance spells a $m2%
+ *   chance to apply Winter's Chill, increasing the target's damage taken from your next Cone of Cold by $12579s1%":
+ *   its proc chance is its second effect (tools/forever/patch.py); 1.12's proc row takes every frost spell, so the
+ *   rule takes Frostbolt (family flag 0x20) and an Ice Lance under Fingers of Frost alone. The debuff (12579) is
+ *   271's (`AuraSet.fromCasterFactor`, by its stacks); the caster's Cone of Cold (0x200) spends it as it hits. Its
+ *   "additional $s3% of your spell damage" is not yet built.)
  * Ice Lance and Arcane Wrath are no talents: their spells are the mage's (family 3) of their icons, which no other
  * mage spell of the patch's has.)
  */
@@ -326,6 +332,34 @@ unittest
     assert(spearingStrikePercent(client, 12_294, 75, 1, giant, false) == 75, "no other spell's");
 }
 
+/// Forever's Winter's Chill talent (its first rank, 1.12's id) and its debuff; Frostbolt's and Cone of Cold's family
+/// flags.
+enum uint wintersChill = 11_180, wintersChillDebuff = 12_579;
+enum ulong frostboltFlag = 0x20, coneOfColdFlag = 0x200; /// ditto
+
+/// What Winter's Chill's proc (`spell`, the aura's: a rank of it) does with a hit by a spell of `family`, `flags` and
+/// `icon` (`fingers`: under Fingers of Frost).
+enum WintersChillHit
+{
+    notIts, /// the aura is no Winter's Chill: its own way
+    applies, /// Frostbolt, an Ice Lance under Fingers of Frost: its chance to apply the debuff
+    spends, /// Cone of Cold: the caster's debuff on the target goes, after its damage
+    nothing, /// another spell
+}
+
+/// ditto
+WintersChillHit wintersChillHit(const ClientData client, uint spell, uint family, ulong flags, uint icon, bool fingers)
+{
+    if (!isForeverTalent(client, spell, wintersChill))
+        return WintersChillHit.notIts;
+    if (family != mageFamily)
+        return WintersChillHit.nothing;
+    if (flags & coneOfColdFlag)
+        return WintersChillHit.spends;
+    return (flags & frostboltFlag) || (icon == iceLanceIcon && fingers) ? WintersChillHit.applies
+        : WintersChillHit.nothing;
+}
+
 /// Forever's Fingers of Frost talent (its first rank) and its buff.
 enum uint fingersOfFrostTalent = 400_647, fingersOfFrostBuff = 400_669;
 
@@ -375,6 +409,24 @@ unittest
     assert(arcaneWrathPower(client, mageFamily, arcaneWrathIcon, 5, 4000) == 200);
     assert(arcaneWrathPower(client, mageFamily, iceLanceIcon, 5, 4000) == 0);
     assert(iceLanceFactor(null, mageFamily, iceLanceIcon, 300, true) == 1);
+}
+
+// Winter's Chill: Frostbolt applies, Ice Lance under Fingers of Frost alone, Cone of Cold spends; Frost Nova, another
+// class's spell: nothing; another talent: its own way.
+unittest
+{
+    auto client = new ClientData;
+    client.addTalentSpell(11_180, 2011, 0);
+    client.addTalentSpell(28_595, 2011, 4);
+    client.foreverIds[weaponmaster] = 34_335;
+    alias W = WintersChillHit;
+    assert(wintersChillHit(client, 28_595, mageFamily, 0x20, 188, false) == W.applies);
+    assert(wintersChillHit(client, 11_180, mageFamily, 0xA0000, iceLanceIcon, true) == W.applies);
+    assert(wintersChillHit(client, 11_180, mageFamily, 0xA0000, iceLanceIcon, false) == W.nothing);
+    assert(wintersChillHit(client, 11_180, mageFamily, 0x80200, 35, false) == W.spends);
+    assert(wintersChillHit(client, 11_180, mageFamily, 0x80040, 193, false) == W.nothing, "Frost Nova");
+    assert(wintersChillHit(client, 11_180, 7, 0x20, 188, false) == W.nothing);
+    assert(wintersChillHit(client, 12_294, mageFamily, 0x20, 188, false) == W.notIts);
 }
 
 // Fingers of Frost: a mage's chill on a roll under its 15% grants the buff; another class's slow, a roll over, its

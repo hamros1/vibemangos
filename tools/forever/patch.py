@@ -195,8 +195,8 @@ def class_masks(spell, forever):
 SERVER_FIELDS = {1290261: {"ProcFlags": 0x14, "ProcChance": 100},
                  1310316: {"EquippedItemClass": 4, "EquippedItemSubClassMask": 0x40}}
 # Talents whose proc chance is an effect's value (the effect's index), each rank's own: Bloodthrill's "a $s1%
-# chance", Master of Defense's "a $m1% chance" (their ProcChance is 100).
-CHANCE_FROM_EFFECT = {1289682: 0, 1310316: 0}
+# chance", Master of Defense's "a $m1% chance", Winter's Chill's "a $m2% chance" (their ProcChance is 100).
+CHANCE_FROM_EFFECT = {1289682: 0, 1310316: 0, 11180: 1}
 
 # The 1.12 client's packets name a spell in 16 bits in places (the spellbook at login, cooldowns, a superseded spell).
 LAST_ID = 0xFFFF

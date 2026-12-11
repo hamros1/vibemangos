@@ -452,6 +452,8 @@ final class Procs
                     me.classRules.swingDodgedBy(other.combatGuid, MeleeHitOutcome.dodge);
                 if (opens >= 0)
                     return opens > 0;
+                if (hit.spell !is null && !wintersChillHit(aura, hit, other))
+                    return false;
             }
             auto c = ProcCast(aura.spell.triggerSpell[i], other ? other.combatGuid : me.state.guid);
             if (aura.type(i) == AuraType.procTriggerSpellWithValue)
@@ -514,6 +516,23 @@ final class Procs
         default:
             return aura.charges != 0; // a proc that only counts (`HandleNULLProc`): a charge goes
         }
+    }
+
+    /// A Forever realm's Winter's Chill (`foreverrules.wintersChillHit`) at `hit` on `other`: whether it applies its
+    /// debuff (its own proc's way, its chance); Cone of Cold spends the caster's debuff there.
+    private bool wintersChillHit(Aura aura, const ref ProcHit hit, UnitRef other)
+    {
+        import dmangos.world.spells.auraapplication : loseAuraOf;
+        import dmangos.world.spells.foreverrules : wintersChillDebuff, WintersChillHit, wintersChillHit;
+
+        const what = wintersChillHit(env.clientData, aura.spell.id, hit.spell.casting.spellFamilyName,
+            hit.spell.casting.spellFamilyFlags, hit.spell.casting.spellIconId, me.classRules.fingersOfFrost(hit.spell));
+        if (what == WintersChillHit.spends && other)
+            if (auto set = other.auraSet)
+                foreach (chill; set.list.dup)
+                    if (chill.spell.id == wintersChillDebuff && chill.caster == me.state.guid)
+                        loseAuraOf(me.map, other, chill);
+        return what == WintersChillHit.notIts || what == WintersChillHit.applies;
     }
 
     /**

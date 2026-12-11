@@ -1037,7 +1037,8 @@ struct AuraSet
     /**
      * 3.3.5a's `SPELL_AURA_MOD_DAMAGE_FROM_CASTER` (271: Haunt, the hunter's Noxious Stings): the factor (1: none) by
      * which `caster`'s own auras of it here raise the damage of its `spell`, each whose class mask takes it (TrinityCore
-     * 3.3.5 `SpellDamageBonusDone`, the cores' estimate).
+     * 3.3.5 `SpellDamageBonusDone`, the cores' estimate), by its stacks as every total (Shadow Embrace's three,
+     * Razorice's five). A Forever realm's spells have it too (Winter's Chill, Hemorrhage, Stormstrike); 1.12's none.
      */
     float fromCasterFactor(ulong caster, const ref SpellInfo spell) const
     {
@@ -1049,7 +1050,7 @@ struct AuraSet
             if (aura.caster == caster)
                 foreach (i; 0 .. 3)
                     if ((aura.effects & (1 << i)) && aura.type(i) == modDamageFromCaster && affects(aura, i, spell))
-                        factor *= 1 + aura.amount[i] / 100.0f;
+                        factor *= 1 + aura.amount[i] * cast(int) aura.stacks / 100.0f;
         return factor;
     }
 
@@ -1289,6 +1290,35 @@ unittest
     // The same spell from the same caster refreshes.
     set.apply(makeAura(&buff, 1, 10, 60_000, Yes.positive, [2, 0, 0]), values, isNew);
     assert(!isNew && set.list.length == 1);
+}
+
+// Damage from the caster (271, Winter's Chill's): 20% a stack, from its own caster, for the spells of its class mask
+// (Cone of Cold's 0x200) alone; three stacks, 60%.
+unittest
+{
+    import dmangos.world.objects.updatefields : TypeId;
+
+    auto values = UpdateValues(TypeId.unit);
+    SpellInfo chill;
+    chill.id = 12_579;
+    chill.effect[0] = SpellEffect.applyAura;
+    chill.casting.applyAuraName[0] = cast(AuraType) 271;
+    chill.casting.spellFamilyName = 3;
+    chill.casting.affectMask[0] = 0x200;
+    chill.casting.stackAmount = 5;
+    SpellInfo coneOfCold, frostbolt;
+    coneOfCold.casting.spellFamilyName = frostbolt.casting.spellFamilyName = 3;
+    coneOfCold.casting.spellFamilyFlags = 0x200;
+    frostbolt.casting.spellFamilyFlags = 0x20;
+
+    AuraSet set;
+    bool isNew;
+    set.apply(makeAura(&chill, 7, 60, 15_000, No.positive, [20, 0, 0]), values, isNew);
+    assert(set.fromCasterFactor(7, coneOfCold) == 1.2f);
+    assert(set.fromCasterFactor(8, coneOfCold) == 1 && set.fromCasterFactor(7, frostbolt) == 1);
+    set.apply(makeAura(&chill, 7, 60, 15_000, No.positive, [20, 0, 0]), values, isNew);
+    set.apply(makeAura(&chill, 7, 60, 15_000, No.positive, [20, 0, 0]), values, isNew);
+    assert(set.list.length == 1 && set.fromCasterFactor(7, coneOfCold) == 1.6f);
 }
 
 /**

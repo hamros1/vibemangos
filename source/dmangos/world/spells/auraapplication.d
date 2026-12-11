@@ -501,6 +501,8 @@ private uint tickFactors(ref Caster caster, UnitRef victim, const(SpellInfo)* sp
                 * victimAuras.mechanicTakenFactor(*spell));
         else static if (isTbc)
             damage = cast(uint)(damage * victimAuras.mangleFactor(*spell));
+        else // (a Forever realm's 271: Hemorrhage's Rupture and Garrote)
+            damage = cast(uint)(damage * victimAuras.fromCasterFactor(caster.guid, *spell));
     }
     return damage;
 }
