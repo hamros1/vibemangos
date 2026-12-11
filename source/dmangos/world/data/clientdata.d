@@ -1266,6 +1266,10 @@ final class ClientData
     /// A Forever realm's spells by Forever's own id, where its client's differs (data/forever-ids.csv,
     /// `tools/forever/patch.py`: the 1.12 client's ids are 16 bits). Empty without the file.
     uint[uint] foreverIds;
+    /// A Forever realm's overrides (aura 332) by the spell that gives them, `[replaced, replacement]` pairs, all of
+    /// them (data/overrides.csv, `tools/forever/patch.py`): a 1.12 record holds three effects, Turn Evil's
+    /// overrides are its third to fifth. Empty without the file: the records' own then (`SpellData.overrides`).
+    uint[2][][uint] extraOverrides;
     /// 1.12: the charges a temporary enchantment (a poison) comes with, by its id (`loadEnchantCharges`); none, no
     /// limit but its time.
     uint[uint] enchantCharges;
@@ -1433,6 +1437,7 @@ final class ClientData
         data.loadProcs(buildPath(dataDir, "procs.csv"));
         data.loadSpellMasks(buildPath(dataDir, "spell-masks.csv"));
         data.loadForeverIds(buildPath(dataDir, "forever-ids.csv"));
+        data.loadExtraOverrides(buildPath(dataDir, "overrides.csv"));
         static if (!isTbc)
             data.loadEnchantCharges(dir);
         info!"loaded client data from %s (%s races, %s classes, %s skill lines, %s skill abilities)"(dir,
@@ -1585,6 +1590,30 @@ final class ClientData
                 foreverIds[f[0].to!uint] = f[1].to!uint;
         }
         info!"%s Forever spell ids from %s"(foreverIds.length, path);
+    }
+
+    /// `extraOverrides` from `path` (`giver,replaced,replacement` a line, `#` comments), if it is there.
+    void loadExtraOverrides(string path)
+    {
+        import std.array : split;
+        import std.conv : to;
+        import std.file : exists, readText;
+        import std.string : lineSplitter, strip;
+
+        if (!exists(path))
+            return;
+        size_t count;
+        foreach (line; readText(path).lineSplitter)
+        {
+            const f = line.strip.split(",");
+            if (f.length == 3 && f[0].length && f[0][0] >= '0' && f[0][0] <= '9')
+            {
+                const uint[2] pair = [f[1].to!uint, f[2].to!uint];
+                extraOverrides[f[0].to!uint] ~= pair;
+                ++count;
+            }
+        }
+        info!"%s spell overrides from %s"(count, path);
     }
 
     /// The spell a Forever realm's client knows as Forever's `id` (Weaponmaster's 1290261): `foreverIds`'s, else

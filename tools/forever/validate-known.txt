@@ -62,7 +62,6 @@ buffs 1326083 Missile Barrage: a variant; the tree's 400588 triggers 400589 (in 
 buffs 1314104 Improved Seal of Fury: its mana on a full absorb; not yet built (the paladin's)
 # Forever talents only a server rule makes work, none yet (validate.py --forever): each class's in its turn.
 rule 1293241 Summon Hawk: not yet built (the hunter's: a hawk's dive and its attacks)
-rule 1310317 Vanguard: not yet built (the warrior's: Charge in Defensive Stance)
 rule 1309969 Power in Light: not yet built (the priest's)
 rule 1328569 Holy Binding: not yet built (the priest's)
 rule 1225139 Improved Mind Flay: not yet built (the priest's)
@@ -80,9 +79,21 @@ rule 412751 Fire and Brimstone: not yet built (the warlock's: its dummy; its cri
 rule 1316697 Wrack: not yet built (the warlock's)
 rule 1225214 Demonic Energies: not yet built (the warlock's)
 rule 1311074 Sanctified Judgement: not yet built (the paladin's)
-rule 1328370 Turn Evil: not yet built (the paladin's: Demons; its cast time and cooldown are 107's, data)
 rule 1328548 Oath of Light: not yet built (the paladin's)
 rule 1310905 Consecrated Ground: not yet built (the paladin's)
 rule 1311606 Holy Shock: not yet built (the paladin's)
 rule 1328550 Boundless Light: not yet built (the paladin's)
 rule 1310911 Light's Vigil: not yet built (the paladin's)
+# New spells' effects past the third (validate.py --forever: a 1.12 record holds three).
+effects 1240044 Ice Lance: a dummy (5) no tooltip names ($s1, $s2 only); Ice Lance matched in play 2026-12-11
+effects 1240045 Ice Lance: as 1240044
+effects 1240046 Ice Lance: as 1240044
+effects 1240047 Ice Lance: as 1240044
+effects 1312002 Ice Lance: as 1240044
+effects 1241582 Mutilate: its damage against the poisoned ($m4, 50%): castmath's rule, 2.4.3's (the same blows)
+effects 1241584 Mutilate: as 1241582
+effects 1293241 Summon Hawk: its hawks at once ($s3 is effect 2's); not yet built (the hunter's)
+effects 1293525 Summon Hawk: as 1293241
+effects 1293526 Summon Hawk: as 1293241
+effects 1293527 Summon Hawk: as 1293241
+effects 1321233 Spectral Wolf Pack: a third summon effect (160); not yet built (the shaman's: the party's mounts)

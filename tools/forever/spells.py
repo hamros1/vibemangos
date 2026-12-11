@@ -167,10 +167,12 @@ class Tables:
         self.reagents = by_spell("SpellReagents")
         self.shapeshift = by_spell("SpellShapeshift")
         self.effects = defaultdict(dict)
+        self.later_effects = defaultdict(dict)  # past the third, which a 1.12 record has no room for
         with open(os.path.join(directory, "SpellEffect.csv"), newline="") as f:
             for row in csv.DictReader(f):
-                if row["DifficultyID"] == "0" and int(row["EffectIndex"]) < 3:
-                    self.effects[int(row["SpellID"])][int(row["EffectIndex"])] = row
+                if row["DifficultyID"] == "0":
+                    index = int(row["EffectIndex"])
+                    (self.effects if index < 3 else self.later_effects)[int(row["SpellID"])][index] = row
         self.icon_paths = {}
         path = os.path.join(directory, "ManifestInterfaceData.csv")
         if os.path.exists(path):

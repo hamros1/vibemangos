@@ -643,7 +643,7 @@ final class SpellData
                 shot.implicitTargetA[0] = ImplicitTarget.unit;
         static if (isTbc)
             data.mapTbcTargets();
-        data.collectOverrides();
+        data.collectOverrides(client is null ? null : client.extraOverrides);
         const unknown = data.forgetUnknownIds();
         if (unknown)
             warning!"%s effect, aura, target or damage class ids in spell_template name nothing 1.12 has: taken as none"(
@@ -714,9 +714,10 @@ final class SpellData
      * Replaces every effect, aura type, target and damage class id that names no member with "none", so
      * that a `final switch` over one never meets a value it does not list. Returns how many there were.
      */
-    /// `overrides` and `overridden`, of each spell's aura 332 (its misc value replaced by its value's spell), where
-    /// both spells are there: before `forgetUnknownIds`, which takes the aura as none.
-    void collectOverrides()
+    /// `overrides` and `overridden`, of each spell's aura 332 (its misc value replaced by its value's spell), and
+    /// of `extra` (a Forever realm's past a record's third effect: `ClientData.extraOverrides`), where both spells
+    /// are there: before `forgetUnknownIds`, which takes the aura as none.
+    void collectOverrides(const(uint[2][][uint]) extra = null)
     {
         enum uint overrideSpell = 332;
         foreach (id, ref const spell; byId)
@@ -728,6 +729,13 @@ final class SpellData
                     const uint[2] pair = [cast(uint) spell.miscValue[i], cast(uint) spell.simpleValue(i)];
                     overrides[id] ~= pair;
                     overridden[cast(uint) spell.simpleValue(i)] = cast(uint) spell.miscValue[i];
+                }
+        foreach (giver, pairs; extra)
+            foreach (pair; pairs)
+                if (giver in byId && pair[0] in byId && pair[1] in byId && !overrides.get(giver, null).canFind(pair))
+                {
+                    overrides[giver] ~= pair;
+                    overridden[pair[1]] = pair[0];
                 }
     }
 
@@ -1102,4 +1110,15 @@ unittest
     assert(16_262 !in data.overrides, "a replacement not there");
     assert(data.withOverrides([34_430, 11_578, 78]) == [78, 34_131, 34_430]);
     assert(data.withOverrides([11_578, 78]) == [78, 11_578]);
+
+    // A Forever realm's past a record's third effect (data/overrides.csv: Turn Evil's of Turn Undead's ranks), with
+    // one the record has too: each once; one naming no spell, none.
+    foreach (id; [10_326, 34_574])
+        data.byId[id] = SpellInfo(id);
+    data.overrides = null;
+    data.overridden = null;
+    const uint[2][][uint] extra = [34_430: [[10_326u, 34_574u], [11_578u, 34_131u], [10_326u, 99_999u]]];
+    data.collectOverrides(extra);
+    assert(data.overrides[34_430] == [[11_578u, 34_131u], [10_326u, 34_574u]]);
+    assert(data.overridden[34_574] == 10_326 && data.overridden[34_131] == 11_578);
 }

@@ -25,7 +25,8 @@ writes the patch's files under OUT_DIR/patch (DBFilesClient/{Spell,Talent,SpellI
 SpellRadius}.dbc; `--textures` is where
 `clientpatch --extract` put the icons, OUT_DIR/patch as well), OUT_DIR/spell-ids.csv (each rank spell made: talent,
 rank, spell), OUT_DIR/spell-masks.csv (the 128-bit class masks, for the realm's data directory: the server's
-`ClientData.spellMasks`), OUT_DIR/textures-wanted.txt (the icons it lacked) and OUT_DIR/unknown-mechanics.md
+`ClientData.spellMasks`), OUT_DIR/overrides.csv (every override, `write_overrides`), OUT_DIR/textures-wanted.txt
+(the icons it lacked) and OUT_DIR/unknown-mechanics.md
 (the effects and auras the server has no meaning for yet). `tools/clientpatch.d` packs OUT_DIR/patch.
 """
 
@@ -406,6 +407,27 @@ def unknown_mechanics(spell_dbc, base_ids, out):
             f.write("| %s %d | %d | %s |\n" % (kind, value, count, ", ".join(examples[(kind, value)])))
 
 
+def write_overrides(path, forever, remap, have):
+    """OUT_DIR/overrides.csv: every override (aura 332) of the patch's spells, `giver,replaced,replacement` by the
+    patch's ids, the ones past a record's third effect too (Turn Evil's of Turn Undead's second and third ranks: a
+    1.12 record has room for three effects). The realm's data directory carries it (datadir.py), the server's
+    `ClientData.extraOverrides`."""
+    rows = set()
+    for spell in set(forever.effects) | set(forever.later_effects):
+        giver = remap.get(spell, spell)
+        for x in list(forever.effects[spell].values()) + list(forever.later_effects[spell].values()):
+            if x["EffectAura"] != str(OVERRIDE_SPELL) or x["Effect"] != "6":
+                continue
+            replaced, replacement = int(x["EffectMiscValue_0"]), int(float(x["EffectBasePointsF"] or 0))
+            row = (giver, remap.get(replaced, replaced), remap.get(replacement, replacement))
+            if all(s in have for s in row):
+                rows.add(row)
+    with open(path, "w") as f:
+        f.write("# tools/forever/patch.py: giver, replaced, replacement (aura 332, every effect of it)\n")
+        f.writelines("%d,%d,%d\n" % row for row in sorted(rows))
+    return len(rows)
+
+
 def main():
     if len(sys.argv) not in (5, 7) or (len(sys.argv) == 7 and sys.argv[5] != "--textures"):
         raise SystemExit(__doc__)
@@ -459,11 +481,17 @@ def main():
             wanted.add(int(row["Spell"]))
     # From these and from 1.12's own spells as Forever has them (Blizzard's tooltip quotes its tick, 1279976).
     queue = list(wanted) + [spell for spell in by_id if spell in forever.misc]
+    late_overrides = set()
     while queue:
         spell = queue.pop()
         more = {signed(int(x["EffectTriggerSpell"])) for x in forever.effects[spell].values()}
         more |= {int(float(x["EffectBasePointsF"] or 0)) for x in forever.effects[spell].values()
                  if x["EffectAura"] == str(OVERRIDE_SPELL)}
+        # (an override past the third effect, which overrides.csv gives the server: its replacement, numbered last)
+        late = {int(float(x["EffectBasePointsF"] or 0)) for x in forever.later_effects[spell].values()
+                if x["EffectAura"] == str(OVERRIDE_SPELL)}
+        late_overrides |= late - set(by_id) - wanted
+        more |= late
         text = forever.text.get(spell, {})
         for column in ("Description_lang", "AuraDescription_lang"):
             more |= {int(m) for m in REFERENCE.findall(text.get(column, ""))}
@@ -533,14 +561,17 @@ def main():
     for spell, stand_in in MASK_STAND_INS.items():
         masks[spell] = masks[stand_in]
     # The spells only the server casts (`SERVER_CAST`, and what they trigger) take the last ids, past the trainers'
-    # rank spells and the clones, so that adding one moves no id a character may have learned.
+    # rank spells and the clones, so that adding one moves no id a character may have learned; so do the
+    # replacements of overrides past a record's third effect (`late_overrides`: Turn Evil's).
     later = set(SERVER_CAST) | {r[S.INDEX["EffectTriggerSpell%d" % n]] for r in spell_dbc.records
-                                if r[0] in SERVER_CAST for n in range(3)}
+                                if r[0] in SERVER_CAST for n in range(3)} | late_overrides
     remap = renumber(spell_dbc, talent_records, masks, rank_rows, max(originals) + 1, later)
     abilities, trainer_problems = trainers.add(spell_dbc, talent_records, remap, forever_dir, dbc_dir, out)
     problems += trainer_problems
     add_clones(spell_dbc, remap)
     remap.update(renumber(spell_dbc, talent_records, masks, rank_rows,
+                          max(r[0] for r in spell_dbc.records if r[0] <= LAST_ID) + 1, late_overrides))
+    remap.update(renumber(spell_dbc, talent_records, masks, rank_rows,  # (after the server's: none of theirs moves)
                           max(r[0] for r in spell_dbc.records if r[0] <= LAST_ID) + 1))
     with open(os.path.join(out, "forever-ids.csv"), "w", newline="") as f:
         writer = csv.writer(f)
@@ -549,6 +580,7 @@ def main():
     with open(os.path.join(out, "spell-masks.csv"), "w") as f:
         f.write("# tools/forever/patch.py: spell, family flags' four words, each effect's four\n")
         f.writelines(",".join(str(w) for w in [spell] + words) + "\n" for spell, words in sorted(masks.items()))
+    write_overrides(os.path.join(out, "overrides.csv"), forever, remap, {r[0] for r in spell_dbc.records})
     talent_dbc = S.Dbc(os.path.join(dbc_dir, "Talent.dbc"))
     # The client takes each tab's talents as one run of records (its talent frame's list starts again where the tab id
     # changes: 0x4F2C00), so they go by tab, as 1.12's file has them.

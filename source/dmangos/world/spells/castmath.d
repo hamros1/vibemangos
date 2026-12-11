@@ -156,9 +156,11 @@ mixin template CastMath()
         // The fixed bonus is by the weapon percentage too, but Ambush's by its own (`EffectWeaponDmg`).
         const bonusFactor = me.classRules.weaponBonusFactor(spell);
         damage = damage * percent / 100 + fixed * (bonusFactor ? bonusFactor : percent / 100);
-        // 2.4.3's Mutilate (its blows 0x200000000, 0x400000000): "Damage is increased by 50% against Poisoned targets"
-        static if (isTbc && !isWotlk)
-            if (spell.casting.spellFamilyName == 8 && (spell.casting.spellFamilyFlags & 0x6_0000_0000))
+        // 2.4.3's Mutilate (its blows 0x200000000, 0x400000000): "Damage is increased by 50% against Poisoned targets";
+        // a Forever realm's has the same blows and the same 50% ($m4: its fourth effect, which a 1.12 record lacks)
+        static if (!isWotlk)
+            if ((isTbc || env.settings.forever) && spell.casting.spellFamilyName == 8
+                && (spell.casting.spellFamilyFlags & 0x6_0000_0000))
                 if (auto set = victim.auraSet)
                 {
                     enum uint dispelPoison = 4;

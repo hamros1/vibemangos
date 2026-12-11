@@ -75,6 +75,20 @@ zeroed base level.
 - **shown**: a timed buff from a talent or rule that is hidden (attribute 0x80), so the player never sees it.
 - **rules**: a spell id in `foreverrules.d` (written with digit separators) that is neither mapped nor in the data.
 
+With `--forever $F/1.60.1.71346`, four more checks look for what Forever's own server does that ours may not:
+
+- **buffs**: a buff spell the patch leaves out whose text names a spell of the patch. Lone Wolf's "Damage
+  increased by 15% while you have no pet" was one: Forever's server puts it on.
+- **rule**: a talent whose effects only a server rule makes work (a dummy aura or effect) that no rule names.
+- **override**: an override (aura 332) whose spells are not both in the patch.
+- **effects**: a new spell's effect past its third, which a 1.12 record has no room for. Mutilate's fourth was its
+  damage against poisoned targets.
+
+Overrides past the third effect are not lost: `overrides.csv` lists every override, and the server reads it beside
+the records (`ClientData.extraOverrides`). Turn Evil's overrides of Turn Undead's second and third ranks, Improved
+Slam's, Metamorphosis' and Enhanced Restoration's are such. Their replacement spells take the last ids, after the
+server-only spells, so that no id a character has saved moves.
+
 A finding that is meant to stay goes in validate-known.txt, as `check spell name: reason`. The full check
 (tools/harness/check.sh) builds the patch and runs the validator when the exports and 1.12's DBC files are on the
 machine, and fails on any finding not listed there.

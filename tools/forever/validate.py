@@ -35,8 +35,13 @@ With `--forever DB2_DIR` (Forever's export, `patch.py`'s first argument; Era's b
 what Forever's client does that ours cannot:
 - buffs: no Forever spell the patch leaves out has a buff text that names a spell of the patch (Lone Wolf's
   "Damage increased by $415370m1% while you have no pet": a buff Forever's server puts on, which ours did not).
-- rule: a Forever talent whose effects only a server rule makes work (a dummy aura, 4; an override, 332 or 333; a
-  dummy effect, 3) is named by a rule: in foreverrules.d or tools/forever/*.py, by its Forever id or the patch's.
+- rule: a Forever talent whose effects only a server rule makes work (a dummy aura, 4; 333; a dummy effect, 3) is
+  named by a rule: in foreverrules.d or tools/forever/*.py, by its Forever id or the patch's. (332, an override,
+  the server reads as data: SpellData.overrides.)
+- override: each override (332) of a spell of the patch names spells the patch or 1.12 has, the replaced one and
+  its replacement: the server drops an override whose spells are not both there.
+- effects: a new spell of the patch has no effect past its third but an override (a 1.12 record has room for
+  three; overrides.csv carries the overrides): Mutilate's fourth, its damage against the poisoned, went.
 """
 
 import argparse
@@ -266,7 +271,7 @@ def main():
     return found.report()
 
 
-DUMMY_AURAS, DUMMY_EFFECT, APPLY_AURA = {4, 332, 333}, 3, 6
+DUMMY_AURAS, DUMMY_EFFECT, APPLY_AURA, OVERRIDE = {4, 333}, 3, 6, 332  # (332: SpellData.overrides)
 
 
 def forever_checks(found, forever_dir, ids_map, talent_spells):
@@ -292,6 +297,22 @@ def forever_checks(found, forever_dir, ids_map, talent_spells):
         if named:
             found.add("buffs", spell, "%s not in the patch; its buff text names %s" % (
                 names.get(spell, "?"), ", ".join("%d %s" % (n, names.get(n, "?")) for n in named)))
+    effect_rows = {}
+    for r in rows("SpellEffect"):
+        spell = int(r["SpellID"])
+        if (spell in patched and spell not in era and r["DifficultyID"] == "0" and int(r["EffectIndex"]) >= 3
+                and (r["Effect"], r["EffectAura"]) != (str(APPLY_AURA), str(OVERRIDE))):
+            found.add("effects", spell, "%s: effect %s (%s, aura %s, %s) past the third, lost" % (
+                names.get(spell, "?"), r["EffectIndex"], r["Effect"], r["EffectAura"], r["EffectBasePointsF"]))
+        if r["Effect"] == str(APPLY_AURA) and r["EffectAura"] == str(OVERRIDE):
+            effect_rows.setdefault(int(r["SpellID"]), []).append(
+                (int(r["EffectMiscValue_0"]), int(float(r["EffectBasePointsF"]))))
+    for spell in sorted(set(effect_rows) & patched):
+        for replaced, replacement in effect_rows[spell]:
+            lacking = [s for s in (replaced, replacement) if s not in patched and s not in era]
+            if lacking:
+                found.add("override", spell, "%s: %s not in the patch" % (names.get(spell, "?"), ", ".join(
+                    "%d %s" % (s, names.get(s, "?")) for s in lacking)))
     sources = [os.path.join(ROOT, "source", "dmangos", "world", "spells", "foreverrules.d")] + [
         os.path.join(ROOT, "tools", "forever", f) for f in sorted(os.listdir(os.path.join(ROOT, "tools", "forever")))
         if f.endswith(".py") and f != "validate.py"]
