@@ -149,6 +149,12 @@ own ids (`ClientData.foreverSpell` maps them).
   each off hand swing, dodged and parried ones too.
 - **Improved Berserker Rage** (20500, Fury): its rage is 1.12's proc (kept); its second effect's dummy is the chance
   (50%, 100%) that Berserker Rage removes every aura that slows or roots the warrior.
+- **Tactical Mastery** (1310185, every warrior's at 14: "You retain up to $m1 Rage", 10) and **Improved Tactical
+  Mastery** (12295, Arms: "an additional $s1", 5 to 15): the rage kept is their sum (`foreverRageKept`). Improved
+  Tactical Mastery sits on 1.12's Tactical Mastery's ids, whose scripts kept 1.12's 5 a rank and nothing without
+  the talent; it keeps Forever's dummies (`RULE_DUMMIES`).
+- **Enrage** (12317, Fury): "$m1% increased Physical damage" (2% to 10%). Its ranks' kept procs trigger 1.12's
+  buffs (12880, 14201 to 14204: 5% to 25%); each now has its rank's amount (`worlddb.py`'s `BUFF_FROM_RANK`).
 - **Lingering Rage** (1323964, Fury): out of combat, rage waits its first effect's value (2 to 10 seconds) before
   it decays. (Its proc is the modern engine's "leaving combat", which 1.12 has not: the regeneration reads it.)
 - **Anger Management** (12296, Arms): out of combat, 30% less rage lost. That is its fourth effect in Forever's
@@ -169,6 +175,15 @@ icons, 186 and 2218, which no other mage spell has):
   mask names none of the patch's spells, so the buff holds the mage's damage spells, as the tooltip's "your next
   spells": each is cast as if the target were Frozen (Ice Lance's damage, Shatter's crit) and spends one, a missile's
   as it lands (so Ice Lance's last charge still counts; 3.3.5a's Fingers of Frost spends the same way).
+- **Fire Power** (11124, Fire): "$s1% per your Fire effects on the target, up to ${$s1*4}%" (1% to 3% each, four
+  at most), counting the target's Fire auras of the caster (`firePowerFactor`, on the direct and periodic damage),
+  not 1.12's flat 2% to 10% (its dummies kept: `RULE_DUMMIES`).
+- **Shatter** (11170, Frost): 17%, 33%, 50% more crit against a frozen target. 1.12's script per rank (20%, 30%, 50%
+  by the rank stand-ins) stays, with Forever's amount, which the rule takes (`AMOUNT_FROM_DUMMY`;
+  `frozenTargetCritBonus`).
+- **Improved Blizzard** (11185, Frost): its ranks' scripts pick 1.12's chills (12484 to 12486); each now slows by
+  its rank's 15%, 25%, 40% (1.12's 30%, 50%, 65%; `SCRIPT_BUFFS`).
+- **Improved Counterspell** (11255, Arcane) is still 1.12's: both ranks silence for 1.12's 4 sec (Forever: 2 and 4).
 - **Winter's Chill** (11180, Frost): its proc chance is its second effect (20% to 100%: `CHANCE_FROM_EFFECT`).
   1.12's proc row takes every frost spell, so the rule takes Frostbolt and an Ice Lance under Fingers of Frost
   alone. Its debuff (12579) is aura 271, 20% more damage a stack from the caster's Cone of Cold, which spends it as

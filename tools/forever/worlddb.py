@@ -105,8 +105,10 @@ def ground_area(record, before, by_id, dbc):
 # The spells that keep Forever's dummies, not 1.12's effect in their slots: those a Forever rule reads
 # (dmangos.world.spells.foreverrules), Hack and Slash's five ranks on 1.12's Sword Specialization's ids, whose first
 # effect is a dagger's crit, not 1.12's extra attack; and Improved Starfire's two, whose own second effect is the stun
-# proc 1.12's first was (both kept, Starfire stunned twice).
-RULE_DUMMIES = frozenset(list(range(13960, 13965)) + [16850, 34605])
+# proc 1.12's first was (both kept, Starfire stunned twice); Improved Tactical Mastery's three (its "additional $s1
+# Rage", on 1.12's Tactical Mastery's first rank, whose script would keep 1.12's 5 a rank); Fire Power's three ("$s1%
+# per your Fire effects on the target", not 1.12's flat percent).
+RULE_DUMMIES = frozenset(list(range(13960, 13965)) + [16850, 34605, 12295, 34815, 34816, 11124, 34724, 34725])
 
 
 def kept_effects(record, before):
@@ -140,14 +142,48 @@ def kept_effects(record, before):
 # Forever's numbers where its server code has them and 1.12's kept effect has its own (`kept_effects`):
 # - Relentless Strikes: its 5 ranks' "$m1% chance per Combo Point" (4% to 20%), 1.12's 20% a point in each
 #   (`PER_POINT_FROM_DUMMY`: the talent's first rank, the dummy's effect)
-# - Remorseless Attacks: Forever's one buff (14143) takes the talent's "$m1% increased critical strike chance",
-#   Forever's 40 in the buff's own data; rank 1's buff takes rank 1's 20 (`AMOUNT_FROM_TALENT`: buff, rank, effect).
-#   Rank 2's (1.12's 14149, 40) keeps its own, with 14143's mask (`patch.py`'s `MASK_STAND_INS`).
+# - A talent whose ranks' kept proc each trigger 1.12's buff of that rank, where Forever has one buff taking the
+#   talent's amount (`BUFF_FROM_RANK`: the talent's first rank, its effect, the buff's effect): each buff its rank's
+#   "$m1": Remorseless Attacks' "$m1% increased critical strike chance" (20, 40: Forever's 14143 says 40; rank 2's,
+#   1.12's 14149, takes 14143's mask: `patch.py`'s `MASK_STAND_INS`), Enrage's "$m1% increased Physical damage"
+#   (2% to 10%, 1.12's 5% to 25%).
+# - Shatter: 1.12's script per rank (its crit by script number) and Forever's "$m1%" (17, 33, 50) in its amount, which
+#   a Forever realm's rule takes (`AMOUNT_FROM_DUMMY`: the talent's first rank, the effect)
+# - Improved Blizzard: its ranks' scripts pick 1.12's chills (12484 to 12486); each takes its rank's "lowers the
+#   target's movement speed by $m1%" (15, 25, 40; 1.12's 30, 50, 65) (`SCRIPT_BUFFS`: the talent's first rank, its
+#   effect, the buffs' effect, the buff of each rank)
+# - Improved Counterspell: rank 1's silence is 2 sec (1.12's both 4): its kept proc triggers `patch.py`'s clone
+#   (`TRIGGER_CLONES`: the rank, its effect, the clone's source and changed fields)
+TRIGGER_CLONES = {11255: (0, 18469, {"DurationIndex": 39})}
 PER_POINT_FROM_DUMMY = {14179: 0}
-AMOUNT_FROM_TALENT = {14143: (14144, 0)}
+BUFF_FROM_RANK = {14144: (0, 0), 12317: (0, 0)}
+AMOUNT_FROM_DUMMY = {11170: 0}
+SCRIPT_BUFFS = {11185: (0, 0, (12484, 12485, 12486))}
 
 
-def forever_numbers(server, record, by_id, ranks_of):
+def buff_amounts(patched, old, stand_ins, ranks_of):
+    """The base points each buff of `BUFF_FROM_RANK` takes, by its id: (effect, raw base points)."""
+    by_id = {r[0]: r for r in patched.records}
+    amounts = {}
+    for first, (n, k) in BUFF_FROM_RANK.items():
+        for spell in ranks_of.get(first, ()):
+            server = kept_effects(by_id[spell], old.get(spell) or stand_ins.get(spell))
+            if server is not None and server[S.INDEX["EffectTriggerSpell%d" % n]]:
+                points = by_id[spell][S.INDEX["EffectBasePoints%d" % n]]
+                amounts[server[S.INDEX["EffectTriggerSpell%d" % n]]] = (k, points)
+    for first, (n, k, buffs) in SCRIPT_BUFFS.items():
+        for spell, buff in zip(ranks_of.get(first, ()), buffs):
+            amounts[buff] = (k, by_id[spell][S.INDEX["EffectBasePoints%d" % n]])
+    return amounts
+
+
+def clone_of(by_id, source, fields):
+    """The id of `patch.py`'s clone of `source` with `fields`."""
+    return [i for i, r in sorted(by_id.items()) if i != source and r[S.INDEX["Name0"]] == by_id[source][S.INDEX[
+        "Name0"]] and all(r[S.INDEX[f]] == v for f, v in fields.items())][-1]
+
+
+def forever_numbers(server, record, by_id, ranks_of, buffs):
     """`server` (a server row) with Forever's numbers where 1.12's kept effect has its own (see above)."""
     for first, n in PER_POINT_FROM_DUMMY.items():
         if record[0] in ranks_of.get(first, ()):
@@ -155,9 +191,15 @@ def forever_numbers(server, record, by_id, ranks_of):
                 "<f", record[S.INDEX["EffectBasePoints%d" % n]] + 1))[0]
             server[S.INDEX["EffectBasePoints%d" % n]] = 0xFFFFFFFF  # (-1, its one die: 0 before the points)
             server[S.INDEX["EffectDieSides%d" % n]] = 1
-    if record[0] in AMOUNT_FROM_TALENT:
-        talent, n = AMOUNT_FROM_TALENT[record[0]]
-        server[S.INDEX["EffectBasePoints%d" % n]] = by_id[talent][S.INDEX["EffectBasePoints%d" % n]]
+    for first, n in AMOUNT_FROM_DUMMY.items():
+        if record[0] in ranks_of.get(first, ()):
+            server[S.INDEX["EffectBasePoints%d" % n]] = record[S.INDEX["EffectBasePoints%d" % n]]
+    if record[0] in TRIGGER_CLONES:
+        n, source, fields = TRIGGER_CLONES[record[0]]
+        server[S.INDEX["EffectTriggerSpell%d" % n]] = clone_of(by_id, source, fields)
+    if record[0] in buffs:
+        k, points = buffs[record[0]]
+        server[S.INDEX["EffectBasePoints%d" % k]] = points
     return server
 
 
@@ -189,6 +231,9 @@ def main():
     updates = inserts = areas = kept = 0
     stand_ins = rank_stand_ins(sys.argv[1], sys.argv[2], old)
     ranks_of = {t[4]: [s for s in t[4:13] if s] for t in S.Dbc(os.path.join(sys.argv[2], "Talent.dbc")).records}
+    buffs = buff_amounts(patched, old, stand_ins, ranks_of)
+    numbered = set(buffs) | set(TRIGGER_CLONES) | {s for f in (*PER_POINT_FROM_DUMMY, *AMOUNT_FROM_DUMMY)
+                                                   for s in ranks_of.get(f, ())}
     print("-- tools/forever/worlddb.py: the Forever client patch's spells")
     for record in patched.records:
         before = old.get(record[0])
@@ -198,8 +243,8 @@ def main():
         server = kept_effects(record, before or stand_ins.get(record[0]))
         if server is not None:
             record, kept = server, kept + 1
-        if record[0] in AMOUNT_FROM_TALENT or any(record[0] in ranks_of.get(f, ()) for f in PER_POINT_FROM_DUMMY):
-            record = forever_numbers(list(record), by_id[record[0]], by_id, ranks_of)
+        if record[0] in numbered:
+            record = forever_numbers(list(record), by_id[record[0]], by_id, ranks_of, buffs)
         if before is None:
             names = ", ".join("`%s`" % c["name"] for c in columns)
             print("INSERT INTO spell_override (%s) VALUES (%s);" % (names, ", ".join(value(record, patched, c)

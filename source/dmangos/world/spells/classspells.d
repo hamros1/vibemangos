@@ -1947,13 +1947,13 @@ final class ClassRules
 
     package float frozenTargetCritBonus(const(SpellInfo)* spell)
     {
-        if (spell.casting.spellFamilyName != SpellFamily.mage)
-            return 0;
+        if (spell.casting.spellFamilyName != SpellFamily.mage) return 0;
         float bonus = 0;
         foreach (aura; me.state.auras.list)
             foreach (i; 0 .. 3)
                 if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.overrideClassScripts)
-                    bonus += rankSpell(shatterCrit, cast(uint) aura.misc(i));
+                    if (const crit = rankSpell(shatterCrit, cast(uint) aura.misc(i))) // (a Forever realm's: its amount)
+                        bonus += !isTbc && aura.amount[i] > 1 ? aura.amount[i] : crit;
         return bonus;
     }
 

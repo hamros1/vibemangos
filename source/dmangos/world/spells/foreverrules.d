@@ -26,6 +26,9 @@
  *   has a $m2% chance to remove all movement impairing effects when activated": the rage is 1.12's proc (its first
  *   effect, kept: tools/forever/worlddb.py), the freedom its second effect's dummy as Berserker Rage (18499) is
  *   cast: every aura that slows or roots goes.)
+ * $(LI Tactical Mastery (1310185, every warrior's from level 14): "You retain up to $m1 Rage when you change
+ *   Stances", and Improved Tactical Mastery (12295, Arms; 1.12's Tactical Mastery's first rank's id): "an additional
+ *   $s1": the rage kept is their first effects' sum (`foreverRageKept`), 10 and 5 to 15, not 1.12's 5 a rank.)
  * $(LI Lingering Rage (1323964, Fury): "Increases the time before your Rage begins to decay after leaving combat by
  *   ${$s1/1000} sec": its first effect's value (2000 to 10000 milliseconds; its proc is the modern engine's
  *   leaving combat), the player's rage held that long once out of combat.)
@@ -155,6 +158,85 @@ struct WeaponBenefit
     float crit = 0;         /// percent more crit chance (an axe or a polearm)
     float armorIgnored = 0; /// percent of the victim's armor ignored (a mace or a staff)
     float extraAttack = 0;  /// percent chance a melee attack that hits strikes again (a sword)
+}
+
+/// Forever's Tactical Mastery, and Improved Tactical Mastery's first rank (1.12's Tactical Mastery's id).
+enum uint tacticalMastery = 1_310_185, improvedTacticalMastery = 12_295;
+
+/// The rage a Forever warrior keeps changing stance, in tenths: its Tactical Mastery's and Improved Tactical
+/// Mastery's first effects among `auras`.
+int foreverRageKept(A)(const A[] auras, const ClientData client)
+{
+    int kept;
+    foreach (aura; auras)
+        if (aura.spell.id == client.foreverSpell(tacticalMastery)
+                || isForeverTalent(client, aura.spell.id, improvedTacticalMastery))
+            kept += aura.amount[0] * 10;
+    return kept;
+}
+
+// Fire Power rank 3 (3%): a Fireball at a target with two of the caster's Fire auras and one of another's, 6% more;
+// five of its own, 12% at most; a Frostbolt, none; off a Forever realm, none.
+unittest
+{
+    static struct Casting { uint school; }
+    static struct FakeSpell { uint id; Casting casting; }
+    static struct FakeAura { const(FakeSpell)* spell; int[3] amount; ulong caster; }
+
+    auto client = new ClientData;
+    const talent = FakeSpell(34_725), fireball = FakeSpell(25_306, Casting(2));
+    const frostbolt = FakeSpell(25_304, Casting(4));
+    const mine = [FakeAura(&talent, [3, 3, 0], 7)];
+    const two = [FakeAura(&fireball, [0, 0, 0], 7), FakeAura(&fireball, [0, 0, 0], 7),
+        FakeAura(&fireball, [0, 0, 0], 8)];
+    assert(firePowerFactor(client, mine, two, 7, fireball) == 1, "not a Forever realm");
+    client.foreverIds[1_310_185] = 34_426;
+    client.addTalentSpell(11_124, 26, 0);
+    client.addTalentSpell(34_725, 26, 2);
+    assert(firePowerFactor(client, mine, two, 7, fireball) == 1.06f);
+    assert(firePowerFactor(client, mine, two ~ two ~ two, 7, fireball) == 1.12f);
+    assert(firePowerFactor(client, mine, two, 7, frostbolt) == 1);
+}
+
+// Tactical Mastery's 10 and Improved Tactical Mastery's rank 2 (10): 20 rage; another aura's nothing.
+unittest
+{
+    static struct FakeSpell { uint id; }
+    static struct FakeAura { const(FakeSpell)* spell; int[3] amount; }
+
+    auto client = new ClientData;
+    client.foreverIds[1_310_185] = 34_426;
+    client.foreverIds[1_335_662] = 34_815;
+    client.addTalentSpell(12_295, 641, 0);
+    client.addTalentSpell(34_815, 641, 1);
+    const base = FakeSpell(34_426), improved = FakeSpell(34_815), other = FakeSpell(12_294);
+    assert(foreverRageKept([FakeAura(&base, [10, 0, 0]), FakeAura(&improved, [10, 0, 0]), FakeAura(&other, [7, 0, 0])],
+        client) == 200);
+}
+
+/// Forever's Fire Power (its first rank, 1.12's id), and the most of its target's Fire effects that count.
+enum uint firePower = 11_124, firePowerMostEffects = 4;
+
+/**
+ * Fire Power: "Increases the damage done by your Fire spells by $s1% per your Fire effects on the target, up to a
+ * maximum increase of ${$s1*4}%": the factor on `spell`'s damage by `caster` (its `casterAuras`) at a target bearing
+ * `victimAuras`, its Fire auras of that caster counted (1.12's spells are of one school each: none mix them); 1 off a
+ * Forever realm.
+ */
+float firePowerFactor(A, S)(const ClientData client, const A[] casterAuras, const A[] victimAuras, ulong caster,
+    const ref S spell)
+{
+    enum uint fire = 2;
+    if (spell.casting.school != fire || !isForever(client))
+        return 1;
+    int each, effects;
+    foreach (aura; casterAuras)
+        if (isForeverTalent(client, aura.spell.id, firePower))
+            each = aura.amount[0];
+    foreach (aura; victimAuras)
+        if (aura.caster == caster && aura.spell.casting.school == fire)
+            ++effects;
+    return 1 + (effects < firePowerMostEffects ? effects : firePowerMostEffects) * each / 100.0f;
 }
 
 /// Forever's Hack and Slash (the rogue's; its first rank, 1.12's Sword Specialization's id).

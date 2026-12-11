@@ -213,6 +213,25 @@ SERVER_FIELDS = {1290261: {"ProcFlags": 0x14, "ProcChance": 100},
 # whose proc is 1.12's (tools/forever/worlddb.py kept_effects) at Forever's ProcChance of 100, which fired every time:
 # Setup's "$m1% chance" (15% to 45%), Blood Frenzy's "$m1% chance" (50%), Improved Starfire's "$s2% chance" (its own
 # proc's), Reckoning's "$m1% chance after Blocking" (its 2.5 times after a crit is not yet built).
+# Spells a rule's rank needs that neither build has, cloned from 1.12's (its id, the fields it changes); `worlddb.py`
+# finds each by its source and fields (`clone_of`): Improved Counterspell rank 1's "Silences the target for
+# ${$m1/1000} sec" (2000) as 1.12's Counterspell - Silenced (18469, 4 sec) for 2 sec (SpellDuration.dbc's 39).
+CLONES = [(18469, {"DurationIndex": 39})]
+
+
+def add_clones(spell_dbc, remap):
+    """Appends `CLONES` to `spell_dbc` at the first free ids past the renumbered ones and the trainers' spells."""
+    by_id = {r[0]: r for r in spell_dbc.records}
+    next_id = max(i for i in by_id if i < 0x10000) + 1
+    for source, fields in CLONES:
+        record = list(by_id[source])
+        record[0] = next_id
+        for field, value in fields.items():
+            record[S.INDEX[field]] = value
+        spell_dbc.records.append(record)
+        next_id += 1
+
+
 # 1.12's spells Forever lacks that stand in for one of its own, with its class masks: Remorseless Attacks rank 2's buff
 # (14149) for Forever's one (14143, Mutilate's crit too)
 MASK_STAND_INS = {14149: 14143}
@@ -426,6 +445,7 @@ def main():
 
     abilities, trainer_problems = trainers.add(spell_dbc, talent_records, remap, forever_dir, dbc_dir, out)
     problems += trainer_problems
+    add_clones(spell_dbc, remap)
     talent_dbc = S.Dbc(os.path.join(dbc_dir, "Talent.dbc"))
     talent_dbc.records = sorted(talent_records)
     directory = os.path.join(out, "patch", "DBFilesClient")

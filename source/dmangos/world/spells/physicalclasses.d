@@ -231,7 +231,8 @@ final class PhysicalClasses
 
     /**
      * A warrior took a stance (`apply`): the rage goes but what Tactical Mastery keeps ("You retain up to 25 of your
-     * rage points when you change stances": its override script numbers 831 to 835 are its ranks, 5 points each).
+     * rage points when you change stances": its override script numbers 831 to 835 are its ranks, 5 points each); a
+     * Forever realm's by `foreverrules.foreverRageKept`.
      */
     package void warriorStanceTaken()
     {
@@ -243,6 +244,13 @@ final class PhysicalClasses
                 if ((aura.effects & (1 << k)) && aura.type(k) == AuraType.overrideClassScripts
                         && aura.misc(k) >= 831 && aura.misc(k) <= 835)
                     kept = (aura.misc(k) - 830) * 50; // rage in tenths
+        static if (!isTbc) // a Forever realm's: Tactical Mastery's and Improved Tactical Mastery's amounts
+            if (env.settings.forever)
+            {
+                import dmangos.world.spells.foreverrules : foreverRageKept;
+
+                kept = foreverRageKept(me.state.auras.list, env.clientData);
+            }
         // 2.4.3: Tactical Mastery and Stance Mastery are passives of no script: the first effects of every warrior
         // spell known of their icon (139), together (CMaNGOS-tbc `HandleAuraModShapeshift`)
         static if (isTbc)

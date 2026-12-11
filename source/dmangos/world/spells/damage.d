@@ -235,8 +235,13 @@ uint spellDamage(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uin
             if (target.halvedChance > 0 && uniform01(map.random) * 100 < target.halvedChance)
                 damage /= 2;
         }
-        else if (victimAuras !is null) // (a Forever realm's 271: Winter's Chill's Cone of Cold, Stormstrike's)
-            damage = cast(uint)(damage * victimAuras.fromCasterFactor(caster.guid, *spell));
+        else if (victimAuras !is null) // (a Forever realm's 271: Winter's Chill's, Stormstrike's; Fire Power)
+        {
+            import dmangos.world.spells.foreverrules : firePowerFactor;
+
+            damage = cast(uint)(damage * victimAuras.fromCasterFactor(caster.guid, *spell) * (caster.auras is null ? 1
+                : firePowerFactor(caster.lore.clientData, caster.auras.list, victimAuras.list, caster.guid, *spell)));
+        }
         const weapon = Caster.weaponCrit(spell);
         const victimCrit = victimAuras is null || weapon ? 0 : spellCritTaken(*victimAuras, school); // Winter's Chill
         // (2.4.3's resilience: a spell's crit less often, and less; a weapon's has it in its melee roll)
