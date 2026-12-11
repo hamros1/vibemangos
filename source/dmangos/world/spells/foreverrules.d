@@ -66,6 +66,9 @@
  * $(LI Improved Poisons (14113, the rogue's Assassination tree): "... gives Poison applications a $m2% chance to
  *   not consume a charge": its second effect's dummy, rolled as a poison's charge would be spent
  *   (`Enchanting.spendEnchantCharge`, 1.12's poison charges).)
+ * $(LI Improved Expose Armor (14168, Assassination): "refunds $m2 Combo Points when cast with $m3 Combo Points": its
+ *   proc (aura 231: Forever's 1310697, combo points by its value) only at an Expose Armor that landed with that many
+ *   spent (`exposeArmorRefunds`), held till the finisher's own are spent (`ClassRules.procTrigger`).)
  * Ice Lance and Arcane Wrath are no talents: their spells are the mage's (family 3) of their icons, which no other
  * mage spell of the patch's has.)
  */
@@ -474,6 +477,24 @@ uint heatingUpStacks(const ClientData client, uint spell, size_t i, uint family,
     return heats ? (crit ? 1 : 0) + (fireBlast ? 1 : 0) : 0;
 }
 
+/// Forever's Improved Expose Armor (its first rank, 1.12's id), and the combo points it refunds (Forever's id).
+enum uint improvedExposeArmor = 14_168, exposeArmorRefund = 1_310_697;
+
+/**
+ * Whether the proc of aura `auraSpell` (`atLeast`: its third effect's) goes on at a hit of `spell` (null: none):
+ * Improved Expose Armor's only at an Expose Armor (the rogue's family flag 0x80000) that `landed` with at least
+ * `atLeast` combo points `spent`; any other talent's, yes.
+ */
+bool exposeArmorRefunds(S)(const ClientData client, uint auraSpell, int atLeast, const(S)* spell, bool landed,
+    uint spent)
+{
+    enum uint rogue = 8, exposeArmor = 0x80000;
+    if (!isForeverTalent(client, auraSpell, improvedExposeArmor))
+        return true;
+    return spell !is null && spell.casting.spellFamilyName == rogue && (spell.casting.spellFamilyFlags & exposeArmor)
+        && landed && spent >= atLeast;
+}
+
 /// Forever's Improved Poisons (its first rank, 1.12's id).
 enum uint improvedPoisons = 14_113;
 
@@ -594,6 +615,23 @@ unittest
     assert(heatingUpStacks(client, 33_440, 0, mageFamily, 0x4018_0020, 188, true) == 0);
     assert(heatingUpStacks(client, 33_440, 1, mageFamily, 0x4000_0001, 185, true) == 0);
     assert(heatingUpStacks(client, 12_294, 0, mageFamily, 0x4000_0001, 185, true) == 0);
+}
+
+// Improved Expose Armor: only an Expose Armor that landed with 5 combo points refunds; another talent's proc goes on.
+unittest
+{
+    static struct Casting { uint spellFamilyName; ulong spellFamilyFlags; }
+    static struct FakeSpell { Casting casting; }
+
+    auto client = new ClientData;
+    client.addTalentSpell(14_168, 2031, 0);
+    const expose = FakeSpell(Casting(8, 0x80000)), eviscerate = FakeSpell(Casting(8, 0x20000));
+    assert(exposeArmorRefunds(client, 14_168, 5, &expose, true, 5));
+    assert(!exposeArmorRefunds(client, 14_168, 5, &expose, true, 4));
+    assert(!exposeArmorRefunds(client, 14_168, 5, &expose, false, 5));
+    assert(!exposeArmorRefunds(client, 14_168, 5, &eviscerate, true, 5));
+    assert(!exposeArmorRefunds!FakeSpell(client, 14_168, 5, null, true, 5));
+    assert(exposeArmorRefunds(client, 12_294, 5, &eviscerate, true, 0));
 }
 
 // Improved Poisons: its rank 2's 20% keeps the charge on a roll under it; none without the talent.

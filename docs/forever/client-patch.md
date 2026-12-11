@@ -181,6 +181,9 @@ The rogue's, so far:
   armor (3% to 15%), an axe or a sword has its third's chance of an extra attack (1.12's 16459). The patch opens
   1.12's sword-only weapon and 1% proc chance (`SERVER_FIELDS`), and `worlddb.py` keeps its dummies, where it had put
   back 1.12's extra attack proc in the first slot (`RULE_DUMMIES`).
+- **Improved Expose Armor** (14168): "refunds $m2 Combo Points when cast with $m3 Combo Points": its proc (aura
+  231) refunds only at an Expose Armor that landed with 5 points spent (`exposeArmorRefunds`), after the finisher has
+  spent its own (held, as Ruthlessness's point is).
 - **Improved Poisons** (14113, Assassination): "a $m2% chance to not consume a charge": a poison's application keeps
   its charge on a roll under the second effect (`keepsPoisonCharge`). Poisons' charges are 1.12's too, which the
   server had not spent: each poison's spell names them in its tooltip ("115 charges"; Forever's "$m2 charges", its
@@ -226,7 +229,9 @@ Forever's Hemorrhage (Rupture and Garrote) and Stormstrike have it as well. It c
 - **Talent ranks.** A trait has one spell, and its ranks stack. Most of Forever's talents give each rank's values
   by a curve (TraitDefinitionEffectPoints and CurvePoint: 672 effects): Weaponmaster's crit is 1% to 5%, where its
   spell says 5, and Master of Defense's chance 50% and 100%, where its spell says 0. Rank k, the first included,
-  takes the curve's value at k (`ranked`); an effect with no curve takes its value k times. A fraction is rounded:
+  takes the curve's value at k (`ranked`); another effect of a talent with curves keeps its value (Improved Expose
+  Armor's "when cast with 5 Combo Points" had been 10 at rank 2, Improved Ghost Wolf's spell ids doubled, Illumination's
+  50% of the cost 250% at rank 5); an effect of a talent without curves takes its value k times. A fraction is rounded:
   the client's values are whole (Gore Drinker's 0.5% of health is 1). A rank keeps Era's rank spell id where Era
   had the talent with the same ranks, so characters' talents keep their meaning. Otherwise it gets a new id above
   Forever's (renumbered below 65536, as above).

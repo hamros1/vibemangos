@@ -7,8 +7,9 @@
 - A spell 1.12 lacks: converted whole, when it is a class's (in a class skill line), a talent's, or one such a spell
   triggers or quotes in its text (`$12345s1`), and so on.
 - A talent of several ranks: Forever has one spell whose ranks stack; 1.12 wants a spell per rank. Rank 1 is that
-  spell; rank k is it with every effect's value k times (Classic Era's rank spell's id where the talent was Era's with
-  those ranks, a new id above Forever's otherwise).
+  spell; rank k is it with each effect's value of Forever's curve at k (TraitDefinitionEffectPoints), the other
+  effects of a talent with curves as they are, every effect's value k times for a talent without (Classic Era's
+  rank spell's id where the talent was Era's with those ranks, a new id above Forever's otherwise).
 - Talent.dbc is Forever's trees (`talents.py`), all 27 tabs.
 - Ids: the 1.12 client names a spell in 16 bits in places (its spellbook at login), so every spell past 65535
   (Forever's new ones, from 1.2 million up, and our rank spells) is renumbered from 1.12's last id up, everywhere
@@ -132,9 +133,11 @@ def trait_points(forever_dir):
 
 def ranked(record, rank, curves):
     """`record` (rank 1 as Forever's spell has it) at `rank`: an effect with a curve has the curve's value there
-    (Weaponmaster's crit 1% to 5%, where the spell says 5), any other its value `rank` times (`scaled`). The
-    client's values are whole numbers: a fraction is rounded (Gore Drinker's 0.5% of health is 1)."""
-    r = scaled(record, rank)
+    (Weaponmaster's crit 1% to 5%, where the spell says 5); a talent with curves keeps its other effects as they are
+    (Improved Expose Armor's "when cast with 5 Combo Points", Improved Ghost Wolf's spell ids); one without, its
+    values `rank` times (`scaled`). The client's values are whole numbers: a fraction is rounded (Gore Drinker's 0.5%
+    of health is 1)."""
+    r = list(record) if curves else scaled(record, rank)
     for n, curve in curves.items():
         if n < 3 and rank in curve:
             value = int(curve[rank] + (0.5 if curve[rank] >= 0 else -0.5))

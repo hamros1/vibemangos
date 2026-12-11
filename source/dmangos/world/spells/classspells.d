@@ -2050,9 +2050,9 @@ final class ClassRules
             c = Procs.ProcCast(heal, me.state.guid, CustomValues.first(cast(int)(hit.damage * aura.amount[i] / 100 / 3)));
             return true;
         }
-        // Ruthlessness, Seal Fate: their point after the finishing move (else it would be spent with the others).
-        enum uint ruthlessness = 14157, sealFate = 14189;
-        if (c.spell == ruthlessness || c.spell == sealFate)
+        // Ruthlessness, Seal Fate, Improved Expose Armor's refund: after the finisher (not spent with its points).
+        enum uint ruthlessness = 14157, sealFate = 14189, exposeArmorRefund = 1_310_697; // (Forever's: foreverrules)
+        if (c.spell == ruthlessness || c.spell == sealFate || c.spell == env.clientData.foreverSpell(exposeArmorRefund))
         {
             if (!other || other.combatGuid == me.state.guid)
                 return false;
