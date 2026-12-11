@@ -217,6 +217,11 @@ SERVER_FIELDS = {1290261: {"ProcFlags": 0x14, "ProcChance": 100},
 # trigger, follows).
 SERVER_CAST = (1323969,)
 
+# Buffs Forever hides (0x80, SPELL_ATTR_HIDDEN_CLIENTSIDE in 1.12's too) as its client shows them its own way (a spell
+# activation overlay, Ice Lance's button aglow), which 1.12's has not: in 1.12 they show as buffs. Fingers of Frost.
+SHOWN_BUFFS = (400669,)
+HIDDEN_CLIENTSIDE = 0x80
+
 # Spells a rule's rank needs that neither build has, cloned from 1.12's (its id, the fields it changes); `worlddb.py`
 # finds each by its source and fields (`clone_of`): Improved Counterspell rank 1's "Silences the target for
 # ${$m1/1000} sec" (2000) as 1.12's Counterspell - Silenced (18469, 4 sec) for 2 sec (SpellDuration.dbc's 39), and
@@ -545,6 +550,10 @@ def main():
     os.makedirs(directory, exist_ok=True)
     spell_dbc.records.sort(key=lambda r: r[0])
     flags_cleared = known_flags(spell_dbc, dbc_dir)
+    shown = {remap.get(spell, spell) for spell in SHOWN_BUFFS}
+    for r in spell_dbc.records:
+        if r[0] in shown:
+            r[S.INDEX["Attributes0"]] &= ~HIDDEN_CLIENTSIDE
     visuals, no_visual = stand_in_visuals(spell_dbc, dbc_dir)
     problems += ["%s: no stand-in visual" % n for n in no_visual]
     for name, dbc in [("Spell", spell_dbc), ("Talent", talent_dbc), ("SpellIcon", icons.dbc),
