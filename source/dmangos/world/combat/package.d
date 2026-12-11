@@ -95,6 +95,7 @@ struct Fighter
     float combatReach = 1.5f;  /// `UNIT_FIELD_COMBATREACH`
     uint armorIgnored;         /// of its victims' armor, by its physical blows (`MOD_TARGET_RESISTANCE`: Serrated Blades)
     float armorPenetration = 0; /// 3.3.5a: the percent of its victims' armor (up to a cap) its rating ignores
+    float armorIgnoredPercent = 0; /// the percent of its victims' armor it ignores (a Forever realm's Weaponmaster)
     bool runningAround;        /// moving, and not walking
     bool swimming;             /// a swimmer measures reach in three dimensions
     bool alive = true;
@@ -973,6 +974,8 @@ struct MeleeDamage
 uint armorAgainst(const Fighter attacker, const Fighter victim) pure nothrow @nogc @safe
 {
     uint armor = victim.armor > attacker.armorIgnored ? victim.armor - attacker.armorIgnored : 0;
+    if (attacker.armorIgnoredPercent > 0)
+        armor -= cast(uint)(armor * (attacker.armorIgnoredPercent > 100 ? 100 : attacker.armorIgnoredPercent) / 100);
     if (attacker.armorPenetration > 0 && armor > 0)
     {
         const level = victim.level;
@@ -999,6 +1002,9 @@ unittest
     attacker.armorPenetration = 150;
     victim.armor = 300;
     assert(armorAgainst(attacker, victim) == 0, "the cap: the armor itself, at 100%");
+    attacker.armorPenetration = 0;
+    attacker.armorIgnoredPercent = 15; // a Forever realm's Weaponmaster with a mace
+    assert(armorAgainst(attacker, victim) == 255);
 }
 
 /// Damage after armor: armor takes up to 75%, less against higher levels.

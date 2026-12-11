@@ -309,6 +309,13 @@ struct WorldConfig
     @JsonName("mail_delivery_delay") uint mailDeliveryDelay = 3600;
     /// The rules of Blizzard's Classic re-releases this realm plays by (`dmangos.world.core.classicchanges`).
     @JsonName("classic_changes") ClassicChanges classicChanges;
+    /**
+     * 1.12: the realm plays WoW Forever's class rules (Blizzard's 2026 Classic, docs/forever/client-patch.md): its
+     * spells and talents are Forever's (the realm's world database and data directory, `tools/forever`), its players
+     * on the client patch. The rules of its talents that are not in their data (`dmangos.world.spells.foreverrules`)
+     * go by the data directory's Forever ids, which the realm must have. Off: 1.12's.
+     */
+    @JsonName("forever") bool forever;
 
     // -----------------------------------------------------------------------
     // The GM system's settings
@@ -354,6 +361,10 @@ struct WorldConfig
         cluster.validate();
         auctionBot.validate();
         classicChanges.validate();
+        {
+            import dmangos.clientversion : isTbc;
+            enforce(!forever || !isTbc, "forever is a 1.12 realm's rules");
+        }
         enforce(compression >= 1 && compression <= 9, "compression must be between 1 and 9");
         enforce(allowedBuilds.length > 0, "allowed_builds must list at least one build");
         foreach (build; allowedBuilds)

@@ -441,6 +441,18 @@ final class Procs
         switch (aura.type(i))
         {
         case AuraType.procTriggerSpell, AuraType.procTriggerSpellWithValue:
+            if (env.settings.forever) // a Forever talent's rule (`foreverrules`): Bloodthrill's Overpower
+            {
+                import dmangos.world.combat : MeleeHitOutcome;
+                import dmangos.world.spells.foreverrules : bloodthrillProc;
+                const set = other ? other.auraSet : null;
+                const opens = bloodthrillProc(env.clientData, aura.spell.id, hit.hand, set is null ? null : set.list,
+                    me.state.guid);
+                if (opens > 0)
+                    me.classRules.swingDodgedBy(other.combatGuid, MeleeHitOutcome.dodge);
+                if (opens >= 0)
+                    return opens > 0;
+            }
             auto c = ProcCast(aura.spell.triggerSpell[i], other ? other.combatGuid : me.state.guid);
             if (aura.type(i) == AuraType.procTriggerSpellWithValue)
                 c.custom = CustomValues.first(aura.amount[i]);
@@ -453,6 +465,18 @@ final class Procs
             casts ~= c;
             return true;
         case AuraType.dummy:
+            if (env.settings.forever) // a Forever talent's rule (`foreverrules`): Weaponmaster's sword
+            {
+                import dmangos.world.spells.foreverrules : foreverProc;
+                if (const extra = foreverProc(env.clientData, aura.spell.id, i, aura.amount[i], handWeapon(hit),
+                    uniform01 * 100))
+                {
+                    if (me.effects.extraAttacksExecuting) // (an extra swing grants no more of them)
+                        return false;
+                    casts ~= ProcCast(extra, me.state.guid);
+                    return true;
+                }
+            }
             return me.classRules.dummyProc(aura, i, hit, other, casts);
         case AuraType.periodicDummy: // 3.3.5a: Reaping, Blood of the North, Death Rune Mastery
             return runeTalentProc(me, aura, hit);
@@ -491,6 +515,17 @@ final class Procs
         const slot = spell.equippedItemClass == ItemClass.armor ? equipmentSlotOffhand
             : hit.hand == 1 ? equipmentSlotOffhand : hit.hand == 2 ? equipmentSlotRanged : equipmentSlotMainhand;
         return procWeaponInSlot(spell, slot);
+    }
+
+    /// The weapon subclass in the hand that struck (`ItemSubclassWeapon`), -1 if none.
+    private int handWeapon(const ref ProcHit hit)
+    {
+        import dmangos.world.core.defines : equipmentSlotMainhand, equipmentSlotOffhand, equipmentSlotRanged, ItemClass;
+
+        const slot = hit.hand == 1 ? equipmentSlotOffhand : hit.hand == 2 ? equipmentSlotRanged : equipmentSlotMainhand;
+        const item = me.state.inventory.equipped(cast(ubyte) slot);
+        return item is null || item.proto is null || item.proto.itemClass != ItemClass.weapon ? -1
+            : cast(int) item.proto.subClass;
     }
 
     /// Whether the item in `slot` is of the kind `spell` needs (its `EquippedItemClass` and subclasses), unbroken.

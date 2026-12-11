@@ -1263,6 +1263,9 @@ final class ClientData
     /// A realm's own class masks by spell (data/spell-masks.csv, `tools/forever/patch.py`): over the world
     /// database's. Empty without the file.
     SpellMasks[uint] spellMasks;
+    /// A Forever realm's spells by Forever's own id, where its client's differs (data/forever-ids.csv,
+    /// `tools/forever/patch.py`: the 1.12 client's ids are 16 bits). Empty without the file.
+    uint[uint] foreverIds;
     const(TaxiPathNodeEntry)*[][uint] taxiPathPoints;
     bool[uint] taxiNetwork;
     @DbcFile("AuctionHouse") DbcStore!(AuctionHouseEntry, auctionHouseFormat) auctionHouses;
@@ -1426,6 +1429,7 @@ final class ClientData
         data.loadInstanceResets(buildPath(dataDir, "instance-resets.csv"));
         data.loadProcs(buildPath(dataDir, "procs.csv"));
         data.loadSpellMasks(buildPath(dataDir, "spell-masks.csv"));
+        data.loadForeverIds(buildPath(dataDir, "forever-ids.csv"));
         info!"loaded client data from %s (%s races, %s classes, %s skill lines, %s skill abilities)"(dir,
             data.races.rows.length, data.classes.rows.length, data.skillLines.rows.length,
             data.skillLineAbilities.rows.length);
@@ -1531,6 +1535,34 @@ final class ClientData
         info!"class masks of %s spells from %s"(spellMasks.length, path);
     }
 
+    /// Loads data/forever-ids.csv (`forever,client` after a header) into `foreverIds`; no file, none.
+    void loadForeverIds(string path)
+    {
+        import std.array : split;
+        import std.conv : to;
+        import std.file : exists, readText;
+        import std.string : lineSplitter, strip;
+
+        if (!exists(path))
+            return;
+        foreach (line; readText(path).lineSplitter)
+        {
+            const f = line.strip.split(",");
+            if (f.length == 2 && f[0].length && f[0][0] >= '0' && f[0][0] <= '9')
+                foreverIds[f[0].to!uint] = f[1].to!uint;
+        }
+        info!"%s Forever spell ids from %s"(foreverIds.length, path);
+    }
+
+    /// The spell a Forever realm's client knows as Forever's `id` (Weaponmaster's 1290261): `foreverIds`'s, else
+    /// `id` itself (1.12's ids are the same in both).
+    uint foreverSpell(uint id) const
+    {
+        if (const client = id in foreverIds)
+            return *client;
+        return id;
+    }
+
     // A line of spell-masks.csv: the words in pairs, the low one first.
     unittest
     {
@@ -1547,6 +1579,20 @@ final class ClientData
         assert(masks.family == (1 | 2UL << 32) && masks.familyHigh == (3 | 4UL << 32));
         assert(masks.effect[0] == (5 | 6UL << 32) && masks.effectHigh[0] == (7 | 8UL << 32));
         assert(masks.effect[1] == 0 && masks.effectHigh[2] == 9UL << 32, "the fourth word of the third effect");
+    }
+
+    // forever-ids.csv: Forever's id to the client's; 1.12's own ids as they are.
+    unittest
+    {
+        import std.file : remove, tempDir, write;
+        import std.path : buildPath;
+
+        const path = buildPath(tempDir, "dmangos-forever-ids-test.csv");
+        write(path, "forever,client\n1290261,34335\n");
+        scope (exit) remove(path);
+        auto data = new ClientData;
+        data.loadForeverIds(path);
+        assert(data.foreverSpell(1_290_261) == 34_335 && data.foreverSpell(12_294) == 12_294);
     }
 
     /// The instance reset intervals of `path` (`map,reset interval,max players` a line, `#` comments), if it is there.
@@ -1807,6 +1853,11 @@ final class ClientData
     const(TalentSpellPos)* talentSpellPos(uint spellId) const
     {
         return spellId in talentSpellPositions;
+    }
+
+    version (unittest) void addTalentSpell(uint spellId, uint talentId, uint rank) /// a test's talent rank
+    {
+        talentSpellPositions[spellId] = TalentSpellPos(talentId, rank);
     }
 
     /**

@@ -422,6 +422,18 @@ struct UpdateValues
         return get!UNIT_FIELD_DISPLAYID;
     }
 
+    /// The model of the mount a unit rides; 0 if it rides none.
+    @property uint mountDisplayId() const
+    {
+        return get!UNIT_FIELD_MOUNTDISPLAYID;
+    }
+
+    /// ditto
+    void setMountDisplayId(uint display)
+    {
+        set!UNIT_FIELD_MOUNTDISPLAYID(display);
+    }
+
     /// The power a unit uses (`Power`).
     @property ubyte powerType() const
     {

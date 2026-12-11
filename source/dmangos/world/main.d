@@ -120,6 +120,17 @@ private void requireTransactionalTables(const ref WorldConfig config, MySqlWorld
                 ~ "after its lease lapsed could still change them: run sql/character-innodb.sql on it")(plain));
 }
 
+/// The client data of `config`'s data directory: a Forever realm's must be one (docs/forever/client-patch.md), or its
+/// talents' rules would not run.
+private ClientData clientDataFor(const ref WorldConfig config)
+{
+    import std.exception : enforce;
+
+    auto client = ClientData.load(config.dataDir);
+    enforce(!config.forever || client.foreverIds.length, "forever needs a Forever data directory (forever-ids.csv)");
+    return client;
+}
+
 /// Independent realm simulations cooperate on one thread so a battleground map has exactly one writer.
 private int runBattlegroup(string[] paths)
 {
@@ -236,7 +247,7 @@ private int run(WorldConfig config, string configPath, Battlegroup pool = null, 
     scope (exit)
         world.close();
 
-    auto client = ClientData.load(config.dataDir);
+    auto client = clientDataFor(config);
     // The nodes of a cluster must choose the same pooled and grouped spawns: they share a seed made from the
     // cluster's name and the realm (docs/CLUSTER.md). Standalone, the choice is new at every start.
     ulong spawnSeed;

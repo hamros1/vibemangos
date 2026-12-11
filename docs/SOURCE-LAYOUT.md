@@ -100,6 +100,7 @@ source/dmangos/world/       the world server
     aurastate.d                 aura states (`UNIT_FIELD_AURASTATE`): what the client needs to allow a spell
     procs.d                     procs: what sets an aura off (`spell_proc_event`), and what it does
     classspells.d               the class abilities whose behaviour is code (CMaNGOS's spell-family cases)
+    foreverrules.d              a WoW Forever realm's talent rules that its spell data leaves to code (Weaponmaster)
     package.d                   spell_template, spell chains, spell-learn links
     modifiers.d                 spell modifiers (most talents): flat and percent changes to spells of a family
     remotespells.d              spells between this node's units and those other nodes simulate (`WorldContext.remoteSpells`)

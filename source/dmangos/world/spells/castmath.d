@@ -9,6 +9,7 @@ module dmangos.world.spells.castmath;
 /// ditto
 mixin template CastMath()
 {
+    import dmangos.world.spells.foreverrules : spearingStrikeOn;
     import dmangos.world.spells.tooltipformula : Binding;
 
     /**
@@ -115,14 +116,19 @@ mixin template CastMath()
         else // (its melee part: `MELEE_ATTACK_POWER_ATTACKER_BONUS`, Expose Weakness's, 2.4.3's Hunter's Mark's)
             damage += attackPowerAgainst(mine, it, type);
         float percent = 100, fixed = 0;
+        int dummy; // (its dummy's value: a Forever realm's Spearing Strike's $s3)
         foreach (j; i .. 3)
         {
             const v = j == i ? value : effectMod(spell, j, effectValue(*spell, j, me.state.level, uniform01(me.map.random)));
             if (spell.effect[j] == SpellEffect.weaponPercentDamage)
                 percent = v;
+            else if (spell.effect[j] == SpellEffect.dummy)
+                dummy = v;
             else if (isWeaponDamage(spell.effect[j]))
                 fixed += isDevastate(spell) ? v * me.classRules.sundersOn(victim) : v;
         }
+        if (env.settings.forever)
+            percent = spearingStrikeOn(env.clientData, spell.id, percent, dummy, victim);
         // The fixed bonus is by the weapon percentage too, but Ambush's by its own (`EffectWeaponDmg`).
         const bonusFactor = me.classRules.weaponBonusFactor(spell);
         damage = damage * percent / 100 + fixed * (bonusFactor ? bonusFactor : percent / 100);

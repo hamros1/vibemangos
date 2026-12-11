@@ -23,6 +23,7 @@ import std.conv : to;
 import dmangos.auth.accounts : AccountLevel;
 import dmangos.log;
 import dmangos.world.data.clientdata : ClientData, maskOf, skillFlagMaximized;
+import dmangos.world.spells.foreverrules : weaponBenefit;
 import dmangos.world.objects.movement;
 import dmangos.world.objects;
 import dmangos.world.session.opcodes : ChatTag;
@@ -275,6 +276,7 @@ final class PlayerState : InventoryOwner
     {
         data = cast(CharacterData) character;
         gameTables = world.gameTables;
+        clientData = client;
         guid = publicGuid ? publicGuid : makeGuid(HighGuid.player, character.guid);
         movement.position = character.position;
         values = UpdateValues(TypeId.player);
@@ -861,6 +863,7 @@ final class PlayerState : InventoryOwner
 
     /// 2.4.3's game tables (`WorldData.gameTables`), for the regeneration; none in 1.12.
     imported!"dmangos.world.data.clientdata".GameTables gameTables;
+    private const(ClientData) clientData; /// as built: a Forever realm's talent rules read it (`foreverrules`)
 
     /// ditto, a two-second tick's.
     static float healthRegenPerTick(PlayerClass classId, float spirit) pure nothrow @nogc @safe
@@ -1714,6 +1717,12 @@ private:
         f.auraCrit = chances.auraCrit;
         const ignored = -auras.totalByMiscMask(AuraType.modTargetResistance, 1); // (its physical part: armor)
         f.armorIgnored = ignored > 0 ? ignored : 0;
+        if (clientData !is null && clientData.foreverIds.length) // a Forever realm's Weaponmaster with a mace
+        {
+            const weapon = weaponFor(equipmentSlotMainhand);
+            f.armorIgnoredPercent = weaponBenefit(auras.list, clientData, weapon is null ? -1
+                : cast(int) weapon.proto.subClass).armorIgnored;
+        }
         f.hitBonus = auras.total(AuraType.modHitChance); // `MOD_HIT_CHANCE`: fewer misses
         static if (isTbc)
             tbcRatingsInto(f);
@@ -1848,6 +1857,8 @@ private:
         const critAll = auras.total(AuraType.modCritChanceAll); // (3.3.5a's 290: Combat Expertise)
         c.auraCrit = auras.totalForWeapon(AuraType.modCritPercent, subClassOf(equipmentSlotMainhand)) + critAll;
         c.auraRangedCrit = auras.totalForWeapon(AuraType.modCritPercent, subClassOf(equipmentSlotRanged)) + critAll;
+        if (clientData !is null && clientData.foreverIds.length) // a Forever realm's Weaponmaster with an axe
+            c.auraCrit += weaponBenefit(auras.list, clientData, subClassOf(equipmentSlotMainhand)).crit;
         c.auraDodge = auras.total(AuraType.modDodgePercent);
         c.auraParry = auras.total(AuraType.modParryPercent);
         c.auraBlock = auras.total(AuraType.modBlockPercent);

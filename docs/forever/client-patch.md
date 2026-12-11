@@ -106,6 +106,34 @@ A Forever realm is a 1.12 realm with its own world database and its own data dir
 The server's own loaders read both: `WorldData.load` on `foreverworld` with such a directory reads all of them
 (23821 spells; Battle Shout at Forever's 9, Fireball's 0.2 a level), and `ClientData` reads 467 talents in 27 tabs.
 
+## The realm's switch and talent rules
+
+A realm plays Forever with `"forever": true` in its world configuration (1.12 only). It needs the data directory
+`datadir.py` builds: the server refuses to start without its `forever-ids.csv`. The rules of the talents whose
+data is a dummy for Blizzard's own code are in `dmangos.world.spells.foreverrules`, which names spells by Forever's
+own ids (`ClientData.foreverSpell` maps them).
+
+- **Weaponmaster** (1290261, Arms): with an axe or a polearm in the main hand, crit chance; with a mace or a staff,
+  that share of the victim's armor ignored (`Fighter.armorIgnoredPercent`); with a sword in the hand that struck,
+  the chance of an extra attack, which is 1.12's Sword Specialization's (16459). `patch.py`'s `SERVER_FIELDS` gives
+  it 1.12's Sword Specialization proc flags (melee hits) so the extra attack can proc; the rule rolls the chance.
+- **Spearing Strike** (1310222, Arms): its weapon percent ($s2) gets as much again times its dummy ($s3) against a
+  giant, a dragonkin or a mounted victim, and a mounted victim is dismounted: a player loses its mount's auras, a
+  creature its mount model.
+- **Bloodthrill** (1289682, Arms): its proc (each rank's chance, `CHANCE_FROM_EFFECT`) on a main hand blow at a
+  victim with the warrior's own Rend opens Overpower as a dodge does. It casts nothing: its spell is the modern
+  engine's (aura 560).
+
+The warrior's rules not yet built:
+- Vanguard (aura 332, "override spell"): Forever's replacement Charges (the patch's 34129 to 34131) are Charge's
+  ranks with Defensive Stance added. The 1.12 client checks the stance itself, so the spellbook has to swap each
+  Charge rank for its replacement while the talent is known (`SMSG_SUPERCEDED_SPELL`): at login, on learning either,
+  and back on a talent reset. That is aura 332's meaning for any class (17 spells use it).
+- Improved Whirlwind's damage to the closest enemy; Gore Drinker's healing blows after its listed abilities;
+  Improved Berserker Rage's snare removal; Blood Craze's trigger on a blow of more than $m2% of health; Dual Wield
+  Specialization's off-hand rage; Furious Precision's hit for the off hand only (aura 54 is both hands in 1.12);
+  Anger Management's and Lingering Rage's rage decay out of combat.
+
 ## How each part is converted
 
 - **Spell.dbc's layout.** The 173 fields are named in `tools/forever/spells.py`. The order comes from matching a spell
@@ -125,9 +153,17 @@ The server's own loaders read both: `WorldData.load` on `foreverworld` with such
 - **Talents.** These are Forever's trait trees, not its Talent table, which is left over from Era. Each class tree is
   three blocks of 4 columns by 7 rows: 1.12's grid, gated at 5 points a row within a block, 51 points in all.
   See `tools/forever/talents.py` and its report, [talents-2026-12-11.md](talents-2026-12-11.md).
-- **Talent ranks.** A trait has one spell, and its ranks stack. Rank k is that spell with each effect's value k
-  times. It keeps Era's rank spell id where Era had the talent with the same ranks, so characters' talents keep
-  their meaning. Otherwise the rank gets a new id above Forever's.
+- **Talent ranks.** A trait has one spell, and its ranks stack. Most of Forever's talents give each rank's values
+  by a curve (TraitDefinitionEffectPoints and CurvePoint: 672 effects): Weaponmaster's crit is 1% to 5%, where its
+  spell says 5, and Master of Defense's chance 50% and 100%, where its spell says 0. Rank k, the first included,
+  takes the curve's value at k (`ranked`); an effect with no curve takes its value k times. A fraction is rounded:
+  the client's values are whole (Gore Drinker's 0.5% of health is 1). A rank keeps Era's rank spell id where Era
+  had the talent with the same ranks, so characters' talents keep their meaning. Otherwise it gets a new id above
+  Forever's (renumbered below 65536, as above).
+- **Server fields.** Some rules Blizzard's server runs in code fit 1.12's fields, and `SERVER_FIELDS` sets them:
+  Weaponmaster's proc flags (1.12's Sword Specialization's, so its sword rule can proc), and Master of Defense's
+  shield (1.12's Redoubt's equipped shield). Bloodthrill's and Master of Defense's proc chance is their first
+  effect's value, each rank's own (`CHANCE_FROM_EFFECT`; their ProcChance is 100).
 - **Talent ids.** A talent keeps Era's id where Era had a talent in the same tab, tier and column.
 
 ## Not yet done
