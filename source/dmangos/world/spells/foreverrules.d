@@ -52,6 +52,12 @@
  *   the rule rolls the chance by the spell; its buff (400589) has the duration and the cost as its modifiers, one
  *   charge (tools/forever/patch.py), and its second effect's dummy (-500) on Arcane Missiles' tick period, so as
  *   many missiles fly in the shorter channel.)
+ * $(LI Heating Up (400624, Fire): "Non-periodic critical strikes with Fireball, Frostfire Bolt, Fire Blast, and
+ *   Scorch reduce the cast time of your next Pyroblast cast within $33441d by $33441s1%, stacking up to $33441s2
+ *   times. Fire Blast grants an additional stack every time it deals damage": a stack of its buff (400625, its
+ *   cast time modifier by its stacks, one charge) a crit, Fire Blast's damage one more.)
+ * The talents with no proc row of 1.12's (Missile Barrage, Fingers of Frost, Heating Up) proc on a cast's end too:
+ * their rules take a hit that landed alone.
  * Ice Lance and Arcane Wrath are no talents: their spells are the mage's (family 3) of their icons, which no other
  * mage spell of the patch's has.)
  */
@@ -402,6 +408,20 @@ int missileBarragePeriod(A)(const A[] list, const ClientData client, uint family
     return period;
 }
 
+/// Forever's Heating Up talent and its buff; Fire Blast's and Scorch's icons.
+enum uint heatingUp = 400_624, heatingUpBuff = 400_625, fireBlastIcon = 12, scorchIcon = 816;
+
+/// The stacks of Heating Up's buff that a damaging hit (`crit` or not) by a spell of `family`, `flags` and `icon`
+/// grants from the talent's effect `i` (`spell`, the aura's): a crit of its spells one, Fire Blast's damage one more.
+uint heatingUpStacks(const ClientData client, uint spell, size_t i, uint family, ulong flags, uint icon, bool crit)
+{
+    if (i != 0 || family != mageFamily || !isForeverTalent(client, spell, heatingUp))
+        return 0;
+    const fireBlast = icon == fireBlastIcon;
+    const heats = fireBlast || icon == scorchIcon || icon == frostfireBoltIcon || (flags & fireballFlag);
+    return heats ? (crit ? 1 : 0) + (fireBlast ? 1 : 0) : 0;
+}
+
 /// Forever's Fingers of Frost talent (its first rank) and its buff.
 enum uint fingersOfFrostTalent = 400_647, fingersOfFrostBuff = 400_669;
 
@@ -493,6 +513,22 @@ unittest
     assert(missileBarragePeriod(auras, client, mageFamily, arcaneMissilesIcon, 1000) == 500);
     assert(missileBarragePeriod(auras, client, mageFamily, 188, 1000) == 1000);
     assert(missileBarragePeriod(auras[0 .. 0], client, mageFamily, arcaneMissilesIcon, 1000) == 1000);
+}
+
+// Heating Up: a Fireball crit one stack, a Fire Blast two (one if no crit), a Scorch hit none; Frostbolt's crit
+// none.
+unittest
+{
+    auto client = new ClientData;
+    client.addTalentSpell(33_440, 2013, 0);
+    client.foreverIds[heatingUp] = 33_440;
+    assert(heatingUpStacks(client, 33_440, 0, mageFamily, 0x4000_0001, 185, true) == 1);
+    assert(heatingUpStacks(client, 33_440, 0, mageFamily, 0x2_0002, fireBlastIcon, true) == 2);
+    assert(heatingUpStacks(client, 33_440, 0, mageFamily, 0x2_0002, fireBlastIcon, false) == 1);
+    assert(heatingUpStacks(client, 33_440, 0, mageFamily, 0x2_0010, scorchIcon, false) == 0);
+    assert(heatingUpStacks(client, 33_440, 0, mageFamily, 0x4018_0020, 188, true) == 0);
+    assert(heatingUpStacks(client, 33_440, 1, mageFamily, 0x4000_0001, 185, true) == 0);
+    assert(heatingUpStacks(client, 12_294, 0, mageFamily, 0x4000_0001, 185, true) == 0);
 }
 
 // Fingers of Frost: a mage's chill on a roll under its 15% grants the buff; another class's slow, a roll over, its

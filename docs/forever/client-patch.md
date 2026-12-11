@@ -166,6 +166,13 @@ icons, 186 and 2218, which no other mage spell has):
   Missiles spell"), and its second effect's -500 ms is taken off Arcane Missiles' tick period, so as many missiles
   fly in half the time (`auraapplication.hastened`).
 
+- **Heating Up** (400624, Fire): a crit of Fireball, Frostfire Bolt, Fire Blast or Scorch grants a stack of its buff
+  (400625: 25% off Pyroblast's cast time a stack, up to three), and Fire Blast's damage one more. Its buff's proc
+  flags are cleared (`SERVER_FIELDS`), so its one charge goes with Pyroblast alone.
+
+The talents with no proc row of 1.12's (Missile Barrage, Fingers of Frost, Heating Up) see a cast's end as a proc
+too; their rules take a hit that landed alone, so each rolls once a cast.
+
 Aura 271, more damage taken from the aura's caster by the spells of its class mask, is 3.3.5a's
 `SPELL_AURA_MOD_DAMAGE_FROM_CASTER`: the server now reads it on 1.12 too (none of 1.12's own spells have it), so
 Forever's Hemorrhage (Rupture and Garrote) and Stormstrike have it as well. It counts by its stacks, which fixed

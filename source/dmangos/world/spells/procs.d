@@ -454,13 +454,13 @@ final class Procs
                     return opens > 0;
                 if (hit.spell !is null && !wintersChillHit(aura, hit, other))
                     return false;
-                if (hit.spell !is null) // (Missile Barrage's chance, by the spell)
+                if (hit.spell !is null) // (Missile Barrage's chance, by the spell, at a hit that landed)
                 {
                     import dmangos.world.spells.foreverrules : missileBarrageChance;
                     const chance = missileBarrageChance(env.clientData, aura.spell.id, aura.amount[0],
                         hit.spell.casting.spellFamilyName, hit.spell.casting.spellFamilyFlags,
                         hit.spell.casting.spellIconId);
-                    if (chance >= 0 && uniform01 * 100 >= chance)
+                    if (chance >= 0 && (!landed(hit) || uniform01 * 100 >= chance))
                         return false;
                 }
             }
@@ -479,7 +479,8 @@ final class Procs
             if (env.settings.forever) // a Forever talent's rule (`foreverrules`): Weaponmaster's sword, Improved
             {                         // Berserker Rage's freedom, Fingers of Frost
                 import std.algorithm.searching : canFind;
-                import dmangos.world.spells.foreverrules : fingersOfFrostProc, foreverProc, freedByBerserkerRage;
+                import dmangos.world.spells.foreverrules : fingersOfFrostProc, foreverProc, freedByBerserkerRage,
+                    heatingUpBuff, heatingUpStacks;
                 if (hit.spell !is null && freedByBerserkerRage(env.clientData, aura.spell.id, i, aura.amount[i],
                     hit.spell.id, uniform01 * 100))
                 {
@@ -488,7 +489,19 @@ final class Procs
                             me.auras.removeAura(slowed);
                     return true;
                 }
-                if (hit.spell !is null)
+                if (hit.spell !is null && landed(hit))
+                {
+                    const crit = (hit.procEx & ProcEx.criticalHit) != 0;
+                    if (const stacks = hit.damage ? heatingUpStacks(env.clientData, aura.spell.id, i,
+                        hit.spell.casting.spellFamilyName, hit.spell.casting.spellFamilyFlags,
+                        hit.spell.casting.spellIconId, crit) : 0)
+                    {
+                        foreach (_; 0 .. stacks)
+                            casts ~= ProcCast(env.clientData.foreverSpell(heatingUpBuff), me.state.guid);
+                        return true;
+                    }
+                }
+                if (hit.spell !is null && landed(hit))
                     if (const buff = fingersOfFrostProc(env.clientData, aura.spell.id, i, aura.amount[i],
                         hit.spell.casting.spellFamilyName,
                         hit.spell.casting.applyAuraName[].canFind(AuraType.modDecreaseSpeed), uniform01 * 100))
@@ -525,6 +538,12 @@ final class Procs
         default:
             return aura.charges != 0; // a proc that only counts (`HandleNULLProc`): a charge goes
         }
+    }
+
+    /// Whether `hit` landed: a hit or a crit, not a cast's end (a Forever talent's with no proc row sees both).
+    private static bool landed(const ref ProcHit hit)
+    {
+        return (hit.procEx & (ProcEx.normalHit | ProcEx.criticalHit)) != 0;
     }
 
     /// A Forever realm's Winter's Chill (`foreverrules.wintersChillHit`) at `hit` on `other`: whether it applies its
