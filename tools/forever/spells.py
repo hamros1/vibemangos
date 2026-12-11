@@ -53,6 +53,10 @@ STRINGS = ("Name", "Rank", "Description", "Tooltip")  # 8 locales and a flags fi
 # kept). The meanings are read from that data, not from a modern client's names.
 MODERN_EFFECTS = {360: 54}
 MODERN_AURAS = {674: 22, 319: 138}
+# ditto for an effect's two targets: a party around the caster (1.12's 20) is 132 and 31 (5 effects, Prayer of
+# Healing's), a raid's class (61) is 153 (5, the Greater Blessings'), enemies in the area at the destination (28) is 87
+# and 16 (28 effects).
+MODERN_TARGETS = {(132, 31): (20, 0), (153, 0): (61, 0), (87, 16): (28, 0)}
 
 
 def number(text):
@@ -284,8 +288,10 @@ def convert(spell, tables, base, strings, icons=None):
         put("EffectBasePoints%d" % n, points)  # (already a word)
         put("EffectRealPointsPerLevel%d" % n, word_of_float(x["EffectRealPointsPerLevel"]))
         put("EffectMechanic%d" % n, number(x["EffectMechanic"]))
-        put("EffectImplicitTargetA%d" % n, number(x["ImplicitTarget_0"]))
-        put("EffectImplicitTargetB%d" % n, number(x["ImplicitTarget_1"]))
+        targets = (number(x["ImplicitTarget_0"]), number(x["ImplicitTarget_1"]))
+        targets = MODERN_TARGETS.get(targets, targets)
+        put("EffectImplicitTargetA%d" % n, targets[0])
+        put("EffectImplicitTargetB%d" % n, targets[1])
         put("EffectRadiusIndex%d" % n, number(x["EffectRadiusIndex_0"]))
         put("EffectApplyAuraName%d" % n, MODERN_AURAS.get(aura, aura))
         put("EffectAmplitude%d" % n, number(x["EffectAuraPeriod"]))

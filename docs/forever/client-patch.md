@@ -64,8 +64,16 @@ A Forever realm is a 1.12 realm with its own world database and its own data dir
   Not built:
   - Consecration's "the first `$s3` enemies who enter take more" (its tick spell's second damage)
   - Flamestrike's "one per mage at a time"
-- **Data directory.** The data directory has the patch's six tables in `dbc/`, and 1.12's own files for the rest.
-  The server reads its talents, ranges, durations and radii from there.
+- **Data directory.** `tools/forever/datadir.py $O ~/dmangos-server/data TARGET` builds it:
+  - links to 1.12's files, with the patch's six tables in `dbc/`
+  - `spell-masks.csv`
+  - Forever's own `procs.csv` and `coefficients.csv`, made by `tools/fetch-procs.py` and `fetch-coefficients.py`
+    with Forever's build (1150 procs, 18495 spells' coefficients). Rank spells get their first rank's rows, and the
+    ground areas get the tick spell's coefficient on 1.12's persistent area (Blizzard's 0.042 a tick).
+
+  The server reads its talents, ranges, durations, radii, masks, procs and coefficients from there. Loading
+  `foreverworld` with it, the server names 90 ids in the spells that mean nothing in 1.12: Forever's new mechanics
+  below. Before the target translations it named 153.
 - **Class masks.** Forever's talents that change other spells (spell modifiers, auras 107 and 108, and the procs)
   pick their spells by class mask, and its masks are 128 bits. Of the patch's 3940 class spells, 385 use the second
   word, 300 the third and 200 the fourth; of 823 effects with a mask, 175, 87 and 73. The world database has 64 bits
@@ -122,6 +130,8 @@ The server's own loaders read both: `WorldData.load` on `foreverworld` with such
   - aura 674 is 1.12's 22, armor (253 effects)
   - aura 319 is 138, melee haste (321)
   - effect 360 is 54, a temporary enchant such as the rogue poisons
+  - the target pair 132/31 is 1.12's party around the caster, 20 (Prayer of Healing); 153 is a raid's class, 61
+    (the Greater Blessings); 87/16 is the enemies in the area at the destination, 28 (`MODERN_TARGETS`)
 - **What it cannot translate.** The rest are new mechanics. Blizzard, for one, is now a dummy, an area trigger (179)
   and an aura. `patch.py` writes them to `unknown-mechanics.md`: effect and aura ids the server has no meaning for
   (`dmangos.world.spells.ids`), counted over the changed and new spells' effect slots. The server skips those
