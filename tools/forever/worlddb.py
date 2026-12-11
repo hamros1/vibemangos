@@ -146,17 +146,22 @@ def kept_effects(record, before):
 #   talent's amount (`BUFF_FROM_RANK`: the talent's first rank, its effect, the buff's effect): each buff its rank's
 #   "$m1": Remorseless Attacks' "$m1% increased critical strike chance" (20, 40: Forever's 14143 says 40; rank 2's,
 #   1.12's 14149, takes 14143's mask: `patch.py`'s `MASK_STAND_INS`), Enrage's "$m1% increased Physical damage"
-#   (2% to 10%, 1.12's 5% to 25%).
+#   (2% to 10%, 1.12's 5% to 25%), the shaman's Flurry's "$m1%" attack speed (6% to 30%, 1.12's 10% to 30%) and the
+#   warrior's (10%, 20%, 30%: its rank stand-ins' buffs already), Inspiration's and Ancestral Healing's "$m1%" armor
+#   (8%, 17%, 25%; 1.12's 16% at rank 2).
 # - Shatter: 1.12's script per rank (its crit by script number) and Forever's "$m1%" (17, 33, 50) in its amount, which
 #   a Forever realm's rule takes (`AMOUNT_FROM_DUMMY`: the talent's first rank, the effect)
 # - Improved Blizzard: its ranks' scripts pick 1.12's chills (12484 to 12486); each takes its rank's "lowers the
 #   target's movement speed by $m1%" (15, 25, 40; 1.12's 30, 50, 65) (`SCRIPT_BUFFS`: the talent's first rank, its
 #   effect, the buffs' effect, the buff of each rank)
 # - Improved Counterspell: rank 1's silence is 2 sec (1.12's both 4): its kept proc triggers `patch.py`'s clone
-#   (`TRIGGER_CLONES`: the rank, its effect, the clone's source and changed fields)
-TRIGGER_CLONES = {11255: (0, 18469, {"DurationIndex": 39})}
+#   (`TRIGGER_CLONES`: the rank, its effect, the clone's source and changed fields); Entrapment's ranks root for
+#   "${$m1/1000} sec", 1 to 5 (1.12's all 5: 19185, rank 5's still)
+TRIGGER_CLONES = {11255: (0, 18469, {"DurationIndex": 39}), 19184: (0, 19185, {"DurationIndex": 36}),
+                  19387: (0, 19185, {"DurationIndex": 39}), 19388: (0, 19185, {"DurationIndex": 27}),
+                  19389: (0, 19185, {"DurationIndex": 35})}
 PER_POINT_FROM_DUMMY = {14179: 0}
-BUFF_FROM_RANK = {14144: (0, 0), 12317: (0, 0)}
+BUFF_FROM_RANK = {14144: (0, 0), 12317: (0, 0), 12319: (0, 0), 16256: (0, 0), 14892: (0, 0), 16176: (0, 0)}
 AMOUNT_FROM_DUMMY = {11170: 0}
 SCRIPT_BUFFS = {11185: (0, 0, (12484, 12485, 12486))}
 

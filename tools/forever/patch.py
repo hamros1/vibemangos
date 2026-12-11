@@ -213,14 +213,15 @@ SERVER_FIELDS = {1290261: {"ProcFlags": 0x14, "ProcChance": 100},
 # whose proc is 1.12's (tools/forever/worlddb.py kept_effects) at Forever's ProcChance of 100, which fired every time:
 # Setup's "$m1% chance" (15% to 45%), Blood Frenzy's "$m1% chance" (50%), Improved Starfire's "$s2% chance" (its own
 # proc's), Reckoning's "$m1% chance after Blocking" (its 2.5 times after a crit is not yet built).
-# Spells a rule's rank needs that neither build has, cloned from 1.12's (its id, the fields it changes); `worlddb.py`
-# finds each by its source and fields (`clone_of`): Improved Counterspell rank 1's "Silences the target for
-# ${$m1/1000} sec" (2000) as 1.12's Counterspell - Silenced (18469, 4 sec) for 2 sec (SpellDuration.dbc's 39).
 # Forever spells no talent, trainer or tooltip names, that the server casts: Gore Drinker's buff (its heal, the buff's
 # trigger, follows).
 SERVER_CAST = (1323969,)
 
-CLONES = [(18469, {"DurationIndex": 39})]
+# Spells a rule's rank needs that neither build has, cloned from 1.12's (its id, the fields it changes); `worlddb.py`
+# finds each by its source and fields (`clone_of`): Improved Counterspell rank 1's "Silences the target for
+# ${$m1/1000} sec" (2000) as 1.12's Counterspell - Silenced (18469, 4 sec) for 2 sec (SpellDuration.dbc's 39), and
+# Entrapment's ranks 1 to 4 "for ${$m1/1000} sec" as its 19185 (5 sec) for 1 to 4 sec (36, 39, 27, 35).
+CLONES = [(18469, {"DurationIndex": 39})] + [(19185, {"DurationIndex": n}) for n in (36, 39, 27, 35)]
 
 
 def add_clones(spell_dbc, remap):

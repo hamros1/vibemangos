@@ -75,8 +75,9 @@ A Forever realm is a 1.12 realm with its own world database and its own data dir
   included, since Forever's are in Blizzard's code; the rest of the record (proc chance and flags, costs,
   cooldowns) is Forever's. That is 140 spells (`kept_effects`). A rank spell of a talent whose rank count Forever
   changed has no 1.12 record: it takes the 1.12 rank as far along (rank r of n is 1.12's round(r·k/n) of k), so
-  Flurry's 3 ranks proc 1.12's ranks 1, 3 and 5 (`rank_stand_ins`). Where Forever's numbers differ from 1.12's
-  (its talent's `$m1` for Flurry's haste), the talent's own rule is step 4's.
+  the warrior's Flurry's 3 ranks proc 1.12's ranks 1, 3 and 5 (`rank_stand_ins`: 10%, 20%, 30%, as Forever's). Where
+  Forever's numbers differ from 1.12's, the talent's own rule is step 4's: the shaman's Flurry's buffs take its
+  ranks' 6% to 30% (`BUFF_FROM_RANK`; see the other classes' below).
 - **Data directory.** `tools/forever/datadir.py $O ~/dmangos-server/data TARGET` builds it:
   - links to 1.12's files, with the patch's six tables in `dbc/`
   - `spell-masks.csv`
@@ -238,6 +239,12 @@ The rogue's, so far:
   server had not spent: each poison's spell names them in its tooltip ("115 charges"; Forever's "$m2 charges", its
   own: Instant 250, Deadly 240, Mind-numbing 225), read from Spell.dbc at load (`ClientData.enchantCharges`). Each
   application spends one, and the last empties the weapon's slot.
+
+The other classes' numbers, so far, from their rank's own data (`worlddb.py`):
+- **Flurry** (16256, the shaman's Enhancement): its buffs (1.12's 16257, 16277 to 16280) take its ranks' 6% to 30%.
+- **Inspiration** (14892, Holy) and **Ancestral Healing** (16176, Restoration): their armor buffs take 8%, 17%, 25%.
+- **Entrapment** (19184, Survival): its ranks root for 1 to 5 sec (1.12's all 5): ranks 1 to 4 trigger `patch.py`'s
+  copies of 1.12's root (19185) for 1, 2, 3 and 4 sec (`CLONES`, `TRIGGER_CLONES`), rank 5 19185 itself.
 
 Where `worlddb.py` puts 1.12's proc back for a dummy, the proc chance is Forever's, and Forever often moved the
 chance into an effect with a ProcChance of 100: Setup's combo point, Blood Frenzy's rage and Reckoning's extra
