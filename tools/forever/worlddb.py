@@ -102,6 +102,12 @@ def ground_area(record, before, by_id, dbc):
     return server
 
 
+# The spells whose dummies the server's Forever rules read (dmangos.world.spells.foreverrules), not 1.12's effect in
+# their slots: Hack and Slash's five ranks, on 1.12's Sword Specialization's ids, whose first effect is a dagger's crit,
+# not 1.12's proc of an extra attack.
+RULE_DUMMIES = frozenset(range(13960, 13965))
+
+
 def kept_effects(record, before):
     """`record` with 1.12's effect in each slot where Forever has a dummy (effect 3, or aura 4) and 1.12 had something
     else, or None if there is none.
@@ -110,8 +116,9 @@ def kept_effects(record, before):
     Enrage, Improved Shadow Bolt, Reckoning), a class script (Improved Tactical Mastery, Nightfall), an energize
     (Relentless Strikes) or a plain aura (Songflower Serenade, the Dire Maul buffs). On our server a dummy does
     nothing, so the slot is 1.12's whole: its numbers too, where Forever's are in Blizzard's code. The rest of the
-    record (proc chance and flags, costs, cooldowns) is Forever's."""
-    if before is None:
+    record (proc chance and flags, costs, cooldowns) is Forever's. A spell whose dummies a Forever rule reads
+    (`RULE_DUMMIES`) keeps them."""
+    if before is None or record[0] in RULE_DUMMIES:
         return None
     slots = [n for n in range(3)
              if (record[S.INDEX["Effect%d" % n]] == DUMMY or record[S.INDEX["Effect%d" % n]] == APPLY_AURA

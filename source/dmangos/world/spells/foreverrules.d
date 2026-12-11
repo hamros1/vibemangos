@@ -58,6 +58,11 @@
  *   cast time modifier by its stacks, one charge) a crit, Fire Blast's damage one more.)
  * The talents with no proc row of 1.12's (Missile Barrage, Fingers of Frost, Heating Up) proc on a cast's end too:
  * their rules take a hit that landed alone.
+ * $(LI Hack and Slash (13960, the rogue's Combat tree; 1.12's Sword Specialization's ids): "Axe/Sword: Your
+ *   successful melee attacks have a $s3% chance to trigger an extra attack on the target. Dagger/Fist: Increases your
+ *   critical strike chance by $s1%. Mace: Your attacks ignore $s2% of your target's armor": Weaponmaster's way
+ *   (`weaponBenefit`, `foreverProc`) by its own weapons; its record's proc chance and sword-only weapon are 1.12's
+ *   Sword Specialization's, which the patch opens (tools/forever/patch.py).)
  * Ice Lance and Arcane Wrath are no talents: their spells are the mage's (family 3) of their icons, which no other
  * mage spell of the patch's has.)
  */
@@ -107,6 +112,8 @@ private enum : int
     sword = 7,
     twoHandedSword = 8,
     staff = 10,
+    fist = 13,
+    dagger = 15,
 }
 
 /// Whether `spell` is a rank of the Forever talent whose first rank is Forever's `talent`.
@@ -127,7 +134,11 @@ struct WeaponBenefit
     float extraAttack = 0;  /// percent chance a melee attack that hits strikes again (a sword)
 }
 
-/// Weaponmaster's benefit, of the auras `list` (`AuraSet.list`), with a weapon of `subClass` in hand (-1 none).
+/// Forever's Hack and Slash (the rogue's; its first rank, 1.12's Sword Specialization's id).
+enum uint hackAndSlash = 13_960;
+
+/// Weaponmaster's and Hack and Slash's benefit, of the auras `list` (`AuraSet.list`), with a weapon of `subClass` in
+/// hand (-1 none).
 WeaponBenefit weaponBenefit(A)(const A[] list, const ClientData client, int subClass)
 {
     WeaponBenefit benefit;
@@ -141,7 +152,22 @@ WeaponBenefit weaponBenefit(A)(const A[] list, const ClientData client, int subC
             else if (subClass == sword || subClass == twoHandedSword)
                 benefit.extraAttack += aura.amount[2];
         }
+        else if (isForeverTalent(client, aura.spell.id, hackAndSlash))
+        {
+            if (subClass == dagger || subClass == fist)
+                benefit.crit += aura.amount[0];
+            else if (subClass == mace || subClass == twoHandedMace)
+                benefit.armorIgnored += aura.amount[1];
+            else if (hackAndSlashStrikesAgain(subClass))
+                benefit.extraAttack += aura.amount[2];
+        }
     return benefit;
+}
+
+/// Whether Hack and Slash's extra attack is a weapon of `subClass`'s: an axe's or a sword's.
+private bool hackAndSlashStrikesAgain(int subClass)
+{
+    return subClass == axe || subClass == twoHandedAxe || subClass == sword || subClass == twoHandedSword;
 }
 
 /**
@@ -153,6 +179,8 @@ uint foreverProc(const ClientData client, uint spell, size_t i, int amount, int 
 {
     if (i == 2 && (subClass == sword || subClass == twoHandedSword) && roll < amount
         && isForeverTalent(client, spell, weaponmaster))
+        return swordExtraAttack;
+    if (i == 2 && hackAndSlashStrikesAgain(subClass) && roll < amount && isForeverTalent(client, spell, hackAndSlash))
         return swordExtraAttack;
     return 0;
 }
@@ -274,6 +302,27 @@ unittest
     assert(foreverProc(client, 34_339, 2, 5, sword, 4.9f) == swordExtraAttack);
     assert(foreverProc(client, 34_339, 2, 5, sword, 5) == 0 && foreverProc(client, 34_339, 2, 5, mace, 0) == 0);
     assert(foreverProc(client, 12_294, 2, 5, sword, 0) == 0, "no other talent's");
+}
+
+// Hack and Slash at rank 5 (5% crit, 15% armor, 5% extra attack): a dagger's crit, a mace's armor, an axe's attack;
+// a staff, nothing.
+unittest
+{
+    static struct FakeSpell { uint id; }
+    static struct FakeAura { const(FakeSpell)* spell; int[3] amount; }
+
+    auto client = new ClientData;
+    client.addTalentSpell(13_960, 2014, 0);
+    client.addTalentSpell(13_964, 2014, 4);
+    client.foreverIds[weaponmaster] = 34_335;
+    const rank5 = FakeSpell(13_964);
+    const auras = [FakeAura(&rank5, [5, 15, 5])];
+    assert(weaponBenefit(auras, client, dagger).crit == 5 && weaponBenefit(auras, client, fist).crit == 5);
+    assert(weaponBenefit(auras, client, mace).armorIgnored == 15);
+    assert(weaponBenefit(auras, client, axe).extraAttack == 5 && weaponBenefit(auras, client, axe).crit == 0);
+    assert(weaponBenefit(auras, client, staff) == WeaponBenefit.init);
+    assert(foreverProc(client, 13_964, 2, 5, axe, 4.9f) == swordExtraAttack);
+    assert(foreverProc(client, 13_964, 2, 5, dagger, 0) == 0);
 }
 
 // Bloodthrill: a main hand blow at the warrior's own Rend's victim opens Overpower; another's Rend, an off hand

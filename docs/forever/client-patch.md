@@ -175,6 +175,13 @@ icons, 186 and 2218, which no other mage spell has):
   1.12's reflected Frost spells: a Frost damage spell at a player under Frost Ward is absorbed whole at its dummy
   effect's chance (10%, 20%), shown as an absorb, and no longer reflected (`ClassRules.wardedMiss`).
 
+The rogue's, so far:
+- **Hack and Slash** (13960, Combat; on 1.12's Sword Specialization's ids): Weaponmaster's way by the rogue's
+  weapons. A dagger or a fist weapon has its first effect's crit (1% to 5%), a mace ignores its second's share of
+  armor (3% to 15%), an axe or a sword has its third's chance of an extra attack (1.12's 16459). The patch opens
+  1.12's sword-only weapon and 1% proc chance (`SERVER_FIELDS`), and `worlddb.py` keeps its dummies, where it had put
+  back 1.12's extra attack proc in the first slot (`RULE_DUMMIES`).
+
 The talents with no proc row of 1.12's (Missile Barrage, Fingers of Frost, Heating Up) see a cast's end as a proc
 too; their rules take a hit that landed alone, so each rolls once a cast.
 
