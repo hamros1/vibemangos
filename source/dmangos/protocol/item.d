@@ -22,8 +22,34 @@ import dmangos.world.session.packets; // the other groups' types, while they mov
 /// `CMSG_SWAP_INV_ITEM`: two of the character's own slots.
 struct ClientSwapInvItem
 {
-    ubyte srcSlot;
-    ubyte dstSlot;
+    static if (isWotlk)
+    {
+        ubyte dstSlot;
+        ubyte srcSlot;
+    }
+    else
+    {
+        ubyte srcSlot;
+        ubyte dstSlot;
+    }
+
+    this(ubyte srcSlot, ubyte dstSlot)
+    {
+        this.srcSlot = srcSlot;
+        this.dstSlot = dstSlot;
+    }
+}
+
+/// Move from main hand (15) into backpack slot 11 (33), as sent by the client.
+unittest
+{
+    static if (isWotlk)
+        const ubyte[] payload = [33, 15];
+    else
+        const ubyte[] payload = [15, 33];
+    auto reader = ByteReader(payload);
+    const swap = deserialize!ClientSwapInvItem(reader);
+    assert(swap.srcSlot == 15 && swap.dstSlot == 33);
 }
 
 /// `CMSG_SWAP_ITEM`
