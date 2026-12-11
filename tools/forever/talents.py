@@ -42,6 +42,7 @@ class Talent:
         self.node, self.tab, self.tier, self.column, self.spell, self.ranks = node, tab, tier, column, spell, ranks
         self.prerequisite = None  # the node of the talent it needs at its full ranks
         self.id = 0  # its Talent.dbc id, given by `assign_ids`
+        self.definition = ""  # its TraitDefinition's id
 
 
 def place(x, y):
@@ -92,6 +93,7 @@ def load(forever, era):
         block, column, tier = spot
         talent = Talent(node["ID"], 0, tier, column, int(definitions[entry["TraitDefinitionID"]]["SpellID"]),
                         int(entry["MaxRanks"]))
+        talent.definition = entry["TraitDefinitionID"]
         blocks[(node["TraitTreeID"], block)].append(talent)
         nodes[node["ID"]] = talent
 

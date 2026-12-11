@@ -2,7 +2,8 @@
 """A Forever realm's data directory: 1.12's, with the client patch's tables and Forever's own server data.
 
 - `dbc/`: 1.12's files (links), the patch's own in their place (`patch.py`'s OUT_DIR/patch/DBFilesClient).
-- `spell-masks.csv`: the 128-bit class masks (`patch.py`).
+- `spell-masks.csv`: the 128-bit class masks, and `forever-ids.csv`: Forever's ids of the renumbered spells
+  (`patch.py`; the server's `ClientData.foreverSpell`, and it will not run a `forever` realm without it).
 - `procs.csv` and `coefficients.csv`: Forever's SpellAuraOptions and SpellEffect (`tools/fetch-procs.py` and
   `tools/fetch-coefficients.py` with Forever's build), and two kinds of row added to them:
   - each rank spell the patch made gets its first rank's rows (the ranks stack one spell's)
@@ -64,7 +65,7 @@ def main():
     os.makedirs(target, exist_ok=True)
     link_tree(os.path.join(base, "dbc"), os.path.join(target, "dbc"),
               {name: os.path.join(patched_dir, name) for name in os.listdir(patched_dir)})
-    link_tree(base, target, {"spell-masks.csv": os.path.join(patch_out, "spell-masks.csv")})
+    link_tree(base, target, {name: os.path.join(patch_out, name) for name in ("spell-masks.csv", "forever-ids.csv")})
     for name in ("procs.csv", "coefficients.csv"):
         if os.path.islink(os.path.join(target, name)):
             os.remove(os.path.join(target, name))

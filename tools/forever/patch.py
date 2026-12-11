@@ -117,6 +117,33 @@ def scaled(record, ranks):
     return r
 
 
+def trait_points(forever_dir):
+    """Each trait definition's effect values by rank (TraitDefinitionEffectPoints: a curve of rank to value, all
+    "set" in Forever's data): {definition: {effect index: {rank: value}}}."""
+    curves = {}
+    for row in T.rows(forever_dir, "CurvePoint"):
+        curves.setdefault(row["CurveID"], {})[round(float(row["Pos_0"]))] = float(row["Pos_1"])
+    points = {}
+    for row in T.rows(forever_dir, "TraitDefinitionEffectPoints"):
+        if row["OperationType"] == "0" and row["CurveID"] in curves:
+            points.setdefault(row["TraitDefinitionID"], {})[int(row["EffectIndex"])] = curves[row["CurveID"]]
+    return points
+
+
+def ranked(record, rank, curves):
+    """`record` (rank 1 as Forever's spell has it) at `rank`: an effect with a curve has the curve's value there
+    (Weaponmaster's crit 1% to 5%, where the spell says 5), any other its value `rank` times (`scaled`). The
+    client's values are whole numbers: a fraction is rounded (Gore Drinker's 0.5% of health is 1)."""
+    r = scaled(record, rank)
+    for n, curve in curves.items():
+        if n < 3 and rank in curve:
+            value = int(curve[rank] + (0.5 if curve[rank] >= 0 else -0.5))
+            r[S.INDEX["EffectBaseDice%d" % n]] = 1
+            r[S.INDEX["EffectDieSides%d" % n]] = 1
+            r[S.INDEX["EffectBasePoints%d" % n]] = (value - 1) & 0xFFFFFFFF
+    return r
+
+
 def float_word(text):
     return struct.unpack("<I", struct.pack("<f", float(text or 0)))[0]
 
@@ -159,6 +186,17 @@ def class_masks(spell, forever):
         words += [int(x.get("EffectSpellClassMask_%d" % i) or 0) & 0xFFFFFFFF for i in range(4)]
     return words if any(words) else None
 
+
+# Rules Blizzard's server runs in code that 1.12's fields can say, by Forever's id: the fields' values.
+# - Weaponmaster's sword "chance to trigger an extra attack" on "successful melee attacks": 1.12's Sword
+#   Specialization's proc flags (melee swings and abilities that hit); its rule rolls the chance
+#   (`dmangos.world.spells.foreverrules`)
+# - Master of Defense's "while a shield is equipped": 1.12's Redoubt's equipped shield
+SERVER_FIELDS = {1290261: {"ProcFlags": 0x14, "ProcChance": 100},
+                 1310316: {"EquippedItemClass": 4, "EquippedItemSubClassMask": 0x40}}
+# Talents whose proc chance is an effect's value (the effect's index), each rank's own: Bloodthrill's "a $s1%
+# chance", Master of Defense's "a $m1% chance" (their ProcChance is 100).
+CHANCE_FROM_EFFECT = {1289682: 0, 1310316: 0}
 
 # The 1.12 client's packets name a spell in 16 bits in places (the spellbook at login, cooldowns, a superseded spell).
 LAST_ID = 0xFFFF
@@ -303,8 +341,13 @@ def main():
             by_id[spell] = record
             added += 1
 
+    for spell, fields in SERVER_FIELDS.items():
+        for field, value in fields.items():
+            by_id[spell][S.INDEX[field]] = value
+
     next_id = max(int(x) for x in forever.name) + 1
     talent_records, rank_rows = [], []
+    points = trait_points(forever_dir)
     for talents in tabs.values():
         for talent in talents:
             first = by_id.get(talent.spell)
@@ -312,12 +355,20 @@ def main():
                 problems.append("talent %d: spell %d in neither build" % (talent.id, talent.spell))
                 continue
             ids = [talent.spell]
+            curves = points.get(talent.definition, {})
+            base = list(first)
+            if curves:
+                first[:] = ranked(base, 1, curves)
+            if talent.spell in CHANCE_FROM_EFFECT:
+                first[S.INDEX["ProcChance"]] = roll(first, CHANCE_FROM_EFFECT[talent.spell])[0]
             reuse = era_ranks.get(talent.spell, [])
             for rank in range(2, talent.ranks + 1):
                 spell = reuse[rank - 1] if len(reuse) == talent.ranks else 0
                 if not spell:
                     spell, next_id = next_id, next_id + 1
-                record = scaled(first, rank)
+                record = ranked(base, rank, curves)
+                if talent.spell in CHANCE_FROM_EFFECT:
+                    record[S.INDEX["ProcChance"]] = roll(record, CHANCE_FROM_EFFECT[talent.spell])[0]
                 record[0] = spell
                 if spell in by_id:
                     by_id[spell][:] = record
