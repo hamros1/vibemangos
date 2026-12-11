@@ -458,7 +458,9 @@ def main():
         f.write("# tools/forever/patch.py: spell, family flags' four words, each effect's four\n")
         f.writelines(",".join(str(w) for w in [spell] + words) + "\n" for spell, words in sorted(masks.items()))
     talent_dbc = S.Dbc(os.path.join(dbc_dir, "Talent.dbc"))
-    talent_dbc.records = sorted(talent_records)
+    # The client takes each tab's talents as one run of records (its talent frame's list starts again where the tab id
+    # changes: 0x4F2C00), so they go by tab, as 1.12's file has them.
+    talent_dbc.records = sorted(talent_records, key=lambda r: (r[1], r[2], r[3], r[0]))
     directory = os.path.join(out, "patch", "DBFilesClient")
     os.makedirs(directory, exist_ok=True)
     spell_dbc.records.sort(key=lambda r: r[0])

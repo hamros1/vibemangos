@@ -37,6 +37,11 @@ python3 tools/forever/patch.py $F/1.60.1.71346 $F/era-1.15.9.71313 ~/dmangos-ser
 
 The icons are in the clients' locale archives (`locale-enUS.MPQ`, `patch-enUS*.MPQ`), not in `common.MPQ`.
 
+The client loads `patch.MPQ`, then every `patch-?.MPQ` (its pattern; under Wine in no set order). A client whose own
+`patch-2.MPQ` carries Spell.dbc (RetroWoW's: 1.12's Spell.dbc and SkillLineAbility.dbc, the ones the patch is built
+on) may load it after `patch-4.MPQ`: then the talents whose spells only the patch has (122 of 467) are missing from
+the talent frame. Set such an archive aside while on a Forever realm (not under a `patch-?.MPQ` name).
+
 The 2026-12-11 build is in `~/dmangos-server/data-forever/client-patch/`. Its counts:
 
 - 6789 of 1.12's spells changed, and 2716 texts.
