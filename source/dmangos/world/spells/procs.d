@@ -463,9 +463,11 @@ final class Procs
                     if (chance >= 0 && (!landed(hit) || uniform01 * 100 >= chance))
                         return false;
                 }
-                import dmangos.world.spells.foreverrules : exposeArmorRefunds;
+                import dmangos.world.spells.foreverrules : bootKnifeProcs, exposeArmorRefunds;
                 if (!exposeArmorRefunds(env.clientData, aura.spell.id, aura.amount[2], hit.spell, landed(hit),
-                        me.spells.combo.spending))
+                        me.spells.combo.spending)
+                        || !bootKnifeProcs(env.clientData, aura.spell.id, aura.amount[0], hit.spell, landed(hit),
+                        uniform01 * 100))
                     return false;
             }
             auto c = ProcCast(aura.spell.triggerSpell[i], other ? other.combatGuid : me.state.guid);
@@ -484,7 +486,7 @@ final class Procs
             {                         // Berserker Rage's freedom, Fingers of Frost
                 import std.algorithm.searching : canFind;
                 import dmangos.world.spells.foreverrules : fingersOfFrostProc, foreverProc, freedByBerserkerRage,
-                    heatingUpBuff, heatingUpStacks;
+                    heatingUpBuff, heatingUpStacks, venomBuffAt;
                 if (hit.spell !is null && freedByBerserkerRage(env.clientData, aura.spell.id, i, aura.amount[i],
                     hit.spell.id, uniform01 * 100))
                 {
@@ -504,6 +506,11 @@ final class Procs
                             casts ~= ProcCast(env.clientData.foreverSpell(heatingUpBuff), me.state.guid);
                         return true;
                     }
+                }
+                if (const buff = venomBuffAt(env.clientData, aura.spell.id, hit.spell, landed(hit)))
+                {
+                    casts ~= ProcCast(buff, me.state.guid);
+                    return true;
                 }
                 if (hit.spell !is null && landed(hit))
                     if (const buff = fingersOfFrostProc(env.clientData, aura.spell.id, i, aura.amount[i],

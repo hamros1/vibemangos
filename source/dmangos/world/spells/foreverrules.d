@@ -69,6 +69,12 @@
  * $(LI Improved Expose Armor (14168, Assassination): "refunds $m2 Combo Points when cast with $m3 Combo Points": its
  *   proc (aura 231: Forever's 1310697, combo points by its value) only at an Expose Armor that landed with that many
  *   spent (`exposeArmorRefunds`), held till the finisher's own are spent (`ClassRules.procTrigger`).)
+ * $(LI Venom (1329328, Assassination): "Causes your Shank ability to increase your Poison damage ... for $34445d":
+ *   its dummy casts the buff (Forever's 1310703) at a Shank that landed (`venomBuffAt`; the patch gives the talent
+ *   1.12's proc flags of a melee ability's hit).)
+ * $(LI Boot Knife (1329286, Subtlety): "Grants your Shank ability a $s1% chance to add $s2 Combo Points": its proc
+ *   (aura 42, at every melee ability's hit in the data) only at a Shank that landed, at its first effect's chance
+ *   (`bootKnifeProcs`).)
  * Ice Lance and Arcane Wrath are no talents: their spells are the mage's (family 3) of their icons, which no other
  * mage spell of the patch's has.)
  */
@@ -477,6 +483,29 @@ uint heatingUpStacks(const ClientData client, uint spell, size_t i, uint family,
     return heats ? (crit ? 1 : 0) + (fireBlast ? 1 : 0) : 0;
 }
 
+/// Forever's Venom and its buff, Boot Knife (their first ranks), and Shank's family flag (Forever's).
+enum uint venom = 1_329_328, venomBuff = 1_310_703, bootKnife = 1_329_286;
+enum ulong shankFlag = 0x2000_0000;
+
+private bool isShank(S)(const(S)* spell)
+{
+    enum uint rogue = 8;
+    return spell !is null && spell.casting.spellFamilyName == rogue && (spell.casting.spellFamilyFlags & shankFlag);
+}
+
+/// The buff (the client's id) Venom (`auraSpell`) casts at a `spell` that `landed`: at a Shank; 0 none.
+uint venomBuffAt(S)(const ClientData client, uint auraSpell, const(S)* spell, bool landed)
+{
+    return landed && isShank(spell) && isForeverTalent(client, auraSpell, venom) ? client.foreverSpell(venomBuff) : 0;
+}
+
+/// Whether the proc of aura `auraSpell` (`chance`: its first effect's) goes on at a hit of `spell`, `roll` (0 to 100):
+/// Boot Knife's only at a Shank that `landed`, under its chance; any other talent's, yes.
+bool bootKnifeProcs(S)(const ClientData client, uint auraSpell, int chance, const(S)* spell, bool landed, float roll)
+{
+    return !isForeverTalent(client, auraSpell, bootKnife) || (landed && isShank(spell) && roll < chance);
+}
+
 /// Forever's Improved Expose Armor (its first rank, 1.12's id), and the combo points it refunds (Forever's id).
 enum uint improvedExposeArmor = 14_168, exposeArmorRefund = 1_310_697;
 
@@ -615,6 +644,28 @@ unittest
     assert(heatingUpStacks(client, 33_440, 0, mageFamily, 0x4018_0020, 188, true) == 0);
     assert(heatingUpStacks(client, 33_440, 1, mageFamily, 0x4000_0001, 185, true) == 0);
     assert(heatingUpStacks(client, 12_294, 0, mageFamily, 0x4000_0001, 185, true) == 0);
+}
+
+// Venom: its buff at a Shank that landed, none at another rogue strike; Boot Knife: at a Shank under its chance.
+unittest
+{
+    static struct Casting { uint spellFamilyName; ulong spellFamilyFlags; }
+    static struct FakeSpell { Casting casting; }
+
+    auto client = new ClientData;
+    client.foreverIds[1_329_328] = 34_570;
+    client.foreverIds[1_310_703] = 34_445;
+    client.foreverIds[1_329_286] = 34_568;
+    client.addTalentSpell(34_570, 280, 0);
+    client.addTalentSpell(34_568, 1702, 0);
+    const shank = FakeSpell(Casting(8, 0x2000_0000)), backstab = FakeSpell(Casting(8, 0x0080_0004));
+    assert(venomBuffAt(client, 34_570, &shank, true) == 34_445);
+    assert(venomBuffAt(client, 34_570, &shank, false) == 0 && venomBuffAt(client, 34_570, &backstab, true) == 0);
+    assert(venomBuffAt(client, 12_294, &shank, true) == 0);
+    assert(bootKnifeProcs(client, 34_568, 20, &shank, true, 19.9f));
+    assert(!bootKnifeProcs(client, 34_568, 20, &shank, true, 20));
+    assert(!bootKnifeProcs(client, 34_568, 20, &backstab, true, 0));
+    assert(bootKnifeProcs(client, 12_294, 20, &backstab, true, 99));
 }
 
 // Improved Expose Armor: only an Expose Armor that landed with 5 combo points refunds; another talent's proc goes on.

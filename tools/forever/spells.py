@@ -66,6 +66,9 @@ MODERN_AURA_MISC = {268: 1}
 # Healing's), a raid's class (61) is 153 (5, the Greater Blessings'), enemies in the area at the destination (28) is 87
 # and 16 (28 effects).
 MODERN_TARGETS = {(132, 31): (20, 0), (153, 0): (61, 0), (87, 16): (28, 0)}
+# 1.12's combo points are on the enemy: its add-combo-points effect (80) aims at it (6), which the server adds them to
+# (none at the caster). Forever's are the player's, aimed at the caster (1): Sinister Strike's, Boot Knife's.
+ADD_COMBO_POINTS, TARGET_SELF, TARGET_ENEMY = 80, 1, 6
 
 
 def number(text):
@@ -292,7 +295,8 @@ def convert(spell, tables, base, strings, icons=None):
             die, points = spread + 1, (low - 1) & 0xFFFFFFFF
         effect, aura = number(x["Effect"]), number(x["EffectAura"])
         effect_misc = MODERN_EFFECT_MISC.get((effect, number(x["EffectMiscValue_0"])))
-        put("Effect%d" % n, effect_misc[0] if effect_misc else MODERN_EFFECTS.get(effect, effect))
+        old_effect = effect_misc[0] if effect_misc else MODERN_EFFECTS.get(effect, effect)
+        put("Effect%d" % n, old_effect)
         put("EffectDieSides%d" % n, die)
         put("EffectBaseDice%d" % n, 1 if die else 0)
         put("EffectBasePoints%d" % n, points)  # (already a word)
@@ -300,6 +304,8 @@ def convert(spell, tables, base, strings, icons=None):
         put("EffectMechanic%d" % n, number(x["EffectMechanic"]))
         targets = (number(x["ImplicitTarget_0"]), number(x["ImplicitTarget_1"]))
         targets = MODERN_TARGETS.get(targets, targets)
+        if old_effect == ADD_COMBO_POINTS and targets[0] == TARGET_SELF:
+            targets = (TARGET_ENEMY, targets[1])
         put("EffectImplicitTargetA%d" % n, targets[0])
         put("EffectImplicitTargetB%d" % n, targets[1])
         put("EffectRadiusIndex%d" % n, number(x["EffectRadiusIndex_0"]))

@@ -195,6 +195,12 @@ The rogue's, so far:
   armor (3% to 15%), an axe or a sword has its third's chance of an extra attack (1.12's 16459). The patch opens
   1.12's sword-only weapon and 1% proc chance (`SERVER_FIELDS`), and `worlddb.py` keeps its dummies, where it had put
   back 1.12's extra attack proc in the first slot (`RULE_DUMMIES`).
+- **Shank** (Forever's 1329283, a trainer's at 24 and 44) works from its data: its off-hand blow is 1.12's
+  `SPELL_ATTR_EX3_REQ_OFFHAND`, its "cannot Miss" `SPELL_ATTR_EX3_IGNORE_HIT_RESULT`, both of which the server
+  reads. **Venom** (1329328) casts its buff (1310703: poison damage and chance) at a Shank that landed
+  (`venomBuffAt`; the patch gives the talent the proc flag of a melee ability's hit, `SERVER_FIELDS`). **Boot
+  Knife** (1329286) procs at a Shank alone, at its first effect's 20% to 100% (`bootKnifeProcs`): its spell adds 2
+  combo points and takes 10 energy off the next finisher.
 - **Improved Expose Armor** (14168): "refunds $m2 Combo Points when cast with $m3 Combo Points": its proc (aura
   231) refunds only at an Expose Armor that landed with 5 points spent (`exposeArmorRefunds`), after the finisher has
   spent its own (held, as Ruthlessness's point is).
@@ -215,6 +221,12 @@ rules take them in turn.
 
 The talents with no proc row of 1.12's (Missile Barrage, Fingers of Frost, Heating Up) see a cast's end as a proc
 too; their rules take a hit that landed alone, so each rolls once a cast.
+
+Combo points: 1.12 keeps them on the enemy, and its add-combo-points effect (80) aims at it; Forever's aims at
+the caster (its points are the player's), which the 1.12 server adds none to. The patch had carried that target into
+1.12's own spells, so on a Forever realm Sinister Strike, Backstab, Gouge, Claw and Rake gave no combo points (83
+effects). An add-combo-points effect at the caster is now aimed at the enemy (`spells.convert`), Forever's own
+(Boot Knife's, Improved Expose Armor's refund) too.
 
 Aura 271, more damage taken from the aura's caster by the spells of its class mask, is 3.3.5a's
 `SPELL_AURA_MOD_DAMAGE_FROM_CASTER`: the server now reads it on 1.12 too (none of 1.12's own spells have it), so
