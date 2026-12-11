@@ -111,6 +111,7 @@ struct Fighter
     float crit = 0;            /// its crit chance: a player's from agility; a creature's 5
     float auraCrit = 0;        /// the part of `crit` its auras give (talents, buffs, gear's crit), not its agility
     float hitBonus = 0;        /// percent less often missed (`MOD_HIT_CHANCE` auras; 2.4.3's hit rating)
+    float offHandHitBonus = 0; /// the off hand's alone, more (a Forever realm's Furious Precision)
     float expertise = 0;       /// 2.4.3: percent off its victims' dodge and parry (a quarter a point of expertise)
     float offHandExpertise = 0; /// 2.4.3: the off hand's (its weapon's own expertise auras)
     float dodgedLess = 0;      /// 2.4.3: percent off its victims' dodge alone (Weapon Mastery's `MOD_COMBAT_RESULT_CHANCE`)
@@ -667,7 +668,8 @@ float missChance(const Fighter attacker, const Fighter victim, AttackType type) 
 {
     const gap = skillGap(attacker, victim, type);
     float chance = 5, hit = attacker.hitBonus
-        + (type == AttackType.ranged ? attacker.rangedHitRating : attacker.meleeHitRating);
+        + (type == AttackType.ranged ? attacker.rangedHitRating : attacker.meleeHitRating)
+        + (type == AttackType.offHand ? attacker.offHandHitBonus : 0);
     static if (imported!"dmangos.clientversion".isWotlk)
     {
         // 3.3.5a: past a 10-point gap 1% and 0.4% a point, and no suppression (8% against a boss, its hit cap);
@@ -1267,6 +1269,14 @@ unittest
     assert(skilled > 5.99f && skilled < 6.01f, "+5 skill: 6%");
     assert(parryChance(wolf, player, AttackType.mainHand) > 13.99f, "parry by the capped skill: still 14%");
     player.weaponSkill[0] = player.weaponSkillMax[0] = 50;
+    // An off hand's own hit (a Forever realm's Furious Precision): its misses fewer, the main hand's as they were.
+    player.weaponSkill[1] = player.weaponSkillMax[1] = 50;
+    const offHand = missChance(player, wolf, AttackType.offHand);
+    const mainHand = missChance(player, wolf, AttackType.mainHand);
+    player.offHandHitBonus = 3;
+    assert(missChance(player, wolf, AttackType.offHand) < offHand - 1.99f);
+    assert(missChance(player, wolf, AttackType.mainHand) == mainHand);
+    player.offHandHitBonus = 0;
     // Crit from auras: up to 1.8% of it is taken away three levels above.
     player.crit = 8;
     player.auraCrit = 3;

@@ -129,12 +129,13 @@ own ids (`ClientData.foreverSpell` maps them).
   known (`SpellData.overrides`, read before the loader forgets the aura; `withOverrides`). It does that at login, as
   a spell is learned in the world (`SMSG_SUPERCEDED_SPELL`, and the learning packets name the replacement), and back
   on a talent reset (`Spellbook.restoreReplaced`). The character's saved spells keep 1.12's Charge.
+- **Furious Precision** (1323963, Fury): its hit (`MOD_HIT_CHANCE`, both hands in 1.12) counts for the off hand
+  alone (`Fighter.offHandHitBonus`).
 
 The warrior's rules not yet built:
 - Improved Whirlwind's damage to the closest enemy; Gore Drinker's healing blows after its listed abilities;
   Improved Berserker Rage's snare removal; Blood Craze's trigger on a blow of more than $m2% of health; Dual Wield
-  Specialization's off-hand rage; Furious Precision's hit for the off hand only (aura 54 is both hands in 1.12);
-  Anger Management's and Lingering Rage's rage decay out of combat.
+  Specialization's off-hand rage; Anger Management's and Lingering Rage's rage decay out of combat.
 
 ## How each part is converted
 

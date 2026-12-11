@@ -23,7 +23,7 @@ import std.conv : to;
 import dmangos.auth.accounts : AccountLevel;
 import dmangos.log;
 import dmangos.world.data.clientdata : ClientData, maskOf, skillFlagMaximized;
-import dmangos.world.spells.foreverrules : weaponBenefit;
+import dmangos.world.spells.foreverrules : offHandHit, weaponBenefit;
 import dmangos.world.objects.movement;
 import dmangos.world.objects;
 import dmangos.world.session.opcodes : ChatTag;
@@ -1724,6 +1724,11 @@ private:
                 : cast(int) weapon.proto.subClass).armorIgnored;
         }
         f.hitBonus = auras.total(AuraType.modHitChance); // `MOD_HIT_CHANCE`: fewer misses
+        if (clientData !is null && clientData.foreverIds.length) // a Forever realm's Furious Precision: off hand
+        {
+            f.offHandHitBonus = offHandHit(auras.list, clientData);
+            f.hitBonus -= f.offHandHitBonus;
+        }
         static if (isTbc)
             tbcRatingsInto(f);
         f.dualWield = dualWield && weaponFor(equipmentSlotOffhand) !is null // `hasOffhandWeaponForAttack`

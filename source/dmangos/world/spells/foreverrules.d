@@ -16,7 +16,9 @@
  * $(LI Bloodthrill (1289682, Arms): "Grants your Main Hand melee attacks against enemies afflicted by your Rend a
  *   $s1% chance to allow an activation of Overpower": its chance is the patch's (each rank's `ProcChance`); the
  *   proc opens Overpower as a dodge does (`ClassRules.swingDodgedBy`), and casts nothing: its spell is the modern
- *   engine's (aura 560).))
+ *   engine's (aura 560).)
+ * $(LI Furious Precision (1323963, Fury): "Increases your chance to hit with off-hand attacks by $m1%": its
+ *   `MOD_HIT_CHANCE` is both hands' in 1.12, so the off hand's alone (`Fighter.offHandHitBonus`).))
  */
 module dmangos.world.spells.foreverrules;
 
@@ -34,6 +36,9 @@ enum uint spearingStrike = 1_310_222;
 enum uint bloodthrill = 1_289_682;
 /// Rend's family flag (the warrior's family, 4; both builds').
 private enum ulong rendFlag = 0x20, warriorFamily = 4;
+
+/// Forever's Furious Precision (its first rank).
+enum uint furiousPrecision = 1_323_963;
 
 /// The weapon subclasses (`ItemSubclassWeapon`).
 private enum : int
@@ -146,6 +151,16 @@ int bloodthrillProc(A)(const ClientData client, uint spell, uint hand, const A[]
     return 0;
 }
 
+/// Furious Precision's hit, of the auras `list` (`AuraSet.list`): the off hand's alone.
+float offHandHit(A)(const A[] list, const ClientData client)
+{
+    float hit = 0;
+    foreach (aura; list)
+        if (isForeverTalent(client, aura.spell.id, furiousPrecision))
+            hit += aura.amount[0];
+    return hit;
+}
+
 // Weaponmaster at rank 5 (5% crit, 15% armor, 5% extra attack): an axe's crit, a mace's armor, a sword's attack.
 unittest
 {
@@ -185,6 +200,20 @@ unittest
     assert(bloodthrillProc(client, 34_819, 1, mine, 1) == 0, "the off hand");
     assert(bloodthrillProc(client, 34_819, 0, theirs, 1) == 0 && bloodthrillProc(client, 34_819, 0, other, 1) == 0);
     assert(bloodthrillProc(client, 12_294, 0, mine, 1) == -1);
+}
+
+// Furious Precision's ranks: their hit is the off hand's; another aura's is not.
+unittest
+{
+    static struct FakeSpell { uint id; }
+    static struct FakeAura { const(FakeSpell)* spell; int[3] amount; }
+
+    auto client = new ClientData;
+    client.addTalentSpell(34_528, 2003, 0);
+    client.addTalentSpell(34_900, 2003, 2);
+    client.foreverIds[furiousPrecision] = 34_528;
+    const rank3 = FakeSpell(34_900), other = FakeSpell(5_000);
+    assert(offHandHit([FakeAura(&rank3, [3, 0, 0]), FakeAura(&other, [2, 0, 0])], client) == 3);
 }
 
 // Spearing Strike's 75% weapon damage, $s3 1: 150% against a giant, a dragonkin or a mounted victim, else 75%.
