@@ -16,7 +16,8 @@
 
     tools/forever/patch.py FOREVER_DB2 ERA_DB2 ONE_TWELVE_DBC OUT_DIR [--textures DIR]
 
-writes the patch's files under OUT_DIR/patch (DBFilesClient/{Spell,Talent,SpellIcon}.dbc; `--textures` is where
+writes the patch's files under OUT_DIR/patch (DBFilesClient/{Spell,Talent,SpellIcon,SpellRange,SpellDuration,
+SpellRadius}.dbc; `--textures` is where
 `clientpatch --extract` put the icons, OUT_DIR/patch as well), OUT_DIR/spell-ids.csv (each rank spell made: talent,
 rank, spell), OUT_DIR/textures-wanted.txt (the icons it lacked) and OUT_DIR/unknown-mechanics.md (the effects and
 auras the server has no meaning for yet). `tools/clientpatch.d` packs OUT_DIR/patch.
@@ -25,6 +26,7 @@ auras the server has no meaning for yet). `tools/clientpatch.d` packs OUT_DIR/pa
 import csv
 import os
 import re
+import struct
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -111,6 +113,38 @@ def scaled(record, ranks):
     return r
 
 
+def float_word(text):
+    return struct.unpack("<I", struct.pack("<f", float(text or 0)))[0]
+
+
+def index_tables(spell_dbc, forever_dir, dbc_dir):
+    """1.12's SpellRange, SpellDuration and SpellRadius with the rows the spells name that 1.12 lacks (Forever's
+    ranges, durations and radii past 1.12's), from Forever's tables; a range keeps its hostile one, 1.12's only."""
+    tables = {}
+    for table, fields in (("SpellRange", ["RangeIndex"]), ("SpellDuration", ["DurationIndex"]),
+                          ("SpellRadius", ["EffectRadiusIndex%d" % n for n in range(3)])):
+        dbc = S.Dbc(os.path.join(dbc_dir, table + ".dbc"))
+        have = {r[0] for r in dbc.records}
+        wanted = {r[S.INDEX[f]] for r in spell_dbc.records for f in fields} - have - {0}
+        rows = {int(x["ID"]): x for x in T.rows(forever_dir, table)}
+        for index in sorted(wanted & set(rows)):
+            x = rows[index]
+            if table == "SpellRange":
+                name_flags = dbc.records[1][12]
+                name = [dbc.add(x["DisplayName_lang"])] + [0] * 7 + [name_flags]
+                short = [dbc.add(x["DisplayNameShort_lang"])] + [0] * 7 + [name_flags]
+                limits = [float_word(x["RangeMin_0"]), float_word(x["RangeMax_0"]), int(x["Flags"])]
+                record = [index] + limits + name + short
+            elif table == "SpellDuration":
+                record = [index, int(x["Duration"]) & 0xFFFFFFFF, int(x["DurationPerLevel"]) & 0xFFFFFFFF,
+                          int(x["MaxDuration"]) & 0xFFFFFFFF]
+            else:
+                record = [index, float_word(x["Radius"]), float_word(x["RadiusPerLevel"]), float_word(x["RadiusMax"])]
+            dbc.records.append(record)
+        tables[table] = dbc
+    return tables
+
+
 def unknown_mechanics(spell_dbc, base_ids, out):
     """The effect and aura ids of the patch's changed and new spells that the server has no meaning for
     (`dmangos.world.spells.ids`), with up to three spells each: a markdown table, step 3's list."""
@@ -188,7 +222,8 @@ def main():
     for row in T.rows(forever_dir, "SkillLineAbility"):
         if row["SkillLine"] in class_lines and int(row["Spell"]) not in by_id and int(row["Spell"]) in forever.misc:
             wanted.add(int(row["Spell"]))
-    queue = list(wanted)
+    # From these and from 1.12's own spells as Forever has them (Blizzard's tooltip quotes its tick, 1279976).
+    queue = list(wanted) + [spell for spell in by_id if spell in forever.misc]
     while queue:
         spell = queue.pop()
         more = {signed(int(x["EffectTriggerSpell"])) for x in forever.effects[spell].values()}
@@ -239,7 +274,8 @@ def main():
     directory = os.path.join(out, "patch", "DBFilesClient")
     os.makedirs(directory, exist_ok=True)
     spell_dbc.records.sort(key=lambda r: r[0])
-    for name, dbc in (("Spell", spell_dbc), ("Talent", talent_dbc), ("SpellIcon", icons.dbc)):
+    for name, dbc in [("Spell", spell_dbc), ("Talent", talent_dbc), ("SpellIcon", icons.dbc)] \
+            + list(index_tables(spell_dbc, forever_dir, dbc_dir).items()):
         with open(os.path.join(directory, name + ".dbc"), "wb") as f:
             f.write(dbc.bytes())
     unknown_mechanics(spell_dbc, originals, os.path.join(out, "unknown-mechanics.md"))

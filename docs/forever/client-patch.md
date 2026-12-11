@@ -8,10 +8,14 @@ lower one).
 ## What is in it
 
 - `DBFilesClient\Spell.dbc`: 1.12's spells with Forever's changes. It adds the spells new to 1.12 that a Forever
-  character can get: those of the class skill lines and the talents, and the spells those trigger or quote.
+  character can get: those of the class skill lines and the talents, and the spells those, or 1.12's own spells as
+  Forever has them, trigger or quote (Blizzard's tooltip quotes its tick, 1279976).
   Forever's data also carries Season of Discovery's runes and soul engravings; nothing teaches them, so they stay
   out. Multi-rank talents also get one spell per rank.
 - `DBFilesClient\Talent.dbc`: Forever's trees, all 27 tabs.
+- `DBFilesClient\SpellRange.dbc`, `SpellDuration.dbc` and `SpellRadius.dbc`: 1.12's own, with the rows the spells
+  name that 1.12 lacks, from Forever's tables (27 range, 3 duration and 5 radius references). A range keeps its
+  hostile distance, the only one 1.12 has.
 - `DBFilesClient\SpellIcon.dbc`, and the icon textures 1.12 lacks, taken from the 2.4.3 and 3.3.5a clients.
 
 ## How it is made
@@ -36,9 +40,9 @@ The icons are in the clients' locale archives (`locale-enUS.MPQ`, `patch-enUS*.M
 The 2026-12-11 build is in `~/dmangos-server/data-forever/client-patch/`. Its counts:
 
 - 6789 of 1.12's spells changed, and 2716 texts.
-- 1134 spells added, and 827 rank spells.
+- 1180 spells added, and 827 rank spells.
 - 467 talents.
-- 186 icons added. The 41 that neither older client has fall back to the spell's 1.12 icon, or to the question
+- 187 icons added. The 41 that neither older client has fall back to the spell's 1.12 icon, or to the question
   mark for a new spell.
 
 ## The realm's world database and data
@@ -48,13 +52,23 @@ A Forever realm is a 1.12 realm with its own world database and its own data dir
 - **Spells.** The 1.12 server reads its spells from the world database's `spell_override`, not from Spell.dbc.
   `tools/forever/worlddb.py ~/dmangos-server/data/dbc $O/patch/DBFilesClient > forever-spells.sql` writes the
   patch's spells as SQL against a classic world database: an UPDATE of the changed columns (the server-only ones
-  are kept), an INSERT for each new spell. On 2026-12-11 that was 7378 updates and 1401 inserts. The harness's
+  are kept), an INSERT for each new spell. On 2026-12-11 that was 7378 updates and 1447 inserts. The harness's
   `foreverworld` is `classicworld` with them.
-- **Data directory.** The data directory has the patch's `Spell.dbc`, `Talent.dbc` and `SpellIcon.dbc` in `dbc/`,
-  and 1.12's own files for the rest. The server reads its talents from there.
+- **Ground areas.** Forever moved its ground area spells onto area triggers (effect 179): Blizzard, Volley, Rain of
+  Fire, Hurricane, Flamestrike and Consecration. Each now puts a periodic dummy aura (226) on the caster, with the
+  tick as its period, and its tooltip quotes the tick's own spell. 1.12 has the same spells as persistent area
+  auras of periodic damage, which the server runs. Their server rows keep 1.12's effects and take Forever's
+  numbers: the quoted spell's damage and per-level growth, the period, and Forever's direct damage where there is
+  some (Flamestrike's). Volley, for one, ticks for 70 where 1.12's did 50. A spell with no tick to take (Flare)
+  keeps 1.12's effects whole. That is 31 spells (`ground_area` in `worlddb.py`).
+  Not built:
+  - Consecration's "the first `$s3` enemies who enter take more" (its tick spell's second damage)
+  - Flamestrike's "one per mage at a time"
+- **Data directory.** The data directory has the patch's six tables in `dbc/`, and 1.12's own files for the rest.
+  The server reads its talents, ranges, durations and radii from there.
 
 The server's own loaders read both: `WorldData.load` on `foreverworld` with such a directory reads all of them
-(23775 spells; Battle Shout at Forever's 9, Fireball's 0.2 a level), and `ClientData` reads 467 talents in 27 tabs.
+(23821 spells; Battle Shout at Forever's 9, Fireball's 0.2 a level), and `ClientData` reads 467 talents in 27 tabs.
 
 ## How each part is converted
 
@@ -85,6 +99,8 @@ The server's own loaders read both: `WorldData.load` on `foreverworld` with such
 - **The client.** The patch has not been loaded in a 1.12.1 client yet.
 - **Icon textures.** It is not known whether the client draws the 2.4.3 and 3.3.5a icon files. Both are BLP2, which
   1.12 reads.
+- **Spell power.** The tick spells carry their own spell power coefficients (`EffectBonusCoefficient`). The 1.12
+  server's coefficients come from `coefficients.csv`, so a Forever realm's need their own.
 - **Tooltip formulas.** Modern texts use `${...}` formulas, `$@spelldesc` and `$<var>` variables. The 1.12 client
   shows these raw.
 - **The server's mechanics.** The modern effects and auras that 1.12 lacks need our own implementations (step 3; the
@@ -103,7 +119,7 @@ The server's own loaders read both: `WorldData.load` on `foreverworld` with such
   (`dmangos.world.spells.ids`), counted over the changed and new spells' effect slots. The server skips those
   effects (`doneBy` in `dmangos.world.spells.effects`), so the spells that use them do part of their work or none.
 
-The 2026-12-11 list:
+The 2026-12-11 list (the ground areas above are left in it: the client still has them as area triggers):
 
 | id | uses | spells |
 |---|---|---|
