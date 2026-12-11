@@ -12,6 +12,11 @@ The servers load MariaDB Connector/C (`libmariadb3`) or `libmysqlclient` at run 
 `mysql_library` to load a specific file. The database connection string is
 `host;port;user;password;db`. For a Unix socket, use `.;/path/to/mysql.sock;user;password;db`.
 
+The example files name every setting the servers read: `config/authserver.example.json`,
+`config/worldserver.example.json` (1.12.1) and `config/worldserver-tbc.example.json` (2.4.3). A setting the
+example leaves at its default shows that default. `tools/harness/config-lint.py`, part of the check, fails when
+a setting is missing from them.
+
 ## Console logging
 
 Both servers color their logs when standard error goes to a supported terminal.
