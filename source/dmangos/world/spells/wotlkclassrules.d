@@ -188,6 +188,45 @@ mixin template WotlkClassRules()
                         [cast(int)(m.maxMana / 500), 0, 0]));
     }
 
+    /// What this player's ward makes of `spell`, which hit it: an absorb where it negates it (`negatesSpell`), a
+    /// reflect where it sends it back (`reflectsSpell`; not a spell `sendingBack` already), else a hit.
+    package(dmangos.world) auto wardedMiss(const(SpellInfo)* spell, bool sendingBack)
+    {
+        import dmangos.world.spells.casting : SpellMissInfo;
+
+        return negatesSpell(spell) ? SpellMissInfo.absorb
+            : !sendingBack && reflectsSpell(spell) ? SpellMissInfo.reflect : SpellMissInfo.none;
+    }
+
+    /**
+     * A Forever realm's Frost Warding: "gives your Frost Ward a $s2% chance to negate the warded damage spell" (its
+     * dummy effect's value, 10 or 20): whether `spell`, a Frost damage spell at this player under Frost Ward, is
+     * negated whole (`SpellMissInfo.absorb`), where 1.12's talent reflected it (`wardTalentChance`).
+     */
+    private bool negatesSpell(const(SpellInfo)* spell)
+    {
+        import std.random : uniform01;
+        import dmangos.world.spells.casting : effectValue;
+
+        enum uint frost = 4;
+        if (!env.settings.forever || spell.casting.school != frost || !spell.hasEffect(SpellEffect.schoolDamage))
+            return false;
+        bool warded;
+        foreach (aura; me.state.auras.list)
+            foreach (k; 0 .. 3)
+                warded |= (aura.effects & (1 << k)) && aura.type(k) == AuraType.reflectSpellsSchool
+                    && (aura.misc(k) & (1 << frost)) && ofFamily(aura.spell, SpellFamily.mage, 0x100);
+        int chance;
+        if (warded)
+            foreach (id; [11_189u, 28_332])
+                if (me.state.knowsSpell(id))
+                    if (const talent = env.worldData.spells.spell(id))
+                        foreach (i; 0 .. 3)
+                            if (talent.effect[i] == SpellEffect.dummy)
+                                chance = effectValue(*talent, i, me.state.level, 0);
+        return chance > 0 && uniform01(me.map.random) * 100 < chance;
+    }
+
     /**
      * 3.3.5a's Molten Shields: "Causes your Fire Ward and Frost Ward spells to have a $s1% chance to reflect the warded
      * spell" (its first effect's, no dummy): the chance on `ward`. (Its Frost Warding negates the spell: no reflect.)

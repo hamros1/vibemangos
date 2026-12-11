@@ -171,6 +171,10 @@ icons, 186 and 2218, which no other mage spell has):
   with Pyroblast: a modifier's charge is spent by the spells it changes, never by its proc flags (as 1.12's
   Presence of Mind's).
 
+- **Frost Warding** (11189, Frost): "gives your Frost Ward a $s2% chance to negate the warded damage spell", where
+  1.12's reflected Frost spells: a Frost damage spell at a player under Frost Ward is absorbed whole at its dummy
+  effect's chance (10%, 20%), shown as an absorb, and no longer reflected (`ClassRules.wardedMiss`).
+
 The talents with no proc row of 1.12's (Missile Barrage, Fingers of Frost, Heating Up) see a cast's end as a proc
 too; their rules take a hit that landed alone, so each rolls once a cast.
 

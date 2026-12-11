@@ -1567,11 +1567,10 @@ mixin template CreatureCasting()
                             // to proc on (Magic Absorption).
                             if (other.kind == imported!"dmangos.world.combat.unit".UnitKind.player)
                             {
-                                if (miss == SpellMissInfo.none && !sendingBack && other.session.classRules.reflectsSpell(spell))
-                                {
-                                    miss = SpellMissInfo.reflect;
+                                if (miss == SpellMissInfo.none) // (its ward's reflect; a Forever realm's absorb)
+                                    miss = other.session.classRules.wardedMiss(spell, sendingBack);
+                                if (miss == SpellMissInfo.reflect)
                                     reflectedBy ~= other;
-                                }
                                 else if (miss == SpellMissInfo.resist || miss == SpellMissInfo.immune) // (Fear Ward's)
                                     resistedBy ~= other;
                             }

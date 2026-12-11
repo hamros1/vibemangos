@@ -224,12 +224,13 @@ mixin template CastMath()
         return groundedAt(self, spell, targets.unit, castTime(*spell, env.clientData, me.state.level) + 1000);
     }
 
-    /// `miss`, or a reflect where `target` is an enemy player whose Spell Reflection (or ward) sends `spell` back.
+    /// `miss`, or a reflect where `target` is an enemy player whose Spell Reflection (or ward) sends `spell` back; an
+    /// absorb where its ward negates it (a Forever realm's Frost Warding).
     private SpellMissInfo playerReflect(const(SpellInfo)* spell, ulong target, SpellMissInfo miss)
     {
         if (miss == SpellMissInfo.none && target != me.state.guid)
             if (auto other = enemyPlayer(target))
-                return other.classRules.reflectsSpell(spell) ? SpellMissInfo.reflect : miss;
+                return other.classRules.wardedMiss(spell, sendingBack: false);
         return miss;
     }
 

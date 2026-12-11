@@ -1807,7 +1807,7 @@ final class ClassRules
         else
         {
             const(uint)[] ranks = ofFamily(ward, SpellFamily.mage, 0x8) ? improvedFireWard
-                : ofFamily(ward, SpellFamily.mage, 0x100) ? frostWarding : null;
+                : ofFamily(ward, SpellFamily.mage, 0x100) && !env.settings.forever ? frostWarding : null; // (negates)
             int chance;
             foreach (id; ranks)
                 if (me.state.knowsSpell(id))
