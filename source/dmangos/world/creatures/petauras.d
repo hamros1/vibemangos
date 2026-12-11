@@ -138,16 +138,38 @@ final class PetAuras
     private bool outdoorsWas = true; // where the pet was at its passives' last casting
     private bool petOutWas; // whether a pet was out at the last look
 
-    /// A Forever realm's Lone Wolf counts with no pet out alone (`foreverrules.loneWolfUndone`): as one comes or
-    /// goes, its owner's stats again.
+    /// A Forever realm's Lone Wolf counts with no pet out alone (`foreverrules.loneWolfUndone`): its buff shown while
+    /// it does, and as a pet comes or goes, its owner's stats again.
     private void refreshForPetOut()
     {
         const out_ = me.state.values.summonGuid != 0;
+        const forever = env.clientData !is null && env.clientData.foreverIds.length;
+        if (forever)
+            showLoneWolf(out_);
         if (out_ == petOutWas)
             return;
         petOutWas = out_;
-        if (env.clientData !is null && env.clientData.foreverIds.length)
+        if (forever)
             me.state.refreshEquipmentStats(env.worldData);
+    }
+
+    /// Lone Wolf's buff on its hunter while it counts (`foreverrules.loneWolfShown`), and off when it does not.
+    private void showLoneWolf(bool petOut)
+    {
+        import dmangos.world.character.player : DeathState;
+        import dmangos.world.spells.foreverrules : loneWolfBuff, loneWolfShown;
+
+        const id = env.clientData.foreverSpell(loneWolfBuff);
+        const want = me.state.deathState == DeathState.alive && loneWolfShown(env.clientData, me.state.auras.list,
+            petOut);
+        auto had = me.state.auras.find(id);
+        if (want && had is null)
+        {
+            if (auto spell = env.worldData.spells.spell(id))
+                me.auras.applyAuraEffect(spell, 0, me.state.guid);
+        }
+        else if (!want && had !is null)
+            me.auras.removeAura(had);
     }
 
     /**

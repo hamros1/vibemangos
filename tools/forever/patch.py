@@ -214,8 +214,8 @@ SERVER_FIELDS = {1290261: {"ProcFlags": 0x14, "ProcChance": 100},
 # Setup's "$m1% chance" (15% to 45%), Blood Frenzy's "$m1% chance" (50%), Improved Starfire's "$s2% chance" (its own
 # proc's), Reckoning's "$m1% chance after Blocking" (its 2.5 times after a crit is not yet built).
 # Forever spells no talent, trainer or tooltip names, that the server casts: Gore Drinker's buff (its heal, the buff's
-# trigger, follows).
-SERVER_CAST = (1323969,)
+# trigger, follows), Lone Wolf's buff (shown while the talent counts: foreverrules.loneWolfShown).
+SERVER_CAST = (1323969, 1310684)
 
 # Buffs Forever hides (0x80, SPELL_ATTR_HIDDEN_CLIENTSIDE in 1.12's too) as its client shows them its own way (a spell
 # activation overlay, Ice Lance's button aglow), which 1.12's has not: in 1.12 they show as buffs. Fingers of Frost.

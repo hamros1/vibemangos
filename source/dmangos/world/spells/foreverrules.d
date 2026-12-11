@@ -89,7 +89,8 @@
  *   description variables' `$ratio` 12% a combo point, to a cap of its rank's "1 point: ... damage cap" formula
  *   (`deathMarkValues`; `$apm` taken as 1). Coup de Grace (14162, 1.12's Improved Eviscerate's id) "increases the
  *   damage and storage rate of your Death Mark ability by $m2%": the rate, and the cap by its `$coup`.)
- * $(LI The hunter's: Lone Wolf's damage more with no pet out alone (`loneWolfUndone`); Lacerating Strikes' bleed of
+ * $(LI The hunter's: Lone Wolf's damage more with no pet out alone (`loneWolfUndone`; its buff shown,
+ *   `loneWolfShown`); Lacerating Strikes' bleed of
  *   Mongoose Bite's damage (`laceratingTick`); Improved Tracking's damage more to the tracked type
  *   (`improvedTracking`); Expose Prey's Mongoose Bite against a marked target (`exposePreyProcs`); Intimidation's crit
  *   on the pet (290, which a creature reads); Focused Fire, Rapid Killing, Rapid Recuperation, Resourcefulness and
@@ -1146,6 +1147,38 @@ unittest
     assert(loneWolfUndone(client, auras, false) == 1);
     assert(loneWolfUndone(client, auras, true) * 1.15f > 0.9999f && loneWolfUndone(client, auras, true) < 0.87f);
     assert(loneWolfUndone(client, auras[0 .. 1], true) == 1);
+}
+
+/// Lone Wolf's buff (a dummy aura, no duration): "Damage increased by $415370m1% while you have no pet." Forever
+/// shows it on the hunter while the talent counts; its damage is the talent's own.
+enum uint loneWolfBuff = 1_310_684;
+
+/// Whether Lone Wolf's buff belongs on a hunter with `auras`: the talent known, and no pet out (never on a realm not
+/// Forever's).
+bool loneWolfShown(A)(const ClientData client, const A[] auras, bool hasPet)
+{
+    if (hasPet || !isForever(client))
+        return false;
+    foreach (aura; auras)
+        if (aura.spell.id == client.foreverSpell(loneWolfTalent))
+            return true;
+    return false;
+}
+
+// Lone Wolf's buff: with the talent and no pet; not with a pet, nor without the talent, nor elsewhere.
+unittest
+{
+    static struct FakeSpell { uint id; }
+    static struct FakeAura { const(FakeSpell)* spell; int[3] amount; }
+
+    auto client = new ClientData;
+    const loneWolf = FakeSpell(33_710), other = FakeSpell(12_294);
+    const auras = [FakeAura(&other, [20, 0, 0]), FakeAura(&loneWolf, [15, 15, 0])];
+    assert(!loneWolfShown(client, auras, hasPet: false), "not a Forever realm's");
+    client.foreverIds[loneWolfTalent] = 33_710;
+    assert(loneWolfShown(client, auras, hasPet: false));
+    assert(!loneWolfShown(client, auras, hasPet: true));
+    assert(!loneWolfShown(client, auras[0 .. 1], hasPet: false));
 }
 
 enum uint laceratingTalent = 1_310_533, laceratingBleed = 1_310_536;

@@ -30,6 +30,13 @@ The checks:
   Fingers of Frost's).
 - rules: each spell id the server's Forever rules name (`foreverrules.d`, Forever's ids past 65535) is in the id map,
   and each 1.12 id they name is a spell of the patch.
+
+With `--forever DB2_DIR` (Forever's export, `patch.py`'s first argument; Era's beside it as era-*), two more, of
+what Forever's client does that ours cannot:
+- buffs: no Forever spell the patch leaves out has a buff text that names a spell of the patch (Lone Wolf's
+  "Damage increased by $415370m1% while you have no pet": a buff Forever's server puts on, which ours did not).
+- rule: a Forever talent whose effects only a server rule makes work (a dummy aura, 4; an override, 332 or 333; a
+  dummy effect, 3) is named by a rule: in foreverrules.d or tools/forever/*.py, by its Forever id or the patch's.
 """
 
 import argparse
@@ -111,6 +118,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("out_dir")
     parser.add_argument("dbc_dir")
+    parser.add_argument("--forever", help="Forever's db2 export (its Spell, SpellName, SpellEffect csv files)")
     parser.add_argument("--known", default=os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                                          "validate-known.txt"))
     args = parser.parse_args()
@@ -245,6 +253,9 @@ def main():
                 and not (s in old and old[s][I["Attributes0"]] & HIDDEN_CLIENTSIDE)):
             found.add("shown", s, "%s hidden" % name(r))
 
+    if args.forever:
+        forever_checks(found, args.forever, ids_map, talent_spells)
+
     # rules
     for i in sorted(big):
         if i not in ids_map:
@@ -253,6 +264,50 @@ def main():
         if i not in by_id:
             found.add("rules", i, "no such spell in the patch")
     return found.report()
+
+
+DUMMY_AURAS, DUMMY_EFFECT, APPLY_AURA = {4, 332, 333}, 3, 6
+
+
+def forever_checks(found, forever_dir, ids_map, talent_spells):
+    """The buffs and rule checks: what of Forever's the patch's records leave to its server (see the module's)."""
+    def rows(table, folder=forever_dir):
+        return csv.DictReader(open(os.path.join(folder, table + ".csv"), newline=""))
+
+    era_dir = [os.path.join(os.path.dirname(forever_dir.rstrip("/")), d) for d in
+               sorted(os.listdir(os.path.dirname(forever_dir.rstrip("/")))) if d.startswith("era-")]
+    era = {int(r["ID"]) for r in rows("SpellName", era_dir[0])} if era_dir else set()
+    names = {int(r["ID"]): r["Name_lang"] for r in rows("SpellName")}
+    texts = {int(r["ID"]): (r["Description_lang"], r["AuraDescription_lang"]) for r in rows("Spell")}
+    effects = {}
+    for r in rows("SpellEffect"):
+        effects.setdefault(int(r["SpellID"]), []).append(
+            (int(r["Effect"]), int(r["EffectAura"]), int(r["EffectTriggerSpell"] or 0)))
+    patched = set(ids_map)
+    reference = re.compile(r"\$(?:@spell\w+)?(\d{4,7})")
+    for spell, (desc, aura) in sorted(texts.items()):
+        if spell in patched or spell in era or not aura:
+            continue
+        named = sorted({int(x) for x in reference.findall(desc + " " + aura)} & patched)
+        if named:
+            found.add("buffs", spell, "%s not in the patch; its buff text names %s" % (
+                names.get(spell, "?"), ", ".join("%d %s" % (n, names.get(n, "?")) for n in named)))
+    sources = [os.path.join(ROOT, "source", "dmangos", "world", "spells", "foreverrules.d")] + [
+        os.path.join(ROOT, "tools", "forever", f) for f in sorted(os.listdir(os.path.join(ROOT, "tools", "forever")))
+        if f.endswith(".py") and f != "validate.py"]
+    text = "".join(open(f).read() for f in sources)
+    mentioned = {int(x.replace("_", "")) for x in re.findall(r"\b\d{1,3}(?:_\d{3})+\b|\b\d{5,7}\b", text)}
+    back = {v: k for k, v in ids_map.items()}
+    firsts = {back.get(s, s) for s in talent_spells}
+    for spell in sorted(firsts):
+        if spell in era or spell not in effects:
+            continue
+        own = effects[spell]
+        if not any((e == APPLY_AURA and a in DUMMY_AURAS) or e == DUMMY_EFFECT for e, a, _ in own):
+            continue
+        ids = {spell, ids_map.get(spell)} | {t for _, _, t in own if t} | {ids_map.get(t) for _, _, t in own if t}
+        if not ids & mentioned:
+            found.add("rule", spell, "%s: no server rule names it" % names.get(spell, "?"))
 
 
 if __name__ == "__main__":

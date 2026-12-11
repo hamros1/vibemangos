@@ -55,3 +55,34 @@ server 34545 Turn Evil: override spell (an ability replaced by another while the
 server 34551 Shieldsworn: Shieldsworn: to be built
 server 34673 Turn Evil: override spell (an ability replaced by another while the talent is up): to be built
 shown 34323 Overpower hidden: Overpower: hidden as the 1.12 client shows Overpower by its aura state
+# Forever's buffs the patch leaves out (validate.py --forever): variants, or a class not yet built.
+buffs 1300176 Arcane Blast: a variant; Forever's talent tree uses 400573 (in the patch), whose stacks are its own buff
+buffs 1300177 Arcane Blast: a variant, as 1300176
+buffs 1326083 Missile Barrage: a variant; the tree's 400588 triggers 400589 (in the patch), the buff the rule grants
+buffs 1314104 Improved Seal of Fury: its mana on a full absorb; not yet built (the paladin's)
+# Forever talents only a server rule makes work, none yet (validate.py --forever): each class's in its turn.
+rule 1293241 Summon Hawk: not yet built (the hunter's: a hawk's dive and its attacks)
+rule 1310317 Vanguard: not yet built (the warrior's: Charge in Defensive Stance)
+rule 1309969 Power in Light: not yet built (the priest's)
+rule 1328569 Holy Binding: not yet built (the priest's)
+rule 1225139 Improved Mind Flay: not yet built (the priest's)
+rule 1326159 Dark Inspiration: not yet built (the priest's)
+rule 1309950 Devouring Contagion: not yet built (the priest's: the spread; its mana cost is 108's, data)
+rule 1310076 Early Demise: not yet built (the priest's)
+rule 1222988 Earthbound: not yet built (the shaman's)
+rule 1223031 Improved Stormstrike: not yet built (the shaman's)
+rule 1328617 Lacerate: not yet built (the druid's: its weapon damage per application)
+rule 1328613 Predatory Discipline: not yet built (the druid's)
+rule 1223246 Rend and Tear: not yet built (the druid's)
+rule 1328621 Bloom: not yet built (the druid's)
+rule 1225228 Bane of Havoc: not yet built (the warlock's)
+rule 412751 Fire and Brimstone: not yet built (the warlock's: its dummy; its crit is 107's, data)
+rule 1316697 Wrack: not yet built (the warlock's)
+rule 1225214 Demonic Energies: not yet built (the warlock's)
+rule 1311074 Sanctified Judgement: not yet built (the paladin's)
+rule 1328370 Turn Evil: not yet built (the paladin's: Demons; its cast time and cooldown are 107's, data)
+rule 1328548 Oath of Light: not yet built (the paladin's)
+rule 1310905 Consecrated Ground: not yet built (the paladin's)
+rule 1311606 Holy Shock: not yet built (the paladin's)
+rule 1328550 Boundless Light: not yet built (the paladin's)
+rule 1310911 Light's Vigil: not yet built (the paladin's)

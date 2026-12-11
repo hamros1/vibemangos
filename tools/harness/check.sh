@@ -101,7 +101,7 @@ if [ -d "$FOREVER_DB2/1.60.1.71346" ] && [ -d "$ONE_TWELVE_DBC" ]; then
     rm -rf "$H/forever-patch" && mkdir -p "$H/forever-patch"
     python3 "$REPO/tools/forever/patch.py" "$FOREVER_DB2/1.60.1.71346" "$FOREVER_DB2/era-1.15.9.71313" "$ONE_TWELVE_DBC" \
         "$H/forever-patch" > "$H/forever-patch.log" 2>&1 \
-        && python3 "$REPO/tools/forever/validate.py" "$H/forever-patch" "$ONE_TWELVE_DBC" >> "$H/forever-patch.log" 2>&1 \
+        && python3 "$REPO/tools/forever/validate.py" "$H/forever-patch" "$ONE_TWELVE_DBC" --forever "$FOREVER_DB2/1.60.1.71346" >> "$H/forever-patch.log" 2>&1 \
         || { tail -30 "$H/forever-patch.log"; echo "FAIL: the Forever patch has fields 1.12 or the server cannot read (docs/forever/client-patch.md)"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
     tail -1 "$H/forever-patch.log"
 else
