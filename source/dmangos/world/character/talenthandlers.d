@@ -220,6 +220,7 @@ package(dmangos.world):
                             me.auras.removeAura(aura);
                         me.spellbook.unlearn(spell);
                     }
+        me.spellbook.restoreReplaced(); // (Vanguard's Charge back to 1.12's)
         me.state.values.set!PLAYER_CHARACTER_POINTS1(me.state.talentPointsEarned(me.state.level, env.worldData));
         me.flushPlayerChanges();
         static if (isWotlk)

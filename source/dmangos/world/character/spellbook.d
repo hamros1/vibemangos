@@ -79,6 +79,33 @@ package(dmangos.world):
         return true;
     }
 
+    /// The replacements the spellbook `book`'s spells give (`SpellData.overrides`): replaced -> replacement.
+    private uint[uint] replacements(const(uint)[] book)
+    {
+        uint[uint] swap;
+        foreach (giver; book)
+            if (const pairs = giver in env.worldData.spells.overrides)
+                foreach (pair; *pairs)
+                    swap[pair[0]] = pair[1];
+        return swap;
+    }
+
+    /// After spells are forgotten (a talent reset): each replacement whose giver went is its replaced spell again.
+    void restoreReplaced()
+    {
+        import dmangos.protocol.spell : ServerSupercededSpell;
+
+        auto p = player();
+        const swap = replacements(p.spells);
+        foreach (ref id; p.spells)
+            if (const replaced = id in env.worldData.spells.overridden)
+                if (swap.get(*replaced, 0) != id)
+                {
+                    send(ServerSupercededSpell(cast(ushort) id, cast(ushort) *replaced));
+                    id = *replaced;
+                }
+    }
+
     /// A spell forgotten; false if it was not known. A spell taught by default comes back at the next login.
     bool unlearn(uint spell)
     {
@@ -156,16 +183,23 @@ package(dmangos.world):
             return;
         const result = builder.learnInWorld(spell);
 
+        // The client knows a replaced spell by its replacement (`SpellData.overrides`: Vanguard's Charge); one just
+        // put in place replaces the spell the client has.
+        const swap = replacements(result.abilities.spellbook);
         foreach (event; result.events)
             final switch (event.kind)
             {
             case LearnEvent.Kind.learned:
-                send(ServerLearnedSpell(event.spell));
+                send(ServerLearnedSpell(swap.get(event.spell, event.spell)));
                 break;
             case LearnEvent.Kind.superseded:
-                send(ServerSupercededSpell(cast(ushort) event.spell, cast(ushort) event.newSpell));
+                send(ServerSupercededSpell(cast(ushort) swap.get(event.spell, event.spell),
+                    cast(ushort) swap.get(event.newSpell, event.newSpell)));
                 break;
             }
+        foreach (replaced, replacement; swap)
+            if (p.knowsSpell(replaced))
+                send(ServerSupercededSpell(cast(ushort) replaced, cast(ushort) replacement));
         const guid = p.data.guid;
         foreach (row; result.savedSpells)
         {

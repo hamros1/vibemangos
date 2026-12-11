@@ -123,12 +123,14 @@ own ids (`ClientData.foreverSpell` maps them).
 - **Bloodthrill** (1289682, Arms): its proc (each rank's chance, `CHANCE_FROM_EFFECT`) on a main hand blow at a
   victim with the warrior's own Rend opens Overpower as a dodge does. It casts nothing: its spell is the modern
   engine's (aura 560).
+- **Vanguard** (1310317, Protection), and aura 332 ("override spell") for any class: Forever's replacement Charges
+  (the patch's 34129 to 34131) are Charge's ranks with Defensive Stance added, and the 1.12 client checks the stance
+  itself. So the spellbook the client has puts each replacement in its replaced spell's place while the giver is
+  known (`SpellData.overrides`, read before the loader forgets the aura; `withOverrides`). It does that at login, as
+  a spell is learned in the world (`SMSG_SUPERCEDED_SPELL`, and the learning packets name the replacement), and back
+  on a talent reset (`Spellbook.restoreReplaced`). The character's saved spells keep 1.12's Charge.
 
 The warrior's rules not yet built:
-- Vanguard (aura 332, "override spell"): Forever's replacement Charges (the patch's 34129 to 34131) are Charge's
-  ranks with Defensive Stance added. The 1.12 client checks the stance itself, so the spellbook has to swap each
-  Charge rank for its replacement while the talent is known (`SMSG_SUPERCEDED_SPELL`): at login, on learning either,
-  and back on a talent reset. That is aura 332's meaning for any class (17 spells use it).
 - Improved Whirlwind's damage to the closest enemy; Gore Drinker's healing blows after its listed abilities;
   Improved Berserker Rage's snare removal; Blood Craze's trigger on a blow of more than $m2% of health; Dual Wield
   Specialization's off-hand rage; Furious Precision's hit for the off hand only (aura 54 is both hands in 1.12);

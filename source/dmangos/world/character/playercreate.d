@@ -635,7 +635,7 @@ private:
         foreach (id, spell; spells)
             if (spell.state != SpellState.removed && spell.active && !spell.disabled)
                 result.spellbook ~= id;
-        result.spellbook.sort();
+        result.spellbook = world.spells.withOverrides(result.spellbook); // (sorted)
         result.freePrimaryProfessions = freePrimaryProfessions;
         return result;
     }

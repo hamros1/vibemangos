@@ -433,6 +433,10 @@ final class SpellData
     private SpellLearnSpellNode[][uint] learnSpells;  // spell -> spells learned with it
     private SpellLearnSkillNode[uint] learnSkills;    // spell -> skill it teaches
     SpellProcEvent[uint] procEvents;                  /// `spell_proc_event`, by its (first rank's) spell
+    /// The spells a known spell puts in place of others in the spellbook (a Forever realm's aura 332, "override
+    /// spell": Vanguard's Charge usable in Defensive Stance), by that spell: each [replaced, replacement]
+    uint[2][][uint] overrides;
+    uint[uint] overridden; /// ditto, each replacement's replaced spell
     /// 3.3.5a: the formulas its tooltips give an effect's amount by (`dmangos.world.spells.tooltipformula`), by
     /// `spell * 4 + effect`
     StaticMap!(uint, Binding) formulas;
@@ -639,6 +643,7 @@ final class SpellData
                 shot.implicitTargetA[0] = ImplicitTarget.unit;
         static if (isTbc)
             data.mapTbcTargets();
+        data.collectOverrides();
         const unknown = data.forgetUnknownIds();
         if (unknown)
             warning!"%s effect, aura, target or damage class ids in spell_template name nothing 1.12 has: taken as none"(
@@ -709,6 +714,42 @@ final class SpellData
      * Replaces every effect, aura type, target and damage class id that names no member with "none", so
      * that a `final switch` over one never meets a value it does not list. Returns how many there were.
      */
+    /// `overrides` and `overridden`, of each spell's aura 332 (its misc value replaced by its value's spell), where
+    /// both spells are there: before `forgetUnknownIds`, which takes the aura as none.
+    void collectOverrides()
+    {
+        enum uint overrideSpell = 332;
+        foreach (id, ref const spell; byId)
+            foreach (i; 0 .. 3)
+                if (spell.effect[i] == SpellEffect.applyAura && spell.casting.applyAuraName[i] == overrideSpell
+                    && spell.miscValue[i] > 0 && spell.simpleValue(i) > 0 && cast(uint) spell.miscValue[i] in byId
+                    && cast(uint) spell.simpleValue(i) in byId) // (both there: Improved Ghost Wolf's are not)
+                {
+                    const uint[2] pair = [cast(uint) spell.miscValue[i], cast(uint) spell.simpleValue(i)];
+                    overrides[id] ~= pair;
+                    overridden[cast(uint) spell.simpleValue(i)] = cast(uint) spell.miscValue[i];
+                }
+    }
+
+    /**
+     * The spellbook `spells` with the spells its known ones replace put in their place (`overrides`), sorted: a
+     * Forever warrior with Vanguard has its Charge usable in Defensive Stance where 1.12's Charge was.
+     */
+    uint[] withOverrides(const(uint)[] spells) const
+    {
+        import std.algorithm.sorting : sort;
+
+        auto result = spells.dup;
+        foreach (giver; spells)
+            if (const pairs = giver in overrides)
+                foreach (pair; *pairs)
+                    foreach (ref id; result)
+                        if (id == pair[0])
+                            id = pair[1];
+        result.sort();
+        return result;
+    }
+
     uint forgetUnknownIds()
     {
         import dmangos.world.spells.ids : knownOr;
@@ -1037,4 +1078,28 @@ unittest
     data.build(client, [SpellChainRow(11124, 0, 11124, 1, 0), SpellChainRow(12378, 11124, 11124, 2, 0)], null);
     assert(data.spell(12378).casting.affectMask[0] == 0x8C20017, "rank 2 affects Fireball as rank 1 does");
     assert(data.spell(12378).casting.affectMask[1] == 0);
+}
+
+// Aura 332: Vanguard's (34430) Charge (34131) in rank 3's (11578) place while Vanguard is known; 1.12's without it.
+unittest
+{
+    auto data = new SpellData;
+    foreach (id; [34_430, 11_578, 34_131])
+        data.byId[id] = SpellInfo(id);
+    with (data.byId.edit(34_430))
+    {
+        effect[0] = SpellEffect.applyAura;
+        casting.applyAuraName[0] = cast(AuraType) 332;
+        miscValue[0] = 11_578;
+        basePoints[0] = 34_130;
+        baseDice[0] = 1;
+    }
+    data.byId[16_262] = data.spell(34_430) is null ? SpellInfo.init : *data.spell(34_430); // one to no spell
+    data.byId.edit(16_262).id = 16_262;
+    data.byId.edit(16_262).basePoints[0] = 99_998;
+    data.collectOverrides();
+    assert(data.overrides[34_430] == [[11_578u, 34_131u]] && data.overridden[34_131] == 11_578);
+    assert(16_262 !in data.overrides, "a replacement not there");
+    assert(data.withOverrides([34_430, 11_578, 78]) == [78, 34_131, 34_430]);
+    assert(data.withOverrides([11_578, 78]) == [78, 11_578]);
 }
