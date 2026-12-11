@@ -288,6 +288,7 @@ final class PlayerState : InventoryOwner
         computeDerived(world);
         setPlayerFields(world, client);
         setSkills(abilities.skills);
+        warnSkillCapsBehind(client);
         setSpells(abilities, world, client);
         foreach (action; character.actions)
             if (action.button < maxActionButtons && world.isActionButtonDataValid(action))
@@ -1267,6 +1268,26 @@ final class PlayerState : InventoryOwner
         }
     }
 
+    /// `ANOMALY skill-cap-behind` in the log for each skill that goes with the level (weapons, Defense) whose
+    /// maximum is under 5 a level: a level's caps that were never saved (tools/harness/packetscan.py's kind).
+    private void warnSkillCapsBehind(const ClientData client)
+    {
+        import dmangos.log : warning;
+        import dmangos.world.character.playercreate : skillRangeType, SkillRange;
+
+        if (client is null)
+            return;
+        foreach (skill; skillList())
+        {
+            const entry = client.skillLines.lookup(skill[0]);
+            if (entry is null || skill[2] <= 1 || skillRangeType(entry, racial: false) != SkillRange.level)
+                continue;
+            if (skill[2] < data.level * 5)
+                warning!"ANOMALY skill-cap-behind: %s (%s) level %s has skill %s at most %s"(data.name, guid,
+                    data.level, skill[0], skill[2]);
+        }
+    }
+
     /// Movement speeds, in yards per second (the speed rates times the base speeds).
     float[MoveType.max + 1] speeds = baseMoveSpeed;
 
@@ -1660,6 +1681,21 @@ private:
             const item = inventory.equipped(slot);
             return item is null || item.proto.itemClass != ItemClass.weapon ? -1 : cast(int) item.proto.subClass;
         }, (AttackType type) => stats.damage[type].max > 0 ? weaponSchool(type) : 0);
+        foreverDamageMods();
+    }
+
+    /// A Forever realm's damage talents on `damageMods`: Lone Wolf (with no pet out alone), Improved Tracking (the
+    /// tracked type's damage more).
+    private void foreverDamageMods()
+    {
+        import dmangos.world.spells.foreverrules : improvedTracking, loneWolfUndone;
+
+        if (clientData is null || !clientData.foreverIds.length)
+            return;
+        const undone = loneWolfUndone(clientData, auras.list, values.summonGuid != 0);
+        damageMods.swing[] *= undone;
+        damageMods.school[] *= undone;
+        improvedTracking(clientData, auras.list, damageMods.versus[]);
     }
 
     // The school index of a swing of `type`: its weapon's first damage line.

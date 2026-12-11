@@ -1681,6 +1681,12 @@ private:
     {
         auto map = me.map;
         const wasFighting = inCombat_;
+        if (wasFighting && me.immobilized && me.alive) // (`ANOMALY`: tools/harness/packetscan.py's kind, in the log)
+        {
+            import dmangos.log : warning;
+            warning!"ANOMALY evade-while-held: creature %s (%s) went home while rooted or stunned"(me.template_.entry,
+                me.guid);
+        }
         if (map !is null)
             map.trackCreatureCombat(me, fighting: false);
         spellListTimers = null; // its list's timers start again in its next fight

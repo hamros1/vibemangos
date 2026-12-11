@@ -924,3 +924,23 @@ unittest
     assert(!demoted.state.gmTagOn && !demoted.state.hasFlag(PlayerFlags.gm) && !demoted.state.gmInvisible);
     assert(demoted.gmSession.allowedWhispers.length == 0);
 }
+
+/// A level gained raises the weapon skills' maximum to 5 a level, and that maximum is saved: after a relog the
+/// player keeps it (the server had kept it in the fields alone, so a level 60 logged in with its level 1 caps).
+unittest
+{
+    import dmangos.world.objects.movement : Position;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
+
+    enum uint unarmed = 162;
+    auto db = newDatabase();
+    auto context = newCreationContext(db);
+    auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
+    anduin.read();
+    auto character = anduin.session.character;
+    character.gmActions.applySkill(unarmed, 1, 5); // as a new character has it
+    character.gmActions.applyLevel(10);
+    assert(character.state.skillValue(unarmed) == [1, 50], "5 a level");
+    assert(db.skillRows[7][unarmed] == [1, 50], "and saved");
+}

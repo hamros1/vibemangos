@@ -59,7 +59,9 @@ package(dmangos.world):
     package(dmangos.world) void applyLevel(uint level)
     {
         const changed = level != me.state.level;
+        const skillsBefore = me.state.skillList();
         const info = me.state.changeLevel(level, env.worldData, env.clientData);
+        saveSkillsChanged(skillsBefore); // the level's new skill caps (weapons, Defense) kept past a relog
         if (changed)
             me.state.restartLevelTime(me.secondsInWorld()); // the time played at this level starts again
         me.send(info);
@@ -115,6 +117,19 @@ package(dmangos.world):
     package(dmangos.world) void sendMovementOrder(MoveOrder order)
     {
         me.deliver(movementOrder(order, me.state.guid, me.moveOrders.counter++));
+    }
+
+    /// The rows of the skills not as they were `before` (`skillList`'s: id, value, maximum) saved.
+    void saveSkillsChanged(const uint[3][] before)
+    {
+        import std.algorithm.searching : canFind;
+
+        foreach (skill; me.state.skillList())
+            if (!before.canFind(skill))
+            {
+                env.worldDatabase.saveSkill(me.state.lowGuid, skill[0], skill[1], skill[2]);
+                me.state.recordSkillRow(NewSkill(skill[0], skill[1], skill[2]));
+            }
     }
 
     /// A skill's value and maximum set, and its row saved; a maximum of 0 removes the skill.
