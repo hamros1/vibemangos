@@ -56,13 +56,14 @@ MODERN_EFFECTS = {360: 54, 329: 113}
 # points, is 1.12's add combo points (80, misc 0), as 1.12's records of the same 63 effects (Backstab, Sinister
 # Strike, Claw) have it. 1.12's power 4 is a pet's happiness.
 MODERN_EFFECT_MISC = {(30, 4): (80, 0)}
-MODERN_AURAS = {674: 22, 319: 138, 274: 158, 270: 87, 272: 150, 268: 182, 580: 212, 598: 268}
+MODERN_AURAS = {674: 22, 319: 138, 274: 158, 270: 87, 272: 150, 268: 182, 580: 212, 598: 268, 342: 192}
 # Forever's ids up to 316 that 3.3.5a has with another meaning, which the server would take: 274 is 1.12's shield
 # block value 158 (the Block Value enchants, whose 1.12 records have 158 with the same values), 270 damage taken 87
 # (Kidney Shot, Shadow Weaving: the same school masks), 272 block value percent 150 (Shield Specialization), 268
 # armor from intellect 182 (Arcane Resilience: Forever's misc is the stat, 3, 1.12's the armor's school mask, 1).
 # Forever's attack power of a stat's percent, ranged 580 and melee 598 (Careful Aim, Mental Dexterity: Intellect's),
-# are 2.4.3's 212 and 3.3.5a's 268, which the server reads in every build (`Player.computeDerived`).
+# are 2.4.3's 212 and 3.3.5a's 268, which the server reads in every build (`Player.computeDerived`); melee and ranged
+# attack speed 342 (Cold Eye's slow, Minor Haste, Rage of the Farseer) is 2.4.3's 192 (`AuraSet.attackTimeFactor`).
 MODERN_AURA_MISC = {268: 1}
 # ditto for an effect's two targets: a party around the caster (1.12's 20) is 132 and 31 (5 effects, Prayer of
 # Healing's), a raid's class (61) is 153 (5, the Greater Blessings'), enemies in the area at the destination (28) is 87

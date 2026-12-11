@@ -11,12 +11,10 @@ client 33854 Decoy Totem: Decoy Totem: a totem slot; to be built
 client 34070 Enchanted Flare: a modern area at a destination for friends or a cloud (Healing Rain, Efflorescence, Power Word: Barrier): no 1.12 target; the spell is to be built
 client 34337 Summon Hawk: the client never casts it (the dive's missile brings it); the server's record summons our hawk at the target (53: tools/forever/worlddb.py `hawk`)
 server 71 Defensive Stance: Defensive Stance's modern part: to be built
-server 1139 Cold Eye: melee and ranged attack speed (modern): to be built
 server 1178 Bear Form (Passive): armor percent of a form or Toughness (modern): to be built
 server 2336 Draught of Tongues: Draught of Tongues: a language (modern); harmless
 server 9635 Dire Bear Form (Passive): armor percent of a form or Toughness (modern): to be built
 server 12299 Toughness: armor percent of a form or Toughness (modern): to be built
-server 13928 Minor Haste: melee and ranged attack speed (modern): to be built
 server 16262 Improved Ghost Wolf: override spell (an ability replaced by another while the talent is up): to be built
 server 16287 Improved Ghost Wolf: override spell (an ability replaced by another while the talent is up): to be built
 server 17330 Hanging Thread: Hanging Thread: a modern aura; harmless (an item)
@@ -40,7 +38,6 @@ server 33700 Healing Rain: a modern area at a destination for friends or a cloud
 server 33769 Enhanced Restoration: override spell (an ability replaced by another while the talent is up): to be built
 server 33771 Efflorescence: a modern area at a destination for friends or a cloud (Healing Rain, Efflorescence, Power Word: Barrier): no 1.12 target; the spell is to be built
 server 33802 Power Word: Barrier: an area trigger of a creature spell 1.12 lacks the area of (Lightning Cloud, Cloud of Chained Essence): to be built
-server 33822 Rage of the Farseer: melee and ranged attack speed (modern): to be built
 server 33854 Decoy Totem: Decoy Totem: a totem slot; to be built
 server 33876 Shadowflame: override spell (an ability replaced by another while the talent is up): to be built
 server 33889 Avoidance: Avoidance (pet area damage taken): to be built

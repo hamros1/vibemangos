@@ -11,7 +11,7 @@
  * $(LI Consecrated Ground (1310905, Holy): "Gives your Holy spells $m1% increased damage against the first
  *   $20924s3 enemies that enter your Consecration" (`consecratedGroundFactor`): against each enemy in it (its
  *   aura on them); how many is not counted.)
- * Oath of Light (1328548) and Boundless Light (1328550) are not built: Oath's "up to" amounts grow by level and with
+ * Oath of Light and Boundless Light are not built (tools/forever/validate-known.txt): Oath's "up to" amounts grow by level and with
  * its periodic dummy in a way its data does not say, and Boundless Light's amount is 0 in it.)
  */
 module dmangos.world.spells.foreverpaladin;
