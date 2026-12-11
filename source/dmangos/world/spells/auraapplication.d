@@ -618,6 +618,15 @@ void periodicTick(ref Caster caster, UnitRef victim, Aura aura, size_t i)
         }
         if (auto p = caster.character) // (Dark Inspiration: a Mind Flay channelled to its end)
             p.procs.darkInspiredBy(aura.spell, tick, ticks);
+        if (const victimAuras = victim.auraSet) // (Wrack: the warlock's damage over time sooner)
+        {
+            import dmangos.world.spells.foreverwarlock : wrackHaste;
+
+            const haste = wrackHaste(caster.lore.clientData, victimAuras.list, caster.guid, *aura.spell);
+            damage = cast(uint)(damage * (1 + haste));
+            if (aura.duration > 0)
+                aura.duration = max(1, aura.duration - cast(int)(aura.period[i] * haste));
+        }
         if (aura.type(i) == AuraType.periodicLeech)
             return leechTick(caster, victim, aura, i, damage);
         const absorbed = victim.kind == UnitKind.player ? victim.session.auras.absorbIncoming(school, damage) : 0;

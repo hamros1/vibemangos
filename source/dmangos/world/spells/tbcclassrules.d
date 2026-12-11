@@ -197,10 +197,12 @@ mixin template TbcClassRules()
         import std.algorithm.iteration : filter;
         import std.array : array;
         import dmangos.world.spells.foreverrules : sapTargets;
+        import dmangos.world.spells.foreverwarlock : havocLimit;
 
         enum uint singleTargetSpell = 0x20;
         const limit = spell.casting.attributesEx5 & singleTargetSpell ? 1
-            : isTbc ? 0 : sapTargets(spell, env.settings.forever, me.state.auras.list, env.clientData);
+            : isTbc ? 0 : sapTargets(spell, env.settings.forever, me.state.auras.list, env.clientData)
+            + havocLimit(env.clientData, spell.id); // (and a Forever realm's Bane of Havoc)
         if (!limit)
             return;
         const chain = chainFirstRank(spell.id);
@@ -222,6 +224,13 @@ mixin template TbcClassRules()
                         takeAuraFrom(other, aura);
         }
         singleTargets[chain] = held;
+    }
+
+    /// The last target `spell` (of one target at a time: `singleTargetLanded`) landed on; 0 none.
+    package(dmangos.world) ulong singleTargetOf(uint spell)
+    {
+        const held = singleTargets.get(chainFirstRank(spell), null);
+        return held.length ? held[$ - 1] : 0;
     }
 
     /// 2.4.3: how many Sunder Armor (any rank, anyone's) `victim` bears (Devastate's bonus).

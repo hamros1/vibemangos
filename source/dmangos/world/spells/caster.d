@@ -484,6 +484,10 @@ struct Caster
         case UnitKind.none:
             return;
         case UnitKind.player:
+            import dmangos.world.spells.damage : foreverDamageDone;
+
+            // (a Forever realm's talents: Dark Inspiration, Demonic Energies, Bane of Havoc)
+            foreverDamageDone(this, spell, victim, damage, periodic);
             if (!victim.alive)
                 return;
             if (periodic)

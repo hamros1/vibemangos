@@ -298,10 +298,43 @@ uint spellDamage(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uin
         dealDamage(caster.unit, victim, damage, blow);
     }
     caster.damageDealt(spell, victim, crit ? Yes.crit : No.crit, damage, how.periodic ? Yes.periodic : No.periodic);
-    if (auto p = caster.character) // (a Forever realm's Dark Inspiration: Mind Blast)
-        if (!how.periodic)
-            p.procs.darkInspiredBy(spell, 0, 0);
     return damage;
+}
+
+/**
+ * A Forever realm's talents as player `caster`'s `spell` dealt `damage` to `victim` (`Caster.damageDealt`): Dark
+ * Inspiration's buff (Mind Blast), Demonic Energies' heal of the pet, Bane of Havoc's share to the cursed target.
+ */
+void foreverDamageDone(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uint damage,
+    Flag!"periodic" periodic)
+{
+    import dmangos.world.spells.foreverwarlock : baneOfHavoc, demonicEnergiesShare, havocShare, isHavoc;
+
+    auto p = caster.character;
+    if (p is null || !p.env.settings.forever)
+        return;
+    const client = caster.lore.clientData;
+    if (!periodic)
+        p.procs.darkInspiredBy(spell, 0, 0);
+    if (!damage)
+        return;
+    auto pet = p.pets.ownPet;
+    if (const heal = pet is null || !pet.alive ? 0 : demonicEnergiesShare(client, p.state.auras.list, 0, damage))
+        spellHeal(caster, spell, caster.map.unitOf(pet), heal, SpellHeal(plain: true));
+    const cursed = p.classRules.singleTargetOf(client.foreverSpell(baneOfHavoc));
+    if (!cursed || cursed == victim.combatGuid || isHavoc(client, spell.id))
+        return;
+    auto other = caster.map.creatureAt(cursed);
+    if (other is null || !other.alive)
+        return;
+    foreach (aura; other.auras.list)
+        if (aura.caster == caster.guid && isHavoc(client, aura.spell.id))
+        {
+            if (const share = havocShare(client, spell.id, aura.amount[0], damage))
+                p.spells.spellDamage(aura.spell, other, share, aura.spell.casting.school, withBonus: false,
+                    periodic: true);
+            return;
+        }
 }
 
 /// A Forever realm's talents' factor on a direct hit by `caster` at a target of `victimAuras`: Fire Power, Power in
@@ -1019,9 +1052,21 @@ void energize(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef targ
     changeUnitPower(caster, target, power, value);
     caster.sendAround(energizeLog(target.combatGuid, caster.guid, spell.id, power, value));
     enum uint lifeTapMana = 31_818;
-    if (auto p = caster.character) // (Mana Feed's share of Life Tap's)
+    if (auto p = caster.character) // (Mana Feed's share of Life Tap's; a Forever realm's Demonic Energies')
         if (spell.id == lifeTapMana && power == Power.mana)
+        {
             p.classRules.manaFeed(value);
+            import dmangos.world.spells.foreverwarlock : demonicEnergiesShare;
+
+            auto pet = p.pets.ownPet;
+            const share = pet is null || !pet.alive || !p.env.settings.forever ? 0
+                : demonicEnergiesShare(caster.lore.clientData, p.state.auras.list, 1, value);
+            if (share > 0)
+            {
+                changeUnitPower(caster, caster.map.unitOf(pet), power, share);
+                caster.sendAround(energizeLog(pet.guid, caster.guid, spell.id, power, share));
+            }
+        }
 }
 
 /// The effect's multiplier (`EffectMultipleValue`) as the caster's talents make it (`SPELLMOD_MULTIPLE_VALUE`).

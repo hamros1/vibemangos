@@ -66,10 +66,7 @@ rule 1328617 Lacerate: not yet built (the druid's: its weapon damage per applica
 rule 1328613 Predatory Discipline: not yet built (the druid's)
 rule 1223246 Rend and Tear: not yet built (the druid's)
 rule 1328621 Bloom: not yet built (the druid's)
-rule 1225228 Bane of Havoc: not yet built (the warlock's)
-rule 412751 Fire and Brimstone: not yet built (the warlock's: its dummy; its crit is 107's, data)
-rule 1316697 Wrack: not yet built (the warlock's)
-rule 1225214 Demonic Energies: not yet built (the warlock's)
+rule 412751 Fire and Brimstone: its crit is its second effect (107, data); its first, a dummy no text names ($m1), is not built
 rule 1311074 Sanctified Judgement: not yet built (the paladin's)
 rule 1328548 Oath of Light: not yet built (the paladin's)
 rule 1310905 Consecrated Ground: not yet built (the paladin's)
