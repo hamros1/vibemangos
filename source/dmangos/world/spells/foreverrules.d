@@ -75,6 +75,10 @@
  * $(LI Boot Knife (1329286, Subtlety): "Grants your Shank ability a $s1% chance to add $s2 Combo Points": its proc
  *   (aura 42, at every melee ability's hit in the data) only at a Shank that landed, at its first effect's chance
  *   (`bootKnifeProcs`).)
+ * $(LI Quick Getaway (1310728, Subtlety): "Increases the maximum number of targets you may have Sapped by $s1, and
+ *   increases your movement speed by $s2% for $34564d after Sapping a target": Sap's limit (`sapTargets`; 1.12's
+ *   own "Only 1 target may be sapped at a time"), and its proc (aura 231, the speed by its value) only at a Sap that
+ *   landed (`quickGetawayProcs`; the patch gives it the proc flag of a melee ability's hit).)
  * Ice Lance and Arcane Wrath are no talents: their spells are the mage's (family 3) of their icons, which no other
  * mage spell of the patch's has.)
  */
@@ -483,6 +487,34 @@ uint heatingUpStacks(const ClientData client, uint spell, size_t i, uint family,
     return heats ? (crit ? 1 : 0) + (fireBlast ? 1 : 0) : 0;
 }
 
+/// Forever's Quick Getaway (its first rank), and Sap's family flag.
+enum uint quickGetaway = 1_310_728;
+enum ulong sapFlag = 0x80;
+
+/// How many targets the caster may have `spell` on at once: Sap's (the rogue's family flag 0x80) 1 ("Only 1 target
+/// may be sapped at a time"), a Forever realm's (`forever`) the first effect of Quick Getaway among `auras` more; 0 for
+/// another spell.
+uint sapTargets(S, A)(const(S)* spell, bool forever, const A[] auras, const ClientData client)
+{
+    enum uint rogue = 8;
+    if (spell.casting.spellFamilyName != rogue || !(spell.casting.spellFamilyFlags & sapFlag))
+        return 0;
+    if (forever)
+        foreach (aura; auras)
+            if (isForeverTalent(client, aura.spell.id, quickGetaway))
+                return 1 + aura.amount[0];
+    return 1;
+}
+
+/// Whether the proc of aura `auraSpell` goes on at a hit of `spell`: Quick Getaway's only at a Sap that `landed`; any
+/// other talent's, yes.
+bool quickGetawayProcs(S)(const ClientData client, uint auraSpell, const(S)* spell, bool landed)
+{
+    enum uint rogue = 8;
+    return !isForeverTalent(client, auraSpell, quickGetaway) || (landed && spell !is null
+        && spell.casting.spellFamilyName == rogue && (spell.casting.spellFamilyFlags & sapFlag));
+}
+
 /// Forever's Venom and its buff, Boot Knife (their first ranks), and Shank's family flag (Forever's).
 enum uint venom = 1_329_328, venomBuff = 1_310_703, bootKnife = 1_329_286;
 enum ulong shankFlag = 0x2000_0000;
@@ -644,6 +676,25 @@ unittest
     assert(heatingUpStacks(client, 33_440, 0, mageFamily, 0x4018_0020, 188, true) == 0);
     assert(heatingUpStacks(client, 33_440, 1, mageFamily, 0x4000_0001, 185, true) == 0);
     assert(heatingUpStacks(client, 12_294, 0, mageFamily, 0x4000_0001, 185, true) == 0);
+}
+
+// Sap: one target, two with Quick Getaway's rank 1 on a Forever realm, one without the realm; its proc at a Sap alone.
+unittest
+{
+    static struct Casting { uint spellFamilyName; ulong spellFamilyFlags; }
+    static struct FakeSpell { uint id; Casting casting; }
+    static struct FakeAura { const(FakeSpell)* spell; int[3] amount; }
+
+    auto client = new ClientData;
+    client.foreverIds[1_310_728] = 34_450;
+    client.addTalentSpell(34_450, 1705, 0);
+    const sap = FakeSpell(11_297, Casting(8, 0x80)), gouge = FakeSpell(1776, Casting(8, 0x8));
+    const talent = FakeSpell(34_450);
+    const auras = [FakeAura(&talent, [1, 15, 0])];
+    assert(sapTargets(&sap, true, auras, client) == 2 && sapTargets(&sap, false, auras, client) == 1);
+    assert(sapTargets(&sap, true, FakeAura[].init, client) == 1 && sapTargets(&gouge, true, auras, client) == 0);
+    assert(quickGetawayProcs(client, 34_450, &sap, true) && !quickGetawayProcs(client, 34_450, &gouge, true));
+    assert(!quickGetawayProcs(client, 34_450, &sap, false) && quickGetawayProcs(client, 12_294, &gouge, true));
 }
 
 // Venom: its buff at a Shank that landed, none at another rogue strike; Boot Knife: at a Shank under its chance.

@@ -1581,8 +1581,8 @@ final class ClassRules
 
     private enum uint huntersMark = 1130;
 
-    /// Where each of its single-target spells (by first rank) last landed.
-    private ulong[uint] singleTargets;
+    /// Where each of its single-target spells (by first rank) last landed, the latest last.
+    private ulong[][uint] singleTargets;
 
     /// 2.4.3's Bestial Wrath's (and The Beast Within's) immunities, which its cores cast with it.
     private static immutable uint[] bestialWrathImmunities = [24395, 24396, 24397, 26592];

@@ -201,11 +201,13 @@ def class_masks(spell, forever):
 # - Hack and Slash, on 1.12's Sword Specialization's records, "depending on the weapon": any weapon, its rule rolling
 #   the extra attack's chance (theirs is 1%, a sword's alone)
 # - Venom's "Causes your Shank ability to ...": a melee ability's hit (1.12's proc flag 0x10), its rule taking Shank
+# - Quick Getaway's "after Sapping a target": likewise, its rule taking Sap
 SERVER_FIELDS = {1290261: {"ProcFlags": 0x14, "ProcChance": 100},
                  1310316: {"EquippedItemClass": 4, "EquippedItemSubClassMask": 0x40},
                  400589: {"ProcCharges": 1},
                  13960: {"ProcChance": 100, "EquippedItemSubClassMask": 0},
-                 1329328: {"ProcFlags": 0x10, "ProcChance": 100}}
+                 1329328: {"ProcFlags": 0x10, "ProcChance": 100},
+                 1310728: {"ProcFlags": 0x10, "ProcChance": 100}}
 # Talents whose proc chance is an effect's value (the effect's index), each rank's own: Bloodthrill's "a $s1%
 # chance", Master of Defense's "a $m1% chance", Winter's Chill's "a $m2% chance" (their ProcChance is 100). And those
 # whose proc is 1.12's (tools/forever/worlddb.py kept_effects) at Forever's ProcChance of 100, which fired every time:

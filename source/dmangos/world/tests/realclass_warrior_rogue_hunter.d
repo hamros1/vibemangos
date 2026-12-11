@@ -1846,6 +1846,34 @@ unittest
     }
 }
 
+/// Sap (11297): "Only 1 target may be sapped at a time": a second Sap ends the first's.
+unittest
+{
+    if (!haveRealData())
+        return;
+    auto w = RealWorld.make();
+    auto who = rogue(w, 470, [sap, stealth]);
+    auto me = who.session.character;
+    ulong[2] sapped;
+    foreach (k; 0 .. 2)
+        foreach (_; 0 .. 20) // (a Sap may miss: until one lands)
+        {
+            sapped[k] = foe(w, who, 448);
+            if (auto s = me.state.auras.find(stealth))
+                me.auras.removeAura(s);
+            w.now += 12.seconds;
+            setPower(who, Power.energy, 100);
+            me.effects.leaveAllFights(); // (Stealth: out of combat)
+            assert(w.cast_(who, stealth) == SpellCastResult.ok);
+            who.read();
+            w.castAt(who, sap, sapped[k]);
+            if (creatureOf(w, sapped[k]).auras.find(sap) !is null)
+                break;
+        }
+    assert(creatureOf(w, sapped[1]).auras.find(sap) !is null, "the second is sapped");
+    assert(creatureOf(w, sapped[0]).auras.find(sap) is null, "the first's Sap ended");
+}
+
 /**
  * Remorseless Attacks (14144, 14148: 20% and 40% more crit chance for the next Sinister Strike, 20 sec, 14143 and 14149)
  * after a kill that yields experience; not after a grey one.

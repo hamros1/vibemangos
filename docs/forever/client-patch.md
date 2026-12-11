@@ -201,6 +201,11 @@ The rogue's, so far:
   (`venomBuffAt`; the patch gives the talent the proc flag of a melee ability's hit, `SERVER_FIELDS`). **Boot
   Knife** (1329286) procs at a Shank alone, at its first effect's 20% to 100% (`bootKnifeProcs`): its spell adds 2
   combo points and takes 10 energy off the next finisher.
+- **Quick Getaway** (1310728, Subtlety): one more Sap target per its first effect (`sapTargets`), and its speed
+  (34564, by its second effect's value) at a Sap that landed (`quickGetawayProcs`; the proc flag from
+  `SERVER_FIELDS`). 1.12's own "Only 1 target may be sapped at a time" was not kept either: a second Sap now ends the
+  first (`singleTargetLanded`, which held one target of 2.x's marked spells). Forever's Sap "Does not break Stealth"
+  by its data (`AttributesEx` 0x20, which the server reads).
 - **Improved Expose Armor** (14168): "refunds $m2 Combo Points when cast with $m3 Combo Points": its proc (aura
   231) refunds only at an Expose Armor that landed with 5 points spent (`exposeArmorRefunds`), after the finisher has
   spent its own (held, as Ruthlessness's point is).

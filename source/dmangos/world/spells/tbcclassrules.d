@@ -187,24 +187,41 @@ mixin template TbcClassRules()
     }
 
     /**
-     * 2.x: a spell of one target at a time (`AttributesEx5` 0x20: Polymorph, Fear, Banish, Hibernate, Shackle Undead,
-     * Earth Shield) just landed on `target`: this caster's of it (any rank) on another ends.
+     * A spell of one target at a time just landed on `target`: this caster's of it (any rank) on the one before ends.
+     * 2.x marks them (`AttributesEx5` 0x20: Polymorph, Fear, Banish, Hibernate, Shackle Undead, Earth Shield); 1.12's
+     * Sap says so ("Only 1 target may be sapped at a time"; 1.12 only), and a Forever realm's Quick Getaway allows more
+     * (`foreverrules.sapTargets`).
      */
     package(dmangos.world) void singleTargetLanded(const(SpellInfo)* spell, ulong target)
     {
+        import std.algorithm.iteration : filter;
+        import std.array : array;
+        import dmangos.world.spells.foreverrules : sapTargets;
+
         enum uint singleTargetSpell = 0x20;
-        if (!(spell.casting.attributesEx5 & singleTargetSpell))
+        const limit = spell.casting.attributesEx5 & singleTargetSpell ? 1
+            : isTbc ? 0 : sapTargets(spell, env.settings.forever, me.state.auras.list, env.clientData);
+        if (!limit)
             return;
         const chain = chainFirstRank(spell.id);
-        const before = singleTargets.get(chain, 0);
-        singleTargets[chain] = target;
-        if (!before || before == target)
-            return;
-        auto other = me.map.unit(before);
-        if (auto set = aurasOf(other))
-            foreach (aura; set.list.dup)
-                if (aura.caster == me.state.guid && chainFirstRank(aura.spell.id) == chain)
-                    takeAuraFrom(other, aura);
+        bool holds(ulong guid) // (one whose aura of it ended early holds no place)
+        {
+            if (auto set = aurasOf(me.map.unit(guid)))
+                foreach (aura; set.list)
+                    if (aura.caster == me.state.guid && chainFirstRank(aura.spell.id) == chain)
+                        return true;
+            return false;
+        }
+        auto held = singleTargets.get(chain, null).filter!(t => t != target && holds(t)).array ~ target;
+        for (; held.length > limit; held = held[1 .. $])
+        {
+            auto other = me.map.unit(held[0]);
+            if (auto set = aurasOf(other))
+                foreach (aura; set.list.dup)
+                    if (aura.caster == me.state.guid && chainFirstRank(aura.spell.id) == chain)
+                        takeAuraFrom(other, aura);
+        }
+        singleTargets[chain] = held;
     }
 
     /// 2.4.3: how many Sunder Armor (any rank, anyone's) `victim` bears (Devastate's bonus).
