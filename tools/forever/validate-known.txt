@@ -67,12 +67,9 @@ rule 1328613 Predatory Discipline: not yet built (the druid's)
 rule 1223246 Rend and Tear: not yet built (the druid's)
 rule 1328621 Bloom: not yet built (the druid's)
 rule 412751 Fire and Brimstone: its crit is its second effect (107, data); its first, a dummy no text names ($m1), is not built
-rule 1311074 Sanctified Judgement: not yet built (the paladin's)
-rule 1328548 Oath of Light: not yet built (the paladin's)
-rule 1310905 Consecrated Ground: not yet built (the paladin's)
-rule 1311606 Holy Shock: not yet built (the paladin's)
-rule 1328550 Boundless Light: not yet built (the paladin's)
-rule 1310911 Light's Vigil: not yet built (the paladin's)
+rule 1328548 Oath of Light: not built: its "up to" amounts grow by level and with its periodic dummy (226) in a way its data does not say
+rule 1328550 Boundless Light: not built: its amount ($s1) is 0 in Forever's data
+rule 1310911 Light's Vigil: not yet built (the paladin's: a Vigil on a friend; the next Holy Shock on it heals its party)
 # New spells' effects past the third (validate.py --forever: a 1.12 record holds three).
 effects 1240044 Ice Lance: a dummy (5) no tooltip names ($s1, $s2 only); Ice Lance matched in play 2026-12-11
 effects 1240045 Ice Lance: as 1240044

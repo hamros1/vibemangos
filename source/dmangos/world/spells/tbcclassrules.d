@@ -253,17 +253,31 @@ mixin template TbcClassRules()
     {
         import std.random : uniform;
 
-        static immutable uint[] sanctified = [31876, 31877, 31878];
-        enum uint manaBack = 31_930;
-        foreach (rank; sanctified)
-            if (me.state.knowsSpell(rank))
-                if (const talent = env.worldData.spells.spell(rank))
-                    if (uniform(0, 100, me.map.random) < talent.simpleValue(0))
-                    {
-                        const cost = cast(int)(seal.casting.manaCost
-                            + seal.casting.manaCostPercentage * me.state.stats.baseMana / 100);
-                        castCustom(manaBack, me.state.guid, CustomValues.first(cost * 80 / 100));
-                    }
+        const cost = cast(int)(seal.casting.manaCost + seal.casting.manaCostPercentage * me.state.stats.baseMana / 100);
+        static if (isTbc && !isWotlk)
+        {
+            static immutable uint[] sanctified = [31876, 31877, 31878];
+            enum uint manaBack = 31_930;
+            foreach (rank; sanctified)
+                if (me.state.knowsSpell(rank))
+                    if (const talent = env.worldData.spells.spell(rank))
+                        if (uniform(0, 100, me.map.random) < talent.simpleValue(0))
+                            castCustom(manaBack, me.state.guid, CustomValues.first(cost * 80 / 100));
+        }
+        else static if (!isTbc) // a Forever realm's (`foreverpaladin.sanctifiedMana`): 1.12 has no spell of it
+        {
+            import dmangos.world.core.defines : Power;
+            import dmangos.world.spells.caster : Caster;
+            import dmangos.world.spells.damage : energizeBy;
+            import dmangos.world.spells.foreverpaladin : sanctifiedMana;
+
+            if (!env.settings.forever)
+                return;
+            const back = sanctifiedMana(env.clientData, me.state.auras.list, cost, uniform(0, 100, me.map.random));
+            auto caster = Caster.of(me);
+            if (back > 0)
+                energizeBy(caster, seal, me.map.unit(me.state.guid), Power.mana, back);
+        }
     }
 
     /**

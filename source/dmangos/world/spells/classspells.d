@@ -1067,6 +1067,8 @@ final class ClassRules
     /// Judgement, Holy Shock, Judgement of Command, Holy Light, Flash of Light.
     private bool paladinDummy(const(SpellInfo)* spell, size_t i, UnitRef target, int value)
     {
+        import dmangos.world.spells.foreverpaladin : foreverHolyShock;
+
         enum uint holyShockIcon = 156, judgementOfCommandIcon = 561, holyLightIcon = 70, flashOfLightIcon = 242;
         enum uint holyLightHeal = 19968, flashOfLightHeal = 19993, judgement = 20271;
         if (!target)
@@ -1107,10 +1109,8 @@ final class ClassRules
                 auto custom = CustomValues.init;
                 custom.alwaysHits = true;
                 static if (isTbc && !isWotlk)
-                {
                     judged = tbcJudgement(seal, target, judged, custom);
-                    sanctifiedJudgement(seal.spell);
-                }
+                sanctifiedJudgement(seal.spell);
                 me.auras.removeAura(seal);
                 if (judged > 1)
                     castCustom(cast(uint) judged, target.combatGuid, custom);
@@ -1120,9 +1120,9 @@ final class ClassRules
         }
         switch (spell.casting.spellIconId)
         {
-        case holyShockIcon:
-            // A blast at an enemy, a heal on a friend.
-            if (const shock = rankSpell(hostileTo(target) ? holyShockHurt : holyShockHeal, spell.id))
+        case holyShockIcon: // a blast at an enemy, a heal on a friend (a Forever realm's rank 1 too)
+            if (const shock = rankSpell(hostileTo(target) ? holyShockHurt : holyShockHeal, spell.id)
+                    | foreverHolyShock(env.clientData, spell.id, hostileTo(target)))
                 castCustom(shock, target.combatGuid);
             return true;
         case judgementOfCommandIcon:

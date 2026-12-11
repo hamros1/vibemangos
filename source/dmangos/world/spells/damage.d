@@ -28,6 +28,7 @@ import dmangos.world.spells.auras : AuraSet;
 import dmangos.world.spells.classspells : ClassRules;
 import dmangos.world.spells.wotlkclassrules : healingFromCaster;
 import dmangos.world.spells.ids : AuraType;
+import dmangos.world.core.defines : Power;
 
 enum float spellJumpRadius = 10;
 
@@ -246,7 +247,7 @@ uint spellDamage(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uin
         }
         else if (victimAuras !is null) // (a Forever realm's 271: Winter's Chill's, Stormstrike's; its talents')
             damage = cast(uint)(damage * victimAuras.fromCasterFactor(caster.guid, *spell)
-                * foreverDirectFactor(caster, *victimAuras, spell));
+                * foreverHitFactor(caster, *victimAuras, spell));
         const weapon = Caster.weaponCrit(spell);
         const victimCrit = (victimAuras is null || weapon ? 0 : spellCritTaken(*victimAuras, school)) // Winter's Chill
             + foreverCritMore(caster, spell, victim);
@@ -337,10 +338,11 @@ void foreverDamageDone(ref Caster caster, const(SpellInfo)* spell, UnitRef victi
         }
 }
 
-/// A Forever realm's talents' factor on a direct hit by `caster` at a target of `victimAuras`: Fire Power, Power in
-/// Light.
-private float foreverDirectFactor(ref Caster caster, const ref AuraSet victimAuras, const(SpellInfo)* spell)
+/// A Forever realm's talents' factor on a hit or a tick by `caster` at a target of `victimAuras`: Fire Power, Power
+/// in Light, Consecrated Ground.
+float foreverHitFactor(ref Caster caster, const ref AuraSet victimAuras, const(SpellInfo)* spell)
 {
+    import dmangos.world.spells.foreverpaladin : consecratedGroundFactor;
     import dmangos.world.spells.foreverpriest : powerInLightFactor;
     import dmangos.world.spells.foreverrules : firePowerFactor;
 
@@ -348,7 +350,8 @@ private float foreverDirectFactor(ref Caster caster, const ref AuraSet victimAur
         return 1;
     const client = caster.lore.clientData;
     return firePowerFactor(client, caster.auras.list, victimAuras.list, caster.guid, *spell)
-        * powerInLightFactor(client, caster.auras.list, victimAuras.list, caster.guid, *spell);
+        * powerInLightFactor(client, caster.auras.list, victimAuras.list, caster.guid, *spell)
+        * consecratedGroundFactor(client, caster.auras.list, victimAuras.list, caster.guid, *spell);
 }
 
 /// A Forever realm's talents' crit chance more for `spell` at `victim`: Early Demise (Shadow Word: Death on the
@@ -1006,7 +1009,7 @@ private void flushUnit(ref Caster caster, UnitRef unit)
 }
 
 /// A unit's power of `power` now, and whether that is its power at all (a warrior has no mana; happiness is a pet's).
-bool unitPower(UnitRef who, imported!"dmangos.world.core.defines".Power power, out uint now)
+bool unitPower(UnitRef who, Power power, out uint now)
 {
     import dmangos.world.core.defines : Power;
     import dmangos.world.objects.updatefields : UNIT_FIELD_BYTES_0, UNIT_FIELD_POWER1;
@@ -1019,7 +1022,7 @@ bool unitPower(UnitRef who, imported!"dmangos.world.core.defines".Power power, o
 }
 
 /// Gives (`amount` > 0) or takes a unit's `power`, within none and its maximum.
-void changeUnitPower(ref Caster caster, UnitRef who, imported!"dmangos.world.core.defines".Power power, int amount)
+void changeUnitPower(ref Caster caster, UnitRef who, Power power, int amount)
 {
     import dmangos.world.objects.updatefields : UNIT_FIELD_MAXPOWER1, UNIT_FIELD_POWER1;
 
@@ -1062,11 +1065,20 @@ void energize(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef targ
             const share = pet is null || !pet.alive || !p.env.settings.forever ? 0
                 : demonicEnergiesShare(caster.lore.clientData, p.state.auras.list, 1, value);
             if (share > 0)
-            {
-                changeUnitPower(caster, caster.map.unitOf(pet), power, share);
-                caster.sendAround(energizeLog(pet.guid, caster.guid, spell.id, power, share));
-            }
+                energizeBy(caster, spell, caster.map.unitOf(pet), power, share);
         }
+}
+
+/// `value` of `power` given `target` by `caster`'s `spell`, shown as an energize (a rule's, with no spell of its own).
+void energizeBy(ref Caster caster, const(SpellInfo)* spell, UnitRef target,
+    Power power, int value)
+{
+    import dmangos.protocol.spell : energizeLog;
+
+    if (value <= 0 || !target || !target.alive)
+        return;
+    changeUnitPower(caster, target, power, value);
+    caster.sendAround(energizeLog(target.combatGuid, caster.guid, spell.id, power, value));
 }
 
 /// The effect's multiplier (`EffectMultipleValue`) as the caster's talents make it (`SPELLMOD_MULTIPLE_VALUE`).

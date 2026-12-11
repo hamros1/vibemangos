@@ -84,7 +84,7 @@ world/spells/castmath.d 1
 world/spells/channel.d 1
 world/spells/classspells.d 3
 world/spells/crowdcontrol.d 1
-world/spells/damage.d 5
+world/spells/damage.d 3
 world/spells/effects.d 1
 world/spells/fishing.d 2
 world/spells/persistentareas.d 1

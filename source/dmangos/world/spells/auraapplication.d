@@ -518,12 +518,12 @@ private uint tickFactors(ref Caster caster, UnitRef victim, const(SpellInfo)* sp
                 * victimAuras.mechanicTakenFactor(*spell));
         else static if (isTbc)
             damage = cast(uint)(damage * victimAuras.mangleFactor(*spell));
-        else // (a Forever realm's 271: Hemorrhage's Rupture and Garrote; Fire Power)
+        else // (a Forever realm's 271: Hemorrhage's Rupture and Garrote; its talents': Fire Power, ...)
         {
-            import dmangos.world.spells.foreverrules : firePowerFactor;
+            import dmangos.world.spells.damage : foreverHitFactor;
 
-            damage = cast(uint)(damage * victimAuras.fromCasterFactor(caster.guid, *spell) * (caster.auras is null ? 1
-                : firePowerFactor(caster.lore.clientData, caster.auras.list, victimAuras.list, caster.guid, *spell)));
+            damage = cast(uint)(damage * victimAuras.fromCasterFactor(caster.guid, *spell)
+                * foreverHitFactor(caster, *victimAuras, spell));
         }
     }
     return damage;
