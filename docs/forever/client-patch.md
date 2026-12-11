@@ -42,6 +42,10 @@ The client loads `patch.MPQ`, then every `patch-?.MPQ` (its pattern; under Wine 
 on) may load it after `patch-4.MPQ`: then the talents whose spells only the patch has (122 of 467) are missing from
 the talent frame. Set such an archive aside while on a Forever realm (not under a `patch-?.MPQ` name).
 
+The patch keeps only the flag bits 1.12's spells use (`known_flags`: Attributes to AttributesEx4 and the interrupt
+flags). Forever's others are its modern client's meanings: AttributesEx2's 0x100, on 325 of its spells, made the 1.12
+client grey Ice Lance and Fingers of Frost out in the spellbook and refuse to cast them ("Spell not ready yet").
+
 The 2026-12-11 build is in `~/dmangos-server/data-forever/client-patch/`. Its counts:
 
 - 6789 of 1.12's spells changed, and 2716 texts.

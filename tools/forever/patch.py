@@ -288,6 +288,28 @@ def renumber(spell_dbc, talent_records, masks, rank_rows, first_free, later=froz
     return remap
 
 
+# The flag fields whose bits a modern client gave meanings 1.12's has not.
+FLAG_FIELDS = ["Attributes%d" % n for n in range(5)] + ["InterruptFlags", "AuraInterruptFlags",
+                                                        "ChannelInterruptFlags"]
+
+
+def known_flags(spell_dbc, dbc_dir):
+    """Clears from every spell the bits of `FLAG_FIELDS` no 1.12 spell has: Forever's meanings, which the 1.12 client
+    reads as its own or not at all (AttributesEx2's 0x100, on 325 of them, Ice Lance and Execute among them, greys a
+    spell out in its spellbook and the client casts it never: "Spell not ready yet"). Returns how many it changed."""
+    used = {f: 0 for f in FLAG_FIELDS}
+    for record in S.Dbc(os.path.join(dbc_dir, "Spell.dbc")).records:
+        for f in FLAG_FIELDS:
+            used[f] |= record[S.INDEX[f]]
+    changed = 0
+    for record in spell_dbc.records:
+        before = list(record)
+        for f in FLAG_FIELDS:
+            record[S.INDEX[f]] &= used[f]
+        changed += record != before
+    return changed
+
+
 def unknown_mechanics(spell_dbc, base_ids, out):
     """The effect and aura ids of the patch's changed and new spells that the server has no meaning for
     (`dmangos.world.spells.ids`), with up to three spells each: a markdown table, step 3's list."""
@@ -464,6 +486,7 @@ def main():
     directory = os.path.join(out, "patch", "DBFilesClient")
     os.makedirs(directory, exist_ok=True)
     spell_dbc.records.sort(key=lambda r: r[0])
+    flags_cleared = known_flags(spell_dbc, dbc_dir)
     for name, dbc in [("Spell", spell_dbc), ("Talent", talent_dbc), ("SpellIcon", icons.dbc),
                       ("SkillLineAbility", abilities)] \
             + list(index_tables(spell_dbc, forever_dir, dbc_dir).items()):
@@ -477,8 +500,9 @@ def main():
         writer.writerow(["talent", "rank", "spell"])
         writer.writerows(rank_rows)
     print("spells: %d of 1.12's changed, %d texts, %d added, %d rank spells, %d renumbered; talents: %d; icons: %d "
-          "(%d lacked)" % (changed, texts, added, len(rank_rows), len(remap), len(talent_records),
-                           len(icons.dbc.records), len(icons.wanted)))
+          "(%d lacked); flags 1.12 lacks cleared on %d" % (changed, texts, added, len(rank_rows), len(remap),
+                                                           len(talent_records), len(icons.dbc.records),
+                                                           len(icons.wanted), flags_cleared))
     for problem in problems:
         print("problem:", problem)
 
