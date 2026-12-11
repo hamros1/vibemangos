@@ -103,6 +103,20 @@ A Forever realm is a 1.12 realm with its own world database and its own data dir
   server reads it into `ClientData.spellMasks`, and its masks win over the database's: `SpellCastInfo` keeps the
   words past the first two in `spellFamilyFlags3` and `affectMask3`, which 3.3.5a uses for its third word.
 
+- **Trainers.** Forever's new abilities were in the data but no trainer taught them. `trainers.py` picks what
+  Forever's class trainers teach: the new class abilities warcraft.wiki.gg's "<Class> abilities (Forever)" pages
+  give as "Trainer" (Forever's data does not say: the client shares its tables with another season's rune spells),
+  and the later ranks of Forever's talents. Each ability's ranks, Forever's and 1.12's, form one chain, by Forever's
+  `SupercedesSpell` and its levels (Slam's new rank at 20 before 1.12's at 30; Conflagrate's talent, its rank at 32,
+  then 1.12's from 40). The patch gets their SkillLineAbility rows (a priest's racial spell its race's alone) and
+  links, and a teaching spell for each rank without one (1.12's trainers list the spell that teaches it).
+  `tools/forever/trainers.py OUT_DIR > forever-trainers.sql` gives every class trainer each rank at Forever's level
+  and 1.12's price for the class at that level (a talent's rank a share of it, as 1.12's are: a twentieth, the
+  rogue's a quarter, the shaman's whole), drops Curse of the Elements' 1.12 ranks (Forever's 20 to 50 replace
+  them), and moves 10 other abilities to Forever's level (Righteous Fury 10, Shred 20, Berserker Rage 30). On
+  2026-12-11: 127 ranks taught (Shank 24 and 44, Victory Rush 20, Frostfire Bolt 40, Arcane Blast 30 to 60, ...).
+  The harness's `foreverworld` trainer tables are `classicworld`'s with that SQL.
+
 The server's own loaders read both: `WorldData.load` on `foreverworld` with such a directory reads all of them
 (23821 spells; Battle Shout at Forever's 9, Fireball's 0.2 a level), and `ClientData` reads 467 talents in 27 tabs.
 

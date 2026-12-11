@@ -11,6 +11,7 @@
   effects of a talent with curves as they are, every effect's value k times for a talent without (Classic Era's
   rank spell's id where the talent was Era's with those ranks, a new id above Forever's otherwise).
 - Talent.dbc is Forever's trees (`talents.py`), all 27 tabs.
+- SkillLineAbility.dbc and the teaching spells: what Forever's class trainers teach (`trainers.py`).
 - Ids: the 1.12 client names a spell in 16 bits in places (its spellbook at login), so every spell past 65535
   (Forever's new ones, from 1.2 million up, and our rank spells) is renumbered from 1.12's last id up, everywhere
   the patch names it (`renumber`; OUT_DIR/forever-ids.csv is the map).
@@ -37,6 +38,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import spells as S  # noqa: E402
 import talents as T  # noqa: E402
+import trainers  # noqa: E402
 
 # Which modern table each field comes from: a field changes only where Forever has that table's row for the spell.
 FIELD_TABLES = {}
@@ -412,12 +414,15 @@ def main():
         f.write("# tools/forever/patch.py: spell, family flags' four words, each effect's four\n")
         f.writelines(",".join(str(w) for w in [spell] + words) + "\n" for spell, words in sorted(masks.items()))
 
+    abilities, trainer_problems = trainers.add(spell_dbc, talent_records, remap, forever_dir, dbc_dir, out)
+    problems += trainer_problems
     talent_dbc = S.Dbc(os.path.join(dbc_dir, "Talent.dbc"))
     talent_dbc.records = sorted(talent_records)
     directory = os.path.join(out, "patch", "DBFilesClient")
     os.makedirs(directory, exist_ok=True)
     spell_dbc.records.sort(key=lambda r: r[0])
-    for name, dbc in [("Spell", spell_dbc), ("Talent", talent_dbc), ("SpellIcon", icons.dbc)] \
+    for name, dbc in [("Spell", spell_dbc), ("Talent", talent_dbc), ("SpellIcon", icons.dbc),
+                      ("SkillLineAbility", abilities)] \
             + list(index_tables(spell_dbc, forever_dir, dbc_dir).items()):
         with open(os.path.join(directory, name + ".dbc"), "wb") as f:
             f.write(dbc.bytes())
