@@ -848,15 +848,27 @@ mixin template WotlkClassRules()
     }
 
     /// Fingers of Frost's (44544, `SPELL_AURA_ABILITY_IGNORE_AURASTATE`): whether `spell` is cast "as if the target
-    /// were Frozen" (its class mask's spells).
+    /// were Frozen" (its class mask's spells); a Forever realm's (`foreverrules.fingersOfFrostBuff`), the mage's
+    /// damage spells.
     package(dmangos.world) bool fingersOfFrost(const(SpellInfo)* spell)
     {
         import dmangos.world.spells : familyFlagsMeet;
         import dmangos.world.spells.procs : affectMask3Of, affectMaskOf;
 
-        auto fingers = me.state.auras.find(44_544);
-        return fingers !is null && spell.casting.spellFamilyName == SpellFamily.mage
-            && familyFlagsMeet(spell.casting, affectMaskOf(fingers.spell, 0), affectMask3Of(fingers.spell, 0));
+        auto fingers = me.state.auras.find(fingersOfFrostAura());
+        if (fingers is null || spell.casting.spellFamilyName != SpellFamily.mage)
+            return false;
+        if (!isWotlk)
+            return env.settings.forever && spell.hasEffect(SpellEffect.schoolDamage);
+        return familyFlagsMeet(spell.casting, affectMaskOf(fingers.spell, 0), affectMask3Of(fingers.spell, 0));
+    }
+
+    /// Fingers of Frost's buff: 3.3.5a's 44544, a Forever realm's own (its client's id).
+    private uint fingersOfFrostAura()
+    {
+        import dmangos.world.spells.foreverrules : fingersOfFrostBuff;
+
+        return isWotlk ? 44_544 : env.settings.forever ? env.clientData.foreverSpell(fingersOfFrostBuff) : 0;
     }
 
     /// A cast of `spell`, which an aura with charges of `SPELL_AURA_ABILITY_IGNORE_AURASTATE` frees of its aura state
@@ -885,7 +897,7 @@ mixin template WotlkClassRules()
         enum uint fingersShown = 74_396;
         if (!fingersOfFrost(spell))
             return;
-        auto fingers = me.state.auras.find(44_544);
+        auto fingers = me.state.auras.find(fingersOfFrostAura());
         if (--fingers.amount[0] > 0)
             return;
         me.auras.removeAura(fingers);

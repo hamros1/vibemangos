@@ -466,8 +466,9 @@ final class Procs
             return true;
         case AuraType.dummy:
             if (env.settings.forever) // a Forever talent's rule (`foreverrules`): Weaponmaster's sword, Improved
-            {                         // Berserker Rage's freedom
-                import dmangos.world.spells.foreverrules : foreverProc, freedByBerserkerRage;
+            {                         // Berserker Rage's freedom, Fingers of Frost
+                import std.algorithm.searching : canFind;
+                import dmangos.world.spells.foreverrules : fingersOfFrostProc, foreverProc, freedByBerserkerRage;
                 if (hit.spell !is null && freedByBerserkerRage(env.clientData, aura.spell.id, i, aura.amount[i],
                     hit.spell.id, uniform01 * 100))
                 {
@@ -476,6 +477,16 @@ final class Procs
                             me.auras.removeAura(slowed);
                     return true;
                 }
+                if (hit.spell !is null)
+                    if (const buff = fingersOfFrostProc(env.clientData, aura.spell.id, i, aura.amount[i],
+                        hit.spell.casting.spellFamilyName,
+                        hit.spell.casting.applyAuraName[].canFind(AuraType.modDecreaseSpeed), uniform01 * 100))
+                    {
+                        auto c = ProcCast(buff, me.state.guid);
+                        c.custom = CustomValues.first(aura.amount[0]); // (its spells: the talent's $m1)
+                        casts ~= c;
+                        return true;
+                    }
                 if (const extra = foreverProc(env.clientData, aura.spell.id, i, aura.amount[i], handWeapon(hit),
                     uniform01 * 100))
                 {

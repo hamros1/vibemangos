@@ -989,7 +989,7 @@ package(dmangos.world):
                 doEffect(hit.spell, hit.effect, hit.target, hit.casting, hit.bounce);
                 local ~= hit;
             }
-            // The charged modifiers of casts whose missiles have all landed.
+            // The charged modifiers (and Fingers of Frost's charge) of casts whose missiles have all landed.
             if (missileSpends.length)
             {
                 import std.algorithm.searching : any;
@@ -999,7 +999,7 @@ package(dmangos.world):
                     if (pendingHits.any!(h => h.spell is m.spell))
                         waiting ~= m;
                     else
-                        spendChargedMods(m.spell, m.hadAtStart, m.triggered);
+                        missileSpent(m.spell, m.hadAtStart, m.triggered);
                 missileSpends = waiting;
             }
             // A missile's last effect on a target landed: what lands with it (Frostbite's freeze after Frostbolt's

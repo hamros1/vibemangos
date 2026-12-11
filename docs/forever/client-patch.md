@@ -150,6 +150,11 @@ icons, 186 and 2218, which no other mage spell has):
   stuns (Frost Nova, Freeze), as 2.4.3's Ice Lance's frozen target is.
 - **Arcane Wrath** (1326079): its second effect's dummy, 5% of the caster's maximum mana as spell power for it,
   before its coefficient.
+- **Fingers of Frost** (400647, Frost): a mage's spell that slows (a Chill effect) has the talent's second effect's
+  chance (15%, 30%) to grant its buff (400669), holding the talent's first effect's number of spells (1, 2). Its class
+  mask names none of the patch's spells, so the buff holds the mage's damage spells, as the tooltip's "your next
+  spells": each is cast as if the target were Frozen (Ice Lance's damage, Shatter's crit) and spends one, a missile's
+  as it lands (so Ice Lance's last charge still counts; 3.3.5a's Fingers of Frost spends the same way).
 
 ## How each part is converted
 

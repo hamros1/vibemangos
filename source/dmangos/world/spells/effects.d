@@ -559,7 +559,7 @@ private auto schoolDamageHow(P)(P p, const(SpellInfo)* spell, size_t i, UnitRef 
     if (p !is null)
         factor = p.classRules.schoolDamageFactor(spell, victim.combatGuid) * iceLanceFactor(p.env.clientData,
             spell.casting.spellFamilyName, spell.casting.spellIconId, spell.simpleValue(1),
-            ClassRules.frozenForSpellCrit(victim));
+            ClassRules.frozenForSpellCrit(victim) || p.classRules.fingersOfFrost(spell));
     return SpellDamage(true, SpellModOp.damage, bounce: SpellBounce(spell.casting.dmgMultiplier[i], bounce),
         factor: factor);
 }

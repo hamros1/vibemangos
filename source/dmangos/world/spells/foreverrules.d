@@ -35,6 +35,11 @@
  *   (300: four times the damage) on a target a frost spell roots or stuns, as 2.4.3's Ice Lance's frozen target is.)
  * $(LI Arcane Wrath (1326079, the mage's): "This spell gains additional Spell Damage equal to $s2% of your maximum
  *   Mana": its second effect's dummy, the caster's spell power more for it, before its coefficient.)
+ * $(LI Fingers of Frost (400647, the mage's Frost tree): "Gives your Chill effects a $s2% chance to grant you the
+ *   Fingers of Frost effect, which treats your next $m1 spells cast as if the target were Frozen": a Chill effect is
+ *   a mage's spell that slows; the buff (400669) is cast with its first effect the talent's $m1, and holds that many
+ *   of the mage's damage spells (its class mask names none of the patch's spells), each spending one
+ *   (`ClassRules.fingersOfFrost`, as 3.3.5a's: Ice Lance's damage, Shatter's crit).)
  * Ice Lance and Arcane Wrath are no talents: their spells are the mage's (family 3) of their icons, which no other
  * mage spell of the patch's has.)
  */
@@ -321,6 +326,21 @@ unittest
     assert(spearingStrikePercent(client, 12_294, 75, 1, giant, false) == 75, "no other spell's");
 }
 
+/// Forever's Fingers of Frost talent (its first rank) and its buff.
+enum uint fingersOfFrostTalent = 400_647, fingersOfFrostBuff = 400_669;
+
+/**
+ * Fingers of Frost's proc from the talent's effect `i` of `amount` (`spell`, a rank of it): on a hit by a spell of
+ * `family` that `chills` (slows), its second effect's chance in `roll` (0 to 100) grants its buff (the client's
+ * id); else none.
+ */
+uint fingersOfFrostProc(const ClientData client, uint spell, size_t i, int amount, uint family, bool chills,
+    float roll)
+{
+    return i == 1 && chills && family == mageFamily && roll < amount
+        && isForeverTalent(client, spell, fingersOfFrostTalent) ? client.foreverSpell(fingersOfFrostBuff) : 0;
+}
+
 /// Whether `client` is a Forever realm's (`ClientData.foreverIds`).
 private bool isForever(const ClientData client)
 {
@@ -355,4 +375,21 @@ unittest
     assert(arcaneWrathPower(client, mageFamily, arcaneWrathIcon, 5, 4000) == 200);
     assert(arcaneWrathPower(client, mageFamily, iceLanceIcon, 5, 4000) == 0);
     assert(iceLanceFactor(null, mageFamily, iceLanceIcon, 300, true) == 1);
+}
+
+// Fingers of Frost: a mage's chill on a roll under its 15% grants the buff; another class's slow, a roll over, its
+// first effect, another talent: not.
+unittest
+{
+    auto client = new ClientData;
+    client.addTalentSpell(33_443, 2010, 0);
+    client.addTalentSpell(34_728, 2010, 1);
+    client.foreverIds[fingersOfFrostTalent] = 33_443;
+    client.foreverIds[fingersOfFrostBuff] = 33_444;
+    assert(fingersOfFrostProc(client, 34_728, 1, 30, mageFamily, true, 29.9f) == 33_444);
+    assert(fingersOfFrostProc(client, 33_443, 1, 15, mageFamily, true, 15) == 0);
+    assert(fingersOfFrostProc(client, 33_443, 1, 15, 4, true, 0) == 0);
+    assert(fingersOfFrostProc(client, 33_443, 1, 15, mageFamily, false, 0) == 0);
+    assert(fingersOfFrostProc(client, 33_443, 0, 15, mageFamily, true, 0) == 0);
+    assert(fingersOfFrostProc(client, 12_294, 1, 15, mageFamily, true, 0) == 0);
 }

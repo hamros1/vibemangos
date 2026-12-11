@@ -248,16 +248,38 @@ mixin template CastMath()
     }
 
     /// A cast of `spell` done (not a triggered one's: `triggered`): what it gives back if it failed (`refundOnMiss`);
-    /// 3.3.5a's Fingers of Frost's charge it used (dmangos.world.spells.wotlkclassrules).
+    /// 3.3.5a's aura state freedom and Fingers of Frost charge it used (a missile's charge as it lands).
     private void castSpent(const(SpellInfo)* spell, const(TargetResult)[] results, int paid, bool triggered)
     {
+        import std.algorithm.searching : any;
+
         refundOnMiss(spell, results, paid);
+        if (!pendingHits.any!(h => h.spell is spell))
+            fingersOfFrostCharge(spell, triggered);
         static if (isWotlk)
             if (!triggered)
-            {
-                me.classRules.fingersOfFrostSpent(spell);
                 me.classRules.auraStateFreeSpent(spell);
-            }
+    }
+
+    /// A cast whose missiles have all landed: the charged modifiers it `had` at its start (`spendChargedMods`), its
+    /// Fingers of Frost charge.
+    private void missileSpent(const(SpellInfo)* spell, Aura[] had, bool triggered)
+    {
+        spendChargedMods(spell, had, triggered);
+        fingersOfFrostCharge(spell, triggered);
+    }
+
+    /// Fingers of Frost's charge `spell` used, not a triggered one (3.3.5a's; a Forever realm's: foreverrules): as
+    /// its cast ends, a missile's as it lands (after its damage, which the charge made the Frozen target's).
+    private void fingersOfFrostCharge(const(SpellInfo)* spell, bool triggered)
+    {
+        if (triggered)
+            return;
+        static if (isWotlk)
+            me.classRules.fingersOfFrostSpent(spell);
+        else static if (!isTbc)
+            if (env.settings.forever)
+                me.classRules.fingersOfFrostSpent(spell);
     }
 
     /**
