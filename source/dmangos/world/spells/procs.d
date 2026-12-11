@@ -288,6 +288,52 @@ final class Procs
         this.env = env;
     }
 
+    /**
+     * A modifier's last charge spent (`Spells.spendChargedMods`): it goes. On a Forever realm, Rapid Recuperation's
+     * "increased to $s2% when Rapid Killing is consumed" (`foreverrules.rapidRecuperationBoosted`): its buff, at its
+     * second effect's share.
+     */
+    package(dmangos.world) void chargedModSpent(Aura aura)
+    {
+        import dmangos.world.spells.foreverrules : rapidRecuperationBoosted, rapidRecuperationBuff;
+
+        const consumed = aura.spell.id;
+        me.auras.removeAura(aura);
+        if (!env.settings.forever)
+            return;
+        foreach (talent; me.state.auras.list)
+            if (rapidRecuperationBoosted(env.clientData, consumed, talent.spell.id))
+            {
+                me.classRules.castCustom(env.clientData.foreverSpell(rapidRecuperationBuff), me.state.guid,
+                    CustomValues.first(talent.amount[1]));
+                return;
+            }
+    }
+
+    /**
+     * An enemy of `level` died under `aura`, this player's: on a Forever realm, Rapid Killing's "or it dies while
+     * afflicted by your Serpent Sting" (`foreverrules.rapidKillingFromSting`), its buff as its kill gives it, for
+     * an enemy worth experience (as a kill's proc, `CombatHandlers.killedCreature`).
+     */
+    package(dmangos.world) void diedUnder(const Aura aura, uint level)
+    {
+        import dmangos.world.character.experience : grayLevel;
+        import dmangos.world.spells.foreverrules : rapidKillingFromSting;
+
+        if (!env.settings.forever || aura.caster != me.state.guid || level <= grayLevel(me.state.level))
+            return;
+        foreach (talent; me.state.auras.list)
+            if (rapidKillingFromSting(env.clientData, aura.spell, talent.spell.id))
+                foreach (i; 0 .. 3)
+                    if ((talent.effects & (1 << i)) && talent.type(i) == AuraType.procTriggerSpellWithValue
+                        && talent.spell.triggerSpell[i])
+                    {
+                        me.classRules.castCustom(talent.spell.triggerSpell[i], me.state.guid,
+                            CustomValues.first(talent.amount[i]));
+                        return;
+                    }
+    }
+
     import core.time : MonoTime, msecs;
     import std.algorithm.searching : canFind;
     import std.random : uniform01;

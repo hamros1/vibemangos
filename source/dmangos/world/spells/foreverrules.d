@@ -93,7 +93,10 @@
  *   `loneWolfShown`); Lacerating Strikes' bleed of
  *   Mongoose Bite's damage (`laceratingTick`); Improved Tracking's damage more to the tracked type
  *   (`improvedTracking`); Expose Prey's Mongoose Bite against a marked target (`exposePreyProcs`); Intimidation's crit
- *   on the pet (290, which a creature reads); Focused Fire, Rapid Killing, Rapid Recuperation, Resourcefulness and
+ *   on the pet (290, which a creature reads); Rapid Killing from a death under Serpent Sting
+ *   (`rapidKillingFromSting`); Rapid Recuperation's more as Rapid Killing is spent (`rapidRecuperationBoosted`);
+ *   Summon Hawk's dive by ranged attack power and our own hawk (`summonHawkPower`, `hawkBlows`, `hawksKept`);
+ *   Focused Fire, Rapid Killing, Rapid Recuperation, Resourcefulness and
  *   Careful Aim in data (tools/forever/patch.py, worlddb.py).)
  * Ice Lance and Arcane Wrath are no talents: their spells are the mage's (family 3) of their icons, which no other
  * mage spell of the patch's has.)
@@ -1181,6 +1184,70 @@ unittest
     assert(!loneWolfShown(client, auras[0 .. 1], hasPet: false));
 }
 
+enum uint rapidKillingTalent = 415_405;
+
+/**
+ * Rapid Killing (415405): "when you kill a non-trivial enemy or it dies while afflicted by your Serpent Sting, you
+ * gain Rapid Killing". The kill is its proc flag's (one worth experience: `Procs`); whether an enemy's death under
+ * `sting` (an aura of the hunter's on it) is the other: Serpent Sting's (the hunter family's 0x4000), with
+ * `talent` (a spell of the hunter's auras) a rank of Rapid Killing. Never on a realm not Forever's.
+ */
+bool rapidKillingFromSting(S)(const ClientData client, const S* sting, uint talent)
+{
+    enum uint hunterFamily = 9, serpentSting = 0x4000;
+
+    return isForever(client) && sting.casting.spellFamilyName == hunterFamily
+        && (sting.casting.spellFamilyFlags & serpentSting) && isForeverTalent(client, talent, rapidKillingTalent);
+}
+
+// Rapid Killing: a death under Serpent Sting gives it to a hunter with the talent; another sting, another talent or
+// another realm not.
+unittest
+{
+    static struct Casting { uint spellFamilyName; ulong spellFamilyFlags; }
+    static struct FakeSpell { uint id; Casting casting; }
+
+    auto client = new ClientData;
+    client.addTalentSpell(33_711, 1300, 0);
+    client.addTalentSpell(34_700, 1300, 1);
+    const sting = FakeSpell(1978, Casting(9, 0x4000)), arrow = FakeSpell(3044, Casting(9, 0x800));
+    assert(!rapidKillingFromSting(client, &sting, 33_711), "not a Forever realm's");
+    client.foreverIds[rapidKillingTalent] = 33_711;
+    assert(rapidKillingFromSting(client, &sting, 33_711) && rapidKillingFromSting(client, &sting, 34_700));
+    assert(!rapidKillingFromSting(client, &arrow, 33_711), "another sting's");
+    assert(!rapidKillingFromSting(client, &sting, 12_294), "another talent's");
+}
+
+/// Rapid Killing's buff ("Next Shot ability deals $w1% increased damage"); Rapid Recuperation (its first rank) and
+/// its buff ("Regenerating $w1% of normal while casting spells").
+enum uint rapidKillingBuff = 415_407, rapidRecuperationTalent = 1_223_987, rapidRecuperationBuff = 1_242_512;
+
+/**
+ * Rapid Recuperation (1223987): "Afflicting a target with Serpent Sting allows $s1% of your Mana Regeneration to
+ * continue while casting for $1242512d, increased to $s2% when Rapid Killing is consumed": whether `consumed` (a
+ * buff spent) is Rapid Killing's, with `talent` (a spell of the hunter's auras) a rank of Rapid Recuperation: its
+ * buff then at its second effect's share. (Serpent Sting's is data: worlddb.py's `PROC_ROWS`, `VALUE_PROCS`.)
+ */
+bool rapidRecuperationBoosted(const ClientData client, uint consumed, uint talent)
+{
+    return isForever(client) && consumed == client.foreverSpell(rapidKillingBuff)
+        && isForeverTalent(client, talent, rapidRecuperationTalent);
+}
+
+// Rapid Recuperation: Rapid Killing spent, with the talent; another buff, another talent or realm, not.
+unittest
+{
+    auto client = new ClientData;
+    client.addTalentSpell(34_082, 1301, 0);
+    client.addTalentSpell(34_701, 1301, 1);
+    client.foreverIds[rapidKillingBuff] = 33_712;
+    assert(!rapidRecuperationBoosted(client, 33_712, 34_082), "not a Forever realm's");
+    client.foreverIds[rapidRecuperationTalent] = 34_082;
+    assert(rapidRecuperationBoosted(client, 33_712, 34_082) && rapidRecuperationBoosted(client, 33_712, 34_701));
+    assert(!rapidRecuperationBoosted(client, 12_536, 34_082), "Clearcasting spent");
+    assert(!rapidRecuperationBoosted(client, 33_712, 12_294), "another talent");
+}
+
 enum uint laceratingTalent = 1_310_533, laceratingBleed = 1_310_536;
 
 /**
@@ -1205,6 +1272,61 @@ unittest
     assert(laceratingTick(client, 34_437, 40, 700) == 40);
     assert(laceratingTick(client, 34_437, 40, 0) == 0);
     assert(laceratingTick(client, 12_294, 40, 700) == 0);
+}
+
+/// Summon Hawk's ranks (1293241, its first): the dive, a missile that brings the hawk.
+enum uint[4] summonHawkRanks = [1_293_241, 1_293_525, 1_293_526, 1_293_527];
+/// Our own hawk (`creature_def`, tools/forever/worlddb.py's `HAWK`): Forever's (264850) is a modern creature.
+enum uint hawkCreature = 9100001; // (no separators: no spell id, tools/forever/validate.py)
+
+/**
+ * Summon Hawk (1293241, the hunter's): "Command a hawk to dive-bomb your targeted enemy, dealing
+ * ${$s1+($rap*($s4/100))} Physical damage": the dive's bonus to its first effect's damage, by `spell` (a cast) and its
+ * hunter's ranged attack power `rap`; 0 for another spell. Its fourth effect (`$s4`, 4 at every rank) is lost in a
+ * 1.12 record.
+ */
+int summonHawkPower(const ClientData client, uint spell, int rap)
+{
+    enum percent = 4;
+    if (!isForever(client) || rap <= 0)
+        return 0;
+    foreach (rank; summonHawkRanks)
+        if (spell == client.foreverSpell(rank))
+            return rap * percent / 100;
+    return 0;
+}
+
+/**
+ * What our hawk (`hawkCreature`, "continuing its assault for $1293248d") adds to each blow of `swingMs`: as a hunter's
+ * pet, 22% of its hunter's ranged attack power `rap` as its attack power (`Pet` of 1.12), at 14 a point of damage a
+ * second.
+ */
+float hawkBlows(int rap, uint swingMs) pure nothrow @nogc @safe
+{
+    return rap <= 0 ? 0 : rap * 0.22f / 14 * swingMs / 1000;
+}
+
+/// "Only $s3 hawks can be active at once" (2 at every rank): how many of `around` hawks stay as one more comes.
+size_t hawksKept(size_t around) pure nothrow @nogc @safe
+{
+    enum cap = 2;
+    return around < cap ? around : cap - 1;
+}
+
+// Summon Hawk: 4% of 1000 ranged attack power on the dive, at any rank, on a Forever realm alone; the hawk's blows
+// of 2 sec by 22% of it; a third hawk sends the oldest away.
+unittest
+{
+    auto client = new ClientData;
+    assert(summonHawkPower(client, summonHawkRanks[0], 1000) == 0, "not a Forever realm's");
+    client.foreverIds[summonHawkRanks[0]] = 34_336;
+    client.foreverIds[summonHawkRanks[3]] = 34_341;
+    assert(summonHawkPower(client, 34_336, 1000) == 40 && summonHawkPower(client, 34_341, 1000) == 40);
+    assert(summonHawkPower(client, 2643, 1000) == 0 && summonHawkPower(client, 34_336, 0) == 0);
+    import std.math : isClose;
+
+    assert(hawkBlows(1000, 2000).isClose(220.0f / 7) && hawkBlows(-5, 2000) == 0);
+    assert(hawksKept(0) == 0 && hawksKept(1) == 1 && hawksKept(2) == 1 && hawksKept(3) == 1);
 }
 
 enum uint improvedTrackingTalent = 24_293;

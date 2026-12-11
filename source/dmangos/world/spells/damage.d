@@ -201,9 +201,11 @@ uint spellDamage(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uin
         && (spell.casting.attributesEx3 & 0x20000000) && (spell.casting.attributesEx4 & 0x100);
     if (how.withBonus && !fixedAmount)
     {
-        import dmangos.world.spells.foreverrules : wintersChillPower;
+        import dmangos.world.spells.foreverrules : summonHawkPower, wintersChillPower;
 
         damage += spellDamageBonus(caster, spell, school); // (and a Forever realm's Winter's Chill on Cone of Cold)
+        if (auto p = caster.character) // (a Forever realm's Summon Hawk: its dive by ranged attack power)
+            damage += summonHawkPower(caster.lore.clientData, spell.id, p.state.stats.rangedAttackPower);
         if (const victimAuras = victim.auraSet)
             damage += wintersChillPower(caster.lore.clientData, *spell, victimAuras.list, caster.guid,
                 caster.spellPower(1 << school));

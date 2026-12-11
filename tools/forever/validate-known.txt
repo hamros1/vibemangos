@@ -9,7 +9,7 @@ client 33771 Efflorescence: a modern area at a destination for friends or a clou
 client 33802 Power Word: Barrier: a modern area at a destination for friends or a cloud (Healing Rain, Efflorescence, Power Word: Barrier): no 1.12 target; the spell is to be built
 client 33854 Decoy Totem: Decoy Totem: a totem slot; to be built
 client 34070 Enchanted Flare: a modern area at a destination for friends or a cloud (Healing Rain, Efflorescence, Power Word: Barrier): no 1.12 target; the spell is to be built
-client 34337 Summon Hawk: Summon Hawk: a random spot near the target; to be built with the hawk
+client 34337 Summon Hawk: the client never casts it (the dive's missile brings it); the server's record summons our hawk at the target (53: tools/forever/worlddb.py `hawk`)
 server 71 Defensive Stance: Defensive Stance's modern part: to be built
 server 1139 Cold Eye: melee and ranged attack speed (modern): to be built
 server 1178 Bear Form (Passive): armor percent of a form or Toughness (modern): to be built
@@ -46,7 +46,6 @@ server 33876 Shadowflame: override spell (an ability replaced by another while t
 server 33889 Avoidance: Avoidance (pet area damage taken): to be built
 server 34070 Enchanted Flare: a modern area at a destination for friends or a cloud (Healing Rain, Efflorescence, Power Word: Barrier): no 1.12 target; the spell is to be built
 server 34323 Overpower: Overpower's modern part: to be built
-server 34337 Summon Hawk: Summon Hawk: a random spot near the target; to be built with the hawk
 server 34358 Teleport: Dalaran: teleport to a spot (Shadowstrike, Teleport: Dalaran): to be built
 server 34430 Vanguard: override spell (an ability replaced by another while the talent is up): to be built
 server 34448 Spirit Bond: Spirit Bond: a modern effect beside its regen; harmless (the server ignores it)
@@ -61,7 +60,6 @@ buffs 1300177 Arcane Blast: a variant, as 1300176
 buffs 1326083 Missile Barrage: a variant; the tree's 400588 triggers 400589 (in the patch), the buff the rule grants
 buffs 1314104 Improved Seal of Fury: its mana on a full absorb; not yet built (the paladin's)
 # Forever talents only a server rule makes work, none yet (validate.py --forever): each class's in its turn.
-rule 1293241 Summon Hawk: not yet built (the hunter's: a hawk's dive and its attacks)
 rule 1309969 Power in Light: not yet built (the priest's)
 rule 1328569 Holy Binding: not yet built (the priest's)
 rule 1225139 Improved Mind Flay: not yet built (the priest's)
@@ -92,7 +90,7 @@ effects 1240047 Ice Lance: as 1240044
 effects 1312002 Ice Lance: as 1240044
 effects 1241582 Mutilate: its damage against the poisoned ($m4, 50%): castmath's rule, 2.4.3's (the same blows)
 effects 1241584 Mutilate: as 1241582
-effects 1293241 Summon Hawk: its hawks at once ($s3 is effect 2's); not yet built (the hunter's)
+effects 1293241 Summon Hawk: the dive's share of ranged attack power ($s4, 4%): foreverrules `summonHawkPower`
 effects 1293525 Summon Hawk: as 1293241
 effects 1293526 Summon Hawk: as 1293241
 effects 1293527 Summon Hawk: as 1293241

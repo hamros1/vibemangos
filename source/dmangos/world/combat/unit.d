@@ -945,10 +945,14 @@ private void deathProcs(Creature creature, Map map)
     import dmangos.world.spells.auras : AuraType;
 
     foreach (aura; creature.auras.list.dup)
+    {
+        auto caster = cast(Character) map.find(aura.caster);
+        if (caster is null || caster.state is null || !caster.state.alive)
+            continue;
         if ((aura.spell.casting.procFlags & ProcFlag.kill) && aura.has(AuraType.procTriggerSpell))
-            if (auto caster = cast(Character) map.find(aura.caster))
-                if (caster.state !is null && caster.state.alive)
-                    caster.classRules.deathAuraProc(aura);
+            caster.classRules.deathAuraProc(aura);
+        caster.procs.diedUnder(aura, creature.values.level); // (a Forever realm's Rapid Killing, by Serpent Sting)
+    }
 }
 
 /**

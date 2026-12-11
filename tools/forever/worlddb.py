@@ -198,10 +198,11 @@ def pet_aura_rows(by_id):
 # Forever's talents whose dummy grants a buff of the talent's amount (`VALUE_PROCS`: the first rank, its effect, the
 # buff): on the server the effect is 2.4.3's proc trigger with value (231, `Procs`: the buff's first effect takes the
 # amount). Rapid Killing: a kill (its proc flag, 0x2) gives "Rapid Killing, increasing the damage of your next Shot
-# ability ... by $m2%" (33712: 10, 20; its charge spent by the Shot). Its "or it dies while afflicted by your Serpent
-# Sting" and "non-trivial" are not built. Rapid Recuperation: "Afflicting a target with Serpent Sting allows $s1% of
-# your Mana Regeneration to continue while casting" (34151: 25, 50; Serpent Sting alone: `PROC_ROWS`); its "increased
-# to $s2% when Rapid Killing is consumed" is not built.
+# ability ... by $m2%" (33712: 10, 20; its charge spent by the Shot); "non-trivial" as a kill's proc is (one worth
+# experience), and "or it dies while afflicted by your Serpent Sting" is the server's (foreverrules
+# `rapidKillingFromSting`). Rapid Recuperation: "Afflicting a target with Serpent Sting allows $s1% of your Mana
+# Regeneration to continue while casting" (34151: 25, 50; Serpent Sting alone: `PROC_ROWS`); its "increased to $s2%
+# when Rapid Killing is consumed" is the server's too (`rapidRecuperationBoosted`).
 VALUE_PROCS = {33711: (1, 33712), 34082: (0, 34151)}
 PROC_TRIGGER_WITH_VALUE = 231
 
@@ -229,6 +230,62 @@ def proc_rows():
             "spell_family_mask_1, spell_family_mask_2, proc_flags, proc_ex, ppm_rate, custom_chance, cooldown_ms) "
             "VALUES (%d, 0, %d, %d, %d, %d, 0, %d, 0, 0, 0);" % (spell, family, mask, mask, mask, ex)
             for spell, (ex, family, mask) in sorted(PROC_ROWS.items())]
+
+
+# Summon Hawk (1293241, the hunter's: "Command a hawk to dive-bomb your targeted enemy, dealing ${$s1+($rap*($s4/100))}
+# Physical damage and continuing its assault for $1293248d. Only $s3 hawks can be active at once."). Forever's hawk
+# (creature 264850) is a modern creature; ours is `HAWK`, a carrion bird at the summoner's level (`hawk_rows`). The
+# dive's missile summons it at the enemy as a guardian (42, which joins its owner's fight; Forever's summon, 28, is
+# one that a pet out forbids) for 1293248's 18 s, without the modern dummy (1312639) between. Its $rap share and its
+# cap of two are the server's (foreverrules `summonHawkPower`, `hawksKept`; its blows by it, `hawkBlows`).
+HAWK_MISSILE, HAWK_SUMMON = 1312639, 1293248
+HAWK = 9100001  # our own creatures (Forever's tools'): from 9,100,001, below the game masters' 10,000,000
+HAWK_LOOK = 1194  # Mountain Buzzard's row (a carrion bird, display 410), whose fields the hawk takes but its own
+SUMMON_GUARDIAN, CASTER_TARGET_POSITION = 42, 53
+
+
+def hawk(server, ids):
+    """`server` (a server row) as Summon Hawk's chain has it (see `HAWK`), if it is one of its spells: a rank's
+    missile (whichever effect triggers the modern dummy) triggers the summon instead."""
+    summon, missile = ids.get(HAWK_SUMMON), ids.get(HAWK_MISSILE)
+    if summon is None or missile is None:
+        return server
+    for n in range(3):
+        if server[S.INDEX["EffectTriggerSpell%d" % n]] == missile:
+            server = list(server)
+            server[S.INDEX["EffectTriggerSpell%d" % n]] = summon
+    if server[0] == summon:
+        server = list(server)
+        server[S.INDEX["Effect0"]] = SUMMON_GUARDIAN
+        server[S.INDEX["EffectMiscValue0"]] = HAWK
+        server[S.INDEX["EffectImplicitTargetA0"]] = CASTER_TARGET_POSITION
+    return server
+
+
+def hawk_rows():
+    """Our hawk's `creature_def` row: the carrion bird's, named, of every level (a guardian's is its summoner's,
+    clamped to these), lighter (half a creature's damage and health of its level: two at once), worth nothing."""
+    return ["DROP TEMPORARY TABLE IF EXISTS hawk;",
+            "CREATE TEMPORARY TABLE hawk AS SELECT * FROM creature_def WHERE id = %d;" % HAWK_LOOK,
+            "UPDATE hawk SET id = %d, name = 'Hawk', subname = '', min_level = 1, max_level = 60, "
+            "health_multiplier = 0.5, damage_multiplier = 0.5, experience_multiplier = 0, loot_id = 0, "
+            "skinning_loot_id = 0, pickpocket_loot_id = 0, loot_min_copper = 0, loot_max_copper = 0, "
+            "gossip_menu_id = 0, spell_list = 0, script_name = '', npc_flags = 0;" % HAWK,
+            "DELETE FROM creature_def WHERE id = %d;" % HAWK,
+            "INSERT INTO creature_def SELECT * FROM hawk;",
+            "DROP TEMPORARY TABLE hawk;"]
+
+
+def forever_ids(patched_dir):
+    """The patch's Forever ids (its forever-ids.csv, beside its patch/DBFilesClient): Forever's -> the client's."""
+    ids = {}
+    path = os.path.join(patched_dir, "..", "..", "forever-ids.csv")
+    if os.path.exists(path):
+        for line in open(path):
+            fields = line.strip().split(",")
+            if len(fields) == 2 and fields[0].isdigit():
+                ids[int(fields[0])] = int(fields[1])
+    return ids
 
 
 def clone_of(by_id, source, fields):
@@ -285,6 +342,7 @@ def server_records(base_dir, patched_dir):
     numbered = set(buffs) | set(TRIGGER_CLONES) | {s for f in (*PER_POINT_FROM_DUMMY, *AMOUNT_FROM_DUMMY)
                                                    for s in ranks_of.get(f, ())}
     counts = {"areas": 0, "kept": 0}
+    ids = forever_ids(patched_dir)
     out = []
     for record in patched.records:
         before = old.get(record[0])
@@ -296,7 +354,7 @@ def server_records(base_dir, patched_dir):
             record, counts["kept"] = server, counts["kept"] + 1
         if record[0] in numbered:
             record = forever_numbers(list(record), by_id[record[0]], by_id, ranks_of, buffs)
-        out.append((before, value_procs(record, ranks_of)))
+        out.append((before, hawk(value_procs(record, ranks_of), ids)))
     return base, patched, by_id, out, counts
 
 
@@ -321,7 +379,7 @@ def main():
             print("UPDATE spell_override SET %s WHERE id = %d;" % (", ".join("`%s` = %s" % (c["name"], value(
                 record, patched, c)) for c in changes), record[0]))
             updates += 1
-    print("\n".join(pet_aura_rows(by_id) + proc_rows()))
+    print("\n".join(pet_aura_rows(by_id) + proc_rows() + hawk_rows()))
     sys.stderr.write("%d spells changed, %d added; %d ground areas as 1.12's, %d with 1.12's effect for a dummy\n"
                      % (updates, inserts, counts["areas"], counts["kept"]))
 

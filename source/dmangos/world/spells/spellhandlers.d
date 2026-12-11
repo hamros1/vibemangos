@@ -3189,7 +3189,7 @@ package(dmangos.world):
             if (u.aura.charges > 1)
                 --u.aura.charges;
             else
-                me.auras.removeAura(u.aura);
+                me.auras.removeSpent(u.aura); // (it goes; a Forever realm's Rapid Recuperation)
         }
     }
 

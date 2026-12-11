@@ -446,6 +446,14 @@ struct UpdateValues
         return get!UNIT_FIELD_TARGET;
     }
 
+    /// `more` on each of the unit's main hand blows (`UNIT_FIELD_MINDAMAGE`, `_MAXDAMAGE`), by its swing's time.
+    void addMainHandBlows(float delegate(uint swingMs) more)
+    {
+        const add = more(get!UNIT_FIELD_BASEATTACKTIME(0));
+        set!UNIT_FIELD_MINDAMAGE(get!UNIT_FIELD_MINDAMAGE + add);
+        set!UNIT_FIELD_MAXDAMAGE(get!UNIT_FIELD_MAXDAMAGE + add);
+    }
+
     /// The unit's pet out (`UNIT_FIELD_SUMMON`: its own pet, a warlock's demon); 0 if none.
     @property ulong summonGuid() const
     {

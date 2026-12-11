@@ -107,6 +107,7 @@ final class Guardians
     import dmangos.world.creatures.guardians : guardianFollowAngle, guardianFollowDistance, guardianLevel, guardianMiscFlags,
         resummonsGuardians;
     import dmangos.world.creatures.motion : FollowMovement;
+    import dmangos.world.spells.foreverrules : hawkCreature;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.spells.casting : duration, radius, SpellTargets, TargetFlags;
     import dmangos.world.spells : SpellInfo;
@@ -167,9 +168,54 @@ final class Guardians
         const ms = me.spells.modDuration(spell, duration(*spell, env.clientData, me.state.level));
         const count = summonOne ? 1 : value > 0 ? value : 1;
         const spread = radius(*spell, i, env.clientData);
+        const hawk = entry == hawkCreature; // (a Forever realm's Summon Hawk: tools/forever/worlddb.py)
+        SpellTargets at = targets; // (a hawk dives at its enemy: 53, the caster's target's spot)
+        if (hawk)
+        {
+            sendHawksAway();
+            if (auto enemy = me.map.unit(targets.unit))
+            {
+                at.dest = [enemy.position.x, enemy.position.y, enemy.position.z];
+                at.mask |= TargetFlags.destLocation;
+            }
+        }
         foreach (n; 0 .. count)
-            makeGuardian(spell, entry, guardianSpot(targets, n, spread), level, ms);
+            if (auto g = makeGuardian(spell, entry, guardianSpot(at, n, spread), level, ms))
+                if (hawk)
+                    hawkDives(g, targets.unit);
         me.pets.checkpointSummons(Yes.immediate);
+    }
+
+    /// A hawk comes: of its hunter's hawks, the oldest go so that two are out with it (`hawksKept`).
+    private void sendHawksAway()
+    {
+        import dmangos.world.spells.foreverrules : hawksKept;
+
+        ulong[] hawks;
+        foreach (g; ownGuardians())
+            if (g.template_.entry == hawkCreature)
+                hawks ~= g.guid;
+        foreach (guid; hawks[0 .. $ - hawksKept(hawks.length)])
+            unsummonGuardian(guid);
+    }
+
+    /**
+     * Our hawk `g` (Summon Hawk's: "continuing its assault"): its blows by its hunter's ranged attack power
+     * (`hawkBlows`), and it fights the dive's `enemy` at once.
+     */
+    private void hawkDives(Creature g, ulong enemy)
+    {
+        import dmangos.world.spells.foreverrules : hawkBlows;
+
+        const rap = me.state.stats.rangedAttackPower;
+        g.values.addMainHandBlows((uint swingMs) => hawkBlows(rap, swingMs));
+        me.map.flushObjectChanges(g);
+        if (enemy && g.ai !is null)
+        {
+            auto foe = g.ai.combatTarget(enemy);
+            if (foe.alive)
+                g.ai.attackedBy(foe);
+        }
     }
 
     /// Where guardian `n` stands: the first at the destination, the others around it within `spread`; without one,
@@ -213,12 +259,12 @@ final class Guardians
     }
 
     /// One guardian of `entry` at `at`, for `ms` (0: until it dies).
-    private bool makeGuardian(const(SpellInfo)* spell, uint entry, Position at, uint level, int ms)
+    private Creature makeGuardian(const(SpellInfo)* spell, uint entry, Position at, uint level, int ms)
     {
         auto g = summonCreature(me.map, entry, at, ms > 0 ? TempSpawnType.timedOrCorpse : TempSpawnType.corpse,
             ms > 0 ? ms : 0, me.state.guid);
         if (g is null)
-            return false;
+            return null;
         if (level != g.values.level)
             setCreatureLevel(g, level);
         ref v = g.values;
@@ -239,7 +285,7 @@ final class Guardians
         me.map.flushObjectChanges(g);
         guardians_ ~= g.guid;
         Dueling.duelToCreatures(me); // its owner's duel, if one is on
-        return true;
+        return g;
     }
 
     /// The guardian `guid` goes.

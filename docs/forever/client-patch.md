@@ -120,6 +120,13 @@ A Forever realm is a 1.12 realm with its own world database and its own data dir
   Not built:
   - Consecration's "the first `$s3` enemies who enter take more" (its tick spell's second damage)
   - Flamestrike's "one per mage at a time"
+- **Our own creatures.** A spell that summons a modern creature summons one of ours, numbered from 9,100,001 (below
+  the game masters' 10,000,000). Summon Hawk's hawk (Forever's 264850) is ours: a carrion bird (Mountain Buzzard's
+  row, display 410) at its hunter's level, with half a creature's health and damage. The dive's missile summons it
+  at the enemy as a guardian (effect 42) for 18 sec. It fights the dive's enemy at once, and its blows add 22% of
+  the hunter's ranged attack power, as a hunter's pet's do. The dive adds 4% of it (`$s4`, an effect past the third).
+  Two hawks are out at most; a third sends the oldest away (`hawk` and `hawk_rows` in `worlddb.py`, the rules in
+  `foreverrules.d`).
 - **Dummies for 1.12's effects.** Blizzard's modern server runs many spells in code, so Forever's data has a
   dummy (effect 3, or aura 4) where 1.12 has a real effect. Examples:
   - a proc: Flurry, Enrage, Improved Shadow Bolt, Reckoning, Redoubt

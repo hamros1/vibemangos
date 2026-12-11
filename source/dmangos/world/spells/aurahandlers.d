@@ -651,6 +651,12 @@ package(dmangos.world):
         return diminishing.apply(drCategory(*spell), ms, env.now(), level, pvpCapOf(*spell));
     }
 
+    /// A modifier's last charge spent (`Spells.spendChargedMods`): it ends, and what follows (`Procs.chargedModSpent`).
+    package(dmangos.world) void removeSpent(Aura aura)
+    {
+        me.procs.chargedModSpent(aura);
+    }
+
     /// The aura ends (`expired`: its time ran out): its slot empties, its effects end.
     package(dmangos.world) void removeAura(Aura aura, bool expired = false)
     {
