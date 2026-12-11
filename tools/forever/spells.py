@@ -47,6 +47,12 @@ FLOATS = {"Speed"} | {"%s%d" % (n, i) for n in ("EffectRealPointsPerLevel", "Eff
                                                  "EffectPointsPerComboPoint", "DmgMultiplier", "EffectDicePerLevel")
                       for i in range(3)}
 STRINGS = ("Name", "Rank", "Description", "Tooltip")  # 8 locales and a flags field each; enUS first
+# Modern ids for 1.12's own effects and auras, from the two builds' data: where Forever has one of these on a spell's
+# effect, Classic Era had the 1.12 id there, with the same misc value (an armor buff's aura 22 with misc 1, armor,
+# is 674 with misc 1 in 253 effects; melee haste 138 is 319 in 321; a temporary enchant 54 is 360, the enchant
+# kept). The meanings are read from that data, not from a modern client's names.
+MODERN_EFFECTS = {360: 54}
+MODERN_AURAS = {674: 22, 319: 138}
 
 
 def number(text):
@@ -271,7 +277,8 @@ def convert(spell, tables, base, strings, icons=None):
             spread = round(abs(middle) * float(x.get("Variance") or 0))
             low = middle - spread // 2
             die, points = spread + 1, (low - 1) & 0xFFFFFFFF
-        put("Effect%d" % n, number(x["Effect"]))
+        effect, aura = number(x["Effect"]), number(x["EffectAura"])
+        put("Effect%d" % n, MODERN_EFFECTS.get(effect, effect))
         put("EffectDieSides%d" % n, die)
         put("EffectBaseDice%d" % n, 1 if die else 0)
         put("EffectBasePoints%d" % n, points)  # (already a word)
@@ -280,7 +287,7 @@ def convert(spell, tables, base, strings, icons=None):
         put("EffectImplicitTargetA%d" % n, number(x["ImplicitTarget_0"]))
         put("EffectImplicitTargetB%d" % n, number(x["ImplicitTarget_1"]))
         put("EffectRadiusIndex%d" % n, number(x["EffectRadiusIndex_0"]))
-        put("EffectApplyAuraName%d" % n, number(x["EffectAura"]))
+        put("EffectApplyAuraName%d" % n, MODERN_AURAS.get(aura, aura))
         put("EffectAmplitude%d" % n, number(x["EffectAuraPeriod"]))
         put("EffectMultipleValue%d" % n, word_of_float(x["EffectAmplitude"]))
         put("EffectChainTarget%d" % n, number(x["EffectChainTargets"]))

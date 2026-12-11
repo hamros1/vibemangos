@@ -4,8 +4,8 @@
 - A spell 1.12 has: its own record, with every field Forever changed against Classic Era (both modern builds, so the
   modern engine's own ways of saying a thing cancel out) set to Forever's (`spells.convert` of each). A table Forever
   has no row of for the spell changes nothing (the exports leave some out). Changed texts replace the English ones.
-- A spell 1.12 lacks: converted whole, when it is a class's (a class family), a talent's, or one such a spell triggers
-  or quotes in its text (`$12345s1`), and so on.
+- A spell 1.12 lacks: converted whole, when it is a class's (in a class skill line), a talent's, or one such a spell
+  triggers or quotes in its text (`$12345s1`), and so on.
 - A talent of several ranks: Forever has one spell whose ranks stack; 1.12 wants a spell per rank. Rank 1 is that
   spell; rank k is it with every effect's value k times (Classic Era's rank spell's id where the talent was Era's with
   those ranks, a new id above Forever's otherwise).
@@ -18,7 +18,8 @@
 
 writes the patch's files under OUT_DIR/patch (DBFilesClient/{Spell,Talent,SpellIcon}.dbc; `--textures` is where
 `clientpatch --extract` put the icons, OUT_DIR/patch as well), OUT_DIR/spell-ids.csv (each rank spell made: talent,
-rank, spell) and OUT_DIR/textures-wanted.txt (the icons it lacked). `tools/clientpatch.d` packs OUT_DIR/patch.
+rank, spell), OUT_DIR/textures-wanted.txt (the icons it lacked) and OUT_DIR/unknown-mechanics.md (the effects and
+auras the server has no meaning for yet). `tools/clientpatch.d` packs OUT_DIR/patch.
 """
 
 import csv
@@ -110,6 +111,34 @@ def scaled(record, ranks):
     return r
 
 
+def unknown_mechanics(spell_dbc, base_ids, out):
+    """The effect and aura ids of the patch's changed and new spells that the server has no meaning for
+    (`dmangos.world.spells.ids`), with up to three spells each: a markdown table, step 3's list."""
+    from collections import Counter, defaultdict
+
+    ids = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "source", "dmangos", "world",
+                            "spells", "ids.d")).read()
+    effects, auras = ids[ids.index("enum SpellEffect"):ids.index("enum AuraType")], ids[ids.index("enum AuraType"):]
+    known = {"effect": {int(x) for x in re.findall(r"= (\d+),", effects)},
+             "aura": {int(x) for x in re.findall(r"= (\d+),", auras[:auras.index("\n}")])}}
+    uses, examples = Counter(), defaultdict(list)
+    for record in spell_dbc.records:
+        if base_ids.get(record[0]) == record:
+            continue
+        for n in range(3):
+            for kind, field in (("effect", "Effect%d"), ("aura", "EffectApplyAuraName%d")):
+                value = record[S.INDEX[field % n]]
+                if value and value not in known[kind]:
+                    uses[(kind, value)] += 1
+                    if len(examples[(kind, value)]) < 3:
+                        examples[(kind, value)].append("%s (%d)" % (spell_dbc.text(record[S.INDEX["Name0"]]),
+                                                                    record[0]))
+    with open(out, "w") as f:
+        f.write("| id | uses | spells |\n|---|---|---|\n")
+        for (kind, value), count in uses.most_common():
+            f.write("| %s %d | %d | %s |\n" % (kind, value, count, ", ".join(examples[(kind, value)])))
+
+
 def main():
     if len(sys.argv) not in (5, 7) or (len(sys.argv) == 7 and sys.argv[5] != "--textures"):
         raise SystemExit(__doc__)
@@ -119,6 +148,7 @@ def main():
     spell_dbc = S.Dbc(os.path.join(dbc_dir, "Spell.dbc"))
     icons = S.Icons(dbc_dir, textures)
     by_id = {r[0]: r for r in spell_dbc.records}
+    originals = {r[0]: list(r) for r in spell_dbc.records}
 
     # Spells 1.12 has.
     texts = 0
@@ -152,9 +182,12 @@ def main():
     for talents in tabs.values():
         for talent in talents:
             wanted.add(talent.spell)
-    for spell in forever.misc:
-        if spell not in by_id and forever.class_options.get(spell, {}).get("SpellClassSet", "0") not in ("0", ""):
-            wanted.add(spell)
+    # A class's spells are those of its skill lines (SkillLine category 7); Forever's data also carries Season of
+    # Discovery's runes and soul engravings, which none teaches.
+    class_lines = {row["ID"] for row in T.rows(forever_dir, "SkillLine") if row["CategoryID"] == "7"}
+    for row in T.rows(forever_dir, "SkillLineAbility"):
+        if row["SkillLine"] in class_lines and int(row["Spell"]) not in by_id and int(row["Spell"]) in forever.misc:
+            wanted.add(int(row["Spell"]))
     queue = list(wanted)
     while queue:
         spell = queue.pop()
@@ -209,6 +242,7 @@ def main():
     for name, dbc in (("Spell", spell_dbc), ("Talent", talent_dbc), ("SpellIcon", icons.dbc)):
         with open(os.path.join(directory, name + ".dbc"), "wb") as f:
             f.write(dbc.bytes())
+    unknown_mechanics(spell_dbc, originals, os.path.join(out, "unknown-mechanics.md"))
     with open(os.path.join(out, "textures-wanted.txt"), "w") as f:
         f.writelines(path + ".blp\n" for path in sorted(icons.wanted))
     with open(os.path.join(out, "spell-ids.csv"), "w", newline="") as f:
