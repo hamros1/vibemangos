@@ -131,11 +131,15 @@ own ids (`ClientData.foreverSpell` maps them).
   on a talent reset (`Spellbook.restoreReplaced`). The character's saved spells keep 1.12's Charge.
 - **Furious Precision** (1323963, Fury): its hit (`MOD_HIT_CHANCE`, both hands in 1.12) counts for the off hand
   alone (`Fighter.offHandHitBonus`).
+- **Dual Wield Specialization** (23584, Fury): its second effect's dummy (10% to 50%) is that much more rage from
+  each off hand swing, dodged and parried ones too.
+- **Improved Berserker Rage** (20500, Fury): its rage is 1.12's proc (kept); its second effect's dummy is the chance
+  (50%, 100%) that Berserker Rage removes every aura that slows or roots the warrior.
 
 The warrior's rules not yet built:
 - Improved Whirlwind's damage to the closest enemy; Gore Drinker's healing blows after its listed abilities;
-  Improved Berserker Rage's snare removal; Blood Craze's trigger on a blow of more than $m2% of health; Dual Wield
-  Specialization's off-hand rage; Anger Management's and Lingering Rage's rage decay out of combat.
+  Blood Craze's trigger on a blow of more than $m2% of health; Anger
+  Management's and Lingering Rage's rage decay out of combat.
 
 ## How each part is converted
 

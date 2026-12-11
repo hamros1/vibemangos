@@ -16,6 +16,7 @@ import dmangos.clientversion : isTbc;
 import dmangos.protocol.chat : ServerEmote;
 import dmangos.protocol.combat : cancelCombat;
 import dmangos.world.combat.unit : intercepted, playerDeathAuras;
+import dmangos.world.spells.foreverrules : offHandRage;
 import dmangos.world.spells.modifiers : SpellModOp;
 
 
@@ -387,14 +388,17 @@ package(dmangos.world):
      * (Kalgan's blue post, as the Classic Era simulators WarriorSim and ClassicSim have it; docs/FORMULAS.md
      * "Rage"). One dodged or parried earns rage too (patch 1.3.0: "Fixed a bug where rage was not being generated
      * when normal melee attacks were parried, dodged, and blocked"): three quarters of an average hit's, as
-     * WarriorSim has it for a dodge (no Blizzard number found).
+     * WarriorSim has it for a dodge (no Blizzard number found). A Forever realm's Dual Wield Specialization: an off
+     * hand's more.
      */
     private uint swingRage(const MeleeDamage d, AttackType type)
     {
+        const offHand = type == AttackType.offHand && env.settings.forever
+            ? 1 + offHandRage(me.state.auras.list, env.clientData) / 100.0f : 1.0f;
         if (d.outcome == MeleeHitOutcome.dodge || d.outcome == MeleeHitOutcome.parry)
         {
             const average = (me.state.stats.damage[type].min + me.state.stats.damage[type].max) / 2;
-            return rageReward(me.state.level, cast(uint) average, dealt: true) * 3 / 4;
+            return cast(uint)(rageReward(me.state.level, cast(uint) average, dealt: true) * 3 / 4 * offHand);
         }
         static if (isTbc)
         {
@@ -405,7 +409,7 @@ package(dmangos.world):
                 type == AttackType.offHand, d.outcome == MeleeHitOutcome.crit)) * more);
         }
         else
-            return rageReward(me.state.level, d.damage, dealt: true);
+            return cast(uint)(rageReward(me.state.level, d.damage, dealt: true) * offHand);
     }
 
     /// A melee swing at a player.

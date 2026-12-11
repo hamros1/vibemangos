@@ -465,9 +465,17 @@ final class Procs
             casts ~= c;
             return true;
         case AuraType.dummy:
-            if (env.settings.forever) // a Forever talent's rule (`foreverrules`): Weaponmaster's sword
-            {
-                import dmangos.world.spells.foreverrules : foreverProc;
+            if (env.settings.forever) // a Forever talent's rule (`foreverrules`): Weaponmaster's sword, Improved
+            {                         // Berserker Rage's freedom
+                import dmangos.world.spells.foreverrules : foreverProc, freedByBerserkerRage;
+                if (hit.spell !is null && freedByBerserkerRage(env.clientData, aura.spell.id, i, aura.amount[i],
+                    hit.spell.id, uniform01 * 100))
+                {
+                    foreach (slowed; me.state.auras.list.dup)
+                        if (slowed.has(AuraType.modDecreaseSpeed) || slowed.has(AuraType.modRoot))
+                            me.auras.removeAura(slowed);
+                    return true;
+                }
                 if (const extra = foreverProc(env.clientData, aura.spell.id, i, aura.amount[i], handWeapon(hit),
                     uniform01 * 100))
                 {
