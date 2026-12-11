@@ -288,6 +288,52 @@ def renumber(spell_dbc, talent_records, masks, rank_rows, first_free, later=froz
     return remap
 
 
+# Forever's spells new to 1.12 have no 1.12 SpellVisual (its are SpellXSpellVisual's, a modern table): each gets a
+# 1.12 spell's that looks like it, by that spell's name (its class's, if it has one). A new rank of a 1.12 spell
+# (Slam, Conflagrate, Holy Shock) takes its own name's.
+VISUAL_STAND_INS = {
+    "Lacerate": "Rake", "Primal Bite": "Ferocious Bite", "Revive": "Rebirth", "Shifting Power": "Moonfire",
+    "Wild Growth": "Rejuvenation", "Sniper Shot": "Aimed Shot", "Strider Kick": "Wing Clip", "Summon Hawk": "Call Pet",
+    "Arcane Blast": "Arcane Missiles", "Arcane Wrath": "Arcane Missiles", "Frostfire Bolt": "Fireball",
+    "Ice Lance": "Frostbolt", "Light's Vigil": "Holy Light", "Oath of Light": "Seal of Light",
+    "Seal of Fury": "Seal of Command", "Swift Judgement": "Judgement", "Templar's Bulwark": "Divine Protection",
+    "Chastise": "Smite", "Contingency Plan": "Power Word: Shield", "Dark Sacrifice": "Devouring Plague",
+    "Divine Grace": "Renew", "Penance": "Holy Fire", "Prayer of Mending": "Renew", "Death Mark": "Expose Armor",
+    "Mutilate": "Backstab", "Shank": "Sinister Strike", "Call of the Ancestors": "Stoneskin Totem",
+    "Call of the Elements": "Stoneskin Totem", "Call of the Spirits": "Stoneskin Totem", "Fire Nova": "Fire Nova Totem",
+    "Rage of the Farseer": "Elemental Mastery", "Riptide": "Healing Wave", "Totemic Call": "Purge",
+    "Water Shield": "Lightning Shield", "Bane of Havoc": "Curse of Agony", "Incinerate": "Searing Pain",
+    "Wrack": "Drain Life", "Reckless Swings": "Recklessness", "Spearing Strike": "Mortal Strike",
+    "Victory Rush": "Overpower",
+}
+
+
+def stand_in_visuals(spell_dbc, dbc_dir):
+    """Gives each spell 1.12 lacks that has no SpellVisual its stand-in's (`VISUAL_STAND_INS`), or the visual of
+    1.12's spell of its own name. Returns how many it gave one, and the names it found none for."""
+    base = S.Dbc(os.path.join(dbc_dir, "Spell.dbc"))
+    ids = {r[0] for r in base.records}
+    family, visual, name = S.INDEX["SpellFamilyName"], S.INDEX["SpellVisual"], S.INDEX["Name0"]
+    by_name = {}
+    for r in sorted(base.records, key=lambda r: r[0]):  # (the last rank's)
+        if r[visual]:
+            by_name[(base.text(r[name]), r[family])] = r[visual]
+            by_name.setdefault((base.text(r[name]), None), r[visual])
+    given, missing = 0, set()
+    for r in spell_dbc.records:
+        if r[0] in ids or r[visual]:
+            continue
+        own = spell_dbc.text(r[name])
+        want = VISUAL_STAND_INS.get(own, own)
+        found = by_name.get((want, r[family])) or by_name.get((want, None))
+        if found:
+            r[visual] = found
+            given += 1
+        elif own in VISUAL_STAND_INS:
+            missing.add(own)
+    return given, sorted(missing)
+
+
 # The flag fields whose bits a modern client gave meanings 1.12's has not.
 FLAG_FIELDS = ["Attributes%d" % n for n in range(5)] + ["InterruptFlags", "AuraInterruptFlags",
                                                         "ChannelInterruptFlags"]
@@ -359,7 +405,8 @@ def main():
         if any(f in ("SpellIconID", "ActiveIconID") for f in names):
             theirs = S.convert(spell, forever, record, None, icons)
         for field in names:
-            record[S.INDEX[field]] = theirs[S.INDEX[field]]
+            if not (field.startswith("EffectRadiusIndex") and theirs[S.INDEX[field]] == 0):  # (`spells.convert`)
+                record[S.INDEX[field]] = theirs[S.INDEX[field]]
         changed += bool(names)
         for field, table, column in (("Name0", "name", "Name_lang"), ("Rank0", "text", "NameSubtext_lang"),
                                      ("Description0", "text", "Description_lang"),
@@ -487,6 +534,8 @@ def main():
     os.makedirs(directory, exist_ok=True)
     spell_dbc.records.sort(key=lambda r: r[0])
     flags_cleared = known_flags(spell_dbc, dbc_dir)
+    visuals, no_visual = stand_in_visuals(spell_dbc, dbc_dir)
+    problems += ["%s: no stand-in visual" % n for n in no_visual]
     for name, dbc in [("Spell", spell_dbc), ("Talent", talent_dbc), ("SpellIcon", icons.dbc),
                       ("SkillLineAbility", abilities)] \
             + list(index_tables(spell_dbc, forever_dir, dbc_dir).items()):
@@ -500,9 +549,9 @@ def main():
         writer.writerow(["talent", "rank", "spell"])
         writer.writerows(rank_rows)
     print("spells: %d of 1.12's changed, %d texts, %d added, %d rank spells, %d renumbered; talents: %d; icons: %d "
-          "(%d lacked); flags 1.12 lacks cleared on %d" % (changed, texts, added, len(rank_rows), len(remap),
+          "(%d lacked); flags 1.12 lacks cleared on %d; %d visuals given" % (changed, texts, added, len(rank_rows), len(remap),
                                                            len(talent_records), len(icons.dbc.records),
-                                                           len(icons.wanted), flags_cleared))
+                                                           len(icons.wanted), flags_cleared, visuals))
     for problem in problems:
         print("problem:", problem)
 

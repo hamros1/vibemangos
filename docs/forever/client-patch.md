@@ -46,6 +46,11 @@ The patch keeps only the flag bits 1.12's spells use (`known_flags`: Attributes 
 flags). Forever's others are its modern client's meanings: AttributesEx2's 0x100, on 325 of its spells, made the 1.12
 client grey Ice Lance and Fingers of Frost out in the spellbook and refuse to cast them ("Spell not ready yet").
 
+A modern effect has a radius for each of its two targets; the patch takes the set one (Frost Nova's root and Arcane
+Explosion keep their area: 463 effects had none), and where Forever has none, 1.12's stays (traps and portals: their
+distance in front of the caster). The spells 1.12 lacks get a 1.12 spell's visual (`VISUAL_STAND_INS`: Ice Lance
+Frostbolt's), as Forever's are a modern table's.
+
 The 2026-12-11 build is in `~/dmangos-server/data-forever/client-patch/`. Its counts:
 
 - 6789 of 1.12's spells changed, and 2716 texts.

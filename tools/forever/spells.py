@@ -308,7 +308,11 @@ def convert(spell, tables, base, strings, icons=None):
             targets = (TARGET_ENEMY, targets[1])
         put("EffectImplicitTargetA%d" % n, targets[0])
         put("EffectImplicitTargetB%d" % n, targets[1])
-        put("EffectRadiusIndex%d" % n, number(x["EffectRadiusIndex_0"]))
+        # A modern effect has a radius for each of its targets; 1.12's one is the area's, which is the second target's
+        # where the first is the caster (Arcane Explosion's and Frost Nova's 22 and 15: radius 0, then 13). Where it has
+        # none, 1.12's stays: a trap's or a portal's distance in front of the caster (47), which modern ones lack.
+        put("EffectRadiusIndex%d" % n, number(x["EffectRadiusIndex_0"]) or number(x["EffectRadiusIndex_1"])
+            or r[INDEX["EffectRadiusIndex%d" % n]])
         put("EffectApplyAuraName%d" % n, MODERN_AURAS.get(aura, aura))
         put("EffectAmplitude%d" % n, number(x["EffectAuraPeriod"]))
         put("EffectMultipleValue%d" % n, word_of_float(x["EffectAmplitude"]))
