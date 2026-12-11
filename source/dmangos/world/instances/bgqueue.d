@@ -197,6 +197,9 @@ final class BattlegroundQueue
     bool testing;
     /// 2.4.3's arena testing (`.arena testing`): every arena match is one against one, rated teams of any rating.
     bool arenaTesting;
+    /// Same-faction battlegrounds (`classic_changes.same_faction_battleground_seconds`): after this long, waiting
+    /// groups fill the other faction's short side (`sameFactionSides`); zero: never.
+    Duration sameFactionAfter;
 
     /// Where a player is with one of its queue slots.
     enum Stage : ubyte { queued, invited, inside }
@@ -1011,6 +1014,12 @@ final class BattlegroundQueue
                 pruneLostNode(cast(uint)(key >> 16), cast(ushort) key);
                 lostNodes.remove(key);
             }
+        // Same-faction battlegrounds: a wait that ran long matches without a new join.
+        if (sameFactionAfter > Duration.zero)
+            foreach (type, ref byBracket; waiting)
+                foreach (bracket, ref byTeam; byBracket)
+                    if (byTeam[0].length || byTeam[1].length)
+                        update(cast(BattlegroundType) type, cast(ubyte) bracket);
     }
 
 private:
@@ -1229,6 +1238,8 @@ private:
         }
         // A new copy: both teams' first groups, up to enough of each.
         const least = testing ? 1 : t.minPerTeam;
+        if (sameFactionAfter > Duration.zero && type != BattlegroundType.alteracValley)
+            sameFactionSides(*lists, least);
         Waiting[][2] pools;
         uint[2] counts;
         foreach (team; 0 .. 2)
@@ -1378,6 +1389,55 @@ private:
     }
 
     /// An arena group put on `side` (0 gold, 1 green): its list in the queue is its side's from now on.
+    /**
+     * Same-faction battlegrounds (`dmangos.world.instances.samefaction`): when a side's first group has waited
+     * `sameFactionAfter` and that side has enough for both teams while the other has too few for one, its later
+     * groups (that want no particular copy) move over until the other side has enough. The first groups stay home.
+     */
+    void sameFactionSides(ref Waiting[][2] lists, uint least)
+    {
+        static uint free(const Waiting[] list)
+        {
+            uint n;
+            foreach (g; list)
+                if (!g.invitedTo && !g.desired)
+                    n += cast(uint) g.players.length;
+            return n;
+        }
+
+        const now = clock();
+        foreach (ubyte team; 0 .. 2)
+        {
+            const ubyte other = cast(ubyte) (1 - team);
+            uint theirs = free(lists[other]);
+            if (theirs >= least || free(lists[team]) < least + (least - theirs))
+                continue;
+            Waiting[] moving;
+            uint kept;
+            foreach (g; lists[team])
+            {
+                if (g.invitedTo || g.desired)
+                    continue;
+                if (kept < least)
+                {
+                    if (kept == 0 && now - g.joined < sameFactionAfter)
+                        break; // the first has not waited long enough
+                    kept += cast(uint) g.players.length;
+                    continue;
+                }
+                moving ~= g;
+                theirs += cast(uint) g.players.length;
+                if (theirs >= least)
+                    break;
+            }
+            if (theirs < least)
+                continue;
+            foreach (g; moving)
+                moveToSide(g, other);
+            return;
+        }
+    }
+
     void moveToSide(Waiting g, ubyte side)
     {
         import std.algorithm.mutation : remove;
@@ -1580,6 +1640,8 @@ struct BattlegroundQueueHost
         this.queue = queue;
         this.context = context;
         this.clockOwner = clockOwner;
+        if (context !is null)
+            queue.sameFactionAfter = context.config.classicChanges.sameFactionBattlegroundSeconds.seconds;
         if (!clockOwner)
             return;
         if (context !is null && context.config.cluster.enabled)
@@ -1795,6 +1857,37 @@ version (unittest)
         q.newInstanceId = (out uint id) { id = next++; return true; };
         q.deliver = (ulong guid, ushort, Opcode op, const(ubyte)[] b) { sent ~= Sent(guid, op, b.dup); };
         return q;
+    }
+}
+
+// Same-faction battlegrounds: four Horde players alone in Warsong Gulch's queue wait; once the first has waited the
+// realm's seconds, the last two fill the Alliance's side and a copy is made; without the rule they wait on.
+unittest
+{
+    import core.time : seconds;
+
+    foreach (rule; [false, true])
+    {
+        auto now = MonoTime.currTime;
+        Sent[] sent;
+        auto q = testQueue(now, sent);
+        if (rule)
+            q.sameFactionAfter = 120.seconds;
+        foreach (ulong guid; 1 .. 5)
+            q.join(guid, 1, 1, 15, BattlegroundType.warsongGulch, 0);
+        assert(q.copies.length == 0, "no Alliance: no copy");
+        now += 60.seconds;
+        q.tick();
+        assert(q.copies.length == 0, "not long enough");
+        now += 61.seconds;
+        q.tick();
+        assert(q.copies.length == (rule ? 1 : 0), "after two minutes, with the rule");
+        if (rule)
+        {
+            assert(q.ticketsOf(1)[0].group.team == 1 && q.ticketsOf(2)[0].group.team == 1, "the first stay Horde");
+            assert(q.ticketsOf(3)[0].group.team == 0 && q.ticketsOf(4)[0].group.team == 0, "the last fill the Alliance's side");
+            assert(q.ticketsOf(4)[0].stage == BattlegroundQueue.Stage.invited);
+        }
     }
 }
 

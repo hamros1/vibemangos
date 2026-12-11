@@ -340,11 +340,20 @@ final class PvP
     package(dmangos.world) void pvpAreaChanged(uint area)
     {
         const entry = env.clientData.areas.lookup(area);
-        const arena = entry !is null && (entry.flags & areaFlagArena) && !me.state.gmTagOn;
+        const arena = ((entry !is null && (entry.flags & areaFlagArena)) || inMixedBattleground()) && !me.state.gmTagOn;
         if (arena)
             setPlayerFlag(PlayerFlagsPvP.freeForAll, on: true);
         else if (isFreeForAll && !isFreeForAllRealm(env.settings.gameType))
             setPlayerFlag(PlayerFlagsPvP.freeForAll, on: false);
+    }
+
+    /// Whether the player is in a battleground whose sides are mixed (`dmangos.world.instances.samefaction`).
+    private bool inMixedBattleground()
+    {
+        import dmangos.world.instances.samefaction : mixedSides;
+
+        auto copy = me.battlefield.current();
+        return copy !is null && mixedSides(copy, env.clientData);
     }
 
     /// A teleport or a flight ended: the next zone check decides whether the player is honorless.

@@ -6,6 +6,7 @@
 module dmangos.world.instances.battlefield;
 
 import dmangos.world.instances.battleground;
+import dmangos.world.instances.samefaction : sidesChanged;
 import std.typecons : Flag, No, Yes;
 
 
@@ -309,6 +310,7 @@ final class Battlefield
                 context.settleWrites(); // recovery must be able to find the character on this map
             }
             copy.arrived(me.state, sideOf(battleground_.team)); // its world states went with the map's packets
+            sidesChanged(copy, env.clientData);
             me.pvp.updatePvP(Yes.state);
             me.flushPlayerChanges();
             joinTeamRaid(copy);
@@ -391,6 +393,7 @@ final class Battlefield
             {
                 const rejoined = member.offlineSince != MonoTime.init;
                 copy.arrived(me.state, sideOf(battleground_.team));
+                sidesChanged(copy, env.clientData);
                 // A login on another node can send an empty world-state packet before this handoff.
                 if (migrated)
                     sendInitWorldStates(me.state.zone);

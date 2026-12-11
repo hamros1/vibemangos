@@ -98,6 +98,13 @@ struct ClassicChanges
      */
     @JsonName("pickpockets_per_hour") uint pickpocketsPerHour;
 
+    /**
+     * Burning Crusade Classic's same-faction battlegrounds (`dmangos.world.instances.samefaction`): a group that waited
+     * this many seconds with too few of the other faction for a match fills the other side; not Alterac Valley. 0:
+     * none.
+     */
+    @JsonName("same_faction_battleground_seconds") uint sameFactionBattlegroundSeconds;
+
     /// `.character boost` (`dmangos.world.gm.boost`): the Classic boost, to 58 on 2.4.3 or 70 on 3.3.5a.
     @JsonName("character_boost") bool characterBoost;
 
@@ -281,6 +288,7 @@ struct ClassicChanges
         case "tbc-classic":
             servicesChannel = dungeonEntryRules = professionRingEnchants = raidLootTrading = characterBoost = true;
             badgeCatchUp = badgeCatchUp ? badgeCatchUp : 2;
+            sameFactionBattlegroundSeconds = sameFactionBattlegroundSeconds ? sameFactionBattlegroundSeconds : 120;
             arenaItemBans = true;
             boostXpLevelGap = boostXpLevelGap ? boostXpLevelGap : 10;
             factionBalancePercent = factionBalancePercent ? factionBalancePercent : 60;
