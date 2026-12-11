@@ -162,7 +162,7 @@ class Icons:
 
 def school(mask):
     """1.12's school (an index) from a modern school mask."""
-    mask = int(mask or 1)
+    mask = int(mask or 0) or 1  # none: physical
     return (mask & -mask).bit_length() - 1
 
 

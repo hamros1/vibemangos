@@ -39,6 +39,21 @@ The 2026-12-11 build is in `~/dmangos-server/data-forever/client-patch/`. Its co
 - 362 icons added. The 32 that neither older client has fall back to the spell's 1.12 icon, or to the question
   mark for a new spell.
 
+## The realm's world database and data
+
+A Forever realm is a 1.12 realm with its own world database and its own data directory:
+
+- **Spells.** The 1.12 server reads its spells from the world database's `spell_override`, not from Spell.dbc.
+  `tools/forever/worlddb.py ~/dmangos-server/data/dbc $O/patch/DBFilesClient > forever-spells.sql` writes the
+  patch's spells as SQL against a classic world database: an UPDATE of the changed columns (the server-only ones
+  are kept), an INSERT for each new spell. On 2026-12-11 that was 7551 updates and 3099 inserts. The harness's
+  `foreverworld` is `classicworld` with them.
+- **Data directory.** The data directory has the patch's `Spell.dbc`, `Talent.dbc` and `SpellIcon.dbc` in `dbc/`,
+  and 1.12's own files for the rest. The server reads its talents from there.
+
+The server's own loaders read both: `WorldData.load` on `foreverworld` with such a directory reads 25473 spells
+(Battle Shout at Forever's 9, Fireball's 0.2 a level), and `ClientData` reads 467 talents in 27 tabs.
+
 ## How each part is converted
 
 - **Spell.dbc's layout.** The 173 fields are named in `tools/forever/spells.py`. The order comes from matching a spell
@@ -70,6 +85,46 @@ The 2026-12-11 build is in `~/dmangos-server/data-forever/client-patch/`. Its co
   1.12 reads.
 - **Tooltip formulas.** Modern texts use `${...}` formulas, `$@spelldesc` and `$<var>` variables. The 1.12 client
   shows these raw.
-- **The server.** The server's spells for a Forever realm still come from the world DB (`spell_override`). Step 2 of
-  the plan builds them from the same conversion. The modern effects and auras that 1.12 lacks need our own
-  implementations (step 3).
+- **The server's mechanics.** The modern effects and auras that 1.12 lacks need our own implementations (step 3; the
+  list is below).
+
+## Step 3's list: the modern effects and auras the patch's spells use
+
+These are the effect and aura ids that Forever's changed and new class spells use and that the server has no meaning
+for (`dmangos.world.spells.ids` knows 1.12's, 2.4.3's and 3.3.5a's). They are counted over effect slots, with up to
+three spells each. Some of them are 1.12 spells Forever rebuilt on these, such as Blizzard as an area trigger
+(179) and the rogue poisons (360). Until the server has them, it skips those effects (`doneBy` in `dmangos.world.spells.effects`), so the spells that use them do part of their work or none.
+The list also counts the Season of Discovery rune spells the Forever build still carries (ids 4xxxxx), since every
+new spell of a class family goes into the patch.
+
+| id | uses | spells |
+|---|---|---|
+| aura 332 | 320 | Improved Ghost Wolf (16262), Improved Ghost Wolf (16262), Improved Ghost Wolf (16287) |
+| aura 674 | 86 | Frost Armor (168), Devotion Aura (465), Inner Fire (588) |
+| aura 319 | 53 | Mind Control (605), Enslave Demon (1098), Slice and Dice (5171) |
+| effect 179 | 34 | Blizzard (10), Volley (1510), Flare (1543) |
+| effect 360 | 25 | Deadly Poison (2823), Deadly Poison II (2824), Crippling Poison (3408) |
+| aura 598 | 8 | Mental Dexterity (415140), Careful Aim (1223984), Mental Dexterity (1335432) |
+| effect 252 | 6 | Shadowstrike (399985), Shadowstep (406754), Teleport: Dalaran (1297659) |
+| aura 342 | 6 | Rage of the Farseer (425336), 1.60.0 - Item - Tier 1 - Druid - Feral 2P Bonus - Haste (1300934), 1.60.0 - Item - Tier 1 - Hunter 2P Bonus - Haste (1300945) |
+| effect 329 | 6 | Revive (437138), Revive (1237948), Revive (1237949) |
+| aura 310 | 5 | Avoidance (415431), Avoidance (427743), Avoidance (440594) |
+| aura 580 | 5 | Careful Aim (1223984), Careful Aim (1335485), Careful Aim (1335486) |
+| aura 466 | 3 | Bear Form (Passive) (1178), Dire Bear Form (Passive) (9635), Moonkin Form (Passive) (24905) |
+| aura 608 | 3 | Wrath (429139), Despair (431670), S03 - Item - T1 - Druid - Feral 4P Bonus (455872) |
+| aura 601 | 3 | Improved Hammer of Wrath (429152), Libram of Wrath (470271), Totem of Conductive Currents (470272) |
+| aura 395 | 3 | Charge (438538), Destructor's Devastation (461761), Destructor's Devastation (462160) |
+| aura 383 | 2 | No Steps Puzzle Aura (421041), Path of no Steps (421063) |
+| effect 328 | 2 | Redirect (438045), Combo! (1226868) |
+| aura 330 | 2 | Chronostatic Preservation (443369), Strand of Fate (1231601) |
+| aura 673 | 2 | Thick Hide (1306459), (DNT) Mod Resistance by Bonus Defense (1322299) |
+| aura 668 | 1 | Defensive Stance (71) |
+| aura 418 | 1 | Distilled Wisdom (17627) |
+| aura 588 | 1 | Pain Suppression (402004) |
+| aura 436 | 1 | Kajaric Icon (413839) |
+| aura 328 | 1 | Consumed By Rage (425418) |
+| aura 361 | 1 | Serrated Blades (461327) |
+| aura 635 | 1 | Enchanted Flare (1221416) |
+| aura 317 | 1 | Templar (1240574) |
+| aura 560 | 1 | Overpower (1282733) |
+| aura 528 | 1 | Shieldsworn (1328551) |
