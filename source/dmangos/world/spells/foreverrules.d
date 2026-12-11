@@ -63,6 +63,9 @@
  *   critical strike chance by $s1%. Mace: Your attacks ignore $s2% of your target's armor": Weaponmaster's way
  *   (`weaponBenefit`, `foreverProc`) by its own weapons; its record's proc chance and sword-only weapon are 1.12's
  *   Sword Specialization's, which the patch opens (tools/forever/patch.py).)
+ * $(LI Improved Poisons (14113, the rogue's Assassination tree): "... gives Poison applications a $m2% chance to
+ *   not consume a charge": its second effect's dummy, rolled as a poison's charge would be spent
+ *   (`Enchanting.spendEnchantCharge`, 1.12's poison charges).)
  * Ice Lance and Arcane Wrath are no talents: their spells are the mage's (family 3) of their icons, which no other
  * mage spell of the patch's has.)
  */
@@ -471,6 +474,19 @@ uint heatingUpStacks(const ClientData client, uint spell, size_t i, uint family,
     return heats ? (crit ? 1 : 0) + (fireBlast ? 1 : 0) : 0;
 }
 
+/// Forever's Improved Poisons (its first rank, 1.12's id).
+enum uint improvedPoisons = 14_113;
+
+/// Whether a poison's application keeps its charge, `roll` (0 to 100) under Improved Poisons' second effect, of the
+/// auras `list` (`AuraSet.list`).
+bool keepsPoisonCharge(A)(const A[] list, const ClientData client, float roll)
+{
+    foreach (aura; list)
+        if (isForeverTalent(client, aura.spell.id, improvedPoisons))
+            return roll < aura.amount[1];
+    return false;
+}
+
 /// Forever's Fingers of Frost talent (its first rank) and its buff.
 enum uint fingersOfFrostTalent = 400_647, fingersOfFrostBuff = 400_669;
 
@@ -578,6 +594,21 @@ unittest
     assert(heatingUpStacks(client, 33_440, 0, mageFamily, 0x4018_0020, 188, true) == 0);
     assert(heatingUpStacks(client, 33_440, 1, mageFamily, 0x4000_0001, 185, true) == 0);
     assert(heatingUpStacks(client, 12_294, 0, mageFamily, 0x4000_0001, 185, true) == 0);
+}
+
+// Improved Poisons: its rank 2's 20% keeps the charge on a roll under it; none without the talent.
+unittest
+{
+    static struct FakeSpell { uint id; }
+    static struct FakeAura { const(FakeSpell)* spell; int[3] amount; }
+
+    auto client = new ClientData;
+    client.addTalentSpell(14_113, 2015, 0);
+    client.addTalentSpell(14_114, 2015, 1);
+    const rank2 = FakeSpell(14_114), other = FakeSpell(12_294);
+    assert(keepsPoisonCharge([FakeAura(&rank2, [4, 20, 0])], client, 19.9f));
+    assert(!keepsPoisonCharge([FakeAura(&rank2, [4, 20, 0])], client, 20));
+    assert(!keepsPoisonCharge([FakeAura(&other, [4, 20, 0])], client, 0));
 }
 
 // Fingers of Frost: a mage's chill on a roll under its 15% grants the buff; another class's slow, a roll over, its

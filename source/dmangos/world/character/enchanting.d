@@ -218,6 +218,9 @@ final class Enchanting
     private void keepTemporaryEnchantment(Item item, uint enchantment, uint ms)
     {
         setEnchantment(item, EnchantmentSlot.temporary, enchantment, ms);
+        // (1.12: a poison's charges, its tooltip's: `ClientData.enchantCharges`)
+        if (const charges = env.clientData.enchantCharges.get(enchantment, 0))
+            item.values.setEnchantmentCharges(EnchantmentSlot.temporary, charges);
         enchantmentsLeft[item.fullGuid] = ms.msecs;
         sendEnchantTime(item, EnchantmentSlot.temporary, ms / 1000);
     }
@@ -286,6 +289,11 @@ final class Enchanting
             if (item is null || item.enchantment(EnchantmentSlot.temporary) == 0)
             {
                 enchantmentsLeft.remove(guid);
+                if (item !is null) // (its last charge spent: `CombatHandlers.spendPoisonCharge`)
+                {
+                    setEnchantment(item, EnchantmentSlot.temporary, 0, 0);
+                    sendEnchantTime(item, EnchantmentSlot.temporary, 0);
+                }
                 continue;
             }
             auto left = &enchantmentsLeft[guid];

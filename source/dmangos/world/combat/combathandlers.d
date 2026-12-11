@@ -15,8 +15,9 @@ import std.typecons : Flag, No, Yes;
 import dmangos.clientversion : isTbc;
 import dmangos.protocol.chat : ServerEmote;
 import dmangos.protocol.combat : cancelCombat;
+import dmangos.world.character.inventory : Item, ItemState;
 import dmangos.world.combat.unit : intercepted, playerDeathAuras;
-import dmangos.world.spells.foreverrules : offHandRage;
+import dmangos.world.spells.foreverrules : keepsPoisonCharge, offHandRage;
 import dmangos.world.spells.modifiers : SpellModOp;
 
 
@@ -774,6 +775,7 @@ package(dmangos.world):
         enum uint chanceOnHit = 2;
         me.classRules.procHand = type; // Flametongue's speed is its weapon's
         uint[] procs;
+        ubyte[] spentFrom; // the worn items whose temporary enchantment procced
         foreach (ubyte slot; 0 .. equipmentSlotEnd)
         {
             const item = me.state.inventory.equipped(slot);
@@ -802,7 +804,7 @@ package(dmangos.world):
                 continue;
             static if (isTbc)
                 me.classRules.imbueStruck(item, type, victim); // (2.4.3's Flametongue and Windfury Weapon)
-            import dmangos.world.character.enchantments : EnchantmentType, enchantmentSlots;
+            import dmangos.world.character.enchantments : EnchantmentSlot, EnchantmentType, enchantmentSlots;
 
             foreach (e; 0 .. enchantmentSlots)
             {
@@ -831,13 +833,42 @@ package(dmangos.world):
                     // chance to apply poisons to your target by 10%").
                     chance = me.spells.spellMod(SpellModOp.chanceOfSuccess, env.worldData.spells.spell(effect.arg), chance);
                     if (uniform01(me.map.random) * 100 < chance)
+                    {
                         procs ~= effect.arg;
+                        if (e == EnchantmentSlot.temporary) // (1.12: a poison's charge)
+                            spentFrom ~= slot;
+                    }
                 }
             }
         }
         foreach (id; procs)
             if (victim.alive)
                 me.spells.castTriggeredAt(id, victim.combatGuid);
+        foreach (slot; spentFrom)
+            if (auto item = me.state.inventory.equipped(slot))
+                spendPoisonCharge(item);
+    }
+
+    /**
+     * 1.12: worn `item` applied its temporary enchantment's spell (a poison's): a charge of it spent
+     * (`ClientData.enchantCharges`), and the last one empties its slot, which the player's `Enchanting` finishes as it
+     * ticks. One without charges is spent by its time alone. A Forever realm's Improved Poisons may keep the charge
+     * (`foreverrules.keepsPoisonCharge`).
+     */
+    private void spendPoisonCharge(Item item)
+    {
+        import std.random : uniform01;
+        import dmangos.world.character.enchantments : EnchantmentSlot;
+
+        const charges = item.values.enchantmentCharges(EnchantmentSlot.temporary);
+        if (!charges || (env.settings.forever
+                && keepsPoisonCharge(me.state.auras.list, env.clientData, uniform01(me.map.random) * 100)))
+            return;
+        if (charges > 1)
+            item.values.setEnchantmentCharges(EnchantmentSlot.temporary, charges - 1);
+        else
+            item.values.clearEnchantment(EnchantmentSlot.temporary);
+        me.state.inventory.setState(item, ItemState.changed);
     }
 
     /**

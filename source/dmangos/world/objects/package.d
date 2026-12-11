@@ -494,6 +494,25 @@ struct UpdateValues
         return get!UNIT_FIELD_MAXPOWER1(which);
     }
 
+    /// An item's enchantment `slot`'s charges (`ITEM_FIELD_ENCHANTMENT`, a slot's third field: 1.12's poisons').
+    uint enchantmentCharges(size_t slot) const
+    {
+        return get!ITEM_FIELD_ENCHANTMENT(slot * 3 + 2);
+    }
+
+    /// ditto
+    void setEnchantmentCharges(size_t slot, uint charges)
+    {
+        set!ITEM_FIELD_ENCHANTMENT(slot * 3 + 2, charges);
+    }
+
+    /// An item's enchantment `slot` emptied: its id, time and charges (its owner's `Enchanting` finishes the rest).
+    void clearEnchantment(size_t slot)
+    {
+        foreach (i; 0 .. 3)
+            set!ITEM_FIELD_ENCHANTMENT(slot * 3 + i, 0u);
+    }
+
     /// ditto
     void setMaxPower(T)(size_t which, T value)
     {

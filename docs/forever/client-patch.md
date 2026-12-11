@@ -181,6 +181,11 @@ The rogue's, so far:
   armor (3% to 15%), an axe or a sword has its third's chance of an extra attack (1.12's 16459). The patch opens
   1.12's sword-only weapon and 1% proc chance (`SERVER_FIELDS`), and `worlddb.py` keeps its dummies, where it had put
   back 1.12's extra attack proc in the first slot (`RULE_DUMMIES`).
+- **Improved Poisons** (14113, Assassination): "a $m2% chance to not consume a charge": a poison's application keeps
+  its charge on a roll under the second effect (`keepsPoisonCharge`). Poisons' charges are 1.12's too, which the
+  server had not spent: each poison's spell names them in its tooltip ("115 charges"; Forever's "$m2 charges", its
+  own: Instant 250, Deadly 240, Mind-numbing 225), read from Spell.dbc at load (`ClientData.enchantCharges`). Each
+  application spends one, and the last empties the weapon's slot.
 
 Where `worlddb.py` puts 1.12's proc back for a dummy, the proc chance is Forever's, and Forever often moved the
 chance into an effect with a ProcChance of 100: Setup's combo point, Blood Frenzy's rage and Reckoning's extra

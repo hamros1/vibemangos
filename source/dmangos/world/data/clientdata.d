@@ -1266,6 +1266,9 @@ final class ClientData
     /// A Forever realm's spells by Forever's own id, where its client's differs (data/forever-ids.csv,
     /// `tools/forever/patch.py`: the 1.12 client's ids are 16 bits). Empty without the file.
     uint[uint] foreverIds;
+    /// 1.12: the charges a temporary enchantment (a poison) comes with, by its id (`loadEnchantCharges`); none, no
+    /// limit but its time.
+    uint[uint] enchantCharges;
     const(TaxiPathNodeEntry)*[][uint] taxiPathPoints;
     bool[uint] taxiNetwork;
     @DbcFile("AuctionHouse") DbcStore!(AuctionHouseEntry, auctionHouseFormat) auctionHouses;
@@ -1430,6 +1433,8 @@ final class ClientData
         data.loadProcs(buildPath(dataDir, "procs.csv"));
         data.loadSpellMasks(buildPath(dataDir, "spell-masks.csv"));
         data.loadForeverIds(buildPath(dataDir, "forever-ids.csv"));
+        static if (!isTbc)
+            data.loadEnchantCharges(dir);
         info!"loaded client data from %s (%s races, %s classes, %s skill lines, %s skill abilities)"(dir,
             data.races.rows.length, data.classes.rows.length, data.skillLines.rows.length,
             data.skillLineAbilities.rows.length);
@@ -1533,6 +1538,34 @@ final class ClientData
             spellMasks[f[0]] = masks;
         }
         info!"class masks of %s spells from %s"(spellMasks.length, path);
+    }
+
+    /**
+     * 1.12: reads `enchantCharges` from Spell.dbc in `dir`: each temporary enchantment's (`SPELL_EFFECT_ENCHANT_ITEM_
+     * TEMPORARY`, 54, its misc value) charges by its spell's tooltip. 2.4.3's and 3.3.5a's poisons have none.
+     */
+    void loadEnchantCharges(string dir)
+    {
+        import std.array : replicate;
+        import std.path : buildPath;
+        import dmangos.dbc : DbcStore;
+
+        enum enchantItemTemporary = 54;
+        enum format = "n" ~ "x".replicate(60) ~ "iii" ~ "xxx" ~ "iii" ~ "x".replicate(6) ~ "iii"
+            ~ "x".replicate(27) ~ "iii" ~ "x".replicate(29) ~ "s" ~ "x".replicate(34);
+        static assert(format.length == 173);
+        auto spells = DbcStore!(EnchantSpellRow, format).load(buildPath(dir, "Spell.dbc"));
+        foreach (ref row; spells.rows)
+            foreach (i; 0 .. 3)
+                if (row.effect[i] == enchantItemTemporary && row.misc[i] > 0)
+                {
+                    int[3] values;
+                    foreach (k; 0 .. 3)
+                        values[k] = row.basePoints[k] + row.baseDice[k];
+                    if (const charges = chargesIn(row.description, values))
+                        enchantCharges[row.misc[i]] = charges;
+                }
+        info!"%s temporary enchantments with charges"(enchantCharges.length);
     }
 
     /// Loads data/forever-ids.csv (`forever,client` after a header) into `foreverIds`; no file, none.
@@ -2072,4 +2105,54 @@ unittest
     t.npcManaCostScaler = [1, 2, 4];
     assert(t.npcManaCost(100, 1, 3) == 400 && t.npcManaCost(100, 3, 1) == 25);
     assert(t.npcManaCost(100, 1, 70) == 100, "a level past the table: as it is");
+}
+
+/// 1.12 Spell.dbc's columns `loadEnchantCharges` reads: id, `Effect`, `EffectBaseDice`, `EffectBasePoints`,
+/// `EffectMiscValue`, `Description` (enUS).
+private struct EnchantSpellRow
+{
+    uint id;
+    int[3] effect;
+    int[3] baseDice;
+    int[3] basePoints;
+    int[3] misc;
+    string description;
+}
+
+/**
+ * The charges a poison's tooltip names, 0 none: 1.12's "115 charges", or a Forever realm's "$m2 charges" (an effect's
+ * value, of `values`, its three effects' own).
+ */
+uint chargesIn(string description, const int[3] values) pure @safe
+{
+    import std.algorithm.searching : findSplitBefore;
+    import std.ascii : isDigit;
+
+    auto split = description.findSplitBefore(" charges");
+    if (!split[1].length)
+        return 0;
+    const before = split[0];
+    if (before.length >= 3 && before[$ - 3 .. $ - 1] == "$m" && before[$ - 1] >= '1' && before[$ - 1] <= '3')
+        return values[before[$ - 1] - '1'] > 0 ? values[before[$ - 1] - '1'] : 0;
+    size_t start = before.length;
+    while (start > 0 && isDigit(before[start - 1]))
+        --start;
+    if (start < before.length)
+    {
+        uint n;
+        foreach (c; before[start .. $])
+            n = n * 10 + (c - '0');
+        return n;
+    }
+    return 0;
+}
+
+// Instant Poison VI's 115 charges (1.12), Deadly Poison V's "$m3" (a Forever realm's: its third effect), Crippling
+// Poison's none.
+pure @safe unittest
+{
+    assert(chargesIn("instantly inflicts $11337s1 Nature damage.  115 charges.", [1, 0, 0]) == 115);
+    assert(chargesIn("Stacks up to $25349u times on a single target.  $m3 charges.", [600, 0, 120]) == 120);
+    assert(chargesIn("instantly inflicts $11337s1 Nature damage.  $m2 charges.", [1800, 250, 0]) == 250);
+    assert(chargesIn("slowing their movement speed by $3409s1% for $3409d.", [1800, 0, 0]) == 0);
 }
