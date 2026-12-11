@@ -468,50 +468,16 @@ version (unittest)
             body ~= stored;
         }
 
-        uint hashCount = 16;
-        while (hashCount < files.length * 2)
-            hashCount *= 2;
-        auto hashTable = new HashEntry[hashCount];
-        hashTable[] = HashEntry(hashEntryEmpty, hashEntryEmpty, 0xFFFF, 0xFFFF, hashEntryEmpty);
-        foreach (i, file; files)
-        {
-            auto index = hashString(file.name, HashType.tableOffset) % hashCount;
-            while (hashTable[index].blockIndex != hashEntryEmpty)
-                index = (index + 1) % hashCount;
-            hashTable[index] = HashEntry(hashString(file.name, HashType.nameA), hashString(file.name, HashType.nameB),
-                0, 0, cast(uint) i);
-        }
+        import dmangos.mpq.writer : assembleArchive, WrittenBlock;
 
-        ubyte[] hashBytes, blockBytes;
-        foreach (entry; hashTable)
+        WrittenBlock[] written;
+        string[] names;
+        foreach (i, entry; blockTable)
         {
-            put32(hashBytes, entry.nameA);
-            put32(hashBytes, entry.nameB);
-            put32(hashBytes, entry.locale | entry.platform << 16);
-            put32(hashBytes, entry.blockIndex);
+            written ~= WrittenBlock(entry.offset, entry.packedSize, entry.unpackedSize, entry.flags);
+            names ~= files[i].name;
         }
-        foreach (entry; blockTable)
-        {
-            put32(blockBytes, entry.offset);
-            put32(blockBytes, entry.packedSize);
-            put32(blockBytes, entry.unpackedSize);
-            put32(blockBytes, entry.flags);
-        }
-        encryptBlock(hashBytes, hashString("(hash table)", HashType.fileKey));
-        encryptBlock(blockBytes, hashString("(block table)", HashType.fileKey));
-
-        ubyte[] header;
-        put32(header, headerMagic);
-        put32(header, 32);
-        const hashPos = cast(uint)(32 + body.length);
-        const blockPos = cast(uint)(hashPos + hashBytes.length);
-        put32(header, cast(uint)(blockPos + blockBytes.length));
-        header ~= [ubyte(0), 0, cast(ubyte) sectorShift, cast(ubyte)(sectorShift >> 8)];
-        put32(header, hashPos);
-        put32(header, blockPos);
-        put32(header, hashCount);
-        put32(header, cast(uint) blockTable.length);
-        return header ~ body ~ hashBytes ~ blockBytes;
+        return assembleArchive(body, written, names, sectorShift);
     }
 }
 

@@ -9,10 +9,12 @@ sql/                        fresh-install schema and realm seed
 docs/                       architecture, design, developer guide, roadmap
 tools/testclient.py         scripted 1.12.1 client for live tests
 tools/setup-local.sh        import fresh databases and generate a two-node server config
+tools/clientpatch.d         packs client files (changed DBC tables) into a patch-N.MPQ for a realm's clients
 source/dmangos/             code shared by every server
   bytes.d                     ByteReader / ByteWriter (little-endian, slicing, no copies)
-  dbc.d                       DBC reader generated at compile time from per-file format strings
-  mpq/                        MPQ archive reader: crypt.d (tables, hashing), explode.d (PKWare DCL), archive.d
+  dbc.d                       DBC reader generated at compile time from per-file format strings; RawDbc for tools
+  mpq/                        MPQ archives: crypt.d (tables, hashing), explode.d (PKWare DCL), archive.d (reader),
+                              writer.d (client patches)
   serialization.d             UDA-driven packet (de)serializer and wireSize, generated at compile time
   json.d                      struct <-> JSON mapping by introspection (configuration)
   hex.d                       hex <-> bytes, usable in CTFE (hexLiteral!"...")

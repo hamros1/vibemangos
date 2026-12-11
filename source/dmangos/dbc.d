@@ -249,6 +249,100 @@ struct DbcStore(Entry, string fmt)
 }
 
 /**
+ * A DBC file as raw 32-bit fields and its string block, for tools that change the client's own files (our client
+ * patches, `tools/clientpatch.d`): read, changed field by field, written back byte for byte as it was read where
+ * nothing changed. Only files of 32-bit fields are taken (all of 1.12's but CharBaseInfo and CharStartOutfit).
+ */
+struct RawDbc
+{
+    uint fieldCount;
+    uint[][] records;
+    ubyte[] strings = [0]; /// the string block: offset 0 is the empty string
+
+    /// The file `data` (named `name` in errors).
+    static RawDbc parse(const(ubyte)[] data, string name)
+    {
+        enforce!DbcException(data.length >= 20 && word(data, 0) == dbcMagic, name ~ ": not a DBC file");
+        const count = word(data, 4), fields = word(data, 8), size = word(data, 12), stringSize = word(data, 16);
+        enforce!DbcException(size == fields * 4, format!"%s: records of %s bytes for %s fields: not all 32-bit"(name,
+            size, fields));
+        enforce!DbcException(data.length == 20 + count * size + stringSize, name ~ ": truncated or padded");
+        RawDbc dbc = {fieldCount: fields, strings: data[20 + count * size .. $].dup};
+        foreach (i; 0 .. count)
+        {
+            auto record = new uint[fields];
+            foreach (j; 0 .. fields)
+                record[j] = word(data, 20 + i * size + j * 4);
+            dbc.records ~= record;
+        }
+        return dbc;
+    }
+
+    /// The string at `offset` of the string block.
+    string text(uint offset) const
+    {
+        import std.string : indexOf;
+
+        const end = (cast(const(char)[]) strings[offset .. $]).indexOf('\0');
+        return (cast(const(char)[]) strings[offset .. end < 0 ? $ : offset + end]).idup;
+    }
+
+    /// `value` added to the string block; its offset (the empty string's is 0).
+    uint add(string value)
+    {
+        if (!value.length)
+            return 0;
+        const offset = cast(uint) strings.length;
+        strings ~= cast(const(ubyte)[]) value ~ ubyte(0);
+        return offset;
+    }
+
+    /// The record whose first field (its id) is `id`; null if none.
+    inout(uint)[] byId(uint id) inout
+    {
+        foreach (record; records)
+            if (record[0] == id)
+                return record;
+        return null;
+    }
+
+    /// The file's bytes.
+    ubyte[] bytes() const
+    {
+        import std.bitmanip : nativeToLittleEndian;
+
+        ubyte[] output;
+        foreach (value; [dbcMagic, cast(uint) records.length, fieldCount, fieldCount * 4, cast(uint) strings.length])
+            output ~= nativeToLittleEndian(value)[];
+        foreach (record; records)
+        {
+            assert(record.length == fieldCount, "one value per field");
+            foreach (value; record)
+                output ~= nativeToLittleEndian(value)[];
+        }
+        return output ~ strings;
+    }
+
+    private static uint word(const(ubyte)[] data, size_t offset)
+    {
+        return littleEndianToNative!uint(data[offset .. offset + 4][0 .. 4]);
+    }
+}
+
+// A raw file read, changed (a field, a new string) and written: the same bytes where nothing changed.
+unittest
+{
+    const original = buildDbc("nis", [[1u, 7, 1], [2u, 8, 0]], cast(const(ubyte)[]) "\0Fireball\0");
+    auto dbc = RawDbc.parse(original, "test");
+    assert(dbc.bytes() == original, "read and written: the same");
+    assert(dbc.text(dbc.byId(1)[2]) == "Fireball" && dbc.text(0) == "");
+    dbc.byId(2)[1] = 9;
+    dbc.byId(2)[2] = dbc.add("Frostbolt");
+    auto again = RawDbc.parse(dbc.bytes(), "test");
+    assert(again.byId(2)[1] == 9 && again.text(again.byId(2)[2]) == "Frostbolt" && again.text(again.byId(1)[2]) == "Fireball");
+}
+
+/**
  * Builds a DBC image, for tests and tools. `fields` holds the raw 32-bit
  * value of every field of every record, in order, with strings given as
  * offsets into `stringBlock` (which should start with a 0 byte).
