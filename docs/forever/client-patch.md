@@ -73,7 +73,8 @@ zeroed base level.
 - **visual**: a new castable spell with no visual.
 - **talents**: tabs out of order, missing rank spells, an unknown tab.
 - **shown**: a timed buff from a talent or rule that is hidden (attribute 0x80), so the player never sees it.
-- **rules**: a spell id in `foreverrules.d` (written with digit separators) that is neither mapped nor in the data.
+- **rules**: a spell id in `foreverrules.d` or a class's module (written with digit separators) that is neither
+  mapped nor in the data.
 
 With `--forever $F/1.60.1.71346`, four more checks look for what Forever's own server does that ours may not:
 
@@ -189,7 +190,12 @@ The server's own loaders read both: `WorldData.load` on `foreverworld` with such
 A realm plays Forever with `"forever": true` in its world configuration (1.12 only). It needs the data directory
 `datadir.py` builds: the server refuses to start without its `forever-ids.csv`. The rules of the talents whose
 data is a dummy for Blizzard's own code are in `dmangos.world.spells.foreverrules`, which names spells by Forever's
-own ids (`ClientData.foreverSpell` maps them).
+own ids (`ClientData.foreverSpell` maps them). The priest's, warlock's, paladin's, druid's and shaman's are in a
+module each (`foreverpriest`, `foreverwarlock`, `foreverpaladin`, `foreverdruid`, `forevershaman`: pure rules, each
+with its tooltip and tests); `foreverhooks` and a few calls in the damage, aura and effect code put them in play.
+Not built, with why, in `tools/forever/validate-known.txt`: Oath of Light and Boundless Light (their data has no
+amounts to go by), Light's Vigil, Fire and Brimstone's unnamed dummy, Spectral Wolf Pack. Consecrated Ground counts
+every enemy in the Consecration, not only the first ones in.
 
 - **Weaponmaster** (1290261, Arms): with an axe or a polearm in the main hand, crit chance; with a mace or a staff,
   that share of the victim's armor ignored (`Fighter.armorIgnoredPercent`); with a sword in the hand that struck,
