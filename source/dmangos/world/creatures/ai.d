@@ -1247,7 +1247,8 @@ private:
                 stopMoving(me, map);
             return;
         }
-        if (!me.spline.finalized && moved(chasedTo, other.position, self.swimming) < 1)
+        // Rooted or stunned (Frost Nova), it cannot set off: no way to judge, so it is not out of reach.
+        if (me.immobilized || (!me.spline.finalized && moved(chasedTo, other.position, self.swimming) < 1))
             return;
         // To a point just within reach (or its casting distance), on the line between the two.
         const reach = keep > 0 ? keep - 1 : meleeReach(self, other) - 1;
@@ -2127,6 +2128,19 @@ unittest
     tick(100);
     tick(100);
     assert(keeper.ai.inCombat && !keeper.ai.evading, "in reach: a fight as ever");
+
+    // Rooted (Frost Nova) with its victim out of reach: no evading; free again, it gives chase.
+    keeper.scriptRooted = true;
+    const held = keeper.position;
+    me.state.movement.position = Position(held.x + 8, held.y, held.z, 0);
+    map.relocated(me);
+    foreach (_; 0 .. 30)
+        tick(100);
+    assert(keeper.ai.inCombat && !keeper.ai.evading, "rooted: it does not evade");
+    keeper.scriptRooted = false;
+    tick(100);
+    tick(100);
+    assert(keeper.ai.inCombat && !keeper.ai.evading && !keeper.spline.finalized, "free: it gives chase");
 }
 
 /// A creature's mana comes back in combat too, a twentieth every five seconds, and a third out of it (CMaNGOS's
