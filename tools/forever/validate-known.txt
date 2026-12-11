@@ -60,12 +60,6 @@ buffs 1300177 Arcane Blast: a variant, as 1300176
 buffs 1326083 Missile Barrage: a variant; the tree's 400588 triggers 400589 (in the patch), the buff the rule grants
 buffs 1314104 Improved Seal of Fury: its mana on a full absorb; not yet built (the paladin's)
 # Forever talents only a server rule makes work, none yet (validate.py --forever): each class's in its turn.
-rule 1222988 Earthbound: not yet built (the shaman's)
-rule 1223031 Improved Stormstrike: not yet built (the shaman's)
-rule 1328617 Lacerate: not yet built (the druid's: its weapon damage per application)
-rule 1328613 Predatory Discipline: not yet built (the druid's)
-rule 1223246 Rend and Tear: not yet built (the druid's)
-rule 1328621 Bloom: not yet built (the druid's)
 rule 412751 Fire and Brimstone: its crit is its second effect (107, data); its first, a dummy no text names ($m1), is not built
 rule 1328548 Oath of Light: not built: its "up to" amounts grow by level and with its periodic dummy (226) in a way its data does not say
 rule 1328550 Boundless Light: not built: its amount ($s1) is 0 in Forever's data

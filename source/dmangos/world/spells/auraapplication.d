@@ -246,7 +246,10 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
  */
 private void landedBy(P)(P p, Aura aura, UnitRef target, bool self)
 {
+    import dmangos.world.spells.foreverhooks : foreverLanded;
+
     p.physicalClasses.scorpidStingLanded(aura, target);
+    foreverLanded(p, aura); // (a Forever realm's Improved Stormstrike)
     if (!self)
         p.classRules.singleTargetLanded(aura.spell, target.combatGuid);
 }
@@ -931,6 +934,12 @@ void dispel(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef target
     foreach (aura; removed)
         spells ~= aura.spell.id;
     caster.sendAround(dispelLog(target.combatGuid, caster.guid, spells, spell.id));
+    {
+        import dmangos.world.spells.foreverhooks : foreverAuraEnded;
+
+        foreach (aura; removed) // (a Forever realm's Bloom, at half)
+            foreverAuraEnded(caster.map, target, aura, dispelled: true);
+    }
     // Devour Magic: "If an effect is devoured, the Felhunter will be healed for $19658s1" (its tooltip): its rank's
     // heal on the felhunter
     static immutable uint[2][] devours = [[19_505, 19_658], [19_731, 19_732], [19_734, 19_733], [19_736, 19_735],

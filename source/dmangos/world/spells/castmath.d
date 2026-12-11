@@ -9,6 +9,7 @@ module dmangos.world.spells.castmath;
 /// ditto
 mixin template CastMath()
 {
+    import dmangos.world.spells.foreverdruid : rendAndTearFactor;
     import dmangos.world.spells.foreverrules : spearingStrikeOn;
     import dmangos.world.spells.tooltipformula : Binding;
 
@@ -150,9 +151,10 @@ mixin template CastMath()
             else if (isWeaponDamage(spell.effect[j]))
                 fixed += isDevastate(spell) ? v * me.classRules.sundersOn(victim) : v;
         }
-        if (env.settings.forever) // (Spearing Strike's; Improved Whirlwind's at the closest enemy)
+        if (env.settings.forever) // (Spearing Strike's; Improved Whirlwind's at the closest enemy; Rend and Tear's)
             percent = spearingStrikeOn(env.clientData, spell.id, percent, dummy, victim)
-                * (1 + improvedWhirlwindBonus(spell, victim) / 100.0f);
+                * (1 + improvedWhirlwindBonus(spell, victim) / 100.0f) * (victim.auraSet is null ? 1
+                : rendAndTearFactor(env.clientData, me.state.auras.list, victim.auraSet.list, *spell));
         // The fixed bonus is by the weapon percentage too, but Ambush's by its own (`EffectWeaponDmg`).
         const bonusFactor = me.classRules.weaponBonusFactor(spell);
         damage = damage * percent / 100 + fixed * (bonusFactor ? bonusFactor : percent / 100);

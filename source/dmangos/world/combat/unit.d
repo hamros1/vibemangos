@@ -654,8 +654,11 @@ void dealDamage(UnitRef attacker, UnitRef victim, uint damage, const Blow blow)
     if (blow.kind == BlowKind.melee)
     {
         import dmangos.world.spells.classspells : swingReactions;
+        import dmangos.world.spells.foreverhooks : foreverDefended;
 
         swingReactions(attacker, victim, blow.melee);
+        if (victim.kind == UnitKind.player) // (a Forever realm's Improved Stormstrike's reset)
+            foreverDefended(victim.session, blow.melee.outcome);
     }
     // 2.4.3: a crit lets its striker use what needs one (Rampage, Kill Command)
     static if (isTbc)

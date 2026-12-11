@@ -83,6 +83,24 @@ private void triggerEffect(ref Caster caster, Character p, const(SpellInfo)* spe
         caster.castTriggered(triggered, target);
 }
 
+/// Player `p`'s dummy or script effect: a Forever realm's (Lacerate), its class rules', its script's. Whether one did it.
+private bool playerDummy(Character p, const(SpellInfo)* spell, size_t i, ulong target, int value, uint castItem)
+{
+    import dmangos.world.spells.foreverhooks : foreverDummy;
+
+    return foreverDummy(p, spell, i, target, value) || p.classRules.dummyEffect(spell, i, target, value, castItem)
+        || p.scriptHooks.spellEffect(spell, i, target, value);
+}
+
+/// Player `p`'s totem: and a Forever realm's Earthbound as it comes.
+private void playerTotem(Character p, const(SpellInfo)* spell, size_t i, int value)
+{
+    import dmangos.world.spells.foreverhooks : foreverTotemDown;
+
+    p.pets.summonTotem(spell, i, value);
+    foreverTotemDown(p, spell);
+}
+
 /// The effects no caster's cast does yet (some, such as skills and proficiencies, are done when a spell is learned).
 private enum SpellEffect[] notDoneByAny = [SpellEffect.portalTeleport, SpellEffect.environmentalDamage,
     SpellEffect.bind, SpellEffect.ritualBase, SpellEffect.ritualSpecialize,
@@ -657,7 +675,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
 
         if (p !is null)
         {
-            if (p.classRules.dummyEffect(spell, i, target, value, c.castItemEntry) || p.scriptHooks.spellEffect(spell, i, target, value))
+            if (playerDummy(p, spell, i, target, value, c.castItemEntry))
                 break;
             context.startScript(DbScriptType.spell, spell.id, map, caster.guid, target ? target : c.targets.gameObject);
         }
@@ -775,7 +793,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         break;
     case SpellEffect.summonTotem, SpellEffect.summonTotemSlot1, SpellEffect.summonTotemSlot2, SpellEffect.summonTotemSlot3, SpellEffect.summonTotemSlot4: // SPELL_EFFECT_SUMMON_TOTEM, _SLOT1 .. _SLOT4 (fire, earth, water, air)
         if (p !is null)
-            p.pets.summonTotem(spell, i, value);
+            playerTotem(p, spell, i, value);
         else if (c.tryMarkEffectDone(i))
             ai.summonTotem(spell, i, value);
         break;

@@ -226,6 +226,15 @@ mixin template TbcClassRules()
         singleTargets[chain] = held;
     }
 
+    /// The energy Ferocious Bite spends of the `energy` left: all of it, none with a Forever realm's Predatory
+    /// Discipline (`foreverdruid.predatoryDiscipline`).
+    package int ferociousBiteSpends(int energy)
+    {
+        import dmangos.world.spells.foreverdruid : predatoryDiscipline;
+
+        return env.settings.forever && predatoryDiscipline(env.clientData, me.state.auras.list) ? 0 : energy;
+    }
+
     /// The last target `spell` (of one target at a time: `singleTargetLanded`) landed on; 0 none.
     package(dmangos.world) ulong singleTargetOf(uint spell)
     {

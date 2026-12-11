@@ -760,7 +760,7 @@ final class ClassRules
             }
             else
                 damage += cast(int)(energy * spell.casting.dmgMultiplier[i] + me.state.stats.attackPower * 0.03f * me.spells.combo.spending);
-            me.state.modifyPower(Power.energy, -energy);
+            me.state.modifyPower(Power.energy, -ferociousBiteSpends(energy));
             return damage;
         }
         // Judgement of Command (`spell_judgement_of_command`): half, unless its target is stunned. Its damage spells

@@ -681,6 +681,12 @@ package(dmangos.world):
                 bloom(aura);
                 me.classRules.ranOut(aura); // (Invisibility's fade)
             }
+        if (expired) // (a Forever realm's Bloom)
+        {
+            import dmangos.world.spells.foreverhooks : foreverAuraEnded;
+
+            foreverAuraEnded(me.map, me.map.unit(me.state.guid), aura, dispelled: false);
+        }
         me.flushPlayerChanges();
         {
             import dmangos.scripting.api : AuraEnded, EntityRef;
