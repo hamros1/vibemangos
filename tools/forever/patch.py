@@ -19,8 +19,9 @@
 writes the patch's files under OUT_DIR/patch (DBFilesClient/{Spell,Talent,SpellIcon,SpellRange,SpellDuration,
 SpellRadius}.dbc; `--textures` is where
 `clientpatch --extract` put the icons, OUT_DIR/patch as well), OUT_DIR/spell-ids.csv (each rank spell made: talent,
-rank, spell), OUT_DIR/textures-wanted.txt (the icons it lacked) and OUT_DIR/unknown-mechanics.md (the effects and
-auras the server has no meaning for yet). `tools/clientpatch.d` packs OUT_DIR/patch.
+rank, spell), OUT_DIR/spell-masks.csv (the 128-bit class masks, for the realm's data directory: the server's
+`ClientData.spellMasks`), OUT_DIR/textures-wanted.txt (the icons it lacked) and OUT_DIR/unknown-mechanics.md
+(the effects and auras the server has no meaning for yet). `tools/clientpatch.d` packs OUT_DIR/patch.
 """
 
 import csv
@@ -143,6 +144,17 @@ def index_tables(spell_dbc, forever_dir, dbc_dir):
             dbc.records.append(record)
         tables[table] = dbc
     return tables
+
+
+def class_masks(spell, forever):
+    """`spell`'s class masks in Forever's data, as unsigned words: its family flags' four, then each effect's four;
+    None if it has none."""
+    words = [int(forever.class_options.get(spell, {}).get("SpellClassMask_%d" % i) or 0) & 0xFFFFFFFF
+             for i in range(4)]
+    for n in range(3):
+        x = forever.effects[spell].get(n, {})
+        words += [int(x.get("EffectSpellClassMask_%d" % i) or 0) & 0xFFFFFFFF for i in range(4)]
+    return words if any(words) else None
 
 
 def unknown_mechanics(spell_dbc, base_ids, out):
@@ -268,6 +280,21 @@ def main():
             need = nodes[talent.prerequisite] if talent.prerequisite else None
             talent_records.append([talent.id, talent.tab, talent.tier, talent.column] + ids + [0] * (9 - len(ids))
                                   + [need.id if need else 0, 0, 0, need.ranks - 1 if need else 0, 0, 0, 0, 0])
+
+    # The class masks of the spells: Forever's are 128 bits, the server's world database's 64 (the realm's data
+    # directory takes them: `ClientData.spellMasks`). A rank spell has its first rank's.
+    masks = {}
+    for record in spell_dbc.records:
+        words = class_masks(record[0], forever)
+        if words:
+            masks[record[0]] = words
+    for talent_id, rank, spell in rank_rows:
+        first = [t.spell for ts in tabs.values() for t in ts if t.id == talent_id][0]
+        if first in masks:
+            masks[spell] = masks[first]
+    with open(os.path.join(out, "spell-masks.csv"), "w") as f:
+        f.write("# tools/forever/patch.py: spell, family flags' four words, each effect's four\n")
+        f.writelines(",".join(str(w) for w in [spell] + words) + "\n" for spell, words in sorted(masks.items()))
 
     talent_dbc = S.Dbc(os.path.join(dbc_dir, "Talent.dbc"))
     talent_dbc.records = sorted(talent_records)

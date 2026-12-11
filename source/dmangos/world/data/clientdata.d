@@ -1169,6 +1169,19 @@ struct ProcOptions
     uint charges;    /// `ProcCharges`
 }
 
+/**
+ * A spell's class masks, all four words, for a realm whose spells are wider than its client's own (a Forever realm's:
+ * 128 bits, `tools/forever/patch.py`): its family flags and each effect's class mask, the first two words and the
+ * other two.
+ */
+struct SpellMasks
+{
+    ulong family;        /// `SpellClassMask_0` and `_1`
+    ulong familyHigh;    /// `SpellClassMask_2` and `_3`
+    ulong[3] effect;     /// each effect's `EffectSpellClassMask_0` and `_1`
+    ulong[3] effectHigh; /// each effect's `EffectSpellClassMask_2` and `_3`
+}
+
 /// A row of 2.4.3's `WorldMapArea.dbc`: a zone of a map, and the map its content counts as (`virtualMap`, -1: its own;
 /// Eversong Woods and Azuremyst Isle are on map 530, but Azeroth's content, 0 and 1).
 struct WorldMapAreaEntry
@@ -1247,6 +1260,9 @@ final class ClientData
     /// Blizzard's proc data of each aura that procs (data/procs.csv, tools/fetch-procs.py: SpellAuraOptions). Empty
     /// without the file: the world database's `spell_proc_event` then (`dmangos.world.spells.procs.procRule`).
     ProcOptions[uint] procOptions;
+    /// A realm's own class masks by spell (data/spell-masks.csv, `tools/forever/patch.py`): over the world
+    /// database's. Empty without the file.
+    SpellMasks[uint] spellMasks;
     const(TaxiPathNodeEntry)*[][uint] taxiPathPoints;
     bool[uint] taxiNetwork;
     @DbcFile("AuctionHouse") DbcStore!(AuctionHouseEntry, auctionHouseFormat) auctionHouses;
@@ -1409,6 +1425,7 @@ final class ClientData
         data.loadCoefficients(buildPath(dataDir, "coefficients.csv"));
         data.loadInstanceResets(buildPath(dataDir, "instance-resets.csv"));
         data.loadProcs(buildPath(dataDir, "procs.csv"));
+        data.loadSpellMasks(buildPath(dataDir, "spell-masks.csv"));
         info!"loaded client data from %s (%s races, %s classes, %s skill lines, %s skill abilities)"(dir,
             data.races.rows.length, data.classes.rows.length, data.skillLines.rows.length,
             data.skillLineAbilities.rows.length);
@@ -1475,6 +1492,61 @@ final class ClientData
                     f[5].to!uint);
         }
         info!"proc data of %s spells from %s"(procOptions.length, path);
+    }
+
+    /**
+     * The class masks of `path` (`spell,` its family flags' four words, then each effect's four, a line; `#` comments),
+     * if it is there: only a realm with spells of its own has one.
+     */
+    void loadSpellMasks(string path)
+    {
+        import std.algorithm.iteration : map;
+        import std.array : array, split;
+        import std.conv : to;
+        import std.file : exists, readText;
+        import std.string : lineSplitter, strip;
+
+        if (!exists(path))
+            return;
+        foreach (line; readText(path).lineSplitter)
+        {
+            line = line.strip;
+            if (line.length == 0 || line[0] == '#')
+                continue;
+            const f = line.split(",").map!(to!uint).array;
+            if (f.length != 17)
+                continue;
+            ulong pair(size_t i)
+            {
+                return f[i] | ulong(f[i + 1]) << 32;
+            }
+            SpellMasks masks = {family: pair(1), familyHigh: pair(3)};
+            foreach (i; 0 .. 3)
+            {
+                masks.effect[i] = pair(5 + i * 4);
+                masks.effectHigh[i] = pair(7 + i * 4);
+            }
+            spellMasks[f[0]] = masks;
+        }
+        info!"class masks of %s spells from %s"(spellMasks.length, path);
+    }
+
+    // A line of spell-masks.csv: the words in pairs, the low one first.
+    unittest
+    {
+        import std.file : remove, tempDir, write;
+        import std.path : buildPath;
+
+        const path = buildPath(tempDir, "dmangos-spell-masks-test.csv");
+        write(path, "# spell, family 0-3, effect 1 0-3, effect 2 0-3, effect 3 0-3\n"
+            ~ "12345,1,2,3,4,5,6,7,8,0,0,0,0,0,0,0,9\n");
+        scope (exit) remove(path);
+        auto data = new ClientData;
+        data.loadSpellMasks(path);
+        const masks = data.spellMasks[12_345];
+        assert(masks.family == (1 | 2UL << 32) && masks.familyHigh == (3 | 4UL << 32));
+        assert(masks.effect[0] == (5 | 6UL << 32) && masks.effectHigh[0] == (7 | 8UL << 32));
+        assert(masks.effect[1] == 0 && masks.effectHigh[2] == 9UL << 32, "the fourth word of the third effect");
     }
 
     /// The instance reset intervals of `path` (`map,reset interval,max players` a line, `#` comments), if it is there.

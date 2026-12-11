@@ -148,8 +148,8 @@ ulong affectMaskOf(const(SpellInfo)* spell, size_t i) pure nothrow @nogc @safe
     return spell.casting.affectMask[i] || spell.casting.affectMask3[i] ? spell.casting.affectMask[i] : spell.itemType[i];
 }
 
-/// ditto: 3.3.5a's third word (0 in 1.12 and 2.4.3).
-uint affectMask3Of(const(SpellInfo)* spell, size_t i) pure nothrow @nogc @safe
+/// ditto: the words past the first two (3.3.5a's third; a Forever realm's third and fourth).
+ulong affectMask3Of(const(SpellInfo)* spell, size_t i) pure nothrow @nogc @safe
 {
     return spell.casting.affectMask3[i];
 }

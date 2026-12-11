@@ -229,7 +229,7 @@ DrCategory wotlkDrCategory(const ref SpellInfo spell) pure nothrow @nogc @safe
     enum uint mechanicDisarm = 3, mechanicRoot = 7, mechanicSilence = 9, mechanicSleep = 10, mechanicKnockout = 14,
         mechanicPolymorph = 17, mechanicBanish = 18, mechanicShackle = 20, mechanicHorror = 24, mechanicSapped = 30;
     const family = spell.casting.spellFamilyName, flags = spell.casting.spellFamilyFlags;
-    const uint word0 = cast(uint) flags, word1 = cast(uint)(flags >> 32), word2 = spell.casting.spellFamilyFlags3;
+    const uint word0 = cast(uint) flags, word1 = cast(uint)(flags >> 32), word2 = cast(uint) spell.casting.spellFamilyFlags3;
     const icon = spell.casting.spellIconId, visual = spell.casting.spellVisual;
     switch (family)
     {
@@ -352,7 +352,7 @@ int pvpCapOf(const ref SpellInfo spell) pure nothrow @nogc @safe
     {
         enum uint familyWarlock = 5, familyHunter = 9, familyPaladin = 10;
         const flags = spell.casting.spellFamilyFlags;
-        const uint word0 = cast(uint) flags, word1 = cast(uint)(flags >> 32), word2 = spell.casting.spellFamilyFlags3;
+        const uint word0 = cast(uint) flags, word1 = cast(uint)(flags >> 32), word2 = cast(uint) spell.casting.spellFamilyFlags3;
         switch (spell.casting.spellFamilyName)
         {
         case familyDruid:

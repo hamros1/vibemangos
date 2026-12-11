@@ -66,6 +66,14 @@ A Forever realm is a 1.12 realm with its own world database and its own data dir
   - Flamestrike's "one per mage at a time"
 - **Data directory.** The data directory has the patch's six tables in `dbc/`, and 1.12's own files for the rest.
   The server reads its talents, ranges, durations and radii from there.
+- **Class masks.** Forever's talents that change other spells (spell modifiers, auras 107 and 108, and the procs)
+  pick their spells by class mask, and its masks are 128 bits. Of the patch's 3940 class spells, 385 use the second
+  word, 300 the third and 200 the fourth; of 823 effects with a mask, 175, 87 and 73. The world database has 64 bits
+  (the family flags, and `spell_affect`, whose `spell_id` is a smallint that cannot hold Forever's new ids).
+  `patch.py` writes `spell-masks.csv`, which goes in the realm's data directory. It holds each spell's family flags
+  and each effect's mask, four words each, for the 3739 spells with any; a rank spell gets its first rank's. The
+  server reads it into `ClientData.spellMasks`, and its masks win over the database's: `SpellCastInfo` keeps the
+  words past the first two in `spellFamilyFlags3` and `affectMask3`, which 3.3.5a uses for its third word.
 
 The server's own loaders read both: `WorldData.load` on `foreverworld` with such a directory reads all of them
 (23821 spells; Battle Shout at Forever's 9, Fireball's 0.2 a level), and `ClientData` reads 467 talents in 27 tabs.

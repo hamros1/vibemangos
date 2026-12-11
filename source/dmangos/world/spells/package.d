@@ -179,8 +179,10 @@ struct SpellCastInfo
     uint[2] totemCategories;   /// 2.4.3's `TotemCategory`: kinds of tool (`TotemCategory.dbc`), one of each in the bags
     ulong[3] affectMask;       /// `spell_affect`: the spell family mask an effect affects, where it overrides `EffectItemType`
                                /// (3.3.5a: its own `EffectSpellClassMask`'s first two words)
-    uint[3] affectMask3;       /// 3.3.5a: the third word of an effect's class mask; 0 in 1.12 and 2.4.3
-    uint spellFamilyFlags3;    /// 3.3.5a: the third word of its family flags; 0 in 1.12 and 2.4.3
+    /// An effect's class mask past its first two words: 3.3.5a's third word (the low half), a Forever realm's third and
+    /// fourth (`ClientData.spellMasks`); 0 otherwise
+    ulong[3] affectMask3;
+    ulong spellFamilyFlags3;   /// its family flags past the first two words, as `affectMask3`
     uint runeCostId;           /// 3.3.5a: its `SpellRuneCost.dbc` row: the Death Knight's runes and runic power
     float[3] bonusMultiplier = 0; /// 3.3.5a's `EffectBonusMultiplier`: an effect's spell power coefficient
     uint[4] auraSpells;        /// 3.3.5a: an aura its caster needs, its target needs, its caster may not have, its
@@ -235,10 +237,19 @@ struct SpellProcEvent
     uint cooldown;             /// milliseconds between procs (Lightning Shield's 3000, 22648's 120000)
 }
 
-/// Whether `spell`'s family flags meet `mask` or, in 3.3.5a, its third word `mask3`.
-bool familyFlagsMeet(const ref SpellCastInfo spell, ulong mask, uint mask3) pure nothrow @nogc @safe
+/// Whether `spell`'s family flags meet `mask` or the words past it, `mask3` (3.3.5a's third; Forever's third and fourth).
+bool familyFlagsMeet(const ref SpellCastInfo spell, ulong mask, ulong mask3) pure nothrow @nogc @safe
 {
     return (spell.spellFamilyFlags & mask) != 0 || (spell.spellFamilyFlags3 & mask3) != 0;
+}
+
+// A Forever realm's fourth word (bits 96 to 127) is the high half of the words past the first two.
+unittest
+{
+    SpellCastInfo spell;
+    spell.spellFamilyFlags3 = 1UL << 40;
+    assert(familyFlagsMeet(spell, 0, 1UL << 40), "the fourth word's bit 8");
+    assert(!familyFlagsMeet(spell, 0, 1UL << 8) && !familyFlagsMeet(spell, 1UL << 40, 0), "not the third's, nor the second's");
 }
 
 /// `spell_template`'s columns of a spell's effects, in `SpellRow` order.
@@ -599,6 +610,15 @@ final class SpellData
         foreach (ref fix; affectMaskFixes)
             if (auto spell = data.byId.edit(fix.spell))
                 spell.casting.affectMask[fix.effect] = fix.mask;
+        // A realm's own class masks, all four words (a Forever realm's: `ClientData.spellMasks`), over the database's.
+        foreach (id, ref masks; client.spellMasks)
+            if (auto spell = data.byId.edit(id))
+            {
+                spell.casting.spellFamilyFlags = masks.family;
+                spell.casting.spellFamilyFlags3 = masks.familyHigh;
+                spell.casting.affectMask = masks.effect;
+                spell.casting.affectMask3 = masks.effectHigh;
+            }
         foreach (row; world.query!("SELECT spell_id, school_mask, spell_family_name, spell_family_mask_0, spell_family_mask_1, "
                 ~ "spell_family_mask_2, proc_flags, proc_ex, ppm_rate, custom_chance, cooldown_ms FROM spell_proc")())
             data.procEvents[row.get!uint(0)] = SpellProcEvent(row.get!uint(1), row.get!uint(2),
