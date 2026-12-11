@@ -226,8 +226,12 @@ attack came every time, and Improved Starfire stunned twice (1.12's proc put bac
 now their effects' (`CHANCE_FROM_EFFECT`), and Improved Starfire keeps Forever's effects (`RULE_DUMMIES`). Still
 1.12's in what triggers them, against Forever's tooltips: Fire Power, Shatter, Enrage, Reckoning's crits, Blood
 Craze, Blessed Recovery, Improved Shadow Bolt, Nightfall, Soul Siphon, Thick Hide, Overgrowth, Illumination,
-Inspiration, Elemental Devastation, Relentless Strikes, Remorseless Attacks, Vindication, Pyroclasm; each class's
-rules take them in turn.
+Inspiration, Elemental Devastation, Vindication, Pyroclasm; each class's rules take them in turn.
+
+Where Forever's server code holds a number 1.12's kept effect has its own (`worlddb.py`'s `forever_numbers`):
+Relentless Strikes' 5 ranks restore energy at their "$m1% chance per Combo Point" (4% to 20%), where each had 1.12's
+20%; Remorseless Attacks' buff gives rank 1's 20% (Forever's one buff, 14143, takes the talent's amount; its data
+says 40), and rank 2's (1.12's 14149, 40%) takes 14143's mask, Mutilate's crit too (`patch.py`'s `MASK_STAND_INS`).
 
 The talents with no proc row of 1.12's (Missile Barrage, Fingers of Frost, Heating Up) see a cast's end as a proc
 too; their rules take a hit that landed alone, so each rolls once a cast.

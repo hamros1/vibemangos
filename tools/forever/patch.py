@@ -213,6 +213,10 @@ SERVER_FIELDS = {1290261: {"ProcFlags": 0x14, "ProcChance": 100},
 # whose proc is 1.12's (tools/forever/worlddb.py kept_effects) at Forever's ProcChance of 100, which fired every time:
 # Setup's "$m1% chance" (15% to 45%), Blood Frenzy's "$m1% chance" (50%), Improved Starfire's "$s2% chance" (its own
 # proc's), Reckoning's "$m1% chance after Blocking" (its 2.5 times after a crit is not yet built).
+# 1.12's spells Forever lacks that stand in for one of its own, with its class masks: Remorseless Attacks rank 2's buff
+# (14149) for Forever's one (14143, Mutilate's crit too)
+MASK_STAND_INS = {14149: 14143}
+
 CHANCE_FROM_EFFECT = {1289682: 0, 1310316: 0, 11180: 1, 13983: 0, 16958: 0, 16850: 1, 20177: 0}
 
 # The 1.12 client's packets name a spell in 16 bits in places (the spellbook at login, cooldowns, a superseded spell).
@@ -409,6 +413,8 @@ def main():
         first = [t.spell for ts in tabs.values() for t in ts if t.id == talent_id][0]
         if first in masks:
             masks[spell] = masks[first]
+    for spell, stand_in in MASK_STAND_INS.items():
+        masks[spell] = masks[stand_in]
     remap = renumber(spell_dbc, talent_records, masks, rank_rows, max(originals) + 1)
     with open(os.path.join(out, "forever-ids.csv"), "w", newline="") as f:
         writer = csv.writer(f)

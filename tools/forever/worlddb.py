@@ -137,6 +137,30 @@ def kept_effects(record, before):
     return server
 
 
+# Forever's numbers where its server code has them and 1.12's kept effect has its own (`kept_effects`):
+# - Relentless Strikes: its 5 ranks' "$m1% chance per Combo Point" (4% to 20%), 1.12's 20% a point in each
+#   (`PER_POINT_FROM_DUMMY`: the talent's first rank, the dummy's effect)
+# - Remorseless Attacks: Forever's one buff (14143) takes the talent's "$m1% increased critical strike chance",
+#   Forever's 40 in the buff's own data; rank 1's buff takes rank 1's 20 (`AMOUNT_FROM_TALENT`: buff, rank, effect).
+#   Rank 2's (1.12's 14149, 40) keeps its own, with 14143's mask (`patch.py`'s `MASK_STAND_INS`).
+PER_POINT_FROM_DUMMY = {14179: 0}
+AMOUNT_FROM_TALENT = {14143: (14144, 0)}
+
+
+def forever_numbers(server, record, by_id, ranks_of):
+    """`server` (a server row) with Forever's numbers where 1.12's kept effect has its own (see above)."""
+    for first, n in PER_POINT_FROM_DUMMY.items():
+        if record[0] in ranks_of.get(first, ()):
+            server[S.INDEX["EffectPointsPerComboPoint%d" % n]] = struct.unpack("<I", struct.pack(
+                "<f", record[S.INDEX["EffectBasePoints%d" % n]] + 1))[0]
+            server[S.INDEX["EffectBasePoints%d" % n]] = 0xFFFFFFFF  # (-1, its one die: 0 before the points)
+            server[S.INDEX["EffectDieSides%d" % n]] = 1
+    if record[0] in AMOUNT_FROM_TALENT:
+        talent, n = AMOUNT_FROM_TALENT[record[0]]
+        server[S.INDEX["EffectBasePoints%d" % n]] = by_id[talent][S.INDEX["EffectBasePoints%d" % n]]
+    return server
+
+
 def rank_stand_ins(base_dir, patched_dir, old):
     """For each rank spell of a talent 1.12 lacks (a talent whose rank count Forever changed: Flurry's 3 of 1.12's
     5), the 1.12 rank as far along: rank r of n is 1.12's rank round(r * k / n) of k, its last its last."""
@@ -164,6 +188,7 @@ def main():
     by_id = {r[0]: r for r in patched.records}
     updates = inserts = areas = kept = 0
     stand_ins = rank_stand_ins(sys.argv[1], sys.argv[2], old)
+    ranks_of = {t[4]: [s for s in t[4:13] if s] for t in S.Dbc(os.path.join(sys.argv[2], "Talent.dbc")).records}
     print("-- tools/forever/worlddb.py: the Forever client patch's spells")
     for record in patched.records:
         before = old.get(record[0])
@@ -173,6 +198,8 @@ def main():
         server = kept_effects(record, before or stand_ins.get(record[0]))
         if server is not None:
             record, kept = server, kept + 1
+        if record[0] in AMOUNT_FROM_TALENT or any(record[0] in ranks_of.get(f, ()) for f in PER_POINT_FROM_DUMMY):
+            record = forever_numbers(list(record), by_id[record[0]], by_id, ranks_of)
         if before is None:
             names = ", ".join("`%s`" % c["name"] for c in columns)
             print("INSERT INTO spell_override (%s) VALUES (%s);" % (names, ", ".join(value(record, patched, c)
