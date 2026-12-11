@@ -95,6 +95,12 @@ final class Taxi
         me.deliver(taxiNodeStatus(request.guid, knowsNode(me.state.data.taxiMask, node)));
     }
 
+    /// The flight node `node` known (a flight master's; a boost's, `dmangos.world.gm.boost`); false if it was.
+    package(dmangos.world) bool learnFlightNode(uint node)
+    {
+        return learnNode(me.state.data.taxiMask, node);
+    }
+
     /// The player talks to a flight master: a new node learned, or the map of the known ones.
     @Handles(Opcode.CMSG_TAXIQUERYAVAILABLENODES, WorldState.inWorld)
     void handleTaxiQueryAvailableNodes(const ClientGuid request)
@@ -106,7 +112,7 @@ final class Taxi
         if (node == 0)
             return;
         // A node not known yet: learned, and the client told.
-        if (learnNode(me.state.data.taxiMask, node))
+        if (learnFlightNode(node))
         {
             me.deliver(newTaxiPath());
             me.deliver(taxiNodeStatus(request.guid, known: true));

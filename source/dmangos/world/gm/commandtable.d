@@ -403,6 +403,7 @@ immutable ChatCommand[] characterCommandTable = [
     action("resetskills", permit("character.learn"), "handleResetSkillsCommand", "", "Restore the character's starting skills."),
     action("additem", permit("character.modify"), "handleAddInvItemCommand", "<item-id> [count] [random-property]", "Give items to the selected player.", "give"),
     action("removeitem", permit("character.modify"), "handleRemoveItemCommand", "<item-id> [count]", "Remove items from the selected player.", "take"),
+    action("boost", permit("character.modify"), "handleBoostCommand", "", "Boost the selected player to 58 (2.4.3) or 70 (3.3.5a), as Classic's boosts did."),
     action("additemset", permit("character.modify"), "handleAddItemSetCommand", "<set-id>", "Give an item set to the selected player."),
     action("advanceallskills", permit("character.learn"), "handleAdvanceAllSkillsCommand", "<points>", "Raise all skills by the given number of points."),
     action("getstanding", permit("character.modify"), "handleGetStandingCommand", "<faction-id>", "Show standing with a faction."),

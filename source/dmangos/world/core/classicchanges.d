@@ -98,6 +98,9 @@ struct ClassicChanges
      */
     @JsonName("pickpockets_per_hour") uint pickpocketsPerHour;
 
+    /// `.character boost` (`dmangos.world.gm.boost`): the Classic boost, to 58 on 2.4.3 or 70 on 3.3.5a.
+    @JsonName("character_boost") bool characterBoost;
+
     /**
      * 3.3.5a: Icecrown Citadel's buff, in percent (5 to 30, by fives; 0: none). With `icecrown_buff_ramp_start` (Unix
      * time) instead it grows as Wrath Classic's did: 5% from then, 5% more every two weeks, up to 30%.
@@ -276,14 +279,14 @@ struct ClassicChanges
             raidWideBloodlust = true;
             goto case "tbc-classic";
         case "tbc-classic":
-            servicesChannel = dungeonEntryRules = professionRingEnchants = raidLootTrading = true;
+            servicesChannel = dungeonEntryRules = professionRingEnchants = raidLootTrading = characterBoost = true;
             badgeCatchUp = badgeCatchUp ? badgeCatchUp : 2;
             arenaItemBans = true;
             boostXpLevelGap = boostXpLevelGap ? boostXpLevelGap : 10;
             factionBalancePercent = factionBalancePercent ? factionBalancePercent : 60;
             return;
         case "wrath-classic":
-            servicesChannel = boostCrowdControlImmunity = raidLootTrading = true;
+            servicesChannel = boostCrowdControlImmunity = raidLootTrading = characterBoost = true;
             pickpocketsPerHour = pickpocketsPerHour ? pickpocketsPerHour : 300;
             boostXpLevelGap = boostXpLevelGap ? boostXpLevelGap : 10;
             factionBalancePercent = factionBalancePercent ? factionBalancePercent : 60;
@@ -311,6 +314,7 @@ struct ClassicChanges
         enforce(isWotlk || !(deathKnightWithoutLevel || accountMounts || ridingSkillMountSpeed
             || encounterResetCooldownMinutes), "classic_changes: death_knight_without_level, account_mounts, "
             ~ "riding_skill_mount_speed and encounter_reset_cooldown_minutes are 3.3.5a's");
+        enforce(!characterBoost || isTbc, "classic_changes.character_boost is 2.4.3's and 3.3.5a's");
         enforce(titanRuneProtocol <= 2 && (!titanRuneProtocol || isWotlk) && titanRunePlayers >= 1 && titanRunePlayers <= 5
             && titanRuneHealthPercent <= 1000 && titanRuneDamagePercent <= 1000,
             "classic_changes.titan_rune_* are 3.3.5a's: protocol 0 to 2, players 1 to 5, percents up to 1000");

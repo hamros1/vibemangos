@@ -147,6 +147,39 @@ private void boostedExperience(WorldData data, ClientData client)
         format!"about a tenth of it: %s of %s"(boosted, alone));
 }
 
+/**
+ * The character boost (`character_boost`): a level 10 human warrior in Stormwind to 58, in green plate of 48 and
+ * up (its plate taught), with four Huge Brown Sacks, Apprentice Riding, the Brown Horse Bridle, weapon skills at
+ * 290 and twenty gold. Draenei and those at 58 are refused.
+ */
+private void characterBoost(WorldData data, ClientData client)
+{
+    import dmangos.world.gm.boost : boost, boostGear, boostRefusal;
+
+    enum uint warrior = 1, human = 1, draenei = 11, plate = 4, riding = 762, swords = 43;
+    assert(boostRefusal(draenei, warrior, 10) !is null && boostRefusal(human, warrior, 58) !is null
+        && boostRefusal(human, warrior, 57) is null);
+    auto party = new Party(data, client, 0, Position(-8913, 554, 94), level: 10);
+    auto me = party.players[0].character;
+    const gear = boostGear(data, warrior, human, alliance: true, level: 58);
+    assert(gear.length >= 12, "a set");
+    boost(me, data);
+    assert(me.state.level == 58 && me.state.skillValue(riding)[0] == 75 && me.state.skillValue(swords)[0] == 290);
+    assert(me.state.knowsSpell(33_388) && me.state.money.amount == 200_000);
+    uint worn, sacks, bridles;
+    foreach (pick; gear)
+        if (auto item = me.state.inventory[255, pick.slot])
+            worn += item.proto.entry == pick.item;
+    foreach (ubyte slot; 19 .. 23)
+        if (auto bag = me.state.inventory[255, slot])
+            sacks += bag.proto.entry == 4499;
+    foreach (ubyte slot; 23 .. 39)
+        if (auto item = me.state.inventory[255, slot])
+            bridles += item.proto.entry == 5656;
+    assert(worn == gear.length && sacks == 4 && bridles == 1, "worn, the bags, the mount");
+    assert(me.state.inventory[255, 4].proto.itemClass == plate && me.state.inventory[255, 4].proto.subClass == plate);
+}
+
 /// An enchanter's ring enchant (`profession_ring_enchants`): +4 Stats (2931) works for a non-enchanter only
 /// without the rule, and for an enchanter with it.
 private void ringEnchants(WorldData data, ClientData client)
@@ -229,6 +262,7 @@ private void arenaBans(ClientData client)
 void checkClassicChanges(WorldData data, ClientData client)
 {
     arenaBans(client);
+    characterBoost(data, client);
     boostedCreature(data, client);
     ringEnchants(data, client);
     boostedExperience(data, client);
