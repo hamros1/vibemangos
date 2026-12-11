@@ -13,7 +13,7 @@ The server (`ClientData.procs`) takes a row's recovery only where the row is the
 changed some auras afterwards (Omen of Clarity procs from spells there); those keep the world database's
 `spell_proc_event` cooldown. Blizzard's data: not committed. docs/FORMULAS.md, "Procs".
 
-    tools/fetch-procs.py DATA_DIR [BUILD]
+    tools/fetch-procs.py DATA_DIR [BUILD [ID_MAP]]
 """
 import csv, io, os, struct, sys, urllib.request
 
@@ -33,12 +33,17 @@ def main():
         return 2
     data_dir = sys.argv[1]
     build = sys.argv[2] if len(sys.argv) > 2 else BUILD
+    # A Forever realm's client names Forever's new spells by other ids (tools/forever/patch.py's forever-ids.csv)
+    ids = {}
+    if len(sys.argv) > 3:
+        with open(sys.argv[3]) as f:
+            ids = {int(r['forever']): int(r['client']) for r in csv.DictReader(f)}
     known = spell_ids(os.path.join(data_dir, 'dbc', 'Spell.dbc'))
     request = urllib.request.Request(URL % build, headers={'User-Agent': 'dmangos-data-tool'})
     text = urllib.request.urlopen(request, timeout=120).read().decode('utf-8')
     rows = []
     for row in csv.DictReader(io.StringIO(text)):
-        spell = int(row['SpellID'])
+        spell = ids.get(int(row['SpellID']), int(row['SpellID']))
         procs = row['ProcTypeMask_0'] != '0' or row['ProcTypeMask_1'] != '0' or row['ProcCategoryRecovery'] != '0'
         if spell in known and row['DifficultyID'] == '0' and procs:
             rows.append((spell, int(row['ProcTypeMask_0']) & 0xffffffff, int(row['ProcTypeMask_1']) & 0xffffffff,

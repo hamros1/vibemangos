@@ -12,7 +12,7 @@ as a script effect); otherwise it uses the 1.12 formula (docs/FORMULAS.md). Bliz
 The 2.4.3 client's Spell.dbc has none either; TBC Anniversary's (the `wow_anniversary` builds, TBCA below) has them
 as 2.4.3's game data made them (Frostbolt's 0.814, Immolate's 0.2 and 0.13 a tick, an area spell's less).
 
-    tools/fetch-coefficients.py DATA_DIR [BUILD]      (1.12: Classic Era's BUILD; 2.4.3: data-2.4.3 TBCA)
+    tools/fetch-coefficients.py DATA_DIR [BUILD [ID_MAP]]      (1.12: Classic Era's BUILD; 2.4.3: data-2.4.3 TBCA)
 """
 import csv, io, os, struct, sys, urllib.request
 
@@ -33,12 +33,17 @@ def main():
         return 2
     data_dir = sys.argv[1]
     build = sys.argv[2] if len(sys.argv) > 2 else BUILD
+    # A Forever realm's client names Forever's new spells by other ids (tools/forever/patch.py's forever-ids.csv)
+    ids = {}
+    if len(sys.argv) > 3:
+        with open(sys.argv[3]) as f:
+            ids = {int(r['forever']): int(r['client']) for r in csv.DictReader(f)}
     known = spell_ids(os.path.join(data_dir, 'dbc', 'Spell.dbc'))
     request = urllib.request.Request(URL % build, headers={'User-Agent': 'dmangos-data-tool'})
     text = urllib.request.urlopen(request, timeout=120).read().decode('utf-8')
     rows = []
     for row in csv.DictReader(io.StringIO(text)):
-        spell = int(row['SpellID'])
+        spell = ids.get(int(row['SpellID']), int(row['SpellID']))
         if spell in known and row['DifficultyID'] == '0':
             rows.append((spell, int(row['EffectIndex']), int(row['Effect']), int(row['EffectAura']),
                          float(row['EffectBonusCoefficient'] or 0)))

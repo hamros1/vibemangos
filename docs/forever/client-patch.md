@@ -74,6 +74,13 @@ A Forever realm is a 1.12 realm with its own world database and its own data dir
   The server reads its talents, ranges, durations, radii, masks, procs and coefficients from there. Loading
   `foreverworld` with it, the server names 90 ids in the spells that mean nothing in 1.12: Forever's new mechanics
   below. Before the target translations it named 153.
+- **Spell ids.** The 1.12 client names a spell in 16 bits in places: the spellbook it gets at login
+  (`SMSG_INITIAL_SPELLS`), cooldowns, and `SMSG_SUPERCEDED_SPELL`. Forever's new spells start at 1.2 million, so
+  `patch.py` renumbers every spell past 65535 from 1.12's last id (33392) up, skipping ids in use (1451 spells, last
+  34835). It renumbers them everywhere the patch names them: records, triggers, aura 332's replacing spell, `$id`
+  references in texts, talents, masks, and rank rows. `forever-ids.csv` is the map (Spearing Strike 1310222 is
+  34427, the Blizzard tick 1279976 is 34301). `fetch-procs.py` and `fetch-coefficients.py` take it as a third
+  argument, and `datadir.py` passes it. The closure also follows aura 332's replacing spells (Vanguard's three).
 - **Class masks.** Forever's talents that change other spells (spell modifiers, auras 107 and 108, and the procs)
   pick their spells by class mask, and its masks are 128 bits. Of the patch's 3940 class spells, 385 use the second
   word, 300 the third and 200 the fourth; of 823 effects with a mask, 175, 87 and 73. The world database has 64 bits

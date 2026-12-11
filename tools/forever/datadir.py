@@ -69,7 +69,8 @@ def main():
         if os.path.islink(os.path.join(target, name)):
             os.remove(os.path.join(target, name))
     for tool in ("fetch-procs.py", "fetch-coefficients.py"):
-        subprocess.run([sys.executable, os.path.join(TOOLS, tool), target, build], check=True)
+        subprocess.run([sys.executable, os.path.join(TOOLS, tool), target, build,
+                        os.path.join(patch_out, "forever-ids.csv")], check=True)
 
     with open(os.path.join(patch_out, "spell-ids.csv")) as f:
         ranks = list(csv.DictReader(f))

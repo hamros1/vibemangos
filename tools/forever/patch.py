@@ -10,6 +10,9 @@
   spell; rank k is it with every effect's value k times (Classic Era's rank spell's id where the talent was Era's with
   those ranks, a new id above Forever's otherwise).
 - Talent.dbc is Forever's trees (`talents.py`), all 27 tabs.
+- Ids: the 1.12 client names a spell in 16 bits in places (its spellbook at login), so every spell past 65535
+  (Forever's new ones, from 1.2 million up, and our rank spells) is renumbered from 1.12's last id up, everywhere
+  the patch names it (`renumber`; OUT_DIR/forever-ids.csv is the map).
 
 - Icons: 1.12's SpellIcon row of the texture, or a new row for one we ship (TBC's and Wrath's icons, out of those
   clients' archives); a texture neither has keeps the spell's 1.12 icon (a new spell: the question mark).
@@ -157,6 +160,50 @@ def class_masks(spell, forever):
     return words if any(words) else None
 
 
+# The 1.12 client's packets name a spell in 16 bits in places (the spellbook at login, cooldowns, a superseded spell).
+LAST_ID = 0xFFFF
+ID_TOKEN = re.compile(r"(\$(?:@[a-z]+)?)(\d{5,7})")
+OVERRIDE_SPELL = 332  # aura: base points the spell that replaces the misc value's
+
+
+def renumber(spell_dbc, talent_records, masks, rank_rows, first_free):
+    """Every spell past `LAST_ID` (Forever's new ones, ours), renumbered from `first_free` (past 1.12's last) up, the
+    ids in use skipped, in every place that names it: its record, triggers, an override aura's spell, the texts
+    (`$1279976m1`), the talents' ranks, the masks and rank rows. The map, Forever's id to the client's."""
+    used = {r[0] for r in spell_dbc.records}
+    remap, free = {}, first_free
+    for record in sorted(spell_dbc.records, key=lambda r: r[0]):
+        if record[0] > LAST_ID:
+            while free in used:
+                free += 1
+            remap[record[0]] = free
+            used.add(free)
+    if free > LAST_ID:
+        raise SystemExit("more spells than 16-bit ids")
+    texts = {}
+    for record in spell_dbc.records:
+        record[0] = remap.get(record[0], record[0])
+        for n in range(3):
+            trigger = S.INDEX["EffectTriggerSpell%d" % n]
+            record[trigger] = remap.get(record[trigger], record[trigger])
+            if record[S.INDEX["EffectApplyAuraName%d" % n]] == OVERRIDE_SPELL:
+                points = S.INDEX["EffectBasePoints%d" % n]
+                record[points] = remap.get(record[points] + 1, record[points] + 1) - 1
+        for name in S.STRINGS:
+            field = S.INDEX[name + "0"]
+            if record[field] not in texts:
+                old = spell_dbc.text(record[field])
+                new = ID_TOKEN.sub(lambda m: m.group(1) + str(remap.get(int(m.group(2)), int(m.group(2)))), old)
+                texts[record[field]] = record[field] if new == old else spell_dbc.add(new)
+            record[field] = texts[record[field]]
+    for record in talent_records:
+        record[4:13] = [remap.get(s, s) for s in record[4:13]]
+    for spell in list(masks):
+        masks[remap.get(spell, spell)] = masks.pop(spell)
+    rank_rows[:] = [(talent, rank, remap.get(spell, spell)) for talent, rank, spell in rank_rows]
+    return remap
+
+
 def unknown_mechanics(spell_dbc, base_ids, out):
     """The effect and aura ids of the patch's changed and new spells that the server has no meaning for
     (`dmangos.world.spells.ids`), with up to three spells each: a markdown table, step 3's list."""
@@ -239,6 +286,8 @@ def main():
     while queue:
         spell = queue.pop()
         more = {signed(int(x["EffectTriggerSpell"])) for x in forever.effects[spell].values()}
+        more |= {int(float(x["EffectBasePointsF"] or 0)) for x in forever.effects[spell].values()
+                 if x["EffectAura"] == str(OVERRIDE_SPELL)}
         text = forever.text.get(spell, {})
         for column in ("Description_lang", "AuraDescription_lang"):
             more |= {int(m) for m in REFERENCE.findall(text.get(column, ""))}
@@ -292,6 +341,11 @@ def main():
         first = [t.spell for ts in tabs.values() for t in ts if t.id == talent_id][0]
         if first in masks:
             masks[spell] = masks[first]
+    remap = renumber(spell_dbc, talent_records, masks, rank_rows, max(originals) + 1)
+    with open(os.path.join(out, "forever-ids.csv"), "w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["forever", "client"])
+        writer.writerows(sorted(remap.items()))
     with open(os.path.join(out, "spell-masks.csv"), "w") as f:
         f.write("# tools/forever/patch.py: spell, family flags' four words, each effect's four\n")
         f.writelines(",".join(str(w) for w in [spell] + words) + "\n" for spell, words in sorted(masks.items()))
@@ -312,8 +366,9 @@ def main():
         writer = csv.writer(f)
         writer.writerow(["talent", "rank", "spell"])
         writer.writerows(rank_rows)
-    print("spells: %d of 1.12's changed, %d texts, %d added, %d rank spells; talents: %d; icons: %d (%d lacked)"
-          % (changed, texts, added, len(rank_rows), len(talent_records), len(icons.dbc.records), len(icons.wanted)))
+    print("spells: %d of 1.12's changed, %d texts, %d added, %d rank spells, %d renumbered; talents: %d; icons: %d "
+          "(%d lacked)" % (changed, texts, added, len(rank_rows), len(remap), len(talent_records),
+                           len(icons.dbc.records), len(icons.wanted)))
     for problem in problems:
         print("problem:", problem)
 
