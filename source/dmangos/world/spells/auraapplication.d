@@ -779,7 +779,8 @@ private bool auraRefused(ref Caster caster, UnitRef target, const(SpellInfo)* sp
  * `MECHANIC_DURATION_MOD` (232, together) and `_NOT_STACK` (234, the strongest) make it shorter or longer (CMaNGOS-tbc
  * `Unit::CalculateAuraDuration`: Iron Will, Hardiness, the racials). 3.3.5a also by its dispel type (245, together:
  * Mage Armor's "the duration of all harmful Magic effects used against you is reduced by $s3%"; 246, the strongest:
- * Master Poisoner's poisons, Pure of Heart's curses, diseases and poisons).
+ * Master Poisoner's poisons, Pure of Heart's curses, diseases and poisons). 1.12's spells have none of them; a Forever
+ * realm's 232 do (Iron Will: "Reduces the duration of Stun and Fear effects inflicted on you by $s1%").
  */
 int mechanicDuration(A)(const ref A auras, const(SpellInfo)* spell, size_t i, int ms)
 {
@@ -787,7 +788,8 @@ int mechanicDuration(A)(const ref A auras, const(SpellInfo)* spell, size_t i, in
 
     const mechanic = spell.casting.effectMechanic[i] ? spell.casting.effectMechanic[i] : spell.casting.mechanic;
     const dispel = isWotlk ? spell.casting.dispel : 0;
-    if (!isTbc || (!mechanic && !dispel) || ms <= 0)
+    // (1.12's spells have none of these auras, a Forever realm's do: Iron Will, Unyielding Faith)
+    if ((!mechanic && !dispel) || ms <= 0)
         return ms;
     int together, strongest, strongestOfDispel;
     if (mechanic)

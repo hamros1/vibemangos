@@ -206,6 +206,9 @@ The warrior's rules not yet built:
     armor ignored (Mace Specialization, Serrated Blades), is 3.3.5a's meaning too, which 1.12's server reads only for
     a Forever realm (`Fighter.armorIgnoredPercent`, by the main hand's weapon). 290, all crit chance, is 3.3.5a's,
     which every version's server reads.
+  - Forever's 232, a mechanic's duration (Iron Will's stuns and fears, Unyielding Faith), was read on 2.4.3 and
+    3.3.5a only; 1.12's spells have none, so the server now reads it on every version
+    (`auraapplication.mechanicDuration`).
   - the target pair 132/31 is 1.12's party around the caster, 20 (Prayer of Healing); 153 is a raid's class, 61
     (the Greater Blessings); 87/16 is the enemies in the area at the destination, 28 (`MODERN_TARGETS`)
 - **What it cannot translate.** The rest are new mechanics. Blizzard, for one, is now a dummy, an area trigger (179)
