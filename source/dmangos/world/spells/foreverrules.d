@@ -79,6 +79,13 @@
  *   increases your movement speed by $s2% for $34564d after Sapping a target": Sap's limit (`sapTargets`; 1.12's
  *   own "Only 1 target may be sapped at a time"), and its proc (aura 231, the speed by its value) only at a Sap that
  *   landed (`quickGetawayProcs`; the patch gives it the proc flag of a melee ability's hit).)
+ * $(LI Death Mark (1316709, 1325756 to 1325758): "Finishing move that marks the target, storing a portion of the
+ *   damage dealt by your attacks per Combo Point. Garrote and Rupture damage is stored at twice the rate. After $d,
+ *   the stored damage is dealt, up to a maximum increased by Attack Power and Critical Strike chance": its first
+ *   effect's one tick (6 sec) deals what its rogue's blows on the target stored (`deathMarkStores`), at its
+ *   description variables' `$ratio` 12% a combo point, to a cap of its rank's "1 point: ... damage cap" formula
+ *   (`deathMarkValues`; `$apm` taken as 1). Coup de Grace (14162, 1.12's Improved Eviscerate's id) "increases the
+ *   damage and storage rate of your Death Mark ability by $m2%": the rate, and the cap by its `$coup`.)
  * Ice Lance and Arcane Wrath are no talents: their spells are the mage's (family 3) of their icons, which no other
  * mage spell of the patch's has.)
  */
@@ -515,6 +522,84 @@ bool quickGetawayProcs(S)(const ClientData client, uint auraSpell, const(S)* spe
         && spell.casting.spellFamilyName == rogue && (spell.casting.spellFamilyFlags & sapFlag));
 }
 
+/// Forever's Death Mark's ranks, and Coup de Grace (1.12's Improved Eviscerate's id).
+enum uint[4] deathMarkRanks = [1_316_709, 1_325_756, 1_325_757, 1_325_758];
+enum uint coupDeGrace = 14_162;
+
+/// Death Mark's damage cap by rank: its base and its share a combo point (its description's `(63+(1*102)+...`).
+private immutable int[2][4] deathMarkCaps = [[63, 102], [98, 158], [138, 217], [156, 245]];
+
+/// The rank of Death Mark `spell` is (1 to 4); 0, another spell.
+uint deathMarkRank(const ClientData client, uint spell)
+{
+    foreach (r, id; deathMarkRanks)
+        if (client.foreverSpell(id) == spell)
+            return cast(uint) r + 1;
+    return 0;
+}
+
+/**
+ * Death Mark `spell`'s amounts at a cast with `points` combo points, by its rogue's `attackPower`, crit chance
+ * (`crit`, percent) and `auras` (Coup de Grace): nothing stored yet (the first), the damage cap
+ * (`((63+(1*102)+1*$<maxAP>*$apm)*($mcrit/100+1))*$<coup>`, `$maxAP` 0.04, `$coup` 1.5 more by Coup de Grace) and the
+ * share of damage it stores, in hundredths of a percent (`$ratio` 12 a point, more by Coup de Grace). Another spell's
+ * stay as they were.
+ */
+void deathMarkValues(A)(const ClientData client, uint spell, uint points, int attackPower, float crit, const A[] auras,
+    ref int[3] values)
+{
+    const rank = deathMarkRank(client, spell);
+    if (!rank || !points)
+        return;
+    int coup;
+    foreach (aura; auras)
+        if (isForeverTalent(client, aura.spell.id, coupDeGrace))
+            coup = aura.amount[1];
+    const cap = deathMarkCaps[rank - 1];
+    values[0] = 0;
+    values[1] = cast(int)((cap[0] + cap[1] * points + points * 0.04 * attackPower) * (crit / 100 + 1) * 1.5
+        * (coup / 100.0 + 1));
+    values[2] = cast(int)(12 * points * (100 + coup));
+}
+
+/**
+ * What a Death Mark (`markSpell`, its `amounts` as `deathMarkValues` set them) holds after its rogue dealt `damage`
+ * to its target by `spell` (null: a swing): a share of it more, twice that of Garrote's or Rupture's, to its cap;
+ * its own tick's, nothing more.
+ */
+int deathMarkStored(S)(const ClientData client, uint markSpell, const int[3] amounts, uint damage, const(S)* spell)
+{
+    import std.algorithm.comparison : min;
+
+    enum uint rogue = 8;
+    enum ulong garroteAndRupture = 0x100 | 0x10_0000;
+    if (!deathMarkRank(client, markSpell) || (spell !is null && deathMarkRank(client, spell.id)))
+        return amounts[0];
+    const twice = spell !is null && spell.casting.spellFamilyName == rogue
+        && (spell.casting.spellFamilyFlags & garroteAndRupture);
+    return cast(int) min(amounts[0] + cast(long) damage * amounts[2] * (twice ? 2 : 1) / 10_000, amounts[1]);
+}
+
+/**
+ * A Forever realm: `damage` `attacker` dealt `victim` by `spell` (null: a swing) goes into the attacker's Death Mark
+ * on it (`deathMarkStored`).
+ */
+void deathMarkStores(U, S)(U attacker, U victim, uint damage, const(S)* spell)
+{
+    import dmangos.world.combat.unit : UnitKind;
+
+    if (!damage || !attacker || attacker.kind != UnitKind.player || attacker == victim
+            || !attacker.session.env.settings.forever)
+        return;
+    auto set = victim.auraSet;
+    if (set is null)
+        return;
+    const client = attacker.session.env.clientData;
+    foreach (aura; set.list)
+        if (aura.caster == attacker.combatGuid && deathMarkRank(client, aura.spell.id))
+            aura.amount[0] = deathMarkStored(client, aura.spell.id, aura.amount, damage, spell);
+}
+
 /// Forever's Venom and its buff, Boot Knife (their first ranks), and Shank's family flag (Forever's).
 enum uint venom = 1_329_328, venomBuff = 1_310_703, bootKnife = 1_329_286;
 enum ulong shankFlag = 0x2000_0000;
@@ -695,6 +780,32 @@ unittest
     assert(sapTargets(&sap, true, FakeAura[].init, client) == 1 && sapTargets(&gouge, true, auras, client) == 0);
     assert(quickGetawayProcs(client, 34_450, &sap, true) && !quickGetawayProcs(client, 34_450, &gouge, true));
     assert(!quickGetawayProcs(client, 34_450, &sap, false) && quickGetawayProcs(client, 12_294, &gouge, true));
+}
+
+// Death Mark: rank 1 at 5 points and 1000 attack power, 10% crit, Coup de Grace's rank 3 (20%): a cap of
+// ((63 + 510 + 200) * 1.1) * 1.5 * 1.2, 72% stored, Rupture's twice, its own tick's nothing; another spell's as it was.
+unittest
+{
+    static struct Casting { uint spellFamilyName; ulong spellFamilyFlags; }
+    static struct FakeSpell { uint id; Casting casting; }
+    static struct FakeAura { const(FakeSpell)* spell; int[3] amount; }
+
+    auto client = new ClientData;
+    client.foreverIds[1_316_709] = 34_509;
+    client.addTalentSpell(14_164, 276, 2);
+    client.addTalentSpell(14_162, 276, 0);
+    const coup = FakeSpell(14_164);
+    int[3] values = [3, 0, 0];
+    deathMarkValues(client, 34_509, 5, 1000, 10, [FakeAura(&coup, [20, 20, 0])], values);
+    assert(values[0] == 0 && values[1] == cast(int)(773 * 1.1 * 1.5 * 1.2) && values[2] == 7200);
+    int[3] other = [3, 0, 0];
+    deathMarkValues(client, 11_300, 5, 1000, 10, FakeAura[].init, other);
+    assert(other == [3, 0, 0] && deathMarkRank(client, 34_509) == 1 && !deathMarkRank(client, 11_300));
+    const rupture = FakeSpell(11_275, Casting(8, 0x10_0000)), mark = FakeSpell(34_509);
+    assert(deathMarkStored!FakeSpell(client, 34_509, values, 1000, null) == 720);
+    assert(deathMarkStored(client, 34_509, values, 1000, &rupture) == 1440);
+    assert(deathMarkStored(client, 34_509, values, 1000, &mark) == 0);
+    assert(deathMarkStored!FakeSpell(client, 34_509, values, 100_000, null) == values[1]);
 }
 
 // Venom: its buff at a Shank that landed, none at another rogue strike; Boot Knife: at a Shank under its chance.

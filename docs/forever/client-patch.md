@@ -201,6 +201,11 @@ The rogue's, so far:
   (`venomBuffAt`; the patch gives the talent the proc flag of a melee ability's hit, `SERVER_FIELDS`). **Boot
   Knife** (1329286) procs at a Shank alone, at its first effect's 20% to 100% (`bootKnifeProcs`): its spell adds 2
   combo points and takes 10 energy off the next finisher.
+- **Death Mark** (1316709, 1325756 to 1325758): its one tick deals what its rogue's blows on the target stored while
+  it lasted (`deathMarkStores`, from `dealDamage` and the periodic ticks): 12% of each a combo point (its description
+  variables' `$ratio`, which are not in the patch: wago.tools' SpellDescriptionVariables 1021), Garrote's and
+  Rupture's twice, to a cap by its rank's tooltip formula (`deathMarkValues`; `$apm`, which no table defines, taken
+  as 1). Coup de Grace (14162) raises the rate and the cap by its second effect.
 - **Quick Getaway** (1310728, Subtlety): one more Sap target per its first effect (`sapTargets`), and its speed
   (34564, by its second effect's value) at a Sap that landed (`quickGetawayProcs`; the proc flag from
   `SERVER_FIELDS`). 1.12's own "Only 1 target may be sapped at a time" was not kept either: a second Sap now ends the

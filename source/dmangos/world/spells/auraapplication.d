@@ -61,7 +61,17 @@ AuraCast auraCast(ref Caster caster, const(SpellInfo)* spell, ubyte effects)
         if (isAuraEffect(spell, j, effects))
             a.values[j] = caster.effectAmount(spell, j);
     if (auto p = caster.character)
+    {
         p.classRules.auraValues(spell, a.values); // Rip's and Rupture's attack power, Anti-Magic Shell's cap
+        static if (!isTbc) // a Forever realm's Death Mark: its cap and its share by the combo points (`foreverrules`)
+            if (p.env.settings.forever)
+            {
+                import dmangos.world.spells.foreverrules : deathMarkValues;
+
+                deathMarkValues(p.env.clientData, spell.id, p.spells.combo.spending, p.state.stats.attackPower,
+                    p.state.chances.critShown, p.state.auras.list, a.values);
+            }
+    }
     a.ms = caster.modDuration(spell, duration(*spell, caster.lore.clientData, caster.level));
     foreach (j; 0 .. 3)
         if (isAuraEffect(spell, j, effects) && spell.casting.amplitude[j] > 0 && a.ms > 0)
@@ -584,6 +594,13 @@ void periodicTick(ref Caster caster, UnitRef victim, Aura aura, size_t i)
         const school = aura.spell.casting.school;
         uint damage = creaturePeriodicDamage(victim, aura.spell, caster.level, tickFactors(caster, victim, aura.spell,
             i, amount), caster.targetResistance(victim.resistance(school), school));
+        static if (!isTbc) // (a Forever realm's Death Mark: what it stored, its blows' armor and bonuses already taken)
+        {
+            import dmangos.world.spells.foreverrules : deathMarkRank;
+
+            if (deathMarkRank(caster.lore.clientData, aura.spell.id))
+                damage = amount;
+        }
         if (aura.type(i) == AuraType.periodicLeech)
             return leechTick(caster, victim, aura, i, damage);
         const absorbed = victim.kind == UnitKind.player ? victim.session.auras.absorbIncoming(school, damage) : 0;
@@ -595,6 +612,12 @@ void periodicTick(ref Caster caster, UnitRef victim, Aura aura, size_t i)
             caster.enteredCombat(damage);
             auto blow = Blow.periodic(school);
             blow.threat = caster.threatFactor(aura.spell);
+            static if (!isTbc) // a Forever realm's Death Mark stores a share of it (Garrote's, Rupture's twice)
+            {
+                import dmangos.world.spells.foreverrules : deathMarkStores;
+
+                deathMarkStores(caster.unit, victim, damage, aura.spell);
+            }
             dealDamage(caster.unit, victim, damage, blow);
         }
         caster.damageDealt(aura.spell, victim, No.crit, damage, Yes.periodic); // Nightfall, Vampiric Embrace

@@ -684,6 +684,13 @@ void dealDamage(UnitRef attacker, UnitRef victim, uint damage, const Blow blow)
         }
     static if (isWotlk) // (dmangos.world.spells.wotlkclassrules)
         markOfBlood(attacker, victim, damage);
+    static if (!isTbc) // a Forever realm's Death Mark stores a share (`foreverrules`; a tick's at `periodicTick`)
+        if (blow.kind != BlowKind.periodic)
+        {
+            import dmangos.world.spells.foreverrules : deathMarkStores;
+
+            deathMarkStores(attacker, victim, damage, blow.by);
+        }
     countKillingBlow(attacker, victim, damage);
     final switch (victim.kind)
     {
