@@ -244,6 +244,30 @@ private void badgeCatchUp(WorldData data)
     assert(data.loot.creature[kazzakLoot].entries.canFind!(e => e.item == badgeOfJustice && e.mincountOrRef == 2));
 }
 
+/// Unlimited vendor recipes (`unlimited_vendor_recipes`): Transmute: Primal Might (23574), limited and unbound in
+/// 2.4.3's data, is neither with the rule. It changes the data: last.
+private void unlimitedRecipes(WorldData data)
+{
+    import dmangos.world.core.classicchanges : ClassicChanges;
+    import dmangos.world.data.classicdata : applyClassicData;
+
+    enum uint primalMight = 23_574;
+    uint limitedWares()
+    {
+        uint n;
+        foreach (_, wares; data.npcs.vendors)
+            foreach (ware; wares)
+                n += ware.item == primalMight && ware.maxCount > 0;
+        return n;
+    }
+
+    assert(limitedWares() > 0 && data.items[primalMight].bonding == 0, "2.4.3's own");
+    ClassicChanges rules;
+    rules.unlimitedVendorRecipes = true;
+    applyClassicData(data, rules);
+    assert(limitedWares() == 0 && data.items[primalMight].bonding == 1, "unlimited, bound when bought");
+}
+
 /// The arena bans (`arena_item_bans`): Nagrand Arena is an arena in 2.4.3's Map.dbc, Shattrath is not; the Mind
 /// Quickening Gem is barred there only with the rule.
 private void arenaBans(ClientData client)
@@ -270,4 +294,5 @@ void checkClassicChanges(WorldData data, ClientData client)
     raidWideBloodlust(data, client);
     dungeonEntry(data, client);
     badgeCatchUp(data);
+    unlimitedRecipes(data);
 }

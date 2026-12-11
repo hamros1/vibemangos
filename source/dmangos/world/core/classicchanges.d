@@ -105,6 +105,9 @@ struct ClassicChanges
      */
     @JsonName("same_faction_battleground_seconds") uint sameFactionBattlegroundSeconds;
 
+    /// Vendors' limited-supply recipes sold without limit and bound when bought (`dmangos.world.data.classicdata`).
+    @JsonName("unlimited_vendor_recipes") bool unlimitedVendorRecipes;
+
     /// `.character boost` (`dmangos.world.gm.boost`): the Classic boost, to 58 on 2.4.3 or 70 on 3.3.5a.
     @JsonName("character_boost") bool characterBoost;
 
@@ -283,13 +286,16 @@ struct ClassicChanges
         case "tbc-anniversary":
             accountAttunements = true;
             guildDethroneDays = guildDethroneDays ? guildDethroneDays : 90;
-            raidWideBloodlust = true;
+            raidWideBloodlust = arenaRatingBySlot = true;
+            // Weapons at 1700 (Blizzard, February 2026); shoulders as Burning Crusade Classic's first season asked.
+            arenaRatingWeapons = arenaRatingWeapons ? arenaRatingWeapons : 1700;
+            arenaRatingShoulders = arenaRatingShoulders ? arenaRatingShoulders : 2000;
             goto case "tbc-classic";
         case "tbc-classic":
             servicesChannel = dungeonEntryRules = professionRingEnchants = raidLootTrading = characterBoost = true;
             badgeCatchUp = badgeCatchUp ? badgeCatchUp : 2;
             sameFactionBattlegroundSeconds = sameFactionBattlegroundSeconds ? sameFactionBattlegroundSeconds : 120;
-            arenaItemBans = true;
+            arenaItemBans = unlimitedVendorRecipes = true;
             boostXpLevelGap = boostXpLevelGap ? boostXpLevelGap : 10;
             factionBalancePercent = factionBalancePercent ? factionBalancePercent : 60;
             return;
