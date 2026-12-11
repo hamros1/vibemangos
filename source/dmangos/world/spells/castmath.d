@@ -64,6 +64,29 @@ mixin template CastMath()
     }
 
     /// 2.4.3's Devastate (the warrior's family flag 0x4000 with a weapon percent): its bonus a Sunder Armor.
+    /**
+     * A Forever realm's Improved Whirlwind ("increases the damage it deals to the closest enemy by $s2%"): its percent
+     * (`foreverrules.improvedWhirlwindPercent`) if `victim` is the closest enemy within Whirlwind's 8 yards; else 0.
+     */
+    private int improvedWhirlwindBonus(const(SpellInfo)* spell, UnitRef victim)
+    {
+        import dmangos.world.spells.foreverrules : improvedWhirlwindPercent;
+
+        const percent = improvedWhirlwindPercent(env.clientData, *spell, me.state.auras.list);
+        if (!percent || !victim)
+            return 0;
+        const at = me.state.position, distance = at.distanceSq(victim.position);
+        foreach (creature; me.map.creaturesNear(at, 8))
+            if (creature.guid != victim.combatGuid && creature.alive && spellEnemy(creature)
+                    && at.distanceSq(creature.position) < distance)
+                return 0;
+        foreach (other; me.map.playersNear(at, 8))
+            if (other.combatGuid != victim.combatGuid && other.alive && enemyPlayer(other.combatGuid) !is null
+                    && at.distanceSq(other.position) < distance)
+                return 0;
+        return percent;
+    }
+
     private static bool isDevastate(const(SpellInfo)* spell) pure nothrow @nogc @safe
     {
         return isTbc && !isWotlk && spell.casting.spellFamilyName == 4 && (spell.casting.spellFamilyFlags & 0x4000)
@@ -127,8 +150,9 @@ mixin template CastMath()
             else if (isWeaponDamage(spell.effect[j]))
                 fixed += isDevastate(spell) ? v * me.classRules.sundersOn(victim) : v;
         }
-        if (env.settings.forever)
-            percent = spearingStrikeOn(env.clientData, spell.id, percent, dummy, victim);
+        if (env.settings.forever) // (Spearing Strike's; Improved Whirlwind's at the closest enemy)
+            percent = spearingStrikeOn(env.clientData, spell.id, percent, dummy, victim)
+                * (1 + improvedWhirlwindBonus(spell, victim) / 100.0f);
         // The fixed bonus is by the weapon percentage too, but Ambush's by its own (`EffectWeaponDmg`).
         const bonusFactor = me.classRules.weaponBonusFactor(spell);
         damage = damage * percent / 100 + fixed * (bonusFactor ? bonusFactor : percent / 100);

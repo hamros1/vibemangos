@@ -216,6 +216,10 @@ SERVER_FIELDS = {1290261: {"ProcFlags": 0x14, "ProcChance": 100},
 # Spells a rule's rank needs that neither build has, cloned from 1.12's (its id, the fields it changes); `worlddb.py`
 # finds each by its source and fields (`clone_of`): Improved Counterspell rank 1's "Silences the target for
 # ${$m1/1000} sec" (2000) as 1.12's Counterspell - Silenced (18469, 4 sec) for 2 sec (SpellDuration.dbc's 39).
+# Forever spells no talent, trainer or tooltip names, that the server casts: Gore Drinker's buff (its heal, the buff's
+# trigger, follows).
+SERVER_CAST = (1323969,)
+
 CLONES = [(18469, {"DurationIndex": 39})]
 
 
@@ -244,14 +248,15 @@ ID_TOKEN = re.compile(r"(\$(?:@[a-z]+)?)(\d{5,7})")
 OVERRIDE_SPELL = 332  # aura: base points the spell that replaces the misc value's
 
 
-def renumber(spell_dbc, talent_records, masks, rank_rows, first_free):
+def renumber(spell_dbc, talent_records, masks, rank_rows, first_free, later=frozenset()):
     """Every spell past `LAST_ID` (Forever's new ones, ours), renumbered from `first_free` (past 1.12's last) up, the
     ids in use skipped, in every place that names it: its record, triggers, an override aura's spell, the texts
-    (`$1279976m1`), the talents' ranks, the masks and rank rows. The map, Forever's id to the client's."""
+    (`$1279976m1`), the talents' ranks, the masks and rank rows; those in `later` are left for a later call. The
+    map, Forever's id to the client's."""
     used = {r[0] for r in spell_dbc.records}
     remap, free = {}, first_free
     for record in sorted(spell_dbc.records, key=lambda r: r[0]):
-        if record[0] > LAST_ID:
+        if record[0] > LAST_ID and record[0] not in later:
             while free in used:
                 free += 1
             remap[record[0]] = free
@@ -349,7 +354,7 @@ def main():
         ranks = [int(row["SpellRank_%d" % i]) for i in range(9) if row["SpellRank_%d" % i] != "0"]
         if ranks:
             era_ranks[ranks[0]] = ranks
-    wanted = set()
+    wanted = set(SERVER_CAST)
     for talents in tabs.values():
         for talent in talents:
             wanted.add(talent.spell)
@@ -434,7 +439,16 @@ def main():
             masks[spell] = masks[first]
     for spell, stand_in in MASK_STAND_INS.items():
         masks[spell] = masks[stand_in]
-    remap = renumber(spell_dbc, talent_records, masks, rank_rows, max(originals) + 1)
+    # The spells only the server casts (`SERVER_CAST`, and what they trigger) take the last ids, past the trainers'
+    # rank spells and the clones, so that adding one moves no id a character may have learned.
+    later = set(SERVER_CAST) | {r[S.INDEX["EffectTriggerSpell%d" % n]] for r in spell_dbc.records
+                                if r[0] in SERVER_CAST for n in range(3)}
+    remap = renumber(spell_dbc, talent_records, masks, rank_rows, max(originals) + 1, later)
+    abilities, trainer_problems = trainers.add(spell_dbc, talent_records, remap, forever_dir, dbc_dir, out)
+    problems += trainer_problems
+    add_clones(spell_dbc, remap)
+    remap.update(renumber(spell_dbc, talent_records, masks, rank_rows,
+                          max(r[0] for r in spell_dbc.records if r[0] <= LAST_ID) + 1))
     with open(os.path.join(out, "forever-ids.csv"), "w", newline="") as f:
         writer = csv.writer(f)
         writer.writerow(["forever", "client"])
@@ -442,10 +456,6 @@ def main():
     with open(os.path.join(out, "spell-masks.csv"), "w") as f:
         f.write("# tools/forever/patch.py: spell, family flags' four words, each effect's four\n")
         f.writelines(",".join(str(w) for w in [spell] + words) + "\n" for spell, words in sorted(masks.items()))
-
-    abilities, trainer_problems = trainers.add(spell_dbc, talent_records, remap, forever_dir, dbc_dir, out)
-    problems += trainer_problems
-    add_clones(spell_dbc, remap)
     talent_dbc = S.Dbc(os.path.join(dbc_dir, "Talent.dbc"))
     talent_dbc.records = sorted(talent_records)
     directory = os.path.join(out, "patch", "DBFilesClient")

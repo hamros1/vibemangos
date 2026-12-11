@@ -175,6 +175,74 @@ int foreverRageKept(A)(const A[] auras, const ClientData client)
     return kept;
 }
 
+// Winter's Chill: three stacks of 7% at a Cone of Cold of 1000 spell power, 210 more; another's stacks, or a Frostbolt,
+// none; off a Forever realm, none.
+unittest
+{
+    static struct Casting { uint spellFamilyName; ulong spellFamilyFlags; }
+    static struct FakeSpell { uint id; Casting casting; }
+    static struct FakeAura { const(FakeSpell)* spell; int[3] amount; ulong caster; uint stacks; }
+
+    auto client = new ClientData;
+    const debuff = FakeSpell(12_579), cone = FakeSpell(10_161, Casting(3, 0x200));
+    const bolt = FakeSpell(25_304, Casting(3, 0x20));
+    const on = [FakeAura(&debuff, [20, 7, 0], 7, 3)];
+    assert(wintersChillPower(client, cone, on, 7, 1000) == 0, "not a Forever realm");
+    client.foreverIds[1_310_185] = 34_426;
+    assert(wintersChillPower(client, cone, on, 7, 1000) == 210);
+    assert(wintersChillPower(client, cone, on, 8, 1000) == 0 && wintersChillPower(client, bolt, on, 7, 1000) == 0);
+}
+
+// Improved Whirlwind rank 2 (30%) on a Whirlwind; none on a Cleave, or without the talent.
+unittest
+{
+    static struct Casting { uint spellFamilyName; ulong spellFamilyFlags; }
+    static struct FakeSpell { uint id; Casting casting; }
+    static struct FakeAura { const(FakeSpell)* spell; int[3] amount; }
+
+    auto client = new ClientData;
+    client.foreverIds[1_310_315] = 34_428;
+    client.addTalentSpell(34_428, 1660, 0);
+    client.addTalentSpell(34_832, 1660, 1);
+    const talent = FakeSpell(34_832), whirlwind = FakeSpell(1680, Casting(4, 0x8000_0000));
+    const cleave = FakeSpell(20_569, Casting(4, 0x400));
+    const auras = [FakeAura(&talent, [-2000, 30, 0])];
+    assert(improvedWhirlwindPercent(client, whirlwind, auras) == 30);
+    assert(improvedWhirlwindPercent(client, cleave, auras) == 0);
+    assert(improvedWhirlwindPercent(client, whirlwind, FakeAura[].init) == 0);
+}
+
+// Gore Drinker rank 2 at Bloodrage: its buff, 1% of 5000 health a blow; rank 1, 0.5%; none at a Hamstring.
+unittest
+{
+    static struct FakeSpell { uint id; }
+    static struct FakeAura { const(FakeSpell)* spell; }
+
+    auto client = new ClientData;
+    client.foreverIds[1_323_967] = 34_531;
+    client.foreverIds[1_323_969] = 64_662;
+    client.addTalentSpell(34_531, 1662, 0);
+    client.addTalentSpell(34_831, 1662, 1);
+    const one = FakeSpell(34_531), two = FakeSpell(34_831);
+    assert(goreDrinkerBuff(client, 2687, [FakeAura(&two)], 5000) == GoreDrinkerBuff(64_662, 50));
+    assert(goreDrinkerBuff(client, 23_894, [FakeAura(&one)], 5000) == GoreDrinkerBuff(64_662, 25));
+    assert(goreDrinkerBuff(client, 7372, [FakeAura(&two)], 5000) == GoreDrinkerBuff.init);
+    assert(goreDrinkerBuff(client, 2687, FakeAura[].init, 5000) == GoreDrinkerBuff.init);
+}
+
+// Blood Craze (20%): a crit, or a blow of more than 1000 of 4999 health; not one of 999; another talent's, any.
+unittest
+{
+    static struct FakeHit { uint procEx; uint damage; }
+
+    auto client = new ClientData;
+    client.addTalentSpell(16_487, 661, 0);
+    const crit = FakeHit(0x2, 10), big = FakeHit(0x1, 1000), small = FakeHit(0x1, 999);
+    assert(bloodCrazeProcs(client, 16_487, 20, crit, 4999) && bloodCrazeProcs(client, 16_487, 20, big, 4999));
+    assert(!bloodCrazeProcs(client, 16_487, 20, small, 4999));
+    assert(bloodCrazeProcs(client, 12_294, 20, small, 4999));
+}
+
 // Fire Power rank 3 (3%): a Fireball at a target with two of the caster's Fire auras and one of another's, 6% more;
 // five of its own, 12% at most; a Frostbolt, none; off a Forever realm, none.
 unittest
@@ -212,6 +280,87 @@ unittest
     const base = FakeSpell(34_426), improved = FakeSpell(34_815), other = FakeSpell(12_294);
     assert(foreverRageKept([FakeAura(&base, [10, 0, 0]), FakeAura(&improved, [10, 0, 0]), FakeAura(&other, [7, 0, 0])],
         client) == 200);
+}
+
+/**
+ * Winter's Chill's debuff "increasing the target's damage taken from your next Cone of Cold by $12579s1% and it gains
+ * an additional $s3% of your spell damage": the damage `spell` (Cone of Cold) by `caster` of spell power `power`
+ * gains from its debuff's stacks on the target (`victimAuras`; its second effect, 7%, a stack); 0 for another spell,
+ * or off a Forever realm.
+ */
+int wintersChillPower(S, A)(const ClientData client, const ref S spell, const A[] victimAuras, ulong caster, int power)
+{
+    if (!isForever(client) || spell.casting.spellFamilyName != mageFamily
+            || !(spell.casting.spellFamilyFlags & coneOfColdFlag) || power <= 0)
+        return 0;
+    foreach (aura; victimAuras)
+        if (aura.caster == caster && aura.spell.id == client.foreverSpell(wintersChillDebuff))
+            return cast(int)(power * aura.amount[1] * (aura.stacks ? aura.stacks : 1) / 100.0);
+    return 0;
+}
+
+/// Forever's Improved Whirlwind (its first rank), and Whirlwind's family flag.
+enum uint improvedWhirlwind = 1_310_315;
+enum ulong whirlwindFlag = 0x8000_0000;
+
+/// Improved Whirlwind's "increases the damage it deals to the closest enemy by $s2%" among `auras` for `spell` (a
+/// Whirlwind): its second effect; 0 for another spell or without it.
+int improvedWhirlwindPercent(S, A)(const ClientData client, const ref S spell, const A[] auras)
+{
+    if (spell.casting.spellFamilyName != warriorFamily || !(spell.casting.spellFamilyFlags & whirlwindFlag))
+        return 0;
+    foreach (aura; auras)
+        if (isForeverTalent(client, aura.spell.id, improvedWhirlwind))
+            return aura.amount[1];
+    return 0;
+}
+
+/// Forever's Gore Drinker (its first rank), its buff, and the abilities that give it (1.12's ids: Enrage's buffs,
+/// Berserker Rage, Bloodrage, Death Wish, Bloodthirst's ranks), with Forever's Reckless Swings.
+enum uint goreDrinker = 1_323_967, goreDrinkerBuffSpell = 1_323_969, recklessSwings = 1_329_554;
+static immutable uint[] goreDrinkerAbilities = [12_880, 14_201, 14_202, 14_203, 14_204, 18_499, 2687, 12_328,
+    23_881, 23_892, 23_893, 23_894];
+
+/// Gore Drinker's buff to cast (its client id), and its heal a blow; none (0) for another spell or without the talent.
+struct GoreDrinkerBuff
+{
+    uint spell;
+    int heal;
+}
+
+/**
+ * Gore Drinker: "Your Enrage, Berserker Rage, Bloodrage, Death Wish, Reckless Swings, and Bloodthirst abilities cause
+ * your next $m1 melee attacks to restore ${$s2}.1% of your maximum Health". `spell` cast, the talent among `auras`:
+ * its buff, whose blows heal 0.5% of `maxHealth` a rank (its trait's curve; the client's whole number rounds it).
+ */
+GoreDrinkerBuff goreDrinkerBuff(A)(const ClientData client, uint spell, const A[] auras, uint maxHealth)
+{
+    import std.algorithm.searching : canFind;
+
+    if (!isForever(client) || !(goreDrinkerAbilities.canFind(spell) || spell == client.foreverSpell(recklessSwings)))
+        return GoreDrinkerBuff.init;
+    foreach (aura; auras)
+        if (isForeverTalent(client, aura.spell.id, goreDrinker))
+        {
+            const rank = client.talentSpellPos(aura.spell.id).rank + 1;
+            return GoreDrinkerBuff(client.foreverSpell(goreDrinkerBuffSpell), cast(int)(maxHealth * 5L * rank / 1000));
+        }
+    return GoreDrinkerBuff.init;
+}
+
+/// Forever's Blood Craze (its first rank, 1.12's id).
+enum uint bloodCraze = 16_487;
+
+/**
+ * Whether the proc of aura `auraSpell` goes on at `hit` taken: Blood Craze's ("after being the victim of a critical
+ * strike or suffering more than $m2% of your maximum Health from a single attack") at a crit, or a blow of more than
+ * `percent` of `maxHealth`; any other talent's, yes.
+ */
+bool bloodCrazeProcs(H)(const ClientData client, uint auraSpell, int percent, const ref H hit, uint maxHealth)
+{
+    enum uint criticalHit = 0x2; // (`ProcEx.criticalHit`)
+    return !isForeverTalent(client, auraSpell, bloodCraze) || (hit.procEx & criticalHit)
+        || cast(ulong) hit.damage * 100 > cast(ulong) percent * maxHealth;
 }
 
 /// Forever's Fire Power (its first rank, 1.12's id), and the most of its target's Fire effects that count.

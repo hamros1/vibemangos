@@ -155,14 +155,17 @@ own ids (`ClientData.foreverSpell` maps them).
   the talent; it keeps Forever's dummies (`RULE_DUMMIES`).
 - **Enrage** (12317, Fury): "$m1% increased Physical damage" (2% to 10%). Its ranks' kept procs trigger 1.12's
   buffs (12880, 14201 to 14204: 5% to 25%); each now has its rank's amount (`worlddb.py`'s `BUFF_FROM_RANK`).
+- **Blood Craze** (16487, Fury): its proc (1.12's buffs, its ranks' 1% to 3% of health) at a crit taken or a blow of
+  more than its second effect's 20% of maximum health (`bloodCrazeProcs`), where 1.12's was any crit.
+- **Improved Whirlwind** (1310315, Fury): its cooldown from its data; "increases the damage it deals to the closest
+  enemy by $s2%": its second effect at the closest enemy within Whirlwind's 8 yards (`improvedWhirlwindPercent`).
+- **Gore Drinker** (1323967, Fury): after its listed abilities the server casts Forever's buff (1323969, added by
+  patch.py's `SERVER_CAST` at the last ids, 64662: 3 charges, its proc Forever's heal 1323968, 64661) with 0.5% of
+  maximum health a rank a blow, its trait's curve where the client's whole number says 1 (`goreDrinkerBuff`).
 - **Lingering Rage** (1323964, Fury): out of combat, rage waits its first effect's value (2 to 10 seconds) before
   it decays. (Its proc is the modern engine's "leaving combat", which 1.12 has not: the regeneration reads it.)
 - **Anger Management** (12296, Arms): out of combat, 30% less rage lost. That is its fourth effect in Forever's
   data, which 1.12's three-effect records cannot hold, so the rule names it (`angerManagementRageKept`).
-
-The warrior's rules not yet built:
-- Improved Whirlwind's damage to the closest enemy; Gore Drinker's healing blows after its listed abilities;
-  Blood Craze's trigger on a blow of more than $m2% of health.
 
 The mage's, so far (Ice Lance and Arcane Wrath are no talents: the rules know their spells as the mage's of their
 icons, 186 and 2218, which no other mage spell has):
@@ -183,12 +186,13 @@ icons, 186 and 2218, which no other mage spell has):
   `frozenTargetCritBonus`).
 - **Improved Blizzard** (11185, Frost): its ranks' scripts pick 1.12's chills (12484 to 12486); each now slows by
   its rank's 15%, 25%, 40% (1.12's 30%, 50%, 65%; `SCRIPT_BUFFS`).
-- **Improved Counterspell** (11255, Arcane) is still 1.12's: both ranks silence for 1.12's 4 sec (Forever: 2 and 4).
+- **Improved Counterspell** (11255, Arcane): rank 2 keeps 1.12's 4 sec silence (18469); rank 1 triggers a copy of it
+  with a 2 sec duration that patch.py adds (`CLONES`, id 64660; worlddb's `TRIGGER_CLONES`).
 - **Winter's Chill** (11180, Frost): its proc chance is its second effect (20% to 100%: `CHANCE_FROM_EFFECT`).
   1.12's proc row takes every frost spell, so the rule takes Frostbolt and an Ice Lance under Fingers of Frost
   alone. Its debuff (12579) is aura 271, 20% more damage a stack from the caster's Cone of Cold, which spends it as
-  it hits. Not yet built: its "additional $s3% of your spell damage" for that Cone of Cold.
-
+  it hits. Its "and it gains an additional $s3% of your spell damage": that Cone of Cold gains the debuff's second
+  effect's 7% of the mage's spell power a stack (`wintersChillPower`).
 - **Missile Barrage** (400588, Arcane): the rule rolls its chance by the spell, the talent's $m1 (20%, 40%) for
   Arcane Blast and half for Arcane Wrath, Fireball, Frostbolt and Frostfire Bolt. Its buff (400589) halves Arcane
   Missiles' channel and takes its whole cost (its modifiers), has one charge (`SERVER_FIELDS`: "your next Arcane

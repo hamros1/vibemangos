@@ -200,7 +200,14 @@ uint spellDamage(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uin
     const fixedAmount = school == 0 && spell.casting.dmgClass == DamageClass.none
         && (spell.casting.attributesEx3 & 0x20000000) && (spell.casting.attributesEx4 & 0x100);
     if (how.withBonus && !fixedAmount)
-        damage += spellDamageBonus(caster, spell, school);
+    {
+        import dmangos.world.spells.foreverrules : wintersChillPower;
+
+        damage += spellDamageBonus(caster, spell, school); // (and a Forever realm's Winter's Chill on Cone of Cold)
+        if (const victimAuras = victim.auraSet)
+            damage += wintersChillPower(caster.lore.clientData, *spell, victimAuras.list, caster.guid,
+                caster.spellPower(1 << school));
+    }
     if (how.modOp >= 0 && !fixedAmount)
         damage = caster.spellMod(cast(SpellModOp) how.modOp, spell, damage);
     damage = how.bounce.scale(damage);

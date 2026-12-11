@@ -134,11 +134,21 @@ final class PhysicalClasses
     }
 
     /**
-     * A hunter's trap effect (`spell`, cast by its trap) reached `landed`: Immolation, Explosive and Frost Trap's
-     * effects set off what procs on a trap going off (Entrapment), at each target.
+     * A spell of this player's reached `landed`: a hunter's trap effect (`spell`, cast by its trap: Immolation,
+     * Explosive and Frost Trap's) sets off what procs on a trap going off (Entrapment), at each target; on a Forever
+     * realm, a warrior's listed ability gives Gore Drinker's buff (`foreverrules.goreDrinkerBuff`).
      */
-    package void trapEffectLanded(const(SpellInfo)* spell, const(ulong)[] landed)
+    package void effectsLanded(const(SpellInfo)* spell, const(ulong)[] landed)
     {
+        static if (!isTbc)
+            if (env.settings.forever && landed.length)
+            {
+                import dmangos.world.spells.foreverrules : goreDrinkerBuff;
+
+                const buff = goreDrinkerBuff(env.clientData, spell.id, me.state.auras.list, me.state.values.maxHealth);
+                if (buff.spell)
+                    me.classRules.castCustom(buff.spell, me.state.guid, CustomValues.first(buff.heal));
+            }
         import dmangos.world.spells.classspells : ofFamily;
         import dmangos.world.spells.procs : ProcEx, ProcHit;
 

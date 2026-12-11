@@ -2749,7 +2749,7 @@ package(dmangos.world):
             }
             spellThreatBonus(spell, landed, results.length);
             landedWithoutDamageProcs(spell, c.triggered, landed);
-            me.physicalClasses.trapEffectLanded(spell, landed); // Entrapment (dmangos.world.spells.physicalclasses)
+            me.physicalClasses.effectsLanded(spell, landed); // Entrapment (dmangos.world.spells.physicalclasses)
             me.classRules.afterEffects(spell, landed, dodgedBy);
             harmlessHitProcs(spell, landed);
             me.flushPlayerChanges();

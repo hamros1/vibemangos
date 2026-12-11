@@ -463,11 +463,14 @@ final class Procs
                     if (chance >= 0 && (!landed(hit) || uniform01 * 100 >= chance))
                         return false;
                 }
-                import dmangos.world.spells.foreverrules : bootKnifeProcs, exposeArmorRefunds, quickGetawayProcs;
+                import dmangos.world.spells.foreverrules : bloodCrazeProcs, bootKnifeProcs, exposeArmorRefunds,
+                    quickGetawayProcs;
                 if (!exposeArmorRefunds(env.clientData, aura.spell.id, aura.amount[2], hit.spell, landed(hit),
                         me.spells.combo.spending)
                         || !bootKnifeProcs(env.clientData, aura.spell.id, aura.amount[0], hit.spell, landed(hit),
-                        uniform01 * 100) || !quickGetawayProcs(env.clientData, aura.spell.id, hit.spell, landed(hit)))
+                        uniform01 * 100) || !quickGetawayProcs(env.clientData, aura.spell.id, hit.spell, landed(hit))
+                        || !bloodCrazeProcs(env.clientData, aura.spell.id, aura.amount[1], hit,
+                        me.state.values.maxHealth))
                     return false;
             }
             auto c = ProcCast(aura.spell.triggerSpell[i], other ? other.combatGuid : me.state.guid);
