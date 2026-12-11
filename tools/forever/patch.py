@@ -288,6 +288,16 @@ def renumber(spell_dbc, talent_records, masks, rank_rows, first_free, later=froz
     return remap
 
 
+def keeps_own(field, value, focus_ids):
+    """Whether a 1.12 spell keeps its own `field` where Forever's is `value`: a modern spell's none where 1.12's
+    engine reads one (a radius: a trap's or a portal's distance in front of the caster, `spells.convert`; a base
+    level, which 1.12's scales a spell's value by: War Stomp's 45 is 0), or a spell focus 1.12 has not (Forever's new
+    crafting stations, 2248 to 2265: 105 recipes)."""
+    if field.startswith("EffectRadiusIndex") or field in ("BaseLevel", "SpellLevel"):
+        return value == 0
+    return field == "RequiresSpellFocus" and value != 0 and value not in focus_ids
+
+
 # Forever's spells new to 1.12 have no 1.12 SpellVisual (its are SpellXSpellVisual's, a modern table): each gets a
 # 1.12 spell's that looks like it, by that spell's name (its class's, if it has one). A new rank of a 1.12 spell
 # (Slam, Conflagrate, Holy Shock) takes its own name's.
@@ -396,6 +406,7 @@ def main():
     originals = {r[0]: list(r) for r in spell_dbc.records}
 
     # Spells 1.12 has.
+    focus_ids = {r[0] for r in S.Dbc(os.path.join(dbc_dir, "SpellFocusObject.dbc")).records}
     texts = 0
     changed = 0
     for spell, record in by_id.items():
@@ -405,7 +416,7 @@ def main():
         if any(f in ("SpellIconID", "ActiveIconID") for f in names):
             theirs = S.convert(spell, forever, record, None, icons)
         for field in names:
-            if not (field.startswith("EffectRadiusIndex") and theirs[S.INDEX[field]] == 0):  # (`spells.convert`)
+            if not keeps_own(field, theirs[S.INDEX[field]], focus_ids):
                 record[S.INDEX[field]] = theirs[S.INDEX[field]]
         changed += bool(names)
         for field, table, column in (("Name0", "name", "Name_lang"), ("Rank0", "text", "NameSubtext_lang"),
