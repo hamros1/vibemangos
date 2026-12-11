@@ -60,12 +60,6 @@ buffs 1300177 Arcane Blast: a variant, as 1300176
 buffs 1326083 Missile Barrage: a variant; the tree's 400588 triggers 400589 (in the patch), the buff the rule grants
 buffs 1314104 Improved Seal of Fury: its mana on a full absorb; not yet built (the paladin's)
 # Forever talents only a server rule makes work, none yet (validate.py --forever): each class's in its turn.
-rule 1309969 Power in Light: not yet built (the priest's)
-rule 1328569 Holy Binding: not yet built (the priest's)
-rule 1225139 Improved Mind Flay: not yet built (the priest's)
-rule 1326159 Dark Inspiration: not yet built (the priest's)
-rule 1309950 Devouring Contagion: not yet built (the priest's: the spread; its mana cost is 108's, data)
-rule 1310076 Early Demise: not yet built (the priest's)
 rule 1222988 Earthbound: not yet built (the shaman's)
 rule 1223031 Improved Stormstrike: not yet built (the shaman's)
 rule 1328617 Lacerate: not yet built (the druid's: its weapon damage per application)

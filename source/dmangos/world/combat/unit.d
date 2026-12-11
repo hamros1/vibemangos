@@ -951,7 +951,7 @@ private void deathProcs(Creature creature, Map map)
             continue;
         if ((aura.spell.casting.procFlags & ProcFlag.kill) && aura.has(AuraType.procTriggerSpell))
             caster.classRules.deathAuraProc(aura);
-        caster.procs.diedUnder(aura, creature.values.level); // (a Forever realm's Rapid Killing, by Serpent Sting)
+        caster.procs.diedUnder(aura, creature); // (a Forever realm's Rapid Killing, Devouring Contagion)
     }
 }
 

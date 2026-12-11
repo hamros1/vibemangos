@@ -244,15 +244,12 @@ uint spellDamage(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uin
             if (target.halvedChance > 0 && uniform01(map.random) * 100 < target.halvedChance)
                 damage /= 2;
         }
-        else if (victimAuras !is null) // (a Forever realm's 271: Winter's Chill's, Stormstrike's; Fire Power)
-        {
-            import dmangos.world.spells.foreverrules : firePowerFactor;
-
-            damage = cast(uint)(damage * victimAuras.fromCasterFactor(caster.guid, *spell) * (caster.auras is null ? 1
-                : firePowerFactor(caster.lore.clientData, caster.auras.list, victimAuras.list, caster.guid, *spell)));
-        }
+        else if (victimAuras !is null) // (a Forever realm's 271: Winter's Chill's, Stormstrike's; its talents')
+            damage = cast(uint)(damage * victimAuras.fromCasterFactor(caster.guid, *spell)
+                * foreverDirectFactor(caster, *victimAuras, spell));
         const weapon = Caster.weaponCrit(spell);
-        const victimCrit = victimAuras is null || weapon ? 0 : spellCritTaken(*victimAuras, school); // Winter's Chill
+        const victimCrit = (victimAuras is null || weapon ? 0 : spellCritTaken(*victimAuras, school)) // Winter's Chill
+            + foreverCritMore(caster, spell, victim);
         // (2.4.3's resilience: a spell's crit less often, and less; a weapon's has it in its melee roll)
         const resilience = weapon ? 0 : target.resilience[2];
         // (3.3.5a: an effect over time may crit where the caster's `abilityPeriodicCrit` takes it: Shadowform's
@@ -301,7 +298,34 @@ uint spellDamage(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uin
         dealDamage(caster.unit, victim, damage, blow);
     }
     caster.damageDealt(spell, victim, crit ? Yes.crit : No.crit, damage, how.periodic ? Yes.periodic : No.periodic);
+    if (auto p = caster.character) // (a Forever realm's Dark Inspiration: Mind Blast)
+        if (!how.periodic)
+            p.procs.darkInspiredBy(spell, 0, 0);
     return damage;
+}
+
+/// A Forever realm's talents' factor on a direct hit by `caster` at a target of `victimAuras`: Fire Power, Power in
+/// Light.
+private float foreverDirectFactor(ref Caster caster, const ref AuraSet victimAuras, const(SpellInfo)* spell)
+{
+    import dmangos.world.spells.foreverpriest : powerInLightFactor;
+    import dmangos.world.spells.foreverrules : firePowerFactor;
+
+    if (caster.auras is null)
+        return 1;
+    const client = caster.lore.clientData;
+    return firePowerFactor(client, caster.auras.list, victimAuras.list, caster.guid, *spell)
+        * powerInLightFactor(client, caster.auras.list, victimAuras.list, caster.guid, *spell);
+}
+
+/// A Forever realm's talents' crit chance more for `spell` at `victim`: Early Demise (Shadow Word: Death on the
+/// wounded).
+private float foreverCritMore(ref Caster caster, const(SpellInfo)* spell, UnitRef victim)
+{
+    import dmangos.world.spells.foreverpriest : earlyDemiseCrit;
+
+    return caster.auras is null ? 0
+        : earlyDemiseCrit(caster.lore.clientData, caster.auras.list, *spell, victim.healthPercent);
 }
 
 private bool isDirectMagicDamageEffect(const ref SpellInfo spell, size_t i)
@@ -905,6 +929,13 @@ uint spellHeal(ref Caster caster, const(SpellInfo)* spell, UnitRef target, int v
         break;
     case UnitKind.player:
         p.auras.procAuras(spellProcFlags(*spell, Yes.positive, No.victim), target, hit);
+        if (!self) // (a Forever realm's Holy Binding: Flash Heal on another heals its priest, with no threat)
+        {
+            import dmangos.world.spells.foreverpriest : holyBindingShare;
+
+            if (const share = holyBindingShare(caster.lore.clientData, p.state.auras.list, *spell, amount))
+                spellHeal(caster, spell, caster.unit, share, SpellHeal(plain: true));
+        }
         static if (isWotlk) // (Beacon of Light, Tidal Force: dmangos.world.spells.wotlkclassrules)
             p.classRules.healDone(spell, target, amount, crit);
         break;

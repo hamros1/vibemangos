@@ -578,6 +578,7 @@ void periodicTick(ref Caster caster, Creature target, Aura aura, size_t i)
  */
 void periodicTick(ref Caster caster, UnitRef victim, Aura aura, size_t i)
 {
+    import std.algorithm.comparison : max, min;
     import dmangos.world.combat.unit : Blow, dealDamage;
 
     if (!victim || !victim.alive || !caster)
@@ -606,6 +607,17 @@ void periodicTick(ref Caster caster, UnitRef victim, Aura aura, size_t i)
             if (deathMarkRank(caster.lore.clientData, aura.spell.id))
                 damage = amount;
         }
+        const ticks = aura.period[i] > 0 && aura.maxDuration > 0 ? aura.maxDuration / aura.period[i] : 0;
+        // (its duration is already less by the frame's time, so a late frame's last tick counts one past the end)
+        const tick = ticks ? min(ticks, (aura.maxDuration - max(0, aura.duration)) / aura.period[i]) : 0;
+        if (caster.auras !is null) // (a Forever realm's Improved Mind Flay: each tick more than the last)
+        {
+            import dmangos.world.spells.foreverpriest : mindFlayGrowth;
+
+            damage = cast(uint)(damage * mindFlayGrowth(caster.lore.clientData, caster.auras.list, *aura.spell, tick));
+        }
+        if (auto p = caster.character) // (Dark Inspiration: a Mind Flay channelled to its end)
+            p.procs.darkInspiredBy(aura.spell, tick, ticks);
         if (aura.type(i) == AuraType.periodicLeech)
             return leechTick(caster, victim, aura, i, damage);
         const absorbed = victim.kind == UnitKind.player ? victim.session.auras.absorbIncoming(school, damage) : 0;

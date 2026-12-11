@@ -18,6 +18,7 @@ import std.typecons : Flag, No, Yes;
 import dmangos.world.character.runes : runeTalentProc;
 import dmangos.world.spells.aurahandlers : ProcFlag;
 import dmangos.world.data.clientdata : ProcOptions;
+import dmangos.world.creatures.creature : Creature;
 import dmangos.world.spells : familyFlagsMeet, SpellInfo, SpellProcEvent;
 import dmangos.clientversion : isTbc, isWotlk;
 
@@ -315,12 +316,15 @@ final class Procs
      * afflicted by your Serpent Sting" (`foreverrules.rapidKillingFromSting`), its buff as its kill gives it, for
      * an enemy worth experience (as a kill's proc, `CombatHandlers.killedCreature`).
      */
-    package(dmangos.world) void diedUnder(const Aura aura, uint level)
+    package(dmangos.world) void diedUnder(const Aura aura, Creature dead)
     {
         import dmangos.world.character.experience : grayLevel;
         import dmangos.world.spells.foreverrules : rapidKillingFromSting;
 
-        if (!env.settings.forever || aura.caster != me.state.guid || level <= grayLevel(me.state.level))
+        if (!env.settings.forever || aura.caster != me.state.guid)
+            return;
+        spreadContagion(aura, dead);
+        if (dead.values.level <= grayLevel(me.state.level))
             return;
         foreach (talent; me.state.auras.list)
             if (rapidKillingFromSting(env.clientData, aura.spell, talent.spell.id))
@@ -332,6 +336,48 @@ final class Procs
                             CustomValues.first(talent.amount[i]));
                         return;
                     }
+    }
+
+    /**
+     * Devouring Contagion (`foreverpriest.contagionSpread`): this priest's Devouring Plague `aura` on `dead` jumps to
+     * as many enemies near it as the talent says, each for what was left of it.
+     */
+    private void spreadContagion(const Aura aura, Creature dead)
+    {
+        import dmangos.world.combat.relations : canAttack;
+        import dmangos.world.combat.unit : combatRelations;
+        import dmangos.world.spells.foreverpriest : contagionSpread;
+
+        const spread = contagionSpread(env.clientData, me.state.auras.list, *aura.spell);
+        if (spread[1] <= 0 || aura.duration <= 0 || me.map is null)
+            return;
+        int left = spread[1];
+        const priest = me.map.unit(me.state.guid).combatRelations(env.clientData);
+        foreach (c; me.map.creaturesNear(dead.position, spread[0]))
+        {
+            if (left == 0)
+                break;
+            if (c is dead || !c.alive || c.ai is null || !canAttack(priest, c.ai.relatingOf, env.clientData))
+                continue;
+            me.classRules.castCustom(aura.spell.id, c.guid);
+            foreach (plague; c.auras.list)
+                if (plague.spell.id == aura.spell.id && plague.caster == me.state.guid)
+                    plague.duration = aura.duration;
+            --left;
+        }
+    }
+
+    /// Dark Inspiration (`foreverpriest.darkInspires`): its buff as this priest's `spell` hits or ticks.
+    package(dmangos.world) void darkInspiredBy(const(SpellInfo)* spell, int tick, int ticks)
+    {
+        import dmangos.world.spells.foreverpriest : darkInspirationBuff, darkInspires;
+
+        if (!env.settings.forever)
+            return;
+        const percent = darkInspires(env.clientData, me.state.auras.list, *spell, tick, ticks);
+        if (percent > 0)
+            me.classRules.castCustom(env.clientData.foreverSpell(darkInspirationBuff), me.state.guid,
+                CustomValues.first(percent));
     }
 
     import core.time : MonoTime, msecs;

@@ -910,7 +910,7 @@ uint fingersOfFrostProc(const ClientData client, uint spell, size_t i, int amoun
 }
 
 /// Whether `client` is a Forever realm's (`ClientData.foreverIds`).
-private bool isForever(const ClientData client)
+package(dmangos.world) bool isForever(const ClientData client)
 {
     return client !is null && client.foreverIds.length > 0;
 }

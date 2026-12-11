@@ -28,16 +28,16 @@ The checks:
   rank a spell, each tab 1.12's.
 - shown: a buff a talent or a server rule grants, timed and with an aura, is not hidden from the buff bar (0x80:
   Fingers of Frost's).
-- rules: each spell id the server's Forever rules name (`foreverrules.d`, Forever's ids past 65535) is in the id map,
-  and each 1.12 id they name is a spell of the patch.
+- rules: each spell id the server's Forever rules name (`foreverrules.d` and a class's `forever<class>.d`, Forever's
+  ids past 65535) is in the id map, and each 1.12 id they name is a spell of the patch.
 
 With `--forever DB2_DIR` (Forever's export, `patch.py`'s first argument; Era's beside it as era-*), two more, of
 what Forever's client does that ours cannot:
 - buffs: no Forever spell the patch leaves out has a buff text that names a spell of the patch (Lone Wolf's
   "Damage increased by $415370m1% while you have no pet": a buff Forever's server puts on, which ours did not).
 - rule: a Forever talent whose effects only a server rule makes work (a dummy aura, 4; 333; a dummy effect, 3) is
-  named by a rule: in foreverrules.d or tools/forever/*.py, by its Forever id or the patch's. (332, an override,
-  the server reads as data: SpellData.overrides.)
+  named by a rule: in foreverrules.d, a forever<class>.d or tools/forever/*.py, by its Forever id or the patch's.
+  (332, an override, the server reads as data: SpellData.overrides.)
 - override: each override (332) of a spell of the patch names spells the patch or 1.12 has, the replaced one and
   its replacement: the server drops an override whose spells are not both there.
 - effects: a new spell of the patch has no effect past its third but an override (a 1.12 record has room for
@@ -82,10 +82,16 @@ def server_ids():
             "EffectImplicitTargetA": enum("ImplicitTarget"), "EffectImplicitTargetB": enum("ImplicitTarget")}
 
 
+def rule_modules():
+    """The server's Forever rules: foreverrules.d, and a module per class (foreverpriest.d, ...)."""
+    spells = os.path.join(ROOT, "source", "dmangos", "world", "spells")
+    return [os.path.join(spells, f) for f in sorted(os.listdir(spells)) if f.startswith("forever") and f.endswith(".d")]
+
+
 def rule_ids():
     """The spell ids the Forever rules' constants name (`enum uint`s; a spell id is written with digit separators,
     `16_459`, other numbers without): (Forever's, past 65535; 1.12's or the patch's, below)."""
-    text = open(os.path.join(ROOT, "source", "dmangos", "world", "spells", "foreverrules.d")).read()
+    text = "".join(open(f).read() for f in rule_modules())
     big, small = set(), set()
     for m in re.finditer(r"enum uint(?:\[\d*\])? [^;]+;", text):
         for number in re.findall(r"\b\d{1,3}(?:_\d{3})+\b", m.group(0)):
@@ -313,7 +319,7 @@ def forever_checks(found, forever_dir, ids_map, talent_spells):
             if lacking:
                 found.add("override", spell, "%s: %s not in the patch" % (names.get(spell, "?"), ", ".join(
                     "%d %s" % (s, names.get(s, "?")) for s in lacking)))
-    sources = [os.path.join(ROOT, "source", "dmangos", "world", "spells", "foreverrules.d")] + [
+    sources = rule_modules() + [
         os.path.join(ROOT, "tools", "forever", f) for f in sorted(os.listdir(os.path.join(ROOT, "tools", "forever")))
         if f.endswith(".py") and f != "validate.py"]
     text = "".join(open(f).read() for f in sources)
