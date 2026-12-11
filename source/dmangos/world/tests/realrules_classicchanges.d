@@ -268,6 +268,30 @@ private void unlimitedRecipes(WorldData data)
     assert(limitedWares() == 0 && data.items[primalMight].bonding == 1, "unlimited, bound when bought");
 }
 
+/// Heroic epic gems (`heroic_epic_gem_percent`): heroic Watchkeeper Gargolmar (18436) has none in 2.4.3's data, and
+/// a group of the six at 5% with the rule; his normal self (17306) none. It changes the data: last.
+private void heroicEpicGems(WorldData data)
+{
+    import std.algorithm.searching : canFind;
+    import dmangos.world.core.classicchanges : ClassicChanges;
+    import dmangos.world.data.classicdata : applyClassicData, epicGems;
+
+    bool hasGems(uint creature)
+    {
+        const loot = data.loot.creature[data.creatureTemplates[creature].lootId];
+        foreach (ref g; loot.groups)
+            if (g.explicitlyChanced.canFind!(e => e.item == epicGems[0]))
+                return true;
+        return false;
+    }
+
+    assert(!hasGems(18_436), "2.4.3's own");
+    ClassicChanges rules;
+    rules.heroicEpicGemPercent = 5;
+    applyClassicData(data, rules);
+    assert(hasGems(18_436) && !hasGems(17_306), "heroic only");
+}
+
 /// The arena bans (`arena_item_bans`): Nagrand Arena is an arena in 2.4.3's Map.dbc, Shattrath is not; the Mind
 /// Quickening Gem is barred there only with the rule.
 private void arenaBans(ClientData client)
@@ -295,4 +319,5 @@ void checkClassicChanges(WorldData data, ClientData client)
     dungeonEntry(data, client);
     badgeCatchUp(data);
     unlimitedRecipes(data);
+    heroicEpicGems(data);
 }

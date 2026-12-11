@@ -108,6 +108,9 @@ struct ClassicChanges
     /// Vendors' limited-supply recipes sold without limit and bound when bought (`dmangos.world.data.classicdata`).
     @JsonName("unlimited_vendor_recipes") bool unlimitedVendorRecipes;
 
+    /// 2.4.3: a heroic dungeon boss drops one of the epic gems at this percent (`dmangos.world.data.classicdata`); 0: none.
+    @JsonName("heroic_epic_gem_percent") uint heroicEpicGemPercent;
+
     /// `.character boost` (`dmangos.world.gm.boost`): the Classic boost, to 58 on 2.4.3 or 70 on 3.3.5a.
     @JsonName("character_boost") bool characterBoost;
 
@@ -296,6 +299,7 @@ struct ClassicChanges
             badgeCatchUp = badgeCatchUp ? badgeCatchUp : 2;
             sameFactionBattlegroundSeconds = sameFactionBattlegroundSeconds ? sameFactionBattlegroundSeconds : 120;
             arenaItemBans = unlimitedVendorRecipes = true;
+            heroicEpicGemPercent = heroicEpicGemPercent ? heroicEpicGemPercent : 5;
             boostXpLevelGap = boostXpLevelGap ? boostXpLevelGap : 10;
             factionBalancePercent = factionBalancePercent ? factionBalancePercent : 60;
             return;
@@ -328,6 +332,8 @@ struct ClassicChanges
         enforce(isWotlk || !(deathKnightWithoutLevel || accountMounts || ridingSkillMountSpeed
             || encounterResetCooldownMinutes), "classic_changes: death_knight_without_level, account_mounts, "
             ~ "riding_skill_mount_speed and encounter_reset_cooldown_minutes are 3.3.5a's");
+        enforce(heroicEpicGemPercent <= 100 && (!heroicEpicGemPercent || (isTbc && !isWotlk)),
+            "classic_changes.heroic_epic_gem_percent is 2.4.3's, 0 to 100");
         enforce(!characterBoost || isTbc, "classic_changes.character_boost is 2.4.3's and 3.3.5a's");
         enforce(titanRuneProtocol <= 2 && (!titanRuneProtocol || isWotlk) && titanRunePlayers >= 1 && titanRunePlayers <= 5
             && titanRuneHealthPercent <= 1000 && titanRuneDamagePercent <= 1000,
