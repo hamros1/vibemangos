@@ -454,6 +454,15 @@ final class Procs
                     return opens > 0;
                 if (hit.spell !is null && !wintersChillHit(aura, hit, other))
                     return false;
+                if (hit.spell !is null) // (Missile Barrage's chance, by the spell)
+                {
+                    import dmangos.world.spells.foreverrules : missileBarrageChance;
+                    const chance = missileBarrageChance(env.clientData, aura.spell.id, aura.amount[0],
+                        hit.spell.casting.spellFamilyName, hit.spell.casting.spellFamilyFlags,
+                        hit.spell.casting.spellIconId);
+                    if (chance >= 0 && uniform01 * 100 >= chance)
+                        return false;
+                }
             }
             auto c = ProcCast(aura.spell.triggerSpell[i], other ? other.combatGuid : me.state.guid);
             if (aura.type(i) == AuraType.procTriggerSpellWithValue)

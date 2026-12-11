@@ -192,8 +192,10 @@ def class_masks(spell, forever):
 #   Specialization's proc flags (melee swings and abilities that hit); its rule rolls the chance
 #   (`dmangos.world.spells.foreverrules`)
 # - Master of Defense's "while a shield is equipped": 1.12's Redoubt's equipped shield
+# - Missile Barrage's buff is for "your next Arcane Missiles spell": one charge, which the cast spends (its modifiers')
 SERVER_FIELDS = {1290261: {"ProcFlags": 0x14, "ProcChance": 100},
-                 1310316: {"EquippedItemClass": 4, "EquippedItemSubClassMask": 0x40}}
+                 1310316: {"EquippedItemClass": 4, "EquippedItemSubClassMask": 0x40},
+                 400589: {"ProcCharges": 1}}
 # Talents whose proc chance is an effect's value (the effect's index), each rank's own: Bloodthrill's "a $s1%
 # chance", Master of Defense's "a $m1% chance", Winter's Chill's "a $m2% chance" (their ProcChance is 100).
 CHANCE_FROM_EFFECT = {1289682: 0, 1310316: 0, 11180: 1}

@@ -446,16 +446,23 @@ package(dmangos.world) bool channelAuraActive(UnitRef victim, Aura aura, bool al
     return false;
 }
 
-/// 2.x: `aura` of player `p`'s hasted channel ticks as often in its shorter time (`hasteOnDuration`).
+/// 2.x: `aura` of player `p`'s hasted channel ticks as often in its shorter time (`hasteOnDuration`); a Forever
+/// realm's Arcane Missiles under Missile Barrage faster (`foreverrules.missileBarragePeriod`).
 private Aura hastened(P)(Aura aura, P p, const(SpellInfo)* spell)
 {
+    import dmangos.world.spells.foreverrules : missileBarragePeriod;
+
     const haste = p is null ? 1 : p.spells.hasteOnDuration(spell);
-    if (haste != 1)
+    const barrage = p !is null && p.env.settings.forever;
+    if (haste != 1 || barrage)
         foreach (j; 0 .. 3)
             if (aura.period[j] > 0)
             {
                 const atOnce = aura.periodTimer[j] == 0; // (its first tick at once: `enableAuraEffect`)
                 aura.period[j] = cast(int)(aura.period[j] * haste);
+                if (barrage)
+                    aura.period[j] = missileBarragePeriod(p.state.auras.list, p.env.clientData,
+                        spell.casting.spellFamilyName, spell.casting.spellIconId, aura.period[j]);
                 aura.periodTimer[j] = atOnce ? 0 : aura.period[j];
             }
     return aura;

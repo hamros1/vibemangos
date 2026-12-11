@@ -160,6 +160,12 @@ icons, 186 and 2218, which no other mage spell has):
   alone. Its debuff (12579) is aura 271, 20% more damage a stack from the caster's Cone of Cold, which spends it as
   it hits. Not yet built: its "additional $s3% of your spell damage" for that Cone of Cold.
 
+- **Missile Barrage** (400588, Arcane): the rule rolls its chance by the spell, the talent's $m1 (20%, 40%) for
+  Arcane Blast and half for Arcane Wrath, Fireball, Frostbolt and Frostfire Bolt. Its buff (400589) halves Arcane
+  Missiles' channel and takes its whole cost (its modifiers), has one charge (`SERVER_FIELDS`: "your next Arcane
+  Missiles spell"), and its second effect's -500 ms is taken off Arcane Missiles' tick period, so as many missiles
+  fly in half the time (`auraapplication.hastened`).
+
 Aura 271, more damage taken from the aura's caster by the spells of its class mask, is 3.3.5a's
 `SPELL_AURA_MOD_DAMAGE_FROM_CASTER`: the server now reads it on 1.12 too (none of 1.12's own spells have it), so
 Forever's Hemorrhage (Rupture and Garrote) and Stormstrike have it as well. It counts by its stacks, which fixed

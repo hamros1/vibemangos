@@ -46,6 +46,12 @@
  *   rule takes Frostbolt (family flag 0x20) and an Ice Lance under Fingers of Frost alone. The debuff (12579) is
  *   271's (`AuraSet.fromCasterFactor`, by its stacks); the caster's Cone of Cold (0x200) spends it as it hits. Its
  *   "additional $s3% of your spell damage" is not yet built.)
+ * $(LI Missile Barrage (400588, Arcane): "Gives your Arcane Blast spell a $m1% chance, and your Arcane Wrath,
+ *   Fireball, Frostbolt, and Frostfire Bolt spells a ${$m1/2}% chance to reduce the channeled duration of your next
+ *   Arcane Missiles spell by $33429s1%, reduce the Mana cost by $33429s3%, and missiles fire every ${$m2/10}.1 sec":
+ *   the rule rolls the chance by the spell; its buff (400589) has the duration and the cost as its modifiers, one
+ *   charge (tools/forever/patch.py), and its second effect's dummy (-500) on Arcane Missiles' tick period, so as
+ *   many missiles fly in the shorter channel.)
  * Ice Lance and Arcane Wrath are no talents: their spells are the mage's (family 3) of their icons, which no other
  * mage spell of the patch's has.)
  */
@@ -360,6 +366,42 @@ WintersChillHit wintersChillHit(const ClientData client, uint spell, uint family
         : WintersChillHit.nothing;
 }
 
+/// Forever's Missile Barrage talent (its first rank) and its buff; the icons of the spells that proc it by name
+/// (Fireball and Frostbolt by their family flags), and Arcane Missiles'.
+enum uint missileBarrage = 400_588, missileBarrageBuff = 400_589;
+enum uint arcaneBlastIcon = 2050, frostfireBoltIcon = 2057, arcaneMissilesIcon = 225; /// ditto
+enum ulong fireballFlag = 0x1; /// ditto
+
+/**
+ * Missile Barrage's chance in percent (`spell`, the aura's, a rank of it; `percent`, its first effect's $m1) on a hit
+ * by a spell of `family`, `flags` and `icon`: Arcane Blast's whole, the others' half, another spell's none; -1 if the
+ * aura is no Missile Barrage.
+ */
+float missileBarrageChance(const ClientData client, uint spell, int percent, uint family, ulong flags, uint icon)
+{
+    if (!isForeverTalent(client, spell, missileBarrage))
+        return -1;
+    if (family != mageFamily)
+        return 0;
+    if (icon == arcaneBlastIcon)
+        return percent;
+    return icon == arcaneWrathIcon || icon == frostfireBoltIcon || (flags & (fireballFlag | frostboltFlag))
+        ? percent / 2.0f : 0;
+}
+
+/// The tick `period` of a spell of `family` and `icon` that a caster with the auras `list` (`AuraSet.list`)
+/// channels: Arcane Missiles' under Missile Barrage's buff shorter by its second effect's value (-500).
+int missileBarragePeriod(A)(const A[] list, const ClientData client, uint family, uint icon, int period)
+{
+    if (family != mageFamily || icon != arcaneMissilesIcon || period <= 0 || !isForever(client))
+        return period;
+    const buff = client.foreverSpell(missileBarrageBuff);
+    foreach (aura; list)
+        if (aura.spell.id == buff)
+            return period + aura.amount[1] > 100 ? period + aura.amount[1] : 100;
+    return period;
+}
+
 /// Forever's Fingers of Frost talent (its first rank) and its buff.
 enum uint fingersOfFrostTalent = 400_647, fingersOfFrostBuff = 400_669;
 
@@ -427,6 +469,30 @@ unittest
     assert(wintersChillHit(client, 11_180, mageFamily, 0x80040, 193, false) == W.nothing, "Frost Nova");
     assert(wintersChillHit(client, 11_180, 7, 0x20, 188, false) == W.nothing);
     assert(wintersChillHit(client, 12_294, mageFamily, 0x20, 188, false) == W.notIts);
+}
+
+// Missile Barrage: Arcane Blast's whole chance, Fireball's half, Arcane Explosion's none; its buff's 500 ms off Arcane
+// Missiles' second, no other channel's.
+unittest
+{
+    static struct FakeSpell { uint id; }
+    static struct FakeAura { const(FakeSpell)* spell; int[3] amount; }
+
+    auto client = new ClientData;
+    client.addTalentSpell(33_428, 2012, 0);
+    client.addTalentSpell(34_714, 2012, 1);
+    client.foreverIds[missileBarrage] = 33_428;
+    client.foreverIds[missileBarrageBuff] = 33_429;
+    assert(missileBarrageChance(client, 34_714, 40, mageFamily, 0x6000_0000, arcaneBlastIcon) == 40);
+    assert(missileBarrageChance(client, 33_428, 20, mageFamily, 0x4000_0001, 185) == 10);
+    assert(missileBarrageChance(client, 33_428, 20, mageFamily, 0x4010_0000, frostfireBoltIcon) == 10);
+    assert(missileBarrageChance(client, 33_428, 20, mageFamily, 0x4000_1000, 36) == 0, "Arcane Explosion");
+    assert(missileBarrageChance(client, 12_294, 20, mageFamily, 0x1, 185) == -1);
+    const buff = FakeSpell(33_429);
+    const auras = [FakeAura(&buff, [-50, -500, -100])];
+    assert(missileBarragePeriod(auras, client, mageFamily, arcaneMissilesIcon, 1000) == 500);
+    assert(missileBarragePeriod(auras, client, mageFamily, 188, 1000) == 1000);
+    assert(missileBarragePeriod(auras[0 .. 0], client, mageFamily, arcaneMissilesIcon, 1000) == 1000);
 }
 
 // Fingers of Frost: a mage's chill on a roll under its 15% grants the buff; another class's slow, a roll over, its
