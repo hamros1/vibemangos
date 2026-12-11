@@ -113,9 +113,12 @@ final class SpellTargeting
         ImplicitTarget kind = b != ImplicitTarget.none && isAreaTargetKind(b) ? b : a;
         const raidDamage = b == ImplicitTarget.enumUnitsRaidWithinCasterRange && scripts.rule(spell.id).harmsFriendsAround;
         if (raidDamage) kind = b;
+        // An effect's first target 56 (`TARGET_UNIT_CASTER_AREA_RAID`): the raid around the caster, 3.3.5a's and
+        // Forever's group buffs (Battle Shout, Gift of the Wild, Bloodlust)
+        const raidAround = a == ImplicitTarget.enumUnitsRaidWithinCasterRange && b == ImplicitTarget.none;
         if (kind == ImplicitTarget.enumUnitsEnemyInCone54)
             kind = ImplicitTarget.enemiesInCone; // the other cone of enemies in front (`TARGET_ENUM_UNITS_ENEMY_IN_CONE_54`)
-        if (!isAreaTargetKind(kind) && !raidDamage)
+        if (!isAreaTargetKind(kind) && !raidDamage && !raidAround)
             return null;
         const r = spells.spellMod(SpellModOp.radius, spell, radius(*spell, i, env.clientData));
         if (r <= 0)
@@ -197,8 +200,8 @@ final class SpellTargeting
         }
         // The party (or every friend, here the party too) within the radius, itself included: in a raid, its own
         // subgroup's (`Spell::SetTargetMap`'s party targets). Anniversary's Bloodlust and Heroism: the whole raid's,
-        // but for one Sated by another's (`classic_changes.raid_wide_bloodlust`).
-        const raidWide = env.settings.classicChanges.raidWide(spell.id);
+        // but for one Sated by another's (`classic_changes.raid_wide_bloodlust`); target 56's, the whole raid's.
+        const raidWide = raidAround || env.settings.classicChanges.raidWide(spell.id);
         bool takes(ulong guid)
         {
             if (!raidWide)

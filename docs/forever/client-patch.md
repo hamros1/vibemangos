@@ -228,6 +228,12 @@ the caster (its points are the player's), which the 1.12 server adds none to. Th
 effects). An add-combo-points effect at the caster is now aimed at the enemy (`spells.convert`), Forever's own
 (Boot Knife's, Improved Expose Armor's refund) too.
 
+Group buffs: Forever's Battle Shout, Arcane Brilliance, Gift of the Wild and the Prayers aim at target 56
+(`TARGET_UNIT_CASTER_AREA_RAID`, the raid around the caster), not 1.12's party (20, 37), which the server took as no
+area at all: they reached their caster alone. Target 56 as an effect's first is now the whole raid within its radius
+(`SpellTargeting.areaTargets`), which 3.3.5a's own Battle Shout, Commanding Shout, Bloodlust and Gift of the Wild
+needed too.
+
 Aura 271, more damage taken from the aura's caster by the spells of its class mask, is 3.3.5a's
 `SPELL_AURA_MOD_DAMAGE_FROM_CASTER`: the server now reads it on 1.12 too (none of 1.12's own spells have it), so
 Forever's Hemorrhage (Rupture and Garrote) and Stormstrike have it as well. It counts by its stacks, which fixed

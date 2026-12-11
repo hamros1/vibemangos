@@ -65,6 +65,32 @@ private void raidWideBloodlust(WorldData data, ClientData client)
     assert(!party.players[0].character.spells.cooldowns.isSated(), "his death ends Sated");
 }
 
+/**
+ * An effect's first target 56 (`TARGET_UNIT_CASTER_AREA_RAID`: 3.3.5a's and Forever's Battle Shout, Gift of the
+ * Wild): the raid around the caster, a member of another subgroup too. 2.4.3's Battle Shout is its party's (20): here
+ * it is given 56.
+ */
+private void raidAroundCaster(WorldData data, ClientData client)
+{
+    import dmangos.world.spells.ids : ImplicitTarget;
+
+    enum uint battleShout = 6673;
+    auto shout = data.spells.edit(battleShout);
+    const was = shout.implicitTargetA[0];
+    shout.implicitTargetA[0] = ImplicitTarget.enumUnitsRaidWithinCasterRange;
+    scope (exit)
+        shout.implicitTargetA[0] = was;
+    auto party = new Party(data, client, 543, Position(-1181, 1453, 68), heroic: false, level: 70);
+    auto group = party.world.groups.of(party.players[0].character.state.guid);
+    group.convertToRaid();
+    group.changeSubGroup(party.players[1].character.state.guid, 1);
+    party.players[2].character.spells.castSpell(data.spells.spell(battleShout), SpellTargets(TargetFlags.self, 0),
+        Yes.triggered, 0);
+    party.tick();
+    foreach (p; party.players)
+        assert(p.character.state.auras.find(battleShout) !is null, p.character.state.name ~ " has Battle Shout");
+}
+
 /// Without the rule, Bloodlust is the caster's subgroup's, and leaves no Sated.
 private void partyBloodlust(WorldData data, ClientData client)
 {
@@ -316,6 +342,7 @@ void checkClassicChanges(WorldData data, ClientData client)
     boostedExperience(data, client);
     partyBloodlust(data, client);
     raidWideBloodlust(data, client);
+    raidAroundCaster(data, client);
     dungeonEntry(data, client);
     badgeCatchUp(data);
     unlimitedRecipes(data);
