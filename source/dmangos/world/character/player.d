@@ -23,7 +23,7 @@ import std.conv : to;
 import dmangos.auth.accounts : AccountLevel;
 import dmangos.log;
 import dmangos.world.data.clientdata : ClientData, maskOf, skillFlagMaximized;
-import dmangos.world.spells.foreverrules : offHandHit, weaponBenefit;
+import dmangos.world.spells.foreverrules : offHandHit, rageDecayDelay, rageLossFactor, weaponBenefit;
 import dmangos.world.objects.movement;
 import dmangos.world.objects;
 import dmangos.world.session.opcodes : ChatTag;
@@ -1026,9 +1026,18 @@ final class PlayerState : InventoryOwner
         static if (!isWotlk) // (3.3.5a's: `regeneratePowerSmoothly`)
         {
             changed |= addPower(Power.energy, cast(int)((milliseconds / 100) * energyRate * powerRegenFactor(Power.energy)));
-            if (!inCombat)
+            if (inCombat && clientData !is null && clientData.foreverIds.length) // a Forever realm's Lingering Rage
+                rageHeld = rageDecayDelay(auras.list, clientData);
+            if (!inCombat && rageHeld > milliseconds)
+                rageHeld -= milliseconds;
+            else if (!inCombat)
+            {
+                rageHeld = 0;
+                const forever = clientData !is null && clientData.foreverIds.length; // (Anger Management's)
+                const kept = forever ? rageLossFactor(auras.list, clientData) : 1;
                 changed |= addPower(Power.rage, -cast(int)((milliseconds / 200) * 2.5f * rageLoss
-                    * powerRegenFactor(Power.rage)));
+                    * powerRegenFactor(Power.rage) * kept));
+            }
             // Rage gained over time (`MOD_POWER_REGEN` of rage, its amount in tenths every five seconds): Anger
             // Management's "Generates 1 rage per 3 seconds while in combat" (its tooltip; 17 tenths every five)
             else if (const perFive = auras.totalByMisc(AuraType.modPowerRegen, Power.rage))
@@ -1038,6 +1047,7 @@ final class PlayerState : InventoryOwner
     }
 
     private double energyFraction = 0, rageFraction = 0, runicFraction = 0; // `regeneratePowerSmoothly`'s parts
+    private uint rageHeld; /// milliseconds out of combat before rage decays (a Forever realm's Lingering Rage)
     private double rageGainFraction = 0; // (rage over time's part of a point)
 
     /**

@@ -25,7 +25,12 @@
  * $(LI Improved Berserker Rage (20500, Fury): "Your Berserker Rage ability will instantly generate $/10;m1 Rage and
  *   has a $m2% chance to remove all movement impairing effects when activated": the rage is 1.12's proc (its first
  *   effect, kept: tools/forever/worlddb.py), the freedom its second effect's dummy as Berserker Rage (18499) is
- *   cast: every aura that slows or roots goes.))
+ *   cast: every aura that slows or roots goes.)
+ * $(LI Lingering Rage (1323964, Fury): "Increases the time before your Rage begins to decay after leaving combat by
+ *   ${$s1/1000} sec": its first effect's value (2000 to 10000 milliseconds; its proc is the modern engine's
+ *   leaving combat), the player's rage held that long once out of combat.)
+ * $(LI Anger Management (12296, Arms): "... and reduces Rage loss while out of combat by $s4%": its fourth effect,
+ *   30 in Forever's SpellEffect, which 1.12's three effects cannot hold.))
  */
 module dmangos.world.spells.foreverrules;
 
@@ -52,6 +57,12 @@ enum uint dualWieldSpecialization = 23_584;
 
 /// Forever's Improved Berserker Rage (its first rank, 1.12's id), and 1.12's Berserker Rage.
 enum uint improvedBerserkerRage = 20_500, berserkerRage = 18_499;
+
+/// Forever's Lingering Rage (its first rank).
+enum uint lingeringRage = 1_323_964;
+
+/// Anger Management (1.12's id), and its fourth effect's percent less rage lost out of combat (Forever's data).
+enum uint angerManagement = 12_296, angerManagementRageKept = 30;
 
 /// The weapon subclasses (`ItemSubclassWeapon`).
 private enum : int
@@ -193,6 +204,25 @@ bool freedByBerserkerRage(const ClientData client, uint spell, size_t i, int amo
     return i == 1 && casting == berserkerRage && roll < amount && isForeverTalent(client, spell, improvedBerserkerRage);
 }
 
+/// Lingering Rage's milliseconds before rage decays out of combat, of the auras `list` (`AuraSet.list`).
+uint rageDecayDelay(A)(const A[] list, const ClientData client)
+{
+    int delay;
+    foreach (aura; list)
+        if (isForeverTalent(client, aura.spell.id, lingeringRage))
+            delay += aura.amount[0];
+    return delay > 0 ? delay : 0;
+}
+
+/// What of the rage decay out of combat is lost, of the auras `list` (`AuraSet.list`): Anger Management's 70%.
+float rageLossFactor(A)(const A[] list, const ClientData client)
+{
+    foreach (aura; list)
+        if (isForeverTalent(client, aura.spell.id, angerManagement))
+            return 1 - angerManagementRageKept / 100.0f;
+    return 1;
+}
+
 // Weaponmaster at rank 5 (5% crit, 15% armor, 5% extra attack): an axe's crit, a mace's armor, a sword's attack.
 unittest
 {
@@ -251,6 +281,16 @@ unittest
     client.addTalentSpell(34_950, 2004, 4);
     const dualWield = FakeSpell(34_950);
     assert(offHandRage([FakeAura(&dualWield, [25, 50, 0]), FakeAura(&other, [2, 9, 0])], client) == 50);
+
+    client.addTalentSpell(34_529, 2006, 0);
+    client.foreverIds[lingeringRage] = 34_529;
+    const lingering = FakeSpell(34_529);
+    assert(rageDecayDelay([FakeAura(&lingering, [4000, 0, 0]), FakeAura(&other, [9, 0, 0])], client) == 4000);
+
+    client.addTalentSpell(12_296, 2007, 0);
+    const anger = FakeSpell(12_296);
+    assert(rageLossFactor([FakeAura(&anger, [15, 1, 3])], client) == 0.7f);
+    assert(rageLossFactor([FakeAura(&other, [9, 0, 0])], client) == 1);
 
     // Improved Berserker Rage: 50% at rank 1, as Berserker Rage is cast; not another cast's, not the rage effect's.
     client.addTalentSpell(20_500, 2005, 0);
