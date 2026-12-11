@@ -51,21 +51,42 @@ STRINGS = ("Name", "Rank", "Description", "Tooltip")  # 8 locales and a flags fi
 # effect, Classic Era had the 1.12 id there, with the same misc value (an armor buff's aura 22 with misc 1, armor,
 # is 674 with misc 1 in 253 effects; melee haste 138 is 319 in 321; a temporary enchant 54 is 360, the enchant
 # kept). The meanings are read from that data, not from a modern client's names.
-MODERN_EFFECTS = {360: 54}
+MODERN_EFFECTS = {360: 54, 329: 113}
 # An effect whose id says another thing by its misc value: an energize (30) of power 4, the modern engine's combo
 # points, is 1.12's add combo points (80, misc 0), as 1.12's records of the same 63 effects (Backstab, Sinister
 # Strike, Claw) have it. 1.12's power 4 is a pet's happiness.
 MODERN_EFFECT_MISC = {(30, 4): (80, 0)}
-MODERN_AURAS = {674: 22, 319: 138, 274: 158, 270: 87, 272: 150, 268: 182}
+MODERN_AURAS = {674: 22, 319: 138, 274: 158, 270: 87, 272: 150, 268: 182, 580: 212, 598: 268}
 # Forever's ids up to 316 that 3.3.5a has with another meaning, which the server would take: 274 is 1.12's shield
 # block value 158 (the Block Value enchants, whose 1.12 records have 158 with the same values), 270 damage taken 87
 # (Kidney Shot, Shadow Weaving: the same school masks), 272 block value percent 150 (Shield Specialization), 268
 # armor from intellect 182 (Arcane Resilience: Forever's misc is the stat, 3, 1.12's the armor's school mask, 1).
+# Forever's attack power of a stat's percent, ranged 580 and melee 598 (Careful Aim, Mental Dexterity: Intellect's),
+# are 2.4.3's 212 and 3.3.5a's 268, which the server reads in every build (`Player.computeDerived`).
 MODERN_AURA_MISC = {268: 1}
 # ditto for an effect's two targets: a party around the caster (1.12's 20) is 132 and 31 (5 effects, Prayer of
 # Healing's), a raid's class (61) is 153 (5, the Greater Blessings'), enemies in the area at the destination (28) is 87
-# and 16 (28 effects).
-MODERN_TARGETS = {(132, 31): (20, 0), (153, 0): (61, 0), (87, 16): (28, 0)}
+# and 16 (28 effects); a corpse to raise (121: Revive) is none, as Resurrection's; a cone of enemies (104:
+# Shockwave) is 1.12's (24). Revive's resurrect (329) is 1.12's (113).
+MODERN_TARGETS = {(132, 31): (20, 0), (153, 0): (61, 0), (87, 16): (28, 0), (121, 0): (0, 0), (104, 0): (24, 0)}
+# A channel's target (77: Penance, Regeneration) is 1.12's friend (21) for a heal, its enemy (6) else, as 1.12's
+# channels have them (Mind Flay, Tranquility's ticks).
+CHANNEL_TARGET, TARGET_FRIEND, HEAL = 77, 21, 10
+# 1.12's mechanics end at 27 (SpellMechanic.dbc); a modern one past it (Sap's 30) leaves 1.12's of the spell.
+LAST_MECHANIC = 27
+
+
+def old_mechanic(mechanic, own):
+    """Forever's `mechanic` as 1.12's, the spell's `own` where 1.12 has no such mechanic."""
+    return mechanic if mechanic <= LAST_MECHANIC else own
+
+
+def old_prevention(prevention, defense):
+    """Forever's prevention type, a mask (1 silence, 2 pacify, 4 a third), as 1.12's one value: what silences a
+    spell (1), what pacifies a blow (2: melee and ranged, `defense` 2 and 3) where its mask has both."""
+    if prevention <= 2:
+        return prevention
+    return 2 if prevention & 2 and defense in (2, 3) else 1 if prevention & 1 else 2 if prevention & 2 else 0
 # 1.12's combo points are on the enemy: its add-combo-points effect (80) aims at it (6), which the server adds them to
 # (none at the caster). Forever's are the player's, aimed at the caster (1): Sinister Strike's, Boot Knife's.
 ADD_COMBO_POINTS, TARGET_SELF, TARGET_ENEMY = 80, 1, 6
@@ -213,10 +234,10 @@ def convert(spell, tables, base, strings, icons=None):
     c = tables.categories.get(spell, {})
     put("Category", number(c.get("Category")))
     put("Dispel", number(c.get("DispelType")))
-    put("Mechanic", number(c.get("Mechanic")))
+    put("Mechanic", old_mechanic(number(c.get("Mechanic")), r[INDEX["Mechanic"]]))
     put("StartRecoveryCategory", number(c.get("StartRecoveryCategory")))
     put("DmgClass", number(c.get("DefenseType")))
-    put("PreventionType", number(c.get("PreventionType")))
+    put("PreventionType", old_prevention(number(c.get("PreventionType")), number(c.get("DefenseType"))))
     s = tables.shapeshift.get(spell, {})
     put("Stances", number(s.get("ShapeshiftMask_0")))
     put("StancesNot", number(s.get("ShapeshiftExclude_0")))
@@ -301,9 +322,11 @@ def convert(spell, tables, base, strings, icons=None):
         put("EffectBaseDice%d" % n, 1 if die else 0)
         put("EffectBasePoints%d" % n, points)  # (already a word)
         put("EffectRealPointsPerLevel%d" % n, word_of_float(x["EffectRealPointsPerLevel"]))
-        put("EffectMechanic%d" % n, number(x["EffectMechanic"]))
+        put("EffectMechanic%d" % n, old_mechanic(number(x["EffectMechanic"]), r[INDEX["EffectMechanic%d" % n]]))
         targets = (number(x["ImplicitTarget_0"]), number(x["ImplicitTarget_1"]))
         targets = MODERN_TARGETS.get(targets, targets)
+        if targets[0] == CHANNEL_TARGET:
+            targets = (TARGET_FRIEND if old_effect == HEAL else TARGET_ENEMY, targets[1])
         if old_effect == ADD_COMBO_POINTS and targets[0] == TARGET_SELF:
             targets = (TARGET_ENEMY, targets[1])
         put("EffectImplicitTargetA%d" % n, targets[0])

@@ -420,6 +420,70 @@ final class Procs
     }
 
     /**
+     * A Forever talent's dummy procced (`foreverrules`): Improved Berserker Rage's freedom, Heating Up, Venom, Fingers
+     * of Frost, Weaponmaster's sword, Lacerating Strikes' bleed. Whether it was one (`procced`: whether it did).
+     */
+    private bool foreverDummyProc(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref ProcCast[] casts,
+        out bool procced)
+    {
+        import std.algorithm.searching : canFind;
+        import dmangos.world.spells.foreverrules : fingersOfFrostProc, foreverProc, freedByBerserkerRage,
+            heatingUpBuff, heatingUpStacks, laceratingBleed, laceratingTick, venomBuffAt;
+
+        if (other && landed(hit))
+            if (const tick = laceratingTick(env.clientData, aura.spell.id, aura.amount[i], hit.damage))
+            {
+                casts ~= ProcCast(env.clientData.foreverSpell(laceratingBleed), other.combatGuid,
+                    CustomValues.first(tick));
+                return procced = true;
+            }
+        if (hit.spell !is null && freedByBerserkerRage(env.clientData, aura.spell.id, i, aura.amount[i],
+            hit.spell.id, uniform01 * 100))
+        {
+            foreach (slowed; me.state.auras.list.dup)
+                if (slowed.has(AuraType.modDecreaseSpeed) || slowed.has(AuraType.modRoot))
+                    me.auras.removeAura(slowed);
+            return procced = true;
+        }
+        if (hit.spell !is null && landed(hit))
+        {
+            const crit = (hit.procEx & ProcEx.criticalHit) != 0;
+            if (const stacks = hit.damage ? heatingUpStacks(env.clientData, aura.spell.id, i,
+                hit.spell.casting.spellFamilyName, hit.spell.casting.spellFamilyFlags,
+                hit.spell.casting.spellIconId, crit) : 0)
+            {
+                foreach (_; 0 .. stacks)
+                    casts ~= ProcCast(env.clientData.foreverSpell(heatingUpBuff), me.state.guid);
+                return procced = true;
+            }
+        }
+        if (const buff = venomBuffAt(env.clientData, aura.spell.id, hit.spell, landed(hit)))
+        {
+            casts ~= ProcCast(buff, me.state.guid);
+            return procced = true;
+        }
+        if (hit.spell !is null && landed(hit))
+            if (const buff = fingersOfFrostProc(env.clientData, aura.spell.id, i, aura.amount[i],
+                hit.spell.casting.spellFamilyName,
+                hit.spell.casting.applyAuraName[].canFind(AuraType.modDecreaseSpeed), uniform01 * 100))
+            {
+                auto c = ProcCast(buff, me.state.guid);
+                c.custom = CustomValues.first(aura.amount[0]); // (its spells: the talent's $m1)
+                casts ~= c;
+                return procced = true;
+            }
+        if (const extra = foreverProc(env.clientData, aura.spell.id, i, aura.amount[i], handWeapon(hit),
+            uniform01 * 100))
+        {
+            if (me.effects.extraAttacksExecuting) // (an extra swing grants no more of them)
+                return true;
+            casts ~= ProcCast(extra, me.state.guid);
+            return procced = true;
+        }
+        return false;
+    }
+
+    /**
      * A tick of this player's damage over time (`spell`: Corruption, Shadow Word: Pain, Drain Life) dealt `damage`
      * to `victim`: its procs (Nightfall), and what the victim's auras do to it (Vampiric Embrace).
      */
@@ -472,6 +536,16 @@ final class Procs
                         || !bloodCrazeProcs(env.clientData, aura.spell.id, aura.amount[1], hit,
                         me.state.values.maxHealth))
                     return false;
+                import dmangos.world.spells.foreverrules : exposePreyProcs, exposePreyMs;
+                if (const prey = exposePreyProcs(env.clientData, aura.spell.id, set is null ? null : set.list))
+                {
+                    if (prey < 0)
+                        return false;
+                    import dmangos.world.spells.aurastate : AuraState;
+                    alias Kind = typeof(me.classRules).ReactiveKind;
+                    me.classRules.modifyAuraState(AuraState.defense, Yes.on); // (Mongoose Bite's, as a dodge's)
+                    me.classRules.reactiveLeft[Kind.defense] = exposePreyMs;
+                }
             }
             auto c = ProcCast(aura.spell.triggerSpell[i], other ? other.combatGuid : me.state.guid);
             if (aura.type(i) == AuraType.procTriggerSpellWithValue)
@@ -485,55 +559,9 @@ final class Procs
             casts ~= c;
             return true;
         case AuraType.dummy:
-            if (env.settings.forever) // a Forever talent's rule (`foreverrules`): Weaponmaster's sword, Improved
-            {                         // Berserker Rage's freedom, Fingers of Frost
-                import std.algorithm.searching : canFind;
-                import dmangos.world.spells.foreverrules : fingersOfFrostProc, foreverProc, freedByBerserkerRage,
-                    heatingUpBuff, heatingUpStacks, venomBuffAt;
-                if (hit.spell !is null && freedByBerserkerRage(env.clientData, aura.spell.id, i, aura.amount[i],
-                    hit.spell.id, uniform01 * 100))
-                {
-                    foreach (slowed; me.state.auras.list.dup)
-                        if (slowed.has(AuraType.modDecreaseSpeed) || slowed.has(AuraType.modRoot))
-                            me.auras.removeAura(slowed);
-                    return true;
-                }
-                if (hit.spell !is null && landed(hit))
-                {
-                    const crit = (hit.procEx & ProcEx.criticalHit) != 0;
-                    if (const stacks = hit.damage ? heatingUpStacks(env.clientData, aura.spell.id, i,
-                        hit.spell.casting.spellFamilyName, hit.spell.casting.spellFamilyFlags,
-                        hit.spell.casting.spellIconId, crit) : 0)
-                    {
-                        foreach (_; 0 .. stacks)
-                            casts ~= ProcCast(env.clientData.foreverSpell(heatingUpBuff), me.state.guid);
-                        return true;
-                    }
-                }
-                if (const buff = venomBuffAt(env.clientData, aura.spell.id, hit.spell, landed(hit)))
-                {
-                    casts ~= ProcCast(buff, me.state.guid);
-                    return true;
-                }
-                if (hit.spell !is null && landed(hit))
-                    if (const buff = fingersOfFrostProc(env.clientData, aura.spell.id, i, aura.amount[i],
-                        hit.spell.casting.spellFamilyName,
-                        hit.spell.casting.applyAuraName[].canFind(AuraType.modDecreaseSpeed), uniform01 * 100))
-                    {
-                        auto c = ProcCast(buff, me.state.guid);
-                        c.custom = CustomValues.first(aura.amount[0]); // (its spells: the talent's $m1)
-                        casts ~= c;
-                        return true;
-                    }
-                if (const extra = foreverProc(env.clientData, aura.spell.id, i, aura.amount[i], handWeapon(hit),
-                    uniform01 * 100))
-                {
-                    if (me.effects.extraAttacksExecuting) // (an extra swing grants no more of them)
-                        return false;
-                    casts ~= ProcCast(extra, me.state.guid);
-                    return true;
-                }
-            }
+            bool procced;
+            if (env.settings.forever && foreverDummyProc(aura, i, hit, other, casts, procced))
+                return procced;
             return me.classRules.dummyProc(aura, i, hit, other, casts);
         case AuraType.periodicDummy: // 3.3.5a: Reaping, Blood of the North, Death Rune Mastery
             return runeTalentProc(me, aura, hit);

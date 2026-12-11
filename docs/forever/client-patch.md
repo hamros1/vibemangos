@@ -51,6 +51,34 @@ Explosion keep their area: 463 effects had none), and where Forever has none, 1.
 distance in front of the caster). The spells 1.12 lacks get a 1.12 spell's visual (`VISUAL_STAND_INS`: Ice Lance
 Frostbolt's), as Forever's are a modern table's.
 
+### Checking it: tools/forever/validate.py
+
+```sh
+python3 tools/forever/validate.py $O ~/dmangos-server/data/dbc   # known findings: tools/forever/validate-known.txt
+```
+
+It reads the built patch and finds, before a player does, the fields 1.12 or the server cannot read. The bugs it
+was built from were each one of these: a radius that went to 0, a flag bit with a modern meaning, a hidden buff, a
+zeroed base level.
+
+- **ids**: an id over 0xFFFF, which the client cannot hold.
+- **client** and **server**: a value no 1.12 spell uses (targets, school, power, dispel, mechanic, prevention) and
+  the server has no case for. Effects, auras and targets are checked against the server's enums in `ids.d`, taking
+  account of the world database's overrides (worlddb.py).
+- **flags**: an attribute, interrupt or stance bit that no 1.12 spell has.
+- **refs**: a duration, range, cast time, icon, visual, focus or radius row the client lacks, and a triggered spell
+  that does not exist.
+- **radius**: an area target with no radius.
+- **zeroed**: a level, range, cast time, visual, icon or radius that 1.12 had and the patch lost.
+- **visual**: a new castable spell with no visual.
+- **talents**: tabs out of order, missing rank spells, an unknown tab.
+- **shown**: a timed buff from a talent or rule that is hidden (attribute 0x80), so the player never sees it.
+- **rules**: a spell id in `foreverrules.d` (written with digit separators) that is neither mapped nor in the data.
+
+A finding that is meant to stay goes in validate-known.txt, as `check spell name: reason`. The full check
+(tools/harness/check.sh) builds the patch and runs the validator when the exports and 1.12's DBC files are on the
+machine, and fails on any finding not listed there.
+
 The 2026-12-11 build is in `~/dmangos-server/data-forever/client-patch/`. Its counts:
 
 - 6789 of 1.12's spells changed, and 2716 texts.

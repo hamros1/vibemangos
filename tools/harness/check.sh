@@ -94,6 +94,19 @@ stage "old script forms (numbered signals, hand timers, sight distances), agains
 python3 "$REPO/tools/harness/script-style-lint.py" || { echo "FAIL: a script uses an old form more (docs/SCRIPTING.md, \"Writing a boss\")"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 stage "the script API, against tools/harness/script-api.txt"
 python3 "$REPO/tools/harness/api-lint.py" || { echo "FAIL: the script API changed (docs/SCRIPTING.md, \"The API is frozen\")"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
+FOREVER_DB2="${FOREVER_DB2:-$HOME/dmangos-server/data-forever/db2}"
+ONE_TWELVE_DBC="${ONE_TWELVE_DBC:-$HOME/dmangos-server/data/dbc}"
+if [ -d "$FOREVER_DB2/1.60.1.71346" ] && [ -d "$ONE_TWELVE_DBC" ]; then
+    stage "the Forever client patch, against what 1.12 and the server read (tools/forever/validate.py; known findings in tools/forever/validate-known.txt)"
+    rm -rf "$H/forever-patch" && mkdir -p "$H/forever-patch"
+    python3 "$REPO/tools/forever/patch.py" "$FOREVER_DB2/1.60.1.71346" "$FOREVER_DB2/era-1.15.9.71313" "$ONE_TWELVE_DBC" \
+        "$H/forever-patch" > "$H/forever-patch.log" 2>&1 \
+        && python3 "$REPO/tools/forever/validate.py" "$H/forever-patch" "$ONE_TWELVE_DBC" >> "$H/forever-patch.log" 2>&1 \
+        || { tail -30 "$H/forever-patch.log"; echo "FAIL: the Forever patch has fields 1.12 or the server cannot read (docs/forever/client-patch.md)"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
+    tail -1 "$H/forever-patch.log"
+else
+    stage "the Forever client patch: skipped (no Forever exports at $FOREVER_DB2)"
+fi
 stage "the 2.4.3 world server compiles (dub configuration worldserver-tbc: version ClientTbc; docs/VERSIONS.md)"
 (cd "$REPO" && dmd -o- -verrors=0 -version=Have_dmangos -version=ClientTbc -Isource -i=dmangos source/dmangos/world/main.d) \
     > "$H/tbc-compile.log" 2>&1 || { grep -v Deprecation "$H/tbc-compile.log" | head -20; echo "FAIL: the 2.4.3 world server does not compile"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }

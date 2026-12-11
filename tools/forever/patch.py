@@ -227,6 +227,12 @@ HIDDEN_CLIENTSIDE = 0x80
 # ${$m1/1000} sec" (2000) as 1.12's Counterspell - Silenced (18469, 4 sec) for 2 sec (SpellDuration.dbc's 39), and
 # Entrapment's ranks 1 to 4 "for ${$m1/1000} sec" as its 19185 (5 sec) for 1 to 4 sec (36, 39, 27, 35).
 CLONES = [(18469, {"DurationIndex": 39})] + [(19185, {"DurationIndex": n}) for n in (36, 39, 27, 35)]
+# Focused Fire (Beast Mastery): "Increases all damage you and your pet deal by $s1% while your pet is active", a dummy:
+# its ranks' pet auras (`worlddb.PET_AURAS`), Spirit Bond's (24529: an area aura of the pet's, on its owner too)
+# made all damage done more by 1% and 2% (79, every school), hidden.
+FOCUSED_FIRE = [{"EffectApplyAuraName0": 79, "EffectMiscValue0": 127, "EffectBasePoints0": n - 1, "EffectAmplitude0": 0,
+                 "Effect1": 0, "EffectApplyAuraName1": 0, "Attributes0": 0x50080} for n in (1, 2)]
+CLONES += [(24529, fields) for fields in FOCUSED_FIRE]
 
 
 def add_clones(spell_dbc, remap):
@@ -246,7 +252,8 @@ def add_clones(spell_dbc, remap):
 # (14149) for Forever's one (14143, Mutilate's crit too)
 MASK_STAND_INS = {14149: 14143}
 
-CHANCE_FROM_EFFECT = {1289682: 0, 1310316: 0, 11180: 1, 13983: 0, 16958: 0, 16850: 1, 20177: 0}
+CHANCE_FROM_EFFECT = {1289682: 0, 1310316: 0, 11180: 1, 13983: 0, 16958: 0, 16850: 1, 20177: 0, 440529: 1,
+                      1310532: 0}
 
 # The 1.12 client's packets name a spell in 16 bits in places (the spellbook at login, cooldowns, a superseded spell).
 LAST_ID = 0xFFFF

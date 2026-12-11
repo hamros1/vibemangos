@@ -182,6 +182,55 @@ def buff_amounts(patched, old, stand_ins, ranks_of):
     return amounts
 
 
+# The pet auras of Forever's talents (`spell_pet_aura`): a rank's clone of `patch.py` (its source, changed fields),
+# which its pet casts while out. Focused Fire's ranks (34080, 34633).
+PET_AURAS = {34080: (24529, 0), 34633: (24529, 1)}
+
+
+def pet_aura_rows(by_id):
+    """`PET_AURAS` as `spell_pet_aura` rows."""
+    from patch import FOCUSED_FIRE
+
+    return ["REPLACE INTO spell_pet_aura (spell_id, pet_creature_def_id, aura_spell_id) VALUES (%d, 0, %d);"
+            % (rank, clone_of(by_id, source, FOCUSED_FIRE[n])) for rank, (source, n) in sorted(PET_AURAS.items())]
+
+
+# Forever's talents whose dummy grants a buff of the talent's amount (`VALUE_PROCS`: the first rank, its effect, the
+# buff): on the server the effect is 2.4.3's proc trigger with value (231, `Procs`: the buff's first effect takes the
+# amount). Rapid Killing: a kill (its proc flag, 0x2) gives "Rapid Killing, increasing the damage of your next Shot
+# ability ... by $m2%" (33712: 10, 20; its charge spent by the Shot). Its "or it dies while afflicted by your Serpent
+# Sting" and "non-trivial" are not built. Rapid Recuperation: "Afflicting a target with Serpent Sting allows $s1% of
+# your Mana Regeneration to continue while casting" (34151: 25, 50; Serpent Sting alone: `PROC_ROWS`); its "increased
+# to $s2% when Rapid Killing is consumed" is not built.
+VALUE_PROCS = {33711: (1, 33712), 34082: (0, 34151)}
+PROC_TRIGGER_WITH_VALUE = 231
+
+
+def value_procs(server, ranks_of):
+    """`server` (a server row) with `VALUE_PROCS`' effect a proc trigger with value, if it is a rank of one."""
+    for first, (n, buff) in VALUE_PROCS.items():
+        if server[0] in ranks_of.get(first, ()):
+            server = list(server)
+            server[S.INDEX["EffectApplyAuraName%d" % n]] = PROC_TRIGGER_WITH_VALUE
+            server[S.INDEX["EffectTriggerSpell%d" % n]] = buff
+    return server
+
+
+# The proc rows (`spell_proc`) of Forever's new talents whose tooltips name the hits they proc on, by first rank:
+# (the hit kinds, PROC_EX_*; the family and its mask, each effect's, 0 for any). Resourcefulness (33969: "your melee
+# and ranged ability Critical Strikes"): a crit only (PROC_EX_CRITICAL_HIT); Rapid Recuperation (34082): Serpent
+# Sting's (0x4000) hit; Lacerating Strikes (34437): Mongoose Bite's (0x2).
+PROC_ROWS = {33969: (2, 0, 0), 34082: (0, 9, 0x4000), 34437: (0, 9, 0x2)}
+
+
+def proc_rows():
+    """`PROC_ROWS` as `spell_proc` rows: any school, the proc flags the spell's own."""
+    return ["REPLACE INTO spell_proc (spell_id, school_mask, spell_family_name, spell_family_mask_0, "
+            "spell_family_mask_1, spell_family_mask_2, proc_flags, proc_ex, ppm_rate, custom_chance, cooldown_ms) "
+            "VALUES (%d, 0, %d, %d, %d, %d, 0, %d, 0, 0, 0);" % (spell, family, mask, mask, mask, ex)
+            for spell, (ex, family, mask) in sorted(PROC_ROWS.items())]
+
+
 def clone_of(by_id, source, fields):
     """The id of `patch.py`'s clone of `source` with `fields`."""
     return [i for i, r in sorted(by_id.items()) if i != source and r[S.INDEX["Name0"]] == by_id[source][S.INDEX[
@@ -223,33 +272,44 @@ def rank_stand_ins(base_dir, patched_dir, old):
     return stand_ins
 
 
-def main():
-    if len(sys.argv) != 3:
-        raise SystemExit(__doc__)
-    base = S.Dbc(os.path.join(sys.argv[1], "Spell.dbc"))
-    patched = S.Dbc(os.path.join(sys.argv[2], "Spell.dbc"))
-    table = [t for t in schema.TABLES if t["name"] == "spell_override"][0]
-    columns = [c for c in table["columns"] if c.get("src") and c["src"][0] not in SERVER_ONLY
-               and (c["src"][0] in ("School", "SpellFamilyFlags") or field_of(c["src"][0]))]
+def server_records(base_dir, patched_dir):
+    """The server's record of each spell of the patch (`spell_override`'s source): (1.12's record or None, the
+    server's), and the counts of ground areas and kept effects."""
+    base = S.Dbc(os.path.join(base_dir, "Spell.dbc"))
+    patched = S.Dbc(os.path.join(patched_dir, "Spell.dbc"))
     old = {r[0]: r for r in base.records}
     by_id = {r[0]: r for r in patched.records}
-    updates = inserts = areas = kept = 0
-    stand_ins = rank_stand_ins(sys.argv[1], sys.argv[2], old)
-    ranks_of = {t[4]: [s for s in t[4:13] if s] for t in S.Dbc(os.path.join(sys.argv[2], "Talent.dbc")).records}
+    stand_ins = rank_stand_ins(base_dir, patched_dir, old)
+    ranks_of = {t[4]: [s for s in t[4:13] if s] for t in S.Dbc(os.path.join(patched_dir, "Talent.dbc")).records}
     buffs = buff_amounts(patched, old, stand_ins, ranks_of)
     numbered = set(buffs) | set(TRIGGER_CLONES) | {s for f in (*PER_POINT_FROM_DUMMY, *AMOUNT_FROM_DUMMY)
                                                    for s in ranks_of.get(f, ())}
-    print("-- tools/forever/worlddb.py: the Forever client patch's spells")
+    counts = {"areas": 0, "kept": 0}
+    out = []
     for record in patched.records:
         before = old.get(record[0])
         server = ground_area(record, before, by_id, patched)
         if server is not None:
-            record, areas = server, areas + 1
+            record, counts["areas"] = server, counts["areas"] + 1
         server = kept_effects(record, before or stand_ins.get(record[0]))
         if server is not None:
-            record, kept = server, kept + 1
+            record, counts["kept"] = server, counts["kept"] + 1
         if record[0] in numbered:
             record = forever_numbers(list(record), by_id[record[0]], by_id, ranks_of, buffs)
+        out.append((before, value_procs(record, ranks_of)))
+    return base, patched, by_id, out, counts
+
+
+def main():
+    if len(sys.argv) != 3:
+        raise SystemExit(__doc__)
+    base, patched, by_id, records, counts = server_records(sys.argv[1], sys.argv[2])
+    table = [t for t in schema.TABLES if t["name"] == "spell_override"][0]
+    columns = [c for c in table["columns"] if c.get("src") and c["src"][0] not in SERVER_ONLY
+               and (c["src"][0] in ("School", "SpellFamilyFlags") or field_of(c["src"][0]))]
+    updates = inserts = 0
+    print("-- tools/forever/worlddb.py: the Forever client patch's spells")
+    for before, record in records:
         if before is None:
             names = ", ".join("`%s`" % c["name"] for c in columns)
             print("INSERT INTO spell_override (%s) VALUES (%s);" % (names, ", ".join(value(record, patched, c)
@@ -261,8 +321,9 @@ def main():
             print("UPDATE spell_override SET %s WHERE id = %d;" % (", ".join("`%s` = %s" % (c["name"], value(
                 record, patched, c)) for c in changes), record[0]))
             updates += 1
+    print("\n".join(pet_aura_rows(by_id) + proc_rows()))
     sys.stderr.write("%d spells changed, %d added; %d ground areas as 1.12's, %d with 1.12's effect for a dummy\n"
-                     % (updates, inserts, areas, kept))
+                     % (updates, inserts, counts["areas"], counts["kept"]))
 
 
 if __name__ == "__main__":

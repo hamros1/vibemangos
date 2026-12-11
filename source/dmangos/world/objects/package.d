@@ -446,6 +446,12 @@ struct UpdateValues
         return get!UNIT_FIELD_TARGET;
     }
 
+    /// The unit's pet out (`UNIT_FIELD_SUMMON`: its own pet, a warlock's demon); 0 if none.
+    @property ulong summonGuid() const
+    {
+        return get!UNIT_FIELD_SUMMON;
+    }
+
     /// The unit's stat `which` (`Stat`: strength 0 .. spirit 4).
     int stat(uint which) const
     {

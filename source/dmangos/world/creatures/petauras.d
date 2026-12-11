@@ -136,6 +136,19 @@ final class PetAuras
     }
 
     private bool outdoorsWas = true; // where the pet was at its passives' last casting
+    private bool petOutWas; // whether a pet was out at the last look
+
+    /// A Forever realm's Lone Wolf counts with no pet out alone (`foreverrules.loneWolfUndone`): as one comes or
+    /// goes, its owner's stats again.
+    private void refreshForPetOut()
+    {
+        const out_ = me.state.values.summonGuid != 0;
+        if (out_ == petOutWas)
+            return;
+        petOutWas = out_;
+        if (env.clientData !is null && env.clientData.foreverIds.length)
+            me.state.refreshEquipmentStats(env.worldData);
+    }
 
     /**
      * `pet` casts its passive auras on itself again, with this owner's modifiers as they are now (see the module
@@ -299,6 +312,7 @@ final class PetAuras
 
         if (me.state is null)
             return;
+        refreshForPetOut();
         auto pet = me.pets.ownPet;
         const petHere = linkedPet(pet) && pet.alive && me.map.findObject(pet.guid) is pet;
         const alive = me.state.deathState == DeathState.alive;

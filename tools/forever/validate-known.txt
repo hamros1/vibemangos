@@ -1,0 +1,57 @@
+# tools/forever/validate.py: findings looked at, each with why: `check spell` and a note. Remove a line once its
+# spell is built; never add one without its reason.
+client 6535 Lightning Cloud: a modern area at a destination for friends or a cloud (Healing Rain, Efflorescence, Power Word: Barrier): no 1.12 target; the spell is to be built
+client 33410 Shadowstrike: Shadowstrike: behind the target (a teleport); to be built
+client 33483 Homunculi: Homunculi: summon positions; to be built
+client 33683 Mind Sear: Mind Sear: around the channel's target, no 1.12 target; to be built
+client 33700 Healing Rain: a modern area at a destination for friends or a cloud (Healing Rain, Efflorescence, Power Word: Barrier): no 1.12 target; the spell is to be built
+client 33771 Efflorescence: a modern area at a destination for friends or a cloud (Healing Rain, Efflorescence, Power Word: Barrier): no 1.12 target; the spell is to be built
+client 33802 Power Word: Barrier: a modern area at a destination for friends or a cloud (Healing Rain, Efflorescence, Power Word: Barrier): no 1.12 target; the spell is to be built
+client 33854 Decoy Totem: Decoy Totem: a totem slot; to be built
+client 34070 Enchanted Flare: a modern area at a destination for friends or a cloud (Healing Rain, Efflorescence, Power Word: Barrier): no 1.12 target; the spell is to be built
+client 34337 Summon Hawk: Summon Hawk: a random spot near the target; to be built with the hawk
+server 71 Defensive Stance: Defensive Stance's modern part: to be built
+server 1139 Cold Eye: melee and ranged attack speed (modern): to be built
+server 1178 Bear Form (Passive): armor percent of a form or Toughness (modern): to be built
+server 2336 Draught of Tongues: Draught of Tongues: a language (modern); harmless
+server 9635 Dire Bear Form (Passive): armor percent of a form or Toughness (modern): to be built
+server 12299 Toughness: armor percent of a form or Toughness (modern): to be built
+server 13928 Minor Haste: melee and ranged attack speed (modern): to be built
+server 16262 Improved Ghost Wolf: override spell (an ability replaced by another while the talent is up): to be built
+server 16287 Improved Ghost Wolf: override spell (an ability replaced by another while the talent is up): to be built
+server 17330 Hanging Thread: Hanging Thread: a modern aura; harmless (an item)
+server 17627 Distilled Wisdom: Distilled Wisdom: to be built
+server 20143 Toughness: armor percent of a form or Toughness (modern): to be built
+server 20144 Toughness: armor percent of a form or Toughness (modern): to be built
+server 20145 Toughness: armor percent of a form or Toughness (modern): to be built
+server 20146 Toughness: armor percent of a form or Toughness (modern): to be built
+server 20147 Toughness: armor percent of a form or Toughness (modern): to be built
+server 20572 Blood Fury: Blood Fury's spell power (modern): to be built
+server 24529 Spirit Bond: Spirit Bond: a modern effect beside its regen; harmless (the server ignores it)
+server 24905 Moonkin Form (Passive): armor percent of a form or Toughness (modern): to be built
+server 33410 Shadowstrike: teleport to a spot (Shadowstrike, Teleport: Dalaran): to be built
+server 33475 Pain Suppression: Pain Suppression's modern part: to be built
+server 33483 Homunculi: Homunculi: summon positions; to be built
+server 33521 Metamorphosis: override spell (an ability replaced by another while the talent is up): to be built
+server 33683 Mind Sear: Mind Sear: around the channel's target, no 1.12 target; to be built
+server 33697 Exorcist: override spell (an ability replaced by another while the talent is up): to be built
+server 33699 Healing Rain: an area trigger of a creature spell 1.12 lacks the area of (Lightning Cloud, Cloud of Chained Essence): to be built
+server 33700 Healing Rain: a modern area at a destination for friends or a cloud (Healing Rain, Efflorescence, Power Word: Barrier): no 1.12 target; the spell is to be built
+server 33769 Enhanced Restoration: override spell (an ability replaced by another while the talent is up): to be built
+server 33771 Efflorescence: a modern area at a destination for friends or a cloud (Healing Rain, Efflorescence, Power Word: Barrier): no 1.12 target; the spell is to be built
+server 33802 Power Word: Barrier: an area trigger of a creature spell 1.12 lacks the area of (Lightning Cloud, Cloud of Chained Essence): to be built
+server 33822 Rage of the Farseer: melee and ranged attack speed (modern): to be built
+server 33854 Decoy Totem: Decoy Totem: a totem slot; to be built
+server 33876 Shadowflame: override spell (an ability replaced by another while the talent is up): to be built
+server 33889 Avoidance: Avoidance (pet area damage taken): to be built
+server 34070 Enchanted Flare: a modern area at a destination for friends or a cloud (Healing Rain, Efflorescence, Power Word: Barrier): no 1.12 target; the spell is to be built
+server 34323 Overpower: Overpower's modern part: to be built
+server 34337 Summon Hawk: Summon Hawk: a random spot near the target; to be built with the hawk
+server 34358 Teleport: Dalaran: teleport to a spot (Shadowstrike, Teleport: Dalaran): to be built
+server 34430 Vanguard: override spell (an ability replaced by another while the talent is up): to be built
+server 34448 Spirit Bond: Spirit Bond: a modern effect beside its regen; harmless (the server ignores it)
+server 34527 Spirit of the Spectral Wolf Pack: Spirit of the Spectral Wolf Pack: to be built
+server 34545 Turn Evil: override spell (an ability replaced by another while the talent is up): to be built
+server 34551 Shieldsworn: Shieldsworn: to be built
+server 34673 Turn Evil: override spell (an ability replaced by another while the talent is up): to be built
+shown 34323 Overpower hidden: Overpower: hidden as the 1.12 client shows Overpower by its aura state

@@ -89,6 +89,11 @@
  *   description variables' `$ratio` 12% a combo point, to a cap of its rank's "1 point: ... damage cap" formula
  *   (`deathMarkValues`; `$apm` taken as 1). Coup de Grace (14162, 1.12's Improved Eviscerate's id) "increases the
  *   damage and storage rate of your Death Mark ability by $m2%": the rate, and the cap by its `$coup`.)
+ * $(LI The hunter's: Lone Wolf's damage more with no pet out alone (`loneWolfUndone`); Lacerating Strikes' bleed of
+ *   Mongoose Bite's damage (`laceratingTick`); Improved Tracking's damage more to the tracked type
+ *   (`improvedTracking`); Expose Prey's Mongoose Bite against a marked target (`exposePreyProcs`); Intimidation's crit
+ *   on the pet (290, which a creature reads); Focused Fire, Rapid Killing, Rapid Recuperation, Resourcefulness and
+ *   Careful Aim in data (tools/forever/patch.py, worlddb.py).)
  * Ice Lance and Arcane Wrath are no talents: their spells are the mage's (family 3) of their icons, which no other
  * mage spell of the patch's has.)
  */
@@ -1108,4 +1113,157 @@ unittest
     assert(fingersOfFrostProc(client, 33_443, 1, 15, mageFamily, false, 0) == 0);
     assert(fingersOfFrostProc(client, 33_443, 0, 15, mageFamily, true, 0) == 0);
     assert(fingersOfFrostProc(client, 12_294, 1, 15, mageFamily, true, 0) == 0);
+}
+
+enum uint loneWolfTalent = 415_370;
+
+/**
+ * Lone Wolf (415370, Marksmanship): "You deal $s2% increased damage with all attacks while you do not have an active
+ * pet." Its damage more is its first effect's (79, all schools), an aura it keeps: with a pet out, `auras`' Lone Wolf
+ * gives the factor that takes it away again (1 without one, or on a realm not Forever's).
+ */
+float loneWolfUndone(A)(const ClientData client, const A[] auras, bool hasPet)
+{
+    if (!hasPet || !isForever(client))
+        return 1;
+    foreach (aura; auras)
+        if (aura.spell.id == client.foreverSpell(loneWolfTalent))
+            return 1 / (1 + aura.amount[0] / 100.0f);
+    return 1;
+}
+
+// Lone Wolf: its 15% taken away while a pet is out; nothing without one, nor elsewhere.
+unittest
+{
+    static struct FakeSpell { uint id; }
+    static struct FakeAura { const(FakeSpell)* spell; int[3] amount; }
+
+    auto client = new ClientData;
+    const loneWolf = FakeSpell(33_710), other = FakeSpell(12_294);
+    const auras = [FakeAura(&other, [20, 0, 0]), FakeAura(&loneWolf, [15, 15, 0])];
+    assert(loneWolfUndone(client, auras, true) == 1, "not a Forever realm's");
+    client.foreverIds[loneWolfTalent] = 33_710;
+    assert(loneWolfUndone(client, auras, false) == 1);
+    assert(loneWolfUndone(client, auras, true) * 1.15f > 0.9999f && loneWolfUndone(client, auras, true) < 0.87f);
+    assert(loneWolfUndone(client, auras[0 .. 1], true) == 1);
+}
+
+enum uint laceratingTalent = 1_310_533, laceratingBleed = 1_310_536;
+
+/**
+ * Lacerating Strikes (1310533, Survival): "Your Mongoose Bite also causes the target to Bleed for damage equal to
+ * $s1% of the damage done by Mongoose Bite over $1310536d" (its proc row takes Mongoose Bite alone: tools/forever/
+ * worlddb.py). The bleed's (1310536: 21 sec, a tick each 3) tick for a hit of `damage` by the talent's `spell` of
+ * `percent`; 0 for another spell's.
+ */
+int laceratingTick(const ClientData client, uint spell, int percent, uint damage)
+{
+    enum ticks = 7;
+    return damage && isForeverTalent(client, spell, laceratingTalent) ? cast(int)(ulong(damage) * percent / 100 / ticks)
+        : 0;
+}
+
+// Lacerating Strikes: 40% of a 700 Mongoose Bite over 7 ticks, 40 a tick; nothing from a miss or another talent.
+unittest
+{
+    auto client = new ClientData;
+    client.addTalentSpell(34_437, 1325, 0);
+    client.foreverIds[laceratingTalent] = 34_437;
+    assert(laceratingTick(client, 34_437, 40, 700) == 40);
+    assert(laceratingTick(client, 34_437, 40, 0) == 0);
+    assert(laceratingTick(client, 12_294, 40, 700) == 0);
+}
+
+enum uint improvedTrackingTalent = 24_293;
+
+/**
+ * Improved Tracking (24293, Survival): "While tracking Beasts, Demons, Dragonkin, Elementals, Giants, Humanoids, or
+ * Undead, all damage you deal to the tracked creature type is increased by $m1%" (1 to 5). `versus` (the damage more
+ * against each creature type, `DamageMods.versus`) that much more for each type `auras`' tracking (44: its misc the
+ * type) follows, with the talent among them.
+ */
+void improvedTracking(A)(const ClientData client, const A[] auras, float[] versus)
+{
+    import dmangos.world.spells.auras : AuraType;
+
+    if (!isForever(client))
+        return;
+    int percent;
+    foreach (aura; auras)
+        if (isForeverTalent(client, aura.spell.id, improvedTrackingTalent))
+            percent = aura.amount[0];
+    if (percent)
+        foreach (aura; auras)
+            foreach (k; 0 .. 3)
+                if (aura.type(k) == AuraType.trackCreatures && aura.misc(k) > 0 && aura.misc(k) < versus.length)
+                    versus[aura.misc(k)] *= 1 + percent / 100.0f;
+}
+
+// Improved Tracking: tracking beasts (type 1) at rank 5, 5% more to beasts alone; without the talent, none.
+unittest
+{
+    import dmangos.world.spells.auras : AuraType;
+
+    static struct FakeSpell { uint id; }
+    static struct FakeAura
+    {
+        const(FakeSpell)* spell;
+        int[3] amount;
+        AuraType kind;
+        int miscValue;
+        AuraType type(size_t k) const { return k == 0 ? kind : AuraType.none; }
+        int misc(size_t k) const { return k == 0 ? miscValue : 0; }
+    }
+
+    auto client = new ClientData;
+    client.addTalentSpell(24_293, 1301, 0);
+    client.addTalentSpell(34_647, 1301, 4);
+    client.foreverIds[improvedTrackingTalent] = 24_293;
+    const talent = FakeSpell(34_647), track = FakeSpell(1494);
+    auto auras = [FakeAura(&talent, [5, 0, 0], AuraType.addFlatModifier), FakeAura(&track, [0, 0, 0],
+        AuraType.trackCreatures, 1)];
+    float[11] versus = 1;
+    improvedTracking(client, auras, versus[]);
+    assert(versus[1] > 1.0499f && versus[1] < 1.0501f && versus[7] == 1);
+    versus[] = 1;
+    improvedTracking(client, auras[1 .. 2], versus[]);
+    assert(versus[1] == 1, "no talent");
+}
+
+enum uint exposePreyTalent = 1_310_532;
+enum int exposePreyMs = 10_000; /// its buff's (34449: 10 sec)
+
+/**
+ * Expose Prey (1310532, Survival): "Grants your melee and ranged attacks against enemies afflicted by Hunter's Mark a
+ * $s1% chance to allow an activation of Mongoose Bite. Lasts $34449d." Its chance is its proc's (tools/forever/
+ * patch.py); a hit's victim with `auras` under a Hunter's Mark (the hunter family's 0x400) lets it proc (1), without
+ * one not (-1); 0 for another spell. Mongoose Bite is opened by the dodge's aura state (`Procs`), for its buff's time.
+ */
+int exposePreyProcs(A)(const ClientData client, uint spell, const A[] auras)
+{
+    enum uint hunterFamily = 9, huntersMark = 0x400;
+
+    if (!isForeverTalent(client, spell, exposePreyTalent))
+        return 0;
+    foreach (aura; auras)
+        if (aura.spell.casting.spellFamilyName == hunterFamily && (aura.spell.casting.spellFamilyFlags & huntersMark))
+            return 1;
+    return -1;
+}
+
+// Expose Prey: against a marked target it procs, against another not; another talent is not its.
+unittest
+{
+    static struct Casting { uint spellFamilyName; ulong spellFamilyFlags; }
+    static struct FakeSpell { uint id; Casting casting; }
+    static struct FakeAura { const(FakeSpell)* spell; }
+
+    auto client = new ClientData;
+    client.addTalentSpell(34_436, 1321, 0);
+    client.addTalentSpell(34_655, 1321, 1);
+    client.foreverIds[exposePreyTalent] = 34_436;
+    const mark = FakeSpell(14_325, Casting(9, 0x400)), sting = FakeSpell(25_295, Casting(9, 0x4000));
+    assert(exposePreyProcs(client, 34_655, [FakeAura(&sting), FakeAura(&mark)]) == 1);
+    assert(exposePreyProcs(client, 34_655, [FakeAura(&sting)]) == -1);
+    assert(exposePreyProcs(client, 12_294, [FakeAura(&mark)]) == 0);
 }

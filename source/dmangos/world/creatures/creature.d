@@ -1562,13 +1562,13 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
             }
         }
         // Crit, dodge, parry and block chances: 5% each for creatures, and what its auras add (a hunter pet's
-        // Ferocity, an enrage's crit).
+        // Ferocity, an enrage's crit, a Forever Intimidation's 100 on its stunning blow: 290, all crit).
         f.crit = f.dodge = f.parry = f.block = 5;
         if (auras.list.length)
         {
             import dmangos.world.spells.ids : AuraType;
 
-            f.crit += auras.total(AuraType.modCritPercent);
+            f.crit += auras.total(AuraType.modCritPercent) + auras.total(AuraType.modCritChanceAll);
             f.hitBonus += auras.total(AuraType.modHitChance); // Insect Swarm's less
             // Its physical blows' flat part (`MOD_DAMAGE_DONE` of physical: Curse of Weakness's less), as CMaNGOS's
             // `MeleeDamageBonusDone` adds it to a creature's blows as to a player's.
@@ -2080,4 +2080,19 @@ unittest
     assert(creature.values[UNIT_NPC_FLAGS] == 2);
     assert(creature.values.getByte!UNIT_FIELD_BYTES_0(3) == 1, "a warrior uses rage");
     assert(creature.speeds[MoveType.run] > 7.9f && creature.appearance(0).blockCount == 1);
+
+    // Its crit: 5%, and what its auras add, all crit (290: a Forever Intimidation's 100 on the pet) as melee crit.
+    import dmangos.world.spells.auras : AuraType, makeAura;
+    import dmangos.world.spells : SpellInfo;
+    import dmangos.world.spells.ids : SpellEffect;
+    import std.typecons : Yes;
+
+    assert(creature.fighter.crit == 5);
+    static SpellInfo allCrit;
+    allCrit.id = 19_577;
+    allCrit.effect[0] = SpellEffect.applyAura;
+    allCrit.casting.applyAuraName[0] = AuraType.modCritChanceAll;
+    bool isNew;
+    creature.auras.apply(makeAura(&allCrit, 1, 1, -1, Yes.positive, [100, 0, 0]), creature.values, isNew);
+    assert(creature.fighter.crit == 105);
 }
