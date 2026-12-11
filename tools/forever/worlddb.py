@@ -8,7 +8,8 @@ the patch's changes. For each spell whose record in the patch's Spell.dbc differ
   AttributesServerside) are left as they are
 - an INSERT for a spell 1.12 lacks
 The server's rows of the ground area spells Forever moved onto area triggers are 1.12's persistent area auras with
-Forever's numbers (`ground_area`).
+Forever's numbers (`ground_area`), and where Forever has a dummy for 1.12's effect, the server's row has 1.12's
+(`kept_effects`).
 
     tools/forever/worlddb.py ONE_TWELVE_DBC_DIR PATCH_DBC_DIR > forever-spells.sql
 """
@@ -63,8 +64,8 @@ def value(record, dbc, column):
     return str(word)
 
 
-AREA_TRIGGER, PERSISTENT_AREA_AURA, SCHOOL_DAMAGE, APPLY_AURA = 179, 27, 2, 6
-PERIODIC_DAMAGE, PERIODIC_DUMMY = 3, 226
+AREA_TRIGGER, PERSISTENT_AREA_AURA, SCHOOL_DAMAGE, APPLY_AURA, DUMMY = 179, 27, 2, 6, 3
+PERIODIC_DAMAGE, PERIODIC_DUMMY, DUMMY_AURA = 3, 226, 4
 TICK = re.compile(r"\$(\d{5,7})[ms]1")
 
 
@@ -101,6 +102,48 @@ def ground_area(record, before, by_id, dbc):
     return server
 
 
+def kept_effects(record, before):
+    """`record` with 1.12's effect in each slot where Forever has a dummy (effect 3, or aura 4) and 1.12 had something
+    else, or None if there is none.
+
+    Blizzard's modern server runs many spells in code: Forever's data has a dummy where 1.12's has a proc (Flurry,
+    Enrage, Improved Shadow Bolt, Reckoning), a class script (Improved Tactical Mastery, Nightfall), an energize
+    (Relentless Strikes) or a plain aura (Songflower Serenade, the Dire Maul buffs). On our server a dummy does
+    nothing, so the slot is 1.12's whole: its numbers too, where Forever's are in Blizzard's code. The rest of the
+    record (proc chance and flags, costs, cooldowns) is Forever's."""
+    if before is None:
+        return None
+    slots = [n for n in range(3)
+             if (record[S.INDEX["Effect%d" % n]] == DUMMY or record[S.INDEX["Effect%d" % n]] == APPLY_AURA
+                 and record[S.INDEX["EffectApplyAuraName%d" % n]] == DUMMY_AURA)
+             and before[S.INDEX["Effect%d" % n]]
+             and before[S.INDEX["Effect%d" % n]] != DUMMY
+             and (before[S.INDEX["Effect%d" % n]], before[S.INDEX["EffectApplyAuraName%d" % n]]) != (APPLY_AURA,
+                                                                                                   DUMMY_AURA)]
+    if not slots:
+        return None
+    server = list(record)
+    for n in slots:
+        for field in EFFECT_FIELDS:
+            server[S.INDEX["%s%d" % (field, n)]] = before[S.INDEX["%s%d" % (field, n)]]
+    return server
+
+
+def rank_stand_ins(base_dir, patched_dir, old):
+    """For each rank spell of a talent 1.12 lacks (a talent whose rank count Forever changed: Flurry's 3 of 1.12's
+    5), the 1.12 rank as far along: rank r of n is 1.12's rank round(r * k / n) of k, its last its last."""
+    def talents(directory):
+        return [[s for s in t[4:13] if s] for t in S.Dbc(os.path.join(directory, "Talent.dbc")).records]
+    before = {ranks[0]: ranks for ranks in talents(base_dir) if ranks}
+    stand_ins = {}
+    for ranks in talents(patched_dir):
+        theirs = before.get(ranks[0]) if ranks else None
+        for r, spell in enumerate(ranks, 1):
+            if theirs and spell not in old:
+                stand_ins[spell] = old[theirs[max(1, round(r * len(theirs) / len(ranks))) - 1]]
+    return stand_ins
+
+
 def main():
     if len(sys.argv) != 3:
         raise SystemExit(__doc__)
@@ -111,13 +154,17 @@ def main():
                and (c["src"][0] in ("School", "SpellFamilyFlags") or field_of(c["src"][0]))]
     old = {r[0]: r for r in base.records}
     by_id = {r[0]: r for r in patched.records}
-    updates = inserts = areas = 0
+    updates = inserts = areas = kept = 0
+    stand_ins = rank_stand_ins(sys.argv[1], sys.argv[2], old)
     print("-- tools/forever/worlddb.py: the Forever client patch's spells")
     for record in patched.records:
         before = old.get(record[0])
         server = ground_area(record, before, by_id, patched)
         if server is not None:
             record, areas = server, areas + 1
+        server = kept_effects(record, before or stand_ins.get(record[0]))
+        if server is not None:
+            record, kept = server, kept + 1
         if before is None:
             names = ", ".join("`%s`" % c["name"] for c in columns)
             print("INSERT INTO spell_override (%s) VALUES (%s);" % (names, ", ".join(value(record, patched, c)
@@ -129,7 +176,8 @@ def main():
             print("UPDATE spell_override SET %s WHERE id = %d;" % (", ".join("`%s` = %s" % (c["name"], value(
                 record, patched, c)) for c in changes), record[0]))
             updates += 1
-    sys.stderr.write("%d spells changed, %d added; %d ground areas as 1.12's\n" % (updates, inserts, areas))
+    sys.stderr.write("%d spells changed, %d added; %d ground areas as 1.12's, %d with 1.12's effect for a dummy\n"
+                     % (updates, inserts, areas, kept))
 
 
 if __name__ == "__main__":

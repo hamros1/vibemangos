@@ -52,7 +52,7 @@ A Forever realm is a 1.12 realm with its own world database and its own data dir
 - **Spells.** The 1.12 server reads its spells from the world database's `spell_override`, not from Spell.dbc.
   `tools/forever/worlddb.py ~/dmangos-server/data/dbc $O/patch/DBFilesClient > forever-spells.sql` writes the
   patch's spells as SQL against a classic world database: an UPDATE of the changed columns (the server-only ones
-  are kept), an INSERT for each new spell. On 2026-12-11 that was 7378 updates and 1447 inserts. The harness's
+  are kept), an INSERT for each new spell. On 2026-12-11 that was 7353 updates and 1455 inserts. The harness's
   `foreverworld` is `classicworld` with them.
 - **Ground areas.** Forever moved its ground area spells onto area triggers (effect 179): Blizzard, Volley, Rain of
   Fire, Hurricane, Flamestrike and Consecration. Each now puts a periodic dummy aura (226) on the caster, with the
@@ -64,6 +64,19 @@ A Forever realm is a 1.12 realm with its own world database and its own data dir
   Not built:
   - Consecration's "the first `$s3` enemies who enter take more" (its tick spell's second damage)
   - Flamestrike's "one per mage at a time"
+- **Dummies for 1.12's effects.** Blizzard's modern server runs many spells in code, so Forever's data has a
+  dummy (effect 3, or aura 4) where 1.12 has a real effect. Examples:
+  - a proc: Flurry, Enrage, Improved Shadow Bolt, Reckoning, Redoubt
+  - a class script: Improved Tactical Mastery, Nightfall, Shatter
+  - an energize: Relentless Strikes
+  - a plain aura: Songflower Serenade, the Dire Maul buffs, Rallying Cry of the Dragonslayer
+
+  On our server a dummy does nothing. So the server's row keeps 1.12's whole effect in each such slot, numbers
+  included, since Forever's are in Blizzard's code; the rest of the record (proc chance and flags, costs,
+  cooldowns) is Forever's. That is 140 spells (`kept_effects`). A rank spell of a talent whose rank count Forever
+  changed has no 1.12 record: it takes the 1.12 rank as far along (rank r of n is 1.12's round(r·k/n) of k), so
+  Flurry's 3 ranks proc 1.12's ranks 1, 3 and 5 (`rank_stand_ins`). Where Forever's numbers differ from 1.12's
+  (its talent's `$m1` for Flurry's haste), the talent's own rule is step 4's.
 - **Data directory.** `tools/forever/datadir.py $O ~/dmangos-server/data TARGET` builds it:
   - links to 1.12's files, with the patch's six tables in `dbc/`
   - `spell-masks.csv`
