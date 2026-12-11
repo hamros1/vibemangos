@@ -1,0 +1,225 @@
+#!/usr/bin/env python3
+"""The Forever ruleset's client files: 1.12's Spell.dbc, Talent.dbc and SpellIcon.dbc changed to WoW Forever's.
+
+- A spell 1.12 has: its own record, with every field Forever changed against Classic Era (both modern builds, so the
+  modern engine's own ways of saying a thing cancel out) set to Forever's (`spells.convert` of each). A table Forever
+  has no row of for the spell changes nothing (the exports leave some out). Changed texts replace the English ones.
+- A spell 1.12 lacks: converted whole, when it is a class's (a class family), a talent's, or one such a spell triggers
+  or quotes in its text (`$12345s1`), and so on.
+- A talent of several ranks: Forever has one spell whose ranks stack; 1.12 wants a spell per rank. Rank 1 is that
+  spell; rank k is it with every effect's value k times (Classic Era's rank spell's id where the talent was Era's with
+  those ranks, a new id above Forever's otherwise).
+- Talent.dbc is Forever's trees (`talents.py`), all 27 tabs.
+
+- Icons: 1.12's SpellIcon row of the texture, or a new row for one we ship (TBC's and Wrath's icons, out of those
+  clients' archives); a texture neither has keeps the spell's 1.12 icon (a new spell: the question mark).
+
+    tools/forever/patch.py FOREVER_DB2 ERA_DB2 ONE_TWELVE_DBC OUT_DIR [--textures DIR]
+
+writes the patch's files under OUT_DIR/patch (DBFilesClient/{Spell,Talent,SpellIcon}.dbc; `--textures` is where
+`clientpatch --extract` put the icons, OUT_DIR/patch as well), OUT_DIR/spell-ids.csv (each rank spell made: talent,
+rank, spell) and OUT_DIR/textures-wanted.txt (the icons it lacked). `tools/clientpatch.d` packs OUT_DIR/patch.
+"""
+
+import csv
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import spells as S  # noqa: E402
+import talents as T  # noqa: E402
+
+# Which modern table each field comes from: a field changes only where Forever has that table's row for the spell.
+FIELD_TABLES = {}
+for table, fields in {
+    "misc": ["School", "Attributes0", "Attributes1", "Attributes2", "Attributes3", "Attributes4", "CastingTimeIndex",
+             "DurationIndex", "RangeIndex", "Speed", "SpellIconID", "ActiveIconID"],
+    "categories": ["Category", "Dispel", "Mechanic", "StartRecoveryCategory", "DmgClass", "PreventionType"],
+    "shapeshift": ["Stances", "StancesNot", "StanceBarOrder"],
+    "targets": ["Targets", "TargetCreatureType", "MaxTargetLevel", "MaxAffectedTargets"],
+    "requirements": ["RequiresSpellFocus", "MinFactionId", "MinReputation", "RequiredAuraVision"],
+    "aura_restrictions": ["CasterAuraState", "TargetAuraState"],
+    "cooldowns": ["RecoveryTime", "CategoryRecoveryTime", "StartRecoveryTime"],
+    "interrupts": ["InterruptFlags", "AuraInterruptFlags", "ChannelInterruptFlags"],
+    "aura_options": ["ProcFlags", "ProcChance", "ProcCharges", "StackAmount"],
+    "levels": ["MaxLevel", "BaseLevel", "SpellLevel"],
+    "power": ["PowerType", "ManaCost", "ManaCostPerLevel", "ManaPerSecond", "ManaCostPercentage"],
+    "class_options": ["ModalNextSpell", "SpellFamilyName", "SpellFamilyFlags0", "SpellFamilyFlags1"],
+    "reagents": ["Reagent%d" % i for i in range(8)] + ["ReagentCount%d" % i for i in range(8)],
+    "equipped": ["EquippedItemClass", "EquippedItemSubClassMask", "EquippedItemInventoryTypeMask"],
+}.items():
+    for field in fields:
+        FIELD_TABLES[field] = table
+EFFECT_FIELDS = ("Effect", "EffectDieSides", "EffectBaseDice", "EffectRealPointsPerLevel", "EffectBasePoints",
+                 "EffectMechanic", "EffectImplicitTargetA", "EffectImplicitTargetB", "EffectRadiusIndex",
+                 "EffectApplyAuraName", "EffectAmplitude", "EffectMultipleValue", "EffectChainTarget",
+                 "EffectItemType", "EffectMiscValue", "EffectTriggerSpell", "EffectPointsPerComboPoint",
+                 "DmgMultiplier")
+DICE = ("EffectDieSides", "EffectBaseDice", "EffectBasePoints")
+# The same thing said two ways by the two builds: (field, Era's, Forever's). An aura with no end is duration 21 in
+# 1.12 and Era, 0 on Forever's passives.
+SAME = {("DurationIndex", 21, 0)}
+REFERENCE = re.compile(r"\$(\d{2,7})[a-zA-Z]")
+
+
+def signed(word):
+    return word - (1 << 32) if word >> 31 else word
+
+
+def roll(record, n):
+    """Effect `n`'s lowest and highest value."""
+    points = signed(record[S.INDEX["EffectBasePoints%d" % n]])
+    die, dice = record[S.INDEX["EffectDieSides%d" % n]], record[S.INDEX["EffectBaseDice%d" % n]]
+    return (points + dice, points + max(die, dice)) if die or dice else (points, points)
+
+
+def changed_fields(spell, era, forever):
+    """The fields of `spell` Forever changed against Era: (era record, forever record, names)."""
+    a = S.convert(spell, era, [0] * 173, None)
+    b = S.convert(spell, forever, [0] * 173, None)
+    names = []
+    for field, table in FIELD_TABLES.items():
+        i = S.INDEX[field]
+        if a[i] != b[i] and spell in getattr(forever, table) and (field, a[i], b[i]) not in SAME:
+            names.append(field)
+    for n in range(3):
+        if n not in era.effects[spell] and n not in forever.effects[spell]:
+            continue
+        for field in EFFECT_FIELDS:
+            if field in DICE:
+                continue
+            if a[S.INDEX["%s%d" % (field, n)]] != b[S.INDEX["%s%d" % (field, n)]]:
+                names.append("%s%d" % (field, n))
+        if roll(a, n) != roll(b, n):
+            names += ["%s%d" % (field, n) for field in DICE]
+    return a, b, names
+
+
+def scaled(record, ranks):
+    """`record` (rank 1) at `ranks` ranks: each effect's value that many times."""
+    r = list(record)
+    for n in range(3):
+        low, high = roll(record, n)
+        if low == high == 0:
+            continue
+        low, high = low * ranks, high * ranks
+        r[S.INDEX["EffectBaseDice%d" % n]] = 1
+        r[S.INDEX["EffectDieSides%d" % n]] = high - low + 1
+        r[S.INDEX["EffectBasePoints%d" % n]] = (low - 1) & 0xFFFFFFFF
+    return r
+
+
+def main():
+    if len(sys.argv) not in (5, 7) or (len(sys.argv) == 7 and sys.argv[5] != "--textures"):
+        raise SystemExit(__doc__)
+    forever_dir, era_dir, dbc_dir, out = sys.argv[1:5]
+    textures = sys.argv[6] if len(sys.argv) == 7 else None
+    forever, era = S.Tables(forever_dir), S.Tables(era_dir)
+    spell_dbc = S.Dbc(os.path.join(dbc_dir, "Spell.dbc"))
+    icons = S.Icons(dbc_dir, textures)
+    by_id = {r[0]: r for r in spell_dbc.records}
+
+    # Spells 1.12 has.
+    texts = 0
+    changed = 0
+    for spell, record in by_id.items():
+        if spell not in forever.misc or spell not in era.misc:
+            continue
+        _, theirs, names = changed_fields(spell, era, forever)
+        if any(f in ("SpellIconID", "ActiveIconID") for f in names):
+            theirs = S.convert(spell, forever, record, None, icons)
+        for field in names:
+            record[S.INDEX[field]] = theirs[S.INDEX[field]]
+        changed += bool(names)
+        for field, table, column in (("Name0", "name", "Name_lang"), ("Rank0", "text", "NameSubtext_lang"),
+                                     ("Description0", "text", "Description_lang"),
+                                     ("Tooltip0", "text", "AuraDescription_lang")):
+            ours = getattr(forever, table).get(spell, {}).get(column, "")
+            if ours != getattr(era, table).get(spell, {}).get(column, ""):
+                record[S.INDEX[field]] = spell_dbc.add(ours)
+                texts += 1
+
+    # The talents, and the spells 1.12 lacks.
+    tabs, nodes, problems = T.load(forever_dir, era_dir)
+    T.assign_ids(tabs, era_dir)
+    era_ranks = {}
+    for row in T.rows(era_dir, "Talent"):
+        ranks = [int(row["SpellRank_%d" % i]) for i in range(9) if row["SpellRank_%d" % i] != "0"]
+        if ranks:
+            era_ranks[ranks[0]] = ranks
+    wanted = set()
+    for talents in tabs.values():
+        for talent in talents:
+            wanted.add(talent.spell)
+    for spell in forever.misc:
+        if spell not in by_id and forever.class_options.get(spell, {}).get("SpellClassSet", "0") not in ("0", ""):
+            wanted.add(spell)
+    queue = list(wanted)
+    while queue:
+        spell = queue.pop()
+        more = {signed(int(x["EffectTriggerSpell"])) for x in forever.effects[spell].values()}
+        text = forever.text.get(spell, {})
+        for column in ("Description_lang", "AuraDescription_lang"):
+            more |= {int(m) for m in REFERENCE.findall(text.get(column, ""))}
+        for other in more:
+            if other > 0 and other in forever.misc and other not in wanted:
+                wanted.add(other)
+                queue.append(other)
+    added = 0
+    for spell in sorted(wanted):
+        if spell not in by_id:
+            record = S.convert(spell, forever, [0] * 173, spell_dbc, icons)
+            spell_dbc.records.append(record)
+            by_id[spell] = record
+            added += 1
+
+    next_id = max(int(x) for x in forever.name) + 1
+    talent_records, rank_rows = [], []
+    for talents in tabs.values():
+        for talent in talents:
+            first = by_id.get(talent.spell)
+            if first is None:
+                problems.append("talent %d: spell %d in neither build" % (talent.id, talent.spell))
+                continue
+            ids = [talent.spell]
+            reuse = era_ranks.get(talent.spell, [])
+            for rank in range(2, talent.ranks + 1):
+                spell = reuse[rank - 1] if len(reuse) == talent.ranks else 0
+                if not spell:
+                    spell, next_id = next_id, next_id + 1
+                record = scaled(first, rank)
+                record[0] = spell
+                if spell in by_id:
+                    by_id[spell][:] = record
+                else:
+                    spell_dbc.records.append(record)
+                    by_id[spell] = record
+                ids.append(spell)
+                rank_rows.append((talent.id, rank, spell))
+            need = nodes[talent.prerequisite] if talent.prerequisite else None
+            talent_records.append([talent.id, talent.tab, talent.tier, talent.column] + ids + [0] * (9 - len(ids))
+                                  + [need.id if need else 0, 0, 0, need.ranks - 1 if need else 0, 0, 0, 0, 0])
+
+    talent_dbc = S.Dbc(os.path.join(dbc_dir, "Talent.dbc"))
+    talent_dbc.records = sorted(talent_records)
+    directory = os.path.join(out, "patch", "DBFilesClient")
+    os.makedirs(directory, exist_ok=True)
+    spell_dbc.records.sort(key=lambda r: r[0])
+    for name, dbc in (("Spell", spell_dbc), ("Talent", talent_dbc), ("SpellIcon", icons.dbc)):
+        with open(os.path.join(directory, name + ".dbc"), "wb") as f:
+            f.write(dbc.bytes())
+    with open(os.path.join(out, "textures-wanted.txt"), "w") as f:
+        f.writelines(path + ".blp\n" for path in sorted(icons.wanted))
+    with open(os.path.join(out, "spell-ids.csv"), "w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["talent", "rank", "spell"])
+        writer.writerows(rank_rows)
+    print("spells: %d of 1.12's changed, %d texts, %d added, %d rank spells; talents: %d; icons: %d (%d lacked)"
+          % (changed, texts, added, len(rank_rows), len(talent_records), len(icons.dbc.records), len(icons.wanted)))
+    for problem in problems:
+        print("problem:", problem)
+
+
+if __name__ == "__main__":
+    main()
