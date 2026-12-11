@@ -23,6 +23,7 @@ STRUCTS = {
 EXAMPLES = {
     "config/worldserver.example.json": "WorldConfig",
     "config/worldserver-tbc.example.json": "WorldConfig",
+    "config/worldserver-wotlk.example.json": "WorldConfig",
     "config/authserver.example.json": "AuthConfig",
 }
 NOT_FIELDS = {"return", "import", "enum", "static", "alias", "if", "else", "foreach", "assert", "auto"}
