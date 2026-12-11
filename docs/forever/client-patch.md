@@ -196,6 +196,9 @@ The warrior's rules not yet built:
   - aura 674 is 1.12's 22, armor (253 effects)
   - aura 319 is 138, melee haste (321)
   - effect 360 is 54, a temporary enchant such as the rogue poisons
+  - an energize (30) of power 4, the modern engine's combo points, is 1.12's add combo points (80): on 1.12, power 4
+    is a pet's happiness, so Forever's Backstab, Sinister Strike and Claw gave none (`MODERN_EFFECT_MISC`; 63
+    effects, the same as 1.12's records of those spells)
   - Forever ids up to 316 that 3.3.5a has with another meaning, which the server would take: 274 is 1.12's 158,
     shield block value (the Block Value enchants: they had lost their block); 270 is 87, damage taken (Kidney
     Shot, Shadow Weaving); 272 is 150, block value percent (Shield Specialization); 268 is 182, armor from

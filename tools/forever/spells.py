@@ -52,6 +52,10 @@ STRINGS = ("Name", "Rank", "Description", "Tooltip")  # 8 locales and a flags fi
 # is 674 with misc 1 in 253 effects; melee haste 138 is 319 in 321; a temporary enchant 54 is 360, the enchant
 # kept). The meanings are read from that data, not from a modern client's names.
 MODERN_EFFECTS = {360: 54}
+# An effect whose id says another thing by its misc value: an energize (30) of power 4, the modern engine's combo
+# points, is 1.12's add combo points (80, misc 0), as 1.12's records of the same 63 effects (Backstab, Sinister
+# Strike, Claw) have it. 1.12's power 4 is a pet's happiness.
+MODERN_EFFECT_MISC = {(30, 4): (80, 0)}
 MODERN_AURAS = {674: 22, 319: 138, 274: 158, 270: 87, 272: 150, 268: 182}
 # Forever's ids up to 316 that 3.3.5a has with another meaning, which the server would take: 274 is 1.12's shield
 # block value 158 (the Block Value enchants, whose 1.12 records have 158 with the same values), 270 damage taken 87
@@ -287,7 +291,8 @@ def convert(spell, tables, base, strings, icons=None):
             low = middle - spread // 2
             die, points = spread + 1, (low - 1) & 0xFFFFFFFF
         effect, aura = number(x["Effect"]), number(x["EffectAura"])
-        put("Effect%d" % n, MODERN_EFFECTS.get(effect, effect))
+        effect_misc = MODERN_EFFECT_MISC.get((effect, number(x["EffectMiscValue_0"])))
+        put("Effect%d" % n, effect_misc[0] if effect_misc else MODERN_EFFECTS.get(effect, effect))
         put("EffectDieSides%d" % n, die)
         put("EffectBaseDice%d" % n, 1 if die else 0)
         put("EffectBasePoints%d" % n, points)  # (already a word)
@@ -303,7 +308,8 @@ def convert(spell, tables, base, strings, icons=None):
         put("EffectMultipleValue%d" % n, word_of_float(x["EffectAmplitude"]))
         put("EffectChainTarget%d" % n, number(x["EffectChainTargets"]))
         put("EffectItemType%d" % n, number(x["EffectItemType"]))
-        put("EffectMiscValue%d" % n, MODERN_AURA_MISC.get(aura, number(x["EffectMiscValue_0"])))
+        put("EffectMiscValue%d" % n, effect_misc[1] if effect_misc
+            else MODERN_AURA_MISC.get(aura, number(x["EffectMiscValue_0"])))
         put("EffectTriggerSpell%d" % n, number(x["EffectTriggerSpell"]))
         put("EffectPointsPerComboPoint%d" % n, word_of_float(x["EffectPointsPerResource"]))
         put("DmgMultiplier%d" % n, word_of_float(x["EffectChainAmplitude"]))
