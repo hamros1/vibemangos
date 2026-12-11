@@ -1730,8 +1730,10 @@ private:
         if (clientData !is null && clientData.foreverIds.length) // a Forever realm's Weaponmaster with a mace
         {
             const weapon = weaponFor(equipmentSlotMainhand);
-            f.armorIgnoredPercent = weaponBenefit(auras.list, clientData, weapon is null ? -1
-                : cast(int) weapon.proto.subClass).armorIgnored;
+            const subClass = weapon is null ? -1 : cast(int) weapon.proto.subClass;
+            // (and Forever's own share of armor ignored, 280: its Mace Specialization, Serrated Blades)
+            f.armorIgnoredPercent = weaponBenefit(auras.list, clientData, subClass).armorIgnored
+                + auras.totalForWeapon(AuraType.modArmorPenetrationPct, subClass);
         }
         f.hitBonus = auras.total(AuraType.modHitChance); // `MOD_HIT_CHANCE`: fewer misses
         if (clientData !is null && clientData.foreverIds.length) // a Forever realm's Furious Precision: off hand

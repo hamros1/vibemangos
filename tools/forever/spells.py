@@ -52,7 +52,12 @@ STRINGS = ("Name", "Rank", "Description", "Tooltip")  # 8 locales and a flags fi
 # is 674 with misc 1 in 253 effects; melee haste 138 is 319 in 321; a temporary enchant 54 is 360, the enchant
 # kept). The meanings are read from that data, not from a modern client's names.
 MODERN_EFFECTS = {360: 54}
-MODERN_AURAS = {674: 22, 319: 138}
+MODERN_AURAS = {674: 22, 319: 138, 274: 158, 270: 87, 272: 150, 268: 182}
+# Forever's ids up to 316 that 3.3.5a has with another meaning, which the server would take: 274 is 1.12's shield
+# block value 158 (the Block Value enchants, whose 1.12 records have 158 with the same values), 270 damage taken 87
+# (Kidney Shot, Shadow Weaving: the same school masks), 272 block value percent 150 (Shield Specialization), 268
+# armor from intellect 182 (Arcane Resilience: Forever's misc is the stat, 3, 1.12's the armor's school mask, 1).
+MODERN_AURA_MISC = {268: 1}
 # ditto for an effect's two targets: a party around the caster (1.12's 20) is 132 and 31 (5 effects, Prayer of
 # Healing's), a raid's class (61) is 153 (5, the Greater Blessings'), enemies in the area at the destination (28) is 87
 # and 16 (28 effects).
@@ -298,7 +303,7 @@ def convert(spell, tables, base, strings, icons=None):
         put("EffectMultipleValue%d" % n, word_of_float(x["EffectAmplitude"]))
         put("EffectChainTarget%d" % n, number(x["EffectChainTargets"]))
         put("EffectItemType%d" % n, number(x["EffectItemType"]))
-        put("EffectMiscValue%d" % n, number(x["EffectMiscValue_0"]))
+        put("EffectMiscValue%d" % n, MODERN_AURA_MISC.get(aura, number(x["EffectMiscValue_0"])))
         put("EffectTriggerSpell%d" % n, number(x["EffectTriggerSpell"]))
         put("EffectPointsPerComboPoint%d" % n, word_of_float(x["EffectPointsPerResource"]))
         put("DmgMultiplier%d" % n, word_of_float(x["EffectChainAmplitude"]))

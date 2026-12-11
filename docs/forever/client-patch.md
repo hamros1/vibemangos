@@ -196,6 +196,13 @@ The warrior's rules not yet built:
   - aura 674 is 1.12's 22, armor (253 effects)
   - aura 319 is 138, melee haste (321)
   - effect 360 is 54, a temporary enchant such as the rogue poisons
+  - Forever ids up to 316 that 3.3.5a has with another meaning, which the server would take: 274 is 1.12's 158,
+    shield block value (the Block Value enchants: they had lost their block); 270 is 87, damage taken (Kidney
+    Shot, Shadow Weaving); 272 is 150, block value percent (Shield Specialization); 268 is 182, armor from
+    intellect (Arcane Resilience; its misc the armor's school mask, 1, not the stat, 3). Forever's 280, a share of
+    armor ignored (Mace Specialization, Serrated Blades), is 3.3.5a's meaning too, which 1.12's server reads only for
+    a Forever realm (`Fighter.armorIgnoredPercent`, by the main hand's weapon). 290, all crit chance, is 3.3.5a's,
+    which every version's server reads.
   - the target pair 132/31 is 1.12's party around the caster, 20 (Prayer of Healing); 153 is a raid's class, 61
     (the Greater Blessings); 87/16 is the enemies in the area at the destination, 28 (`MODERN_TARGETS`)
 - **What it cannot translate.** The rest are new mechanics. Blizzard, for one, is now a dummy, an area trigger (179)
