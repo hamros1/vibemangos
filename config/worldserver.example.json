@@ -139,6 +139,7 @@
 		"riding_skill_mount_speed": false
 	},
 	"forever": false,
+	"hardcore": false,
 	"auction_bot": {
 		"enabled": false,
 		"character": 0,

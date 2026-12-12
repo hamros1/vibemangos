@@ -273,7 +273,7 @@ package(dmangos.world):
     {
         info!"%s: '%s' died"(me.remoteAddress, me.state.name);
         // A way back of its own (a Soulstone, Reincarnation): the client offers it while it lies dead.
-        me.state.values.set!PLAYER_SELF_RES_SPELL(selfResurrectionSpell());
+        me.state.values.set!PLAYER_SELF_RES_SPELL(env.settings.hardcore ? 0 : selfResurrectionSpell());
         me.pets.onLeave(); // the pet goes with its owner's death, and comes back with its life
         me.spells.spellsOnLeave(leavingMap: false);
         me.zonePvp.died(); // Silithyst falls where its carrier does
@@ -418,7 +418,7 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_RECLAIM_CORPSE, WorldState.inWorld)
     void handleReclaimCorpse(const ClientGuid request)
     {
-        if (me.state.deathState != DeathState.ghost || corpse is null)
+        if (me.state.deathState != DeathState.ghost || corpse is null || env.settings.hardcore)
             return;
         const now = env.unixTime;
         if (corpse.ghostTime + corpseReclaimDelay(me.state.data.deathExpireTime, corpse.ghostTime) > now)
@@ -437,7 +437,7 @@ package(dmangos.world):
     void handleSpiritHealerActivate(const ClientGuid request)
     {
         enum uint spiritHealer = NpcFlag.spiritHealer;
-        if (me.state.deathState != DeathState.ghost)
+        if (me.state.deathState != DeathState.ghost || env.settings.hardcore)
             return;
         if (me.npcs.interactable(request.guid, spiritHealer) is null)
             return;
@@ -545,7 +545,7 @@ package(dmangos.world):
     void handleSelfRes()
     {
         const id = me.state.values.get!PLAYER_SELF_RES_SPELL;
-        if (!id || me.state.deathState == DeathState.alive)
+        if (!id || me.state.deathState == DeathState.alive || env.settings.hardcore)
             return;
         me.state.values.set!PLAYER_SELF_RES_SPELL(0u);
         const spell = env.worldData.spells.spell(id);
@@ -569,7 +569,7 @@ package(dmangos.world):
     /// Spell effect 94: the player comes back by itself, with the effect's share (or, negative, amount) of health and mana.
     package(dmangos.world) void selfResurrect(const(SpellInfo)* spell, size_t i, int value)
     {
-        if (me.state.deathState == DeathState.alive)
+        if (me.state.deathState == DeathState.alive || env.settings.hardcore)
             return;
         ref const v = me.state.values;
         const maxHealth = v.maxHealth, maxMana = v.maxPower(Power.mana);
@@ -607,7 +607,7 @@ package(dmangos.world):
     {
         import dmangos.bytes : ByteWriter;
 
-        if (me.state is null || me.state.deathState == DeathState.alive || resurrectBy)
+        if (me.state is null || me.state.deathState == DeathState.alive || resurrectBy || env.settings.hardcore)
             return;
         resurrectBy = caster;
         resurrectMap = mapId;
@@ -1170,4 +1170,70 @@ unittest
     anduin.write(Opcode.CMSG_RECLAIM_CORPSE, ClientGuid(0));
     assert(anduin.session.state.deathState == DeathState.alive);
     assert(sees(varian, a) && sees(anduin, v));
+}
+
+/**
+ * Hardcore: a death is for good. Released, the player is a ghost that takes no body back, past the delay or not, and
+ * no spirit healer brings back; it is offered no way back of its own, and another's resurrection is refused.
+ */
+unittest
+{
+    import core.time : MonoTime, seconds;
+    import dmangos.world.combat : MeleeDamage, MeleeHitOutcome;
+    import dmangos.world.core.config : WorldConfig;
+    import dmangos.world.creatures.creature : Creature;
+    import dmangos.world.objects : HighGuid, makeGuid;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.session.packets : ClientGuid, ClientTeleportAck;
+    import dmangos.world.character.player : DeathState;
+    import dmangos.world.character.teleport : moveTo;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
+    import dmangos.world.objects.updatefields;
+
+    auto db = newDatabase();
+    auto context = newCreationContext(db, (ref WorldConfig settings) { settings.hardcore = true; });
+    auto now = MonoTime.currTime;
+    context.clock = () => now;
+    const fell = Position(-8949.95f, -132.49f, 83.53f, 1.97f);
+    auto anduin = loggedIn(context, db, 7, "Anduin", fell);
+    anduin.read();
+    auto me = anduin.session.state;
+
+    MeleeDamage blow;
+    blow.damage = 10_000;
+    blow.outcome = MeleeHitOutcome.normal;
+    anduin.session.character.unit.meleeHitBy(0xF130_0000_0000_0001, blow);
+    assert(me.deathState == DeathState.corpse && me.values.get!PLAYER_SELF_RES_SPELL == 0);
+    anduin.session.character.death.resurrectRequested(8, 0, fell, 100, 100, false);
+    anduin.write(Opcode.CMSG_REPOP_REQUEST, null);
+    anduin.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.guid, 0, 0));
+    anduin.read();
+    assert(me.deathState == DeathState.ghost && 7 in db.corpses);
+
+    // At its body past the delay: still a ghost.
+    now += 70.seconds;
+    anduin.write(Opcode.MSG_MOVE_HEARTBEAT, moveTo(Position(fell.x - 5, fell.y, fell.z)));
+    anduin.read();
+    anduin.write(Opcode.CMSG_RECLAIM_CORPSE, ClientGuid(0));
+    assert(me.deathState == DeathState.ghost);
+
+    // A spirit healer (the innkeeper stands in for one): still a ghost.
+    const innkeeper = makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn);
+    auto keeper = cast(Creature) context.map(0).findObject(innkeeper);
+    keeper.values.set!UNIT_NPC_FLAGS(0x20u);
+    keeper.movement.position = Position(fell.x - 6, fell.y, fell.z);
+    anduin.write(Opcode.CMSG_SPIRIT_HEALER_ACTIVATE, ClientGuid(innkeeper));
+    assert(me.deathState == DeathState.ghost);
+    anduin.write(Opcode.CMSG_SELF_RES, null);
+    assert(me.deathState == DeathState.ghost && 7 in db.corpses);
+
+    // A game master's revive still works (a death the server caused).
+    anduin.session.character.death.bringBack(1);
+    assert(me.deathState == DeathState.alive);
+    import dmangos.world.instances.bgqueue : BattlegroundType;
+
+    if (BattlegroundType.warsongGulch in context.worldData.battlegroundTemplates)
+        assert(!anduin.session.character.battlefield.canTalkToBattlemaster(BattlegroundType.warsongGulch,
+            tell: false), "no battlegrounds");
 }

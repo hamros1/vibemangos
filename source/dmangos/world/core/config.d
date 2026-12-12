@@ -316,6 +316,12 @@ struct WorldConfig
      * go by the data directory's Forever ids, which the realm must have. Off: 1.12's.
      */
     @JsonName("forever") bool forever;
+    /**
+     * Hardcore (Classic Era's realms, 2023; WoW Forever's ruleset): a death is for good (a ghost, back by no spell,
+     * corpse or spirit healer; a game master's revive still); a player attacks
+     * another only flagged for PvP itself, and no attack flags it; no battlegrounds.
+     */
+    @JsonName("hardcore") bool hardcore;
 
     // -----------------------------------------------------------------------
     // The GM system's settings

@@ -174,7 +174,7 @@ final class Battlefield
     package(dmangos.world) bool canTalkToBattlemaster(BattlegroundType type, bool tell)
     {
         const t = type in env.worldData.battlegroundTemplates;
-        if (t is null)
+        if (t is null || env.settings.hardcore) // (Hardcore: "PvP battlegrounds are completely disabled", 1.14.4)
             return false;
         if (levelAllowed(*t, me.state.level))
             return true;
@@ -875,7 +875,8 @@ package(dmangos.world):
         const guid = request.battlemaster, mapId = request.mapId, desired = request.instance;
         const asGroup = request.asGroup != 0;
         const type = battlegroundOfWireId(mapId);
-        if (type == BattlegroundType.none || isArena(type) || type !in env.worldData.battlegroundTemplates)
+        if (type == BattlegroundType.none || isArena(type) || type !in env.worldData.battlegroundTemplates
+                || env.settings.hardcore)
             return;
         if (battleground_.instance && battlegroundOfMap(me.state.mapId) != BattlegroundType.none)
             return; // already in a battleground

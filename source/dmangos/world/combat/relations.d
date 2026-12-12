@@ -44,6 +44,7 @@ struct Relating
     ulong controller;                       /// the player in control: the player itself, or a pet's owner; 0: none
     bool mounted;                           /// a player on its mount (or a flight's): it may start no attack
     const(ReputationRank[uint])* forced;    /// a player's reactions forced by auras, by faction (`SPELL_AURA_FORCE_REACTION`)
+    bool flaggedFirst;                      /// Hardcore: a player attacks another only flagged for PvP itself
 
     /// A unit no player controls: a creature, or a game object's faction.
     static Relating nonPlayer(uint unitFlags, const(FactionTemplateEntry)* template_, bool alive = true) pure nothrow @nogc @safe
@@ -298,8 +299,11 @@ bool canAttack(const Relating self, const Relating unit, const ClientData client
                 return false;
             if (!self.hasControllingPlayer || !unit.hasControllingPlayer)
                 return true;
-            // The target's PvP flag decides (a pet carries its owner's), or both in a free-for-all.
-            return unit.hasFlag(UnitFlags.pvp) || (self.freeForAll && unit.freeForAll);
+            // The target's PvP flag decides (a pet carries its owner's), or both in a free-for-all; on a Hardcore
+            // realm the attacker's too (warcraft.wiki.gg "Classic Hardcore": flagged itself first).
+            if (self.freeForAll && unit.freeForAll)
+                return true;
+            return unit.hasFlag(UnitFlags.pvp) && (!self.flaggedFirst || self.hasFlag(UnitFlags.pvp));
         }
         // A creature may attack a player at war with its faction, friend or not.
         if (!self.playerControlled && unit.player && unit.reputation !is null && self.template_ !is null)
@@ -342,6 +346,11 @@ unittest
     auto flagged = unit(1, true, UnitFlags.pvp);
     assert(canAttack(orc, flagged, client) && !canAttack(human, unit(2, true, UnitFlags.pvp), client, true),
         "flagged for PvP, unless in one group");
+    auto hardcoreOrc = orc;
+    hardcoreOrc.flaggedFirst = true;
+    assert(!canAttack(hardcoreOrc, flagged, client), "Hardcore: the attacker not flagged itself");
+    hardcoreOrc.unitFlags |= UnitFlags.pvp;
+    assert(canAttack(hardcoreOrc, flagged, client), "Hardcore: both flagged");
     assert(!canAttack(human, unit(3, false, UnitFlags.uninteractible), client));
     assert(!canAttack(human, unit(3, false, UnitFlags.immuneToPlayer), client));
     wolf.alive = false;

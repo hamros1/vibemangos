@@ -92,6 +92,7 @@ final class Melee
         r.controller = me.state.guid;
         r.mounted = v.get!UNIT_FIELD_MOUNTDISPLAYID != 0;
         r.forced = &me.reputations.forcedReactions;
+        r.flaggedFirst = env.settings.hardcore;
         return r;
     }
 
