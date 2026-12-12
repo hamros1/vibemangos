@@ -11,18 +11,15 @@ client 33854 Decoy Totem: Decoy Totem: a totem slot; to be built
 client 34070 Enchanted Flare: a modern area at a destination for friends or a cloud (Healing Rain, Efflorescence, Power Word: Barrier): no 1.12 target; the spell is to be built
 client 34337 Summon Hawk: the client never casts it (the dive's missile brings it); the server's record summons our hawk at the target (53: tools/forever/worlddb.py `hawk`)
 server 71 Defensive Stance: Defensive Stance's modern part (668, Forever's "is effectively a tank" marker); harmless
-server 1178 Bear Form (Passive): armor percent of a form or Toughness (modern): to be built
 server 2336 Draught of Tongues: Draught of Tongues: a language (modern); harmless
-server 9635 Dire Bear Form (Passive): armor percent of a form or Toughness (modern): to be built
-server 12299 Toughness: armor percent of a form or Toughness (modern): to be built
+server 12299 Toughness: armor from items (466), as its armor percent (142) beside it says; harmless (a form's passive gives its place up: spells.compact_effects)
 server 17330 Hanging Thread: Hanging Thread: a modern aura; harmless (an item)
-server 20143 Toughness: armor percent of a form or Toughness (modern): to be built
-server 20144 Toughness: armor percent of a form or Toughness (modern): to be built
-server 20145 Toughness: armor percent of a form or Toughness (modern): to be built
-server 20146 Toughness: armor percent of a form or Toughness (modern): to be built
-server 20147 Toughness: armor percent of a form or Toughness (modern): to be built
+server 20143 Toughness: armor from items (466), as its armor percent (142) beside it says; harmless (a form's passive gives its place up: spells.compact_effects)
+server 20144 Toughness: armor from items (466), as its armor percent (142) beside it says; harmless (a form's passive gives its place up: spells.compact_effects)
+server 20145 Toughness: armor from items (466), as its armor percent (142) beside it says; harmless (a form's passive gives its place up: spells.compact_effects)
+server 20146 Toughness: armor from items (466), as its armor percent (142) beside it says; harmless (a form's passive gives its place up: spells.compact_effects)
+server 20147 Toughness: armor from items (466), as its armor percent (142) beside it says; harmless (a form's passive gives its place up: spells.compact_effects)
 server 24529 Spirit Bond: Spirit Bond: a modern effect beside its regen; harmless (the server ignores it)
-server 24905 Moonkin Form (Passive): armor percent of a form or Toughness (modern): to be built
 server 33410 Shadowstrike: teleport to a spot (Shadowstrike, Teleport: Dalaran): to be built
 server 33483 Homunculi: Homunculi: summon positions; to be built
 server 33699 Healing Rain: an area trigger of a creature spell 1.12 lacks the area of (Lightning Cloud, Cloud of Chained Essence): to be built
@@ -75,4 +72,4 @@ rule 1328618 Ferocious Bite: a new rank of 1.12's, its dummy 1.12's rule by fami
 rule 1293813 Incinerate: a rank of 1293812, the same family flag (foreverwarlock.incinerateFactor)
 rule 1238214 Wild Growth: not yet built: its heal ticks flat ($o1 even), not "applied quickly at first, and slows down" (its dummy, 5)
 rule 1238215 Wild Growth: as 1238214
-rule 1239570 Holy Shield: not yet built: its third effect's dummy (1), "Damage caused by Holy Shield causes 20% additional threat"
+rule 1239570 Holy Shield: its dummy (1) is "20% additional threat": built by its icon (453), 1.12's rule (EffectHandlers, blockDamageProcs)

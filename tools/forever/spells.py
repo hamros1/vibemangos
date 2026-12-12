@@ -179,12 +179,36 @@ class Tables:
                 if row["DifficultyID"] == "0":
                     index = int(row["EffectIndex"])
                     (self.effects if index < 3 else self.later_effects)[int(row["SpellID"])][index] = row
+        for spell in list(self.later_effects):
+            compact_effects(self.effects[spell], self.later_effects[spell])
         self.icon_paths = {}
         path = os.path.join(directory, "ManifestInterfaceData.csv")
         if os.path.exists(path):
             with open(path, newline="") as f:
                 for row in csv.DictReader(f):
                     self.icon_paths[int(row["ID"])] = (row["FilePath"] + row["FileName"]).rsplit(".", 1)[0].lower()
+
+
+# A modern aura that says again what another effect of its spell says: armor from items (466) beside the armor
+# percent (142, misc 1: armor) of the same amount, which 1.12's records have (Bear Form's, Moonkin Form's passives).
+# Where a spell has more effects than a 1.12 record's three, it gives its place to the next (Bear Form's attack power,
+# 99; Moonkin Form's Arcane and Nature damage, 79). Only these form passives, which no tooltip quotes, have one.
+ITEM_ARMOR, ARMOR_PERCENT = 466, 142
+
+
+def compact_effects(first, later):
+    """`first` (a spell's effects 0 to 2, by index) without a slot `ITEM_ARMOR` repeats, `later`'s next in its place
+    (and out of `later`)."""
+    def says(x):
+        return x["EffectAura"], round(float(x["EffectBasePointsF"] or 0))
+    for n in range(3):
+        x = first.get(n)
+        if (x and later and int(x["EffectAura"]) == ITEM_ARMOR
+                and any(says(y) == (str(ARMOR_PERCENT), says(x)[1]) for y in first.values() if y is not x)):
+            for k in range(n, 2):
+                if k + 1 in first:
+                    first[k] = first[k + 1]
+            first[2] = later.pop(min(later))
 
 
 class Icons:
