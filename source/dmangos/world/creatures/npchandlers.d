@@ -150,6 +150,8 @@ package(dmangos.world):
     package(dmangos.world) bool scriptGossipShown;
     ulong assaultGossipSource;
     enum uint assaultGossipBase = 0x10000;
+    /// 1.12's and 2.4.3's dual specialization options (`dual_spec_level`): buy it, switch to the other group.
+    enum uint buyDualSpecGossip = 0x20000, switchSpecGossip = 0x20001;
 
     // -----------------------------------------------------------------------
     // Finding the NPC the player may interact with
@@ -284,6 +286,8 @@ package(dmangos.world):
                         gossipItems ~= GossipItem(0, choice.text, assaultGossipBase + choice.order);
                     }
         }
+        static if (!isWotlk)
+            addDualSpecOptions(creature);
         // The menu's quests; without gossip of its own a quest giver shows them alone.
         enum uint gossipFlag = 0x1;
         me.quests.questMenu = null;
@@ -331,6 +335,39 @@ package(dmangos.world):
             }
             onGossipSelect(creature, request.option);
         }
+    }
+
+    /// A class trainer of the player's class: dual specialization bought, or the other group put in use.
+    private void addDualSpecOptions(Npc creature)
+    {
+        import std.format : format;
+
+        if (creature.npcTemplate.trainerType != TrainerType.classes
+            || creature.npcTemplate.trainerClass != me.state.classId)
+            return;
+        enum uint trainerIcon = 3;
+        if (me.talents.mayBuyDualSpec())
+            gossipItems ~= GossipItem(trainerIcon, "I wish to purchase a Dual Talent Specialization.",
+                buyDualSpecGossip,
+                format!"Purchase a second talent specialization for %s gold?"(me.talents.dualSpecCost() / 10_000));
+        else if (me.talents.hasDualSpec())
+            gossipItems ~= GossipItem(trainerIcon, me.talents.activeTalentGroup() == 0
+                ? "Activate my secondary talent specialization." : "Activate my primary talent specialization.",
+                switchSpecGossip);
+    }
+
+    /// ditto: the option picked.
+    private void selectDualSpec(uint option)
+    {
+        import dmangos.world.social.chatstyle : redSystemLine;
+
+        closeGossip();
+        if (option == buyDualSpecGossip)
+            return me.talents.buyDualSpec();
+        // Out of combat and outside battlegrounds, as 3.1.0's switch (its cast refused there).
+        if (me.state.inCombat || me.battlefield.current() !is null)
+            return me.deliver(redSystemLine("You cannot change talent specialization now."));
+        me.talents.activateTalentGroup(1 - me.talents.activeTalentGroup());
     }
 
     /// Prepares menu `menuId` of `creature`: the options whose conditions are met and whose services exist.
@@ -492,6 +529,8 @@ package(dmangos.world):
         if (index >= gossipItems.length)
             return;
         const item = gossipItems[index];
+        if (item.optionId == buyDualSpecGossip || item.optionId == switchSpecGossip)
+            return selectDualSpec(item.optionId);
         if (item.optionId >= assaultGossipBase)
         {
             import dmangos.world.instances.alterac : AlteracRules;
@@ -1217,4 +1256,63 @@ unittest
         if (item.message == "GOSSIP_OPTION_TAXIVENDOR")
             anduin.write(Opcode.CMSG_GOSSIP_SELECT_OPTION, ClientGossipSelectOption(innkeeper, cast(uint) i));
     assert(opcodesOf(anduin.read())[0] == Opcode.SMSG_GOSSIP_COMPLETE, "the menu closes for the flight map");
+}
+
+/**
+ * 1.12's dual specialization (`dual_spec_level`) at the warrior's trainer: bought for its gold; the other group put in
+ * use, its talents and buttons traded; back again; saved.
+ */
+static if (!isWotlk)
+unittest
+{
+    import dmangos.bytes : ByteWriter;
+    import dmangos.dbc : buildDbc;
+    import dmangos.world.core.config : WorldConfig;
+    import dmangos.world.core.money : Copper;
+    import dmangos.world.data.clientdata : tabRow, talentFormat, talentTabFormat;
+    import dmangos.world.spells.spellhandlers : testSpell;
+    import dmangos.world.character.player : PlayerState;
+
+    auto db = newDatabase();
+    auto context = newCreationContext(db, (ref WorldConfig settings) { settings.classicChanges.dualSpecLevel = 40; });
+    enum uint arms = 161, talentSpell = 92001;
+    context.editClientData.talentTabs = typeof(context.editClientData.talentTabs).parse(buildDbc(talentTabFormat,
+        [tabRow(arms)]), "TalentTab.dbc");
+    context.editClientData.talents = typeof(context.editClientData.talents).parse(buildDbc(talentFormat,
+        [[1u, arms, 0, 0, talentSpell, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "Talent.dbc");
+    context.worldData.spells.byId[talentSpell] = testSpell(talentSpell, 6, 1, 1);
+    auto garrosh = loggedIn(context, db, 7, "Garrosh", Position(-8949.95f, -132.49f, 83.53f), AccountLevel.player,
+        raceHuman, 0, 40);
+    garrosh.read();
+    auto me = cast(PlayerState) garrosh.session.state;
+    me.values.set!PLAYER_FIELD_COINAGE(600_000u);
+    const trainer = makeGuid(HighGuid.unit, creatureTrainer, trainerSpawn);
+    void pick(string text)
+    {
+        garrosh.write(Opcode.CMSG_GOSSIP_HELLO, ClientNpcGuid(trainer));
+        const menu = packet!ServerGossipMessage(garrosh.read());
+        foreach (i, item; menu.items)
+            if (item.message.canFind(text))
+                return garrosh.write(Opcode.CMSG_GOSSIP_SELECT_OPTION, ClientGossipSelectOption(trainer, cast(uint) i));
+        assert(false, "no option " ~ text);
+    }
+
+    pick("purchase a Dual Talent Specialization");
+    assert(me.money == Copper(100_000) && garrosh.session.character.talents.hasDualSpec(), "50 gold");
+    ByteWriter learn;
+    learn.put(1u);
+    learn.put(0u);
+    garrosh.write(Opcode.CMSG_LEARN_TALENT, learn.data);
+    assert(me.knowsSpell(talentSpell));
+    const points = me.values.get!PLAYER_CHARACTER_POINTS1, button = me.actionButtons[0];
+    garrosh.read();
+
+    pick("Activate my secondary");
+    assert(!me.knowsSpell(talentSpell) && me.values.get!PLAYER_CHARACTER_POINTS1 == points + 1, "the second's");
+    me.actionButtons[0] = 12_345; // (its own buttons)
+    garrosh.read();
+    pick("Activate my primary");
+    assert(me.knowsSpell(talentSpell) && me.values.get!PLAYER_CHARACTER_POINTS1 == points, "the first's again");
+    assert(me.actionButtons[0] == button, "its buttons");
+    assert(db.talentGroups.get(7, null).length, "saved");
 }

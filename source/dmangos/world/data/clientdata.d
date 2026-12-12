@@ -914,6 +914,17 @@ struct TalentTabEntry
 enum talentTabFormat = isWotlk ? "nxxxxxxxxxxxxxxxxxxxixix" // (3.3.5a: a pet talent category before the order)
     : isTbc ? "nxxxxxxxxxxxxxxxxxxxiix" : "nxxxxxxxxxxxiix"; ///
 
+/// A test's `TalentTab.dbc` row: tab `id`, the warriors' (class mask 1), in this build's layout.
+version (unittest) uint[] tabRow(uint id)
+{
+    import std.string : indexOf;
+
+    auto row = new uint[](talentTabFormat.length);
+    row[0] = id;
+    row[talentTabFormat.indexOf('i')] = 1;
+    return row;
+}
+
 /// A `Map.dbc` record.
 struct MapEntry
 {

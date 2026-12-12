@@ -117,6 +117,8 @@
 		"unlimited_vendor_recipes": false,
 		"heroic_epic_gem_percent": 0,
 		"character_boost": false,
+		"dual_spec_level": 0,
+		"dual_spec_gold": 50,
 		"icecrown_buff_percent": 0,
 		"icecrown_buff_ramp_start": 0,
 		"titan_rune_protocol": 0,

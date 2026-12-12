@@ -127,6 +127,8 @@ package(dmangos.world):
             sendTalentsInfo();
     }
 
+    mixin TalentGroups;
+
     static if (isWotlk)
     {
         /// 3.3.5a's talent frame, learned from its preview: each rank in turn, as `CMSG_LEARN_TALENT`'s.
@@ -137,8 +139,6 @@ package(dmangos.world):
                 handleLearnTalent(t);
             sendTalentsInfo(); // (also when none was learned: the frame drops its preview)
         }
-
-        mixin TalentGroups;
 
         /// `SMSG_TALENTS_INFO`: the highest rank known of each talent, and the points left (and the other talent
         /// group's, `TalentGroups`).
@@ -551,7 +551,7 @@ unittest
     import dmangos.bytes : ByteWriter;
     import dmangos.dbc : buildDbc;
     import dmangos.world.spells.auras : AuraType;
-    import dmangos.world.data.clientdata : talentFormat, talentTabFormat;
+    import dmangos.world.data.clientdata : tabRow, talentFormat, talentTabFormat;
     import dmangos.world.core.defines : Stat;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes;
@@ -565,7 +565,7 @@ unittest
     auto context = newCreationContext(db);
     enum uint arms = 161;
     context.editClientData.talentTabs = typeof(context.editClientData.talentTabs).parse(buildDbc(talentTabFormat,
-        [[arms, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0]]), "TalentTab.dbc");
+        [tabRow(arms)]), "TalentTab.dbc");
     context.editClientData.talents = typeof(context.editClientData.talents).parse(buildDbc(talentFormat,
         [[1u, arms, 0, 0, 92001, 92002, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
          [2u, arms, 1, 0, 92003, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "Talent.dbc");

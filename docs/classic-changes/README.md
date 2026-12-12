@@ -70,7 +70,7 @@ It also has new talents, such as Retribution's Light's Verdict and Beseech the L
 | **Anniversary:** arena 1500 start with a weekly paid reset; rating only for shoulders/weapons; cheaper PvP gear; dampening | server: 1500 is 2.4.3's own; shoulders and weapons by `arena_rating_by_slot` in the Anniversary preset. Not built: the paid reset and dampening (Blizzard's PTR notes for them are gone; only players' reports remain) |
 | **Anniversary:** more Terocone nodes, faster respawn | server |
 | **Anniversary:** instant same-account mail (we already have it), Services channel, guild-leader dethrone, faction-balance lock | server |
-| Dual spec on 2.4.3 | partial (NPC, no UI) |
+| Dual spec on 2.4.3 (and 1.12: Anniversary realms, WoW Forever) | server: `dual_spec_level` (40), `dual_spec_gold` (50), bought and switched at a class trainer (no UI) |
 | Buff-cap removal, Edit Mode, retail UI | client |
 
 ### Wrath Classic (3.4.x)

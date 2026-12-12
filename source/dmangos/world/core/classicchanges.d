@@ -115,6 +115,15 @@ struct ClassicChanges
     @JsonName("character_boost") bool characterBoost;
 
     /**
+     * 1.12 and 2.4.3: dual talent specialization (`dmangos.world.character.talentgroups`) from this level, bought and
+     * switched at a class trainer of the player's class (0: none; 3.3.5a has its own, 3.1.0's). Classic's is 40
+     * (Anniversary realms, Blizzard 2024-11-27; WoW Forever, Blizzard's class deep dives, 2026-09-30).
+     */
+    @JsonName("dual_spec_level") uint dualSpecLevel;
+    /// ditto: its price in gold (Blizzard names none; 50 in the guides to Anniversary's and Season of Discovery's).
+    @JsonName("dual_spec_gold") uint dualSpecGold = 50;
+
+    /**
      * 3.3.5a: Icecrown Citadel's buff, in percent (5 to 30, by fives; 0: none). With `icecrown_buff_ramp_start` (Unix
      * time) instead it grows as Wrath Classic's did: 5% from then, 5% more every two weeks, up to 30%.
      */

@@ -8,8 +8,14 @@
  * a copy of the first's, and a swap needs no trainer (the cores' estimate, TrinityCore 3.3.5
  * `Player::UpdateSpecCount`, `Player::ActivateSpec`). The client is told both groups (`SMSG_TALENTS_INFO`, the
  * client's `ReadTalentGroups`, baaronz/decomp).
+ *
+ * 1.12 and 2.4.3 (`classic_changes.dual_spec_level`, Classic's Anniversary realms and WoW Forever): the same, without
+ * glyphs or the talent frame's packet (their client reads the talents from the spells known), bought and switched at
+ * a class trainer's options (`dmangos.world.creatures.npchandlers`), out of combat and outside battlegrounds.
  */
 module dmangos.world.character.talentgroups;
+
+import dmangos.clientversion : isWotlk;
 
 /// The level and the price of the second group (patch 3.1.0).
 enum uint dualSpecLevel = 40;
@@ -25,23 +31,36 @@ mixin template TalentGroups()
     private ushort[6] otherGlyphs;      /// ditto: its glyphs, by slot
     private uint[] otherButtons;        /// ditto: its action buttons, packed
 
-    /// Whether the player may buy a second group (at a trainer of its class).
-    package(dmangos.world) bool mayBuyDualSpec() const
+    /// Whether the player may buy a second group (at a trainer of its class): 3.3.5a's, or by `dual_spec_level`.
+    package(dmangos.world) bool mayBuyDualSpec()
     {
         import dmangos.world.character.talentgroups : dualSpecLevel;
 
-        return talentGroupCount < 2 && me.state.level >= dualSpecLevel;
+        const level = isWotlk ? dualSpecLevel : env.settings.classicChanges.dualSpecLevel;
+        return talentGroupCount < 2 && level && me.state.level >= level;
     }
+
+    /// The second group's price, in copper.
+    package(dmangos.world) uint dualSpecCost()
+    {
+        import dmangos.world.character.talentgroups : dualSpecPrice;
+
+        return isWotlk ? dualSpecPrice : env.settings.classicChanges.dualSpecGold * 10_000;
+    }
+
+    /// Whether the player has two groups; and which is in use (0 the first).
+    package(dmangos.world) bool hasDualSpec() const => talentGroupCount == 2;
+    /// ditto
+    package(dmangos.world) uint activeTalentGroup() const => activeGroup;
 
     /// The class trainer's option: the second group bought, if the player can pay.
     package(dmangos.world) void buyDualSpec()
     {
-        import dmangos.world.character.talentgroups : dualSpecPrice;
         import dmangos.world.core.money : Copper;
 
-        if (!mayBuyDualSpec() || !me.state.canAfford(Copper(dualSpecPrice)))
+        if (!mayBuyDualSpec() || !me.state.canAfford(Copper(dualSpecCost())))
             return;
-        me.state.pay(Copper(dualSpecPrice));
+        me.state.pay(Copper(dualSpecCost()));
         setTalentGroups(2);
     }
 
@@ -62,13 +81,13 @@ mixin template TalentGroups()
         talentGroupCount = cast(ubyte) count;
         saveTalentGroups();
         me.flushPlayerChanges();
-        sendTalentsInfo();
+        talentGroupsChanged();
     }
 
     /// Effect 162: the talent group `group` (0 the first) in use.
     package(dmangos.world) void activateTalentGroup(uint group)
     {
-        import dmangos.world.objects.updatefields : PLAYER_CHARACTER_POINTS1, PLAYER_FIELD_GLYPHS_1;
+        import dmangos.world.objects.updatefields : PLAYER_CHARACTER_POINTS1;
 
         if (group >= talentGroupCount || group == activeGroup || me.state is null)
             return;
@@ -84,7 +103,7 @@ mixin template TalentGroups()
                             me.auras.removeAura(aura);
                         me.spellbook.unlearn(spell);
                     }
-        ushort[6] glyphs = glyphsOf(me.state);
+        ushort[6] glyphs = glyphsOf(me.state); // (3.3.5a's; none before)
         foreach (slot, glyph; glyphs)
             if (const properties = env.clientData.glyphProperties.lookup(glyph))
                 if (auto aura = me.state.auras.find(properties.spellId))
@@ -96,8 +115,11 @@ mixin template TalentGroups()
             if (const info = env.worldData.spells.spell(spell))
                 applyPassive(info);
         }
+        static if (isWotlk)
         foreach (slot, glyph; otherGlyphs)
         {
+            import dmangos.world.objects.updatefields : PLAYER_FIELD_GLYPHS_1;
+
             me.state.values.set!PLAYER_FIELD_GLYPHS_1(slot, glyph);
             env.worldDatabase.saveGlyph(me.state.lowGuid, cast(uint) slot, glyph);
             if (const properties = env.clientData.glyphProperties.lookup(glyph))
@@ -117,7 +139,14 @@ mixin template TalentGroups()
         refreshFormBoundPassives();
         saveTalentGroups();
         me.flushPlayerChanges();
-        sendTalentsInfo();
+        talentGroupsChanged();
+    }
+
+    /// The client told: 3.3.5a's talent frame by `SMSG_TALENTS_INFO`; before, the spells learned and unlearned did.
+    private void talentGroupsChanged()
+    {
+        static if (isWotlk)
+            sendTalentsInfo();
     }
 
     private void swapButtons()
@@ -142,6 +171,7 @@ mixin template TalentGroups()
     }
 
     /// The two groups as `SMSG_TALENTS_INFO` sends them, in order; one if there is one.
+    static if (isWotlk)
     private auto talentGroupsShown()
     {
         import dmangos.protocol.spell : TalentGroup, TalentRank;
@@ -183,9 +213,14 @@ mixin template TalentGroups()
         env.worldDatabase.saveTalentGroups(me.state.lowGuid, groupsState());
     }
 
+    private bool talentGroupsLoaded; /// (once a character object: a far teleport keeps them)
+
     /// The groups saved (at login; again after a handoff).
-    private void loadTalentGroups()
+    package(dmangos.world) void loadTalentGroups()
     {
+        if (talentGroupsLoaded || me.state is null)
+            return;
+        talentGroupsLoaded = true;
         import std.algorithm.iteration : filter, map, splitter;
         import std.array : array, split;
         import std.conv : ConvException, to;
