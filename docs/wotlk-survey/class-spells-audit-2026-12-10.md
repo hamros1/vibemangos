@@ -232,6 +232,28 @@ The owner asked for all of these to be fixed (2026-12-10). Fixed so far:
     - Torment the Weak against slowed targets (aura 33).
     - Burnout's extra mana on the crit of a spell with a direct effect.
     - Left: Shattered Barrier (no hook where Ice Barrier breaks), Fiery Payback.
+- **Talents ("Wrong" lists)**, shaman.
+  - Stormstrike's charges: each of the shaman's Nature hits it raises spends one, and the last ends it (any aura
+    271 with charges: `UnitRef.spendFromCasterCharges`). A Forever realm's Stormstrike spends them the same way.
+  - Ancestral Awakening: 52752 for its share of a critical Healing Wave, Lesser Healing Wave or Riptide, at the
+    group or raid member within 40 yards with the lowest health share.
+  - Improved Water Shield: the shield's orb at its chance on a critical heal (Healing Wave and Riptide whole,
+    Lesser Healing Wave 0.6 of it, Chain Heal 0.3). No orb is spent.
+  - Static Shock: a Lightning Shield orb at the target at its chance on a melee hit or ability, spending a charge.
+  - Lava Lash: +$s2% with a Flametongue Weapon on the off hand.
+  - Earthliving Weapon procs at 20% (each enchantment's amount; the passive's data says 100), plus Blessing of the
+    Eternals' $s2% on a target at or under 35% health.
+  - Healing Stream Totem heals: its 3.3.5a tick (52041) is a dummy that nothing handled, so the totem never
+    healed. It now casts 52042 for the tick's amount, plus Restorative Totems' $s2%
+    (`spells/wotlktotems.d`). The heal doesn't take the shaman's spell power yet.
+  - 3.3.5a's own totem ranks stood without their auras: the world database had no spells for 34 totems
+    (Healing Stream VII to IX, Searing VIII to X, Magma VI and VII, Mana Spring VI to VIII, Totem of Wrath II to IV,
+    and more). They now come from TrinityCore's `creature_template_spell` (`import-trinity.py`'s `totem_spells`).
+  - Storm, Earth and Fire: 64695 at its chance as an Earthbind Totem stands. Earthen Power: 59566 at its chance at
+    each pulse.
+  - Frozen Power: 63685 at its chance from Frost Shock at 15 yards or more ($63685s1).
+  - Lava Flows: 64694 (rank 2: 65263, rank 3: 65264) when the shaman's Flame Shock is dispelled.
+  - Left: Sentry Totem's sight (no remote view of a totem).
 
 ## Causes behind many findings
 

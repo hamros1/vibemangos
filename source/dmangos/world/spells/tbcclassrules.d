@@ -811,7 +811,7 @@ mixin template TbcClassRules()
             import dmangos.world.spells.casting : effectValue;
 
             if (!victim || !ofFamily(spell, SpellFamily.deathKnight, bloodStrikeFlag | obliterateFlag | heartStrikeFlag))
-                return 1;
+                return lavaLashFactor(spell); // (or a shaman's Lava Lash's)
             const third = effectValue(*spell, 2, me.state.level, 0);
             const per = ofFamily(spell, SpellFamily.deathKnight, heartStrikeFlag) ? third : third / 2.0f;
             return 1 + diseasesOn(victim).length * per / 100.0f;

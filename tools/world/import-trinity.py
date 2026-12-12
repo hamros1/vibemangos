@@ -1394,6 +1394,20 @@ def vehicle_accessories(db, source, target):
 
 
 
+def totem_spells(db, source, target):
+    """TrinityCore's totems' spells (`creature_template_spell`: a totem's first is the aura it stands with, Healing
+    Stream Totem IX's 58765), of the totems TARGET has (creature type 11), those it has none of: 3.3.5a's own ranks
+    (Healing Stream VII to IX, Searing VIII to X, Totem of Wrath II to IV, ...). Other creatures' are left alone."""
+    slot = ('IFNULL((SELECT u.Spell FROM {source}.creature_template_spell u WHERE u.CreatureID = t.CreatureID '
+            'AND u.`Index` = %d), 0)')
+    add(db, source, target, 'creature_def_spells',
+        {'creature_def_id': 't.CreatureID', 'set_id': '0', 'spell_1': 't.Spell', 'spell_2': slot % 1,
+         'spell_3': slot % 2, 'spell_4': slot % 3},
+        f'{source}.creature_template_spell t', f't.`Index` = 0 AND t.CreatureID IN '
+        f'(SELECT id FROM {target}.creature_def WHERE creature_type = 11) AND t.CreatureID NOT IN '
+        f'(SELECT creature_def_id FROM {target}.creature_def_spells)', label='totem spells')
+
+
 def dungeon_finder_rewards(db, source, target):
     """TrinityCore's random dungeons' daily rewards (`lfg_dungeon_rewards`), those TARGET has none of, of quests it
     has."""
@@ -2065,6 +2079,7 @@ def fill_only(args):
     achievement_rewards(db, source, target)
     achievement_conditions(db, source, target)
     vehicle_accessories(db, source, target)
+    totem_spells(db, source, target)
     dungeon_finder_rewards(db, source, target)
     dalaran_sewers(db, source, target)
     spell_targets(db, source, target)
@@ -2199,6 +2214,7 @@ def main():
     achievement_rewards(db, source, target)
     achievement_conditions(db, source, target)
     vehicle_accessories(db, source, target)
+    totem_spells(db, source, target)
     dungeon_finder_rewards(db, source, target)
     dalaran_sewers(db, source, target)
     spell_targets(db, source, target)

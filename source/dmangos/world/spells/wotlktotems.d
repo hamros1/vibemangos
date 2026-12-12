@@ -1,0 +1,83 @@
+/**
+ * 3.3.5a's shaman totems where their spells are dummies or their talents' parts are (3.3.5a Spell.dbc, the tooltips;
+ * class-spells-audit-2026-12-10.md, shaman):
+ * $(UL
+ * $(LI Healing Stream Totem: its tick (52041 at rank 1, "Heals nearby group members within $5394a1 yards") is a dummy
+ *   at the totem's party, heal 52042 for its amount; Restorative Totems: "increases the amount healed by your Healing
+ *   Stream Totem by $s2%" (`healingStreamTick`).)
+ * $(LI Earthbind Totem: Storm, Earth and Fire: "your Earthbind Totem also has a $s2% chance to root targets for
+ *   $64695d when cast"; Earthen Power: "Your Earthbind Totem's pulses have a $s1% chance to also remove all snare
+ *   effects from you and nearby friendly targets" (59566) (`earthbindPulse`).)
+ * )
+ */
+module dmangos.world.spells.wotlktotems;
+
+import dmangos.clientversion : isWotlk;
+import dmangos.world.spells : SpellInfo;
+import dmangos.world.spells.caster : Caster;
+import dmangos.world.spells.classspells : ofFamily, SpellFamily;
+
+private enum ulong healingStream = 0x2000, earthbind = 0x1_0000_0000;
+private enum uint streamHeal = 52_042, earthgrab = 64_695, earthenPower = 59_566;
+private immutable uint[] restorativeTotems = [16_187, 16_205, 16_206], stormEarthAndFire = [51_483, 51_485, 51_486],
+    earthenPowerRanks = [51_523, 51_524];
+
+/// The amount of the first of `auras` whose spell is one of `ranks`, effect `i` (0: none).
+private int talentAmount(A)(const A[] auras, const uint[] ranks, size_t i)
+{
+    import std.algorithm.searching : canFind;
+
+    foreach (aura; auras)
+        if (ranks.canFind(aura.spell.id))
+            return aura.amount[i];
+    return 0;
+}
+
+/// A totem's dummy effect `i` of `spell` at `target` for `value`: Healing Stream's heal, by its owner's Restorative
+/// Totems. Whether it was one.
+bool healingStreamTick(ref Caster caster, const(SpellInfo)* spell, ulong target, int value)
+{
+    import dmangos.world.creatures.eventai : castTriggered;
+    import dmangos.world.spells.classspells : CustomValues;
+
+    auto totem = caster.creature;
+    if (!isWotlk || totem is null || !totem.totemOwner || !ofFamily(spell, SpellFamily.shaman, healingStream))
+        return false;
+    const heal = caster.lore.worldData.spells.spell(streamHeal);
+    if (heal is null || !target)
+        return true;
+    int more;
+    if (auto owner = caster.map.unit(totem.totemOwner))
+        if (owner.session !is null && owner.session.state !is null)
+            more = talentAmount(owner.session.state.auras.list, restorativeTotems, 1);
+    totem.ai.castSpell(heal, target, castTriggered, CustomValues.first(value * (100 + more) / 100));
+    return true;
+}
+
+/**
+ * A totem's pulse of `pulse` (`first`: as the totem stands), its owner's `ownerAuras`: Earthbind's root by Storm,
+ * Earth and Fire at the first, the snares' removal by Earthen Power at each (`spells`: the world's).
+ */
+void earthbindPulse(T, A, S)(T totem, const(SpellInfo)* pulse, const A[] ownerAuras, const S spells, bool first)
+{
+    import std.random : uniform01;
+    import dmangos.world.creatures.eventai : castTriggered;
+
+    if (!isWotlk || pulse is null || !ofFamily(pulse, SpellFamily.shaman, earthbind))
+        return;
+    const chance = first ? talentAmount(ownerAuras, stormEarthAndFire, 1)
+        : talentAmount(ownerAuras, earthenPowerRanks, 0);
+    if (chance <= 0 || uniform01(totem.map.random) * 100 >= chance)
+        return;
+    if (const spell = spells.spell(first ? earthgrab : earthenPower))
+        totem.ai.castSpell(spell, totem.guid, castTriggered);
+}
+
+unittest
+{
+    static struct Spell { uint id; }
+    static struct Aura { const(Spell)* spell; int[3] amount; }
+    auto rank2 = new Spell(16_205), other = new Spell(1);
+    const auras = [Aura(other, [5, 5, 5]), Aura(rank2, [12, 30, 0])];
+    assert(talentAmount(auras, restorativeTotems, 1) == 30 && talentAmount(auras, stormEarthAndFire, 1) == 0);
+}

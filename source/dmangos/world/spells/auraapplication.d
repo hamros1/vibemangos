@@ -20,7 +20,7 @@ import dmangos.world.spells.caster : Caster;
 import dmangos.world.spells.ids;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
-import dmangos.world.spells.wotlkclassrules : shieldGone;
+import dmangos.world.spells.wotlkclassrules : flameShockDispelled, shieldGone;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.combat : dispelFailed, spellStealLog;
 import dmangos.world.core.map : Map;
@@ -951,8 +951,11 @@ void dispel(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef target
     foreach (aura; removed)
     {
         loseAuraOf(caster.map, target, aura);
-        static if (isWotlk) // (Rapture: dmangos.world.spells.wotlkclassrules)
+        static if (isWotlk) // (Rapture, Lava Flows: dmangos.world.spells.wotlkclassrules)
+        {
             shieldGone(caster.map, target, aura);
+            flameShockDispelled(caster.map, aura);
+        }
         static if (isTbc)
         {
             unstableAfflictionBacklash(caster, aura, target);

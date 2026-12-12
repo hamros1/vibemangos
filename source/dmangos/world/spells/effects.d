@@ -11,6 +11,7 @@ module dmangos.world.spells.effects;
 
 import std.typecons : Flag, No, Yes;
 
+import dmangos.world.spells.wotlktotems : healingStreamTick; // (3.3.5a's Healing Stream Totem)
 import dmangos.world.spells.caster : Caster;
 import dmangos.world.combat : MeleeDamage;
 import dmangos.world.objects.movement : Position;
@@ -681,7 +682,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         }
         else
         {
-            ai.spellEffectScript(spell, i, target, value);
+            if (!healingStreamTick(caster, spell, target, value)) ai.spellEffectScript(spell, i, target, value);
             if (context.remoteSpells.hasLocalHitScript(map, spell, i, target))
                 context.startScript(DbScriptType.spell, spell.id, map, caster.guid, target);
         }

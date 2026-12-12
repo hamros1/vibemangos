@@ -2426,8 +2426,10 @@ final class Pets
     package(dmangos.world) void updateTotemEnchants()
     {
         import core.time : msecs;
+        import dmangos.world.creatures.eventai : castTriggered;
         import dmangos.world.spells.auras : AuraType;
         import dmangos.world.spells : SpellEffect;
+        import dmangos.world.spells.wotlktotems : earthbindPulse;
 
         const now = env.now();
         bool initializedPulse;
@@ -2451,14 +2453,14 @@ final class Pets
                     {
                         totemTickAt[key] = now + period.msecs; // its first tick a period after it stands
                         initializedPulse = true;
+                        earthbindPulse(totem, trigger, me.state.auras.list, env.worldData.spells, first: true);
                         continue;
                     }
                     totemTickAt[key] = now + period.msecs;
                     if (!trigger.hasEffect(SpellEffect.enchantHeldItem))
                     {
-                        import dmangos.world.creatures.eventai : castTriggered;
-
                         totem.ai.castSpell(trigger, totem.guid, castTriggered);
+                        earthbindPulse(totem, trigger, me.state.auras.list, env.worldData.spells, first: false);
                         continue;
                     }
                     foreach (i; 0 .. 3)
@@ -2471,11 +2473,7 @@ final class Pets
 
     private MonoTime[TotemTick] totemTickAt; // a totem's aura -> when it ticks again
 
-    private static struct TotemTick
-    {
-        ulong totem;
-        uint spell;
-    }
+    private static struct TotemTick { ulong totem; uint spell; }
 
     private void applyTotemWeaponPulse(Creature totem, uint aura, size_t auraEffect,
         const(SpellInfo)* spell, size_t effect, uint ms)

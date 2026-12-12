@@ -29,6 +29,26 @@ private bool chills(const(SpellInfo)* spell) pure nothrow @nogc @safe
     return spell.casting.school == frost && spell.casting.applyAuraName[].canFindValue(AuraType.modDecreaseSpeed);
 }
 
+/// Earthliving Weapon's passives, rank by rank: "Each heal has a 20% chance" (the tooltips; each enchantment's
+/// amount 20, the aura's proc chance 100 in the data), raised by Blessing of the Eternals (`eternalsChance`).
+immutable uint[] earthlivingPassives = [51_940, 51_989, 52_004, 52_005, 52_007, 52_008];
+
+/**
+ * Blessing of the Eternals: "increases the chance to apply the Earthliving heal over time effect on the target by
+ * $s2% when they are at or under 35% total health" (its tooltip): what a shaman of `auras` adds for a target with
+ * `health` of `maxHealth`.
+ */
+float eternalsChance(A)(const A[] auras, uint health, uint maxHealth)
+{
+    static immutable uint[] ranks = [51_554, 51_555];
+    if (!maxHealth || health * 100UL > maxHealth * 35UL)
+        return 0;
+    foreach (aura; auras)
+        if (canFindValue(ranks, aura.spell.id))
+            return aura.amount[1];
+    return 0;
+}
+
 /// Whether `values` has `value`.
 private bool canFindValue(T, V)(const(T)[] values, V value) pure nothrow @nogc @safe
 {
@@ -77,6 +97,9 @@ bool wotlkProcRule(const(SpellInfo)* spell, uint flags, const ref ProcHit hit, r
             return false;
         enum uint cooldownMs = 22_000; // "$56342s3 sec": rank 1's third value (Spell.dbc; the other ranks have none)
         rule.cooldown = cooldownMs;
+        break;
+    case 51_940, 51_989, 52_004, 52_005, 52_007, 52_008: // (`earthlivingPassives`)
+        rule.chance = 20;
         break;
     case 44_543, 44_545: // Fingers of Frost: "Gives your Chill effects a $s1% chance" (its proc chance 100 in the data)
         rule.chance = spell.simpleValue(0);

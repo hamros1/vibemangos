@@ -344,6 +344,40 @@ struct UnitRef
         }
     }
 
+    /**
+     * `caster`'s `spell` struck it, raised by `caster`'s auras of `SPELL_AURA_MOD_DAMAGE_FROM_CASTER` (271) here:
+     * each with charges spends one, and goes with its last (Stormstrike: "the next $n sources of Nature damage").
+     */
+    void spendFromCasterCharges(ulong caster, const ref SpellInfo spell)
+    {
+        import dmangos.world.spells.auras : AuraType;
+        import dmangos.world.spells.modifiers : affects;
+
+        auto auras = auraSet;
+        if (auras is null)
+            return;
+        Aura[] spent;
+        foreach (aura; auras.list)
+            if (aura.caster == caster && aura.charges && aura.has(AuraType.modDamageFromCaster))
+                foreach (i; 0 .. 3)
+                    if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.modDamageFromCaster
+                            && affects(aura, i, spell))
+                    {
+                        if (--aura.charges == 0)
+                            spent ~= aura;
+                        else if (kind == UnitKind.player)
+                            session.state.auras.showCharges(aura, session.state.values);
+                        break;
+                    }
+        foreach (aura; spent)
+            if (kind == UnitKind.player)
+                session.auras.removeAura(aura);
+            else
+                creature.loseAura(aura);
+        if (spent.length && kind == UnitKind.creature)
+            map.flushObjectChanges(creature);
+    }
+
     /// An interrupt (`SPELL_EFFECT_INTERRUPT_CAST`) by `by`: its cast or channel stops if interruptible, its school
     /// locked for `lockMs`.
     uint castInterruptedBy(ulong by, int lockMs = 0)

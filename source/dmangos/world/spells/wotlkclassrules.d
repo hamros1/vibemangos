@@ -71,6 +71,20 @@ void shieldGone(M, U, A)(M map, U shielded, const A aura)
         caster.session.classRules.rapture(shielded);
 }
 
+/// A shaman's Flame Shock `aura` dispelled from its target: Lava Flows' haste, its caster here.
+void flameShockDispelled(M, A)(M map, const A aura)
+{
+    import dmangos.world.combat.unit : UnitKind;
+
+    enum uint shaman = 11;
+    enum ulong flameShock = 0x1000_0000;
+    if (aura.spell.casting.spellFamilyName != shaman || !(aura.spell.casting.spellFamilyFlags & flameShock))
+        return;
+    auto caster = map.unit(aura.caster);
+    if (caster && caster.kind == UnitKind.player && caster.session.state !is null)
+        caster.session.classRules.lavaFlows();
+}
+
 /**
  * The auras 3.3.5a's talents give the pet, which their tooltips name and no data links (`spell_pet_aura` has none of
  * them): Demonic Pact's 53646 ("This effect has a $53646s2 sec cooldown"), Ferocious Inspiration's area aura
@@ -448,7 +462,11 @@ mixin template WotlkClassRules()
         if (crit)
             tidalForceSpent(spell);
         if (crit && amount && target)
+        {
             sheathOfLight(target, amount);
+            ancestralAwakening(spell, amount);
+            improvedWaterShield(spell);
+        }
         enum uint beacon = 53_563, beaconHealing = 53_652;
         enum float reach = 60;
         if (!amount || !target || spell.id == beaconHealing || !me.state.knowsSpell(beacon))
@@ -519,6 +537,164 @@ mixin template WotlkClassRules()
                     castCustom(type == Power.rage ? rage : type == Power.energy ? energy : runic, shielded.combatGuid);
                 return;
             }
+    }
+
+    /**
+     * Ancestral Awakening: "When you critically heal with your Healing Wave, Lesser Healing Wave or Riptide you summon
+     * an Ancestral spirit to aid you, instantly healing the lowest percentage health friendly party or raid target
+     * within 40 yards for $s1% of the amount healed" (its tooltip): 52752 for that share of `amount`.
+     */
+    private void ancestralAwakening(const(SpellInfo)* spell, uint amount)
+    {
+        enum ulong healingWaves = 0x40 | 0x80;
+        enum uint riptide = 0x10, spiritHeal = 52_752;
+        enum float reach = 40;
+        static immutable uint[] ranks = [51_556, 51_557, 51_558];
+        if (!ofFamily(spell, SpellFamily.shaman, healingWaves)
+                && !(ofFamily(spell, SpellFamily.shaman) && (spell.casting.spellFamilyFlags3 & riptide)))
+            return;
+        Aura talent;
+        foreach (rank; ranks)
+            if ((talent = me.state.auras.find(rank)) !is null)
+                break;
+        if (talent is null)
+            return;
+        ulong[] guids = [me.state.guid];
+        if (auto group = groups.of(me.state.guid))
+            foreach (ref slot; group.members)
+                if (slot.guid != me.state.guid)
+                    guids ~= slot.guid;
+        UnitRef lowest;
+        float share = 2;
+        foreach (guid; guids)
+            if (auto who = me.map.unit(guid))
+                if (who.alive && who.fields.maxHealth && who.position.distanceSq(me.state.position) <= reach * reach)
+                {
+                    const left = float(who.fields.health) / who.fields.maxHealth;
+                    if (left < share)
+                    {
+                        share = left;
+                        lowest = who;
+                    }
+                }
+        if (lowest)
+            castCustom(spiritHeal, lowest.combatGuid, CustomValues.first(cast(int)(amount * talent.amount[0] / 100)));
+    }
+
+    /**
+     * Improved Water Shield: "You have a $s1% chance to instantly gain mana as if you consumed a Water Shield Orb when
+     * you gain a critical effect from your Healing Wave or Riptide spells, a ${$m1*0.6}% chance when you gain a
+     * critical effect from your Lesser Healing Wave spell, and a ${$m1*0.3}% chance when you gain a critical effect
+     * from your Chain Heal spell" (its tooltip): the shield's orb (its proc's spell), no charge spent.
+     */
+    private void improvedWaterShield(const(SpellInfo)* spell)
+    {
+        enum ulong healingWave = 0x40, lesserHealingWave = 0x80, chainHeal = 0x100, waterShield = 0x20_0000_0000;
+        enum uint riptide = 0x10;
+        static immutable uint[] ranks = [16_180, 16_196, 16_198];
+        if (!ofFamily(spell, SpellFamily.shaman))
+            return;
+        const factor = ofFamily(spell, SpellFamily.shaman, healingWave) || (spell.casting.spellFamilyFlags3 & riptide)
+            ? 1 : ofFamily(spell, SpellFamily.shaman, lesserHealingWave) ? 0.6f
+            : ofFamily(spell, SpellFamily.shaman, chainHeal) ? 0.3f : 0;
+        Aura talent;
+        foreach (rank; ranks)
+            if ((talent = me.state.auras.find(rank)) !is null)
+                break;
+        if (!factor || talent is null || uniform01(me.map.random) * 100 >= talent.amount[0] * factor)
+            return;
+        foreach (aura; me.state.auras.list)
+            if (ofFamily(aura.spell, SpellFamily.shaman, waterShield) && aura.spell.triggerSpell[0])
+                return cast(void) castCustom(aura.spell.triggerSpell[0], me.state.guid);
+    }
+
+    /**
+     * Static Shock: "You have a $s1% chance to hit your target with a Lightning Shield orb charge when you deal damage
+     * with melee attacks and abilities" (its tooltip): the shield's orb (its proc's spell) at `victim`, a charge spent.
+     */
+    private void staticShock(UnitRef victim, const ref ProcHit hit)
+    {
+        import dmangos.world.spells.ids : DamageClass;
+
+        enum ulong lightningShield = 0x400;
+        static immutable uint[] ranks = [51_525, 51_526, 51_527];
+        if (!victim || !victim.alive || !hit.damage
+                || (hit.spell !is null && hit.spell.casting.dmgClass != DamageClass.melee))
+            return;
+        Aura talent;
+        foreach (rank; ranks)
+            if ((talent = me.state.auras.find(rank)) !is null)
+                break;
+        if (talent is null || uniform01(me.map.random) * 100 >= talent.amount[0])
+            return;
+        foreach (aura; me.state.auras.list)
+            if (ofFamily(aura.spell, SpellFamily.shaman, lightningShield) && aura.charges && aura.spell.triggerSpell[0])
+            {
+                castCustom(aura.spell.triggerSpell[0], victim.combatGuid);
+                if (--aura.charges == 0)
+                    me.auras.removeAura(aura);
+                else
+                    me.state.auras.showCharges(aura, me.state.values);
+                return;
+            }
+    }
+
+    /**
+     * Frozen Power: "your Frost Shock has a $s2% chance to root the target in ice for $63685d. when used on targets at or
+     * further than $63685s1 yards from you" (its tooltip): 63685 on `target`.
+     */
+    private void frozenPower(const(SpellInfo)* spell, ulong target)
+    {
+        enum ulong frostShock = 0x8000_0000;
+        enum uint freeze = 63_685;
+        static immutable uint[] ranks = [63_373, 63_374];
+        if (!ofFamily(spell, SpellFamily.shaman, frostShock))
+            return;
+        Aura talent;
+        foreach (rank; ranks)
+            if ((talent = me.state.auras.find(rank)) !is null)
+                break;
+        auto victim = me.map.unit(target);
+        const root = env.worldData.spells.spell(freeze);
+        if (talent is null || !victim || !victim.alive || root is null)
+            return;
+        const near = root.simpleValue(0);
+        if (victim.position.distanceSq(me.state.position) >= near * near
+                && uniform01(me.map.random) * 100 < talent.amount[1])
+            castCustom(freeze, target);
+    }
+
+    /**
+     * Lava Lash: "Damage is increased by $s2% if your off-hand weapon is enchanted with Flametongue" (its tooltip): the
+     * factor on its strike, the off hand's temporary enchantment's spell being a Flametongue Weapon passive.
+     */
+    package(dmangos.world) float lavaLashFactor(const(SpellInfo)* spell)
+    {
+        import dmangos.world.character.enchantments : EnchantmentSlot;
+        import dmangos.world.core.defines : equipmentSlotOffhand;
+
+        enum uint lavaLash = 0x4, equipSpell = 3;
+        enum ulong flametonguePassive = 0x20_0000;
+        if (!ofFamily(spell, SpellFamily.shaman) || !(spell.casting.spellFamilyFlags3 & lavaLash))
+            return 1;
+        const weapon = me.state.inventory.equipped(equipmentSlotOffhand);
+        const enchant = weapon is null ? null
+            : env.clientData.spellItemEnchantments.lookup(weapon.enchantment(EnchantmentSlot.temporary));
+        if (enchant is null || enchant.type[0] != equipSpell)
+            return 1;
+        const passive = env.worldData.spells.spell(enchant.arg[0]);
+        return passive !is null && ofFamily(passive, SpellFamily.shaman, flametonguePassive)
+            ? 1 + spell.simpleValue(1) / 100.0f : 1;
+    }
+
+    /// Lava Flows: "when your Flame Shock is dispelled your spell casting speed is increased by $51480s1% for $64694d"
+    /// (its tooltip; ranks 2 and 3: 65263, 65264): the haste of this shaman's rank.
+    package(dmangos.world) void lavaFlows()
+    {
+        static immutable uint[2][] ranks = [[51_480, 64_694], [51_481, 65_263], [51_482, 65_264]];
+        foreach (ref rank; ranks)
+            if (me.state.auras.find(rank[0]) !is null)
+                return cast(void) castCustom(rank[1], me.state.guid);
     }
 
     /// Tidal Force's stack spent by a critical heal of the spells it affects (`healDone`).
@@ -1070,6 +1246,7 @@ mixin template WotlkClassRules()
         divinePurpose(spell, target);
         periodicUpfront(spell, target);
         mindTrauma(spell, target);
+        frozenPower(spell, target);
         return thassarian(spell, target);
     }
 
@@ -1532,6 +1709,7 @@ mixin template WotlkClassRules()
         enum ulong mindBlast = 0x2000;
         cryptFever(victim, hit);
         unrelentingAssault(victim, hit);
+        staticShock(victim, hit);
         if (hit.spell !is null && ofFamily(hit.spell, SpellFamily.paladin, 0x2_0000_0000_0000)) // (Divine Storm)
             stormDealt += hit.damage;
         if (hit.spell is null || !hit.damage || !ofFamily(hit.spell, SpellFamily.priest, mindBlast))
