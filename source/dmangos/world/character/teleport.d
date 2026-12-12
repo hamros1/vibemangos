@@ -21,6 +21,7 @@
  */
 module dmangos.world.character.teleport;
 
+import dmangos.world.spells.foreverworld : worldBuffsTakenEntering;
 import dmangos.world.vehicles.vehicle : dismissFromVehicle;
 import std.typecons : Flag, No, Yes;
 
@@ -651,6 +652,9 @@ package(dmangos.world):
         me.mounting.dismountOnArrival(); // a dungeon without mounts
         me.homebind.instanceValidityOnArrival(); // out of a dungeon: welcome again (`dmangos.world.character.homebind`)
         me.pets.onArrival();
+        foreach (buff; worldBuffsTakenEntering(env.clientData, me.state.mapId)) // (WoW Forever's raids)
+            if (auto aura = me.state.auras.find(buff))
+                me.auras.removeAura(aura);
         me.pvp.pvpArrived();
         me.battlefield.battlegroundArrived();
         raidArrived();
